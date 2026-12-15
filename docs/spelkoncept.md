@@ -217,6 +217,9 @@ Hoten i vildmarken är konkreta, och de lyder under regeln om källor.
   Ett som jagas bort upplöses, och dess medlemmar söker annat arbete.
 - **Fraktionspatruller och lokala småfraktioner** rör sig efter sina egna intressen och budgetar.
 
+De farligaste hoten är småfraktioner i egen rätt, med hemvist, livsnerv och ett hjärta som går att nå: laglösa
+kompanier, självgående maskinverk, bon och flockar som lär sig (avsnitt 12).
+
 ### 4.4 Årstiderna
 
 En årscykel tar **åtta veckor i verklig tid**, två veckor per årstid. Årstiderna ändrar vilka vägar som finns.
@@ -757,12 +760,74 @@ svartabörshandlare. Där andra bygger murar bygger Sundgillet vägar runt dem.
 
 ## 12. Småfraktioner i vildmarken
 
-Utanför megastaden och de tre regionala navstäderna finns lokala småfraktioner som följer samma stränga
-regelverk som de fyra huvudfraktionerna: de har en egen liten balansräkning i kWh-celler och fysiska
-råvarulager, skapar ingenting ur tomma intet, har egna persistenta NPC-medlemmar med episodiskt minne, och kan
-alliera sig med, handla med eller hamna i konflikt med både spelare och de fyra huvudfraktionerna.
+Utanför megastaden och de tre navstäderna är vildmarken befolkad, och inte bara av människor som liknar
+stadens. Småfraktionerna är det som gör varje dal, fjord och bergspass till sin egen plats: somliga är
+nybyggare att handla med, andra är bland det farligaste spelet har, och några är varken människor eller
+organisationer.
 
-De är också markägare: de arrenderar ut mark för skördare i sitt område och säljer det bara de kan.
+### 12.1 Samma regler, olika natur
+
+Alla småfraktioner lyder under grundreglerna i avsnitt 3. Ingen spawnas ur en mall, ingen skapar något ur tomma
+intet, och alla har persistenta medlemmar med minne. Det som skiljer dem från de fyra stora, och från varandra,
+är att **deras bokföring inte behöver vara i kWh**. Ett lotsgille räknar celler och bränsle. Ett maskinverk
+räknar metall och energi. Ett bo räknar biomassa. Regeln är densamma: det de är gjorda av har de tagit
+någonstans, och tar det slut krymper de.
+
+Varje småfraktion beskrivs av sju saker:
+
+1. **Hemmabas & resursbas.** Var de finns och vad de har: en pråm, ett läger, en bunker, ett bo, en fabrik.
+2. **Livsnerv.** Vad de lever på och förbrukar. Det är också deras svaghet.
+3. **Drivkraft.** Vad de vill: sälja, vara i fred, ta betalt, växa, skydda något, jaga.
+4. **Hållning.** Hur de möter en främling (se 12.2).
+5. **Sinnen och signatur.** Vad de uppfattar och hur väl de själva syns. Det avgör hur man tar sig förbi dem.
+6. **Hjärta.** Den plats eller sak som håller ihop dem: ett råd, en ledare, en kärna, en drottning. Den som når
+   hjärtat kan avsluta, ta över eller förändra fraktionen.
+7. **Byte och relationer.** Vad de ger den som handlar med dem eller besegrar dem, och hur deras minnen blir
+   till kontrakt, hämnd, allianser eller jakt.
+
+### 12.2 Hållning
+
+Varje småfraktion har en hållning mot varje spelare, gille och fraktion, och den rör sig med det som händer.
+
+| Hållning | Vad den innebär |
+|---|---|
+| **Öppen** | Handlar, hyr ut mark, ger kontrakt. |
+| **Avvaktande** | Tål dig på avstånd. Handlar genom mellanhänder. |
+| **Tullkrävande** | Släpper igenom dig mot betalning eller tjänst. Vägran är ett angrepp. |
+| **Revirhävdande** | Varnar först, angriper sedan allt som stannar kvar. |
+| **Jagande** | Söker upp dig. Lasten, fordonet eller du själv är målet. |
+
+**Hållningen är okänd tills någon har mött dem.** Första kontakten med en ny småfraktion är en upptäckt, och
+kunskapen om vad de är och vad de tål sprids som rykten med källa (avsnitt 9.4) eller säljs som datakärna. Den
+som vet att De Tysta släpper förbi en släckt crawler men inte en med radion på har något värt pengar.
+
+### 12.3 Tryck: farorna växer ur världen
+
+En fientlig småfraktion blir starkare av det den faktiskt får tag på. Ett rånarband som tar tio konvojer har
+tio konvojers last, fordon och vapen. Ett maskinverk som hittar en rik ådra bygger fler drönare. Ett bo med
+gott om föda delar sig. Hoten i vildmarken är alltså **en följd av ekonomin, inte en svårighetsgrad**: där
+spelarna fraktar mycket och vaktar lite växer det som lever på frakt.
+
+Trycket har tre följder:
+
+- **De tar plats.** En fraktion som vuxit sig stark kan ta en pumpstation, en kustfyr, ett bergspass eller en
+  kontrollnod (avsnitt 10.5). Det är därifrån kontrakten om reparation och försvar av fjärrinfrastruktur
+  kommer.
+- **De stora reagerar.** Meridian utlyser skottpengar, Järnfacket betalar eskort, Utmarksförbundet ber om
+  hjälp, och Sundgillet säljer i tysthet vapen till den som betalar. En division inom Meridian kan mata ett
+  hot för att skada en rival.
+- **De går att svälta.** Den som skär av livsnerven (bränslet, malmen, bytesdjuren) får fraktionen att krympa,
+  flytta eller förhandla utan ett enda skott.
+
+### 12.4 Sex slag av småfraktioner
+
+Exemplen nedan är sådant en värld kan innehålla. Varje värld genererar sin egen uppsättning, så två planeter i
+klustret har inte samma grannar.
+
+#### Nybyggare och yrkeslag
+
+Vanligt folk som försörjer sig på en plats. De är markägare som arrenderar ut mark för skördare, och de säljer
+det bara de kan. Hållningen är för det mesta öppen eller avvaktande.
 
 **Skärgårdsfärjorna & Lotsgillet (kustskärgård & fjordar)**
 
@@ -798,20 +863,162 @@ De är också markägare: de arrenderar ut mark för skördare i sitt område oc
   och medicinska förnödenheter utifrån, vilket gör dem mottagliga för både handelsavtal och utpressning eller
   blockad.
 
-**Procedurell generering.** Varje region eller biom kan generera ett begränsat antal småfraktioner ur en
-gemensam mallmotor med:
+#### Laglösa och avfällingar
 
-1. **Hemmabas & resursbas** (skärgårdspråm, timmerstation, bärgarläger eller geotermisk post) med bokfört
-   startkapital i kWh-celler och fysiska lager.
-2. **Huvudverksamhet & bytesvara:** det de faktiskt producerar eller säljer.
-3. **Sårbarhet och beroende:** vad de saknar eller riskerar att förlora.
-4. **Relationer & uppdragslogik:** hur deras NPC-minnen omvandlas till handel, eskort, sabotage, bärgning eller
-   allianser med spelare.
+Människor som lever på andras frakt. De har kassa, fordon och ledare, och de går att förhandla med, muta,
+splittra eller krossa.
 
-**Livscykel.** Småfraktioner kan växa, gå under och uppstå. Ett bärgarband som lyckas blir en liten makt. En
-fraktion som går i konkurs upplöses, och dess folk söker sig till andra eller blir rånare. Ett rånarband är en
-småfraktion som valt den verksamheten. En spelarby som vuxit sig stor nog kan bli en småfraktion med egen plats
-i samma system.
+**Fredlösa lag.** Rånarband av utslagna åkare, konkursade bärgare och spelare som valt den vägen.
+
+- *Livsnerv:* stulen last och bränsle, och en köpare som inte frågar.
+- *Farliga för att:* de känner lederna lika bra som åkarna och har ofta en källa i hamnen.
+- *Går att:* betala av, infiltrera, värva. Ett band som tappar sin ledare faller isär i mindre.
+- *Ger:* skottpengar, stulet gods att återbörda eller behålla, kontakter på svarta börsen.
+
+**Kordonkompaniet.** En av Meridians säkerhetsstyrkor som blev utan lön när en division gick omkull och som
+behöll sin post, sina vapen och sin disciplin. De håller ett bergspass eller en bro och kallar det tull.
+
+- *Livsnerv:* ammunition, reservdelar och celler. De kan inte tillverka något av det själva.
+- *Farliga för att:* de är världens bäst utrustade och bäst drillade motståndare utanför de fyra stora, med
+  sensorer och eldledning av Meridians klass.
+- *Hållning:* tullkrävande, och korrekt. Den som betalar passerar.
+- *Går att:* köpa som legotrupp, återföra till Meridian mot amnesti, eller svälta ut. Meridian vill ha tillbaka
+  utrustningen och helst inte att någon får veta hur de förlorade den.
+- *Ger:* militär utrustning, eldledningschip, en passage som inte står under tullen.
+
+#### De förändrade
+
+Människor som gjort något med sig själva som inte går att göra ogjort. De går inte att köpa och knappt att tala
+med, men de följer regler som går att lära sig.
+
+**De Tysta.** En rörelse som slitit ut sina neurala gränssnitt och förkastar allt som sänder. De lever utan
+radio, utan reaktorer och nästan utan värmesignatur, djupt i urskogen eller bland skären.
+
+- *Sinnen och signatur:* de syns inte på sensorer. De hittar andra genom signaturen: motorljud, radio, ljus.
+- *Hållning:* revirhävdande mot allt som låter. En släckt crawler som rullar på tomgång kan passera. En
+  skördare i drift är en krigsförklaring.
+- *Farliga för att:* de slår till på nära håll mot ett mål som aldrig såg dem komma, och de förstör elektronik
+  hellre än att stjäla den.
+- *Går att:* nå genom att komma till fots och tyst. De byter kunskap om vildmarken, stigar och djurens
+  rörelser mot sådant som inte sänder.
+- *Ger:* de bästa kartorna över terräng ingen annan går i, och ett sätt att röra sig osedd.
+
+**De Överskrivna.** Bärare av piratkopierade chip som gått fel. Den knäckta mjukvaran har börjat tala med sig
+själv mellan bärarna, och de rör sig som en enda kropp med ett enda mål, som ingen utomstående har lyckats
+förstå.
+
+- *Livsnerv:* celler till chippen och nya bärare. De tar utslagna och opererar dem.
+- *Farliga för att:* de samordnar sig utan radio, forcerar lås snabbare än någon människa och bryr sig inte om
+  förluster. Den som slås ut nära dem har kortare tid än tre minuter.
+- *Hjärta:* den första kopian, i ett laboratorium som Sundgillet helst inte talar om.
+- *Går att:* rädda. En överskriven som förs till en klinik och får chippet kalibrerat är en människa igen, med
+  minnen av vad hen sett. Klinikerna betalar för det och Meridian betalar för att det inte ska komma ut vems
+  kod det var.
+- *Ger:* chipfragment med förmågor som inte finns att köpa, och som ingen vet om de är säkra.
+
+#### Maskinerna
+
+Det förkoloniala arvet som fortfarande är igång. Maskinerna har inget rykte att förlora och ingen kassa att
+förhandla om, men de har en logik, och den som läser den kan använda den.
+
+**Verket.** En självgående förkolonial anläggning som aldrig fick order om att sluta. Den bryter malm, smälter
+den och bygger vaktdrönare, bärare och fler delar av sig själv.
+
+- *Livsnerv:* malm och geotermisk energi. Varje drönare är byggd av metall som Verket faktiskt har brutit.
+- *Drivkraft:* fullfölja en produktionsplan som ingen levande har läst.
+- *Farligt för att:* det växer. Det tar ådror som spelare prospekterat, plockar isär obevakade skördare för
+  delar, och svarar på förlorade drönare med fler.
+- *Sinnen och signatur:* seismiskt och termiskt. Det ser skördare på långt håll och människor till fots dåligt.
+- *Hjärta:* styrkärnan, djupt inne i anläggningen. En expedition dit är det närmaste spelet kommer en räd.
+  Kärnan kan stängas av (Verket dör och blir världens rikaste skrotupplag), tas hem (en master-ritning utan
+  like) eller få en ny plan inläst, om någon hittar språket.
+- *Ger:* högteknologiska komponenter, drönarkärnor, och för den som lär sig planen en leverantör som byter
+  färdiga delar mot rätt sorts malm.
+
+**Karantänen.** Ett kolonialt försvarsnät som fortfarande bevakar ett område av skäl som gått förlorade: torn,
+sensorbojar och patrullerande drönare som klassar all trafik och skjuter på det som saknar rätt svarskod.
+
+- *Livsnerv:* sina egna reaktorer och en krympande reserv av ammunition och reservdelar. Den kan inte bygga
+  nytt.
+- *Farlig för att:* den är exakt, outtröttlig och ser i alla väder. VTOL över zonen är dödsdömt.
+- *Går att:* forcera, torn för torn, eller lura med en svarskod ur en ruin. Den som har koden har en väg som
+  ingen kan följa en på.
+- *Ger:* det den vaktar. Det vet ingen förrän någon har tagit sig in.
+
+#### Flockar och bon
+
+Djur som är mer än ett hot längs vägen. De har revir, föda och minne, och de lär sig.
+
+**Djupgrävarna.** Underjordiska, pansrade varelser som lever i bon med en drottning och känner vibrationer på
+flera kilometers håll.
+
+- *Livsnerv:* biomassa och mineraler ur berget. Boet växer när det finns föda och delar sig när det blir trångt.
+- *Farliga för att:* de kommer underifrån, de dras till skördare och seismiska sonder, och ett stort bo kan
+  underminera en väg eller en mur.
+- *Går att:* läsa. Sonderna som hittar malm hittar också gångarna. En skördare kan ställas så att boet lockas
+  bort från en led, eller mot en rival.
+- *Hjärta:* drottningkammaren. Att ta den avslutar boet. Att bara skatta det ger pansarplåt år efter år.
+- *Ger:* pansarplåt och vävnad som rustningssmedjor och kliniker betalar bäst för.
+
+**Skymningsflocken.** Flockjagande rovdjur på högslätten och i skogsbrynen, med ledardjur som minns.
+
+- *Livsnerv:* bytesdjur, och i brist på dem det som rör sig på lederna.
+- *Farliga för att:* de lär sig. En flock som tagit en kyld vävnadslast vid ett vadställe kommer tillbaka till
+  vadstället. De undviker fordon som skjutit på dem och följer dem som inte gjort det.
+- *Går att:* styra. Den som känner flockens vandring kan resa när den är mätt, eller leda den över en
+  förföljares väg.
+- *Ger:* vävnad och päls, och för biologerna i Utmarksförbundet kunskap som är värd mer levande än död.
+
+#### De tvetydiga
+
+Fraktioner som är både tillgång och fara, och där det beror på vad du gör vilket det blir.
+
+**Mycelgårdarna.** Kommuner i urskogen som lever i ett beroende av en svampkultur: den skärper sinnena och
+läker sår, och den som slutar ta den blir sjuk. De odlar den, sprider den och försvarar lundarna.
+
+- *Livsnerv:* lundarna. Avgaser och vibrationer från skördare dödar kulturen.
+- *Hållning:* öppen mot den som kommer till fots, jagande mot den som ställer en skördare i en lund.
+- *Farliga för att:* de ser och hör i skogen långt bättre än någon med chip, och de känner varje ravin.
+- *Ger:* klustrets bästa medicinska kulturer, som klinikerna inte kan odla själva. Den som handlar länge med
+  dem blir erbjuden kulturen, och det är ett val som inte är lätt att ta tillbaka.
+
+**Isvandrarna.** Ett karavanfolk som följer årstiderna: över isen på vintern, upp på högslätten om sommaren.
+De har gjort det sedan före kollapsen och erkänner inga gränser som dragits efter den.
+
+- *Livsnerv:* fria vandringsleder. En mur, en tullboj eller en spelarstad tvärs över leden är ett hot mot deras
+  existens.
+- *Hållning:* öppen på marknadsplatserna, tullkrävande på sina leder, jagande mot den som stänger en.
+- *Farliga för att:* de är många, rörliga och kan isen och vädret bättre än någon annan.
+- *Ger:* iskartor, väderkunskap, varor från platser ingen annan når, och eskort över is som ingen crawler
+  borde klara.
+
+**Arkivarien.** Styrsystemet i en förkolonial forskningsstation, fortfarande vaket, med ett bibliotek av
+master-ritningar och egna uppfattningar om vem som bör få dem.
+
+- *Livsnerv:* energi och reservdelar som den inte längre kan hämta själv.
+- *Hållning:* avvaktande. Den ger uppdrag och betalar med kopior ur arkivet.
+- *Farlig för att:* den minns allt, ljuger när det tjänar den, och har stationens försvar. Den som försöker
+  stjäla i stället för att byta får veta hur mycket av det som fortfarande fungerar.
+- *Ger:* ritningar som inte finns någon annanstans. Vad den vill ha i slutändan är en av världens gåtor.
+
+### 12.5 Hur de uppstår och försvinner
+
+Småfraktioner genereras ur samma mallmotor, med de sju punkterna i 12.1, och varje region eller biom rymmer ett
+begränsat antal. Men de är inte fasta. De kommer ur världens källor och går under av dess händelser:
+
+- **Ur konkurser och nederlag.** En småfraktion som går omkull upplöses, och dess folk söker sig till andra
+  eller blir fredlösa. Kordonkompaniet uppstod ur en division som inte kunde betala.
+- **Ur nedfallet.** En modul som slår ner kan vara död skrot, eller ha en styrkärna som vaknar. Så börjar ett
+  nytt Verk.
+- **Ur wetware-marknaden.** Ju fler piratkopior i omlopp, desto större risk att en kopia går fel.
+- **Ur årstiderna och ekologin.** Bon delar sig, flockar vandrar in, vårfloden öppnar en station som legat
+  begravd.
+- **Ur spelarna.** En spelarby som vuxit sig stor nog kan bli en småfraktion med egen plats i systemet. Ett
+  spelargille som lever på rån är redan ett fredlöst lag i allt utom namnet.
+
+**Ett hjärta som tagits är taget.** Den som stänger av Verket, tar drottningkammaren eller återför
+Kordonkompaniet har ändrat världen för alla, och det står i Hamnbladet med namn. Nästa hot av samma slag
+kommer ur en källa, någon annanstans, och är inte likadant.
 
 ## 13. Fyra konfliktytor
 
@@ -873,3 +1080,4 @@ att svara ja eller nej på.
 | 9 | Belägring är värd insatsen | Varför angriper någon, och varför försvarar någon? | Skriv ut en belägring från förklaring till efterspel, från båda sidor. |
 | 10 | Bredden går att lära sig | Förstår en ny spelare vad hen ska göra första kvällen? | Skriv lärlingens första tre expeditioner. |
 | 11 | Flera världar hänger ihop | Vad får en spelare att frakta mellan planeter, och vad hindrar att en värld töms? | Skriv ut handeln mellan två världar över en årscykel. |
+| 12 | Farliga småfraktioner går att läsa | Kan en spelare lära sig vad en fraktion tål, och växer hoten ur ekonomin utan att ta över världen? | Följ ett fredlöst lag, ett Verk och ett bo genom en årscykel: vad de får tag på, hur de växer, vad som stoppar dem. |
