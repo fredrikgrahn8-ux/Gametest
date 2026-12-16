@@ -203,10 +203,10 @@ avgörs till stor del före första skottet.
 | Källa | Antal | Exempel |
 |---|---|---|
 | Vapnet i handen | 2 | *Riktat skott* (hög skada på fullt lås, lång nedkylning), *Nedhållande eld* (sänker målets låskvalitet) |
-| Dräkt och bälte | 2 | *Rök* (bryter alla lås genom molnet), *Fältkit* (nödlagar dig själv eller en kamrat) |
-| De fyra chippen | 4, en per chip | *Sensorpuls* (lås genom rök i fem sekunder, röjer dig för alla i närheten), *Störning* (bryter ett lås på dig), *Eldledning* (delar ditt lås med gruppen), *Fältkirurgi* (reser en utslagen) |
+| Dräktens två moduler | 2 | *Rök* (bryter alla lås genom molnet), *Kylpuls* (tömmer dräktens värme och sänker din värmesignatur en stund) |
+| De fyra chippen | 4, en per chip | *Sensorpuls* (lås genom rök i fem sekunder, röjer dig för alla i närheten), *Störning* (bryter ett lås på dig), *Eldledning* (delar ditt lås med gruppen), *Res upp* (en utslagen kommer tillbaka) |
 
-Djupet kommer ur kombinationen. Ett chip som inte är gjort för strid ger också en förmåga som går att använda
+Vapen, moduler och chip finns i avsnitt 7.1 och 7.3. Djupet kommer ur kombinationen. Ett chip som inte är gjort för strid ger också en förmåga som går att använda
 i en: prospektörens *Seismiska tolkning* hör steg genom en vägg, och forcerarens chip kan låsa en dörr bakom
 gruppen. Rollvalet inför en expedition (avsnitt 7.1) är därmed också ett val av hur gruppen slåss, och ingen
 är utan uppgift när det smäller.
@@ -439,6 +439,59 @@ ett par avancerade funktioner, till exempel att se fyndighetens djup och egenska
 **Varje chip ger också en av spelarens åtta förmågor i strid** (avsnitt 3.7). De fyra platserna avgör alltså
 både vad du kan arbeta med och hur du slåss.
 
+**Chippen i tre grupper.** Varje chip har en grundfunktion som alltid är på och ger en förmåga i strid. De
+fyra platserna räcker aldrig till allt, och det är meningen.
+
+*Stridschip.* De ger ingenting utanför strid, och den som fyller alla fyra platser med dem kan inget annat.
+
+| Chip | Spelstil | Grundfunktion | Förmåga |
+|---|---|---|---|
+| *Ballistisk eldledning* | Prickskytt | Du ser låsets kvalitet i siffror och vapnets bästa avstånd i terrängen | *Beräknad bana*: nästa skott håller låset genom ett kort avbrott |
+| *Stormreflex* | Anfallare | Du tar och lämnar skydd fortare | *Rusning*: förflyttning till nästa skydd medan lås på dig står stilla |
+| *Bålverksdoktrin* | Försvarare | Du ser vem som låser vem i din grupp | *Dra eld*: din signatur höjs kraftigt, och målföljare i närheten väljer dig |
+| *Skuggprotokoll* | Infiltratör | Du ser din egen signatur så som fienden ser den | *Släck*: din signatur går mot noll i några sekunder och lås på dig bryts |
+| *Jägarsinne* | Spårare | Du ser spår efter värme och rörelse en stund efter att någon gått förbi | *Märk*: målet kan inte släcka sin signatur på en halv minut |
+| *Elektronisk krigföring* | Störare | Du ser fiendens sensorer och deras räckvidd | *Störning*: bryter ett lås på dig eller en kamrat |
+| *Taktisk länk* | Gruppledare | Gruppen ser vad du har markerat | *Eldledning*: delar ditt lås med gruppen |
+| *Sprängteknik* | Sappör | Du ser vad ett skydd tål | *Riktad laddning*: tar bort ett skydd, en dörr eller en fordonsaxel |
+| *Adrenalstyrning* | Närstridare | Du behåller full fart som skadad | *Andra andningen*: du slåss vidare en kort stund efter att du borde ha gått ner |
+
+*Stödchip.* De är lika användbara i strid som utanför.
+
+| Chip | Roll | Grundfunktion | Förmåga |
+|---|---|---|---|
+| *Fältkirurgi* | Sjukvårdare | Återställer skadade i fält | *Res upp*: en utslagen kamrat kommer tillbaka i strid |
+| *Sensortolkning* | Spanare | Tullens och andras sensortäckning som en karta | *Sensorpuls*: lås genom rök och dimma i fem sekunder, röjer dig |
+| *Drönarstyrning* | Tekniker | Styr drönare och torn på distans | *Vaktdrönare*: ställer ut en drönare som låser och skjuter själv |
+| *Fältmekanik* | Mekaniker | Lagar fordon och dräkter i fält | *Nödlagning*: en utslagen dräkt, drönare eller fordonsdel fungerar igen |
+
+*Yrkeschip.* De är gjorda för arbete, men ingen är utan uppgift när det smäller.
+
+| Chip | Grundfunktion | Förmåga |
+|---|---|---|
+| *Seismisk spektraltolkning* | Ser fyndigheter | *Lyssna i marken*: steg och fordon syns genom väggar och berg |
+| *Krypteringsforcering* | Öppnar lås | *Regla*: låser en dörr eller sluss, eller vänder ett fientligt torn |
+| *Metallurgisk syntes* | Tillverkar och bedömer material | *Svag punkt*: gruppens skott mot ett pansrat mål gör mer |
+| *Biokemisk syntes* | Odlar och blandar kulturer | *Stimulans*: en kamrats nedkylningar går fortare en stund |
+| *Lastmästare* | Lastar, säkrar och bärgar fortare | *Bär ut*: du drar en utslagen eller en låda i full fart |
+
+Listan är en grund och ska växa. Regeln för nya chip är att grundfunktionen ger något att se eller kunna,
+aldrig en procentsats, och att varje förmåga som döljer har en förmåga som röjer: *Släck* möter *Märk*, rök
+möter *Sensorpuls*, *Dra eld* möter *Störning*.
+
+**Åtta spelstilar som exempel:**
+
+| Spelstil | Dräkt | Vapen | Chip |
+|---|---|---|---|
+| Prickskytt | Lätt, kappa | Precisionsgevär, pistol | Eldledning, Skuggprotokoll, Jägarsinne, Sensortolkning |
+| Anfallare | Medel | Kulsprutepistol, hagelgevär | Stormreflex, Adrenalstyrning, Sprängteknik, Fältmekanik |
+| Bålverk | Tung, sluten | Kulspruta, kraftverktyg | Bålverksdoktrin, Adrenalstyrning, Taktisk länk, Fältmekanik |
+| Skugga | Lätt | Pilgevär, klinga | Skuggprotokoll, Krypteringsforcering, Elektronisk krigföring, Sensortolkning |
+| Störare | Medel | Pulsvapen, pistol | Elektronisk krigföring, Drönarstyrning, Sensortolkning, Krypteringsforcering |
+| Sjukvårdare | Medel | Karbin | Fältkirurgi, Biokemisk syntes, Stormreflex, Lastmästare |
+| Pansarjägare | Medel | Robotvapen, karbin | Ballistisk eldledning, Sprängteknik, Metallurgisk syntes, Taktisk länk |
+| Prospektör i fält | Medel, sluten | Karbin, skärbrännare | Seismisk spektraltolkning, Metallurgisk syntes, Lastmästare, Fältmekanik |
+
 **Var chippet kommer ifrån är valet:**
 
 - **Licensierat** (Meridian): dyrt, löpande licensavgift, pålitligt, och du står i ett register.
@@ -456,6 +509,103 @@ samt wetware-chip om skåpet är kopplat till en fast neural terminal.
 Din kapacitet som prospektör, mekaniker, kirurg eller prisjägare styrs av de fysiska verktyg, skördare, dräkter
 och vapen du äger och underhåller. Varje tillverkat föremål bär tillverkarens märke och materialets ursprung
 ("stål från Kolvaktarnas norra ådra, smitt av X"), så att en skicklig hantverkare blir ett känt namn.
+
+Utrustning följer den flacka maktkurvan. **Ett föremål är aldrig bara bättre än ett annat. Det är bättre på
+något och sämre på något annat.** Mer skydd väger mer, och vikt hörs. En kraftfull sensor sänder, och den som
+sänder syns. Valet av utrustning är ett val av hur du tänker bli sedd och vad du tänker tåla.
+
+#### Sjutton platser
+
+En karaktär har sjutton platser för utrustning: åtta rustningsdelar, fyra lager och bärdon, två moduler och
+tre platser i händerna.
+
+| Plats | Del | Vad den avgör utöver skydd |
+|---|---|---|
+| **Rustning** | Hjälm | Sensorerna: hur fort du låser, på vilket avstånd och på vilken sorts signatur |
+| | Axelskydd | Stöd för tunga vapen och hur mycket du orkar bära |
+| | Bröstplåt | Det mesta av skyddet, och plats för dräktens kraftcell |
+| | Armskydd | Handledsdator: forcering, karta, fjärrstyrning av skördare och drönare |
+| | Handskar | Handlag: omladdning, vapenbyte, klättring, fart i forcering och bärgning |
+| | Benskydd | Rörlighet och hur fort du tar och lämnar skydd |
+| | Stövlar | Ljud och vibration, och fäste på is, sand, lera och lava |
+| | Bälte | Snabbåtkomst: fältkit, granater och celler som går att nå mitt i en strid |
+| **Lager och bärdon** | Underställ | Klimat och värmesignatur: hur mycket kroppsvärme som läcker ut |
+| | Kappa | Kamouflage mot ljus och värme, och skydd mot väder. Planetens väder avgör vilken. |
+| | Sele | Ammunition och hur många förbrukningsvaror du har med |
+| | Ryggsäck | Lastvolym, eller ett kraftpack för energivapen och tung dräkt |
+| **Moduler** | Dräktmodul 1 och 2 | Var och en ger en av dina åtta förmågor (avsnitt 3.7): *Rök*, *Kylpuls*, *Lockbete*, *Gripkrok*, *Sköldplåt* |
+| **Händerna** | Huvudvapen | Två förmågor medan det är i handen |
+| | Sidovapen | Två förmågor medan det är i handen. Att byta tar ett par sekunder. |
+| | Verktyg | Borr, skärbrännare, forceringsdosa, kirurgkit, skanner |
+
+**Tre sorters skada** möter tre sorters skydd: *kinetisk* (kulor, splitter, slag), *termisk* (strålvapen, eld,
+lava) och *elektrisk* (pulsvapen, som slår hårdast mot maskiner, fordon och elektronik). Ingen dräkt är bäst
+mot alla tre.
+
+**Tre viktklasser:**
+
+| Klass | Skydd | Rörlighet och signatur | Hör hemma hos |
+|---|---|---|---|
+| **Lätt** | Tål en träff eller två | Snabb, tyst, sval | Spanare, smugglare, jägare |
+| **Medel** | Tål en eldstrid | Varken eller. Flest platser för tillbehör. | De flesta, och alla som arbetar i fält |
+| **Tung** | Tål mycket, med kraftram som bär vikten | Långsam, hörs i marken och drar celler | Bålverk, belägringar, bärgare som lyfter |
+
+Delar ur olika klasser går att blanda fritt. **En hel dräkt i samma klass sluter tätt.** En sluten dräkt står
+emot gas, rök, strålning, sträng kyla och hetta, och den krävs för att röra sig fritt på Isvärlden och
+Askvärlden och i ruinernas djup. Det är skälet att samla en hel uppsättning, och det är ett skäl som finns i
+världen.
+
+**Utseendet berättar.** Det du bär syns, och den som möter dig kan läsa din klass, ditt vapen och ungefär
+vad du tål innan första skottet. Utseendet följer tillverkarens fraktion och planetens byggspråk (avsnitt
+14.6), och färg, märken och ytskikt är spelarens egna. Meridians dräkter är släta och fulla av sensorer.
+Järnfackets är svetsade och tunga. Utmarksförbundets är lätta och kamouflerade. Sundgillets ser ut som
+vanliga kläder.
+
+**Förlust och slitage.** Det du har på dig sitter kvar när du dör, men sliter. Innehållet i ryggsäck och sele
+blir liggande, enligt förlustregeln.
+
+#### Vapen
+
+Varje vapentyp har ett avstånd där den är bäst, ett sätt att förhålla sig till låset och en signatur när
+den avfyras. Vapnet i handen ger två förmågor.
+
+| Familj | Vapentyp | Bäst på | Särart | Exempel på förmågor |
+|---|---|---|---|---|
+| **Närstrid** | Klinga | 0–3 m | Tyst. Kräver inget lås. | *Tyst nedläggning*, *Parad* |
+| | Kraftverktyg (slägga, skärbrännare) | 0–3 m | Arbetsverktyg som vapen. Bryter skydd och pansar. | *Bräck*, *Skär upp* |
+| **Korta kulvapen** | Pistol | 5–30 m | Sidovapnet. Dras fortast. | *Snabbdrag*, *Dubbelskott* |
+| | Kulsprutepistol | 5–50 m | Låser fort på nära håll | *Svepande eld*, *Skjut i rörelse* |
+| | Hagelgevär | 0–20 m | Träffar även på dåligt lås | *Stoppskott*, *Dörröppnare* |
+| **Långa kulvapen** | Karbin | 50–200 m | Duger till allt, bäst på inget | *Kontrollerad skur*, *Täckande eld* |
+| | Precisionsgevär | 150–600 m | Kräver nästan fullt lås. Första skottet avgör. | *Riktat skott*, *Genomslag* |
+| | Kulspruta | 50–300 m | Tung. Bäst från stöd. | *Nedhållande eld*, *Spärreld* |
+| **Tunga vapen** | Granatkastare | 30–150 m | Yta i stället för mål. Driver ut ur skydd. | *Splitter*, *Rökgranat* |
+| | Robotvapen | 100–800 m | Kräver fullt lås. Mot fordon, torn och skördare. | *Målsökande robot*, *Toppattack* |
+| **Energivapen** | Strålkarbin | 50–250 m | Termisk. Nästan ljudlös men syns och värmer. Drar celler i stället för ammunition. | *Bränn igenom*, *Blända sensor* |
+| | Pulsvapen | 10–80 m | Elektrisk. Slår ut maskiner och elektronik. | *Överbelasta*, *Släck målföljare* |
+| **Tysta vapen** | Pilgevär | 10–60 m | Nästan ingen signatur. Bedövar i stället för att skada. | *Sövpil*, *Spårsändare* |
+
+- **Ammunition och celler är riktiga pengar.** Ett strålvapen bränner valuta. En robot kostar som en veckas
+  arrende. Det håller de tunga vapnen sällsynta utan att förbjuda dem.
+- **Tillbehör:** sikte, pipa eller dämpare, magasin och ammunitionssort. En dämpare sänker ljudet och
+  räckvidden. Pansarbrytande ammunition går igenom plåt men gör mindre mot oskyddade mål.
+- **Bedöva eller döda.** Pilgevär, pulsvapen och stoppskott slår ut utan att förstöra. Det är vad prisjägaren
+  som ska leverera levande, jägaren som vill ha intakt vävnad och rånaren som vill ha hel last behöver.
+
+#### Vem som gör vad
+
+Spelare tillverkar allt, av material vars egenskaper avgör resultatet (avsnitt 8.6). Fraktionerna har var sin
+styrka, och deras ritningar är värda att få tag i:
+
+| Fraktion | Bäst på |
+|---|---|
+| **Meridian** | Sensorer, hjälmar, energivapen, licensierade chip |
+| **Järnfacket** | Tung rustning, kraftramar, kulsprutor, tunga vapen, kraftverktyg |
+| **Utmarksförbundet** | Lätt rustning, kappor, stövlar, precisionsgevär, pilgevär |
+| **Sundgillet** | Dämpare, störsändare, dolda vapen, piratkopierade chip |
+
+Varje planet ger dessutom sina material och sina behov: isdubbar och värmeställ på Fjordvärlden, kylställ
+och sandfilter på Kanjonvärlden, täta sömmar och flytdon på Tidvattensvärlden.
 
 ### 7.4 Kunskap som data
 
@@ -1353,3 +1503,4 @@ som följde är införda i texten ovan. Punkt 13 kom ur den prövningen och är 
 | 13 | Världen växer med befolkningen | Hinner megastaden och nya navstäder växa i takt med spelarna, och vad händer under tiden? | Följ en värld från 500 till 5 000 spelare: när energin tar slut, när lederna blir fulla, vilken spelarstad som blir navstad. |
 | 14 | Procedurella städer hänger ihop | Hittar en spelare rätt i en stad hen aldrig sett, och ser tre megastäder ut som tre olika platser? | Generera de tre megastäderna på papper ur reglerna i 14.5 och 14.6: skelett, skeden, distrikt, landmärken. Gå en väg genom var och en. |
 | 15 | Sensorlåset bär striden | Är en målbaserad strid med åtta förmågor engagerande i en kvart, och går varje sätt att dölja sig att bemöta? | Skriv tre strider steg för steg (två mot tre till fots, ett överfall på en konvoj, en belägring) och lista varje beslut. Ställ upp alla sätt att bryta ett lås mot deras motåtgärder. |
+| 16 | Utrustningen ger val, inte en stege | Finns det en uppsättning som alltid är bäst, och har varje vapen, viktklass och stridschip en situation där det är rätt val? | Ställ de åtta spelstilarna i 7.1 mot varandra på tre avstånd och i tre väder. Leta efter den uppsättning som vinner överallt och det föremål ingen skulle välja. |
