@@ -1673,8 +1673,8 @@ Alla sexton punkter är prövade en gång på papper. Ingen prövning är en mä
 tal, och de skrivna prövningarna är resonemang. Ägaren har tagit ställning till det mesta som prövningarna pekade på, och de besluten är införda i texten
 ovan. De är inte prövade en gång till, utom dräktens dubbla mått och den enkla hjälmens varning: med dem varar
 striden 39 sekunder i median och bakhållet ger ett försprång i stället för en död. Motvikterna i striden är beslutade som regler för alla (värme, beredskap, skärande
-skada) och inte prövade, utom värmen, som tar ner kulsprutan för hårt med modellens tal. Öppet står att tre
-lika slår en blandad grupp.
+skada) och prövade en gång: värmen fungerar men är svår att ställa in, beredskap gynnar den som står stilla, och
+skärande skada gör striden på tre meter för kort. En blandad grupp slår tre lika när samverkan räknas med.
 
 | # | Antagande | Utslag | Prövning |
 |---|---|---|---|

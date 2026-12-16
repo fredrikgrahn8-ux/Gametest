@@ -30,6 +30,14 @@ KORTA = {"pistol", "kpist", "hagel", "puls", "pilgevar"}
 #  hantering  varje vapen har en hanteringstid från att bäraren stannat till full verkan
 #  rorelse    den som rör sig i det öppna låses 2,5 gånger fortare och låsets tak höjs
 #  narzon     inom 3 m följer målföljare dåligt: alla skjutvapen utom pistol får högst 30 % lås
+# Besluten efter andra omkörningen (prövas i del L):
+#  varme      som ovan, med VARMESKALA som mildrar talen
+#  beredskap  den som stått stilla i två sekunder håller ett förberett lås (60 %) mot den som rör sig in i vapnets räckvidd,
+#             och Rusning bryter inte det låset
+#  skarande   klinga och kraftverktyg: 40 % av skadan går förbi dräkten
+#  samverkan  det en blandad grupp har enligt konceptet: Sjukvårdaren lagar 8 dräkt/s på den mest skadade,
+#             och den som har Märk delar 70 % av sitt lås med gruppen
+VARMESKALA = 1.0
 VARME = dict(klinga=0, kraftverktyg=.03, pistol=.04, kpist=.10, hagel=.06, karbin=.06, precision=.03,
              kulspruta=.15, robot=.2, puls=.10, pilgevar=0, stralkarbin=.12)
 KYLNING = {"lätt": .08, "medel": .06, "tung": .045}
@@ -71,7 +79,7 @@ class F:
         s.las, s.spik, s.cd = 0.0, 0.0, {}
         s.ror, s.slack, s.rus, s.oppen, s.markt, s.sovd = False, 0.0, 0.0, 0.0, 0.0, 0.0
         s.alfa_kvar = True
-        s.varme, s.het, s.stilla = 0.0, False, 0.0
+        s.varme, s.het, s.stilla = 0.0, False, 2.0
     def lever(s): return s.kropp > 0
     def redo(s, c, t): return c in s.stil["chip"] and s.cd.get(c, -1) <= t
     def sig(s):
@@ -155,13 +163,18 @@ def strid(A, B, d, vader, tmax=240):
                     if vn and "nedhall" in VAPEN[vn] and g.las > 0.3: fart *= VAPEN[vn]["nedhall"]
                 if f.sovd > 0: fart *= 0.7
                 if "rorelse" in REGLER and m.ror: fart *= 2.5
-                if m.rus > 0 or m.slack > 0: fart = 0.0
+                bered = "beredskap" in REGLER and f.stilla >= 2 and m.ror and d <= w0["mx"] and m.slack <= 0
+                if (m.rus > 0 and not bered) or m.slack > 0: fart = 0.0
                 tak_las = 1.0
                 if "tak" in REGLER:
                     tak_las = min(1.0, 0.5 + 0.5 * m.sig() * min(1.0, 150 / max(d, 1))
                                   + (0.25 if "precision" in f.stil["vapen"] else 0)
                                   + (0.3 if "rorelse" in REGLER and m.ror else 0))
                 f.las = min(tak_las, f.las + fart * DT)
+                if bered: f.las = max(f.las, 0.6)
+                if "samverkan" in REGLER:
+                    delat = max((g.las for g in S if "mark" in g.stil["chip"] and g is not f), default=0) * 0.7
+                    f.las = max(f.las, delat)
                 if fart == 0 and d > tak and f.redo("puls", t):
                     f.cd["pulsaktiv"], f.cd["puls"], f.spik = t + 5, t + 30, f.spik + 1.0
                 if "mark" in f.stil["chip"] and f.las > 0.3 and f.redo("mark", t):
@@ -188,12 +201,16 @@ def strid(A, B, d, vader, tmax=240):
                 if "dronare" in f.stil["chip"] and d <= 100: v += 6 * f.las
                 x = v * DT
                 if vn and v > 0:
-                    anv.add((f.namn, vn)); f.spik = max(f.spik, VAPEN[vn]["sig"]); f.varme += VARME[vn] * DT
+                    anv.add((f.namn, vn)); f.spik = max(f.spik, VAPEN[vn]["sig"]); f.varme += VARME[vn] * VARMESKALA * DT
                     if "alfa" in VAPEN[vn] and f.alfa_kvar:
                         x += VAPEN[vn]["alfa"] * (0.5 if (not m.ror and m.oppen <= 0) else 1); f.alfa_kvar = False
                     if VAPEN[vn].get("sov"): m.sovd = 3.0
-                skador.append((m, x))
-        for m, x in skador:
+                forbi = 0.4 if "skarande" in REGLER and vn in ("klinga", "kraftverktyg") else 0.0
+                skador.append((m, x, forbi))
+            if "samverkan" in REGLER and any(f.namn.startswith("Sjukv") for f in S):
+                g = min(S, key=lambda q: q.drakt / q.drakt0); g.drakt = min(g.drakt0, g.drakt + 8 * DT)
+        for m, x, forbi in skador:
+            m.kropp -= x * forbi; x *= 1 - forbi
             tar = min(m.drakt, x); m.drakt -= tar; m.kropp -= (x - tar)
             if "tapp" in REGLER: m.las = max(0.0, m.las - 0.006 * x)
             if m.drakt < 0.3 * m.drakt0 and m.redo("nodlag", t):
@@ -463,6 +480,39 @@ def del_k():
     w, s, kvar, _ = strid([F(x, STILAR[x]) for x in blandad], [F(f"B{i}", STILAR["Bålverk"]) for i in range(3)], 100, "klart")
     print(f"  blandad grupp mot tre Bålverk: {'blandad' if w == 'A' else 'tre Bålverk'} vinner, {s:.0f} s, {kvar:.0%} kvar")
 
+def del_l():
+    global REGLER, VARMESKALA
+    print("\n\n######## L. TREDJE OMKÖRNINGEN: VÄRME, BEREDSKAP, SKÄRANDE SKADA ########")
+    print(f"{'regler utöver besluten':34}" + "".join(f"{n[:8]:>9}" for n in STILAR) + f"{'median':>8}{'30-90':>7}{'trångt 3 m: Anf, Skugga, Bålv':>32}{'Anf 20 m':>9}")
+    fall = [("inga", set(), 1), ("värme 100 %", {"varme"}, 1), ("värme 60 %", {"varme"}, .6), ("värme 40 %", {"varme"}, .4),
+            ("beredskap", {"beredskap"}, 1), ("skärande", {"skarande"}, 1),
+            ("alla tre, värme 60 %", {"varme", "beredskap", "skarande"}, .6),
+            ("alla tre, värme 40 %", {"varme", "beredskap", "skarande"}, .4)]
+    for txt, extra, sk in fall:
+        REGLER = set(ALLA) | extra; VARMESKALA = sk
+        r = rutnat(); v = r["vinst"]; r3 = rutnat(avst=(3,))["vinst"]
+        a20 = sum(r["per"][("Anfallare", 20, vd)] for vd in VADER)
+        print(f"{txt:34}" + "".join(f"{v[n]:>9}" for n in STILAR) + f"{med(r['tider']):>7.0f}s{andel(r['tider']):>7.0%}"
+              f"{str(r3['Anfallare']) + ', ' + str(r3['Skugga']) + ', ' + str(r3['Bålverk']):>32}{a20:>6}/21")
+    for sk in (.6, .4):
+        REGLER = set(ALLA) | {"varme", "beredskap", "skarande"}; VARMESKALA = sk
+        print(f"\nMed alla tre och värme {sk:.0%}, bäst per läge:")
+        r = rutnat()
+        for d in (20, 100, 300):
+            for vd in VADER:
+                m = max(r["per"][(n, d, vd)] for n in STILAR)
+                print(f"  {d:>3} m, {vd:6}: " + ", ".join(n for n in STILAR if r["per"][(n, d, vd)] == m) + f" ({m}/7)")
+        print("  vapen som aldrig används:", ", ".join(sorted(set(VAPEN) - {vn for _, vn in r["anv"]} - {vn for _, vn in rutnat(avst=(3,))["anv"]})) or "inga")
+    print("\nTre mot tre, 100 m, klart, alla tre och värme 60 %: blandad grupp (Bålverk först, Prickskytt, Sjukvårdare) mot tre av samma")
+    blandad = ["Bålverk", "Prickskytt", "Sjukvårdare"]
+    for txt, extra in (("utan samverkan", set()), ("med samverkan", {"samverkan"})):
+        REGLER = set(ALLA) | {"varme", "beredskap", "skarande"} | extra; VARMESKALA = .6
+        ut = []
+        for n in STILAR:
+            w, s, kvar, _ = strid([F(x, STILAR[x]) for x in blandad], [F(f"{n}{i}", STILAR[n]) for i in range(3)], 100, "klart")
+            ut.append(f"{n[:8]} {'B' if w == 'A' else ('S' if w else '-')} {s:.0f}s")
+        print(f"  {txt:15}: " + ", ".join(ut) + "   (B = blandad vinner, S = tre av samma)")
+
 if __name__ == "__main__":
-    del_a(); del_b(); del_c(); del_d(); del_e(); del_f(); del_g(); del_h(); del_k()
+    del_a(); del_b(); del_c(); del_d(); del_e(); del_f(); del_g(); del_h(); del_k(); del_l()
     print("\nklar")

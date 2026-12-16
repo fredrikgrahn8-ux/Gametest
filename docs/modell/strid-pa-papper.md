@@ -495,6 +495,64 @@ Motvikter som regler för alla, inte undantag på enskilda förmågor (modellens
 Öppet efter den här omkörningen: *Rusning* i första sekunden, närstrid mot hagelgevär på 3 m, och tre lika mot en
 blandad grupp. Ingen av de fyra reglerna löser dem.
 
+## Tredje omkörningen: värme, beredskap och skärande skada
+
+Besluten efter andra omkörningen, prövade var för sig och tillsammans (modellens del L). Värmen prövas med talen från
+fynd 19 i full styrka och mildrade. Beredskap: den som stått stilla i två sekunder har 60 % lås direkt mot den som
+rör sig in i vapnets räckvidd, och *Rusning* bryter inte det låset. Skärande skada: 40 % av skadan från klinga och
+kraftverktyg går förbi dräkten.
+
+| Regler utöver besluten | Prickskytt | Anfallare | Bålverk | Skugga | Störare | Sjukvårdare | Pansarjägare | Prospektör | Median | 30–90 s |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Inga | 33 | 38 | 46 | 27 | 34 | 19 | 24 | 31 | 39 s | 66 % |
+| Värme 100 % | 36 | 39 | 15 | 32 | 35 | 26 | 29 | 40 | 45 s | 63 % |
+| Värme 60 % | 34 | 40 | 39 | 29 | 35 | 18 | 24 | 33 | 40 s | 65 % |
+| Värme 40 % | 33 | 38 | 45 | 28 | 34 | 18 | 24 | 32 | 39 s | 66 % |
+| Beredskap | 29 | 36 | 48 | 26 | 36 | 20 | 25 | 32 | 34 s | 54 % |
+| Skärande | 33 | 38 | 46 | 27 | 34 | 19 | 24 | 31 | 39 s | 66 % |
+| Alla tre, värme 70 % | 30 | 37 | 37 | 28 | 36 | 19 | 25 | 40 | 37 s | 54 % |
+| Alla tre, värme 60 % | 30 | 37 | 42 | 27 | 37 | 19 | 25 | 35 | 36 s | 55 % |
+
+### Fynd 20. Värmen fungerar, men som en brant kant
+
+Vid 60 % av talen märks värmen knappt (Bålverk 39), vid 80 % faller Bålverket till 29 och vid 100 % till 15. Runt
+70 % står Bålverk och Anfallare lika (37). Kanten kommer av att en överhettad dräkt inte kan skjuta alls: antingen hinner
+kulsprutan avgöra före överhettningen eller inte. En värme som sänker verkan gradvis vore lättare att ställa in.
+Med alla tre och värme 60 % har varje avstånd sin vinnare: Anfallaren på 20 m, Bålverket på 100 m i klart väder,
+Prickskytten på 300 m i alla väder.
+
+### Fynd 21. Beredskap hjälper den som står stilla, och det är Bålverket
+
+Beredskap ändrar inte Anfallarens läge på 20 m (21 av 21): där står Anfallaren redan inom sitt avstånd och behöver
+inte rusa. Det tidigare fyndet om *Rusning* i första sekunden gäller alltså striden som börjar nära, inte rusningen.
+På 100 m ger beredskap försvararen lås direkt, vilket gynnar den som står stilla med långt vapen: Bålverket går från
+46 till 48, och striderna blir kortare (54 % inom 30–90 sekunder mot 66 %).
+
+### Fynd 22. Klingan slår redan hagelgeväret; det var dräkten som förlorade
+
+Fynd 13 var fel läst. Med samma dräkt och samma chip slår klingan hagelgeväret på 3 m även utan skärande skada
+(18 s, 21 % kvar). Skuggan förlorar i trånga lägen för att den bär lätt dräkt, inte för att klingan är svag.
+
+Skärande skada med 40 % förbi dräkten ändrar inga vinster i rutnätet, men gör striden på 3 m mycket kort: ett
+Bålverk eller en Prospektör med kraftverktyg slår ut en Skugga på 4 sekunder, och en klinga slår ut ett Bålverk på
+4 sekunder. Kroppen tål 50, och 40 % av 30 skada i sekunden tömmer den på fyra sekunder oavsett dräkt. Det bryter
+målet 30–90 sekunder. Andelen behöver vara liten (omkring 10–15 %) om regeln ska stå kvar.
+
+### Fynd 23. En blandad grupp vinner när modellen räknar med samverkan
+
+Modellen har hittills inte räknat med något som en blandad grupp har och tre lika saknar. Med två saker ur konceptet
+inlagda (Sjukvårdaren lagar dräkt på den mest skadade, och den som har *Märk* delar 70 % av sitt lås med gruppen)
+slår den blandade gruppen (Bålverk, Prickskytt, Sjukvårdare) tre av samma i alla åtta fall, tre Bålverk på 112 s.
+Utan samverkan förlorar den mot tre Bålverk, tre Pansarjägare och tre Prospektörer. Att tre lika vann var alltså en
+brist i modellen, inte i reglerna. Talen för lagning och delat lås är antagna.
+
+### Vad som återstår efter tredje omkörningen
+
+- Värmens form: tvärstopp vid överhettning eller gradvis sämre verkan.
+- Skärande skada: andelen förbi dräkten, eller om regeln behövs alls.
+- Beredskap: regeln gör inte det den var tänkt för.
+- Robotvapnet prövas inte i rutnätet (inga fordon), och strålkarbinen bärs inte av någon av de åtta uppsättningarna.
+
 ## Antaganden
 
 Alla tal finns överst i `stridsmodell.py`. De viktigaste:

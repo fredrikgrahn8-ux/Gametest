@@ -171,10 +171,10 @@ vapen som aldrig avfyrades: Bålverk: kraftverktyg, Pansarjägare: robot, Prospe
 regler utöver besluten             Pricksky Anfallar  Bålverk   Skugga  Störare Sjukvård Pansarjä Prospekt  median  30-90     trångt: 1:a och klinga-Skugga
 inga                                     33       38       46       27       34       19       24       31     39s    66%           Anfallare 20, Skugga 10
 värme                                    36       39       15       32       35       26       29       40     45s    63%           Anfallare 20, Skugga 10
-hanteringstid                            12       52       41       17       44       15       12       30     46s    74%            Anfallare 21, Skugga 5
+hanteringstid                            12       52       41       18       43       15       12       30     46s    74%            Anfallare 21, Skugga 6
 rörelse syns                             29       36       48       25       34       18       29       33     35s    53%           Anfallare 21, Skugga 10
 närzon                                   33       38       46       27       34       19       24       31     39s    66%           Anfallare 20, Skugga 10
-värme + hantering                        15       51       11       23       45       23       17       38     58s    71%            Anfallare 21, Skugga 5
+värme + hantering                        14       51       13       22       45       23       17       38     57s    70%            Anfallare 21, Skugga 6
 hantering + rörelse                      10       50       41       20       45       16       12       31     42s    65%            Anfallare 21, Skugga 7
 värme + rörelse                          30       40       20       26       36       26       33       41     39s    52%           Anfallare 21, Skugga 10
 alla fyra                                12       51       14       22       46       24       17       39     47s    63%            Anfallare 21, Skugga 7
@@ -190,5 +190,45 @@ Med alla fyra, bäst per läge:
   300 m, dimma : Prospektör (6/7)
   300 m, storm : Störare (6/7)
   blandad grupp mot tre Bålverk: tre Bålverk vinner, 132 s, 46% kvar
+
+
+######## L. TREDJE OMKÖRNINGEN: VÄRME, BEREDSKAP, SKÄRANDE SKADA ########
+regler utöver besluten             Pricksky Anfallar  Bålverk   Skugga  Störare Sjukvård Pansarjä Prospekt  median  30-90   trångt 3 m: Anf, Skugga, Bålv Anf 20 m
+inga                                     33       38       46       27       34       19       24       31     39s    66%                      20, 10, 13    20/21
+värme 100 %                              36       39       15       32       35       26       29       40     45s    63%                       20, 10, 8    20/21
+värme 60 %                               34       40       39       29       35       18       24       33     40s    65%                      20, 10, 13    20/21
+värme 40 %                               33       38       45       28       34       18       24       32     39s    66%                      20, 10, 13    20/21
+beredskap                                29       36       48       26       36       20       25       32     34s    54%                      21, 10, 13    21/21
+skärande                                 33       38       46       27       34       19       24       31     39s    66%                      20, 10, 13    20/21
+alla tre, värme 60 %                     30       37       42       27       37       19       25       35     36s    55%                      21, 10, 13    21/21
+alla tre, värme 40 %                     29       35       48       26       36       19       25       34     34s    54%                      21, 10, 13    21/21
+
+Med alla tre och värme 60%, bäst per läge:
+   20 m, klart : Anfallare (7/7)
+   20 m, dimma : Anfallare (7/7)
+   20 m, storm : Anfallare (7/7)
+  100 m, klart : Bålverk (7/7)
+  100 m, dimma : Bålverk, Störare, Pansarjägare, Prospektör (5/7)
+  100 m, storm : Skugga (5/7)
+  300 m, klart : Prickskytt (7/7)
+  300 m, dimma : Prickskytt (7/7)
+  300 m, storm : Prickskytt (6/7)
+  vapen som aldrig används: robot, stralkarbin
+
+Med alla tre och värme 40%, bäst per läge:
+   20 m, klart : Anfallare (7/7)
+   20 m, dimma : Anfallare (7/7)
+   20 m, storm : Anfallare (7/7)
+  100 m, klart : Bålverk (7/7)
+  100 m, dimma : Bålverk (7/7)
+  100 m, storm : Bålverk, Skugga (5/7)
+  300 m, klart : Bålverk (7/7)
+  300 m, dimma : Prickskytt (7/7)
+  300 m, storm : Prickskytt (6/7)
+  vapen som aldrig används: robot, stralkarbin
+
+Tre mot tre, 100 m, klart, alla tre och värme 60 %: blandad grupp (Bålverk först, Prickskytt, Sjukvårdare) mot tre av samma
+  utan samverkan : Pricksky B 12s, Anfallar B 37s, Bålverk S 65s, Skugga B 30s, Störare B 44s, Sjukvård B 67s, Pansarjä S 80s, Prospekt S 68s   (B = blandad vinner, S = tre av samma)
+  med samverkan  : Pricksky B 12s, Anfallar B 37s, Bålverk B 112s, Skugga B 29s, Störare B 44s, Sjukvård B 135s, Pansarjä B 62s, Prospekt B 70s   (B = blandad vinner, S = tre av samma)
 
 klar
