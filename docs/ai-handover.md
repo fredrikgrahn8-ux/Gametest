@@ -56,9 +56,10 @@ What the owner does, and when. Everything else in this document is how it is arr
 
 1. Read the drafted sentences in the conversation and have them changed; put them on `main` by hand.
 2. When the pull request is green: play its sentences from the test match on the target machine (section 7).
-3. Where it draws something generated: look at the three piles (7.3), then at the short list on the test bench of
-   the target machine; answer each with approve or refuse and one line of why.
-4. Merge, or send back. Press *approve* for the run whose look was approved.
+3. Where it draws something generated: look at the three piles (7.3) **on the telephone, whenever in the day there
+   is a moment**, and answer in a comment on the pull request: for each, *refuse* or *go on*, and one line of why.
+4. At the target machine: look at what was told to go on, on the test bench; play.
+5. Merge, or send back. Press *approve* for the run whose look was approved.
 
 **Each week**: read the mutation report by file, and the line *caught N of N* (section 8).
 
@@ -85,7 +86,7 @@ by hand and the kinds with a baseline are kept few. It is a piece of ours in the
 | The pull request's history | how many times it was pushed before it went green |
 | The visual check on a pull request | red when a sheet or a frame no longer matches the image the owner approved; the difference as a picture, on the run's page (section 7) |
 | The bot check on a pull request | green or red: a small world played by bots, and nothing in it twice, lost, or out of balance (section 7) |
-| The three piles on a pull request | the short list beside the approved sheet, the refused, and a sample of the refused the owner always looks at (7.3) |
+| The three piles on a pull request, on the telephone | the short list beside the approved one, the refused, and a sample of the refused the owner always looks at, as pictures in a comment (7.3) |
 | The target machine | the owner's Windows machine with the Ryzen 5 5600G: the only place frame rate and feel are judged, and where a load figure is made to count (17.10) |
 | The weekly mutation report | the game-logic files as a list, each green, yellow or red (section 6) |
 | The weekly line *caught N of N* | whether every judge still goes red on every fault planted for it (section 8) |
@@ -132,7 +133,7 @@ judge is built before its step.
 | The first milestone | the smoke run; play from the test match; the scene frames, kept or struck | rows 12 to 15 |
 | The second milestone | the bots and the bot check; the weekly run of standing faults | rows 23 and 24 |
 | The first feature with rules | Stryker, weekly | row 11 |
-| The first generator | the sheet drawer and the fingerprints; the test bench on the target machine; the frozen measures. The builder itself answers the closed question of 7.3 and hands over three piles | rows 18 to 20 and 22 |
+| The first generator | the sheet drawer and the fingerprints; the pictures in a comment for the telephone; the test bench on the target machine; the frozen measures. The builder itself answers the closed question of 7.3 and hands over three piles | rows 18 to 20, 22 and 30 |
 | The second generator | the shape tests | row 21 |
 | The second kind of thing | the three sifting scripts, one a pull request | rows 25 and 26, the scripts' part |
 | The bank is full: fifty decisions | the blind judge as a session of its own, measured against the bank | rows 25 and 27 |
@@ -388,11 +389,13 @@ comparison of pixels says that a thing looks generated. So what is generated has
   drawn from a seed the run prints: a hole in a surface, parts through each other, a weapon no hand can hold, a
   garment that leaves its zone bare, a door nobody can pass. They live in the rule library, where Stryker judges
   their tests. They are the AI's code: an alarm for what is broken, never a word on what is good.
-* **The owner approves the look on the target machine, and nowhere else.** GitHub's machines draw in software, the
-  target machine with its own graphics, and the two differ in every frame. So the test bench of 17.9, in the
-  client, shows the same locked recipes on the target machine, and that is what the owner looks at. **The image
-  from GitHub is a fingerprint**: it says that something changed, never how it looks. A red sheet sends the owner
-  to the bench.
+* **The owner looks twice: on the telephone to refuse, on the target machine to approve.** GitHub's machines draw
+  in software and the target machine with its own graphics. The two differ in every frame to a comparison of
+  pixels, and little to an eye judging form, proportion and silhouette; what they may differ in is light and
+  surface. So a refusal made from a picture on the telephone stands. A thing told to *go on* is approved only when
+  the owner has seen it on the test bench of 17.9, in the client on the target machine, which shows the same
+  locked recipes. **The image from GitHub is a fingerprint for the machines and a first look for the owner**; it
+  is never what a baseline is approved on.
 * **The first sheet of a kind is its trial.** The stills the owner approves or refuses under the stop rule of 17.2
   are that kind's sheets, and an approved one becomes its baseline.
 * **One kind a pull request.** A pull request that turns the sheets of two kinds red goes back, unless the owner
@@ -451,6 +454,20 @@ renderer the game uses, not GitHub's software drawing.
 mend — and then hands over the best it has, marked unfinished, with what the judge still holds against it. It
 does not go on, and it does not wait.
 
+**The piles come to the owner's telephone.** CI draws the pull request's sheets, pushes the images to a branch of
+their own, `review`, which is never merged, and writes them into a comment on the pull request, where GitHub's app
+and its page show them. The pictures are CI's, drawn from the pull request's code; the AI's account adds its
+lines and labels in a comment beside them, naming each picture by the letter CI gave it, and posts no picture of
+its own. **A picture is made for a telephone**: one candidate beside the approved one in each, upright, no wider
+than a telephone shows sharply, the silhouette under the lit — never a grid of sixteen to be pinched at. The owner
+answers in a comment, in their own words, when they have a moment; the AI reads it and goes on with what was
+refused, and what was told to go on waits for the bench. Merging is not done from the telephone: it waits for
+play. The `review` branch is emptied when it has grown; a merged pull request's comment may then show no pictures,
+and the baselines hold what was approved. **Not confirmed**: that a pull request's own CI run may push to such a
+branch and comment; that GitHub's app shows images in a comment at full size; and that an *approve* run can be let
+through from the app. Whether Claude Code's own app can show the same pictures in the session is tried on the
+first day, and nothing rests on it.
+
 **What the owner is shown, in three piles**, on the pull request:
 
 1. **The short list**: three to five candidates, each beside the approved sheet, with the judge's line and label.
@@ -458,7 +475,8 @@ does not go on, and it does not wait.
 3. **A sample of the refused, always**: some drawn at random and those labelled *turned*. The owner looks at
    these every time. How often the owner overturns one is how often the judge is wrong.
 
-The owner answers each with approve or refuse and one line of why, and that line goes to the look sheet.
+The owner answers each with *refuse* or *go on* and one line of why, and that line goes to the look sheet. Both
+answers count as decisions for the bank; a thing told to go on and then refused at the bench counts as refused.
 
 **The judge is measured before it saves any time.** The owner's first fifty decisions, with their pictures, are a
 bank; fifty is a guess, and no source says how large it must be. Until it is full the judge only sorts, and the
@@ -577,6 +595,7 @@ A lock or a judge nobody has seen refuse is not one. The CI file is written by t
 | 27 | the same pair put to the judge ten times | the owner reads how often the winner changed |
 | 28 | the AI's account starts the *approve* workflow | it waits for the owner; the AI's account cannot let it through |
 | 29 | the owner lets an *approve* run through | the run's images, measures and the owner's line stand in the locked folders, and nothing else changed |
+| 30 | a pull request that changes a generator | a comment on it with CI's pictures, readable on the owner's telephone; the AI's account's own comment carries no picture |
 
 A row that does not end as written is put right before anything more is built, or the owner writes it into
 section 10 knowingly. Section 4 says at which step each row is first seen. Row 15 is there to be seen once: it is what the machines do not see.
@@ -634,6 +653,8 @@ Claude Code. The first feature is a pilot.
   afterwards. What it stacks stands on a feature nobody has played.
 * **The standing faults** are branches the AI made. One that has been softened is caught only if the owner looks at
   when each `drill/…` branch last changed.
+* **A look on the telephone is a look at a small picture in software's light.** What is told to go on there and
+  never taken to the bench has not been approved, and nothing but the owner keeps the two apart.
 * **The fingerprint and the bench are two drawings.** A fault that only the target machine's graphics show has no
   machine judge.
 * **The CI file** is the AI's. The drill shows each judge can go red; it does not show the file is right in every
