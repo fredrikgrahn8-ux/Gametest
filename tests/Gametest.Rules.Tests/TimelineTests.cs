@@ -47,7 +47,15 @@ public class TimelineTests
         Assert.Equal(4, timeline.Steps.Count);
         Assert.Equal(3, timeline.Checkpoints.Count);
         Assert.Equal(170, timeline.LastFrame);
-        Assert.Equal(new TimelineStep(30, "move_forward", true), timeline.Steps[0]);
+        // At 5 m/s and 30 fps: 24 frames forward (4 m, stopping short of the partner 5 m ahead), 15 frames right (2.5 m).
+        Assert.Equal(
+            [
+                new TimelineStep(30, "move_forward", true),
+                new TimelineStep(54, "move_forward", false),
+                new TimelineStep(120, "move_right", true),
+                new TimelineStep(135, "move_right", false),
+            ],
+            timeline.Steps);
         Assert.Equal(new Checkpoint(100, "after-walking"), timeline.Checkpoints[1]);
     }
 
