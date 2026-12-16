@@ -477,14 +477,19 @@ maskiner får exakt samma svar. Det som bara syns behöver inte vara lika på bi
 
 ### 2.6 Planeten som klot
 
-En planet är ett riktigt klot, och litet: **ett varv runt planeten med en crawler tar ungefär en timme.** Det är
-måttet som ligger fast. Med en crawler i 60 km/h ger det en radie på 10 km (riktvärde): omkrets 63 km, yta
-1 250 km², ungefär som en stor kommun. Var och en av kubens sex sidor är knappt 16 km bred.
+En planet är ett riktigt klot, och litet: **ett varv runt planeten tar ungefär en timme med det snabbaste
+markfordonet.** Det är måttet som ligger fast. Med ett lätt fordon i 150 km/h ger det en radie på 25 km
+(riktvärde): omkrets 157 km, yta 7 850 km². En tung, lastad crawler i 60 km/h behöver två och en halv timme för
+samma varv. Farten är alltså något man väljer och betalar för, i last och i signatur. Var och en av kubens sex
+sidor är knappt 40 km bred.
 
-Ett så litet klot syns. Horisonten ligger knappt 200 meter bort för den som står på marken och knappt 300 meter
-från en crawlers hytt. Det som är längre bort än så göms av klotets rundning om det inte står högt: en ås, ett
-torn, en mast. Höjd blir därför värdefull för både sikt och sensorer, och signaturens regler (avsnitt 3.5) och
-vapnens räckvidder ska läsas mot det måttet. Klotets rundning är med i sikten som servern räknar (1.4).
+Radie 25 km är den minsta som håller. På ett mindre klot får strukturerna inte plats utan att vildmarken tar slut,
+och horisonten hamnar närmare än vapnens räckvidd.
+
+Ett litet klot syns. Horisonten ligger knappt 300 meter bort för den som står på marken och 450 meter från en
+crawlers hytt. Det som är längre bort än så göms av klotets rundning om det inte står högt: en ås, ett torn, en
+mast. Höjd blir därför värdefull för både sikt och sensorer, och signaturens regler (avsnitt 3.5) och vapnens
+räckvidder ska läsas mot det måttet. Klotets rundning är med i sikten som servern räknar (1.4).
 
 - **Kuben som blåsts upp.** Klotet ritas och räknas som sex sidor med var sitt rutnät. Samma indelning används av
   servrarna (1.3), av markbiblioteket och av markritningen på klienten.
@@ -497,7 +502,7 @@ vapnens räckvidder ska läsas mot det måttet. Klotets rundning är med i sikte
   till 65 km och kan inte användas. Det är förslagets andra stora egna bygge, vid sidan av delgeneratorerna. Ett
   öppet projekt (cuberact, MIT) finns att börja från.
 - **Tom mark kostar inga servrar.** Bara rutor med spelare har en cellserver. Med rutor på 2 km har en sida av
-  kuben åtta gånger åtta rutor, och en hel planet knappt fyrahundra.
+  kuben tjugo gånger tjugo rutor, och en hel planet drygt tvåtusen.
 
 ### 2.7 Ljud ur recept
 
@@ -614,10 +619,10 @@ klient. Lasttester med hundratals låtsasklienter (1.14) körs utan bild och beh
 12. **Grunddatorn är svag och stilen krävande.** Inbyggd grafik och fotorealism drar åt var sitt håll. Det som
     räddar det är att detaljnivån är ett tal i generatorn. Om grundnivån ändå inte når 30 bilder i sekunden på
     ett torg sänks taken i 2.10, aldrig reglerna för vem som syns.
-13. **Klotet är litet mot det konceptet lovar.** En yta på 1 250 km² ska rymma megastad, vildmark, leder, fem
-    till femtusen spelare och tiotusentals strukturer. Långa, lugna sträckor (avsnitt 3.3) blir minuter, inte
-    timmar, och horisonten på 200 meter gör att långa skotthåll bara finns från höjder. Det ska prövas mot
-    konceptets avstånd och räckvidder innan det förs in där.
+13. **Klotet är litet mot det konceptet lovar.** En yta på 7 850 km² ska rymma megastad, vildmark, leder, femhundra
+    till femtusen spelare och tiotusentals strukturer. Långa, lugna sträckor (avsnitt 3.3) blir en timme eller
+    två, inte dagar, och horisonten på 300 meter gör att de längsta skotthållen bara finns från höjder. Det ska
+    prövas mot konceptets avstånd och räckvidder innan det förs in där.
 
 ## Gjorda val
 
@@ -644,7 +649,7 @@ klient. Lasttester med hundratals låtsasklienter (1.14) körs utan bild och beh
 | Grunddator | AMD Ryzen 5 5600G utan grafikkort, 1080p i 30 bilder i sekunden; den är också utvecklingens dator |
 | Receptens version | Ingen: alla föremål följer senaste generatorn |
 | Hus inuti | Planen är sanningen och räknas i det delade biblioteket; formen är klädsel |
-| Planeten | Ett riktigt klot, ett varv med crawler på en timme (radie 10 km), ritat och indelat som en kub med sex sidor |
+| Planeten | Ett riktigt klot, ett varv på en timme med det snabbaste markfordonet (radie 25 km), ritat och indelat som en kub med sex sidor |
 | Kropp och plagg | Byggnaden styrs av skelettet, så plaggen följer med |
 | Trängsel | En sammanslagen form per karaktär, enklare på håll, tak för antal i full detalj |
 | Djurens ambition | Fyra till sex riggmallar med delvarianter och uträknad gång |
