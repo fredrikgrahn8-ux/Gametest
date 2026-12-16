@@ -7,8 +7,6 @@ using NATS.Net;
 var stamp = BuildInfo.Read(Assembly.GetEntryAssembly() ?? typeof(GatewayHost).Assembly);
 var natsUrl = Environment.GetEnvironmentVariable("NATS_URL") is { Length: > 0 } url ? url : "nats://127.0.0.1:4222";
 
-Console.WriteLine($"gateway {stamp.Display}, listening on udp 7777");
-
 using var stop = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) =>
 {

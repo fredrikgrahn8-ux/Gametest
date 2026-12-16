@@ -46,6 +46,7 @@ public sealed class GatewayHost(BuildStamp stamp, INatsClient nats, TextWriter l
             return false;
         }
 
+        log.WriteLine($"gateway {stamp.Display}, listening on udp {port.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
         try
         {
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
