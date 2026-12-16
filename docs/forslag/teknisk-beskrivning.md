@@ -98,7 +98,9 @@ där, och håller vägen öppen.
 - **En fråga, ett svar.** All annan kod ställer en enda fråga till indelningen: *vem äger den här punkten?*
   Gateway, tjänster och cellservrar vet ingenting om hur svaret räknas ut. Det som räknar ut svaret kan bytas
   utan att något annat ändras.
-- **Nu: ett rutnät som kan delas.** Planeten delas i stora rutor (riktvärde 2 km). En ruta över sitt tak delas i
+- **Nu: ett rutnät som kan delas.** Planeten är ett klot (2.6). Klotet ses som en kub som blåsts upp: sex sidor,
+  var och en med sitt eget rutnät, utan poler där rutor kläms ihop. Varje sida delas i stora rutor (riktvärde
+  2 km). En ruta över sitt tak delas i
   fyra, och de i fyra igen, ned till ett minsta mått (riktvärde 250 m, större än vapnens räckvidd). Fyra rutor
   med låg last blir en igen. Det är få gränser där det är tomt och fler där det behövs.
 - **Rutor tilldelas servrar.** Världsservern tilldelar varje ruta en cellserver efter last (spelare,
@@ -174,6 +176,9 @@ och sikten byggs.
 - **Planetens stora drag bakas en gång.** Kedjan i 14.2 (plattor, erosion, klimat, biom, ådror) kan inte räknas
   ruta för ruta, eftersom en flod beror på hela sitt avrinningsområde. Den körs en gång när planeten skapas, till
   en grov karta som servern och alla klienter har som data. Detaljen ovanpå räknas ur fröet där den behövs.
+- **Läget är en sida och två heltal.** En plats på klotet anges som en av kubens sex sidor och ett läge på den i
+  hela centimetrar. Servern räknar aldrig med flyttal för var något är, och klienten ritar världen kring kameran
+  som nollpunkt, så att noggrannheten är densamma överallt på klotet.
 - **Detaljen räknas med heltal.** Det som avgör höjd och framkomlighet använder heltalshash och fasta tal, inte
   flyttal med sinus och cosinus, och en uppsättning kända svar testas på varje plattform. Det är så klient och
   server får samma mark.
@@ -340,8 +345,22 @@ Ett verktyg vid sidan av spelet, för dem som driver världen.
 
 ### 2.1 Principen: allt är ett recept
 
-Ingenting i världen är en färdig modell. Varje sak är ett **recept**: några tiotal tal som en generator gör om
-till form och yta.
+Inget tillverkat i världen är en färdig modell. Varje sak är ett **recept**: några tiotal tal som en generator gör
+om till form och yta.
+
+**Gränsen mellan genererat och handgjort.** Allt tillverkat genereras helt ur delgeneratorer: vapen, verktyg,
+dräktens hårda delar, fordon, maskiner, hus, inredning. Det levande har en handgjord grund som formas av tal:
+kropp, ansikte, händer, hår, djurens riggmallar och delar, växternas blad och bark. Svarvning och svepning gör
+plåt och rör väl, och ansikten illa.
+
+**Bildstilen är fotorealistisk.** Det ställer fyra krav på allt genererat, och de gäller varje generator:
+
+- Ingen kant är skarp. Varje generator fasar sina kanter, eftersom verkliga ting fångar ljus i kanten.
+- Ytorna bygger på uppmätta material (ambientCG och Poly Haven, CC0) som materialprogrammen blandar och färgar
+  efter materialets egenskaper.
+- Varje form får sin egen karta över hålor och kanter, räknad när formen byggs, så att smuts samlas i vrår och
+  slitage sitter på kanter.
+- Ljuset räknas i stunden. Ingenting kan förberedas, eftersom allt är genererat och världen ändras.
 
 ```
 recept = ritning + material + tillverkarens val + frö
@@ -352,6 +371,10 @@ recept = ritning + material + tillverkarens val + frö
 ```
 
 - **Nätverket skickar receptet,** inte modellen: några tiotal byte per föremål.
+- **Receptet bär ingen version.** Alla föremål följer den senaste generatorn. När en generator blir bättre blir
+  varje föremål den har gjort bättre, också de gamla. Priset är att en ändring kan flytta utseendet på det som
+  redan finns. Därför jämförs varje ändring av en generator mot godkända stillbilder av befintliga serier innan
+  den släpps (2.9), och en ändring som gör ett känt föremål oigenkännligt släpps inte.
 - **Klienten bygger formen** när den behövs och sparar den, med receptet som nyckel.
 - **En serie är en form.** Alla exemplar ur samma mall (avsnitt 7.7) har samma recept och delar samma form i
   minnet. Massproduktion är billig också för grafikkortet.
@@ -391,14 +414,14 @@ utrustning på håll, på samma sätt som hen läser en signatur. Utseendet kan 
 
 | Område | Hur det genereras | Vad som måste göras för hand |
 |---|---|---|
-| **Mark och planet** | Den kausala kedjan i avsnitt 14.2, bakad en gång till en grov karta (1.5), med detalj ur fröet. Marken i rutor med flera detaljnivåer. Tas färdigt: FastNoiseLite, Terrain3D som ritar marken på klienten (tak 65 km per sida, så en planet är flera områden). Förebilder att föra över till C#: mapgen4, WorldEngine. | Kedjans regler, materialprogram för mark, det delade markbiblioteket |
+| **Mark och planet** | Den kausala kedjan i avsnitt 14.2, bakad en gång för hela klotet till en grov karta (1.5), med detalj ur fröet. Marken ritas som rutor på kubens sex sidor, med finare rutor nära kameran (2.6). Tas färdigt: FastNoiseLite. Förebilder att föra över till C#: mapgen4, WorldEngine. | Kedjans regler, markritningen för klotet, materialprogram för mark, det delade markbiblioteket |
 | **Växter** | Varje art är ett recept för en växtgrammatik: förgrening, bladform, höjd. Arten följer av biomen. Formerna byggs en gång per art och ritas i mängd. | Grammatiken, ett tjugotal bladformer och barkmönster |
 | **Vapen och verktyg** | Delgeneratorer och en grammatik per vapentyp (tretton typer, avsnitt 7.3) | Profiler och fästpunkter per typ, greppens läge för händerna |
 | **Dräkt och kläder** | Sjutton platser är sjutton zoner på kroppen. Varje del är ett skal eller ett tyg som formas efter zonen och följer samma skelett. Viktklassen bestämmer tjocklek och täckning. Det som ligger under ett plagg döljs i stället för att hållas isär (förebild: geosets i World of Warcraft), efter en tabell över vad varje plats döljer och i vilken ordning lagren ligger. Mantlar och remmar: Godots SpringBoneSimulator3D. | En kropp, ett skelett, zonernas gränser, tabellen, tygets fall |
-| **Karaktärer** | En grundkropp med reglage för byggnad och ansikte. Reglagen bakas till en fast form när karaktären är skapad. Grundkroppen kan tas ur MPFB2 (det exporterade är CC0). | Reglagen, hår |
+| **Karaktärer** | En handgjord grundkropp (ur MPFB2, det exporterade är CC0) med uppmätt hud. **Byggnaden styrs av skelettet:** längd, axelbredd, benlängd och kraftighet ändras genom att skelettets ben skalas, så att alla sjutton plagg följer med av sig själva. Ansiktet har egna reglage, som bakas till en fast form när karaktären är skapad. | Reglagen, hår, hudens material |
 | **Rörelser** | Ett skelett och ett begränsat antal rörelser för alla människor. Händerna läggs mot greppens fästpunkter, så varje genererat vapen går att hålla. Tas färdigt: Godots inbyggda IK (4.6), Quaternius rörelsebibliotek (CC0) som grund. | Spelets egna rörelser |
 | **Fordon** | Redan modulära (avsnitt 6.1). Chassit genereras ur last och antal axlar, skrovet spänns mellan spant, modulerna sitter på fästpunkter. | Spantprofiler, hjul, band, moduler som delgeneratorer |
-| **Hus och strukturer** | En grammatik på ett rutnät: stomme, vägg, tak, öppning, detalj. Planetens byggspråk (avsnitt 14.6) är en uppsättning delgeneratorer, fraktionens stil en annan. | Fem byggspråk, fyra fraktionsstilar |
+| **Hus och strukturer** | **Planen är sanningen, formen är klädsel.** Grammatiken ger först en plan på ett rutnät: rum, väggar, dörrar, trappor, våningar. Planen räknas i det delade biblioteket, och det är den servern kontrollerar rörelse, sikt och lås mot. Klienten klär planen med form: stomme, vägg, tak, öppning, detalj. Tillverkarens prägel ändrar klädseln, aldrig planen. Planetens byggspråk (avsnitt 14.6) är en uppsättning delgeneratorer, fraktionens stil en annan. | Fem byggspråk, fyra fraktionsstilar |
 | **Städer** | Distrikt, kvarter, tomt, hus, i den ordningen (avsnitt 14.5), med samma husgrammatik som spelarnas. DeBroglie (MIT, C#) för att lägga delar som passar ihop. Ingen färdig stadsgenerator för Godot finns. | Reglerna för distrikt och gator |
 | **Djur** | Fyra till sex handgjorda riggmallar (fyrbent, tvåbent, sexbent, ormlik, flygande), var och en med delvarianter som skalas per art. Gången räknas ut ur benens längd med IK i stället för att animeras för hand. Arten följer av biomen. Förebilder: No Man's Sky, Spore. | Riggmallarna, delvarianterna, gångmodellen |
 | **Maskiner och drönare** | Som fordon och vapen: delar på fästpunkter | Delgeneratorer |
@@ -439,11 +462,86 @@ egenskaperna. Prägeln är allt däremellan.
 - Lika former ritas i mängd i ett anrop: växter, stenar, exemplar ur samma serie.
 - Ett fåtal materialprogram delas av allt, så antalet varianter grafikkortet måste byta mellan hålls lågt.
 - På håll ersätts en form av en enklare ur samma generator, och längst bort av en platt bild.
+- **En karaktär är en form.** När en karaktär byter utrustning slås alla delar ihop till en form och en yta, en
+  gång. Nära visas den fullt. På medelhåll visas en enklare form ur samma recept, och långt bort bara silhuetten:
+  viktklass, vapentyp och färger. Det är nog för att läsa en främling, vilket är vad silhuetten är till för.
+- **Trängsel har ett tak.** Klienten bygger de närmaste först och visar ett begränsat antal karaktärer fullt
+  samtidigt (2.10). Vem som syns och går att markera ändras aldrig av det, bara hur detaljerat de ritas.
 - Generatorerna ligger i samma C#-bibliotek som reglerna, så att servern kan läsa mått och fotavtryck ur samma
   recept utan att bygga formen.
 
 **Samma resultat överallt.** Allt som påverkar spelet (mått, vikt, fotavtryck, markens höjd) räknas så att alla
 maskiner får exakt samma svar. Det som bara syns behöver inte vara lika på bitnivå.
+
+### 2.6 Planeten som klot
+
+En planet är ett riktigt klot med en radie på 300 km (riktvärde): omkrets 1 900 km, yta 1,1 miljoner km².
+Horisonten ligger en kilometer bort för den som står på marken, och krökningen syns från en höjd. Ett varv runt
+planeten med en crawler tar över ett dygn.
+
+- **Kuben som blåsts upp.** Klotet ritas och räknas som sex sidor med var sitt rutnät. Samma indelning används av
+  servrarna (1.3), av markbiblioteket och av markritningen på klienten.
+- **Finare nära, grövre bort.** Varje sida delas i rutor som delas i fyra närmare kameran. Från omloppsbana syns
+  hela klotet grovt, på marken syns stenarna.
+- **Den grova kartan täcker hela klotet.** Kedjan i 14.2 räknas en gång för klotet: plattor, vindar, regnskugga,
+  floder. Kartan lagras som sex bilder, en per sida.
+- **Markritningen byggs själv.** Ingen färdig finns för ett klot i Godot. Terrain3D ritar bara platt mark upp
+  till 65 km och kan inte användas. Det är förslagets andra stora egna bygge, vid sidan av delgeneratorerna. Ett
+  öppet projekt (cuberact, MIT) finns att börja från.
+- **Tom mark kostar inga servrar.** Bara rutor med spelare har en cellserver. Det mesta av klotet är recept och
+  frö tills någon kommer dit.
+
+### 2.7 Ljud ur recept
+
+Ett genererat föremål låter som sina tal, på samma sätt som det ser ut som dem.
+
+- **Ljud sätts ihop ur lager.** Ett litet bibliotek av inspelade lager (smäll, mekanik, eko, motorvarv, steg,
+  läte) blandas, stäms och formas av receptet: kaliber och pipans längd för ett vapen, vikt och drivning för ett
+  fordon, storlek och kroppsplan för ett djur.
+- **Material hörs.** Steg, slag och släp låter efter underlaget och efter det som slår.
+- **Ljud är signatur.** Det spelaren hör följer samma regel som det sensorerna ser (avsnitt 3.5): det högljudda
+  hörs långt.
+- För hand görs lagren och reglerna, inte ett ljud per föremål.
+
+### 2.8 Ikoner och förhandsvisning
+
+- **Ikonen ritas ur receptet.** Varje föremål i lager, butik och kontrakt visas med en liten bild som klienten
+  ritar av föremålets form och sparar med receptet som nyckel. Ingen ikon görs för hand.
+- **Verkstaden visar föremålet medan det formas.** Varje val i toleransbudgeten och formbudgeten syns direkt på
+  föremålet, i handen eller på kroppen, innan något material har gått åt.
+- **Butiken visar varan som den är.** Den som handlar ser exemplaret, inte en bild av typen.
+
+### 2.9 Verktyg och tester för generatorer
+
+Generatorerna är spelets största egna bygge, och de får inte bedömas för hand en i taget.
+
+- **Ett provbord.** Ett verktyg där en generator prövas med reglage, och där tusentals slumpade recept visas sida
+  vid sida.
+- **Tester som hittar trasiga former:** hål i ytan, delar som går igenom varandra, ett vapen som inte går att
+  hålla, ett plagg som inte täcker sin zon, en dörr som inte går att gå igenom.
+- **Stillbilder mot godkända.** Varje generator har en uppsättning godkända stillbilder. Vid varje ändring ritas
+  de om och jämförs, och det som har flyttat sig visas för den som godkänner. Det är skyddet för regeln att alla
+  föremål följer senaste generatorn (2.1).
+- **Planen prövas för sig.** Husens planer (2.3) testas utan bild: varje rum går att nå, varje trappa leder
+  någonstans.
+
+### 2.10 Måldator och budget
+
+Fotorealism med allt genererat är dyrt, så taken sätts i förväg. Alla tal är riktvärden och ska mätas.
+
+| | Rekommenderad dator | Lägsta dator |
+|---|---|---|
+| Grafikkort | 8 GB minne, mellanklass | 6 GB minne |
+| Minne | 16 GB | 16 GB |
+| Bild | 2560×1440, 60 bilder i sekunden i vildmark, minst 30 i trängsel | 1920×1080, 30 bilder i sekunden |
+
+| Budget | Tak |
+|---|---|
+| Karaktärer i full detalj samtidigt | 40 |
+| Trianglar för en karaktär i full detalj | 40 000 |
+| Arbete på huvudtråden för att lägga in nya former | 2 ms per bild |
+| Tid att bygga ett föremåls form i bakgrunden | 50 ms |
+| Grafikminne för genererade former och ytor | 3 GB |
 
 ---
 
@@ -456,6 +554,8 @@ maskiner får exakt samma svar. Det som bara syns behöver inte vara lika på bi
    för hand av någon med öga för form. Generering tar inte bort det arbetet, den koncentrerar det. Rena
    delgeneratorer för allt har ingen skeppad förebild. Reträtten är handgjorda delar i platserna, som sträcks
    och skalas av föremålets tal; receptet och grammatiken är desamma, så bytet kan göras slag för slag.
+   Fotorealistisk stil skärper risken: det är den stil där genererat avslöjar sig lättast, och ingen förebild
+   finns för rena delgeneratorer på den nivån.
 3. **Djur och rörelse är den svåraste delen av genereringen.** Kroppar som formas kring ett skelett och gångar som
    räknas ut ser lätt stela eller underliga ut. Få kroppsplaner som fungerar är bättre än många som nästan gör det.
 4. **Kläder på en kropp som rör sig.** Sjutton lager som inte får gå igenom varandra är ett känt svårt problem.
@@ -471,6 +571,10 @@ maskiner får exakt samma svar. Det som bara syns behöver inte vara lika på bi
    Det är valt för att formen ska vara rätt från början. Priset är att det första spelbara dröjer, och att fel
    kan sitta i fogarna mellan programmen i stället för i spelet. Allt ska därför gå att starta med ett kommando
    på en maskin (1.11), och låtsasklienten (1.14) ska finnas innan tjänsterna fylls med innehåll.
+10. **Klotet är ett andra stort eget bygge.** Markritningen för ett klot finns inte färdig i Godot. Den och
+    delgeneratorerna är de två ting i förslaget som ingen har gjort åt oss, och båda måste lyckas.
+11. **Föremål kan ändra utseende.** Alla föremål följer senaste generatorn. Skyddet är jämförelsen mot godkända
+    stillbilder (2.9), och det skyddet är bara så bra som den som godkänner.
 
 ## Gjorda val
 
@@ -492,6 +596,13 @@ maskiner får exakt samma svar. Det som bara syns behöver inte vara lika på bi
 | NPC-beslut | Regler och nytta. Språkmodell bara för text, aldrig för beslut. |
 | Formernas grund | Delgeneratorer och grammatik |
 | Prägelns frihet | Proportioner, delar, yta, mönster, stilmall och stämpel. Stämpeln ur grundformer. |
+| Genererat och handgjort | Allt tillverkat genereras; det levande har handgjord grund som formas av tal |
+| Bildstil | Fotorealistisk |
+| Receptens version | Ingen: alla föremål följer senaste generatorn |
+| Hus inuti | Planen är sanningen och räknas i det delade biblioteket; formen är klädsel |
+| Planeten | Ett riktigt klot, radie 300 km, ritat och indelat som en kub med sex sidor |
+| Kropp och plagg | Byggnaden styrs av skelettet, så plaggen följer med |
+| Trängsel | En sammanslagen form per karaktär, enklare på håll, tak för antal i full detalj |
 | Djurens ambition | Fyra till sex riggmallar med delvarianter och uträknad gång |
 | Plattform | Dator först (Windows och Linux), handkontroll från början. Ingen konsol planeras, ingen webbläsare. |
 
@@ -500,7 +611,8 @@ maskiner får exakt samma svar. Det som bara syns behöver inte vara lika på bi
 1. **En cellserver under last:** 300 låtsasklienter mot en .NET-cellserver med LiteNetLib och Arch, tio gånger i
    sekunden. Det som mäts är tiden per varv, skräpsamlarens längsta paus och bandbredden per klient.
 2. **Samma mark:** kända svar för höjd och framkomlighet, lika på Windows och Linux, i klient och server.
-3. **De första delgeneratorerna:** rör, plåt, balk, vägg och skrov, bedömda på stillbilder, innan resten byggs.
+3. **De första delgeneratorerna:** rör, plåt, balk, vägg och skrov, bedömda på stillbilder mot fotografier av
+   verkliga ting, innan resten byggs. Det är provet på om fotorealism och delgeneratorer går ihop.
 4. **Överlämning:** en entitet som byter cellserver mitt i en strid, utan att något av värde finns två gånger
    eller ingen gång.
 5. **Löpnumret:** en cellserver fryses, dess ruta ges till en annan, och den frysta släpps. Ingenting den
@@ -510,3 +622,5 @@ maskiner får exakt samma svar. Det som bara syns behöver inte vara lika på bi
    sekunden.
 8. **Orleans bredvid last:** tjänsterna på samma maskin som en fullt lastad cellserver, utan att någon av dem
    störs.
+9. **Klotets mark:** en sida av kuben ritad från omloppshöjd ned till marken utan hack, på måldatorn.
+10. **Trängsel:** 300 karaktärer med genererad utrustning på ett torg, på måldatorn, mot taken i 2.10.
