@@ -28,6 +28,21 @@ written into this page.
 - [ ] *Workflow permissions*: **Read repository contents and packages permissions**.
 - [ ] *Allow GitHub Actions to create and approve pull requests*: **not ticked**.
 
+**1.2b The Actions policy for *locked paths*** (*Settings → Actions → Policies*)
+
+GitHub blocks the trigger `pull_request_target` in public repositories by default (*Securely using
+pull_request_target*, read 16 December 2026), and the check *locked paths* runs on it. Not in this page's first
+draft; the form's labels below are taken from GitHub's REST reference for the same setting.
+
+- [ ] *New policy*, the kind for workflow execution. Name: `locked paths`. Enforcement: **Active**.
+- [ ] Target: one workflow path, `.github/workflows/locked-paths.yml`, and nothing else.
+- [ ] *Restrict events*: on, with **`pull_request_target`** as the only allowed event.
+- [ ] *Restrict actors*: off.
+- [ ] Save, open it again and read the lines above off the saved page.
+
+Not tried: that this policy lifts the default block for that file. The first pull request into `main` shows it:
+*locked paths* runs, rather than failing with "Event 'pull_request_target' is not allowed".
+
 **1.3 SonarQube Cloud**
 
 - [ ] Sign in at `sonarcloud.io` **with the owner's GitHub account**, on the free plan for public projects.

@@ -2240,8 +2240,9 @@ the sinks, and a fault shows as a difference.
 | Accounts | OpenIddict with ASP.NET Identity | The neural registration |
 | Operation and measurement | Docker Compose, later k3s; OpenTelemetry, Prometheus | The cell manager |
 
-**Licenses.** What is brought in is MIT, Apache, Boost or CC0, and each dependency is checked against its own
-license file first. Code under GPL and AGPL (SWGEmu Core3, Ryzom Core, ACEmulator, TrinityCore) may be read, never
+**Licenses.** What is brought in is MIT, Apache, Boost, CC0 or the PostgreSQL License, and each dependency is
+checked against its own license file first. The PostgreSQL License, which PostgreSQL and Npgsql carry, was added by
+the owner on 16 December 2026: it is as free as MIT. Code under GPL and AGPL (SWGEmu Core3, Ryzom Core, ACEmulator, TrinityCore) may be read, never
 copied.
 
 ### 16.3 The partition
