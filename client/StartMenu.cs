@@ -7,8 +7,9 @@ using Godot;
 namespace Gametest.Client;
 
 /// <summary>
-/// The start menu: the client's build, the cluster found by LAN discovery and its build, and the button to the
-/// test match. Also the entry point that reads the command line and goes straight to the match when told to.
+/// The start menu: the client's build, the cluster found by LAN discovery and its build, the button to the test
+/// match and the two renderer-measurement buttons. Also the entry point that reads the command line and goes
+/// straight to the match or to the renderer measurement when told to.
 /// </summary>
 public partial class StartMenu : Control
 {
@@ -50,11 +51,19 @@ public partial class StartMenu : Control
         GetNode<Label>("%Client").Text = $"Client  {ClientStamp.Display}";
         GetNode<Button>("%Connect").Pressed += OnConnectPressed;
         start.Pressed += OnStartPressed;
+        GetNode<Button>("%MeasureForward").Pressed += () => OnMeasurePressed("forward_plus");
+        GetNode<Button>("%MeasureMobile").Pressed += () => OnMeasurePressed("mobile");
         start.Disabled = true;
         manual.Visible = false;
         mismatch.Visible = false;
 
         var options = ClientOptions.Parse(OS.GetCmdlineUserArgs());
+        if (options.MeasureRenderer && refusal is null)
+        {
+            Swap(this, GD.Load<PackedScene>("res://RendererTest.tscn").Instantiate());
+            return;
+        }
+
         var address = options.Address is { } text && IPAddress.TryParse(text, out var ip) ? ip : null;
         if (refusal is not null)
         {
@@ -205,6 +214,15 @@ public partial class StartMenu : Control
         }
 
         EnterMatch(found, smokeRun: false, slot: 1);
+    }
+
+    private void OnMeasurePressed(string renderingMethod)
+    {
+        if (!Measure.Start(renderingMethod))
+        {
+            refused.Text = "The measurement window could not be started.";
+            refused.Visible = true;
+        }
     }
 
     private void EnterMatch(IPAddress address, bool smokeRun, int? slot = null)
