@@ -93,9 +93,9 @@ a ruleset can require it. **From 2.1 on, nothing reaches `main` except by a pull
 
 | Required check (filled in from the AI's list) | Source |
 |---|---|
-| | GitHub Actions |
-| | GitHub Actions |
-| | GitHub Actions |
+| *build* | GitHub Actions |
+| *sonarqube* | GitHub Actions |
+| *judges* | GitHub Actions |
 | *locked paths* | GitHub Actions |
 
 - [ ] *Create*. Then open the ruleset again and read every line above off the saved page.
