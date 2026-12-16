@@ -213,7 +213,8 @@ The first day, in order:
    mutation run and the quota read off, the push figure set, and this document changed by what they show.
 ## 5. The lock
 
-A public repository on GitHub, set up **by the owner's own hands** on the settings pages from a checklist.
+A public repository on GitHub, set up **by the owner's own hands** on the settings pages from a checklist
+([The first day](first-day.md)).
 **Checked**: rulesets are free for public repositories; a private one needs a paid plan. **Public is the owner's
 decision** (16 December 2026): anyone can read and copy the concept, the code, the pictures on the `review`
 branch and the owner's comments, and a pull request from outside is closed unread.
