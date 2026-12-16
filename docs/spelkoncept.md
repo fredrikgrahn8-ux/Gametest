@@ -1,8 +1,8 @@
 # Spelkoncept: Hård sci-fi-MMO utan levels
 
-Det här är slutmålet i sin helhet. Dokumentet är konceptuellt: det säger vad spelet är och varför delarna hänger
-ihop, inte hur det byggs eller i vilken ordning. Avsnitt 15 listar vad konceptet måste bevisa och hur långt
-prövningen har kommit.
+Det här är slutmålet i sin helhet. Avsnitt 1–14 säger vad spelet är och varför delarna hänger ihop. Avsnitt 15
+listar vad konceptet måste bevisa och hur långt prövningen har kommit. Avsnitt 16–18 säger hur det byggs.
+Ingenting här säger i vilken ordning.
 
 **Vad som ligger fast.** Dokumentet är visionen som den första prototypen och allt efter den strävar mot. Det
 innehåller två slags påståenden, och de ändras på olika villkor:
@@ -28,6 +28,8 @@ innehåller två slags påståenden, och de ändras på olika villkor:
   hushåll, trettio till nittio sekunders strid) säger vilken storleksordning som är avsedd och varför. De är
   antaganden, prövade på papper där avsnitt 15 säger det, och de ställs in när spelet går att spela. Att
   ändra ett riktvärde är inte att ändra visionen. Att ändra en regel är det.
+- **Tekniken i avsnitt 16–18 är val, inte regler.** Ett tekniskt val ändras när en mätning visar att det inte
+  håller. Reglerna ovan ändras inte för teknikens skull.
 
 **Innehåll**
 
@@ -46,6 +48,9 @@ innehåller två slags påståenden, och de ändras på olika villkor:
 13. Fyra konfliktytor
 14. Klustret och världsgenereringen
 15. Vad konceptet måste bevisa
+16. Tekniken: nätverket
+17. Tekniken: procedurell generering
+18. Tekniken: risker och mätningar
 
 ---
 
@@ -1806,8 +1811,8 @@ och fraktioner själva skickar.
 
 ### 14.2 Den kausala genereringen
 
-Klient och server genererar exakt samma grundgeometri deterministiskt utifrån planetens seed, medan all
-spelarpåverkan lagras i ett rumsligt uppdelat Delta-lager. Genereringen är kausal: varje lager följer av de
+Klient och server genererar samma mark ur planetens frö (16.6), medan all spelarpåverkan lagras i ett rumsligt
+uppdelat Delta-lager. Genereringen är kausal: varje lager följer av de
 föregående, så att en kunnig spelare kan räkna ut varför något ligger där det ligger.
 
 0. **Planetens grunddata.** Avstånd till stjärnan, axellutning, andel vatten, atmosfärens täthet, tektonisk
@@ -1828,7 +1833,7 @@ föregående, så att en kunnig spelare kan räkna ut varför något ligger där
 6. **Stadens inre.** Distrikt, gator och byggnader växer fram ur platsen, stadens historia och planetens
    byggspråk (14.5 och 14.6).
 7. **Delta-lagret (MMO-persistens).** Utbrutna ådror, utplacerade skördare, spelarägda stadslokaler och
-   spelarbyggda byar lagras som kompakta delta-händelser som strömmas till spelare i närheten.
+   spelarbyggda byar lagras som kompakta delta-händelser, som når spelaren med det hen uppfattar (16.4).
 
 ### 14.3 Huvudbiom och underbiomer
 
@@ -2029,3 +2034,547 @@ Frågorna och hur de prövades:
 | 14 | Procedurella städer hänger ihop | Hittar en spelare rätt i en stad hen aldrig sett, och ser tre megastäder ut som tre olika platser? | Generera de tre megastäderna på papper ur reglerna i 14.5 och 14.6: skelett, skeden, distrikt, landmärken. Gå en väg genom var och en. |
 | 15 | Sensorlåset bär striden | Är en målbaserad strid med åtta förmågor engagerande i en kvart, och går varje sätt att dölja sig att bemöta? | Skriv tre strider steg för steg (två mot tre till fots, ett överfall på en konvoj, en belägring) och lista varje beslut. Ställ upp alla sätt att bryta ett lås mot deras motåtgärder. |
 | 16 | Utrustningen ger val, inte en stege | Finns det en uppsättning som alltid är bäst, och har varje vapen, viktklass och stridschip en situation där det är rätt val? | Ställ de åtta spelstilarna i 7.1 mot varandra på tre avstånd och i tre väder. Leta efter den uppsättning som vinner överallt och det föremål ingen skulle välja. |
+
+## 16. Tekniken: nätverket
+
+Avsnitt 16–18 säger hur spelet byggs. Motorn är Godot. Principen är att ta färdigt det som går och bygga bara
+det som är spelets eget. Underlaget, med källor och licenser, finns i [underlag/](underlag/).
+
+Tre egenskaper hos spelet gör tekniken enklare, och den lutar sig mot dem:
+
+- **Striden är målbaserad** (3.7). En förmåga mot ett mål är en händelse, inte en kula. Servern avgör inga
+  träffar i en fysikmotor.
+- **Signaturen avgör vem som ser vem** (3.1). Samma regel avgör vad servern skickar till vilken klient.
+- **Det som går utan tillsyn följer enkla regler.** En skördare går tills kassetten är slut eller silon är full.
+  Det räknas ut i efterhand och simuleras inte sekund för sekund.
+
+### 16.1 Programmen
+
+```
+ klienter (Godot)
+     │  UDP (LiteNetLib)
+ ┌───▼────────┐
+ │  Gateway   │  anslutning, inloggning, omkoppling
+ └───┬────────┘
+     │
+ ┌───▼──────────────────────────────── en planet ───────────────────────────────┐
+ │  Världsserver            ägarskap, indelning, världens klocka, väder, årstid │
+ │     ├── Cellserver 1 … N  simulerar allt som finns i sina rutor              │
+ │     └── tjänster:  NPC-strategi · ekonomi och huvudbok · kontrakt och marknad │
+ │                    strukturer och produktion · delta-lagret · socialt ·      │
+ │                    sparning                                                  │
+ └───────────────────────────────────────────────────────────────────────────────┘
+     │
+ klustertjänster (delas av alla planeter): konton, karaktärer, skytteltrafik, databas
+```
+
+Alla spelare finns i en värld, i ett kluster. Varje ruta i bilden är en modul med egen gräns, som kan gå som eget
+program på egen maskin. Från första dagen startas sex program, med ett kommando (Docker Compose):
+
+| Program | Innehåller | Antal |
+|---|---|---|
+| **Gateway** | Anslutning, inloggning, omkoppling | En |
+| **Cellserver** | Simuleringen | Minst två, alltid, också på utvecklingsdatorn |
+| **Tjänstevärden** | Världsservern med cellhanteraren, och alla övriga tjänster som moduler | En |
+| **NATS** | Meddelanden mellan programmen | En |
+| **PostgreSQL** | All lagring | En |
+
+- **Två cellservrar på samma planet, alltid.** Gränser, skuggor, överlämning, ägarregister och löpnummer är då
+  verkliga från första dagen och prövas av varje test. De går inte att lägga till efteråt.
+- **Modulerna i tjänstevärden talar som främlingar.** De når varandra, och nås av cellservrarna, bara genom
+  meddelanden som går att skicka över en ledning: inga delade objekt, inget delat minne, alltid med väntan på
+  svar. Ett test håller regeln. Att flytta ut en modul till eget program är då att ändra var den startas.
+- **Varje tjänst har en ägare per sak** (en struktur, ett kontrakt, ett gille), som läses in, svarar och sparas.
+  Det är formen Orleans kräver, så koden passar den dag Orleans tas in.
+- **Varje natt körs den fulla formen:** varje modul som eget program och tre cellservrar, mot låtsasklienter
+  (16.14). Tre cellservrar ger ett hörn där tre möts, vilket två aldrig ger.
+- **Efter mätning tas detta in:** den fulla formen också på dagen, Orleans, k3s (Kubernetes) och fler maskiner.
+
+### 16.2 Tjänsterna
+
+| Tjänst | Ansvar | Tillstånd |
+|---|---|---|
+| **Gateway** | Håller klientens anslutning, kontrollerar inloggning, begränsar takt, kopplar klienten till rätt cellserver och byter cellserver utan att klienten märker det. Klienten ser aldrig klustrets inre. | Inget |
+| **Världsserver** (en per planet) | Indelningen, världens klocka, väder och årstid. Innehåller cellhanteraren (16.10). | Litet, i minnet; ägarregistret ligger i databasen |
+| **Cellserver** (flera per planet) | Simulerar allt i sina rutor som finns nära en spelare: rörelse, strid, fältarbete, NPC:er med kropp. Har sista ordet om det. | Entiteterna i rutorna |
+| **NPC-strategi** | Fraktioner, småfraktioner och NPC-aktörer i stort: kassor, mål, rutter, beslut. Går i minuter. | Aktörernas minne och planer |
+| **Ekonomi och huvudbok** | Varje överföring av celler och varor, bokförd med källa och slut. Den enda som får skapa eller förstöra något. | Huvudboken |
+| **Kontrakt och marknad** | Kontrakt, order, panter, butikers lager, regionala handelsnät. | Kontrakt och order |
+| **Strukturer och produktion** | Skördare, gårdar, fabriker, kraftverk, arrende (16.8). | Strukturernas tillstånd |
+| **Delta-lagret** | Allt spelare har ändrat i världen, uppdelat rumsligt och versionerat. Cellservrarna läser ur det; det är ingen egen ström till klienterna. | Deltan |
+| **Socialt** | Gillen och deras bok, grupper, post, samtal. | Gillen, post |
+| **Sparning** | Den enda som skriver läge och tillstånd till lagringen. | Skrivkön |
+| **Konton och karaktärer** (kluster) | Inloggning, en karaktär per konto, den neurala registreringen. | Konton |
+| **Skytteltrafik** (kluster) | Flyttar en karaktär och containrar mellan två planeters världsservrar. | Resor |
+
+**Huvudboken är regeln om källor och slut (3.5) i kod.** Ingen annan tjänst kan ändra ett saldo eller ett lager.
+De begär en överföring, och huvudboken godkänner eller vägrar. Summan av allt som finns är källorna minus
+sluten, och ett fel syns som en differens.
+
+**Tekniken.**
+
+| Del | Tas färdigt | Byggs |
+|---|---|---|
+| Klient | Godot 4 med C# | Spelet |
+| Spelets regler | — | Ett bibliotek i C# utan motorns typer: rörelse, strid, fältarbete, mark, generatorer. Klient och servrar använder samma kod. |
+| Servrar | .NET; varje server är ett fristående program som använder regelbiblioteket | — |
+| Klient till gateway | LiteNetLib (UDP, pålitliga och opålitliga kanaler), MessagePack-CSharp | Kryptering ovanpå, omkopplingen |
+| Cellserver | Arch (ECS) | Simuleringen |
+| Mellan program | NATS med JetStream: anrop, händelser, upptäckt, rapporter om last | — |
+| Lagring | PostgreSQL | Huvudboken (dubbel bokföring i en transaktion, med nyckel mot dubbel leverans), sparningen, ägarregistret |
+| Långsamma tjänster | Orleans, när de sprids över flera maskiner | Tjänsternas innehåll |
+| Konton | OpenIddict med ASP.NET Identity | Den neurala registreringen |
+| Drift och mätning | Docker Compose, senare k3s; OpenTelemetry, Prometheus | Cellhanteraren |
+
+**Licenser.** Det som tas in är MIT, Apache, Boost eller CC0, och varje beroende kontrolleras i sin egen
+licensfil först. Kod under GPL och AGPL (SWGEmu Core3, Ryzom Core, ACEmulator, TrinityCore) får läsas, aldrig
+kopieras.
+
+### 16.3 Indelningen
+
+En planets mark (17.6) delas i rutor, och varje ruta ägs av en cellserver. Indelningen följer var spelarna är.
+
+- **En fråga, ett svar.** All annan kod ställer en enda fråga till indelningen: *vem äger den här punkten?* Hur
+  svaret räknas ut kan bytas utan att något annat ändras.
+- **Rutorna kan delas.** En ruta är 2 km som störst. En ruta över sitt tak delas i fyra, och de i fyra igen, ned
+  till 250 m, som är längre än vapnens räckvidd. Fyra rutor med låg last blir en igen.
+- **Rutor tilldelas servrar efter last** (spelare, NPC:er med kropp, strider). En cellserver äger en
+  sammanhängande grupp rutor. En server över sitt tak lämnar rutor i kanten till en granne eller till en ny
+  server. Rutor utan spelare har ingen server.
+- **Tröghet.** Tilldelningen ändras långsamt, och en entitet byter ägare först när den är en bit in hos grannen,
+  så att den som står på gränsen inte studsar fram och tillbaka.
+- **Nödbromsen.** Blir den minsta rutan överfull sänks takten i den och i alla rutor inom skotthåll, lika mycket,
+  så att alla som kan påverka varandra lever i samma tid. Spelarna ser hur mycket tiden är sänkt.
+
+**Över gränsen.**
+
+- **Skuggor.** Varje cellserver får en läskopia av grannens entiteter nära gränsen. En spelare ser och kan
+  markera ett mål hos grannen. Skuggorna går direkt mellan cellservrarna eller genom NATS; det avgörs av mätning 7.
+- **Händelser, inte fysik.** En förmåga mot ett mål hos grannen skickas som en händelse till den cellserver som
+  äger målet, och den avgör utfallet.
+- **Ett sällskap har ett ankare.** En besättning, en grupp i strid eller ett jobb med flera händer har ett
+  ankare: fordonet, gruppens ledare eller jobbet. Alla i sällskapet ägs av den cellserver som äger ankarets
+  ruta, också den som står en bit in hos grannen, och sällskapet byter server som en enhet. Den som går längre
+  än 150 m från ankaret räknas som ensam.
+- **Överlämning.** När en entitet byter cellserver skickar den gamla ägaren hela tillståndet till den nya, och
+  gateway kopplar om klienten. Klienten märker ingenting.
+
+**Stora strider.** En belägring delas i mindre rutor mitt i striden. Belägringens noder (10.4) och reglerna mot
+klungan (3.7) sprider spelarna, och annars finns nödbromsen.
+
+| Riktvärde | Tal |
+|---|---|
+| Spelare per cellserver | 150–300 |
+| Simuleringstakt | 10 gånger i sekunden, 20 för fordon i fart |
+| Samtidiga spelare per planet | 500–5 000 |
+| Cellservrar per planet | 5–40 |
+| NPC:er med kropp per cellserver | Högst 300, och högst två per spelare i närheten |
+
+### 16.4 Vad klienten får veta
+
+Servern skickar en entitet till en klient bara om klienten kan uppfatta den: den är nära, eller dess signatur
+når klientens sensorer. Regeln om signatur (3.1) är alltså bokstavligen vad nätverket gör.
+
+- **Fusk.** Klienten kan inte visa det den inte har fått. En släckt crawler bakom en ås finns inte i klientens
+  minne.
+- **Fjärran, starka signaturer** (en fabrik, en konvoj, en strid) skickas som en grov markering i låg takt.
+  Detaljerna kommer när avståndet krymper.
+- **Byggnader är undantaget.** Det som står byggt skickas till alla inom 1 km, oavsett sikt och signatur, så att
+  landskapet ritas utan luckor. Filtret gäller det som rör sig och pågår: spelare, NPC:er, fordon, drift, strid,
+  och vad en byggnad innehåller. En bas göms bakom terräng och avstånd, inte bakom signaturen.
+- **Hur det räknas.** Vem som uppfattar vem räknas en till två gånger i sekunden. Ett rutnät ger kandidaterna i
+  närheten, signaturregeln ger räckvidden, och sikten prövas mot en grov höjdkarta. Det som en gång uppfattats
+  stannar kvar ett par sekunder, så att inget blinkar vid en åskam.
+
+### 16.5 Vad som skickas
+
+| Slag | Exempel | Hur | Takt |
+|---|---|---|---|
+| **Läge** | Var något är, åt vilket håll, i vilken fart | Opålitligt: det senaste gäller, ett tappat paket skickas inte om | 10 gånger i sekunden nära, 5 på medelhåll, 1 på långt håll |
+| **Verkan** | Förmåga, träff, skada, steg i ett jobb, värme | Pålitligt och i ordning | När det händer |
+| **Sällan** | Utrustningens recept, namn, en struktur, en plan | Pålitligt: hela saken en gång, sedan bara ändringar | När det ändras |
+
+- **In och ut.** Filtret i 16.4 avgör när en sak börjar och slutar skickas. Klienten får hela saken en gång, och
+  ett besked när den försvinner.
+- **Klienten visar andra 150 ms i efterhand** och jämnar ut rörelsen mellan två kända lägen. Sin egen karaktär
+  visar den genast.
+- **Uppåt skickar klienten sitt läge** 10 till 20 gånger i sekunden, opålitligt, och sina avsikter pålitligt.
+- **Varje meddelande bär serverns varvnummer,** så att klient och server menar samma ögonblick.
+- **Ett läge är omkring 14 byte:** heltal i centimeter från rutans hörn.
+- **Protokollet har ett versionsnummer.** Gateway släpper inte in en klient av fel version.
+
+| Bandbredd per klient | Ned | Upp |
+|---|---|---|
+| Vildmark | 5 kB/s | 2 kB/s |
+| Stad eller strid | 20 kB/s | 2 kB/s |
+| Tak | 30 kB/s | 4 kB/s |
+
+När taket nås glesas läge ut, det avlägsna först. Verkan glesas aldrig.
+
+### 16.6 Servern har sista ordet
+
+- **Klienten skickar avsikter:** gå hit, markera den, använd förmågan, välj *fort* i det här steget.
+- **Klienten rör, servern kontrollerar.** Klienten flyttar sin karaktär och sitt fordon med Godots fysik. Servern
+  kör ingen fysikmotor. Den kontrollerar varje steg mot regler: högsta fart för fordonet och lasten, markens
+  lutning, strukturers volymer, räckvidd. Det som bryter reglerna rättas tillbaka, och upprepade brott loggas.
+- **Fordon mot fordon avgörs av en regel:** fart och vikt ger skadan och vem som stannar.
+- **Allt som har verkan avgörs på servern:** träff, skada, steg i ett jobb, last.
+- **Läget är heltal:** hela centimetrar från kartans hörn. Klienten ritar världen med kameran som nollpunkt.
+- **Planetens stora drag bakas en gång.** Kedjan i 14.2 körs när planeten skapas, till en grov karta som servern
+  och alla klienter har som data. Detaljen ovanpå räknas ur fröet där den behövs.
+- **Samma mark inom centimetrar, och servern avgör.** Klient och server kör samma kod. Servern räknar bara det
+  den behöver: höjd, framkomlighet och fotavtryck. Den kontrollerar rörelse med några centimeters marginal. Där
+  något ska stå exakt (en struktur, en plan) gäller serverns tal, och de skickas till klienten.
+
+### 16.7 NPC:er i tre nivåer
+
+| Nivå | Var | Takt | Vad |
+|---|---|---|---|
+| **Strategi** | NPC-strategitjänsten | Minuter | Fraktionens budget, en åkares nästa uppdrag, ett rånarbands val av led. Aktören är en post med kassa, minne och en plats i nätet av leder. |
+| **Resa** | NPC-strategitjänsten | Sekunder | Aktörer på väg, långt från spelare, flyttas längs leden utan att simuleras i detalj. |
+| **Kropp** | Cellservern | Simuleringstakten | Nära en spelare får aktören en kropp: sinnen, strid, fältarbete. När spelaren är borta blir den en post igen. |
+
+- **Samma individ på alla nivåer,** med samma kassa och minne (8.5 och 9.3).
+- **Taket för kroppar** står i 16.3. De närmaste och de som spelare har med att göra får kropp först.
+- **Folkmassan i en megastad** är utsmyckning på klienten, utan tillstånd och utan verkan.
+- **Beslut tas med regler och vägning av nytta.** En språkmodell får skriva repliker och nyhetsblad, aldrig
+  avgöra något.
+
+### 16.8 Det som går utan tillsyn räknas ut i efterhand
+
+En struktur sparar sitt tillstånd och en tidpunkt. När någon besöker den, plundrar den eller frågar efter den
+räknar tjänsten ut vad som hänt sedan sist: hur länge kassetten räckte, när silon blev full, hur många exemplar
+linjen hann. Tiotusentals strukturer kostar ingenting medan ingen tittar. En väckarklocka sätts bara för det
+som andra ska märka, till exempel att en strömlös struktur packas ned.
+
+### 16.9 Beständighet och fel
+
+- **Huvudboken äger sakerna.** Varje föremål och alla celler står i huvudboken. Ett ägarbyte gäller först när
+  det är bokfört. Cellservern har en kopia av vad en spelare bär.
+- **Cellservern äger förbrukningen.** Ammunition, kassetters laddning och slitage räknas i cellservern och
+  bokförs i klump med några sekunders mellanrum. Faller servern däremellan blir några skott ogjorda, och
+  ingenting kan finnas två gånger.
+- **Läge och tillstånd sparas med några sekunders mellanrum,** av sparningstjänsten ensam.
+- **En cellserver som faller ersätts.** Dess rutor ges till en ny eller till grannarna, och entiteterna läses in
+  från senast sparade läge. Spelarna tappar några sekunder, inget av värde.
+- **Världsservern går att starta om** utan förlust: ägarregistret i databasen är den enda sanningen.
+
+### 16.10 Hur klustret körs
+
+Inget klusterramverk skrivs. Färdiga program gör var sin sak, och cellservrarna är vanliga .NET-program med egen
+tråd för sin takt.
+
+| Uppgift | Vem |
+|---|---|
+| Vem äger vilken ruta | **Ägarregistret:** en tabell i PostgreSQL med varje rutas cellserver och varje cellservers löpnummer |
+| Hitta varandra, tala med varandra, rapportera last | NATS |
+| Starta program, och starta om dem som fallit | Docker Compose, senare k3s |
+| Bestämma vem som ska ha vilken ruta | **Cellhanteraren** |
+
+- **Cellhanteraren** är det enda som byggs för klustrets skull. Den sitter i världsservern, läser lasten,
+  bestämmer vilken cellserver som har vilken ruta, skriver det i ägarregistret och låter starta och stänga
+  cellservrar. Den når startaren genom ett enda gränssnitt, så bytet från Docker Compose till k3s är en klass.
+- **Löpnumret skyddar mot dubbla ägare.** En cellserver får ett löpnummer när den startas och ett nytt varje
+  gång dess rutor ändras. Allt den vill spara eller bokföra bär numret, och sparningen, huvudboken och gateway
+  vägrar ett gammalt. En cellserver som har hängt sig, blivit ersatt och vaknar igen blir avvisad och stänger
+  sig. Numret sitter på cellservern och inte på rutan, eftersom ett sällskap kan ägas av en annan server än
+  rutans (16.3).
+- **Orleans står vid sidan, när det tas in.** Cellservrar och gateway är klienter till Orleans, inte medlemmar i
+  dess kluster, så tjänsternas felvakt kan aldrig rösta ut en hårt lastad cellserver.
+- **Uppdatering.** Cellservrarna byts i ett kort, annonserat stopp per planet, och spelarna loggas ut enligt
+  3.4. Gateway och tjänsterna byts ett program i taget utan stopp.
+- **Reserven,** om mätningarna visar att uppsättningen inte håller: Orleans också för rutornas placering.
+
+**Tre förlopp.**
+
+1. *En spelare loggar in.* Gateway läser i registret vem som äger rutan och kopplar klienten dit.
+2. *En stad fylls.* Cellservern rapporterar hög last. Cellhanteraren låter starta en till och skriver över några
+   rutor på den, och den gamla lämnar över det som finns i dem.
+3. *En cellserver faller.* En ny startas, skrivs in som ägare med nytt löpnummer och läser in senast sparade läge.
+
+### 16.11 Resan mellan planeter
+
+Skytteln är en egen ruta som följer med. Under de fem minuterna (6.6) flyttar skytteltjänsten karaktären till
+den andra planetens världsserver, och klienten genererar ankomstplatsen i bakgrunden.
+
+### 16.12 Inloggning, kryptering och skydd
+
+- **Inloggning** går över HTTPS till kontotjänsten, som ger en biljett med kort livslängd och en nyckel för
+  sessionen. Gateway svarar bara den som visar en giltig biljett i sitt första paket.
+- **Trafiken krypteras** paket för paket med sessionens nyckel, i ett tunt lager ovanpå LiteNetLib med .NET:s
+  inbyggda krypto.
+- **Takt och storlek begränsas** per klient i gateway. Överbelastning utifrån möts av värdleverantörens skydd.
+- **Klienten litas aldrig på.** Det den inte får veta skickas inte (16.4), och det den påstår kontrolleras (16.6).
+- **Servern loggar det som avslöjar fusk och botar:** rättade rörelser, omöjliga takter, dygn utan paus, och
+  varje bokning i huvudboken.
+
+### 16.13 Säkerhetskopior
+
+- **Löpande kopia.** Databasens ändringslogg arkiveras fortlöpande till en annan plats, och en hel kopia tas
+  varje natt. En andra databas följer den första och kan ta över.
+- **Vid en olycka** förloras högst en minut, och världen är uppe inom en timme.
+- **Hela världen eller ingenting.** En återställning gäller alla planeter och huvudboken till samma ögonblick,
+  eftersom en del skulle skapa eller förstöra värde.
+- **Återställningen övas** regelbundet på en kopia.
+
+### 16.14 Låtsasklienter
+
+En låtsasklient är ett program utan bild som loggar in genom gateway och spelar som en spelare, med samma
+regelbibliotek och nätverkskod som klienten. Den byggs före det mesta av spelet; mätningarna i 18.2 kräver den.
+
+- **Last:** hundratals mot en cellserver, tusentals mot en planet.
+- **Överlämning och fall:** låtsasklienter korsar gränser medan cellservrar flyttas, fryses och dödas.
+- **Ekonomi:** låtsasklienter med yrken kör veckor av spel på timmar mot huvudboken.
+- **Varje natt** körs en liten värld i den fulla formen (16.1), och summan i huvudboken ska stämma.
+
+### 16.15 Spelledarverktyg
+
+- **Se:** en karta med rutor, cellservrar, last och spelare, och huvudbokens flöden.
+- **Rätta:** flytta en karaktär som sitter fast, återföra ett föremål genom huvudboken, stänga av ett konto.
+- **Granska:** anmälda stämplar, namn och samtal.
+- **Allt en spelledare gör bokförs** med namn och orsak. Ingenting skapas vid sidan av huvudboken.
+
+## 17. Tekniken: procedurell generering
+
+### 17.1 Allt är ett recept
+
+Inget tillverkat i världen är en färdig modell. Varje sak är ett **recept**: några tiotal tal som en generator
+gör om till form och yta. Receptet är ritningen med platser i 7.7, ifylld av hantverkaren.
+
+```
+recept = ritning + material + tillverkarens val + frö
+                │
+           generator (samma på alla klienter)
+                │
+        form, yta, kollision, detaljnivåer
+```
+
+- **Allt tillverkat genereras helt:** vapen, verktyg, dräktens hårda delar, fordon, maskiner, hus, inredning.
+- **Det levande har en handgjord grund som formas av tal:** kropp, ansikte, händer, hår, djurens riggmallar,
+  växternas blad och bark.
+- **Det handgjorda tas ur fria bibliotek (CC0):** kropp ur MPFB2, rörelser och djur ur Quaternius, ytor ur
+  ambientCG och Poly Haven, ljudlager ur fria samlingar. Det som inte finns fritt förs upp på en köplista.
+- **Profiler, grammatiker och byggspråk skrivs som tal och text,** så att de görs utan modelleringsprogram och
+  bedöms på stillbilder.
+- **Nätverket skickar receptet,** inte modellen. Klienten bygger formen när den behövs och sparar den, med
+  receptet som nyckel.
+- **Måtten fryses, utseendet följer med.** Det som påverkar spelet (mått, vikt, fotavtryck, plan, fästpunkter)
+  räknas en gång när föremålet tillverkas, sparas som tal i föremålet och ändras aldrig. Utseendet inom måtten
+  följer den senaste generatorn. Ett hus kan få finare fasad, aldrig en flyttad vägg.
+- **Servern bygger aldrig det som syns.** Den läser de frysta talen.
+- **En serie är en form.** Alla exemplar ur samma mall (7.7) delar recept och form i minnet.
+
+**Bildstilen är sann och stram:** riktiga proportioner, riktiga material, enkelt ljus.
+
+- Ingen kant är skarp. Rundningen görs i ytan, så att den inte kostar trianglar.
+- Ytorna bygger på uppmätta material, som materialprogrammen blandar och färgar efter materialets egenskaper.
+- Varje form får en karta över hålor och kanter när den byggs, så att smuts samlas i vrår och slitage sitter
+  på kanter.
+- Ljuset räknas i stunden. Ingenting förberäknas, eftersom världen ändras.
+
+### 17.2 Fyra lager
+
+1. **Delgeneratorer.** En generator gör ett slags del: en pipa, en kolv, en vägg, en axel, en plåt. Den tar
+   mått och en profil och ger en form genom att svarva, dra ut, svepa eller spänna en yta mellan spant, i de
+   detaljnivåer som begärs. Generatorerna byggs i regelbiblioteket och lämnar formen till Godots ArrayMesh.
+   geometry3Sharp används för tyngre nätarbete.
+2. **Grammatik.** En ritning säger vilka delar som sitter var, hur de fäster i varandra och inom vilka mått. En
+   karbin är låda, pipa, kolv, grepp, magasin och sikte.
+3. **Material blir yta.** Materialets egenskaper (8.6) ger färgton, glans, korn och åldrande. Ett fåtal delade
+   materialprogram ritar alla ytor. Stål ur en viss ådra har sin ton.
+4. **Tillverkarens prägel** (17.4).
+
+**Formen följer talen.** En pipa byggd för räckvidd är lång, en dräkt byggd för skydd är tjock, en kylare byggd
+för hård drift är stor. Utseendet kan inte ljuga om vad saken är.
+
+**Generatorerna prövas ett slag av sak i taget:** vapen, sedan dräkt, fordon och hus.
+
+- **Provet.** De första generatorerna för slaget ritas som stillbilder på måldatorn, och ägaren godkänner dem
+  eller inte. Inget slag byggs ut före sitt prov.
+- **Stoppregeln.** Ett slag som faller två gånger får i stället fria färdiga delar (CC0) i ritningens platser,
+  som sträcks och skalas av föremålets tal. Receptet, grammatiken och de frysta måtten är desamma.
+
+### 17.3 Område för område
+
+| Område | Hur det genereras | Görs för hand |
+|---|---|---|
+| **Mark** | Kedjan i 14.2, bakad till en grov karta (16.6), med detalj ur fröet. Terrain3D ritar marken; FastNoiseLite ger bruset. | Kedjans regler, materialprogram för mark |
+| **Växter** | Varje art är ett recept för en växtgrammatik: förgrening, bladform, höjd. Arten följer av biomen. Formerna byggs en gång per art och ritas i mängd. | Grammatiken, ett tjugotal bladformer och barkmönster |
+| **Vapen och verktyg** | Delgeneratorer och en grammatik per vapentyp (7.3) | Profiler och fästpunkter per typ, greppens läge |
+| **Dräkt och kläder** | De sjutton platserna är sjutton zoner på kroppen. Varje del är ett skal eller ett tyg som formas efter zonen och följer skelettet. Viktklassen ger tjocklek och täckning. Det som ligger under ett plagg döljs, efter en tabell över vad varje plats döljer och i vilken ordning lagren ligger. Mantlar och remmar: SpringBoneSimulator3D. | Zonernas gränser, tabellen, tygets fall |
+| **Karaktärer** | En grundkropp ur MPFB2. Kroppsbyggnaden ändras genom att skelettets ben skalas, så att plaggen följer med. Ansiktet har egna reglage, som bakas till en fast form när karaktären skapas. | Reglagen, hår, hudens material |
+| **Rörelser** | Ett skelett och ett begränsat antal rörelser för alla människor, med Quaternius som grund. Händerna läggs mot greppens fästpunkter med Godots IK, så varje genererat vapen går att hålla. | Spelets egna rörelser |
+| **Fordon** | Chassit genereras ur last och antal axlar, skrovet spänns mellan spant, modulerna sitter på fästpunkter (6.1). | Spantprofiler, hjul, band, moduler |
+| **Hus och strukturer** | **Planen är sanningen, formen är klädsel.** Grammatiken ger en plan på ett rutnät: rum, väggar, dörrar, trappor, våningar. Servern kontrollerar rörelse, sikt och lås mot planen. Klienten klär den med stomme, vägg, tak, öppning och detalj. Prägeln ändrar klädseln, aldrig planen. | Fem byggspråk (14.6), fyra fraktionsstilar |
+| **Städer** | Distrikt, kvarter, tomt, hus, i den ordningen (14.5), med samma husgrammatik som spelarnas. DeBroglie lägger delar som passar ihop. | Reglerna för distrikt och gator |
+| **Djur** | Fyra till sex riggmallar (fyrbent, tvåbent, sexbent, ormlik, flygande) med delvarianter som skalas per art. Gången räknas ur benens längd med IK. Arten följer av biomen. | Riggmallarna, delvarianterna, gångmodellen |
+| **Maskiner, drönare, inredning** | Som vapen: delar på fästpunkter, en grammatik per slag | Profiler |
+| **Slitage** | Ett lager ovanpå ytan som följer föremålets skick: repor, sot, lagningar | Ett materialprogram |
+| **Ytor** | Materialprogram framtagna i Material Maker, med ambientCG och Poly Haven som underlag | Materialprogrammen |
+
+Det blir några hundra delgeneratorer och grammatiker. Arbetet växer med antalet *slag* av saker, inte med
+antalet saker.
+
+### 17.4 Tillverkarens prägel
+
+Toleransbudgeten (7.7) flyttar föremålets egenskaper. **Formbudgeten** flyttar dess utseende och påverkar aldrig
+egenskaperna.
+
+- **Proportioner** inom ritningens gränser: kolvens vinkel, handskyddets längd, takets resning.
+- **Val bland delar:** ritningen tillåter flera delar i samma plats.
+- **Ytbehandling:** borstad, blånerad, målad, oljad, rå, i de pigment materialen ger.
+- **Mönster:** räfflor, nitrader, sömmar, vävar, med egna inställningar.
+- **Stämpeln:** tillverkarens märke, satt ihop ur ett bibliotek av grundformer, sitter fysiskt på föremålet.
+- **Stilmallen:** alla valen sparas och kan läggas på nästa föremål. En känd smed känns igen på en pistol, en
+  dräkt och ett hus.
+
+Fraktionens ritning ger grundstilen, planetens byggspråk ger materialen, och tillverkaren lägger sin prägel
+ovanpå. **Det som bär läsbarhet går inte att ändra:** silhuetten visar vapentyp och viktklass, storleken visar
+egenskaperna.
+
+### 17.5 Hur det körs i Godot
+
+- Former räknas i bakgrundstrådar och läggs in på huvudtråden när de är klara. Till dess visas en grov form ur
+  samma recept. Färdiga former sparas på disk med receptet som nyckel.
+- Detaljnivåerna kommer ur generatorn. På håll visas en enklare form, längst bort en platt bild.
+- Lika former ritas i mängd i ett anrop: växter, stenar, exemplar ur samma serie.
+- Ett fåtal materialprogram delas av allt. Per exemplar varierar högst sexton tal (färg, slitage, stämpel).
+- **En karaktär är en form.** När en karaktär byter utrustning slås delarna ihop till en form och en yta. På
+  medelhåll visas en enklare form, långt bort silhuetten: viktklass, vapentyp och färger.
+- **Trängsel har ett tak.** Klienten visar ett begränsat antal karaktärer i full detalj (17.10), de närmaste
+  först. Vem som syns och går att markera ändras aldrig av det.
+
+### 17.6 Planetens mark
+
+En planet i spelet är platt mark med hav eller ödemark runt om.
+
+- **Storlek:** 60 gånger 60 km. En lastad crawler i 60 km/h korsar den på en timme. Med rutor på 2 km är det
+  niohundra rutor.
+- **Kanten:** hav, eller ödemark som inget fordon tar sig över. Skytteln landar inne på kartan.
+- **Terrain3D ritar marken** på klienten, med finare rutor nära kameran. Servern räknar höjd och framkomlighet
+  ur regelbiblioteket.
+- **Den grova kartan täcker hela marken.** Kedjan i 14.2 räknas en gång. Planetens grunddata styr klimatet;
+  spelets mark är den del av planeten där folk bor.
+- **Sikten är fri.** En ås eller en mast syns på mils avstånd. Terräng, avstånd och signatur (3.1) avgör vad
+  som uppfattas.
+
+### 17.7 Ljud
+
+- **Ljud sätts ihop ur lager.** Ett litet bibliotek av inspelade lager (smäll, mekanik, eko, motorvarv, steg,
+  läte) blandas, stäms och formas av receptet: kaliber och pipans längd för ett vapen, vikt och drivning för ett
+  fordon, storlek och kroppsplan för ett djur.
+- **Material hörs.** Steg, slag och släp låter efter underlaget och efter det som slår.
+- **Ljud är signatur** (3.1): det högljudda hörs långt.
+
+### 17.8 Ikoner och förhandsvisning
+
+- **Ikonen ritas ur receptet** av klienten. Ingen ikon görs för hand.
+- **Verkstaden visar föremålet medan det formas.** Varje val i de två budgetarna syns på föremålet innan något
+  material har gått åt.
+- **Butiken visar exemplaret,** inte en bild av typen.
+
+### 17.9 Verktyg och tester för generatorer
+
+- **Ett provbord** där en generator prövas med reglage och tusentals slumpade recept visas sida vid sida.
+- **Tester som hittar trasiga former:** hål i ytan, delar som går igenom varandra, ett vapen som inte går att
+  hålla, ett plagg som inte täcker sin zon, en dörr som inte går att gå igenom.
+- **Stillbilder mot godkända.** Varje generator har godkända stillbilder. Vid varje ändring ritas de om och
+  jämförs, och det som har flyttat sig visas för den som godkänner. En ändring som gör ett känt föremål
+  oigenkännligt släpps inte.
+- **Husens planer testas utan bild:** varje rum går att nå, varje trappa leder någonstans.
+
+### 17.10 Datorerna
+
+| | Utvecklingsdatorn | Måldatorn |
+|---|---|---|
+| Roll | Servern, byggen, tester, stillbilder | Klienten och speltestet |
+| Processor | Intel i5-10500T, 6 kärnor och 12 trådar, lågeffekt | AMD Ryzen 5 5600G, 6 kärnor och 12 trådar |
+| Minne | 16 GB, varav 9–10 lediga för servern | 16 GB, delat med grafiken |
+| Grafik | Inbyggd (Intel UHD 630) | Inbyggd (Radeon), inget grafikkort |
+| System | Linux | Windows |
+
+**Spelet byggs för måldatorn,** i en enda bildnivå. Klienten byggs för Windows, servern för Linux.
+
+| Bild | Mål |
+|---|---|
+| Upplösning och takt | 1920×1080, räknad i lägre upplösning och förstorad; 30 bilder i sekunden |
+| Ljus | Sol, himmel och en skugga på nära håll |
+| Former | Få segment, kort siktdjup för detaljer |
+| Godots ritare | En enda, vald av mätning 11 |
+
+| Budget | Tak |
+|---|---|
+| Karaktärer i full detalj samtidigt | 12 |
+| Trianglar för en karaktär i full detalj | 12 000 |
+| Arbete på huvudtråden för att lägga in nya former | 3 ms per bild |
+| Tid att bygga ett föremåls form i bakgrunden | 100 ms |
+| Minne för genererade former och ytor | 1 GB |
+| Klientens hela minne, grafikens del inräknad | 10 GB |
+| Servern, liten värld i den fulla formen | 4 GB |
+| Servern under lasttest | 8 GB |
+
+**Högre bild senare är inställningar, inte ett nytt spel,** genom tre regler:
+
+- **Detaljnivån är ett tal i generatorn.** Ingenting görs i två utgåvor.
+- **Bilden ändrar aldrig spelet.** Vem som syns och går att markera beror inte på inställningar.
+- **Stämplar, mönster och slitage ritas i ytan,** inte som lösa dekaler.
+
+**Hur det mäts.**
+
+- **Bild och klient mäts på måldatorn.** Utvecklingsdatorn ritar stillbilder för granskning av form och yta;
+  bildtakt bedöms aldrig där.
+- **Servern mäts på utvecklingsdatorn,** bunden till fyra kärnor, med låtsasklienterna på de två övriga. Taken
+  är därmed försiktiga.
+- **Ett tak för en cellserver slås fast** med låtsasklienterna körda från måldatorn över nätet, som ett
+  speltest startat av ägaren.
+- **Fördröjning och tappade paket läggs på med avsikt,** eftersom det lokala nätet är bättre än spelares.
+
+## 18. Tekniken: risker och mätningar
+
+Ingenting i avsnitt 16 och 17 är mätt.
+
+### 18.1 Risker
+
+1. **Indelningen är det svåraste i nätverket, och den byggs först.** Tilldelning som ändras, överlämning och
+   strid över en gräns brukar tillsammans ta längst tid, och de löser en last som kommer först när en planet har
+   fler spelare än ett program klarar. Priset är att det svåraste byggs innan något går att spela.
+2. **Genererade saker kan se genererade ut.** Rena delgeneratorer för allt har ingen förebild i ett utgivet
+   spel. Kvaliteten avgörs av profiler och materialprogram, gjorda av någon med öga för form. Skyddet är
+   stoppregeln i 17.2.
+3. **Djur och rörelse.** Kroppar som formas kring ett skelett och gångar som räknas ut ser lätt stela ut.
+4. **Kläder på en kropp som rör sig.** Sjutton lager får inte gå igenom varandra. Skyddet är zoner med fasta
+   gränser och bestämd ordning.
+5. **Stämpeln kan missbrukas.** Skyddet är anmälan och granskning (16.15).
+6. **.NET i simuleringen är obelagt i den här skalan,** och likaså LiteNetLib. Skräpsamlarens pauser är den
+   kända faran. Mätning 1 avgör.
+7. **Orleans är oprövat tills det tas in.** Mätning 8 görs därför tidigt.
+8. **Föremål kan ändra utseende.** Skyddet är stillbilderna i 17.9, och det är så bra som den som godkänner.
+9. **Måldatorn är svag.** Nås inte 30 bilder i sekunden sänks taken i 17.10, aldrig reglerna för vem som syns.
+10. **Planeten kan vara för liten.** 3 600 km² ska rymma megastad, tre städer, vildmark, leder, upp till 5 000
+    spelare och tiotusentals strukturer. Måttet är inte prövat mot punkt 8 i avsnitt 15.
+11. **En byggnad går inte att gömma.** Ett fuskprogram kan visa varje bas inom en kilometer. Det som händer i
+    den är dolt.
+12. **Det fria räcker kanske inte.** Spelets egna rörelser och ovanliga kroppsplaner finns troligen inte fritt,
+    och hamnar på köplistan.
+13. **Ingen ordning är satt.** Ingenting här säger när strid och fältarbete första gången går att spela.
+    Ordningen sätts när delmålen bryts ut.
+
+### 18.2 Att mäta tidigt
+
+1. **En cellserver under last:** 300 låtsasklienter, tio varv i sekunden. Tiden per varv, skräpsamlarens längsta
+   paus och bandbredden per klient (16.5).
+2. **Samma mark:** kända svar för höjd och framkomlighet på Windows och Linux, i klient och server, med
+   skillnaden under marginalen (16.6).
+3. **De första delgeneratorerna:** provet för vapen (17.2).
+4. **Överlämning:** en entitet byter cellserver mitt i en strid, utan att något av värde finns två gånger eller
+   ingen gång.
+5. **Löpnumret:** en cellserver fryses, dess rutor ges till en annan, och den frysta släpps. Ingenting den
+   försöker spara eller bokföra går igenom.
+6. **Från fall till spelbart:** tiden från att en cellserver dödas tills spelarna i dess rutor spelar igen.
+7. **Skuggor:** direkt förbindelse mot NATS, i fördröjning och bandbredd.
+8. **Orleans bredvid last:** en tjänst (strukturer) i Orleans på samma maskin som en fullt lastad cellserver,
+   utan att någon av dem störs.
+9. **Marken:** genererad mark i Terrain3D, från en hög ås ned till marken utan hack, på måldatorn.
+10. **Trängsel:** 300 karaktärer med genererad utrustning på ett torg, på måldatorn, mot taken i 17.10.
+11. **Ritaren:** samma scen i Godots lätta (Mobile) och fulla (Forward+) ritare på måldatorn. Den som håller 30
+    bilder i sekunden med bäst bild väljs, och bara den byggs för.
