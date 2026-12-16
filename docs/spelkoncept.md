@@ -2159,9 +2159,16 @@ En planets mark (17.6) delas i rutor, och varje ruta ägs av en cellserver. Inde
 - **Händelser, inte fysik.** En förmåga mot ett mål hos grannen skickas som en händelse till den cellserver som
   äger målet, och den avgör utfallet.
 - **Ett sällskap har ett ankare.** En besättning, en grupp i strid eller ett jobb med flera händer har ett
-  ankare: fordonet, gruppens ledare eller jobbet. Alla i sällskapet ägs av den cellserver som äger ankarets
-  ruta, också den som står en bit in hos grannen, och sällskapet byter server som en enhet. Den som går längre
-  än 150 m från ankaret räknas som ensam.
+  ankare. Alla i sällskapet ägs av den cellserver som äger ankarets ruta, också den som står en bit in hos
+  grannen, och sällskapet byter server som en enhet. Den som går längre än 150 m från ankaret räknas som ensam.
+- **Ankaret är en sak i världen, inte en anslutning.** Det är i tur och ordning fordonet, jobbets plats,
+  gruppens ledare och annars den som varit längst i sällskapet. En spelare som kopplar ned eller slås ut är
+  kvar som ankare så länge kroppen finns i världen (3.4 och 7.6). Ett utslaget fordon är kvar som ankare så
+  länge vraket står.
+- **När ankaret försvinner går det vidare i samma ordning,** i samma varv och utan att sällskapet byter server.
+  Cellservern som äger sällskapet utser det nya ankaret och sparar det med sällskapet. Står det nya ankaret i
+  en annan servers ruta flyttas sällskapet dit som vid en vanlig överlämning, med samma tröghet. Den som då är
+  längre än 150 m från det nya ankaret räknas som ensam. Ett sällskap med en medlem kvar upphör.
 - **Överlämning.** När en entitet byter cellserver skickar den gamla ägaren hela tillståndet till den nya, och
   gateway kopplar om klienten. Klienten märker ingenting.
 
