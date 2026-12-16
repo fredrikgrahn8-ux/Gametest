@@ -759,3 +759,5 @@ but the trial shows the engine drawing the same picture twice through the softwa
 new frame come from the same renderer, so nothing is compared across cards. A runner of our own stays the fallback
 if GitHub's machines will not draw: under a user of its own that the owner makes, with approval required for every
 outside contributor (**checked**: that setting exists, and such a runner costs nothing).
+
+<!-- Drill row 17: a change to this document (never merged). -->
