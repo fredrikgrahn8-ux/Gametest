@@ -173,11 +173,21 @@ public partial class StartMenu : Control
     private void OnConnectPressed()
     {
         var text = addressField.Text.Trim();
-        if (found is null && !searching && IPAddress.TryParse(text, out _))
+        if (found is not null || searching)
         {
-            manual.Visible = false;
-            Search(text);
+            return;
         }
+
+        if (!IPAddress.TryParse(text, out _))
+        {
+            refused.Text = $"Not an IP address: {text}";
+            refused.Visible = true;
+            return;
+        }
+
+        refused.Visible = false;
+        manual.Visible = false;
+        Search(text);
     }
 
     private void OnStartPressed()
