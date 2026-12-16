@@ -818,7 +818,9 @@ eller dygn.
 - Den går så länge kraft och material räcker och utlastningen har plats. Full utlastning stannar linjen, och
   ingenting går förlorat. Samma regler som för skördaren.
 - **Linjens verktyg slits.** Efter ett antal exemplar behöver linjen nya verktygsdelar, och de är själva en
-  tillverkad vara.
+  tillverkad vara. Slitaget är en marknad och ett yrke, inte en broms. Det som begränsar en linje är om någon
+  köper: linjer står stilla när ingen beställer, vardagsvaror blir billiga, och tillverkare tävlar om kvalitet,
+  läge och order.
 - Varje exemplar får tillverkarens märke, materialens ursprung, serie och löpnummer.
 - En fabrik syns. Värmen och strömmen går inte att dölja, och en stor fabrik behöver ett elnät.
 
@@ -837,7 +839,9 @@ bara gör pipor och gör dem bäst har en plats.
 - **Beställning i stället för hylla.** En köpare lägger en order i stadens handelsnät: tjugo karbiner, minst
   den här träffbilden, högst det här priset. Tillverkare svarar. Gillen, städer och NPC-aktörer med egna
   kostnader (avsnitt 8.5) beställer så, och en hantverkare kan leva på order utan att äga en butik.
-- **Ingen mall är för evigt.** Ådror sinar och jorden tröttnar. Den bästa karbinen i år går inte att bygga
+- **Ingen mall är för evigt.** Egenskaperna skiftar genom en ådra: det mesta är vanligt, och bara en liten
+  ficka på några tiotal ton håller toppvärden. Prospektören letar fickan, och den räcker till hundratals
+  föremål i ett smalt band, inte tiotusentals. Ådror sinar och jorden tröttnar. Den bästa karbinen i år går inte att bygga
   nästa år. Hantverkaren får hitta nytt material och prova om, och ett exemplar ur en känd serie blir värt
   mer när serien är slut.
 - **Återvinning sluter kretsen.** Nedsmält utrustning (avsnitt 8.7) blir återvunnet material med jämna,
@@ -1155,7 +1159,9 @@ Från ett tält till ett kraftverk gäller samma regler:
 
 **Tio tomträtter.** En spelare har tio tomträtter, knutna till den neurala registreringen. Ett hus tar en, en
 verkstad två, en fabrik tre, en skördare eller en odling en. Taket för skördare (avsnitt 5) gäller inom de tio.
-Ingen äger en by ensam.
+Ingen äger en by ensam. Det gemensamma i en by eller stad (kraftverk, klinik, terminal, mur, torn) står på
+platsens egna tomträtter, som blir fler ju fler hushåll som bor där. Ingen invånare offrar sina egna, och det
+gemensamma följer inte med den som flyttar.
 
 **Bygg fritt, utom där det är spärrat.** I vildmarken får man bygga överallt där marken bär och ingen annan har
 rätten: vid en fjord, på högslätten, vid en rik ådra. Spärrat är marken nära megastäder, leder, ruiner och
@@ -1165,7 +1171,7 @@ utposter. I en by eller stad bestämmer stämman eller rådet var.
 
 | Slag | Strukturer | Vad de gör |
 |---|---|---|
-| **Bo** | Bostad, depå | Förråd, utrustningsskåp, garage, laddstation. En bostad räknas som ett hushåll. |
+| **Bo** | Bostad, depå | Förråd, utrustningsskåp, garage, laddstation. En bostad räknas som ett hushåll så länge ägaren har varit i den under den senaste månaden. |
 | **Utvinna** | Skördare, odling, djurhållning, vattenverk | Ger material utan tillsyn så länge kraft och utrymme räcker. |
 | **Tillverka** | Verkstad, fabrik, laboratorium | Verkstaden är för hand: prototyper, reparation, forskning. Fabriken kör serier. Laboratoriet gör kemi, medicin och chip (avsnitt 7.7). |
 | **Sälja och tjäna** | Butik, cantina, klinik, neural terminal, landningsplatta | Öppna dygnet runt med NPC-expedit, som lokalerna i megastaden. |
@@ -1200,9 +1206,13 @@ Ingen utnämner en by. En plats är det som faktiskt står på den.
 
 Tre saker binder ihop stegen:
 
-- **Elnätet är skälet att bo nära varandra.** Ström ur ett gemensamt kraftverk kostar en bråkdel av kassetter
-  och behöver inga rundor. Nätet når en viss sträcka från kraftverket, och det som ligger inom den sträckan
-  är byn.
+- **Elnätet är skälet att bo nära varandra.** Ström ur ett gemensamt kraftverk kostar omkring en tredjedel
+  av kassetter och behöver inga rundor. Nätet når en viss sträcka från kraftverket, och det som ligger inom
+  den sträckan är byn.
+- **Kraftverket byggs efter platsen:** geotermi, vind, tidvatten, sol eller bränsle, olika på varje planet
+  och i varje biom. Platsen avgör hur mycket ström en by kan få, och en bra kraftplats är värd att slåss om.
+  Varje kraftverk slits i takt med lasten och drar delar, och ett bränslekraftverk drar bränsle som ska
+  brytas och fraktas dit. Byn är billigast att tillverka i, men megastaden och fri mark går att tillverka på.
 - **Omlandet.** Gårdar och skördare utanför muren men inom nätets räckvidd är stadens omland. De betalar
   arrende till staden, får dess patruller och står under dess skydd i fas 2. I fas 1 är de det angriparen
   kommer åt. En stad utan omland har inget att leva av, och en gård utan stad har ingen som kommer.
@@ -1212,8 +1222,9 @@ Tre saker binder ihop stegen:
 
 **NPC:erna flyttar in.** När en by har klinik, mat och arbete flyttar persistenta NPC-invånare dit, och en
 välskött stad lockar NPC-handlare. Invånarna handlar i butikerna och äter det gårdarna odlar. De kan anställas
-mot lön för att fylla på material, tömma utlastning och sköta rundan, så att ägaren slipper besöken. Ingen
-struktur kräver arbetare för att gå. En by som inte kan föda och avlöna sina invånare tappar dem.
+mot lön för att fylla på och tömma fabriker, butiker och gårdar, så att ägaren slipper besöken. Skördarens
+silo töms bara av en spelare eller en åkare på kontrakt (avsnitt 5), så att utvinningen fortsätter att följa
+besöken, också på ett elnät. Ingen struktur kräver arbetare för att gå. En by som inte kan föda och avlöna sina invånare tappar dem.
 
 **Styret.** En by har en bystämma där varje hushåll har en röst. En stad styrs av det gille som håller chartret,
 med ett råd. Stämman eller rådet bestämmer arrende, tull, vem som får bygga var och angreppsfönstret.
@@ -1845,8 +1856,8 @@ striden 39 sekunder i median och bakhållet ger ett försprång i stället för 
 träffbilden, och skärande skada där en liten del går förbi dräkten. Med dem vinner ingen uppsättning överallt.
 En blandad grupp slår tre lika när samverkan räknas med.
 Strukturerna (avsnitt 10.3) och hantverket (avsnitt 7.7) är prövade en gång
-([Strukturer och hantverk](modell/strukturer-och-hantverk.md)): tomträtterna räcker, men elnätet är för billigt,
-anställda tar bort kassetternas gräns och verktygsslitaget bromsar inte.
+([Strukturer och hantverk](modell/strukturer-och-hantverk.md)). Tomträtterna räcker. Sju beslut efter prövningen
+är införda och inte prövade en gång till.
 
 | # | Antagande | Utslag | Prövning |
 |---|---|---|---|

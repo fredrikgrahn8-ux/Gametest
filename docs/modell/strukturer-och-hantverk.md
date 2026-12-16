@@ -107,6 +107,20 @@ ton, eller en egenskap som varierar inom ådran så att bara en liten del hålle
 5. Om verktygsslitaget ska vara en broms eller bara en marknad.
 6. Hur sällsynt det fina materialet är.
 
+## Beslut
+
+| Fråga | Beslut |
+|---|---|
+| Hushåll | En bostad räknas som hushåll så länge ägaren varit i den under den senaste månaden |
+| Elnätets pris | Kraftverket drar bränsle och delar. Nätström ska kosta omkring en tredjedel av kassetter. |
+| Kraftverkets källa | Planetens egen: geotermi, vind, tidvatten, sol eller bränsle. Skördartaket rörs inte. |
+| Anställda | Fyller på och tömmer fabrik, butik och gård. Skördarens silo töms bara av spelare eller åkare på kontrakt. |
+| Verktygsslitage | En marknad, ingen broms. Efterfrågan begränsar. |
+| Fint material | Ådran varierar inuti. En ficka på några tiotal ton håller toppvärden. |
+| Det gemensamma | Står på platsens egna tomträtter, fler ju fler hushåll |
+
+Besluten är införda i konceptet (avsnitt 10.3 och 7.7) och inte prövade en gång till.
+
 ## Antaganden
 
 - Ström per struktur, tomträtter per struktur och hushållens uppsättningar är satta för prövningen.
