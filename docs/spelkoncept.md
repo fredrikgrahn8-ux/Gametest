@@ -98,7 +98,7 @@ Alla roller i spelet gör i grunden samma sak: en expedition i sex led.
 
 ## 3. Grundreglerna
 
-Sex regler gäller överallt. Allt annat i dokumentet är tillämpningar av dem.
+Sju regler gäller överallt. Allt annat i dokumentet är tillämpningar av dem.
 
 ### 3.1 Signatur
 
@@ -127,7 +127,7 @@ Alla konflikter och jobb bygger på tre gemensamma, polerade kärnmekaniker utan
 princip: **tid under exponering.** Arbetet tar tid, arbetet höjer signaturen, och signaturen avgör vem som
 hinner dit.
 
-- **Taktisk strid.** Hög dödlighet och position före reflexer. Målet är att slå ut och ta, inte att utplåna.
+- **Taktisk strid.** Målbaserad, med sensorlås (avsnitt 3.7). Hög dödlighet och position före reflexer. Målet är att slå ut och ta, inte att utplåna.
   Varje skott kostar ammunition och celler som är riktiga pengar. Samma skademodell gäller person och fordon i
   samma steg: skadad, nödlagad, utslagen.
 - **Terminal- och låsforcering.** Ett och samma system öppnar säkerhetsvalv, slussar i ruiner, en skördares
@@ -168,6 +168,56 @@ kontrakt eller en mall.** Regeln gäller varor, pengar, NPC:er och hot lika (avs
 
 **Du förlorar aldrig något för att du inte loggade in. Du tjänar bara mindre.** En full silo eller en tom
 kassett stannar skördaren. En butik utan varor står tom. Ingenting förfaller av frånvaro annat än det som kostar löpande hyra.
+
+### 3.7 Striden: sensorlås
+
+Striden är målbaserad. Spelaren markerar en fiende och använder förmågor mot hen, utan att sikta för hand.
+Det håller striden lugn i händerna, fungerar med hög fördröjning och bär hundratals spelare på samma plats.
+Det som gör den krävande är att **låset måste förtjänas, och att platsen avgör mer än knapparna.**
+
+**Låset.** Vapnens målföljare låser på signatur: värme, ljud, vibration, radio och ljus.
+
+- **Låset börjar byggas i samma stund som en fiende markeras.** Det finns ingen särskild knapp för att låsa.
+  Att markera är att låsa.
+- **Låset har en kvalitet från 0 till 100 %.** Den växer fort mot ett mål med hög signatur och långsamt mot
+  ett kallt, tyst och stilla mål. Det går att skjuta på ett halvt lås, men träffbilden följer kvaliteten.
+- **Låset bryts** av skydd, rök, dimma, storm och av att målet släcker sin signatur. Utan signatur finns
+  inget att markera.
+- **Den som blir låst får veta det** när låset har passerat hälften. Från det att angriparen markerar går
+  klockan för båda.
+- **Att byta mål kostar.** Låset på det gamla målet sjunker undan på några sekunder, och det nya byggs från
+  noll.
+- **På nära håll går allt att låsa.** Ingen kan vara osynlig inom några tiotal meter, och varje sätt att
+  dölja sig har en motåtgärd.
+
+**Platsen.** Skydd, höjd, avstånd och flank ändrar utfallet mer än valet av förmåga. Varje vapen har ett
+avstånd där det är bäst. Skydd räknas bara från det håll det står mot, så den som kommer från sidan möter ett
+oskyddat mål.
+
+**Att skjuta syns.** Varje skott höjer den egna signaturen, och den som just har skjutit är lätt att låsa.
+Första salvan är därför värd mest, och den tillhör den som valde plats och väntade på fullt lås. Striden
+avgörs till stor del före första skottet.
+
+**Åtta förmågor.** Spelaren har åtta förmågor i taget, och inga fler går att ha framme:
+
+| Källa | Antal | Exempel |
+|---|---|---|
+| Vapnet i handen | 2 | *Riktat skott* (hög skada på fullt lås, lång nedkylning), *Nedhållande eld* (sänker målets låskvalitet) |
+| Dräkt och bälte | 2 | *Rök* (bryter alla lås genom molnet), *Fältkit* (nödlagar dig själv eller en kamrat) |
+| De fyra chippen | 4, en per chip | *Sensorpuls* (lås genom rök i fem sekunder, röjer dig för alla i närheten), *Störning* (bryter ett lås på dig), *Eldledning* (delar ditt lås med gruppen), *Fältkirurgi* (reser en utslagen) |
+
+Djupet kommer ur kombinationen. Ett chip som inte är gjort för strid ger också en förmåga som går att använda
+i en: prospektörens *Seismiska tolkning* hör steg genom en vägg, och forcerarens chip kan låsa en dörr bakom
+gruppen. Rollvalet inför en expedition (avsnitt 7.1) är därmed också ett val av hur gruppen slåss, och ingen
+är utan uppgift när det smäller.
+
+**Samma regler för alla.** Fordon, vapentorn, tullens bojar och småfraktionerna låser på samma sätt.
+Småfraktionernas sinnen (avsnitt 12.1) är deras lås: flocken följer värme och ljud, maskinerna vibration och
+radio. Den som vet vad en fiende ser vet hur hen ska gå.
+
+**Stora slag.** Reglerna är desamma med tre mot tre och med trehundra mot trehundra. I en belägring pekar
+gruppledare ut mål, *Eldledning* delar lås mellan grupper, och rök, skydd och flank avgör var linjen står.
+
 
 ## 4. Platsen: megastad, vildmark och årstider
 
@@ -385,6 +435,9 @@ spelarägda kliniker.
 *Krypteringsforcering* låter dig öppna lås. *Ballistisk eldledning*, *Metallurgisk syntes*, *Fältkirurgi* och
 *Sensortolkning* (tullens täckning som en karta) fungerar på samma sätt. Varje chip har en grundfunktion och
 ett par avancerade funktioner, till exempel att se fyndighetens djup och egenskaper och inte bara att den finns.
+
+**Varje chip ger också en av spelarens åtta förmågor i strid** (avsnitt 3.7). De fyra platserna avgör alltså
+både vad du kan arbeta med och hur du slåss.
 
 **Var chippet kommer ifrån är valet:**
 
@@ -1299,3 +1352,4 @@ som följde är införda i texten ovan. Punkt 13 kom ur den prövningen och är 
 | 12 | Farliga småfraktioner går att läsa | Kan en spelare lära sig vad en fraktion tål, och växer hoten ur ekonomin utan att ta över världen? | Följ ett fredlöst lag, ett Verk och ett bo genom en årscykel: vad de får tag på, hur de växer, vad som stoppar dem. |
 | 13 | Världen växer med befolkningen | Hinner megastaden och nya navstäder växa i takt med spelarna, och vad händer under tiden? | Följ en värld från 500 till 5 000 spelare: när energin tar slut, när lederna blir fulla, vilken spelarstad som blir navstad. |
 | 14 | Procedurella städer hänger ihop | Hittar en spelare rätt i en stad hen aldrig sett, och ser tre megastäder ut som tre olika platser? | Generera de tre megastäderna på papper ur reglerna i 14.5 och 14.6: skelett, skeden, distrikt, landmärken. Gå en väg genom var och en. |
+| 15 | Sensorlåset bär striden | Är en målbaserad strid med åtta förmågor engagerande i en kvart, och går varje sätt att dölja sig att bemöta? | Skriv tre strider steg för steg (två mot tre till fots, ett överfall på en konvoj, en belägring) och lista varje beslut. Ställ upp alla sätt att bryta ett lås mot deras motåtgärder. |
