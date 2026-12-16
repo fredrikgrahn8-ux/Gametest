@@ -191,10 +191,15 @@ Det som gör den krävande är att **låset måste förtjänas, och att platsen 
   Att markera är att låsa.
 - **Låset har en kvalitet från 0 till 100 %.** Den växer fort mot ett mål med hög signatur och långsamt mot
   ett kallt, tyst och stilla mål. Det går att skjuta på ett halvt lås, men träffbilden följer kvaliteten.
+- **Signaturen sätter låsets tak.** Ett svalt, tyst mål på långt håll går aldrig att låsa fullt så länge det
+  inte skjuter. Lätt dräkt och tysta vapen är därför ett skydd under hela striden, inte bara före den.
+- **Den som blir träffad tappar lås.** Att ta eld sänker det egna låset, så den som sköt först behåller
+  övertaget en stund.
 - **Låset bryts** av skydd, rök, dimma, storm och av att målet släcker sin signatur. Utan signatur finns
   inget att markera.
-- **Hjälmen avgör när den som blir låst får veta det.** En enkel hjälm varnar först när skottet går. En
-  sensorhjälm varnar medan låset byggs, men den sänder och syns själv. Bakhållet fungerar mot den oförberedde.
+- **Hjälmen avgör när den som blir låst får veta det.** Varje hjälm varnar vid en viss låsnivå: en enkel
+  vid omkring 80 %, en sensorhjälm vid omkring 30 %. Sensorhjälmen sänder, och den som bär den blir själv
+  låst märkbart fortare. Bakhållet fungerar mot den oförberedde.
 - **Att byta mål kostar.** Låset på det gamla målet sjunker undan på några sekunder, och det nya byggs från
   noll.
 - **På nära håll går allt att låsa.** Ingen kan vara osynlig inom några tiotal meter, och varje sätt att
@@ -204,13 +209,27 @@ Det som gör den krävande är att **låset måste förtjänas, och att platsen 
 avstånd där det är bäst. Skydd räknas bara från det håll det står mot, så den som kommer från sidan möter ett
 oskyddat mål.
 
+- **Skydd tas utan knapptryck.** Den som står stilla intill något som skyddar är i skydd. En båge kring
+  karaktären visar åt vilka håll skyddet gäller, och på ett markerat mål syns om det är skyddat från ditt
+  håll.
+- **Öppen mark under eld kostar.** Den som rör sig i det öppna mot någon som har fullt lås tar extra skada.
+  Den som vill nära använder skydd, rök eller flank.
+- **Varje vapen äger sitt avstånd.** Korta vapen gör ingen skada utanför sitt avstånd, och långa vapen
+  vinner med marginal på långt håll.
+- **Närstrid är trång och tyst.** Den hör hemma där striden börjar på noll avstånd (tunnlar, ruiner, ombord
+  på fordon) och före striden: en *Tyst nedläggning* slår ut ett mål som inte har upptäckt dig.
+
 **Att skjuta syns.** Varje skott höjer den egna signaturen, och den som just har skjutit är lätt att låsa.
-Första salvan är därför värd mest, och den tillhör den som valde plats och väntade på fullt lås. Striden
-avgörs till stor del före första skottet.
+Första salvan är därför värd mest, och den tillhör den som valde plats och väntade på fullt lås: **skott mot
+ett mål som inte har låst tillbaka gör extra skada.** Striden avgörs till stor del före första skottet.
 
 **Skadan.** En strid till fots varar i regel 30 till 90 sekunder. Dräkten tar skadan först, och den går
-att laga i fält. När dräkten är slut går kroppen genom stegen skadad och utslagen (avsnitt 7.6). Den som står
-fel går ner fort. Den som står rätt hinner använda sina förmågor.
+att laga i fält. När dräkten är slut går kroppen genom stegen skadad och utslagen (avsnitt 7.6). Måttet är
+en medeldräkt: i skydd tål den 25 till 30 sekunder välriktad eld, i det öppna omkring tio. Den som står fel
+går ner fort. Den som står rätt hinner använda sina förmågor.
+
+**Fordon** är ett mål med ett skydd. Fordonet låses som en person, pansaret tar skadan först, och när det är
+slut är fordonet utslaget men inte förstört (avsnitt 3.4).
 
 **Åtta förmågor.** Spelaren har åtta förmågor i taget, och inga fler går att ha framme:
 
@@ -241,11 +260,12 @@ tillbaka klungan:
 
 - **En stor grupp har en stor signatur.** Många på samma plats syns och hörs på långt håll och är lätta att
   låsa. Den som sprider ut sig är svårare att hitta.
-- **Ett delat lås är sämre än ett eget.** *Eldledning* räcker till en liten grupp, och låset den delar har
-  lägre kvalitet.
-- **Ytvapen straffar täthet.** Granatkastare, spärreld och robotar gör mest skada där många står nära
-  varandra.
-- **Flera mål ska hållas samtidigt.** En belägring har flera noder (kraft, sluss, relä), så en enda klunga
+- **Ett delat lås blir sämre ju fler som delar det.** Fem skyttar delar ett lås utan förlust. Tjugo får ett
+  dåligt lås.
+- **Ytvapen straffar täthet, och skadar alla.** Granatkastare, spärreld och robotar gör mest skada där många
+  står nära varandra, och de skadar även de egna. Riktade skott går bara mot det låsta målet. Ytvapen har
+  lång omladdning och dyr ammunition, så de bryter upp en klunga utan att utplåna den.
+- **Flera mål ska hållas samtidigt.** En belägring har tre till fem noder (avsnitt 10.4), så en enda klunga
   kan inte vinna genom att stå på ett ställe.
 
 ## 4. Platsen: megastad, vildmark och årstider
@@ -487,7 +507,7 @@ fyra platserna räcker aldrig till allt, och det är meningen.
 | Chip | Spelstil | Grundfunktion | Förmåga |
 |---|---|---|---|
 | *Ballistisk eldledning* | Prickskytt | Du ser låsets kvalitet i siffror och vapnets bästa avstånd i terrängen | *Beräknad bana*: nästa skott håller låset genom ett kort avbrott |
-| *Stormreflex* | Anfallare | Du tar och lämnar skydd fortare | *Rusning*: förflyttning till nästa skydd medan lås på dig står stilla |
+| *Stormreflex* | Anfallare | Du tar och lämnar skydd fortare | *Rusning*: förflyttning till nästa skydd medan lås på dig står stilla. Avbryts av nedhållande eld. |
 | *Bålverksdoktrin* | Försvarare | Du ser vem som låser vem i din grupp | *Dra eld*: din signatur höjs kraftigt, och målföljare i närheten väljer dig |
 | *Skuggprotokoll* | Infiltratör | Du ser din egen signatur så som fienden ser den | *Släck*: din signatur går mot noll i några sekunder och lås på dig bryts |
 | *Jägarsinne* | Spårare | Du ser spår efter värme och rörelse en stund efter att någon gått förbi | *Märk*: målet kan inte släcka sin signatur på en halv minut |
@@ -568,7 +588,7 @@ tre platser i händerna.
 
 | Plats | Del | Vad den avgör utöver skydd |
 |---|---|---|
-| **Rustning** | Hjälm | Sensorerna: hur fort du låser, på vilket avstånd, på vilken sorts signatur, och hur tidigt du varnas när någon låser dig |
+| **Rustning** | Hjälm | Sensorerna: hur fort du låser, på vilket avstånd, på vilken sorts signatur, och vid vilken låsnivå du varnas när någon låser dig |
 | | Axelskydd | Stöd för tunga vapen och hur mycket du orkar bära |
 | | Bröstplåt | Det mesta av skyddet, och plats för dräktens kraftcell |
 | | Armskydd | Handledsdator: forcering, karta, fjärrstyrning av skördare och drönare |
@@ -618,14 +638,14 @@ den avfyras. Vapnet i handen ger två förmågor.
 
 | Familj | Vapentyp | Bäst på | Särart | Exempel på förmågor |
 |---|---|---|---|---|
-| **Närstrid** | Klinga | 0–3 m | Tyst. Kräver inget lås. | *Tyst nedläggning*, *Parad* |
-| | Kraftverktyg (slägga, skärbrännare) | 0–3 m | Arbetsverktyg som vapen. Bryter skydd och pansar. | *Bräck*, *Skär upp* |
+| **Närstrid** | Klinga | 0–3 m | Tyst. Kräver inget lås. För trånga platser och för mål som inte har upptäckt dig. | *Tyst nedläggning*, *Parad* |
+| | Kraftverktyg (slägga, skärbrännare) | 0–3 m | I första hand ett verktyg. Bryter skydd och pansar. | *Bräck*, *Skär upp* |
 | **Korta kulvapen** | Pistol | 5–30 m | Sidovapnet. Dras fortast. | *Snabbdrag*, *Dubbelskott* |
 | | Kulsprutepistol | 5–50 m | Låser fort på nära håll | *Svepande eld*, *Skjut i rörelse* |
 | | Hagelgevär | 0–20 m | Träffar även på dåligt lås | *Stoppskott*, *Dörröppnare* |
 | **Långa kulvapen** | Karbin | 50–200 m | Duger till allt, bäst på inget | *Kontrollerad skur*, *Täckande eld* |
 | | Precisionsgevär | 150–600 m | Kräver nästan fullt lås. Första skottet avgör. | *Riktat skott*, *Genomslag* |
-| | Kulspruta | 50–300 m | Tung. Bäst från stöd. | *Nedhållande eld*, *Spärreld* |
+| | Kulspruta | 50–300 m | Tung. Bäst från stöd. Nedhållande eld stoppar en rusning. | *Nedhållande eld*, *Spärreld* |
 | **Tunga vapen** | Granatkastare | 30–150 m | Yta i stället för mål. Driver ut ur skydd. | *Splitter*, *Rökgranat* |
 | | Robotvapen | 100–800 m | Kräver fullt lås. Mot fordon, torn och skördare. | *Målsökande robot*, *Toppattack* |
 | **Energivapen** | Strålkarbin | 50–250 m | Termisk. Nästan ljudlös men syns och värmer. Drar celler i stället för ammunition. | *Bränn igenom*, *Blända sensor* |
@@ -696,6 +716,7 @@ Alla nya karaktärer börjar i Fjordvärldens megastad, i säkerhetsgradientens 
   strukturellt slitage. Ryggsäck, verktyg och datakärnor ligger kvar på dödsplatsen.
 - **Neural chock** i 10 minuter förhindrar självmordsteleportering hem. Den drabbade kan gå, handla och prata
   men inte strida, forcera eller operera. Därefter gäller 30 minuters immunitet mot upprepat dödsslitage.
+  Under en belägring är chocken tre minuter (avsnitt 10.4).
 - **Felsäkert läge.** Wetware-chip förstörs aldrig helt. Vid 0 % integritet behåller chippet grundfunktionen
   och tappar de avancerade tills det kalibreras i en verkstad.
 
@@ -983,6 +1004,10 @@ nattliga offline-raids.
   termiskt-magnetiskt säkerhetslås med en regelbunden kyl- och omkalibreringscykel under ett 3-timmarsfönster
   valt av stadens ägare. Resultatet av blockaden i fas 1 avgör hur mycket ström, ammunition och sensorstöd
   försvararna har när striden bryter ut.
+
+**Noderna.** En stad har tre till fem noder beroende på storlek, till exempel kraftstation, sluss och
+relämast. Angriparen vinner genom att hålla en majoritet av dem i tio minuter i sträck. Under en belägring är
+den neurala chocken (avsnitt 7.6) tre minuter i stället för tio, för båda sidor.
 
 **Angriparen satsar också något.** En belägring förklaras hos den som utfärdat stadens charter eller
 frihetsbrev, mot en pant i celler som förverkas om angriparen uteblir eller förlorar. En blockad utan
@@ -1544,8 +1569,9 @@ Punkt 2, 3, 8, 11 och 12 är prövade i [ekonomi- och skalmodellen](modell/ekono
 som följde är införda i texten ovan. Punkt 13 kom ur den prövningen och är inte prövad.
 
 Punkt 15 och 16 är prövade i [striden på papper](modell/strid-pa-papper.md). Punkt 15 håller delvis och punkt
-16 håller inte ännu: en uppsättning vinner nästan överallt, låset avgör för lite när striden väl har börjat,
-och närstridsvapnen används aldrig. De nio ändringar som prövningen pekar på är inte införda i texten.
+16 höll inte: en uppsättning vann nästan överallt, låset avgjorde för lite när striden väl hade börjat, och
+närstridsvapnen användes aldrig. Besluten som följde är införda i avsnitt 3.7, 7.1, 7.3 och 10.4. Modellen är
+inte körd om med dem, så punkt 15 och 16 är prövade en gång och rättade, inte bekräftade.
 
 | # | Antagande | Frågan | Hur det kan prövas i koncept |
 |---|---|---|---|

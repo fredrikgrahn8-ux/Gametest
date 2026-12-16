@@ -269,6 +269,27 @@ avsett. Det står inte heller hur många noder en belägring har eller hur läng
 | 8 | Belägringens noder och neural chock under belägring ska bestämmas | Strid 3 |
 | 9 | Gränssnittet ska visa skydd och dess riktning, och det ska stå om ytvapen skadar egna | Strid 1 |
 
+## Beslut
+
+Ägaren har tagit ställning till alla nio. Besluten är införda i konceptet, men modellen är inte körd om med
+dem.
+
+| # | Beslut | Var i konceptet |
+|---|---|---|
+| 1 | En medeldräkt tål 25–30 sekunder välriktad eld i skydd och omkring tio i det öppna | 3.7 |
+| 2 | Signaturen sätter låsets tak, första salvan mot ett mål som inte låst tillbaka gör mer, och den som träffas tappar lås | 3.7 |
+| 3 | Nedhållande eld stoppar *Rusning*, öppen mark under eld kostar, och varje vapen äger sitt avstånd | 3.7, 7.1, 7.3 |
+| 4 | Närstrid är trång och tyst: för noll avstånd och för mål som inte har upptäckt dig | 3.7, 7.3 |
+| 5 | Hjälmens varning är graderad: enkel vid omkring 80 % lås, sensorhjälm vid omkring 30 % | 3.7, 7.3 |
+| 6 | Ett delat lås blir sämre ju fler som delar det. Ytvapen har lång omladdning och dyr ammunition | 3.7 |
+| 7 | Ett fordon är ett mål med ett skydd, som slås ut när pansaret är slut | 3.7 |
+| 8 | En stad har tre till fem noder, majoriteten ska hållas i tio minuter, och neural chock är tre minuter under belägring | 10.4, 7.6 |
+| 9 | Skydd tas utan knapptryck och visas i riktning. Ytvapen skadar alla, även de egna | 3.7 |
+
+Beslut 7 avviker från rekommendationen (delar som slås ut en i taget). Det betyder att ett överfall inte kan
+välja att stoppa drivningen eller öppna lastluckan. Strid 2 ovan är skriven med det antagandet och stämmer
+inte längre i steg 3 och 4.
+
 ## Antaganden
 
 Alla tal finns överst i `stridsmodell.py`. De viktigaste:
