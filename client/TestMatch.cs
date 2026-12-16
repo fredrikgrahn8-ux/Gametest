@@ -25,15 +25,44 @@ public static partial class TestMatch
         return OS.CreateProcess(OS.GetExecutablePath(), [.. args]);
     }
 
-    /// <summary>Slot 1 takes the left half of the primary screen's usable area, slot 2 the right half.</summary>
+    /// <summary>
+    /// Slot 1 takes the left half of the primary screen's usable area, slot 2 the right half, borders included.
+    /// The window is then kept wholly on the screen it ended up on, and slot 2 asks once to come to the front.
+    /// </summary>
     public static void PlaceWindow(int slot)
     {
-        var screen = DisplayServer.GetPrimaryScreen();
-        var usable = DisplayServer.ScreenGetUsableRect(screen);
+        var usable = DisplayServer.ScreenGetUsableRect(DisplayServer.GetPrimaryScreen());
         var half = usable.Size.X / 2;
         DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed);
-        DisplayServer.WindowSetSize(new Vector2I(half, usable.Size.Y));
-        DisplayServer.WindowSetPosition(new Vector2I(usable.Position.X + (slot == 1 ? 0 : half), usable.Position.Y));
+        SetOuter(new ScreenBox(usable.Position.X + (slot == 1 ? 0 : half), usable.Position.Y, half, usable.Size.Y));
+        KeepOnScreen();
+        if (slot == 2)
+        {
+            DisplayServer.WindowMoveToForeground();
+        }
+    }
+
+    /// <summary>Places the window so that it, with its borders, covers <paramref name="outer"/>.</summary>
+    private static void SetOuter(ScreenBox outer)
+    {
+        var borders = DisplayServer.WindowGetSizeWithDecorations() - DisplayServer.WindowGetSize();
+        var inset = DisplayServer.WindowGetPosition() - DisplayServer.WindowGetPositionWithDecorations();
+        DisplayServer.WindowSetSize(new Vector2I(outer.Width - borders.X, outer.Height - borders.Y));
+        DisplayServer.WindowSetPosition(new Vector2I(outer.X + inset.X, outer.Y + inset.Y));
+    }
+
+    private static void KeepOnScreen()
+    {
+        var area = DisplayServer.ScreenGetUsableRect(DisplayServer.WindowGetCurrentScreen());
+        var position = DisplayServer.WindowGetPositionWithDecorations();
+        var size = DisplayServer.WindowGetSizeWithDecorations();
+        var now = new ScreenBox(position.X, position.Y, size.X, size.Y);
+        var fit = WindowFit.Into(now, new ScreenBox(area.Position.X, area.Position.Y, area.Size.X, area.Size.Y));
+        if (fit != now)
+        {
+            GD.Print($"test match: window moved onto its screen, from {now} to {fit}");
+            SetOuter(fit);
+        }
     }
 
     /// <summary>Lets the other process come to the front (Windows only; elsewhere nothing happens).</summary>
