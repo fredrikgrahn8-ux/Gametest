@@ -36,6 +36,7 @@ jobs:
           ^\.claude/
           (^|/)CLAUDE\.md$
           ^docs/ai-handover\.md$
+          ^docs/first-day\.md$
           ^sentences/
           ^baselines/
           ^measures/
