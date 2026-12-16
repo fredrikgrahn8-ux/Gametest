@@ -101,7 +101,7 @@ där, och håller vägen öppen.
 - **Nu: ett fast rutnät.** Planeten delas i rutor av fast storlek. Världsservern tilldelar varje ruta en
   cellserver efter last (spelare, förkroppsligade NPC:er, strider). En cellserver äger en sammanhängande grupp
   rutor. Tätt befolkade områden får få rutor per server och tom vildmark många.
-- **Rutor byter server.** En server över sitt tak lämner rutor i kanten till en granne eller till en ny server.
+- **Rutor byter server.** En server över sitt tak lämnar rutor i kanten till en granne eller till en ny server.
   Två grannar med låg last slås ihop. En megastad kan ha tjugo servrar och en hel kontinent vildmark en.
 - **Målet: Voronoi.** Varje cellserver får en punkt som flyttar sig mot tyngdpunkten i sin last, med en vikt som
   krymper eller vidgar cellen. Det ger gränser som följer folkmassan i stället för rutnätet. Det byggs när
