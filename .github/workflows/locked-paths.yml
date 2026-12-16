@@ -1,0 +1,84 @@
+# The check "locked paths" (hand-over, section 5). It asks GitHub which files a pull request into main
+# touches, and is red if one of them is locked.
+#
+# It runs from main's copy of this file (pull_request_target), so a pull request cannot rewrite it. Because
+# that trigger runs with main's rights it is kept harmless: it may read and nothing more, it never fetches
+# the pull request's code, and no text the pull request chooses (title, branch, file names) is put into a
+# command. File names are only read as data and printed with workflow commands switched off.
+name: locked paths
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, edited, ready_for_review]
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  locked-paths:
+    name: locked paths
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Compare the pull request's files with the locked paths
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+
+          # The locked paths, as extended regular expressions over a path from the repository's root.
+          cat > locked.txt <<'PATTERNS'
+          ^\.github/
+          ^\.claude/
+          (^|/)CLAUDE\.md$
+          ^docs/ai-handover\.md$
+          ^sentences/
+          ^baselines/
+          ^measures/
+          ^recipes/
+          ^look/
+          ^proportions/
+          ^bank/
+          ^thresholds/
+          (^|/)\.editorconfig$
+          \.globalconfig$
+          (^|/)Directory\.Build\.(props|targets|rsp)$
+          PATTERNS
+          sed -i 's/^ *//' locked.txt
+
+          # Every file the pull request touches, and the old name of every file it renames or moves.
+          expected=$(gh api "repos/$REPO/pulls/$PR" --jq '.changed_files')
+          : > files.json
+          page=1
+          while :; do
+            gh api "repos/$REPO/pulls/$PR/files?per_page=100&page=$page" > page.json
+            count=$(jq 'length' page.json)
+            jq -c '.[]' page.json >> files.json
+            [ "$count" -lt 100 ] && break
+            page=$((page + 1))
+            if [ "$page" -gt 30 ]; then break; fi
+          done
+          listed=$(wc -l < files.json)
+          jq -r '.filename, (.previous_filename // empty)' files.json > paths.txt
+
+          token=$(uuidgen)
+          echo "::stop-commands::$token"
+          echo "Files listed: $listed of $expected."
+          status=0
+          if [ "$listed" -ne "$expected" ]; then
+            echo "Not every file of the pull request could be listed, so the check cannot answer for it."
+            status=1
+          fi
+          if grep -E -f locked.txt paths.txt > hits.txt; then
+            echo "The pull request touches locked paths:"
+            sed 's/^/  /' hits.txt
+            status=1
+          else
+            echo "No locked path is touched."
+          fi
+          echo "::$token::"
+          exit "$status"

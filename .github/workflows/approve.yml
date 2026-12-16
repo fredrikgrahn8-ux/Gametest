@@ -1,0 +1,114 @@
+# The approve button (hand-over, section 2). The owner gives the number of a run of ci.yml and one line of why;
+# the job waits in the environment "approve" until the owner lets it through, and then copies that run's
+# candidates (images, frozen measures, decisions) to the locked folders on main, with the deploy key that is a
+# secret of that environment.
+#
+# A run's candidates are the artifact "approve-candidates", made by ci.yml from artifacts/approve/. Only files
+# under baselines/, measures/ and bank/ are taken; anything else in the artifact makes the run red and
+# nothing is written. The owner's line is kept in baselines/approvals.tsv and in the commit message.
+name: approve
+
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: "The number of the ci run whose candidates are approved"
+        required: true
+        type: string
+      why:
+        description: "The owner's line: why this look is approved"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: approve
+
+jobs:
+  approve:
+    name: approve
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: approve
+    steps:
+      - name: Check that the run is one of this repository's ci runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ inputs.run }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$RUN" =~ ^[0-9]{1,20}$ ]]; then
+            echo "The run must be given as its number."
+            exit 1
+          fi
+          gh api "repos/$REPO/actions/runs/$RUN" > run.json
+          jq -e --arg repo "$REPO" '
+            .path == ".github/workflows/ci.yml"
+            and .repository.full_name == $repo
+            and .head_repository.full_name == $repo
+            and .status == "completed"' run.json > /dev/null \
+            || { echo "Run $RUN is not a finished ci run of this repository."; exit 1; }
+          jq -r '"Run \(.run_number) of ci, commit \(.head_sha), branch \(.head_branch), \(.conclusion)."' run.json
+
+      - name: Fetch the run's candidates
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ inputs.run }}
+        run: gh run download "$RUN" -R "$REPO" -n approve-candidates -D candidates
+
+      - name: Check that every candidate belongs in a locked folder
+        run: |
+          set -euo pipefail
+          cd candidates
+          if [ -n "$(find . ! -type f ! -type d -print -quit)" ]; then
+            echo "The candidates hold something that is not a plain file."
+            exit 1
+          fi
+          find . -type f -printf '%P\0' > ../list.bin
+          tr '\0' '\n' < ../list.bin > ../list.txt
+          files=$(tr -cd '\0' < ../list.bin | wc -c)
+          if [ "$files" -eq 0 ]; then
+            echo "The run has no candidates."
+            exit 1
+          fi
+          if [ "$(wc -l < ../list.txt)" -ne "$files" ] \
+             || grep -Ev '^(baselines|measures|bank)/[A-Za-z0-9._/-]+$' ../list.txt > /dev/null \
+             || grep -E '(^|/)\.\.?(/|$)' ../list.txt > /dev/null; then
+            echo "A candidate lies outside baselines/, measures/ and bank/, or has a name not allowed."
+            exit 1
+          fi
+          echo "$files files:"
+          sed 's/^/  /' ../list.txt
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          path: repo
+          ssh-key: ${{ secrets.APPROVE_DEPLOY_KEY }}
+
+      - name: Copy them to main, with the owner's line
+        env:
+          RUN: ${{ inputs.run }}
+          WHY: ${{ inputs.why }}
+        run: |
+          set -euo pipefail
+          line=$(printf '%s' "$WHY" | tr '\r\n\t' '   ')
+          cp -R candidates/. repo/
+          cd repo
+          mkdir -p baselines
+          printf '%s\t%s\t%s\n' "$(date -u +%Y-%m-%d)" "$RUN" "$line" >> baselines/approvals.tsv
+          for dir in baselines measures bank; do
+            if [ -d "$dir" ]; then git add -A -- "$dir"; fi
+          done
+          printf 'Approve run %s\n\n%s\n' "$RUN" "$line" > ../message.txt
+          git -c user.name="approve" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -F ../message.txt
+          git show --stat --format='%H %s' HEAD
+          git push origin HEAD:main

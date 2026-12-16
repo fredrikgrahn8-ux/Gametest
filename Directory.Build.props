@@ -1,0 +1,12 @@
+<Project>
+  <!-- The compiler's judge (hand-over, section 6). CI passes the same settings on its command line, so a
+       project file cannot turn them off; this file only makes a local build behave as CI's does. -->
+  <PropertyGroup>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+</Project>

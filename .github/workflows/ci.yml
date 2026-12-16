@@ -1,0 +1,92 @@
+# The judges that run on every pull request and on every push to main (hand-over, section 6).
+# This file is a locked path: a change to it turns "locked paths" red (hand-over, section 5).
+#
+# Checks, by the names a ruleset requires:
+#   build      the compiler with warnings as errors and the .NET analyzers; the tests
+#   sonarqube  SonarQube Cloud's default quality gate (Sonar way), waited for
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+  # Passed on the command line, so no project file can turn them off.
+  STRICT: >-
+    -warnaserror
+    -p:TreatWarningsAsErrors=true
+    -p:EnableNETAnalyzers=true
+    -p:AnalysisLevel=latest-recommended
+    -p:EnforceCodeStyleInBuild=true
+
+jobs:
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Restore
+        run: dotnet restore
+      - name: Build, warnings as errors
+        run: dotnet build --no-restore -c Release $STRICT
+      - name: Test
+        run: dotnet test --no-build -c Release
+      # Whatever the build and the tests wrote under artifacts/approve/ is what the approve workflow
+      # (approve.yml) may later copy to the locked folders, when the owner lets it through.
+      - name: Keep the candidates for approval
+        if: ${{ hashFiles('artifacts/approve/**') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: approve-candidates
+          path: artifacts/approve/
+          if-no-files-found: error
+
+  sonarqube:
+    name: sonarqube
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Install the scanner
+        run: dotnet tool install dotnet-sonarscanner --version 12.2.0 --tool-path .sonar/scanner
+      - name: Analyse, and wait for the quality gate
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          set -euo pipefail
+          .sonar/scanner/dotnet-sonarscanner begin \
+            /k:"fredrikgrahn8-ux_Gametest" \
+            /o:"fredrikgrahn8-ux" \
+            /d:sonar.host.url="https://sonarcloud.io" \
+            /d:sonar.token="$SONAR_TOKEN" \
+            /d:sonar.exclusions="docs/**,reports/**,research_notes/**" \
+            /d:sonar.cs.opencover.reportsPaths="TestResults/**/coverage.opencover.xml" \
+            /d:sonar.qualitygate.wait=true \
+            /d:sonar.qualitygate.timeout=600
+          dotnet build -c Release
+          dotnet test --no-build -c Release \
+            --collect "XPlat Code Coverage;Format=opencover" \
+            --results-directory TestResults
+          .sonar/scanner/dotnet-sonarscanner end /d:sonar.token="$SONAR_TOKEN"

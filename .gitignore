@@ -1,1 +1,7 @@
 __pycache__/
+bin/
+obj/
+TestResults/
+artifacts/
+.sonar/
+.claude/settings.local.json

@@ -1,0 +1,29 @@
+{
+  "permissions": {
+    "deny": [
+      "Edit(/.github/**)",
+      "Edit(/.claude/settings.json)",
+      "Edit(/CLAUDE.md)",
+      "Edit(/docs/ai-handover.md)",
+      "Edit(/sentences/**)",
+      "Edit(/baselines/**)",
+      "Edit(/measures/**)",
+      "Edit(/recipes/**)",
+      "Edit(/look/**)",
+      "Edit(/proportions/**)",
+      "Edit(/bank/**)",
+      "Edit(/thresholds/**)"
+    ]
+  },
+  "enabledPlugins": {
+    "superpowers@superpowers-marketplace": true
+  },
+  "extraKnownMarketplaces": {
+    "superpowers-marketplace": {
+      "source": {
+        "source": "github",
+        "repo": "obra/superpowers-marketplace"
+      }
+    }
+  }
+}
