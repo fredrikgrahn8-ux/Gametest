@@ -50,8 +50,7 @@ posts is not required, since its source is not GitHub Actions (section 5).
 
 **1.4 The dates**
 
-- [ ] The first milestone's date and the second's, said in the conversation and written into the hand-over
-      (stop rule 5) before the skeleton is begun.
+- [x] The first milestone played by 10 January 2027, the second by 7 February 2027 (hand-over, stop rule 5).
 
 ## Part 2. After the AI has put the empty project on `main`
 

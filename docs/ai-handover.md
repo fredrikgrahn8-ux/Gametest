@@ -116,7 +116,9 @@ anything the AI says.
 4. **A file of the logic project red in the mutation report two weeks running**, or no report for two weeks, for as
    long as that judge is kept.
 5. **A milestone's date passes without a build the owner has played.** The first and the second milestone
-   (section 4) each have a date, set by the owner before the start.
+   (section 4) each have a date, set by the owner before the start. **Set 16 December 2026**: the first played by
+   10 January 2027, the second by 7 February 2027. They are guesses of an order of size; nothing has been built
+   in this flow to measure them by.
 6. **A plan that builds infrastructure or checking tools that are not on the list of section 1.**
 7. **Two features parked in one milestone.**
 8. **More pull requests merged on the judging tools of the list (section 1) than on the game**, in any milestone
