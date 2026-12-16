@@ -353,14 +353,16 @@ dräktens hårda delar, fordon, maskiner, hus, inredning. Det levande har en han
 kropp, ansikte, händer, hår, djurens riggmallar och delar, växternas blad och bark. Svarvning och svepning gör
 plåt och rör väl, och ansikten illa.
 
-**Bildstilen är fotorealistisk.** Det ställer fyra krav på allt genererat, och de gäller varje generator:
+**Bildstilen är fotorealistisk,** som riktning. Grundnivån ska gå på en dator utan grafikkort (2.10), och bilden
+höjs därifrån. Stilen ställer fyra krav på allt genererat, och de gäller varje generator på alla nivåer:
 
 - Ingen kant är skarp. Varje generator fasar sina kanter, eftersom verkliga ting fångar ljus i kanten.
 - Ytorna bygger på uppmätta material (ambientCG och Poly Haven, CC0) som materialprogrammen blandar och färgar
   efter materialets egenskaper.
 - Varje form får sin egen karta över hålor och kanter, räknad när formen byggs, så att smuts samlas i vrår och
   slitage sitter på kanter.
-- Ljuset räknas i stunden. Ingenting kan förberedas, eftersom allt är genererat och världen ändras.
+- Ljuset räknas i stunden. Ingenting kan förberedas, eftersom allt är genererat och världen ändras. Hur mycket
+  ljus som räknas är det som skiljer bildnivåerna åt.
 
 ```
 recept = ritning + material + tillverkarens val + frö
@@ -525,23 +527,51 @@ Generatorerna är spelets största egna bygge, och de får inte bedömas för ha
 - **Planen prövas för sig.** Husens planer (2.3) testas utan bild: varje rum går att nå, varje trappa leder
   någonstans.
 
-### 2.10 Måldator och budget
+### 2.10 Måldator och bildnivåer
 
-Fotorealism med allt genererat är dyrt, så taken sätts i förväg. Alla tal är riktvärden och ska mätas.
+**Spelet ska gå på en AMD Ryzen 5 5600G utan grafikkort.** Det är grunddatorn: sex kärnor och inbyggd grafik som
+delar minne med resten av datorn. Den är också utvecklingens dator, så allt som byggs prövas på den först.
+Bildinställningarna höjs sedan för starkare datorer, utan att spelet görs om.
 
-| | Rekommenderad dator | Lägsta dator |
+**Varför det går.** Allt är genererat, så detaljnivån är ett tal i generatorn och inte ett arbete för hand. Samma
+recept ger en form med färre segment, en yta med lägre upplösning och en plan som är densamma. Ingenting måste
+göras i två utgåvor.
+
+**Tre bildnivåer, en värld.**
+
+| | Grund | Mellan | Hög |
+|---|---|---|---|
+| Dator | Ryzen 5 5600G, inbyggd grafik, 16 GB | Grafikkort med 8 GB, mellanklass | Starkt grafikkort |
+| Bild | 1920×1080, räknad i lägre upplösning och förstorad; 30 bilder i sekunden | 2560×1440, 60 bilder i sekunden | Högre, med allt påslaget |
+| Godots ritare | Den lätta (Mobile) | Den fulla (Forward+) | Den fulla (Forward+) |
+| Ljus | Sol, himmel och en skugga på nära håll | Flera skuggor, ljus som studsar | Som mellan, längre och finare |
+| Former | Få segment, kort siktdjup för detaljer | Fulla | Fulla, längre bort |
+
+**Regler som följer av grundnivån.** De gäller allt som byggs, från början.
+
+- **Varje materialprogram ska fungera i båda ritarna.** Den höga nivån får lägga till, aldrig kräva.
+- **Stämplar, mönster och slitage ritas i ytan,** inte som lösa dekaler. Den lätta ritaren tål bara ett fåtal
+  dekaler per form.
+- **Bildnivån ändrar aldrig spelet.** Vem som syns, går att markera och på vilket avstånd är detsamma på alla
+  nivåer (1.4). Det som skiljer är hur det ritas.
+- **Fotorealismen är riktningen, inte kravet på grundnivån.** Former, proportioner och material är desamma på alla
+  nivåer. Grundnivån har enklare ljus och grövre ytor, och ska se sann ut men inte fin.
+- **Minnet är delat.** På grunddatorn tar bilden sitt minne ur samma 16 GB som spelet. Taken nedan är satta
+  efter det.
+
+**Tak på grundnivån.** Riktvärden, och de ska mätas på grunddatorn.
+
+| Budget | Grund | Mellan |
 |---|---|---|
-| Grafikkort | 8 GB minne, mellanklass | 6 GB minne |
-| Minne | 16 GB | 16 GB |
-| Bild | 2560×1440, 60 bilder i sekunden i vildmark, minst 30 i trängsel | 1920×1080, 30 bilder i sekunden |
+| Karaktärer i full detalj samtidigt | 12 | 40 |
+| Trianglar för en karaktär i full detalj | 12 000 | 40 000 |
+| Arbete på huvudtråden för att lägga in nya former | 3 ms per bild | 2 ms per bild |
+| Tid att bygga ett föremåls form i bakgrunden | 100 ms | 50 ms |
+| Minne för genererade former och ytor | 1 GB | 3 GB |
+| Klientens hela minne | 8 GB | 12 GB |
 
-| Budget | Tak |
-|---|---|
-| Karaktärer i full detalj samtidigt | 40 |
-| Trianglar för en karaktär i full detalj | 40 000 |
-| Arbete på huvudtråden för att lägga in nya former | 2 ms per bild |
-| Tid att bygga ett föremåls form i bakgrunden | 50 ms |
-| Grafikminne för genererade former och ytor | 3 GB |
+**Utveckling på samma dator.** En liten värld (alla tjänster, 1.11) ska gå att köra på grunddatorn bredvid en
+klient. Lasttester med hundratals låtsasklienter (1.14) körs utan bild och behöver ingen grafik alls.
 
 ---
 
@@ -575,6 +605,9 @@ Fotorealism med allt genererat är dyrt, så taken sätts i förväg. Alla tal �
     delgeneratorerna är de två ting i förslaget som ingen har gjort åt oss, och båda måste lyckas.
 11. **Föremål kan ändra utseende.** Alla föremål följer senaste generatorn. Skyddet är jämförelsen mot godkända
     stillbilder (2.9), och det skyddet är bara så bra som den som godkänner.
+12. **Grunddatorn är svag och stilen krävande.** Inbyggd grafik och fotorealism drar åt var sitt håll. Det som
+    räddar det är att detaljnivån är ett tal i generatorn. Om grundnivån ändå inte når 30 bilder i sekunden på
+    ett torg sänks taken i 2.10, aldrig reglerna för vem som syns.
 
 ## Gjorda val
 
@@ -597,7 +630,8 @@ Fotorealism med allt genererat är dyrt, så taken sätts i förväg. Alla tal �
 | Formernas grund | Delgeneratorer och grammatik |
 | Prägelns frihet | Proportioner, delar, yta, mönster, stilmall och stämpel. Stämpeln ur grundformer. |
 | Genererat och handgjort | Allt tillverkat genereras; det levande har handgjord grund som formas av tal |
-| Bildstil | Fotorealistisk |
+| Bildstil | Fotorealistisk som riktning, i tre bildnivåer |
+| Grunddator | AMD Ryzen 5 5600G utan grafikkort, 1080p i 30 bilder i sekunden; den är också utvecklingens dator |
 | Receptens version | Ingen: alla föremål följer senaste generatorn |
 | Hus inuti | Planen är sanningen och räknas i det delade biblioteket; formen är klädsel |
 | Planeten | Ett riktigt klot, radie 300 km, ritat och indelat som en kub med sex sidor |
@@ -622,5 +656,5 @@ Fotorealism med allt genererat är dyrt, så taken sätts i förväg. Alla tal �
    sekunden.
 8. **Orleans bredvid last:** tjänsterna på samma maskin som en fullt lastad cellserver, utan att någon av dem
    störs.
-9. **Klotets mark:** en sida av kuben ritad från omloppshöjd ned till marken utan hack, på måldatorn.
-10. **Trängsel:** 300 karaktärer med genererad utrustning på ett torg, på måldatorn, mot taken i 2.10.
+9. **Klotets mark:** en sida av kuben ritad från omloppshöjd ned till marken utan hack, på grunddatorn.
+10. **Trängsel:** 300 karaktärer med genererad utrustning på ett torg, på grunddatorn, mot taken i 2.10.
