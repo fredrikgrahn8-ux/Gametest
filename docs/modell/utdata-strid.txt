@@ -1,0 +1,76 @@
+== A. Åtta spelstilar mot varandra, en mot en, tre avstånd, tre väder ==
+strider: 252, oavgjorda efter 240 s: 0
+stridens längd: median 19 s, kortast 6 s, 10:e percentilen 11 s, 90:e 34 s, längst 50 s
+andel mellan 30 och 90 s: 17%
+
+vinster av 63 möjliga, och per läge (av 7):
+               totalt 20m/kla 20m/dim 20m/sto 100m/kla 100m/dim 100m/sto 300m/kla 300m/dim 300m/sto
+Anfallare          53       7       7       7       7       7       7       2       2       7
+Bålverk            49       5       4       4       6       6       6       7       6       5
+Störare            36       6       6       6       4       4       4       1       1       4
+Prospektör         33       3       3       3       4       4       4       4       5       3
+Prickskytt         27       0       0       1       2       3       2       6       7       6
+Skugga             19       4       5       5       0       1       3       0       0       1
+Pansarjägare       18       1       1       0       3       3       0       5       4       1
+Sjukvårdare        17       2       2       2       2       0       2       3       3       1
+
+bäst per läge:
+   20 m, klart : Anfallare (7/7)
+   20 m, dimma : Anfallare (7/7)
+   20 m, storm : Anfallare (7/7)
+  100 m, klart : Anfallare (7/7)
+  100 m, dimma : Anfallare (7/7)
+  100 m, storm : Anfallare (7/7)
+  300 m, klart : Bålverk (7/7)
+  300 m, dimma : Prickskytt (7/7)
+  300 m, storm : Anfallare (7/7)
+
+vapen som aldrig avfyrades: Bålverk: kraftverktyg, Pansarjägare: robot, Prospektör: kraftverktyg, Skugga: klinga
+
+== B. Hjälmen och bakhållet: prickskytt i bakhåll mot ett mål i det öppna, klart väder ==
+  200 m mot lätt : fullt lås på  9.4 s | enkel hjälm: 99 skada (99% av allt) | sensorhjälm: 22 (22%)
+  200 m mot medel: fullt lås på  5.7 s | enkel hjälm: 99 skada (71% av allt) | sensorhjälm: 22 (16%)
+  200 m mot tung : fullt lås på  3.8 s | enkel hjälm: 99 skada (50% av allt) | sensorhjälm: 22 (11%)
+  300 m mot lätt : fullt lås på 14.2 s | enkel hjälm: 99 skada (99% av allt) | sensorhjälm: 22 (22%)
+  300 m mot medel: fullt lås på  8.5 s | enkel hjälm: 99 skada (71% av allt) | sensorhjälm: 22 (16%)
+  300 m mot tung : fullt lås på  5.7 s | enkel hjälm: 99 skada (50% av allt) | sensorhjälm: 22 (11%)
+  500 m mot lätt : fullt lås på 23.6 s | enkel hjälm: 99 skada (99% av allt) | sensorhjälm: 22 (22%)
+  500 m mot medel: fullt lås på 14.2 s | enkel hjälm: 99 skada (71% av allt) | sensorhjälm: 22 (16%)
+  500 m mot tung : fullt lås på  9.4 s | enkel hjälm: 99 skada (50% av allt) | sensorhjälm: 22 (11%)
+
+== C. Klungan: 30 i klunga mot färre i spridda grupper om fem ==
+  utan regler            mot 24: klungan 9 kvar, 130 s | mot 20: klungan 13 kvar, 106 s | mot 15: klungan 18 kvar, 78 s
+  bara: klungan syns     mot 24: de spridda 11 kvar, 82 s | mot 20: de spridda 6 kvar, 88 s | mot 15: klungan 5 kvar, 84 s
+  bara: delat lås sämre  mot 24: klungan 18 kvar, 40 s | mot 20: klungan 22 kvar, 30 s | mot 15: klungan 26 kvar, 20 s
+  bara: ytvapen          mot 24: de spridda 16 kvar, 17 s | mot 20: de spridda 10 kvar, 22 s | mot 15: klungan 10 kvar, 23 s
+  syns + delat lås       mot 24: de spridda 7 kvar, 56 s | mot 20: klungan 12 kvar, 41 s | mot 15: klungan 21 kvar, 22 s
+  alla tre               mot 24: de spridda 16 kvar, 12 s | mot 20: de spridda 9 kvar, 19 s | mot 15: klungan 15 kvar, 14 s
+
+== D. Hälften bättre utrustning: lika uppsättning (medel, karbin) på 100 m i klart väder ==
+  standard mot standard                             : jämnt, båda går ner efter 19 s
+  veteran +50 % vapen                               : veteranen vinner efter 13 s med 33% kvar
+  veteran +50 % vapen och dräkt                     : veteranen vinner efter 13 s med 49% kvar
+  veteran +50 % vapen och dräkt mot två nybörjare   : nybörjarna vinner efter 13 s med 50% kvar
+  veteran +50 % vapen och dräkt mot tre nybörjare   : nybörjarna vinner efter 9 s med 78% kvar
+
+== E. Känslighet: stridens längd och vinnare när låsfart och skada ändras ==
+  låsfart x0.5, skada x1: median 23 s, 30-90 s: 30%, flest vinster Anfallare (53), minst Sjukvårdare (17)
+  låsfart x2, skada x1: median 17 s, 30-90 s: 10%, flest vinster Anfallare (53), minst Skugga (15)
+  låsfart x1, skada x0.5: median 30 s, 30-90 s: 54%, flest vinster Anfallare (51), minst Skugga (15)
+  låsfart x1, skada x2: median 12 s, 30-90 s: 5%, flest vinster Anfallare (50), minst Pansarjägare (18)
+
+== F. Varför vinner Anfallaren och Bålverket? En sak tas bort i taget (vinster av 63) ==
+  grund: Anfallare 53, Bålverk 49
+  Anfallare utan Rusning                        : 41
+  Anfallare utan Riktad laddning                : 51
+  Anfallare utan Nödlagning                     : 49
+  Anfallare utan Adrenalstyrning                : 53
+  Anfallare utan Nödlagning och Adrenalstyrning : 45
+  Bålverk utan Nödlagning                       : 47
+  Bålverk utan Nödlagning och Adrenalstyrning   : 45
+  Bålverk i medeldräkt                           : 46
+  kpist med skada 16 i stället för 20.0                      : Anfallare 52
+  hagel med skada 20 i stället för 26.0                      : Anfallare 53
+  korta vapen sänkta och Anfallare utan Nödlagning : Bålverk 52, Anfallare 44, Störare 38, Prospektör 33, Prickskytt 31, Skugga 19, Pansarjägare 18, Sjukvårdare 17
+
+klar

@@ -1543,6 +1543,10 @@ att svara ja eller nej på.
 Punkt 2, 3, 8, 11 och 12 är prövade i [ekonomi- och skalmodellen](modell/ekonomi-och-skala.md), och besluten
 som följde är införda i texten ovan. Punkt 13 kom ur den prövningen och är inte prövad.
 
+Punkt 15 och 16 är prövade i [striden på papper](modell/strid-pa-papper.md). Punkt 15 håller delvis och punkt
+16 håller inte ännu: en uppsättning vinner nästan överallt, låset avgör för lite när striden väl har börjat,
+och närstridsvapnen används aldrig. De nio ändringar som prövningen pekar på är inte införda i texten.
+
 | # | Antagande | Frågan | Hur det kan prövas i koncept |
 |---|---|---|---|
 | 1 | Resan bär spelet | Är en kvart från A till B intressant den femtionde gången? | Skriv ut tio körningar med olika last, årstid och väder. Blir besluten olika? |
