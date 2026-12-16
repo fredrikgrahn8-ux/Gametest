@@ -89,7 +89,7 @@ by hand and the kinds with a baseline are kept few. It is a piece of ours in the
 | The three piles on a pull request, on the telephone | the short list beside the approved one, the refused, and a sample of the refused the owner always looks at, as pictures in a comment (7.3) |
 | The target machine | the owner's Windows machine with the Ryzen 5 5600G: the only place frame rate and feel are judged, and where a load figure is made to count (17.10) |
 | The weekly mutation report | the game-logic files as a list, each green, yellow or red (section 6) |
-| The weekly line *caught N of N* | whether every judge still goes red on every fault planted for it (section 8) |
+| The weekly line | *caught N of N*: whether every judge still goes red on every fault planted for it (section 8); whether the ledger's sum held in the full form; pull requests on tools and on the game |
 | The test bench on the target machine | the locked recipes of a kind, drawn by the graphics a player has: where a look is approved (7.2) |
 
 A message from the AI that something works is not one of them.
@@ -112,7 +112,9 @@ anything the AI says.
 6. **A plan that builds infrastructure or checking tools that are not on the list of section 1.**
 7. **Two features parked in one milestone.**
 8. **More pull requests merged on the judging tools of the list (section 1) than on the game**, in any milestone
-   after the second. The owner counts them by their labels on GitHub's page.
+   after the second. They are counted by folder, not by label, since the AI's account can change a label: a pull
+   request that touches a folder of the judging tools counts as tools, any other as game. CI counts from `main`'s
+   copy of its file, and the weekly line carries the two figures.
 
 And one rule that strikes a judge and not the work: **a visual judge or the bot check red twice on pull requests
 that changed nothing it looks at.** A judge that cries wolf is switched off by habit; it is struck by decision instead.
@@ -139,6 +141,25 @@ judge is built before its step.
 | The bank is full: fifty decisions | the blind judge as a session of its own, measured against the bank | rows 25 and 27 |
 
 Until the last step the AI's eye is the builder's own, and it only sorts: the owner sees every candidate.
+
+**The concept's measurements (18.2) each have a step, and the owner reads each one off.** A figure of load or time
+counts when the owner has started the run from the target machine (rule 2).
+
+| Measurement of 18.2 | Step | Where the owner reads it |
+|---|---|---|
+| 11, which renderer | the first milestone | on the target machine, before anything is drawn for approval |
+| 2, the same ground on Windows and Linux | the first milestone, as soon as there is ground | a check on the pull request |
+| 4, hand-over; 5, the fencing number | the second milestone | the bot check; rows 23 and 24 |
+| 6, from a fall to playable; 7, shadows direct or through NATS | the second milestone | the bots' figures, started from the target machine |
+| 1, a cell server under load | the milestone after the second | the bots' figures, started from the target machine |
+| 3, the first generators | the first generator | the trial of 17.2: the telephone, then the bench |
+| 9, the ground | the first feature that draws terrain | on the target machine |
+| 10, a crowd | the first feature with dressed characters; at 30, 100 and 300 | on the target machine |
+| 8, Orleans beside load | when a service is first to be moved out | the bots' figures, started from the target machine |
+
+**The full form runs once a week**, beside the mutation run and the standing faults, on GitHub's machines: every
+module as a program of its own and three cell servers (16.1), with bots, and the ledger's sum in the weekly line.
+A run on the development machine in the night is the AI's own alarm and nobody's evidence.
 
 
 **The first milestone is the walking skeleton and nothing else**: the engine and the finished transport; a
@@ -200,7 +221,7 @@ A public repository on GitHub, set up **by the owner's own hands** on the settin
   AI's. This rule makes every one of them run again, against `main`, before the owner can merge; and *locked paths*
   answers only for a pull request whose base is `main`, from `main`'s copy of the CI file.
 * **The locked paths** — `.github/` (the CI), the thresholds, `.claude/settings.json`, the sentences' folder,
-  `baselines/`, the sheets' recipe lists, the frozen measures, the look sheets, the tables of proportions, the bank
+  `baselines/`, `CLAUDE.md`, the sheets' recipe lists, the frozen measures, the look sheets, the tables of proportions, the bank
   of the owner's decisions, and this document with its list of what is ours —
   are guarded by a required check named *locked paths*, not by `CODEOWNERS`, which would only
   repeat the owner's click. The check asks GitHub which files the pull request touches and goes red if one is
@@ -263,8 +284,9 @@ rule (3.7), who perceives whom is a rule (3.1), the ledger is a rule (3.5), and 
 measures are computed there (17). So much of the game is arithmetic a machine can judge. What it cannot judge is
 where the faults of a cluster are: how the programs are set up and joined, what happens at a border, what a client
 is sent. **That is judged by the bots, the smoke run and play.** A green mutation report says that the rules are
-tested, and no more. The generators live in the same library and Stryker is pointed at the rules' folders first;
-whether it can afford the generators' is read off in the pilot.
+tested, and no more. **The generators are a project of their own** (16.2): what a thing measures and weighs is
+computed in the rule library, where Stryker sees it, and what it looks like in the generator library, where
+Stryker is not run. The shape tests there are held by their standing fault (row 21), not by mutation.
 
 **So a hollow test passes the pull request and is seen within a week, if the owner reads the report.** That is the
 price of the previous point and it is accepted, because no machine row is the reason a feature is merged.
@@ -442,6 +464,9 @@ approved sheet, and which line does the other break".
     a pair too alike to be told apart at a distance is flagged.
   * *Sameness within a kind*: the spread between a hundred recipes drawn from one generator; a generator whose
     things all look the same is flagged.
+  * **Where each draws its line is set by the owner's decisions**: halfway between what the owner has told to go
+    on and what the owner has refused. Before ten decisions of a kind a script flags nothing. The lines are
+    thresholds, and locked.
 
 **The judge has a budget.** A kind's sheet may put a hundred pairs to the judge, all rounds together: the best two
 candidates of a round against the approved sheet, not every candidate against every other. The count stands in the
@@ -559,7 +584,9 @@ A lock or a judge nobody has seen refuse is not one. The CI file is written by t
 * **The lock's rows — 1 to 8, 16, 17, 28 and 29 — are done by hand**, on the first day and again whenever the
   ruleset or the *locked paths* check changes: the AI's account tries them and the owner watches each one refused
   on GitHub's own page.
-* **The judges' rows stand.** Each planted fault is kept as a branch of its own, `drill/…`, never merged. Once a
+* **The judges' rows stand.** Each planted fault is kept as a branch of its own, `drill/…`, never merged. A
+  ruleset of its own covers `drill/**`: when the owner has seen a fault caught once, they add its branch to that
+  ruleset, and from then on nobody but the owner changes or deletes it. Once a
   week, beside the mutation run, CI puts every judge to every one of its faults and prints one line: *caught N of
   N*. The owner reads that line. A fault no longer caught is the next week's first task, and the same one a week
   later is a stop. A row is seen by the owner's own eyes once, at the step its judge joins (section 4).
@@ -651,8 +678,8 @@ Claude Code. The first feature is a pilot.
   machine, and until then every such figure in the concept is a guess.
 * **A batch** runs with nobody reading the stop rules: that it halts when it should is instruction, checked only
   afterwards. What it stacks stands on a feature nobody has played.
-* **The standing faults** are branches the AI made. One that has been softened is caught only if the owner looks at
-  when each `drill/…` branch last changed.
+* **The standing faults** are branches the AI made. Once seen caught they are locked; that each was a fair fault
+  when it was locked is the owner's one look at it.
 * **A look on the telephone is a look at a small picture in software's light.** What is told to go on there and
   never taken to the bench has not been approved, and nothing but the owner keeps the two apart.
 * **The fingerprint and the bench are two drawings.** A fault that only the target machine's graphics show has no

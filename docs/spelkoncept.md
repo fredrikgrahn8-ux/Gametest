@@ -2092,7 +2092,7 @@ program på egen maskin. Från första dagen startas sex program, med ett komman
   svar. Ett test håller regeln. Att flytta ut en modul till eget program är då att ändra var den startas.
 - **Varje tjänst har en ägare per sak** (en struktur, ett kontrakt, ett gille), som läses in, svarar och sparas.
   Det är formen Orleans kräver, så koden passar den dag Orleans tas in.
-- **Varje natt körs den fulla formen:** varje modul som eget program och tre cellservrar, mot låtsasklienter
+- **Varje vecka körs den fulla formen:** varje modul som eget program och tre cellservrar, mot låtsasklienter
   (16.14). Tre cellservrar ger ett hörn där tre möts, vilket två aldrig ger.
 - **Efter mätning tas detta in:** den fulla formen också på dagen, Orleans, k3s (Kubernetes) och fler maskiner.
 
@@ -2122,7 +2122,8 @@ sluten, och ett fel syns som en differens.
 | Del | Tas färdigt | Byggs |
 |---|---|---|
 | Klient | Godot 4 med C# | Spelet |
-| Spelets regler | — | Ett bibliotek i C# utan motorns typer: rörelse, strid, fältarbete, mark, generatorer. Klient och servrar använder samma kod. |
+| Spelets regler | — | **Regelbiblioteket:** C# utan motorns typer: rörelse, strid, fältarbete, signatur, mark, och allt som påverkar spelet hos ett föremål (mått, vikt, fotavtryck, plan). Klient och servrar använder samma kod. |
+| Det som syns | — | **Generatorbiblioteket:** ett eget projekt i C# som gör ett recept till form och yta (17). Bara klienten använder det. |
 | Servrar | .NET; varje server är ett fristående program som använder regelbiblioteket | — |
 | Klient till gateway | LiteNetLib (UDP, pålitliga och opålitliga kanaler), MessagePack-CSharp | Kryptering ovanpå, omkopplingen |
 | Cellserver | Arch (ECS) | Simuleringen |
@@ -2338,7 +2339,9 @@ regelbibliotek och nätverkskod som klienten. Den byggs före det mesta av spele
 - **Last:** hundratals mot en cellserver, tusentals mot en planet.
 - **Överlämning och fall:** låtsasklienter korsar gränser medan cellservrar flyttas, fryses och dödas.
 - **Ekonomi:** låtsasklienter med yrken kör veckor av spel på timmar mot huvudboken.
-- **Varje natt** körs en liten värld i den fulla formen (16.1), och summan i huvudboken ska stämma.
+- **Vid varje ändring** körs en liten värld med två cellservrar, och **varje vecka** den fulla formen (16.1).
+  Summan i huvudboken ska stämma. Körningarna görs av en maskin som inte är utvecklingsdatorn, så att utslaget
+  inte är byggarens eget ord ([arbetssättet](ai-handover.md)).
 
 ### 16.15 Spelledarverktyg
 
@@ -2389,7 +2392,8 @@ recept = ritning + material + tillverkarens val + frö
 
 1. **Delgeneratorer.** En generator gör ett slags del: en pipa, en kolv, en vägg, en axel, en plåt. Den tar
    mått och en profil och ger en form genom att svarva, dra ut, svepa eller spänna en yta mellan spant, i de
-   detaljnivåer som begärs. Generatorerna byggs i regelbiblioteket och lämnar formen till Godots ArrayMesh.
+   detaljnivåer som begärs. Generatorerna ligger i generatorbiblioteket (16.2) och lämnar formen till Godots ArrayMesh.
+   Föremålets mått räknas i regelbiblioteket, ur samma recept.
    geometry3Sharp används för tyngre nätarbete.
 2. **Grammatik.** En ritning säger vilka delar som sitter var, hur de fäster i varandra och inom vilka mått. En
    karbin är låda, pipa, kolv, grepp, magasin och sikte.
