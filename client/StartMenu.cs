@@ -197,7 +197,7 @@ public partial class StartMenu : Control
             return;
         }
 
-        if (!TestMatch.StartSecondWindow(found))
+        if (TestMatch.StartSecondWindow(found) <= 0)
         {
             refused.Text = "The second window could not be started.";
             refused.Visible = true;

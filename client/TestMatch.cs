@@ -1,5 +1,6 @@
 using System.Net;
 using System.Runtime.InteropServices;
+using Gametest.Rules;
 using Godot;
 
 namespace Gametest.Client;
@@ -9,28 +10,19 @@ public static partial class TestMatch
 {
     private const int AsfwAny = unchecked((int)0xFFFFFFFF);
 
+    /// <summary>The second window's own log file (two processes writing one log is asking for trouble).</summary>
+    public static string SecondWindowLog => ProjectSettings.GlobalizePath("user://logs/test-match-slot-2.log");
+
     /// <summary>
     /// Starts a second process of the same executable and project (the arguments before <c>--</c> are carried
-    /// over) as slot 2, aimed at <paramref name="address"/>. Returns false if it could not be started.
+    /// over) as slot 2, aimed at <paramref name="address"/>, logging to <see cref="SecondWindowLog"/>. Returns its
+    /// process id, or a value of zero or less if it could not be started.
     /// </summary>
-    public static bool StartSecondWindow(IPAddress address)
+    public static int StartSecondWindow(IPAddress address)
     {
         ArgumentNullException.ThrowIfNull(address);
-        var args = new List<string>();
-        foreach (var arg in OS.GetCmdlineArgs())
-        {
-            if (arg == "--")
-            {
-                break;
-            }
-
-            args.Add(arg);
-        }
-
-        args.Add("--");
-        args.Add("--test-match-slot=2");
-        args.Add($"--address={address}");
-        return OS.CreateProcess(OS.GetExecutablePath(), [.. args]) > 0;
+        var args = SecondWindow.Arguments(OS.GetCmdlineArgs(), SecondWindowLog, address.ToString());
+        return OS.CreateProcess(OS.GetExecutablePath(), [.. args]);
     }
 
     /// <summary>Slot 1 takes the left half of the primary screen's usable area, slot 2 the right half.</summary>
