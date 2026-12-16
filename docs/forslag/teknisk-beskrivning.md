@@ -44,12 +44,29 @@ mot dem:
  klustertjänster (delas av alla planeter): konton, karaktärer, skytteltrafik, databas
 ```
 
-**Ett program först, delat vid mätning.** Varje ruta i bilden är en egen modul med sin egen gräns, och den kan gå
-som en egen process på en egen maskin. Men först byggs alla i ett enda serverprogram, där modulerna anropar
-varandra genom sina gränssnitt. En modul flyttas ut till egen process när en mätning visar att den behöver det,
-och då tas de färdiga programmen i 1.11 in. Bilden och tabellerna nedan visar formen när allt är utflyttat. Det
-gör att hela spelet går att utveckla och spela på en dator, och att ingen tid går till fogar som ännu inte
-behövs.
+**Tre slags program från första dagen.** Varje ruta i bilden är en egen modul med sin egen gräns, och den kan gå
+som en egen process på en egen maskin. Men bara de fogar som är dyra att lägga in i efterhand finns från början:
+
+| Program | Innehåller | Antal från början |
+|---|---|---|
+| **Gateway** | Anslutning, inloggning, omkoppling | En |
+| **Cellserver** | Simuleringen | Minst två, alltid, också på utvecklarens dator |
+| **Tjänstevärden** | Världsservern med cellhanteraren, och alla långsamma tjänster som moduler | En |
+
+Bredvid dem går PostgreSQL och NATS. Det är allt som startas, med ett kommando.
+
+- **Två cellservrar, alltid.** Gränser, skuggor, överlämning, ägarregister och löpnummer är då verkliga från
+  första dagen och prövas av varje test. Det är den svåraste delen av klustret (risk 1), och den går inte att
+  lägga till efteråt.
+- **Tjänsterna bor ihop, men talar som främlingar.** Modulerna i tjänstevärden når varandra, och nås av
+  cellservrarna, bara genom meddelanden som går att skicka över en ledning: inga delade objekt, inget delat
+  minne, alltid med väntan på svar. Ett test håller regeln. Att flytta ut en modul till eget program är då att
+  ändra var den startas, inte att skriva om den.
+- **Varje tjänst skrivs som Orleans vill ha den,** fast utan Orleans: en ägare per sak (en struktur, ett
+  kontrakt, ett gille), som läses in, svarar och sparas. Orleans tas in den dag tjänsterna ska spridas över
+  flera maskiner, och koden passar då redan.
+- **Det som väntar på en mätning:** att dela tjänstevärden i flera program, Orleans, k3s och fler maskiner.
+  Bilden och tabellerna nedan visar formen när allt är utflyttat.
 
 ### 1.2 Tjänsterna
 
@@ -249,16 +266,16 @@ bakgrunden. Därför behövs ingen laddskärm.
 | Klient till gateway | LiteNetLib: UDP med pålitliga och opålitliga kanaler, samma kod i klient och server. Inte Godots eget nätverkslager och inte ENet. |
 | Meddelanden | MessagePack-CSharp för det som kommer från klienter |
 | Simulering | Arch som ECS i cellservern |
-| Långsamma tjänster | Moduler i serverprogrammet först. Orleans när de flyttas ut. |
-| Mellan tjänster | Vanliga anrop genom gränssnitt först. NATS för händelser, upptäckt och rapporter om last när de flyttas ut. Skuggor mellan grannceller går direkt eller genom NATS; båda mäts först. |
+| Långsamma tjänster | Moduler i tjänstevärden först, skrivna med en ägare per sak. Orleans när de sprids över flera maskiner. |
+| Mellan program | NATS från första dagen: anrop, händelser, upptäckt och rapporter om last. Skuggor mellan grannceller går direkt eller genom NATS; båda mäts först. |
 | Lagring | PostgreSQL för huvudbok, kontrakt, karaktärer och aktörernas tillstånd. Deltan och sparade lägen per område. |
-| Drift | Ett serverprogram och PostgreSQL först. Docker Compose när moduler flyttas ut, k3s (Kubernetes) när det blir fler maskiner. |
+| Drift | Gateway, två cellservrar, tjänstevärden, NATS och PostgreSQL, startade med ett kommando (Docker Compose). k3s (Kubernetes) när det blir fler maskiner. |
 
 ### 1.11 Hur klustret körs
 
-Det här avsnittet beskriver klustret när modulerna är utflyttade. Fram till dess är allt ett program (1.1), och
-bara PostgreSQL och LiteNetLib är med från första dagen. Ägarregistret och löpnumret byggs ändå från början, så
-att reglerna är desamma i ett program som i tjugo.
+Klustret finns i liten form från första dagen (1.1): gateway, två cellservrar, tjänstevärden, NATS och
+PostgreSQL. Ägarregistret, löpnumret och cellhanteraren är därför verkliga från början. Det som tas in senare,
+efter mätning, är Orleans och k3s.
 
 Inget klusterramverk skrivs, och inget färdigt ramverk bär hela klustret. Orleans, Akka.NET, Proto.Actor och Dapr
 är byggda för många små saker som svarar då och då, inte för ett program som räknar en stad tio gånger i sekunden,
@@ -269,8 +286,8 @@ cellservrarna är vanliga program utanför dem.
 |---|---|---|
 | Vem äger vilken ruta | **Ägarregistret:** en tabell i PostgreSQL med varje rutas cellserver, och varje cellservers löpnummer | Fastighetsregistret |
 | Hitta varandra, tala med varandra, rapportera last | NATS | Telefonväxeln |
-| Starta program, och starta om dem som fallit | Docker Compose på en maskin, k3s på flera | Vaktmästaren |
-| Kontrakt, marknad, strukturer, socialt | Orleans, i två eller tre egna processer. Cellservrar och gateway är klienter till det. | Kontoret |
+| Starta program, och starta om dem som fallit | Docker Compose på en maskin från början, k3s på flera | Vaktmästaren |
+| Kontrakt, marknad, strukturer, socialt | Tjänstevärden först. Senare Orleans, i två eller tre egna processer, med cellservrar och gateway som klienter. | Kontoret |
 | Simuleringen | Cellservern: ett vanligt .NET-program med egen tråd för sin takt | — |
 
 **Cellhanteraren** är det enda som byggs utöver spelet. Den sitter i världsservern, läser lasten som cellservrarna
@@ -293,15 +310,15 @@ trodde sig äga samma sak.
 3. *En cellserver faller.* Vaktmästaren startar en ny. Cellhanteraren skriver in den som ägare med nytt löpnummer,
    och den läser in senast sparade läge.
 
-**Orleans står vid sidan.** Cellservrar och gateway är klienter till Orleans, inte medlemmar i dess kluster. De
-anropar tjänsterna direkt med Orleans egna anrop. En klient kan inte röstas ut av tjänsternas felvakt, hur hårt
-lastad den än är. NATS bär händelser, upptäckt och rapporter om last, inte anropen.
+**Orleans står vid sidan, när det tas in.** Cellservrar och gateway blir då klienter till Orleans, inte medlemmar
+i dess kluster, och anropar tjänsterna med Orleans egna anrop i stället för över NATS. En klient kan inte röstas
+ut av tjänsternas felvakt, hur hårt lastad den än är. NATS bär då bara händelser, upptäckt och rapporter om last.
 
 **Uppdatering.** Cellservrarna byts i ett kort, annonserat stopp per planet, några minuter, och spelarna loggas ut
 enligt reglerna i avsnitt 3.4. Gateway och de långsamma tjänsterna byts ett program i taget utan stopp.
 
-**En maskin räcker för att utveckla.** Allt går som ett program med ett kommando. När moduler har flyttats ut
-prövas det uppdelade läget varje natt, så att gränserna inte ruttnar.
+**En maskin räcker för att utveckla.** De sex programmen startas med ett kommando och ryms bredvid klienten på
+måldatorn (2.10).
 
 Reserven, om provet nedan visar att uppsättningen inte håller, är Orleans för allt med en egen placeringsklass för
 rutorna, och i tredje hand Akka.NET. Nomad och Consul väljs bort för licensens skull (BSL).
@@ -587,7 +604,7 @@ av datorn, 16 GB. Det är den enda bildnivå som byggs och prövas nu, och den �
 | Tid att bygga ett föremåls form i bakgrunden | 100 ms |
 | Minne för genererade former och ytor | 1 GB |
 | Klientens hela minne | 8 GB |
-| Serverprogrammet och databasen bredvid klienten, liten värld | 4 GB |
+| Gateway, två cellservrar, tjänstevärden, NATS och databasen bredvid klienten, liten värld | 4 GB |
 
 **Regler som håller vägen öppen för högre bild.** Högre bildnivåer beskrivs och byggs när det finns en dator att
 pröva dem på. Tre regler gör att det då är inställningar och inte ett nytt spel:
@@ -598,7 +615,7 @@ pröva dem på. Tre regler gör att det då är inställningar och inte ett nytt
   inställningar (1.4).
 - **Stämplar, mönster och slitage ritas i ytan,** inte som lösa dekaler, så att de fungerar i båda ritarna.
 
-**Utveckling på samma dator.** Serverprogrammet (1.1), databasen och en klient går tillsammans på måldatorn.
+**Utveckling på samma dator.** Programmen i 1.1 och en klient går tillsammans på måldatorn.
 Lasttester med hundratals låtsasklienter (1.14) körs utan bild.
 
 ---
@@ -623,9 +640,9 @@ Lasttester med hundratals låtsasklienter (1.14) körs utan bild.
    här storleken. Se *Att mäta tidigt*.
 8. **Licenser.** Det som tas färdigt är MIT, Apache eller CC0. Varje nytt beroende kontrolleras i sin egen
    licensfil innan det tas in; flera uppgifter i genomgången är från andra hand.
-9. **Gränser som aldrig prövas ruttnar.** Allt byggs först som ett program. Moduler som aldrig har gått var för
-   sig kan ha vuxit ihop när de väl ska flyttas ut. Därför får en modul bara nå en annan genom dess gränssnitt,
-   och det hålls av ett test, inte av god vilja.
+9. **Tjänsterna bor ihop och kan växa ihop.** Fogen mellan gateway, cellservrar och tjänstevärd prövas varje dag.
+   Fogarna inne i tjänstevärden prövas inte av drift, bara av regeln att moduler talar genom meddelanden. Den
+   hålls av ett test, inte av god vilja. Orleans är dessutom oprövat tills det tas in.
 10. **Klotet är ett andra stort eget bygge.** Markritningen för ett klot finns inte färdig i Godot. Den och
     delgeneratorerna är de två ting i förslaget som ingen har gjort åt oss, och båda måste lyckas.
 11. **Föremål kan ändra utseende.** Måtten är frysta, men utseendet följer senaste generatorn. Skyddet är
@@ -648,8 +665,8 @@ Lasttester med hundratals låtsasklienter (1.14) körs utan bild.
 | Val | Beslut |
 |---|---|
 | Servrarnas körmiljö | Fristående .NET med delat regelbibliotek. Inte Godot utan fönster. |
-| Tjänsternas uppdelning | Ett serverprogram med inre gränser först; en modul flyttas ut när en mätning kräver det |
-| Klustret, när modulerna flyttas ut | Färdiga delar och en egen cellhanterare: ägarregister i PostgreSQL, NATS, Docker Compose och k3s, Orleans för de långsamma tjänsterna |
+| Tjänsternas uppdelning | Tre slags program från början: gateway, minst två cellservrar, och en tjänstevärd med alla långsamma tjänster som moduler. NATS och PostgreSQL från början. Orleans, k3s och delning av tjänstevärden efter mätning. |
+| Klustret | Färdiga delar och en egen cellhanterare: ägarregister i PostgreSQL, NATS, Docker Compose och k3s, Orleans för de långsamma tjänsterna |
 | Uppdatering | Kort planerat stopp för cellservrarna, övrigt rullande |
 | Skuggor mellan grannceller | Direkt eller genom NATS: mäts innan det väljs |
 | Vägen till Orleans | Cellservrar och gateway är Orleans-klienter och anropar direkt |
@@ -701,4 +718,4 @@ Lasttester med hundratals låtsasklienter (1.14) körs utan bild.
 11. **Ritaren:** samma scen i Godots lätta och fulla ritare på måldatorn. Den som håller 30 bilder i sekunden
     med bäst bild väljs, och bara den byggs för.
 
-Mätningarna 5 till 8 gäller klustret och görs när den första modulen flyttas ut. De övriga görs med ett program.
+Mätning 8 görs när Orleans tas in. Alla andra kan göras från början, eftersom det alltid finns två cellservrar.
