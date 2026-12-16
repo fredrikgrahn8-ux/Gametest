@@ -2,7 +2,12 @@
 
 Ett förslag, inte ett beslut, och inte infört i [spelkonceptet](../spelkoncept.md). Det beskriver hela visionen,
 inte en första prototyp. Motorn är Godot. Två saker specificeras: nätverksmodellen och modellen för procedurell
-generering. Alla tal är riktvärden och ingenting här är mätt. Sist står riskerna och de val som är öppna.
+generering. Alla tal är riktvärden och ingenting här är mätt. Sist står riskerna, de val som är gjorda och det
+som ska mätas tidigt.
+
+Förslaget bygger på en genomgång av vad som redan finns: [befintliga resurser](befintliga-resurser.md), med
+underlaget i [underlag/](underlag/). Principen är att ta färdigt det som går och bygga bara det som är spelets
+eget. Vid varje del står därför vad som **tas färdigt**, vad som **görs efter förebild** och vad som **byggs**.
 
 Tre egenskaper hos konceptet gör tekniken enklare än i de flesta spel av det här slaget, och förslaget lutar sig
 mot dem:
@@ -21,7 +26,7 @@ mot dem:
 
 ```
  klienter (Godot)
-     │  UDP, pålitliga och opålitliga kanaler
+     │  UDP, pålitliga och opålitliga kanaler (LiteNetLib)
  ┌───▼────────┐
  │  Gateway   │  flera instanser: anslutning, inloggning, vidarekoppling
  └───┬────────┘
@@ -33,7 +38,7 @@ mot dem:
  │     │                                                                         │
  │     └── tjänster som ansluter till världsservern:                             │
  │           NPC-strategi · ekonomi och huvudbok · kontrakt och marknad ·        │
- │           strukturer och produktion · delta-lagret · socialt (gille, post)    │
+ │           strukturer och produktion · delta-lagret · socialt · sparning       │
  └───────────────────────────────────────────────────────────────────────────────┘
      │
  klustertjänster (delas av alla planeter): konton, karaktärer, skytteltrafik, databas
@@ -55,6 +60,7 @@ maskin, och samma kod körs då som bibliotek i stället för som tjänst.
 | **Strukturer och produktion** | Skördare, gårdar, fabriker, kraftverk, arrende. Räknar ut vad som hänt sedan sist när någon frågar. | Strukturernas tillstånd |
 | **Delta-lagret** | Allt spelare har ändrat i världen, uppdelat rumsligt och versionerat, och det som strömmas till klienter i närheten. | Deltan |
 | **Socialt** | Gillen och deras bok, grupper, post, samtal. | Gillen, post |
+| **Sparning** | Den enda som skriver läge och tillstånd till lagringen. Cellservrarna skickar sitt tillstånd hit och skriver aldrig själva. | Skrivkön |
 | **Konton och karaktärer** (kluster) | Inloggning, en karaktär per konto, den neurala registreringen. | Konton |
 | **Skytteltrafik** (kluster) | Flyttar en karaktär och containrar mellan två planeters världsservrar. | Resor |
 
@@ -62,21 +68,45 @@ maskin, och samma kod körs då som bibliotek i stället för som tjänst.
 lager. De begär en överföring, och huvudboken godkänner eller vägrar. Det gör regeln möjlig att kontrollera: summan
 av allt som finns är summan av källorna minus sluten, och ett fel syns som en differens.
 
-### 1.3 Dynamisk indelning med Voronoi
+**Vad som tas färdigt och vad som byggs.**
+
+| Del | Tas färdigt | Efter förebild | Byggs |
+|---|---|---|---|
+| Gateway | LiteNetLib (MIT), MessagePack-CSharp | Albion: UDP mot klienten, TCP inåt | Inloggning och kryptering ovanpå, omkopplingen |
+| Cellserver | Arch (ECS, Apache-2.0) | BigWorld: verklig entitet och skugga | Simuleringen, ur regelbiblioteket |
+| Kontrakt, strukturer, socialt | Orleans (virtuella aktörer, lagrade i PostgreSQL) | — | Tjänsternas innehåll |
+| NPC-strategi | — | Ryzom Core: AI som egen tjänst per region | Allt |
+| Huvudbok | PostgreSQL | Dubbel bokföring i en transaktion, med nyckel mot dubbel leverans (pgledger, Formance) | Huvudboken |
+| Sparning | PostgreSQL | Photon och Ryzom: en enda ägare av skrivningen | Sparningstjänsten |
+| Händelser mellan tjänster | NATS med JetStream (Apache-2.0) | — | — |
+| Konton | OpenIddict med ASP.NET Identity | — | Den neurala registreringen |
+| Drift och mätning | Docker Compose, OpenTelemetry, Prometheus | OpenMU: allt i en process för en liten värld | — |
+
+Orleans passar det som räknas ut i efterhand (1.7): en strukturs aktör väcks, räknar vad som hänt sedan sist och
+somnar. Det passar inte simuleringen, så cellservrarna ligger utanför. Koden i SWGEmu Core3, Ryzom Core,
+ACEmulator (AGPL) och TrinityCore (GPL) får läsas men aldrig kopieras. SpacetimeDB väljs bort: licensen tillåter
+en instans i drift, och logiken körs inne i databasen.
+
+### 1.3 Dynamisk indelning: rutnät nu, Voronoi som mål
 
 En planet delas i celler, och varje cell har en cellserver. Indelningen följer var spelarna är.
 
-- **En cell är en punkt.** Varje cellserver har en plats på kartan. En entitet tillhör den cellserver vars plats
-  är närmast. Hela indelningen är alltså en lista med punkter, och gateway, tjänster och cellservrar behöver bara
-  den listan för att veta vem som äger vad.
-- **Punkterna flyttar sig mot lasten.** Världsservern mäter lasten i varje cell (spelare, förkroppsligade NPC:er,
-  strider) och flyttar varje punkt sakta mot tyngdpunkten i sin cell. Tätt befolkade områden får små celler och
-  tom vildmark stora.
-- **Celler delas och slås ihop.** En cell över sitt tak får en punkt till och blir två. Två grannar med låg last
-  blir en. En megastad kan ha tjugo celler och en hel kontinent vildmark en.
-- **Vikter jämnar ut utan att flytta.** Varje punkt har en vikt som krymper eller vidgar cellen. Det ger
-  finjustering utan att gränserna vandrar.
-- **Tröghet.** Gränser flyttas långsamt, och en entitet byter ägare först när den är en bit in i grannens cell.
+Ingen MMO i drift använder Voronoi-celler; de finns bara i forskning. Det som fungerar i drift (BigWorld, EVE,
+Albion, New World) är rutnät, raka snitt eller fasta noder med tilldelning efter last. Förslaget börjar därför
+där, och håller vägen öppen.
+
+- **En fråga, ett svar.** All annan kod ställer en enda fråga till indelningen: *vem äger den här punkten?*
+  Gateway, tjänster och cellservrar vet ingenting om hur svaret räknas ut. Det som räknar ut svaret kan bytas
+  utan att något annat ändras.
+- **Nu: ett fast rutnät.** Planeten delas i rutor av fast storlek. Världsservern tilldelar varje ruta en
+  cellserver efter last (spelare, förkroppsligade NPC:er, strider). En cellserver äger en sammanhängande grupp
+  rutor. Tätt befolkade områden får få rutor per server och tom vildmark många.
+- **Rutor byter server.** En server över sitt tak lämner rutor i kanten till en granne eller till en ny server.
+  Två grannar med låg last slås ihop. En megastad kan ha tjugo servrar och en hel kontinent vildmark en.
+- **Målet: Voronoi.** Varje cellserver får en punkt som flyttar sig mot tyngdpunkten i sin last, med en vikt som
+  krymper eller vidgar cellen. Det ger gränser som följer folkmassan i stället för rutnätet. Det byggs när
+  rutnätet är mätt och visar var det inte räcker, och bara bakom samma fråga.
+- **Tröghet.** Tilldelningen ändras långsamt, och en entitet byter ägare först när den är en bit in hos grannen.
   Annars studsar den som står på gränsen fram och tillbaka.
 
 **Över gränsen.**
@@ -92,7 +122,8 @@ En planet delas i celler, och varje cell har en cellserver. Indelningen följer 
 
 **Stora strider.** En belägring med flera hundra spelare på en liten yta delas i flera celler mitt i striden.
 Belägringens tre till fem noder (avsnitt 10.4) sprider spelarna, och reglerna mot klungan (avsnitt 3.7) gör
-detsamma. Indelningen behöver alltså inte klara en enda punkt med alla.
+detsamma. Indelningen behöver alltså inte klara en enda punkt med alla. Ingen indelning löser en enda punkt med alla; om
+det ändå händer sänks takten i den cellen i stället för att den faller (EVE:s tidsutdräkt är förebilden).
 
 | Riktvärde | Tal |
 |---|---|
@@ -114,6 +145,9 @@ klientens sensorer. Det gör tre saker på en gång.
 Fjärran, starka signaturer (en fabrik, en konvoj, en strid) skickas som en grov markering i låg takt, och
 detaljerna kommer när avståndet krymper.
 
+Urvalet görs i två steg: ett rutnät över cellen ger kandidaterna i närheten (ett känt mönster, ett hundratal
+rader), och signaturregeln ur regelbiblioteket avgör vilka av dem klienten faktiskt får. Det andra steget byggs.
+
 ### 1.5 Servern har sista ordet
 
 - Klienten skickar avsikter: gå hit, markera den, använd förmågan, välj *fort* i det här steget.
@@ -122,6 +156,12 @@ detaljerna kommer när avståndet krymper.
 - Servern kör ingen fysikmotor. Den räknar rörelse mot markens höjd och mot enkla volymer för strukturer.
 - **Klient och server genererar samma mark ur samma seed** (avsnitt 14.2). Servern genererar bara det den
   behöver: höjd, framkomlighet och strukturers fotavtryck. Aldrig det som bara syns.
+- **Planetens stora drag bakas en gång.** Kedjan i 14.2 (plattor, erosion, klimat, biom, ådror) kan inte räknas
+  ruta för ruta, eftersom en flod beror på hela sitt avrinningsområde. Den körs en gång när planeten skapas, till
+  en grov karta som servern och alla klienter har som data. Detaljen ovanpå räknas ur fröet där den behövs.
+- **Detaljen räknas med heltal.** Det som avgör höjd och framkomlighet använder heltalshash och fasta tal, inte
+  flyttal med sinus och cosinus, och en uppsättning kända svar testas på varje plattform. Det är så klient och
+  server får samma mark.
 
 ### 1.6 NPC:er i tre nivåer
 
@@ -146,7 +186,8 @@ en strömlös struktur packas ned.
 ### 1.8 Beständighet och fel
 
 - **Det som har värde går genom huvudboken** och är sparat innan det gäller: byten, kontrakt, panter, tillverkning.
-- **Läge och tillstånd sparas löpande** från varje cellserver, med några sekunders mellanrum.
+- **Läge och tillstånd sparas löpande**, med några sekunders mellanrum. Cellservrarna skickar till
+  sparningstjänsten, som ensam skriver. Två processer skriver aldrig var sin halva av samma händelse.
 - **En cellserver som faller** ersätts: världsservern ger cellen till en ny process eller delar den mellan
   grannarna, och entiteterna läses in från senaste sparade läge. Spelarna i cellen tappar några sekunder, inget av
   värde.
@@ -165,9 +206,13 @@ bakgrunden. Därför behövs ingen laddskärm.
 | Klient | Godot 4 med C# |
 | Spelets regler | Ett bibliotek i C# utan motorns typer: rörelse, strid, fältarbete, generering av mark. Klienten och servrarna använder samma kod. |
 | Servrar | Fristående .NET-processer som använder biblioteket. Inte Godot utan fönster. |
-| Klient till gateway | UDP med pålitliga och opålitliga kanaler, genom ett bibliotek som finns för både Godot och .NET |
-| Mellan tjänster | En meddelandebuss för händelser, och direkta strömmar mellan grannceller för skuggor |
-| Lagring | En relationsdatabas för huvudbok, kontrakt och karaktärer. Deltan och sparade lägen som filer per område. |
+| Klient till gateway | LiteNetLib: UDP med pålitliga och opålitliga kanaler, samma kod i klient och server. Inte Godots eget nätverkslager och inte ENet. |
+| Meddelanden | MessagePack-CSharp för det som kommer från klienter |
+| Simulering | Arch som ECS i cellservern |
+| Långsamma tjänster | Orleans för kontrakt, marknad, strukturer och socialt |
+| Mellan tjänster | NATS för händelser, och direkta strömmar mellan grannceller för skuggor |
+| Lagring | PostgreSQL för huvudbok, kontrakt, karaktärer och aktörernas tillstånd. Deltan och sparade lägen per område. |
+| Drift | Allt i en process eller Docker Compose på en maskin först. Kubernetes först när det behövs. |
 
 ---
 
@@ -202,6 +247,13 @@ en pipa, en kolv, en vägg, en axel, en plåt. En generator tar mått och en pro
 svarva, dra ut, svepa eller spänna en yta mellan spant. Den ger också sina egna detaljnivåer, eftersom samma
 profil kan dras med färre segment.
 
+Det här är förslagets största egna bygge. Skeppade spel (Borderlands, No Man's Sky, Warframe) får sin variation
+ur handgjorda delar som byts i platser, och inget färdigt bibliotek för att svarva och svepa i Godot hittades.
+Generatorerna byggs alltså själva, i regelbiblioteket, med Godots ArrayMesh som mottagare. Godots egna
+CSGPolygon3D (svarva, svepa) duger för att pröva profiler men inte för drift. geometry3Sharp (Boost) finns för
+det tyngre nätarbetet. De första generatorerna (rör, plåt, balk, vägg, skrov) görs och bedöms på stillbilder
+innan resten byggs, se risk 2.
+
 **2. Grammatik.** En ritning säger vilka delar som sitter var, hur de fäster i varandra och inom vilka mått.
 En karbin är låda, pipa, kolv, grepp, magasin och sikte, med fästpunkter mellan dem.
 
@@ -219,19 +271,20 @@ utrustning på håll, på samma sätt som hen läser en signatur. Utseendet kan 
 
 | Område | Hur det genereras | Vad som måste göras för hand |
 |---|---|---|
-| **Mark och planet** | Den kausala kedjan i avsnitt 14.2. Marken i rutor med flera detaljnivåer. | Kedjans regler, materialprogram för mark |
+| **Mark och planet** | Den kausala kedjan i avsnitt 14.2, bakad en gång till en grov karta (1.5), med detalj ur fröet. Marken i rutor med flera detaljnivåer. Tas färdigt: FastNoiseLite, Terrain3D som ritar marken på klienten (tak 65 km per sida, så en planet är flera områden). Förebilder att föra över till C#: mapgen4, WorldEngine. | Kedjans regler, materialprogram för mark, det delade markbiblioteket |
 | **Växter** | Varje art är ett recept för en växtgrammatik: förgrening, bladform, höjd. Arten följer av biomen. Formerna byggs en gång per art och ritas i mängd. | Grammatiken, ett tjugotal bladformer och barkmönster |
 | **Vapen och verktyg** | Delgeneratorer och en grammatik per vapentyp (tretton typer, avsnitt 7.3) | Profiler och fästpunkter per typ, greppens läge för händerna |
-| **Dräkt och kläder** | Sjutton platser är sjutton zoner på kroppen. Varje del är ett skal eller ett tyg som formas efter zonen och följer samma skelett. Viktklassen bestämmer tjocklek och täckning. | En kropp, ett skelett, zonernas gränser, tygets fall |
-| **Karaktärer** | En grundkropp med reglage för byggnad och ansikte | Grundkroppen, reglagen, hår |
-| **Rörelser** | Ett skelett och ett begränsat antal rörelser för alla människor. Händerna läggs mot greppens fästpunkter, så varje genererat vapen går att hålla. | Rörelserna |
+| **Dräkt och kläder** | Sjutton platser är sjutton zoner på kroppen. Varje del är ett skal eller ett tyg som formas efter zonen och följer samma skelett. Viktklassen bestämmer tjocklek och täckning. Det som ligger under ett plagg döljs i stället för att hållas isär (förebild: geosets i World of Warcraft), efter en tabell över vad varje plats döljer och i vilken ordning lagren ligger. Mantlar och remmar: Godots SpringBoneSimulator3D. | En kropp, ett skelett, zonernas gränser, tabellen, tygets fall |
+| **Karaktärer** | En grundkropp med reglage för byggnad och ansikte. Reglagen bakas till en fast form när karaktären är skapad. Grundkroppen kan tas ur MPFB2 (det exporterade är CC0). | Reglagen, hår |
+| **Rörelser** | Ett skelett och ett begränsat antal rörelser för alla människor. Händerna läggs mot greppens fästpunkter, så varje genererat vapen går att hålla. Tas färdigt: Godots inbyggda IK (4.6), Quaternius rörelsebibliotek (CC0) som grund. | Spelets egna rörelser |
 | **Fordon** | Redan modulära (avsnitt 6.1). Chassit genereras ur last och antal axlar, skrovet spänns mellan spant, modulerna sitter på fästpunkter. | Spantprofiler, hjul, band, moduler som delgeneratorer |
 | **Hus och strukturer** | En grammatik på ett rutnät: stomme, vägg, tak, öppning, detalj. Planetens byggspråk (avsnitt 14.6) är en uppsättning delgeneratorer, fraktionens stil en annan. | Fem byggspråk, fyra fraktionsstilar |
-| **Städer** | Distrikt, kvarter, tomt, hus, i den ordningen (avsnitt 14.5), med samma husgrammatik som spelarnas | Reglerna för distrikt och gator |
-| **Djur** | En kroppsplan (ryggrad, benpar, huvud, svans) som ett recept. Kroppen formas kring skelettet, och gången räknas ut ur benens längd och antal i stället för att animeras för hand. Arten följer av biomen. | Ett fåtal kroppsplaner, gångmodellen |
+| **Städer** | Distrikt, kvarter, tomt, hus, i den ordningen (avsnitt 14.5), med samma husgrammatik som spelarnas. DeBroglie (MIT, C#) för att lägga delar som passar ihop. Ingen färdig stadsgenerator för Godot finns. | Reglerna för distrikt och gator |
+| **Djur** | Fyra till sex handgjorda riggmallar (fyrbent, tvåbent, sexbent, ormlik, flygande), var och en med delvarianter som skalas per art. Gången räknas ut ur benens längd med IK i stället för att animeras för hand. Arten följer av biomen. Förebilder: No Man's Sky, Spore. | Riggmallarna, delvarianterna, gångmodellen |
 | **Maskiner och drönare** | Som fordon och vapen: delar på fästpunkter | Delgeneratorer |
 | **Inredning** | Som vapen: en grammatik per möbelslag | Profiler |
 | **Slitage** | Ett lager ovanpå ytan som följer föremålets skick: repor, sot, lagningar | Ett materialprogram |
+| **Ytor** | Material Maker för att ta fram materialprogrammen, ambientCG och Poly Haven (CC0) som underlag | Materialprogrammen |
 
 Storleksordningen är några hundra delgeneratorer och grammatiker för hela spelet, i stället för tiotusentals
 modeller. Det är fortfarande mycket arbete, men det växer med antalet *slag* av saker, inte med antalet saker.
@@ -245,7 +298,8 @@ flyttar dess utseende, och den påverkar aldrig egenskaperna.
 - **Val bland delar.** Ritningen tillåter flera delar i samma plats: tre slags kolvar, fyra slags tak.
 - **Ytbehandling.** Borstad, blånerad, målad, oljad, rå. Färger ur de pigment materialen ger.
 - **Mönster.** Ett genererat mönster med egna inställningar: räfflor, nitrader, sömmar, vävar.
-- **Stämpeln.** Tillverkarens märke, ritat i en enkel redigerare av grundformer, sitter fysiskt på föremålet.
+- **Stämpeln.** Tillverkarens märke sätts ihop av ett bibliotek av grundformer, inte med fri teckning, och
+  sitter fysiskt på föremålet. Det håller granskningen hanterbar (förebild: EVE:s SKINR).
 - **Stilmallen.** Alla valen sparas som tillverkarens stil och kan läggas på nästa föremål med ett grepp. En känd
   smed går att känna igen på en pistol, en dräkt och ett hus.
 
@@ -257,8 +311,11 @@ egenskaperna. Prägeln är allt däremellan.
 
 ### 2.5 Hur det körs i Godot
 
-- Formerna byggs i bakgrundstrådar och läggs in när de är klara. Fram till dess visas en grov form ur samma recept.
-- Färdiga former sparas på disk med receptet som nyckel.
+- Formerna räknas i bakgrundstrådar som rena talfält, och själva nätet skapas och läggs in på huvudtråden när
+  det är klart. Fram till dess visas en grov form ur samma recept.
+- Färdiga former sparas på disk i användarens mapp, med receptet som nyckel.
+- Detaljnivåerna kommer ur generatorn. Godots automatiska detaljnivåer finns bara för importerade modeller.
+- Per exemplar varierar bara några tal (färg, slitage, stämpelns nummer), högst sexton per materialprogram.
 - Lika former ritas i mängd i ett anrop: växter, stenar, exemplar ur samma serie.
 - Ett fåtal materialprogram delas av allt, så antalet varianter grafikkortet måste byta mellan hålls lågt.
 - På håll ersätts en form av en enklare ur samma generator, och längst bort av en platt bild.
@@ -272,26 +329,43 @@ maskiner får exakt samma svar. Det som bara syns behöver inte vara lika på bi
 
 ## Risker
 
-1. **Indelningen är det svåraste i nätverket.** Rörliga gränser, överlämning och strid över en gräns är var för sig
-   lösta problem, men tillsammans det som brukar ta längst tid. Ett fast rutnät där rutor tilldelas servrar efter
-   last ger nästan samma nytta och är enklare. Det är reträtten om Voronoi-indelningen visar sig för dyr.
+1. **Indelningen är det svåraste i nätverket.** Tilldelning som ändras, överlämning och strid över en gräns är
+   var för sig lösta problem, men tillsammans det som brukar ta längst tid. Därför börjar förslaget med rutnätet
+   och bygger Voronoi först när rutnätet är mätt.
 2. **Genererade saker kan se genererade ut.** Kvaliteten avgörs av profilerna och materialprogrammen, och de görs
-   för hand av någon med öga för form. Generering tar inte bort det arbetet, den koncentrerar det.
+   för hand av någon med öga för form. Generering tar inte bort det arbetet, den koncentrerar det. Rena
+   delgeneratorer för allt har ingen skeppad förebild. Reträtten är handgjorda delar i platserna, som sträcks
+   och skalas av föremålets tal; receptet och grammatiken är desamma, så bytet kan göras slag för slag.
 3. **Djur och rörelse är den svåraste delen av genereringen.** Kroppar som formas kring ett skelett och gångar som
    räknas ut ser lätt stela eller underliga ut. Få kroppsplaner som fungerar är bättre än många som nästan gör det.
 4. **Kläder på en kropp som rör sig.** Sjutton lager som inte får gå igenom varandra är ett känt svårt problem.
    Zoner med fasta gränser och bestämd ordning mellan lagren håller det hanterbart.
 5. **Stämpeln kan missbrukas.** Allt spelare får rita kräver anmälan och granskning.
 6. **Ingenting här är mätt.** Talen i 1.3 är riktvärden. En cellservers verkliga tak avgörs av mätning.
+7. **.NET i simuleringen är obelagt i den här skalan.** En studio (Photon) uppger att skräpsamlarens pauser fick
+   dem att lämna C#, utan siffror. Inget skeppat MMO på Godot hittades, och ingen mätning av LiteNetLib i den
+   här storleken. Se *Att mäta tidigt*.
+8. **Licenser.** Det som tas färdigt är MIT, Apache eller CC0. Varje nytt beroende kontrolleras i sin egen
+   licensfil innan det tas in; flera uppgifter i genomgången är från andra hand.
 
-## Öppna val
+## Gjorda val
 
-1. **Servrarnas körmiljö:** fristående .NET med delat regelbibliotek (förslaget), eller Godot utan fönster.
-2. **Indelning:** Voronoi med rörliga punkter (förslaget), eller fast rutnät med rörlig tilldelning.
-3. **En värld eller flera:** alla spelare i samma kluster (förslaget), eller flera parallella kluster.
-4. **NPC-beslut:** regler och nytta, språkmodell bara för text (förslaget), eller språkmodell också i beslut.
-5. **Formernas grund:** delgeneratorer och grammatik (förslaget), handgjorda delar som kombineras, eller former
-   ur volymer som skärs och slås ihop.
-6. **Prägelns frihet:** proportioner, delar, yta, mönster och stämpel (förslaget), eller bara yta och stämpel.
-7. **Djurens ambition:** ett fåtal kroppsplaner med uträknad gång (förslaget), eller handgjorda djur.
-8. **Plattform:** dator först, handkontroll från början (avsnitt 2.5), konsol senare eller aldrig.
+| Val | Beslut |
+|---|---|
+| Servrarnas körmiljö | Fristående .NET med delat regelbibliotek. Inte Godot utan fönster. |
+| Indelning | Fast rutnät med tilldelning efter last nu, Voronoi som mål bakom samma gränssnitt |
+| En värld eller flera | En värld, alla i samma kluster |
+| NPC-beslut | Regler och nytta. Språkmodell bara för text, aldrig för beslut. |
+| Formernas grund | Delgeneratorer och grammatik |
+| Prägelns frihet | Proportioner, delar, yta, mönster, stilmall och stämpel. Stämpeln ur grundformer. |
+| Djurens ambition | Fyra till sex riggmallar med delvarianter och uträknad gång |
+| Plattform | Dator först (Windows och Linux), handkontroll från början. Ingen konsol planeras, ingen webbläsare. |
+
+## Att mäta tidigt
+
+1. **En cellserver under last:** 300 låtsasklienter mot en .NET-cellserver med LiteNetLib och Arch, tio gånger i
+   sekunden. Det som mäts är tiden per varv, skräpsamlarens längsta paus och bandbredden per klient.
+2. **Samma mark:** kända svar för höjd och framkomlighet, lika på Windows och Linux, i klient och server.
+3. **De första delgeneratorerna:** rör, plåt, balk, vägg och skrov, bedömda på stillbilder, innan resten byggs.
+4. **Överlämning:** en entitet som byter cellserver mitt i en strid, utan att något av värde finns två gånger
+   eller ingen gång.
