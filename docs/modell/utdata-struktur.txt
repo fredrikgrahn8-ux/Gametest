@@ -1,0 +1,88 @@
+
+====================================================================================================
+A. TOMTRÄTTER: räcker tio per spelare?
+====================================================================================================
+hushåll                            tomträtter  kvar av 10  ström/dygn
+Prospektör                                  5           5          65
+Bonde                                       8           2          40
+Hantverkare                                10           0         495
+Handlare                                    6           4          17
+Stridsfolk                                  2           8           5
+Ensamvarg (hela kedjan själv)              10           0         317
+
+By på fem hushåll, ett av varje: egna strukturer 31 av 50 tomträtter, gemensamt 6 -> 37 av 50 (13 kvar)
+Stad på tjugofem hushåll, fem av varje: egna 155, gemensamt 33 -> 188 av 250 (62 kvar)
+
+Megastadens lokaler räknas mot samma tio: den som har butik (1) och verkstad (2) i megastaden har 7 kvar i vildmarken.
+
+En person med flera konton:
+  1 konton: 10 tomträtter, 1 hushåll
+  2 konton: 20 tomträtter, 2 hushåll
+  5 konton: 50 tomträtter, 5 hushåll  -> en by, ensam
+     50 samtidiga =    300 konton: högst    60 byar eller   12 städer om alla bor i en
+    500 samtidiga =   3000 konton: högst   600 byar eller  120 städer om alla bor i en
+   5000 samtidiga =  30000 konton: högst  6000 byar eller 1200 städer om alla bor i en
+
+====================================================================================================
+B. ELNÄT MOT KASSETTER
+====================================================================================================
+
+Byn på fem hushåll, fabrikerna går dygnet runt: last 647 celler/dygn
+  på kassetter: 65 kassetter om dygnet, 4529 celler i veckan till fullt pris, och någon bär dit dem
+  på eget kraftverk med låggradigt bränsle (40 celler netto per bränsleskördare): 16.2 bränsleskördare
+    byns skördartak: 5 hushåll x 3 = 15; malmskördare i byn: 3; kvar till bränsle: 12  -> RÄCKER INTE
+
+Byn på fem hushåll, fabrikerna går en tredjedel av tiden: last 325 celler/dygn
+  på kassetter: 33 kassetter om dygnet, 2278 celler i veckan till fullt pris, och någon bär dit dem
+  på eget kraftverk med låggradigt bränsle (40 celler netto per bränsleskördare): 8.1 bränsleskördare
+    byns skördartak: 5 hushåll x 3 = 15; malmskördare i byn: 3; kvar till bränsle: 12  -> räcker
+
+Byn på fem hushåll, fabrikerna står: last 167 celler/dygn
+  på kassetter: 17 kassetter om dygnet, 1169 celler i veckan till fullt pris, och någon bär dit dem
+  på eget kraftverk med låggradigt bränsle (40 celler netto per bränsleskördare): 4.2 bränsleskördare
+    byns skördartak: 5 hushåll x 3 = 15; malmskördare i byn: 3; kvar till bränsle: 12  -> räcker
+
+Vad strömmen kostar byn per cell:
+  kassett: 1,00 cell per cell, plus rundan
+  eget kraftverk: 0.03 delar per bränsleskördare och dygn = 0.3 celler i tillverkning -> 0.007 cell per cell, plus arrende och en tomträtt per bränsleskördare
+  -> elnätet kostar omkring 1% av kassetterna. Byn tillverkar i praktiken sina egna celler.
+
+Elnätet och kassetternas gräns för malmen (ekonomi-och-skala, fynd 11):
+ägaren besöker var       drifttid på kassetter   på elnät, silon som gräns    på elnät med NPC-runda
+1.5 dygn                                  100%                        100%                      100%
+3 dygn                                     50%                         50%                      100%
+7 dygn                                     21%                         21%                      100%
+14 dygn                                    11%                         11%                      100%
+  Kassetten och silon ger samma gräns så länge silon rymmer lika många dygn som kassetterna räcker.
+  En anställd NPC som tömmer silon tar bort gränsen helt: skördaren går jämt.
+  500 samtidiga, alla spelarskördare i jämn drift: malmkapacitet 15.6 gånger behovet
+  5000 samtidiga, alla spelarskördare i jämn drift: malmkapacitet 33.0 gånger behovet
+
+====================================================================================================
+C. MASSPRODUKTION: vad håller den i schack?
+====================================================================================================
+En fabrikslinje: 24 delar/dygn, 240 celler/dygn, 120 ton/dygn (= 6 skördares uttag)
+
+ samtidiga  behov delar/dygn  linjer som behövs  hantverkare (5 % av konton)  linjer de kan äga (2)  överkapacitet
+        50               115                4.8                           15                     30             6x
+       500               199                8.3                          150                    300            36x
+      1500               417               17.4                          450                    900            52x
+      5000              1364               56.9                         1500                   3000            53x
+
+Verktygsslitaget som broms: en verktygssats kostar 3 delar och räcker K exemplar
+     K    påslag på varje exemplar    verktygsdelar/dygn vid 500 samtidiga
+    20                       15.0%                                      30
+    50                        6.0%                                      12
+   100                        3.0%                                       6
+   300                        1.0%                                       2
+
+Vad en del kostar att göra (celler), med malm till 1 cell per ton:
+  på kassetter  : kraft 10.0 + malm 5.0 + verktyg 0.45 = 15.4
+  på byns elnät : kraft 0.1 + malm 5.0 + verktyg 0.15 = 5.3
+
+Spetsen: smalt toleransband mot en ådra som sinar
+  ådra på   2000 ton, 30 % inom bandet, 20 kg per föremål:     30000 exemplar innan mallen dör
+  ådra på  10000 ton, 30 % inom bandet, 20 kg per föremål:    150000 exemplar innan mallen dör
+  ådra på  50000 ton, 30 % inom bandet, 20 kg per föremål:    750000 exemplar innan mallen dör
+
+klar

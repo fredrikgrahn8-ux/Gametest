@@ -1844,7 +1844,9 @@ ovan. De är inte prövade en gång till, utom dräktens dubbla mått och den en
 striden 39 sekunder i median och bakhållet ger ett försprång i stället för en död. Motvikterna i striden är regler för alla och prövade: värme som gradvis sänker
 träffbilden, och skärande skada där en liten del går förbi dräkten. Med dem vinner ingen uppsättning överallt.
 En blandad grupp slår tre lika när samverkan räknas med.
-Strukturerna (avsnitt 10.3) och hantverket (avsnitt 7.7) är inte prövade.
+Strukturerna (avsnitt 10.3) och hantverket (avsnitt 7.7) är prövade en gång
+([Strukturer och hantverk](modell/strukturer-och-hantverk.md)): tomträtterna räcker, men elnätet är för billigt,
+anställda tar bort kassetternas gräns och verktygsslitaget bromsar inte.
 
 | # | Antagande | Utslag | Prövning |
 |---|---|---|---|
