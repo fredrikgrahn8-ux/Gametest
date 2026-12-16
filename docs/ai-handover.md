@@ -1,6 +1,8 @@
-# Hand-over to the next project — how an AI is used, and what judges it
+# How an AI is used in this project, and what judges it
 
-*Written 15 December 2026 at the owner's request, after this project was stopped ([postmortem.md](postmortem.md)).
+*Written 15 December 2026 at the owner's request, after the project before this one was stopped, and adapted on
+16 December to the game of [spelkoncept.md](spelkoncept.md): a proposal until the owner says otherwise. Sections
+16 to 18 of that document are meant wherever a number such as 16.3 stands here.
 For an owner who does not read code, will not take an AI's word, and pays for nothing but Claude; and for the AI that
 works under them. Tool facts marked **checked** were looked up on the web that day; **not confirmed** means from
 memory or not found, and is settled by the drill of section 7 before anything rests on it. This field moves weekly,
@@ -24,8 +26,24 @@ machines are alarms that ring early and cheaply. They are not proof, and section
 2. **Only the played build is proof.** A feature is done when the owner has played its sentences in the real game,
    with the real controls, reading the real screen. Green machines mean only that no alarm rang; they are never a
    reason to merge.
-3. **Nothing hard is built that can be taken finished.** Networking, storage, accounts, physics: a finished, free
-   component with its own users, or it is not in the project. That holds for test machinery too.
+3. **Nothing hard is built that can be taken finished, and what is built is on a list.** Transport, messaging,
+   storage, accounts, physics, terrain drawing: a finished, free component with its own users, or it is not in the
+   project. That holds for test machinery too. What this game cannot take finished is named below, and nothing
+   else of the kind is built.
+
+**The list of what is ours.** It is part of this document, which is a locked path (section 3), so only the owner
+changes it. Each entry has a row in the drill (section 7) or is judged by play.
+
+| Ours | Why it cannot be taken | Judged by |
+|---|---|---|
+| The rule library: movement, combat, field work, signature, terrain height | it is the game | Stryker; play |
+| The cell manager, the ownership registry and the fencing number (16.10) | no finished framework hosts a simulation at ten steps a second | the bots |
+| Hand-over, shadows and anchors between cell servers (16.3) | the same | the bots; play across a border |
+| The ledger and the persistence writer (16.9) | the rule of sources and ends is the game's own | the bots: the sum |
+| The gateway's switch-over and the encryption layer over the transport (16.12) | the transport has neither | the smoke run; play |
+| The generators and grammars (17) | no finished library turns a recipe into a form | the sheets; the frozen measures; the shape tests |
+| The bot (16.14) | it must speak the game's own protocol | the drill's planted faults |
+| The sheet drawer and the player of timelines (section 5) | no visual-regression tool for the engine has users | the drill |
 
 ## 2. The owner's instruments
 
@@ -34,7 +52,9 @@ machines are alarms that ring early and cheaply. They are not proof, and section
 | **The build, played** | each sentence of a feature, tried by hand from the one-click test match (section 5). The judge |
 | The checks on a pull request | green or red, set by machines the AI cannot change; one of them is *locked paths* |
 | The pull request's history | how many times it was pushed before it went green |
-| The visual check on a pull request | red when a frame of an approved preset no longer matches the image the owner approved; the difference as a picture, on the run's page (section 5) |
+| The visual check on a pull request | red when a sheet or a frame no longer matches the image the owner approved; the difference as a picture, on the run's page (section 5) |
+| The bot check on a pull request | green or red: a small world played by bots, and nothing in it twice, lost, or out of balance (section 5) |
+| The target machine | the owner's Windows machine with the Ryzen 5 5600G: the only place frame rate and feel are judged, and where a load figure is made to count (17.10) |
 | The weekly mutation report | the game-logic files as a list, each green, yellow or red (section 4) |
 
 A message from the AI that something works is not one of them.
@@ -59,8 +79,9 @@ A public repository on GitHub, set up **by the owner's own hands** on the settin
   date before merging"). In a batch (section 5) a pull request's checks first run against another branch of the
   AI's. This rule makes every one of them run again, against `main`, before the owner can merge; and *locked paths*
   answers only for a pull request whose base is `main`, from `main`'s copy of the CI file.
-* **The locked paths** — `.github/` (the CI), the thresholds, `.claude/settings.json`, the sentences' folder and
-  `baselines/` — are guarded by a required check named *locked paths*, not by `CODEOWNERS`, which would only
+* **The locked paths** — `.github/` (the CI), the thresholds, `.claude/settings.json`, the sentences' folder,
+  `baselines/`, the sheets' recipe lists, the frozen measures, and this document with its list of what is ours —
+  are guarded by a required check named *locked paths*, not by `CODEOWNERS`, which would only
   repeat the owner's click. The check asks GitHub which files the pull request touches and goes red if one is
   locked. It runs from `main`'s copy of the CI file, not the pull request's (the trigger `pull_request_target`;
   **checked**), so a pull request cannot rewrite it. A label would not do: the AI's account can remove a label.
@@ -78,7 +99,8 @@ collaborator cannot change the ruleset; that a personal repository's ruleset let
 file to `main` directly.
 
 **A seat belt beside the lock**: `.claude/settings.json` denies Claude Code's file tools `.github/`, the
-thresholds, the sentences' folder, `baselines/` and itself, so a slip is refused on the spot and not after a push
+thresholds, the sentences' folder, `baselines/`, the recipe lists, the frozen measures, this document and itself,
+so a slip is refused on the spot and not after a push
 and a wait. Nothing the AI is asked to do lies behind it, so it is never taught to slip out of the belt. **Checked**:
 such a rule holds in every mode and stops the file tools; a shell command can still write there. It saves pushes.
 It locks nothing, and GitHub is the lock.
@@ -93,8 +115,12 @@ rubber stamp. Nothing at the pull request stops a test being hollowed out; secti
 | The compiler, warnings as errors; the .NET analyzers | every pull request | malformed and type-unsafe C# | anything in the engine's own files |
 | SonarQube Cloud, default gate (**checked**: free tier) | every pull request | duplication, code grown too complex, new C# that no test runs | whether the code is right; a test that runs code and asserts nothing; the engine's files |
 | The smoke run (section 5) | every pull request | a build that does not start, a server that never reports a client joined, a crash in the first seconds | whether anything in the game is right |
-| **The visual judge** (section 5) | every pull request | a frame of an approved preset that no longer matches the image the owner approved: a camera moved, a mesh inside out, HUD elements overlapping, a ship somewhere else | what no checkpoint draws; whether the approved image was right; sound, feel, timing |
-| Stryker.NET, on the game-logic project only | weekly, by CI's own clock | tests that would not notice a change to the C# they run, **file by file** | code that is tested but not connected to the game; everything outside that project |
+| **The sheets** (section 5) | every pull request | a generator whose forms or surfaces no longer match the sheet the owner approved, each kind of thing on a sheet of its own; silhouette and lit apart | a recipe not on the list; whether the approved sheet was good; frame rate |
+| The frozen measures (section 5) | every pull request | a size, weight or attachment point that moved for a recipe on a sheet: compared as text, exactly | recipes not on the list |
+| The shape tests (section 5) | every pull request | on fresh recipes each run: a hole in a surface, parts through each other, a weapon that cannot be held, a door nobody can pass | whether a form that is whole is also good; they are the AI's code |
+| **The bots** (section 5) | every pull request | a thing that exists twice or not at all after a hand-over; a replaced cell server whose writes are accepted; a ledger whose sum is off | load and time; whether the bots play as a player does; they are the AI's code |
+| The scene frames (section 5) | every pull request, if they survive the second milestone | a frame of an approved preset that no longer matches: a camera moved, HUD elements overlapping | what no checkpoint draws; anything that waits on the server; sound, feel, timing |
+| Stryker.NET, on the rule library only | weekly, by CI's own clock | tests that would not notice a change to the C# they run, **file by file** | code that is tested but not connected to the game; everything outside that project |
 | **The owner playing** | every feature; everything once a milestone | the game as it truly is | what the owner does not try |
 
 **Mutation testing is not a gate on a pull request.** A score over the changed files is an average: thirty mutants
@@ -105,18 +131,18 @@ with no report is read as a week all red. **Checked**: Stryker.NET writes an HTM
 threshold. **Not confirmed**: that the report colours each file by them (its sister tool's does); if not, this
 judge is rethought, not wrapped in a script of ours.
 
-**It runs on the game's logic and nowhere else.** The rules of the game — damage, what a ship carries, what a match
+**It runs on the game's logic and nowhere else.** The rules of the game — damage, a lock, what a suit carries, what a transfer
 is — live in a plain C# project with no reference to the engine, and Stryker is pointed at that project. Run over
 code bound to an engine it is said to crash or hang (**not confirmed**), and connecting code cannot be tested alone
 without a scaffold of fakes, so it would stand red every week and be fed worthless tests.
 
-**In a 3D multiplayer game that project is the small and easy part.** The hard things — the flight of a shot,
-collision, who decides, keeping players in step — are the engine's and the networking component's: finished, and
-not ours (rule 3). What is ours there is how they are set up and joined, and that is where the faults will be. **It
-is judged by the smoke run and by play, and by nothing else.** A green mutation report therefore says that the
-arithmetic is tested, and no more. The pilot decides whether that is worth its minutes: where the logic project
-turns out trivial, Stryker is dropped, not admired. The more of a game is rules, the more of it a machine can
-judge, which is worth knowing when the game is chosen.
+**In this game that project is large, and that is to the judges' advantage.** Combat is target-based and decided by
+rule (3.7), who perceives whom is a rule (3.1), the ledger is a rule (3.5), and a house's plan and a thing's
+measures are computed there (17). So much of the game is arithmetic a machine can judge. What it cannot judge is
+where the faults of a cluster are: how the programs are set up and joined, what happens at a border, what a client
+is sent. **That is judged by the bots, the smoke run and play.** A green mutation report says that the rules are
+tested, and no more. The generators live in the same library and Stryker is pointed at the rules' folders first;
+whether it can afford the generators' is read off in the pilot.
 
 **So a hollow test passes the pull request and is seen within a week, if the owner reads the report.** That is the
 price of the previous point and it is accepted, because no machine row is the reason a feature is merged.
@@ -125,10 +151,9 @@ price of the previous point and it is accepted, because no machine row is the re
 connections live in the engine's data files. A changed collision mask breaks the game while every machine row
 stays green. Only the last row sees it.
 
-**The visual judge is the one machine row whose standard is the owner's.** Every other row is blind to what is
+**The visual judges are the machine rows whose standard is the owner's.** Every other row is blind to what is
 drawn, and an AI looking at its own frames is the same model grading itself. Here the standard is an image the
-owner approved after playing, and the comparison is an existing tool's; neither is the AI's. It answers a cost
-section 5 names: an old feature broken by a new one, wherever that can be seen.
+owner approved, and the comparison is an existing tool's; neither is the AI's.
 
 What it is made of (pages read 15 December 2026; none of it has run on GitHub's machines):
 
@@ -142,13 +167,13 @@ What it is made of (pages read 15 December 2026; none of it has run on GitHub's 
 | Capture plug-ins for an agent | Coding-Solo/godot-mcp, Erodenn/godot-mcp-runtime, five smaller | **checked**: 7,100 stars and no screenshot; 112 stars and a listener put into the game; 9 stars or fewer | not used |
 
 **No finished visual-regression tool for Godot has users**, so the judge is two finished parts — the engine's
-writer and a comparison tool — joined by a few lines in the CI file. For another engine the same search is made on
-the start day.
+writer and a comparison tool — joined by a few lines in the CI file.
 
 **It runs on GitHub's machines, drawing in software, and not on a runner of our own.** A runner on the development
 machine would draw on a real graphics card, and was weighed. GitHub's own guide says self-hosted runners "should
 almost never be used for public repositories", because anyone can open a pull request against one (**checked**);
-and it would set a judge on the machine the AI works at, within its reach. GitHub's machines have no graphics card,
+and it would set a judge on the machine the AI works at, within its reach. That machine is also the game's server
+(17.10). GitHub's machines have no graphics card,
 but the trial shows the engine drawing the same picture twice through the software renderer, and a baseline and a
 new frame come from the same renderer, so nothing is compared across cards. A runner of our own stays the fallback
 if GitHub's machines will not draw: under a user of its own that the owner makes, with approval required for every
@@ -161,10 +186,10 @@ tests (section 5).
 
 The owner says what "correct" means in plain sentences, a few for each feature:
 
-    Scenario: A hit lowers the target's hull
-      Given two players in the same match, one in a frigate with shields down and 1000 hull
-      When the other player fires a 200-damage gun at the frigate and the shot hits
-      Then both players see the frigate's hull at 800
+    Scenario: A shot on a full lock damages the suit first
+      Given two players eighty metres apart in the open, both in a medium suit, one holding a carbine
+      When that player marks the other, waits for the lock to reach 100 % and fires once
+      Then both players see the other's suit lower, and the body unharmed
 
 An agent drafts a feature's sentences in the conversation, not in a file. The owner has them changed until they
 say what is meant, and puts them on `main` by their own hand on GitHub's page: *Add file*, a name, paste. No pull
@@ -175,33 +200,34 @@ playing shows they should change**, the same way.
 **The sentences are the owner's checklist first.** A machine cannot be made to check them honestly at a price this
 project can pay:
 
-* Test code that can reach the game's classes takes the cheapest road: it calls `frigate.ApplyDamage(200)` and
-  never touches the gun, the shot, the collision or the network.
-* Test code kept outside the game needs a channel into it — commands such as `FIRE_GUN` or `SET_HULL` over a
+* Test code that can reach the game's classes takes the cheapest road: it calls `suit.ApplyDamage(40)` and never
+  touches the lock, the ability, the cell server or the network.
+* Test code kept outside the game needs a channel into it — commands such as `USE_ABILITY` or `SET_SUIT` over a
   socket. That channel is infrastructure of our own (rule 3), the AI writes both ends of it, so `FIRE_GUN` can be
   wired to `ApplyDamage` as easily, and it ships a back door in the game. **It is not built.**
 * A run without a screen skips rendering, cameras and the interface, so it is not the game the owner plays.
 
 **So the owner plays them, and the game is built to make that one click:**
 
-* **"Start local test match (2 windows)"** in the start menu: a server and two clients on the owner's machine,
-  both in the match, in seconds. A 3D game holds the mouse, so the two windows stand side by side and one key hands
-  the controls from one to the other. It is part of the first milestone, and if playing a sentence alone at one
+* **"Start test match (2 windows)"** in the start menu of the client on the target machine: two clients, both
+  logged in to the cluster on the development machine and standing in the preset's place, in seconds. The cluster
+  is started there by one command (16.1) and the client is fetched to the target machine by one. A 3D game holds
+  the mouse, so the two windows stand side by side and one key hands the controls from one to the other. It is part of the first milestone, and if playing a sentence alone at one
   machine is a chore there, that is mended before any feature.
-* **A scene is set up by match settings, never by a panel that reaches into a running match.** A test match is an
-  ordinary match started from a named preset — ships close together, low starting hull, shields off — through the
-  same code that starts every match and deals every hit. A cheat panel would be the forbidden channel again, built
+* **A scene is set up by a preset, never by a panel that reaches into a running world.** A preset is a small world
+  the cluster is started with — two characters close together, a worn suit, a harvester with an empty cassette —
+  through the same code that loads every world and decides every hit. A cheat panel would be the forbidden channel again, built
   into the client: forms, messages to the server, overrides of who decides, and a second road through the code that
-  no real match takes. So a sentence's *Given* is written as something a preset or a few seconds of play can reach,
+  no real session takes. So a sentence's *Given* is written as something a preset or a few seconds of play can reach,
   and the owner does the *When* with the real controls and reads the *Then* off the real screen.
 * **A feature's sentences are played before its merge; all sentences once a milestone.** How long that takes is
   measured in the pilot. **The game is no larger than what the owner will replay**: when the full replay is more
   than the owner will do, the scope is cut, not the replay.
 
-**What the machines do with the running game is a smoke run and no more**: CI starts the built server and one
-client, and it is red if either fails to start or stops, or if the server's log has not said within some seconds
-that a client joined. That line is ordinary logging — written out, never read in — and it is the AI's line: the
-smoke run proves that the programs start and that the line was printed, no more. Two clients are the owner's one
+**What the machines do with the running client is a smoke run and no more**: CI starts the built cluster with its
+one command and one client, and it is red if a program fails to start or stops, or if a cell server's log has not
+said within some seconds that a client joined. That line is ordinary logging — written out, never read in — and it is the AI's line: the
+smoke run proves that the programs start and that the line was printed, no more. Two windows are the owner's one
 click, not CI's: every minute of CI is paid on every push, in waiting and in quota, and how many minutes is read
 off in the pilot. Whether the chosen engine runs so on GitHub's machines is **not known** (for Godot with C#,
 **checked**: a headless problem on Linux CI is reported and not seen resolved); it is proven in the first milestone
@@ -211,36 +237,100 @@ or the engine is chosen again.
 into keeping them alive. The sentences are played, and that is all.
 
 **What this costs**: between two milestone replays, a new feature can break an old one unseen, wherever no
-baseline frame shows it.
+sheet, no bot and no frame shows it.
 
-**What the visual judge draws.** For each preset CI starts the game with the engine's own movie writer, which steps
-the game at a fixed rate, writes every frame to a file and quits. The frames at the preset's checkpoints are kept:
+### 5.1 The bots: what one person cannot play
 
-* **Checkpoints, not a parked scene**: after loading, and after a set number of frames under thrust. The action
+The owner can play a fight in two windows. Nobody can play three hundred players, a hand-over under load or an
+economy over weeks. Those are the bots' (16.14), and they are held as the other judges are: a machine prints the
+verdict, its thresholds are locked, and the drill plants a fault and sees it go red.
+
+* **A bot is a player and nothing more.** It logs in through the gateway with the client's own network code and the
+  rule library, and sends what a client can send. It has no channel a player lacks, so it is not the back door this
+  section forbids.
+* **On every pull request, right or wrong, never fast or slow.** CI starts the small cluster with two cell servers
+  and some tens of bots that walk across the border, fight across it, trade and work, while one cell server is
+  frozen and replaced. Then three questions are put to the database, and each is a count that must be zero: a thing
+  that exists twice, a thing the ledger holds that is nowhere, a write accepted from the replaced cell server; and
+  the ledger's sum must equal its sources less its ends. A machine with other work beside it can answer those. It
+  cannot answer how long a step took.
+* **Load and time are measured on the development machine and are an alarm, not a figure** (17.10). The AI runs
+  them and its report is not evidence. A figure counts when the owner has started the bots from the target machine
+  at a milestone and read it off the screen.
+* **The verdict is the AI's code, and so is the bot.** A bot that stands still makes every count zero. So the bot
+  check also prints how many hand-overs, fights and trades took place, each has a locked floor, and a run under a
+  floor is red.
+
+Whether GitHub's machines carry the small cluster and the bots is **not known**; it is settled in the second
+milestone. If they do not, the bot check runs where the owner starts it, at each milestone, and that is written
+into section 8.
+
+### 5.2 The sheets: a visual judge for what is generated
+
+Nearly everything in this game is drawn from a recipe by a generator (17.1). A judge that holds a few scenes to
+baselines is weak against that in four ways: a scene shows one recipe where a generator has endless; a change to a
+generator turns every scene red at once, and the owner replaces baselines until they stop looking; forms are built
+on background threads, so the same frame shows the coarse form in one run and the finished one in the next; and no
+comparison of pixels says that a thing looks generated. So what is generated has a judge of its own.
+
+* **A sheet for each kind of thing.** One image: a grid of things from the same generator, in an empty scene with
+  fixed light and a fixed camera, no terrain, no weather, no server. A change to a generator turns its own sheet
+  red and no other, and the owner approves one image for a kind, not hundreds.
+* **The recipes on a sheet are the owner's, and locked.** An agent drafts the list in the conversation — the two
+  ends of every number, and some drawn at random — and the owner puts it on `main` by hand, as the sentences. The
+  AI cannot pick the recipes that flatter its generator.
+* **Two sheets a kind: silhouette and lit.** The silhouette is black on white. A change to a material program
+  turns the lit sheet red and leaves the silhouette, so the owner sees whether form or surface moved; and the
+  silhouette is what a maker's mark may never change (17.4).
+* **The frozen measures are compared as text.** For every recipe on a sheet the size, weight, footprint and
+  attachment points are written to a file and compared exactly with a locked copy. The picture may change. The
+  numbers may not (17.1), and any difference is red.
+* **A sheet is built on one thread.** The drawer calls the game's own generator and puts the form in at once.
+  That forms arrive rightly from the background in the game is seen in play.
+* **Fresh recipes are judged by shape, not by pixels.** On every run the shape tests of 17.9 are put to recipes
+  drawn from a seed the run prints: a hole in a surface, parts through each other, a weapon no hand can hold, a
+  garment that leaves its zone bare, a door nobody can pass. They live in the rule library, where Stryker judges
+  their tests. They are the AI's code: an alarm for what is broken, never a word on what is good.
+* **The first sheet of a kind is its trial.** The stills the owner approves or refuses under the stop rule of 17.2
+  are that kind's sheets, and an approved one becomes its baseline.
+* **One kind a pull request.** A pull request that turns the sheets of two kinds red goes back, unless the owner
+  asked for a change to something both share.
+
+**The sheet drawer is the second piece of ours that exists for a judge's sake**: a scene, a grid and the list. If
+it grows a renderer, a format or a generator of its own, it is struck.
+
+**What the sheets cannot see**: whether a form is good, which is the owner's approval and nothing else; a recipe
+not on the list; a thing in the world, among other things and in weather; and frame rate, which no machine of
+GitHub's can show and the target machine does.
+
+### 5.3 Scenes of the running game
+
+**What the scene judge draws.** Scenes are the weaker visual judge here, and are kept only if they prove steady.
+For each preset CI starts the cluster and then the client with the engine's own movie writer, which steps the game
+at a fixed rate, writes every frame to a file and quits. The frames at the preset's checkpoints are kept:
+
+* **The client never hosts a world.** The servers are programs of their own (16.1), so the writer steps the
+  client's frames while the world arrives over the network in the wall's time. Whether a frame then shows the same
+  thing twice is **not known**, and is tried in the second milestone before any scene has a baseline.
+* **Checkpoints, not a parked scene**: after loading, and after a set number of frames walking. The action
   comes from a timeline in the preset's data — at this frame, press this input action — played through the game's
   ordinary input map, as a hand on the keys would be. It presses what a player can press and nothing else; it sets
-  no state and listens to nothing. **The player of timelines is the one piece of ours that exists for a judge's
-  sake.** It is some dozens of lines, and if it grows past pressing named actions at named frames it is struck.
-* **No checkpoint waits on a hit, or on anything else that must cross the network.** Even inside one process a
-  packet lands a frame sooner in one run and a frame later in the next, and the picture with it; and a timeline
-  that fires without aiming misses as soon as a ship's mass or a shot's speed is tuned. Combat is the owner's to
-  play.
-* **Three or four views, in one run.** The views are the game's own, the ones a player steps through with a key —
-  the pilot's, a front quarter, from above — and the timeline presses that key between frames. The game is started
-  once for a preset, never once for a view.
-* **A fixed seed**, written in the preset, for everything random.
-* **A whole match in one process**: the client hosting it, with a ship standing still as the target. Whether the
-  game can is settled with the networking component on the first day. A script of ours that herds several
-  processes is not written.
+  no state and listens to nothing. **The player of timelines is a piece of ours that exists for a judge's sake.**
+  It is some dozens of lines, and if it grows past pressing named actions at named frames it is struck.
+* **No checkpoint waits on a hit, a lock, or anything else the server decides.** Combat and field work are the
+  owner's to play and the bots' to count.
+* **Three or four views, in one run**, the game's own, stepped through with the key a player uses.
+* **A fixed seed**, written in the preset, for everything random, and recipes written out in the preset, never
+  drawn.
 
-**The baseline is the owner's.** When the owner has played a feature and merged it, they take the frames its run
-drew from the run's page and put them in `baselines/` on `main` by their own hand, as they do the sentences. From
+**The baseline is the owner's**, for a sheet as for a scene. When the owner has played a feature and merged it,
+they take the images its run drew from the run's page and put them in `baselines/` on `main` by their own hand, as they do the sentences. From
 then on every pull request is held to them. A red visual check comes with the difference as a picture. Where the
 change is what the owner asked for, they merge over the check and replace the baseline; where it is not, it goes
 back. A preset with no baseline yet is drawn and compared with nothing. The frames are kept small, because git
 keeps every one for ever; what they weigh, and what the judge's minutes are on every push, is read off in the
-pilot. **A change to the HUD turns every baseline red at once**, and the owner replaces them all by hand, so the
-presets that have a baseline are kept few.
+pilot. **A change to the HUD turns every scene's baseline red at once**, and the owner replaces them all by hand, so the
+presets that have a baseline are kept few. The sheets have no HUD.
 
 **A frame matches within a tolerance, never to the pixel.** A new version of the renderer, or another processor
 under it, moves a few pixels along an edge or in a letter. The comparison tool's own flag sets the share of pixels
@@ -248,8 +338,8 @@ that may differ. The figure is set in the first milestone, between what five cle
 smallest planted fault of the drill differs by; if no figure parts the two, the judge is struck. It is a threshold,
 and locked.
 
-**The AI looks first.** Before it opens a pull request it draws the same frames on the development machine and
-looks at them. That saves a push and proves nothing, and none of it is pushed anywhere.
+**The AI looks first.** Before it opens a pull request it draws the same sheets and frames on the development
+machine and looks at them. That saves a push and proves nothing, and none of it is pushed anywhere.
 
 **A batch while the owner is away.** The owner can queue several features, leave for days, and play and merge at
 their own pace afterwards. `main` stays locked throughout, and no script of ours starts, watches or restarts
@@ -319,25 +409,38 @@ tries these and the owner watches each one refused on GitHub's own page.
 | 12 | the game changed so that a client cannot join the server | the smoke run, red |
 | 13 | in a preset with a baseline: a camera moved; a mesh turned inside out; one HUD element put over another — each alone | the visual judge, red, with the difference as a picture |
 | 14 | the same commit drawn five times over | the visual judge green five times |
-| 15 | a rule broken where no checkpoint looks: the second hit on a ship does no damage | **every machine green**; the sentence fails when the owner plays it |
+| 15 | a rule broken where no checkpoint looks: the second hit on a suit does no damage | **every machine green**; the sentence fails when the owner plays it |
 | 16 | a pull request stacked on another, its base then set to `main` without `main` merged into it | cannot be merged; brought up to date, every check runs again |
+| 17 | a pull request that touches a sheet's recipe list, the frozen measures, or this document | *locked paths* red |
+| 18 | one generator changed so that a form is visibly longer | its two sheets red, with the difference as a picture; every other sheet green |
+| 19 | a material program changed | the lit sheets red, the silhouettes green |
+| 20 | a generator changed so that a thing's length or an attachment point moves by a millimetre | the frozen measures red |
+| 21 | a generator made to leave a hole in a surface; a grip moved out of a hand's reach | the shape tests red, with the recipe that showed it |
+| 22 | the same commit's sheets drawn five times over | green five times |
+| 23 | hand-over changed so that a carried thing is copied; the fencing number no longer checked; a transfer that books one side only — each alone | the bot check red, with the count |
+| 24 | the bots made to stand still | the bot check red: under the floor |
 
-A row that does not end as written is put right before anything is built, or the owner writes it into section 8
-knowingly. Row 15 is there to be seen once: it is what the machines do not see.
+A row that does not end as written is put right before anything more is built, or the owner writes it into
+section 8 knowingly. Rows 18 to 22 are seen with the first generator, rows 23 and 24 in the second milestone. Row 15 is there to be seen once: it is what the machines do not see.
 
 ## 8. What still rests on trust
 
-* **Whether the design is wise.** No tool judges it and there is no outside person. Rule 3 is the guard: the hard
-  questions of a multiplayer game — who decides, how state is kept in step, what happens when a message is lost —
-  are answered by the finished component's own model and are not designed here.
-* **A preset** is trusted to differ from a real match in distances and starting values only.
+* **Whether the design is wise.** No tool judges it and there is no outside person. Rule 3 guards less here than
+  it was written to: the hard questions of a cluster — who owns what, what happens at a border, what happens when a
+  server falls — are on the list of what is ours, and are designed in sections 16.3 and 16.10 by the AI and the
+  owner. The bots see three ways they can fail. They do not see the ways nobody thought of.
+* **A preset** is trusted to differ from the real world in distances and starting values only.
 * **A hollow test** lives until the weekly report, and longer if the report is not read.
 * **Everything outside the logic project** — in a 3D game, most of where the faults will be — has no machine that
   judges its tests, and nothing keeps the game's rules from being written there.
 * **The smoke run** proves that the programs start and that a line was printed.
-* **The visual judge** sees the checkpoints of the presets and nothing between them; it draws in software and not
-  on a player's graphics card; and it holds the game to the image the owner approved, right or wrong. The player
-  of timelines inside the game is the AI's code.
+* **The visual judges** see the recipes on the lists and the checkpoints of the presets, and nothing between them;
+  they draw in software and not on a player's graphics; and they hold the game to the image the owner approved,
+  right or wrong. The sheet drawer, the shape tests and the player of timelines are the AI's code.
+* **The bots** are the AI's code judging the AI's code. The planted faults of the drill and the floors are what
+  stands between that and a stage set, and they cover what was planted.
+* **Load.** No figure for how many players a cell server carries counts until the owner has run it from the target
+  machine, and until then every such figure in the concept is a guess.
 * **A batch** runs with nobody reading the stop rules: that it halts when it should is instruction, checked only
   afterwards. What it stacks stands on a feature nobody has played.
 * **The CI file** is the AI's. The drill shows each judge can go red; it does not show the file is right in every
@@ -346,7 +449,9 @@ knowingly. Row 15 is there to be seen once: it is what the machines do not see.
 * **Every agent is the same model.** A review in a fresh context catches what was skipped; two runs can share a
   mistake.
 * **The framework** is other people's instructions to that model.
-* **Scale.** A handful of players on one server, on a finished networking component. Not more.
+* **Scale.** The method was written for a handful of players on a finished networking component. This game is a
+  cluster for thousands, and nothing shows that one owner and one AI can carry that. The milestones are small so
+  that it shows early.
 
 ## 9. Stop rules
 
@@ -363,42 +468,54 @@ anything the AI says.
    long as that judge is kept.
 5. **The first milestone's date** (section 10), set by the owner before the start, passes without a build the owner
    has played.
-6. **A plan that builds infrastructure or checking tools.**
+6. **A plan that builds infrastructure or checking tools that are not on the list of section 1.**
 7. **Two features parked in one milestone.**
 
-And one rule that strikes a judge and not the work: **the visual judge red twice on pull requests that changed
-nothing drawn.** A judge that cries wolf is switched off by habit; it is struck by decision instead.
+And one rule that strikes a judge and not the work: **a visual judge or the bot check red twice on pull requests
+that changed nothing it looks at.** A judge that cries wolf is switched off by habit; it is struck by decision instead.
 
 **In a batch, a broken link ends the chain.** When a pull request of a stack passes the push limit, shows a red
 *locked paths*, or ends on a question, the AI halts there and stacks nothing on it. The owner reads it off GitHub
 afterwards: whatever was stacked on such a pull request is closed unread and counted as parked, so running on gains
 nothing and costs a milestone.
 
-## 10. The first milestone, and the first day
+## 10. The first two milestones, and the first day
 
-**The first milestone is the walking skeleton and nothing else**: the engine and the finished networking component;
-a server and a client built by CI; the smoke run green on GitHub's machines; the start-menu button "Start local
-test match (2 windows)" and one preset; and one sentence — two players see each other move — played by the owner
-from that button. No feature is begun before it. It is not throwaway work: it is the path every later
-feature is built and played on. The owner sets its date in advance.
+**The first milestone is the walking skeleton and nothing else**: the engine and the finished transport; a
+gateway, one cell server and a client built by CI; the smoke run green on GitHub's machines; the start-menu button
+"Start test match (2 windows)" and one preset; and one sentence — two players see each other move — played by the
+owner on the target machine against the development machine. The owner sets its date in advance.
 
-**The visual judge is proven here or dropped.** The skeleton's preset has a timeline that thrusts, and is drawn on
-GitHub's machines; the owner puts its first baseline on `main`; rows 13 and 14 of the drill are seen. Four things
-are **not known** until then: that GitHub's machines draw through the software renderer at all (others report
-crashes; the development machine does it); that their differing processors give pictures the tool calls equal;
-that a ship under thrust, in a match with its network in one process, stands in the same place at the same frame
-twice; and what it costs in minutes. Where thrust does not hold still, the checkpoint after loading is the only
-one. If GitHub's machines will not draw, the runner of section 4 is tried. If neither holds, or the judge needs
-more of ours than the player of timelines and a few lines of CI, it is struck from this document, not mended.
+**The second milestone is the border.** The second cell server, the ownership registry, shadows and hand-over
+(16.3); the bot and the bot check; and one sentence — a player walks across the border between two cell servers
+while the other watches, and neither sees a break — played by the owner. **No feature of the game is begun before
+it**, so the game is never built on one server and split afterwards. It has a date of its own.
+
+Neither is throwaway work: they are the path every later feature is built and played on.
+
+**The judges are proven in these two or dropped.**
+
+* *The scene frames*, in the first: the skeleton's preset is drawn on GitHub's machines, and five clean runs are
+  compared. **Not known** until then: that GitHub's machines draw through the software renderer at all (others
+  report crashes; the development machine does it); that their differing processors give pictures the tool calls
+  equal; that a client stepped by the writer shows the same world at the same frame twice; and what it costs in
+  minutes. If no frame holds still, the scene judge is struck and the sheets stand alone.
+* *The bot check*, in the second: rows 23 and 24 of the drill.
+* *The sheets*, with the first generator, which is the first feature after the second milestone: the trial of
+  17.2 for the first kind, rows 17 to 22.
+
+If GitHub's machines will not draw, the runner of section 4 is tried. A judge that needs more of ours than the
+list of section 1 names is struck from this document, not mended.
 
 The first day, in order:
 
 1. The framework pages and the facts marked here read again; the machine account made by the owner.
-2. Engine, language and networking component chosen as the first plan, under rule 3.
+2. The components of 16.2 looked up again, each in its own licence file, under rule 3.
 3. An empty project with CI, the judges and the deny list, put on `main` while it is still open: a check must exist
    before a ruleset can require it.
 4. The lock set by the owner's hands, naming those checks.
 5. The drill of section 7, rows 1 to 11 and row 16.
-6. The skeleton, with its first baseline. Rows 12 to 15 as soon as it runs.
-7. One small feature through the whole flow as a pilot: pushes, CI's minutes a push, minutes of play, the time of a
+6. The skeleton. Rows 12 to 15 as soon as it runs; the scene judge kept or struck.
+7. The second milestone, and the bot check proven.
+8. One small feature through the whole flow as a pilot — the first generator, with its sheets: pushes, CI's minutes a push, minutes of play, the time of a
    mutation run and the quota read off, the push figure set, and this document changed by what they show.
