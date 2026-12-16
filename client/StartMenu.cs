@@ -64,6 +64,11 @@ public partial class StartMenu : Control
         else
         {
             refused.Visible = false;
+            if (options.TestMatchSlot is { } told)
+            {
+                TellLog(told, options.Address, address);
+            }
+
             if (options.Smoke)
             {
                 if (address is null)
@@ -128,6 +133,16 @@ public partial class StartMenu : Control
     }
 
     private static BuildStamp ClientStamp => BuildInfo.Read(typeof(StartMenu).Assembly);
+
+    /// <summary>A test-match window's first lines in its log: what it was started with and where it will go.</summary>
+    private static void TellLog(int slot, string? given, IPAddress? address)
+    {
+        GD.Print($"test match slot {slot}: engine arguments [{string.Join(", ", OS.GetCmdlineArgs())}]");
+        GD.Print($"test match slot {slot}: own arguments [{string.Join(", ", OS.GetCmdlineUserArgs())}]");
+        GD.Print(address is not null
+            ? $"test match slot {slot}: connecting to {address}"
+            : $"test match slot {slot}: no usable address (given: {given ?? "none"}); showing the start menu");
+    }
 
     private static void Swap(Node from, Node to) => Callable.From(() =>
     {
