@@ -990,6 +990,15 @@ Pengar finns därmed i två former:
 - **Kontokrediter** hos Meridians bank: säkra, spårbara, kan frysas. Så betalar staden.
 - **Laddade celler:** fysiska, ospårbara, kan rånas. Så betalar vildmarken och svarta börsen.
 
+**En kontokredit är en cell i valvet.** Varje kredit motsvaras av en sigillerad cell som ligger kvar hos banken.
+Banken lånar inte ut insatta celler, så ett uttag går alltid.
+
+**Meridian laddar för att hålla prisnivån stilla.** Faller priserna laddar Meridian mer, stiger de laddar
+Meridian mindre. Meridian håller också ett lager laddade celler som räcker omkring tio dygns förbrukning och
+släpper det när världen eldar mer än reaktorerna kan ladda, som under en belägring eller en blockad. Lagret
+är en plats i världen och kan blockeras och anfallas. Utan regeln och lagret faller priserna 29–42 % på två
+veckor i en sådan kris ([Penningmängd](modell/penningmangd.md)).
+
 Att växla mellan dem kostar och lämnar spår. En smugglare med en container kontanter har ett problem som en
 laglig åkare aldrig har.
 
@@ -2017,7 +2026,7 @@ räcker. Sju beslut efter prövningen är införda och inte prövade en gång ti
 | 14 | Procedurella städer hänger ihop | Delvis | [Städer](provning/stader.md) |
 | 15 | Sensorlåset bär striden | Delvis | [Striden på papper](modell/strid-pa-papper.md) |
 | 16 | Utrustningen ger val, inte en stege | I huvudsak ja, efter beslut | [Striden på papper](modell/strid-pa-papper.md) |
-| 17 | Pengar som är bränsle håller prisnivån | Delvis: håller ett vanligt år, faller 29–42 % på två veckor när världen eldar mer än den kan ladda, och kommer tillbaka inom ett år. Meridian saknar regel för hur mycket som laddas | [Penningmängd](modell/penningmangd.md) |
+| 17 | Pengar som är bränsle håller prisnivån | Delvis: håller ett vanligt år, faller 29–42 % på två veckor när världen eldar mer än den kan ladda. Tre beslut införda i 8.2: laddregel, lager och full täckning. En dubbel skörd sänker ändå priserna, och sparande vid 5 000 spelare är inte löst | [Penningmängd](modell/penningmangd.md) |
 
 Frågorna och hur de prövades:
 
@@ -2465,9 +2474,13 @@ egenskaperna.
 
 En planet i spelet är platt mark med hav eller ödemark runt om.
 
-- **Storlek:** 60 gånger 60 km. En lastad crawler i 60 km/h korsar den på en timme. Med rutor på 2 km är det
-  niohundra rutor.
-- **Kanten:** hav, eller ödemark som inget fordon tar sig över. Skytteln landar inne på kartan.
+- **Storlek:** marken är 150 gånger 150 km och genereras hel från början. Öppen från början är 60 gånger 60 km
+  i mitten, niohundra rutor på 2 km. En lastad crawler i 60 km/h korsar den öppna marken på en timme.
+- **Den öppna marken växer.** När en ny navstad grundas (4.5) öppnas marken omkring den. Den öppna marken bär
+  omkring 1 500 samtidiga spelare, hela marken omkring 5 000
+  ([Planetens storlek](modell/planetens-storlek.md)).
+- **Kanten:** runt hela marken ligger hav eller ödemark som inget fordon tar sig över. Hur gränsen mot mark som
+  inte är öppnad ser ut i världen är inte bestämt. Skytteln landar inne på den öppna marken.
 - **Terrain3D ritar marken** på klienten, med finare rutor nära kameran. Servern räknar höjd och framkomlighet
   ur regelbiblioteket.
 - **Den grova kartan täcker hela marken.** Kedjan i 14.2 räknas en gång. Planetens grunddata styr klimatet;
@@ -2567,10 +2580,9 @@ Ingenting i avsnitt 16 och 17 är mätt.
 7. **Orleans är oprövat tills det tas in.** Mätning 8 görs därför tidigt.
 8. **Föremål kan ändra utseende.** Skyddet är stillbilderna i 17.9, och det är så bra som den som godkänner.
 9. **Måldatorn är svag.** Nås inte 30 bilder i sekunden sänks taken i 17.10, aldrig reglerna för vem som syns.
-10. **Planeten är för liten för 5 000 spelare.** Prövad på papper ([Planetens storlek](modell/planetens-storlek.md)):
-    60 gånger 60 km bär omkring 1 500 samtidiga spelare. Över det finns ingen tom vildmark kvar, och ett sällskap
-    möter ett annat fem gånger per kvart. För 5 000 behövs omkring 150 gånger 150 km. En fast kant går inte heller
-    ihop med att gränslandet flyttar utåt (4.5). Ägaren har inte valt mellan storleken och spelarantalet.
+10. **Den stora marken är inte prövad i Terrain3D.** 150 gånger 150 km kräver 2,3 m mellan markens punkter i
+    stället för 1 m (17.6). Om marken då ser för grov ut på nära håll är inte mätt. Håller det inte är 100 gånger
+    100 km med 1,5 m nästa val, och det bär omkring 3 000 samtidiga spelare.
 11. **En byggnad går inte att gömma.** Ett fuskprogram kan visa varje bas inom en kilometer. Det som händer i
     den är dolt.
 12. **Det fria räcker kanske inte.** Spelets egna rörelser och ovanliga kroppsplaner finns troligen inte fritt,
