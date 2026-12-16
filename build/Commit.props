@@ -1,0 +1,8 @@
+<Project>
+  <!-- The build stamp: CI sets GametestCommit and GametestPullRequest as environment variables
+       (MSBuild reads them as properties); unset means a local build. -->
+  <ItemGroup>
+    <AssemblyMetadata Include="GametestCommit" Value="$(GametestCommit)" />
+    <AssemblyMetadata Include="GametestPullRequest" Value="$(GametestPullRequest)" />
+  </ItemGroup>
+</Project>

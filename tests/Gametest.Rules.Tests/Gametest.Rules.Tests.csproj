@@ -22,4 +22,6 @@
     <ProjectReference Include="..\..\src\Gametest.Rules\Gametest.Rules.csproj" />
   </ItemGroup>
 
+  <Import Project="..\..\build\Commit.props" />
+
 </Project>
