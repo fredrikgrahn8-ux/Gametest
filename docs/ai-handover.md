@@ -72,10 +72,17 @@ What the owner does, and when. Everything else in this document is how it is arr
 owner pastes them on GitHub's page. Images, frozen measures and the bank of decisions are not put there by hand:
 a workflow named *approve*, in `main`'s CI file, takes a run's number and the owner's line and copies that run's
 sheets, frames and measures to the locked folders. It runs in a GitHub environment whose required reviewer is the
-owner, so anyone may start it and only the owner lets it through. **Not confirmed**: that such an environment is
-free for a public personal repository, that a collaborator cannot let a run through, and that the workflow may
-write to `main` under the ruleset; rows 28 and 29 of the drill settle them, and where they fail the images go in
-by hand and the kinds with a baseline are kept few. It is a piece of ours in the CI file, and on the list.
+owner, so anyone may start it and only the owner lets it through. It writes to `main` with a deploy key that is a
+secret of that environment, released to the job only when the owner has let it through, and named in the
+ruleset's bypass list. It is a piece of ours in the CI file, and on the list.
+
+What GitHub's documentation says of this was read on 16 December 2026 through a fetch that summarises, and is
+checked in a browser on the first day ([underlag/github-fakta.md](underlag/github-fakta.md)). **Read there**: an
+environment with required reviewers is free for a public repository, takes one user as reviewer and has a setting
+against self-review; a deploy key can be a ruleset's bypass actor; a pending review can be let through from
+GitHub's telephone app. **Not stated there**, and so rows 28 and 29 of the drill: that a collaborator who is not
+the listed reviewer cannot let a run through; and that the owner's own bypass lets them add a file to `main` on
+GitHub's page. Where either fails the images go in by hand and the kinds with a baseline are kept few.
 
 **The owner's instruments**
 
@@ -488,10 +495,12 @@ than a telephone shows sharply, the silhouette under the lit — never a grid of
 answers in a comment, in their own words, when they have a moment; the AI reads it and goes on with what was
 refused, and what was told to go on waits for the bench. Merging is not done from the telephone: it waits for
 play. The `review` branch is emptied when it has grown; a merged pull request's comment may then show no pictures,
-and the baselines hold what was approved. **Not confirmed**: that a pull request's own CI run may push to such a
-branch and comment; that GitHub's app shows images in a comment at full size; and that an *approve* run can be let
-through from the app. Whether Claude Code's own app can show the same pictures in the session is tried on the
-first day, and nothing rests on it.
+and the baselines hold what was approved. **Read in GitHub's documentation** (the same reading): a pull request's
+own run, from a branch of the repository, can be given the right to push to another branch and to comment; a
+picture is written into a comment by its `blob/…?raw=true` address; and pull requests can be read, commented on
+and merged from the telephone app. **Not stated there**, and so row 30: how the app shows a picture in a comment,
+and whether it can be enlarged. Whether Claude Code's own app can show the same pictures in the session is tried
+on the first day, and nothing rests on it.
 
 **What the owner is shown, in three piles**, on the pull request:
 
