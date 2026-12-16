@@ -235,7 +235,7 @@ branch and the owner's comments, and a pull request from outside is closed unrea
   file (section 4) and rows 5 and 6 of the drill plant a change to it.
 * **The account alone locks nothing** (**checked**: a personal repository has two levels, owner and collaborator,
   and a collaborator can push, merge pull requests and change labels). The ruleset on `main` is the lock: pull
-  request only; every required check green; one approval; an approval falls when a new commit is pushed; and the
+  request only; every required check green, among them *judges*, which is green only when every judge in the CI file is, so that a judge joins without the ruleset changing; one approval; an approval falls when a new commit is pushed; and the
   last push is approved by someone other than the one who pushed it (**checked**: that rule exists). With two
   accounts, the only one who can approve the AI's pull request is the owner.
 * **Every required check names GitHub Actions as its source.** **Checked**: write access is enough to post a green
