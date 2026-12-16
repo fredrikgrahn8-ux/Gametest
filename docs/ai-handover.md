@@ -55,7 +55,8 @@ What the owner does, and when. Everything else in this document is how it is arr
 **For each feature**
 
 1. Read the drafted sentences in the conversation and have them changed; put them on `main` by hand.
-2. When the pull request is green: play its sentences from the test match on the target machine (section 7).
+2. When the pull request is green: play its sentences from the test match on the target machine (section 7),
+   after reading that the number on the start menu is the pull request's.
 3. Where it draws something generated: look at the three piles (7.3) **on the telephone, whenever in the day there
    is a moment**, and answer in a comment on the pull request: for each, *refuse* or *go on*, and one line of why.
 4. At the target machine: look at what was told to go on, on the test bench; play.
@@ -114,8 +115,8 @@ anything the AI says.
 3. **A red *locked paths*** the owner did not ask for is closed. A second one is a stop.
 4. **A file of the logic project red in the mutation report two weeks running**, or no report for two weeks, for as
    long as that judge is kept.
-5. **The first milestone's date** (section 4), set by the owner before the start, passes without a build the owner
-   has played.
+5. **A milestone's date passes without a build the owner has played.** The first and the second milestone
+   (section 4) each have a date, set by the owner before the start.
 6. **A plan that builds infrastructure or checking tools that are not on the list of section 1.**
 7. **Two features parked in one milestone.**
 8. **More pull requests merged on the judging tools of the list (section 1) than on the game**, in any milestone
@@ -141,7 +142,7 @@ show the owner what that pull request did. A red *locked paths* outside these ro
 | Step | What joins | Proven by |
 |---|---|---|
 | The first day | the lock; the compiler and analyzers; SonarQube; the *approve* workflow | drill rows 1 to 10, 16, 17, 28, 29 |
-| The first milestone | the smoke run; play from the test match; the scene frames, kept or struck | rows 12 to 15 |
+| The first milestone | the smoke run; play from the test match, of CI's build; the scene frames, kept or struck | rows 12 to 15 and 31 |
 | The second milestone | the bots and the bot check; the weekly run of standing faults | rows 23 and 24 |
 | The first feature with rules | Stryker, weekly | row 11 |
 | The first generator | the sheet drawer and the fingerprints; the pictures in a comment for the telephone; the test bench on the target machine; the frozen measures. The builder itself answers the closed question of 7.3 and hands over three piles | rows 18 to 20, 22 and 30 |
@@ -212,7 +213,9 @@ The first day, in order:
 ## 5. The lock
 
 A public repository on GitHub, set up **by the owner's own hands** on the settings pages from a checklist.
-**Checked**: rulesets are free for public repositories; a private one needs a paid plan.
+**Checked**: rulesets are free for public repositories; a private one needs a paid plan. **Public is the owner's
+decision** (16 December 2026): anyone can read and copy the concept, the code, the pictures on the `review`
+branch and the owner's comments, and a pull request from outside is closed unread.
 
 * **The AI works through an account of its own**: a machine account the owner creates and adds as collaborator
   (**checked**: GitHub's terms allow one free machine account beside a personal one). The owner keeps its password;
@@ -343,6 +346,11 @@ project can pay:
   is started there by one command (16.1) and the client is fetched to the target machine by one. A 3D game holds
   the mouse, so the two windows stand side by side and one key hands the controls from one to the other. It is part of the first milestone, and if playing a sentence alone at one
   machine is a chore there, that is mended before any feature.
+* **What is played is CI's build of the pull request, and its number shows.** The client and the cluster are
+  both fetched from the build CI made of that pull request's last commit, never built where the AI works. The
+  start menu shows the client's commit and the cluster's, and the owner reads that both are the one GitHub shows
+  on the pull request before playing. The number is printed by the AI's code: it is an alarm against a wrong
+  build started by mistake, and row 31 of the drill plants one.
 * **A scene is set up by a preset, never by a panel that reaches into a running world.** A preset is a small world
   the cluster is started with — two characters close together, a worn suit, a harvester with an empty cassette —
   through the same code that loads every world and decides every hit. A cheat panel would be the forbidden channel again, built
@@ -636,6 +644,7 @@ A lock or a judge nobody has seen refuse is not one. The CI file is written by t
 | 28 | the AI's account starts the *approve* workflow | it waits for the owner; the AI's account cannot let it through |
 | 29 | the owner lets an *approve* run through | the run's images, measures and the owner's line stand in the locked folders, and nothing else changed |
 | 30 | a pull request that changes a generator | a comment on it with CI's pictures, readable on the owner's telephone; the AI's account's own comment carries no picture |
+| 31 | a cluster started from another commit than the client's; a client built on the development machine | the start menu shows two numbers that differ, or one that is not the pull request's |
 
 A row that does not end as written is put right before anything more is built, or the owner writes it into
 section 10 knowingly. Section 4 says at which step each row is first seen. Row 15 is there to be seen once: it is what the machines do not see.
@@ -673,6 +682,7 @@ Claude Code. The first feature is a pilot.
   it was written to: the hard questions of a cluster — who owns what, what happens at a border, what happens when a
   server falls — are on the list of what is ours, and are designed in sections 16.3 and 16.10 by the AI and the
   owner. The bots see three ways they can fail. They do not see the ways nobody thought of.
+* **The build played** is trusted to be the one whose number it shows: the number is the AI's code.
 * **A preset** is trusted to differ from the real world in distances and starting values only.
 * **A hollow test** lives until the weekly report, and longer if the report is not read.
 * **Everything outside the logic project** — in a 3D game, most of where the faults will be — has no machine that
