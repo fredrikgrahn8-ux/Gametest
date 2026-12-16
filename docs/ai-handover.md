@@ -160,7 +160,7 @@ counts when the owner has started the run from the target machine (rule 2).
 | 6, from a fall to playable; 7, shadows direct or through NATS | the second milestone | the bots' figures, started from the target machine |
 | 1, a cell server under load | the milestone after the second | the bots' figures, started from the target machine |
 | 3, the first generators | the first generator | the trial of 17.2: the telephone, then the bench |
-| 9, the ground | the first feature that draws terrain | on the target machine |
+| 9, the ground, at 1 m, 1.5 m and 2.3 m between its points | the first feature that draws terrain | on the target machine; the three side by side, and the owner says whether 2.3 m holds (if not, 100 by 100 km) |
 | 10, a crowd | the first feature with dressed characters; at 30, 100 and 300 | on the target machine |
 | 8, Orleans beside load | when a service is first to be moved out | the bots' figures, started from the target machine |
 

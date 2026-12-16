@@ -999,6 +999,9 @@ släpper det när världen eldar mer än reaktorerna kan ladda, som under en bel
 är en plats i världen och kan blockeras och anfallas. Utan regeln och lagret faller priserna 29–42 % på två
 veckor i en sådan kris ([Penningmängd](modell/penningmangd.md)).
 
+**Ett gott år ger låga priser, och det är avsett.** En dubbel skörd sänker priserna lika mycket, eftersom det är
+varorna som blir fler. Ingen regel håller emot. Den som har lager eller silo tjänar på att vänta.
+
 Att växla mellan dem kostar och lämnar spår. En smugglare med en container kontanter har ett problem som en
 laglig åkare aldrig har.
 
@@ -2017,7 +2020,7 @@ räcker. Sju beslut efter prövningen är införda och inte prövade en gång ti
 | 5 | Tre mekaniker räcker | Nej; omskrivet till strid och fältarbete i fyra slag (avsnitt 3.2 och 3.8) | [Resa, mekanik, nybörjare](provning/resa-mekanik-nyborjare.md) |
 | 6 | Progression utan nivåer håller i längden | Delvis | [Rånare, veteraner, simulering, belägring](provning/ranare-veteraner-simulering-belagring.md) |
 | 7 | Simuleringen märks | Delvis | [Rånare, veteraner, simulering, belägring](provning/ranare-veteraner-simulering-belagring.md) |
-| 8 | Världen är lagom stor | Håller | [Ekonomi och skala](modell/ekonomi-och-skala.md) |
+| 8 | Världen är lagom stor | Håller till 1 500 samtidiga på den öppna marken och 5 000 på hela (17.6) | [Ekonomi och skala](modell/ekonomi-och-skala.md), [Planetens storlek](modell/planetens-storlek.md) |
 | 9 | Belägring är värd insatsen | Nej | [Rånare, veteraner, simulering, belägring](provning/ranare-veteraner-simulering-belagring.md) |
 | 10 | Bredden går att lära sig | Delvis | [Resa, mekanik, nybörjare](provning/resa-mekanik-nyborjare.md) |
 | 11 | Flera världar hänger ihop | Håller, även med tre världar | [Ekonomi och skala](modell/ekonomi-och-skala.md) |
@@ -2479,8 +2482,11 @@ En planet i spelet är platt mark med hav eller ödemark runt om.
 - **Den öppna marken växer.** När en ny navstad grundas (4.5) öppnas marken omkring den. Den öppna marken bär
   omkring 1 500 samtidiga spelare, hela marken omkring 5 000
   ([Planetens storlek](modell/planetens-storlek.md)).
-- **Kanten:** runt hela marken ligger hav eller ödemark som inget fordon tar sig över. Hur gränsen mot mark som
-  inte är öppnad ser ut i världen är inte bestämt. Skytteln landar inne på den öppna marken.
+- **Mark som inte är öppnad har ingen vägg.** Den går att köra på, men där finns inga leder, ingen signal, inga
+  patruller, inga fyndigheter och ingen räddning. Ett fordon som går sönder där är förlorat. Ingen cellserver
+  håller en ruta där förrän någon är i den.
+- **Kanten:** runt hela marken ligger hav eller ödemark som inget fordon tar sig över. Skytteln landar inne på
+  den öppna marken.
 - **Terrain3D ritar marken** på klienten, med finare rutor nära kameran. Servern räknar höjd och framkomlighet
   ur regelbiblioteket.
 - **Den grova kartan täcker hela marken.** Kedjan i 14.2 räknas en gång. Planetens grunddata styr klimatet;
@@ -2605,7 +2611,8 @@ Ingenting i avsnitt 16 och 17 är mätt.
 7. **Skuggor:** direkt förbindelse mot NATS, i fördröjning och bandbredd.
 8. **Orleans bredvid last:** en tjänst (strukturer) i Orleans på samma maskin som en fullt lastad cellserver,
    utan att någon av dem störs.
-9. **Marken:** genererad mark i Terrain3D, från en hög ås ned till marken utan hack, på måldatorn.
+9. **Marken:** genererad mark i Terrain3D, från en hög ås ned till marken utan hack, på måldatorn. Med 1 m,
+   1,5 m och 2,3 m mellan markens punkter: 2,3 m är vad 150 gånger 150 km kräver (17.6, risk 10).
 10. **Trängsel:** 300 karaktärer med genererad utrustning på ett torg, på måldatorn, mot taken i 17.10.
 11. **Ritaren:** samma scen i Godots lätta (Mobile) och fulla (Forward+) ritare på måldatorn. Den som håller 30
     bilder i sekunden med bäst bild väljs, och bara den byggs för.
