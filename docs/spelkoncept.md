@@ -2567,8 +2567,10 @@ Ingenting i avsnitt 16 och 17 är mätt.
 7. **Orleans är oprövat tills det tas in.** Mätning 8 görs därför tidigt.
 8. **Föremål kan ändra utseende.** Skyddet är stillbilderna i 17.9, och det är så bra som den som godkänner.
 9. **Måldatorn är svag.** Nås inte 30 bilder i sekunden sänks taken i 17.10, aldrig reglerna för vem som syns.
-10. **Planeten kan vara för liten.** 3 600 km² ska rymma megastad, tre städer, vildmark, leder, upp till 5 000
-    spelare och tiotusentals strukturer. Måttet är inte prövat mot punkt 8 i avsnitt 15.
+10. **Planeten är för liten för 5 000 spelare.** Prövad på papper ([Planetens storlek](modell/planetens-storlek.md)):
+    60 gånger 60 km bär omkring 1 500 samtidiga spelare. Över det finns ingen tom vildmark kvar, och ett sällskap
+    möter ett annat fem gånger per kvart. För 5 000 behövs omkring 150 gånger 150 km. En fast kant går inte heller
+    ihop med att gränslandet flyttar utåt (4.5). Ägaren har inte valt mellan storleken och spelarantalet.
 11. **En byggnad går inte att gömma.** Ett fuskprogram kan visa varje bas inom en kilometer. Det som händer i
     den är dolt.
 12. **Det fria räcker kanske inte.** Spelets egna rörelser och ovanliga kroppsplaner finns troligen inte fritt,
