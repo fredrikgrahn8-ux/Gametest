@@ -338,7 +338,13 @@ public partial class Match : Node3D
         }
 
         childLine.Visible = line is not null;
-        if (line is null || line.Text == childShown)
+        if (line is null)
+        {
+            GD.Print($"test match: the second window (process {pid}) has joined");
+            return;
+        }
+
+        if (line.Text == childShown)
         {
             return;
         }
