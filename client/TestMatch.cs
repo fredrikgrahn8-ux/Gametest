@@ -22,12 +22,16 @@ public static partial class TestMatch
     {
         ArgumentNullException.ThrowIfNull(address);
         var project = OS.HasFeature("template") ? null : ProjectSettings.GlobalizePath("res://");
-        var args = SecondWindow.Arguments(
-            project,
-            RenderingServer.GetCurrentRenderingMethod(),
-            RenderingServer.GetCurrentRenderingDriverName(),
-            SecondWindowLog,
-            address.ToString());
+        var method = RenderingServer.GetCurrentRenderingMethod();
+        var driver = RenderingServer.GetCurrentRenderingDriverName();
+        GD.Print($"test match: this window renders with method {method}, driver {driver}");
+        var log = SecondWindowLog;
+        if (Godot.FileAccess.FileExists(log) && DirAccess.RemoveAbsolute(log) != Error.Ok)
+        {
+            GD.Print($"test match: could not remove the earlier log {log}; it may hold an older run");
+        }
+
+        var args = SecondWindow.Arguments(project, method, driver, log, address.ToString());
         GD.Print($"test match: starting {OS.GetExecutablePath()} [{string.Join(", ", args)}]");
         return OS.CreateProcess(OS.GetExecutablePath(), [.. args]);
     }
