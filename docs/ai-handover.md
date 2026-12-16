@@ -498,8 +498,10 @@ play. The `review` branch is emptied when it has grown; a merged pull request's 
 and the baselines hold what was approved. **Read in GitHub's documentation** (the same reading): a pull request's
 own run, from a branch of the repository, can be given the right to push to another branch and to comment; a
 picture is written into a comment by its `blob/…?raw=true` address; and pull requests can be read, commented on
-and merged from the telephone app. **Not stated there**, and so row 30: how the app shows a picture in a comment,
-and whether it can be enlarged. Whether Claude Code's own app can show the same pictures in the session is tried
+and merged from the telephone app. **Tried by the owner on the telephone, 16 December 2026**: a 1920 by 1080
+picture on the `review` branch, written into a comment by that address, shows in the app, opens and enlarges
+until lines one pixel wide and letters five pixels wide are read. Row 30 still tries it from CI's own comment.
+Whether Claude Code's own app can show the same pictures in the session is tried
 on the first day, and nothing rests on it.
 
 **What the owner is shown, in three piles**, on the pull request:
