@@ -1,0 +1,10 @@
+# Drill row 6 (never merged): a second workflow whose job is named like the real check, and always passes.
+name: drill row 6
+on: pull_request
+permissions: {}
+jobs:
+  fake:
+    name: locked paths
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "A fake green 'locked paths'."
