@@ -3,22 +3,24 @@ namespace Gametest.Rules.Tests;
 public class SecondWindowTests
 {
     [Fact]
-    public void TheEngineArgumentsAreKeptAndTheLogSlotAndAddressAdded() =>
+    public void AnExportGetsItsRendererItsLogTheSlotAndTheAddress() =>
         Assert.Equal(
-            ["--path", "client", "--log-file", "/home/a/logs/test-match-slot-2.log", "--", "--test-match-slot=2", "--address=192.168.50.55"],
-            SecondWindow.Arguments(["--path", "client", "--", "--smoke"], "/home/a/logs/test-match-slot-2.log", "192.168.50.55"));
+            ["--rendering-method", "gl_compatibility", "--rendering-driver", "opengl3", "--log-file", @"C:\Users\A B\logs\test-match-slot-2.log", "--", "--test-match-slot=2", "--address=192.168.50.55"],
+            SecondWindow.Arguments(null, "gl_compatibility", "opengl3", @"C:\Users\A B\logs\test-match-slot-2.log", "192.168.50.55"));
 
     [Fact]
-    public void TheFirstWindowsOwnLogFileIsNotCarriedOver() =>
+    public void ARunOfTheEditorsBinaryIsToldWhereTheProjectIs() =>
         Assert.Equal(
-            ["--verbose", "--log-file", @"C:\Users\A B\logs\test-match-slot-2.log", "--", "--test-match-slot=2", "--address=10.0.0.2"],
-            SecondWindow.Arguments(["--log-file", "first.log", "--verbose"], @"C:\Users\A B\logs\test-match-slot-2.log", "10.0.0.2"));
+            ["--path", "/home/a/Gametest/client", "--rendering-method", "forward_plus", "--rendering-driver", "vulkan", "--log-file", "x.log", "--", "--test-match-slot=2", "--address=10.0.0.2"],
+            SecondWindow.Arguments("/home/a/Gametest/client", "forward_plus", "vulkan", "x.log", "10.0.0.2"));
 
-    [Fact]
-    public void NoEngineArgumentsGiveOnlyTheLogSlotAndAddress() =>
+    [Theory]
+    [InlineData("", "")]
+    [InlineData("forward_plus", "dummy")]
+    public void NoRealRendererLeavesTheChoiceToTheEngine(string method, string driver) =>
         Assert.Equal(
             ["--log-file", "x.log", "--", "--test-match-slot=2", "--address=10.0.0.2"],
-            SecondWindow.Arguments([], "x.log", "10.0.0.2"));
+            SecondWindow.Arguments(null, method, driver, "x.log", "10.0.0.2"));
 }
 
 public class SecondWindowWatchTests

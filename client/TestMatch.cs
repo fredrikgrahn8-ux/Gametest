@@ -14,14 +14,21 @@ public static partial class TestMatch
     public static string SecondWindowLog => ProjectSettings.GlobalizePath("user://logs/test-match-slot-2.log");
 
     /// <summary>
-    /// Starts a second process of the same executable and project (the arguments before <c>--</c> are carried
-    /// over) as slot 2, aimed at <paramref name="address"/>, logging to <see cref="SecondWindowLog"/>. Returns its
-    /// process id, or a value of zero or less if it could not be started.
+    /// Starts a second process of the same executable as slot 2, aimed at <paramref name="address"/>, with the
+    /// project, the renderer this window ended up with, and its own log (see <see cref="SecondWindow.Arguments"/>).
+    /// Returns its process id, or a value of zero or less if it could not be started.
     /// </summary>
     public static int StartSecondWindow(IPAddress address)
     {
         ArgumentNullException.ThrowIfNull(address);
-        var args = SecondWindow.Arguments(OS.GetCmdlineArgs(), SecondWindowLog, address.ToString());
+        var project = OS.HasFeature("template") ? null : ProjectSettings.GlobalizePath("res://");
+        var args = SecondWindow.Arguments(
+            project,
+            RenderingServer.GetCurrentRenderingMethod(),
+            RenderingServer.GetCurrentRenderingDriverName(),
+            SecondWindowLog,
+            address.ToString());
+        GD.Print($"test match: starting {OS.GetExecutablePath()} [{string.Join(", ", args)}]");
         return OS.CreateProcess(OS.GetExecutablePath(), [.. args]);
     }
 

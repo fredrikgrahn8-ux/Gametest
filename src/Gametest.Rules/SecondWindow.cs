@@ -11,34 +11,28 @@ public static class SecondWindow
     /// <summary>How long the first window waits for the other player before it says so.</summary>
     public const long JoinLimitMs = 20_000;
 
-    private const string LogFileFlag = "--log-file";
-
     /// <summary>
-    /// The arguments for the second process: the first window's engine arguments (those before <c>--</c>, without
-    /// its own <c>--log-file</c>), a log file of its own, then <c>--</c>, slot 2 and the cluster's address.
+    /// The arguments for the second process. Godot keeps its own arguments to itself (OS.GetCmdlineArgs() is empty
+    /// after <c>--path</c> and the like), so nothing is carried over from the first window: the project folder is
+    /// given when <paramref name="projectPath"/> is set (a run of the editor's binary; an export carries its project
+    /// inside), then the first window's renderer as it ended up (so the second need not try the ones that failed;
+    /// left out if empty or the headless <c>dummy</c>), a log file of its own, <c>--</c>, slot 2 and the address.
     /// </summary>
-    public static IReadOnlyList<string> Arguments(IReadOnlyList<string> engineArgs, string logFile, string address)
+    public static IReadOnlyList<string> Arguments(
+        string? projectPath, string renderingMethod, string renderingDriver, string logFile, string address)
     {
-        ArgumentNullException.ThrowIfNull(engineArgs);
         var args = new List<string>();
-        for (var i = 0; i < engineArgs.Count; i++)
+        if (projectPath is not null)
         {
-            var arg = engineArgs[i];
-            if (arg == "--")
-            {
-                break;
-            }
-
-            if (arg == LogFileFlag)
-            {
-                i++;
-                continue;
-            }
-
-            args.Add(arg);
+            args.AddRange(["--path", projectPath]);
         }
 
-        args.AddRange([LogFileFlag, logFile, "--", "--test-match-slot=2", $"--address={address}"]);
+        if (!string.IsNullOrEmpty(renderingMethod) && !string.IsNullOrEmpty(renderingDriver) && renderingDriver != "dummy")
+        {
+            args.AddRange(["--rendering-method", renderingMethod, "--rendering-driver", renderingDriver]);
+        }
+
+        args.AddRange(["--log-file", logFile, "--", "--test-match-slot=2", $"--address={address}"]);
         return args;
     }
 
