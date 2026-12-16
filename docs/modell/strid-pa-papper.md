@@ -181,7 +181,7 @@ Varje beslut är numrerat. Tiderna kommer ur modellens tal.
 2. **Uppställningen.** *Beslut 2: var.* Prickskytten väljer en rotvälta på 180 m: inom låsbart avstånd,
    utanför karbinernas bästa. *Beslut 3: dela på sig.* Anfallaren går mot flanken i en bäckfåra, vilket tar
    en minut under tystnad.
-3. **Låset.** Prickskytten markerar. Mot stilla mål i dimma tar fullt lås omkring 14 sekunder. *Beslut 4:
+3. **Låset.** Prickskytten markerar. Mot stilla mål i dimma tar fullt lås omkring tio sekunder. *Beslut 4:
    skjuta på halvt lås eller vänta.* De fredlösa har enkla hjälmar och varnas inte. Hen väntar.
 4. **Första salvan.** *Riktat skott* tar hela dräkten på den första. Skottet röjer Prickskytten. Två karbiner
    låser tillbaka på omkring fyra sekunder. *Beslut 5: stanna i skydd och fortsätta, eller flytta.*
