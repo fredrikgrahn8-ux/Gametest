@@ -1663,7 +1663,8 @@ att svara ja eller nej på.
 
 Alla sexton punkter är prövade en gång på papper. Ingen prövning är en mätning: modellerna bygger på antagna
 tal, och de skrivna prövningarna är resonemang. Ägaren har tagit ställning till det mesta som prövningarna pekade på, och de besluten är införda i texten
-ovan. De är inte prövade en gång till. Öppet står motvikterna i striden (*Rusning* i stridens första sekund,
+ovan. De är inte prövade en gång till, utom dräktens dubbla mått och den enkla hjälmens varning: med dem varar
+striden 39 sekunder i median och bakhållet ger ett försprång i stället för en död. Öppet står motvikterna i striden (*Rusning* i stridens första sekund,
 kulsprutans styrka och närstridens värde), där inget av förslagen dög.
 
 | # | Antagande | Utslag | Prövning |

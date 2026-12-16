@@ -421,6 +421,80 @@ En veteran med 50 % bättre vapen och dräkt slår en nybörjare med hälften kv
 | 5 | *Tyst nedläggning* behöver slå ut direkt för att närstrid ska ha ett eget värde | Fynd 13 |
 | 6 | Bakhåll, flank och smygande är inte prövade i räkning, bara i de skrivna striderna | Fynd 9 |
 
+## Andra omkörningen: dubbla dräkten och hjälmens varning vid 50 %
+
+Två beslut prövade: dräktens mått dubblas (i modellen tål dräkten tre gånger grundvärdet i stället för 1,22), och den
+enkla hjälmen varnar när låset mot bäraren nått 50 % i stället för 80 %. Allt annat är som i första omkörningen.
+
+### Fynd 16. Stridens längd når målet
+
+| | Första omkörningen | Andra omkörningen |
+|---|---|---|
+| Median | 23 s | 39 s |
+| Andel strider mellan 30 och 90 s | 27 % | 66 % |
+| Kortast och längst | – | 9 s och 139 s |
+
+De korta striderna som återstår är trånga lägen och ojämna möten. Målet 30–90 sekunder håller.
+
+### Fynd 17. Bakhållet dödar inte längre, men sensorhjälmen gör nästan ingen skillnad
+
+Prickskytt i bakhåll mot ett mål i det öppna, klart väder, 300 m:
+
+| Mål | Hjälm | Varning före skottet | Skada första tre sekunderna, andel av allt målet tål |
+|---|---|---|---|
+| Lätt | enkel | 5,8 s | 31 % |
+| Lätt | sensor | 6,1 s | 31 % |
+| Medel | enkel | 3,5 s | 19 % |
+| Medel | sensor | 4,2 s | 19 % |
+| Tung | enkel | 2,3 s | 24 % |
+| Tung | sensor | 3,1 s | 12 % |
+
+Bakhållet ger ett försprång på en femtedel till en tredjedel, inte en död. Det är rätt nivå. Men hjälmarna skiljer
+sig nu bara för den tunga dräkten, där den enkla hjälmens varning (2,3 s) är kortare än reaktionstiden (3 s). Sensorhjälmen
+behöver ett eget värde utöver tidigare varning – i konceptet har den redan riktning och låsets fart; modellen räknar
+inte med dem.
+
+### Fynd 18. Bålverket är fortfarande starkast
+
+Vinster av 63 möten: Bålverk 46, Anfallare 38, Störare 34, Prickskytt 33, Prospektör 31, Skugga 27, Pansarjägare 24,
+Sjukvårdare 19. Bålverket är nu bäst även på 300 m i klart väder (7 av 7; Prickskytten 6), eftersom den tåligare
+dräkten ger kulsprutan tid att låsa. I dimma och storm på 300 m vinner Prickskytten. På 20 m vinner Anfallaren, och i
+trånga lägen (3 m) vinner Anfallaren 20 av 21 och Skuggan 10. Tre Bålverk slår fortfarande en blandad grupp.
+En veteran med hälften bättre vapen och dräkt slår en nybörjare med 53 % kvar och förlorar mot två.
+
+### Fynd 19. Fyra motvikter som gäller alla, prövade var för sig
+
+Motvikter som regler för alla, inte undantag på enskilda förmågor (modellens del K):
+
+- **Värme.** Varje skott och varje rusning värmer dräkten. Värme är signatur, och en överhettad dräkt måste svalna
+  innan vapnen går igen. Tunga dräkter svalnar långsammast.
+- **Hanteringstid.** Varje vapen tar tid från att bäraren stannat till full verkan: pistol 0,3 s, karbin 1,2 s,
+  precisionsgevär 3 s, kulspruta och robot 4 s.
+- **Rörelse syns.** Den som rör sig i det öppna låses 2,5 gånger fortare och med högre tak.
+- **Närzon.** Inom 3 m följer målföljare dåligt: alla skjutvapen utom pistol får högst 30 % lås.
+
+| Regler utöver besluten | Prickskytt | Anfallare | Bålverk | Skugga | Störare | Sjukvårdare | Pansarjägare | Prospektör | Median | 30–90 s |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Inga | 33 | 38 | 46 | 27 | 34 | 19 | 24 | 31 | 39 s | 66 % |
+| Värme | 36 | 39 | 15 | 32 | 35 | 26 | 29 | 40 | 45 s | 63 % |
+| Hanteringstid | 12 | 52 | 41 | 17 | 44 | 15 | 12 | 30 | 46 s | 74 % |
+| Rörelse syns | 29 | 36 | 48 | 25 | 34 | 18 | 29 | 33 | 35 s | 53 % |
+| Närzon | 33 | 38 | 46 | 27 | 34 | 19 | 24 | 31 | 39 s | 66 % |
+| Alla fyra | 12 | 51 | 14 | 22 | 46 | 24 | 17 | 39 | 47 s | 63 % |
+
+- **Värme är den enda som träffar rätt.** Den tar ner Bålverket och lyfter alla andra, och spridningen blir jämnast
+  (26–40 för sju stilar). Med de här talen faller Bålverket för långt, till 15; det är en fråga om tal, inte om regel.
+- **Hanteringstid slår fel.** Den straffar Prickskytten och Pansarjägaren hårdare än Bålverket och gör Anfallaren till
+  ny etta (52).
+- **Rörelse syns ändrar nästan ingenting**, och kortar striden. *Rusning* i första sekunden sker innan någon har lås,
+  så regeln når den inte.
+- **Närzon ändrar ingenting i modellen.** I trånga lägen vinner Anfallaren ändå 20 av 21; hagelgeväret behöver inget
+  lås för att slå klingan.
+- Tre Bålverk slår den blandade gruppen även med alla fyra reglerna (132 s, 46 % kvar).
+
+Öppet efter den här omkörningen: *Rusning* i första sekunden, närstrid mot hagelgevär på 3 m, och tre lika mot en
+blandad grupp. Ingen av de fyra reglerna löser dem.
+
 ## Antaganden
 
 Alla tal finns överst i `stridsmodell.py`. De viktigaste:
