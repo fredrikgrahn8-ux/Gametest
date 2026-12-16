@@ -412,7 +412,8 @@ driften. Det belönar räder och regelbunden tömning utan att utplåna invester
 spelarstads skyddszon täcks av stadens tvåfasskydd.
 
 **Tak.** Varje spelare har ett hårt tak på 2–3 aktiva skördare, kopplat till personlig neural registrering, för
-att förhindra monopolisering. Två saker gör att den som skaffar flera konton får mer arbete i samma takt som
+att förhindra monopolisering. Skördarna räknas inom spelarens tio tomträtter (avsnitt 10.3). Två saker gör att
+den som skaffar flera konton får mer arbete i samma takt som
 mer malm, och inget därutöver:
 
 - **Skötsel.** Varje skördare behöver kassetter, delar och besök.
@@ -710,7 +711,8 @@ den avfyras. Vapnet i handen ger två förmågor.
 
 #### Vem som gör vad
 
-Spelare tillverkar allt, av material vars egenskaper avgör resultatet (avsnitt 8.6). Fraktionerna har var sin
+Spelare tillverkar allt, av material vars egenskaper avgör resultatet (avsnitt 8.6). Hur ett föremål blir
+till står i avsnitt 7.7. Fraktionerna har var sin
 styrka, och deras ritningar är värda att få tag i:
 
 | Fraktion | Bäst på |
@@ -770,6 +772,96 @@ Alla nya karaktärer börjar i Fjordvärldens megastad, i säkerhetsgradientens 
   Under en belägring är chocken tre minuter (avsnitt 10.4).
 - **Felsäkert läge.** Wetware-chip förstörs aldrig helt. Vid 0 % integritet behåller chippet grundfunktionen
   och tappar de avancerade tills det kalibreras i en verkstad.
+
+### 7.7 Hantverket: prototyp, mall och serie
+
+```
+material → komponent → prototyp → mall → serie → butik
+(ådra, gård, skrot)   (för hand i verkstad)   (fabrik, utan tillsyn)
+```
+
+Hantverkaren är aktiv i prototypen och passiv i serien, efter Star Wars Galaxies modell. Det som tar tid går av
+sig självt, och det som kräver omdöme görs för hand.
+
+**Ritningen** (en datakärna, avsnitt 7.4) säger vilka platser föremålet har och vad varje plats vill ha:
+
+> **Karbin, standard.** Pipa: metall, väger draghållfasthet och värmeledning. Låda: metall eller komposit, väger
+> densitet. Kolv: fiber eller polymer, väger formbarhet. Mekanism: komponent. Sikte: komponent.
+
+Ritningen är densamma för alla. Det som skiljer två karbiner är vad som lades i platserna.
+
+**Prototypen: ingen slump, bara val.**
+
+- **Materialen avgör grunden.** Verkstaden visar utfallet innan något byggs. Samma material ger alltid samma
+  föremål.
+- **Hantverkaren fördelar en toleransbudget.** Varje föremål har avvägningar: lättare eller tåligare, svalare
+  eller hårdare slag. Budgeten är hur långt föremålet får flyttas längs dem. Den kommer ur yrkeschippet,
+  verkstadens verktyg och ritningens slag (original, kopia, knäckt kopia).
+- **Prototypen provas.** Ett vapen skjuts in, en dräkt bärs, en motor körs. Först ett provat föremål kan bli
+  en mall.
+- **Skickligheten är kunskap.** Den som vet vilken ådra som ger svalast pipa, och vem som odlar fibern, bygger
+  bäst. Hantverket ger inga poäng och ingen nivå, och ingen blir bättre av att bygga hundra likadana.
+
+Så når en skicklig tillverkare de omkring 50 % över standardbygget (avsnitt 7.3): bästa material, original,
+full verkstad och rätt val.
+
+**Mallen** är en provad prototyp. Den är låst till de material prototypen byggdes av, inom ett toleransband
+som hantverkaren väljer:
+
+- **Smalt band:** varje exemplar blir som prototypen. Bara nästan samma material duger, och när ådran sinar är
+  mallen död.
+- **Brett band:** fabriken tar det som finns. Exemplaren blir jämna men sämre.
+
+**Serien.** En fabrik laddas med mall, material, komponenter och kraft, och går sedan utan tillsyn i timmar
+eller dygn.
+
+- Den går så länge kraft och material räcker och utlastningen har plats. Full utlastning stannar linjen, och
+  ingenting går förlorat. Samma regler som för skördaren.
+- **Linjens verktyg slits.** Efter ett antal exemplar behöver linjen nya verktygsdelar, och de är själva en
+  tillverkad vara.
+- Varje exemplar får tillverkarens märke, materialens ursprung, serie och löpnummer.
+- En fabrik syns. Värmen och strömmen går inte att dölja, och en stor fabrik behöver ett elnät.
+
+Vardagsvaror (ammunition, celler, delar, verktyg, standardvapen) görs i breda band och långa serier. Spetsen
+görs i smala band och korta serier, eller för hand ett exemplar i taget.
+
+**Komponenter.** Två led, inte fler: material blir komponent, komponent blir föremål. Pipor, mekanismer,
+sikten, kraftceller, plåtar, sömmar och kretsar är handelsvaror med egna egenskaper och eget märke. Den som
+bara gör pipor och gör dem bäst har en plats.
+
+**Det som är spelets eget:**
+
+- **Tre roller som kan vara tre personer.** Den som äger mallen, den som äger fabriken och den som har
+  materialet behöver inte vara samma spelare. En formgivare hyr linjetid (legotillverkning), en fabriksägare
+  tar betalt per exemplar, en prospektör säljer hela ådrans uttag på kontrakt.
+- **Beställning i stället för hylla.** En köpare lägger en order i stadens handelsnät: tjugo karbiner, minst
+  den här träffbilden, högst det här priset. Tillverkare svarar. Gillen, städer och NPC-aktörer med egna
+  kostnader (avsnitt 8.5) beställer så, och en hantverkare kan leva på order utan att äga en butik.
+- **Ingen mall är för evigt.** Ådror sinar och jorden tröttnar. Den bästa karbinen i år går inte att bygga
+  nästa år. Hantverkaren får hitta nytt material och prova om, och ett exemplar ur en känd serie blir värt
+  mer när serien är slut.
+- **Återvinning sluter kretsen.** Nedsmält utrustning (avsnitt 8.7) blir återvunnet material med jämna,
+  medelmåttiga egenskaper. Det räcker till vardagsvaror. Spetsen kräver färskt material ur en bra ådra.
+- **Isärtagning.** Ett föremål kan tas isär i en verkstad. Det förstörs, och ger en begränsad kopia av
+  ritningen och besked om vilka material som satt i det. Så sprids kunskap, och så avslöjas en förfalskning.
+- **Serier har rykte.** Märke, serie och löpnummer följer föremålet genom alla ägare. Tillverkaren kan välja
+  att lämna garanti: en pant i celler som köparen får ut om föremålet inte håller sina tal.
+- **Signaturen gäller också verkstaden.** Licensierat arbete görs öppet. Knäckta ritningar, piratchip och dolda
+  vapen görs där ingen ser strömmen: i megastadens undersida, eller i en ensam verkstad på fri mark som går
+  på kassetter.
+- **Regional handel håller många vid liv.** Varor teleporteras inte (avsnitt 10.2), så varje stad och varje
+  planet behöver sina egna tillverkare.
+
+**Forskning.** Nya ritningar forskas fram i en verkstad eller ett laboratorium (avsnitt 7.4). Forskningen
+förbrukar material och komponenter ur ruiner, och tar tid utan tillsyn. Fraktionernas ritningar fås genom
+anseende och kontrakt, ruinernas genom expeditioner.
+
+**En by i gång.** Prospektören hittar en ådra, och bonden har en skörd med bra fiber. Skördare och odling går
+på byns elnät. Hantverkaren bygger en prototyp, provar den och gör en mall. Fabriken kör serien över natten.
+Butiken på torget säljer exemplaren, och en order från ett gille i grannstaden tar resten. En åkare fraktar
+ordern, och byn tar avgift på försäljningen och arrende för tomterna. Fabriken och trafiken höjer byns
+signatur, och stämman bygger ett torn. Varje led är en spelare eller ett kontrakt, och varje led går att råna,
+blockera eller konkurrera ut.
 
 ## 8. Ekonomin
 
@@ -1028,7 +1120,9 @@ den öppna vildmarken.
 ### 10.1 Lokaler i megastaden
 
 Spelare kan köpa eller leasa fysiska lokaler: en vapensmedja i industridistriktet, en klinik, ett lagerhus i
-hamnen eller en cantina längs en livlig gata. Lokalen har fysiska montrar och NPC-expediter så att den är öppen
+hamnen eller en cantina längs en livlig gata. I megastaden byggs inget nytt: lokalerna är färdiga, räknas
+mot samma tomträtter som strukturer i vildmarken (avsnitt 10.3) och har alltid ström ur stadens nät. Stora
+fabriker får bara plats i industridistriktet, till högt pris, eller ute i en spelarstad. Lokalen har fysiska montrar och NPC-expediter så att den är öppen
 dygnet runt, betalar skatt till stadsdelen och drar nytta av förbipasserande spelar- och NPC-trafik.
 
 ### 10.2 Regional handel
@@ -1046,17 +1140,94 @@ till en spelarstads port bara om staden har en aktiv Meridian-charter, där ett 
 fryser stadsrådets banktillgångar och gör gillet fredlöst. För oregistrerade utposter sker NPC-leveranser
 endast till närmaste säkrade tullstation eller maglev-terminal.
 
-### 10.3 Bosättningar i vildmarken
+### 10.3 Strukturer och bosättningar
 
-Vid en naturskön fjord, på högslätten eller vid en rik malmådra kan spelare bygga i tre steg:
+#### En struktur är alltid samma fyra saker
 
-- **Depå** (en person): lager, laddstation, garage.
-- **By** (en liten grupp): verkstad, klinik, neural terminal.
-- **Stad** (ett gille): modulära kvarter med kraftverk, verkstäder, murar, landningsplattor, skyddade
-  skördarzoner och marknader.
+Från ett tält till ett kraftverk gäller samma regler:
 
-En välskött spelarstad lockar till sig NPC-handlare och blir en riktig punkt på kartan. Städer växer fram ur
-byar som lyckats.
+| | Vad det är |
+|---|---|
+| **Tomt** | Marken strukturen står på. Den arrenderas av den som har rätten till marken: Meridian i charterland, en småfraktion i dess område, en spelarstad i dess zon. På fri mark finns inget arrende och inget skydd. |
+| **Kraft** | Varje struktur drar ström. Den kommer ur kassetter som någon bär dit, eller ur ett elnät. |
+| **Signatur** | Varje struktur värmer, låter och sänder. Fler strukturer på samma plats syns längre och drar till sig mer (avsnitt 3.1 och 12.3). |
+| **Skötsel** | Delar och besök. Det som inte sköts stannar. Ingenting förstörs av att stå stilla. |
+
+**Tio tomträtter.** En spelare har tio tomträtter, knutna till den neurala registreringen. Ett hus tar en, en
+verkstad två, en fabrik tre, en skördare eller en odling en. Taket för skördare (avsnitt 5) gäller inom de tio.
+Ingen äger en by ensam.
+
+**Bygg fritt, utom där det är spärrat.** I vildmarken får man bygga överallt där marken bär och ingen annan har
+rätten: vid en fjord, på högslätten, vid en rik ådra. Spärrat är marken nära megastäder, leder, ruiner och
+utposter. I en by eller stad bestämmer stämman eller rådet var.
+
+#### Strukturerna
+
+| Slag | Strukturer | Vad de gör |
+|---|---|---|
+| **Bo** | Bostad, depå | Förråd, utrustningsskåp, garage, laddstation. En bostad räknas som ett hushåll. |
+| **Utvinna** | Skördare, odling, djurhållning, vattenverk | Ger material utan tillsyn så länge kraft och utrymme räcker. |
+| **Tillverka** | Verkstad, fabrik, laboratorium | Verkstaden är för hand: prototyper, reparation, forskning. Fabriken kör serier. Laboratoriet gör kemi, medicin och chip (avsnitt 7.7). |
+| **Sälja och tjäna** | Butik, cantina, klinik, neural terminal, landningsplatta | Öppna dygnet runt med NPC-expedit, som lokalerna i megastaden. |
+| **Bära** | Kraftverk, elnät, lager, silo, väg, relämast | Det de andra strukturerna behöver. |
+| **Skydda** | Mur, port, torn, sensormast | Hör till by och stad. |
+
+Inredning är tillverkade föremål som ställs fritt i huset. Möbler, montrar och skyltar är en egen marknad.
+
+#### Gården
+
+En gård är en bostad med odling eller djurhållning omkring sig. Den är skördarens motsvarighet för allt som
+växer, och bonden är ett yrke i nivå med prospektören.
+
+- **Det som odlas har egenskaper** på samma sätt som malm (avsnitt 8.6): fiberstyrka, oljehalt, renhet,
+  näringsvärde. De kommer ur jordmånen, årstiden och utsädet. Fiber blir underställ och kappor, olja blir
+  smörjmedel och bränsle, vävnad och örter blir medicin, mat blir det NPC-invånare och expeditioner förbrukar.
+- **Årstiderna styr.** Sådd och skörd har fönster (avsnitt 4.4). Ett växthus med kraft odlar året om men syns.
+- **Utsäde och avelsdjur förädlas.** Den som väljer ut det bästa ur varje skörd flyttar egenskaperna en bit per
+  årscykel. Ett bra utsäde är en handelsvara och ett skäl att stanna på samma mark.
+- **Gården går utan tillsyn** mellan sådd och skörd. Den behöver vatten, kraft och skydd mot det som äter grödan.
+- **Jorden tröttnar** om samma gröda odlas år efter år, som en ådra sinar. Växelbruk eller ny mark.
+
+#### Från gård till stad
+
+Ingen utnämner en by. En plats är det som faktiskt står på den.
+
+| Steg | Vad som finns | Vad det ger |
+|---|---|---|
+| **Gård eller depå** | En spelares tomter intill varandra | Kassetter, egen risk |
+| **By** | Minst fem hushåll, ett gemensamt elnät med kraftverk och en bystämma | Elnät i stället för kassetter, neural terminal, klinik, torg med butiker, NPC-inflyttning, en punkt på kartan |
+| **Stad** | Minst tjugofem hushåll, mur och kontrollkärna, och ett charter (Meridian) eller frihetsbrev (en fraktion) | Skyddszon med tvåfasskydd (avsnitt 10.4), tull, marknad, landningsfält, skyddade skördarzoner, NPC-leveranser till porten |
+
+Tre saker binder ihop stegen:
+
+- **Elnätet är skälet att bo nära varandra.** Ström ur ett gemensamt kraftverk kostar en bråkdel av kassetter
+  och behöver inga rundor. Nätet når en viss sträcka från kraftverket, och det som ligger inom den sträckan
+  är byn.
+- **Omlandet.** Gårdar och skördare utanför muren men inom nätets räckvidd är stadens omland. De betalar
+  arrende till staden, får dess patruller och står under dess skydd i fas 2. I fas 1 är de det angriparen
+  kommer åt. En stad utan omland har inget att leva av, och en gård utan stad har ingen som kommer.
+- **Signaturen växer med platsen.** En ensam gård syns knappt. En by syns på långt håll och drar till sig
+  småfraktioner, rovdjur och rånare i takt med sin storlek. Därför behöver byn mur och vakt, och därför bor
+  den som vill vara i fred ensam.
+
+**NPC:erna flyttar in.** När en by har klinik, mat och arbete flyttar persistenta NPC-invånare dit, och en
+välskött stad lockar NPC-handlare. Invånarna handlar i butikerna och äter det gårdarna odlar. De kan anställas
+mot lön för att fylla på material, tömma utlastning och sköta rundan, så att ägaren slipper besöken. Ingen
+struktur kräver arbetare för att gå. En by som inte kan föda och avlöna sina invånare tappar dem.
+
+**Styret.** En by har en bystämma där varje hushåll har en röst. En stad styrs av det gille som håller chartret,
+med ett råd. Stämman eller rådet bestämmer arrende, tull, vem som får bygga var och angreppsfönstret.
+
+#### När skötseln uteblir
+
+- **Obetalt arrende eller slut på kraft:** strukturen stannar. Innehållet ligger kvar och är låst.
+- **Efter en frist** packas strukturen ned till en container i närmaste depå, med allt innehåll. Ägaren löser
+  ut den mot en avgift och kan ställa upp den igen. Tomten blir ledig.
+- **Ingenting som en spelare äger förstörs av frånvaro** (avsnitt 3.4 och 3.6). Det som går förlorat är platsen.
+
+**Fri mark.** En fristående struktur på fri mark kan plundras på det som står i silor och utlastning, och
+driften kan stängas av en stund, som för skördare (avsnitt 5). Förråd, verkstadens verktyg och kärnan är
+skyddade medan ägaren är borta. Strukturen kan inte förstöras.
 
 **En stad har fyra inkomster**, och de är vad staden är värd:
 
@@ -1673,6 +1844,7 @@ ovan. De är inte prövade en gång till, utom dräktens dubbla mått och den en
 striden 39 sekunder i median och bakhållet ger ett försprång i stället för en död. Motvikterna i striden är regler för alla och prövade: värme som gradvis sänker
 träffbilden, och skärande skada där en liten del går förbi dräkten. Med dem vinner ingen uppsättning överallt.
 En blandad grupp slår tre lika när samverkan räknas med.
+Strukturerna (avsnitt 10.3) och hantverket (avsnitt 7.7) är inte prövade.
 
 | # | Antagande | Utslag | Prövning |
 |---|---|---|---|
