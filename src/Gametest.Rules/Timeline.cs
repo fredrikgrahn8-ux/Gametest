@@ -75,6 +75,13 @@ public sealed record Timeline(int Seed, IReadOnlyList<TimelineStep> Steps, IRead
 
     public Checkpoint? CheckpointAt(int frame) => Checkpoints.FirstOrDefault(c => c.Frame == frame);
 
+    /// <summary>The first action the timeline names that <paramref name="isKnown"/> rejects; null when all are known.</summary>
+    public string? FirstUnknownAction(Func<string, bool> isKnown)
+    {
+        ArgumentNullException.ThrowIfNull(isKnown);
+        return Steps.Select(s => s.Action).FirstOrDefault(a => !isKnown(a));
+    }
+
     private sealed record TimelineFile(int Seed, List<StepFile>? Timeline, List<CheckpointFile>? Checkpoints);
 
     private sealed record StepFile(int Frame, string? Action, bool Down);

@@ -2,7 +2,7 @@ namespace Gametest.Rules.Tests;
 
 public class TimelineTests
 {
-    private static string TwoCloseJson()
+    private static string RepoFile(params string[] parts)
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Gametest.slnx")))
@@ -11,7 +11,29 @@ public class TimelineTests
         }
 
         Assert.NotNull(dir);
-        return File.ReadAllText(Path.Combine(dir.FullName, "cluster", "presets", "two-close.json"));
+        return File.ReadAllText(Path.Combine([dir.FullName, .. parts]));
+    }
+
+    private static string TwoCloseJson() => RepoFile("cluster", "presets", "two-close.json");
+
+    /// <summary>The action names in the client's input map: the keys of project.godot's [input] section.</summary>
+    private static HashSet<string> ClientInputActions()
+    {
+        var actions = new HashSet<string>(StringComparer.Ordinal);
+        var inInput = false;
+        foreach (var line in RepoFile("client", "project.godot").Split('\n'))
+        {
+            if (line.StartsWith('['))
+            {
+                inInput = line.TrimEnd() == "[input]";
+            }
+            else if (inInput && line.IndexOf("={", StringComparison.Ordinal) is var at and > 0)
+            {
+                actions.Add(line[..at]);
+            }
+        }
+
+        return actions;
     }
 
     private const string Small =
@@ -82,5 +104,27 @@ public class TimelineTests
         var preset = Preset.Parse(TwoCloseJson());
         Assert.Equal("two-close", preset.Name);
         Assert.Equal(2, preset.Places.Count);
+    }
+
+    [Fact]
+    public void TheFirstUnknownActionIsNamed()
+    {
+        var timeline = Timeline.Parse(Small);
+        Assert.Equal("b", timeline.FirstUnknownAction(a => a == "a"));
+        Assert.Null(timeline.FirstUnknownAction(a => a is "a" or "b"));
+    }
+
+    [Fact]
+    public void TheClientInputMapHasTheGameActions()
+    {
+        var actions = ClientInputActions();
+        Assert.Equal(["hand_over", "move_back", "move_forward", "move_left", "move_right"], actions.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void EveryActionTwoCloseNamesIsInTheClientInputMap()
+    {
+        var actions = ClientInputActions();
+        Assert.Null(Timeline.Parse(TwoCloseJson()).FirstUnknownAction(actions.Contains));
     }
 }
