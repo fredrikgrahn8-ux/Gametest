@@ -1,9 +1,7 @@
-== A. Åtta spelstilar mot varandra, en mot en, tre avstånd, tre väder ==
-strider: 252, oavgjorda efter 240 s: 0
+== A. Åtta spelstilar mot varandra, en mot en, tre avstånd, tre väder (252 strider) ==
+oavgjorda efter 240 s: 0
 stridens längd: median 19 s, kortast 6 s, 10:e percentilen 11 s, 90:e 34 s, längst 50 s
 andel mellan 30 och 90 s: 17%
-
-vinster av 63 möjliga, och per läge (av 7):
                totalt 20m/kla 20m/dim 20m/sto 100m/kla 100m/dim 100m/sto 300m/kla 300m/dim 300m/sto
 Anfallare          53       7       7       7       7       7       7       2       2       7
 Bålverk            49       5       4       4       6       6       6       7       6       5
@@ -13,7 +11,6 @@ Prickskytt         27       0       0       1       2       3       2       6   
 Skugga             19       4       5       5       0       1       3       0       0       1
 Pansarjägare       18       1       1       0       3       3       0       5       4       1
 Sjukvårdare        17       2       2       2       2       0       2       3       3       1
-
 bäst per läge:
    20 m, klart : Anfallare (7/7)
    20 m, dimma : Anfallare (7/7)
@@ -24,7 +21,6 @@ bäst per läge:
   300 m, klart : Bålverk (7/7)
   300 m, dimma : Prickskytt (7/7)
   300 m, storm : Anfallare (7/7)
-
 vapen som aldrig avfyrades: Bålverk: kraftverktyg, Pansarjägare: robot, Prospektör: kraftverktyg, Skugga: klinga
 
 == B. Hjälmen och bakhållet: prickskytt i bakhåll mot ett mål i det öppna, klart väder ==
@@ -72,5 +68,102 @@ vapen som aldrig avfyrades: Bålverk: kraftverktyg, Pansarjägare: robot, Prospe
   kpist med skada 16 i stället för 20.0                      : Anfallare 52
   hagel med skada 20 i stället för 26.0                      : Anfallare 53
   korta vapen sänkta och Anfallare utan Nödlagning : Bålverk 52, Anfallare 44, Störare 38, Prospektör 33, Prickskytt 31, Skugga 19, Pansarjägare 18, Sjukvårdare 17
+
+
+######## OMKÖRNING MED DE NIO BESLUTEN ########
+
+== G1. Samma 252 strider med alla beslut ==
+oavgjorda efter 240 s: 0
+stridens längd: median 23 s, kortast 5 s, 10:e percentilen 10 s, 90:e 41 s, längst 63 s
+andel mellan 30 och 90 s: 27%
+               totalt 20m/kla 20m/dim 20m/sto 100m/kla 100m/dim 100m/sto 300m/kla 300m/dim 300m/sto
+Bålverk            46       4       4       4       7       6       5       6       6       4
+Anfallare          41       7       6       6       4       5       5       2       2       4
+Prickskytt         37       0       1       3       3       5       4       7       7       7
+Störare            34       6       6       5       3       3       3       1       1       6
+Prospektör         31       3       3       3       4       3       4       4       5       2
+Pansarjägare       24       1       1       0       5       4       2       5       4       2
+Sjukvårdare        20       2       2       2       2       0       3       3       3       3
+Skugga             19       5       5       5       0       2       2       0       0       0
+bäst per läge:
+   20 m, klart : Anfallare (7/7)
+   20 m, dimma : Anfallare, Störare (6/7)
+   20 m, storm : Anfallare (6/7)
+  100 m, klart : Bålverk (7/7)
+  100 m, dimma : Bålverk (6/7)
+  100 m, storm : Anfallare, Bålverk (5/7)
+  300 m, klart : Prickskytt (7/7)
+  300 m, dimma : Prickskytt (7/7)
+  300 m, storm : Prickskytt (7/7)
+vapen som aldrig avfyrades: Bålverk: kraftverktyg, Pansarjägare: robot, Prospektör: kraftverktyg, Skugga: klinga
+
+== G2. Ett beslut i taget, och alla utom ett (flest vinster av 63, median, andel 30-90 s) ==
+  inga beslut            1: Anfallare    53  2: Bålverk      49  sist: Sjukvårdare  17  median  19 s  30-90 s:  17%  oavgjorda 0
+  alla beslut            1: Bålverk      46  2: Anfallare    41  sist: Skugga       19  median  23 s  30-90 s:  27%  oavgjorda 0
+  bara avstand           1: Bålverk      50  2: Anfallare    43  sist: Skugga       15  median  20 s  30-90 s:  19%  oavgjorda 0
+  bara oppen             1: Anfallare    52  2: Bålverk      48  sist: Pansarjägare 17  median  18 s  30-90 s:  15%  oavgjorda 0
+  bara salva             1: Anfallare    53  2: Bålverk      48  sist: Pansarjägare 17  median  19 s  30-90 s:  14%  oavgjorda 0
+  bara stopp             1: Anfallare    53  2: Bålverk      49  sist: Sjukvårdare  17  median  19 s  30-90 s:  17%  oavgjorda 0
+  bara tak               1: Anfallare    53  2: Bålverk      49  sist: Pansarjägare 17  median  19 s  30-90 s:  17%  oavgjorda 0
+  bara talig             1: Anfallare    53  2: Bålverk      50  sist: Skugga       17  median  23 s  30-90 s:  27%  oavgjorda 0
+  bara tapp              1: Anfallare    52  2: Bålverk      45  sist: Pansarjägare 17  median  20 s  30-90 s:  19%  oavgjorda 0
+  alla utom avstand      1: Anfallare    51  2: Bålverk      45  sist: Pansarjägare 16  median  21 s  30-90 s:  24%  oavgjorda 0
+  alla utom oppen        1: Bålverk      46  2: Anfallare    42  sist: Skugga       17  median  24 s  30-90 s:  30%  oavgjorda 0
+  alla utom salva        1: Bålverk      46  2: Anfallare    42  sist: Skugga       17  median  24 s  30-90 s:  30%  oavgjorda 0
+  alla utom stopp        1: Bålverk      46  2: Anfallare    41  sist: Skugga       19  median  23 s  30-90 s:  27%  oavgjorda 0
+  alla utom tak          1: Bålverk      46  2: Anfallare    41  sist: Skugga       17  median  23 s  30-90 s:  25%  oavgjorda 0
+  alla utom talig        1: Prickskytt   46  2: Bålverk      43  sist: Sjukvårdare  16  median  19 s  30-90 s:  16%  oavgjorda 0
+  alla utom tapp         1: Bålverk      49  2: Anfallare    42  sist: Sjukvårdare  17  median  23 s  30-90 s:  23%  oavgjorda 0
+
+== G3. Trångt: striden börjar på 3 m (tunnel, ruin, ombord), med alla beslut ==
+  vinster av 21: Anfallare 21, Störare 17, Prospektör 14, Bålverk 13, Skugga 9, Sjukvårdare 6, Prickskytt 4, Pansarjägare 0
+  vapen som användes: hagel, karbin, klinga, kpist, kraftverktyg, kulspruta, pilgevar, pistol, precision, puls
+  median 12 s
+
+== G4. Hjälmen, graderad varning: prickskytt i bakhåll mot mål i det öppna, klart väder, 300 m ==
+  lätt  enkel : lås på 14.2 s, varning  0.8 s före skottet, skada första tre sekunderna  149 (134% av allt)
+  lätt  sensor: lås på  9.4 s, varning  6.1 s före skottet, skada första tre sekunderna   62 (55% av allt)
+  medel enkel : lås på  8.5 s, varning  0.5 s före skottet, skada första tre sekunderna  156 (98% av allt)
+  medel sensor: lås på  6.5 s, varning  4.2 s före skottet, skada första tre sekunderna   62 (39% av allt)
+  tung  enkel : lås på  5.7 s, varning  0.3 s före skottet, skada första tre sekunderna  160 (68% av allt)
+  tung  sensor: lås på  4.7 s, varning  3.1 s före skottet, skada första tre sekunderna   62 (26% av allt)
+
+== G5. Klungan med de ändrade reglerna: 30 i klunga mot färre i grupper om fem ==
+  utan regler                              mot 24: klungan 9 kvar, 130 s | mot 20: klungan 13 kvar, 106 s | mot 15: klungan 18 kvar, 78 s
+  klungan syns                             mot 24: de spridda 11 kvar, 82 s | mot 20: de spridda 6 kvar, 88 s | mot 15: klungan 5 kvar, 84 s
+  syns + ytvapen (svagare)                 mot 24: de spridda 15 kvar, 33 s | mot 20: de spridda 10 kvar, 40 s | mot 15: klungan 4 kvar, 51 s
+  syns + ytvapen + klungan delar ett lås   mot 24: de spridda 19 kvar, 18 s | mot 20: de spridda 14 kvar, 23 s | mot 15: de spridda 5 kvar, 43 s
+
+== G6. Hälften bättre utrustning, med alla beslut ==
+  standard mot standard                             : jämnt, båda går ner efter 28 s
+  veteran +50 % vapen                               : veteranen vinner efter 20 s med 33% kvar
+  veteran +50 % vapen och dräkt                     : veteranen vinner efter 20 s med 50% kvar
+  veteran +50 % vapen och dräkt mot två nybörjare   : nybörjarna vinner efter 20 s med 50% kvar
+  veteran +50 % vapen och dräkt mot tre nybörjare   : nybörjarna vinner efter 14 s med 78% kvar
+
+== G7. Känslighet med alla beslut ==
+  låsfart x0.5, skada x1: median 28 s, 30-90 s: 42%, flest vinster Prickskytt (42), minst Pansarjägare (18)
+  låsfart x2, skada x1: median 19 s, 30-90 s: 18%, flest vinster Bålverk (51), minst Skugga (17)
+  låsfart x1, skada x0.5: median 38 s, 30-90 s: 64%, flest vinster Bålverk (46), minst Sjukvårdare (17)
+  låsfart x1, skada x2: median 14 s, 30-90 s: 9%, flest vinster Prickskytt (43), minst Sjukvårdare (20)
+
+== G8. Tre mot tre med alla beslut, 100 m, klart: blandad grupp mot tre av samma ==
+  blandad mot tre Prickskytt   : blandad vinner, 34 s, 18% kvar
+  blandad mot tre Anfallare    : blandad vinner, 19 s, 100% kvar
+  blandad mot tre Bålverk      : tre Bålverk vinner, 34 s, 51% kvar
+  blandad mot tre Skugga       : blandad vinner, 16 s, 100% kvar
+  blandad mot tre Störare      : blandad vinner, 12 s, 96% kvar
+  blandad mot tre Sjukvårdare  : blandad vinner, 30 s, 61% kvar
+  blandad mot tre Pansarjägare : blandad vinner, 33 s, 31% kvar
+  blandad mot tre Prospektör   : blandad vinner, 38 s, 45% kvar
+
+== G9. Varför vinner Bålverket nu? En sak ändras i taget, alla beslut (vinster av 63) ==
+  grund                          : Bålverk 46, Anfallare 41, Prickskytt 37, Störare 34
+  Bålverk med karbin             : Bålverk 43, Anfallare 42, Prickskytt 37, Störare 35
+  Bålverk i medeldräkt           : Bålverk 44, Anfallare 41, Prickskytt 38, Störare 35
+  Bålverk utan chip              : Bålverk 43, Anfallare 42, Prickskytt 38, Störare 35
+  kulspruta med skada 20         : Bålverk 44, Anfallare 42, Prickskytt 37, Störare 35
+  kulspruta med skada 18         : Bålverk 44, Anfallare 42, Prickskytt 37, Störare 35
+  kulspruta bäst först från 100 m: Anfallare 42, Prickskytt 39, Prospektör 36, Störare 35
 
 klar

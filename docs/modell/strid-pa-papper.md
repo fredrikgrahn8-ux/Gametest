@@ -271,8 +271,8 @@ avsett. Det står inte heller hur många noder en belägring har eller hur läng
 
 ## Beslut
 
-Ägaren har tagit ställning till alla nio. Besluten är införda i konceptet, men modellen är inte körd om med
-dem.
+Ägaren har tagit ställning till alla nio. Besluten är införda i konceptet, och modellen är körd om med dem
+(se *Omkörning med besluten* nedan).
 
 | # | Beslut | Var i konceptet |
 |---|---|---|
@@ -289,6 +289,137 @@ dem.
 Beslut 7 avviker från rekommendationen (delar som slås ut en i taget). Det betyder att ett överfall inte kan
 välja att stoppa drivningen eller öppna lastluckan. Strid 2 ovan är skriven med det antagandet och stämmer
 inte längre i steg 3 och 4.
+
+## Omkörning med besluten
+
+Modellen är körd om med de beslut som går att räkna på: tåligare dräkt i skydd, låsets tak, första salvan,
+tappat lås vid träff, stopp för *Rusning*, kostnad för öppen mark och att varje vapen äger sitt avstånd.
+Varje beslut går att slå av och på för sig. Talen bakom besluten är fortfarande mina antaganden. Utdata
+finns under rubriken "OMKÖRNING" i [`utdata-strid.txt`](utdata-strid.txt).
+
+### Svaren efter omkörningen
+
+| Punkt | Före | Efter |
+|---|---|---|
+| 15. Sensorlåset bär striden | Delvis | **Delvis.** Bakhållet och hjälmen fungerar nu, men för hårt. Fyra av sju beslut märks knappt i en öppen strid. |
+| 16. Utrustningen ger val, inte en stege | Nej | **I huvudsak ja.** Ingen uppsättning vinner överallt. Varje avstånd har sin vinnare, och vem som är bäst totalt beror på talen. Stridens längd når fortfarande inte målet. |
+
+### Fynd 8. Varje avstånd har nu sin vinnare
+
+| Spelstil | Vinster före | Vinster efter | Bäst på |
+|---|---|---|---|
+| Bålverk | 49 | 46 | 100 m |
+| Anfallare | 53 | 41 | 20 m |
+| Prickskytt | 27 | 37 | 300 m, i alla väder |
+| Störare | 36 | 34 | – |
+| Prospektör i fält | 33 | 31 | – |
+| Pansarjägare | 18 | 24 | – |
+| Sjukvårdare | 17 | 20 | – |
+| Skugga | 19 | 19 | – |
+
+Spridningen har gått från 53–17 till 46–19, och de tre främsta har var sitt avstånd. I känslighetsprövningen
+byter förstaplatsen ägare mellan Bålverk och Prickskytt när talen ändras. Det betyder att balansen nu är en
+fråga om tal och inte om reglernas form, vilket är vad punkt 16 kräver.
+
+Farhågan att Prickskytten skulle ta över besannades inte. Hen vinner allt på 300 m och nästan inget på 20 m.
+
+### Fynd 9. Två beslut gör arbetet, fyra märks knappt
+
+Del G2 slår på ett beslut i taget och tar bort ett i taget:
+
+- **Varje vapen äger sitt avstånd** är det som bryter Anfallarens övertag. Utan det beslutet har Anfallaren
+  51 vinster, med det 41.
+- **Tåligare dräkt i skydd** förlänger striden och avgör vem som är främst. Utan det går Prickskytten upp
+  till 46.
+- **Tappat lås vid träff** har en liten verkan (Bålverket 49 utan, 46 med).
+- **Låsets tak, första salvan, öppen mark och stoppet för Rusning** ändrar som mest en eller två vinster.
+
+De fyra sista handlar om bakhåll, smygande och förflyttning under eld. Modellen börjar varje strid med att
+båda vet om varandra och låser samtidigt, så den kan inte visa deras värde. Stoppet för *Rusning* verkar
+inte alls, eftersom rusningen sker i stridens första sekund, innan någon har ett lås att hålla ned med.
+
+**Förslag:** *Rusning* ska inte gå att använda förrän striden har pågått några sekunder, eller så ska
+nedhållande eld gå att lägga utan lås.
+
+### Fynd 10. Striden är fortfarande för kort
+
+Medianen har gått från 19 till 23 sekunder, och 27 % av striderna hamnar inom 30–90 sekunder. Två lika
+spelare i medeldräkt som båda står i skydd på 100 m går ner efter 28 sekunder.
+
+Beslutet att en medeldräkt tål 25–30 sekunder i skydd ger alltså strider på 25–30 sekunder som längst. För
+att nå 30–90 sekunder behöver dräkten tåla ungefär det dubbla, 50–60 sekunder i skydd. Med halverad skada
+blir medianen 38 sekunder och 64 % hamnar inom målet.
+
+**Förslag:** Ändra måttet till 50–60 sekunder i skydd och omkring 20 i det öppna, eller sänk målet till
+20–60 sekunder.
+
+### Fynd 11. Bakhållet dödar nu på en salva
+
+Med graderad varning och 50 % extra på första salvan, prickskytt på 300 m mot ett mål i det öppna:
+
+| Mål | Enkel hjälm | Sensorhjälm |
+|---|---|---|
+| Lätt dräkt | Varning 0,8 s före skottet. 134 % av allt på tre sekunder. | Varning 6 s före. 55 %. |
+| Medeldräkt | Varning 0,5 s före. 98 %. | Varning 4 s före. 39 %. |
+| Tung dräkt | Varning 0,3 s före. 68 %. | Varning 3 s före. 26 %. |
+
+- En varning vid 80 % lås kommer mindre än en sekund före skottet. Det är i praktiken ingen varning.
+- Första salvans bonus läggs ovanpå precisionsgevärets första skott. Den som bär enkel hjälm och medeldräkt
+  går ner på tre sekunder utan att ha kunnat göra något.
+- Sensorhjälmen är inte längre gratis: bäraren låses två till fem sekunder fortare och tar ändå 26–55 %.
+
+**Förslag:** Låt den enkla hjälmen varna vid omkring 50 %, och låt första salvans bonus inte gälla
+förmågor som redan har ett starkt första skott.
+
+### Fynd 12. Bålverket är starkast, men inte av ett enda skäl
+
+Tre Bålverk slår en blandad grupp (Prickskytt, Bålverk, Sjukvårdare) på 100 m. Del G9 ändrar en sak i taget:
+med karbin, i medeldräkt, utan chip eller med svagare kulspruta har Bålverket fortfarande 43–44 vinster. Det
+enda som tar ned det är att kulsprutan blir bra först från 100 m.
+
+Det tunga byggets nackdelar (långsamt, hörs, drar celler, dyrt) kostar inget i en strid som redan har börjat.
+I modellen kan ingen heller flankera. Det här är alltså delvis en gräns i modellen.
+
+**Förslag:** Ge kulsprutan en uppställningstid, så att den måste stå i stöd några sekunder innan den ger
+full verkan och förlorar den när bäraren flyttar sig.
+
+### Fynd 13. Närstrid fungerar i trånga lägen, men hagelgeväret är bättre
+
+När striden börjar på 3 m används både klinga och kraftverktyg. Anfallaren vinner ändå 21 av 21 med
+hagelgeväret, och Skuggan med klinga vinner 9. Beslutet om närstridens plats ger alltså vapnen en
+användning, men inte ett övertag.
+
+**Förslag:** *Tyst nedläggning* mot ett mål som inte har upptäckt dig ska slå ut direkt. Det är närstridens
+enda egna värde, och det ligger före striden, där modellen inte räknar.
+
+### Fynd 14. Reglerna mot klungan håller nu
+
+| Regler | Mot 24 | Mot 20 | Mot 15 |
+|---|---|---|---|
+| Inga | Klungan, 9 kvar | Klungan, 13 kvar | Klungan, 18 kvar |
+| Klungan syns | De spridda, 11 kvar | De spridda, 6 kvar | Klungan, 5 kvar |
+| Syns och svagare ytvapen | De spridda, 15 kvar | De spridda, 10 kvar | Klungan, 4 kvar |
+| Dessutom: klungan delar ett lås på alla | De spridda, 19 kvar | De spridda, 14 kvar | De spridda, 5 kvar |
+
+Med ytvapen på en tredjedel av den tidigare styrkan varar slaget 33–51 sekunder i stället för 10–20. Regeln
+om delat lås drabbar nu bara den som delar ett lås på trettio. En klok ledare delar upp sig i grupper om fem,
+och det är precis vad regeln ska åstadkomma.
+
+### Fynd 15. Hälften bättre utrustning ger samma bild
+
+En veteran med 50 % bättre vapen och dräkt slår en nybörjare med hälften kvar och förlorar mot två. Besluten
+ändrade inte förhållandet, bara stridens längd.
+
+### Vad som återstår efter omkörningen
+
+| # | Fråga | Från |
+|---|---|---|
+| 1 | Dräktens mått: 50–60 sekunder i skydd, eller ett lägre mål för stridens längd | Fynd 10 |
+| 2 | Den enkla hjälmens varning är för sen, och första salvan staplas på första skottet | Fynd 11 |
+| 3 | *Rusning* i stridens första sekund går inte att stoppa | Fynd 9 |
+| 4 | Kulsprutan behöver en nackdel som märks i striden | Fynd 12 |
+| 5 | *Tyst nedläggning* behöver slå ut direkt för att närstrid ska ha ett eget värde | Fynd 13 |
+| 6 | Bakhåll, flank och smygande är inte prövade i räkning, bara i de skrivna striderna | Fynd 9 |
 
 ## Antaganden
 

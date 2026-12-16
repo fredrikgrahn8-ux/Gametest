@@ -15,6 +15,14 @@ KLASS = {"lätt": dict(drakt=50, fart=6.0, sig=0.6), "medel": dict(drakt=90, far
          "tung": dict(drakt=150, fart=3.5, sig=1.5)}
 KROPP = 50
 LASFART = 0.20            # lås per sekund mot signatur 1 inom 150 m i klart väder
+# De nio besluten efter första prövningen, som går att slå av och på ett i taget:
+#  talig   dräkten tål mer och skydd skyddar mer (medel: ca 27 s i skydd, 10 s i det öppna mot en karbin)
+#  tak     signaturen sätter låsets tak          salva  skott mot den som inte låst tillbaka gör 50 % mer
+#  tapp    den som träffas tappar lås            stopp  nedhållande eld (karbin, kulspruta) stoppar Rusning
+#  oppen   öppen mark under fullt lås kostar     avstand  korta vapen gör inget utanför sitt avstånd
+ALLA = {"talig", "tak", "salva", "tapp", "stopp", "oppen", "avstand"}
+REGLER = set()
+KORTA = {"pistol", "kpist", "hagel", "puls", "pilgevar"}
 # vapen: skada/s, bästa avstånd lo-hi, längsta, signatur vid skott, särart
 VAPEN = {
  "klinga":     dict(dps=32, lo=0, hi=3, mx=3, sig=0.1, utanlas=True),
@@ -45,7 +53,7 @@ class F:
     def __init__(s, namn, stil, bonus_dps=1.0, bonus_drakt=1.0):
         k = KLASS[stil["klass"]]
         s.namn, s.stil, s.k = namn, stil, k
-        s.drakt = s.drakt0 = k["drakt"] * bonus_drakt
+        s.drakt = s.drakt0 = k["drakt"] * bonus_drakt * (1.22 if "talig" in REGLER else 1)
         s.kropp = KROPP + (25 if "adrenal" in stil["chip"] else 0)
         s.bonus = bonus_dps
         s.las, s.spik, s.cd = 0.0, 0.0, {}
@@ -72,8 +80,14 @@ def dps_mot(a, b, d):
         elif "troskel" in w: tr = 1.0 if a.las >= w["troskel"] else 0.0
         else: tr = max(a.las, w.get("golv", 0.0))
         v = w["dps"] * rf(w, d) * tr * a.bonus
+        if "avstand" in REGLER:
+            if n in KORTA and d > w["hi"]: v = 0.0
+            if n == "precision" and d >= w["lo"]: v *= 1.22
+        if "salva" in REGLER and b.las < 0.2: v *= 1.5
+        if "oppen" in REGLER and b.ror and a.las >= 0.9: v *= 1.3
         if a.ror and not w.get("rorlig"): v *= 0.5 if w.get("stod") else 0.7
-        if not b.ror and b.oppen <= 0 and not w.get("genomskydd"): v *= 0.5      # målet står i skydd
+        if not b.ror and b.oppen <= 0 and not w.get("genomskydd"):               # målet står i skydd
+            v *= 0.37 if "talig" in REGLER else 0.5
         if "svagpunkt" in a.stil["chip"] and b.stil["klass"] == "tung": v *= 1.15
         if v > bast: bast, vb = v, n
     return bast, vb
@@ -89,14 +103,20 @@ def strid(A, B, d, vader, tmax=240):
         if not a_l or not b_l: break
         # rörelse: varje sida vill till sitt huvudvapens bästa avstånd, och inom låsbart avstånd
         vill = []
-        for S in (a_l, b_l):
+        for S, T in ((a_l, b_l), (b_l, a_l)):
             f = S[0]; w = VAPEN[f.stil["vapen"][0]]
             hi = min(w["hi"], tak * 0.9); lo = min(w["lo"], hi)
             r = -1 if d > hi else (1 if d < lo else 0)          # -1 närma sig, +1 backa
+            if d <= 3 and any(VAPEN[n].get("utanlas") for n in f.stil["vapen"]): r = 0   # närstridsvapen: stanna
             fart = f.k["fart"] * (1.5 if f.rus > 0 else 1) * (0.6 if f.sovd > 0 else 1) * (0.7 if r > 0 else 1)
             vill.append((r, fart))
             for g in S: g.ror = r != 0
-            if r < 0 and f.redo("rusning", t): f.rus, f.cd["rusning"] = 4.0, t + 20
+            if r < 0 and f.redo("rusning", t):
+                f.cd["rusning"] = t + 20
+                vakt = [g for g in T if {"karbin", "kulspruta"} & set(g.stil["vapen"]) and g.las > 0.3
+                        and g.cd.get("tack", -1) <= t and d <= 450] if "stopp" in REGLER else []
+                if vakt: vakt[0].cd["tack"] = t + 20
+                else: f.rus = 4.0
         d = max(0.0, d + sum(r * v for r, v in vill) * DT)
         for S, T in ((a_l, b_l), (b_l, a_l)):
             for f in S:
@@ -115,7 +135,11 @@ def strid(A, B, d, vader, tmax=240):
                     if vn and "nedhall" in VAPEN[vn] and g.las > 0.3: fart *= VAPEN[vn]["nedhall"]
                 if f.sovd > 0: fart *= 0.7
                 if m.rus > 0 or m.slack > 0: fart = 0.0
-                f.las = min(1.0, f.las + fart * DT)
+                tak_las = 1.0
+                if "tak" in REGLER:
+                    tak_las = min(1.0, 0.5 + 0.5 * m.sig() * min(1.0, 150 / max(d, 1))
+                                  + (0.25 if "precision" in f.stil["vapen"] else 0))
+                f.las = min(tak_las, f.las + fart * DT)
                 if fart == 0 and d > tak and f.redo("puls", t):
                     f.cd["pulsaktiv"], f.cd["puls"], f.spik = t + 5, t + 30, f.spik + 1.0
                 if "mark" in f.stil["chip"] and f.las > 0.3 and f.redo("mark", t):
@@ -149,6 +173,7 @@ def strid(A, B, d, vader, tmax=240):
                 skador.append((m, x))
         for m, x in skador:
             tar = min(m.drakt, x); m.drakt -= tar; m.kropp -= (x - tar)
+            if "tapp" in REGLER: m.las = max(0.0, m.las - 0.006 * x)
             if m.drakt < 0.3 * m.drakt0 and m.redo("nodlag", t):
                 m.drakt += 40; m.cd["nodlag"] = t + 90
         for f in A + B:
@@ -159,35 +184,44 @@ def strid(A, B, d, vader, tmax=240):
     if al and bl: return (None, t, 0, anv)
     return ("A", t, ka, anv) if al else ("B", t, kb, anv)
 
-def del_a():
-    print("== A. Åtta spelstilar mot varandra, en mot en, tre avstånd, tre väder ==")
-    namn = list(STILAR); avst = [20, 100, 300]
-    vinst = {n: 0 for n in namn}; per = {(n, d, v): 0 for n in namn for d in avst for v in VADER}
-    tider, anvanda, oavgj, n_strid = [], set(), 0, 0
+def rutnat(avst=(20, 100, 300), stilar=None):
+    stilar = stilar or STILAR
+    namn = list(stilar); vinst = {n: 0 for n in namn}; per = {(n, d, v): 0 for n in namn for d in avst for v in VADER}
+    tider, anvanda, oavgj = [], set(), 0
     for a, b in itertools.combinations(namn, 2):
         for d in avst:
             for v in VADER:
-                w, t, kvar, anv = strid([F(a, STILAR[a])], [F(b, STILAR[b])], d, v)
-                n_strid += 1; anvanda |= anv
+                w, s, kvar, anv = strid([F(a, stilar[a])], [F(b, stilar[b])], d, v)
+                anvanda |= anv
                 if w is None: oavgj += 1; continue
                 vn = a if w == "A" else b
-                vinst[vn] += 1; per[(vn, d, v)] += 1; tider.append(t)
+                vinst[vn] += 1; per[(vn, d, v)] += 1; tider.append(s)
     tider.sort()
-    print(f"strider: {n_strid}, oavgjorda efter 240 s: {oavgj}")
-    print(f"stridens längd: median {tider[len(tider)//2]:.0f} s, kortast {tider[0]:.0f} s, "
+    return dict(vinst=vinst, per=per, tider=tider, anv=anvanda, oavgj=oavgj)
+
+def med(x): return x[len(x) // 2] if x else float("nan")
+def andel(x): return sum(30 <= s <= 90 for s in x) / len(x) if x else 0
+
+def skriv_rutnat(r, avst=(20, 100, 300)):
+    namn = list(STILAR); tider = r["tider"]
+    print(f"oavgjorda efter 240 s: {r['oavgj']}")
+    print(f"stridens längd: median {med(tider):.0f} s, kortast {tider[0]:.0f} s, "
           f"10:e percentilen {tider[len(tider)//10]:.0f} s, 90:e {tider[len(tider)*9//10]:.0f} s, längst {tider[-1]:.0f} s")
-    print(f"andel mellan 30 och 90 s: {sum(30 <= x <= 90 for x in tider)/len(tider):.0%}")
-    print("\nvinster av 63 möjliga, och per läge (av 7):")
+    print(f"andel mellan 30 och 90 s: {andel(tider):.0%}")
     print(f"{'':14}{'totalt':>7} " + " ".join(f"{d}m/{v[:3]}" for d in avst for v in VADER))
-    for n in sorted(namn, key=lambda x: -vinst[x]):
-        print(f"{n:14}{vinst[n]:>7} " + " ".join(f"{per[(n, d, v)]:>7}" for d in avst for v in VADER))
-    print("\nbäst per läge:")
+    for n in sorted(namn, key=lambda x: -r["vinst"][x]):
+        print(f"{n:14}{r['vinst'][n]:>7} " + " ".join(f"{r['per'][(n, d, v)]:>7}" for d in avst for v in VADER))
+    print("bäst per läge:")
     for d in avst:
         for v in VADER:
-            m = max(per[(n, d, v)] for n in namn)
-            print(f"  {d:>3} m, {v:6}: " + ", ".join(n for n in namn if per[(n, d, v)] == m) + f" ({m}/7)")
+            m = max(r["per"][(n, d, v)] for n in namn)
+            print(f"  {d:>3} m, {v:6}: " + ", ".join(n for n in namn if r["per"][(n, d, v)] == m) + f" ({m}/7)")
     alla = {(n, w) for n in namn for w in STILAR[n]["vapen"]}
-    print("\nvapen som aldrig avfyrades:", ", ".join(f"{n}: {w}" for n, w in sorted(alla - anvanda)) or "inga")
+    print("vapen som aldrig avfyrades:", ", ".join(f"{n}: {w}" for n, w in sorted(alla - r["anv"])) or "inga")
+
+def del_a():
+    print("== A. Åtta spelstilar mot varandra, en mot en, tre avstånd, tre väder (252 strider) ==")
+    skriv_rutnat(rutnat())
 
 def del_b():
     print("\n== B. Hjälmen och bakhållet: prickskytt i bakhåll mot ett mål i det öppna, klart väder ==")
@@ -213,6 +247,10 @@ def klunga(nA, nB, regler):
         if "delat" in regler: kA, qA, kB, qB = 5, 0.7, 5, 0.7     # fem i taget, sämre kvalitet
         if "yta" in regler:                                       # var tionde har granatkastare
             yta_pa_A = 0.1 * b * 20 * min(a, 8); yta_pa_B = 0.1 * a * 20 * min(b, 2)
+        if "yta2" in regler:                                      # lång omladdning: en tredjedel av skadan
+            yta_pa_A = 0.1 * b * 6.5 * min(a, 8); yta_pa_B = 0.1 * a * 6.5 * min(b, 2)
+        if "delat2" in regler:                                    # klungan delar ett lås på alla, de spridda fem och fem
+            kA, qA = a, max(0.3, 1 - 0.04 * max(0, a - 5)); kB, qB = 5, 1.0
         def eld(n, k, q, tau):
             k = max(min(k, n), 1); ttk = hp / (k * dps * q)
             return n * dps * q * ttk / (ttk + tau)                # tid som går åt till nya lås
@@ -234,6 +272,9 @@ def del_c():
 
 def del_d():
     print("\n== D. Hälften bättre utrustning: lika uppsättning (medel, karbin) på 100 m i klart väder ==")
+    del_d_kor()
+
+def del_d_kor():
     S = STILAR["Sjukvårdare"]
     fall = [("standard mot standard", 1, 1, 1), ("veteran +50 % vapen", 1.5, 1, 1),
             ("veteran +50 % vapen och dräkt", 1.5, 1.5, 1), ("veteran +50 % vapen och dräkt mot två nybörjare", 1.5, 1.5, 2),
@@ -246,6 +287,9 @@ def del_d():
 
 def del_e():
     print("\n== E. Känslighet: stridens längd och vinnare när låsfart och skada ändras ==")
+    del_e_kor()
+
+def del_e_kor():
     global LASFART
     grund = LASFART
     for lf, sk in ((0.5, 1), (2, 1), (1, 0.5), (1, 2)):
@@ -297,6 +341,79 @@ def del_f():
     print(f"  korta vapen sänkta och Anfallare utan Nödlagning : " + ", ".join(f"{n} {x}" for n, x in sorted(v.items(), key=lambda p: -p[1])))
     VAPEN["kpist"]["dps"], VAPEN["hagel"]["dps"] = gk, gh
 
+def del_g():
+    global REGLER
+    print("\n\n######## OMKÖRNING MED DE NIO BESLUTEN ########")
+    REGLER = set(ALLA)
+    print("\n== G1. Samma 252 strider med alla beslut ==")
+    skriv_rutnat(rutnat())
+    print("\n== G2. Ett beslut i taget, och alla utom ett (flest vinster av 63, median, andel 30-90 s) ==")
+    def rad(txt, regler):
+        global REGLER
+        REGLER = set(regler); r = rutnat(); v = r["vinst"]; o = sorted(v, key=lambda x: -v[x])
+        print(f"  {txt:22} 1: {o[0]:12} {v[o[0]]:>2}  2: {o[1]:12} {v[o[1]]:>2}  sist: {o[-1]:12} {v[o[-1]]:>2}  "
+              f"median {med(r['tider']):>3.0f} s  30-90 s: {andel(r['tider']):>4.0%}  oavgjorda {r['oavgj']}")
+    rad("inga beslut", set()); rad("alla beslut", ALLA)
+    for x in sorted(ALLA): rad(f"bara {x}", {x})
+    for x in sorted(ALLA): rad(f"alla utom {x}", ALLA - {x})
+    REGLER = set(ALLA)
+    print("\n== G3. Trångt: striden börjar på 3 m (tunnel, ruin, ombord), med alla beslut ==")
+    r = rutnat(avst=(3,)); v = r["vinst"]
+    print("  vinster av 21: " + ", ".join(f"{n} {v[n]}" for n in sorted(v, key=lambda x: -v[x])))
+    print("  vapen som användes: " + ", ".join(sorted({w for _, w in r["anv"]})))
+    print(f"  median {med(r['tider']):.0f} s")
+    print("\n== G4. Hjälmen, graderad varning: prickskytt i bakhåll mot mål i det öppna, klart väder, 300 m ==")
+    for klass in ("lätt", "medel", "tung"):
+        k = KLASS[klass]; allt = k["drakt"] * 1.22 + KROPP
+        for hj, varn, sigplus in (("enkel", 0.80, 0.0), ("sensor", 0.30, 0.3)):
+            sig = k["sig"] + sigplus
+            tak_las = min(1.0, 0.5 + 0.5 * sig * 0.5 + 0.25)
+            fart = LASFART * sig * 0.5
+            if tak_las < 0.85: print(f"  {klass:5} {hj:6}: låset når bara {tak_las:.0%}, prickskytten kan inte skjuta"); continue
+            t_skott = 0.85 / fart; t_varn = varn / fart; frist = t_skott - t_varn
+            iskydd = frist >= 3
+            forsta = 45 * 1.5 * (0.37 if iskydd else 1)
+            sedan = 22 * 1.5 * (0.37 * 3 if iskydd else min(3, 3 - frist) + 0.37 * max(0, frist))
+            print(f"  {klass:5} {hj:6}: lås på {t_skott:4.1f} s, varning {frist:4.1f} s före skottet, "
+                  f"skada första tre sekunderna {forsta + sedan:4.0f} ({(forsta + sedan) / allt:.0%} av allt)")
+    print("\n== G5. Klungan med de ändrade reglerna: 30 i klunga mot färre i grupper om fem ==")
+    for txt, regler in (("utan regler", set()), ("klungan syns", {"sig"}), ("syns + ytvapen (svagare)", {"sig", "yta2"}),
+                        ("syns + ytvapen + klungan delar ett lås", {"sig", "yta2", "delat2"})):
+        rad_ = []
+        for nB in (24, 20, 15):
+            x, y, s = klunga(30, nB, regler)
+            rad_.append(f"mot {nB}: {'klungan' if x > y else 'de spridda'} {max(x, y):.0f} kvar, {s:.0f} s")
+        print(f"  {txt:40} " + " | ".join(rad_))
+    print("\n== G6. Hälften bättre utrustning, med alla beslut ==")
+    del_d_kor()
+    print("\n== G7. Känslighet med alla beslut ==")
+    del_e_kor()
+    print("\n== G8. Tre mot tre med alla beslut, 100 m, klart: blandad grupp mot tre av samma ==")
+    blandad = ["Prickskytt", "Bålverk", "Sjukvårdare"]
+    for n in STILAR:
+        w, s, kvar, _ = strid([F(x, STILAR[x]) for x in blandad], [F(f"{n}{i}", STILAR[n]) for i in range(3)], 100, "klart")
+        print(f"  blandad mot tre {n:13}: {'blandad' if w == 'A' else ('tre ' + n if w else 'oavgjort')} vinner, {s:.0f} s, {kvar:.0%} kvar")
+
+def del_h():
+    global REGLER
+    REGLER = set(ALLA)
+    print("\n== G9. Varför vinner Bålverket nu? En sak ändras i taget, alla beslut (vinster av 63) ==")
+    def variant(**andr):
+        s = {k: dict(v, chip=set(v["chip"]), vapen=list(v["vapen"])) for k, v in STILAR.items()}
+        s["Bålverk"].update(andr); return s
+    def topp(stilar):
+        v = rutnat(stilar=stilar)["vinst"]; return ", ".join(f"{n} {v[n]}" for n in sorted(v, key=lambda x: -v[x])[:4])
+    print(f"  grund                          : {topp(STILAR)}")
+    print(f"  Bålverk med karbin             : {topp(variant(vapen=['karbin', 'kraftverktyg']))}")
+    print(f"  Bålverk i medeldräkt           : {topp(variant(klass='medel'))}")
+    print(f"  Bålverk utan chip              : {topp(variant(chip=set()))}")
+    g = VAPEN["kulspruta"]["dps"]
+    for ny in (20, 18):
+        VAPEN["kulspruta"]["dps"] = ny; print(f"  kulspruta med skada {ny}         : {topp(STILAR)}")
+    VAPEN["kulspruta"]["dps"] = g
+    g = VAPEN["kulspruta"]["lo"]; VAPEN["kulspruta"]["lo"] = 100
+    print(f"  kulspruta bäst först från 100 m: {topp(STILAR)}"); VAPEN["kulspruta"]["lo"] = g
+
 if __name__ == "__main__":
-    del_a(); del_b(); del_c(); del_d(); del_e(); del_f()
+    del_a(); del_b(); del_c(); del_d(); del_e(); del_f(); del_g(); del_h()
     print("\nklar")
