@@ -477,21 +477,27 @@ maskiner får exakt samma svar. Det som bara syns behöver inte vara lika på bi
 
 ### 2.6 Planeten som klot
 
-En planet är ett riktigt klot med en radie på 300 km (riktvärde): omkrets 1 900 km, yta 1,1 miljoner km².
-Horisonten ligger en kilometer bort för den som står på marken, och krökningen syns från en höjd. Ett varv runt
-planeten med en crawler tar över ett dygn.
+En planet är ett riktigt klot, och litet: **ett varv runt planeten med en crawler tar ungefär en timme.** Det är
+måttet som ligger fast. Med en crawler i 60 km/h ger det en radie på 10 km (riktvärde): omkrets 63 km, yta
+1 250 km², ungefär som en stor kommun. Var och en av kubens sex sidor är knappt 16 km bred.
+
+Ett så litet klot syns. Horisonten ligger knappt 200 meter bort för den som står på marken och knappt 300 meter
+från en crawlers hytt. Det som är längre bort än så göms av klotets rundning om det inte står högt: en ås, ett
+torn, en mast. Höjd blir därför värdefull för både sikt och sensorer, och signaturens regler (avsnitt 3.5) och
+vapnens räckvidder ska läsas mot det måttet. Klotets rundning är med i sikten som servern räknar (1.4).
 
 - **Kuben som blåsts upp.** Klotet ritas och räknas som sex sidor med var sitt rutnät. Samma indelning används av
   servrarna (1.3), av markbiblioteket och av markritningen på klienten.
 - **Finare nära, grövre bort.** Varje sida delas i rutor som delas i fyra närmare kameran. Från omloppsbana syns
-  hela klotet grovt, på marken syns stenarna.
+  hela klotet grovt, på marken syns stenarna. Ett litet klot gör markritningen lättare: hela planeten ryms i
+  vanliga tal utan knep, och den grova kartan blir liten.
 - **Den grova kartan täcker hela klotet.** Kedjan i 14.2 räknas en gång för klotet: plattor, vindar, regnskugga,
   floder. Kartan lagras som sex bilder, en per sida.
 - **Markritningen byggs själv.** Ingen färdig finns för ett klot i Godot. Terrain3D ritar bara platt mark upp
   till 65 km och kan inte användas. Det är förslagets andra stora egna bygge, vid sidan av delgeneratorerna. Ett
   öppet projekt (cuberact, MIT) finns att börja från.
-- **Tom mark kostar inga servrar.** Bara rutor med spelare har en cellserver. Det mesta av klotet är recept och
-  frö tills någon kommer dit.
+- **Tom mark kostar inga servrar.** Bara rutor med spelare har en cellserver. Med rutor på 2 km har en sida av
+  kuben åtta gånger åtta rutor, och en hel planet knappt fyrahundra.
 
 ### 2.7 Ljud ur recept
 
@@ -608,6 +614,10 @@ klient. Lasttester med hundratals låtsasklienter (1.14) körs utan bild och beh
 12. **Grunddatorn är svag och stilen krävande.** Inbyggd grafik och fotorealism drar åt var sitt håll. Det som
     räddar det är att detaljnivån är ett tal i generatorn. Om grundnivån ändå inte når 30 bilder i sekunden på
     ett torg sänks taken i 2.10, aldrig reglerna för vem som syns.
+13. **Klotet är litet mot det konceptet lovar.** En yta på 1 250 km² ska rymma megastad, vildmark, leder, fem
+    till femtusen spelare och tiotusentals strukturer. Långa, lugna sträckor (avsnitt 3.3) blir minuter, inte
+    timmar, och horisonten på 200 meter gör att långa skotthåll bara finns från höjder. Det ska prövas mot
+    konceptets avstånd och räckvidder innan det förs in där.
 
 ## Gjorda val
 
@@ -634,7 +644,7 @@ klient. Lasttester med hundratals låtsasklienter (1.14) körs utan bild och beh
 | Grunddator | AMD Ryzen 5 5600G utan grafikkort, 1080p i 30 bilder i sekunden; den är också utvecklingens dator |
 | Receptens version | Ingen: alla föremål följer senaste generatorn |
 | Hus inuti | Planen är sanningen och räknas i det delade biblioteket; formen är klädsel |
-| Planeten | Ett riktigt klot, radie 300 km, ritat och indelat som en kub med sex sidor |
+| Planeten | Ett riktigt klot, ett varv med crawler på en timme (radie 10 km), ritat och indelat som en kub med sex sidor |
 | Kropp och plagg | Byggnaden styrs av skelettet, så plaggen följer med |
 | Trängsel | En sammanslagen form per karaktär, enklare på håll, tak för antal i full detalj |
 | Djurens ambition | Fyra till sex riggmallar med delvarianter och uträknad gång |
