@@ -1,8 +1,33 @@
 # Spelkoncept: Hård sci-fi-MMO utan levels
 
 Det här är slutmålet i sin helhet. Dokumentet är konceptuellt: det säger vad spelet är och varför delarna hänger
-ihop, inte hur det byggs eller i vilken ordning. Avsnitt 15 listar vad konceptet måste bevisa innan det bryts ned
-i delmål.
+ihop, inte hur det byggs eller i vilken ordning. Avsnitt 15 listar vad konceptet måste bevisa och hur långt
+prövningen har kommit.
+
+**Vad som ligger fast.** Dokumentet är visionen som den första prototypen och allt efter den strävar mot. Det
+innehåller två slags påståenden, och de ändras på olika villkor:
+
+- **Regler ligger fast.** En regel säger hur spelet fungerar. De här ändras inte under utvecklingen:
+  1. Allt som rör sig eller arbetar har en signatur, och den avgör vem som ser vem (3.1).
+  2. Arbete tar tid, höjer signaturen och sker under exponering. Strid och fältarbete delar gränssnitt (3.2, 3.8).
+  3. Ju sämre skyddat, desto mer värt. Spelaren ser alltid vilken zon hen är i (3.3).
+  4. Du kan förlora det du bär och fraktar, aldrig över en natt det du har byggt (3.4).
+  5. Varje kredit och varje gram har en källa och ett slut (3.5).
+  6. Du förlorar aldrig något för att du inte loggade in (3.6).
+  7. Striden är målbaserad med sensorlås. Ingen tar kontrollen från en spelare (3.7).
+  8. Inga nivåer och inga poäng. Förmåga kommer ur chip, utrustning och kunskap (7).
+  9. Ingen slump i utfallet av hantverk, fältarbete och utrustning. Priset för ett val visas i förväg (3.8, 7.7).
+  10. Klasserna är balanserade sinsemellan. Inom en klass avgör tillverkaren och materialet (7.3).
+  11. Spelare tillverkar allt. Varor teleporteras aldrig (7.3, 10.2).
+  12. Kontraktet är verktyget för allt som två parter kommer överens om (9, 10.6).
+  13. NPC:er och småfraktioner lyder under samma regler som spelare (8.5, 12).
+  14. En plats är det som står på den. Ingen utnämner en by (10.3).
+- **Antal som bär gränssnittet ligger fast:** åtta förmågor, fyra kortplatser för chip, sjutton platser för
+  utrustning, tre viktklasser, fyra sorters skada, fyra maktfaktorer, fem planeter.
+- **Alla andra tal är riktvärden.** Tider, avstånd, procent, kostnader, trösklar och tak (tio tomträtter, fem
+  hushåll, trettio till nittio sekunders strid) säger vilken storleksordning som är avsedd och varför. De är
+  antaganden, prövade på papper där avsnitt 15 säger det, och de ställs in när spelet går att spela. Att
+  ändra ett riktvärde är inte att ändra visionen. Att ändra en regel är det.
 
 **Innehåll**
 
@@ -210,7 +235,8 @@ kontrakt eller en mall.** Regeln gäller varor, pengar, NPC:er och hot lika (avs
 ### 3.6 Ingen närvaroplikt
 
 **Du förlorar aldrig något för att du inte loggade in. Du tjänar bara mindre.** En full silo eller en tom
-kassett stannar skördaren. En butik utan varor står tom. Ingenting förfaller av frånvaro annat än det som kostar löpande hyra.
+kassett stannar skördaren. En butik utan varor står tom. Ingenting förfaller av frånvaro annat än det som kostar
+löpande hyra.
 
 ### 3.7 Striden: sensorlås
 
@@ -256,10 +282,12 @@ oskyddat mål.
   Lätt dräkt vinner nära genom att inte bli sedd och genom första slaget, inte genom att stå kvar.
 
 **Att skjuta syns.** Varje skott höjer den egna signaturen, och den som just har skjutit är lätt att låsa.
-**Varje skott och varje rusning värmer också dräkten.** Värmen är signatur, och ju varmare dräkten är, desto sämre blir träffbilden. Inget vapen
-slutar gå: spelaren väljer själv när det är värt att skjuta vidare och när det är dags att svalna. Tunga vapen
-värmer mest och tung dräkt svalnar långsammast, så ihållande eld har ett pris i striden. Första salvan är därför värd mest, och den tillhör den som valde plats och väntade på fullt lås: **skott mot
-ett mål som inte har låst tillbaka gör extra skada.** Striden avgörs till stor del före första skottet.
+**Varje skott och varje rusning värmer också dräkten.** Värmen är signatur, och ju varmare dräkten är, desto
+sämre blir träffbilden. Inget vapen slutar gå: spelaren väljer själv när det är värt att skjuta vidare och när
+det är dags att svalna. Tunga vapen värmer mest och tung dräkt svalnar långsammast, så ihållande eld har ett
+pris i striden. Första salvan är därför värd mest, och den tillhör den som valde plats och väntade på fullt lås:
+**skott mot ett mål som inte har låst tillbaka gör extra skada.** Striden avgörs till stor del före första
+skottet.
 
 **Skadan.** En strid till fots varar i regel 30 till 90 sekunder. Dräkten tar skadan först, och den går
 att laga i fält. När dräkten är slut går kroppen genom stegen skadad och utslagen (avsnitt 7.6). Måttet är
@@ -277,10 +305,10 @@ slut är fordonet utslaget men inte förstört (avsnitt 3.4).
 | Dräktens två moduler | 2 | *Rök* (bryter alla lås genom molnet), *Kylpuls* (tömmer dräktens värme och sänker din värmesignatur en stund) |
 | De fyra chippen | 4, en per chip | *Sensorpuls* (lås genom rök i fem sekunder, röjer dig för alla i närheten), *Störning* (bryter ett lås på dig), *Eldledning* (delar ditt lås med gruppen), *Res upp* (en utslagen kommer tillbaka) |
 
-Vapen, moduler och chip finns i avsnitt 7.1 och 7.3. Djupet kommer ur kombinationen. Ett chip som inte är gjort för strid ger också en förmåga som går att använda
-i en: prospektörens *Seismiska tolkning* hör steg genom en vägg, och forcerarens chip kan låsa en dörr bakom
-gruppen. Rollvalet inför en expedition (avsnitt 7.1) är därmed också ett val av hur gruppen slåss, och ingen
-är utan uppgift när det smäller.
+Vapen, moduler och chip finns i avsnitt 7.1 och 7.3. Djupet kommer ur kombinationen. Ett chip som inte är gjort
+för strid ger också en förmåga som går att använda i en: prospektörens *Seismiska tolkning* hör steg genom en
+vägg, och forcerarens chip kan låsa en dörr bakom gruppen. Rollvalet inför en expedition (avsnitt 7.1) är därmed
+också ett val av hur gruppen slåss, och ingen är utan uppgift när det smäller.
 
 **Ingen tar styrningen från en spelare.** Förmågor som styr eller bedövar har full verkan mot spelets
 egna fiender. Mot spelare försvårar de bara: *Dra eld* gör dig lättast att låsa och sänker låsen på dina
@@ -708,8 +736,8 @@ tre platser i händerna.
 
 **Fyra sorters skada** möter fyra sorters skydd: *kinetisk* (kulor, splitter, slag), *termisk* (strålvapen, eld,
 lava), *elektrisk* (pulsvapen, som slår hårdast mot maskiner, fordon och elektronik) och *skärande* (klinga och
-kraftverktyg). En liten del av skärande skada (omkring en tiondel) går förbi dräktens plåt, och den möts av underställ och tätt slutna fogar.
-Ingen dräkt är bäst mot alla fyra.
+kraftverktyg). En liten del av skärande skada (omkring en tiondel) går förbi dräktens plåt, och den möts av
+underställ och tätt slutna fogar. Ingen dräkt är bäst mot alla fyra.
 
 **Tre viktklasser:**
 
@@ -1177,10 +1205,11 @@ den öppna vildmarken.
 ### 10.1 Lokaler i megastaden
 
 Spelare kan köpa eller leasa fysiska lokaler: en vapensmedja i industridistriktet, en klinik, ett lagerhus i
-hamnen eller en cantina längs en livlig gata. I megastaden byggs inget nytt: lokalerna är färdiga, räknas
-mot samma tomträtter som strukturer i vildmarken (avsnitt 10.3) och har alltid ström ur stadens nät. Stora
-fabriker får bara plats i industridistriktet, till högt pris, eller ute i en spelarstad. Lokalen har fysiska montrar och NPC-expediter så att den är öppen
-dygnet runt, betalar skatt till stadsdelen och drar nytta av förbipasserande spelar- och NPC-trafik.
+hamnen eller en cantina längs en livlig gata. I megastaden byggs inget nytt: lokalerna är färdiga, räknas mot
+samma tomträtter som strukturer i vildmarken (avsnitt 10.3) och har alltid ström ur stadens nät. Stora fabriker
+får bara plats i industridistriktet, till högt pris, eller ute i en spelarstad. Lokalen har fysiska montrar och
+NPC-expediter så att den är öppen dygnet runt, betalar skatt till stadsdelen och drar nytta av förbipasserande
+spelar- och NPC-trafik.
 
 **Tjänster med kunder.** Staden har yrken som inte är expedition, strid eller tillverkning, och vart och ett
 är en lokal som en spelare driver:
@@ -1285,9 +1314,10 @@ Tre saker binder ihop stegen:
 
 **NPC:erna flyttar in.** När en by har klinik, mat och arbete flyttar persistenta NPC-invånare dit, och en
 välskött stad lockar NPC-handlare. Invånarna handlar i butikerna och äter det gårdarna odlar. De kan anställas
-mot lön för att fylla på och tömma fabriker, butiker och gårdar, så att ägaren slipper besöken. Skördarens
-silo töms bara av en spelare eller en åkare på kontrakt (avsnitt 5), så att utvinningen fortsätter att följa
-besöken, också på ett elnät. Ingen struktur kräver arbetare för att gå. En by som inte kan föda och avlöna sina invånare tappar dem.
+mot lön för att fylla på och tömma fabriker, butiker och gårdar, så att ägaren slipper besöken. Skördarens silo
+töms bara av en spelare eller en åkare på kontrakt (avsnitt 5), så att utvinningen fortsätter att följa besöken,
+också på ett elnät. Ingen struktur kräver arbetare för att gå. En by som inte kan föda och avlöna sina invånare
+tappar dem.
 
 **Styret.** En by har en bystämma där varje hushåll har en röst. En stad styrs av det gille som håller chartret,
 med ett råd. Stämman eller rådet bestämmer arrende, tull, vem som får bygga var och angreppsfönstret.
@@ -1770,8 +1800,9 @@ enas himmel och de väldiga tidvattnen på den andras. De andra tre går i egna 
 
 Varje planet är bäst i klustret på minst en sak och har egna energikällor nog att bära sig. Ingen värld är en
 återvändsgränd, och det finns alltid skäl att frakta dit och därifrån. Spelarna sprider sig som de vill.
-Ingenting styr dem mot en planet, och en glest befolkad planet är gränsland för den som vill vara ifred. Skytteldagens skepp (avsnitt 8.4) går
-mellan de tre utvecklade planeterna. Till utposterna går bara det spelare och fraktioner själva skickar.
+Ingenting styr dem mot en planet, och en glest befolkad planet är gränsland för den som vill vara ifred.
+Skytteldagens skepp (avsnitt 8.4) går mellan de tre utvecklade planeterna. Till utposterna går bara det spelare
+och fraktioner själva skickar.
 
 ### 14.2 Den kausala genereringen
 
@@ -1949,15 +1980,15 @@ Innan slutmålet bryts ned i delmål bör de bärande antagandena prövas på pa
 att svara ja eller nej på.
 
 Alla sexton punkter är prövade en gång på papper. Ingen prövning är en mätning: modellerna bygger på antagna
-tal, och de skrivna prövningarna är resonemang. Ägaren har tagit ställning till det mesta som prövningarna pekade på, och de besluten är införda i texten
-ovan. De är inte prövade en gång till, utom dräktens dubbla mått och den enkla hjälmens varning: med dem varar
-striden 39 sekunder i median och bakhållet ger ett försprång i stället för en död. Motvikterna i striden är regler för alla och prövade: värme som gradvis sänker
-träffbilden, och skärande skada där en liten del går förbi dräkten. Med dem vinner ingen uppsättning överallt.
-En blandad grupp slår tre lika när samverkan räknas med.
-Gillet (avsnitt 10.6), fältarbetet (avsnitt 3.8), utloggningen (avsnitt 3.4) och stadens tjänster (avsnitt 10.1)
-är inte prövade. Strukturerna (avsnitt 10.3) och hantverket (avsnitt 7.7) är prövade en gång
-([Strukturer och hantverk](modell/strukturer-och-hantverk.md)). Tomträtterna räcker. Sju beslut efter prövningen
-är införda och inte prövade en gång till.
+tal, och de skrivna prövningarna är resonemang. Ägaren har tagit ställning till det mesta som prövningarna
+pekade på, och de besluten är införda i texten ovan. De är inte prövade en gång till, utom dräktens dubbla mått
+och den enkla hjälmens varning: med dem varar striden 39 sekunder i median och bakhållet ger ett försprång i
+stället för en död. Motvikterna i striden är regler för alla och prövade: värme som gradvis sänker träffbilden,
+och skärande skada där en liten del går förbi dräkten. Med dem vinner ingen uppsättning överallt. En blandad
+grupp slår tre lika när samverkan räknas med. Gillet (avsnitt 10.6), fältarbetet (avsnitt 3.8), utloggningen
+(avsnitt 3.4) och stadens tjänster (avsnitt 10.1) är inte prövade. Strukturerna (avsnitt 10.3) och hantverket
+(avsnitt 7.7) är prövade en gång ([Strukturer och hantverk](modell/strukturer-och-hantverk.md)). Tomträtterna
+räcker. Sju beslut efter prövningen är införda och inte prövade en gång till.
 
 | # | Antagande | Utslag | Prövning |
 |---|---|---|---|
