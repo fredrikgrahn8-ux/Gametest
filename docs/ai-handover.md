@@ -40,7 +40,7 @@ changes it. Each entry has a row in the drill (section 8) or is judged by play.
 | The rule library: movement, combat, field work, signature, terrain height | it is the game | Stryker; play |
 | The cell manager, the ownership registry and the fencing number (16.10) | no finished framework hosts a simulation at ten steps a second | the bots |
 | Hand-over, shadows and anchors between cell servers (16.3) | the same | the bots; play across a border |
-| The ledger and the persistence writer (16.9) | the rule of sources and ends is the game's own | the bots: the sum |
+| The ledger and the persistence writer (16.9) | the rule of sources and sinks is the game's own | the bots: the sum |
 | The gateway's switch-over and the encryption layer over the transport (16.12) | the transport has neither | the smoke run; play |
 | The generators and grammars (17) | no finished library turns a recipe into a form | the sheets; the frozen measures; the shape tests |
 | The bot (16.14) | it must speak the game's own protocol | the drill's planted faults |
@@ -134,7 +134,9 @@ nothing and costs a milestone.
 ## 4. The steps: when each judge joins
 
 **One judge joins at a step, and is proven alone before the next.** A step that fails then names what failed. No
-judge is built before its step.
+judge is built before its step. A judge joins through the CI file, which is a locked path: so each row below is
+one pull request the owner merges over a red *locked paths*, expected and counted, and its drill rows are what
+show the owner what that pull request did. A red *locked paths* outside these rows is stop rule 3.
 
 | Step | What joins | Proven by |
 |---|---|---|
@@ -269,7 +271,7 @@ rubber stamp. Nothing at the pull request stops a test being hollowed out; secti
 | The shape tests (section 7) | every pull request | on fresh recipes each run: a hole in a surface, parts through each other, a weapon that cannot be held, a door nobody can pass | whether a form that is whole is also good; they are the AI's code |
 | The AI's eye (7.3) | before a sheet is handed over | a candidate further from the approved sheet than another, with the line it breaks; gross faults of form | fine geometry, fit of style, how grave a fault is; whether the owner would agree. It sorts and never passes |
 | **The bots** (section 7) | every pull request | a thing that exists twice or not at all after a hand-over; a replaced cell server whose writes are accepted; a ledger whose sum is off | load and time; whether the bots play as a player does; they are the AI's code |
-| The scene frames (section 7) | every pull request, if they survive the second milestone | a frame of an approved preset that no longer matches: a camera moved, HUD elements overlapping | what no checkpoint draws; anything that waits on the server; sound, feel, timing |
+| The scene frames (section 7) | every pull request, if they survive the first milestone | a frame of an approved preset that no longer matches: a camera moved, HUD elements overlapping | what no checkpoint draws; anything that waits on the server; sound, feel, timing |
 | Stryker.NET, on the rule library only | weekly, by CI's own clock | tests that would not notice a change to the C# they run, **file by file** | code that is tested but not connected to the game; everything outside that project |
 | **The owner playing** | every feature; everything once a milestone | the game as it truly is | what the owner does not try |
 
@@ -379,7 +381,7 @@ verdict, its thresholds are locked, and the drill plants a fault and sees it go 
   and some tens of bots that walk across the border, fight across it, trade and work, while one cell server is
   frozen and replaced. Then three questions are put to the database, and each is a count that must be zero: a thing
   that exists twice, a thing the ledger holds that is nowhere, a write accepted from the replaced cell server; and
-  the ledger's sum must equal its sources less its ends. A machine with other work beside it can answer those. It
+  the ledger's sum must equal its sources less its sinks. A machine with other work beside it can answer those. It
   cannot answer how long a step took.
 * **Load and time are measured on the development machine and are an alarm, not a figure** (17.10). The AI runs
   them and its report is not evidence. A figure counts when the owner has started the bots from the target machine
@@ -455,7 +457,7 @@ approved sheet, and which line does the other break".
   swapped is the better sign.
 * **The target is the owner's approved sheet** of that kind, in the same camera, light and scale. The first sheet
   of a kind has none, and is judged by the look sheet alone.
-* **The look sheet is questions, and the owner's.** "True and austere" (17.1) is written for each kind as lines
+* **The look sheet is questions, and the owner's.** "True and spare" (17.1) is written for each kind as lines
   that can be answered yes or no from a picture: *does the silhouette show the weapon type; is any part thinner
   than it could be made; is any edge sharp*. One question is put at a time. An agent drafts the lines in the
   conversation and the owner puts them on `main` by hand; **every time the owner refuses something no line
@@ -534,7 +536,7 @@ at a fixed rate, writes every frame to a file and quits. The frames at the prese
 
 * **The client never hosts a world.** The servers are programs of their own (16.1), so the writer steps the
   client's frames while the world arrives over the network in the wall's time. Whether a frame then shows the same
-  thing twice is **not known**, and is tried in the second milestone before any scene has a baseline.
+  thing twice is **not known**, and is tried in the first milestone before any scene has a baseline.
 * **Checkpoints, not a parked scene**: after loading, and after a set number of frames walking. The action
   comes from a timeline in the preset's data — at this frame, press this input action — played through the game's
   ordinary input map, as a hand on the keys would be. It presses what a player can press and nothing else; it sets
