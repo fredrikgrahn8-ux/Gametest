@@ -65,7 +65,11 @@ Bredvid dem går PostgreSQL och NATS. Det är allt som startas, med ett kommando
 - **Varje tjänst skrivs som Orleans vill ha den,** fast utan Orleans: en ägare per sak (en struktur, ett
   kontrakt, ett gille), som läses in, svarar och sparas. Orleans tas in den dag tjänsterna ska spridas över
   flera maskiner, och koden passar då redan.
-- **Det som väntar på en mätning:** att dela tjänstevärden i flera program, Orleans, k3s och fler maskiner.
+- **Varje natt körs den fulla formen.** Samma kod startas då med varje modul som eget program och med tre
+  cellservrar i stället för två, mot låtsasklienter (1.14). Tre cellservrar ger ett hörn där tre möts och en
+  ruta som byter server medan en tredje ser på, vilket två aldrig ger. Fogarna inne i tjänstevärden prövas
+  alltså av drift varje dygn, inte bara av ett test. Utvecklingsdatorn har rum för det (2.10).
+- **Det som väntar på en mätning:** att köra den fulla formen också på dagen, Orleans, k3s och fler maskiner.
   Bilden och tabellerna nedan visar formen när allt är utflyttat.
 
 ### 1.2 Tjänsterna
@@ -605,7 +609,8 @@ utvecklingsdatorn (se sist i avsnittet).
 | Tid att bygga ett föremåls form i bakgrunden | 100 ms |
 | Minne för genererade former och ytor | 1 GB |
 | Klientens hela minne, grafikens del inräknad | 10 GB |
-| Gateway, två cellservrar, tjänstevärden, NATS och databasen på utvecklingsdatorn, liten värld | 6 GB |
+| Servern på utvecklingsdatorn, liten värld, i den fulla formen | 4 GB |
+| Servern på utvecklingsdatorn under lasttest | 8 GB |
 
 **Regler som håller vägen öppen för högre bild.** Högre bildnivåer beskrivs och byggs när det finns en dator att
 pröva dem på. Tre regler gör att det då är inställningar och inte ett nytt spel:
@@ -616,17 +621,30 @@ pröva dem på. Tre regler gör att det då är inställningar och inte ett nytt
   inställningar (1.4).
 - **Stämplar, mönster och slitage ritas i ytan,** inte som lösa dekaler, så att de fungerar i båda ritarna.
 
-**Två datorer.** Servern (programmen i 1.1) går på utvecklingsdatorn med 16 GB, och spelet testas från
-måldatorn över det lokala nätet. Klient och server delar alltså aldrig minne eller processor, och varje
-speltest går över ett riktigt nät.
+**Två datorer.**
 
-- Allt som gäller bild och klient mäts på måldatorn: mätning 3, 9, 10 och 11.
-- Allt som gäller servern mäts på utvecklingsdatorn. Låtsasklienterna (1.14) körs utan bild och går på samma
-  dator som servern, så de tävlar med den om processorn. Tal från sådana lasttester gäller den datorn och ska
-  läsas med det i minnet; ett tak för en cellserver sätts först när låtsasklienterna har gått från en annan
-  maskin.
-- Det lokala nätet är snabbare och jämnare än spelares. Fördröjning och tappade paket läggs därför på med avsikt
-  i testerna.
+| | Utvecklingsdatorn | Måldatorn |
+|---|---|---|
+| Roll | Servern, byggen, tester, stillbilder | Klienten och speltestet |
+| Processor | Intel i5-10500T, 6 kärnor och 12 trådar, lågeffekt | AMD Ryzen 5 5600G, 6 kärnor och 12 trådar |
+| Minne | 16 GB (14 användbara), varav 9–10 lediga för servern | 16 GB, delat med grafiken |
+| Grafik | Inbyggd Intel UHD 630, svagare än måldatorns | Inbyggd Radeon |
+| System | Ubuntu 26.04, .NET 10, Docker, NATS, Godot | — |
+
+Klient och server delar aldrig minne eller processor, och varje speltest går över ett riktigt nät.
+
+- **Bild och klient mäts på måldatorn:** mätning 3, 9, 10 och 11. Utvecklingsdatorn ritar stillbilder för
+  granskning av form och yta, men dess grafik är svagare, så bildtakt bedöms aldrig där.
+- **Servern mäts på utvecklingsdatorn.** Dess processor är en lågeffektmodell, så tak som mäts där är försiktiga:
+  en hyrd server klarar mer.
+- **Lasten kommer från måldatorn.** När den inte används för speltest kör den låtsasklienterna (1.14), utan bild,
+  mot servern över nätet. Då tävlar last och server inte om samma processor, och talen går att lita på.
+  Låtsasklienter på samma dator som servern används bara i de nattliga testerna, där det är rätt och fel som
+  mäts och inte fart.
+- **Det lokala nätet är snabbare och jämnare än spelares.** Fördröjning och tappade paket läggs därför på med
+  avsikt i testerna.
+- **Den fulla formen ryms.** Elva moduler som egna program, tre cellservrar, gateway, NATS och databasen
+  beräknas ta 3–4 GB för en liten värld. Det går bredvid dagens arbete, men inte bredvid ett lasttest.
 
 ---
 
@@ -650,9 +668,9 @@ speltest går över ett riktigt nät.
    här storleken. Se *Att mäta tidigt*.
 8. **Licenser.** Det som tas färdigt är MIT, Apache eller CC0. Varje nytt beroende kontrolleras i sin egen
    licensfil innan det tas in; flera uppgifter i genomgången är från andra hand.
-9. **Tjänsterna bor ihop och kan växa ihop.** Fogen mellan gateway, cellservrar och tjänstevärd prövas varje dag.
-   Fogarna inne i tjänstevärden prövas inte av drift, bara av regeln att moduler talar genom meddelanden. Den
-   hålls av ett test, inte av god vilja. Orleans är dessutom oprövat tills det tas in.
+9. **Orleans är oprövat tills det tas in.** Fogarna mellan alla moduler prövas varje natt i den fulla formen
+   (1.1), men tjänsterna går då som vanliga program, inte i Orleans. Att koden är skriven med en ägare per sak
+   gör bytet litet, inte ofarligt. Mätning 8 görs därför tidigt, som ett prov med en enda tjänst.
 10. **Klotet är ett andra stort eget bygge.** Markritningen för ett klot finns inte färdig i Godot. Den och
     delgeneratorerna är de två ting i förslaget som ingen har gjort åt oss, och båda måste lyckas.
 11. **Föremål kan ändra utseende.** Måtten är frysta, men utseendet följer senaste generatorn. Skyddet är
@@ -675,7 +693,7 @@ speltest går över ett riktigt nät.
 | Val | Beslut |
 |---|---|
 | Servrarnas körmiljö | Fristående .NET med delat regelbibliotek. Inte Godot utan fönster. |
-| Tjänsternas uppdelning | Tre slags program från början: gateway, minst två cellservrar, och en tjänstevärd med alla långsamma tjänster som moduler. NATS och PostgreSQL från början. Orleans, k3s och delning av tjänstevärden efter mätning. |
+| Tjänsternas uppdelning | Tre slags program från början: gateway, minst två cellservrar, och en tjänstevärd med alla långsamma tjänster som moduler. NATS och PostgreSQL från början. Varje natt körs den fulla formen: varje modul som eget program och tre cellservrar. Orleans och k3s efter mätning. |
 | Klustret | Färdiga delar och en egen cellhanterare: ägarregister i PostgreSQL, NATS, Docker Compose och k3s, Orleans för de långsamma tjänsterna |
 | Uppdatering | Kort planerat stopp för cellservrarna, övrigt rullande |
 | Skuggor mellan grannceller | Direkt eller genom NATS: mäts innan det väljs |
@@ -728,4 +746,5 @@ speltest går över ett riktigt nät.
 11. **Ritaren:** samma scen i Godots lätta och fulla ritare på måldatorn. Den som håller 30 bilder i sekunden
     med bäst bild väljs, och bara den byggs för.
 
-Mätning 8 görs när Orleans tas in. Alla andra kan göras från början, eftersom det alltid finns två cellservrar.
+Alla kan göras från början. Mätning 1 görs med låtsasklienterna på måldatorn och servern på utvecklingsdatorn.
+Mätning 8 görs tidigt som ett prov: en enda tjänst (strukturer) i Orleans bredvid en lastad cellserver.
