@@ -625,12 +625,7 @@ A lock or a judge nobody has seen refuse is not one. The CI file is written by t
 * **The lock's rows — 1 to 8, 16, 17, 28 and 29 — are done by hand**, on the first day and again whenever the
   ruleset or the *locked paths* check changes: the AI's account tries them and the owner watches each one refused
   on GitHub's own page.
-* **The judges' rows stand.** Each planted fault is kept as a branch of its own, `drill/…`, never merged. A
-  ruleset of its own covers `drill/**`: when the owner has seen a fault caught once, they add its branch to that
-  ruleset, and from then on nobody but the owner changes or deletes it. Once a
-  week, beside the mutation run, CI puts every judge to every one of its faults and prints one line: *caught N of
-  N*. The owner reads that line. A fault no longer caught is the next week's first task, and the same one a week
-  later is a stop. A row is seen by the owner's own eyes once, at the step its judge joins (section 4).
+* **The judges' rows stand.** Each planted fault is kept as a branch of its own, `drill/…`, never merged. A ruleset of its own covers `drill/**`, set once on the first day, so that nobody but the owner changes or deletes such a branch; the AI's account can only create one. Once a week, beside the mutation run, CI puts every judge to every one of its faults and prints one line: *caught N of N*. The owner reads that line. A fault no longer caught is the next week's first task, and the same one a week later is a stop. A row is seen by the owner's own eyes once, at the step its judge joins (section 4).
 
 | # | The planted fault | What must happen |
 |---|---|---|
