@@ -18,13 +18,15 @@ public partial class RendererTest : Node3D
 
     private readonly FrameRate frameRate = new();
     private Label readout = null!;
-    private string actual = "";
+    private string renderer = "";
     private string adapter = "";
     private double sinceLabel;
 
     public override void _Ready()
     {
-        actual = Describe(RenderingServer.GetCurrentRenderingMethod());
+        var requested = RendererName.Requested(OS.GetCmdlineUserArgs());
+        var actual = RenderingServer.GetCurrentRenderingMethod();
+        renderer = RendererName.Describe(requested, actual);
         adapter = RenderingServer.GetVideoAdapterName();
         DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
         Engine.MaxFps = 0;
@@ -32,7 +34,7 @@ public partial class RendererTest : Node3D
         var window = GetWindow();
         window.Mode = Window.ModeEnum.Windowed;
         window.Size = WindowSize;
-        window.Title = $"Gametest — renderer measurement ({actual})";
+        window.Title = $"Gametest — renderer measurement ({RendererName.ForTitle(requested, actual)})";
 
         AddEnvironment();
         AddGround();
@@ -62,17 +64,16 @@ public partial class RendererTest : Node3D
         }
     }
 
-    private static string Describe(string method) => method switch
+    /// <summary>The figures, with vsync and the size read back from the engine, not taken from what was set.</summary>
+    private void UpdateReadout()
     {
-        "forward_plus" => "Forward+",
-        "mobile" => "Mobile",
-        "gl_compatibility" => "Compatibility",
-        _ => method,
-    };
-
-    private void UpdateReadout() => readout.Text = string.Create(
-        CultureInfo.InvariantCulture,
-        $"Renderer: {actual}\n{frameRate.AverageFps:0} fps (5 s average)\nworst frame {frameRate.WorstFrameMs:0.0} ms\nvsync off, 1280 × 720\n{adapter}");
+        var mode = DisplayServer.WindowGetVsyncMode();
+        var vsync = mode == DisplayServer.VSyncMode.Disabled ? "vsync off" : $"vsync on ({mode})";
+        var size = (Vector2I)GetViewport().GetVisibleRect().Size;
+        readout.Text = string.Create(
+            CultureInfo.InvariantCulture,
+            $"{renderer}\n{frameRate.AverageFps:0} fps (5 s average)\nworst frame {frameRate.WorstFrameMs:0.0} ms\n{vsync}, {size.X} × {size.Y}\n{adapter}");
+    }
 
     private void AddEnvironment()
     {

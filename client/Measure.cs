@@ -1,3 +1,4 @@
+using Gametest.Rules;
 using Godot;
 
 namespace Gametest.Client;
@@ -9,35 +10,19 @@ public static class Measure
 
     /// <summary>
     /// Starts a new process of the same executable and project (the arguments before <c>--</c> are carried over,
-    /// minus any <c>--rendering-method</c> pair) in <paramref name="renderingMethod"/> (<c>forward_plus</c> or
-    /// <c>mobile</c>), with the measurement flag. Returns false if it could not be started.
+    /// minus any <c>--rendering-method</c> argument) in <paramref name="renderingMethod"/> (<c>forward_plus</c> or
+    /// <c>mobile</c>), with the measurement flag and the request repeated among the client's arguments (see
+    /// <see cref="RendererName.RequestArgument"/>). Returns false if it could not be started.
     /// </summary>
     public static bool Start(string renderingMethod)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(renderingMethod);
-        var args = new List<string>();
-        var given = OS.GetCmdlineArgs();
-        for (var i = 0; i < given.Length; i++)
-        {
-            var arg = given[i];
-            if (arg == "--")
-            {
-                break;
-            }
-
-            if (arg == RenderingMethodArgument)
-            {
-                i++;
-                continue;
-            }
-
-            args.Add(arg);
-        }
-
+        var args = new List<string>(RendererName.WithoutRenderingMethod(OS.GetCmdlineArgs()));
         args.Add(RenderingMethodArgument);
         args.Add(renderingMethod);
         args.Add("--");
         args.Add("--measure-renderer");
+        args.Add(RendererName.RequestArgument(renderingMethod));
         return OS.CreateProcess(OS.GetExecutablePath(), [.. args]) > 0;
     }
 }
