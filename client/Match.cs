@@ -33,6 +33,13 @@ public partial class Match : Node3D
     private ControlHandoff? handoff;
     private bool hasControls;
     private Label handoffLine = null!;
+    private Label childLine = null!;
+    private int? childPid;
+    private string childLog = "";
+    private ulong childStartedAtMs;
+    private string? childShown;
+    private int? highestAtWelcome;
+    private bool childJoined;
 
     private Welcome? welcome;
     private Player? own;
@@ -54,6 +61,16 @@ public partial class Match : Node3D
         slot = smokeRun ? null : testMatchSlot;
     }
 
+    /// <summary>
+    /// Has the first window of a test match watch the second process <paramref name="pid"/> on its HUD until the
+    /// other player appears; called before the node enters the tree.
+    /// </summary>
+    public void WatchSecondWindow(int pid, string logFile)
+    {
+        childPid = pid;
+        childLog = logFile;
+    }
+
     public override void _Ready()
     {
         playerScene = GD.Load<PackedScene>("res://Player.tscn");
@@ -70,6 +87,18 @@ public partial class Match : Node3D
         var hud = GetNode("Hud");
         hud.AddChild(controlsLine);
         hud.AddChild(handoffLine);
+        childLine = new Label
+        {
+            Visible = false,
+            AnchorRight = 1,
+            OffsetLeft = 16,
+            OffsetRight = -16,
+            OffsetTop = 100,
+            AutowrapMode = TextServer.AutowrapMode.Arbitrary,
+        };
+        hud.AddChild(childLine);
+        childStartedAtMs = Time.GetTicksMsec();
+        WatchChild();
 
         connection = new Connection(address);
         connection.Connected += OnConnected;
@@ -143,6 +172,7 @@ public partial class Match : Node3D
             DisplayServer.WindowMoveToForeground();
         }
 
+        WatchChild();
         if (finished)
         {
             return;
@@ -292,6 +322,49 @@ public partial class Match : Node3D
         (int)Math.Round(z * 100f),
         Heading.Normalise((int)Math.Round(headingDegrees * 100.0)));
 
+    /// <summary>
+    /// The HUD line about the second window. It counts as joined only when a player newer than any present at this
+    /// window's Welcome appears; the process is watched until it ends, so a later exit is still shown.
+    /// </summary>
+    private void WatchChild()
+    {
+        if (childPid is not { } pid)
+        {
+            return;
+        }
+
+        var running = OS.IsProcessRunning(pid);
+        var exitCode = running ? -1 : OS.GetProcessExitCode(pid);
+        var elapsedMs = (long)(Time.GetTicksMsec() - childStartedAtMs);
+        if (!childJoined && SecondWindow.HasJoined(highestAtWelcome, others.Keys))
+        {
+            childJoined = true;
+            GD.Print($"test match: the second window (process {pid}) has joined");
+        }
+
+        var line = SecondWindow.Watch(pid, childLog, childJoined, running, exitCode, elapsedMs);
+        if (!running)
+        {
+            childPid = null;
+        }
+
+        childLine.Visible = line is not null;
+        if (line is null)
+        {
+            return;
+        }
+
+        if (line.Text == childShown)
+        {
+            return;
+        }
+
+        childShown = line.Text;
+        childLine.Text = line.Text;
+        childLine.Modulate = line.IsProblem ? Colors.Red : Colors.White;
+        GD.Print($"test match: {line.Text}");
+    }
+
     private void OnConnected()
     {
         status.Text = $"Connected to {address}; waiting for the cell…";
@@ -385,6 +458,7 @@ public partial class Match : Node3D
     {
         welcome = w;
         roster = new Roster(w.PlayerId);
+        highestAtWelcome = SecondWindow.HighestAtWelcome(w.PlayerId, others.Keys);
         welcomedAtMs = Time.GetTicksMsec();
         turn = w.Turn;
         x = w.Place.XCm / 100f;
