@@ -40,6 +40,11 @@ written into this page.
 - [ ] Give the AI, in the conversation, the two keys that are not secret: the **organization key** and the
       **project key** (*Information* on the project's page).
 
+**Done by the owner, 16 December 2026.** Organization key `fredrikgrahn8-ux`, project key
+`fredrikgrahn8-ux_Gametest`; automatic analysis off; `SONAR_TOKEN` is a repository secret. The project's page
+offers *secretless analysis*, where CI exchanges its own identity for a short-lived token: not read and not
+tried. If it holds when CI is built, `SONAR_TOKEN` is deleted.
+
 The required check is CI's own job, which runs the scanner and waits for the gate; the check the app itself
 posts is not required, since its source is not GitHub Actions (section 5).
 
