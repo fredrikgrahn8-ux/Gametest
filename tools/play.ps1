@@ -6,7 +6,10 @@ param(
     [int]$PullRequest
 )
 
-$ErrorActionPreference = 'Stop'
+# 'Continue', not 'Stop': in Windows PowerShell 5.1 a redirected stderr of a native command (gh) becomes an
+# error record, and 'Stop' would end the script with a raw error before our own words are shown. Every gh call
+# checks $LASTEXITCODE; the file commands below ask for -ErrorAction Stop themselves.
+$ErrorActionPreference = 'Continue'
 $repo = 'fredrikgrahn8-ux/Gametest'
 
 function Stop-Play([string]$Message) {
@@ -18,7 +21,6 @@ if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
     Stop-Play 'The GitHub command line tool (gh) is not installed. Install it with: winget install GitHub.cli'
 }
 
-# gh writes to stderr when not logged in; a native failure must not stop the script here.
 & gh auth status *> $null
 if ($LASTEXITCODE -ne 0) {
     Stop-Play 'gh is not logged in. Log in with the read-only token, as the pull request description says (gh auth login).'
@@ -43,9 +45,9 @@ if (-not (Test-Path -LiteralPath $exe)) {
     }
     $run = ([string]$run).Trim()
 
-    New-Item -ItemType Directory -Force -Path $cache | Out-Null
+    New-Item -ItemType Directory -Force -Path $cache -ErrorAction Stop | Out-Null
     $tmp = Join-Path $cache ('.download-' + [guid]::NewGuid().ToString('N'))
-    New-Item -ItemType Directory -Path $tmp | Out-Null
+    New-Item -ItemType Directory -Path $tmp -ErrorAction Stop | Out-Null
     try {
         & gh run download $run --repo $repo -n client-windows -D $tmp
         if ($LASTEXITCODE -ne 0) {
@@ -55,9 +57,9 @@ if (-not (Test-Path -LiteralPath $exe)) {
             Stop-Play "The downloaded build of run $run has no Gametest.exe, so it is not a client build."
         }
         if (Test-Path -LiteralPath $dir) {
-            Remove-Item -LiteralPath $dir -Recurse -Force
+            Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction Stop
         }
-        Move-Item -LiteralPath $tmp -Destination $dir
+        Move-Item -LiteralPath $tmp -Destination $dir -ErrorAction Stop
     }
     finally {
         if (Test-Path -LiteralPath $tmp) {
@@ -67,4 +69,4 @@ if (-not (Test-Path -LiteralPath $exe)) {
 }
 
 Write-Output "client of pull request #$PullRequest, commit $short"
-Start-Process -FilePath $exe -WorkingDirectory $dir
+Start-Process -FilePath $exe -WorkingDirectory $dir -ErrorAction Stop
