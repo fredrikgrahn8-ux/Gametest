@@ -2,7 +2,7 @@
 
 This is the end goal in full. Sections 1–14 say what the game is and why the parts hold together. Section 15
 lists what the concept must prove and how far the testing has come. Sections 16–18 say how it is built.
-Nothing here says in what order.
+Nothing here says in what order: that is [The steps](steps.md).
 
 **What is fixed.** The document is the vision that the first prototype and everything after it strives toward. It
 holds two kinds of claims, and they change on different terms:
@@ -2710,8 +2710,8 @@ Nothing in sections 16 and 17 is measured.
     is hidden.
 12. **The free may not be enough.** The game's own movements and unusual body plans are probably not available
     free, and end up on the shopping list.
-13. **No order is set.** Nothing here says when combat and field work can first be played. The order is set when
-    the sub-goals are broken out.
+13. **The order is a draft.** [The steps](steps.md) put field work and the first whole expedition before combat,
+    56 steps in. None of it has been built, and the order is the owner's to change.
 
 ### 18.2 What to measure early
 
