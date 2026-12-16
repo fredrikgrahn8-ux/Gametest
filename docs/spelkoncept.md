@@ -1014,6 +1014,10 @@ tom.
 fraktskepp, som driver det tills någon köper det. Klustret har därmed en synlig hand i världen, och den som vill
 ha ett distrikt billigt vet vem hen ska tala med.
 
+**Rederiet har en balansräkning som alla andra.** Det köper med det som klustrets världar har tjänat på handeln
+med den här världen, och det står i huvudboken. Rederiets kassa kan ta slut. Då bjuder det inte, och tillgången
+ligger kvar på auktion till lägre pris.
+
 ### 8.4 Skytteldagen
 
 Varje vecka landar ett fraktskepp från klustrets andra världar i rymdhamnen.
@@ -1984,7 +1988,7 @@ staden på en ny planet är den största frågan ett gille kan ställa sig.
 Innan slutmålet bryts ned i delmål bör de bärande antagandena prövas på papper. Varje punkt har en fråga som går
 att svara ja eller nej på.
 
-Alla sexton punkter är prövade en gång på papper. Ingen prövning är en mätning: modellerna bygger på antagna
+Punkt 1–16 är prövade en gång på papper. Punkt 17 är inte prövad. Ingen prövning är en mätning: modellerna bygger på antagna
 tal, och de skrivna prövningarna är resonemang. Ägaren har tagit ställning till det mesta som prövningarna
 pekade på, och de besluten är införda i texten ovan. De är inte prövade en gång till, utom dräktens dubbla mått
 och den enkla hjälmens varning: med dem varar striden 39 sekunder i median och bakhållet ger ett försprång i
@@ -2013,6 +2017,7 @@ räcker. Sju beslut efter prövningen är införda och inte prövade en gång ti
 | 14 | Procedurella städer hänger ihop | Delvis | [Städer](provning/stader.md) |
 | 15 | Sensorlåset bär striden | Delvis | [Striden på papper](modell/strid-pa-papper.md) |
 | 16 | Utrustningen ger val, inte en stege | I huvudsak ja, efter beslut | [Striden på papper](modell/strid-pa-papper.md) |
+| 17 | Pengar som är bränsle håller prisnivån | Inte prövad | — |
 
 Frågorna och hur de prövades:
 
@@ -2034,6 +2039,7 @@ Frågorna och hur de prövades:
 | 14 | Procedurella städer hänger ihop | Hittar en spelare rätt i en stad hen aldrig sett, och ser tre megastäder ut som tre olika platser? | Generera de tre megastäderna på papper ur reglerna i 14.5 och 14.6: skelett, skeden, distrikt, landmärken. Gå en väg genom var och en. |
 | 15 | Sensorlåset bär striden | Är en målbaserad strid med åtta förmågor engagerande i en kvart, och går varje sätt att dölja sig att bemöta? | Skriv tre strider steg för steg (två mot tre till fots, ett överfall på en konvoj, en belägring) och lista varje beslut. Ställ upp alla sätt att bryta ett lås mot deras motåtgärder. |
 | 16 | Utrustningen ger val, inte en stege | Finns det en uppsättning som alltid är bäst, och har varje vapen, viktklass och stridschip en situation där det är rätt val? | Ställ de åtta spelstilarna i 7.1 mot varandra på tre avstånd och i tre väder. Leta efter den uppsättning som vinner överallt och det föremål ingen skulle välja. |
+| 17 | Pengar som är bränsle håller prisnivån | Tar pengarna slut när världen arbetar hårt, och sparar spelare celler i stället för att använda sin utrustning? | Följ mängden celler och prisnivån genom en årscykel vid 50 och 5 000 spelare: vad som laddas, eldas upp, sparas och går med skeppet. |
 
 ## 16. Tekniken: nätverket
 
