@@ -23,9 +23,7 @@ public sealed class CellHost(Cell cell, string serverCommit, INatsClient nats, T
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         var tasks = new List<Task>
         {
-            Task.Run(() => ListenAsync(Subjects.Joined, Kind.Joined, linked.Token), CancellationToken.None),
-            Task.Run(() => ListenAsync(Subjects.Left, Kind.Left, linked.Token), CancellationToken.None),
-            Task.Run(() => ListenAsync(Subjects.State, Kind.State, linked.Token), CancellationToken.None),
+            Task.Run(() => ListenAsync(linked.Token), CancellationToken.None),
             Task.Run(() => TurnLoopAsync(linked.Token), CancellationToken.None),
         };
 
@@ -68,13 +66,21 @@ public sealed class CellHost(Cell cell, string serverCommit, INatsClient nats, T
         }
     }
 
-    private async Task ListenAsync(string subject, Kind kind, CancellationToken cancellation)
+    /// <summary>One subscription for the whole cell, so NATS keeps the order of a player's joined, state and left.</summary>
+    private async Task ListenAsync(CancellationToken cancellation)
     {
-        await foreach (var message in nats.SubscribeAsync<byte[]>(subject, cancellationToken: cancellation).ConfigureAwait(false))
+        await foreach (var message in nats.SubscribeAsync<byte[]>("cell.1.>", cancellationToken: cancellation).ConfigureAwait(false))
         {
-            if (message.Data is { } data)
+            Kind? kind = message.Subject switch
             {
-                queue.Writer.TryWrite(new Incoming(kind, data));
+                Subjects.Joined => Kind.Joined,
+                Subjects.Left => Kind.Left,
+                Subjects.State => Kind.State,
+                _ => null,
+            };
+            if (kind is { } known && message.Data is { } data)
+            {
+                queue.Writer.TryWrite(new Incoming(known, data));
             }
         }
     }
