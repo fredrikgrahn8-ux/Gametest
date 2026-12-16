@@ -637,10 +637,13 @@ Klient och server delar aldrig minne eller processor, och varje speltest går ö
   granskning av form och yta, men dess grafik är svagare, så bildtakt bedöms aldrig där.
 - **Servern mäts på utvecklingsdatorn.** Dess processor är en lågeffektmodell, så tak som mäts där är försiktiga:
   en hyrd server klarar mer.
-- **Lasten kommer från måldatorn.** När den inte används för speltest kör den låtsasklienterna (1.14), utan bild,
-  mot servern över nätet. Då tävlar last och server inte om samma processor, och talen går att lita på.
-  Låtsasklienter på samma dator som servern används bara i de nattliga testerna, där det är rätt och fel som
-  mäts och inte fart.
+- **Lasten går på samma dator som servern, med kärnorna delade.** Måldatorn är bara igång när den speltestas, så
+  låtsasklienterna (1.14) går på utvecklingsdatorn. Servern binds till fyra kärnor och låtsasklienterna till de
+  två övriga, så att de inte tävlar om samma processor och talen går att upprepa. Taken gäller då en server på
+  fyra lågeffektkärnor och är försiktiga.
+- **Ett lasttest från måldatorn är ett speltest.** Någon gång per större steg körs låtsasklienterna från
+  måldatorn över nätet, på dagen, startat av ägaren som vilket speltest som helst. Det är det talet som räknas
+  när ett tak för en cellserver slås fast.
 - **Det lokala nätet är snabbare och jämnare än spelares.** Fördröjning och tappade paket läggs därför på med
   avsikt i testerna.
 - **Den fulla formen ryms.** Elva moduler som egna program, tre cellservrar, gateway, NATS och databasen
@@ -746,5 +749,6 @@ Klient och server delar aldrig minne eller processor, och varje speltest går ö
 11. **Ritaren:** samma scen i Godots lätta och fulla ritare på måldatorn. Den som håller 30 bilder i sekunden
     med bäst bild väljs, och bara den byggs för.
 
-Alla kan göras från början. Mätning 1 görs med låtsasklienterna på måldatorn och servern på utvecklingsdatorn.
+Alla kan göras från början. Mätning 1 görs på utvecklingsdatorn med kärnorna delade, och slås fast med
+låtsasklienterna från måldatorn vid ett speltest.
 Mätning 8 görs tidigt som ett prov: en enda tjänst (strukturer) i Orleans bredvid en lastad cellserver.
