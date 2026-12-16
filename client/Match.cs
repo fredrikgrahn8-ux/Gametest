@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Sockets;
 using Gametest.Client.Net;
 using Gametest.Rules;
 using Gametest.Rules.Protocol;
@@ -31,7 +32,7 @@ public partial class Match : Node3D
     private int? slot;
     private ControlHandoff? handoff;
     private bool hasControls;
-    private ulong readyAtMs;
+    private Label handoffLine = null!;
 
     private Welcome? welcome;
     private Player? own;
@@ -60,11 +61,14 @@ public partial class Match : Node3D
         AddChild(BuildGrid());
         controlsLine = new Label
         {
-            Text = "F1 in the other window gives the controls here",
+            Text = "A click or F1 in the other window gives the controls here",
             Visible = false,
             Position = new Vector2(16, 44),
         };
-        GetNode("Hud").AddChild(controlsLine);
+        handoffLine = new Label { Visible = false, Position = new Vector2(16, 72), Modulate = Colors.Orange };
+        var hud = GetNode("Hud");
+        hud.AddChild(controlsLine);
+        hud.AddChild(handoffLine);
 
         connection = new Connection(address);
         connection.Connected += OnConnected;
@@ -75,7 +79,6 @@ public partial class Match : Node3D
         startedAtMs = Time.GetTicksMsec();
         status.Text = $"Connecting to {address}…";
 
-        readyAtMs = startedAtMs;
         if (smoke)
         {
             return;
@@ -84,14 +87,19 @@ public partial class Match : Node3D
         if (slot is { } s)
         {
             TestMatch.PlaceWindow(s);
-            handoff = new ControlHandoff(s);
+            try
+            {
+                handoff = new ControlHandoff(s);
+            }
+            catch (SocketException)
+            {
+                handoffLine.Text = $"F1 hand-over unavailable: port {ControlHandoff.PortFor(s)} is in use (is another test match running?)";
+                handoffLine.Visible = true;
+            }
         }
 
-        // Only the window that has the controls captures the mouse: slot 1 at start, or the one window
-        // when the match is not a test match.
-        hasControls = slot is null or 1;
-        ShowControlsLine();
-        Input.MouseMode = hasControls ? Input.MouseModeEnum.Captured : Input.MouseModeEnum.Visible;
+        // In a test match the controls follow focus and nothing else; a single window always has them.
+        SetControls(slot is null || DisplayServer.WindowIsFocused());
     }
 
     public override void _ExitTree()
@@ -104,23 +112,26 @@ public partial class Match : Node3D
 
     public override void _Notification(int what)
     {
-        // Losing focus releases the mouse and the controls (the other window then takes them by a click or F1).
-        // Ignored for the first two seconds: starting the second window takes the focus from slot 1.
-        if (what == NotificationWMWindowFocusOut && hasControls && slot is not null && Time.GetTicksMsec() - readyAtMs > 2_000)
+        if (smoke || slot is null)
         {
-            hasControls = false;
-            Input.MouseMode = Input.MouseModeEnum.Visible;
-            ShowControlsLine();
+            return;
+        }
+
+        if (what == NotificationWMWindowFocusIn)
+        {
+            SetControls(true);
+        }
+        else if (what == NotificationWMWindowFocusOut)
+        {
+            SetControls(false);
         }
     }
 
-    private void ShowControlsLine() => controlsLine.Visible = !hasControls;
-
-    private void TakeControls()
+    private void SetControls(bool value)
     {
-        hasControls = true;
-        Input.MouseMode = Input.MouseModeEnum.Captured;
-        ShowControlsLine();
+        hasControls = value;
+        controlsLine.Visible = !value;
+        Input.MouseMode = value ? Input.MouseModeEnum.Captured : Input.MouseModeEnum.Visible;
     }
 
     public override void _Process(double delta)
@@ -128,7 +139,6 @@ public partial class Match : Node3D
         connection?.Poll();
         if (handoff?.PollTake() == true)
         {
-            TakeControls();
             DisplayServer.WindowMoveToForeground();
         }
 
@@ -181,21 +191,14 @@ public partial class Match : Node3D
 
         if (!hasControls)
         {
-            // A click into a window without the controls takes them; everything else is ignored.
-            if (@event is InputEventMouseButton { Pressed: true })
-            {
-                TakeControls();
-            }
-
+            // A window without the controls ignores input; a click gives it the focus, and the focus the controls.
             return;
         }
 
         switch (@event)
         {
             case InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.F1 } when handoff is not null:
-                hasControls = false;
                 Input.MouseMode = Input.MouseModeEnum.Visible;
-                ShowControlsLine();
                 TestMatch.AllowOtherToTakeFront();
                 handoff.SendTake();
                 break;

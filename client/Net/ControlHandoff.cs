@@ -20,23 +20,42 @@ public sealed class ControlHandoff : IDisposable
 
     public ControlHandoff(int slot)
     {
-        var (own, theirs) = slot == 1 ? (SlotOnePort, SlotTwoPort) : (SlotTwoPort, SlotOnePort);
-        other = new IPEndPoint(IPAddress.Loopback, theirs);
-        socket = new UdpClient(new IPEndPoint(IPAddress.Loopback, own));
+        other = new IPEndPoint(IPAddress.Loopback, PortFor(slot == 1 ? 2 : 1));
+        socket = new UdpClient(new IPEndPoint(IPAddress.Loopback, PortFor(slot)));
     }
 
+    /// <summary>The loopback port the given slot listens on.</summary>
+    public static int PortFor(int slot) => slot == 1 ? SlotOnePort : SlotTwoPort;
+
     /// <summary>Sends <c>take</c> to the other window.</summary>
-    public void SendTake() => socket.Send(Word, other);
+    public void SendTake()
+    {
+        try
+        {
+            socket.Send(Word, other);
+        }
+        catch (SocketException)
+        {
+            // The other window is not listening (yet); nothing to hand over to.
+        }
+    }
 
     /// <summary>True when a <c>take</c> arrived since the last call.</summary>
     public bool PollTake()
     {
         var taken = false;
-        while (socket.Available > 0)
+        try
         {
-            IPEndPoint? from = null;
-            var data = socket.Receive(ref from);
-            taken |= data.AsSpan().SequenceEqual(Word);
+            while (socket.Available > 0)
+            {
+                IPEndPoint? from = null;
+                var data = socket.Receive(ref from);
+                taken |= data.AsSpan().SequenceEqual(Word);
+            }
+        }
+        catch (SocketException)
+        {
+            // Windows reports an earlier send to a closed port here (WSAECONNRESET); the next poll is clean.
         }
 
         return taken;
