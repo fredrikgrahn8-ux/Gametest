@@ -1,0 +1,15 @@
+using MessagePack;
+
+namespace Gametest.Rules.Protocol;
+
+/// <summary>Turns messages into bytes and back, in MessagePack.</summary>
+public static class Codec
+{
+    public static byte[] Encode(IMessage m) => MessagePackSerializer.Serialize(m);
+
+    public static IMessage Decode(ReadOnlyMemory<byte> bytes) => MessagePackSerializer.Deserialize<IMessage>(bytes.Span);
+
+    public static byte[] EncodeReply(DiscoveryReply r) => MessagePackSerializer.Serialize(r);
+
+    public static DiscoveryReply DecodeReply(ReadOnlyMemory<byte> bytes) => MessagePackSerializer.Deserialize<DiscoveryReply>(bytes.Span);
+}
