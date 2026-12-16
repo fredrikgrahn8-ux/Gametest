@@ -222,11 +222,13 @@ branch and the owner's comments, and a pull request from outside is closed unrea
   (**checked**: GitHub's terms allow one free machine account beside a personal one). The owner keeps its password;
   the AI is given only a token. A token on the owner's own account would make the owner the author of every pull
   request, and an author cannot be their own reviewer.
-* **The token is a classic one, with `public_repo` and `workflow` and nothing else.** **Checked** (GitHub's page
+* **The token is a classic one, with `repo` and `workflow` and nothing else.** **Checked** (GitHub's page
   on personal access tokens, 16 December 2026): a fine-grained token reaches only what its own account or
   organisation owns, and cannot "contribute to repositories where the user is an outside or repository
-  collaborator"; nor can it call the Checks API. A classic token cannot be made narrower than those two scopes,
-  so the token locks nothing either: the ruleset does. `workflow` is there because a judge joins through the CI
+  collaborator"; nor can it call the Checks API. `public_repo` would have been enough, but GitHub's page ticks the
+  whole of `repo` with `workflow` and will not untick it (**tried** by the owner, 16 December 2026). So the token
+  also reaches any private repository the machine account is let into: it is let into none, and stays so. The
+  token locks nothing either: the ruleset does. `workflow` is there because a judge joins through the CI
   file (section 4) and rows 5 and 6 of the drill plant a change to it.
 * **The account alone locks nothing** (**checked**: a personal repository has two levels, owner and collaborator,
   and a collaborator can push, merge pull requests and change labels). The ruleset on `main` is the lock: pull
