@@ -25,6 +25,7 @@ folders are put on `main` by the owner's hand on GitHub's page; the folders mark
 | `.github/` | CI | a pull request the owner merges over the lock |
 | `.claude/`, every `CLAUDE.md` | Claude Code's settings and instructions | the owner |
 | `docs/ai-handover.md` | the hand-over, with the list of what is ours | the owner |
+| `docs/first-day.md` | the owner's checklist for the lock | the owner |
 | `sentences/` | the owner's sentences, one file a feature | the owner |
 | `recipes/` | the sheets' recipe lists | the owner |
 | `look/` | the look sheets | the owner |
