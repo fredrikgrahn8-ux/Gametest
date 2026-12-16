@@ -53,4 +53,7 @@ address="$(hostname -I | awk '{print $1}')"
 echo "cluster of pull request #$pr, commit ${sha:0:7}, on $address:7777"
 
 cd "$dir"
-PRESET="$preset" docker compose up
+status=0
+PRESET="$preset" docker compose up --abort-on-container-exit || status=$?
+echo "the cluster has stopped; start it again with: tools/cluster.sh $pr $preset"
+exit "$status"
