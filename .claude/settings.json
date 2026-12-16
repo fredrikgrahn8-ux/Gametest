@@ -5,6 +5,7 @@
       "Edit(/.claude/settings.json)",
       "Edit(/CLAUDE.md)",
       "Edit(/docs/ai-handover.md)",
+      "Edit(/docs/first-day.md)",
       "Edit(/sentences/**)",
       "Edit(/baselines/**)",
       "Edit(/measures/**)",
