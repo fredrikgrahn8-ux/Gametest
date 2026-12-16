@@ -213,8 +213,9 @@ Det som gör den krävande är att **låset måste förtjänas, och att platsen 
 - **Låset bryts** av skydd, rök, dimma, storm och av att målet släcker sin signatur. Utan signatur finns
   inget att markera.
 - **Hjälmen avgör när den som blir låst får veta det.** Varje hjälm varnar vid en viss låsnivå: en enkel
-  vid omkring 50 %, en sensorhjälm vid omkring 30 %. Sensorhjälmen sänder, och den som bär den blir själv
-  låst märkbart fortare. Bakhållet fungerar mot den oförberedde.
+  vid omkring 50 %, en sensorhjälm vid omkring 30 %. Den enkla hjälmen säger bara att någon låser.
+  Sensorhjälmen visar riktning, avstånd och hur långt låset har kommit. Sensorhjälmen sänder, och den som bär
+  den blir själv låst märkbart fortare. Bakhållet fungerar mot den oförberedde.
 - **Att byta mål kostar.** Låset på det gamla målet sjunker undan på några sekunder, och det nya byggs från
   noll.
 - **På nära håll går allt att låsa.** Ingen kan vara osynlig inom några tiotal meter, och varje sätt att
@@ -232,10 +233,16 @@ oskyddat mål.
 - **Varje vapen äger sitt avstånd.** Korta vapen gör ingen skada utanför sitt avstånd, och långa vapen
   vinner med marginal på långt håll.
 - **Närstrid är trång och tyst.** Den hör hemma där striden börjar på noll avstånd (tunnlar, ruiner, ombord
-  på fordon) och före striden: en *Tyst nedläggning* slår ut ett mål som inte har upptäckt dig.
+  på fordon) och före striden: en *Tyst nedläggning* slår ut ett mål som inte har upptäckt dig. Klingan gör
+  en egen sorts skada som går förbi en del av dräkten (avsnitt 7.3), och den som bär rätt skydd står emot.
+- **Beredskap.** Den som står stilla med vapnet höjt åt ett håll håller ett förberett lås där. Den som kommer
+  in i det fältet möts av en första salva direkt. Regeln gäller alla vapen och alla spelare, och den är
+  svaret på den som rusar in innan någon hunnit låsa.
 
 **Att skjuta syns.** Varje skott höjer den egna signaturen, och den som just har skjutit är lätt att låsa.
-Första salvan är därför värd mest, och den tillhör den som valde plats och väntade på fullt lås: **skott mot
+**Varje skott och varje rusning värmer också dräkten.** Värmen är signatur, och en överhettad dräkt måste
+svalna innan vapnen går igen. Tunga vapen värmer mest och tung dräkt svalnar långsammast, så ihållande eld har
+ett pris i striden. Första salvan är därför värd mest, och den tillhör den som valde plats och väntade på fullt lås: **skott mot
 ett mål som inte har låst tillbaka gör extra skada.** Striden avgörs till stor del före första skottet.
 
 **Skadan.** En strid till fots varar i regel 30 till 90 sekunder. Dräkten tar skadan först, och den går
@@ -647,9 +654,10 @@ tre platser i händerna.
 | | Sidovapen | Två förmågor medan det är i handen. Att byta tar ett par sekunder. |
 | | Verktyg | Borr, skärbrännare, forceringsdosa, kirurgkit, skanner. Två förmågor medan det är i handen. |
 
-**Tre sorters skada** möter tre sorters skydd: *kinetisk* (kulor, splitter, slag), *termisk* (strålvapen, eld,
-lava) och *elektrisk* (pulsvapen, som slår hårdast mot maskiner, fordon och elektronik). Ingen dräkt är bäst
-mot alla tre.
+**Fyra sorters skada** möter fyra sorters skydd: *kinetisk* (kulor, splitter, slag), *termisk* (strålvapen, eld,
+lava), *elektrisk* (pulsvapen, som slår hårdast mot maskiner, fordon och elektronik) och *skärande* (klinga och
+kraftverktyg). Skärande skada går förbi en del av dräktens plåt och möts av underställ och tätt slutna fogar.
+Ingen dräkt är bäst mot alla fyra.
 
 **Tre viktklasser:**
 
@@ -1664,8 +1672,9 @@ att svara ja eller nej på.
 Alla sexton punkter är prövade en gång på papper. Ingen prövning är en mätning: modellerna bygger på antagna
 tal, och de skrivna prövningarna är resonemang. Ägaren har tagit ställning till det mesta som prövningarna pekade på, och de besluten är införda i texten
 ovan. De är inte prövade en gång till, utom dräktens dubbla mått och den enkla hjälmens varning: med dem varar
-striden 39 sekunder i median och bakhållet ger ett försprång i stället för en död. Öppet står motvikterna i striden (*Rusning* i stridens första sekund,
-kulsprutans styrka och närstridens värde), där inget av förslagen dög.
+striden 39 sekunder i median och bakhållet ger ett försprång i stället för en död. Motvikterna i striden är beslutade som regler för alla (värme, beredskap, skärande
+skada) och inte prövade, utom värmen, som tar ner kulsprutan för hårt med modellens tal. Öppet står att tre
+lika slår en blandad grupp.
 
 | # | Antagande | Utslag | Prövning |
 |---|---|---|---|
