@@ -317,8 +317,8 @@ ut av tjänsternas felvakt, hur hårt lastad den än är. NATS bär då bara hä
 **Uppdatering.** Cellservrarna byts i ett kort, annonserat stopp per planet, några minuter, och spelarna loggas ut
 enligt reglerna i avsnitt 3.4. Gateway och de långsamma tjänsterna byts ett program i taget utan stopp.
 
-**En maskin räcker för att utveckla.** De sex programmen startas med ett kommando och ryms bredvid klienten på
-måldatorn (2.10).
+**En maskin räcker för servern.** De sex programmen startas med ett kommando på utvecklingsdatorn, och klienten
+ansluter från måldatorn över det lokala nätet (2.10).
 
 Reserven, om provet nedan visar att uppsättningen inte håller, är Orleans för allt med en egen placeringsklass för
 rutorna, och i tredje hand Akka.NET. Nomad och Consul väljs bort för licensens skull (BSL).
@@ -585,7 +585,8 @@ Generatorerna är spelets största egna bygge, och de får inte bedömas för ha
 ### 2.10 Måldatorn
 
 **Spelet byggs för en AMD Ryzen 5 5600G utan grafikkort.** Sex kärnor, inbyggd grafik som delar minne med resten
-av datorn, 16 GB. Det är den enda bildnivå som byggs och prövas nu, och den är också utvecklingens dator.
+av datorn, 16 GB. Det är den enda bildnivå som byggs och prövas nu. Den är speltestets dator; servern går på
+utvecklingsdatorn (se sist i avsnittet).
 
 | | Mål |
 |---|---|
@@ -603,8 +604,8 @@ av datorn, 16 GB. Det är den enda bildnivå som byggs och prövas nu, och den �
 | Arbete på huvudtråden för att lägga in nya former | 3 ms per bild |
 | Tid att bygga ett föremåls form i bakgrunden | 100 ms |
 | Minne för genererade former och ytor | 1 GB |
-| Klientens hela minne | 8 GB |
-| Gateway, två cellservrar, tjänstevärden, NATS och databasen bredvid klienten, liten värld | 4 GB |
+| Klientens hela minne, grafikens del inräknad | 10 GB |
+| Gateway, två cellservrar, tjänstevärden, NATS och databasen på utvecklingsdatorn, liten värld | 6 GB |
 
 **Regler som håller vägen öppen för högre bild.** Högre bildnivåer beskrivs och byggs när det finns en dator att
 pröva dem på. Tre regler gör att det då är inställningar och inte ett nytt spel:
@@ -615,8 +616,17 @@ pröva dem på. Tre regler gör att det då är inställningar och inte ett nytt
   inställningar (1.4).
 - **Stämplar, mönster och slitage ritas i ytan,** inte som lösa dekaler, så att de fungerar i båda ritarna.
 
-**Utveckling på samma dator.** Programmen i 1.1 och en klient går tillsammans på måldatorn.
-Lasttester med hundratals låtsasklienter (1.14) körs utan bild.
+**Två datorer.** Servern (programmen i 1.1) går på utvecklingsdatorn med 16 GB, och spelet testas från
+måldatorn över det lokala nätet. Klient och server delar alltså aldrig minne eller processor, och varje
+speltest går över ett riktigt nät.
+
+- Allt som gäller bild och klient mäts på måldatorn: mätning 3, 9, 10 och 11.
+- Allt som gäller servern mäts på utvecklingsdatorn. Låtsasklienterna (1.14) körs utan bild och går på samma
+  dator som servern, så de tävlar med den om processorn. Tal från sådana lasttester gäller den datorn och ska
+  läsas med det i minnet; ett tak för en cellserver sätts först när låtsasklienterna har gått från en annan
+  maskin.
+- Det lokala nätet är snabbare och jämnare än spelares. Fördröjning och tappade paket läggs därför på med avsikt
+  i testerna.
 
 ---
 
@@ -687,7 +697,7 @@ Lasttester med hundratals låtsasklienter (1.14) körs utan bild.
 | Prägelns frihet | Proportioner, delar, yta, mönster, stilmall och stämpel. Stämpeln ur grundformer. |
 | Genererat och handgjort | Allt tillverkat genereras; det levande har handgjord grund som formas av tal |
 | Bildstil | Sann och stram. Fotorealism är riktningen för framtiden. |
-| Måldator | AMD Ryzen 5 5600G utan grafikkort, 1080p i 30 bilder i sekunden. En bildnivå och en ritare byggs nu. |
+| Måldator | AMD Ryzen 5 5600G utan grafikkort, 1080p i 30 bilder i sekunden. En bildnivå och en ritare byggs nu. Servern går på utvecklingsdatorn. |
 | Receptens version | Måtten fryses i föremålet; utseendet följer senaste generatorn |
 | Hus inuti | Planen är sanningen och räknas i det delade biblioteket; formen är klädsel |
 | Planeten | Ett riktigt klot, ett varv på en timme med det snabbaste markfordonet (radie 25 km), ritat och indelat som en kub med sex sidor |
