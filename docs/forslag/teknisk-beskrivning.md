@@ -6,7 +6,7 @@ generering. Alla tal är riktvärden och ingenting här är mätt. Sist står ri
 som ska mätas tidigt.
 
 Förslaget bygger på en genomgång av vad som redan finns: [befintliga resurser](befintliga-resurser.md), med
-underlaget i [underlag/](underlag/). Principen är att ta färdigt det som går och bygga bara det som är spelets
+underlaget i [underlag/](underlag/), och [klusterramverk](klusterramverk.md) för hur klustret körs. Principen är att ta färdigt det som går och bygga bara det som är spelets
 eget. Vid varje del står därför vad som **tas färdigt**, vad som **görs efter förebild** och vad som **byggs**.
 
 Tre egenskaper hos konceptet gör tekniken enklare än i de flesta spel av det här slaget, och förslaget lutar sig
@@ -52,7 +52,7 @@ maskin, och samma kod körs då som bibliotek i stället för som tjänst.
 | Tjänst | Ansvar | Tillstånd |
 |---|---|---|
 | **Gateway** | Håller klientens anslutning. Kontrollerar inloggning, begränsar takt, kopplar klienten till rätt cellserver och byter cell utan att klienten märker det. Klienten ser aldrig klustrets inre. | Inget eget |
-| **Världsserver** (en per planet) | Äger indelningen i celler, registret över vilken cell som äger vilken entitet, världens klocka, väder och årstid. Startar och stoppar cellservrar. Är den som alla andra tjänster ansluter till. | Litet, i minnet, går att bygga om |
+| **Världsserver** (en per planet) | Äger indelningen i celler, registret över vilken cell som äger vilken entitet, världens klocka, väder och årstid. Innehåller cellhanteraren (1.11), som startar och stoppar cellservrar och bestämmer vem som har vilken ruta. | Litet, i minnet; ägarregistret ligger i databasen |
 | **Cellserver** (flera per planet) | Simulerar allt i sin cell som finns nära en spelare: rörelse, strid, fältarbete, förkroppsligade NPC:er. Har sista ordet om allt i cellen. | Entiteterna i cellen |
 | **NPC-strategi** | Fraktioner, småfraktioner och persistenta NPC-aktörer i stort: kassor, mål, rutter, beslut. Går i minuter, inte i bildrutor. | Aktörernas minne och planer |
 | **Ekonomi och huvudbok** | Varje överföring av celler och varor, bokförd med källa och slut. Den enda som får skapa eller förstöra något. | Huvudboken |
@@ -191,7 +191,8 @@ en strömlös struktur packas ned.
 - **En cellserver som faller** ersätts: världsservern ger cellen till en ny process eller delar den mellan
   grannarna, och entiteterna läses in från senaste sparade läge. Spelarna i cellen tappar några sekunder, inget av
   värde.
-- **Världsservern går att bygga om** ur cellservrarnas egna register, så den är ingen enda punkt som allt hänger på.
+- **Världsservern går att starta om** utan att något går förlorat. Vem som äger vilken ruta står i ägarregistret
+  i databasen (1.11), och det är den enda sanningen. Cellservrarna för inget eget register.
 
 ### 1.9 Resan mellan planeter
 
@@ -210,9 +211,55 @@ bakgrunden. Därför behövs ingen laddskärm.
 | Meddelanden | MessagePack-CSharp för det som kommer från klienter |
 | Simulering | Arch som ECS i cellservern |
 | Långsamma tjänster | Orleans för kontrakt, marknad, strukturer och socialt |
-| Mellan tjänster | NATS för händelser, och direkta strömmar mellan grannceller för skuggor |
+| Mellan tjänster | NATS för händelser, upptäckt och rapporter om last. Skuggor mellan grannceller går direkt eller genom NATS; båda mäts först. |
 | Lagring | PostgreSQL för huvudbok, kontrakt, karaktärer och aktörernas tillstånd. Deltan och sparade lägen per område. |
-| Drift | Allt i en process eller Docker Compose på en maskin först. Kubernetes först när det behövs. |
+| Drift | Allt i en process eller Docker Compose på en maskin först. k3s (Kubernetes) när det blir fler maskiner. |
+
+### 1.11 Hur klustret körs
+
+Inget klusterramverk skrivs, och inget färdigt ramverk bär hela klustret. Orleans, Akka.NET, Proto.Actor och Dapr
+är byggda för många små saker som svarar då och då, inte för ett program som räknar en stad tio gånger i sekunden,
+och inget spel hittades som kör en sådan simulering i dem. Fyra färdiga program gör därför var sin sak, och
+cellservrarna är vanliga program utanför dem.
+
+| Uppgift | Vem | Liknelse |
+|---|---|---|
+| Vem äger vilken ruta | **Ägarregistret:** en tabell i PostgreSQL med ruta, cellserver och löpnummer | Fastighetsregistret |
+| Hitta varandra, tala med varandra, rapportera last | NATS | Telefonväxeln |
+| Starta program, och starta om dem som fallit | Docker Compose på en maskin, k3s på flera | Vaktmästaren |
+| Kontrakt, marknad, strukturer, socialt | Orleans, i två eller tre egna processer | Kontoret |
+| Simuleringen | Cellservern: ett vanligt .NET-program med egen tråd för sin takt | — |
+
+**Cellhanteraren** är det enda som byggs utöver spelet. Den sitter i världsservern, läser lasten som cellservrarna
+rapporterar, bestämmer vilken cellserver som ska ha vilken ruta, skriver det i ägarregistret och ber vaktmästaren
+starta eller stänga cellservrar. Den talar med vaktmästaren genom ett enda gränssnitt, så att bytet från Docker
+Compose till k3s är en klass.
+
+**Löpnumret skyddar mot dubbla ägare.** Varje gång en ruta byter ägare höjs dess löpnummer i registret. Allt en
+cellserver vill spara eller bokföra bär rutans nummer, och sparningen, huvudboken och gateway vägrar det som bär
+ett gammalt. En cellserver som har hängt sig, blivit ersatt och vaknar igen blir alltså avvisad och stänger sig.
+Ingenting kan finnas två gånger för att två servrar trodde sig äga samma ruta.
+
+**Tre förlopp.**
+
+1. *En spelare loggar in.* Gateway läser i registret vem som äger rutan och kopplar klienten dit.
+2. *En stad fylls.* Cellservern rapporterar hög last. Cellhanteraren låter starta en cellserver till, skriver över
+   några rutor på den, och den gamla lämnar över det som finns i rutorna (1.3).
+3. *En cellserver faller.* Vaktmästaren startar en ny. Cellhanteraren skriver in den som ägare med nytt löpnummer,
+   och den läser in senast sparade läge.
+
+**Orleans står vid sidan.** Cellservrar och gateway går inte med i Orleans kluster. De talar med tjänsterna över
+NATS. Då kan en hårt lastad cellserver aldrig röstas ut av tjänsternas felvakt, och tjänsterna kan bytas utan att
+simuleringen märker det.
+
+**Uppdatering.** Cellservrarna byts i ett kort, annonserat stopp per planet, några minuter, och spelarna loggas ut
+enligt reglerna i avsnitt 3.4. Gateway och de långsamma tjänsterna byts ett program i taget utan stopp.
+
+**En maskin räcker för att utveckla.** Allt går att köra i en process, eller som en Docker Compose-fil, med samma
+kod som i klustret.
+
+Reserven, om provet nedan visar att uppsättningen inte håller, är Orleans för allt med en egen placeringsklass för
+rutorna, och i tredje hand Akka.NET. Nomad och Consul väljs bort för licensens skull (BSL).
 
 ---
 
@@ -353,6 +400,9 @@ maskiner får exakt samma svar. Det som bara syns behöver inte vara lika på bi
 | Val | Beslut |
 |---|---|
 | Servrarnas körmiljö | Fristående .NET med delat regelbibliotek. Inte Godot utan fönster. |
+| Klustret | Färdiga delar och en egen cellhanterare: ägarregister i PostgreSQL, NATS, Docker Compose och k3s, Orleans för de långsamma tjänsterna |
+| Uppdatering | Kort planerat stopp för cellservrarna, övrigt rullande |
+| Skuggor mellan grannceller | Direkt eller genom NATS: mäts innan det väljs |
 | Indelning | Fast rutnät med tilldelning efter last nu, Voronoi som mål bakom samma gränssnitt |
 | En värld eller flera | En värld, alla i samma kluster |
 | NPC-beslut | Regler och nytta. Språkmodell bara för text, aldrig för beslut. |
@@ -369,3 +419,10 @@ maskiner får exakt samma svar. Det som bara syns behöver inte vara lika på bi
 3. **De första delgeneratorerna:** rör, plåt, balk, vägg och skrov, bedömda på stillbilder, innan resten byggs.
 4. **Överlämning:** en entitet som byter cellserver mitt i en strid, utan att något av värde finns två gånger
    eller ingen gång.
+5. **Löpnumret:** en cellserver fryses, dess ruta ges till en annan, och den frysta släpps. Ingenting den
+   försöker spara eller bokföra får gå igenom.
+6. **Från fall till spelbart:** tiden från att en cellserver dödas tills spelarna i rutan spelar igen.
+7. **Skuggor:** direkt förbindelse mellan grannceller mot NATS, i fördröjning och bandbredd vid tio gånger i
+   sekunden.
+8. **Orleans bredvid last:** tjänsterna på samma maskin som en fullt lastad cellserver, utan att någon av dem
+   störs.
