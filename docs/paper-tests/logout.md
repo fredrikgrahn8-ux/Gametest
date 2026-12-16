@@ -1,359 +1,369 @@
-# Prövning på papper: utloggningen
+# Paper test: logging out
 
-Regeln om utloggning i [spelkonceptets](../spelkoncept.md) avsnitt 3.4 prövad mot sex fall. Avsnitt 15 räknar
-den som inte prövad. Frågan är två: kan en spelare logga ut för att slippa en förlust som reglerna menar att
-hen ska riskera, och straffas en ärlig spelare för en tappad anslutning?
+The logout rule in section 3.4 of the [game concept](../game-concept.md), tested against six cases. Section 15
+counts it as untested. The question is twofold: can a player log out to escape a loss that the rules mean them
+to risk, and is an honest player punished for a dropped connection?
 
-**Det här är resonemang, inte en mätning.** Ingenting är spelat eller simulerat. Bara regler som står i
-konceptet är använda, och varje påstående om texten har sitt avsnittsnummer. Där ett steg krävde något som inte
-står där är det märkt **[lucka]**.
+**This is reasoning, not a measurement.** Nothing has been played or simulated. Only rules that stand in the
+concept are used, and every claim about the text has its section number. Where a step needed something that is
+not stated there, it is marked **[gap]**.
 
-## Dom
+## Verdict
 
-**Delvis.**
+**Partly.**
 
-Grundtanken håller: en tappad anslutning räknas som en utloggning, så det lönar sig inte att dra ur sladden,
-och den som loggar ut i lugn och ro förlorar ingenting. Men texten säger inte vad som händer när de fem
-minuterna tar slut med ett fordon som redan är utslaget, och läst ordagrant gör det att den som loggar ut mitt
-i en förlorad strid förlorar mindre än den som stannar. Därtill gör utloggningen en spelare helt osynlig och
-låter hen komma tillbaka på samma plats, vilket kringgår signaturregeln (3.1) vid bakhåll och belägring.
+The basic idea holds: a dropped connection counts as a logout, so it does not pay to pull the plug, and a
+player who logs out in peace loses nothing. But the text does not say what happens when the five minutes run out
+with a vehicle that is already knocked out, and read literally that means a player who logs out in the middle
+of a lost fight loses less than one who stays. On top of that, logging out makes a player completely invisible
+and lets them come back at the same place, which bypasses the signature rule (3.1) in ambushes and sieges.
 
-## Regeln som den står
+## The rule as it stands
 
-- **3.4, Utloggning:** "Utanför stad försvinner karaktären, och fordonet hen sitter i, efter trettio sekunder
-  i stillhet. Har någon låst hen, eller har hen stridit eller forcerat de senaste minuterna, står allt kvar i
-  fem minuter och kan slås ut och tömmas. En tappad anslutning räknas likadant. Spelaren kommer tillbaka på
-  samma plats. Ingen undkommer ett rån genom att logga ut, och ingen förlorar något på att logga ut i lugn och
-  ro."
-- **3.6:** "Du förlorar aldrig något för att du inte loggade in."
-- **3.7:** att markera är att låsa. Låset har en kvalitet från 0 till 100 %. Hjälmen varnar först vid omkring
-  50 % (enkel) eller 30 % (sensorhjälm).
-- **7.6:** en utslagen spelare har tre minuter att räddas eller själv sända nödsignal. Död ger klinik, 10 %
-  slitage på chippen, och ryggsäck, verktyg och datakärnor blir liggande.
-- **8.7:** ett strömlöst eller utslaget fordon på fri mark sänder bärgningssignal efter 48 timmar.
-- **16.3:** ankaret är en sak i världen. En spelare som kopplar ned är kvar som ankare så länge kroppen finns i
-  världen (3.4 och 7.6). Ett utslaget fordon är kvar som ankare så länge vraket står.
-- **16.9:** en cellserver som faller ersätts, och spelarna tappar några sekunder. **16.10:** vid ett
-  annonserat stopp loggas spelarna ut enligt 3.4.
+- **3.4, Logout:** "Outside a town the character disappears, and the vehicle they sit in, after thirty seconds
+  of standing still. If someone has locked them, or they have fought or breached in the last few minutes,
+  everything stays for five minutes and can be knocked out and emptied. A dropped connection counts the same.
+  The player comes back at the same place. No one escapes a robbery by logging out, and no one loses anything
+  by logging out in peace."
+- **3.6:** "You never lose anything because you did not log in."
+- **3.7:** to mark is to lock. The lock has a quality from 0 to 100%. The helmet warns first at about 50%
+  (simple) or 30% (sensor helmet).
+- **7.6:** a downed player has three minutes to be saved or to send a distress signal themselves. Death gives
+  the clinic, 10% wear on the chips, and the backpack, tools and data cores are left lying.
+- **8.7:** an unpowered or knocked-out vehicle on free land sends a salvage signal after 48 hours.
+- **16.3:** the anchor is a thing in the world. A player who disconnects stays as the anchor as long as the body
+  exists in the world (3.4 and 7.6). A knocked-out vehicle stays as the anchor as long as the wreck stands.
+- **16.9:** a cell server that falls is replaced, and the players lose a few seconds. **16.10:** at an announced
+  stop the players are logged out under 3.4.
 
-Ord som används nedan:
+Words used below:
 
-- **Stridsutloggning:** att logga ut mitt i en strid man håller på att förlora, för att rädda det man bär.
-- **Utloggningsbakhåll:** att logga ut på en plats och logga in där senare. Emellan syns man inte alls,
-  eftersom servern bara skickar det en klient kan uppfatta (16.4).
-- **Fem-minutersläget / trettio-sekundersläget:** de två utfallen i 3.4.
-
----
-
-## Fall 1: Ensam till fots i vildmarken
-
-**Vad texten säger.** Hen står still i trettio sekunder och försvinner (3.4). Har någon låst hen, eller har hen
-stridit eller forcerat, står kroppen kvar i fem minuter och kan slås ut och tömmas (3.4). Hen kommer tillbaka på
-samma plats.
-
-**Vad texten inte säger.**
-
-- Vilket lås som räknas **[lucka]**. Att markera är att låsa (3.7), så varje markering är ett lås från 0 %.
-  Räknas ett lås på 5 % från två kilometer?
-- Hur många "de senaste minuterna" är **[lucka]**.
-- Om ett lås från en NPC räknas, till exempel från en flock (12.4) **[lucka]**.
-- Om ett lås som byggs *under* de trettio sekunderna byter till fem minuter **[lucka]**.
-- Vad som händer med en kropp som slås ut under de fem minuterna **[lucka]**. Den kan inte själv sända
-  nödsignal (7.6). Dör den efter tre minuter? Kommer spelaren då tillbaka på kliniken med 10 % slitage, eller
-  "på samma plats" (3.4)? Försvinner en utslagen kropp efter fem minuter med ryggsäcken kvar på sig?
-
-**Den som vill fuska.** Hen ser en signatur på sina sensorer (3.1) innan någon har markerat hen. Hen stannar och
-loggar ut. Efter trettio sekunder är hen borta med allt hen bär. Det fungerar mot varje rånare som inte har
-hunnit markera. Det är inte fusk i textens mening, men det betyder att den som ser fienden först alltid kan
-lämna spelet i stället för att fly.
-
-**Den ärliga med dålig anslutning.**
-
-- Tappar hen anslutningen i lugn och ro förlorar hen ingenting. Det håller.
-- Tappar hen den mitt i en strid står hen stilla och försvarslös i fem minuter. Hen kan inte fly och inte sända
-  nödsignal. Bara en gruppkamrat kan rädda hen.
-- Hen kan inte veta vilket läge hen är i. Ett lås under hjälmens varningsnivå (3.7) ger fem minuter utan att
-  hen har fått veta att någon låser. Löftet om "lugn och ro" (3.4) går då inte att lita på.
+- **Combat logout:** logging out in the middle of a fight one is about to lose, to save what one carries.
+- **Logout ambush:** logging out at a place and logging in there later. In between one is not seen at all,
+  because the server only sends what a client can perceive (16.4).
+- **Five-minute mode / thirty-second mode:** the two outcomes in 3.4.
 
 ---
 
-## Fall 2: En lastad crawler, och rånarna har sensorlås
+## Case 1: Alone on foot in the wilderness
 
-**Vad texten säger.** Fordonet hen sitter i försvinner med hen (3.4). Är hen låst står allt kvar i fem minuter och
-kan slås ut och tömmas (3.4). Ett utslaget fordon blir annars stående (3.4), sänder bärgningssignal efter 48
-timmar (8.7) och är ankare så länge vraket står (16.3).
+**What the text says.** They stand still for thirty seconds and disappear (3.4). If someone has locked them, or
+they have fought or breached, the body stays for five minutes and can be knocked out and emptied (3.4). They
+come back at the same place.
 
-**Vad texten inte säger.**
+**What the text does not say.**
 
-- Om ett lås på **fordonet** räknas som att "någon låst hen" **[lucka]**. Rånarna markerar crawlern, inte
-  föraren i hytten.
-- Vad som händer när de fem minuterna är slut med ett fordon som redan är utslaget och halvtömt **[lucka]**.
-  3.4 läst ordagrant: allt "står kvar i fem minuter", och sedan försvinner det med det som är kvar. 8.7 och
-  16.3: ett utslaget fordon står kvar. Texten säger båda.
-- Hur lång tid det tar att lyfta av en container **[lucka]**. Den tidigare prövningen saknade samma tal
-  ([Rånare](ranare-veteraner-simulering-belagring.md), punkt 4).
-- Om kyld last (6.3) och kontraktets tidsfrist tickar medan fordonet är borta ur världen **[lucka]**.
+- Which lock counts **[gap]**. To mark is to lock (3.7), so every marking is a lock from 0%. Does a lock at 5%
+  from two kilometers count?
+- How many "the last few minutes" are **[gap]**.
+- Whether a lock from an NPC counts, for example from a pack (12.4) **[gap]**.
+- Whether a lock that is built *during* the thirty seconds switches to five minutes **[gap]**.
+- What happens to a body that is knocked out during the five minutes **[gap]**. It cannot send a distress signal
+  itself (7.6). Does it die after three minutes? Does the player then come back at the clinic with 10% wear, or
+  "at the same place" (3.4)? Does a downed body disappear after five minutes with the backpack still on it?
 
-**Den som vill fuska, steg för steg.**
+**The one who wants to cheat.** They see a signature on their sensors (3.1) before anyone has marked them. They
+stop and log out. After thirty seconds they are gone with everything they carry. It works against every robber
+who has not had time to mark. It is not cheating in the sense of the text, but it means that whoever sees the
+enemy first can always leave the game instead of fleeing.
 
-1. Rånarna låser crawlern. Striden går dåligt.
-2. *Stannar hen kvar och förlorar:* hen slås ut, dör och vaknar på kliniken (7.6). Crawlern står utslagen
-   (3.4). Rånarna tar så mycket som kran och bärighet räcker till, i lugn och ro (3.2).
-3. *Loggar hen ut i stället:* crawlern står stilla i fem minuter. Rånarna slår ut den och börjar lyfta. Efter
-   fem minuter försvinner crawlern med resten av lasten, om 3.4 läses ordagrant.
-4. Följden: förlusten har ett tak, nämligen det som hinner lyftas av på fem minuter. **Den som loggar ut mitt i
-   en förlorad strid förlorar mindre än den som stannar.** Det är precis det 3.4 säger ska vara omöjligt.
-5. Om bara ett lås på personen räknas blir det värre. Då har föraren trettio sekunder, och en tung crawler
-   hinner sällan slås ut på trettio sekunder av någon som låste den på håll.
-6. Därtill: hen kommer tillbaka på samma plats och kan vänta tills rånarna har gått. Antalet konton per person
-   står inte (2.5 säger bara en karaktär per konto), så ett andra konto kan titta efter innan hen loggar in
-   **[lucka]**.
+**The honest one with a bad connection.**
 
-**Den ärliga med dålig anslutning.**
-
-- I lugn och ro på en väg: crawlern stannar, eftersom det är klienten som flyttar den och servern inte kör någon
-  fysik (16.6). Efter trettio sekunder är den borta och kommer tillbaka orörd. Det håller.
-- Låst: crawlern står stilla i fem minuter och kan varken köra undan eller skjuta. Hen förlorar också strider
-  som hen kunde ha kört ifrån.
-- Med besättning ombord: står inte. Se fall 3.
+- If they lose the connection in peace they lose nothing. That holds.
+- If they lose it in the middle of a fight they stand still and defenseless for five minutes. They cannot flee
+  and cannot send a distress signal. Only a party member can save them.
+- They cannot know which mode they are in. A lock below the helmet's warning level (3.7) gives five minutes
+  without them having been told that someone is locking. The promise of "in peace" (3.4) then cannot be relied
+  on.
 
 ---
 
-## Fall 3: En i sällskapet är ankaret
+## Case 2: A loaded crawler, and the robbers have sensor locks
 
-**Vad texten säger.** Ankaret är i tur och ordning fordonet, jobbets plats, gruppens ledare och annars den som
-varit längst i sällskapet (16.3). Den som kopplar ned är kvar som ankare så länge kroppen finns i världen, alltså
-trettio sekunder eller fem minuter (3.4). Sedan går ankaret vidare i samma ordning, utan att sällskapet byter
-server i onödan (16.3).
+**What the text says.** The vehicle they sit in disappears with them (3.4). If they are locked, everything
+stays for five minutes and can be knocked out and emptied (3.4). A knocked-out vehicle otherwise stays standing
+(3.4), sends a salvage signal after 48 hours (8.7) and is an anchor as long as the wreck stands (16.3).
 
-**Bedömning av ankaret självt.** Ankaret avgör bara vilken cellserver som äger sällskapet. Texten ger det ingen
-verkan i spelet: bytet sker "som vid en vanlig överlämning", och "klienten märker ingenting" (16.3). Att logga
-ut ankaret ger alltså ingen fördel som går att hitta i texten. Den delen håller.
+**What the text does not say.**
 
-**Vad texten inte säger.**
+- Whether a lock on the **vehicle** counts as "someone has locked them" **[gap]**. The robbers mark the crawler,
+  not the driver in the cab.
+- What happens when the five minutes are over with a vehicle that is already knocked out and half emptied
+  **[gap]**. 3.4 read literally: everything "stays for five minutes", and then it disappears with what is left.
+  8.7 and 16.3: a knocked-out vehicle stays. The text says both.
+- How long it takes to lift off a container **[gap]**. The earlier test lacked the same number
+  ([Robbers](robbers-veterans-simulation-siege.md), point 4).
+- Whether refrigerated cargo (6.3) and the contract's deadline tick while the vehicle is out of the world
+  **[gap]**.
 
-- **Vems utloggning som tar med fordonet** **[lucka]**. 3.4 säger "fordonet hen sitter i". En crawler med tre
-  i besättningen (6.2): försvinner den när skytten loggar ut? När ägaren loggar ut och två sitter kvar? Står
-  besättningen då kvar på marken i vildmarken?
-- Samma motsägelse som i fall 2: 16.3 låter ett utslaget fordon vara ankare "så länge vraket står", medan 3.4
-  kan låta det försvinna efter fem minuter **[lucka]**.
+**The one who wants to cheat, step by step.**
 
-**Ett exempel: Park & Breach (9.9).** Tre går in i en ruin. Den fjärde sitter
-kvar i crawlern som vakt. Fordonet är ankaret.
+1. The robbers lock the crawler. The fight goes badly.
+2. *If they stay and lose:* they are knocked out, die and wake up at the clinic (7.6). The crawler stands
+   knocked out (3.4). The robbers take as much as the crane and the load capacity allow, in peace (3.2).
+3. *If they log out instead:* the crawler stands still for five minutes. The robbers knock it out and start
+   lifting. After five minutes the crawler disappears with the rest of the cargo, if 3.4 is read literally.
+4. The result: the loss has a ceiling, namely what can be lifted off in five minutes. **Whoever logs out in the
+   middle of a lost fight loses less than one who stays.** That is exactly what 3.4 says must be impossible.
+5. If only a lock on the person counts it gets worse. Then the driver has thirty seconds, and a heavy crawler
+   is seldom knocked out in thirty seconds by someone who locked it from a distance.
+6. On top of that: they come back at the same place and can wait until the robbers have gone. The number of
+   accounts per person is not stated (2.5 only says one character per account), so a second account can look
+   before they log in **[gap]**.
 
-- *Den som vill fuska:* om vakten inte är ägaren, och vaktens utloggning tar med fordonet, kan en
-  besättningsman få en annans fordon och last att lämna världen. Rånare som närmar sig kan inte ta något, men
-  inte heller gruppen som är kvar i ruinen.
-- *Den ärliga:* vaktens anslutning brister. Efter trettio sekunder är crawlern borta, med kranen och det som
-  redan lastats. Gruppen kommer ut ur ruinen och har inget fordon. Tre spelare förlorar sin hemväg på grund av en
-  fjärdes anslutning.
+**The honest one with a bad connection.**
 
----
-
-## Fall 4: En spelarstad under belägring
-
-**Vad texten säger.** En spelarstad är charterland, inte stad (3.3), så trettio sekunder och fem minuter gäller
-(3.4). Belägringen har en fas 1 när som helst och ett fönster på tre timmar som stadens ägare valt (10.4). Den
-förklaras minst tre dygn före (10.4). Angriparen vinner genom att hålla en majoritet av noderna i tio minuter i
-sträck (10.4). Under belägringen är chocken tre minuter, och den som dör kan vakna i valfri säker allierad stad
-(7.6).
-
-**Vad texten inte säger.**
-
-- Om man får logga in inne i en fientlig stads charterland, eller intill en nod, under fönstret **[lucka]**.
-- Om en utloggad kropp som står kvar i fem minuter räknas som att "hålla" en nod **[lucka]**.
-- Om stadens "egna regler" (3.3) får ändra utloggningen **[lucka]**.
-
-**Den som vill fuska: utloggningsbakhållet.**
-
-1. Dagen före fönstret kör angriparna fram till en nod en lugn stund. Ingen har låst dem. De loggar ut, och efter
-   trettio sekunder finns de inte.
-2. En utloggad spelare skickas inte till någon klient (16.4). Försvararnas sensorer och vakter ser ingenting.
-   Fas 1, där försvararen ska se angriparen komma, är överhoppad.
-3. Fönstret öppnar. Angriparna loggar in vid noden, med fordon och ammunition.
-4. Samma knep fungerar för en rånare: logga ut vid ett vadställe och logga in när en vän säger att konvojen
-   kommer. Signaturregeln (3.1), som är spelets grund, gäller inte den som inte finns.
-
-Försvararen kan göra likadant inne i staden, men vinner mindre på det: hen är redan där.
-
-**Den ärliga med dålig anslutning.** En försvarare som tappar anslutningen i fönstret står kvar i fem minuter och
-kan slås ut (3.4). Dör hen vaknar hen i en allierad stad med tre minuters chock (7.6, 10.4). Det är hårt men
-rimligt, och lika för båda sidor.
+- In peace on a road: the crawler stops, since it is the client that moves it and the server runs no physics
+  (16.6). After thirty seconds it is gone and comes back untouched. That holds.
+- Locked: the crawler stands still for five minutes and can neither drive away nor shoot. They also lose fights
+  that they could have driven away from.
+- With crew aboard: it does not stand. See case 3.
 
 ---
 
-## Fall 5: I megastaden
+## Case 3: One in the party is the anchor
 
-**Vad texten säger.** Gator, torg och startdistriktet är stad, utan öppet våld (3.3). Det inre av en anläggning
-(ett valv, ett lager, tunnlarna i undersidan) följer ägarens vakter och regler, och där kan det bli strid
-(3.3). Skytteln och väntsalen är stad, och tullen väntar vid ankomsten (6.6). 3.4 säger bara vad som gäller
-*utanför* stad.
+**What the text says.** The anchor is, in order, the vehicle, the job's place, the group's leader and otherwise
+whoever has been longest in the party (16.3). A player who disconnects stays as the anchor as long as the body
+exists in the world, that is, thirty seconds or five minutes (3.4). Then the anchor moves on in the same order,
+without the party changing server needlessly (16.3).
 
-**Vad texten inte säger.**
+**Assessment of the anchor itself.** The anchor only decides which cell server owns the party. The text gives
+it no effect in the game: the switch happens "as in an ordinary hand-over", and "the client notices nothing"
+(16.3). Logging out the anchor thus gives no advantage that can be found in the text. That part holds.
 
-- Vad som händer vid utloggning i stad **[lucka]**. Troligen försvinner man direkt, men det står inte.
-- Om det inre av en anläggning räknas som stad i utloggningens mening **[lucka]**.
-- Om fem-minutersläget ("forcerat") gäller inne i stad **[lucka]**. Forcering hör mest hemma just där (9.7).
-- Var den kommer tillbaka som loggat ut inne i någon annans valv, eller ombord på skytteln mellan två planeter
-  (16.11) **[lucka]**.
+**What the text does not say.**
 
-**Den som vill fuska.**
+- **Whose logout takes the vehicle with it** **[gap]**. 3.4 says "the vehicle they sit in". A crawler with
+  three in the crew (6.2): does it disappear when the gunner logs out? When the owner logs out and two stay?
+  Is the crew then left standing on the ground in the wilderness?
+- The same contradiction as in case 2: 16.3 lets a knocked-out vehicle be the anchor "as long as the wreck
+  stands", while 3.4 can make it disappear after five minutes **[gap]**.
 
-- *Tjuven i valvet (9.7):* hen blir upptäckt och loggar ut. Räknas valvet som stad är hen borta direkt, med
-  datakärnan.
-- *Tjuven som kommer tillbaka:* räknas valvet inte som stad, står hen kvar fem minuter. Hittar vakterna hen
-  inte, loggar hen in nästa kväll inne i valvet ("på samma plats", 3.4). De steg som är klara behåller hen (3.8).
-  Ett inbrott kan då göras en kväll i taget, utan att någon kan se hen däremellan.
-- *Smugglaren på skytteln:* hen bär het last (6.3) och loggar ut under färden. Kommer hen tillbaka på
-  ankomstsidan förbi tullen, har hen gått runt tullen (6.6).
+**An example: Park & Breach (9.9).** Three go into a ruin. The fourth stays in the crawler as a guard. The
+vehicle is the anchor.
 
-**Den ärliga med dålig anslutning.** I stad förlorar hen ingenting. Det håller.
-
----
-
-## Fall 6: Servern faller, inte klienten
-
-**Vad texten säger.** En cellserver som faller ersätts, och entiteterna läses in från senast sparade läge.
-Spelarna tappar några sekunder, inget av värde (16.9). Ett ägarbyte gäller först när det är bokfört, så
-ingenting kan finnas två gånger (16.9). Gateway håller klientens anslutning (16.2), och det finns en gateway
-(16.1, tabellen). Vid ett annonserat stopp loggas spelarna ut enligt 3.4 (16.10).
-
-**Vad texten inte säger.**
-
-- **Vad som händer när gateway faller** **[lucka]**. 16.9 nämner bara cellservern och världsservern. Faller
-  den enda gatewayen tappar alla spelare anslutningen samtidigt, och enligt 3.4 räknas det som om var och en
-  loggat ut. NPC:erna lever i cellservrarna (16.7) och fortsätter.
-- Om klockorna för trettio sekunder och fem minuter sparas med läget **[lucka]**. Gör de inte det kan en kropp
-  i fem-minutersläget försvinna direkt efter en omstart, eller stå kvar för länge.
-- Hur det annonserade stoppet går ihop med fem minuter **[lucka]**. Är servern stoppad kan ingen slå ut någon.
-
-**Den som vill fuska.**
-
-- Hen lägger en förlorad strid nära det annonserade stoppet. Slutar fem-minutersläget när servern stängs, är
-  hen räddad.
-- Kan en klient få en cellserver att falla (överlast, ett fel), backas allt några sekunder (16.9). Vinsten är
-  liten: ett lås som just byggts, några skott. Takt och storlek begränsas per klient i gateway (16.12).
-
-**Den ärliga.**
-
-- En cellserver som faller kostar båda sidor några sekunder. Det är rättvist.
-- Faller gatewayen mitt i en strid mot ett NPC-rånarband står alla spelare stilla i fem minuter medan banden
-  skjuter och lastar. Spelarna straffas för operatörens fel. Det går emot andan i 3.4 och 3.6.
+- *The one who wants to cheat:* if the guard is not the owner, and the guard's logout takes the vehicle with it,
+  a crew member can make another's vehicle and cargo leave the world. Robbers who approach cannot take anything,
+  but neither can the group that is left in the ruin.
+- *The honest one:* the guard's connection fails. After thirty seconds the crawler is gone, with the crane and
+  what was already loaded. The group comes out of the ruin and has no vehicle. Three players lose their way home
+  because of a fourth's connection.
 
 ---
 
-## Övrigt: skydd "medan ägaren är offline"
+## Case 4: A player town under siege
 
-Avsnitt 5 säger att skördarens reaktorkärna "är skyddad medan ägaren är offline". 10.3 säger att förråd,
-verktyg och kärna i en fristående struktur "är skyddade medan ägaren är borta". Det står inte vad som gäller när
-ägaren är inloggad någon annanstans **[lucka]**. Läst ordagrant är en inloggad ägare sämre skyddad än en
-utloggad. Då blir utloggning en sköld: ägaren ser att skördaren angrips och loggar ut. Och den som spelar
-förlorar mer än den som inte gör det, vilket är 3.6 bakvänt.
+**What the text says.** A player town is charter land, not a town (3.3), so thirty seconds and five minutes
+apply (3.4). The siege has a phase 1 at any time and a window of three hours that the town's owner has chosen
+(10.4). It is declared at least three days ahead (10.4). The attacker wins by holding a majority of the nodes
+for ten minutes in a row (10.4). During the siege the shock is three minutes, and whoever dies can wake up in
+any safe allied town (7.6).
+
+**What the text does not say.**
+
+- Whether one may log in inside an enemy town's charter land, or next to a node, during the window **[gap]**.
+- Whether a logged-out body that stays for five minutes counts as "holding" a node **[gap]**.
+- Whether the town's "own rules" (3.3) may change the logout **[gap]**.
+
+**The one who wants to cheat: the logout ambush.**
+
+1. The day before the window the attackers drive up to a node in a quiet moment. No one has locked them. They
+   log out, and after thirty seconds they do not exist.
+2. A logged-out player is not sent to any client (16.4). The defenders' sensors and guards see nothing. Phase 1,
+   where the defender is to see the attacker coming, is skipped.
+3. The window opens. The attackers log in at the node, with vehicles and ammunition.
+4. The same trick works for a robber: log out at a ford and log in when a friend says the convoy is coming. The
+   signature rule (3.1), which is the foundation of the game, does not apply to one who does not exist.
+
+The defender can do the same inside the town, but gains less from it: they are already there.
+
+**The honest one with a bad connection.** A defender who loses the connection in the window stays for five
+minutes and can be knocked out (3.4). If they die they wake up in an allied town with three minutes of shock
+(7.6, 10.4). That is hard but reasonable, and the same for both sides.
 
 ---
 
-## Vad texten lämnar osagt
+## Case 5: In the megacity
 
-| # | Osagt | Avsnitt | Vad som hänger på det |
+**What the text says.** Streets, squares and the starting district are town, without open violence (3.3). The
+interior of a facility (a vault, a warehouse, the tunnels in the underside) follows the owner's guards and
+rules, and there a fight can happen (3.3). The shuttle and the waiting hall are town, and customs waits at
+arrival (6.6). 3.4 only says what applies *outside* a town.
+
+**What the text does not say.**
+
+- What happens at logout in a town **[gap]**. Probably one disappears at once, but it is not stated.
+- Whether the interior of a facility counts as town in the sense of logout **[gap]**.
+- Whether five-minute mode ("breached") applies inside a town **[gap]**. Breaching belongs mostly right there
+  (9.7).
+- Where one comes back who logged out inside someone else's vault, or aboard the shuttle between two planets
+  (16.11) **[gap]**.
+
+**The one who wants to cheat.**
+
+
+- *The thief in the vault (9.7):* they are discovered and log out. If the vault counts as town they are gone at
+  once, with the data core.
+- *The thief who comes back:* if the vault does not count as town they stay five minutes. If the guards do not
+  find them, they log in the next evening inside the vault ("at the same place", 3.4). They keep the steps that
+  are done (3.8). A break-in can then be done one evening at a time, without anyone being able to see them in
+  between.
+- *The smuggler on the shuttle:* they carry hot cargo (6.3) and log out during the trip. If they come back on
+  the arrival side past customs, they have gone around customs (6.6).
+
+**The honest one with a bad connection.** In a town they lose nothing. That holds.
+
+---
+
+## Case 6: The server falls, not the client
+
+**What the text says.** A cell server that falls is replaced, and the entities are loaded from the last saved
+state. The players lose a few seconds, nothing of value (16.9). A change of owner only applies once it is
+booked, so nothing can exist twice (16.9). The gateway holds the client's connection (16.2), and there is one
+gateway (16.1, the table). At an announced stop the players are logged out under 3.4 (16.10).
+
+**What the text does not say.**
+
+- **What happens when the gateway falls** **[gap]**. 16.9 only mentions the cell server and the world server.
+  If the single gateway falls, all players lose the connection at the same time, and under 3.4 that counts as
+  each of them having logged out. The NPCs live in the cell servers (16.7) and carry on.
+- Whether the clocks for thirty seconds and five minutes are saved with the state **[gap]**. If they are not,
+  a body in five-minute mode can disappear right after a restart, or stay too long.
+- How the announced stop fits with five minutes **[gap]**. If the server is stopped, no one can knock anyone
+  out.
+
+**The one who wants to cheat.**
+
+- They place a lost fight near the announced stop. If five-minute mode ends when the server closes, they are
+  saved.
+- If a client can make a cell server fall (overload, a fault), everything is rolled back a few seconds (16.9).
+  The gain is small: a lock that was just built, a few shots. Rate and size are limited per client in the
+  gateway (16.12).
+
+**The honest one.**
+
+- A cell server that falls costs both sides a few seconds. That is fair.
+- If the gateway falls in the middle of a fight against an NPC robber band, all players stand still for five
+  minutes while the band shoots and loads. The players are punished for the operator's fault. That goes against
+  the spirit of 3.4 and 3.6.
+
+---
+
+## Other: protection "while the owner is offline"
+
+Section 5 says that the harvester's reactor core "is protected while the owner is offline". 10.3 says that
+stores, tools and core in a freestanding structure "are protected while the owner is away". It does not say what
+applies when the owner is logged in somewhere else **[gap]**. Read literally, a logged-in owner is worse
+protected than a logged-out one. Then logging out becomes a shield: the owner sees the harvester being attacked
+and logs out. And whoever plays loses more than whoever does not, which is 3.6 turned upside down.
+
+---
+
+## What the text leaves unsaid
+
+| # | Unsaid | Section | What hangs on it |
 |---|---|---|---|
-| 1 | Vad som händer efter fem minuter med ett fordon eller en kropp som redan är utslagen | 3.4 mot 8.7 och 16.3 | Om stridsutloggning lönar sig (fall 2) |
-| 2 | Vilket lås som räknas: nivå, avstånd, NPC eller spelare | 3.4, 3.7 | Om man kan smita innan låset, eller låsas fast av vem som helst |
-| 3 | Om ett lås på fordonet räknas som ett lås på den som sitter i det | 3.4, 3.7 | Trettio sekunder eller fem minuter för varje åkare |
-| 4 | Hur många "de senaste minuterna" är | 3.4 | Hur länge efter en strid man är bunden |
-| 5 | Om spelaren ser vilket läge hen är i innan hen loggar ut | 3.4, 3.7 | Om löftet om "lugn och ro" går att lita på |
-| 6 | Vems utloggning som tar med fordonet när flera sitter i det | 3.4, 6.2, 16.3 | Besättningar, Park & Breach |
-| 7 | Om en utloggad kropp kan dö, och var spelaren då kommer tillbaka | 3.4 mot 7.6 | Slitage på chippen, ryggsäckens öde |
-| 8 | Om en kropp som återtar anslutningen inom de fem minuterna får tillbaka kontrollen | 3.4 | En kort störning i nätet |
-| 9 | Hur lång tid det tar att lyfta av en container | 3.2, 6.2 | Om fem minuter räcker för ett rån |
-| 10 | Vad som gäller vid inloggning: syns man direkt, får man agera direkt, i en annans stad eller valv | 3.4, 3.3, 10.4 | Utloggningsbakhållet (fall 4, 5) |
-| 11 | Var man kommer tillbaka om platsen har ändrats: is som smält (4.4), en struktur som byggts (10.3), skytteln (16.11) | 3.4 | Både fusk och ärlig förlust |
-| 12 | Utloggning i stad och i en anläggnings inre | 3.3, 3.4 | Tjuven i valvet |
-| 13 | Om tiden går för kyld last och kontrakt medan fordonet är borta | 3.4, 6.3 | Om utloggning stoppar en klocka |
-| 14 | Vad som gäller när gateway faller, och vid annonserat stopp | 16.9, 16.10 | Straff för operatörens fel, eller en flyktväg |
-| 15 | Vad som är skyddat när ägaren är inloggad | 5, 10.3 | Om utloggning är en sköld för strukturer |
-| 16 | Antal konton per person | 2.5 | En utkik som ingen kan se |
+| 1 | What happens after five minutes with a vehicle or a body that is already knocked out | 3.4 against 8.7 and 16.3 | Whether combat logout pays (case 2) |
+| 2 | Which lock counts: level, distance, NPC or player | 3.4, 3.7 | Whether one can slip away before the lock, or be locked down by anyone |
+| 3 | Whether a lock on the vehicle counts as a lock on the one sitting in it | 3.4, 3.7 | Thirty seconds or five minutes for each rider |
+| 4 | How many "the last few minutes" are | 3.4 | How long after a fight one is bound |
+| 5 | Whether the player sees which mode they are in before they log out | 3.4, 3.7 | Whether the promise of "in peace" can be relied on |
+| 6 | Whose logout takes the vehicle with it when several sit in it | 3.4, 6.2, 16.3 | Crews, Park & Breach |
+| 7 | Whether a logged-out body can die, and where the player then comes back | 3.4 against 7.6 | Wear on the chips, the fate of the backpack |
+| 8 | Whether a body that regains the connection within the five minutes gets control back | 3.4 | A short disturbance in the network |
+| 9 | How long it takes to lift off a container | 3.2, 6.2 | Whether five minutes is enough for a robbery |
+| 10 | What applies at login: whether one is seen at once, whether one may act at once, in another's town or vault | 3.4, 3.3, 10.4 | The logout ambush (cases 4, 5) |
+| 11 | Where one comes back if the place has changed: ice that has melted (4.4), a structure that was built (10.3), the shuttle (16.11) | 3.4 | Both cheating and honest loss |
+| 12 | Logout in a town and in a facility's interior | 3.3, 3.4 | The thief in the vault |
+| 13 | Whether time runs for refrigerated cargo and contracts while the vehicle is away | 3.4, 6.3 | Whether logout stops a clock |
+| 14 | What applies when the gateway falls, and at an announced stop | 16.9, 16.10 | Punishment for the operator's fault, or an escape route |
+| 15 | What is protected when the owner is logged in | 5, 10.3 | Whether logout is a shield for structures |
+| 16 | Number of accounts per person | 2.5 | A lookout no one can see |
 
 ---
 
-## Förslag
+## Proposals
 
-Varje förslag har alternativ som ägaren kan välja mellan. Kostnaden är vad spelaren förlorar, vad som måste
-byggas eller vilken annan regel som blir svagare.
+Each proposal has alternatives that the owner can choose between. The cost is what the player loses, what must
+be built or which other rule becomes weaker.
 
-### 1. Slutet på de fem minuterna (lucka 1, 7)
+### 1. The end of the five minutes (gap 1, 7)
 
-- **A. Det som slagits ut stannar.** Ett fordon som slås ut under de fem minuterna blir ett vrak som vilket annat
-  (8.7), och en kropp som dör vaknar på kliniken med slitage (7.6). Bara det som är oskatt efter fem minuter
-  försvinner. *Kostnad:* den ärliga som tappar anslutningen förlorar lika mycket som den som förlorar striden.
-  Enkelt, och stridsutloggning lönar sig aldrig.
-- **B. Fönstret förlängs medan någon arbetar.** Pågår lyft eller strid mot kroppen löper tiden vidare, med ett
-  tak, till exempel femton minuter. *Kostnad:* ett tak till att välja, och rånare kan hålla en kropp fast genom
-  att låtsas arbeta.
-- **C. Behåll fem minuter som tak.** *Kostnad:* stridsutloggning ger ett tak på förlusten. Då måste en containers
-  lyfttid sättas så att en crawler hinner tömmas på fem minuter, och det binder ett tal som andra regler behöver.
+- **A. What was knocked out stays.** A vehicle that is knocked out during the five minutes becomes a wreck like
+  any other (8.7), and a body that dies wakes up at the clinic with wear (7.6). Only what is untouched after
+  five minutes disappears. *Cost:* the honest player who loses the connection loses as much as the one who loses
+  the fight. Simple, and combat logout never pays.
+- **B. The window is extended while someone is working.** If lifting or a fight against the body is going on,
+  the time keeps running, up to a ceiling, for example fifteen minutes. *Cost:* one more ceiling to choose, and
+  robbers can hold a body in place by pretending to work.
+- **C. Keep five minutes as the ceiling.** *Cost:* combat logout gives a ceiling on the loss. Then a
+  container's lift time must be set so that a crawler can be emptied in five minutes, and that fixes a number
+  that other rules need.
 
-### 2. Vilket lås som räknas, och att spelaren ser det (lucka 2–5)
+### 2. Which lock counts, and that the player sees it (gap 2-5)
 
-- **A. Varje lås, av vem som helst, på personen eller fordonet hen sitter i.** *Kostnad:* en förbipasserande eller
-  en flock kan binda vem som helst i fem minuter. Spelaren måste se läget innan hen loggar ut, och då får hen veta
-  att någon låser också under hjälmens nivå. Hjälmens värde (3.7) blir mindre.
-- **B. En fast nivå för alla, till exempel 30 %, och bara lås inom vapnens räckvidd.** Utloggningsknappen visar
-  "30 s" eller "5 min". *Kostnad:* den som ser fienden först kan fortfarande smita innan låset når nivån.
-- **C. Lås från en spelare eller en fientlig NPC, men inte från djur, och läget visas inte.** *Kostnad:* löftet
-  om "lugn och ro" går inte att lita på, och en ärlig spelare kan förlora utan att ha vetat om risken.
+- **A. Every lock, by anyone, on the person or the vehicle they sit in.** *Cost:* a passer-by or a pack can bind
+  anyone for five minutes. The player must see the mode before they log out, and then they get to know that
+  someone is locking also below the helmet's level. The helmet's value (3.7) becomes smaller.
+- **B. One fixed level for all, for example 30%, and only locks within weapon range.** The logout button shows
+  "30 s" or "5 min". *Cost:* whoever sees the enemy first can still slip away before the lock reaches the level.
+- **C. Locks from a player or a hostile NPC, but not from animals, and the mode is not shown.** *Cost:* the
+  promise of "in peace" cannot be relied on, and an honest player can lose without having known the risk.
 
-### 3. Vems utloggning som tar med fordonet (lucka 6)
+### 3. Whose logout takes the vehicle with it (gap 6)
 
-- **A. Bara ägarens, och bara när ingen annan spelare sitter i det.** *Kostnad:* en ägare som tappar
-  anslutningen lämnar fordonet åt besättningen, som får skydda det. Det står kvar så länge någon är kvar.
-- **B. Den siste som lämnar tar det med sig.** *Kostnad:* en besättningsman kan få ägarens fordon och last att
-  lämna världen. Kräver en regel om ägarens samtycke.
-- **C. Fordon försvinner aldrig, bara kroppar.** *Kostnad:* den som loggar ut i vildmarken med last lämnar den
-  utsatt. Det bryter löftet i 3.4 att ingen förlorar något i lugn och ro.
+- **A. Only the owner's, and only when no other player sits in it.** *Cost:* an owner who loses the connection
+  leaves the vehicle to the crew, who must protect it. It stays as long as someone is left.
+- **B. The last one to leave takes it with them.** *Cost:* a crew member can make the owner's vehicle and cargo
+  leave the world. Requires a rule about the owner's consent.
+- **C. Vehicles never disappear, only bodies.** *Cost:* whoever logs out in the wilderness with cargo leaves it
+  exposed. That breaks the promise in 3.4 that no one loses anything in peace.
 
-### 4. Inloggningen (lucka 10–12)
+### 4. Login (gap 10-12)
 
-- **A. Den som loggar in syns direkt med full signatur och kan inte strida eller forcera de första trettio
-  sekunderna.** *Kostnad:* också den ärliga som kommer tillbaka är utsatt en stund, och en plats där rånare väntar
-  blir farligare. Bakhållet med utloggning blir sämre men inte omöjligt.
-- **B. Inloggning flyttas till närmaste tillåtna plats:** utanför en fientlig stads charterland under fönstret,
-  ut ur en annans anläggning, till ankomsthallen före tullen, upp på fast mark. *Kostnad:* en regel per sorts
-  plats, och servern måste kunna räkna ut "närmaste tillåtna".
-- **C. Behåll "samma plats" utan villkor.** *Kostnad:* utloggningsbakhållet står kvar, och fas 1 i belägringen
-  och signaturregeln (3.1) kan kringgås av den som planerar.
+- **A. Whoever logs in is seen at once with full signature and cannot fight or breach for the first thirty
+  seconds.** *Cost:* the honest one who comes back is also exposed for a while, and a place where robbers wait
+  becomes more dangerous. The logout ambush gets worse but not impossible.
+- **B. Login is moved to the nearest permitted place:** outside an enemy town's charter land during the window,
+  out of another's facility, to the Arrivals Hall before customs, up onto solid ground. *Cost:* one rule per
+  kind of place, and the server must be able to work out "nearest permitted".
+- **C. Keep "the same place" without conditions.** *Cost:* the logout ambush remains, and phase 1 of the siege
+  and the signature rule (3.1) can be bypassed by anyone who plans.
 
-A och B går att kombinera.
+A and B can be combined.
 
-### 5. Serverns egna fel (lucka 14)
+### 5. The server's own faults (gap 14)
 
-- **A. Faller gateway fryses striderna.** Cellservern ser att alla klienter föll samtidigt och stoppar tiden för
-  fem-minuterslägena och för NPC:er nära spelare, till ett tak. *Kostnad:* en sak till att bygga och prova, och
-  en fråga om vad "samtidigt" är.
-- **B. Ett massbortfall räknas som lugn och ro: alla försvinner direkt.** *Kostnad:* blir en flyktväg för den som
-  kan få gateway att falla, till exempel genom överlast.
-- **C. Som vanlig tappad anslutning.** *Kostnad:* spelarna straffas för operatörens fel.
+- **A. If the gateway falls, fights are frozen.** The cell server sees that all clients fell at the same time
+  and stops the clock for the five-minute modes and for NPCs near players, up to a ceiling. *Cost:* one more
+  thing to build and test, and a question of what "at the same time" is.
+- **B. A mass drop counts as in peace: everyone disappears at once.** *Cost:* becomes an escape route for
+  anyone who can make the gateway fall, for example by overload.
+- **C. As an ordinary dropped connection.** *Cost:* the players are punished for the operator's fault.
 
-För det annonserade stoppet i alla tre: inga nya strider de sista minuterna före, och fem-minuterslägena hinner
-ta slut innan servern stängs.
+For the announced stop in all three: no new fights in the last minutes before, and the five-minute modes have
+time to end before the server closes.
 
-### 6. Skydd medan ägaren är borta (lucka 15)
+### 6. Protection while the owner is away (gap 15)
 
-- **A. Kärnan, förrådet och verktygen är alltid skyddade, inloggad eller inte.** *Kostnad:* ingen. Texten blir
-  bara tydligare.
-- **B. Skyddet gäller bara utloggad, och slår till först efter en stund, till exempel en timme.** *Kostnad:* den
-  som spelar förlorar mer än den som inte gör det, vilket går emot 3.6.
+- **A. The core, the store and the tools are always protected, logged in or not.** *Cost:* none. The text only
+  becomes clearer.
+- **B. The protection applies only when logged out, and takes effect only after a while, for example an hour.**
+  *Cost:* whoever plays loses more than whoever does not, which goes against 3.6.
 
-### 7. Tiden medan man är borta (lucka 13)
+### 7. Time while one is away (gap 13)
 
-- **A. Världens tid går.** Kyld last blir sämre och kontraktets frist löper. *Kostnad:* den som tappar
-  anslutningen med kyld last kan förlora den. Ingen klocka går att stoppa med en utloggning.
-- **B. Lastens klocka står still, kontraktets frist går.** *Kostnad:* utloggning blir ett sätt att frysa kyld last
-  och köra den långt. En regel till att förklara.
+- **A. The world's time runs.** Refrigerated cargo gets worse and the contract's deadline runs. *Cost:* whoever
+  loses the connection with refrigerated cargo can lose it. No clock can be stopped by a logout.
+- **B. The cargo's clock stands still, the contract's deadline runs.** *Cost:* logout becomes a way to freeze
+  refrigerated cargo and drive it far. One more rule to explain.
 
 ---
 
-## Vad prövningen inte har gjort
+## What the test has not done
 
-- Inga tal är prövade: hur fort ett lås byggs, hur lång en lyft är och hur länge en crawler tål beskjutning står
-  inte i texten. Fem minuter kan räcka eller inte räcka beroende på dem.
-- Ingen strid är spelad. Domen bygger på hur texten läses, och där den kan läsas på två sätt står båda.
+- No numbers are tested: how fast a lock is built, how long a lift is and how long a crawler withstands fire is
+  not in the text. Five minutes may or may not be enough, depending on them.
+- No fight is played. The verdict rests on how the text is read, and where it can be read two ways, both are
+  stated.

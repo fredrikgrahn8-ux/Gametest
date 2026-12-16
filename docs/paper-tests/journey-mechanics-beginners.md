@@ -1,572 +1,584 @@
-# Prövning på papper: resan, de tre mekanikerna och nybörjaren
+# Paper test: the journey, the three mechanics and the beginner
 
-Prövar punkt 1, 5 och 10 i avsnitt 15 av [spelkonceptet](../spelkoncept.md). Bara regler som står i konceptet
-är använda. Där ett steg krävde något som inte står där är det märkt **(lucka)**. Avsnittsnummer utan annan
-uppgift syftar på konceptet.
+Tests points 1, 5 and 10 in section 15 of [the game concept](../game-concept.md). Only rules that stand in the
+concept are used. Where a step needed something that does not stand there, it is marked **(gap)**. Section numbers
+with no other source refer to the concept.
 
-## Sammanfattning
+## Summary
 
-| Punkt | Dom | Varför |
+| Point | Verdict | Why |
 |---|---|---|
-| 1. Resan bär spelet | **Delvis** | Besluten skiljer sig mellan en het, en kyld och en strålande last och mellan planeterna, men de flesta fattas före avfärd, den lagliga resan i korridor har inget beslut alls, och texten säger inte hur ofta något händer under en kvart. |
-| 5. Tre mekaniker räcker | **Nej** | Två av tio uppdragsformer går helt in. Två saknade arbetsslag (lagning och vård, mätning) går att lägga in under samma princip, men tre system gör det inte: behörighet, spårning och hållning. |
-| 10. Bredden går att lära sig | **Delvis** | Den lånade uppsättningen och de sex leden ger en ram, men konceptet säger inte vad som ger lärlingen det första jobbet, och första kvällen möter hen omkring 28 begrepp varav tolv inte går att skjuta upp. |
+| 1. The journey carries the game | **Partly** | The decisions differ between a hot, a chilled and a radiating cargo and between the planets, but most are made before departure, the lawful journey in a corridor has no decision at all, and the text does not say how often anything happens in a quarter of an hour. |
+| 5. Three mechanics are enough | **No** | Two of ten mission forms fit entirely. Two missing kinds of work (repair and care, survey) can be fitted in under the same principle, but three systems cannot: authorization, tracking and stance. |
+| 10. The breadth can be learned | **Partly** | The borrowed set and the six legs give a frame, but the concept does not say what gives the apprentice the first job, and on the first evening they meet about 28 concepts, twelve of which cannot be put off. |
 
 ---
 
-## Punkt 1. Resan bär spelet
+## Point 1. The journey carries the game
 
-### Vad reglerna ger att besluta med
+### What the rules give to decide with
 
-Under färd vägs tid, signatur och slitage mot varandra (3.1). Det som ändrar läget är framdrivning (6.1),
-lastens fem egenskaper (6.3), zonen (3.3), årstiden (4.4), planetens väder (14.4), tullen (6.5, 9.2) och
-småfraktionernas sinnen (12.1). Körningen i sig är inget moment: fordon byggs "inte [efter] komplex
-offroad-simulering" (6).
+Under way, time, signature and wear are weighed against each other (3.1). What changes the situation is
+propulsion (6.1), the cargo's five properties (6.3), the zone (3.3), the season (4.4), the planet's weather (14.4),
+customs (6.5, 9.2) and the minor factions' senses (12.1). The driving itself is no moment: vehicles are built "not
+[for] complex offroad simulation" (6).
 
-I listorna nedan är **F** ett beslut före avfärd och **U** ett beslut under färd. *Tvingat* betyder att
-reglerna bara lämnar ett rimligt svar.
+In the lists below, **B** is a decision before departure and **U** a decision under way. *Forced* means that the
+rules leave only one reasonable answer.
 
-### Tio resor
+### Ten journeys
 
-**Resa 1. Bulkmalm (tung). Fjordvärlden, höst, klart. Lånad hjulcrawler, ensam. Gruvstad till megastad längs
-huvudled, lagligt.**
+**Journey 1. Bulk ore (heavy). Fjord World, autumn, clear. Borrowed wheeled crawler, alone. Mining town to megacity
+along the main road, lawful.**
 
-- F: Köra själv eller ställa containern på maglev (6.4)? Lagligt gods får åka kollektivt. Vad maglev kostar
-  och rymmer står inte **(lucka)**, så det går inte att säga om resan alls blir av.
-- F: Led eller genväg över högslätten? *Tvingat.* Lasten har ingen klocka, tung last utesluter mjuk mark och
-  svaga broar, genvägen sliter, och på hösten vandrar flockarna där (4.4).
-- U: Fart. *Tvingat.* Leden är korridor: patrullerad, och den rånade ersätts (3.3, 11.1). Signaturen har ingen
-  följd, eftersom tullen ändå ser hen vid porten. Kvar är slitage mot en tidsfrist som inte är angiven.
-- U: Tullen. Deklarera rätt, eller fel för lägre avgift (6.5). Ett verkligt val.
+- B: Drive themselves or put the container on the maglev (6.4)? Lawful goods may travel by public transport. What
+  the maglev costs and holds is not written **(gap)**, so it cannot be said whether the journey happens at all.
+- B: The road or a shortcut over the highlands? *Forced.* The cargo has no clock, a heavy cargo rules out soft
+  ground and weak bridges, the shortcut wears, and in autumn the packs migrate there (4.4).
+- U: Speed. *Forced.* The road is a corridor: patrolled, and the robbed is compensated (3.3, 11.1). Signature has no
+  consequence, since customs sees them at the gate anyway. What remains is wear against a deadline that is not
+  stated.
+- U: Customs. Declare correctly, or wrongly for a lower fee (6.5). A real choice.
 
-Beslut under färd: ett, och det ligger vid porten.
+Decisions under way: one, and it lies at the gate.
 
-**Resa 2. Otullad legering (tung, het). Fjordvärlden, vinter, klar natt. Bandcrawler, ensam. Över fjordisen
-förbi tullbojarna.**
+**Journey 2. Uncleared alloy (heavy, hot). Fjord World, winter, clear night. Tracked crawler, alone. Across the
+fjord ice past the toll buoys.**
 
-- F: Isen eller porten (13, punkt 1).
-- F: Vilken natt. En klar natt på öppen yta höjer signaturen, snöfall sänker den (3.1). Om spelaren kan se
-  vädret i förväg står inte **(lucka)**.
-- F: Var isen bär en tung last. Det är kunskap (7, axeln Veta) eller en köpt iskarta (12.4, Lotsgillet).
-- F: Band (tysta, långsamma) eller svävkjol (is, bullrig) (6.1).
-- U: Väg mellan bojarnas täckning. Den syns bara med chippet *Sensortolkning* (7.1). Utan det är valet en
-  gissning.
-- U: Fart per sträcka. Lasten har ingen klocka, så långsamt är alltid rätt så länge inget fönster stänger.
-- U: Om "bojen ser dig": stanna och kallna, vända eller köra. Vad tullen gör när en boj har sett någon på
-  isen står inte. Tullbåtarna ligger rimligen infrusna som pråmarna (4.4) **(lucka)**.
-- U: Var lasten kommer in i staden. De dolda båthusen (4.1) ligger vid vatten som nu är is **(lucka)**.
+- B: The ice or the gate (13, point 1).
+- B: Which night. A clear night on open ground raises signature, snowfall lowers it (3.1). Whether the player can
+  see the weather in advance is not written **(gap)**.
+- B: Where the ice bears a heavy cargo. That is knowledge (7, the Know axis) or a bought ice chart (12.4, the
+  Pilots' Guild).
+- B: Tracks (quiet, slow) or hover skirt (ice, noisy) (6.1).
+- U: A path between the buoys' coverage. It shows only with the chip *Sensor Reading* (7.1). Without it the choice is
+  a guess.
+- U: Speed per stretch. The cargo has no clock, so slow is always right as long as no window closes.
+- U: If "the buoy sees you": stop and cool, turn back or drive. What customs does when a buoy has seen someone on
+  the ice is not written. The customs boats are presumably frozen in like the barges (4.4) **(gap)**.
+- U: Where the cargo enters the town. The hidden boathouses (4.1) lie at water that is now ice **(gap)**.
 
-Beslut under färd: tre till fyra. Det här är resan konceptet är skrivet för.
+Decisions under way: three to four. This is the journey the concept is written for.
 
-**Resa 3. Piratkopierade chip (heta, liten volym). Fjordvärlden, sommar, dimma. Svävbåt, förare och
-sensoroperatör. Genom skärgården.**
+**Journey 3. Pirated chips (hot, small volume). Fjord World, summer, fog. Hover boat, driver and sensor operator.
+Through the archipelago.**
 
-- F: Skärgården eller en het låda bland tjugo lagliga genom porten (6.5).
-- F: Dimman sänker allas signatur och sensorräckvidden (3.1, 4.4), men svävkjolen är bullrig (6.1). Om dimma
-  dämpar ljud eller bara ljus och värme står inte **(lucka)**.
-- U (sensoroperatören): väg, störsändare av eller på, när farten ska ner. Om en störsändare själv syns som
-  radio står inte **(lucka)**.
-- U: Möte med en tullbåt i dimman. På nära håll går allt att låsa (3.7). Släcka och ligga still, fly, eller
-  betala en inspektör som minns (6.5, 9.3).
-- Föraren har inget eget beslut. Alla val ligger på sensorplatsen, som 6.2 också säger.
+- B: The archipelago or a hot box among twenty lawful ones through the gate (6.5).
+- B: Fog lowers everyone's signature and sensor range (3.1, 4.4), but the hover skirt is noisy (6.1). Whether fog
+  dampens sound or only light and heat is not written **(gap)**.
+- U (sensor operator): path, jammer off or on, when to slow down. Whether a jammer itself shows as radio is not
+  written **(gap)**.
+- U: Meeting a customs boat in the fog. At close range everything can be locked (3.7). Douse and lie still, flee,
+  or pay an inspector who remembers (6.5, 9.3).
+- The driver has no decision of their own. All the choices lie at the sensor slot, as 6.2 also says.
 
-Beslut under färd: tre till fyra för sensoroperatören, noll för föraren.
+Decisions under way: three to four for the sensor operator, none for the driver.
 
-**Resa 4. Medicinska kulturer (kylda, ömtåliga). Fjordvärlden, vår, regn och vårflod. Hjulcrawler, ensam.
-Urskogen till megastaden, lagligt.**
+**Journey 4. Medical cultures (chilled, fragile). Fjord World, spring, rain and spring flood. Wheeled crawler,
+alone. The primeval forest to the megacity, lawful.**
 
-- F: Lasta nu eller vänta på bättre väglag. När lasten är ombord går klockan.
-- F: Väg. *Tvingat.* Vadställena är borta (4.4) och ömtålig last tål inte fart i terräng (6.3). Kvar är leden.
-- U: Fart. *Tvingat.* Så fort leden tillåter, eftersom klockan går och lasten är laglig.
-- U: Sträckan från skogen till korridoren är fri mark. Regnet sänker signaturen. Det enda valet är om hen
-  saktar in förbi flockens vadställe (12.4, Skymningsflocken) eller håller klockan.
-- U: Kranplatsen, som sköter kylningen (6.2), är obemannad. Vad "sämre förmåga" betyder för en kyld last står
-  inte **(lucka)**.
-- U: Tullen på vårens dyraste dag. Om en inspektion kostar tid mot klockan, och om det går att betala sig
-  förbi kön, står inte **(lucka)**.
+- B: Load now or wait for better road conditions. When the cargo is aboard, the clock runs.
+- B: Path. *Forced.* The fords are gone (4.4) and fragile cargo does not tolerate speed in rough terrain (6.3). What
+  remains is the road.
+- U: Speed. *Forced.* As fast as the road allows, since the clock runs and the cargo is lawful.
+- U: The stretch from the forest to the corridor is free land. The rain lowers signature. The only choice is whether
+  they slow down past the pack's ford (12.4, the Dusk Pack) or keep to the clock.
+- U: The crane slot, which handles the cooling (6.2), is unmanned. What "worse ability" means for a chilled cargo is
+  not written **(gap)**.
+- U: Customs on the spring's most expensive day. Whether an inspection costs time against the clock, and whether
+  one can pay one's way past the queue, is not written **(gap)**.
 
-Beslut under färd: ett. Två lastegenskaper tillsammans tar bort val i stället för att lägga till dem.
+Decisions under way: one. Two cargo properties together remove choices instead of adding them.
 
-**Resa 5. Reaktorkärna (tung, strålande). Fjordvärlden, höst, storm. Crawler med kran, tre i besättningen.
-Från ett nedslag på högslätten till megastaden.**
+**Journey 5. Reactor core (heavy, radiating). Fjord World, autumn, storm. Crawler with crane, three in the crew.
+From an impact site on the highlands to the megacity.**
 
-- F: Skärmat utrymme eller inte. Det valdes vid rustningen och är bindande (2.1). Utan det syns lasten hela
-  vägen.
-- U (sensor): väg som bär en tung last, och bort från flockens vandring (4.4).
-- U (förare): fart mot radiatorernas värme (6.1).
-- U (skytt): skjuta på flocken eller inte. Flocken undviker fordon som skjutit på den och följer dem som inte
-  gjort det (12.4), så valet gäller också nästa resa.
-- U (kran): surrning och skärmning under gång (6.2).
-- U (alla): när ett bärgarband följer efter. Slåss, släppa en del av lasten, eller styra mot närmaste korridor
-  där patrullen kommer.
-- Stormen håller VTOL på marken (4.4) och bryter lås (3.7).
+- B: Shielded space or not. It was chosen at outfitting and is binding (2.1). Without it the cargo shows the whole
+  way.
+- U (sensor): a path that bears a heavy cargo, and away from the pack's migration (4.4).
+- U (driver): speed against the radiators' heat (6.1).
+- U (gunner): shoot at the pack or not. The pack avoids vehicles that have shot at it and follows those that have
+  not (12.4), so the choice also applies to the next journey.
+- U (crane): lashing and shielding while moving (6.2).
+- U (all): when a salvage band follows. Fight, drop part of the cargo, or steer for the nearest corridor where the
+  patrol comes.
+- The storm keeps VTOLs on the ground (4.4) and breaks locks (3.7).
 
-Beslut under färd: sex eller fler, och alla tre platserna har något att göra. Den rikaste resan av de tio.
+Decisions under way: six or more, and all three slots have something to do. The richest journey of the ten.
 
-**Resa 6. Kyld vävnad. Fjordvärlden, sommar, klart. Frakt-VTOL, ensam. Bergen till megastadens klinik,
-lagligt.**
+**Journey 6. Chilled tissue. Fjord World, summer, clear. Freight VTOL, alone. The mountains to the megacity's
+clinic, lawful.**
 
-- F: VTOL eller crawler. VTOL syns på långt håll (6.1), men för laglig last kostar synlighet ingenting.
-- F: Väg runt en Karantän, där VTOL är dödsdömt (12.4).
-- U: Inget. Ingenting i texten når en VTOL i luften utom Karantänen och höststormen.
+- B: VTOL or crawler. A VTOL is visible from far away (6.1), but for lawful cargo visibility costs nothing.
+- B: A path around a Quarantine, where a VTOL is deadly (12.4).
+- U: None. Nothing in the text reaches a VTOL in the air except the Quarantine and the autumn storm.
 
-Beslut under färd: noll. Vad VTOL kostar i celler och hur lång flygtiden är står inte **(lucka)**. Utan en
-kostnad är VTOL rätt val för all laglig last med klocka, och då finns ingen resa.
+Decisions under way: none. What a VTOL costs in cells and how long the flight time is is not written **(gap)**.
+Without a cost, a VTOL is the right choice for all lawful cargo with a clock, and then there is no journey.
 
-**Resa 7. Elektronik (ömtålig, het). Kanjonvärlden, torrtid. Hjulfordon, två ombord. Gruvstad till megastad.**
+**Journey 7. Electronics (fragile, hot). Canyon World, dry season. Wheeled vehicle, two aboard. Mining town to
+megacity.**
 
-- F: Dag eller natt. Dagshettan dränker värmesignaturer, nattkylan får motorn att lysa (14.4). Det är omvänt
-  mot Fjordvärlden. Hur länge ett dygn varar i verklig tid står inte, så det går inte att säga om spelaren
-  kan välja **(lucka)**.
-- F: Saltslätten (snabb, öppen) eller kanjonen (långsam, dold) (14.3). Ömtålig last gör kanjonen ännu
-  långsammare.
-- U: Skyfall fyller kanjonen på minuter. Upp på slätten och synas, eller stanna.
-- U: Sandstorm slår ut sikt och radio. Köra blint med ömtålig last eller vänta.
+- B: Day or night. The day's heat drowns heat signatures, the night's cold makes the engine glow (14.4). It is the
+  reverse of the Fjord World. How long a day lasts in real time is not written, so it cannot be said whether the
+  player can choose **(gap)**.
+- B: The salt plain (fast, open) or the canyon (slow, hidden) (14.3). Fragile cargo makes the canyon slower still.
+- U: Cloudburst fills the canyon in minutes. Up onto the plain and be seen, or stay.
+- U: Sandstorm knocks out sight and radio. Drive blind with fragile cargo or wait.
 
-Beslut under färd: två, båda utlösta av väder. Innehållet är nytt, formen är densamma som på Fjordvärlden:
-dolt och långsamt mot öppet och snabbt.
+Decisions under way: two, both triggered by weather. The content is new, the form is the same as on the Fjord
+World: hidden and slow against open and fast.
 
-**Resa 8. Livsmedel (kylda). Tidvattensvärlden, monsun. Svävare, ensam. Över tidvattensslätten, lagligt.**
+**Journey 8. Foodstuffs (chilled). Tide World, monsoon. Hovercraft, alone. Across the tidal plain, lawful.**
 
-- F: Åka nu över torr botten eller vänta. Vägen är hav om sex timmar (14.3).
-- F: Fordon. En svävkjol går på både vatten och mark (6.1), så tidvattnet rör inte en svävare. Monsunregnet
-  dränker ljud (14.4), vilket tar bort svävkjolens enda nackdel.
-- U: Inget som texten ger.
+- B: Go now over dry bottom or wait. The road is sea in six hours (14.3).
+- B: Vehicle. A hover skirt works on both water and land (6.1), so the tide does not touch a hovercraft. The
+  monsoon rain drowns sound (14.4), which removes the hover skirt's only drawback.
+- U: Nothing the text gives.
 
-Beslut under färd: noll. Tidvattnet är en tidtabell, inte ett beslut under en kvart, och svävaren i monsun ser
-ut som ett val som alltid är rätt.
+Decisions under way: none. The tide is a timetable, not a decision within a quarter of an hour, and the hovercraft
+in the monsoon looks like a choice that is always right.
 
-**Resa 9. Isotoper (tunga, strålande). Isvärlden, sträng kyla och norrsken. Bandcrawler, två ombord. Från ett
-borrhål till utposten.**
+**Journey 9. Isotopes (heavy, radiating). Ice World, severe cold and aurora. Tracked crawler, two aboard. From a
+borehole to the outpost.**
 
-- F: Vänta på snöstorm, som döljer men tar all sikt (14.4).
-- F: Skärma lasten. *Tvingat.*
-- U: Väg mellan sprickor och is som rör sig. Inga leder finns (14.3).
-- U: Fart mot värme. I kylan syns värme på flera mil, men för vem? Planeten har ingen tull, inga patruller
-  och inga korridorer (14.7), och vilka småfraktioner den har står inte **(lucka)**.
-- Norrskenet slår ut radio i timmar. Om nödsignalen (7.6) då fungerar står inte **(lucka)**.
+- B: Wait for a snowstorm, which hides but takes all sight (14.4).
+- B: Shield the cargo. *Forced.*
+- U: A path between cracks and moving ice. No roads exist (14.3).
+- U: Speed against heat. In the cold heat shows for many miles, but to whom? The planet has no customs, no patrols
+  and no corridors (14.7), and which minor factions it has is not written **(gap)**.
+- The aurora knocks out radio for hours. Whether the distress signal (7.6) then works is not written **(gap)**.
 
-Beslut under färd: ett till två. Utan betraktare är signaturen tom, och det som återstår är terrängkörning,
-som konceptet uttryckligen inte simulerar (6).
+Decisions under way: one to two. Without observers the signature is empty, and what remains is terrain driving,
+which the concept expressly does not simulate (6).
 
-**Resa 10. Utresan. Kassetter och underhållsdelar till två egna skördare. Fjordvärlden, vinter, snöfall.
-Hjulcrawler, ensam. Megastad till högslätten.**
+**Journey 10. The outbound trip. Cassettes and maintenance parts for two harvesters of their own. Fjord World,
+winter, snowfall. Wheeled crawler, alone. Megacity to the highlands.**
 
-- F: Hur många kassetter hen tar med. Kassetter är valuta (8.2), så utresan bär kontanter.
-- F: Väg. Bergspassen har snöat igen (4.4).
-- U: Fart de sista kilometrarna. Den som följer efter hittar skördaren (3.1, 5), så hen vill komma fram
-  kall och tyst.
-- U: Vilket håll hen närmar sig från, av samma skäl.
+- B: How many cassettes they take along. Cassettes are currency (8.2), so the outbound trip carries cash.
+- B: Path. The mountain pass has snowed shut (4.4).
+- U: Speed over the last kilometers. Whoever follows finds the harvester (3.1, 5), so they want to arrive cold and
+  quiet.
+- U: Which direction they approach from, for the same reason.
 
-Beslut under färd: två, och de är bra. De kommer ur att spelaren äger något på målplatsen.
+Decisions under way: two, and they are good. They come from the player owning something at the destination.
 
-### Sammanställning
+### Compilation
 
-| Resa | Beslut före | Beslut under färd | Verkliga val under färd |
+| Journey | Decisions before | Decisions under way | Real choices under way |
 |---|---|---|---|
-| 1. Bulk, led, lagligt | 2 | 2 | 1 (tullen) |
-| 2. Het legering, is | 4 | 4 | 3–4 |
-| 3. Piratchip, dimma | 2 | 3–4 | 3–4 (sensorplatsen) |
-| 4. Kylt och ömtåligt, vårflod | 2 | 4 | 1 |
-| 5. Reaktorkärna, storm | 1 | 6 | 6 |
-| 6. Kyld vävnad, VTOL | 2 | 0 | 0 |
-| 7. Het elektronik, kanjon | 2 | 2 | 2 |
-| 8. Livsmedel, tidvatten | 2 | 0 | 0 |
-| 9. Isotoper, Isvärlden | 2 | 2 | 1–2 |
-| 10. Kassetter ut | 2 | 2 | 2 |
+| 1. Bulk, road, lawful | 2 | 2 | 1 (customs) |
+| 2. Hot alloy, ice | 4 | 4 | 3-4 |
+| 3. Pirated chips, fog | 2 | 3-4 | 3-4 (sensor slot) |
+| 4. Chilled and fragile, spring flood | 2 | 4 | 1 |
+| 5. Reactor core, storm | 1 | 6 | 6 |
+| 6. Chilled tissue, VTOL | 2 | 0 | 0 |
+| 7. Hot electronics, canyon | 2 | 2 | 2 |
+| 8. Foodstuffs, tide | 2 | 0 | 0 |
+| 9. Isotopes, Ice World | 2 | 2 | 1-2 |
+| 10. Cassettes out | 2 | 2 | 2 |
 
-### Svar på frågan
+### Answer to the question
 
-**Blir besluten olika?** Ja, till innehållet. Tre omkopplare avgör nästan allt:
+**Do the decisions differ?** Yes, in content. Three switches decide almost everything:
 
-1. **Laglig eller het.** För laglig last har signaturen bara följd på fri mark. I korridor har den ingen.
-2. **Klocka eller ingen klocka.** Utan klocka är långsamt och tyst alltid rätt. Med klocka är fort alltid rätt
-   om lasten är laglig. Avvägningen i 3.1 finns bara när lasten är het och har en frist.
-3. **Betraktare eller ingen.** Signaturen är ett beslut bara där någon kan märka en.
+1. **Lawful or hot.** For lawful cargo, signature has a consequence only on free land. In a corridor it has none.
+2. **Clock or no clock.** Without a clock, slow and quiet is always right. With a clock, fast is always right if
+   the cargo is lawful. The trade-off in 3.1 exists only when the cargo is hot and has a deadline.
+3. **Observer or none.** Signature is a decision only where someone can notice one.
 
-Till formen är beslutet under färd ett och samma på alla tio resor: sänka farten eller inte, när någon kanske
-märker en. De beslut som verkligen skiljer resorna åt (fordon, natt, väg, skärmning) fattas i led 1 och 2,
-inte under kvarten.
+In form, the decision under way is one and the same on all ten journeys: lower the speed or not, when someone may
+notice. The decisions that really set the journeys apart (vehicle, night, path, shielding) are made in legs 1 and 2,
+not within the quarter of an hour.
 
-**Är den femtionde resan intressant?** Det går inte att svara ja på det som står. En åkare som gör fyra
-resor på en kväll gör femtio på två veckor, alltså inom en årstid (4.4). Det som då ska skilja resa 50 från
-resa 1 är väder, tid på dygnet, tullens omflyttningar (9.2), småfraktionernas tryck (12.3) och andra spelare.
-För inget av dem anger konceptet en takt. Samtidigt säger 4.2 att "långa sträckor är lugna och storslagna"
-och 3.1 att "en kvart mellan två städer är en kvart av beslut". Båda kan inte gälla samma kvart.
+**Is the fiftieth journey interesting?** On what is written, it cannot be answered yes. A hauler who makes four
+journeys in an evening makes fifty in two weeks, that is within one season (4.4). What is then to set journey 50
+apart from journey 1 is weather, time of day, customs' reshuffles (9.2), the minor factions' pressure (12.3) and
+other players. For none of them does the concept give a pace. At the same time 4.2 says that "long stretches are
+calm and grand" and 3.1 that "a quarter of an hour between two towns is a quarter of an hour of decisions". Both
+cannot hold in the same quarter of an hour.
 
-För smugglaren, bärgaren och skördarägaren (resa 2, 3, 5, 10) håller antagandet troligen. För den laglige
-åkaren i korridor (resa 1, 4, 6, 8) håller det inte, och det är nybörjarens resa (8.6).
+For the smuggler, the salvager and the harvester owner (journeys 2, 3, 5, 10) the assumption probably holds. For
+the lawful hauler in a corridor (journeys 1, 4, 6, 8) it does not, and that is the beginner's journey (8.6).
 
-### Luckor och motsägelser
+### Gaps and contradictions
 
-1. **Korridoren tar bort insatsen (3.3, 11.1 mot 3.1).** Patrull, ersättning och försäkring gör att signaturen
-   inte betyder något för laglig last mellan två städer. Regeln som ska fylla resorna gäller inte på de leder
-   som "samlar spelarna" (4).
-2. **Maglev gör den lagliga körningen onödig (6.4 mot 8.6).** Allt tullat gods kan åka kollektivt mellan
-   städerna. Ingen kostnad eller kapacitet är angiven. Bulken ska ändå vara "ryggraden i fraktjobben".
-   Ekonomimodellen har redan funnit att bulkmalm blir nästan värdelös (modell/ekonomi-och-skala.md, fynd 2),
-   men meningen står kvar i 8.6.
-3. **Utan klocka finns en väg som alltid är rätt (3.1).** Texten lovar att "det finns ingen väg som alltid är
-   rätt", men för last utan frist är den långsammaste alltid bäst. Det enda som kostar är spelarens tålamod,
-   och ett spel där det tråkigaste valet är det bästa får det valet spelat.
-4. **Ingen takt för det som ska variera (3.1, 4.4, 14.4).** Dygnets längd i verklig tid, hur ofta vädret slår
-   om och om det går att se i förväg saknas. "Tid på dygnet" påverkar signaturen, och tidvattnet växlar "två
-   gånger per dygn", men det går inte att säga om en kvällsspelare någonsin kör i dagsljus.
-5. **Ingen täthet av betraktare (3.1, 4.2).** Hur många bojar, flockar, patruller och rivaler en kvart på fri
-   mark bjuder står inte. Ekonomimodellen räknar möten på huvudled, inte lägen där signaturen avgör något.
-6. **Vad som händer när någon har sett en saknas för tullen (3.1, 6.5, 9.2).** "Bojen ser dig" har ingen
-   skriven följd: jakt, bot vid porten, en anteckning hos inspektören?
-7. **Vägen in i staden med het last saknas (4.1, 6.4).** Texten för smugglaren förbi tullstationen men inte
-   genom tullringen.
-8. **Besättningens platser har inte "löpande beslut" (6.2).** På en lugn sträcka har skytten utkik och
-   kranoperatören lastens tillstånd. Det är bevakning, inte beslut. Bara sensorplatsen bär resan, och föraren
-   har inget eget alls.
-9. **"Sämre förmåga" på obemannade platser är inte beskrivet (6.2).** Det avgör om ensamresan är en svårare
-   variant eller samma resa.
-10. **VTOL saknar kostnad och fart (6.1).** Så som texten står är VTOL rätt för all laglig brådskande last.
-11. **Svävkjol på Tidvattensvärlden i monsun har ingen nackdel (6.1, 14.3, 14.4).** Det är punkt 16:s fråga
-    ställd om fordon.
-12. **Led 3 stämmer inte för den som bär värde ut (2.1 mot 5, 8.2).** "Ut. Du är lätt, snabb och svår att se"
-    gäller inte skördarägaren, som kör ut kassetter som är pengar.
-13. **Storm sliter eller sliter inte (3.1 mot 8.7).** 3.1 säger "inget passivt väderslitage", 8.7 räknar
-    "stormar" bland det som sliter.
-14. **Last utan egenskap (6.3).** Fångar, passagerare, levande djur, kontanter och datakärnor har ingen av de
-    fem egenskaperna, fast flera uppdragsformer fraktar dem.
-15. **De outvecklade planeterna saknar betraktare (14.7).** Ingen tull, ingen patrull, få spelare. Vad
-    signaturen vägs mot där står inte.
+1. **The corridor removes the stake (3.3, 11.1 against 3.1).** Patrol, compensation and insurance mean that
+   signature does not matter for lawful cargo between two towns. The rule that is to fill the journeys does not
+   apply on the roads that "gather the players" (4).
+2. **Maglev makes the lawful drive unnecessary (6.4 against 8.6).** All customs-cleared goods can travel by public
+   transport between the towns. No cost or capacity is stated. Bulk is still to be "the backbone of freight jobs".
+   The economy model has already found that bulk ore becomes almost worthless (model/economy-and-scale.md, finding
+   2), but the sentence remains in 8.6.
+3. **Without a clock there is a path that is always right (3.1).** The text promises that "there is no path that is
+   always right", but for cargo with no deadline the slowest is always best. The only thing it costs is the
+   player's patience, and in a game where the most boring choice is the best one, that choice gets played.
+4. **No pace for what is to vary (3.1, 4.4, 14.4).** The length of the day in real time, how often the weather
+   turns and whether it can be seen in advance are missing. "Time of day" affects signature, and the tide changes
+   "twice a day", but it cannot be said whether an evening player ever drives in daylight.
+5. **No density of observers (3.1, 4.2).** How many buoys, packs, patrols and rivals a quarter of an hour on free
+   land offers is not written. The economy model counts encounters on the main road, not situations where signature
+   decides something.
+6. **What happens when someone has seen you is missing for customs (3.1, 6.5, 9.2).** "The buoy sees you" has no
+   written consequence: a chase, a fine at the gate, a note with the inspector?
+7. **The way into the town with hot cargo is missing (4.1, 6.4).** The text takes the smuggler past the customs
+   station but not through the customs ring.
+8. **The crew's slots have no "running decisions" (6.2).** On a calm stretch the gunner keeps watch and the crane
+   operator watches the cargo's condition. That is watching, not deciding. Only the sensor slot carries the
+   journey, and the driver has nothing of their own at all.
+9. **"Worse ability" on unmanned slots is not described (6.2).** It decides whether the solo journey is a harder
+   variant or the same journey.
+10. **VTOL has no cost and no speed (6.1).** As the text stands, VTOL is right for all lawful urgent cargo.
+11. **A hover skirt on the Tide World in the monsoon has no drawback (6.1, 14.3, 14.4).** It is point 16's question
+    asked about vehicles.
+12. **Leg 3 does not fit someone who carries value out (2.1 against 5, 8.2).** "Out. You are light, fast and hard to
+    see" does not apply to the harvester owner, who drives out cassettes that are money.
+13. **Storm wears or does not wear (3.1 against 8.7).** 3.1 says "no passive weather wear", 8.7 counts "storms"
+    among what wears.
+14. **Cargo without a property (6.3).** Prisoners, passengers, live animals, cash and data cores have none of the
+    five properties, though several mission forms carry them.
+15. **The undeveloped planets have no observers (14.7).** No customs, no patrol, few players. What signature is
+    weighed against there is not written.
 
-### Förslag
+### Proposals
 
-1. **Ge den lagliga resan en klocka som är pengar.** Låt varje inköpsorder betala mer ju förr den fylls och
-   låt tullkön ha en längd som syns i förväg. Då vägs fart mot slitage också i korridor.
-2. **Sätt pris, kapacitet och tidtabell på maglev.** Säg i 6.4 när det lönar sig att köra själv: när tåget är
-   fullt, när tidtabellen inte hinner, när lasten ska till en plats utan station.
-3. **Ge last utan frist ett skäl att inte krypa.** Låt bojar och patruller svepa i cykler, så att långsamt
-   betyder fler svep att ta sig igenom. Då blir det tajmning i stället för tålamod.
-4. **Skriv in dygnets längd och vädrets takt.** Ett dygn bör vara kort nog att en kväll rymmer både dag och
-   natt, och vädret bör slå om flera gånger per kväll och synas i Hamnbladet som prognos.
-5. **Gör täthet av lägen till ett krav på världsgenereringen.** Till exempel tre till fem platser per kvart på
-   fri mark där någon kan märka en, och säg det i 14.2.
-6. **Skriv vad tullen gör när en boj har sett någon.** En trappa räcker: anteckning, inspektion vid nästa
-   port, jakt.
-7. **Dela signaturbilden mellan platserna.** Ge skytten och kranoperatören var sin del av läget att läsa och
-   svara för, eller säg rakt ut att de platserna är passagerare tills något händer.
-8. **Ge VTOL en kostnad per minut i celler och en fart.** Annars finns ingen kvart för den som har råd.
-9. **Rätta led 3 i 2.1**, stryk "stormar" i 8.7 eller undantaget i 3.1, och lägg till vad last utan egenskap
-   är i 6.3.
+1. **Give the lawful journey a clock that is money.** Let every purchase order pay more the sooner it is filled,
+   and let the customs queue have a length that shows in advance. Then speed is weighed against wear in a corridor
+   too.
+2. **Set price, capacity and timetable on the maglev.** Say in 6.4 when it pays to drive oneself: when the train is
+   full, when the timetable does not fit, when the cargo is going to a place without a station.
+3. **Give cargo with no deadline a reason not to crawl.** Let buoys and patrols sweep in cycles, so that slow means
+   more sweeps to get through. Then it becomes timing instead of patience.
+4. **Write in the length of the day and the pace of the weather.** A day should be short enough that one evening
+   holds both day and night, and the weather should turn several times per evening and show in the Harbor Bulletin
+   as a forecast.
+5. **Make the density of situations a requirement on world generation.** For example three to five places per
+   quarter of an hour on free land where someone can notice you, and say so in 14.2.
+6. **Write what customs does when a buoy has seen someone.** A ladder is enough: a note, an inspection at the next
+   gate, a chase.
+7. **Split the signature picture between the slots.** Give the gunner and the crane operator each a part of the
+   situation to read and answer for, or say outright that those slots are passengers until something happens.
+8. **Give VTOL a cost per minute in cells and a speed.** Otherwise there is no quarter of an hour for those who can
+   afford it.
+9. **Correct leg 3 in 2.1**, strike "storms" in 8.7 or the exception in 3.1, and add what cargo without a property
+   is in 6.3.
 
 ---
 
-## Punkt 5. Tre mekaniker räcker
+## Point 5. Three mechanics are enough
 
-### Tabellen: tio uppdragsformer
+### The table: ten mission forms
 
-"Ja" betyder att texten beskriver momentet med den regeln. "Delvis" betyder att regeln räcker till en del av
-det. Sista kolumnen är det som texten kräver men som varken signatur eller de tre mekanikerna beskriver.
+"Yes" means that the text describes the moment with that rule. "Partly" means that the rule covers part of it. The
+last column is what the text requires but neither signature nor the three mechanics describe.
 
-| # | Uppdragsform | Signatur | Strid | Forcering | Bärgning och lastning | Går inte in |
+| # | Mission form | Signature | Combat | Breaching | Salvage and loading | Does not fit |
 |---|---|---|---|---|---|---|
-| 1 | Urban infiltration (9.7) | Ja, till fots | Delvis: tyst nedläggning. Öppet våld är förbjudet i stadszon (3.3). | Ja | Nej: en datakärna har varken vikt, volym eller kran | Passerkort, att röra sig bland folk där man inte får vara, medhjälpare inne i systemet |
-| 2 | Spårning och prisjakt (9.7) | Delvis: sändarping är radio | Ja, med bedövning | Delvis | Delvis: lyfta en svart låda | Att följa spår, att få fram vittnens observationer, en gripen som last |
-| 3 | Ruiner (9.7) | Ja | Ja | Ja | Ja | Inget |
-| 4 | Bordningsräder (9.7) | Ja | Ja, men fordon mot fordon i rörelse | Delvis: containerlås, fångar | Ja: frikoppla container | Inget nytt system, men bordning och strid mellan rörliga fordon är oskrivna |
-| 5 | Extraktion och undsättning (9.7) | Ja: nödsändare | Delvis | Nej | Delvis: *Bär ut* | Vård av skadade, eskort av NPC:er till fots |
-| 6 | Vävnads- och råvarujakt (9.8) | Ja | Ja | Nej | Ja: skörd, kyld last | Spårning av djuret |
-| 7 | Sensor- och relänät (9.8) | Ja | Delvis | Ja: hacka master | Delvis: frakta och resa masten | Montering. Nätet som ägs, hyrs och visar kartan. |
-| 8 | Tung bärgning (9.8) | Ja | Ja | Delvis | Ja | Inget |
-| 9 | Seismisk triangulering (9.8) | Ja: pulsen lockar | Ja: försvar | Nej | Nej | Att placera sonder i mönster och läsa av svaret |
-| 10 | Reparation och försvar (9.8) | Ja | Ja | Delvis | Delvis: reservdelar | Lagning |
+| 1 | Urban infiltration (9.7) | Yes, on foot | Partly: silent takedown. Open violence is forbidden in a town zone (3.3). | Yes | No: a data core has no weight, volume or crane | Access card, moving among people where one may not be, an accomplice inside the system |
+| 2 | Tracking and bounty hunting (9.7) | Partly: a transmitter ping is radio | Yes, with stunning | Partly | Partly: lifting a black box | Following a trail, getting witnesses' observations, an arrested person as cargo |
+| 3 | Ruins (9.7) | Yes | Yes | Yes | Yes | Nothing |
+| 4 | Boarding raids (9.7) | Yes | Yes, but vehicle against vehicle in motion | Partly: container locks, prisoners | Yes: uncouple a container | No new system, but boarding and combat between moving vehicles are unwritten |
+| 5 | Extraction and rescue (9.7) | Yes: emergency transmitter | Partly | No | Partly: *Carry Out* | Care of the injured, escort of NPCs on foot |
+| 6 | Tissue and raw material hunting (9.8) | Yes | Yes | No | Yes: harvest, chilled cargo | Tracking the animal |
+| 7 | Sensor and relay network (9.8) | Yes | Partly | Yes: hack masts | Partly: haul and raise the mast | Mounting. The network that is owned, leased and shows the map. |
+| 8 | Heavy salvage (9.8) | Yes | Yes | Partly | Yes | Nothing |
+| 9 | Seismic triangulation (9.8) | Yes: the pulse lures | Yes: defense | No | No | Placing probes in a pattern and reading the response |
+| 10 | Repair and defense (9.8) | Yes | Yes | Partly | Partly: spare parts | Repair |
 
-Två av tio går helt in (3 och 8). En går in med en oskriven del av striden (4). Sju kräver något mer.
+Two of ten fit entirely (3 and 8). One fits with an unwritten part of the combat (4). Seven require something more.
 
-Till det kommer godsfrakten, som 9.7 håller utanför de tio: resa, lastning och tull. Tullen (deklarera,
-förfalska, känna inspektören, 6.5) är varken strid, forcering eller lastning.
+To this comes freight, which 9.7 keeps outside the ten: journey, loading and customs. Customs (declare, forge, know
+the inspector, 6.5) is neither combat, breaching nor loading.
 
-### Tabellen: småfraktionerna i 12.4
+### The table: the minor factions in 12.4
 
-Här är frågan vad texten säger att spelaren gör med fraktionen ("går att", "ger").
+Here the question is what the text says the player does with the faction ("can", "gives").
 
-| Småfraktion | Vad spelaren gör enligt texten | Går in | Går inte in |
+| Minor faction | What the player does according to the text | Fits | Does not fit |
 |---|---|---|---|
-| Lotsgillet | Köper sjökort och passage, anlitar bärgning och eskort | Resa | Handel, avtal |
-| Skogsbrukslaget | Köper råvaror, arrenderar mark | Resa | Handel, arrende |
-| Kratersamlarna | Tävlar om vrak, köper koordinater | Bärgning, strid | Köp av kunskap |
-| Kolvaktarna | Betalar passage, sluter handelsavtal, pressar eller blockerar | Strid, resa (blockad) | Passageavgift, avtal, utpressning |
-| Fredlösa lag | Jagar, betalar av, infiltrerar, värvar | Strid | Spårning, att betala av, att gå in som medlem, att värva |
-| Kordonkompaniet | Betalar tull, hyr som legotrupp, återför mot amnesti, svälter ut, tar hjärtat | Strid, forcering | Tull, legoavtal, amnesti |
-| De Tysta | Kommer till fots och tyst, byter varor | Signatur | Byteshandeln |
-| De Överskrivna | Slår ut utan att döda, bär till klinik | Strid, lastning (*Bär ut*) | Inget väsentligt |
-| Verket | Räd mot kärnan, läser in ny plan, byter malm mot delar | Strid, forcering, bärgning | "Hitta språket", byteshandeln |
-| Karantänen | Forcerar torn för torn, eller använder en svarskod | Forcering, signatur | Svarskoden: att släppas igenom som behörig |
-| Djupgrävarna | Läser gångarna med sonder, lockar med en skördare, tar drottningkammaren | Signatur (lockbete), strid | Sondmätningen |
-| Skymningsflocken | Reser när den är mätt, leder den över en förföljare | Signatur, strid | Att veta flockens vandring, värdet "levande" |
-| Mycelgårdarna | Kommer till fots, handlar, tar emot kulturen | Signatur | Handel, beroendet av kulturen |
-| Isvandrarna | Handlar på marknad, betalar ledtull, hyr eskort | Resa | Handel, tull, eskortavtal |
-| Arkivarien | Tar uppdrag, byter mot kopior, eller stjäl | Forcering, strid (stöld) | Uppdrag och byte med en part som ljuger |
+| Pilots' Guild | Buys sea charts and passage, hires salvage and escort | Journey | Trade, agreements |
+| Resin & Forestry Crew | Buys raw materials, leases land | Journey | Trade, lease |
+| Crater Gatherers | Competes for wrecks, buys coordinates | Salvage, combat | Buying knowledge |
+| Coal Keepers | Pays for passage, makes trade agreements, pressures or blockades | Combat, journey (blockade) | Passage fee, agreements, extortion |
+| Outlaw Crews | Hunts, pays off, infiltrates, recruits | Combat | Tracking, paying off, joining as a member, recruiting |
+| Cordon Company | Pays toll, hires as mercenaries, returns against amnesty, starves out, takes the heart | Combat, breaching | Toll, mercenary agreement, amnesty |
+| The Silent Ones | Comes on foot and quiet, trades goods | Signature | The barter |
+| The Overwritten | Knocks out without killing, carries to a clinic | Combat, loading (*Carry Out*) | Nothing essential |
+| The Works | Raid on the core, reads in a new plan, trades ore for parts | Combat, breaching, salvage | "Finding the language", the barter |
+| The Quarantine | Breaches tower by tower, or uses a response code | Breaching, signature | The response code: being let through as an authorized member |
+| The Deep Diggers | Reads the tunnels with probes, lures with a harvester, takes the queen chamber | Signature (decoy), combat | The probe survey |
+| The Dusk Pack | Travels when it is fed, leads it over a pursuer | Signature, combat | Knowing the pack's migration, the value "alive" |
+| The Mycelium Farms | Comes on foot, trades, receives the culture | Signature | Trade, the dependence on the culture |
+| The Ice Walkers | Trades at the market, pays route toll, hires escort | Journey | Trade, toll, escort agreement |
+| The Archivist | Takes missions, trades for copies, or steals | Breaching, combat (theft) | Missions and trade with a party who lies |
 
-Av femton exempel går två helt in (De Tysta, De Överskrivna). För nio är huvudverbet att betala, byta, avtala
-eller förhandla. Den fientliga vägen (jaga, räda, ta hjärtat) går nästan alltid in. Den väg som gör
-fraktionerna till mer än fiender gör det nästan aldrig.
+Of fifteen examples, two fit entirely (the Silent Ones, the Overwritten). For nine, the main verb is to pay, trade,
+agree or negotiate. The hostile path (hunt, raid, take the heart) almost always fits. The path that makes the
+factions more than enemies almost never does.
 
-### Det som inte går in: namngivna system
+### What does not fit: named systems
 
-**A. Lagning, vård och montering.** Uppdrag 5, 7 och 10, och fältläkarens och mekanikerns hela roll (2.3,
-7.6). Det är arbete under exponering, men 3.2 nämner det inte bland de tre. Verktygsplatsen rymmer redan
-kirurgkit (7.3), så gränssnittet finns. Det går att lägga in utan ett nytt system, om 3.2 skrivs om.
+**A. Repair, care and mounting.** Missions 5, 7 and 10, and the field medic's and the mechanic's whole role (2.3,
+7.6). It is work under exposure, but 3.2 does not name it among the three. The tool slot already holds a surgeon
+kit (7.3), so the interface exists. It can be fitted in without a new system, if 3.2 is rewritten.
 
-**B. Mätning och prospektering.** Uppdrag 9, Djupgrävarnas gångar och hela avsnitt 5 ("aktiv prospektering").
-Sonder placeras i mönster och ett svar läses. Det går också att lägga in som arbete i steg, men det är inte
-forcering och inte lastning.
+**B. Survey and prospecting.** Mission 9, the Deep Diggers' tunnels and the whole of section 5 ("active
+prospecting"). Probes are placed in a pattern and a response is read. This too can be fitted in as work in steps,
+but it is neither breaching nor loading.
 
-**C. Behörighet och förklädnad.** Passerkort (9.7), förfalskade fraktsedlar och deklaration (6.5), svarskoden
-till Karantänen (12.4), att infiltrera ett fredlöst lag (12.4), en licensierad kopias signatur (7.4).
-Signaturen svarar på om någon märker en. Det här svarar på en annan fråga: får hen vara här? I en basar eller
-en bolagsvåning är alla synliga, så värme och ljud avgör ingenting. Det är ett eget system och konceptets
-viktigaste för staden.
+**C. Authorization and disguise.** Access cards (9.7), forged waybills and declaration (6.5), the response code to
+the Quarantine (12.4), infiltrating an outlaw crew (12.4), a licensed copy's signature (7.4). Signature answers
+whether someone notices you. This answers another question: may they be here? In a bazaar or on a corporate floor
+everyone is visible, so heat and sound decide nothing. It is a system of its own and the concept's most important
+one for the town.
 
-**D. Spårning och underrättelse.** Uppdrag 2 och 6 och jakten på fredlösa. Spår finns bara som grundfunktion
-i chippet *Jägarsinne* (7.1), inte i signaturregeln. Vittnens observationer finns i simuleringen (9.3), men
-hur spelaren får ut dem "utan utdragna menyförhör" (9.7) står inte.
+**D. Tracking and intelligence.** Missions 2 and 6 and the hunt for outlaws. A trail exists only as a basic function
+in the chip *Hunter's Sense* (7.1), not in the signature rule. Witnesses' observations exist in the simulation
+(9.3), but how the player gets them out "without drawn-out menu interrogations" (9.7) is not written.
 
-**E. Hållning, avtal och förhandling.** Nio av femton småfraktioner, tullkrävande hållning ("betalning eller
-tjänst", 12.2), mutan i tullen, legotrupp, amnesti. Hållningen finns som tillstånd, men spelaren har inget
-verb för att ändra den utom att slåss eller låta bli.
+**E. Stance, agreements and negotiation.** Nine of fifteen minor factions, toll-demanding stance ("payment or
+service", 12.2), the bribe at customs, mercenary troop, amnesty. The stance exists as a state, but the player has no
+verb for changing it except to fight or to refrain.
 
-**F. Resan.** 3.2 säger själv "de här tre plus en resa". Resan är alltså redan ett fjärde led, och punkt 1
-visar att den inte är färdigskriven.
+**F. The journey.** 3.2 itself says "these three plus a journey". The journey is thus already a fourth leg, and
+point 1 shows that it is not finished.
 
-A och B är saknade arbetsslag under samma princip. C, D och E är fjärde system i punktens mening: de bygger
-inte på tid under exponering.
+A and B are missing kinds of work under the same principle. C, D and E are fourth systems in the point's sense: they
+do not build on time under exposure.
 
-### Luckor och motsägelser
+### Gaps and contradictions
 
-1. **3.2 mot 9.7 och 9.8.** "Varje uppdragsform i avsnitt 9 är en kombination av de här tre plus en resa"
-   stämmer för två av tio.
-2. **Megastadens zon utanför startdistriktet är odefinierad (3.3).** Stadszon är "megastadens startdistrikt",
-   fri mark är "allt annat". Bolagsvåningar och kloaktunnlar är då fri mark, vilket inte kan vara meningen.
-3. **"Inget öppet våld" mot infiltration med strid (3.3 mot 9.7).** 9.7 säger att "forcering och strid är
-   samma system som ute i terrängen" också i staden. Vad som händer när ett skott avlossas i stadszon står
-   inte.
-4. **Signaturen i folkmassa (3.1 mot 9.7).** "Smygande till fots lyder under samma signaturregel", men i en
-   basar är signaturen inte det som skiljer en tjuv från en kund.
-5. **Skydd för fordon i rörelse (3.7).** Skydd tas av "den som står stilla intill något". En konvojjakt har då
-   inget skydd, och "platsen avgör" gäller inte den strid som bordningsräderna bygger på.
-6. **Spår finns bara i ett chip (7.1 mot 9.7, 9.8).** Tre uppdragsformer kräver spårning. Den som inte har
-   *Jägarsinne* har ingen regel att spåra med.
-7. **Mycelkulturen är en mätare (12.4 mot 3.1 och 3.6).** "Den som slutar ta den blir sjuk" är en mätare som
-   töms, och den straffar frånvaro. Båda är uteslutna i grundreglerna.
-8. **Forcering som "inget pussel" mot Verkets språk (3.2 mot 12.4).** "Om någon hittar språket" är en gåta
-   utan mekanik. Det kan vara avsett, men då är det ett undantag som bör sägas.
-9. **Hållningens rörelse saknar orsaker (12.2).** Den "rör sig med det som händer". Vilka handlingar som
-   flyttar den, och hur långt, står bara som exempel per fraktion.
-10. **Tullen är inte en av de tre (6.5).** "Även den som aldrig smugglar har något att göra där", men vad hen
-    gör är varken strid, forcering eller lastning.
+1. **3.2 against 9.7 and 9.8.** "Every mission form in section 9 is a combination of these three plus a journey"
+   holds for two of ten.
+2. **The megacity's zone outside the starting district is undefined (3.3).** Town zone is "the megacity's starting
+   district", free land is "everything else". Corporate floors and sewer tunnels are then free land, which cannot
+   be the intention.
+3. **"No open violence" against infiltration with combat (3.3 against 9.7).** 9.7 says that "breaching and combat
+   are the same system as out in the terrain" in town too. What happens when a shot is fired in a town zone is not
+   written.
+4. **Signature in a crowd (3.1 against 9.7).** "Sneaking on foot comes under the same signature rule", but in a
+   bazaar signature is not what separates a thief from a customer.
+5. **Cover for vehicles in motion (3.7).** Cover is taken by "whoever stands still next to something". A convoy
+   chase then has no cover, and "the place decides" does not apply to the fight the boarding raids are built on.
+6. **A trail exists in only one chip (7.1 against 9.7, 9.8).** Three mission forms require tracking. Whoever lacks
+   *Hunter's Sense* has no rule to track with.
+7. **The mycelium culture is a gauge (12.4 against 3.1 and 3.6).** "Whoever stops taking it falls ill" is a gauge
+   that empties, and it punishes absence. Both are excluded in the basic rules.
+8. **Breaching as "no puzzle" against the Works' language (3.2 against 12.4).** "If someone finds the language" is a
+   riddle with no mechanic. It may be intended, but then it is an exception that should be stated.
+9. **The movement of stance has no causes (12.2).** It "moves with what happens". Which actions move it, and how
+   far, stands only as examples per faction.
+10. **Customs is not one of the three (6.5).** "Even those who never smuggle have something to do there", but what
+    they do is neither combat, breaching nor loading.
 
-### Förslag
+### Proposals
 
-1. **Skriv om 3.2 till en mekanik för fältarbete med fyra arbetsslag**: forcering, bärgning och lastning,
-   lagning och vård, mätning. De delar steg, verktygsplats och valet fort, tyst eller säkert, så löftet om
-   ett gränssnitt står kvar.
-2. **Lägg till en åttonde grundregel: behörighet.** Varje plats och varje last har ett krav på papper, och
-   varje papper (passerkort, fraktsedel, svarskod, uniform) har en kvalitet som prövas vid en kontroll. I
-   staden bär den regeln det som signaturen bär i vildmarken.
-3. **Lägg spåret i signaturregeln.** Allt som haft en signatur lämnar ett spår som bleknar med tid och väder.
-   *Jägarsinne* förlänger och förtydligar det. Då går uppdrag 2 och 6 in under 3.1.
-4. **Ge hållningen fyra verb som gäller alla småfraktioner**: betala, göra en tjänst, hota, dra sig undan.
-   Skriv i 12.2 vad vart och ett gör med hållningen, så att 12.4 blir tillämpningar och inte femton
-   specialfall.
-5. **Säg hur vittnesmål hämtas.** Till exempel att varje NPC:s senaste upplevelser (9.3) visas som rykten med
-   källa (9.4) för den som är på platsen, mot betalning eller rykte.
-6. **Definiera megastadens zoner utanför startdistriktet** och vad ett skott i stadszon leder till.
-7. **Skriv fordonsstrid i rörelse i 3.7**: vad som är skydd, vad flank betyder, hur bordning går till.
-8. **Bestäm om mycelkulturen är ett undantag från 3.1 och 3.6**, och skriv det där, eller gör följden av att
-   sluta till något annat än sjukdom.
+1. **Rewrite 3.2 as a mechanic for field work with four kinds of work**: breaching, salvage and loading, repair and
+   care, survey. They share steps, tool slot and the choice of fast, quiet or safe, so the promise of one interface
+   stands.
+2. **Add an eighth basic rule: authorization.** Every place and every cargo has a requirement for papers, and every
+   paper (access card, waybill, response code, uniform) has a quality that is tested at a check. In town, that rule
+   carries what signature carries in the wilderness.
+3. **Put the trail in the signature rule.** Everything that has had a signature leaves a trail that fades with time
+   and weather. *Hunter's Sense* extends and clarifies it. Then missions 2 and 6 fit under 3.1.
+4. **Give stance four verbs that apply to all minor factions**: pay, do a service, threaten, withdraw. Write in 12.2
+   what each does to the stance, so that 12.4 becomes applications and not fifteen special cases.
+5. **Say how testimony is collected.** For example that every NPC's latest experiences (9.3) are shown as rumors
+   with a source (9.4) to whoever is on the spot, against payment or reputation.
+6. **Define the megacity's zones outside the starting district** and what a shot in a town zone leads to.
+7. **Write vehicle combat in motion in 3.7**: what counts as cover, what flank means, how boarding goes.
+8. **Decide whether the mycelium culture is an exception to 3.1 and 3.6**, and write that there, or make the
+   consequence of stopping something other than illness.
 
 ---
 
-## Punkt 10. Bredden går att lära sig
+## Point 10. The breadth can be learned
 
-### Förutsättningar och det som måste antas
+### Premises and what must be assumed
 
-7.5 ger fyra regler: lärlingskontrakt med lånad uppsättning, lån som betalas med arbete, egna val bit för
-bit, och besättningsplats som alternativ. För att skriva ut tre kvällar måste följande antas, eftersom det
-inte står:
+7.5 gives four rules: an apprentice contract with a borrowed set, a loan paid off with work, own choices bit by
+bit, and a crew slot as an alternative. To write out three evenings, the following must be assumed, since it is
+not written:
 
-- **Vilka roller fraktionerna erbjuder (lucka).** Här: åkare hos Järnfacket, efter spelstilen i 11.2 och
-  meningen i 8.6 om "en nybörjare med en lånad crawler".
-- **Att uppsättningen innehåller ett fordon (lucka).** 7.5 räknar upp dräkt, vapen, verktyg och fyra chip.
-  Crawlern nämns bara i 8.6.
-- **Vilka fyra chip åkaren får (lucka).** Här: *Lastmästare*, *Fältmekanik*, *Sensortolkning* och
-  *Ballistisk eldledning*.
-- **Hur avbetalningen går till (lucka).** 7.5 hänvisar till NPC-åkarens leasing (8.5): tio subventionerade
-  uppdrag med betalt bränsle och 30 % grundlön. Här antas detsamma för spelaren.
+- **Which roles the factions offer (gap).** Here: hauler with the Iron Union, after the play style in 11.2 and the
+  sentence in 8.6 about "a beginner with a borrowed crawler".
+- **That the set contains a vehicle (gap).** 7.5 lists suit, weapon, tool and four chips. The crawler is mentioned
+  only in 8.6.
+- **Which four chips the hauler gets (gap).** Here: *Loadmaster*, *Field Mechanics*, *Sensor Reading* and *Ballistic
+  Fire Control*.
+- **How the repayment works (gap).** 7.5 refers to the NPC hauler's lease (8.5): ten subsidized missions with paid
+  fuel and 30 % base pay. The same is assumed here for the player.
 
-### Första kvällen: bulk från gruvstaden
+### The first evening: bulk from the mining town
 
-1. Karaktären står i megastadens startdistrikt, stadszon (7.5, 3.3).
-2. Hen väljer lärlingskontrakt. Valet gäller fraktion och roll samtidigt och görs innan hen vet vad någon av
-   dem innebär. Vad kontraktet gör med ryktet hos de tre andra står inte.
-3. Hen får uppsättningen. Fyra chip sitter i (det kräver en neural terminal, alltså en klinik, 7.1), dräkten
-   är på, verktyget i handen ger två förmågor.
-4. **Läs läget.** Ingenting säger att lärlingskontraktet ger ett första uppdrag. Hen får hitta kontraktsnätet
-   på en terminal eller i en cantina (6.2), läsa Hamnbladet (9.4) och välja en order: bulkmalm från gruvstaden
-   till ett gjuteri, med därför-rad.
-5. **Rusta.** Inget att välja, uppsättningen är given. Hen hämtar crawlern och ser att den drivs av en kassett
-   med samma celler som är pengar (8.2).
-6. **Ut.** Tio till femton minuter längs huvudled, tom, i korridor. Skärmen visar signaturläget ("bojen ser
-   dig"). Det har ingen följd här (punkt 1, resa 1).
-7. **Arbetet.** Lastar en container i gruvstaden: kran, fästpunkter, vikt (3.2). I varje steg väljs fort, tyst
-   eller säkert. I stadszon betyder tyst ingenting, och vad som går fel i ett osäkert lyft står inte
-   **(lucka)**.
-8. **Hem med bytet.** Samma led, tung last. Vid porten deklarerar hen och betalar tull (6.5).
-9. **Omsätt.** Lämnar lasten, får kontokrediter, en del går till lånet, ryktet hos Järnfacket rör sig.
+1. The character stands in the megacity's starting district, town zone (7.5, 3.3).
+2. They choose the apprentice contract. The choice covers faction and role at once and is made before they know
+   what either means. What the contract does to reputation with the other three is not written.
+3. They get the set. Four chips are in (this requires a neural terminal, that is a clinic, 7.1), the suit is on,
+   the tool in hand gives two abilities.
+4. **Read the situation.** Nothing says that the apprentice contract gives a first mission. They must find the
+   contract network on a terminal or in a cantina (6.2), read the Harbor Bulletin (9.4) and choose an order: bulk
+   ore from the mining town to a foundry, with a Because line.
+5. **Outfit.** Nothing to choose, the set is given. They fetch the crawler and see that it runs on a cassette of
+   the same cells that are money (8.2).
+6. **Out.** Ten to fifteen minutes along the main road, empty, in a corridor. The screen shows the signature
+   state ("the buoy sees you"). It has no consequence here (point 1, journey 1).
+7. **The work.** Loads a container in the mining town: crane, anchor points, weight (3.2). In every step fast, quiet
+   or safe is chosen. In a town zone quiet means nothing, and what goes wrong in an unsafe lift is not written
+   **(gap)**.
+8. **Home with the haul.** The same leg, heavy cargo. At the gate they declare and pay toll (6.5).
+9. **Cash in.** Hands over the cargo, gets account credit, some goes to the loan, reputation with the Iron Union
+   moves.
 
-Tid: omkring 45 till 60 minuter. Verkliga beslut: kontraktet i steg 2, ordern i steg 4, fort eller säkert i
-steg 7, deklarationen i steg 8.
+Time: about 45 to 60 minutes. Real decisions: the contract in step 2, the order in step 4, fast or safe in step 7,
+the declaration in step 8.
 
-**Begrepp första kvällen.** *M* måste förstås för att komma vidare. *S* syns på skärmen eller i texten men kan
-vänta.
+**Concepts on the first evening.** *M* must be understood to go on. *S* shows on the screen or in the text but can
+wait.
 
-| # | Begrepp | | # | Begrepp | |
+| # | Concept | | # | Concept | |
 |---|---|---|---|---|---|
-| 1 | Lärlingskontrakt och roll | M | 15 | Åtta förmågor | S |
-| 2 | De fyra fraktionerna | M | 16 | Dräkten och dess platser | S |
-| 3 | Lån som betalas med arbete | M | 17 | Signaturläget | S |
-| 4 | Kontraktsnätet och inköpsordern | M | 18 | Tid, signatur och slitage | S |
-| 5 | Fordonet och dess kassett | M | 19 | Årstiden | S |
-| 6 | Celler som både bränsle och pengar | M | 20 | Vädret | S |
-| 7 | Zonerna stad och korridor | M | 21 | Därför-raden | S |
-| 8 | Arbete i steg: fort, tyst, säkert | M | 22 | Hamnbladet | S |
-| 9 | Vikt, volym, kran, fästpunkter | M | 23 | Rykte hos fraktion och NPC | S |
-| 10 | Lastens egenskap (tung) | M | 24 | Slitage och reparation | S |
-| 11 | Tullen: deklarera och betala | M | 25 | Spårsändaren i det lånade | S |
-| 12 | Kontokrediter | M | 26 | Maglev och containrar | S |
-| 13 | Neural terminal och klinik | S | 27 | Besättningsplatserna i fordonet | S |
-| 14 | Fyra chip med var sin grundfunktion | S | 28 | NPC:er med minne (inspektören) | S |
+| 1 | Apprentice contract and role | M | 15 | Eight abilities | S |
+| 2 | The four factions | M | 16 | The suit and its slots | S |
+| 3 | Loan paid with work | M | 17 | The signature state | S |
+| 4 | The contract network and the purchase order | M | 18 | Time, signature and wear | S |
+| 5 | The vehicle and its cassette | M | 19 | The season | S |
+| 6 | Cells as both fuel and money | M | 20 | The weather | S |
+| 7 | The zones town and corridor | M | 21 | The Because line | S |
+| 8 | Work in steps: fast, quiet, safe | M | 22 | The Harbor Bulletin | S |
+| 9 | Weight, volume, crane, anchor points | M | 23 | Reputation with faction and NPC | S |
+| 10 | The cargo's property (heavy) | M | 24 | Wear and repair | S |
+| 11 | Customs: declare and pay | M | 25 | The tracking beacon in the borrowed set | S |
+| 12 | Account credit | M | 26 | Maglev and containers | S |
+| 13 | Neural terminal and clinic | S | 27 | The crew slots in the vehicle | S |
+| 14 | Four chips with one basic function each | S | 28 | NPCs with memory (the inspector) | S |
 
-**28 begrepp, varav 12 måste förstås.**
+**28 concepts, of which 12 must be understood.**
 
-### Andra kvällen: malm från en silo på högslätten
+### The second evening: ore from a silo on the highlands
 
-Antagande **(lucka)**: nästa lärlingsuppdrag går utanför korridoren. Texten säger inte om lärlingens första
-uppdrag hålls i säkra zoner.
+Assumption **(gap)**: the next apprentice mission goes outside the corridor. The text does not say whether the
+apprentice's first missions are kept in safe zones.
 
-1. **Läs läget.** Order: hämta malm ur en NPC-prospektörs silo på högslätten. Hamnbladet nämner flockar (höst,
-   4.4).
-2. **Rusta.** Fortfarande inget val.
-3. **Ut.** Korridor, sedan fri mark. Zonen byter och skärmen säger det (3.3). Nu har signaturen en följd:
-   "flocken hör dig".
-4. **Arbetet.** Tömmer silon. Här betyder tyst något, och hen står still och syns medan det pågår (3.2).
-5. **Hem med bytet.** Flocken kommer. Första striden: markera är att låsa, låset växer, skydd tas genom att
-   stå still intill något, åtta förmågor ska användas för första gången (3.7). Ensam i ett fordon har hen
-   "sämre förmåga på de obemannade platserna" (6.2).
-6. Om det går illa: dräkten tar slut, hen blir skadad, gör nödreparation med fältkit och haltar hem i 70 %
-   fart (7.6). Eller blir utslagen: tre minuter, nödsignal, räddningsdrönare mot avgift. Eller dör: klinik,
-   chippen sliter 10 %, tio minuters neural chock, verktyg och ryggsäck ligger kvar (7.6).
-7. **Omsätt.** Betalning, avbetalning, reparation.
+1. **Read the situation.** Order: fetch ore from an NPC prospector's silo on the highlands. The Harbor Bulletin
+   mentions packs (autumn, 4.4).
+2. **Outfit.** Still no choice.
+3. **Out.** Corridor, then free land. The zone changes and the screen says so (3.3). Now signature has a
+   consequence: "the pack hears you".
+4. **The work.** Empties the silo. Here quiet means something, and they stand still and visible while it goes on
+   (3.2).
+5. **Home with the haul.** The pack comes. The first fight: marking is locking, the lock grows, cover is taken by
+   standing still next to something, eight abilities are to be used for the first time (3.7). Alone in a vehicle
+   they have "worse ability on the unmanned slots" (6.2).
+6. If it goes badly: the suit runs out, they are injured, do an emergency repair with the field kit and limp home
+   at 70 % speed (7.6). Or are downed: three minutes, distress signal, rescue drone for a fee. Or die: clinic, the
+   chips wear 10 %, ten minutes of neural shock, tool and backpack are left lying (7.6).
+7. **Cash in.** Payment, repayment, repair.
 
-**Nya begrepp om det blir strid (16):** fri mark, signatur med följd, småfraktion och hållning, sensorlås,
-låskvalitet, skydd och riktning, förmågorna i bruk, vapnets avstånd, skadestegen, fältkit och att halta hem,
-utslagen och nödsignal, räddning mot avgift, förlustregeln, död och klinik, neural chock, slitage på chip.
+**New concepts if there is a fight (16):** free land, signature with a consequence, minor faction and stance,
+sensor lock, lock quality, cover and direction, the abilities in use, the weapon's range, the damage ladder, field
+kit and limping home, downed and distress signal, rescue for a fee, the loss rule, death and clinic, neural shock,
+wear on chips.
 
-**Nya begrepp om resan går lugnt (4):** fri mark, signatur med följd, flockens hållning, tyst arbete.
+**New concepts if the journey is calm (4):** free land, signature with a consequence, the pack's stance, quiet work.
 
-Belastningen andra kvällen avgörs alltså av slumpen. Vad som händer med lånade verktyg som blir liggande på
-dödsplatsen, och med skulden, står inte **(lucka)**.
+The load on the second evening is thus decided by chance. What happens to borrowed tools that are left lying at the
+place of death, and to the debt, is not written **(gap)**.
 
-### Tredje kvällen: första egna delen och en plats i någon annans fordon
+### The third evening: the first part of their own and a slot in someone else's vehicle
 
-1. **Läs läget.** Hen har krediter över. Söker i megastadens lokala handelsnät efter ett eget verktyg (10.2)
-   och ser att samma sak finns av flera tillverkare med olika material (7.3).
-2. **Rusta.** Går till butiken, köper, byter ut lånedelen (7.5). För första gången syns de sjutton platserna
-   och viktklasserna som val. Om hen i stället vill byta ett chip möter hen valet licensierat eller
-   piratkopierat (7.1) och behöver en neural terminal. Sparar en profil i ett utrustningsskåp (7.2).
-3. Svarar på ett besättningsanslag: "Söker kranoperatör, avgång om fem minuter, 25 % vinstandel" (6.2).
-4. **Ut.** Sitter på kranplatsen i en veterans crawler mot ett nedslag på högslätten (8.1, 9.8).
-5. **Arbetet.** Bärgning under tidspress. Samma steg och samma val som lastningen första kvällen. Här bär det
-   hen lärt sig direkt över, och det är konceptets starkaste stund för nybörjaren.
-6. **Hem med bytet.** Strålande last, skärmning, ett rivaliserande bärgarband (punkt 1, resa 5).
-7. **Omsätt.** Vinstandelen delas ut automatiskt (6.2).
+1. **Read the situation.** They have credit left. They search the megacity's local trade network for a tool of
+   their own (10.2) and see that the same thing exists from several makers with different materials (7.3).
+2. **Outfit.** Go to the shop, buy, replace the borrowed part (7.5). For the first time the seventeen slots and the
+   weight classes show as choices. If they want to swap a chip instead, they meet the choice of licensed or pirated
+   (7.1) and need a neural terminal. Saves a profile in a gear locker (7.2).
+3. Answers a crew notice: "Seeking crane operator, departure in five minutes, 25 % profit share" (6.2).
+4. **Out.** Sits at the crane slot in a veteran's crawler toward an impact site on the highlands (8.1, 9.8).
+5. **The work.** Salvage under time pressure. The same steps and the same choices as the loading on the first
+   evening. Here what they have learned carries straight over, and it is the concept's strongest moment for the
+   beginner.
+6. **Home with the haul.** Radiating cargo, shielding, a rival salvage band (point 1, journey 5).
+7. **Cash in.** The profit share is paid out automatically (6.2).
 
-**Nya begrepp (12):** regional handel, butik med NPC-expedit, tillverkarens märke och material, sjutton
-platser och viktklass, licensierat eller piratkopierat, utrustningsskåp och profil, besättningsanslag,
-bindande vinstandel, kaptenens rykte, nedfall och kapplöpning, strålande last och skärmning, en fast plats i
-en besättning.
+**New concepts (12):** regional trade, shop with an NPC clerk, the maker's mark and material, seventeen slots and
+weight class, licensed or pirated, gear locker and profile, crew notice, binding profit share, the captain's
+reputation, fallout and race, radiating cargo and shielding, a fixed slot in a crew.
 
-### Sammanräkning
+### Tally
 
-| Kväll | Nya begrepp | Därav nödvändiga | Löpande summa |
+| Evening | New concepts | Of which necessary | Running total |
 |---|---|---|---|
 | 1 | 28 | 12 | 28 |
-| 2 | 4 till 16 | 4 till 16 | 32 till 44 |
-| 3 | 12 | omkring 7 | 44 till 56 |
+| 2 | 4 to 16 | 4 to 16 | 32 to 44 |
+| 3 | 12 | about 7 | 44 to 56 |
 
-Efter tre kvällar har hen ännu inte mött forcering, skördare, prospektering, datakärnor, småfraktioner i egen
-rätt, hantverk, spelarstäder eller andra planeter.
+After three evenings they have not yet met breaching, harvesters, prospecting, data cores, minor factions in their
+own right, crafting, player towns or other planets.
 
-### Svar på frågan
+### Answer to the question
 
-**Förstår en ny spelare vad hen ska göra första kvällen?** Delvis.
+**Does a new player understand what to do on the first evening?** Partly.
 
-Det som håller: de sex leden är desamma i varje roll (2.1), så första kvällens form går igen i allt senare.
-Den lånade uppsättningen tar bort sjutton platser och fyra chipval. Stadszon och korridor gör första resan
-ofarlig. Arbete i steg lär sig en gång och bär till bärgning och forcering.
+What holds: the six legs are the same in every role (2.1), so the form of the first evening recurs in everything
+later. The borrowed set removes seventeen slots and four chip choices. Town zone and corridor make the first
+journey harmless. Work in steps is learned once and carries over to salvage and breaching.
 
-Det som inte håller:
+What does not hold:
 
-- Hen vet vad hen *är* (lärling, åkare) men inte vad hen *ska göra*. Kontraktet ger utrustning, inte ett
-  första uppdrag. Ett spel utan utropstecken (9) behöver en annan första pekare, och den finns inte.
-- Det första valet, fraktion och roll, är det minst informerade i hela spelet.
-- 28 begrepp första kvällen är mycket, även om 16 kan vänta. De flesta av de 16 syns ändå på skärmen.
-- Första kvällen lär ut att signaturen inte spelar roll. Grundregeln visas hela vägen och har ingen följd i
-  korridor. Andra kvällen ska hen lära om.
+- They know what they *are* (apprentice, hauler) but not what they *are to do*. The contract gives gear, not a
+  first mission. A game without exclamation marks (9) needs another first pointer, and there is none.
+- The first choice, faction and role, is the least informed in the whole game.
+- 28 concepts on the first evening is a lot, even if 16 can wait. Most of the 16 show on the screen anyway.
+- The first evening teaches that signature does not matter. The basic rule is shown the whole way and has no
+  consequence in a corridor. On the second evening they have to relearn it.
 
-### Luckor och motsägelser
+### Gaps and contradictions
 
-1. **Inget första uppdrag (7.5 mot 9).** Lärlingskontraktet ger en uppsättning. Det står inte att det ger
-   arbete, bara att lånet "betalas av med arbete".
-2. **Rollerna är inte uppräknade (7.5).** Vilka roller varje fraktion erbjuder, och hur många, saknas.
-3. **Fordonet saknas i uppsättningen (7.5 mot 8.6).** 7.5 nämner dräkt, vapen, verktyg och chip. 8.6 talar om
-   en lånad crawler. Sex av tio roller i 2.3 rustar med fordon eller fraktar hem.
-4. **Depålagret är ändligt (7.5 mot 3.5).** Uppsättningen "kommer ur fraktionens faktiska depålager". Vad en
-   ny spelare får när lagret är tomt, till exempel första dagen med tusentals nya, står inte.
-5. **Förlorat lånegods (7.5 mot 7.6 och 3.4).** Verktyg blir liggande vid död. Om skulden växer, om
-   spårsändaren gör att fraktionen hämtar dem, eller om lärlingen står utan, står inte.
-6. **Spårsändaren är en signatur (7.5 mot 3.1).** Radio är en av de fem kanalerna. En lärling i en roll som
-   ska vara osedd, till exempel hos Sundgillet, bär en sändare.
-7. **"Ingen går med i en fraktion" mot lärlingskontrakt hos en fraktion (11 mot 7.5).** Om kontraktet rör
-   ryktet hos de andra, och om skulden följer med vid byte av kontrakt, står inte.
-8. **Inget skäl att sluta vara lärling (7.5 mot 7).** Maktkurvan är flack, så det lånade är nästan lika bra
-   som det köpta. Om avbetalningen tar slut efter tio uppdrag som för NPC:n (8.5) har lärlingen gratis
-   utrustning för alltid. Om den inte tar slut är det den skuldfälla 8.5 säger sig undvika.
-9. **Lärlingens inkomst vilar på bulk (8.6).** Ekonomimodellen fann att bulkmalm blir nästan värdelös. Texten
-   i 8.6 säger fortfarande att bulken gör att nybörjaren "gör nytta".
-10. **Kontrakt åt alla nya samtidigt (8.5 mot 7.5).** Megastadens grundbehov är dimensionerat efter NPC:erna.
-    Om det finns nybörjaruppdrag åt alla som börjar samma kväll står inte.
-11. **Säkra första uppdrag (3.3 mot 7.5).** Staden är "trygg för nya spelare", men inget säger att lärlingens
-    uppdrag håller sig i stad och korridor i början.
-12. **Fort, tyst eller säkert i stadszon (3.2).** Två av tre val är utan innehåll där: tyst behövs inte, och
-    följden av ett osäkert lyft är inte beskriven. Första kvällens enda mekanik saknar då beslut.
-13. **Besättningsplatsen från första dagen (7.5 mot 6.2).** Anslagen förutsätter att veteraner annonserar.
-    Första dagen i en ny värld finns inga veteraner.
+1. **No first mission (7.5 against 9).** The apprentice contract gives a set. It does not say that it gives work,
+   only that the loan "is paid off with work".
+2. **The roles are not listed (7.5).** Which roles each faction offers, and how many, is missing.
+3. **The vehicle is missing from the set (7.5 against 8.6).** 7.5 names suit, weapon, tool and chips. 8.6 speaks of
+   a borrowed crawler. Six of ten roles in 2.3 outfit with a vehicle or haul home.
+4. **The depot stock is finite (7.5 against 3.5).** The set "comes out of the faction's actual depot stock". What a
+   new player gets when the stock is empty, for example on the first day with thousands of new ones, is not written.
+5. **Lost borrowed gear (7.5 against 7.6 and 3.4).** Tools are left lying on death. Whether the debt grows,
+   whether the tracking beacon makes the faction fetch them, or whether the apprentice is left without, is not
+   written.
+6. **The tracking beacon is a signature (7.5 against 3.1).** Radio is one of the five channels. An apprentice in a
+   role that is to be unseen, for example with the Strait Guild, carries a transmitter.
+7. **"No one joins a faction" against an apprentice contract with a faction (11 against 7.5).** Whether the
+   contract moves reputation with the others, and whether the debt follows when changing contract, is not written.
+8. **No reason to stop being an apprentice (7.5 against 7).** The power curve is flat, so the borrowed is nearly as
+   good as the bought. If the repayment ends after ten missions as for the NPC (8.5), the apprentice has free gear
+   for good. If it does not end, it is the debt trap 8.5 says it avoids.
+9. **The apprentice's income rests on bulk (8.6).** The economy model found that bulk ore becomes almost worthless.
+   The text in 8.6 still says that bulk makes the beginner "useful".
+10. **Contracts for all new players at once (8.5 against 7.5).** The megacity's basic needs are sized to the NPCs.
+    Whether there are beginner missions for everyone who starts the same evening is not written.
+11. **Safe first missions (3.3 against 7.5).** The town is "safe for new players", but nothing says that the
+    apprentice's missions stay in town and corridor at first.
+12. **Fast, quiet or safe in a town zone (3.2).** Two of three choices are empty there: quiet is not needed, and the
+    consequence of an unsafe lift is not described. The first evening's only mechanic then has no decisions.
+13. **A crew slot from the first day (7.5 against 6.2).** The notices assume that veterans advertise. On the first
+    day in a new world there are no veterans.
 
-### Förslag
+### Proposals
 
-1. **Låt lärlingskontraktet vara tio namngivna uppdrag**, valda av simuleringen ur verkliga order med
-   därför-rad, ett i taget. Det ger första pekaren utan att bryta regeln om inga statiska uppdrag.
-2. **Räkna upp rollerna i 7.5**, en eller två per fraktion, och skriv in fordonet i uppsättningen där rollen
-   kräver ett.
-3. **Lägg första uppdragen i stad och korridor, men med en kort sträcka fri mark redan första kvällen.** En
-   sovande flock vid ett vadställe räcker för att signaturen ska betyda något en gång.
-4. **Visa mindre första kvällen.** Bara verktygets två förmågor och det sammanvägda signaturläget, och lägg
-   fram chippen ett i taget när ett uppdrag behöver dem.
-5. **Skriv vad som händer med förlorat lånegods.** Till exempel att fraktionen bärgar det med spårsändaren mot
-   ett uppdrag till på skulden.
-6. **Säg vad som händer när depålagret är tomt.** Till exempel en kö med besättningsplats hos en NPC-åkare
-   under tiden, så att ingen står utan första kväll.
-7. **Ge lärlingstiden ett slut och ett pris.** Tio uppdrag, därefter hyra per vecka för det som inte bytts
-   ut. Spårsändaren sitter kvar tills delen är utbytt.
-8. **Byt nybörjarens last.** Låt de första uppdragen gälla varor som modellen visar har ett pris, till exempel
-   delar och kassetter ut till skördare, i stället för bulk in.
-9. **Skriv i 7.5 vad ett lärlingskontrakt gör med ryktet** hos de tre andra fraktionerna, så att 11:s löfte om
-   att arbeta åt flera gäller från början.
+1. **Let the apprentice contract be ten named missions**, picked by the simulation from real orders with a Because
+   line, one at a time. That gives the first pointer without breaking the rule of no static missions.
+2. **List the roles in 7.5**, one or two per faction, and write the vehicle into the set where the role requires
+   one.
+3. **Put the first missions in town and corridor, but with a short stretch of free land already on the first
+   evening.** A sleeping pack at a ford is enough for signature to mean something once.
+4. **Show less on the first evening.** Only the tool's two abilities and the combined signature state, and bring
+   out the chips one at a time when a mission needs them.
+5. **Write what happens to lost borrowed gear.** For example that the faction salvages it with the tracking beacon
+   against one more mission on the debt.
+6. **Say what happens when the depot stock is empty.** For example a queue with a crew slot with an NPC hauler in the
+   meantime, so that no one is left without on the first evening.
+7. **Give the apprenticeship an end and a price.** Ten missions, then rent per week for what has not been replaced.
+   The tracking beacon stays on until the part is replaced.
+8. **Change the beginner's cargo.** Let the first missions concern goods that the model shows have a price, for
+   example parts and cassettes out to harvesters, instead of bulk in.
+9. **Write in 7.5 what an apprentice contract does to reputation** with the other three factions, so that 11's
+   promise of working for several holds from the start.

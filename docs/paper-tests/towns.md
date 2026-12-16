@@ -1,375 +1,395 @@
-# Prövning av punkt 14: Procedurella städer hänger ihop
+# Paper test of assumption 14: Procedural towns hold together
 
-Prövar antagande 14 i [spelkonceptet](../spelkoncept.md), avsnitt 15: tre megastäder och tre navstäder är
-genererade på papper ur reglerna i 14.5 och 14.6 och lagren i 14.2, och en väg är gången genom var och en.
+Tests assumption 14 in the [game concept](../game-concept.md), section 15: three megacities and three hub towns
+are generated on paper from the rules in 14.5 and 14.6 and the layers in 14.2, and one road is walked through
+each.
 
-**Så är det gjort.** Bara regler som står i dokumentet är använda. Där ett steg krävde något som inte står där
-är det märkt *påhittat* och hänvisar till en lucka, **[L1]** till **[L20]**, i avsnittet Luckor och
-motsägelser. Distriktsnamn som inte står i 4.1 eller 14.6 är arbetsnamn och påhittade. Väderstreck är inte
-använda; lägen anges mot terrängen (uppströms, på kanten, mot land).
+**How it was done.** Only rules that stand in the document are used. Where a step needed something that is not
+stated there, it is marked *invented* and refers to a gap, **[L1]** to **[L20]**, in the section Gaps and
+contradictions. District names that are not in 4.1 or 14.6 are working names and invented. Compass directions
+are not used; positions are given against the terrain (upstream, on the edge, toward land).
 
-## Utslag
+## Verdict
 
-| Fråga | Svar | Varför |
+| Question | Answer | Why |
 |---|---|---|
-| Hittar en spelare rätt i en stad hen aldrig sett? | **Delvis** | I Fjordstaden ja, i klart väder. I Kanjonstaden och under Tidvattensstadens däck syns inga landmärken, och ingen regel säger var porten mot vildmarken ligger eller att en gata leder dit. |
-| Blir de tre megastäderna tre olika platser? | **Delvis** | De blir tre olika rum att röra sig i (en amfiteater, ett schakt, ett däck med klocka), men samma distriktskarta: samma roller, samma grannar och samma ordning längs vägen. Skillnaden kommer ur tre handskrivna rader i 14.6, inte ur reglerna i 14.5. |
-| Skulle två städer på samma planet skilja sig åt? | **Nej** för megastäder, **delvis** för navstäder | Två megastäder får samma distrikt, samma landmärken och samma språk i en annan terräng. Navstäder skiljer sig bara om näringen är olika. De två rattar som skulle skilja dem (dominerande fraktion, historiens utfall) har varken värden eller verkan. |
-| Vilka regler gjorde arbete? | – | Skelettet först, funktionens läge, tre skeden, och gränsen som egen plats. Se sista avsnittet före Luckor. |
-| Vilken regel saknas? | – | Portarna och stamgatan: var staden öppnar sig mot vildmarken och vilken gata som binder de två portarna. Utan den går det inte att gå vägen som antagandet prövas på. |
+| Does a player find their way in a town they have never seen? | **Partly** | In the Fjord Town yes, in clear weather. In the Canyon Town and under the decks of the Tide Town no landmarks are visible, and no rule says where the gate to the wilderness is or that a street leads there. |
+| Do the three megacities become three different places? | **Partly** | They become three different spaces to move in (an amphitheater, a shaft, a deck with a clock), but the same district map: the same roles, the same neighbors and the same order along the road. The difference comes from three handwritten lines in 14.6, not from the rules in 14.5. |
+| Would two towns on the same planet differ? | **No** for megacities, **partly** for hub towns | Two megacities get the same districts, the same landmarks and the same language in a different terrain. Hub towns differ only if the trade is different. The two dials that would set them apart (dominant faction, the outcome of history) have neither values nor effect. |
+| Which rules did the work? | – | The skeleton first, the function's position, three phases, and the border as its own place. See the last section before Gaps. |
+| Which rule is missing? | – | The gates and the main street: where the town opens toward the wilderness and which street ties the two gates together. Without it the road on which the assumption is tested cannot be walked. |
 
-## 1. Fjordstaden
+## 1. The Fjord Town
 
-**Platsen (14.2 lager 1–5, 4.1, 14.6).** En djup fjord med branta sidor, ett floddelta innerst och en älvdal
-som är den enda öppningen i bergen inåt land. Deltat är den enda plana marken, så landningsfältet och
-landningsbassängerna ligger där. Platsregeln i lager 5 (hamn eller landningsfält med omland) är uppfylld.
+**The site (14.2 layers 1-5, 4.1, 14.6).** A deep fjord with steep sides, a river delta at the head and a river
+valley that is the only opening in the mountains toward the interior. The delta is the only flat ground, so the
+landing field and the landing basins lie there. The site rule in layer 5 (a harbor or landing field with
+hinterland) is met.
 
-**Skelettet (14.5).** Hamnbassängen; landningsfältet på deltat; älven (vatten); geotermin i en spricka i
-bergssidan och reaktorreserven (8.3); maglev in längs älvdalen, den enda vägen genom bergen; två huvudgator,
-en längs kajen och en längs älven upp mot dalen. Farleden går ut genom fjordmynningen.
-*Påhittat:* att stadsporten ligger där älvdalen smalnar av **[L1]**. Terrängen gör läget rimligt, men ingen
-regel lägger det.
+**The skeleton (14.5).** The harbor basin; the landing field on the delta; the river (water); the geothermal
+source in a crack in the mountainside and the reactor reserve (8.3); maglev in along the river valley, the only
+way through the mountains; two main streets, one along the quay and one along the river up toward the valley.
+The fairway leaves through the mouth of the fjord.
+*Invented:* that the town gate lies where the river valley narrows **[L1]**. The terrain makes the position
+reasonable, but no rule places it.
 
-**Skedena.** Landningen: moduler i raka rader på deltat, kring fältet. Uppgången: kajerna och gjuterierna,
-maglev och lagerbältet vid spåren, förvaltningen på udden, terrasserna i bergssidan. Efter kollapsen: basaren i
-de lager som blev tomma, påbyggda terrasser, utmarkstorget vid porten. Årsringarna stämmer här: från fältet
-upp längs älven går man landning, uppgång, efter kollapsen.
+**The phases.** The landing: modules in straight rows on the delta, around the field. The rise: the quays and
+the foundries, the maglev and the warehouse belt by the tracks, the administration on the point, the terraces
+in the mountainside. After the collapse: the bazaar in the layers that were left empty, built-on terraces, the
+outland square at the gate. The year rings fit here: from the field up along the river one walks landing,
+rise, after the collapse.
 
-**Byggspråk och fraktioner (14.6).** Betong, borstat stål, timmer och komposit; tungt, slutet, branta tak.
-Meridian: slät betong och glas, högt (står i texten). Järnfacket: rått svetsat stål (står, men är samma på alla
-planeter). Utmarksförbundet: timmer och komposit (11.3). Sundgillet: syns inte.
+**Building language and factions (14.6).** Concrete, brushed steel, timber and composite; heavy, closed, steep
+roofs. Meridian: smooth concrete and glass, tall (stated in the text). The Iron Union: raw welded steel (stated,
+but the same on every planet). The Outland League: timber and composite (11.3). The Strait Guild: not visible.
 
-| Distrikt | Skede | Roll | In | Ut | Grannar och söm | Landmärke | Gatumönster |
+| District | Phase | Role | In | Out | Neighbors and seam | Landmark | Street pattern |
 |---|---|---|---|---|---|---|---|
-| Rymdhamnen & tullringen | Landningen, ombyggd under uppgången | Porten utåt (Meridian) | Resande, containrar från klustret | Virke, kulturer, legeringsmetaller | Industrihamnen: tullkajen under kranarna (kontroll). Basaren: ankomsthallen (kontroll). Förvaltningen: bergbana med passerkontroll (trappa). Undersidan: dräneringsgaller | Inflygningsfyrarna | Rutnät, raka rader |
-| Industrihamnen & gjuterierna | Uppgången | Verkstaden (Järnfacket) | Malm och legeringar på maglev och pråm, kraft | Stål, fordon, skördare, delar | Rymdhamnen: tullkajen. Timmerhamnen: bron över älvmynningen. Terrasserna: skifttrappan. Basaren: en verkstadsgata där delar säljs (marknad) | Masugnens låga och traverskranarna | Långsmalt längs kajen |
-| Förvaltningshöjden *[L11]* | Uppgången | Ingen av de fem | Skatt, tull, data | Lagfarter, charter, sigill | Rymdhamnen: bergbanan. Terrasserna: mur | Glastornet på udden | Rutnät med en axel |
-| Terrassbostäderna i bergssidan | Uppgången, påbyggd efter kollapsen | Ingen (bostäder) *[L11]* | Folk, mat, fjärrvärme ur geotermin | Arbetskraft till skiften | Industrihamnen: skifttrappan. Basaren: trappor. Förvaltningen: mur | Terrassernas ljusband över hela bergssidan | Gator längs höjdkurvor, trappor emellan |
-| Timmerhamnen | Oklart, ingen regel säger det; satt till uppgången | Ingen (finns bara här) | Flottat virke från urskogen | Sågat virke till export och bygge | Industrihamnen: bron. Utmarkstorget: timmerrännan och sågarnas försäljning (marknad) | Inget som syns på håll; sågens tork-skorsten är påhittad | Långsmalt längs älven |
-| Basar- & handelsstråken | Efter kollapsen, i uppgångens tomma lagerbälte | Torget (blandat) | Varor från alla distrikt | Detaljhandel, vård, mat | Rymdhamnen: ankomsthallen. Industrihamnen: verkstadsgatan. Terrasserna: trappor. Utmarkstorget: råvarubörsen (marknad). Undersidan: källarluckor | Inget eget; maglevviadukten över taken är lånad | Slingor under tak |
-| Utmarkstorget & råvarubörsen | Efter kollapsen | Porten inåt (Utmarksförbundet) | Malm, hudar, svamp från vildmarken | Verktyg, celler, delar till fribyggarna | Basaren: börsen. Timmerhamnen: rännan. Vildmarken: stadsporten med Meridians tull (kontroll) | Stadsporten; börsens timmertorn är påhittat | Slingor |
-| Kloak-, kaj- & tunnelsektorn | Landningens dränering, uppgångens godstunnlar | Undersidan (Sundgillet) | Otullat gods med båt | Svart handel upp i basaren | Under rymdhamnen, industrihamnen och basaren: galler, luckor, dolda båthus | Kan inte ha något **[L4]** | Följer dräneringen |
+| The Spaceport & customs ring | The landing, rebuilt during the rise | The gate outward (Meridian) | Travelers, containers from the cluster | Timber, cultures, alloy metals | Industrial Harbor: the customs quay under the cranes (checkpoint). Bazaar: the Arrivals Hall (checkpoint). Administration: a mountain railway with a pass check (stairs). Underside: drainage grates | The approach beacons | Grid, straight rows |
+| Industrial Harbor & the foundries | The rise | The workshop (Iron Union) | Ore and alloys by maglev and barge, power | Steel, vehicles, harvesters, parts | Spaceport: the customs quay. Timber Harbor: the bridge over the river mouth. Terraces: the shift stairs. Bazaar: a workshop street where parts are sold (market) | The blast furnace flame and the gantry cranes | Long and narrow along the quay |
+| Administration Heights *[L11]* | The rise | None of the five | Tax, customs, data | Land titles, charters, seals | Spaceport: the mountain railway. Terraces: a wall | The glass tower on the point | Grid with one axis |
+| The terrace housing in the mountainside | The rise, built on after the collapse | None (housing) *[L11]* | People, food, district heating from the geothermal source | Labor for the shifts | Industrial Harbor: the shift stairs. Bazaar: stairs. Administration: a wall | The terraces' band of light across the whole mountainside | Streets along the contours, stairs between |
+| Timber Harbor | Unclear, no rule says; set to the rise | None (exists only here) | Floated timber from the primeval forest | Sawn timber for export and building | Industrial Harbor: the bridge. Outland Square: the timber chute and the sawmills' sales (market) | Nothing visible from afar; the sawmill's drying chimney is invented | Long and narrow along the river |
+| Bazaar & trade streets | After the collapse, in the rise's empty warehouse belt | The square (mixed) | Goods from all districts | Retail, care, food | Spaceport: the Arrivals Hall. Industrial Harbor: the workshop street. Terraces: stairs. Outland Square: the commodity exchange (market). Underside: cellar hatches | None of its own; the maglev viaduct over the roofs is borrowed | Loops under roofs |
+| Outland Square & the commodity exchange | After the collapse | The gate inward (Outland League) | Ore, hides, fungus from the wilderness | Tools, cells, parts for the free builders | Bazaar: the exchange. Timber Harbor: the chute. Wilderness: the town gate with Meridian's customs (checkpoint) | The town gate; the exchange's timber tower is invented | Loops |
+| The sewer, quay & tunnel sector | The landing's drainage, the rise's freight tunnels | The underside (Strait Guild) | Uncustomed goods by boat | Black trade up into the bazaar | Under the spaceport, industrial harbor and bazaar: grates, hatches, hidden boathouses | Can have none **[L4]** | Follows the drainage |
 
-**Vägen: rymdhamnen till porten.**
+**The road: the spaceport to the gate.**
 
-1. *På fältet.* Spelaren ser fjordväggarna på två sidor, vattnet bakom sig och en enda lucka i bergen: älvdalen.
-   Tittar hen upp ser hen glastornet på udden, lågan och kranarna längs kajen och terrassernas ljusband. Fyra
-   landmärken, alla äldre än kollapsen. Inget av dem pekar ut porten. Det gör terrängen.
-2. *Ankomsthallen.* Tullen (6.6). Raka rader av moduler, betong och glas: Meridian, landningen.
-3. *Basaren.* Taken sluter sig. "Väderskyddade torg" (4.1) och "slutet mot vädret" (14.6) betyder att spelaren
-   inte ser himlen, och regeln "titta upp" (14.5) upphör att gälla i det distrikt där flest vägval görs
-   **[L3]**. Kvar är ljud (hamrandet från gjuterierna åt ett håll) och lutningen (uppåt är mot dalen). Ljud-
-   och ljusregeln i 14.5 gör arbetet här.
-4. *Börsen.* Betong blir timmer, rutnät blir slingor: fribyggarnas kvarter, efter kollapsen. Bytet av material
-   är tydligt.
-5. *Stadsporten.* Meridians tull i Utmarksförbundets distrikt (6.5).
+1. *On the field.* The player sees the fjord walls on two sides, the water behind them and a single gap in the
+   mountains: the river valley. If they look up they see the glass tower on the point, the flame and the cranes
+   along the quay and the terraces' band of light. Four landmarks, all older than the collapse. None of them
+   points out the gate. The terrain does.
+2. *The Arrivals Hall.* Customs (6.6). Straight rows of modules, concrete and glass: Meridian, the landing.
+3. *The bazaar.* The roofs close. "Weather-sheltered squares" (4.1) and "closed against the weather" (14.6) mean
+   that the player cannot see the sky, and the "look up" rule (14.5) stops applying in the district where most
+   route choices are made **[L3]**. What is left is sound (the hammering from the foundries in one direction)
+   and the slope (up is toward the valley). The sound and light rule in 14.5 does the work here.
+4. *The exchange.* Concrete becomes timber, grid becomes loops: the free builders' quarter, after the collapse.
+   The change of material is clear.
+5. *The town gate.* Meridian's customs in the Outland League's district (6.5).
 
-Spelaren hittar, men av två skäl som inte är regler: dalen är den enda öppningen, och älven går att följa. Om
-sommarens dimma (4.4) når staden syns inga landmärken alls; det säger dokumentet inget om.
+The player finds it, but for two reasons that are not rules: the valley is the only opening, and the river can
+be followed. If the summer fog (4.4) reaches the town, no landmarks are visible at all; the document says
+nothing about that.
 
-## 2. Kanjonstaden
+## 2. The Canyon Town
 
-**Platsen.** En djup kanjon i högplatån med en flod i botten. Landningsfältet kan bara ligga på platån vid
-kanten; kanjonen är för trång. Staden ligger nedsänkt i skuggan (14.6).
+**The site.** A deep canyon in the high plateau with a river at the bottom. The landing field can only lie on
+the plateau at the edge; the canyon is too narrow. The town lies sunk in shadow (14.6).
 
-**Skelettet.** Landningsfältet på kanten; spegeltornen på kanten (solvärme enligt 14.1, och ljus ned i
-djupet); floden och cisternerna uppströms (vatten); maglev över platån fram till kanten, eftersom slätten är
-snabb och öppen (14.3); huvudgatan längs kanjonbotten; en stor ramp och hissar i väggen.
-*Påhittat:* en förbiledning för skyfallen, från cisterndammen under staden till mynningen nedströms. 14.4
-säger att ett skyfall fyller en kanjon på minuter, så utan den står staden inte kvar **[L6]**.
-*Påhittat:* två portar, en på kanten (maglev och huvudleder) och en vid kanjonmynningen nedströms **[L1]**.
+**The skeleton.** The landing field on the edge; the mirror towers on the edge (solar heat under 14.1, and light
+down into the depths); the river and the cisterns upstream (water); maglev across the plateau up to the edge,
+since the plain is fast and open (14.3); the main street along the canyon floor; a large ramp and elevators in
+the wall.
+*Invented:* a bypass for the downpours, from the cistern dam under the town to the mouth downstream. 14.4 says
+a downpour fills a canyon in minutes, so without it the town does not stand **[L6]**.
+*Invented:* two gates, one on the edge (maglev and main routes) and one at the canyon mouth downstream **[L1]**.
 
-**Skedena.** Landningen: moduler i raka rader på kanten, i solen. Uppgången: ugnsterrasserna under kanten,
-spegeltornen, de uthuggna hallarna i djupet, cisterndammen. Efter kollapsen: broarna tvärs över kanjonen
-byggs igen till basar, väggarna gröps ur till bostäder, torget vid mynningen. Årsringarna ligger lodrätt, och
-"från hamnen och utåt" har ingen mening här **[L7]**.
+**The phases.** The landing: modules in straight rows on the edge, in the sun. The rise: the furnace terraces
+under the edge, the mirror towers, the hewn halls in the depths, the cistern dam. After the collapse: the
+bridges across the canyon are rebuilt into a bazaar, the walls are hollowed out into housing, the square at the
+mouth. The year rings run vertically, and "from the harbor outward" has no meaning here **[L7]**.
 
-**Byggspråk och fraktioner.** Uthuggen sten, stampad jord, keramik, speglar, vindfång. Meridian: polerad sten
-(står). Järnfacket: "rått och svetsat" i en stad av sten och jord; vad som svetsas står inte **[L14]**.
-Utmarksförbundet: "det som ligger på platsen" är sten och stampad jord, alltså planetens eget språk, och
-kvarteret går inte att skilja från vilken påbyggnad som helst **[L14]**. Sundgillet: syns inte.
+**Building language and factions.** Hewn stone, rammed earth, ceramic, mirrors, windbreaks. Meridian: polished
+stone (stated). The Iron Union: "raw and welded" in a town of stone and earth; what is welded is not stated
+**[L14]**. The Outland League: "what lies on the site" is stone and rammed earth, that is, the planet's own
+language, and the quarter cannot be told apart from any other addition **[L14]**. The Strait Guild: not
+visible.
 
-| Distrikt | Skede | Roll | In | Ut | Grannar och söm | Landmärke | Gatumönster |
+| District | Phase | Role | In | Out | Neighbors and seam | Landmark | Street pattern |
 |---|---|---|---|---|---|---|---|
-| Kantfältet: rymdhamn & tullring | Landningen | Porten utåt (Meridian) | Resande, containrar | Jordartsmetaller, glas, keramer, elektronik | Spegeltornen: mur. Ugnsterrasserna: lastrampen med tull (kontroll). Staden nedanför: stora hissen (kontroll) | Fyrarna; syns från platån, inte nerifrån | Rutnät |
-| Spegeltornen på kanten | Uppgången | Ingen (finns bara här); kraft | Solljus, isotopsalter | Värme till ugnarna, ljus ned, kraft | Kantfältet: mur. Ugnsterrasserna: värmeledningarna | Tornen själva; från botten syns deras ljusfläckar, inte tornen | Enstaka torn i rad |
-| Ugnsterrasserna | Uppgången | Verkstaden (Järnfacket) | Malm på maglev, solvärme | Glas, keramer, elektronik upp till fältet och ned till basaren | Kantfältet: lastrampen. Brobasaren: slaggrampen (trappa). Väggstaden: avsatserna | Ugnsglöden och röken över kanten | Långsmalt längs avsatser |
-| Brobasaren | Efter kollapsen | Torget (blandat) | Varor uppifrån och nerifrån | Detaljhandel | Ugnsterrasserna: slaggrampen. Djuphallarna: trappan med kontroll. Cisternkvarteren: akvedukten (bro). Mynningstorget: bottengatan (marknad) | Stora bron mot himmelsremsan; syns längs kanjonen | Slingor på broar |
-| Djuphallarna *[L11]* | Uppgången | Ingen av de fem (förvaltning, bank) | Skatt, tull, vatten | Charter, sigill | Brobasaren: trappan. Cisternkvarteren: dammen (mur). Undersidan: under golvet | En portal i polerad sten, belyst av en spegelstråle. Syns inte på håll **[L3]** | Rutnät av hallar |
-| Cisternkvarteren | Landningen (vatten först), utbyggd under uppgången | Ingen (finns bara här) | Flodvatten, skyfall | Vatten till alla | Djuphallarna: dammen. Brobasaren: akvedukten. Undersidan: bräddavloppen | Dammväggen | Ringar kring cisterner (påhittat) |
-| Väggstaden *(påhittad, [L11])* | Efter kollapsen | Ingen (bostäder) | Folk, vatten, mat | Arbetskraft | Ugnsterrasserna, Brobasaren: avsatser och trappor | Inget | Slingor i väggen |
-| Mynningstorget & råvarubörsen | Efter kollapsen | Porten inåt (Utmarksförbundet) | Råvaror ur labyrinterna och ravinerna; vilka står inte **[L17]** | Vatten, verktyg, celler | Brobasaren: bottengatan. Undersidan: förbiledningens utlopp. Vildmarken: mynningsporten med tull | Det högsta vindfånget (påhittat) | Slingor |
-| Flodtunnlarna | Uppgångens förbiledning | Undersidan (Sundgillet) | Otullat gods från mynningen | Svart handel upp i basaren | Under djuphallarna och basaren; utlopp vid mynningen. Stängd av vatten vid skyfall | Kan inte ha något **[L4]** | Följer vattnet |
+| The Edge Field: spaceport & customs ring | The landing | The gate outward (Meridian) | Travelers, containers | Rare earth metals, glass, ceramics, electronics | Mirror Towers: a wall. Furnace Terraces: the loading ramp with customs (checkpoint). The town below: the great elevator (checkpoint) | The beacons; visible from the plateau, not from below | Grid |
+| The Mirror Towers on the edge | The rise | None (exists only here); power | Sunlight, isotope salts | Heat for the furnaces, light down, power | Edge Field: a wall. Furnace Terraces: the heat pipes | The towers themselves; from the bottom their patches of light are visible, not the towers | Single towers in a row |
+| The Furnace Terraces | The rise | The workshop (Iron Union) | Ore by maglev, solar heat | Glass, ceramics, electronics up to the field and down to the bazaar | Edge Field: the loading ramp. Bridge Bazaar: the slag ramp (stairs). Wall Town: the ledges | The furnace glow and the smoke over the edge | Long and narrow along ledges |
+| The Bridge Bazaar | After the collapse | The square (mixed) | Goods from above and below | Retail | Furnace Terraces: the slag ramp. Deep Halls: the stairs with a check. Cistern Quarters: the aqueduct (bridge). Estuary Square: Bottom Street (market) | The great bridge against the strip of sky; visible along the canyon | Loops on bridges |
+| The Deep Halls *[L11]* | The rise | None of the five (administration, bank) | Tax, customs, water | Charters, seals | Bridge Bazaar: the stairs. Cistern Quarters: the dam (wall). Underside: under the floor | A portal in polished stone, lit by a mirror beam. Not visible from afar **[L3]** | Grid of halls |
+| The Cistern Quarters | The landing (water first), expanded during the rise | None (exists only here) | River water, downpours | Water for all | Deep Halls: the dam. Bridge Bazaar: the aqueduct. Underside: the overflows | The dam wall | Rings around cisterns (invented) |
+| Wall Town *(invented, [L11])* | After the collapse | None (housing) | People, water, food | Labor | Furnace Terraces, Bridge Bazaar: ledges and stairs | None | Loops in the wall |
+| Estuary Square & the commodity exchange | After the collapse | The gate inward (Outland League) | Raw materials from the labyrinths and ravines; which ones is not stated **[L17]** | Water, tools, cells | Bridge Bazaar: Bottom Street. Underside: the bypass outlet. Wilderness: the mouth gate with customs | The tallest windbreak (invented) | Loops |
+| The River Tunnels | The rise's bypass | The underside (Strait Guild) | Uncustomed goods from the mouth | Black trade up into the bazaar | Under the Deep Halls and the bazaar; outlet at the mouth. Closed by water in a downpour | Can have none **[L4]** | Follows the water |
 
-Två följder som reglerna gav och som inte står i dokumentet. Smuggeltunnlarna hamnar rakt under Meridians
-finaste hallar, och de är dödliga vid skyfall: vädret bestämmer när Undersidan går att använda. Och
-samhällets höjdled blir omvänd: Järnfacket arbetar överst i hettan, Meridian sitter djupast i svalkan. Det
-första är en vinst. Det andra säger emot tre andra ställen i texten **[L5]**.
+Two consequences that the rules gave and that are not in the document. The smuggling tunnels end up right under
+Meridian's finest halls, and they are deadly in a downpour: the weather decides when the Underside can be used.
+And the society's height order is inverted: the Iron Union works at the top in the heat, Meridian sits deepest
+in the cool. The first is a gain. The second contradicts three other places in the text **[L5]**.
 
-**Vägen: rymdhamnen till porten.**
+**The road: the spaceport to the gate.**
 
-1. *På fältet.* Platt saltvit platå, bländande ljus, spegeltorn och en spricka i marken. Staden syns inte.
-   "Titta upp" ger ingenting, eftersom allt ligger under spelaren **[L3]**. Närmaste vildmark ligger
-   trehundra meter bort längs kanten. Ligger utmarkstorget där, vid lederna, är vägen från port till port
-   gången utan att spelaren har varit i staden, och staden under är en återvändsgränd **[L1]**. Prövningen
-   fortsätter mot mynningsporten.
-2. *Vid kanten.* Härifrån syns hela staden i genomskärning: ugnarna närmast, broarna i mitten, mörkret och
-   ljusstrålarna i botten, och åt ena hållet öppnar sig kanjonen. Det är stadens bästa orienteringspunkt, och
-   den ligger före första steget. Regeln som fungerar är "titta ned från kanten".
-3. *Hissen ned genom ugnsterrasserna.* Hetta, glöd, stampad jord. Järnfacket.
-4. *Brobasaren.* Skugga. Uppåt syns en remsa himmel med broar och rök, inga torn. Spelaren vet sin höjd av
-   värmen, ljuset och materialet (jord högt, polerad sten djupt), och sitt håll av två saker: det finns bara
-   uppströms och nedströms, och vattnet rinner mot porten.
-5. *Bottengatan nedströms.* Förbi portalen till djuphallarna, som bara syns när spelaren står framför den.
-6. *Mynningstorget och porten.* Kanjonen vidgas och ljuset kommer tillbaka. Att kvarteret är fribyggarnas
-   syns inte på husen.
+1. *On the field.* A flat salt-white plateau, dazzling light, mirror towers and a crack in the ground. The town
+   cannot be seen. "Look up" gives nothing, since everything lies below the player **[L3]**. The nearest
+   wilderness is three hundred meters away along the edge. If the outland square lies there, by the routes, the
+   road from gate to gate is walked without the player having been in the town, and the town below is a dead end
+   **[L1]**. The test continues toward the mouth gate.
+2. *At the edge.* From here the whole town is visible in cross-section: the furnaces nearest, the bridges in the
+   middle, the darkness and the beams of light at the bottom, and in one direction the canyon opens. It is the
+   town's best point of orientation, and it comes before the first step. The rule that works is "look down from
+   the edge".
+3. *The elevator down through the furnace terraces.* Heat, glow, rammed earth. The Iron Union.
+4. *The Bridge Bazaar.* Shadow. Above, a strip of sky with bridges and smoke, no towers. The player knows their
+   height from the heat, the light and the material (earth high, polished stone deep), and their direction from
+   two things: there is only upstream and downstream, and the water runs toward the gate.
+5. *Bottom Street downstream.* Past the portal to the deep halls, which is only visible when the player stands
+   in front of it.
+6. *Estuary Square and the gate.* The canyon widens and the light returns. That the quarter is the free
+   builders' is not visible on the houses.
 
-Spelaren går inte vilse i längsled, för staden är en linje. I höjdled ser hen inte vilken nivå som leder
-vidare, och inget landmärke utom stora bron syns inifrån. Orienteringen bärs av vatten, värme och ljus, inte
-av landmärken.
+The player does not get lost lengthwise, for the town is a line. Vertically they cannot see which level leads
+on, and no landmark except the great bridge is visible from inside. Orientation is carried by water, heat and
+light, not by landmarks.
 
-## 3. Tidvattensstaden
+## 3. The Tide Town
 
-**Platsen.** En tidvattensslätt i ett grunt hav. Lager 5 kräver en hamn eller ett landningsfält med omland; en
-slätt som är hav sex timmar av tolv ger ingetdera **[L10]**.
-*Påhittat:* staden ligger vid en tidvattenspärr i en ränna. Spärren ger kraften (14.1: tidvatten) och stänger
-in en bassäng som håller vatten vid ebb, och i den landar skeppen. Det ger staden ett skäl att ligga där, men
-skälet står inte i dokumentet.
+**The site.** A tidal flat in a shallow sea. Layer 5 requires a harbor or a landing field with hinterland; a
+flat that is sea six hours out of twelve gives neither **[L10]**.
+*Invented:* the town lies at a tidal barrier in a channel. The barrier gives the power (14.1: tide) and shuts in
+a basin that holds water at ebb, and the ships land in it. That gives the town a reason to lie there, but the
+reason is not in the document.
 
-**Skelettet.** Spärren (kraft); bassängen (hamn och landning); regnfång i de spända dukarna (vatten;
-påhittat, 14.6 nämner dukarna men inte vad de gör); maglev på pålviadukt mot land; huvudgator i två nivåer:
-högdäcket, som alltid går att gå, och bottenstigarna, som finns vid ebb. Hissar och trappor binder nivåerna.
+**The skeleton.** The barrier (power); the basin (harbor and landing); rain catchment in the stretched canvases
+(water; invented, 14.6 mentions the canvases but not what they do); maglev on a pile viaduct toward land; main
+streets on two levels: the high deck, which can always be walked, and the bottom paths, which exist at ebb.
+Elevators and stairs tie the levels together.
 
-**Skedena.** Landningen: moduler på de första pålraderna längs spärren. Uppgången: de stora pålplattformarna,
-vita torn, hisstornen, viadukten. Efter kollapsen: pontoner förtöjda i varje lucka, dukar över gångarna, och
-handeln flyttar ned på havsbotten, det enda som blev över.
+**The phases.** The landing: modules on the first rows of piles along the barrier. The rise: the large pile
+platforms, white towers, the elevator towers, the viaduct. After the collapse: pontoons moored in every gap,
+canvases over the walkways, and trade moves down to the seabed, the only thing left over.
 
-**Byggspråk och fraktioner.** Pålverk, lätt komposit, spända dukar, broar, hissar. Meridian: vit komposit,
-högt (står). Järnfacket: svetsade pontoner och skrov. Utmarksförbundet: mangroveträ och drivgods (tolkat ur
-"det som växer på platsen"). Sundgillet: syns inte. Språket har inget tungt material för en spärr eller en
-landningsbassäng; 4.1 beskriver bassänger i armerad betong **[L10]**.
+**Building language and factions.** Pilework, light composite, stretched canvas, bridges, elevators. Meridian:
+white composite, tall (stated). The Iron Union: welded pontoons and hulls. The Outland League: mangrove wood
+and driftwood (read from "what grows on the site"). The Strait Guild: not visible. The language has no heavy
+material for a barrier or a landing basin; 4.1 describes basins in reinforced concrete **[L10]**.
 
-| Distrikt | Skede | Roll | In | Ut | Grannar och söm | Landmärke | Gatumönster |
+| District | Phase | Role | In | Out | Neighbors and seam | Landmark | Street pattern |
 |---|---|---|---|---|---|---|---|
-| Bassängen: rymdhamn & tullring | Landningen | Porten utåt (Meridian) | Resande, containrar | Biokemi, livsmedel, kompositer | Vita däcken: slussbron (kontroll). Varvsstaden: slussen. Dukstråken: ankomstdäcket (kontroll). Tullringen är här spärrens mur | Slussportarna och fyrarna | Rutnät |
-| Vita däcken *[L11]* | Uppgången | Ingen av de fem (förvaltning) | Skatt, tull | Charter, sigill | Bassängen: slussbron. Dukstråken: hisstorn med kontroll | Vita tornet; syns från hela slätten | Rutnät |
-| Den flytande varvsstaden | Efter kollapsen (pontoner); varvet självt är äldre | Verkstaden (Järnfacket) och finns bara här **[L11]** | Komposit, metall från klustret, kraft från spärren | Båtar, skrov, lätta kompositer | Bassängen: slussen. Dukstråken: en landgång vars lutning följer vattnet. Står på botten vid ebb, flyter vid flod **[L8]** | Flytkranen, som rör sig med distriktet | Långsmalt längs pontonrader |
-| Dukstråken | Efter kollapsen | Torget (blandat) | Varor från alla | Detaljhandel, vård, mat | Bassängen: ankomstdäcket. Vita däcken: hisstornet. Varvsstaden: landgången. Ebbmarknaden: hissar och trappor ned. Landbryggan: långbron (bro) | Hisstornen; dukarna själva skymmer himlen | Slingor på däck |
-| Ebbmarknaden på havsbotten | Efter kollapsen | Ingen (finns bara här); torg sex timmar av tolv | Färsk fångst och biokemi plockad på slätten | Samma, till staden, inom ebbfönstret | Dukstråken: hissar och trappor. Pålskogen: samma nivå, ingen söm alls. Landbryggan: bottenstigen. Finns inte vid flod **[L8]** | Inget fast; en tidvattensklocka som hörs är påhittad | Rader som ställs upp varje ebb |
-| Flottarna *(påhittad, [L11])* | Efter kollapsen | Ingen (bostäder) | Folk, regnvatten, mat | Arbetskraft | Dukstråken, Varvsstaden: landgångar | Inget | Slingor av förtöjda flottar |
-| Landbryggan: utmarkstorg & råvarubörs | Efter kollapsen | Porten inåt (Utmarksförbundet) | Biokemi, livsmedel, mangroveträ | Verktyg, celler, delar | Dukstråken: långbron. Ebbmarknaden: bottenstigen. Vildmarken: en ramp ned på slätten vid ebb, en kaj vid flod; tull vid båda | Viaduktens första båge (lånad) | Slingor |
-| Pålskogen | Alla skeden, under däcken | Undersidan (Sundgillet) | Otullat gods, till fots vid ebb och med båt vid flod | Svart handel upp genom luckor | Under varje distrikt: luckor och stegar | Kan inte ha något **[L4]** | Pålarnas rutnät |
+| The Basin: spaceport & customs ring | The landing | The gate outward (Meridian) | Travelers, containers | Biochemicals, foodstuffs, composites | White Decks: the lock bridge (checkpoint). Shipyard Town: the lock. Canvas Walks: the arrival deck (checkpoint). The customs ring here is the barrier's wall | The lock gates and the beacons | Grid |
+| The White Decks *[L11]* | The rise | None of the five (administration) | Tax, customs | Charters, seals | Basin: the lock bridge. Canvas Walks: elevator towers with a check | The White Tower; visible from the whole flat | Grid |
+| The floating Shipyard Town | After the collapse (pontoons); the shipyard itself is older | The workshop (Iron Union) and exists only here **[L11]** | Composite, metal from the cluster, power from the barrier | Boats, hulls, light composites | Basin: the lock. Canvas Walks: a gangway whose slope follows the water. Stands on the bottom at ebb, floats at flood **[L8]** | The floating crane, which moves with the district | Long and narrow along pontoon rows |
+| The Canvas Walks | After the collapse | The square (mixed) | Goods from all | Retail, care, food | Basin: the arrival deck. White Decks: the elevator tower. Shipyard Town: the gangway. Ebb Market: elevators and stairs down. Land Pier: the long bridge (bridge) | The elevator towers; the canvases themselves hide the sky | Loops on decks |
+| The Ebb Market on the seabed | After the collapse | None (exists only here); a square six hours out of twelve | Fresh catch and biochemicals gathered on the flat | The same, to the town, within the ebb window | Canvas Walks: elevators and stairs. Pile Forest: same level, no seam at all. Land Pier: the bottom path. Does not exist at flood **[L8]** | Nothing fixed; an audible tide bell is invented | Rows set up at each ebb |
+| The Rafts *(invented, [L11])* | After the collapse | None (housing) | People, rainwater, food | Labor | Canvas Walks, Shipyard Town: gangways | None | Loops of moored rafts |
+| The Land Pier: outland square & commodity exchange | After the collapse | The gate inward (Outland League) | Biochemicals, foodstuffs, mangrove wood | Tools, cells, parts | Canvas Walks: the long bridge. Ebb Market: the bottom path. Wilderness: a ramp down onto the flat at ebb, a quay at flood; customs at both | The viaduct's first arch (borrowed) | Loops |
+| The Pile Forest | All phases, under the decks | The underside (Strait Guild) | Uncustomed goods, on foot at ebb and by boat at flood | Black trade up through hatches | Under every district: hatches and ladders | Can have none **[L4]** | The piles' grid |
 
-Tre följder. Undersidan har inga tunnlar och ingen dränering att följa; den blir utrymmet under däcken och
-gränsar till varje distrikt, så grannregeln säger ingenting om den. En stad på pålar över en öppen slätt har
-ingen mur: vid ebb går vem som helst in under den från alla håll, så tullgränsen måste ligga vågrätt, i
-hissar och trappor, och allt under däcken är utanför tullen. Det gäller då också ebbmarknaden **[L9]**. Och
-varvsstaden kan förtöjas om, så vem som är granne med vem är inte fast **[L8]**.
+Three consequences. The Underside has no tunnels and no drainage to follow; it becomes the space under the
+decks and borders every district, so the neighbor rule says nothing about it. A town on piles over an open flat
+has no wall: at ebb anyone can walk in under it from all sides, so the customs line must lie horizontally, in
+elevators and stairs, and everything under the decks is outside customs. That then applies to the Ebb Market
+too **[L9]**. And the shipyard town can be moored elsewhere, so who is neighbor to whom is not fixed **[L8]**.
 
-**Vägen: rymdhamnen till porten.** Det finns två, och vilken som gäller beror på klockan.
+**The road: the spaceport to the gate.** There are two, and which applies depends on the clock.
 
-1. *På ankomstdäcket.* Platt horisont åt alla håll. Tittar spelaren upp ser hen vita tornet, flytkranen,
-   hisstornen och viaduktens bågar mot land. Här fungerar landmärkesregeln bäst av de tre städerna, eftersom
-   staden är låg och marken plan. Viadukten pekar ut porten.
-2. *Första frågan är inte var utan när.* Spelaren tittar ned: sand eller vatten. Hissarnas läge och
-   landgångens lutning säger samma sak.
-3. *Vid flod:* genom Dukstråken, där dukarna skymmer tornen **[L3]**, över långbron till Landbryggan och
-   kajen. Därifrån båt.
-4. *Vid ebb:* hiss ned till ebbmarknaden, bottenstigen under däcken till rampen. Under däcken finns ingen
-   himmel och inga landmärken, bara pålar. Spelaren hittar bara om pålarna är märkta per distrikt, vilket
-   palettregeln i 14.5 kan tolkas som men inte säger.
-5. *Porten.* En ramp och en kaj på samma plats. Timmer och drivgods i stället för vit komposit:
-   fribyggarna.
+1. *On the arrival deck.* A flat horizon in every direction. If the player looks up they see the White Tower,
+   the floating crane, the elevator towers and the viaduct's arches toward land. Here the landmark rule works
+   best of the three towns, since the town is low and the ground flat. The viaduct points out the gate.
+2. *The first question is not where but when.* The player looks down: sand or water. The elevators' position and
+   the gangway's slope say the same thing.
+3. *At flood:* through the Canvas Walks, where the canvases hide the towers **[L3]**, over the long bridge to the
+   Land Pier and the quay. From there by boat.
+4. *At ebb:* an elevator down to the Ebb Market, the bottom path under the decks to the ramp. Under the decks
+   there is no sky and no landmarks, only piles. The player only finds it if the piles are marked per district,
+   which the palette rule in 14.5 can be read as but does not say.
+5. *The gate.* A ramp and a quay in the same place. Timber and driftwood instead of white composite: the free
+   builders.
 
-Monsunen dränker ljud (14.4), så ljudledtrådarna försvinner just när sikten är sämst.
+The monsoon drowns sound (14.4), so the sound cues vanish just when visibility is worst.
 
-## 4. Tre navstäder
+## 4. Three hub towns
 
-Regeln (14.5): en näring, två eller tre distrikt, tydlig karaktär, inte megastaden i miniatyr. Näringen ska
-följa av underbiomens råvara, men råvaror per underbiom finns bara för Fjordvärlden (4.2) **[L17]**.
+The rule (14.5): one trade, two or three districts, a clear character, not the megacity in miniature. The trade
+is to follow from the sub-biome's raw material, but raw materials per sub-biome exist only for the Fjord World
+(4.2) **[L17]**.
 
-| Navstad | Underbiom och näring | Distrikt | Landmärke | Byggspråket |
+| Hub town | Sub-biome and trade | Districts | Landmark | The building language |
 |---|---|---|---|---|
-| **Fjordvärlden: gruvstaden** | Tektoniska bergskedjor. Titan, volfram, fusionsisotoper (4.2) | Schaktet och anrikningsverket; Stationen (maglev, tull, lastkaj, klinik); Barackbacken (bostäder, cantina) | Gruvlaven och ångan ur den geotermiska sprickan | Fungerar oförändrat: betong, stål, timmer, branta tak |
-| **Kanjonvärlden: saltverket** | Saltslätter. Isotopsalter (14.1); påhittat att de ligger just där | Pannorna (avdunstning i rutnät); Raffinaderiet; Gropstaden (bostäder och station, nedgrävda gårdar) | Vindfången och salthögarna; syns två mil över slätten | Går sönder: "nedsänkt, växer nedåt och inåt" förutsätter en kanjon **[L16]**. Nedgrävda gårdar är påhittat |
-| **Tidvattensvärlden: kokeriet** | Mangroveskog. Biokemi (14.1); påhittat att den kommer därifrån | Odlingarna (ställ i kanalerna); Kokeriet (utvinning på pålar); Kajen (viaduktens ände, tull, båtar) | Destillationskolonnerna över trädkronorna; syns från kanalen, inte under lövverket | Fungerar, eftersom mangroven har tidvatten. En navstad på de vulkaniska öbågarna står på berg och har inga två nivåer **[L16]** |
+| **Fjord World: the mining town** | Tectonic mountain ranges. Titanium, tungsten, fusion isotopes (4.2) | The Shaft and the concentrating plant; the Station (maglev, customs, loading quay, clinic); Barracks Hill (housing, cantina) | The mine lichen and the steam from the geothermal crack | Works unchanged: concrete, steel, timber, steep roofs |
+| **Canyon World: the saltworks** | Salt flats. Isotope salts (14.1); invented that they lie just there | The Pans (evaporation in a grid); the Refinery; Pit Town (housing and station, sunken yards) | The windbreaks and the salt heaps; visible twenty kilometers across the flat | Breaks down: "sunken, grows downward and inward" presupposes a canyon **[L16]**. Sunken yards are invented |
+| **Tide World: the distillery** | Mangrove forest. Biochemicals (14.1); invented that it comes from there | The Crop Fields (racks in the canals); the Distillery (extraction on piles); the Quay (the viaduct's end, customs, boats) | The distillation columns over the treetops; visible from the canal, not under the foliage | Works, since the mangrove has tides. A hub town on the volcanic island arcs stands on rock and has no two levels **[L16]** |
 
-**Vad som kom ut.** Tre tydligt olika platser: en sluten bergsby kring en lave, en vit öppen yta som syns
-från horisonten, pålar i ett lövverk. Saltverket är Kanjonstadens motsats, synligt där megastaden är dold, och
-det är provets bästa resultat. Men alla tre fick samma tredelning: näringen, stationen, bostäderna. Regeln
-ger ett antal och inget innehåll, så mallen är densamma på tre planeter och skillnaden är näringen och
-terrängen. Ingen av dem har ett landningsskede, så regeln om tre skeden passar inte **[L17]**.
+**What came out.** Three clearly different places: a closed mountain village around a lichen, a white open
+surface that is visible from the horizon, piles in a canopy of foliage. The saltworks is the Canyon Town's
+opposite, visible where the megacity is hidden, and it is the test's best result. But all three got the same
+threefold split: the trade, the station, the housing. The rule gives a number and no content, so the template is
+the same on three planets and the difference is the trade and the terrain. None of them has a landing phase, so
+the rule of three phases does not fit **[L17]**.
 
-## 5. Motprov: Fjordstaden en gång till
+## 5. Counter-test: the Fjord Town once more
 
-Samma planet, annat seed: en annan fjord, och de två rattarna i 14.5 vridna (Järnfacket dominerar, uppgången
-var kort).
+The same planet, another seed: a different fjord, and the two dials in 14.5 turned (the Iron Union dominates,
+the rise was short).
 
-- **Det som ändras:** var deltat, udden och dalen ligger, och därmed hur skelettet böjer sig.
-- **Det som inte ändras:** de åtta distrikten, deras grannar, deras landmärken (ett glastorn, en låga, ett
-  ljusband), materialen, ordningen längs vägen. 14.6 låser till och med de egna distrikten per planet:
-  varje Fjordstad har en timmerhamn och terrasser.
-- **Rattarna:** ingen regel säger vad "Järnfacket dominerar" gör med staden (större distrikt, fler
-  landmärken, torget i deras stil?) eller vad en kort uppgång tar bort **[L13]**. Jag kunde inte vrida dem
-  utan att hitta på verkan.
+- **What changes:** where the delta, the point and the valley lie, and with that how the skeleton bends.
+- **What does not change:** the eight districts, their neighbors, their landmarks (a glass tower, a flame, a
+  band of light), the materials, the order along the road. 14.6 even locks the town's own districts per planet:
+  every Fjord Town has a timber harbor and terraces.
+- **The dials:** no rule says what "the Iron Union dominates" does to the town (larger districts, more
+  landmarks, the square in their style?) or what a short rise removes **[L13]**. I could not turn them without
+  inventing the effect.
 
-Två Fjordstäder blir samma stad i en annan vik. Det är inget problem så länge det finns en megastad per planet,
-men 4.5 låter fraktioner grunda nya hamn- och gruvstäder, och två gruvstäder på samma planet blir lika på
-samma sätt.
+Two Fjord Towns become the same town in another bay. That is no problem as long as there is one megacity per
+planet, but 4.5 lets factions found new harbor and mining towns, and two mining towns on the same planet become
+alike in the same way.
 
-## 6. Vilka regler gjorde arbete
+## 6. Which rules did the work
 
-**Gjorde arbete.**
+**Did work.**
 
-- *Skelettet först, och funktionen bestämmer läget* (14.5). Samma fyra satser gav tre olika planer.
-  "Gjuterierna vid hamnen och kraften" lade verkstaden överst i Kanjonstaden och vid spärren i
-  Tidvattensstaden. "Tunnlarna där dräneringen gick" gav Kanjonstadens flodtunnlar under Meridians hallar.
-- *Tre skeden* (14.5). "Efter kollapsen, i allt som blev över" lade torget på tre olika ställen: i tomma
-  lager, på broar, på havsbotten. Det är regelns bästa enskilda bidrag.
-- *Gränsen är en egen plats* (14.5). Sömmarna blev de mest planetegna platserna: skifttrappan, hissen genom
-  ugnarna, landgången som lutar med tidvattnet.
-- *Platsraden i 14.6.* Tre meningar (vid en djuphamn, nedsänkt i en kanjon, på pålar) står för nästan hela
-  skillnaden mellan städerna.
-- *Eget ljus och ljud* (14.5). Tog över varje gång landmärkena inte syntes.
+- *The skeleton first, and the function decides the position* (14.5). The same four sentences gave three
+  different plans. "The foundries by the harbor and the power" put the workshop at the top in the Canyon Town
+  and at the barrier in the Tide Town. "The tunnels where the drainage went" gave the Canyon Town's river
+  tunnels under Meridian's halls.
+- *Three phases* (14.5). "After the collapse, in everything that was left" put the square in three different
+  places: in empty warehouses, on bridges, on the seabed. It is the rule's best single contribution.
+- *The border is a place of its own* (14.5). The seams became the most planet-specific places: the shift
+  stairs, the elevator through the furnaces, the gangway that slopes with the tide.
+- *The site line in 14.6.* Three sentences (at a deep harbor, sunk in a canyon, on piles) account for almost
+  all the difference between the towns.
+- *Own light and sound* (14.5). Took over every time the landmarks were not visible.
 
-**Begränsade aldrig något.**
+**Never limited anything.**
 
-- *Grannar bara om flödet är begripligt.* Varje par gick att motivera; allt handlar med torget och får
-  kraft från någon **[L12]**.
-- *Inget distrikt är en ö.* Sant av sig självt, utom för ebbmarknaden, som regeln inte fångar.
-- *Vilken fraktion som dominerar, hur historien föll ut, bolaget som grundade kolonin.* Tre ingångar utan
-  värden **[L13]**.
-- *Eget gatumönster.* De tre mönstren följer vem som byggde, alltså skedet, och skiljer inte två distrikt
-  från samma skede **[L15]**.
-- *Fraktionernas stil översätts.* Bara Meridian har tre översättningar. De andra tre är konstanter **[L14]**.
-- *Var dess folk bor och var det handlar.* Ingen roll är bostäder, så raden fylldes med påhittade distrikt.
+- *Neighbors only if the flow is understandable.* Every pair could be justified; everything trades with the
+  square and gets power from someone **[L12]**.
+- *No district is an island.* True by itself, except for the ebb market, which the rule does not catch.
+- *Which faction dominates, how history fell out, the company that founded the colony.* Three inputs without
+  values **[L13]**.
+- *Own street pattern.* The three patterns follow who built it, that is, the phase, and do not tell two
+  districts from the same phase apart **[L15]**.
+- *The factions' style is translated.* Only Meridian has three translations. The other three are constants
+  **[L14]**.
+- *Where its people live and where they shop.* No role is housing, so the row was filled with invented
+  districts.
 
-## Luckor och motsägelser
+## Gaps and contradictions
 
-**Hittar-rätt**
+**Finding the way**
 
-- **[L1] Portarna finns inte i skelettet** (14.5 skelettet; 4.1 "vid stadsporten"; 9.2 och 13
-  "stadsportarna"). Ingen regel säger hur många portar staden har eller var de ligger. I Kanjonstaden kan
-  porten hamna bredvid rymdhamnen, och då passerar inget flöde staden.
-- **[L2] Ingen gata binder landmärkena** (14.5). Ett landmärke säger var ett distrikt ligger, inte hur man
-  kommer dit. Huvudgatorna behöver inte gå mellan landmärken eller ge sikt mot dem.
-- **[L3] Landmärkesregeln förutsätter öppen himmel** (14.5 mot 14.6 "nedsänkt i en kanjon", "slutet mot
-  vädret", "spända dukar"; 4.1 "väderskyddade torg"; 4.4 och 14.4 dimma, sandstorm, monsun). Den gäller inte
-  i Kanjonstaden, inte under Tidvattensstadens däck och inte i något av de tre torgen, som alla är täckta.
-  Distrikt från tiden efter kollapsen har heller inget monumentalt att visa upp, och det är just torget och
-  porten inåt.
-- **[L4] Undersidan ska ha ett landmärke och Sundgillet ska inte synas** (14.5 "varje distrikt" mot 14.6
-  "Sundgillet syns inte").
-- **[L7] Årsringarna gäller bara en plan stad med hamnen i mitten** (14.5). I Kanjonstaden ligger skedena
-  lodrätt och hamnen i kanten. "Lager på varandra" i samma stycke betyder dessutom att det tredje skedet
-  ligger överallt, så åldern visar inte avståndet till hamnen.
-- **[L19] Staden har ingen storlek** (4.1, 14.5). Antal distrikt, gångtid från hamn till port och om det
-  finns färdmedel inne i staden står inte. Utan det går frågan om att hitta rätt inte att väga mot tid.
-- **[L20] Startdistriktet är inte utpekat** (3.3 "megastadens startdistrikt", 7.5). Den första staden en ny
-  spelare ska hitta i är Fjordstaden, och varken var hen börjar eller vilka distrikt som är stadszon står.
+- **[L1] The gates are not in the skeleton** (14.5 the skeleton; 4.1 "at the town gate"; 9.2 and 13 "the town
+  gates"). No rule says how many gates the town has or where they lie. In the Canyon Town the gate can end up
+  next to the spaceport, and then no flow passes through the town.
+- **[L2] No street ties the landmarks together** (14.5). A landmark says where a district lies, not how to get
+  there. The main streets need not run between landmarks or give a view of them.
+- **[L3] The landmark rule presupposes an open sky** (14.5 against 14.6 "sunk in a canyon", "closed against the
+  weather", "stretched canvases"; 4.1 "weather-sheltered squares"; 4.4 and 14.4 fog, sandstorm, monsoon). It
+  does not apply in the Canyon Town, nor under the Tide Town's decks, nor in any of the three squares, which
+  are all covered. Districts from the time after the collapse also have nothing monumental to show, and they are
+  just the square and the gate inward.
+- **[L4] The Underside is to have a landmark and the Strait Guild is not to be visible** (14.5 "every district"
+  against 14.6 "the Strait Guild is not visible").
+- **[L7] The year rings apply only to a flat town with the harbor in the middle** (14.5). In the Canyon Town the
+  phases lie vertically and the harbor on the edge. "Layers on top of each other" in the same passage also means
+  that the third phase lies everywhere, so age does not show the distance to the harbor.
+- **[L19] The town has no size** (4.1, 14.5). The number of districts, the walking time from harbor to gate and
+  whether there is transport inside the town are not stated. Without that, the question of finding the way
+  cannot be weighed against time.
+- **[L20] The starting district is not singled out** (3.3 "the megacity's starting district", 7.5). The first
+  town a new player is to find their way in is the Fjord Town, and neither where they start nor which districts
+  are the town zone is stated.
 
-**Kanjonstaden**
+**The Canyon Town**
 
-- **[L5] Finast är djupast, men förvaltningen ligger där utsikten är bäst** (14.6 mot 14.5). Dessutom är
-  Meridian "hög överallt" (14.6), har de "övre administrativa distrikten" (11.1), och Järnfacket de "undre
-  industridistrikten" (11.2). I Kanjonstaden är allt detta omvänt.
-- **[L6] Skyfallet fyller kanjonen på minuter** (14.4), och megastaden ligger i den med sitt finaste läge
-  djupast (14.6). Inget säger hur staden står kvar.
+- **[L5] The finest is deepest, but the administration lies where the view is best** (14.6 against 14.5).
+  Meridian is also "high everywhere" (14.6), has the "upper administrative districts" (11.1), and the Iron
+  Union the "lower industrial districts" (11.2). In the Canyon Town all of this is inverted.
+- **[L6] The downpour fills the canyon in minutes** (14.4), and the megacity lies in it with its finest position
+  deepest (14.6). Nothing says how the town stays standing.
 
-**Tidvattensstaden**
+**The Tide Town**
 
-- **[L8] Distrikt som ändras med tiden** (14.6 ebbmarknaden, den flytande varvsstaden, två nivåer; mot
-  14.5). Grannregeln, "från varje dörr till varje annan" och landmärket förutsätter att distrikt ligger
-  still och alltid finns. Lokaler ska vara öppna dygnet runt (10.1), vilket ebbmarknaden inte kan vara.
-- **[L9] En pålstad har ingen tullmur** (11.1 "tullmurarna", 6.5 "vid porten", 9.2; 3.3). Allt under
-  däcken, ebbmarknaden inräknad, ligger utanför tullen, och om havsbotten under staden är stad eller fri
-  mark står inte. Tullringens form är oklar i alla tre städerna: en ring kring rymdhamnen (4.1, 14.5) eller
-  stadens portar (9.2, 13).
-- **[L10] Platsregeln ger inte den här platsen** (14.2 lager 5 mot 14.6). En tidvattensslätt har varken
-  hamn eller fast landningsfält. Byggspråket saknar ett tungt material för spärr och bassäng, medan 4.1
-  beskriver landningsbassänger i armerad betong.
+- **[L8] Districts that change with time** (14.6 the ebb market, the floating shipyard town, two levels; against
+  14.5). The neighbor rule, "from every door to every other" and the landmark presuppose that districts lie
+  still and always exist. Premises are to be open around the clock (10.1), which the ebb market cannot be.
+- **[L9] A pile town has no customs wall** (11.1 "the customs walls", 6.5 "at the gate", 9.2; 3.3). Everything
+  under the decks, the ebb market included, lies outside customs, and whether the seabed under the town is town
+  or free land is not stated. The shape of the customs ring is unclear in all three towns: a ring around the
+  spaceport (4.1, 14.5) or the town's gates (9.2, 13).
+- **[L10] The site rule does not give this site** (14.2 layer 5 against 14.6). A tidal flat has neither harbor
+  nor fixed landing field. The building language lacks a heavy material for barrier and basin, while 4.1
+  describes landing basins in reinforced concrete.
 
-**Distrikt och roller**
+**Districts and roles**
 
-- **[L11] Fyra saker staden behöver är ingen roll** (14.5). Förvaltningen (nämnd i 4.1, 9.7, 11.1 och
-  14.5), bostäderna, kraften och lagren med maglevstationen. Samtidigt överlappar de egna distrikten
-  rollerna: varvsstaden är en verkstad, ebbmarknaden ett torg, och terrassbostäderna är i 4.1 en del av
-  industrihamnen men i 14.6 ett eget distrikt.
-- **[L12] Grannregeln har inget förbjudet par** (14.5). Utan ett exempel på två distrikt som inte får ligga
-  intill varandra utesluter den ingenting.
-- **[L15] Gatumönstret skiljer skeden, inte distrikt** (14.5).
+- **[L11] Four things the town needs are no role** (14.5). The administration (mentioned in 4.1, 9.7, 11.1 and
+  14.5), the housing, the power and the warehouses with the maglev station. At the same time the town's own
+  districts overlap the roles: the shipyard town is a workshop, the ebb market a square, and the terrace housing
+  is in 4.1 a part of the industrial harbor but in 14.6 a district of its own.
+- **[L12] The neighbor rule has no forbidden pair** (14.5). Without an example of two districts that may not lie
+  next to each other, it excludes nothing.
+- **[L15] The street pattern tells phases apart, not districts** (14.5).
 
 **Variation**
 
-- **[L13] Tre ingångar utan värden** (14.5 "vilken fraktion som dominerar", "hur historien föll ut"; 14.6
-  "det bolag som grundade kolonin"). Inget säger vilket värde någon av de tre städerna har, vad värdet
-  ändrar, eller vad det följer av. Det sista bryter mot 14.2, där varje lager ska följa av de föregående.
-- **[L14] Bara Meridians stil är översatt** (14.6). Järnfacket är likadant överallt. Utmarksförbundets stil
-  sammanfaller med planetens eget språk på Kanjonvärlden. Landningens moduler är desamma på alla planeter
-  och i utposterna (14.5, 14.7), så varje megastads äldsta kärna ser likadan ut.
-- **[L16] Byggspråket blandar material med megastadens läge** (14.6). "Nedsänkt, växer nedåt och inåt" och
-  "en nivå vid ebb och en vid flod" beskriver en plats, inte ett språk, och följer inte med till en navstad
-  eller en spelarstad i annan terräng, fast språket ska gälla allt som byggs på planeten.
+- **[L13] Three inputs without values** (14.5 "which faction dominates", "how history fell out"; 14.6 "the
+  company that founded the colony"). Nothing says what value any of the three towns has, what the value changes,
+  or what it follows from. The last breaks 14.2, where every layer is to follow from the previous ones.
+- **[L14] Only Meridian's style is translated** (14.6). The Iron Union is the same everywhere. The Outland
+  League's style coincides with the planet's own language on the Canyon World. The landing's modules are the
+  same on all planets and in the outposts (14.5, 14.7), so every megacity's oldest core looks alike.
+- **[L16] The building language mixes materials with the megacity's site** (14.6). "Sunken, grows downward and
+  inward" and "one level at ebb and one at flood" describe a place, not a language, and do not carry over to a
+  hub town or a player town in another terrain, even though the language is to apply to everything built on the
+  planet.
 
-**Navstäder och tillväxt**
+**Hub towns and growth**
 
-- **[L17] Navstaden har ett antal men inget innehåll** (14.5; 14.3; 4.5; 3.3). Vad varje navstad måste ha
-  (station, tull, klinik, kärna som är stadszon), vem som styr den och vilka skeden den har står inte.
-  Råvaror per underbiom finns bara för Fjordvärlden, så näringen på de andra två går inte att härleda.
-- **[L18] Staden växer efter att den genererats, utan regler** (4.5 mot 14.2 och 14.5). Nya distrikt, nya
-  fraktionsgrundade navstäder och navstäder som blir byar är händelser i spelet. Var ett nytt distrikt får
-  ligga, vilket skede det tillhör och om grannregeln gäller det står inte.
+- **[L17] The hub town has a number but no content** (14.5; 14.3; 4.5; 3.3). What every hub town must have
+  (station, customs, clinic, a core that is town zone), who governs it and which phases it has is not stated.
+  Raw materials per sub-biome exist only for the Fjord World, so the trade on the other two cannot be derived.
+- **[L18] The town grows after it is generated, without rules** (4.5 against 14.2 and 14.5). New districts, new
+  faction-founded hub towns and hub towns that become villages are events in the game. Where a new district may
+  lie, which phase it belongs to and whether the neighbor rule applies to it is not stated.
 
-## Förslag
+## Proposals
 
-1. **Lägg portarna i skelettet.** Varje megastad har minst en port mot vildmarken, lagd där huvudleden
-   lämnar terrängen, och den ligger aldrig i samma distrikt som rymdhamnen eller intill det. [L1]
-2. **Inför stamgatan.** En huvudgata binder porten utåt och porten inåt och går genom torget; från varje söm
-   längs den syns nästa landmärke eller hörs nästa distrikt. [L2]
-3. **Ge varje planet sitt eget sätt att orientera sig.** Fjordvärlden: titta upp. Kanjonvärlden: djup, värme
-   och vattnets riktning. Tidvattensvärlden: tornen ovan däck, märkta pålar under. Skriv det som en rad i
-   tabellen i 14.6. [L3]
-4. **Kräv ett landmärke ovan tak för täckta distrikt.** Ett torg under tak eller duk har en öppning eller ett
-   torn som syns inifrån, och distrikt från tiden efter kollapsen får ärva en oavslutad byggnad från
-   uppgången som landmärke. [L3]
-5. **Undersidan har ingångar, inte landmärke.** Skriv att Undersidan är undantaget: den hittas genom ett
-   tecken som den invigde känner igen, lika på alla planeter. [L4]
-6. **Bestäm Kanjonstaden.** Antingen sitter Meridian djupast, och då stryks "där utsikten är bäst" och
-   "hög" för den planeten och 11.1 och 11.2 skrivs utan "övre" och "undre"; eller sitter de på kanten, och
-   då stryks "det finaste läget är det djupaste". [L5]
-7. **Skriv in skyfallet i Kanjonstadens skelett.** Cisterndammen fångar det och en förbiledning tar resten;
-   förbiledningen är Undersidan och går inte att använda vid skyfall. [L6]
-8. **Säg att årsringarna följer stadens tillväxtriktning.** Utåt på Fjordvärlden, nedåt på Kanjonvärlden,
-   utåt från spärren på Tidvattensvärlden; och det tredje skedet får aldrig helt dölja det skede det bygger
-   på. [L7]
-9. **Tillåt distrikt med tillstånd.** Ett distrikt får ha två lägen (ebb och flod, torrt och skyfall) med
-   grannar och sömmar angivna för vart och ett, och ett tecken som syns och hörs i hela staden när läget
-   skiftar. Lokaler som spelare äger ligger aldrig i ett distrikt som försvinner. [L8]
-10. **Rita tullgränsen per stad.** Säg om tullen sitter i en mur, i en nivå eller i en sluss, och vilken
-    zon i säkerhetsgradienten Undersidan och ebbmarknaden är. [L9]
-11. **Ge Tidvattensstaden ett skäl i lager 5.** Lägg till "eller en kraftkälla" i platsregeln och skriv att
-    staden står vid en tidvattenspärr som också är hamnbassäng. [L10]
-12. **Gör rollerna till sju, eller säg vilka distrikt som bär de saknade.** Förvaltningen och bostäderna
-    behöver en plats i listan, och de egna distrikten i 14.6 ska sägas vara en form av en roll eller ett
-    tillägg. [L11]
-13. **Ge grannregeln tänder.** Nämn två eller tre par som aldrig får ligga intill varandra utan en mur eller
-    en höjdskillnad emellan, till exempel förvaltningen och porten inåt. [L12]
-14. **Ge rattarna värden och verkan.** En rad per megastad: vilken fraktion som dominerar och hur lång
-    uppgången var. Den dominerande fraktionen äger torgets söm och stadens högsta landmärke; en kort
-    uppgång betyder ett oavslutat monument och ett större tredje skede. [L13]
-15. **Översätt alla fyra stilarna.** En tabell med fyra fraktioner gånger tre planeter, i material och i ett
-    kännetecken som inte är material (Järnfackets nitade fogar, fribyggarnas öppna gårdar), så att
-    Utmarksförbundet syns också där planetens språk redan är jord och sten. Säg också vad landningens
-    moduler är gjorda av på varje planet. [L14]
-16. **Ge varje distrikt ett mönster ur funktion och skede tillsammans.** Då får två distrikt från samma
-    skede olika gator. [L15]
-17. **Dela byggspråket i två kolumner.** Material och form, som gäller allt på planeten, och megastadens
-    svar på sin plats, som bara gäller megastaden. [L16]
-18. **Skriv navstadens minsta innehåll.** Varje navstad har en station med tull som är dess kärna, ett
-    näringsdistrikt med stadens landmärke, och högst ett distrikt till; den har två skeden, inte tre. Lägg
-    en råvara per underbiom till tabellen i 14.3 för alla planeter. [L17]
-19. **Inför ett fjärde skede.** Det som byggs i spelet (4.5) är skedet "nu": det läggs längs skelettet,
-    lyder under grannregeln och får sitt eget utseende, så att en spelare ser vad som är byggt i hens tid.
+1. **Put the gates in the skeleton.** Every megacity has at least one gate toward the wilderness, placed where
+   the main route leaves the terrain, and it never lies in the same district as the spaceport or next to it.
+   [L1]
+2. **Introduce the main street.** One main street ties the gate outward and the gate inward together and runs
+   through the square; from every seam along it the next landmark is seen or the next district heard. [L2]
+3. **Give each planet its own way to orient.** The Fjord World: look up. The Canyon World: depth, heat and the
+   direction of the water. The Tide World: the towers above the decks, marked piles below. Write it as a line in
+   the table in 14.6. [L3]
+4. **Require a landmark above the roofs for covered districts.** A square under a roof or canvas has an opening
+   or a tower that is visible from inside, and districts from the time after the collapse inherit an unfinished
+   building from the rise as a landmark. [L3]
+5. **The Underside has entrances, not a landmark.** Write that the Underside is the exception: it is found
+   through a sign that the initiated recognize, the same on all planets. [L4]
+6. **Decide the Canyon Town.** Either Meridian sits deepest, and then "where the view is best" and "tall" are
+   struck for that planet and 11.1 and 11.2 are written without "upper" and "lower"; or they sit on the edge,
+   and then "the finest position is the deepest" is struck. [L5]
+7. **Write the downpour into the Canyon Town's skeleton.** The cistern dam catches it and a bypass takes the
+   rest; the bypass is the Underside and cannot be used in a downpour. [L6]
+8. **Say that the year rings follow the town's direction of growth.** Outward on the Fjord World, downward on
+   the Canyon World, outward from the barrier on the Tide World; and the third phase may never fully hide the
+   phase it builds on. [L7]
+9. **Allow districts with states.** A district may have two states (ebb and flood, dry and downpour) with
+   neighbors and seams given for each, and a sign that is seen and heard across the town when the state
+   changes. Premises that players own never lie in a district that disappears. [L8]
+10. **Draw the customs line per town.** Say whether customs sits in a wall, in a level or in a lock, and which
+    zone of the security gradient the Underside and the ebb market are. [L9]
+11. **Give the Tide Town a reason in layer 5.** Add "or a power source" to the site rule and write that the town
+    stands at a tidal barrier that is also a harbor basin. [L10]
+12. **Make the roles seven, or say which districts carry the missing ones.** The administration and the housing
+    need a place in the list, and the town's own districts in 14.6 are to be said to be a form of a role or an
+    addition. [L11]
+13. **Give the neighbor rule teeth.** Name two or three pairs that may never lie next to each other without a
+    wall or a difference in height between them, for example the administration and the gate inward. [L12]
+14. **Give the dials values and effect.** One line per megacity: which faction dominates and how long the rise
+    was. The dominant faction owns the square's seam and the town's tallest landmark; a short rise means an
+    unfinished monument and a larger third phase. [L13]
+15. **Translate all four styles.** A table of four factions times three planets, in material and in a mark that
+    is not material (the Iron Union's riveted joints, the free builders' open yards), so that the Outland League
+    is visible also where the planet's language is already earth and stone. Also say what the landing's modules
+    are made of on each planet. [L14]
+16. **Give each district a pattern from function and phase together.** Then two districts from the same phase
+    get different streets. [L15]
+17. **Divide the building language into two columns.** Material and form, which apply to everything on the
+    planet, and the megacity's answer to its site, which applies only to the megacity. [L16]
+18. **Write the hub town's minimum content.** Every hub town has a station with customs that is its core, a
+    trade district with the town's landmark, and at most one more district; it has two phases, not three. Add a
+    raw material per sub-biome to the table in 14.3 for all planets. [L17]
+19. **Introduce a fourth phase.** What is built in the game (4.5) is the phase "now": it is laid along the
+    skeleton, obeys the neighbor rule and gets its own look, so that a player sees what was built in their time.
     [L18]
-20. **Sätt mått.** Antal distrikt i en megastad, gångtid från port till port, och om det finns färdmedel
-    inne i staden. Peka ut startdistriktet i Fjordstaden. [L19, L20]
+20. **Set measures.** The number of districts in a megacity, the walking time from gate to gate, and whether
+    there is transport inside the town. Single out the starting district in the Fjord Town. [L19, L20]

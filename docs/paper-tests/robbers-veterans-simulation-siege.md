@@ -1,570 +1,582 @@
-# Prövning på papper: rånare, veteraner, simulering, belägring
+# Paper test: robbers, veterans, simulation, siege
 
-Fyra av antagandena i [spelkonceptets](../spelkoncept.md) avsnitt 15 prövade: punkt 4, 6, 7 och 9. Bara regler
-som står i konceptet är använda. Där ett steg krävde något som inte står där är det märkt **[lucka]**.
-Konceptet anger inga priser, så ingen kalkyl nedan har tal i celler. Det är i sig ett resultat och står under
-punkt 9.
+Four of the assumptions in section 15 of [the game concept](../game-concept.md) tested: points 4, 6, 7 and 9. Only
+rules that stand in the concept are used. Where a step needed something that does not stand there, it is marked
+**[gap]**. The concept gives no prices, so no calculation below has numbers in its cells. That is a result in
+itself and is covered under point 9.
 
-## Sammanfattning
+## Summary
 
-| Punkt | Antagande | Dom | Varför |
+| Point | Assumption | Verdict | Why |
 |---|---|---|---|
-| 4 | Byggare och rånare kan dela värld | **Delvis** | I stad och korridor stannar den rånade, men på fri mark hänger svaret på tre saker som texten inte avgör: om fordonet kan tas, vem som bär förlusten av en annans last, och om en ensam åkare får hem ett utslaget fordon. |
-| 6 | Progression utan nivåer håller i längden | **Delvis** | Gillet och hantverkaren har mål efter 500 timmar, men den ensamma spelarens ägande når sina tak långt tidigare och kapital har sedan inget att användas till. |
-| 7 | Simuleringen märks | **Delvis** | En hel orsakskedja går att bygga ur textens mekanismer, men därför-raden bär bara ett led, händelser som inte är kontrakt har ingen rad, och en allvetande rad krockar med vittnen och rykten. |
-| 9 | Belägring är värd insatsen | **Nej** | Försvararens skäl är tydliga, men angriparens vinst går inte att ställa upp: stadens intäkter, pantens storlek och mottagare och fönstrets täthet saknas, och fas 1 motsäger regeln om ingen närvaroplikt. |
+| 4 | Builders and robbers can share a world | **Partly** | In town and corridor the robbed player stays, but on free land the answer hangs on three things the text does not settle: whether the vehicle can be taken, who bears the loss of someone else's cargo, and whether a lone hauler gets a knocked-out vehicle home. |
+| 6 | Progression without levels holds in the long run | **Partly** | The guild and the crafter have goals after 500 hours, but the lone player's ownership reaches its caps much earlier, and capital then has nothing to be used for. |
+| 7 | The simulation is noticed | **Partly** | A whole chain of causes can be built from the text's mechanisms, but the Because line carries only one link, events that are not contracts have no line, and an all-knowing line collides with witnesses and rumors. |
+| 9 | A siege is worth the effort | **No** | The defender's reasons are clear, but the attacker's gain cannot be set up: the town's income, the size and recipient of the bond, and the density of the window are missing, and phase 1 contradicts the rule of no duty to be present. |
 
 ---
 
-## Punkt 4: Byggare och rånare kan dela värld
+## Point 4: Builders and robbers can share a world
 
-**Frågan:** stannar den som blir rånad?
+**The question:** does the robbed player stay?
 
-### Utgångsläge
+### Starting position
 
-En åkare kör en crawler med fyra containrar malm från en skördare till megastaden. Hen bär ryggsäck, sele,
-verktyg, en datakärna med koordinater och en kassett celler som kontanter. Hen har kontokrediter i Meridians
-bank och en depå.
+A hauler drives a crawler with four containers of ore from a harvester to the megacity. They carry a backpack, a
+harness, a tool, a data core with coordinates and a cassette of cells as cash. They have account credit in
+Meridian's bank and a depot.
 
-Det som gäller oavsett zon:
+What holds in every zone:
 
-- **Kan tas:** last, ryggsäck, verktyg, datakärnor (3.4), laddade celler (8.2).
-- **Kan inte tas:** kontokrediter (8.2, 11.1), det hen har på sig (7.3), de fyra chippen (7.6), depå, lokaler
-  och skördarnas reaktorkärnor (3.4, 5).
-- **Vid död:** rekonstruktion vid registrerad klinik, 10 % slitage på chippen, tio minuters neural chock,
-  därefter 30 minuter utan nytt dödsslitage (7.6).
-- **Striden:** åkaren är tung, långsam och syns på hemvägen (2.1). Rånaren väljer plats och väntar på fullt
-  lås, och skott mot ett mål som inte låst tillbaka gör extra skada (3.7). Åkaren förlorar alltså i regel
-  mötet. Hens verkliga försvar är att inte bli funnen (3.1) eller att ha eskort.
+- **Can be taken:** cargo, backpack, tool, data cores (3.4), charged cells (8.2).
+- **Cannot be taken:** account credit (8.2, 11.1), what they wear (7.3), the four chips (7.6), depot, premises
+  and the harvesters' reactor cores (3.4, 5).
+- **On death:** reconstruction at a registered clinic, 10 % wear on the chips, ten minutes of neural shock, then
+  30 minutes with no new death wear (7.6).
+- **The fight:** the hauler is heavy, slow and visible on the way home (2.1). The robber picks the place and waits
+  for a full lock, and shots at a target that has not locked back do extra damage (3.7). The hauler therefore
+  usually loses the encounter. Their real defense is not being found (3.1) or having an escort.
 
-### Den rånade, zon för zon
+### The robbed, zone by zone
 
-| | Stad | Korridor | Charterland | Fri mark |
+| | Town | Corridor | Charter land | Free land |
 |---|---|---|---|---|
-| **Vad som kan hända** | Inget våld. Stöld, förfalskning, spionage (3.3): en datakärna ur ett valv (9.7), en falsk inköpsorder som lockar ut hen (10.2). | Överfall på eget fordon går. Maglev och annan kollektivtrafik kan inte kapas (3.3, 6.4). | "Stadens egna vakter och regler" (3.3). Mer står inte. | Överfall utan att någon kommer (3.3). |
-| **Förlorar** | Det som stals. Vad som går att stjäla ur en spelares lager eller butik står inte **[lucka]**. | Den last rånaren hinner lyfta av innan patrullen kommer, plus det hen bär om hen slås ut. | Okänt **[lucka]**. | All last rånaren kan bära, kontanter, ryggsäckens och selens innehåll, verktyg, datakärnan. Tidsfristen på kontraktet. |
-| **Får tillbaka** | Inget skrivet. | "Den rånade ersätts" (3.3). Meridian erbjuder försäkring på last i korridorer och ersättning vid överfall (11.1). Belopp, villkor och källa står inte **[lucka]**. | Okänt **[lucka]**. | Inget automatiskt. Möjligt: en prisjägare återbördar stulet gods (12.4), men till vem och mot vad står inte **[lucka]**. |
-| **Fordonet** | Orört. | Utslaget, inte förstört (3.7). 48-timmarsregeln gäller bara fri mark (8.7), så vad som händer med ett utslaget fordon på en huvudled står inte **[lucka]**. | Okänt. | Utslaget, tömt, avstängt (3.4). Efter 48 timmar sänder det bärgningssignal och blir skrot åt den som släpar in det (8.7). |
-| **Kan göra härnäst** | Allt. Kontot är orört. | Ta ersättningen, laga fordonet, köra igen. Eller lasta containrarna på maglev nästa gång, där de inte kan kapas. | Okänt. | Se nedan. |
+| **What can happen** | No violence. Theft, forgery, espionage (3.3): a data core out of a vault (9.7), a false purchase order that lures them out (10.2). | Assault on one's own vehicle is allowed. Maglev and other public transport cannot be hijacked (3.3, 6.4). | "The town's own guards and rules" (3.3). Nothing more is written. | Assault with no one coming (3.3). |
+| **Loses** | What was stolen. What can be stolen from a player's storage or shop is not written **[gap]**. | The cargo the robber has time to lift off before the patrol arrives, plus what they carry if they are knocked out. | Unknown **[gap]**. | All the cargo the robber can carry, cash, the contents of backpack and harness, tool, data core. The deadline on the contract. |
+| **Gets back** | Nothing written. | "The robbed is compensated" (3.3). Meridian offers insurance on cargo in corridors and compensation for assault (11.1). Amount, terms and source are not written **[gap]**. | Unknown **[gap]**. | Nothing automatic. Possible: a bounty hunter returns stolen goods (12.4), but to whom and against what is not written **[gap]**. |
+| **The vehicle** | Untouched. | Knocked out, not destroyed (3.7). The 48-hour rule applies only to free land (8.7), so what happens to a knocked-out vehicle on a main road is not written **[gap]**. | Unknown. | Knocked out, emptied, switched off (3.4). After 48 hours it sends a salvage signal and becomes scrap for whoever drags it in (8.7). |
+| **Can do next** | Everything. The account is untouched. | Take the compensation, repair the vehicle, drive again. Or load the containers on the maglev next time, where they cannot be hijacked. | Unknown. | See below. |
 
-**Härnäst på fri mark, steg för steg:**
+**Next, on free land, step by step:**
 
-1. Utslagen: tre minuter att bli räddad eller sända nödsignal. Signalen ger ett räddningsuppdrag åt andra
-   spelare eller en räddningsdrönare mot avgift (7.6). Avgiften går att betala från kontot, som rånaren inte
-   kom åt.
-2. Död i stället: hen vaknar på kliniken och kan gå, handla och prata i tio minuter. Chippen har tagit 10 %.
-3. Fordonet står kvar utslaget på fri mark. Hen har 48 timmar (8.7). För att få igång det behövs *Nödlagning*
-   ur chippet *Fältmekanik* (7.1). Fältkittets 15-sekundersreparation gäller en skadad hjulaxel (7.6), och det
-   står inte att den får igång ett utslaget fordon **[lucka]**. En åkare som inte rustade Fältmekanik måste ta
-   sig till en fast terminal, byta chip och ta sig ut igen utan fordon, eller hyra en mekaniker.
-4. Under tiden: en veteran tar nästa fordon ur depån (7, "bredd"). En nybörjare med lånad crawler har inget
-   andra fordon. Lånet "betalas av med arbete, på samma sätt som en utslagen NPC-åkares leasingfordon" (7.5),
-   så leasingdepåns tio subventionerade uppdrag (8.5) gäller troligen också hen, men det står inte uttryckligen
-   **[lucka]**.
-5. Kontraktet: lasten var kanske någon annans. Konsekvensen står under luckorna nedan.
+1. Downed: three minutes to be rescued or to send a distress signal. The signal gives a rescue mission to other
+   players, or a rescue drone for a fee (7.6). The fee can be paid from the account, which the robber could not
+   reach.
+2. Dead instead: they wake at the clinic and can walk, trade and talk for ten minutes. The chips have taken 10 %.
+3. The vehicle stays knocked out on free land. They have 48 hours (8.7). To get it going they need *Emergency
+   Repair* from the chip *Field Mechanics* (7.1). The field kit's 15-second repair covers a damaged wheel axle
+   (7.6), and it does not say that it gets a knocked-out vehicle going **[gap]**. A hauler who did not equip Field
+   Mechanics must get to a fixed terminal, swap chips and get back out without a vehicle, or hire a mechanic.
+4. Meanwhile: a veteran takes the next vehicle from the depot (7, "breadth"). A beginner with a borrowed crawler
+   has no second vehicle. The loan "is paid off with work, in the same way as a knocked-out NPC hauler's leased
+   vehicle" (7.5), so the leasing depot's ten subsidized missions (8.5) probably apply to them too, but it is not
+   said outright **[gap]**.
+5. The contract: the cargo may have been someone else's. The consequence is under the gaps below.
 
-### Rånaren
+### The robber
 
-| | Stad | Korridor | Charterland | Fri mark |
+| | Town | Corridor | Charter land | Free land |
 |---|---|---|---|---|
-| **Tjänar** | Datakärnor, underrättelser (9.7). | Det som hinner lyftas av med kran innan patrullen kommer: i praktiken en container eller det åkaren bär (6.2 "lossning av en enskild container vid en bordning"). | Okänt. | Så mycket last som kran, bärighet och tid räcker till (3.2), kontanter, verktyg, datakärnor. |
-| **Kostar direkt** | Tid under exponering. | Strid mot patrull, som "straffar snabbt" (3.3). Vad straffet är står inte **[lucka]**. | Strid mot stadens vakter. | Ammunition och slitage, som är billigt i vardagsstrid (7.3). Tid stilla och synlig under lastningen (3.2). |
-| **Kostar efteråt** | Rykte om hen upptäcks. | Pris på huvudet, nekad i lagliga hamnar, ihågkommen av varje vittne som överlevde (9.5). Kontot kan frysas (8.2, 9.3). | Samma. | Samma, om det finns vittnen eller en svart låda (9.7, 9.9). |
-| **Bytet är** | Säljbart som data. | Het last (6.3): syns i tullens skanner, kan inte gå med maglev (6.4), måste köras genom vildmarken till en köpare som inte frågar (12.4). | | Samma. Kontanterna kan inte sättas in utan växling som kostar och lämnar spår (8.2). |
+| **Earns** | Data cores, intelligence (9.7). | What can be lifted off with a crane before the patrol arrives: in practice one container or what the hauler carries (6.2 "unloading of a single container at a boarding"). | Unknown. | As much cargo as crane, carrying capacity and time allow (3.2), cash, tools, data cores. |
+| **Costs directly** | Time under exposure. | A fight against the patrol, which "punishes fast" (3.3). What the punishment is is not written **[gap]**. | A fight against the town's guards. | Ammunition and wear, which are cheap in everyday fighting (7.3). Time standing still and visible during loading (3.2). |
+| **Costs afterwards** | Reputation if discovered. | A price on their head, denied in lawful harbors, remembered by every witness who survived (9.5). The account can be frozen (8.2, 9.3). | The same. | The same, if there are witnesses or a black box (9.7, 9.9). |
+| **The loot is** | Sellable as data. | Hot cargo (6.3): shows in the customs scanner, cannot go by maglev (6.4), must be driven through the wilderness to a buyer who does not ask (12.4). | | The same. The cash cannot be deposited without an exchange that costs and leaves traces (8.2). |
 
-Rånaren har ett liv efteråt: Sundgillets omlastningsplatser och fri marks utposter har kliniker, verkstäder
-och köpare (9.5, 11.4). Vad stulet gods betalas med där står inte, så rånarens förtjänst går inte att räkna
-**[lucka]**.
+The robber has a life afterwards: the Strait Guild's transshipment points and the outposts of free land have
+clinics, workshops and buyers (9.5, 11.4). What stolen goods are paid with there is not written, so the robber's
+profit cannot be calculated **[gap]**.
 
-### Svar
+### Answer
 
-**Delvis.** Tre saker i texten håller kvar den rånade:
+**Partly.** Three things in the text keep the robbed player in the game:
 
-- Förlusten är valbar för tullat gods: maglev kan inte kapas, och korridoren ersätter.
-- Det dyraste hen äger (chip, dräkt, konto, depå, skördare) kan inte tas.
-- Rånaren kan bara ta det hen hinner och orkar lyfta. Förlusten blir därmed ofta en del av lasten, inte allt.
+- The loss is a choice for customs-cleared goods: maglev cannot be hijacked, and the corridor compensates.
+- The most expensive things they own (chip, suit, account, depot, harvester) cannot be taken.
+- The robber can only take what they have time and strength to lift. The loss therefore is often a part of the
+  cargo, not all of it.
 
-Tre saker avgör om hen stannar efter ett rån på fri mark, och ingen av dem är bestämd: fordonets öde,
-ansvaret för en annans last, och om en ensam åkare kan få hem sitt fordon inom 48 timmar. Skördarägaren kan
-inte välja bort fri mark, eftersom de rikaste fyndigheterna ligger där (3.3) och silon måste tömmas med
-fraktfordon (5).
+Three things decide whether they stay after a robbery on free land, and none of them is settled: the fate of the
+vehicle, liability for someone else's cargo, and whether a lone hauler can get their vehicle home within 48 hours.
+The harvester owner cannot opt out of free land, because the richest deposits lie there (3.3) and the silo must be
+emptied with freight vehicles (5).
 
-### Luckor och motsägelser
+### Gaps and contradictions
 
-1. **Kan ett spelarfordon tas?** 3.4 och 3.7 säger att fordon slås ut men inte utplånas, och 3.4 lägger till
-   "medan ägaren är borta", vilket lämnar öppet vad som gäller när ägaren är där. 7 anger "rån" som ett sätt
-   att förlora det man äger, där fordon står först i listan. 8.5 låter en NPC-konvoj "förlora sitt fordon" vid
-   en kapning, och 12.3 ger ett rånarband "tio konvojers last, fordon och vapen". Antingen gäller olika regler
-   för NPC:er och spelare, vilket strider mot "samma regler för alla" (3.7), eller så kan spelarfordon stjälas,
-   vilket strider mot 3.4.
-2. **Ersättningen i korridoren har ingen källa och inget tak** (3.3, 11.1 mot 3.5). Två spelare som samarbetar
-   kan låta den ena råna den andra på en huvudled: den rånade ersätts, rånaren behåller lasten. Värdet har
-   fördubblats ur Meridians kassa. Rånarens pris på huvudet hindrar inte detta om rånaren är ett andra konto.
-3. **"Den rånade ersätts" och "försäkring" är två olika saker** (3.3 mot 11.1). Det ena låter som en
-   rättighet, det andra som en tjänst man betalar för. Det står inte vilken som gäller den som inte tecknat
-   något, eller den som bar het last.
-4. **Ansvaret för en annans last står inte.** Ett transportkontrakt (9.1) eller en vinstandel (6.2) är ett
-   bindande avtal, och brutna avtal ger fryst konto eller pris på huvudet (9.3), tyngst hos Järnfacket (11.2).
-   Om en rånad leverans räknas som brutet avtal förlorar åkaren last, rykte och kanske kontot i samma rån. Då
-   stannar hen inte.
-5. **Charterland är en zon utan regler i texten** (3.3). Två korta meningar. Det står inte om "charterland" också är
-   skyddszonen kring en stad med frihetsbrev: 3.3 säger "spelarstäder", 5 säger att marken i charterland hyrs
-   av Meridian.
-6. **Ensam åkare och utslaget fordon** (7.6, 7.1, 8.7): se steg 3 ovan. Om fältkittet inte räcker är en
-   ensam spelare utan Fältmekanik beroende av andra för att inte förlora fordonet till skrot, och det strider
-   mot andan i 3.4.
-7. **"Ingen kommer" mot räddningsdrönaren** (3.3 mot 7.6). Antingen kommer drönaren också på fri mark, och då
-   kommer någon, eller så gör den inte det, och då är nödsignalen på fri mark bara ett uppdrag som kanske
-   ingen tar.
-8. **Vittnesregeln belönar att döda** (9.5 mot 3.2). Rånaren blir "ihågkommen av varje vittne som överlevde",
-   medan striden ska gå ut på att "slå ut och ta, inte att utplåna". En rånare som vill slippa pris på huvudet
-   har skäl att inte lämna någon NPC i besättningen vid liv.
-9. **Vad som tappas vid död är sagt på tre sätt.** 3.4: "last, ryggsäck, verktyg och datakärnor". 7.3: det du
-   har på dig sitter kvar, "innehållet i ryggsäck och sele" blir liggande. 7.6: "ryggsäck, verktyg och
-   datakärnor". Ryggsäcken och verktyget är två av de sjutton platserna (7.3). Tappas ryggsäcken eller dess
-   innehåll? Tappas verktyget i handen men inte vapnet bredvid?
-10. **Straffet för en rånande spelare står inte** (3.3, 9.5, 2.3 "gripa"). Prisjägaren griper, och det finns
-    fängelsetransporter (9.7), men vad en gripen spelare förlorar eller gör, och hur fredlösheten upphör, står
-    inte.
-11. **Strejken tar bort den säkra vägen** (9.6). När maglev-godset står still måste allt köras för hand. Tågen
-    kan inte kapas, men de går inte. Under en strejk har byggaren ingen väg som inte kan rånas.
+1. **Can a player's vehicle be taken?** 3.4 and 3.7 say that vehicles are knocked out but not wiped out, and 3.4
+   adds "while the owner is away", which leaves open what holds when the owner is there. 7 names "robbery" as a way
+   to lose what one owns, with vehicles first in the list. 8.5 lets an NPC convoy "lose its vehicle" in a
+   hijacking, and 12.3 gives a robber band "the cargo, vehicles and weapons of ten convoys". Either different rules
+   apply to NPCs and players, which conflicts with "the same rules for everyone" (3.7), or player vehicles can be
+   stolen, which conflicts with 3.4.
+2. **The compensation in the corridor has no source and no cap** (3.3, 11.1 against 3.5). Two players who cooperate
+   can let one rob the other on a main road: the robbed is compensated, the robber keeps the cargo. The value has
+   been doubled out of Meridian's treasury. The robber's price on their head does not stop this if the robber is a
+   second account.
+3. **"The robbed is compensated" and "insurance" are two different things** (3.3 against 11.1). One sounds like a
+   right, the other like a service one pays for. It is not written which applies to someone who has signed up for
+   nothing, or someone who carried hot cargo.
+4. **Liability for someone else's cargo is not written.** A transport contract (9.1) or a profit share (6.2) is a
+   binding agreement, and broken agreements give a frozen account or a price on one's head (9.3), heaviest with the
+   Iron Union (11.2). If a robbed delivery counts as a broken agreement, the hauler loses cargo, reputation and
+   perhaps the account in the same robbery. Then they do not stay.
+5. **Charter land is a zone with no rules in the text** (3.3). Two short sentences. It is not written whether
+   "charter land" is also the protected zone around a town with a letter of freedom: 3.3 says "player towns", 5 says
+   that the land in charter land is leased from Meridian.
+6. **A lone hauler and a knocked-out vehicle** (7.6, 7.1, 8.7): see step 3 above. If the field kit is not enough, a
+   lone player without Field Mechanics depends on others to keep from losing the vehicle to scrap, and that
+   conflicts with the spirit of 3.4.
+7. **"No one comes" against the rescue drone** (3.3 against 7.6). Either the drone also comes on free land, and then
+   someone does come, or it does not, and then the distress signal on free land is only a mission that perhaps no
+   one takes.
+8. **The witness rule rewards killing** (9.5 against 3.2). The robber is "remembered by every witness who
+   survived", while the fight is meant to be about "knocking out and taking, not wiping out". A robber who wants to
+   avoid a price on their head has reason to leave no NPC in the crew alive.
+9. **What is dropped on death is said in three ways.** 3.4: "cargo, backpack, tool and data cores". 7.3: what you
+   wear stays on, "the contents of backpack and harness" are left lying. 7.6: "backpack, tool and data cores". The
+   backpack and the tool are two of the seventeen slots (7.3). Is the backpack dropped, or its contents? Is the tool
+   in hand dropped but not the weapon beside it?
+10. **The punishment of a robbing player is not written** (3.3, 9.5, 2.3 "arrest"). The bounty hunter arrests, and
+    there are prison transports (9.7), but what an arrested player loses or does, and how outlawry ends, is not
+    written.
+11. **The strike removes the safe road** (9.6). When the maglev freight stands still, everything must be driven by
+    hand. The trains cannot be hijacked, but they do not run. During a strike the builder has no road that cannot
+    be robbed.
 
-### Förslag
+### Proposals
 
-- Skriv fordonsregeln i 3.4 utan villkoret "medan ägaren är borta": ett fordon kan slås ut, tömmas och
-  stängas av, aldrig tas eller förstöras av en annan spelare. Ändra 8.5 och 12.3 så att NPC-fordon följer samma
-  regel och kapade konvojer förlorar last, inte fordon.
-- Gör korridorens ersättning till en försäkring med premie, självrisk och tak, betald ur premierna, och låt
-  den inte gälla het last. Betala ut den först när rånaren är gripen eller lasten återfunnen, eller dra den
-  från värdet på det stulna, så att två samarbetande konton inte tjänar på ett låtsasrån.
-- Skriv en regel för rånad leverans: ett kontrakt där lasten bevisligen togs (svart låda, vittne) räknas som
-  avbrutet, inte brutet. Åkaren förlorar betalningen, inte ryktet.
-- Låt fältkittet få igång ett utslaget fordon till "nödlagad" i 70 % fart, så att varje åkare kan ta sig hem
-  ensam. Chippet Fältmekanik ger då 95 %, som texten redan säger.
-- Skriv charterland som de andra zonerna: vad vakterna gör, vad den rånade får, och om zonen också finns kring
-  städer med frihetsbrev.
-- Bestäm en mening för vad som tappas vid död och använd den i 3.4, 7.3 och 7.6.
-- Vänd vittnesregeln: ett dödat vittne ska ge ett högre pris på huvudet än ett som lämnats vid liv, och den
-  svarta lådan ska räcka som vittne, så att det aldrig lönar sig att döda besättningen.
-- Skriv spelarens straff och väg tillbaka: vad ett gripande kostar, och hur ett pris på huvudet betalas av
-  eller preskriberas.
-
----
-
-## Punkt 6: Progression utan nivåer håller i längden
-
-**Frågan:** vad vill en spelare efter 500 timmar, och ger dokumentet det?
-
-### Vad 500 timmar är
-
-En årscykel är åtta veckor (4.4). Den som spelar tre timmar per kväll når 500 timmar på ungefär ett halvår,
-tre årscykler. Den som spelar "en timme då och då" (2.4) når dit efter över ett år, minst sex cykler. Varje
-veteran har alltså sett varje årstid minst tre gånger på sin hemplanet. Årstiderna är nya de två första varven.
-
-### Vad 50 % betyder i en strid
-
-Måttet i 3.7 är en medeldräkt som tål 25 till 30 sekunder välriktad eld i skydd och omkring tio i det öppna.
-Antag att skada och skydd räknas rakt av **[lucka: texten säger inte vad "50 % bättre" mäts i]**.
-
-- Veteran med 50 % bättre dräkt: tål 37 till 45 sekunder i skydd.
-- Veteran med 50 % bättre vapen: fäller en standarddräkt i skydd på 17 till 20 sekunder.
-- En mot en i skydd: nybörjaren går ner efter 17 till 20 sekunder, och veteranen har då mer än hälften av
-  dräkten kvar.
-- Två nybörjare mot en veteran: veteranen tål 19 till 22 sekunder mot dubbel eld och behöver 17 till 20 för
-  den första. Hen fäller en och går själv ner strax därefter.
-
-En veteran är alltså värd knappt två nybörjare om varje del är 50 % bättre. Det stämmer med "tydligt men
-begränsat" (7), men bara om 50 % är taket för summan. Om hjälmens lås också är 50 % snabbare, och första salvan
-gör extra skada (3.7), är övertaget större än så. Texten säger "som mest omkring hälften bättre än ett
-standardbygge" (7) och "ett föremål som är upp till omkring 50 % bättre" (7.3). Det ena är en summa, det andra
-gäller per föremål, och det finns sjutton platser.
-
-### Tre veteraner
-
-**Veteran A: ensam åkare och skördarägare, en timme då och då.**
-
-| Axel | Har efter 500 timmar | Vill | Ger dokumentet det? |
-|---|---|---|---|
-| Äga | Tre skördare (taket, 5). Ett fordon per årstid (2.4). En depå (10.3). En hel sluten dräkt (7.3). | Mer av det hen redan gör. | Nej. Skördartaket är hårt. By kräver "en liten grupp" (10.3). Kvar finns en lokal i megastaden (10.1) och att köpa en depå eller ett distrikt på konkursauktion (8.3), utan att det står vad en ensam ägare gör med ett distrikt. |
-| Veta | Hemplanetens rutter i alla årstider, vilken inspektör som tittar bort. | Nya platser att lära sig. | Ja. Fyra planeter till med eget väder, där hen är nybörjare igen (14.4). Småfraktioner vars hållning är okänd tills någon mött dem (12.2). |
-| Vara känd | Rykte hos fraktionerna, några NPC:er som känner hen. | Att det märks att hen funnits länge. | Svagt. Ryktet har inget beskrivet tak och inget beskrivet innehåll utöver "säkrare zoner, licenser och lukrativa kontrakt" (9.3). |
-
-Det som 2.4 säger ska hålla kvar hen (årstiderna, nyhetsbladet, en egen crawler, en depå) är uppnått långt
-före 500 timmar.
-
-**Veteran B: vapensmed med eget märke, tre vänner på kvällarna.**
-
-| Axel | Har efter 500 timmar | Vill | Ger dokumentet det? |
-|---|---|---|---|
-| Äga | Verkstad, butik med expedit (10.1), ett par originalritningar, lager av bra material. | Material med bättre egenskaper än det hen har. | Ja, delvis. Varje ådra har unika egenskaper och sinar (8.6, 8.1), så jakten börjar om. Men mot samma tak på 50 %. |
-| Veta | Vilka egenskaper som ger vilket föremål. Var två ruiner låg. | Nästa original: ur en ruin, ur forskning, från Arkivarien, ur en fraktions ritningar (7.3, 7.4, 12.4). | Ja. Det här är konceptets starkaste långa mål. Bredden är stor: sjutton platser, tre viktklasser, tretton vapentyper, fem planeters material. |
-| Vara känd | Märket står på det hen byggt (7.3). | Att märket betalar sig. | Oklart. Det bästa föremålet "går inte att köpa i en butik" (7.3), och hur det då säljs står inte. |
-
-När hen har byggt föremålet som är 50 % bättre finns inget över det. Det slits och byggs om (8.7), vilket är
-ett kretslopp och inte ett mål.
-
-**Veteran C: gilleledare.**
-
-| Axel | Har efter 500 timmar | Vill | Ger dokumentet det? |
-|---|---|---|---|
-| Äga | En stad med kraftverk, murar och skyddade skördarzoner (10.3). | Maglev-station och navstadsstatus med egen tullstation (4.5). | Ja. |
-| Veta | Omlandet genom egna master (9.8). Konkurrenternas fönster. | Vägen till ett hjärta: Verkets språk, Karantänens svarskod (12.4). | Ja. |
-| Vara känd | Charter eller frihetsbrev, ett namn på kartan (2.4). | Kontrollnoder och en tullsats (10.5). Chartern på den första staden på Isvärlden eller Askvärlden (14.7). Namnet i Hamnbladet för ett taget hjärta (12.5). | Ja, med förbehåll för punkt 9. |
-
-### Svar
-
-**Delvis.** Efter 500 timmar vill spelaren något som är hens eget och som fortfarande rör sig. Gillet får det:
-navstad, noder, en ny planet. Hantverkaren får det fram till taket. Den ensamma spelaren får det bara på
-veta-axeln, genom att flytta till en ny planet. På äga-axeln tar målen slut för hen, och på vara känd-axeln
-säger texten inte vad som finns längst bort. De långa mål som texten namnger (navstad, nod, tullsats, charter
-på en ny planet) kräver alla ett gille.
-
-### Luckor och motsägelser
-
-1. **Äga-axeln har tak som nås tidigt och inget efter dem.** Skördare 2–3 (5), fordon efter fyra årstider
-   (2.4, 4.4), en depå (10.3). Kapital går därefter bara att förbruka. Texten har inga lån, andelar eller
-   investeringar utöver vinstandel på en körning (6.2) och fraktionens leasing (8.5).
-2. **"Bara för den som har råd att riskera det" motsägs av förlustregeln för utrustning** (7 mot 7.3). Det du
-   har på dig sitter kvar när du dör. Då riskerar veteranen ingenting utom slitage, och övertaget är inte
-   knutet till någon insats.
-3. **50 % är både en summa och ett mått per föremål** (7 mot 7.3), och det står inte i vilken egenskap. Se
-   räkningen ovan.
-4. **"Material flyttar föremålet längs dess avvägningar" mot "50 % bättre"** (7.3). Det första är ett byte
-   (lättare men skörare), det andra en ren höjning. Samma stycke säger båda.
-5. **Originalritningar har inget slut** (7.4 mot 3.5). Ett original används obegränsat, slits inte och kan
-   kopieras. Nya tillkommer ur ruiner, forskning och Arkivarien. Över åren får varje seriös hantverkare
-   original, föremål som är 50 % bättre blir det normala bland veteraner, och det som skulle skilja ett känt
-   märke från ett annat försvinner.
-6. **"Går inte att köpa i en butik" mot spelarbutiker med montrar** (7.3 mot 10.1). Om det gäller NPC-butiker
-   är det redan sant för allt, eftersom spelare tillverkar allt (7.3). Om det gäller spelarbutiker står inte
-   hur föremålet byter ägare.
-7. **Rykte saknar form.** Texten säger hur rykte förloras (7) och att det till slut tvingar fram ett val av
-   sida (11), men inte vad en veteran med högt rykte kan som en spelare med hundra timmar inte kan. "Ingen går
-   med i en fraktion" (11) stänger dessutom vägen till en ställning hos den, och de inre sprickorna (11.1–11.4)
-   har ingen mekanik som låter en spelare väga in.
-8. **NPC:er minns 10–15 upplevelser** (9.3). En inspektör som möter hundratals spelare har glömt veteranen
-   efter femton nyare händelser. Texten säger samtidigt att spelaren har ett rykte hos enskilda NPC:er (11).
-   Det står inte om ryktet lagras skilt från minnet.
-9. **Kunskap som spelaren själv bär har ingen hållbarhet i spelet.** Rutter, årstider och en fraktions
-   hållning hamnar på en extern wiki inom veckor. Genereringen är deterministisk ur planetens seed och körs i
-   klienten (14.2), så geologin kan dessutom gå att läsa ut. Det som håller är bara det som ändras: ådror som
-   sinar, nya småfraktioner som "inte är likadana" (12.5).
-10. **Ingen prisstege finns**, så det går inte att säga när en spelare har sitt fjärde fordon eller sin stad.
-    500 timmar kan vara långt efter att allt är köpt, eller långt före.
-
-### Förslag
-
-- Ge kapital en användning för den ensamma: andelar i en annans expedition, skördare, verkstad eller
-  stadsbygge, som bindande avtal på samma sätt som vinstandelen i 6.2. Ägandet kan då växa utan att taken rörs.
-- Säg i 7 att 50 % är taket för hela uppsättningen i en konfrontation, och i 7.3 vad ett enskilt föremål
-  högst får ge. Skriv om "50 % bättre" till "upp till 50 % längre ut längs en avvägning utan att betala hela
-  priset på den andra", eller stryk meningen om avvägningar.
-- Ge den bästa utrustningen en insats: ett föremål över en viss kvalitet blir liggande vid död som innehållet
-  i ryggsäcken, eller tar märkbart mer slitage. Då stämmer "för den som har råd att riskera det".
-- Ge original ett slut: en master-ritning slits per tillverkning långsamt, eller kräver en komponent ur ruin
-  eller nedfall för varje omkalibrering.
-- Skriv vad rykte ger i tre eller fyra led per fraktion, som saker att kunna och inte som siffror: en licens,
-  en ritning, rätt att förklara en belägring, en röst i en av de inre sprickorna.
-- Skilj på NPC:ns minne (de senaste händelserna) och dess relation till en spelare (summan av hållna och
-  brutna avtal, som inte trängs undan).
-- Lägg till ett långt mål för den ensamma på vara känd-axeln, till exempel en namngiven rutt, ett pass eller
-  en fyndighet som bär upptäckarens namn på kartan för alla.
-- Sätt en grov prisstege i timmar (första egna fordonet, depån, verkstaden, fjärde fordonet) innan punkt 6
-  prövas igen.
+- Write the vehicle rule in 3.4 without the condition "while the owner is away": a vehicle can be knocked out,
+  emptied and switched off, never taken or destroyed by another player. Change 8.5 and 12.3 so that NPC vehicles
+  follow the same rule and hijacked convoys lose cargo, not vehicles.
+- Make the corridor's compensation an insurance with a premium, a deductible and a cap, paid out of the premiums,
+  and do not let it cover hot cargo. Pay it out only when the robber is arrested or the cargo recovered, or deduct
+  it from the value of what was stolen, so that two cooperating accounts do not profit from a fake robbery.
+- Write a rule for a robbed delivery: a contract where the cargo was provably taken (black box, witness) counts as
+  interrupted, not broken. The hauler loses the payment, not the reputation.
+- Let the field kit get a knocked-out vehicle going to "emergency-repaired" at 70 % speed, so that every hauler can
+  get home alone. The chip Field Mechanics then gives 95 %, as the text already says.
+- Write charter land like the other zones: what the guards do, what the robbed gets, and whether the zone also
+  exists around towns with a letter of freedom.
+- Settle one sentence for what is dropped on death and use it in 3.4, 7.3 and 7.6.
+- Turn the witness rule around: a killed witness should give a higher price on one's head than one left alive, and
+  the black box should count as a witness, so that killing the crew never pays.
+- Write the player's punishment and the way back: what an arrest costs, and how a price on one's head is paid off
+  or expires.
 
 ---
 
-## Punkt 7: Simuleringen märks
+## Point 6: Progression without levels holds in the long run
 
-**Frågan:** kan en spelare berätta varför något hände?
+**The question:** what does a player want after 500 hours, and does the document provide it?
 
-### Händelsekedjan
+### What 500 hours is
 
-Varje led är en mekanism som står i texten. Namn, antal och procenttal är exempel och påhittade.
+A year cycle is eight weeks (4.4). Someone who plays three hours an evening reaches 500 hours in about half a
+year, three year cycles. Someone who plays "an hour now and then" (2.4) gets there after more than a year, at
+least six cycles. Every veteran has thus seen every season at least three times on their home planet. The seasons
+are new for the first two rounds.
 
-1. Det är sommar och dimsäsong i skärgården. Sensorräckvidden krymper (4.4).
-2. Smugglingen genom skärgården ökar, och Meridians tullintäkter sjunker (9.2).
-3. Meridian flyttar tullbåtar och sensorbojar till skärgården och sänker tullsatsen vid stadsportarna (9.2).
-4. Patrullerna betalas med en andel av tullen. Mindre tull ger färre patruller, och de som finns är i
-   skärgården. Högslättsleden står tunnare bevakad (9.2).
-5. Ett fredlöst lag växer där det fraktas mycket och vaktas lite (12.3). Det har en källa i hamnen (12.4) som
-   säljer en konvojs avgångstid som datakärna (7.4, 9.9).
-6. Laget kapar en NPC-åkares konvoj med kopparmalm på högslättsleden. Fordonet slås ut, och den svarta lådan
-   ligger kvar (9.7).
-7. Varvet i megastaden får slut på kopparlegering. En inköpsorder skapas och priset stiger (9.1).
-8. NPC-åkarna undviker leden tills ett betalt eskortkontrakt finns (8.5). Kontraktet ligger otaget, och
-   spelare går först (8.5).
-9. Järnfacket betalar eskort, och Meridian utlyser skottpengar (12.3).
-10. Den rånade åkaren tecknar leasing hos sin fraktion (8.5) och lägger ut ett hämnduppdrag (9.3). Tullchefen
-    startar en internutredning om läckan (9.3).
-11. Skytteldagen är om tre dagar, och priserna rör sig redan (8.4).
+### What 50 % means in a fight
 
-### Hamnbladet
+The measure in 3.7 is an average suit that withstands 25 to 30 seconds of well-aimed fire in cover and about ten
+in the open. Assume that damage and cover are counted straight off **[gap: the text does not say what "50 %
+better" is measured in]**.
 
-> **HAMNBLADET, megastaden. Sommar, andra veckan, dag 4.**
->
-> **Konvoj kapad på högslättsleden.** Åkaren Ilse Varg förlorade i förrgår fyra containrar kopparmalm vid
-> Rödklippans vadställe. Fordonet står utslaget kvar. Vittnen pekar ut Kraterlaget. Det är den tredje
-> kapningen på leden sedan dimman kom.
->
-> **Kopparlegering upp 40 % på råvarubörsen.** Varvet i industrihamnen har lagt inköpsorder. Gårdagens pris:
-> gruvstaden 100, hamnstaden 125, raffinaderiet 130, här 140.
->
-> **Tullen flyttar ut i skärgården.** Meridian har lagt två tullbåtar till vid yttre farleden och sänkt
-> tullsatsen vid stadsportarna med en tiondel. Tullintäkterna har fallit tre veckor i rad.
->
-> **Färre patruller på högslätten.** Två av fem patrullag på leden är indragna.
->
-> **Skottpengar.** Meridian betalar för Kraterlagets ledare, levande. Järnfacket söker eskort till
-> malmkonvojer från högslätten.
->
-> **Väntas på Skytteldagen om tre dagar:** kopparlegering från Kanjonvärlden, till högt pris.
->
-> **Veckans namn:** spelaren Tova Lind förde i går in den första malmkonvojen över högslätten sedan kapningen.
+- Veteran with a suit 50 % better: withstands 37 to 45 seconds in cover.
+- Veteran with a weapon 50 % better: brings down a standard suit in cover in 17 to 20 seconds.
+- One against one in cover: the beginner goes down after 17 to 20 seconds, and the veteran then has more than half
+  of the suit left.
+- Two beginners against one veteran: the veteran withstands 19 to 22 seconds against double fire and needs 17 to 20
+  for the first. They bring one down and go down themselves shortly after.
 
-### Tre därför-rader ur kedjan
+A veteran is thus worth just under two beginners if every part is 50 % better. That fits "clear but limited" (7),
+but only if 50 % is the cap for the sum. If the helmet's lock is also 50 % faster, and the first salvo does extra
+damage (3.7), the advantage is greater than that. The text says "at most about half better than a standard build"
+(7) and "an item that is up to about 50 % better" (7.3). One is a sum, the other applies per item, and there are
+seventeen slots.
 
-1. **Inköpsorder, varvet (led 7):** "Varvet saknar kopparlegering sedan Ilse Vargs konvoj från högslätten
-   kapades i förrgår."
-2. **Eskortkontrakt, Järnfacket (led 8–9):** "Åkarna vägrar köra högslättsleden sedan kapningen vid
-   Rödklippan, och patrullen där är indragen till skärgården."
-3. **Hämnduppdrag, Ilse Varg (led 10):** "Ilse Varg kör leasing åt Järnfacket sedan Kraterlaget tog hennes
-   last, och betalar för den svarta lådan ur sitt fordon vid Rödklippan."
+### Three veterans
 
-En fjärde rad finns i kedjan men går inte att skriva utan att röja något: tullchefens internutredning (led 10)
-skulle lyda "Någon i hamnen sålde konvojens avgångstid". Se lucka 2.
+**Veteran A: lone hauler and harvester owner, an hour now and then.**
 
-### Kan spelaren berätta varför?
+| Axis | Has after 500 hours | Wants | Does the document provide it? |
+|---|---|---|---|
+| Own | Three harvesters (the cap, 5). One vehicle per season (2.4). A depot (10.3). A whole closed suit (7.3). | More of what they already do. | No. The harvester cap is hard. A village requires "a small group" (10.3). What remains is premises in the megacity (10.1) and buying a depot or a district at a bankruptcy auction (8.3), without it saying what a lone owner does with a district. |
+| Know | The home planet's routes in all seasons, which inspector looks away. | New places to learn. | Yes. Four more planets with their own weather, where they are a beginner again (14.4). Minor factions whose stance is unknown until someone has met them (12.2). |
+| Be known | Reputation with the factions, a few NPCs who know them. | For it to show that they have been around a long time. | Weakly. Reputation has no described cap and no described content beyond "safer zones, licenses and lucrative contracts" (9.3). |
 
-Spelaren som läser inköpsordern kan säga: varvet saknar koppar därför att en konvoj kapades. Det är ett led,
-och det ger texten.
+What 2.4 says is meant to keep them (the seasons, the bulletin, a crawler of their own, a depot) is reached long
+before 500 hours.
 
-För att komma vidare (kapad därför att patrullen var indragen, indragen därför att tullen föll, föll därför
-att det är dimsäsong) måste spelaren själv lägga ihop fyra notiser i Hamnbladet. Notiserna står bredvid
-varandra, men ingen av dem säger "därför". Den som kan året (4.4) och tullkriget (9.2) gör kopplingen. En ny
-spelare gör den inte.
+**Veteran B: weaponsmith with a mark of their own, three friends in the evenings.**
 
-### Svar
+| Axis | Has after 500 hours | Wants | Does the document provide it? |
+|---|---|---|---|
+| Own | Workshop, shop with a clerk (10.1), a couple of original blueprints, a stock of good materials. | Materials with better properties than they have. | Yes, partly. Every vein has unique properties and runs dry (8.6, 8.1), so the hunt starts over. But against the same cap of 50 %. |
+| Know | Which properties give which item. Where two ruins lay. | The next original: from a ruin, from research, from the Archivist, from a faction's blueprints (7.3, 7.4, 12.4). | Yes. This is the concept's strongest long goal. The breadth is large: seventeen slots, three weight classes, thirteen weapon types, the materials of five planets. |
+| Be known | The mark stands on what they built (7.3). | For the mark to pay off. | Unclear. The best item "cannot be bought in a shop" (7.3), and how it is then sold is not written. |
 
-**Delvis.** Mekanismerna räcker: en kedja på elva led gick att bygga utan att hitta på en enda regel, och det
-är konceptets styrka. Men texten ger spelaren ett led av kedjan uttryckligen och säger inte hur resten visas.
+When they have built the item that is 50 % better, nothing is above it. It wears out and is rebuilt (8.7), which is
+a cycle and not a goal.
 
-### Luckor och motsägelser
+**Veteran C: guild leader.**
 
-1. **Bara kontrakt har en därför-rad** (9.4). En kapning, en indragen patrull och en sänkt tullsats är
-   händelser, inte kontrakt. "Spelaren kan följa tråden bakåt" (9.4) stannar därför efter ett led, där raden
-   pekar på en händelse som inte har någon egen rad.
-2. **En allvetande därför-rad krockar med vittnen och rykten** (9.4 mot 9.5, 9.3, 12.3). Simuleringen vet vem
-   som kapade konvojen, vem som sålde avgångstiden och vilken division inom Meridian som matar ett hot (12.3).
-   Om raden säger det är vittnen, svarta lådor och spårning (9.7) meningslösa. Om den inte säger det är raden
-   inte hela orsaken. Texten väljer inte.
-3. **Samma krock gäller spelare.** "Spelaren hittar ibland sig själv i den" (9.4) och "spelares bedrifter står
-   där med namn" (9.4). Står en spelare som rånat med namn i Hamnbladet även när inget vittne överlevde (9.5)?
-4. **Hamnbladet har ingen källa, men rykten har det** (9.4). Rykten visar "såg det själv" eller "hörde på
-   krogen" och ålder. Hamnbladet är "skrivet av simuleringen". Om bladet alltid har rätt är det den enda källa
-   någon behöver, och rykten med källa mister sitt värde.
-5. **Det står inte vilken orsak raden väljer när det finns flera.** Kopparpriset i exemplet steg av kapningen,
-   av att åkarna undvek leden och av att Skytteldagen närmade sig. Raden nämner en.
-6. **Samlade orsaker har ingen form.** Led 2–4 är inte enskilda händelser utan summor: tullintäkterna föll.
-   Dokumentets enda exempel på en därför-rad pekar på en enskild händelse.
-7. **Fraktionernas beslut måste bära sin orsak.** För att led 3 och 4 ska kunna visas måste Meridians beslut
-   att flytta båtar sparas tillsammans med skälet. Texten säger att beslutet följer en regel (9.2), inte att
-   skälet sparas.
-8. **Urval vid många spelare.** Med flera tusen spelare (1) sker hundratals kapningar, order och ägarbyten
-   per dag. Det står inte vad som kommer med i bladet eller vems namn.
-9. **Därför-raden och NPC:ernas minne är två register.** NPC:n minns 10–15 upplevelser (9.3). Kedjan ovan
-   sträcker sig över tre veckor. Det står inte om raden läser simuleringens logg eller vad en NPC minns.
+| Axis | Has after 500 hours | Wants | Does the document provide it? |
+|---|---|---|---|
+| Own | A town with a power plant, walls and protected harvester zones (10.3). | A maglev station and hub town status with its own customs station (4.5). | Yes. |
+| Know | The hinterland through their own masts (9.8). The competitors' windows. | The way to a heart: the Works' language, the Quarantine's response code (12.4). | Yes. |
+| Be known | A charter or letter of freedom, a name on the map (2.4). | Control nodes and a toll rate (10.5). The charter of the first town on the Ice World or the Ash World (14.7). The name in the Harbor Bulletin for a heart taken (12.5). | Yes, with reservations for point 9. |
 
-### Förslag
+### Answer
 
-- Ge varje händelse en därför-rad, inte bara varje kontrakt, och låt varje rad peka på nästa led så att tråden
-  går att följa tre eller fyra steg bakåt från valfri notis i Hamnbladet.
-- Bestäm att därför-raden och Hamnbladet bara innehåller det som är offentligt känt: det ett vittne, en svart
-  låda eller en bokförd post har lämnat efter sig. "Kapad av okända" är då en giltig rad, och den blir "kapad
-  av Kraterlaget" först när någon lämnat in lådan.
-- Låt det som inte är offentligt vara en vara: nästa led i tråden säljs som datakärna eller kommer som rykte
-  med källa. Då matar punkt 2 uppdragen i 9.7 i stället för att kortsluta dem.
-- Ge samlade orsaker en form i bladet: "Tullintäkterna har fallit tre veckor i rad, därför dras patruller in",
-  med talet synligt.
-- Låt raden nämna den största orsaken och visa de övriga ett knapptryck bort, på samma sätt som signaturens
-  fem kanaler i 3.1.
-- Skriv en urvalsregel för bladet: det som rör läsarens stad, läsarens kontrakt och läsarens egna spår först.
+**Partly.** After 500 hours the player wants something that is their own and that still moves. The guild gets it:
+hub town, nodes, a new planet. The crafter gets it up to the cap. The lone player gets it only on the know axis, by
+moving to a new planet. On the own axis the goals run out for them, and on the be-known axis the text does not say
+what lies furthest out. The long goals the text names (hub town, node, toll rate, charter on a new planet) all
+require a guild.
+
+### Gaps and contradictions
+
+1. **The own axis has caps that are reached early and nothing after them.** Harvesters 2-3 (5), vehicles after four
+   seasons (2.4, 4.4), a depot (10.3). Capital can then only be spent. The text has no loans, shares or investments
+   beyond a profit share on one run (6.2) and the faction's leasing (8.5).
+2. **"Only for those who can afford to risk it" is contradicted by the loss rule for gear** (7 against 7.3). What you
+   wear stays on when you die. The veteran then risks nothing but wear, and the advantage is not tied to any stake.
+3. **50 % is both a sum and a measure per item** (7 against 7.3), and it is not written in which property. See the
+   calculation above.
+4. **"Material moves the item along its trade-offs" against "50 % better"** (7.3). The first is a swap (lighter but
+   more brittle), the second a pure raise. The same paragraph says both.
+5. **Original blueprints have no end** (7.4 against 3.5). An original is used without limit, does not wear and can be
+   copied. New ones arrive from ruins, research and the Archivist. Over the years every serious crafter gets
+   originals, items that are 50 % better become the norm among veterans, and what was to set one known mark apart
+   from another disappears.
+6. **"Cannot be bought in a shop" against player shops with display cases** (7.3 against 10.1). If it applies to NPC
+   shops, it is already true of everything, since players make everything (7.3). If it applies to player shops, it
+   is not written how the item changes owner.
+7. **Reputation has no shape.** The text says how reputation is lost (7) and that it finally forces a choice of side
+   (11), but not what a veteran with high reputation can do that a player with a hundred hours cannot. "No one
+   joins a faction" (11) also closes the way to a standing in it, and the inner fractures (11.1-11.4) have no
+   mechanic that lets a player weigh in.
+8. **NPCs remember 10-15 experiences** (9.3). An inspector who meets hundreds of players has forgotten the veteran
+   after fifteen newer events. The text says at the same time that the player has a reputation with individual NPCs
+   (11). It is not written whether reputation is stored apart from memory.
+9. **Knowledge the player carries has no durability in the game.** Routes, seasons and a faction's stance end up on
+   an external wiki within weeks. Generation is deterministic from the planet's seed and runs in the client (14.2),
+   so the geology may also be readable. What lasts is only what changes: veins that run dry, new minor factions
+   that "are not alike" (12.5).
+10. **There is no price ladder**, so it cannot be said when a player has their fourth vehicle or their town. 500
+    hours can be long after everything is bought, or long before.
+
+### Proposals
+
+- Give capital a use for the lone player: shares in someone else's expedition, harvester, workshop or town
+  building, as binding agreements in the same way as the profit share in 6.2. Ownership can then grow without the
+  caps being touched.
+- Say in 7 that 50 % is the cap for the whole set in a confrontation, and in 7.3 what a single item may give at
+  most. Rewrite "50 % better" to "up to 50 % further along a trade-off without paying the whole price of the
+  other", or strike the sentence about trade-offs.
+- Give the best gear a stake: an item above a certain quality is left lying on death like the contents of the
+  backpack, or takes noticeably more wear. Then "for those who can afford to risk it" holds.
+- Give originals an end: a master blueprint wears slowly per manufacture, or requires a component from a ruin or
+  the fallout for each recalibration.
+- Write what reputation gives in three or four steps per faction, as things to be able to do and not as numbers: a
+  license, a blueprint, the right to declare a siege, a vote in one of the inner fractures.
+- Separate the NPC's memory (the latest events) from its relation to a player (the sum of kept and broken
+  agreements, which is not crowded out).
+- Add a long goal for the lone player on the be-known axis, for example a named route, a pass or a deposit that
+  carries the discoverer's name on the map for everyone.
+- Set a rough price ladder in hours (first own vehicle, the depot, the workshop, the fourth vehicle) before point 6
+  is tested again.
 
 ---
 
-## Punkt 9: Belägring är värd insatsen
+## Point 7: The simulation is noticed
 
-**Frågan:** varför angriper någon, och varför försvarar någon?
+**The question:** can a player tell why something happened?
 
-### Utgångsläge
+### The chain of events
 
-Gillet F (försvararen) äger en stad på högslätten med Meridian-charter, kraftverk, mur, marknad, klinik med
-neural terminal och en skyddad skördarzon över en rik ådra (10.3). Staden har tre noder: kraftstation, sluss
-och relämast (10.4). Den får NPC-leveranser till porten (10.2). Gillet A (angriparen) vill ha den.
+Every link is a mechanism that stands in the text. Names, counts and percentages are examples and invented.
 
-### Förloppet
+1. It is summer and fog season in the archipelago. Sensor range shrinks (4.4).
+2. Smuggling through the archipelago increases, and Meridian's customs revenue falls (9.2).
+3. Meridian moves customs boats and sensor buoys to the archipelago and lowers the toll rate at the town gates
+   (9.2).
+4. The patrols are paid with a share of the customs. Less customs gives fewer patrols, and those that exist are in
+   the archipelago. The Highland Route is guarded more thinly (9.2).
+5. An outlaw crew grows where much is hauled and little is guarded (12.3). It has a source in the harbor (12.4)
+   that sells a convoy's departure time as a data core (7.4, 9.9).
+6. The crew hijacks an NPC hauler's convoy with copper ore on the Highland Route. The vehicle is knocked out, and
+   the black box remains (9.7).
+7. The shipyard in the megacity runs out of copper alloy. A purchase order is created and the price rises (9.1).
+8. The NPC haulers avoid the route until a paid escort contract exists (8.5). The contract lies untaken, and
+   players go first (8.5).
+9. The Iron Union pays for escort, and Meridian announces a bounty (12.3).
+10. The robbed hauler signs a lease with their faction (8.5) and posts a revenge mission (9.3). The customs chief
+    starts an internal investigation into the leak (9.3).
+11. Shuttle day is in three days, and prices are already moving (8.4).
 
-**1. Förklaringen.**
+### The Harbor Bulletin
 
-- A förklarar belägring hos Meridian, som utfärdat chartern, och lägger en pant i celler (10.4).
-- Panten förverkas om A uteblir eller förlorar. Storlek, mottagare och om den återbetalas vid seger står inte
-  **[lucka]**.
-- Hur långt varslet är mellan förklaring och fönster står inte **[lucka]**.
-- F har i förväg valt ett tretimmarsfönster (10.4). Hur ofta det återkommer och om det får flyttas efter en
-  förklaring står inte **[lucka]**.
+> **HARBOR BULLETIN, the megacity. Summer, second week, day 4.**
+>
+> **Convoy hijacked on the Highland Route.** The hauler Ilse Varg lost four containers of copper ore the day before
+> yesterday at Red Cliff Ford. The vehicle still stands knocked out. Witnesses point to the Crater Crew. It is the
+> third hijacking on the route since the fog came.
+>
+> **Copper alloy up 40 % on the commodity exchange.** The shipyard in the industrial harbor has placed a purchase
+> order. Yesterday's price: mining town 100, port town 125, refinery 130, here 140.
+>
+> **Customs moves out to the archipelago.** Meridian has moored two customs boats at the outer fairway and lowered
+> the toll rate at the town gates by a tenth. Customs revenue has fallen three weeks in a row.
+>
+> **Fewer patrols on the highlands.** Two of five patrol crews on the route have been pulled in.
+>
+> **Bounty.** Meridian pays for the Crater Crew's leader, alive. The Iron Union seeks escort for ore convoys from
+> the highlands.
+>
+> **Expected on shuttle day in three days:** copper alloy from the Canyon World, at a high price.
+>
+> **Name of the week:** the player Tova Lind yesterday brought in the first ore convoy across the highlands since
+> the hijacking.
 
-**2. Fas 1: blockaden (när som helst fram till fönstret).**
+### Three Because lines from the chain
 
-| | Angriparen A | Försvararen F |
+1. **Purchase order, the shipyard (link 7):** "The shipyard lacks copper alloy since Ilse Varg's convoy from the
+   highlands was hijacked the day before yesterday."
+2. **Escort contract, the Iron Union (links 8-9):** "The haulers refuse to drive the Highland Route since the
+   hijacking at Red Cliff, and the patrol there has been pulled in to the archipelago."
+3. **Revenge mission, Ilse Varg (link 10):** "Ilse Varg drives a lease for the Iron Union since the Crater Crew took
+   her cargo, and pays for the black box from her vehicle at Red Cliff."
+
+A fourth line exists in the chain but cannot be written without revealing something: the customs chief's internal
+investigation (link 10) would read "Someone in the harbor sold the convoy's departure time". See gap 2.
+
+### Can the player tell why?
+
+The player who reads the purchase order can say: the shipyard lacks copper because a convoy was hijacked. That is
+one link, and the text gives it.
+
+To get further (hijacked because the patrol was pulled in, pulled in because customs fell, fell because it is fog
+season) the player must put four notices in the Harbor Bulletin together themselves. The notices stand next to
+each other, but none of them says "because". Whoever knows the year (4.4) and the customs war (9.2) makes the
+connection. A new player does not.
+
+### Answer
+
+**Partly.** The mechanisms are enough: a chain of eleven links could be built without inventing a single rule, and
+that is the concept's strength. But the text gives the player one link of the chain explicitly and does not say how
+the rest is shown.
+
+### Gaps and contradictions
+
+1. **Only contracts have a Because line** (9.4). A hijacking, a pulled-in patrol and a lowered toll rate are
+   events, not contracts. "The player can follow the thread backwards" (9.4) therefore stops after one link, where
+   the line points to an event that has no line of its own.
+2. **An all-knowing Because line collides with witnesses and rumors** (9.4 against 9.5, 9.3, 12.3). The simulation
+   knows who hijacked the convoy, who sold the departure time and which division within Meridian feeds a threat
+   (12.3). If the line says it, witnesses, black boxes and tracing (9.7) are meaningless. If it does not say it, the
+   line is not the whole cause. The text does not choose.
+3. **The same collision applies to players.** "The player sometimes finds themselves in it" (9.4) and "players'
+   feats stand there with names" (9.4). Does a player who robbed stand with a name in the Harbor Bulletin even when
+   no witness survived (9.5)?
+4. **The Harbor Bulletin has no source, but rumors do** (9.4). Rumors show "saw it myself" or "heard in the tavern"
+   and an age. The Harbor Bulletin is "written by the simulation". If the bulletin is always right, it is the only
+   source anyone needs, and rumors with a source lose their value.
+5. **It is not written which cause the line picks when there are several.** The copper price in the example rose
+   from the hijacking, from the haulers avoiding the route and from shuttle day drawing near. The line names one.
+6. **Aggregate causes have no form.** Links 2-4 are not single events but sums: customs revenue fell. The
+   document's only example of a Because line points to a single event.
+7. **The factions' decisions must carry their cause.** For links 3 and 4 to be shown, Meridian's decision to move
+   boats must be stored together with the reason. The text says that the decision follows a rule (9.2), not that the
+   reason is stored.
+8. **Selection with many players.** With several thousand players (1), hundreds of hijackings, orders and changes
+   of owner happen per day. It is not written what makes it into the bulletin or whose name.
+9. **The Because line and the NPCs' memory are two registers.** The NPC remembers 10-15 experiences (9.3). The chain
+   above stretches over three weeks. It is not written whether the line reads the simulation's log or what an NPC
+   remembers.
+
+### Proposals
+
+- Give every event a Because line, not only every contract, and let every line point to the next link so that the
+  thread can be followed three or four steps back from any notice in the Harbor Bulletin.
+- Decide that the Because line and the Harbor Bulletin contain only what is publicly known: what a witness, a black
+  box or a booked entry has left behind. "Hijacked by unknown parties" is then a valid line, and it becomes
+  "hijacked by the Crater Crew" only when someone has handed in the box.
+- Let what is not public be a commodity: the next link in the thread is sold as a data core or comes as a rumor
+  with a source. Then point 2 feeds the missions in 9.7 instead of short-circuiting them.
+- Give aggregate causes a form in the bulletin: "Customs revenue has fallen three weeks in a row, so patrols are
+  pulled in", with the number visible.
+- Let the line name the largest cause and show the others one keypress away, in the same way as the signature's
+  five channels in 3.1.
+- Write a selection rule for the bulletin: what touches the reader's town, the reader's contracts and the reader's
+  own traces first.
+
+---
+
+## Point 9: A siege is worth the effort
+
+**The question:** why does anyone attack, and why does anyone defend?
+
+### Starting position
+
+Guild F (the defender) owns a town on the highlands with a Meridian charter, power plant, wall, market, clinic with
+a neural terminal and a protected harvester zone over a rich vein (10.3). The town has three nodes: power station,
+lock and relay mast (10.4). It receives NPC deliveries at its gate (10.2). Guild A (the attacker) wants it.
+
+### The course
+
+**1. The declaration.**
+
+- A declares a siege with Meridian, which issued the charter, and lays down a bond in cells (10.4).
+- The bond is forfeited if A fails to show or loses. Its size, its recipient and whether it is returned on victory
+  are not written **[gap]**.
+- How long the notice is between declaration and window is not written **[gap]**.
+- F has chosen a three-hour window in advance (10.4). How often it recurs and whether it can be moved after a
+  declaration is not written **[gap]**.
+
+**2. Phase 1: the blockade (at any time until the window).**
+
+| | Attacker A | Defender F |
 |---|---|---|
-| **Gör** | Kapar inkommande konvojer. Saboterar skördare utanför skyddszonen, kraftledningar och relämaster (10.4). | Eskorterar, lagar, kör runt. |
-| **Spenderar** | Ammunition, kassetter och slitage (8.7). Tid: blockaden biter bara så länge någon står där. | Eskortlöner, reservdelar, förlorad last. |
-| **Vinner** | Den kapade lasten, som riktigt gods. | Inget, utom det som kommer fram. |
-| **Följd** | | NPC-åkarna undviker rutten efter första kapningen tills F lägger ut ett betalt eskortkontrakt (8.5). En enda kapning stänger alltså NPC-leveranserna. Masterna som slås ut gör att F inte längre ser sitt omland (9.8). |
+| **Does** | Hijacks incoming convoys. Sabotages harvesters outside the protected zone, power lines and relay masts (10.4). | Escorts, repairs, drives around. |
+| **Spends** | Ammunition, cassettes and wear (8.7). Time: the blockade bites only as long as someone stands there. | Escort wages, spare parts, lost cargo. |
+| **Wins** | The hijacked cargo, as real goods. | Nothing, except what gets through. |
+| **Result** | | The NPC haulers avoid the route after the first hijacking until F posts a paid escort contract (8.5). A single hijacking thus closes the NPC deliveries. The masts that are knocked out mean F no longer sees its hinterland (9.8). |
 
-Vad blockaden faktiskt tömmer:
+What the blockade actually drains:
 
-- **Celler:** staden har eget kraftverk (10.3), och låggradiga bränsleisotoper finns i alla biomer just för att
-  ingen ska kunna strypa basenergin (8.2). Har F en isotopskördare i den skyddade zonen kommer blockaden inte åt
-  strömmen.
-- **Ammunition och kylvätska:** måste fraktas in. Här biter blockaden.
-- Blockaden avgör alltså i praktiken hur mycket ammunition och sensorstöd F har i fönstret, inte hur mycket
-  ström.
+- **Cells:** the town has its own power plant (10.3), and low-grade fuel isotopes exist in all biomes precisely so
+  that no one can strangle basic energy (8.2). If F has an isotope harvester in the protected zone, the blockade
+  cannot reach the power.
+- **Ammunition and coolant:** must be hauled in. Here the blockade bites.
+- The blockade therefore decides in practice how much ammunition and sensor support F has in the window, not how
+  much power.
 
-**3. Fas 2: fönstret (tre timmar).**
+**3. Phase 2: the window (three hours).**
 
-- A vinner genom att hålla två av tre noder i tio minuter i sträck (10.4).
-- Klungan hålls tillbaka av stor signatur, sämre delat lås över fem skyttar och ytvapen som skadar egna (3.7).
-  Två noder måste hållas samtidigt, så A delar sig i minst två grupper.
-- Ytvapen har dyr ammunition, en robot kostar som en veckas arrende, och tung dräkt drar celler (7.3). Det är
-  A:s och F:s största löpande utgift under fönstret.
+- A wins by holding two of three nodes for ten minutes in a row (10.4).
+- The bunch is held back by large signature, a worse shared lock across five gunners and area weapons that hurt
+  one's own (3.7). Two nodes must be held at once, so A splits into at least two groups.
+- Area weapons have expensive ammunition, a missile costs as much as a week's lease, and heavy suits draw cells
+  (7.3). It is A's and F's largest running expense during the window.
 
-Vad en död kostar under belägringen:
+What a death costs during the siege:
 
-| | Angriparen A | Försvararen F |
+| | Attacker A | Defender F |
 |---|---|---|
-| **Vaknar** | I "valfri säker allierad stad" (7.6). Närmaste granne i nätet ligger 10–15 minuter bort (4). | Vid sin registrerade klinik, som kan ligga i den egna staden (7.6, 10.3). |
-| **Borta från striden** | Tre minuters chock plus resan: 13–18 minuter. | Tre minuters chock plus vägen till noden: tre till fem minuter. |
-| **Förlorar** | Innehållet i ryggsäck och sele, alltså ammunitionen, som blir liggande hos fienden (7.3). 10 % på chippen, sedan 30 minuter utan nytt slitage (7.6). | Samma, men hen fyller på ur stadens lager om blockaden lämnat något. |
+| **Wakes** | In "any safe allied town" (7.6). The nearest neighbor in the grid is 10-15 minutes away (4). | At their registered clinic, which can lie in their own town (7.6, 10.3). |
+| **Away from the fight** | Three minutes of shock plus the trip: 13-18 minutes. | Three minutes of shock plus the way to the node: three to five minutes. |
+| **Loses** | The contents of backpack and harness, that is the ammunition, which is left lying with the enemy (7.3). 10 % on the chips, then 30 minutes with no new wear (7.6). | The same, but they refill from the town's stores if the blockade left any. |
 
-Följden för de tio minuterna: varje försvarare som dör är tillbaka inom samma hållperiod, upp till två eller
-tre gånger. Varje angripare som dör är borta hela perioden. A måste alltså slå ut varje försvarare flera
-gånger utan egna förluster, eller ha tömt stadens ammunition i fas 1 så att försvararna kommer tillbaka med
-tom sele. Fas 1 och fas 2 hänger ihop här på det sätt texten avser.
+The consequence for the ten minutes: every defender who dies is back within the same holding period, up to two or
+three times. Every attacker who dies is gone the whole period. A must therefore knock out each defender several
+times without losses of their own, or have emptied the town's ammunition in phase 1 so that the defenders come back
+with an empty harness. Phase 1 and phase 2 connect here in the way the text intends.
 
-**4. Utfall.**
+**4. Outcome.**
 
-| | Om A vinner | Om F håller |
+| | If A wins | If F holds |
 |---|---|---|
-| **A** | Får kontrollkärna, charter och skyddszon (10.4). Panten: står inte. | Förlorar panten, ammunitionen och det de döda lämnade. Behåller lasten från fas 1. |
-| **F** | Förlorar kärna, charter och zon: allt gillet byggt gemensamt. Medlemmarnas privata lokaler och lager är kvar (10.4). | Behåller staden. Får det A:s döda lämnade. Panten: står inte vem som får den. Har förlorat konvojlast och infrastruktur. |
-| **Invånare utanför gillet** | Behåller lokaler och lager. Får ny hyresvärd. | Oförändrat. |
+| **A** | Gets the control core, charter and protected zone (10.4). The bond: not written. | Loses the bond, the ammunition and what the dead left. Keeps the cargo from phase 1. |
+| **F** | Loses core, charter and zone: everything the guild built together. The members' private premises and storage remain (10.4). | Keeps the town. Gets what A's dead left. The bond: not written who gets it. Has lost convoy cargo and infrastructure. |
+| **Residents outside the guild** | Keep premises and storage. Get a new landlord. | Unchanged. |
 
-**5. Efterspel.**
+**5. Aftermath.**
 
-- A har "en stad med hyresgäster att vinna över" (10.4). Om hyresgästerna och NPC-handlarna (10.3) lämnar
-  sinar handeln, och en navstad vars handel sinar förlorar sin station (4.5). A har alltså skäl att inte
-  plundra.
-- F:s medlemmar har lokaler, lager och kanske skördare i en zon där A:s vakter och regler gäller (3.3).
-- F kan förklara belägring tillbaka, mot pant, i det fönster A väljer. Inget i texten hindrar att det sker
-  direkt **[lucka]**.
+- A has "a town with tenants to win over" (10.4). If the tenants and the NPC traders (10.3) leave, trade dries up,
+  and a hub town whose trade dries up loses its station (4.5). A therefore has reason not to plunder.
+- F's members have premises, storage and perhaps harvesters in a zone where A's guards and rules apply (3.3).
+- F can declare a siege back, against a bond, in the window A chooses. Nothing in the text prevents it from
+  happening at once **[gap]**.
 
-### Varför angriper någon?
+### Why does anyone attack?
 
-Skälen som står i texten:
+The reasons that stand in the text:
 
-- **Läget.** En skyddad skördarzon över en rik ådra (10.3, 5).
-- **Tullen.** En navstad har egen tullstation (4.5), och "makt över en tullsats" är det som ska hålla kvar ett
-  gille (2.4).
-- **Namnet.** En punkt på kartan, och chartern på den första staden på en ny planet (14.7).
-- **Bytet i fas 1.**
+- **The position.** A protected harvester zone over a rich vein (10.3, 5).
+- **The toll.** A hub town has its own customs station (4.5), and "power over a toll rate" is what is meant to keep
+  a guild (2.4).
+- **The name.** A point on the map, and the charter of the first town on a new planet (14.7).
+- **The loot in phase 1.**
 
-Vart och ett prövat:
+Each tested:
 
-- Läget: skördartaket är 2–3 per spelare (5), så zonen ger inte gillet fler skördare, bara bättre mark. Ådran
-  sinar (8.1), och staden går inte att flytta.
-- Tullen: gäller bara navstäder. Vem som får tullen i en spelarägd navstad står inte **[lucka]**.
-- Bytet: lasten i fas 1 går att ta utan förklaring, som "vanligt rån" (10.4). Det är inget skäl att lägga en
-  pant.
-- Alternativet: vildmarken "fortsätter i timmar" (4.5) och är fri att bygga på. A kan bygga en egen stad utan
-  pant och utan motståndare.
+- The position: the harvester cap is 2-3 per player (5), so the zone does not give the guild more harvesters, only
+  better land. The vein runs dry (8.1), and the town cannot be moved.
+- The toll: applies only to hub towns. Who gets the toll in a player-owned hub town is not written **[gap]**.
+- The loot: the cargo in phase 1 can be taken without a declaration, as "ordinary robbery" (10.4). That is no
+  reason to lay down a bond.
+- The alternative: the wilderness "goes on for hours" (4.5) and is free to build on. A can build a town of their own
+  without a bond and without an opponent.
 
-Kvar blir namnet och, för en navstad, tullen. Vad en stad utan navstadsstatus ger sin ägare i celler står
-ingenstans: ingen hyra, skatt, marknadsavgift eller laddavgift är nämnd för spelarstäder. Kalkylen "pant plus
-ammunition mot stadens avkastning" går därför inte att ställa upp.
+What remains is the name and, for a hub town, the toll. What a town without hub town status gives its owner in
+cells is written nowhere: no rent, tax, market fee or charging fee is mentioned for player towns. The calculation
+"bond plus ammunition against the town's yield" therefore cannot be set up.
 
-### Varför försvarar någon?
+### Why does anyone defend?
 
-- **Gillet F:** allt det byggt gemensamt står på spel. Det skälet är starkt och tydligt.
-- **Invånare utanför gillet:** inget. Deras lokaler och lager är deras egna oavsett vem som vinner (10.4). De
-  har snarare skäl att hålla sig undan och stå väl med båda.
-- **Meridian:** har lovat "säkerhetsgarantier" för chartern (13) men gör ingenting under belägringen enligt
-  texten, och har dessutom tagit emot förklaringen.
+- **Guild F:** everything it built together is at stake. That reason is strong and clear.
+- **Residents outside the guild:** nothing. Their premises and storage are their own whoever wins (10.4). They
+  rather have reason to stay out of it and stay on good terms with both.
+- **Meridian:** has promised "security guarantees" for the charter (13) but does nothing during the siege according
+  to the text, and has moreover received the declaration.
 
-### Svar
+### Answer
 
-**Nej, inte som texten står.** Försvararen har skäl. Angriparens skäl finns i ord men inte i gods: det enda
-som säkert går att räkna hem är lasten från fas 1, och den kräver ingen belägring. Förloppet i sig hänger
-ihop: blockad som blir ammunitionsbrist, och ammunitionsbrist som avgör tio minuter. Det som saknas är vad en
-stad är värd, vad panten är och hur ofta det hela kan upprepas.
+**No, not as the text stands.** The defender has reasons. The attacker's reasons exist in words but not in goods:
+the only thing that can safely be counted as earned is the cargo from phase 1, and that needs no siege. The course
+itself holds together: a blockade that becomes an ammunition shortage, and an ammunition shortage that decides ten
+minutes. What is missing is what a town is worth, what the bond is and how often the whole thing can be repeated.
 
-### Luckor och motsägelser
+### Gaps and contradictions
 
-1. **Stadsägarens intäkter står inte** (10.3, 10.4, 4.5). Megastadens lokaler betalar skatt till stadsdelen
-   (10.1). För spelarstäder nämns ingen hyra, skatt eller avgift, och det står inte vem som får tullen i en
-   navstad. Utan det har "erövra" ingen avkastning.
-2. **Fas 1 motsäger ingen närvaroplikt** (10.4 mot 3.6). Blockaden ska "dränera stadens reserver". Antingen
-   förbrukar staden reserver medan ägarna är borta, och då förlorar de något av frånvaro, eller så förbrukar
-   den ingenting, och då tömmer en blockad inget utan stoppar bara påfyllning.
-3. **Blockaden kommer inte åt strömmen** (10.4 mot 8.2, 10.3). 10.4 nämner celler först bland det som dräneras.
-   8.2 sprider energin i alla biomer så att ingen ska kunna strypa den, och staden har eget kraftverk.
-4. **Panten är obestämd** (10.4): storlek, vem som får den, om den återbetalas vid seger, och om flera gillen
-   kan förklara samtidigt.
-5. **Fönstret är obestämt** (10.4). "Regelbunden cykel" kan vara varje dygn eller varje månad. Ägaren väljer
-   tiden, och inget hindrar en tid mitt i natten för angriparen, trots ordet "prime time". Det står inte hur
-   långt varsel som gäller eller om fönstret får flyttas efter en förklaring.
-6. **Meridian garanterar staden och säljer rätten att belägra den** (13 mot 10.4). Vad "säkerhetsgarantier"
-   då betyder står inte.
-7. **Förklaringen gör rån lagligt, också mot tredje part** (10.4). Utan förklaring är blockaden "vanligt rån".
-   Med förklaring är den alltså något annat. En fristående åkare som levererar till staden rånas då utan att
-   rånaren får pris på huvudet, och det står inte om hen ersätts (se punkt 4).
-8. **Överfall på charterkonvojer och belägring går inte ihop** (10.2 mot 10.4). 10.2 säger att överfall på en
-   NPC-konvoj till en charterstad fryser "stadsrådets" tillgångar och gör "gillet" fredlöst, vilket bara har
-   mening om det är staden själv som överfaller. Vad som gäller en angripare som kapar samma konvoj under en
-   förklarad belägring står inte.
-9. **Återfödelsen gynnar försvararen starkt** (7.6, 4). Tre till fem minuter mot 13–18 per död, se tabellen.
-   Det kan vara avsett, men tillsammans med tio minuter i sträck gör det att utgången nästan helt avgörs av
-   ammunitionsläget efter fas 1. Om kliniken i den belägrade staden kan slås ut eller räknas som "säker" står
-   inte.
-10. **Inget skydd efter en erövring** (10.4). Den som förlorat kan förklara igen direkt, och ett stort gille
-    kan ta stad efter stad. Det enda som bromsar är panten, vars storlek inte står.
-11. **Gillets gemensamma egendom är inte avgränsad** (10.4). "Privata lokaler och lager" är kvar. Om gillets
-    lager, kassa och kraftverkets laddade celler följer med kontrollkärnan står inte. Medlemmarnas skördare i
-    zonen står kvar under den nya ägarens "regler" (3.3), och 3.4 låter dem tömmas och stängas av.
-12. **Frihetsbrev och fraktioner som angripare** (13, 10.4). En stad med frihetsbrev kan utsättas för Meridians
-    "militära säkerhetsexpeditioner". Det står inte om de förklaras hos Utmarksförbundet mot pant och går i
-    stadens fönster, eller är något annat.
-13. **Förlustregeln hålls till bokstaven men knappt till andan** (3.4). Staden förloras inte "över en natt",
-    men månader av bygge kan gå på tio minuter i ett fönster, och förloraren får inget med sig av det
-    gemensamma.
+1. **The town owner's income is not written** (10.3, 10.4, 4.5). The megacity's premises pay tax to the district
+   (10.1). For player towns no rent, tax or fee is mentioned, and it is not written who gets the toll in a hub
+   town. Without that, "conquer" has no yield.
+2. **Phase 1 contradicts no duty to be present** (10.4 against 3.6). The blockade is to "drain the town's
+   reserves". Either the town consumes reserves while the owners are away, and then they lose something by being
+   absent, or it consumes nothing, and then a blockade drains nothing and only stops refilling.
+3. **The blockade cannot reach the power** (10.4 against 8.2, 10.3). 10.4 names cells first among what is drained.
+   8.2 spreads energy over all biomes so that no one can strangle it, and the town has its own power plant.
+4. **The bond is undetermined** (10.4): its size, who gets it, whether it is returned on victory, and whether
+   several guilds can declare at once.
+5. **The window is undetermined** (10.4). "Regular cycle" can be every day or every month. The owner chooses the
+   time, and nothing prevents a time in the middle of the night for the attacker, despite the words "prime time". It
+   is not written how long a notice applies or whether the window can be moved after a declaration.
+6. **Meridian guarantees the town and sells the right to besiege it** (13 against 10.4). What "security guarantees"
+   then mean is not written.
+7. **The declaration makes robbery lawful, also against third parties** (10.4). Without a declaration the blockade
+   is "ordinary robbery". With one it is something else. An independent hauler delivering to the town is then robbed
+   without the robber getting a price on their head, and it is not written whether they are compensated (see point
+   4).
+8. **Assault on charter convoys and siege do not fit together** (10.2 against 10.4). 10.2 says that an assault on an
+   NPC convoy to a charter town freezes the "town council's" assets and makes "the guild" an outlaw, which only makes
+   sense if it is the town itself that assaults. What holds for an attacker who hijacks the same convoy during a
+   declared siege is not written.
+9. **Rebirth strongly favors the defender** (7.6, 4). Three to five minutes against 13-18 per death, see the table.
+   It may be intended, but together with ten minutes in a row it means the outcome is almost entirely decided by the
+   ammunition situation after phase 1. Whether the clinic in the besieged town can be knocked out or counts as
+   "safe" is not written.
+10. **No protection after a conquest** (10.4). The loser can declare again at once, and a large guild can take town
+    after town. The only brake is the bond, whose size is not written.
+11. **The guild's common property is not delimited** (10.4). "Private premises and storage" remain. Whether the
+    guild's storage, treasury and the power plant's charged cells go with the control core is not written. The
+    members' harvesters in the zone remain under the new owner's "rules" (3.3), and 3.4 lets them be emptied and
+    switched off.
+12. **Letters of freedom and factions as attackers** (13, 10.4). A town with a letter of freedom can be subjected to
+    Meridian's "military security expeditions". It is not written whether they are declared with the Outland League
+    against a bond and run in the town's window, or are something else.
+13. **The loss rule is kept to the letter but hardly to the spirit** (3.4). The town is not lost "overnight", but
+    months of building can go in ten minutes in a window, and the loser takes nothing of the common property with
+    them.
 
-### Förslag
+### Proposals
 
-- Skriv stadsägarens intäkter: en avgift på marknaden, hyra för tomter, laddavgift vid kraftverket, och för
-  navstäder en andel av tullen. Då har både angrepp och försvar en avkastning att räkna på.
-- Bestäm panten som en andel av stadens bokförda värde (8.3), och låt den gå till försvararen om hen håller.
-  Då har försvararen något att vinna, och angriparen betalar i förhållande till det hen vill ta.
-- Bestäm fönstret: ett per vecka, på en tid inom fasta kvällstimmar för världen, med minst några dygns varsel
-  och utan rätt att flytta det efter en förklaring.
-- Skriv om fas 1 så att den stämmer med 3.6: blockaden stoppar påfyllning, och det som förbrukas är det
-  försvararna själva använder och det som går åt till löpande kostnader som vakternas lön. Stryk celler ur
-  listan över det som dräneras, eller säg att det gäller städer utan egen isotopkälla.
-- Ge den förlorande ägaren något med sig: gillets lager och kassa räknas som privata, och kontrollkärnan byter
-  ägare mot en lösen i stil med konkursauktionen i 8.3.
-- Lägg en frist efter en avgjord belägring, till exempel en årstid, innan samma stad kan förklaras igen.
-- Säg vad Meridians säkerhetsgaranti är: till exempel att Meridian bara tar emot en förklaring mot en
-  charterstad från ett gille som självt har charter, och att panten då är högre.
-- Ge invånare utanför gillet ett skäl att välja sida: avgifter och regler som den nya ägaren får ändra först
-  efter en tid, eller en röst som väger in i vem som får chartern.
-- Säg att en förklarad belägring bara gör angrepp på stadens och gillets egna transporter lagliga. Överfall på
-  fristående åkare är rån som vanligt.
+- Write the town owner's income: a fee on the market, rent for plots, a charging fee at the power plant, and for hub
+  towns a share of the toll. Then both attack and defense have a yield to count on.
+- Set the bond as a share of the town's booked value (8.3), and let it go to the defender if they hold. Then the
+  defender has something to win, and the attacker pays in proportion to what they want to take.
+- Set the window: one per week, at a time within fixed evening hours for the world, with at least a few days'
+  notice and no right to move it after a declaration.
+- Rewrite phase 1 so that it agrees with 3.6: the blockade stops refilling, and what is consumed is what the
+  defenders themselves use and what goes to running costs such as the guards' wages. Strike cells from the list of
+  what is drained, or say that it applies to towns without their own isotope source.
+- Give the losing owner something to take with them: the guild's storage and treasury count as private, and the
+  control core changes owner against a redemption price in the style of the bankruptcy auction in 8.3.
+- Add a grace period after a settled siege, for example one season, before the same town can be declared again.
+- Say what Meridian's security guarantee is: for example that Meridian only accepts a declaration against a charter
+  town from a guild that itself has a charter, and that the bond is then higher.
+- Give residents outside the guild a reason to choose a side: fees and rules that the new owner may change only
+  after a time, or a vote that weighs in on who gets the charter.
+- Say that a declared siege makes lawful only attacks on the town's and the guild's own transports. Assault on
+  independent haulers is robbery as usual.

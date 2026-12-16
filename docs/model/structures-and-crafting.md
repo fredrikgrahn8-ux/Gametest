@@ -1,134 +1,141 @@
-# Strukturer och hantverk på papper
+# Structures and crafting on paper
 
-Prövning av avsnitt 10.3 och 7.7 i [spelkonceptet](../spelkoncept.md). Modellen är
-[strukturmodell.py](strukturmodell.py), utdata [utdata-struktur.txt](utdata-struktur.txt). Den läser sina
-grundtal ur [ekonomimodellen](ekonomi-och-skala.md). Alla tal är antaganden; prövningen söker fel i reglernas
-form, inte balansvärden.
+Paper test of sections 10.3 and 7.7 in [the game concept](../game-concept.md). The model is
+[structure_model.py](structure_model.py), the output [output-structure.txt](output-structure.txt). It reads its
+base numbers from [the economy model](economy-and-scale.md). All numbers are assumptions; the test looks for
+faults in the form of the rules, not for balance values.
 
-## Svaren
+## The answers
 
-| Fråga | Svar |
+| Question | Answer |
 |---|---|
-| Räcker tio tomträtter till en by på fem hushåll? | Ja, med marginal |
-| Kostar elnät en bråkdel av kassetter? | Ja, omkring en hundradel. Det är för lite. |
-| Står kassetternas gräns för malmen kvar på ett elnät? | Bara så länge ingen anställd tömmer silon |
-| Håller verktygsslitaget massproduktionen i schack? | Nej. Det är ett påslag på några procent. |
-| Dör en mall när ådran sinar? | Inte med de här talen |
+| Are ten plot rights enough for a village of five households? | Yes, with a margin |
+| Does a power grid cost a fraction of cassettes? | Yes, about a hundredth. That is too little. |
+| Does the cassettes' limit on ore remain on a power grid? | Only as long as no employee empties the silo |
+| Does tool wear keep mass production in check? | No. It is a surcharge of a few percent. |
+| Does a template die when the vein runs dry? | Not with these numbers |
 
-## Fynd 1. Tio tomträtter räcker
+## Finding 1. Ten plot rights are enough
 
-| Hushåll | Strukturer | Tomträtter | Ström per dygn |
+| Household | Structures | Plot rights | Power per day |
 |---|---|---|---|
-| Prospektör | Bostad, tre skördare, depå | 5 | 65 |
-| Bonde | Bostad, sex odlingar, vattenverk | 8 | 40 |
-| Hantverkare | Bostad, verkstad, två fabriker, butik | 10 | 495 |
-| Handlare | Bostad, två butiker, två lager, cantina | 6 | 17 |
-| Stridsfolk | Bostad, depå | 2 | 5 |
-| Ensam med hela kedjan | Bostad, tre skördare, odling, verkstad, fabrik | 10 | 317 |
+| Prospector | Dwelling, three harvesters, depot | 5 | 65 |
+| Farmer | Dwelling, six crop fields, waterworks | 8 | 40 |
+| Craftsperson | Dwelling, workshop, two factories, shop | 10 | 495 |
+| Trader | Dwelling, two shops, two warehouses, cantina | 6 | 17 |
+| Fighters | Dwelling, depot | 2 | 5 |
+| Alone with the whole chain | Dwelling, three harvesters, crop field, workshop, factory | 10 | 317 |
 
-- En by med ett hushåll av varje slag använder 37 av 50 tomträtter, med kraftverk, klinik och terminal räknade.
-  En stad med fem av varje använder 188 av 250.
-- Hantverkaren är den enda som slår i taket. Två fabrikslinjer och en butik är vad en person kan ha.
-- En ensam spelare kan ha hela kedjan en gång. Det går, men i liten skala.
-- **Konceptet säger inte vem som bär tomträtterna för det gemensamma** (kraftverk, klinik, terminal, mur). Här är
-  de räknade mot invånarnas, och det ryms.
+- A village with one household of each kind uses 37 of 50 plot rights, with the power plant, clinic and terminal
+  counted. A town with five of each uses 188 of 250.
+- The craftsperson is the only one who hits the ceiling. Two factory lines and a shop is what one person can have.
+- A lone player can have the whole chain once. It works, but on a small scale.
+- **The concept does not say who carries the plot rights for what is shared** (power plant, clinic, terminal,
+  wall). Here they are counted against the residents', and it fits.
 
-## Fynd 2. Ett hushåll är ett konto
+## Finding 2. A household is an account
 
-Fem hushåll är fem konton. En person med fem konton har femtio tomträtter och är en by ensam, med elnät,
-terminal och klinik. Tröskeln på fem hushåll mäter då inte att fem personer valt att bo ihop.
+Five households are five accounts. A person with five accounts has fifty plot rights and is a village alone, with
+a power grid, terminal and clinic. The threshold of five households then does not measure that five people chose
+to live together.
 
-## Fynd 3. Elnätet är nästan gratis, och då flyttar all tillverkning till byn
+## Finding 3. The power grid is almost free, and then all manufacturing moves to the village
 
-Byns kraftverk går på låggradigt bränsle ur egna skördare. En bränsleskördare ger 40 celler netto om dygnet och
-kostar 0,03 delar i slitage, alltså under en hundradels cell per cell. En kassett kostar en cell per cell.
+The village's power plant runs on low-grade fuel from its own harvesters. A fuel harvester yields 40 cells net per
+day and costs 0.03 parts in wear, that is, under a hundredth of a cell per cell. A cassette costs one cell per
+cell.
 
-| | På kassetter | På byns elnät |
+| | On cassettes | On the village's power grid |
 |---|---|---|
-| Ström till byn, fabrikerna i gång en tredjedel av tiden | 2 300 celler i veckan | Åtta bränsleskördare |
-| Kostnad för att göra en del (kraft, malm, verktyg) | 15,4 celler | 5,3 celler |
+| Power for the village, factories running a third of the time | 2,300 cells a week | Eight fuel harvesters |
+| Cost to make a part (power, ore, tools) | 15.4 cells | 5.3 cells |
 
-- En fabrik på elnät gör samma vara till en tredjedel av kostnaden. Verkstaden på fri mark och fabriken i
-  megastadens industridistrikt kan inte konkurrera om de betalar fullt pris för strömmen.
-- Cellen är också valutan. En by med bränsleskördare gör sina egna pengar till nästan ingen kostnad. Ekonomimodellen
-  räknar redan med spelarkraft (osigillerade celler), men där var den begränsad av antalet platser för låggradigt
-  bränsle, inte av en bys behov.
-- **Fabrikerna är byns stora last.** Två linjer som går dygnet runt drar 480 av byns 647 celler om dygnet. Då behövs
-  sexton bränsleskördare, och byns fem hushåll har plats för tolv utöver malmskördarna. Skördartaket blir alltså
-  gränsen för hur mycket en by kan tillverka. Det är en gräns ingen har valt.
+- A factory on a power grid makes the same goods for a third of the cost. The workshop on free land and the
+  factory in the megacity's industrial district cannot compete if they pay full price for power.
+- The cell is also the currency. A village with fuel harvesters makes its own money at almost no cost. The economy
+  model already counts on player power (unsealed cells), but there it was limited by the number of sites for
+  low-grade fuel, not by a village's need.
+- **The factories are the village's big load.** Two lines running around the clock draw 480 of the village's 647
+  cells a day. Then sixteen fuel harvesters are needed, and the village's five households have room for twelve
+  beyond the ore harvesters. The harvester ceiling thus becomes the limit on how much a village can manufacture.
+  It is a limit nobody has chosen.
 
-## Fynd 4. En anställd som tömmer silon tar bort kassetternas gräns
+## Finding 4. An employee who empties the silo removes the cassettes' limit
 
-Kassetterna bestämdes för att utvinningen skulle följa hur ofta skördaren får besök (ekonomi och skala, fynd 11).
+The cassettes were set so that extraction would follow how often the harvester is visited (economy and scale,
+finding 11).
 
-| Ägaren besöker var | Drifttid på kassetter | På elnät, silon som gräns | På elnät med anställd NPC |
+| The owner visits every | Uptime on cassettes | On a power grid, silo as the limit | On a power grid with an employed NPC |
 |---|---|---|---|
-| 1,5 dygn | 100 % | 100 % | 100 % |
-| 3 dygn | 50 % | 50 % | 100 % |
-| 7 dygn | 21 % | 21 % | 100 % |
-| 14 dygn | 11 % | 11 % | 100 % |
+| 1.5 days | 100% | 100% | 100% |
+| 3 days | 50% | 50% | 100% |
+| 7 days | 21% | 21% | 100% |
+| 14 days | 11% | 11% | 100% |
 
-- På elnät tar silon över kassettens roll, och gränsen står kvar om silon rymmer lika många dygn som kassetterna
-  räcker.
-- Avsnitt 10.3 låter NPC-invånare anställas för att tömma utlastning och sköta rundan. Då går skördaren jämt. Med
-  alla spelarskördare i jämn drift blir malmkapaciteten 16 gånger behovet vid 500 samtidiga och 33 gånger vid 5 000.
-- Samma sak gäller fabriken: med en anställd som fyller på och tömmer är bara kraft och material gräns.
+- On a power grid the silo takes over the cassette's role, and the limit remains if the silo holds as many days
+  as the cassettes last.
+- Section 10.3 lets NPC residents be employed to empty the outbound store and run the round. Then the harvester
+  runs evenly. With all player harvesters in even operation, ore capacity becomes 16 times the need at 500
+  concurrent players and 33 times at 5,000.
+- The same holds for the factory: with an employee who refills and empties it, only power and materials are the
+  limit.
 
-## Fynd 5. Verktygsslitaget är ett påslag, inte en broms
+## Finding 5. Tool wear is a surcharge, not a brake
 
-En linje gör 24 delar om dygnet och drar sex skördares malm.
+A line makes 24 parts a day and draws the ore of six harvesters.
 
-| Samtidiga | Behov, delar per dygn | Linjer som behövs | Linjer som kan finnas (5 % hantverkare, två var) | Överkapacitet |
+| Concurrent | Need, parts per day | Lines needed | Lines that can exist (5% craftspeople, two each) | Overcapacity |
 |---|---|---|---|---|
-| 50 | 115 | 5 | 30 | 6 gånger |
-| 500 | 199 | 8 | 300 | 36 gånger |
-| 5 000 | 1 364 | 57 | 3 000 | 53 gånger |
+| 50 | 115 | 5 | 30 | 6 times |
+| 500 | 199 | 8 | 300 | 36 times |
+| 5,000 | 1,364 | 57 | 3,000 | 53 times |
 
-- Om en verktygssats kostar tre delar och räcker hundra exemplar är påslaget 3 %. Vid tjugo exemplar är det 15 %.
-  Ingen av dem håller tillbaka en linje.
-- Det som begränsar är efterfrågan. Det kan finnas tiotals gånger fler linjer än världen behöver, så de flesta står
-  stilla och priset på vardagsvaror faller mot kostnaden. Det liknar förebilden, där tillverkare tävlar om kvalitet
-  och läge, och det stämmer med billig vardag.
-- Behovet i modellen är bara ersättning av slitage. Nybyggen, ammunition och inredning är inte räknade, så
-  överkapaciteten är överskattad, men knappast med en faktor trettio.
+- If a tool set costs three parts and lasts a hundred uses, the surcharge is 3%. At twenty uses it is 15%.
+  Neither holds a line back.
+- What limits is demand. There can be tens of times more lines than the world needs, so most stand idle and the
+  price of everyday goods falls toward cost. It resembles the model it follows, where makers compete on quality
+  and location, and it fits cheap everyday goods.
+- The need in the model is only replacement of wear. New builds, ammunition and furnishings are not counted, so
+  the overcapacity is overestimated, but hardly by a factor of thirty.
 
-## Fynd 6. Med de här talen dör ingen mall
+## Finding 6. With these numbers no template dies
 
-En ådra på 2 000 ton där 30 % håller ett smalt band räcker till 30 000 föremål om vart och ett tar 20 kg fint
-material. "Ingen mall är för evigt" gäller bara om det fina materialet är sällsynt på riktigt: små fickor på tiotals
-ton, eller en egenskap som varierar inom ådran så att bara en liten del håller bandet.
+A vein of 2,000 tons where 30% holds a narrow band is enough for 30,000 items if each takes 20 kg of fine
+material. "No template is forever" holds only if the fine material is truly rare: small pockets of tens of tons,
+or a property that varies within the vein so that only a small part holds the band.
 
-## Vad som behöver bestämmas
+## What needs deciding
 
-1. Vad ett hushåll är, så att fem konton hos en person inte är en by.
-2. Vad strömmen ur ett elnät ska kosta mot kassetter. En hundradel gör byn till enda platsen att tillverka på.
-3. Om bränsleskördare räknas mot skördartaket, eller om kraftverket har en egen källa.
-4. Om anställda NPC:er får tömma skördare och fylla fabriker, och vad det i så fall kostar.
-5. Om verktygsslitaget ska vara en broms eller bara en marknad.
-6. Hur sällsynt det fina materialet är.
+1. What a household is, so that five accounts held by one person are not a village.
+2. What power from a power grid should cost against cassettes. A hundredth makes the village the only place to
+   manufacture.
+3. Whether fuel harvesters count against the harvester ceiling, or whether the power plant has a source of its own.
+4. Whether employed NPCs may empty harvesters and fill factories, and what that costs in that case.
+5. Whether tool wear should be a brake or just a market.
+6. How rare the fine material is.
 
-## Beslut
+## Decisions
 
-| Fråga | Beslut |
+| Question | Decision |
 |---|---|
-| Hushåll | En bostad räknas som hushåll så länge ägaren varit i den under den senaste månaden |
-| Elnätets pris | Kraftverket drar bränsle och delar. Nätström ska kosta omkring en tredjedel av kassetter. |
-| Kraftverkets källa | Planetens egen: geotermi, vind, tidvatten, sol eller bränsle. Skördartaket rörs inte. |
-| Anställda | Fyller på och tömmer fabrik, butik och gård. Skördarens silo töms bara av spelare eller åkare på kontrakt. |
-| Verktygsslitage | En marknad, ingen broms. Efterfrågan begränsar. |
-| Fint material | Ådran varierar inuti. En ficka på några tiotal ton håller toppvärden. |
-| Det gemensamma | Står på platsens egna tomträtter, fler ju fler hushåll |
+| Household | A dwelling counts as a household as long as its owner has been in it during the last month |
+| Power grid price | The power plant draws fuel and parts. Grid power should cost about a third of cassettes. |
+| Power plant source | The planet's own: geothermal, wind, tide, solar or fuel. The harvester ceiling is not touched. |
+| Employees | Refill and empty factory, shop and farm. The harvester's silo is emptied only by players or haulers on contract. |
+| Tool wear | A market, not a brake. Demand limits. |
+| Fine material | The vein varies inside. A pocket of a few tens of tons holds the peak values. |
+| The shared | Stands on the site's own plot rights, more the more households |
 
-Besluten är införda i konceptet (avsnitt 10.3 och 7.7) och inte prövade en gång till.
+The decisions are entered in the concept (sections 10.3 and 7.7) and not tested a second time.
 
-## Antaganden
+## Assumptions
 
-- Ström per struktur, tomträtter per struktur och hushållens uppsättningar är satta för prövningen.
-- En linje gör 24 delar om dygnet. En del är ekonomimodellens enhet: 5 ton malm och 10 celler.
-- Malm kostar en cell per ton i kostnadsjämförelsen.
-- Fem procent av kontona är hantverkare med två linjer var.
+- Power per structure, plot rights per structure and the households' sets are set for the test.
+- A line makes 24 parts a day. A part is the economy model's unit: 5 tons of ore and 10 cells.
+- Ore costs one cell per ton in the cost comparison.
+- Five percent of the accounts are craftspeople with two lines each.
 
-## Begränsningar
+## Limitations
 
-Gården, beställningar, legotillverkning, isärtagning och garanti är inte prövade. Modellen räknar inte priser, bara
-kapacitet och kostnad. Spelarstädernas inkomster är prövade för sig ([städer](../provning/stader.md)).
+The farm, orders, contract manufacturing, dismantling and warranty are not tested. The model does not count
+prices, only capacity and cost. The incomes of the player towns are tested separately ([towns](../paper-tests/towns.md)).

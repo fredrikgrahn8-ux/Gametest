@@ -1,406 +1,414 @@
-# Ekonomi- och skalmodellen: vad den visar
+# The economy and scale model: what it shows
 
-Prövning på papper av fem av antagandena i [spelkonceptet](../spelkoncept.md), avsnitt 15: ekonomin (2),
-spelarantalet (3), världens storlek (8), handeln mellan världar (11) och småfraktionernas tryck (12).
+Paper test of five of the assumptions in [the game concept](../game-concept.md), section 15: the economy (2), the
+player count (3), the size of the world (8), trade between worlds (11) and the pressure of the minor factions (12).
 
-- Modellen: [`ekonomimodell.py`](ekonomimodell.py). Körs med `python3 docs/modell/ekonomimodell.py`.
-- Utdata från körningen som den här texten bygger på: [`utdata.txt`](utdata.txt).
+- The model: [`economy_model.py`](economy_model.py). Run with `python3 docs/model/economy_model.py`.
+- Output of the run this text is based on: [`output.txt`](output.txt).
 
-## Vad modellen är och inte är
+## What the model is and is not
 
-**Alla tal i modellen är mina antaganden, inte mätningar.** Det finns inget spel att mäta på. Modellen kan därför
-inte säga vad en skördare ska ge eller vad en cell ska vara värd. Det den kan göra är att hitta strukturella
-fel: dödlägen, tillväxt som skenar och storheter som inte följer med när spelarantalet ändras. En slutsats
-räknas som strukturell när den står kvar även om ett antagande halveras eller fördubblas, och jag säger för
-varje fynd om den gör det.
+**All numbers in the model are my assumptions, not measurements.** There is no game to measure on. The model
+therefore cannot say what a harvester should yield or what a cell should be worth. What it can do is find
+structural faults: deadlocks, growth that runs away and quantities that do not follow when the player count
+changes. A conclusion counts as structural when it still stands if an assumption is halved or doubled, and for
+each finding I say whether it does.
 
-Modellen är sju fristående delar (A–G), inte en sammanhängande simulering. *N* betyder samtidiga spelare vid
-topp. Per samtidig spelare räknar jag med sex aktiva konton och nio spelade timmar per dygn.
+The model is seven separate parts (A-G), not one coherent simulation. *N* means concurrent players at peak. Per
+concurrent player I count six active accounts and nine hours played per day.
 
-## Svar i korthet
+## Answers in brief
 
-| Punkt | Fråga | Svar |
+| Item | Question | Answer |
 |---|---|---|
-| 2 | Finns ett läge ekonomin inte kommer ur? | **Ja, ett.** Megastaden fastnar efter en blockad om dess egna fasta kostnader beror på handeln. Två regler tar bort det (fynd 4). Dessutom finns en inbyggd malmflod (fynd 2). |
-| 3 | Fungerar det vid noll spelare och vid tusentals? | **Vid noll till ungefär tusen: ja.** Över ungefär tusen tar megastadens fasta resurser slut en efter en, och världen blir en annan sorts ekonomi (fynd 1 och 3). |
-| 8 | Är världen lagom stor? | **För 50–1 500 samtidiga: ja.** För 5 000 i en värld: nej, inte med en megastad och tre navstäder på en kvarts avstånd (fynd 3). |
-| 11 | Hänger flera världar ihop utan att en töms? | **Ja**, om lastrummet är stort nog och varje värld har något den är bäst på (fynd 7). |
-| 12 | Växer hoten ur ekonomin utan att ta över? | **De tar inte över.** Risken är den motsatta: de försvinner. Fredlösa utrotas om jakten är för effektiv, och ett hot med hjärta överlever inte en månad över några hundra spelare (fynd 5 och 6). |
+| 2 | Is there a state the economy cannot get out of? | **Yes, one.** The megacity gets stuck after a blockade if its own fixed costs depend on trade. Two rules remove it (finding 4). There is also a built-in flood of ore (finding 2). |
+| 3 | Does it work at zero players and at thousands? | **From zero to about a thousand: yes.** Above about a thousand the megacity's fixed resources run out one by one, and the world becomes a different kind of economy (findings 1 and 3). |
+| 8 | Is the world the right size? | **For 50-1,500 concurrent: yes.** For 5,000 in one world: no, not with a megacity and three hub towns a quarter of an hour apart (finding 3). |
+| 11 | Do several worlds hold together without one being drained? | **Yes**, if the cargo hold is big enough and each world has something it is best at (finding 7). |
+| 12 | Do the threats grow out of the economy without taking over? | **They do not take over.** The risk is the opposite: they disappear. Outlaws are wiped out if the hunt is too effective, and a threat with a heart does not survive a month above a few hundred players (findings 5 and 6). |
 
-Det viktigaste enskilda resultatet: **"ska fungera vid alla spelarantal" håller inte inom en och samma värld.**
-Det håller om svaret på fler spelare är fler planeter, vilket konceptet redan har.
+The most important single result: **"should work at every player count" does not hold within one world.** It
+holds if the answer to more players is more planets, which the concept already has.
 
 ---
 
-## Fynd 1: Megastadens energi räcker till ungefär tusen spelare
+## Finding 1: The megacity's energy lasts for about a thousand players
 
-Världens energibehov växer i takt med spelarna. Megastadens egna källor (grundlast och högrena isotoper ur
-bergen) är fasta. Någonstans tar de slut.
+The world's energy need grows with the players. The megacity's own sources (base load and high-purity isotopes
+from the mountains) are fixed. Somewhere they run out.
 
-| Samtidiga spelare | 0 | 50 | 500 | 1 500 | 5 000 |
+| Concurrent players | 0 | 50 | 500 | 1,500 | 5,000 |
 |---|---|---|---|---|---|
-| Energibehov (celler/dygn) | 39 000 | 45 000 | 97 000 | 233 000 | 834 000 |
-| Varav megastadens grunddrift | 76 % | 67 % | 31 % | 13 % | 4 % |
-| Täcks av Meridian (sigillerat) | 100 % | 100 % | 100 % | 73 % | 20 % |
-| Täcks av spelarkraftverk (osigillerat) | 0 % | 0 % | 0 % | 27 % | 80 % |
-| Skördare på låggradigt bränsle | 0 | 0 | 0 | 1 050 | 11 100 |
+| Energy need (cells/day) | 39,000 | 45,000 | 97,000 | 233,000 | 834,000 |
+| Of which the megacity's base operation | 76% | 67% | 31% | 13% | 4% |
+| Covered by Meridian (sealed) | 100% | 100% | 100% | 73% | 20% |
+| Covered by player power plants (unsealed) | 0% | 0% | 0% | 27% | 80% |
+| Harvesters on low-grade fuel | 0 | 0 | 0 | 1,050 | 11,100 |
 
-**Brytpunkten ligger vid 1 130 samtidiga spelare** med mina tal. När ett antagande i taget halveras eller
-fördubblas hamnar den mellan 480 och 2 200. Att det finns en brytpunkt är alltså strukturellt. Var den ligger
-är en inställning.
+**The breaking point is at 1,130 concurrent players** with my numbers. When one assumption at a time is halved or
+doubled it lands between 480 and 2,200. That there is a breaking point is thus structural. Where it lies is a
+setting.
 
-Vad det betyder:
+What it means:
 
-- **Under brytpunkten är Meridians monopol verkligt.** All energi är sigillerad, och spelarkraftverk fyller
-  ingen ekonomisk funktion annat än att slippa avgift.
-- **Över brytpunkten bär den osigillerade energin världen.** Vid 5 000 spelare kommer fyra femtedelar från
-  spelarkraftverk, och megastadens egen drift är fyra procent av allt. Megastaden har blivit en liten kund.
-- Det är en egenskap man kan vilja ha: *glesa världar är Meridians, trånga världar är fribyggarnas.* Men det
-  ska vara ett val, inte något som händer.
+- **Below the breaking point Meridian's monopoly is real.** All energy is sealed, and player power plants serve no
+  economic function other than avoiding a fee.
+- **Above the breaking point the unsealed energy carries the world.** At 5,000 players four fifths come from player
+  power plants, and the megacity's own operation is four percent of everything. The megacity has become a small
+  customer.
+- It is a property one may want: *sparse worlds are Meridian's, crowded worlds are the free builders'.* But it
+  should be a choice, not something that happens.
 
-**Ditt beslut om sigillet visar sig vara det som låter ekonomin växa över brytpunkten.** Utan osigillerad
-energi hade världen blivit energifattig vid drygt tusen spelare.
+**Your decision on the seal turns out to be what lets the economy grow past the breaking point.** Without unsealed
+energy the world would have become short of energy at just over a thousand players.
 
-## Fynd 2: Skördarna ger mycket mer malm än världen kan göra av med
+## Finding 2: The harvesters yield much more ore than the world can use
 
-| Samtidiga spelare | 0 | 50 | 500 | 1 500 | 5 000 |
+| Concurrent players | 0 | 50 | 500 | 1,500 | 5,000 |
 |---|---|---|---|---|---|
-| Malmbehov, alla avlopp (ton/dygn) | 3 200 | 3 400 | 4 600 | 7 500 | 18 500 |
-| Kapacitet (skördare som inte går på energi) | 11 600 | 15 700 | 52 500 | 113 900 | 207 600 |
-| Kapacitet / behov | 3,6× | 4,6× | 11× | 15× | 11× |
+| Ore need, all sinks (tons/day) | 3,200 | 3,400 | 4,600 | 7,500 | 18,500 |
+| Capacity (harvesters not on energy) | 11,600 | 15,700 | 52,500 | 113,900 | 207,600 |
+| Capacity / need | 3.6× | 4.6× | 11× | 15× | 11× |
 
-Överskottet står kvar mellan 6× och 23× vid 500 spelare när antagandena halveras och fördubblas. Orsaken går
-inte att ställa in bort: **skördare arbetar dygnet runt, slitage uppstår bara när någon spelar.** Med
-konceptets tak går det 11 skördartimmar på varje spelad timme, oavsett spelarantal. Varje spelad timme måste
-alltså förbruka vad elva skördartimmar ger, annars blir det över.
+The surplus stays between 6× and 23× at 500 players when the assumptions are halved and doubled. The cause cannot
+be tuned away: **harvesters work around the clock, wear arises only when someone plays.** With the concept's
+ceiling there are 11 harvester hours for every hour played, whatever the player count. Every hour played must
+therefore consume what eleven harvester hours yield, or there is a surplus.
 
-Vad det betyder:
+What it means:
 
-- **Bulkmalm blir nästan värdelös.** Priset faller mot vad det kostar att bryta och köra den. Konceptets
-  mening om att bulk är "ryggraden i fraktjobben" och ger nybörjaren en inkomst håller inte som det står.
-- **NPC-prospektörerna blir arbetslösa.** Vid noll spelare behövs 30 % av deras skördare. Redan vid 50 spelare
-  behövs ingen, om spelare alltid går först. En NPC utan inkomst hamnar i fraktionens tjänstekontrakt, och
-  kostnaden hamnar hos fraktionen.
+- **Bulk ore becomes almost worthless.** The price falls toward what it costs to mine and haul it. The concept's
+  sentence that bulk is "the backbone of the freight jobs" and gives the beginner an income does not hold as
+  written.
+- **The NPC prospectors become unemployed.** At zero players 30% of their harvesters are needed. Already at 50
+  players none are needed, if players always go first. An NPC without income ends up in the faction's service
+  contracts, and the cost ends up with the faction.
 
-Vad modellen inte fångar: den räknar malm som en enda vara. Konceptets sex materialegenskaper gör att bara en
-liten del av fyndigheterna duger till en given sak, och den delen är knapp. Det mildrar problemet för
-hantverket men inte för bulken.
+What the model does not capture: it counts ore as a single good. The concept's six material properties mean that
+only a small part of the deposits is good enough for a given thing, and that part is scarce. That eases the
+problem for crafting but not for bulk.
 
-## Fynd 3: Geografin bär 50 till ungefär 1 500 spelare
+## Finding 3: The geography carries 50 to about 1,500 players
 
-Tolv och en halv minut i 70 km/h är 14,6 km. Tre ekrar och en ring mellan navstäderna är 120 km huvudled.
+Twelve and a half minutes at 70 km/h is 14.6 km. Three spokes and a ring between the hub towns is 120 km of main
+road.
 
-| Samtidiga spelare | 0 | 50 | 500 | 1 500 | 5 000 |
+| Concurrent players | 0 | 50 | 500 | 1,500 | 5,000 |
 |---|---|---|---|---|---|
-| Möte på huvudled var | 61 s | 53 s | 25 s | 11 s | 4 s |
-| Fordon per km huvudled | 0,8 | 1,0 | 2,1 | 4,6 | 13,4 |
-| Närmaste spelare i vildmarken, radie 25 km | – | 5,0 km | 1,6 km | 0,9 km | 0,5 km |
-| Skördare per km², radie 25 km | 0,3 | 0,4 | 1,4 | 3,5 | 11 |
-| Närmaste spelare, radie 80 km | – | 16 km | 5,0 km | 2,9 km | 1,6 km |
-| Skördare per km², radie 80 km | 0,03 | 0,04 | 0,13 | 0,34 | 1,1 |
+| Encounter on the main road every | 61 s | 53 s | 25 s | 11 s | 4 s |
+| Vehicles per km of main road | 0.8 | 1.0 | 2.1 | 4.6 | 13.4 |
+| Nearest player in the wilderness, radius 25 km | - | 5.0 km | 1.6 km | 0.9 km | 0.5 km |
+| Harvesters per km², radius 25 km | 0.3 | 0.4 | 1.4 | 3.5 | 11 |
+| Nearest player, radius 80 km | - | 16 km | 5.0 km | 2.9 km | 1.6 km |
+| Harvesters per km², radius 80 km | 0.03 | 0.04 | 0.13 | 0.34 | 1.1 |
 
-- **I den tomma änden fungerar det.** Hundra NPC-åkare på lederna ger ett möte i minuten även utan spelare.
-  Pulsådrorna lever.
-- **Vid 500 är det tätt men rimligt**: ett fordon var tjugofemte sekund på huvudleden, en annan spelare inom
-  en och en halv kilometer i vildmarken.
-- **Vid 5 000 är huvudlederna en kö** (13 fordon per kilometer) och vildmarken en skog av skördare (11 per
-  km², en var trehundrade meter). Den stillsamma vildmarken finns inte kvar.
-- **En djupare vildmark löser hälften.** Med 80 km radie, drygt en timme från megastaden till kanten, är
-  vildmarken vid 5 000 spelare lika gles som den är vid 500 med 25 km. Men huvudlederna är lika långa och lika
-  fulla, och det behövs 11 000 platser för låggradigt bränsle där en liten värld har 1 000.
+- **At the empty end it works.** A hundred NPC haulers on the roads give an encounter a minute even with no
+  players. The arteries live.
+- **At 500 it is dense but reasonable**: a vehicle every twenty-five seconds on the main road, another player
+  within a kilometer and a half in the wilderness.
+- **At 5,000 the main roads are a queue** (13 vehicles per kilometer) and the wilderness a forest of harvesters
+  (11 per km², one every three hundred meters). The quiet wilderness is gone.
+- **A deeper wilderness solves half.** With a radius of 80 km, a good hour from the megacity to the edge, the
+  wilderness at 5,000 players is as sparse as it is at 500 with 25 km. But the main roads are just as long and just
+  as full, and 11,000 sites for low-grade fuel are needed where a small world has 1,000.
 
-**Tre saker tar slut vid ungefär samma spelarantal**: megastadens energi (1 130), en fast patrullbudget (runt
-1 000, fynd 5) och huvudledernas utrymme. Att de sammanfaller är delvis mina tal. Mönstret är strukturellt:
-allt som megastaden tillhandahåller i en fast mängd ger en gräns när spelarna blir fler.
+**Three things run out at about the same player count**: the megacity's energy (1,130), a fixed patrol budget
+(around 1,000, finding 5) and the space of the main roads. That they coincide is partly my numbers. The pattern is
+structural: everything the megacity provides in a fixed amount gives a limit when the players grow in number.
 
-## Fynd 4: Megastaden har ett dödläge, och två regler tar bort det
+## Finding 4: The megacity has a deadlock, and two rules remove it
 
-Jag lät en blockad halvera leveranserna i trettio dagar och tömma megastadens kassa, och såg om handeln kom
-tillbaka.
+I let a blockade halve the deliveries for thirty days and empty the megacity's treasury, and saw whether trade came
+back.
 
-| Fall | Handel efter 100 dagar | Återhämtad |
+| Case | Trade after 100 days | Recovered |
 |---|---|---|
-| a) Alla intäkter beror på handeln | 0 % | aldrig |
-| b) Som a, plus maktskifte med nytt kapital | 120 % | 9 dagar efter blockaden |
-| c) Grundlast som täcker två tredjedelar av de fasta kostnaderna | 0 % | aldrig |
-| d) Som c, plus maktskifte | 120 % | 9 dagar |
-| e) Grundlast som täcker hela de fasta kostnaderna | 120 % | 4 dagar |
+| a) All income depends on trade | 0% | never |
+| b) As a, plus change of power with new capital | 120% | 9 days after the blockade |
+| c) Base load covering two thirds of the fixed costs | 0% | never |
+| d) As c, plus change of power | 120% | 9 days |
+| e) Base load covering the whole fixed costs | 120% | 4 days |
 
-Spiralen ser ut så här: tom kassa, staden kan inte bjuda ett pris som bär leverantörernas kostnad, ingen
-levererar, inga intäkter, kassan förblir tom. Simuleringen visar egentligen bara en olikhet:
+The spiral looks like this: empty treasury, the city cannot offer a price that covers the suppliers' costs, nobody
+delivers, no income, the treasury stays empty. The simulation really shows only an inequality:
 
-> **Megastaden kommer tillbaka av egen kraft om och bara om dess intäkter som inte beror på handeln täcker dess
-> fasta kostnader.**
+> **The megacity comes back by its own strength if and only if its income that does not depend on trade covers its
+> fixed costs.**
 
-Två tredjedelar räcker inte (fall c). Maktskiftet i konceptet fungerar (fall b och d), men bara om någon har
-kapital att skjuta till och staden går med vinst i normalläget. Vid noll spelare finns ingen sådan köpare
-utom de andra fraktionerna.
+Two thirds is not enough (case c). The change of power in the concept works (cases b and d), but only if someone
+has capital to inject and the city runs at a profit in the normal state. At zero players there is no such buyer
+except the other factions.
 
-Skytteldagen är inte med i den här simuleringen. Min bedömning är att skeppet inte räddar en stad i det här
-läget på egen hand, eftersom en stad utan handel inte har något att sälja till det.
+Shuttle day is not part of this simulation. My judgment is that the ship does not save a city in this state on its
+own, since a city without trade has nothing to sell to it.
 
-## Fynd 5: De fredlösa tar inte över, men de kan försvinna
+## Finding 5: The outlaws do not take over, but they can disappear
 
-Förlust till fredlösa lag som andel av all handel, medel över de två sista årscyklerna:
+Loss to outlaw crews as a share of all trade, mean over the last two year cycles:
 
-| Fall | 0 | 50 | 500 | 1 500 | 5 000 |
+| Case | 0 | 50 | 500 | 1,500 | 5,000 |
 |---|---|---|---|---|---|
-| Fast patrullbudget, ingen reagerar | 0 % | 0 % | 0 % | 6,7 % | 14,9 % |
-| Fast patrullbudget, världen svarar, de fredlösa kan gömma sig | 0 % | 0 % | 0 % | 1,2 % | 3,1 % |
-| Patruller betalda med halva tullen, ingen reagerar | 9,6 % | 9,6 % | 9,6 % | 9,6 % | 9,6 % |
-| Patruller betalda med halva tullen, svar, lätt jakt | 0 % | 0 % | 0 % | 0 % | 0 % |
-| Patruller betalda med halva tullen, svar, de kan gömma sig | 1,7 % | 1,7 % | 1,7 % | 1,7 % | 1,7 % |
+| Fixed patrol budget, nobody reacts | 0% | 0% | 0% | 6.7% | 14.9% |
+| Fixed patrol budget, the world responds, the outlaws can hide | 0% | 0% | 0% | 1.2% | 3.1% |
+| Patrols paid with half the toll, nobody reacts | 9.6% | 9.6% | 9.6% | 9.6% | 9.6% |
+| Patrols paid with half the toll, response, easy hunt | 0% | 0% | 0% | 0% | 0% |
+| Patrols paid with half the toll, response, they can hide | 1.7% | 1.7% | 1.7% | 1.7% | 1.7% |
 
-"Svar" är konceptets tre mekanismer: NPC-åkarnas riskminne, köpt eskort och skottpengar.
+"Response" is the concept's three mechanisms: the NPC haulers' risk memory, bought escort and bounties.
 
-- **Med en fast patrullbudget finns inga fredlösa alls upp till 500 spelare.** Patrullerna är för starka för en
-  så liten handel. Vid 5 000 utan motåtgärder tar de 15 % av handeln och är starka nog att hålla en nod 87 %
-  av tiden. Trycket följer alltså inte spelarantalet på ett bra sätt.
-- **Betalas patrullerna med en andel av tullen blir trycket detsamma vid alla spelarantal.** Det knyter också
-  ihop med tullkriget: mer smuggling ger mindre tull, färre patruller och fler fredlösa.
-- **Om jakten är lika lätt hur få de än är utrotas de.** Varje cell i skottpengar förstör då mer av de
-  fredlösas kapital än en cell i byte bygger upp. Trycket försvinner helt.
-- **Om få fredlösa är svåra att hitta lägger sig förlusten på ett par procent**, med en topp under
-  sommardimman.
-- **I inget fall där världen svarar blir de starka nog att ta en nod.** Konceptets "de tar plats" händer bara
-  där ingen betalar för att stoppa dem.
+- **With a fixed patrol budget there are no outlaws at all up to 500 players.** The patrols are too strong for so
+  small a trade. At 5,000 without countermeasures they take 15% of trade and are strong enough to hold a node 87%
+  of the time. The pressure thus does not follow the player count in a good way.
+- **If the patrols are paid with a share of the toll the pressure is the same at every player count.** It also ties
+  in with the customs war: more smuggling gives less toll, fewer patrols and more outlaws.
+- **If the hunt is equally easy however few they are, they are wiped out.** Each cell in bounty then destroys more
+  of the outlaws' capital than a cell in loot builds up. The pressure disappears entirely.
+- **If few outlaws are hard to find the loss settles at a couple of percent**, with a peak during the summer haze.
+- **In no case where the world responds do they become strong enough to take a node.** The concept's "they take
+  space" happens only where nobody pays to stop them.
 
-## Fynd 6: Ett hot med hjärta överlever inte en månad över några hundra spelare
+## Finding 6: A threat with a heart does not survive a month above a few hundred players
 
-Bestånd efter två år (andel av fullt) och dagen då beståndet är under tio procent, så att hjärtat ligger
-blottat:
+Stock after two years (share of full) and the day the stock is under ten percent, so that the heart lies exposed:
 
-| | 50 | 500 | 1 500 | 5 000 | Gräns |
+| | 50 | 500 | 1,500 | 5,000 | Limit |
 |---|---|---|---|---|---|
-| Verket, ett, 400 drönare | 79 %, aldrig | 8 %, dag 28 | 8 %, dag 6 | 7 %, dag 0 | N = 220 |
-| Bon, sex om 300 djur | 95 %, aldrig | 50 %, aldrig | 8 %, dag 42 | 8 %, dag 6 | N = 630 |
-| Bon, sextio (värld med 80 km radie) | 99 %, aldrig | 95 %, aldrig | 85 %, aldrig | 50 %, aldrig | N = 6 300 |
+| The Works, one, 400 drones | 79%, never | 8%, day 28 | 8%, day 6 | 7%, day 0 | N = 220 |
+| Nests, six of 300 animals | 95%, never | 50%, never | 8%, day 42 | 8%, day 6 | N = 630 |
+| Nests, sixty (world with 80 km radius) | 99%, never | 95%, never | 85%, never | 50%, never | N = 6,300 |
 
-Gränsen är spelarantalet där efterfrågan på bytet (drönarkärnor, vävnad) överstiger det beståndet som mest kan
-återväxa. Efterfrågan växer med spelarna, återväxten gör det inte.
+The limit is the player count where the demand for the loot (drone cores, tissue) exceeds what the stock can at
+most regrow. Demand grows with the players, regrowth does not.
 
-- **Vid 50 spelare är Verket ett fast inslag i landskapet.** Ingen kommer åt det.
-- **Vid 500 är det nedjagat på fyra veckor**, vid 1 500 på en vecka.
-- **Ett pristak räddar inte hjärtat.** Om Skytteldagen säljer samma vara sätter importpriset ett golv för hur
-  långt jakten lönar sig (8 % av beståndet i stället för 1 %), men golvet ligger under den nivå där hjärtat är
-  blottat.
-- **Antalet räddar.** Sextio bon i en stor värld klarar 5 000 spelare.
+- **At 50 players the Works is a fixture of the landscape.** Nobody can get at it.
+- **At 500 it is hunted down in four weeks**, at 1,500 in a week.
+- **A price ceiling does not save the heart.** If shuttle day sells the same good, the import price sets a floor
+  for how far the hunt pays off (8% of the stock instead of 1%), but the floor lies below the level where the
+  heart is exposed.
+- **Numbers save it.** Sixty nests in a big world can take 5,000 players.
 
-Med regeln "ett hjärta som tagits är taget" är allt unikt i en värld med 1 500 spelare borta den första veckan.
+With the rule "a heart that has been taken is taken", everything unique in a world of 1,500 players is gone in the
+first week.
 
-## Fynd 7: Handeln mellan världar jämnar ut priserna, och ingen värld töms
+## Finding 7: Trade between worlds evens out the prices, and no world is drained
 
-Två världar, två varor, ett skepp i veckan som flyttar gods från den billigare världen till den dyrare.
+Two worlds, two goods, one ship a week that moves goods from the cheaper world to the dearer.
 
-| Fall | Prisgap malm | Prisgap komponenter | Pengar A / B |
+| Case | Price gap ore | Price gap components | Money A / B |
 |---|---|---|---|
-| A rik på malm, B på komponenter, stort lastrum | 100 % → 12 % | 100 % → 12 % | 0,99 / 1,01 |
-| Samma, litet lastrum | 100 % → 163 % | 100 % → 11 % | 0,61 / 1,39 |
-| B rikare på båda varorna | 100 % → 11 % | 100 % → 12 % | 0,46 / 1,54 |
-| B rikare, men mest på komponenter | 41 % → 4 % | 158 % → 12 % | 0,45 / 1,55 |
+| A rich in ore, B in components, big cargo hold | 100% → 12% | 100% → 12% | 0.99 / 1.01 |
+| Same, small cargo hold | 100% → 163% | 100% → 11% | 0.61 / 1.39 |
+| B richer in both goods | 100% → 11% | 100% → 12% | 0.46 / 1.54 |
+| B richer, but mostly in components | 41% → 4% | 158% → 12% | 0.45 / 1.55 |
 
-- **Med stort lastrum faller prisgapet till fraktkostnaden** (12 %), och pengarna stannar jämnt fördelade.
-- **Med litet lastrum jämnas bara den dyra varan ut.** Pengarna samlas i världen som säljer den, och den andra
-  världens priser faller över hela linjen. Lastrummets storlek avgör alltså om det lönar sig för spelare att
-  frakta själva: ett litet skepp lämnar stora marginaler åt dem.
-- **En värld som är fattigare på allt töms inte.** Den förlorar ungefär hälften av sina pengar, sedan har dess
-  priser fallit så långt att handeln stannar eller går åt andra hållet.
+- **With a big cargo hold the price gap falls to the freight cost** (12%), and the money stays evenly spread.
+- **With a small cargo hold only the dear good is evened out.** The money gathers in the world that sells it, and
+  the other world's prices fall across the board. The size of the cargo hold thus decides whether it pays for
+  players to haul themselves: a small ship leaves large margins to them.
+- **A world that is poorer in everything is not drained.** It loses about half of its money, then its prices have
+  fallen so far that trade stops or goes the other way.
 
-En sak modellen inte räknar på, och som är särskild för det här spelet: **pengarna är energi.** En värld som
-förlorar hälften av sina celler har inte bara lägre priser, den har mindre att köra på, eftersom en skördare
-drar lika många celler oavsett prisnivå. En värld med underskott betalar i praktiken med energi, och måste
-kunna ladda den själv. Spelare som flyttar mellan världar är inte heller med.
+One thing the model does not count, and which is particular to this game: **money is energy.** A world that loses
+half of its cells does not just have lower prices, it has less to run on, since a harvester draws the same number
+of cells whatever the price level. A world with a deficit in practice pays with energy, and must be able to charge
+it itself. Players who move between worlds are not included either.
 
-## Fynd 8: Sparande är en kostnad, inte en fara
+## Finding 8: Saving is a cost, not a danger
 
-Pengar som läggs på hög måste laddas som energi som aldrig förbrukas. Sparar spelarna 10 % av sin omsättning
-måste 7–9 % mer energi laddas. Vid 30 % är det 22–27 %, och brytpunkten i fynd 1 flyttas från 1 130 till 825
-spelare. Högarna står still om löpande avgifter (hyra, licens, arrende) tar 0,2–0,5 % av förmögenheten per
-dygn. Det finns ingen spiral här.
+Money put in a pile must be charged as energy that is never used. If the players save 10% of their turnover, 7-9%
+more energy must be charged. At 30% it is 22-27%, and the breaking point in finding 1 moves from 1,130 to 825
+players. The piles stand still if running fees (rent, license, lease) take 0.2-0.5% of the wealth per day. There
+is no spiral here.
 
 ---
 
-## Förslag till ändringar i konceptet
+## Proposed changes to the concept
 
-Tabellen är förslagen som de såg ut efter körningen. Vad som beslutades står i avsnittet *Beslut* nedanför.
+The table is the proposals as they looked after the run. What was decided is in the section *Decisions* below.
 
-| # | Förslag | Svarar på | Kostnad |
+| # | Proposal | Answers | Cost |
 |---|---|---|---|
-| 1 | **Ett tak per värld på omkring 1 000–1 500 samtidiga spelare. Fler spelare betyder fler planeter.** | Fynd 1, 3, 6 | "Alla spelarantal" gäller då klustret, inte den enskilda världen. |
-| 2 | **Megastadens grundlast täcker dess egen fasta drift.** Geotermin och reaktorreserven räcker till patruller och grundindustri utan handel. | Fynd 4 | Megastaden kan inte svältas ut helt genom blockad. |
-| 3 | **En köpare i sista hand vid konkurs.** Förslagsvis rederiet bakom Skytteldagens skepp, som tar över tillgångar ingen annan bjuder på. | Fynd 4 | En yttre aktör med kapital. Den finns redan i berättelsen. |
-| 4 | **Patrullerna betalas med en andel av tullen.** | Fynd 5 | Ingen. Det knyter trycket till tullkriget. |
-| 5 | **Få fredlösa är svåra att hitta.** Sundgillets hamnar gömmer dem, och jakten kräver spårning. | Fynd 5 | Prisjakt blir mer arbete, vilket konceptet redan vill. |
-| 6 | **Skördarens avkastning bestäms av avloppen, inte tvärtom**, och bulken får avlopp som går dygnet runt: arrende betalt i malm, skördarens eget slitage, underhåll av murar och vägar. | Fynd 2 | Skördare ger mindre än man väntar sig av en maskin som går dygnet runt. |
-| 7 | **"Spelare först" gäller kontrakt, inte NPC:ernas egna fyndigheter.** NPC-prospektörer har arrenden som spelare inte kan ta, och megastadens grundbehov är dimensionerat efter dem. | Fynd 2 | En del av marknaden är inte öppen för spelare. |
-| 8 | **Ett hjärta nås bara i ett fönster**, på samma sätt som en belägring: Verkets kylcykel, vårfloden som blottar boets ingång. Mellan fönstren kan beståndet jagas men inte avslutas. | Fynd 6 | Ett hot går inte att avsluta när som helst. |
-| 9 | **Antalet hot följer aktiviteten.** Fler skördare ger fler bon, mer trafik fler fredlösa, fler piratchip fler överskrivna. Maskinerna är undantaget och förblir sällsynta. | Fynd 6 | Ingen. Det står till största delen redan i avsnitt 12.5. |
-| 10 | **Varje värld genereras med minst en sak den är bäst på i klustret, och med egna energikällor.** | Fynd 7 | En regel till i världsgenereringen. |
+| 1 | **A cap per world of about 1,000-1,500 concurrent players. More players means more planets.** | Findings 1, 3, 6 | "Every player count" then applies to the cluster, not to the single world. |
+| 2 | **The megacity's base load covers its own fixed operation.** Geothermal and the reactor reserve are enough for patrols and base industry without trade. | Finding 4 | The megacity cannot be starved out entirely by a blockade. |
+| 3 | **A buyer of last resort at bankruptcy.** Proposed: the shipping line behind the shuttle day ship, which takes over assets nobody else bids on. | Finding 4 | An outside actor with capital. It is already in the story. |
+| 4 | **The patrols are paid with a share of the toll.** | Finding 5 | None. It ties the pressure to the customs war. |
+| 5 | **Few outlaws are hard to find.** The Strait Guild's harbors hide them, and the hunt requires tracking. | Finding 5 | Bounty hunting becomes more work, which the concept already wants. |
+| 6 | **The harvester's yield is set by the sinks, not the other way around**, and bulk gets sinks that run around the clock: lease paid in ore, the harvester's own wear, upkeep of walls and roads. | Finding 2 | Harvesters yield less than one expects from a machine that runs around the clock. |
+| 7 | **"Players first" applies to contracts, not to the NPCs' own deposits.** NPC prospectors have leases that players cannot take, and the megacity's base needs are sized after them. | Finding 2 | Part of the market is not open to players. |
+| 8 | **A heart is reached only in a window**, in the same way as a siege: the Works' cooling cycle, the spring flood that exposes the nest's entrance. Between windows the stock can be hunted but not finished. | Finding 6 | A threat cannot be ended at any time. |
+| 9 | **The number of threats follows activity.** More harvesters give more nests, more traffic more outlaws, more pirate chips more of the Overwritten. The machines are the exception and stay rare. | Finding 6 | None. It is mostly already in section 12.5. |
+| 10 | **Each world is generated with at least one thing it is best at in the cluster, and with its own energy sources.** | Finding 7 | One more rule in world generation. |
 
-Förslag 1 är det som avgör mest. Tar du det faller flera av de andra problemen bort av sig själva, och resten
-blir inställningar. Tar du det inte måste megastadens energi, patruller, leder och behov alla växa med
-spelarantalet, och konceptets fasta geografi (en megastad, tre navstäder, en kvart emellan) måste ge vika.
+Proposal 1 is the one that decides most. If you take it, several of the other problems fall away by themselves,
+and the rest become settings. If you do not, the megacity's energy, patrols, roads and needs must all grow with the
+player count, and the concept's fixed geography (one megacity, three hub towns, a quarter of an hour apart) must
+give way.
 
-## Beslut
+## Decisions
 
-Ägaren tog ställning till de tio förslagen. Besluten är införda i `spelkoncept.md`.
+The owner took a position on the ten proposals. The decisions are entered in `game-concept.md`.
 
-| # | Fråga | Beslut | Var i konceptet |
+| # | Question | Decision | Where in the concept |
 |---|---|---|---|
-| 1 | Tak per värld | **Inget tak.** Världen växer med befolkningen: megastaden bygger ut och nya navstäder uppstår. | 1, 4.5 |
-| 2 | Megastadens grundlast | Täcker hela grunddriften. | 8.3 |
-| 3 | Konkurs utan köpare | Rederiet bakom Skytteldagen är köpare i sista hand. | 8.3 |
-| 4 | Patruller | Betalas med en andel av tullen. | 9.2 |
-| 5 | Fredlösa | Svåra att hitta när de är få. | 12.4 |
-| 6 | Malmfloden | **Kassetterna sätter gränsen**: en skördare går ett till två dygn per laddning. | 5, 8.7 |
-| 7 | NPC:ernas försörjning | Egna arrenden, och de som blir över byter yrke till tjänster. | 8.5 |
-| 8 | Hjärtan | Nås bara i ett fönster. | 12.1, 12.5 |
-| 9 | Antal hot | Följer aktiviteten, utom maskinerna. | 12.5 |
-| 10 | Världarna | Varje värld har en exportfördel och egen energi. | 14 |
+| 1 | Cap per world | **No cap.** The world grows with the population: the megacity expands and new hub towns appear. | 1, 4.5 |
+| 2 | The megacity's base load | Covers the whole base operation. | 8.3 |
+| 3 | Bankruptcy without a buyer | The shipping line behind shuttle day is the buyer of last resort. | 8.3 |
+| 4 | Patrols | Paid with a share of the toll. | 9.2 |
+| 5 | Outlaws | Hard to find when they are few. | 12.4 |
+| 6 | The flood of ore | **The cassettes set the limit**: a harvester runs one to two days per charge. | 5, 8.7 |
+| 7 | The NPCs' livelihood | Their own leases, and those left over change trade to services. | 8.5 |
+| 8 | Hearts | Reached only in a window. | 12.1, 12.5 |
+| 9 | Number of threats | Follows activity, except the machines. | 12.5 |
+| 10 | The worlds | Each world has an export advantage and its own energy. | 14 |
 
-Två av besluten går utöver vad modellen har prövat:
+Two of the decisions go beyond what the model has tested:
 
-- **Beslut 1 avviker från förslaget.** Modellen visar att fasta resurser ger en gräns vid ungefär tusen spelare.
-  Beslutet tar bort gränsen genom att låta resurserna växa. Om megastaden och navstäderna hinner växa i takt
-  med spelarna, och vad som händer under tiden, är inte räknat på. Det är punkt 13 i konceptets avsnitt 15.
-- **Beslut 6 ändrar förutsättningen för fynd 2.** Med kassetter som räcker ett till två dygn följer utvinningen
-  besöken i stället för antalet ägare, och de 11 skördartimmarna per spelad timme gäller inte längre. Hur stort
-  överskottet blir då beror på hur ofta ägare laddar om, och det är inte räknat på.
+- **Decision 1 departs from the proposal.** The model shows that fixed resources give a limit at about a thousand
+  players. The decision removes the limit by letting the resources grow. Whether the megacity and the hub towns
+  manage to grow in step with the players, and what happens meanwhile, is not counted. It is item 13 in the
+  concept's section 15.
+- **Decision 6 changes the premise for finding 2.** With cassettes that last one to two days, extraction follows
+  the visits instead of the number of owners, and the 11 harvester hours per hour played no longer apply. How big
+  the surplus then becomes depends on how often owners recharge, and that is not counted.
 
-En följd som jag fick avgöra själv: en skördare med tomma kassetter är strömlös, och konceptet lät allt som
-stått strömlöst i 48 timmar på fri mark bli bärgningsgods. Jag har gett skördare som väntar på kassetter en
-frist på två veckor, och ingen frist alls så länge arrendet är betalt. Ändra det om du tänkt annorlunda.
+A consequence I had to decide myself: a harvester with empty cassettes is without power, and the concept let
+anything that had stood without power for 48 hours on free land become salvage. I have given harvesters waiting
+for cassettes a grace period of two weeks, and no grace period at all as long as the lease is paid. Change it if
+you meant otherwise.
 
-## Omräkning efter besluten
+## Recalculation after the decisions
 
-Tre saker var inte räknade efter besluten: en värld som växer (beslut 1, punkt 13), kassetterna (beslut 6) och
-tre utvecklade världar i stället för två. De är räknade i [`ekonomimodell2.py`](ekonomimodell2.py), som läser
-antagandena ur den första modellen. Utdata: [`utdata2.txt`](utdata2.txt). Alla nya tal är antaganden.
+Three things were not counted after the decisions: a world that grows (decision 1, item 13), the cassettes
+(decision 6) and three developed worlds instead of two. They are counted in
+[`economy_model2.py`](economy_model2.py), which reads the assumptions from the first model. Output:
+[`output2.txt`](output2.txt). All new numbers are assumptions.
 
-| Punkt | Svar efter omräkningen |
+| Item | Answer after the recalculation |
 |---|---|
-| 13. Världen växer med befolkningen | **Delvis.** Megastaden hinner med en tillväxt på omkring hundra samtidiga spelare i veckan. Växer världen fortare uppstår energibrist i månader. Ett bygge i taget är ett tak i förklädnad. |
-| 2 och 3. Ekonomin och spelarantalen, med kassetter | **Håller.** Malmöverskottet minskar men försvinner inte. |
-| 11. Flera världar hänger ihop, med tre världar | **Håller.** Ingen värld töms, och den glest befolkade världen blir rikast per spelare. |
+| 13. The world grows with the population | **Partly.** The megacity keeps up with a growth of about a hundred concurrent players a week. If the world grows faster an energy shortage arises that lasts months. One build at a time is a cap in disguise. |
+| 2 and 3. The economy and the player counts, with cassettes | **Holds.** The ore surplus shrinks but does not disappear. |
+| 11. Several worlds hold together, with three worlds | **Holds.** No world is drained, and the sparsely populated world becomes the richest per player. |
 
-### Fynd 9. Megastaden hinner med hundra nya spelare i veckan, inte fler
+### Finding 9. The megacity keeps up with a hundred new players a week, not more
 
-En värld går från 500 till 5 000 samtidiga spelare. Megastaden beslutar om ett nytt reaktorsteg när dess egen
-energi är utnyttjad till 85 %. Ett steg ger 50 000 celler per dygn, kräver 20 000 ton och tar minst tre veckor.
+A world goes from 500 to 5,000 concurrent players. The megacity decides on a new reactor step when its own energy
+is 85% used. A step gives 50,000 cells per day, requires 20,000 tons and takes at least three weeks.
 
-| Tillväxt till 5 000 på | Dygn med energibrist | Största brist |
+| Growth to 5,000 in | Days with energy shortage | Largest shortage |
 |---|---|---|
-| 4 veckor | 261 | 68 % |
-| 13 veckor | 254 | 52 % |
-| 26 veckor | 232 | 30 % |
-| 52 veckor | 0 | 0 % |
+| 4 weeks | 261 | 68% |
+| 13 weeks | 254 | 52% |
+| 26 weeks | 232 | 30% |
+| 52 weeks | 0 | 0% |
 
-- Behovet växer med omkring 165 celler per dygn för varje ny samtidig spelare. Ett steg var tredje vecka räcker
-  till ungefär hundra nya spelare i veckan.
-- Det som begränsar är byggtiden och att megastaden bygger ett steg i taget. Materialet räcker: malmöverskottet
-  fyller ett steg på några dygn. Med 60 dygns byggtid blir bristen 58 % och varar mer än ett år.
-- Att megastaden beslutar tidigare eller ser framåt hjälper lite (232 dygn blir 196–211). Det ändrar inte
-  takten.
-- Spelarnas kraftverk kan inte fylla gapet. Geografin ger omkring tusen platser för låggradigt bränsle, och de
-  täcker som mest 20 % av behovet. Nya navstäder som vidgar den brukade ytan hjälper, men inte nog.
+- The need grows by about 165 cells per day for each new concurrent player. A step every third week is enough for
+  about a hundred new players a week.
+- What limits is the build time and that the megacity builds one step at a time. The material is enough: the ore
+  surplus fills a step in a few days. With a build time of 60 days the shortage is 58% and lasts more than a year.
+- That the megacity decides earlier or looks ahead helps little (232 days becomes 196-211). It does not change
+  the pace.
+- The players' power plants cannot fill the gap. The geography gives about a thousand sites for low-grade fuel,
+  and they cover at most 20% of the need. New hub towns that widen the cultivated area help, but not enough.
 
-**Vad det betyder:** Beslutet "inget tak" håller vid lugn tillväxt. Vid en rusning, till exempel en lansering,
-får världen en energibrist på upp till två tredjedelar av behovet. Då stiger priset på celler, och den som har
-ett kraftverk tjänar på det. Det kan vara en bra historia om den varar veckor, och en dålig om den varar ett år.
+**What it means:** The decision "no cap" holds under calm growth. In a rush, for example a launch, the world gets
+an energy shortage of up to two thirds of the need. Then the price of cells rises, and whoever has a power plant
+profits from it. It can be a good story if it lasts weeks, and a bad one if it lasts a year.
 
-**Förslag:** Låt megastaden driva flera byggen samtidigt när bristen är stor, så att takten följer behovet. Ge
-också spelare och fraktioner en väg att skynda på ett bygge med material och arbete, så att bristen blir något
-att göra och inte något att vänta ut.
+**Proposal:** Let the megacity run several builds at once when the shortage is large, so that the pace follows the
+need. Also give players and factions a way to speed up a build with material and work, so that the shortage
+becomes something to act on and not something to wait out.
 
-### Fynd 10. En utbyggd värld som krymper står med sex gånger för mycket energi
+### Finding 10. A built-out world that shrinks stands with six times too much energy
 
-Efter utbyggnaden har megastaden omkring en miljon celler per dygn. Faller världen tillbaka till 1 000
-samtidiga utnyttjas 15 %. Avsnitt 4.5 säger att världen kan krympa, men inte vad en reaktor som ingen behöver
-kostar, eller vem som stänger den.
+After the expansion the megacity has about a million cells per day. If the world falls back to 1,000 concurrent,
+15% is used. Section 4.5 says the world can shrink, but not what a reactor nobody needs costs, or who shuts it
+down.
 
-**Förslag:** Skriv ut att ett reaktorsteg kostar underhåll i delar och att megastaden lägger steg i malpåse
-när de inte bär sig. Annars sjunker priset på celler mot noll i en värld som tappar spelare.
+**Proposal:** State that a reactor step costs upkeep in parts and that the megacity mothballs steps when they do
+not pay. Otherwise the price of cells sinks toward zero in a world that loses players.
 
-### Fynd 11. Kassetterna minskar malmfloden men stoppar den inte
+### Finding 11. The cassettes reduce the flood of ore but do not stop it
 
-En skördare går 1,5 dygn per laddning. Hur mycket som bryts beror på hur ofta ägaren kommer förbi:
+A harvester runs 1.5 days per charge. How much is mined depends on how often the owner comes by:
 
-| Ägaren besöker var | Drifttid | Malm, kapacitet mot behov (500 samtidiga) | (5 000 samtidiga) | Andel av ägarens speltid |
+| The owner visits every | Uptime | Ore, capacity against need (500 concurrent) | (5,000 concurrent) | Share of the owner's play time |
 |---|---|---|---|---|
-| 1,5 dygn | 100 % | 11,4 gånger | 23 gånger | 33 % |
-| 3 dygn | 50 % | 6,8 gånger | 12 gånger | 17 % |
-| 7 dygn | 21 % | 4,2 gånger | 5,3 gånger | 7 % |
-| 14 dygn | 11 % | 3,2 gånger | 2,9 gånger | 4 % |
+| 1.5 days | 100% | 11.4 times | 23 times | 33% |
+| 3 days | 50% | 6.8 times | 12 times | 17% |
+| 7 days | 21% | 4.2 times | 5.3 times | 7% |
+| 14 days | 11% | 3.2 times | 2.9 times | 4% |
 
-- Även om ägarna bara kommer varannan vecka finns tre gånger mer malmkapacitet än behov. Vid 500 spelare står
-  NPC-prospektörernas skördare för det mesta av det.
-- Att hålla 2,5 skördare i gång utan avbrott tar en tredjedel av en genomsnittlig ägares speltid. Det är inte
-  närvaroplikt i regelns mening, eftersom inget förloras, men det är en syssla.
-- Megastadens byggen (fynd 9) är ett nytt stort avlopp för malm. Ett steg kräver 20 000 ton, och en värld på
-  väg mot 5 000 spelare behöver ett femtontal.
+- Even if the owners come only every other week there is three times more ore capacity than need. At 500 players
+  the NPC prospectors' harvesters account for most of it.
+- Keeping 2.5 harvesters running without a break takes a third of an average owner's play time. It is not a duty
+  to be present in the rule's sense, since nothing is lost, but it is a chore.
+- The megacity's builds (finding 9) are a new big sink for ore. A step requires 20,000 tons, and a world heading
+  for 5,000 players needs about fifteen.
 
-**Vad det betyder:** Beslutet gör det som var avsett. Överskottet som finns kvar är inget dödläge: det pressar
-priset på bulkmalm, och det är megastadens byggen och spelarnas egna byggen som ska ta emot det.
+**What it means:** The decision does what was intended. The surplus that remains is no deadlock: it presses the
+price of bulk ore, and it is the megacity's builds and the players' own builds that are to take it up.
 
-### Fynd 12. Tre världar: ingen töms, och den glesa världen blir rikast per spelare
+### Finding 12. Three worlds: none is drained, and the sparse world becomes the richest per player
 
-Tre världar med var sin exportfördel, ett skepp i veckan. Pengar per spelare efter trettio år, där 1,00 är
-utgångsläget:
+Three worlds with an export advantage each, one ship a week. Money per player after thirty years, where 1.00 is
+the starting point:
 
-| Fördelning av spelarna | Största världen | Mellersta | Minsta |
+| Distribution of the players | The largest world | The middle | The smallest |
 |---|---|---|---|
-| Lika | 1,00 | 1,00 | 1,00 |
-| 60 / 30 / 10 % | 0,91–0,94 | 0,92–0,97 | 1,44–1,76 |
-| 90 / 8 / 2 % | 0,95–0,97 | 0,98–1,39 | 1,51–2,61 |
+| Equal | 1.00 | 1.00 | 1.00 |
+| 60 / 30 / 10% | 0.91-0.94 | 0.92-0.97 | 1.44-1.76 |
+| 90 / 8 / 2% | 0.95-0.97 | 0.98-1.39 | 1.51-2.61 |
 
-- Ingen värld förlorar mer än en tiondel av sina pengar. I modellen med två världar förlorade den fattigare
-  hälften. Med en exportfördel var är handeln ömsesidig.
-- Den minsta världens specialvara är en bristvara i hela klustret, så de få som bor där får bra betalt.
-  Ekonomin drar alltså själv spelare mot den glesa planeten. Det stöder beslutet att inte styra spelarna.
-- Med litet lastrum ökar prisskillnaderna mellan världarna i stället för att minska. Lastrummet på
-  Skytteldagens skepp avgör hur mycket det lönar sig att frakta själv.
+- No world loses more than a tenth of its money. In the model with two worlds the poorer one lost half. With an
+  export advantage each, trade is mutual.
+- The smallest world's specialty is a scarce good in the whole cluster, so the few who live there are paid well.
+  The economy itself thus draws players toward the sparse planet. That supports the decision not to steer the
+  players.
+- With a small cargo hold the price differences between the worlds grow instead of shrinking. The cargo hold of
+  the shuttle day ship decides how much it pays to haul oneself.
 
-### Fynd 13. Tre megastäder bär fler spelare, men bara om de sprider sig
+### Finding 13. Three megacities carry more players, but only if they spread out
 
-En megastads egen energi räcker till omkring 1 130 samtidiga. Med tre megastäder och jämn fördelning behöver
-ingen bygga ut förrän klustret har 3 400. Med 90 % på en planet når den sin gräns redan vid 1 260. En megastad
-utan en enda spelare går runt: dess energibehov är 39 000 celler per dygn, och grundlasten täcker det.
+A megacity's own energy lasts for about 1,130 concurrent. With three megacities and an even distribution, nobody
+needs to expand until the cluster has 3,400. With 90% on one planet it reaches its limit already at 1,260. A
+megacity with not a single player breaks even: its energy need is 39,000 cells per day, and the base load covers
+it.
 
-### Vad som återstår efter omräkningen
+### What remains after the recalculation
 
-| # | Fråga | Från |
+| # | Question | From |
 |---|---|---|
-| 1 | Ska megastaden kunna bygga flera steg samtidigt, och ska spelare kunna skynda på? | Fynd 9 |
-| 2 | Vad kostar outnyttjad energi, och vem stänger en reaktor i en värld som krymper? | Fynd 10 |
-| 3 | Är det avsett att full drift av skördarna tar en tredjedel av ägarens speltid? | Fynd 11 |
-| 4 | Hur stort lastrum ska Skytteldagens skepp ha mot vad spelare fraktar själva? | Fynd 12 |
+| 1 | Should the megacity be able to build several steps at once, and should players be able to speed things up? | Finding 9 |
+| 2 | What does unused energy cost, and who shuts down a reactor in a world that shrinks? | Finding 10 |
+| 3 | Is it intended that full operation of the harvesters takes a third of the owner's play time? | Finding 11 |
+| 4 | How big should the shuttle day ship's cargo hold be against what players haul themselves? | Finding 12 |
 
-## Antaganden
+## Assumptions
 
-De viktigaste. Alla står med kommentar överst i `ekonomimodell.py`.
+The most important ones. All are stated with a comment at the top of `economy_model.py`.
 
-| Antagande | Värde | Slutsatser som hänger på det |
+| Assumption | Value | Conclusions that hang on it |
 |---|---|---|
-| Konton per samtidig spelare, spelade timmar per dygn | 6 och 9 | Alla. Förhållandet 11 skördartimmar per spelad timme följer av de här två och konceptets tak. |
-| Andel konton med skördare, skördare per ägare, andel i drift | 40 %, 2,5, 70 % | Fynd 2 och 3. |
-| Energi per spelad timme | 12 celler | Fynd 1: brytpunkten går från 2 170 till 580 när talet går från 6 till 24. |
-| Megastadens grundlast och högrena isotopplatser | 20 000 celler/dygn, 150 platser | Fynd 1. |
-| Malm per skördare och dygn | 20 ton | Fynd 2: överskottet går från 6× till 23×. |
-| NPC-aktörer | 300 prospektörer, 200 åkare, 100 övriga | Fynd 2 och 3. |
-| Fart och restid | 70 km/h, 12,5 min | Fynd 3. |
-| Fredlösas och hotens tillväxt, jaktens effektivitet | se koden | Fynd 5 och 6. Nivåerna är godtyckliga, trösklarna och riktningarna är det inte. |
+| Accounts per concurrent player, hours played per day | 6 and 9 | All. The ratio of 11 harvester hours per hour played follows from these two and the concept's ceiling. |
+| Share of accounts with harvesters, harvesters per owner, share in operation | 40%, 2.5, 70% | Findings 2 and 3. |
+| Energy per hour played | 12 cells | Finding 1: the breaking point goes from 2,170 to 580 when the number goes from 6 to 24. |
+| The megacity's base load and high-purity isotope sites | 20,000 cells/day, 150 sites | Finding 1. |
+| Ore per harvester per day | 20 tons | Finding 2: the surplus goes from 6× to 23×. |
+| NPC actors | 300 prospectors, 200 haulers, 100 others | Findings 2 and 3. |
+| Speed and travel time | 70 km/h, 12.5 min | Finding 3. |
+| Growth of outlaws and threats, effectiveness of the hunt | see the code | Findings 5 and 6. The levels are arbitrary, the thresholds and directions are not. |
 
-## Begränsningar
+## Limitations
 
-- **Delarna är inte kopplade.** Fredlösas byte påverkar inte megastadens kassa, energibristen påverkar inte
-  malmpriset. En sammanhängande simulering skulle kunna visa växelverkan som den här inte ser.
-- **Megastaden är en enda kassa.** Konflikten mellan Meridian och Järnfacket, och möjligheten att den ena går
-  omkull medan den andra är rik, är inte med.
-- **Beteendereglerna är mina.** Hur leverantörer svarar på pris, hur jägare svarar på skottpengar och hur
-  åkare svarar på risk är rimliga gissningar. Simuleringen i fynd 4 är byggd för att visa en olikhet och visar
-  inget utöver den.
-- **Malm är en vara.** Materialegenskaperna är inte med.
-- **Spelares val är inte med**: vad som är roligt, vem som slutar när hen blir rånad, vem som flyttar till en
-  annan värld. Det är punkt 4 i avsnitt 15 och går inte att räkna på.
-- **Modellen är körd, inte granskad.** Jag hittade och rättade ett avrundningsfel i sökningen efter
-  brytpunkten under arbetet. Ingen annan har läst koden.
+- **The parts are not coupled.** The outlaws' loot does not affect the megacity's treasury, the energy shortage
+  does not affect the ore price. A coherent simulation could show interactions that this one does not see.
+- **The megacity is a single treasury.** The conflict between Meridian and the Iron Union, and the possibility that
+  one falls while the other is rich, is not included.
+- **The behavior rules are mine.** How suppliers respond to price, how hunters respond to bounties and how
+  haulers respond to risk are reasonable guesses. The simulation in finding 4 is built to show an inequality and
+  shows nothing beyond it.
+- **Ore is one good.** The material properties are not included.
+- **Players' choices are not included**: what is fun, who quits when they are robbed, who moves to another world.
+  That is item 4 in section 15 and cannot be counted.
+- **The model has been run, not reviewed.** I found and corrected a rounding error in the search for the breaking
+  point during the work. Nobody else has read the code.
