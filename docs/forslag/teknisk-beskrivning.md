@@ -123,11 +123,9 @@ drift, är strukna: ett rutnät som kan delas ger samma följsamhet med enklare 
 - **En fråga, ett svar.** All annan kod ställer en enda fråga till indelningen: *vem äger den här punkten?*
   Gateway, tjänster och cellservrar vet ingenting om hur svaret räknas ut. Det som räknar ut svaret kan bytas
   utan att något annat ändras.
-- **Ett rutnät som kan delas.** Planeten är ett klot (2.6). Klotet ses som en kub som blåsts upp: sex sidor,
-  var och en med sitt eget rutnät, utan poler där rutor kläms ihop. Varje sida delas i stora rutor (riktvärde
-  2 km). En ruta över sitt tak delas i
-  fyra, och de i fyra igen, ned till ett minsta mått (riktvärde 250 m, större än vapnens räckvidd). Fyra rutor
-  med låg last blir en igen. Det är få gränser där det är tomt och fler där det behövs.
+- **Ett rutnät som kan delas.** Planetens mark är platt (2.6) och delas i stora rutor (riktvärde 2 km). En ruta
+  över sitt tak delas i fyra, och de i fyra igen, ned till ett minsta mått (riktvärde 250 m, större än vapnens
+  räckvidd). Fyra rutor med låg last blir en igen. Det är få gränser där det är tomt och fler där det behövs.
 - **Rutor tilldelas servrar.** Världsservern tilldelar varje ruta en cellserver efter last (spelare,
   förkroppsligade NPC:er, strider). En cellserver äger en sammanhängande grupp rutor. En server över sitt tak
   lämnar rutor i kanten till en granne eller till en ny server. En megastad kan ha tjugo servrar och en hel
@@ -206,9 +204,9 @@ och sikten byggs.
 - **Planetens stora drag bakas en gång.** Kedjan i 14.2 (plattor, erosion, klimat, biom, ådror) kan inte räknas
   ruta för ruta, eftersom en flod beror på hela sitt avrinningsområde. Den körs en gång när planeten skapas, till
   en grov karta som servern och alla klienter har som data. Detaljen ovanpå räknas ur fröet där den behövs.
-- **Läget är en sida och två heltal.** En plats på klotet anges som en av kubens sex sidor och ett läge på den i
-  hela centimetrar. Servern räknar aldrig med flyttal för var något är, och klienten ritar världen kring kameran
-  som nollpunkt, så att noggrannheten är densamma överallt på klotet.
+- **Läget är heltal.** En plats på planeten anges i hela centimetrar från kartans hörn. Servern räknar aldrig med
+  flyttal för var något är, och klienten ritar världen kring kameran som nollpunkt, så att noggrannheten är
+  densamma överallt.
 - **Samma mark inom centimetrar, och servern avgör.** Klient och server kör samma kod och får samma mark så när
   som på bråkdelar av en millimeter. Servern kontrollerar rörelse med några centimeters marginal. Där något ska
   stå exakt (en struktur, en plan) gäller serverns tal, och de skickas till klienten. En uppsättning kända svar
@@ -376,6 +374,42 @@ Ett verktyg vid sidan av spelet, för dem som driver världen.
 - **Allt en spelledare gör bokförs** med namn och orsak. Ingenting skapas vid sidan av huvudboken, inte heller av
   en spelledare.
 
+### 1.16 Vad som skickas
+
+Avsnitten ovan säger vilka program som finns. Det här säger vad som går på ledningen mellan cellserver och
+klient. Alla tal är riktvärden.
+
+**Tre slags trafik.**
+
+| Slag | Exempel | Hur | Takt |
+|---|---|---|---|
+| **Läge** | Var något är, åt vilket håll, i vilken fart | Opålitligt: det senaste gäller, ett tappat paket skickas inte om | Nära 10 gånger i sekunden, på medelhåll 5, på långt håll 1 |
+| **Verkan** | Förmåga, träff, skada, steg i ett jobb, värme | Pålitligt och i ordning | När det händer |
+| **Sällan** | Utrustningens recept, namn, en struktur, en plan | Pålitligt, en gång när saken kommer in i klientens värld, sedan bara ändringar | När det ändras |
+
+- **In och ut ur klientens värld.** Signaturfiltret (1.4) avgör när en sak börjar och slutar skickas. Klienten får
+  då hela saken en gång, och ett besked när den försvinner. Klienten vet ingenting om det som aldrig kommit in.
+- **Klienten visar världen en aning i efterhand** (150 ms) och jämnar ut rörelsen mellan två kända lägen. Sin
+  egen karaktär visar den genast.
+- **Uppåt skickar klienten sitt läge** 10 till 20 gånger i sekunden, opålitligt, och sina avsikter pålitligt.
+  Servern svarar med en rättning bara när läget bryter mot reglerna (1.5).
+- **Varje meddelande bär serverns varvnummer,** så att klient och server menar samma ögonblick.
+- **Lägen packas** som heltal i centimeter räknat från rutans hörn: omkring 14 byte för ett läge.
+
+**Bandbredd per klient.**
+
+| | Ned till klienten | Upp från klienten |
+|---|---|---|
+| Vildmark | 5 kB/s | 2 kB/s |
+| Stad eller strid | 20 kB/s | 2 kB/s |
+| Tak | 30 kB/s | 4 kB/s |
+
+- **När taket nås glesas läge ut, aldrig verkan.** Det avlägsna skickas mer sällan först. En träff eller ett steg
+  i ett jobb kommer alltid fram.
+- **Protokollet har ett versionsnummer.** En klient av fel version släpps inte in av gateway.
+
+Hundra saker i närheten tio gånger i sekunden är 14 kB/s, så talen går ihop på papper. De mäts i mätning 1.
+
 ---
 
 ## Del 2. Procedurell generering
@@ -441,10 +475,18 @@ profil kan dras med färre segment.
 
 Det här är förslagets största egna bygge. Skeppade spel (Borderlands, No Man's Sky, Warframe) får sin variation
 ur handgjorda delar som byts i platser, och inget färdigt bibliotek för att svarva och svepa i Godot hittades.
+Därför prövas det, ett slag av sak i taget:
+
+- **Ordningen:** först vapen, sedan dräkt, fordon och hus.
+- **Provet:** de första generatorerna för slaget ritas som stillbilder på måldatorn, och ägaren godkänner dem
+  eller inte. Inget slag byggs ut före sitt prov.
+- **Stoppregeln:** ett slag som faller två gånger går över till reträtten för just det slaget: fria färdiga
+  delar (CC0) i ritningens platser, som sträcks och skalas av föremålets tal. Receptet, grammatiken och de
+  frysta måtten är desamma, så inget annat ändras.
+
 Generatorerna byggs alltså själva, i regelbiblioteket, med Godots ArrayMesh som mottagare. Godots egna
 CSGPolygon3D (svarva, svepa) duger för att pröva profiler men inte för drift. geometry3Sharp (Boost) finns för
-det tyngre nätarbetet. De första generatorerna (rör, plåt, balk, vägg, skrov) görs och bedöms på stillbilder
-innan resten byggs, se risk 2.
+det tyngre nätarbetet.
 
 **2. Grammatik.** En ritning säger vilka delar som sitter var, hur de fäster i varandra och inom vilka mått.
 En karbin är låda, pipa, kolv, grepp, magasin och sikte, med fästpunkter mellan dem.
@@ -463,7 +505,7 @@ utrustning på håll, på samma sätt som hen läser en signatur. Utseendet kan 
 
 | Område | Hur det genereras | Vad som måste göras för hand |
 |---|---|---|
-| **Mark och planet** | Den kausala kedjan i avsnitt 14.2, bakad en gång för hela klotet till en grov karta (1.5), med detalj ur fröet. Marken ritas som rutor på kubens sex sidor, med finare rutor nära kameran (2.6). Tas färdigt: FastNoiseLite. Förebilder att föra över till C#: mapgen4, WorldEngine. | Kedjans regler, markritningen för klotet, materialprogram för mark, det delade markbiblioteket |
+| **Mark och planet** | Den kausala kedjan i avsnitt 14.2, bakad en gång för hela planeten till en grov karta (1.5), med detalj ur fröet (2.6). Tas färdigt: Terrain3D som ritar marken på klienten, FastNoiseLite. Förebilder att föra över till C#: mapgen4, WorldEngine. | Kedjans regler, materialprogram för mark, det delade markbiblioteket |
 | **Växter** | Varje art är ett recept för en växtgrammatik: förgrening, bladform, höjd. Arten följer av biomen. Formerna byggs en gång per art och ritas i mängd. | Grammatiken, ett tjugotal bladformer och barkmönster |
 | **Vapen och verktyg** | Delgeneratorer och en grammatik per vapentyp (tretton typer, avsnitt 7.3) | Profiler och fästpunkter per typ, greppens läge för händerna |
 | **Dräkt och kläder** | Sjutton platser är sjutton zoner på kroppen. Varje del är ett skal eller ett tyg som formas efter zonen och följer samma skelett. Viktklassen bestämmer tjocklek och täckning. Det som ligger under ett plagg döljs i stället för att hållas isär (förebild: geosets i World of Warcraft), efter en tabell över vad varje plats döljer och i vilken ordning lagren ligger. Mantlar och remmar: Godots SpringBoneSimulator3D. | En kropp, ett skelett, zonernas gränser, tabellen, tygets fall |
@@ -523,34 +565,25 @@ egenskaperna. Prägeln är allt däremellan.
 frysta tal (2.1), och markens höjd är lika inom centimetrar med servern som domare (1.5). Det som bara syns
 behöver inte vara lika mellan maskiner.
 
-### 2.6 Planeten som klot
+### 2.6 Planetens mark
 
-En planet är ett riktigt klot, och litet: **ett varv runt planeten tar ungefär en timme med det snabbaste
-markfordonet.** Det är måttet som ligger fast. Med ett lätt fordon i 150 km/h ger det en radie på 25 km
-(riktvärde): omkrets 157 km, yta 7 850 km². En tung, lastad crawler i 60 km/h behöver två och en halv timme för
-samma varv. Farten är alltså något man väljer och betalar för, i last och i signatur. Var och en av kubens sex
-sidor är knappt 40 km bred.
+En planet i spelet är ett stycke platt mark med hav eller ödemark runt om. Klotet är struket: det krävde en egen
+markritning, och gav på en så liten planet en horisont på några hundra meter.
 
-Radie 25 km är den minsta som håller. På ett mindre klot får strukturerna inte plats utan att vildmarken tar slut,
-och horisonten hamnar närmare än vapnens räckvidd.
-
-Ett litet klot syns. Horisonten ligger knappt 300 meter bort för den som står på marken och 450 meter från en
-crawlers hytt. Det som är längre bort än så göms av klotets rundning om det inte står högt: en ås, ett torn, en
-mast. Höjd blir därför värdefull för både sikt och sensorer, och signaturens regler (avsnitt 3.5) och vapnens
-räckvidder ska läsas mot det måttet. Klotets rundning är med i sikten som servern räknar (1.4).
-
-- **Kuben som blåsts upp.** Klotet ritas och räknas som sex sidor med var sitt rutnät. Samma indelning används av
-  servrarna (1.3), av markbiblioteket och av markritningen på klienten.
-- **Finare nära, grövre bort.** Varje sida delas i rutor som delas i fyra närmare kameran. Från omloppsbana syns
-  hela klotet grovt, på marken syns stenarna. Ett litet klot gör markritningen lättare: hela planeten ryms i
-  vanliga tal utan knep, och den grova kartan blir liten.
-- **Den grova kartan täcker hela klotet.** Kedjan i 14.2 räknas en gång för klotet: plattor, vindar, regnskugga,
-  floder. Kartan lagras som sex bilder, en per sida.
-- **Markritningen byggs själv.** Ingen färdig finns för ett klot i Godot. Terrain3D ritar bara platt mark upp
-  till 65 km och kan inte användas. Det är förslagets andra stora egna bygge, vid sidan av delgeneratorerna. Ett
-  öppet projekt (cuberact, MIT) finns att börja från.
-- **Tom mark kostar inga servrar.** Bara rutor med spelare har en cellserver. Med rutor på 2 km har en sida av
-  kuben tjugo gånger tjugo rutor, och en hel planet drygt tvåtusen.
+- **Storlek.** Marken är 60 gånger 60 km (riktvärde): 3 600 km². En lastad crawler i 60 km/h korsar den på en
+  timme, ett lätt fordon i 150 km/h på under en halvtimme. Måttet ryms i det färdiga verktyget, som klarar 65 km
+  per sida.
+- **Kanten.** Marken slutar i hav, eller i ödemark som inget fordon tar sig över. Skytteln landar inne på
+  kartan, så ingen behöver någonsin till kanten.
+- **Markritningen tas färdig.** Terrain3D ritar marken på klienten, med finare rutor nära kameran. Servern
+  använder det inte; den räknar höjd och framkomlighet ur det delade markbiblioteket (1.5).
+- **Den grova kartan täcker hela planeten.** Kedjan i 14.2 räknas en gång: plattor, vindar, regnskugga, floder.
+  Planetens grunddata (avstånd till stjärnan, axellutning, andel vatten) styr klimatet som förut; spelets mark
+  är den bit av planeten där folk bor.
+- **Sikten är verklig.** Utan klotets rundning syns en ås eller en mast på mils avstånd, som på en riktig planet.
+  Höjd, terräng och avstånd avgör vad som syns, och signaturens regler (avsnitt 3.5) gör resten.
+- **Tom mark kostar inga servrar.** Bara rutor med spelare har en cellserver. Med rutor på 2 km har en planet
+  niohundra.
 
 ### 2.7 Ljud ur recept
 
@@ -660,7 +693,7 @@ Klient och server delar aldrig minne eller processor, och varje speltest går ö
 
 1. **Indelningen är det svåraste i nätverket.** Tilldelning som ändras, överlämning och strid över en gräns är
    var för sig lösta problem, men tillsammans det som brukar ta längst tid. Rutnätet är det enklaste som håller.
-2. **Genererade saker kan se genererade ut.** Kvaliteten avgörs av profilerna och materialprogrammen, och de görs
+2. **Genererade saker kan se genererade ut.** Stoppregeln i 2.2 är skyddet. Kvaliteten avgörs av profilerna och materialprogrammen, och de görs
    för hand av någon med öga för form. Generering tar inte bort det arbetet, den koncentrerar det. Rena
    delgeneratorer för allt har ingen skeppad förebild. Reträtten är handgjorda delar i platserna, som sträcks
    och skalas av föremålets tal; receptet och grammatiken är desamma, så bytet kan göras slag för slag.
@@ -679,22 +712,26 @@ Klient och server delar aldrig minne eller processor, och varje speltest går ö
 9. **Orleans är oprövat tills det tas in.** Fogarna mellan alla moduler prövas varje natt i den fulla formen
    (1.1), men tjänsterna går då som vanliga program, inte i Orleans. Att koden är skriven med en ägare per sak
    gör bytet litet, inte ofarligt. Mätning 8 görs därför tidigt, som ett prov med en enda tjänst.
-10. **Klotet är ett andra stort eget bygge.** Markritningen för ett klot finns inte färdig i Godot. Den och
-    delgeneratorerna är de två ting i förslaget som ingen har gjort åt oss, och båda måste lyckas.
+10. **Delningen byggs före spelet.** Två cellservrar på samma planet, med skuggor och sömlös överlämning, finns
+    från första dagen. Det är arkitekturens dyraste del, och den löser en last som kommer först när en planet
+    har fler spelare än ett program klarar. Den är vald för att klustret ska vara verkligt från början. Priset
+    är att det svåraste byggs innan något går att spela.
 11. **Föremål kan ändra utseende.** Måtten är frysta, men utseendet följer senaste generatorn. Skyddet är
     jämförelsen mot godkända stillbilder (2.9), och det skyddet är bara så bra som den som godkänner.
 12. **Måldatorn är svag.** Inbyggd grafik ska rita en genererad värld. Det som räddar det är att detaljnivån är
     ett tal i generatorn. Om 30 bilder i sekunden inte nås på ett torg sänks taken i 2.10, aldrig reglerna för
     vem som syns.
-13. **Klotet är litet mot det konceptet lovar.** En yta på 7 850 km² ska rymma megastad, vildmark, leder, femhundra
-    till femtusen spelare och tiotusentals strukturer. Långa, lugna sträckor (avsnitt 3.3) blir en timme eller
-    två, inte dagar, och horisonten på 300 meter gör att de längsta skotthållen bara finns från höjder. Det ska
-    prövas mot konceptets avstånd och räckvidder innan det förs in där.
+13. **Planeten är liten mot det konceptet lovar.** 3 600 km² ska rymma megastad, vildmark, leder, femhundra till
+    femtusen spelare och tiotusentals strukturer. Långa, lugna sträckor (avsnitt 3.3) blir en timme, inte dagar.
+    Det ska prövas mot konceptets avstånd innan det förs in där.
 14. **En byggnad går inte att gömma.** Byggnader skickas till alla inom en radie. Ett fuskprogram kan alltså visa
     varje bas inom en kilometer, också den som ligger bakom en ås. Det som händer i den är fortfarande dolt.
 15. **Det fria räcker kanske inte.** Fria bibliotek har människor, vanliga djur och allmänna rörelser. Spelets
     egna rörelser (fältarbete, tretton vapentyper) och ovanliga kroppsplaner finns troligen inte, och hamnar på
     köplistan.
+16. **Ingen ordning är satt.** Dokumentet säger vad som ska finnas, inte i vilken ordning. Allt som mäts tidigt
+    är teknik, och inget säger när strid och fältarbete första gången går att spela. Ordningen sätts när
+    delmålen bryts ut, och till dess står risken kvar att tekniken byggs före spelet.
 
 ## Gjorda val
 
@@ -719,14 +756,14 @@ Klient och server delar aldrig minne eller processor, och varje speltest går ö
 | Indelning | Ett delbart rutnät med tilldelning efter last. Voronoi är struket. |
 | En värld eller flera | En värld, alla i samma kluster |
 | NPC-beslut | Regler och nytta. Språkmodell bara för text, aldrig för beslut. |
-| Formernas grund | Delgeneratorer och grammatik |
+| Formernas grund | Delgeneratorer och grammatik, prövade ett slag i taget; ett slag som faller två gånger får fria färdiga delar |
 | Prägelns frihet | Proportioner, delar, yta, mönster, stilmall och stämpel. Stämpeln ur grundformer. |
 | Genererat och handgjort | Allt tillverkat genereras; det levande har handgjord grund som formas av tal |
 | Bildstil | Sann och stram. Fotorealism är riktningen för framtiden. |
 | Måldator | AMD Ryzen 5 5600G utan grafikkort, 1080p i 30 bilder i sekunden. En bildnivå och en ritare byggs nu. Servern går på utvecklingsdatorn. |
 | Receptens version | Måtten fryses i föremålet; utseendet följer senaste generatorn |
 | Hus inuti | Planen är sanningen och räknas i det delade biblioteket; formen är klädsel |
-| Planeten | Ett riktigt klot, ett varv på en timme med det snabbaste markfordonet (radie 25 km), ritat och indelat som en kub med sex sidor |
+| Planeten | Platt mark, 60 gånger 60 km, med hav eller ödemark runt om. Klotet är struket. Terrain3D ritar marken. |
 | Kropp och plagg | Byggnaden styrs av skelettet, så plaggen följer med |
 | Trängsel | En sammanslagen form per karaktär, enklare på håll, tak för antal i full detalj |
 | Djurens ambition | Fyra till sex riggmallar med delvarianter och uträknad gång |
@@ -738,8 +775,8 @@ Klient och server delar aldrig minne eller processor, och varje speltest går ö
    sekunden. Det som mäts är tiden per varv, skräpsamlarens längsta paus och bandbredden per klient.
 2. **Samma mark:** kända svar för höjd och framkomlighet på Windows och Linux, i klient och server, med
    skillnaden under marginalen.
-3. **De första delgeneratorerna:** rör, plåt, balk, vägg och skrov, bedömda på stillbilder från måldatorn,
-   innan resten byggs. Det är provet på om delgeneratorer håller stilen.
+3. **De första delgeneratorerna:** provet för det första slaget, vapen, på stillbilder från måldatorn, med
+   stoppregeln i 2.2.
 4. **Överlämning:** en entitet som byter cellserver mitt i en strid, utan att något av värde finns två gånger
    eller ingen gång.
 5. **Löpnumret:** en cellserver fryses, dess ruta ges till en annan, och den frysta släpps. Ingenting den
@@ -749,7 +786,8 @@ Klient och server delar aldrig minne eller processor, och varje speltest går ö
    sekunden.
 8. **Orleans bredvid last:** tjänsterna på samma maskin som en fullt lastad cellserver, utan att någon av dem
    störs.
-9. **Klotets mark:** en sida av kuben ritad från omloppshöjd ned till marken utan hack, på måldatorn.
+9. **Marken:** en planet i Terrain3D med genererad mark, från en hög ås ned till marken utan hack, på
+   måldatorn.
 10. **Trängsel:** 300 karaktärer med genererad utrustning på ett torg, på måldatorn, mot taken i 2.10.
 11. **Ritaren:** samma scen i Godots lätta och fulla ritare på måldatorn. Den som håller 30 bilder i sekunden
     med bäst bild väljs, och bara den byggs för.
