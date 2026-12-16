@@ -96,6 +96,21 @@ Alla roller i spelet gör i grunden samma sak: en expedition i sex led.
 | **Tre vänner på kvällarna** | Flerbesättning, smuggling, bärgning, ruiner | En by, ett rykte, ett fordon för varje årstid |
 | **Ett gille** | Stad, charter, noder, konvojer, belägringar | Makt över en tullsats, ett namn på kartan |
 
+### 2.5 Karaktären, kameran och sambandet
+
+- **En karaktär per konto.** En karaktär, en neural registrering, ett rykte. Rollen byts genom att byta chip
+  och utrustning, inte karaktär. Svek och rykte betyder något, eftersom ingen kan byta ansikte.
+- **Skapandet bestämmer bara utseende och namn.** Karaktärerna är människor. Utseendet är fritt och påverkar
+  ingenting i spelet. Allt karaktären kan kommer ur chip, utrustning och kunskap, och lärlingskontraktet
+  (avsnitt 7.5) ger den första rollen. Inget val vid skapandet går att ångra sig om.
+- **Tredje person, fri kamera.** Kameran ligger bakom karaktären med fri vridning och zoom, till fots och i
+  fordon. Den visar dräkt och utrustning och ger överblick över skydd och flank.
+- **Tangentbord och mus, och handkontroll, på lika villkor.** Åtta förmågor, målbyte och arbete i steg ryms
+  på en handkontroll, och gränssnittet byggs för båda från början.
+- **Prat är fritt, data sänder.** Samtal i närheten, i gruppen och i gillet kostar ingenting. Det som sänder
+  och syns är det spelet delar åt gruppen: delat lås, markeringar, sensorbild och position på kartan.
+  Radiotystnad är ett val, och gruppen ser då bara vad var och en själv ser.
+
 ## 3. Grundreglerna
 
 Sju regler gäller överallt. Allt annat i dokumentet är tillämpningar av dem.
@@ -181,6 +196,11 @@ strid mot den som har tagit sig in.
 - Städer, kolonier och kontrollnoder kan blockeras när som helst men bara erövras i ett fönster som försvararen
   valt.
 - Det som verkligen är övergivet återgår till världen som skrot.
+
+**Utloggning.** Utanför stad försvinner karaktären, och fordonet hen sitter i, efter trettio sekunder i
+stillhet. Har någon låst hen, eller har hen stridit eller forcerat de senaste minuterna, står allt kvar i fem
+minuter och kan slås ut och tömmas. En tappad anslutning räknas likadant. Spelaren kommer tillbaka på samma
+plats. Ingen undkommer ett rån genom att logga ut, och ingen förlorar något på att logga ut i lugn och ro.
 
 ### 3.5 Källor och slut
 
@@ -1162,6 +1182,16 @@ mot samma tomträtter som strukturer i vildmarken (avsnitt 10.3) och har alltid 
 fabriker får bara plats i industridistriktet, till högt pris, eller ute i en spelarstad. Lokalen har fysiska montrar och NPC-expediter så att den är öppen
 dygnet runt, betalar skatt till stadsdelen och drar nytta av förbipasserande spelar- och NPC-trafik.
 
+**Tjänster med kunder.** Staden har yrken som inte är expedition, strid eller tillverkning, och vart och ett
+är en lokal som en spelare driver:
+
+- *Kirurgen* opererar in och kalibrerar chip.
+- *Klinikläkaren* kortar neural chock och lagar chipslitage (avsnitt 7.6).
+- *Cantinavärden* förmedlar besättningar, kontrakt och rykten mot avgift.
+- *Mäklaren* köper och säljer underrättelser och datakärnor.
+
+Ingen tjänst ger en tillfällig bonus att hämta inför varje tur. Kunden kommer för att hen behöver tjänsten.
+
 ### 10.2 Regional handel
 
 Spelare kan söka i det lokala handelsnätverket för den stad eller region de befinner sig i och se var varor
@@ -1924,7 +1954,8 @@ ovan. De är inte prövade en gång till, utom dräktens dubbla mått och den en
 striden 39 sekunder i median och bakhållet ger ett försprång i stället för en död. Motvikterna i striden är regler för alla och prövade: värme som gradvis sänker
 träffbilden, och skärande skada där en liten del går förbi dräkten. Med dem vinner ingen uppsättning överallt.
 En blandad grupp slår tre lika när samverkan räknas med.
-Gillet (avsnitt 10.6) och fältarbetet (avsnitt 3.8) är inte prövade. Strukturerna (avsnitt 10.3) och hantverket (avsnitt 7.7) är prövade en gång
+Gillet (avsnitt 10.6), fältarbetet (avsnitt 3.8), utloggningen (avsnitt 3.4) och stadens tjänster (avsnitt 10.1)
+är inte prövade. Strukturerna (avsnitt 10.3) och hantverket (avsnitt 7.7) är prövade en gång
 ([Strukturer och hantverk](modell/strukturer-och-hantverk.md)). Tomträtterna räcker. Sju beslut efter prövningen
 är införda och inte prövade en gång till.
 
