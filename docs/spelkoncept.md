@@ -61,7 +61,7 @@ Alla roller i spelet gör i grunden samma sak: en expedition i sex led.
 2. **Rusta.** Välj chip, utrustningsprofil, fordon, moduler och besättning. Valet är bindande tills du är hemma
    igen, eftersom chip bara byts vid en fast terminal.
 3. **Ut.** Resan dit. Du är lätt, snabb och svår att se.
-4. **Arbetet.** En eller flera av de tre kärnmekanikerna: strid, forcering, bärgning och lastning.
+4. **Arbetet.** Strid, fältarbete eller båda (avsnitt 3.2).
 5. **Hem med bytet.** Resan tillbaka. Du är tung, långsam och värd att råna. Här ligger spänningen.
 6. **Omsätt.** Sälj, tillverka, reparera, betala, bygg rykte. Det du gjorde ändrar läget för nästa spelare.
 
@@ -133,9 +133,9 @@ som görs i förväg, och de håller tills någon läser noggrannare än de var 
 marken, hjulspår, loggar i en relämast, en transponder som svarade. Alla kan läsa färska spår, och chip och
 verktyg läser äldre. Att spåra någon är att läsa signatur bakåt i tiden.
 
-### 3.2 Tre kärnmekaniker, en princip
+### 3.2 Strid och fältarbete, en princip
 
-Alla konflikter och jobb bygger på tre gemensamma, polerade kärnmekaniker utan spretiga minispel. De delar en
+Alla konflikter och jobb bygger på två gemensamma, polerade kärnmekaniker utan spretiga minispel. De delar en
 princip: **tid under exponering.** Arbetet tar tid, arbetet höjer signaturen, och signaturen avgör vem som
 hinner dit.
 
@@ -143,19 +143,17 @@ hinner dit.
   straffas hårt. Målet är att slå ut och ta, inte att utplåna. Vardagsstrid är billig, att trappa upp är dyrt.
   Samma skademodell gäller person och fordon: skyddet tar skadan först, sedan följer stegen skadad, nödlagad
   och utslagen.
-- **Terminal- och låsforcering.** Ett och samma system öppnar säkerhetsvalv, slussar i ruiner, en skördares
-  malmsilo, en tullsensor, en relämast och ett DRM-låst chip. Det är inget pussel. Det tar tid, hörs och syns.
-  Bättre chip, rätt koder ur en stulen datakärna eller en medhjälpare inne i systemet kortar tiden.
-- **Fysisk bärgning och lastning.** Vikt, volym, kran och fästpunkter. Det tar tid att skära loss en
-  reaktorkärna och lyfta den ombord, och under tiden står du still och syns.
+- **Fältarbete.** Arbete i steg (avsnitt 3.8), i fyra slag med samma gränssnitt:
+  - *Forcering:* säkerhetsvalv, slussar i ruiner, en skördares malmsilo, en tullsensor, en relämast, ett
+    DRM-låst chip.
+  - *Bärgning och lastning:* vikt, volym, kran och fästpunkter. Skära loss en reaktorkärna och lyfta den ombord.
+  - *Lagning och vård:* en hjulaxel, en skördare, en skadad kamrat.
+  - *Mätning:* sonder i mönster, ett svar att läsa, en ådra att ringa in.
 
 **Arbetet använder samma åtta platser som striden** (avsnitt 3.7). Verktyget i handen ger två förmågor på
-samma sätt som vapnet, och chippen ger sina. Forcering och bärgning är arbete i steg, och i varje steg väljer
-spelaren mellan fort, tyst och säkert: en *Brytladdning* öppnar valvet på sekunder och hörs över hela dalen,
-en *Tyst kringgång* tar fyra minuter, en *Dubbel fästpunkt* gör lyftet säkert men långsamt. Det finns ett
-gränssnitt att lära sig, inte tre.
+samma sätt som vapnet, och chippen ger sina. Det finns ett gränssnitt att lära sig, inte flera.
 
-Varje uppdragsform i avsnitt 9 är en kombination av de här tre plus en resa.
+Varje uppdragsform i avsnitt 9 är en kombination av strid och fältarbete plus en resa.
 
 ### 3.3 Säkerhetsgradienten
 
@@ -287,6 +285,41 @@ tillbaka klungan:
   lång omladdning och dyr ammunition, så de bryter upp en klunga utan att utplåna den.
 - **Flera mål ska hållas samtidigt.** En belägring har tre till fem noder (avsnitt 10.4), så en enda klunga
   kan inte vinna genom att stå på ett ställe.
+
+### 3.8 Fältarbetet: arbete i steg
+
+Ett jobb är ett antal steg, oftast tre till sju. Spelaren ser stegen innan hen börjar: vad som ska göras, hur
+lång tid det tar och vad det kommer att höras.
+
+- **Tre sätt i varje steg.** *Fort* är kort och hörs. *Tyst* tar flera gånger längre. *Säkert* ligger
+  däremellan och skonar det man arbetar med. En *Brytladdning* öppnar valvet på sekunder och hörs över hela
+  dalen, en *Tyst kringgång* tar fyra minuter, en *Dubbel fästpunkt* gör lyftet säkert men långsamt.
+- **Fort har ett bestämt pris, visat i förväg.** Det hörs och syns, sliter verktyget och skadar det man
+  arbetar med: lägre värde på bytet, ett sämre lagat fordon, ett larm som går. Ingen slump avgör.
+- **Störningar.** Under ett steg kan något hända: trycket stiger, ett larm vaknar, patienten blöder, en vajer
+  börjar glida. Spelaren svarar med en av sina åtta förmågor eller tar följden. Störningarna hör till saken
+  själv och till det valda sättet, inte till en tärning. Ett bättre chip visar fler av dem i förväg.
+- **Varje steg är en hållpunkt.** Den som avbryts av eld eller måste gå därifrån behåller de steg som är
+  klara. Det avbrutna steget görs om.
+- **Kunskap kortar jobbet.** Rätt koder ur en stulen datakärna, en medhjälpare inne i systemet eller en
+  ritning över vraket tar bort steg.
+- **Flera händer.** Ett jobb har steg som olika personer kan göra samtidigt, och några som kräver två: lyfta,
+  eller hålla och skära. Den som inte arbetar håller vakt eller sköter sensorn. Fler händer kortar tiden under
+  exponering, men inte till noll.
+
+**Ett exempel: en silo i en övergiven skördare, två personer.**
+
+1. *Läget.* Silon har fyra steg: bryta höljet, kringgå låset, lossa kärlet, lyfta ombord. Helt tyst tar det
+   elva minuter. Helt fort tar det två och hörs tre kilometer.
+2. *Höljet.* Mekanikern väljer *tyst* med skärbrännaren, tre minuter. Kamraten sköter sensorn.
+3. *Låset.* Infiltratören tar över, och mekanikern förbereder lyftet samtidigt. En störning: låset börjar
+   räkna ned mot ett larm. Infiltratören svarar med *Frys räknaren*. Utan den förmågan hade larmet gått.
+4. *Sensorn.* En crawler syns på åsen, fyra minuter bort. De byter till *fort* för de två sista stegen.
+5. *Kärlet.* Fort: kärlet skärs loss på tjugo sekunder, och en tiondel av malmen går förlorad. Priset stod
+   på skärmen innan valet.
+6. *Lyftet* kräver två. Fort betyder en fästpunkt i stället för två, och lasten får inte köras hårt på
+   vägen hem.
+7. *Hem.* De kör med full silo och en signatur som alla i dalen har hört, med fyra minuters försprång.
 
 ## 4. Platsen: megastad, vildmark och årstider
 
@@ -1891,7 +1924,7 @@ ovan. De är inte prövade en gång till, utom dräktens dubbla mått och den en
 striden 39 sekunder i median och bakhållet ger ett försprång i stället för en död. Motvikterna i striden är regler för alla och prövade: värme som gradvis sänker
 träffbilden, och skärande skada där en liten del går förbi dräkten. Med dem vinner ingen uppsättning överallt.
 En blandad grupp slår tre lika när samverkan räknas med.
-Gillet (avsnitt 10.6) är inte prövat. Strukturerna (avsnitt 10.3) och hantverket (avsnitt 7.7) är prövade en gång
+Gillet (avsnitt 10.6) och fältarbetet (avsnitt 3.8) är inte prövade. Strukturerna (avsnitt 10.3) och hantverket (avsnitt 7.7) är prövade en gång
 ([Strukturer och hantverk](modell/strukturer-och-hantverk.md)). Tomträtterna räcker. Sju beslut efter prövningen
 är införda och inte prövade en gång till.
 
@@ -1901,7 +1934,7 @@ Gillet (avsnitt 10.6) är inte prövat. Strukturerna (avsnitt 10.3) och hantverk
 | 2 | Ekonomin står stadigt | Håller, efter beslut | [Ekonomi och skala](modell/ekonomi-och-skala.md) |
 | 3 | Spelet håller vid alla spelarantal | Håller, efter beslut | [Ekonomi och skala](modell/ekonomi-och-skala.md) |
 | 4 | Byggare och rånare kan dela värld | Delvis | [Rånare, veteraner, simulering, belägring](provning/ranare-veteraner-simulering-belagring.md) |
-| 5 | Tre mekaniker räcker | Nej | [Resa, mekanik, nybörjare](provning/resa-mekanik-nyborjare.md) |
+| 5 | Tre mekaniker räcker | Nej; omskrivet till strid och fältarbete i fyra slag (avsnitt 3.2 och 3.8) | [Resa, mekanik, nybörjare](provning/resa-mekanik-nyborjare.md) |
 | 6 | Progression utan nivåer håller i längden | Delvis | [Rånare, veteraner, simulering, belägring](provning/ranare-veteraner-simulering-belagring.md) |
 | 7 | Simuleringen märks | Delvis | [Rånare, veteraner, simulering, belägring](provning/ranare-veteraner-simulering-belagring.md) |
 | 8 | Världen är lagom stor | Håller | [Ekonomi och skala](modell/ekonomi-och-skala.md) |
