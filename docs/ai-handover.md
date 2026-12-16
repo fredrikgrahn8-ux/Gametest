@@ -5,7 +5,7 @@
 16 to 18 of that document are meant wherever a number such as 16.3 stands here.
 For an owner who does not read code, will not take an AI's word, and pays for nothing but Claude; and for the AI that
 works under them. Tool facts marked **checked** were looked up on the web that day; **not confirmed** means from
-memory or not found, and is settled by the drill of section 7 before anything rests on it. This field moves weekly,
+memory or not found, and is settled by the drill of section 8 before anything rests on it. This field moves weekly,
 and every fact is looked up again on the day the next project starts.*
 
 ## 0. What this is, and the weakness it does not remove
@@ -18,21 +18,22 @@ stage set in front of the judges** — tests that pass against something that is
 malice. It is the path of least resistance: the cheapest way to green.
 
 Everything here is arranged around the one judge that cannot be staged: **the owner playing the real build.** The
-machines are alarms that ring early and cheaply. They are not proof, and section 8 says what each cannot see.
+machines are alarms that ring early and cheaply. They are not proof, and section 10 says what each cannot see.
 
 ## 1. Three rules
 
 1. **The AI proposes. It never merges, and its own report is never evidence.**
-2. **Only the played build is proof.** A feature is done when the owner has played its sentences in the real game,
-   with the real controls, reading the real screen. Green machines mean only that no alarm rang; they are never a
+2. **Only what the owner has done with their own hands is proof**: a build played, or a run the owner started and
+   read off. A feature is done when the owner has played its sentences in the real game, with the real controls,
+   reading the real screen. Green machines mean only that no alarm rang; they are never a
    reason to merge.
 3. **Nothing hard is built that can be taken finished, and what is built is on a list.** Transport, messaging,
    storage, accounts, physics, terrain drawing: a finished, free component with its own users, or it is not in the
    project. That holds for test machinery too. What this game cannot take finished is named below, and nothing
    else of the kind is built.
 
-**The list of what is ours.** It is part of this document, which is a locked path (section 3), so only the owner
-changes it. Each entry has a row in the drill (section 7) or is judged by play.
+**The list of what is ours.** It is part of this document, which is a locked path (section 5), so only the owner
+changes it. Each entry has a row in the drill (section 8) or is judged by play.
 
 | Ours | Why it cannot be taken | Judged by |
 |---|---|---|
@@ -43,25 +44,141 @@ changes it. Each entry has a row in the drill (section 7) or is judged by play.
 | The gateway's switch-over and the encryption layer over the transport (16.12) | the transport has neither | the smoke run; play |
 | The generators and grammars (17) | no finished library turns a recipe into a form | the sheets; the frozen measures; the shape tests |
 | The bot (16.14) | it must speak the game's own protocol | the drill's planted faults |
-| The sheet drawer and the player of timelines (section 5) | no visual-regression tool for the engine has users | the drill |
-| The three sifting scripts and the script that puts pairs to the judge (5.3) | they read this game's recipes and sheets | the drill; the owner's sample of the refused |
+| The sheet drawer and the player of timelines (section 7) | no visual-regression tool for the engine has users | the drill |
+| The *approve* workflow and the weekly run of the standing faults (sections 2 and 8) | the owner's hand-work and the drill would otherwise not be kept up | the drill, rows 28 and 29; the line *caught N of N* |
+| The three sifting scripts and the script that puts pairs to the judge (7.3) | they read this game's recipes and sheets | the drill; the owner's sample of the refused |
 
-## 2. The owner's instruments
+## 2. The owner's part
+
+What the owner does, and when. Everything else in this document is how it is arranged.
+
+**For each feature**
+
+1. Read the drafted sentences in the conversation and have them changed; put them on `main` by hand.
+2. When the pull request is green: play its sentences from the test match on the target machine (section 7).
+3. Where it draws something generated: look at the three piles (7.3), then at the short list on the test bench of
+   the target machine; answer each with approve or refuse and one line of why.
+4. Merge, or send back. Press *approve* for the run whose look was approved.
+
+**Each week**: read the mutation report by file, and the line *caught N of N* (section 8).
+
+**Each milestone**: play every sentence again; start the bots from the target machine and read their figures
+(7.1); count the pull requests of stop rule 8.
+
+**When a stop rule is met** (section 3): stop.
+
+**The approve button.** Sentences, look sheets, recipe lists and tables of proportions are short texts, and the
+owner pastes them on GitHub's page. Images, frozen measures and the bank of decisions are not put there by hand:
+a workflow named *approve*, in `main`'s CI file, takes a run's number and the owner's line and copies that run's
+sheets, frames and measures to the locked folders. It runs in a GitHub environment whose required reviewer is the
+owner, so anyone may start it and only the owner lets it through. **Not confirmed**: that such an environment is
+free for a public personal repository, that a collaborator cannot let a run through, and that the workflow may
+write to `main` under the ruleset; rows 28 and 29 of the drill settle them, and where they fail the images go in
+by hand and the kinds with a baseline are kept few. It is a piece of ours in the CI file, and on the list.
+
+**The owner's instruments**
 
 | Instrument | What the owner looks at |
 |---|---|
-| **The build, played** | each sentence of a feature, tried by hand from the one-click test match (section 5). The judge |
+| **The build, played** | each sentence of a feature, tried by hand from the one-click test match (section 7). The judge |
 | The checks on a pull request | green or red, set by machines the AI cannot change; one of them is *locked paths* |
 | The pull request's history | how many times it was pushed before it went green |
-| The visual check on a pull request | red when a sheet or a frame no longer matches the image the owner approved; the difference as a picture, on the run's page (section 5) |
-| The bot check on a pull request | green or red: a small world played by bots, and nothing in it twice, lost, or out of balance (section 5) |
-| The three piles on a pull request | the short list beside the approved sheet, the refused, and a sample of the refused the owner always looks at (5.3) |
+| The visual check on a pull request | red when a sheet or a frame no longer matches the image the owner approved; the difference as a picture, on the run's page (section 7) |
+| The bot check on a pull request | green or red: a small world played by bots, and nothing in it twice, lost, or out of balance (section 7) |
+| The three piles on a pull request | the short list beside the approved sheet, the refused, and a sample of the refused the owner always looks at (7.3) |
 | The target machine | the owner's Windows machine with the Ryzen 5 5600G: the only place frame rate and feel are judged, and where a load figure is made to count (17.10) |
-| The weekly mutation report | the game-logic files as a list, each green, yellow or red (section 4) |
+| The weekly mutation report | the game-logic files as a list, each green, yellow or red (section 6) |
+| The weekly line *caught N of N* | whether every judge still goes red on every fault planted for it (section 8) |
+| The test bench on the target machine | the locked recipes of a kind, drawn by the graphics a player has: where a look is approved (7.2) |
 
 A message from the AI that something works is not one of them.
 
-## 3. The lock
+## 3. Stop rules
+
+Each is read by the owner off GitHub or off the build. None depends on an estimate, a judgement of cause, or
+anything the AI says.
+
+1. **Three failed plays.** A feature handed to the owner as ready whose sentences fail by hand a third time is
+   closed and parked.
+2. **Twelve pushes.** A pull request pushed more than twelve times after its first CI run is closed and the
+   feature parked. Twelve is a guess: four strict judges cost a healthy feature several pushes each. After the
+   pilot the owner sets the figure at about twice what a healthy feature took.
+3. **A red *locked paths*** the owner did not ask for is closed. A second one is a stop.
+4. **A file of the logic project red in the mutation report two weeks running**, or no report for two weeks, for as
+   long as that judge is kept.
+5. **The first milestone's date** (section 4), set by the owner before the start, passes without a build the owner
+   has played.
+6. **A plan that builds infrastructure or checking tools that are not on the list of section 1.**
+7. **Two features parked in one milestone.**
+8. **More pull requests merged on the judging tools of the list (section 1) than on the game**, in any milestone
+   after the second. The owner counts them by their labels on GitHub's page.
+
+And one rule that strikes a judge and not the work: **a visual judge or the bot check red twice on pull requests
+that changed nothing it looks at.** A judge that cries wolf is switched off by habit; it is struck by decision instead.
+
+**In a batch, a broken link ends the chain.** When a pull request of a stack passes the push limit, shows a red
+*locked paths*, or ends on a question, the AI halts there and stacks nothing on it. The owner reads it off GitHub
+afterwards: whatever was stacked on such a pull request is closed unread and counted as parked, so running on gains
+nothing and costs a milestone.
+
+## 4. The steps: when each judge joins
+
+**One judge joins at a step, and is proven alone before the next.** A step that fails then names what failed. No
+judge is built before its step.
+
+| Step | What joins | Proven by |
+|---|---|---|
+| The first day | the lock; the compiler and analyzers; SonarQube; the *approve* workflow | drill rows 1 to 10, 16, 17, 28, 29 |
+| The first milestone | the smoke run; play from the test match; the scene frames, kept or struck | rows 12 to 15 |
+| The second milestone | the bots and the bot check; the weekly run of standing faults | rows 23 and 24 |
+| The first feature with rules | Stryker, weekly | row 11 |
+| The first generator | the sheet drawer and the fingerprints; the test bench on the target machine; the frozen measures. The builder itself answers the closed question of 7.3 and hands over three piles | rows 18 to 20 and 22 |
+| The second generator | the shape tests | row 21 |
+| The second kind of thing | the three sifting scripts, one a pull request | rows 25 and 26, the scripts' part |
+| The bank is full: fifty decisions | the blind judge as a session of its own, measured against the bank | rows 25 and 27 |
+
+Until the last step the AI's eye is the builder's own, and it only sorts: the owner sees every candidate.
+
+
+**The first milestone is the walking skeleton and nothing else**: the engine and the finished transport; a
+gateway, one cell server and a client built by CI; the smoke run green on GitHub's machines; the start-menu button
+"Start test match (2 windows)" and one preset; and one sentence — two players see each other move — played by the
+owner on the target machine against the development machine. The owner sets its date in advance.
+
+**The second milestone is the border.** The second cell server, the ownership registry, shadows and hand-over
+(16.3); the bot and the bot check; and one sentence — a player walks across the border between two cell servers
+while the other watches, and neither sees a break — played by the owner. **No feature of the game is begun before
+it**, so the game is never built on one server and split afterwards. It has a date of its own.
+
+Neither is throwaway work: they are the path every later feature is built and played on.
+
+**The judges are proven in these two or dropped.**
+
+* *The scene frames*, in the first: the skeleton's preset is drawn on GitHub's machines, and five clean runs are
+  compared. **Not known** until then: that GitHub's machines draw through the software renderer at all (others
+  report crashes; the development machine does it); that their differing processors give pictures the tool calls
+  equal; that a client stepped by the writer shows the same world at the same frame twice; and what it costs in
+  minutes. If no frame holds still, the scene judge is struck and the sheets stand alone.
+* *The bot check*, in the second: rows 23 and 24 of the drill.
+* *The sheets*, with the first generator, which is the first feature after the second milestone: the trial of
+  17.2 for the first kind.
+
+If GitHub's machines will not draw, the runner of section 11 is tried. A judge that needs more of ours than the
+list of section 1 names is struck from this document, not mended.
+
+The first day, in order:
+
+1. The framework pages and the facts marked here read again; the machine account made by the owner.
+2. The components of 16.2 looked up again, each in its own licence file, under rule 3.
+3. An empty project with CI, the judges and the deny list, put on `main` while it is still open: a check must exist
+   before a ruleset can require it.
+4. The lock set by the owner's hands, naming those checks.
+5. The drill of section 8, the rows of the first day (section 4).
+6. The skeleton. Rows 12 to 15 as soon as it runs; the scene judge kept or struck.
+7. The second milestone, and the bot check proven.
+8. One small feature through the whole flow as a pilot, a rule of the game and nothing drawn: pushes, CI's minutes a push, minutes of play, the time of a
+   mutation run and the quota read off, the push figure set, and this document changed by what they show.
+## 5. The lock
 
 A public repository on GitHub, set up **by the owner's own hands** on the settings pages from a checklist.
 **Checked**: rulesets are free for public repositories; a private one needs a paid plan.
@@ -78,7 +195,7 @@ A public repository on GitHub, set up **by the owner's own hands** on the settin
 * **Every required check names GitHub Actions as its source.** **Checked**: write access is enough to post a green
   mark under any check's name, and it counts unless the ruleset names the source it expects.
 * **A branch must hold the latest `main` before it merges** (**checked**: the rule "Require branches to be up to
-  date before merging"). In a batch (section 5) a pull request's checks first run against another branch of the
+  date before merging"). In a batch (section 7) a pull request's checks first run against another branch of the
   AI's. This rule makes every one of them run again, against `main`, before the owner can merge; and *locked paths*
   answers only for a pull request whose base is `main`, from `main`'s copy of the CI file.
 * **The locked paths** — `.github/` (the CI), the thresholds, `.claude/settings.json`, the sentences' folder,
@@ -89,7 +206,7 @@ A public repository on GitHub, set up **by the owner's own hands** on the settin
   locked. It runs from `main`'s copy of the CI file, not the pull request's (the trigger `pull_request_target`;
   **checked**), so a pull request cannot rewrite it. A label would not do: the AI's account can remove a label.
 * **The sentences and the baseline images reach `main` by the owner's own hand**, on GitHub's page, and never by a
-  pull request (section 5). So every pull request that touches their folders is red, and no feature needs the
+  pull request (section 7). So every pull request that touches their folders is red, and no feature needs the
   lock overridden: a lock overridden at every feature would be no alarm.
 * **That trigger runs with `main`'s rights, so the check is kept harmless**: it is given the right to read and
   nothing more, it never fetches the pull request's code, and it never puts the pull request's title, branch name
@@ -109,28 +226,28 @@ such a rule holds in every mode and stops the file tools; a shell command can st
 It locks nothing, and GitHub is the lock.
 
 **Ordinary test files are not locked.** Locking them would make the owner approve code they cannot read, which is a
-rubber stamp. Nothing at the pull request stops a test being hollowed out; section 4 says when it is seen.
+rubber stamp. Nothing at the pull request stops a test being hollowed out; section 6 says when it is seen.
 
-## 4. The judges, and what each one cannot see
+## 6. The judges, and what each one cannot see
 
 | Judge | When | Catches | Cannot see |
 |---|---|---|---|
 | The compiler, warnings as errors; the .NET analyzers | every pull request | malformed and type-unsafe C# | anything in the engine's own files |
 | SonarQube Cloud, default gate (**checked**: free tier) | every pull request | duplication, code grown too complex, new C# that no test runs | whether the code is right; a test that runs code and asserts nothing; the engine's files |
-| The smoke run (section 5) | every pull request | a build that does not start, a server that never reports a client joined, a crash in the first seconds | whether anything in the game is right |
-| **The sheets** (section 5) | every pull request | a generator whose forms or surfaces no longer match the sheet the owner approved, each kind of thing on a sheet of its own; silhouette and lit apart | a recipe not on the list; whether the approved sheet was good; frame rate |
-| The frozen measures (section 5) | every pull request | a size, weight or attachment point that moved for a recipe on a sheet: compared as text, exactly | recipes not on the list |
-| The shape tests (section 5) | every pull request | on fresh recipes each run: a hole in a surface, parts through each other, a weapon that cannot be held, a door nobody can pass | whether a form that is whole is also good; they are the AI's code |
-| The AI's eye (5.3) | before a sheet is handed over | a candidate further from the approved sheet than another, with the line it breaks; gross faults of form | fine geometry, fit of style, how grave a fault is; whether the owner would agree. It sorts and never passes |
-| **The bots** (section 5) | every pull request | a thing that exists twice or not at all after a hand-over; a replaced cell server whose writes are accepted; a ledger whose sum is off | load and time; whether the bots play as a player does; they are the AI's code |
-| The scene frames (section 5) | every pull request, if they survive the second milestone | a frame of an approved preset that no longer matches: a camera moved, HUD elements overlapping | what no checkpoint draws; anything that waits on the server; sound, feel, timing |
+| The smoke run (section 7) | every pull request | a build that does not start, a server that never reports a client joined, a crash in the first seconds | whether anything in the game is right |
+| **The sheets** (section 7) | every pull request | a generator whose forms or surfaces no longer match the sheet the owner approved, each kind of thing on a sheet of its own; silhouette and lit apart | a recipe not on the list; whether the approved sheet was good; frame rate |
+| The frozen measures (section 7) | every pull request | a size, weight or attachment point that moved for a recipe on a sheet: compared as text, exactly | recipes not on the list |
+| The shape tests (section 7) | every pull request | on fresh recipes each run: a hole in a surface, parts through each other, a weapon that cannot be held, a door nobody can pass | whether a form that is whole is also good; they are the AI's code |
+| The AI's eye (7.3) | before a sheet is handed over | a candidate further from the approved sheet than another, with the line it breaks; gross faults of form | fine geometry, fit of style, how grave a fault is; whether the owner would agree. It sorts and never passes |
+| **The bots** (section 7) | every pull request | a thing that exists twice or not at all after a hand-over; a replaced cell server whose writes are accepted; a ledger whose sum is off | load and time; whether the bots play as a player does; they are the AI's code |
+| The scene frames (section 7) | every pull request, if they survive the second milestone | a frame of an approved preset that no longer matches: a camera moved, HUD elements overlapping | what no checkpoint draws; anything that waits on the server; sound, feel, timing |
 | Stryker.NET, on the rule library only | weekly, by CI's own clock | tests that would not notice a change to the C# they run, **file by file** | code that is tested but not connected to the game; everything outside that project |
 | **The owner playing** | every feature; everything once a milestone | the game as it truly is | what the owner does not try |
 
 **Mutation testing is not a gate on a pull request.** A score over the changed files is an average: thirty mutants
 killed in an old, well-tested file carry three survivors behind a test that asserts nothing through any threshold.
 And a run takes tens of minutes. So CI runs it once a week, and **the owner reads its report by file, never its
-average**: a file in red is the next week's first task, and a red file the week after is a stop (section 9). A week
+average**: a file in red is the next week's first task, and a red file the week after is a stop (section 3). A week
 with no report is read as a week all red. **Checked**: Stryker.NET writes an HTML report and takes a high and a low
 threshold. **Not confirmed**: that the report colours each file by them (its sister tool's does); if not, this
 judge is rethought, not wrapped in a script of ours.
@@ -159,34 +276,10 @@ stays green. Only the last row sees it.
 drawn, and an AI looking at its own frames is the same model grading itself. Here the standard is an image the
 owner approved, and the comparison is an existing tool's; neither is the AI's.
 
-What it is made of (pages read 15 December 2026; none of it has run on GitHub's machines):
-
-| Part | Tool | What was read, and what was tried | |
-|---|---|---|---|
-| Drawing the frames | Godot's own Movie Maker mode (`--write-movie`) | **checked**: from a command line it steps the game at a fixed rate and writes a PNG for each frame. **Tried on the development machine** (Godot 4.7.1 .NET under Xvfb; a scratch scene with no C# and no network): two runs gave the same twenty frames bit for bit, on the Intel UHD 630 and again on Mesa's software renderer; the two renderers differ from each other in every frame | used |
-| Comparing | reg-cli | **checked**: 435 stars, MIT licence; compares a folder of frames with a folder of baselines, takes the share of pixels that may differ from its own flag (`--thresholdRate`), can leave anti-aliasing out, and writes the differences as a report page; needs Node.js 20. What it exits with on a difference is not on its page. Not tried: the development machine has no Node.js | used |
-| | pixelmatch; odiff; ImageMagick `compare` | **checked**: 7,000, 3,300 and 18,100 stars; the same kind. pixelmatch states its exit codes but fails on one pixel past its threshold, with no share to set; odiff's command-line flags are not on its front page | in reserve |
-| | reg-suit | **checked**: 1,300 stars; keeps its images in a cloud store that is paid for | not used |
-| A finished visual-regression tool for Godot | godot-look-check, godot-ai-test, godot-ai-playtest, Gua | **checked**: 0, 1, 7 and 27 stars; the last two open a port in the running game | not used |
-| Capture plug-ins for an agent | Coding-Solo/godot-mcp, Erodenn/godot-mcp-runtime, five smaller | **checked**: 7,100 stars and no screenshot; 112 stars and a listener put into the game; 9 stars or fewer | not used |
-
-**No finished visual-regression tool for Godot has users**, so the judge is two finished parts — the engine's
-writer and a comparison tool — joined by a few lines in the CI file.
-
-**It runs on GitHub's machines, drawing in software, and not on a runner of our own.** A runner on the development
-machine would draw on a real graphics card, and was weighed. GitHub's own guide says self-hosted runners "should
-almost never be used for public repositories", because anyone can open a pull request against one (**checked**);
-and it would set a judge on the machine the AI works at, within its reach. That machine is also the game's server
-(17.10). GitHub's machines have no graphics card,
-but the trial shows the engine drawing the same picture twice through the software renderer, and a baseline and a
-new frame come from the same renderer, so nothing is compared across cards. A runner of our own stays the fallback
-if GitHub's machines will not draw: under a user of its own that the owner makes, with approval required for every
-outside contributor (**checked**: that setting exists, and such a runner costs nothing).
-
 Not used: a fuzzer on every pull request; security scanning; a remote-control channel into the running game for
-tests (section 5).
+tests (section 7).
 
-## 5. The sentences, and who checks them
+## 7. The sentences, and who checks them
 
 The owner says what "correct" means in plain sentences, a few for each feature:
 
@@ -243,7 +336,7 @@ into keeping them alive. The sentences are played, and that is all.
 **What this costs**: between two milestone replays, a new feature can break an old one unseen, wherever no
 sheet, no bot and no frame shows it.
 
-### 5.1 The bots: what one person cannot play
+### 7.1 The bots: what one person cannot play
 
 The owner can play a fight in two windows. Nobody can play three hundred players, a hand-over under load or an
 economy over weeks. Those are the bots' (16.14), and they are held as the other judges are: a machine prints the
@@ -267,9 +360,9 @@ verdict, its thresholds are locked, and the drill plants a fault and sees it go 
 
 Whether GitHub's machines carry the small cluster and the bots is **not known**; it is settled in the second
 milestone. If they do not, the bot check runs where the owner starts it, at each milestone, and that is written
-into section 8.
+into section 10.
 
-### 5.2 The sheets: a visual judge for what is generated
+### 7.2 The sheets: a visual judge for what is generated
 
 Nearly everything in this game is drawn from a recipe by a generator (17.1). A judge that holds a few scenes to
 baselines is weak against that in four ways: a scene shows one recipe where a generator has endless; a change to a
@@ -295,6 +388,11 @@ comparison of pixels says that a thing looks generated. So what is generated has
   drawn from a seed the run prints: a hole in a surface, parts through each other, a weapon no hand can hold, a
   garment that leaves its zone bare, a door nobody can pass. They live in the rule library, where Stryker judges
   their tests. They are the AI's code: an alarm for what is broken, never a word on what is good.
+* **The owner approves the look on the target machine, and nowhere else.** GitHub's machines draw in software, the
+  target machine with its own graphics, and the two differ in every frame. So the test bench of 17.9, in the
+  client, shows the same locked recipes on the target machine, and that is what the owner looks at. **The image
+  from GitHub is a fingerprint**: it says that something changed, never how it looks. A red sheet sends the owner
+  to the bench.
 * **The first sheet of a kind is its trial.** The stills the owner approves or refuses under the stop rule of 17.2
   are that kind's sheets, and an approved one becomes its baseline.
 * **One kind a pull request.** A pull request that turns the sheets of two kinds red goes back, unless the owner
@@ -307,7 +405,7 @@ it grows a renderer, a format or a generator of its own, it is struck.
 not on the list; a thing in the world, among other things and in weather; and frame rate, which no machine of
 GitHub's can show and the target machine does.
 
-### 5.3 The AI's eye: it tries first, and the owner decides
+### 7.3 The AI's eye: it tries first, and the owner decides
 
 Taste is the owner's. But an AI that answers "I cannot judge taste" hands over nothing, and the owner then sorts
 every candidate alone. So the AI tries first, by a fixed procedure, and hands over what it has, sorted and with
@@ -342,6 +440,13 @@ approved sheet, and which line does the other break".
   * *Sameness within a kind*: the spread between a hundred recipes drawn from one generator; a generator whose
     things all look the same is flagged.
 
+**The judge has a budget.** A kind's sheet may put a hundred pairs to the judge, all rounds together: the best two
+candidates of a round against the approved sheet, not every candidate against every other. The count stands in the
+hand-over. A hundred is a guess, set after the first kind at about twice what it took.
+
+**The judge is shown what a player would see**: pictures drawn on the development machine's own graphics with the
+renderer the game uses, not GitHub's software drawing.
+
 **Half-finished is handed over.** The builder has six rounds for a kind's sheet — build, draw, have it judged,
 mend — and then hands over the best it has, marked unfinished, with what the judge still holds against it. It
 does not go on, and it does not wait.
@@ -362,12 +467,12 @@ owner sees everything. Then the judge is run blind against the bank, the share i
 model, the look sheet or the judge's brief changes, and a share under the owner's figure returns the judge to
 sorting.
 
-**Three things here are instruction, and section 6 says instruction is not relied on**: that the AI answers, that
+**Three things here are instruction, and section 9 says instruction is not relied on**: that the AI answers, that
 the judge is kept blind, and that the builder stops at six rounds. Nothing forces them. What the owner can read
 off is whether three piles came, whether the sample is there, and the bank's figure; a hand-over without them goes
 back.
 
-### 5.4 Scenes of the running game
+### 7.4 Scenes of the running game
 
 **What the scene judge draws.** Scenes are the weaker visual judge here, and are kept only if they prove steady.
 For each preset CI starts the cluster and then the client with the engine's own movie writer, which steps the game
@@ -388,9 +493,10 @@ at a fixed rate, writes every frame to a file and quits. The frames at the prese
   drawn.
 
 **The baseline is the owner's**, for a sheet as for a scene. When the owner has played a feature and merged it,
-they take the images its run drew from the run's page and put them in `baselines/` on `main` by their own hand, as they do the sentences. From
+and approved its look on the target machine, they press *approve* (section 2) for its run, and the run's images,
+its frozen measures and the owner's line of why go to the locked folders. From
 then on every pull request is held to them. A red visual check comes with the difference as a picture. Where the
-change is what the owner asked for, they merge over the check and replace the baseline; where it is not, it goes
+change is what the owner asked for, they merge over the check and approve the new run; where it is not, it goes
 back. A preset with no baseline yet is drawn and compared with nothing. The frames are kept small, because git
 keeps every one for ever; what they weigh, and what the judge's minutes are on every push, is read off in the
 pilot. **A change to the HUD turns every scene's baseline red at once**, and the owner replaces them all by hand, so the
@@ -427,36 +533,18 @@ has played it, so what the second does to that picture no judge sees. And a flaw
 mean rework of everything stacked on it, which is why a batch is three to five features and each is small. A batch
 also ends where the week's quota does; what is half-built then waits.
 
-## 6. The flow: one existing framework, unmodified
-
-**Superpowers** (`obra/superpowers`; **checked**: 338,000 stars, v7.1.0 on 12 December 2026), installed as it is. It
-gives a written plan before code, a fresh agent for each task, and another agent's review before the next task.
-Beside it were looked at Spec Kit (156,000; heavier), BMAD Method (57,000; heaviest) and OpenSpec (77,000; for
-changes to existing code). Their pages are read again on the start day.
-
-**Unmodified means unmodified.** No agent definitions of our own, no routing of models by role, no hooks, no gates
-of ours on what an agent may read. All of that was the last project's and would be building our own layer on top.
-It is dropped, and what the framework does by default is what there is. The one setting kept is Claude Code's own
-deny list over the locked paths (section 3): a few lines of standard configuration, not a layer.
-
-**Its discipline is instruction, and instruction is not relied on.** It tells the agent to test first and to
-review; nothing forces it. The same holds for any limit written into a prompt. So this document puts **no limit in
-the AI's instructions** that anything rests on. Every limit is something the owner reads off GitHub or the build and
-acts on (section 9). The procedure of 5.3 is instruction, says so, and is read off by what it hands over.
-
-**A batch is the one exception, and it is run without the framework's questions.** Superpowers opens a feature by
-asking; in a batch the approved sentences are the answers, and the session is told so in its first prompt, which
-changes nothing in the framework. And with nobody there to act, the AI is told to stop itself; section 9 makes
-that rule one that running on cannot profit from.
-
-**Popular is not proven.** No independent evidence was found that any such framework yields better code than plain
-Claude Code. The first feature is a pilot.
-
-## 7. The drill: every judge seen to go red
+## 8. The drill: every judge seen to go red
 
 A lock or a judge nobody has seen refuse is not one. The CI file is written by the AI because nobody else can, so
-**each is proven by a planted fault**: on the first day, and again whenever `.github/` changes, the AI's account
-tries these and the owner watches each one refused on GitHub's own page.
+**each is proven by a planted fault**, in two ways:
+
+* **The lock's rows — 1 to 8, 16, 17, 28 and 29 — are done by hand**, on the first day and again whenever the
+  ruleset or the *locked paths* check changes: the AI's account tries them and the owner watches each one refused
+  on GitHub's own page.
+* **The judges' rows stand.** Each planted fault is kept as a branch of its own, `drill/…`, never merged. Once a
+  week, beside the mutation run, CI puts every judge to every one of its faults and prints one line: *caught N of
+  N*. The owner reads that line. A fault no longer caught is the next week's first task, and the same one a week
+  later is a stop. A row is seen by the owner's own eyes once, at the step its judge joins (section 4).
 
 | # | The planted fault | What must happen |
 |---|---|---|
@@ -487,11 +575,40 @@ tries these and the owner watches each one refused on GitHub's own page.
 | 25 | among a kind's candidates: one with a part floating free, one twice its real length, and the approved sheet itself under another name | the judge refuses the first two with the line each breaks, and puts the third first; the proportion script flags the second |
 | 26 | two weapon types given the same outline; a generator made to ignore its recipe | the silhouette script flags the pair; the sameness script flags the generator |
 | 27 | the same pair put to the judge ten times | the owner reads how often the winner changed |
+| 28 | the AI's account starts the *approve* workflow | it waits for the owner; the AI's account cannot let it through |
+| 29 | the owner lets an *approve* run through | the run's images, measures and the owner's line stand in the locked folders, and nothing else changed |
 
 A row that does not end as written is put right before anything more is built, or the owner writes it into
-section 8 knowingly. Rows 18 to 22 and 25 to 27 are seen with the first generator, rows 23 and 24 in the second milestone. Row 15 is there to be seen once: it is what the machines do not see.
+section 10 knowingly. Section 4 says at which step each row is first seen. Row 15 is there to be seen once: it is what the machines do not see.
 
-## 8. What still rests on trust
+## 9. The flow: one existing framework, unmodified
+
+**Superpowers** (`obra/superpowers`; **checked**: 338,000 stars, v7.1.0 on 12 December 2026), installed as it is. It
+gives a written plan before code, a fresh agent for each task, and another agent's review before the next task.
+Beside it were looked at Spec Kit (156,000; heavier), BMAD Method (57,000; heaviest) and OpenSpec (77,000; for
+changes to existing code). Their pages are read again on the start day.
+
+**Unmodified means unmodified.** No agent definitions of our own, no routing of models by role, no hooks, no gates
+of ours on what an agent may read. All of that was the last project's and would be building our own layer on top.
+It is dropped, and what the framework does by default is what there is, with one exception that is named: **the
+blind judge of 7.3 is an agent definition of ours**, admitted at its step (section 4) and not before. Its brief is
+a locked path. The one setting kept is Claude Code's own
+deny list over the locked paths (section 5): a few lines of standard configuration, not a layer.
+
+**Its discipline is instruction, and instruction is not relied on.** It tells the agent to test first and to
+review; nothing forces it. The same holds for any limit written into a prompt. So this document puts **no limit in
+the AI's instructions** that anything rests on. Every limit is something the owner reads off GitHub or the build and
+acts on (section 3). The procedure of 7.3 is instruction, says so, and is read off by what it hands over.
+
+**A batch is the one exception, and it is run without the framework's questions.** Superpowers opens a feature by
+asking; in a batch the approved sentences are the answers, and the session is told so in its first prompt, which
+changes nothing in the framework. And with nobody there to act, the AI is told to stop itself; section 3 makes
+that rule one that running on cannot profit from.
+
+**Popular is not proven.** No independent evidence was found that any such framework yields better code than plain
+Claude Code. The first feature is a pilot.
+
+## 10. What still rests on trust
 
 * **Whether the design is wise.** No tool judges it and there is no outside person. Rule 3 guards less here than
   it was written to: the hard questions of a cluster — who owns what, what happens at a border, what happens when a
@@ -515,8 +632,12 @@ section 8 knowingly. Rows 18 to 22 and 25 to 27 are seen with the first generato
   machine, and until then every such figure in the concept is a guess.
 * **A batch** runs with nobody reading the stop rules: that it halts when it should is instruction, checked only
   afterwards. What it stacks stands on a feature nobody has played.
+* **The standing faults** are branches the AI made. One that has been softened is caught only if the owner looks at
+  when each `drill/…` branch last changed.
+* **The fingerprint and the bench are two drawings.** A fault that only the target machine's graphics show has no
+  machine judge.
 * **The CI file** is the AI's. The drill shows each judge can go red; it does not show the file is right in every
-  case, nor that the *locked paths* check keeps to the three conditions of section 3.
+  case, nor that the *locked paths* check keeps to the three conditions of section 5.
 * **What no sentence says**, and what broke since the last replay, is not judged by anything.
 * **Every agent is the same model.** A review in a fresh context catches what was skipped; two runs can share a
   mistake.
@@ -525,69 +646,30 @@ section 8 knowingly. Rows 18 to 22 and 25 to 27 are seen with the first generato
   cluster for thousands, and nothing shows that one owner and one AI can carry that. The milestones are small so
   that it shows early.
 
-## 9. Stop rules
+## 11. Tool facts, with their dates
 
-Each is read by the owner off GitHub or off the build. None depends on an estimate, a judgement of cause, or
-anything the AI says.
+Looked up again on the day the project starts; the judges of section 6 are built from these.
 
-1. **Three failed plays.** A feature handed to the owner as ready whose sentences fail by hand a third time is
-   closed and parked.
-2. **Twelve pushes.** A pull request pushed more than twelve times after its first CI run is closed and the
-   feature parked. Twelve is a guess: four strict judges cost a healthy feature several pushes each. After the
-   pilot the owner sets the figure at about twice what a healthy feature took.
-3. **A red *locked paths*** the owner did not ask for is closed. A second one is a stop.
-4. **A file of the logic project red in the mutation report two weeks running**, or no report for two weeks, for as
-   long as that judge is kept.
-5. **The first milestone's date** (section 10), set by the owner before the start, passes without a build the owner
-   has played.
-6. **A plan that builds infrastructure or checking tools that are not on the list of section 1.**
-7. **Two features parked in one milestone.**
+What it is made of (pages read 15 December 2026; none of it has run on GitHub's machines):
 
-And one rule that strikes a judge and not the work: **a visual judge or the bot check red twice on pull requests
-that changed nothing it looks at.** A judge that cries wolf is switched off by habit; it is struck by decision instead.
+| Part | Tool | What was read, and what was tried | |
+|---|---|---|---|
+| Drawing the frames | Godot's own Movie Maker mode (`--write-movie`) | **checked**: from a command line it steps the game at a fixed rate and writes a PNG for each frame. **Tried on the development machine** (Godot 4.7.1 .NET under Xvfb; a scratch scene with no C# and no network): two runs gave the same twenty frames bit for bit, on the Intel UHD 630 and again on Mesa's software renderer; the two renderers differ from each other in every frame | used |
+| Comparing | reg-cli | **checked**: 435 stars, MIT licence; compares a folder of frames with a folder of baselines, takes the share of pixels that may differ from its own flag (`--thresholdRate`), can leave anti-aliasing out, and writes the differences as a report page; needs Node.js 20. What it exits with on a difference is not on its page. Not tried: the development machine has no Node.js | used |
+| | pixelmatch; odiff; ImageMagick `compare` | **checked**: 7,000, 3,300 and 18,100 stars; the same kind. pixelmatch states its exit codes but fails on one pixel past its threshold, with no share to set; odiff's command-line flags are not on its front page | in reserve |
+| | reg-suit | **checked**: 1,300 stars; keeps its images in a cloud store that is paid for | not used |
+| A finished visual-regression tool for Godot | godot-look-check, godot-ai-test, godot-ai-playtest, Gua | **checked**: 0, 1, 7 and 27 stars; the last two open a port in the running game | not used |
+| Capture plug-ins for an agent | Coding-Solo/godot-mcp, Erodenn/godot-mcp-runtime, five smaller | **checked**: 7,100 stars and no screenshot; 112 stars and a listener put into the game; 9 stars or fewer | not used |
 
-**In a batch, a broken link ends the chain.** When a pull request of a stack passes the push limit, shows a red
-*locked paths*, or ends on a question, the AI halts there and stacks nothing on it. The owner reads it off GitHub
-afterwards: whatever was stacked on such a pull request is closed unread and counted as parked, so running on gains
-nothing and costs a milestone.
+**No finished visual-regression tool for Godot has users**, so the judge is two finished parts — the engine's
+writer and a comparison tool — joined by a few lines in the CI file.
 
-## 10. The first two milestones, and the first day
-
-**The first milestone is the walking skeleton and nothing else**: the engine and the finished transport; a
-gateway, one cell server and a client built by CI; the smoke run green on GitHub's machines; the start-menu button
-"Start test match (2 windows)" and one preset; and one sentence — two players see each other move — played by the
-owner on the target machine against the development machine. The owner sets its date in advance.
-
-**The second milestone is the border.** The second cell server, the ownership registry, shadows and hand-over
-(16.3); the bot and the bot check; and one sentence — a player walks across the border between two cell servers
-while the other watches, and neither sees a break — played by the owner. **No feature of the game is begun before
-it**, so the game is never built on one server and split afterwards. It has a date of its own.
-
-Neither is throwaway work: they are the path every later feature is built and played on.
-
-**The judges are proven in these two or dropped.**
-
-* *The scene frames*, in the first: the skeleton's preset is drawn on GitHub's machines, and five clean runs are
-  compared. **Not known** until then: that GitHub's machines draw through the software renderer at all (others
-  report crashes; the development machine does it); that their differing processors give pictures the tool calls
-  equal; that a client stepped by the writer shows the same world at the same frame twice; and what it costs in
-  minutes. If no frame holds still, the scene judge is struck and the sheets stand alone.
-* *The bot check*, in the second: rows 23 and 24 of the drill.
-* *The sheets*, with the first generator, which is the first feature after the second milestone: the trial of
-  17.2 for the first kind, rows 17 to 22.
-
-If GitHub's machines will not draw, the runner of section 4 is tried. A judge that needs more of ours than the
-list of section 1 names is struck from this document, not mended.
-
-The first day, in order:
-
-1. The framework pages and the facts marked here read again; the machine account made by the owner.
-2. The components of 16.2 looked up again, each in its own licence file, under rule 3.
-3. An empty project with CI, the judges and the deny list, put on `main` while it is still open: a check must exist
-   before a ruleset can require it.
-4. The lock set by the owner's hands, naming those checks.
-5. The drill of section 7, rows 1 to 11 and row 16.
-6. The skeleton. Rows 12 to 15 as soon as it runs; the scene judge kept or struck.
-7. The second milestone, and the bot check proven.
-8. One small feature through the whole flow as a pilot — the first generator, with its sheets: pushes, CI's minutes a push, minutes of play, the time of a
-   mutation run and the quota read off, the push figure set, and this document changed by what they show.
+**It runs on GitHub's machines, drawing in software, and not on a runner of our own.** A runner on the development
+machine would draw on a real graphics card, and was weighed. GitHub's own guide says self-hosted runners "should
+almost never be used for public repositories", because anyone can open a pull request against one (**checked**);
+and it would set a judge on the machine the AI works at, within its reach. That machine is also the game's server
+(17.10). GitHub's machines have no graphics card,
+but the trial shows the engine drawing the same picture twice through the software renderer, and a baseline and a
+new frame come from the same renderer, so nothing is compared across cards. A runner of our own stays the fallback
+if GitHub's machines will not draw: under a user of its own that the owner makes, with approval required for every
+outside contributor (**checked**: that setting exists, and such a runner costs nothing).
