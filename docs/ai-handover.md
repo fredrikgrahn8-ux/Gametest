@@ -203,7 +203,7 @@ project can pay:
 * Test code that can reach the game's classes takes the cheapest road: it calls `suit.ApplyDamage(40)` and never
   touches the lock, the ability, the cell server or the network.
 * Test code kept outside the game needs a channel into it — commands such as `USE_ABILITY` or `SET_SUIT` over a
-  socket. That channel is infrastructure of our own (rule 3), the AI writes both ends of it, so `FIRE_GUN` can be
+  socket. That channel is infrastructure of our own (rule 3), the AI writes both ends of it, so `USE_ABILITY` can be
   wired to `ApplyDamage` as easily, and it ships a back door in the game. **It is not built.**
 * A run without a screen skips rendering, cameras and the interface, so it is not the game the owner plays.
 
