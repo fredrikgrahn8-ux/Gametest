@@ -12,4 +12,8 @@ public static class Codec
     public static byte[] EncodeReply(DiscoveryReply r) => MessagePackSerializer.Serialize(r);
 
     public static DiscoveryReply DecodeReply(ReadOnlyMemory<byte> bytes) => MessagePackSerializer.Deserialize<DiscoveryReply>(bytes.Span);
+
+    public static byte[] EncodeEnvelope(Envelope e) => MessagePackSerializer.Serialize(e);
+
+    public static Envelope DecodeEnvelope(ReadOnlyMemory<byte> bytes) => MessagePackSerializer.Deserialize<Envelope>(bytes.Span);
 }
