@@ -1,6 +1,7 @@
 using System.Reflection;
 using Gametest.CellServer;
 using Gametest.Rules;
+using NATS.Client.Core;
 using NATS.Net;
 
 var stamp = BuildInfo.Read(Assembly.GetEntryAssembly() ?? typeof(CellHost).Assembly);
@@ -35,6 +36,6 @@ using var sigterm = System.Runtime.InteropServices.PosixSignalRegistration.Creat
         stop.Cancel();
     });
 
-await using var nats = new NatsClient(natsUrl);
+await using var nats = new NatsClient(new NatsOpts { Url = natsUrl, RetryOnInitialConnect = true });
 var clean = await new CellHost(new Cell(preset), stamp.Commit, nats, Console.Out).RunAsync(stop.Token);
 return clean ? 0 : 1;

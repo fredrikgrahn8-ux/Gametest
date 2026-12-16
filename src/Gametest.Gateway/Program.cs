@@ -1,6 +1,7 @@
 using System.Reflection;
 using Gametest.Gateway;
 using Gametest.Rules;
+using NATS.Client.Core;
 using NATS.Net;
 
 var stamp = BuildInfo.Read(Assembly.GetEntryAssembly() ?? typeof(GatewayHost).Assembly);
@@ -22,6 +23,6 @@ using var sigterm = System.Runtime.InteropServices.PosixSignalRegistration.Creat
         stop.Cancel();
     });
 
-await using var nats = new NatsClient(natsUrl);
+await using var nats = new NatsClient(new NatsOpts { Url = natsUrl, RetryOnInitialConnect = true });
 var clean = await new GatewayHost(stamp, nats, Console.Out).RunAsync(stop.Token);
 return clean ? 0 : 1;
