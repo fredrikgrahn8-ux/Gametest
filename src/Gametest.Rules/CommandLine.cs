@@ -4,10 +4,15 @@ namespace Gametest.Rules;
 
 /// <summary>
 /// The client's own command-line arguments (Godot passes them after <c>--</c>): the test-match slot, the
-/// cluster's address, the smoke flag and the renderer-measurement flag. Unknown arguments are ignored.
+/// cluster's address, the smoke flag (and how long a smoke client stays), the renderer-measurement flag and
+/// the timeline file a client plays. Unknown arguments are ignored.
 /// </summary>
-public sealed record ClientOptions(int? TestMatchSlot, string? Address, bool Smoke, bool MeasureRenderer)
+public sealed record ClientOptions(int? TestMatchSlot, string? Address, bool Smoke, bool MeasureRenderer, string? Timeline = null, int SmokeSeconds = ClientOptions.DefaultSmokeSeconds)
 {
+    public const int DefaultSmokeSeconds = 10;
+    private const int MaxSmokeSeconds = 600;
+    private const string TimelinePrefix = "--timeline=";
+    private const string SmokeSecondsPrefix = "--smoke-seconds=";
     private const string SlotPrefix = "--test-match-slot=";
     private const string AddressPrefix = "--address=";
     private const string SmokeFlag = "--smoke";
@@ -20,6 +25,8 @@ public sealed record ClientOptions(int? TestMatchSlot, string? Address, bool Smo
         string? address = null;
         var smoke = false;
         var measureRenderer = false;
+        string? timeline = null;
+        var smokeSeconds = DefaultSmokeSeconds;
         foreach (var arg in args)
         {
             if (arg.StartsWith(SlotPrefix, StringComparison.Ordinal))
@@ -33,6 +40,18 @@ public sealed record ClientOptions(int? TestMatchSlot, string? Address, bool Smo
                 var value = arg[AddressPrefix.Length..].Trim();
                 address = value.Length > 0 ? value : null;
             }
+            else if (arg.StartsWith(TimelinePrefix, StringComparison.Ordinal))
+            {
+                var value = arg[TimelinePrefix.Length..].Trim();
+                timeline = value.Length > 0 ? value : null;
+            }
+            else if (arg.StartsWith(SmokeSecondsPrefix, StringComparison.Ordinal))
+            {
+                smokeSeconds = int.TryParse(arg.AsSpan(SmokeSecondsPrefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out var s)
+                    && s is >= 1 and <= MaxSmokeSeconds
+                    ? s
+                    : DefaultSmokeSeconds;
+            }
             else if (arg == SmokeFlag)
             {
                 smoke = true;
@@ -43,6 +62,6 @@ public sealed record ClientOptions(int? TestMatchSlot, string? Address, bool Smo
             }
         }
 
-        return new ClientOptions(slot, address, smoke, measureRenderer);
+        return new ClientOptions(slot, address, smoke, measureRenderer, timeline, smokeSeconds);
     }
 }
