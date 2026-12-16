@@ -315,22 +315,40 @@ jobs:
           for n in 1 2 3 4 5; do
             [[ -d "out/frames-$n" ]] || { echo "drawing $n is missing"; exit 1; }
           done
+          # reg-cli 0.18.16 reports which frames differ, not by how much. So each pair is compared at a
+          # ladder of tolerances (-T, a share of the pixels), and the table gives the range each frame
+          # falls in: "0 %" is identical, "0.01-0.1 %" passes at 0.1 % but not at 0.01 %.
+          rates="0 0.0001 0.001 0.01 0.1"
           share() { # $1 = actual dir, $2 = expected dir, $3 = name
-            npx --yes reg-cli@0.18.16 "$1" "$2" "out/diff-$3" -J "out/report-$3.json" -R "out/report-$3.html" -E > /dev/null || true
+            for t in $rates; do
+              npx --yes reg-cli@0.18.16 "$1" "$2" "out/diff-$3-$t" -J "out/report-$3-$t.json" -T "$t" -E \
+                > /dev/null 2>&1 || true
+            done
+            # The diff pictures and the page of the strictest comparison are kept for the owner.
+            npx --yes reg-cli@0.18.16 "$1" "$2" "out/diff-$3" -J "out/report-$3.json" -R "out/report-$3.html" \
+              > /dev/null 2>&1 || true
             node -e '
-              // One line per checkpoint: the share of pixels that differ, from reg-cli's own report.
               const fs = require("fs");
-              const [actual, report] = process.argv.slice(1);
-              const r = JSON.parse(fs.readFileSync(report, "utf8"));
-              const details = r.diffDetails || {};
-              const failed = new Set(r.failedItems || []);
+              const [actual, name, ...rates] = process.argv.slice(1);
+              const read = t => { try { return JSON.parse(fs.readFileSync(`out/report-${name}-${t}.json`, "utf8")); }
+                                  catch { return null; } };
+              const reports = rates.map(t => [Number(t), read(t)]);
+              const pct = t => (100 * t).toString() + " %";
               for (const f of fs.readdirSync(actual).filter(f => f.endsWith(".png")).sort()) {
-                const d = details[f];
-                let s = (r.newItems || []).includes(f) ? "no counterpart"
-                      : d && d.width ? (100 * d.diffCount / (d.width * d.height)).toFixed(4) + " %"
-                      : failed.has(f) ? "differs (share not reported)" : "0 %";
+                let s;
+                if (reports.some(([, r]) => r === null)) s = "no report";
+                else if (reports[0][1].newItems.includes(f)) s = "no counterpart";
+                else {
+                  const failedAt = reports.filter(([, r]) => r.failedItems.includes(f)).map(([t]) => t);
+                  if (failedAt.length === 0) s = "0 %";
+                  else {
+                    const worst = Math.max(...failedAt);
+                    const next = reports.map(([t]) => t).find(t => t > worst);
+                    s = next === undefined ? "over " + pct(worst) : (worst === 0 ? "0" : (100 * worst).toString()) + "-" + pct(next);
+                  }
+                }
                 console.log(f.replace(/\.png$/, "") + "\t" + s);
-              }' "$1" "out/report-$3.json"
+              }' "$1" "$3" $rates
           }
           echo "checkpoint	run	against run 1"
           for n in 2 3 4 5; do share "out/frames-$n" out/frames-1 "$n" | sed "s/\t/\t$n\t/"; done
