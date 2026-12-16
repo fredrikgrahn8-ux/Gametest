@@ -172,4 +172,64 @@ dygn per cykel                                   x2         0.71 N         0.75 
 energi per spelad timme (ekonomimodell)           x0.5         0.69 N         0.70 N         0.58 N         0.64 N         0.70 N         0.80 N         0.62 N         0.89 H
 energi per spelad timme (ekonomimodell)             x2         0.68 N         0.72 N         0.57 N         0.63 N         0.68 N         0.78 N         0.61 N         0.85 H
 
+====================================================================================================
+H. Omräkning efter ägarens beslut: utbyggnaden räknar också det som laddas till pengar
+====================================================================================================
+Alla fyra reglerna: Meridian laddar för att hålla P = 1, ett lager på 10 dygns förbrukning, full täckning
+av kontokrediter, och nytt reaktorsteg (50 000 celler/dygn, 21 dygn, ett i taget) när årssnittet av det
+Meridian vill ladda når 85 % av kapaciteten. 'bränt' = den gamla regeln, som bara räknar det som eldas.
+År 0 kommer i takt, spelarna sparar år 1-4 och slutar sedan. Högen ligger kvar.
+
+H1. Prisnivåns bana: snitt-P per år
+N, regel, sparkvot            år 0      år 1      år 2      år 3      år 4      år 5      år 6      år 7      år 8      år 9     P min dygn<0,95      steg
+50 bränt 0.17                 1.00      1.00      1.00      1.00      1.00      1.00      1.00      1.00      1.00      1.00      0.98         0         0
+50 bränt 0.33                 1.00      1.00      1.00      1.00      1.00      1.00      1.00      1.00      1.00      1.00      0.98         0         0
+50 bränt 0.50                 1.00      1.00      1.00      1.00      1.00      1.00      1.00      1.00      1.00      1.00      0.98         0         0
+50 laddat 0.17                1.00      1.00      1.00      1.00      1.00      1.00      1.00      1.00      1.00      1.00      0.98         0         0
+50 laddat 0.33                1.00      1.00      1.00      1.00      1.00      1.00      1.00      1.00      1.00      1.00      0.98         0         0
+50 laddat 0.50                1.00      1.00      1.00      1.00      1.00      1.00      1.00      1.00      1.00      1.00      0.98         0         0
+5000 bränt 0.17               1.00      1.00      1.00      1.00      1.00      1.00      1.00      1.00      1.00      1.00      0.98         0         0
+5000 bränt 0.33               1.00      1.00      0.98      0.90      0.87      0.96      1.00      1.00      1.00      1.00      0.78       115         0
+5000 bränt 0.50               1.00      0.98      0.83      0.76      0.75      0.93      1.00      1.00      1.00      1.00      0.68       198         0
+5000 laddat 0.17              1.00      1.00      1.00      1.00      1.00      1.00      1.00      1.00      1.00      1.00      0.98         0         3
+5000 laddat 0.33              1.00      1.00      1.00      1.00      1.00      1.00      1.00      1.00      1.00      1.00      0.98         0         5
+5000 laddat 0.50              1.00      0.99      0.98      0.99      1.00      1.00      1.00      1.00      1.00      1.00      0.92        15         8
+
+H2. Byggtiden, N = 5 000, ny regel: P min / dygn under 0,95 / lagrets lägsta (andel av målet)
+byggtid                 spar 1/6            spar 1/3            spar 1/2
+21 dygn           0.98 / 0 / 84%      0.98 / 0 / 39%      0.92 / 15 / 0%
+42 dygn           0.98 / 0 / 76%       0.98 / 0 / 9%     0.79 / 107 / 0%
+60 dygn           0.98 / 0 / 65%       0.93 / 7 / 0%     0.75 / 167 / 0%
+
+H3. Överbygger regeln? N = 5 000. Steg byggda, steg kvar år 9, kapacitet använd år 9 (före sparandet: 85 %),
+och P max när högen tas ut igen under år 5. Alternativ: malpåse lägger ett steg som inte behövs i malpåse;
+upptag låter Meridian ta överskottet av celler till lagret när priserna stiger. ('sparat', i H4, ger
+samma tal här som den nya regeln.)
+variant                            sparkvot         steg    steg kvar  använd år 9 P max, uttag        P min
+ny regel                               0.17            3            3          72%         1.06         0.98
+ny regel                               0.33            5            5          65%         1.28         0.98
+ny regel                               0.50            8            8          57%         1.82         0.92
+ny regel + malpåse                     0.17            3            0          85%         1.06         0.98
+ny regel + malpåse                     0.33            5            1          80%         1.28         0.98
+ny regel + malpåse                     0.50            8            4          68%         1.82         0.92
+ny regel + upptag                      0.17            3            3          73%         1.03         0.97
+ny regel + upptag                      0.33            6            6          63%         1.11         0.97
+ny regel + upptag                      0.50            8            8          58%         1.20         0.93
+ny regel + malpåse + upptag            0.17            3            1          82%         1.03         0.97
+ny regel + malpåse + upptag            0.33            6            2          77%         1.11         0.97
+ny regel + malpåse + upptag            0.50            8            4          70%         1.20         0.93
+
+H4. Inget blev sämre? Vanligt år, belägring, blockad och dubbel skörd med de tre besluten (fast kapacitet)
+och med alla fyra. P min / P max / P efter ett år / parkeringsdygn / steg byggda / kapacitet använd år 5.
+'sparat' = alla fyra, men utbyggnaden mäter bränsle och sparande utan rättelsen efter en kris.
+fall                                           N                tre beslut                 alla fyra       alla fyra, 'sparat'                    utslag
+vanligt år                                    50    0.98/1.05/0.98/0/0/14%    0.98/1.05/0.98/0/0/14%    0.98/1.05/0.98/0/0/14%                 H / H / H
+belägring                                     50    0.96/1.05/0.98/0/0/14%    0.96/1.05/0.98/0/0/14%    0.96/1.05/0.98/0/0/14%                 H / H / H
+blockad                                       50    0.88/1.05/0.98/0/0/14%    0.88/1.05/0.98/0/0/14%    0.88/1.05/0.98/0/0/14%                 H / H / H
+dubbel skörd (avsedd)                         50    0.82/1.05/0.98/0/0/14%    0.82/1.05/0.98/0/0/14%    0.82/1.05/0.98/0/0/14%                 D / D / D
+vanligt år                                  5000    0.98/1.05/0.98/0/0/85%    0.98/1.05/0.98/0/1/80%    0.98/1.05/0.98/0/0/85%                 H / H / H
+belägring                                   5000    0.87/1.05/0.98/0/0/85%    0.89/1.05/0.98/0/4/68%    0.87/1.05/0.98/0/3/72%                 H / H / H
+blockad                                     5000    0.86/1.05/0.98/0/0/85%    0.87/1.05/0.98/0/2/76%    0.86/1.05/0.98/0/0/85%                 H / H / H
+dubbel skörd (avsedd)                       5000    0.62/1.05/0.98/1/0/85%    0.62/1.05/0.98/0/5/65%    0.62/1.05/0.98/1/3/72%                 N / N / N
+
 klar

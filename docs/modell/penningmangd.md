@@ -330,3 +330,68 @@ Högst fyra. Varje förslag har alternativ att välja mellan.
 - **Den dubbla skörden blandar två saker.** Fler varor sänker priserna med vilka pengar som helst. Belägringen är
   det rena provet av bränslet.
 - **Modellen är körd, inte granskad.** Ingen annan har läst koden.
+
+## Omräkning efter ägarens beslut
+
+Ägaren har beslutat fyra regler (spelkoncept 8.2 och 4.5). Meridian laddar för att hålla prisnivån stilla. Meridian
+har ett lager laddade celler för tio dygns förbrukning. En kontokredit är en cell i valvet. Och nu också: **regeln
+för ett nytt reaktorsteg räknar det som laddas till pengar, inte bara det som eldas.** Den sista är räknad här, i
+del H av modellen. Ett steg ger 50 000 celler om dygnet och tar 21 dygn att bygga, ett i taget
+(`ekonomimodell2.py`). Megastaden bygger när årssnittet av det Meridian vill ladda når 85 % av kapaciteten.
+Spelarna sparar i fyra år och slutar sedan. Det är fortfarande antagna tal, inte en mätning.
+
+**Utslag för sparregeln: Delvis.** Den tar bort gropen från sparande upp till en tredjedel av inkomsten. Men den
+bygger reaktorer som sedan står still, och den skyddar inte mot att de sparade pengarna kommer tillbaka.
+
+Vid 5 000 spelare:
+
+| Sparkvot | Regel | P min | Dygn under 0,95 | Steg byggda | Kapacitet använd när sparandet slutat | P max om högen tas ut på ett år |
+|---|---|---|---|---|---|---|
+| En sjättedel | gammal (bara bränt) | 0,98 | 0 | 0 | 85 % | – |
+| En sjättedel | ny | 0,98 | 0 | 3 | 72 % | 1,06 |
+| En tredjedel | gammal | 0,78 | 115 | 0 | 85 % | – |
+| En tredjedel | ny | 0,98 | 0 | 5 | 65 % | 1,28 |
+| Hälften | gammal | 0,68 | 198 | 0 | 85 % | – |
+| Hälften | ny | 0,92 | 15 | 8 | 57 % | 1,82 |
+
+Byggtiden avgör hur länge gropen varar. P min / dygn under 0,95 / lagrets lägsta, ny regel:
+
+| Byggtid | En sjättedel | En tredjedel | Hälften |
+|---|---|---|---|
+| 21 dygn | 0,98 / 0 / 84 % | 0,98 / 0 / 39 % | 0,92 / 15 / 0 % |
+| 42 dygn | 0,98 / 0 / 76 % | 0,98 / 0 / 9 % | 0,79 / 107 / 0 % |
+| 60 dygn | 0,98 / 0 / 65 % | 0,93 / 7 / 0 % | 0,75 / 167 / 0 % |
+
+Med alla fyra reglerna mot de tre besluten utan den nya (P min, steg byggda, kapacitet använd året efter):
+
+| Fall vid 5 000 | Tre beslut | Alla fyra |
+|---|---|---|
+| Vanligt år | 0,98, 0 steg, 85 % | 0,98, 1 steg, 80 % |
+| Belägring | 0,87, 0 steg, 85 % | 0,89, 4 steg, 68 % |
+| Blockad | 0,86, 0 steg, 85 % | 0,87, 2 steg, 76 % |
+| Dubbel skörd (avsedd) | 0,62, 0 steg, 85 % | 0,62, 5 steg, 65 % |
+
+Vid 50 spelare händer inget. Meridian kan ladda 6,7 gånger förbrukningen, så sparandet ryms och inget steg byggs.
+Där är priserna desamma med och utan den nya regeln i alla fall.
+
+Vad utslaget vilar på:
+
+- **Lagret bär gropen medan megastaden bygger.** Vid en tredjedel sparat går lagret ner till 39 % av sitt mål. En
+  belägring under de åren möter ett tunt lager.
+- **Byggtiden.** Med 21 dygn klarar regeln en tredjedel. Med 60 dygn kommer en liten grop (0,93), och vid hälften
+  sparat blir gropen 107–167 dygn lång.
+- **Ingenting lägger ner ett steg.** När sparandet slutar står 3–8 steg still, och kapaciteten används till
+  57–72 % i stället för 85 %. Det är samma sak som ekonomimodellens fynd 10.
+- **Regeln räknar också återfyllnaden efter en kris.** Därför bygger den efter belägring, blockad och dubbel skörd,
+  och ett steg redan ett vanligt år, eftersom världen ligger precis vid 85 %. Priserna blir inte sämre någonstans.
+  Det som blir sämre är att reaktorerna står still.
+- **Meridian kan sluta ladda men inte ta bort pengar.** Om spelarna tar ut en hög på en tredjedel under ett år
+  stiger priserna till 1,28. Bara bränsle förstör celler.
+
+Tre alternativ, som också går att kombinera (prövade i del H; inget av dem står i konceptet):
+
+| | Alternativ | Vad modellen visar |
+|---|---|---|
+| A | **Malpåse.** Ett steg som inte behövs läggs i malpåse, prövat en gång per årscykel. Att ta det i drift igen tar byggtiden. | Vid en tredjedel sparat står 1 steg kvar i stället för 5, och 80 % av kapaciteten används. Priserna ändras inte. |
+| B | **Räkna sparandet men inte återfyllnaden efter en kris.** Regeln mäter bränsle plus sparande. | Samma hjälp mot sparande. Efter en blockad eller ett vanligt år byggs inget. Efter belägring och dubbel skörd byggs 3 steg i stället för 4 och 5. |
+| C | **Upptag.** När pengarna är fler än priset behöver tar Meridian celler till lagret, genom att betala ut mindre, och använder dem före ny laddning. | När en hög på en tredjedel tas ut stiger priserna till 1,11 i stället för 1,28. Vid hälften 1,20 i stället för 1,82. |

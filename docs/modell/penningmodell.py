@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Penningmodell: pengar som är bränsle (spelkoncept.md avsnitt 15, punkt 17; avsnitt 8.2 och 8.4).
 
-Körs med:  python3 docs/modell/penningmodell.py > docs/modell/utdata-pengar.txt   (sista raden "klar")
+Körs med:  python3 -I docs/modell/penningmodell.py > docs/modell/utdata-pengar.txt   (sista raden "klar")
 
 Frågan: tar pengarna slut när världen arbetar hårt, och sparar spelare celler i stället för att använda sin
 utrustning? Modellen stegar dygn för dygn genom tre årscykler: ett år att komma i takt, året som prövas och
@@ -15,7 +15,12 @@ Modellen söker fel i reglernas form, inte balansvärden.
 Enhet: celler (1 cell = 1 laddad kWh). Prisnivå P = 1,00 i utgångsläget. P under 1 är deflation (en cell
 köper mer), P över 1 är inflation. Cellens värde i varor är 1/P.
 """
-from ekonomimodell import P as E, budget, yta
+import os
+import sys
+
+sys.dont_write_bytecode = True                                   # ingen __pycache__ bredvid modellerna
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # så att python3 -I hittar ekonomimodell.py
+from ekonomimodell import P as E, budget, yta  # noqa: E402
 
 A = dict(
     # --- tid ---
@@ -59,7 +64,16 @@ A = dict(
     skepp_netto=0.0,        # fast nettoflöde per vecka, andel av handeln (negativt = pengar lämnar världen)
     # --- förslag som prövas (inte i konceptet) ---
     reserv_dagar=10,        # politik 'reserv': Meridian lagrar laddade celler för så här många dygns förbrukning,
-                            # laddade med ledig kapacitet under lugna årstider. Mitt förslag, inte konceptets
+                            # laddade med ledig kapacitet under lugna årstider. Ägarens beslut (spelkoncept 8.2)
+    # --- utbyggnad (del H) ---
+    steg=50000,             # ett reaktorsteg: celler/dygn (ekonomimodell2.py, PROJEKT_CELLER)
+    byggtid=21,             # dygn från beslut till drift (ekonomimodell2.py, BYGGTID_MIN); ett steg i taget (4.5)
+    bygg_vid=0.85,          # nytt steg när behovet är 85 % av kapaciteten (ekonomimodell2.py, UTLOSARE)
+    bygg_snitt=56,          # behovet mäts som snitt över en årscykel, så att årstiderna inte bygger. Mitt antagande
+    malpase=False,          # alternativ: ett steg som inte behövs (snittet under 85 % utan det) läggs i malpåse,
+                            # prövas en gång per årscykel; att ta det i drift igen tar byggtiden. Inte i konceptet
+    upptag=False,           # alternativ: när pengarna är fler än priset behöver tar Meridian celler till lagret
+                            # (betalar ut mindre), och lagret används före ny laddning. Inte i konceptet
 )
 
 NS = (50, 5000)
@@ -88,14 +102,18 @@ def grund(N, a, e=E):
                 spelar=b["spel_energi"] / b["energi"])
 
 
-def sim(N, a, fall=(), politik="pris", spar=0.0, e=E):
+def sim(N, a, fall=(), politik="pris", spar=0.0, e=E, ar_antal=3, bygg=None, spar_ar=None, uttag_ar=None):
     """Tre årscykler. fall: 'dubbel' (hösten dubbel aktivitet: dubbelt bränsle och dubbelt med varor),
     'belagring' (hösten dubbelt bränsle, inga fler varor), 'blockad' (Meridian laddar inget dygn 14-27).
     politik: 'pris' (laddningen svarar på cellens värde), 'monopol' (Meridian laddar lika mycket vad som händer),
     'malpris' (Meridian laddar för att hålla P = 1), 'reserv' (malpris och ett lager laddade celler),
     'fiat' (jämförelse: det som eldas ersätts samma dygn, som om pengarna inte vore bränsle).
     spar: andel av spelarnas inkomst som läggs på hög som celler.
-    Fallen och sparandet gäller år 2 (dygn 56-111) och, för sparandet, även år 3."""
+    Fallen och sparandet gäller år 2 (dygn 56-111) och, för sparandet, även år 3.
+    bygg: None (fast kapacitet), 'bränt' (nytt reaktorsteg när det som eldas når 85 % av kapaciteten),
+    'laddat' (när det Meridian vill ladda, sparande och rättelse mot priset inräknat, når 85 %) eller
+    'sparat' (det som eldas plus det som sparas, utan rättelsen). spar_ar = (första, sista) år med
+    sparande; uttag_ar = (första, sista) år då högen tas ut igen, jämnt fördelat."""
     g = grund(N, a, e)
     B0, QU0, QM0, capU, capM, M0 = g["B0"], g["QU0"], g["QM0"], g["capU"], g["capM"], g["M0"]
     m, h, L = a["pasl"], a["kassa_dagar"], a["ar"]
@@ -109,8 +127,11 @@ def sim(N, a, fall=(), politik="pris", spar=0.0, e=E):
     Ph = []
     B_ig, QU_ig, Hf_ig, Yref = B0, QU0, 0.0, (1 + m) * B0
     Sr = 0.0                                                    # Meridians lager av laddade celler (inga pengar)
+    if spar_ar is None:
+        spar_ar = (1, ar_antal - 1)
+    matt_bygg, bygge, steg, H_uttag = [], None, 0, 0.0
     logg = []
-    for d in range(3 * L):
+    for d in range(ar_antal * L):
         ar, dag = divmod(d, L)
         s = dag // 14
         akt = akt_y = a["sasong"][s]
@@ -143,10 +164,29 @@ def sim(N, a, fall=(), politik="pris", spar=0.0, e=E):
         if politik == "reserv":
             ut = min(Sr, vill - QM)                              # lagret släpps när reaktorerna inte räcker
             Sr -= ut
+            if a["upptag"]:                                      # ett lager över målet används före ny laddning
+                anv = min(max(0.0, Sr - a["reserv_dagar"] * B0), QM)
+                Sr -= anv
             if not blockad:
                 Sr += min(capM - QM, a["reserv_dagar"] * B0 - Sr)   # ledig kapacitet fyller lagret
             QM += ut
         QU = min(capU, QU0 * v ** a["eta"])
+        # --- utbyggnad: ett steg i taget, beslut när årssnittet av behovet når 85 % av kapaciteten ---
+        if bygg:
+            if bygg == "laddat":          # det Meridian vill ladda: bränsle, sparande och rättelse mot priset
+                matt_bygg.append(vill)
+            elif bygg == "sparat":        # bara bränsle och sparande, inte rättelsen efter en kris
+                matt_bygg.append(max(0.0, B_ig - QU_ig + Hf_ig))
+            else:                         # 'bränt': bara det som eldas
+                matt_bygg.append(max(0.0, B_ig - QU_ig))
+            if bygge is not None and d >= bygge:
+                capM += a["steg"]; steg += 1; bygge = None
+            snitt = sum(matt_bygg[-a["bygg_snitt"]:]) / a["bygg_snitt"]
+            if bygge is None and len(matt_bygg) >= a["bygg_snitt"] and snitt > a["bygg_vid"] * capM:
+                bygge = d + a["byggtid"]
+            elif (a["malpase"] and bygge is None and steg > 0 and d % a["bygg_snitt"] == 0
+                  and snitt < a["bygg_vid"] * (capM - a["steg"])):
+                capM -= a["steg"]; steg -= 1
         Cs += QM
         Cu += QU
         # --- förbrukning: osigillerat eldas först (det går inte att sätta in) ---
@@ -173,7 +213,12 @@ def sim(N, a, fall=(), politik="pris", spar=0.0, e=E):
         Y = Ypot * (B / (B0 * akt)) ** (1 / (1 + m)) if B > 0 else 0.0   # energins andel av kostnaden: 1/1,3
         # --- hamstring: spelarnas sparande läggs på hög som celler ---
         Hf = 0.0
-        if spar and ar >= 1:
+        if uttag_ar and uttag_ar[0] <= ar <= uttag_ar[1]:
+            if ar == uttag_ar[0] and dag == 0:
+                H_uttag = H / ((uttag_ar[1] - uttag_ar[0] + 1) * L)
+            ut_h = min(H, H_uttag)
+            H -= ut_h; Cs += ut_h; Hf = -ut_h
+        elif spar and spar_ar[0] <= ar <= spar_ar[1]:
             Hf = min(Cs + Cu, spar * g["spelar"] * P * Y)
             ta_u = min(Cu, Hf * Cu / (Cs + Cu)) if Cs + Cu else 0.0
             Cu -= ta_u; Cs -= Hf - ta_u; H += Hf
@@ -192,6 +237,10 @@ def sim(N, a, fall=(), politik="pris", spar=0.0, e=E):
         if R > a["tackning"] * K:                               # Meridian använder insatta celler utöver täckningen
             Cs += R - a["tackning"] * K
             R = a["tackning"] * K
+        # --- upptag: Meridian tar överskottet av celler till lagret ---
+        if politik == "reserv" and a["upptag"]:
+            ta = min(Cs, max(0.0, 0.15 * (Cs + Cu + K - h * Yref)))
+            Cs -= ta; Sr += ta
         # --- prisnivå ---
         Mc = Cs + Cu + K
         Yref += (Y - Yref) / a["varor_minne"]
@@ -199,7 +248,8 @@ def sim(N, a, fall=(), politik="pris", spar=0.0, e=E):
         Ph.append(P)
         P += a["prisfart"] * (Pstj - P)
         logg.append(dict(d=d, ar=ar, s=s, P=P, QM=QM, QU=QU, B=B, skepp=skepp, Hf=Hf, Y=Y, Ypot=Ypot,
-                         M=Mc, H=H, K=K, R=R, Cs=Cs, Cu=Cu, park=parkdag, otackt=otackt, akt=akt, Sr=Sr))
+                         M=Mc, H=H, K=K, R=R, Cs=Cs, Cu=Cu, park=parkdag, otackt=otackt, akt=akt, Sr=Sr,
+                         cap=capM, steg=steg))
         B_ig, QU_ig, Hf_ig = B, QU, Hf
     return g, logg
 
@@ -419,6 +469,80 @@ def del_g(a):
             rad(namn, f"x{f:g}", *en(q, e), bredd=15, forsta=36)
 
 
+# ---------------------------------------------------------------------------------------------
+# H. Omräkning efter ägarens beslut: prisregel, lager, full täckning, och utbyggnad som räknar laddningen
+# ---------------------------------------------------------------------------------------------
+AR_H, SPAR_AR = 10, (1, 4)      # år 0 att komma i takt, sparande år 1-4, år 5-9 efter
+
+
+def sparkorning(N, q, spar, bygg, uttag=None):
+    g, logg = sim(N, q, (), "reserv", spar, ar_antal=AR_H, bygg=bygg, spar_ar=SPAR_AR, uttag_ar=uttag)
+    L = q["ar"]
+    rr = [r for r in logg if r["ar"] >= 1]
+    sist = [r for r in logg if r["ar"] == AR_H - 1]
+    return dict(
+        bana=[sum(r["P"] for r in logg if r["ar"] == y) / L for y in range(AR_H)],
+        Pmin=min(r["P"] for r in rr), Pmax=max(r["P"] for r in rr), under=sum(r["P"] < 0.95 for r in rr),
+        stegmax=max(r["steg"] for r in logg), steg=logg[-1]["steg"],
+        nyttj=sum(r["QM"] for r in sist) / sum(r["cap"] for r in sist),
+        lager=min(r["Sr"] for r in rr) / (q["reserv_dagar"] * g["B0"]), park=sum(r["park"] for r in rr))
+
+
+def del_h(a):
+    rubrik("H. Omräkning efter ägarens beslut: utbyggnaden räknar också det som laddas till pengar")
+    print("Alla fyra reglerna: Meridian laddar för att hålla P = 1, ett lager på 10 dygns förbrukning, full täckning\n"
+          "av kontokrediter, och nytt reaktorsteg (50 000 celler/dygn, 21 dygn, ett i taget) när årssnittet av det\n"
+          "Meridian vill ladda når 85 % av kapaciteten. 'bränt' = den gamla regeln, som bara räknar det som eldas.\n"
+          f"År 0 kommer i takt, spelarna sparar år {SPAR_AR[0]}-{SPAR_AR[1]} och slutar sedan. Högen ligger kvar.")
+    print("\nH1. Prisnivåns bana: snitt-P per år")
+    rad("N, regel, sparkvot", *[f"år {y}" for y in range(AR_H)], "P min", "dygn<0,95", "steg", bredd=10, forsta=24)
+    for N in NS:
+        for bygg in ("bränt", "laddat"):
+            for spar in (1 / 6, 1 / 3, 1 / 2):
+                r = sparkorning(N, a, spar, bygg)
+                rad(f"{N} {bygg} {spar:.2f}", *[f"{x:.2f}" for x in r["bana"]], f"{r['Pmin']:.2f}", r["under"],
+                    r["stegmax"], bredd=10, forsta=24)
+    print("\nH2. Byggtiden, N = 5 000, ny regel: P min / dygn under 0,95 / lagrets lägsta (andel av målet)")
+    rad("byggtid", "spar 1/6", "spar 1/3", "spar 1/2", bredd=20, forsta=12)
+    for bt in (21, 42, 60):
+        ut = []
+        for spar in (1 / 6, 1 / 3, 1 / 2):
+            r = sparkorning(5000, dict(a, byggtid=bt), spar, "laddat")
+            ut.append(f"{r['Pmin']:.2f} / {r['under']} / {pct(r['lager'])}")
+        rad(f"{bt} dygn", *ut, bredd=20, forsta=12)
+    print("\nH3. Överbygger regeln? N = 5 000. Steg byggda, steg kvar år 9, kapacitet använd år 9 (före sparandet: 85 %),\n"
+          "och P max när högen tas ut igen under år 5. Alternativ: malpåse lägger ett steg som inte behövs i malpåse;\n"
+          "upptag låter Meridian ta överskottet av celler till lagret när priserna stiger. ('sparat', i H4, ger\n"
+          "samma tal här som den nya regeln.)")
+    rad("variant", "sparkvot", "steg", "steg kvar", "använd år 9", "P max, uttag", "P min", bredd=13, forsta=30)
+    for namn, bygg, extra in (("ny regel", "laddat", {}),
+                              ("ny regel + malpåse", "laddat", {"malpase": True}),
+                              ("ny regel + upptag", "laddat", {"upptag": True}),
+                              ("ny regel + malpåse + upptag", "laddat", {"malpase": True, "upptag": True})):
+        for spar in (1 / 6, 1 / 3, 1 / 2):
+            q = dict(a, **extra)
+            r = sparkorning(5000, q, spar, bygg)
+            ru = sparkorning(5000, q, spar, bygg, uttag=(5, 5))
+            rad(namn, f"{spar:.2f}", r["stegmax"], r["steg"], pct(r["nyttj"]), f"{ru['Pmax']:.2f}", f"{r['Pmin']:.2f}",
+                bredd=13, forsta=30)
+    print("\nH4. Inget blev sämre? Vanligt år, belägring, blockad och dubbel skörd med de tre besluten (fast kapacitet)\n"
+          "och med alla fyra. P min / P max / P efter ett år / parkeringsdygn / steg byggda / kapacitet använd år 5.\n"
+          "'sparat' = alla fyra, men utbyggnaden mäter bränsle och sparande utan rättelsen efter en kris.")
+    rad("fall", "N", "tre beslut", "alla fyra", "alla fyra, 'sparat'", "utslag", bredd=26, forsta=22)
+    for N in NS:
+        for namn, fall in (("vanligt år", ()), ("belägring", ("belagring",)), ("blockad", ("blockad",)),
+                           ("dubbel skörd (avsedd)", ("dubbel",))):
+            ut, uts = [], []
+            for bygg in (None, "laddat", "sparat"):
+                g, logg = sim(N, a, fall, "reserv", 0.0, ar_antal=6, bygg=bygg)
+                r = matt(g, logg)
+                s5 = [x for x in logg if x["ar"] == 5]
+                ut.append(f"{r['Pmin']:.2f}/{r['Pmax']:.2f}/{r['Pefter']:.2f}/{r['park']}/{logg[-1]['steg']}/"
+                          f"{pct(sum(x['QM'] for x in s5) / sum(x['cap'] for x in s5))}")
+                uts.append(bedom(r))
+            rad(namn, N, *ut, " / ".join(u[0] for u in uts), bredd=26, forsta=22)
+
+
 if __name__ == "__main__":
     del_a(A)
     del_b(A)
@@ -427,4 +551,5 @@ if __name__ == "__main__":
     del_e(A)
     del_f(A)
     del_g(A)
+    del_h(A)
     print("\nklar")
