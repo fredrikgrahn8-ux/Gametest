@@ -102,7 +102,7 @@ Sju regler gäller överallt. Allt annat i dokumentet är tillämpningar av dem.
 
 ### 3.1 Signatur
 
-**Allt som rör sig eller arbetar har en signatur**: värme, ljud, vibration, radio och ljus. Den avgör om tullens
+**Allt som rör sig eller arbetar har en signatur**: värme, ljud, vibration, radio, ljus och identitet. Den avgör om tullens
 sensorbojar ser dig, om rånarbandet väljer dig, om flocken kommer närmare i skymningen och om en rival hittar
 din skördare. Samma regel gäller en människa till fots i en kloaktunnel och en crawler på högslätten.
 
@@ -122,7 +122,16 @@ väderslitage och inga konstlade navigationsstraff. Signaturen är ett läge att
 alltid är rätt. Den är också det som fyller resorna: en kvart mellan två städer är en kvart av beslut.
 
 **Spelaren ser en bedömning, inte fem mätare.** Skärmen visar ett sammanvägt läge och vem som märker dig:
-"flocken hör dig", "bojen ser dig inte". De fem kanalerna finns ett knapptryck bort för den som vill finslipa.
+"flocken hör dig", "bojen ser dig inte". Kanalerna finns ett knapptryck bort för den som vill finslipa.
+
+**Identiteten är den sjätte kanalen.** Vem du utger dig för att vara är något du sänder: transponder,
+fraktsedel, passerkort, deklaration och svarskod. En kontroll läser identiteten som en sensor läser värme.
+Frågan "får du vara här" är därmed samma fråga som "vad ser de". Falska papper och lånade koder är forcering
+som görs i förväg, och de håller tills någon läser noggrannare än de var gjorda för.
+
+**Signaturen lämnar spår.** Allt som har haft hög signatur lämnar spår som bleknar med tid och väder: värme i
+marken, hjulspår, loggar i en relämast, en transponder som svarade. Alla kan läsa färska spår, och chip och
+verktyg läser äldre. Att spåra någon är att läsa signatur bakåt i tiden.
 
 ### 3.2 Tre kärnmekaniker, en princip
 
@@ -155,16 +164,22 @@ Varje uppdragsform i avsnitt 9 är en kombination av de här tre plus en resa.
 | Zon | Var | Vad som gäller |
 |---|---|---|
 | **Stad** | Megastadens startdistrikt, navstädernas kärnor | Inget öppet våld. Brotten är stöld, förfalskning och spionage. Trygg för nya spelare. |
-| **Korridor** | Maglev, huvudleder, farleder, tullstationer | Patrullerat men inte helt säkert. Kollektivtrafiken kan inte kapas. Överfall på annat går, straffas snabbt, och den rånade ersätts. |
+| **Korridor** | Maglev, huvudleder, farleder, tullstationer | Patrullerat men inte helt säkert. Patrullen kommer, men inte direkt, och hög signatur drar till sig överfall även här. Kollektivtrafiken kan inte kapas. Grips rånaren lämnas lasten tillbaka, annars får den rånade en liten andel ur tullkassan. |
 | **Charterland** | Skyddszonen kring spelarstäder | Stadens egna vakter och regler. Tvåfasskyddet mot erövring gäller. |
 | **Fri mark** | Allt annat | Ingen kommer. Här finns de rikaste fyndigheterna, de kortaste smuggelvägarna och ruinerna. |
+
+**I megastaden är gatorna fredade, inte byggnaderna.** Gator, torg och startdistriktet är stad. Det inre av en
+anläggning (ett valv, ett lager, tunnlarna i undersidan) följer ägarens vakter och regler, och där kan det bli
+strid mot den som har tagit sig in.
 
 ### 3.4 Förlustregeln
 
 **Du kan förlora det du bär och det du fraktar. Du förlorar aldrig över en natt det du har byggt.**
 
 - Last, ryggsäck, verktyg och datakärnor kan tas.
-- Fordon och skördare kan slås ut, tömmas och stängas av, men inte utplånas medan ägaren är borta.
+- En spelares fordon och skördare kan slås ut, tömmas och stängas av, men aldrig tas eller skrotas av andra.
+  Ägaren kan alltid beställa bärgning hem mot avgift, och bärgningen är ett uppdrag som andra spelare kan ta.
+  NPC:ers fordon kan tas.
 - Städer, kolonier och kontrollnoder kan blockeras när som helst men bara erövras i ett fönster som försvararen
   valt.
 - Det som verkligen är övergivet återgår till världen som skrot.
@@ -198,7 +213,7 @@ Det som gör den krävande är att **låset måste förtjänas, och att platsen 
 - **Låset bryts** av skydd, rök, dimma, storm och av att målet släcker sin signatur. Utan signatur finns
   inget att markera.
 - **Hjälmen avgör när den som blir låst får veta det.** Varje hjälm varnar vid en viss låsnivå: en enkel
-  vid omkring 80 %, en sensorhjälm vid omkring 30 %. Sensorhjälmen sänder, och den som bär den blir själv
+  vid omkring 50 %, en sensorhjälm vid omkring 30 %. Sensorhjälmen sänder, och den som bär den blir själv
   låst märkbart fortare. Bakhållet fungerar mot den oförberedde.
 - **Att byta mål kostar.** Låset på det gamla målet sjunker undan på några sekunder, och det nya byggs från
   noll.
@@ -225,7 +240,7 @@ ett mål som inte har låst tillbaka gör extra skada.** Striden avgörs till st
 
 **Skadan.** En strid till fots varar i regel 30 till 90 sekunder. Dräkten tar skadan först, och den går
 att laga i fält. När dräkten är slut går kroppen genom stegen skadad och utslagen (avsnitt 7.6). Måttet är
-en medeldräkt: i skydd tål den 25 till 30 sekunder välriktad eld, i det öppna omkring tio. Den som står fel
+en medeldräkt: i skydd tål den 50 till 60 sekunder välriktad eld, i det öppna omkring tjugo. Den som står fel
 går ner fort. Den som står rätt hinner använda sina förmågor.
 
 **Fordon** är ett mål med ett skydd. Fordonet låses som en person, pansaret tar skadan först, och när det är
@@ -342,6 +357,9 @@ Ingenting töms och ingen bestraffas för att vara ute. Kartan är bara inte den
 som kan året har ett försprång som inte är en siffra, ekonomin får en puls, och en spelare som är borta en
 vecka missar ingen årstid helt.
 
+**Ett dygn är fyra timmar.** En spelkväll rymmer både dag och natt, och ingen möter samma ljus varje kväll.
+Vädret slår om ungefär en gång i timmen. Dygnet är gemensamt för klustret, som årscykeln.
+
 ### 4.5 En värld som växer
 
 En megastad och tre navstäder är där en värld börjar, inte dess gräns. En kvart är avståndet mellan två
@@ -361,6 +379,11 @@ grannar i nätet av städer, inte världens storlek.
   hoten följer aktiviteten (avsnitt 12.5), och fyndigheter och ruiner följer ytan.
 - **En värld kan också krympa.** En navstad vars handel sinar förlorar sin station och blir en by igen. Dess
   tillgångar går till den som köper dem (avsnitt 8.3).
+
+**Megastaden bygger ett steg i taget, och spelare kan skynda på.** Växer befolkningen fortare än megastaden
+hinner bygga blir energin dyr, och den som har ett kraftverk tjänar på det tills megastaden är ikapp. Bristen
+får finnas. Spelare och fraktioner kan korta den genom att leverera material och arbete till bygget, mot
+betalning och rykte.
 
 ## 5. Skördare och gruvdrift
 
@@ -390,6 +413,10 @@ mer malm, och inget därutöver:
 - **Skötsel.** Varje skördare behöver kassetter, delar och besök.
 - **Arrende.** Marken hyrs av den som har rätten till den: Meridian i charterland, en småfraktion i dess
   område, ingen på fri mark (där priset i stället är risken).
+
+**Skötseln är ett yrke.** Att hålla skördare i gång med kassetter och hämta hem malmen tar tid. Ägaren kan
+sköta rundan själv eller lägga ett kontrakt som andra spelare eller NPC-åkare tar: kassetter ut och malm hem,
+mot betalning.
 
 ## 6. Fordon, last och tull
 
@@ -452,6 +479,10 @@ kapning, så att spelarlogistiken förblir pålitlig. Meridians tullstationer vi
 tullbelägger allt kollektivt gods före lastning. Otullat eller hett smuggelgods måste därför alltid fraktas
 manuellt genom vildmarken eller skärgården.
 
+**Maglev kostar och har ett tak.** Linjen tar betalt per container, har begränsat utrymme och går på
+tidtabell. Den som kör själv tjänar mellanskillnaden och slipper vänta. Den lagliga resan i korridor får vara
+lugn: den är vilan mellan expeditionerna och nybörjarens trygga start.
+
 ### 6.5 Tullen
 
 Vid porten deklarerar du, betalar och blir kanske inspekterad. Du kan deklarera fel, ha förfalskade
@@ -483,6 +514,17 @@ veteran finns, och den ligger på tre axlar:
 som mest omkring hälften bättre än ett standardbygge, och bara för den som har råd att riskera det (avsnitt 7.3).
 Veteranens verkliga fördel är bredd: fler fordon för fler årstider, fler vägar, fler kontakter. Därför kan en
 nybörjare sitta som skytt i en veterans crawler från första dagen.
+
+**Den som har nått taken för eget ägande har fyra saker kvar att sträva efter:**
+
+- **Andelar i andras verk.** Kapital kan lånas ut eller sättas i andras skördare, konvojer, verkstäder och
+  stadsbyggen mot ränta eller andel.
+- **Mästarexemplar.** Ett fåtal föremål kan byggas om och förfinas under lång tid mot taket på 50 %
+  (avsnitt 7.3), med material som bara finns på utposterna och i ruinernas djup.
+- **Kartan och arkivet.** En egen karta över ådror, rutter, ruiner och småfraktioners vanor på fem planeter,
+  som går att sälja, låna ut och lämna vidare.
+- **En egen gård.** En bosättning på fri mark, större än en depå och mindre än en stad, med plats för
+  verkstad, odling och några anställda NPC:er.
 
 ### 7.1 Fyra neurala kortplatser (wetware)
 
@@ -696,6 +738,9 @@ Alla nya karaktärer börjar i Fjordvärldens megastad, i säkerhetsgradientens 
 - **Lärlingskontrakt.** Spelaren väljer ett lärlingskontrakt hos en av fraktionerna och får en hel lånad
   uppsättning för en roll: dräkt, vapen, verktyg och fyra chip. Ingen behöver förstå sjutton platser första
   kvällen. Rollen går att byta genom att byta kontrakt.
+- **En mästare och tre expeditioner.** Kontraktet har en namngiven mästare, en NPC i fraktionen, som ger de
+  tre första expeditionerna i stigande svårighet: en i korridor, en i charterland och en på fri mark i
+  sällskap. Varje expedition lär ut några få begrepp. Lärlingstiden är slut när lånet är betalt.
 - **Lånat är lånat.** Utrustningen är spårsändarförsedd, kommer ur fraktionens faktiska depålager och betalas
   av med arbete, på samma sätt som en utslagen NPC-åkares leasingfordon (avsnitt 8).
 - **Egna val kommer bit för bit.** Varje lånedel kan bytas mot en egen när spelaren har råd och vet vad hen
@@ -794,6 +839,10 @@ Skeppet är ventilen som hindrar en fattig megastad från att dra med sig hela v
 är en källa med namn, plats och tidtabell. När flera världar finns är skeppets last det som de andra världarna
 faktiskt har sålt.
 
+**Rederiets skepp tar bulk, spelarna tar resten.** Skytteldagens skepp fraktar bulkvaror till fast taxa och
+har begränsat utrymme som bokas i förväg. Det som är brådskande, ömtåligt, värdefullt eller olagligt går med
+chartrade skepp som spelare bekostar. Prisskillnaderna mellan planeterna finns därför kvar att tjäna på.
+
 ### 8.5 Persistenta NPC-aktörer med verkliga kostnader
 
 Inga NPC-konvojer spawnas ur en mall. Världen befolkas av ett fast antal persistenta, namngivna
@@ -837,6 +886,10 @@ mark i över 48 timmar sänder ut en bärgningssignal. Spelare och persistenta N
 till Järnfackets smältverk och få betalt i kWh-celler för skrotvärdet. En skördare i drift, ett fordon i en
 betald depå och en låda i charterland är inte övergivna. En skördare som bara väntar på nya kassetter har en
 längre frist, två veckor, och ingen frist alls så länge arrendet är betalt.
+
+En spelares fordon skrotas inte av andra (avsnitt 3.4). Efter 48 timmar släpar bärgaren det till närmaste depå
+i stället för till smältverket, och ägaren löser ut det mot bärgningsavgiften. Först ett fordon som ingen har
+löst ut på en hel årscykel räknas som övergivet.
 
 ## 9. Kontrakt, simulering och uppdrag
 
@@ -885,6 +938,13 @@ En simulering som spelaren inte ser är inte bättre än slump.
   Spelares bedrifter står där med namn.
 - **Rykten visar sin källa.** Spelaren ser om en uppgift är "såg det själv" eller "hörde på krogen" och hur
   gammal den är.
+
+**Därför-raden säger vad som hände, inte vem.** Varje händelse har en därför-rad, inte bara kontrakt, och den
+går att följa bakåt steg för steg. Den säger det som är allmänt känt ("konvojen kom aldrig fram"). Vem som låg
+bakom får man reda på genom vittnen, spår och köpta uppgifter.
+
+**Fraktkontraktet säger vem som bär risken.** Antingen ägaren, mot lägre fraktpris, eller åkaren, mot högre
+pris och pant. Ett rån som går att visa upp, med vittne eller svart låda, skadar inte åkarens rykte.
 
 ### 9.5 Brott är en karriär med kostnader
 
@@ -992,14 +1052,22 @@ Vid en naturskön fjord, på högslätten eller vid en rik malmådra kan spelare
 En välskött spelarstad lockar till sig NPC-handlare och blir en riktig punkt på kartan. Städer växer fram ur
 byar som lyckats.
 
+**En stad har fyra inkomster**, och de är vad staden är värd:
+
+- hyra för lokaler och en avgift på det som säljs på stadens marknad,
+- tull på gods som passerar skyddszonen,
+- arrenden för skördare och kraftverk i charterlandet,
+- betalning för stadens tjänster: klinik, neural terminal, verkstad och landningsfält.
+
 ### 10.4 Erövring i två faser
 
 Kontrollen över spelarstäder, gruvkolonier och omstridda kontrollnoder erövras genom fysisk logistik, utan
 nattliga offline-raids.
 
 - **Fas 1: fysisk blockad & infrastrukturangrepp (när som helst).** Angripare kan sabotera yttre infrastruktur
-  (oskärmade skördare, kraftledningar, relämaster) och kapa inkommande konvojer för att dränera stadens
-  reserver av kWh-celler, ammunition och kylvätska.
+  (oskärmade skördare, kraftledningar, relämaster) och kapa inkommande konvojer. Staden förbrukar inget av
+  sig själv, så blockaden tömmer den inte. Den stoppar påfyllning och inkomst: staden tjänar inget och går in
+  i fönstret med det den hade.
 - **Fas 2: schemalagt angreppsfönster (prime time).** Kontrollkärnan och huvudportarna skyddas av ett
   termiskt-magnetiskt säkerhetslås med en regelbunden kyl- och omkalibreringscykel under ett 3-timmarsfönster
   valt av stadens ägare. Resultatet av blockaden i fas 1 avgör hur mycket ström, ammunition och sensorstöd
@@ -1010,7 +1078,9 @@ relämast. Angriparen vinner genom att hålla en majoritet av dem i tio minuter 
 den neurala chocken (avsnitt 7.6) tre minuter i stället för tio, för båda sidor.
 
 **Angriparen satsar också något.** En belägring förklaras hos den som utfärdat stadens charter eller
-frihetsbrev, mot en pant i celler som förverkas om angriparen uteblir eller förlorar. En blockad utan
+frihetsbrev, minst tre dygn före fönstret, mot en pant i celler som förverkas om angriparen uteblir eller
+förlorar. Panten är en andel av stadens inkomst under en årscykel. Vinner försvararen får staden panten, och
+ingen kan förklara en ny belägring på två veckor. En blockad utan
 förklaring är vanligt rån med vanliga följder.
 
 **Efter erövringen** byter kontrollkärnan, charter och skyddszon ägare. Invånarnas privata lokaler och lager är
@@ -1133,6 +1203,10 @@ Varje småfraktion har en hållning mot varje spelare, gille och fraktion, och d
 **Hållningen är okänd tills någon har mött dem.** Första kontakten med en ny småfraktion är en upptäckt, och
 kunskapen om vad de är och vad de tål sprids som rykten med källa (avsnitt 9.4) eller säljs som datakärna. Den
 som vet att De Tysta släpper förbi en släckt crawler men inte en med radion på har något värt pengar.
+
+**Kontraktet är sättet att påverka en småfraktion.** Småfraktioner lägger och tar kontrakt som alla andra
+aktörer (avsnitt 9): tull, leverans, skydd, vapenvila. Hållningen ändras av vad du har levererat, brutit och
+gjort mot dem, och den syns.
 
 ### 12.3 Tryck: farorna växer ur världen
 
@@ -1448,7 +1522,7 @@ bor där och hur man tar sig fram.
 |---|---|---|
 | **Fjordvärlden** | Kustskärgård och fjordar, tempererad urskog, vindpinade högslätter, tektoniska bergskedjor | Vatten och is: båt på sommaren, crawler över isen på vintern |
 | **Kanjonvärlden** | Saltslätter, kanjonlabyrinter, dynhav, flodraviner med oaser | Höjdskillnader och skugga: slätten är snabb och öppen, kanjonen är långsam och dold |
-| **Tidvattensvärlden** | Mangroveskog, tidvattensslätter, vulkaniska öbågar, djuphavsgravar | Tidvattnet: en väg som är havsbotten nu är hav om sex timmar |
+| **Tidvattensvärlden** | Mangroveskog, tidvattensslätter, vulkaniska öbågar, djuphavsgravar | Tidvattnet: en väg som är havsbotten nu är hav om en timme |
 | **Isvärlden** | Glaciärplatå, sprickzoner, frusen ocean, kryovulkaniska fält | Sprickor och is som rör sig. Inga leder finns. |
 | **Askvärlden** | Lavafält, askslätter, kalderor, svavelträsk | Marken ändras. Ett lavaflöde stänger en väg för gott och öppnar en annan. |
 
@@ -1509,15 +1583,30 @@ där folk har byggt själva, långsmalt längs en kaj), en egen variant av plane
 och ljud, och **ett landmärke som syns på håll**. Spelaren ska kunna hitta rätt i en stad hen aldrig sett
 genom att titta upp.
 
-**Fem roller finns i varje megastad**, men deras form, antal och läge skiljer sig:
+**Två portar och en stamgata.** Skelettet börjar med porten utåt (rymdhamnen) och porten inåt (mot
+vildmarken) i var sin ände, och en stamgata mellan dem som varje distrikt har en öppning mot. Den som följer
+stamgatan kommer alltid rätt.
+
+**Landmärken för varje sinne.** Där himlen inte syns bär ljus, ljud, färg och nivå orienteringen: gjuteriets
+sken i schaktet, tidvattenklockan, en färg per distrikt längs stamgatan.
+
+**Åtta roller finns i varje megastad**, men deras form, antal och läge skiljer sig:
 
 - *Porten utåt:* rymdhamn och tullring (Meridian).
 - *Verkstaden:* industri, varv och gjuterier (Järnfacket).
 - *Torget:* basarer och handelsstråk med spelarbutiker, kliniker och cantinor (blandat).
 - *Undersidan:* tunnlar, kajer och det som inte syns (Sundgillet).
 - *Porten inåt:* utmarkstorg och råvarubörs mot vildmarken (Utmarksförbundet).
+- *Förvaltningen:* charter, register, domstol och bank (Meridian).
+- *Bostäderna:* där stadens folk bor, i alla tre skedenas hus (blandat).
+- *Kraften:* reaktorer, kylning och vatten, som resten av skelettet utgår från.
 
 Därutöver har varje megastad distrikt som bara finns där (14.6).
+
+**Variationen har värden.** Tre ingångar väljs för varje stad och ändrar kartan: vilken fraktion som
+dominerar (den får det bästa läget och det största distriktet), hur lång uppgången var (kort ger en liten
+monumental kärna och mycket improviserat, lång ger tvärtom) och vilket bolag som grundade kolonin (det sätter
+gatumönstret i den äldsta delen). Två städer på samma planet blir därmed olika.
 
 **Variation mellan städer kommer ur fyra saker:** platsen (djuphamn, kanjon, tidvattensslätt), vilken fraktion
 som dominerar, hur historien föll ut (en stad där uppgången var kort ser annorlunda ut än en där den var lång)
@@ -1536,6 +1625,13 @@ som finns på platsen och det bolag som grundade kolonin.
 | **Tidvattensvärlden** | På pålar och pontoner över en tidvattensslätt | Pålverk, lätt komposit, spända dukar, broar och hissar. Staden har en nivå vid ebb och en annan vid flod. | Den flytande varvsstaden, ebbmarknaden på havsbotten |
 | **Isvärlden** | Ingen. En utpost. | Prefabricerade moduler, containrar, isblock. | – |
 | **Askvärlden** | Ingen. En utpost. | Prefabricerade moduler, containrar, gjuten basalt. | – |
+
+**Kanjonstaden är dammad.** De rika bor längst ned, i svalkan. En damm och avledningstunnlar uppströms håller
+skyfallen borta, och dammen är stadens livsnerv och dess svaga punkt. Här är Meridian inte högst utan djupast:
+det är fraktionens enda undantag från regeln.
+
+**Tidvattensstadens undersida är havsbotten.** Vid ebb är ebbmarknaden en fredad plats utanför tullen,
+tolererad av alla. Vid flod är den hav. Tullen sitter i hissar och trappor upp till däcken.
 
 **Fraktionernas stil översätts till planetens språk.** Meridian är slät, kylig och hög överallt, men i betong
 och glas på Fjordvärlden, i polerad sten på Kanjonvärlden och i vit komposit på Tidvattensvärlden. Järnfacket
@@ -1566,8 +1662,9 @@ Innan slutmålet bryts ned i delmål bör de bärande antagandena prövas på pa
 att svara ja eller nej på.
 
 Alla sexton punkter är prövade en gång på papper. Ingen prövning är en mätning: modellerna bygger på antagna
-tal, och de skrivna prövningarna är resonemang. Det som prövningarna pekar på och som ägaren inte har tagit
-ställning till är inte infört i texten ovan.
+tal, och de skrivna prövningarna är resonemang. Ägaren har tagit ställning till det mesta som prövningarna pekade på, och de besluten är införda i texten
+ovan. De är inte prövade en gång till. Öppet står motvikterna i striden (*Rusning* i stridens första sekund,
+kulsprutans styrka och närstridens värde), där inget av förslagen dög.
 
 | # | Antagande | Utslag | Prövning |
 |---|---|---|---|
