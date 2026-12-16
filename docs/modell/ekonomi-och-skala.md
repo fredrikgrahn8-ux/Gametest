@@ -222,7 +222,7 @@ dygn. Det finns ingen spiral här.
 
 ## Förslag till ändringar i konceptet
 
-Inget av det här är infört i `spelkoncept.md`. Det är dina beslut.
+Tabellen är förslagen som de såg ut efter körningen. Vad som beslutades står i avsnittet *Beslut* nedanför.
 
 | # | Förslag | Svarar på | Kostnad |
 |---|---|---|---|
@@ -240,6 +240,36 @@ Inget av det här är infört i `spelkoncept.md`. Det är dina beslut.
 Förslag 1 är det som avgör mest. Tar du det faller flera av de andra problemen bort av sig själva, och resten
 blir inställningar. Tar du det inte måste megastadens energi, patruller, leder och behov alla växa med
 spelarantalet, och konceptets fasta geografi (en megastad, tre navstäder, en kvart emellan) måste ge vika.
+
+## Beslut
+
+Ägaren tog ställning till de tio förslagen. Besluten är införda i `spelkoncept.md`.
+
+| # | Fråga | Beslut | Var i konceptet |
+|---|---|---|---|
+| 1 | Tak per värld | **Inget tak.** Världen växer med befolkningen: megastaden bygger ut och nya navstäder uppstår. | 1, 4.5 |
+| 2 | Megastadens grundlast | Täcker hela grunddriften. | 8.3 |
+| 3 | Konkurs utan köpare | Rederiet bakom Skytteldagen är köpare i sista hand. | 8.3 |
+| 4 | Patruller | Betalas med en andel av tullen. | 9.2 |
+| 5 | Fredlösa | Svåra att hitta när de är få. | 12.4 |
+| 6 | Malmfloden | **Kassetterna sätter gränsen**: en skördare går ett till två dygn per laddning. | 5, 8.7 |
+| 7 | NPC:ernas försörjning | Egna arrenden, och de som blir över byter yrke till tjänster. | 8.5 |
+| 8 | Hjärtan | Nås bara i ett fönster. | 12.1, 12.5 |
+| 9 | Antal hot | Följer aktiviteten, utom maskinerna. | 12.5 |
+| 10 | Världarna | Varje värld har en exportfördel och egen energi. | 14 |
+
+Två av besluten går utöver vad modellen har prövat:
+
+- **Beslut 1 avviker från förslaget.** Modellen visar att fasta resurser ger en gräns vid ungefär tusen spelare.
+  Beslutet tar bort gränsen genom att låta resurserna växa. Om megastaden och navstäderna hinner växa i takt
+  med spelarna, och vad som händer under tiden, är inte räknat på. Det är punkt 13 i konceptets avsnitt 15.
+- **Beslut 6 ändrar förutsättningen för fynd 2.** Med kassetter som räcker ett till två dygn följer utvinningen
+  besöken i stället för antalet ägare, och de 11 skördartimmarna per spelad timme gäller inte längre. Hur stort
+  överskottet blir då beror på hur ofta ägare laddar om, och det är inte räknat på.
+
+En följd som jag fick avgöra själv: en skördare med tomma kassetter är strömlös, och konceptet lät allt som
+stått strömlöst i 48 timmar på fri mark bli bärgningsgods. Jag har gett skördare som väntar på kassetter en
+frist på två veckor, och ingen frist alls så länge arrendet är betalt. Ändra det om du tänkt annorlunda.
 
 ## Antaganden
 

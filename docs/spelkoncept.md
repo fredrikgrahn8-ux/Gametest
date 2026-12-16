@@ -47,7 +47,8 @@ värld.
 
 **Spelet ska fungera vid alla spelarantal**, från femtio till flera tusen i en värld. Det som skiftar är de
 persistenta NPC:ernas roll: i en tunn värld bär de ekonomin, i en tät är de kunder, arbetsgivare, vittnen och
-besättning (avsnitt 8 och 9).
+besättning (avsnitt 8 och 9). **Det finns inget tak.** En värld växer med sin befolkning: megastaden bygger ut,
+nya navstäder uppstår längre ut, och vildmarken är djup nog att ta emot dem (avsnitt 4.5).
 
 ## 2. Vad spelaren gör
 
@@ -164,8 +165,8 @@ kontrakt eller en mall.** Regeln gäller varor, pengar, NPC:er och hot lika (avs
 
 ### 3.6 Ingen närvaroplikt
 
-**Du förlorar aldrig något för att du inte loggade in. Du tjänar bara mindre.** En full silo stannar skördaren.
-En butik utan varor står tom. Ingenting förfaller av frånvaro annat än det som kostar löpande hyra.
+**Du förlorar aldrig något för att du inte loggade in. Du tjänar bara mindre.** En full silo eller en tom
+kassett stannar skördaren. En butik utan varor står tom. Ingenting förfaller av frånvaro annat än det som kostar löpande hyra.
 
 ## 4. Platsen: megastad, vildmark och årstider
 
@@ -235,10 +236,30 @@ Ingenting töms och ingen bestraffas för att vara ute. Kartan är bara inte den
 som kan året har ett försprång som inte är en siffra, ekonomin får en puls, och en spelare som är borta en
 vecka missar ingen årstid helt.
 
+### 4.5 En värld som växer
+
+En megastad och tre navstäder är där en värld börjar, inte dess gräns. En kvart är avståndet mellan två
+grannar i nätet av städer, inte världens storlek.
+
+- **Vildmarken är djup.** Bortom navstäderna fortsätter den i timmar. Ju längre ut, desto mer fri mark, rikare
+  fyndigheter och färre patruller.
+- **Nya navstäder uppstår.** En spelarstad som vuxit sig stor nog och har charter får en maglev-station och
+  blir en navstad med egen tullstation, egna korridorer och eget omland. Där trafiken tränger kan också en
+  fraktion grunda en ny hamn- eller gruvstad. Gränslandet flyttar utåt, och den som bosatte sig där först bor
+  till slut mitt i världen.
+- **Megastaden bygger ut.** Nya reaktorer, kranar, distrikt och leder är projekt som betalas ur riktiga kassor
+  och förbrukar bulk, delar och arbete. De blir kontrakt. Kapaciteten följer världen med fördröjning, och
+  fördröjningen är spel: under en energibrist är det spelarkraftverkens osigillerade celler som håller världen
+  igång, och Meridian vet det.
+- **Patruller, hot och fyndigheter följer med.** Patrullerna betalas med en andel av tullen (avsnitt 9.2),
+  hoten följer aktiviteten (avsnitt 12.5), och fyndigheter och ruiner följer ytan.
+- **En värld kan också krympa.** En navstad vars handel sinar förlorar sin station och blir en by igen. Dess
+  tillgångar går till den som köper dem (avsnitt 8.3).
+
 ## 5. Skördare och gruvdrift
 
 Inget manuellt stenknackande. Gruvdrift bygger på aktiv prospektering följd av automatiserade skördarstationer
-som arbetar dygnet runt, efter Star Wars Galaxies modell.
+som arbetar utan tillsyn, efter Star Wars Galaxies modell.
 
 - Spelare med wetware-chippet *Seismisk spektraltolkning* kartlägger fyndigheter med sonder, placerar ut mobila
   fältskördare eller tunga industriskördare, laddar dem med 10-cells kWh-kassetter och underhållsdelar och
@@ -246,7 +267,10 @@ som arbetar dygnet runt, efter Star Wars Galaxies modell.
 - Skördarens vibrationer och värmesignatur kan locka underjordiska rovdjur och syns på rivalers
   långdistanssensorer.
 - När en fyndighet sinar monteras skördaren ner och flyttas.
-- En full silo stannar skördaren. Ingenting rinner över och ingenting går förlorat.
+- **Kassetterna sätter gränsen.** En skördare går så länge dess kassetter räcker, ett till två dygn, och står
+  sedan still tills någon laddar om den. Utvinningen följer alltså hur ofta skördaren får besök, inte hur många
+  som äger en. Det håller malmen värd att frakta.
+- En full silo stannar också skördaren. Ingenting rinner över och ingenting går förlorat.
 
 **Skydd.** Fristående skördare i vildmarken kan plundras eller saboteras om de lämnas obevakade. Reaktorkärnan
 är skyddad medan ägaren är offline, men pirater kan hacka och tömma malmsilon och tillfälligt stänga av
@@ -458,9 +482,17 @@ Högrena fusionsisotoper för tunga reaktorer är koncentrerade till bergskedjor
 Varje stadsdel, bolag, NPC-syndikat och småfraktion har en riktig balansräkning. Om en hamnstad tappar sina
 handelsintäkter kan den inte längre betala ut höga belöningar för kontrakt.
 
+**Megastadens grundlast bär dess egen drift.** Geotermin och reaktorreserven räcker till patruller och
+grundindustri även utan handel. Megastaden kan trängas och bli fattig, men den kan inte svältas ut, och den
+kommer tillbaka av egen kraft efter en blockad.
+
 **Konkurs är ett maktskifte.** När någon inte kan betala auktioneras tillgångarna ut, och en annan aktör tar
 över distriktet, depån eller noden. Tullsatser, patruller och kontrakt ändras. Världen blir annorlunda, aldrig
 tom.
+
+**Rederiet är köpare i sista hand.** Det som ingen i världen bjuder på tas över av rederiet bakom Skytteldagens
+fraktskepp, som driver det tills någon köper det. Klustret har därmed en synlig hand i världen, och den som vill
+ha ett distrikt billigt vet vem hen ska tala med.
 
 ### 8.4 Skytteldagen
 
@@ -481,8 +513,13 @@ Inga NPC-konvojer spawnas ur en mall. Världen befolkas av ett fast antal persis
 NPC-prospektörer, åkare, jägare och legosoldater med egna fysiska fordon, skördare, konton och ett bokfört
 startkapital vid världens start.
 
-- **Spelare går först.** En NPC tar ett kontrakt först när det legat otaget en stund. NPC:n måste då betala för
-  egna bränsleceller, driva sin skördare, betala tull och leverera lasten.
+- **Spelare går först till kontrakten.** En NPC tar ett kontrakt först när det legat otaget en stund. NPC:n
+  måste då betala för egna bränsleceller, driva sin skördare, betala tull och leverera lasten.
+- **NPC:er har egna arrenden.** NPC-prospektörer bryter fyndigheter som spelare inte kan ta över, och
+  megastadens grundbehov är dimensionerat efter dem. De trängs alltså inte ut ur sitt yrke av att spelarna blir
+  många.
+- **De som blir över byter yrke.** En NPC utan arbete blir besättning, butiksexpedit, vakt eller bärgare, på
+  lön som spelare betalar. I en gles värld är NPC-arbetskraft billig. I en trång värld är den en bristvara.
 - **Leasingdepåer.** Om en NPC-konvoj kapas och förlorar sitt fordon tecknar NPC:n ett tidsbegränsat
   tjänstekontrakt med sin fraktion: den får ett basfordon ur fraktionens faktiska depålager och kör 10
   subventionerade uppdrag (med betalt bränsle och 30 % grundlön), varefter skulden avskrivs och basfordonet
@@ -511,7 +548,8 @@ funktionen men sänker maxhållbarheten tills föremålet smälts ner till åter
 **Övergivet blir skrot.** Fordon, skördare och utrustningslådor som stått **strömlösa eller utslagna** på fri
 mark i över 48 timmar sänder ut en bärgningssignal. Spelare och persistenta NPC-bärgare kan då släpa in vraket
 till Järnfackets smältverk och få betalt i kWh-celler för skrotvärdet. En skördare i drift, ett fordon i en
-betald depå och en låda i charterland är inte övergivna.
+betald depå och en låda i charterland är inte övergivna. En skördare som bara väntar på nya kassetter har en
+längre frist, två veckor, och ingen frist alls så länge arrendet är betalt.
 
 ## 9. Kontrakt, simulering och uppdrag
 
@@ -530,6 +568,10 @@ lasten eller smita förbi tullstationerna.
 Om smuggling genom skärgården sänker Meridians tullintäkter omdirigerar konsortiet fler tullbåtar och
 sensorbojar dit och sänker tullsatsen vid stadsportarna. Om tullen blir för hård höjer Sundgillet
 svartabörsersättningarna och släpper nya störsändare.
+
+**Patrullerna betalas med en andel av tullen.** Mer smuggling ger mindre tull, färre patruller och fler
+fredlösa, tills åkarna flyr tillbaka till de skyddade lederna. Trycket på lederna är därför ungefär detsamma i
+en gles värld som i en trång.
 
 ### 9.3 NPC:er med episodiskt minne
 
@@ -781,7 +823,7 @@ Varje småfraktion beskrivs av sju saker:
 4. **Hållning.** Hur de möter en främling (se 12.2).
 5. **Sinnen och signatur.** Vad de uppfattar och hur väl de själva syns. Det avgör hur man tar sig förbi dem.
 6. **Hjärta.** Den plats eller sak som håller ihop dem: ett råd, en ledare, en kärna, en drottning. Den som når
-   hjärtat kan avsluta, ta över eller förändra fraktionen.
+   hjärtat kan avsluta, ta över eller förändra fraktionen. Hjärtat nås bara i ett fönster (se 12.5).
 7. **Byte och relationer.** Vad de ger den som handlar med dem eller besegrar dem, och hur deras minnen blir
    till kontrakt, hämnd, allianser eller jakt.
 
@@ -873,6 +915,8 @@ splittra eller krossa.
 - *Livsnerv:* stulen last och bränsle, och en köpare som inte frågar.
 - *Farliga för att:* de känner lederna lika bra som åkarna och har ofta en källa i hamnen.
 - *Går att:* betala av, infiltrera, värva. Ett band som tappar sin ledare faller isär i mindre.
+- *Svåra att utrota:* ju färre de är, desto svårare är de att hitta. Sundgillets hamnar gömmer dem, och jakten
+  kräver spårning. Det finns alltid någon kvar att jaga.
 - *Ger:* skottpengar, stulet gods att återbörda eller behålla, kontakter på svarta börsen.
 
 **Kordonkompaniet.** En av Meridians säkerhetsstyrkor som blev utan lön när en division gick omkull och som
@@ -1004,7 +1048,9 @@ master-ritningar och egna uppfattningar om vem som bör få dem.
 ### 12.5 Hur de uppstår och försvinner
 
 Småfraktioner genereras ur samma mallmotor, med de sju punkterna i 12.1, och varje region eller biom rymmer ett
-begränsat antal. Men de är inte fasta. De kommer ur världens källor och går under av dess händelser:
+begränsat antal. Men de är inte fasta. De kommer ur världens källor och går under av dess händelser. **Antalet följer
+aktiviteten**: fler skördare ger fler bon, mer trafik fler fredlösa, fler piratchip fler överskrivna.
+Maskinerna är undantaget. De kommer bara ur nedfall och ruiner och förblir sällsynta.
 
 - **Ur konkurser och nederlag.** En småfraktion som går omkull upplöses, och dess folk söker sig till andra
   eller blir fredlösa. Kordonkompaniet uppstod ur en division som inte kunde betala.
@@ -1015,6 +1061,11 @@ begränsat antal. Men de är inte fasta. De kommer ur världens källor och går
   begravd.
 - **Ur spelarna.** En spelarby som vuxit sig stor nog kan bli en småfraktion med egen plats i systemet. Ett
   spelargille som lever på rån är redan ett fredlöst lag i allt utom namnet.
+
+**Ett hjärta nås bara i ett fönster**, på samma sätt som en stad bara erövras i sitt: Verkets kylcykel,
+vårfloden som blottar boets ingång, natten då kompaniet byter vakt. Mellan fönstren kan en fraktion jagas,
+svältas och försvagas men inte avslutas, så den hinner växa tillbaka, och räden mot hjärtat blir en händelse
+som världen vet om i förväg.
 
 **Ett hjärta som tagits är taget.** Den som stänger av Verket, tar drottningkammaren eller återför
 Kordonkompaniet har ändrat världen för alla, och det står i Hamnbladet med namn. Nästa hot av samma slag
@@ -1062,10 +1113,17 @@ följer av det föregående.
 5. **Delta-lagret (MMO-persistens).** Utbrutna ådror, utplacerade skördare, spelarägda stadslokaler och
    spelarbyggda byar lagras som kompakta delta-händelser som strömmas till spelare i närheten.
 
+**Varje värld har något att sälja och kan driva sig själv.** Genereringen garanterar att varje planet är bäst
+i klustret på minst en sak och har egna energikällor nog att bära sig. Ingen värld är en återvändsgränd, och
+det finns alltid skäl att frakta dit och därifrån.
+
 ## 15. Vad konceptet måste bevisa
 
 Innan slutmålet bryts ned i delmål bör de bärande antagandena prövas på papper. Varje punkt har en fråga som går
 att svara ja eller nej på.
+
+Punkt 2, 3, 8, 11 och 12 är prövade i [ekonomi- och skalmodellen](modell/ekonomi-och-skala.md), och besluten
+som följde är införda i texten ovan. Punkt 13 kom ur den prövningen och är inte prövad.
 
 | # | Antagande | Frågan | Hur det kan prövas i koncept |
 |---|---|---|---|
@@ -1081,3 +1139,4 @@ att svara ja eller nej på.
 | 10 | Bredden går att lära sig | Förstår en ny spelare vad hen ska göra första kvällen? | Skriv lärlingens första tre expeditioner. |
 | 11 | Flera världar hänger ihop | Vad får en spelare att frakta mellan planeter, och vad hindrar att en värld töms? | Skriv ut handeln mellan två världar över en årscykel. |
 | 12 | Farliga småfraktioner går att läsa | Kan en spelare lära sig vad en fraktion tål, och växer hoten ur ekonomin utan att ta över världen? | Följ ett fredlöst lag, ett Verk och ett bo genom en årscykel: vad de får tag på, hur de växer, vad som stoppar dem. |
+| 13 | Världen växer med befolkningen | Hinner megastaden och nya navstäder växa i takt med spelarna, och vad händer under tiden? | Följ en värld från 500 till 5 000 spelare: när energin tar slut, när lederna blir fulla, vilken spelarstad som blir navstad. |
