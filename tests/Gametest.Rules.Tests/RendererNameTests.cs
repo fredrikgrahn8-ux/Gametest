@@ -11,21 +11,21 @@ public class RendererNameTests
 
     [Fact]
     public void WhenTheRequestedRendererRunsOnlyItIsNamed() =>
-        Assert.Equal("Renderer: Forward+", RendererName.Describe("forward_plus", "forward_plus"));
+        Assert.Equal("Renderer: Forward+ (vulkan)", RendererName.Describe("forward_plus", "forward_plus", "vulkan"));
 
     [Fact]
     public void AFallbackNamesBothAndSaysSo() =>
         Assert.Equal(
-            "Renderer: Compatibility — requested Forward+, Godot fell back",
-            RendererName.Describe("forward_plus", "gl_compatibility"));
+            "Renderer: Compatibility (opengl3) — requested Forward+, Godot fell back",
+            RendererName.Describe("forward_plus", "gl_compatibility", "opengl3"));
 
     [Fact]
     public void AnUnknownMethodIsShownRaw() =>
-        Assert.Equal("Renderer: dummy — requested Mobile, Godot fell back", RendererName.Describe("mobile", "dummy"));
+        Assert.Equal("Renderer: dummy (d3d12) — requested Mobile, Godot fell back", RendererName.Describe("mobile", "dummy", "d3d12"));
 
     [Fact]
     public void WithNothingRequestedOnlyTheActualIsNamed() =>
-        Assert.Equal("Renderer: Mobile", RendererName.Describe(null, "mobile"));
+        Assert.Equal("Renderer: Mobile (d3d12)", RendererName.Describe(null, "mobile", "d3d12"));
 
     [Fact]
     public void TheShortFormForTheTitle()

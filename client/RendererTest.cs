@@ -26,7 +26,7 @@ public partial class RendererTest : Node3D
     {
         var requested = RendererName.Requested(OS.GetCmdlineUserArgs());
         var actual = RenderingServer.GetCurrentRenderingMethod();
-        renderer = RendererName.Describe(requested, actual);
+        renderer = RendererName.Describe(requested, actual, RenderingServer.GetCurrentRenderingDriverName());
         adapter = RenderingServer.GetVideoAdapterName();
         DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
         Engine.MaxFps = 0;

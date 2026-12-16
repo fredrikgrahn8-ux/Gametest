@@ -20,11 +20,14 @@ public static class RendererName
         _ => method,
     };
 
-    /// <summary>The label line: the actual renderer, and the requested one if Godot fell back from it.</summary>
-    public static string Describe(string? requested, string actual) =>
+    /// <summary>
+    /// The label line: the actual renderer with its rendering driver (vulkan, d3d12, opengl3), and the requested
+    /// renderer if Godot fell back from it.
+    /// </summary>
+    public static string Describe(string? requested, string actual, string driver) =>
         FellBack(requested, actual)
-            ? $"Renderer: {Name(actual)} — requested {Name(requested!)}, Godot fell back"
-            : $"Renderer: {Name(actual)}";
+            ? $"Renderer: {Name(actual)} ({driver}) — requested {Name(requested!)}, Godot fell back"
+            : $"Renderer: {Name(actual)} ({driver})";
 
     /// <summary>The same for the window title, shorter.</summary>
     public static string ForTitle(string? requested, string actual) =>
