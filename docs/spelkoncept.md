@@ -1565,13 +1565,30 @@ staden på en ny planet är den största frågan ett gille kan ställa sig.
 Innan slutmålet bryts ned i delmål bör de bärande antagandena prövas på papper. Varje punkt har en fråga som går
 att svara ja eller nej på.
 
-Punkt 2, 3, 8, 11 och 12 är prövade i [ekonomi- och skalmodellen](modell/ekonomi-och-skala.md), och besluten
-som följde är införda i texten ovan. Punkt 13 kom ur den prövningen och är inte prövad.
+Alla sexton punkter är prövade en gång på papper. Ingen prövning är en mätning: modellerna bygger på antagna
+tal, och de skrivna prövningarna är resonemang. Det som prövningarna pekar på och som ägaren inte har tagit
+ställning till är inte infört i texten ovan.
 
-Punkt 15 och 16 är prövade i [striden på papper](modell/strid-pa-papper.md). Punkt 15 håller delvis och punkt
-16 höll inte: en uppsättning vann nästan överallt, låset avgjorde för lite när striden väl hade börjat, och
-närstridsvapnen användes aldrig. Besluten som följde är införda i avsnitt 3.7, 7.1, 7.3 och 10.4. Modellen är
-inte körd om med dem, så punkt 15 och 16 är prövade en gång och rättade, inte bekräftade.
+| # | Antagande | Utslag | Prövning |
+|---|---|---|---|
+| 1 | Resan bär spelet | Delvis | [Resa, mekanik, nybörjare](provning/resa-mekanik-nyborjare.md) |
+| 2 | Ekonomin står stadigt | Håller, efter beslut | [Ekonomi och skala](modell/ekonomi-och-skala.md) |
+| 3 | Spelet håller vid alla spelarantal | Håller, efter beslut | [Ekonomi och skala](modell/ekonomi-och-skala.md) |
+| 4 | Byggare och rånare kan dela värld | Delvis | [Rånare, veteraner, simulering, belägring](provning/ranare-veteraner-simulering-belagring.md) |
+| 5 | Tre mekaniker räcker | Nej | [Resa, mekanik, nybörjare](provning/resa-mekanik-nyborjare.md) |
+| 6 | Progression utan nivåer håller i längden | Delvis | [Rånare, veteraner, simulering, belägring](provning/ranare-veteraner-simulering-belagring.md) |
+| 7 | Simuleringen märks | Delvis | [Rånare, veteraner, simulering, belägring](provning/ranare-veteraner-simulering-belagring.md) |
+| 8 | Världen är lagom stor | Håller | [Ekonomi och skala](modell/ekonomi-och-skala.md) |
+| 9 | Belägring är värd insatsen | Nej | [Rånare, veteraner, simulering, belägring](provning/ranare-veteraner-simulering-belagring.md) |
+| 10 | Bredden går att lära sig | Delvis | [Resa, mekanik, nybörjare](provning/resa-mekanik-nyborjare.md) |
+| 11 | Flera världar hänger ihop | Håller, även med tre världar | [Ekonomi och skala](modell/ekonomi-och-skala.md) |
+| 12 | Farliga småfraktioner går att läsa | Håller, efter beslut | [Ekonomi och skala](modell/ekonomi-och-skala.md) |
+| 13 | Världen växer med befolkningen | Delvis | [Ekonomi och skala](modell/ekonomi-och-skala.md), omräkningen |
+| 14 | Procedurella städer hänger ihop | Delvis | [Städer](provning/stader.md) |
+| 15 | Sensorlåset bär striden | Delvis | [Striden på papper](modell/strid-pa-papper.md) |
+| 16 | Utrustningen ger val, inte en stege | I huvudsak ja, efter beslut | [Striden på papper](modell/strid-pa-papper.md) |
+
+Frågorna och hur de prövades:
 
 | # | Antagande | Frågan | Hur det kan prövas i koncept |
 |---|---|---|---|
