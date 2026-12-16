@@ -1,0 +1,79 @@
+using System.Net;
+using System.Text;
+using Gametest.Rules.Protocol;
+using LiteNetLib;
+using MessagePack;
+
+namespace Gametest.Client.Net;
+
+/// <summary>
+/// The client's one connection to the gateway, over LiteNetLib, with the connect key of this protocol version.
+/// Polled from the Godot main thread; events are raised inside <see cref="Poll"/>.
+/// </summary>
+public sealed class Connection : IDisposable
+{
+    private readonly NetManager manager;
+    private readonly IPEndPoint gateway;
+    private NetPeer? peer;
+
+    public Connection(IPAddress address)
+    {
+        gateway = new IPEndPoint(address, Protocol.Port);
+        var listener = new EventBasedNetListener();
+        listener.PeerConnectedEvent += _ => Connected?.Invoke();
+        listener.PeerDisconnectedEvent += (_, info) => OnDisconnected(info);
+        listener.NetworkReceiveEvent += (_, reader, _, _) => OnReceive(reader.GetRemainingBytes());
+        manager = new NetManager(listener);
+        manager.Start();
+    }
+
+    public event Action? Connected;
+
+    /// <summary>The gateway refused the connection; the argument is its reason, in words.</summary>
+    public event Action<string>? Refused;
+
+    /// <summary>The connection failed or ended; the argument says why.</summary>
+    public event Action<string>? Lost;
+
+    public event Action<IMessage>? Received;
+
+    public void Connect() => peer = manager.Connect(gateway, Admission.ConnectKey(Protocol.Version));
+
+    public void Poll() => manager.PollEvents();
+
+    public void Send(PlayerState state) => peer?.Send(Codec.Encode(state), DeliveryMethod.Unreliable);
+
+    /// <summary>Says goodbye to the gateway and closes the socket.</summary>
+    public void Dispose() => manager.Stop(true);
+
+    private void OnDisconnected(DisconnectInfo info)
+    {
+        peer = null;
+        if (info.Reason == DisconnectReason.ConnectionRejected)
+        {
+            var reason = info.AdditionalData.AvailableBytes > 0
+                ? Encoding.UTF8.GetString(info.AdditionalData.GetRemainingBytes())
+                : "the gateway refused the connection";
+            Refused?.Invoke(reason);
+        }
+        else
+        {
+            Lost?.Invoke(info.Reason.ToString());
+        }
+    }
+
+    private void OnReceive(byte[] bytes)
+    {
+        IMessage message;
+        try
+        {
+            message = Codec.Decode(bytes);
+        }
+        catch (MessagePackSerializationException)
+        {
+            return;
+        }
+
+        Received?.Invoke(message);
+    }
+}

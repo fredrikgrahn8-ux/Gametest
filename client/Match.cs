@@ -1,0 +1,342 @@
+using System.Net;
+using Gametest.Client.Net;
+using Gametest.Rules;
+using Gametest.Rules.Protocol;
+using Godot;
+
+namespace Gametest.Client;
+
+/// <summary>
+/// The test match: a plane with a 1 m grid, the own player moved by the keys and the mouse, the others drawn
+/// 150 ms behind through the interpolator. With the smoke flag it runs headless, never moves, and quits.
+/// </summary>
+public partial class Match : Node3D
+{
+    private const float Speed = 5f;
+    private const double SendInterval = 1.0 / 15.0;
+    private const double MouseDegreesPerPixel = 0.2;
+    private const int GridHalfMetres = 50;
+    private const ulong SmokeWelcomeLimitMs = 15_000;
+    private const ulong SmokeSendingMs = 10_000;
+
+    private readonly Dictionary<int, (Player Node, Interpolator Interpolator)> others = [];
+
+    private PackedScene playerScene = null!;
+    private Camera3D camera = null!;
+    private Label status = null!;
+    private Connection? connection;
+    private IPAddress address = IPAddress.Loopback;
+    private bool smoke;
+
+    private Welcome? welcome;
+    private Player? own;
+    private float x;
+    private float z;
+    private double headingDegrees;
+    private uint turn;
+    private double sinceSend;
+    private ulong startedAtMs;
+    private ulong welcomedAtMs;
+    private bool finished;
+
+    /// <summary>Sets where to connect and whether this is the smoke run; called before the node enters the tree.</summary>
+    public void Setup(IPAddress gatewayAddress, bool smokeRun)
+    {
+        address = gatewayAddress;
+        smoke = smokeRun;
+    }
+
+    public override void _Ready()
+    {
+        playerScene = GD.Load<PackedScene>("res://Player.tscn");
+        camera = GetNode<Camera3D>("Camera");
+        status = GetNode<Label>("Hud/Status");
+        AddChild(BuildGrid());
+
+        connection = new Connection(address);
+        connection.Connected += OnConnected;
+        connection.Refused += OnRefused;
+        connection.Lost += OnLost;
+        connection.Received += OnReceived;
+        connection.Connect();
+        startedAtMs = Time.GetTicksMsec();
+        status.Text = $"Connecting to {address}…";
+
+        if (!smoke)
+        {
+            Input.MouseMode = Input.MouseModeEnum.Captured;
+        }
+    }
+
+    public override void _ExitTree()
+    {
+        connection?.Dispose();
+        connection = null;
+    }
+
+    public override void _Process(double delta)
+    {
+        connection?.Poll();
+        if (finished)
+        {
+            return;
+        }
+
+        var now = Time.GetTicksMsec();
+        if (smoke)
+        {
+            SmokeClock(now);
+        }
+
+        if (welcome is null || own is null)
+        {
+            return;
+        }
+
+        if (!smoke)
+        {
+            Move((float)delta);
+        }
+
+        own.Place(x, z, headingDegrees);
+        PlaceCamera();
+
+        sinceSend += delta;
+        if (sinceSend >= SendInterval)
+        {
+            sinceSend = Math.Min(sinceSend - SendInterval, SendInterval);
+            connection?.Send(new PlayerState(turn++, OwnState()));
+        }
+
+        foreach (var (node, interpolator) in others.Values)
+        {
+            if (interpolator.Sample((long)now) is { } state)
+            {
+                node.Place(state);
+            }
+        }
+    }
+
+    public override void _UnhandledInput(InputEvent @event)
+    {
+        if (smoke)
+        {
+            return;
+        }
+
+        switch (@event)
+        {
+            case InputEventMouseMotion motion when Input.MouseMode == Input.MouseModeEnum.Captured:
+                headingDegrees = Wrap(headingDegrees + (motion.Relative.X * MouseDegreesPerPixel));
+                break;
+            case InputEventKey { Pressed: true, PhysicalKeycode: Key.Escape }:
+                Input.MouseMode = Input.MouseModeEnum.Visible;
+                break;
+            case InputEventMouseButton { Pressed: true }:
+                Input.MouseMode = Input.MouseModeEnum.Captured;
+                break;
+        }
+    }
+
+    private static double Wrap(double degrees)
+    {
+        var d = degrees % 360.0;
+        if (d > 180.0)
+        {
+            d -= 360.0;
+        }
+        else if (d <= -180.0)
+        {
+            d += 360.0;
+        }
+
+        return d;
+    }
+
+    private static MeshInstance3D BuildGrid()
+    {
+        var mesh = new ImmediateMesh();
+        var material = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.25f, 0.3f, 0.25f),
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+        };
+        mesh.SurfaceBegin(Mesh.PrimitiveType.Lines, material);
+        for (var i = -GridHalfMetres; i <= GridHalfMetres; i++)
+        {
+            mesh.SurfaceAddVertex(new Vector3(i, 0.01f, -GridHalfMetres));
+            mesh.SurfaceAddVertex(new Vector3(i, 0.01f, GridHalfMetres));
+            mesh.SurfaceAddVertex(new Vector3(-GridHalfMetres, 0.01f, i));
+            mesh.SurfaceAddVertex(new Vector3(GridHalfMetres, 0.01f, i));
+        }
+
+        mesh.SurfaceEnd();
+        return new MeshInstance3D { Name = "Grid", Mesh = mesh };
+    }
+
+    private void Move(float delta)
+    {
+        if (Input.MouseMode != Input.MouseModeEnum.Captured)
+        {
+            return;
+        }
+
+        var forward = 0f;
+        var right = 0f;
+        forward += Input.IsPhysicalKeyPressed(Key.W) ? 1f : 0f;
+        forward -= Input.IsPhysicalKeyPressed(Key.S) ? 1f : 0f;
+        right += Input.IsPhysicalKeyPressed(Key.D) ? 1f : 0f;
+        right -= Input.IsPhysicalKeyPressed(Key.A) ? 1f : 0f;
+        var input = new Vector2(right, forward);
+        if (input == Vector2.Zero)
+        {
+            return;
+        }
+
+        input = input.Normalized() * Speed * delta;
+        // Heading h faces (sin h, -cos h) on the ground; its right is (cos h, sin h).
+        var h = Mathf.DegToRad(headingDegrees);
+        var (sin, cos) = ((float)Math.Sin(h), (float)Math.Cos(h));
+        x += (input.Y * sin) + (input.X * cos);
+        z += (input.Y * -cos) + (input.X * sin);
+    }
+
+    private void PlaceCamera()
+    {
+        var h = Mathf.DegToRad(headingDegrees);
+        var facing = new Vector3((float)Math.Sin(h), 0, (float)-Math.Cos(h));
+        var at = new Vector3(x, 0, z);
+        camera.Position = at - (facing * 4f) + (Vector3.Up * 2f);
+        camera.LookAt(at + (Vector3.Up * 1.2f) + (facing * 2f), Vector3.Up);
+    }
+
+    private State OwnState() => new(
+        (int)Math.Round(x * 100f),
+        (int)Math.Round(z * 100f),
+        Heading.Normalise((int)Math.Round(headingDegrees * 100.0)));
+
+    private void OnConnected()
+    {
+        status.Text = $"Connected to {address}; waiting for the cell…";
+        if (smoke)
+        {
+            GD.Print("smoke: connected");
+        }
+    }
+
+    private void OnRefused(string reason)
+    {
+        if (smoke)
+        {
+            GD.Print($"smoke: refused: {reason}");
+            Finish(1);
+            return;
+        }
+
+        Input.MouseMode = Input.MouseModeEnum.Visible;
+        finished = true;
+        StartMenu.Return(this, reason);
+    }
+
+    private void OnLost(string reason)
+    {
+        if (smoke)
+        {
+            if (welcome is not null)
+            {
+                GD.Print($"smoke: connection lost: {reason}");
+                Finish(1);
+                return;
+            }
+
+            // Not there yet (the cluster may still be starting): try again until the limit.
+            connection?.Connect();
+            return;
+        }
+
+        status.Text = $"Connection lost: {reason}";
+        status.Modulate = Colors.Red;
+        Input.MouseMode = Input.MouseModeEnum.Visible;
+    }
+
+    private void OnReceived(IMessage message)
+    {
+        switch (message)
+        {
+            case Welcome w when welcome is null:
+                OnWelcome(w);
+                break;
+            case WorldState world when welcome is not null:
+                var now = (long)Time.GetTicksMsec();
+                foreach (var other in world.Others)
+                {
+                    if (other.PlayerId == welcome.PlayerId)
+                    {
+                        continue;
+                    }
+
+                    if (!others.TryGetValue(other.PlayerId, out var entry))
+                    {
+                        var node = playerScene.Instantiate<Player>();
+                        AddChild(node);
+                        node.ShowId(other.PlayerId);
+                        entry = (node, new Interpolator());
+                        others[other.PlayerId] = entry;
+                    }
+
+                    entry.Interpolator.Add(now, other.State);
+                }
+
+                break;
+            case PlayerLeft left when others.Remove(left.PlayerId, out var gone):
+                gone.Node.QueueFree();
+                break;
+        }
+    }
+
+    private void OnWelcome(Welcome w)
+    {
+        welcome = w;
+        welcomedAtMs = Time.GetTicksMsec();
+        turn = w.Turn;
+        x = w.Place.XCm / 100f;
+        z = w.Place.ZCm / 100f;
+        headingDegrees = w.Place.HeadingCentiDegrees / 100.0;
+        own = playerScene.Instantiate<Player>();
+        AddChild(own);
+        own.ShowId(w.PlayerId);
+        own.Place(x, z, headingDegrees);
+        PlaceCamera();
+        status.Text = $"Player {w.PlayerId}";
+        if (smoke)
+        {
+            GD.Print($"smoke: welcome as player {w.PlayerId}");
+        }
+        else
+        {
+            DisplayServer.WindowSetTitle($"Gametest — player {w.PlayerId}");
+        }
+    }
+
+    private void SmokeClock(ulong now)
+    {
+        if (welcome is null && now - startedAtMs >= SmokeWelcomeLimitMs)
+        {
+            GD.Print("smoke: no welcome within 15 seconds");
+            Finish(1);
+        }
+        else if (welcome is not null && now - welcomedAtMs >= SmokeSendingMs)
+        {
+            GD.Print("smoke: done");
+            Finish(0);
+        }
+    }
+
+    private void Finish(int exitCode)
+    {
+        finished = true;
+        connection?.Dispose();
+        connection = null;
+        GetTree().Quit(exitCode);
+    }
+}

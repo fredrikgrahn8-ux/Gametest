@@ -58,7 +58,7 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
     private sealed record PlaceFile(int XCm, int ZCm, int HeadingCentiDegrees);
 }
 
-internal static class Heading
+public static class Heading
 {
     /// <summary>Normalises hundredths of a degree into (-18000, 18000].</summary>
     public static short Normalise(int centiDegrees)
