@@ -629,9 +629,14 @@ pröva dem på. Tre regler gör att det då är inställningar och inte ett nytt
 | Processor | Intel i5-10500T, 6 kärnor och 12 trådar, lågeffekt | AMD Ryzen 5 5600G, 6 kärnor och 12 trådar |
 | Minne | 16 GB (14 användbara), varav 9–10 lediga för servern | 16 GB, delat med grafiken |
 | Grafik | Inbyggd Intel UHD 630, svagare än måldatorns | Inbyggd Radeon |
-| System | Ubuntu 26.04, .NET 10, Docker, NATS, Godot | — |
+| System | Ubuntu 26.04, .NET 10, Docker, NATS, Godot | Windows |
 
 Klient och server delar aldrig minne eller processor, och varje speltest går över ett riktigt nät.
+
+- **Klienten byggs för Windows först, servern för Linux.** Klienten byggs på utvecklingsdatorn och hämtas till
+  måldatorn med ett kommando. Regelbiblioteket och låtsasklienten går på båda systemen, eftersom de är ren .NET.
+- **Varje speltest prövar båda systemen mot varandra.** Windows-klienten och Linux-servern ska få samma mark
+  inom marginalen (mätning 2), och det visar sig då i varje speltest, inte bara i ett test.
 
 - **Bild och klient mäts på måldatorn:** mätning 3, 9, 10 och 11. Utvecklingsdatorn ritar stillbilder för
   granskning av form och yta, men dess grafik är svagare, så bildtakt bedöms aldrig där.
@@ -725,7 +730,7 @@ Klient och server delar aldrig minne eller processor, och varje speltest går ö
 | Kropp och plagg | Byggnaden styrs av skelettet, så plaggen följer med |
 | Trängsel | En sammanslagen form per karaktär, enklare på håll, tak för antal i full detalj |
 | Djurens ambition | Fyra till sex riggmallar med delvarianter och uträknad gång |
-| Plattform | Dator först (Windows och Linux), handkontroll från början. Ingen konsol planeras, ingen webbläsare. |
+| Plattform | Klienten för Windows först, Linux därefter; servern för Linux. Handkontroll från början. Ingen konsol planeras, ingen webbläsare. |
 
 ## Att mäta tidigt
 
