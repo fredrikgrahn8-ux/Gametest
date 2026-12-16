@@ -1280,6 +1280,42 @@ Runt megastaden och längs huvudlederna finns 6–8 strategiska kontrollnoder (t
 pumpstationer och kustfyrar) vars kontroll kan skifta mellan de fyra fraktionerna genom spelardrivna kontrakt
 och stridsfönster. Det ändrar direkt tullsatser, patruller och tillgång till smuggelrutter.
 
+### 10.6 Gillet
+
+Ett gille är ett registrerat bolag. Det registreras hos en av de fyra fraktionerna mot en avgift och är sedan
+en part på samma sätt som en person: det har egen kassa, tecknar kontrakt, håller charter eller frihetsbrev,
+äger det gemensamma i sin stad och har ett eget rykte. Att registrera ett gille hos en fraktion är inte att gå
+med i den. Allt ett gille gör går genom samma kontrakt som resten av spelet.
+
+- **Storlek.** Minst tre medlemmar och inget tak. Registreringsavgiften betalas löpande och växer per medlem,
+  brantare ju större gillet är. Små gillen är billiga, och stora går att bygga men kostar.
+- **Ett gille åt gången, fria kontrakt.** En karaktär är medlem i ett gille men kan ta kontrakt åt vem som helst.
+- **Befogenheter, inga grader.** Gillet delar ut namngivna befogenheter: kassan, teckna kontrakt, bygga, anta
+  och utesluta medlemmar, förklara belägring eller fejd, sätta angreppsfönstret. Gillet väljer själv om det
+  styrs av en ledare, ett råd eller omröstning.
+- **Gillets bok.** Varje uttag, kontrakt och beslut står i boken med namn och tid, och alla medlemmar kan läsa
+  den.
+- **Den som lämnar behåller sitt.** Medlemmens egna strukturer, lokaler och lager är hens, i gillet och efter
+  det. Det gemensamma stannar hos gillet.
+
+**Svek går, men syns och dröjer.** Den som har befogenheten kan ta ur kassan. Stora uttag dröjer ett dygn och
+kan stoppas av en annan behörig. Den som har tömt en kassa bär det i sitt rykte för alltid, och gillets bok
+visar det för var och en som frågar.
+
+**Mellan gillen gäller kontrakt med pant.** Det finns ingen särskild alliansmekanik. Två gillen tecknar ett
+kontrakt med villkor och pant: gemensamt försvar, fri passage, delad tull. Den som bryter förlorar panten och
+rykte.
+
+**Fejd.** Ett gille kan förklara fejd mot ett annat hos den fraktion som registrerat det, mot en pant. Under
+fejden ingriper inga patruller mellan de två i korridor och charterland, och striden kostar inget rykte. I stad
+gäller friden ändå. En fejd har en längd och ett slut, och förlustregeln (avsnitt 3.4) gäller som alltid: det
+som bärs och fraktas kan tas, det som är byggt tas bara genom belägring (avsnitt 10.4).
+
+**Rykte.** Gillet har ett eget rykte hos fraktionerna, byggt av de avtal det har hållit och brutit. Det en
+medlem gör under gillets märke räknas på både hen och gillet. Det hen gör utan märket räknas bara på hen själv.
+Märket är en del av signaturens identitet (avsnitt 3.1) och går att dölja, med de följder det har att bli
+avslöjad.
+
 ## 11. De fyra maktfaktorerna
 
 Maktbalansen i klustret vilar på ömsesidigt beroende och fysisk infrastruktur. Ingen fraktion kan ensam överleva
@@ -1855,7 +1891,7 @@ ovan. De är inte prövade en gång till, utom dräktens dubbla mått och den en
 striden 39 sekunder i median och bakhållet ger ett försprång i stället för en död. Motvikterna i striden är regler för alla och prövade: värme som gradvis sänker
 träffbilden, och skärande skada där en liten del går förbi dräkten. Med dem vinner ingen uppsättning överallt.
 En blandad grupp slår tre lika när samverkan räknas med.
-Strukturerna (avsnitt 10.3) och hantverket (avsnitt 7.7) är prövade en gång
+Gillet (avsnitt 10.6) är inte prövat. Strukturerna (avsnitt 10.3) och hantverket (avsnitt 7.7) är prövade en gång
 ([Strukturer och hantverk](modell/strukturer-och-hantverk.md)). Tomträtterna räcker. Sju beslut efter prövningen
 är införda och inte prövade en gång till.
 
