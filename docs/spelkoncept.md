@@ -227,10 +227,20 @@ strid mot den som har tagit sig in.
   valt.
 - Det som verkligen är övergivet återgår till världen som skrot.
 
-**Utloggning.** Utanför stad försvinner karaktären, och fordonet hen sitter i, efter trettio sekunder i
-stillhet. Har någon låst hen, eller har hen stridit eller forcerat de senaste minuterna, står allt kvar i fem
-minuter och kan slås ut och tömmas. En tappad anslutning räknas likadant. Spelaren kommer tillbaka på samma
-plats. Ingen undkommer ett rån genom att logga ut, och ingen förlorar något på att logga ut i lugn och ro.
+**Utloggning.** Utanför stad försvinner karaktären efter trettio sekunder i stillhet. En tappad anslutning
+räknas likadant. Ingen undkommer ett rån genom att logga ut, och ingen förlorar något på att logga ut i lugn
+och ro.
+
+- **Under hot tar det fem minuter.** Hot är ett sensorlås över 30 % inom vapnens räckvidd, på spelaren eller
+  på fordonet hen sitter i, eller att hen har stridit eller forcerat de senaste minuterna. Under de fem
+  minuterna står allt kvar och kan slås ut och tömmas.
+- **Knappen visar tiden.** Utloggningsknappen visar "30 s" eller "5 min", så spelaren vet vilket som gäller.
+- **Det som slagits ut blir kvar.** En kropp eller ett fordon som slagits ut under de fem minuterna stannar i
+  världen som en vanlig död eller ett vanligt vrak. Det som inte slagits ut försvinner med spelaren.
+- **Fordonet följer bara ägaren, och bara tomt.** Sitter någon annan kvar står fordonet kvar i världen. En
+  passagerare som loggar ut tar bara med sin kropp.
+- **Inloggning.** Spelaren kommer tillbaka på samma plats, syns direkt med full signatur (3.1) och kan inte
+  skjuta eller arbeta de första trettio sekunderna.
 
 ### 3.5 Källor och slut
 
