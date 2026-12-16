@@ -1,4 +1,5 @@
 using System.Net;
+using Gametest.Rules;
 using Gametest.Rules.Protocol;
 using LiteNetLib;
 using MessagePack;
@@ -7,11 +8,16 @@ namespace Gametest.Client.Net;
 
 /// <summary>
 /// LiteNetLib's LAN discovery: the discovery request, broadcast to the gateway's port (or sent to one address),
-/// and the gateway's reply. Polled from the Godot main thread; no thread of its own.
+/// and the gateway's reply. Polled from the Godot main thread; no thread of its own. A gateway may answer from
+/// both IPv4 and IPv6; an IPv4 reply is used at once, an IPv6 one only if no IPv4 reply comes within a second.
 /// </summary>
 public sealed class Discovery : IDisposable
 {
+    private const long WaitForIPv4Ms = 1_000;
+
     private readonly NetManager manager;
+    private (DiscoveryReply Reply, IPAddress Address)? best;
+    private long firstReplyAtMs;
 
     public Discovery()
     {
@@ -21,8 +27,11 @@ public sealed class Discovery : IDisposable
         manager.Start();
     }
 
-    /// <summary>The first gateway that answered, or null.</summary>
-    public (DiscoveryReply Reply, IPAddress Address)? Found { get; private set; }
+    /// <summary>The gateway that answered, at its preferred address (see <see cref="AddressPreference"/>), or null.</summary>
+    public (DiscoveryReply Reply, IPAddress Address)? Found =>
+        best is { } b && (AddressPreference.IsBest(b.Address) || Environment.TickCount64 - firstReplyAtMs >= WaitForIPv4Ms)
+            ? b
+            : null;
 
     /// <summary>Asks every gateway on the local network.</summary>
     public void Broadcast() => manager.SendBroadcast(Admission.DiscoveryRequest(), Protocol.Port);
@@ -45,15 +54,21 @@ public sealed class Discovery : IDisposable
 
     private void OnReply(IPEndPoint from, byte[] bytes)
     {
-        if (Found is not null)
+        var address = from.Address.IsIPv4MappedToIPv6 ? from.Address.MapToIPv4() : from.Address;
+        if (best is { } current && !AddressPreference.IsBetter(address, current.Address))
         {
             return;
         }
 
         try
         {
-            var address = from.Address.IsIPv4MappedToIPv6 ? from.Address.MapToIPv4() : from.Address;
-            Found = (Codec.DecodeReply(bytes), address);
+            var reply = Codec.DecodeReply(bytes);
+            if (best is null)
+            {
+                firstReplyAtMs = Environment.TickCount64;
+            }
+
+            best = (reply, address);
         }
         catch (MessagePackSerializationException)
         {
