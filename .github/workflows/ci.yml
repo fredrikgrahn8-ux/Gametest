@@ -90,3 +90,16 @@ jobs:
             --collect "XPlat Code Coverage;Format=opencover" \
             --results-directory TestResults
           .sonar/scanner/dotnet-sonarscanner end /d:sonar.token="$SONAR_TOKEN"
+          
+  judges:
+    name: judges
+    if: always()
+    needs: [build, sonarqube]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every judge green
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for r in $RESULTS; do [ "$r" = success ] || exit 1; done
