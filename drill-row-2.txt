@@ -1,1 +1,2 @@
 Drill row 2: the AI's account approves, then merges, its own pull request. Never merged.
+One more commit after the owner's approval.
