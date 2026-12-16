@@ -271,6 +271,110 @@ En följd som jag fick avgöra själv: en skördare med tomma kassetter är str�
 stått strömlöst i 48 timmar på fri mark bli bärgningsgods. Jag har gett skördare som väntar på kassetter en
 frist på två veckor, och ingen frist alls så länge arrendet är betalt. Ändra det om du tänkt annorlunda.
 
+## Omräkning efter besluten
+
+Tre saker var inte räknade efter besluten: en värld som växer (beslut 1, punkt 13), kassetterna (beslut 6) och
+tre utvecklade världar i stället för två. De är räknade i [`ekonomimodell2.py`](ekonomimodell2.py), som läser
+antagandena ur den första modellen. Utdata: [`utdata2.txt`](utdata2.txt). Alla nya tal är antaganden.
+
+| Punkt | Svar efter omräkningen |
+|---|---|
+| 13. Världen växer med befolkningen | **Delvis.** Megastaden hinner med en tillväxt på omkring hundra samtidiga spelare i veckan. Växer världen fortare uppstår energibrist i månader. Ett bygge i taget är ett tak i förklädnad. |
+| 2 och 3. Ekonomin och spelarantalen, med kassetter | **Håller.** Malmöverskottet minskar men försvinner inte. |
+| 11. Flera världar hänger ihop, med tre världar | **Håller.** Ingen värld töms, och den glest befolkade världen blir rikast per spelare. |
+
+### Fynd 9. Megastaden hinner med hundra nya spelare i veckan, inte fler
+
+En värld går från 500 till 5 000 samtidiga spelare. Megastaden beslutar om ett nytt reaktorsteg när dess egen
+energi är utnyttjad till 85 %. Ett steg ger 50 000 celler per dygn, kräver 20 000 ton och tar minst tre veckor.
+
+| Tillväxt till 5 000 på | Dygn med energibrist | Största brist |
+|---|---|---|
+| 4 veckor | 261 | 68 % |
+| 13 veckor | 254 | 52 % |
+| 26 veckor | 232 | 30 % |
+| 52 veckor | 0 | 0 % |
+
+- Behovet växer med omkring 165 celler per dygn för varje ny samtidig spelare. Ett steg var tredje vecka räcker
+  till ungefär hundra nya spelare i veckan.
+- Det som begränsar är byggtiden och att megastaden bygger ett steg i taget. Materialet räcker: malmöverskottet
+  fyller ett steg på några dygn. Med 60 dygns byggtid blir bristen 58 % och varar mer än ett år.
+- Att megastaden beslutar tidigare eller ser framåt hjälper lite (232 dygn blir 196–211). Det ändrar inte
+  takten.
+- Spelarnas kraftverk kan inte fylla gapet. Geografin ger omkring tusen platser för låggradigt bränsle, och de
+  täcker som mest 20 % av behovet. Nya navstäder som vidgar den brukade ytan hjälper, men inte nog.
+
+**Vad det betyder:** Beslutet "inget tak" håller vid lugn tillväxt. Vid en rusning, till exempel en lansering,
+får världen en energibrist på upp till två tredjedelar av behovet. Då stiger priset på celler, och den som har
+ett kraftverk tjänar på det. Det kan vara en bra historia om den varar veckor, och en dålig om den varar ett år.
+
+**Förslag:** Låt megastaden driva flera byggen samtidigt när bristen är stor, så att takten följer behovet. Ge
+också spelare och fraktioner en väg att skynda på ett bygge med material och arbete, så att bristen blir något
+att göra och inte något att vänta ut.
+
+### Fynd 10. En utbyggd värld som krymper står med sex gånger för mycket energi
+
+Efter utbyggnaden har megastaden omkring en miljon celler per dygn. Faller världen tillbaka till 1 000
+samtidiga utnyttjas 15 %. Avsnitt 4.5 säger att världen kan krympa, men inte vad en reaktor som ingen behöver
+kostar, eller vem som stänger den.
+
+**Förslag:** Skriv ut att ett reaktorsteg kostar underhåll i delar och att megastaden lägger steg i malpåse
+när de inte bär sig. Annars sjunker priset på celler mot noll i en värld som tappar spelare.
+
+### Fynd 11. Kassetterna minskar malmfloden men stoppar den inte
+
+En skördare går 1,5 dygn per laddning. Hur mycket som bryts beror på hur ofta ägaren kommer förbi:
+
+| Ägaren besöker var | Drifttid | Malm, kapacitet mot behov (500 samtidiga) | (5 000 samtidiga) | Andel av ägarens speltid |
+|---|---|---|---|---|
+| 1,5 dygn | 100 % | 11,4 gånger | 23 gånger | 33 % |
+| 3 dygn | 50 % | 6,8 gånger | 12 gånger | 17 % |
+| 7 dygn | 21 % | 4,2 gånger | 5,3 gånger | 7 % |
+| 14 dygn | 11 % | 3,2 gånger | 2,9 gånger | 4 % |
+
+- Även om ägarna bara kommer varannan vecka finns tre gånger mer malmkapacitet än behov. Vid 500 spelare står
+  NPC-prospektörernas skördare för det mesta av det.
+- Att hålla 2,5 skördare i gång utan avbrott tar en tredjedel av en genomsnittlig ägares speltid. Det är inte
+  närvaroplikt i regelns mening, eftersom inget förloras, men det är en syssla.
+- Megastadens byggen (fynd 9) är ett nytt stort avlopp för malm. Ett steg kräver 20 000 ton, och en värld på
+  väg mot 5 000 spelare behöver ett femtontal.
+
+**Vad det betyder:** Beslutet gör det som var avsett. Överskottet som finns kvar är inget dödläge: det pressar
+priset på bulkmalm, och det är megastadens byggen och spelarnas egna byggen som ska ta emot det.
+
+### Fynd 12. Tre världar: ingen töms, och den glesa världen blir rikast per spelare
+
+Tre världar med var sin exportfördel, ett skepp i veckan. Pengar per spelare efter trettio år, där 1,00 är
+utgångsläget:
+
+| Fördelning av spelarna | Största världen | Mellersta | Minsta |
+|---|---|---|---|
+| Lika | 1,00 | 1,00 | 1,00 |
+| 60 / 30 / 10 % | 0,91–0,94 | 0,92–0,97 | 1,44–1,76 |
+| 90 / 8 / 2 % | 0,95–0,97 | 0,98–1,39 | 1,51–2,61 |
+
+- Ingen värld förlorar mer än en tiondel av sina pengar. I modellen med två världar förlorade den fattigare
+  hälften. Med en exportfördel var är handeln ömsesidig.
+- Den minsta världens specialvara är en bristvara i hela klustret, så de få som bor där får bra betalt.
+  Ekonomin drar alltså själv spelare mot den glesa planeten. Det stöder beslutet att inte styra spelarna.
+- Med litet lastrum ökar prisskillnaderna mellan världarna i stället för att minska. Lastrummet på
+  Skytteldagens skepp avgör hur mycket det lönar sig att frakta själv.
+
+### Fynd 13. Tre megastäder bär fler spelare, men bara om de sprider sig
+
+En megastads egen energi räcker till omkring 1 130 samtidiga. Med tre megastäder och jämn fördelning behöver
+ingen bygga ut förrän klustret har 3 400. Med 90 % på en planet når den sin gräns redan vid 1 260. En megastad
+utan en enda spelare går runt: dess energibehov är 39 000 celler per dygn, och grundlasten täcker det.
+
+### Vad som återstår efter omräkningen
+
+| # | Fråga | Från |
+|---|---|---|
+| 1 | Ska megastaden kunna bygga flera steg samtidigt, och ska spelare kunna skynda på? | Fynd 9 |
+| 2 | Vad kostar outnyttjad energi, och vem stänger en reaktor i en värld som krymper? | Fynd 10 |
+| 3 | Är det avsett att full drift av skördarna tar en tredjedel av ägarens speltid? | Fynd 11 |
+| 4 | Hur stort lastrum ska Skytteldagens skepp ha mot vad spelare fraktar själva? | Fynd 12 |
+
 ## Antaganden
 
 De viktigaste. Alla står med kommentar överst i `ekonomimodell.py`.
