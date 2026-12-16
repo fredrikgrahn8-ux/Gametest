@@ -19,7 +19,7 @@ i delmål.
 11. De fyra maktfaktorerna
 12. Småfraktioner i vildmarken
 13. Fyra konfliktytor
-14. Världsgenerering
+14. Klustret och världsgenereringen
 15. Vad konceptet måste bevisa
 
 ---
@@ -40,10 +40,11 @@ barrskogsliknande alien-skogar under en ringprydd gasjätte, vindpinade högslä
 också konkreta faror: territoriella rovdjur, kvarlämnade försvarssystem, laglösa band och stridande
 fraktionspatruller.
 
-**En planet är en spelvärld.** Varje planet i klustret har sin megastad, sina tre navstäder och sina biomer.
-Planeterna är världar av samma slag och förbinds genom rymdhamnarnas frakttrafik: det som en värld säljer är
-det som landar i en annan, och spelare kan resa och frakta mellan dem. Resten av dokumentet beskriver en sådan
-värld.
+**En planet är en spelvärld, och klustret har fem.** Tre är utvecklade, med var sin megastad och sina
+navstäder. Två är outvecklade, med bara en mindre utpost. Varje planet har en egen huvudbiom med underbiomer,
+eget väder och eget byggspråk (avsnitt 14). Planeterna förbinds genom rymdhamnarnas frakttrafik: det som en
+värld säljer är det som landar i en annan, och spelare kan resa och frakta mellan dem. Avsnitt 4 till 10
+beskriver hur en utvecklad planet fungerar, med Fjordvärlden som exempel.
 
 **Spelet ska fungera vid alla spelarantal**, från femtio till flera tusen i en värld. Det som skiftar är de
 persistenta NPC:ernas roll: i en tunn värld bär de ekonomin, i en tät är de kunder, arbetsgivare, vittnen och
@@ -174,6 +175,9 @@ Världen byggs kring en monumental huvudmegastad omgiven av tre mindre hamn- och
 reseavstånd i olika biomer, förbundna med maglev-linjer, färjerutter och huvudleder. Det samlar spelarna längs
 gemensamma pulsådror.
 
+Så är varje utvecklad planet uppbyggd. Platserna nedan är Fjordvärldens. De andra planeterna har samma
+uppbyggnad men annan huvudbiom, annat väder, annan stad och annat byggspråk (avsnitt 14).
+
 ### 4.1 Megastaden
 
 Staden växer fram kring en naturlig djuphamn, ett floddelta och ett landningsfält för omloppsskyttlar.
@@ -195,6 +199,7 @@ vildmarken.
 ### 4.2 Vildmarken
 
 Vildmarken genereras med realistisk topografi, klimat och årstider. Långa sträckor är lugna och storslagna.
+Fjordvärldens huvudbiom är tempererad kust och barrskog, med fyra underbiomer:
 
 - **Kustskärgård & fjordar.** Dimmiga granitöar, mörkt vatten, tallklädda skär under gasjättens ringar.
   Sällsynta havssalter, biokemiska alger och sedimentära metaller.
@@ -224,6 +229,8 @@ kompanier, självgående maskinverk, bon och flockar som lär sig (avsnitt 12).
 ### 4.4 Årstiderna
 
 En årscykel tar **åtta veckor i verklig tid**, två veckor per årstid. Årstiderna ändrar vilka vägar som finns.
+Årscykeln är gemensam för klustret, men varje planet har sitt eget väder (avsnitt 14.4). Så här ser
+Fjordvärldens år ut:
 
 - **Vinter:** fjordarna fryser. Pråmarna ligger still, men isen bär crawlers över vattnet förbi tullbojarna.
   Bergspassen snöar igen.
@@ -1094,28 +1101,179 @@ Varje konfliktyta är också ett val som spelaren gör själv.
    hand, och varje åkare väljer sida med sin last.
    *Spelarens val: strejkbrytare eller blockadvakt.*
 
-## 14. Världsgenerering
+## 14. Klustret och världsgenereringen
+
+### 14.1 Fem planeter
+
+Klustret består till en början av fem planeter i samma stjärnsystem: **tre utvecklade** med var sin megastad,
+och **två outvecklade** med bara en mindre utpost. Det är en medveten begränsning. Fem platser som spelarna
+lär sig utantill är värda mer än femtio de passerar.
+
+Varje planet har **en huvudbiom**, som ger den dess karaktär vid första anblick, med **underbiomer** som ger
+variation på marken, **ett eget väder** och **ett eget byggspråk**. Namnen är arbetsnamn.
+
+| Planet | Slag | Huvudbiom | Säljer till klustret | Energi |
+|---|---|---|---|---|
+| **Fjordvärlden** | Utvecklad | Tempererad kust och barrskog | Virke, medicinska kulturer, tunga legeringsmetaller | Geotermi, tungt vatten |
+| **Kanjonvärlden** | Utvecklad | Torr högplatå och kanjoner | Sällsynta jordartsmetaller, glas och keramer, elektronik | Solvärme, isotopsalter |
+| **Tidvattensvärlden** | Utvecklad | Grunt hav, mangrove och tidvattensslätter | Biokemi, livsmedel, lätta kompositer | Tidvatten, tungt vatten |
+| **Isvärlden** | Outvecklad | Glaciär och frusen ocean | Högrena isotoper, is för bränsle (när någon bryter den) | Isotoper |
+| **Askvärlden** | Outvecklad | Ung vulkanisk mark | Tungmetaller, förkolonial teknik (när någon bärgar den) | Geotermi |
+
+Fjordvärlden och Tidvattensvärlden är månar till samma ringprydda gasjätte, vilket förklarar ringarna på den
+enas himmel och de väldiga tidvattnen på den andras. De andra tre går i egna banor.
+
+Varje planet är bäst i klustret på minst en sak och har egna energikällor nog att bära sig. Ingen värld är en
+återvändsgränd, och det finns alltid skäl att frakta dit och därifrån. Skytteldagens skepp (avsnitt 8.4) går
+mellan de tre utvecklade planeterna. Till utposterna går bara det spelare och fraktioner själva skickar.
+
+### 14.2 Den kausala genereringen
 
 Klient och server genererar exakt samma grundgeometri deterministiskt utifrån planetens seed, medan all
-spelarpåverkan lagras i ett rumsligt uppdelat Delta-lager. Genereringen är kausal i fem lager, där varje lager
-följer av det föregående.
+spelarpåverkan lagras i ett rumsligt uppdelat Delta-lager. Genereringen är kausal: varje lager följer av de
+föregående, så att en kunnig spelare kan räkna ut varför något ligger där det ligger.
 
+0. **Planetens grunddata.** Avstånd till stjärnan, axellutning, andel vatten, atmosfärens täthet, tektonisk
+   ålder, och om planeten är måne till gasjätten. De här få talen bestämmer huvudbiomen och väderregimen.
+   Det är här de fem planeterna skiljs åt.
 1. **Tektonik & makrotopografi.** Kontinentalplattor, förkastningslinjer, djupa fjordar, högslätter och
    hydraulisk och termisk erosion skapar naturliga hamnbassänger och floddalar.
-2. **Hydrologi & mikroklimat.** Nederbörd, regnskuggor, havsströmmar, temperaturzoner och årstider styr väder
-   och sikt. Is, vårflod, dimma och skred följer av samma kedja: var isen bär beror på djup och ström, var
-   skredet går beror på lutning och nederbörd. En kunnig spelare kan räkna ut var den nya vägen öppnas.
-3. **Geologi & biokemisk ekologi.** Mineralådror följer förkastningslinjer och vulkaniska intrång, medan flora
+2. **Hydrologi & klimat.** Nederbörd, regnskuggor, havsströmmar, temperaturzoner och årstider. Här uppstår
+   väderregimen (14.4). Is, flod, dimma, storm och skred följer av samma kedja: var isen bär beror på djup och
+   ström, var skredet går beror på lutning och nederbörd.
+3. **Biomer.** Huvudbiomen följer av lager 0. Underbiomerna följer av lager 1 och 2: höjd, lutning, väderstreck,
+   avstånd till vatten (14.3).
+4. **Geologi & biokemisk ekologi.** Mineralådror följer förkastningslinjer och vulkaniska intrång, medan flora
    och fauna formas av jordmån och mikroklimat. Rovdjurens revir och vandringar hör hemma här.
-4. **Infrastrukturell makroplacering.** 1 huvudmegastad placeras vid en djup central hamn med flackt omland,
-   omgiven av 3 regionala hamn- och gruvstäder på 10–15 minuters reseavstånd i olika biomer, förbundna via
-   maglev-linjer, färjerutter och huvudleder.
-5. **Delta-lagret (MMO-persistens).** Utbrutna ådror, utplacerade skördare, spelarägda stadslokaler och
+5. **Bosättning.** På en utvecklad planet placeras megastaden där landskapet ger en hamn eller ett landningsfält
+   med omland, och tre hamn- och gruvstäder på 10–15 minuters reseavstånd i olika underbiomer, förbundna via
+   maglev, farleder och huvudleder. På en outvecklad planet placeras en enda utpost (14.7).
+6. **Stadens inre.** Distrikt, gator och byggnader växer fram ur platsen, stadens historia och planetens
+   byggspråk (14.5 och 14.6).
+7. **Delta-lagret (MMO-persistens).** Utbrutna ådror, utplacerade skördare, spelarägda stadslokaler och
    spelarbyggda byar lagras som kompakta delta-händelser som strömmas till spelare i närheten.
 
-**Varje värld har något att sälja och kan driva sig själv.** Genereringen garanterar att varje planet är bäst
-i klustret på minst en sak och har egna energikällor nog att bära sig. Ingen värld är en återvändsgränd, och
-det finns alltid skäl att frakta dit och därifrån.
+### 14.3 Huvudbiom och underbiomer
+
+**Huvudbiomen är planetens ansikte.** Den bestämmer ljuset, färgerna, horisonten och vilka fordon som hör
+hemma där. **Underbiomerna är dess landskap.** De bestämmer vad som finns att bryta, vilka småfraktioner som
+bor där och hur man tar sig fram.
+
+| Planet | Underbiomer | Vad som är särskilt att ta sig fram i |
+|---|---|---|
+| **Fjordvärlden** | Kustskärgård och fjordar, tempererad urskog, vindpinade högslätter, tektoniska bergskedjor | Vatten och is: båt på sommaren, crawler över isen på vintern |
+| **Kanjonvärlden** | Saltslätter, kanjonlabyrinter, dynhav, flodraviner med oaser | Höjdskillnader och skugga: slätten är snabb och öppen, kanjonen är långsam och dold |
+| **Tidvattensvärlden** | Mangroveskog, tidvattensslätter, vulkaniska öbågar, djuphavsgravar | Tidvattnet: en väg som är havsbotten nu är hav om sex timmar |
+| **Isvärlden** | Glaciärplatå, sprickzoner, frusen ocean, kryovulkaniska fält | Sprickor och is som rör sig. Inga leder finns. |
+| **Askvärlden** | Lavafält, askslätter, kalderor, svavelträsk | Marken ändras. Ett lavaflöde stänger en väg för gott och öppnar en annan. |
+
+Tre regler håller ihop det:
+
+- **Underbiomerna är släkt.** De delar huvudbiomens ljus, berggrund och växtlighet, så att en planet alltid
+  känns som en plats. Fjordvärldens högslätt och skärgård har samma granit och samma barrträd.
+- **Övergångarna är egna platser.** Där två underbiomer möts finns en zon som är något eget: skogsbrynet,
+  strandängen, kanjonmynningen. De är naturliga lägen för byar, bakhåll och gränser.
+- **Varje underbiom har sitt.** En egen råvara, en egen fara och minst en småfraktion som hör hemma där.
+  Fjordvärldens fyra nybyggarlag i avsnitt 12 är ett sådant exempel. De andra planeterna genererar sina egna.
+
+### 14.4 Eget väder
+
+Årscykeln på åtta veckor är gemensam för klustret, så att Skytteldagen och kalendern är desamma överallt. Men
+årstiderna betyder olika saker på varje planet. Vädret lyder under grundreglerna: det ändrar sikt, signatur
+och vilka vägar som finns, och det tömmer aldrig någon mätare.
+
+| Planet | Väderregim | Vad det gör med signatur och vägar |
+|---|---|---|
+| **Fjordvärlden** | Dimma, snö, vårflod, höststormar | Se avsnitt 4.4. Dimman döljer, isen öppnar, floden stänger. |
+| **Kanjonvärlden** | Hetta, sandstormar, statisk elektricitet, skyfall | Dagshettan dränker värmesignaturer, nattkylan får varje motor att lysa. En sandstorm slår ut sikt och radio. Ett skyfall fyller en kanjon på minuter. |
+| **Tidvattensvärlden** | Tidvatten, monsun, cykloner | Tidvattnet öppnar och stänger slätterna två gånger per dygn. Monsunregnet dränker ljud. Cyklonsäsongen håller allt som flyger på marken. |
+| **Isvärlden** | Snöstorm, sträng kyla, norrsken | I kylan syns värme på flera mils håll. Snöstormen tar all sikt. Norrskenet slår ut radio i timmar. |
+| **Askvärlden** | Askregn, utbrott, jordskalv | Askan förblindar sensorer. Skalven dränker vibrationer, så en skördare hörs inte. Ett utbrott ritar om kartan. |
+
+Varje planet får därmed sin egen kunskap att lära. Den som är en skicklig smugglare i Fjordvärldens dimma är
+nybörjare i Kanjonvärldens natt.
+
+### 14.5 Städer som hänger ihop
+
+En procedurell stad blir lätt en samling kvarter som inte har med varandra att göra. Fyra regler förhindrar
+det.
+
+**Staden växer, den placeras inte.** Genereringen spelar upp stadens historia i tre skeden, och varje kvarter
+får en ålder:
+
+1. *Landningen:* den första kolonin kring hamnen eller landningsfältet. Prefabricerade moduler, raka linjer.
+2. *Uppgången:* bolagens expansion när pengarna flödade. Stort, planerat, monumentalt.
+3. *Efter kollapsen:* förtätning, påbyggnad och improvisation i allt som blev över.
+
+Skedena ligger som årsringar och lager på varandra. Den som går från hamnen och utåt går genom stadens
+historia, och ett kvarter ser ut som det gör av ett skäl.
+
+**Skelettet kommer först.** Terrängen och försörjningen (hamn, landningsfält, maglev, kraft, vatten,
+huvudgator) läggs ut innan något distrikt finns. Distrikten växer sedan längs skelettet, där deras funktion
+kräver det: gjuterierna vid hamnen och kraften, lagren vid spåren, förvaltningen där utsikten är bäst,
+smuggeltunnlarna där dräneringen redan gick.
+
+**Varje distrikt har en försörjning, och grannarna ska gå ihop.** Ett distrikt vet vad som kommer in, vad som
+går ut, var dess folk bor och var det handlar. Två distrikt får bara ligga intill varandra om flödet mellan dem
+är begripligt, och gränsen mellan dem är en egen plats: en marknad där två handelsflöden möts, en kontroll där
+två fraktioner möts, en bro, en mur, en trappa. Inget distrikt är en ö. Från varje dörr går det att ta sig till
+varje annan.
+
+**Varje distrikt går att känna igen.** Det har ett eget gatumönster (rutnät där bolag har planerat, slingor
+där folk har byggt själva, långsmalt längs en kaj), en egen variant av planetens materialpalett, ett eget ljus
+och ljud, och **ett landmärke som syns på håll**. Spelaren ska kunna hitta rätt i en stad hen aldrig sett
+genom att titta upp.
+
+**Fem roller finns i varje megastad**, men deras form, antal och läge skiljer sig:
+
+- *Porten utåt:* rymdhamn och tullring (Meridian).
+- *Verkstaden:* industri, varv och gjuterier (Järnfacket).
+- *Torget:* basarer och handelsstråk med spelarbutiker, kliniker och cantinor (blandat).
+- *Undersidan:* tunnlar, kajer och det som inte syns (Sundgillet).
+- *Porten inåt:* utmarkstorg och råvarubörs mot vildmarken (Utmarksförbundet).
+
+Därutöver har varje megastad distrikt som bara finns där (14.6).
+
+**Variation mellan städer kommer ur fyra saker:** platsen (djuphamn, kanjon, tidvattensslätt), vilken fraktion
+som dominerar, hur historien föll ut (en stad där uppgången var kort ser annorlunda ut än en där den var lång)
+och vad staden lever på. **Navstäderna är specialister**: en gruvstad, en hamnstad, ett raffinaderi. Var och en
+har en näring, två eller tre distrikt och en tydlig karaktär, och ingen liknar megastaden i miniatyr.
+
+### 14.6 Ett byggspråk per planet
+
+Varje planet har ett eget byggspråk. Det är inte en stil som lagts på, utan en följd av klimatet, det material
+som finns på platsen och det bolag som grundade kolonin.
+
+| Planet | Megastaden | Byggspråk | Distrikt som bara finns här |
+|---|---|---|---|
+| **Fjordvärlden** | Vid en djuphamn och ett floddelta | Brutalistisk betong, borstat stål, timmer och komposit. Tungt, slutet mot vädret, branta tak. | Timmerhamnen, terrassbostäderna i bergssidan |
+| **Kanjonvärlden** | Nedsänkt i en kanjon, i skuggan | Uthuggen sten, stampad jord, keramik, speglar och vindfång. Staden växer nedåt och inåt, och det finaste läget är det djupaste. | Cisternkvarteren, spegeltornen på kanten |
+| **Tidvattensvärlden** | På pålar och pontoner över en tidvattensslätt | Pålverk, lätt komposit, spända dukar, broar och hissar. Staden har en nivå vid ebb och en annan vid flod. | Den flytande varvsstaden, ebbmarknaden på havsbotten |
+| **Isvärlden** | Ingen. En utpost. | Prefabricerade moduler, containrar, isblock. | – |
+| **Askvärlden** | Ingen. En utpost. | Prefabricerade moduler, containrar, gjuten basalt. | – |
+
+**Fraktionernas stil översätts till planetens språk.** Meridian är slät, kylig och hög överallt, men i betong
+och glas på Fjordvärlden, i polerad sten på Kanjonvärlden och i vit komposit på Tidvattensvärlden. Järnfacket
+är rått och svetsat överallt, Utmarksförbundet bygger av det som växer eller ligger på platsen, och Sundgillet
+syns inte. En spelare känner igen vems kvarter hen står i på vilken planet som helst, och vet samtidigt vilken
+planet det är.
+
+Byggspråket gäller också det spelare bygger. En spelarstad på Kanjonvärlden byggs av Kanjonvärldens moduler.
+
+### 14.7 Utposterna
+
+Isvärlden och Askvärlden har ingen megastad, ingen maglev och inga korridorer. Var och en har **en utpost**:
+ett landningsfält, en klinik med neural terminal, en depå, en verkstad och en handelsstation. Utposten är stad
+i säkerhetsgradientens mening. Allt annat på planeten är fri mark.
+
+- **Isvärldens utpost** är en borrstation som Meridian aldrig hann bygga ut. Under isen finns klustrets renaste
+  isotoper.
+- **Askvärldens utpost** är ett bärgarläger. Planeten är strödd med förkolonial teknik som ingen har kartlagt,
+  och marken den ligger i rör sig.
+
+Utposterna är klustrets gränsland, och det är här en växande värld har sitt utrymme (avsnitt 4.5). En utpost
+kan växa till by, stad och navstad genom det spelare bygger och fraktar dit. Vem som har charter på den första
+staden på en ny planet är den största frågan ett gille kan ställa sig.
 
 ## 15. Vad konceptet måste bevisa
 
@@ -1140,3 +1298,4 @@ som följde är införda i texten ovan. Punkt 13 kom ur den prövningen och är 
 | 11 | Flera världar hänger ihop | Vad får en spelare att frakta mellan planeter, och vad hindrar att en värld töms? | Skriv ut handeln mellan två världar över en årscykel. |
 | 12 | Farliga småfraktioner går att läsa | Kan en spelare lära sig vad en fraktion tål, och växer hoten ur ekonomin utan att ta över världen? | Följ ett fredlöst lag, ett Verk och ett bo genom en årscykel: vad de får tag på, hur de växer, vad som stoppar dem. |
 | 13 | Världen växer med befolkningen | Hinner megastaden och nya navstäder växa i takt med spelarna, och vad händer under tiden? | Följ en värld från 500 till 5 000 spelare: när energin tar slut, när lederna blir fulla, vilken spelarstad som blir navstad. |
+| 14 | Procedurella städer hänger ihop | Hittar en spelare rätt i en stad hen aldrig sett, och ser tre megastäder ut som tre olika platser? | Generera de tre megastäderna på papper ur reglerna i 14.5 och 14.6: skelett, skeden, distrikt, landmärken. Gå en väg genom var och en. |
