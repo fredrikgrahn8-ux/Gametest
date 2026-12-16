@@ -17,39 +17,54 @@ public sealed class CellHost(Cell cell, string serverCommit, INatsClient nats, T
 
     private readonly Channel<Incoming> queue = Channel.CreateUnbounded<Incoming>(new UnboundedChannelOptions { SingleReader = true });
 
-    public async Task RunAsync(CancellationToken cancellation)
+    /// <summary>Runs until cancelled or until a listener or the turn loop fails. Returns false on failure.</summary>
+    public async Task<bool> RunAsync(CancellationToken cancellation)
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
-        var subscriptions = new[]
+        var tasks = new List<Task>
         {
             Task.Run(() => ListenAsync(Subjects.Joined, Kind.Joined, linked.Token), CancellationToken.None),
             Task.Run(() => ListenAsync(Subjects.Left, Kind.Left, linked.Token), CancellationToken.None),
             Task.Run(() => ListenAsync(Subjects.State, Kind.State, linked.Token), CancellationToken.None),
+            Task.Run(() => TurnLoopAsync(linked.Token), CancellationToken.None),
         };
 
-        try
+        await Task.WhenAny(tasks).ConfigureAwait(false);
+        await linked.CancelAsync().ConfigureAwait(false);
+
+        var healthy = true;
+        foreach (var task in tasks)
         {
-            using var timer = new PeriodicTimer(TurnLength);
-            while (await timer.WaitForNextTickAsync(linked.Token).ConfigureAwait(false))
-            {
-                await TurnAsync(linked.Token).ConfigureAwait(false);
-            }
-        }
-        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
-        {
-            // Stopped on request.
-        }
-        finally
-        {
-            await linked.CancelAsync().ConfigureAwait(false);
             try
             {
-                await Task.WhenAll(subscriptions).ConfigureAwait(false);
+                await task.ConfigureAwait(false);
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (cancellation.IsCancellationRequested || linked.IsCancellationRequested)
             {
-                // The listeners end with the token.
+                // Ended with the token.
             }
+            catch (Exception e)
+            {
+                healthy = false;
+                log.WriteLine($"the cell server stops because a part of it failed: {e.Message}");
+            }
+        }
+
+        if (healthy && !cancellation.IsCancellationRequested)
+        {
+            log.WriteLine("the cell server stops because a part of it ended unexpectedly");
+            healthy = false;
+        }
+
+        return healthy;
+    }
+
+    private async Task TurnLoopAsync(CancellationToken cancellation)
+    {
+        using var timer = new PeriodicTimer(TurnLength);
+        while (await timer.WaitForNextTickAsync(cancellation).ConfigureAwait(false))
+        {
+            await TurnAsync(cancellation).ConfigureAwait(false);
         }
     }
 

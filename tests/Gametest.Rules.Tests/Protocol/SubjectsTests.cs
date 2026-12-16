@@ -38,4 +38,14 @@ public class SubjectsTests
         Assert.Equal(5, decoded.PlayerId);
         Assert.Empty(decoded.Payload);
     }
+
+    [Fact]
+    public void ALoneNilByteIsRefusedByEveryDecoder()
+    {
+        byte[] nil = [0xC0];
+
+        Assert.Throws<MessagePack.MessagePackSerializationException>(() => Codec.Decode(nil));
+        Assert.Throws<MessagePack.MessagePackSerializationException>(() => Codec.DecodeReply(nil));
+        Assert.Throws<MessagePack.MessagePackSerializationException>(() => Codec.DecodeEnvelope(nil));
+    }
 }
