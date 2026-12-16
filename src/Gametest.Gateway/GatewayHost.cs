@@ -137,9 +137,21 @@ public sealed class GatewayHost(BuildStamp stamp, INatsClient nats, TextWriter l
             return;
         }
 
+        if (envelope.Payload is not { Length: > 0 })
+        {
+            return;
+        }
+
         if (peers.TryGetValue(envelope.PlayerId, out var peer))
         {
-            peer.Send(envelope.Payload, envelope.Reliable ? DeliveryMethod.ReliableOrdered : DeliveryMethod.Unreliable);
+            try
+            {
+                peer.Send(envelope.Payload, envelope.Reliable ? DeliveryMethod.ReliableOrdered : DeliveryMethod.Unreliable);
+            }
+            catch (Exception exception) when (exception is InvalidOperationException or ArgumentException or TooBigPacketException)
+            {
+                Console.WriteLine($"could not send to player {envelope.PlayerId}: {exception.Message}");
+            }
         }
     }
 

@@ -4,6 +4,7 @@
 services:
   nats:
     image: nats:2
+    command: ["-a", "127.0.0.1", "-p", "4222"]
     network_mode: host
     restart: "no"
 
