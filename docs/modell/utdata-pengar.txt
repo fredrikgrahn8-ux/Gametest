@@ -1,0 +1,175 @@
+
+====================================================================================================
+A. Utgångsläget (P = 1, medelaktivitet)
+====================================================================================================
+samtidiga spelare                               50          5000
+celler som eldas upp per dygn               22 594       732 900
+  laddas hos Meridian (sigillerat)          21 612       692 648
+  laddas i spelarkraftverk (osig.)             982        40 252
+Meridians kapacitet per dygn               150 000       814 880
+  utnyttjad                                    14%           85%
+spelarkraftverkens kapacitet                 1 963        80 503
+största laddning / förbrukning               6.73x         1.22x
+penningmängd (celler och konton)           616 814    20 008 163
+  räcker så många dygns förbrukning             27            27
+skeppets största nettoflöde / dygn           2 143         2 143
+  som andel av förbrukningen                    9%            0%
+spelarnas andel av energin                     12%           65%
+
+====================================================================================================
+B. Ett år i grundfallet, årstid för årstid (celler per årstid; P vid årstidens slut)
+====================================================================================================
+
+N = 50
+årstid        aktivitet  laddat sig. laddat osig.        eldat  skepp netto penningmängd            P
+vinter             0.85      288 286       13 096      271 086       -9 885      636 174        1.106
+vår                1.05      284 834       12 939      335 385         -476      598 086        0.967
+sommar             1.00      316 043       14 356      314 266        2 280      616 500        0.995
+höst               1.10      323 917       14 714      344 445        6 776      617 462        0.944
+
+N = 5000
+årstid        aktivitet  laddat sig. laddat osig.        eldat  skepp netto penningmängd            P
+vinter             0.85    9 327 282      542 034    8 781 576       -9 314   20 857 983        1.109
+vår                1.05    8 982 699      522 009   10 905 077       -1 697   19 455 916        0.973
+sommar             1.00   10 112 269      587 651   10 196 478        2 344   19 961 702        0.993
+höst               1.10   10 433 442      606 316   11 164 757        7 102   19 843 805        0.940
+
+====================================================================================================
+C. Påfrestningarna, år 2 (Meridian laddar mer när cellen är värd mer, med osigillerad laddning)
+====================================================================================================
+P min/max under året; P slut = sista dygnet; P efter = ett år senare; förlust = varor som inte blev av;
+deflation = största prisfall på en vecka; parkera = dygn då drift ger förlust; laddat max = Meridians
+största dygnsladdning mot utgångsläget.
+
+N = 50
+fall                                         P min     P max    P slut   P efter   förlust deflation   parkeraladdat max    utslag
+a) grundfall: bara årstiderna                 0.94      1.11      0.94      0.94        0%        8%         0     1.12x    Håller
+b) hösten dubbel aktivitet                    0.68      1.11      0.68      0.96        7%       29%         4     2.08x       Nej
+c) belägring: dubbelt bränsle, inga varor      0.71      1.11      0.71      0.94        1%       20%         0     1.97x    Delvis
+d) blockad: Meridian stilla 14 dygn           0.70      1.11      0.93      0.94        3%       24%         2     2.06x       Nej
+e) hamstring: en tredjedel av inkomsten       0.93      1.09      0.93      0.93        0%        9%         0     1.16x    Håller
+f) skeppet tar ut 20 % av handeln             0.93      1.10      0.93      0.93        0%        9%         0     1.15x    Håller
+
+N = 5000
+fall                                         P min     P max    P slut   P efter   förlust deflation   parkeraladdat max    utslag
+a) grundfall: bara årstiderna                 0.94      1.11      0.94      0.94        0%        8%         0     1.14x    Håller
+b) hösten dubbel aktivitet                    0.58      1.11      0.58      0.95        9%       32%         5     1.18x       Nej
+c) belägring: dubbelt bränsle, inga varor      0.63      1.11      0.63      0.93        2%       24%         1     1.18x       Nej
+d) blockad: Meridian stilla 14 dygn           0.70      1.11      0.83      0.94        6%       24%         3     1.18x       Nej
+e) hamstring: en tredjedel av inkomsten       0.79      1.03      0.79      0.78        2%       10%         0     1.18x       Nej
+f) skeppet tar ut 20 % av handeln             0.94      1.11      0.94      0.94        0%        8%         0     1.14x    Håller
+
+====================================================================================================
+C2. Flöden under året som prövas (celler per år)
+====================================================================================================
+
+N = 50
+fall                                      laddat sig. laddat osig.        eldat  skepp netto     hamstrat pengar start  pengar slut
+a) grundfall: bara årstiderna               1 213 080       55 105    1 265 181       -1 306            0      615 764      617 462
+b) hösten dubbel aktivitet                  1 403 120       63 661    1 476 372       21 918            0      615 764      628 092
+c) belägring: dubbelt bränsle, inga varor    1 338 179       60 788    1 579 506       19 673            0      615 764      454 898
+d) blockad: Meridian stilla 14 dygn         1 088 567       67 006    1 211 360       38 273            0      615 764      598 250
+e) hamstring: en tredjedel av inkomsten     1 248 764       56 726    1 259 588        7 963       64 527      615 764      605 102
+f) skeppet tar ut 20 % av handeln           1 238 504       56 260    1 261 160      -43 777            0      615 764      605 590
+
+N = 5000
+fall                                      laddat sig. laddat osig.        eldat  skepp netto     hamstrat pengar start  pengar slut
+a) grundfall: bara årstiderna              38 855 692    2 258 010   41 047 888       -1 565            0   19 779 557   19 843 805
+b) hösten dubbel aktivitet                 39 656 421    2 624 632   46 909 667       21 334            0   19 779 557   15 172 276
+c) belägring: dubbelt bränsle, inga varor   39 562 614    2 519 501   50 360 128       19 404            0   19 779 557   11 520 948
+d) blockad: Meridian stilla 14 dygn        32 143 924    3 129 684   38 179 788       66 846            0   19 779 557   16 940 222
+e) hamstring: en tredjedel av inkomsten    43 328 560    2 787 603   39 779 837       59 818   10 162 310   19 779 557   16 013 392
+f) skeppet tar ut 20 % av handeln          38 883 575    2 259 630   41 043 360      -49 371            0   19 779 557   19 830 030
+
+====================================================================================================
+D. Ankaret: svarar laddningen när cellen blir mer värd? (P min / P efter ett år / förlust)
+====================================================================================================
+Energin det kostar att ladda en cell (ekonomimodell.py): högrena isotoper 2%, låggradigt bränsle
+33%, plus arbete och slitage. En sigillerad cell kostar alltså en bråkdel av vad den är värd: hur mycket
+som laddas är Meridians beslut, inte en kostnad som ankrar.
+pris = laddningen följer cellens värde upp till kapaciteten (konceptets tanke);
+monopol = Meridian laddar lika mycket vad som händer; malpris = Meridian laddar för att hålla P = 1;
+reserv = malpris och ett lager på 10 dygns förbrukning, fyllt med ledig kapacitet;
+ej bränsle = jämförelse där det som eldas ersätts samma dygn: det som återstår är varornas egen effekt.
+
+N = 50
+fall                                      pris  pris utan osig         monopol monopol u. osig         malpris          reserv      ej bränsle
+b) hösten dubbel aktivitet        0.68/0.96/7%    0.68/0.96/7%   0.58/0.91/10%   0.58/0.90/10%    0.82/0.99/1%    0.82/0.99/1%    0.67/0.99/4%
+c) belägring: dubbelt bränsle,    0.71/0.94/1%    0.71/0.94/1%    0.64/0.86/3%    0.63/0.84/3%    0.96/0.98/0%    0.96/0.98/0%    0.95/0.95/0%
+d) blockad: Meridian stilla 14    0.70/0.94/3%    0.70/0.94/4%    0.68/0.89/6%    0.68/0.87/7%    0.65/0.98/4%    0.88/0.98/1%    0.95/0.95/0%
+e) hamstring: en tredjedel av     0.93/0.93/0%    0.93/0.93/0%    0.88/0.87/1%    0.88/0.86/1%    0.98/0.98/0%    0.98/0.98/0%    0.89/0.87/1%
+
+N = 5000
+fall                                      pris  pris utan osig         monopol monopol u. osig         malpris          reserv      ej bränsle
+b) hösten dubbel aktivitet        0.58/0.95/9%    0.57/0.95/9%   0.57/0.86/10%   0.57/0.83/10%    0.58/0.98/9%    0.62/0.99/3%    0.65/0.95/4%
+c) belägring: dubbelt bränsle,    0.63/0.93/2%    0.62/0.93/2%    0.63/0.78/2%    0.66/0.75/3%    0.64/0.95/2%    0.87/0.98/0%    0.95/0.95/0%
+d) blockad: Meridian stilla 14    0.70/0.94/6%    0.67/0.94/6%    0.67/0.83/6%    0.66/0.78/7%    0.62/0.97/6%    0.86/0.98/1%    0.95/0.95/0%
+e) hamstring: en tredjedel av     0.79/0.78/2%    0.78/0.77/2%    0.67/0.62/4%    0.64/0.56/4%    0.80/0.78/2%    0.98/0.85/0%    0.59/0.38/5%
+
+====================================================================================================
+E. Kontokrediterna: valvet under blockaden (N = 5 000 och 50)
+====================================================================================================
+täckning = celler i Meridians valv per kontokredit. Dygn utan täckning = dygn då någon som vill ta ut
+celler inte får dem.
+täckning                   N   krediter slut   celler i valv        valv mindygn utan täckn.           P min
+1.0                       50         299 125         299 125         187 478               0            0.70
+1.0                     5000       8 470 111       8 470 111       6 088 747               0            0.70
+0.5                       50         299 180         136 684          25 683               0            0.70
+0.5                     5000       8 487 228       3 225 704         856 564               0            0.70
+0.2                       50         299 209          38 650               0              15            0.70
+0.2                     5000       8 493 620          64 543               0              35            0.71
+
+====================================================================================================
+F. Parkerar en spelare sin utrustning? Tröskeln mot det största prisfallet på en cykel
+====================================================================================================
+Drift lönar sig så länge priserna faller mindre än påslaget per cykel: 30% på 7 dygn,
+det vill säga ett prisfall på 23% på en vecka. Största veckofall i fallen ovan:
+fall                                          N = 50    N = 5000
+a) grundfall: bara årstiderna                     8%          8%
+b) hösten dubbel aktivitet                       29%         32%
+c) belägring: dubbelt bränsle, inga varor         20%         24%
+d) blockad: Meridian stilla 14 dygn              24%         24%
+e) hamstring: en tredjedel av inkomsten           9%         10%
+f) skeppet tar ut 20 % av handeln                 9%          8%
+b) hösten dubbel aktivitet, monopol              33%         34%
+c) belägring: dubbelt bränsle,, monopol          24%         25%
+d) blockad: Meridian stilla 14, monopol          25%         25%
+e) hamstring: en tredjedel av , monopol           7%         11%
+(raderna med monopol är utan osigillerad laddning)
+
+====================================================================================================
+G. Känslighet: varje antagande halverat och fördubblat (P min under året och utslaget: H/D/N)
+====================================================================================================
+H = Håller, D = Delvis, N = Nej (regeln i bedom()). 'reserv' är förslaget med ett lager laddade celler.
+antagande                                    faktor      50 dubbel     50 blockad    5000 dubbel   5000 belägr.   5000 blockad   5000 hamstr. 5000 d. reserv 5000 b. reserv
+grundvärden                                       1         0.68 N         0.70 N         0.58 N         0.63 N         0.70 N         0.79 N         0.62 N         0.86 H
+pengar som hålls, dygns omsättning             x0.5         0.69 N         0.58 N         0.52 N         0.56 N         0.56 N         0.75 N         0.60 N         0.77 D
+pengar som hålls, dygns omsättning               x2         0.66 N         0.81 D         0.61 N         0.75 D         0.80 D         0.83 N         0.63 N         0.92 H
+bränt svarar på värdet                         x0.5         0.67 N         0.72 N         0.58 N         0.62 N         0.69 N         0.76 N         0.61 N         0.86 H
+bränt svarar på värdet                           x2         0.72 N         0.71 N         0.63 N         0.64 N         0.69 N         0.83 N         0.65 N         0.87 H
+laddning svarar på värdet                      x0.5         0.63 N         0.69 N         0.57 N         0.62 N         0.70 N         0.77 N         0.61 N         0.86 H
+laddning svarar på värdet                        x2         0.75 N         0.69 N         0.58 N         0.64 N         0.69 N         0.81 N         0.62 N         0.86 H
+Meridians marginal över medelbehov             x0.5         0.68 N         0.70 N         0.59 N         0.65 N         0.69 N         0.73 N         0.61 N         0.82 D
+Meridians marginal över medelbehov               x2         0.68 N         0.70 N         0.61 N         0.63 N         0.71 N         0.85 N         0.64 N         0.87 H
+Meridians kapacitet i ny värld                 x0.5         0.68 N         0.70 N         0.58 N         0.63 N         0.70 N         0.79 N         0.62 N         0.86 H
+Meridians kapacitet i ny värld                   x2         0.68 N         0.70 N         0.58 N         0.63 N         0.70 N         0.79 N         0.62 N         0.86 H
+spelarkraftverkens kapacitet                   x0.5         0.68 N         0.71 N         0.57 N         0.63 N         0.69 N         0.79 N         0.61 N         0.85 H
+spelarkraftverkens kapacitet                     x2         0.68 N         0.72 N         0.58 N         0.64 N         0.70 N         0.80 N         0.62 N         0.89 H
+påslag (vinst per cykel)                       x0.5         0.71 N         0.78 N         0.65 N         0.74 N         0.77 N         0.81 N         0.73 N         0.85 N
+påslag (vinst per cykel)                         x2         0.60 N         0.70 D         0.45 N         0.65 N         0.68 N         0.76 N         0.60 N         0.88 H
+skeppets handel                                x0.5         0.68 N         0.72 N         0.58 N         0.63 N         0.70 N         0.79 N         0.62 N         0.86 H
+skeppets handel                                  x2         0.70 N         0.71 N         0.58 N         0.63 N         0.70 N         0.79 N         0.62 N         0.86 H
+hur fort priserna rör sig                      x0.5         0.65 N         0.72 N         0.60 N         0.65 N         0.69 N         0.79 N         0.68 N         0.89 H
+hur fort priserna rör sig                        x2         0.65 N         0.66 N         0.54 N         0.61 N         0.65 N         0.79 N         0.60 N         0.85 D
+andel energi via elnät                         x0.5         0.68 N         0.69 N         0.57 N         0.63 N         0.70 N         0.79 N         0.62 N         0.86 H
+andel energi via elnät                           x2         0.69 N         0.70 N         0.58 N         0.63 N         0.68 N         0.79 N         0.62 N         0.87 H
+andel pengar på konto                          x0.5         0.68 N         0.70 N         0.58 N         0.63 N         0.70 N         0.79 N         0.62 N         0.86 H
+andel pengar på konto                            x2         0.68 N         0.70 N         0.58 N         0.63 N         0.70 N         0.79 N         0.62 N         0.86 H
+dygn per cykel                                 x0.5         0.62 N         0.64 N         0.48 N         0.59 N         0.62 N         0.79 N         0.60 N         0.86 H
+dygn per cykel                                   x2         0.71 N         0.75 N         0.66 N         0.71 N         0.76 N         0.79 N         0.73 N         0.86 H
+årstidernas utslag                             x0.5         0.70 N         0.67 N         0.61 N         0.63 N         0.66 N         0.83 N         0.64 N         0.89 H
+årstidernas utslag                               x2         0.65 N         0.75 N         0.54 N         0.63 N         0.73 N         0.71 N         0.60 N         0.81 D
+energi per spelad timme (ekonomimodell)           x0.5         0.69 N         0.70 N         0.58 N         0.64 N         0.70 N         0.80 N         0.62 N         0.89 H
+energi per spelad timme (ekonomimodell)             x2         0.68 N         0.72 N         0.57 N         0.63 N         0.68 N         0.78 N         0.61 N         0.85 H
+
+klar

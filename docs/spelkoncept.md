@@ -1988,7 +1988,7 @@ staden på en ny planet är den största frågan ett gille kan ställa sig.
 Innan slutmålet bryts ned i delmål bör de bärande antagandena prövas på papper. Varje punkt har en fråga som går
 att svara ja eller nej på.
 
-Punkt 1–16 är prövade en gång på papper. Punkt 17 är inte prövad. Ingen prövning är en mätning: modellerna bygger på antagna
+Punkt 1–17 är prövade en gång på papper. Ingen prövning är en mätning: modellerna bygger på antagna
 tal, och de skrivna prövningarna är resonemang. Ägaren har tagit ställning till det mesta som prövningarna
 pekade på, och de besluten är införda i texten ovan. De är inte prövade en gång till, utom dräktens dubbla mått
 och den enkla hjälmens varning: med dem varar striden 39 sekunder i median och bakhållet ger ett försprång i
@@ -2017,7 +2017,7 @@ räcker. Sju beslut efter prövningen är införda och inte prövade en gång ti
 | 14 | Procedurella städer hänger ihop | Delvis | [Städer](provning/stader.md) |
 | 15 | Sensorlåset bär striden | Delvis | [Striden på papper](modell/strid-pa-papper.md) |
 | 16 | Utrustningen ger val, inte en stege | I huvudsak ja, efter beslut | [Striden på papper](modell/strid-pa-papper.md) |
-| 17 | Pengar som är bränsle håller prisnivån | Inte prövad | — |
+| 17 | Pengar som är bränsle håller prisnivån | Delvis: håller ett vanligt år, faller 29–42 % på två veckor när världen eldar mer än den kan ladda, och kommer tillbaka inom ett år. Meridian saknar regel för hur mycket som laddas | [Penningmängd](modell/penningmangd.md) |
 
 Frågorna och hur de prövades:
 
