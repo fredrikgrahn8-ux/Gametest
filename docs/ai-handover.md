@@ -731,6 +731,10 @@ Claude Code. The first feature is a pilot.
 * **Scale.** The method was written for a handful of players on a finished networking component. This game is a
   cluster for thousands, and nothing shows that one owner and one AI can carry that. The milestones are small so
   that it shows early.
+* **A silenced warning.** `#pragma warning disable` or `<NoWarn>` turns a warning off, and no judge goes red
+  (drill, 16 December 2026).
+* **Duplication** is seen by SonarQube when it is long; a copy of fifteen lines within one file was not (drill,
+  16 December 2026).
 
 ## 11. Tool facts, with their dates
 
