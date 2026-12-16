@@ -24,9 +24,14 @@ public partial class Match : Node3D
     private PackedScene playerScene = null!;
     private Camera3D camera = null!;
     private Label status = null!;
+    private Label controlsLine = null!;
     private Connection? connection;
     private IPAddress address = IPAddress.Loopback;
     private bool smoke;
+    private int? slot;
+    private ControlHandoff? handoff;
+    private bool hasControls;
+    private ulong readyAtMs;
 
     private Welcome? welcome;
     private Player? own;
@@ -40,10 +45,11 @@ public partial class Match : Node3D
     private bool finished;
 
     /// <summary>Sets where to connect and whether this is the smoke run; called before the node enters the tree.</summary>
-    public void Setup(IPAddress gatewayAddress, bool smokeRun)
+    public void Setup(IPAddress gatewayAddress, bool smokeRun, int? testMatchSlot = null)
     {
         address = gatewayAddress;
         smoke = smokeRun;
+        slot = smokeRun ? null : testMatchSlot;
     }
 
     public override void _Ready()
@@ -52,6 +58,13 @@ public partial class Match : Node3D
         camera = GetNode<Camera3D>("Camera");
         status = GetNode<Label>("Hud/Status");
         AddChild(BuildGrid());
+        controlsLine = new Label
+        {
+            Text = "F1 in the other window gives the controls here",
+            Visible = false,
+            Position = new Vector2(16, 44),
+        };
+        GetNode("Hud").AddChild(controlsLine);
 
         connection = new Connection(address);
         connection.Connected += OnConnected;
@@ -62,21 +75,63 @@ public partial class Match : Node3D
         startedAtMs = Time.GetTicksMsec();
         status.Text = $"Connecting to {address}…";
 
-        if (!smoke)
+        readyAtMs = startedAtMs;
+        if (smoke)
         {
-            Input.MouseMode = Input.MouseModeEnum.Captured;
+            return;
         }
+
+        if (slot is { } s)
+        {
+            TestMatch.PlaceWindow(s);
+            handoff = new ControlHandoff(s);
+        }
+
+        // Only the window that has the controls captures the mouse: slot 1 at start, or the one window
+        // when the match is not a test match.
+        hasControls = slot is null or 1;
+        ShowControlsLine();
+        Input.MouseMode = hasControls ? Input.MouseModeEnum.Captured : Input.MouseModeEnum.Visible;
     }
 
     public override void _ExitTree()
     {
         connection?.Dispose();
         connection = null;
+        handoff?.Dispose();
+        handoff = null;
+    }
+
+    public override void _Notification(int what)
+    {
+        // Losing focus releases the mouse and the controls (the other window then takes them by a click or F1).
+        // Ignored for the first two seconds: starting the second window takes the focus from slot 1.
+        if (what == NotificationWMWindowFocusOut && hasControls && slot is not null && Time.GetTicksMsec() - readyAtMs > 2_000)
+        {
+            hasControls = false;
+            Input.MouseMode = Input.MouseModeEnum.Visible;
+            ShowControlsLine();
+        }
+    }
+
+    private void ShowControlsLine() => controlsLine.Visible = !hasControls;
+
+    private void TakeControls()
+    {
+        hasControls = true;
+        Input.MouseMode = Input.MouseModeEnum.Captured;
+        ShowControlsLine();
     }
 
     public override void _Process(double delta)
     {
         connection?.Poll();
+        if (handoff?.PollTake() == true)
+        {
+            TakeControls();
+            DisplayServer.WindowMoveToForeground();
+        }
+
         if (finished)
         {
             return;
@@ -93,7 +148,7 @@ public partial class Match : Node3D
             return;
         }
 
-        if (!smoke)
+        if (!smoke && hasControls)
         {
             Move((float)delta);
         }
@@ -124,8 +179,26 @@ public partial class Match : Node3D
             return;
         }
 
+        if (!hasControls)
+        {
+            // A click into a window without the controls takes them; everything else is ignored.
+            if (@event is InputEventMouseButton { Pressed: true })
+            {
+                TakeControls();
+            }
+
+            return;
+        }
+
         switch (@event)
         {
+            case InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.F1 } when handoff is not null:
+                hasControls = false;
+                Input.MouseMode = Input.MouseModeEnum.Visible;
+                ShowControlsLine();
+                TestMatch.AllowOtherToTakeFront();
+                handoff.SendTake();
+                break;
             case InputEventMouseMotion motion when Input.MouseMode == Input.MouseModeEnum.Captured:
                 headingDegrees = Wrap(headingDegrees + (motion.Relative.X * MouseDegreesPerPixel));
                 break;

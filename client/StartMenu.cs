@@ -77,9 +77,9 @@ public partial class StartMenu : Control
                 return;
             }
 
-            if (options.TestMatchSlot is not null && address is not null)
+            if (options.TestMatchSlot is { } slot && address is not null)
             {
-                EnterMatch(address, smokeRun: false);
+                EnterMatch(address, smokeRun: false, slot);
                 return;
             }
         }
@@ -182,16 +182,25 @@ public partial class StartMenu : Control
 
     private void OnStartPressed()
     {
-        if (found is not null)
+        if (found is null)
         {
-            EnterMatch(found, smokeRun: false);
+            return;
         }
+
+        if (!TestMatch.StartSecondWindow(found))
+        {
+            refused.Text = "The second window could not be started.";
+            refused.Visible = true;
+            return;
+        }
+
+        EnterMatch(found, smokeRun: false, slot: 1);
     }
 
-    private void EnterMatch(IPAddress address, bool smokeRun)
+    private void EnterMatch(IPAddress address, bool smokeRun, int? slot = null)
     {
         var match = GD.Load<PackedScene>("res://Match.tscn").Instantiate<Match>();
-        match.Setup(address, smokeRun);
+        match.Setup(address, smokeRun, slot);
         Swap(this, match);
     }
 }
