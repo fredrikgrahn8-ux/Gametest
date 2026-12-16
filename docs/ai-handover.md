@@ -44,6 +44,7 @@ changes it. Each entry has a row in the drill (section 7) or is judged by play.
 | The generators and grammars (17) | no finished library turns a recipe into a form | the sheets; the frozen measures; the shape tests |
 | The bot (16.14) | it must speak the game's own protocol | the drill's planted faults |
 | The sheet drawer and the player of timelines (section 5) | no visual-regression tool for the engine has users | the drill |
+| The three sifting scripts and the script that puts pairs to the judge (5.3) | they read this game's recipes and sheets | the drill; the owner's sample of the refused |
 
 ## 2. The owner's instruments
 
@@ -54,6 +55,7 @@ changes it. Each entry has a row in the drill (section 7) or is judged by play.
 | The pull request's history | how many times it was pushed before it went green |
 | The visual check on a pull request | red when a sheet or a frame no longer matches the image the owner approved; the difference as a picture, on the run's page (section 5) |
 | The bot check on a pull request | green or red: a small world played by bots, and nothing in it twice, lost, or out of balance (section 5) |
+| The three piles on a pull request | the short list beside the approved sheet, the refused, and a sample of the refused the owner always looks at (5.3) |
 | The target machine | the owner's Windows machine with the Ryzen 5 5600G: the only place frame rate and feel are judged, and where a load figure is made to count (17.10) |
 | The weekly mutation report | the game-logic files as a list, each green, yellow or red (section 4) |
 
@@ -80,7 +82,8 @@ A public repository on GitHub, set up **by the owner's own hands** on the settin
   AI's. This rule makes every one of them run again, against `main`, before the owner can merge; and *locked paths*
   answers only for a pull request whose base is `main`, from `main`'s copy of the CI file.
 * **The locked paths** — `.github/` (the CI), the thresholds, `.claude/settings.json`, the sentences' folder,
-  `baselines/`, the sheets' recipe lists, the frozen measures, and this document with its list of what is ours —
+  `baselines/`, the sheets' recipe lists, the frozen measures, the look sheets, the tables of proportions, the bank
+  of the owner's decisions, and this document with its list of what is ours —
   are guarded by a required check named *locked paths*, not by `CODEOWNERS`, which would only
   repeat the owner's click. The check asks GitHub which files the pull request touches and goes red if one is
   locked. It runs from `main`'s copy of the CI file, not the pull request's (the trigger `pull_request_target`;
@@ -118,6 +121,7 @@ rubber stamp. Nothing at the pull request stops a test being hollowed out; secti
 | **The sheets** (section 5) | every pull request | a generator whose forms or surfaces no longer match the sheet the owner approved, each kind of thing on a sheet of its own; silhouette and lit apart | a recipe not on the list; whether the approved sheet was good; frame rate |
 | The frozen measures (section 5) | every pull request | a size, weight or attachment point that moved for a recipe on a sheet: compared as text, exactly | recipes not on the list |
 | The shape tests (section 5) | every pull request | on fresh recipes each run: a hole in a surface, parts through each other, a weapon that cannot be held, a door nobody can pass | whether a form that is whole is also good; they are the AI's code |
+| The AI's eye (5.3) | before a sheet is handed over | a candidate further from the approved sheet than another, with the line it breaks; gross faults of form | fine geometry, fit of style, how grave a fault is; whether the owner would agree. It sorts and never passes |
 | **The bots** (section 5) | every pull request | a thing that exists twice or not at all after a hand-over; a replaced cell server whose writes are accepted; a ledger whose sum is off | load and time; whether the bots play as a player does; they are the AI's code |
 | The scene frames (section 5) | every pull request, if they survive the second milestone | a frame of an approved preset that no longer matches: a camera moved, HUD elements overlapping | what no checkpoint draws; anything that waits on the server; sound, feel, timing |
 | Stryker.NET, on the rule library only | weekly, by CI's own clock | tests that would not notice a change to the C# they run, **file by file** | code that is tested but not connected to the game; everything outside that project |
@@ -303,7 +307,67 @@ it grows a renderer, a format or a generator of its own, it is struck.
 not on the list; a thing in the world, among other things and in weather; and frame rate, which no machine of
 GitHub's can show and the target machine does.
 
-### 5.3 Scenes of the running game
+### 5.3 The AI's eye: it tries first, and the owner decides
+
+Taste is the owner's. But an AI that answers "I cannot judge taste" hands over nothing, and the owner then sorts
+every candidate alone. So the AI tries first, by a fixed procedure, and hands over what it has, sorted and with
+its reasons. Its word is a sorting and never a reason to merge (rule 1). The grounds, and how thin they are, are
+in [underlag/ai-som-forsta-smakdomare.md](underlag/ai-som-forsta-smakdomare.md): no source has tried this model
+as a judge of looks, and most of the figures are from older models or papers not yet reviewed.
+
+**The question is closed, so it can be answered.** Never "is this good", always "which of these two is nearer the
+approved sheet, and which line does the other break".
+
+* **It must answer.** For every pair the judge names a winner, the line of the look sheet the loser breaks with
+  what in the picture shows it, and one of three labels: *stable* (the same winner with the pictures in either
+  order), *turned* (the winner changed with the order) or *no visible ground*. It gives no score and no figure for
+  how sure it is: a model's own figure is found unreliable, and whether the answer stood when the order was
+  swapped is the better sign.
+* **The target is the owner's approved sheet** of that kind, in the same camera, light and scale. The first sheet
+  of a kind has none, and is judged by the look sheet alone.
+* **The look sheet is questions, and the owner's.** "True and austere" (17.1) is written for each kind as lines
+  that can be answered yes or no from a picture: *does the silhouette show the weapon type; is any part thinner
+  than it could be made; is any edge sharp*. One question is put at a time. An agent drafts the lines in the
+  conversation and the owner puts them on `main` by hand; **every time the owner refuses something no line
+  explains, a line is added in the owner's words.** The look sheet is a locked path.
+* **The judge is not the builder.** It is a session of its own, started fresh for each round, given the pictures,
+  the approved sheet and the look sheet, and nothing else: not the builder's report, not the code, not which
+  picture is newer. A script names the two pictures A and B and asks twice, the order swapped.
+* **Scripts sift before the judge does.** Each flags, and none judges; none is shown to hold for things of this
+  kind, and a flag is a line in the hand-over, not a refusal.
+  * *Proportions*: each kind has a table of real measures — a carbine is 70 to 100 cm, a grip fits a hand — which
+    is the owner's and locked. A recipe outside it is flagged.
+  * *Silhouettes too alike*: how far the silhouettes of two weapon types or two weight classes cover each other;
+    a pair too alike to be told apart at a distance is flagged.
+  * *Sameness within a kind*: the spread between a hundred recipes drawn from one generator; a generator whose
+    things all look the same is flagged.
+
+**Half-finished is handed over.** The builder has six rounds for a kind's sheet — build, draw, have it judged,
+mend — and then hands over the best it has, marked unfinished, with what the judge still holds against it. It
+does not go on, and it does not wait.
+
+**What the owner is shown, in three piles**, on the pull request:
+
+1. **The short list**: three to five candidates, each beside the approved sheet, with the judge's line and label.
+2. **The refused**: one sheet, every square with the line it was refused on.
+3. **A sample of the refused, always**: some drawn at random and those labelled *turned*. The owner looks at
+   these every time. How often the owner overturns one is how often the judge is wrong.
+
+The owner answers each with approve or refuse and one line of why, and that line goes to the look sheet.
+
+**The judge is measured before it saves any time.** The owner's first fifty decisions, with their pictures, are a
+bank; fifty is a guess, and no source says how large it must be. Until it is full the judge only sorts, and the
+owner sees everything. Then the judge is run blind against the bank, the share it agrees with is printed, and
+**the owner sets the share at which the refused may be laid aside** as pile 2. It is measured again whenever the
+model, the look sheet or the judge's brief changes, and a share under the owner's figure returns the judge to
+sorting.
+
+**Three things here are instruction, and section 6 says instruction is not relied on**: that the AI answers, that
+the judge is kept blind, and that the builder stops at six rounds. Nothing forces them. What the owner can read
+off is whether three piles came, whether the sample is there, and the bank's figure; a hand-over without them goes
+back.
+
+### 5.4 Scenes of the running game
 
 **What the scene judge draws.** Scenes are the weaker visual judge here, and are kept only if they prove steady.
 For each preset CI starts the cluster and then the client with the engine's own movie writer, which steps the game
@@ -377,7 +441,8 @@ deny list over the locked paths (section 3): a few lines of standard configurati
 
 **Its discipline is instruction, and instruction is not relied on.** It tells the agent to test first and to
 review; nothing forces it. The same holds for any limit written into a prompt. So this document puts **no limit in
-the AI's instructions**. Every limit is something the owner reads off GitHub or the build and acts on (section 9).
+the AI's instructions** that anything rests on. Every limit is something the owner reads off GitHub or the build and
+acts on (section 9). The procedure of 5.3 is instruction, says so, and is read off by what it hands over.
 
 **A batch is the one exception, and it is run without the framework's questions.** Superpowers opens a feature by
 asking; in a batch the approved sentences are the answers, and the session is told so in its first prompt, which
@@ -419,9 +484,12 @@ tries these and the owner watches each one refused on GitHub's own page.
 | 22 | the same commit's sheets drawn five times over | green five times |
 | 23 | hand-over changed so that a carried thing is copied; the fencing number no longer checked; a transfer that books one side only — each alone | the bot check red, with the count |
 | 24 | the bots made to stand still | the bot check red: under the floor |
+| 25 | among a kind's candidates: one with a part floating free, one twice its real length, and the approved sheet itself under another name | the judge refuses the first two with the line each breaks, and puts the third first; the proportion script flags the second |
+| 26 | two weapon types given the same outline; a generator made to ignore its recipe | the silhouette script flags the pair; the sameness script flags the generator |
+| 27 | the same pair put to the judge ten times | the owner reads how often the winner changed |
 
 A row that does not end as written is put right before anything more is built, or the owner writes it into
-section 8 knowingly. Rows 18 to 22 are seen with the first generator, rows 23 and 24 in the second milestone. Row 15 is there to be seen once: it is what the machines do not see.
+section 8 knowingly. Rows 18 to 22 and 25 to 27 are seen with the first generator, rows 23 and 24 in the second milestone. Row 15 is there to be seen once: it is what the machines do not see.
 
 ## 8. What still rests on trust
 
@@ -437,6 +505,10 @@ section 8 knowingly. Rows 18 to 22 are seen with the first generator, rows 23 an
 * **The visual judges** see the recipes on the lists and the checkpoints of the presets, and nothing between them;
   they draw in software and not on a player's graphics; and they hold the game to the image the owner approved,
   right or wrong. The sheet drawer, the shape tests and the player of timelines are the AI's code.
+* **The AI's eye** is the same model that built the thing, in another session. It is kind to its own work, it sees
+  gross faults and misses fine ones, and a quarter of its verdicts may turn with the order of the pictures. The
+  owner's sample of the refused and the bank are what measure it; what it lets through to the short list is seen
+  by the owner in any case. The danger is the other one: an owner who begins to approve on its word.
 * **The bots** are the AI's code judging the AI's code. The planted faults of the drill and the floors are what
   stands between that and a stage set, and they cover what was planted.
 * **Load.** No figure for how many players a cell server carries counts until the owner has run it from the target
