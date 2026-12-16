@@ -187,8 +187,9 @@ Neither is throwaway work: they are the path every later feature is built and pl
 **The judges are proven in these two or dropped.**
 
 * *The scene frames*, in the first: the skeleton's preset is drawn on GitHub's machines, and five clean runs are
-  compared. **Not known** until then: that GitHub's machines draw through the software renderer at all (others
-  report crashes; the development machine does it); that their differing processors give pictures the tool calls
+  compared. **Tried** in the pre-flight (`fredrikgrahn8-ux/gametest-preflight`, run 49813670994, 16 December 2026): a GitHub machine drew a scratch scene of
+  C# through the software renderer (Forward+ on llvmpipe), the same twenty frames twice bit for bit. Both runs were
+  on one machine, so it is **not known** until then: that their differing processors give pictures the tool calls
   equal; that a client stepped by the writer shows the same world at the same frame twice; and what it costs in
   minutes. If no frame holds still, the scene judge is struck and the sheets stand alone.
 * *The bot check*, in the second: rows 23 and 24 of the drill.
@@ -283,8 +284,16 @@ killed in an old, well-tested file carry three survivors behind a test that asse
 And a run takes tens of minutes. So CI runs it once a week, and **the owner reads its report by file, never its
 average**: a file in red is the next week's first task, and a red file the week after is a stop (section 3). A week
 with no report is read as a week all red. **Checked**: Stryker.NET writes an HTML report and takes a high and a low
-threshold. **Not confirmed**: that the report colours each file by them (its sister tool's does); if not, this
-judge is rethought, not wrapped in a script of ours.
+threshold. **Tried** in the pre-flight (`fredrikgrahn8-ux/gametest-preflight`, run 49813670994, 16 December
+2026): its report counts
+the mutants file by file — a file whose only test asserts nothing stood at 0 of 7 caught beside a well-tested one
+at 7 of 9. The report's colours were not looked at.
+
+**A file is red under 60 % caught, and no file is asked for 100.** The well-tested file's two survivors could be
+caught by no test: `through < 0` for `through <= 0` where the difference subtracts nothing, the same program
+written another way. A file held to all of them would stand red for good and be fed tests that mean nothing. A
+survivor the AI calls equal to the original is written beside the file with a line on why, for the owner to read;
+it is not hidden from the tool.
 
 **It runs on the game's logic and nowhere else.** The rules of the game — damage, a lock, what a suit carries, what a transfer
 is — live in a plain C# project with no reference to the engine, and Stryker is pointed at that project. Run over
@@ -366,9 +375,9 @@ one command and one client, and it is red if a program fails to start or stops, 
 said within some seconds that a client joined. That line is ordinary logging — written out, never read in — and it is the AI's line: the
 smoke run proves that the programs start and that the line was printed, no more. Two windows are the owner's one
 click, not CI's: every minute of CI is paid on every push, in waiting and in quota, and how many minutes is read
-off in the pilot. Whether the chosen engine runs so on GitHub's machines is **not known** (for Godot with C#,
-**checked**: a headless problem on Linux CI is reported and not seen resolved); it is proven in the first milestone
-or the engine is chosen again.
+off in the pilot. That the chosen engine runs so on GitHub's machines is **tried** in the pre-flight (section 4): Godot 4.7.1 .NET
+built a C# project there and ran it headless, the whole run a minute and a quarter. A server and a client joined
+over a socket is still the first milestone's to prove.
 
 **No sentence is automated.** Scripts that press keys in a scene and read the screen break on timing, and days go
 into keeping them alive. The sentences are played, and that is all.
@@ -725,8 +734,8 @@ What it is made of (pages read 15 December 2026; none of it has run on GitHub's 
 
 | Part | Tool | What was read, and what was tried | |
 |---|---|---|---|
-| Drawing the frames | Godot's own Movie Maker mode (`--write-movie`) | **checked**: from a command line it steps the game at a fixed rate and writes a PNG for each frame. **Tried on the development machine** (Godot 4.7.1 .NET under Xvfb; a scratch scene with no C# and no network): two runs gave the same twenty frames bit for bit, on the Intel UHD 630 and again on Mesa's software renderer; the two renderers differ from each other in every frame | used |
-| Comparing | reg-cli | **checked**: 435 stars, MIT licence; compares a folder of frames with a folder of baselines, takes the share of pixels that may differ from its own flag (`--thresholdRate`), can leave anti-aliasing out, and writes the differences as a report page; needs Node.js 20. What it exits with on a difference is not on its page. Not tried: the development machine has no Node.js | used |
+| Drawing the frames | Godot's own Movie Maker mode (`--write-movie`) | **checked**: from a command line it steps the game at a fixed rate and writes a PNG for each frame. **Tried on the development machine** (Godot 4.7.1 .NET under Xvfb; a scratch scene with no C# and no network): two runs gave the same twenty frames bit for bit, on the Intel UHD 630 and again on Mesa's software renderer; the two renderers differ from each other in every frame. **Tried on a GitHub machine** in the pre-flight, with a scene built in C#: the same twenty frames twice | used |
+| Comparing | reg-cli | **checked**: 435 stars, MIT licence; compares a folder of frames with a folder of baselines, takes the share of pixels that may differ from its own flag (`--thresholdRate`), can leave anti-aliasing out, and writes the differences as a report page; needs Node.js 20. **Tried** in the pre-flight on GitHub's machine: it exits with 0 on two clean runs, with 1 on a planted fault (a camera moved), and with 0 on the same fault under `--thresholdRate 0.9` — the flag is a share of the pixels, and a tolerance set too wide passes anything | used |
 | | pixelmatch; odiff; ImageMagick `compare` | **checked**: 7,000, 3,300 and 18,100 stars; the same kind. pixelmatch states its exit codes but fails on one pixel past its threshold, with no share to set; odiff's command-line flags are not on its front page | in reserve |
 | | reg-suit | **checked**: 1,300 stars; keeps its images in a cloud store that is paid for | not used |
 | A finished visual-regression tool for Godot | godot-look-check, godot-ai-test, godot-ai-playtest, Gua | **checked**: 0, 1, 7 and 27 stars; the last two open a port in the running game | not used |
