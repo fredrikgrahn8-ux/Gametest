@@ -12,11 +12,11 @@ var presetPath = Path.IsPathRooted(presetSetting) ? presetSetting : Path.Combine
 Preset preset;
 try
 {
-    preset = Preset.Parse(File.ReadAllText(presetPath));
+    preset = Preset.Parse(await File.ReadAllTextAsync(presetPath, CancellationToken.None));
 }
 catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
 {
-    Console.Error.WriteLine($"The preset at {presetPath} could not be used: {e.Message}");
+    await Console.Error.WriteLineAsync($"The preset at {presetPath} could not be used: {e.Message}");
     return 1;
 }
 

@@ -44,13 +44,13 @@ public sealed class CellHost(Cell cell, string serverCommit, INatsClient nats, T
             catch (Exception e)
             {
                 healthy = false;
-                log.WriteLine($"the cell server stops because a part of it failed: {e.Message}");
+                await log.WriteLineAsync($"the cell server stops because a part of it failed: {e.Message}").ConfigureAwait(false);
             }
         }
 
         if (healthy && !cancellation.IsCancellationRequested)
         {
-            log.WriteLine("the cell server stops because a part of it ended unexpectedly");
+            await log.WriteLineAsync("the cell server stops because a part of it ended unexpectedly").ConfigureAwait(false);
             healthy = false;
         }
 

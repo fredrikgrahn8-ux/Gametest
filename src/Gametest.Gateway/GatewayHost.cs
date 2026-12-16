@@ -42,11 +42,11 @@ public sealed class GatewayHost(BuildStamp stamp, INatsClient nats, TextWriter l
 
         if (!manager.Start(port))
         {
-            log.WriteLine($"the gateway could not listen on udp {port.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
+            await log.WriteLineAsync($"the gateway could not listen on udp {port.ToString(System.Globalization.CultureInfo.InvariantCulture)}").ConfigureAwait(false);
             return false;
         }
 
-        log.WriteLine($"gateway {stamp.Display}, listening on udp {port.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
+        await log.WriteLineAsync($"gateway {stamp.Display}, listening on udp {port.ToString(System.Globalization.CultureInfo.InvariantCulture)}").ConfigureAwait(false);
         try
         {
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
@@ -73,13 +73,13 @@ public sealed class GatewayHost(BuildStamp stamp, INatsClient nats, TextWriter l
                 catch (Exception e)
                 {
                     healthy = false;
-                    log.WriteLine($"the gateway stops because a part of it failed: {e.Message}");
+                    await log.WriteLineAsync($"the gateway stops because a part of it failed: {e.Message}").ConfigureAwait(false);
                 }
             }
 
             if (healthy && !cancellation.IsCancellationRequested)
             {
-                log.WriteLine("the gateway stops because a part of it ended unexpectedly");
+                await log.WriteLineAsync("the gateway stops because a part of it ended unexpectedly").ConfigureAwait(false);
                 healthy = false;
             }
 
