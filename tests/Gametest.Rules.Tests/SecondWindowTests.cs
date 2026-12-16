@@ -56,6 +56,31 @@ public class SecondWindowWatchTests
         Assert.False(SecondWindow.Watch(4242, Log, joined: false, running: true, exitCode: -1, elapsedMs: 19_999)!.IsProblem);
 
     [Fact]
-    public void OnceTheOtherPlayerIsThereTheLineIsCleared() =>
+    public void OnceTheSecondWindowHasJoinedTheLineIsCleared() =>
         Assert.Null(SecondWindow.Watch(4242, Log, joined: true, running: true, exitCode: -1, elapsedMs: 25_000));
+
+    [Fact]
+    public void AnExitAfterJoiningIsStillAProblemWithItsExitCode() =>
+        Assert.Equal(
+            new WatchLine($"The second window closed (exit code 0). Its log: {Log}", true),
+            SecondWindow.Watch(4242, Log, joined: true, running: false, exitCode: 0, elapsedMs: 90_000));
+
+    [Fact]
+    public void BeforeThisWindowIsWelcomedNobodyHasJoined() =>
+        Assert.False(SecondWindow.HasJoined(null, [5, 6]));
+
+    [Fact]
+    public void PlayersPresentAtTheWelcomeAreNotTheSecondWindow() =>
+        Assert.False(SecondWindow.HasJoined(7, [3, 7]));
+
+    [Fact]
+    public void APlayerWithAHigherIdThanAnySeenAtTheWelcomeHasJoined() =>
+        Assert.True(SecondWindow.HasJoined(7, [3, 8]));
+
+    [Fact]
+    public void TheHighestIdAtTheWelcomeCountsTheOwnIdAndTheOthers()
+    {
+        Assert.Equal(7, SecondWindow.HighestAtWelcome(7, [3, 5]));
+        Assert.Equal(9, SecondWindow.HighestAtWelcome(2, [9, 4]));
+    }
 }

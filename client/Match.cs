@@ -38,6 +38,8 @@ public partial class Match : Node3D
     private string childLog = "";
     private ulong childStartedAtMs;
     private string? childShown;
+    private int? highestAtWelcome;
+    private bool childJoined;
 
     private Welcome? welcome;
     private Player? own;
@@ -320,7 +322,10 @@ public partial class Match : Node3D
         (int)Math.Round(z * 100f),
         Heading.Normalise((int)Math.Round(headingDegrees * 100.0)));
 
-    /// <summary>The HUD line about the second window; watching stops once it has joined or has ended.</summary>
+    /// <summary>
+    /// The HUD line about the second window. It counts as joined only when a player newer than any present at this
+    /// window's Welcome appears; the process is watched until it ends, so a later exit is still shown.
+    /// </summary>
     private void WatchChild()
     {
         if (childPid is not { } pid)
@@ -331,8 +336,14 @@ public partial class Match : Node3D
         var running = OS.IsProcessRunning(pid);
         var exitCode = running ? -1 : OS.GetProcessExitCode(pid);
         var elapsedMs = (long)(Time.GetTicksMsec() - childStartedAtMs);
-        var line = SecondWindow.Watch(pid, childLog, others.Count > 0, running, exitCode, elapsedMs);
-        if (line is null || !running)
+        if (!childJoined && SecondWindow.HasJoined(highestAtWelcome, others.Keys))
+        {
+            childJoined = true;
+            GD.Print($"test match: the second window (process {pid}) has joined");
+        }
+
+        var line = SecondWindow.Watch(pid, childLog, childJoined, running, exitCode, elapsedMs);
+        if (!running)
         {
             childPid = null;
         }
@@ -340,7 +351,6 @@ public partial class Match : Node3D
         childLine.Visible = line is not null;
         if (line is null)
         {
-            GD.Print($"test match: the second window (process {pid}) has joined");
             return;
         }
 
@@ -448,6 +458,7 @@ public partial class Match : Node3D
     {
         welcome = w;
         roster = new Roster(w.PlayerId);
+        highestAtWelcome = SecondWindow.HighestAtWelcome(w.PlayerId, others.Keys);
         welcomedAtMs = Time.GetTicksMsec();
         turn = w.Turn;
         x = w.Place.XCm / 100f;

@@ -37,21 +37,43 @@ public static class SecondWindow
     }
 
     /// <summary>
-    /// What the first window shows about the second process <paramref name="pid"/>: nothing once the other player
-    /// is there; its exit code and log if it has ended; its log if it has not joined within
+    /// The highest player id this window knows of when its Welcome arrives: its own and the others shown then.
+    /// Ids are a gateway counter, never reused, so the second window joining later gets a higher one.
+    /// </summary>
+    public static int HighestAtWelcome(int ownId, IEnumerable<int> othersPresent)
+    {
+        ArgumentNullException.ThrowIfNull(othersPresent);
+        return othersPresent.Aggregate(ownId, Math.Max);
+    }
+
+    /// <summary>
+    /// True if a player has appeared with a higher id than any seen at this window's Welcome
+    /// (<paramref name="highestAtWelcome"/>, null before the Welcome). Players already there, such as a window
+    /// started by hand, are not taken for the second window.
+    /// </summary>
+    public static bool HasJoined(int? highestAtWelcome, IEnumerable<int> othersPresent)
+    {
+        ArgumentNullException.ThrowIfNull(othersPresent);
+        return highestAtWelcome is { } highest && othersPresent.Any(id => id > highest);
+    }
+
+    /// <summary>
+    /// What the first window shows about the second process <paramref name="pid"/>: its exit code and log once it
+    /// has ended (also after it joined); nothing while it runs after joining; its log if it has not joined within
     /// <see cref="JoinLimitMs"/>; else that it is starting. An <paramref name="exitCode"/> of -1 is unknown.
     /// </summary>
     public static WatchLine? Watch(int pid, string logFile, bool joined, bool running, int exitCode, long elapsedMs)
     {
-        if (joined)
-        {
-            return null;
-        }
-
         if (!running)
         {
             var code = exitCode == -1 ? "unknown" : exitCode.ToString(CultureInfo.InvariantCulture);
-            return new WatchLine($"The second window closed before it joined (exit code {code}). Its log: {logFile}", true);
+            var when = joined ? "closed" : "closed before it joined";
+            return new WatchLine($"The second window {when} (exit code {code}). Its log: {logFile}", true);
+        }
+
+        if (joined)
+        {
+            return null;
         }
 
         return elapsedMs >= JoinLimitMs
