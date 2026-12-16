@@ -1,11 +1,13 @@
-# Underlag
+# Research
 
-Genomgångar av vad som redan finns, med källor och licenser. De är underlag till avsnitt 16–18 i
-[spelkonceptet](../spelkoncept.md), inte beslut. Där de säger något annat än konceptet gäller konceptet.
-Avsnittsnummer som 1.3 och 2.1 i texterna avser ett tidigare förslag, som nu är avsnitt 16 och 17.
+Surveys of what already exists, with sources and licenses. They are background to sections 16–18 of
+[the game concept](../game-concept.md), not decisions. Where they say something other than the concept, the
+concept holds. Section numbers such as 1.3 and 2.1 in the texts refer to an earlier proposal, which is now
+sections 16 and 17.
 
-- [Befintliga resurser](befintliga-resurser.md): nätverk, tjänster och procedurell generering.
-- [Klusterramverk](klusterramverk.md): hur klustret körs.
-- [AI som första smakdomare](ai-som-forsta-smakdomare.md): hur en AI kan sålla utseende innan ägaren granskar.
-- [GitHub-fakta](github-fakta.md): vad GitHubs dokumentation säger om låset, godkänn-knappen och bilder på telefonen.
-- Övriga filer, [kluster/](kluster/) och [smakdomare/](smakdomare/) är anteckningarna bakom dem.
+- [Existing resources](existing-resources.md): network, services and procedural generation.
+- [Cluster frameworks](cluster-frameworks.md): how the cluster is run.
+- [AI as first taste judge](ai-as-first-taste-judge.md): how an AI can sift looks before the owner reviews.
+- [GitHub facts](github-facts.md): what GitHub's documentation says about the lock, the approve button and
+  pictures on the telephone.
+- The other files, [cluster/](cluster/) and [taste-judge/](taste-judge/), are the notes behind them.

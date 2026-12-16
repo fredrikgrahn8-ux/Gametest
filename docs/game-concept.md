@@ -1,2671 +1,2738 @@
-# Spelkoncept: Hård sci-fi-MMO utan levels
+# Game concept: Hard sci-fi MMO without levels
 
-Det här är slutmålet i sin helhet. Avsnitt 1–14 säger vad spelet är och varför delarna hänger ihop. Avsnitt 15
-listar vad konceptet måste bevisa och hur långt prövningen har kommit. Avsnitt 16–18 säger hur det byggs.
-Ingenting här säger i vilken ordning.
+This is the end goal in full. Sections 1–14 say what the game is and why the parts hold together. Section 15
+lists what the concept must prove and how far the testing has come. Sections 16–18 say how it is built.
+Nothing here says in what order.
 
-**Vad som ligger fast.** Dokumentet är visionen som den första prototypen och allt efter den strävar mot. Det
-innehåller två slags påståenden, och de ändras på olika villkor:
+**What is fixed.** The document is the vision that the first prototype and everything after it strives toward. It
+holds two kinds of claims, and they change on different terms:
 
-- **Regler ligger fast.** En regel säger hur spelet fungerar. De här ändras inte under utvecklingen:
-  1. Allt som rör sig eller arbetar har en signatur, och den avgör vem som ser vem (3.1).
-  2. Arbete tar tid, höjer signaturen och sker under exponering. Strid och fältarbete delar gränssnitt (3.2, 3.8).
-  3. Ju sämre skyddat, desto mer värt. Spelaren ser alltid vilken zon hen är i (3.3).
-  4. Du kan förlora det du bär och fraktar, aldrig över en natt det du har byggt (3.4).
-  5. Varje kredit och varje gram har en källa och ett slut (3.5).
-  6. Du förlorar aldrig något för att du inte loggade in (3.6).
-  7. Striden är målbaserad med sensorlås. Ingen tar kontrollen från en spelare (3.7).
-  8. Inga nivåer och inga poäng. Förmåga kommer ur chip, utrustning och kunskap (7).
-  9. Ingen slump i utfallet av hantverk, fältarbete och utrustning. Priset för ett val visas i förväg (3.8, 7.7).
-  10. Klasserna är balanserade sinsemellan. Inom en klass avgör tillverkaren och materialet (7.3).
-  11. Spelare tillverkar allt. Varor teleporteras aldrig (7.3, 10.2).
-  12. Kontraktet är verktyget för allt som två parter kommer överens om (9, 10.6).
-  13. NPC:er och småfraktioner lyder under samma regler som spelare (8.5, 12).
-  14. En plats är det som står på den. Ingen utnämner en by (10.3).
-- **Antal som bär gränssnittet ligger fast:** åtta förmågor, fyra kortplatser för chip, sjutton platser för
-  utrustning, tre viktklasser, fyra sorters skada, fyra maktfaktorer, fem planeter.
-- **Alla andra tal är riktvärden.** Tider, avstånd, procent, kostnader, trösklar och tak (tio tomträtter, fem
-  hushåll, trettio till nittio sekunders strid) säger vilken storleksordning som är avsedd och varför. De är
-  antaganden, prövade på papper där avsnitt 15 säger det, och de ställs in när spelet går att spela. Att
-  ändra ett riktvärde är inte att ändra visionen. Att ändra en regel är det.
-- **Tekniken i avsnitt 16–18 är val, inte regler.** Ett tekniskt val ändras när en mätning visar att det inte
-  håller. Reglerna ovan ändras inte för teknikens skull.
+- **Rules are fixed.** A rule says how the game works. These do not change during development:
+  1. Everything that moves or works has a signature, and the signature decides who sees whom (3.1).
+  2. Work takes time, raises the signature and happens under exposure. Combat and field work share an interface
+     (3.2, 3.8).
+  3. The worse the protection, the greater the worth. The player always sees which zone they are in (3.3).
+  4. You can lose what you carry and haul, never what you have built, not overnight (3.4).
+  5. Every credit and every gram has a source and a sink (3.5).
+  6. You never lose anything because you did not log in (3.6).
+  7. Combat is target-based, with sensor lock. No one takes control away from a player (3.7).
+  8. No levels and no points. Ability comes from chips, gear and knowledge (7).
+  9. No chance in the outcome of crafting, field work and gear. The price of a choice is shown in advance (3.8,
+     7.7).
+  10. The classes are balanced against each other. Within a class, the maker and the material decide (7.3).
+  11. Players make everything. Goods are never teleported (7.3, 10.2).
+  12. The contract is the tool for everything two parties agree on (9, 10.6).
+  13. NPCs and minor factions obey the same rules as players (8.5, 12).
+  14. A place is what stands on it. No one appoints a village (10.3).
+- **The numbers that carry the interface are fixed:** eight abilities, four slots for chips, seventeen places for
+  gear, three weight classes, four kinds of damage, four powers, five planets.
+- **All other numbers are guideline values.** Times, distances, percentages, costs, thresholds and caps (ten plot
+  rights, five households, thirty to ninety seconds of combat) say what order of magnitude is intended and why.
+  They are assumptions, tested on paper where section 15 says so, and they are tuned when the game can be
+  played. Changing a guideline value is not changing the vision. Changing a rule is.
+- **The technology in sections 16–18 is choices, not rules.** A technical choice changes when a measurement shows
+  that it does not hold. The rules above do not change for the technology's sake.
 
-**Innehåll**
+**Contents**
 
-1. Världen och tonen
-2. Vad spelaren gör
-3. Grundreglerna
-4. Platsen: megastad, vildmark och årstider
-5. Skördare och gruvdrift
-6. Fordon, last och tull
-7. Progression utan levels
-8. Ekonomin
-9. Kontrakt, simulering och uppdrag
-10. Spelarpåverkan: köpa, bygga och erövra
-11. De fyra maktfaktorerna
-12. Småfraktioner i vildmarken
-13. Fyra konfliktytor
-14. Klustret och världsgenereringen
-15. Vad konceptet måste bevisa
-16. Tekniken: nätverket
-17. Tekniken: procedurell generering
-18. Tekniken: risker och mätningar
+1. [The world and the tone](#1-the-world-and-the-tone)
+2. [What the player does](#2-what-the-player-does)
+3. [The basic rules](#3-the-basic-rules)
+4. [The place: megacity, wilderness and seasons](#4-the-place-megacity-wilderness-and-seasons)
+5. [Harvesters and mining](#5-harvesters-and-mining)
+6. [Vehicles, cargo and customs](#6-vehicles-cargo-and-customs)
+7. [Progression without levels](#7-progression-without-levels)
+8. [The economy](#8-the-economy)
+9. [Contracts, simulation and missions](#9-contracts-simulation-and-missions)
+10. [Player influence: buying, building and conquering](#10-player-influence-buying-building-and-conquering)
+11. [The four powers](#11-the-four-powers)
+12. [Minor factions in the wilderness](#12-minor-factions-in-the-wilderness)
+13. [Four fronts of conflict](#13-four-fronts-of-conflict)
+14. [The cluster and world generation](#14-the-cluster-and-world-generation)
+15. [What the concept must prove](#15-what-the-concept-must-prove)
+16. [The technology: the network](#16-the-technology-the-network)
+17. [The technology: procedural generation](#17-the-technology-procedural-generation)
+18. [The technology: risks and measurements](#18-the-technology-risks-and-measurements)
 
 ---
 
-## 1. Världen och tonen
+## 1. The world and the tone
 
-När finansieringen och underhållslinjerna från kärnvärldarna kollapsade lämnades ett kluster av koloniala
-planeter åt sitt öde. Utan domedagsmaskiner eller apokalyptiska ödelandskap har samhället i stället glidit in i
-en jordnära, korporativ feodalism (Andor möter The Expanse): en monumental rymdhamnsmegastad omgiven av
-regionala hamn- och gruvstäder, styrda av bolagskonglomerat, fackliga syndikat och tullbyråkrati. Allt är
-slitet, tungt, dyrt och rationerat.
+When the funding and the maintenance lines from the core worlds collapsed, a cluster of colonial planets was left
+to its fate. There were no doomsday machines and no apocalyptic wastelands. Society instead slid into an earthy,
+corporate feudalism (Andor meets The Expanse): a monumental spaceport megacity surrounded by regional port and
+mining towns, ruled by corporate conglomerates, union syndicates and customs bureaucracy. Everything is worn,
+heavy, expensive and rationed.
 
-Kontrasten ligger utanför murarna. Planeterna är inga dödsfällor och spelet är inget överlevnadsspel. Bortom
-städernas rök och betong finns en vidsträckt, vacker och ofta stillsam vildmark: dimhöljda skärgårdar, djupa
-barrskogsliknande alien-skogar under en ringprydd gasjätte, vindpinade högslätter och klara bergssjöar.
+The contrast lies outside the walls. The planets are no death traps and the game is no survival game. Beyond the
+smoke and concrete of the cities lies a vast, beautiful and often quiet wilderness: misty archipelagos, deep
+alien forests like conifer woods under a ringed gas giant, wind-battered highlands and clear mountain lakes.
 
-**Dystopin sitter i människans system och i knappheten. Naturen erbjuder frihet, skönhet och råvaror**, men
-också konkreta faror: territoriella rovdjur, kvarlämnade försvarssystem, laglösa band och stridande
-fraktionspatruller.
+**The dystopia sits in the systems of people and in scarcity. Nature offers freedom, beauty and raw
+materials**, but also concrete dangers: territorial predators, left-behind defense systems, lawless bands and
+fighting faction patrols.
 
-**En planet är en spelvärld, och klustret har fem.** Tre är utvecklade, med var sin megastad och sina
-navstäder. Två är outvecklade, med bara en mindre utpost. Varje planet har en egen huvudbiom med underbiomer,
-eget väder och eget byggspråk (avsnitt 14). Planeterna förbinds genom rymdhamnarnas frakttrafik: det som en
-värld säljer är det som landar i en annan, och spelare kan resa och frakta mellan dem. Avsnitt 4 till 10
-beskriver hur en utvecklad planet fungerar, med Fjordvärlden som exempel.
+**A planet is one game world, and the cluster has five.** Three are developed, each with its own megacity and its
+hub towns. Two are undeveloped, with only a small outpost. Each planet has its own main biome with sub-biomes,
+its own weather and its own building language (section 14). The planets are linked by the freight traffic of the
+spaceports: what one world sells is what lands on another, and players can travel and haul between them. Sections
+4 to 10 describe how a developed planet works, with the Fjord World as the example.
 
-**Spelet ska fungera vid alla spelarantal**, från femtio till flera tusen i en värld. Det som skiftar är de
-persistenta NPC:ernas roll: i en tunn värld bär de ekonomin, i en tät är de kunder, arbetsgivare, vittnen och
-besättning (avsnitt 8 och 9). **Det finns inget tak.** En värld växer med sin befolkning: megastaden bygger ut,
-nya navstäder uppstår längre ut, och vildmarken är djup nog att ta emot dem (avsnitt 4.5).
+**The game must work at any number of players**, from fifty to several thousand in one world. What shifts is the
+role of the persistent NPCs: in a thin world they carry the economy, in a dense one they are customers,
+employers, witnesses and crew (sections 8 and 9). **There is no cap.** A world grows with its population: the
+megacity builds out, new hub towns arise farther out, and the wilderness is deep enough to take them in
+(section 4.5).
 
-## 2. Vad spelaren gör
+## 2. What the player does
 
-### 2.1 Expeditionen
+### 2.1 The expedition
 
-Alla roller i spelet gör i grunden samma sak: en expedition i sex led.
+All roles in the game do, at bottom, the same thing: an expedition in six legs.
 
-1. **Läs läget.** Vad saknas, vad betalas det för, vad har hänt? Kontrakt, inköpsordrar, nyhetsblad, rykten.
-2. **Rusta.** Välj chip, utrustningsprofil, fordon, moduler och besättning. Valet är bindande tills du är hemma
-   igen, eftersom chip bara byts vid en fast terminal.
-3. **Ut.** Resan dit. Du är lätt, snabb och svår att se.
-4. **Arbetet.** Strid, fältarbete eller båda (avsnitt 3.2).
-5. **Hem med bytet.** Resan tillbaka. Du är tung, långsam och värd att råna. Här ligger spänningen.
-6. **Omsätt.** Sälj, tillverka, reparera, betala, bygg rykte. Det du gjorde ändrar läget för nästa spelare.
+1. **Read the situation.** What is lacking, what is paid for, what has happened? Contracts, purchase orders,
+   news sheets, rumors.
+2. **Gear up.** Choose chips, gear profile, vehicle, modules and crew. The choice is binding until you are home
+   again, because chips are only swapped at a fixed terminal.
+3. **Out.** The journey there. You are light, fast and hard to see.
+4. **The work.** Combat, field work or both (section 3.2).
+5. **Home with the loot.** The journey back. You are heavy, slow and worth robbing. This is where the tension
+   lies.
+6. **Turn it into value.** Sell, craft, repair, pay, build reputation. What you did changes the situation for
+   the next player.
 
-### 2.2 Tre tidsskalor
+### 2.2 Three time scales
 
-- **Trettio sekunder:** ett beslut om fart, väg och synlighet, eller ett moment av strid, forcering eller
-  lastning.
-- **En halvtimme till en kväll:** en hel expedition, led 1 till 6.
-- **Trettio dagar:** årstiden växlar, fyndigheter sinar, en nod byter ägare, din verkstad får stamkunder, ditt
-  gille reser en mur.
+- **Thirty seconds:** a decision about speed, route and visibility, or a moment of combat, breaching or
+  loading.
+- **Half an hour to an evening:** a whole expedition, legs 1 to 6.
+- **Thirty days:** the season changes, deposits run dry, a node changes owner, your workshop gets regular
+  customers, your guild raises a wall.
 
-### 2.3 Samma loop i varje roll
+### 2.3 The same loop in every role
 
-| Roll | Rusta | Arbetet | Hem med |
+| Role | Gear up | The work | Home with |
 |---|---|---|---|
-| Prospektör, skördarägare | Seismiskt chip, sonder, kassetter | Kartlägga, placera, tömma silor | Malm |
-| Åkare | Fordon efter last och väglag, eskort | Lasta, köra, passera tullen | Betalning för leverans |
-| Smugglare | Skärmat utrymme, sensorchip, störsändare | Ta sig runt eller igenom osedd | Otullat gods |
-| Jägare | Ballistiskt chip, kylcontainer | Spåra, fälla, ta vävnad intakt | Kyld vävnad, pansarplåt |
-| Bärgare | Lastkran, skärbrännare, strålskydd | Hinna först, skära loss, lyfta | Vrak, moduler, svarta lådor |
-| Fältläkare, mekaniker | Kirurgiskt eller mekaniskt chip, fältkit | Hålla gruppen och fordonet vid liv | Andel, räddningsarvoden |
-| Infiltratör | Krypteringschip, passerkort | Ta sig in, forcera, ta sig ut | Datakärnor, underrättelser |
-| Prisjägare | Spårutrustning, snabbt fordon | Följa spår, hinna ikapp, gripa | Skottpengar |
-| Hantverkare, butiksägare | Material, ritningar | Tillverka, prissätta, beställa | Kunder (loopen går genom andras expeditioner) |
-| Fribyggare, gille | Byggmaterial, vakter, charter | Bygga, försörja, försvara | En punkt på kartan |
+| Prospector, harvester owner | Seismic chip, probes, cassettes | Map, place, empty silos | Ore |
+| Hauler | Vehicle by cargo and road conditions, escort | Load, drive, pass customs | Payment for delivery |
+| Smuggler | Shielded compartment, sensor chip, jammer | Get around or through unseen | Untolled goods |
+| Hunter | Ballistic chip, cooling container | Track, trap, take tissue intact | Chilled tissue, armor plate |
+| Salvager | Cargo crane, cutting torch, radiation shielding | Get there first, cut loose, lift | Wrecks, modules, black boxes |
+| Field medic, mechanic | Surgical or mechanical chip, field kit | Keep the group and the vehicle alive | Share, rescue fees |
+| Infiltrator | Encryption chip, passkey | Get in, breach, get out | Data cores, intelligence |
+| Bounty hunter | Tracking gear, fast vehicle | Follow trails, catch up, apprehend | Bounty money |
+| Crafter, shop owner | Materials, blueprints | Craft, set prices, order | Customers (the loop runs through others' expeditions) |
+| Free builder, guild | Building materials, guards, charter | Build, supply, defend | A point on the map |
 
-### 2.4 Vem spelet är till för
+### 2.4 Who the game is for
 
-| | Vad hen gör | Vad som får hen att stanna |
+| | What they do | What makes them stay |
 |---|---|---|
-| **Ensam, en timme då och då** | Expeditioner, ett par skördare, lär sig rutterna | Årstiderna, nyhetsbladet, en egen crawler, en depå |
-| **Tre vänner på kvällarna** | Flerbesättning, smuggling, bärgning, ruiner | En by, ett rykte, ett fordon för varje årstid |
-| **Ett gille** | Stad, charter, noder, konvojer, belägringar | Makt över en tullsats, ett namn på kartan |
+| **Alone, an hour now and then** | Expeditions, a couple of harvesters, learning the routes | The seasons, the news sheet, a crawler of their own, a depot |
+| **Three friends in the evenings** | Multi-crew, smuggling, salvage, ruins | A village, a reputation, a vehicle for each season |
+| **A guild** | Town, charter, nodes, convoys, sieges | Power over a customs rate, a name on the map |
 
-### 2.5 Karaktären, kameran och sambandet
+### 2.5 The character, the camera and the link
 
-- **En karaktär per konto.** En karaktär, en neural registrering, ett rykte. Rollen byts genom att byta chip
-  och utrustning, inte karaktär. Svek och rykte betyder något, eftersom ingen kan byta ansikte.
-- **Skapandet bestämmer bara utseende och namn.** Karaktärerna är människor. Utseendet är fritt och påverkar
-  ingenting i spelet. Allt karaktären kan kommer ur chip, utrustning och kunskap, och lärlingskontraktet
-  (avsnitt 7.5) ger den första rollen. Inget val vid skapandet går att ångra sig om.
-- **Tredje person, fri kamera.** Kameran ligger bakom karaktären med fri vridning och zoom, till fots och i
-  fordon. Den visar dräkt och utrustning och ger överblick över skydd och flank.
-- **Tangentbord och mus, och handkontroll, på lika villkor.** Åtta förmågor, målbyte och arbete i steg ryms
-  på en handkontroll, och gränssnittet byggs för båda från början.
-- **Prat är fritt, data sänder.** Samtal i närheten, i gruppen och i gillet kostar ingenting. Det som sänder
-  och syns är det spelet delar åt gruppen: delat lås, markeringar, sensorbild och position på kartan.
-  Radiotystnad är ett val, och gruppen ser då bara vad var och en själv ser.
+- **One character per account.** One character, one neural registration, one reputation. The role is changed by
+  swapping chips and gear, not character. Betrayal and reputation mean something, because no one can change
+  their face.
+- **Creation decides only looks and name.** The characters are human. Looks are free and affect nothing in the
+  game. Everything the character can do comes from chips, gear and knowledge, and the apprentice contract
+  (section 7.5) gives the first role. No choice at creation is one you can regret.
+- **Third person, free camera.** The camera sits behind the character with free rotation and zoom, on foot and
+  in vehicles. It shows the suit and gear and gives an overview of cover and flank.
+- **Keyboard and mouse, and gamepad, on equal terms.** Eight abilities, target switching and work in steps fit
+  on a gamepad, and the interface is built for both from the start.
+- **Talk is free, data transmits.** Conversation nearby, in the group and in the guild costs nothing. What
+  transmits and shows is what the game shares with the group: shared lock, markers, sensor picture and position
+  on the map. Radio silence is a choice, and the group then sees only what each member sees alone.
 
-## 3. Grundreglerna
+## 3. The basic rules
 
-Sju regler gäller överallt. Allt annat i dokumentet är tillämpningar av dem.
+Seven rules apply everywhere. Everything else in the document is applications of them.
 
-### 3.1 Signatur
+### 3.1 Signature
 
-**Allt som rör sig eller arbetar har en signatur**: värme, ljud, vibration, radio, ljus och identitet. Den avgör om tullens
-sensorbojar ser dig, om rånarbandet väljer dig, om flocken kommer närmare i skymningen och om en rival hittar
-din skördare. Samma regel gäller en människa till fots i en kloaktunnel och en crawler på högslätten.
+**Everything that moves or works has a signature**: heat, sound, vibration, radio, light and identity. It decides
+whether the customs sensor buoys see you, whether the robber band picks you, whether the herd comes closer at
+dusk and whether a rival finds your harvester. The same rule applies to a person on foot in a sewer tunnel and a
+crawler on the highlands.
 
-Under färd väger spelaren tre saker mot varandra:
+In transit, the player weighs three things against each other:
 
-| | Vad | Påverkas av |
+| | What | Affected by |
 |---|---|---|
-| **Tid** | Tidsfrister, lastens hållbarhet, tullens och attackfönstrens klockslag | Vägval, fart, underlag |
-| **Signatur** | Vem som märker dig | Fart, motorlast, väder, terräng, last, tid på dygnet |
-| **Slitage och energi** | Vad resan kostar i celler och delar | Underlag, vikt, fart |
+| **Time** | Deadlines, the shelf life of cargo, the times of customs and attack windows | Route choice, speed, terrain surface |
+| **Signature** | Who notices you | Speed, engine load, weather, terrain, cargo, time of day |
+| **Wear and energy** | What the journey costs in cells and parts | Terrain surface, weight, speed |
 
-Fort betyder varm motor och stor signatur. Tyst betyder långsamt. Genvägen sparar tid men sliter. Dimma, regn
-och snöfall sänker allas signatur, en klar natt på öppen slätt gör tvärtom.
+Fast means a hot engine and a large signature. Quiet means slow. The shortcut saves time but wears. Fog, rain
+and snowfall lower everyone's signature, and a clear night on open plain does the opposite.
 
-Det här är inget straff och ingen mätare som tömmer sig. Spelet har inga överlevnadsmätare, inget passivt
-väderslitage och inga konstlade navigationsstraff. Signaturen är ett läge att läsa, och det finns ingen väg som
-alltid är rätt. Den är också det som fyller resorna: en kvart mellan två städer är en kvart av beslut.
+This is no punishment and no gauge that drains. The game has no survival gauges, no passive weather wear and no
+artificial navigation penalties. The signature is a situation to read, and there is no route that is always
+right. It is also what fills the journeys: a quarter of an hour between two towns is a quarter of an hour of
+decisions.
 
-**Spelaren ser en bedömning, inte fem mätare.** Skärmen visar ett sammanvägt läge och vem som märker dig:
-"flocken hör dig", "bojen ser dig inte". Kanalerna finns ett knapptryck bort för den som vill finslipa.
+**The player sees an assessment, not five gauges.** The screen shows one combined situation and who notices you:
+"the herd hears you", "the buoy does not see you". The channels are one keypress away for those who want
+to fine-tune.
 
-**Identiteten är den sjätte kanalen.** Vem du utger dig för att vara är något du sänder: transponder,
-fraktsedel, passerkort, deklaration och svarskod. En kontroll läser identiteten som en sensor läser värme.
-Frågan "får du vara här" är därmed samma fråga som "vad ser de". Falska papper och lånade koder är forcering
-som görs i förväg, och de håller tills någon läser noggrannare än de var gjorda för.
+**Identity is the sixth channel.** Who you claim to be is something you transmit: transponder, waybill, passkey,
+declaration and response code. A check reads identity as a sensor reads heat. The question "may you be here" is
+thus the same question as "what do they see". False papers and borrowed codes are breaching done in advance, and
+they hold until someone reads more carefully than they were made for.
 
-**Signaturen lämnar spår.** Allt som har haft hög signatur lämnar spår som bleknar med tid och väder: värme i
-marken, hjulspår, loggar i en relämast, en transponder som svarade. Alla kan läsa färska spår, och chip och
-verktyg läser äldre. Att spåra någon är att läsa signatur bakåt i tiden.
+**The signature leaves traces.** Everything that has had a high signature leaves traces that fade with time and
+weather: heat in the ground, wheel tracks, logs in a relay mast, a transponder that answered. Anyone can read
+fresh traces, and chips and tools read older ones. Tracking someone is reading signature backward in time.
 
-### 3.2 Strid och fältarbete, en princip
+### 3.2 Combat and field work, one principle
 
-Alla konflikter och jobb bygger på två gemensamma, polerade kärnmekaniker utan spretiga minispel. De delar en
-princip: **tid under exponering.** Arbetet tar tid, arbetet höjer signaturen, och signaturen avgör vem som
-hinner dit.
+All conflicts and jobs build on two shared, polished core mechanics with no scattered minigames. They share one
+principle: **time under exposure.** The work takes time, the work raises the signature, and the signature
+decides who gets there in time.
 
-- **Taktisk strid.** Målbaserad, med sensorlås (avsnitt 3.7). Position går före reflexer, och fel läge
-  straffas hårt. Målet är att slå ut och ta, inte att utplåna. Vardagsstrid är billig, att trappa upp är dyrt.
-  Samma skademodell gäller person och fordon: skyddet tar skadan först, sedan följer stegen skadad, nödlagad
-  och utslagen.
-- **Fältarbete.** Arbete i steg (avsnitt 3.8), i fyra slag med samma gränssnitt:
-  - *Forcering:* säkerhetsvalv, slussar i ruiner, en skördares malmsilo, en tullsensor, en relämast, ett
-    DRM-låst chip.
-  - *Bärgning och lastning:* vikt, volym, kran och fästpunkter. Skära loss en reaktorkärna och lyfta den ombord.
-  - *Lagning och vård:* en hjulaxel, en skördare, en skadad kamrat.
-  - *Mätning:* sonder i mönster, ett svar att läsa, en ådra att ringa in.
+- **Tactical combat.** Target-based, with sensor lock (section 3.7). Position comes before reflexes, and the
+  wrong position is punished hard. The goal is to knock out and take, not to wipe out. Everyday combat is cheap,
+  escalating is dear. The same damage model applies to a person and a vehicle: protection takes the damage
+  first, then follow the steps damaged, emergency-repaired and knocked out.
+- **Field work.** Work in steps (section 3.8), in four kinds with the same interface:
+  - *Breaching:* security vaults, locks in ruins, a harvester's ore silo, a customs sensor, a relay mast, a
+    DRM-locked chip.
+  - *Salvage and loading:* weight, volume, crane and anchor points. Cutting a reactor core loose and lifting it
+    aboard.
+  - *Repair and care:* a wheel axle, a harvester, a wounded comrade.
+  - *Survey:* probes in patterns, an answer to read, a vein to ring in.
 
-**Arbetet använder samma åtta platser som striden** (avsnitt 3.7). Verktyget i handen ger två förmågor på
-samma sätt som vapnet, och chippen ger sina. Det finns ett gränssnitt att lära sig, inte flera.
+**The work uses the same eight places as combat** (section 3.7). The tool in hand gives two abilities in the
+same way as the weapon, and the chips give theirs. There is one interface to learn, not several.
+Every form of mission in section 9 is a combination of combat and field work plus a journey.
 
-Varje uppdragsform i avsnitt 9 är en kombination av strid och fältarbete plus en resa.
+### 3.3 The security gradient
 
-### 3.3 Säkerhetsgradienten
+**The worse the protection, the greater the worth.** The world has four zones, and the player always sees which
+one they are in.
 
-**Ju sämre skyddat, desto mer värt.** Världen har fyra zoner och spelaren ser alltid vilken hen är i.
-
-| Zon | Var | Vad som gäller |
+| Zone | Where | What applies |
 |---|---|---|
-| **Stad** | Megastadens startdistrikt, navstädernas kärnor | Inget öppet våld. Brotten är stöld, förfalskning och spionage. Trygg för nya spelare. |
-| **Korridor** | Maglev, huvudleder, farleder, tullstationer | Patrullerat men inte helt säkert. Patrullen kommer, men inte direkt, och hög signatur drar till sig överfall även här. Kollektivtrafiken kan inte kapas. Grips rånaren lämnas lasten tillbaka, annars får den rånade en liten andel ur tullkassan. |
-| **Charterland** | Skyddszonen kring spelarstäder | Stadens egna vakter och regler. Tvåfasskyddet mot erövring gäller. |
-| **Fri mark** | Allt annat | Ingen kommer. Här finns de rikaste fyndigheterna, de kortaste smuggelvägarna och ruinerna. |
+| **Town** | The megacity's starting district, the cores of the hub towns | No open violence. The crimes are theft, forgery and espionage. Safe for new players. |
+| **Corridor** | Maglev, main roads, shipping lanes, customs stations | Patrolled but not fully safe. The patrol comes, but not at once, and a high signature draws attacks here too. Public transport cannot be hijacked. If the robber is caught, the cargo is returned, otherwise the robbed party gets a small share from the customs treasury. |
+| **Charter land** | The protection zone around player towns | The town's own guards and rules. The two-phase protection against conquest applies. |
+| **Free land** | Everything else | No one comes. Here are the richest deposits, the shortest smuggling routes and the ruins. |
 
-**I megastaden är gatorna fredade, inte byggnaderna.** Gator, torg och startdistriktet är stad. Det inre av en
-anläggning (ett valv, ett lager, tunnlarna i undersidan) följer ägarens vakter och regler, och där kan det bli
-strid mot den som har tagit sig in.
+**In the megacity the streets are kept at peace, not the buildings.** Streets, squares and the starting district
+are town. The inside of a facility (a vault, a warehouse, the tunnels of the underside) follows the owner's
+guards and rules, and there combat can break out against anyone who has got in.
 
-### 3.4 Förlustregeln
+### 3.4 The loss rule
 
-**Du kan förlora det du bär och det du fraktar. Du förlorar aldrig över en natt det du har byggt.**
+**You can lose what you carry and what you haul. You never lose, overnight, what you have built.**
 
-- Last, ryggsäck, verktyg och datakärnor kan tas.
-- En spelares fordon och skördare kan slås ut, tömmas och stängas av, men aldrig tas eller skrotas av andra.
-  Ägaren kan alltid beställa bärgning hem mot avgift, och bärgningen är ett uppdrag som andra spelare kan ta.
-  NPC:ers fordon kan tas.
-- Städer, kolonier och kontrollnoder kan blockeras när som helst men bara erövras i ett fönster som försvararen
-  valt.
-- Det som verkligen är övergivet återgår till världen som skrot.
+- Cargo, backpack, tools and data cores can be taken.
+- A player's vehicles and harvesters can be knocked out, emptied and shut down, but never taken or scrapped by
+  others. The owner can always order salvage home for a fee, and the salvage is a mission that other players can
+  take. NPCs' vehicles can be taken.
+- Towns, colonies and control nodes can be blockaded at any time but only conquered in a window the defender has
+  chosen.
+- What is truly abandoned returns to the world as scrap.
 
-**Utloggning.** Utanför stad försvinner karaktären efter trettio sekunder i stillhet. En tappad anslutning
-räknas likadant. Ingen undkommer ett rån genom att logga ut, och ingen förlorar något på att logga ut i lugn
-och ro.
+**Logging out.** Outside a town the character disappears after thirty seconds of standing still. A dropped
+connection counts the same. No one escapes a robbery by logging out, and no one loses anything by logging out in
+peace and quiet.
 
-- **Under hot tar det fem minuter.** Hot är ett sensorlås över 30 % inom vapnens räckvidd, på spelaren eller
-  på fordonet hen sitter i, eller att hen har stridit eller forcerat de senaste minuterna. Under de fem
-  minuterna står allt kvar och kan slås ut och tömmas.
-- **Knappen visar tiden.** Utloggningsknappen visar "30 s" eller "5 min", så spelaren vet vilket som gäller.
-- **Det som slagits ut blir kvar.** En kropp eller ett fordon som slagits ut under de fem minuterna stannar i
-  världen som en vanlig död eller ett vanligt vrak. Det som inte slagits ut försvinner med spelaren.
-- **Fordonet följer bara ägaren, och bara tomt.** Sitter någon annan kvar står fordonet kvar i världen. En
-  passagerare som loggar ut tar bara med sin kropp.
-- **Inloggning.** Spelaren kommer tillbaka på samma plats, syns direkt med full signatur (3.1) och kan inte
-  skjuta eller arbeta de första trettio sekunderna.
-- **Klockorna går.** Kyld last blir dålig och ett kontrakts frist löper medan spelaren är utloggad.
-- **Skydd hänger aldrig på om ägaren är inne.** Det som är skyddat är skyddat lika för en inloggad ägare som
-  för en utloggad.
-- **När felet är serverns fryser världen.** Faller gateway stannar cellservrarna simuleringen tills den är
-  tillbaka (16.9).
+- **Under threat it takes five minutes.** A threat is a sensor lock over 30% within weapon range, on the player
+  or on the vehicle they are in, or that they have fought or breached in the last minutes. During the five
+  minutes everything stays and can be knocked out and emptied.
+- **The button shows the time.** The log-out button shows "30 s" or "5 min", so the player knows which applies.
+- **What is knocked out stays.** A body or a vehicle knocked out during the five minutes stays in the world as an
+  ordinary corpse or wreck. What is not knocked out disappears with the player.
+- **The vehicle follows only the owner, and only empty.** If anyone else is still in it, the vehicle stays in
+  the world. A passenger who logs out takes only their own body.
+- **Logging in.** The player returns to the same place, is visible at once with full signature (3.1) and cannot
+  shoot or work for the first thirty seconds.
+- **The clocks run.** Chilled cargo spoils and a contract's deadline runs while the player is logged out.
+- **Protection never depends on whether the owner is in.** What is protected is protected equally for a
+  logged-in owner and a logged-out one.
+- **When the fault is the server's, the world freezes.** If the gateway fails, the cell servers stop the
+  simulation until it is back (16.9).
 
-### 3.5 Källor och slut
+### 3.5 Sources and sinks
 
-**Varje kredit och varje gram har en namngiven källa i världen och ett slut. Ingenting uppstår i en butik, ett
-kontrakt eller en mall.** Regeln gäller varor, pengar, NPC:er och hot lika (avsnitt 8).
+**Every credit and every gram has a named source in the world and a sink. Nothing arises in a shop, a contract
+or a template.** The rule applies to goods, money, NPCs and threats alike (section 8).
 
-### 3.6 Ingen närvaroplikt
+### 3.6 No duty to be present
 
-**Du förlorar aldrig något för att du inte loggade in. Du tjänar bara mindre.** En full silo eller en tom
-kassett stannar skördaren. En butik utan varor står tom. Ingenting förfaller av frånvaro annat än det som kostar
-löpande hyra.
+**You never lose anything because you did not log in. You only earn less.** A full silo or an empty cassette
+stops the harvester. A shop without goods stands empty. Nothing decays from absence except what costs running
+rent.
 
-### 3.7 Striden: sensorlås
+### 3.7 Combat: sensor lock
 
-Striden är målbaserad. Spelaren markerar en fiende och använder förmågor mot hen, utan att sikta för hand.
-Det håller striden lugn i händerna, fungerar med hög fördröjning och bär hundratals spelare på samma plats.
-Det som gör den krävande är att **låset måste förtjänas, och att platsen avgör mer än knapparna.**
+Combat is target-based. The player marks an enemy and uses abilities against them, without aiming by hand. That
+keeps combat calm in the hands, works with high latency and carries hundreds of players in the same place. What
+makes it demanding is that **the lock must be earned, and that the place decides more than the buttons.**
 
-**Låset.** Vapnens målföljare låser på signatur: värme, ljud, vibration, radio och ljus.
+**The lock.** The weapons' trackers lock on signature: heat, sound, vibration, radio and light.
 
-- **Låset börjar byggas i samma stund som en fiende markeras.** Det finns ingen särskild knapp för att låsa.
-  Att markera är att låsa.
-- **Låset har en kvalitet från 0 till 100 %.** Den växer fort mot ett mål med hög signatur och långsamt mot
-  ett kallt, tyst och stilla mål. Det går att skjuta på ett halvt lås, men träffbilden följer kvaliteten.
-- **Signaturen sätter låsets tak.** Ett svalt, tyst mål på långt håll går aldrig att låsa fullt så länge det
-  inte skjuter. Lätt dräkt och tysta vapen är därför ett skydd under hela striden, inte bara före den.
-- **Den som blir träffad tappar lås.** Att ta eld sänker det egna låset, så den som sköt först behåller
-  övertaget en stund.
-- **Låset bryts** av skydd, rök, dimma, storm och av att målet släcker sin signatur. Utan signatur finns
-  inget att markera.
-- **Hjälmen avgör när den som blir låst får veta det.** Varje hjälm varnar vid en viss låsnivå: en enkel
-  vid omkring 50 %, en sensorhjälm vid omkring 30 %. Den enkla hjälmen säger bara att någon låser.
-  Sensorhjälmen visar riktning, avstånd och hur långt låset har kommit. Sensorhjälmen sänder, och den som bär
-  den blir själv låst märkbart fortare. Bakhållet fungerar mot den oförberedde.
-- **Att byta mål kostar.** Låset på det gamla målet sjunker undan på några sekunder, och det nya byggs från
-  noll.
-- **På nära håll går allt att låsa.** Ingen kan vara osynlig inom några tiotal meter, och varje sätt att
-  dölja sig har en motåtgärd.
+- **The lock starts building the moment an enemy is marked.** There is no separate button for locking. Marking
+  is locking.
+- **The lock has a quality from 0 to 100%.** It grows fast against a target with a high signature and slowly
+  against a cold, quiet and still one. It is possible to shoot on a half lock, but the hit picture follows the
+  quality.
+- **The signature sets the lock's ceiling.** A cool, quiet target at long range can never be fully locked as
+  long as it does not shoot. Light suits and quiet weapons are therefore a protection throughout the fight, not
+  only before it.
+- **Whoever is hit loses lock.** Taking fire lowers your own lock, so whoever shot first keeps the upper hand
+  for a while.
+- **The lock is broken** by cover, smoke, fog, storm and by the target extinguishing its signature. Without a
+  signature there is nothing to mark.
+- **The helmet decides when the one being locked learns of it.** Each helmet warns at a certain lock level: a
+  simple one at about 50%, a sensor helmet at about 30%. The simple helmet only says that someone is locking.
+  The sensor helmet shows direction, distance and how far the lock has come. The sensor helmet transmits, and
+  its wearer is themselves locked noticeably faster. The ambush works against the unprepared.
+- **Switching targets costs.** The lock on the old target sinks away in a few seconds, and the new one is built
+  from zero.
+- **At close range everything can be locked.** No one can be invisible within a few tens of meters, and every
+  way of hiding has a countermeasure.
 
-**Platsen.** Skydd, höjd, avstånd och flank ändrar utfallet mer än valet av förmåga. Varje vapen har ett
-avstånd där det är bäst. Skydd räknas bara från det håll det står mot, så den som kommer från sidan möter ett
-oskyddat mål.
+**The place.** Cover, height, distance and flank change the outcome more than the choice of ability. Each weapon
+has a range where it is best. Cover counts only from the direction it faces, so whoever comes from the side
+meets an unprotected target.
 
-- **Skydd tas utan knapptryck.** Den som står stilla intill något som skyddar är i skydd. En båge kring
-  karaktären visar åt vilka håll skyddet gäller, och på ett markerat mål syns om det är skyddat från ditt
-  håll.
-- **Öppen mark under eld kostar.** Den som rör sig i det öppna mot någon som har fullt lås tar extra skada.
-  Den som vill nära använder skydd, rök eller flank.
-- **Varje vapen äger sitt avstånd.** Korta vapen gör ingen skada utanför sitt avstånd, och långa vapen
-  vinner med marginal på långt håll.
-- **Närstrid är trång och tyst.** Den hör hemma där striden börjar på noll avstånd (tunnlar, ruiner, ombord
-  på fordon) och före striden: en *Tyst nedläggning* slår ut ett mål som inte har upptäckt dig. Klingan gör
-  en egen sorts skada, där en liten del går förbi dräkten (avsnitt 7.3), och den som bär rätt skydd står emot.
-  Lätt dräkt vinner nära genom att inte bli sedd och genom första slaget, inte genom att stå kvar.
+- **Cover is taken without a keypress.** Whoever stands still next to something that protects is in cover. An
+  arc around the character shows which directions the cover applies to, and on a marked target you can see
+  whether it is covered from your direction.
+- **Open ground under fire costs.** Whoever moves in the open against someone with a full lock takes extra
+  damage. Whoever wants to get close uses cover, smoke or a flank.
+- **Each weapon owns its range.** Short weapons do no damage outside their range, and long weapons win by a
+  margin at long range.
+- **Melee is cramped and quiet.** It belongs where combat starts at zero distance (tunnels, ruins, aboard
+  vehicles) and before combat: a *Silent Takedown* knocks out a target that has not discovered you. The blade
+  does its own kind of damage, where a small part goes past the suit (section 7.3), and whoever wears the right
+  protection resists. A light suit wins up close by not being seen and by the first blow, not by standing its
+  ground.
 
-**Att skjuta syns.** Varje skott höjer den egna signaturen, och den som just har skjutit är lätt att låsa.
-**Varje skott och varje rusning värmer också dräkten.** Värmen är signatur, och ju varmare dräkten är, desto
-sämre blir träffbilden. Inget vapen slutar gå: spelaren väljer själv när det är värt att skjuta vidare och när
-det är dags att svalna. Tunga vapen värmer mest och tung dräkt svalnar långsammast, så ihållande eld har ett
-pris i striden. Första salvan är därför värd mest, och den tillhör den som valde plats och väntade på fullt lås:
-**skott mot ett mål som inte har låst tillbaka gör extra skada.** Striden avgörs till stor del före första
-skottet.
+**Shooting shows.** Every shot raises your own signature, and whoever has just fired is easy to lock. **Every
+shot and every rush also heats the suit.** The heat is signature, and the hotter the suit, the worse the hit
+picture. No weapon stops working: the player chooses when it is worth firing on and when it is time to cool.
+Heavy weapons heat the most and heavy suits cool the slowest, so sustained fire has a price in combat. The first
+salvo is therefore worth the most, and it belongs to whoever chose the position and waited for a full lock:
+**shots at a target that has not locked back do extra damage.** Combat is largely decided before the first
+shot.
 
-**Skadan.** En strid till fots varar i regel 30 till 90 sekunder. Dräkten tar skadan först, och den går
-att laga i fält. När dräkten är slut går kroppen genom stegen skadad och utslagen (avsnitt 7.6). Måttet är
-en medeldräkt: i skydd tål den 50 till 60 sekunder välriktad eld, i det öppna omkring tjugo. Den som står fel
-går ner fort. Den som står rätt hinner använda sina förmågor.
+**The damage.** A fight on foot usually lasts 30 to 90 seconds. The suit takes the damage first, and it can be
+repaired in the field. When the suit is spent, the body goes through the steps damaged and downed (section 7.6).
+The yardstick is a medium suit: in cover it withstands 50 to 60 seconds of well-aimed fire, in the open about
+twenty. Whoever stands wrong goes down fast. Whoever stands right has time to use their abilities.
 
-**Fordon** är ett mål med ett skydd. Fordonet låses som en person, pansaret tar skadan först, och när det är
-slut är fordonet utslaget men inte förstört (avsnitt 3.4).
+**Vehicles** are a target with protection. The vehicle is locked like a person, the armor takes the damage
+first, and when it is spent the vehicle is knocked out but not destroyed (section 3.4).
 
-**Åtta förmågor.** Spelaren har åtta förmågor i taget, och inga fler går att ha framme:
+**Eight abilities.** The player has eight abilities at a time, and no more can be kept at hand:
 
-| Källa | Antal | Exempel |
+| Source | Count | Examples |
 |---|---|---|
-| Vapnet eller verktyget i handen | 2 | *Riktat skott* (hög skada på fullt lås, lång nedkylning), *Nedhållande eld* (sänker målets låskvalitet) |
-| Dräktens två moduler | 2 | *Rök* (bryter alla lås genom molnet), *Kylpuls* (tömmer dräktens värme och sänker din värmesignatur en stund) |
-| De fyra chippen | 4, en per chip | *Sensorpuls* (lås genom rök i fem sekunder, röjer dig för alla i närheten), *Störning* (bryter ett lås på dig), *Eldledning* (delar ditt lås med gruppen), *Res upp* (en utslagen kommer tillbaka) |
-
-Vapen, moduler och chip finns i avsnitt 7.1 och 7.3. Djupet kommer ur kombinationen. Ett chip som inte är gjort
-för strid ger också en förmåga som går att använda i en: prospektörens *Seismiska tolkning* hör steg genom en
-vägg, och forcerarens chip kan låsa en dörr bakom gruppen. Rollvalet inför en expedition (avsnitt 7.1) är därmed
-också ett val av hur gruppen slåss, och ingen är utan uppgift när det smäller.
-
-**Ingen tar styrningen från en spelare.** Förmågor som styr eller bedövar har full verkan mot spelets
-egna fiender. Mot spelare försvårar de bara: *Dra eld* gör dig lättast att låsa och sänker låsen på dina
-kamrater, och en sövpil sänker fart och låskvalitet. Ingen spelare förlorar kontrollen över sin karaktär.
-
-**Samma regler för alla, egen taktik.** Fordon, vapentorn, tullens bojar och småfraktionerna följer samma
-lås, skydd och signatur som spelarna. Småfraktionernas sinnen (avsnitt 12.1) är deras lås: flocken följer
-värme och ljud, maskinerna vibration och radio. Hur de slåss följer av deras sinnen och drivkraft. Flocken
-ringar in, prövar och drar sig undan. Maskinerna håller linje och kallar på förstärkning. Fredlösa tar lasten
-och flyr, och ett kompani håller sin post tills det blir för dyrt. Den som vet vad en fiende ser och vill vet
-hur hen ska gå, och den kunskapen gäller i varje möte med samma slag.
-
-**Stora slag.** Reglerna är desamma med tre mot tre och med trehundra mot trehundra. Fyra saker håller
-tillbaka klungan:
-
-- **En stor grupp har en stor signatur.** Många på samma plats syns och hörs på långt håll och är lätta att
-  låsa. Den som sprider ut sig är svårare att hitta.
-- **Ett delat lås blir sämre ju fler som delar det.** Fem skyttar delar ett lås utan förlust. Tjugo får ett
-  dåligt lås.
-- **Ytvapen straffar täthet, och skadar alla.** Granatkastare, spärreld och robotar gör mest skada där många
-  står nära varandra, och de skadar även de egna. Riktade skott går bara mot det låsta målet. Ytvapen har
-  lång omladdning och dyr ammunition, så de bryter upp en klunga utan att utplåna den.
-- **Flera mål ska hållas samtidigt.** En belägring har tre till fem noder (avsnitt 10.4), så en enda klunga
-  kan inte vinna genom att stå på ett ställe.
-
-### 3.8 Fältarbetet: arbete i steg
-
-Ett jobb är ett antal steg, oftast tre till sju. Spelaren ser stegen innan hen börjar: vad som ska göras, hur
-lång tid det tar och vad det kommer att höras.
-
-- **Tre sätt i varje steg.** *Fort* är kort och hörs. *Tyst* tar flera gånger längre. *Säkert* ligger
-  däremellan och skonar det man arbetar med. En *Brytladdning* öppnar valvet på sekunder och hörs över hela
-  dalen, en *Tyst kringgång* tar fyra minuter, en *Dubbel fästpunkt* gör lyftet säkert men långsamt.
-- **Fort har ett bestämt pris, visat i förväg.** Det hörs och syns, sliter verktyget och skadar det man
-  arbetar med: lägre värde på bytet, ett sämre lagat fordon, ett larm som går. Ingen slump avgör.
-- **Störningar.** Under ett steg kan något hända: trycket stiger, ett larm vaknar, patienten blöder, en vajer
-  börjar glida. Spelaren svarar med en av sina åtta förmågor eller tar följden. Störningarna hör till saken
-  själv och till det valda sättet, inte till en tärning. Ett bättre chip visar fler av dem i förväg.
-- **Håll för att arbeta, släpp för att se dig om.** Arbetet går medan spelaren håller arbetsknappen. Den som
-  släpper kan titta upp, lyssna eller dra vapen, och steget står kvar där det var.
-- **Varje steg är en hållpunkt, och framsteget ligger i saken.** Klara steg hör till saken. Vem som helst kan
-  fortsätta där arbetet slutade, också den som drev bort arbetarna. Ett steg som lämnas halvgjort görs om.
-- **Gör allt säkert.** När ingen kan höra och ingen klocka går kan spelaren välja *gör allt säkert*. Arbetet
-  går då av sig självt tills något stör.
-- **Sorten ger stegen, saken ger störningarna.** Varje sorts sak har sina steg. Den enskilda sakens egna tal
-  ur receptet (17.1), som slitage, material och ålder, avgör vilka störningar som kommer. Chippet visar att en
-  störning kommer, inte vilken.
-- **Verktygen svarar på störningarna.** Verktyget i handen ger två namngivna förmågor (3.2), och spelaren
-  byter verktyg ur ryggsäcken på några sekunder. Vad som packas är ett val före jobbet. Tabellen över
-  verktygens förmågor är inte skriven.
-- **Stora saker lagas i steg, små på femton sekunder.** Fordon, skördare och strukturer lagas som fältarbete.
-  Dräkt och handverktyg nödlagas enligt 7.6.
-- **Mätningens svar ritas på kartan.** När sonderna står ritar chippet fyndigheten på kartan, skarpare ju
-  bättre de står. Skickligheten ligger i var sonderna sätts.
-- **Kunskap kortar jobbet.** Rätt koder ur en stulen datakärna, en medhjälpare inne i systemet eller en
-  ritning över vraket tar bort steg.
-- **Flera händer.** Ett jobb har steg som olika personer kan göra samtidigt, och några som kräver två: lyfta,
-  eller hålla och skära. En ensam spelare kan låta fordonets kran eller en drönare ta den andra platsen,
-  långsammare än en människa. Den som inte arbetar håller vakt eller sköter sensorn. Fler händer kortar tiden under
-  exponering, men inte till noll.
-
-**Ett exempel: en silo i en övergiven skördare, två personer.**
-
-1. *Läget.* Silon har fyra steg: bryta höljet, kringgå låset, lossa kärlet, lyfta ombord. Helt tyst tar det
-   elva minuter. Helt fort tar det två och hörs tre kilometer.
-2. *Höljet.* Mekanikern väljer *tyst* med skärbrännaren, tre minuter. Kamraten sköter sensorn.
-3. *Låset.* Infiltratören tar över, och mekanikern förbereder lyftet samtidigt. En störning: låset börjar
-   räkna ned mot ett larm. Infiltratören svarar med *Frys räknaren*, en av forceringsverktygets två förmågor. Utan den hade larmet gått.
-4. *Sensorn.* En crawler syns på åsen, fyra minuter bort. De byter till *fort* för de två sista stegen.
-5. *Kärlet.* Fort: kärlet skärs loss på tjugo sekunder, och en tiondel av malmen går förlorad. Priset stod
-   på skärmen innan valet.
-6. *Lyftet* kräver två. Fort betyder en fästpunkt i stället för två, och lasten får inte köras hårt på
-   vägen hem.
-7. *Hem.* De kör med full silo och en signatur som alla i dalen har hört, med fyra minuters försprång.
-
-## 4. Platsen: megastad, vildmark och årstider
-
-Världen byggs kring en monumental huvudmegastad omgiven av tre mindre hamn- och gruvstäder på 10–15 minuters
-reseavstånd i olika biomer, förbundna med maglev-linjer, färjerutter och huvudleder. Det samlar spelarna längs
-gemensamma pulsådror.
-
-Så är varje utvecklad planet uppbyggd. Platserna nedan är Fjordvärldens. De andra planeterna har samma
-uppbyggnad men annan huvudbiom, annat väder, annan stad och annat byggspråk (avsnitt 14).
-
-### 4.1 Megastaden
-
-Staden växer fram kring en naturlig djuphamn, ett floddelta och ett landningsfält för omloppsskyttlar.
-Brutalistisk betong, borstat stål, tunga hamnkranar, höghastighets-maglev, trånga basargator, industrihamnar
-och korporativa administrationskomplex. Du ser fraktskepp landa i hamnbassängerna och godståg rulla in från
-vildmarken.
-
-- **Rymdhamnen & tullringen (Meridian-konsortiet).** Landningsbassänger i armerad betong, inflygningsfyrar,
-  tullkontroller och skyttlar till omloppsbana.
-- **Industrihamnen & gjuterierna (Järnfacket).** Rå stålkonstruktion, traverskranar, smältverk, varv och täta
-  bostadsblock i terrasser.
-- **Basar- & handelsstråken (neutral, blandad).** Väderskyddade torg, gångbroar, spelarbutiker med
-  NPC-expediter, kliniker, cantinor och lokala mäklarterminaler.
-- **Kloak-, kaj- & tunnelsektorn (Sundgillet i skymundan).** Gamla dräneringskanaler, godstunnlar under hamnen
-  och dolda båthus för smuggling och svartabörshandel.
-- **Utmarkstorget & råvarubörsen (Utmarksförbundet).** Vid stadsporten, där fribyggarna säljer, rekryterar och
-  får sina nyheter. Här möter stadsborna vildmarken.
-
-### 4.2 Vildmarken
-
-Vildmarken genereras med realistisk topografi, klimat och årstider. Långa sträckor är lugna och storslagna.
-Fjordvärldens huvudbiom är tempererad kust och barrskog, med fyra underbiomer:
-
-- **Kustskärgård & fjordar.** Dimmiga granitöar, mörkt vatten, tallklädda skär under gasjättens ringar.
-  Sällsynta havssalter, biokemiska alger och sedimentära metaller.
-- **Tempererad urskog.** Höga barr- och svampträd, mossbeklädda raviner och klara älvar. Högvärdigt virke,
-  medicinska svampkulturer och ytlig järn- och kopparmalm.
-- **Vindpinade högslätter.** Vidsträckta grässtäpper, röda klippor och sällsynta jordartsmetaller i
-  nedslagskratrar.
-- **Tektoniska bergskedjor.** Snötäckta kammar, glaciärsjöar och geotermiska sprickor rika på tunga
-  legeringsmetaller (titan, volfram) och fusionsisotoper.
-
-### 4.3 Hoten har ett ursprung
-
-Hoten i vildmarken är konkreta, och de lyder under regeln om källor.
-
-- **Rovdjur** är populationer med revir och föda: flockjagande arter i skymningen, underjordiska varelser som
-  lockas av skördarnas vibrationer. Deras vävnader och pansarplåtar är värdefulla hantverksråvaror. Jagas de
-  hårt blir de sällsynta och vävnaden dyr. Lämnas de i fred breder de ut sig mot lederna.
-- **Förkoloniala vaktdrönare och försvarstorn** vaktar övergivna ruiner och master-ritningar. De är ändliga: en
-  ruin som röjts är röjd.
-- **Rånarband** är småfraktioner och persistenta NPC:er med egen kassa. Ett band som rånar framgångsrikt växer.
-  Ett som jagas bort upplöses, och dess medlemmar söker annat arbete.
-- **Fraktionspatruller och lokala småfraktioner** rör sig efter sina egna intressen och budgetar.
-
-De farligaste hoten är småfraktioner i egen rätt, med hemvist, livsnerv och ett hjärta som går att nå: laglösa
-kompanier, självgående maskinverk, bon och flockar som lär sig (avsnitt 12).
-
-### 4.4 Årstiderna
-
-En årscykel tar **åtta veckor i verklig tid**, två veckor per årstid. Årstiderna ändrar vilka vägar som finns.
-Årscykeln är gemensam för klustret, men varje planet har sitt eget väder (avsnitt 14.4). Så här ser
-Fjordvärldens år ut:
-
-- **Vinter:** fjordarna fryser. Pråmarna ligger still, men isen bär crawlers över vattnet förbi tullbojarna.
-  Bergspassen snöar igen.
-- **Vår:** vårflod. Vadställen försvinner, isen är förrädisk, skred blottlägger nya ådror och ruiner. Dyrast
-  tid att frakta, högst priser i staden.
-- **Sommar:** dimsäsong i skärgården. Sensorräckvidden krymper. Smugglarnas högtid och tullens värsta tid.
-- **Höst:** stormar håller VTOL på marken. Flockarna vandrar över högslätten. Sista chansen att fylla lagren.
-
-Ingenting töms och ingen bestraffas för att vara ute. Kartan är bara inte densamma i februari som i juli. Den
-som kan året har ett försprång som inte är en siffra, ekonomin får en puls, och en spelare som är borta en
-vecka missar ingen årstid helt.
-
-**Ett dygn är fyra timmar.** En spelkväll rymmer både dag och natt, och ingen möter samma ljus varje kväll.
-Vädret slår om ungefär en gång i timmen. Dygnet är gemensamt för klustret, som årscykeln.
-
-### 4.5 En värld som växer
-
-En megastad och tre navstäder är där en värld börjar, inte dess gräns. En kvart är avståndet mellan två
-grannar i nätet av städer, inte världens storlek.
-
-- **Vildmarken är djup.** Bortom navstäderna fortsätter den i timmar. Ju längre ut, desto mer fri mark, rikare
-  fyndigheter och färre patruller.
-- **Nya navstäder uppstår.** En spelarstad som vuxit sig stor nog och har charter får en maglev-station och
-  blir en navstad med egen tullstation, egna korridorer och eget omland. Där trafiken tränger kan också en
-  fraktion grunda en ny hamn- eller gruvstad. Gränslandet flyttar utåt, och den som bosatte sig där först bor
-  till slut mitt i världen.
-- **Megastaden bygger ut.** Nya reaktorer, kranar, distrikt och leder är projekt som betalas ur riktiga kassor
-  och förbrukar bulk, delar och arbete. De blir kontrakt. Kapaciteten följer världen med fördröjning, och
-  fördröjningen är spel: under en energibrist är det spelarkraftverkens osigillerade celler som håller världen
-  igång, och Meridian vet det.
-- **Patruller, hot och fyndigheter följer med.** Patrullerna betalas med en andel av tullen (avsnitt 9.2),
-  hoten följer aktiviteten (avsnitt 12.5), och fyndigheter och ruiner följer ytan.
-- **En värld kan också krympa.** En navstad vars handel sinar förlorar sin station och blir en by igen. Dess
-  tillgångar går till den som köper dem (avsnitt 8.3).
-
-**Ett nytt reaktorsteg byggs efter det som eldas och det som sparas.** Megastaden räknar både de celler som
-förbrukas som bränsle och de som laddas för att spelarna sparar. Det som laddas för att fylla Meridians lager
-efter en kris (8.2) räknas inte. Utan regeln faller prisnivån till 0,78 när 5 000 spelare sparar en tredjedel
-av inkomsten; med den till 0,98 ([Penningmängd](modell/penningmangd.md)).
-
-**Megastaden bygger ett steg i taget, och spelare kan skynda på.** Växer befolkningen fortare än megastaden
-hinner bygga blir energin dyr, och den som har ett kraftverk tjänar på det tills megastaden är ikapp. Bristen
-får finnas. Spelare och fraktioner kan korta den genom att leverera material och arbete till bygget, mot
-betalning och rykte.
-
-## 5. Skördare och gruvdrift
-
-Inget manuellt stenknackande. Gruvdrift bygger på aktiv prospektering följd av automatiserade skördarstationer
-som arbetar utan tillsyn, efter Star Wars Galaxies modell.
-
-- Spelare med wetware-chippet *Seismisk spektraltolkning* kartlägger fyndigheter med sonder, placerar ut mobila
-  fältskördare eller tunga industriskördare, laddar dem med 10-cells kWh-kassetter och underhållsdelar och
-  återvänder med fraktfordon för att tömma malmsilorna.
-- Skördarens vibrationer och värmesignatur kan locka underjordiska rovdjur och syns på rivalers
-  långdistanssensorer.
-- När en fyndighet sinar monteras skördaren ner och flyttas.
-- **Kassetterna sätter gränsen.** En skördare går så länge dess kassetter räcker, ett till två dygn, och står
-  sedan still tills någon laddar om den. Utvinningen följer alltså hur ofta skördaren får besök, inte hur många
-  som äger en. Det håller malmen värd att frakta.
-- En full silo stannar också skördaren. Ingenting rinner över och ingenting går förlorat.
-
-**Skydd.** Fristående skördare i vildmarken kan plundras eller saboteras om de lämnas obevakade. Reaktorkärnan
-är alltid skyddad, men pirater kan hacka och tömma malmsilon och tillfälligt stänga av
-driften. Det belönar räder och regelbunden tömning utan att utplåna investeringen över natten. Skördare inom en
-spelarstads skyddszon täcks av stadens tvåfasskydd.
-
-**Tak.** Varje spelare har ett hårt tak på 2–3 aktiva skördare, kopplat till personlig neural registrering, för
-att förhindra monopolisering. Skördarna räknas inom spelarens tio tomträtter (avsnitt 10.3). Två saker gör att
-den som skaffar flera konton får mer arbete i samma takt som
-mer malm, och inget därutöver:
-
-- **Skötsel.** Varje skördare behöver kassetter, delar och besök.
-- **Arrende.** Marken hyrs av den som har rätten till den: Meridian i charterland, en småfraktion i dess
-  område, ingen på fri mark (där priset i stället är risken).
-
-**Skötseln är ett yrke.** Att hålla skördare i gång med kassetter och hämta hem malmen tar tid. Ägaren kan
-sköta rundan själv eller lägga ett kontrakt som andra spelare eller NPC-åkare tar: kassetter ut och malm hem,
-mot betalning.
-
-## 6. Fordon, last och tull
-
-Eftersom inga varor kan teleporteras krävs fordon. De byggs efter praktiska logistikparametrar (lastvolym,
-bärighet, bränsleförbrukning, skydd, hastighet och signatur), inte komplex offroad-simulering, och utan
-AI-följesläp.
-
-### 6.1 Modulära fordon
-
-Både NPC-trafik och spelarbyggda fordon sätts ihop av moduler. Spelare kan bygga stora tungtransportörer
-(10×10-crawlers, skärgårdspråmar och frakt-VTOL:er).
-
-- **Chassi & lastkapacitet.** Bestämmer maxlast, antal fästpunkter, containerfästen och strukturell tålighet.
-- **Framdrivning.** Hjulaxlar (snabba på väg och led), bandaggregat (framkomlighet i brant och tät terräng,
-  tysta men långsamma), svävkjolar (vatten, is och skärgård, bullriga) samt VTOL-turbiner och reaktionsmotorer
-  (luft- och omloppsfrakt, syns på långt håll).
-- **Kraftkälla & kylning.** Drivs av standardiserade 10-cells kWh-kassetter och kyls av radiatorer vid hög
-  belastning. Radiatorerna lyser i värmebild när motorn går hårt.
-- **Uppdragsmoduler.** Seismiska markskannrar, utbytbara fraktcontainrar, lastkranar, besättningsstationer,
-  strålningsskärmade smuggelutrymmen och vapentorn.
-
-Fordonsbygget är alltså ett val mellan last, fart och synlighet, och smugglarens båt ser inte ut som tullens.
-
-### 6.2 Besättning
-
-Varje plats har löpande beslut, så att ingen sitter och väntar.
-
-- **Sensoroperatören** läser signaturbilden, väljer väg och sköter störsändare. Det är rallyts kartläsare, och
-  på en smuggelkörning den viktigaste platsen.
-- **Skytten** sköter vapentorn och, mellan striderna, närsensorer och utkik.
-- **Kranoperatören** är avgörande under tidspress: bärgningskapplöpningar, lossning av en enskild container vid
-  en bordning, hemlastning efter en ruinexpedition. Under färd sköter samma plats lastens tillstånd (kylning,
-  skärmning, surrning).
-
-**Varje fordon går att köra ensam**, med sämre förmåga på de obemannade platserna. Persistenta NPC:er kan hyras
-till platserna mot lön och andel, och de minns hur de behandlades.
-
-**Besättningsanslag.** I cantinornas och terminalernas lokala kontraktsnätverk kan kaptener och konvojledare
-publicera direkta annonser ("Söker: 1 skytt, 1 fältmekaniker. Avgång om 5 min, 25 % vinstandel"). Spelare i
-staden ansluter med ett klick och får en vägvisare till lastkajen. Vinstandelen är ett bindande avtal som delas
-ut automatiskt vid leverans, och brutna avtal syns i kaptenens rykte, så att främlingar vågar åka med varandra.
-
-### 6.3 Lasten
-
-Varje last har en eller två av fem egenskaper:
-
-- **Tung:** kräver bärighet, utesluter mjuk mark, svaga broar och tunn is.
-- **Kyld:** en klocka tickar.
-- **Ömtålig:** tål inte fart i terräng.
-- **Het:** otullad eller stulen. Syns i tullens skanner om den inte ligger skärmad.
-- **Strålande:** stor signatur om den inte skärmas.
-
-Två jobb som båda är "container från A till B" blir då olika spel.
-
-### 6.4 Container-logistik och maglev
-
-Standardiserade containrar kan lyftas av med kran vid maglev-stationer och hamnkajer för tidtabellsstyrd
-kollektiv godsfrakt in till megastaden. De kollektiva maglev-tågen är tungt bepansrade och skyddade mot
-kapning, så att spelarlogistiken förblir pålitlig. Meridians tullstationer vid lastkajerna skannar och
-tullbelägger allt kollektivt gods före lastning. Otullat eller hett smuggelgods måste därför alltid fraktas
-manuellt genom vildmarken eller skärgården.
-
-**Maglev kostar och har ett tak.** Linjen tar betalt per container, har begränsat utrymme och går på
-tidtabell. Den som kör själv tjänar mellanskillnaden och slipper vänta. Den lagliga resan i korridor får vara
-lugn: den är vilan mellan expeditionerna och nybörjarens trygga start.
-
-### 6.5 Tullen
-
-Vid porten deklarerar du, betalar och blir kanske inspekterad. Du kan deklarera fel, ha förfalskade
-fraktsedlar, gömma en het låda bland tjugo lagliga eller känna inspektören, som är en persistent NPC med minne.
-Den lagliga vägen har egna gråzoner, och även den som aldrig smugglar har något att göra där.
-
-### 6.6 Resan mellan planeter
-
-- **Personer reser med linjeskyttel** från rymdhamnen, mot biljett, med det de bär. Skytteln går enligt
-  tidtabell, och väntan ska kännas: omkring tio minuter mellan avgångarna. Färden tar omkring fem minuter och
-  har ingen laddskärm. Passagerarna går runt ombord, handlar, pratar och ser planeten närma sig. Skytteln och
-  väntsalen är stad i säkerhetsgradientens mening, och tullen väntar vid ankomsten.
-- **Last och fordon reser som containrar**, med Skytteldagens skepp (avsnitt 8.4) eller med ett chartrat
-  fraktskepp. Det tar längre tid och kostar, och lasten kan råka ut för tull och kapning.
-- **Till utposterna går ingen linje.** Dit reser man med de fraktskepp som spelare och fraktioner chartrar.
-
-## 7. Progression utan levels
-
-Karaktärer har inga XP-mätare, inga nivåer och inga låsta färdighetsträd. Skillnaden mellan nybörjare och
-veteran finns, och den ligger på tre axlar:
-
-| Axel | Vad | Hur det kan förloras |
+| The weapon or tool in hand | 2 | *Aimed Shot* (high damage at full lock, long cooldown), *Suppressing Fire* (lowers the target's lock quality) |
+| The suit's two modules | 2 | *Smoke* (breaks all locks through the cloud), *Cooling Pulse* (empties the suit's heat and lowers your heat signature for a while) |
+| The four chips | 4, one per chip | *Sensor Pulse* (lock through smoke for five seconds, reveals you to everyone nearby), *Jamming* (breaks a lock on you), *Fire Direction* (shares your lock with the group), *Raise* (a downed person comes back) |
+
+Weapons, modules and chips are in sections 7.1 and 7.3. The depth comes from the combination. A chip that is not
+made for combat also gives an ability that can be used in one: the prospector's *Seismic Spectral Reading* hears
+footsteps through a wall, and the breacher's chip can lock a door behind the group. The choice of role before an
+expedition (section 7.1) is thereby also a choice of how the group fights, and no one is without a task when it
+hits the fan.
+
+**No one takes control from a player.** Abilities that steer or stun have full effect against the game's own
+enemies. Against players they only hinder: *Draw Fire* makes you the easiest to lock and lowers the locks on
+your comrades, and a sleep dart lowers speed and lock quality. No player loses control of their character.
+
+**The same rules for everyone, their own tactics.** Vehicles, gun turrets, the customs buoys and the minor
+factions follow the same lock, cover and signature as the players. The minor factions' senses (section 12.1) are
+their lock: the herd follows heat and sound, the machines vibration and radio. How they fight follows from their
+senses and drive. The herd encircles, probes and withdraws. The machines hold a line and call for reinforcement.
+Outlaws take the cargo and flee, and a company holds its post until it gets too costly. Whoever knows what an
+enemy sees and wants knows how to move, and that knowledge holds in every encounter with the same kind.
+
+**Large battles.** The rules are the same with three against three and with three hundred against three
+hundred. Four things hold the clump back:
+
+- **A large group has a large signature.** Many in the same place are seen and heard from far away and are easy
+  to lock. Whoever spreads out is harder to find.
+- **A shared lock gets worse the more share it.** Five shooters share a lock without loss. Twenty get a poor
+  lock.
+- **Area weapons punish density, and hurt everyone.** Grenade launchers, barrage and missiles do the most damage
+  where many stand close together, and they hurt your own side too. Aimed shots go only at the locked target.
+  Area weapons have a long reload and costly ammunition, so they break up a clump without wiping it out.
+- **Several targets must be held at once.** A siege has three to five nodes (section 10.4), so a single clump
+  cannot win by standing in one place.
+
+### 3.8 Field work: work in steps
+
+A job is a number of steps, most often three to seven. The player sees the steps before they begin: what is to be
+done, how long it takes and what it will be heard as.
+
+- **Three ways in every step.** *Fast* is short and is heard. *Quiet* takes several times longer. *Safe* lies in
+  between and spares what you are working on. A *Breaching Charge* opens the vault in seconds and is heard across
+  the whole valley, a *Quiet Bypass* takes four minutes, a *Double Anchor Point* makes the lift safe but slow.
+- **Fast has a fixed price, shown in advance.** It is heard and seen, wears the tool and damages what you are
+  working on: lower value of the loot, a worse repaired vehicle, an alarm that goes off. No chance decides.
+- **Disturbances.** During a step something can happen: pressure rises, an alarm wakes, the patient bleeds, a
+  cable starts to slip. The player answers with one of their eight abilities or takes the consequence. The
+  disturbances belong to the thing itself and to the chosen way, not to a die. A better chip shows more of them
+  in advance.
+- **Hold to work, release to look around.** The work goes on while the player holds the work button. Whoever
+  releases can look up, listen or draw a weapon, and the step stays where it was.
+- **Every step is a checkpoint, and the progress lies in the thing.** Completed steps belong to the thing.
+  Anyone can continue where the work stopped, including whoever drove the workers away. A step left half done is
+  done over.
+- **Do it all safely.** When no one can hear and no clock is running, the player can choose *do it all safely*.
+  The work then goes on by itself until something disturbs it.
+- **The kind gives the steps, the thing gives the disturbances.** Each kind of thing has its steps. The
+  individual thing's own numbers from the recipe (17.1), such as wear, material and age, decide which
+  disturbances come. The chip shows that a disturbance is coming, not which.
+- **The tools answer the disturbances.** The tool in hand gives two named abilities (3.2), and the player swaps
+  tools from the backpack in a few seconds. What is packed is a choice before the job. The table of the tools'
+  abilities is not written.
+- **Big things are repaired in steps, small ones in fifteen seconds.** Vehicles, harvesters and structures are
+  repaired as field work. Suit and hand tools are emergency-repaired according to 7.6.
+- **The survey's answer is drawn on the map.** When the probes stand, the chip draws the deposit on the map,
+  sharper the better they stand. The skill lies in where the probes are set.
+- **Knowledge shortens the job.** The right codes from a stolen data core, an accomplice inside the system or a
+  blueprint of the wreck remove steps.
+- **Several hands.** A job has steps that different people can do at the same time, and some that require two:
+  lifting, or holding and cutting. A lone player can let the vehicle's crane or a drone take the other place,
+  slower than a human. Whoever is not working keeps watch or runs the sensor. More hands shorten the time under
+  exposure, but not to zero.
+
+**An example: a silo in an abandoned harvester, two people.**
+
+1. *The situation.* The silo has four steps: break the casing, bypass the lock, release the vessel, lift aboard.
+   Fully quiet it takes eleven minutes. Fully fast it takes two and is heard for three kilometers.
+2. *The casing.* The mechanic chooses *quiet* with the cutting torch, three minutes. The comrade runs the sensor.
+3. *The lock.* The infiltrator takes over, and the mechanic prepares the lift at the same time. A disturbance:
+   the lock starts counting down toward an alarm. The infiltrator answers with *Freeze the Counter*, one of the
+   breaching tool's two abilities. Without it the alarm would have gone off.
+4. *The sensor.* A crawler shows on the ridge, four minutes away. They switch to *fast* for the last two steps.
+5. *The vessel.* Fast: the vessel is cut loose in twenty seconds, and a tenth of the ore is lost. The price was
+   on the screen before the choice.
+6. *The lift* requires two. Fast means one anchor point instead of two, and the cargo must not be driven hard on
+   the way home.
+7. *Home.* They drive with a full silo and a signature that everyone in the valley has heard, with a four-minute
+   head start.
+
+## 4. The place: megacity, wilderness and seasons
+
+The world is built around a monumental main megacity surrounded by three smaller port and mining towns, 10–15
+minutes of travel away, in different biomes, linked by maglev lines, ferry routes and main roads. That gathers
+the players along shared arteries.
+
+This is how every developed planet is built. The places below are the Fjord World's. The other planets have the
+same structure but a different main biome, different weather, a different town and a different building language
+(section 14).
+
+### 4.1 The megacity
+
+The city grows up around a natural deepwater harbor, a river delta and a landing field for orbital shuttles.
+Brutalist concrete, brushed steel, heavy harbor cranes, high-speed maglev, cramped bazaar streets, industrial
+harbors and corporate administration complexes. You see freighters land in the harbor basins and freight trains
+roll in from the wilderness.
+
+- **The Spaceport & Customs Ring (the Meridian Consortium).** Landing basins of reinforced concrete, approach
+  beacons, customs checkpoints and shuttles to orbit.
+- **The Industrial Harbor & Foundries (the Iron Union).** Raw steel construction, gantry cranes, smelters,
+  shipyards and dense residential blocks in terraces.
+- **The Bazaar & Trade Strips (neutral, mixed).** Weather-sheltered squares, footbridges, player shops with NPC
+  clerks, clinics, cantinas and local broker terminals.
+- **The Sewer, Quay & Tunnel Sector (the Strait Guild in the shadows).** Old drainage canals, freight tunnels
+  under the harbor and hidden boathouses for smuggling and black-market trade.
+- **Outland Square & the Commodity Exchange (the Outland League).** At the city gate, where the free builders
+  sell, recruit and get their news. Here the townspeople meet the wilderness.
+
+### 4.2 The wilderness
+
+The wilderness is generated with realistic topography, climate and seasons. Long stretches are calm and
+majestic. The Fjord World's main biome is temperate coast and conifer forest, with four sub-biomes:
+
+- **Coastal archipelago & fjords.** Misty granite islands, dark water, pine-clad skerries under the gas giant's
+  rings. Rare sea salts, biochemical algae and sedimentary metals.
+- **Temperate old-growth forest.** Tall conifer and fungus trees, moss-covered ravines and clear rivers.
+  High-grade timber, medicinal fungus cultures and surface iron and copper ore.
+- **Wind-battered highlands.** Vast grass steppes, red cliffs and rare earth metals in impact craters.
+- **Tectonic mountain ranges.** Snow-covered ridges, glacial lakes and geothermal fissures rich in heavy alloy
+  metals (titanium, tungsten) and fusion isotopes.
+
+### 4.3 The threats have an origin
+
+The threats in the wilderness are concrete, and they obey the rule of sources.
+
+- **Predators** are populations with territories and prey: pack-hunting species at dusk, underground creatures
+  lured by the harvesters' vibrations. Their tissues and armor plates are valuable crafting materials. If they
+  are hunted hard they become rare and the tissue dear. If they are left in peace they spread toward the roads.
+- **Pre-colonial sentry drones and defense towers** guard abandoned ruins and master blueprints. They are
+  finite: a ruin that has been cleared is cleared.
+- **Robber bands** are minor factions and persistent NPCs with a treasury of their own. A band that robs
+  successfully grows. One that is hunted away dissolves, and its members look for other work.
+- **Faction patrols and local minor factions** move according to their own interests and budgets.
+
+The most dangerous threats are minor factions in their own right, with a home, a lifeline and a heart that can be
+reached: outlaw companies, self-running machine works, nests and herds that learn (section 12).
+
+### 4.4 The seasons
+
+A year cycle takes **eight weeks of real time**, two weeks per season. The seasons change which roads exist. The
+year cycle is shared by the cluster, but each planet has its own weather (section 14.4). This is what the Fjord
+World's year looks like:
+
+- **Winter:** the fjords freeze. The barges lie still, but the ice carries crawlers across the water past the
+  customs buoys. The mountain passes snow shut.
+- **Spring:** spring flood. Fords vanish, the ice is treacherous, landslides expose new veins and ruins. The
+  dearest time to haul, the highest prices in town.
+- **Summer:** fog season in the archipelago. Sensor range shrinks. The smugglers' high season and the customs'
+  worst time.
+- **Autumn:** storms keep VTOLs on the ground. The herds migrate across the highlands. The last chance to fill
+  the stores.
+
+Nothing is drained and no one is punished for being out. The map is simply not the same in February as in July.
+Whoever knows the year has an edge that is not a number, the economy gets a pulse, and a player who is away for
+a week does not miss a whole season.
+
+**A day is four hours.** One evening of play holds both day and night, and no one meets the same light every
+evening. The weather turns about once an hour. The day is shared by the cluster, like the year cycle.
+
+### 4.5 A world that grows
+
+A megacity and three hub towns are where a world begins, not its limit. A quarter of an hour is the distance
+between two neighbors in the web of towns, not the size of the world.
+
+- **The wilderness is deep.** Beyond the hub towns it goes on for hours. The farther out, the more free land,
+  richer deposits and fewer patrols.
+- **New hub towns arise.** A player town that has grown big enough and has a charter gets a maglev station and
+  becomes a hub town with its own customs station, its own corridors and its own hinterland. Where traffic
+  crowds, a faction can also found a new port or mining town. The frontier moves outward, and whoever settled
+  there first ends up living in the middle of the world.
+- **The megacity builds out.** New reactors, cranes, districts and roads are projects paid from real treasuries
+  that consume bulk, parts and labor. They become contracts. Capacity follows the world with a delay, and the
+  delay is play: during an energy shortage it is the player power plants' unsealed cells that keep the world
+  going, and Meridian knows it.
+- **Patrols, threats and deposits follow along.** The patrols are paid with a share of the customs (section
+  9.2), the threats follow activity (section 12.5), and deposits and ruins follow the area.
+- **A world can also shrink.** A hub town whose trade dries up loses its station and becomes a village again.
+  Its assets go to whoever buys them (section 8.3).
+
+**A new reactor step is built according to what is burned and what is saved.** The megacity counts both the
+cells consumed as fuel and those charged because players are saving. What is charged to fill Meridian's stores
+after a crisis (8.2) does not count. Without the rule the price level falls to 0.78 when 5,000 players save a
+third of their income; with it, to 0.98 ([Money supply](model/money-supply.md)).
+
+**The megacity builds one step at a time, and players can speed it up.** If the population grows faster than the
+megacity can build, energy becomes dear, and whoever has a power plant profits from it until the megacity has
+caught up. The shortage is allowed to exist. Players and factions can shorten it by delivering material and
+labor to the build, for payment and reputation.
+
+## 5. Harvesters and mining
+
+No manual rock-chipping. Mining rests on active prospecting followed by automated harvester stations that work
+unattended, on the model of Star Wars Galaxies.
+
+- Players with the wetware chip *Seismic Spectral Reading* map deposits with probes, place out mobile field
+  harvesters or heavy industrial harvesters, load them with 10-cell kWh cassettes and maintenance parts, and
+  return with freight vehicles to empty the ore silos.
+- The harvester's vibrations and heat signature can lure underground predators and show on rivals' long-range
+  sensors.
+- When a deposit runs dry, the harvester is taken down and moved.
+- **The cassettes set the limit.** A harvester runs as long as its cassettes last, one to two days, and then
+  stands still until someone reloads it. Extraction thus follows how often the harvester gets visits, not how
+  many people own one. That keeps the ore worth hauling.
+- A full silo also stops the harvester. Nothing overflows and nothing is lost.
+
+**Protection.** Freestanding harvesters in the wilderness can be plundered or sabotaged if left unguarded. The
+reactor core is always protected, but pirates can hack and empty the ore silo and temporarily shut down
+operation. That rewards raids and regular emptying without wiping out the investment overnight. Harvesters
+inside a player town's protection zone are covered by the town's two-phase protection.
+
+**Cap.** Each player has a hard cap of 2–3 active harvesters, tied to personal neural registration, to prevent
+monopolization. The harvesters count within the player's ten plot rights (section 10.3). Two things mean that
+whoever gets several accounts gets more work at the same rate as more ore, and nothing beyond that:
+
+- **Care.** Every harvester needs cassettes, parts and visits.
+- **Lease.** The land is rented from whoever holds the right to it: Meridian in charter land, a minor faction in
+  its area, no one on free land (where the price is instead the risk).
+
+**Care is a trade.** Keeping harvesters running with cassettes and hauling the ore home takes time. The owner
+can do the round themselves or post a contract that other players or NPC haulers take: cassettes out and ore
+home, for payment.
+
+## 6. Vehicles, cargo and customs
+
+Since no goods can be teleported, vehicles are needed. They are built by practical logistics parameters (cargo
+volume, load capacity, fuel consumption, protection, speed and signature), not a complex offroad simulation, and
+without AI followers in tow.
+
+### 6.1 Modular vehicles
+
+Both NPC traffic and player-built vehicles are assembled from modules. Players can build large heavy haulers
+(10×10 crawlers, archipelago barges and freight VTOLs).
+
+- **Chassis & cargo capacity.** Determines maximum load, number of anchor points, container mounts and
+  structural toughness.
+- **Propulsion.** Wheel axles (fast on road and lane), track units (passability in steep and dense terrain,
+  quiet but slow), hover skirts (water, ice and archipelago, noisy) and VTOL turbines and reaction engines (air
+  and orbital freight, visible from far away).
+- **Power source & cooling.** Runs on standardized 10-cell kWh cassettes and is cooled by radiators under high
+  load. The radiators glow in thermal imaging when the engine works hard.
+- **Mission modules.** Seismic ground scanners, swappable cargo containers, cargo cranes, crew stations,
+  radiation-shielded smuggling compartments and gun turrets.
+
+Building a vehicle is thus a choice between cargo, speed and visibility, and the smuggler's boat does not look
+like customs'.
+
+### 6.2 Crew
+
+Each seat has ongoing decisions, so that no one sits and waits.
+
+- **The sensor operator** reads the signature picture, chooses the route and runs the jammers. This is the
+  rally's co-driver, and on a smuggling run the most important seat.
+- **The gunner** runs the gun turrets and, between fights, the close sensors and the lookout.
+- **The crane operator** is decisive under time pressure: salvage races, unloading a single container during a
+  boarding, loading home after a ruin expedition. In transit the same seat tends the state of the cargo
+  (cooling, shielding, lashing).
+
+**Every vehicle can be driven alone**, with poorer ability at the unmanned seats. Persistent NPCs can be hired
+for the seats for wages and a share, and they remember how they were treated.
+
+**Crew notices.** In the cantinas' and terminals' local contract network, captains and convoy leaders can post
+direct ads ("Seeking: 1 gunner, 1 field mechanic. Departure in 5 min, 25% profit share"). Players in town join
+with a click and get a guide to the loading dock. The profit share is a binding agreement paid out
+automatically on delivery, and broken agreements show in the captain's reputation, so that strangers dare to
+travel together.
+
+### 6.3 The cargo
+
+Every cargo has one or two of five properties:
+
+- **Heavy:** requires load capacity, rules out soft ground, weak bridges and thin ice.
+- **Chilled:** a clock ticks.
+- **Fragile:** cannot stand speed in rough terrain.
+- **Hot:** untolled or stolen. Shows in customs' scanner unless it is shielded.
+- **Radiating:** a large signature unless shielded.
+
+Two jobs that are both "container from A to B" then become different games.
+
+### 6.4 Container logistics and maglev
+
+Standardized containers can be lifted off with a crane at maglev stations and harbor quays for scheduled public
+freight into the megacity. The public maglev trains are heavily armored and protected against hijacking, so that
+player logistics stays reliable. Meridian's customs stations at the loading docks scan and toll all public
+freight before loading. Untolled or hot contraband must therefore always be hauled manually through the
+wilderness or the archipelago.
+
+**Maglev costs and has a cap.** The line charges per container, has limited room and runs on a schedule.
+Whoever drives themselves earns the difference and does not have to wait. The legal journey in a corridor is
+allowed to be calm: it is the rest between expeditions and the beginner's safe start.
+
+### 6.5 Customs
+
+At the gate you declare, pay and are perhaps inspected. You can declare wrongly, have forged waybills, hide a
+hot crate among twenty legal ones or know the inspector, who is a persistent NPC with a memory. The legal road
+has gray zones of its own, and even someone who never smuggles has something to do there.
+
+### 6.6 Travel between planets
+
+- **People travel by line shuttle** from the spaceport, against a ticket, with what they carry. The shuttle runs
+  on a schedule, and the wait should be felt: about ten minutes between departures. The trip takes about five
+  minutes and has no loading screen. The passengers walk around on board, shop, talk and watch the planet draw
+  near. The shuttle and the waiting hall are town in the sense of the security gradient, and customs waits at
+  arrival.
+- **Cargo and vehicles travel as containers**, with the ships of shuttle day (section 8.4) or with a chartered
+  freighter. It takes longer and costs, and the cargo may run into customs and hijacking.
+- **No line goes to the outposts.** One travels there with the freighters that players and factions charter.
+
+## 7. Progression without levels
+
+Characters have no XP bars, no levels and no locked skill trees. The difference between a beginner and a
+veteran exists, and it lies on three axes:
+
+| Axis | What | How it can be lost |
 |---|---|---|
-| **Äga** | Fordon, verktyg, wetware, skördare, lokaler, kapital | Rån, slitage, utmätning |
-| **Veta** | Ritningar, koordinater, rutter, isdjup, vem som går att muta | Världen ändras, andra får veta |
-| **Vara känd** | Rykte hos fraktioner och enskilda NPC:er, licenser, charter, ditt märke på det du tillverkat | Svek, brott, val av sida |
+| **Own** | Vehicles, tools, wetware, harvesters, premises, capital | Robbery, wear, seizure |
+| **Know** | Blueprints, coordinates, routes, ice depth, who can be bribed | The world changes, others find out |
+| **Be known** | Reputation with factions and individual NPCs, licenses, charters, your mark on what you have made | Betrayal, crime, choosing a side |
 
-**Maktkurvan är flack.** En veterans bästa utrustning ger ett tydligt men begränsat övertag i en konfrontation:
-som mest omkring hälften bättre än ett standardbygge, och bara för den som har råd att riskera det (avsnitt 7.3).
-Veteranens verkliga fördel är bredd: fler fordon för fler årstider, fler vägar, fler kontakter. Därför kan en
-nybörjare sitta som skytt i en veterans crawler från första dagen.
+**The power curve is flat.** A veteran's best gear gives a clear but limited edge in a confrontation: at most
+about half again better than a standard build, and only for someone who can afford to risk it (section 7.3).
+The veteran's real advantage is breadth: more vehicles for more seasons, more roads, more contacts. This is why
+a beginner can sit as a gunner in a veteran's crawler from the first day.
 
-**Den som har nått taken för eget ägande har fyra saker kvar att sträva efter:**
+**Someone who has reached the ceilings of personal ownership has four things left to strive for:**
 
-- **Andelar i andras verk.** Kapital kan lånas ut eller sättas i andras skördare, konvojer, verkstäder och
-  stadsbyggen mot ränta eller andel.
-- **Mästarexemplar.** Ett fåtal föremål kan byggas om och förfinas under lång tid mot taket på 50 %
-  (avsnitt 7.3), med material som bara finns på utposterna och i ruinernas djup.
-- **Kartan och arkivet.** En egen karta över ådror, rutter, ruiner och småfraktioners vanor på fem planeter,
-  som går att sälja, låna ut och lämna vidare.
-- **En egen gård.** En bosättning på fri mark, större än en depå och mindre än en stad, med plats för
-  verkstad, odling och några anställda NPC:er.
+- **Shares in others' work.** Capital can be lent out or put into others' harvesters, convoys, workshops and
+  town building, for interest or a share.
+- **Master pieces.** A few items can be rebuilt and refined over a long time toward the ceiling of 50%
+  (section 7.3), with materials found only at the outposts and in the depths of the ruins.
+- **The map and the archive.** A map of your own of veins, routes, ruins and the habits of minor factions on
+  five planets, which can be sold, lent out and passed on.
+- **A farm of your own.** A settlement on free land, bigger than a depot and smaller than a town, with room for
+  a workshop, farming and a few hired NPCs.
 
-### 7.1 Fyra neurala kortplatser (wetware)
+### 7.1 Four neural slots (wetware)
 
-Varje karaktär har ett neuralt gränssnitt med exakt 4 fysiska platser. Byte av chip kräver en fysisk neural
-terminal i en fast anläggning (klinik, verkstad eller spelarstad). Det går inte i fordon eller via bärbara
-fältkonsoler. Rollvalet inför en expedition är ett verkligt åtagande och skapar behov av samarbete och
-spelarägda kliniker.
+Every character has a neural interface with exactly 4 physical slots. Changing a chip requires a physical neural
+terminal in a fixed facility (clinic, workshop or player town). It cannot be done in a vehicle or with portable
+field consoles. Choosing a role before an expedition is a real commitment and creates a need for cooperation and
+for player-owned clinics.
 
-**Ett chip ger en förmåga, inte en procentsats.** *Seismisk spektraltolkning* låter dig se fyndigheter.
-*Krypteringsforcering* låter dig öppna lås. *Ballistisk eldledning*, *Metallurgisk syntes*, *Fältkirurgi* och
-*Sensortolkning* (tullens täckning som en karta) fungerar på samma sätt. Varje chip har en grundfunktion och
-ett par avancerade funktioner, till exempel att se fyndighetens djup och egenskaper och inte bara att den finns.
+**A chip gives an ability, not a percentage.** *Seismic Spectral Reading* lets you see deposits. *Encryption
+Breaching* lets you open locks. *Ballistic Fire Control*, *Metallurgical Synthesis*, *Field Surgery* and
+*Sensor Reading* (customs coverage as a map) work in the same way. Each chip has a basic function and a couple
+of advanced functions, for example seeing a deposit's depth and properties and not only that it exists.
 
-**Varje chip ger också en av spelarens åtta förmågor i strid** (avsnitt 3.7). De fyra platserna avgör alltså
-både vad du kan arbeta med och hur du slåss.
+**Each chip also gives one of the player's eight abilities in combat** (section 3.7). The four slots thus decide
+both what you can work with and how you fight.
 
-**Chippen i tre grupper.** Varje chip har en grundfunktion som alltid är på och ger en förmåga i strid. De
-fyra platserna räcker aldrig till allt, och det är meningen.
+**The chips in three groups.** Each chip has a basic function that is always on and gives an ability in combat.
+The four slots are never enough for everything, and that is the point.
 
-*Stridschip.* De ger ingenting utanför strid, och den som fyller alla fyra platser med dem kan inget annat.
+*Combat chips.* They give nothing outside combat, and someone who fills all four slots with them can do nothing
+else.
 
-| Chip | Spelstil | Grundfunktion | Förmåga |
+| Chip | Play style | Basic function | Ability |
 |---|---|---|---|
-| *Ballistisk eldledning* | Prickskytt | Du ser låsets kvalitet i siffror och vapnets bästa avstånd i terrängen | *Beräknad bana*: nästa skott håller låset genom ett kort avbrott |
-| *Stormreflex* | Anfallare | Du tar och lämnar skydd fortare | *Rusning*: förflyttning till nästa skydd medan lås på dig står stilla. Avbryts av nedhållande eld. |
-| *Bålverksdoktrin* | Försvarare | Du ser vem som låser vem i din grupp | *Dra eld*: din signatur höjs kraftigt, och målföljare i närheten väljer dig |
-| *Skuggprotokoll* | Infiltratör | Du ser din egen signatur så som fienden ser den | *Släck*: din signatur går mot noll i några sekunder och lås på dig bryts |
-| *Jägarsinne* | Spårare | Du ser spår efter värme och rörelse en stund efter att någon gått förbi | *Märk*: målet kan inte släcka sin signatur på en halv minut |
-| *Elektronisk krigföring* | Störare | Du ser fiendens sensorer och deras räckvidd | *Störning*: bryter ett lås på dig eller en kamrat |
-| *Taktisk länk* | Gruppledare | Gruppen ser vad du har markerat | *Eldledning*: delar ditt lås med gruppen |
-| *Sprängteknik* | Sappör | Du ser vad ett skydd tål | *Riktad laddning*: tar bort ett skydd, en dörr eller en fordonsaxel |
-| *Adrenalstyrning* | Närstridare | Du behåller full fart som skadad | *Andra andningen*: du slåss vidare en kort stund efter att du borde ha gått ner |
+| *Ballistic Fire Control* | Sniper | You see the lock's quality in numbers and the weapon's best range in the terrain | *Computed Trajectory*: the next shot holds the lock through a short interruption |
+| *Storm Reflex* | Assaulter | You take and leave cover faster | *Rush*: moving to the next cover while locks on you stand still. Broken by suppressing fire. |
+| *Bulwark Doctrine* | Defender | You see who is locking whom in your group | *Draw Fire*: your signature rises sharply, and trackers nearby choose you |
+| *Shadow Protocol* | Infiltrator | You see your own signature as the enemy sees it | *Douse*: your signature goes toward zero for a few seconds and locks on you are broken |
+| *Hunter's Sense* | Tracker | You see traces of heat and movement for a while after someone has passed | *Mark*: the target cannot douse its signature for half a minute |
+| *Electronic Warfare* | Jammer | You see the enemy's sensors and their range | *Jamming*: breaks a lock on you or a comrade |
+| *Tactical Link* | Party leader | The group sees what you have marked | *Fire Direction*: shares your lock with the group |
+| *Demolitions* | Sapper | You see what a cover can withstand | *Shaped Charge*: removes a cover, a door or a vehicle axle |
+| *Adrenal Control* | Melee fighter | You keep full speed while wounded | *Second Wind*: you keep fighting for a short while after you should have gone down |
 
-*Stödchip.* De är lika användbara i strid som utanför.
+*Support chips.* They are just as useful in combat as outside it.
 
-| Chip | Roll | Grundfunktion | Förmåga |
+| Chip | Role | Basic function | Ability |
 |---|---|---|---|
-| *Fältkirurgi* | Sjukvårdare | Återställer skadade i fält | *Res upp*: en utslagen kamrat kommer tillbaka i strid |
-| *Sensortolkning* | Spanare | Tullens och andras sensortäckning som en karta | *Sensorpuls*: lås genom rök och dimma i fem sekunder, röjer dig |
-| *Drönarstyrning* | Tekniker | Styr drönare och torn på distans | *Vaktdrönare*: ställer ut en drönare som låser och skjuter själv |
-| *Fältmekanik* | Mekaniker | Lagar fordon och dräkter i fält | *Nödlagning*: en utslagen dräkt, drönare eller fordonsdel fungerar igen |
+| *Field Surgery* | Medic | Restores the wounded in the field | *Raise*: a downed comrade comes back in combat |
+| *Sensor Reading* | Scout | Customs' and others' sensor coverage as a map | *Sensor Pulse*: lock through smoke and fog for five seconds, gives you away |
+| *Drone Control* | Technician | Controls drones and turrets remotely | *Sentry Drone*: sets out a drone that locks and shoots by itself |
+| *Field Mechanics* | Mechanic | Repairs vehicles and suits in the field | *Emergency Repair*: a knocked-out suit, drone or vehicle part works again |
 
-*Yrkeschip.* De är gjorda för arbete, men ingen är utan uppgift när det smäller.
+*Trade chips.* They are made for work, but none is without a task when it all goes loud.
 
-| Chip | Grundfunktion | Förmåga |
+| Chip | Basic function | Ability |
 |---|---|---|
-| *Seismisk spektraltolkning* | Ser fyndigheter | *Lyssna i marken*: steg och fordon syns genom väggar och berg |
-| *Krypteringsforcering* | Öppnar lås | *Regla*: låser en dörr eller sluss, eller vänder ett fientligt torn |
-| *Metallurgisk syntes* | Tillverkar och bedömer material | *Svag punkt*: gruppens skott mot ett pansrat mål gör mer |
-| *Biokemisk syntes* | Odlar och blandar kulturer | *Stimulans*: en kamrats nedkylningar går fortare en stund |
-| *Lastmästare* | Lastar, säkrar och bärgar fortare | *Bär ut*: du drar en utslagen eller en låda i full fart |
+| *Seismic Spectral Reading* | Sees deposits | *Listen to the Ground*: steps and vehicles show through walls and rock |
+| *Encryption Breaching* | Opens locks | *Bolt*: locks a door or an airlock, or turns a hostile turret |
+| *Metallurgical Synthesis* | Makes and assesses materials | *Weak Point*: the group's shots at an armored target do more |
+| *Biochemical Synthesis* | Grows and mixes cultures | *Stimulant*: a comrade's cooldowns go faster for a while |
+| *Loadmaster* | Loads, secures and salvages faster | *Carry Out*: you drag a downed person or a crate at full speed |
 
-Listan är en grund och ska växa. Regeln för nya chip är att grundfunktionen ger något att se eller kunna,
-aldrig en procentsats, och att varje förmåga som döljer har en förmåga som röjer: *Släck* möter *Märk*, rök
-möter *Sensorpuls*, *Dra eld* möter *Störning*.
+The list is a foundation and is meant to grow. The rule for new chips is that the basic function gives something
+to see or to be able to do, never a percentage, and that every ability that hides has an ability that reveals:
+*Douse* meets *Mark*, smoke meets *Sensor Pulse*, *Draw Fire* meets *Jamming*.
 
-**Åtta spelstilar som exempel:**
+**Eight play styles as examples:**
 
-| Spelstil | Dräkt | Vapen | Chip |
+| Play style | Suit | Weapon | Chip |
 |---|---|---|---|
-| Prickskytt | Lätt, kappa | Precisionsgevär, pistol | Eldledning, Skuggprotokoll, Jägarsinne, Sensortolkning |
-| Anfallare | Medel | Kulsprutepistol, hagelgevär | Stormreflex, Adrenalstyrning, Sprängteknik, Fältmekanik |
-| Bålverk | Tung, sluten | Kulspruta, kraftverktyg | Bålverksdoktrin, Adrenalstyrning, Taktisk länk, Fältmekanik |
-| Skugga | Lätt | Pilgevär, klinga | Skuggprotokoll, Krypteringsforcering, Elektronisk krigföring, Sensortolkning |
-| Störare | Medel | Pulsvapen, pistol | Elektronisk krigföring, Drönarstyrning, Sensortolkning, Krypteringsforcering |
-| Sjukvårdare | Medel | Karbin | Fältkirurgi, Biokemisk syntes, Stormreflex, Lastmästare |
-| Pansarjägare | Medel | Robotvapen, karbin | Ballistisk eldledning, Sprängteknik, Metallurgisk syntes, Taktisk länk |
-| Prospektör i fält | Medel, sluten | Karbin, skärbrännare | Seismisk spektraltolkning, Metallurgisk syntes, Lastmästare, Fältmekanik |
+| Sniper | Light, cloak | Precision rifle, pistol | Fire Direction, Shadow Protocol, Hunter's Sense, Sensor Reading |
+| Assaulter | Medium | Submachine gun, shotgun | Storm Reflex, Adrenal Control, Demolitions, Field Mechanics |
+| Bulwark | Heavy, sealed | Machine gun, power tool | Bulwark Doctrine, Adrenal Control, Tactical Link, Field Mechanics |
+| Shadow | Light | Dart gun, blade | Shadow Protocol, Encryption Breaching, Electronic Warfare, Sensor Reading |
+| Jammer | Medium | Pulse weapon, pistol | Electronic Warfare, Drone Control, Sensor Reading, Encryption Breaching |
+| Medic | Medium | Carbine | Field Surgery, Biochemical Synthesis, Storm Reflex, Loadmaster |
+| Armor hunter | Medium | Missile weapon, carbine | Ballistic Fire Control, Demolitions, Metallurgical Synthesis, Tactical Link |
+| Prospector in the field | Medium, sealed | Carbine, cutting torch | Seismic Spectral Reading, Metallurgical Synthesis, Loadmaster, Field Mechanics |
 
-**Var chippet kommer ifrån är valet:**
+**Where the chip comes from is the choice:**
 
-- **Licensierat** (Meridian): dyrt, löpande licensavgift, pålitligt, och du står i ett register.
-- **Piratkopierat** (Sundgillet): billigt, ingen avgift, och kan upptäckas i en tullskanning. Det är synligt
-  sämre och aldrig slumpmässigt: förmågan har längre nedkylning, och de avancerade funktionerna saknas.
+- **Licensed** (Meridian): expensive, a running license fee, reliable, and you are in a registry.
+- **Pirated** (the Strait Guild): cheap, no fee, and can be detected in a customs scan. It is visibly worse and
+  never random: the ability has a longer cooldown, and the advanced functions are missing.
 
-### 7.2 Utrustningsskåp
+### 7.2 Gear lockers
 
-I bostäder, kliniker och verkstäder finns fysiska skåp där spelare med ett knapptryck växlar mellan sparade
-profiler (Gruvdrift, Smuggling, Strid) och automatiskt byter skyddsdräkt, verktyg och laddade battericeller,
-samt wetware-chip om skåpet är kopplat till en fast neural terminal.
+In homes, clinics and workshops there are physical lockers where players switch at the press of a button between
+saved profiles (Mining, Smuggling, Combat) and automatically change protective suit, tools and loaded battery
+cells, and wetware chips if the locker is connected to a fixed neural terminal.
 
-### 7.3 Utrustning och hantverk
+### 7.3 Gear and crafting
 
-Din kapacitet som prospektör, mekaniker, kirurg eller prisjägare styrs av de fysiska verktyg, skördare, dräkter
-och vapen du äger och underhåller. Varje tillverkat föremål bär tillverkarens märke och materialets ursprung
-("stål från Kolvaktarnas norra ådra, smitt av X"), så att en skicklig hantverkare blir ett känt namn.
+Your capacity as a prospector, mechanic, surgeon or bounty hunter is governed by the physical tools, harvesters,
+suits and weapons you own and maintain. Every made item carries the maker's mark and the material's origin
+("steel from the Coal Keepers' northern vein, forged by X"), so that a skilled craftsman becomes a known name.
 
-**Klasserna är balanserade sinsemellan.** Ingen vapentyp, viktklass eller dräktdel är bara bättre än en
-annan. Den är bättre på något och sämre på något annat. Mer skydd väger mer, och vikt hörs. En kraftfull
-sensor sänder, och den som sänder syns. Valet av utrustning är ett val av hur du tänker bli sedd och vad du
-tänker tåla.
+**The classes are balanced against each other.** No weapon type, weight class or suit part is simply better than
+another. It is better at something and worse at something else. More protection weighs more, and weight can be
+heard. A powerful sensor transmits, and whoever transmits is seen. Choosing gear is choosing how you intend to
+be seen and what you intend to withstand.
 
-**Inom en klass avgör tillverkaren.** Material flyttar föremålet längs dess avvägningar (lättare men skörare,
-tåligare men varmare), och en skicklig tillverkare med de bästa materialen och en originalritning kan bygga
-ett föremål som är upp till omkring 50 % bättre än standardbygget av samma slag. Det är hantverkarens och
-prospektörens stora mål, och skälet att ett känt märke är värt pengar. Ett sådant föremål slits som allt
-annat, kostar därefter att underhålla och går inte att köpa i en butik.
+**Within a class, the maker decides.** Material moves the item along its trade-offs (lighter but more brittle,
+tougher but hotter), and a skilled maker with the best materials and an original blueprint can build an item
+that is up to about 50% better than the standard build of the same kind. This is the great goal of the
+craftsman and the prospector, and the reason a known mark is worth money. Such an item wears like everything
+else, costs to maintain afterward and cannot be bought in a shop.
 
-#### Sjutton platser
+#### Seventeen slots
 
-En karaktär har sjutton platser för utrustning: åtta rustningsdelar, fyra lager och bärdon, två moduler och
-tre platser i händerna.
+A character has seventeen slots for gear: eight armor parts, four layers and carriers, two modules and three
+places in the hands.
 
-| Plats | Del | Vad den avgör utöver skydd |
+| Slot | Part | What it decides beyond protection |
 |---|---|---|
-| **Rustning** | Hjälm | Sensorerna: hur fort du låser, på vilket avstånd, på vilken sorts signatur, och vid vilken låsnivå du varnas när någon låser dig |
-| | Axelskydd | Stöd för tunga vapen och hur mycket du orkar bära |
-| | Bröstplåt | Det mesta av skyddet, och plats för dräktens kraftcell |
-| | Armskydd | Handledsdator: forcering, karta, fjärrstyrning av skördare och drönare |
-| | Handskar | Handlag: omladdning, vapenbyte, klättring, fart i forcering och bärgning |
-| | Benskydd | Rörlighet och hur fort du tar och lämnar skydd |
-| | Stövlar | Ljud och vibration, och fäste på is, sand, lera och lava |
-| | Bälte | Snabbåtkomst: fältkit, granater och celler som går att nå mitt i en strid |
-| **Lager och bärdon** | Underställ | Klimat och värmesignatur: hur mycket kroppsvärme som läcker ut |
-| | Kappa | Kamouflage mot ljus och värme, och skydd mot väder. Planetens väder avgör vilken. |
-| | Sele | Ammunition och hur många förbrukningsvaror du har med |
-| | Ryggsäck | Lastvolym, eller ett kraftpack för energivapen och tung dräkt |
-| **Moduler** | Dräktmodul 1 och 2 | Var och en ger en av dina åtta förmågor (avsnitt 3.7): *Rök*, *Kylpuls*, *Lockbete*, *Gripkrok*, *Sköldplåt* |
-| **Händerna** | Huvudvapen | Två förmågor medan det är i handen |
-| | Sidovapen | Två förmågor medan det är i handen. Att byta tar ett par sekunder. |
-| | Verktyg | Borr, skärbrännare, forceringsdosa, kirurgkit, skanner. Två förmågor medan det är i handen. |
+| **Armor** | Helmet | The sensors: how fast you lock, at what range, on what kind of signature, and at what lock level you are warned when someone locks you |
+| | Shoulder guards | Support for heavy weapons and how much you can carry |
+| | Chest plate | Most of the protection, and room for the suit's power cell |
+| | Arm guards | Wrist computer: breaching, map, remote control of harvesters and drones |
+| | Gloves | Handling: reloading, weapon swapping, climbing, speed in breaching and salvage |
+| | Leg guards | Mobility and how fast you take and leave cover |
+| | Boots | Sound and vibration, and grip on ice, sand, mud and lava |
+| | Belt | Quick access: field kit, grenades and cells you can reach in the middle of a fight |
+| **Layers and carriers** | Undersuit | Climate and heat signature: how much body heat leaks out |
+| | Cloak | Camouflage against light and heat, and protection against weather. The planet's weather decides which. |
+| | Harness | Ammunition and how many consumables you carry |
+| | Backpack | Cargo volume, or a power pack for energy weapons and a heavy suit |
+| **Modules** | Suit module 1 and 2 | Each gives one of your eight abilities (section 3.7): *Smoke*, *Cooling Pulse*, *Decoy*, *Grapple*, *Shield Plate* |
+| **The hands** | Main weapon | Two abilities while it is in the hand |
+| | Sidearm | Two abilities while it is in the hand. Swapping takes a couple of seconds. |
+| | Tool | Drill, cutting torch, breaching kit, surgeon's kit, scanner. Two abilities while it is in the hand. |
 
-**Fyra sorters skada** möter fyra sorters skydd: *kinetisk* (kulor, splitter, slag), *termisk* (strålvapen, eld,
-lava), *elektrisk* (pulsvapen, som slår hårdast mot maskiner, fordon och elektronik) och *skärande* (klinga och
-kraftverktyg). En liten del av skärande skada (omkring en tiondel) går förbi dräktens plåt, och den möts av
-underställ och tätt slutna fogar. Ingen dräkt är bäst mot alla fyra.
+**Four kinds of damage** meet four kinds of protection: *kinetic* (bullets, shrapnel, blows), *thermal* (beam
+weapons, fire, lava), *electric* (pulse weapons, which hit hardest against machines, vehicles and electronics)
+and *cutting* (blade and power tool). A small part of cutting damage (about a tenth) passes the suit's plate,
+and it is met by the undersuit and tightly sealed joints. No suit is best against all four.
 
-**Tre viktklasser:**
+**Three weight classes:**
 
-| Klass | Skydd | Rörlighet och signatur | Hör hemma hos |
+| Class | Protection | Mobility and signature | Belongs with |
 |---|---|---|---|
-| **Lätt** | Tål en träff eller två | Snabb, tyst, sval | Spanare, smugglare, jägare |
-| **Medel** | Tål en eldstrid | Varken eller. Flest platser för tillbehör. | De flesta, och alla som arbetar i fält |
-| **Tung** | Tål mycket, med kraftram som bär vikten | Långsam, hörs i marken och drar celler | Bålverk, belägringar, bärgare som lyfter |
+| **Light** | Withstands a hit or two | Fast, quiet, cool | Scouts, smugglers, hunters |
+| **Medium** | Withstands a firefight | Neither. The most slots for accessories. | Most people, and everyone who works in the field |
+| **Heavy** | Withstands a lot, with a power frame that bears the weight | Slow, heard in the ground and drains cells | Bulwarks, sieges, salvagers who lift |
 
-Delar ur olika klasser går att blanda fritt. **En hel dräkt i samma klass sluter tätt.** En sluten dräkt står
-emot gas, rök, strålning, sträng kyla och hetta, och den krävs för att röra sig fritt på Isvärlden och
-Askvärlden och i ruinernas djup. Det är skälet att samla en hel uppsättning, och det är ett skäl som finns i
-världen.
+Parts from different classes can be mixed freely. **A whole suit in the same class seals tight.** A sealed suit
+withstands gas, smoke, radiation, severe cold and heat, and it is required to move freely on the Ice World and
+the Ash World and in the depths of the ruins. This is the reason to collect a whole set, and it is a reason that
+exists in the world.
 
-**Utseendet berättar.** Det du bär syns, och den som möter dig kan läsa din klass, ditt vapen och ungefär
-vad du tål innan första skottet. Utseendet följer tillverkarens fraktion och planetens byggspråk (avsnitt
-14.6), och färg, märken och ytskikt är spelarens egna. Meridians dräkter är släta och fulla av sensorer.
-Järnfackets är svetsade och tunga. Utmarksförbundets är lätta och kamouflerade. Sundgillets ser ut som
-vanliga kläder.
+**Appearance tells.** What you wear can be seen, and whoever meets you can read your class, your weapon and
+roughly what you can withstand before the first shot. Appearance follows the maker's faction and the planet's
+building language (section
+14.6), and color, marks and surface finish are the player's own. Meridian's suits are
+smooth and full of sensors. The Iron Union's are welded and heavy. The Outland League's are light and
+camouflaged. The Strait Guild's look like ordinary clothes.
 
-**Förlust och slitage.** Det du har på dig sitter kvar när du dör, men sliter. Innehållet i ryggsäck och sele
-blir liggande, enligt förlustregeln.
+**Loss and wear.** What you are wearing stays on you when you die, but wears. The contents of the backpack and
+the harness are left lying, under the loss rule.
 
-#### Vapen
+#### Weapons
 
-Varje vapentyp har ett avstånd där den är bäst, ett sätt att förhålla sig till låset och en signatur när
-den avfyras. Vapnet i handen ger två förmågor.
+Every weapon type has a range where it is best, a way of relating to the lock and a signature when fired. The
+weapon in the hand gives two abilities.
 
-| Familj | Vapentyp | Bäst på | Särart | Exempel på förmågor |
+| Family | Weapon type | Best at | Distinctive trait | Example abilities |
 |---|---|---|---|---|
-| **Närstrid** | Klinga | 0–3 m | Tyst. Kräver inget lås. För trånga platser och för mål som inte har upptäckt dig. | *Tyst nedläggning*, *Parad* |
-| | Kraftverktyg (slägga, skärbrännare) | 0–3 m | I första hand ett verktyg. Bryter skydd och pansar. | *Bräck*, *Skär upp* |
-| **Korta kulvapen** | Pistol | 5–30 m | Sidovapnet. Dras fortast. | *Snabbdrag*, *Dubbelskott* |
-| | Kulsprutepistol | 5–50 m | Låser fort på nära håll | *Svepande eld*, *Skjut i rörelse* |
-| | Hagelgevär | 0–20 m | Träffar även på dåligt lås | *Stoppskott*, *Dörröppnare* |
-| **Långa kulvapen** | Karbin | 50–200 m | Duger till allt, bäst på inget | *Kontrollerad skur*, *Täckande eld* |
-| | Precisionsgevär | 150–600 m | Kräver nästan fullt lås. Första skottet avgör. | *Riktat skott*, *Genomslag* |
-| | Kulspruta | 50–300 m | Tung. Bäst från stöd. Nedhållande eld stoppar en rusning. | *Nedhållande eld*, *Spärreld* |
-| **Tunga vapen** | Granatkastare | 30–150 m | Yta i stället för mål. Driver ut ur skydd. | *Splitter*, *Rökgranat* |
-| | Robotvapen | 100–800 m | Kräver fullt lås. Mot fordon, torn och skördare. | *Målsökande robot*, *Toppattack* |
-| **Energivapen** | Strålkarbin | 50–250 m | Termisk. Nästan ljudlös men syns och värmer. Drar celler i stället för ammunition. | *Bränn igenom*, *Blända sensor* |
-| | Pulsvapen | 10–80 m | Elektrisk. Slår ut maskiner och elektronik. | *Överbelasta*, *Släck målföljare* |
-| **Tysta vapen** | Pilgevär | 10–60 m | Nästan ingen signatur. Bedövar i stället för att skada. | *Sövpil*, *Spårsändare* |
+| **Melee** | Blade | 0–3 m | Quiet. Needs no lock. For tight places and for targets that have not noticed you. | *Silent Takedown*, *Parry* |
+| | Power tool (sledge, cutting torch) | 0–3 m | First of all a tool. Breaks cover and armor. | *Pry*, *Cut Open* |
+| **Short firearms** | Pistol | 5–30 m | The sidearm. Fastest to draw. | *Quick Draw*, *Double Tap* |
+| | Submachine gun | 5–50 m | Locks fast at close range | *Sweeping Fire*, *Fire on the Move* |
+| | Shotgun | 0–20 m | Hits even on a poor lock | *Stopping Shot*, *Door Opener* |
+| **Long firearms** | Carbine | 50–200 m | Good enough for everything, best at nothing | *Controlled Burst*, *Covering Fire* |
+| | Precision rifle | 150–600 m | Needs nearly a full lock. The first shot decides. | *Aimed Shot*, *Penetration* |
+| | Machine gun | 50–300 m | Heavy. Best from a support. Suppressing fire stops a rush. | *Suppressing Fire*, *Barrage* |
+| **Heavy weapons** | Grenade launcher | 30–150 m | An area instead of a target. Drives people out of cover. | *Shrapnel*, *Smoke Grenade* |
+| | Missile weapon | 100–800 m | Needs a full lock. Against vehicles, turrets and harvesters. | *Homing Missile*, *Top Attack* |
+| **Energy weapons** | Beam carbine | 50–250 m | Thermal. Nearly silent but visible and hot. Draws cells instead of ammunition. | *Burn Through*, *Blind Sensor* |
+| | Pulse weapon | 10–80 m | Electric. Knocks out machines and electronics. | *Overload*, *Douse Trackers* |
+| **Quiet weapons** | Dart gun | 10–60 m | Almost no signature. Stuns instead of harming. | *Sleep Dart*, *Tracking Beacon* |
 
-- **Billig vardag, dyr spets.** Standardammunition och lätt slitage kostar lite, så en vanlig eldstrid är
-  värd att ta. Robotar, specialammunition, energivapen och tung dräkt kostar på riktigt: ett strålvapen
-  bränner valuta, och en robot kostar som en veckas arrende. Strid är ingen lyx, men att trappa upp är det.
-- **Tillbehör:** sikte, pipa eller dämpare, magasin och ammunitionssort. En dämpare sänker ljudet och
-  räckvidden. Pansarbrytande ammunition går igenom plåt men gör mindre mot oskyddade mål.
-- **Bedöva eller döda.** Pilgevär, pulsvapen och stoppskott slår ut utan att förstöra. Det är vad prisjägaren
-  som ska leverera levande, jägaren som vill ha intakt vävnad och rånaren som vill ha hel last behöver.
+- **Cheap everyday, dear peak.** Standard ammunition and light wear cost little, so an ordinary firefight is
+  worth taking. Missiles, special ammunition, energy weapons and a heavy suit cost for real: a beam weapon burns
+  currency, and a missile costs as much as a week's lease. Combat is no luxury, but escalating is.
+- **Accessories:** sight, barrel or suppressor, magazine and type of ammunition. A suppressor lowers the sound and
+  the range. Armor-piercing ammunition goes through plate but does less against unprotected targets.
+- **Stun or kill.** Dart guns, pulse weapons and stopping shots knock out without destroying. That is what the
+  bounty hunter who must deliver alive, the hunter who wants intact tissue and the robber who wants whole cargo
+  need.
 
-#### Vem som gör vad
+#### Who does what
 
-Spelare tillverkar allt, av material vars egenskaper avgör resultatet (avsnitt 8.6). Hur ett föremål blir
-till står i avsnitt 7.7. Fraktionerna har var sin
-styrka, och deras ritningar är värda att få tag i:
+Players make everything, from materials whose properties decide the result (section 8.6). How an item comes into
+being is in section 7.7. Each faction has its own strength, and its blueprints are worth getting hold of:
 
-| Fraktion | Bäst på |
+| Faction | Best at |
 |---|---|
-| **Meridian** | Sensorer, hjälmar, energivapen, licensierade chip |
-| **Järnfacket** | Tung rustning, kraftramar, kulsprutor, tunga vapen, kraftverktyg |
-| **Utmarksförbundet** | Lätt rustning, kappor, stövlar, precisionsgevär, pilgevär |
-| **Sundgillet** | Dämpare, störsändare, dolda vapen, piratkopierade chip |
+| **Meridian** | Sensors, helmets, energy weapons, licensed chips |
+| **The Iron Union** | Heavy armor, power frames, machine guns, heavy weapons, power tools |
+| **The Outland League** | Light armor, cloaks, boots, precision rifles, dart guns |
+| **The Strait Guild** | Suppressors, jammers, concealed weapons, pirated chips |
 
-Varje planet ger dessutom sina material och sina behov: isdubbar och värmeställ på Fjordvärlden, kylställ
-och sandfilter på Kanjonvärlden, täta sömmar och flytdon på Tidvattensvärlden.
+Each planet also gives its own materials and its own needs: ice spikes and heating rigs on the Fjord World,
+cooling rigs and sand filters on the Canyon World, tight seams and flotation gear on the Tide World.
 
-### 7.4 Kunskap som data
+### 7.4 Knowledge as data
 
-Avancerade tillverkningsritningar och prospekteringskoordinater till rika fyndigheter lagras som fysiska
-datakärnor som kan handlas, kopieras eller stjälas.
+Advanced crafting blueprints and prospecting coordinates for rich deposits are stored as physical data cores that
+can be traded, copied or stolen.
 
-- Ett **original** (en master-ritning ur en ruin, eller framforskad) kan användas obegränsat.
-- En **kopia** räcker till ett begränsat antal tillverkningar. En kopia av en kopia räcker till färre.
-- En **licensierad kopia** bär en signatur som går att spåra till säljaren. En knäckt kopia gör det inte.
+- An **original** (a master blueprint from a ruin, or researched) can be used without limit.
+- A **copy** is good for a limited number of makes. A copy of a copy is good for fewer.
+- A **licensed copy** carries a signature that can be traced to the seller. A cracked copy does not.
 
-Spelare forskar fram nya ritningar i en spelarägd verkstad, och forskningen förbrukar material med rätt
-egenskaper och komponenter ur ruiner och nedfall. Koordinater åldras av sig själva, eftersom fyndigheten sinar.
-Underrättelser (ett sensorfönster vid en gränsport, en konvojs avgångstid) är datakärnor som alla andra: de kan
-säljas, kopieras, stjälas och bli gamla.
+Players research new blueprints in a player-owned workshop, and the research consumes materials with the right
+properties and components from ruins and fallout. Coordinates age by themselves, because the deposit runs dry.
+Intelligence (a sensor window at a border gate, a convoy's departure time) is a data core like any other: it can
+be sold, copied, stolen and grow old.
 
-### 7.5 Nybörjarstart
+### 7.5 Beginner start
 
-Alla nya karaktärer börjar i Fjordvärldens megastad, i säkerhetsgradientens stadszon.
+All new characters start in the Fjord World's megacity, in the town zone of the security gradient.
 
-- **Lärlingskontrakt.** Spelaren väljer ett lärlingskontrakt hos en av fraktionerna och får en hel lånad
-  uppsättning för en roll: dräkt, vapen, verktyg och fyra chip. Ingen behöver förstå sjutton platser första
-  kvällen. Rollen går att byta genom att byta kontrakt.
-- **En mästare och tre expeditioner.** Kontraktet har en namngiven mästare, en NPC i fraktionen, som ger de
-  tre första expeditionerna i stigande svårighet: en i korridor, en i charterland och en på fri mark i
-  sällskap. Varje expedition lär ut några få begrepp. Lärlingstiden är slut när lånet är betalt.
-- **Lånat är lånat.** Utrustningen är spårsändarförsedd, kommer ur fraktionens faktiska depålager och betalas
-  av med arbete, på samma sätt som en utslagen NPC-åkares leasingfordon (avsnitt 8).
-- **Egna val kommer bit för bit.** Varje lånedel kan bytas mot en egen när spelaren har råd och vet vad hen
-  vill ha. Den som byter ut den sista delen är inte längre lärling.
-- **Besättningsplats.** Den som hellre vill det kan från första dagen bemanna en plats i en veterans
-  storfordon.
+- **Apprentice contract.** The player chooses an apprentice contract with one of the factions and gets a whole
+  borrowed set for a role: suit, weapon, tool and four chips. No one needs to understand seventeen slots the
+  first evening. The role can be changed by changing contract.
+- **A master and three expeditions.** The contract has a named master, an NPC in the faction, who gives the
+  first three expeditions in rising difficulty: one in a corridor, one in charter land and one on free land in a
+  party. Each expedition teaches a few concepts. The apprenticeship ends when the loan is paid.
+- **Borrowed is borrowed.** The gear is fitted with tracking beacons, comes from the faction's actual depot stock
+  and is paid off with work, in the same way as a knocked-out NPC hauler's leased vehicle (section 8).
+- **Your own choices come bit by bit.** Each borrowed part can be swapped for one of your own when the player can
+  afford it and knows what they want. Whoever swaps out the last part is no longer an apprentice.
+- **Crew place.** Anyone who would rather can crew a place in a veteran's large vehicle from the first day.
 
-### 7.6 Skada och död
+### 7.6 Damage and death
 
-- **Självstabilisering ("limp home").** Med ett enkelt fältkit kan vem som helst göra en 15-sekunders
-  nödreparation (stoppa blödning eller låsa en skadad hjulaxel) och ta sig hem i 70 % hastighet, med kraftigt
-  nedsatt strids- och arbetskapacitet. En fältläkare eller mekaniker med rätt wetware återställer 95 %
-  kapacitet direkt i fält, vilket gör supportroller avgörande på expeditioner.
-- **Utslagen.** Utslagna spelare har 3 minuter på sig att räddas av en fältläkare eller aktivera en nödsignal.
-  Signalen skapar ett lokalt räddningsuppdrag med betalning, eller hämtning med räddningsdrönare mot avgift.
-- **Död.** Karaktären rekonstrueras vid sin registrerade klinik, eller i valfri säker allierad stad under en
-  pågående belägring för att motverka spawn-camping. De 4 inopererade chippen sitter kvar men tar 10 %
-  strukturellt slitage. Ryggsäck, verktyg och datakärnor ligger kvar på dödsplatsen.
-- **Neural chock** i 10 minuter förhindrar självmordsteleportering hem. Den drabbade kan gå, handla och prata
-  men inte strida, forcera eller operera. Därefter gäller 30 minuters immunitet mot upprepat dödsslitage.
-  Under en belägring är chocken tre minuter (avsnitt 10.4).
-- **Felsäkert läge.** Wetware-chip förstörs aldrig helt. Vid 0 % integritet behåller chippet grundfunktionen
-  och tappar de avancerade tills det kalibreras i en verkstad.
+- **Self-stabilization ("limp home").** With a simple field kit anyone can make a 15-second emergency repair
+  (stop a bleed or lock a damaged wheel axle) and get home at 70% speed, with greatly reduced combat and work
+  capacity. A field medic or mechanic with the right wetware restores 95% capacity at once in the field, which
+  makes support roles decisive on expeditions.
+- **Downed.** Downed players have 3 minutes to be rescued by a field medic or to activate a distress signal. The
+  signal creates a local rescue mission with payment, or a pickup by rescue drone for a fee.
+- **Death.** The character is reconstructed at its registered clinic, or in any safe allied town during an
+  ongoing siege to counter spawn camping. The 4 implanted chips stay but take 10% structural wear. Backpack,
+  tools and data cores are left at the place of death.
+- **Neural shock** for 10 minutes prevents suicide teleporting home. The affected person can walk, trade and
+  talk but not fight, breach or operate. After that, 30 minutes of immunity against repeated death wear apply.
+  During a siege the shock is three minutes (section 10.4).
+- **Fail-safe mode.** Wetware chips are never destroyed completely. At 0% integrity the chip keeps its basic
+  function and loses the advanced ones until it is calibrated in a workshop.
 
-### 7.7 Hantverket: prototyp, mall och serie
+### 7.7 Crafting: prototype, template and series
 
 ```
-material → komponent → prototyp → mall → serie → butik
-(ådra, gård, skrot)   (för hand i verkstad)   (fabrik, utan tillsyn)
+material → component → prototype → template → series → shop
+(vein, farm, scrap)   (by hand in a workshop)   (factory, unattended)
 ```
 
-Hantverkaren är aktiv i prototypen och passiv i serien, efter Star Wars Galaxies modell. Det som tar tid går av
-sig självt, och det som kräver omdöme görs för hand.
-
-**Ritningen** (en datakärna, avsnitt 7.4) säger vilka platser föremålet har och vad varje plats vill ha:
-
-> **Karbin, standard.** Pipa: metall, väger draghållfasthet och värmeledning. Låda: metall eller komposit, väger
-> densitet. Kolv: fiber eller polymer, väger formbarhet. Mekanism: komponent. Sikte: komponent.
-
-Ritningen är densamma för alla. Det som skiljer två karbiner är vad som lades i platserna.
-
-**Prototypen: ingen slump, bara val.**
-
-- **Materialen avgör grunden.** Verkstaden visar utfallet innan något byggs. Samma material ger alltid samma
-  föremål.
-- **Hantverkaren fördelar en toleransbudget.** Varje föremål har avvägningar: lättare eller tåligare, svalare
-  eller hårdare slag. Budgeten är hur långt föremålet får flyttas längs dem. Den kommer ur yrkeschippet,
-  verkstadens verktyg och ritningens slag (original, kopia, knäckt kopia).
-- **Prototypen provas.** Ett vapen skjuts in, en dräkt bärs, en motor körs. Först ett provat föremål kan bli
-  en mall.
-- **Skickligheten är kunskap.** Den som vet vilken ådra som ger svalast pipa, och vem som odlar fibern, bygger
-  bäst. Hantverket ger inga poäng och ingen nivå, och ingen blir bättre av att bygga hundra likadana.
-
-Så når en skicklig tillverkare de omkring 50 % över standardbygget (avsnitt 7.3): bästa material, original,
-full verkstad och rätt val.
-
-**Mallen** är en provad prototyp. Den är låst till de material prototypen byggdes av, inom ett toleransband
-som hantverkaren väljer:
-
-- **Smalt band:** varje exemplar blir som prototypen. Bara nästan samma material duger, och när ådran sinar är
-  mallen död.
-- **Brett band:** fabriken tar det som finns. Exemplaren blir jämna men sämre.
-
-**Serien.** En fabrik laddas med mall, material, komponenter och kraft, och går sedan utan tillsyn i timmar
-eller dygn.
-
-- Den går så länge kraft och material räcker och utlastningen har plats. Full utlastning stannar linjen, och
-  ingenting går förlorat. Samma regler som för skördaren.
-- **Linjens verktyg slits.** Efter ett antal exemplar behöver linjen nya verktygsdelar, och de är själva en
-  tillverkad vara. Slitaget är en marknad och ett yrke, inte en broms. Det som begränsar en linje är om någon
-  köper: linjer står stilla när ingen beställer, vardagsvaror blir billiga, och tillverkare tävlar om kvalitet,
-  läge och order.
-- Varje exemplar får tillverkarens märke, materialens ursprung, serie och löpnummer.
-- En fabrik syns. Värmen och strömmen går inte att dölja, och en stor fabrik behöver ett elnät.
-
-Vardagsvaror (ammunition, celler, delar, verktyg, standardvapen) görs i breda band och långa serier. Spetsen
-görs i smala band och korta serier, eller för hand ett exemplar i taget.
-
-**Komponenter.** Två led, inte fler: material blir komponent, komponent blir föremål. Pipor, mekanismer,
-sikten, kraftceller, plåtar, sömmar och kretsar är handelsvaror med egna egenskaper och eget märke. Den som
-bara gör pipor och gör dem bäst har en plats.
-
-**Det som är spelets eget:**
-
-- **Tre roller som kan vara tre personer.** Den som äger mallen, den som äger fabriken och den som har
-  materialet behöver inte vara samma spelare. En formgivare hyr linjetid (legotillverkning), en fabriksägare
-  tar betalt per exemplar, en prospektör säljer hela ådrans uttag på kontrakt.
-- **Beställning i stället för hylla.** En köpare lägger en order i stadens handelsnät: tjugo karbiner, minst
-  den här träffbilden, högst det här priset. Tillverkare svarar. Gillen, städer och NPC-aktörer med egna
-  kostnader (avsnitt 8.5) beställer så, och en hantverkare kan leva på order utan att äga en butik.
-- **Ingen mall är för evigt.** Egenskaperna skiftar genom en ådra: det mesta är vanligt, och bara en liten
-  ficka på några tiotal ton håller toppvärden. Prospektören letar fickan, och den räcker till hundratals
-  föremål i ett smalt band, inte tiotusentals. Ådror sinar och jorden tröttnar. Den bästa karbinen i år går inte att bygga
-  nästa år. Hantverkaren får hitta nytt material och prova om, och ett exemplar ur en känd serie blir värt
-  mer när serien är slut.
-- **Återvinning sluter kretsen.** Nedsmält utrustning (avsnitt 8.7) blir återvunnet material med jämna,
-  medelmåttiga egenskaper. Det räcker till vardagsvaror. Spetsen kräver färskt material ur en bra ådra.
-- **Isärtagning.** Ett föremål kan tas isär i en verkstad. Det förstörs, och ger en begränsad kopia av
-  ritningen och besked om vilka material som satt i det. Så sprids kunskap, och så avslöjas en förfalskning.
-- **Serier har rykte.** Märke, serie och löpnummer följer föremålet genom alla ägare. Tillverkaren kan välja
-  att lämna garanti: en pant i celler som köparen får ut om föremålet inte håller sina tal.
-- **Signaturen gäller också verkstaden.** Licensierat arbete görs öppet. Knäckta ritningar, piratchip och dolda
-  vapen görs där ingen ser strömmen: i megastadens undersida, eller i en ensam verkstad på fri mark som går
-  på kassetter.
-- **Regional handel håller många vid liv.** Varor teleporteras inte (avsnitt 10.2), så varje stad och varje
-  planet behöver sina egna tillverkare.
-
-**Forskning.** Nya ritningar forskas fram i en verkstad eller ett laboratorium (avsnitt 7.4). Forskningen
-förbrukar material och komponenter ur ruiner, och tar tid utan tillsyn. Fraktionernas ritningar fås genom
-anseende och kontrakt, ruinernas genom expeditioner.
-
-**En by i gång.** Prospektören hittar en ådra, och bonden har en skörd med bra fiber. Skördare och odling går
-på byns elnät. Hantverkaren bygger en prototyp, provar den och gör en mall. Fabriken kör serien över natten.
-Butiken på torget säljer exemplaren, och en order från ett gille i grannstaden tar resten. En åkare fraktar
-ordern, och byn tar avgift på försäljningen och arrende för tomterna. Fabriken och trafiken höjer byns
-signatur, och stämman bygger ett torn. Varje led är en spelare eller ett kontrakt, och varje led går att råna,
-blockera eller konkurrera ut.
-
-## 8. Ekonomin
-
-Ekonomin styrs av en enda obönhörlig regel: **varje kredit och varje gram har en namngiven källa i världen och
-ett slut.** Inga luftpengar, inga varor ur tomma intet.
-
-### 8.1 Källor och slut
-
-**Källor**, och det finns inga andra:
-
-1. **Geologin och ekologin:** ådror, skog och djur, i den takt världsgenereringen ger. Rika fyndigheter sinar
-   när de bryts ut och nya blottläggs över tid.
-2. **Nedfallet:** den övergivna koloniala infrastrukturen i omloppsbana faller sönder. Satelliter, moduler och
-   sonder slår ner. Det är den förnybara källan till högteknologi, den har en plats på kartan, och varje
-   nedslag startar en kapplöpning.
-3. **Ruinerna:** ändliga var för sig. Nya blottläggs av skred, vårflod och glaciärer som drar sig tillbaka.
-4. **Rymdhamnen:** det som kommer från klustrets andra världar.
+The craftsman is active in the prototype and passive in the series, after the model of Star Wars Galaxies. What
+takes time goes by itself, and what takes judgment is done by hand.
+
+**The blueprint** (a data core, section 7.4) says which slots the item has and what each slot wants:
+
+> **Carbine, standard.** Barrel: metal, weighs tensile strength and heat conduction. Receiver: metal or
+> composite, weighs density. Stock: fiber or polymer, weighs formability. Mechanism: component. Sight: component.
+
+The blueprint is the same for everyone. What sets two carbines apart is what was put in the slots.
+
+**The prototype: no chance, only choices.**
+
+- **The materials decide the base.** The workshop shows the outcome before anything is built. The same materials
+  always give the same item.
+- **The craftsman distributes a tolerance budget.** Every item has trade-offs: lighter or tougher, cooler or
+  harder-hitting. The budget is how far the item may be moved along them. It comes from the trade chip, the
+  workshop's tools and the kind of blueprint (original, copy, cracked copy).
+- **The prototype is tested.** A weapon is zeroed, a suit is worn, an engine is run. Only a tested item can
+  become a template.
+- **Skill is knowledge.** Whoever knows which vein gives the coolest barrel, and who grows the fiber, builds
+  best. Crafting gives no points and no level, and no one gets better by building a hundred of the same.
+
+This is how a skilled maker reaches the about 50% above the standard build (section 7.3): best materials,
+original, full workshop and the right choices.
+
+**The template** is a tested prototype. It is locked to the materials the prototype was built from, within a
+tolerance band the craftsman chooses:
+
+- **Narrow band:** every piece comes out like the prototype. Only nearly the same materials will do, and when the
+  vein runs dry the template is dead.
+- **Wide band:** the factory takes what there is. The pieces come out even but worse.
+
+**The series.** A factory is loaded with template, materials, components and power, and then runs unattended for
+hours or days.
+
+- It runs as long as power and materials last and the output has room. A full output stops the line, and nothing
+  is lost. The same rules as for the harvester.
+- **The line's tools wear.** After a number of pieces the line needs new tool parts, and they are themselves a
+  made good. The wear is a market and a trade, not a brake. What limits a line is whether anyone buys: lines
+  stand still when no one orders, everyday goods get cheap, and makers compete on quality, location and orders.
+- Every piece gets the maker's mark, the origin of the materials, series and serial number.
+- A factory shows. The heat and the current cannot be hidden, and a large factory needs a power grid.
+
+Everyday goods (ammunition, cells, parts, tools, standard weapons) are made in wide bands and long series. The
+peak is made in narrow bands and short series, or by hand one piece at a time.
+
+**Components.** Two steps, no more: material becomes component, component becomes item. Barrels, mechanisms,
+sights, power cells, plates, seams and circuits are goods of trade with their own properties and their own mark.
+Whoever makes only barrels and makes them best has a place.
+
+**What is the game's own:**
+
+- **Three roles that can be three people.** The one who owns the template, the one who owns the factory and the
+  one who has the material need not be the same player. A designer rents line time (contract manufacturing), a
+  factory owner charges per piece, a prospector sells a whole vein's output on contract.
+- **Orders instead of shelves.** A buyer places an order in the town's trade network: twenty carbines, at least
+  this grouping, at most this price. Makers answer. Guilds, towns and NPC actors with costs of their own
+  (section 8.5) order this way, and a craftsman can live on orders without owning a shop.
+- **No template is forever.** Properties shift through a vein: most of it is ordinary, and only a small pocket of
+  a few tens of tons holds the peak values. The prospector looks for the pocket, and it lasts for hundreds of
+  items in a narrow band, not tens of thousands. Veins run dry and the soil tires. The best carbine this year
+  cannot be built next year. The craftsman must find new material and test again, and a piece from a known
+  series becomes worth more when the series is over.
+- **Recycling closes the loop.** Melted-down gear (section 8.7) becomes recycled material with even, mediocre
+  properties. It is enough for everyday goods. The peak needs fresh material from a good vein.
+- **Taking apart.** An item can be taken apart in a workshop. It is destroyed, and yields a limited copy of the
+  blueprint and a statement of which materials were in it. This is how knowledge spreads, and how a forgery is
+  exposed.
+- **Series have reputation.** Mark, series and serial number follow the item through all its owners. The maker
+  can choose to give a guarantee: a bond in cells that the buyer gets out if the item does not meet its figures.
+- **The signature applies to the workshop too.** Licensed work is done openly. Cracked blueprints, pirate chips
+  and concealed weapons are made where no one sees the current: in the underside of the megacity, or in a lone
+  workshop on free land that runs on cassettes.
+- **Regional trade keeps many alive.** Goods do not teleport (section 10.2), so every town and every planet
+  needs its own makers.
+
+**Research.** New blueprints are researched in a workshop or a laboratory (section 7.4). The research consumes
+materials and components from ruins, and takes time unattended. The factions' blueprints are had through
+reputation and contracts, the ruins' through expeditions.
+
+**A village at work.** The prospector finds a vein, and the farmer has a harvest with good fiber. Harvesters and
+farming run on the village's power grid. The craftsman builds a prototype, tests it and makes a template. The
+factory runs the series overnight. The shop on the square sells the pieces, and an order from a guild in the
+neighboring town takes the rest. A hauler ships the order, and the village takes a fee on the sale and lease on
+the plots. The factory and the traffic raise the village's signature, and the assembly builds a tower. Every link
+is a player or a contract, and every link can be robbed, blockaded or outcompeted.
+
+## 8. The economy
+
+The economy is governed by a single relentless rule: **every credit and every gram has a named source in the
+world and a sink.** No air money, no goods out of thin air.
+
+### 8.1 Sources and sinks
+
+**Sources**, and there are no others:
+
+1. **Geology and ecology:** veins, forest and animals, at the rate the world generation gives. Rich deposits run
+   dry when they are mined out and new ones are exposed over time.
+2. **The fallout:** the abandoned colonial infrastructure in orbit falls apart. Satellites, modules and probes
+   strike. It is the renewable source of high technology, it has a place on the map, and every impact starts a
+   race.
+3. **The ruins:** finite one by one. New ones are exposed by landslides, spring floods and retreating glaciers.
+4. **The spaceport:** what comes from the cluster's other worlds.
 
-**Slut:** förbrukning (energi, ammunition, delar), slitage ner till skrot som smälts om, och export.
+**Sinks:** consumption (energy, ammunition, parts), wear down to scrap that is melted again, and export.
 
-### 8.2 Valutan: kWh-celler
+### 8.2 The currency: kWh cells
 
-Valutan är uppbackad av standardiserade, uppladdningsbara fusions- och isotopceller: 1-cellspack för
-handverktyg och dräkter, 10-cellskassetter för fordon, skördare och ugnar.
+The currency is backed by standardized, rechargeable fusion and isotope cells: 1-cell packs for hand tools and
+suits, 10-cell cassettes for vehicles, harvesters and furnaces.
 
-- **Laddningen är värdet.** Höljet är en vara som Järnfacket tillverkar av bulk. Att ladda kräver isotoper och
-  ett kraftverk, så varje ny kilowattimme har kostat arbete. Pengar som används som bränsle försvinner. Finns
-  det för mycket pengar blir de energi, och det ankrar prisnivån.
-- **Sigillet är Meridians monopol.** En cell laddad och förseglad i Meridians reaktorer är lagligt
-  betalningsmedel och kan sättas in på konto.
-- **Spelarstäders kraftverk kan ladda celler, osigillerade.** De driver motorer lika bra och gäller som
-  kontanter i vildmarken, men kan inte sättas in på konto. Energi utanför sigillet är en front i tullkriget.
+- **The charge is the value.** The casing is a good that the Iron Union makes in bulk. Charging requires isotopes
+  and a power plant, so every new kilowatt-hour has cost work. Money used as fuel disappears. If there is too
+  much money it becomes energy, and that anchors the price level.
+- **The seal is Meridian's monopoly.** A cell charged and sealed in Meridian's reactors is legal tender and can
+  be deposited to an account.
+- **Player towns' power plants can charge cells, unsealed.** They drive engines just as well and count as cash in
+  the wilderness, but cannot be deposited to an account. Energy outside the seal is a front in the customs war.
 
-Pengar finns därmed i två former:
+Money thus exists in two forms:
 
-- **Kontokrediter** hos Meridians bank: säkra, spårbara, kan frysas. Så betalar staden.
-- **Laddade celler:** fysiska, ospårbara, kan rånas. Så betalar vildmarken och svarta börsen.
+- **Account credits** at Meridian's bank: safe, traceable, can be frozen. This is how the town pays.
+- **Charged cells:** physical, untraceable, can be robbed. This is how the wilderness and the black market pay.
 
-**En kontokredit är en cell i valvet.** Varje kredit motsvaras av en sigillerad cell som ligger kvar hos banken.
-Banken lånar inte ut insatta celler, så ett uttag går alltid.
+**An account credit is a cell in the vault.** Every credit is matched by a sealed cell that stays with the bank.
+The bank does not lend out deposited cells, so a withdrawal always goes through.
+
+**Meridian charges to hold the price level still.** If prices fall, Meridian charges more. If they rise, Meridian
+charges less and buys cells for its stock. Meridian also keeps a stock of charged cells that lasts about ten days
+of consumption and releases it when the world burns more than the reactors can charge, as in a siege or a
+blockade. The stock is a place in the world and can be blockaded and attacked. Without the rule and the stock,
+prices fall 29–42% in two weeks in such a crisis ([Money supply](model/money-supply.md)).
 
-**Meridian laddar för att hålla prisnivån stilla.** Faller priserna laddar Meridian mer. Stiger de laddar
-Meridian mindre och köper celler till lagret. Meridian håller också ett lager laddade celler som räcker omkring tio dygns förbrukning och
-släpper det när världen eldar mer än reaktorerna kan ladda, som under en belägring eller en blockad. Lagret
-är en plats i världen och kan blockeras och anfallas. Utan regeln och lagret faller priserna 29–42 % på två
-veckor i en sådan kris ([Penningmängd](modell/penningmangd.md)).
+**A good year gives low prices, and that is intended.** A double harvest lowers prices just as much, because it
+is the goods that become more numerous. No rule holds back. Whoever has a store or a silo gains by waiting.
 
-**Ett gott år ger låga priser, och det är avsett.** En dubbel skörd sänker priserna lika mycket, eftersom det är
-varorna som blir fler. Ingen regel håller emot. Den som har lager eller silo tjänar på att vänta.
+Exchanging between them costs and leaves traces. A smuggler with a container of cash has a problem that a legal
+hauler never has.
 
-Att växla mellan dem kostar och lämnar spår. En smugglare med en container kontanter har ett problem som en
-laglig åkare aldrig har.
+**Energy is spread out.** Low-grade fuel isotopes and energy raw materials exist in all four biomes (heavy water
+in the archipelago, biochemical fuel compounds in the primeval forest), so that no single guild can strangle the
+world's base energy. High-purity fusion isotopes for heavy reactors are concentrated in the mountain ranges.
 
-**Energin är spridd.** Låggradiga bränsleisotoper och energiråvaror finns i alla fyra biomer (tungt vatten i
-skärgården, biokemiska bränsleföreningar i urskogen) så att inget enskilt gille kan strypa världens basenergi.
-Högrena fusionsisotoper för tunga reaktorer är koncentrerade till bergskedjorna.
+### 8.3 Real balance sheets
 
-### 8.3 Riktiga balansräkningar
+Every district, company, NPC syndicate and minor faction has a real balance sheet. If a port town loses its trade
+income it can no longer pay out high rewards for contracts.
 
-Varje stadsdel, bolag, NPC-syndikat och småfraktion har en riktig balansräkning. Om en hamnstad tappar sina
-handelsintäkter kan den inte längre betala ut höga belöningar för kontrakt.
+**The megacity's base load carries its own operation.** Geothermal power and the reactor reserve are enough for
+patrols and basic industry even without trade. The megacity can be squeezed and become poor, but it cannot be
+starved out, and it comes back by its own power after a blockade.
 
-**Megastadens grundlast bär dess egen drift.** Geotermin och reaktorreserven räcker till patruller och
-grundindustri även utan handel. Megastaden kan trängas och bli fattig, men den kan inte svältas ut, och den
-kommer tillbaka av egen kraft efter en blockad.
+**Bankruptcy is a shift of power.** When someone cannot pay, the assets are auctioned off, and another actor
+takes over the district, the depot or the node. Customs rates, patrols and contracts change. The world becomes
+different, never empty.
 
-**Konkurs är ett maktskifte.** När någon inte kan betala auktioneras tillgångarna ut, och en annan aktör tar
-över distriktet, depån eller noden. Tullsatser, patruller och kontrakt ändras. Världen blir annorlunda, aldrig
-tom.
+**The shipping line is the buyer of last resort.** What no one in the world bids on is taken over by the
+shipping line behind shuttle day's freight ship, which runs it until someone buys it. The cluster thus has a
+visible hand in the world, and whoever wants a district cheap knows whom to talk to.
 
-**Rederiet är köpare i sista hand.** Det som ingen i världen bjuder på tas över av rederiet bakom Skytteldagens
-fraktskepp, som driver det tills någon köper det. Klustret har därmed en synlig hand i världen, och den som vill
-ha ett distrikt billigt vet vem hen ska tala med.
+**The shipping line has a balance sheet like everyone else.** It buys with what the cluster's worlds have earned
+from trade with this world, and it is in the ledger. The shipping line's cash can run out. Then it does not bid,
+and the asset stays at auction at a lower price.
 
-**Rederiet har en balansräkning som alla andra.** Det köper med det som klustrets världar har tjänat på handeln
-med den här världen, och det står i huvudboken. Rederiets kassa kan ta slut. Då bjuder det inte, och tillgången
-ligger kvar på auktion till lägre pris.
+### 8.4 Shuttle day
 
-### 8.4 Skytteldagen
+Every week a freight ship from the cluster's other worlds lands at the spaceport.
 
-Varje vecka landar ett fraktskepp från klustrets andra världar i rymdhamnen.
+- It **buys** what the world has in surplus and **sells** what cannot be made locally.
+- Prices lean toward the imbalance, so that a scarce good gets dear but exists.
+- It is an **event**: prices move in the days before, convoys stream toward the megacity, customs is overloaded
+  and the robbers know it.
 
-- Det **köper** det världen har i överskott och **säljer** det som inte går att tillverka lokalt.
-- Priserna lutar mot obalansen, så att en bristvara blir dyr men finns.
-- Det är en **händelse**: priserna rör sig dagarna innan, konvojer strömmar mot megastaden, tullen är
-  överbelastad och rånarna vet det.
+The ship is the valve that stops a poor megacity from dragging the whole world into a downward spiral, and it is
+a source with a name, a place and a timetable. When several worlds exist, the ship's cargo is what the other
+worlds have actually sold.
 
-Skeppet är ventilen som hindrar en fattig megastad från att dra med sig hela världen i en spiral nedåt, och det
-är en källa med namn, plats och tidtabell. När flera världar finns är skeppets last det som de andra världarna
-faktiskt har sålt.
+**The shipping line's ship takes bulk, the players take the rest.** shuttle day's ship carries bulk goods at a
+fixed rate and has limited space that is booked in advance. What is urgent, fragile, valuable or illegal goes
+with chartered ships that players pay for. The price differences between the planets therefore remain to be
+earned on.
 
-**Rederiets skepp tar bulk, spelarna tar resten.** Skytteldagens skepp fraktar bulkvaror till fast taxa och
-har begränsat utrymme som bokas i förväg. Det som är brådskande, ömtåligt, värdefullt eller olagligt går med
-chartrade skepp som spelare bekostar. Prisskillnaderna mellan planeterna finns därför kvar att tjäna på.
+### 8.5 Persistent NPC actors with real costs
 
-### 8.5 Persistenta NPC-aktörer med verkliga kostnader
+No NPC convoys are spawned from a template. The world is populated by a fixed number of persistent, named NPC
+prospectors, haulers, hunters and mercenaries with physical vehicles, harvesters and accounts of their own and a
+booked starting capital at the world's start.
 
-Inga NPC-konvojer spawnas ur en mall. Världen befolkas av ett fast antal persistenta, namngivna
-NPC-prospektörer, åkare, jägare och legosoldater med egna fysiska fordon, skördare, konton och ett bokfört
-startkapital vid världens start.
+- **Players get first pick of contracts.** An NPC takes a contract only when it has lain untaken for a while. The
+  NPC must then pay for its own fuel cells, run its harvester, pay customs and deliver the cargo.
+- **NPCs have leases of their own.** NPC prospectors mine deposits that players cannot take over, and the
+  megacity's basic needs are sized to them. They are thus not pushed out of their trade as the players grow
+  many.
+- **Those left over change trade.** An NPC without work becomes crew, shop clerk, guard or salvager, on wages that
+  players pay. In a sparse world NPC labor is cheap. In a crowded world it is scarce.
+- **Lease depots.** If an NPC convoy is hijacked and loses its vehicle, the NPC signs a time-limited service
+  contract with its faction: it gets a base vehicle from the faction's actual depot stock and runs 10 subsidized
+  missions (with paid fuel and 30% base wage), after which the debt is written off and the base vehicle is bought
+  out. No one is stuck in a permanent debt trap.
+- **Risk memory.** Exposed routes are avoided until a paid escort contract is published.
+- **Seizure.** Unpaid private stores in the town are seized after a deadline and auctioned off at the harbor
+  quay, so that assets never freeze inside.
 
-- **Spelare går först till kontrakten.** En NPC tar ett kontrakt först när det legat otaget en stund. NPC:n
-  måste då betala för egna bränsleceller, driva sin skördare, betala tull och leverera lasten.
-- **NPC:er har egna arrenden.** NPC-prospektörer bryter fyndigheter som spelare inte kan ta över, och
-  megastadens grundbehov är dimensionerat efter dem. De trängs alltså inte ut ur sitt yrke av att spelarna blir
-  många.
-- **De som blir över byter yrke.** En NPC utan arbete blir besättning, butiksexpedit, vakt eller bärgare, på
-  lön som spelare betalar. I en gles värld är NPC-arbetskraft billig. I en trång värld är den en bristvara.
-- **Leasingdepåer.** Om en NPC-konvoj kapas och förlorar sitt fordon tecknar NPC:n ett tidsbegränsat
-  tjänstekontrakt med sin fraktion: den får ett basfordon ur fraktionens faktiska depålager och kör 10
-  subventionerade uppdrag (med betalt bränsle och 30 % grundlön), varefter skulden avskrivs och basfordonet
-  friköps. Ingen fastnar i en permanent skuldfälla.
-- **Riskminne.** Utsatta rutter undviks tills ett betalt eskortkontrakt publiceras.
-- **Utmätning.** Obetalda privata lager i staden utmäts efter en tidsfrist och auktioneras ut vid hamnkajen, så
-  att tillgångar aldrig fryser inne.
+### 8.6 Matter chemistry, bulk and geological fatigue
 
-### 8.6 Materiekemi, bulk och geologisk utmattning
+Every ore vein, timber stand and organism is generated with unique physical properties: density, heat
+conduction, tensile strength, formability, conductivity and chemical purity. The properties govern the
+performance profile of gear and weapons with opposing trade-offs: maximum thermal inertia for heavy weapons and
+reactors against minimum density for VTOL, high conductivity for electronics.
 
-Varje malmådra, timmerbestånd och organism genereras med unika fysikaliska egenskaper: densitet, värmeledning,
-draghållfasthet, formbarhet, ledningsförmåga och kemisk renhet. Egenskaperna styr utrustningens och vapnens
-prestandaprofil med motstående avvägningar: maximal termisk tröghet för tunga vapen och reaktorer mot minimal
-densitet för VTOL, hög ledningsförmåga för elektronik.
+Low-grade ore is mined on a large scale and sold as cheap bulk tonnage by weight to the Iron Union's foundries
+for town walls, road building, vehicle chassis, cartridge cases and cell casings. Bulk is the backbone of the
+freight jobs and means that even a beginner with a borrowed crawler is useful.
 
-Låggradig malm bryts i stor skala och säljs som billigt bulk-tonnage efter vikt till Järnfackets gjuterier för
-stadsmurar, vägbyggen, fordonschassin, ammunitionshylsor och cellhöljen. Bulken är ryggraden i fraktjobben och
-gör att även en nybörjare med en lånad crawler gör nytta.
+### 8.7 Wear and recycling
 
-### 8.7 Slitage och återvinning
+Wear arises only under active mechanical, thermal and chemical load: driving and movement, combat, active
+harvester operation, storms or shelling. Never passively from being in the wilderness. Repairs restore function
+but lower the maximum durability until the item is melted down to recycled scrap.
 
-Slitage uppstår enbart vid aktiv mekanisk, termisk och kemisk belastning: körning och rörelse, strid, aktiv
-skördardrift, stormar eller beskjutning. Aldrig passivt av att vistas i vildmarken. Reparationer återställer
-funktionen men sänker maxhållbarheten tills föremålet smälts ner till återvunnet skrot.
+**Abandoned becomes scrap.** Vehicles, harvesters and equipment crates that have stood **unpowered or knocked
+out** on free land for over 48 hours send out a salvage signal. Players and persistent NPC salvagers can then
+drag the wreck to the Iron Union's smelter and be paid in kWh cells for the scrap value. A harvester in
+operation, a vehicle in a paid depot and a crate on charter land are not abandoned. A harvester that is only
+waiting for new cassettes has a longer grace period, two weeks, and no grace period at all as long as the lease
+is paid.
 
-**Övergivet blir skrot.** Fordon, skördare och utrustningslådor som stått **strömlösa eller utslagna** på fri
-mark i över 48 timmar sänder ut en bärgningssignal. Spelare och persistenta NPC-bärgare kan då släpa in vraket
-till Järnfackets smältverk och få betalt i kWh-celler för skrotvärdet. En skördare i drift, ett fordon i en
-betald depå och en låda i charterland är inte övergivna. En skördare som bara väntar på nya kassetter har en
-längre frist, två veckor, och ingen frist alls så länge arrendet är betalt.
-
-En spelares fordon skrotas inte av andra (avsnitt 3.4). Efter 48 timmar släpar bärgaren det till närmaste depå
-i stället för till smältverket, och ägaren löser ut det mot bärgningsavgiften. Först ett fordon som ingen har
-löst ut på en hel årscykel räknas som övergivet.
-
-## 9. Kontrakt, simulering och uppdrag
-
-Det finns inga statiska uppdrag med utropstecken. Alla konflikter och jobb uppstår ur brister, byråkrati och
-maktkamper i simuleringen.
-
-### 9.1 Försörjningskedjor
-
-Om ett varv i megastaden får slut på högledande kopparlegeringar skapas automatiskt inköpsordrar. Priset stiger,
-prospektörer och skördarägare (spelare eller persistenta NPC:er) utvinner malmen, åkare tar transport- och
-eskortkontrakt för att få in containrarna genom stadens tullar, och rivaliserande smugglare försöker kapa
-lasten eller smita förbi tullstationerna.
-
-### 9.2 Dynamisk balans i tullkriget
-
-Om smuggling genom skärgården sänker Meridians tullintäkter omdirigerar konsortiet fler tullbåtar och
-sensorbojar dit och sänker tullsatsen vid stadsportarna. Om tullen blir för hård höjer Sundgillet
-svartabörsersättningarna och släpper nya störsändare.
-
-**Patrullerna betalas med en andel av tullen.** Mer smuggling ger mindre tull, färre patruller och fler
-fredlösa, tills åkarna flyr tillbaka till de skyddade lederna. Trycket på lederna är därför ungefär detsamma i
-en gles värld som i en trång.
-
-### 9.3 NPC:er med episodiskt minne
-
-Varje persistent NPC (åkare, prospektör, tulltjänsteman, kirurg, mekaniker, fixare) lagrar sina senaste 10–15
-konkreta upplevelser med tidsstämpel, plats, inblandade aktörer och källstatus (egen upplevelse eller hört på
-krogen). När NPC:er besöker cantinor, kliniker eller verkstäder sprids upplevelserna socialt till bartendrar,
-läkare och andra aktörer. Det genererar personliga kontrakt: hämnduppdrag från en rånad åkare, koordinater till
-en farlig ruin från en skrämd prospektör, internutredningar från en tullchef.
-
-Håller du dina avtal får du tillgång till säkrare zoner, licenser och lukrativa kontrakt. Sviker du dem fryser
-de dina tillgångar eller sätter ett pris på ditt huvud.
-
-NPC:er går att lära känna och anställa: inspektören som tittar bort, åkaren som tipsar om isen, skytten som
-följer med för en fjärdedel av vinsten. De minns hur du behandlade dem och berättar det.
-
-### 9.4 Simuleringen syns
-
-En simulering som spelaren inte ser är inte bättre än slump.
-
-- **Därför-raden.** Varje kontrakt säger varför det finns: "Varvet saknar kopparlegering sedan konvojen från
-  högslätten kapades i förrgår." Spelaren kan följa tråden bakåt, och hittar ibland sig själv i den.
-- **Hamnbladet.** Ett nyhetsblad i varje stad, skrivet av simuleringen: kapade konvojer, prisrörelser, noder
-  som bytt ägare, konkurser, strejker, vad som väntas på Skytteldagen, gårdagens priser i de andra städerna.
-  Spelares bedrifter står där med namn.
-- **Rykten visar sin källa.** Spelaren ser om en uppgift är "såg det själv" eller "hörde på krogen" och hur
-  gammal den är.
-
-**Därför-raden säger vad som hände, inte vem.** Varje händelse har en därför-rad, inte bara kontrakt, och den
-går att följa bakåt steg för steg. Den säger det som är allmänt känt ("konvojen kom aldrig fram"). Vem som låg
-bakom får man reda på genom vittnen, spår och köpta uppgifter.
-
-**Fraktkontraktet säger vem som bär risken.** Antingen ägaren, mot lägre fraktpris, eller åkaren, mot högre
-pris och pant. Ett rån som går att visa upp, med vittne eller svart låda, skadar inte åkarens rykte.
-
-### 9.5 Brott är en karriär med kostnader
-
-Den som rånar får pris på sitt huvud, nekas i lagliga hamnar och blir ihågkommen av varje vittne som överlevde.
-Men Sundgillets omlastningsplatser och fri marks utposter står öppna, med egna kliniker, verkstäder och köpare.
-Den laglöse har ett liv att leva, och det kostar.
-
-### 9.6 Strejken
-
-Järnfacket kan lamslå megastaden på en timme. När fackets kassa eller relation till Meridian når en gräns
-stängs kranarna, maglev-godset står still, och allt måste fraktas för hand tills konflikten är löst. Spelare
-tar kontrakt som strejkbrytare eller blockadvakter. Tågen kan fortfarande inte kapas.
-
-### 9.7 Fem uppdragsformer i stad, ruin och transit
-
-Utöver fordonsburen godsfrakt genererar simuleringen fem distinkta uppdragstyper. Smygande till fots lyder
-under samma signaturregel som fordonen, och forcering och strid är samma system som ute i terrängen.
-
-- **Urban infiltration, industrispionage & datastöld.** Fotburna uppdrag genom megastadens basarer,
-  kloaktunnlar och bolagsvåningar med passerkort, taktisk förflyttning och *Krypteringsforcering* för att öppna
-  säkerhetsvalv och stjäla fysiska datakärnor.
-- **Spårning av svarta lådor, energispår & prisjakt.** Lokalisera utslagna konvojers svarta lådor, följ färska
-  sändarping och färdvägar i terrängen utifrån NPC-vittnens realtidsobservationer och jaga ner efterlysta mål,
-  utan utdragna menyförhör i staden.
-- **Förkoloniala ruiner & underjordiska anläggningar.** Fotburna expeditioner in i rasade gruvschakt, övergivna
-  forskningsbunkrar och kraschade omloppsmoduler där ficklampor, skärbrännare, hackade slussar och kvarlämnade
-  vaktdrönare vaktar master-ritningar. En röjd ruin är röjd, och ritningen finns sedan hos den som tog den.
-- **Bordningsräder mot fraktionskonvojer, fängelsetransporter & smuggelbåtar.** Kapa eller försvara särskilda
-  fraktionskonvojer, tullkryssare och smuggelbåtar i skärgården (utan att störa den kollektiva maglev-trafiken)
-  för att frikoppla specifika lastcontainrar eller frita fångar.
-- **Extraktion & undsättning av kraschade expeditioner.** Hitta och undsätt nödställda NPC-expeditioner eller
-  fångar med grundläggande fältkit (eller kirurgiskt wetware för snabbare evakuering och högre
-  överlevnadsbonus) och eskortera dem till fordon eller säker zon.
-
-### 9.8 Fem vildmarksuppdrag
-
-- **Biokemisk vävnads- & råvarujakt.** Spåra och nedlägg specifika rovdjur eller pansrade arter i rätt biom på
-  beställning av kliniker eller rustningssmedjor: taktisk strid, skörd av intakta vävnader och pansarplåtar,
-  och kyld transport tillbaka till staden.
-- **Sensor-, relä- & avlyssningsnätverk.** Transportera och montera relämaster, sensorbojar och 10-cells
-  kWh-kassetter på bergskammar eller skär, eller hacka befintliga master för att plantera dolda
-  avlyssningssändare. Nätet avgör vad som syns på kartan för den som äger eller hyr det: en spelarstad med
-  master ser vad som rör sig i dess omland, och en smugglare med en planterad sändare ser vad tullen ser.
-- **Tung bärgning av nedslagna satelliter och vrak.** Kapplöpning med multi-crew-fordon utrustade med lastkran,
-  skärbrännare och strålningsskydd för att bärga svarta lådor, reaktorkärnor och moduler innan rovdjur eller
-  konkurrerande bärgarband hinner dit.
-- **Seismisk triangulering av dolda anomalier.** Placera ut 3–4 sonder i en triangel i terrängen och aktivera
-  synkroniserade resonanspulser för att lokalisera djupa mineralådror eller begravda anläggningar, medan
-  gruppen försvarar mätpunkterna mot underjordiska rovdjur.
-- **Reparation och försvar av fjärrinfrastruktur.** Ryck ut med reservdelar och kylmatriser för att reparera
-  och försvara havererade eller saboterade geotermiska pumpstationer, maglev-växlar och kustfyrar.
-
-### 9.9 Kommunicerande kärl
-
-Stadens uppdrag, ruinexpeditioner och fordonsburen frakt matar varandra kontinuerligt.
-
-- **Underrättelseförsprång (stad → väg).** Urbana spion- och hackningsuppdrag ger tidsbegränsade fönster där en
-  gränsport har nedsatt sensorövervakning, eller avslöjar exakt avgångstid och rutt för en värdetransport.
-  Eftersom underrättelsen är en datakärna behöver infiltratören och åkaren inte vara samma person.
-- **Komponentflaskhalsar.** Avancerade fordonsmoduler kräver master-ritningar och högteknologiska komponenter
-  från förkoloniala ruiner och nedfall.
-- **"Park & Breach"-expeditioner.** Tunga fordon fungerar som mobila basläger vid rasade gruvschakt eller
-  trånga grottor och parkeras med aktiverade närsensorer och automattorn kopplade till gruppens HUD. Hela
-  gruppen går in i ruinen tillsammans och rusar tillbaka ut om fordonets larm löser ut, varefter lastkran och
-  containrar används för att frakta hem tunga fynd.
-- **Spår & underrättelser (väg → stad).** Konvojöverfall med överlevande NPC:er, svarta lådor och aktiva
-  nödsändare matar direkt in i NPC-minnen och fraktionsnätverk, vilket föder prisjakter, utpressning och
-  internutredningar i staden.
-
-## 10. Spelarpåverkan: köpa, bygga och erövra
-
-Precis som i Star Wars Galaxies kan spelare forma den fysiska spelvärlden, både inne i stadens vimmel och ute i
-den öppna vildmarken.
-
-### 10.1 Lokaler i megastaden
-
-Spelare kan köpa eller leasa fysiska lokaler: en vapensmedja i industridistriktet, en klinik, ett lagerhus i
-hamnen eller en cantina längs en livlig gata. I megastaden byggs inget nytt: lokalerna är färdiga, räknas mot
-samma tomträtter som strukturer i vildmarken (avsnitt 10.3) och har alltid ström ur stadens nät. Stora fabriker
-får bara plats i industridistriktet, till högt pris, eller ute i en spelarstad. Lokalen har fysiska montrar och
-en NPC-expedit som säljer varor dygnet runt, betalar skatt till stadsdelen och drar nytta av förbipasserande
-spelar- och NPC-trafik.
-
-**Tjänster med kunder.** Staden har yrken som inte är expedition, strid eller tillverkning, och vart och ett
-är en lokal som en spelare driver. Är spelaren borta lägger kunden en beställning, och spelaren utför den som
-ett kontrakt nästa gång hen är inne. Expediten säljer varor men utför inga tjänster. En expedit kan sköta alla
-diskar i ett hus eller på ett torg, och de som har disk där delar på lönen.
-
-- *Kirurgen* opererar in och kalibrerar chip.
-- *Klinikläkaren* kortar neural chock och lagar chipslitage (avsnitt 7.6).
-- *Cantinavärden* förmedlar besättningar, kontrakt och rykten mot avgift.
-- *Mäklaren* köper och säljer underrättelser och datakärnor.
-
-Ingen tjänst ger en tillfällig bonus att hämta inför varje tur. Kunden kommer för att hen behöver tjänsten.
-
-### 10.2 Regional handel
-
-Spelare kan söka i det lokala handelsnätverket för den stad eller region de befinner sig i och se var varor
-finns i lager och i vilken fysisk butik de säljs, men inte globalt över hela planeten. Varor teleporteras
-aldrig. Köparen åker till butiken, och regionala inköpsordrar kräver att spelare eller persistenta NPC-åkare
-fysiskt fraktar varorna till köparens lokal.
-
-Samma vara kostar därför olika i de fyra städerna. Hamnbladet visar gårdagens priser på andra håll, så att
-handelsresande är ett yrke och färsk prisinformation är värd något.
-
-**Chartergaranterad leverans.** För att förhindra bakhåll med falska inköpsordrar levererar NPC-åkare direkt
-till en spelarstads port bara om staden har en aktiv Meridian-charter, där ett överfall på en konvoj omedelbart
-fryser stadsrådets banktillgångar och gör gillet fredlöst. För oregistrerade utposter sker NPC-leveranser
-endast till närmaste säkrade tullstation eller maglev-terminal.
-
-### 10.3 Strukturer och bosättningar
-
-#### En struktur är alltid samma fyra saker
-
-Från ett tält till ett kraftverk gäller samma regler:
-
-| | Vad det är |
+A player's vehicle is not scrapped by others (section 3.4). After 48 hours the salvager drags it to the nearest
+depot instead of to the smelter, and the owner redeems it against the salvage fee. Only a vehicle that no one has
+redeemed in a whole year cycle counts as abandoned.
+
+## 9. Contracts, simulation and missions
+
+There are no static missions with exclamation marks. All conflicts and jobs arise from shortages, bureaucracy
+and power struggles in the simulation.
+
+### 9.1 Supply chains
+
+If a shipyard in the megacity runs out of high-conductivity copper alloys, purchase orders are created
+automatically. The price rises, prospectors and harvester owners (players or persistent NPCs) extract the ore,
+haulers take transport and escort contracts to get the containers through the town's customs, and rival
+smugglers try to hijack the cargo or slip past the customs stations.
+
+### 9.2 Dynamic balance in the customs war
+
+If smuggling through the archipelago lowers Meridian's customs income, the consortium redirects more customs
+boats and sensor buoys there and lowers the customs rate at the town gates. If customs gets too harsh, the
+Strait Guild raises the black-market payments and releases new jammers.
+
+**Patrols are paid with a share of customs.** More smuggling gives less customs, fewer patrols and more
+outlaws, until the haulers flee back to the protected routes. The pressure on the routes is therefore about the
+same in a sparse world as in a crowded one.
+
+### 9.3 NPCs with episodic memory
+
+Every persistent NPC (hauler, prospector, customs officer, surgeon, mechanic, fixer) stores its latest 10–15
+concrete experiences with timestamp, place, actors involved and source status (own experience or heard in the
+tavern). When NPCs visit cantinas, clinics or workshops, the experiences spread socially to bartenders, doctors
+and other actors. This generates personal contracts: revenge missions from a robbed hauler, coordinates to a
+dangerous ruin from a frightened prospector, internal investigations from a customs chief.
+
+If you keep your agreements, you get access to safer zones, licenses and lucrative contracts. If you betray
+them, they freeze your assets or put a price on your head.
+
+NPCs can be got to know and hired: the inspector who looks away, the hauler who tips you about the ice, the
+gunner who comes along for a quarter of the profit. They remember how you treated them and tell of it.
+
+### 9.4 The simulation shows
+
+A simulation the player does not see is no better than chance.
+
+- **The Because line.** Every contract says why it exists: "The shipyard has lacked copper alloy since the
+  convoy from the highlands was hijacked the day before yesterday." The player can follow the thread backward,
+  and sometimes finds themself in it.
+- **The Harbor Bulletin.** A news sheet in every town, written by the simulation: hijacked convoys, price
+  movements, nodes that changed owner, bankruptcies, strikes, what is expected on shuttle day, yesterday's prices
+  in the other towns. Players' deeds are there by name.
+- **Rumors show their source.** The player sees whether a piece of information is "saw it myself" or "heard it in
+  the tavern" and how old it is.
+
+**The Because line says what happened, not who did it.** Every event has a Because line, not only contracts, and
+it can be followed backward step by step. It says what is commonly known ("the convoy never arrived"). Who was
+behind it is learned through witnesses, traces and bought information.
+
+**The freight contract says who carries the risk.** Either the owner, at a lower freight price, or the hauler, at
+a higher price and a bond. A robbery that can be shown, with a witness or a black box, does not harm the
+hauler's reputation.
+
+### 9.5 Crime is a career with costs
+
+Whoever robs gets a price on their head, is refused in legal ports and is remembered by every witness who
+survived. But the Strait Guild's transshipment sites and free land's outposts stand open, with clinics,
+workshops and buyers of their own. The outlaw has a life to live, and it costs.
+
+### 9.6 The strike
+
+The Iron Union can paralyze the megacity in an hour. When the union's treasury or relation to Meridian reaches a
+limit, the cranes are shut, the maglev freight stands still, and everything must be shipped by hand until the
+conflict is resolved. Players take contracts as strikebreakers or blockade guards. The trains still cannot be
+hijacked.
+
+### 9.7 Five mission forms in town, ruin and transit
+
+Beyond vehicle-borne freight, the simulation generates five distinct mission types. Sneaking on foot follows the
+same signature rule as the vehicles, and breaching and combat are the same system as out in the terrain.
+
+- **Urban infiltration, industrial espionage and data theft.** Missions on foot through the megacity's bazaars,
+  sewer tunnels and corporate floors with passes, tactical movement and *Encryption Breaching* to open security
+  vaults and steal physical data cores.
+- **Tracking black boxes, energy traces and bounty hunting.** Locate the black boxes of knocked-out convoys,
+  follow fresh transmitter pings and routes in the terrain based on NPC witnesses' real-time observations and
+  hunt down wanted targets, without drawn-out menu interrogations in town.
+- **Pre-colonial ruins and underground facilities.** Expeditions on foot into collapsed mine shafts, abandoned
+  research bunkers and crashed orbital modules where flashlights, cutting torches, hacked airlocks and left-behind
+  sentry drones guard master blueprints. A cleared ruin is cleared, and the blueprint is then with whoever took it.
+- **Boarding raids on faction convoys, prison transports and smuggling boats.** Hijack or defend particular
+  faction convoys, customs cruisers and smuggling boats in the archipelago (without disturbing the collective
+  maglev traffic) to detach specific cargo containers or free prisoners.
+- **Extraction and rescue of crashed expeditions.** Find and rescue NPC expeditions or prisoners in distress with
+  a basic field kit (or surgical wetware for faster evacuation and a higher survival bonus) and escort them to a
+  vehicle or a safe zone.
+
+### 9.8 Five wilderness missions
+
+- **Biochemical tissue and raw-material hunting.** Track and take down specific predators or armored species in
+  the right biome on order from clinics or armorsmiths: tactical combat, harvest of intact tissue and armor
+  plates, and chilled transport back to town.
+- **Sensor, relay and eavesdropping networks.** Transport and mount relay masts, sensor buoys and 10-cell kWh
+  cassettes on mountain ridges or skerries, or hack existing masts to plant hidden eavesdropping transmitters.
+  The network decides what shows on the map for whoever owns or rents it: a player town with masts sees what
+  moves in its hinterland, and a smuggler with a planted transmitter sees what customs sees.
+- **Heavy salvage of downed satellites and wrecks.** A race with multi-crew vehicles equipped with cargo crane,
+  cutting torch and radiation shielding to salvage black boxes, reactor cores and modules before predators or
+  competing salvage bands get there.
+- **Seismic triangulation of hidden anomalies.** Place 3–4 probes in a triangle in the terrain and activate
+  synchronized resonance pulses to locate deep mineral veins or buried facilities, while the group defends the
+  measuring points against underground predators.
+- **Repair and defense of remote infrastructure.** Move out with spare parts and cooling matrices to repair and
+  defend wrecked or sabotaged geothermal pumping stations, maglev switches and coastal lighthouses.
+
+### 9.9 Communicating vessels
+
+The town's missions, ruin expeditions and vehicle-borne freight feed each other continuously.
+
+- **Intelligence head start (town to road).** Urban spy and hacking missions give time-limited windows in which a
+  border gate has reduced sensor surveillance, or reveal the exact departure time and route of a valuable
+  transport. Because the intelligence is a data core, the infiltrator and the hauler need not be the same person.
+- **Component bottlenecks.** Advanced vehicle modules require master blueprints and high-technology components
+  from pre-colonial ruins and fallout.
+- **"Park & Breach" expeditions.** Heavy vehicles act as mobile base camps at collapsed mine shafts or narrow
+  caves and are parked with proximity sensors activated and automatic turrets linked to the group's HUD. The
+  whole group goes into the ruin together and rushes back out if the vehicle's alarm goes off, after which the
+  cargo crane and containers are used to haul home heavy finds.
+- **Traces and intelligence (road to town).** Convoy ambushes with surviving NPCs, black boxes and active
+  distress transmitters feed directly into NPC memories and faction networks, which breeds bounty hunts,
+  blackmail and internal investigations in town.
+
+## 10. Player influence: buying, building and conquering
+
+Just as in Star Wars Galaxies, players can shape the physical game world, both in the bustle of the city and out in
+the open wilderness.
+
+### 10.1 Premises in the megacity
+
+Players can buy or lease physical premises: a weapons smithy in the industrial district, a clinic, a warehouse in
+the harbor or a cantina along a lively street. Nothing new is built in the megacity: the premises are finished,
+count against the same plot rights as structures in the wilderness (section 10.3) and always have power from the
+city's grid. Large factories fit only in the industrial district, at a high price, or out in a player town. The
+premises have physical display cases and an NPC clerk who sells goods around the clock, pays tax to the district and
+benefits from passing player and NPC traffic.
+
+**Services with customers.** The city has trades that are not clerking, combat or crafting, and each one is a
+premises that a player runs. If the player is away, the customer places an order, and the player carries it out as
+a contract the next time they are in. The clerk sells goods but performs no services. One clerk can staff all the
+counters in a building or on a square, and those who have a counter there share the wage.
+
+- *The Surgeon* implants and calibrates chips.
+- *The Clinic Doctor* shortens neural shock and repairs chip wear (section 7.6).
+- *The Cantina Host* brokers crews, contracts and reputations for a fee.
+- *The Broker* buys and sells intelligence and data cores.
+
+No service gives a temporary bonus to fetch before each trip. The customer comes because they need the service.
+
+### 10.2 Regional trade
+
+Players can search the local trade network for the town or region they are in and see where goods are in stock and
+in which physical shop they are sold, but not globally across the whole planet. Goods are never teleported. The
+buyer goes to the shop, and regional purchase orders require players or persistent NPC haulers to physically carry
+the goods to the buyer's premises.
+
+The same item therefore costs different amounts in the four towns. The Harbor Bulletin shows yesterday's prices
+elsewhere, so that trading is a trade and fresh price information is worth something.
+
+**Charter-guaranteed delivery.** To prevent ambushes with false purchase orders, NPC haulers deliver directly to a
+player town's gate only if the town has an active Meridian charter, where an attack on a convoy immediately freezes
+the town council's bank assets and makes the guild an outlaw. For unregistered outposts, NPC deliveries go only to
+the nearest secured customs station or maglev terminal.
+
+### 10.3 Structures and settlements
+
+#### A structure is always the same four things
+
+From a tent to a power plant, the same rules apply:
+
+| | What it is |
 |---|---|
-| **Tomt** | Marken strukturen står på. Den arrenderas av den som har rätten till marken: Meridian i charterland, en småfraktion i dess område, en spelarstad i dess zon. På fri mark finns inget arrende och inget skydd. |
-| **Kraft** | Varje struktur drar ström. Den kommer ur kassetter som någon bär dit, eller ur ett elnät. |
-| **Signatur** | Varje struktur värmer, låter och sänder. Fler strukturer på samma plats syns längre och drar till sig mer (avsnitt 3.1 och 12.3). |
-| **Skötsel** | Delar och besök. Det som inte sköts stannar. Ingenting förstörs av att stå stilla. |
+| **Plot** | The ground the structure stands on. It is leased from whoever holds the right to the land: Meridian in charter land, a minor faction in its area, a player town in its zone. On free land there is no lease and no protection. |
+| **Power** | Every structure draws power. It comes from cassettes that someone carries there, or from a power grid. |
+| **Signature** | Every structure gives off heat, noise and signals. More structures in the same place are seen from farther away and draw more attention (sections 3.1 and 12.3). |
+| **Upkeep** | Parts and visits. What is not kept up stops. Nothing is destroyed by standing still. |
 
-**Tio tomträtter.** En spelare har tio tomträtter, knutna till den neurala registreringen. Ett hus tar en, en
-verkstad två, en fabrik tre, en skördare eller en odling en. Taket för skördare (avsnitt 5) gäller inom de tio.
-Ingen äger en by ensam. Det gemensamma i en by eller stad (kraftverk, klinik, terminal, mur, torn) står på
-platsens egna tomträtter, som blir fler ju fler hushåll som bor där. Ingen invånare offrar sina egna, och det
-gemensamma följer inte med den som flyttar.
+**Ten plot rights.** A player has ten plot rights, tied to the neural registration. A house takes one, a workshop
+two, a factory three, a harvester or a crop field one. The cap on harvesters (section 5) applies within the ten.
+No one owns a village alone. What a village or town holds in common (power plant, clinic, terminal, wall, tower)
+stands on the place's own plot rights, which grow in number the more households live there. No resident gives up
+their own, and what is held in common does not move with someone who moves away.
 
-**Bygg fritt, utom där det är spärrat.** I vildmarken får man bygga överallt där marken bär och ingen annan har
-rätten: vid en fjord, på högslätten, vid en rik ådra. Spärrat är marken nära megastäder, leder, ruiner och
-utposter. I en by eller stad bestämmer stämman eller rådet var.
+**Build freely, except where it is barred.** In the wilderness you may build anywhere the ground bears it and no one
+else holds the right: by a fjord, on the high plain, by a rich vein. Barred is the ground near megacities, routes,
+ruins and outposts. In a village or town the assembly or the council decides where.
 
-#### Strukturerna
+#### The structures
 
-| Slag | Strukturer | Vad de gör |
+| Kind | Structures | What they do |
 |---|---|---|
-| **Bo** | Bostad, depå | Förråd, utrustningsskåp, garage, laddstation. En bostad räknas som ett hushåll så länge ägaren har varit i den under den senaste månaden. |
-| **Utvinna** | Skördare, odling, djurhållning, vattenverk | Ger material utan tillsyn så länge kraft och utrymme räcker. |
-| **Tillverka** | Verkstad, fabrik, laboratorium | Verkstaden är för hand: prototyper, reparation, forskning. Fabriken kör serier. Laboratoriet gör kemi, medicin och chip (avsnitt 7.7). |
-| **Sälja och tjäna** | Butik, cantina, klinik, neural terminal, landningsplatta | Varor säljs dygnet runt av en NPC-expedit. Tjänster utförs av spelaren, på plats eller på beställning (10.1). |
-| **Bära** | Kraftverk, elnät, lager, silo, väg, relämast | Det de andra strukturerna behöver. |
-| **Skydda** | Mur, port, torn, sensormast | Hör till by och stad. |
+| **Dwell** | Dwelling, depot | Storage, gear locker, garage, charging station. A dwelling counts as a household as long as the owner has been in it during the last month. |
+| **Extract** | Harvester, crop field, livestock, waterworks | Yields material without supervision as long as power and room last. |
+| **Make** | Workshop, factory, laboratory | The workshop is for handwork: prototypes, repair, research. The factory runs series. The laboratory makes chemistry, medicine and chips (section 7.7). |
+| **Sell and earn** | Shop, cantina, clinic, neural terminal, landing pad | Goods are sold around the clock by an NPC clerk. Services are performed by the player, on site or to order (10.1). |
+| **Carry** | Power plant, power grid, storage, silo, road, relay mast | What the other structures need. |
+| **Protect** | Wall, gate, tower, sensor mast | Belongs to a village and a town. |
 
-Inredning är tillverkade föremål som ställs fritt i huset. Möbler, montrar och skyltar är en egen marknad.
+Furnishings are crafted items that are placed freely in the house. Furniture, display cases and signs are a market
+of their own.
 
-#### Gården
+#### The farm
 
-En gård är en bostad med odling eller djurhållning omkring sig. Den är skördarens motsvarighet för allt som
-växer, och bonden är ett yrke i nivå med prospektören.
+A farm is a dwelling with crop fields or livestock around it. It is the harvester's counterpart for everything that
+grows, and the farmer is a trade on a level with the prospector.
 
-- **Det som odlas har egenskaper** på samma sätt som malm (avsnitt 8.6): fiberstyrka, oljehalt, renhet,
-  näringsvärde. De kommer ur jordmånen, årstiden och utsädet. Fiber blir underställ och kappor, olja blir
-  smörjmedel och bränsle, vävnad och örter blir medicin, mat blir det NPC-invånare och expeditioner förbrukar.
-- **Årstiderna styr.** Sådd och skörd har fönster (avsnitt 4.4). Ett växthus med kraft odlar året om men syns.
-- **Utsäde och avelsdjur förädlas.** Den som väljer ut det bästa ur varje skörd flyttar egenskaperna en bit per
-  årscykel. Ett bra utsäde är en handelsvara och ett skäl att stanna på samma mark.
-- **Gården går utan tillsyn** mellan sådd och skörd. Den behöver vatten, kraft och skydd mot det som äter grödan.
-- **Jorden tröttnar** om samma gröda odlas år efter år, som en ådra sinar. Växelbruk eller ny mark.
+- **What is grown has properties** in the same way as ore (section 8.6): fiber strength, oil content, purity,
+  nutritional value. They come from the soil, the season and the seed stock. Fiber becomes base layers and cloaks, oil
+  becomes lubricant and fuel, tissue and herbs become medicine, food becomes what NPC residents and expeditions
+  consume.
+- **The seasons rule.** Sowing and harvest have windows (section 4.4). A greenhouse with power grows all year but is
+  seen.
+- **Seed stock and breeding stock are refined.** Whoever picks the best from each harvest moves the properties a
+  little each year cycle. A good seed stock is a trade good and a reason to stay on the same land.
+- **The farm runs without supervision** between sowing and harvest. It needs water, power and protection against
+  whatever eats the crop.
+- **The soil tires** if the same crop is grown year after year, as a vein runs dry. Crop rotation or new land.
 
-#### Från gård till stad
+#### From farm to town
 
-Ingen utnämner en by. En plats är det som faktiskt står på den.
+No one appoints a village. A place is what actually stands on it.
 
-| Steg | Vad som finns | Vad det ger |
+| Step | What exists | What it gives |
 |---|---|---|
-| **Gård eller depå** | En spelares tomter intill varandra | Kassetter, egen risk |
-| **By** | Minst fem hushåll, ett gemensamt elnät med kraftverk och en bystämma | Elnät i stället för kassetter, neural terminal, klinik, torg med butiker, NPC-inflyttning, en punkt på kartan |
-| **Stad** | Minst tjugofem hushåll, mur och kontrollkärna, och ett charter (Meridian) eller frihetsbrev (en fraktion) | Skyddszon med tvåfasskydd (avsnitt 10.4), tull, marknad, landningsfält, skyddade skördarzoner, NPC-leveranser till porten |
+| **Farm or depot** | A player's plots next to each other | Cassettes, own risk |
+| **Village** | At least five households, a shared power grid with a power plant and a village assembly | A power grid instead of cassettes, neural terminal, clinic, a square with shops, NPC move-in, a point on the map |
+| **Town** | At least twenty-five households, a wall and a control core, and a charter (Meridian) or letter of freedom (a faction) | Protection zone with two-phase protection (section 10.4), customs, market, landing field, protected harvester zones, NPC deliveries to the gate |
 
-**Trösklarna är tröga.** En by eller stad förlorar sin status först när den legat under sin tröskel en hel
-årstid, och får den tillbaka direkt när den är över. Räcker tomträtterna inte längre för det gemensamma står
-det kvar men stannar, som vid obetalt arrende, och startar igen när hushållen är tillbaka.
+**The thresholds are sluggish.** A village or town loses its status only when it has been under its threshold for a
+whole season, and gets it back at once when it is over. If the plot rights no longer suffice for what is held in
+common, it stays standing but stops, as with an unpaid lease, and starts again when the households are back.
 
-Tre saker binder ihop stegen:
+Three things bind the steps together:
 
-- **Elnätet är skälet att bo nära varandra.** Ström ur ett gemensamt kraftverk kostar omkring en tredjedel
-  av kassetter och behöver inga rundor. Nätet når en viss sträcka från kraftverket, och det som ligger inom
-  den sträckan är byn.
-- **Kraftverket byggs efter platsen:** geotermi, vind, tidvatten, sol eller bränsle, olika på varje planet
-  och i varje biom. Platsen avgör hur mycket ström en by kan få, och en bra kraftplats är värd att slåss om.
-  Varje kraftverk slits i takt med lasten och drar delar, och ett bränslekraftverk drar bränsle som ska
-  brytas och fraktas dit. Byn är billigast att tillverka i, men megastaden och fri mark går att tillverka på.
-- **Omlandet.** Gårdar och skördare utanför muren men inom nätets räckvidd är stadens omland. De betalar
-  arrende till staden, får dess patruller och står under dess skydd i fas 2. I fas 1 är de det angriparen
-  kommer åt. En stad utan omland har inget att leva av, och en gård utan stad har ingen som kommer.
-- **Signaturen växer med platsen.** En ensam gård syns knappt. En by syns på långt håll och drar till sig
-  småfraktioner, rovdjur och rånare i takt med sin storlek. Därför behöver byn mur och vakt, och därför bor
-  den som vill vara i fred ensam.
+- **The power grid is the reason to live near each other.** Power from a shared power plant costs about a third of
+  cassettes and needs no rounds. The grid reaches a certain distance from the power plant, and what lies within that
+  distance is the village.
+- **The power plant is built to suit the place:** geothermal, wind, tidal, solar or fuel, different on each planet
+  and in each biome. The place decides how much power a village can get, and a good power site is worth fighting for.
+  Every power plant wears down with the load and draws parts, and a fuel plant draws fuel that must be mined and
+  hauled there. The village is the cheapest place to craft in, but the megacity and free land can be crafted on.
+- **The hinterland.** Farms and harvesters outside the wall but within the grid's reach are the town's hinterland.
+  They pay lease to the town, get its patrols and stand under its protection in phase 2. In phase 1 they are what the
+  attacker can reach. A town without a hinterland has nothing to live on, and a farm without a town has no one who
+  comes.
+- **The signature grows with the place.** A lone farm is barely seen. A village is seen from far away and draws minor
+  factions, predators and robbers in step with its size. That is why the village needs a wall and a guard, and why
+  someone who wants to be left in peace lives alone.
 
-**NPC:erna flyttar in.** När en by har klinik, mat och arbete flyttar persistenta NPC-invånare dit, och en
-välskött stad lockar NPC-handlare. Invånarna handlar i butikerna och äter det gårdarna odlar. De kan anställas
-mot lön för att fylla på och tömma fabriker, butiker och gårdar, så att ägaren slipper besöken. Skördarens silo
-töms bara av en spelare eller en åkare på kontrakt (avsnitt 5), så att utvinningen fortsätter att följa besöken,
-också på ett elnät. Ingen struktur kräver arbetare för att gå. En by som inte kan föda och avlöna sina invånare
-tappar dem.
+**The NPCs move in.** When a village has a clinic, food and work, persistent NPC residents move there, and a
+well-kept town attracts NPC merchants. The residents shop in the stores and eat what the farms grow. They can be
+hired for a wage to fill and empty factories, shops and farms, so that the owner is spared the visits. The
+harvester's silo is emptied only by a player or a hauler on contract (section 5), so that extraction keeps following
+the visits, on a power grid too. No structure requires workers to run. A village that cannot feed and pay its
+residents loses them.
 
-**Styret.** En by har en bystämma där varje hushåll har en röst. En stad styrs av det gille som håller chartret,
-med ett råd. Stämman eller rådet bestämmer arrende, tull, vem som får bygga var och angreppsfönstret.
+**Governance.** A village has a village assembly where every household has one vote. A town is governed by the guild
+that holds the charter, with a council. The assembly or the council decides lease, customs, who may build where and
+the attack window.
 
-#### När skötseln uteblir
+#### When upkeep fails
 
-- **Obetalt arrende eller slut på kraft:** strukturen stannar. Innehållet ligger kvar och är låst.
-- **Efter en frist** packas strukturen ned till en container i närmaste depå, med allt innehåll. Ägaren löser
-  ut den mot en avgift och kan ställa upp den igen. Tomten blir ledig.
-- **Ingenting som en spelare äger förstörs av frånvaro** (avsnitt 3.4 och 3.6). Det som går förlorat är platsen.
+- **Unpaid lease or out of power:** the structure stops. The contents stay and are locked.
+- **After a grace period** the structure is packed down into a container at the nearest depot, with all its
+  contents. The owner redeems it for a fee and can set it up again. The plot becomes free.
+- **Nothing a player owns is destroyed by absence** (sections 3.4 and 3.6). What is lost is the place.
 
-**Fri mark.** En fristående struktur på fri mark kan plundras på det som står i silor och utlastning, och
-driften kan stängas av en stund, som för skördare (avsnitt 5). Förråd, verkstadens verktyg och kärnan är
-skyddade medan ägaren är borta. Strukturen kan inte förstöras.
+**Free land.** A freestanding structure on free land can be plundered of what stands in silos and the loading bay,
+and its operation can be shut off for a while, as with harvesters (section 5). Storage, the workshop's tools and the
+core are protected while the owner is away. The structure cannot be destroyed.
 
-**En stad har fyra inkomster**, och de är vad staden är värd:
+**A town has four incomes**, and they are what the town is worth:
 
-- hyra för lokaler och en avgift på det som säljs på stadens marknad,
-- tull på gods som passerar skyddszonen,
-- arrenden för skördare och kraftverk i charterlandet,
-- betalning för stadens tjänster: klinik, neural terminal, verkstad och landningsfält.
+- rent for premises and a fee on what is sold at the town's market,
+- customs on goods that pass the protection zone,
+- leases for harvesters and power plants in the charter land,
+- payment for the town's services: clinic, neural terminal, workshop and landing field.
 
-### 10.4 Erövring i två faser
+### 10.4 Conquest in two phases
 
-Kontrollen över spelarstäder, gruvkolonier och omstridda kontrollnoder erövras genom fysisk logistik, utan
-nattliga offline-raids.
+Control of player towns, mining colonies and contested control nodes is conquered through physical logistics, with
+no nightly offline raids.
 
-- **Fas 1: fysisk blockad & infrastrukturangrepp (när som helst).** Angripare kan sabotera yttre infrastruktur
-  (oskärmade skördare, kraftledningar, relämaster) och kapa inkommande konvojer. Stadens enda fasta kostnad är
-  löner. En stad utan anställda förbrukar inget, och blockaden tömmer den inte. En stad med anställda töms i
-  den takt lönerna löper. Blockaden stoppar påfyllning och inkomst: staden tjänar inget och går in i fönstret
-  med det den har kvar.
-- **Fas 2: schemalagt angreppsfönster (prime time).** Kontrollkärnan och huvudportarna skyddas av ett
-  termiskt-magnetiskt säkerhetslås med en regelbunden kyl- och omkalibreringscykel under ett 3-timmarsfönster
-  valt av stadens ägare. Resultatet av blockaden i fas 1 avgör hur mycket ström, ammunition och sensorstöd
-  försvararna har när striden bryter ut.
+- **Phase 1: physical blockade & infrastructure attack (any time).** Attackers can sabotage outer infrastructure
+  (unshielded harvesters, power lines, relay masts) and hijack incoming convoys. The town's only fixed cost is
+  wages. A town with no employees consumes nothing, and the blockade does not drain it. A town with employees is
+  drained at the rate the wages run. The blockade stops refilling and income: the town earns nothing and enters the
+  window with what it has left.
+- **Phase 2: scheduled attack window (prime time).** The control core and the main gates are protected by a
+  thermal-magnetic security lock with a regular cooling and recalibration cycle during a 3-hour window chosen by the
+  town's owner. The result of the blockade in phase 1 decides how much power, ammunition and sensor support the
+  defenders have when the fighting breaks out.
 
-**Noderna.** En stad har tre till fem noder beroende på storlek, till exempel kraftstation, sluss och
-relämast. Angriparen vinner genom att hålla en majoritet av dem i tio minuter i sträck. Under en belägring är
-den neurala chocken (avsnitt 7.6) tre minuter i stället för tio, för båda sidor.
+**The nodes.** A town has three to five nodes depending on size, for example a power station, a lock and a relay
+mast. The attacker wins by holding a majority of them for ten minutes in a row. During a siege the neural shock
+(section 7.6) is three minutes instead of ten, for both sides.
 
-**Angriparen satsar också något.** En belägring förklaras hos den som utfärdat stadens charter eller
-frihetsbrev, minst tre dygn före fönstret, mot en pant i celler som förverkas om angriparen uteblir eller
-förlorar. Panten är en andel av inkomsten under en årscykel, räknad på den som är störst av staden och angriparen. Vinner försvararen får staden panten, och
-ingen kan förklara en ny belägring på två veckor. En blockad utan
-förklaring är vanligt rån med vanliga följder.
+**The attacker stakes something too.** A siege is declared with the one who issued the town's charter or letter of
+freedom, at least three days before the window, against a bond in cells that is forfeited if the attacker fails to
+show up or loses. The bond is a share of the income over one year cycle, counted on whichever is greater, the town
+or the attacker. If the defender wins, the town gets the bond, and no one can declare a new siege for two weeks. A
+blockade without a declaration is ordinary robbery with ordinary consequences.
 
-**Efter erövringen** byter kontrollkärnan, charter och skyddszon ägare. Invånarnas privata lokaler och lager är
-fortfarande deras egna. Den nya ägaren får en stad med hyresgäster att vinna över, inte en tom mur.
+**After the conquest** the control core, charter and protection zone change owners. The residents' private premises
+and storage are still their own. The new owner gets a town with tenants to win over, not an empty wall.
 
-### 10.5 Rörliga gränsnoder
+### 10.5 Moving border nodes
 
-Runt megastaden och längs huvudlederna finns 6–8 strategiska kontrollnoder (tullportar, maglev-växlar,
-pumpstationer och kustfyrar) vars kontroll kan skifta mellan de fyra fraktionerna genom spelardrivna kontrakt
-och stridsfönster. Det ändrar direkt tullsatser, patruller och tillgång till smuggelrutter.
+Around the megacity and along the main routes there are 6-8 strategic control nodes (customs gates, maglev switches,
+pumping stations and coastal lighthouses) whose control can shift between the four factions through player-driven
+contracts and combat windows. This directly changes customs rates, patrols and access to smuggling routes.
 
-### 10.6 Gillet
+### 10.6 The guild
 
-Ett gille är ett registrerat bolag. Det registreras hos en av de fyra fraktionerna mot en avgift och är sedan
-en part på samma sätt som en person: det har egen kassa, tecknar kontrakt, håller charter eller frihetsbrev,
-äger det gemensamma i sin stad och har ett eget rykte. Att registrera ett gille hos en fraktion är inte att gå
-med i den. Allt ett gille gör går genom samma kontrakt som resten av spelet.
+A guild is a registered company. It registers with one of the four factions for a fee and is then a party in the
+same way as a person: it has its own treasury, signs contracts, holds a charter or letter of freedom, owns what is
+held in common in its town and has a reputation of its own. Registering a guild with a faction is not joining it.
+Everything a guild does goes through the same contracts as the rest of the game.
 
-- **Storlek.** Minst tre medlemmar och inget tak. Registreringsavgiften betalas löpande och är lika per
-  medlem. Avgiften bromsar inte storleken; det gör taket för vad ett gille håller.
-- **Ett charter per gille.** Ett gille håller högst en stad med charter eller frihetsbrev. Flera gillen kan
-  hålla var sin stad och binda sig med kontrakt, men varje stad har då egen kassa, egen bok och egen ledning.
-- **Ett gille åt gången, fria kontrakt.** En karaktär är medlem i ett gille men kan ta kontrakt åt vem som helst.
-- **Befogenheter, inga grader.** Gillet delar ut namngivna befogenheter: kassan, teckna kontrakt, bygga, anta
-  och utesluta medlemmar, förklara belägring eller fejd, sätta angreppsfönstret. Gillet väljer själv om det
-  styrs av en ledare, ett råd eller omröstning. En befogenhet som ingen har använt på en årstid går till
-  medlemmarnas omröstning.
-- **Gillets bok.** Varje uttag, kontrakt och beslut står i boken med namn och tid, och alla medlemmar kan läsa
-  den.
-- **Den som lämnar behåller sitt.** Medlemmens egna strukturer, lokaler och lager är hens, i gillet och efter
-  det. Det gemensamma stannar hos gillet.
+- **Size.** At least three members and no cap. The registration fee is paid continuously and is the same per
+  member. The fee does not slow growth in size; the cap on what a guild holds does.
+- **One charter per guild.** A guild holds at most one town with a charter or letter of freedom. Several guilds can
+  each hold a town and bind themselves with contracts, but each town then has its own treasury, its own book and its
+  own leadership.
+- **One guild at a time, free contracts.** A character is a member of one guild but can take contracts for anyone.
+- **Powers, no ranks.** The guild hands out named powers: the treasury, signing contracts, building, admitting and
+  expelling members, declaring siege or feud, setting the attack window. The guild chooses for itself whether it is
+  run by a leader, a council or a vote. A power that no one has used for a season goes to a vote of the members.
+- **The guild's book.** Every withdrawal, contract and decision is in the book with a name and a time, and all members can read
+  it.
+- **Whoever leaves keeps what is theirs.** A member's own structures, premises and storage are theirs, in the guild
+  and after it. What is held in common stays with the guild.
 
-**Svek går, men syns och dröjer.** Den som har befogenheten kan ta ur kassan. Stora uttag dröjer ett dygn och
-kan stoppas av en annan behörig. Stort räknas som summan under ett rullande dygn, och att utesluta en behörig
-dröjer lika länge. Den som har tömt en kassa bär det i sitt rykte för alltid, och gillets bok
-visar det för var och en som frågar.
+**Betrayal is possible, but it shows and it is delayed.** Whoever has the power can take from the treasury. Large
+withdrawals are delayed a day and can be stopped by another authorized member. Large is counted as the sum over a
+rolling day, and expelling an authorized member is delayed just as long. Whoever has emptied a treasury carries it
+in their reputation forever, and the guild's book shows it to anyone who asks.
 
-**Mellan gillen gäller kontrakt med pant.** Det finns ingen särskild alliansmekanik. Två gillen tecknar ett
-kontrakt med villkor och pant: gemensamt försvar, fri passage, delad tull. Den som bryter förlorar panten och
-rykte.
+**Between guilds, contracts with bonds apply.** There is no special alliance mechanic. Two guilds sign a contract
+with terms and a bond: common defense, free passage, shared customs. Whoever breaks it loses the bond and
+reputation.
 
-**Fejd.** Ett gille kan förklara fejd mot ett annat hos den fraktion som registrerat det, mot en pant. Panten
-växer med målets storlek och förverkas om det förklarande gillet upplöses under fejden. Under
-fejden ingriper inga patruller mellan de två i korridor och charterland, och striden kostar inget rykte. I stad
-gäller friden ändå. En fejd har en längd och ett slut, och förlustregeln (avsnitt 3.4) gäller som alltid: det
-som bärs och fraktas kan tas, det som är byggt tas bara genom belägring (avsnitt 10.4).
+**Feud.** A guild can declare a feud against another with the faction that registered it, against a bond. The bond
+grows with the target's size and is forfeited if the declaring guild is dissolved during the feud. During the
+feud no patrols intervene between the two in the corridor and charter land, and fighting costs no reputation. In a
+town the peace holds all the same. A feud has a length and an end, and the loss rule (section 3.4) applies as
+always: what is carried and hauled can be taken, what is built is taken only through siege (section 10.4).
 
-**Rykte.** Gillet har ett eget rykte hos fraktionerna, byggt av de avtal det har hållit och brutit. Det en
-medlem gör under gillets märke räknas på både hen och gillet. Det hen gör utan märket räknas bara på hen själv.
-Märket är en del av signaturens identitet (avsnitt 3.1) och går att dölja, med de följder det har att bli
-avslöjad. Det gäller från första dagen för en ny medlem, och alla medlemmar läser hela boken: ett stort gille
-har inga hemligheter.
+**Reputation.** The guild has a reputation of its own with the factions, built from the agreements it has kept and
+broken. What a member does under the guild's badge counts for both them and the guild. What they do without the
+badge counts only for themselves. The badge is part of the signature's identity (section 3.1) and can be hidden,
+with the consequences of being exposed. It applies from the first day for a new member, and all members read the
+whole book: a large guild has no secrets.
 
-## 11. De fyra maktfaktorerna
+## 11. The four powers
 
-Maktbalansen i klustret vilar på ömsesidigt beroende och fysisk infrastruktur. Ingen fraktion kan ensam överleva
-utan de andra, och alla agerar aktivt i världen med egna expeditioner, patruller och kontrakt.
+The balance of power in the cluster rests on mutual dependence and physical infrastructure. No faction can survive
+alone without the others, and all of them act actively in the world with their own expeditions, patrols and
+contracts.
 
-**Ingen går med i en fraktion.** Spelaren har ett rykte hos var och en av de fyra, hos småfraktionerna och hos
-enskilda NPC:er, byggt av hållna och brutna avtal. Länge går det att arbeta åt flera. Till slut gör det inte
-det, och det ögonblicket ska märkas.
+**No one joins a faction.** The player has a reputation with each of the four, with the minor factions and with
+individual NPCs, built from agreements kept and broken. For a long time it is possible to work for several. In the
+end it is not, and that moment is meant to be felt.
 
-### 11.1 Meridian-konsortiet (Förvaltarna)
+### 11.1 The Meridian Consortium (the Stewards)
 
-När finansieringen från kärnvärldarna ströps slog sig de kvarvarande kolonialbolagen samman till ett enda
-förvaltningsmonopol. Meridian kontrollerar fusionsreaktorerna, rymdhamnarna, bankväsendet och megastädernas
-övre administrativa distrikt.
+When funding from the core worlds was choked off, the remaining colonial companies merged into a single
+administrative monopoly. Meridian controls the fusion reactors, the spaceports, the banking system and the upper
+administrative districts of the megacities.
 
-- **Maktmedel:** Sigillerar klustrets energibaserade valuta, utfärdar lagfarter och stadscharters, och bemannar
-  tullmurarna och patrullbåtarna med välutrustade säkerhetsstyrkor.
-- **Vad de erbjuder:** Bank som inte kan rånas, försäkring på last i korridorer, ersättning när du blir
-  överfallen där, licensierad wetware som aldrig felar, charter som ger NPC-leveranser till porten.
-- **Kultur & estetik:** Kylig, effektiv byråkrati. Mörka, skräddarsydda tjänsteuniformer, arkitektur i slät
-  betong och glas, och en orubblig tro på att endast deras kontroll hindrar mänskligheten från att glida ner i
-  kaos. De har delvis rätt: utan sigillet och korridorerna fungerar inte handeln.
-- **Inre spricka:** Gamla direktörsfamiljer och rivaliserande affärsdivisioner bedriver ett tyst ekonomiskt
-  krig mot varandra och lejer ofta spelare för industrispionage mot sina egna kollegor.
-- **Spelstil:** Lagligt, storskaligt, försäkrat. Trygghet, betald med avgifter och insyn.
+- **Means of power:** Seals the cluster's energy-based currency, issues land titles and town charters, and staffs
+  the customs walls and the patrol boats with well-equipped security forces.
+- **What they offer:** A bank that cannot be robbed, insurance on cargo in the corridors, compensation when you are
+  attacked there, licensed wetware that never fails, charters that give NPC deliveries to the gate.
+- **Culture & aesthetics:** Cold, efficient bureaucracy. Dark, tailored service uniforms, architecture in smooth
+  concrete and glass, and an unshakable belief that only their control keeps humanity from sliding into chaos. They
+  are partly right: without the seal and the corridors, trade does not work.
+- **Inner fracture:** Old director families and rival business divisions wage a quiet economic war against each
+  other and often hire players for industrial espionage against their own colleagues.
+- **Play style:** Lawful, large-scale, insured. Security, paid for with fees and oversight.
 
-### 11.2 Järnfacket (Förenade industri- & hamnarbetarsyndikatet)
+### 11.2 The Iron Union (the United Syndicate of Industrial & Dock Workers)
 
-Det som en gång var en fackförening för hamnarbetare, smältverksoperatörer och tunga fordonsförare har vuxit
-till megastädernas verkliga ryggrad. Järnfacket kontrollerar gjuterierna, varven, maglev-tågen och de undre
-industridistrikten.
+What was once a trade union for dock workers, smelter operators and heavy vehicle drivers has grown into the true
+backbone of the megacities. The Iron Union controls the foundries, the shipyards, the maglev trains and the lower
+industrial districts.
 
-- **Maktmedel:** Kan lamslå en hel megastad på en timme genom att stänga av godskranarna och smältugnarna.
-  Deras verkstäder bygger klustrets mest slitstarka storfordon, skördare, exoskelett och tunga vapen.
-- **Kultur & estetik:** Jordnära, kollektiv pragmatism. Sotsvärtade skyddskläder, tunga svetsade exoriggar,
-  mekaniska verkstäder och en stark hederskodex där svek mot ett ingånget avtal aldrig glöms. Hos Järnfacket
-  väger ett brutet avtal tyngre och längre än hos någon annan.
-- **Inre spricka:** Slits mellan pragmatiska förhandlare som vill behålla freden med Meridian för att säkra
-  lönerna, och en militant falang som vill nationalisera kraftverken och kasta ut bolagsdirektörerna med våld.
-- **Spelstil:** Tungt och kollektivt. Bygga, bärga, frakta bulk, hålla avtal.
+- **Means of power:** Can paralyze a whole megacity in an hour by shutting down the cargo cranes and the smelting
+  furnaces. Their workshops build the cluster's most durable heavy vehicles, harvesters, exoskeletons and heavy
+  weapons.
+- **Culture & aesthetics:** Down-to-earth, collective pragmatism. Soot-blackened protective clothing, heavy welded
+  exo-rigs, mechanical workshops and a strong code of honor where betrayal of an agreement is never forgotten. With
+  the Iron Union a broken agreement weighs heavier and longer than with anyone else.
+- **Inner fracture:** Torn between pragmatic negotiators who want to keep the peace with Meridian to secure wages,
+  and a militant wing that wants to nationalize the power plants and throw out the company directors by force.
+- **Play style:** Heavy and collective. Build, salvage, haul bulk, keep agreements.
 
-### 11.3 Utmarksförbundet (Fribyggarna)
+### 11.3 The Outland League (the Free Builders)
 
-Tusentals människor har vänt megastädernas trängsel, skatter och övervakning ryggen för att bygga ett friare
-liv i planeternas dimhöljda fjordar, djupa barrskogar och vindpinade högslätter. Utmarksförbundet är en lös
-federation av prospektörer, skördarägare, biologer, jägare och oberoende spelarstäder.
+Thousands of people have turned their backs on the crowding, taxes and surveillance of the megacities to build a
+freer life in the planets' misty fjords, deep conifer forests and wind-battered high plains. The Outland League is a
+loose federation of prospectors, harvester owners, biologists, hunters and independent player towns.
 
-- **Maktmedel:** Sitter på de orörda malmådrorna och den unika biokemiska floran utanför murarna, och driver
-  prospekterings- och utvinningsnätverk genom vildmarken.
-- **Kultur & estetik:** Praktisk expeditionsteknik blandad med lokal hantverkstradition: timmer- och
-  kompositarkitektur, modifierade skogstraktorer och djup respekt för naturens rytm och årstider.
-- **Inre spricka:** För att skydda sin självständighet måste de bryta mineraler och sälja råvaror till
-  städerna, vilket lockar dit just de bolag och gruvsyndikat de försöker hålla borta. Detsamma gäller
-  spelarna: en fribyggarstad som säljer mycket malm drar till sig Meridians säkerhetsexpeditioner.
-- **Spelstil:** Prospektera, jaga, bosätta sig, klara sig själv.
+- **Means of power:** Sits on the untouched ore veins and the unique biochemical flora outside the walls, and runs
+  prospecting and extraction networks through the wilderness.
+- **Culture & aesthetics:** Practical expedition technology mixed with local crafting tradition: timber and
+  composite architecture, modified forest tractors and deep respect for nature's rhythm and the seasons.
+- **Inner fracture:** To protect their independence they must mine minerals and sell raw materials to the towns,
+  which draws in just the companies and mining syndicates they try to keep away. The same goes for the players: a
+  free-builder town that sells a lot of ore draws Meridian's security expeditions.
+- **Play style:** Prospect, hunt, settle, fend for yourself.
 
-### 11.4 Sundgillet (Fraktkaptener & informationsmäklare)
+### 11.4 The Strait Guild (Freight Captains & Information Brokers)
 
-Ett decentraliserat nätverk av oberoende VTOL-piloter, skärgårdssmugglare, kryptografer och
-svartabörshandlare. Där andra bygger murar bygger Sundgillet vägar runt dem.
+A decentralized network of independent VTOL pilots, archipelago smugglers, cryptographers and black-market
+traders. Where others build walls, the Strait Guild builds roads around them.
 
-- **Maktmedel:** Äger de snabbaste atmosfäriska farkosterna, hemliga omlastningsplatser i skärgårdarna och de
-  underjordiska laboratorier som knäcker och piratkopierar Meridians låsta neurala mjukvaruchip.
-- **Kultur & estetik:** Diskret professionalism utan flaggor eller uniformer. De möts i rökiga hamnkrogar och
-  krypterade datanät, där rykte och diskretion är hårdvaluta.
-- **Inre spricka:** Eftersom gillet saknar central ledning kan två medlemmar ta uppdrag mot varandra samma
-  kväll. Den ena eskorterar en smuggelbåt genom dimman medan den andra säljer rutten till Meridians tullpatrull.
-- **Spelstil:** Snabbt, tyst, information. Deras hamnar är öppna för den som är fredlös på annat håll.
+- **Means of power:** Owns the fastest atmospheric craft, secret transshipment sites in the archipelagos and the
+  underground laboratories that crack and pirate Meridian's locked neural software chips.
+- **Culture & aesthetics:** Discreet professionalism without flags or uniforms. They meet in smoky harbor taverns and
+  encrypted data networks, where reputation and discretion are hard currency.
+- **Inner fracture:** Because the guild has no central leadership, two members can take missions against each other
+  on the same evening. One escorts a smuggling boat through the fog while the other sells the route to Meridian's
+  customs patrol.
+- **Play style:** Fast, quiet, information. Their harbors are open to anyone who is an outlaw elsewhere.
 
-## 12. Småfraktioner i vildmarken
+## 12. Minor factions in the wilderness
 
-Utanför megastaden och de tre navstäderna är vildmarken befolkad, och inte bara av människor som liknar
-stadens. Småfraktionerna är det som gör varje dal, fjord och bergspass till sin egen plats: somliga är
-nybyggare att handla med, andra är bland det farligaste spelet har, och några är varken människor eller
-organisationer.
+Outside the megacity and the three hub towns the wilderness is populated, and not only by people who resemble the
+city's. The minor factions are what makes every valley, fjord and mountain pass a place of its own: some are
+settlers to trade with, others are among the most dangerous things the game has, and some are neither people nor
+organizations.
 
-### 12.1 Samma regler, olika natur
+### 12.1 The same rules, different natures
 
-Alla småfraktioner lyder under grundreglerna i avsnitt 3. Ingen spawnas ur en mall, ingen skapar något ur tomma
-intet, och alla har persistenta medlemmar med minne. Det som skiljer dem från de fyra stora, och från varandra,
-är att **deras bokföring inte behöver vara i kWh**. Ett lotsgille räknar celler och bränsle. Ett maskinverk
-räknar metall och energi. Ett bo räknar biomassa. Regeln är densamma: det de är gjorda av har de tagit
-någonstans, och tar det slut krymper de.
+All minor factions obey the basic rules in section 3. None is spawned from a template, none creates anything out of
+thin air, and all have persistent members with memory. What sets them apart from the four great ones, and from each
+other, is that **their bookkeeping need not be in kWh**. A pilots' guild counts cells and fuel. A machine works
+counts metal and energy. A nest counts biomass. The rule is the same: what they are made of they have taken
+somewhere, and if it runs out they shrink.
 
-Varje småfraktion beskrivs av sju saker:
+Each minor faction is described by seven things:
 
-1. **Hemmabas & resursbas.** Var de finns och vad de har: en pråm, ett läger, en bunker, ett bo, en fabrik.
-2. **Livsnerv.** Vad de lever på och förbrukar. Det är också deras svaghet.
-3. **Drivkraft.** Vad de vill: sälja, vara i fred, ta betalt, växa, skydda något, jaga.
-4. **Hållning.** Hur de möter en främling (se 12.2).
-5. **Sinnen och signatur.** Vad de uppfattar och hur väl de själva syns. Det avgör hur man tar sig förbi dem.
-6. **Hjärta.** Den plats eller sak som håller ihop dem: ett råd, en ledare, en kärna, en drottning. Den som når
-   hjärtat kan avsluta, ta över eller förändra fraktionen. Hjärtat nås bara i ett fönster (se 12.5).
-7. **Byte och relationer.** Vad de ger den som handlar med dem eller besegrar dem, och hur deras minnen blir
-   till kontrakt, hämnd, allianser eller jakt.
+1. **Home base & resource base.** Where they are and what they have: a barge, a camp, a bunker, a nest, a factory.
+2. **Lifeline.** What they live on and consume. It is also their weakness.
+3. **Drive.** What they want: to sell, to be left in peace, to charge a toll, to grow, to protect something, to hunt.
+4. **Stance.** How they meet a stranger (see 12.2).
+5. **Senses and signature.** What they perceive and how well they themselves are seen. It decides how you get past
+   them.
+6. **Heart.** The place or thing that holds them together: a council, a leader, a core, a queen. Whoever reaches the
+   heart can end, take over or change the faction. The heart can be reached only in a window (see 12.5).
+7. **Spoils and relations.** What they give whoever trades with them or defeats them, and how their memories turn
+   into contracts, revenge, alliances or hunts.
 
-### 12.2 Hållning
+### 12.2 Stance
 
-Varje småfraktion har en hållning mot varje spelare, gille och fraktion, och den rör sig med det som händer.
+Every minor faction has a stance toward every player, guild and faction, and it moves with what happens.
 
-| Hållning | Vad den innebär |
+| Stance | What it means |
 |---|---|
-| **Öppen** | Handlar, hyr ut mark, ger kontrakt. |
-| **Avvaktande** | Tål dig på avstånd. Handlar genom mellanhänder. |
-| **Tullkrävande** | Släpper igenom dig mot betalning eller tjänst. Vägran är ett angrepp. |
-| **Revirhävdande** | Varnar först, angriper sedan allt som stannar kvar. |
-| **Jagande** | Söker upp dig. Lasten, fordonet eller du själv är målet. |
+| **Open** | Trades, leases out land, gives contracts. |
+| **Wary** | Tolerates you at a distance. Trades through middlemen. |
+| **Toll-demanding** | Lets you through for payment or service. Refusal is an attack. |
+| **Territorial** | Warns first, then attacks anything that stays. |
+| **Hunting** | Seeks you out. The cargo, the vehicle or you yourself is the target. |
 
-**Hållningen är okänd tills någon har mött dem.** Första kontakten med en ny småfraktion är en upptäckt, och
-kunskapen om vad de är och vad de tål sprids som rykten med källa (avsnitt 9.4) eller säljs som datakärna. Den
-som vet att De Tysta släpper förbi en släckt crawler men inte en med radion på har något värt pengar.
+**The stance is unknown until someone has met them.** First contact with a new minor faction is a discovery, and the
+knowledge of what they are and what they tolerate spreads as reputations with a source (section 9.4) or is sold as
+a data core. Whoever knows that the Silent Ones let a doused crawler pass but not one with its radio on has
+something worth money.
 
-**Kontraktet är sättet att påverka en småfraktion.** Småfraktioner lägger och tar kontrakt som alla andra
-aktörer (avsnitt 9): tull, leverans, skydd, vapenvila. Hållningen ändras av vad du har levererat, brutit och
-gjort mot dem, och den syns.
+**The contract is the way to influence a minor faction.** Minor factions place and take contracts like all other
+actors (section 9): toll, delivery, protection, truce. The stance changes with what you have delivered, broken and
+done to them, and it shows.
 
-### 12.3 Tryck: farorna växer ur världen
+### 12.3 Pressure: dangers grow out of the world
 
-En fientlig småfraktion blir starkare av det den faktiskt får tag på. Ett rånarband som tar tio konvojer har
-tio konvojers last, fordon och vapen. Ett maskinverk som hittar en rik ådra bygger fler drönare. Ett bo med
-gott om föda delar sig. Hoten i vildmarken är alltså **en följd av ekonomin, inte en svårighetsgrad**: där
-spelarna fraktar mycket och vaktar lite växer det som lever på frakt.
+A hostile minor faction grows stronger from what it actually gets hold of. A robber band that takes ten convoys has
+ten convoys' cargo, vehicles and weapons. A machine works that finds a rich vein builds more drones. A nest with
+plenty of food divides. The threats in the wilderness are therefore **a result of the economy, not a difficulty
+setting**: where players haul a lot and guard little, what lives on freight grows.
 
-Trycket har tre följder:
+The pressure has three consequences:
 
-- **De tar plats.** En fraktion som vuxit sig stark kan ta en pumpstation, en kustfyr, ett bergspass eller en
-  kontrollnod (avsnitt 10.5). Det är därifrån kontrakten om reparation och försvar av fjärrinfrastruktur
-  kommer.
-- **De stora reagerar.** Meridian utlyser skottpengar, Järnfacket betalar eskort, Utmarksförbundet ber om
-  hjälp, och Sundgillet säljer i tysthet vapen till den som betalar. En division inom Meridian kan mata ett
-  hot för att skada en rival.
-- **De går att svälta.** Den som skär av livsnerven (bränslet, malmen, bytesdjuren) får fraktionen att krympa,
-  flytta eller förhandla utan ett enda skott.
+- **They take space.** A faction that has grown strong can take a pumping station, a coastal lighthouse, a mountain
+  pass or a control node (section 10.5). That is where the contracts for repair and defense of remote
+  infrastructure come from.
+- **The great ones react.** Meridian posts bounties, the Iron Union pays for escorts, the Outland League asks for
+  help, and the Strait Guild quietly sells weapons to whoever pays. A division within Meridian can feed a threat in
+  order to harm a rival.
+- **They can be starved.** Whoever cuts the lifeline (fuel, ore, prey animals) makes the faction shrink, move or
+  negotiate without a single shot.
 
-### 12.4 Sex slag av småfraktioner
+### 12.4 Six kinds of minor factions
 
-Exemplen nedan är sådant en värld kan innehålla. Varje värld genererar sin egen uppsättning, så två planeter i
-klustret har inte samma grannar.
+The examples below are the sort of thing a world can contain. Each world generates its own set, so two planets in
+the cluster do not have the same neighbors.
 
-#### Nybyggare och yrkeslag
+#### Settlers and trade crews
 
-Vanligt folk som försörjer sig på en plats. De är markägare som arrenderar ut mark för skördare, och de säljer
-det bara de kan. Hållningen är för det mesta öppen eller avvaktande.
+Ordinary people who make a living in one place. They are landowners who lease out land for harvesters, and they sell
+only what they can. The stance is mostly open or wary.
 
-**Skärgårdsfärjorna & Lotsgillet (kustskärgård & fjordar)**
+**The Archipelago Ferries & the Pilots' Guild (coastal archipelago & fjords)**
 
-- *Maktmedel & ekonomi:* Driver lokala pråmar, fyrar och kustdepåer på begränsade kWh- och bränslebudgetar.
-  Säljer sjökort, iskartor och säker passage genom skärgården och tar betalt för att bärga eller eskortera
-  havererade båtar.
-- *Inre spricka & relationer:* Klämda mellan Meridians tullkrav och Sundgillets smugglare. Vissa lotsar
-  smugglar i hemlighet medan andra rapporterar smuggelrutter till tullen för att behålla sitt hamntillstånd.
+- *Means of power & economy:* Run local barges, lighthouses and coastal depots on limited kWh and fuel budgets.
+  Sell sea charts, ice charts and safe passage through the archipelago, and charge to salvage or escort wrecked
+  boats.
+- *Inner fracture & relations:* Squeezed between Meridian's customs demands and the Strait Guild's smugglers. Some
+  pilots smuggle in secret while others report smuggling routes to customs to keep their harbor permit.
 
-**Kåda- & Skogsbrukslaget (tempererad urskog)**
+**The Resin & Forestry Crew (temperate old-growth forest)**
 
-- *Maktmedel & ekonomi:* Kontrollerar timmerkojor, sågar och biokemiska destillerier som producerar virke,
-  medicinska svampkulturer och lågvärdiga bränsleföreningar. Finansierar sin drift genom sålda råvaror och
-  lokala kontrakt.
-- *Inre spricka & relationer:* Spelar ut Utmarksförbundets fribyggare mot Järnfackets behov av byggvirke och
-  bränsle, men riskerar konflikt med rovdjur och skördarägare som stör ekosystemet.
+- *Means of power & economy:* Controls timber cabins, sawmills and biochemical distilleries that produce lumber,
+  medicinal fungus cultures and low-value fuel compounds. Funds its operation through raw materials sold and local
+  contracts.
+- *Inner fracture & relations:* Plays the Outland League's free builders against the Iron Union's need for
+  building timber and fuel, but risks conflict with predators and harvester owners who disturb the ecosystem.
 
-**Kratersamlare & Bärgarbanden (vindpinade högslätter)**
+**Crater Gatherers & the Salvage Bands (wind-battered high plains)**
 
-- *Maktmedel & ekonomi:* Små, rörliga bärgar- och prospekteringsgrupper med modifierade crawlers och
-  svetsutrustning som jagar nedslagna vrak, sällsynta jordartsmetaller och övergivna sonder. Lever på
-  försäljning av bärgade moduler och skrot.
-- *Inre spricka & relationer:* Hög intern rivalitet och bristande lojalitet. En grupp kan sälja koordinater
-  eller bärgad last till högstbjudande (Järnfacket, Sundgillet eller spelare), men riskerar bakhåll från både
-  konkurrerande bärgare och strövare.
+- *Means of power & economy:* Small, mobile salvage and prospecting groups with modified crawlers and welding
+  equipment who hunt downed wrecks, rare earth metals and abandoned probes. Live on the sale of salvaged modules
+  and scrap.
+- *Inner fracture & relations:* High internal rivalry and weak loyalty. A group may sell coordinates or salvaged
+  cargo to the highest bidder (the Iron Union, the Strait Guild or players), but risks ambush from both competing
+  salvagers and roamers.
 
-**Glaciär- & Geotermiska Kolvaktarna (tektoniska bergskedjor)**
+**The Glacier & Geothermal Coal Keepers (tectonic mountain ranges)**
 
-- *Maktmedel & ekonomi:* Bevakar geotermiska pumpstationer, bergspass och högrena isotopådror med tunga
-  exoriggar och stationära försvarsposter. Finansieras genom avgifter för passage och kraftstöd samt leveranser
-  av tunga legeringsmetaller och isotoper.
-- *Inre spricka & relationer:* Vaktar sin självständighet i bergen men är beroende av kWh-celler, reservdelar
-  och medicinska förnödenheter utifrån, vilket gör dem mottagliga för både handelsavtal och utpressning eller
-  blockad.
+- *Means of power & economy:* Watch geothermal pumping stations, mountain passes and high-purity isotope veins with
+  heavy exo-rigs and stationary defense posts. Funded by fees for passage and power support and by deliveries of
+  heavy alloy metals and isotopes.
+- *Inner fracture & relations:* Guard their independence in the mountains but depend on kWh cells, spare parts
+  and medical supplies from outside, which makes them open to both trade agreements and extortion or blockade.
 
-#### Laglösa och avfällingar
+#### Outlaws and renegades
 
-Människor som lever på andras frakt. De har kassa, fordon och ledare, och de går att förhandla med, muta,
-splittra eller krossa.
+People who live on others' freight. They have a treasury, vehicles and leaders, and they can be negotiated with,
+bribed, split or crushed.
 
-**Fredlösa lag.** Rånarband av utslagna åkare, konkursade bärgare och spelare som valt den vägen.
+**Outlaw Crews.** Robber bands of downed haulers, bankrupt salvagers and players who chose that path.
 
-- *Livsnerv:* stulen last och bränsle, och en köpare som inte frågar.
-- *Farliga för att:* de känner lederna lika bra som åkarna och har ofta en källa i hamnen.
-- *Går att:* betala av, infiltrera, värva. Ett band som tappar sin ledare faller isär i mindre.
-- *Svåra att utrota:* ju färre de är, desto svårare är de att hitta. Sundgillets hamnar gömmer dem, och jakten
-  kräver spårning. Det finns alltid någon kvar att jaga.
-- *Ger:* skottpengar, stulet gods att återbörda eller behålla, kontakter på svarta börsen.
+- *Lifeline:* stolen cargo and fuel, and a buyer who does not ask.
+- *Dangerous because:* they know the routes as well as the haulers do and often have a source in the harbor.
+- *Can be:* paid off, infiltrated, recruited. A band that loses its leader falls apart into smaller ones.
+- *Hard to wipe out:* the fewer they are, the harder they are to find. The Strait Guild's harbors hide them, and the
+  hunt requires tracking. There is always someone left to hunt.
+- *Gives:* bounties, stolen goods to return or keep, contacts on the black market.
 
-**Kordonkompaniet.** En av Meridians säkerhetsstyrkor som blev utan lön när en division gick omkull och som
-behöll sin post, sina vapen och sin disciplin. De håller ett bergspass eller en bro och kallar det tull.
+**The Cordon Company.** One of Meridian's security forces that went without pay when a division collapsed and that
+kept its post, its weapons and its discipline. They hold a mountain pass or a bridge and call it a toll.
 
-- *Livsnerv:* ammunition, reservdelar och celler. De kan inte tillverka något av det själva.
-- *Farliga för att:* de är världens bäst utrustade och bäst drillade motståndare utanför de fyra stora, med
-  sensorer och eldledning av Meridians klass.
-- *Hållning:* tullkrävande, och korrekt. Den som betalar passerar.
-- *Går att:* köpa som legotrupp, återföra till Meridian mot amnesti, eller svälta ut. Meridian vill ha tillbaka
-  utrustningen och helst inte att någon får veta hur de förlorade den.
-- *Ger:* militär utrustning, eldledningschip, en passage som inte står under tullen.
+- *Lifeline:* ammunition, spare parts and cells. They cannot make any of it themselves.
+- *Dangerous because:* they are the best-equipped and best-drilled opponents in the world outside the four great
+  ones, with sensors and fire direction of Meridian's class.
+- *Stance:* toll-demanding, and correct. Whoever pays passes.
+- *Can be:* bought as a mercenary troop, returned to Meridian for amnesty, or starved out. Meridian wants its
+  equipment back and would rather no one learned how it lost it.
+- *Gives:* military equipment, fire direction chips, a passage that is not under customs.
 
-#### De förändrade
+#### The changed
 
-Människor som gjort något med sig själva som inte går att göra ogjort. De går inte att köpa och knappt att tala
-med, men de följer regler som går att lära sig.
+People who have done something to themselves that cannot be undone. They cannot be bought and can hardly be spoken
+to, but they follow rules that can be learned.
 
-**De Tysta.** En rörelse som slitit ut sina neurala gränssnitt och förkastar allt som sänder. De lever utan
-radio, utan reaktorer och nästan utan värmesignatur, djupt i urskogen eller bland skären.
+**The Silent Ones.** A movement that has worn out its neural interfaces and rejects everything that transmits. They
+live without radio, without reactors and almost without a heat signature, deep in the old-growth forest or among
+the skerries.
 
-- *Sinnen och signatur:* de syns inte på sensorer. De hittar andra genom signaturen: motorljud, radio, ljus.
-- *Hållning:* revirhävdande mot allt som låter. En släckt crawler som rullar på tomgång kan passera. En
-  skördare i drift är en krigsförklaring.
-- *Farliga för att:* de slår till på nära håll mot ett mål som aldrig såg dem komma, och de förstör elektronik
-  hellre än att stjäla den.
-- *Går att:* nå genom att komma till fots och tyst. De byter kunskap om vildmarken, stigar och djurens
-  rörelser mot sådant som inte sänder.
-- *Ger:* de bästa kartorna över terräng ingen annan går i, och ett sätt att röra sig osedd.
+- *Senses and signature:* they do not show on sensors. They find others by signature: engine noise, radio, light.
+- *Stance:* territorial toward anything that makes noise. A doused crawler idling along can pass. A harvester in
+  operation is a declaration of war.
+- *Dangerous because:* they strike at close range at a target that never saw them coming, and they destroy
+  electronics rather than steal them.
+- *Can be:* reached by coming on foot and quietly. They trade knowledge of the wilderness, paths and the movements
+  of animals for things that do not transmit.
+- *Gives:* the best maps of terrain no one else walks, and a way to move unseen.
 
-**De Överskrivna.** Bärare av piratkopierade chip som gått fel. Den knäckta mjukvaran har börjat tala med sig
-själv mellan bärarna, och de rör sig som en enda kropp med ett enda mål, som ingen utomstående har lyckats
-förstå.
+**The Overwritten.** Bearers of pirated chips that went wrong. The cracked software has begun to talk to itself
+between the bearers, and they move as a single body with a single goal that no outsider has managed to understand.
 
-- *Livsnerv:* celler till chippen och nya bärare. De tar utslagna och opererar dem.
-- *Farliga för att:* de samordnar sig utan radio, forcerar lås snabbare än någon människa och bryr sig inte om
-  förluster. Den som slås ut nära dem har kortare tid än tre minuter.
-- *Hjärta:* den första kopian, i ett laboratorium som Sundgillet helst inte talar om.
-- *Går att:* rädda. En överskriven som förs till en klinik och får chippet kalibrerat är en människa igen, med
-  minnen av vad hen sett. Klinikerna betalar för det och Meridian betalar för att det inte ska komma ut vems
-  kod det var.
-- *Ger:* chipfragment med förmågor som inte finns att köpa, och som ingen vet om de är säkra.
+- *Lifeline:* cells for the chips and new bearers. They take the downed and operate on them.
+- *Dangerous because:* they coordinate without radio, breach locks faster than any human and do not care about
+  losses. Whoever is knocked out near them has less than three minutes.
+- *Heart:* the first copy, in a laboratory that the Strait Guild would rather not talk about.
+- *Can be:* saved. An Overwritten taken to a clinic and given a calibrated chip is a person again, with memories of
+  what they saw. The clinics pay for it and Meridian pays to keep it from coming out whose code it was.
+- *Gives:* chip fragments with abilities that cannot be bought, and that no one knows whether they are safe.
 
-#### Maskinerna
+#### The machines
 
-Det förkoloniala arvet som fortfarande är igång. Maskinerna har inget rykte att förlora och ingen kassa att
-förhandla om, men de har en logik, och den som läser den kan använda den.
+The pre-colonial legacy that is still running. The machines have no reputation to lose and no treasury to negotiate
+over, but they have a logic, and whoever reads it can use it.
 
-**Verket.** En självgående förkolonial anläggning som aldrig fick order om att sluta. Den bryter malm, smälter
-den och bygger vaktdrönare, bärare och fler delar av sig själv.
+**The Works.** A self-running pre-colonial facility that never got an order to stop. It mines ore, smelts it and
+builds sentry drones, carriers and more parts of itself.
 
-- *Livsnerv:* malm och geotermisk energi. Varje drönare är byggd av metall som Verket faktiskt har brutit.
-- *Drivkraft:* fullfölja en produktionsplan som ingen levande har läst.
-- *Farligt för att:* det växer. Det tar ådror som spelare prospekterat, plockar isär obevakade skördare för
-  delar, och svarar på förlorade drönare med fler.
-- *Sinnen och signatur:* seismiskt och termiskt. Det ser skördare på långt håll och människor till fots dåligt.
-- *Hjärta:* styrkärnan, djupt inne i anläggningen. En expedition dit är det närmaste spelet kommer en räd.
-  Kärnan kan stängas av (Verket dör och blir världens rikaste skrotupplag), tas hem (en master-ritning utan
-  like) eller få en ny plan inläst, om någon hittar språket.
-- *Ger:* högteknologiska komponenter, drönarkärnor, och för den som lär sig planen en leverantör som byter
-  färdiga delar mot rätt sorts malm.
+- *Lifeline:* ore and geothermal energy. Every drone is built from metal that the Works has actually mined.
+- *Drive:* to complete a production plan that no living person has read.
+- *Dangerous because:* it grows. It takes veins that players have prospected, takes unguarded harvesters apart for
+  parts, and answers lost drones with more.
+- *Senses and signature:* seismic and thermal. It sees harvesters from far away and people on foot poorly.
+- *Heart:* the control core, deep inside the facility. An expedition there is the closest the game comes to a raid.
+  The core can be shut down (the Works dies and becomes the world's richest scrapyard), taken home (a master
+  blueprint without equal) or have a new plan loaded into it, if someone finds the language.
+- *Gives:* high-tech components, drone cores, and for whoever learns the plan a supplier that swaps finished parts
+  for the right kind of ore.
 
-**Karantänen.** Ett kolonialt försvarsnät som fortfarande bevakar ett område av skäl som gått förlorade: torn,
-sensorbojar och patrullerande drönare som klassar all trafik och skjuter på det som saknar rätt svarskod.
+**The Quarantine.** A colonial defense network that still guards an area for reasons that have been lost: towers,
+sensor buoys and patrolling drones that classify all traffic and fire on whatever lacks the right response code.
 
-- *Livsnerv:* sina egna reaktorer och en krympande reserv av ammunition och reservdelar. Den kan inte bygga
-  nytt.
-- *Farlig för att:* den är exakt, outtröttlig och ser i alla väder. VTOL över zonen är dödsdömt.
-- *Går att:* forcera, torn för torn, eller lura med en svarskod ur en ruin. Den som har koden har en väg som
-  ingen kan följa en på.
-- *Ger:* det den vaktar. Det vet ingen förrän någon har tagit sig in.
+- *Lifeline:* its own reactors and a shrinking reserve of ammunition and spare parts. It cannot build anew.
+- *Dangerous because:* it is exact, tireless and sees in all weather. A VTOL over the zone is as good as dead.
+- *Can be:* breached, tower by tower, or fooled with a response code from a ruin. Whoever has the code has a road
+  that no one can follow them on.
+- *Gives:* what it guards. No one knows until someone has gotten in.
 
-#### Flockar och bon
+#### Packs and nests
 
-Djur som är mer än ett hot längs vägen. De har revir, föda och minne, och de lär sig.
+Animals that are more than a threat along the road. They have territory, food and memory, and they learn.
 
-**Djupgrävarna.** Underjordiska, pansrade varelser som lever i bon med en drottning och känner vibrationer på
-flera kilometers håll.
+**The Deep Diggers.** Underground, armored creatures that live in nests with a queen and sense vibrations at
+distances of several kilometers.
 
-- *Livsnerv:* biomassa och mineraler ur berget. Boet växer när det finns föda och delar sig när det blir trångt.
-- *Farliga för att:* de kommer underifrån, de dras till skördare och seismiska sonder, och ett stort bo kan
-  underminera en väg eller en mur.
-- *Går att:* läsa. Sonderna som hittar malm hittar också gångarna. En skördare kan ställas så att boet lockas
-  bort från en led, eller mot en rival.
-- *Hjärta:* drottningkammaren. Att ta den avslutar boet. Att bara skatta det ger pansarplåt år efter år.
-- *Ger:* pansarplåt och vävnad som rustningssmedjor och kliniker betalar bäst för.
+- *Lifeline:* biomass and minerals from the rock. The nest grows when there is food and divides when it gets
+  crowded.
+- *Dangerous because:* they come from below, they are drawn to harvesters and seismic probes, and a large nest can
+  undermine a road or a wall.
+- *Can be:* read. The probes that find ore also find the tunnels. A harvester can be placed so that the nest is
+  lured away from a route, or toward a rival.
+- *Heart:* the queen's chamber. Taking it ends the nest. Merely taxing it yields armor plate year after year.
+- *Gives:* armor plate and tissue that armor smithies and clinics pay the most for.
 
-**Skymningsflocken.** Flockjagande rovdjur på högslätten och i skogsbrynen, med ledardjur som minns.
+**The Dusk Pack.** Pack-hunting predators on the high plain and at the forest edge, with lead animals that remember.
 
-- *Livsnerv:* bytesdjur, och i brist på dem det som rör sig på lederna.
-- *Farliga för att:* de lär sig. En flock som tagit en kyld vävnadslast vid ett vadställe kommer tillbaka till
-  vadstället. De undviker fordon som skjutit på dem och följer dem som inte gjort det.
-- *Går att:* styra. Den som känner flockens vandring kan resa när den är mätt, eller leda den över en
-  förföljares väg.
-- *Ger:* vävnad och päls, och för biologerna i Utmarksförbundet kunskap som är värd mer levande än död.
+- *Lifeline:* prey animals, and in want of them whatever moves on the routes.
+- *Dangerous because:* they learn. A pack that has taken a cooled tissue cargo at a ford comes back to the ford.
+  They avoid vehicles that have shot at them and follow those that have not.
+- *Can be:* steered. Whoever knows the pack's migration can travel when it is fed, or lead it across a pursuer's
+  path.
+- *Gives:* tissue and fur, and for the biologists of the Outland League knowledge worth more alive than dead.
 
-#### De tvetydiga
+#### The ambiguous
 
-Fraktioner som är både tillgång och fara, och där det beror på vad du gör vilket det blir.
+Factions that are both an asset and a danger, and where which one it becomes depends on what you do.
 
-**Mycelgårdarna.** Kommuner i urskogen som lever i ett beroende av en svampkultur: den skärper sinnena och
-läker sår, och den som slutar ta den blir sjuk. De odlar den, sprider den och försvarar lundarna.
+**The Mycelium Farms.** Communes in the old-growth forest that live in dependence on a fungus culture: it sharpens
+the senses and heals wounds, and whoever stops taking it falls ill. They grow it, spread it and defend the groves.
 
-- *Livsnerv:* lundarna. Avgaser och vibrationer från skördare dödar kulturen.
-- *Hållning:* öppen mot den som kommer till fots, jagande mot den som ställer en skördare i en lund.
-- *Farliga för att:* de ser och hör i skogen långt bättre än någon med chip, och de känner varje ravin.
-- *Ger:* klustrets bästa medicinska kulturer, som klinikerna inte kan odla själva. Den som handlar länge med
-  dem blir erbjuden kulturen, och det är ett val som inte är lätt att ta tillbaka.
+- *Lifeline:* the groves. Exhaust and vibrations from harvesters kill the culture.
+- *Stance:* open toward whoever comes on foot, hunting toward whoever sets a harvester in a grove.
+- *Dangerous because:* they see and hear in the forest far better than anyone with a chip, and they know every
+  ravine.
+- *Gives:* the cluster's best medical cultures, which the clinics cannot grow themselves. Whoever trades with them
+  for long is offered the culture, and it is a choice that is not easy to take back.
 
-**Isvandrarna.** Ett karavanfolk som följer årstiderna: över isen på vintern, upp på högslätten om sommaren.
-De har gjort det sedan före kollapsen och erkänner inga gränser som dragits efter den.
+**The Ice Walkers.** A caravan people who follow the seasons: over the ice in winter, up onto the high plain in
+summer. They have done so since before the collapse and recognize no borders drawn after it.
 
-- *Livsnerv:* fria vandringsleder. En mur, en tullboj eller en spelarstad tvärs över leden är ett hot mot deras
-  existens.
-- *Hållning:* öppen på marknadsplatserna, tullkrävande på sina leder, jagande mot den som stänger en.
-- *Farliga för att:* de är många, rörliga och kan isen och vädret bättre än någon annan.
-- *Ger:* iskartor, väderkunskap, varor från platser ingen annan når, och eskort över is som ingen crawler
-  borde klara.
+- *Lifeline:* free migration routes. A wall, a toll buoy or a player town across the route is a threat to their
+  existence.
+- *Stance:* open at the marketplaces, toll-demanding on their routes, hunting toward whoever closes one.
+- *Dangerous because:* they are many, mobile and know the ice and the weather better than anyone else.
+- *Gives:* ice charts, weather knowledge, goods from places no one else reaches, and escort over ice that no crawler
+  should be able to cross.
 
-**Arkivarien.** Styrsystemet i en förkolonial forskningsstation, fortfarande vaket, med ett bibliotek av
-master-ritningar och egna uppfattningar om vem som bör få dem.
+**The Archivist.** The control system of a pre-colonial research station, still awake, with a library of master
+blueprints and opinions of its own about who ought to get them.
 
-- *Livsnerv:* energi och reservdelar som den inte längre kan hämta själv.
-- *Hållning:* avvaktande. Den ger uppdrag och betalar med kopior ur arkivet.
-- *Farlig för att:* den minns allt, ljuger när det tjänar den, och har stationens försvar. Den som försöker
-  stjäla i stället för att byta får veta hur mycket av det som fortfarande fungerar.
-- *Ger:* ritningar som inte finns någon annanstans. Vad den vill ha i slutändan är en av världens gåtor.
+- *Lifeline:* energy and spare parts that it can no longer fetch itself.
+- *Stance:* wary. It gives missions and pays with copies from the archive.
+- *Dangerous because:* it remembers everything, lies when it serves it, and has the station's defenses. Whoever
+  tries to steal instead of trade finds out how much of it still works.
+- *Gives:* blueprints that exist nowhere else. What it wants in the end is one of the world's mysteries.
 
-### 12.5 Hur de uppstår och försvinner
+### 12.5 How they arise and disappear
 
-Småfraktioner genereras ur samma mallmotor, med de sju punkterna i 12.1, och varje region eller biom rymmer ett
-begränsat antal. Men de är inte fasta. De kommer ur världens källor och går under av dess händelser. **Antalet följer
-aktiviteten**: fler skördare ger fler bon, mer trafik fler fredlösa, fler piratchip fler överskrivna.
-Maskinerna är undantaget. De kommer bara ur nedfall och ruiner och förblir sällsynta.
+Minor factions are generated from the same template engine, with the seven points in 12.1, and each region or biome
+holds a limited number. But they are not fixed. They come out of the world's sources and perish by its events.
+**The number follows activity**: more harvesters give more nests, more traffic more outlaws, more pirate chips more
+Overwritten. The machines are the exception. They come only from fallout and ruins and remain rare.
 
-- **Ur konkurser och nederlag.** En småfraktion som går omkull upplöses, och dess folk söker sig till andra
-  eller blir fredlösa. Kordonkompaniet uppstod ur en division som inte kunde betala.
-- **Ur nedfallet.** En modul som slår ner kan vara död skrot, eller ha en styrkärna som vaknar. Så börjar ett
-  nytt Verk.
-- **Ur wetware-marknaden.** Ju fler piratkopior i omlopp, desto större risk att en kopia går fel.
-- **Ur årstiderna och ekologin.** Bon delar sig, flockar vandrar in, vårfloden öppnar en station som legat
-  begravd.
-- **Ur spelarna.** En spelarby som vuxit sig stor nog kan bli en småfraktion med egen plats i systemet. Ett
-  spelargille som lever på rån är redan ett fredlöst lag i allt utom namnet.
+- **From bankruptcies and defeats.** A minor faction that collapses is dissolved, and its people seek out others or
+  become outlaws. The Cordon Company arose from a division that could not pay.
+- **From the fallout.** A module that comes down can be dead scrap, or have a control core that wakes. That is how a
+  new Works begins.
+- **From the wetware market.** The more pirated copies in circulation, the greater the risk that a copy goes wrong.
+- **From the seasons and the ecology.** Nests divide, packs migrate in, the spring flood opens a station that lay
+  buried.
+- **From the players.** A player village that has grown large enough can become a minor faction with a place of its
+  own in the system. A player guild that lives on robbery is already an outlaw crew in everything but name.
 
-**Ett hjärta nås bara i ett fönster**, på samma sätt som en stad bara erövras i sitt: Verkets kylcykel,
-vårfloden som blottar boets ingång, natten då kompaniet byter vakt. Mellan fönstren kan en fraktion jagas,
-svältas och försvagas men inte avslutas, så den hinner växa tillbaka, och räden mot hjärtat blir en händelse
-som världen vet om i förväg.
+**A heart is reached only in a window**, in the same way as a town is conquered only in its own: the Works' cooling
+cycle, the spring flood that exposes the nest's entrance, the night the company changes guard. Between the windows a
+faction can be hunted, starved and weakened but not ended, so it has time to grow back, and the raid on the heart
+becomes an event that the world knows about in advance.
 
-**Ett hjärta som tagits är taget.** Den som stänger av Verket, tar drottningkammaren eller återför
-Kordonkompaniet har ändrat världen för alla, och det står i Hamnbladet med namn. Nästa hot av samma slag
-kommer ur en källa, någon annanstans, och är inte likadant.
+**A heart that has been taken is taken.** Whoever shuts down the Works, takes the queen's chamber or returns the
+Cordon Company has changed the world for everyone, and it is in the Harbor Bulletin by name. The next threat of the
+same kind comes from a source, somewhere else, and is not the same.
 
-## 13. Fyra konfliktytor
+## 13. Four fronts of conflict
 
-Varje konfliktyta är också ett val som spelaren gör själv.
+Every front of conflict is also a choice the player makes themselves.
 
-1. **Tullkriget & skugglogistik.** Meridian tar ut höga tullar på råvaror in genom stadsportarna samtidigt som
-   de subventionerar sina egna konvojer. Järnfacket behöver billiga legeringar från Utmarksförbundet, vilket
-   driver spelare och persistenta NPC-åkare att antingen köra bevakade konvojer genom tullen eller smuggla via
-   Sundgillets skärgårdsrutter. Konsortiet justerar kontinuerligt patruller och tullsatser efter flödet.
-   *Spelarens val: genom porten eller runt den, varje gång du har last.*
-2. **Suveräniteten i vildmarken (spelarstädernas dilemma).** En ny spelarstad väljer mellan Meridian-charter
-   (tillgång till officiella handelsrutter, direktleveranser från NPC-åkare och säkerhetsgarantier mot hög
-   skatt och tullinspektioner) eller Utmarksförbundets frihetsbrev (skattefrihet och självstyre, men risk för
-   militära säkerhetsexpeditioner från Meridian vid rika fyndigheter).
-   *Spelarens val: charter eller frihetsbrev, sigillerad eller osigillerad energi.*
-3. **Monopolet på wetware & ritningar.** Meridian säljer certifierade, DRM-låsta wetware-chip med höga
-   licensavgifter, medan Sundgillet och fristående forskare bryter upp krypteringen och säljer piratkopior i
-   basarerna. Fysiska datakärnor med nya ritningar eller fyndighetskoordinater kan köpas, kopieras eller
-   stjälas.
-   *Spelarens val: licensierat eller piratkopierat chip, spårbar eller knäckt ritning.*
-4. **Arbetet.** Järnfackets strejkvapen mot Meridians lönekassa. När kranarna stannar måste allt fraktas för
-   hand, och varje åkare väljer sida med sin last.
-   *Spelarens val: strejkbrytare eller blockadvakt.*
+1. **The customs war & shadow logistics.** Meridian charges high customs on raw materials in through the town
+   gates while subsidizing its own convoys. The Iron Union needs cheap alloys from the Outland League, which drives
+   players and persistent NPC haulers to either run guarded convoys through customs or smuggle via the Strait
+   Guild's archipelago routes. The Consortium continuously adjusts patrols and customs rates to the flow.
+   *The player's choice: through the gate or around it, every time you have cargo.*
+2. **Sovereignty in the wilderness (the player towns' dilemma).** A new player town chooses between a Meridian
+   charter (access to official trade routes, direct deliveries from NPC haulers and security guarantees at the cost
+   of high taxes and customs inspections) or the Outland League's letter of freedom (tax freedom and self-rule, but
+   the risk of military security expeditions from Meridian at rich deposits).
+   *The player's choice: charter or letter of freedom, sealed or unsealed energy.*
+3. **The monopoly on wetware & blueprints.** Meridian sells certified, DRM-locked wetware chips with high license
+   fees, while the Strait Guild and independent researchers break the encryption and sell pirated copies in the
+   bazaars. Physical data cores with new blueprints or deposit coordinates can be bought, copied or stolen.
+   *The player's choice: licensed or pirated chip, traceable or cracked blueprint.*
+4. **The work.** The Iron Union's strike weapon against Meridian's payroll. When the cranes stop, everything must be
+   hauled by hand, and every hauler picks a side with their cargo.
+   *The player's choice: strikebreaker or blockade guard.*
 
-## 14. Klustret och världsgenereringen
+## 14. The cluster and world generation
 
-### 14.1 Fem planeter
+### 14.1 Five planets
 
-Klustret består till en början av fem planeter i samma stjärnsystem: **tre utvecklade** med var sin megastad,
-och **två outvecklade** med bara en mindre utpost. Det är en medveten begränsning. Fem platser som spelarna
-lär sig utantill är värda mer än femtio de passerar.
+The cluster starts with five planets in the same star system: **three developed** ones, each with its own
+megacity, and **two undeveloped** ones with only a small outpost. This is a deliberate limit. Five places that the
+players learn by heart are worth more than fifty that they pass through.
 
-Varje planet har **en huvudbiom**, som ger den dess karaktär vid första anblick, med **underbiomer** som ger
-variation på marken, **ett eget väder** och **ett eget byggspråk**. Namnen är arbetsnamn.
+Each planet has **one main biome**, which gives it its character at first sight, with **sub-biomes** that give
+variety on the ground, **its own weather** and **its own building language**. The names are working names.
 
-| Planet | Slag | Huvudbiom | Säljer till klustret | Energi |
+| Planet | Kind | Main biome | Sells to the cluster | Energy |
 |---|---|---|---|---|
-| **Fjordvärlden** | Utvecklad | Tempererad kust och barrskog | Virke, medicinska kulturer, tunga legeringsmetaller | Geotermi, tungt vatten |
-| **Kanjonvärlden** | Utvecklad | Torr högplatå och kanjoner | Sällsynta jordartsmetaller, glas och keramer, elektronik | Solvärme, isotopsalter |
-| **Tidvattensvärlden** | Utvecklad | Grunt hav, mangrove och tidvattensslätter | Biokemi, livsmedel, lätta kompositer | Tidvatten, tungt vatten |
-| **Isvärlden** | Outvecklad | Glaciär och frusen ocean | Högrena isotoper, is för bränsle (när någon bryter den) | Isotoper |
-| **Askvärlden** | Outvecklad | Ung vulkanisk mark | Tungmetaller, förkolonial teknik (när någon bärgar den) | Geotermi |
+| **Fjord World** | Developed | Temperate coast and conifer forest | Timber, medical cultures, heavy alloy metals | Geothermal, heavy water |
+| **Canyon World** | Developed | Dry high plateau and canyons | Rare earth metals, glass and ceramics, electronics | Solar heat, isotope salts |
+| **Tide World** | Developed | Shallow sea, mangrove and tidal flats | Biochemistry, food, light composites | Tides, heavy water |
+| **Ice World** | Undeveloped | Glacier and frozen ocean | High-purity isotopes, ice for fuel (when someone mines it) | Isotopes |
+| **Ash World** | Undeveloped | Young volcanic ground | Heavy metals, pre-colonial technology (when someone salvages it) | Geothermal |
 
-Fjordvärlden och Tidvattensvärlden är månar till samma ringprydda gasjätte, vilket förklarar ringarna på den
-enas himmel och de väldiga tidvattnen på den andras. De andra tre går i egna banor.
+Fjord World and Tide World are moons of the same ringed gas giant, which explains the rings in the sky of one and
+the enormous tides of the other. The other three are in orbits of their own.
 
-Varje planet är bäst i klustret på minst en sak och har egna energikällor nog att bära sig. Ingen värld är en
-återvändsgränd, och det finns alltid skäl att frakta dit och därifrån. Spelarna sprider sig som de vill.
-Ingenting styr dem mot en planet, och en glest befolkad planet är gränsland för den som vill vara ifred.
-Skytteldagens skepp (avsnitt 8.4) går mellan de tre utvecklade planeterna. Till utposterna går bara det spelare
-och fraktioner själva skickar.
+Each planet is the best in the cluster at one thing at least, and has energy sources of its own enough to carry
+itself. No world is a dead end, and there is always a reason to haul goods there and back. The players spread out as
+they like. Nothing steers them toward one planet, and a thinly populated planet is frontier for those who want to be
+left alone. Shuttle day's ship (section 8.4) runs between the three developed planets. To the outposts goes only
+what players and factions send themselves.
 
-### 14.2 Den kausala genereringen
+### 14.2 The causal generation
 
-Klient och server genererar samma mark ur planetens frö (16.6), medan all spelarpåverkan lagras i ett rumsligt
-uppdelat Delta-lager. Genereringen är kausal: varje lager följer av de
-föregående, så att en kunnig spelare kan räkna ut varför något ligger där det ligger.
+Client and server generate the same ground from the planet's seed (16.6), while all player influence is stored in a
+spatially partitioned Delta layer. The generation is causal: each layer follows from the
+earlier ones, so that a knowledgeable player can work out why something lies where it lies.
 
-0. **Planetens grunddata.** Avstånd till stjärnan, axellutning, andel vatten, atmosfärens täthet, tektonisk
-   ålder, och om planeten är måne till gasjätten. De här få talen bestämmer huvudbiomen och väderregimen.
-   Det är här de fem planeterna skiljs åt.
-1. **Tektonik & makrotopografi.** Kontinentalplattor, förkastningslinjer, djupa fjordar, högslätter och
-   hydraulisk och termisk erosion skapar naturliga hamnbassänger och floddalar.
-2. **Hydrologi & klimat.** Nederbörd, regnskuggor, havsströmmar, temperaturzoner och årstider. Här uppstår
-   väderregimen (14.4). Is, flod, dimma, storm och skred följer av samma kedja: var isen bär beror på djup och
-   ström, var skredet går beror på lutning och nederbörd.
-3. **Biomer.** Huvudbiomen följer av lager 0. Underbiomerna följer av lager 1 och 2: höjd, lutning, väderstreck,
-   avstånd till vatten (14.3).
-4. **Geologi & biokemisk ekologi.** Mineralådror följer förkastningslinjer och vulkaniska intrång, medan flora
-   och fauna formas av jordmån och mikroklimat. Rovdjurens revir och vandringar hör hemma här.
-5. **Bosättning.** På en utvecklad planet placeras megastaden där landskapet ger en hamn eller ett landningsfält
-   med omland, och tre hamn- och gruvstäder på 10–15 minuters reseavstånd i olika underbiomer, förbundna via
-   maglev, farleder och huvudleder. På en outvecklad planet placeras en enda utpost (14.7).
-6. **Stadens inre.** Distrikt, gator och byggnader växer fram ur platsen, stadens historia och planetens
-   byggspråk (14.5 och 14.6).
-7. **Delta-lagret (MMO-persistens).** Utbrutna ådror, utplacerade skördare, spelarägda stadslokaler och
-   spelarbyggda byar lagras som kompakta delta-händelser, som når spelaren med det hen uppfattar (16.4).
+0. **The planet's base data.** Distance to the star, axial tilt, share of water, density of the atmosphere, tectonic
+   age, and whether the planet is a moon of the gas giant. These few numbers decide the main biome and the weather
+   regime. This is where the five planets are told apart.
+1. **Tectonics & macro-topography.** Continental plates, fault lines, deep fjords, high plains and hydraulic and
+   thermal erosion create natural harbor basins and river valleys.
+2. **Hydrology & climate.** Precipitation, rain shadows, ocean currents, temperature zones and seasons. The weather
+   regime arises here (14.4). Ice, flood, fog, storm and landslide follow from the same chain: where the ice bears
+   depends on depth and current, where the landslide runs depends on slope and precipitation.
+3. **Biomes.** The main biome follows from layer 0. The sub-biomes follow from layers 1 and 2: height, slope,
+   compass direction, distance to water (14.3).
+4. **Geology & biochemical ecology.** Mineral veins follow fault lines and volcanic intrusions, while flora and
+   fauna are shaped by soil and microclimate. The territories and migrations of predators belong here.
+5. **Settlement.** On a developed planet the megacity is placed where the landscape gives a harbor or a landing
+   field with a hinterland, and three harbor and mining towns at 10–15 minutes' travel in different sub-biomes,
+   joined by maglev, sea lanes and main roads. On an undeveloped planet a single outpost is placed (14.7).
+6. **The city's interior.** Districts, streets and buildings grow out of the place, the city's history and the
+   planet's building language (14.5 and 14.6).
+7. **The Delta layer (MMO persistence).** Broken-out veins, placed harvesters, player-owned town premises and
+   player-built villages are stored as compact delta events, which reach the player with what they perceive (16.4).
 
-### 14.3 Huvudbiom och underbiomer
+### 14.3 Main biome and sub-biomes
 
-**Huvudbiomen är planetens ansikte.** Den bestämmer ljuset, färgerna, horisonten och vilka fordon som hör
-hemma där. **Underbiomerna är dess landskap.** De bestämmer vad som finns att bryta, vilka småfraktioner som
-bor där och hur man tar sig fram.
+**The main biome is the planet's face.** It decides the light, the colors, the horizon and which vehicles belong
+there. **The sub-biomes are its landscape.** They decide what there is to mine, which minor factions live there and
+how one gets around.
 
-| Planet | Underbiomer | Vad som är särskilt att ta sig fram i |
+| Planet | Sub-biomes | What is special about getting around |
 |---|---|---|
-| **Fjordvärlden** | Kustskärgård och fjordar, tempererad urskog, vindpinade högslätter, tektoniska bergskedjor | Vatten och is: båt på sommaren, crawler över isen på vintern |
-| **Kanjonvärlden** | Saltslätter, kanjonlabyrinter, dynhav, flodraviner med oaser | Höjdskillnader och skugga: slätten är snabb och öppen, kanjonen är långsam och dold |
-| **Tidvattensvärlden** | Mangroveskog, tidvattensslätter, vulkaniska öbågar, djuphavsgravar | Tidvattnet: en väg som är havsbotten nu är hav om en timme |
-| **Isvärlden** | Glaciärplatå, sprickzoner, frusen ocean, kryovulkaniska fält | Sprickor och is som rör sig. Inga leder finns. |
-| **Askvärlden** | Lavafält, askslätter, kalderor, svavelträsk | Marken ändras. Ett lavaflöde stänger en väg för gott och öppnar en annan. |
+| **Fjord World** | Coastal archipelago and fjords, temperate old-growth forest, wind-scoured high plains, tectonic mountain ranges | Water and ice: boat in summer, crawler over the ice in winter |
+| **Canyon World** | Salt flats, canyon labyrinths, dune seas, river ravines with oases | Height differences and shade: the plain is fast and open, the canyon is slow and hidden |
+| **Tide World** | Mangrove forest, tidal flats, volcanic island arcs, deep-sea trenches | The tide: a road that is sea floor now is sea in an hour |
+| **Ice World** | Glacier plateau, crevasse zones, frozen ocean, cryovolcanic fields | Crevasses and moving ice. There are no roads. |
+| **Ash World** | Lava fields, ash plains, calderas, sulfur swamps | The ground changes. A lava flow closes one road for good and opens another. |
 
-Tre regler håller ihop det:
+Three rules hold it together:
 
-- **Underbiomerna är släkt.** De delar huvudbiomens ljus, berggrund och växtlighet, så att en planet alltid
-  känns som en plats. Fjordvärldens högslätt och skärgård har samma granit och samma barrträd.
-- **Övergångarna är egna platser.** Där två underbiomer möts finns en zon som är något eget: skogsbrynet,
-  strandängen, kanjonmynningen. De är naturliga lägen för byar, bakhåll och gränser.
-- **Varje underbiom har sitt.** En egen råvara, en egen fara och minst en småfraktion som hör hemma där.
-  Fjordvärldens fyra nybyggarlag i avsnitt 12 är ett sådant exempel. De andra planeterna genererar sina egna.
+- **The sub-biomes are kin.** They share the main biome's light, bedrock and vegetation, so that a planet always
+  feels like one place. Fjord World's high plain and archipelago have the same granite and the same conifers.
+- **The transitions are places of their own.** Where two sub-biomes meet there is a zone that is something of its
+  own: the forest edge, the shore meadow, the canyon mouth. They are natural sites for villages, ambushes and
+  borders.
+- **Each sub-biome has its own.** Its own raw material, its own danger and at least one minor faction that belongs
+  there. Fjord World's four settler crews in section 12 are one such example. The other planets generate their own.
 
-### 14.4 Eget väder
+### 14.4 Own weather
 
-Årscykeln på åtta veckor är gemensam för klustret, så att Skytteldagen och kalendern är desamma överallt. Men
-årstiderna betyder olika saker på varje planet. Vädret lyder under grundreglerna: det ändrar sikt, signatur
-och vilka vägar som finns, och det tömmer aldrig någon mätare.
+The year cycle of eight weeks is common to the cluster, so that shuttle day and the calendar are the same
+everywhere. But the seasons mean different things on each planet. The weather obeys the basic rules: it changes
+visibility, signature and which roads exist, and it never drains any gauge.
 
-| Planet | Väderregim | Vad det gör med signatur och vägar |
+| Planet | Weather regime | What it does to signature and roads |
 |---|---|---|
-| **Fjordvärlden** | Dimma, snö, vårflod, höststormar | Se avsnitt 4.4. Dimman döljer, isen öppnar, floden stänger. |
-| **Kanjonvärlden** | Hetta, sandstormar, statisk elektricitet, skyfall | Dagshettan dränker värmesignaturer, nattkylan får varje motor att lysa. En sandstorm slår ut sikt och radio. Ett skyfall fyller en kanjon på minuter. |
-| **Tidvattensvärlden** | Tidvatten, monsun, cykloner | Tidvattnet öppnar och stänger slätterna två gånger per dygn. Monsunregnet dränker ljud. Cyklonsäsongen håller allt som flyger på marken. |
-| **Isvärlden** | Snöstorm, sträng kyla, norrsken | I kylan syns värme på flera mils håll. Snöstormen tar all sikt. Norrskenet slår ut radio i timmar. |
-| **Askvärlden** | Askregn, utbrott, jordskalv | Askan förblindar sensorer. Skalven dränker vibrationer, så en skördare hörs inte. Ett utbrott ritar om kartan. |
+| **Fjord World** | Fog, snow, spring flood, autumn storms | See section 4.4. Fog hides, ice opens, flood closes. |
+| **Canyon World** | Heat, sandstorms, static electricity, cloudbursts | Daytime heat drowns heat signatures, night cold makes every engine glow. A sandstorm knocks out visibility and radio. A cloudburst fills a canyon in minutes. |
+| **Tide World** | Tides, monsoon, cyclones | The tide opens and closes the flats twice a day. Monsoon rain drowns sound. Cyclone season keeps everything that flies on the ground. |
+| **Ice World** | Blizzard, severe cold, aurora | In the cold, heat shows for many miles. The blizzard takes all visibility. The aurora knocks out radio for hours. |
+| **Ash World** | Ashfall, eruptions, earthquakes | Ash blinds sensors. Quakes drown vibrations, so a harvester is not heard. An eruption redraws the map. |
 
-Varje planet får därmed sin egen kunskap att lära. Den som är en skicklig smugglare i Fjordvärldens dimma är
-nybörjare i Kanjonvärldens natt.
+Each planet thus gets its own knowledge to learn. Someone who is a skilled smuggler in Fjord World's fog is a
+beginner in Canyon World's night.
 
-### 14.5 Städer som hänger ihop
+### 14.5 Cities that hang together
 
-En procedurell stad blir lätt en samling kvarter som inte har med varandra att göra. Fyra regler förhindrar
-det.
+A procedural city easily becomes a collection of blocks that have nothing to do with each other. Four rules prevent
+that.
 
-**Staden växer, den placeras inte.** Genereringen spelar upp stadens historia i tre skeden, och varje kvarter
-får en ålder:
+**The city grows, it is not placed.** The generation plays out the city's history in three phases, and each block
+gets an age:
 
-1. *Landningen:* den första kolonin kring hamnen eller landningsfältet. Prefabricerade moduler, raka linjer.
-2. *Uppgången:* bolagens expansion när pengarna flödade. Stort, planerat, monumentalt.
-3. *Efter kollapsen:* förtätning, påbyggnad och improvisation i allt som blev över.
+1. *The Landing:* the first colony around the harbor or landing field. Prefabricated modules, straight lines.
+2. *The Rise:* the companies' expansion when the money flowed. Big, planned, monumental.
+3. *After the Collapse:* densification, building on top and improvisation in everything that was left over.
 
-Skedena ligger som årsringar och lager på varandra. Den som går från hamnen och utåt går genom stadens
-historia, och ett kvarter ser ut som det gör av ett skäl.
+The phases lie on each other like annual rings and layers. Whoever walks from the harbor outward walks through the
+city's history, and a block looks the way it does for a reason.
 
-**Skelettet kommer först.** Terrängen och försörjningen (hamn, landningsfält, maglev, kraft, vatten,
-huvudgator) läggs ut innan något distrikt finns. Distrikten växer sedan längs skelettet, där deras funktion
-kräver det: gjuterierna vid hamnen och kraften, lagren vid spåren, förvaltningen där utsikten är bäst,
-smuggeltunnlarna där dräneringen redan gick.
+**The skeleton comes first.** The terrain and the supply (harbor, landing field, maglev, power, water, main
+streets) are laid out before any district exists. The districts then grow along the skeleton, where their function
+requires it: the foundries by the harbor and the power, the warehouses by the tracks, the administration where the
+view is best, the smuggling tunnels where the drainage already ran.
 
-**Varje distrikt har en försörjning, och grannarna ska gå ihop.** Ett distrikt vet vad som kommer in, vad som
-går ut, var dess folk bor och var det handlar. Två distrikt får bara ligga intill varandra om flödet mellan dem
-är begripligt, och gränsen mellan dem är en egen plats: en marknad där två handelsflöden möts, en kontroll där
-två fraktioner möts, en bro, en mur, en trappa. Inget distrikt är en ö. Från varje dörr går det att ta sig till
-varje annan.
+**Each district has a supply, and the neighbors must fit together.** A district knows what comes in, what goes out,
+where its people live and where they shop. Two districts may lie next to each other only if the flow between them
+is understandable, and the border between them is a place of its own: a market where two trade flows meet, a
+checkpoint where two factions meet, a bridge, a wall, a stair. No district is an island. From every door it is
+possible to get to every other.
 
-**Varje distrikt går att känna igen.** Det har ett eget gatumönster (rutnät där bolag har planerat, slingor
-där folk har byggt själva, långsmalt längs en kaj), en egen variant av planetens materialpalett, ett eget ljus
-och ljud, och **ett landmärke som syns på håll**. Spelaren ska kunna hitta rätt i en stad hen aldrig sett
-genom att titta upp.
+**Each district can be recognized.** It has its own street pattern (a grid where companies planned, loops where
+people built for themselves, long and narrow along a quay), its own variant of the planet's material palette, its
+own light and sound, and **a landmark that can be seen from afar**. The player should be able to find their way in
+a city they have never seen by looking up.
 
-**Två portar och en stamgata.** Skelettet börjar med porten utåt (rymdhamnen) och porten inåt (mot
-vildmarken) i var sin ände, och en stamgata mellan dem som varje distrikt har en öppning mot. Den som följer
-stamgatan kommer alltid rätt.
+**Two gates and a main street.** The skeleton begins with the gate outward (the spaceport) and the gate inward
+(toward the wilderness) at opposite ends, and a main street between them that every district has an opening onto.
+Whoever follows the main street always arrives right.
 
-**Landmärken för varje sinne.** Där himlen inte syns bär ljus, ljud, färg och nivå orienteringen: gjuteriets
-sken i schaktet, tidvattenklockan, en färg per distrikt längs stamgatan.
+**Landmarks for every sense.** Where the sky is not visible, light, sound, color and level carry the orientation:
+the foundry's glow in the shaft, the tide bell, one color per district along the main street.
 
-**Åtta roller finns i varje megastad**, men deras form, antal och läge skiljer sig:
+**Eight roles exist in every megacity**, but their form, number and location differ:
 
-- *Porten utåt:* rymdhamn och tullring (Meridian).
-- *Verkstaden:* industri, varv och gjuterier (Järnfacket).
-- *Torget:* basarer och handelsstråk med spelarbutiker, kliniker och cantinor (blandat).
-- *Undersidan:* tunnlar, kajer och det som inte syns (Sundgillet).
-- *Porten inåt:* utmarkstorg och råvarubörs mot vildmarken (Utmarksförbundet).
-- *Förvaltningen:* charter, register, domstol och bank (Meridian).
-- *Bostäderna:* där stadens folk bor, i alla tre skedenas hus (blandat).
-- *Kraften:* reaktorer, kylning och vatten, som resten av skelettet utgår från.
+- *The gate outward:* spaceport and customs ring (Meridian).
+- *The workshop:* industry, shipyards and foundries (the Iron Union).
+- *The square:* bazaars and trade routes with player shops, clinics and cantinas (mixed).
+- *The underside:* tunnels, quays and what is not seen (the Strait Guild).
+- *The gate inward:* outland square and raw-material exchange toward the wilderness (the Outland League).
+- *The administration:* charter, registry, court and bank (Meridian).
+- *The residences:* where the city's people live, in houses of all three phases (mixed).
+- *The power:* reactors, cooling and water, which the rest of the skeleton starts from.
 
-Därutöver har varje megastad distrikt som bara finns där (14.6).
+Beyond these, each megacity has districts that exist only there (14.6).
 
-**Variationen har värden.** Tre ingångar väljs för varje stad och ändrar kartan: vilken fraktion som
-dominerar (den får det bästa läget och det största distriktet), hur lång uppgången var (kort ger en liten
-monumental kärna och mycket improviserat, lång ger tvärtom) och vilket bolag som grundade kolonin (det sätter
-gatumönstret i den äldsta delen). Två städer på samma planet blir därmed olika.
+**The variation has values.** Three inputs are chosen for each city and change the map: which faction dominates (it
+gets the best site and the biggest district), how long the Rise was (a short one gives a small monumental core and
+much that is improvised, a long one the opposite) and which company founded the colony (it sets the street pattern
+in the oldest part). Two cities on the same planet thus come out different.
 
-**Variation mellan städer kommer ur fyra saker:** platsen (djuphamn, kanjon, tidvattensslätt), vilken fraktion
-som dominerar, hur historien föll ut (en stad där uppgången var kort ser annorlunda ut än en där den var lång)
-och vad staden lever på. **Navstäderna är specialister**: en gruvstad, en hamnstad, ett raffinaderi. Var och en
-har en näring, två eller tre distrikt och en tydlig karaktär, och ingen liknar megastaden i miniatyr.
+**Variation between cities comes from four things:** the site (deep harbor, canyon, tidal flat), which faction
+dominates, how the history turned out (a city where the Rise was short looks different from one where it was long)
+and what the city lives on. **The hub towns are specialists**: a mining town, a harbor town, a refinery. Each has
+one trade, two or three districts and a clear character, and none resembles the megacity in miniature.
 
-### 14.6 Ett byggspråk per planet
+### 14.6 One building language per planet
 
-Varje planet har ett eget byggspråk. Det är inte en stil som lagts på, utan en följd av klimatet, det material
-som finns på platsen och det bolag som grundade kolonin.
+Each planet has its own building language. It is not a style laid on top, but a consequence of the climate, the
+material found on the spot and the company that founded the colony.
 
-| Planet | Megastaden | Byggspråk | Distrikt som bara finns här |
+| Planet | The megacity | Building language | Districts that exist only here |
 |---|---|---|---|
-| **Fjordvärlden** | Vid en djuphamn och ett floddelta | Brutalistisk betong, borstat stål, timmer och komposit. Tungt, slutet mot vädret, branta tak. | Timmerhamnen, terrassbostäderna i bergssidan |
-| **Kanjonvärlden** | Nedsänkt i en kanjon, i skuggan | Uthuggen sten, stampad jord, keramik, speglar och vindfång. Staden växer nedåt och inåt, och det finaste läget är det djupaste. | Cisternkvarteren, spegeltornen på kanten |
-| **Tidvattensvärlden** | På pålar och pontoner över en tidvattensslätt | Pålverk, lätt komposit, spända dukar, broar och hissar. Staden har en nivå vid ebb och en annan vid flod. | Den flytande varvsstaden, ebbmarknaden på havsbotten |
-| **Isvärlden** | Ingen. En utpost. | Prefabricerade moduler, containrar, isblock. | – |
-| **Askvärlden** | Ingen. En utpost. | Prefabricerade moduler, containrar, gjuten basalt. | – |
+| **Fjord World** | At a deep harbor and a river delta | Brutalist concrete, brushed steel, timber and composite. Heavy, closed against the weather, steep roofs. | The Timber Harbor, the terrace homes in the mountainside |
+| **Canyon World** | Sunk into a canyon, in shade | Hewn stone, rammed earth, ceramics, mirrors and wind catchers. The city grows downward and inward, and the finest site is the deepest. | The Cistern Quarters, the mirror towers on the rim |
+| **Tide World** | On piles and pontoons over a tidal flat | Pile work, light composite, tensioned canvas, bridges and lifts. The city has one level at ebb and another at flood. | The floating shipyard city, the ebb market on the sea floor |
+| **Ice World** | None. An outpost. | Prefabricated modules, containers, ice blocks. | – |
+| **Ash World** | None. An outpost. | Prefabricated modules, containers, cast basalt. | – |
 
-**Kanjonstaden är dammad.** De rika bor längst ned, i svalkan. En damm och avledningstunnlar uppströms håller
-skyfallen borta, och dammen är stadens livsnerv och dess svaga punkt. Här är Meridian inte högst utan djupast:
-det är fraktionens enda undantag från regeln.
+**The canyon city is dammed.** The rich live at the very bottom, in the coolness. A dam and diversion tunnels
+upstream keep the cloudbursts away, and the dam is the city's lifeline and its weak point. Here Meridian is not the
+highest but the deepest: it is the faction's only exception to the rule.
 
-**Tidvattensstadens undersida är havsbotten.** Vid ebb är ebbmarknaden en fredad plats utanför tullen,
-tolererad av alla. Vid flod är den hav. Tullen sitter i hissar och trappor upp till däcken.
+**The underside of the tide city is the sea floor.** At ebb the ebb market is a protected place outside customs,
+tolerated by all. At flood it is sea. Customs sits in the lifts and stairs up to the decks.
 
-**Fraktionernas stil översätts till planetens språk.** Meridian är slät, kylig och hög överallt, men i betong
-och glas på Fjordvärlden, i polerad sten på Kanjonvärlden och i vit komposit på Tidvattensvärlden. Järnfacket
-är rått och svetsat överallt, Utmarksförbundet bygger av det som växer eller ligger på platsen, och Sundgillet
-syns inte. En spelare känner igen vems kvarter hen står i på vilken planet som helst, och vet samtidigt vilken
-planet det är.
+**The factions' style is translated into the planet's language.** Meridian is smooth, cool and tall everywhere, but
+in concrete and glass on Fjord World, in polished stone on Canyon World and in white composite on Tide World. The
+Iron Union is raw and welded everywhere, the Outland League builds from what grows or lies on the spot, and the
+Strait Guild is not seen. A player recognizes whose block they are standing in on any planet, and knows at the same
+time which planet it is.
 
-Byggspråket gäller också det spelare bygger. En spelarstad på Kanjonvärlden byggs av Kanjonvärldens moduler.
+The building language also applies to what players build. A player town on Canyon World is built from Canyon
+World's modules.
 
-### 14.7 Utposterna
+### 14.7 The outposts
 
-Isvärlden och Askvärlden har ingen megastad, ingen maglev och inga korridorer. Var och en har **en utpost**:
-ett landningsfält, en klinik med neural terminal, en depå, en verkstad och en handelsstation. Utposten är stad
-i säkerhetsgradientens mening. Allt annat på planeten är fri mark.
+Ice World and Ash World have no megacity, no maglev and no corridors. Each has **one outpost**: a landing field, a
+clinic with a neural terminal, a depot, a workshop and a trading station. The outpost is a town in the security
+gradient's sense. Everything else on the planet is free land.
 
-- **Isvärldens utpost** är en borrstation som Meridian aldrig hann bygga ut. Under isen finns klustrets renaste
-  isotoper.
-- **Askvärldens utpost** är ett bärgarläger. Planeten är strödd med förkolonial teknik som ingen har kartlagt,
-  och marken den ligger i rör sig.
+- **Ice World's outpost** is a drilling station that Meridian never got to build out. Under the ice lie the
+  cluster's purest isotopes.
+- **Ash World's outpost** is a salvage camp. The planet is strewn with pre-colonial technology that no one has
+  mapped, and the ground it lies in moves.
 
-Utposterna är klustrets gränsland, och det är här en växande värld har sitt utrymme (avsnitt 4.5). En utpost
-kan växa till by, stad och navstad genom det spelare bygger och fraktar dit. Vem som har charter på den första
-staden på en ny planet är den största frågan ett gille kan ställa sig.
+The outposts are the cluster's frontier, and this is where a growing world has its room (section 4.5). An outpost
+can grow into a village, a town and a hub town through what players build and haul there. Who holds the charter on
+the first town on a new planet is the biggest question a guild can ask itself.
 
-## 15. Vad konceptet måste bevisa
+## 15. What the concept must prove
 
-Innan slutmålet bryts ned i delmål bör de bärande antagandena prövas på papper. Varje punkt har en fråga som går
-att svara ja eller nej på.
+Before the final goal is broken down into sub-goals, the load-bearing assumptions should be tested on paper. Each
+item has a question that can be answered yes or no.
 
-Punkt 1–17 är prövade en gång på papper. Ingen prövning är en mätning: modellerna bygger på antagna
-tal, och de skrivna prövningarna är resonemang. Ägaren har tagit ställning till det mesta som prövningarna
-pekade på, och de besluten är införda i texten ovan. De är inte prövade en gång till, utom dräktens dubbla mått
-och den enkla hjälmens varning: med dem varar striden 39 sekunder i median och bakhållet ger ett försprång i
-stället för en död. Motvikterna i striden är regler för alla och prövade: värme som gradvis sänker träffbilden,
-och skärande skada där en liten del går förbi dräkten. Med dem vinner ingen uppsättning överallt. En blandad
-grupp slår tre lika när samverkan räknas med. Gillet (avsnitt 10.6) och stadens tjänster
-(avsnitt 10.1) är prövade en gång ([Gille och tjänster](modell/gille-och-tjanster.md)), liksom fältarbetet
-(avsnitt 3.8, [Fältarbetet](provning/faltarbetet.md)) och utloggningen (avsnitt 3.4,
-[Utloggningen](provning/utloggningen.md)). Alla fyra fick utslaget Delvis, och ägarens beslut efter dem är
-införda och inte prövade en gång till. Strukturerna (avsnitt 10.3) och hantverket
-(avsnitt 7.7) är prövade en gång ([Strukturer och hantverk](modell/strukturer-och-hantverk.md)). Tomträtterna
-räcker. Sju beslut efter prövningen är införda och inte prövade en gång till.
+Items 1–17 have been tested once on paper. No paper test is a measurement: the models rest on assumed
+numbers, and the written tests are reasoning. The owner has taken a position on most of what the tests
+pointed to, and those decisions are entered in the text above. They have not been tested again, except the suit's
+double measure and the plain helmet's warning: with them the fight lasts 39 seconds at the median and the ambush
+gives a head start instead of a kill. The counterweights in combat are rules for everyone and tested: heat that
+gradually lowers the hit profile, and cutting damage where a small part gets past the suit. With them no set wins
+everywhere. A mixed group beats three of a kind when synergy is counted. The guild (section 10.6) and the town's
+services (section 10.1) have been tested once ([Guild and services](model/guild-and-services.md)), as have field
+work (section 3.8, [Field work](paper-tests/field-work.md)) and logout (section 3.4,
+[Logout](paper-tests/logout.md)). All four got the verdict Partly, and the owner's decisions after them are
+entered and not tested again. Structures (section 10.3) and crafting
+(section 7.7) have been tested once ([Structures and crafting](model/structures-and-crafting.md)). The plot rights
+suffice. Seven decisions after the test are entered and not tested again.
 
-| # | Antagande | Utslag | Prövning |
+| # | Assumption | Verdict | Paper test |
 |---|---|---|---|
-| 1 | Resan bär spelet | Delvis | [Resa, mekanik, nybörjare](provning/resa-mekanik-nyborjare.md) |
-| 2 | Ekonomin står stadigt | Håller, efter beslut | [Ekonomi och skala](modell/ekonomi-och-skala.md) |
-| 3 | Spelet håller vid alla spelarantal | Håller, efter beslut | [Ekonomi och skala](modell/ekonomi-och-skala.md) |
-| 4 | Byggare och rånare kan dela värld | Delvis | [Rånare, veteraner, simulering, belägring](provning/ranare-veteraner-simulering-belagring.md) |
-| 5 | Tre mekaniker räcker | Nej; omskrivet till strid och fältarbete i fyra slag (avsnitt 3.2 och 3.8) | [Resa, mekanik, nybörjare](provning/resa-mekanik-nyborjare.md) |
-| 6 | Progression utan nivåer håller i längden | Delvis | [Rånare, veteraner, simulering, belägring](provning/ranare-veteraner-simulering-belagring.md) |
-| 7 | Simuleringen märks | Delvis | [Rånare, veteraner, simulering, belägring](provning/ranare-veteraner-simulering-belagring.md) |
-| 8 | Världen är lagom stor | Håller till 1 500 samtidiga på den öppna marken och 5 000 på hela (17.6) | [Ekonomi och skala](modell/ekonomi-och-skala.md), [Planetens storlek](modell/planetens-storlek.md) |
-| 9 | Belägring är värd insatsen | Nej | [Rånare, veteraner, simulering, belägring](provning/ranare-veteraner-simulering-belagring.md) |
-| 10 | Bredden går att lära sig | Delvis | [Resa, mekanik, nybörjare](provning/resa-mekanik-nyborjare.md) |
-| 11 | Flera världar hänger ihop | Håller, även med tre världar | [Ekonomi och skala](modell/ekonomi-och-skala.md) |
-| 12 | Farliga småfraktioner går att läsa | Håller, efter beslut | [Ekonomi och skala](modell/ekonomi-och-skala.md) |
-| 13 | Världen växer med befolkningen | Delvis | [Ekonomi och skala](modell/ekonomi-och-skala.md), omräkningen |
-| 14 | Procedurella städer hänger ihop | Delvis | [Städer](provning/stader.md) |
-| 15 | Sensorlåset bär striden | Delvis | [Striden på papper](modell/strid-pa-papper.md) |
-| 16 | Utrustningen ger val, inte en stege | I huvudsak ja, efter beslut | [Striden på papper](modell/strid-pa-papper.md) |
-| 17 | Pengar som är bränsle håller prisnivån | Delvis: håller ett vanligt år, faller 29–42 % på två veckor när världen eldar mer än den kan ladda. Tre beslut införda i 8.2: laddregel, lager och full täckning. En dubbel skörd sänker ändå priserna, och det är avsett. Sparande: reaktorsteg räknar det som sparas (4.5), och reaktorer kan då stå stilla när sparandet upphör | [Penningmängd](modell/penningmangd.md) |
+| 1 | The journey carries the game | Partly | [Journey, mechanics, beginners](paper-tests/journey-mechanics-beginners.md) |
+| 2 | The economy stands steady | Holds, after decisions | [Economy and scale](model/economy-and-scale.md) |
+| 3 | The game holds at every player count | Holds, after decisions | [Economy and scale](model/economy-and-scale.md) |
+| 4 | Builders and robbers can share a world | Partly | [Robbers, veterans, simulation, siege](paper-tests/robbers-veterans-simulation-siege.md) |
+| 5 | Three mechanics are enough | No; rewritten as combat and field work in four kinds (sections 3.2 and 3.8) | [Journey, mechanics, beginners](paper-tests/journey-mechanics-beginners.md) |
+| 6 | Progression without levels holds in the long run | Partly | [Robbers, veterans, simulation, siege](paper-tests/robbers-veterans-simulation-siege.md) |
+| 7 | The simulation is noticed | Partly | [Robbers, veterans, simulation, siege](paper-tests/robbers-veterans-simulation-siege.md) |
+| 8 | The world is the right size | Holds up to 1,500 concurrent in the open ground and 5,000 in all (17.6) | [Economy and scale](model/economy-and-scale.md), [Planet size](model/planet-size.md) |
+| 9 | A siege is worth the effort | No | [Robbers, veterans, simulation, siege](paper-tests/robbers-veterans-simulation-siege.md) |
+| 10 | The breadth can be learned | Partly | [Journey, mechanics, beginners](paper-tests/journey-mechanics-beginners.md) |
+| 11 | Several worlds hang together | Holds, even with three worlds | [Economy and scale](model/economy-and-scale.md) |
+| 12 | Dangerous minor factions can be read | Holds, after decisions | [Economy and scale](model/economy-and-scale.md) |
+| 13 | The world grows with the population | Partly | [Economy and scale](model/economy-and-scale.md), the conversion |
+| 14 | Procedural cities hang together | Partly | [Towns](paper-tests/towns.md) |
+| 15 | The sensor lock carries the combat | Partly | [Combat on paper](model/combat-on-paper.md) |
+| 16 | The gear gives choices, not a ladder | Mostly yes, after decisions | [Combat on paper](model/combat-on-paper.md) |
+| 17 | Money that is fuel holds the price level | Partly: holds in an ordinary year, falls 29–42 % in two weeks when the world burns more than it can charge. Three decisions entered in 8.2: charging rule, stock and full coverage. A double harvest lowers prices all the same, and that is intended. Saving: reactor steps count what is saved (4.5), and reactors can then stand idle when the saving stops | [Money supply](model/money-supply.md) |
 
-Frågorna och hur de prövades:
+The questions and how they were tested:
 
-| # | Antagande | Frågan | Hur det kan prövas i koncept |
+| # | Assumption | The question | How it can be tested in the concept |
 |---|---|---|---|
-| 1 | Resan bär spelet | Är en kvart från A till B intressant den femtionde gången? | Skriv ut tio körningar med olika last, årstid och väder. Blir besluten olika? |
-| 2 | Ekonomin står stadigt | Finns ett läge den inte kommer ur? | Räkna på källor och slut: energi in, energi ut, sigillerat och osigillerat, vid 50 och 5 000 spelare. |
-| 3 | Spelet håller vid alla spelarantal | Fungerar kedjan varv → order → malm → frakt med noll spelare, och med tusentals? | Gå igenom en vecka i världen i båda ytterlägena, steg för steg. |
-| 4 | Byggare och rånare kan dela värld | Stannar den som blir rånad? | Skriv ut vad en rånad åkare förlorar, får tillbaka och kan göra härnäst, zon för zon. |
-| 5 | Tre mekaniker räcker | Går alla tio uppdragsformer att beskriva med signatur och de tre mekanikerna? | Gör tabellen: uppdrag mot mekanik. Det som inte går in är ett fjärde system. |
-| 6 | Progression utan nivåer håller i längden | Vad vill en spelare efter 500 timmar? | Skriv tre veteraners mål på de tre axlarna. |
-| 7 | Simuleringen märks | Kan en spelare berätta varför något hände? | Skriv ett exempel på Hamnbladet och tre därför-rader ur samma händelsekedja. |
-| 8 | Världen är lagom stor | Möter spelare varandra på lederna utan att trängas? | Räkna på täthet: spelare per kilometer led vid olika antal. |
-| 9 | Belägring är värd insatsen | Varför angriper någon, och varför försvarar någon? | Skriv ut en belägring från förklaring till efterspel, från båda sidor. |
-| 10 | Bredden går att lära sig | Förstår en ny spelare vad hen ska göra första kvällen? | Skriv lärlingens första tre expeditioner. |
-| 11 | Flera världar hänger ihop | Vad får en spelare att frakta mellan planeter, och vad hindrar att en värld töms? | Skriv ut handeln mellan två världar över en årscykel. |
-| 12 | Farliga småfraktioner går att läsa | Kan en spelare lära sig vad en fraktion tål, och växer hoten ur ekonomin utan att ta över världen? | Följ ett fredlöst lag, ett Verk och ett bo genom en årscykel: vad de får tag på, hur de växer, vad som stoppar dem. |
-| 13 | Världen växer med befolkningen | Hinner megastaden och nya navstäder växa i takt med spelarna, och vad händer under tiden? | Följ en värld från 500 till 5 000 spelare: när energin tar slut, när lederna blir fulla, vilken spelarstad som blir navstad. |
-| 14 | Procedurella städer hänger ihop | Hittar en spelare rätt i en stad hen aldrig sett, och ser tre megastäder ut som tre olika platser? | Generera de tre megastäderna på papper ur reglerna i 14.5 och 14.6: skelett, skeden, distrikt, landmärken. Gå en väg genom var och en. |
-| 15 | Sensorlåset bär striden | Är en målbaserad strid med åtta förmågor engagerande i en kvart, och går varje sätt att dölja sig att bemöta? | Skriv tre strider steg för steg (två mot tre till fots, ett överfall på en konvoj, en belägring) och lista varje beslut. Ställ upp alla sätt att bryta ett lås mot deras motåtgärder. |
-| 16 | Utrustningen ger val, inte en stege | Finns det en uppsättning som alltid är bäst, och har varje vapen, viktklass och stridschip en situation där det är rätt val? | Ställ de åtta spelstilarna i 7.1 mot varandra på tre avstånd och i tre väder. Leta efter den uppsättning som vinner överallt och det föremål ingen skulle välja. |
-| 17 | Pengar som är bränsle håller prisnivån | Tar pengarna slut när världen arbetar hårt, och sparar spelare celler i stället för att använda sin utrustning? | Följ mängden celler och prisnivån genom en årscykel vid 50 och 5 000 spelare: vad som laddas, eldas upp, sparas och går med skeppet. |
+| 1 | The journey carries the game | Is a quarter of an hour from A to B interesting the fiftieth time? | Write out ten runs with different cargo, season and weather. Do the decisions differ? |
+| 2 | The economy stands steady | Is there a state it cannot get out of? | Count sources and sinks: energy in, energy out, sealed and unsealed, at 50 and 5,000 players. |
+| 3 | The game holds at every player count | Does the chain shipyard → order → ore → freight work with zero players, and with thousands? | Go through a week in the world at both extremes, step by step. |
+| 4 | Builders and robbers can share a world | Does someone who has been robbed stay? | Write out what a robbed hauler loses, gets back and can do next, zone by zone. |
+| 5 | Three mechanics are enough | Can all ten mission forms be described with signature and the three mechanics? | Make the table: missions against mechanics. What does not fit is a fourth system. |
+| 6 | Progression without levels holds in the long run | What does a player want after 500 hours? | Write three veterans' goals on the three axes. |
+| 7 | The simulation is noticed | Can a player tell why something happened? | Write an example of the Harbor Bulletin and three why-lines from the same chain of events. |
+| 8 | The world is the right size | Do players meet on the roads without crowding? | Count density: players per kilometer of road at different counts. |
+| 9 | A siege is worth the effort | Why does anyone attack, and why does anyone defend? | Write out a siege from declaration to aftermath, from both sides. |
+| 10 | The breadth can be learned | Does a new player understand what to do the first evening? | Write the apprentice's first three expeditions. |
+| 11 | Several worlds hang together | What makes a player haul between planets, and what keeps a world from being emptied? | Write out the trade between two worlds over a year cycle. |
+| 12 | Dangerous minor factions can be read | Can a player learn what a faction can bear, and do the threats grow out of the economy without taking over the world? | Follow an outlaw crew, a Works and a nest through a year cycle: what they get hold of, how they grow, what stops them. |
+| 13 | The world grows with the population | Do the megacity and new hub towns manage to grow in step with the players, and what happens meanwhile? | Follow a world from 500 to 5,000 players: when the energy runs out, when the roads get full, which player town becomes a hub town. |
+| 14 | Procedural cities hang together | Does a player find their way in a city they have never seen, and do three megacities look like three different places? | Generate the three megacities on paper from the rules in 14.5 and 14.6: skeleton, phases, districts, landmarks. Walk a route through each. |
+| 15 | The sensor lock carries the combat | Is a target-based fight with eight abilities engaging for a quarter of an hour, and can every way of hiding be countered? | Write three fights step by step (two against three on foot, an ambush on a convoy, a siege) and list every decision. Set out all ways of breaking a lock against their countermeasures. |
+| 16 | The gear gives choices, not a ladder | Is there one set that is always best, and does every weapon, weight class and combat chip have a situation where it is the right choice? | Set the eight play styles in 7.1 against each other at three distances and in three kinds of weather. Look for the set that wins everywhere and the item no one would choose. |
+| 17 | Money that is fuel holds the price level | Does the money run out when the world works hard, and do players save cells instead of using their gear? | Follow the quantity of cells and the price level through a year cycle at 50 and 5,000 players: what is charged, burned, saved and goes with the ship. |
 
-## 16. Tekniken: nätverket
+## 16. The technology: the network
 
-Avsnitt 16–18 säger hur spelet byggs. Motorn är Godot. Principen är att ta färdigt det som går och bygga bara
-det som är spelets eget. Underlaget, med källor och licenser, finns i [underlag/](underlag/).
+Sections 16–18 say how the game is built. The engine is Godot. The principle is to take ready-made what can be
+taken and to build only what is the game's own. The research, with sources and licenses, is in
+[research/](research/).
 
-Tre egenskaper hos spelet gör tekniken enklare, och den lutar sig mot dem:
+Three properties of the game make the technology simpler, and it leans on them:
 
-- **Striden är målbaserad** (3.7). En förmåga mot ett mål är en händelse, inte en kula. Servern avgör inga
-  träffar i en fysikmotor.
-- **Signaturen avgör vem som ser vem** (3.1). Samma regel avgör vad servern skickar till vilken klient.
-- **Det som går utan tillsyn följer enkla regler.** En skördare går tills kassetten är slut eller silon är full.
-  Det räknas ut i efterhand och simuleras inte sekund för sekund.
+- **Combat is target-based** (3.7). An ability against a target is an event, not a bullet. The server decides no
+  hits in a physics engine.
+- **Signature decides who sees whom** (3.1). The same rule decides what the server sends to which client.
+- **What runs unattended follows simple rules.** A harvester runs until the cassette is spent or the silo is full.
+  That is worked out afterward and not simulated second by second.
 
-### 16.1 Programmen
+### 16.1 The programs
 
 ```
- klienter (Godot)
+ clients (Godot)
      │  UDP (LiteNetLib)
  ┌───▼────────┐
- │  Gateway   │  anslutning, inloggning, omkoppling
+ │  Gateway   │  connection, login, switching
  └───┬────────┘
      │
- ┌───▼──────────────────────────────── en planet ───────────────────────────────┐
- │  Världsserver            ägarskap, indelning, världens klocka, väder, årstid │
- │     ├── Cellserver 1 … N  simulerar allt som finns i sina rutor              │
- │     └── tjänster:  NPC-strategi · ekonomi och huvudbok · kontrakt och marknad │
- │                    strukturer och produktion · delta-lagret · socialt ·      │
- │                    sparning                                                  │
+ ┌───▼──────────────────────────────── one planet ──────────────────────────────┐
+ │  World server            ownership, partition, world clock, weather, season  │
+ │     ├── Cell server 1 … N  simulates everything that is in its cells         │
+ │     └── services:  NPC strategy · economy and ledger · contracts and market  │
+ │                    structures and production · delta layer · social ·        │
+ │                    saving                                                    │
  └───────────────────────────────────────────────────────────────────────────────┘
      │
- klustertjänster (delas av alla planeter): konton, karaktärer, skytteltrafik, databas
+ cluster services (shared by all planets): accounts, characters, shuttle traffic, database
 ```
 
-Alla spelare finns i en värld, i ett kluster. Varje ruta i bilden är en modul med egen gräns, som kan gå som eget
-program på egen maskin. Från första dagen startas sex program, med ett kommando (Docker Compose):
+All players are in one world, in one cluster. Each box in the picture is a module with a boundary of its own, which
+can run as a program of its own on a machine of its own. From the first day six programs are started, with one
+command (Docker Compose):
 
-| Program | Innehåller | Antal |
+| Program | Contains | Count |
 |---|---|---|
-| **Gateway** | Anslutning, inloggning, omkoppling | En |
-| **Cellserver** | Simuleringen | Minst två, alltid, också på utvecklingsdatorn |
-| **Tjänstevärden** | Världsservern med cellhanteraren, och alla övriga tjänster som moduler | En |
-| **NATS** | Meddelanden mellan programmen | En |
-| **PostgreSQL** | All lagring | En |
+| **Gateway** | Connection, login, switching | One |
+| **Cell server** | The simulation | At least two, always, also on the development machine |
+| **Service host** | The world server with the cell manager, and all other services as modules | One |
+| **NATS** | Messages between the programs | One |
+| **PostgreSQL** | All storage | One |
 
-- **Två cellservrar på samma planet, alltid.** Gränser, skuggor, överlämning, ägarregister och löpnummer är då
-  verkliga från första dagen och prövas av varje test. De går inte att lägga till efteråt.
-- **Modulerna i tjänstevärden talar som främlingar.** De når varandra, och nås av cellservrarna, bara genom
-  meddelanden som går att skicka över en ledning: inga delade objekt, inget delat minne, alltid med väntan på
-  svar. Ett test håller regeln. Att flytta ut en modul till eget program är då att ändra var den startas.
-- **Varje tjänst har en ägare per sak** (en struktur, ett kontrakt, ett gille), som läses in, svarar och sparas.
-  Det är formen Orleans kräver, så koden passar den dag Orleans tas in.
-- **Varje vecka körs den fulla formen:** varje modul som eget program och tre cellservrar, mot låtsasklienter
-  (16.14). Tre cellservrar ger ett hörn där tre möts, vilket två aldrig ger.
-- **Efter mätning tas detta in:** den fulla formen också på dagen, Orleans, k3s (Kubernetes) och fler maskiner.
+- **Two cell servers on the same planet, always.** Borders, shadows, hand-over, ownership registry and fencing
+  number are then real from the first day and tested by every test. They cannot be added afterward.
+- **The modules in the service host speak as strangers.** They reach each other, and are reached by the cell
+  servers, only through messages that can be sent over a wire: no shared objects, no shared memory, always
+  waiting for a reply. A test holds the rule. Moving a module out to a program of its own is then a matter of
+  changing where it is started.
+- **Each service has one owner per thing** (a structure, a contract, a guild), which is loaded, answers and is
+  saved. It is the form Orleans requires, so the code fits the day Orleans is brought in.
+- **Every week the full form is run:** each module as a program of its own and three cell servers, against bots
+  (16.14). Three cell servers give a corner where three meet, which two never give.
+- **After measurement this is brought in:** the full form also by day, Orleans, k3s (Kubernetes) and more machines.
 
-### 16.2 Tjänsterna
+### 16.2 The services
 
-| Tjänst | Ansvar | Tillstånd |
+| Service | Responsibility | State |
 |---|---|---|
-| **Gateway** | Håller klientens anslutning, kontrollerar inloggning, begränsar takt, kopplar klienten till rätt cellserver och byter cellserver utan att klienten märker det. Klienten ser aldrig klustrets inre. | Inget |
-| **Världsserver** (en per planet) | Indelningen, världens klocka, väder och årstid. Innehåller cellhanteraren (16.10). | Litet, i minnet; ägarregistret ligger i databasen |
-| **Cellserver** (flera per planet) | Simulerar allt i sina rutor som finns nära en spelare: rörelse, strid, fältarbete, NPC:er med kropp. Har sista ordet om det. | Entiteterna i rutorna |
-| **NPC-strategi** | Fraktioner, småfraktioner och NPC-aktörer i stort: kassor, mål, rutter, beslut. Går i minuter. | Aktörernas minne och planer |
-| **Ekonomi och huvudbok** | Varje överföring av celler och varor, bokförd med källa och slut. Den enda som får skapa eller förstöra något. | Huvudboken |
-| **Kontrakt och marknad** | Kontrakt, order, panter, butikers lager, regionala handelsnät. | Kontrakt och order |
-| **Strukturer och produktion** | Skördare, gårdar, fabriker, kraftverk, arrende (16.8). | Strukturernas tillstånd |
-| **Delta-lagret** | Allt spelare har ändrat i världen, uppdelat rumsligt och versionerat. Cellservrarna läser ur det; det är ingen egen ström till klienterna. | Deltan |
-| **Socialt** | Gillen och deras bok, grupper, post, samtal. | Gillen, post |
-| **Sparning** | Den enda som skriver läge och tillstånd till lagringen. | Skrivkön |
-| **Konton och karaktärer** (kluster) | Inloggning, en karaktär per konto, den neurala registreringen. | Konton |
-| **Skytteltrafik** (kluster) | Flyttar en karaktär och containrar mellan två planeters världsservrar. | Resor |
+| **Gateway** | Holds the client's connection, checks login, limits rate, connects the client to the right cell server and switches cell server without the client noticing. The client never sees the cluster's inside. | None |
+| **World server** (one per planet) | The partition, the world clock, weather and season. Contains the cell manager (16.10). | Small, in memory; the ownership registry is in the database |
+| **Cell server** (several per planet) | Simulates everything in its cells that is near a player: movement, combat, field work, NPCs with a body. Has the last word on it. | The entities in the cells |
+| **NPC strategy** | Factions, minor factions and NPC actors at large: treasuries, goals, routes, decisions. Runs in minutes. | The actors' memory and plans |
+| **Economy and ledger** | Every transfer of cells and goods, booked with source and sink. The only one that may create or destroy anything. | The ledger |
+| **Contracts and market** | Contracts, orders, bonds, shops' stock, regional trade networks. | Contracts and orders |
+| **Structures and production** | Harvesters, farms, factories, power plants, leases (16.8). | The structures' state |
+| **Delta layer** | Everything players have changed in the world, spatially partitioned and versioned. The cell servers read from it; it is no stream of its own to the clients. | Deltas |
+| **Social** | Guilds and their book, groups, mail, conversations. | Guilds, mail |
+| **Saving** | The only one that writes state and condition to storage. | The write queue |
+| **Accounts and characters** (cluster) | Login, one character per account, the neural registration. | Accounts |
+| **Shuttle traffic** (cluster) | Moves a character and containers between two planets' world servers. | Journeys |
 
-**Huvudboken är regeln om källor och slut (3.5) i kod.** Ingen annan tjänst kan ändra ett saldo eller ett lager.
-De begär en överföring, och huvudboken godkänner eller vägrar. Summan av allt som finns är källorna minus
-sluten, och ett fel syns som en differens.
+**The ledger is the rule of sources and sinks (3.5) in code.** No other service can change a balance or a stock.
+They request a transfer, and the ledger approves or refuses. The sum of everything that exists is the sources minus
+the sinks, and a fault shows as a difference.
 
-**Tekniken.**
+**The technology.**
 
-| Del | Tas färdigt | Byggs |
+| Part | Taken ready-made | Built |
 |---|---|---|
-| Klient | Godot 4 med C# | Spelet |
-| Spelets regler | — | **Regelbiblioteket:** C# utan motorns typer: rörelse, strid, fältarbete, signatur, mark, och allt som påverkar spelet hos ett föremål (mått, vikt, fotavtryck, plan). Klient och servrar använder samma kod. |
-| Det som syns | — | **Generatorbiblioteket:** ett eget projekt i C# som gör ett recept till form och yta (17). Bara klienten använder det. |
-| Servrar | .NET; varje server är ett fristående program som använder regelbiblioteket | — |
-| Klient till gateway | LiteNetLib (UDP, pålitliga och opålitliga kanaler), MessagePack-CSharp | Kryptering ovanpå, omkopplingen |
-| Cellserver | Arch (ECS) | Simuleringen |
-| Mellan program | NATS med JetStream: anrop, händelser, upptäckt, rapporter om last | — |
-| Lagring | PostgreSQL | Huvudboken (dubbel bokföring i en transaktion, med nyckel mot dubbel leverans), sparningen, ägarregistret |
-| Långsamma tjänster | Orleans, när de sprids över flera maskiner | Tjänsternas innehåll |
-| Konton | OpenIddict med ASP.NET Identity | Den neurala registreringen |
-| Drift och mätning | Docker Compose, senare k3s; OpenTelemetry, Prometheus | Cellhanteraren |
+| Client | Godot 4 with C# | The game |
+| The game's rules | — | **The rule library:** C# without the engine's types: movement, combat, field work, signature, ground, and everything that affects the game for an item (size, weight, footprint, plan). Client and servers use the same code. |
+| What is seen | — | **The generator library:** a project of its own in C# that turns a recipe into form and surface (17). Only the client uses it. |
+| Servers | .NET; each server is a stand-alone program that uses the rule library | — |
+| Client to gateway | LiteNetLib (UDP, reliable and unreliable channels), MessagePack-CSharp | Encryption on top, the switching |
+| Cell server | Arch (ECS) | The simulation |
+| Between programs | NATS with JetStream: calls, events, discovery, load reports | — |
+| Storage | PostgreSQL | The ledger (double-entry bookkeeping in one transaction, with a key against double delivery), the saving, the ownership registry |
+| Slow services | Orleans, when they are spread over several machines | The services' content |
+| Accounts | OpenIddict with ASP.NET Identity | The neural registration |
+| Operation and measurement | Docker Compose, later k3s; OpenTelemetry, Prometheus | The cell manager |
 
-**Licenser.** Det som tas in är MIT, Apache, Boost eller CC0, och varje beroende kontrolleras i sin egen
-licensfil först. Kod under GPL och AGPL (SWGEmu Core3, Ryzom Core, ACEmulator, TrinityCore) får läsas, aldrig
-kopieras.
+**Licenses.** What is brought in is MIT, Apache, Boost or CC0, and each dependency is checked against its own
+license file first. Code under GPL and AGPL (SWGEmu Core3, Ryzom Core, ACEmulator, TrinityCore) may be read, never
+copied.
 
-### 16.3 Indelningen
+### 16.3 The partition
 
-En planets mark (17.6) delas i rutor, och varje ruta ägs av en cellserver. Indelningen följer var spelarna är.
+A planet's ground (17.6) is divided into cells, and each cell is owned by a cell server. The partition follows
+where the players are.
 
-- **En fråga, ett svar.** All annan kod ställer en enda fråga till indelningen: *vem äger den här punkten?* Hur
-  svaret räknas ut kan bytas utan att något annat ändras.
-- **Rutorna kan delas.** En ruta är 2 km som störst. En ruta över sitt tak delas i fyra, och de i fyra igen, ned
-  till 250 m, som är längre än vapnens räckvidd. Fyra rutor med låg last blir en igen.
-- **Rutor tilldelas servrar efter last** (spelare, NPC:er med kropp, strider). En cellserver äger en
-  sammanhängande grupp rutor. En server över sitt tak lämnar rutor i kanten till en granne eller till en ny
-  server. Rutor utan spelare har ingen server.
-- **Tröghet.** Tilldelningen ändras långsamt, och en entitet byter ägare först när den är en bit in hos grannen,
-  så att den som står på gränsen inte studsar fram och tillbaka.
-- **Nödbromsen.** Blir den minsta rutan överfull sänks takten i den och i alla rutor inom skotthåll, lika mycket,
-  så att alla som kan påverka varandra lever i samma tid. Spelarna ser hur mycket tiden är sänkt.
+- **One question, one answer.** All other code asks the partition a single question: *who owns this point?* How the
+  answer is worked out can be changed without anything else changing.
+- **The cells can be split.** A cell is 2 km at the largest. A cell over its ceiling is split in four, and those in
+  four again, down to 250 m, which is longer than the weapons' range. Four cells with low load become one again.
+- **Cells are assigned to servers by load** (players, NPCs with a body, fights). A cell server owns a contiguous
+  group of cells. A server over its ceiling hands cells at the edge to a neighbor or to a new server. Cells
+  without players have no server.
+- **Inertia.** The assignment changes slowly, and an entity changes owner only when it is a bit into the neighbor's
+  side, so that someone standing on the border does not bounce back and forth.
+- **The emergency brake.** If the smallest cell becomes overfull, the rate is lowered in it and in all cells within
+  shot, by the same amount, so that everyone who can affect each other lives in the same time. The players see how
+  much the time is lowered.
 
-**Över gränsen.**
+**Across the border.**
 
-- **Skuggor.** Varje cellserver får en läskopia av grannens entiteter nära gränsen. En spelare ser och kan
-  markera ett mål hos grannen. Skuggorna går direkt mellan cellservrarna eller genom NATS; det avgörs av mätning 7.
-- **Händelser, inte fysik.** En förmåga mot ett mål hos grannen skickas som en händelse till den cellserver som
-  äger målet, och den avgör utfallet.
-- **Ett sällskap har ett ankare.** En besättning, en grupp i strid eller ett jobb med flera händer har ett
-  ankare. Alla i sällskapet ägs av den cellserver som äger ankarets ruta, också den som står en bit in hos
-  grannen, och sällskapet byter server som en enhet. Den som går längre än 150 m från ankaret räknas som ensam.
-- **Ankaret är en sak i världen, inte en anslutning.** Det är i tur och ordning fordonet, jobbets plats,
-  gruppens ledare och annars den som varit längst i sällskapet. En spelare som kopplar ned eller slås ut är
-  kvar som ankare så länge kroppen finns i världen (3.4 och 7.6). Ett utslaget fordon är kvar som ankare så
-  länge vraket står.
-- **När ankaret försvinner går det vidare i samma ordning,** i samma varv och utan att sällskapet byter server.
-  Cellservern som äger sällskapet utser det nya ankaret och sparar det med sällskapet. Står det nya ankaret i
-  en annan servers ruta flyttas sällskapet dit som vid en vanlig överlämning, med samma tröghet. Den som då är
-  längre än 150 m från det nya ankaret räknas som ensam. Ett sällskap med en medlem kvar upphör.
-- **Överlämning.** När en entitet byter cellserver skickar den gamla ägaren hela tillståndet till den nya, och
-  gateway kopplar om klienten. Klienten märker ingenting.
+- **Shadows.** Each cell server gets a read copy of the neighbor's entities near the border. A player sees, and can
+  mark, a target on the neighbor's side. The shadows go directly between the cell servers or through NATS; that is
+  decided by measurement 7.
+- **Events, not physics.** An ability against a target on the neighbor's side is sent as an event to the cell
+  server that owns the target, and it decides the outcome.
+- **A party has an anchor.** A crew, a group in a fight or a job with several hands has an anchor. Everyone in the
+  party is owned by the cell server that owns the anchor's cell, also those who stand a bit into the neighbor's
+  side, and the party changes server as one unit. Whoever goes farther than 150 m from the anchor counts as alone.
+- **The anchor is a thing in the world, not a connection.** It is, in turn, the vehicle, the job's site, the
+  group's leader and otherwise whoever has been in the party longest. A player who disconnects or is knocked out
+  remains the anchor as long as the body is in the world (3.4 and 7.6). A knocked-out vehicle remains the anchor as
+  long as the wreck stands.
+- **When the anchor disappears it passes on in the same order,** in the same turn and without the party changing
+  server. The cell server that owns the party appoints the new anchor and saves it with the party. If the new anchor
+  stands in another server's cell, the party is moved there as in an ordinary hand-over, with the same inertia.
+  Whoever is then farther than 150 m from the new anchor counts as alone. A party with one member left ceases.
+- **Hand-over.** When an entity changes cell server, the old owner sends the whole state to the new one, and the
+  gateway switches the client over. The client notices nothing.
 
-**Stora strider.** En belägring delas i mindre rutor mitt i striden. Belägringens noder (10.4) och reglerna mot
-klungan (3.7) sprider spelarna, och annars finns nödbromsen.
+**Big fights.** A siege is split into smaller cells in the middle of the fight. The siege's nodes (10.4) and the
+rules against the clump (3.7) spread the players out, and otherwise there is the emergency brake.
 
-| Riktvärde | Tal |
+| Guideline | Number |
 |---|---|
-| Spelare per cellserver | 150–300 |
-| Simuleringstakt | 10 gånger i sekunden, 20 för fordon i fart |
-| Samtidiga spelare per planet | 500–5 000 |
-| Cellservrar per planet | 5–40 |
-| NPC:er med kropp per cellserver | Högst 300, och högst två per spelare i närheten |
+| Players per cell server | 150–300 |
+| Simulation rate | 10 times a second, 20 for vehicles at speed |
+| Concurrent players per planet | 500–5,000 |
+| Cell servers per planet | 5–40 |
+| NPCs with a body per cell server | At most 300, and at most two per player nearby |
 
-### 16.4 Vad klienten får veta
+### 16.4 What the client gets to know
 
-Servern skickar en entitet till en klient bara om klienten kan uppfatta den: den är nära, eller dess signatur
-når klientens sensorer. Regeln om signatur (3.1) är alltså bokstavligen vad nätverket gör.
+The server sends an entity to a client only if the client can perceive it: it is near, or its signature reaches
+the client's sensors. The signature rule (3.1) is thus literally what the network does.
 
-- **Fusk.** Klienten kan inte visa det den inte har fått. En släckt crawler bakom en ås finns inte i klientens
-  minne.
-- **Fjärran, starka signaturer** (en fabrik, en konvoj, en strid) skickas som en grov markering i låg takt.
-  Detaljerna kommer när avståndet krymper.
-- **Byggnader är undantaget.** Det som står byggt skickas till alla inom 1 km, oavsett sikt och signatur, så att
-  landskapet ritas utan luckor. Filtret gäller det som rör sig och pågår: spelare, NPC:er, fordon, drift, strid,
-  och vad en byggnad innehåller. En bas göms bakom terräng och avstånd, inte bakom signaturen.
-- **Hur det räknas.** Vem som uppfattar vem räknas en till två gånger i sekunden. Ett rutnät ger kandidaterna i
-  närheten, signaturregeln ger räckvidden, och sikten prövas mot en grov höjdkarta. Det som en gång uppfattats
-  stannar kvar ett par sekunder, så att inget blinkar vid en åskam.
+- **Cheating.** The client cannot show what it has not been given. A doused crawler behind a ridge does not exist
+  in the client's memory.
+- **Distant, strong signatures** (a factory, a convoy, a fight) are sent as a coarse marker at a low rate. The
+  details arrive as the distance shrinks.
+- **Buildings are the exception.** What stands built is sent to everyone within 1 km, regardless of visibility and
+  signature, so that the landscape is drawn without gaps. The filter applies to what moves and is going on:
+  players, NPCs, vehicles, operation, combat, and what a building contains. A base is hidden behind terrain and
+  distance, not behind signature.
+- **How it is worked out.** Who perceives whom is worked out once or twice a second. A grid gives the candidates
+  nearby, the signature rule gives the range, and line of sight is tested against a coarse height map. What has
+  once been perceived stays for a couple of seconds, so that nothing blinks at a ridge crest.
 
-### 16.5 Vad som skickas
+### 16.5 What is sent
 
-| Slag | Exempel | Hur | Takt |
+| Kind | Examples | How | Rate |
 |---|---|---|---|
-| **Läge** | Var något är, åt vilket håll, i vilken fart | Opålitligt: det senaste gäller, ett tappat paket skickas inte om | 10 gånger i sekunden nära, 5 på medelhåll, 1 på långt håll |
-| **Verkan** | Förmåga, träff, skada, steg i ett jobb, värme | Pålitligt och i ordning | När det händer |
-| **Sällan** | Utrustningens recept, namn, en struktur, en plan | Pålitligt: hela saken en gång, sedan bara ändringar | När det ändras |
+| **State** | Where something is, in which direction, at what speed | Unreliable: the latest one counts, a lost packet is not resent | 10 times a second near, 5 at middle range, 1 at long range |
+| **Effect** | Ability, hit, damage, step in a job, heat | Reliable and in order | When it happens |
+| **Rarely** | The gear's recipe, name, a structure, a plan | Reliable: the whole thing once, then only changes | When it changes |
 
-- **In och ut.** Filtret i 16.4 avgör när en sak börjar och slutar skickas. Klienten får hela saken en gång, och
-  ett besked när den försvinner.
-- **Klienten visar andra 150 ms i efterhand** och jämnar ut rörelsen mellan två kända lägen. Sin egen karaktär
-  visar den genast.
-- **Uppåt skickar klienten sitt läge** 10 till 20 gånger i sekunden, opålitligt, och sina avsikter pålitligt.
-- **Varje meddelande bär serverns varvnummer,** så att klient och server menar samma ögonblick.
-- **Ett läge är omkring 14 byte:** heltal i centimeter från rutans hörn.
-- **Protokollet har ett versionsnummer.** Gateway släpper inte in en klient av fel version.
+- **In and out.** The filter in 16.4 decides when a thing starts and stops being sent. The client gets the whole
+  thing once, and a message when it disappears.
+- **The client shows others 150 ms behind** and smooths the movement between two known states. It shows its own
+  character at once.
+- **Upward the client sends its state** 10 to 20 times a second, unreliable, and its intentions reliably.
+- **Every message carries the server's turn number,** so that client and server mean the same moment.
+- **A state is about 14 bytes:** integers in centimeters from the cell's corner.
+- **The protocol has a version number.** The gateway does not let in a client of the wrong version.
 
-| Bandbredd per klient | Ned | Upp |
+| Bandwidth per client | Down | Up |
 |---|---|---|
-| Vildmark | 5 kB/s | 2 kB/s |
-| Stad eller strid | 20 kB/s | 2 kB/s |
-| Tak | 30 kB/s | 4 kB/s |
+| Wilderness | 5 kB/s | 2 kB/s |
+| Town or fight | 20 kB/s | 2 kB/s |
+| Ceiling | 30 kB/s | 4 kB/s |
 
-När taket nås glesas läge ut, det avlägsna först. Verkan glesas aldrig.
+When the ceiling is reached, state is thinned out, the distant first. Effect is never thinned.
 
-### 16.6 Servern har sista ordet
+### 16.6 The server has the last word
 
-- **Klienten skickar avsikter:** gå hit, markera den, använd förmågan, välj *fort* i det här steget.
-- **Klienten rör, servern kontrollerar.** Klienten flyttar sin karaktär och sitt fordon med Godots fysik. Servern
-  kör ingen fysikmotor. Den kontrollerar varje steg mot regler: högsta fart för fordonet och lasten, markens
-  lutning, strukturers volymer, räckvidd. Det som bryter reglerna rättas tillbaka, och upprepade brott loggas.
-- **Fordon mot fordon avgörs av en regel:** fart och vikt ger skadan och vem som stannar.
-- **Allt som har verkan avgörs på servern:** träff, skada, steg i ett jobb, last.
-- **Läget är heltal:** hela centimetrar från kartans hörn. Klienten ritar världen med kameran som nollpunkt.
-- **Planetens stora drag bakas en gång.** Kedjan i 14.2 körs när planeten skapas, till en grov karta som servern
-  och alla klienter har som data. Detaljen ovanpå räknas ur fröet där den behövs.
-- **Samma mark inom centimetrar, och servern avgör.** Klient och server kör samma kod. Servern räknar bara det
-  den behöver: höjd, framkomlighet och fotavtryck. Den kontrollerar rörelse med några centimeters marginal. Där
-  något ska stå exakt (en struktur, en plan) gäller serverns tal, och de skickas till klienten.
+- **The client sends intentions:** go here, mark that, use the ability, choose *fast* in this step.
+- **The client moves, the server checks.** The client moves its character and its vehicle with Godot's physics.
+  The server runs no physics engine. It checks every step against rules: top speed for the vehicle and the cargo,
+  the slope of the ground, structures' volumes, range. What breaks the rules is corrected back, and repeated
+  breaches are logged.
+- **Vehicle against vehicle is decided by a rule:** speed and weight give the damage and who stops.
+- **Everything that has an effect is decided on the server:** hit, damage, step in a job, cargo.
+- **State is integers:** whole centimeters from the map's corner. The client draws the world with the camera as the
+  zero point.
+- **The planet's large features are baked once.** The chain in 14.2 is run when the planet is created, into a
+  coarse map that the server and all clients have as data. The detail on top is worked out from the seed where it is
+  needed.
+- **The same ground to within centimeters, and the server decides.** Client and server run the same code. The
+  server works out only what it needs: height, passability and footprint. It checks movement with a margin of a
+  few centimeters. Where something must stand exactly (a structure, a plan), the server's numbers apply, and they
+  are sent to the client.
 
-### 16.7 NPC:er i tre nivåer
+### 16.7 NPCs on three levels
 
-| Nivå | Var | Takt | Vad |
+| Level | Where | Rate | What |
 |---|---|---|---|
-| **Strategi** | NPC-strategitjänsten | Minuter | Fraktionens budget, en åkares nästa uppdrag, ett rånarbands val av led. Aktören är en post med kassa, minne och en plats i nätet av leder. |
-| **Resa** | NPC-strategitjänsten | Sekunder | Aktörer på väg, långt från spelare, flyttas längs leden utan att simuleras i detalj. |
-| **Kropp** | Cellservern | Simuleringstakten | Nära en spelare får aktören en kropp: sinnen, strid, fältarbete. När spelaren är borta blir den en post igen. |
+| **Strategy** | The NPC strategy service | Minutes | The faction's budget, a hauler's next mission, a robber band's choice of road. The actor is a record with a treasury, memory and a place in the network of roads. |
+| **Journey** | The NPC strategy service | Seconds | Actors on their way, far from players, are moved along the road without being simulated in detail. |
+| **Body** | The cell server | The simulation rate | Near a player the actor gets a body: senses, combat, field work. When the player is gone it becomes a record again. |
 
-- **Samma individ på alla nivåer,** med samma kassa och minne (8.5 och 9.3).
-- **Taket för kroppar** står i 16.3. De närmaste och de som spelare har med att göra får kropp först.
-- **Folkmassan i en megastad** är utsmyckning på klienten, utan tillstånd och utan verkan.
-- **Beslut tas med regler och vägning av nytta.** En språkmodell får skriva repliker och nyhetsblad, aldrig
-  avgöra något.
+- **The same individual on all levels,** with the same treasury and memory (8.5 and 9.3).
+- **The ceiling for bodies** is in 16.3. The nearest ones, and those that players have dealings with, get a body
+  first.
+- **The crowd in a megacity** is decoration on the client, with no state and no effect.
+- **Decisions are made with rules and a weighing of benefit.** A language model may write lines and news sheets,
+  never decide anything.
 
-### 16.8 Det som går utan tillsyn räknas ut i efterhand
+### 16.8 What runs unattended is worked out afterward
 
-En struktur sparar sitt tillstånd och en tidpunkt. När någon besöker den, plundrar den eller frågar efter den
-räknar tjänsten ut vad som hänt sedan sist: hur länge kassetten räckte, när silon blev full, hur många exemplar
-linjen hann. Tiotusentals strukturer kostar ingenting medan ingen tittar. En väckarklocka sätts bara för det
-som andra ska märka, till exempel att en strömlös struktur packas ned.
+A structure saves its state and a point in time. When someone visits it, plunders it or asks about it, the service
+works out what has happened since last time: how long the cassette lasted, when the silo became full, how many
+copies the line managed. Tens of thousands of structures cost nothing while no one is looking. An alarm clock is
+set only for what others are to notice, for example that an unpowered structure is packed down.
 
-### 16.9 Beständighet och fel
+### 16.9 Persistence and faults
 
-- **Huvudboken äger sakerna.** Varje föremål och alla celler står i huvudboken. Ett ägarbyte gäller först när
-  det är bokfört. Cellservern har en kopia av vad en spelare bär.
-- **Cellservern äger förbrukningen.** Ammunition, kassetters laddning och slitage räknas i cellservern och
-  bokförs i klump med några sekunders mellanrum. Faller servern däremellan blir några skott ogjorda, och
-  ingenting kan finnas två gånger.
-- **Läge och tillstånd sparas med några sekunders mellanrum,** av sparningstjänsten ensam.
-- **En cellserver som faller ersätts.** Dess rutor ges till en ny eller till grannarna, och entiteterna läses in
-  från senast sparade läge. Spelarna tappar några sekunder, inget av värde.
-- **Världsservern går att starta om** utan förlust: ägarregistret i databasen är den enda sanningen.
+- **The ledger owns the things.** Every item and all cells are in the ledger. A change of owner counts only when it
+  is booked. The cell server has a copy of what a player carries.
+- **The cell server owns consumption.** Ammunition, the charge of cassettes and wear are counted in the cell server
+  and booked in a lump every few seconds. If the server falls in between, a few shots are undone, and nothing can
+  exist twice.
+- **State and condition are saved every few seconds,** by the saving service alone.
+- **A cell server that falls is replaced.** Its cells are given to a new one or to the neighbors, and the entities
+  are loaded from the last saved state. The players lose a few seconds, nothing of value.
+- **The world server can be restarted** without loss: the ownership registry in the database is the only truth.
 
-### 16.10 Hur klustret körs
+### 16.10 How the cluster is run
 
-Inget klusterramverk skrivs. Färdiga program gör var sin sak, och cellservrarna är vanliga .NET-program med egen
-tråd för sin takt.
+No cluster framework is written. Ready-made programs do one thing each, and the cell servers are ordinary .NET
+programs with a thread of their own for their rate.
 
-| Uppgift | Vem |
+| Task | Who |
 |---|---|
-| Vem äger vilken ruta | **Ägarregistret:** en tabell i PostgreSQL med varje rutas cellserver och varje cellservers löpnummer |
-| Hitta varandra, tala med varandra, rapportera last | NATS |
-| Starta program, och starta om dem som fallit | Docker Compose, senare k3s |
-| Bestämma vem som ska ha vilken ruta | **Cellhanteraren** |
+| Who owns which cell | **The ownership registry:** a table in PostgreSQL with each cell's cell server and each cell server's fencing number |
+| Find each other, talk to each other, report load | NATS |
+| Start programs, and restart those that have fallen | Docker Compose, later k3s |
+| Decide who is to have which cell | **The cell manager** |
 
-- **Cellhanteraren** är det enda som byggs för klustrets skull. Den sitter i världsservern, läser lasten,
-  bestämmer vilken cellserver som har vilken ruta, skriver det i ägarregistret och låter starta och stänga
-  cellservrar. Den når startaren genom ett enda gränssnitt, så bytet från Docker Compose till k3s är en klass.
-- **Löpnumret skyddar mot dubbla ägare.** En cellserver får ett löpnummer när den startas och ett nytt varje
-  gång dess rutor ändras. Allt den vill spara eller bokföra bär numret, och sparningen, huvudboken och gateway
-  vägrar ett gammalt. En cellserver som har hängt sig, blivit ersatt och vaknar igen blir avvisad och stänger
-  sig. Numret sitter på cellservern och inte på rutan, eftersom ett sällskap kan ägas av en annan server än
-  rutans (16.3).
-- **Orleans står vid sidan, när det tas in.** Cellservrar och gateway är klienter till Orleans, inte medlemmar i
-  dess kluster, så tjänsternas felvakt kan aldrig rösta ut en hårt lastad cellserver.
-- **Faller gateway fryser världen.** En cellserver som tappar gateway stannar sin simulering och fortsätter
-  när gateway är tillbaka. Ingen spelare förlorar något på ett fel som är serverns (3.4).
-- **Uppdatering.** Cellservrarna byts i ett kort, annonserat stopp per planet, och spelarna loggas ut enligt
-  3.4. Minuterna före stoppet kan ingen ny strid börja. Gateway och tjänsterna byts ett program i taget utan stopp.
-- **Reserven,** om mätningarna visar att uppsättningen inte håller: Orleans också för rutornas placering.
+- **The cell manager** is the only thing built for the cluster's sake. It sits in the world server, reads the load,
+  decides which cell server has which cell, writes it in the ownership registry and has cell servers started and
+  stopped. It reaches the starter through a single interface, so the change from Docker Compose to k3s is one class.
+- **The fencing number protects against double owners.** A cell server gets a fencing number when it is started and
+  a new one every time its cells change. Everything it wants to save or book carries the number, and the saving, the
+  ledger and the gateway refuse an old one. A cell server that has hung, been replaced and wakes up again is
+  rejected and shuts itself down. The number sits on the cell server and not on the cell, since a party can be owned
+  by a different server than the cell's (16.3).
+- **Orleans stands beside it, when it is brought in.** Cell servers and gateway are clients of Orleans, not members
+  of its cluster, so the services' failure detector can never vote out a heavily loaded cell server.
+- **If the gateway falls the world freezes.** A cell server that loses the gateway stops its simulation and
+  continues when the gateway is back. No player loses anything to a fault that is the server's (3.4).
+- **Update.** The cell servers are replaced in a short, announced stop per planet, and the players are logged out
+  according to 3.4. In the minutes before the stop no new fight can begin. The gateway and the services are
+  replaced one program at a time without a stop.
+- **The reserve,** if the measurements show that the setup does not hold: Orleans also for the placement of cells.
 
-**Tre förlopp.**
+**Three courses of events.**
 
-1. *En spelare loggar in.* Gateway läser i registret vem som äger rutan och kopplar klienten dit.
-2. *En stad fylls.* Cellservern rapporterar hög last. Cellhanteraren låter starta en till och skriver över några
-   rutor på den, och den gamla lämnar över det som finns i dem.
-3. *En cellserver faller.* En ny startas, skrivs in som ägare med nytt löpnummer och läser in senast sparade läge.
+1. *A player logs in.* The gateway reads in the registry who owns the cell and connects the client there.
+2. *A town fills.* The cell server reports high load. The cell manager has one more started and overwrites some
+   cells to it, and the old one hands over what is in them.
+3. *A cell server falls.* A new one is started, entered as owner with a new fencing number and loads the last saved
+   state.
 
-### 16.11 Resan mellan planeter
+### 16.11 The journey between planets
 
-Skytteln är en egen ruta som följer med. Under de fem minuterna (6.6) flyttar skytteltjänsten karaktären till
-den andra planetens världsserver, och klienten genererar ankomstplatsen i bakgrunden.
+The shuttle is a cell of its own that travels along. During the five minutes (6.6) the shuttle service moves the
+character to the other planet's world server, and the client generates the arrival place in the background.
 
-### 16.12 Inloggning, kryptering och skydd
+### 16.12 Login, encryption and protection
 
-- **Inloggning** går över HTTPS till kontotjänsten, som ger en biljett med kort livslängd och en nyckel för
-  sessionen. Gateway svarar bara den som visar en giltig biljett i sitt första paket.
-- **Trafiken krypteras** paket för paket med sessionens nyckel, i ett tunt lager ovanpå LiteNetLib med .NET:s
-  inbyggda krypto.
-- **Takt och storlek begränsas** per klient i gateway. Överbelastning utifrån möts av värdleverantörens skydd.
-- **Klienten litas aldrig på.** Det den inte får veta skickas inte (16.4), och det den påstår kontrolleras (16.6).
-- **Servern loggar det som avslöjar fusk och botar:** rättade rörelser, omöjliga takter, dygn utan paus, och
-  varje bokning i huvudboken.
+- **Login** goes over HTTPS to the account service, which gives a ticket with a short life and a key for the
+  session. The gateway answers only someone who shows a valid ticket in their first packet.
+- **The traffic is encrypted** packet by packet with the session's key, in a thin layer on top of LiteNetLib with
+  .NET's built-in crypto.
+- **Rate and size are limited** per client in the gateway. Overload from outside is met by the hosting provider's
+  protection.
+- **The client is never trusted.** What it is not to know is not sent (16.4), and what it claims is checked (16.6).
+- **The server logs what reveals cheating and bots:** corrected movements, impossible rates, days without a break,
+  and every booking in the ledger.
 
-### 16.13 Säkerhetskopior
+### 16.13 Backups
 
-- **Löpande kopia.** Databasens ändringslogg arkiveras fortlöpande till en annan plats, och en hel kopia tas
-  varje natt. En andra databas följer den första och kan ta över.
-- **Vid en olycka** förloras högst en minut, och världen är uppe inom en timme.
-- **Hela världen eller ingenting.** En återställning gäller alla planeter och huvudboken till samma ögonblick,
-  eftersom en del skulle skapa eller förstöra värde.
-- **Återställningen övas** regelbundet på en kopia.
+- **Continuous copy.** The database's change log is archived continuously to another place, and a whole copy is
+  taken every night. A second database follows the first and can take over.
+- **In an accident** at most a minute is lost, and the world is up within an hour.
+- **The whole world or nothing.** A restore applies to all planets and the ledger at the same moment, since a part
+  would create or destroy value.
+- **The restore is practiced** regularly on a copy.
 
-### 16.14 Låtsasklienter
+### 16.14 Bots
 
-En låtsasklient är ett program utan bild som loggar in genom gateway och spelar som en spelare, med samma
-regelbibliotek och nätverkskod som klienten. Den byggs före det mesta av spelet; mätningarna i 18.2 kräver den.
+A bot is a program without a picture that logs in through the gateway and plays like a player, with the same rule
+library and network code as the client. It is built before most of the game; the measurements in 18.2 require it.
 
-- **Last:** hundratals mot en cellserver, tusentals mot en planet.
-- **Överlämning och fall:** låtsasklienter korsar gränser medan cellservrar flyttas, fryses och dödas.
-- **Ekonomi:** låtsasklienter med yrken kör veckor av spel på timmar mot huvudboken.
-- **Vid varje ändring** körs en liten värld med två cellservrar, och **varje vecka** den fulla formen (16.1).
-  Summan i huvudboken ska stämma. Körningarna görs av en maskin som inte är utvecklingsdatorn, så att utslaget
-  inte är byggarens eget ord ([arbetssättet](ai-handover.md)).
+- **Load:** hundreds against one cell server, thousands against a planet.
+- **Hand-over and fall:** bots cross borders while cell servers are moved, frozen and killed.
+- **Economy:** bots with trades run weeks of play in hours against the ledger.
+- **At every change** a small world with two cell servers is run, and **every week** the full form (16.1). The sum
+  in the ledger must match. The runs are made by a machine that is not the development machine, so that the verdict
+  is not the builder's own word ([the way of working](ai-handover.md)).
 
-### 16.15 Spelledarverktyg
+### 16.15 Game-master tools
 
-- **Se:** en karta med rutor, cellservrar, last och spelare, och huvudbokens flöden.
-- **Rätta:** flytta en karaktär som sitter fast, återföra ett föremål genom huvudboken, stänga av ett konto.
-- **Granska:** anmälda stämplar, namn och samtal.
-- **Allt en spelledare gör bokförs** med namn och orsak. Ingenting skapas vid sidan av huvudboken.
+- **See:** a map with cells, cell servers, load and players, and the ledger's flows.
+- **Correct:** move a character that is stuck, return an item through the ledger, shut off an account.
+- **Review:** reported stamps, names and conversations.
+- **Everything a game master does is booked** with name and reason. Nothing is created beside the ledger.
 
-## 17. Tekniken: procedurell generering
+## 17. The technology: procedural generation
 
-### 17.1 Allt är ett recept
+### 17.1 Everything is a recipe
 
-Inget tillverkat i världen är en färdig modell. Varje sak är ett **recept**: några tiotal tal som en generator
-gör om till form och yta. Receptet är ritningen med platser i 7.7, ifylld av hantverkaren.
+Nothing made in the world is a finished model. Each thing is a **recipe**: a few tens of numbers that a generator
+turns into form and surface. The recipe is the blueprint with slots in 7.7, filled in by the crafter.
 
 ```
-recept = ritning + material + tillverkarens val + frö
+recipe = blueprint + material + the maker's choices + seed
                 │
-           generator (samma på alla klienter)
+           generator (the same on all clients)
                 │
-        form, yta, kollision, detaljnivåer
+        form, surface, collision, levels of detail
 ```
 
-- **Allt tillverkat genereras helt:** vapen, verktyg, dräktens hårda delar, fordon, maskiner, hus, inredning.
-- **Det levande har en handgjord grund som formas av tal:** kropp, ansikte, händer, hår, djurens riggmallar,
-  växternas blad och bark.
-- **Det handgjorda tas ur fria bibliotek (CC0):** kropp ur MPFB2, rörelser och djur ur Quaternius, ytor ur
-  ambientCG och Poly Haven, ljudlager ur fria samlingar. Det som inte finns fritt förs upp på en köplista.
-- **Profiler, grammatiker och byggspråk skrivs som tal och text,** så att de görs utan modelleringsprogram och
-  bedöms på stillbilder.
-- **Nätverket skickar receptet,** inte modellen. Klienten bygger formen när den behövs och sparar den, med
-  receptet som nyckel.
-- **Måtten fryses, utseendet följer med.** Det som påverkar spelet (mått, vikt, fotavtryck, plan, fästpunkter)
-  räknas en gång när föremålet tillverkas, sparas som tal i föremålet och ändras aldrig. Utseendet inom måtten
-  följer den senaste generatorn. Ett hus kan få finare fasad, aldrig en flyttad vägg.
-- **Servern bygger aldrig det som syns.** Den läser de frysta talen.
-- **En serie är en form.** Alla exemplar ur samma mall (7.7) delar recept och form i minnet.
+- **Everything made is generated in full:** weapons, tools, the suit's hard parts, vehicles, machines, houses,
+  furnishings.
+- **The living has a hand-made base that is shaped by numbers:** body, face, hands, hair, the animals' rig
+  templates, the plants' leaves and bark.
+- **The hand-made is taken from free libraries (CC0):** body from MPFB2, movements and animals from Quaternius,
+  surfaces from ambientCG and Poly Haven, sound layers from free collections. What is not available free goes on a
+  shopping list.
+- **Profiles, grammars and building languages are written as numbers and text,** so that they are made without
+  modeling software and judged on stills.
+- **The network sends the recipe,** not the model. The client builds the form when it is needed and saves it, with
+  the recipe as the key.
+- **The measures are frozen, the look follows along.** What affects the game (size, weight, footprint, plan,
+  attachment points) is worked out once when the item is made, saved as numbers in the item and never changed. The
+  look within the measures follows the latest generator. A house can get a finer facade, never a moved wall.
+- **The server never builds what is seen.** It reads the frozen numbers.
+- **A series is one form.** All copies from the same template (7.7) share recipe and form in memory.
 
-**Bildstilen är sann och stram:** riktiga proportioner, riktiga material, enkelt ljus.
+**The picture style is true and spare:** real proportions, real materials, simple light.
 
-- Ingen kant är skarp. Rundningen görs i ytan, så att den inte kostar trianglar.
-- Ytorna bygger på uppmätta material, som materialprogrammen blandar och färgar efter materialets egenskaper.
-- Varje form får en karta över hålor och kanter när den byggs, så att smuts samlas i vrår och slitage sitter
-  på kanter.
-- Ljuset räknas i stunden. Ingenting förberäknas, eftersom världen ändras.
+- No edge is sharp. The rounding is done in the surface, so that it costs no triangles.
+- The surfaces rest on measured materials, which the material shaders blend and color by the material's
+  properties.
+- Each form gets a map of cavities and edges when it is built, so that dirt gathers in crevices and wear sits on
+  edges.
+- The light is worked out on the spot. Nothing is precomputed, since the world changes.
 
-### 17.2 Fyra lager
+### 17.2 Four layers
 
-1. **Delgeneratorer.** En generator gör ett slags del: en pipa, en kolv, en vägg, en axel, en plåt. Den tar
-   mått och en profil och ger en form genom att svarva, dra ut, svepa eller spänna en yta mellan spant, i de
-   detaljnivåer som begärs. Generatorerna ligger i generatorbiblioteket (16.2) och lämnar formen till Godots ArrayMesh.
-   Föremålets mått räknas i regelbiblioteket, ur samma recept.
-   geometry3Sharp används för tyngre nätarbete.
-2. **Grammatik.** En ritning säger vilka delar som sitter var, hur de fäster i varandra och inom vilka mått. En
-   karbin är låda, pipa, kolv, grepp, magasin och sikte.
-3. **Material blir yta.** Materialets egenskaper (8.6) ger färgton, glans, korn och åldrande. Ett fåtal delade
-   materialprogram ritar alla ytor. Stål ur en viss ådra har sin ton.
-4. **Tillverkarens prägel** (17.4).
+1. **Sub-generators.** A generator makes one kind of part: a barrel, a stock, a wall, an axle, a plate. It takes
+   measures and a profile and gives a form by turning, extruding, sweeping or stretching a surface between frames,
+   in the levels of detail that are requested. The generators are in the generator library (16.2) and hand the form
+   to Godot's ArrayMesh. The item's measures are worked out in the rule library, from the same recipe.
+   geometry3Sharp is used for heavier mesh work.
+2. **Grammar.** A blueprint says which parts sit where, how they attach to each other and within which measures. A
+   carbine is receiver, barrel, stock, grip, magazine and sight.
+3. **Material becomes surface.** The material's properties (8.6) give hue, gloss, grain and aging. A few shared
+   material shaders draw all surfaces. Steel from a certain vein has its own tone.
+4. **The maker's mark** (17.4).
 
-**Formen följer talen.** En pipa byggd för räckvidd är lång, en dräkt byggd för skydd är tjock, en kylare byggd
-för hård drift är stor. Utseendet kan inte ljuga om vad saken är.
+**The form follows the numbers.** A barrel built for range is long, a suit built for protection is thick, a cooler
+built for hard operation is big. The look cannot lie about what the thing is.
 
-**Generatorerna prövas ett slag av sak i taget:** vapen, sedan dräkt, fordon och hus.
+**The generators are tested one kind of thing at a time:** weapons, then suit, vehicles and houses.
 
-- **Provet.** De första generatorerna för slaget ritas som stillbilder på måldatorn, och ägaren godkänner dem
-  eller inte. Inget slag byggs ut före sitt prov.
-- **Stoppregeln.** Ett slag som faller två gånger får i stället fria färdiga delar (CC0) i ritningens platser,
-  som sträcks och skalas av föremålets tal. Receptet, grammatiken och de frysta måtten är desamma.
+- **The trial.** The first generators for a kind are drawn as stills on the target machine, and the owner approves
+  them or not. No kind is built out before its trial.
+- **The stop rule.** A kind that fails twice gets free ready-made parts (CC0) in the blueprint's slots instead,
+  stretched and scaled by the item's numbers. The recipe, the grammar and the frozen measures are the same.
 
-### 17.3 Område för område
+### 17.3 Area by area
 
-| Område | Hur det genereras | Görs för hand |
+| Area | How it is generated | Done by hand |
 |---|---|---|
-| **Mark** | Kedjan i 14.2, bakad till en grov karta (16.6), med detalj ur fröet. Terrain3D ritar marken; FastNoiseLite ger bruset. | Kedjans regler, materialprogram för mark |
-| **Växter** | Varje art är ett recept för en växtgrammatik: förgrening, bladform, höjd. Arten följer av biomen. Formerna byggs en gång per art och ritas i mängd. | Grammatiken, ett tjugotal bladformer och barkmönster |
-| **Vapen och verktyg** | Delgeneratorer och en grammatik per vapentyp (7.3) | Profiler och fästpunkter per typ, greppens läge |
-| **Dräkt och kläder** | De sjutton platserna är sjutton zoner på kroppen. Varje del är ett skal eller ett tyg som formas efter zonen och följer skelettet. Viktklassen ger tjocklek och täckning. Det som ligger under ett plagg döljs, efter en tabell över vad varje plats döljer och i vilken ordning lagren ligger. Mantlar och remmar: SpringBoneSimulator3D. | Zonernas gränser, tabellen, tygets fall |
-| **Karaktärer** | En grundkropp ur MPFB2. Kroppsbyggnaden ändras genom att skelettets ben skalas, så att plaggen följer med. Ansiktet har egna reglage, som bakas till en fast form när karaktären skapas. | Reglagen, hår, hudens material |
-| **Rörelser** | Ett skelett och ett begränsat antal rörelser för alla människor, med Quaternius som grund. Händerna läggs mot greppens fästpunkter med Godots IK, så varje genererat vapen går att hålla. | Spelets egna rörelser |
-| **Fordon** | Chassit genereras ur last och antal axlar, skrovet spänns mellan spant, modulerna sitter på fästpunkter (6.1). | Spantprofiler, hjul, band, moduler |
-| **Hus och strukturer** | **Planen är sanningen, formen är klädsel.** Grammatiken ger en plan på ett rutnät: rum, väggar, dörrar, trappor, våningar. Servern kontrollerar rörelse, sikt och lås mot planen. Klienten klär den med stomme, vägg, tak, öppning och detalj. Prägeln ändrar klädseln, aldrig planen. | Fem byggspråk (14.6), fyra fraktionsstilar |
-| **Städer** | Distrikt, kvarter, tomt, hus, i den ordningen (14.5), med samma husgrammatik som spelarnas. DeBroglie lägger delar som passar ihop. | Reglerna för distrikt och gator |
-| **Djur** | Fyra till sex riggmallar (fyrbent, tvåbent, sexbent, ormlik, flygande) med delvarianter som skalas per art. Gången räknas ur benens längd med IK. Arten följer av biomen. | Riggmallarna, delvarianterna, gångmodellen |
-| **Maskiner, drönare, inredning** | Som vapen: delar på fästpunkter, en grammatik per slag | Profiler |
-| **Slitage** | Ett lager ovanpå ytan som följer föremålets skick: repor, sot, lagningar | Ett materialprogram |
-| **Ytor** | Materialprogram framtagna i Material Maker, med ambientCG och Poly Haven som underlag | Materialprogrammen |
+| **Ground** | The chain in 14.2, baked to a coarse map (16.6), with detail from the seed. Terrain3D draws the ground; FastNoiseLite gives the noise. | The chain's rules, material shaders for ground |
+| **Plants** | Each species is a recipe for a plant grammar: branching, leaf shape, height. The species follows from the biome. The forms are built once per species and drawn in bulk. | The grammar, about twenty leaf shapes and bark patterns |
+| **Weapons and tools** | Sub-generators and one grammar per weapon type (7.3) | Profiles and attachment points per type, the position of the grips |
+| **Suit and clothes** | The seventeen slots are seventeen zones on the body. Each part is a shell or a fabric that is shaped to the zone and follows the skeleton. The weight class gives thickness and coverage. What lies under a garment is hidden, by a table of what each slot hides and in which order the layers lie. Cloaks and straps: SpringBoneSimulator3D. | The zones' borders, the table, the fall of the fabric |
+| **Characters** | A base body from MPFB2. The build is changed by scaling the skeleton's bones, so that the garments follow. The face has sliders of its own, which are baked to a fixed form when the character is created. | The sliders, hair, the skin's material |
+| **Movements** | One skeleton and a limited number of movements for all humans, with Quaternius as the base. The hands are laid against the grips' attachment points with Godot's IK, so every generated weapon can be held. | The game's own movements |
+| **Vehicles** | The chassis is generated from cargo and number of axles, the hull is stretched between frames, the modules sit on attachment points (6.1). | Frame profiles, wheels, tracks, modules |
+| **Houses and structures** | **The plan is the truth, the form is dressing.** The grammar gives a plan on a grid: rooms, walls, doors, stairs, floors. The server checks movement, visibility and locks against the plan. The client dresses it with frame, wall, roof, opening and detail. The maker's mark changes the dressing, never the plan. | Five building languages (14.6), four faction styles |
+| **Cities** | District, block, plot, house, in that order (14.5), with the same house grammar as the players'. DeBroglie lays parts that fit together. | The rules for districts and streets |
+| **Animals** | Four to six rig templates (four-legged, two-legged, six-legged, snake-like, flying) with sub-variants that are scaled per species. The gait is worked out from the legs' length with IK. The species follows from the biome. | The rig templates, the sub-variants, the gait model |
+| **Machines, drones, furnishings** | As weapons: parts on attachment points, one grammar per kind | Profiles |
+| **Wear** | A layer on top of the surface that follows the item's condition: scratches, soot, repairs | One material shader |
+| **Surfaces** | Material shaders made in Material Maker, with ambientCG and Poly Haven as the base | The material shaders |
 
-Det blir några hundra delgeneratorer och grammatiker. Arbetet växer med antalet *slag* av saker, inte med
-antalet saker.
+This comes to a few hundred sub-generators and grammars. The work grows with the number of *kinds* of things, not
+with the number of things.
 
-### 17.4 Tillverkarens prägel
+### 17.4 The maker's mark
 
-Toleransbudgeten (7.7) flyttar föremålets egenskaper. **Formbudgeten** flyttar dess utseende och påverkar aldrig
-egenskaperna.
+The tolerance budget (7.7) moves the item's properties. **The form budget** moves its look and never affects the
+properties.
 
-- **Proportioner** inom ritningens gränser: kolvens vinkel, handskyddets längd, takets resning.
-- **Val bland delar:** ritningen tillåter flera delar i samma plats.
-- **Ytbehandling:** borstad, blånerad, målad, oljad, rå, i de pigment materialen ger.
-- **Mönster:** räfflor, nitrader, sömmar, vävar, med egna inställningar.
-- **Stämpeln:** tillverkarens märke, satt ihop ur ett bibliotek av grundformer, sitter fysiskt på föremålet.
-- **Stilmallen:** alla valen sparas och kan läggas på nästa föremål. En känd smed känns igen på en pistol, en
-  dräkt och ett hus.
+- **Proportions** within the blueprint's limits: the angle of the stock, the length of the hand guard, the pitch of
+  the roof.
+- **Choice among parts:** the blueprint allows several parts in the same slot.
+- **Finish:** brushed, blued, painted, oiled, raw, in the pigments the materials give.
+- **Patterns:** grooves, rivet rows, seams, weaves, with settings of their own.
+- **The stamp:** the maker's badge, put together from a library of basic forms, sits physically on the item.
+- **The style template:** all the choices are saved and can be applied to the next item. A known smith is
+  recognized in a pistol, a suit and a house.
 
-Fraktionens ritning ger grundstilen, planetens byggspråk ger materialen, och tillverkaren lägger sin prägel
-ovanpå. **Det som bär läsbarhet går inte att ändra:** silhuetten visar vapentyp och viktklass, storleken visar
-egenskaperna.
+The faction's blueprint gives the basic style, the planet's building language gives the materials, and the maker
+puts their mark on top. **What carries legibility cannot be changed:** the silhouette shows weapon type and weight
+class, the size shows the properties.
 
-### 17.5 Hur det körs i Godot
+### 17.5 How it runs in Godot
 
-- Former räknas i bakgrundstrådar och läggs in på huvudtråden när de är klara. Till dess visas en grov form ur
-  samma recept. Färdiga former sparas på disk med receptet som nyckel.
-- Detaljnivåerna kommer ur generatorn. På håll visas en enklare form, längst bort en platt bild.
-- Lika former ritas i mängd i ett anrop: växter, stenar, exemplar ur samma serie.
-- Ett fåtal materialprogram delas av allt. Per exemplar varierar högst sexton tal (färg, slitage, stämpel).
-- **En karaktär är en form.** När en karaktär byter utrustning slås delarna ihop till en form och en yta. På
-  medelhåll visas en enklare form, långt bort silhuetten: viktklass, vapentyp och färger.
-- **Trängsel har ett tak.** Klienten visar ett begränsat antal karaktärer i full detalj (17.10), de närmaste
-  först. Vem som syns och går att markera ändras aldrig av det.
+- Forms are worked out in background threads and put in on the main thread when they are done. Until then a coarse
+  form from the same recipe is shown. Finished forms are saved on disk with the recipe as the key.
+- The levels of detail come from the generator. At a distance a simpler form is shown, farthest away a flat image.
+- Like forms are drawn in bulk in one call: plants, stones, copies from the same series.
+- A few material shaders are shared by everything. At most sixteen numbers vary per copy (color, wear, stamp).
+- **A character is one form.** When a character changes gear the parts are merged into one form and one surface. At
+  middle range a simpler form is shown, far away the silhouette: weight class, weapon type and colors.
+- **Crowding has a ceiling.** The client shows a limited number of characters in full detail (17.10), the nearest
+  first. Who is visible and can be marked is never changed by it.
 
-### 17.6 Planetens mark
+### 17.6 The planet's ground
 
-En planet i spelet är platt mark med hav eller ödemark runt om.
+A planet in the game is flat ground with sea or wasteland around it.
 
-- **Storlek:** marken är 150 gånger 150 km och genereras hel från början. Öppen från början är 60 gånger 60 km
-  i mitten, niohundra rutor på 2 km. En lastad crawler i 60 km/h korsar den öppna marken på en timme.
-- **Den öppna marken växer.** När en ny navstad grundas (4.5) öppnas marken omkring den. Den öppna marken bär
-  omkring 1 500 samtidiga spelare, hela marken omkring 5 000
-  ([Planetens storlek](modell/planetens-storlek.md)).
-- **Mark som inte är öppnad har ingen vägg.** Den går att köra på, men där finns inga leder, ingen signal, inga
-  patruller, inga fyndigheter och ingen räddning. Ett fordon som går sönder där är förlorat. Ingen cellserver
-  håller en ruta där förrän någon är i den.
-- **Kanten:** runt hela marken ligger hav eller ödemark som inget fordon tar sig över. Skytteln landar inne på
-  den öppna marken.
-- **Terrain3D ritar marken** på klienten, med finare rutor nära kameran. Servern räknar höjd och framkomlighet
-  ur regelbiblioteket.
-- **Den grova kartan täcker hela marken.** Kedjan i 14.2 räknas en gång. Planetens grunddata styr klimatet;
-  spelets mark är den del av planeten där folk bor.
-- **Sikten är fri.** En ås eller en mast syns på mils avstånd. Terräng, avstånd och signatur (3.1) avgör vad
-  som uppfattas.
+- **Size:** the ground is 150 by 150 km and is generated whole from the start. Open from the start is 60 by 60 km
+  in the middle, nine hundred cells of 2 km. A loaded crawler at 60 km/h crosses the open ground in an hour.
+- **The open ground grows.** When a new hub town is founded (4.5), the ground around it is opened. The open ground
+  carries about 1,500 concurrent players, the whole ground about 5,000
+  ([Planet size](model/planet-size.md)).
+- **Ground that is not opened has no wall.** It can be driven on, but there are no roads there, no signal, no
+  patrols, no deposits and no rescue. A vehicle that breaks down there is lost. No cell server holds a cell there
+  until someone is in it.
+- **The edge:** around all the ground lies sea or wasteland that no vehicle can cross. The shuttle lands inside the
+  open ground.
+- **Terrain3D draws the ground** on the client, with finer cells near the camera. The server works out height and
+  passability from the rule library.
+- **The coarse map covers all the ground.** The chain in 14.2 is worked out once. The planet's base data steers the
+  climate; the game's ground is the part of the planet where people live.
+- **Visibility is free.** A ridge or a mast can be seen for miles. Terrain, distance and signature (3.1) decide
+  what is perceived.
 
-### 17.7 Ljud
+### 17.7 Sound
 
-- **Ljud sätts ihop ur lager.** Ett litet bibliotek av inspelade lager (smäll, mekanik, eko, motorvarv, steg,
-  läte) blandas, stäms och formas av receptet: kaliber och pipans längd för ett vapen, vikt och drivning för ett
-  fordon, storlek och kroppsplan för ett djur.
-- **Material hörs.** Steg, slag och släp låter efter underlaget och efter det som slår.
-- **Ljud är signatur** (3.1): det högljudda hörs långt.
+- **Sound is put together from layers.** A small library of recorded layers (bang, mechanics, echo, engine revs,
+  steps, call) is blended, tuned and shaped by the recipe: caliber and barrel length for a weapon, weight and drive
+  for a vehicle, size and body plan for an animal.
+- **Material is heard.** Steps, blows and drags sound by the surface and by what strikes.
+- **Sound is signature** (3.1): what is loud is heard far.
 
-### 17.8 Ikoner och förhandsvisning
+### 17.8 Icons and preview
 
-- **Ikonen ritas ur receptet** av klienten. Ingen ikon görs för hand.
-- **Verkstaden visar föremålet medan det formas.** Varje val i de två budgetarna syns på föremålet innan något
-  material har gått åt.
-- **Butiken visar exemplaret,** inte en bild av typen.
+- **The icon is drawn from the recipe** by the client. No icon is made by hand.
+- **The workshop shows the item while it is shaped.** Every choice in the two budgets is visible on the item before
+  any material has been used.
+- **The shop shows the copy,** not a picture of the type.
 
-### 17.9 Verktyg och tester för generatorer
+### 17.9 Tools and tests for generators
 
-- **Ett provbord** där en generator prövas med reglage och tusentals slumpade recept visas sida vid sida.
-- **Tester som hittar trasiga former:** hål i ytan, delar som går igenom varandra, ett vapen som inte går att
-  hålla, ett plagg som inte täcker sin zon, en dörr som inte går att gå igenom.
-- **Stillbilder mot godkända.** Varje generator har godkända stillbilder. Vid varje ändring ritas de om och
-  jämförs, och det som har flyttat sig visas för den som godkänner. En ändring som gör ett känt föremål
-  oigenkännligt släpps inte.
-- **Husens planer testas utan bild:** varje rum går att nå, varje trappa leder någonstans.
+- **A test bench** where a generator is tried with sliders and thousands of randomized recipes are shown side by
+  side.
+- **Tests that find broken forms:** holes in the surface, parts that pass through each other, a weapon that cannot
+  be held, a garment that does not cover its zone, a door that cannot be walked through.
+- **Stills against approved ones.** Each generator has approved stills. At every change they are redrawn and
+  compared, and what has moved is shown to the one who approves. A change that makes a known item unrecognizable is
+  not let through.
+- **Houses' plans are tested without a picture:** every room can be reached, every stair leads somewhere.
 
-### 17.10 Datorerna
+### 17.10 The machines
 
-| | Utvecklingsdatorn | Måldatorn |
+| | The development machine | The target machine |
 |---|---|---|
-| Roll | Servern, byggen, tester, stillbilder | Klienten och speltestet |
-| Processor | Intel i5-10500T, 6 kärnor och 12 trådar, lågeffekt | AMD Ryzen 5 5600G, 6 kärnor och 12 trådar |
-| Minne | 16 GB, varav 9–10 lediga för servern | 16 GB, delat med grafiken |
-| Grafik | Inbyggd (Intel UHD 630) | Inbyggd (Radeon), inget grafikkort |
+| Role | The server, builds, tests, stills | The client and the playtest |
+| Processor | Intel i5-10500T, 6 cores and 12 threads, low power | AMD Ryzen 5 5600G, 6 cores and 12 threads |
+| Memory | 16 GB, of which 9–10 free for the server | 16 GB, shared with the graphics |
+| Graphics | Integrated (Intel UHD 630) | Integrated (Radeon), no graphics card |
 | System | Linux | Windows |
 
-**Spelet byggs för måldatorn,** i en enda bildnivå. Klienten byggs för Windows, servern för Linux.
+**The game is built for the target machine,** in a single graphics tier. The client is built for Windows, the
+server for Linux.
 
-| Bild | Mål |
+| Picture | Goal |
 |---|---|
-| Upplösning och takt | 1920×1080, räknad i lägre upplösning och förstorad; 30 bilder i sekunden |
-| Ljus | Sol, himmel och en skugga på nära håll |
-| Former | Få segment, kort siktdjup för detaljer |
-| Godots ritare | En enda, vald av mätning 11 |
+| Resolution and rate | 1920×1080, worked out at a lower resolution and enlarged; 30 frames a second |
+| Light | Sun, sky and one shadow at close range |
+| Forms | Few segments, short view distance for details |
+| Godot's renderer | A single one, chosen by measurement 11 |
 
-| Budget | Tak |
+| Budget | Ceiling |
 |---|---|
-| Karaktärer i full detalj samtidigt | 12 |
-| Trianglar för en karaktär i full detalj | 12 000 |
-| Arbete på huvudtråden för att lägga in nya former | 3 ms per bild |
-| Tid att bygga ett föremåls form i bakgrunden | 100 ms |
-| Minne för genererade former och ytor | 1 GB |
-| Klientens hela minne, grafikens del inräknad | 10 GB |
-| Servern, liten värld i den fulla formen | 4 GB |
-| Servern under lasttest | 8 GB |
+| Characters in full detail at once | 12 |
+| Triangles for a character in full detail | 12,000 |
+| Work on the main thread to put in new forms | 3 ms per frame |
+| Time to build an item's form in the background | 100 ms |
+| Memory for generated forms and surfaces | 1 GB |
+| The client's whole memory, the graphics' part included | 10 GB |
+| The server, small world in the full form | 4 GB |
+| The server under load test | 8 GB |
 
-**Högre bild senare är inställningar, inte ett nytt spel,** genom tre regler:
+**A higher picture later is settings, not a new game,** through three rules:
 
-- **Detaljnivån är ett tal i generatorn.** Ingenting görs i två utgåvor.
-- **Bilden ändrar aldrig spelet.** Vem som syns och går att markera beror inte på inställningar.
-- **Stämplar, mönster och slitage ritas i ytan,** inte som lösa dekaler.
+- **The level of detail is a number in the generator.** Nothing is made in two editions.
+- **The picture never changes the game.** Who is visible and can be marked does not depend on settings.
+- **Stamps, patterns and wear are drawn in the surface,** not as loose decals.
 
-**Hur det mäts.**
+**How it is measured.**
 
-- **Bild och klient mäts på måldatorn.** Utvecklingsdatorn ritar stillbilder för granskning av form och yta;
-  bildtakt bedöms aldrig där.
-- **Servern mäts på utvecklingsdatorn,** bunden till fyra kärnor, med låtsasklienterna på de två övriga. Taken
-  är därmed försiktiga.
-- **Ett tak för en cellserver slås fast** med låtsasklienterna körda från måldatorn över nätet, som ett
-  speltest startat av ägaren.
-- **Fördröjning och tappade paket läggs på med avsikt,** eftersom det lokala nätet är bättre än spelares.
+- **Picture and client are measured on the target machine.** The development machine draws stills for review of
+  form and surface; frame rate is never judged there.
+- **The server is measured on the development machine,** bound to four cores, with the bots on the other two. The
+  ceilings are therefore cautious.
+- **A ceiling for a cell server is fixed** with the bots run from the target machine over the network, as a
+  playtest started by the owner.
+- **Delay and lost packets are added on purpose,** since the local network is better than players'.
 
-## 18. Tekniken: risker och mätningar
+## 18. The technology: risks and measurements
 
-Ingenting i avsnitt 16 och 17 är mätt.
+Nothing in sections 16 and 17 is measured.
 
-### 18.1 Risker
+### 18.1 Risks
 
-1. **Indelningen är det svåraste i nätverket, och den byggs först.** Tilldelning som ändras, överlämning och
-   strid över en gräns brukar tillsammans ta längst tid, och de löser en last som kommer först när en planet har
-   fler spelare än ett program klarar. Priset är att det svåraste byggs innan något går att spela.
-2. **Genererade saker kan se genererade ut.** Rena delgeneratorer för allt har ingen förebild i ett utgivet
-   spel. Kvaliteten avgörs av profiler och materialprogram, gjorda av någon med öga för form. Skyddet är
-   stoppregeln i 17.2.
-3. **Djur och rörelse.** Kroppar som formas kring ett skelett och gångar som räknas ut ser lätt stela ut.
-4. **Kläder på en kropp som rör sig.** Sjutton lager får inte gå igenom varandra. Skyddet är zoner med fasta
-   gränser och bestämd ordning.
-5. **Stämpeln kan missbrukas.** Skyddet är anmälan och granskning (16.15).
-6. **.NET i simuleringen är obelagt i den här skalan,** och likaså LiteNetLib. Skräpsamlarens pauser är den
-   kända faran. Mätning 1 avgör.
-7. **Orleans är oprövat tills det tas in.** Mätning 8 görs därför tidigt.
-8. **Föremål kan ändra utseende.** Skyddet är stillbilderna i 17.9, och det är så bra som den som godkänner.
-9. **Måldatorn är svag.** Nås inte 30 bilder i sekunden sänks taken i 17.10, aldrig reglerna för vem som syns.
-10. **Den stora marken är inte prövad i Terrain3D.** 150 gånger 150 km kräver 2,3 m mellan markens punkter i
-    stället för 1 m (17.6). Om marken då ser för grov ut på nära håll är inte mätt. Håller det inte är 100 gånger
-    100 km med 1,5 m nästa val, och det bär omkring 3 000 samtidiga spelare.
-11. **En byggnad går inte att gömma.** Ett fuskprogram kan visa varje bas inom en kilometer. Det som händer i
-    den är dolt.
-12. **Det fria räcker kanske inte.** Spelets egna rörelser och ovanliga kroppsplaner finns troligen inte fritt,
-    och hamnar på köplistan.
-13. **Ingen ordning är satt.** Ingenting här säger när strid och fältarbete första gången går att spela.
-    Ordningen sätts när delmålen bryts ut.
+1. **The partition is the hardest part of the network, and it is built first.** Changing assignment, hand-over and
+   fighting across a border usually take the longest time together, and they solve a load that comes only when a
+   planet has more players than one program can handle. The price is that the hardest part is built before anything
+   can be played.
+2. **Generated things can look generated.** Pure sub-generators for everything have no precedent in a released
+   game. The quality is decided by profiles and material shaders, made by someone with an eye for form. The
+   protection is the stop rule in 17.2.
+3. **Animals and movement.** Bodies shaped around a skeleton and gaits that are worked out easily look stiff.
+4. **Clothes on a moving body.** Seventeen layers must not pass through each other. The protection is zones with
+   fixed borders and a set order.
+5. **The stamp can be misused.** The protection is reporting and review (16.15).
+6. **.NET in the simulation is unproven at this scale,** and so is LiteNetLib. The garbage collector's pauses are
+   the known danger. Measurement 1 decides.
+7. **Orleans is untried until it is brought in.** Measurement 8 is therefore made early.
+8. **Items can change look.** The protection is the stills in 17.9, and it is only as good as the one who approves.
+9. **The target machine is weak.** If 30 frames a second is not reached, the ceilings in 17.10 are lowered, never
+   the rules for who is visible.
+10. **The large ground is not tested in Terrain3D.** 150 by 150 km requires 2.3 m between the ground's points
+    instead of 1 m (17.6). Whether the ground then looks too coarse up close is not measured. If it does not hold,
+    100 by 100 km with 1.5 m is the next choice, and it carries about 3,000 concurrent players.
+11. **A building cannot be hidden.** A cheating program can show every base within a kilometer. What happens in it
+    is hidden.
+12. **The free may not be enough.** The game's own movements and unusual body plans are probably not available
+    free, and end up on the shopping list.
+13. **No order is set.** Nothing here says when combat and field work can first be played. The order is set when
+    the sub-goals are broken out.
 
-### 18.2 Att mäta tidigt
+### 18.2 What to measure early
 
-1. **En cellserver under last:** 300 låtsasklienter, tio varv i sekunden. Tiden per varv, skräpsamlarens längsta
-   paus och bandbredden per klient (16.5).
-2. **Samma mark:** kända svar för höjd och framkomlighet på Windows och Linux, i klient och server, med
-   skillnaden under marginalen (16.6).
-3. **De första delgeneratorerna:** provet för vapen (17.2).
-4. **Överlämning:** en entitet byter cellserver mitt i en strid, utan att något av värde finns två gånger eller
-   ingen gång.
-5. **Löpnumret:** en cellserver fryses, dess rutor ges till en annan, och den frysta släpps. Ingenting den
-   försöker spara eller bokföra går igenom.
-6. **Från fall till spelbart:** tiden från att en cellserver dödas tills spelarna i dess rutor spelar igen.
-7. **Skuggor:** direkt förbindelse mot NATS, i fördröjning och bandbredd.
-8. **Orleans bredvid last:** en tjänst (strukturer) i Orleans på samma maskin som en fullt lastad cellserver,
-   utan att någon av dem störs.
-9. **Marken:** genererad mark i Terrain3D, från en hög ås ned till marken utan hack, på måldatorn. Med 1 m,
-   1,5 m och 2,3 m mellan markens punkter: 2,3 m är vad 150 gånger 150 km kräver (17.6, risk 10).
-10. **Trängsel:** 300 karaktärer med genererad utrustning på ett torg, på måldatorn, mot taken i 17.10.
-11. **Ritaren:** samma scen i Godots lätta (Mobile) och fulla (Forward+) ritare på måldatorn. Den som håller 30
-    bilder i sekunden med bäst bild väljs, och bara den byggs för.
+1. **A cell server under load:** 300 bots, ten turns a second. The time per turn, the garbage collector's longest
+   pause and the bandwidth per client (16.5).
+2. **The same ground:** known answers for height and passability on Windows and Linux, in client and server, with
+   the difference under the margin (16.6).
+3. **The first sub-generators:** the weapon trial (17.2).
+4. **Hand-over:** an entity changes cell server in the middle of a fight, without anything of value existing twice
+   or not at all.
+5. **The fencing number:** a cell server is frozen, its cells are given to another, and the frozen one is released.
+   Nothing it tries to save or book gets through.
+6. **From fall to playable:** the time from a cell server being killed until the players in its cells are playing
+   again.
+7. **Shadows:** a direct connection against NATS, in delay and bandwidth.
+8. **Orleans beside load:** a service (structures) in Orleans on the same machine as a fully loaded cell server,
+   without either disturbing the other.
+9. **The ground:** generated ground in Terrain3D, from a high ridge down to the ground without hitches, on the
+   target machine. With 1 m, 1.5 m and 2.3 m between the ground's points: 2.3 m is what 150 by 150 km requires
+   (17.6, risk 10).
+10. **Crowding:** 300 characters with generated gear in a square, on the target machine, against the ceilings in
+    17.10.
+11. **The renderer:** the same scene in Godot's light (Mobile) and full (Forward+) renderers on the target machine.
+    The one that holds 30 frames a second with the best picture is chosen, and only it is built for.

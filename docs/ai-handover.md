@@ -1,7 +1,7 @@
 # How an AI is used in this project, and what judges it
 
 *Written 15 December 2026 at the owner's request, after the project before this one was stopped, and adapted on
-16 December to the game of [spelkoncept.md](spelkoncept.md): a proposal until the owner says otherwise. Sections
+16 December to the game of [game-concept.md](game-concept.md): a proposal until the owner says otherwise. Sections
 16 to 18 of that document are meant wherever a number such as 16.3 stands here.
 For an owner who does not read code, will not take an AI's word, and pays for nothing but Claude; and for the AI that
 works under them. Tool facts marked **checked** were looked up on the web that day; **not confirmed** means from
@@ -77,7 +77,7 @@ secret of that environment, released to the job only when the owner has let it t
 ruleset's bypass list. It is a piece of ours in the CI file, and on the list.
 
 What GitHub's documentation says of this was read on 16 December 2026 through a fetch that summarises, and is
-checked in a browser on the first day ([underlag/github-fakta.md](underlag/github-fakta.md)). **Read there**: an
+checked in a browser on the first day ([research/github-facts.md](research/github-facts.md)). **Read there**: an
 environment with required reviewers is free for a public repository, takes one user as reviewer and has a setting
 against self-review; a deploy key can be a ruleset's bypass actor; a pending review can be let through from
 GitHub's telephone app. **Not stated there**, and so rows 28 and 29 of the drill: that a collaborator who is not
@@ -442,7 +442,7 @@ GitHub's can show and the target machine does.
 Taste is the owner's. But an AI that answers "I cannot judge taste" hands over nothing, and the owner then sorts
 every candidate alone. So the AI tries first, by a fixed procedure, and hands over what it has, sorted and with
 its reasons. Its word is a sorting and never a reason to merge (rule 1). The grounds, and how thin they are, are
-in [underlag/ai-som-forsta-smakdomare.md](underlag/ai-som-forsta-smakdomare.md): no source has tried this model
+in [research/ai-as-first-taste-judge.md](research/ai-as-first-taste-judge.md): no source has tried this model
 as a judge of looks, and most of the figures are from older models or papers not yet reviewed.
 
 **The question is closed, so it can be answered.** Never "is this good", always "which of these two is nearer the

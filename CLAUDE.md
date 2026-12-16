@@ -1,12 +1,13 @@
 # Gametest
 
-Spelet beskrivs i [docs/spelkoncept.md](docs/spelkoncept.md). Hur arbetet går till, och vad som dömer det, står i
-[docs/ai-handover.md](docs/ai-handover.md). Läs den innan något byggs.
+The game is described in [docs/game-concept.md](docs/game-concept.md). How the work is done, and what judges it, is
+in [docs/ai-handover.md](docs/ai-handover.md). Read it before anything is built.
 
-Tre regler, ur den:
+Three rules, from it:
 
-1. AI:n föreslår. Den slår aldrig ihop, och dess egen rapport är aldrig bevis.
-2. Bevis är bara det ägaren själv har spelat, eller själv startat och läst av.
-3. Inget svårt byggs som går att ta färdigt, och det som byggs står på listan i överlämningens avsnitt 1.
+1. The AI proposes. It never merges, and its own report is never evidence.
+2. Evidence is only what the owner has played, or has started and read off themselves.
+3. Nothing hard is built that can be taken ready-made, and what is built is on the list in section 1 of the
+   hand-over.
 
-Den här filen är låst och ändras bara av ägaren. Inget mer läggs i den.
+This file is locked and is changed only by the owner. Nothing more is put in it.
