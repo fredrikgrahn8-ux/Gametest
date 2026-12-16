@@ -3,7 +3,7 @@
 # the presets beside them: tools/publish-cluster.sh <out-dir>
 set -euo pipefail
 
-if [ $# -ne 1 ]; then
+if [[ $# -ne 1 ]]; then
     echo "usage: publish-cluster.sh <out-dir>" >&2
     exit 1
 fi

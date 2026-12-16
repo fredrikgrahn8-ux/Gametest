@@ -5,7 +5,7 @@ set -euo pipefail
 
 repo="fredrikgrahn8-ux/Gametest"
 
-if [ $# -lt 1 ] || [ $# -gt 2 ]; then
+if [[ $# -lt 1 ]] || [[ $# -gt 2 ]]; then
     echo "usage: cluster.sh <pull-request> [preset]" >&2
     exit 1
 fi
@@ -21,16 +21,16 @@ if ! gh auth status >/dev/null 2>&1; then
     exit 1
 fi
 
-if ! sha="$(gh api "repos/$repo/pulls/$pr" --jq .head.sha 2>/dev/null)" || [ -z "$sha" ]; then
+if ! sha="$(gh api "repos/$repo/pulls/$pr" --jq .head.sha 2>/dev/null)" || [[ -z "$sha" ]]; then
     echo "pull request #$pr was not found in $repo" >&2
     exit 1
 fi
 
 dir="$HOME/.cache/gametest/cluster/$sha"
-if [ ! -f "$dir/compose.yml" ]; then
+if [[ ! -f "$dir/compose.yml" ]]; then
     run="$(gh run list --repo "$repo" --workflow ci.yml --commit "$sha" --status success --limit 1 \
         --json databaseId --jq '.[0].databaseId' 2>/dev/null || true)"
-    if [ -z "$run" ] || [ "$run" = "null" ]; then
+    if [[ -z "$run" ]] || [[ "$run" = "null" ]]; then
         echo "pull request #$pr has no successful run of ci.yml for its head commit ${sha:0:7}; wait for CI to pass" >&2
         exit 1
     fi
@@ -41,7 +41,7 @@ if [ ! -f "$dir/compose.yml" ]; then
         echo "the download of the cluster build of run $run failed" >&2
         exit 1
     fi
-    if [ ! -f "$tmp/compose.yml" ]; then
+    if [[ ! -f "$tmp/compose.yml" ]]; then
         echo "the downloaded build of run $run has no compose.yml, so it is not a cluster build" >&2
         exit 1
     fi
