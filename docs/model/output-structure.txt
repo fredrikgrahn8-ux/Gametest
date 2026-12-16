@@ -1,8 +1,8 @@
 
 ====================================================================================================
-A. TOMTRÄTTER: räcker tio per spelare?
+A. PLOT RIGHTS: are ten per player enough?
 ====================================================================================================
-hushåll                            tomträtter  kvar av 10  ström/dygn
+household                         plot rights  left of 10  energy/day
 Prospektör                                  5           5          65
 Bonde                                       8           2          40
 Hantverkare                                10           0         495
@@ -10,79 +10,79 @@ Handlare                                    6           4          17
 Stridsfolk                                  2           8           5
 Ensamvarg (hela kedjan själv)              10           0         317
 
-By på fem hushåll, ett av varje: egna strukturer 31 av 50 tomträtter, gemensamt 6 -> 37 av 50 (13 kvar)
-Stad på tjugofem hushåll, fem av varje: egna 155, gemensamt 33 -> 188 av 250 (62 kvar)
+Village of five households, one of each: own structures 31 of 50 plot rights, shared 6 -> 37 of 50 (13 left)
+Town of twenty-five households, five of each: own 155, shared 33 -> 188 of 250 (62 left)
 
-Megastadens lokaler räknas mot samma tio: den som har butik (1) och verkstad (2) i megastaden har 7 kvar i vildmarken.
+The megacity's premises count against the same ten: whoever has a shop (1) and a workshop (2) in the megacity has 7 left in the wilderness.
 
-En person med flera konton:
-  1 konton: 10 tomträtter, 1 hushåll
-  2 konton: 20 tomträtter, 2 hushåll
-  5 konton: 50 tomträtter, 5 hushåll  -> en by, ensam
-     50 samtidiga =    300 konton: högst    60 byar eller   12 städer om alla bor i en
-    500 samtidiga =   3000 konton: högst   600 byar eller  120 städer om alla bor i en
-   5000 samtidiga =  30000 konton: högst  6000 byar eller 1200 städer om alla bor i en
-
-====================================================================================================
-B. ELNÄT MOT KASSETTER
-====================================================================================================
-
-Byn på fem hushåll, fabrikerna går dygnet runt: last 647 celler/dygn
-  på kassetter: 65 kassetter om dygnet, 4529 celler i veckan till fullt pris, och någon bär dit dem
-  på eget kraftverk med låggradigt bränsle (40 celler netto per bränsleskördare): 16.2 bränsleskördare
-    byns skördartak: 5 hushåll x 3 = 15; malmskördare i byn: 3; kvar till bränsle: 12  -> RÄCKER INTE
-
-Byn på fem hushåll, fabrikerna går en tredjedel av tiden: last 325 celler/dygn
-  på kassetter: 33 kassetter om dygnet, 2278 celler i veckan till fullt pris, och någon bär dit dem
-  på eget kraftverk med låggradigt bränsle (40 celler netto per bränsleskördare): 8.1 bränsleskördare
-    byns skördartak: 5 hushåll x 3 = 15; malmskördare i byn: 3; kvar till bränsle: 12  -> räcker
-
-Byn på fem hushåll, fabrikerna står: last 167 celler/dygn
-  på kassetter: 17 kassetter om dygnet, 1169 celler i veckan till fullt pris, och någon bär dit dem
-  på eget kraftverk med låggradigt bränsle (40 celler netto per bränsleskördare): 4.2 bränsleskördare
-    byns skördartak: 5 hushåll x 3 = 15; malmskördare i byn: 3; kvar till bränsle: 12  -> räcker
-
-Vad strömmen kostar byn per cell:
-  kassett: 1,00 cell per cell, plus rundan
-  eget kraftverk: 0.03 delar per bränsleskördare och dygn = 0.3 celler i tillverkning -> 0.007 cell per cell, plus arrende och en tomträtt per bränsleskördare
-  -> elnätet kostar omkring 1% av kassetterna. Byn tillverkar i praktiken sina egna celler.
-
-Elnätet och kassetternas gräns för malmen (ekonomi-och-skala, fynd 11):
-ägaren besöker var       drifttid på kassetter   på elnät, silon som gräns    på elnät med NPC-runda
-1.5 dygn                                  100%                        100%                      100%
-3 dygn                                     50%                         50%                      100%
-7 dygn                                     21%                         21%                      100%
-14 dygn                                    11%                         11%                      100%
-  Kassetten och silon ger samma gräns så länge silon rymmer lika många dygn som kassetterna räcker.
-  En anställd NPC som tömmer silon tar bort gränsen helt: skördaren går jämt.
-  500 samtidiga, alla spelarskördare i jämn drift: malmkapacitet 15.6 gånger behovet
-  5000 samtidiga, alla spelarskördare i jämn drift: malmkapacitet 33.0 gånger behovet
+A person with several accounts:
+  1 accounts: 10 plot rights, 1 households
+  2 accounts: 20 plot rights, 2 households
+  5 accounts: 50 plot rights, 5 households  -> a village, alone
+     50 concurrent =    300 accounts: at most    60 villages or   12 towns if all live in one
+    500 concurrent =   3000 accounts: at most   600 villages or  120 towns if all live in one
+   5000 concurrent =  30000 accounts: at most  6000 villages or 1200 towns if all live in one
 
 ====================================================================================================
-C. MASSPRODUKTION: vad håller den i schack?
+B. POWER GRID AGAINST CASSETTES
 ====================================================================================================
-En fabrikslinje: 24 delar/dygn, 240 celler/dygn, 120 ton/dygn (= 6 skördares uttag)
 
- samtidiga  behov delar/dygn  linjer som behövs  hantverkare (5 % av konton)  linjer de kan äga (2)  överkapacitet
+The village of five households, the factories run around the clock: load 647 cells/day
+  on cassettes: 65 cassettes a day, 4529 cells a week at full price, and someone carries them there
+  on its own power plant with low-grade fuel (40 cells net per fuel harvester): 16.2 fuel harvesters
+    the village's harvester cap: 5 households x 3 = 15; ore harvesters in the village: 3; left for fuel: 12  -> DOES NOT SUFFICE
+
+The village of five households, the factories run a third of the time: load 325 cells/day
+  on cassettes: 33 cassettes a day, 2278 cells a week at full price, and someone carries them there
+  on its own power plant with low-grade fuel (40 cells net per fuel harvester): 8.1 fuel harvesters
+    the village's harvester cap: 5 households x 3 = 15; ore harvesters in the village: 3; left for fuel: 12  -> suffices
+
+The village of five households, the factories stand still: load 167 cells/day
+  on cassettes: 17 cassettes a day, 1169 cells a week at full price, and someone carries them there
+  on its own power plant with low-grade fuel (40 cells net per fuel harvester): 4.2 fuel harvesters
+    the village's harvester cap: 5 households x 3 = 15; ore harvesters in the village: 3; left for fuel: 12  -> suffices
+
+What the power costs the village per cell:
+  cassette: 1.00 cell per cell, plus the round
+  own power plant: 0.03 parts per fuel harvester per day = 0.3 cells in manufacturing -> 0.007 cell per cell, plus lease and a plot right per fuel harvester
+  -> the power grid costs about 1% of the cassettes. The village in practice makes its own cells.
+
+The power grid and the cassettes' limit on ore (economy-and-scale, finding 11):
+owner visits every       run time on cassettes      on grid, silo as limit    on grid with NPC round
+1.5 days                                  100%                        100%                      100%
+3 days                                     50%                         50%                      100%
+7 days                                     21%                         21%                      100%
+14 days                                    11%                         11%                      100%
+  The cassette and the silo give the same limit as long as the silo holds as many days as the cassettes last.
+  A hired NPC who empties the silo removes the limit entirely: the harvester runs steadily.
+  500 concurrent, all player harvesters in steady operation: ore capacity 15.6 times the demand
+  5000 concurrent, all player harvesters in steady operation: ore capacity 33.0 times the demand
+
+====================================================================================================
+C. MASS PRODUCTION: what holds it in check?
+====================================================================================================
+A factory line: 24 parts/day, 240 cells/day, 120 tons/day (= 6 harvesters' output)
+
+concurrent  demand parts/day       lines needed   crafters (5 % of accounts) lines they can own (2)   overcapacity
         50               115                4.8                           15                     30             6x
        500               199                8.3                          150                    300            36x
       1500               417               17.4                          450                    900            52x
       5000              1364               56.9                         1500                   3000            53x
 
-Verktygsslitaget som broms: en verktygssats kostar 3 delar och räcker K exemplar
-     K    påslag på varje exemplar    verktygsdelar/dygn vid 500 samtidiga
+Tool wear as a brake: a tool set costs 3 parts and lasts K copies
+     K         markup on each copy        tool parts/day at 500 concurrent
     20                       15.0%                                      30
     50                        6.0%                                      12
    100                        3.0%                                       6
    300                        1.0%                                       2
 
-Vad en del kostar att göra (celler), med malm till 1 cell per ton:
-  på kassetter  : kraft 10.0 + malm 5.0 + verktyg 0.45 = 15.4
-  på byns elnät : kraft 0.1 + malm 5.0 + verktyg 0.15 = 5.3
+What a part costs to make (cells), with ore at 1 cell per ton:
+  on cassettes  : power 10.0 + ore 5.0 + tools 0.45 = 15.4
+  village grid  : power 0.1 + ore 5.0 + tools 0.15 = 5.3
 
-Spetsen: smalt toleransband mot en ådra som sinar
-  ådra på   2000 ton, 30 % inom bandet, 20 kg per föremål:     30000 exemplar innan mallen dör
-  ådra på  10000 ton, 30 % inom bandet, 20 kg per föremål:    150000 exemplar innan mallen dör
-  ådra på  50000 ton, 30 % inom bandet, 20 kg per föremål:    750000 exemplar innan mallen dör
+The edge: a narrow tolerance band against a vein that runs dry
+  vein of   2000 tons, 30 % within the band, 20 kg per item:     30000 copies before the template dies
+  vein of  10000 tons, 30 % within the band, 20 kg per item:    150000 copies before the template dies
+  vein of  50000 tons, 30 % within the band, 20 kg per item:    750000 copies before the template dies
 
-klar
+done

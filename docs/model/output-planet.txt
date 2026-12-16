@@ -1,193 +1,193 @@
 
 ====================================================================================================
-A. Geometri och restider (megastad och tre navstäder, en kvart i 60 km/h = 12,5 km)
+A. Geometry and travel times (megacity and three hub towns, a quarter hour at 60 km/h = 12.5 km)
 ====================================================================================================
-Navstäderna ligger 10.0-15.0 km från megastaden i 60 km/h, 11.7-17.5 km i ekonomimodellens 70 km/h. Mitten 12.5 km används nedan.
+The hub towns lie 10.0-15.0 km from the megacity at 60 km/h, 11.7-17.5 km at the economy model's 70 km/h. The middle, 12.5 km, is used below.
 
-Megastaden vid kusten (djuphamn, 3 km från kanten):
-sida (km)                                        40         60        100        150
-yta (km²)                                     1 600      3 600     10 000     22 500
-korsa kartan i 60 km/h (min)                     40         60        100        150
-megastad till kartans bortersta hörn (km)         42         64        109        165
-  samma, i 60 km/h (min)                         42         64        109        165
-djupaste punkt från närmaste stad (km)           31         53         98        154
-  samma, i terräng 30 km/h (min)                 63        107        196        307
-  tur och retur dit i terräng (h)               2.1        3.6        6.5       10.2
-andel mark > 15 km från en stad                 34%        65%        88%        94%
-andel mark > 30 km från en stad                  0%        32%        70%        87%
+The megacity on the coast (deep harbor, 3 km from the edge):
+side (km)                                        40         60        100        150
+area (km²)                                    1 600      3 600     10 000     22 500
+cross the map at 60 km/h (min)                   40         60        100        150
+megacity to farthest corner (km)                 42         64        109        165
+  same, at 60 km/h (min)                         42         64        109        165
+deepest point from nearest town (km)             31         53         98        154
+  same, in terrain at 30 km/h (min)              63        107        196        307
+  round trip there in terrain (h)               2.1        3.6        6.5       10.2
+share of land > 15 km from a town               34%        65%        88%        94%
+share of land > 30 km from a town                0%        32%        70%        87%
 
-Megastaden mitt på kartan:
-sida (km)                                        40         60        100        150
-yta (km²)                                     1 600      3 600     10 000     22 500
-korsa kartan i 60 km/h (min)                     40         60        100        150
-megastad till kartans bortersta hörn (km)         28         42         71        106
-  samma, i 60 km/h (min)                         28         42         71        106
-djupaste punkt från närmaste stad (km)           21         34         62         97
-  samma, i terräng 30 km/h (min)                 42         69        124        195
-  tur och retur dit i terräng (h)               1.4        2.3        4.1        6.5
-andel mark > 15 km från en stad                 10%        50%        82%        92%
-andel mark > 30 km från en stad                  0%         2%        51%        78%
+The megacity in the middle of the map:
+side (km)                                        40         60        100        150
+area (km²)                                    1 600      3 600     10 000     22 500
+cross the map at 60 km/h (min)                   40         60        100        150
+megacity to farthest corner (km)                 28         42         71        106
+  same, at 60 km/h (min)                         28         42         71        106
+deepest point from nearest town (km)             21         34         62         97
+  same, in terrain at 30 km/h (min)              42         69        124        195
+  round trip there in terrain (h)               1.4        2.3        4.1        6.5
+share of land > 15 km from a town               10%        50%        82%        92%
+share of land > 30 km from a town                0%         2%        51%        78%
 
-Teknik:
-sida (km)                                        40         60        100        150
-rutor om 2 km                                   400        900      2 500      5 625
-Terrain3D vid 1 m mellan hörnen                ryms       ryms  ryms inte  ryms inte
-  avstånd mellan hörnen som krävs (m)          1.00       1.00       1.53       2.29
-
-====================================================================================================
-B. Ytbudget, megastaden vid kusten, fyra städer (km²)
-====================================================================================================
-sida (km)                                       40        60        60        60       100       150
-samtidiga spelare                              500        50       500      5000      5000      5000
-vatten och brant (15 %)                        240       540       540       540     1 500     3 375
-megastad med spärrad mark                       64        64        64        64        64        64
-tre navstäder med charterland                  151       151       151       151       151       151
-korridorer längs huvudlederna                  168       168       168       168       168       168
-ruiner med spärr                                14        31        31        31        87       196
-småfraktioners områden                         240       240       240       240       240       240
-bonas revir                                     90        90        90       714       714       714
-spelarstäder med charterland                    66         7        66       663       663       663
-byar inom elnätet                               37         4        37       368       368       368
-ensamma gårdar och depåer                       38         4        38       375       375       375
-skördare på egna tomter                         54        16        54       432       432       432
-upptaget                                     1 161     1 314     1 479     3 746     4 762     6 746
-fri mark kvar                                  27%       63%       59%       -4%       52%       70%
-  om spelarnas ytor är hälften                 34%       64%       62%       21%       62%       74%
-  om spelarnas ytor är dubbla                  15%       63%       54%      -55%       34%       62%
-Överlapp är inte avdraget: skördare inom en stads charterland räknas två gånger. Bonas revir räknas
-som upptaget fast det är fri mark, eftersom ett bo inte ska ligga i någons trädgård.
-
-Per underbiom (fyra), 60 km: 765 km² byggbar mark; som en sammanhängande fläck 28 km bred, 55 min i terräng;
-som tre fläckar 16 km bred, 32 min.
+Technology:
+side (km)                                        40         60        100        150
+cells of 2 km                                   400        900      2 500      5 625
+Terrain3D at 1 m between corners               fits       fits     no fit     no fit
+  spacing between corners needed (m)           1.00       1.00       1.53       2.29
 
 ====================================================================================================
-C. Huvudlederna: beror på minuterna mellan städerna, inte på kartans storlek
+B. Area budget, the megacity on the coast, four towns (km²)
 ====================================================================================================
-samtidiga spelare                                50        500       1500       5000
-ekonomimodellen 70 km/h, mitt: 120 km huvudled
-  fordon per km huvudled                        1.0        2.1        4.6       13.4
-  mötande fordon var (s)                         53         25         11          4
-17.6: 60 km/h, kust: 84 km huvudled
-  fordon per km huvudled                        1.4        3.0        6.5       19.0
-  mötande fordon var (s)                         44         20          9          3
-17.6: 60 km/h, mitt: 102 km huvudled
-  fordon per km huvudled                        1.1        2.4        5.4       15.6
-  mötande fordon var (s)                         53         25         11          4
+side (km)                                       40        60        60        60       100       150
+concurrent players                             500        50       500      5000      5000      5000
+water and steep ground (15 %)                  240       540       540       540     1 500     3 375
+megacity with closed land                       64        64        64        64        64        64
+three hub towns with charter land              151       151       151       151       151       151
+corridors along the main routes                168       168       168       168       168       168
+ruins with a barrier                            14        31        31        31        87       196
+minor factions' areas                          240       240       240       240       240       240
+the nests' territory                            90        90        90       714       714       714
+player towns with charter land                  66         7        66       663       663       663
+villages within the power grid                  37         4        37       368       368       368
+lone farms and depots                           38         4        38       375       375       375
+harvesters on their own plots                   54        16        54       432       432       432
+taken                                        1 161     1 314     1 479     3 746     4 762     6 746
+free land left                                 27%       63%       59%       -4%       52%       70%
+  if the players' areas are half               34%       64%       62%       21%       62%       74%
+  if the players' areas are double             15%       63%       54%      -55%       34%       62%
+Overlap is not deducted: harvesters within a town's charter land are counted twice. The nests' territory is counted
+as taken although it is free land, because a nest should not lie in anyone's garden.
 
-Städer som behövs för högst 2.5 fordon per km (sexkantsnät, 12.5 km mellan grannar):
-  städer (megastad + navstäder)                   4          6         10         24
-  huvudled (km)                                  84        112        225        650
-
-====================================================================================================
-D. Vildmarken med fyra städer (megastaden vid kusten)
-====================================================================================================
-Fjärran vildmark = mer än 15 km från en stad. Täthet där = 0.25 av den nära zonen.
-Möten = två sällskap kommer inom signaturavstånd; ett sällskap i rörelse i 30 km/h.
-
-Sida 40 km: nära zon 1 058 km²  fjärran vildmark 542 km²
-  samtidiga spelare                              50        500       1500       5000
-  byggda platser totalt                         316      1 356      3 669     11 762
-  nära: möten per kvart (fordon, 2 km)         3.14       5.71      11.42      31.42
-  nära: ingen byggd plats inom 1 km             38%         2%         0%         0%
-  fjärran: skördare per km²                    0.20       0.67       1.70       5.32
-  fjärran: närmaste sällskap (km)               3.3        2.4        1.7        1.0
-  fjärran: möten per kvart (tyst, 0.5 km)       0.20       0.36       0.71       1.96
-  fjärran: möten per kvart (fordon, 2.0 km)       0.79       1.43       2.86       7.85
-  fjärran: möten per kvart (högljudd, 4.0 km)       1.57       2.86       5.71      15.71
-  fjärran: sällskap inom 3 km av fort jobb        0.7        1.2        2.4        6.5
-  fjärran: kvart utan möte (fordon)             46%        24%         6%         0%
-  fjärran: ingen byggd plats inom 1 km          78%        35%         6%         0%
-  fjärran: ingen byggd plats inom 2 km          38%         2%         0%         0%
-
-Sida 60 km: nära zon 1 246 km²  fjärran vildmark 2 354 km²
-  samtidiga spelare                              50        500       1500       5000
-  byggda platser totalt                         316      1 356      3 669     11 762
-  nära: möten per kvart (fordon, 2 km)         2.04       3.72       7.43      20.45
-  nära: ingen byggd plats inom 1 km             53%         7%         0%         0%
-  fjärran: skördare per km²                    0.13       0.43       1.11       3.46
-  fjärran: närmaste sällskap (km)               4.1        3.0        2.1        1.3
-  fjärran: möten per kvart (tyst, 0.5 km)       0.13       0.23       0.46       1.28
-  fjärran: möten per kvart (fordon, 2.0 km)       0.51       0.93       1.86       5.11
-  fjärran: möten per kvart (högljudd, 4.0 km)       1.02       1.86       3.72      10.22
-  fjärran: sällskap inom 3 km av fort jobb        0.4        0.8        1.5        4.2
-  fjärran: kvart utan möte (fordon)             60%        39%        16%         1%
-  fjärran: ingen byggd plats inom 1 km          85%        51%        16%         0%
-  fjärran: ingen byggd plats inom 2 km          53%         7%         0%         0%
-
-Sida 100 km: nära zon 1 246 km²  fjärran vildmark 8 754 km²
-  samtidiga spelare                              50        500       1500       5000
-  byggda platser totalt                         316      1 356      3 669     11 762
-  nära: möten per kvart (fordon, 2 km)         1.09       1.99       3.97      10.92
-  nära: ingen byggd plats inom 1 km             71%        23%         2%         0%
-  fjärran: skördare per km²                    0.07       0.23       0.59       1.85
-  fjärran: närmaste sällskap (km)               5.6        4.1        2.9        1.8
-  fjärran: möten per kvart (tyst, 0.5 km)       0.07       0.12       0.25       0.68
-  fjärran: möten per kvart (fordon, 2.0 km)       0.27       0.50       0.99       2.73
-  fjärran: möten per kvart (högljudd, 4.0 km)       0.55       0.99       1.99       5.46
-  fjärran: sällskap inom 3 km av fort jobb        0.2        0.4        0.8        2.3
-  fjärran: kvart utan möte (fordon)             76%        61%        37%         7%
-  fjärran: ingen byggd plats inom 1 km          92%        69%        37%         4%
-  fjärran: ingen byggd plats inom 2 km          71%        23%         2%         0%
-
-Sida 150 km: nära zon 1 246 km²  fjärran vildmark 21 254 km²
-  samtidiga spelare                              50        500       1500       5000
-  byggda platser totalt                         316      1 356      3 669     11 762
-  nära: möten per kvart (fordon, 2 km)         0.57       1.04       2.08       5.72
-  nära: ingen byggd plats inom 1 km             84%        47%        13%         0%
-  fjärran: skördare per km²                    0.04       0.12       0.31       0.97
-  fjärran: närmaste sällskap (km)               7.7        5.7        4.0        2.4
-  fjärran: möten per kvart (tyst, 0.5 km)       0.04       0.06       0.13       0.36
-  fjärran: möten per kvart (fordon, 2.0 km)       0.14       0.26       0.52       1.43
-  fjärran: möten per kvart (högljudd, 4.0 km)       0.29       0.52       1.04       2.86
-  fjärran: sällskap inom 3 km av fort jobb        0.1        0.2        0.4        1.2
-  fjärran: kvart utan möte (fordon)             87%        77%        59%        24%
-  fjärran: ingen byggd plats inom 1 km          96%        83%        60%        19%
-  fjärran: ingen byggd plats inom 2 km          84%        47%        13%         0%
-
-Känslighet, 60 km: jämn täthet i stället för gradient (värsta fall för den fjärran vildmarken)
-  samtidiga spelare                              50        500       1500       5000
-  möten per kvart (fordon)                     1.04       1.89       3.79      10.42
-  ingen byggd plats inom 1 km                   72%        25%         2%         0%
-
-Jämförelse, punkt 8 (ekonomimodellen): vildmark som cirkel med radie 25 km = 1 963 km², 80 km = 20 106 km².
-60 x 60 km = 3 600 km² ligger mellan dem, som en cirkel med radie 34 km.
+Per sub-biome (four), 60 km: 765 km² of buildable land; as one connected patch 28 km wide, 55 min in terrain;
+as three patches 16 km wide, 32 min.
 
 ====================================================================================================
-E. Minsta sida som håller, när navstäderna blir fler med spelarna (megastaden vid kusten)
+C. The main routes: depend on the minutes between the towns, not on the size of the map
 ====================================================================================================
-Krav: huvudled <= 2.5 fordon/km (fler städer), djupaste punkt >= 30 km från närmaste stad,
-fjärran vildmark <= 0.7 möten per kvart och >= 25% utan byggd plats inom 1 km. Sidan prövas i steg om 5 km.
-samtidiga spelare                                50        500       1500       5000
-städer som behövs                                 4          6         10         24
-djup vildmark från sida                          40         45         55         70
-lugna sträckor från sida                         45         75        115        200
-ensam plats från sida                            30         35         65        135
-allt håller från sida                            45         75        115        200
-  möten per kvart där                          0.68       0.67       0.68       0.70
-  utan byggd plats inom 1 km där                81%        61%        51%        45%
+concurrent players                               50        500       1500       5000
+economy model 70 km/h, centre (mitt): 120 km of main route
+  vehicles per km of main route                 1.0        2.1        4.6       13.4
+  meeting vehicles every (s)                     53         25         11          4
+17.6: 60 km/h, coast: 84 km of main route
+  vehicles per km of main route                 1.4        3.0        6.5       19.0
+  meeting vehicles every (s)                     44         20          9          3
+17.6: 60 km/h, centre (mitt): 102 km of main route
+  vehicles per km of main route                 1.1        2.4        5.4       15.6
+  meeting vehicles every (s)                     53         25         11          4
 
-Samma prövning med 60 km och fyra städer, oavsett trafik:
-     50: led  1.4 fordon/km, djup 53 km, möten 0.51/kvart, ensam 85%
-    500: led  3.0 fordon/km, djup 53 km, möten 0.93/kvart, ensam 51%
-   1500: led  6.5 fordon/km, djup 53 km, möten 1.86/kvart, ensam 16%
-   5000: led 19.0 fordon/km, djup 53 km, möten 5.11/kvart, ensam 0%
+Towns needed for at most 2.5 vehicles per km (hexagonal grid, 12.5 km between neighbors):
+  towns (megacity + hub towns)                    4          6         10         24
+  main route (km)                                84        112        225        650
 
 ====================================================================================================
-F. Hur många samtidiga spelare bär varje sida? (navstäderna blir fler med spelarna, megastaden vid kusten)
+D. The wilderness with four towns (the megacity on the coast)
 ====================================================================================================
-Största N i steg om 50 där kravet håller. Lederna hålls alltid under målet genom fler städer;
-'städer ryms' är största N där de städerna får plats på kartan.
-sida (km)                                              40         60         80        100        120        150
-städer ryms                                         1 500      4 850     >6 000     >6 000     >6 000     >6 000
-djup vildmark (>= 30 km)                              350      3 300     >6 000     >6 000     >6 000     >6 000
-lugna sträckor (fordon, <= 0,7/kvart)                   0        250        650      1 150      1 700      2 800
-  om man kör tyst (0,5 km)                          1 200      4 650     >6 000     >6 000     >6 000     >6 000
-  om kravet är 1,5/kvart                              850      1 700      2 950      4 300     >6 000     >6 000
-  om terrängfarten är 15 km/h                         700      1 550      2 500      3 900      5 500     >6 000
-ensam plats (>= 25 % utan bygge inom 1 km)            900      1 450      2 200      3 200      4 200     >6 000
-  om spelarna bygger hälften                        1 200      4 350     >6 000     >6 000     >6 000     >6 000
-allt håller (huvudkraven)                               0        250        650      1 150      1 700      2 800
+Far wilderness = more than 15 km from a town. Density there = 0.25 of the near zone.
+Meetings = two parties come within signature distance; a party on the move at 30 km/h.
 
-Andel spelare bland sällskapen i vildmarken (resten är NPC): 50: 9%, 500: 50%, 1500: 75%, 5000: 91%
+Side 40 km: near zone 1 058 km²  far wilderness 542 km²
+  concurrent players                             50        500       1500       5000
+  built places in total                         316      1 356      3 669     11 762
+  near: meetings/quarter hr (vehicle, 2 km)       3.14       5.71      11.42      31.42
+  near: no built place within 1 km              38%         2%         0%         0%
+  far: harvesters per km²                      0.20       0.67       1.70       5.32
+  far: nearest party (km)                       3.3        2.4        1.7        1.0
+  far: meetings/quarter hr (tyst, 0.5 km)       0.20       0.36       0.71       1.96
+  far: meetings/quarter hr (fordon, 2.0 km)       0.79       1.43       2.86       7.85
+  far: meetings/quarter hr (högljudd, 4.0 km)       1.57       2.86       5.71      15.71
+  far: parties within 3 km of fast work         0.7        1.2        2.4        6.5
+  far: quarter hr without meeting (vehicle)        46%        24%         6%         0%
+  far: no built place within 1 km               78%        35%         6%         0%
+  far: no built place within 2 km               38%         2%         0%         0%
 
-klar
+Side 60 km: near zone 1 246 km²  far wilderness 2 354 km²
+  concurrent players                             50        500       1500       5000
+  built places in total                         316      1 356      3 669     11 762
+  near: meetings/quarter hr (vehicle, 2 km)       2.04       3.72       7.43      20.45
+  near: no built place within 1 km              53%         7%         0%         0%
+  far: harvesters per km²                      0.13       0.43       1.11       3.46
+  far: nearest party (km)                       4.1        3.0        2.1        1.3
+  far: meetings/quarter hr (tyst, 0.5 km)       0.13       0.23       0.46       1.28
+  far: meetings/quarter hr (fordon, 2.0 km)       0.51       0.93       1.86       5.11
+  far: meetings/quarter hr (högljudd, 4.0 km)       1.02       1.86       3.72      10.22
+  far: parties within 3 km of fast work         0.4        0.8        1.5        4.2
+  far: quarter hr without meeting (vehicle)        60%        39%        16%         1%
+  far: no built place within 1 km               85%        51%        16%         0%
+  far: no built place within 2 km               53%         7%         0%         0%
+
+Side 100 km: near zone 1 246 km²  far wilderness 8 754 km²
+  concurrent players                             50        500       1500       5000
+  built places in total                         316      1 356      3 669     11 762
+  near: meetings/quarter hr (vehicle, 2 km)       1.09       1.99       3.97      10.92
+  near: no built place within 1 km              71%        23%         2%         0%
+  far: harvesters per km²                      0.07       0.23       0.59       1.85
+  far: nearest party (km)                       5.6        4.1        2.9        1.8
+  far: meetings/quarter hr (tyst, 0.5 km)       0.07       0.12       0.25       0.68
+  far: meetings/quarter hr (fordon, 2.0 km)       0.27       0.50       0.99       2.73
+  far: meetings/quarter hr (högljudd, 4.0 km)       0.55       0.99       1.99       5.46
+  far: parties within 3 km of fast work         0.2        0.4        0.8        2.3
+  far: quarter hr without meeting (vehicle)        76%        61%        37%         7%
+  far: no built place within 1 km               92%        69%        37%         4%
+  far: no built place within 2 km               71%        23%         2%         0%
+
+Side 150 km: near zone 1 246 km²  far wilderness 21 254 km²
+  concurrent players                             50        500       1500       5000
+  built places in total                         316      1 356      3 669     11 762
+  near: meetings/quarter hr (vehicle, 2 km)       0.57       1.04       2.08       5.72
+  near: no built place within 1 km              84%        47%        13%         0%
+  far: harvesters per km²                      0.04       0.12       0.31       0.97
+  far: nearest party (km)                       7.7        5.7        4.0        2.4
+  far: meetings/quarter hr (tyst, 0.5 km)       0.04       0.06       0.13       0.36
+  far: meetings/quarter hr (fordon, 2.0 km)       0.14       0.26       0.52       1.43
+  far: meetings/quarter hr (högljudd, 4.0 km)       0.29       0.52       1.04       2.86
+  far: parties within 3 km of fast work         0.1        0.2        0.4        1.2
+  far: quarter hr without meeting (vehicle)        87%        77%        59%        24%
+  far: no built place within 1 km               96%        83%        60%        19%
+  far: no built place within 2 km               84%        47%        13%         0%
+
+Sensitivity, 60 km: even density instead of gradient (worst case for the far wilderness)
+  concurrent players                             50        500       1500       5000
+  meetings/quarter hr (vehicle)                1.04       1.89       3.79      10.42
+  no built place within 1 km                    72%        25%         2%         0%
+
+Comparison, item 8 (the economy model): wilderness as a circle of radius 25 km = 1,963 km², 80 km = 20,106 km².
+60 by 60 km = 3,600 km² lies between them, like a circle of radius 34 km.
+
+====================================================================================================
+E. The smallest side that holds, when the hub towns grow more numerous with the players (the megacity on the coast)
+====================================================================================================
+Requirement: main route <= 2.5 vehicles/km (more towns), deepest point >= 30 km from the nearest town,
+far wilderness <= 0.7 meetings per quarter hour and >= 25% with no built place within 1 km. The side is tested in steps of 5 km.
+concurrent players                               50        500       1500       5000
+towns needed                                      4          6         10         24
+deep wilderness from side                        40         45         55         70
+calm stretches from side                         45         75        115        200
+lone place from side                             30         35         65        135
+everything holds from side                       45         75        115        200
+  meetings/quarter hr there                    0.68       0.67       0.68       0.70
+  no built place within 1 km there              81%        61%        51%        45%
+
+The same test with 60 km and four towns, regardless of traffic:
+     50: route  1.4 vehicles/km, depth 53 km, meetings 0.51/quarter hr, lone 85%
+    500: route  3.0 vehicles/km, depth 53 km, meetings 0.93/quarter hr, lone 51%
+   1500: route  6.5 vehicles/km, depth 53 km, meetings 1.86/quarter hr, lone 16%
+   5000: route 19.0 vehicles/km, depth 53 km, meetings 5.11/quarter hr, lone 0%
+
+====================================================================================================
+F. How many concurrent players does each side carry? (the hub towns grow more numerous with the players, the megacity on the coast)
+====================================================================================================
+Largest N in steps of 50 where the requirement holds. The routes are always kept under the target by more towns;
+'towns fit' is the largest N where those towns fit on the map.
+side (km)                                              40         60         80        100        120        150
+towns fit                                           1 500      4 850     >6 000     >6 000     >6 000     >6 000
+deep wilderness (>= 30 km)                            350      3 300     >6 000     >6 000     >6 000     >6 000
+calm stretches (vehicle, <= 0.7/quarter hr)             0        250        650      1 150      1 700      2 800
+  if driving quietly (0.5 km)                       1 200      4 650     >6 000     >6 000     >6 000     >6 000
+  if the requirement is 1.5/quarter hr                850      1 700      2 950      4 300     >6 000     >6 000
+  if the terrain speed is 15 km/h                     700      1 550      2 500      3 900      5 500     >6 000
+lone place (>= 25 % without building within 1 km)        900      1 450      2 200      3 200      4 200     >6 000
+  if the players build half                         1 200      4 350     >6 000     >6 000     >6 000     >6 000
+everything holds (the main requirements)                0        250        650      1 150      1 700      2 800
+
+Share of players among the parties in the wilderness (the rest are NPC): 50: 9%, 500: 50%, 1500: 75%, 5000: 91%
+
+done

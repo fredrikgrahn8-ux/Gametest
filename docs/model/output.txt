@@ -1,39 +1,39 @@
 
 ====================================================================================================
-A1. Dygnsbudget: energi (celler/dygn) och skördare som krävs
+A1. Daily budget: energy (cells/day) and harvesters required
 ====================================================================================================
-samtidiga spelare                             0           50          500         1500         5000
-energibehov totalt                       39,331       45,104       97,066      233,263      834,333
-  varav spelande                             0%          12%          56%          69%          65%
-  varav megastadens grunddrift              76%          67%          31%          13%           4%
-täcks av Meridian (sigillerat)             100%         100%         100%          73%          20%
-täcks av spelarkraftverk (osig.)             0%           0%           0%          27%          80%
-skördare: på malm                           162          169          231          375          927
-skördare: på högrena isotoper                19           25           77          150          150
-skördare: på låggradigt bränsle               0            0            0        1,054       11,072
-skördare som finns: spelare                   0          210        2,100        6,300       21,000
-skördare som finns: NPC                     600          600          600          600          600
-andel av alla skördare som behövs           30%          24%          11%          23%          56%
-NPC-skördare i arbete (spelare först)          30%           0%           0%           0%           0%
-platser för lågbränsle, radie 25 km          982          982          982          982          982
+concurrent players                            0           50          500         1500         5000
+total energy demand                      39,331       45,104       97,066      233,263      834,333
+  of which play                              0%          12%          56%          69%          65%
+  of which megacity baseline                76%          67%          31%          13%           4%
+met by Meridian (sealed)                   100%         100%         100%          73%          20%
+met by player plants (unsealed)              0%           0%           0%          27%          80%
+harvesters: on ore                          162          169          231          375          927
+harvesters: high-purity isotopes             19           25           77          150          150
+harvesters: low-grade fuel                    0            0            0        1,054       11,072
+harvesters that exist: players                0          210        2,100        6,300       21,000
+harvesters that exist: NPC                  600          600          600          600          600
+share of all harvesters needed              30%          24%          11%          23%          56%
+NPC harvesters (players first)              30%           0%           0%           0%           0%
+low-fuel sites, radius 25 km                982          982          982          982          982
 
-Brytpunkt: megastadens egen energi räcker upp till N = 1,132 samtidiga spelare.
-
-====================================================================================================
-A2. Dygnsbudget: malm (ton/dygn), kran mot avlopp
-====================================================================================================
-samtidiga spelare                             0           50          500         1500         5000
-malmbehov (alla avlopp)                   3,241        3,378        4,610        7,501       18,537
-kapacitet (skördare ej på energi)        11,613       15,698       52,459      113,912      207,556
-kapacitet / behov                          3.6x         4.6x        11.4x        15.2x        11.2x
-
-Skördartimmar per spelad timme (oberoende av N): 11.2
+Break point: the megacity's own energy lasts up to N = 1,132 concurrent players.
 
 ====================================================================================================
-A3. Känslighet: varje antagande halverat och fördubblat
+A2. Daily budget: ore (tons/day), faucet against drain
 ====================================================================================================
-(brytpunkt = N där megastadens energi tar slut; malm = kapacitet/behov vid N=500)
-antagande                           brytpunkt x0.5    brytpunkt x2       malm x0.5         malm x2
+concurrent players                            0           50          500         1500         5000
+ore demand (all drains)                   3,241        3,378        4,610        7,501       18,537
+capacity (non-energy harvesters)         11,613       15,698       52,459      113,912      207,556
+capacity / demand                          3.6x         4.6x        11.4x        15.2x        11.2x
+
+Harvester hours per hour played (independent of N): 11.2
+
+====================================================================================================
+A3. Sensitivity: each assumption halved and doubled
+====================================================================================================
+(break point = N where the megacity's energy runs out; ore = capacity/demand at N=500)
+assumption                           break pt x0.5     break pt x2        ore x0.5          ore x2
 e_spel                                       2,166             579           11.5x           11.1x
 grundlast                                    1,043           1,308           11.3x           11.5x
 hog_platser                                    482           1,565           11.1x           11.4x
@@ -46,131 +46,131 @@ e_stad_bas                                   1,264             866           11.
 stad_bas_ton                                 1,142           1,110           14.6x            7.9x
 
 ====================================================================================================
-B. Världens storlek och täthet
+B. The size and density of the world
 ====================================================================================================
-Megastad till navstad: 14.6 km (12.5 min i 70 km/h). Huvudleder (tre ekrar och en ring): 120 km.
-samtidiga spelare                             0           50          500         1500         5000
-möte på huvudled var (min)                 1.02         0.89         0.41         0.19         0.06
-fordon per km huvudled                      0.8          1.0          2.1          4.6         13.4
+Megacity to hub town: 14.6 km (12.5 min at 70 km/h). Main routes (three spokes and a ring): 120 km.
+concurrent players                            0           50          500         1500         5000
+meeting on main route every (min)          1.02         0.89         0.41         0.19         0.06
+vehicles per km of main route               0.8          1.0          2.1          4.6         13.4
 
-Vildmark med radie 25 km (1,963 km2, 21 min från megastaden till kanten):
-  avstånd till närmaste spelare (km)            -          5.0          1.6          0.9          0.5
-  skördare som finns per km2               0.31         0.41         1.38         3.51        11.00
-  lågbränsleplatser som behövs/finns           0%           0%           0%         107%        1128%
+Wilderness of radius 25 km (1,963 km2, 21 min from the megacity to the edge):
+  distance to nearest player (km)             -          5.0          1.6          0.9          0.5
+  harvesters that exist per km2            0.31         0.41         1.38         3.51        11.00
+  low-fuel sites needed/available            0%           0%           0%         107%        1128%
 
-Vildmark med radie 50 km (7,854 km2, 43 min från megastaden till kanten):
-  avstånd till närmaste spelare (km)            -          9.9          3.1          1.8          1.0
-  skördare som finns per km2               0.08         0.10         0.34         0.88         2.75
-  lågbränsleplatser som behövs/finns           0%           0%           0%          27%         282%
+Wilderness of radius 50 km (7,854 km2, 43 min from the megacity to the edge):
+  distance to nearest player (km)             -          9.9          3.1          1.8          1.0
+  harvesters that exist per km2            0.08         0.10         0.34         0.88         2.75
+  low-fuel sites needed/available            0%           0%           0%          27%         282%
 
-Vildmark med radie 80 km (20,106 km2, 69 min från megastaden till kanten):
-  avstånd till närmaste spelare (km)            -         15.9          5.0          2.9          1.6
-  skördare som finns per km2               0.03         0.04         0.13         0.34         1.07
-  lågbränsleplatser som behövs/finns           0%           0%           0%          10%         110%
-
-====================================================================================================
-C. Megastadens kassa efter en blockad (dag 100-130: leveranser halverade, kassan tömd)
-====================================================================================================
-fall                                handel dag 200  handel dag 499   kassa dag 499  åter >90 % dag       konkurser
-a) all intäkt beror på handel                   0%              0%               0          aldrig               0
-b) a + maktskifte med nytt kapital            120%            120%         596,400             139               1
-c) grundlast 20 000 (under fasta)               0%              0%               0          aldrig               0
-d) c + maktskifte                             120%            120%         748,400             139               1
-e) grundlast = fasta kostnader                120%            120%         938,400             134               0
+Wilderness of radius 80 km (20,106 km2, 69 min from the megacity to the edge):
+  distance to nearest player (km)             -         15.9          5.0          2.9          1.6
+  harvesters that exist per km2            0.03         0.04         0.13         0.34         1.07
+  low-fuel sites needed/available            0%           0%           0%          10%         110%
 
 ====================================================================================================
-D. Fredlösa lag: förlust som andel av all handel (medel och topp, sista två årscyklerna)
+C. The megacity's treasury after a blockade (day 100-130: deliveries halved, treasury emptied)
 ====================================================================================================
-svar = riskminne, eskort och skottpengar. 'lätt jakt' = en jägartimme ger lika mycket hur få de
-fredlösa än är. 'gömda' = få fredlösa i en stor värld är svåra att hitta.
-1) fast patrullbudget, inget svar
-  samtidiga spelare                           0           50          500         1500         5000
-  förlust medel                            0.0%         0.0%         0.0%         6.7%        14.9%
-  förlust topp                             0.0%         0.0%         0.0%         8.3%        18.2%
-  styrka/patrull som mest                   0.0          0.0          0.0          0.6          4.0
-  andel tid starka nog att ta en nod           0%           0%           0%           0%          87%
-2) fast patrullbudget, svar, lätt jakt
-  samtidiga spelare                           0           50          500         1500         5000
-  förlust medel                            0.0%         0.0%         0.0%         0.0%         0.0%
-  förlust topp                             0.0%         0.0%         0.0%         0.0%         0.0%
-  styrka/patrull som mest                   0.0          0.0          0.0          0.0          0.1
-  andel tid starka nog att ta en nod           0%           0%           0%           0%           0%
-3) fast patrullbudget, svar, gömda
-  samtidiga spelare                           0           50          500         1500         5000
-  förlust medel                            0.0%         0.0%         0.0%         1.2%         3.1%
-  förlust topp                             0.0%         0.0%         0.0%         1.4%         3.4%
-  styrka/patrull som mest                   0.0          0.0          0.0          0.1          0.6
-  andel tid starka nog att ta en nod           0%           0%           0%           0%           0%
-4) patruller = halva tullen, inget svar
-  samtidiga spelare                           0           50          500         1500         5000
-  förlust medel                            9.6%         9.6%         9.6%         9.6%         9.6%
-  förlust topp                            12.6%        12.6%        12.6%        12.6%        12.6%
-  styrka/patrull som mest                   1.2          1.2          1.2          1.2          1.2
-  andel tid starka nog att ta en nod           0%           0%           0%           0%           0%
-5) patruller = halva tullen, svar, lätt jakt
-  samtidiga spelare                           0           50          500         1500         5000
-  förlust medel                            0.0%         0.0%         0.0%         0.0%         0.0%
-  förlust topp                             0.0%         0.0%         0.0%         0.0%         0.0%
-  styrka/patrull som mest                   0.6          0.5          0.1          0.1          0.0
-  andel tid starka nog att ta en nod           0%           0%           0%           0%           0%
-6) patruller = halva tullen, svar, gömda
-  samtidiga spelare                           0           50          500         1500         5000
-  förlust medel                            1.7%         1.7%         1.7%         1.7%         1.7%
-  förlust topp                             2.1%         2.1%         2.1%         2.1%         2.1%
-  styrka/patrull som mest                   0.6          0.5          0.2          0.2          0.2
-  andel tid starka nog att ta en nod           0%           0%           0%           0%           0%
+case                                 trade day 200   trade day 499 treasury d. 499  back >90 % day    bankruptcies
+a) all income depends on trade                  0%              0%               0           never               0
+b) a + change of power, new capital            120%            120%         596,400             139               1
+c) base load 20,000 (below fixed)               0%              0%               0           never               0
+d) c + change of power                        120%            120%         748,400             139               1
+e) base load = fixed costs                    120%            120%         938,400             134               0
 
 ====================================================================================================
-E. Hot med hjärta: bestånd efter två år (andel av fullt) och dag då hjärtat ligger blottat (<10 %)
+D. Outlaw Crews: loss as a share of all trade (mean and peak, last two year cycles)
 ====================================================================================================
-Varje bestånd börjar halvfullt. Gräns = det spelarantal där efterfrågan på bytet överstiger det
-beståndet som mest kan återväxa (g*K/4 per dygn).
-samtidiga spelare                            50          500         1500         5000
-Verket: 1 st, 400 drönare                   79%           8%           8%           7%
-  hjärtat blottat dag                    aldrig           28            6            0
-  gräns: N = 222
-Verket: pristak x10 (ingen import)          79%           1%           1%           1%
-  hjärtat blottat dag                    aldrig           28            6            0
-  gräns: N = 222
-Bon: 6 st om 300 djur                       95%          50%           8%           8%
-  hjärtat blottat dag                    aldrig       aldrig           42            6
-  gräns: N = 625
-Bon: 60 st (värld med radie 80 km)          99%          95%          85%          50%
-  hjärtat blottat dag                    aldrig       aldrig       aldrig       aldrig
-  gräns: N = 6,250
+response = risk memory, escort and bounties. 'easy hunt' = a hunter hour yields the same however few
+the outlaws are. 'hidden' = few outlaws in a big world are hard to find.
+1) fixed patrol budget, no response
+  concurrent players                          0           50          500         1500         5000
+  loss, mean                               0.0%         0.0%         0.0%         6.7%        14.9%
+  loss, peak                               0.0%         0.0%         0.0%         8.3%        18.2%
+  strength/patrol at most                   0.0          0.0          0.0          0.6          4.0
+  share of time strong enough for a node           0%           0%           0%           0%          87%
+2) fixed patrol budget, response, easy hunt
+  concurrent players                          0           50          500         1500         5000
+  loss, mean                               0.0%         0.0%         0.0%         0.0%         0.0%
+  loss, peak                               0.0%         0.0%         0.0%         0.0%         0.0%
+  strength/patrol at most                   0.0          0.0          0.0          0.0          0.1
+  share of time strong enough for a node           0%           0%           0%           0%           0%
+3) fixed patrol budget, response, hidden
+  concurrent players                          0           50          500         1500         5000
+  loss, mean                               0.0%         0.0%         0.0%         1.2%         3.1%
+  loss, peak                               0.0%         0.0%         0.0%         1.4%         3.4%
+  strength/patrol at most                   0.0          0.0          0.0          0.1          0.6
+  share of time strong enough for a node           0%           0%           0%           0%           0%
+4) patrols = half the customs, no response
+  concurrent players                          0           50          500         1500         5000
+  loss, mean                               9.6%         9.6%         9.6%         9.6%         9.6%
+  loss, peak                              12.6%        12.6%        12.6%        12.6%        12.6%
+  strength/patrol at most                   1.2          1.2          1.2          1.2          1.2
+  share of time strong enough for a node           0%           0%           0%           0%           0%
+5) patrols = half the customs, resp., easy
+  concurrent players                          0           50          500         1500         5000
+  loss, mean                               0.0%         0.0%         0.0%         0.0%         0.0%
+  loss, peak                               0.0%         0.0%         0.0%         0.0%         0.0%
+  strength/patrol at most                   0.6          0.5          0.1          0.1          0.0
+  share of time strong enough for a node           0%           0%           0%           0%           0%
+6) patrols = half the customs, resp., hidden
+  concurrent players                          0           50          500         1500         5000
+  loss, mean                               1.7%         1.7%         1.7%         1.7%         1.7%
+  loss, peak                               2.1%         2.1%         2.1%         2.1%         2.1%
+  strength/patrol at most                   0.6          0.5          0.2          0.2          0.2
+  share of time strong enough for a node           0%           0%           0%           0%           0%
 
 ====================================================================================================
-F. Två världar: priser före och efter handel, och var pengarna hamnar (efter tjugo år, i jämvikt)
+E. Threat with a heart: stock after two years (share of full) and day the heart lies exposed (<10 %)
 ====================================================================================================
-1) A rik på malm, B på komponenter
-   malm         prisgap utan handel  100%   med handel   12%   fraktkostnad  12%   import till A    -177 t/v
-   komponenter  prisgap utan handel  100%   med handel   12%   fraktkostnad  12%   import till A     123 t/v
-   pengar: A 0.99 M, B 1.01 M
-2) samma, litet lastrum
-   malm         prisgap utan handel  100%   med handel  163%   fraktkostnad  18%   import till A     -40 t/v
-   komponenter  prisgap utan handel  100%   med handel   11%   fraktkostnad  12%   import till A      34 t/v
-   pengar: A 0.61 M, B 1.39 M
-3) B rikare på båda varorna
-   malm         prisgap utan handel  100%   med handel   11%   fraktkostnad  12%   import till A      -5 t/v
-   komponenter  prisgap utan handel  100%   med handel   12%   fraktkostnad  12%   import till A      -4 t/v
-   pengar: A 0.46 M, B 1.54 M
-4) B rikare, men mest på komponenter
-   malm         prisgap utan handel   41%   med handel    4%   fraktkostnad  11%   import till A     -72 t/v
-   komponenter  prisgap utan handel  158%   med handel   12%   fraktkostnad  14%   import till A      29 t/v
-   pengar: A 0.45 M, B 1.55 M
+Each stock starts half full. Limit = the number of players where demand for the prey exceeds what
+the stock can regrow at most (g*K/4 per day).
+concurrent players                           50          500         1500         5000
+The Works: 1, 400 drones                    79%           8%           8%           7%
+  heart exposed day                       never           28            6            0
+  limit: N = 222
+The Works: price cap x10 (no import)          79%           1%           1%           1%
+  heart exposed day                       never           28            6            0
+  limit: N = 222
+Nests: 6 of 300 animals                     95%          50%           8%           8%
+  heart exposed day                       never        never           42            6
+  limit: N = 625
+Nests: 60 (world of radius 80 km)           99%          95%          85%          50%
+  heart exposed day                       never        never        never        never
+  limit: N = 6,250
 
 ====================================================================================================
-G. Sparande: pengar som läggs på hög måste skapas som energi som aldrig förbrukas
+F. Two worlds: prices before and after trade, and where the money ends up (after twenty years, in equilibrium)
 ====================================================================================================
-Om spelare sparar en andel av det de tjänar måste lika många celler laddas utan att förbrukas,
-annars töms någon annans kassa. Tabellen visar hur många fler skördare på energi det kräver
-och vilken löpande avgift på förmögenhet (hyra, licens, arrende) som håller högarna stilla.
-samtidiga spelare                            50          500         1500         5000
-sparkvot 10%: mer energi måste laddas          +2%          +7%          +9%          +8%
-  brytpunkten för megastadens energi flyttas från 1,132 till 1,007
-sparkvot 30%: mer energi måste laddas          +5%         +22%         +27%         +25%
-  brytpunkten för megastadens energi flyttas från 1,132 till 825
-En hög på två månaders inkomst står still vid en löpande avgift på sparkvot/60 per dygn:
-0,17 % per dygn vid 10 % sparande, 0,5 % vid 30 %.
+1) A rich in ore, B in components
+   ore          price gap without trade  100%   with trade   12%   freight cost  12%   import to A    -177 t/w
+   components   price gap without trade  100%   with trade   12%   freight cost  12%   import to A     123 t/w
+   money: A 0.99 M, B 1.01 M
+2) same, small hold
+   ore          price gap without trade  100%   with trade  163%   freight cost  18%   import to A     -40 t/w
+   components   price gap without trade  100%   with trade   11%   freight cost  12%   import to A      34 t/w
+   money: A 0.61 M, B 1.39 M
+3) B richer in both goods
+   ore          price gap without trade  100%   with trade   11%   freight cost  12%   import to A      -5 t/w
+   components   price gap without trade  100%   with trade   12%   freight cost  12%   import to A      -4 t/w
+   money: A 0.46 M, B 1.54 M
+4) B richer, but mostly in components
+   ore          price gap without trade   41%   with trade    4%   freight cost  11%   import to A     -72 t/w
+   components   price gap without trade  158%   with trade   12%   freight cost  14%   import to A      29 t/w
+   money: A 0.45 M, B 1.55 M
 
-klar
+====================================================================================================
+G. Saving: money piled up must be created as energy that is never consumed
+====================================================================================================
+If players save a share of what they earn, as many cells must be charged without being consumed,
+or someone else's treasury is emptied. The table shows how many more harvesters on energy this
+takes and what running fee on wealth (rent, license, lease) keeps the piles still.
+concurrent players                           50          500         1500         5000
+savings rate 10%: more energy must be charged          +2%          +7%          +9%          +8%
+  the break point for the megacity's energy moves from 1,132 to 1,007
+savings rate 30%: more energy must be charged          +5%         +22%         +27%         +25%
+  the break point for the megacity's energy moves from 1,132 to 825
+A pile of two months' income stands still at a running fee of savings rate/60 per day:
+0.17 % per day at 10 % saving, 0.5 % at 30 %.
+
+done

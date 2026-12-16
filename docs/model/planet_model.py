@@ -1,54 +1,54 @@
 #!/usr/bin/env python3
-"""Planetens storlek på papper (spelkoncept.md 17.6, risk 10 i 18.1, punkt 8 i avsnitt 15).
+"""The size of the planet on paper (game-concept.md 17.6, risk 10 in 18.1, item 8 in section 15).
 
-Körs med:  python3 docs/modell/planetmodell.py > docs/modell/utdata-planet.txt   (sista raden "klar")
+Run with:  python3 docs/model/planet_model.py > docs/model/output-planet.txt   (last line "done")
 
-A. Geometri och restider: megastad och tre navstäder i en kvadrat, hur djup blir vildmarken?
-B. Ytbudget: vad tar städer, korridorer, ruiner, småfraktioner och spelarnas bosättningar?
-C. Lederna: fordon per km huvudled och möten. Lederna beror på minuterna, inte på kartan.
-D. Vildmarken: täthet, möten inom signaturavstånd och platser där ingen annan har byggt.
-E. Vilken sida behövs vid 50, 500, 1 500 och 5 000, om navstäderna blir fler med spelarna (4.5)?
+A. Geometry and travel times: megacity and three hub towns in a square, how deep does the wilderness get?
+B. Area budget: what do towns, corridors, ruins, minor factions and the players' settlements take?
+C. The routes: vehicles per km of main route and meetings. The routes depend on the minutes, not on the map.
+D. The wilderness: density, meetings within signature distance and places where no one else has built.
+E. Which side is needed at 50, 500, 1,500 and 5,000, if the hub towns grow more numerous with the players (4.5)?
 
-Alla tal är antaganden. K = konceptet säger det, E = ekonomimodellen (läses därifrån), A = mitt antagande.
-Ingen slump: ytor räknas på ett rutnät, möten med väntevärden.
+All numbers are assumptions. K = the concept says so, E = the economy model (read from there), A = my assumption.
+No randomness: areas are counted on a grid, meetings with expected values.
 """
 import functools
 import math
 
-from ekonomimodell import P as E
+from economy_model import P as E
 
-# --- konceptet (K) ---
-CRAWLER = 60            # km/h, lastad crawler (17.6)
-RESTID = (10, 12.5, 15) # minuter megastad till navstad (4, 14.2); 12,5 är mitten
-CELL = 2.0              # km, största ruta (16.3)
-BYGG_SYNS = 1.0         # km, det byggda skickas till alla inom 1 km (16.4)
-T3D_MAX = 65.5          # km, Terrain3D:s största värld vid 1 m mellan hörnen (docs/underlag)
+# --- the concept (K) ---
+CRAWLER = 60            # km/h, loaded crawler (17.6)
+RESTID = (10, 12.5, 15) # minutes megacity to hub town (4, 14.2); 12.5 is the middle
+CELL = 2.0              # km, largest cell (16.3)
+BYGG_SYNS = 1.0         # km, what is built is sent to everyone within 1 km (16.4)
+T3D_MAX = 65.5          # km, Terrain3D's largest world at 1 m between corners (docs/research)
 NS = (50, 500, 1500, 5000)
 
-# --- mina antaganden (A) ---
-TERRANG = 30            # km/h, fordon utanför led
-OBEBYGGBAR = 0.15       # andel vatten och brant
-NARA = 15.0             # km: inom en kvart med crawler från en stad = nära zon; bortom = fjärran vildmark
-GRADIENT = 0.25         # täthet i fjärran vildmark mot nära zon ("ju längre ut, desto mer fri mark", 4.5)
-SALLSKAP = 2            # spelare per sällskap i vildmarken
-NPC_VILD = 100          # NPC-sällskap ute i vildmarken samtidigt
-I_RORELSE = 0.5         # andel sällskap som rör sig
-SIG = {"tyst": 0.5, "fordon": 2.0, "högljudd": 4.0}   # km, avstånd där två sällskap märker varandra
-MEGA_R, MEGA_SPARR = 2.5, 2.0          # km, bebyggd radie och spärrad mark runt
-NAV_R = 4.0             # km, navstad med charterland
-KORRIDOR = 2.0          # km, bredd på patrullerad korridor med spärr längs leden
+# --- my assumptions (A) ---
+TERRANG = 30            # km/h, vehicle off route
+OBEBYGGBAR = 0.15       # share of water and steep ground
+NARA = 15.0             # km: within a quarter hour by crawler from a town = near zone; beyond = far wilderness
+GRADIENT = 0.25         # density in far wilderness against near zone ("the farther out, the more free land", 4.5)
+SALLSKAP = 2            # players per party in the wilderness
+NPC_VILD = 100          # NPC parties out in the wilderness at once
+I_RORELSE = 0.5         # share of parties that are moving
+SIG = {"tyst": 0.5, "fordon": 2.0, "högljudd": 4.0}   # km, distance at which two parties notice each other
+MEGA_R, MEGA_SPARR = 2.5, 2.0          # km, built-up radius and closed land around
+NAV_R = 4.0             # km, hub town with charter land
+KORRIDOR = 2.0          # km, width of patrolled corridor with a barrier along the route
 RUIN_PER_KM2, RUIN_R = 1 / 90, 0.5
 FRAKT_PER_BIOM, FRAKT_YTA, BIOMER = 3, 20.0, 4
-BO_YTA = 15.0           # km², revir per bo
-HUSHALL_PER_KONTO = 0.5 # andel konton med bostad i vildmarken
-ENSAM, BY, STAD = 0.5, 0.25, 0.25      # hur hushållen bor
+BO_YTA = 15.0           # km², territory per nest
+HUSHALL_PER_KONTO = 0.5 # share of accounts with a home in the wilderness
+ENSAM, BY, STAD = 0.5, 0.25, 0.25      # how the households live
 BY_STORLEK, STAD_STORLEK = 8, 40
 GARD_YTA, BY_R, SPSTAD_R, SKORD_YTA = 0.05, 0.5, 1.5, 0.02
 SKORD_FRISTAENDE, SKORD_PER_ADRA = 0.5, 3
-LED_MAL = 2.5           # fordon per km huvudled; punkt 8 kallade 2,1 "tätt men rimligt"
-LUGNT = 0.7             # möten per kvart i fjärran vildmark: en kvart utan möte minst varannan gång
-ENSAM_MAL = 0.25        # andel av fjärran vildmark utan byggd plats inom 1 km
-DJUP_MAL = 30.0         # km från närmaste stad: en timme i terräng
+LED_MAL = 2.5           # vehicles per km of main route; item 8 called 2.1 "dense but reasonable"
+LUGNT = 0.7             # meetings per quarter hour in far wilderness: a quarter hour without a meeting at least every other time
+ENSAM_MAL = 0.25        # share of far wilderness with no built place within 1 km
+DJUP_MAL = 30.0         # km from the nearest town: an hour in terrain
 
 
 def rad(*c, b=11, f=40):
@@ -64,10 +64,10 @@ def d_km(minuter, fart=CRAWLER):
 
 
 # ---------------------------------------------------------------------------------------------
-# Städernas lägen
+# The positions of the towns
 # ---------------------------------------------------------------------------------------------
 def solfjader(L, lage, d):
-    """Megastad och tre navstäder. 'kust': megastaden vid djuphamnen, 3 km från kanten (hav runt om, 17.6)."""
+    """Megacity and three hub towns. 'kust': the megacity at the deep harbor, 3 km from the edge (sea all around, 17.6)."""
     if lage == "kust":
         m, vinklar = (L / 2, 3.0), (30, 90, 150)
     else:
@@ -77,7 +77,7 @@ def solfjader(L, lage, d):
 
 
 def ledlangd(stader, d):
-    """Fyra städer: tre ekrar och en ring. Fler: grannar på ett sexkantsnät, en led mellan varje par."""
+    """Four towns: three spokes and a ring. More: neighbors on a hexagonal grid, a route between each pair."""
     if len(stader) == 4:
         m, a = stader[0], stader[1:]
         ekrar = sum(math.dist(m, x) for x in a)
@@ -87,7 +87,7 @@ def ledlangd(stader, d):
 
 
 def natet(L, n, d):
-    """n städer på ett sexkantsnät med avståndet d, de n närmast megastaden vid kusten. None om de inte får plats."""
+    """n towns on a hexagonal grid with spacing d, the n nearest the megacity on the coast. None if they do not fit."""
     m, K = (L / 2, 3.0), int(L / d) + 3
     pkt = []
     for i in range(-K, K + 1):
@@ -104,7 +104,7 @@ def stader_for(n, L, d):
 
 
 def falt(L, stader, h=0.5):
-    """Avstånd till närmaste stad över kartan: (längsta, yta nära, yta fjärran, yta bortom 30 km)."""
+    """Distance to the nearest town across the map: (longest, area near, area far, area beyond 30 km)."""
     k = int(round(L / h))
     langst, nara, bortom30 = 0.0, 0, 0
     for i in range(k):
@@ -120,10 +120,10 @@ def falt(L, stader, h=0.5):
 
 
 # ---------------------------------------------------------------------------------------------
-# Befolkning: byggda platser och sällskap
+# Population: built places and parties
 # ---------------------------------------------------------------------------------------------
 def befolkning(N, skala=1.0):
-    """skala: hur mycket spelarna bygger, mot antagandet (1,0)."""
+    """skala: how much the players build, against the assumption (1.0)."""
     konton = N * E["konton_per_samtidig"]
     hushall = konton * HUSHALL_PER_KONTO * skala
     skord_sp = konton * E["andel_agare"] * E["skordare_per_agare"] * E["skotselgrad"] * skala
@@ -140,7 +140,7 @@ def befolkning(N, skala=1.0):
 
 
 def motesfrekvens(tathet, r, v=TERRANG):
-    """Möten per timme för ett sällskap i rörelse: halva de andra rör sig (relativ fart 4v/pi), halva står."""
+    """Meetings per hour for a party on the move: half of the others move (relative speed 4v/pi), half stand still."""
     return tathet * 2 * r * v * (I_RORELSE * 4 / math.pi + (1 - I_RORELSE))
 
 
@@ -154,7 +154,7 @@ def vildmark(N, a_nara, a_fjarr, g=GRADIENT, skala=1.0):
     return dict(
         lam_n=lam_n, lam_f=lam_f, p_n=p_n, p_f=p_f, skord_f=skord_f,
         nst_f=0.5 / math.sqrt(p_f) if p_f else float("inf"),
-        mote_f={k: motesfrekvens(p_f, r) / 4 for k, r in SIG.items()},      # per kvart
+        mote_f={k: motesfrekvens(p_f, r) / 4 for k, r in SIG.items()},      # per quarter hour
         mote_n=motesfrekvens(p_n, SIG["fordon"]) / 4,
         ensam1=math.exp(-lam_f * math.pi * BYGG_SYNS ** 2),
         ensam2=math.exp(-lam_f * math.pi * 2.0 ** 2),
@@ -165,13 +165,13 @@ def vildmark(N, a_nara, a_fjarr, g=GRADIENT, skala=1.0):
 def leder(N, langd, fart=CRAWLER):
     npc = E["npc_akare"] * E["npc_pa_led"]
     per_km = (N * E["andel_led"] + npc) / langd
-    mote_s = 3600 / (per_km / 2 * 2 * fart)    # mötande trafik: halva fordonen, relativ fart 2v
+    mote_s = 3600 / (per_km / 2 * 2 * fart)    # meeting traffic: half the vehicles, relative speed 2v
     return per_km, mote_s
 
 
 @functools.lru_cache(maxsize=None)
 def stader_som_behovs(N, d):
-    """Minsta antal städer vars huvudleder håller trafiken under LED_MAL fordon per km."""
+    """The smallest number of towns whose main routes keep the traffic under LED_MAL vehicles per km."""
     krav = (N * E["andel_led"] + E["npc_akare"] * E["npc_pa_led"]) / LED_MAL
     n = 4
     while ledlangd(stader_for(n, 600, d), d) < krav:
@@ -181,58 +181,58 @@ def stader_som_behovs(N, d):
 
 # ---------------------------------------------------------------------------------------------
 def del_a():
-    rubrik("A. Geometri och restider (megastad och tre navstäder, en kvart i 60 km/h = 12,5 km)")
+    rubrik("A. Geometry and travel times (megacity and three hub towns, a quarter hour at 60 km/h = 12.5 km)")
     d = d_km(RESTID[1])
-    print(f"Navstäderna ligger {d_km(RESTID[0]):.1f}-{d_km(RESTID[2]):.1f} km från megastaden i {CRAWLER} km/h, "
-          f"{d_km(RESTID[0], E['fart']):.1f}-{d_km(RESTID[2], E['fart']):.1f} km i ekonomimodellens "
-          f"{E['fart']} km/h. Mitten {d:.1f} km används nedan.")
+    print(f"The hub towns lie {d_km(RESTID[0]):.1f}-{d_km(RESTID[2]):.1f} km from the megacity at {CRAWLER} km/h, "
+          f"{d_km(RESTID[0], E['fart']):.1f}-{d_km(RESTID[2], E['fart']):.1f} km at the economy model's "
+          f"{E['fart']} km/h. The middle, {d:.1f} km, is used below.")
     for lage in ("kust", "mitt"):
-        print(f"\nMegastaden {'vid kusten (djuphamn, 3 km från kanten)' if lage == 'kust' else 'mitt på kartan'}:")
-        rad("sida (km)", *[f"{L}" for L in (40, 60, 100, 150)])
+        print(f"\nThe megacity {'on the coast (deep harbor, 3 km from the edge)' if lage == 'kust' else 'in the middle of the map'}:")
+        rad("side (km)", *[f"{L}" for L in (40, 60, 100, 150)])
         res = {}
         for L in (40, 60, 100, 150):
             s = solfjader(L, lage, d)
             res[L] = (falt(L, s), max(math.dist(s[0], (x, y)) for x in (0, L) for y in (0, L)))
-        rad("yta (km²)", *[f"{L * L:,}".replace(",", " ") for L in res])
-        rad("korsa kartan i 60 km/h (min)", *[f"{L / CRAWLER * 60:.0f}" for L in res])
-        rad("megastad till kartans bortersta hörn (km)", *[f"{res[L][1]:.0f}" for L in res])
-        rad("  samma, i 60 km/h (min)", *[f"{res[L][1] / CRAWLER * 60:.0f}" for L in res])
-        rad("djupaste punkt från närmaste stad (km)", *[f"{res[L][0][0]:.0f}" for L in res])
-        rad("  samma, i terräng 30 km/h (min)", *[f"{res[L][0][0] / TERRANG * 60:.0f}" for L in res])
-        rad("  tur och retur dit i terräng (h)", *[f"{2 * res[L][0][0] / TERRANG:.1f}" for L in res])
-        rad("andel mark > 15 km från en stad", *[f"{res[L][0][2] / L ** 2:.0%}" for L in res])
-        rad("andel mark > 30 km från en stad", *[f"{res[L][0][3] / L ** 2:.0%}" for L in res])
-    print("\nTeknik:")
-    rad("sida (km)", *[f"{L}" for L in (40, 60, 100, 150)])
-    rad("rutor om 2 km", *[f"{(L / CELL) ** 2:,.0f}".replace(",", " ") for L in (40, 60, 100, 150)])
-    rad("Terrain3D vid 1 m mellan hörnen", *["ryms" if L <= T3D_MAX else "ryms inte" for L in (40, 60, 100, 150)])
-    rad("  avstånd mellan hörnen som krävs (m)", *[f"{max(1, L / T3D_MAX):.2f}" for L in (40, 60, 100, 150)])
+        rad("area (km²)", *[f"{L * L:,}".replace(",", " ") for L in res])
+        rad("cross the map at 60 km/h (min)", *[f"{L / CRAWLER * 60:.0f}" for L in res])
+        rad("megacity to farthest corner (km)", *[f"{res[L][1]:.0f}" for L in res])
+        rad("  same, at 60 km/h (min)", *[f"{res[L][1] / CRAWLER * 60:.0f}" for L in res])
+        rad("deepest point from nearest town (km)", *[f"{res[L][0][0]:.0f}" for L in res])
+        rad("  same, in terrain at 30 km/h (min)", *[f"{res[L][0][0] / TERRANG * 60:.0f}" for L in res])
+        rad("  round trip there in terrain (h)", *[f"{2 * res[L][0][0] / TERRANG:.1f}" for L in res])
+        rad("share of land > 15 km from a town", *[f"{res[L][0][2] / L ** 2:.0%}" for L in res])
+        rad("share of land > 30 km from a town", *[f"{res[L][0][3] / L ** 2:.0%}" for L in res])
+    print("\nTechnology:")
+    rad("side (km)", *[f"{L}" for L in (40, 60, 100, 150)])
+    rad("cells of 2 km", *[f"{(L / CELL) ** 2:,.0f}".replace(",", " ") for L in (40, 60, 100, 150)])
+    rad("Terrain3D at 1 m between corners", *["fits" if L <= T3D_MAX else "no fit" for L in (40, 60, 100, 150)])
+    rad("  spacing between corners needed (m)", *[f"{max(1, L / T3D_MAX):.2f}" for L in (40, 60, 100, 150)])
 
 
 def del_b():
-    rubrik("B. Ytbudget, megastaden vid kusten, fyra städer (km²)")
+    rubrik("B. Area budget, the megacity on the coast, four towns (km²)")
     d = d_km(RESTID[1])
-    rad("sida (km)", "40", "60", "60", "60", "100", "150", b=10)
-    rad("samtidiga spelare", "500", "50", "500", "5000", "5000", "5000", b=10)
+    rad("side (km)", "40", "60", "60", "60", "100", "150", b=10)
+    rad("concurrent players", "500", "50", "500", "5000", "5000", "5000", b=10)
     fall = ((40, 500), (60, 50), (60, 500), (60, 5000), (100, 5000), (150, 5000))
     rader, fria = {}, []
     for L, N in fall:
         s = solfjader(L, "kust", d)
         b = befolkning(N)
         p = b["platser"]
-        bon = max(6, N / 105)                              # ekonomimodellen, fynd 6: N = 105 per bo
+        bon = max(6, N / 105)                              # economy model, finding 6: N = 105 per nest
         poster = {
-            "vatten och brant (15 %)": OBEBYGGBAR * L * L,
-            "megastad med spärrad mark": math.pi * (MEGA_R + MEGA_SPARR) ** 2,
-            "tre navstäder med charterland": 3 * math.pi * NAV_R ** 2,
-            "korridorer längs huvudlederna": KORRIDOR * ledlangd(s, d),
-            "ruiner med spärr": RUIN_PER_KM2 * L * L * math.pi * RUIN_R ** 2,
-            "småfraktioners områden": FRAKT_PER_BIOM * BIOMER * FRAKT_YTA,
-            "bonas revir": bon * BO_YTA,
-            "spelarstäder med charterland": p["spelarstäder"] * math.pi * SPSTAD_R ** 2,
-            "byar inom elnätet": p["byar"] * math.pi * BY_R ** 2,
-            "ensamma gårdar och depåer": p["ensamma gårdar och depåer"] * GARD_YTA,
-            "skördare på egna tomter": b["skord"] * SKORD_YTA,
+            "water and steep ground (15 %)": OBEBYGGBAR * L * L,
+            "megacity with closed land": math.pi * (MEGA_R + MEGA_SPARR) ** 2,
+            "three hub towns with charter land": 3 * math.pi * NAV_R ** 2,
+            "corridors along the main routes": KORRIDOR * ledlangd(s, d),
+            "ruins with a barrier": RUIN_PER_KM2 * L * L * math.pi * RUIN_R ** 2,
+            "minor factions' areas": FRAKT_PER_BIOM * BIOMER * FRAKT_YTA,
+            "the nests' territory": bon * BO_YTA,
+            "player towns with charter land": p["spelarstäder"] * math.pi * SPSTAD_R ** 2,
+            "villages within the power grid": p["byar"] * math.pi * BY_R ** 2,
+            "lone farms and depots": p["ensamma gårdar och depåer"] * GARD_YTA,
+            "harvesters on their own plots": b["skord"] * SKORD_YTA,
         }
         for k, v in poster.items():
             rader.setdefault(k, []).append(v)
@@ -240,66 +240,66 @@ def del_b():
         fria.append((L, N, upptaget, upptaget - sum(list(poster.values())[-4:]), L * L))
     for k, v in rader.items():
         rad(k, *[f"{x:,.0f}".replace(",", " ") for x in v], b=10)
-    rad("upptaget", *[f"{u:,.0f}".replace(",", " ") for _, _, u, _, _ in fria], b=10)
-    rad("fri mark kvar", *[f"{1 - u / a:.0%}" for _, _, u, _, a in fria], b=10)
-    rad("  om spelarnas ytor är hälften", *[f"{1 - (f + (u - f) / 2) / a:.0%}" for _, _, u, f, a in fria], b=10)
-    rad("  om spelarnas ytor är dubbla", *[f"{1 - (f + (u - f) * 2) / a:.0%}" for _, _, u, f, a in fria], b=10)
-    print("Överlapp är inte avdraget: skördare inom en stads charterland räknas två gånger. Bonas revir räknas"
-          "\nsom upptaget fast det är fri mark, eftersom ett bo inte ska ligga i någons trädgård.")
-    print("\nPer underbiom (fyra), 60 km: {:.0f} km² byggbar mark; som en sammanhängande fläck {:.0f} km bred,"
-          " {:.0f} min i terräng;\nsom tre fläckar {:.0f} km bred, {:.0f} min.".format(
+    rad("taken", *[f"{u:,.0f}".replace(",", " ") for _, _, u, _, _ in fria], b=10)
+    rad("free land left", *[f"{1 - u / a:.0%}" for _, _, u, _, a in fria], b=10)
+    rad("  if the players' areas are half", *[f"{1 - (f + (u - f) / 2) / a:.0%}" for _, _, u, f, a in fria], b=10)
+    rad("  if the players' areas are double", *[f"{1 - (f + (u - f) * 2) / a:.0%}" for _, _, u, f, a in fria], b=10)
+    print("Overlap is not deducted: harvesters within a town's charter land are counted twice. The nests' territory is counted"
+          "\nas taken although it is free land, because a nest should not lie in anyone's garden.")
+    print("\nPer sub-biome (four), 60 km: {:.0f} km² of buildable land; as one connected patch {:.0f} km wide,"
+          " {:.0f} min in terrain;\nas three patches {:.0f} km wide, {:.0f} min.".format(
               0.85 * 3600 / 4, math.sqrt(0.85 * 900), math.sqrt(0.85 * 900) / TERRANG * 60,
               math.sqrt(0.85 * 300), math.sqrt(0.85 * 300) / TERRANG * 60))
 
 
 def del_c():
-    rubrik("C. Huvudlederna: beror på minuterna mellan städerna, inte på kartans storlek")
-    rad("samtidiga spelare", *NS)
-    for fart, namn in ((E["fart"], "ekonomimodellen 70 km/h, mitt"), (CRAWLER, "17.6: 60 km/h, kust"),
-                       (CRAWLER, "17.6: 60 km/h, mitt")):
+    rubrik("C. The main routes: depend on the minutes between the towns, not on the size of the map")
+    rad("concurrent players", *NS)
+    for fart, namn in ((E["fart"], "economy model 70 km/h, centre (mitt)"), (CRAWLER, "17.6: 60 km/h, coast"),
+                       (CRAWLER, "17.6: 60 km/h, centre (mitt)")):
         d = d_km(RESTID[1], fart)
         s = solfjader(400, "mitt" if "mitt" in namn else "kust", d)
         langd = ledlangd(s, d)
-        print(f"{namn}: {langd:.0f} km huvudled")
-        rad("  fordon per km huvudled", *[f"{leder(N, langd, fart)[0]:.1f}" for N in NS])
-        rad("  mötande fordon var (s)", *[f"{leder(N, langd, fart)[1]:.0f}" for N in NS])
+        print(f"{namn}: {langd:.0f} km of main route")
+        rad("  vehicles per km of main route", *[f"{leder(N, langd, fart)[0]:.1f}" for N in NS])
+        rad("  meeting vehicles every (s)", *[f"{leder(N, langd, fart)[1]:.0f}" for N in NS])
     d = d_km(RESTID[1])
-    print(f"\nStäder som behövs för högst {LED_MAL} fordon per km (sexkantsnät, {d:.1f} km mellan grannar):")
-    rad("  städer (megastad + navstäder)", *[stader_som_behovs(N, d) for N in NS])
-    rad("  huvudled (km)", *[f"{ledlangd(stader_for(stader_som_behovs(N, d), 600, d), d):.0f}" for N in NS])
+    print(f"\nTowns needed for at most {LED_MAL} vehicles per km (hexagonal grid, {d:.1f} km between neighbors):")
+    rad("  towns (megacity + hub towns)", *[stader_som_behovs(N, d) for N in NS])
+    rad("  main route (km)", *[f"{ledlangd(stader_for(stader_som_behovs(N, d), 600, d), d):.0f}" for N in NS])
 
 
 def del_d():
-    rubrik("D. Vildmarken med fyra städer (megastaden vid kusten)")
+    rubrik("D. The wilderness with four towns (the megacity on the coast)")
     d = d_km(RESTID[1])
-    print(f"Fjärran vildmark = mer än {NARA:.0f} km från en stad. Täthet där = {GRADIENT} av den nära zonen.\n"
-          f"Möten = två sällskap kommer inom signaturavstånd; ett sällskap i rörelse i {TERRANG} km/h.")
+    print(f"Far wilderness = more than {NARA:.0f} km from a town. Density there = {GRADIENT} of the near zone.\n"
+          f"Meetings = two parties come within signature distance; a party on the move at {TERRANG} km/h.")
     for L in (40, 60, 100, 150):
         s = solfjader(L, "kust", d)
         _, a_n, a_f, _ = falt(L, s)
-        print(f"\nSida {L} km: nära zon {a_n:,.0f} km², fjärran vildmark {a_f:,.0f} km²".replace(",", " "))
-        rad("  samtidiga spelare", *NS)
+        print(f"\nSide {L} km: near zone {a_n:,.0f} km², far wilderness {a_f:,.0f} km²".replace(",", " "))
+        rad("  concurrent players", *NS)
         v = [vildmark(N, a_n, a_f) for N in NS]
-        rad("  byggda platser totalt", *[f"{befolkning(N)['n_platser']:,.0f}".replace(",", " ") for N in NS])
-        rad("  nära: möten per kvart (fordon, 2 km)", *[f"{x['mote_n']:.2f}" for x in v])
-        rad("  nära: ingen byggd plats inom 1 km", *[f"{x['ensam_n']:.0%}" for x in v])
-        rad("  fjärran: skördare per km²", *[f"{x['skord_f']:.2f}" for x in v])
-        rad("  fjärran: närmaste sällskap (km)", *[f"{x['nst_f']:.1f}" for x in v])
+        rad("  built places in total", *[f"{befolkning(N)['n_platser']:,.0f}".replace(",", " ") for N in NS])
+        rad("  near: meetings/quarter hr (vehicle, 2 km)", *[f"{x['mote_n']:.2f}" for x in v])
+        rad("  near: no built place within 1 km", *[f"{x['ensam_n']:.0%}" for x in v])
+        rad("  far: harvesters per km²", *[f"{x['skord_f']:.2f}" for x in v])
+        rad("  far: nearest party (km)", *[f"{x['nst_f']:.1f}" for x in v])
         for k in SIG:
-            rad(f"  fjärran: möten per kvart ({k}, {SIG[k]} km)", *[f"{x['mote_f'][k]:.2f}" for x in v])
-        rad("  fjärran: sällskap inom 3 km av fort jobb", *[f"{x['p_f'] * math.pi * 9:.1f}" for x in v])
-        rad("  fjärran: kvart utan möte (fordon)", *[f"{math.exp(-x['mote_f']['fordon']):.0%}" for x in v])
-        rad("  fjärran: ingen byggd plats inom 1 km", *[f"{x['ensam1']:.0%}" for x in v])
-        rad("  fjärran: ingen byggd plats inom 2 km", *[f"{x['ensam2']:.0%}" for x in v])
-    print("\nKänslighet, 60 km: jämn täthet i stället för gradient (värsta fall för den fjärran vildmarken)")
+            rad(f"  far: meetings/quarter hr ({k}, {SIG[k]} km)", *[f"{x['mote_f'][k]:.2f}" for x in v])
+        rad("  far: parties within 3 km of fast work", *[f"{x['p_f'] * math.pi * 9:.1f}" for x in v])
+        rad("  far: quarter hr without meeting (vehicle)", *[f"{math.exp(-x['mote_f']['fordon']):.0%}" for x in v])
+        rad("  far: no built place within 1 km", *[f"{x['ensam1']:.0%}" for x in v])
+        rad("  far: no built place within 2 km", *[f"{x['ensam2']:.0%}" for x in v])
+    print("\nSensitivity, 60 km: even density instead of gradient (worst case for the far wilderness)")
     s = solfjader(60, "kust", d)
     _, a_n, a_f, _ = falt(60, s)
     v = [vildmark(N, a_n, a_f, g=1.0) for N in NS]
-    rad("  samtidiga spelare", *NS)
-    rad("  möten per kvart (fordon)", *[f"{x['mote_f']['fordon']:.2f}" for x in v])
-    rad("  ingen byggd plats inom 1 km", *[f"{x['ensam1']:.0%}" for x in v])
-    print("\nJämförelse, punkt 8 (ekonomimodellen): vildmark som cirkel med radie 25 km = 1 963 km², 80 km = 20 106 km².\n"
-          "60 x 60 km = 3 600 km² ligger mellan dem, som en cirkel med radie 34 km.")
+    rad("  concurrent players", *NS)
+    rad("  meetings/quarter hr (vehicle)", *[f"{x['mote_f']['fordon']:.2f}" for x in v])
+    rad("  no built place within 1 km", *[f"{x['ensam1']:.0%}" for x in v])
+    print("\nComparison, item 8 (the economy model): wilderness as a circle of radius 25 km = 1,963 km², 80 km = 20,106 km².\n"
+          "60 by 60 km = 3,600 km² lies between them, like a circle of radius 34 km.")
 
 
 def provning(N, L, d, h=1.0):
@@ -316,12 +316,12 @@ def provning(N, L, d, h=1.0):
 
 
 def del_e():
-    rubrik("E. Minsta sida som håller, när navstäderna blir fler med spelarna (megastaden vid kusten)")
-    print(f"Krav: huvudled <= {LED_MAL} fordon/km (fler städer), djupaste punkt >= {DJUP_MAL:.0f} km från närmaste "
-          f"stad,\nfjärran vildmark <= {LUGNT} möten per kvart och >= {ENSAM_MAL:.0%} utan byggd plats inom 1 km. "
-          "Sidan prövas i steg om 5 km.")
+    rubrik("E. The smallest side that holds, when the hub towns grow more numerous with the players (the megacity on the coast)")
+    print(f"Requirement: main route <= {LED_MAL} vehicles/km (more towns), deepest point >= {DJUP_MAL:.0f} km from the nearest "
+          f"town,\nfar wilderness <= {LUGNT} meetings per quarter hour and >= {ENSAM_MAL:.0%} with no built place within 1 km. "
+          "The side is tested in steps of 5 km.")
     d = d_km(RESTID[1])
-    rad("samtidiga spelare", *NS)
+    rad("concurrent players", *NS)
     svar = {}
     for N in NS:
         forsta = {"djup": None, "lugnt": None, "ensam": None, "alla": None}
@@ -339,26 +339,26 @@ def del_e():
                 break
         svar.setdefault(N, (None, None))
         svar[N] = (svar[N], forsta)
-    rad("städer som behövs", *[stader_som_behovs(N, d) for N in NS])
-    for k, namn in (("djup", "djup vildmark från sida"), ("lugnt", "lugna sträckor från sida"),
-                    ("ensam", "ensam plats från sida"), ("alla", "allt håller från sida")):
+    rad("towns needed", *[stader_som_behovs(N, d) for N in NS])
+    for k, namn in (("djup", "deep wilderness from side"), ("lugnt", "calm stretches from side"),
+                    ("ensam", "lone place from side"), ("alla", "everything holds from side")):
         rad(namn, *[svar[N][1][k] or ">300" for N in NS])
-    rad("  möten per kvart där", *[f"{svar[N][0][1]['mote']:.2f}" if svar[N][0][1] else "-" for N in NS])
-    rad("  utan byggd plats inom 1 km där", *[f"{svar[N][0][1]['ens']:.0%}" if svar[N][0][1] else "-" for N in NS])
-    print("\nSamma prövning med 60 km och fyra städer, oavsett trafik:")
+    rad("  meetings/quarter hr there", *[f"{svar[N][0][1]['mote']:.2f}" if svar[N][0][1] else "-" for N in NS])
+    rad("  no built place within 1 km there", *[f"{svar[N][0][1]['ens']:.0%}" if svar[N][0][1] else "-" for N in NS])
+    print("\nThe same test with 60 km and four towns, regardless of traffic:")
     s = solfjader(60, "kust", d)
     langst, a_n, a_f, _ = falt(60, s)
     for N in NS:
         v = vildmark(N, a_n, a_f)
         per_km, _ = leder(N, ledlangd(s, d))
-        print(f"  {N:>5}: led {per_km:4.1f} fordon/km, djup {langst:.0f} km, möten {v['mote_f']['fordon']:.2f}/kvart, "
-              f"ensam {v['ensam1']:.0%}")
+        print(f"  {N:>5}: route {per_km:4.1f} vehicles/km, depth {langst:.0f} km, meetings {v['mote_f']['fordon']:.2f}/quarter hr, "
+              f"lone {v['ensam1']:.0%}")
 
 
 def del_f():
-    rubrik("F. Hur många samtidiga spelare bär varje sida? (navstäderna blir fler med spelarna, megastaden vid kusten)")
-    print("Största N i steg om 50 där kravet håller. Lederna hålls alltid under målet genom fler städer;\n"
-          "'städer ryms' är största N där de städerna får plats på kartan.")
+    rubrik("F. How many concurrent players does each side carry? (the hub towns grow more numerous with the players, the megacity on the coast)")
+    print("Largest N in steps of 50 where the requirement holds. The routes are always kept under the target by more towns;\n"
+          "'towns fit' is the largest N where those towns fit on the map.")
     d = d_km(RESTID[1])
     sidor = (40, 60, 80, 100, 120, 150)
     cache = {}
@@ -383,22 +383,22 @@ def del_f():
         return vildmark(N, f[1], f[2]) if f[2] > 0 else None
 
     krav = {
-        "städer ryms": lambda N, f: True,
-        "djup vildmark (>= 30 km)": lambda N, f: f[0] >= DJUP_MAL,
-        "lugna sträckor (fordon, <= 0,7/kvart)": lambda N, f: vild(N, f) and vild(N, f)["mote_f"]["fordon"] <= LUGNT,
-        "  om man kör tyst (0,5 km)": lambda N, f: vild(N, f) and vild(N, f)["mote_f"]["tyst"] <= LUGNT,
-        "  om kravet är 1,5/kvart": lambda N, f: vild(N, f) and vild(N, f)["mote_f"]["fordon"] <= 1.5,
-        "  om terrängfarten är 15 km/h": lambda N, f: vild(N, f) and vild(N, f)["mote_f"]["fordon"] / 2 <= LUGNT,
-        "ensam plats (>= 25 % utan bygge inom 1 km)": lambda N, f: vild(N, f) and vild(N, f)["ensam1"] >= ENSAM_MAL,
-        "  om spelarna bygger hälften": lambda N, f: f[2] > 0 and vildmark(N, f[1], f[2], skala=0.5)["ensam1"] >= ENSAM_MAL,
+        "towns fit": lambda N, f: True,
+        "deep wilderness (>= 30 km)": lambda N, f: f[0] >= DJUP_MAL,
+        "calm stretches (vehicle, <= 0.7/quarter hr)": lambda N, f: vild(N, f) and vild(N, f)["mote_f"]["fordon"] <= LUGNT,
+        "  if driving quietly (0.5 km)": lambda N, f: vild(N, f) and vild(N, f)["mote_f"]["tyst"] <= LUGNT,
+        "  if the requirement is 1.5/quarter hr": lambda N, f: vild(N, f) and vild(N, f)["mote_f"]["fordon"] <= 1.5,
+        "  if the terrain speed is 15 km/h": lambda N, f: vild(N, f) and vild(N, f)["mote_f"]["fordon"] / 2 <= LUGNT,
+        "lone place (>= 25 % without building within 1 km)": lambda N, f: vild(N, f) and vild(N, f)["ensam1"] >= ENSAM_MAL,
+        "  if the players build half": lambda N, f: f[2] > 0 and vildmark(N, f[1], f[2], skala=0.5)["ensam1"] >= ENSAM_MAL,
     }
-    rad("sida (km)", *sidor, f=46)
+    rad("side (km)", *sidor, f=46)
     res = {k: [tal(L, fn) for L in sidor] for k, fn in krav.items()}
     for k, v in res.items():
         rad(k, *[f"{x:,}".replace(",", " ") if x < 6000 else ">6 000" for x in v], f=46)
     alla = [min(res[k][i] for k in res if not k.startswith("  ")) for i in range(len(sidor))]
-    rad("allt håller (huvudkraven)", *[f"{x:,}".replace(",", " ") if x < 6000 else ">6 000" for x in alla], f=46)
-    print("\nAndel spelare bland sällskapen i vildmarken (resten är NPC):",
+    rad("everything holds (the main requirements)", *[f"{x:,}".replace(",", " ") if x < 6000 else ">6 000" for x in alla], f=46)
+    print("\nShare of players among the parties in the wilderness (the rest are NPC):",
           ", ".join(f"{N}: {N * E['andel_vild'] / SALLSKAP / befolkning(N)['sallskap']:.0%}" for N in NS))
 
 
@@ -409,4 +409,4 @@ if __name__ == "__main__":
     del_d()
     del_e()
     del_f()
-    print("\nklar")
+    print("\ndone")

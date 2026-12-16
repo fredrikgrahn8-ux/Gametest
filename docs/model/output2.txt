@@ -1,20 +1,20 @@
 
 ====================================================================================================
-H1. En värld växer från 500 till 5 000 samtidiga: megastaden bygger ut i steg
+H1. A world grows from 500 to 5,000 concurrent: the megacity expands in steps
 ====================================================================================================
-Megastadens egen energi från början: 167,000 celler/dygn. Varje steg ger 50,000 och kräver 20,000 ton och minst 21 dygn.
-tillväxt till 5 000 på     steg byggda  dygn med brist  största brist  mest osigillerat            första bristen
-4 veckor                            17             261            68%               21%           dygn 6, N=1,464
-8 veckor                            17             258            61%               22%          dygn 11, N=1,384
-13 veckor                           17             254            52%               22%          dygn 18, N=1,390
-26 veckor                           17             232            30%               20%          dygn 35, N=1,365
-52 veckor                           17               0             0%                5%                    aldrig
-104 veckor                          17               0             0%                0%                    aldrig
+The megacity's own energy at the start: 167,000 cells/day. Each step gives 50,000 and requires 20,000 tons and at least 21 days.
+growth to 5,000 over       steps built      days short  peak shortage     most unsealed            first shortage
+4 weeks                             17             261            68%               21%            day 6, N=1,464
+8 weeks                             17             258            61%               22%           day 11, N=1,384
+13 weeks                            17             254            52%               22%           day 18, N=1,390
+26 weeks                            17             232            30%               20%           day 35, N=1,365
+52 weeks                            17               0             0%                5%                     never
+104 weeks                           17               0             0%                0%                     never
 
 ====================================================================================================
-H2. Förloppet vid 26 veckors tillväxt (var fjärde vecka)
+H2. The course at 26 weeks of growth (every fourth week)
 ====================================================================================================
-  dygn  samtidiga       behov  megastaden  spelarkraft     brist  navstäder
+   day concurrent      demand    megacity player power  shortage  hub towns
      0        500      97,066     167,000            0         0          3
     28      1,192     180,422     167,000       13,422         0          3
     56      1,885     299,315     217,000       53,014    29,300          4
@@ -27,91 +27,91 @@ H2. Förloppet vid 26 veckors tillväxt (var fjärde vecka)
    252      5,000     834,333     667,000       80,503    86,830          6
    280      5,000     834,333     767,000       67,333         0          6
    308      5,000     834,333     817,000       17,333         0          6
-steg klara: dygn 37 (N=1,415), dygn 59 (N=1,959), dygn 81 (N=2,503), dygn 103 (N=3,047), dygn 125 (N=3,591), dygn 147 (N=4,135), dygn 169 (N=4,679), dygn 191 (N=5,000), dygn 213 (N=5,000), dygn 235 (N=5,000), dygn 257 (N=5,000), dygn 279 (N=5,000), dygn 301 (N=5,000), dygn 323 (N=5,000), dygn 345 (N=5,000), dygn 367 (N=5,000), dygn 389 (N=5,000)
+steps done: day 37 (N=1,415), day 59 (N=1,959), day 81 (N=2,503), day 103 (N=3,047), day 125 (N=3,591), day 147 (N=4,135), day 169 (N=4,679), day 191 (N=5,000), day 213 (N=5,000), day 235 (N=5,000), day 257 (N=5,000), day 279 (N=5,000), day 301 (N=5,000), day 323 (N=5,000), day 345 (N=5,000), day 367 (N=5,000), day 389 (N=5,000)
 
 ====================================================================================================
-H3. Vad som avgör om megastaden hinner (26 veckors tillväxt om inget annat sägs)
+H3. What decides whether the megacity keeps up (26 weeks of growth unless said otherwise)
 ====================================================================================================
-fall                                      steg  dygn med brist  största brist  mest osigillerat
-grundfall                                   17             232            30%               20%
-byggtid 60 dygn                              8             512            58%               22%
-byggtid 120 dygn                             4             512            64%               22%
-beslut vid 70 % i stället för 85 %          21             211            28%               20%
-megastaden ser två byggtider framåt         17             196            26%               17%
-byggtid 60 dygn, med framsyn                 8             512            58%               22%
-inga nya navstäder (fast yta)               17             259            35%               19%
-8 veckors tillväxt, fast yta                17             280            65%               18%
-8 veckors tillväxt, med framsyn             17             253            58%               22%
-
-====================================================================================================
-H4. Världen krymper: från 5 000 tillbaka till 1 000 efter utbyggnaden
-====================================================================================================
-  N= 5000: behov    834,333 celler/dygn, megastadens utbyggda energi  1,017,000, utnyttjad till 82%
-  N= 3000: behov    490,864 celler/dygn, megastadens utbyggda energi  1,017,000, utnyttjad till 48%
-  N= 1000: behov    154,801 celler/dygn, megastadens utbyggda energi  1,017,000, utnyttjad till 15%
-  N=  500: behov     97,066 celler/dygn, megastadens utbyggda energi  1,017,000, utnyttjad till 10%
+case                                     steps      days short  peak shortage     most unsealed
+base case                                   17             232            30%               20%
+build time 60 days                           8             512            58%               22%
+build time 120 days                          4             512            64%               22%
+decision at 70 % instead of 85 %            21             211            28%               20%
+the megacity sees two build times ahead     17             196            26%               17%
+build time 60 days, with foresight           8             512            58%               22%
+no new hub towns (fixed area)               17             259            35%               19%
+8 weeks of growth, fixed area               17             280            65%               18%
+8 weeks of growth, with foresight           17             253            58%               22%
 
 ====================================================================================================
-I. Kassetterna sätter gränsen: en skördare går 1,5 dygn per laddning och står sedan still
+H4. The world shrinks: from 5,000 back to 1,000 after the expansion
 ====================================================================================================
-Genomsnittskontot spelar 1.5 timmar per dygn. En ägare har 2.5 skördare.
-   besök var  drifttid  malm kap/behov N=500   N=5000  energibrytpunkt  skördartim/spelad tim  andel av ägarens speltid
-      1 dygn      100%                 11.4x    23.1x            1,132                   11.2                       50%
-    1.5 dygn      100%                 11.4x    23.1x            1,132                   11.2                       33%
-      2 dygn       75%                  9.1x    17.5x            1,132                    8.4                       25%
-      3 dygn       50%                  6.8x    11.8x            1,132                    5.6                       17%
-      5 dygn       30%                  5.0x     7.3x            1,132                    3.4                       10%
-      7 dygn       21%                  4.2x     5.3x            1,132                    2.4                        7%
-     14 dygn       11%                  3.2x     2.9x            1,132                    1.2                        4%
-
-Utan NPC-skördare (noll NPC-prospektörer), besök var tredje dygn:
-  N=   50: malm kapacitet/behov 0.47x
-  N=  500: malm kapacitet/behov 4.22x
-  N= 5000: malm kapacitet/behov 11.17x
+  N= 5000: demand    834,333 cells/day, the megacity's expanded energy  1,017,000, used to 82%
+  N= 3000: demand    490,864 cells/day, the megacity's expanded energy  1,017,000, used to 48%
+  N= 1000: demand    154,801 cells/day, the megacity's expanded energy  1,017,000, used to 15%
+  N=  500: demand     97,066 cells/day, the megacity's expanded energy  1,017,000, used to 10%
 
 ====================================================================================================
-J. Tre utvecklade världar med var sin exportfördel
+I. The cassettes set the limit: a harvester runs 1.5 days per charge and then stands still
 ====================================================================================================
+The average account plays 1.5 hours per day. An owner has 2.5 harvesters.
+ visit every  run time  ore cap/demand N=500   N=5000      break point harvester h / h played   share of owner playtime
+         1 d      100%                 11.4x    23.1x            1,132                   11.2                       50%
+       1.5 d      100%                 11.4x    23.1x            1,132                   11.2                       33%
+         2 d       75%                  9.1x    17.5x            1,132                    8.4                       25%
+         3 d       50%                  6.8x    11.8x            1,132                    5.6                       17%
+         5 d       30%                  5.0x     7.3x            1,132                    3.4                       10%
+         7 d       21%                  4.2x     5.3x            1,132                    2.4                        7%
+        14 d       11%                  3.2x     2.9x            1,132                    1.2                        4%
 
-lika stora, litet lastrum:
-  Fjord      pengar  100% av start, per spelare 1.00 | exporterar   3% av sin specialvara | prisskillnad på den i klustret: 1.7x -> 1.7x
-  Kanjon     pengar  100% av start, per spelare 1.00 | exporterar   3% av sin specialvara | prisskillnad på den i klustret: 1.7x -> 1.7x
-  Tidvatten  pengar  100% av start, per spelare 1.00 | exporterar   3% av sin specialvara | prisskillnad på den i klustret: 1.7x -> 1.7x
-
-lika stora, stort lastrum:
-  Fjord      pengar  100% av start, per spelare 1.00 | exporterar  26% av sin specialvara | prisskillnad på den i klustret: 1.7x -> 1.3x
-  Kanjon     pengar  100% av start, per spelare 1.00 | exporterar  26% av sin specialvara | prisskillnad på den i klustret: 1.7x -> 1.3x
-  Tidvatten  pengar  100% av start, per spelare 1.00 | exporterar  26% av sin specialvara | prisskillnad på den i klustret: 1.7x -> 1.3x
-
-60 / 30 / 10 % av spelarna, litet lastrum:
-  Fjord      pengar   91% av start, per spelare 0.91 | exporterar   2% av sin specialvara | prisskillnad på den i klustret: 1.7x -> 2.3x
-  Kanjon     pengar   92% av start, per spelare 0.92 | exporterar   3% av sin specialvara | prisskillnad på den i klustret: 1.7x -> 2.3x
-  Tidvatten  pengar  176% av start, per spelare 1.76 | exporterar   7% av sin specialvara | prisskillnad på den i klustret: 1.7x -> 1.2x
-
-60 / 30 / 10 % av spelarna, stort lastrum:
-  Fjord      pengar   94% av start, per spelare 0.94 | exporterar  16% av sin specialvara | prisskillnad på den i klustret: 1.7x -> 1.5x
-  Kanjon     pengar   97% av start, per spelare 0.97 | exporterar  29% av sin specialvara | prisskillnad på den i klustret: 1.7x -> 1.5x
-  Tidvatten  pengar  144% av start, per spelare 1.44 | exporterar  43% av sin specialvara | prisskillnad på den i klustret: 1.7x -> 1.0x
-
-90 / 8 / 2 % av spelarna, litet lastrum:
-  Fjord      pengar   97% av start, per spelare 0.97 | exporterar   1% av sin specialvara | prisskillnad på den i klustret: 1.7x -> 2.6x
-  Kanjon     pengar   98% av start, per spelare 0.98 | exporterar  12% av sin specialvara | prisskillnad på den i klustret: 1.7x -> 2.5x
-  Tidvatten  pengar  261% av start, per spelare 2.61 | exporterar  22% av sin specialvara | prisskillnad på den i klustret: 1.7x -> 1.1x
-
-90 / 8 / 2 % av spelarna, stort lastrum:
-  Fjord      pengar   95% av start, per spelare 0.95 | exporterar   9% av sin specialvara | prisskillnad på den i klustret: 1.7x -> 1.1x
-  Kanjon     pengar  139% av start, per spelare 1.39 | exporterar  47% av sin specialvara | prisskillnad på den i klustret: 1.7x -> 1.1x
-  Tidvatten  pengar  151% av start, per spelare 1.51 | exporterar  51% av sin specialvara | prisskillnad på den i klustret: 1.7x -> 1.1x
+Without NPC harvesters (zero NPC prospectors), a visit every third day:
+  N=   50: ore capacity/demand 0.47x
+  N=  500: ore capacity/demand 4.22x
+  N= 5000: ore capacity/demand 11.17x
 
 ====================================================================================================
-J2. Tre megastäder: hur många spelare bär klustret innan någon megastad måste bygga ut
+J. Three developed worlds with an export advantage each
 ====================================================================================================
-  En megastads egen energi räcker till 1,132 samtidiga. Tre megastäder: 3,395 om spelarna fördelar sig lika.
-  fördelning 33% / 33% / 33%: den största megastaden når sin gräns vid 3,395 samtidiga i hela klustret
-  fördelning 60% / 30% / 10%: den största megastaden når sin gräns vid 1,886 samtidiga i hela klustret
-  fördelning 90% / 8% / 2%: den största megastaden når sin gräns vid 1,257 samtidiga i hela klustret
-  en megastad med 0 samtidiga: energibehov 39,331, varav megastadens egen drift 76%; NPC-skördare i arbete 30%
-  en megastad med 20 samtidiga: energibehov 41,640, varav megastadens egen drift 72%; NPC-skördare i arbete 17%
-  en megastad med 100 samtidiga: energibehov 50,878, varav megastadens egen drift 59%; NPC-skördare i arbete 0%
 
-klar
+equal size, small hold:
+  Fjord      money  100% of start, per player 1.00 | exports   3% of its specialty good | price difference on it in the cluster: 1.7x -> 1.7x
+  Canyon     money  100% of start, per player 1.00 | exports   3% of its specialty good | price difference on it in the cluster: 1.7x -> 1.7x
+  Tide       money  100% of start, per player 1.00 | exports   3% of its specialty good | price difference on it in the cluster: 1.7x -> 1.7x
+
+equal size, large hold:
+  Fjord      money  100% of start, per player 1.00 | exports  26% of its specialty good | price difference on it in the cluster: 1.7x -> 1.3x
+  Canyon     money  100% of start, per player 1.00 | exports  26% of its specialty good | price difference on it in the cluster: 1.7x -> 1.3x
+  Tide       money  100% of start, per player 1.00 | exports  26% of its specialty good | price difference on it in the cluster: 1.7x -> 1.3x
+
+60 / 30 / 10 % of the players, small hold:
+  Fjord      money   91% of start, per player 0.91 | exports   2% of its specialty good | price difference on it in the cluster: 1.7x -> 2.3x
+  Canyon     money   92% of start, per player 0.92 | exports   3% of its specialty good | price difference on it in the cluster: 1.7x -> 2.3x
+  Tide       money  176% of start, per player 1.76 | exports   7% of its specialty good | price difference on it in the cluster: 1.7x -> 1.2x
+
+60 / 30 / 10 % of the players, large hold:
+  Fjord      money   94% of start, per player 0.94 | exports  16% of its specialty good | price difference on it in the cluster: 1.7x -> 1.5x
+  Canyon     money   97% of start, per player 0.97 | exports  29% of its specialty good | price difference on it in the cluster: 1.7x -> 1.5x
+  Tide       money  144% of start, per player 1.44 | exports  43% of its specialty good | price difference on it in the cluster: 1.7x -> 1.0x
+
+90 / 8 / 2 % of the players, small hold:
+  Fjord      money   97% of start, per player 0.97 | exports   1% of its specialty good | price difference on it in the cluster: 1.7x -> 2.6x
+  Canyon     money   98% of start, per player 0.98 | exports  12% of its specialty good | price difference on it in the cluster: 1.7x -> 2.5x
+  Tide       money  261% of start, per player 2.61 | exports  22% of its specialty good | price difference on it in the cluster: 1.7x -> 1.1x
+
+90 / 8 / 2 % of the players, large hold:
+  Fjord      money   95% of start, per player 0.95 | exports   9% of its specialty good | price difference on it in the cluster: 1.7x -> 1.1x
+  Canyon     money  139% of start, per player 1.39 | exports  47% of its specialty good | price difference on it in the cluster: 1.7x -> 1.1x
+  Tide       money  151% of start, per player 1.51 | exports  51% of its specialty good | price difference on it in the cluster: 1.7x -> 1.1x
+
+====================================================================================================
+J2. Three megacities: how many players the cluster carries before any megacity must expand
+====================================================================================================
+  A megacity's own energy lasts to 1,132 concurrent. Three megacities: 3,395 if the players spread out equally.
+  distribution 33% / 33% / 33%: the largest megacity reaches its limit at 3,395 concurrent in the whole cluster
+  distribution 60% / 30% / 10%: the largest megacity reaches its limit at 1,886 concurrent in the whole cluster
+  distribution 90% / 8% / 2%: the largest megacity reaches its limit at 1,257 concurrent in the whole cluster
+  a megacity with 0 concurrent: energy demand 39,331, of which the megacity's own operation 76%; NPC harvesters at work 30%
+  a megacity with 20 concurrent: energy demand 41,640, of which the megacity's own operation 72%; NPC harvesters at work 17%
+  a megacity with 100 concurrent: energy demand 50,878, of which the megacity's own operation 59%; NPC harvesters at work 0%
+
+done

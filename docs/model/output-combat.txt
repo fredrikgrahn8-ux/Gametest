@@ -1,8 +1,8 @@
-== A. Åtta spelstilar mot varandra, en mot en, tre avstånd, tre väder (252 strider) ==
-oavgjorda efter 240 s: 0
-stridens längd: median 19 s, kortast 6 s, 10:e percentilen 11 s, 90:e 34 s, längst 50 s
-andel mellan 30 och 90 s: 17%
-               totalt 20m/kla 20m/dim 20m/sto 100m/kla 100m/dim 100m/sto 300m/kla 300m/dim 300m/sto
+== A. Eight play styles against each other, one on one, three distances, three kinds of weather (252 battles) ==
+undecided after 240 s: 0
+battle length: median 19 s, shortest 6 s, 10th percentile 11 s, 90th 34 s, longest 50 s
+share between 30 and 90 s: 17%
+                total 20m/kla 20m/dim 20m/sto 100m/kla 100m/dim 100m/sto 300m/kla 300m/dim 300m/sto
 Anfallare          53       7       7       7       7       7       7       2       2       7
 Bålverk            49       5       4       4       6       6       6       7       6       5
 Störare            36       6       6       6       4       4       4       1       1       4
@@ -11,7 +11,7 @@ Prickskytt         27       0       0       1       2       3       2       6   
 Skugga             19       4       5       5       0       1       3       0       0       1
 Pansarjägare       18       1       1       0       3       3       0       5       4       1
 Sjukvårdare        17       2       2       2       2       0       2       3       3       1
-bäst per läge:
+best per case:
    20 m, klart : Anfallare (7/7)
    20 m, dimma : Anfallare (7/7)
    20 m, storm : Anfallare (7/7)
@@ -21,62 +21,62 @@ bäst per läge:
   300 m, klart : Bålverk (7/7)
   300 m, dimma : Prickskytt (7/7)
   300 m, storm : Anfallare (7/7)
-vapen som aldrig avfyrades: Bålverk: kraftverktyg, Pansarjägare: robot, Prospektör: kraftverktyg, Skugga: klinga
+weapons that were never fired: Bålverk: kraftverktyg, Pansarjägare: robot, Prospektör: kraftverktyg, Skugga: klinga
 
-== B. Hjälmen och bakhållet: prickskytt i bakhåll mot ett mål i det öppna, klart väder ==
-  200 m mot lätt : fullt lås på  9.4 s | enkel hjälm: 99 skada (99% av allt) | sensorhjälm: 22 (22%)
-  200 m mot medel: fullt lås på  5.7 s | enkel hjälm: 99 skada (71% av allt) | sensorhjälm: 22 (16%)
-  200 m mot tung : fullt lås på  3.8 s | enkel hjälm: 99 skada (50% av allt) | sensorhjälm: 22 (11%)
-  300 m mot lätt : fullt lås på 14.2 s | enkel hjälm: 99 skada (99% av allt) | sensorhjälm: 22 (22%)
-  300 m mot medel: fullt lås på  8.5 s | enkel hjälm: 99 skada (71% av allt) | sensorhjälm: 22 (16%)
-  300 m mot tung : fullt lås på  5.7 s | enkel hjälm: 99 skada (50% av allt) | sensorhjälm: 22 (11%)
-  500 m mot lätt : fullt lås på 23.6 s | enkel hjälm: 99 skada (99% av allt) | sensorhjälm: 22 (22%)
-  500 m mot medel: fullt lås på 14.2 s | enkel hjälm: 99 skada (71% av allt) | sensorhjälm: 22 (16%)
-  500 m mot tung : fullt lås på  9.4 s | enkel hjälm: 99 skada (50% av allt) | sensorhjälm: 22 (11%)
+== B. The helmet and the ambush: gunner in ambush against a target in the open, clear weather ==
+  200 m vs lätt : full lock in  9.4 s | basic helmet: 99 damage (99% of all) | sensor helmet: 22 (22%)
+  200 m vs medel: full lock in  5.7 s | basic helmet: 99 damage (71% of all) | sensor helmet: 22 (16%)
+  200 m vs tung : full lock in  3.8 s | basic helmet: 99 damage (50% of all) | sensor helmet: 22 (11%)
+  300 m vs lätt : full lock in 14.2 s | basic helmet: 99 damage (99% of all) | sensor helmet: 22 (22%)
+  300 m vs medel: full lock in  8.5 s | basic helmet: 99 damage (71% of all) | sensor helmet: 22 (16%)
+  300 m vs tung : full lock in  5.7 s | basic helmet: 99 damage (50% of all) | sensor helmet: 22 (11%)
+  500 m vs lätt : full lock in 23.6 s | basic helmet: 99 damage (99% of all) | sensor helmet: 22 (22%)
+  500 m vs medel: full lock in 14.2 s | basic helmet: 99 damage (71% of all) | sensor helmet: 22 (16%)
+  500 m vs tung : full lock in  9.4 s | basic helmet: 99 damage (50% of all) | sensor helmet: 22 (11%)
 
-== C. Klungan: 30 i klunga mot färre i spridda grupper om fem ==
-  utan regler            mot 24: klungan 9 kvar, 130 s | mot 20: klungan 13 kvar, 106 s | mot 15: klungan 18 kvar, 78 s
-  bara: klungan syns     mot 24: de spridda 11 kvar, 82 s | mot 20: de spridda 6 kvar, 88 s | mot 15: klungan 5 kvar, 84 s
-  bara: delat lås sämre  mot 24: klungan 18 kvar, 40 s | mot 20: klungan 22 kvar, 30 s | mot 15: klungan 26 kvar, 20 s
-  bara: ytvapen          mot 24: de spridda 16 kvar, 17 s | mot 20: de spridda 10 kvar, 22 s | mot 15: klungan 10 kvar, 23 s
-  syns + delat lås       mot 24: de spridda 7 kvar, 56 s | mot 20: klungan 12 kvar, 41 s | mot 15: klungan 21 kvar, 22 s
-  alla tre               mot 24: de spridda 16 kvar, 12 s | mot 20: de spridda 9 kvar, 19 s | mot 15: klungan 15 kvar, 14 s
+== C. The clump: 30 in a clump against fewer in spread groups of five ==
+  no rules               vs 24: the clump 9 left, 130 s | vs 20: the clump 13 left, 106 s | vs 15: the clump 18 left, 78 s
+  only: the clump shows  vs 24: the spread ones 11 left, 82 s | vs 20: the spread ones 6 left, 88 s | vs 15: the clump 5 left, 84 s
+  only: shared lock worse vs 24: the clump 18 left, 40 s | vs 20: the clump 22 left, 30 s | vs 15: the clump 26 left, 20 s
+  only: area weapons     vs 24: the spread ones 16 left, 17 s | vs 20: the spread ones 10 left, 22 s | vs 15: the clump 10 left, 23 s
+  shows + shared lock    vs 24: the spread ones 7 left, 56 s | vs 20: the clump 12 left, 41 s | vs 15: the clump 21 left, 22 s
+  all three              vs 24: the spread ones 16 left, 12 s | vs 20: the spread ones 9 left, 19 s | vs 15: the clump 15 left, 14 s
 
-== D. Hälften bättre utrustning: lika uppsättning (medel, karbin) på 100 m i klart väder ==
-  standard mot standard                             : jämnt, båda går ner efter 19 s
-  veteran +50 % vapen                               : veteranen vinner efter 13 s med 33% kvar
-  veteran +50 % vapen och dräkt                     : veteranen vinner efter 13 s med 49% kvar
-  veteran +50 % vapen och dräkt mot två nybörjare   : nybörjarna vinner efter 13 s med 50% kvar
-  veteran +50 % vapen och dräkt mot tre nybörjare   : nybörjarna vinner efter 9 s med 78% kvar
+== D. Half again better gear: equal set (medium, carbine) at 100 m in clear weather ==
+  standard vs standard                              : even, both go down after 19 s
+  veteran +50 % weapon                              : the veteran wins after 13 s with 33% left
+  veteran +50 % weapon and suit                     : the veteran wins after 13 s with 49% left
+  veteran +50 % weapon and suit vs two beginners    : the beginners wins after 13 s with 50% left
+  veteran +50 % weapon and suit vs three beginners  : the beginners wins after 9 s with 78% left
 
-== E. Känslighet: stridens längd och vinnare när låsfart och skada ändras ==
-  låsfart x0.5, skada x1: median 23 s, 30-90 s: 30%, flest vinster Anfallare (53), minst Sjukvårdare (17)
-  låsfart x2, skada x1: median 17 s, 30-90 s: 10%, flest vinster Anfallare (53), minst Skugga (15)
-  låsfart x1, skada x0.5: median 30 s, 30-90 s: 54%, flest vinster Anfallare (51), minst Skugga (15)
-  låsfart x1, skada x2: median 12 s, 30-90 s: 5%, flest vinster Anfallare (50), minst Pansarjägare (18)
+== E. Sensitivity: battle length and winner when lock rate and damage change ==
+  lock rate x0.5, damage x1: median 23 s, 30-90 s: 30%, most wins Anfallare (53), fewest Sjukvårdare (17)
+  lock rate x2, damage x1: median 17 s, 30-90 s: 10%, most wins Anfallare (53), fewest Skugga (15)
+  lock rate x1, damage x0.5: median 30 s, 30-90 s: 54%, most wins Anfallare (51), fewest Skugga (15)
+  lock rate x1, damage x2: median 12 s, 30-90 s: 5%, most wins Anfallare (50), fewest Pansarjägare (18)
 
-== F. Varför vinner Anfallaren och Bålverket? En sak tas bort i taget (vinster av 63) ==
-  grund: Anfallare 53, Bålverk 49
-  Anfallare utan Rusning                        : 41
-  Anfallare utan Riktad laddning                : 51
-  Anfallare utan Nödlagning                     : 49
-  Anfallare utan Adrenalstyrning                : 53
-  Anfallare utan Nödlagning och Adrenalstyrning : 45
-  Bålverk utan Nödlagning                       : 47
-  Bålverk utan Nödlagning och Adrenalstyrning   : 45
-  Bålverk i medeldräkt                           : 46
-  kpist med skada 16 i stället för 20.0                      : Anfallare 52
-  hagel med skada 20 i stället för 26.0                      : Anfallare 53
-  korta vapen sänkta och Anfallare utan Nödlagning : Bålverk 52, Anfallare 44, Störare 38, Prospektör 33, Prickskytt 31, Skugga 19, Pansarjägare 18, Sjukvårdare 17
+== F. Why do the Assaulter and the Bulwark win? One thing is removed at a time (wins out of 63) ==
+  base: Anfallare 53, Bålverk 49
+  Anfallare without Rush                           : 41
+  Anfallare without Shaped Charge                  : 51
+  Anfallare without Emergency Repair               : 49
+  Anfallare without Adrenal Control                : 53
+  Anfallare without Emergency Repair and Adrenal Control: 45
+  Bålverk without Emergency Repair                 : 47
+  Bålverk without Emergency Repair and Adrenal Control: 45
+  Bålverk in medium suit                         : 46
+  kpist with damage 16 instead of 20.0                      : Anfallare 52
+  hagel with damage 20 instead of 26.0                      : Anfallare 53
+  short weapons lowered and Anfallare without Emergency Repair: Bålverk 52, Anfallare 44, Störare 38, Prospektör 33, Prickskytt 31, Skugga 19, Pansarjägare 18, Sjukvårdare 17
 
 
-######## OMKÖRNING MED DE NIO BESLUTEN ########
+######## RERUN WITH THE NINE DECISIONS ########
 
-== G1. Samma 252 strider med alla beslut ==
-oavgjorda efter 240 s: 0
-stridens längd: median 39 s, kortast 9 s, 10:e percentilen 18 s, 90:e 70 s, längst 139 s
-andel mellan 30 och 90 s: 66%
-               totalt 20m/kla 20m/dim 20m/sto 100m/kla 100m/dim 100m/sto 300m/kla 300m/dim 300m/sto
+== G1. The same 252 battles with all decisions ==
+undecided after 240 s: 0
+battle length: median 39 s, shortest 9 s, 10th percentile 18 s, 90th 70 s, longest 139 s
+share between 30 and 90 s: 66%
+                total 20m/kla 20m/dim 20m/sto 100m/kla 100m/dim 100m/sto 300m/kla 300m/dim 300m/sto
 Bålverk            46       4       4       4       7       6       5       7       6       3
 Anfallare          38       7       7       6       4       4       4       1       1       4
 Störare            34       6       6       4       3       3       4       2       2       4
@@ -85,7 +85,7 @@ Prospektör         31       3       3       3       4       3       4       4  
 Skugga             27       5       5       6       0       3       4       0       0       4
 Pansarjägare       24       1       1       0       5       4       2       5       4       2
 Sjukvårdare        19       2       2       2       2       0       2       3       3       3
-bäst per läge:
+best per case:
    20 m, klart : Anfallare (7/7)
    20 m, dimma : Anfallare (7/7)
    20 m, storm : Anfallare, Skugga (6/7)
@@ -95,91 +95,91 @@ bäst per läge:
   300 m, klart : Bålverk (7/7)
   300 m, dimma : Prickskytt (7/7)
   300 m, storm : Prickskytt (6/7)
-vapen som aldrig avfyrades: Bålverk: kraftverktyg, Pansarjägare: robot, Prospektör: kraftverktyg, Skugga: klinga
+weapons that were never fired: Bålverk: kraftverktyg, Pansarjägare: robot, Prospektör: kraftverktyg, Skugga: klinga
 
-== G2. Ett beslut i taget, och alla utom ett (flest vinster av 63, median, andel 30-90 s) ==
-  inga beslut            1: Anfallare    53  2: Bålverk      49  sist: Sjukvårdare  17  median  19 s  30-90 s:  17%  oavgjorda 0
-  alla beslut            1: Bålverk      46  2: Anfallare    38  sist: Sjukvårdare  19  median  39 s  30-90 s:  66%  oavgjorda 0
-  bara avstand           1: Bålverk      50  2: Anfallare    43  sist: Skugga       15  median  20 s  30-90 s:  19%  oavgjorda 0
-  bara oppen             1: Anfallare    52  2: Bålverk      48  sist: Pansarjägare 17  median  18 s  30-90 s:  15%  oavgjorda 0
-  bara salva             1: Anfallare    53  2: Bålverk      48  sist: Pansarjägare 17  median  19 s  30-90 s:  14%  oavgjorda 0
-  bara stopp             1: Anfallare    53  2: Bålverk      49  sist: Sjukvårdare  17  median  19 s  30-90 s:  17%  oavgjorda 0
-  bara tak               1: Anfallare    53  2: Bålverk      49  sist: Pansarjägare 17  median  19 s  30-90 s:  17%  oavgjorda 0
-  bara talig             1: Bålverk      55  2: Anfallare    52  sist: Prickskytt   15  median  38 s  30-90 s:  73%  oavgjorda 0
-  bara tapp              1: Anfallare    52  2: Bålverk      45  sist: Pansarjägare 17  median  20 s  30-90 s:  19%  oavgjorda 0
-  alla utom avstand      1: Anfallare    48  2: Bålverk      46  sist: Pansarjägare 15  median  37 s  30-90 s:  61%  oavgjorda 0
-  alla utom oppen        1: Bålverk      49  2: Anfallare    36  sist: Sjukvårdare  19  median  42 s  30-90 s:  75%  oavgjorda 0
-  alla utom salva        1: Bålverk      53  2: Anfallare    38  sist: Sjukvårdare  18  median  41 s  30-90 s:  70%  oavgjorda 0
-  alla utom stopp        1: Bålverk      45  2: Anfallare    39  sist: Sjukvårdare  19  median  39 s  30-90 s:  66%  oavgjorda 0
-  alla utom tak          1: Bålverk      46  2: Anfallare    38  sist: Sjukvårdare  19  median  38 s  30-90 s:  66%  oavgjorda 0
-  alla utom talig        1: Prickskytt   46  2: Bålverk      43  sist: Sjukvårdare  16  median  19 s  30-90 s:  16%  oavgjorda 0
-  alla utom tapp         1: Bålverk      56  2: Anfallare    40  sist: Skugga       17  median  40 s  30-90 s:  69%  oavgjorda 0
+== G2. One decision at a time, and all but one (most wins out of 63, median, share 30-90 s) ==
+  no decisions           1: Anfallare    53  2: Bålverk      49  last: Sjukvårdare  17  median  19 s  30-90 s:  17%  undecided 0
+  all decisions          1: Bålverk      46  2: Anfallare    38  last: Sjukvårdare  19  median  39 s  30-90 s:  66%  undecided 0
+  only avstand           1: Bålverk      50  2: Anfallare    43  last: Skugga       15  median  20 s  30-90 s:  19%  undecided 0
+  only oppen             1: Anfallare    52  2: Bålverk      48  last: Pansarjägare 17  median  18 s  30-90 s:  15%  undecided 0
+  only salva             1: Anfallare    53  2: Bålverk      48  last: Pansarjägare 17  median  19 s  30-90 s:  14%  undecided 0
+  only stopp             1: Anfallare    53  2: Bålverk      49  last: Sjukvårdare  17  median  19 s  30-90 s:  17%  undecided 0
+  only tak               1: Anfallare    53  2: Bålverk      49  last: Pansarjägare 17  median  19 s  30-90 s:  17%  undecided 0
+  only talig             1: Bålverk      55  2: Anfallare    52  last: Prickskytt   15  median  38 s  30-90 s:  73%  undecided 0
+  only tapp              1: Anfallare    52  2: Bålverk      45  last: Pansarjägare 17  median  20 s  30-90 s:  19%  undecided 0
+  all but avstand        1: Anfallare    48  2: Bålverk      46  last: Pansarjägare 15  median  37 s  30-90 s:  61%  undecided 0
+  all but oppen          1: Bålverk      49  2: Anfallare    36  last: Sjukvårdare  19  median  42 s  30-90 s:  75%  undecided 0
+  all but salva          1: Bålverk      53  2: Anfallare    38  last: Sjukvårdare  18  median  41 s  30-90 s:  70%  undecided 0
+  all but stopp          1: Bålverk      45  2: Anfallare    39  last: Sjukvårdare  19  median  39 s  30-90 s:  66%  undecided 0
+  all but tak            1: Bålverk      46  2: Anfallare    38  last: Sjukvårdare  19  median  38 s  30-90 s:  66%  undecided 0
+  all but talig          1: Prickskytt   46  2: Bålverk      43  last: Sjukvårdare  16  median  19 s  30-90 s:  16%  undecided 0
+  all but tapp           1: Bålverk      56  2: Anfallare    40  last: Skugga       17  median  40 s  30-90 s:  69%  undecided 0
 
-== G3. Trångt: striden börjar på 3 m (tunnel, ruin, ombord), med alla beslut ==
-  vinster av 21: Anfallare 20, Störare 16, Prospektör 14, Bålverk 13, Skugga 10, Sjukvårdare 6, Prickskytt 3, Pansarjägare 2
-  vapen som användes: hagel, karbin, klinga, kpist, kraftverktyg, kulspruta, pilgevar, pistol, precision, puls
+== G3. Close quarters: the battle starts at 3 m (tunnel, ruin, aboard), with all decisions ==
+  wins out of 21: Anfallare 20, Störare 16, Prospektör 14, Bålverk 13, Skugga 10, Sjukvårdare 6, Prickskytt 3, Pansarjägare 2
+  weapons that were used: hagel, karbin, klinga, kpist, kraftverktyg, kulspruta, pilgevar, pistol, precision, puls
   median 20 s
 
-== G4. Hjälmen, graderad varning: prickskytt i bakhåll mot mål i det öppna, klart väder, 300 m ==
-  lätt  enkel : lås på 14.2 s, varning  5.8 s före skottet, skada första tre sekunderna   62 (31% av allt)
-  lätt  sensor: lås på  9.4 s, varning  6.1 s före skottet, skada första tre sekunderna   62 (31% av allt)
-  medel enkel : lås på  8.5 s, varning  3.5 s före skottet, skada första tre sekunderna   62 (19% av allt)
-  medel sensor: lås på  6.5 s, varning  4.2 s före skottet, skada första tre sekunderna   62 (19% av allt)
-  tung  enkel : lås på  5.7 s, varning  2.3 s före skottet, skada första tre sekunderna  118 (24% av allt)
-  tung  sensor: lås på  4.7 s, varning  3.1 s före skottet, skada första tre sekunderna   62 (12% av allt)
+== G4. The helmet, graded warning: gunner in ambush against a target in the open, clear weather, 300 m ==
+  lätt  enkel : lock in 14.2 s, warning  5.8 s before the shot, damage in the first three seconds   62 (31% of all)
+  lätt  sensor: lock in  9.4 s, warning  6.1 s before the shot, damage in the first three seconds   62 (31% of all)
+  medel enkel : lock in  8.5 s, warning  3.5 s before the shot, damage in the first three seconds   62 (19% of all)
+  medel sensor: lock in  6.5 s, warning  4.2 s before the shot, damage in the first three seconds   62 (19% of all)
+  tung  enkel : lock in  5.7 s, warning  2.3 s before the shot, damage in the first three seconds  118 (24% of all)
+  tung  sensor: lock in  4.7 s, warning  3.1 s before the shot, damage in the first three seconds   62 (12% of all)
 
-== G5. Klungan med de ändrade reglerna: 30 i klunga mot färre i grupper om fem ==
-  utan regler                              mot 24: klungan 9 kvar, 130 s | mot 20: klungan 13 kvar, 106 s | mot 15: klungan 18 kvar, 78 s
-  klungan syns                             mot 24: de spridda 11 kvar, 82 s | mot 20: de spridda 6 kvar, 88 s | mot 15: klungan 5 kvar, 84 s
-  syns + ytvapen (svagare)                 mot 24: de spridda 15 kvar, 33 s | mot 20: de spridda 10 kvar, 40 s | mot 15: klungan 4 kvar, 51 s
-  syns + ytvapen + klungan delar ett lås   mot 24: de spridda 19 kvar, 18 s | mot 20: de spridda 14 kvar, 23 s | mot 15: de spridda 5 kvar, 43 s
+== G5. The clump with the changed rules: 30 in a clump against fewer in groups of five ==
+  no rules                                 vs 24: the clump 9 left, 130 s | vs 20: the clump 13 left, 106 s | vs 15: the clump 18 left, 78 s
+  the clump shows                          vs 24: the spread ones 11 left, 82 s | vs 20: the spread ones 6 left, 88 s | vs 15: the clump 5 left, 84 s
+  shows + area weapons (weaker)            vs 24: the spread ones 15 left, 33 s | vs 20: the spread ones 10 left, 40 s | vs 15: the clump 4 left, 51 s
+  shows + area weapons + the clump shares one lock vs 24: the spread ones 19 left, 18 s | vs 20: the spread ones 14 left, 23 s | vs 15: the spread ones 5 left, 43 s
 
-== G6. Hälften bättre utrustning, med alla beslut ==
-  standard mot standard                             : jämnt, båda går ner efter 56 s
-  veteran +50 % vapen                               : veteranen vinner efter 38 s med 33% kvar
-  veteran +50 % vapen och dräkt                     : veteranen vinner efter 38 s med 53% kvar
-  veteran +50 % vapen och dräkt mot två nybörjare   : nybörjarna vinner efter 42 s med 44% kvar
-  veteran +50 % vapen och dräkt mot tre nybörjare   : nybörjarna vinner efter 27 s med 76% kvar
+== G6. Half again better gear, with all decisions ==
+  standard vs standard                              : even, both go down after 56 s
+  veteran +50 % weapon                              : the veteran wins after 38 s with 33% left
+  veteran +50 % weapon and suit                     : the veteran wins after 38 s with 53% left
+  veteran +50 % weapon and suit vs two beginners    : the beginners wins after 42 s with 44% left
+  veteran +50 % weapon and suit vs three beginners  : the beginners wins after 27 s with 76% left
 
-== G7. Känslighet med alla beslut ==
-  låsfart x0.5, skada x1: median 48 s, 30-90 s: 76%, flest vinster Prickskytt (45), minst Sjukvårdare (14)
-  låsfart x2, skada x1: median 36 s, 30-90 s: 58%, flest vinster Bålverk (54), minst Skugga (17)
-  låsfart x1, skada x0.5: median 73 s, 30-90 s: 71%, flest vinster Bålverk (51), minst Sjukvårdare (16)
-  låsfart x1, skada x2: median 22 s, 30-90 s: 28%, flest vinster Prickskytt (44), minst Sjukvårdare (17)
+== G7. Sensitivity with all decisions ==
+  lock rate x0.5, damage x1: median 48 s, 30-90 s: 76%, most wins Prickskytt (45), fewest Sjukvårdare (14)
+  lock rate x2, damage x1: median 36 s, 30-90 s: 58%, most wins Bålverk (54), fewest Skugga (17)
+  lock rate x1, damage x0.5: median 73 s, 30-90 s: 71%, most wins Bålverk (51), fewest Sjukvårdare (16)
+  lock rate x1, damage x2: median 22 s, 30-90 s: 28%, most wins Prickskytt (44), fewest Sjukvårdare (17)
 
-== G8. Tre mot tre med alla beslut, 100 m, klart: blandad grupp mot tre av samma ==
-  blandad mot tre Prickskytt   : blandad vinner, 48 s, 32% kvar
-  blandad mot tre Anfallare    : blandad vinner, 31 s, 100% kvar
-  blandad mot tre Bålverk      : tre Bålverk vinner, 57 s, 55% kvar
-  blandad mot tre Skugga       : blandad vinner, 23 s, 100% kvar
-  blandad mot tre Störare      : blandad vinner, 22 s, 93% kvar
-  blandad mot tre Sjukvårdare  : blandad vinner, 59 s, 51% kvar
-  blandad mot tre Pansarjägare : blandad vinner, 81 s, 15% kvar
-  blandad mot tre Prospektör   : blandad vinner, 67 s, 41% kvar
+== G8. Three against three with all decisions, 100 m, clear: mixed group against three of the same ==
+  mixed vs three Prickskytt   : mixed wins, 48 s, 32% left
+  mixed vs three Anfallare    : mixed wins, 31 s, 100% left
+  mixed vs three Bålverk      : three Bålverk wins, 57 s, 55% left
+  mixed vs three Skugga       : mixed wins, 23 s, 100% left
+  mixed vs three Störare      : mixed wins, 22 s, 93% left
+  mixed vs three Sjukvårdare  : mixed wins, 59 s, 51% left
+  mixed vs three Pansarjägare : mixed wins, 81 s, 15% left
+  mixed vs three Prospektör   : mixed wins, 67 s, 41% left
 
-== G9. Varför vinner Bålverket nu? En sak ändras i taget, alla beslut (vinster av 63) ==
-  grund                          : Bålverk 46, Anfallare 38, Störare 34, Prickskytt 33
-  Bålverk med karbin             : Bålverk 41, Anfallare 40, Prickskytt 34, Störare 34
-  Bålverk i medeldräkt           : Bålverk 43, Anfallare 39, Prickskytt 34, Störare 34
-  Bålverk utan chip              : Bålverk 43, Anfallare 39, Prickskytt 34, Störare 34
-  kulspruta med skada 20         : Bålverk 42, Anfallare 40, Prickskytt 34, Störare 34
-  kulspruta med skada 18         : Bålverk 42, Anfallare 40, Prickskytt 34, Störare 34
-  kulspruta bäst först från 100 m: Anfallare 40, Prospektör 36, Prickskytt 35, Störare 35
+== G9. Why does the Bulwark win now? One thing changes at a time, all decisions (wins out of 63) ==
+  base                           : Bålverk 46, Anfallare 38, Störare 34, Prickskytt 33
+  Bålverk with carbine           : Bålverk 41, Anfallare 40, Prickskytt 34, Störare 34
+  Bålverk in medium suit         : Bålverk 43, Anfallare 39, Prickskytt 34, Störare 34
+  Bålverk without chip           : Bålverk 43, Anfallare 39, Prickskytt 34, Störare 34
+  kulspruta with damage 20       : Bålverk 42, Anfallare 40, Prickskytt 34, Störare 34
+  kulspruta with damage 18       : Bålverk 42, Anfallare 40, Prickskytt 34, Störare 34
+  kulspruta best only from 100 m : Anfallare 40, Prospektör 36, Prickskytt 35, Störare 35
 
 
-######## K. FÖRSLAG TILL MOTVIKTER SOM GÄLLER ALLA ########
-regler utöver besluten             Pricksky Anfallar  Bålverk   Skugga  Störare Sjukvård Pansarjä Prospekt  median  30-90     trångt: 1:a och klinga-Skugga
-inga                                     33       38       46       27       34       19       24       31     39s    66%           Anfallare 20, Skugga 10
-värme                                    36       39       15       32       35       26       29       40     45s    63%           Anfallare 20, Skugga 10
-hanteringstid                            12       52       41       18       43       15       12       30     46s    74%            Anfallare 21, Skugga 6
-rörelse syns                             29       36       48       25       34       18       29       33     35s    53%           Anfallare 21, Skugga 10
-närzon                                   33       38       46       27       34       19       24       31     39s    66%           Anfallare 20, Skugga 10
-värme + hantering                        14       51       13       22       45       23       17       38     57s    70%            Anfallare 21, Skugga 6
-hantering + rörelse                      10       50       41       20       45       16       12       31     42s    65%            Anfallare 21, Skugga 7
-värme + rörelse                          30       40       20       26       36       26       33       41     39s    52%           Anfallare 21, Skugga 10
-alla fyra                                12       51       14       22       46       24       17       39     47s    63%            Anfallare 21, Skugga 7
+######## K. PROPOSED COUNTERWEIGHTS THAT APPLY TO EVERYONE ########
+rules beyond the decisions         Pricksky Anfallar  Bålverk   Skugga  Störare Sjukvård Pansarjä Prospekt  median  30-90close quarters: 1st and blade-Skugga
+none                                     33       38       46       27       34       19       24       31     39s    66%           Anfallare 20, Skugga 10
+heat                                     36       39       15       32       35       26       29       40     45s    63%           Anfallare 20, Skugga 10
+handling time                            12       52       41       18       43       15       12       30     46s    74%            Anfallare 21, Skugga 6
+movement shows                           29       36       48       25       34       18       29       33     35s    53%           Anfallare 21, Skugga 10
+near zone                                33       38       46       27       34       19       24       31     39s    66%           Anfallare 20, Skugga 10
+heat + handling                          14       51       13       22       45       23       17       38     57s    70%            Anfallare 21, Skugga 6
+handling + movement                      10       50       41       20       45       16       12       31     42s    65%            Anfallare 21, Skugga 7
+heat + movement                          30       40       20       26       36       26       33       41     39s    52%           Anfallare 21, Skugga 10
+all four                                 12       51       14       22       46       24       17       39     47s    63%            Anfallare 21, Skugga 7
 
-Med alla fyra, bäst per läge:
+With all four, best per case:
    20 m, klart : Anfallare (7/7)
    20 m, dimma : Anfallare (7/7)
    20 m, storm : Anfallare (7/7)
@@ -189,21 +189,21 @@ Med alla fyra, bäst per läge:
   300 m, klart : Prickskytt (7/7)
   300 m, dimma : Prospektör (6/7)
   300 m, storm : Störare (6/7)
-  blandad grupp mot tre Bålverk: tre Bålverk vinner, 132 s, 46% kvar
+  mixed group vs three Bålverk: three Bålverk wins, 132 s, 46% left
 
 
-######## L. TREDJE OMKÖRNINGEN: VÄRME, BEREDSKAP, SKÄRANDE SKADA ########
-regler utöver besluten             Pricksky Anfallar  Bålverk   Skugga  Störare Sjukvård Pansarjä Prospekt  median  30-90   trångt 3 m: Anf, Skugga, Bålv Anf 20 m
-inga                                     33       38       46       27       34       19       24       31     39s    66%                      20, 10, 13    20/21
-värme 100 %                              36       39       15       32       35       26       29       40     45s    63%                       20, 10, 8    20/21
-värme 60 %                               34       40       39       29       35       18       24       33     40s    65%                      20, 10, 13    20/21
-värme 40 %                               33       38       45       28       34       18       24       32     39s    66%                      20, 10, 13    20/21
-beredskap                                29       36       48       26       36       20       25       32     34s    54%                      21, 10, 13    21/21
-skärande                                 33       38       46       27       34       19       24       31     39s    66%                      20, 10, 13    20/21
-alla tre, värme 60 %                     30       37       42       27       37       19       25       35     36s    55%                      21, 10, 13    21/21
-alla tre, värme 40 %                     29       35       48       26       36       19       25       34     34s    54%                      21, 10, 13    21/21
+######## L. THIRD RERUN: HEAT, READINESS, CUTTING DAMAGE ########
+rules beyond the decisions         Pricksky Anfallar  Bålverk   Skugga  Störare Sjukvård Pansarjä Prospekt  median  30-90    close 3 m: Anf, Skugga, Bålv Anf 20 m
+none                                     33       38       46       27       34       19       24       31     39s    66%                      20, 10, 13    20/21
+heat 100 %                               36       39       15       32       35       26       29       40     45s    63%                       20, 10, 8    20/21
+heat 60 %                                34       40       39       29       35       18       24       33     40s    65%                      20, 10, 13    20/21
+heat 40 %                                33       38       45       28       34       18       24       32     39s    66%                      20, 10, 13    20/21
+readiness                                29       36       48       26       36       20       25       32     34s    54%                      21, 10, 13    21/21
+cutting                                  33       38       46       27       34       19       24       31     39s    66%                      20, 10, 13    20/21
+all three, heat 60 %                     30       37       42       27       37       19       25       35     36s    55%                      21, 10, 13    21/21
+all three, heat 40 %                     29       35       48       26       36       19       25       34     34s    54%                      21, 10, 13    21/21
 
-Med alla tre och värme 60%, bäst per läge:
+With all three and heat 60%, best per case:
    20 m, klart : Anfallare (7/7)
    20 m, dimma : Anfallare (7/7)
    20 m, storm : Anfallare (7/7)
@@ -213,9 +213,9 @@ Med alla tre och värme 60%, bäst per läge:
   300 m, klart : Prickskytt (7/7)
   300 m, dimma : Prickskytt (7/7)
   300 m, storm : Prickskytt (6/7)
-  vapen som aldrig används: robot, stralkarbin
+  weapons that are never used: robot, stralkarbin
 
-Med alla tre och värme 40%, bäst per läge:
+With all three and heat 40%, best per case:
    20 m, klart : Anfallare (7/7)
    20 m, dimma : Anfallare (7/7)
    20 m, storm : Anfallare (7/7)
@@ -225,22 +225,22 @@ Med alla tre och värme 40%, bäst per läge:
   300 m, klart : Bålverk (7/7)
   300 m, dimma : Prickskytt (7/7)
   300 m, storm : Prickskytt (6/7)
-  vapen som aldrig används: robot, stralkarbin
+  weapons that are never used: robot, stralkarbin
 
-Tre mot tre, 100 m, klart, alla tre och värme 60 %: blandad grupp (Bålverk först, Prickskytt, Sjukvårdare) mot tre av samma
-  utan samverkan : Pricksky B 12s, Anfallar B 37s, Bålverk S 65s, Skugga B 30s, Störare B 44s, Sjukvård B 67s, Pansarjä S 80s, Prospekt S 68s   (B = blandad vinner, S = tre av samma)
-  med samverkan  : Pricksky B 12s, Anfallar B 37s, Bålverk B 112s, Skugga B 29s, Störare B 44s, Sjukvård B 135s, Pansarjä B 62s, Prospekt B 70s   (B = blandad vinner, S = tre av samma)
+Three against three, 100 m, clear, all three and heat 60 %: mixed group (Bålverk first, Prickskytt, Sjukvårdare) against three of the same
+  without teamwork: Pricksky B 12s, Anfallar B 37s, Bålverk S 65s, Skugga B 30s, Störare B 44s, Sjukvård B 67s, Pansarjä S 80s, Prospekt S 68s   (B = mixed wins, S = three of the same)
+  with teamwork  : Pricksky B 12s, Anfallar B 37s, Bålverk B 112s, Skugga B 29s, Störare B 44s, Sjukvård B 135s, Pansarjä B 62s, Prospekt B 70s   (B = mixed wins, S = three of the same)
 
 
-######## M. FJÄRDE OMKÖRNINGEN: GRADVIS VÄRME, SKÄRANDE 12 %, INGEN BEREDSKAP ########
-värmens styrka       Pricksky Anfallar  Bålverk   Skugga  Störare Sjukvård Pansarjä Prospekt  median  30-90   trångt: Anf, Skugga, Bålv  kortast trångt
+######## M. FOURTH RERUN: GRADUAL HEAT, CUTTING 12 %, NO READINESS ########
+heat strength        Pricksky Anfallar  Bålverk   Skugga  Störare Sjukvård Pansarjä Prospekt  median  30-90    close: Anf, Skugga, Bålv  shortest close
 60%                        36       39       31       29       35       18       24       40     40s    63%                  20, 10, 13             4 s
 100%                       37       34       26       32       36       16       30       41     48s    69%                  20, 10, 13             4 s
 150%                       43       35       39       39       43       12       15       26     58s    62%                  20, 10, 13             4 s
 200%                       45       37       39       41       44       11       10       25     65s    62%                  20, 10, 13             4 s
 300%                       44       33       41       42       44       10       14       24     68s    61%                  18, 11, 13             5 s
 
-Med värme 150 %, bäst per läge:
+With heat 150 %, best per case:
    20 m, klart : Anfallare, Störare (6/7)
    20 m, dimma : Anfallare, Störare (6/7)
    20 m, storm : Anfallare, Skugga (6/7)
@@ -251,4 +251,4 @@ Med värme 150 %, bäst per läge:
   300 m, dimma : Prickskytt (7/7)
   300 m, storm : Prickskytt (7/7)
 
-klar
+done

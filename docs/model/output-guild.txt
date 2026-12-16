@@ -1,32 +1,32 @@
 
 ====================================================================================================
-A. Vad tjänsterna kostar att hålla öppna dygnet runt, mot vad invånarna spenderar
+A. What the services cost to keep open around the clock, against what the residents spend
 ====================================================================================================
-Ett hushåll spelar 1.5 timmar om dygnet och spenderar 15.6 celler per timme: 23.4 celler om dygnet på allt.
-Ett hushåll som spelar dubbelt så mycket spenderar 46.8.
+A household plays 1.5 hours a day and spends 15.6 cells per hour: 23.4 cells a day on everything.
+A household that plays twice as much spends 46.8.
 
-A1. Fast kostnad per tjänst och dygn, med och utan NPC-expedit (lön 40):
-tjänst              ström på nät   med expedit  utan expedit
+A1. Fixed cost per service and day, with and without an NPC clerk (wage 40):
+service               grid power    with clerk without clerk
 klinik                       5.0          45.0           5.0
 neural terminal              3.3          43.3           3.3
 verkstad                     3.3          43.3           3.3
 landningsfält                3.3          43.3           3.3
-alla fyra                   15.0         175.0          15.0
+all four                    15.0         175.0          15.0
 
-A2. Hushåll som behövs för att bära kostnaden, om invånarna lägger en andel av allt de spenderar på tjänsterna
-    (bara invånarnas pengar räknas; besökare och tull är inte med)
-fall                                            5% till tjänster   10% till tjänster   20% till tjänster
-klinik med expedit, lön 20                                    21                  11                   5
-alla fyra med expedit, lön 20                                 81                  41                  20
-klinik med expedit, lön 40                                    38                  19                  10
-alla fyra med expedit, lön 40                                150                  75                  37
-klinik med expedit, lön 80                                    73                  36                  18
-alla fyra med expedit, lön 80                                286                 143                  72
-klinik utan expedit                                          4.3                 2.1                 1.1
-alla fyra utan expedit                                      12.8                 6.4                 3.2
+A2. Households needed to carry the cost, if the residents put a share of all they spend on the services
+    (only the residents' money counts; visitors and customs are not included)
+case                                              5% to services     10% to services     20% to services
+clinic with clerk, wage 20                                    21                  11                   5
+all four with clerk, wage 20                                  81                  41                  20
+clinic with clerk, wage 40                                    38                  19                  10
+all four with clerk, wage 40                                 150                  75                  37
+clinic with clerk, wage 80                                    73                  36                  18
+all four with clerk, wage 80                                 286                 143                  72
+clinic without clerk                                         4.3                 2.1                 1.1
+all four without clerk                                      12.8                 6.4                 3.2
 
-A3. Vilken lön en stad kan betala en expedit per tjänst (fyra tjänster), om 10 % går till tjänsterna
-   hushåll  till tjänster/dygn   lön per expedit   mot 40 som en NPC förbrukar
+A3. What wage a town can pay a clerk per service (four services), if 10 % goes to the services
+households     to services/day    wage per clerk             vs 40 an NPC uses
          5                  12               0.0                           0%
         10                  23               2.1                           5%
         20                  47               8.0                          20%
@@ -36,11 +36,11 @@ A3. Vilken lön en stad kan betala en expedit per tjänst (fyra tjänster), om 1
        200                 468             113.2                         283%
 
 ====================================================================================================
-B. Tjänster som en spelare sköter själv: öppet när kunden kommer?
+B. Services that a player runs alone: open when the customer comes?
 ====================================================================================================
-Var och en spelar 1.5 timmar inom ett kvällsfönster på 5 timmar. Kunden kommer när hen själv spelar.
-Sannolikheten att minst en av dem som sköter tjänsten är inne när kunden kommer:
- de som sköter  1.5 tim/dygn  3.0 tim/dygn
+Each plays 1.5 hours within an evening window of 5 hours. The customer comes when they play themselves.
+The probability that at least one of those who run the service is on when the customer comes:
+ those on duty     1.5 h/day     3.0 h/day
              1           30%           60%
              2           51%           84%
              3           66%           94%
@@ -48,10 +48,10 @@ Sannolikheten att minst en av dem som sköter tjänsten är inne när kunden kom
             10           97%          100%
 
 ====================================================================================================
-C. Trösklarna: en bostad räknas som hushåll bara om ägaren varit där den senaste månaden (10.3)
+C. The thresholds: a home counts as a household only if the owner has been there in the last month (10.3)
 ====================================================================================================
-Sannolikheten att platsen ligger kvar på eller över tröskeln en viss månad:
-  hushåll  tröskel   5% borta en månad  10% borta en månad  20% borta en månad
+The probability that the town stays at or above the threshold in a given month:
+households  thresh.   5% away one month  10% away one month  20% away one month
         5        5                 77%                 59%                 33%
         6        5                 97%                 89%                 66%
         7        5                100%                 97%                 85%
@@ -63,30 +63,30 @@ Sannolikheten att platsen ligger kvar på eller över tröskeln en viss månad:
        33       25                100%                100%                 80%
        40       25                100%                100%                100%
 
-Hushåll som behövs för att ligga kvar över tröskeln minst elva månader av tolv (92 %):
-  tröskel  5: 5% borta: 6, 10% borta: 7, 20% borta: 8
-  tröskel 25: 5% borta: 28, 10% borta: 30, 20% borta: 35
+Households needed to stay above the threshold at least eleven months out of twelve (92 %):
+  threshold  5: 5% away: 6, 10% away: 7, 20% away: 8
+  threshold 25: 5% away: 28, 10% away: 30, 20% away: 35
 
 ====================================================================================================
-D. Gillets avgift: växer per medlem, brantare ju större (10.6). Avgift = a x n^k
+D. The guild's fee: grows per member, steeper the larger it is (10.6). Fee = a x n^k
 ====================================================================================================
-a är satt så att en medlem i ett gille på fem betalar 1 % av vad hen spenderar.
-   k             n=3         n=5        n=20        n=50       n=200   (avgift per medlem, andel av spenderandet)
+a is set so that a member of a guild of five pays 1 % of what they spend.
+   k             n=3         n=5        n=20        n=50       n=200   (fee per member, share of spending)
  1.0            1.0%        1.0%        1.0%        1.0%        1.0%
  1.5            0.8%        1.0%        2.0%        3.2%        6.3%
  2.0            0.6%        1.0%        4.0%       10.0%       40.0%
 
-200 spelare, organiserade på fyra sätt. Total avgift per dygn i celler:
-   k    ett gille på 200    tio gillen på 20      40 gillen på 5      50 gillen på 4
+200 players, organized in four ways. Total fee per day in cells:
+   k    one guild of 200    ten guilds of 20      40 guilds of 5      50 guilds of 4
  1.0                46.8                46.8                46.8                46.8
  1.5               296.0                93.6                46.8                41.9
  2.0              1872.0               187.2                46.8                37.4
 
 ====================================================================================================
-E. Stöld ur kassan: ett stort uttag dröjer ett dygn och kan stoppas av en annan behörig (10.6)
+E. Theft from the treasury: a large withdrawal is delayed a day and can be stopped by another authorized member (10.6)
 ====================================================================================================
-Sannolikheten att minst en annan behörig loggar in under dygnet (och ser uttaget, om hen får veta):
- andra behöriga    inne 30% av dygnen    inne 50% av dygnen    inne 80% av dygnen
+The probability that at least one other authorized member logs in during the day (and sees the withdrawal, if they are told):
+  other members   present 30% of days   present 50% of days   present 80% of days
               0                    0%                    0%                    0%
               1                   30%                   50%                   80%
               2                   51%                   75%                   96%
@@ -94,11 +94,11 @@ Sannolikheten att minst en annan behörig loggar in under dygnet (och ser uttage
              10                   97%                  100%                  100%
 
 ====================================================================================================
-F. Belägring: panten är en andel av stadens inkomst under en årscykel (10.4)
+F. Siege: the bond is a share of the town's income over a year cycle (10.4)
 ====================================================================================================
-Övre gräns: stadens hela inkomst kommer från invånarna och panten är hela årsinkomsten.
-Tabellen visar panten i dygn av vad angriparens medlemmar tillsammans spenderar.
- stadens hushåll  angripare   10 % av invånarnas pengar   alla invånarnas pengar
+Upper limit: the town's whole income comes from the residents and the bond is the whole annual income.
+The table shows the bond in days of what the attacker's members spend together.
+ town households   attacker    10 % of residents' money     all residents' money
               25         20                         7.0                     70.0
               25        200                         0.7                      7.0
               50         20                        14.0                    140.0
@@ -107,9 +107,9 @@ Tabellen visar panten i dygn av vad angriparens medlemmar tillsammans spenderar.
              100        200                         2.8                     28.0
 
 ====================================================================================================
-G. Skördartaket: 2-3 per spelare (5). Hur stort gille behövs för att ta alla platser av ett knappt slag?
+G. The harvester cap: 2-3 per player (5). How large a guild is needed to take all the sites of a scarce kind?
 ====================================================================================================
-  högrena isotoper (ekonomimodellens 150): 75 medlemmar med tak 2, 50 medlemmar med tak 3
-  rika fickor i ett område (20): 10 medlemmar med tak 2, 7 medlemmar med tak 3
+  high-purity isotopes (the economy model's 150): 75 members with cap 2, 50 members with cap 3
+  rich pockets in an area (20): 10 members with cap 2, 7 members with cap 3
 
-klar
+done
