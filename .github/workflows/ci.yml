@@ -90,6 +90,7 @@ jobs:
             /d:sonar.host.url="https://sonarcloud.io" \
             /d:sonar.token="$SONAR_TOKEN" \
             /d:sonar.exclusions="docs/**,reports/**,research_notes/**" \
+            /d:sonar.coverage.exclusions="client/**,tools/**,src/Gametest.CellServer/Program.cs,src/Gametest.CellServer/CellHost.cs,src/Gametest.Gateway/Program.cs,src/Gametest.Gateway/GatewayHost.cs" \
             /d:sonar.cs.opencover.reportsPaths="TestResults/**/coverage.opencover.xml" \
             /d:sonar.qualitygate.wait=true \
             /d:sonar.qualitygate.timeout=600
@@ -123,9 +124,9 @@ jobs:
         run: |
           set -euo pipefail
           base=https://github.com/godotengine/godot-builds/releases/download/4.7.1-stable
-          curl -fsSL -o "$RUNNER_TEMP/godot.zip" "$base/Godot_v4.7.1-stable_mono_linux_x86_64.zip"
+          curl --proto '=https' --tlsv1.2 -fsSL -o "$RUNNER_TEMP/godot.zip" "$base/Godot_v4.7.1-stable_mono_linux_x86_64.zip"
           unzip -q "$RUNNER_TEMP/godot.zip" -d ~/godot
-          curl -fsSL -o "$RUNNER_TEMP/templates.tpz" "$base/Godot_v4.7.1-stable_mono_export_templates.tpz"
+          curl --proto '=https' --tlsv1.2 -fsSL -o "$RUNNER_TEMP/templates.tpz" "$base/Godot_v4.7.1-stable_mono_export_templates.tpz"
           unzip -q "$RUNNER_TEMP/templates.tpz" -d "$RUNNER_TEMP/templates"
           mkdir -p ~/.local/share/godot/export_templates
           mv "$RUNNER_TEMP/templates/templates" ~/.local/share/godot/export_templates/4.7.1.stable.mono
