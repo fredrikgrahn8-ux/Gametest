@@ -1,464 +1,474 @@
-# Gillet och stadens tjänster på papper
+# The Guild and the Town's Services on Paper
 
-Prövning av avsnitt 10.6 (gillet) och av avsnitt 10.1 och 10.3 (stadens tjänster) i
-[spelkonceptet](../spelkoncept.md). Modellen är [gillesmodell.py](gillesmodell.py), utdata
-[utdata-gille.txt](utdata-gille.txt). Den tar sina grundtal ur [ekonomimodellen](ekonomi-och-skala.md),
-[penningmängden](penningmangd.md) och [strukturmodellen](strukturer-och-hantverk.md).
+A paper test of section 10.6 (the guild) and of sections 10.1 and 10.3 (the town's services) in
+[the game concept](../game-concept.md). The model is [guild_model.py](guild_model.py), the output
+[output-guild.txt](output-guild.txt). It takes its base numbers from [the economy model](economy-and-scale.md),
+[the money supply](money-supply.md) and [the structure model](structures-and-crafting.md).
 
-**Allt här vilar på antagna tal. Inget är en mätning.** Det finns inget spel att mäta på. Prövningen söker fel i
-reglernas form: lägen som inte går att ta sig ur, regler som går att kringgå och frågor texten inte svarar på.
-Där räkningen inte avgör något är det resonemang, steg för steg.
+**Everything here rests on assumed numbers. Nothing is a measurement.** There is no game to measure. The paper test
+looks for faults in the form of the rules: states that cannot be left, rules that can be got around, and questions
+the text does not answer. Where the count decides nothing, it is reasoning, step by step.
 
-## Svaren
+## The answers
 
-| Del | Fråga | Utslag |
+| Part | Question | Verdict |
 |---|---|---|
-| Gillet (10.6) | Håller reglerna vid 5 medlemmar och vid 200? | **Delvis** |
-| Stadens tjänster (10.1, 10.3) | Bär tjänsterna sig i en liten spelarstad på 5–20 spelare? | **Delvis** |
+| The guild (10.6) | Do the rules hold at 5 members and at 200? | **Partly** |
+| The town's services (10.1, 10.3) | Do the services pay their way in a small player town of 5–20 players? | **Partly** |
 
-## Grundtalen
+## The base numbers
 
-Talen kommer ur de tidigare modellerna där inget annat sägs.
+The numbers come from the earlier models where nothing else is said.
 
-- Ett konto spelar 1,5 timmar om dygnet (ekonomimodellen: 9 timmar och 6 konton per samtidig spelare).
-- En spelad timme eldar 12 celler, och omsättningen är 1,3 gånger det som eldas (ekonomimodellen, penningmängden).
-  **Ett hushåll spenderar alltså omkring 23 celler om dygnet, på allt.**
-- Ström på byns elnät kostar en tredjedel av kassetter (10.3). En klinik drar 15 celler om dygnet, en terminal,
-  en verkstad och ett landningsfält 10 var (strukturmodellen).
-- En NPC-aktör förbrukar 40 celler om dygnet (ekonomimodellen). Det är golvet för en expedits lön om NPC:n ska
-  kunna leva på den (3.5, 8.5).
-- En årscykel är 56 dygn (4.4, penningmängden).
+- An account plays 1.5 hours a day (the economy model: 9 hours and 6 accounts per concurrent player).
+- One played hour burns 12 cells, and turnover is 1.3 times what is burned (the economy model, the money supply).
+  **A household thus spends about 23 cells a day, on everything.**
+- Power on the village's power grid costs a third of cassettes (10.3). A clinic draws 15 cells a day, a terminal,
+  a workshop and a landing field 10 each (the structure model).
+- An NPC actor consumes 40 cells a day (the economy model). That is the floor for a clerk's wage if the NPC is to
+  live on it (3.5, 8.5).
+- A year cycle is 56 days (4.4, the money supply).
 
 ---
 
-# Del 1. Gillet (avsnitt 10.6)
+# Part 1. The Guild (section 10.6)
 
-## Utslag: Delvis
+## Verdict: Partly
 
-Vid fem medlemmar håller reglerna: avgiften är låg, boken är en verklig kontroll, och en andra behörig kan
-stoppa ett stort uttag. Vid tvåhundra kringgås den branta avgiften helt genom att dela gillet i små gillen med
-kontrakt emellan, och ingen regel begränsar hur många städer, noder eller skördarplatser ett gille eller ett
-block av gillen håller. Tre saker saknar en regel som avgör utgången: vad som händer när ledaren försvinner,
-vad ett stort uttag är, och vad det kostar att förklara fejd med ett gille av extra konton.
+At five members the rules hold: the fee is low, the book is a real check, and a second authorized member can stop
+a large withdrawal. At two hundred the steep fee is got around entirely by splitting the guild into small guilds
+with contracts between them, and no rule limits how many towns, nodes or harvester sites a guild or a block of
+guilds holds. Three things lack a rule that decides the outcome: what happens when the leader disappears, what a
+large withdrawal is, and what it costs to declare a feud on a guild of extra accounts.
 
-## Vad texten säger
+## What the text says
 
-- Ett gille är ett registrerat bolag med egen kassa, egna kontrakt och eget rykte. Det kan hålla charter och äga
-  det gemensamma i sin stad (10.6).
-- Minst tre medlemmar, inget tak. Avgiften betalas löpande, växer per medlem och växer brantare ju större
-  gillet är (10.6).
-- En karaktär är med i ett gille åt gången men tar kontrakt åt vem som helst (10.6).
-- Befogenheter i stället för grader: kassan, teckna kontrakt, bygga, anta och utesluta, förklara belägring eller
-  fejd, sätta angreppsfönstret. Gillet väljer självt om en ledare, ett råd eller en omröstning styr (10.6).
-- Boken visar varje uttag, kontrakt och beslut med namn och tid för alla medlemmar (10.6).
-- Stora uttag dröjer ett dygn och kan stoppas av en annan behörig. Den som tömt en kassa bär det i sitt rykte
-  för alltid (10.6).
-- Mellan gillen finns ingen alliansmekanik, bara kontrakt med pant: gemensamt försvar, fri passage, delad tull
-  (10.6).
-- Fejd förklaras hos fraktionen mot en pant. Under fejden griper inga patruller in mellan de två i korridor och
-  charterland, och striden kostar inget rykte. I stad gäller friden (10.6).
-- En stad styrs av det gille som håller chartret (10.3). En belägring kostar en pant som är en andel av stadens
-  inkomst under en årscykel. Vinner försvararen får staden panten, och ingen ny belägring får förklaras på två
-  veckor (10.4).
-- Varje spelare har 2–3 skördare. Konceptet vet att en person kan ha flera konton (5).
+- A guild is a registered company with its own treasury, its own contracts and its own reputation. It can hold a
+  charter and own the common property in its town (10.6).
+- At least three members, no cap. The fee is paid continuously, grows per member and grows more steeply the larger
+  the guild is (10.6).
+- A character is in one guild at a time but takes contracts for anyone (10.6).
+- Powers instead of ranks: the treasury, signing contracts, building, admitting and expelling, declaring siege or
+  feud, setting the attack window. The guild chooses for itself whether a leader, a council or a vote rules (10.6).
+- The book shows every withdrawal, contract and decision with name and time to all members (10.6).
+- Large withdrawals are delayed a day and can be stopped by another authorized member. Whoever has emptied a
+  treasury carries it in their reputation forever (10.6).
+- Between guilds there is no alliance mechanic, only contracts with a bond: joint defense, free passage, shared
+  toll (10.6).
+- A feud is declared with the faction against a bond. During the feud no patrols step in between the two in the
+  corridor and charter land, and fighting costs no reputation. In town the peace holds (10.6).
+- A town is run by the guild that holds the charter (10.3). A siege costs a bond that is a share of the town's
+  income over a year cycle. If the defender wins, the town gets the bond, and no new siege may be declared for two
+  weeks (10.4).
+- Every player has 2–3 harvesters. The concept knows that one person can have several accounts (5).
 
-## Fallen
+## The cases
 
-### Fall 1. Ett gille på fem
+### Case 1. A guild of five
 
-Fem vänner registrerar ett gille. Två av dem har befogenheten över kassan.
+Five friends register a guild. Two of them have the power over the treasury.
 
-1. Avgiften är liten. Modellen sätter den till 1 % av vad en medlem spenderar, och resten av tabell D är räknad
-   från det.
-2. En av de två tar ut hela kassan. Uttaget dröjer ett dygn.
-3. Den andra loggar in under dygnet i 30–80 % av fallen, beroende på hur ofta hen spelar (tabell E). Då stoppar
-   hen uttaget, om hen får veta att det ligger där.
-4. Stoppas det inte står det i boken, och den som tog bär det i sitt rykte.
+1. The fee is small. The model sets it at 1% of what a member spends, and the rest of table D is counted from
+   that.
+2. One of the two withdraws the whole treasury. The withdrawal is delayed a day.
+3. The other logs in during the day in 30–80% of cases, depending on how often they play (table E). Then they stop
+   the withdrawal, if they learn that it is there.
+4. If it is not stopped, it stands in the book, and the one who took it carries it in their reputation.
 
-Reglerna gör det de ska. Svagheten är att en enda annan behörig är en svag vakt: hälften av gångerna är hen
-inte inne under dygnet.
+The rules do what they should. The weakness is that a single other authorized member is a weak guard: half of the
+time they are not online during the day.
 
-### Fall 2. Ett gille på tvåhundra: avgiften
+### Case 2. A guild of two hundred: the fee
 
-Avgiften per medlem, som andel av vad medlemmen spenderar (tabell D). k säger hur brant avgiften växer.
+The fee per member, as a share of what the member spends (table D). k says how steeply the fee grows.
 
-| k | 3 medlemmar | 5 | 20 | 50 | 200 |
+| k | 3 members | 5 | 20 | 50 | 200 |
 |---|---|---|---|---|---|
-| 1,0 (rak) | 1,0 % | 1,0 % | 1,0 % | 1,0 % | 1,0 % |
-| 1,5 | 0,8 % | 1,0 % | 2,0 % | 3,2 % | 6,3 % |
-| 2,0 | 0,6 % | 1,0 % | 4,0 % | 10,0 % | 40,0 % |
+| 1.0 (straight) | 1.0% | 1.0% | 1.0% | 1.0% | 1.0% |
+| 1.5 | 0.8% | 1.0% | 2.0% | 3.2% | 6.3% |
+| 2.0 | 0.6% | 1.0% | 4.0% | 10.0% | 40.0% |
 
-Samma tvåhundra spelare, organiserade på fyra sätt. Avgift i celler om dygnet:
+The same two hundred players, organized in four ways. Fee in cells a day:
 
-| k | Ett gille på 200 | Tio på 20 | Fyrtio på 5 | Femtio på 4 |
+| k | One guild of 200 | Ten of 20 | Forty of 5 | Fifty of 4 |
 |---|---|---|---|---|
-| 1,5 | 296 | 94 | 47 | 42 |
-| 2,0 | 1 872 | 187 | 47 | 37 |
+| 1.5 | 296 | 94 | 47 | 42 |
+| 2.0 | 1,872 | 187 | 47 | 37 |
 
-- **Att dela sig lönar sig alltid när avgiften är brant.** Fyrtio gillen på fem betalar en sjättedel till en
-  fyrtiondel av vad ett gille på tvåhundra betalar.
-- Delningen kostar nästan inget. Kontrakt med pant ger gemensamt försvar, fri passage och delad tull (10.6). Det
-  är allt ett stort gille behöver.
-- **En stad behöver inte hållas av ett stort gille.** Staden kräver 25 hushåll (10.3), men hushållen behöver
-  inte vara med i gillet. Ett gille på tre kan hålla chartret och ha tvåhundra försvarare under kontrakt.
-- Den branta avgiften bromsar alltså inte storleken. Den bestämmer bara vilken form ett stort block har: många
-  små gillen.
+- **Splitting always pays when the fee is steep.** Forty guilds of five pay a sixth to a fortieth of what one
+  guild of two hundred pays.
+- The split costs almost nothing. Contracts with a bond give joint defense, free passage and shared toll (10.6).
+  That is all a large guild needs.
+- **A town need not be held by a large guild.** The town requires 25 households (10.3), but the households need
+  not be in the guild. A guild of three can hold the charter and have two hundred defenders under contract.
+- The steep fee thus does not slow the size. It only decides which form a large block takes: many small guilds.
 
-### Fall 3. Ett gille på tvåhundra: boken och märket
+### Case 3. A guild of two hundred: the book and the badge
 
-- **Boken.** Alla medlemmar läser alla kontrakt (10.6). Vid fem medlemmar känner alla varandra. Vid tvåhundra
-  finns en spion med nästan säkerhet, och hen läser varje konvojkontrakt, varje uttag och varje beslut. Det som
-  är en kontroll vid fem är en läcka vid tvåhundra.
-- **Märket.** Det en medlem gör under gillets märke räknas på gillets rykte (10.6). Ett rivaliserande gille kan
-  låta ett extra konto gå med, bryta kontrakt under märket och sänka gillets rykte hos fraktionerna. Uteslutning
-  kommer efteråt. Vid fem är det svårt att komma in. Vid tvåhundra är det lätt.
+- **The book.** All members read all contracts (10.6). At five members everyone knows each other. At two hundred
+  there is a spy almost for certain, and they read every convoy contract, every withdrawal and every decision.
+  What is a check at five is a leak at two hundred.
+- **The badge.** What a member does under the guild's badge counts toward the guild's reputation (10.6). A rival
+  guild can let an extra account join, break contracts under the badge and lower the guild's reputation with the
+  factions. Expulsion comes afterward. At five it is hard to get in. At two hundred it is easy.
 
-### Fall 4. Monopol: navstad, tull och råvara
+### Case 4. Monopoly: hub town, toll and raw material
 
-**Navstaden.** Inget tak finns för hur många städer ett gille håller (10.6 säger inget). En spelarstad som vuxit
-sig stor nog och har charter blir navstad med egen tullstation (4.5). Den som håller den enda staden i en region
-bestämmer arrende och tull där (10.3, Styret). Texten sätter ingen gräns för hur fort eller hur mycket rådet får
-höja arrendet. Ett obetalt arrende stoppar strukturen, och efter en frist packas den ned (10.3). Med texten som
-den står kan ett gille som erövrat en stad tvinga ut invånarna med arrendet, fast "deras privata lokaler och lager är deras
-egna" (10.4).
+**The hub town.** There is no cap on how many towns a guild holds (10.6 says nothing). A player town that has
+grown large enough and has a charter becomes a hub town with its own customs station (4.5). Whoever holds the only
+town in a region decides lease and toll there (10.3, Rule). The text sets no limit on how fast or how much the
+council may raise the lease. An unpaid lease stops the structure, and after a grace period it is packed down
+(10.3). With the text as it stands, a guild that has conquered a town can force the inhabitants out with the lease,
+even though "their private premises and stock are their own" (10.4).
 
-**Belägringen gör små städer billiga.** Panten är en andel av den belägrade stadens inkomst (10.4). Tabell F
-visar panten som dygn av vad angriparens medlemmar spenderar, i det värsta fallet för angriparen: hela
-årsinkomsten, och all inkomst från invånarna.
+**The siege makes small towns cheap.** The bond is a share of the besieged town's income (10.4). Table F shows the
+bond as days of what the attacker's members spend, in the worst case for the attacker: the whole year's income, and
+all of it income from the inhabitants.
 
-| Stadens hushåll | Angripare | Om 10 % av invånarnas pengar är stadens inkomst | Om alla är det |
+| Town's households | Attackers | If 10% of the inhabitants' money is the town's income | If all of it is |
 |---|---|---|---|
-| 25 | 20 | 7 dygn | 70 dygn |
-| 25 | 200 | 0,7 dygn | 7 dygn |
-| 100 | 20 | 28 dygn | 280 dygn |
-| 100 | 200 | 2,8 dygn | 28 dygn |
+| 25 | 20 | 7 days | 70 days |
+| 25 | 200 | 0.7 days | 7 days |
+| 100 | 20 | 28 days | 280 days |
+| 100 | 200 | 2.8 days | 28 days |
 
-- För ett gille på tvåhundra kostar panten för en stad på 25 mindre än vad medlemmarna spenderar på ett dygn, om
-  stadens inkomst är en tiondel av invånarnas pengar. Även om panten vore hela årsinkomsten är den högst en vecka.
-  Den förverkas bara om angriparen förlorar, och med tvåhundra mot tjugofem förlorar angriparen sällan.
-- Tvåveckorsspärren gäller bara om försvararen vinner (10.4). Ett stort gille kan ta liten stad efter liten
-  stad.
-- Panten skrämmer alltså små angripare från stora städer, men inte stora angripare från små. Det är tvärtom mot
-  vad en skyddsregel bör göra.
+- For a guild of two hundred, the bond for a town of 25 costs less than what the members spend in a day, if the
+  town's income is a tenth of the inhabitants' money. Even if the bond were the whole year's income, it is at most
+  a week. It is forfeited only if the attacker loses, and with two hundred against twenty-five the attacker seldom
+  loses.
+- The two-week bar applies only if the defender wins (10.4). A large guild can take one small town after another.
+- The bond thus scares small attackers away from large towns, but not large attackers away from small ones. That is
+  the opposite of what a protective rule should do.
 
-**Tullen.** Tullen begränsas av att det finns andra vägar: vildmarken fortsätter i timmar och är fri att bygga på
-(4.5), och Sundgillet bygger vägar runt murarna (11.4, 9.2). Men NPC-åkare levererar till en spelarstads port
-bara om den har Meridian-charter (10.2). Ett gille som håller alla charterstäder i en region håller alla platser
-där NPC-leveranser kommer fram. Ingen regel hindrar det.
+**The toll.** The toll is limited by the existence of other roads: the wilderness goes on for hours and is free to
+build on (4.5), and the Strait Guild builds roads around the walls (11.4, 9.2). But NPC haulers deliver to a player
+town's gate only if it has a Meridian charter (10.2). A guild that holds all the charter towns in a region holds
+all the places where NPC deliveries arrive. No rule prevents it.
 
-**Råvaran.** Skördartaket är 2–3 per spelare (5). Det begränsar en person, inte ett gille. Tabell G:
+**The raw material.** The harvester cap is 2–3 per player (5). It limits a person, not a guild. Table G:
 
-| Platser av ett knappt slag | Medlemmar som räcker till alla |
+| Sites of a scarce kind | Members enough to cover all |
 |---|---|
-| Ekonomimodellens 150 platser för högrena isotoper | 50–75 |
-| Ett område med 20 rika fickor | 7–10 |
+| The economy model's 150 sites for high-purity isotopes | 50–75 |
+| An area with 20 rich pockets | 7–10 |
 
-Om spelare får bygga på de högrena isotopernas platser kan ett gille på femtio–sjuttiofem hålla alla, och därmed
-råvaran bakom Meridians sigill (8.2). Konceptet säger inte vem som får bygga där. Kolvaktarna bevakar sådana
-ådror (12.4), men inte alla.
+If players may build on the sites of the high-purity isotopes, a guild of fifty to seventy-five can hold all of
+them, and with them the raw material behind Meridian's seal (8.2). The concept does not say who may build there.
+The Coal Keepers watch such veins (12.4), but not all of them.
 
-### Fall 5. Ett gille av extra konton
+### Case 5. A guild of extra accounts
 
-En person har tre konton. Det räcker till ett gille (10.6: minst tre).
+One person has three accounts. That is enough for a guild (10.6: at least three).
 
-1. Gillet har egen kassa, eget rykte, kan teckna kontrakt med pant och förklara fejd.
-2. Ryktet är engångs. Bryter gillet ett kontrakt förlorar det panten och sitt rykte (10.6). Personen registrerar
-   ett nytt gille mot avgiften.
-3. **Fejden är det farliga.** Gillet förklarar fejd mot ett gille på tvåhundra. Under fejden griper inga
-   patruller in mellan dem i korridor och charterland (10.6). Personen kan nu angripa det stora gillets åkare på
-   lederna utan att patrullen kommer, och utan rykteskostnad. Det kostar en pant och en avgift. Texten säger inte
-   om målet måste gå med på fejden, hur lång den är eller hur stor panten är.
-4. Omvänt: ett stort gille kan förklara fejd mot ett litet, gång på gång. Texten sätter ingen spärr mellan
-   fejder.
-5. Fem hushåll av en persons fem konton är en by. Strukturprövningen pekade på det (fynd 2). Beslutet blev att
-   ett hushåll är en bostad som ägaren besökt den senaste månaden (10.3). Det stoppar inte en person med fem
-   konton.
+1. The guild has its own treasury, its own reputation, and can sign contracts with a bond and declare feud.
+2. The reputation is disposable. If the guild breaks a contract, it loses the bond and its reputation (10.6). The
+   person registers a new guild against the fee.
+3. **The feud is the dangerous part.** The guild declares feud on a guild of two hundred. During the feud no
+   patrols step in between them in the corridor and charter land (10.6). The person can now attack the large
+   guild's haulers on the routes without the patrol coming, and without any reputation cost. It costs a bond and a
+   fee. The text does not say whether the target must consent to the feud, how long it lasts or how large the bond
+   is.
+4. The other way round: a large guild can declare feud on a small one, again and again. The text sets no bar
+   between feuds.
+5. Five households from one person's five accounts are a village. The structure test pointed to this (finding 2).
+   The decision was that a household is a dwelling the owner has visited in the last month (10.3). That does not
+   stop a person with five accounts.
 
-### Fall 6. Ledaren försvinner
+### Case 6. The leader disappears
 
-Ett gille på tjugo styrs av en ledare som har alla befogenheter. Ledaren slutar spela.
+A guild of twenty is run by a leader who has all the powers. The leader stops playing.
 
-1. Ingen annan har kassan. Kassan är låst.
-2. Ingen kan teckna kontrakt, anta medlemmar eller förklara något. Angreppsfönstret står kvar där det står.
-3. Texten nämner ingen befogenhet att dela ut befogenheter. Ingen regel säger att medlemmarna kan ta över.
-4. Avgiften betalas löpande (10.6). Om den dras ur kassan går kassan till slut tom. Texten säger inte vad som
-   händer med ett gille som inte betalar, eller med chartret och staden det håller.
-5. Medlemmarna kan lämna och behålla sitt. Det gemensamma stannar hos gillet (10.6). Staden blir kvar hos ett
-   gille som ingen styr.
+1. No one else has the treasury. The treasury is locked.
+2. No one can sign contracts, admit members or declare anything. The attack window stays where it stands.
+3. The text names no power to hand out powers. No rule says that the members can take over.
+4. The fee is paid continuously (10.6). If it is drawn from the treasury, the treasury runs empty in the end. The
+   text does not say what happens to a guild that does not pay, or to the charter and the town it holds.
+5. The members can leave and keep what is theirs. The common property stays with the guild (10.6). The town stays
+   with a guild that no one runs.
 
-Det strider mot andan i 3.6 ("Du förlorar aldrig något för att du inte loggade in"): här förlorar de andra på
-att en person inte loggar in. Utvägar finns i texten bara om den tomma kassan räknas som konkurs, med auktion
-(8.3), eller om någon belägrar staden.
+This goes against the spirit of 3.6 ("You never lose anything because you did not log in"): here the others lose
+because one person does not log in. The text offers a way out only if the empty treasury counts as bankruptcy,
+with an auction (8.3), or if someone besieges the town.
 
-### Fall 7. Stöld ur kassan
+### Case 7. Theft from the treasury
 
-Tre vägar runt dygnets fördröjning, som texten inte stänger:
+Three ways around the day's delay, which the text does not close:
 
-1. **Många små uttag.** "Stora uttag dröjer" (10.6). Texten säger inte om "stort" gäller varje uttag eller
-   summan under ett dygn. Gäller det varje uttag töms kassan i små steg utan fördröjning.
-2. **Uteslut först.** Den som har både kassan och rätten att utesluta utesluter de andra behöriga och tar sedan
-   ut allt. Ingen finns kvar som kan stoppa. Texten säger inte om uteslutning dröjer.
-3. **Bygget.** Den som har befogenheten att bygga kan kanske packa ned det gemensamma och sälja det. Texten säger
-   inte om befogenheten omfattar det.
+1. **Many small withdrawals.** "Large withdrawals are delayed" (10.6). The text does not say whether "large"
+   applies to each withdrawal or to the sum over a day. If it applies to each withdrawal, the treasury is emptied
+   in small steps with no delay.
+2. **Expel first.** Whoever has both the treasury and the power to expel expels the other authorized members and
+   then withdraws everything. No one is left who can stop it. The text does not say whether expulsion is delayed.
+3. **The build.** Whoever has the power to build may be able to pack down the common property and sell it. The text
+   does not say whether the power covers that.
 
-Ryktet "för alltid" (10.6) skrämmer den som bryr sig om sin karaktär. Det skrämmer inte ett extra konto som
-byggt förtroende för att stjäla en gång.
+The reputation "forever" (10.6) scares someone who cares about their character. It does not scare an extra account
+that built trust in order to steal once.
 
-## Vad texten lämnar osagt om gillet
+## What the text leaves unsaid about the guild
 
-1. Hur avgiften växer, i tal, och vad som händer när den inte betalas (10.6).
-2. Vem som får dela ut och ta tillbaka befogenheter, och vad som händer när den som har dem inte loggar in
-   (10.6).
-3. Vad ett stort uttag är, om uteslutning dröjer och om befogenheten att bygga omfattar att packa ned det
-   gemensamma (10.6).
-4. Om ett gille får hålla flera städer, och om ett block av gillen räknas som ett (10.6, 10.3).
-5. Om fejd kräver målets samtycke, hur lång den är, hur stor panten är och om fejder får följa på varandra
-   (10.6).
-6. Vem som får bygga på platser för högrena isotoper (8.2, 12.4).
-7. Om rådet får höja arrende och tull hur mycket och hur fort som helst (10.3).
-8. Om boken visar allt för alla medlemmar, också kontraktens rutter och tider (10.6).
+1. How the fee grows, in numbers, and what happens when it is not paid (10.6).
+2. Who may hand out and take back powers, and what happens when the one who has them does not log in (10.6).
+3. What a large withdrawal is, whether expulsion is delayed, and whether the power to build includes packing down
+   the common property (10.6).
+4. Whether a guild may hold several towns, and whether a block of guilds counts as one (10.6, 10.3).
+5. Whether a feud requires the target's consent, how long it is, how large the bond is and whether feuds may
+   follow one another (10.6).
+6. Who may build on sites of high-purity isotopes (8.2, 12.4).
+7. Whether the council may raise lease and toll as much and as fast as it likes (10.3).
+8. Whether the book shows everything to all members, including the contracts' routes and times (10.6).
 
-## Förslag om gillet
+## Proposals about the guild
 
-| # | Fråga | Alternativ | Vad det kostar |
+| # | Question | Alternatives | What it costs |
 |---|---|---|---|
-| G1 | Den branta avgiften kringgås genom delning | **a)** Gör avgiften rak per medlem och säg öppet att storleken inte bromsas av avgiften. Bromsa i stället det som hålls (G2). | Inget bromsar storleken som sådan. Regeln blir ärlig. |
-| | | **b)** Räkna in medlemmarna i gillen man har försvarskontrakt med när avgiften räknas. | Gör kontrakt dyrare, fast 10.6 vill att allt går genom kontrakt. Svårt att förklara. |
-| | | **c)** Låt avgiften växa med det gillet håller (städer, charter, noder), inte med medlemmarna. | Ett litet gille med en stad betalar som ett stort med en stad. |
-| G2 | Inget tak för städer och tull | **a)** Ett charter per gille. | Ett block av gillen kan fortfarande hålla många, men varje stad har en egen kassa och bok som syns. |
-| | | **b)** Chartrets skatt (13, punkt 2) växer med hur många städer gillet och dess kontraktsparter håller. | Meridian måste kunna se kontrakten. Mer att räkna. |
-| | | **c)** Låt det vara och lita på geografin (4.5) och smugglingen (9.2). | Risken att ett block håller alla navstäder i en värld står kvar. |
-| G3 | Panten gör små städer billiga | **a)** Panten växer med angriparens storlek. | Små gillen belägrar billigt, stora dyrt. Kräver en regel för block av gillen (G1). |
-| | | **b)** Panten är en andel av stadens bokförda värde (8.3), med ett golv. | Ett fattigt gille kan inte belägra alls. |
-| | | **c)** Tvåveckorsspärren gäller också när angriparen vinner, för angriparen: ett gille får inte förklara ny belägring på två veckor efter en seger. | Bromsar takten, inte storleken. |
-| G4 | Ledaren försvinner | **a)** En befogenhet som inte använts på en årstid går till gillets omröstning. | Ett gille som valt ledarstyre är inte helt ledarstyrt. |
-| | | **b)** Varje befogenhet måste finnas hos minst två. | Ett gille på tre måste lita på två. |
-| | | **c)** En majoritet av medlemmarna kan alltid dela om befogenheterna. | En majoritet kan göra kupp mot ledaren. |
-| G5 | Stöld i små steg och genom uteslutning | **a)** "Stort" räknas som summan under ett rullande dygn, och uteslutning av en behörig dröjer lika länge. | Gillets vanliga utgifter går långsammare. |
-| | | **b)** Två nycklar: uttag över en dygnsgräns kräver en andra behörigs ja. | Med en frånvarande andra nyckel står kassan still (G4). |
-| | | **c)** Låt det vara. Stöld är en del av spelet, och boken visar vem. | Extra konton stjäl utan kostnad. |
-| G6 | Fejd från ett gille av extra konton | **a)** Fejd kräver att målet går med på den. | Fejd blir en duell, och den som vill tvinga fram strid måste belägra. |
-| | | **b)** Panten växer med målets storlek, och den förverkas om det förklarande gillet upplöses under fejden. | Ett litet gille kan sällan förklara fejd mot ett stort. |
-| | | **c)** Bara gillen som funnits en årscykel och har ett rykte får förklara fejd, och en spärr gäller mellan fejder mot samma mål. | Nya gillen kan inte fejda. |
-| G7 | Boken och märket vid tvåhundra | **a)** Boken visar uttag för alla, men kontrakt bara för dem som får teckna kontrakt. | Mindre insyn. Stöld blir svårare att se för vanliga medlemmar. |
-| | | **b)** Det en ny medlem gör under märket räknas på gillet först efter en årstid. | En infiltratör hinner mindre, men gillet kan dölja nya medlemmars brott en tid. |
-| | | **c)** Låt det vara: spionage är redan ett brott i spelet (3.3). | Stora gillen har inga hemligheter. |
+| G1 | The steep fee is got around by splitting | **a)** Make the fee straight per member and say openly that the fee does not slow size. Slow what is held instead (G2). | Nothing slows size as such. The rule becomes honest. |
+| | | **b)** Count the members of guilds one has defense contracts with when the fee is counted. | Makes contracts dearer, though 10.6 wants everything to go through contracts. Hard to explain. |
+| | | **c)** Let the fee grow with what the guild holds (towns, charters, nodes), not with the members. | A small guild with one town pays like a large one with one town. |
+| G2 | No cap on towns and toll | **a)** One charter per guild. | A block of guilds can still hold many, but each town has its own treasury and book, which can be seen. |
+| | | **b)** The charter's tax (13, item 2) grows with how many towns the guild and its contract partners hold. | Meridian must be able to see the contracts. More to count. |
+| | | **c)** Let it be and trust geography (4.5) and smuggling (9.2). | The risk that a block holds all the hub towns in a world remains. |
+| G3 | The bond makes small towns cheap | **a)** The bond grows with the attacker's size. | Small guilds besiege cheaply, large ones dearly. Needs a rule for blocks of guilds (G1). |
+| | | **b)** The bond is a share of the town's booked value (8.3), with a floor. | A poor guild cannot besiege at all. |
+| | | **c)** The two-week bar applies also when the attacker wins, for the attacker: a guild may not declare a new siege for two weeks after a victory. | Slows the pace, not the size. |
+| G4 | The leader disappears | **a)** A power not used for a season goes to the guild's vote. | A guild that has chosen leader rule is not entirely led by a leader. |
+| | | **b)** Every power must be held by at least two. | A guild of three must trust two. |
+| | | **c)** A majority of the members can always redistribute the powers. | A majority can stage a coup against the leader. |
+| G5 | Theft in small steps and by expulsion | **a)** "Large" counts as the sum over a rolling day, and expulsion of an authorized member is delayed just as long. | The guild's ordinary expenses go more slowly. |
+| | | **b)** Two keys: a withdrawal over a daily limit needs a second authorized member's yes. | With an absent second key the treasury stands still (G4). |
+| | | **c)** Let it be. Theft is part of the game, and the book shows who. | Extra accounts steal at no cost. |
+| G6 | Feud from a guild of extra accounts | **a)** A feud requires the target's consent. | A feud becomes a duel, and whoever wants to force a fight must besiege. |
+| | | **b)** The bond grows with the target's size, and it is forfeited if the declaring guild is dissolved during the feud. | A small guild can seldom declare feud on a large one. |
+| | | **c)** Only guilds that have existed a year cycle and have a reputation may declare feud, and a bar applies between feuds on the same target. | New guilds cannot feud. |
+| G7 | The book and the badge at two hundred | **a)** The book shows withdrawals to all, but contracts only to those who may sign contracts. | Less insight. Theft is harder for ordinary members to see. |
+| | | **b)** What a new member does under the badge counts toward the guild only after a season. | An infiltrator gets less done, but the guild can hide new members' crimes for a while. |
+| | | **c)** Let it be: espionage is already a crime in the game (3.3). | Large guilds have no secrets. |
 
 ---
 
-# Del 2. Stadens tjänster (avsnitt 10.1 och 10.3)
+# Part 2. The Town's Services (sections 10.1 and 10.3)
 
-## Utslag: Delvis
+## Verdict: Partly
 
-Tjänster som en spelare sköter själv bär sig redan i en by på fem hushåll, eftersom strömmen på elnätet kostar
-nästan inget. Tjänster som ska vara öppna dygnet runt med en NPC-expedit kräver med modellens tal 10–38
-hushåll för en klinik och 37–150 för alla fyra tjänster, alltså en stor stad eller en stad med pengar utifrån.
-Inget läge är för alltid, men en liten stad kommer inte ur ett läge med lönekostnader och tom kassa av egen
-kraft, och en stad nära tröskeln fem eller tjugofem hushåll tappar sin status med en enda månads frånvaro.
+Services that a player runs themselves already pay their way in a village of five households, because power on the
+power grid costs almost nothing. Services that are to be open around the clock with an NPC clerk need, with the
+model's numbers, 10–38 households for a clinic and 37–150 for all four services, so a large town or a town with
+money from outside. No state is permanent, but a small town does not get out of a state of wage costs and an empty
+treasury by its own strength, and a town near the threshold of five or twenty-five households loses its status
+with a single month's absence.
 
-## Vad texten säger att en stad erbjuder och kostar
+## What the text says a town offers and costs
 
-**Erbjuder.**
+**Offers.**
 
-- En by (minst fem hushåll, elnät med kraftverk, bystämma) ger elnät i stället för kassetter, neural terminal,
-  klinik, torg med butiker, NPC-inflyttning och en punkt på kartan (10.3).
-- En stad (minst 25 hushåll, mur, kontrollkärna, charter eller frihetsbrev) ger skyddszon med tvåfasskydd, tull,
-  marknad, landningsfält, skyddade skördarzoner och NPC-leveranser till porten (10.3, 10.2).
-- Tjänsterna med kunder är kirurgen, klinikläkaren, cantinavärden och mäklaren (10.1). "Vart och ett är en lokal
-  som en spelare driver" (10.1).
-- Butik, cantina, klinik, neural terminal och landningsplatta är öppna dygnet runt med NPC-expedit (10.3).
-- Den som dör rekonstrueras vid sin registrerade klinik (7.6). Chip byts bara vid en fast neural terminal i en
-  klinik, en verkstad eller en spelarstad (7.1).
+- A village (at least five households, a power grid with a power plant, a village assembly) gives a power grid
+  instead of cassettes, a neural terminal, a clinic, a square with shops, NPC immigration and a point on the map
+  (10.3).
+- A town (at least 25 households, a wall, a control core, a charter or letter of freedom) gives a protection zone
+  with two-phase protection, customs, a market, a landing field, protected harvester zones and NPC deliveries to
+  the gate (10.3, 10.2).
+- The services with customers are the Surgeon, the Clinic Doctor, the Cantina Host and the Broker (10.1). "Each is
+  a premises that a player runs" (10.1).
+- Shop, cantina, clinic, neural terminal and landing pad are open around the clock with an NPC clerk (10.3).
+- Whoever dies is reconstructed at their registered clinic (7.6). Chips are changed only at a fixed neural terminal
+  in a clinic, a workshop or a player town (7.1).
 
-**Inkomster.** En stad har fyra: hyra och marknadsavgift, tull, arrenden i charterlandet och betalning för
-klinik, neural terminal, verkstad och landningsfält (10.3).
+**Income.** A town has four: rent and market fee, customs, leases in charter land, and payment for clinic, neural
+terminal, workshop and landing field (10.3).
 
-**Kostnader.**
+**Costs.**
 
-- Det gemensamma står på platsens egna tomträtter, och de blir fler med fler hushåll (10.3).
-- Kraftverket slits i takt med lasten och drar delar, och ett bränslekraftverk drar bränsle (10.3).
-- NPC-invånare kan anställas mot lön, och "en by som inte kan föda och avlöna sina invånare tappar dem" (10.3).
-- Meridian-charter kostar "hög skatt" (13, punkt 2). Gillet som håller chartret betalar sin avgift (10.6).
-- Samtidigt säger 10.4: "Staden förbrukar inget av sig själv."
+- The common property stands on the place's own plot rights, and they become more numerous with more households
+  (10.3).
+- The power plant wears in step with the load and uses parts, and a fuel plant uses fuel (10.3).
+- NPC inhabitants can be hired for wages, and "a village that cannot feed and pay its inhabitants loses them"
+  (10.3).
+- A Meridian charter costs a "high tax" (13, item 2). The guild that holds the charter pays its fee (10.6).
+- At the same time 10.4 says: "The town consumes nothing of itself."
 
-## Fallen
+## The cases
 
-### Vad tjänsterna kostar mot vad invånarna kan betala
+### What the services cost against what the inhabitants can pay
 
-Fast kostnad om dygnet (tabell A1):
+Fixed cost a day (table A1):
 
-| Tjänst | Ström på elnätet | Med en NPC-expedit (lön 40) |
+| Service | Power on the grid | With an NPC clerk (wage 40) |
 |---|---|---|
-| Klinik | 5 | 45 |
-| Neural terminal, verkstad, landningsfält | 3 var | 43 var |
-| Alla fyra | 15 | 175 |
+| Clinic | 5 | 45 |
+| Neural terminal, workshop, landing field | 3 each | 43 each |
+| All four | 15 | 175 |
 
-Hushåll som behövs för att bära kostnaden av egna pengar, om invånarna lägger en viss andel av allt de spenderar på
-stadens tjänster (tabell A2). Besökare och tull är inte med.
+Households needed to carry the cost from their own money, if the inhabitants put a given share of everything they
+spend on the town's services (table A2). Visitors and customs are not included.
 
-| | 5 % | 10 % | 20 % |
+| | 5% | 10% | 20% |
 |---|---|---|---|
-| Klinik utan expedit | 4 | 2 | 1 |
-| Alla fyra utan expedit | 13 | 6 | 3 |
-| Klinik med expedit, lön 20 | 21 | 11 | 5 |
-| Klinik med expedit, lön 40 | 38 | 19 | 10 |
-| Alla fyra med expedit, lön 40 | 150 | 75 | 37 |
-| Alla fyra med expedit, lön 80 | 286 | 143 | 72 |
+| Clinic without clerk | 4 | 2 | 1 |
+| All four without clerk | 13 | 6 | 3 |
+| Clinic with clerk, wage 20 | 21 | 11 | 5 |
+| Clinic with clerk, wage 40 | 38 | 19 | 10 |
+| All four with clerk, wage 40 | 150 | 75 | 37 |
+| All four with clerk, wage 80 | 286 | 143 | 72 |
 
-- **Det är expediten som kostar, inte strömmen.** Utan expedit bär en by på fem sina tjänster. Med expedit
-  behöver en klinik ensam 10–38 hushåll vid lönen 40. Fem räcker bara om lönen halveras och invånarna lägger
-  en femtedel av allt de spenderar på stadens tjänster.
-- Tabell A3 visar samma sak från andra hållet. Med 10 % till tjänsterna kan en stad på 25 betala varje expedit
-  11 celler om dygnet. Det är en fjärdedel av vad en NPC förbrukar. Först vid omkring 75 hushåll räcker det till
-  40.
-- **NPC-invånare räddar inte kalkylen.** En NPC förbrukar mer om dygnet (40 celler) än ett hushåll spenderar
-  (23), men om
-  staden betalar lönen är det stadens egna pengar som kommer tillbaka. Bara NPC:er med inkomst utifrån, som
-  NPC-handlare (10.3), tillför något.
-- **Pengar utifrån avgör.** En stad på en led med genomfart har tull och besökare. En stad långt ute har bara
-  sina invånare.
+- **It is the clerk that costs, not the power.** Without a clerk, a village of five carries its services. With a
+  clerk, a clinic alone needs 10–38 households at wage 40. Five suffice only if the wage is halved and the
+  inhabitants put a fifth of everything they spend on the town's services.
+- Table A3 shows the same thing from the other side. With 10% going to the services, a town of 25 can pay each
+  clerk 11 cells a day. That is a quarter of what an NPC consumes. Only at about 75 households is it enough for 40.
+- **NPC inhabitants do not save the calculation.** An NPC consumes more a day (40 cells) than a household spends
+  (23), but if the town pays the wage, it is the town's own money coming back. Only NPCs with income from outside,
+  such as NPC traders (10.3), add anything.
+- **Money from outside decides.** A town on a route with through traffic has customs and visitors. A town far out
+  has only its inhabitants.
 
-### Fall: en by på åtta hushåll
+### Case: a village of eight households
 
-1. Åtta hushåll spenderar omkring 190 celler om dygnet på allt.
-2. Byn har klinik och neural terminal (10.3). Med expedit kostar de omkring 88 celler om dygnet. Det är nästan
-   hälften av allt byn spenderar.
-3. Utan expedit kostar de omkring 8. Det bär sig.
-4. Men utan expedit är tjänsten öppen bara när den som sköter den är inne. Med en läkare som spelar 1,5 timmar i
-   ett kvällsfönster på fem timmar är kliniken öppen när kunden kommer tre gånger av tio (tabell B).
+1. Eight households spend about 190 cells a day on everything.
+2. The village has a clinic and a neural terminal (10.3). With a clerk they cost about 88 cells a day. That is
+   almost half of everything the village spends.
+3. Without a clerk they cost about 8. That pays its way.
+4. But without a clerk the service is open only when the one who runs it is online. With a doctor who plays 1.5
+   hours in an evening window of five hours, the clinic is open when the customer comes three times in ten
+   (table B).
 
-| De som sköter tjänsten | Spelar 1,5 tim | Spelar 3 tim |
+| Those who run the service | Plays 1.5 h | Plays 3 h |
 |---|---|---|
-| 1 | 30 % | 60 % |
-| 3 | 66 % | 94 % |
-| 10 | 97 % | 100 % |
+| 1 | 30% | 60% |
+| 3 | 66% | 94% |
+| 10 | 97% | 100% |
 
-5. Två av stadens fyra betalda tjänster konkurrerar med det invånarna själva kan äga. Varje verkstad har en fast
-   neural terminal (7.1), och en verkstad tar två tomträtter (10.3). Den som har egen verkstad byter chip
-   gratis. Kvar som kunder är de som inte har det.
-6. Megastadens kliniker är öppna dygnet runt med NPC-expedit (10.1). Den som bor i en liten by åker dit.
+5. Two of the town's four paid services compete with what the inhabitants can own themselves. Every workshop has a
+   fixed neural terminal (7.1), and a workshop takes two plot rights (10.3). Whoever has their own workshop changes
+   chips for free. The customers left are those who do not.
+6. The megacity's clinics are open around the clock with an NPC clerk (10.1). Whoever lives in a small village goes
+   there.
 
-### Fall: en stad på 25 hushåll
+### Case: a town of 25 households
 
-1. 25 hushåll spenderar omkring 585 celler om dygnet. Med 10 % till tjänster är det 58.
-2. Alla fyra tjänster med expedit kostar 175. Det räcker inte till en tredjedel.
-3. De andra tre inkomsterna (10.3) får bära resten: hyra och marknadsavgift, tull och arrende. Tull och arrende
-   kommer från trafik och omland, alltså från läget.
-4. Staden betalar också chartrets skatt (13) och gillets avgift (10.6).
-5. En stad på 25 med expedit i varje tjänst är alltså en stad på en led med genomfart. En stad långt ute bär det
-   inte.
+1. 25 households spend about 585 cells a day. With 10% to services, that is 58.
+2. All four services with a clerk cost 175. That does not cover a third.
+3. The other three incomes (10.3) must carry the rest: rent and market fee, customs and lease. Customs and lease
+   come from traffic and hinterland, that is, from the location.
+4. The town also pays the charter's tax (13) and the guild's fee (10.6).
+5. A town of 25 with a clerk in every service is thus a town on a route with through traffic. A town far out
+   cannot carry it.
 
-### Trösklarna fem och tjugofem
+### The thresholds of five and twenty-five
 
-En bostad räknas som hushåll om ägaren varit där den senaste månaden (10.3). Tabell C visar sannolikheten att en
-plats ligger kvar på tröskeln en viss månad, om varje hushåll med en viss sannolikhet inte kommer dit på en
-månad. Ett uppehåll på en månad är vanligt i ett spel som lovar att ingen förlorar på att vara borta (3.6).
+A dwelling counts as a household if its owner has been there in the last month (10.3). Table C shows the
+probability that a place stays at the threshold in a given month, if each household has a given probability of not
+coming there in a month. A break of a month is common in a game that promises that no one loses by being away
+(3.6).
 
-| Hushåll | Tröskel | 5 % borta | 10 % borta | 20 % borta |
+| Households | Threshold | 5% away | 10% away | 20% away |
 |---|---|---|---|---|
-| 5 | 5 | 77 % | 59 % | 33 % |
-| 7 | 5 | 100 % | 97 % | 85 % |
-| 25 | 25 | 28 % | 7 % | 0 % |
-| 27 | 25 | 85 % | 48 % | 7 % |
-| 30 | 25 | 100 % | 93 % | 43 % |
+| 5 | 5 | 77% | 59% | 33% |
+| 7 | 5 | 100% | 97% | 85% |
+| 25 | 25 | 28% | 7% | 0% |
+| 27 | 25 | 85% | 48% | 7% |
+| 30 | 25 | 100% | 93% | 43% |
 
-- En stad på 25–27 hushåll ligger under tröskeln mer än varannan månad, om var tionde är borta en månad.
-- För att ligga kvar elva månader av tolv behövs 6–8 hushåll för en by och 28–35 för en stad.
-- **Texten säger inte vad som händer under tröskeln.** Ingen utnämner en by, och en plats är det som står på den
-  (10.3). Om staden är en by igen när den har 24 hushåll, försvinner skyddszonen, tullen, chartret och
-  NPC-leveranserna? Och tomträtterna för det gemensamma blir färre när hushållen blir färre (10.3). Vad händer
-  med en mur eller en klinik som inte längre ryms?
+- A town of 25–27 households is below the threshold more than every other month, if one in ten is away for a
+  month.
+- To stay eleven months of twelve, a village needs 6–8 households and a town 28–35.
+- **The text does not say what happens below the threshold.** No one appoints a village, and a place is what
+  stands on it (10.3). If the town is a village again when it has 24 households, do the protection zone, the
+  customs, the charter and the NPC deliveries disappear? And the plot rights for the common property become fewer
+  when the households become fewer (10.3). What happens to a wall or a clinic that no longer fits?
 
-### Finns ett läge en liten stad inte kommer ur?
+### Is there a state a small town does not get out of?
 
-**Inget läge är för alltid.** Ingenting förstörs av frånvaro (3.4, 3.6, 10.3). En struktur som stannar packas
-ned och kan ställas upp igen (10.3). Medlemmarna kan alltid skjuta till egna pengar.
+**No state is permanent.** Nothing is destroyed by absence (3.4, 3.6, 10.3). A structure that stops is packed down
+and can be set up again (10.3). The members can always chip in their own money.
 
-**Men ett läge går inte att ta sig ur av egen inkomst.** Det är samma olikhet som megastaden hade (ekonomi och
-skala, fynd 4): en stad kommer tillbaka av egen kraft bara om inkomster som inte beror på kunderna täcker de
-fasta kostnaderna. Steg för steg, för en by på åtta med expedit i klinik och terminal:
+**But one state cannot be left on its own income.** It is the same inequality the megacity had (economy and scale,
+finding 4): a town recovers by its own strength only if income that does not depend on customers covers the fixed
+costs. Step by step, for a village of eight with a clerk in clinic and terminal:
 
-1. En blockad (10.4) eller en stilla sommarmånad stoppar inkomsten.
-2. Lönerna löper. Kassan tar slut.
-3. Expediterna och NPC-invånarna går (10.3).
-4. Kliniken och terminalen är stängda. Invånarna åker till megastaden (10.1).
-5. Någon slutar besöka sin bostad. Byn faller under fem hushåll (tabell C).
-6. Elnätet och det gemensamma står på platsens tomträtter, som nu är färre (10.3). Texten säger inte vad som
-   händer.
+1. A blockade (10.4) or a quiet summer month stops the income.
+2. The wages keep running. The treasury runs out.
+3. The clerks and the NPC inhabitants leave (10.3).
+4. The clinic and the terminal are closed. The inhabitants go to the megacity (10.1).
+5. Someone stops visiting their dwelling. The village falls below five households (table C).
+6. The power grid and the common property stand on the place's plot rights, which are now fewer (10.3). The text
+   does not say what happens.
 
-Ut kommer byn bara med pengar utifrån: medlemmarnas sparade celler, en kontraktspart eller ett stort gille. Det
-gör små städer beroende av en beskyddare, och det knyter an till del 1: ett stort gille som betalar en liten
-stads löner äger den i praktiken utan belägring.
+The village gets out only with money from outside: the members' saved cells, a contract partner or a large guild.
+That makes small towns dependent on a protector, and it ties in with part 1: a large guild that pays a small
+town's wages owns it in practice without a siege.
 
-Konceptet säger själv samma sak om början: "En stad utan omland har inget att leva av, och en gård utan stad har
-ingen som kommer" (10.3). Det gäller också en stad som krymper.
+The concept itself says the same of the beginning: "A town without hinterland has nothing to live on, and a farm
+without a town has no one who comes" (10.3). It also holds for a town that shrinks.
 
-## Vad texten lämnar osagt om tjänsterna
+## What the text leaves unsaid about the services
 
-1. **Vem som utför tjänsten när spelaren inte är inne.** 10.1 säger att en spelare driver varje tjänst. 10.3
-   säger att klinik och terminal är öppna dygnet runt med NPC-expedit. Kan en NPC operera in chip?
-2. **Vem som får betalningen.** Kliniken är gemensam och står på platsens tomträtter (10.3), och betalningen är
-   stadens inkomst (10.3). Men en spelare driver den (10.1). Vad får spelaren?
-3. **Vad en expedit kostar** (10.3, 8.5). 8.5 säger bara att NPC-arbetskraft är billig i en gles värld och en
-   bristvara i en trång.
-4. **Om staden förbrukar något av sig själv.** 10.4 säger nej. Löner till NPC-invånare (10.3) och chartrets skatt
-   (13) är löpande kostnader.
-5. **Vad som händer under tröskeln fem eller tjugofem**, och med det gemensamma när platsens tomträtter blir färre
-   (10.3).
-6. **Vilken zon en by ligger i.** Zonerna är stad, korridor, charterland och fri mark (3.3). Charterland är
-   skyddszonen kring spelarstäder. En by är ingen stad, så den ligger på fri mark, där det enligt 10.3 inte finns
-   något arrende. Men bystämman bestämmer arrende och tull (10.3, Styret), och tull är något bara staden ger
-   (10.3, tabellen).
-7. **Vem som tar arrende i charterland.** Tabellen över tomt säger Meridian (10.3, också 5). Listan över stadens
-   inkomster säger staden (10.3).
-8. **Om rekonstruktionen vid kliniken kostar något** (7.6). Den är den enda tjänst varje invånare säkert behöver.
-9. **Vem som kalibrerar chip.** 7.6 säger en verkstad. 10.1 säger kirurgen och klinikläkaren.
+1. **Who performs the service when the player is not online.** 10.1 says a player runs each service. 10.3 says
+   clinic and terminal are open around the clock with an NPC clerk. Can an NPC operate in a chip?
+2. **Who gets the payment.** The clinic is common and stands on the place's plot rights (10.3), and the payment is
+   the town's income (10.3). But a player runs it (10.1). What does the player get?
+3. **What a clerk costs** (10.3, 8.5). 8.5 says only that NPC labor is cheap in a sparse world and scarce in a
+   crowded one.
+4. **Whether the town consumes anything of itself.** 10.4 says no. Wages to NPC inhabitants (10.3) and the
+   charter's tax (13) are running costs.
+5. **What happens below the threshold of five or twenty-five**, and to the common property when the place's plot
+   rights become fewer (10.3).
+6. **Which zone a village lies in.** The zones are town, corridor, charter land and free land (3.3). Charter land
+   is the protection zone around player towns. A village is no town, so it lies on free land, where according to
+   10.3 there is no lease. But the village assembly decides lease and toll (10.3, Rule), and toll is something only
+   the town gives (10.3, the table).
+7. **Who takes lease in charter land.** The table on plots says Meridian (10.3, also 5). The list of the town's
+   income says the town (10.3).
+8. **Whether the reconstruction at the clinic costs anything** (7.6). It is the one service every inhabitant surely
+   needs.
+9. **Who calibrates chips.** 7.6 says a workshop. 10.1 says the Surgeon and the Clinic Doctor.
 
-## Förslag om tjänsterna
+## Proposals about the services
 
-| # | Fråga | Alternativ | Vad det kostar |
+| # | Question | Alternatives | What it costs |
 |---|---|---|---|
-| T1 | Vem utför tjänsten när spelaren är borta | **a)** NPC-expediten utför den dygnet runt, mot lön. | Bara stora städer och städer med genomfart har råd (tabell A2). Små byar har tjänster bara i namnet. |
-| | | **b)** Tjänsten är öppen bara när spelaren är inne. Expediten säljer bara varor. | En by med en läkare har öppet tre gånger av tio. Kunderna åker till megastaden. |
-| | | **c)** Kunden lägger en beställning, och spelaren utför den nästa gång hen är inne, som ett kontrakt. | Kunden väntar. Passar 3.6 och kontraktssystemet, men inte den som behöver ett chip nu. |
-| T2 | Expeditens lön | **a)** Lönen följer tätheten (8.5): några celler om dygnet i en gles värld, så att en by kan ha en. | NPC:n måste leva på mindre än den förbrukar. Det kräver en förklaring enligt källor och slut (3.5). |
-| | | **b)** En expedit sköter alla tjänster i ett hus eller på ett torg. | Färre NPC-jobb. Tjänsterna måste stå tillsammans. |
-| | | **c)** Lönen står kvar. Tjänster dygnet runt är något stora städer har. | Den lilla byn är en plats för boende och elnät, inte för tjänster. Det bör stå i 10.3. |
-| T3 | Trösklarna | **a)** Statusen faller först efter en hel årstid under tröskeln och kommer tillbaka direkt. | En stad som dör hänger kvar en årstid. |
-| | | **b)** Ett hushåll räknas om ägaren varit där de senaste tre månaderna. | Övergivna bostäder räknas längre, också för den med flera konton. |
-| | | **c)** Statusen faller aldrig av sig själv. Det som kräver tröskeln (nya gemensamma strukturer) kan bara inte byggas under den. | En död stad behåller mark och charter. Det kräver en annan väg ut, till exempel konkurs (8.3). |
-| T4 | Det gemensamma när tomträtterna blir färre | **a)** Det står kvar men stannar, som vid obetalt arrende (10.3). | Staden kan starta igen när hushållen kommer tillbaka. |
-| | | **b)** Det packas ned efter en frist och kan lösas ut (10.3). | Att komma tillbaka kostar avgiften och ett nytt bygge. |
-| | | **c)** Det gemensamma räknas inte mot tomträtter alls, bara mot kraftverkets ström. | Tomträtterna slutar begränsa hur mycket en by bygger gemensamt. |
-| T5 | Stadens fasta kostnader | **a)** Skriv i 10.4 att lönerna är den enda fasta kostnaden, och att en stad utan anställda inte förbrukar något. | Ärligt. Blockaden tömmer då städer med anställda. |
-| | | **b)** Löner betalas bara när tjänsten används, som ett arvode per kund. | Expediten blir billig i en liten by och dyr i en stor. NPC:n har en ojämn inkomst. |
-| | | **c)** Megastadens lösning: en grundinkomst som täcker de fasta kostnaderna, till exempel kraftverkets laddning av osigillerade celler (8.2). | Varje by med ett kraftverk har en egen penningkälla. Penningmängden måste räknas om. |
+| T1 | Who performs the service when the player is away | **a)** The NPC clerk performs it around the clock, for wages. | Only large towns and towns with through traffic can afford it (table A2). Small villages have services in name only. |
+| | | **b)** The service is open only when the player is online. The clerk only sells goods. | A village with one doctor is open three times in ten. Customers go to the megacity. |
+| | | **c)** The customer places an order, and the player carries it out the next time they are online, as a contract. | The customer waits. Fits 3.6 and the contract system, but not someone who needs a chip now. |
+| T2 | The clerk's wage | **a)** The wage follows the density (8.5): a few cells a day in a sparse world, so that a village can have one. | The NPC must live on less than it consumes. That needs an explanation under sources and sinks (3.5). |
+| | | **b)** One clerk runs all the services in one house or on one square. | Fewer NPC jobs. The services must stand together. |
+| | | **c)** The wage stays. Services around the clock are something large towns have. | The small village is a place for housing and a power grid, not for services. That should be said in 10.3. |
+| T3 | The thresholds | **a)** The status falls only after a whole season below the threshold and comes back at once. | A dying town hangs on for a season. |
+| | | **b)** A household counts if its owner has been there in the last three months. | Abandoned dwellings count longer, also for someone with several accounts. |
+| | | **c)** The status never falls by itself. What requires the threshold (new common structures) simply cannot be built below it. | A dead town keeps land and charter. That needs another way out, for example bankruptcy (8.3). |
+| T4 | The common property when the plot rights become fewer | **a)** It stays but stops, as with an unpaid lease (10.3). | The town can start again when the households come back. |
+| | | **b)** It is packed down after a grace period and can be redeemed (10.3). | Coming back costs the fee and a new build. |
+| | | **c)** The common property is not counted against plot rights at all, only against the power plant's power. | Plot rights stop limiting how much a village builds in common. |
+| T5 | The town's fixed costs | **a)** Write in 10.4 that wages are the only fixed cost, and that a town with no employees consumes nothing. | Honest. The blockade then drains towns with employees. |
+| | | **b)** Wages are paid only when the service is used, as a fee per customer. | The clerk becomes cheap in a small village and dear in a large one. The NPC has an uneven income. |
+| | | **c)** The megacity's solution: a basic income that covers the fixed costs, for example the power plant's charging of unsealed cells (8.2). | Every village with a power plant has its own source of money. The money supply must be recalculated. |
 
 ---
 
-## Antaganden
+## Assumptions
 
-Talen är satta för prövningen. Där det går visar tabellerna ett antagande vid halva och dubbla värdet.
-Slutsatserna gäller mittvärdena, och där ett ytterläge ändrar dem står det vid tabellen.
+The numbers are set for the paper test. Where possible, the tables show an assumption at half and double the value.
+The conclusions hold for the middle values, and where an extreme changes them, it is stated at the table.
 
-| Antagande | Värde | Varifrån |
+| Assumption | Value | Where from |
 |---|---|---|
-| Spelade timmar per hushåll och dygn | 1,5 | Ekonomimodellen |
-| Spenderande per spelad timme | 15,6 celler | 12 celler eldas, omsättning 1,3 (ekonomimodellen, penningmängden) |
-| Ström per tjänst | 10–15 celler om dygnet | Strukturmodellen |
-| Nätström | En tredjedel av kassetter | Konceptet 10.3 |
-| Expeditens lön | 20, 40, 80 celler om dygnet | 40 är vad en NPC-aktör förbrukar (ekonomimodellen) |
-| Andel av spenderandet till stadens tjänster | 5, 10, 20 % | Mitt |
-| Kvällsfönster för de flesta spelare | 5 timmar | Mitt |
-| Sannolikhet att ett hushåll är borta en hel månad | 5, 10, 20 % | Mitt |
-| Sannolikhet att en behörig loggar in ett visst dygn | 30, 50, 80 % | Mitt |
-| Gillets avgift | a · n^k, k = 1, 1,5, 2; en medlem i ett gille på fem betalar 1 % | Mitt |
-| Platser för högrena isotoper | 150 | Ekonomimodellen |
+| Hours played per household per day | 1.5 | The economy model |
+| Spending per hour played | 15.6 cells | 12 cells burned, turnover 1.3 (the economy model, the money supply) |
+| Power per service | 10–15 cells a day | The structure model |
+| Grid power | A third of cassettes | The concept 10.3 |
+| The clerk's wage | 20, 40, 80 cells a day | 40 is what an NPC actor consumes (the economy model) |
+| Share of spending that goes to the town's services | 5, 10, 20% | Mine |
+| Evening window for most players | 5 hours | Mine |
+| Probability that a household is away a whole month | 5, 10, 20% | Mine |
+| Probability that an authorized member logs in on a given day | 30, 50, 80% | Mine |
+| The guild's fee | a · n^k, k = 1, 1.5, 2; a member of a guild of five pays 1% | Mine |
+| Sites for high-purity isotopes | 150 | The economy model |
 
-## Begränsningar
+## Limitations
 
-- Modellen räknar inte priser per tjänst. Den räknar vad tjänsterna kostar mot vad invånarna kan lägga på dem.
-- Tull, besökare och arrende är inte räknade, eftersom de beror på läget. En stad på en led kan ha mycket.
-- Utfallet av en strid mellan tvåhundra och tjugofem är inte räknat. Det är antaget att de många vinner.
-- Hur ofta spelare dör och behöver kliniken är inte räknat. Ingen tidigare modell har ett tal för det.
-- Gårdar, NPC-handlare, cantinan och mäklaren är inte prövade.
+- The model does not count prices per service. It counts what the services cost against what the inhabitants can
+  put toward them.
+- Customs, visitors and lease are not counted, because they depend on the location. A town on a route can have a
+  lot.
+- The outcome of a fight between two hundred and twenty-five is not counted. It is assumed that the many win.
+- How often players die and need the clinic is not counted. No earlier model has a number for it.
+- Farms, NPC traders, the cantina and the Broker are not tested.
