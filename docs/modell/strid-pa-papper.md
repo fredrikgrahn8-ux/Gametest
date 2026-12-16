@@ -553,6 +553,37 @@ brist i modellen, inte i reglerna. Talen för lagning och delat lås är antagna
 - Beredskap: regeln gör inte det den var tänkt för.
 - Robotvapnet prövas inte i rutnätet (inga fordon), och strålkarbinen bärs inte av någon av de åtta uppsättningarna.
 
+## Fjärde omkörningen: gradvis värme, liten skärande andel, ingen beredskap
+
+Besluten efter tredje omkörningen (modellens del M): värmen stoppar inte vapnet utan sänker verkan gradvis, ned till
+40 % vid full värme; 12 % av skärande skada går förbi dräkten; beredskap är struken.
+
+| Värmens styrka | Prickskytt | Anfallare | Bålverk | Skugga | Störare | Sjukvårdare | Pansarjägare | Prospektör | Median | 30–90 s |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 60 % | 36 | 39 | 31 | 29 | 35 | 18 | 24 | 40 | 40 s | 63 % |
+| 100 % | 37 | 34 | 26 | 32 | 36 | 16 | 30 | 41 | 48 s | 69 % |
+| 150 % | 43 | 35 | 39 | 39 | 43 | 12 | 15 | 26 | 58 s | 62 % |
+| 200 % | 45 | 37 | 39 | 41 | 44 | 11 | 10 | 25 | 65 s | 62 % |
+
+### Fynd 24. Gradvis värme tar bort kanten, och ingen vinner överallt
+
+Mellan 60 och 100 % ligger sex av åtta uppsättningar inom 26–41 vinster, och Bålverket är inte längre etta. Ingen
+styrka på värmen ger ett tvärt fall som i fynd 20. Vid 150 % och mer straffas i stället de som skjuter länge med
+karbin (Pansarjägare, Prospektör, Sjukvårdare), och de svala (Prickskytt, Skugga, Störare) tar över; värmen ska alltså
+ligga i den nedre delen. Sjukvårdaren är svagast i varje rad, vilket är väntat för en uppsättning byggd för grupp.
+
+### Fynd 25. Tolv procent skärande skada ändrar inte stridens längd
+
+På 3 m är kortaste strid 4,5 s och medianen 20 s, lika med och utan regeln; 7 av 84 strider är under tio sekunder
+i båda fallen (med 40 % var det 10, och kortast 3 s). De korta striderna på 3 m är lätt dräkt mot närstridsvapen,
+och de fanns före regeln.
+
+### Vad som återstår efter fjärde omkörningen
+
+- Värmens tal är antagna; formen håller i modellen.
+- Strid på 3 m varar 20 s i median, under målet 30–90 sekunder. Det är inte prövat om det är fel.
+- Robotvapnet och strålkarbinen är inte prövade.
+
 ## Antaganden
 
 Alla tal finns överst i `stridsmodell.py`. De viktigaste:

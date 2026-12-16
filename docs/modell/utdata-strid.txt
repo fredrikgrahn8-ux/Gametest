@@ -231,4 +231,24 @@ Tre mot tre, 100 m, klart, alla tre och värme 60 %: blandad grupp (Bålverk fö
   utan samverkan : Pricksky B 12s, Anfallar B 37s, Bålverk S 65s, Skugga B 30s, Störare B 44s, Sjukvård B 67s, Pansarjä S 80s, Prospekt S 68s   (B = blandad vinner, S = tre av samma)
   med samverkan  : Pricksky B 12s, Anfallar B 37s, Bålverk B 112s, Skugga B 29s, Störare B 44s, Sjukvård B 135s, Pansarjä B 62s, Prospekt B 70s   (B = blandad vinner, S = tre av samma)
 
+
+######## M. FJÄRDE OMKÖRNINGEN: GRADVIS VÄRME, SKÄRANDE 12 %, INGEN BEREDSKAP ########
+värmens styrka       Pricksky Anfallar  Bålverk   Skugga  Störare Sjukvård Pansarjä Prospekt  median  30-90   trångt: Anf, Skugga, Bålv  kortast trångt
+60%                        36       39       31       29       35       18       24       40     40s    63%                  20, 10, 13             4 s
+100%                       37       34       26       32       36       16       30       41     48s    69%                  20, 10, 13             4 s
+150%                       43       35       39       39       43       12       15       26     58s    62%                  20, 10, 13             4 s
+200%                       45       37       39       41       44       11       10       25     65s    62%                  20, 10, 13             4 s
+300%                       44       33       41       42       44       10       14       24     68s    61%                  18, 11, 13             5 s
+
+Med värme 150 %, bäst per läge:
+   20 m, klart : Anfallare, Störare (6/7)
+   20 m, dimma : Anfallare, Störare (6/7)
+   20 m, storm : Anfallare, Skugga (6/7)
+  100 m, klart : Prickskytt, Störare (6/7)
+  100 m, dimma : Prickskytt (7/7)
+  100 m, storm : Skugga (7/7)
+  300 m, klart : Prickskytt (7/7)
+  300 m, dimma : Prickskytt (7/7)
+  300 m, storm : Prickskytt (7/7)
+
 klar

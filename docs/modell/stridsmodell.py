@@ -37,7 +37,9 @@ KORTA = {"pistol", "kpist", "hagel", "puls", "pilgevar"}
 #  skarande   klinga och kraftverktyg: 40 % av skadan går förbi dräkten
 #  samverkan  det en blandad grupp har enligt konceptet: Sjukvårdaren lagar 8 dräkt/s på den mest skadade,
 #             och den som har Märk delar 70 % av sitt lås med gruppen
+#  gradvis    värmen stoppar inte vapnet utan sänker verkan gradvis, ned till 40 % vid full värme (prövas i del M)
 VARMESKALA = 1.0
+FORBI = 0.4               # andel av skärande skada som går förbi dräkten
 VARME = dict(klinga=0, kraftverktyg=.03, pistol=.04, kpist=.10, hagel=.06, karbin=.06, precision=.03,
              kulspruta=.15, robot=.2, puls=.10, pilgevar=0, stralkarbin=.12)
 KYLNING = {"lätt": .08, "medel": .06, "tung": .045}
@@ -102,7 +104,9 @@ def dps_mot(a, b, d):
         else: tr = max(a.las, w.get("golv", 0.0))
         if "narzon" in REGLER and d <= 3 and not w.get("utanlas") and n != "pistol": tr = min(tr, 0.3)
         v = w["dps"] * rf(w, d) * tr * a.bonus
-        if "varme" in REGLER and a.het and VARME[n] > 0: v = 0.0
+        if "varme" in REGLER and VARME[n] > 0:
+            if "gradvis" in REGLER: v *= 1 - 0.6 * min(1.0, a.varme)
+            elif a.het: v = 0.0
         if "hantering" in REGLER and not w.get("rorlig") and a.stilla < HANTERING[n]: v = 0.0
         if "avstand" in REGLER:
             if n in KORTA and d > w["hi"]: v = 0.0
@@ -205,7 +209,7 @@ def strid(A, B, d, vader, tmax=240):
                     if "alfa" in VAPEN[vn] and f.alfa_kvar:
                         x += VAPEN[vn]["alfa"] * (0.5 if (not m.ror and m.oppen <= 0) else 1); f.alfa_kvar = False
                     if VAPEN[vn].get("sov"): m.sovd = 3.0
-                forbi = 0.4 if "skarande" in REGLER and vn in ("klinga", "kraftverktyg") else 0.0
+                forbi = FORBI if "skarande" in REGLER and vn in ("klinga", "kraftverktyg") else 0.0
                 skador.append((m, x, forbi))
             if "samverkan" in REGLER and any(f.namn.startswith("Sjukv") for f in S):
                 g = min(S, key=lambda q: q.drakt / q.drakt0); g.drakt = min(g.drakt0, g.drakt + 8 * DT)
@@ -513,6 +517,25 @@ def del_l():
             ut.append(f"{n[:8]} {'B' if w == 'A' else ('S' if w else '-')} {s:.0f}s")
         print(f"  {txt:15}: " + ", ".join(ut) + "   (B = blandad vinner, S = tre av samma)")
 
+def del_m():
+    global REGLER, VARMESKALA, FORBI
+    print("\n\n######## M. FJÄRDE OMKÖRNINGEN: GRADVIS VÄRME, SKÄRANDE 12 %, INGEN BEREDSKAP ########")
+    print(f"{'värmens styrka':20}" + "".join(f"{n[:8]:>9}" for n in STILAR) + f"{'median':>8}{'30-90':>7}{'trångt: Anf, Skugga, Bålv':>28}{'kortast trångt':>16}")
+    FORBI = 0.12
+    for sk in (.6, 1, 1.5, 2, 3):
+        REGLER = set(ALLA) | {"varme", "gradvis", "skarande"}; VARMESKALA = sk
+        r = rutnat(); v = r["vinst"]; q = rutnat(avst=(3,)); r3 = q["vinst"]
+        print(f"{sk:<20.0%}" + "".join(f"{v[n]:>9}" for n in STILAR) + f"{med(r['tider']):>7.0f}s{andel(r['tider']):>7.0%}"
+              f"{str(r3['Anfallare']) + ', ' + str(r3['Skugga']) + ', ' + str(r3['Bålverk']):>28}{q['tider'][0]:>14.0f} s")
+    VARMESKALA = 1.5
+    print("\nMed värme 150 %, bäst per läge:")
+    r = rutnat()
+    for d in (20, 100, 300):
+        for vd in VADER:
+            m = max(r["per"][(n, d, vd)] for n in STILAR)
+            print(f"  {d:>3} m, {vd:6}: " + ", ".join(n for n in STILAR if r["per"][(n, d, vd)] == m) + f" ({m}/7)")
+    FORBI, VARMESKALA = 0.4, 1.0
+
 if __name__ == "__main__":
-    del_a(); del_b(); del_c(); del_d(); del_e(); del_f(); del_g(); del_h(); del_k(); del_l()
+    del_a(); del_b(); del_c(); del_d(); del_e(); del_f(); del_g(); del_h(); del_k(); del_l(); del_m()
     print("\nklar")

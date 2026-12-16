@@ -234,15 +234,13 @@ oskyddat mål.
   vinner med marginal på långt håll.
 - **Närstrid är trång och tyst.** Den hör hemma där striden börjar på noll avstånd (tunnlar, ruiner, ombord
   på fordon) och före striden: en *Tyst nedläggning* slår ut ett mål som inte har upptäckt dig. Klingan gör
-  en egen sorts skada som går förbi en del av dräkten (avsnitt 7.3), och den som bär rätt skydd står emot.
-- **Beredskap.** Den som står stilla med vapnet höjt åt ett håll håller ett förberett lås där. Den som kommer
-  in i det fältet möts av en första salva direkt. Regeln gäller alla vapen och alla spelare, och den är
-  svaret på den som rusar in innan någon hunnit låsa.
+  en egen sorts skada, där en liten del går förbi dräkten (avsnitt 7.3), och den som bär rätt skydd står emot.
+  Lätt dräkt vinner nära genom att inte bli sedd och genom första slaget, inte genom att stå kvar.
 
 **Att skjuta syns.** Varje skott höjer den egna signaturen, och den som just har skjutit är lätt att låsa.
-**Varje skott och varje rusning värmer också dräkten.** Värmen är signatur, och en överhettad dräkt måste
-svalna innan vapnen går igen. Tunga vapen värmer mest och tung dräkt svalnar långsammast, så ihållande eld har
-ett pris i striden. Första salvan är därför värd mest, och den tillhör den som valde plats och väntade på fullt lås: **skott mot
+**Varje skott och varje rusning värmer också dräkten.** Värmen är signatur, och ju varmare dräkten är, desto sämre blir träffbilden. Inget vapen
+slutar gå: spelaren väljer själv när det är värt att skjuta vidare och när det är dags att svalna. Tunga vapen
+värmer mest och tung dräkt svalnar långsammast, så ihållande eld har ett pris i striden. Första salvan är därför värd mest, och den tillhör den som valde plats och väntade på fullt lås: **skott mot
 ett mål som inte har låst tillbaka gör extra skada.** Striden avgörs till stor del före första skottet.
 
 **Skadan.** En strid till fots varar i regel 30 till 90 sekunder. Dräkten tar skadan först, och den går
@@ -656,7 +654,7 @@ tre platser i händerna.
 
 **Fyra sorters skada** möter fyra sorters skydd: *kinetisk* (kulor, splitter, slag), *termisk* (strålvapen, eld,
 lava), *elektrisk* (pulsvapen, som slår hårdast mot maskiner, fordon och elektronik) och *skärande* (klinga och
-kraftverktyg). Skärande skada går förbi en del av dräktens plåt och möts av underställ och tätt slutna fogar.
+kraftverktyg). En liten del av skärande skada (omkring en tiondel) går förbi dräktens plåt, och den möts av underställ och tätt slutna fogar.
 Ingen dräkt är bäst mot alla fyra.
 
 **Tre viktklasser:**
@@ -1672,9 +1670,9 @@ att svara ja eller nej på.
 Alla sexton punkter är prövade en gång på papper. Ingen prövning är en mätning: modellerna bygger på antagna
 tal, och de skrivna prövningarna är resonemang. Ägaren har tagit ställning till det mesta som prövningarna pekade på, och de besluten är införda i texten
 ovan. De är inte prövade en gång till, utom dräktens dubbla mått och den enkla hjälmens varning: med dem varar
-striden 39 sekunder i median och bakhållet ger ett försprång i stället för en död. Motvikterna i striden är beslutade som regler för alla (värme, beredskap, skärande
-skada) och prövade en gång: värmen fungerar men är svår att ställa in, beredskap gynnar den som står stilla, och
-skärande skada gör striden på tre meter för kort. En blandad grupp slår tre lika när samverkan räknas med.
+striden 39 sekunder i median och bakhållet ger ett försprång i stället för en död. Motvikterna i striden är regler för alla och prövade: värme som gradvis sänker
+träffbilden, och skärande skada där en liten del går förbi dräkten. Med dem vinner ingen uppsättning överallt.
+En blandad grupp slår tre lika när samverkan räknas med.
 
 | # | Antagande | Utslag | Prövning |
 |---|---|---|---|
