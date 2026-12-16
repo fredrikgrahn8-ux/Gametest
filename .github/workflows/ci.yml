@@ -215,9 +215,11 @@ jobs:
         run: |
           set -euo pipefail
           GODOT=~/godot/Godot_v4.7.1-stable_mono_linux_x86_64/Godot_v4.7.1-stable_mono_linux.x86_64
-          dotnet build client/Gametest.Client.csproj -c Release
+          # Debug: the configuration Godot loads when it runs the project from its folder.
+          dotnet build client/Gametest.Client.csproj
           "$GODOT" --headless --path client --import
-          "$GODOT" --headless --path client -- --smoke --address=127.0.0.1
+          # The client gives up by itself after 15 s without a welcome; 60 s ends a client that hangs.
+          timeout 60 "$GODOT" --headless --path client -- --smoke --address=127.0.0.1
           cd out/cluster
           timeout 30 sh -c 'until docker compose logs cellserver | grep -q "client joined"; do sleep 1; done'
           running="$(docker compose ps --status running --services | sort | tr '\n' ' ')"
