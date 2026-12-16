@@ -5,18 +5,21 @@ namespace Gametest.Rules.Tests.Protocol;
 
 public class CodecTests
 {
-    public static TheoryData<IMessage> Messages => new()
-    {
+    private static readonly IMessage[] AllMessages =
+    [
         new PlayerState(7, new State(-250, 0, 17999)),
         new Welcome(3, 42, new State(350, 0, -250), "0123456789abcdef"),
         new WorldState(9, [new Other(1, new State(1, 2, 3)), new Other(2, new State(-4, -5, -6))]),
         new PlayerLeft(2),
-    };
+    ];
+
+    public static TheoryData<int> Messages => [.. Enumerable.Range(0, AllMessages.Length)];
 
     [Theory]
     [MemberData(nameof(Messages))]
-    public void EachMessageSurvivesARoundTrip(IMessage message)
+    public void EachMessageSurvivesARoundTrip(int index)
     {
+        var message = AllMessages[index];
         var decoded = Codec.Decode(Codec.Encode(message));
 
         Assert.IsType(message.GetType(), decoded);
