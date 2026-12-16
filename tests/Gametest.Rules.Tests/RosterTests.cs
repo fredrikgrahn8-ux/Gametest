@@ -1,0 +1,61 @@
+using Gametest.Rules.Protocol;
+
+namespace Gametest.Rules.Tests;
+
+public class RosterTests
+{
+    private static Other Someone(int id) => new(id, new State(0, 0, 0));
+
+    [Fact]
+    public void AnAcceptedWorldStateListsTheOthersToShow()
+    {
+        var roster = new Roster(ownId: 1);
+        var change = roster.Apply(new WorldState(5, [Someone(1), Someone(2), Someone(3)]));
+        Assert.Equal([2, 3], change.Show.Select(o => o.PlayerId));
+        Assert.Empty(change.Remove);
+    }
+
+    [Fact]
+    public void AWorldStateThatIsNotNewerIsDropped()
+    {
+        var roster = new Roster(ownId: 1);
+        roster.Apply(new WorldState(5, [Someone(2)]));
+        var same = roster.Apply(new WorldState(5, [Someone(2), Someone(3)]));
+        var older = roster.Apply(new WorldState(4, []));
+        Assert.Empty(same.Show);
+        Assert.Empty(same.Remove);
+        Assert.Empty(older.Show);
+        Assert.Empty(older.Remove);
+    }
+
+    [Fact]
+    public void ALatePlayerStateAfterPlayerLeftDoesNotBringThePlayerBack()
+    {
+        var roster = new Roster(ownId: 1);
+        roster.Apply(new WorldState(5, [Someone(2)]));
+        Assert.True(roster.Leave(2));
+        var change = roster.Apply(new WorldState(6, [Someone(2)]));
+        Assert.Empty(change.Show);
+        Assert.Empty(change.Remove);
+    }
+
+    [Fact]
+    public void LeavingTwiceOrBeforeBeingSeenIsHandled()
+    {
+        var roster = new Roster(ownId: 1);
+        Assert.False(roster.Leave(9));
+        roster.Apply(new WorldState(1, [Someone(2)]));
+        Assert.True(roster.Leave(2));
+        Assert.False(roster.Leave(2));
+    }
+
+    [Fact]
+    public void APlayerMissingFromANewerWorldStateIsRemoved()
+    {
+        var roster = new Roster(ownId: 1);
+        roster.Apply(new WorldState(1, [Someone(2), Someone(3)]));
+        var change = roster.Apply(new WorldState(2, [Someone(3)]));
+        Assert.Equal([3], change.Show.Select(o => o.PlayerId));
+        Assert.Equal([2], change.Remove);
+    }
+}

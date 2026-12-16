@@ -40,6 +40,7 @@ public partial class Match : Node3D
     private float z;
     private double headingDegrees;
     private uint turn;
+    private Roster? roster;
     private double sinceSend;
     private ulong startedAtMs;
     private ulong welcomedAtMs;
@@ -342,15 +343,16 @@ public partial class Match : Node3D
             case Welcome w when welcome is null:
                 OnWelcome(w);
                 break;
-            case WorldState world when welcome is not null:
+            case WorldState world when roster is not null:
                 var now = (long)Time.GetTicksMsec();
-                foreach (var other in world.Others)
+                var change = roster.Apply(world);
+                foreach (var id in change.Remove)
                 {
-                    if (other.PlayerId == welcome.PlayerId)
-                    {
-                        continue;
-                    }
+                    RemoveOther(id);
+                }
 
+                foreach (var other in change.Show)
+                {
                     if (!others.TryGetValue(other.PlayerId, out var entry))
                     {
                         var node = playerScene.Instantiate<Player>();
@@ -364,15 +366,25 @@ public partial class Match : Node3D
                 }
 
                 break;
-            case PlayerLeft left when others.Remove(left.PlayerId, out var gone):
-                gone.Node.QueueFree();
+            case PlayerLeft left when roster is not null:
+                roster.Leave(left.PlayerId);
+                RemoveOther(left.PlayerId);
                 break;
+        }
+    }
+
+    private void RemoveOther(int playerId)
+    {
+        if (others.Remove(playerId, out var gone))
+        {
+            gone.Node.QueueFree();
         }
     }
 
     private void OnWelcome(Welcome w)
     {
         welcome = w;
+        roster = new Roster(w.PlayerId);
         welcomedAtMs = Time.GetTicksMsec();
         turn = w.Turn;
         x = w.Place.XCm / 100f;
