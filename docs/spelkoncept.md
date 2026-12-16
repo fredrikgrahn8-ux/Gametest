@@ -241,6 +241,11 @@ och ro.
   passagerare som loggar ut tar bara med sin kropp.
 - **Inloggning.** Spelaren kommer tillbaka på samma plats, syns direkt med full signatur (3.1) och kan inte
   skjuta eller arbeta de första trettio sekunderna.
+- **Klockorna går.** Kyld last blir dålig och ett kontrakts frist löper medan spelaren är utloggad.
+- **Skydd hänger aldrig på om ägaren är inne.** Det som är skyddat är skyddat lika för en inloggad ägare som
+  för en utloggad.
+- **När felet är serverns fryser världen.** Faller gateway stannar cellservrarna simuleringen tills den är
+  tillbaka (16.9).
 
 ### 3.5 Källor och slut
 
@@ -362,12 +367,27 @@ lång tid det tar och vad det kommer att höras.
 - **Störningar.** Under ett steg kan något hända: trycket stiger, ett larm vaknar, patienten blöder, en vajer
   börjar glida. Spelaren svarar med en av sina åtta förmågor eller tar följden. Störningarna hör till saken
   själv och till det valda sättet, inte till en tärning. Ett bättre chip visar fler av dem i förväg.
-- **Varje steg är en hållpunkt.** Den som avbryts av eld eller måste gå därifrån behåller de steg som är
-  klara. Det avbrutna steget görs om.
+- **Håll för att arbeta, släpp för att se dig om.** Arbetet går medan spelaren håller arbetsknappen. Den som
+  släpper kan titta upp, lyssna eller dra vapen, och steget står kvar där det var.
+- **Varje steg är en hållpunkt, och framsteget ligger i saken.** Klara steg hör till saken. Vem som helst kan
+  fortsätta där arbetet slutade, också den som drev bort arbetarna. Ett steg som lämnas halvgjort görs om.
+- **Gör allt säkert.** När ingen kan höra och ingen klocka går kan spelaren välja *gör allt säkert*. Arbetet
+  går då av sig självt tills något stör.
+- **Sorten ger stegen, saken ger störningarna.** Varje sorts sak har sina steg. Den enskilda sakens egna tal
+  ur receptet (17.1), som slitage, material och ålder, avgör vilka störningar som kommer. Chippet visar att en
+  störning kommer, inte vilken.
+- **Verktygen svarar på störningarna.** Verktyget i handen ger två namngivna förmågor (3.2), och spelaren
+  byter verktyg ur ryggsäcken på några sekunder. Vad som packas är ett val före jobbet. Tabellen över
+  verktygens förmågor är inte skriven.
+- **Stora saker lagas i steg, små på femton sekunder.** Fordon, skördare och strukturer lagas som fältarbete.
+  Dräkt och handverktyg nödlagas enligt 7.6.
+- **Mätningens svar ritas på kartan.** När sonderna står ritar chippet fyndigheten på kartan, skarpare ju
+  bättre de står. Skickligheten ligger i var sonderna sätts.
 - **Kunskap kortar jobbet.** Rätt koder ur en stulen datakärna, en medhjälpare inne i systemet eller en
   ritning över vraket tar bort steg.
 - **Flera händer.** Ett jobb har steg som olika personer kan göra samtidigt, och några som kräver två: lyfta,
-  eller hålla och skära. Den som inte arbetar håller vakt eller sköter sensorn. Fler händer kortar tiden under
+  eller hålla och skära. En ensam spelare kan låta fordonets kran eller en drönare ta den andra platsen,
+  långsammare än en människa. Den som inte arbetar håller vakt eller sköter sensorn. Fler händer kortar tiden under
   exponering, men inte till noll.
 
 **Ett exempel: en silo i en övergiven skördare, två personer.**
@@ -376,7 +396,7 @@ lång tid det tar och vad det kommer att höras.
    elva minuter. Helt fort tar det två och hörs tre kilometer.
 2. *Höljet.* Mekanikern väljer *tyst* med skärbrännaren, tre minuter. Kamraten sköter sensorn.
 3. *Låset.* Infiltratören tar över, och mekanikern förbereder lyftet samtidigt. En störning: låset börjar
-   räkna ned mot ett larm. Infiltratören svarar med *Frys räknaren*. Utan den förmågan hade larmet gått.
+   räkna ned mot ett larm. Infiltratören svarar med *Frys räknaren*, en av forceringsverktygets två förmågor. Utan den hade larmet gått.
 4. *Sensorn.* En crawler syns på åsen, fyra minuter bort. De byter till *fort* för de två sista stegen.
 5. *Kärlet.* Fort: kärlet skärs loss på tjugo sekunder, och en tiondel av malmen går förlorad. Priset stod
    på skärmen innan valet.
@@ -481,6 +501,11 @@ grannar i nätet av städer, inte världens storlek.
 - **En värld kan också krympa.** En navstad vars handel sinar förlorar sin station och blir en by igen. Dess
   tillgångar går till den som köper dem (avsnitt 8.3).
 
+**Ett nytt reaktorsteg byggs efter det som eldas och det som sparas.** Megastaden räknar både de celler som
+förbrukas som bränsle och de som laddas för att spelarna sparar. Det som laddas för att fylla Meridians lager
+efter en kris (8.2) räknas inte. Utan regeln faller prisnivån till 0,78 när 5 000 spelare sparar en tredjedel
+av inkomsten; med den till 0,98 ([Penningmängd](modell/penningmangd.md)).
+
 **Megastaden bygger ett steg i taget, och spelare kan skynda på.** Växer befolkningen fortare än megastaden
 hinner bygga blir energin dyr, och den som har ett kraftverk tjänar på det tills megastaden är ikapp. Bristen
 får finnas. Spelare och fraktioner kan korta den genom att leverera material och arbete till bygget, mot
@@ -503,7 +528,7 @@ som arbetar utan tillsyn, efter Star Wars Galaxies modell.
 - En full silo stannar också skördaren. Ingenting rinner över och ingenting går förlorat.
 
 **Skydd.** Fristående skördare i vildmarken kan plundras eller saboteras om de lämnas obevakade. Reaktorkärnan
-är skyddad medan ägaren är offline, men pirater kan hacka och tömma malmsilon och tillfälligt stänga av
+är alltid skyddad, men pirater kan hacka och tömma malmsilon och tillfälligt stänga av
 driften. Det belönar räder och regelbunden tömning utan att utplåna investeringen över natten. Skördare inom en
 spelarstads skyddszon täcks av stadens tvåfasskydd.
 
@@ -1003,8 +1028,8 @@ Pengar finns därmed i två former:
 **En kontokredit är en cell i valvet.** Varje kredit motsvaras av en sigillerad cell som ligger kvar hos banken.
 Banken lånar inte ut insatta celler, så ett uttag går alltid.
 
-**Meridian laddar för att hålla prisnivån stilla.** Faller priserna laddar Meridian mer, stiger de laddar
-Meridian mindre. Meridian håller också ett lager laddade celler som räcker omkring tio dygns förbrukning och
+**Meridian laddar för att hålla prisnivån stilla.** Faller priserna laddar Meridian mer. Stiger de laddar
+Meridian mindre och köper celler till lagret. Meridian håller också ett lager laddade celler som räcker omkring tio dygns förbrukning och
 släpper det när världen eldar mer än reaktorerna kan ladda, som under en belägring eller en blockad. Lagret
 är en plats i världen och kan blockeras och anfallas. Utan regeln och lagret faller priserna 29–42 % på två
 veckor i en sådan kris ([Penningmängd](modell/penningmangd.md)).
@@ -1239,11 +1264,13 @@ Spelare kan köpa eller leasa fysiska lokaler: en vapensmedja i industridistrikt
 hamnen eller en cantina längs en livlig gata. I megastaden byggs inget nytt: lokalerna är färdiga, räknas mot
 samma tomträtter som strukturer i vildmarken (avsnitt 10.3) och har alltid ström ur stadens nät. Stora fabriker
 får bara plats i industridistriktet, till högt pris, eller ute i en spelarstad. Lokalen har fysiska montrar och
-NPC-expediter så att den är öppen dygnet runt, betalar skatt till stadsdelen och drar nytta av förbipasserande
+en NPC-expedit som säljer varor dygnet runt, betalar skatt till stadsdelen och drar nytta av förbipasserande
 spelar- och NPC-trafik.
 
 **Tjänster med kunder.** Staden har yrken som inte är expedition, strid eller tillverkning, och vart och ett
-är en lokal som en spelare driver:
+är en lokal som en spelare driver. Är spelaren borta lägger kunden en beställning, och spelaren utför den som
+ett kontrakt nästa gång hen är inne. Expediten säljer varor men utför inga tjänster. En expedit kan sköta alla
+diskar i ett hus eller på ett torg, och de som har disk där delar på lönen.
 
 - *Kirurgen* opererar in och kalibrerar chip.
 - *Klinikläkaren* kortar neural chock och lagar chipslitage (avsnitt 7.6).
@@ -1297,7 +1324,7 @@ utposter. I en by eller stad bestämmer stämman eller rådet var.
 | **Bo** | Bostad, depå | Förråd, utrustningsskåp, garage, laddstation. En bostad räknas som ett hushåll så länge ägaren har varit i den under den senaste månaden. |
 | **Utvinna** | Skördare, odling, djurhållning, vattenverk | Ger material utan tillsyn så länge kraft och utrymme räcker. |
 | **Tillverka** | Verkstad, fabrik, laboratorium | Verkstaden är för hand: prototyper, reparation, forskning. Fabriken kör serier. Laboratoriet gör kemi, medicin och chip (avsnitt 7.7). |
-| **Sälja och tjäna** | Butik, cantina, klinik, neural terminal, landningsplatta | Öppna dygnet runt med NPC-expedit, som lokalerna i megastaden. |
+| **Sälja och tjäna** | Butik, cantina, klinik, neural terminal, landningsplatta | Varor säljs dygnet runt av en NPC-expedit. Tjänster utförs av spelaren, på plats eller på beställning (10.1). |
 | **Bära** | Kraftverk, elnät, lager, silo, väg, relämast | Det de andra strukturerna behöver. |
 | **Skydda** | Mur, port, torn, sensormast | Hör till by och stad. |
 
@@ -1326,6 +1353,10 @@ Ingen utnämner en by. En plats är det som faktiskt står på den.
 | **Gård eller depå** | En spelares tomter intill varandra | Kassetter, egen risk |
 | **By** | Minst fem hushåll, ett gemensamt elnät med kraftverk och en bystämma | Elnät i stället för kassetter, neural terminal, klinik, torg med butiker, NPC-inflyttning, en punkt på kartan |
 | **Stad** | Minst tjugofem hushåll, mur och kontrollkärna, och ett charter (Meridian) eller frihetsbrev (en fraktion) | Skyddszon med tvåfasskydd (avsnitt 10.4), tull, marknad, landningsfält, skyddade skördarzoner, NPC-leveranser till porten |
+
+**Trösklarna är tröga.** En by eller stad förlorar sin status först när den legat under sin tröskel en hel
+årstid, och får den tillbaka direkt när den är över. Räcker tomträtterna inte längre för det gemensamma står
+det kvar men stannar, som vid obetalt arrende, och startar igen när hushållen är tillbaka.
 
 Tre saker binder ihop stegen:
 
@@ -1377,9 +1408,10 @@ Kontrollen över spelarstäder, gruvkolonier och omstridda kontrollnoder erövra
 nattliga offline-raids.
 
 - **Fas 1: fysisk blockad & infrastrukturangrepp (när som helst).** Angripare kan sabotera yttre infrastruktur
-  (oskärmade skördare, kraftledningar, relämaster) och kapa inkommande konvojer. Staden förbrukar inget av
-  sig själv, så blockaden tömmer den inte. Den stoppar påfyllning och inkomst: staden tjänar inget och går in
-  i fönstret med det den hade.
+  (oskärmade skördare, kraftledningar, relämaster) och kapa inkommande konvojer. Stadens enda fasta kostnad är
+  löner. En stad utan anställda förbrukar inget, och blockaden tömmer den inte. En stad med anställda töms i
+  den takt lönerna löper. Blockaden stoppar påfyllning och inkomst: staden tjänar inget och går in i fönstret
+  med det den har kvar.
 - **Fas 2: schemalagt angreppsfönster (prime time).** Kontrollkärnan och huvudportarna skyddas av ett
   termiskt-magnetiskt säkerhetslås med en regelbunden kyl- och omkalibreringscykel under ett 3-timmarsfönster
   valt av stadens ägare. Resultatet av blockaden i fas 1 avgör hur mycket ström, ammunition och sensorstöd
@@ -1391,7 +1423,7 @@ den neurala chocken (avsnitt 7.6) tre minuter i stället för tio, för båda si
 
 **Angriparen satsar också något.** En belägring förklaras hos den som utfärdat stadens charter eller
 frihetsbrev, minst tre dygn före fönstret, mot en pant i celler som förverkas om angriparen uteblir eller
-förlorar. Panten är en andel av stadens inkomst under en årscykel. Vinner försvararen får staden panten, och
+förlorar. Panten är en andel av inkomsten under en årscykel, räknad på den som är störst av staden och angriparen. Vinner försvararen får staden panten, och
 ingen kan förklara en ny belägring på två veckor. En blockad utan
 förklaring är vanligt rån med vanliga följder.
 
@@ -1411,26 +1443,31 @@ en part på samma sätt som en person: det har egen kassa, tecknar kontrakt, hå
 äger det gemensamma i sin stad och har ett eget rykte. Att registrera ett gille hos en fraktion är inte att gå
 med i den. Allt ett gille gör går genom samma kontrakt som resten av spelet.
 
-- **Storlek.** Minst tre medlemmar och inget tak. Registreringsavgiften betalas löpande och växer per medlem,
-  brantare ju större gillet är. Små gillen är billiga, och stora går att bygga men kostar.
+- **Storlek.** Minst tre medlemmar och inget tak. Registreringsavgiften betalas löpande och är lika per
+  medlem. Avgiften bromsar inte storleken; det gör taket för vad ett gille håller.
+- **Ett charter per gille.** Ett gille håller högst en stad med charter eller frihetsbrev. Flera gillen kan
+  hålla var sin stad och binda sig med kontrakt, men varje stad har då egen kassa, egen bok och egen ledning.
 - **Ett gille åt gången, fria kontrakt.** En karaktär är medlem i ett gille men kan ta kontrakt åt vem som helst.
 - **Befogenheter, inga grader.** Gillet delar ut namngivna befogenheter: kassan, teckna kontrakt, bygga, anta
   och utesluta medlemmar, förklara belägring eller fejd, sätta angreppsfönstret. Gillet väljer själv om det
-  styrs av en ledare, ett råd eller omröstning.
+  styrs av en ledare, ett råd eller omröstning. En befogenhet som ingen har använt på en årstid går till
+  medlemmarnas omröstning.
 - **Gillets bok.** Varje uttag, kontrakt och beslut står i boken med namn och tid, och alla medlemmar kan läsa
   den.
 - **Den som lämnar behåller sitt.** Medlemmens egna strukturer, lokaler och lager är hens, i gillet och efter
   det. Det gemensamma stannar hos gillet.
 
 **Svek går, men syns och dröjer.** Den som har befogenheten kan ta ur kassan. Stora uttag dröjer ett dygn och
-kan stoppas av en annan behörig. Den som har tömt en kassa bär det i sitt rykte för alltid, och gillets bok
+kan stoppas av en annan behörig. Stort räknas som summan under ett rullande dygn, och att utesluta en behörig
+dröjer lika länge. Den som har tömt en kassa bär det i sitt rykte för alltid, och gillets bok
 visar det för var och en som frågar.
 
 **Mellan gillen gäller kontrakt med pant.** Det finns ingen särskild alliansmekanik. Två gillen tecknar ett
 kontrakt med villkor och pant: gemensamt försvar, fri passage, delad tull. Den som bryter förlorar panten och
 rykte.
 
-**Fejd.** Ett gille kan förklara fejd mot ett annat hos den fraktion som registrerat det, mot en pant. Under
+**Fejd.** Ett gille kan förklara fejd mot ett annat hos den fraktion som registrerat det, mot en pant. Panten
+växer med målets storlek och förverkas om det förklarande gillet upplöses under fejden. Under
 fejden ingriper inga patruller mellan de två i korridor och charterland, och striden kostar inget rykte. I stad
 gäller friden ändå. En fejd har en längd och ett slut, och förlustregeln (avsnitt 3.4) gäller som alltid: det
 som bärs och fraktas kan tas, det som är byggt tas bara genom belägring (avsnitt 10.4).
@@ -1438,7 +1475,8 @@ som bärs och fraktas kan tas, det som är byggt tas bara genom belägring (avsn
 **Rykte.** Gillet har ett eget rykte hos fraktionerna, byggt av de avtal det har hållit och brutit. Det en
 medlem gör under gillets märke räknas på både hen och gillet. Det hen gör utan märket räknas bara på hen själv.
 Märket är en del av signaturens identitet (avsnitt 3.1) och går att dölja, med de följder det har att bli
-avslöjad.
+avslöjad. Det gäller från första dagen för en ny medlem, och alla medlemmar läser hela boken: ett stort gille
+har inga hemligheter.
 
 ## 11. De fyra maktfaktorerna
 
@@ -2016,8 +2054,11 @@ pekade på, och de besluten är införda i texten ovan. De är inte prövade en 
 och den enkla hjälmens varning: med dem varar striden 39 sekunder i median och bakhållet ger ett försprång i
 stället för en död. Motvikterna i striden är regler för alla och prövade: värme som gradvis sänker träffbilden,
 och skärande skada där en liten del går förbi dräkten. Med dem vinner ingen uppsättning överallt. En blandad
-grupp slår tre lika när samverkan räknas med. Gillet (avsnitt 10.6), fältarbetet (avsnitt 3.8), utloggningen
-(avsnitt 3.4) och stadens tjänster (avsnitt 10.1) är inte prövade. Strukturerna (avsnitt 10.3) och hantverket
+grupp slår tre lika när samverkan räknas med. Gillet (avsnitt 10.6) och stadens tjänster
+(avsnitt 10.1) är prövade en gång ([Gille och tjänster](modell/gille-och-tjanster.md)), liksom fältarbetet
+(avsnitt 3.8, [Fältarbetet](provning/faltarbetet.md)) och utloggningen (avsnitt 3.4,
+[Utloggningen](provning/utloggningen.md)). Alla fyra fick utslaget Delvis, och ägarens beslut efter dem är
+införda och inte prövade en gång till. Strukturerna (avsnitt 10.3) och hantverket
 (avsnitt 7.7) är prövade en gång ([Strukturer och hantverk](modell/strukturer-och-hantverk.md)). Tomträtterna
 räcker. Sju beslut efter prövningen är införda och inte prövade en gång till.
 
@@ -2039,7 +2080,7 @@ räcker. Sju beslut efter prövningen är införda och inte prövade en gång ti
 | 14 | Procedurella städer hänger ihop | Delvis | [Städer](provning/stader.md) |
 | 15 | Sensorlåset bär striden | Delvis | [Striden på papper](modell/strid-pa-papper.md) |
 | 16 | Utrustningen ger val, inte en stege | I huvudsak ja, efter beslut | [Striden på papper](modell/strid-pa-papper.md) |
-| 17 | Pengar som är bränsle håller prisnivån | Delvis: håller ett vanligt år, faller 29–42 % på två veckor när världen eldar mer än den kan ladda. Tre beslut införda i 8.2: laddregel, lager och full täckning. En dubbel skörd sänker ändå priserna, och sparande vid 5 000 spelare är inte löst | [Penningmängd](modell/penningmangd.md) |
+| 17 | Pengar som är bränsle håller prisnivån | Delvis: håller ett vanligt år, faller 29–42 % på två veckor när världen eldar mer än den kan ladda. Tre beslut införda i 8.2: laddregel, lager och full täckning. En dubbel skörd sänker ändå priserna, och det är avsett. Sparande: reaktorsteg räknar det som sparas (4.5), och reaktorer kan då stå stilla när sparandet upphör | [Penningmängd](modell/penningmangd.md) |
 
 Frågorna och hur de prövades:
 
@@ -2317,8 +2358,10 @@ tråd för sin takt.
   rutans (16.3).
 - **Orleans står vid sidan, när det tas in.** Cellservrar och gateway är klienter till Orleans, inte medlemmar i
   dess kluster, så tjänsternas felvakt kan aldrig rösta ut en hårt lastad cellserver.
+- **Faller gateway fryser världen.** En cellserver som tappar gateway stannar sin simulering och fortsätter
+  när gateway är tillbaka. Ingen spelare förlorar något på ett fel som är serverns (3.4).
 - **Uppdatering.** Cellservrarna byts i ett kort, annonserat stopp per planet, och spelarna loggas ut enligt
-  3.4. Gateway och tjänsterna byts ett program i taget utan stopp.
+  3.4. Minuterna före stoppet kan ingen ny strid börja. Gateway och tjänsterna byts ett program i taget utan stopp.
 - **Reserven,** om mätningarna visar att uppsättningen inte håller: Orleans också för rutornas placering.
 
 **Tre förlopp.**
