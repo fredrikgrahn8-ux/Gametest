@@ -98,11 +98,15 @@ där, och håller vägen öppen.
 - **En fråga, ett svar.** All annan kod ställer en enda fråga till indelningen: *vem äger den här punkten?*
   Gateway, tjänster och cellservrar vet ingenting om hur svaret räknas ut. Det som räknar ut svaret kan bytas
   utan att något annat ändras.
-- **Nu: ett fast rutnät.** Planeten delas i rutor av fast storlek. Världsservern tilldelar varje ruta en
-  cellserver efter last (spelare, förkroppsligade NPC:er, strider). En cellserver äger en sammanhängande grupp
-  rutor. Tätt befolkade områden får få rutor per server och tom vildmark många.
-- **Rutor byter server.** En server över sitt tak lämnar rutor i kanten till en granne eller till en ny server.
-  Två grannar med låg last slås ihop. En megastad kan ha tjugo servrar och en hel kontinent vildmark en.
+- **Nu: ett rutnät som kan delas.** Planeten delas i stora rutor (riktvärde 2 km). En ruta över sitt tak delas i
+  fyra, och de i fyra igen, ned till ett minsta mått (riktvärde 250 m, större än vapnens räckvidd). Fyra rutor
+  med låg last blir en igen. Det är få gränser där det är tomt och fler där det behövs.
+- **Rutor tilldelas servrar.** Världsservern tilldelar varje ruta en cellserver efter last (spelare,
+  förkroppsligade NPC:er, strider). En cellserver äger en sammanhängande grupp rutor. En server över sitt tak
+  lämnar rutor i kanten till en granne eller till en ny server. En megastad kan ha tjugo servrar och en hel
+  kontinent vildmark en.
+- **Den minsta rutan kan bli full.** Då sänks takten i den i stället för att den faller, och spelarna i den ser
+  att tiden går långsammare (förebild: EVE). Det är nödbromsen, inte det vanliga.
 - **Målet: Voronoi.** Varje cellserver får en punkt som flyttar sig mot tyngdpunkten i sin last, med en vikt som
   krymper eller vidgar cellen. Det ger gränser som följer folkmassan i stället för rutnätet. Det byggs när
   rutnätet är mätt och visar var det inte räcker, och bara bakom samma fråga.
@@ -115,15 +119,17 @@ där, och håller vägen öppen.
   ser och kan markera ett mål i grannens cell.
 - **Händelser, inte fysik.** En förmåga mot ett mål i en annan cell skickas som en händelse till den cellserver
   som äger målet, och den avgör utfallet. Det fungerar därför att striden är målbaserad.
-- **Sällskap hålls ihop.** En besättning i ett fordon, en grupp i strid och ett jobb med flera händer räknas som
-  en enhet och tillhör samma cell. Gränsen dras om kring dem i stället för genom dem.
+- **Sällskap hålls ihop genom ett ankare.** Rutnätet avgör var en ensam entitet hör hemma. Ett sällskap (en
+  besättning, en grupp i strid, ett jobb med flera händer) har ett ankare: fordonet, gruppens ledare eller
+  jobbet. Alla i sällskapet ägs av den cellserver som äger ankarets ruta, också den som står en bit in i
+  grannens. Grannen ser dem som skuggor. Sällskapet byter server som en enhet, när ankaret gör det. Den som går
+  längre från ankaret än ett bestämt avstånd (riktvärde 150 m) räknas som ensam igen.
 - **Överlämning.** När en entitet byter cell skickar den gamla ägaren hela tillståndet till den nya, och gateway
   kopplar om klienten. Klienten märker ingenting.
 
-**Stora strider.** En belägring med flera hundra spelare på en liten yta delas i flera celler mitt i striden.
+**Stora strider.** En belägring med flera hundra spelare på en liten yta delas i mindre rutor mitt i striden.
 Belägringens tre till fem noder (avsnitt 10.4) sprider spelarna, och reglerna mot klungan (avsnitt 3.7) gör
-detsamma. Indelningen behöver alltså inte klara en enda punkt med alla. Ingen indelning löser en enda punkt med alla; om
-det ändå händer sänks takten i den cellen i stället för att den faller (EVE:s tidsutdräkt är förebilden).
+detsamma. Indelningen behöver alltså inte klara en enda punkt med alla, och om det ändå händer finns nödbromsen ovan.
 
 | Riktvärde | Tal |
 |---|---|
@@ -131,6 +137,8 @@ det ändå händer sänks takten i den cellen i stället för att den faller (EV
 | Simuleringstakt i en cell | 10 gånger i sekunden, 20 för fordon i fart |
 | Samtidiga spelare per planet | 500–5 000 |
 | Cellservrar per planet | 5–40 |
+| Rutans sida | 2 km som störst, 250 m som minst |
+| NPC:er med kropp per cellserver | högst 300, och högst två per spelare i närheten |
 
 ### 1.4 Vad klienten får veta: signaturen som filter
 
@@ -145,15 +153,22 @@ klientens sensorer. Det gör tre saker på en gång.
 Fjärran, starka signaturer (en fabrik, en konvoj, en strid) skickas som en grov markering i låg takt, och
 detaljerna kommer när avståndet krymper.
 
-Urvalet görs i två steg: ett rutnät över cellen ger kandidaterna i närheten (ett känt mönster, ett hundratal
-rader), och signaturregeln ur regelbiblioteket avgör vilka av dem klienten faktiskt får. Det andra steget byggs.
+**Hur det räknas.** Vem som uppfattar vem räknas en till två gånger i sekunden, inte varje varv. Ett rutnät över
+cellen ger kandidaterna i närheten, signaturregeln ur regelbiblioteket avgör räckvidden, och sikten prövas mot en
+grov höjdkarta. Det som en gång uppfattats stannar kvar ett par sekunder, så att inget blinkar vid en åskam.
+Rörelse och strid för det klienten redan ser går i full takt. Det första steget är ett känt mönster; signaturen
+och sikten byggs.
 
 ### 1.5 Servern har sista ordet
 
 - Klienten skickar avsikter: gå hit, markera den, använd förmågan, välj *fort* i det här steget.
-- Rörelse till fots förutsägs på klienten och rättas av servern. Fordon följer en enkel rörelsemodell som
-  klient och server delar.
-- Servern kör ingen fysikmotor. Den räknar rörelse mot markens höjd och mot enkla volymer för strukturer.
+- **Klienten rör, servern kontrollerar.** Klienten flyttar sin karaktär och sitt fordon med Godots fysik. Servern
+  kör ingen fysikmotor. Den kontrollerar varje steg mot regler: högsta fart för fordonet och lasten, markens
+  lutning, strukturers volymer, räckvidd. Det som bryter reglerna rättas tillbaka, och upprepade brott loggas.
+- **Fordon mot fordon avgörs av en regel,** inte av fysik: fart och vikt ger skadan och vem som stannar. Servern
+  avgör, klienterna visar.
+- **Allt som har verkan avgörs på servern:** träff, skada, steg i ett jobb, last. Klientens fysik bestämmer bara
+  var den själv är, inom reglerna.
 - **Klient och server genererar samma mark ur samma seed** (avsnitt 14.2). Servern genererar bara det den
   behöver: höjd, framkomlighet och strukturers fotavtryck. Aldrig det som bara syns.
 - **Planetens stora drag bakas en gång.** Kedjan i 14.2 (plattor, erosion, klimat, biom, ådror) kan inte räknas
@@ -171,6 +186,10 @@ rader), och signaturregeln ur regelbiblioteket avgör vilka av dem klienten fakt
 | **Resa** | NPC-strategitjänsten | Sekunder | Aktörer som är på väg men inte nära någon spelare flyttas längs leden utan att simuleras i detalj. |
 | **Kropp** | Cellservern | Simuleringstakten | När en aktör kommer nära en spelare får den en kropp i cellen: sinnen, strid, fältarbete. När spelaren är borta blir den en post igen. |
 
+En cellserver ger kropp åt ett begränsat antal aktörer åt gången (riktvärden i 1.3). Är fler i närheten får de
+närmaste och de som spelare har med att göra kropp först, och resten fortsätter på resenivån. I en megastad är
+folkmassan på gatan därför inte aktörer utan utsmyckning på klienten, utan tillstånd och utan verkan.
+
 Samma aktör är samma individ på alla tre nivåerna, med samma kassa och minne (avsnitt 8.5 och 9.3). Besluten
 tas med regler och vägning av nytta. En språkmodell kan användas för repliker och nyhetsblad, vid sidan av, och
 får aldrig avgöra något.
@@ -185,7 +204,12 @@ en strömlös struktur packas ned.
 
 ### 1.8 Beständighet och fel
 
-- **Det som har värde går genom huvudboken** och är sparat innan det gäller: byten, kontrakt, panter, tillverkning.
+- **Huvudboken äger sakerna.** Varje föremål och alla celler (valutan) står i huvudboken. Ett ägarbyte gäller
+  först när huvudboken har bokfört det: byten, kontrakt, panter, tillverkning, plundring. Cellservern har bara en
+  kopia av vad en spelare bär.
+- **Cellservern äger förbrukningen.** Det som går åt i strid och arbete (ammunition, kassetters laddning, slitage)
+  räknas i cellservern och bokförs i klump med några sekunders mellanrum. Faller servern däremellan förlorar ingen
+  något: några skott blir ogjorda, och ingenting kan finnas två gånger.
 - **Läge och tillstånd sparas löpande**, med några sekunders mellanrum. Cellservrarna skickar till
   sparningstjänsten, som ensam skriver. Två processer skriver aldrig var sin halva av samma händelse.
 - **En cellserver som faller** ersätts: världsservern ger cellen till en ny process eller delar den mellan
@@ -227,7 +251,7 @@ cellservrarna är vanliga program utanför dem.
 | Vem äger vilken ruta | **Ägarregistret:** en tabell i PostgreSQL med ruta, cellserver och löpnummer | Fastighetsregistret |
 | Hitta varandra, tala med varandra, rapportera last | NATS | Telefonväxeln |
 | Starta program, och starta om dem som fallit | Docker Compose på en maskin, k3s på flera | Vaktmästaren |
-| Kontrakt, marknad, strukturer, socialt | Orleans, i två eller tre egna processer | Kontoret |
+| Kontrakt, marknad, strukturer, socialt | Orleans, i två eller tre egna processer. Cellservrar och gateway är klienter till det. | Kontoret |
 | Simuleringen | Cellservern: ett vanligt .NET-program med egen tråd för sin takt | — |
 
 **Cellhanteraren** är det enda som byggs utöver spelet. Den sitter i världsservern, läser lasten som cellservrarna
@@ -248,9 +272,9 @@ Ingenting kan finnas två gånger för att två servrar trodde sig äga samma ru
 3. *En cellserver faller.* Vaktmästaren startar en ny. Cellhanteraren skriver in den som ägare med nytt löpnummer,
    och den läser in senast sparade läge.
 
-**Orleans står vid sidan.** Cellservrar och gateway går inte med i Orleans kluster. De talar med tjänsterna över
-NATS. Då kan en hårt lastad cellserver aldrig röstas ut av tjänsternas felvakt, och tjänsterna kan bytas utan att
-simuleringen märker det.
+**Orleans står vid sidan.** Cellservrar och gateway är klienter till Orleans, inte medlemmar i dess kluster. De
+anropar tjänsterna direkt med Orleans egna anrop. En klient kan inte röstas ut av tjänsternas felvakt, hur hårt
+lastad den än är. NATS bär händelser, upptäckt och rapporter om last, inte anropen.
 
 **Uppdatering.** Cellservrarna byts i ett kort, annonserat stopp per planet, några minuter, och spelarna loggas ut
 enligt reglerna i avsnitt 3.4. Gateway och de långsamma tjänsterna byts ett program i taget utan stopp.
@@ -260,6 +284,55 @@ kod som i klustret.
 
 Reserven, om provet nedan visar att uppsättningen inte håller, är Orleans för allt med en egen placeringsklass för
 rutorna, och i tredje hand Akka.NET. Nomad och Consul väljs bort för licensens skull (BSL).
+
+### 1.12 Inloggning, kryptering och skydd
+
+- **Inloggning** går över HTTPS till kontotjänsten, som ger klienten en biljett med kort livslängd och en nyckel
+  för sessionen. Gateway släpper bara in den som visar en giltig biljett i sitt första paket, och svarar inte alls
+  på något annat. Det gör gateway dyr att överbelasta med falska anslutningar.
+- **Trafiken krypteras** paket för paket med sessionens nyckel. LiteNetLib har ingen kryptering, så ett tunt lager
+  läggs ovanpå, med .NET:s inbyggda krypto. Ingen egen algoritm uppfinns.
+- **Takt och storlek begränsas** per klient i gateway. Överbelastning utifrån möts i första hand av
+  värdleverantörens skydd.
+- **Klienten litas aldrig på.** Det den inte får veta skickas inte (1.4), och det den påstår kontrolleras (1.5).
+- **Servern loggar det som avslöjar fusk och botar:** rättade rörelser, omöjliga takter, dygn utan paus, och varje
+  bokning i huvudboken. Loggen är också ekonomins mätare (avsnitt 15).
+
+### 1.13 Säkerhetskopior och återställning
+
+En databas bär hela världen, så den får inte kunna gå förlorad.
+
+- **Löpande kopia.** Databasens ändringslogg arkiveras fortlöpande till en annan plats, och en hel kopia tas varje
+  natt. Världen kan återställas till vilken tidpunkt som helst.
+- **En reserv står varm.** En andra databas följer den första och kan ta över.
+- **Riktvärden:** vid en olycka förloras högst en minut, och världen är uppe igen inom en timme.
+- **Hela världen eller ingenting.** En återställning gäller alla planeter och huvudboken till samma ögonblick.
+  Aldrig en del, eftersom det skulle skapa eller förstöra värde.
+- **Återställningen övas** på en kopia, regelbundet. En kopia som aldrig prövats räknas inte.
+
+### 1.14 Testning med låtsasklienter
+
+En låtsasklient är ett program utan bild som loggar in genom gateway och spelar som en spelare: går, strider,
+arbetar, handlar. Den använder samma regelbibliotek och samma nätverkskod som den riktiga klienten.
+
+- **Last:** hundratals åt gången mot en cellserver, tusentals mot en planet. Det är så riktvärdena i 1.3 mäts.
+- **Överlämning och fall:** låtsasklienter som korsar gränser medan cellservrar flyttas, fryses och dödas.
+- **Ekonomi:** låtsasklienter med yrken som kör veckor av spel på timmar, mot huvudboken, och prövar det som
+  pappersmodellerna har räknat på.
+- **Varje natt:** en liten värld med låtsasklienter körs mot dagens kod, och summan i huvudboken ska stämma.
+
+Låtsasklienten byggs tidigt, före det mesta av spelet. Alla mätningar i *Att mäta tidigt* behöver den.
+
+### 1.15 Spelledarverktyg
+
+Ett verktyg vid sidan av spelet, för dem som driver världen.
+
+- **Se:** en karta över planeten med rutor, cellservrar, last och spelare, och huvudbokens flöden.
+- **Rätta:** flytta en karaktär som sitter fast, återföra ett föremål genom huvudboken med angiven orsak, stänga
+  av ett konto.
+- **Granska:** anmälda stämplar, namn och samtal (risk 5).
+- **Allt en spelledare gör bokförs** med namn och orsak. Ingenting skapas vid sidan av huvudboken, inte heller av
+  en spelledare.
 
 ---
 
@@ -394,15 +467,26 @@ maskiner får exakt samma svar. Det som bara syns behöver inte vara lika på bi
    här storleken. Se *Att mäta tidigt*.
 8. **Licenser.** Det som tas färdigt är MIT, Apache eller CC0. Varje nytt beroende kontrolleras i sin egen
    licensfil innan det tas in; flera uppgifter i genomgången är från andra hand.
+9. **Många delar från första dagen.** Elva tjänster och sex färdiga program ska drivas innan något går att spela.
+   Det är valt för att formen ska vara rätt från början. Priset är att det första spelbara dröjer, och att fel
+   kan sitta i fogarna mellan programmen i stället för i spelet. Allt ska därför gå att starta med ett kommando
+   på en maskin (1.11), och låtsasklienten (1.14) ska finnas innan tjänsterna fylls med innehåll.
 
 ## Gjorda val
 
 | Val | Beslut |
 |---|---|
 | Servrarnas körmiljö | Fristående .NET med delat regelbibliotek. Inte Godot utan fönster. |
+| Tjänsternas uppdelning | Alla tjänster som egna program från början |
 | Klustret | Färdiga delar och en egen cellhanterare: ägarregister i PostgreSQL, NATS, Docker Compose och k3s, Orleans för de långsamma tjänsterna |
 | Uppdatering | Kort planerat stopp för cellservrarna, övrigt rullande |
 | Skuggor mellan grannceller | Direkt eller genom NATS: mäts innan det väljs |
+| Vägen till Orleans | Cellservrar och gateway är Orleans-klienter och anropar direkt |
+| Sällskap | Ägs av den cellserver som äger sällskapets ankare |
+| Rutnätet | Rutor som delas i fyra, 2 km till 250 m, med sänkt takt som nödbroms |
+| Det en spelare bär | Huvudboken äger sakerna, cellservern förbrukningen |
+| Signaturfiltret | En till två gånger i sekunden, med tröghet, mot grov höjdkarta |
+| Rörelse | Klienten rör, servern kontrollerar mot regler |
 | Indelning | Fast rutnät med tilldelning efter last nu, Voronoi som mål bakom samma gränssnitt |
 | En värld eller flera | En värld, alla i samma kluster |
 | NPC-beslut | Regler och nytta. Språkmodell bara för text, aldrig för beslut. |
