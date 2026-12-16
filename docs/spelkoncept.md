@@ -121,20 +121,30 @@ Det här är inget straff och ingen mätare som tömmer sig. Spelet har inga öv
 väderslitage och inga konstlade navigationsstraff. Signaturen är ett läge att läsa, och det finns ingen väg som
 alltid är rätt. Den är också det som fyller resorna: en kvart mellan två städer är en kvart av beslut.
 
+**Spelaren ser en bedömning, inte fem mätare.** Skärmen visar ett sammanvägt läge och vem som märker dig:
+"flocken hör dig", "bojen ser dig inte". De fem kanalerna finns ett knapptryck bort för den som vill finslipa.
+
 ### 3.2 Tre kärnmekaniker, en princip
 
 Alla konflikter och jobb bygger på tre gemensamma, polerade kärnmekaniker utan spretiga minispel. De delar en
 princip: **tid under exponering.** Arbetet tar tid, arbetet höjer signaturen, och signaturen avgör vem som
 hinner dit.
 
-- **Taktisk strid.** Målbaserad, med sensorlås (avsnitt 3.7). Hög dödlighet och position före reflexer. Målet är att slå ut och ta, inte att utplåna.
-  Varje skott kostar ammunition och celler som är riktiga pengar. Samma skademodell gäller person och fordon i
-  samma steg: skadad, nödlagad, utslagen.
+- **Taktisk strid.** Målbaserad, med sensorlås (avsnitt 3.7). Position går före reflexer, och fel läge
+  straffas hårt. Målet är att slå ut och ta, inte att utplåna. Vardagsstrid är billig, att trappa upp är dyrt.
+  Samma skademodell gäller person och fordon: skyddet tar skadan först, sedan följer stegen skadad, nödlagad
+  och utslagen.
 - **Terminal- och låsforcering.** Ett och samma system öppnar säkerhetsvalv, slussar i ruiner, en skördares
   malmsilo, en tullsensor, en relämast och ett DRM-låst chip. Det är inget pussel. Det tar tid, hörs och syns.
   Bättre chip, rätt koder ur en stulen datakärna eller en medhjälpare inne i systemet kortar tiden.
 - **Fysisk bärgning och lastning.** Vikt, volym, kran och fästpunkter. Det tar tid att skära loss en
   reaktorkärna och lyfta den ombord, och under tiden står du still och syns.
+
+**Arbetet använder samma åtta platser som striden** (avsnitt 3.7). Verktyget i handen ger två förmågor på
+samma sätt som vapnet, och chippen ger sina. Forcering och bärgning är arbete i steg, och i varje steg väljer
+spelaren mellan fort, tyst och säkert: en *Brytladdning* öppnar valvet på sekunder och hörs över hela dalen,
+en *Tyst kringgång* tar fyra minuter, en *Dubbel fästpunkt* gör lyftet säkert men långsamt. Det finns ett
+gränssnitt att lära sig, inte tre.
 
 Varje uppdragsform i avsnitt 9 är en kombination av de här tre plus en resa.
 
@@ -183,8 +193,8 @@ Det som gör den krävande är att **låset måste förtjänas, och att platsen 
   ett kallt, tyst och stilla mål. Det går att skjuta på ett halvt lås, men träffbilden följer kvaliteten.
 - **Låset bryts** av skydd, rök, dimma, storm och av att målet släcker sin signatur. Utan signatur finns
   inget att markera.
-- **Den som blir låst får veta det** när låset har passerat hälften. Från det att angriparen markerar går
-  klockan för båda.
+- **Hjälmen avgör när den som blir låst får veta det.** En enkel hjälm varnar först när skottet går. En
+  sensorhjälm varnar medan låset byggs, men den sänder och syns själv. Bakhållet fungerar mot den oförberedde.
 - **Att byta mål kostar.** Låset på det gamla målet sjunker undan på några sekunder, och det nya byggs från
   noll.
 - **På nära håll går allt att låsa.** Ingen kan vara osynlig inom några tiotal meter, och varje sätt att
@@ -198,11 +208,15 @@ oskyddat mål.
 Första salvan är därför värd mest, och den tillhör den som valde plats och väntade på fullt lås. Striden
 avgörs till stor del före första skottet.
 
+**Skadan.** En strid till fots varar i regel 30 till 90 sekunder. Dräkten tar skadan först, och den går
+att laga i fält. När dräkten är slut går kroppen genom stegen skadad och utslagen (avsnitt 7.6). Den som står
+fel går ner fort. Den som står rätt hinner använda sina förmågor.
+
 **Åtta förmågor.** Spelaren har åtta förmågor i taget, och inga fler går att ha framme:
 
 | Källa | Antal | Exempel |
 |---|---|---|
-| Vapnet i handen | 2 | *Riktat skott* (hög skada på fullt lås, lång nedkylning), *Nedhållande eld* (sänker målets låskvalitet) |
+| Vapnet eller verktyget i handen | 2 | *Riktat skott* (hög skada på fullt lås, lång nedkylning), *Nedhållande eld* (sänker målets låskvalitet) |
 | Dräktens två moduler | 2 | *Rök* (bryter alla lås genom molnet), *Kylpuls* (tömmer dräktens värme och sänker din värmesignatur en stund) |
 | De fyra chippen | 4, en per chip | *Sensorpuls* (lås genom rök i fem sekunder, röjer dig för alla i närheten), *Störning* (bryter ett lås på dig), *Eldledning* (delar ditt lås med gruppen), *Res upp* (en utslagen kommer tillbaka) |
 
@@ -211,13 +225,28 @@ i en: prospektörens *Seismiska tolkning* hör steg genom en vägg, och forcerar
 gruppen. Rollvalet inför en expedition (avsnitt 7.1) är därmed också ett val av hur gruppen slåss, och ingen
 är utan uppgift när det smäller.
 
-**Samma regler för alla.** Fordon, vapentorn, tullens bojar och småfraktionerna låser på samma sätt.
-Småfraktionernas sinnen (avsnitt 12.1) är deras lås: flocken följer värme och ljud, maskinerna vibration och
-radio. Den som vet vad en fiende ser vet hur hen ska gå.
+**Ingen tar styrningen från en spelare.** Förmågor som styr eller bedövar har full verkan mot spelets
+egna fiender. Mot spelare försvårar de bara: *Dra eld* gör dig lättast att låsa och sänker låsen på dina
+kamrater, och en sövpil sänker fart och låskvalitet. Ingen spelare förlorar kontrollen över sin karaktär.
 
-**Stora slag.** Reglerna är desamma med tre mot tre och med trehundra mot trehundra. I en belägring pekar
-gruppledare ut mål, *Eldledning* delar lås mellan grupper, och rök, skydd och flank avgör var linjen står.
+**Samma regler för alla, egen taktik.** Fordon, vapentorn, tullens bojar och småfraktionerna följer samma
+lås, skydd och signatur som spelarna. Småfraktionernas sinnen (avsnitt 12.1) är deras lås: flocken följer
+värme och ljud, maskinerna vibration och radio. Hur de slåss följer av deras sinnen och drivkraft. Flocken
+ringar in, prövar och drar sig undan. Maskinerna håller linje och kallar på förstärkning. Fredlösa tar lasten
+och flyr, och ett kompani håller sin post tills det blir för dyrt. Den som vet vad en fiende ser och vill vet
+hur hen ska gå, och den kunskapen gäller i varje möte med samma slag.
 
+**Stora slag.** Reglerna är desamma med tre mot tre och med trehundra mot trehundra. Fyra saker håller
+tillbaka klungan:
+
+- **En stor grupp har en stor signatur.** Många på samma plats syns och hörs på långt håll och är lätta att
+  låsa. Den som sprider ut sig är svårare att hitta.
+- **Ett delat lås är sämre än ett eget.** *Eldledning* räcker till en liten grupp, och låset den delar har
+  lägre kvalitet.
+- **Ytvapen straffar täthet.** Granatkastare, spärreld och robotar gör mest skada där många står nära
+  varandra.
+- **Flera mål ska hållas samtidigt.** En belägring har flera noder (kraft, sluss, relä), så en enda klunga
+  kan inte vinna genom att stå på ett ställe.
 
 ## 4. Platsen: megastad, vildmark och årstider
 
@@ -409,6 +438,16 @@ Vid porten deklarerar du, betalar och blir kanske inspekterad. Du kan deklarera 
 fraktsedlar, gömma en het låda bland tjugo lagliga eller känna inspektören, som är en persistent NPC med minne.
 Den lagliga vägen har egna gråzoner, och även den som aldrig smugglar har något att göra där.
 
+### 6.6 Resan mellan planeter
+
+- **Personer reser med linjeskyttel** från rymdhamnen, mot biljett, med det de bär. Skytteln går enligt
+  tidtabell, och väntan ska kännas: omkring tio minuter mellan avgångarna. Färden tar omkring fem minuter och
+  har ingen laddskärm. Passagerarna går runt ombord, handlar, pratar och ser planeten närma sig. Skytteln och
+  väntsalen är stad i säkerhetsgradientens mening, och tullen väntar vid ankomsten.
+- **Last och fordon reser som containrar**, med Skytteldagens skepp (avsnitt 8.4) eller med ett chartrat
+  fraktskepp. Det tar längre tid och kostar, och lasten kan råka ut för tull och kapning.
+- **Till utposterna går ingen linje.** Dit reser man med de fraktskepp som spelare och fraktioner chartrar.
+
 ## 7. Progression utan levels
 
 Karaktärer har inga XP-mätare, inga nivåer och inga låsta färdighetsträd. Skillnaden mellan nybörjare och
@@ -420,7 +459,8 @@ veteran finns, och den ligger på tre axlar:
 | **Veta** | Ritningar, koordinater, rutter, isdjup, vem som går att muta | Världen ändras, andra får veta |
 | **Vara känd** | Rykte hos fraktioner och enskilda NPC:er, licenser, charter, ditt märke på det du tillverkat | Svek, brott, val av sida |
 
-**Maktkurvan är flack.** En veterans bästa utrustning ger ett tydligt men begränsat övertag i en konfrontation.
+**Maktkurvan är flack.** En veterans bästa utrustning ger ett tydligt men begränsat övertag i en konfrontation:
+som mest omkring hälften bättre än ett standardbygge, och bara för den som har råd att riskera det (avsnitt 7.3).
 Veteranens verkliga fördel är bredd: fler fordon för fler årstider, fler vägar, fler kontakter. Därför kan en
 nybörjare sitta som skytt i en veterans crawler från första dagen.
 
@@ -495,8 +535,8 @@ möter *Sensorpuls*, *Dra eld* möter *Störning*.
 **Var chippet kommer ifrån är valet:**
 
 - **Licensierat** (Meridian): dyrt, löpande licensavgift, pålitligt, och du står i ett register.
-- **Piratkopierat** (Sundgillet): billigt, ingen avgift, kan upptäckas i en tullskanning och kan fela under
-  belastning.
+- **Piratkopierat** (Sundgillet): billigt, ingen avgift, och kan upptäckas i en tullskanning. Det är synligt
+  sämre och aldrig slumpmässigt: förmågan har längre nedkylning, och de avancerade funktionerna saknas.
 
 ### 7.2 Utrustningsskåp
 
@@ -510,9 +550,16 @@ Din kapacitet som prospektör, mekaniker, kirurg eller prisjägare styrs av de f
 och vapen du äger och underhåller. Varje tillverkat föremål bär tillverkarens märke och materialets ursprung
 ("stål från Kolvaktarnas norra ådra, smitt av X"), så att en skicklig hantverkare blir ett känt namn.
 
-Utrustning följer den flacka maktkurvan. **Ett föremål är aldrig bara bättre än ett annat. Det är bättre på
-något och sämre på något annat.** Mer skydd väger mer, och vikt hörs. En kraftfull sensor sänder, och den som
-sänder syns. Valet av utrustning är ett val av hur du tänker bli sedd och vad du tänker tåla.
+**Klasserna är balanserade sinsemellan.** Ingen vapentyp, viktklass eller dräktdel är bara bättre än en
+annan. Den är bättre på något och sämre på något annat. Mer skydd väger mer, och vikt hörs. En kraftfull
+sensor sänder, och den som sänder syns. Valet av utrustning är ett val av hur du tänker bli sedd och vad du
+tänker tåla.
+
+**Inom en klass avgör tillverkaren.** Material flyttar föremålet längs dess avvägningar (lättare men skörare,
+tåligare men varmare), och en skicklig tillverkare med de bästa materialen och en originalritning kan bygga
+ett föremål som är upp till omkring 50 % bättre än standardbygget av samma slag. Det är hantverkarens och
+prospektörens stora mål, och skälet att ett känt märke är värt pengar. Ett sådant föremål slits som allt
+annat, kostar därefter att underhålla och går inte att köpa i en butik.
 
 #### Sjutton platser
 
@@ -521,7 +568,7 @@ tre platser i händerna.
 
 | Plats | Del | Vad den avgör utöver skydd |
 |---|---|---|
-| **Rustning** | Hjälm | Sensorerna: hur fort du låser, på vilket avstånd och på vilken sorts signatur |
+| **Rustning** | Hjälm | Sensorerna: hur fort du låser, på vilket avstånd, på vilken sorts signatur, och hur tidigt du varnas när någon låser dig |
 | | Axelskydd | Stöd för tunga vapen och hur mycket du orkar bära |
 | | Bröstplåt | Det mesta av skyddet, och plats för dräktens kraftcell |
 | | Armskydd | Handledsdator: forcering, karta, fjärrstyrning av skördare och drönare |
@@ -536,7 +583,7 @@ tre platser i händerna.
 | **Moduler** | Dräktmodul 1 och 2 | Var och en ger en av dina åtta förmågor (avsnitt 3.7): *Rök*, *Kylpuls*, *Lockbete*, *Gripkrok*, *Sköldplåt* |
 | **Händerna** | Huvudvapen | Två förmågor medan det är i handen |
 | | Sidovapen | Två förmågor medan det är i handen. Att byta tar ett par sekunder. |
-| | Verktyg | Borr, skärbrännare, forceringsdosa, kirurgkit, skanner |
+| | Verktyg | Borr, skärbrännare, forceringsdosa, kirurgkit, skanner. Två förmågor medan det är i handen. |
 
 **Tre sorters skada** möter tre sorters skydd: *kinetisk* (kulor, splitter, slag), *termisk* (strålvapen, eld,
 lava) och *elektrisk* (pulsvapen, som slår hårdast mot maskiner, fordon och elektronik). Ingen dräkt är bäst
@@ -585,8 +632,9 @@ den avfyras. Vapnet i handen ger två förmågor.
 | | Pulsvapen | 10–80 m | Elektrisk. Slår ut maskiner och elektronik. | *Överbelasta*, *Släck målföljare* |
 | **Tysta vapen** | Pilgevär | 10–60 m | Nästan ingen signatur. Bedövar i stället för att skada. | *Sövpil*, *Spårsändare* |
 
-- **Ammunition och celler är riktiga pengar.** Ett strålvapen bränner valuta. En robot kostar som en veckas
-  arrende. Det håller de tunga vapnen sällsynta utan att förbjuda dem.
+- **Billig vardag, dyr spets.** Standardammunition och lätt slitage kostar lite, så en vanlig eldstrid är
+  värd att ta. Robotar, specialammunition, energivapen och tung dräkt kostar på riktigt: ett strålvapen
+  bränner valuta, och en robot kostar som en veckas arrende. Strid är ingen lyx, men att trappa upp är det.
 - **Tillbehör:** sikte, pipa eller dämpare, magasin och ammunitionssort. En dämpare sänker ljudet och
   räckvidden. Pansarbrytande ammunition går igenom plåt men gör mindre mot oskyddade mål.
 - **Bedöva eller döda.** Pilgevär, pulsvapen och stoppskott slår ut utan att förstöra. Det är vad prisjägaren
@@ -623,9 +671,17 @@ säljas, kopieras, stjälas och bli gamla.
 
 ### 7.5 Nybörjarstart
 
-Nya spelare kan direkt ta fraktionssponsrade lärlingskontrakt med lånad, spårsändarförsedd utrustning, eller
-bemanna besättningsplatser i veteraners storfordon. Den lånade utrustningen kommer ur fraktionens faktiska
-depålager och betalas av med arbete, på samma sätt som en utslagen NPC-åkares leasingfordon (avsnitt 8).
+Alla nya karaktärer börjar i Fjordvärldens megastad, i säkerhetsgradientens stadszon.
+
+- **Lärlingskontrakt.** Spelaren väljer ett lärlingskontrakt hos en av fraktionerna och får en hel lånad
+  uppsättning för en roll: dräkt, vapen, verktyg och fyra chip. Ingen behöver förstå sjutton platser första
+  kvällen. Rollen går att byta genom att byta kontrakt.
+- **Lånat är lånat.** Utrustningen är spårsändarförsedd, kommer ur fraktionens faktiska depålager och betalas
+  av med arbete, på samma sätt som en utslagen NPC-åkares leasingfordon (avsnitt 8).
+- **Egna val kommer bit för bit.** Varje lånedel kan bytas mot en egen när spelaren har råd och vet vad hen
+  vill ha. Den som byter ut den sista delen är inte längre lärling.
+- **Besättningsplats.** Den som hellre vill det kan från första dagen bemanna en plats i en veterans
+  storfordon.
 
 ### 7.6 Skada och död
 
@@ -1327,7 +1383,8 @@ Fjordvärlden och Tidvattensvärlden är månar till samma ringprydda gasjätte,
 enas himmel och de väldiga tidvattnen på den andras. De andra tre går i egna banor.
 
 Varje planet är bäst i klustret på minst en sak och har egna energikällor nog att bära sig. Ingen värld är en
-återvändsgränd, och det finns alltid skäl att frakta dit och därifrån. Skytteldagens skepp (avsnitt 8.4) går
+återvändsgränd, och det finns alltid skäl att frakta dit och därifrån. Spelarna sprider sig som de vill.
+Ingenting styr dem mot en planet, och en glest befolkad planet är gränsland för den som vill vara ifred. Skytteldagens skepp (avsnitt 8.4) går
 mellan de tre utvecklade planeterna. Till utposterna går bara det spelare och fraktioner själva skickar.
 
 ### 14.2 Den kausala genereringen
