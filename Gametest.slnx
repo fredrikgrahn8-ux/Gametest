@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/Gametest.Rules/Gametest.Rules.csproj" />
     <Project Path="src/Gametest.CellServer/Gametest.CellServer.csproj" />
+    <Project Path="src/Gametest.Gateway/Gametest.Gateway.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Gametest.Rules.Tests/Gametest.Rules.Tests.csproj" />
