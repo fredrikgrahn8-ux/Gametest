@@ -197,20 +197,26 @@ public partial class StartMenu : Control
             return;
         }
 
-        if (TestMatch.StartSecondWindow(found) <= 0)
+        var pid = TestMatch.StartSecondWindow(found);
+        if (pid <= 0)
         {
             refused.Text = "The second window could not be started.";
             refused.Visible = true;
             return;
         }
 
-        EnterMatch(found, smokeRun: false, slot: 1);
+        var match = NewMatch(found, smokeRun: false, slot: 1);
+        match.WatchSecondWindow(pid, TestMatch.SecondWindowLog);
+        Swap(this, match);
     }
 
-    private void EnterMatch(IPAddress address, bool smokeRun, int? slot = null)
+    private void EnterMatch(IPAddress address, bool smokeRun, int? slot = null) =>
+        Swap(this, NewMatch(address, smokeRun, slot));
+
+    private static Match NewMatch(IPAddress address, bool smokeRun, int? slot)
     {
         var match = GD.Load<PackedScene>("res://Match.tscn").Instantiate<Match>();
         match.Setup(address, smokeRun, slot);
-        Swap(this, match);
+        return match;
     }
 }

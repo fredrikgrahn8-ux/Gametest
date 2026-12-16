@@ -33,6 +33,11 @@ public partial class Match : Node3D
     private ControlHandoff? handoff;
     private bool hasControls;
     private Label handoffLine = null!;
+    private Label childLine = null!;
+    private int? childPid;
+    private string childLog = "";
+    private ulong childStartedAtMs;
+    private string? childShown;
 
     private Welcome? welcome;
     private Player? own;
@@ -54,6 +59,16 @@ public partial class Match : Node3D
         slot = smokeRun ? null : testMatchSlot;
     }
 
+    /// <summary>
+    /// Has the first window of a test match watch the second process <paramref name="pid"/> on its HUD until the
+    /// other player appears; called before the node enters the tree.
+    /// </summary>
+    public void WatchSecondWindow(int pid, string logFile)
+    {
+        childPid = pid;
+        childLog = logFile;
+    }
+
     public override void _Ready()
     {
         playerScene = GD.Load<PackedScene>("res://Player.tscn");
@@ -70,6 +85,18 @@ public partial class Match : Node3D
         var hud = GetNode("Hud");
         hud.AddChild(controlsLine);
         hud.AddChild(handoffLine);
+        childLine = new Label
+        {
+            Visible = false,
+            AnchorRight = 1,
+            OffsetLeft = 16,
+            OffsetRight = -16,
+            OffsetTop = 100,
+            AutowrapMode = TextServer.AutowrapMode.Arbitrary,
+        };
+        hud.AddChild(childLine);
+        childStartedAtMs = Time.GetTicksMsec();
+        WatchChild();
 
         connection = new Connection(address);
         connection.Connected += OnConnected;
@@ -143,6 +170,7 @@ public partial class Match : Node3D
             DisplayServer.WindowMoveToForeground();
         }
 
+        WatchChild();
         if (finished)
         {
             return;
@@ -291,6 +319,35 @@ public partial class Match : Node3D
         (int)Math.Round(x * 100f),
         (int)Math.Round(z * 100f),
         Heading.Normalise((int)Math.Round(headingDegrees * 100.0)));
+
+    /// <summary>The HUD line about the second window; watching stops once it has joined or has ended.</summary>
+    private void WatchChild()
+    {
+        if (childPid is not { } pid)
+        {
+            return;
+        }
+
+        var running = OS.IsProcessRunning(pid);
+        var exitCode = running ? -1 : OS.GetProcessExitCode(pid);
+        var elapsedMs = (long)(Time.GetTicksMsec() - childStartedAtMs);
+        var line = SecondWindow.Watch(pid, childLog, others.Count > 0, running, exitCode, elapsedMs);
+        if (line is null || !running)
+        {
+            childPid = null;
+        }
+
+        childLine.Visible = line is not null;
+        if (line is null || line.Text == childShown)
+        {
+            return;
+        }
+
+        childShown = line.Text;
+        childLine.Text = line.Text;
+        childLine.Modulate = line.IsProblem ? Colors.Red : Colors.White;
+        GD.Print($"test match: {line.Text}");
+    }
 
     private void OnConnected()
     {
