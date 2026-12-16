@@ -44,8 +44,12 @@ mot dem:
  klustertjänster (delas av alla planeter): konton, karaktärer, skytteltrafik, databas
 ```
 
-Varje ruta är en egen process och kan gå på en egen maskin. En liten värld kan köra alla i en process på en
-maskin, och samma kod körs då som bibliotek i stället för som tjänst.
+**Ett program först, delat vid mätning.** Varje ruta i bilden är en egen modul med sin egen gräns, och den kan gå
+som en egen process på en egen maskin. Men först byggs alla i ett enda serverprogram, där modulerna anropar
+varandra genom sina gränssnitt. En modul flyttas ut till egen process när en mätning visar att den behöver det,
+och då tas de färdiga programmen i 1.11 in. Bilden och tabellerna nedan visar formen när allt är utflyttat. Det
+gör att hela spelet går att utveckla och spela på en dator, och att ingen tid går till fogar som ännu inte
+behövs.
 
 ### 1.2 Tjänsterna
 
@@ -58,7 +62,7 @@ maskin, och samma kod körs då som bibliotek i stället för som tjänst.
 | **Ekonomi och huvudbok** | Varje överföring av celler och varor, bokförd med källa och slut. Den enda som får skapa eller förstöra något. | Huvudboken |
 | **Kontrakt och marknad** | Kontrakt, order, panter, butikers lager, regionala handelsnät. | Kontrakt och order |
 | **Strukturer och produktion** | Skördare, gårdar, fabriker, kraftverk, arrende. Räknar ut vad som hänt sedan sist när någon frågar. | Strukturernas tillstånd |
-| **Delta-lagret** | Allt spelare har ändrat i världen, uppdelat rumsligt och versionerat, och det som strömmas till klienter i närheten. | Deltan |
+| **Delta-lagret** | Allt spelare har ändrat i världen, uppdelat rumsligt och versionerat. Ett lager på servern som cellservrarna läser ur, inte en egen ström till klienterna (1.4). | Deltan |
 | **Socialt** | Gillen och deras bok, grupper, post, samtal. | Gillen, post |
 | **Sparning** | Den enda som skriver läge och tillstånd till lagringen. Cellservrarna skickar sitt tillstånd hit och skriver aldrig själva. | Skrivkön |
 | **Konton och karaktärer** (kluster) | Inloggning, en karaktär per konto, den neurala registreringen. | Konton |
@@ -87,18 +91,18 @@ somnar. Det passar inte simuleringen, så cellservrarna ligger utanför. Koden i
 ACEmulator (AGPL) och TrinityCore (GPL) får läsas men aldrig kopieras. SpacetimeDB väljs bort: licensen tillåter
 en instans i drift, och logiken körs inne i databasen.
 
-### 1.3 Dynamisk indelning: rutnät nu, Voronoi som mål
+### 1.3 Dynamisk indelning: ett rutnät som kan delas
 
 En planet delas i celler, och varje cell har en cellserver. Indelningen följer var spelarna är.
 
-Ingen MMO i drift använder Voronoi-celler; de finns bara i forskning. Det som fungerar i drift (BigWorld, EVE,
-Albion, New World) är rutnät, raka snitt eller fasta noder med tilldelning efter last. Förslaget börjar därför
-där, och håller vägen öppen.
+Det som fungerar i drift (BigWorld, EVE, Albion, New World) är rutnät, raka snitt eller fasta noder med
+tilldelning efter last. Förslaget gör likadant. Voronoi-celler, som finns i forskning men inte i något spel i
+drift, är strukna: ett rutnät som kan delas ger samma följsamhet med enklare geometri.
 
 - **En fråga, ett svar.** All annan kod ställer en enda fråga till indelningen: *vem äger den här punkten?*
   Gateway, tjänster och cellservrar vet ingenting om hur svaret räknas ut. Det som räknar ut svaret kan bytas
   utan att något annat ändras.
-- **Nu: ett rutnät som kan delas.** Planeten är ett klot (2.6). Klotet ses som en kub som blåsts upp: sex sidor,
+- **Ett rutnät som kan delas.** Planeten är ett klot (2.6). Klotet ses som en kub som blåsts upp: sex sidor,
   var och en med sitt eget rutnät, utan poler där rutor kläms ihop. Varje sida delas i stora rutor (riktvärde
   2 km). En ruta över sitt tak delas i
   fyra, och de i fyra igen, ned till ett minsta mått (riktvärde 250 m, större än vapnens räckvidd). Fyra rutor
@@ -107,11 +111,10 @@ där, och håller vägen öppen.
   förkroppsligade NPC:er, strider). En cellserver äger en sammanhängande grupp rutor. En server över sitt tak
   lämnar rutor i kanten till en granne eller till en ny server. En megastad kan ha tjugo servrar och en hel
   kontinent vildmark en.
-- **Den minsta rutan kan bli full.** Då sänks takten i den i stället för att den faller, och spelarna i den ser
-  att tiden går långsammare (förebild: EVE). Det är nödbromsen, inte det vanliga.
-- **Målet: Voronoi.** Varje cellserver får en punkt som flyttar sig mot tyngdpunkten i sin last, med en vikt som
-  krymper eller vidgar cellen. Det ger gränser som följer folkmassan i stället för rutnätet. Det byggs när
-  rutnätet är mätt och visar var det inte räcker, och bara bakom samma fråga.
+- **Den minsta rutan kan bli full.** Då sänks takten, och inte bara i den: den överfulla rutan och alla rutor
+  inom skotthåll från den saktar in lika mycket, så att alla som kan påverka varandra lever i samma tid.
+  Spelarna ser hur mycket tiden är sänkt (förebild: EVE, som saktar in ett helt system). Det är nödbromsen, inte
+  det vanliga.
 - **Tröghet.** Tilldelningen ändras långsamt, och en entitet byter ägare först när den är en bit in hos grannen.
   Annars studsar den som står på gränsen fram och tillbaka.
 
@@ -155,6 +158,12 @@ klientens sensorer. Det gör tre saker på en gång.
 Fjärran, starka signaturer (en fabrik, en konvoj, en strid) skickas som en grov markering i låg takt, och
 detaljerna kommer när avståndet krymper.
 
+**Byggnader är undantaget.** Det som står byggt i världen skickas till alla inom en radie (riktvärde 1 km),
+oavsett sikt och signatur, så att klienten kan rita landskapet utan luckor. Filtret gäller det som rör sig och
+det som pågår: spelare, NPC:er, fordon, drift, strid, och vad en byggnad innehåller. En byggnad går alltså inte
+att gömma för ett fuskprogram, bara det som händer i den. Den som vill gömma en bas gömmer den bakom terräng och
+avstånd, inte bakom signaturen.
+
 **Hur det räknas.** Vem som uppfattar vem räknas en till två gånger i sekunden, inte varje varv. Ett rutnät över
 cellen ger kandidaterna i närheten, signaturregeln ur regelbiblioteket avgör räckvidden, och sikten prövas mot en
 grov höjdkarta. Det som en gång uppfattats stannar kvar ett par sekunder, så att inget blinkar vid en åskam.
@@ -179,9 +188,10 @@ och sikten byggs.
 - **Läget är en sida och två heltal.** En plats på klotet anges som en av kubens sex sidor och ett läge på den i
   hela centimetrar. Servern räknar aldrig med flyttal för var något är, och klienten ritar världen kring kameran
   som nollpunkt, så att noggrannheten är densamma överallt på klotet.
-- **Detaljen räknas med heltal.** Det som avgör höjd och framkomlighet använder heltalshash och fasta tal, inte
-  flyttal med sinus och cosinus, och en uppsättning kända svar testas på varje plattform. Det är så klient och
-  server får samma mark.
+- **Samma mark inom centimetrar, och servern avgör.** Klient och server kör samma kod och får samma mark så när
+  som på bråkdelar av en millimeter. Servern kontrollerar rörelse med några centimeters marginal. Där något ska
+  stå exakt (en struktur, en plan) gäller serverns tal, och de skickas till klienten. En uppsättning kända svar
+  testas på varje plattform, och skillnaden ska hålla sig under marginalen.
 
 ### 1.6 NPC:er i tre nivåer
 
@@ -239,12 +249,16 @@ bakgrunden. Därför behövs ingen laddskärm.
 | Klient till gateway | LiteNetLib: UDP med pålitliga och opålitliga kanaler, samma kod i klient och server. Inte Godots eget nätverkslager och inte ENet. |
 | Meddelanden | MessagePack-CSharp för det som kommer från klienter |
 | Simulering | Arch som ECS i cellservern |
-| Långsamma tjänster | Orleans för kontrakt, marknad, strukturer och socialt |
-| Mellan tjänster | NATS för händelser, upptäckt och rapporter om last. Skuggor mellan grannceller går direkt eller genom NATS; båda mäts först. |
+| Långsamma tjänster | Moduler i serverprogrammet först. Orleans när de flyttas ut. |
+| Mellan tjänster | Vanliga anrop genom gränssnitt först. NATS för händelser, upptäckt och rapporter om last när de flyttas ut. Skuggor mellan grannceller går direkt eller genom NATS; båda mäts först. |
 | Lagring | PostgreSQL för huvudbok, kontrakt, karaktärer och aktörernas tillstånd. Deltan och sparade lägen per område. |
-| Drift | Allt i en process eller Docker Compose på en maskin först. k3s (Kubernetes) när det blir fler maskiner. |
+| Drift | Ett serverprogram och PostgreSQL först. Docker Compose när moduler flyttas ut, k3s (Kubernetes) när det blir fler maskiner. |
 
 ### 1.11 Hur klustret körs
+
+Det här avsnittet beskriver klustret när modulerna är utflyttade. Fram till dess är allt ett program (1.1), och
+bara PostgreSQL och LiteNetLib är med från första dagen. Ägarregistret och löpnumret byggs ändå från början, så
+att reglerna är desamma i ett program som i tjugo.
 
 Inget klusterramverk skrivs, och inget färdigt ramverk bär hela klustret. Orleans, Akka.NET, Proto.Actor och Dapr
 är byggda för många små saker som svarar då och då, inte för ett program som räknar en stad tio gånger i sekunden,
@@ -253,7 +267,7 @@ cellservrarna är vanliga program utanför dem.
 
 | Uppgift | Vem | Liknelse |
 |---|---|---|
-| Vem äger vilken ruta | **Ägarregistret:** en tabell i PostgreSQL med ruta, cellserver och löpnummer | Fastighetsregistret |
+| Vem äger vilken ruta | **Ägarregistret:** en tabell i PostgreSQL med varje rutas cellserver, och varje cellservers löpnummer | Fastighetsregistret |
 | Hitta varandra, tala med varandra, rapportera last | NATS | Telefonväxeln |
 | Starta program, och starta om dem som fallit | Docker Compose på en maskin, k3s på flera | Vaktmästaren |
 | Kontrakt, marknad, strukturer, socialt | Orleans, i två eller tre egna processer. Cellservrar och gateway är klienter till det. | Kontoret |
@@ -264,10 +278,12 @@ rapporterar, bestämmer vilken cellserver som ska ha vilken ruta, skriver det i 
 starta eller stänga cellservrar. Den talar med vaktmästaren genom ett enda gränssnitt, så att bytet från Docker
 Compose till k3s är en klass.
 
-**Löpnumret skyddar mot dubbla ägare.** Varje gång en ruta byter ägare höjs dess löpnummer i registret. Allt en
-cellserver vill spara eller bokföra bär rutans nummer, och sparningen, huvudboken och gateway vägrar det som bär
-ett gammalt. En cellserver som har hängt sig, blivit ersatt och vaknar igen blir alltså avvisad och stänger sig.
-Ingenting kan finnas två gånger för att två servrar trodde sig äga samma ruta.
+**Löpnumret skyddar mot dubbla ägare.** Varje cellserver får ett löpnummer när den startas, och ett nytt varje
+gång dess rutor ändras. Allt en cellserver vill spara eller bokföra bär dess nummer, och sparningen, huvudboken
+och gateway vägrar det som bär ett gammalt. Numret sitter på cellservern och inte på rutan, eftersom ett
+sällskap kan ägas av en server som inte äger rutan de står i (1.3). En cellserver som har hängt sig, blivit
+ersatt och vaknar igen blir alltså avvisad och stänger sig. Ingenting kan finnas två gånger för att två servrar
+trodde sig äga samma sak.
 
 **Tre förlopp.**
 
@@ -284,8 +300,8 @@ lastad den än är. NATS bär händelser, upptäckt och rapporter om last, inte 
 **Uppdatering.** Cellservrarna byts i ett kort, annonserat stopp per planet, några minuter, och spelarna loggas ut
 enligt reglerna i avsnitt 3.4. Gateway och de långsamma tjänsterna byts ett program i taget utan stopp.
 
-**En maskin räcker för att utveckla.** Allt går att köra i en process, eller som en Docker Compose-fil, med samma
-kod som i klustret.
+**En maskin räcker för att utveckla.** Allt går som ett program med ett kommando. När moduler har flyttats ut
+prövas det uppdelade läget varje natt, så att gränserna inte ruttnar.
 
 Reserven, om provet nedan visar att uppsättningen inte håller, är Orleans för allt med en egen placeringsklass för
 rutorna, och i tredje hand Akka.NET. Nomad och Consul väljs bort för licensens skull (BSL).
@@ -353,16 +369,23 @@ dräktens hårda delar, fordon, maskiner, hus, inredning. Det levande har en han
 kropp, ansikte, händer, hår, djurens riggmallar och delar, växternas blad och bark. Svarvning och svepning gör
 plåt och rör väl, och ansikten illa.
 
-**Bildstilen är fotorealistisk,** som riktning. Grundnivån ska gå på en dator utan grafikkort (2.10), och bilden
-höjs därifrån. Stilen ställer fyra krav på allt genererat, och de gäller varje generator på alla nivåer:
+**Det handgjorda tas ur fria bibliotek.** Allt levande och allt inspelat tas i första hand färdigt och fritt
+(CC0): kropp ur MPFB2, rörelser och djur ur Quaternius, ytor ur ambientCG och Poly Haven, ljudlager ur fria
+samlingar. Profiler, grammatiker och byggspråk skrivs som tal och text, så att de kan göras och ändras utan
+modelleringsprogram och bedömas på stillbilder. Det som inte finns fritt förs upp på en köplista. Inget i spelet
+får kräva en anställd modellerare.
 
-- Ingen kant är skarp. Varje generator fasar sina kanter, eftersom verkliga ting fångar ljus i kanten.
+**Bildstilen är sann och stram.** Riktiga proportioner, riktiga material, enkelt ljus. Spelet byggs för en dator
+utan grafikkort (2.10). Fotorealism är riktningen för framtiden, när det finns en dator att pröva den på.
+Stilen ställer fyra krav på allt genererat:
+
+- Ingen kant är skarp, eftersom verkliga ting fångar ljus i kanten. Rundningen görs i ytan och inte i formen,
+  så att den inte kostar trianglar.
 - Ytorna bygger på uppmätta material (ambientCG och Poly Haven, CC0) som materialprogrammen blandar och färgar
   efter materialets egenskaper.
 - Varje form får sin egen karta över hålor och kanter, räknad när formen byggs, så att smuts samlas i vrår och
   slitage sitter på kanter.
-- Ljuset räknas i stunden. Ingenting kan förberedas, eftersom allt är genererat och världen ändras. Hur mycket
-  ljus som räknas är det som skiljer bildnivåerna åt.
+- Ljuset räknas i stunden. Ingenting kan förberedas, eftersom allt är genererat och världen ändras.
 
 ```
 recept = ritning + material + tillverkarens val + frö
@@ -373,14 +396,17 @@ recept = ritning + material + tillverkarens val + frö
 ```
 
 - **Nätverket skickar receptet,** inte modellen: några tiotal byte per föremål.
-- **Receptet bär ingen version.** Alla föremål följer den senaste generatorn. När en generator blir bättre blir
-  varje föremål den har gjort bättre, också de gamla. Priset är att en ändring kan flytta utseendet på det som
-  redan finns. Därför jämförs varje ändring av en generator mot godkända stillbilder av befintliga serier innan
-  den släpps (2.9), och en ändring som gör ett känt föremål oigenkännligt släpps inte.
+- **Måtten fryses, utseendet följer med.** Det som påverkar spelet (mått, vikt, fotavtryck, plan, fästpunkter)
+  räknas en gång när föremålet tillverkas och sparas som tal i föremålet. Det ändras aldrig. Utseendet inom de
+  måtten följer den senaste generatorn: när en generator blir bättre blir varje föremål den har gjort bättre,
+  också de gamla. Ett hus kan få finare fasad, aldrig en flyttad vägg. Varje ändring av en generator jämförs mot
+  godkända stillbilder av befintliga serier innan den släpps (2.9), och en ändring som gör ett känt föremål
+  oigenkännligt släpps inte.
 - **Klienten bygger formen** när den behövs och sparar den, med receptet som nyckel.
 - **En serie är en form.** Alla exemplar ur samma mall (avsnitt 7.7) har samma recept och delar samma form i
   minnet. Massproduktion är billig också för grafikkortet.
-- **Servern bygger aldrig det som syns.** Den behöver bara mått, vikt och fotavtryck, och de står i receptet.
+- **Servern bygger aldrig det som syns.** Den behöver bara mått, vikt, fotavtryck och plan, och de står som
+  frysta tal i föremålet.
 
 Receptet är samma sak som konceptets ritning med platser (avsnitt 7.7). Det hantverkaren gör i verkstaden är
 bokstavligen att fylla i receptet.
@@ -472,8 +498,9 @@ egenskaperna. Prägeln är allt däremellan.
 - Generatorerna ligger i samma C#-bibliotek som reglerna, så att servern kan läsa mått och fotavtryck ur samma
   recept utan att bygga formen.
 
-**Samma resultat överallt.** Allt som påverkar spelet (mått, vikt, fotavtryck, markens höjd) räknas så att alla
-maskiner får exakt samma svar. Det som bara syns behöver inte vara lika på bitnivå.
+**Samma resultat överallt.** Det som påverkar spelet räknas en gång på servern och gäller: föremålens mått är
+frysta tal (2.1), och markens höjd är lika inom centimetrar med servern som domare (1.5). Det som bara syns
+behöver inte vara lika mellan maskiner.
 
 ### 2.6 Planeten som klot
 
@@ -538,65 +565,53 @@ Generatorerna är spelets största egna bygge, och de får inte bedömas för ha
 - **Planen prövas för sig.** Husens planer (2.3) testas utan bild: varje rum går att nå, varje trappa leder
   någonstans.
 
-### 2.10 Måldator och bildnivåer
+### 2.10 Måldatorn
 
-**Spelet ska gå på en AMD Ryzen 5 5600G utan grafikkort.** Det är grunddatorn: sex kärnor och inbyggd grafik som
-delar minne med resten av datorn. Den är också utvecklingens dator, så allt som byggs prövas på den först.
-Bildinställningarna höjs sedan för starkare datorer, utan att spelet görs om.
+**Spelet byggs för en AMD Ryzen 5 5600G utan grafikkort.** Sex kärnor, inbyggd grafik som delar minne med resten
+av datorn, 16 GB. Det är den enda bildnivå som byggs och prövas nu, och den är också utvecklingens dator.
 
-**Varför det går.** Allt är genererat, så detaljnivån är ett tal i generatorn och inte ett arbete för hand. Samma
-recept ger en form med färre segment, en yta med lägre upplösning och en plan som är densamma. Ingenting måste
-göras i två utgåvor.
+| | Mål |
+|---|---|
+| Bild | 1920×1080, räknad i lägre upplösning och förstorad; 30 bilder i sekunden |
+| Ljus | Sol, himmel och en skugga på nära håll |
+| Former | Få segment, kort siktdjup för detaljer |
+| Godots ritare | En enda. Vilken avgörs av en mätning på måldatorn: den lätta (Mobile) eller den fulla (Forward+) med låga inställningar. |
 
-**Tre bildnivåer, en värld.**
+**Tak.** Riktvärden, och de ska mätas på måldatorn.
 
-| | Grund | Mellan | Hög |
-|---|---|---|---|
-| Dator | Ryzen 5 5600G, inbyggd grafik, 16 GB | Grafikkort med 8 GB, mellanklass | Starkt grafikkort |
-| Bild | 1920×1080, räknad i lägre upplösning och förstorad; 30 bilder i sekunden | 2560×1440, 60 bilder i sekunden | Högre, med allt påslaget |
-| Godots ritare | Den lätta (Mobile) | Den fulla (Forward+) | Den fulla (Forward+) |
-| Ljus | Sol, himmel och en skugga på nära håll | Flera skuggor, ljus som studsar | Som mellan, längre och finare |
-| Former | Få segment, kort siktdjup för detaljer | Fulla | Fulla, längre bort |
+| Budget | Tak |
+|---|---|
+| Karaktärer i full detalj samtidigt | 12 |
+| Trianglar för en karaktär i full detalj | 12 000 |
+| Arbete på huvudtråden för att lägga in nya former | 3 ms per bild |
+| Tid att bygga ett föremåls form i bakgrunden | 100 ms |
+| Minne för genererade former och ytor | 1 GB |
+| Klientens hela minne | 8 GB |
+| Serverprogrammet och databasen bredvid klienten, liten värld | 4 GB |
 
-**Regler som följer av grundnivån.** De gäller allt som byggs, från början.
+**Regler som håller vägen öppen för högre bild.** Högre bildnivåer beskrivs och byggs när det finns en dator att
+pröva dem på. Tre regler gör att det då är inställningar och inte ett nytt spel:
 
-- **Varje materialprogram ska fungera i båda ritarna.** Den höga nivån får lägga till, aldrig kräva.
-- **Stämplar, mönster och slitage ritas i ytan,** inte som lösa dekaler. Den lätta ritaren tål bara ett fåtal
-  dekaler per form.
-- **Bildnivån ändrar aldrig spelet.** Vem som syns, går att markera och på vilket avstånd är detsamma på alla
-  nivåer (1.4). Det som skiljer är hur det ritas.
-- **Fotorealismen är riktningen, inte kravet på grundnivån.** Former, proportioner och material är desamma på alla
-  nivåer. Grundnivån har enklare ljus och grövre ytor, och ska se sann ut men inte fin.
-- **Minnet är delat.** På grunddatorn tar bilden sitt minne ur samma 16 GB som spelet. Taken nedan är satta
-  efter det.
+- **Detaljnivån är ett tal i generatorn.** Samma recept ger en form med fler segment och en yta med högre
+  upplösning. Ingenting görs i två utgåvor.
+- **Bilden ändrar aldrig spelet.** Vem som syns, går att markera och på vilket avstånd beror inte på
+  inställningar (1.4).
+- **Stämplar, mönster och slitage ritas i ytan,** inte som lösa dekaler, så att de fungerar i båda ritarna.
 
-**Tak på grundnivån.** Riktvärden, och de ska mätas på grunddatorn.
-
-| Budget | Grund | Mellan |
-|---|---|---|
-| Karaktärer i full detalj samtidigt | 12 | 40 |
-| Trianglar för en karaktär i full detalj | 12 000 | 40 000 |
-| Arbete på huvudtråden för att lägga in nya former | 3 ms per bild | 2 ms per bild |
-| Tid att bygga ett föremåls form i bakgrunden | 100 ms | 50 ms |
-| Minne för genererade former och ytor | 1 GB | 3 GB |
-| Klientens hela minne | 8 GB | 12 GB |
-
-**Utveckling på samma dator.** En liten värld (alla tjänster, 1.11) ska gå att köra på grunddatorn bredvid en
-klient. Lasttester med hundratals låtsasklienter (1.14) körs utan bild och behöver ingen grafik alls.
+**Utveckling på samma dator.** Serverprogrammet (1.1), databasen och en klient går tillsammans på måldatorn.
+Lasttester med hundratals låtsasklienter (1.14) körs utan bild.
 
 ---
 
 ## Risker
 
 1. **Indelningen är det svåraste i nätverket.** Tilldelning som ändras, överlämning och strid över en gräns är
-   var för sig lösta problem, men tillsammans det som brukar ta längst tid. Därför börjar förslaget med rutnätet
-   och bygger Voronoi först när rutnätet är mätt.
+   var för sig lösta problem, men tillsammans det som brukar ta längst tid. Rutnätet är det enklaste som håller.
 2. **Genererade saker kan se genererade ut.** Kvaliteten avgörs av profilerna och materialprogrammen, och de görs
    för hand av någon med öga för form. Generering tar inte bort det arbetet, den koncentrerar det. Rena
    delgeneratorer för allt har ingen skeppad förebild. Reträtten är handgjorda delar i platserna, som sträcks
    och skalas av föremålets tal; receptet och grammatiken är desamma, så bytet kan göras slag för slag.
-   Fotorealistisk stil skärper risken: det är den stil där genererat avslöjar sig lättast, och ingen förebild
-   finns för rena delgeneratorer på den nivån.
+   Stilen är därför sann och stram, inte fotorealistisk, tills det finns något att mäta den på.
 3. **Djur och rörelse är den svåraste delen av genereringen.** Kroppar som formas kring ett skelett och gångar som
    räknas ut ser lätt stela eller underliga ut. Få kroppsplaner som fungerar är bättre än många som nästan gör det.
 4. **Kläder på en kropp som rör sig.** Sjutton lager som inte får gå igenom varandra är ett känt svårt problem.
@@ -608,46 +623,55 @@ klient. Lasttester med hundratals låtsasklienter (1.14) körs utan bild och beh
    här storleken. Se *Att mäta tidigt*.
 8. **Licenser.** Det som tas färdigt är MIT, Apache eller CC0. Varje nytt beroende kontrolleras i sin egen
    licensfil innan det tas in; flera uppgifter i genomgången är från andra hand.
-9. **Många delar från första dagen.** Elva tjänster och sex färdiga program ska drivas innan något går att spela.
-   Det är valt för att formen ska vara rätt från början. Priset är att det första spelbara dröjer, och att fel
-   kan sitta i fogarna mellan programmen i stället för i spelet. Allt ska därför gå att starta med ett kommando
-   på en maskin (1.11), och låtsasklienten (1.14) ska finnas innan tjänsterna fylls med innehåll.
+9. **Gränser som aldrig prövas ruttnar.** Allt byggs först som ett program. Moduler som aldrig har gått var för
+   sig kan ha vuxit ihop när de väl ska flyttas ut. Därför får en modul bara nå en annan genom dess gränssnitt,
+   och det hålls av ett test, inte av god vilja.
 10. **Klotet är ett andra stort eget bygge.** Markritningen för ett klot finns inte färdig i Godot. Den och
     delgeneratorerna är de två ting i förslaget som ingen har gjort åt oss, och båda måste lyckas.
-11. **Föremål kan ändra utseende.** Alla föremål följer senaste generatorn. Skyddet är jämförelsen mot godkända
-    stillbilder (2.9), och det skyddet är bara så bra som den som godkänner.
-12. **Grunddatorn är svag och stilen krävande.** Inbyggd grafik och fotorealism drar åt var sitt håll. Det som
-    räddar det är att detaljnivån är ett tal i generatorn. Om grundnivån ändå inte når 30 bilder i sekunden på
-    ett torg sänks taken i 2.10, aldrig reglerna för vem som syns.
+11. **Föremål kan ändra utseende.** Måtten är frysta, men utseendet följer senaste generatorn. Skyddet är
+    jämförelsen mot godkända stillbilder (2.9), och det skyddet är bara så bra som den som godkänner.
+12. **Måldatorn är svag.** Inbyggd grafik ska rita en genererad värld. Det som räddar det är att detaljnivån är
+    ett tal i generatorn. Om 30 bilder i sekunden inte nås på ett torg sänks taken i 2.10, aldrig reglerna för
+    vem som syns.
 13. **Klotet är litet mot det konceptet lovar.** En yta på 7 850 km² ska rymma megastad, vildmark, leder, femhundra
     till femtusen spelare och tiotusentals strukturer. Långa, lugna sträckor (avsnitt 3.3) blir en timme eller
     två, inte dagar, och horisonten på 300 meter gör att de längsta skotthållen bara finns från höjder. Det ska
     prövas mot konceptets avstånd och räckvidder innan det förs in där.
+14. **En byggnad går inte att gömma.** Byggnader skickas till alla inom en radie. Ett fuskprogram kan alltså visa
+    varje bas inom en kilometer, också den som ligger bakom en ås. Det som händer i den är fortfarande dolt.
+15. **Det fria räcker kanske inte.** Fria bibliotek har människor, vanliga djur och allmänna rörelser. Spelets
+    egna rörelser (fältarbete, tretton vapentyper) och ovanliga kroppsplaner finns troligen inte, och hamnar på
+    köplistan.
 
 ## Gjorda val
 
 | Val | Beslut |
 |---|---|
 | Servrarnas körmiljö | Fristående .NET med delat regelbibliotek. Inte Godot utan fönster. |
-| Tjänsternas uppdelning | Alla tjänster som egna program från början |
-| Klustret | Färdiga delar och en egen cellhanterare: ägarregister i PostgreSQL, NATS, Docker Compose och k3s, Orleans för de långsamma tjänsterna |
+| Tjänsternas uppdelning | Ett serverprogram med inre gränser först; en modul flyttas ut när en mätning kräver det |
+| Klustret, när modulerna flyttas ut | Färdiga delar och en egen cellhanterare: ägarregister i PostgreSQL, NATS, Docker Compose och k3s, Orleans för de långsamma tjänsterna |
 | Uppdatering | Kort planerat stopp för cellservrarna, övrigt rullande |
 | Skuggor mellan grannceller | Direkt eller genom NATS: mäts innan det väljs |
 | Vägen till Orleans | Cellservrar och gateway är Orleans-klienter och anropar direkt |
 | Sällskap | Ägs av den cellserver som äger sällskapets ankare |
-| Rutnätet | Rutor som delas i fyra, 2 km till 250 m, med sänkt takt som nödbroms |
+| Rutnätet | Rutor som delas i fyra, 2 km till 250 m |
+| Nödbromsen | Den överfulla rutan och alla rutor inom skotthåll saktar in tillsammans |
+| Löpnumret | Sitter på cellservern, inte på rutan |
+| Samma mark | Lika inom centimetrar; servern avgör där något ska stå exakt |
+| Byggnader | Alltid kända inom en radie (1 km); filtret gäller det som rör sig och pågår |
+| Det handgjorda | Fria bibliotek först, profiler som tal och text, resten på en köplista |
 | Det en spelare bär | Huvudboken äger sakerna, cellservern förbrukningen |
 | Signaturfiltret | En till två gånger i sekunden, med tröghet, mot grov höjdkarta |
 | Rörelse | Klienten rör, servern kontrollerar mot regler |
-| Indelning | Fast rutnät med tilldelning efter last nu, Voronoi som mål bakom samma gränssnitt |
+| Indelning | Ett delbart rutnät med tilldelning efter last. Voronoi är struket. |
 | En värld eller flera | En värld, alla i samma kluster |
 | NPC-beslut | Regler och nytta. Språkmodell bara för text, aldrig för beslut. |
 | Formernas grund | Delgeneratorer och grammatik |
 | Prägelns frihet | Proportioner, delar, yta, mönster, stilmall och stämpel. Stämpeln ur grundformer. |
 | Genererat och handgjort | Allt tillverkat genereras; det levande har handgjord grund som formas av tal |
-| Bildstil | Fotorealistisk som riktning, i tre bildnivåer |
-| Grunddator | AMD Ryzen 5 5600G utan grafikkort, 1080p i 30 bilder i sekunden; den är också utvecklingens dator |
-| Receptens version | Ingen: alla föremål följer senaste generatorn |
+| Bildstil | Sann och stram. Fotorealism är riktningen för framtiden. |
+| Måldator | AMD Ryzen 5 5600G utan grafikkort, 1080p i 30 bilder i sekunden. En bildnivå och en ritare byggs nu. |
+| Receptens version | Måtten fryses i föremålet; utseendet följer senaste generatorn |
 | Hus inuti | Planen är sanningen och räknas i det delade biblioteket; formen är klädsel |
 | Planeten | Ett riktigt klot, ett varv på en timme med det snabbaste markfordonet (radie 25 km), ritat och indelat som en kub med sex sidor |
 | Kropp och plagg | Byggnaden styrs av skelettet, så plaggen följer med |
@@ -659,9 +683,10 @@ klient. Lasttester med hundratals låtsasklienter (1.14) körs utan bild och beh
 
 1. **En cellserver under last:** 300 låtsasklienter mot en .NET-cellserver med LiteNetLib och Arch, tio gånger i
    sekunden. Det som mäts är tiden per varv, skräpsamlarens längsta paus och bandbredden per klient.
-2. **Samma mark:** kända svar för höjd och framkomlighet, lika på Windows och Linux, i klient och server.
-3. **De första delgeneratorerna:** rör, plåt, balk, vägg och skrov, bedömda på stillbilder mot fotografier av
-   verkliga ting, innan resten byggs. Det är provet på om fotorealism och delgeneratorer går ihop.
+2. **Samma mark:** kända svar för höjd och framkomlighet på Windows och Linux, i klient och server, med
+   skillnaden under marginalen.
+3. **De första delgeneratorerna:** rör, plåt, balk, vägg och skrov, bedömda på stillbilder från måldatorn,
+   innan resten byggs. Det är provet på om delgeneratorer håller stilen.
 4. **Överlämning:** en entitet som byter cellserver mitt i en strid, utan att något av värde finns två gånger
    eller ingen gång.
 5. **Löpnumret:** en cellserver fryses, dess ruta ges till en annan, och den frysta släpps. Ingenting den
@@ -671,5 +696,9 @@ klient. Lasttester med hundratals låtsasklienter (1.14) körs utan bild och beh
    sekunden.
 8. **Orleans bredvid last:** tjänsterna på samma maskin som en fullt lastad cellserver, utan att någon av dem
    störs.
-9. **Klotets mark:** en sida av kuben ritad från omloppshöjd ned till marken utan hack, på grunddatorn.
-10. **Trängsel:** 300 karaktärer med genererad utrustning på ett torg, på grunddatorn, mot taken i 2.10.
+9. **Klotets mark:** en sida av kuben ritad från omloppshöjd ned till marken utan hack, på måldatorn.
+10. **Trängsel:** 300 karaktärer med genererad utrustning på ett torg, på måldatorn, mot taken i 2.10.
+11. **Ritaren:** samma scen i Godots lätta och fulla ritare på måldatorn. Den som håller 30 bilder i sekunden
+    med bäst bild väljs, och bara den byggs för.
+
+Mätningarna 5 till 8 gäller klustret och görs när den första modulen flyttas ut. De övriga görs med ett program.
