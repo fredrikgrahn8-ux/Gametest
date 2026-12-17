@@ -196,6 +196,58 @@ public class ServiceRunnerTests
         Assert.Equal("no answer within 0 s from odd", failure.Message);
     }
 
+    [Theory]
+    [InlineData("nats")]
+    [InlineData("cancelled")]
+    public async Task AReplyThatCannotBeSentIsLoggedOnceAndTheModuleKeepsServing(string kind)
+    {
+        var bus = new MemoryMessageBus();
+        var log = new SafeLog();
+        using var cancel = new CancellationTokenSource();
+        var run = new ServiceRunner(bus, [new TestModule("alpha")], log, Fast).RunAsync(cancel.Token);
+        await WaitForLogAsync(log, "every service answered");
+        Exception broken = kind == "nats" ? new InvalidDataException("ReplyTo is empty") : new OperationCanceledException("reply gave up");
+
+        Assert.True(bus.Deliver("service.alpha.hello", new BusRequest(Hello, (_, _) => throw broken)));
+        Assert.True(bus.Deliver("service.alpha.hello", new BusRequest(Hello, (_, _) => throw broken)));
+        var answered = await bus.AskAsync("service.alpha.hello", Hello, TimeSpan.FromSeconds(1), CancellationToken.None);
+        await cancel.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
+
+        Assert.NotNull(answered);
+        Assert.Equal(1, Occurrences(log.ToString(), $"the alpha service failed on a request: {broken.Message}"));
+    }
+
+    [Fact]
+    public async Task AnAnswerThatThrowsCancellationWhileTheRunGoesOnIsAFailedRequest()
+    {
+        var bus = new MemoryMessageBus();
+        var log = new SafeLog();
+        using var cancel = new CancellationTokenSource();
+        var run = new ServiceRunner(bus, [new CancellingModule("edgy")], log, Fast).RunAsync(cancel.Token);
+        await WaitForLogAsync(log, "every service answered");
+
+        var answered = await bus.AskAsync("service.edgy.hello", Hello, TimeSpan.FromSeconds(1), CancellationToken.None);
+        await cancel.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
+
+        Assert.NotNull(answered);
+        Assert.Equal(1, Occurrences(log.ToString(), "the edgy service failed on a request: edgy gave up"));
+    }
+
+    [Fact]
+    public async Task AnAskThatThrowsFailsTheRunPromptly()
+    {
+        var bus = new FailingAskBus(new MemoryMessageBus());
+        var log = new SafeLog();
+        var runner = new ServiceRunner(bus, [new TestModule("alpha")], log, Fast);
+
+        var failure = await Assert.ThrowsAsync<IOException>(() => runner.RunAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(2)));
+
+        Assert.Equal("the bus is gone", failure.Message);
+        Assert.DoesNotContain("every service answered", log.ToString());
+    }
+
     private static int Occurrences(string text, string part) =>
         (text.Length - text.Replace(part, "", StringComparison.Ordinal).Length) / part.Length;
 
@@ -239,6 +291,23 @@ public class ServiceRunnerTests
         public string Subject { get; } = Subjects.ServiceHello(name);
 
         public byte[]? Answer(byte[] request) => reply;
+    }
+
+    // Throws cancellation on its first request only, while nothing has cancelled the run.
+    private sealed class CancellingModule(string name) : ServiceModule(name, "gives up")
+    {
+        private int _seen;
+
+        public override byte[]? Answer(byte[] request) =>
+            Interlocked.Increment(ref _seen) == 1 ? throw new OperationCanceledException($"{Name} gave up") : base.Answer(request);
+    }
+
+    private sealed class FailingAskBus(MemoryMessageBus inner) : IMessageBus
+    {
+        public Task<IBusSubscription> SubscribeAsync(string subject, CancellationToken cancellation) => inner.SubscribeAsync(subject, cancellation);
+
+        public Task<byte[]?> AskAsync(string subject, byte[] request, TimeSpan timeout, CancellationToken cancellation) =>
+            throw new IOException("the bus is gone");
     }
 
     private sealed class TestModule(string name) : ServiceModule(name, $"{name} does its work");

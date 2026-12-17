@@ -36,6 +36,10 @@ internal sealed class MemoryMessageBus : IMessageBus
         return new Subscription(channel);
     }
 
+    /// <summary>Puts a request as it is on a subject, as a wire would deliver one whose reply cannot be sent.</summary>
+    public bool Deliver(string subject, BusRequest request) =>
+        _listeners.TryGetValue(subject, out var channel) && channel.Writer.TryWrite(request);
+
     public async Task<byte[]?> AskAsync(string subject, byte[] request, TimeSpan timeout, CancellationToken cancellation)
     {
         _events.Enqueue("ask");

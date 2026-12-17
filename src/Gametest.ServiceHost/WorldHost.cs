@@ -36,7 +36,7 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
         await store.ResetAsync(cancellation).ConfigureAwait(false);
         await store.SaveMapAsync(registry.Map, cancellation).ConfigureAwait(false);
         await log.WriteLineAsync(store is MemoryRegistryStore ? "registry: in memory" : "registry: PostgreSQL").ConfigureAwait(false);
-        return await Supervisor.RunAsync("the service host", log, cancellation, ListenAsync, ClockAsync, LoopAsync).ConfigureAwait(false);
+        return await Supervisor.RunAsync("the world module", log, cancellation, ListenAsync, ClockAsync, LoopAsync).ConfigureAwait(false);
     }
 
     /// <summary>One subscription for the whole world module, so NATS keeps the order of a player's join and left.</summary>

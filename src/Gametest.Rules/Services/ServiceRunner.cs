@@ -77,26 +77,22 @@ public sealed class ServiceRunner(IMessageBus bus, IReadOnlyList<IServiceModule>
         var failureLogged = false;
         await foreach (var request in subscription.ReadAllAsync(cancellation).ConfigureAwait(false))
         {
-            byte[]? reply;
             try
             {
-                reply = module.Answer(request.Data);
+                if (module.Answer(request.Data) is { } reply)
+                {
+                    await request.ReplyAsync(reply, cancellation).ConfigureAwait(false);
+                }
             }
-            catch (Exception e) when (e is not OperationCanceledException)
+            catch (Exception e) when (!cancellation.IsCancellationRequested)
             {
-                // Counts as a bad request: no reply, and the module keeps serving.
+                // An answer that throws, or a reply that cannot be sent (a request with no reply subject), counts as
+                // a bad request: no reply, and the module keeps serving.
                 if (!failureLogged)
                 {
                     failureLogged = true;
                     await _log.WriteLineAsync($"the {module.Name} service failed on a request: {e.Message}").ConfigureAwait(false);
                 }
-
-                continue;
-            }
-
-            if (reply is not null)
-            {
-                await request.ReplyAsync(reply, cancellation).ConfigureAwait(false);
             }
         }
     }
@@ -108,8 +104,9 @@ public sealed class ServiceRunner(IMessageBus bus, IReadOnlyList<IServiceModule>
         {
             await CallAsync(serving.Token).ConfigureAwait(false);
         }
-        catch (InvalidOperationException)
+        catch (Exception) when (!serving.IsCancellationRequested)
         {
+            // Any failure, not only a missing answer, so that the run never goes on with no roll call.
             await serving.CancelAsync().ConfigureAwait(false);
             throw;
         }

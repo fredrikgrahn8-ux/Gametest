@@ -58,6 +58,13 @@ public class StrangersTests
             .Select(Path.GetFileName);
         Assert.Equal(["ServiceModules.cs"], naming);
 
+        // A global using in the list would let every other file name a module without the text above.
+        var globals = sources
+            .Where(path => File.ReadLines(path).Any(line =>
+                line.TrimStart().StartsWith("global using", StringComparison.Ordinal) && line.Contains("Gametest.Services", StringComparison.Ordinal)))
+            .Select(Path.GetFileName);
+        Assert.Empty(globals);
+
         var usings = XDocument.Load(Path.Combine(host, "Gametest.ServiceHost.csproj")).Descendants("Using")
             .Select(u => (string?)u.Attribute("Include") ?? "");
         Assert.DoesNotContain(usings, u => u.StartsWith("Gametest.Services", StringComparison.Ordinal));
@@ -67,8 +74,7 @@ public class StrangersTests
     public void AModuleHoldsNoStateOfItsOwn()
     {
         const BindingFlags all = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.FlattenHierarchy;
-        var baseFields = typeof(ServiceModule).GetFields(BindingFlags.Instance | all).Select(f => f.Name).ToHashSet();
-        Assert.NotEmpty(baseFields);
+        Assert.NotEmpty(AllInstanceFields(typeof(ServiceModule)));
 
         Assert.Equal(9, ServiceModules.All.Count);
         foreach (var type in ServiceModules.All.Select(m => m.GetType()))
