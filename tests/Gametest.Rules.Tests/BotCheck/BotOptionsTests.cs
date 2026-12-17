@@ -50,6 +50,20 @@ public class BotOptionsTests
     [Fact]
     public void TheUsageNamesTheFlags()
     {
-        Assert.Equal("usage: Gametest.Bot [--address <ip>] --count <n> --seconds <s> [--report <path>]", BotOptions.Usage);
+        Assert.Equal("usage: Gametest.Bot [--address <ip>] --count <n> --seconds <s> [--report <path>] [--walk border|corner]", BotOptions.Usage);
+    }
+
+    [Fact]
+    public void WalkFlagIsRead()
+    {
+        Assert.Equal(Walk.Corner, BotOptions.Parse(["--count", "5", "--seconds", "9", "--walk", "corner"])!.Walk);
+        Assert.Equal(Walk.Border, BotOptions.Parse(["--count", "5", "--seconds", "9", "--walk", "border"])!.Walk);
+        Assert.Equal(Walk.Border, BotOptions.Parse(["--count", "5", "--seconds", "9"])!.Walk);
+    }
+
+    [Fact]
+    public void UnknownWalkIsRefused()
+    {
+        Assert.Null(BotOptions.Parse(["--count", "5", "--seconds", "9", "--walk", "diagonal"]));
     }
 }
