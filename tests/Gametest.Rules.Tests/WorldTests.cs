@@ -2,7 +2,15 @@ namespace Gametest.Rules.Tests;
 
 public class WorldTests
 {
-    private static World Across() => new(Preset.Parse(File.ReadAllText(PresetPath())));
+    private static Preset AcrossPreset() => Preset.Parse(File.ReadAllText(PresetPath()));
+
+    private static World Across() => WorldOver(AcrossPreset(), out _);
+
+    private static World WorldOver(Preset preset, out Registry registry)
+    {
+        registry = new Registry(preset.Partition);
+        return new World(preset, registry);
+    }
 
     private static string PresetPath()
     {
@@ -64,5 +72,22 @@ public class WorldTests
         world.Leave(42);
 
         Assert.Equal(-500, world.Join(7).Place.XCm);
+    }
+
+    [Fact]
+    public void AJoinAfterAReplacementGoesToTheSurvivor()
+    {
+        var world = WorldOver(AcrossPreset(), out var registry);
+        var t0 = new DateTimeOffset(2026, 12, 17, 12, 0, 0, TimeSpan.Zero);
+        registry.Register(1, 1, t0);
+        registry.Register(2, 2, t0);
+        registry.Report(1, 1, t0 + TimeSpan.FromSeconds(3));
+        registry.ReplaceSilent(t0 + TimeSpan.FromSeconds(4), () => 3);
+
+        world.Join(7);
+        var second = world.Join(8);
+
+        Assert.Equal(1, second.Server);
+        Assert.Equal(500, second.Place.XCm);
     }
 }

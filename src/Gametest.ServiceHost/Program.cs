@@ -39,5 +39,5 @@ using var sigterm = System.Runtime.InteropServices.PosixSignalRegistration.Creat
     });
 
 await using var nats = new NatsClient(new NatsOpts { Url = natsUrl, RetryOnInitialConnect = true });
-var clean = await new WorldHost(new World(preset), presetJson, nats, Console.Out).RunAsync(stop.Token);
+var clean = await new WorldHost(new World(preset, new Registry(preset.Partition)), presetJson, nats, Console.Out).RunAsync(stop.Token);
 return clean ? 0 : 1;

@@ -6,13 +6,14 @@ namespace Gametest.Rules;
 /// The world module's state: which player holds which preset place, and so which cell server a joiner starts on.
 /// Single-threaded; the service host's one loop is the only caller.
 /// </summary>
-public sealed class World(Preset preset)
+public sealed class World(Preset preset, Registry registry)
 {
     private readonly Preset preset = preset ?? throw new ArgumentNullException(nameof(preset));
+    private readonly Registry registry = registry ?? throw new ArgumentNullException(nameof(registry));
     private readonly Dictionary<int, int> placeIndex = [];
 
     /// <summary>
-    /// The lowest free place, and the server that owns it. A player already placed gets the same answer again, so
+    /// The lowest free place, and the server that owns it now. A player already placed gets the same answer again, so
     /// a join asked twice (the first answer lost) is answered.
     /// </summary>
     public JoinReply Join(int playerId)
@@ -39,6 +40,6 @@ public sealed class World(Preset preset)
     private JoinReply Reply(int index)
     {
         var place = preset.PlaceFor(index);
-        return new JoinReply(preset.Partition.OwnerOf(place.XCm, place.ZCm), place);
+        return new JoinReply(registry.Partition.OwnerOf(place.XCm, place.ZCm), place);
     }
 }
