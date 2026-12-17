@@ -79,5 +79,16 @@ else
 await using var nats = new NatsClient(new NatsOpts { Url = natsUrl, RetryOnInitialConnect = true });
 var registry = new Registry(preset.Partition, preset.CellManager);
 var host = new WorldHost(new World(preset, registry), registry, store, presetJson, nats, Console.Out, TimeProvider.System);
-var clean = await host.RunAsync(stop.Token);
+var clean = await Supervisor.RunAsync(
+    "the service host",
+    Console.Out,
+    stop.Token,
+    async token =>
+    {
+        if (!await host.RunAsync(token))
+        {
+            throw new InvalidOperationException("the world module failed");
+        }
+    },
+    token => ServiceEndpoints.RunAsync(nats, ServiceModules.All, Console.Out, token));
 return clean ? 0 : 1;
