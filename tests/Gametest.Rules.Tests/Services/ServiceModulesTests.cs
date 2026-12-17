@@ -1,3 +1,4 @@
+using Gametest.Rules.Protocol;
 using Gametest.Rules.Services;
 using Gametest.ServiceHost;
 
@@ -27,24 +28,53 @@ public class ServiceModulesTests
     }
 
     [Fact]
-    public async Task EveryListedModuleAnswersThroughTheBus()
+    public void EveryListedModuleAnswersHelloWithItsNameAndResponsibility()
     {
-        var log = new SafeLog();
-        using var cancel = new CancellationTokenSource();
-        var timing = new RollCallTiming(TimeSpan.FromMilliseconds(50), TimeSpan.FromSeconds(5));
-        var run = new ServiceRunner(new MemoryMessageBus(), ServiceModules.All, log, timing).RunAsync(cancel.Token);
+        var hello = Codec.EncodeInternal(new HelloRequest("test"));
 
-        var deadline = DateTime.UtcNow.AddSeconds(5);
-        while (!log.ToString().Contains("every service answered", StringComparison.Ordinal) && !run.IsCompleted)
+        foreach (var module in ServiceModules.All)
         {
-            Assert.True(DateTime.UtcNow < deadline, "The roll call never ended.");
-            await Task.Delay(10);
+            var reply = Codec.DecodeInternal<HelloReply>(module.Answer(hello)!);
+            Assert.Equal(new HelloReply(module.Name, module.Responsibility), reply);
         }
+    }
 
-        await cancel.CancelAsync();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
+    [Fact]
+    public void EveryListedModuleHasASubjectOfItsOwn()
+    {
+        Assert.Equal(ServiceModules.All.Select(m => Subjects.ServiceHello(m.Name)), ServiceModules.All.Select(m => m.Subject));
+        Assert.Equal(ServiceModules.All.Count, ServiceModules.All.Select(m => m.Subject).Distinct(StringComparer.Ordinal).Count());
+    }
 
-        var lines = log.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
-        Assert.Equal([$"services listening: {Names}", $"every service answered: {Names}"], lines);
+    [Fact]
+    public async Task TheRollCallOverEveryListedModuleEndsWithTheExactLines()
+    {
+        var modules = ServiceModules.All;
+
+        await RollCall.CallAsync(
+            modules,
+            (subject, request, _) => Task.FromResult(modules.Single(m => m.Subject == subject).Answer(request)),
+            TimeSpan.FromMilliseconds(50),
+            TimeSpan.FromSeconds(5),
+            CancellationToken.None);
+
+        Assert.Equal($"services listening: {Names}", RollCall.ListeningLine(modules));
+        Assert.Equal($"every service answered: {Names}", RollCall.AnsweredLine(modules));
+    }
+
+    [Theory]
+    [InlineData("garbage")]
+    [InlineData("empty hello")]
+    [InlineData("nothing")]
+    public void ABadRequestGetsNoAnswer(string kind)
+    {
+        byte[] request = kind switch
+        {
+            "garbage" => [1, 2, 3],
+            "empty hello" => Codec.EncodeInternal(new HelloRequest("")),
+            _ => [],
+        };
+
+        Assert.All(ServiceModules.All, module => Assert.Null(module.Answer(request)));
     }
 }

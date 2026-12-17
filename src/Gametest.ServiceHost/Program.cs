@@ -1,6 +1,5 @@
 using System.Reflection;
 using Gametest.Rules;
-using Gametest.Rules.Services;
 using Gametest.ServiceHost;
 using NATS.Client.Core;
 using NATS.Net;
@@ -80,7 +79,6 @@ else
 await using var nats = new NatsClient(new NatsOpts { Url = natsUrl, RetryOnInitialConnect = true });
 var registry = new Registry(preset.Partition, preset.CellManager);
 var host = new WorldHost(new World(preset, registry), registry, store, presetJson, nats, Console.Out, TimeProvider.System);
-var services = new ServiceRunner(new NatsMessageBus(nats), ServiceModules.All, Console.Out);
 var clean = await Supervisor.RunAsync(
     "the service host",
     Console.Out,
@@ -92,5 +90,5 @@ var clean = await Supervisor.RunAsync(
             throw new InvalidOperationException("the world module failed");
         }
     },
-    services.RunAsync);
+    token => ServiceEndpoints.RunAsync(nats, ServiceModules.All, Console.Out, token));
 return clean ? 0 : 1;
