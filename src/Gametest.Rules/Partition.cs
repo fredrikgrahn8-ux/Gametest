@@ -421,4 +421,35 @@ public sealed class Partition
 
         return new Partition(owners, west);
     }
+
+    /// <summary>
+    /// Three servers meeting at one corner; cells of 2 km -5..4 on both axes. A cell west of <paramref name="xCm"/> is
+    /// <paramref name="west"/>; of the rest, a cell south of <paramref name="zCm"/> (lower z) is <paramref name="southEast"/>
+    /// and the others are <paramref name="northEast"/>. The corner point itself is in the north-east cell.
+    /// </summary>
+    public static Partition CornerAt(int xCm, int zCm, int west, int southEast, int northEast)
+    {
+        if (xCm % CellSizeCm != 0 || zCm % CellSizeCm != 0)
+        {
+            throw new InvalidDataException($"The corner at ({xCm}, {zCm}) cm is not on a cell edge (multiples of {CellSizeCm} cm).");
+        }
+
+        if (west <= 0 || southEast <= 0 || northEast <= 0 || west == southEast || west == northEast || southEast == northEast)
+        {
+            throw new InvalidDataException($"The corner's servers ({west}, {southEast}, {northEast}) are not three different positive numbers.");
+        }
+
+        var edgeX = xCm / CellSizeCm;
+        var edgeZ = zCm / CellSizeCm;
+        var owners = new Dictionary<CellKey, int>();
+        for (var x = -5; x <= 4; x++)
+        {
+            for (var z = -5; z <= 4; z++)
+            {
+                owners[new CellKey(0, x, z)] = x < edgeX ? west : (z < edgeZ ? southEast : northEast);
+            }
+        }
+
+        return new Partition(owners, west);
+    }
 }

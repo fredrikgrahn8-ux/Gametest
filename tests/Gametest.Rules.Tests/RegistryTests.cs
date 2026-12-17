@@ -337,4 +337,29 @@ public class RegistryTests
         Assert.Equal("cell 3/-7/1 drifts back to cell server 1", new ManagedChange(new CellChange(CellChangeKind.Drift, new CellKey(3, -7, 1), 1), 2, 0, 0).Describe());
         Assert.Equal("the default area drifts back to cell server 1", new ManagedChange(new CellChange(CellChangeKind.DefaultDrift, default, 1), 2, 0, 0).Describe());
     }
+
+    [Fact]
+    public void ReplaceSilentAmongThreeGivesToOneSurvivor()
+    {
+        var registry = new Registry(Partition.CornerAt(0, 0, 1, 2, 3), new CellManagerSettings());
+        registry.Register(1, 1, T0);
+        registry.Register(2, 2, T0);
+        registry.Register(3, 3, T0);
+        registry.Report(2, 2, T0 + TimeSpan.FromSeconds(3));
+        registry.Report(3, 3, T0 + TimeSpan.FromSeconds(3));
+
+        var change = registry.ReplaceSilent(T0 + TimeSpan.FromSeconds(4), () => 9)!;
+
+        // Servers 2 and 3 hold 25 cells each; the lower number is the survivor.
+        Assert.Equal([new Move(1, 2)], change.Moves);
+        Assert.Equal(2, registry.Partition.OwnerOf(-100_000, 0));
+        Assert.Equal(2, registry.Partition.OwnerOf(100_000, -100_000));
+        Assert.Equal(3, registry.Partition.OwnerOf(100_000, 100_000));
+        Assert.Equal(76, registry.Partition.CellsOf(2)); // 25 of its own, 50 of server 1, and the default area
+        Assert.Equal(9, Entry(registry.Map, 2).Current);
+        Assert.Equal(3, Entry(registry.Map, 3).Current);
+        Assert.True(Entry(registry.Map, 1).Replaced);
+        Assert.False(Entry(registry.Map, 3).Replaced);
+        Assert.True(registry.Partition.IsContiguous(2));
+    }
 }

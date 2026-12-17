@@ -36,6 +36,11 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
             throw new InvalidDataException("The preset has no places.");
         }
 
+        if (file.Border is not null && file.Corner is not null)
+        {
+            throw new InvalidDataException("The preset has both a border and a corner; it can have only one.");
+        }
+
         var cellManager = file.CellManager is { } c ? c.ToSettings() : new CellManagerSettings();
         cellManager.Check();
 
@@ -43,7 +48,9 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
             file.Name ?? string.Empty,
             places.ConvertAll(p => new State(p.XCm, p.ZCm, Heading.Normalise(p.HeadingCentiDegrees))))
         {
-            Partition = file.Border is { } b ? Partition.SplitAtX(b.XCm, b.West, b.East) : Partition.SingleServer(),
+            Partition = file.Border is { } b
+                ? Partition.SplitAtX(b.XCm, b.West, b.East)
+                : file.Corner is { } c3 ? Partition.CornerAt(c3.XCm, c3.ZCm, c3.West, c3.SouthEast, c3.NorthEast) : Partition.SingleServer(),
             ShowBorder = file.ShowBorder,
             CellManager = cellManager,
         };
@@ -70,7 +77,7 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
         return new State(x, z, last.HeadingCentiDegrees);
     }
 
-    private sealed record PresetFile(string? Name, List<PlaceFile>? Places, BorderFile? Border, bool ShowBorder, CellManagerFile? CellManager);
+    private sealed record PresetFile(string? Name, List<PlaceFile>? Places, BorderFile? Border, CornerFile? Corner, bool ShowBorder, CellManagerFile? CellManager);
 
     private sealed record CellManagerFile(int? SplitAbove, int? MergeAtMost, int? ServerCeiling, int? ServerFloor, double? PaceSeconds)
     {
@@ -91,6 +98,8 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
     }
 
     private sealed record BorderFile(int XCm, int West, int East);
+
+    private sealed record CornerFile(int XCm, int ZCm, int West, int SouthEast, int NorthEast);
 
     private sealed record PlaceFile(int XCm, int ZCm, int HeadingCentiDegrees);
 }
