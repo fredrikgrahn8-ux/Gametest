@@ -75,15 +75,23 @@ trap 'exit 143' TERM
 
 docker compose up -d --quiet-pull
 # As at the smoke run's start: every cell server registered with the world module, and the gateway listening.
+# One bounded read of a service's log; a here-string tests it, so no closed pipe can kill docker and fake a missing line.
+log_of() {
+    timeout 10 docker compose logs --no-color "$1" 2>/dev/null || true
+}
 ready() {
-    local server service
+    local server service log
+    log="$(log_of "$world_service")"
     for server in "${servers[@]}"; do
-        docker compose logs "$world_service" | grep -q "cell server $server registered" || return 1
+        grep -q "cell server $server registered" <<<"$log" || return 1
     done
-    docker compose logs gateway | grep -q "listening on udp" || return 1
+    log="$(log_of gateway)"
+    grep -q "listening on udp" <<<"$log" || return 1
     # The full form: every service program has answered its one call over NATS.
     for service in ${services[@]+"${services[@]}"}; do
-        docker compose logs "module-$service" | grep -q "every service answered: $service" || return 1
+        (( SECONDS - start < 90 )) || return 1
+        log="$(log_of "module-$service")"
+        grep -q "every service answered: $service" <<<"$log" || return 1
     done
 }
 start=$SECONDS
@@ -91,7 +99,8 @@ until ready; do
     if (( SECONDS - start >= 90 )); then
         echo "bot check: red: the cluster did not start within 90 s"
         for service in ${services[@]+"${services[@]}"}; do
-            if ! docker compose logs "module-$service" | grep -q "every service answered: $service"; then
+            log="$(log_of "module-$service")"
+            if ! grep -q "every service answered: $service" <<<"$log"; then
                 echo "bot check: red: module-$service did not log that its service answered"
             fi
         done
