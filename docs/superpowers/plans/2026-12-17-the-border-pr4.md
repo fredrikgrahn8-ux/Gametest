@@ -228,3 +228,12 @@
     - the four tests.
   - **The push count.**
 - [ ] **Step 3: Wait for CI.** Report each check by name, SonarCloud included. If the Sonar gate fails on coverage, do not touch `ci.yml`: report it to the owner.
+
+## Amendment, 17 December 2026: the owner's decision after the final review
+
+The final review found that `ServiceRunner`, `IMessageBus` and `NatsMessageBus` rebuild what `NATS.Client.Services` 3.4.1 already gives (it ships inside NATS.Net 3.4.1): named services, endpoints on subjects, the serving loops, error replies and discovery (`$SRV.PING`, `$SRV.INFO`). Under hand-over rule 3 the owner chose, on 17 December 2026, to take the finished part:
+
+- **Each module is hosted as a `NATS.Client.Services` service** named after the module, with one endpoint `hello` on `Subjects.ServiceHello(name)`. The endpoint calls `IServiceModule.Answer` unchanged, so the modules and the strangers tests stay as they are.
+- **The own runner, the bus seam and their tests are removed:** `ServiceRunner`, `RollCallTiming`, `IMessageBus`, `IBusSubscription`, `BusRequest`, `NatsMessageBus` and `MemoryMessageBus`.
+- **The roll call stays** with the same log lines and the same 10 s limit, asked through NATS. A service that has not answered within 10 s stops the service host, as before.
+- **The hosting lives in one file,** `src/Gametest.ServiceHost/ServiceEndpoints.cs`. The owner said yes to adding that file to the coverage exclusion in `ci.yml` if the Sonar gate needs it. No other CI change is allowed, with at most one fix push.
