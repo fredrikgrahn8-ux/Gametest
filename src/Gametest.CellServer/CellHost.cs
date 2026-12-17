@@ -13,9 +13,9 @@ namespace Gametest.CellServer;
 /// world module gave it. It hands a player that walks into a neighbour's cells over to that neighbour, takes over
 /// the players a neighbour hands to it, sends each neighbour shadows of its players near the border, and reports its
 /// players to the world module every second. It takes a new number or map when told, takes up a fallen server's
-/// players from their next state, and stops when it was replaced. The subscriptions and the report only queue what
-/// they receive; the turn loop is the one place that touches the cell, the number and the map, so they stay
-/// single-threaded.
+/// players from their next state, and stops when it was replaced. Its <see cref="CellInbox"/>, opened before the
+/// assignment was asked for, and the report only queue what they receive; the turn loop is the one place that
+/// touches the cell, the number and the map, so they stay single-threaded.
 /// </summary>
 public sealed class CellHost
 {
@@ -38,20 +38,13 @@ public sealed class CellHost
     private readonly INatsClient nats;
     private readonly TextWriter log;
 
-    private readonly string joinedSubject;
-    private readonly string leftSubject;
-    private readonly string stateSubject;
-    private readonly string handOverSubject;
-    private readonly string shadowsSubject;
-    private readonly string takenSubject;
+    private readonly CellInbox inbox;
 
     // Players handed over lately: the cell server they went to, and the last turn their states are sent on.
     private readonly Dictionary<int, (int Server, uint Until)> forwards = [];
 
     // Each refused sender and number is said once.
-    private readonly HashSet<(Kind Kind, int Server, long Fence)> refusedSaid = [];
-
-    private readonly Channel<Incoming> queue = Channel.CreateUnbounded<Incoming>(new UnboundedChannelOptions { SingleReader = true });
+    private readonly HashSet<(IncomingKind Kind, int Server, long Fence)> refusedSaid = [];
 
     // Touched only by the turn loop.
     private long fence;
@@ -63,26 +56,22 @@ public sealed class CellHost
     // What the report sends: published by the turn loop, read by the report.
     private volatile Snapshot snapshot;
 
-    public CellHost(Cell cell, Preset preset, int server, long fence, PartitionMap map, string serverCommit, INatsClient nats, TextWriter log)
+    public CellHost(Cell cell, Preset preset, int server, long fence, PartitionMap map, string serverCommit, INatsClient nats, CellInbox inbox, TextWriter log)
     {
         ArgumentNullException.ThrowIfNull(map);
+        ArgumentNullException.ThrowIfNull(inbox);
         this.cell = cell;
         this.preset = preset;
         this.server = server;
         this.serverCommit = serverCommit;
         this.nats = nats;
+        this.inbox = inbox;
         this.log = log;
         this.fence = fence;
         this.map = map;
         partition = Partition.FromMap(map);
         neighbours = NeighboursIn(partition);
         snapshot = new Snapshot(fence, []);
-        joinedSubject = Subjects.Cell(server, "joined");
-        leftSubject = Subjects.Cell(server, "left");
-        stateSubject = Subjects.Cell(server, "state");
-        handOverSubject = Subjects.Cell(server, "handover");
-        shadowsSubject = Subjects.Cell(server, "shadows");
-        takenSubject = Subjects.Cell(server, "taken");
     }
 
     /// <summary>
@@ -96,8 +85,7 @@ public sealed class CellHost
             "the cell server",
             log,
             stopping.Token,
-            ListenAsync,
-            ListenPartitionAsync,
+            inbox.ListenAsync,
             token => TurnLoopAsync(stopping, token),
             ReportAsync).ConfigureAwait(false);
         return healthy && !replaced;
@@ -135,7 +123,7 @@ public sealed class CellHost
                 var reply = await nats.RequestAsync<byte[], byte[]>(Subjects.WorldOwned, report, replyOpts: replyOpts, cancellationToken: cancellation).ConfigureAwait(false);
                 if (reply.Data is { } data)
                 {
-                    queue.Writer.TryWrite(new Incoming(Kind.Verdict, data, null));
+                    inbox.Post(new Incoming(IncomingKind.Verdict, data, null));
                     silentSaid = false;
                 }
             }
@@ -146,41 +134,6 @@ public sealed class CellHost
                     await log.WriteLineAsync("the world module does not answer the report").ConfigureAwait(false);
                     silentSaid = true;
                 }
-            }
-        }
-    }
-
-    /// <summary>The world module's news of the partition, outside <c>cell.&lt;n&gt;.&gt;</c>, queued like the rest.</summary>
-    private async Task ListenPartitionAsync(CancellationToken cancellation)
-    {
-        await foreach (var message in nats.SubscribeAsync<byte[]>(Subjects.PartitionChanged, cancellationToken: cancellation).ConfigureAwait(false))
-        {
-            if (message.Data is { } data)
-            {
-                queue.Writer.TryWrite(new Incoming(Kind.PartitionChanged, data, null));
-            }
-        }
-    }
-
-    /// <summary>One subscription for the whole cell, so NATS keeps the order of a player's joined, state and left.</summary>
-    private async Task ListenAsync(CancellationToken cancellation)
-    {
-        var all = $"cell.{server.ToString(CultureInfo.InvariantCulture)}.>";
-        await foreach (var message in nats.SubscribeAsync<byte[]>(all, cancellationToken: cancellation).ConfigureAwait(false))
-        {
-            Kind? kind = message.Subject switch
-            {
-                var s when s == joinedSubject => Kind.Joined,
-                var s when s == leftSubject => Kind.Left,
-                var s when s == stateSubject => Kind.State,
-                var s when s == handOverSubject => Kind.HandOver,
-                var s when s == shadowsSubject => Kind.Shadows,
-                var s when s == takenSubject => Kind.Taken,
-                _ => null,
-            };
-            if (kind is { } known && message.Data is { } data)
-            {
-                queue.Writer.TryWrite(new Incoming(known, data, FromServer(message.Headers)));
             }
         }
     }
@@ -200,7 +153,7 @@ public sealed class CellHost
             forwards.Remove(expired);
         }
 
-        while (queue.Reader.TryRead(out var item))
+        while (inbox.TryRead(out var item))
         {
             Handle(item, turn, toPlayers, toServers);
             if (replaced)
@@ -240,14 +193,14 @@ public sealed class CellHost
     {
         switch (item.Kind)
         {
-            case Kind.Joined:
+            case IncomingKind.Joined:
                 if (TryDecodeEnvelope(item.Data) is { Payload: { } payload } joined && Codec.TryDecodeInternal<JoinReply>(payload) is { } reply)
                 {
                     Join(joined.PlayerId, reply.Place, toPlayers);
                 }
 
                 break;
-            case Kind.Left:
+            case IncomingKind.Left:
                 if (TryDecodeEnvelope(item.Data) is { } left)
                 {
                     log.WriteLine($"client left {left.PlayerId}");
@@ -259,7 +212,7 @@ public sealed class CellHost
                 }
 
                 break;
-            case Kind.State:
+            case IncomingKind.State:
                 if (TryDecodeEnvelope(item.Data) is { } envelope && TryDecodeState(envelope.Payload) is { } state)
                 {
                     // Sent after the hand-over, so the new owner gets it after it has adopted the player. The bridge
@@ -277,38 +230,38 @@ public sealed class CellHost
                 }
 
                 break;
-            case Kind.HandOver:
+            case IncomingKind.HandOver:
                 if (Codec.TryDecodeInternal<HandOver>(item.Data) is { } handOver
-                    && (item.FromServer is not { } sender || IsCurrent(Kind.HandOver, sender, handOver.Fence)))
+                    && (item.FromServer is not { } sender || IsCurrent(IncomingKind.HandOver, sender, handOver.Fence)))
                 {
                     Adopt(handOver, item.FromServer, toPlayers, toServers);
                 }
 
                 break;
-            case Kind.Shadows:
+            case IncomingKind.Shadows:
                 if (Codec.TryDecodeInternal<ShadowCopies>(item.Data) is { } copies
                     && copies.FromServer != server
-                    && IsCurrent(Kind.Shadows, copies.FromServer, copies.Fence))
+                    && IsCurrent(IncomingKind.Shadows, copies.FromServer, copies.Fence))
                 {
                     cell.SetShadows(copies.FromServer, copies.Players, turn);
                 }
 
                 break;
-            case Kind.Taken:
+            case IncomingKind.Taken:
                 if (TryDecodeEnvelope(item.Data) is { PlayerId: > 0 } taken)
                 {
                     cell.Expect(taken.PlayerId);
                 }
 
                 break;
-            case Kind.PartitionChanged:
+            case IncomingKind.PartitionChanged:
                 if (Codec.TryDecodeInternal<PartitionChanged>(item.Data) is { } changed)
                 {
                     Take(changed.Map, changed.Map.Servers.FirstOrDefault(s => s.Server == server)?.Current);
                 }
 
                 break;
-            case Kind.Verdict:
+            case IncomingKind.Verdict:
                 if (Codec.TryDecodeInternal<OwnedReply>(item.Data) is { } verdict)
                 {
                     TakeVerdict(verdict);
@@ -405,7 +358,7 @@ public sealed class CellHost
     /// Whether a hand-over or shadows come from the sender's running instance, by the map held here. A refusal is
     /// said once per sender and number.
     /// </summary>
-    private bool IsCurrent(Kind kind, int sender, long senderFence)
+    private bool IsCurrent(IncomingKind kind, int sender, long senderFence)
     {
         if (Fencing.IsCurrentInstance(map, sender, senderFence))
         {
@@ -414,7 +367,7 @@ public sealed class CellHost
 
         if (refusedSaid.Add((kind, sender, senderFence)))
         {
-            var what = kind == Kind.HandOver ? "a hand-over" : "shadows";
+            var what = kind == IncomingKind.HandOver ? "a hand-over" : "shadows";
             log.WriteLine($"refused {what} from cell server {sender}: fencing number {senderFence} is old");
         }
 
@@ -487,14 +440,6 @@ public sealed class CellHost
 
     private int[] NeighboursIn(Partition current) => [.. current.Servers.Where(s => s != server).Order()];
 
-    private static int? FromServer(NatsHeaders? headers) =>
-        headers is not null
-        && headers.TryGetValue(FromServerHeader, out var values)
-        && int.TryParse(values.ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var n)
-        && n > 0
-            ? n
-            : null;
-
     private static Envelope? TryDecodeEnvelope(byte[] data)
     {
         try
@@ -519,19 +464,136 @@ public sealed class CellHost
         }
     }
 
-    private enum Kind
-    {
-        Joined,
-        Left,
-        State,
-        HandOver,
-        Shadows,
-        Taken,
-        PartitionChanged,
-        Verdict,
-    }
-
-    private readonly record struct Incoming(Kind Kind, byte[] Data, int? FromServer);
-
     private sealed record Snapshot(long Fence, int[] Players);
 }
+
+/// <summary>
+/// A cell server's subscriptions to <c>cell.&lt;n&gt;.&gt;</c> and <c>partition.changed</c>, opened before it asks
+/// the world module for its assignment, and the one queue the turn loop reads. A cell server that comes back before it
+/// was replaced is told at once, after its assignment reply, that its players were moved to it, and the gateway sends
+/// each of them a <c>taken</c>; opened later, it would miss them, and those players would stand frozen for good.
+/// What arrives before the turn loop starts waits in the queue.
+/// </summary>
+public sealed class CellInbox : IAsyncDisposable
+{
+    private readonly Channel<Incoming> queue = Channel.CreateUnbounded<Incoming>(new UnboundedChannelOptions { SingleReader = true });
+    private readonly INatsSub<byte[]> cellSub;
+    private readonly INatsSub<byte[]> partitionSub;
+    private readonly CancellationTokenSource stop = new();
+    private readonly Task pumps;
+    private readonly string joinedSubject;
+    private readonly string leftSubject;
+    private readonly string stateSubject;
+    private readonly string handOverSubject;
+    private readonly string shadowsSubject;
+    private readonly string takenSubject;
+
+    private CellInbox(int server, INatsSub<byte[]> cellSub, INatsSub<byte[]> partitionSub)
+    {
+        this.cellSub = cellSub;
+        this.partitionSub = partitionSub;
+        joinedSubject = Subjects.Cell(server, "joined");
+        leftSubject = Subjects.Cell(server, "left");
+        stateSubject = Subjects.Cell(server, "state");
+        handOverSubject = Subjects.Cell(server, "handover");
+        shadowsSubject = Subjects.Cell(server, "shadows");
+        takenSubject = Subjects.Cell(server, "taken");
+        pumps = Task.WhenAll(
+            Task.Run(() => PumpAsync(cellSub, KindOf), CancellationToken.None),
+            Task.Run(() => PumpAsync(partitionSub, _ => IncomingKind.PartitionChanged), CancellationToken.None));
+    }
+
+    /// <summary>
+    /// Subscribes, and returns once the NATS server has the subscriptions, so anything published after this,
+    /// such as the answer to the assignment request, is caught. One subscription for the whole cell keeps the
+    /// order of a player's joined, state and left.
+    /// </summary>
+    public static async Task<CellInbox> OpenAsync(INatsClient nats, int server, CancellationToken cancellation)
+    {
+        ArgumentNullException.ThrowIfNull(nats);
+        var all = $"cell.{server.ToString(CultureInfo.InvariantCulture)}.>";
+        var cellSub = await nats.Connection.SubscribeCoreAsync<byte[]>(all, cancellationToken: cancellation).ConfigureAwait(false);
+        var partitionSub = await nats.Connection.SubscribeCoreAsync<byte[]>(Subjects.PartitionChanged, cancellationToken: cancellation).ConfigureAwait(false);
+        var inbox = new CellInbox(server, cellSub, partitionSub);
+        try
+        {
+            // The PONG comes after the server has taken the SUBs.
+            await nats.PingAsync(cancellation).ConfigureAwait(false);
+        }
+        catch
+        {
+            await inbox.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
+
+        return inbox;
+    }
+
+    /// <summary>A part for the supervisor: ends, or fails, when a subscription does.</summary>
+    public Task ListenAsync(CancellationToken cancellation) => pumps.WaitAsync(cancellation);
+
+    public async ValueTask DisposeAsync()
+    {
+        await stop.CancelAsync().ConfigureAwait(false);
+        await cellSub.DisposeAsync().ConfigureAwait(false);
+        await partitionSub.DisposeAsync().ConfigureAwait(false);
+        try
+        {
+            await pumps.ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // Stopped with the token.
+        }
+
+        stop.Dispose();
+    }
+
+    internal void Post(Incoming item) => queue.Writer.TryWrite(item);
+
+    internal bool TryRead(out Incoming item) => queue.Reader.TryRead(out item);
+
+    private async Task PumpAsync(INatsSub<byte[]> sub, Func<string, IncomingKind?> kindOf)
+    {
+        await foreach (var message in sub.Msgs.ReadAllAsync(stop.Token).ConfigureAwait(false))
+        {
+            if (kindOf(message.Subject) is { } kind && message.Data is { } data)
+            {
+                Post(new Incoming(kind, data, FromServer(message.Headers)));
+            }
+        }
+    }
+
+    private IncomingKind? KindOf(string subject) => subject switch
+    {
+        var s when s == joinedSubject => IncomingKind.Joined,
+        var s when s == leftSubject => IncomingKind.Left,
+        var s when s == stateSubject => IncomingKind.State,
+        var s when s == handOverSubject => IncomingKind.HandOver,
+        var s when s == shadowsSubject => IncomingKind.Shadows,
+        var s when s == takenSubject => IncomingKind.Taken,
+        _ => null,
+    };
+
+    private static int? FromServer(NatsHeaders? headers) =>
+        headers is not null
+        && headers.TryGetValue(CellHost.FromServerHeader, out var values)
+        && int.TryParse(values.ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var n)
+        && n > 0
+            ? n
+            : null;
+}
+
+internal enum IncomingKind
+{
+    Joined,
+    Left,
+    State,
+    HandOver,
+    Shadows,
+    Taken,
+    PartitionChanged,
+    Verdict,
+}
+
+internal readonly record struct Incoming(IncomingKind Kind, byte[] Data, int? FromServer);

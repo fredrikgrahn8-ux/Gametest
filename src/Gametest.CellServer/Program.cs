@@ -32,6 +32,25 @@ using var sigterm = System.Runtime.InteropServices.PosixSignalRegistration.Creat
 
 await using var nats = new NatsClient(new NatsOpts { Url = natsUrl, RetryOnInitialConnect = true });
 
+// Subscribed before the assignment is asked for: what the world module and the gateway send right after the answer,
+// such as the take-up of this server's players when it comes back before it was replaced, waits for the turn loop.
+CellInbox inbox;
+try
+{
+    inbox = await CellInbox.OpenAsync(nats, server, stop.Token);
+}
+catch (OperationCanceledException) when (stop.IsCancellationRequested)
+{
+    return 0;
+}
+catch (Exception e)
+{
+    await Console.Error.WriteLineAsync($"the cell server stops because subscribing to its subjects failed: {e.Message}");
+    return 1;
+}
+
+await using var inboxOwner = inbox;
+
 // The world module says which preset the world runs; ask every second until it answers.
 var request = Codec.EncodeInternal(new AssignmentRequest(server));
 var replyOpts = new NatsSubOpts { Timeout = TimeSpan.FromSeconds(1) };
@@ -102,5 +121,5 @@ if (!Partition.FromMap(assignment.Map).Servers.Contains(server))
     Console.WriteLine($"cell server {server} owns no cells in the world module's map");
 }
 
-var clean = await new CellHost(new Cell(), preset, server, assignment.Fence, assignment.Map, stamp.Commit, nats, Console.Out).RunAsync(stop.Token);
+var clean = await new CellHost(new Cell(), preset, server, assignment.Fence, assignment.Map, stamp.Commit, nats, inbox, Console.Out).RunAsync(stop.Token);
 return clean ? 0 : 1;
