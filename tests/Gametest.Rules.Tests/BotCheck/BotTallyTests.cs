@@ -58,6 +58,85 @@ public class BotTallyTests
         Assert.Equal(3, tally.Record(T).HandOvers);
     }
 
+    private static BorderSegment[] Line(int xCm) => [new BorderSegment(xCm, -1000, xCm, 1000), new BorderSegment(xCm, 1000, xCm, 3000)];
+
+    [Fact]
+    public void AWalkingCrossingCountsOnce()
+    {
+        var tally = new BotTally(0, WalkPattern.Cross, T);
+        tally.Take(WelcomeAt(7, 0), T);
+        tally.Take(new TestInfo(2, Line(0)), T);
+        tally.Take(new TestInfo(1, Line(0)), T);
+
+        Assert.Equal(1, tally.Record(T).HandOvers);
+    }
+
+    [Fact]
+    public void AServerChangeWithNewBordersIsNotAHandOver()
+    {
+        // A cell move, a drift, or a replacement and take-up: the line moved, the bot did not walk over it.
+        var tally = new BotTally(0, WalkPattern.Crowd, T);
+        tally.Take(WelcomeAt(7, 0), T);
+        tally.Take(new TestInfo(1, Line(0)), T);
+        tally.Take(new TestInfo(2, Line(-2500)), T);
+        tally.Take(new TestInfo(1, Line(0)), T);
+
+        Assert.Equal(0, tally.Record(T).HandOvers);
+    }
+
+    [Fact]
+    public void EqualBordersAreComparedByValueInAnyOrder()
+    {
+        var tally = new BotTally(0, WalkPattern.Cross, T);
+        tally.Take(WelcomeAt(7, 0), T);
+        tally.Take(new TestInfo(2, Line(0)), T);
+        tally.Take(new TestInfo(1, [.. Line(0).Reverse()]), T);
+        tally.Take(new TestInfo(2, Line(0)), T);
+
+        Assert.Equal(2, tally.Record(T).HandOvers);
+    }
+
+    [Fact]
+    public void ARunWithNoBotLostOrRefusedHasNoFailure()
+    {
+        var stayed = new BotTally(0, WalkPattern.Crowd, T);
+        stayed.Take(WelcomeAt(7, 0), T);
+        stayed.Leave(T + TimeSpan.FromSeconds(60));
+        var neverWelcomed = new BotTally(1, WalkPattern.Crowd, T);
+        neverWelcomed.Lose(T + TimeSpan.FromSeconds(5));
+
+        Assert.Null(BotTally.FailureOf([stayed, neverWelcomed]));
+    }
+
+    [Fact]
+    public void ABotLostAfterItsWelcomeOrRefusedIsAFailure()
+    {
+        var lost = new BotTally(0, WalkPattern.Crowd, T);
+        lost.Take(WelcomeAt(7, 0), T);
+        lost.Lose(T + TimeSpan.FromSeconds(2));
+        var lostToo = new BotTally(1, WalkPattern.Crowd, T);
+        lostToo.Take(WelcomeAt(8, 0), T);
+        lostToo.Lose(T + TimeSpan.FromSeconds(3));
+        lostToo.Leave(T + TimeSpan.FromSeconds(60));
+        var refused = new BotTally(2, WalkPattern.Crowd, T);
+        refused.Refuse(T);
+
+        Assert.Equal("bots: 2 lost after their welcome, 1 refused", BotTally.FailureOf([lost, lostToo, refused]));
+        Assert.Equal("bots: 0 lost after their welcome, 1 refused", BotTally.FailureOf([refused]));
+        Assert.Equal(T + TimeSpan.FromSeconds(2), lost.Record(T + TimeSpan.FromSeconds(60)).LeftAt);
+    }
+
+    [Fact]
+    public void ABotThatLeftAtTheEndIsNotLostAfterwards()
+    {
+        var tally = new BotTally(0, WalkPattern.Crowd, T);
+        tally.Take(WelcomeAt(7, 0), T);
+        tally.Leave(T + TimeSpan.FromSeconds(60));
+        tally.Lose(T + TimeSpan.FromSeconds(61));
+
+        Assert.Null(BotTally.FailureOf([tally]));
+    }
+
     [Fact]
     public void AfterLeavingABotSendsNothingAndKeepsItsFirstLeavingTime()
     {

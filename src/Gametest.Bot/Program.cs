@@ -43,8 +43,16 @@ for (var i = 0; i < count; i++)
     var tally = new BotTally(index, BotWalk.PatternOf(index, count), started);
     var connection = new Connection(address);
     connection.Received += message => tally.Take(message, DateTimeOffset.UtcNow);
-    connection.Refused += reason => End(index, tally, $"was refused: {reason}");
-    connection.Lost += reason => End(index, tally, $"lost its connection: {reason}");
+    connection.Refused += reason =>
+    {
+        Console.WriteLine($"bot {index} was refused: {reason}");
+        tally.Refuse(DateTimeOffset.UtcNow);
+    };
+    connection.Lost += reason =>
+    {
+        Console.WriteLine($"bot {index} lost its connection: {reason}");
+        tally.Lose(DateTimeOffset.UtcNow);
+    };
     bots.Add((tally, connection));
 }
 
@@ -98,13 +106,10 @@ finally
 var records = bots.Select(b => b.Tally.Record(DateTimeOffset.UtcNow)).ToList();
 await File.WriteAllLinesAsync(report, records.Select(BotTally.ToLine));
 Console.WriteLine($"bots: {records.Count(r => r.Player != 0)}/{count} welcomed, {records.Sum(r => r.HandOvers)} hand-overs; records in {report}");
-return 0;
-
-static void End(int index, BotTally tally, string why)
+if (BotTally.FailureOf([.. bots.Select(b => b.Tally)]) is { } failure)
 {
-    if (!tally.Left)
-    {
-        tally.Leave(DateTimeOffset.UtcNow);
-        Console.WriteLine($"bot {index} {why}");
-    }
+    Console.WriteLine(failure);
+    return 1;
 }
+
+return 0;

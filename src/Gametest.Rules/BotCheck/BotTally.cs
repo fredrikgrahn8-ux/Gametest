@@ -7,7 +7,10 @@ namespace Gametest.Rules.BotCheck;
 /// <summary>
 /// One bot's own account of its run, without a socket: what it was told (its <c>Welcome</c>, the cell server each
 /// <see cref="TestInfo"/> names), the state it sends next, by <see cref="BotWalk"/> from its <c>Welcome</c> place, and
-/// its <see cref="BotRecord"/>. A hand-over is a change of the cell server <see cref="TestInfo"/> names.
+/// its <see cref="BotRecord"/>. A hand-over is a change of the cell server <see cref="TestInfo"/> names while its
+/// borders stay as they were: the bot walked over the line. A change that comes with new borders (a cell move, a
+/// drift, a replacement and take-up) moved the line, not the bot, so it is not counted; a bot that stands still then
+/// counts none.
 /// </summary>
 public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset startedAt)
 {
@@ -15,6 +18,9 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
     private DateTimeOffset welcomedAt;
     private uint turn;
     private int? cellServer;
+    private HashSet<BorderSegment> borders = [];
+    private bool lostAfterWelcome;
+    private bool refused;
     private int handOvers;
     private DateTimeOffset? leftAt;
 
@@ -32,12 +38,14 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
                 turn = w.Turn;
                 break;
             case TestInfo info:
-                if (cellServer is { } before && before != info.CellServer)
+                var seen = new HashSet<BorderSegment>(info.Borders);
+                if (cellServer is { } before && before != info.CellServer && seen.SetEquals(borders))
                 {
                     handOvers++;
                 }
 
                 cellServer = info.CellServer;
+                borders = seen;
                 break;
         }
     }
@@ -50,6 +58,42 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
 
     /// <summary>The bot leaves at <paramref name="at"/>; only the first leaving counts.</summary>
     public void Leave(DateTimeOffset at) => leftAt ??= at;
+
+    /// <summary>The connection was lost at <paramref name="at"/>; after its <c>Welcome</c> and before leaving, that fails the run.</summary>
+    public void Lose(DateTimeOffset at)
+    {
+        if (leftAt is null && welcome is not null)
+        {
+            lostAfterWelcome = true;
+        }
+
+        Leave(at);
+    }
+
+    /// <summary>The gateway refused the bot at <paramref name="at"/>; that fails the run.</summary>
+    public void Refuse(DateTimeOffset at)
+    {
+        if (leftAt is null)
+        {
+            refused = true;
+        }
+
+        Leave(at);
+    }
+
+    /// <summary>
+    /// Why a run of bots failed, in one line, or null: a bot lost after its <c>Welcome</c> would otherwise only shorten
+    /// what the check sees, and a refused bot is a player the cluster turned away.
+    /// </summary>
+    public static string? FailureOf(IReadOnlyList<BotTally> tallies)
+    {
+        ArgumentNullException.ThrowIfNull(tallies);
+        var lost = tallies.Count(t => t.lostAfterWelcome);
+        var turnedAway = tallies.Count(t => t.refused);
+        return lost == 0 && turnedAway == 0
+            ? null
+            : string.Create(CultureInfo.InvariantCulture, $"bots: {lost} lost after their welcome, {turnedAway} refused");
+    }
 
     /// <summary>The bot's record; one still here leaves at <paramref name="now"/>. A bot never welcomed has player 0 and the time of its try.</summary>
     public BotRecord Record(DateTimeOffset now) => welcome is { } w
