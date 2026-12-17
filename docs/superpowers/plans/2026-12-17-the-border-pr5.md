@@ -250,8 +250,8 @@
 Each fault is one commit on top of `border/pr5`, on a branch of its own that is never merged. Each gets a **draft** pull request into `border/pr5`, titled `drill 23: …` or `drill 24: …`, so CI runs the bot check on it. The owner reads the red job and closes the pull request. The branch stays.
 
 - [ ] **`drill/23-copied-by-handover`:** after a hand-over, the giving cell server keeps the player among its owned players. Expected: `botcheck` red with `twice` above 0.
-- [ ] **`drill/23-fencing-unchecked`:** the registry's store accepts a write whatever its fencing number. Expected: `botcheck` red with `stale writes` above 0, because the frozen server's writes after it wakes are accepted.
-- [ ] **`drill/24-bots-stand-still`:** `BotWalk.At` returns the start place. Expected: `botcheck` red under the hand-over floor, once the owner has written the floors. Until then it is green, with `hand-overs 0`.
+- [ ] **`drill/23-fencing-unchecked`:** `Fencing.AcceptsWrite` returns true whatever the fencing number, so the registry and its store accept the woken server's writes. The store alone is not enough: the world module calls it only after `Registry.Report` has accepted (final review, 17 December 2026). Expected: `botcheck` red with `stale writes` above 0.
+- [ ] **`drill/24-bots-stand-still`:** `BotWalk.At` returns the start place. A hand-over counts only when the cell server changes while the drawn border stays the same (a walk across it), so standing bots give `hand-overs 0` even when cells move under them (final review, 17 December 2026). Expected: `botcheck` red under the hand-over floor, once the owner has written the floors; until then it is green, with `hand-overs 0`.
   - Row 24 is seen red only after the floors exist. The pull request says so, and the owner looks again then.
 
 ### Task 5: The pull request (the controller)
