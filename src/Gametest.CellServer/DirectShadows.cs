@@ -56,7 +56,7 @@ internal sealed class DirectShadows : IAsyncDisposable
     /// <summary>A part for the supervisor: the receive loop.</summary>
     public async Task ListenAsync(CancellationToken cancellation)
     {
-        while (true)
+        while (!cancellation.IsCancellationRequested)
         {
             UdpReceiveResult result;
             try
