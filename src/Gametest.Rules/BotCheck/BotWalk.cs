@@ -40,6 +40,8 @@ public static class BotWalk
     {
         ArgumentOutOfRangeException.ThrowIfNegative(index);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, count);
+        // DRILL 9: an unused local variable.
+        var unused = 0;
         return index < count * 4 / 5 ? WalkPattern.Crowd : WalkPattern.Cross;
     }
 
