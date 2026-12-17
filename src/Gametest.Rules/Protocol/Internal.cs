@@ -113,7 +113,32 @@ public sealed record PartitionMap(
     public bool IsValid() =>
         Cells is not null && Cells.All(c => c is not null && c.IsValid())
         && Servers is not null && Servers.All(s => s is not null && s.IsValid())
-        && DefaultOwner > 0;
+        && DefaultOwner > 0
+        && LeavesApart(Cells);
+
+    /// <summary>No leaf is listed twice, and none lies inside another, so the map can become a <see cref="Partition"/>.</summary>
+    private static bool LeavesApart(CellOwner[] cells)
+    {
+        var keys = new HashSet<CellKey>();
+        if (!cells.All(c => keys.Add(new CellKey(c.Level, c.X, c.Z))))
+        {
+            return false;
+        }
+
+        foreach (var key in keys)
+        {
+            for (var above = key; above.Level > 0;)
+            {
+                above = above.Parent;
+                if (keys.Contains(above))
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
 }
 
 /// <summary>Every cell of <paramref name="From"/> went to <paramref name="To"/>; From equal to To is a server that started again.</summary>

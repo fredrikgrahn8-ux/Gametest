@@ -53,6 +53,9 @@ public sealed class CellHost
     private int[] neighbours;
     private bool replaced;
 
+    // A newer map was taken this turn: the members still here are told the new borders once the leavers are gone.
+    private bool mapTaken;
+
     // What the report sends: published by the turn loop, read by the report.
     private volatile Snapshot snapshot;
 
@@ -71,7 +74,7 @@ public sealed class CellHost
         this.map = map;
         partition = Partition.FromMap(map);
         neighbours = NeighboursIn(partition);
-        snapshot = new Snapshot(fence, []);
+        snapshot = new Snapshot(fence, [], []);
     }
 
     /// <summary>
@@ -117,7 +120,7 @@ public sealed class CellHost
         while (await timer.WaitForNextTickAsync(cancellation).ConfigureAwait(false))
         {
             var current = snapshot;
-            var report = Codec.EncodeInternal(new OwnedReport(server, current.Fence, current.Players));
+            var report = Codec.EncodeInternal(new OwnedReport(server, current.Fence, current.Players, current.Loads));
             try
             {
                 var reply = await nats.RequestAsync<byte[], byte[]>(Subjects.WorldOwned, report, replyOpts: replyOpts, cancellationToken: cancellation).ConfigureAwait(false);
@@ -164,6 +167,16 @@ public sealed class CellHost
         }
 
         HandOverLeavers(turn, toServers);
+        if (mapTaken)
+        {
+            mapTaken = false;
+            log.WriteLine($"the map is now version {map.Version}: {partition.Leaves.Count} leaves, {partition.Leaves.Values.Count(o => o == server)} of them mine");
+            foreach (var (playerId, _) in cell.Members)
+            {
+                AddTestInfo(playerId, toPlayers);
+            }
+        }
+
         CastShadows(toServers);
 
         foreach (var (playerId, message) in cell.Tick(turn))
@@ -171,7 +184,11 @@ public sealed class CellHost
             toPlayers.Add((playerId, false, message));
         }
 
-        snapshot = new Snapshot(fence, [.. cell.Members.Select(m => m.PlayerId)]);
+        var members = cell.Members;
+        snapshot = new Snapshot(
+            fence,
+            [.. members.Select(m => m.PlayerId)],
+            [.. partition.LoadsOf(server, members.Select(m => (m.State.XCm, m.State.ZCm)))]);
 
         foreach (var (subject, data, headers) in toServers)
         {
@@ -259,12 +276,20 @@ public sealed class CellHost
                 {
                     Take(changed.Map, changed.Map.Servers.FirstOrDefault(s => s.Server == server)?.Current);
                 }
+                else
+                {
+                    log.WriteLine("refused a partition change that is not valid, such as a map with overlapping leaves");
+                }
 
                 break;
             case IncomingKind.Verdict:
                 if (Codec.TryDecodeInternal<OwnedReply>(item.Data) is { } verdict)
                 {
                     TakeVerdict(verdict);
+                }
+                else
+                {
+                    log.WriteLine("refused a verdict that is not valid, such as one with a map with overlapping leaves");
                 }
 
                 break;
@@ -409,6 +434,7 @@ public sealed class CellHost
             DropShadowsOfTheFallen(newMap);
             neighbours = NeighboursIn(partition);
             changed = true;
+            mapTaken = true;
         }
 
         if (newFence is { } number && number > fence)
@@ -464,7 +490,7 @@ public sealed class CellHost
         }
     }
 
-    private sealed record Snapshot(long Fence, int[] Players);
+    private sealed record Snapshot(long Fence, int[] Players, CellLoad[] Loads);
 }
 
 /// <summary>

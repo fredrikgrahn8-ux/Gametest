@@ -214,6 +214,25 @@ public sealed class Partition
         _defaultOwner,
         servers);
 
+    /// <summary>
+    /// The server's load per leaf: every leaf it owns, with 0 when none of its players stands there, and every other
+    /// leaf where one of its players still stands. A player in the default area is in no leaf.
+    /// </summary>
+    public IReadOnlyList<CellLoad> LoadsOf(int server, IEnumerable<(int XCm, int ZCm)> players)
+    {
+        ArgumentNullException.ThrowIfNull(players);
+        var counts = LeavesOf(server).ToDictionary(l => l, _ => 0);
+        foreach (var (x, z) in players)
+        {
+            if (LeafAt(x, z) is { } leaf)
+            {
+                counts[leaf] = counts.GetValueOrDefault(leaf) + 1;
+            }
+        }
+
+        return [.. Sorted(counts.Keys).Select(k => new CellLoad(k.Level, k.X, k.Z, counts[k]))];
+    }
+
     /// <summary>The owner of the leaf holding the point, looked for from the deepest level up, else the default owner.</summary>
     public int OwnerOf(int xCm, int zCm) => LeafAt(xCm, zCm) is { } leaf ? _leaves[leaf] : _defaultOwner;
 

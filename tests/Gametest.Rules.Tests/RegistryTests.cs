@@ -316,4 +316,25 @@ public class RegistryTests
         Assert.NotEmpty(changes);
         Assert.All(changes, c => Assert.Empty(c.Moves));
     }
+
+    [Fact]
+    public void EachManagedChangeSaysWhatItDid()
+    {
+        var registry = BothRegistered();
+        long next = 10;
+        var said = new List<string>();
+        for (var s = 1; s <= 12; s++)
+        {
+            if (Tick(registry, Crowd(), T0 + TimeSpan.FromSeconds(s), ref next).Count > 0)
+            {
+                said.Add(registry.LastChange!.Describe());
+            }
+        }
+
+        Assert.Equal("split cell 0/-1/0", said[0]);
+        Assert.Matches(@"^moved cell \d/-?\d+/-?\d+ from cell server 1 to 2 \(load 41 against 1\)$", said.First(s => s.StartsWith("moved", StringComparison.Ordinal)));
+        Assert.Equal("merged cell 2/-1/0", new ManagedChange(new CellChange(CellChangeKind.Merge, new CellKey(2, -1, 0), 1), 1, 3, 3).Describe());
+        Assert.Equal("cell 3/-7/1 drifts back to cell server 1", new ManagedChange(new CellChange(CellChangeKind.Drift, new CellKey(3, -7, 1), 1), 2, 0, 0).Describe());
+        Assert.Equal("the default area drifts back to cell server 1", new ManagedChange(new CellChange(CellChangeKind.DefaultDrift, default, 1), 2, 0, 0).Describe());
+    }
 }

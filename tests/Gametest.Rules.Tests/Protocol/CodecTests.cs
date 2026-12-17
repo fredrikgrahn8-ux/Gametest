@@ -247,6 +247,21 @@ public class CodecTests
     }
 
     [Fact]
+    public void AMapWithOverlappingOrRepeatedLeavesIsRefusedOffTheWire()
+    {
+        PartitionMap Map(params CellOwner[] cells) => new(1, cells, 1, [new ServerFence(1, 1, 1, false)]);
+        var inside = Map(new CellOwner(0, 0, 1), new CellOwner(1, 0, 2, 2));
+        var twice = Map(new CellOwner(0, 0, 1), new CellOwner(0, 0, 2));
+        var sideBySide = Map(new CellOwner(-1, 0, 1, 1), new CellOwner(0, 0, 2, 3), new CellOwner(1, 0, 2));
+
+        Assert.False(inside.IsValid());
+        Assert.False(twice.IsValid());
+        Assert.True(sideBySide.IsValid());
+        Assert.Null(Codec.TryDecodeInternal<PartitionChanged>(Codec.EncodeInternal(new PartitionChanged(inside, []))));
+        Assert.NotNull(Codec.TryDecodeInternal<PartitionChanged>(Codec.EncodeInternal(new PartitionChanged(sideBySide, []))));
+    }
+
+    [Fact]
     public void AnAssignmentWithAnInvalidMapIsRefused()
     {
         Assert.Null(Codec.TryDecodeInternal<AssignmentReply>(Codec.EncodeInternal(new AssignmentReply("{}", 1, new PartitionMap(1, [], 0, [])))));

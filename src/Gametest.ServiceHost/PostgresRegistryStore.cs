@@ -6,7 +6,8 @@ using Npgsql;
 namespace Gametest.ServiceHost;
 
 /// <summary>
-/// The registry's storage in PostgreSQL: the world module's own tables, made at start if they are missing. A write of
+/// The registry's storage in PostgreSQL: the world module's own tables, dropped and made again at start, so a table
+/// of an earlier shape never stays; only the fencing sequence is kept, so every number stays higher than before. A write of
 /// a server's players is fenced inside one transaction, with the server's row locked. A replaced server's players are
 /// deleted with the map that replaces it, because they no longer show ownership.
 /// </summary>
@@ -17,10 +18,11 @@ public sealed class PostgresRegistryStore : IRegistryStore
 
     private const string Schema = """
         CREATE SEQUENCE IF NOT EXISTS fence_seq;
-        CREATE TABLE IF NOT EXISTS cells (x int, z int, server int, PRIMARY KEY (x, z));
-        CREATE TABLE IF NOT EXISTS world (id int PRIMARY KEY CHECK (id = 1), version bigint, default_owner int);
-        CREATE TABLE IF NOT EXISTS servers (server int PRIMARY KEY, registered bigint, current_fence bigint, replaced boolean);
-        CREATE TABLE IF NOT EXISTS owned (server int, player int, fence bigint, version bigint, written_at timestamptz, PRIMARY KEY (server, player));
+        DROP TABLE IF EXISTS cells, world, servers, owned;
+        CREATE TABLE cells (level int, x int, z int, server int, PRIMARY KEY (level, x, z));
+        CREATE TABLE world (id int PRIMARY KEY CHECK (id = 1), version bigint, default_owner int);
+        CREATE TABLE servers (server int PRIMARY KEY, registered bigint, current_fence bigint, replaced boolean);
+        CREATE TABLE owned (server int, player int, fence bigint, version bigint, written_at timestamptz, PRIMARY KEY (server, player));
         """;
 
     private readonly NpgsqlDataSource dataSource;
@@ -28,7 +30,7 @@ public sealed class PostgresRegistryStore : IRegistryStore
     private PostgresRegistryStore(NpgsqlDataSource dataSource) => this.dataSource = dataSource;
 
     /// <summary>
-    /// Connects and makes the tables, trying once a second for <see cref="WaitAtStart"/> and saying
+    /// Connects, and drops and makes the tables, trying once a second for <see cref="WaitAtStart"/> and saying
     /// <c>waiting for PostgreSQL</c> once. The last failure is thrown.
     /// </summary>
     public static async Task<PostgresRegistryStore> ConnectAsync(NpgsqlDataSource dataSource, TextWriter log, CancellationToken cancellationToken)
@@ -72,13 +74,6 @@ public sealed class PostgresRegistryStore : IRegistryStore
     public async Task SaveMapAsync(PartitionMap map, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(map);
-        if (map.Cells.FirstOrDefault(c => c.Level != 0) is { } split)
-        {
-            // The cells table has no level column yet; writing a split leaf as a 2 km cell would corrupt the map.
-            throw new NotSupportedException(
-                $"The PostgreSQL store keeps only cells of 2 km; the map has a leaf of level {split.Level} at ({split.X}, {split.Z}).");
-        }
-
         var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using (connection.ConfigureAwait(false))
         {
@@ -90,10 +85,11 @@ public sealed class PostgresRegistryStore : IRegistryStore
                     BatchCommands =
                     {
                         new NpgsqlBatchCommand("DELETE FROM cells"),
-                        new NpgsqlBatchCommand("INSERT INTO cells (x, z, server) SELECT * FROM unnest($1::int[], $2::int[], $3::int[])")
+                        new NpgsqlBatchCommand("INSERT INTO cells (level, x, z, server) SELECT * FROM unnest($1::int[], $2::int[], $3::int[], $4::int[])")
                         {
                             Parameters =
                             {
+                                new() { Value = map.Cells.Select(c => c.Level).ToArray() },
                                 new() { Value = map.Cells.Select(c => c.X).ToArray() },
                                 new() { Value = map.Cells.Select(c => c.Z).ToArray() },
                                 new() { Value = map.Cells.Select(c => c.Server).ToArray() },

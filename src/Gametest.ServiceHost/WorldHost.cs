@@ -10,7 +10,8 @@ namespace Gametest.ServiceHost;
 /// <summary>
 /// Runs the world module over NATS: the <see cref="World"/>, the ownership <see cref="Registry"/> and the registry's
 /// store. The subscription and the clock only queue; the one loop is the only place that touches the world, the
-/// registry and the store, and it sends the replies, so all three stay single-threaded.
+/// registry and the store, and it sends the replies, so all three stay single-threaded. Once a second, after the check
+/// for silent servers, the registry's cell manager may change the map by load.
 /// </summary>
 public sealed class WorldHost(World world, Registry registry, IRegistryStore store, string presetJson, INatsClient nats, TextWriter log, TimeProvider time)
 {
@@ -21,9 +22,10 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
     private readonly HashSet<(int Server, long Fence)> refusedSaid = [];
     private readonly HashSet<(int Server, long Fence)> staleSaid = [];
 
-    // A number taken from the store for a replacement that did not happen. It is the next one handed out, by a
-    // registration or a replacement, so a number handed out is always higher than every number handed out before it.
-    private long? spareFence;
+    // Numbers taken from the store for a replacement or a move that did not happen, lowest first. They are the next
+    // ones handed out, by a registration, a replacement or a move, so a number handed out is always higher than every
+    // number handed out before it.
+    private readonly Queue<long> spareFences = [];
 
     /// <summary>
     /// Empties the registry's store and writes the starting map, then runs until cancelled or until a part fails.
@@ -57,7 +59,7 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
         }
     }
 
-    /// <summary>Queues the check for silent servers once a second.</summary>
+    /// <summary>Queues the check for silent servers, and the cell manager after it, once a second.</summary>
     private async Task ClockAsync(CancellationToken cancellation)
     {
         using var timer = new PeriodicTimer(CheckEvery, time);
@@ -84,6 +86,7 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
                     break;
                 case Kind.Check:
                     await CheckSilentAsync(cancellation).ConfigureAwait(false);
+                    await ManageAsync(cancellation).ConfigureAwait(false);
                     break;
                 case Kind.Left:
                     if (TryDecodeLeft(item.Data) is { } playerId)
@@ -116,8 +119,7 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
             return;
         }
 
-        var fence = spareFence ?? await store.NextFenceAsync(cancellation).ConfigureAwait(false);
-        spareFence = null;
+        var fence = spareFences.Count > 0 ? spareFences.Dequeue() : await store.NextFenceAsync(cancellation).ConfigureAwait(false);
         var change = registry.Register(request.Server, fence, time.GetUtcNow());
         await store.SaveMapAsync(change.Map, cancellation).ConfigureAwait(false);
         await ReplyAsync(item, Codec.EncodeInternal(new AssignmentReply(presetJson, fence, change.Map)), cancellation).ConfigureAwait(false);
@@ -132,7 +134,7 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
             return;
         }
 
-        var verdict = registry.Report(report.Server, report.Fence, time.GetUtcNow());
+        var verdict = registry.Report(report.Server, report.Fence, report.Players.Length, report.Loads, time.GetUtcNow());
         var map = registry.Map;
         if (verdict == Verdict.Accepted
             && !await store.WriteOwnedAsync(report.Server, report.Fence, map.Version, report.Players, cancellation).ConfigureAwait(false))
@@ -162,13 +164,9 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
     private async Task CheckSilentAsync(CancellationToken cancellation)
     {
         // ReplaceSilent asks for the survivor's number synchronously, so one is taken from the store before the call.
-        var spare = spareFence ?? await store.NextFenceAsync(cancellation).ConfigureAwait(false);
-        spareFence = spare;
-        var change = registry.ReplaceSilent(time.GetUtcNow(), () =>
-        {
-            spareFence = null;
-            return spare;
-        });
+        await KeepSparesAsync(1, cancellation).ConfigureAwait(false);
+        var spare = spareFences.Peek();
+        var change = registry.ReplaceSilent(time.GetUtcNow(), spareFences.Dequeue);
         if (change is null)
         {
             return;
@@ -179,6 +177,30 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
         foreach (var move in change.Moves)
         {
             await log.WriteLineAsync($"cell server {move.From} is silent; its cells go to cell server {move.To} (fencing number {spare})").ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Asks the cell manager for one change; a change is saved, published and said in one line.</summary>
+    private async Task ManageAsync(CancellationToken cancellation)
+    {
+        // A move or a drift asks for two numbers synchronously, the giver's first.
+        await KeepSparesAsync(2, cancellation).ConfigureAwait(false);
+        var change = registry.Manage(time.GetUtcNow(), spareFences.Dequeue);
+        if (change is null || registry.LastChange is not { } done)
+        {
+            return;
+        }
+
+        await store.SaveMapAsync(change.Map, cancellation).ConfigureAwait(false);
+        await nats.PublishAsync(Subjects.PartitionChanged, Codec.EncodeInternal(change), cancellationToken: cancellation).ConfigureAwait(false);
+        await log.WriteLineAsync(done.Describe()).ConfigureAwait(false);
+    }
+
+    private async Task KeepSparesAsync(int count, CancellationToken cancellation)
+    {
+        while (spareFences.Count < count)
+        {
+            spareFences.Enqueue(await store.NextFenceAsync(cancellation).ConfigureAwait(false));
         }
     }
 

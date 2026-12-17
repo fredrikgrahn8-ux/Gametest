@@ -21,6 +21,9 @@ public sealed class Registry(Partition start, CellManagerSettings settings)
 
     public Partition Partition { get; private set; } = start;
 
+    /// <summary>The change the last <see cref="Manage"/> that changed something applied; null before the first.</summary>
+    public ManagedChange? LastChange { get; private set; }
+
     public PartitionMap Map => Partition.ToMap(version, [.. entries.Select(e => e.Value.Fence)]);
 
     /// <summary>A server starts, or starts again: it gets the number and counts as alive from <paramref name="now"/>.</summary>
@@ -104,6 +107,13 @@ public sealed class Registry(Partition start, CellManagerSettings settings)
             return null;
         }
 
+        var giver = change.Kind switch
+        {
+            CellChangeKind.DefaultDrift => Partition.DefaultOwner,
+            CellChangeKind.Move or CellChangeKind.Drift => Partition.Leaves[change.Key],
+            _ => change.To,
+        };
+        LastChange = new ManagedChange(change, giver, PlayersOf(giver), PlayersOf(change.To));
         switch (change.Kind)
         {
             case CellChangeKind.Split:
@@ -113,11 +123,10 @@ public sealed class Registry(Partition start, CellManagerSettings settings)
                 Partition = Partition.Merge(change.Key);
                 break;
             default:
-                var from = change.Kind == CellChangeKind.DefaultDrift ? Partition.DefaultOwner : Partition.Leaves[change.Key];
                 Partition = change.Kind == CellChangeKind.DefaultDrift
                     ? new Partition(Partition.Leaves, change.To)
                     : Partition.Move(change.Key, change.To);
-                foreach (var server in new[] { from, change.To })
+                foreach (var server in new[] { giver, change.To })
                 {
                     if (entries.TryGetValue(server, out var entry))
                     {
@@ -131,6 +140,8 @@ public sealed class Registry(Partition start, CellManagerSettings settings)
         Changed(now);
         return new PartitionChanged(Map, []);
     }
+
+    private int PlayersOf(int server) => entries.TryGetValue(server, out var entry) ? entry.Load.Players : 0;
 
     private static bool IsLive(Entry entry, DateTimeOffset now) => !entry.Fence.Replaced && now - entry.LastReport <= ReplaceAfter;
 
@@ -148,5 +159,28 @@ public sealed class Registry(Partition start, CellManagerSettings settings)
 
         /// <summary>The players of the latest accepted report, in all and per leaf; none before the first.</summary>
         public ServerLoad Load { get; set; } = new(0, new Dictionary<CellKey, int>());
+    }
+}
+
+/// <summary>
+/// A change the registry applied for the cell manager: for a move or a drift, <paramref name="From"/> is the giver, and
+/// <paramref name="FromPlayers"/> and <paramref name="ToPlayers"/> are the two servers' players as last reported.
+/// </summary>
+public sealed record ManagedChange(CellChange Change, int From, int FromPlayers, int ToPlayers)
+{
+    /// <summary>One line for the service host's log.</summary>
+    public string Describe()
+    {
+        ArgumentNullException.ThrowIfNull(Change);
+        var cell = FormattableString.Invariant($"cell {Change.Key.Level}/{Change.Key.X}/{Change.Key.Z}");
+        return Change.Kind switch
+        {
+            CellChangeKind.Split => $"split {cell}",
+            CellChangeKind.Merge => $"merged {cell}",
+            CellChangeKind.Move => FormattableString.Invariant(
+                $"moved {cell} from cell server {From} to {Change.To} (load {FromPlayers} against {ToPlayers})"),
+            CellChangeKind.Drift => FormattableString.Invariant($"{cell} drifts back to cell server {Change.To}"),
+            _ => FormattableString.Invariant($"the default area drifts back to cell server {Change.To}"),
+        };
     }
 }

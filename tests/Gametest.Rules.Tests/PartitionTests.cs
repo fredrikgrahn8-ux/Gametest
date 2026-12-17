@@ -300,4 +300,28 @@ public class PartitionTests
         Assert.Equal(0, old.Level);
         Assert.False(new CellOwner(0, 0, 1, 4).IsValid());
     }
+
+    [Fact]
+    public void LoadsCountEveryOwnLeafAndTheLeavesWhereOwnPlayersStand()
+    {
+        var partition = Split().Split(new CellKey(0, -1, 0));
+        (int XCm, int ZCm)[] players =
+        [
+            (-100, 100), (-200, 300), // the 1 km leaf (1, -1, 0)
+            (-300_000, 0), // the 2 km leaf (0, -2, 0)
+            (100, 0), // still here in the inertia band, in server 2's leaf (0, 0, 0)
+            (5_000_000, 0), // the default area: in no leaf
+        ];
+
+        var loads = partition.LoadsOf(1, players);
+
+        Assert.Equal(54, loads.Count); // 49 whole leaves and 4 quarters of server 1, and server 2's leaf
+        Assert.Equal(loads.Count, loads.Select(l => (l.Level, l.X, l.Z)).Distinct().Count());
+        Assert.Contains(new CellLoad(1, -1, 0, 2), loads);
+        Assert.Contains(new CellLoad(1, -2, 1, 0), loads);
+        Assert.Contains(new CellLoad(0, -2, 0, 1), loads);
+        Assert.Contains(new CellLoad(0, 0, 0, 1), loads);
+        Assert.Equal(4, loads.Sum(l => l.Players));
+        Assert.DoesNotContain(loads, l => l is { Level: 0, X: 1 });
+    }
 }
