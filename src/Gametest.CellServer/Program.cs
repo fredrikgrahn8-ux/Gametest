@@ -33,7 +33,7 @@ using var sigterm = System.Runtime.InteropServices.PosixSignalRegistration.Creat
 await using var nats = new NatsClient(new NatsOpts { Url = natsUrl, RetryOnInitialConnect = true });
 
 // The world module says which preset the world runs; ask every second until it answers.
-var request = Codec.EncodeInternal(new AssignmentRequest());
+var request = Codec.EncodeInternal(new AssignmentRequest(server));
 var replyOpts = new NatsSubOpts { Timeout = TimeSpan.FromSeconds(1) };
 AssignmentReply? assignment = null;
 var waitingSaid = false;

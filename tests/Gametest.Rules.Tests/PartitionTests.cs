@@ -64,4 +64,46 @@ public class PartitionTests
     [Fact]
     public void AnUnlistedCellBelongsToTheDefault() =>
         Assert.Equal(1, Split().OwnerOf(-50 * Partition.CellSizeCm, 0));
+
+    [Fact]
+    public void ReassignGivesEveryCellAndTheDefault()
+    {
+        var moved = Split().Reassign(2, 1);
+        Assert.Equal(1, moved.OwnerOf(150_000, 0));
+        Assert.Equal(1, moved.OwnerOf(-150_000, 0));
+        Assert.Equal(new HashSet<int> { 1 }, moved.Servers);
+    }
+
+    [Fact]
+    public void ReassignOfTheDefaultOwner()
+    {
+        var moved = Split().Reassign(1, 2);
+        Assert.Equal(2, moved.DefaultOwner);
+        Assert.Equal(2, moved.OwnerOf(-5_000_000, 0));
+    }
+
+    [Theory]
+    [InlineData(-1_000_000)]
+    [InlineData(-1)]
+    [InlineData(0)]
+    [InlineData(1_000_000)]
+    public void TheMapRoundTrips(int xCm)
+    {
+        var original = Split();
+        var map = original.ToMap(7, []);
+        var back = Partition.FromMap(map);
+        Assert.Equal(7, map.Version);
+        Assert.Equal(original.OwnerOf(xCm, 0), back.OwnerOf(xCm, 0));
+        Assert.Equal(original.DefaultOwner, back.DefaultOwner);
+    }
+
+    [Fact]
+    public void CellsOfCountsTheDefault()
+    {
+        var split = Split();
+        Assert.Equal(51, split.CellsOf(1));
+        Assert.Equal(50, split.CellsOf(2));
+        Assert.Equal(0, split.CellsOf(3));
+        Assert.Equal(1, Partition.SingleServer().CellsOf(1));
+    }
 }

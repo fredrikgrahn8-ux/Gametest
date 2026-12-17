@@ -1,3 +1,4 @@
+using Gametest.Rules.Protocol;
 using MessagePack;
 
 namespace Gametest.Rules;
@@ -38,6 +39,32 @@ public sealed class Partition
     }
 
     public IReadOnlySet<int> Servers { get; }
+
+    public IReadOnlyDictionary<CellKey, int> Owners => _owners;
+
+    public int DefaultOwner => _defaultOwner;
+
+    /// <summary>Every cell of <paramref name="from"/> goes to <paramref name="to"/>, and the default owner too when it was <paramref name="from"/>.</summary>
+    public Partition Reassign(int from, int to)
+    {
+        var owners = _owners.ToDictionary(p => p.Key, p => p.Value == from ? to : p.Value);
+        return new Partition(owners, _defaultOwner == from ? to : _defaultOwner);
+    }
+
+    /// <summary>The explicit cells of the server, plus one when it is the default owner.</summary>
+    public int CellsOf(int server) => _owners.Values.Count(o => o == server) + (_defaultOwner == server ? 1 : 0);
+
+    public static Partition FromMap(PartitionMap map)
+    {
+        ArgumentNullException.ThrowIfNull(map);
+        return new Partition(map.Cells.ToDictionary(c => new CellKey(c.X, c.Z), c => c.Server), map.DefaultOwner);
+    }
+
+    public PartitionMap ToMap(long version, ServerFence[] servers) => new(
+        version,
+        [.. _owners.OrderBy(p => p.Key.X).ThenBy(p => p.Key.Z).Select(p => new CellOwner(p.Key.X, p.Key.Z, p.Value))],
+        _defaultOwner,
+        servers);
 
     public int OwnerOf(int xCm, int zCm) =>
         _owners.TryGetValue(CellKey.Of(xCm, zCm), out var owner) ? owner : _defaultOwner;

@@ -52,7 +52,7 @@ public sealed class WorldHost(World world, string presetJson, INatsClient nats, 
                 case Kind.Assignment:
                     if (Codec.TryDecodeInternal<AssignmentRequest>(item.Data) is not null)
                     {
-                        await ReplyAsync(item, Codec.EncodeInternal(new AssignmentReply(presetJson)), cancellation).ConfigureAwait(false);
+                        await ReplyAsync(item, Codec.EncodeInternal(new AssignmentReply(presetJson, 0, Preset.Parse(presetJson).Partition.ToMap(1, []))), cancellation).ConfigureAwait(false);
                     }
 
                     break;

@@ -10,10 +10,14 @@ public static class Subjects
     public const string WorldAssignment = "world.assignment";
     public const string GatewayRoute = "gateway.route";
     public const string ToPlayer = "gateway.to-player";
+    public const string WorldOwned = "world.owned";
 
-    private static readonly string[] CellKinds = ["joined", "left", "state", "handover", "shadows"];
+    /// <summary>Outside <c>world.&gt;</c>, so the world module does not hear its own news.</summary>
+    public const string PartitionChanged = "partition.changed";
 
-    /// <summary><c>cell.&lt;server&gt;.&lt;kind&gt;</c>, where kind is joined, left, state, handover or shadows.</summary>
+    private static readonly string[] CellKinds = ["joined", "left", "state", "handover", "shadows", "taken"];
+
+    /// <summary><c>cell.&lt;server&gt;.&lt;kind&gt;</c>, where kind is joined, left, state, handover, shadows or taken.</summary>
     public static string Cell(int server, string kind)
     {
         if (!CellKinds.Contains(kind, StringComparer.Ordinal))
@@ -25,9 +29,11 @@ public static class Subjects
     }
 }
 
-/// <summary>What travels on a NATS subject: a player, whether the message is reliable, and the encoded message.</summary>
+/// <summary>What travels on a NATS subject: a player, whether the message is reliable, and the encoded message; Server and Fence are the sending cell server and its fencing number, both 0 when the gateway sends.</summary>
 [MessagePackObject]
 public sealed record Envelope(
     [property: Key(0)] int PlayerId,
     [property: Key(1)] bool Reliable,
-    [property: Key(2)] byte[] Payload);
+    [property: Key(2)] byte[] Payload,
+    [property: Key(3)] int Server = 0,
+    [property: Key(4)] long Fence = 0);
