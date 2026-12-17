@@ -167,6 +167,19 @@ public class CodecTests
     }
 
     [Fact]
+    public void ReportAndReplyKeepTheirNumber()
+    {
+        var report = Codec.DecodeInternal<OwnedReport>(Codec.EncodeInternal(new OwnedReport(2, 9, [4], null, 17)));
+        Assert.Equal(17, report.Number);
+        var reply = Codec.DecodeInternal<OwnedReply>(Codec.EncodeInternal(new OwnedReply(Verdict.Accepted, 9, SampleMap(), 17)));
+        Assert.Equal(17, reply.Number);
+
+        int[] players = [4];
+        Assert.Equal(0, Codec.DecodeInternal<OwnedReport>(MessagePackSerializer.Serialize(new object[] { 2, 9L, players })).Number);
+        Assert.Equal(0, Codec.DecodeInternal<OwnedReply>(Codec.EncodeInternal(new OwnedReply(Verdict.Accepted, 9, SampleMap()))).Number);
+    }
+
+    [Fact]
     public void AReportWithABadLoadIsRefused()
     {
         Assert.Null(Codec.TryDecodeInternal<OwnedReport>(Codec.EncodeInternal(new OwnedReport(2, 9, [4], [new CellLoad(4, 0, 0, 1)]))));

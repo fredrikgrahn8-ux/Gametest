@@ -197,4 +197,54 @@ public class BotTallyTests
     {
         Assert.Throws<FormatException>(() => BotTally.ParseLine(line));
     }
+
+    [Fact]
+    public void PlayerIsZeroBeforeTheWelcome()
+    {
+        var tally = new BotTally(0, WalkPattern.Crowd, T);
+        Assert.Equal(0, tally.Player);
+
+        tally.Take(WelcomeAt(7, 0), T);
+
+        Assert.Equal(7, tally.Player);
+    }
+
+    [Fact]
+    public void TakeFeedsTheMeasures()
+    {
+        var measures = new BotMeasures();
+        var tally = new BotTally(0, WalkPattern.Cross, T, measures);
+        var borders = new[] { new BorderSegment(0, -100, 0, 100) };
+        tally.Take(WelcomeAt(7, 0), T);
+        tally.Take(new TestInfo(1, borders), T + TimeSpan.FromMilliseconds(10));
+        tally.Take(new WorldState(1, []), T + TimeSpan.FromMilliseconds(100));
+        tally.Take(new TestInfo(2, borders), T + TimeSpan.FromMilliseconds(150));
+        tally.Take(new WorldState(2, []), T + TimeSpan.FromMilliseconds(300));
+
+        Assert.Equal([TimeSpan.FromMilliseconds(200)], measures.HandOverGaps());
+
+        // This bot is now on server 2, so a bot on server 1 that it sights is across the border.
+        measures.OnServer(9, 1);
+        measures.Sent(9, new State(1, 1, 0), T + TimeSpan.FromMilliseconds(400));
+        tally.Take(new WorldState(3, [new Other(9, new State(1, 1, 0))]), T + TimeSpan.FromMilliseconds(450));
+
+        Assert.Equal([TimeSpan.FromMilliseconds(50)], measures.AcrossSightings());
+    }
+
+    [Fact]
+    public void NextRecordsTheSentState()
+    {
+        var measures = new BotMeasures();
+        var sender = new BotTally(0, WalkPattern.Crowd, T, measures);
+        var watcher = new BotTally(1, WalkPattern.Crowd, T, measures);
+        sender.Take(WelcomeAt(7, 0), T);
+        watcher.Take(WelcomeAt(8, 0), T);
+        sender.Take(new TestInfo(1, []), T);
+        watcher.Take(new TestInfo(2, []), T);
+
+        var sent = sender.Next(T + TimeSpan.FromMilliseconds(100));
+        watcher.Take(new WorldState(1, [new Other(7, sent!.State)]), T + TimeSpan.FromMilliseconds(170));
+
+        Assert.Equal([TimeSpan.FromMilliseconds(70)], measures.AcrossSightings());
+    }
 }

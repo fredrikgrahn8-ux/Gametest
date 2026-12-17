@@ -18,6 +18,7 @@
   <!-- The client's own network code, linked, not copied: a bot sends what a client can send. -->
   <ItemGroup>
     <Compile Include="..\..\client\Net\Connection.cs" Link="Net\Connection.cs" />
+    <Compile Include="..\..\client\Net\Discovery.cs" Link="Net\Discovery.cs" />
   </ItemGroup>
 
   <Import Project="..\..\build\Commit.props" />

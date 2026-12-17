@@ -144,7 +144,7 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
         }
 
         var current = map.Servers.FirstOrDefault(s => s.Server == report.Server)?.Current ?? report.Fence;
-        await ReplyAsync(item, Codec.EncodeInternal(new OwnedReply(verdict, current, map)), cancellation).ConfigureAwait(false);
+        await ReplyAsync(item, Codec.EncodeInternal(new OwnedReply(verdict, current, map, report.Number)), cancellation).ConfigureAwait(false);
 
         if (verdict == Verdict.Accepted && acceptedSaid.Add((report.Server, report.Fence)))
         {

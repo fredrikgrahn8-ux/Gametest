@@ -218,6 +218,46 @@ public class CellTests
     }
 
     [Fact]
+    public void AKeptBridgeOutlivesFiveTurns()
+    {
+        var cell = TwoPlayers();
+        cell.Tick(10);
+        cell.Release(2);
+
+        cell.KeepBridge(2, 14);
+        cell.KeepBridge(99, 14);
+        Assert.Equal([new Other(2, East)], cell.Tick(19).Single().Message.Others);
+        Assert.Empty(cell.Tick(20).Single().Message.Others);
+    }
+
+    [Fact]
+    public void AHeldHandOverIsSentWithTheBridgesLatestState()
+    {
+        var cell = TwoPlayers();
+        cell.Update(2, new PlayerState(8, East));
+        cell.Tick(10);
+        var held = cell.Release(2)!;
+        var on = new State(300, 0, -9000);
+        var further = new State(400, 0, -9000);
+        cell.UpdateBridge(2, new PlayerState(9, on));
+
+        var sent = cell.Latest(held);
+        Assert.Equal(new HandOver(2, on, 9), sent);
+
+        // The state sent is now the handed-over one: a shadow of it keeps a bridge that has moved on.
+        cell.UpdateBridge(2, new PlayerState(10, further));
+        cell.SetShadows(3, [new Other(2, on)], 11);
+        Assert.Equal([new Other(2, further)], cell.Tick(11).Single().Message.Others);
+    }
+
+    [Fact]
+    public void ALatestHandOverWithoutABridgeIsUnchanged()
+    {
+        var held = new HandOver(7, East, 3);
+        Assert.Same(held, new Cell().Latest(held));
+    }
+
+    [Fact]
     public void AnAdoptedPlayerIsNotAlsoABridge()
     {
         var cell = TwoPlayers();

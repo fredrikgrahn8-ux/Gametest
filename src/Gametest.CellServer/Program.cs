@@ -16,6 +16,13 @@ if (!int.TryParse(idSetting, NumberStyles.None, CultureInfo.InvariantCulture, ou
     return 1;
 }
 
+var shadowsSetting = Environment.GetEnvironmentVariable("SHADOWS");
+if (!ShadowRoutes.TryParse(shadowsSetting, out var shadowRoute))
+{
+    await Console.Error.WriteLineAsync($"SHADOWS must be nats or direct, but it is '{shadowsSetting}'");
+    return 1;
+}
+
 using var stop = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) =>
 {
@@ -50,6 +57,23 @@ catch (Exception e)
 }
 
 await using var inboxOwner = inbox;
+
+// The direct shadow route, for measurement 7 only. The NATS subscription stays either way.
+DirectShadows? direct = null;
+if (shadowRoute == ShadowRoute.Direct)
+{
+    try
+    {
+        direct = DirectShadows.Open(server, inbox.PostShadows, Console.Out);
+    }
+    catch (System.Net.Sockets.SocketException e)
+    {
+        await Console.Error.WriteLineAsync($"the cell server stops because opening udp 127.0.0.1:{ShadowRoutes.PortOf(server)} for its shadows failed: {e.Message}");
+        return 1;
+    }
+}
+
+await using var directOwner = direct;
 
 // The world module says which preset the world runs; ask every second until it answers.
 var request = Codec.EncodeInternal(new AssignmentRequest(server));
@@ -121,5 +145,10 @@ if (!Partition.FromMap(assignment.Map).Servers.Contains(server))
     Console.WriteLine($"cell server {server} owns no cells in the world module's map");
 }
 
-var clean = await new CellHost(new Cell(), preset, server, assignment.Fence, assignment.Map, stamp.Commit, nats, inbox, Console.Out).RunAsync(stop.Token);
+Console.WriteLine(direct is null
+    ? $"cell server {server} sends its shadows through nats"
+    : $"cell server {server} sends its shadows direct, on udp 127.0.0.1:{ShadowRoutes.PortOf(server)}");
+
+var host = new CellHost(new Cell(), preset, server, assignment.Fence, assignment.Map, stamp.Commit, nats, inbox, Console.Out) { Direct = direct };
+var clean = await host.RunAsync(stop.Token);
 return clean ? 0 : 1;
