@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Gametest.Rules/Gametest.Rules.csproj" />
+    <Project Path="src/Gametest.Bot/Gametest.Bot.csproj" />
     <Project Path="src/Gametest.CellServer/Gametest.CellServer.csproj" />
     <Project Path="src/Gametest.ServiceHost/Gametest.ServiceHost.csproj" />
     <Project Path="src/Gametest.Gateway/Gametest.Gateway.csproj" />

@@ -12,10 +12,11 @@ namespace Gametest.CellServer;
 /// Runs a <see cref="Cell"/> over NATS as cell server <c>server</c>, under the fencing number and partition map the
 /// world module gave it. It hands a player that walks into a neighbour's cells over to that neighbour, takes over
 /// the players a neighbour hands to it, sends each neighbour shadows of its players near the border, and reports its
-/// players to the world module every second. It takes a new number or map when told, takes up a fallen server's
-/// players from their next state, and stops when it was replaced. Its <see cref="CellInbox"/>, opened before the
-/// assignment was asked for, and the report only queue what they receive; the turn loop is the one place that
-/// touches the cell, the number and the map, so they stay single-threaded.
+/// players to the world module in the turn they change, and every second besides. It takes a new number or map when
+/// told, takes up a fallen server's players from their next state, and stops when it was replaced. Its
+/// <see cref="CellInbox"/>, opened before the assignment was asked for, only queues what it receives, the verdicts on
+/// the reports too; the turn loop is the one place that touches the cell, the number and the map, so they stay
+/// single-threaded.
 /// </summary>
 public sealed class CellHost
 {
@@ -56,8 +57,12 @@ public sealed class CellHost
     // A newer map was taken this turn: the members still here are told the new borders once the leavers are gone.
     private bool mapTaken;
 
-    // What the report sends: published by the turn loop, read by the report.
-    private volatile Snapshot snapshot;
+    // The players and number of the last report, and when it went out; when the last verdict came back.
+    private int[]? reportedPlayers;
+    private long reportedFence;
+    private DateTimeOffset reportedAt;
+    private DateTimeOffset verdictAt = DateTimeOffset.UtcNow;
+    private bool silentSaid;
 
     public CellHost(Cell cell, Preset preset, int server, long fence, PartitionMap map, string serverCommit, INatsClient nats, CellInbox inbox, TextWriter log)
     {
@@ -74,7 +79,6 @@ public sealed class CellHost
         this.map = map;
         partition = Partition.FromMap(map);
         neighbours = NeighboursIn(partition);
-        snapshot = new Snapshot(fence, [], []);
     }
 
     /// <summary>
@@ -89,8 +93,7 @@ public sealed class CellHost
             log,
             stopping.Token,
             inbox.ListenAsync,
-            token => TurnLoopAsync(stopping, token),
-            ReportAsync).ConfigureAwait(false);
+            token => TurnLoopAsync(stopping, token)).ConfigureAwait(false);
         return healthy && !replaced;
     }
 
@@ -109,41 +112,10 @@ public sealed class CellHost
     }
 
     /// <summary>
-    /// Every second, the players this server owns, under its fencing number, from the turn loop's latest snapshot.
-    /// The verdict goes back to the turn loop through the queue.
-    /// </summary>
-    private async Task ReportAsync(CancellationToken cancellation)
-    {
-        var replyOpts = new NatsSubOpts { Timeout = ReportEvery };
-        var silentSaid = false;
-        using var timer = new PeriodicTimer(ReportEvery);
-        while (await timer.WaitForNextTickAsync(cancellation).ConfigureAwait(false))
-        {
-            var current = snapshot;
-            var report = Codec.EncodeInternal(new OwnedReport(server, current.Fence, current.Players, current.Loads));
-            try
-            {
-                var reply = await nats.RequestAsync<byte[], byte[]>(Subjects.WorldOwned, report, replyOpts: replyOpts, cancellationToken: cancellation).ConfigureAwait(false);
-                if (reply.Data is { } data)
-                {
-                    inbox.Post(new Incoming(IncomingKind.Verdict, data, null));
-                    silentSaid = false;
-                }
-            }
-            catch (Exception e) when (e is NatsNoReplyException or NatsNoRespondersException)
-            {
-                if (!silentSaid)
-                {
-                    await log.WriteLineAsync("the world module does not answer the report").ConfigureAwait(false);
-                    silentSaid = true;
-                }
-            }
-        }
-    }
-
-    /// <summary>
     /// One turn: what has arrived, then the hand-overs of players now in a neighbour's cells, then the shadows
-    /// for each neighbour, then the tick, all on the one clock every server shares.
+    /// for each neighbour, then the tick, all on the one clock every server shares. The report of the players owned
+    /// after the turn goes out before anything else the turn sends, on the same connection, so the world module has
+    /// a giver's claim without a player before the taker's claim with it.
     /// </summary>
     private async Task TurnAsync(CancellationToken cancellation)
     {
@@ -184,11 +156,7 @@ public sealed class CellHost
             toPlayers.Add((playerId, false, message));
         }
 
-        var members = cell.Members;
-        snapshot = new Snapshot(
-            fence,
-            [.. members.Select(m => m.PlayerId)],
-            [.. partition.LoadsOf(server, members.Select(m => (m.State.XCm, m.State.ZCm)))]);
+        await ReportAsync(cancellation).ConfigureAwait(false);
 
         foreach (var (subject, data, headers) in toServers)
         {
@@ -200,6 +168,38 @@ public sealed class CellHost
             var envelope = new Envelope(playerId, reliable, Codec.Encode(message), server, fence);
             await nats.PublishAsync(Subjects.ToPlayer, Codec.EncodeEnvelope(envelope), cancellationToken: cancellation).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>
+    /// Reports the players this server owns, under its fencing number, when they or the number changed since the last
+    /// report, and every second besides. A released player is not a member, so it is not owned. The verdict comes back
+    /// through the inbox.
+    /// </summary>
+    private async Task ReportAsync(CancellationToken cancellation)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var members = cell.Members;
+        int[] players = [.. members.Select(m => m.PlayerId).Order()];
+        if (reportedPlayers is not null
+            && players.SequenceEqual(reportedPlayers)
+            && fence == reportedFence
+            && now - reportedAt < ReportEvery)
+        {
+            return;
+        }
+
+        if (now - verdictAt > ReportEvery + ReportEvery && !silentSaid)
+        {
+            await log.WriteLineAsync("the world module does not answer the report").ConfigureAwait(false);
+            silentSaid = true;
+        }
+
+        var loads = partition.LoadsOf(server, members.Select(m => (m.State.XCm, m.State.ZCm)));
+        var report = Codec.EncodeInternal(new OwnedReport(server, fence, players, [.. loads]));
+        await nats.PublishAsync(Subjects.WorldOwned, report, replyTo: inbox.VerdictSubject, cancellationToken: cancellation).ConfigureAwait(false);
+        reportedPlayers = players;
+        reportedFence = fence;
+        reportedAt = now;
     }
 
     private void Handle(
@@ -283,6 +283,8 @@ public sealed class CellHost
 
                 break;
             case IncomingKind.Verdict:
+                verdictAt = DateTimeOffset.UtcNow;
+                silentSaid = false;
                 if (Codec.TryDecodeInternal<OwnedReply>(item.Data) is { } verdict)
                 {
                     TakeVerdict(verdict);
@@ -489,12 +491,11 @@ public sealed class CellHost
             return null;
         }
     }
-
-    private sealed record Snapshot(long Fence, int[] Players, CellLoad[] Loads);
 }
 
 /// <summary>
-/// A cell server's subscriptions to <c>cell.&lt;n&gt;.&gt;</c> and <c>partition.changed</c>, opened before it asks
+/// A cell server's subscriptions to <c>cell.&lt;n&gt;.&gt;</c>, <c>partition.changed</c> and its own inbox for the verdicts
+/// on its reports, opened before it asks
 /// the world module for its assignment, and the one queue the turn loop reads. A cell server that comes back before it
 /// was replaced is told at once, after its assignment reply, that its players were moved to it, and the gateway sends
 /// each of them a <c>taken</c>; opened later, it would miss them, and those players would stand frozen for good.
@@ -505,6 +506,7 @@ public sealed class CellInbox : IAsyncDisposable
     private readonly Channel<Incoming> queue = Channel.CreateUnbounded<Incoming>(new UnboundedChannelOptions { SingleReader = true });
     private readonly INatsSub<byte[]> cellSub;
     private readonly INatsSub<byte[]> partitionSub;
+    private readonly INatsSub<byte[]> verdictSub;
     private readonly CancellationTokenSource stop = new();
     private readonly Task pumps;
     private readonly string joinedSubject;
@@ -514,10 +516,11 @@ public sealed class CellInbox : IAsyncDisposable
     private readonly string shadowsSubject;
     private readonly string takenSubject;
 
-    private CellInbox(int server, INatsSub<byte[]> cellSub, INatsSub<byte[]> partitionSub)
+    private CellInbox(int server, INatsSub<byte[]> cellSub, INatsSub<byte[]> partitionSub, INatsSub<byte[]> verdictSub)
     {
         this.cellSub = cellSub;
         this.partitionSub = partitionSub;
+        this.verdictSub = verdictSub;
         joinedSubject = Subjects.Cell(server, "joined");
         leftSubject = Subjects.Cell(server, "left");
         stateSubject = Subjects.Cell(server, "state");
@@ -526,8 +529,12 @@ public sealed class CellInbox : IAsyncDisposable
         takenSubject = Subjects.Cell(server, "taken");
         pumps = Task.WhenAll(
             Task.Run(() => PumpAsync(cellSub, KindOf), CancellationToken.None),
-            Task.Run(() => PumpAsync(partitionSub, _ => IncomingKind.PartitionChanged), CancellationToken.None));
+            Task.Run(() => PumpAsync(partitionSub, _ => IncomingKind.PartitionChanged), CancellationToken.None),
+            Task.Run(() => PumpAsync(verdictSub, _ => IncomingKind.Verdict), CancellationToken.None));
     }
+
+    /// <summary>The subject the world module answers this instance's reports on; no other instance listens there.</summary>
+    public string VerdictSubject => verdictSub.Subject;
 
     /// <summary>
     /// Subscribes, and returns once the NATS server has the subscriptions, so anything published after this,
@@ -540,7 +547,8 @@ public sealed class CellInbox : IAsyncDisposable
         var all = $"cell.{server.ToString(CultureInfo.InvariantCulture)}.>";
         var cellSub = await nats.Connection.SubscribeCoreAsync<byte[]>(all, cancellationToken: cancellation).ConfigureAwait(false);
         var partitionSub = await nats.Connection.SubscribeCoreAsync<byte[]>(Subjects.PartitionChanged, cancellationToken: cancellation).ConfigureAwait(false);
-        var inbox = new CellInbox(server, cellSub, partitionSub);
+        var verdictSub = await nats.Connection.SubscribeCoreAsync<byte[]>(nats.Connection.NewInbox(), cancellationToken: cancellation).ConfigureAwait(false);
+        var inbox = new CellInbox(server, cellSub, partitionSub, verdictSub);
         try
         {
             // The PONG comes after the server has taken the SUBs.
@@ -563,6 +571,7 @@ public sealed class CellInbox : IAsyncDisposable
         await stop.CancelAsync().ConfigureAwait(false);
         await cellSub.DisposeAsync().ConfigureAwait(false);
         await partitionSub.DisposeAsync().ConfigureAwait(false);
+        await verdictSub.DisposeAsync().ConfigureAwait(false);
         try
         {
             await pumps.ConfigureAwait(false);
@@ -575,7 +584,7 @@ public sealed class CellInbox : IAsyncDisposable
         stop.Dispose();
     }
 
-    internal void Post(Incoming item) => queue.Writer.TryWrite(item);
+    private void Post(Incoming item) => queue.Writer.TryWrite(item);
 
     internal bool TryRead(out Incoming item) => queue.Reader.TryRead(out item);
 

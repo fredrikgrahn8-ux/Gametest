@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Publishes the gateway, the cell server and the service host, and copies the compose file and
+# Publishes the gateway, the cell server, the service host and the bot, and copies the compose file and
 # the presets beside them: tools/publish-cluster.sh <out-dir>
 set -euo pipefail
 
@@ -16,6 +16,7 @@ out="$(cd "$1" && pwd)"
 dotnet publish "$root/src/Gametest.Gateway/Gametest.Gateway.csproj" -c Release -o "$out/gateway"
 dotnet publish "$root/src/Gametest.CellServer/Gametest.CellServer.csproj" -c Release -o "$out/cellserver"
 dotnet publish "$root/src/Gametest.ServiceHost/Gametest.ServiceHost.csproj" -c Release -o "$out/servicehost"
+dotnet publish "$root/src/Gametest.Bot/Gametest.Bot.csproj" -c Release -o "$out/bot"
 
 cp "$root/cluster/compose.yml" "$out/compose.yml"
 rm -rf "$out/presets"
