@@ -4,17 +4,39 @@ namespace Gametest.Rules.Tests.Protocol;
 
 public class SubjectsTests
 {
-    private static readonly string[] All = [Subjects.Joined, Subjects.Left, Subjects.State, Subjects.ToPlayer];
+    [Theory]
+    [InlineData(1, "joined", "cell.1.joined")]
+    [InlineData(2, "left", "cell.2.left")]
+    [InlineData(1, "state", "cell.1.state")]
+    [InlineData(2, "handover", "cell.2.handover")]
+    [InlineData(1, "shadows", "cell.1.shadows")]
+    public void ACellSubjectNamesTheServerAndTheKind(int server, string kind, string expected) =>
+        Assert.Equal(expected, Subjects.Cell(server, kind));
 
     [Fact]
-    public void TheFourNamesAreDistinct() => Assert.Equal(4, All.Distinct().Count());
+    public void AnUnknownKindIsRefused() =>
+        Assert.Throws<ArgumentException>(() => Subjects.Cell(1, "welcome"));
 
     [Fact]
-    public void TheCellSubjectsStartWithCell1AndTheGatewaySubjectWithGateway()
+    public void TheFixedNamesAreDistinctAndOutsideTheCells()
     {
-        Assert.All([Subjects.Joined, Subjects.Left, Subjects.State], s => Assert.StartsWith("cell.1.", s, StringComparison.Ordinal));
-        Assert.StartsWith("gateway.", Subjects.ToPlayer, StringComparison.Ordinal);
+        string[] all = [Subjects.WorldJoin, Subjects.WorldLeft, Subjects.WorldAssignment, Subjects.GatewayRoute, Subjects.ToPlayer];
+
+        Assert.Equal(all.Length, all.Distinct().Count());
+        Assert.Equal(["world.join", "world.left", "world.assignment", "gateway.route", "gateway.to-player"], all);
     }
+
+    [Fact]
+    public void ServiceHelloIsServiceNameHello() =>
+        Assert.Equal("service.npc-strategy.hello", Subjects.ServiceHello("npc-strategy"));
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("Economy")]
+    [InlineData("a.b")]
+    [InlineData("a*")]
+    public void AServiceNameOfAnythingButLowerCaseLettersAndHyphensIsRefused(string name) =>
+        Assert.Throws<ArgumentException>(() => Subjects.ServiceHello(name));
 
     [Theory]
     [InlineData(1, true)]

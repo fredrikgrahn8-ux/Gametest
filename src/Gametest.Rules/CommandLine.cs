@@ -4,13 +4,14 @@ namespace Gametest.Rules;
 
 /// <summary>
 /// The client's own command-line arguments (Godot passes them after <c>--</c>): the test-match slot, the
-/// cluster's address and the smoke flag. Unknown arguments are ignored.
+/// cluster's address, the smoke flag and the renderer-measurement flag. Unknown arguments are ignored.
 /// </summary>
-public sealed record ClientOptions(int? TestMatchSlot, string? Address, bool Smoke)
+public sealed record ClientOptions(int? TestMatchSlot, string? Address, bool Smoke, bool MeasureRenderer)
 {
     private const string SlotPrefix = "--test-match-slot=";
     private const string AddressPrefix = "--address=";
     private const string SmokeFlag = "--smoke";
+    private const string MeasureRendererFlag = "--measure-renderer";
 
     public static ClientOptions Parse(IReadOnlyList<string> args)
     {
@@ -18,6 +19,7 @@ public sealed record ClientOptions(int? TestMatchSlot, string? Address, bool Smo
         int? slot = null;
         string? address = null;
         var smoke = false;
+        var measureRenderer = false;
         foreach (var arg in args)
         {
             if (arg.StartsWith(SlotPrefix, StringComparison.Ordinal))
@@ -35,8 +37,12 @@ public sealed record ClientOptions(int? TestMatchSlot, string? Address, bool Smo
             {
                 smoke = true;
             }
+            else if (arg == MeasureRendererFlag)
+            {
+                measureRenderer = true;
+            }
         }
 
-        return new ClientOptions(slot, address, smoke);
+        return new ClientOptions(slot, address, smoke, measureRenderer);
     }
 }

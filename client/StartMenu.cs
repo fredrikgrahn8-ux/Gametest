@@ -7,8 +7,9 @@ using Godot;
 namespace Gametest.Client;
 
 /// <summary>
-/// The start menu: the client's build, the cluster found by LAN discovery and its build, and the button to the
-/// test match. Also the entry point that reads the command line and goes straight to the match when told to.
+/// The start menu: the client's build, the cluster found by LAN discovery and its build, the button to the test
+/// match and the two renderer-measurement buttons. Also the entry point that reads the command line and goes
+/// straight to the match or to the renderer measurement when told to.
 /// </summary>
 public partial class StartMenu : Control
 {
@@ -29,6 +30,9 @@ public partial class StartMenu : Control
     private Control manual = null!;
     private LineEdit addressField = null!;
     private Button start = null!;
+    private Button measureForward = null!;
+    private Button measureMobile = null!;
+    private int measurePid;
 
     /// <summary>Goes back to the menu from <paramref name="from"/>, showing the gateway's reason for refusing.</summary>
     public static void Return(Node from, string reason)
@@ -50,11 +54,21 @@ public partial class StartMenu : Control
         GetNode<Label>("%Client").Text = $"Client  {ClientStamp.Display}";
         GetNode<Button>("%Connect").Pressed += OnConnectPressed;
         start.Pressed += OnStartPressed;
+        measureForward = GetNode<Button>("%MeasureForward");
+        measureMobile = GetNode<Button>("%MeasureMobile");
+        measureForward.Pressed += () => OnMeasurePressed("forward_plus");
+        measureMobile.Pressed += () => OnMeasurePressed("mobile");
         start.Disabled = true;
         manual.Visible = false;
         mismatch.Visible = false;
 
         var options = ClientOptions.Parse(OS.GetCmdlineUserArgs());
+        if (options.MeasureRenderer && refusal is null)
+        {
+            Swap(this, GD.Load<PackedScene>("res://RendererTest.tscn").Instantiate());
+            return;
+        }
+
         var address = options.Address is { } text && IPAddress.TryParse(text, out var ip) ? ip : null;
         if (refusal is not null)
         {
@@ -101,6 +115,7 @@ public partial class StartMenu : Control
 
     public override void _Process(double delta)
     {
+        UpdateMeasureButtons();
         if (discovery is null)
         {
             return;
@@ -223,6 +238,35 @@ public partial class StartMenu : Control
         var match = NewMatch(found, smokeRun: false, slot: 1);
         match.WatchSecondWindow(pid, TestMatch.SecondWindowLog);
         Swap(this, match);
+    }
+
+    private void OnMeasurePressed(string renderingMethod)
+    {
+        if (measurePid != 0)
+        {
+            return;
+        }
+
+        measurePid = Measure.Start(renderingMethod);
+        if (measurePid == 0)
+        {
+            refused.Text = "The measurement window could not be started.";
+            refused.Visible = true;
+        }
+
+        UpdateMeasureButtons();
+    }
+
+    /// <summary>One measurement at a time: both buttons are off while the started window is still running.</summary>
+    private void UpdateMeasureButtons()
+    {
+        if (measurePid != 0 && !OS.IsProcessRunning(measurePid))
+        {
+            measurePid = 0;
+        }
+
+        measureForward.Disabled = measurePid != 0;
+        measureMobile.Disabled = measurePid != 0;
     }
 
     private void EnterMatch(IPAddress address, bool smokeRun, int? slot = null) =>

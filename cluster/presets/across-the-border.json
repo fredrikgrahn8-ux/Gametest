@@ -1,0 +1,1 @@
+{ "name": "across-the-border", "places": [ { "xCm": -500, "zCm": 0, "headingCentiDegrees": 9000 }, { "xCm": 500, "zCm": 0, "headingCentiDegrees": -9000 } ], "border": { "xCm": 0, "west": 1, "east": 2 }, "showBorder": true }

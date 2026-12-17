@@ -17,5 +17,31 @@ public static class Codec
 
     public static Envelope DecodeEnvelope(ReadOnlyMemory<byte> bytes) => MessagePackSerializer.Deserialize<Envelope>(bytes.Span) ?? throw Nil();
 
+    /// <summary>Encodes a message between the servers, one that never reaches a client.</summary>
+    public static byte[] EncodeInternal<T>(T message)
+        where T : class, IInternalMessage => MessagePackSerializer.Serialize(message);
+
+    /// <summary>Decodes a message between the servers; throws on bad bytes and on a message that is not valid.</summary>
+    public static T DecodeInternal<T>(byte[] data)
+        where T : class, IInternalMessage
+    {
+        var message = MessagePackSerializer.Deserialize<T>(data) ?? throw Nil();
+        return message.IsValid() ? message : throw new MessagePackSerializationException($"The bytes hold a {typeof(T).Name} that is not valid.");
+    }
+
+    /// <summary>The decoded message, or null when the bytes are bad or the message is not valid.</summary>
+    public static T? TryDecodeInternal<T>(byte[] data)
+        where T : class, IInternalMessage
+    {
+        try
+        {
+            return DecodeInternal<T>(data);
+        }
+        catch (MessagePackSerializationException)
+        {
+            return null;
+        }
+    }
+
     private static MessagePackSerializationException Nil() => new("The bytes hold nil, not a message.");
 }
