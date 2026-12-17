@@ -11,7 +11,7 @@ public interface IRegistryStore
     /// <summary>The next fencing number; one sequence for all servers, so any two can be compared.</summary>
     Task<long> NextFenceAsync(CancellationToken cancellationToken);
 
-    /// <summary>Replaces the stored cells and servers with the map's.</summary>
+    /// <summary>Replaces the stored cells and servers with the map's, and deletes the owned rows of every server the map marks replaced.</summary>
     Task SaveMapAsync(PartitionMap map, CancellationToken cancellationToken);
 
     /// <summary>

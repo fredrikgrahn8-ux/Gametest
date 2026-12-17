@@ -72,6 +72,19 @@ public class MemoryRegistryStoreTests
     }
 
     [Fact]
+    public async Task AReplacedServersRowsAreDeletedWithTheMapThatReplacesIt()
+    {
+        var (store, map) = await StartedAsync();
+        await store.WriteOwnedAsync(1, 1, 5, [10], CancellationToken.None);
+        await store.WriteOwnedAsync(2, 2, 5, [20, 21], CancellationToken.None);
+        var replaced = map with { Servers = [.. map.Servers.Select(s => s.Server == 2 ? s with { Replaced = true } : s)] };
+
+        await store.SaveMapAsync(replaced, CancellationToken.None);
+
+        Assert.Equal([(1, 10, 1L, 5L)], store.Owned);
+    }
+
+    [Fact]
     public async Task AWriteFromAnUnknownServerIsRefused()
     {
         var store = new MemoryRegistryStore();

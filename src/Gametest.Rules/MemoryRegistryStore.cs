@@ -47,6 +47,7 @@ public sealed class MemoryRegistryStore : IRegistryStore
         lock (gate)
         {
             servers = [.. map.Servers];
+            owned.RemoveAll(o => servers.Any(s => s.Server == o.Server && s.Replaced));
         }
 
         return Task.CompletedTask;

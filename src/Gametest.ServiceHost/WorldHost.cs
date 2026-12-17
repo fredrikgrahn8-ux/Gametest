@@ -20,8 +20,8 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
     private readonly HashSet<(int Server, long Fence)> acceptedSaid = [];
     private readonly HashSet<(int Server, long Fence)> refusedSaid = [];
 
-    // A number taken from the store for a replacement that did not happen. It is kept only until the next
-    // registration, so a number handed on is always higher than every number handed out before it.
+    // A number taken from the store for a replacement that did not happen. It is the next one handed out, by a
+    // registration or a replacement, so a number handed out is always higher than every number handed out before it.
     private long? spareFence;
 
     /// <summary>
@@ -115,8 +115,8 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
             return;
         }
 
+        var fence = spareFence ?? await store.NextFenceAsync(cancellation).ConfigureAwait(false);
         spareFence = null;
-        var fence = await store.NextFenceAsync(cancellation).ConfigureAwait(false);
         var change = registry.Register(request.Server, fence, time.GetUtcNow());
         await store.SaveMapAsync(change.Map, cancellation).ConfigureAwait(false);
         await ReplyAsync(item, Codec.EncodeInternal(new AssignmentReply(presetJson, fence, change.Map)), cancellation).ConfigureAwait(false);

@@ -7,7 +7,8 @@ namespace Gametest.ServiceHost;
 
 /// <summary>
 /// The registry's storage in PostgreSQL: the world module's own tables, made at start if they are missing. A write of
-/// a server's players is fenced inside one transaction, with the server's row locked.
+/// a server's players is fenced inside one transaction, with the server's row locked. A replaced server's players are
+/// deleted with the map that replaces it, because they no longer show ownership.
 /// </summary>
 public sealed class PostgresRegistryStore : IRegistryStore
 {
@@ -97,10 +98,15 @@ public sealed class PostgresRegistryStore : IRegistryStore
                         {
                             Parameters = { new() { Value = map.Version }, new() { Value = map.DefaultOwner } },
                         },
-                        new NpgsqlBatchCommand("DELETE FROM servers"),
+                        new NpgsqlBatchCommand("DELETE FROM servers WHERE server <> ALL($1::int[])")
+                        {
+                            Parameters = { new() { Value = map.Servers.Select(s => s.Server).ToArray() } },
+                        },
                         new NpgsqlBatchCommand(
                             "INSERT INTO servers (server, registered, current_fence, replaced) "
-                            + "SELECT * FROM unnest($1::int[], $2::bigint[], $3::bigint[], $4::boolean[])")
+                            + "SELECT * FROM unnest($1::int[], $2::bigint[], $3::bigint[], $4::boolean[]) "
+                            + "ON CONFLICT (server) DO UPDATE SET registered = EXCLUDED.registered, "
+                            + "current_fence = EXCLUDED.current_fence, replaced = EXCLUDED.replaced")
                         {
                             Parameters =
                             {
@@ -110,6 +116,7 @@ public sealed class PostgresRegistryStore : IRegistryStore
                                 new() { Value = map.Servers.Select(s => s.Replaced).ToArray() },
                             },
                         },
+                        new NpgsqlBatchCommand("DELETE FROM owned WHERE server IN (SELECT server FROM servers WHERE replaced)"),
                     },
                 };
                 await using (batch.ConfigureAwait(false))
