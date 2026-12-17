@@ -19,6 +19,7 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
     private readonly Channel<Incoming> queue = Channel.CreateUnbounded<Incoming>(new UnboundedChannelOptions { SingleReader = true });
     private readonly HashSet<(int Server, long Fence)> acceptedSaid = [];
     private readonly HashSet<(int Server, long Fence)> refusedSaid = [];
+    private readonly HashSet<(int Server, long Fence)> staleSaid = [];
 
     // A number taken from the store for a replacement that did not happen. It is the next one handed out, by a
     // registration or a replacement, so a number handed out is always higher than every number handed out before it.
@@ -147,7 +148,12 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
         {
             await log.WriteLineAsync($"cell server {report.Server} writes its players with fencing number {report.Fence}").ConfigureAwait(false);
         }
-        else if (verdict != Verdict.Accepted && refusedSaid.Add((report.Server, report.Fence)))
+        else if (verdict == Verdict.Stale && staleSaid.Add((report.Server, report.Fence)))
+        {
+            // The server is still the current one; its report only raced its new number.
+            await log.WriteLineAsync($"cell server {report.Server} reported under its earlier fencing number {report.Fence}; it is given {current}").ConfigureAwait(false);
+        }
+        else if (verdict == Verdict.Replaced && refusedSaid.Add((report.Server, report.Fence)))
         {
             await log.WriteLineAsync($"refused cell server {report.Server}: fencing number {report.Fence} is old").ConfigureAwait(false);
         }
