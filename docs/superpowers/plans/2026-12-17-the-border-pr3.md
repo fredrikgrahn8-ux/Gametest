@@ -55,7 +55,8 @@
 | Split ceiling | a leaf with **more than 8** players splits, unless it is at level 3. |
 | Merge floor | four sibling leaves with one owner and **4 or fewer** players together merge. |
 | Server ceiling | a server with **more than 20** players moves cells to a neighbour. |
-| Move rule | One leaf moves per call. It must be on the edge, adjacent to the neighbour that has the fewest players. The leaf with the most players moves, as long as moving it leaves the giver below the receiver plus that leaf's players. The giver must stay contiguous. An empty leaf never moves. |
+| Move rule | One leaf moves per call. It must be on the edge, adjacent to the live neighbour that has the fewest players. With G the giver's players, R the receiver's and l the leaf's, a leaf may move only when G − l ≥ R + l: the giver stays at or above the receiver, so no move can call for its mirror. The edge leaves are tried from the most players down, and the first that fits moves. The giver must stay contiguous. An empty leaf never moves. A crowd that fills one 250 m leaf alone does not move: moving it would only move the overload. |
+| Loads after a change of the map | A load entry whose key is not a current leaf is ignored. A leaf with no load entry from a report sent after the map's last change counts as unknown, and is neither merged nor moved. |
 | Server floor | when every live server has **10 or fewer** players, one leaf whose owner differs from the starting partition's owner at that place goes back. |
 | Pace | at most one move or drift every **5 s** in the whole world, which is the inertia of the assignment. A split or merge is allowed every second. |
 | Where the figures live | in an optional `"cellManager"` block in the preset, with these defaults, so that the owner can move them without code. |
@@ -171,9 +172,12 @@
     - the calls split the leaf holding them, level by level, until a level-3 leaf holds them;
     - after that there are no further splits of that leaf.
   - **`ACrowdMovesTheBorderPastThePlayers`:**
-    - 40 players at x from −20 000 to −1 000 cm, one player at −500 and one at +500;
-    - after enough calls (with time advancing 1 s each call), `OwnerOf(-500, 0)` is 2 and `OwnerOf(500, 0)` is still 2;
+    - 40 players at x = −150 000 + i × 3 750 cm for i = 0..39 (z = 100), one player at −500 and one at +500;
+    - the leaves split down to 250 m (about 7 players each);
+    - then (3, −1, 0) moves, and 5 s later (3, −2, 0); then the rule stops further moves (20 − 7 < 15 + 7);
+    - in the end `OwnerOf(-500, 100)` and `OwnerOf(500, 100)` are both 2, server 1 has 27 players and server 2 has 15, and nothing moves for 60 more calls;
     - this is the second sentence's scene.
+  - **`OneCrowdedLeafDoesNotMove`:** 41 players in one 250 m leaf next to the border; it splits down to level 3, and no move follows.
   - **`ACrowdOnTheEdgeDoesNotMoveACellBackAndForth`:**
     - 24 players straddling x = 0, moving across it each call;
     - over 120 calls, no leaf is moved and then moved back within the next 10 calls;
