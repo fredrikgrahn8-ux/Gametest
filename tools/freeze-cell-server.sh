@@ -44,12 +44,27 @@ if [[ ! -f "$dir/compose.yml" ]]; then
 fi
 
 cd "$dir"
+# Only what the cluster says from here on is printed, not the lines of an earlier freeze.
+since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 echo "freezing cellserver-$server for $seconds s"
+paused=0
+# If the script is stopped during the sleep, the cell server it paused is woken again.
+wake() {
+    if [[ "$paused" == 1 ]]; then
+        docker compose unpause "cellserver-$server" >/dev/null 2>&1 || true
+        paused=0
+    fi
+}
+trap wake EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 docker compose pause "cellserver-$server"
+paused=1
 sleep "$seconds"
 docker compose unpause "cellserver-$server"
+paused=0
 echo "cellserver-$server woke up; waiting 5 s"
 sleep 5
 
-docker compose logs --no-color servicehost gateway cellserver-1 cellserver-2 \
+docker compose logs --no-color --since "$since" servicehost gateway cellserver-1 cellserver-2 \
     | grep -E 'fencing number|silent|moved|took up|replaced' || true
