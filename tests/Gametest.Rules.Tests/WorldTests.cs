@@ -44,12 +44,17 @@ public class WorldTests
     }
 
     [Fact]
-    public void ADoubleJoinThrows()
+    public void ARepeatedJoinGetsTheSamePlace()
     {
         var world = Across();
-        world.Join(7);
+        var first = world.Join(7);
 
-        Assert.Throws<InvalidOperationException>(() => world.Join(7));
+        var again = world.Join(7);
+        var next = world.Join(8);
+
+        Assert.Equal(first, again);
+        Assert.Equal(2, next.Server);
+        Assert.Equal(500, next.Place.XCm);
     }
 
     [Fact]

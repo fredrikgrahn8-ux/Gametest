@@ -109,17 +109,7 @@ public sealed class WorldHost(World world, string presetJson, INatsClient nats, 
             return;
         }
 
-        JoinReply reply;
-        try
-        {
-            reply = world.Join(request.PlayerId);
-        }
-        catch (InvalidOperationException)
-        {
-            await log.WriteLineAsync($"player {request.PlayerId} joined twice; the second join is ignored").ConfigureAwait(false);
-            return;
-        }
-
+        var reply = world.Join(request.PlayerId);
         await ReplyAsync(item, Codec.EncodeInternal(reply), cancellation).ConfigureAwait(false);
         await log.WriteLineAsync($"player joined {request.PlayerId} on cell server {reply.Server}").ConfigureAwait(false);
     }

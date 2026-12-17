@@ -11,12 +11,15 @@ public sealed class World(Preset preset)
     private readonly Preset preset = preset ?? throw new ArgumentNullException(nameof(preset));
     private readonly Dictionary<int, int> placeIndex = [];
 
-    /// <summary>The lowest free place, and the server that owns it. Throws if the player is already placed.</summary>
+    /// <summary>
+    /// The lowest free place, and the server that owns it. A player already placed gets the same answer again, so
+    /// a join asked twice (the first answer lost) is answered.
+    /// </summary>
     public JoinReply Join(int playerId)
     {
-        if (placeIndex.ContainsKey(playerId))
+        if (placeIndex.TryGetValue(playerId, out var placed))
         {
-            throw new InvalidOperationException($"Player {playerId} is already in the world.");
+            return Reply(placed);
         }
 
         var taken = placeIndex.Values.ToHashSet();
@@ -27,10 +30,15 @@ public sealed class World(Preset preset)
         }
 
         placeIndex[playerId] = index;
-        var place = preset.PlaceFor(index);
-        return new JoinReply(preset.Partition.OwnerOf(place.XCm, place.ZCm), place);
+        return Reply(index);
     }
 
     /// <summary>Frees the player's place; an unknown player is ignored.</summary>
     public void Leave(int playerId) => placeIndex.Remove(playerId);
+
+    private JoinReply Reply(int index)
+    {
+        var place = preset.PlaceFor(index);
+        return new JoinReply(preset.Partition.OwnerOf(place.XCm, place.ZCm), place);
+    }
 }

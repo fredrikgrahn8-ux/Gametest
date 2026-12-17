@@ -37,12 +37,18 @@ var request = Codec.EncodeInternal(new AssignmentRequest());
 var replyOpts = new NatsSubOpts { Timeout = TimeSpan.FromSeconds(1) };
 AssignmentReply? assignment = null;
 var waitingSaid = false;
+var badAnswerSaid = false;
 while (assignment is null)
 {
     try
     {
         var reply = await nats.RequestAsync<byte[], byte[]>(Subjects.WorldAssignment, request, replyOpts: replyOpts, cancellationToken: stop.Token);
         assignment = reply.Data is { } data ? Codec.TryDecodeInternal<AssignmentReply>(data) : null;
+        if (assignment is null && !badAnswerSaid)
+        {
+            Console.WriteLine("the world module's answer is not an assignment this cell server can read; asking again");
+            badAnswerSaid = true;
+        }
     }
     catch (OperationCanceledException) when (stop.IsCancellationRequested)
     {
@@ -50,18 +56,21 @@ while (assignment is null)
     }
     catch (Exception e) when (e is NatsNoReplyException or NatsNoRespondersException)
     {
-        // Not up yet; asked again below.
+        if (!waitingSaid)
+        {
+            Console.WriteLine("waiting for the world module to give this cell server its assignment");
+            waitingSaid = true;
+        }
+    }
+    catch (Exception e)
+    {
+        await Console.Error.WriteLineAsync($"the cell server stops because asking for its assignment failed: {e.Message}");
+        return 1;
     }
 
     if (assignment is not null)
     {
         break;
-    }
-
-    if (!waitingSaid)
-    {
-        Console.WriteLine("waiting for the world module to give this cell server its assignment");
-        waitingSaid = true;
     }
 
     try
@@ -85,13 +94,12 @@ catch (InvalidDataException e)
     return 1;
 }
 
+Console.WriteLine($"cell server {server} {stamp.Display}, preset {preset.Name}");
 if (!preset.Partition.Servers.Contains(server))
 {
-    var servers = string.Join(" and ", preset.Partition.Servers.Order());
-    await Console.Error.WriteLineAsync($"This is cell server {server}, but the preset {preset.Name} has only cell servers {servers}");
-    return 1;
+    // Runs idle: it still answers its subjects and ticks, so the cluster stays up with a one-server preset.
+    Console.WriteLine($"cell server {server} owns no cells in preset {preset.Name}");
 }
 
-Console.WriteLine($"cell server {server} {stamp.Display}, preset {preset.Name}");
 var clean = await new CellHost(new Cell(), preset, server, stamp.Commit, nats, Console.Out).RunAsync(stop.Token);
 return clean ? 0 : 1;

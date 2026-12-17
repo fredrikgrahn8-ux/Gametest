@@ -24,7 +24,8 @@ public sealed class GatewayHost(BuildStamp stamp, INatsClient nats, TextWriter l
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(1);
     private static readonly TimeSpan JoinTimeout = TimeSpan.FromSeconds(2);
 
-    // A join sent in the first moments after the service host starts can be lost, so it is asked this many times.
+    // A join sent in the first moments after the service host starts can be lost, so it is asked this many times,
+    // about 6 s in all.
     private const int JoinAttempts = 3;
 
     private readonly Channel<byte[]> toPlayer = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = true });
@@ -128,45 +129,59 @@ public sealed class GatewayHost(BuildStamp stamp, INatsClient nats, TextWriter l
     }
 
     /// <summary>
-    /// Asks the world module where a new player starts, a few times, and queues the answer for the loop; null
-    /// when it never answers.
+    /// Asks the world module where a new player starts, up to <see cref="JoinAttempts"/> times of
+    /// <see cref="JoinTimeout"/> each, and queues the answer for the loop. Any failure queues null, so the loop lets
+    /// the client go; no client is left connected without a route.
     /// </summary>
     private async Task AskWhereToJoinAsync(int playerId)
     {
+        JoinReply? reply = null;
+        try
+        {
+            reply = await RequestJoinAsync(playerId).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (stopping.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (Exception e)
+        {
+            await log.WriteLineAsync($"the join of client {playerId} failed: {e.Message}").ConfigureAwait(false);
+        }
+
+        joinReplies.Writer.TryWrite((playerId, reply));
+    }
+
+    // The world module answers a repeated join with the same place, so asking again after a lost answer is safe.
+    private async Task<JoinReply?> RequestJoinAsync(int playerId)
+    {
         var request = Codec.EncodeInternal(new JoinRequest(playerId));
         var replyOpts = new NatsSubOpts { Timeout = JoinTimeout };
-        JoinReply? reply = null;
-        for (var attempt = 0; attempt < JoinAttempts && reply is null && !stopping.IsCancellationRequested; attempt++)
+        for (var attempt = 0; attempt < JoinAttempts; attempt++)
         {
             var asked = DateTimeOffset.UtcNow;
             try
             {
                 var answer = await nats.RequestAsync<byte[], byte[]>(Subjects.WorldJoin, request, replyOpts: replyOpts, cancellationToken: stopping).ConfigureAwait(false);
-                reply = answer.Data is { } data ? Codec.TryDecodeInternal<JoinReply>(data) : null;
-            }
-            catch (OperationCanceledException)
-            {
-                return;
+                if (answer.Data is { } data && Codec.TryDecodeInternal<JoinReply>(data) is { } reply)
+                {
+                    return reply;
+                }
             }
             catch (Exception e) when (e is NatsNoReplyException or NatsNoRespondersException)
             {
-                // Asked again after the rest of the timeout, so no answer at once does not use up the attempts.
-                var rest = JoinTimeout - (DateTimeOffset.UtcNow - asked);
-                if (rest > TimeSpan.Zero)
-                {
-                    try
-                    {
-                        await Task.Delay(rest, stopping).ConfigureAwait(false);
-                    }
-                    catch (OperationCanceledException)
-                    {
-                        return;
-                    }
-                }
+                // Asked again below.
+            }
+
+            // Each attempt takes the whole timeout, so no answer at once does not use the attempts up.
+            var rest = JoinTimeout - (DateTimeOffset.UtcNow - asked);
+            if (rest > TimeSpan.Zero)
+            {
+                await Task.Delay(rest, stopping).ConfigureAwait(false);
             }
         }
 
-        joinReplies.Writer.TryWrite((playerId, reply));
+        return null;
     }
 
     private async Task LoopAsync(NetManager manager, CancellationToken cancellation)
