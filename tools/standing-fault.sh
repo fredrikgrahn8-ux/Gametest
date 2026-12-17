@@ -172,6 +172,10 @@ if grep -E -q '^bot check: red: (the cluster did not start|the bots. run ended|c
     || ! grep -q '^bot check: red: ' "$tmp/botcheck.log"; then
     verdict_not_run "the bot check went red before its verdict (exit $check_status)"
 fi
+# Bots that never arrived make every floor read under: never a fault's own reason, whatever the expected string.
+if grep '^bot check: red: ' "$tmp/botcheck.log" | grep -q -E 'never connected|no bot started|history is empty'; then
+    verdict_not_run "the bots never arrived: $(grep '^bot check: red: ' "$tmp/botcheck.log" | head -n 1)"
+fi
 if ! grep '^bot check: red: ' "$tmp/botcheck.log" | grep -q -F -- "$expected"; then
     verdict_not_run "the bot check is red, but not with '$expected': $(grep '^bot check: red: ' "$tmp/botcheck.log" | head -n 1)"
 fi
