@@ -54,6 +54,12 @@ public static class BotWalk
     public static State At(WalkPattern pattern, int index, State start, TimeSpan elapsed)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(index);
+        // DRILL 24: the bots stand still.
+        if (index >= 0)
+        {
+            return start;
+        }
+
         if (pattern == WalkPattern.Round)
         {
             return Round(index, start, elapsed);
