@@ -97,4 +97,42 @@ public class CodecTests
         Assert.ThrowsAny<MessagePackSerializationException>(() => Codec.DecodeInternal<HandOver>([0xC1, 0x00]));
         Assert.Throws<MessagePackSerializationException>(() => Codec.DecodeInternal<HandOver>([0xC0]));
     }
+
+    [Fact]
+    public void AnotherInternalMessageIsNotAHandOver()
+    {
+        Assert.ThrowsAny<MessagePackSerializationException>(() => Codec.DecodeInternal<HandOver>(Codec.EncodeInternal(new JoinRequest(4))));
+        Assert.Null(Codec.TryDecodeInternal<HandOver>(Codec.EncodeInternal(new JoinRequest(4))));
+    }
+
+    public static TheoryData<byte[]> MalformedShadows =>
+    [
+        MessagePackSerializer.Serialize(new object?[] { 1, new object?[] { null } }),
+        Codec.EncodeInternal(new ShadowCopies(0, [])),
+        Codec.EncodeInternal(new ShadowCopies(1, [new Other(0, new State(1, 2, 3))])),
+    ];
+
+    [Theory]
+    [MemberData(nameof(MalformedShadows))]
+    public void MalformedShadowsAreRefused(byte[] bytes)
+    {
+        Assert.Null(Codec.TryDecodeInternal<ShadowCopies>(bytes));
+        Assert.ThrowsAny<MessagePackSerializationException>(() => Codec.DecodeInternal<ShadowCopies>(bytes));
+    }
+
+    [Fact]
+    public void AHandOverOfPlayerZeroIsRefused() =>
+        Assert.Null(Codec.TryDecodeInternal<HandOver>(Codec.EncodeInternal(new HandOver(0, new State(1, 2, 3), null))));
+
+    [Fact]
+    public void ARouteToServerZeroIsRefused() =>
+        Assert.Null(Codec.TryDecodeInternal<Route>(Codec.EncodeInternal(new Route(3, 0))));
+
+    [Fact]
+    public void AWellFormedInternalMessageIsTaken() =>
+        Assert.Equal(new Route(3, 2), Codec.TryDecodeInternal<Route>(Codec.EncodeInternal(new Route(3, 2))));
+
+    [Fact]
+    public void AJoinRequestForPlayerZeroIsRefused() =>
+        Assert.Null(Codec.TryDecodeInternal<JoinRequest>(Codec.EncodeInternal(new JoinRequest(0))));
 }

@@ -148,8 +148,47 @@ public class CellTests
         Assert.Equal([(1, West)], cell.Members);
         var tick = cell.Tick(1);
         Assert.Equal([1], tick.Select(t => t.PlayerId));
-        Assert.Empty(tick[0].Message.Others);
+        Assert.Equal([new Other(2, moved)], tick[0].Message.Others);
         Assert.Empty(cell.Leave(2));
+    }
+
+    [Fact]
+    public void TheBridgeEndsWhenTheNeighbourShadowsThePlayer()
+    {
+        var cell = TwoPlayers();
+        cell.Tick(10);
+        cell.Release(2);
+        var there = new Other(2, new State(70, 0, 0));
+
+        cell.SetShadows(3, [new Other(9, East)], 10);
+        Assert.Equal([new Other(2, East), new Other(9, East)], cell.Tick(11).Single().Message.Others);
+
+        cell.SetShadows(2, [there], 11);
+        Assert.Equal([there, new Other(9, East)], cell.Tick(12).Single().Message.Others);
+    }
+
+    [Fact]
+    public void TheBridgeEndsAfterFiveTurns()
+    {
+        var cell = TwoPlayers();
+        cell.Tick(10);
+        cell.Release(2);
+
+        Assert.Equal([new Other(2, East)], cell.Tick(15).Single().Message.Others);
+        Assert.Empty(cell.Tick(16).Single().Message.Others);
+    }
+
+    [Fact]
+    public void AnAdoptedPlayerIsNotAlsoABridge()
+    {
+        var cell = TwoPlayers();
+        cell.Tick(10);
+
+        cell.Adopt(cell.Release(2)!);
+
+        Assert.Equal([new Other(2, East)], cell.Tick(11).Single(t => t.PlayerId == 1).Message.Others);
+        cell.Release(2);
+        Assert.Empty(cell.Tick(17).Single().Message.Others);
     }
 
     [Fact]
@@ -188,7 +227,7 @@ public class CellTests
         cell.Update(2, new PlayerState(100, new State(9, 9, 9)));
 
         Assert.Equal([(1, West)], cell.Members);
-        Assert.Empty(cell.Tick(1).Single().Message.Others);
+        Assert.Equal([new Other(2, East)], cell.Tick(1).Single().Message.Others);
     }
 
     [Fact]

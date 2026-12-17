@@ -14,6 +14,9 @@ public sealed class Cell
     private readonly SortedDictionary<int, Member> members = [];
     private readonly SortedDictionary<int, (Other[] Players, uint Turn)> shadows = [];
 
+    // Released players, still shown at their last state until a neighbour's shadows name them, so no one sees a gap.
+    private readonly SortedDictionary<int, (State State, uint Turn)> bridges = [];
+
     /// <summary>The turn of the last tick.</summary>
     public uint Turn { get; private set; }
 
@@ -59,10 +62,19 @@ public sealed class Cell
 
     /// <summary>
     /// Removes a player that another cell server takes over, without telling anyone it left, and returns its
-    /// whole state; null for an unknown player.
+    /// whole state; null for an unknown player. The others keep seeing it at its last state (a bridge) until a
+    /// neighbour's shadows list it, or for <see cref="ShadowLifetimeTurns"/> turns.
     /// </summary>
-    public HandOver? Release(int playerId) =>
-        members.Remove(playerId, out var member) ? new HandOver(playerId, member.State, member.LastTurn) : null;
+    public HandOver? Release(int playerId)
+    {
+        if (!members.Remove(playerId, out var member))
+        {
+            return null;
+        }
+
+        bridges[playerId] = (member.State, Turn);
+        return new HandOver(playerId, member.State, member.LastTurn);
+    }
 
     /// <summary>Takes over a player from another cell server, with the state and last turn it had there.</summary>
     public void Adopt(HandOver handOver)
@@ -76,12 +88,16 @@ public sealed class Cell
     {
         ArgumentNullException.ThrowIfNull(players);
         shadows[fromServer] = ([.. players], turn);
+        foreach (var player in players)
+        {
+            bridges.Remove(player.PlayerId);
+        }
     }
 
     /// <summary>
     /// Sets the turn the host gives, drops shadows more than <see cref="ShadowLifetimeTurns"/> turns old, and
-    /// returns, for each own player, the other own players and the live shadows. An own player is never also
-    /// listed as a shadow.
+    /// returns, for each own player, the other own players, the bridges and the live shadows. Each id is listed
+    /// once: an own player before a bridge, a bridge before a shadow.
     /// </summary>
     public IReadOnlyList<(int PlayerId, WorldState Message)> Tick(uint turn)
     {
@@ -91,11 +107,18 @@ public sealed class Cell
             shadows.Remove(server);
         }
 
+        foreach (var id in bridges.Where(b => turn > b.Value.Turn && turn - b.Value.Turn > ShadowLifetimeTurns).Select(b => b.Key).ToList())
+        {
+            bridges.Remove(id);
+        }
+
         Other[] seen =
         [
             .. members.Select(m => new Other(m.Key, m.Value.State)),
-            .. shadows.Values.SelectMany(s => s.Players).Where(o => !members.ContainsKey(o.PlayerId)),
+            .. bridges.Select(b => new Other(b.Key, b.Value.State)),
+            .. shadows.Values.SelectMany(s => s.Players),
         ];
+        seen = [.. seen.DistinctBy(o => o.PlayerId)];
         return [.. members.Keys.Select(id => (id, new WorldState(turn, [.. seen.Where(o => o.PlayerId != id)])))];
     }
 
@@ -105,6 +128,8 @@ public sealed class Cell
         {
             throw new InvalidOperationException($"Player {playerId} is already in the cell.");
         }
+
+        bridges.Remove(playerId);
     }
 
     private sealed class Member(State state, uint? lastTurn)
