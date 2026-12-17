@@ -14,6 +14,9 @@ public sealed class Cell
     private readonly SortedDictionary<int, Member> members = [];
     private readonly SortedDictionary<int, (Other[] Players, uint Turn)> shadows = [];
 
+    // Players expected to be taken up from their next state, after their cells came here from a fallen server.
+    private readonly HashSet<int> expected = [];
+
     // Released players, still shown at their last state until a neighbour's shadows name them, so no one sees a gap.
     // Turn is the tick it was released at, which its lifetime counts from; LastTurn is the client's last turn;
     // HandedOver is the state the player was handed over with.
@@ -32,27 +35,50 @@ public sealed class Cell
         return new Welcome(playerId, Turn, place, serverCommit);
     }
 
-    /// <summary>Takes a player's state; unknown players and older turns are ignored.</summary>
-    public void Update(int playerId, PlayerState message)
+    /// <summary>
+    /// Expects a player whose cells came to this server from a fallen one: its next state makes it a member
+    /// (see <see cref="Update"/>). Expecting a member, or a player already expected, changes nothing.
+    /// </summary>
+    public void Expect(int playerId)
+    {
+        if (!members.ContainsKey(playerId))
+        {
+            expected.Add(playerId);
+        }
+    }
+
+    /// <summary>
+    /// Takes a player's state; older turns are ignored. An unknown player that is expected is taken up: it becomes
+    /// a member with this state and turn, and no one is welcomed. Other unknown players are ignored.
+    /// </summary>
+    public UpdateResult Update(int playerId, PlayerState message)
     {
         ArgumentNullException.ThrowIfNull(message);
         if (!members.TryGetValue(playerId, out var member))
         {
-            return;
+            if (!expected.Remove(playerId))
+            {
+                return UpdateResult.Ignored;
+            }
+
+            Add(playerId, new Member(message.State, message.Turn));
+            return UpdateResult.TakenUp;
         }
 
         if (member.LastTurn is { } last && message.Turn < last)
         {
-            return;
+            return UpdateResult.Ignored;
         }
 
         member.LastTurn = message.Turn;
         member.State = message.State;
+        return UpdateResult.Updated;
     }
 
-    /// <summary>Removes a player and returns the leave message for each remaining player.</summary>
+    /// <summary>Removes a player, or forgets an expected one, and returns the leave message for each remaining player.</summary>
     public IReadOnlyList<(int PlayerId, PlayerLeft Message)> Leave(int playerId)
     {
+        expected.Remove(playerId);
         if (!members.Remove(playerId))
         {
             return [];
@@ -159,6 +185,7 @@ public sealed class Cell
         }
 
         bridges.Remove(playerId);
+        expected.Remove(playerId);
     }
 
     private sealed class Member(State state, uint? lastTurn)
@@ -167,4 +194,17 @@ public sealed class Cell
 
         public uint? LastTurn { get; set; } = lastTurn;
     }
+}
+
+/// <summary>What <see cref="Cell.Update"/> made of a player's state.</summary>
+public enum UpdateResult
+{
+    /// <summary>A member's state was taken.</summary>
+    Updated,
+
+    /// <summary>An older turn, or a player that is neither a member nor expected.</summary>
+    Ignored,
+
+    /// <summary>An expected player became a member with this state.</summary>
+    TakenUp,
 }

@@ -94,12 +94,13 @@ catch (InvalidDataException e)
     return 1;
 }
 
-Console.WriteLine($"cell server {server} {stamp.Display}, preset {preset.Name}");
-if (!preset.Partition.Servers.Contains(server))
+Console.WriteLine($"cell server {server} {stamp.Display}, preset {preset.Name}, fencing number {assignment.Fence}");
+if (!Partition.FromMap(assignment.Map).Servers.Contains(server))
 {
-    // Runs idle: it still answers its subjects and ticks, so the cluster stays up with a one-server preset.
-    Console.WriteLine($"cell server {server} owns no cells in preset {preset.Name}");
+    // Runs idle: it still answers its subjects, ticks and reports, so the cluster stays up with a one-server preset
+    // or after this server was replaced and came back empty.
+    Console.WriteLine($"cell server {server} owns no cells in the world module's map");
 }
 
-var clean = await new CellHost(new Cell(), preset, server, stamp.Commit, nats, Console.Out).RunAsync(stop.Token);
+var clean = await new CellHost(new Cell(), preset, server, assignment.Fence, assignment.Map, stamp.Commit, nats, Console.Out).RunAsync(stop.Token);
 return clean ? 0 : 1;

@@ -56,7 +56,8 @@ services:
   cellserver-1:
     image: mcr.microsoft.com/dotnet/runtime:10.0
     network_mode: host
-    restart: "no"
+    # A replaced cell server exits with 1; Compose brings it back, empty, and it joins as a new server.
+    restart: on-failure
     depends_on:
       - nats
       - servicehost
@@ -69,7 +70,8 @@ services:
   cellserver-2:
     image: mcr.microsoft.com/dotnet/runtime:10.0
     network_mode: host
-    restart: "no"
+    # A replaced cell server exits with 1; Compose brings it back, empty, and it joins as a new server.
+    restart: on-failure
     depends_on:
       - nats
       - servicehost

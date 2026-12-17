@@ -316,4 +316,56 @@ public class CellTests
         var one = cell.Tick(11).Single(t => t.PlayerId == 1).Message;
         Assert.Equal([new Other(2, East)], one.Others);
     }
+    [Fact]
+    public void AnExpectedPlayerIsTakenUpFromItsState()
+    {
+        var cell = TwoPlayers();
+        var state = new State(400, 0, 100);
+        cell.Expect(4);
+
+        Assert.Equal(UpdateResult.TakenUp, cell.Update(4, new PlayerState(9, state)));
+        Assert.Equal(UpdateResult.Ignored, cell.Update(4, new PlayerState(8, new State(0, 0, 0))));
+
+        var tick = cell.Tick(10);
+        Assert.Equal([1, 2, 4], tick.Select(t => t.PlayerId));
+        Assert.Equal([new Other(2, East), new Other(4, state)], tick.Single(t => t.PlayerId == 1).Message.Others);
+        Assert.Contains((4, state), cell.Members);
+    }
+
+    [Fact]
+    public void AnUnexpectedUnknownPlayerIsStillIgnored()
+    {
+        var cell = TwoPlayers();
+        cell.Expect(4);
+
+        Assert.Equal(UpdateResult.Ignored, cell.Update(5, new PlayerState(9, East)));
+        Assert.Equal(UpdateResult.Updated, cell.Update(1, new PlayerState(9, East)));
+        Assert.Equal([1, 2], cell.Tick(10).Select(t => t.PlayerId));
+    }
+
+    [Fact]
+    public void TakeUpSendsNoWelcome()
+    {
+        var cell = TwoPlayers();
+        cell.Expect(4);
+        cell.Update(4, new PlayerState(9, East));
+
+        // Only world states come out of a tick, and the taken-up player's next update is an ordinary one.
+        var tick = cell.Tick(10);
+        Assert.All(tick, t => Assert.IsType<WorldState>(t.Message));
+        Assert.Equal(UpdateResult.Updated, cell.Update(4, new PlayerState(10, West)));
+        Assert.Equal(UpdateResult.Ignored, cell.Update(4, new PlayerState(9, East)));
+        Assert.Equal(3, cell.Members.Count);
+    }
+
+    [Fact]
+    public void LeaveForgetsAnExpectedPlayer()
+    {
+        var cell = TwoPlayers();
+        cell.Expect(4);
+
+        Assert.Empty(cell.Leave(4));
+        Assert.Equal(UpdateResult.Ignored, cell.Update(4, new PlayerState(9, East)));
+        Assert.Equal([1, 2], cell.Tick(10).Select(t => t.PlayerId));
+    }
 }

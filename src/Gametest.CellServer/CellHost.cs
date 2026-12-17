@@ -9,12 +9,15 @@ using NATS.Net;
 namespace Gametest.CellServer;
 
 /// <summary>
-/// Runs a <see cref="Cell"/> over NATS as cell server <c>server</c>. It hands a player that walks into a
-/// neighbour's cells over to that neighbour, takes over the players a neighbour hands to it, and sends each
-/// neighbour shadows of its players near the border. The subscription only queues what it receives; the turn
-/// loop is the one place that touches the cell, so the cell stays single-threaded.
+/// Runs a <see cref="Cell"/> over NATS as cell server <c>server</c>, under the fencing number and partition map the
+/// world module gave it. It hands a player that walks into a neighbour's cells over to that neighbour, takes over
+/// the players a neighbour hands to it, sends each neighbour shadows of its players near the border, and reports its
+/// players to the world module every second. It takes a new number or map when told, takes up a fallen server's
+/// players from their next state, and stops when it was replaced. The subscriptions and the report only queue what
+/// they receive; the turn loop is the one place that touches the cell, the number and the map, so they stay
+/// single-threaded.
 /// </summary>
-public sealed class CellHost(Cell cell, Preset preset, int server, string serverCommit, INatsClient nats, TextWriter log)
+public sealed class CellHost
 {
     /// <summary>The NATS header that names the cell server a hand-over comes from.</summary>
     public const string FromServerHeader = "Gametest-From-Server";
@@ -26,31 +29,136 @@ public sealed class CellHost(Cell cell, Preset preset, int server, string server
     public const uint ForwardTurns = 10;
 
     private static readonly TimeSpan TurnLength = TimeSpan.FromMilliseconds(TurnClock.TurnMilliseconds);
+    private static readonly TimeSpan ReportEvery = TimeSpan.FromSeconds(1);
 
-    private readonly string joinedSubject = Subjects.Cell(server, "joined");
-    private readonly string leftSubject = Subjects.Cell(server, "left");
-    private readonly string stateSubject = Subjects.Cell(server, "state");
-    private readonly string handOverSubject = Subjects.Cell(server, "handover");
-    private readonly string shadowsSubject = Subjects.Cell(server, "shadows");
-    private readonly int[] neighbours = [.. preset.Partition.Servers.Where(s => s != server).Order()];
+    private readonly Cell cell;
+    private readonly Preset preset;
+    private readonly int server;
+    private readonly string serverCommit;
+    private readonly INatsClient nats;
+    private readonly TextWriter log;
+
+    private readonly string joinedSubject;
+    private readonly string leftSubject;
+    private readonly string stateSubject;
+    private readonly string handOverSubject;
+    private readonly string shadowsSubject;
+    private readonly string takenSubject;
 
     // Players handed over lately: the cell server they went to, and the last turn their states are sent on.
     private readonly Dictionary<int, (int Server, uint Until)> forwards = [];
 
+    // Each refused sender and number is said once.
+    private readonly HashSet<(Kind Kind, int Server, long Fence)> refusedSaid = [];
+
     private readonly Channel<Incoming> queue = Channel.CreateUnbounded<Incoming>(new UnboundedChannelOptions { SingleReader = true });
 
-    /// <summary>Runs until cancelled or until a listener or the turn loop fails. Returns false on failure.</summary>
-    public async Task<bool> RunAsync(CancellationToken cancellation)
+    // Touched only by the turn loop.
+    private long fence;
+    private PartitionMap map;
+    private Partition partition;
+    private int[] neighbours;
+    private bool replaced;
+
+    // What the report sends: published by the turn loop, read by the report.
+    private volatile Snapshot snapshot;
+
+    public CellHost(Cell cell, Preset preset, int server, long fence, PartitionMap map, string serverCommit, INatsClient nats, TextWriter log)
     {
-        return await Supervisor.RunAsync("the cell server", log, cancellation, ListenAsync, TurnLoopAsync).ConfigureAwait(false);
+        ArgumentNullException.ThrowIfNull(map);
+        this.cell = cell;
+        this.preset = preset;
+        this.server = server;
+        this.serverCommit = serverCommit;
+        this.nats = nats;
+        this.log = log;
+        this.fence = fence;
+        this.map = map;
+        partition = Partition.FromMap(map);
+        neighbours = NeighboursIn(partition);
+        snapshot = new Snapshot(fence, []);
+        joinedSubject = Subjects.Cell(server, "joined");
+        leftSubject = Subjects.Cell(server, "left");
+        stateSubject = Subjects.Cell(server, "state");
+        handOverSubject = Subjects.Cell(server, "handover");
+        shadowsSubject = Subjects.Cell(server, "shadows");
+        takenSubject = Subjects.Cell(server, "taken");
     }
 
-    private async Task TurnLoopAsync(CancellationToken cancellation)
+    /// <summary>
+    /// Runs until cancelled, until a part fails, or until the world module says this server was replaced. Returns
+    /// false on failure and when it was replaced.
+    /// </summary>
+    public async Task<bool> RunAsync(CancellationToken cancellation)
+    {
+        using var stopping = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        var healthy = await Supervisor.RunAsync(
+            "the cell server",
+            log,
+            stopping.Token,
+            ListenAsync,
+            ListenPartitionAsync,
+            token => TurnLoopAsync(stopping, token),
+            ReportAsync).ConfigureAwait(false);
+        return healthy && !replaced;
+    }
+
+    private async Task TurnLoopAsync(CancellationTokenSource stopping, CancellationToken cancellation)
     {
         using var timer = new PeriodicTimer(TurnLength);
         while (await timer.WaitForNextTickAsync(cancellation).ConfigureAwait(false))
         {
             await TurnAsync(cancellation).ConfigureAwait(false);
+            if (replaced)
+            {
+                await stopping.CancelAsync().ConfigureAwait(false);
+                return;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Every second, the players this server owns, under its fencing number, from the turn loop's latest snapshot.
+    /// The verdict goes back to the turn loop through the queue.
+    /// </summary>
+    private async Task ReportAsync(CancellationToken cancellation)
+    {
+        var replyOpts = new NatsSubOpts { Timeout = ReportEvery };
+        var silentSaid = false;
+        using var timer = new PeriodicTimer(ReportEvery);
+        while (await timer.WaitForNextTickAsync(cancellation).ConfigureAwait(false))
+        {
+            var current = snapshot;
+            var report = Codec.EncodeInternal(new OwnedReport(server, current.Fence, current.Players));
+            try
+            {
+                var reply = await nats.RequestAsync<byte[], byte[]>(Subjects.WorldOwned, report, replyOpts: replyOpts, cancellationToken: cancellation).ConfigureAwait(false);
+                if (reply.Data is { } data)
+                {
+                    queue.Writer.TryWrite(new Incoming(Kind.Verdict, data, null));
+                    silentSaid = false;
+                }
+            }
+            catch (Exception e) when (e is NatsNoReplyException or NatsNoRespondersException)
+            {
+                if (!silentSaid)
+                {
+                    await log.WriteLineAsync("the world module does not answer the report").ConfigureAwait(false);
+                    silentSaid = true;
+                }
+            }
+        }
+    }
+
+    /// <summary>The world module's news of the partition, outside <c>cell.&lt;n&gt;.&gt;</c>, queued like the rest.</summary>
+    private async Task ListenPartitionAsync(CancellationToken cancellation)
+    {
+        await foreach (var message in nats.SubscribeAsync<byte[]>(Subjects.PartitionChanged, cancellationToken: cancellation).ConfigureAwait(false))
+        {
+            if (message.Data is { } data)
+            {
+                queue.Writer.TryWrite(new Incoming(Kind.PartitionChanged, data, null));
+            }
         }
     }
 
@@ -67,6 +175,7 @@ public sealed class CellHost(Cell cell, Preset preset, int server, string server
                 var s when s == stateSubject => Kind.State,
                 var s when s == handOverSubject => Kind.HandOver,
                 var s when s == shadowsSubject => Kind.Shadows,
+                var s when s == takenSubject => Kind.Taken,
                 _ => null,
             };
             if (kind is { } known && message.Data is { } data)
@@ -94,6 +203,11 @@ public sealed class CellHost(Cell cell, Preset preset, int server, string server
         while (queue.Reader.TryRead(out var item))
         {
             Handle(item, turn, toPlayers, toServers);
+            if (replaced)
+            {
+                // Nothing more is sent under the old number.
+                return;
+            }
         }
 
         HandOverLeavers(turn, toServers);
@@ -104,6 +218,8 @@ public sealed class CellHost(Cell cell, Preset preset, int server, string server
             toPlayers.Add((playerId, false, message));
         }
 
+        snapshot = new Snapshot(fence, [.. cell.Members.Select(m => m.PlayerId)]);
+
         foreach (var (subject, data, headers) in toServers)
         {
             await nats.PublishAsync(subject, data, headers, cancellationToken: cancellation).ConfigureAwait(false);
@@ -111,7 +227,7 @@ public sealed class CellHost(Cell cell, Preset preset, int server, string server
 
         foreach (var (playerId, reliable, message) in toPlayers)
         {
-            var envelope = new Envelope(playerId, reliable, Codec.Encode(message));
+            var envelope = new Envelope(playerId, reliable, Codec.Encode(message), server, fence);
             await nats.PublishAsync(Subjects.ToPlayer, Codec.EncodeEnvelope(envelope), cancellationToken: cancellation).ConfigureAwait(false);
         }
     }
@@ -153,24 +269,49 @@ public sealed class CellHost(Cell cell, Preset preset, int server, string server
                         toServers.Add((Subjects.Cell(forward.Server, "state"), item.Data, null));
                         cell.UpdateBridge(envelope.PlayerId, state);
                     }
-                    else
+                    else if (cell.Update(envelope.PlayerId, state) == UpdateResult.TakenUp)
                     {
-                        cell.Update(envelope.PlayerId, state);
+                        log.WriteLine($"took up {envelope.PlayerId}");
+                        AddTestInfo(envelope.PlayerId, toPlayers);
                     }
                 }
 
                 break;
             case Kind.HandOver:
-                if (Codec.TryDecodeInternal<HandOver>(item.Data) is { } handOver)
+                if (Codec.TryDecodeInternal<HandOver>(item.Data) is { } handOver
+                    && (item.FromServer is not { } sender || IsCurrent(Kind.HandOver, sender, handOver.Fence)))
                 {
                     Adopt(handOver, item.FromServer, toPlayers, toServers);
                 }
 
                 break;
             case Kind.Shadows:
-                if (Codec.TryDecodeInternal<ShadowCopies>(item.Data) is { } copies && copies.FromServer != server)
+                if (Codec.TryDecodeInternal<ShadowCopies>(item.Data) is { } copies
+                    && copies.FromServer != server
+                    && IsCurrent(Kind.Shadows, copies.FromServer, copies.Fence))
                 {
                     cell.SetShadows(copies.FromServer, copies.Players, turn);
+                }
+
+                break;
+            case Kind.Taken:
+                if (TryDecodeEnvelope(item.Data) is { PlayerId: > 0 } taken)
+                {
+                    cell.Expect(taken.PlayerId);
+                }
+
+                break;
+            case Kind.PartitionChanged:
+                if (Codec.TryDecodeInternal<PartitionChanged>(item.Data) is { } changed)
+                {
+                    Take(changed.Map, changed.Map.Servers.FirstOrDefault(s => s.Server == server)?.Current);
+                }
+
+                break;
+            case Kind.Verdict:
+                if (Codec.TryDecodeInternal<OwnedReply>(item.Data) is { } verdict)
+                {
+                    TakeVerdict(verdict);
                 }
 
                 break;
@@ -212,7 +353,7 @@ public sealed class CellHost(Cell cell, Preset preset, int server, string server
             return;
         }
 
-        toServers.Add((Subjects.GatewayRoute, Codec.EncodeInternal(new Route(handOver.PlayerId, server)), null));
+        toServers.Add((Subjects.GatewayRoute, Codec.EncodeInternal(new Route(handOver.PlayerId, server, fence)), null));
         var from = fromServer is { } n ? n.ToString(CultureInfo.InvariantCulture) : "an unknown cell server";
         log.WriteLine($"adopted {handOver.PlayerId} from {from}");
         AddTestInfo(handOver.PlayerId, toPlayers);
@@ -223,14 +364,14 @@ public sealed class CellHost(Cell cell, Preset preset, int server, string server
     {
         foreach (var (playerId, state) in cell.Members)
         {
-            var owner = preset.Partition.OwnerWithInertia(server, state.XCm, state.ZCm);
+            var owner = partition.OwnerWithInertia(server, state.XCm, state.ZCm);
             if (owner == server || cell.Release(playerId) is not { } handOver)
             {
                 continue;
             }
 
             var headers = new NatsHeaders { [FromServerHeader] = server.ToString(CultureInfo.InvariantCulture) };
-            toServers.Add((Subjects.Cell(owner, "handover"), Codec.EncodeInternal(handOver), headers));
+            toServers.Add((Subjects.Cell(owner, "handover"), Codec.EncodeInternal(handOver with { Fence = fence }), headers));
             forwards[playerId] = (owner, turn + ForwardTurns);
             log.WriteLine($"handed over {playerId} to {owner}");
         }
@@ -245,10 +386,10 @@ public sealed class CellHost(Cell cell, Preset preset, int server, string server
             Other[] near =
             [
                 .. members
-                    .Where(m => preset.Partition.NeighboursWithin(server, m.State.XCm, m.State.ZCm, Partition.ShadowRangeCm).Contains(neighbour))
+                    .Where(m => partition.NeighboursWithin(server, m.State.XCm, m.State.ZCm, Partition.ShadowRangeCm).Contains(neighbour))
                     .Select(m => new Other(m.PlayerId, m.State)),
             ];
-            toServers.Add((Subjects.Cell(neighbour, "shadows"), Codec.EncodeInternal(new ShadowCopies(server, near)), null));
+            toServers.Add((Subjects.Cell(neighbour, "shadows"), Codec.EncodeInternal(new ShadowCopies(server, near, fence)), null));
         }
     }
 
@@ -256,9 +397,79 @@ public sealed class CellHost(Cell cell, Preset preset, int server, string server
     {
         if (preset.ShowBorder)
         {
-            toPlayers.Add((playerId, true, new TestInfo(server, [.. preset.Partition.Borders()])));
+            toPlayers.Add((playerId, true, new TestInfo(server, [.. partition.Borders()])));
         }
     }
+
+    /// <summary>
+    /// Whether a hand-over or shadows come from the sender's running instance, by the map held here. A refusal is
+    /// said once per sender and number.
+    /// </summary>
+    private bool IsCurrent(Kind kind, int sender, long senderFence)
+    {
+        if (Fencing.IsCurrentInstance(map, sender, senderFence))
+        {
+            return true;
+        }
+
+        if (refusedSaid.Add((kind, sender, senderFence)))
+        {
+            var what = kind == Kind.HandOver ? "a hand-over" : "shadows";
+            log.WriteLine($"refused {what} from cell server {sender}: fencing number {senderFence} is old");
+        }
+
+        return false;
+    }
+
+    /// <summary>Stale: the reply's number and map are taken. Replaced: the server stops. Accepted: nothing changes.</summary>
+    private void TakeVerdict(OwnedReply reply)
+    {
+        switch (reply.Verdict)
+        {
+            case Verdict.Stale:
+                Take(reply.Map, reply.Fence);
+                break;
+            case Verdict.Replaced:
+                log.WriteLine($"cell server {server} was replaced (fencing number {fence} is old); it stops");
+                replaced = true;
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Takes a newer map, and a higher fencing number for this server. A map in which this instance is no longer
+    /// the current one is not taken, nor its numbers, which belong to the instance that replaced it; the next
+    /// report's verdict stops this one.
+    /// </summary>
+    private void Take(PartitionMap newMap, long? newFence)
+    {
+        if (!Fencing.IsCurrentInstance(newMap, server, fence))
+        {
+            return;
+        }
+
+        var changed = false;
+        if (newMap.Version > map.Version)
+        {
+            map = newMap;
+            partition = Partition.FromMap(newMap);
+            neighbours = NeighboursIn(partition);
+            changed = true;
+        }
+
+        if (newFence is { } number && number > fence)
+        {
+            fence = number;
+            changed = true;
+        }
+
+        if (changed)
+        {
+            log.WriteLine($"cell server {server} takes partition version {map.Version} with fencing number {fence}");
+        }
+    }
+
+    private int[] NeighboursIn(Partition current) => [.. current.Servers.Where(s => s != server).Order()];
 
     private static int? FromServer(NatsHeaders? headers) =>
         headers is not null
@@ -299,7 +510,12 @@ public sealed class CellHost(Cell cell, Preset preset, int server, string server
         State,
         HandOver,
         Shadows,
+        Taken,
+        PartitionChanged,
+        Verdict,
     }
 
     private readonly record struct Incoming(Kind Kind, byte[] Data, int? FromServer);
+
+    private sealed record Snapshot(long Fence, int[] Players);
 }
