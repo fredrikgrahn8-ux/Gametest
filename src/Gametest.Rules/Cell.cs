@@ -3,33 +3,27 @@ using Gametest.Rules.Protocol;
 namespace Gametest.Rules;
 
 /// <summary>
-/// The authoritative world state of one area, without a network. Not thread-safe: the cell server
-/// calls it from one loop.
+/// The authoritative world state of one cell server's players, and read copies (shadows) of its neighbours'
+/// players near the border, without a network. Not thread-safe: the cell server calls it from one loop.
 /// </summary>
-public sealed class Cell(Preset preset)
+public sealed class Cell
 {
-    private readonly SortedDictionary<int, Member> members = [];
+    /// <summary>A neighbour's shadows are dropped when they are more than this many turns older than the tick.</summary>
+    public const uint ShadowLifetimeTurns = 5;
 
-    /// <summary>The number of turns the cell has run.</summary>
+    private readonly SortedDictionary<int, Member> members = [];
+    private readonly SortedDictionary<int, (Other[] Players, uint Turn)> shadows = [];
+
+    /// <summary>The turn of the last tick.</summary>
     public uint Turn { get; private set; }
 
-    /// <summary>Adds a player at the lowest join index no present player holds.</summary>
-    public Welcome Join(int playerId, string serverCommit)
+    /// <summary>Each own player and its latest state, by id.</summary>
+    public IReadOnlyList<(int PlayerId, State State)> Members => [.. members.Select(m => (m.Key, m.Value.State))];
+
+    /// <summary>Adds a new player at the place the world module gave it.</summary>
+    public Welcome Join(int playerId, State place, string serverCommit)
     {
-        if (members.ContainsKey(playerId))
-        {
-            throw new InvalidOperationException($"Player {playerId} is already in the cell.");
-        }
-
-        var taken = members.Values.Select(m => m.JoinIndex).ToHashSet();
-        var index = 0;
-        while (taken.Contains(index))
-        {
-            index++;
-        }
-
-        var place = preset.PlaceFor(index);
-        members[playerId] = new Member(index, place);
+        Add(playerId, new Member(place, null));
         return new Welcome(playerId, Turn, place, serverCommit);
     }
 
@@ -63,24 +57,60 @@ public sealed class Cell(Preset preset)
         return [.. members.Keys.Select(id => (id, message))];
     }
 
-    /// <summary>Advances the turn and returns, for each player, the others' latest state.</summary>
-    public IReadOnlyList<(int PlayerId, WorldState Message)> Tick()
+    /// <summary>
+    /// Removes a player that another cell server takes over, without telling anyone it left, and returns its
+    /// whole state; null for an unknown player.
+    /// </summary>
+    public HandOver? Release(int playerId) =>
+        members.Remove(playerId, out var member) ? new HandOver(playerId, member.State, member.LastTurn) : null;
+
+    /// <summary>Takes over a player from another cell server, with the state and last turn it had there.</summary>
+    public void Adopt(HandOver handOver)
     {
-        Turn++;
-        return
-        [
-            .. members.Keys.Select(id => (id, new WorldState(
-                Turn,
-                [.. members.Where(m => m.Key != id).Select(m => new Other(m.Key, m.Value.State))])))
-        ];
+        ArgumentNullException.ThrowIfNull(handOver);
+        Add(handOver.PlayerId, new Member(handOver.State, handOver.LastTurn));
     }
 
-    private sealed class Member(int joinIndex, State state)
+    /// <summary>Replaces the shadows from <paramref name="fromServer"/>, received at <paramref name="turn"/>.</summary>
+    public void SetShadows(int fromServer, Other[] players, uint turn)
     {
-        public int JoinIndex { get; } = joinIndex;
+        ArgumentNullException.ThrowIfNull(players);
+        shadows[fromServer] = ([.. players], turn);
+    }
 
+    /// <summary>
+    /// Sets the turn the host gives, drops shadows more than <see cref="ShadowLifetimeTurns"/> turns old, and
+    /// returns, for each own player, the other own players and the live shadows. An own player is never also
+    /// listed as a shadow.
+    /// </summary>
+    public IReadOnlyList<(int PlayerId, WorldState Message)> Tick(uint turn)
+    {
+        Turn = turn;
+        foreach (var server in shadows.Where(s => turn > s.Value.Turn && turn - s.Value.Turn > ShadowLifetimeTurns).Select(s => s.Key).ToList())
+        {
+            shadows.Remove(server);
+        }
+
+        Other[] seen =
+        [
+            .. members.Select(m => new Other(m.Key, m.Value.State)),
+            .. shadows.Values.SelectMany(s => s.Players).Where(o => !members.ContainsKey(o.PlayerId)),
+        ];
+        return [.. members.Keys.Select(id => (id, new WorldState(turn, [.. seen.Where(o => o.PlayerId != id)])))];
+    }
+
+    private void Add(int playerId, Member member)
+    {
+        if (!members.TryAdd(playerId, member))
+        {
+            throw new InvalidOperationException($"Player {playerId} is already in the cell.");
+        }
+    }
+
+    private sealed class Member(State state, uint? lastTurn)
+    {
         public State State { get; set; } = state;
 
-        public uint? LastTurn { get; set; }
+        public uint? LastTurn { get; set; } = lastTurn;
     }
 }

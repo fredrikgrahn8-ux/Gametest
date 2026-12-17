@@ -8,12 +8,20 @@ using NATS.Net;
 namespace Gametest.CellServer;
 
 /// <summary>
-/// Runs a <see cref="Cell"/> over NATS. The subscriptions only queue what they receive; the turn loop is the
-/// one place that touches the cell, so the cell stays single-threaded.
+/// Runs a <see cref="Cell"/> over NATS as cell server 1, the only one for now. The subscriptions only queue what
+/// they receive; the turn loop is the one place that touches the cell, so the cell stays single-threaded.
 /// </summary>
-public sealed class CellHost(Cell cell, string serverCommit, INatsClient nats, TextWriter log)
+public sealed class CellHost(Cell cell, Preset preset, string serverCommit, INatsClient nats, TextWriter log)
 {
-    private static readonly TimeSpan TurnLength = TimeSpan.FromMilliseconds(100);
+    private const int Server = 1;
+
+    private static readonly TimeSpan TurnLength = TimeSpan.FromMilliseconds(TurnClock.TurnMilliseconds);
+    private static readonly string JoinedSubject = Subjects.Cell(Server, "joined");
+    private static readonly string LeftSubject = Subjects.Cell(Server, "left");
+    private static readonly string StateSubject = Subjects.Cell(Server, "state");
+
+    // Which preset place each player holds, so a joiner gets the lowest free one. Placing moves to the world module.
+    private readonly Dictionary<int, int> placeIndex = [];
 
     private readonly Channel<Incoming> queue = Channel.CreateUnbounded<Incoming>(new UnboundedChannelOptions { SingleReader = true });
 
@@ -69,13 +77,13 @@ public sealed class CellHost(Cell cell, string serverCommit, INatsClient nats, T
     /// <summary>One subscription for the whole cell, so NATS keeps the order of a player's joined, state and left.</summary>
     private async Task ListenAsync(CancellationToken cancellation)
     {
-        await foreach (var message in nats.SubscribeAsync<byte[]>("cell.1.>", cancellationToken: cancellation).ConfigureAwait(false))
+        await foreach (var message in nats.SubscribeAsync<byte[]>($"cell.{Server}.>", cancellationToken: cancellation).ConfigureAwait(false))
         {
             Kind? kind = message.Subject switch
             {
-                Subjects.Joined => Kind.Joined,
-                Subjects.Left => Kind.Left,
-                Subjects.State => Kind.State,
+                var s when s == JoinedSubject => Kind.Joined,
+                var s when s == LeftSubject => Kind.Left,
+                var s when s == StateSubject => Kind.State,
                 _ => null,
             };
             if (kind is { } known && message.Data is { } data)
@@ -93,7 +101,7 @@ public sealed class CellHost(Cell cell, string serverCommit, INatsClient nats, T
             Handle(item, outgoing);
         }
 
-        foreach (var (playerId, message) in cell.Tick())
+        foreach (var (playerId, message) in cell.Tick(TurnClock.TurnAt(DateTimeOffset.UtcNow)))
         {
             outgoing.Add((playerId, false, message));
         }
@@ -122,7 +130,9 @@ public sealed class CellHost(Cell cell, string serverCommit, INatsClient nats, T
             case Kind.Joined:
                 try
                 {
-                    var welcome = cell.Join(envelope.PlayerId, serverCommit);
+                    var index = LowestFreePlace();
+                    var welcome = cell.Join(envelope.PlayerId, preset.PlaceFor(index), serverCommit);
+                    placeIndex[envelope.PlayerId] = index;
                     log.WriteLine($"client joined {envelope.PlayerId}");
                     outgoing.Add((envelope.PlayerId, true, welcome));
                 }
@@ -134,6 +144,7 @@ public sealed class CellHost(Cell cell, string serverCommit, INatsClient nats, T
                 break;
             case Kind.Left:
                 log.WriteLine($"client left {envelope.PlayerId}");
+                placeIndex.Remove(envelope.PlayerId);
                 foreach (var (playerId, message) in cell.Leave(envelope.PlayerId))
                 {
                     outgoing.Add((playerId, true, message));
@@ -148,6 +159,18 @@ public sealed class CellHost(Cell cell, string serverCommit, INatsClient nats, T
 
                 break;
         }
+    }
+
+    private int LowestFreePlace()
+    {
+        var taken = placeIndex.Values.ToHashSet();
+        var index = 0;
+        while (taken.Contains(index))
+        {
+            index++;
+        }
+
+        return index;
     }
 
     private static PlayerState? TryDecodeState(byte[] payload)

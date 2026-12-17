@@ -4,45 +4,39 @@ namespace Gametest.Rules.Tests;
 
 public class CellTests
 {
-    private const string TwoCloseJson =
-        """{ "name": "two-close", "places": [ { "xCm": -250, "zCm": 0, "headingCentiDegrees": 9000 }, { "xCm": 250, "zCm": 0, "headingCentiDegrees": -9000 } ] }""";
-
-    private static Cell NewCell() => new(Preset.Parse(TwoCloseJson));
+    private static readonly State West = new(-250, 0, 9000);
+    private static readonly State East = new(250, 0, -9000);
 
     private static Cell TwoPlayers()
     {
-        var cell = NewCell();
-        cell.Join(1, "abc");
-        cell.Join(2, "abc");
+        var cell = new Cell();
+        cell.Join(1, West, "abc");
+        cell.Join(2, East, "abc");
         return cell;
     }
 
     [Fact]
-    public void TheFirstTwoJoinAtThePresetsPlaces()
+    public void AJoinerIsWelcomedAtTheGivenPlace()
     {
-        var cell = NewCell();
-        var first = cell.Join(1, "abc");
-        var second = cell.Join(2, "abc");
+        var cell = new Cell();
+        cell.Tick(40);
+        var first = cell.Join(1, West, "abc");
 
-        Assert.Equal(new State(-250, 0, 9000), first.Place);
-        Assert.Equal(new State(250, 0, -9000), second.Place);
-        Assert.Equal(1, first.PlayerId);
-        Assert.Equal(2, second.PlayerId);
-        Assert.Equal("abc", first.ServerCommit);
-        Assert.Equal(cell.Turn, first.Turn);
+        Assert.Equal(new Welcome(1, 40, West, "abc"), first);
+        Assert.Equal([(1, West)], cell.Members);
     }
 
     [Fact]
     public void EachSeesTheOtherAndNotItself()
     {
         var cell = TwoPlayers();
-        var tick = cell.Tick();
+        var tick = cell.Tick(1);
 
         Assert.Equal(2, tick.Count);
         var one = tick.Single(t => t.PlayerId == 1).Message;
         var two = tick.Single(t => t.PlayerId == 2).Message;
-        Assert.Equal([new Other(2, new State(250, 0, -9000))], one.Others);
-        Assert.Equal([new Other(1, new State(-250, 0, 9000))], two.Others);
+        Assert.Equal([new Other(2, East)], one.Others);
+        Assert.Equal([new Other(1, West)], two.Others);
     }
 
     [Fact]
@@ -52,7 +46,7 @@ public class CellTests
         var moved = new State(300, 40, 1200);
         cell.Update(2, new PlayerState(5, moved));
 
-        var one = cell.Tick().Single(t => t.PlayerId == 1).Message;
+        var one = cell.Tick(1).Single(t => t.PlayerId == 1).Message;
         Assert.Equal([new Other(2, moved)], one.Others);
     }
 
@@ -64,7 +58,7 @@ public class CellTests
         cell.Update(2, new PlayerState(7, newer));
         cell.Update(2, new PlayerState(6, new State(0, 0, 0)));
 
-        var one = cell.Tick().Single(t => t.PlayerId == 1).Message;
+        var one = cell.Tick(1).Single(t => t.PlayerId == 1).Message;
         Assert.Equal([new Other(2, newer)], one.Others);
     }
 
@@ -76,7 +70,7 @@ public class CellTests
         var replacement = new State(2, 2, 2);
         cell.Update(2, new PlayerState(7, replacement));
 
-        var one = cell.Tick().Single(t => t.PlayerId == 1).Message;
+        var one = cell.Tick(1).Single(t => t.PlayerId == 1).Message;
         Assert.Equal([new Other(2, replacement)], one.Others);
     }
 
@@ -87,19 +81,9 @@ public class CellTests
         var left = cell.Leave(2);
 
         Assert.Equal([(1, new PlayerLeft(2))], left);
-        var tick = cell.Tick();
+        var tick = cell.Tick(1);
         Assert.Equal([1], tick.Select(t => t.PlayerId));
         Assert.Empty(tick[0].Message.Others);
-    }
-
-    [Fact]
-    public void ALeaverFreesItsPlaceForTheNextJoiner()
-    {
-        var cell = TwoPlayers();
-        cell.Leave(2);
-        var newcomer = cell.Join(3, "abc");
-
-        Assert.Equal(new State(250, 0, -9000), newcomer.Place);
     }
 
     [Fact]
@@ -110,13 +94,12 @@ public class CellTests
     }
 
     [Fact]
-    public void AThirdJoinerIsPlaced()
+    public void AThirdJoinerIsSeenByBoth()
     {
         var cell = TwoPlayers();
-        var third = cell.Join(3, "abc");
+        cell.Join(3, new State(350, 0, -9000), "abc");
 
-        Assert.Equal(new State(350, 0, -9000), third.Place);
-        var tick = cell.Tick();
+        var tick = cell.Tick(1);
         Assert.Equal(3, tick.Count);
         Assert.Equal(2, tick.Single(t => t.PlayerId == 3).Message.Others.Length);
     }
@@ -125,7 +108,7 @@ public class CellTests
     public void JoiningTwiceWithTheSameIdIsRefused()
     {
         var cell = TwoPlayers();
-        Assert.Throws<InvalidOperationException>(() => cell.Join(1, "abc"));
+        Assert.Throws<InvalidOperationException>(() => cell.Join(1, West, "abc"));
     }
 
     [Fact]
@@ -134,25 +117,126 @@ public class CellTests
         var cell = TwoPlayers();
         cell.Update(42, new PlayerState(1, new State(9, 9, 9)));
 
-        var tick = cell.Tick();
+        var tick = cell.Tick(1);
         Assert.Equal([1, 2], tick.Select(t => t.PlayerId));
         Assert.All(tick, t => Assert.DoesNotContain(t.Message.Others, o => o.PlayerId == 42));
     }
 
     [Fact]
-    public void TheTurnCountsUp()
+    public void TheTurnIsTheHostsTurn()
     {
-        var cell = NewCell();
-        var start = cell.Turn;
-        var first = cell.Tick();
-        var second = cell.Tick();
+        var cell = TwoPlayers();
+        var empty = new Cell().Tick(5);
 
-        Assert.Equal(start + 2, cell.Turn);
-        cell.Join(1, "abc");
-        cell.Join(2, "abc");
-        var turn = cell.Tick()[0].Message.Turn;
-        Assert.Equal(cell.Turn, turn);
-        Assert.Empty(first);
-        Assert.Empty(second);
+        var tick = cell.Tick(123_456);
+
+        Assert.Equal(123_456u, cell.Turn);
+        Assert.All(tick, t => Assert.Equal(123_456u, t.Message.Turn));
+        Assert.Empty(empty);
+    }
+
+    [Fact]
+    public void ReleaseSendsNoLeave()
+    {
+        var cell = TwoPlayers();
+        var moved = new State(10, 20, 30);
+        cell.Update(2, new PlayerState(8, moved));
+
+        var handOver = cell.Release(2);
+
+        Assert.Equal(new HandOver(2, moved, 8), handOver);
+        Assert.Equal([(1, West)], cell.Members);
+        var tick = cell.Tick(1);
+        Assert.Equal([1], tick.Select(t => t.PlayerId));
+        Assert.Empty(tick[0].Message.Others);
+        Assert.Empty(cell.Leave(2));
+    }
+
+    [Fact]
+    public void ReleasingAnUnknownPlayerGivesNothing() => Assert.Null(TwoPlayers().Release(99));
+
+    [Fact]
+    public void AdoptKeepsTheWholeState()
+    {
+        var from = TwoPlayers();
+        var moved = new State(10, 20, 30);
+        from.Update(2, new PlayerState(8, moved));
+        var to = new Cell();
+        to.Join(5, new State(0, 0, 0), "abc");
+
+        to.Adopt(from.Release(2)!);
+        to.Update(2, new PlayerState(7, new State(99, 99, 99)));
+
+        Assert.Contains((2, moved), to.Members);
+        var five = to.Tick(1).Single(t => t.PlayerId == 5).Message;
+        Assert.Equal([new Other(2, moved)], five.Others);
+    }
+
+    [Fact]
+    public void AdoptingAMemberTwiceIsRefused()
+    {
+        var cell = TwoPlayers();
+        Assert.Throws<InvalidOperationException>(() => cell.Adopt(new HandOver(1, West, null)));
+    }
+
+    [Fact]
+    public void AStateForAReleasedPlayerIsIgnored()
+    {
+        var cell = TwoPlayers();
+        cell.Release(2);
+
+        cell.Update(2, new PlayerState(100, new State(9, 9, 9)));
+
+        Assert.Equal([(1, West)], cell.Members);
+        Assert.Empty(cell.Tick(1).Single().Message.Others);
+    }
+
+    [Fact]
+    public void ShadowsAppearInTheWorldState()
+    {
+        var cell = TwoPlayers();
+        var shadow = new Other(7, new State(500, 0, 0));
+
+        cell.SetShadows(2, [shadow], 10);
+        var tick = cell.Tick(11);
+
+        Assert.Equal([new Other(2, East), shadow], tick.Single(t => t.PlayerId == 1).Message.Others);
+        Assert.Equal([new Other(1, West), shadow], tick.Single(t => t.PlayerId == 2).Message.Others);
+    }
+
+    [Fact]
+    public void NewShadowsFromAServerReplaceItsOldOnes()
+    {
+        var cell = new Cell();
+        cell.Join(1, West, "abc");
+        cell.SetShadows(2, [new Other(7, East), new Other(8, East)], 10);
+        cell.SetShadows(3, [new Other(9, East)], 10);
+
+        cell.SetShadows(2, [new Other(8, West)], 11);
+
+        Assert.Equal([new Other(8, West), new Other(9, East)], cell.Tick(12).Single().Message.Others);
+    }
+
+    [Fact]
+    public void ShadowsExpireAfterFiveTurns()
+    {
+        var cell = new Cell();
+        cell.Join(1, West, "abc");
+        var shadow = new Other(7, East);
+        cell.SetShadows(2, [shadow], 10);
+
+        Assert.Equal([shadow], cell.Tick(15).Single().Message.Others);
+        Assert.Empty(cell.Tick(16).Single().Message.Others);
+    }
+
+    [Fact]
+    public void AnOwnMemberHidesItsOwnShadow()
+    {
+        var cell = TwoPlayers();
+
+        cell.SetShadows(2, [new Other(2, new State(9, 9, 9))], 10);
+
+        var one = cell.Tick(11).Single(t => t.PlayerId == 1).Message;
+        Assert.Equal([new Other(2, East)], one.Others);
     }
 }

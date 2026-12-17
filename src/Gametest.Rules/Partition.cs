@@ -1,3 +1,5 @@
+using MessagePack;
+
 namespace Gametest.Rules;
 
 /// <summary>A cell of the flat plane, counted in whole cells from the origin.</summary>
@@ -10,7 +12,12 @@ public readonly record struct CellKey(int X, int Z)
 }
 
 /// <summary>An edge between two cells with different owners, in centimetres.</summary>
-public readonly record struct BorderSegment(int X1Cm, int Z1Cm, int X2Cm, int Z2Cm);
+[MessagePackObject]
+public readonly record struct BorderSegment(
+    [property: Key(0)] int X1Cm,
+    [property: Key(1)] int Z1Cm,
+    [property: Key(2)] int X2Cm,
+    [property: Key(3)] int Z2Cm);
 
 /// <summary>Cells of 2 km on the flat plane, and the one question: who owns this point?</summary>
 public sealed class Partition

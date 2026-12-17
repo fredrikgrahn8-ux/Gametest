@@ -37,5 +37,5 @@ using var sigterm = System.Runtime.InteropServices.PosixSignalRegistration.Creat
     });
 
 await using var nats = new NatsClient(new NatsOpts { Url = natsUrl, RetryOnInitialConnect = true });
-var clean = await new CellHost(new Cell(preset), stamp.Commit, nats, Console.Out).RunAsync(stop.Token);
+var clean = await new CellHost(new Cell(), preset, stamp.Commit, nats, Console.Out).RunAsync(stop.Token);
 return clean ? 0 : 1;

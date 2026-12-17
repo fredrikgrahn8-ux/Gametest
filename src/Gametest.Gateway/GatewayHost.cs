@@ -19,6 +19,11 @@ public sealed class GatewayHost(BuildStamp stamp, INatsClient nats, TextWriter l
 {
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(1);
 
+    // Every player goes to cell server 1 until the gateway keeps a route per player.
+    private static readonly string JoinedSubject = Subjects.Cell(1, "joined");
+    private static readonly string LeftSubject = Subjects.Cell(1, "left");
+    private static readonly string StateSubject = Subjects.Cell(1, "state");
+
     private readonly Channel<byte[]> toPlayer = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = true });
     private readonly Dictionary<int, NetPeer> peers = [];
     private readonly Dictionary<NetPeer, int> players = [];
@@ -185,7 +190,7 @@ public sealed class GatewayHost(BuildStamp stamp, INatsClient nats, TextWriter l
         peers[playerId] = peer;
         players[peer] = playerId;
         log.WriteLine($"client connected {playerId} from {peer}");
-        publishQueue.Add((Subjects.Joined, Codec.EncodeEnvelope(new Envelope(playerId, true, []))));
+        publishQueue.Add((JoinedSubject, Codec.EncodeEnvelope(new Envelope(playerId, true, []))));
     }
 
     private void OnPeerDisconnected(NetPeer peer)
@@ -197,14 +202,14 @@ public sealed class GatewayHost(BuildStamp stamp, INatsClient nats, TextWriter l
 
         peers.Remove(playerId);
         log.WriteLine($"client disconnected {playerId}");
-        publishQueue.Add((Subjects.Left, Codec.EncodeEnvelope(new Envelope(playerId, true, []))));
+        publishQueue.Add((LeftSubject, Codec.EncodeEnvelope(new Envelope(playerId, true, []))));
     }
 
     private void OnReceive(NetPeer peer, byte[] bytes)
     {
         if (players.TryGetValue(peer, out var playerId))
         {
-            publishQueue.Add((Subjects.State, Codec.EncodeEnvelope(new Envelope(playerId, false, bytes))));
+            publishQueue.Add((StateSubject, Codec.EncodeEnvelope(new Envelope(playerId, false, bytes))));
         }
     }
 
