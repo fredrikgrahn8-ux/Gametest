@@ -24,6 +24,13 @@ border moves past the two players, and neither sees a break.**
 - **The bots are started by the owner from the target machine** with a `bots` command fetched like `play`, aimed
   at the cluster on the development machine.
 - **The service host gets a skeleton for every service** of 16.2, not only the world server.
+- **Drill row 23 is adapted**: "a player copied by hand-over" stands in for "a carried thing copied", and "a
+  transfer that books one side only" waits for the first feature with a ledger. The owner writes that deferral
+  into the hand-over's section 10 (a locked file).
+- **The bot check is on trial first**, outside `judges`, like the scene frames: it reports and blocks nothing
+  until the owner has put its floors in `thresholds/`; then one small pull request puts it under `judges`.
+- **The owner's yes for every `ci.yml` change this design lists** (pull requests 1, 2, 5, 6 and 7), each with at
+  most three fix pushes, and a word to the owner at every push.
 
 ## Goals
 
@@ -61,7 +68,7 @@ border moves past the two players, and neither sees a break.**
    Each is a module that speaks only through messages on NATS, and a test holds that rule.
 9. **The bot** (16.14, hand-over 7.1): a console program with no picture. It uses the rule library and the
    client's network code, logs in through the gateway and walks. It walks across the border, back and forth.
-10. **The bot check**, a judge on every pull request (hand-over 7.1):
+10. **The bot check**, on trial first and then a judge on every pull request (hand-over 7.1):
     - **Run:** CI starts the small cluster with two cell servers and some tens of bots that walk across the
       border while one cell server is frozen and replaced.
     - **Counts that must be zero:** a player who exists twice, a player who is nowhere, a write accepted from the
@@ -167,8 +174,8 @@ When the border moves, the drawn line moves with it.
    on the ground moves past the two players. Again, nothing else may be seen to change.
 
 **The bot check in CI.**
-- **Where it runs:** a job under `judges`, so the owner says yes to `ci.yml`. It runs the built cluster with two
-  cell servers on GitHub's machine.
+- **Where it runs:** a job in `ci.yml`, on trial outside `judges` until the owner has written its floors, then
+  under `judges` (the owner's answer). It runs the built cluster with two cell servers on GitHub's machine.
 - **The bots:** some tens of them, walking across the border for about a minute. One cell server is frozen
   (`docker pause`) and replaced while they walk.
 - **What it prints:**
@@ -210,14 +217,46 @@ Each is stacked on the one before. The owner plays from the first that has a sen
 4. **The service skeleton.** Every other service of 16.2 as a module with its subjects and one call answered,
    and the test that holds the "strangers" rule. No CI change.
 5. **The bot and the bot check.**
-   - `ci.yml`: the bot check under `judges`.
-   - Then drill rows 23 and 24, each a `drill/…` branch that is never merged.
+   - `ci.yml`: the bot check, on trial outside `judges`.
+   - Then drill rows 23 (the fencing number unchecked; a player copied by hand-over) and 24, each fault a
+     `drill/…` branch that is never merged.
+   - Once the owner has written the floors: a small pull request that puts the bot check under `judges`.
 6. **The `bots` command and measurements 4, 6 and 7.** The direct shadow path behind a switch, for measurement 7
-   only.
+   only. `ci.yml`: the bot built for Windows as an artifact, which `bots` fetches.
 7. **The full form and the weekly run.**
    - Contents: the second compose file with three cell servers and every module as a program of its own; a
      scheduled workflow once a week, running the full form with bots and the standing faults.
    - `ci.yml`, or a new workflow file: the owner's yes.
+
+## Calls the AI made (for the owner to check)
+
+1. **A cell server that stops answering is replaced by the survivor.** From pull request 2, the world server
+   gives a cell server's cells to the surviving one, with a new fencing number, when that server's load reports
+   have been missing for a set time. Docker Compose's restart policy brings the stopped program back, empty, and
+   it joins as a new server. The service host never touches Docker. The bot check freezes a server with
+   `docker pause`, which is the check's own step and not a channel into the game.
+2. **With no saving, the new owner takes up a player from the client's next message.** The client already sends
+   its own state 10 to 20 times a second, so a player whose owner fell is playing again within a fraction of a
+   second of the new owner taking the cell. That time is measurement 6.
+3. **The three counts are read from PostgreSQL.** From pull request 2, each cell server writes, every second, the
+   players it owns, with its fencing number. Shadows are not ownership and are not written.
+   - *A player twice* means owned by two servers in the same registry version.
+   - *A player nowhere* means a connected player owned by no server for more than a second.
+   - *A write accepted from the replaced server* means a row with a fencing number older than the registry's.
+4. **The `bots` command measures only what a client can see**, so no new channel into the cluster is built:
+   - All bots of one run share one clock on the target machine.
+   - **Measurement 4, hand-over:** the longest gap in the world states a bot receives while crossing the drawn
+     border line.
+   - **Measurement 6, from a fall to playable:** the time from a cell server's stop until its bots receive world
+     states again.
+   - **Measurement 7, shadows:** the time from one bot's move until another bot across the border sees it.
+5. **The preset pins the starting assignment.** In `across-the-border` each server owns one side while the load is
+   under the ceiling. The cell manager moves cells only over the ceiling. When the load falls under the floor, the
+   cells drift back, slowly, by the inertia band. So the first sentence can still be played after pull request 3.
+6. **The border's pull requests stack on #15** (`skeleton/renderer`), which carries the smoke run into `main`, not
+   on #16, which ends on questions to the owner.
+7. **The weekly run puts every judge to every `drill/…` branch** and prints *caught N of N* (hand-over 8). That
+   includes the scene frames, the smoke run and the rows of the first milestone.
 
 ## Left to the builder
 
