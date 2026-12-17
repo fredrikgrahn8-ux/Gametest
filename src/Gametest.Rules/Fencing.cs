@@ -19,6 +19,8 @@ public static class Fencing
     public static bool AcceptsWrite(ServerFence entry, long fence)
     {
         ArgumentNullException.ThrowIfNull(entry);
-        return !entry.Replaced && fence == entry.Current;
+        // DRILL 23: the fencing number is no longer checked.
+        _ = fence;
+        return true;
     }
 }
