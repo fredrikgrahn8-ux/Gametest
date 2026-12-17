@@ -86,8 +86,10 @@ public sealed class Registry(Partition start, CellManagerSettings settings)
     }
 
     /// <summary>
-    /// Asks the cell manager for one change and applies it. A move or a drift, of a leaf or of the default area, gives both servers new numbers, the giver's
-    /// first; a split or a merge only raises the version. Null when nothing is to change.
+    /// Asks the cell manager for one change and applies it. A move or a drift, of a leaf or of the default area, gives
+    /// both servers new numbers, the giver's first; a split or a merge only raises the version. Null when nothing is to
+    /// change. The change lists no Move: the gateway reads a Move as "route every player of From to To", while the
+    /// players of a moved leaf are handed over one by one by the cell servers' own hand-over.
     /// </summary>
     public PartitionChanged? Manage(DateTimeOffset now, Func<long> nextFence)
     {
@@ -102,7 +104,6 @@ public sealed class Registry(Partition start, CellManagerSettings settings)
             return null;
         }
 
-        Move[] moves = [];
         switch (change.Kind)
         {
             case CellChangeKind.Split:
@@ -124,12 +125,11 @@ public sealed class Registry(Partition start, CellManagerSettings settings)
                     }
                 }
 
-                moves = [new Move(from, change.To)];
                 break;
         }
 
         Changed(now);
-        return new PartitionChanged(Map, moves);
+        return new PartitionChanged(Map, []);
     }
 
     private static bool IsLive(Entry entry, DateTimeOffset now) => !entry.Fence.Replaced && now - entry.LastReport <= ReplaceAfter;

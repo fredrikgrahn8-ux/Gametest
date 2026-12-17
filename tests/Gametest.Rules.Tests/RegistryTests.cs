@@ -225,8 +225,7 @@ public class RegistryTests
             changes.AddRange(Tick(registry, players, T0 + TimeSpan.FromSeconds(s), ref next));
         }
 
-        var move = changes.First(c => c.Moves.Length > 0);
-        Assert.Equal([new Move(1, 2)], move.Moves);
+        var move = changes.First(c => Entry(c.Map, 1).Current != 1);
         Assert.Equal(10, Entry(move.Map, 1).Current);
         Assert.Equal(11, Entry(move.Map, 2).Current);
         Assert.Equal(1, Entry(move.Map, 1).Registered);
@@ -293,8 +292,28 @@ public class RegistryTests
         }
 
         Assert.Equal(51, changes.Count);
-        Assert.All(changes, c => Assert.Equal([new Move(2, 1)], c.Moves));
+        Assert.All(changes, c => Assert.Empty(c.Moves));
         Assert.Equal(1, registry.Map.DefaultOwner);
         Assert.Equal(Partition.SplitAtX(0, 1, 2).ToMap(0, []).Cells, registry.Map.Cells);
+    }
+
+    /// <summary>
+    /// The gateway reads a Move as "route every player of From to To"; a move by load hands its players over one by
+    /// one, by the cell servers' own hand-over, so it lists none.
+    /// </summary>
+    [Fact]
+    public void AMoveByLoadListsNoMove()
+    {
+        var registry = BothRegistered();
+        long next = 10;
+        var changes = new List<PartitionChanged>();
+        for (var s = 1; s <= 12; s++)
+        {
+            changes.AddRange(Tick(registry, Crowd(), T0 + TimeSpan.FromSeconds(s), ref next));
+        }
+
+        Assert.Equal(2, registry.Partition.OwnerOf(-500, 100));
+        Assert.NotEmpty(changes);
+        Assert.All(changes, c => Assert.Empty(c.Moves));
     }
 }
