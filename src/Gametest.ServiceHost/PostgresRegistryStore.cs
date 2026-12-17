@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Gametest.Rules;
+using Gametest.Rules.BotCheck;
 using Gametest.Rules.Protocol;
 using Npgsql;
 
@@ -9,7 +10,8 @@ namespace Gametest.ServiceHost;
 /// The registry's storage in PostgreSQL: the world module's own tables, dropped and made again at start, so a table
 /// of an earlier shape never stays; only the fencing sequence is kept, so every number stays higher than before. A write of
 /// a server's players is fenced inside one transaction, with the server's row locked. A replaced server's players are
-/// deleted with the map that replaces it, because they no longer show ownership.
+/// deleted with the map that replaces it, because they no longer show ownership. Every write taken, and every replacement
+/// as an empty claim, is appended to the ownership history in the same transaction.
 /// </summary>
 public sealed class PostgresRegistryStore : IRegistryStore
 {
@@ -18,11 +20,12 @@ public sealed class PostgresRegistryStore : IRegistryStore
 
     private const string Schema = """
         CREATE SEQUENCE IF NOT EXISTS fence_seq;
-        DROP TABLE IF EXISTS cells, world, servers, owned;
+        DROP TABLE IF EXISTS cells, world, servers, owned, owned_history;
         CREATE TABLE cells (level int, x int, z int, server int, PRIMARY KEY (level, x, z));
         CREATE TABLE world (id int PRIMARY KEY CHECK (id = 1), version bigint, default_owner int);
         CREATE TABLE servers (server int PRIMARY KEY, registered bigint, current_fence bigint, replaced boolean);
         CREATE TABLE owned (server int, player int, fence bigint, version bigint, written_at timestamptz, PRIMARY KEY (server, player));
+        CREATE TABLE owned_history (seq bigserial PRIMARY KEY, server int, players int[], fence bigint, current_fence bigint, version bigint, written_at timestamptz, replaced boolean);
         """;
 
     private readonly NpgsqlDataSource dataSource;
@@ -60,7 +63,7 @@ public sealed class PostgresRegistryStore : IRegistryStore
     }
 
     public Task ResetAsync(CancellationToken cancellationToken) =>
-        ExecuteAsync(dataSource, "TRUNCATE cells, world, servers, owned", cancellationToken);
+        ExecuteAsync(dataSource, "TRUNCATE cells, world, servers, owned, owned_history", cancellationToken);
 
     public async Task<long> NextFenceAsync(CancellationToken cancellationToken)
     {
@@ -100,6 +103,18 @@ public sealed class PostgresRegistryStore : IRegistryStore
                             + "ON CONFLICT (id) DO UPDATE SET version = EXCLUDED.version, default_owner = EXCLUDED.default_owner")
                         {
                             Parameters = { new() { Value = map.Version }, new() { Value = map.DefaultOwner } },
+                        },
+                        new NpgsqlBatchCommand(
+                            "INSERT INTO owned_history (server, players, fence, current_fence, version, written_at, replaced) "
+                            + "SELECT r.server, '{}', r.current, r.current, $3, now(), false FROM unnest($1::int[], $2::bigint[]) AS r(server, current) "
+                            + "WHERE NOT EXISTS (SELECT 1 FROM servers s WHERE s.server = r.server AND s.replaced) ORDER BY r.server")
+                        {
+                            Parameters =
+                            {
+                                new() { Value = map.Servers.Where(s => s.Replaced).Select(s => s.Server).ToArray() },
+                                new() { Value = map.Servers.Where(s => s.Replaced).Select(s => s.Current).ToArray() },
+                                new() { Value = map.Version },
+                            },
                         },
                         new NpgsqlBatchCommand("DELETE FROM servers WHERE server <> ALL($1::int[])")
                         {
@@ -164,6 +179,19 @@ public sealed class PostgresRegistryStore : IRegistryStore
                                 new() { Value = players.ToArray() },
                             },
                         },
+                        new NpgsqlBatchCommand(
+                            "INSERT INTO owned_history (server, players, fence, current_fence, version, written_at, replaced) VALUES ($1, $2, $3, $4, $5, now(), $6)")
+                        {
+                            Parameters =
+                            {
+                                new() { Value = server },
+                                new() { Value = players.ToArray() },
+                                new() { Value = fence },
+                                new() { Value = entry.Current },
+                                new() { Value = version },
+                                new() { Value = entry.Replaced },
+                            },
+                        },
                     },
                 };
                 await using (batch.ConfigureAwait(false))
@@ -173,6 +201,32 @@ public sealed class PostgresRegistryStore : IRegistryStore
 
                 await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
                 return true;
+            }
+        }
+    }
+
+    public async Task<IReadOnlyList<HistoryRow>> HistoryAsync(CancellationToken cancellationToken)
+    {
+        var command = dataSource.CreateCommand("SELECT seq, server, players, fence, current_fence, written_at, replaced FROM owned_history ORDER BY seq");
+        await using (command.ConfigureAwait(false))
+        {
+            var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                var rows = new List<HistoryRow>();
+                while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    rows.Add(new HistoryRow(
+                        reader.GetInt64(0),
+                        reader.GetInt32(1),
+                        reader.GetFieldValue<int[]>(2),
+                        reader.GetInt64(3),
+                        reader.GetInt64(4),
+                        reader.GetFieldValue<DateTimeOffset>(5),
+                        reader.GetBoolean(6)));
+                }
+
+                return rows;
             }
         }
     }

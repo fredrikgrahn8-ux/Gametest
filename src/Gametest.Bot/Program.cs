@@ -1,0 +1,191 @@
+using System.Diagnostics;
+using System.Net;
+using Gametest.Client.Net;
+using Gametest.Rules;
+using Gametest.Rules.BotCheck;
+using Gametest.Rules.Protocol;
+
+// dotnet Gametest.Bot.dll [--address <ip>] --count <n> --seconds <s> [--report <path>]
+//
+// A run of bots in one process: each bot is a player with its own Connection to the gateway, the client's own. Without
+// an address the cluster is found on the home network by the client's own Discovery. One loop polls every bot each
+// 10 ms and sends each welcomed bot's state every 100 ms; the events of every connection fire inside its Poll, on this
+// one thread, so BotMeasures needs no lock. At the end each bot says goodbye, measurements 4, 6 and 7 are printed and,
+// if asked for, the records are written. What needs no socket is in BotOptions, BotTally and BotMeasures, in the rule
+// library, and tested there.
+if (BotOptions.Parse(args) is not { } options)
+{
+    await Console.Error.WriteLineAsync(BotOptions.Usage);
+    return 2;
+}
+
+using var stop = new CancellationTokenSource();
+Console.CancelKeyPress += (_, e) =>
+{
+    e.Cancel = true;
+    stop.Cancel();
+};
+
+var pollEvery = TimeSpan.FromMilliseconds(10);
+IPAddress address;
+if (options.Address is { } given)
+{
+    address = given;
+}
+else
+{
+    // As the client's start menu does: a broadcast each second, for at most five seconds.
+    var askEvery = TimeSpan.FromSeconds(1);
+    var searchFor = TimeSpan.FromSeconds(5);
+    (DiscoveryReply Reply, IPAddress Address)? answer = null;
+    using (var discovery = new Discovery())
+    {
+        var searching = Stopwatch.StartNew();
+        TimeSpan? asked = null;
+        try
+        {
+            while (searching.Elapsed < searchFor)
+            {
+                if (asked is null || searching.Elapsed - asked >= askEvery)
+                {
+                    asked = searching.Elapsed;
+                    discovery.Broadcast();
+                }
+
+                discovery.Poll();
+                if (discovery.Found is { } found)
+                {
+                    answer = found;
+                    break;
+                }
+
+                await Task.Delay(pollEvery, stop.Token);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            await Console.Error.WriteLineAsync("bots: stopped before the end of the run");
+            return 1;
+        }
+    }
+
+    if (answer is not { } reply)
+    {
+        Console.WriteLine("bots: no cluster answered on the home network within 5 s; start it with tools/cluster.sh, or give --address");
+        return 2;
+    }
+
+    address = reply.Address;
+    var clusterCommit = Short(reply.Reply.Commit);
+    // The bot's own assembly: build/Commit.props stamps it, not the rule library.
+    var ownCommit = Short(BuildInfo.Read(typeof(Program).Assembly).Commit);
+    Console.WriteLine($"bots: found the cluster at {address}, commit {clusterCommit}");
+    if (clusterCommit != ownCommit)
+    {
+        Console.WriteLine($"bots: the cluster runs commit {clusterCommit}, these bots commit {ownCommit}");
+    }
+}
+
+var count = options.Count;
+Console.WriteLine($"bots: {count} for {options.Seconds} s against {address}");
+var sendEvery = TimeSpan.FromMilliseconds(100);
+var length = TimeSpan.FromSeconds(options.Seconds);
+var started = DateTimeOffset.UtcNow;
+var measures = new BotMeasures();
+var bots = new List<(BotTally Tally, Connection Connection)>();
+for (var i = 0; i < count; i++)
+{
+    var index = i;
+    var tally = new BotTally(index, BotWalk.PatternOf(index, count), started, measures);
+    var connection = new Connection(address);
+    connection.Received += message => tally.Take(message, DateTimeOffset.UtcNow);
+    connection.Refused += reason =>
+    {
+        Console.WriteLine($"bot {index} was refused: {reason}");
+        tally.Refuse(DateTimeOffset.UtcNow);
+    };
+    connection.Lost += reason =>
+    {
+        Console.WriteLine($"bot {index} lost its connection: {reason}");
+        tally.Lose(DateTimeOffset.UtcNow);
+    };
+    bots.Add((tally, connection));
+}
+
+var end = DateTimeOffset.UtcNow;
+try
+{
+    foreach (var (_, connection) in bots)
+    {
+        connection.Connect();
+    }
+
+    var clock = Stopwatch.StartNew();
+    var sent = TimeSpan.Zero;
+    using var timer = new PeriodicTimer(pollEvery);
+    while (clock.Elapsed < length && await timer.WaitForNextTickAsync(stop.Token))
+    {
+        foreach (var (_, connection) in bots.Where(b => !b.Tally.Left))
+        {
+            connection.Poll();
+        }
+
+        if (clock.Elapsed - sent >= sendEvery)
+        {
+            sent = clock.Elapsed;
+            var now = DateTimeOffset.UtcNow;
+            foreach (var (tally, connection) in bots)
+            {
+                if (tally.Next(now) is { } state)
+                {
+                    connection.Send(state);
+                }
+            }
+        }
+    }
+}
+catch (OperationCanceledException)
+{
+    await Console.Error.WriteLineAsync("bots: stopped before the end of the run");
+    return 1;
+}
+finally
+{
+    // Each bot says goodbye to the gateway.
+    end = DateTimeOffset.UtcNow;
+    foreach (var (tally, connection) in bots)
+    {
+        tally.Leave(end);
+        connection.Dispose();
+    }
+}
+
+var records = bots.Select(b => b.Tally.Record(DateTimeOffset.UtcNow)).ToList();
+if (options.Report is { } report)
+{
+    await File.WriteAllLinesAsync(report, records.Select(BotTally.ToLine));
+}
+
+Console.WriteLine($"bots: {records.Count(r => r.Player != 0)}/{count} welcomed, {records.Sum(r => r.HandOvers)} hand-overs"
+    + (options.Report is { } written ? $"; records in {written}" : string.Empty));
+measures.Finish(end);
+foreach (var line in measures.Lines())
+{
+    Console.WriteLine(line);
+}
+
+if (!measures.KnowsServers && records.Any(r => r.Player != 0))
+{
+    Console.WriteLine("bots: the cluster's preset does not show the border, so measurements 4 and 7 have no server to go by");
+}
+
+if (BotTally.FailureOf([.. bots.Select(b => b.Tally)]) is { } failure)
+{
+    Console.WriteLine(failure);
+    return 1;
+}
+
+return 0;
+
+// The first seven characters of a commit, or "local" for a local build, which has none.
+static string Short(string commit) => commit.Length == 0 ? "local" : commit[..Math.Min(7, commit.Length)];

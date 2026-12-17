@@ -1,0 +1,250 @@
+using Gametest.Rules.BotCheck;
+using Gametest.Rules.Protocol;
+
+namespace Gametest.Rules.Tests.BotCheck;
+
+public class BotTallyTests
+{
+    private static readonly DateTimeOffset T = new(2026, 12, 17, 12, 0, 0, TimeSpan.Zero);
+
+    private static Welcome WelcomeAt(int player, int xCm) => new(player, 100, new State(xCm, 0, 0), "commit");
+
+    [Fact]
+    public void ABotNeverWelcomedIsPlayerZeroAndSendsNothing()
+    {
+        var tally = new BotTally(3, WalkPattern.Crowd, T);
+
+        Assert.Null(tally.Next(T + TimeSpan.FromSeconds(1)));
+        tally.Leave(T + TimeSpan.FromSeconds(5));
+
+        Assert.Equal(new BotRecord(0, T, T + TimeSpan.FromSeconds(5), 0), tally.Record(T + TimeSpan.FromSeconds(9)));
+    }
+
+    [Fact]
+    public void AWelcomedBotWalksFromItsPlaceWithTurnsFromTheWelcome()
+    {
+        var tally = new BotTally(0, WalkPattern.Crowd, T);
+        tally.Take(WelcomeAt(7, 0), T + TimeSpan.FromSeconds(1));
+
+        var first = tally.Next(T + TimeSpan.FromSeconds(1));
+        var second = tally.Next(T + TimeSpan.FromSeconds(2));
+
+        Assert.Equal(new PlayerState(100, BotWalk.At(WalkPattern.Crowd, 0, new State(0, 0, 0), TimeSpan.Zero)), first);
+        Assert.Equal(new PlayerState(101, BotWalk.At(WalkPattern.Crowd, 0, new State(0, 0, 0), TimeSpan.FromSeconds(1))), second);
+        Assert.Equal(-500, second!.State.XCm);
+    }
+
+    [Fact]
+    public void ASecondWelcomeIsIgnored()
+    {
+        var tally = new BotTally(0, WalkPattern.Crowd, T);
+        tally.Take(WelcomeAt(7, 0), T + TimeSpan.FromSeconds(1));
+        tally.Take(WelcomeAt(8, 900), T + TimeSpan.FromSeconds(2));
+        tally.Leave(T + TimeSpan.FromSeconds(3));
+
+        Assert.Equal(new BotRecord(7, T + TimeSpan.FromSeconds(1), T + TimeSpan.FromSeconds(3), 0), tally.Record(T));
+    }
+
+    [Fact]
+    public void AHandOverIsAChangeOfCellServerNotARepeatedTestInfo()
+    {
+        var tally = new BotTally(0, WalkPattern.Cross, T);
+        tally.Take(WelcomeAt(7, 0), T);
+        foreach (var server in new[] { 1, 1, 2, 2, 1, 2 })
+        {
+            tally.Take(new TestInfo(server, []), T);
+        }
+
+        Assert.Equal(3, tally.Record(T).HandOvers);
+    }
+
+    private static BorderSegment[] Line(int xCm) => [new BorderSegment(xCm, -1000, xCm, 1000), new BorderSegment(xCm, 1000, xCm, 3000)];
+
+    [Fact]
+    public void AWalkingCrossingCountsOnce()
+    {
+        var tally = new BotTally(0, WalkPattern.Cross, T);
+        tally.Take(WelcomeAt(7, 0), T);
+        tally.Take(new TestInfo(2, Line(0)), T);
+        tally.Take(new TestInfo(1, Line(0)), T);
+
+        Assert.Equal(1, tally.Record(T).HandOvers);
+    }
+
+    [Fact]
+    public void AServerChangeWithNewBordersIsNotAHandOver()
+    {
+        // A cell move, a drift, or a replacement and take-up: the line moved, the bot did not walk over it.
+        var tally = new BotTally(0, WalkPattern.Crowd, T);
+        tally.Take(WelcomeAt(7, 0), T);
+        tally.Take(new TestInfo(1, Line(0)), T);
+        tally.Take(new TestInfo(2, Line(-2500)), T);
+        tally.Take(new TestInfo(1, Line(0)), T);
+
+        Assert.Equal(0, tally.Record(T).HandOvers);
+    }
+
+    [Fact]
+    public void EqualBordersAreComparedByValueInAnyOrder()
+    {
+        var tally = new BotTally(0, WalkPattern.Cross, T);
+        tally.Take(WelcomeAt(7, 0), T);
+        tally.Take(new TestInfo(2, Line(0)), T);
+        tally.Take(new TestInfo(1, [.. Line(0).Reverse()]), T);
+        tally.Take(new TestInfo(2, Line(0)), T);
+
+        Assert.Equal(2, tally.Record(T).HandOvers);
+    }
+
+    [Fact]
+    public void ARunWithNoBotLostOrRefusedHasNoFailure()
+    {
+        var stayed = new BotTally(0, WalkPattern.Crowd, T);
+        stayed.Take(WelcomeAt(7, 0), T);
+        stayed.Leave(T + TimeSpan.FromSeconds(60));
+        var neverWelcomed = new BotTally(1, WalkPattern.Crowd, T);
+        neverWelcomed.Lose(T + TimeSpan.FromSeconds(5));
+
+        Assert.Null(BotTally.FailureOf([stayed, neverWelcomed]));
+    }
+
+    [Fact]
+    public void ABotLostAfterItsWelcomeOrRefusedIsAFailure()
+    {
+        var lost = new BotTally(0, WalkPattern.Crowd, T);
+        lost.Take(WelcomeAt(7, 0), T);
+        lost.Lose(T + TimeSpan.FromSeconds(2));
+        var lostToo = new BotTally(1, WalkPattern.Crowd, T);
+        lostToo.Take(WelcomeAt(8, 0), T);
+        lostToo.Lose(T + TimeSpan.FromSeconds(3));
+        lostToo.Leave(T + TimeSpan.FromSeconds(60));
+        var refused = new BotTally(2, WalkPattern.Crowd, T);
+        refused.Refuse(T);
+
+        Assert.Equal("bots: 2 lost after their welcome, 1 refused", BotTally.FailureOf([lost, lostToo, refused]));
+        Assert.Equal("bots: 0 lost after their welcome, 1 refused", BotTally.FailureOf([refused]));
+        Assert.Equal(T + TimeSpan.FromSeconds(2), lost.Record(T + TimeSpan.FromSeconds(60)).LeftAt);
+    }
+
+    [Fact]
+    public void ABotThatLeftAtTheEndIsNotLostAfterwards()
+    {
+        var tally = new BotTally(0, WalkPattern.Crowd, T);
+        tally.Take(WelcomeAt(7, 0), T);
+        tally.Leave(T + TimeSpan.FromSeconds(60));
+        tally.Lose(T + TimeSpan.FromSeconds(61));
+
+        Assert.Null(BotTally.FailureOf([tally]));
+    }
+
+    [Fact]
+    public void AfterLeavingABotSendsNothingAndKeepsItsFirstLeavingTime()
+    {
+        var tally = new BotTally(0, WalkPattern.Crowd, T);
+        tally.Take(WelcomeAt(7, 0), T);
+        tally.Leave(T + TimeSpan.FromSeconds(4));
+        tally.Leave(T + TimeSpan.FromSeconds(6));
+
+        Assert.True(tally.Left);
+        Assert.Null(tally.Next(T + TimeSpan.FromSeconds(5)));
+        Assert.Equal(T + TimeSpan.FromSeconds(4), tally.Record(T + TimeSpan.FromSeconds(9)).LeftAt);
+    }
+
+    [Fact]
+    public void ABotStillHereAtTheEndLeavesThen()
+    {
+        var tally = new BotTally(0, WalkPattern.Crowd, T);
+        tally.Take(WelcomeAt(7, 0), T);
+
+        Assert.False(tally.Left);
+        Assert.Equal(T + TimeSpan.FromSeconds(9), tally.Record(T + TimeSpan.FromSeconds(9)).LeftAt);
+    }
+
+    [Fact]
+    public void ARecordLineIsJsonWithUtcIsoTimes()
+    {
+        var record = new BotRecord(7, new DateTimeOffset(2026, 12, 17, 13, 0, 0, 500, TimeSpan.FromHours(1)), T + TimeSpan.FromSeconds(60), 4);
+
+        Assert.Equal(
+            """{"player":7,"welcomedAt":"2026-12-17T12:00:00.5000000Z","leftAt":"2026-12-17T12:01:00.0000000Z","handOvers":4}""",
+            BotTally.ToLine(record));
+    }
+
+    [Fact]
+    public void ARecordLineRoundTrips()
+    {
+        BotRecord[] records =
+        [
+            new(7, T + TimeSpan.FromTicks(1234567), T + TimeSpan.FromSeconds(60), 4),
+            new(0, T, T + TimeSpan.FromSeconds(1), 0),
+        ];
+
+        foreach (var record in records)
+        {
+            var line = BotTally.ToLine(record);
+            Assert.Equal(record, BotTally.ParseLine(line));
+        }
+
+        Assert.Contains("\"player\":0,", BotTally.ToLine(records[1]), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("not json")]
+    [InlineData("""{"player":7,"leftAt":"2026-12-17T12:01:00Z","handOvers":4}""")]
+    [InlineData("""{"player":7,"welcomedAt":"yesterday","leftAt":"2026-12-17T12:01:00Z","handOvers":4}""")]
+    public void AMalformedLineIsRefused(string line)
+    {
+        Assert.Throws<FormatException>(() => BotTally.ParseLine(line));
+    }
+
+    [Fact]
+    public void PlayerIsZeroBeforeTheWelcome()
+    {
+        var tally = new BotTally(0, WalkPattern.Crowd, T);
+        Assert.Equal(0, tally.Player);
+
+        tally.Take(WelcomeAt(7, 0), T);
+
+        Assert.Equal(7, tally.Player);
+    }
+
+    [Fact]
+    public void TakeFeedsTheMeasures()
+    {
+        var measures = new BotMeasures();
+        var tally = new BotTally(0, WalkPattern.Cross, T, measures);
+        var borders = new[] { new BorderSegment(0, -100, 0, 100) };
+        tally.Take(WelcomeAt(7, 0), T);
+        tally.Take(new TestInfo(1, borders), T + TimeSpan.FromMilliseconds(10));
+        tally.Take(new WorldState(1, []), T + TimeSpan.FromMilliseconds(100));
+        tally.Take(new TestInfo(2, borders), T + TimeSpan.FromMilliseconds(150));
+        tally.Take(new WorldState(2, []), T + TimeSpan.FromMilliseconds(300));
+
+        Assert.Equal([TimeSpan.FromMilliseconds(200)], measures.HandOverGaps());
+
+        // This bot is now on server 2, so a bot on server 1 that it sights is across the border.
+        measures.OnServer(9, 1);
+        measures.Sent(9, new State(1, 1, 0), T + TimeSpan.FromMilliseconds(400));
+        tally.Take(new WorldState(3, [new Other(9, new State(1, 1, 0))]), T + TimeSpan.FromMilliseconds(450));
+
+        Assert.Equal([TimeSpan.FromMilliseconds(50)], measures.AcrossSightings());
+    }
+
+    [Fact]
+    public void NextRecordsTheSentState()
+    {
+        var measures = new BotMeasures();
+        var sender = new BotTally(0, WalkPattern.Crowd, T, measures);
+        var watcher = new BotTally(1, WalkPattern.Crowd, T, measures);
+        sender.Take(WelcomeAt(7, 0), T);
+        watcher.Take(WelcomeAt(8, 0), T);
+        sender.Take(new TestInfo(1, []), T);
+        watcher.Take(new TestInfo(2, []), T);
+
+        var sent = sender.Next(T + TimeSpan.FromMilliseconds(100));
+        watcher.Take(new WorldState(1, [new Other(7, sent!.State)]), T + TimeSpan.FromMilliseconds(170));
+
+        Assert.Equal([TimeSpan.FromMilliseconds(70)], measures.AcrossSightings());
+    }
+}

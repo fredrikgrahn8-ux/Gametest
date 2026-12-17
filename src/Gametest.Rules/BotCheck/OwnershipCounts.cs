@@ -1,0 +1,120 @@
+namespace Gametest.Rules.BotCheck;
+
+/// <summary>
+/// One accepted write of a cell server's players, in the registry's ownership history: the server's claim from then on.
+/// <paramref name="Fence"/> is the number the write came under, <paramref name="CurrentFence"/> the registry's number for
+/// the server when it was taken, and <paramref name="Replaced"/> whether the registry had already marked the server
+/// replaced when the write was taken. A replacement is a row with no players and <paramref name="Replaced"/> false: it is
+/// the registry's own record, not a write from the server.
+/// </summary>
+public sealed record HistoryRow(long Seq, int Server, IReadOnlyList<int> Players, long Fence, long CurrentFence, DateTimeOffset WrittenAt, bool Replaced);
+
+/// <summary>A bot's own record: its player, from its <c>Welcome</c> to its leaving. A bot never welcomed has player 0.</summary>
+public sealed record BotRecord(int Player, DateTimeOffset WelcomedAt, DateTimeOffset LeftAt, int HandOvers);
+
+/// <summary>The bot check's three counts; each must be zero.</summary>
+public sealed record Counts(int Twice, int Nowhere, int StaleWrites);
+
+/// <summary>The bot check's three counts, computed from the ownership history and the bots' records.</summary>
+public static class OwnershipCounts
+{
+    /// <summary>How long a connected player may be claimed by no server.</summary>
+    public static readonly TimeSpan NowhereLimit = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    /// Replays the history in <c>Seq</c> order, keeping each server's latest claim.
+    /// Twice: the players that, after some row, are in two or more claims.
+    /// Nowhere: the welcomed bots' players that, from one second after the <c>Welcome</c> to the leaving, are in no claim
+    /// for longer than <see cref="NowhereLimit"/>, measured in <c>WrittenAt</c> time.
+    /// Stale writes: the rows whose fencing number is older than the registry's, or that were taken from a replaced server.
+    /// Each player counts at most once in a count.
+    /// </summary>
+    public static Counts Count(IReadOnlyList<HistoryRow> history, IReadOnlyList<BotRecord> bots)
+    {
+        ArgumentNullException.ThrowIfNull(history);
+        ArgumentNullException.ThrowIfNull(bots);
+        var ordered = history.OrderBy(h => h.Seq).ToList();
+        var (twice, changes) = Replay(ordered);
+        var nowhere = bots
+            .Where(b => b.Player != 0 && IsNowhere(changes.GetValueOrDefault(b.Player, []), b.WelcomedAt + NowhereLimit, b.LeftAt))
+            .Select(b => b.Player)
+            .Distinct()
+            .Count();
+        var stale = ordered.Count(h => h.Fence < h.CurrentFence || h.Replaced);
+        return new Counts(twice, nowhere, stale);
+    }
+
+    /// <summary>The number of players ever claimed twice, and each player's changes between claimed and not, in order.</summary>
+    private static (int Twice, Dictionary<int, List<(DateTimeOffset At, bool Claimed)>> Changes) Replay(List<HistoryRow> history)
+    {
+        var claims = new Dictionary<int, IReadOnlyList<int>>();
+        var holders = new Dictionary<int, int>();
+        var twice = new HashSet<int>();
+        var changes = new Dictionary<int, List<(DateTimeOffset At, bool Claimed)>>();
+        foreach (var row in history)
+        {
+            var before = claims.GetValueOrDefault(row.Server, []);
+            var after = row.Players.Distinct().ToList();
+            foreach (var player in before.Except(after))
+            {
+                if (--holders[player] == 0)
+                {
+                    Change(changes, player, row.WrittenAt, false);
+                }
+            }
+
+            foreach (var player in after.Except(before))
+            {
+                var count = holders[player] = holders.GetValueOrDefault(player) + 1;
+                if (count == 1)
+                {
+                    Change(changes, player, row.WrittenAt, true);
+                }
+            }
+
+            claims[row.Server] = after;
+            twice.UnionWith(after.Where(p => holders[p] >= 2));
+        }
+
+        return (twice.Count, changes);
+    }
+
+    private static void Change(Dictionary<int, List<(DateTimeOffset At, bool Claimed)>> changes, int player, DateTimeOffset at, bool claimed)
+    {
+        if (!changes.TryGetValue(player, out var list))
+        {
+            changes[player] = list = [];
+        }
+
+        list.Add((at, claimed));
+    }
+
+    /// <summary>Whether, between <paramref name="from"/> and <paramref name="to"/>, an unclaimed span is longer than the limit.</summary>
+    private static bool IsNowhere(List<(DateTimeOffset At, bool Claimed)> changes, DateTimeOffset from, DateTimeOffset to)
+    {
+        var unclaimedSince = DateTimeOffset.MinValue;
+        var claimed = false;
+        foreach (var (at, nowClaimed) in changes)
+        {
+            if (nowClaimed && !claimed && IsLong(unclaimedSince, at, from, to))
+            {
+                return true;
+            }
+
+            if (!nowClaimed)
+            {
+                unclaimedSince = at;
+            }
+
+            claimed = nowClaimed;
+        }
+
+        return !claimed && IsLong(unclaimedSince, to, from, to);
+    }
+
+    private static bool IsLong(DateTimeOffset start, DateTimeOffset end, DateTimeOffset from, DateTimeOffset to)
+    {
+        var span = (end < to ? end : to) - (start > from ? start : from);
+        return span > NowhereLimit;
+    }
+}
