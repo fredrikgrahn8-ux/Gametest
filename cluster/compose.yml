@@ -63,6 +63,8 @@ services:
       - servicehost
     environment:
       CELL_SERVER_ID: "1"
+      # nats, or direct over UDP on 127.0.0.1:(7800 + the server) for measurement 7.
+      SHADOWS: ${SHADOWS:-nats}
     volumes:
       - ./cellserver:/app:ro
     command: ["dotnet", "/app/Gametest.CellServer.dll"]
@@ -77,6 +79,8 @@ services:
       - servicehost
     environment:
       CELL_SERVER_ID: "2"
+      # nats, or direct over UDP on 127.0.0.1:(7800 + the server) for measurement 7.
+      SHADOWS: ${SHADOWS:-nats}
     volumes:
       - ./cellserver:/app:ro
     command: ["dotnet", "/app/Gametest.CellServer.dll"]

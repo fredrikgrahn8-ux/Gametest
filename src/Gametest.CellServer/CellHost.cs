@@ -82,18 +82,25 @@ public sealed class CellHost
     }
 
     /// <summary>
+    /// The direct shadow route, when <c>SHADOWS=direct</c>: the shadows go to the neighbours through it instead of
+    /// NATS. What it receives was posted to the inbox, so it meets the same fencing check as shadows from NATS.
+    /// </summary>
+    internal DirectShadows? Direct { get; init; }
+
+    /// <summary>
     /// Runs until cancelled, until a part fails, or until the world module says this server was replaced. Returns
     /// false on failure and when it was replaced.
     /// </summary>
     public async Task<bool> RunAsync(CancellationToken cancellation)
     {
         using var stopping = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
-        var healthy = await Supervisor.RunAsync(
-            "the cell server",
-            log,
-            stopping.Token,
-            inbox.ListenAsync,
-            token => TurnLoopAsync(stopping, token)).ConfigureAwait(false);
+        List<Func<CancellationToken, Task>> parts = [inbox.ListenAsync, token => TurnLoopAsync(stopping, token)];
+        if (Direct is { } direct)
+        {
+            parts.Add(direct.ListenAsync);
+        }
+
+        var healthy = await Supervisor.RunAsync("the cell server", log, stopping.Token, [.. parts]).ConfigureAwait(false);
         return healthy && !replaced;
     }
 
@@ -361,7 +368,11 @@ public sealed class CellHost
         }
     }
 
-    /// <summary>Sends each neighbour its shadows every turn, an empty list too, so a shadow that has left goes at once.</summary>
+    /// <summary>
+    /// Sends each neighbour its shadows every turn, an empty list too, so a shadow that has left goes at once. With the
+    /// direct route the same bytes go out over UDP at once; otherwise they are published with the turn's other
+    /// messages.
+    /// </summary>
     private void CastShadows(List<(string Subject, byte[] Data, NatsHeaders? Headers)> toServers)
     {
         var members = cell.Members;
@@ -373,7 +384,15 @@ public sealed class CellHost
                     .Where(m => partition.NeighboursWithin(server, m.State.XCm, m.State.ZCm, Partition.ShadowRangeCm).Contains(neighbour))
                     .Select(m => new Other(m.PlayerId, m.State)),
             ];
-            toServers.Add((Subjects.Cell(neighbour, "shadows"), Codec.EncodeInternal(new ShadowCopies(server, near, fence)), null));
+            var data = Codec.EncodeInternal(new ShadowCopies(server, near, fence));
+            if (Direct is { } direct)
+            {
+                direct.Send(neighbour, data);
+            }
+            else
+            {
+                toServers.Add((Subjects.Cell(neighbour, "shadows"), data, null));
+            }
         }
     }
 
@@ -588,6 +607,12 @@ public sealed class CellInbox : IAsyncDisposable
     }
 
     private void Post(Incoming item) => queue.Writer.TryWrite(item);
+
+    /// <summary>
+    /// Shadows that came over the direct route: queued like shadows from NATS, so they meet the same case and its
+    /// fencing check.
+    /// </summary>
+    internal void PostShadows(byte[] data) => Post(new Incoming(IncomingKind.Shadows, data, null));
 
     internal bool TryRead(out Incoming item) => queue.Reader.TryRead(out item);
 
