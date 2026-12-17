@@ -3,9 +3,11 @@ namespace Gametest.Rules.BotCheck;
 /// <summary>
 /// One accepted write of a cell server's players, in the registry's ownership history: the server's claim from then on.
 /// <paramref name="Fence"/> is the number the write came under, <paramref name="CurrentFence"/> the registry's number for
-/// the server when it was taken. A replacement is a row with no players.
+/// the server when it was taken, and <paramref name="Replaced"/> whether the registry had already marked the server
+/// replaced when the write was taken. A replacement is a row with no players and <paramref name="Replaced"/> false: it is
+/// the registry's own record, not a write from the server.
 /// </summary>
-public sealed record HistoryRow(long Seq, int Server, IReadOnlyList<int> Players, long Fence, long CurrentFence, DateTimeOffset WrittenAt);
+public sealed record HistoryRow(long Seq, int Server, IReadOnlyList<int> Players, long Fence, long CurrentFence, DateTimeOffset WrittenAt, bool Replaced);
 
 /// <summary>A bot's own record: its player, from its <c>Welcome</c> to its leaving. A bot never welcomed has player 0.</summary>
 public sealed record BotRecord(int Player, DateTimeOffset WelcomedAt, DateTimeOffset LeftAt, int HandOvers);
@@ -24,7 +26,7 @@ public static class OwnershipCounts
     /// Twice: the players that, after some row, are in two or more claims.
     /// Nowhere: the welcomed bots' players that, from one second after the <c>Welcome</c> to the leaving, are in no claim
     /// for longer than <see cref="NowhereLimit"/>, measured in <c>WrittenAt</c> time.
-    /// Stale writes: the rows whose fencing number is older than the registry's.
+    /// Stale writes: the rows whose fencing number is older than the registry's, or that were taken from a replaced server.
     /// Each player counts at most once in a count.
     /// </summary>
     public static Counts Count(IReadOnlyList<HistoryRow> history, IReadOnlyList<BotRecord> bots)
@@ -38,7 +40,7 @@ public static class OwnershipCounts
             .Select(b => b.Player)
             .Distinct()
             .Count();
-        var stale = ordered.Count(h => h.Fence < h.CurrentFence);
+        var stale = ordered.Count(h => h.Fence < h.CurrentFence || h.Replaced);
         return new Counts(twice, nowhere, stale);
     }
 

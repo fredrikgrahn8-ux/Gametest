@@ -128,8 +128,26 @@ public class MemoryRegistryStoreTests
         var history = await store.HistoryAsync(CancellationToken.None);
         Assert.Equal(2, history.Count);
         var claim = history[1];
-        Assert.Equal((2L, 2, 2L, 2L), (claim.Seq, claim.Server, claim.Fence, claim.CurrentFence));
+        Assert.Equal((2L, 2, 2L, 2L, false), (claim.Seq, claim.Server, claim.Fence, claim.CurrentFence, claim.Replaced));
         Assert.Empty(claim.Players);
+    }
+
+    [Fact]
+    public async Task AWriteTakenForAReplacedServerIsMarkedReplaced()
+    {
+        var clock = new FixedClock(new DateTimeOffset(2026, 12, 17, 13, 0, 0, TimeSpan.Zero));
+        var store = new MemoryRegistryStore(clock, (_, _) => true);
+        var registry = new Registry(Partition.SplitAtX(0, 1, 2), new CellManagerSettings());
+        registry.Register(1, 1, DateTimeOffset.UnixEpoch);
+        var map = registry.Register(2, 2, DateTimeOffset.UnixEpoch).Map;
+        await store.SaveMapAsync(map with { Servers = [.. map.Servers.Select(s => s.Server == 2 ? s with { Replaced = true } : s)] }, CancellationToken.None);
+
+        Assert.True(await store.WriteOwnedAsync(2, 2, 5, [20], CancellationToken.None));
+        Assert.True(await store.WriteOwnedAsync(1, 1, 5, [10], CancellationToken.None));
+
+        var history = await store.HistoryAsync(CancellationToken.None);
+        Assert.Equal([(2, false), (2, true), (1, false)], history.Select(h => (h.Server, h.Replaced)));
+        Assert.All(history, h => Assert.Equal(clock.Now, h.WrittenAt));
     }
 
     [Fact]
@@ -172,5 +190,12 @@ public class MemoryRegistryStoreTests
 
         Assert.Equal(1, await store.NextFenceAsync(CancellationToken.None));
         Assert.Equal(2, await store.NextFenceAsync(CancellationToken.None));
+    }
+
+    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
+    {
+        public DateTimeOffset Now { get; } = now;
+
+        public override DateTimeOffset GetUtcNow() => Now;
     }
 }

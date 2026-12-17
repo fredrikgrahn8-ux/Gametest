@@ -7,7 +7,7 @@ public class OwnershipCountsTests
     private static readonly DateTimeOffset T = new(2026, 12, 17, 12, 0, 0, TimeSpan.Zero);
 
     private static HistoryRow Claim(long seq, int server, double seconds, params int[] players) =>
-        new(seq, server, players, 1, 1, T + TimeSpan.FromSeconds(seconds));
+        new(seq, server, players, 1, 1, T + TimeSpan.FromSeconds(seconds), false);
 
     private static BotRecord Bot(int player, double welcomed, double left) =>
         new(player, T + TimeSpan.FromSeconds(welcomed), T + TimeSpan.FromSeconds(left), 0);
@@ -105,9 +105,31 @@ public class OwnershipCountsTests
     }
 
     [Fact]
-    public void AStaleWriteIsCounted()
+    public void AWriteAfterTheServersOwnReplacementIsAStaleWrite()
     {
-        HistoryRow[] history = [Claim(1, 1, 0, 7), new(2, 2, [], 3, 5, T + TimeSpan.FromSeconds(0.5))];
+        HistoryRow[] history =
+        [
+            Claim(1, 1, 0, 7),
+            new(2, 1, [], 1, 1, T + TimeSpan.FromSeconds(3), false),
+            Claim(3, 2, 3.5, 7),
+            new(4, 1, [], 1, 1, T + TimeSpan.FromSeconds(4), true),
+        ];
+
+        Assert.Equal(new Counts(0, 0, 1), OwnershipCounts.Count(history, [Bot(7, -2, 5)]));
+    }
+
+    [Fact]
+    public void TheReplacementsEmptyClaimIsNotAStaleWrite()
+    {
+        HistoryRow[] history = [Claim(1, 1, 0, 7), new(2, 1, [], 1, 1, T + TimeSpan.FromSeconds(0.5), false)];
+
+        Assert.Equal(0, OwnershipCounts.Count(history, []).StaleWrites);
+    }
+
+    [Fact]
+    public void AWriteUnderAnOlderFenceThanTheRegistrysIsAStaleWrite()
+    {
+        HistoryRow[] history = [Claim(1, 1, 0, 7), new(2, 2, [], 3, 5, T + TimeSpan.FromSeconds(0.5), false)];
 
         Assert.Equal(new Counts(0, 0, 1), OwnershipCounts.Count(history, [Bot(7, -2, 1)]));
     }

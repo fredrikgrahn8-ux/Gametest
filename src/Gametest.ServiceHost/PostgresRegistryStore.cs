@@ -25,7 +25,7 @@ public sealed class PostgresRegistryStore : IRegistryStore
         CREATE TABLE world (id int PRIMARY KEY CHECK (id = 1), version bigint, default_owner int);
         CREATE TABLE servers (server int PRIMARY KEY, registered bigint, current_fence bigint, replaced boolean);
         CREATE TABLE owned (server int, player int, fence bigint, version bigint, written_at timestamptz, PRIMARY KEY (server, player));
-        CREATE TABLE owned_history (seq bigserial PRIMARY KEY, server int, players int[], fence bigint, current_fence bigint, version bigint, written_at timestamptz);
+        CREATE TABLE owned_history (seq bigserial PRIMARY KEY, server int, players int[], fence bigint, current_fence bigint, version bigint, written_at timestamptz, replaced boolean);
         """;
 
     private readonly NpgsqlDataSource dataSource;
@@ -105,8 +105,8 @@ public sealed class PostgresRegistryStore : IRegistryStore
                             Parameters = { new() { Value = map.Version }, new() { Value = map.DefaultOwner } },
                         },
                         new NpgsqlBatchCommand(
-                            "INSERT INTO owned_history (server, players, fence, current_fence, version, written_at) "
-                            + "SELECT r.server, '{}', r.current, r.current, $3, now() FROM unnest($1::int[], $2::bigint[]) AS r(server, current) "
+                            "INSERT INTO owned_history (server, players, fence, current_fence, version, written_at, replaced) "
+                            + "SELECT r.server, '{}', r.current, r.current, $3, now(), false FROM unnest($1::int[], $2::bigint[]) AS r(server, current) "
                             + "WHERE NOT EXISTS (SELECT 1 FROM servers s WHERE s.server = r.server AND s.replaced) ORDER BY r.server")
                         {
                             Parameters =
@@ -180,7 +180,7 @@ public sealed class PostgresRegistryStore : IRegistryStore
                             },
                         },
                         new NpgsqlBatchCommand(
-                            "INSERT INTO owned_history (server, players, fence, current_fence, version, written_at) VALUES ($1, $2, $3, $4, $5, now())")
+                            "INSERT INTO owned_history (server, players, fence, current_fence, version, written_at, replaced) VALUES ($1, $2, $3, $4, $5, now(), $6)")
                         {
                             Parameters =
                             {
@@ -189,6 +189,7 @@ public sealed class PostgresRegistryStore : IRegistryStore
                                 new() { Value = fence },
                                 new() { Value = entry.Current },
                                 new() { Value = version },
+                                new() { Value = entry.Replaced },
                             },
                         },
                     },
@@ -206,7 +207,7 @@ public sealed class PostgresRegistryStore : IRegistryStore
 
     public async Task<IReadOnlyList<HistoryRow>> HistoryAsync(CancellationToken cancellationToken)
     {
-        var command = dataSource.CreateCommand("SELECT seq, server, players, fence, current_fence, written_at FROM owned_history ORDER BY seq");
+        var command = dataSource.CreateCommand("SELECT seq, server, players, fence, current_fence, written_at, replaced FROM owned_history ORDER BY seq");
         await using (command.ConfigureAwait(false))
         {
             var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
@@ -221,7 +222,8 @@ public sealed class PostgresRegistryStore : IRegistryStore
                         reader.GetFieldValue<int[]>(2),
                         reader.GetInt64(3),
                         reader.GetInt64(4),
-                        reader.GetFieldValue<DateTimeOffset>(5)));
+                        reader.GetFieldValue<DateTimeOffset>(5),
+                        reader.GetBoolean(6)));
                 }
 
                 return rows;
