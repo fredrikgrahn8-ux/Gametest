@@ -24,7 +24,9 @@ public sealed class BotMeasures
     private readonly Dictionary<int, int> servers = [];
     private readonly Dictionary<int, List<DateTimeOffset>> receipts = [];
     private readonly Dictionary<int, List<DateTimeOffset>> handOvers = [];
-    private readonly HashSet<(int Watcher, int Sender, DateTimeOffset At)> seen = [];
+    // Per sender, so a send prunes only its own sender's entries: the work of one send is bounded by that sender's
+    // sightings, not by every bot's (pruning them all on every send was roughly cubic in the number of bots).
+    private readonly Dictionary<int, HashSet<(int Watcher, DateTimeOffset At)>> seen = [];
     private readonly List<TimeSpan> across = [];
     private readonly List<TimeSpan> sameServer = [];
     private readonly List<TimeSpan> openFalls = [];
@@ -47,7 +49,10 @@ public sealed class BotMeasures
 
         list.RemoveAll(s => at - s.At > SentMemory);
         list.Add((state, at));
-        seen.RemoveWhere(x => at - x.At > SentMemory);
+        if (seen.TryGetValue(player, out var sightings))
+        {
+            sightings.RemoveWhere(x => at - x.At > SentMemory);
+        }
     }
 
     /// <summary>Player <paramref name="player"/> was last told it is on cell server <paramref name="server"/>.</summary>
@@ -80,11 +85,22 @@ public sealed class BotMeasures
             }
 
             // A send is sighted once by each watcher: the first receipt is the delay.
-            if (latest is { } from && seen.Add((watcher, other.PlayerId, from)))
+            if (latest is { } from && SeenSet(other.PlayerId).Add((watcher, from)))
             {
                 (mine == theirs ? sameServer : across).Add(at - from);
             }
         }
+    }
+
+    private HashSet<(int Watcher, DateTimeOffset At)> SeenSet(int sender)
+    {
+        if (!seen.TryGetValue(sender, out var set))
+        {
+            set = [];
+            seen[sender] = set;
+        }
+
+        return set;
     }
 
     /// <summary>For each hand-over, the longest gap between world states that ends within <see cref="HandOverWindow"/> of it; none for a hand-over with no such gap.</summary>

@@ -174,7 +174,7 @@ foreach (var line in measures.Lines())
     Console.WriteLine(line);
 }
 
-if (!measures.KnowsServers)
+if (!measures.KnowsServers && records.Any(r => r.Player != 0))
 {
     Console.WriteLine("bots: the cluster's preset does not show the border, so measurements 4 and 7 have no server to go by");
 }

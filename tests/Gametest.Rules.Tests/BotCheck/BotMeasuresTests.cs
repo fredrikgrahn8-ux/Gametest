@@ -121,6 +121,30 @@ public class BotMeasuresTests
     }
 
     [Fact]
+    public void ASightingIsDedupedPerSenderAndCountedAgainOnceTheSendIsForgotten()
+    {
+        var measures = new BotMeasures();
+        measures.OnServer(1, 1);
+        measures.OnServer(2, 2);
+        measures.OnServer(3, 2);
+        measures.Sent(2, S, Ms(0));
+        measures.Received(1, Ws(new Other(2, S)), Ms(100));
+        measures.Received(1, Ws(new Other(2, S)), Ms(200));
+        Assert.Equal([TimeSpan.FromMilliseconds(100)], measures.AcrossSightings());
+
+        // Another sender's later send does not prune this sender's sightings.
+        measures.Sent(3, S, Ms(6000));
+        measures.Received(1, Ws(new Other(2, S)), Ms(6100));
+        Assert.Single(measures.AcrossSightings());
+
+        // The sender's own later send, past the memory, forgets the old sighting; the same state seen again counts.
+        measures.Sent(2, S, Ms(6000));
+        measures.Received(1, Ws(new Other(2, S)), Ms(6100));
+        measures.Received(1, Ws(new Other(2, S)), Ms(6200));
+        Assert.Equal([TimeSpan.FromMilliseconds(100), TimeSpan.FromMilliseconds(100)], measures.AcrossSightings());
+    }
+
+    [Fact]
     public void ASightingIsNotCountedWhenTheSendIsTooOld()
     {
         var measures = new BotMeasures();

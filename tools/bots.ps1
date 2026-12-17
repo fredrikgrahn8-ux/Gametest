@@ -1,13 +1,16 @@
 # Sends bots of a pull request from CI's build at the cluster on the home network, and prints measurements 4, 6 and 7:
-# bots.ps1 <pull-request> <count> [seconds]
-# The count is 1 to 200; the seconds default to 90. Works in Windows PowerShell 5.1 and in PowerShell 7.
+# bots.ps1 <pull-request> <count> [seconds] [address]
+# The count is 1 to 200; the seconds default to 90. Without an address the bots look for the cluster on the home
+# network; give the development machine's address when they cannot find it. Works in Windows PowerShell 5.1 and in PowerShell 7.
 param(
     [Parameter(Mandatory = $true, Position = 0)]
     [int]$PullRequest,
     [Parameter(Mandatory = $true, Position = 1)]
     [string]$Count,
     [Parameter(Position = 2)]
-    [string]$Seconds = '90'
+    [string]$Seconds = '90',
+    [Parameter(Position = 3)]
+    [string]$Address = ''
 )
 
 # 'Continue', not 'Stop': in Windows PowerShell 5.1 a redirected stderr of a native command (gh) becomes an
@@ -16,16 +19,20 @@ param(
 $ErrorActionPreference = 'Continue'
 $repo = 'fredrikgrahn8-ux/Gametest'
 
-function Stop-Bots([string]$Message) {
+function Stop-Bots([string]$Message, [int]$Code = 1) {
     [Console]::Error.WriteLine($Message)
-    exit 1
+    exit $Code
 }
 
 if ($Count -notmatch '^[0-9]{1,3}$' -or [int]$Count -lt 1 -or [int]$Count -gt 200) {
-    Stop-Bots "The count must be a whole number from 1 to 200, but it is '$Count'."
+    Stop-Bots "The count must be a whole number from 1 to 200, but it is '$Count'." 2
 }
 if ($Seconds -notmatch '^[0-9]{1,9}$' -or [int]$Seconds -lt 1) {
-    Stop-Bots "The seconds must be a positive whole number, but they are '$Seconds'."
+    Stop-Bots "The seconds must be a positive whole number, but they are '$Seconds'." 2
+}
+$parsed = $null
+if ($Address -ne '' -and -not [System.Net.IPAddress]::TryParse($Address, [ref]$parsed)) {
+    Stop-Bots "The address must be an IP address, such as 192.168.1.20, but it is '$Address'." 2
 }
 
 if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
@@ -81,5 +88,13 @@ if (-not (Test-Path -LiteralPath $exe)) {
 
 Write-Output "bots of pull request #$PullRequest, commit $short"
 # In this console, so its lines are shown here; its exit code is this script's.
-& $exe --count $Count --seconds $Seconds
-exit $LASTEXITCODE
+$botArgs = @('--count', $Count, '--seconds', $Seconds)
+if ($Address -ne '') {
+    $botArgs += @('--address', $Address)
+}
+& $exe @botArgs
+$code = $LASTEXITCODE
+if ($code -eq 2 -and $Address -eq '') {
+    [Console]::Error.WriteLine("give the development machine's address as the fourth argument: bots <pull-request> <count> <seconds> <address>")
+}
+exit $code
