@@ -19,12 +19,21 @@ internal sealed class MemoryMessageBus : IMessageBus
 
     public int Asks(string subject) => _asks.GetValueOrDefault(subject);
 
-    public Task<IBusSubscription> SubscribeAsync(string subject, CancellationToken cancellation)
+    /// <summary>When set, the subscription it returns ends by itself, as a dropped connection would end it.</summary>
+    public bool CompleteSubscriptions { get; set; }
+
+    public async Task<IBusSubscription> SubscribeAsync(string subject, CancellationToken cancellation)
     {
+        await Task.Yield();
         var channel = Channel.CreateUnbounded<BusRequest>();
         _listeners[subject] = channel;
         _events.Enqueue("subscribe");
-        return Task.FromResult<IBusSubscription>(new Subscription(channel));
+        if (CompleteSubscriptions)
+        {
+            channel.Writer.TryComplete();
+        }
+
+        return new Subscription(channel);
     }
 
     public async Task<byte[]?> AskAsync(string subject, byte[] request, TimeSpan timeout, CancellationToken cancellation)
@@ -38,13 +47,16 @@ internal sealed class MemoryMessageBus : IMessageBus
 
         var reply = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
         var data = (byte[])request.Clone();
-        await channel.Writer.WriteAsync(
+        var sent = channel.Writer.TryWrite(
             new BusRequest(data, (bytes, _) =>
             {
                 reply.TrySetResult((byte[])bytes.Clone());
                 return ValueTask.CompletedTask;
-            }),
-            cancellation);
+            }));
+        if (!sent)
+        {
+            return null;
+        }
 
         try
         {

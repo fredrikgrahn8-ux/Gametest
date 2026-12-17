@@ -16,13 +16,14 @@ public sealed record RollCallTiming(TimeSpan Every, TimeSpan Limit)
 public sealed class ServiceRunner(IMessageBus bus, IReadOnlyList<IServiceModule> modules, TextWriter log, RollCallTiming? timing = null)
 {
     private readonly RollCallTiming _timing = timing ?? RollCallTiming.Default;
+    private readonly TextWriter _log = TextWriter.Synchronized(log);
 
     public async Task RunAsync(CancellationToken cancellation)
     {
-        var duplicate = modules.GroupBy(m => m.Name, StringComparer.Ordinal).FirstOrDefault(g => g.Count() > 1);
+        var duplicate = modules.GroupBy(m => m.Subject, StringComparer.Ordinal).FirstOrDefault(g => g.Count() > 1);
         if (duplicate is not null)
         {
-            throw new ArgumentException($"Two modules are named '{duplicate.Key}'.");
+            throw new ArgumentException($"Two modules answer on '{duplicate.Key}'.");
         }
 
         var subscriptions = new List<IBusSubscription>();
@@ -33,13 +34,13 @@ public sealed class ServiceRunner(IMessageBus bus, IReadOnlyList<IServiceModule>
                 subscriptions.Add(await bus.SubscribeAsync(module.Subject, cancellation).ConfigureAwait(false));
             }
 
-            await log.WriteLineAsync($"services listening: {Names(modules)}").ConfigureAwait(false);
+            await _log.WriteLineAsync($"services listening: {Names(modules)}").ConfigureAwait(false);
 
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
             var tasks = new List<Task> { RollCallAsync(linked) };
             for (var i = 0; i < modules.Count; i++)
             {
-                tasks.Add(ServeAsync(modules[i], subscriptions[i], linked.Token));
+                tasks.Add(ServeAsync(modules[i], subscriptions[i], linked));
             }
 
             await Task.WhenAll(tasks).ConfigureAwait(false);
@@ -55,11 +56,44 @@ public sealed class ServiceRunner(IMessageBus bus, IReadOnlyList<IServiceModule>
 
     private static string Names(IEnumerable<IServiceModule> list) => string.Join(", ", list.Select(m => m.Name));
 
-    private static async Task ServeAsync(IServiceModule module, IBusSubscription subscription, CancellationToken cancellation)
+    // A loop that ends or faults while the run goes on stops the whole run, so that no module is silently dead.
+    private async Task ServeAsync(IServiceModule module, IBusSubscription subscription, CancellationTokenSource serving)
     {
+        try
+        {
+            await ServeRequestsAsync(module, subscription, serving.Token).ConfigureAwait(false);
+            serving.Token.ThrowIfCancellationRequested();
+            throw new InvalidOperationException($"the {module.Name} service stopped listening");
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            await serving.CancelAsync().ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    private async Task ServeRequestsAsync(IServiceModule module, IBusSubscription subscription, CancellationToken cancellation)
+    {
+        var failureLogged = false;
         await foreach (var request in subscription.ReadAllAsync(cancellation).ConfigureAwait(false))
         {
-            var reply = module.Answer(request.Data);
+            byte[]? reply;
+            try
+            {
+                reply = module.Answer(request.Data);
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                // Counts as a bad request: no reply, and the module keeps serving.
+                if (!failureLogged)
+                {
+                    failureLogged = true;
+                    await _log.WriteLineAsync($"the {module.Name} service failed on a request: {e.Message}").ConfigureAwait(false);
+                }
+
+                continue;
+            }
+
             if (reply is not null)
             {
                 await request.ReplyAsync(reply, cancellation).ConfigureAwait(false);
@@ -118,6 +152,6 @@ public sealed class ServiceRunner(IMessageBus bus, IReadOnlyList<IServiceModule>
             }
         }
 
-        await log.WriteLineAsync($"every service answered: {Names(modules)}").ConfigureAwait(false);
+        await _log.WriteLineAsync($"every service answered: {Names(modules)}").ConfigureAwait(false);
     }
 }
