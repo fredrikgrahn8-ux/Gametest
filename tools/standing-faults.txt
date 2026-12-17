@@ -1,0 +1,6 @@
+# The standing faults: one line each, "<drill branch> <judge>", in row order.
+# The weekly run lays each fault on today's code (tools/standing-fault.sh) and puts it to its judge.
+# Judges: build (the strict build of ci.yml), botcheck (tools/bot-check.sh on a published small-form cluster).
+drill/23-fencing-unchecked botcheck
+drill/23-copied-by-handover botcheck
+drill/24-bots-stand-still botcheck
