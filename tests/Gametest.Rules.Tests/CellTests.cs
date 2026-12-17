@@ -168,6 +168,44 @@ public class CellTests
     }
 
     [Fact]
+    public void ABridgeFollowsForwardedStates()
+    {
+        var cell = TwoPlayers();
+        cell.Update(2, new PlayerState(8, East));
+        cell.Tick(10);
+        cell.Release(2);
+        var on = new State(300, 0, -9000);
+
+        cell.UpdateBridge(2, new PlayerState(9, on));
+        Assert.Equal([new Other(2, on)], cell.Tick(11).Single().Message.Others);
+
+        cell.UpdateBridge(2, new PlayerState(7, new State(1, 1, 1)));
+        cell.UpdateBridge(1, new PlayerState(12, new State(2, 2, 2)));
+        cell.UpdateBridge(99, new PlayerState(12, new State(3, 3, 3)));
+        var tick = cell.Tick(12).Single();
+        Assert.Equal([new Other(2, on)], tick.Message.Others);
+        Assert.Equal([(1, West)], cell.Members);
+    }
+
+    [Fact]
+    public void AMovedBridgeOutlivesAShadowOfTheHandOverState()
+    {
+        var cell = TwoPlayers();
+        cell.Update(2, new PlayerState(8, East));
+        cell.Tick(10);
+        cell.Release(2);
+        var on = new State(300, 0, -9000);
+        var further = new State(400, 0, -9000);
+
+        cell.UpdateBridge(2, new PlayerState(9, on));
+        cell.SetShadows(2, [new Other(2, East)], 11);
+        Assert.Equal([new Other(2, on)], cell.Tick(11).Single().Message.Others);
+
+        cell.SetShadows(2, [new Other(2, further)], 12);
+        Assert.Equal([new Other(2, further)], cell.Tick(12).Single().Message.Others);
+    }
+
+    [Fact]
     public void TheBridgeEndsAfterFiveTurns()
     {
         var cell = TwoPlayers();

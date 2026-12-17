@@ -15,7 +15,9 @@ public sealed class Cell
     private readonly SortedDictionary<int, (Other[] Players, uint Turn)> shadows = [];
 
     // Released players, still shown at their last state until a neighbour's shadows name them, so no one sees a gap.
-    private readonly SortedDictionary<int, (State State, uint Turn)> bridges = [];
+    // Turn is the tick it was released at, which its lifetime counts from; LastTurn is the client's last turn;
+    // HandedOver is the state the player was handed over with.
+    private readonly SortedDictionary<int, (State State, uint Turn, uint? LastTurn, State HandedOver)> bridges = [];
 
     /// <summary>The turn of the last tick.</summary>
     public uint Turn { get; private set; }
@@ -72,8 +74,24 @@ public sealed class Cell
             return null;
         }
 
-        bridges[playerId] = (member.State, Turn);
+        bridges[playerId] = (member.State, Turn, member.LastTurn, member.State);
         return new HandOver(playerId, member.State, member.LastTurn);
+    }
+
+    /// <summary>
+    /// Moves a released player's bridge to a state its client sent after the release, which the cell server also
+    /// forwards to the new owner; older turns, and players without a bridge, are ignored. The bridge's lifetime
+    /// still counts from the release.
+    /// </summary>
+    public void UpdateBridge(int playerId, PlayerState message)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        if (!bridges.TryGetValue(playerId, out var bridge) || (bridge.LastTurn is { } last && message.Turn < last))
+        {
+            return;
+        }
+
+        bridges[playerId] = bridge with { State = message.State, LastTurn = message.Turn };
     }
 
     /// <summary>Takes over a player from another cell server, with the state and last turn it had there.</summary>
@@ -83,13 +101,24 @@ public sealed class Cell
         Add(handOver.PlayerId, new Member(handOver.State, handOver.LastTurn));
     }
 
-    /// <summary>Replaces the shadows from <paramref name="fromServer"/>, received at <paramref name="turn"/>.</summary>
+    /// <summary>
+    /// Replaces the shadows from <paramref name="fromServer"/>, received at <paramref name="turn"/>. A shadow ends
+    /// the player's bridge, unless the bridge has moved since the hand-over and the shadow still shows the state
+    /// the player was handed over with: the new owner has not yet had a newer state, and the bridge has.
+    /// </summary>
     public void SetShadows(int fromServer, Other[] players, uint turn)
     {
         ArgumentNullException.ThrowIfNull(players);
         shadows[fromServer] = ([.. players], turn);
         foreach (var player in players)
         {
+            if (bridges.TryGetValue(player.PlayerId, out var bridge)
+                && bridge.State != bridge.HandedOver
+                && player.State == bridge.HandedOver)
+            {
+                continue;
+            }
+
             bridges.Remove(player.PlayerId);
         }
     }

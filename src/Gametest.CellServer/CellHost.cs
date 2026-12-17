@@ -180,10 +180,12 @@ public sealed class CellHost(Cell cell, Preset preset, int server, string server
             case Kind.State:
                 if (TryDecodeEnvelope(item.Data) is { } envelope && TryDecodeState(envelope.Payload) is { } state)
                 {
-                    // Sent after the hand-over, so the new owner gets it after it has adopted the player.
+                    // Sent after the hand-over, so the new owner gets it after it has adopted the player. The bridge
+                    // here moves with it, so this side's watchers see no hold until the new owner's shadow comes.
                     if (forwards.TryGetValue(envelope.PlayerId, out var forward))
                     {
                         toServers.Add((Subjects.Cell(forward.Server, "state"), item.Data, null));
+                        cell.UpdateBridge(envelope.PlayerId, state);
                     }
                     else
                     {
