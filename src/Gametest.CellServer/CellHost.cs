@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Threading.Channels;
 using Gametest.Rules;
 using Gametest.Rules.Protocol;
@@ -8,20 +9,24 @@ using NATS.Net;
 namespace Gametest.CellServer;
 
 /// <summary>
-/// Runs a <see cref="Cell"/> over NATS as cell server 1, the only one for now. The subscriptions only queue what
-/// they receive; the turn loop is the one place that touches the cell, so the cell stays single-threaded.
+/// Runs a <see cref="Cell"/> over NATS as cell server <c>server</c>. It hands a player that walks into a
+/// neighbour's cells over to that neighbour, takes over the players a neighbour hands to it, and sends each
+/// neighbour shadows of its players near the border. The subscription only queues what it receives; the turn
+/// loop is the one place that touches the cell, so the cell stays single-threaded.
 /// </summary>
-public sealed class CellHost(Cell cell, Preset preset, string serverCommit, INatsClient nats, TextWriter log)
+public sealed class CellHost(Cell cell, Preset preset, int server, string serverCommit, INatsClient nats, TextWriter log)
 {
-    private const int Server = 1;
+    /// <summary>The NATS header that names the cell server a hand-over comes from.</summary>
+    public const string FromServerHeader = "Gametest-From-Server";
 
     private static readonly TimeSpan TurnLength = TimeSpan.FromMilliseconds(TurnClock.TurnMilliseconds);
-    private static readonly string JoinedSubject = Subjects.Cell(Server, "joined");
-    private static readonly string LeftSubject = Subjects.Cell(Server, "left");
-    private static readonly string StateSubject = Subjects.Cell(Server, "state");
 
-    // Which preset place each player holds, so a joiner gets the lowest free one. Placing moves to the world module.
-    private readonly Dictionary<int, int> placeIndex = [];
+    private readonly string joinedSubject = Subjects.Cell(server, "joined");
+    private readonly string leftSubject = Subjects.Cell(server, "left");
+    private readonly string stateSubject = Subjects.Cell(server, "state");
+    private readonly string handOverSubject = Subjects.Cell(server, "handover");
+    private readonly string shadowsSubject = Subjects.Cell(server, "shadows");
+    private readonly int[] neighbours = [.. preset.Partition.Servers.Where(s => s != server).Order()];
 
     private readonly Channel<Incoming> queue = Channel.CreateUnbounded<Incoming>(new UnboundedChannelOptions { SingleReader = true });
 
@@ -77,100 +82,209 @@ public sealed class CellHost(Cell cell, Preset preset, string serverCommit, INat
     /// <summary>One subscription for the whole cell, so NATS keeps the order of a player's joined, state and left.</summary>
     private async Task ListenAsync(CancellationToken cancellation)
     {
-        await foreach (var message in nats.SubscribeAsync<byte[]>($"cell.{Server}.>", cancellationToken: cancellation).ConfigureAwait(false))
+        var all = $"cell.{server.ToString(CultureInfo.InvariantCulture)}.>";
+        await foreach (var message in nats.SubscribeAsync<byte[]>(all, cancellationToken: cancellation).ConfigureAwait(false))
         {
             Kind? kind = message.Subject switch
             {
-                var s when s == JoinedSubject => Kind.Joined,
-                var s when s == LeftSubject => Kind.Left,
-                var s when s == StateSubject => Kind.State,
+                var s when s == joinedSubject => Kind.Joined,
+                var s when s == leftSubject => Kind.Left,
+                var s when s == stateSubject => Kind.State,
+                var s when s == handOverSubject => Kind.HandOver,
+                var s when s == shadowsSubject => Kind.Shadows,
                 _ => null,
             };
             if (kind is { } known && message.Data is { } data)
             {
-                queue.Writer.TryWrite(new Incoming(known, data));
+                queue.Writer.TryWrite(new Incoming(known, data, FromServer(message.Headers)));
             }
         }
     }
 
+    /// <summary>
+    /// One turn: what has arrived, then the hand-overs of players now in a neighbour's cells, then the shadows
+    /// for each neighbour, then the tick, all on the one clock every server shares.
+    /// </summary>
     private async Task TurnAsync(CancellationToken cancellation)
     {
-        var outgoing = new List<(int PlayerId, bool Reliable, IMessage Message)>();
+        var turn = TurnClock.TurnAt(DateTimeOffset.UtcNow);
+        var toPlayers = new List<(int PlayerId, bool Reliable, IMessage Message)>();
+        var toServers = new List<(string Subject, byte[] Data, NatsHeaders? Headers)>();
+
         while (queue.Reader.TryRead(out var item))
         {
-            Handle(item, outgoing);
+            Handle(item, turn, toPlayers, toServers);
         }
 
-        foreach (var (playerId, message) in cell.Tick(TurnClock.TurnAt(DateTimeOffset.UtcNow)))
+        HandOverLeavers(toServers);
+        CastShadows(toServers);
+
+        foreach (var (playerId, message) in cell.Tick(turn))
         {
-            outgoing.Add((playerId, false, message));
+            toPlayers.Add((playerId, false, message));
         }
 
-        foreach (var (playerId, reliable, message) in outgoing)
+        foreach (var (subject, data, headers) in toServers)
+        {
+            await nats.PublishAsync(subject, data, headers, cancellationToken: cancellation).ConfigureAwait(false);
+        }
+
+        foreach (var (playerId, reliable, message) in toPlayers)
         {
             var envelope = new Envelope(playerId, reliable, Codec.Encode(message));
             await nats.PublishAsync(Subjects.ToPlayer, Codec.EncodeEnvelope(envelope), cancellationToken: cancellation).ConfigureAwait(false);
         }
     }
 
-    private void Handle(Incoming item, List<(int PlayerId, bool Reliable, IMessage Message)> outgoing)
+    private void Handle(
+        Incoming item,
+        uint turn,
+        List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers,
+        List<(string Subject, byte[] Data, NatsHeaders? Headers)> toServers)
     {
-        Envelope envelope;
-        try
-        {
-            envelope = Codec.DecodeEnvelope(item.Data);
-        }
-        catch (MessagePackSerializationException)
-        {
-            return;
-        }
-
         switch (item.Kind)
         {
             case Kind.Joined:
-                try
+                if (TryDecodeEnvelope(item.Data) is { Payload: { } payload } joined && Codec.TryDecodeInternal<JoinReply>(payload) is { } reply)
                 {
-                    var index = LowestFreePlace();
-                    var welcome = cell.Join(envelope.PlayerId, preset.PlaceFor(index), serverCommit);
-                    placeIndex[envelope.PlayerId] = index;
-                    log.WriteLine($"client joined {envelope.PlayerId}");
-                    outgoing.Add((envelope.PlayerId, true, welcome));
-                }
-                catch (InvalidOperationException)
-                {
-                    log.WriteLine($"client {envelope.PlayerId} joined twice; the second join is ignored");
+                    Join(joined.PlayerId, reply.Place, toPlayers);
                 }
 
                 break;
             case Kind.Left:
-                log.WriteLine($"client left {envelope.PlayerId}");
-                placeIndex.Remove(envelope.PlayerId);
-                foreach (var (playerId, message) in cell.Leave(envelope.PlayerId))
+                if (TryDecodeEnvelope(item.Data) is { } left)
                 {
-                    outgoing.Add((playerId, true, message));
+                    log.WriteLine($"client left {left.PlayerId}");
+                    foreach (var (playerId, message) in cell.Leave(left.PlayerId))
+                    {
+                        toPlayers.Add((playerId, true, message));
+                    }
                 }
 
                 break;
             case Kind.State:
-                if (TryDecodeState(envelope.Payload) is { } state)
+                if (TryDecodeEnvelope(item.Data) is { } envelope && TryDecodeState(envelope.Payload) is { } state)
                 {
                     cell.Update(envelope.PlayerId, state);
+                }
+
+                break;
+            case Kind.HandOver:
+                if (Codec.TryDecodeInternal<HandOver>(item.Data) is { } handOver)
+                {
+                    Adopt(handOver, item.FromServer, toPlayers, toServers);
+                }
+
+                break;
+            case Kind.Shadows:
+                if (Codec.TryDecodeInternal<ShadowCopies>(item.Data) is { } copies && copies.FromServer != server)
+                {
+                    cell.SetShadows(copies.FromServer, copies.Players, turn);
                 }
 
                 break;
         }
     }
 
-    private int LowestFreePlace()
+    private void Join(int playerId, State place, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
     {
-        var taken = placeIndex.Values.ToHashSet();
-        var index = 0;
-        while (taken.Contains(index))
+        Welcome welcome;
+        try
         {
-            index++;
+            welcome = cell.Join(playerId, place, serverCommit);
+        }
+        catch (InvalidOperationException)
+        {
+            log.WriteLine($"client {playerId} joined twice; the second join is ignored");
+            return;
         }
 
-        return index;
+        log.WriteLine($"client joined {playerId}");
+        toPlayers.Add((playerId, true, welcome));
+        AddTestInfo(playerId, toPlayers);
+    }
+
+    private void Adopt(
+        HandOver handOver,
+        int? fromServer,
+        List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers,
+        List<(string Subject, byte[] Data, NatsHeaders? Headers)> toServers)
+    {
+        try
+        {
+            cell.Adopt(handOver);
+        }
+        catch (InvalidOperationException)
+        {
+            log.WriteLine($"player {handOver.PlayerId} was handed over but is already here; the hand-over is ignored");
+            return;
+        }
+
+        toServers.Add((Subjects.GatewayRoute, Codec.EncodeInternal(new Route(handOver.PlayerId, server)), null));
+        var from = fromServer is { } n ? n.ToString(CultureInfo.InvariantCulture) : "an unknown cell server";
+        log.WriteLine($"adopted {handOver.PlayerId} from {from}");
+        AddTestInfo(handOver.PlayerId, toPlayers);
+    }
+
+    /// <summary>Releases each player now owned by a neighbour, with the inertia band, and sends it there.</summary>
+    private void HandOverLeavers(List<(string Subject, byte[] Data, NatsHeaders? Headers)> toServers)
+    {
+        foreach (var (playerId, state) in cell.Members)
+        {
+            var owner = preset.Partition.OwnerWithInertia(server, state.XCm, state.ZCm);
+            if (owner == server || cell.Release(playerId) is not { } handOver)
+            {
+                continue;
+            }
+
+            var headers = new NatsHeaders { [FromServerHeader] = server.ToString(CultureInfo.InvariantCulture) };
+            toServers.Add((Subjects.Cell(owner, "handover"), Codec.EncodeInternal(handOver), headers));
+            log.WriteLine($"handed over {playerId} to {owner}");
+        }
+    }
+
+    /// <summary>Sends each neighbour its shadows every turn, an empty list too, so a shadow that has left goes at once.</summary>
+    private void CastShadows(List<(string Subject, byte[] Data, NatsHeaders? Headers)> toServers)
+    {
+        var members = cell.Members;
+        foreach (var neighbour in neighbours)
+        {
+            Other[] near =
+            [
+                .. members
+                    .Where(m => preset.Partition.NeighboursWithin(server, m.State.XCm, m.State.ZCm, Partition.ShadowRangeCm).Contains(neighbour))
+                    .Select(m => new Other(m.PlayerId, m.State)),
+            ];
+            toServers.Add((Subjects.Cell(neighbour, "shadows"), Codec.EncodeInternal(new ShadowCopies(server, near)), null));
+        }
+    }
+
+    private void AddTestInfo(int playerId, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
+    {
+        if (preset.ShowBorder)
+        {
+            toPlayers.Add((playerId, true, new TestInfo(server, [.. preset.Partition.Borders()])));
+        }
+    }
+
+    private static int? FromServer(NatsHeaders? headers) =>
+        headers is not null
+        && headers.TryGetValue(FromServerHeader, out var values)
+        && int.TryParse(values.ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var n)
+        && n > 0
+            ? n
+            : null;
+
+    private static Envelope? TryDecodeEnvelope(byte[] data)
+    {
+        try
+        {
+            return Codec.DecodeEnvelope(data);
+        }
+        catch (MessagePackSerializationException)
+        {
+            return null;
+        }
     }
 
     private static PlayerState? TryDecodeState(byte[] payload)
@@ -190,7 +304,9 @@ public sealed class CellHost(Cell cell, Preset preset, string serverCommit, INat
         Joined,
         Left,
         State,
+        HandOver,
+        Shadows,
     }
 
-    private readonly record struct Incoming(Kind Kind, byte[] Data);
+    private readonly record struct Incoming(Kind Kind, byte[] Data, int? FromServer);
 }

@@ -10,7 +10,7 @@ if [[ $# -lt 1 ]] || [[ $# -gt 2 ]]; then
     exit 1
 fi
 pr="$1"
-preset="${2:-two-close}"
+preset="${2:-across-the-border}"
 
 if ! command -v gh >/dev/null 2>&1; then
     echo "the GitHub command line tool (gh) is not installed; install it and run 'gh auth login'" >&2

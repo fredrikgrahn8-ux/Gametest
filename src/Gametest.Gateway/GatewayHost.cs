@@ -11,24 +11,31 @@ using NATS.Net;
 namespace Gametest.Gateway;
 
 /// <summary>
-/// The gateway: LiteNetLib connections from clients and LAN discovery on one side, NATS to the cell server on the
-/// other. One loop touches the <see cref="NetManager"/> and everything derived from it; the NATS subscription only
-/// queues what it receives for that loop.
+/// The gateway: LiteNetLib connections from clients and LAN discovery on one side, NATS to the world module and
+/// the cell servers on the other. It keeps a route per player, asks the world module where a new player starts,
+/// and switches the route when a cell server says it has taken the player over; the client is told nothing of it.
+/// One loop touches the <see cref="NetManager"/>, the routes and everything derived from them; the NATS
+/// subscriptions and the join requests only queue what they receive for that loop.
 /// </summary>
 public sealed class GatewayHost(BuildStamp stamp, INatsClient nats, TextWriter log, int port = Protocol.Port)
 {
-    private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(1);
+    private const string NoWorldServer = "no world server";
 
-    // Every player goes to cell server 1 until the gateway keeps a route per player.
-    private static readonly string JoinedSubject = Subjects.Cell(1, "joined");
-    private static readonly string LeftSubject = Subjects.Cell(1, "left");
-    private static readonly string StateSubject = Subjects.Cell(1, "state");
+    private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(1);
+    private static readonly TimeSpan JoinTimeout = TimeSpan.FromSeconds(2);
+
+    // A join sent in the first moments after the service host starts can be lost, so it is asked this many times.
+    private const int JoinAttempts = 3;
 
     private readonly Channel<byte[]> toPlayer = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = true });
+    private readonly Channel<byte[]> routeChanges = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = true });
+    private readonly Channel<(int PlayerId, JoinReply? Reply)> joinReplies = Channel.CreateUnbounded<(int PlayerId, JoinReply? Reply)>(new UnboundedChannelOptions { SingleReader = true });
+    private readonly Routes routes = new();
     private readonly Dictionary<int, NetPeer> peers = [];
     private readonly Dictionary<NetPeer, int> players = [];
     private readonly List<(string Subject, byte[] Data)> publishQueue = [];
     private int lastPlayerId;
+    private CancellationToken stopping;
 
     /// <summary>Runs until cancelled or until the loop or the NATS listener fails. Returns false on failure.</summary>
     public async Task<bool> RunAsync(CancellationToken cancellation)
@@ -55,9 +62,11 @@ public sealed class GatewayHost(BuildStamp stamp, INatsClient nats, TextWriter l
         try
         {
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+            stopping = linked.Token;
             var tasks = new List<Task>
             {
                 Task.Run(() => ListenAsync(linked.Token), CancellationToken.None),
+                Task.Run(() => ListenForRoutesAsync(linked.Token), CancellationToken.None),
                 Task.Run(() => LoopAsync(manager, linked.Token), CancellationToken.None),
             };
 
@@ -107,12 +116,75 @@ public sealed class GatewayHost(BuildStamp stamp, INatsClient nats, TextWriter l
         }
     }
 
+    private async Task ListenForRoutesAsync(CancellationToken cancellation)
+    {
+        await foreach (var message in nats.SubscribeAsync<byte[]>(Subjects.GatewayRoute, cancellationToken: cancellation).ConfigureAwait(false))
+        {
+            if (message.Data is { } data)
+            {
+                routeChanges.Writer.TryWrite(data);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Asks the world module where a new player starts, a few times, and queues the answer for the loop; null
+    /// when it never answers.
+    /// </summary>
+    private async Task AskWhereToJoinAsync(int playerId)
+    {
+        var request = Codec.EncodeInternal(new JoinRequest(playerId));
+        var replyOpts = new NatsSubOpts { Timeout = JoinTimeout };
+        JoinReply? reply = null;
+        for (var attempt = 0; attempt < JoinAttempts && reply is null && !stopping.IsCancellationRequested; attempt++)
+        {
+            var asked = DateTimeOffset.UtcNow;
+            try
+            {
+                var answer = await nats.RequestAsync<byte[], byte[]>(Subjects.WorldJoin, request, replyOpts: replyOpts, cancellationToken: stopping).ConfigureAwait(false);
+                reply = answer.Data is { } data ? Codec.TryDecodeInternal<JoinReply>(data) : null;
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            catch (Exception e) when (e is NatsNoReplyException or NatsNoRespondersException)
+            {
+                // Asked again after the rest of the timeout, so no answer at once does not use up the attempts.
+                var rest = JoinTimeout - (DateTimeOffset.UtcNow - asked);
+                if (rest > TimeSpan.Zero)
+                {
+                    try
+                    {
+                        await Task.Delay(rest, stopping).ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        return;
+                    }
+                }
+            }
+        }
+
+        joinReplies.Writer.TryWrite((playerId, reply));
+    }
+
     private async Task LoopAsync(NetManager manager, CancellationToken cancellation)
     {
         using var timer = new PeriodicTimer(PollInterval);
         while (await timer.WaitForNextTickAsync(cancellation).ConfigureAwait(false))
         {
             manager.PollEvents();
+
+            while (joinReplies.Reader.TryRead(out var joined))
+            {
+                OnJoinReply(joined.PlayerId, joined.Reply);
+            }
+
+            while (routeChanges.Reader.TryRead(out var change))
+            {
+                OnRoute(change);
+            }
 
             while (toPlayer.Reader.TryRead(out var data))
             {
@@ -190,7 +262,58 @@ public sealed class GatewayHost(BuildStamp stamp, INatsClient nats, TextWriter l
         peers[playerId] = peer;
         players[peer] = playerId;
         log.WriteLine($"client connected {playerId} from {peer}");
-        publishQueue.Add((JoinedSubject, Codec.EncodeEnvelope(new Envelope(playerId, true, []))));
+        _ = Task.Run(() => AskWhereToJoinAsync(playerId), CancellationToken.None);
+    }
+
+    /// <summary>Routes the player to the cell server the world module named, or lets it go when there was no answer.</summary>
+    private void OnJoinReply(int playerId, JoinReply? reply)
+    {
+        if (!peers.TryGetValue(playerId, out var peer))
+        {
+            // Gone while asking. Its departure may have reached the world module before the join did, so it is
+            // sent again now that the join has been answered; the world module ignores a second one.
+            if (reply is not null)
+            {
+                publishQueue.Add((Subjects.WorldLeft, Codec.EncodeEnvelope(new Envelope(playerId, true, []))));
+            }
+
+            return;
+        }
+
+        if (reply is null)
+        {
+            log.WriteLine($"client {playerId} is let go: {NoWorldServer}");
+            peers.Remove(playerId);
+            players.Remove(peer);
+            peer.Disconnect(Encoding.UTF8.GetBytes(NoWorldServer));
+            publishQueue.Add((Subjects.WorldLeft, Codec.EncodeEnvelope(new Envelope(playerId, true, []))));
+            return;
+        }
+
+        routes.Set(playerId, reply.Server);
+        publishQueue.Add((Subjects.Cell(reply.Server, "joined"), Codec.EncodeEnvelope(new Envelope(playerId, true, Codec.EncodeInternal(reply)))));
+    }
+
+    /// <summary>
+    /// A cell server has taken a player over. A player that has gone meanwhile is told to leave there too, so the
+    /// cell server that took it keeps no ghost.
+    /// </summary>
+    private void OnRoute(byte[] data)
+    {
+        if (Codec.TryDecodeInternal<Route>(data) is not { } route)
+        {
+            return;
+        }
+
+        if (routes.ServerOf(route.PlayerId) is null)
+        {
+            log.WriteLine($"player {route.PlayerId} has gone; cell server {route.Server} is told it left");
+            publishQueue.Add((Subjects.Cell(route.Server, "left"), Codec.EncodeEnvelope(new Envelope(route.PlayerId, true, []))));
+            return;
+        }
+
+        routes.Set(route.PlayerId, route.Server);
+        log.WriteLine($"switched {route.PlayerId} to cell server {route.Server}");
     }
 
     private void OnPeerDisconnected(NetPeer peer)
@@ -202,14 +325,21 @@ public sealed class GatewayHost(BuildStamp stamp, INatsClient nats, TextWriter l
 
         peers.Remove(playerId);
         log.WriteLine($"client disconnected {playerId}");
-        publishQueue.Add((LeftSubject, Codec.EncodeEnvelope(new Envelope(playerId, true, []))));
+        var left = Codec.EncodeEnvelope(new Envelope(playerId, true, []));
+        if (routes.ServerOf(playerId) is { } server)
+        {
+            routes.Remove(playerId);
+            publishQueue.Add((Subjects.Cell(server, "left"), left));
+        }
+
+        publishQueue.Add((Subjects.WorldLeft, left));
     }
 
     private void OnReceive(NetPeer peer, byte[] bytes)
     {
-        if (players.TryGetValue(peer, out var playerId))
+        if (players.TryGetValue(peer, out var playerId) && routes.ServerOf(playerId) is { } server)
         {
-            publishQueue.Add((StateSubject, Codec.EncodeEnvelope(new Envelope(playerId, false, bytes))));
+            publishQueue.Add((Subjects.Cell(server, "state"), Codec.EncodeEnvelope(new Envelope(playerId, false, bytes))));
         }
     }
 

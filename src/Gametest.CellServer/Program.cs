@@ -1,26 +1,20 @@
+using System.Globalization;
 using System.Reflection;
 using Gametest.CellServer;
 using Gametest.Rules;
+using Gametest.Rules.Protocol;
 using NATS.Client.Core;
 using NATS.Net;
 
 var stamp = BuildInfo.Read(Assembly.GetEntryAssembly() ?? typeof(CellHost).Assembly);
 var natsUrl = Environment.GetEnvironmentVariable("NATS_URL") is { Length: > 0 } url ? url : "nats://127.0.0.1:4222";
-var presetSetting = Environment.GetEnvironmentVariable("PRESET") is { Length: > 0 } p ? p : "presets/two-close.json";
-var presetPath = Path.IsPathRooted(presetSetting) ? presetSetting : Path.Combine(AppContext.BaseDirectory, presetSetting);
 
-Preset preset;
-try
+var idSetting = Environment.GetEnvironmentVariable("CELL_SERVER_ID");
+if (!int.TryParse(idSetting, NumberStyles.None, CultureInfo.InvariantCulture, out var server) || server <= 0)
 {
-    preset = Preset.Parse(await File.ReadAllTextAsync(presetPath, CancellationToken.None));
-}
-catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
-{
-    await Console.Error.WriteLineAsync($"The preset at {presetPath} could not be used: {e.Message}");
+    await Console.Error.WriteLineAsync($"CELL_SERVER_ID must be the number of this cell server, such as 1 or 2, but it is '{idSetting}'");
     return 1;
 }
-
-Console.WriteLine($"cell server {stamp.Display}, preset {preset.Name}");
 
 using var stop = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) =>
@@ -37,5 +31,67 @@ using var sigterm = System.Runtime.InteropServices.PosixSignalRegistration.Creat
     });
 
 await using var nats = new NatsClient(new NatsOpts { Url = natsUrl, RetryOnInitialConnect = true });
-var clean = await new CellHost(new Cell(), preset, stamp.Commit, nats, Console.Out).RunAsync(stop.Token);
+
+// The world module says which preset the world runs; ask every second until it answers.
+var request = Codec.EncodeInternal(new AssignmentRequest());
+var replyOpts = new NatsSubOpts { Timeout = TimeSpan.FromSeconds(1) };
+AssignmentReply? assignment = null;
+var waitingSaid = false;
+while (assignment is null)
+{
+    try
+    {
+        var reply = await nats.RequestAsync<byte[], byte[]>(Subjects.WorldAssignment, request, replyOpts: replyOpts, cancellationToken: stop.Token);
+        assignment = reply.Data is { } data ? Codec.TryDecodeInternal<AssignmentReply>(data) : null;
+    }
+    catch (OperationCanceledException) when (stop.IsCancellationRequested)
+    {
+        return 0;
+    }
+    catch (Exception e) when (e is NatsNoReplyException or NatsNoRespondersException)
+    {
+        // Not up yet; asked again below.
+    }
+
+    if (assignment is not null)
+    {
+        break;
+    }
+
+    if (!waitingSaid)
+    {
+        Console.WriteLine("waiting for the world module to give this cell server its assignment");
+        waitingSaid = true;
+    }
+
+    try
+    {
+        await Task.Delay(TimeSpan.FromSeconds(1), stop.Token);
+    }
+    catch (OperationCanceledException)
+    {
+        return 0;
+    }
+}
+
+Preset preset;
+try
+{
+    preset = Preset.Parse(assignment.PresetJson);
+}
+catch (InvalidDataException e)
+{
+    await Console.Error.WriteLineAsync($"The preset the world module gave could not be used: {e.Message}");
+    return 1;
+}
+
+if (!preset.Partition.Servers.Contains(server))
+{
+    var servers = string.Join(" and ", preset.Partition.Servers.Order());
+    await Console.Error.WriteLineAsync($"This is cell server {server}, but the preset {preset.Name} has only cell servers {servers}");
+    return 1;
+}
+
+Console.WriteLine($"cell server {server} {stamp.Display}, preset {preset.Name}");
+var clean = await new CellHost(new Cell(), preset, server, stamp.Commit, nats, Console.Out).RunAsync(stop.Token);
 return clean ? 0 : 1;
