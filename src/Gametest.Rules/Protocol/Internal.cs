@@ -134,14 +134,32 @@ public sealed record PartitionChanged(
     public bool IsValid() => Map is not null && Map.IsValid() && Moves is not null;
 }
 
-/// <summary>Cell server to world module, request: the players this server owns, under its fencing number.</summary>
+/// <summary>The number of a cell server's own players in one leaf of the partition.</summary>
+[MessagePackObject]
+public sealed record CellLoad(
+    [property: Key(0)] int Level,
+    [property: Key(1)] int X,
+    [property: Key(2)] int Z,
+    [property: Key(3)] int Players) : IInternalMessage
+{
+    public bool IsValid() => Level is >= 0 and <= CellKey.DeepestLevel && Players >= 0;
+}
+
+/// <summary>
+/// Cell server to world module, request: the players this server owns, under its fencing number, and its load per leaf;
+/// a report from before the loads decodes with none.
+/// </summary>
 [MessagePackObject]
 public sealed record OwnedReport(
     [property: Key(0)] int Server,
     [property: Key(1)] long Fence,
-    [property: Key(2)] int[] Players) : IInternalMessage
+    [property: Key(2)] int[] Players,
+    CellLoad[]? Loads = null) : IInternalMessage
 {
-    public bool IsValid() => Server > 0 && Players is not null;
+    [Key(3)]
+    public CellLoad[] Loads { get; init; } = Loads ?? [];
+
+    public bool IsValid() => Server > 0 && Players is not null && Loads is not null && Loads.All(l => l is not null && l.IsValid());
 }
 
 /// <summary>What the registry made of a report.</summary>

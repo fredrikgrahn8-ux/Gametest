@@ -77,7 +77,7 @@ else
 }
 
 await using var nats = new NatsClient(new NatsOpts { Url = natsUrl, RetryOnInitialConnect = true });
-var registry = new Registry(preset.Partition);
+var registry = new Registry(preset.Partition, preset.CellManager);
 var host = new WorldHost(new World(preset, registry), registry, store, presetJson, nats, Console.Out, TimeProvider.System);
 var clean = await host.RunAsync(stop.Token);
 return clean ? 0 : 1;

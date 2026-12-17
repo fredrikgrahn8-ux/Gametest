@@ -146,6 +146,31 @@ public class CodecTests
         Assert.Equal(2, back.Server);
         Assert.Equal(9, back.Fence);
         Assert.Equal([4, 5, 6], back.Players);
+        Assert.Empty(back.Loads);
+    }
+
+    [Fact]
+    public void OwnedReportCarriesItsLoads()
+    {
+        var back = Codec.DecodeInternal<OwnedReport>(Codec.EncodeInternal(new OwnedReport(2, 9, [4], [new CellLoad(3, -1, 0, 7)])));
+        Assert.Equal([new CellLoad(3, -1, 0, 7)], back.Loads);
+    }
+
+    [Fact]
+    public void AnOwnedReportFromBeforeTheLoadsDecodesWithNone()
+    {
+        int[] players = [4];
+        var old = MessagePackSerializer.Serialize(new object[] { 2, 9L, players });
+        var back = Codec.DecodeInternal<OwnedReport>(old);
+        Assert.Equal([4], back.Players);
+        Assert.Empty(back.Loads);
+    }
+
+    [Fact]
+    public void AReportWithABadLoadIsRefused()
+    {
+        Assert.Null(Codec.TryDecodeInternal<OwnedReport>(Codec.EncodeInternal(new OwnedReport(2, 9, [4], [new CellLoad(4, 0, 0, 1)]))));
+        Assert.Null(Codec.TryDecodeInternal<OwnedReport>(Codec.EncodeInternal(new OwnedReport(2, 9, [4], [new CellLoad(3, 0, 0, -1)]))));
     }
 
     [Fact]

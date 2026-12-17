@@ -4,16 +4,22 @@ namespace Gametest.Rules;
 
 /// <summary>
 /// The ownership registry's decisions: who has which fencing number, whether a report is accepted, and when a
-/// silent server's cells go to the survivor. Pure and single-threaded; time and fencing numbers are arguments.
+/// silent server's cells go to the survivor; and, by the cell manager, how the cells follow the load. Pure and
+/// single-threaded; time and fencing numbers are arguments.
 /// </summary>
-public sealed class Registry(Partition start)
+public sealed class Registry(Partition start, CellManagerSettings settings)
 {
     public static readonly TimeSpan ReplaceAfter = TimeSpan.FromSeconds(3);
 
     private readonly SortedDictionary<int, Entry> entries = [];
+    private readonly Partition start = start ?? throw new ArgumentNullException(nameof(start));
+    private readonly CellManager manager = new(settings);
     private long version = 1;
 
-    public Partition Partition { get; private set; } = start ?? throw new ArgumentNullException(nameof(start));
+    // When the map last changed; loads reported up to then are not used.
+    private DateTimeOffset? changedAt;
+
+    public Partition Partition { get; private set; } = start;
 
     public PartitionMap Map => Partition.ToMap(version, [.. entries.Select(e => e.Value.Fence)]);
 
@@ -21,14 +27,21 @@ public sealed class Registry(Partition start)
     public PartitionChanged Register(int server, long fence, DateTimeOffset now)
     {
         entries[server] = new Entry(new ServerFence(server, fence, fence, false), now);
-        version++;
+        Changed(now);
         Move[] moves = Partition.CellsOf(server) > 0 ? [new Move(server, server)] : [];
         return new PartitionChanged(Map, moves);
     }
 
-    /// <summary>The verdict on a report under <paramref name="fence"/>; only an accepted report keeps the server alive.</summary>
-    public Verdict Report(int server, long fence, DateTimeOffset now)
+    /// <summary>The verdict on a report under <paramref name="fence"/>, with no loads.</summary>
+    public Verdict Report(int server, long fence, DateTimeOffset now) => Report(server, fence, [], now);
+
+    /// <summary>
+    /// The verdict on a report under <paramref name="fence"/>; only an accepted report keeps the server alive, and only
+    /// its loads are kept, in place of the server's earlier ones.
+    /// </summary>
+    public Verdict Report(int server, long fence, IReadOnlyList<CellLoad> loads, DateTimeOffset now)
     {
+        ArgumentNullException.ThrowIfNull(loads);
         if (!entries.TryGetValue(server, out var entry))
         {
             return Verdict.Replaced;
@@ -37,6 +50,9 @@ public sealed class Registry(Partition start)
         if (Fencing.AcceptsWrite(entry.Fence, fence))
         {
             entry.LastReport = now;
+            entry.Loads = loads
+                .GroupBy(l => new CellKey(l.Level, l.X, l.Z))
+                .ToDictionary(g => g.Key, g => g.Sum(l => l.Players));
             return Verdict.Accepted;
         }
 
@@ -53,7 +69,7 @@ public sealed class Registry(Partition start)
         var silent = entries.Values.FirstOrDefault(e =>
             !e.Fence.Replaced && Partition.CellsOf(e.Fence.Server) > 0 && now - e.LastReport > ReplaceAfter);
         var survivor = entries.Values
-            .Where(e => !e.Fence.Replaced && now - e.LastReport <= ReplaceAfter)
+            .Where(e => IsLive(e, now))
             .OrderBy(e => Partition.CellsOf(e.Fence.Server))
             .ThenBy(e => e.Fence.Server)
             .FirstOrDefault();
@@ -65,8 +81,61 @@ public sealed class Registry(Partition start)
         Partition = Partition.Reassign(silent.Fence.Server, survivor.Fence.Server);
         silent.Fence = silent.Fence with { Replaced = true };
         survivor.Fence = survivor.Fence with { Current = nextFence() };
-        version++;
+        Changed(now);
         return new PartitionChanged(Map, [new Move(silent.Fence.Server, survivor.Fence.Server)]);
+    }
+
+    /// <summary>
+    /// Asks the cell manager for one change and applies it. A move or a drift gives both servers new numbers, the giver's
+    /// first; a split or a merge only raises the version. Null when nothing is to change.
+    /// </summary>
+    public PartitionChanged? Manage(DateTimeOffset now, Func<long> nextFence)
+    {
+        ArgumentNullException.ThrowIfNull(nextFence);
+        var live = entries.Values.Where(e => IsLive(e, now)).ToList();
+        var loads = live
+            .Where(e => changedAt is not { } changed || e.LastReport > changed)
+            .ToDictionary(e => e.Fence.Server, e => (IReadOnlyDictionary<CellKey, int>)e.Loads);
+        var change = manager.Decide(Partition, start, loads, live.Select(e => e.Fence.Server).ToHashSet(), now);
+        if (change is null)
+        {
+            return null;
+        }
+
+        Move[] moves = [];
+        switch (change.Kind)
+        {
+            case CellChangeKind.Split:
+                Partition = Partition.Split(change.Key);
+                break;
+            case CellChangeKind.Merge:
+                Partition = Partition.Merge(change.Key);
+                break;
+            default:
+                var from = Partition.Leaves[change.Key];
+                Partition = Partition.Move(change.Key, change.To);
+                foreach (var server in new[] { from, change.To })
+                {
+                    if (entries.TryGetValue(server, out var entry))
+                    {
+                        entry.Fence = entry.Fence with { Current = nextFence() };
+                    }
+                }
+
+                moves = [new Move(from, change.To)];
+                break;
+        }
+
+        Changed(now);
+        return new PartitionChanged(Map, moves);
+    }
+
+    private static bool IsLive(Entry entry, DateTimeOffset now) => !entry.Fence.Replaced && now - entry.LastReport <= ReplaceAfter;
+
+    private void Changed(DateTimeOffset now)
+    {
+        version++;
+        changedAt = now;
     }
 
     private sealed class Entry(ServerFence fence, DateTimeOffset lastReport)
@@ -74,5 +143,8 @@ public sealed class Registry(Partition start)
         public ServerFence Fence { get; set; } = fence;
 
         public DateTimeOffset LastReport { get; set; } = lastReport;
+
+        /// <summary>The players per leaf of the latest accepted report; none before the first.</summary>
+        public Dictionary<CellKey, int> Loads { get; set; } = [];
     }
 }

@@ -7,7 +7,7 @@ public class MemoryRegistryStoreTests
     private static async Task<(MemoryRegistryStore Store, PartitionMap Map)> StartedAsync()
     {
         var store = new MemoryRegistryStore();
-        var registry = new Registry(Partition.SplitAtX(0, 1, 2));
+        var registry = new Registry(Partition.SplitAtX(0, 1, 2), new CellManagerSettings());
         var now = new DateTimeOffset(2026, 12, 17, 12, 0, 0, TimeSpan.Zero);
         var first = await store.NextFenceAsync(CancellationToken.None);
         registry.Register(1, first, now);
@@ -45,7 +45,7 @@ public class MemoryRegistryStoreTests
     {
         var (store, map) = await StartedAsync();
         await store.WriteOwnedAsync(1, 1, 5, [10], CancellationToken.None);
-        var registry = new Registry(Partition.FromMap(map));
+        var registry = new Registry(Partition.FromMap(map), new CellManagerSettings());
         registry.Register(1, 1, DateTimeOffset.UnixEpoch);
         registry.Register(2, 2, DateTimeOffset.UnixEpoch);
         registry.Report(1, 1, DateTimeOffset.UnixEpoch + TimeSpan.FromSeconds(3));

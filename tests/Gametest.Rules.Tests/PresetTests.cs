@@ -77,4 +77,29 @@ public class PresetTests
     public void ABorderOffTheGridIsRefused() =>
         Assert.Throws<InvalidDataException>(() => Preset.Parse(
             """{ "name": "x", "places": [ { "xCm": 0, "zCm": 0, "headingCentiDegrees": 0 } ], "border": { "xCm": 100, "west": 1, "east": 2 } }"""));
+
+    [Fact]
+    public void TheCellManagerBlockIsOptional()
+    {
+        Assert.Equal(new CellManagerSettings(), TwoClose().CellManager);
+        Assert.Equal(8, TwoClose().CellManager.SplitAbove);
+        Assert.Equal(4, TwoClose().CellManager.MergeAtMost);
+        Assert.Equal(20, TwoClose().CellManager.ServerCeiling);
+        Assert.Equal(10, TwoClose().CellManager.ServerFloor);
+        Assert.Equal(TimeSpan.FromSeconds(5), TwoClose().CellManager.Pace);
+
+        var some = Preset.Parse(
+            """{ "name": "x", "places": [ { "xCm": 0, "zCm": 0, "headingCentiDegrees": 0 } ], "cellManager": { "splitAbove": 6, "paceSeconds": 2 } }""");
+        Assert.Equal(new CellManagerSettings { SplitAbove = 6, Pace = TimeSpan.FromSeconds(2) }, some.CellManager);
+    }
+
+    [Theory]
+    [InlineData("""{ "splitAbove": -1 }""")]
+    [InlineData("""{ "mergeAtMost": -1 }""")]
+    [InlineData("""{ "paceSeconds": -1 }""")]
+    [InlineData("""{ "serverCeiling": 20, "serverFloor": 20 }""")]
+    [InlineData("""{ "splitAbove": 4, "mergeAtMost": 4 }""")]
+    public void ABadCellManagerBlockIsRefused(string block) =>
+        Assert.Throws<InvalidDataException>(() => Preset.Parse(
+            $$"""{ "name": "x", "places": [ { "xCm": 0, "zCm": 0, "headingCentiDegrees": 0 } ], "cellManager": {{block}} }"""));
 }

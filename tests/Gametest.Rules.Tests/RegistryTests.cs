@@ -6,7 +6,7 @@ public class RegistryTests
 {
     private static readonly DateTimeOffset T0 = new(2026, 12, 17, 12, 0, 0, TimeSpan.Zero);
 
-    private static Registry Split() => new(Partition.SplitAtX(0, 1, 2));
+    private static Registry Split() => new(Partition.SplitAtX(0, 1, 2), new CellManagerSettings());
 
     private static ServerFence Entry(PartitionMap map, int server) => map.Servers.Single(s => s.Server == server);
 
@@ -156,7 +156,7 @@ public class RegistryTests
     public void ACellsSurvivorIsTheLiveServerWithFewestCells()
     {
         var start = Partition.SplitAtX(0, 1, 2).Reassign(1, 1);
-        var registry = new Registry(start);
+        var registry = new Registry(start, new CellManagerSettings());
         registry.Register(1, 1, T0);
         registry.Register(2, 2, T0);
         registry.Register(3, 3, T0);
@@ -167,5 +167,109 @@ public class RegistryTests
 
         Assert.Equal([new Move(2, 3)], change.Moves);
         Assert.Equal(3, registry.Partition.OwnerOf(500, 0));
+    }
+
+    /// <summary>The load per leaf of each server, as its cell server would report it: every leaf it owns, empty ones as 0.</summary>
+    private static CellLoad[] LoadsOf(Partition partition, int server, IEnumerable<(int X, int Z)> players)
+    {
+        var loads = partition.Leaves.Where(l => l.Value == server).ToDictionary(l => l.Key, _ => 0);
+        foreach (var (x, z) in players)
+        {
+            var leaf = Enumerable.Range(0, CellKey.DeepestLevel + 1).Reverse().Select(level => CellKey.Of(level, x, z)).First(partition.Leaves.ContainsKey);
+            if (loads.TryGetValue(leaf, out var n))
+            {
+                loads[leaf] = n + 1;
+            }
+        }
+
+        return [.. loads.Select(l => new CellLoad(l.Key.Level, l.Key.X, l.Key.Z, l.Value))];
+    }
+
+    /// <summary>Both servers report under their current numbers, and the registry manages, once a second.</summary>
+    private static List<PartitionChanged> Tick(Registry registry, IReadOnlyList<(int X, int Z)> players, DateTimeOffset now, ref long next)
+    {
+        foreach (var server in new[] { 1, 2 })
+        {
+            Assert.Equal(Verdict.Accepted, registry.Report(server, Entry(registry.Map, server).Current, LoadsOf(registry.Partition, server, players), now));
+        }
+
+        var fence = next;
+        var change = registry.Manage(now, () => fence++);
+        next = fence;
+        return change is null ? [] : [change];
+    }
+
+    private static List<(int X, int Z)> Crowd() =>
+        [.. Enumerable.Range(0, 40).Select(i => (-150_000 + (i * 3_750), 100)), (-500, 100), (500, 100)];
+
+    private static Registry BothRegistered()
+    {
+        var registry = Split();
+        registry.Register(1, 1, T0);
+        registry.Register(2, 2, T0);
+        return registry;
+    }
+
+    [Fact]
+    public void AMoveGivesBothServersNewNumbers()
+    {
+        var registry = BothRegistered();
+        var players = Crowd();
+        long next = 10;
+        var changes = new List<PartitionChanged>();
+        for (var s = 1; s <= 12; s++)
+        {
+            changes.AddRange(Tick(registry, players, T0 + TimeSpan.FromSeconds(s), ref next));
+        }
+
+        var move = changes.First(c => c.Moves.Length > 0);
+        Assert.Equal([new Move(1, 2)], move.Moves);
+        Assert.Equal(10, Entry(move.Map, 1).Current);
+        Assert.Equal(11, Entry(move.Map, 2).Current);
+        Assert.Equal(1, Entry(move.Map, 1).Registered);
+        Assert.Equal(2, Entry(move.Map, 2).Registered);
+        Assert.Equal(2, registry.Partition.OwnerOf(-500, 100));
+    }
+
+    [Fact]
+    public void ASplitOnlyRaisesTheVersion()
+    {
+        var registry = BothRegistered();
+        var before = registry.Map;
+        long next = 10;
+
+        var change = Assert.Single(Tick(registry, Crowd(), T0 + TimeSpan.FromSeconds(1), ref next));
+
+        Assert.Empty(change.Moves);
+        Assert.Equal(before.Version + 1, change.Map.Version);
+        Assert.Equal(before.Servers, change.Map.Servers);
+        Assert.Equal(10, next);
+        Assert.False(registry.Partition.Leaves.ContainsKey(new CellKey(0, -1, 0)));
+        Assert.True(registry.Partition.Leaves.ContainsKey(new CellKey(1, -1, 0)));
+    }
+
+    [Fact]
+    public void LoadsOfARefusedReportAreNotUsed()
+    {
+        var registry = BothRegistered();
+        var now = T0 + TimeSpan.FromSeconds(1);
+        registry.Report(1, 1, LoadsOf(registry.Partition, 1, []), now);
+        registry.Report(2, 2, LoadsOf(registry.Partition, 2, []), now);
+
+        Assert.NotEqual(Verdict.Accepted, registry.Report(1, 7, LoadsOf(registry.Partition, 1, Crowd()), now));
+
+        Assert.Null(registry.Manage(now, () => 99));
+    }
+
+    [Fact]
+    public void LoadsFromBeforeAChangeAreNotUsed()
+    {
+        var registry = BothRegistered();
+        long next = 10;
+        Assert.Single(Tick(registry, Crowd(), T0 + TimeSpan.FromSeconds(1), ref next));
+
+        // No report since the split: its four children are unknown, so they do not merge, and nothing else happens.
+        Assert.Null(registry.Manage(T0 + TimeSpan.FromSeconds(2), () => 99));
+        Assert.True(registry.Partition.Leaves.ContainsKey(new CellKey(1, -1, 0)));
     }
 }
