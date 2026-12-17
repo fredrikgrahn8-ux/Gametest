@@ -183,7 +183,8 @@ public sealed class CellHost
     {
         var now = DateTimeOffset.UtcNow;
         var members = cell.Members;
-        int[] players = [.. members.Select(m => m.PlayerId).Order()];
+        // DRILL 23: a player handed over is kept among this server's players as well (a player copied by hand-over).
+        int[] players = [.. members.Select(m => m.PlayerId).Concat(forwards.Keys).Distinct().Order()];
         if (reportedPlayers is not null
             && players.SequenceEqual(reportedPlayers)
             && fence == reportedFence
