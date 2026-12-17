@@ -68,4 +68,58 @@ public class CellLeaversTests
 
         Assert.Empty(cell.Leavers(Corner, 3, 100));
     }
+
+    [Fact]
+    public void APlayerKeptFromASilentNeighbourIsSaidAsKeptBack()
+    {
+        var cell = OnePlayerInServerOnesCells();
+        cell.SetShadows(1, [], 100);
+
+        Assert.Empty(cell.KeptBack(Corner, 3, 100));
+        Assert.Equal([(29, 1)], cell.KeptBack(Corner, 3, 101 + Cell.SilentAfterTurns));
+    }
+
+    [Fact]
+    public void AReplacedNeighbourIsNotHeard()
+    {
+        var cell = OnePlayerInServerOnesCells();
+        cell.SetShadows(1, [], 100);
+
+        cell.DropShadowsOf(1);
+
+        Assert.False(cell.Hears(1, 100));
+        Assert.Empty(cell.Leavers(Corner, 3, 100));
+    }
+
+    [Fact]
+    public void AKeptPlayerStaysWhenTheSilentServersCellsComeHere()
+    {
+        // Server 1 is replaced and its cells go to this server, 3: the kept player now stands in its own cells.
+        var cell = OnePlayerInServerOnesCells();
+        cell.SetShadows(1, [], 100);
+        cell.SetShadows(2, [], 140);
+        Assert.Empty(cell.Leavers(Corner, 3, 140));
+
+        cell.DropShadowsOf(1);
+        var afterReplacement = Corner.Reassign(1, 3);
+
+        Assert.Empty(cell.Leavers(afterReplacement, 3, 141));
+        Assert.Empty(cell.KeptBack(afterReplacement, 3, 141));
+        Assert.Equal([(29, InServerOne)], cell.Members);
+    }
+
+    [Fact]
+    public void AKeptPlayerLeavesForTheServerTheSilentServersCellsGoTo()
+    {
+        // Server 1 is replaced and its cells go to server 2, which is heard: the kept player is handed to 2.
+        var cell = OnePlayerInServerOnesCells();
+        cell.SetShadows(1, [], 100);
+        cell.SetShadows(2, [], 140);
+        Assert.Empty(cell.Leavers(Corner, 3, 140));
+
+        cell.DropShadowsOf(1);
+        var afterReplacement = Corner.Reassign(1, 2);
+
+        Assert.Equal([(29, 2)], cell.Leavers(afterReplacement, 3, 141));
+    }
 }
