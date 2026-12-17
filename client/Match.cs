@@ -25,6 +25,8 @@ public partial class Match : Node3D
     private PackedScene playerScene = null!;
     private Camera3D camera = null!;
     private Label status = null!;
+    private Label cellServerLine = null!;
+    private BorderView border = null!;
     private Label controlsLine = null!;
     private Connection? connection;
     private IPAddress address = IPAddress.Loopback;
@@ -77,6 +79,8 @@ public partial class Match : Node3D
         camera = GetNode<Camera3D>("Camera");
         status = GetNode<Label>("Hud/Status");
         AddChild(BuildGrid());
+        border = new BorderView { Name = "Border" };
+        AddChild(border);
         controlsLine = new Label
         {
             Text = "A click or F1 in the other window gives the controls here",
@@ -84,7 +88,18 @@ public partial class Match : Node3D
             Position = new Vector2(16, 44),
         };
         handoffLine = new Label { Visible = false, Position = new Vector2(16, 72), Modulate = Colors.Orange };
+        cellServerLine = new Label
+        {
+            Visible = false,
+            AnchorLeft = 1,
+            AnchorRight = 1,
+            OffsetLeft = -316,
+            OffsetRight = -16,
+            OffsetTop = 12,
+            HorizontalAlignment = HorizontalAlignment.Right,
+        };
         var hud = GetNode("Hud");
+        hud.AddChild(cellServerLine);
         hud.AddChild(controlsLine);
         hud.AddChild(handoffLine);
         childLine = new Label
@@ -439,11 +454,23 @@ public partial class Match : Node3D
                 }
 
                 break;
+            case TestInfo info:
+                ShowTestInfo(info);
+                break;
             case PlayerLeft left when roster is not null:
                 roster.Leave(left.PlayerId);
                 RemoveOther(left.PlayerId);
                 break;
         }
+    }
+
+    /// <summary>A preset that asks for it shows which cell server owns this player and where the border is.</summary>
+    private void ShowTestInfo(TestInfo info)
+    {
+        cellServerLine.Text = $"cell server {info.CellServer}";
+        cellServerLine.Visible = true;
+        border.Replace(info.Borders, GridHalfMetres);
+        GD.Print($"match: cell server {info.CellServer}, {info.Borders.Length} border segments");
     }
 
     private void RemoveOther(int playerId)
