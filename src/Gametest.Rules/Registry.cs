@@ -32,14 +32,14 @@ public sealed class Registry(Partition start, CellManagerSettings settings)
         return new PartitionChanged(Map, moves);
     }
 
-    /// <summary>The verdict on a report under <paramref name="fence"/>, with no loads.</summary>
-    public Verdict Report(int server, long fence, DateTimeOffset now) => Report(server, fence, [], now);
+    /// <summary>The verdict on a report under <paramref name="fence"/>, with no players and no loads.</summary>
+    public Verdict Report(int server, long fence, DateTimeOffset now) => Report(server, fence, 0, [], now);
 
     /// <summary>
     /// The verdict on a report under <paramref name="fence"/>; only an accepted report keeps the server alive, and only
-    /// its loads are kept, in place of the server's earlier ones.
+    /// its count of players and its loads per leaf are kept, in place of the server's earlier ones.
     /// </summary>
-    public Verdict Report(int server, long fence, IReadOnlyList<CellLoad> loads, DateTimeOffset now)
+    public Verdict Report(int server, long fence, int players, IReadOnlyList<CellLoad> loads, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(loads);
         if (!entries.TryGetValue(server, out var entry))
@@ -50,9 +50,9 @@ public sealed class Registry(Partition start, CellManagerSettings settings)
         if (Fencing.AcceptsWrite(entry.Fence, fence))
         {
             entry.LastReport = now;
-            entry.Loads = loads
-                .GroupBy(l => new CellKey(l.Level, l.X, l.Z))
-                .ToDictionary(g => g.Key, g => g.Sum(l => l.Players));
+            entry.Load = new ServerLoad(
+                players,
+                loads.GroupBy(l => new CellKey(l.Level, l.X, l.Z)).ToDictionary(g => g.Key, g => g.Sum(l => l.Players)));
             return Verdict.Accepted;
         }
 
@@ -86,7 +86,7 @@ public sealed class Registry(Partition start, CellManagerSettings settings)
     }
 
     /// <summary>
-    /// Asks the cell manager for one change and applies it. A move or a drift gives both servers new numbers, the giver's
+    /// Asks the cell manager for one change and applies it. A move or a drift, of a leaf or of the default area, gives both servers new numbers, the giver's
     /// first; a split or a merge only raises the version. Null when nothing is to change.
     /// </summary>
     public PartitionChanged? Manage(DateTimeOffset now, Func<long> nextFence)
@@ -95,7 +95,7 @@ public sealed class Registry(Partition start, CellManagerSettings settings)
         var live = entries.Values.Where(e => IsLive(e, now)).ToList();
         var loads = live
             .Where(e => changedAt is not { } changed || e.LastReport > changed)
-            .ToDictionary(e => e.Fence.Server, e => (IReadOnlyDictionary<CellKey, int>)e.Loads);
+            .ToDictionary(e => e.Fence.Server, e => e.Load);
         var change = manager.Decide(Partition, start, loads, live.Select(e => e.Fence.Server).ToHashSet(), now);
         if (change is null)
         {
@@ -112,8 +112,10 @@ public sealed class Registry(Partition start, CellManagerSettings settings)
                 Partition = Partition.Merge(change.Key);
                 break;
             default:
-                var from = Partition.Leaves[change.Key];
-                Partition = Partition.Move(change.Key, change.To);
+                var from = change.Kind == CellChangeKind.DefaultDrift ? Partition.DefaultOwner : Partition.Leaves[change.Key];
+                Partition = change.Kind == CellChangeKind.DefaultDrift
+                    ? new Partition(Partition.Leaves, change.To)
+                    : Partition.Move(change.Key, change.To);
                 foreach (var server in new[] { from, change.To })
                 {
                     if (entries.TryGetValue(server, out var entry))
@@ -144,7 +146,7 @@ public sealed class Registry(Partition start, CellManagerSettings settings)
 
         public DateTimeOffset LastReport { get; set; } = lastReport;
 
-        /// <summary>The players per leaf of the latest accepted report; none before the first.</summary>
-        public Dictionary<CellKey, int> Loads { get; set; } = [];
+        /// <summary>The players of the latest accepted report, in all and per leaf; none before the first.</summary>
+        public ServerLoad Load { get; set; } = new(0, new Dictionary<CellKey, int>());
     }
 }

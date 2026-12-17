@@ -18,7 +18,10 @@ public sealed record CellManagerSettings
     /// <summary>The least time between two moves or drifts in the whole world.</summary>
     public TimeSpan Pace { get; init; } = TimeSpan.FromSeconds(5);
 
-    /// <summary>Throws when a figure is negative, or a floor is not under its ceiling.</summary>
+    /// <summary>How long four quiet siblings must have stayed quiet, in every call, before they merge.</summary>
+    public TimeSpan QuietBeforeMerge { get; init; } = TimeSpan.FromSeconds(10);
+
+    /// <summary>Throws when a figure is negative, a floor is not under its ceiling, or the server floor is over half the server ceiling.</summary>
     public void Check()
     {
         if (SplitAbove < 0 || MergeAtMost < 0 || ServerCeiling < 0 || ServerFloor < 0 || Pace < TimeSpan.Zero)
@@ -31,9 +34,11 @@ public sealed record CellManagerSettings
             throw new InvalidDataException($"The cell manager's mergeAtMost ({MergeAtMost}) is not under its splitAbove ({SplitAbove}).");
         }
 
-        if (ServerFloor >= ServerCeiling)
+        // A drift can lift a server at the floor by up to the floor again; at the ceiling or under, no move sends it back.
+        if (2 * ServerFloor > ServerCeiling || ServerFloor >= ServerCeiling)
         {
-            throw new InvalidDataException($"The cell manager's serverFloor ({ServerFloor}) is not under its serverCeiling ({ServerCeiling}).");
+            throw new InvalidDataException(
+                $"The cell manager's serverFloor ({ServerFloor}) is not at most half its serverCeiling ({ServerCeiling}), and under it.");
         }
     }
 }

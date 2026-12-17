@@ -99,6 +99,8 @@ public class PresetTests
     [InlineData("""{ "paceSeconds": -1 }""")]
     [InlineData("""{ "serverCeiling": 20, "serverFloor": 20 }""")]
     [InlineData("""{ "splitAbove": 4, "mergeAtMost": 4 }""")]
+    [InlineData("""{ "serverFloor": 11 }""")]
+    [InlineData("""{ "serverCeiling": 20, "serverFloor": 15 }""")]
     public void ABadCellManagerBlockIsRefused(string block) =>
         Assert.Throws<InvalidDataException>(() => Preset.Parse(
             $$"""{ "name": "x", "places": [ { "xCm": 0, "zCm": 0, "headingCentiDegrees": 0 } ], "cellManager": {{block}} }"""));

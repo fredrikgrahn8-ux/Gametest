@@ -12,9 +12,9 @@ public class CellManagerTests
     /// The world as the cell manager sees it: the partition now, and each call a second apart. Every live server reports
     /// each of its leaves, empty ones as 0, and each player counts for the owner of the leaf it stands in.
     /// </summary>
-    private sealed class Scene(Partition now)
+    private sealed class Scene(Partition now, CellManagerSettings? settings = null)
     {
-        private readonly CellManager manager = new(new CellManagerSettings());
+        private readonly CellManager manager = new(settings ?? new CellManagerSettings());
 
         public Partition Now { get; private set; } = now;
 
@@ -33,6 +33,7 @@ public class CellManagerTests
                 {
                     CellChangeKind.Split => Now.Split(change.Key),
                     CellChangeKind.Merge => Now.Merge(change.Key),
+                    CellChangeKind.DefaultDrift => new Partition(Now.Leaves, change.To),
                     _ => Now.Move(change.Key, change.To),
                 };
             }
@@ -54,22 +55,27 @@ public class CellManagerTests
         public IEnumerable<CellChange> Of(params CellChangeKind[] kinds) => Changes.Select(c => c.Change).Where(c => kinds.Contains(c.Kind));
     }
 
-    private static Dictionary<int, IReadOnlyDictionary<CellKey, int>> LoadsOf(
+    /// <summary>Each server's report: all its players, the default area's included, and its players per leaf.</summary>
+    private static Dictionary<int, ServerLoad> LoadsOf(
         Partition partition, IReadOnlyList<(int X, int Z)> players, IReadOnlySet<int> servers)
     {
-        var loads = servers.ToDictionary(s => s, s => partition.Leaves.Where(l => l.Value == s).ToDictionary(l => l.Key, _ => 0));
+        var leaves = servers.ToDictionary(s => s, s => partition.Leaves.Where(l => l.Value == s).ToDictionary(l => l.Key, _ => 0));
         foreach (var (x, z) in players)
         {
             var leaf = Enumerable.Range(0, CellKey.DeepestLevel + 1).Reverse()
                 .Select(level => CellKey.Of(level, x, z))
-                .First(partition.Leaves.ContainsKey);
-            if (loads.TryGetValue(partition.Leaves[leaf], out var own))
+                .Where(partition.Leaves.ContainsKey)
+                .Cast<CellKey?>()
+                .FirstOrDefault();
+            if (leaf is { } key && leaves.TryGetValue(partition.Leaves[key], out var own))
             {
-                own[leaf]++;
+                own[key]++;
             }
         }
 
-        return loads.ToDictionary(p => p.Key, p => (IReadOnlyDictionary<CellKey, int>)p.Value);
+        return leaves.ToDictionary(
+            p => p.Key,
+            p => new ServerLoad(players.Count(q => partition.OwnerOf(q.X, q.Z) == p.Key), p.Value));
     }
 
     private static List<(CellKey Key, int Owner)> Sorted(Partition partition) =>
@@ -77,7 +83,7 @@ public class CellManagerTests
 
     private static void AssertPaced(IEnumerable<(DateTimeOffset At, CellChange Change)> changes)
     {
-        var times = changes.Where(c => c.Change.Kind is CellChangeKind.Move or CellChangeKind.Drift).Select(c => c.At).ToList();
+        var times = changes.Where(c => c.Change.Kind is CellChangeKind.Move or CellChangeKind.Drift or CellChangeKind.DefaultDrift).Select(c => c.At).ToList();
         for (var i = 1; i < times.Count; i++)
         {
             Assert.True(times[i] - times[i - 1] >= TimeSpan.FromSeconds(5), $"Moves or drifts at {times[i - 1]:T} and {times[i]:T}.");
@@ -187,7 +193,7 @@ public class CellManagerTests
         {
             Assert.DoesNotContain(history, back =>
                 back.Key == move.Key && back.From == move.To && back.To == move.From
-                && back.Call > move.Call && back.Call <= move.Call + 10);
+                && back.Call > move.Call);
         }
 
         AssertPaced(scene.Changes);
@@ -202,15 +208,30 @@ public class CellManagerTests
         List<(int X, int Z)> four = [(-500, 100), (-600, 100), (-700, 100), (-800, 100)];
         List<(int X, int Z)> five = [.. four, (-900, 100)];
 
+        // Quiet in every call for 10 s, then they merge.
+        for (var s = 0; s < 10; s++)
+        {
+            Assert.Null(manager.Decide(split, Start, LoadsOf(split, four, Both), Both, T0 + TimeSpan.FromSeconds(s)));
+        }
+
         Assert.Equal(
             new CellChange(CellChangeKind.Merge, new CellKey(0, -1, 0), 1),
-            manager.Decide(split, Start, LoadsOf(split, four, Both), Both, T0));
-        Assert.Null(manager.Decide(split, Start, LoadsOf(split, five, Both), Both, T0));
+            manager.Decide(split, Start, LoadsOf(split, four, Both), Both, T0 + TimeSpan.FromSeconds(10)));
+
+        // Five players are not quiet, and the 10 s start again after them.
+        Assert.Null(manager.Decide(split, Start, LoadsOf(split, five, Both), Both, T0 + TimeSpan.FromSeconds(11)));
+        Assert.Null(manager.Decide(split, Start, LoadsOf(split, four, Both), Both, T0 + TimeSpan.FromSeconds(12)));
+        Assert.Null(manager.Decide(split, Start, LoadsOf(split, four, Both), Both, T0 + TimeSpan.FromSeconds(21)));
+        Assert.NotNull(manager.Decide(split, Start, LoadsOf(split, four, Both), Both, T0 + TimeSpan.FromSeconds(22)));
 
         // A child with no load entry is unknown, and the four do not merge.
         var unknown = LoadsOf(split, [], Both);
-        unknown[1] = unknown[1].Where(l => l.Key != children[3]).ToDictionary(l => l.Key, l => l.Value);
-        Assert.Null(manager.Decide(split, Start, unknown, Both, T0));
+        unknown[1] = unknown[1] with { Leaves = unknown[1].Leaves.Where(l => l.Key != children[3]).ToDictionary(l => l.Key, l => l.Value) };
+        var fresh = new CellManager(new CellManagerSettings());
+        for (var s = 0; s <= 30; s++)
+        {
+            Assert.Null(fresh.Decide(split, Start, unknown, Both, T0 + TimeSpan.FromSeconds(s)));
+        }
     }
 
     [Fact]
@@ -221,7 +242,7 @@ public class CellManagerTests
         Assert.Equal(2, scene.Of(CellChangeKind.Move).Count());
         var gone = scene.Changes.Count;
 
-        scene.Run(60, [(-500, 100), (500, 100)]);
+        scene.Run(120, [(-500, 100), (500, 100)]);
 
         var after = scene.Changes.Skip(gone).ToList();
         Assert.Equal(
@@ -281,5 +302,122 @@ public class CellManagerTests
         var change = manager.Decide(row, row, LoadsOf(row, players, Both), Both, T0);
 
         Assert.Equal(new CellChange(CellChangeKind.Move, new CellKey(3, 0, 0), 2), change);
+    }
+
+    /// <summary>All 24 cross x = 0 together every call, so the leaves on each side empty and fill again every second.</summary>
+    [Fact]
+    public void ALeafThatEmptiesAndRefillsEverySecondDoesNotFlap()
+    {
+        var scene = new Scene(Start);
+        var history = new List<(int Call, CellKey Key, int From, int To)>();
+
+        for (var call = 0; call < 120; call++)
+        {
+            var side = call % 2 == 0 ? -1 : 1;
+            var players = Enumerable.Range(0, 24).Select(i => (side * (500 + (100 * (i / 4))), 100 + (25_000 * (i % 4)))).ToList();
+            var before = scene.Now;
+            var change = scene.Step(players);
+            if (change is { Kind: CellChangeKind.Move })
+            {
+                history.Add((call, change.Key, before.Leaves[change.Key], change.To));
+            }
+        }
+
+        // Each side splits once down to 250 m, from 2 km to 1 km to 500 m and two of 500 m to 250 m, and nothing merges.
+        Assert.Equal(8, scene.Of(CellChangeKind.Split).Count());
+        Assert.Empty(scene.Of(CellChangeKind.Merge));
+        Assert.NotEmpty(history);
+        Assert.DoesNotContain(history, back => history.Any(move =>
+            back.Key == move.Key && back.From == move.To && back.To == move.From && back.Call > move.Call));
+        AssertPaced(scene.Changes);
+    }
+
+    [Fact]
+    public void PlayersInTheDefaultAreaCountTowardTheServer()
+    {
+        // 14 players in two 250 m leaves at the border; server 1 is over the ceiling only with its 10 players far west.
+        List<(int X, int Z)> atTheBorder =
+        [
+            .. Enumerable.Range(0, 7).Select(i => (-1_000 - (i * 100), 100)),
+            .. Enumerable.Range(0, 7).Select(i => (-1_000 - (i * 100), 25_100)),
+        ];
+        List<(int X, int Z)> farWest = [.. atTheBorder, .. Enumerable.Range(0, 10).Select(i => (-1_500_000 - (i * 100), 0))];
+        var without = new Scene(Start);
+        var with = new Scene(Start);
+
+        without.Run(20, atTheBorder);
+        with.Run(20, farWest);
+
+        Assert.Empty(without.Of(CellChangeKind.Move));
+        Assert.Equal([new CellChange(CellChangeKind.Move, new CellKey(3, -1, 0), 2)], with.Of(CellChangeKind.Move));
+    }
+
+    /// <summary>
+    /// Server 2 has its own players east of its home leaf (0, 0, 0), which server 1 holds with 10 players. Splits are
+    /// kept out of the way.
+    /// </summary>
+    private static (Partition Now, List<(int X, int Z)> Players) HomeLeafHeldByOne(int serverTwoPlayers) =>
+        (Start.Move(new CellKey(0, 0, 0), 1),
+        [
+            .. Enumerable.Range(0, 10).Select(i => (100_000 + (i * 100), 100)),
+            .. Enumerable.Range(0, serverTwoPlayers).Select(i => (300_000 + (i * 100), 100)),
+        ]);
+
+    [Fact]
+    public void ADriftNeverLiftsTheReceiverOverTheCeiling()
+    {
+        // Figures a preset may no longer have (2 x 15 > 20), made here directly: 12 + 10 would be over the ceiling.
+        var (now, players) = HomeLeafHeldByOne(12);
+        var scene = new Scene(now, new CellManagerSettings { SplitAbove = 30, ServerFloor = 15 });
+
+        scene.Run(60, players);
+
+        Assert.Empty(scene.Changes);
+        Assert.Equal(1, scene.Now.OwnerOf(100_000, 100));
+    }
+
+    [Fact]
+    public void ADriftDoesNotCallForAMoveBack()
+    {
+        var (now, players) = HomeLeafHeldByOne(10);
+        var scene = new Scene(now, new CellManagerSettings { SplitAbove = 30 });
+
+        scene.Run(60, players);
+
+        Assert.Equal([new CellChange(CellChangeKind.Drift, new CellKey(0, 0, 0), 2)], scene.Changes.Select(c => c.Change));
+        Assert.Equal(Sorted(Start), Sorted(scene.Now));
+    }
+
+    [Fact]
+    public void ARestartedDefaultOwnerGetsTheDefaultAreaBack()
+    {
+        // Server 1, the start's default owner, was replaced: its leaves and the default area are server 2's.
+        var scene = new Scene(Start.Reassign(1, 2));
+        List<(int X, int Z)> players = [(500, 100), (-1_500_000, 0)];
+
+        scene.Run(300, players);
+
+        Assert.Equal(50, scene.Of(CellChangeKind.Drift).Count());
+        Assert.Equal(new CellChange(CellChangeKind.DefaultDrift, default, 1), scene.Changes[^1].Change);
+        AssertPaced(scene.Changes);
+        Assert.Equal(Sorted(Start), Sorted(scene.Now));
+        Assert.Equal(1, scene.Now.DefaultOwner);
+    }
+
+    [Fact]
+    public void ADriftThatWouldCutOffTheReceiverIsSkipped()
+    {
+        // Server 2's start area is all server 1's but one leaf far from the border: the nearest leaves would be islands
+        // of server 2, so the first drift is the one that touches what server 2 still has.
+        var now = Start.Reassign(2, 1).Move(new CellKey(0, 4, 4), 2);
+        var manager = new CellManager(new CellManagerSettings());
+
+        var change = manager.Decide(now, Start, LoadsOf(now, [], Both), Both, T0);
+
+        Assert.NotNull(change);
+        Assert.Equal(CellChangeKind.Drift, change.Kind);
+        Assert.Equal(2, change.To);
+        var after = now.Move(change.Key, 2);
+        Assert.True(after.IsContiguous(2));
     }
 }
