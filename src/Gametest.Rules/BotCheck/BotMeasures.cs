@@ -30,6 +30,12 @@ public sealed class BotMeasures
     private readonly List<TimeSpan> openFalls = [];
     private bool finished;
 
+    /// <summary>
+    /// Whether any bot was told its cell server. Cell servers say so only when the preset shows the border; without
+    /// it, measurements 4 and 7 have nothing to go by.
+    /// </summary>
+    public bool KnowsServers => servers.Count > 0;
+
     /// <summary>Player <paramref name="player"/> sent <paramref name="state"/> at <paramref name="at"/>.</summary>
     public void Sent(int player, State state, DateTimeOffset at)
     {

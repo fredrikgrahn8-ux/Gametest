@@ -209,4 +209,15 @@ public class BotMeasuresTests
             ],
             new BotMeasures().Lines());
     }
+
+    [Fact]
+    public void ServersAreKnownOnlyOnceABotIsToldItsServer()
+    {
+        var measures = new BotMeasures();
+        Receive(measures, 1, 0, 100);
+        Assert.False(measures.KnowsServers);
+
+        measures.OnServer(1, 2);
+        Assert.True(measures.KnowsServers);
+    }
 }
