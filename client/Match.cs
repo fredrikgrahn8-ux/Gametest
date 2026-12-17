@@ -1,0 +1,504 @@
+using System.Net;
+using System.Net.Sockets;
+using Gametest.Client.Net;
+using Gametest.Rules;
+using Gametest.Rules.Protocol;
+using Godot;
+
+namespace Gametest.Client;
+
+/// <summary>
+/// The test match: a plane with a 1 m grid, the own player moved by the keys and the mouse, the others drawn
+/// 150 ms behind through the interpolator. With the smoke flag it runs headless, never moves, and quits.
+/// </summary>
+public partial class Match : Node3D
+{
+    private const float Speed = 5f;
+    private const double SendInterval = 1.0 / 15.0;
+    private const double MouseDegreesPerPixel = 0.2;
+    private const int GridHalfMetres = 50;
+    private const ulong SmokeWelcomeLimitMs = 15_000;
+    private const ulong SmokeSendingMs = 10_000;
+
+    private readonly Dictionary<int, (Player Node, Interpolator Interpolator)> others = [];
+
+    private PackedScene playerScene = null!;
+    private Camera3D camera = null!;
+    private Label status = null!;
+    private Label controlsLine = null!;
+    private Connection? connection;
+    private IPAddress address = IPAddress.Loopback;
+    private bool smoke;
+    private int? slot;
+    private ControlHandoff? handoff;
+    private bool hasControls;
+    private Label handoffLine = null!;
+    private Label childLine = null!;
+    private int? childPid;
+    private string childLog = "";
+    private ulong childStartedAtMs;
+    private string? childShown;
+    private int? highestAtWelcome;
+    private bool childJoined;
+
+    private Welcome? welcome;
+    private Player? own;
+    private float x;
+    private float z;
+    private double headingDegrees;
+    private uint turn;
+    private Roster? roster;
+    private double sinceSend;
+    private ulong startedAtMs;
+    private ulong welcomedAtMs;
+    private bool finished;
+
+    /// <summary>Sets where to connect and whether this is the smoke run; called before the node enters the tree.</summary>
+    public void Setup(IPAddress gatewayAddress, bool smokeRun, int? testMatchSlot = null)
+    {
+        address = gatewayAddress;
+        smoke = smokeRun;
+        slot = smokeRun ? null : testMatchSlot;
+    }
+
+    /// <summary>
+    /// Has the first window of a test match watch the second process <paramref name="pid"/> on its HUD until the
+    /// other player appears; called before the node enters the tree.
+    /// </summary>
+    public void WatchSecondWindow(int pid, string logFile)
+    {
+        childPid = pid;
+        childLog = logFile;
+    }
+
+    public override void _Ready()
+    {
+        playerScene = GD.Load<PackedScene>("res://Player.tscn");
+        camera = GetNode<Camera3D>("Camera");
+        status = GetNode<Label>("Hud/Status");
+        AddChild(BuildGrid());
+        controlsLine = new Label
+        {
+            Text = "A click or F1 in the other window gives the controls here",
+            Visible = false,
+            Position = new Vector2(16, 44),
+        };
+        handoffLine = new Label { Visible = false, Position = new Vector2(16, 72), Modulate = Colors.Orange };
+        var hud = GetNode("Hud");
+        hud.AddChild(controlsLine);
+        hud.AddChild(handoffLine);
+        childLine = new Label
+        {
+            Visible = false,
+            AnchorRight = 1,
+            OffsetLeft = 16,
+            OffsetRight = -16,
+            OffsetTop = 100,
+            AutowrapMode = TextServer.AutowrapMode.Arbitrary,
+        };
+        hud.AddChild(childLine);
+        childStartedAtMs = Time.GetTicksMsec();
+        WatchChild();
+
+        connection = new Connection(address);
+        connection.Connected += OnConnected;
+        connection.Refused += OnRefused;
+        connection.Lost += OnLost;
+        connection.Received += OnReceived;
+        connection.Connect();
+        startedAtMs = Time.GetTicksMsec();
+        status.Text = $"Connecting to {address}…";
+
+        if (smoke)
+        {
+            return;
+        }
+
+        if (slot is { } s)
+        {
+            TestMatch.PlaceWindow(s);
+            try
+            {
+                handoff = new ControlHandoff(s);
+            }
+            catch (SocketException)
+            {
+                handoffLine.Text = $"F1 hand-over unavailable: port {ControlHandoff.PortFor(s)} is in use (is another test match running?)";
+                handoffLine.Visible = true;
+            }
+        }
+
+        // In a test match the controls follow focus and nothing else; a single window always has them.
+        SetControls(slot is null || DisplayServer.WindowIsFocused());
+    }
+
+    public override void _ExitTree()
+    {
+        connection?.Dispose();
+        connection = null;
+        handoff?.Dispose();
+        handoff = null;
+    }
+
+    public override void _Notification(int what)
+    {
+        if (smoke || slot is null)
+        {
+            return;
+        }
+
+        if (what == NotificationWMWindowFocusIn)
+        {
+            SetControls(true);
+        }
+        else if (what == NotificationWMWindowFocusOut)
+        {
+            SetControls(false);
+        }
+    }
+
+    private void SetControls(bool value)
+    {
+        hasControls = value;
+        controlsLine.Visible = !value;
+        Input.MouseMode = value ? Input.MouseModeEnum.Captured : Input.MouseModeEnum.Visible;
+    }
+
+    public override void _Process(double delta)
+    {
+        connection?.Poll();
+        if (handoff?.PollTake() == true)
+        {
+            DisplayServer.WindowMoveToForeground();
+        }
+
+        WatchChild();
+        if (finished)
+        {
+            return;
+        }
+
+        var now = Time.GetTicksMsec();
+        if (smoke)
+        {
+            SmokeClock(now);
+        }
+
+        if (welcome is null || own is null)
+        {
+            return;
+        }
+
+        if (!smoke && hasControls)
+        {
+            Move((float)delta);
+        }
+
+        own.Place(x, z, headingDegrees);
+        PlaceCamera();
+
+        sinceSend += delta;
+        if (sinceSend >= SendInterval)
+        {
+            sinceSend = Math.Min(sinceSend - SendInterval, SendInterval);
+            connection?.Send(new PlayerState(turn++, OwnState()));
+        }
+
+        foreach (var (node, interpolator) in others.Values)
+        {
+            if (interpolator.Sample((long)now) is { } state)
+            {
+                node.Place(state);
+            }
+        }
+    }
+
+    public override void _UnhandledInput(InputEvent @event)
+    {
+        if (smoke)
+        {
+            return;
+        }
+
+        if (!hasControls)
+        {
+            // A window without the controls ignores input; a click gives it the focus, and the focus the controls.
+            return;
+        }
+
+        switch (@event)
+        {
+            case InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.F1 } when handoff is not null:
+                Input.MouseMode = Input.MouseModeEnum.Visible;
+                TestMatch.AllowOtherToTakeFront();
+                handoff.SendTake();
+                break;
+            case InputEventMouseMotion motion when Input.MouseMode == Input.MouseModeEnum.Captured:
+                headingDegrees = Wrap(headingDegrees + (motion.Relative.X * MouseDegreesPerPixel));
+                break;
+            case InputEventKey { Pressed: true, PhysicalKeycode: Key.Escape }:
+                Input.MouseMode = Input.MouseModeEnum.Visible;
+                break;
+            case InputEventMouseButton { Pressed: true }:
+                Input.MouseMode = Input.MouseModeEnum.Captured;
+                break;
+        }
+    }
+
+    private static double Wrap(double degrees)
+    {
+        var d = degrees % 360.0;
+        if (d > 180.0)
+        {
+            d -= 360.0;
+        }
+        else if (d <= -180.0)
+        {
+            d += 360.0;
+        }
+
+        return d;
+    }
+
+    private static MeshInstance3D BuildGrid()
+    {
+        var mesh = new ImmediateMesh();
+        var material = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.25f, 0.3f, 0.25f),
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+        };
+        mesh.SurfaceBegin(Mesh.PrimitiveType.Lines, material);
+        for (var i = -GridHalfMetres; i <= GridHalfMetres; i++)
+        {
+            mesh.SurfaceAddVertex(new Vector3(i, 0.01f, -GridHalfMetres));
+            mesh.SurfaceAddVertex(new Vector3(i, 0.01f, GridHalfMetres));
+            mesh.SurfaceAddVertex(new Vector3(-GridHalfMetres, 0.01f, i));
+            mesh.SurfaceAddVertex(new Vector3(GridHalfMetres, 0.01f, i));
+        }
+
+        mesh.SurfaceEnd();
+        return new MeshInstance3D { Name = "Grid", Mesh = mesh };
+    }
+
+    private void Move(float delta)
+    {
+        if (Input.MouseMode != Input.MouseModeEnum.Captured)
+        {
+            return;
+        }
+
+        var forward = 0f;
+        var right = 0f;
+        forward += Input.IsPhysicalKeyPressed(Key.W) ? 1f : 0f;
+        forward -= Input.IsPhysicalKeyPressed(Key.S) ? 1f : 0f;
+        right += Input.IsPhysicalKeyPressed(Key.D) ? 1f : 0f;
+        right -= Input.IsPhysicalKeyPressed(Key.A) ? 1f : 0f;
+        var input = new Vector2(right, forward);
+        if (input == Vector2.Zero)
+        {
+            return;
+        }
+
+        input = input.Normalized() * Speed * delta;
+        // Heading h faces (sin h, -cos h) on the ground; its right is (cos h, sin h).
+        var h = Mathf.DegToRad(headingDegrees);
+        var (sin, cos) = ((float)Math.Sin(h), (float)Math.Cos(h));
+        x += (input.Y * sin) + (input.X * cos);
+        z += (input.Y * -cos) + (input.X * sin);
+    }
+
+    private void PlaceCamera()
+    {
+        var h = Mathf.DegToRad(headingDegrees);
+        var facing = new Vector3((float)Math.Sin(h), 0, (float)-Math.Cos(h));
+        var at = new Vector3(x, 0, z);
+        camera.Position = at - (facing * 4f) + (Vector3.Up * 2f);
+        camera.LookAt(at + (Vector3.Up * 1.2f) + (facing * 2f), Vector3.Up);
+    }
+
+    private State OwnState() => new(
+        (int)Math.Round(x * 100f),
+        (int)Math.Round(z * 100f),
+        Heading.Normalise((int)Math.Round(headingDegrees * 100.0)));
+
+    /// <summary>
+    /// The HUD line about the second window. It counts as joined only when a player newer than any present at this
+    /// window's Welcome appears; the process is watched until it ends, so a later exit is still shown.
+    /// </summary>
+    private void WatchChild()
+    {
+        if (childPid is not { } pid)
+        {
+            return;
+        }
+
+        var running = OS.IsProcessRunning(pid);
+        var exitCode = running ? -1 : OS.GetProcessExitCode(pid);
+        var elapsedMs = (long)(Time.GetTicksMsec() - childStartedAtMs);
+        if (!childJoined && SecondWindow.HasJoined(highestAtWelcome, others.Keys))
+        {
+            childJoined = true;
+            GD.Print($"test match: the second window (process {pid}) has joined");
+        }
+
+        var line = SecondWindow.Watch(pid, childLog, childJoined, running, exitCode, elapsedMs);
+        if (!running)
+        {
+            childPid = null;
+        }
+
+        childLine.Visible = line is not null;
+        if (line is null)
+        {
+            return;
+        }
+
+        if (line.Text == childShown)
+        {
+            return;
+        }
+
+        childShown = line.Text;
+        childLine.Text = line.Text;
+        childLine.Modulate = line.IsProblem ? Colors.Red : Colors.White;
+        GD.Print($"test match: {line.Text}");
+    }
+
+    private void OnConnected()
+    {
+        status.Text = $"Connected to {address}; waiting for the cell…";
+        if (smoke)
+        {
+            GD.Print("smoke: connected");
+        }
+    }
+
+    private void OnRefused(string reason)
+    {
+        if (smoke)
+        {
+            GD.Print($"smoke: refused: {reason}");
+            Finish(1);
+            return;
+        }
+
+        Input.MouseMode = Input.MouseModeEnum.Visible;
+        finished = true;
+        StartMenu.Return(this, reason);
+    }
+
+    private void OnLost(string reason)
+    {
+        if (smoke)
+        {
+            if (welcome is not null)
+            {
+                GD.Print($"smoke: connection lost: {reason}");
+                Finish(1);
+                return;
+            }
+
+            // Not there yet (the cluster may still be starting): try again until the limit.
+            connection?.Connect();
+            return;
+        }
+
+        status.Text = $"Connection lost: {reason}";
+        status.Modulate = Colors.Red;
+        Input.MouseMode = Input.MouseModeEnum.Visible;
+    }
+
+    private void OnReceived(IMessage message)
+    {
+        switch (message)
+        {
+            case Welcome w when welcome is null:
+                OnWelcome(w);
+                break;
+            case WorldState world when roster is not null:
+                var now = (long)Time.GetTicksMsec();
+                var change = roster.Apply(world);
+                foreach (var id in change.Remove)
+                {
+                    RemoveOther(id);
+                }
+
+                foreach (var other in change.Show)
+                {
+                    if (!others.TryGetValue(other.PlayerId, out var entry))
+                    {
+                        var node = playerScene.Instantiate<Player>();
+                        AddChild(node);
+                        node.ShowId(other.PlayerId);
+                        entry = (node, new Interpolator());
+                        others[other.PlayerId] = entry;
+                    }
+
+                    entry.Interpolator.Add(now, other.State);
+                }
+
+                break;
+            case PlayerLeft left when roster is not null:
+                roster.Leave(left.PlayerId);
+                RemoveOther(left.PlayerId);
+                break;
+        }
+    }
+
+    private void RemoveOther(int playerId)
+    {
+        if (others.Remove(playerId, out var gone))
+        {
+            gone.Node.QueueFree();
+        }
+    }
+
+    private void OnWelcome(Welcome w)
+    {
+        welcome = w;
+        roster = new Roster(w.PlayerId);
+        highestAtWelcome = SecondWindow.HighestAtWelcome(w.PlayerId, others.Keys);
+        welcomedAtMs = Time.GetTicksMsec();
+        turn = w.Turn;
+        x = w.Place.XCm / 100f;
+        z = w.Place.ZCm / 100f;
+        headingDegrees = w.Place.HeadingCentiDegrees / 100.0;
+        own = playerScene.Instantiate<Player>();
+        AddChild(own);
+        own.ShowId(w.PlayerId);
+        own.Place(x, z, headingDegrees);
+        PlaceCamera();
+        status.Text = $"Player {w.PlayerId}";
+        if (smoke)
+        {
+            GD.Print($"smoke: welcome as player {w.PlayerId}");
+        }
+        else
+        {
+            DisplayServer.WindowSetTitle($"Gametest — player {w.PlayerId}");
+        }
+    }
+
+    private void SmokeClock(ulong now)
+    {
+        if (welcome is null && now - startedAtMs >= SmokeWelcomeLimitMs)
+        {
+            GD.Print("smoke: no welcome within 15 seconds");
+            Finish(1);
+        }
+        else if (welcome is not null && now - welcomedAtMs >= SmokeSendingMs)
+        {
+            GD.Print("smoke: done");
+            Finish(0);
+        }
+    }
+
+    private void Finish(int exitCode)
+    {
+        finished = true;
+        connection?.Dispose();
+        connection = null;
+        GetTree().Quit(exitCode);
+    }
+}

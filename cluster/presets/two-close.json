@@ -1,0 +1,1 @@
+{ "name": "two-close", "places": [ { "xCm": -250, "zCm": 0, "headingCentiDegrees": 9000 }, { "xCm": 250, "zCm": 0, "headingCentiDegrees": -9000 } ] }

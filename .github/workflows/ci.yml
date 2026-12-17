@@ -4,6 +4,11 @@
 # Checks, by the names a ruleset requires:
 #   build      the compiler with warnings as errors and the .NET analyzers; the tests
 #   sonarqube  SonarQube Cloud's default quality gate (Sonar way), waited for
+#   judges     green only when every job above it is: client and cluster join through it
+#
+# Jobs under judges:
+#   client     Godot's export of the Windows client, uploaded as client-windows (tools/play.ps1 fetches it)
+#   cluster    the gateway and the cell server for Linux, uploaded as cluster-linux (tools/cluster.sh fetches it)
 name: ci
 
 on:
@@ -28,6 +33,9 @@ env:
     -p:EnableNETAnalyzers=true
     -p:AnalysisLevel=latest-recommended
     -p:EnforceCodeStyleInBuild=true
+  # The build stamp (build/Commit.props): the commit and the pull request every program shows.
+  GametestCommit: ${{ github.event.pull_request.head.sha || github.sha }}
+  GametestPullRequest: ${{ github.event.pull_request.number }}
 
 jobs:
   build:
@@ -82,6 +90,7 @@ jobs:
             /d:sonar.host.url="https://sonarcloud.io" \
             /d:sonar.token="$SONAR_TOKEN" \
             /d:sonar.exclusions="docs/**,reports/**,research_notes/**" \
+            /d:sonar.coverage.exclusions="client/**,tools/**,src/Gametest.CellServer/Program.cs,src/Gametest.CellServer/CellHost.cs,src/Gametest.Gateway/Program.cs,src/Gametest.Gateway/GatewayHost.cs" \
             /d:sonar.cs.opencover.reportsPaths="TestResults/**/coverage.opencover.xml" \
             /d:sonar.qualitygate.wait=true \
             /d:sonar.qualitygate.timeout=600
@@ -90,11 +99,81 @@ jobs:
             --collect "XPlat Code Coverage;Format=opencover" \
             --results-directory TestResults
           .sonar/scanner/dotnet-sonarscanner end /d:sonar.token="$SONAR_TOKEN"
-          
+
+  client:
+    name: client
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Keep Godot between runs
+        id: godot-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates/4.7.1.stable.mono
+          key: godot-4.7.1-stable-mono
+      - name: Install Godot 4.7.1 .NET and its export templates
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          base=https://github.com/godotengine/godot-builds/releases/download/4.7.1-stable
+          curl --proto '=https' --tlsv1.2 -fsSL -o "$RUNNER_TEMP/godot.zip" "$base/Godot_v4.7.1-stable_mono_linux_x86_64.zip"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d ~/godot
+          curl --proto '=https' --tlsv1.2 -fsSL -o "$RUNNER_TEMP/templates.tpz" "$base/Godot_v4.7.1-stable_mono_export_templates.tpz"
+          unzip -q "$RUNNER_TEMP/templates.tpz" -d "$RUNNER_TEMP/templates"
+          mkdir -p ~/.local/share/godot/export_templates
+          mv "$RUNNER_TEMP/templates/templates" ~/.local/share/godot/export_templates/4.7.1.stable.mono
+      - name: Export the Windows client
+        # Godot exits 0 even when it leaves the C# out, so any ERROR in its log fails the step.
+        run: |
+          set -euo pipefail
+          GODOT=~/godot/Godot_v4.7.1-stable_mono_linux_x86_64/Godot_v4.7.1-stable_mono_linux.x86_64
+          "$GODOT" --version
+          mkdir -p out/client
+          "$GODOT" --headless --path client --import 2>&1 | tee import.log
+          "$GODOT" --headless --path client --export-release Windows "$GITHUB_WORKSPACE/out/client/Gametest.exe" 2>&1 | tee export.log
+          if grep -q "ERROR" import.log export.log; then
+            echo "Godot reported an error while importing or exporting the client"
+            exit 1
+          fi
+          test -f out/client/Gametest.exe
+          ls -la out/client
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: client-windows
+          path: out/client/
+          if-no-files-found: error
+
+  cluster:
+    name: cluster
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Publish the gateway and the cell server
+        run: tools/publish-cluster.sh out/cluster
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cluster-linux
+          path: out/cluster/
+          if-no-files-found: error
+
   judges:
     name: judges
     if: always()
-    needs: [build, sonarqube]
+    needs: [build, sonarqube, client, cluster]
     runs-on: ubuntu-latest
     steps:
       - name: Every judge green

@@ -1,0 +1,69 @@
+using System.Text.Json;
+using Gametest.Rules.Protocol;
+
+namespace Gametest.Rules;
+
+/// <summary>A named list of start places; read from disk by the cell server.</summary>
+public sealed record Preset(string Name, IReadOnlyList<State> Places)
+{
+    private const int ExtraPlayerStepCm = 100;
+
+    private static readonly JsonSerializerOptions Options = new() { PropertyNameCaseInsensitive = true };
+
+    public static Preset Parse(string json)
+    {
+        PresetFile? file;
+        try
+        {
+            file = JsonSerializer.Deserialize<PresetFile>(json, Options);
+        }
+        catch (JsonException e)
+        {
+            throw new InvalidDataException("The preset is not valid JSON.", e);
+        }
+
+        if (file?.Places is not { Count: > 0 } places)
+        {
+            throw new InvalidDataException("The preset has no places.");
+        }
+
+        return new Preset(
+            file.Name ?? string.Empty,
+            places.ConvertAll(p => new State(p.XCm, p.ZCm, Heading.Normalise(p.HeadingCentiDegrees))));
+    }
+
+    /// <summary>
+    /// Place <paramref name="joinIndex"/> while there are places; past the last, the last place moved
+    /// 100 cm further along its own back direction per extra player.
+    /// </summary>
+    public State PlaceFor(int joinIndex)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(joinIndex);
+        if (joinIndex < Places.Count)
+        {
+            return Places[joinIndex];
+        }
+
+        var last = Places[^1];
+        var extra = joinIndex - (Places.Count - 1);
+        var radians = last.HeadingCentiDegrees / 100.0 * Math.PI / 180.0;
+        // Heading h faces (sin h, -cos h); back is (-sin h, +cos h).
+        var x = last.XCm - (int)Math.Round(Math.Sin(radians) * ExtraPlayerStepCm * extra);
+        var z = last.ZCm + (int)Math.Round(Math.Cos(radians) * ExtraPlayerStepCm * extra);
+        return new State(x, z, last.HeadingCentiDegrees);
+    }
+
+    private sealed record PresetFile(string? Name, List<PlaceFile>? Places);
+
+    private sealed record PlaceFile(int XCm, int ZCm, int HeadingCentiDegrees);
+}
+
+public static class Heading
+{
+    /// <summary>Normalises hundredths of a degree into (-18000, 18000].</summary>
+    public static short Normalise(int centiDegrees)
+    {
+        var n = ((centiDegrees % 36000) + 36000) % 36000;
+        return (short)(n > 18000 ? n - 36000 : n);
+    }
+}

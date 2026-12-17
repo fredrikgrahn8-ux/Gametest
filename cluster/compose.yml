@@ -1,0 +1,32 @@
+# The cluster: NATS, the gateway and one cell server.
+# Run from the directory this file is in (the cluster-linux artifact).
+# Host network, because LAN broadcast does not reach a container on Docker's bridge.
+services:
+  nats:
+    image: nats:2
+    command: ["-a", "127.0.0.1", "-p", "4222"]
+    network_mode: host
+    restart: "no"
+
+  gateway:
+    image: mcr.microsoft.com/dotnet/runtime:10.0
+    network_mode: host
+    restart: "no"
+    depends_on:
+      - nats
+    volumes:
+      - ./gateway:/app:ro
+    command: ["dotnet", "/app/Gametest.Gateway.dll"]
+
+  cellserver:
+    image: mcr.microsoft.com/dotnet/runtime:10.0
+    network_mode: host
+    restart: "no"
+    depends_on:
+      - nats
+    environment:
+      PRESET: /app/presets/${PRESET:-two-close}.json
+    volumes:
+      - ./cellserver:/app:ro
+      - ./presets:/app/presets:ro
+    command: ["dotnet", "/app/Gametest.CellServer.dll"]

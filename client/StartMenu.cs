@@ -1,0 +1,237 @@
+using System.Net;
+using Gametest.Client.Net;
+using Gametest.Rules;
+using Gametest.Rules.Protocol;
+using Godot;
+
+namespace Gametest.Client;
+
+/// <summary>
+/// The start menu: the client's build, the cluster found by LAN discovery and its build, and the button to the
+/// test match. Also the entry point that reads the command line and goes straight to the match when told to.
+/// </summary>
+public partial class StartMenu : Control
+{
+    private const ulong AskIntervalMs = 1_000;
+    private const ulong DiscoveryLimitMs = 5_000;
+
+    private Discovery? discovery;
+    private string? askAddress;
+    private ulong askStartedAtMs;
+    private ulong lastAskAtMs;
+    private bool searching;
+    private IPAddress? found;
+    private string? refusal;
+
+    private Label cluster = null!;
+    private Label mismatch = null!;
+    private Label refused = null!;
+    private Control manual = null!;
+    private LineEdit addressField = null!;
+    private Button start = null!;
+
+    /// <summary>Goes back to the menu from <paramref name="from"/>, showing the gateway's reason for refusing.</summary>
+    public static void Return(Node from, string reason)
+    {
+        ArgumentNullException.ThrowIfNull(from);
+        var menu = GD.Load<PackedScene>("res://StartMenu.tscn").Instantiate<StartMenu>();
+        menu.refusal = reason;
+        Swap(from, menu);
+    }
+
+    public override void _Ready()
+    {
+        cluster = GetNode<Label>("%Cluster");
+        mismatch = GetNode<Label>("%Mismatch");
+        refused = GetNode<Label>("%Refused");
+        manual = GetNode<Control>("%Manual");
+        addressField = GetNode<LineEdit>("%Address");
+        start = GetNode<Button>("%Start");
+        GetNode<Label>("%Client").Text = $"Client  {ClientStamp.Display}";
+        GetNode<Button>("%Connect").Pressed += OnConnectPressed;
+        start.Pressed += OnStartPressed;
+        start.Disabled = true;
+        manual.Visible = false;
+        mismatch.Visible = false;
+
+        var options = ClientOptions.Parse(OS.GetCmdlineUserArgs());
+        var address = options.Address is { } text && IPAddress.TryParse(text, out var ip) ? ip : null;
+        if (refusal is not null)
+        {
+            refused.Text = refusal;
+            refused.Visible = true;
+        }
+        else
+        {
+            refused.Visible = false;
+            if (options.TestMatchSlot is { } told)
+            {
+                TellLog(told, options.Address, address);
+            }
+
+            if (options.Smoke)
+            {
+                if (address is null)
+                {
+                    GD.Print("smoke: no address given (--address=<ip>)");
+                    GetTree().Quit(1);
+                    return;
+                }
+
+                EnterMatch(address, smokeRun: true);
+                return;
+            }
+
+            if (options.TestMatchSlot is { } slot && address is not null)
+            {
+                EnterMatch(address, smokeRun: false, slot);
+                return;
+            }
+        }
+
+        discovery = new Discovery();
+        Search(options.Address);
+    }
+
+    public override void _ExitTree()
+    {
+        discovery?.Dispose();
+        discovery = null;
+    }
+
+    public override void _Process(double delta)
+    {
+        if (discovery is null)
+        {
+            return;
+        }
+
+        discovery.Poll();
+        var now = Time.GetTicksMsec();
+        if (found is null && discovery.Found is { } answer)
+        {
+            searching = false;
+            Show(answer.Reply, answer.Address);
+            return;
+        }
+
+        if (!searching)
+        {
+            return;
+        }
+
+        if (now - askStartedAtMs >= DiscoveryLimitMs)
+        {
+            searching = false;
+            cluster.Text = "No cluster found on the network. Address shown by cluster.sh:";
+            manual.Visible = true;
+        }
+        else if (now - lastAskAtMs >= AskIntervalMs)
+        {
+            Ask(now);
+        }
+    }
+
+    private static BuildStamp ClientStamp => BuildInfo.Read(typeof(StartMenu).Assembly);
+
+    /// <summary>A test-match window's first lines in its log: what it was started with and where it will go.</summary>
+    private static void TellLog(int slot, string? given, IPAddress? address)
+    {
+        GD.Print($"test match slot {slot}: engine arguments [{string.Join(", ", OS.GetCmdlineArgs())}]");
+        GD.Print($"test match slot {slot}: own arguments [{string.Join(", ", OS.GetCmdlineUserArgs())}]");
+        GD.Print(address is not null
+            ? $"test match slot {slot}: connecting to {address}"
+            : $"test match slot {slot}: no usable address (given: {given ?? "none"}); showing the start menu");
+    }
+
+    private static void Swap(Node from, Node to) => Callable.From(() =>
+    {
+        var tree = from.GetTree();
+        tree.Root.AddChild(to);
+        tree.CurrentScene = to;
+        from.QueueFree();
+    }).CallDeferred();
+
+    /// <summary>Asks for a cluster every second for five seconds: at one address if given, else by broadcast.</summary>
+    private void Search(string? address)
+    {
+        askAddress = address;
+        askStartedAtMs = Time.GetTicksMsec();
+        searching = true;
+        cluster.Text = "Looking for a cluster on the network…";
+        Ask(askStartedAtMs);
+    }
+
+    private void Ask(ulong now)
+    {
+        lastAskAtMs = now;
+        if (askAddress is null)
+        {
+            discovery?.Broadcast();
+        }
+        else
+        {
+            discovery?.Ask(askAddress);
+        }
+    }
+
+    private void Show(DiscoveryReply reply, IPAddress address)
+    {
+        found = address;
+        var clusterStamp = new BuildStamp(reply.Commit, reply.PullRequest);
+        cluster.Text = $"Cluster {clusterStamp.Display}   found at {address}";
+        mismatch.Visible = clusterStamp.Commit != ClientStamp.Commit;
+        manual.Visible = false;
+        start.Disabled = false;
+    }
+
+    private void OnConnectPressed()
+    {
+        var text = addressField.Text.Trim();
+        if (found is not null || searching)
+        {
+            return;
+        }
+
+        if (!IPAddress.TryParse(text, out _))
+        {
+            refused.Text = $"Not an IP address: {text}";
+            refused.Visible = true;
+            return;
+        }
+
+        refused.Visible = false;
+        manual.Visible = false;
+        Search(text);
+    }
+
+    private void OnStartPressed()
+    {
+        if (found is null)
+        {
+            return;
+        }
+
+        var pid = TestMatch.StartSecondWindow(found);
+        if (pid <= 0)
+        {
+            refused.Text = "The second window could not be started.";
+            refused.Visible = true;
+            return;
+        }
+
+        var match = NewMatch(found, smokeRun: false, slot: 1);
+        match.WatchSecondWindow(pid, TestMatch.SecondWindowLog);
+        Swap(this, match);
+    }
+
+    private void EnterMatch(IPAddress address, bool smokeRun, int? slot = null) =>
+        Swap(this, NewMatch(address, smokeRun, slot));
+
+    private static Match NewMatch(IPAddress address, bool smokeRun, int? slot)
+    {
+        var match = GD.Load<PackedScene>("res://Match.tscn").Instantiate<Match>();
+        match.Setup(address, smokeRun, slot);
+        return match;
+    }
+}
