@@ -212,5 +212,23 @@ public class CodecTests
     }
 
     [Fact]
+    public void AMapWithANullOrInvalidCellOrServerIsRefused()
+    {
+        Assert.False(new PartitionMap(1, [null!], 1, []).IsValid());
+        Assert.False(new PartitionMap(1, [], 1, [null!]).IsValid());
+        Assert.False(new PartitionMap(1, [new CellOwner(0, 0, 0)], 1, []).IsValid());
+        Assert.False(new PartitionMap(1, [], 1, [new ServerFence(0, 1, 1, false)]).IsValid());
+        Assert.True(SampleMap().IsValid());
+    }
+
+    [Fact]
+    public void AnAssignmentWithAnInvalidMapIsRefused()
+    {
+        Assert.Null(Codec.TryDecodeInternal<AssignmentReply>(Codec.EncodeInternal(new AssignmentReply("{}", 1, new PartitionMap(1, [], 0, [])))));
+        Assert.Null(Codec.TryDecodeInternal<AssignmentReply>(Codec.EncodeInternal(new AssignmentReply("{}", 1, new PartitionMap(1, [], 1, [new ServerFence(-1, 1, 1, false)])))));
+        Assert.NotNull(Codec.TryDecodeInternal<AssignmentReply>(Codec.EncodeInternal(new AssignmentReply("{}", 1, SampleMap()))));
+    }
+
+    [Fact]
     public void TheTakenKindIsACellSubject() => Assert.Equal("cell.2.taken", Subjects.Cell(2, "taken"));
 }

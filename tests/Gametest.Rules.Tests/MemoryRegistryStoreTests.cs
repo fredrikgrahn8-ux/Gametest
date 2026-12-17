@@ -25,7 +25,7 @@ public class MemoryRegistryStoreTests
         var ok = await store.WriteOwnedAsync(1, 1, 5, [10, 11], CancellationToken.None);
 
         Assert.True(ok);
-        Assert.Equal([(1, 10, 1L), (1, 11, 1L)], store.Owned);
+        Assert.Equal([(1, 10, 1L, 5L), (1, 11, 1L, 5L)], store.Owned);
     }
 
     [Fact]
@@ -37,7 +37,7 @@ public class MemoryRegistryStoreTests
 
         await store.WriteOwnedAsync(1, 1, 6, [11], CancellationToken.None);
 
-        Assert.Equal([(1, 11, 1L), (2, 20, 2L)], store.Owned.OrderBy(o => o.Server));
+        Assert.Equal([(1, 11, 1L, 6L), (2, 20, 2L, 5L)], store.Owned.OrderBy(o => o.Server));
     }
 
     [Fact]
@@ -55,7 +55,7 @@ public class MemoryRegistryStoreTests
         var ok = await store.WriteOwnedAsync(1, 1, 6, [10, 99], CancellationToken.None);
 
         Assert.False(ok);
-        Assert.Equal([(1, 10, 1L)], store.Owned);
+        Assert.Equal([(1, 10, 1L, 5L)], store.Owned);
     }
 
     [Fact]

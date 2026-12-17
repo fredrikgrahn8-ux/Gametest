@@ -1,4 +1,4 @@
-# The cluster: NATS, the gateway, the service host and two cell servers.
+# The cluster: NATS, PostgreSQL, the gateway, the service host and two cell servers.
 # Run from the directory this file is in (the cluster-linux artifact).
 # Host network, because LAN broadcast does not reach a container on Docker's bridge.
 services:
@@ -8,14 +8,35 @@ services:
     network_mode: host
     restart: "no"
 
+  # The ownership registry. No volume: every start of the world begins empty.
+  postgres:
+    image: postgres:17
+    network_mode: host
+    restart: "no"
+    environment:
+      POSTGRES_USER: gametest
+      POSTGRES_DB: gametest
+      POSTGRES_HOST_AUTH_METHOD: trust
+      PGPORT: "55432"
+    command: ["postgres", "-c", "listen_addresses=127.0.0.1"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-p", "55432", "-U", "gametest"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+
   servicehost:
     image: mcr.microsoft.com/dotnet/runtime:10.0
     network_mode: host
     restart: "no"
     depends_on:
-      - nats
+      nats:
+        condition: service_started
+      postgres:
+        condition: service_healthy
     environment:
       PRESET: /app/presets/${PRESET:-across-the-border}.json
+      REGISTRY: Host=127.0.0.1;Port=55432;Username=gametest;Database=gametest
     volumes:
       - ./servicehost:/app:ro
       - ./presets:/app/presets:ro

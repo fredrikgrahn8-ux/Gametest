@@ -43,7 +43,7 @@ public sealed record AssignmentReply(
     [property: Key(1)] long Fence,
     [property: Key(2)] PartitionMap Map) : IInternalMessage
 {
-    public bool IsValid() => PresetJson is not null && Map is { Cells: not null, Servers: not null };
+    public bool IsValid() => PresetJson is not null && Map is not null && Map.IsValid();
 }
 
 /// <summary>Old owner to new owner: a player's whole state, including the last turn taken from its client.</summary>
@@ -109,7 +109,10 @@ public sealed record PartitionMap(
     [property: Key(2)] int DefaultOwner,
     [property: Key(3)] ServerFence[] Servers) : IInternalMessage
 {
-    public bool IsValid() => Cells is not null && Servers is not null && DefaultOwner > 0;
+    public bool IsValid() =>
+        Cells is not null && Cells.All(c => c is not null && c.IsValid())
+        && Servers is not null && Servers.All(s => s is not null && s.IsValid())
+        && DefaultOwner > 0;
 }
 
 /// <summary>Every cell of <paramref name="From"/> went to <paramref name="To"/>; From equal to To is a server that started again.</summary>

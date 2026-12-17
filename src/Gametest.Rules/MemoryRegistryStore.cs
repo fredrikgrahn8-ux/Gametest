@@ -6,12 +6,12 @@ namespace Gametest.Rules;
 public sealed class MemoryRegistryStore : IRegistryStore
 {
     private readonly Lock gate = new();
-    private readonly List<(int Server, int Player, long Fence)> owned = [];
+    private readonly List<(int Server, int Player, long Fence, long Version)> owned = [];
     private ServerFence[] servers = [];
     private long lastFence;
 
     /// <summary>The owned rows, for tests.</summary>
-    public IReadOnlyList<(int Server, int Player, long Fence)> Owned
+    public IReadOnlyList<(int Server, int Player, long Fence, long Version)> Owned
     {
         get
         {
@@ -64,7 +64,7 @@ public sealed class MemoryRegistryStore : IRegistryStore
             }
 
             owned.RemoveAll(o => o.Server == server);
-            owned.AddRange(players.Select(p => (server, p, fence)));
+            owned.AddRange(players.Select(p => (server, p, fence, version)));
             return Task.FromResult(true);
         }
     }
