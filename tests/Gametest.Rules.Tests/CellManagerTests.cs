@@ -420,4 +420,74 @@ public class CellManagerTests
         var after = now.Move(change.Key, 2);
         Assert.True(after.IsContiguous(2));
     }
+
+    /// <summary>A server's report built by hand: all its players, and its players per leaf, whoever owns the leaf.</summary>
+    private static ServerLoad Report(int players, params (CellKey Key, int Players)[] leaves) =>
+        new(players, leaves.ToDictionary(l => l.Key, l => l.Players));
+
+    private static readonly CellManagerSettings NoSplits = new() { SplitAbove = 100 };
+
+    /// <summary>
+    /// A leaf moves, but its players stand within the inertia of another of the giver's borders, so the giver still
+    /// holds them and lists them under the moved leaf's key. Their leaf now counts for the receiver: the giver's load
+    /// fell by the leaf and the receiver's rose, so no second leaf follows. When they cross, nothing moves back.
+    /// </summary>
+    [Fact]
+    public void PlayersHeldByInertiaCountForTheOwnerOfTheLeafTheyStandIn()
+    {
+        var manager = new CellManager(NoSplits);
+        CellKey moved = new(0, -1, 0), next = new(0, -1, 1), far = new(0, -3, 0), east = new(0, 0, 0);
+        var before = new Dictionary<int, ServerLoad>
+        {
+            [1] = Report(41, (moved, 14), (next, 14), (far, 13)),
+            [2] = Report(1, (east, 1)),
+        };
+        var change = manager.Decide(Start, Start, before, Both, T0);
+        Assert.Equal(new CellChange(CellChangeKind.Move, moved, 2), change);
+        var now = Start.Move(moved, 2);
+
+        // Still held by the giver.
+        var held = new Dictionary<int, ServerLoad>
+        {
+            [1] = Report(41, (moved, 14), (next, 14), (far, 13)),
+            [2] = Report(1, (moved, 0), (east, 1)),
+        };
+        for (var s = 5; s <= 60; s++)
+        {
+            Assert.Null(manager.Decide(now, Start, held, Both, T0 + TimeSpan.FromSeconds(s)));
+        }
+
+        // Crossed: the receiver reports them.
+        var crossed = new Dictionary<int, ServerLoad>
+        {
+            [1] = Report(27, (next, 14), (far, 13)),
+            [2] = Report(15, (moved, 14), (east, 1)),
+        };
+        for (var s = 61; s <= 120; s++)
+        {
+            Assert.Null(manager.Decide(now, Start, crossed, Both, T0 + TimeSpan.FromSeconds(s)));
+        }
+    }
+
+    /// <summary>
+    /// After a replacement server 2 holds the default area; its players held in server 1's leaf by inertia are not in
+    /// the default area, so the default area can drift back without lifting server 1 over the ceiling.
+    /// </summary>
+    [Fact]
+    public void TheDefaultAreaLeavesOutPlayersHeldInAnotherServersLeaf()
+    {
+        var manager = new CellManager(NoSplits);
+        var now = new Partition(Start.Leaves, 2);
+        CellKey west = new(0, -1, 0);
+        var loads = new Dictionary<int, ServerLoad>
+        {
+            // 9 of server 2's 13 stand in server 1's leaf; 4 in the default area.
+            [1] = Report(0, (west, 0)),
+            [2] = Report(13, (west, 9), (new CellKey(0, 0, 0), 0)),
+        };
+
+        var change = manager.Decide(now, Start, loads, Both, T0);
+
+        Assert.Equal(new CellChange(CellChangeKind.DefaultDrift, default, 1), change);
+    }
 }

@@ -113,7 +113,7 @@ public sealed class Registry(Partition start, CellManagerSettings settings)
             CellChangeKind.Move or CellChangeKind.Drift => Partition.Leaves[change.Key],
             _ => change.To,
         };
-        LastChange = new ManagedChange(change, giver, PlayersOf(giver), PlayersOf(change.To));
+        LastChange = new ManagedChange(change, giver, CellManager.AreaLoad(Partition, loads, giver), CellManager.AreaLoad(Partition, loads, change.To));
         switch (change.Kind)
         {
             case CellChangeKind.Split:
@@ -141,8 +141,6 @@ public sealed class Registry(Partition start, CellManagerSettings settings)
         return new PartitionChanged(Map, []);
     }
 
-    private int PlayersOf(int server) => entries.TryGetValue(server, out var entry) ? entry.Load.Players : 0;
-
     private static bool IsLive(Entry entry, DateTimeOffset now) => !entry.Fence.Replaced && now - entry.LastReport <= ReplaceAfter;
 
     private void Changed(DateTimeOffset now)
@@ -164,7 +162,8 @@ public sealed class Registry(Partition start, CellManagerSettings settings)
 
 /// <summary>
 /// A change the registry applied for the cell manager: for a move or a drift, <paramref name="From"/> is the giver, and
-/// <paramref name="FromPlayers"/> and <paramref name="ToPlayers"/> are the two servers' players as last reported.
+/// <paramref name="FromPlayers"/> and <paramref name="ToPlayers"/> are the two servers' loads as the cell manager read them:
+/// the players standing in each one's area.
 /// </summary>
 public sealed record ManagedChange(CellChange Change, int From, int FromPlayers, int ToPlayers)
 {

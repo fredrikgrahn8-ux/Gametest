@@ -74,6 +74,26 @@ public sealed class CellManager(CellManagerSettings settings)
         return change;
     }
 
+    /// <summary>
+    /// A server's load for the move and drift rules: the players standing in its area (its leaves, and the default area
+    /// when it holds it), whoever holds them. That is all it reported, less its players in other servers' leaves (held
+    /// there by inertia), plus the other servers' players in its own leaves. 0 when no one reported.
+    /// </summary>
+    public static int AreaLoad(Partition now, IReadOnlyDictionary<int, ServerLoad> loads, int server)
+    {
+        ArgumentNullException.ThrowIfNull(now);
+        ArgumentNullException.ThrowIfNull(loads);
+        var total = 0;
+        foreach (var (reporter, load) in loads)
+        {
+            total += reporter == server
+                ? load.Players - load.Leaves.Where(l => now.Leaves.TryGetValue(l.Key, out var o) && o != server).Sum(l => l.Value)
+                : load.Leaves.Where(l => now.Leaves.TryGetValue(l.Key, out var o) && o == server).Sum(l => l.Value);
+        }
+
+        return Math.Max(0, total);
+    }
+
     private CellChange? SplitOf(Partition now, LoadView view) => now.Leaves
         .Where(l => l.Key.Level < CellKey.DeepestLevel && view.Players(l.Key) > settings.SplitAbove)
         .OrderByDescending(l => view.Players(l.Key))
@@ -222,10 +242,10 @@ public sealed class CellManager(CellManagerSettings settings)
         public bool IsKnown(CellKey leaf) =>
             now.Leaves.TryGetValue(leaf, out var owner) && loads.TryGetValue(owner, out var own) && own.Leaves.ContainsKey(leaf);
 
-        /// <summary>All the server's players, as it reported them; 0 when it has not reported.</summary>
-        public int Total(int server) => loads.TryGetValue(server, out var own) ? own.Players : 0;
+        /// <summary>See <see cref="CellManager.AreaLoad"/>.</summary>
+        public int Total(int server) => AreaLoad(now, loads, server);
 
-        /// <summary>The default area's holder's players that stand in none of its leaves.</summary>
+        /// <summary>The default area's holder's players that stand in no leaf at all, its own or another server's.</summary>
         public int DefaultAreaPlayers()
         {
             if (!loads.TryGetValue(now.DefaultOwner, out var own))
@@ -233,8 +253,9 @@ public sealed class CellManager(CellManagerSettings settings)
                 return 0;
             }
 
-            var inLeaves = own.Leaves.Where(l => now.Leaves.TryGetValue(l.Key, out var o) && o == now.DefaultOwner).Sum(l => l.Value);
+            var inLeaves = own.Leaves.Where(l => now.Leaves.ContainsKey(l.Key)).Sum(l => l.Value);
             return Math.Max(0, own.Players - inLeaves);
         }
+
     }
 }
