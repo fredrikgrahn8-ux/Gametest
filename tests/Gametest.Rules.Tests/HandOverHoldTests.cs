@@ -65,6 +65,31 @@ public class HandOverHoldTests
     }
 
     [Fact]
+    public void AReportIsWantedForAHoldNotYetReportedOrAlreadyAnswered()
+    {
+        var hold = new HandOverHold();
+        Assert.False(hold.WantsReport(4, 4));
+
+        hold.Hold(2, For(4), 5, 100);
+        Assert.True(hold.WantsReport(4, 3));
+        Assert.False(hold.WantsReport(5, 4));
+        Assert.True(hold.WantsReport(5, 5));
+    }
+
+    [Fact]
+    public void ALateAcceptedReplyReleasesOnceInALaterTurn()
+    {
+        var hold = new HandOverHold();
+        hold.Hold(2, For(4), 5, 100);
+
+        Assert.False(hold.WantsReport(5, 4));
+        Assert.Equal([4], hold.Players);
+        Assert.Single(hold.Release(5, Verdict.Accepted));
+        Assert.Empty(hold.Release(5, Verdict.Accepted));
+        Assert.Empty(hold.Players);
+    }
+
+    [Fact]
     public void HeldLongerThanNamesEachOnce()
     {
         var hold = new HandOverHold();

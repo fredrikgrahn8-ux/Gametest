@@ -73,6 +73,10 @@ public sealed class CellHost
     private long reportedFence;
     private DateTimeOffset reportedAt;
     private long reportNumber;
+
+    // The highest report number a verdict has come back for, and whether a report NATS refused has been said.
+    private long answeredNumber;
+    private bool reportFailedSaid;
     private DateTimeOffset verdictAt = DateTimeOffset.UtcNow;
     private bool silentSaid;
 
@@ -149,6 +153,15 @@ public sealed class CellHost
             forwards.Remove(expired);
         }
 
+        // Verdicts that came since the last turn first: a late accepted one sends its hand-overs in this turn, after
+        // this turn's report.
+        var released = new List<(int Target, HandOver HandOver)>();
+        TakeWaitingVerdicts(released);
+        if (replaced)
+        {
+            return;
+        }
+
         while (inbox.TryRead(out var item))
         {
             Handle(item, turn, toPlayers, toServers);
@@ -160,6 +173,11 @@ public sealed class CellHost
         }
 
         HandOverLeavers(turn);
+        foreach (var playerId in hold.Players)
+        {
+            cell.KeepBridge(playerId, turn);
+        }
+
         if (mapTaken)
         {
             mapTaken = false;
@@ -181,7 +199,7 @@ public sealed class CellHost
         // claim without a player before the taker's claim with it relies on the cluster's one NATS server and on the
         // world module reading all reports through its one queue; a NATS cluster or a second world subscription would
         // need another guarantee, or the bot check's "twice" may count a hand-over.
-        var released = await ReportAsync(cancellation).ConfigureAwait(false);
+        await ReportAsync(released, cancellation).ConfigureAwait(false);
         if (replaced)
         {
             return;
@@ -192,7 +210,7 @@ public sealed class CellHost
             log.WriteLine($"cell server {server} holds the hand-over of {playerId}: no accepted report");
         }
 
-        // The hand-overs the report released go right after it, and before the turn's shadows, so the taker never
+        // The hand-overs the verdicts released go right after the report, and before the turn's shadows, so the taker never
         // gets a shadow list without the player before the player itself.
         var handOvers = new List<(string Subject, byte[] Data, NatsHeaders? Headers)>();
         SendHandOvers(released, turn, handOvers);
@@ -218,21 +236,23 @@ public sealed class CellHost
 
     /// <summary>
     /// Reports the players this server owns, under its fencing number, when they or the number changed since the last
-    /// report, when a hand-over is held, and every second besides. A released player is not a member, so it is not
-    /// owned. With no hand-over held the verdict comes back through the inbox; with one held the reply is awaited
-    /// (see <see cref="RequestReportAsync"/>). Returns the hand-overs an accepted report released.
+    /// report, when a held hand-over wants one (<see cref="HandOverHold.WantsReport"/>), and every second besides. A
+    /// released player is not a member, so it is not owned. The verdict comes back on this instance's verdict subject.
+    /// With a hand-over held, it is awaited for <see cref="ReportWait"/> in all, and after a Stale the players are
+    /// reported once more under the new number; a verdict that comes later is read at the start of a later turn.
+    /// Adds the hand-overs an accepted report released to <paramref name="released"/>.
     /// </summary>
-    private async Task<IReadOnlyList<(int Target, HandOver HandOver)>> ReportAsync(CancellationToken cancellation)
+    private async Task ReportAsync(List<(int Target, HandOver HandOver)> released, CancellationToken cancellation)
     {
         var now = DateTimeOffset.UtcNow;
         int[] players = [.. cell.Members.Select(m => m.PlayerId).Order()];
-        if (hold.IsEmpty
-            && reportedPlayers is not null
+        if (reportedPlayers is not null
             && players.SequenceEqual(reportedPlayers)
             && fence == reportedFence
-            && now - reportedAt < ReportEvery)
+            && now - reportedAt < ReportEvery
+            && !hold.WantsReport(reportNumber, answeredNumber))
         {
-            return [];
+            return;
         }
 
         if (now - verdictAt > ReportEvery + ReportEvery && !silentSaid)
@@ -241,25 +261,15 @@ public sealed class CellHost
             silentSaid = true;
         }
 
-        if (!hold.IsEmpty)
+        var waited = Stopwatch.StartNew();
+        if (!await PublishReportAsync(players, cancellation).ConfigureAwait(false))
         {
-            return await RequestReportAsync(players, cancellation).ConfigureAwait(false);
+            return;
         }
 
-        await nats.PublishAsync(Subjects.WorldOwned, NextReport(players), replyTo: inbox.VerdictSubject, cancellationToken: cancellation).ConfigureAwait(false);
-        return [];
-    }
-
-    /// <summary>
-    /// Sends the report as a request and awaits its reply, within <see cref="ReportWait"/> in all. After a Stale the
-    /// new number and map are taken and the players are reported once more, if the time allows. No reply in time
-    /// leaves the hand-overs held; the next turn reports again.
-    /// </summary>
-    private async Task<IReadOnlyList<(int Target, HandOver HandOver)>> RequestReportAsync(int[] players, CancellationToken cancellation)
-    {
-        var waited = Stopwatch.StartNew();
-        List<(int Target, HandOver HandOver)> released = [];
-        for (var attempt = 0; attempt < 2; attempt++)
+        var awaited = reportNumber;
+        var reportedAgain = false;
+        while (!hold.IsEmpty && !replaced)
         {
             var left = ReportWait - waited.Elapsed;
             if (left <= TimeSpan.Zero)
@@ -267,49 +277,107 @@ public sealed class CellHost
                 break;
             }
 
-            var report = NextReport(players);
-            byte[]? data;
-            try
+            if (!inbox.TryReadVerdict(out var data))
             {
-                var answer = await nats.RequestAsync<byte[], byte[]>(
-                    Subjects.WorldOwned,
-                    report,
-                    replyOpts: new NatsSubOpts { Timeout = left },
-                    cancellationToken: cancellation).ConfigureAwait(false);
-                data = answer.Data;
+                if (!await WaitForVerdictAsync(left, cancellation).ConfigureAwait(false))
+                {
+                    break;
+                }
+
+                continue;
             }
-            catch (Exception e) when (e is NatsNoReplyException or NatsNoRespondersException)
+
+            // A verdict on an earlier report is taken the same way, and the wait goes on for this one.
+            if (TakeReply(data, released) is not { } reply || reply.Number < awaited)
+            {
+                continue;
+            }
+
+            if (reply.Verdict != Verdict.Stale || reportedAgain)
             {
                 break;
             }
 
-            verdictAt = DateTimeOffset.UtcNow;
-            silentSaid = false;
-            if (data is null || Codec.TryDecodeInternal<OwnedReply>(data) is not { } reply)
+            reportedAgain = true;
+            if (!await PublishReportAsync(players, cancellation).ConfigureAwait(false))
             {
-                await log.WriteLineAsync("refused a verdict that is not valid, such as one with a map with overlapping leaves").ConfigureAwait(false);
                 break;
             }
 
-            released.AddRange(TakeVerdict(reply));
-            if (reply.Verdict != Verdict.Stale)
-            {
-                break;
-            }
+            awaited = reportNumber;
         }
-
-        return released;
     }
 
-    /// <summary>The next numbered report of these players, under the current number and map, noted as the last one sent.</summary>
-    private byte[] NextReport(int[] players)
+    /// <summary>
+    /// Publishes the next numbered report of these players under the current number and map, with this instance's
+    /// verdict subject to answer on. Returns false when NATS refused it, for example while it reconnects: what is held
+    /// stays held, and the turn goes on.
+    /// </summary>
+    private async Task<bool> PublishReportAsync(int[] players, CancellationToken cancellation)
     {
         reportNumber++;
         var loads = partition.LoadsOf(server, cell.Members.Select(m => (m.State.XCm, m.State.ZCm)));
+        var report = Codec.EncodeInternal(new OwnedReport(server, fence, players, [.. loads], reportNumber));
+        try
+        {
+            await nats.PublishAsync(Subjects.WorldOwned, report, replyTo: inbox.VerdictSubject, cancellationToken: cancellation).ConfigureAwait(false);
+        }
+        catch (NatsException e)
+        {
+            if (!reportFailedSaid)
+            {
+                await log.WriteLineAsync($"the report could not be sent: {e.Message}").ConfigureAwait(false);
+                reportFailedSaid = true;
+            }
+
+            return false;
+        }
+
+        reportFailedSaid = false;
         reportedPlayers = players;
         reportedFence = fence;
         reportedAt = DateTimeOffset.UtcNow;
-        return Codec.EncodeInternal(new OwnedReport(server, fence, players, [.. loads], reportNumber));
+        return true;
+    }
+
+    /// <summary>Waits at most <paramref name="left"/> for a verdict to arrive; false when none did.</summary>
+    private async Task<bool> WaitForVerdictAsync(TimeSpan left, CancellationToken cancellation)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        timeout.CancelAfter(left);
+        try
+        {
+            return await inbox.WaitForVerdictAsync(timeout.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!cancellation.IsCancellationRequested)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Reads every verdict waiting, and adds what they release to <paramref name="released"/>.</summary>
+    private void TakeWaitingVerdicts(List<(int Target, HandOver HandOver)> released)
+    {
+        while (!replaced && inbox.TryReadVerdict(out var data))
+        {
+            TakeReply(data, released);
+        }
+    }
+
+    /// <summary>Takes one verdict through <see cref="TakeVerdict"/>; null when it is not valid.</summary>
+    private OwnedReply? TakeReply(byte[] data, List<(int Target, HandOver HandOver)> released)
+    {
+        verdictAt = DateTimeOffset.UtcNow;
+        silentSaid = false;
+        if (Codec.TryDecodeInternal<OwnedReply>(data) is not { } reply)
+        {
+            log.WriteLine("refused a verdict that is not valid, such as one with a map with overlapping leaves");
+            return null;
+        }
+
+        answeredNumber = Math.Max(answeredNumber, reply.Number);
+        released.AddRange(TakeVerdict(reply));
+        return reply;
     }
 
     private void Handle(
@@ -402,20 +470,6 @@ public sealed class CellHost
                 }
 
                 break;
-            case IncomingKind.Verdict:
-                verdictAt = DateTimeOffset.UtcNow;
-                silentSaid = false;
-                if (Codec.TryDecodeInternal<OwnedReply>(item.Data) is { } verdict)
-                {
-                    // A late reply sends the hand-overs it releases in this turn, after the turn's report.
-                    SendHandOvers(TakeVerdict(verdict), turn, toServers);
-                }
-                else
-                {
-                    log.WriteLine("refused a verdict that is not valid, such as one with a map with overlapping leaves");
-                }
-
-                break;
         }
     }
 
@@ -479,7 +533,8 @@ public sealed class CellHost
     }
 
     /// <summary>
-    /// Sends released hand-overs under the current fencing number, and from now on sends the player's states that
+    /// Sends released hand-overs under the current fencing number, with the latest state the player's bridge had
+    /// while it was held, and from now on sends the player's states that
     /// still arrive here on to the new owner, until the gateway has switched the route.
     /// </summary>
     private void SendHandOvers(
@@ -490,7 +545,8 @@ public sealed class CellHost
         foreach (var (target, handOver) in released)
         {
             var headers = new NatsHeaders { [FromServerHeader] = server.ToString(CultureInfo.InvariantCulture) };
-            toServers.Add((Subjects.Cell(target, "handover"), Codec.EncodeInternal(handOver with { Fence = fence }), headers));
+            var latest = cell.Latest(handOver) with { Fence = fence };
+            toServers.Add((Subjects.Cell(target, "handover"), Codec.EncodeInternal(latest), headers));
             forwards[handOver.PlayerId] = (target, turn + ForwardTurns);
             log.WriteLine($"handed over {handOver.PlayerId} to {target}");
         }
@@ -660,6 +716,9 @@ public sealed class CellHost
 public sealed class CellInbox : IAsyncDisposable
 {
     private readonly Channel<Incoming> queue = Channel.CreateUnbounded<Incoming>(new UnboundedChannelOptions { SingleReader = true });
+
+    // The verdicts on the reports, apart from the rest, so a turn can wait for one without reading anything else.
+    private readonly Channel<byte[]> verdicts = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = true });
     private readonly INatsSub<byte[]> cellSub;
     private readonly INatsSub<byte[]> partitionSub;
     private readonly INatsSub<byte[]> verdictSub;
@@ -686,7 +745,7 @@ public sealed class CellInbox : IAsyncDisposable
         pumps = Task.WhenAll(
             Task.Run(() => PumpAsync(cellSub, KindOf), CancellationToken.None),
             Task.Run(() => PumpAsync(partitionSub, _ => IncomingKind.PartitionChanged), CancellationToken.None),
-            Task.Run(() => PumpAsync(verdictSub, _ => IncomingKind.Verdict), CancellationToken.None));
+            Task.Run(PumpVerdictsAsync, CancellationToken.None));
     }
 
     /// <summary>The subject the world module answers this instance's reports on; no other instance listens there.</summary>
@@ -750,6 +809,22 @@ public sealed class CellInbox : IAsyncDisposable
 
     internal bool TryRead(out Incoming item) => queue.Reader.TryRead(out item);
 
+    internal bool TryReadVerdict(out byte[] data) => verdicts.Reader.TryRead(out data!);
+
+    /// <summary>Completes when a verdict is waiting (true), or when no more can come (false).</summary>
+    internal ValueTask<bool> WaitForVerdictAsync(CancellationToken cancellation) => verdicts.Reader.WaitToReadAsync(cancellation);
+
+    private async Task PumpVerdictsAsync()
+    {
+        await foreach (var message in verdictSub.Msgs.ReadAllAsync(stop.Token).ConfigureAwait(false))
+        {
+            if (message.Data is { } data)
+            {
+                verdicts.Writer.TryWrite(data);
+            }
+        }
+    }
+
     private async Task PumpAsync(INatsSub<byte[]> sub, Func<string, IncomingKind?> kindOf)
     {
         await foreach (var message in sub.Msgs.ReadAllAsync(stop.Token).ConfigureAwait(false))
@@ -790,7 +865,6 @@ internal enum IncomingKind
     Shadows,
     Taken,
     PartitionChanged,
-    Verdict,
 }
 
 internal readonly record struct Incoming(IncomingKind Kind, byte[] Data, int? FromServer);

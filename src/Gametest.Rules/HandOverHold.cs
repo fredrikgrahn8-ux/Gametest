@@ -49,6 +49,18 @@ public sealed class HandOverHold
 
     public void Drop() => _held.Clear();
 
+    /// <summary>The players whose hand-overs are held, in order.</summary>
+    public IReadOnlyList<int> Players => [.. _held.Keys.Order()];
+
+    /// <summary>
+    /// Whether a report should go now for the hold's sake: a hand-over waits for a report not yet sent (numbered after
+    /// <paramref name="lastSent"/>), or the last report sent has had its verdict (<paramref name="lastAnswered"/> is
+    /// at least <paramref name="lastSent"/>) and something is still held. While the last report's verdict is still
+    /// out, it is not; the caller's regular reports go on.
+    /// </summary>
+    public bool WantsReport(long lastSent, long lastAnswered) =>
+        _held.Count > 0 && (lastAnswered >= lastSent || _held.Values.Any(h => h.Report > lastSent));
+
     /// <summary>The players held for more than <paramref name="turns"/> turns at <paramref name="turn"/>, each named once.</summary>
     public IReadOnlyList<int> HeldLongerThan(uint turn, uint turns)
     {
