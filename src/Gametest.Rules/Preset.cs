@@ -8,6 +8,12 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
 {
     private const int ExtraPlayerStepCm = 100;
 
+    /// <summary>Who owns which cell; a preset without a border is one server.</summary>
+    public Partition Partition { get; init; } = Partition.SingleServer();
+
+    /// <summary>Whether the match draws the border line and the cell server's number.</summary>
+    public bool ShowBorder { get; init; }
+
     private static readonly JsonSerializerOptions Options = new() { PropertyNameCaseInsensitive = true };
 
     public static Preset Parse(string json)
@@ -29,7 +35,11 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
 
         return new Preset(
             file.Name ?? string.Empty,
-            places.ConvertAll(p => new State(p.XCm, p.ZCm, Heading.Normalise(p.HeadingCentiDegrees))));
+            places.ConvertAll(p => new State(p.XCm, p.ZCm, Heading.Normalise(p.HeadingCentiDegrees))))
+        {
+            Partition = file.Border is { } b ? Partition.SplitAtX(b.XCm, b.West, b.East) : Partition.SingleServer(),
+            ShowBorder = file.ShowBorder,
+        };
     }
 
     /// <summary>
@@ -53,7 +63,9 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
         return new State(x, z, last.HeadingCentiDegrees);
     }
 
-    private sealed record PresetFile(string? Name, List<PlaceFile>? Places);
+    private sealed record PresetFile(string? Name, List<PlaceFile>? Places, BorderFile? Border, bool ShowBorder);
+
+    private sealed record BorderFile(int XCm, int West, int East);
 
     private sealed record PlaceFile(int XCm, int ZCm, int HeadingCentiDegrees);
 }
