@@ -270,6 +270,29 @@ public class CellManagerTests
         Assert.Equal(Sorted(Start), Sorted(scene.Now));
     }
 
+    /// <summary>
+    /// After cell server 1 is replaced and restarted, the two leaves around the preset's places, which are equally far
+    /// from the start's border as the rest of their column, come back first, so the straight line at x = 0 is back
+    /// after two drifts; the default area comes back last.
+    /// </summary>
+    [Fact]
+    public void ARestartedServerOneGetsTheLeavesAtThePlacesBackFirst()
+    {
+        var scene = new Scene(Start.Reassign(1, 2));
+        List<(int X, int Z)> players = [(-500, 0), (500, 0)];
+
+        scene.Run(300, players);
+
+        var back = scene.Of(CellChangeKind.Drift, CellChangeKind.DefaultDrift).ToList();
+        Assert.Equal(51, back.Count);
+        Assert.Equal([new CellKey(0, -1, -1), new CellKey(0, -1, 0)], back.Take(2).Select(d => d.Key));
+        Assert.Equal(CellChangeKind.DefaultDrift, back[^1].Kind);
+        Assert.All(back, d => Assert.Equal(1, d.To));
+        AssertPaced(scene.Changes);
+        Assert.Equal(Sorted(Start), Sorted(scene.Now));
+        Assert.Equal(1, scene.Now.DefaultOwner);
+    }
+
     [Fact]
     public void NoMoveToADeadServer()
     {

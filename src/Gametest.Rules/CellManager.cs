@@ -177,7 +177,8 @@ public sealed class CellManager(CellManagerSettings settings)
 
     /// <summary>
     /// When every live server is at the floor or under, the leaf nearest a border of the start whose owner differs from
-    /// the start's owner at its centre goes back to that owner. The owner must be live, must stay at the ceiling or under
+    /// the start's owner at its centre goes back to that owner; among leaves equally near, the one nearest the origin,
+    /// where the preset's places are. The owner must be live, must stay at the ceiling or under
     /// with the leaf's players, and both servers must stay contiguous. When no leaf can go back, the default area goes
     /// back to the start's default owner under the same conditions.
     /// </summary>
@@ -194,6 +195,7 @@ public sealed class CellManager(CellManagerSettings settings)
             .Where(l => l.Home != l.Owner && live.Contains(l.Home)
                 && view.Total(l.Home) + view.Players(l.Key) <= settings.ServerCeiling)
             .OrderBy(l => Distance(l.Key, borders))
+            .ThenBy(l => FromOrigin(l.Key))
             .ThenBy(l => l.Key.Level).ThenBy(l => l.Key.X).ThenBy(l => l.Key.Z)
             .Where(l => Keeps(now.Move(l.Key, l.Home), l.Owner, l.Home))
             .Select(l => new CellChange(CellChangeKind.Drift, l.Key, l.Home))
@@ -216,6 +218,9 @@ public sealed class CellManager(CellManagerSettings settings)
     private static int CentreX(CellKey leaf) => leaf.X0Cm + (leaf.SizeCm / 2);
 
     private static int CentreZ(CellKey leaf) => leaf.Z0Cm + (leaf.SizeCm / 2);
+
+    /// <summary>From the leaf's centre to the origin, where the preset's places are.</summary>
+    private static double FromOrigin(CellKey leaf) => Math.Sqrt(((double)CentreX(leaf) * CentreX(leaf)) + ((double)CentreZ(leaf) * CentreZ(leaf)));
 
     /// <summary>From the leaf's centre to the nearest segment; with no border, every leaf is equally far.</summary>
     private static double Distance(CellKey leaf, IReadOnlyList<BorderSegment> borders)
