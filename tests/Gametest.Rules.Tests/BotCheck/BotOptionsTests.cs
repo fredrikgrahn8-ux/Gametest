@@ -37,6 +37,8 @@ public class BotOptionsTests
     [InlineData("--count", "3", "--seconds", "5", "--speed", "3")]
     [InlineData("--count", "3", "--count", "4", "--seconds", "5")]
     [InlineData("--address", "nowhere", "--count", "3", "--seconds", "5")]
+    [InlineData("--address", "3", "--count", "3", "--seconds", "5")]
+    [InlineData("--address", "127.1", "--count", "3", "--seconds", "5")]
     [InlineData("--count", "3", "--seconds", "5", "--report", "")]
     [InlineData("--seconds", "5")]
     [InlineData("--count", "3")]

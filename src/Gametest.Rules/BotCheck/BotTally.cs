@@ -7,10 +7,10 @@ namespace Gametest.Rules.BotCheck;
 /// <summary>
 /// One bot's own account of its run, without a socket: what it was told (its <c>Welcome</c>, the cell server each
 /// <see cref="TestInfo"/> names), the state it sends next, by <see cref="BotWalk"/> from its <c>Welcome</c> place, and
-/// its <see cref="BotRecord"/>; with <see cref="BotMeasures"/> it also gives what it sent and received to the measurements. A hand-over is a change of the cell server <see cref="TestInfo"/> names while its
-/// borders stay as they were: the bot walked over the line. A change that comes with new borders (a cell move, a
-/// drift, a replacement and take-up) moved the line, not the bot, so it is not counted; a bot that stands still then
-/// counts none.
+/// its <see cref="BotRecord"/>; with <see cref="BotMeasures"/> it also gives what it sent and received to the
+/// measurements. A hand-over is a change of the cell server <see cref="TestInfo"/> names while its borders stay as
+/// they were: the bot walked over the line. A change that comes with new borders (a cell move, a drift, a replacement
+/// and take-up) moved the line, not the bot, so it is not counted; a bot that stands still then counts none.
 /// </summary>
 public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset startedAt, BotMeasures? measures = null)
 {

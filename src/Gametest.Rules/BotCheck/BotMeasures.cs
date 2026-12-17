@@ -27,6 +27,8 @@ public sealed class BotMeasures
     private readonly HashSet<(int Watcher, int Sender, DateTimeOffset At)> seen = [];
     private readonly List<TimeSpan> across = [];
     private readonly List<TimeSpan> sameServer = [];
+    private readonly List<TimeSpan> openFalls = [];
+    private bool finished;
 
     /// <summary>Player <paramref name="player"/> sent <paramref name="state"/> at <paramref name="at"/>.</summary>
     public void Sent(int player, State state, DateTimeOffset at)
@@ -39,6 +41,7 @@ public sealed class BotMeasures
 
         list.RemoveAll(s => at - s.At > SentMemory);
         list.Add((state, at));
+        seen.RemoveWhere(x => at - x.At > SentMemory);
     }
 
     /// <summary>Player <paramref name="player"/> was last told it is on cell server <paramref name="server"/>.</summary>
@@ -108,7 +111,28 @@ public sealed class BotMeasures
 
     /// <summary>Every gap longer than <see cref="FallGap"/> between two world states one bot received.</summary>
     public IReadOnlyList<TimeSpan> FallGaps() =>
-        [.. receipts.Keys.SelectMany(Gaps).Select(g => g.Gap).Where(g => g > FallGap)];
+        [.. receipts.Keys.SelectMany(Gaps).Select(g => g.Gap).Where(g => g > FallGap), .. openFalls];
+
+    /// <summary>
+    /// The run ends at <paramref name="at"/>: a bot whose last world state is more than <see cref="FallGap"/> old is
+    /// still in a fall, which counts as a gap up to <paramref name="at"/>. Only the first call counts.
+    /// </summary>
+    public void Finish(DateTimeOffset at)
+    {
+        if (finished)
+        {
+            return;
+        }
+
+        finished = true;
+        foreach (var times in receipts.Values)
+        {
+            if (times.Count > 0 && at - times[^1] > FallGap)
+            {
+                openFalls.Add(at - times[^1]);
+            }
+        }
+    }
 
     /// <summary>The delays of sightings between bots on different cell servers.</summary>
     public IReadOnlyList<TimeSpan> AcrossSightings() => across;

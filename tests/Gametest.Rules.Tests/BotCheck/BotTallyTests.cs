@@ -223,7 +223,7 @@ public class BotTallyTests
 
         Assert.Equal([TimeSpan.FromMilliseconds(200)], measures.HandOverGaps());
 
-        // The server is known: a sighting by this bot of a bot on server 2 is across the border or not by it.
+        // This bot is now on server 2, so a bot on server 1 that it sights is across the border.
         measures.OnServer(9, 1);
         measures.Sent(9, new State(1, 1, 0), T + TimeSpan.FromMilliseconds(400));
         tally.Take(new WorldState(3, [new Other(9, new State(1, 1, 0))]), T + TimeSpan.FromMilliseconds(450));

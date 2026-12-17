@@ -39,7 +39,7 @@ public sealed record BotOptions(IPAddress? Address, int Count, int Seconds, stri
         }
 
         IPAddress? address = null;
-        if (values.TryGetValue("--address", out var addressText) && !IPAddress.TryParse(addressText, out address))
+        if (values.TryGetValue("--address", out var addressText) && (!IPAddress.TryParse(addressText, out address) || address.ToString() != addressText))
         {
             return null;
         }

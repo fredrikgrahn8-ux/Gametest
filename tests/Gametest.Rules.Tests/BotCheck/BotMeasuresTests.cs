@@ -53,6 +53,23 @@ public class BotMeasuresTests
     }
 
     [Fact]
+    public void AFallStillOpenAtTheEndIsCounted()
+    {
+        var measures = new BotMeasures();
+        Receive(measures, 1, 0, 100);
+        measures.Finish(Ms(5100));
+        measures.Finish(Ms(9000));
+
+        Assert.Equal([TimeSpan.FromMilliseconds(5000)], measures.FallGaps());
+
+        var shortRun = new BotMeasures();
+        Receive(shortRun, 1, 0, 100);
+        shortRun.Finish(Ms(900));
+
+        Assert.Empty(shortRun.FallGaps());
+    }
+
+    [Fact]
     public void AGapOfExactlyOneSecondIsNotAFallGap()
     {
         var measures = new BotMeasures();
