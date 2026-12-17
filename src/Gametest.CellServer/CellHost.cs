@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Threading.Channels;
 using Gametest.Rules;
@@ -10,10 +11,11 @@ namespace Gametest.CellServer;
 
 /// <summary>
 /// Runs a <see cref="Cell"/> over NATS as cell server <c>server</c>, under the fencing number and partition map the
-/// world module gave it. It hands a player that walks into a neighbour's cells over to that neighbour, takes over
-/// the players a neighbour hands to it, sends each neighbour shadows of its players near the border, and reports its
-/// players to the world module in the turn they change, and every second besides. It takes a new number or map when
-/// told, takes up a fallen server's players from their next state, and stops when it was replaced. Its
+/// world module gave it. It hands a player that walks into a neighbour's cells over to that neighbour once the world
+/// module has accepted a report without the player, takes over the players a neighbour hands to it, sends each
+/// neighbour shadows of its players near the border, and reports its players to the world module in the turn they
+/// change, in every turn a hand-over is held, and every second besides. It takes a new number or map when told,
+/// takes up a fallen server's players from their next state, and stops when it was replaced. Its
 /// <see cref="CellInbox"/>, opened before the assignment was asked for, only queues what it receives, the verdicts on
 /// the reports too; the turn loop is the one place that touches the cell, the number and the map, so they stay
 /// single-threaded.
@@ -32,6 +34,12 @@ public sealed class CellHost
     private static readonly TimeSpan TurnLength = TimeSpan.FromMilliseconds(TurnClock.TurnMilliseconds);
     private static readonly TimeSpan ReportEvery = TimeSpan.FromSeconds(1);
 
+    // In a turn with a held hand-over, the report's reply, and one report again after a Stale, are awaited this long in all.
+    private static readonly TimeSpan ReportWait = TimeSpan.FromMilliseconds(40);
+
+    // A hand-over held longer than this is said once.
+    private const uint HeldTooLongTurns = 10;
+
     private readonly Cell cell;
     private readonly Preset preset;
     private readonly int server;
@@ -43,6 +51,9 @@ public sealed class CellHost
 
     // Players handed over lately: the cell server they went to, and the last turn their states are sent on.
     private readonly Dictionary<int, (int Server, uint Until)> forwards = [];
+
+    // Players released but not yet sent, each waiting for an accepted report without it.
+    private readonly HandOverHold hold = new();
 
     // Each refused sender and number is said once.
     private readonly HashSet<(IncomingKind Kind, int Server, long Fence)> refusedSaid = [];
@@ -61,6 +72,7 @@ public sealed class CellHost
     private int[]? reportedPlayers;
     private long reportedFence;
     private DateTimeOffset reportedAt;
+    private long reportNumber;
     private DateTimeOffset verdictAt = DateTimeOffset.UtcNow;
     private bool silentSaid;
 
@@ -119,10 +131,11 @@ public sealed class CellHost
     }
 
     /// <summary>
-    /// One turn: what has arrived, then the hand-overs of players now in a neighbour's cells, then the shadows
-    /// for each neighbour, then the tick, all on the one clock every server shares. The report of the players owned
-    /// after the turn goes out before anything else the turn sends, on the same connection, so the world module has
-    /// a giver's claim without a player before the taker's claim with it.
+    /// One turn: what has arrived, then the release of players now in a neighbour's cells, then the shadows for
+    /// each neighbour, then the tick, all on the one clock every server shares. The report of the players owned after
+    /// the turn goes out before anything else the turn sends, on the same connection. A released player's hand-over
+    /// is held until a report without it is accepted, so the world module has written the giver's claim without the
+    /// player before the taker can claim it.
     /// </summary>
     private async Task TurnAsync(CancellationToken cancellation)
     {
@@ -146,7 +159,7 @@ public sealed class CellHost
             }
         }
 
-        HandOverLeavers(turn, toServers);
+        HandOverLeavers(turn);
         if (mapTaken)
         {
             mapTaken = false;
@@ -168,9 +181,22 @@ public sealed class CellHost
         // claim without a player before the taker's claim with it relies on the cluster's one NATS server and on the
         // world module reading all reports through its one queue; a NATS cluster or a second world subscription would
         // need another guarantee, or the bot check's "twice" may count a hand-over.
-        await ReportAsync(cancellation).ConfigureAwait(false);
+        var released = await ReportAsync(cancellation).ConfigureAwait(false);
+        if (replaced)
+        {
+            return;
+        }
 
-        foreach (var (subject, data, headers) in toServers)
+        foreach (var playerId in hold.HeldLongerThan(turn, HeldTooLongTurns))
+        {
+            log.WriteLine($"cell server {server} holds the hand-over of {playerId}: no accepted report");
+        }
+
+        // The hand-overs the report released go right after it, and before the turn's shadows, so the taker never
+        // gets a shadow list without the player before the player itself.
+        var handOvers = new List<(string Subject, byte[] Data, NatsHeaders? Headers)>();
+        SendHandOvers(released, turn, handOvers);
+        foreach (var (subject, data, headers) in handOvers.Concat(toServers))
         {
             await nats.PublishAsync(subject, data, headers, cancellationToken: cancellation).ConfigureAwait(false);
         }
@@ -192,20 +218,21 @@ public sealed class CellHost
 
     /// <summary>
     /// Reports the players this server owns, under its fencing number, when they or the number changed since the last
-    /// report, and every second besides. A released player is not a member, so it is not owned. The verdict comes back
-    /// through the inbox.
+    /// report, when a hand-over is held, and every second besides. A released player is not a member, so it is not
+    /// owned. With no hand-over held the verdict comes back through the inbox; with one held the reply is awaited
+    /// (see <see cref="RequestReportAsync"/>). Returns the hand-overs an accepted report released.
     /// </summary>
-    private async Task ReportAsync(CancellationToken cancellation)
+    private async Task<IReadOnlyList<(int Target, HandOver HandOver)>> ReportAsync(CancellationToken cancellation)
     {
         var now = DateTimeOffset.UtcNow;
-        var members = cell.Members;
-        int[] players = [.. members.Select(m => m.PlayerId).Order()];
-        if (reportedPlayers is not null
+        int[] players = [.. cell.Members.Select(m => m.PlayerId).Order()];
+        if (hold.IsEmpty
+            && reportedPlayers is not null
             && players.SequenceEqual(reportedPlayers)
             && fence == reportedFence
             && now - reportedAt < ReportEvery)
         {
-            return;
+            return [];
         }
 
         if (now - verdictAt > ReportEvery + ReportEvery && !silentSaid)
@@ -214,12 +241,75 @@ public sealed class CellHost
             silentSaid = true;
         }
 
-        var loads = partition.LoadsOf(server, members.Select(m => (m.State.XCm, m.State.ZCm)));
-        var report = Codec.EncodeInternal(new OwnedReport(server, fence, players, [.. loads]));
-        await nats.PublishAsync(Subjects.WorldOwned, report, replyTo: inbox.VerdictSubject, cancellationToken: cancellation).ConfigureAwait(false);
+        if (!hold.IsEmpty)
+        {
+            return await RequestReportAsync(players, cancellation).ConfigureAwait(false);
+        }
+
+        await nats.PublishAsync(Subjects.WorldOwned, NextReport(players), replyTo: inbox.VerdictSubject, cancellationToken: cancellation).ConfigureAwait(false);
+        return [];
+    }
+
+    /// <summary>
+    /// Sends the report as a request and awaits its reply, within <see cref="ReportWait"/> in all. After a Stale the
+    /// new number and map are taken and the players are reported once more, if the time allows. No reply in time
+    /// leaves the hand-overs held; the next turn reports again.
+    /// </summary>
+    private async Task<IReadOnlyList<(int Target, HandOver HandOver)>> RequestReportAsync(int[] players, CancellationToken cancellation)
+    {
+        var waited = Stopwatch.StartNew();
+        List<(int Target, HandOver HandOver)> released = [];
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            var left = ReportWait - waited.Elapsed;
+            if (left <= TimeSpan.Zero)
+            {
+                break;
+            }
+
+            var report = NextReport(players);
+            byte[]? data;
+            try
+            {
+                var answer = await nats.RequestAsync<byte[], byte[]>(
+                    Subjects.WorldOwned,
+                    report,
+                    replyOpts: new NatsSubOpts { Timeout = left },
+                    cancellationToken: cancellation).ConfigureAwait(false);
+                data = answer.Data;
+            }
+            catch (Exception e) when (e is NatsNoReplyException or NatsNoRespondersException)
+            {
+                break;
+            }
+
+            verdictAt = DateTimeOffset.UtcNow;
+            silentSaid = false;
+            if (data is null || Codec.TryDecodeInternal<OwnedReply>(data) is not { } reply)
+            {
+                await log.WriteLineAsync("refused a verdict that is not valid, such as one with a map with overlapping leaves").ConfigureAwait(false);
+                break;
+            }
+
+            released.AddRange(TakeVerdict(reply));
+            if (reply.Verdict != Verdict.Stale)
+            {
+                break;
+            }
+        }
+
+        return released;
+    }
+
+    /// <summary>The next numbered report of these players, under the current number and map, noted as the last one sent.</summary>
+    private byte[] NextReport(int[] players)
+    {
+        reportNumber++;
+        var loads = partition.LoadsOf(server, cell.Members.Select(m => (m.State.XCm, m.State.ZCm)));
         reportedPlayers = players;
         reportedFence = fence;
-        reportedAt = now;
+        reportedAt = DateTimeOffset.UtcNow;
+        return Codec.EncodeInternal(new OwnedReport(server, fence, players, [.. loads], reportNumber));
     }
 
     private void Handle(
@@ -259,10 +349,20 @@ public sealed class CellHost
                         toServers.Add((Subjects.Cell(forward.Server, "state"), item.Data, null));
                         cell.UpdateBridge(envelope.PlayerId, state);
                     }
-                    else if (cell.Update(envelope.PlayerId, state) == UpdateResult.TakenUp)
+                    else
                     {
-                        log.WriteLine($"took up {envelope.PlayerId}");
-                        AddTestInfo(envelope.PlayerId, toPlayers);
+                        var result = cell.Update(envelope.PlayerId, state);
+                        if (result == UpdateResult.TakenUp)
+                        {
+                            log.WriteLine($"took up {envelope.PlayerId}");
+                            AddTestInfo(envelope.PlayerId, toPlayers);
+                        }
+                        else if (result == UpdateResult.Ignored)
+                        {
+                            // A player whose hand-over is held is still routed here; its bridge follows it, as it
+                            // does while its states are forwarded.
+                            cell.UpdateBridge(envelope.PlayerId, state);
+                        }
                     }
                 }
 
@@ -307,7 +407,8 @@ public sealed class CellHost
                 silentSaid = false;
                 if (Codec.TryDecodeInternal<OwnedReply>(item.Data) is { } verdict)
                 {
-                    TakeVerdict(verdict);
+                    // A late reply sends the hand-overs it releases in this turn, after the turn's report.
+                    SendHandOvers(TakeVerdict(verdict), turn, toServers);
                 }
                 else
                 {
@@ -359,8 +460,11 @@ public sealed class CellHost
         AddTestInfo(handOver.PlayerId, toPlayers);
     }
 
-    /// <summary>Releases each player now owned by a neighbour, with the inertia band, and sends it there.</summary>
-    private void HandOverLeavers(uint turn, List<(string Subject, byte[] Data, NatsHeaders? Headers)> toServers)
+    /// <summary>
+    /// Releases each player now owned by a neighbour, with the inertia band, and holds its hand-over until the world
+    /// module accepts this turn's coming report, the first without the player.
+    /// </summary>
+    private void HandOverLeavers(uint turn)
     {
         foreach (var (playerId, state) in cell.Members)
         {
@@ -370,10 +474,25 @@ public sealed class CellHost
                 continue;
             }
 
+            hold.Hold(owner, handOver, reportNumber + 1, turn);
+        }
+    }
+
+    /// <summary>
+    /// Sends released hand-overs under the current fencing number, and from now on sends the player's states that
+    /// still arrive here on to the new owner, until the gateway has switched the route.
+    /// </summary>
+    private void SendHandOvers(
+        IReadOnlyList<(int Target, HandOver HandOver)> released,
+        uint turn,
+        List<(string Subject, byte[] Data, NatsHeaders? Headers)> toServers)
+    {
+        foreach (var (target, handOver) in released)
+        {
             var headers = new NatsHeaders { [FromServerHeader] = server.ToString(CultureInfo.InvariantCulture) };
-            toServers.Add((Subjects.Cell(owner, "handover"), Codec.EncodeInternal(handOver with { Fence = fence }), headers));
-            forwards[playerId] = (owner, turn + ForwardTurns);
-            log.WriteLine($"handed over {playerId} to {owner}");
+            toServers.Add((Subjects.Cell(target, "handover"), Codec.EncodeInternal(handOver with { Fence = fence }), headers));
+            forwards[handOver.PlayerId] = (target, turn + ForwardTurns);
+            log.WriteLine($"handed over {handOver.PlayerId} to {target}");
         }
     }
 
@@ -433,8 +552,11 @@ public sealed class CellHost
         return false;
     }
 
-    /// <summary>Stale: the reply's number and map are taken. Replaced: the server stops. Accepted: nothing changes.</summary>
-    private void TakeVerdict(OwnedReply reply)
+    /// <summary>
+    /// Stale: the reply's number and map are taken. Replaced: the held hand-overs are dropped and the server stops.
+    /// Accepted: the hand-overs held for this report or an earlier one are released, and returned to be sent.
+    /// </summary>
+    private IReadOnlyList<(int Target, HandOver HandOver)> TakeVerdict(OwnedReply reply)
     {
         switch (reply.Verdict)
         {
@@ -443,9 +565,12 @@ public sealed class CellHost
                 break;
             case Verdict.Replaced:
                 log.WriteLine($"cell server {server} was replaced (fencing number {fence} is old); it stops");
+                hold.Drop();
                 replaced = true;
-                break;
+                return [];
         }
+
+        return hold.Release(reply.Number, reply.Verdict);
     }
 
     /// <summary>
