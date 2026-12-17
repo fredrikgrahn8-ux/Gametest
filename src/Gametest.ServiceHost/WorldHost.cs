@@ -21,9 +21,7 @@ public sealed class WorldHost(World world, string presetJson, INatsClient nats, 
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         var tasks = new List<Task>
         {
-            Task.Run(() => ListenAsync(Kind.Join, Subjects.WorldJoin, linked.Token), CancellationToken.None),
-            Task.Run(() => ListenAsync(Kind.Assignment, Subjects.WorldAssignment, linked.Token), CancellationToken.None),
-            Task.Run(() => ListenAsync(Kind.Left, Subjects.WorldLeft, linked.Token), CancellationToken.None),
+            Task.Run(() => ListenAsync(linked.Token), CancellationToken.None),
             Task.Run(() => LoopAsync(linked.Token), CancellationToken.None),
         };
 
@@ -57,13 +55,21 @@ public sealed class WorldHost(World world, string presetJson, INatsClient nats, 
         return healthy;
     }
 
-    private async Task ListenAsync(Kind kind, string subject, CancellationToken cancellation)
+    /// <summary>One subscription for the whole world module, so NATS keeps the order of a player's join and left.</summary>
+    private async Task ListenAsync(CancellationToken cancellation)
     {
-        await foreach (var message in nats.SubscribeAsync<byte[]>(subject, cancellationToken: cancellation).ConfigureAwait(false))
+        await foreach (var message in nats.SubscribeAsync<byte[]>("world.>", cancellationToken: cancellation).ConfigureAwait(false))
         {
-            if (message.Data is { } data)
+            Kind? kind = message.Subject switch
             {
-                queue.Writer.TryWrite(new Incoming(kind, data, message.ReplyTo));
+                Subjects.WorldJoin => Kind.Join,
+                Subjects.WorldAssignment => Kind.Assignment,
+                Subjects.WorldLeft => Kind.Left,
+                _ => null,
+            };
+            if (kind is { } known && message.Data is { } data)
+            {
+                queue.Writer.TryWrite(new Incoming(known, data, message.ReplyTo));
             }
         }
     }
@@ -103,16 +109,19 @@ public sealed class WorldHost(World world, string presetJson, INatsClient nats, 
             return;
         }
 
+        JoinReply reply;
         try
         {
-            var reply = world.Join(request.PlayerId);
-            await log.WriteLineAsync($"player joined {request.PlayerId} on cell server {reply.Server}").ConfigureAwait(false);
-            await ReplyAsync(item, Codec.EncodeInternal(reply), cancellation).ConfigureAwait(false);
+            reply = world.Join(request.PlayerId);
         }
         catch (InvalidOperationException)
         {
             await log.WriteLineAsync($"player {request.PlayerId} joined twice; the second join is ignored").ConfigureAwait(false);
+            return;
         }
+
+        await ReplyAsync(item, Codec.EncodeInternal(reply), cancellation).ConfigureAwait(false);
+        await log.WriteLineAsync($"player joined {request.PlayerId} on cell server {reply.Server}").ConfigureAwait(false);
     }
 
     private async Task ReplyAsync(Incoming item, byte[] bytes, CancellationToken cancellation)
