@@ -129,6 +129,7 @@ public sealed class CellHost
         var turn = TurnClock.TurnAt(DateTimeOffset.UtcNow);
         var toPlayers = new List<(int PlayerId, bool Reliable, IMessage Message)>();
         var toServers = new List<(string Subject, byte[] Data, NatsHeaders? Headers)>();
+        var directShadows = new List<(int Neighbour, byte[] Data)>();
 
         foreach (var expired in forwards.Where(f => f.Value.Until < turn).Select(f => f.Key).ToList())
         {
@@ -156,7 +157,7 @@ public sealed class CellHost
             }
         }
 
-        CastShadows(toServers);
+        CastShadows(toServers, directShadows);
 
         foreach (var (playerId, message) in cell.Tick(turn))
         {
@@ -172,6 +173,14 @@ public sealed class CellHost
         foreach (var (subject, data, headers) in toServers)
         {
             await nats.PublishAsync(subject, data, headers, cancellationToken: cancellation).ConfigureAwait(false);
+        }
+
+        // Direct shadows leave after the turn's hand-overs, as they do on NATS, where both go in this one loop. Sent
+        // earlier, the taker could get a shadow list without the player just handed to it before the hand-over, and
+        // the player would vanish there for a turn: more would change than the carrier.
+        foreach (var (neighbour, data) in directShadows)
+        {
+            Direct?.Send(neighbour, data);
         }
 
         foreach (var (playerId, reliable, message) in toPlayers)
@@ -370,10 +379,10 @@ public sealed class CellHost
 
     /// <summary>
     /// Sends each neighbour its shadows every turn, an empty list too, so a shadow that has left goes at once. With the
-    /// direct route the same bytes go out over UDP at once; otherwise they are published with the turn's other
-    /// messages.
+    /// direct route the same bytes are queued for UDP, sent after the turn's NATS messages; otherwise they are
+    /// published with them.
     /// </summary>
-    private void CastShadows(List<(string Subject, byte[] Data, NatsHeaders? Headers)> toServers)
+    private void CastShadows(List<(string Subject, byte[] Data, NatsHeaders? Headers)> toServers, List<(int Neighbour, byte[] Data)> directShadows)
     {
         var members = cell.Members;
         foreach (var neighbour in neighbours)
@@ -385,9 +394,9 @@ public sealed class CellHost
                     .Select(m => new Other(m.PlayerId, m.State)),
             ];
             var data = Codec.EncodeInternal(new ShadowCopies(server, near, fence));
-            if (Direct is { } direct)
+            if (Direct is not null)
             {
-                direct.Send(neighbour, data);
+                directShadows.Add((neighbour, data));
             }
             else
             {

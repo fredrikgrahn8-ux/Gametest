@@ -19,8 +19,15 @@ public class ShadowRouteTests
     {
         Assert.Equal(7801, ShadowRoutes.PortOf(1));
         Assert.Equal(7802, ShadowRoutes.PortOf(2));
-        Assert.Equal(ShadowRoutes.FirstPort + 2, ShadowRoutes.PortOf(2));
         Assert.Throws<ArgumentOutOfRangeException>(() => ShadowRoutes.PortOf(0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ShadowRoutes.PortOf(-1));
+    }
+
+    [Fact]
+    public void PortOfStopsAtTheLastPort()
+    {
+        Assert.Equal(65535, ShadowRoutes.PortOf(65535 - 7800));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ShadowRoutes.PortOf(65536 - 7800));
     }
 
     private static ShadowRoute Parsed(string? value)

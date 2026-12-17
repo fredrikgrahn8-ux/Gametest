@@ -13,22 +13,30 @@ internal sealed class DirectShadows : IAsyncDisposable
 {
     private readonly UdpClient socket;
     private readonly Action<byte[]> received;
-    private bool sendFailedSaid;
+    private readonly TextWriter log;
 
-    private DirectShadows(UdpClient socket, Action<byte[]> received)
+    // Each kind of failed send is said once.
+    private readonly HashSet<SocketError> failuresSaid = [];
+
+    private DirectShadows(UdpClient socket, Action<byte[]> received, TextWriter log)
     {
         this.socket = socket;
         this.received = received;
+        this.log = log;
     }
 
-    /// <summary>Binds 127.0.0.1 on this server's port; what arrives there goes to <paramref name="received"/>.</summary>
-    public static DirectShadows Open(int server, Action<byte[]> received)
+    /// <summary>
+    /// Binds 127.0.0.1 on this server's port; what arrives there goes to <paramref name="received"/>, and failed
+    /// sends are said on <paramref name="log"/>, the host's log.
+    /// </summary>
+    public static DirectShadows Open(int server, Action<byte[]> received, TextWriter log)
     {
         ArgumentNullException.ThrowIfNull(received);
-        return new(new UdpClient(new IPEndPoint(IPAddress.Loopback, ShadowRoutes.PortOf(server))), received);
+        ArgumentNullException.ThrowIfNull(log);
+        return new(new UdpClient(new IPEndPoint(IPAddress.Loopback, ShadowRoutes.PortOf(server))), received, log);
     }
 
-    /// <summary>Sends to a neighbour's port. A send that fails is logged once, and the turn goes on.</summary>
+    /// <summary>Sends to a neighbour's port. A send that fails is logged once per kind of failure, and the turn goes on.</summary>
     public void Send(int neighbour, byte[] data)
     {
         ArgumentNullException.ThrowIfNull(data);
@@ -38,10 +46,9 @@ internal sealed class DirectShadows : IAsyncDisposable
         }
         catch (SocketException e)
         {
-            if (!sendFailedSaid)
+            if (failuresSaid.Add(e.SocketErrorCode))
             {
-                sendFailedSaid = true;
-                Console.WriteLine($"sending shadows direct to cell server {neighbour} failed: {e.Message}");
+                log.WriteLine($"sending shadows direct to cell server {neighbour} failed: {e.Message}");
             }
         }
     }

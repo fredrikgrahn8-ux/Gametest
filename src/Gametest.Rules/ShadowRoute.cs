@@ -36,10 +36,17 @@ public static class ShadowRoutes
         }
     }
 
-    /// <summary>The UDP port cell server <paramref name="server"/> receives direct shadows on.</summary>
+    /// <summary>The highest server number that still has a port: 65535 − <see cref="FirstPort"/>.</summary>
+    public const int LastServer = System.Net.IPEndPoint.MaxPort - FirstPort;
+
+    /// <summary>
+    /// The UDP port cell server <paramref name="server"/> receives direct shadows on. Throws for a server ≤ 0, and for
+    /// one whose port would pass 65535.
+    /// </summary>
     public static int PortOf(int server)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(server);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(server, LastServer);
         return FirstPort + server;
     }
 }

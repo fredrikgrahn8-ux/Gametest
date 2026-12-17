@@ -64,7 +64,7 @@ if (shadowRoute == ShadowRoute.Direct)
 {
     try
     {
-        direct = DirectShadows.Open(server, inbox.PostShadows);
+        direct = DirectShadows.Open(server, inbox.PostShadows, Console.Out);
     }
     catch (System.Net.Sockets.SocketException e)
     {
