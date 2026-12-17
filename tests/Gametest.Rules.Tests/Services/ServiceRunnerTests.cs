@@ -211,29 +211,6 @@ public class ServiceRunnerTests
         }
     }
 
-    private sealed class SafeLog : StringWriter
-    {
-        private readonly Lock _gate = new();
-
-        public override Task WriteLineAsync(string? value)
-        {
-            lock (_gate)
-            {
-                WriteLine(value);
-            }
-
-            return Task.CompletedTask;
-        }
-
-        public override string ToString()
-        {
-            lock (_gate)
-            {
-                return base.ToString();
-            }
-        }
-    }
-
     private sealed class ThrowingModule(string name, int throwTimes) : ServiceModule(name, "breaks")
     {
         private int _seen;

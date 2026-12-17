@@ -1,0 +1,108 @@
+using System.Reflection;
+using System.Xml.Linq;
+using Gametest.Rules.Services;
+using Gametest.ServiceHost;
+
+namespace Gametest.Rules.Tests.Services;
+
+/// <summary>
+/// Concept 16.1: the modules in the service host speak as strangers. Each is a project of its own that sees only the
+/// rule library, so the compiler stops one from reaching another's objects; these tests hold that shape.
+/// </summary>
+public class StrangersTests
+{
+    private static readonly string Root = FindRoot();
+    private static readonly string[] ProjectFolders = ["src", "tests", "client"];
+
+    [Fact]
+    public void EveryModuleProjectReferencesOnlyTheRuleLibrary()
+    {
+        var projects = Directory.GetDirectories(Path.Combine(Root, "src"), "Gametest.Services.*")
+            .SelectMany(d => Directory.GetFiles(d, "*.csproj"))
+            .ToList();
+
+        Assert.Equal(9, projects.Count);
+        foreach (var project in projects)
+        {
+            var xml = XDocument.Load(project);
+            var references = xml.Descendants("ProjectReference").Select(r => (string?)r.Attribute("Include") ?? "").ToList();
+            var reference = Assert.Single(references);
+            Assert.EndsWith("Gametest.Rules.csproj", reference.Replace('\\', '/'), StringComparison.Ordinal);
+            Assert.Empty(xml.Descendants("PackageReference"));
+        }
+    }
+
+    [Fact]
+    public void OnlyTheServiceHostAndTheTestsReferenceAModule()
+    {
+        var referring = ProjectFolders
+            .SelectMany(folder => Directory.GetFiles(Path.Combine(Root, folder), "*.csproj", SearchOption.AllDirectories))
+            .Where(path => !IsBuildOutput(path))
+            .Where(path => XDocument.Load(path).Descendants("ProjectReference")
+                .Any(r => ((string?)r.Attribute("Include") ?? "").Contains("Gametest.Services.", StringComparison.Ordinal)))
+            .Select(Path.GetFileName)
+            .ToList();
+
+        Assert.Equal(["Gametest.ServiceHost.csproj"], referring);
+    }
+
+    [Fact]
+    public void InTheServiceHostOnlyTheListNamesAModule()
+    {
+        var host = Path.Combine(Root, "src", "Gametest.ServiceHost");
+        var sources = Directory.GetFiles(host, "*.cs", SearchOption.AllDirectories).Where(path => !IsBuildOutput(path)).ToList();
+
+        Assert.Contains(sources, path => Path.GetFileName(path) == "ServiceModules.cs");
+        var naming = sources
+            .Where(path => File.ReadAllText(path).Contains("Gametest.Services", StringComparison.Ordinal))
+            .Select(Path.GetFileName);
+        Assert.Equal(["ServiceModules.cs"], naming);
+
+        var usings = XDocument.Load(Path.Combine(host, "Gametest.ServiceHost.csproj")).Descendants("Using")
+            .Select(u => (string?)u.Attribute("Include") ?? "");
+        Assert.DoesNotContain(usings, u => u.StartsWith("Gametest.Services", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AModuleHoldsNoStateOfItsOwn()
+    {
+        const BindingFlags all = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.FlattenHierarchy;
+        var baseFields = typeof(ServiceModule).GetFields(BindingFlags.Instance | all).Select(f => f.Name).ToHashSet();
+        Assert.NotEmpty(baseFields);
+
+        Assert.Equal(9, ServiceModules.All.Count);
+        foreach (var type in ServiceModules.All.Select(m => m.GetType()))
+        {
+            Assert.All(AllInstanceFields(type), f => Assert.Equal(typeof(ServiceModule), f.DeclaringType));
+            Assert.Empty(type.GetFields(BindingFlags.Static | all));
+        }
+    }
+
+    // Private fields of base classes are not returned by GetFields on a derived type, so walk the chain.
+    private static IEnumerable<FieldInfo> AllInstanceFields(Type? type)
+    {
+        for (; type is not null && type != typeof(object); type = type.BaseType)
+        {
+            foreach (var field in type.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+            {
+                yield return field;
+            }
+        }
+    }
+
+    private static bool IsBuildOutput(string path) =>
+        path.Split(Path.DirectorySeparatorChar).Any(part => part is "bin" or "obj");
+
+    private static string FindRoot()
+    {
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        {
+            if (File.Exists(Path.Combine(dir.FullName, "Gametest.slnx")))
+            {
+                return dir.FullName;
+            }
+        }
+
+        throw new InvalidOperationException("No folder above the tests holds Gametest.slnx.");
+    }
+}
