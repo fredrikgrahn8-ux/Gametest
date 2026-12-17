@@ -36,7 +36,7 @@ services:
         condition: service_healthy
     environment:
       PRESET: /app/presets/${PRESET:-across-the-border}.json
-      REGISTRY: Host=127.0.0.1;Port=55432;Username=gametest;Database=gametest
+      REGISTRY: Host=127.0.0.1;Port=55432;Username=gametest;Database=gametest;GSS Encryption Mode=Disable
     volumes:
       - ./servicehost:/app:ro
       - ./presets:/app/presets:ro

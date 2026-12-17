@@ -14,8 +14,10 @@ namespace Gametest.Gateway;
 /// The gateway: LiteNetLib connections from clients and LAN discovery on one side, NATS to the world module and
 /// the cell servers on the other. It keeps a route per player, asks the world module where a new player starts,
 /// and switches the route when a cell server says it has taken the player over; the client is told nothing of it.
-/// One loop touches the <see cref="NetManager"/>, the routes and everything derived from them; the NATS
-/// subscriptions and the join requests only queue what they receive for that loop.
+/// It keeps the newest partition map, refuses what a replaced cell server sends, and moves a fallen server's players
+/// to the server that got its cells. One loop touches the <see cref="NetManager"/>, the routes, the map and
+/// everything derived from them; the NATS subscriptions and the join requests only queue what they receive for that
+/// loop.
 /// </summary>
 public sealed class GatewayHost(BuildStamp stamp, INatsClient nats, TextWriter log, int port = Protocol.Port)
 {
@@ -30,11 +32,14 @@ public sealed class GatewayHost(BuildStamp stamp, INatsClient nats, TextWriter l
 
     private readonly Channel<byte[]> toPlayer = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = true });
     private readonly Channel<byte[]> routeChanges = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = true });
+    private readonly Channel<byte[]> partitionChanges = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = true });
     private readonly Channel<(int PlayerId, JoinReply? Reply)> joinReplies = Channel.CreateUnbounded<(int PlayerId, JoinReply? Reply)>(new UnboundedChannelOptions { SingleReader = true });
     private readonly Routes routes = new();
     private readonly Dictionary<int, NetPeer> peers = [];
     private readonly Dictionary<NetPeer, int> players = [];
     private readonly List<(string Subject, byte[] Data)> publishQueue = [];
+    private readonly HashSet<(int Server, long Fence)> refusalsLogged = [];
+    private PartitionMap? map;
     private int lastPlayerId;
     private CancellationToken stopping;
 
@@ -79,6 +84,11 @@ public sealed class GatewayHost(BuildStamp stamp, INatsClient nats, TextWriter l
                 token =>
                 {
                     stopping = token;
+                    return ListenForPartitionAsync(token);
+                },
+                token =>
+                {
+                    stopping = token;
                     return LoopAsync(manager, token);
                 }).ConfigureAwait(false);
         }
@@ -106,6 +116,17 @@ public sealed class GatewayHost(BuildStamp stamp, INatsClient nats, TextWriter l
             if (message.Data is { } data)
             {
                 routeChanges.Writer.TryWrite(data);
+            }
+        }
+    }
+
+    private async Task ListenForPartitionAsync(CancellationToken cancellation)
+    {
+        await foreach (var message in nats.SubscribeAsync<byte[]>(Subjects.PartitionChanged, cancellationToken: cancellation).ConfigureAwait(false))
+        {
+            if (message.Data is { } data)
+            {
+                partitionChanges.Writer.TryWrite(data);
             }
         }
     }
@@ -178,6 +199,13 @@ public sealed class GatewayHost(BuildStamp stamp, INatsClient nats, TextWriter l
                 OnJoinReply(joined.PlayerId, joined.Reply);
             }
 
+            // Before the route changes and the states: a move's taken message is queued before any later state of
+            // the moved player, and a route from a replaced server is refused under the newest map.
+            while (partitionChanges.Reader.TryRead(out var partition))
+            {
+                OnPartitionChanged(partition);
+            }
+
             while (routeChanges.Reader.TryRead(out var change))
             {
                 OnRoute(change);
@@ -212,7 +240,7 @@ public sealed class GatewayHost(BuildStamp stamp, INatsClient nats, TextWriter l
             return;
         }
 
-        if (envelope.Payload is not { Length: > 0 })
+        if (envelope.Payload is not { Length: > 0 } || !IsCurrent(envelope.Server, envelope.Fence))
         {
             return;
         }
@@ -302,6 +330,11 @@ public sealed class GatewayHost(BuildStamp stamp, INatsClient nats, TextWriter l
             return;
         }
 
+        if (!IsCurrent(route.Server, route.Fence))
+        {
+            return;
+        }
+
         if (routes.ServerOf(route.PlayerId) is null)
         {
             log.WriteLine($"player {route.PlayerId} has gone; cell server {route.Server} is told it left");
@@ -311,6 +344,53 @@ public sealed class GatewayHost(BuildStamp stamp, INatsClient nats, TextWriter l
 
         routes.Set(route.PlayerId, route.Server);
         log.WriteLine($"switched {route.PlayerId} to cell server {route.Server}");
+    }
+
+    /// <summary>
+    /// The world module changed the partition. The newest map by version is kept; for each move, the players routed
+    /// to the server that lost its cells go to the one that got them, which is told to take each one up from its
+    /// next state. The taken message is queued before any later state of the player, on the same connection.
+    /// </summary>
+    private void OnPartitionChanged(byte[] data)
+    {
+        if (Codec.TryDecodeInternal<PartitionChanged>(data) is not { } changed)
+        {
+            return;
+        }
+
+        if (map is not null && changed.Map.Version <= map.Version)
+        {
+            return;
+        }
+
+        map = changed.Map;
+        foreach (var move in changed.Moves)
+        {
+            foreach (var playerId in routes.Move(move.From, move.To))
+            {
+                publishQueue.Add((Subjects.Cell(move.To, "taken"), Codec.EncodeEnvelope(new Envelope(playerId, true, []))));
+                log.WriteLine($"moved {playerId} from cell server {move.From} to cell server {move.To}");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Whether a message from the cell server is from its running instance under the newest map. The first refusal
+    /// of each server and number is logged.
+    /// </summary>
+    private bool IsCurrent(int server, long fence)
+    {
+        if (Fencing.IsCurrentInstance(map, server, fence))
+        {
+            return true;
+        }
+
+        if (refusalsLogged.Add((server, fence)))
+        {
+            log.WriteLine($"refused a message from cell server {server}: fencing number {fence} is old");
+        }
+
+        return false;
     }
 
     private void OnPeerDisconnected(NetPeer peer)

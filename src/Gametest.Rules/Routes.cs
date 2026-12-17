@@ -14,6 +14,18 @@ public sealed class Routes
     /// <summary>The player's cell server, or null when the player has no route.</summary>
     public int? ServerOf(int playerId) => servers.TryGetValue(playerId, out var server) ? server : null;
 
+    /// <summary>Routes every player on <paramref name="from"/> to <paramref name="to"/>; returns them in ascending order.</summary>
+    public IReadOnlyList<int> Move(int from, int to)
+    {
+        var moved = servers.Where(route => route.Value == from).Select(route => route.Key).Order().ToList();
+        foreach (var playerId in moved)
+        {
+            servers[playerId] = to;
+        }
+
+        return moved;
+    }
+
     /// <summary>Forgets the player's route; false when it had none.</summary>
     public bool Remove(int playerId) => servers.Remove(playerId);
 }
