@@ -75,7 +75,7 @@ text = "Start test match (2 windows)"
 
 [node name="Preset" type="Label" parent="Center/Lines/Buttons"]
 layout_mode = 2
-text = "preset: two-close"
+text = "preset: across-the-border"
 
 [node name="MeasureButtons" type="HBoxContainer" parent="Center/Lines"]
 layout_mode = 2

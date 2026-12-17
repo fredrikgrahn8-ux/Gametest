@@ -62,43 +62,25 @@ public sealed class GatewayHost(BuildStamp stamp, INatsClient nats, TextWriter l
         await log.WriteLineAsync($"gateway {stamp.Display}, listening on udp {port.ToString(System.Globalization.CultureInfo.InvariantCulture)}").ConfigureAwait(false);
         try
         {
-            using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
-            stopping = linked.Token;
-            var tasks = new List<Task>
-            {
-                Task.Run(() => ListenAsync(linked.Token), CancellationToken.None),
-                Task.Run(() => ListenForRoutesAsync(linked.Token), CancellationToken.None),
-                Task.Run(() => LoopAsync(manager, linked.Token), CancellationToken.None),
-            };
-
-            await Task.WhenAny(tasks).ConfigureAwait(false);
-            await linked.CancelAsync().ConfigureAwait(false);
-
-            var healthy = true;
-            foreach (var task in tasks)
-            {
-                try
+            return await Supervisor.RunAsync(
+                "the gateway",
+                log,
+                cancellation,
+                token =>
                 {
-                    await task.ConfigureAwait(false);
-                }
-                catch (OperationCanceledException) when (cancellation.IsCancellationRequested || linked.IsCancellationRequested)
+                    stopping = token;
+                    return ListenAsync(token);
+                },
+                token =>
                 {
-                    // Ended with the token.
-                }
-                catch (Exception e)
+                    stopping = token;
+                    return ListenForRoutesAsync(token);
+                },
+                token =>
                 {
-                    healthy = false;
-                    await log.WriteLineAsync($"the gateway stops because a part of it failed: {e.Message}").ConfigureAwait(false);
-                }
-            }
-
-            if (healthy && !cancellation.IsCancellationRequested)
-            {
-                await log.WriteLineAsync("the gateway stops because a part of it ended unexpectedly").ConfigureAwait(false);
-                healthy = false;
-            }
-
-            return healthy;
+                    stopping = token;
+                    return LoopAsync(manager, token);
+                }).ConfigureAwait(false);
         }
         finally
         {

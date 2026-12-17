@@ -18,41 +18,7 @@ public sealed class WorldHost(World world, string presetJson, INatsClient nats, 
     /// <summary>Runs until cancelled or until a part fails. Returns false on failure.</summary>
     public async Task<bool> RunAsync(CancellationToken cancellation)
     {
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
-        var tasks = new List<Task>
-        {
-            Task.Run(() => ListenAsync(linked.Token), CancellationToken.None),
-            Task.Run(() => LoopAsync(linked.Token), CancellationToken.None),
-        };
-
-        await Task.WhenAny(tasks).ConfigureAwait(false);
-        await linked.CancelAsync().ConfigureAwait(false);
-
-        var healthy = true;
-        foreach (var task in tasks)
-        {
-            try
-            {
-                await task.ConfigureAwait(false);
-            }
-            catch (OperationCanceledException) when (cancellation.IsCancellationRequested || linked.IsCancellationRequested)
-            {
-                // Ended with the token.
-            }
-            catch (Exception e)
-            {
-                healthy = false;
-                await log.WriteLineAsync($"the service host stops because a part of it failed: {e.Message}").ConfigureAwait(false);
-            }
-        }
-
-        if (healthy && !cancellation.IsCancellationRequested)
-        {
-            await log.WriteLineAsync("the service host stops because a part of it ended unexpectedly").ConfigureAwait(false);
-            healthy = false;
-        }
-
-        return healthy;
+        return await Supervisor.RunAsync("the service host", log, cancellation, ListenAsync, LoopAsync).ConfigureAwait(false);
     }
 
     /// <summary>One subscription for the whole world module, so NATS keeps the order of a player's join and left.</summary>

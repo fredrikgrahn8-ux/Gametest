@@ -6,7 +6,7 @@ using NATS.Net;
 
 var stamp = BuildInfo.Read(Assembly.GetEntryAssembly() ?? typeof(WorldHost).Assembly);
 var natsUrl = Environment.GetEnvironmentVariable("NATS_URL") is { Length: > 0 } url ? url : "nats://127.0.0.1:4222";
-var presetSetting = Environment.GetEnvironmentVariable("PRESET") is { Length: > 0 } p ? p : "presets/two-close.json";
+var presetSetting = Environment.GetEnvironmentVariable("PRESET") is { Length: > 0 } p ? p : "presets/across-the-border.json";
 var presetPath = Path.IsPathRooted(presetSetting) ? presetSetting : Path.Combine(AppContext.BaseDirectory, presetSetting);
 
 string presetJson;

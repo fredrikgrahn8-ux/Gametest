@@ -41,10 +41,8 @@ services:
       - servicehost
     environment:
       CELL_SERVER_ID: "1"
-      PRESET: /app/presets/${PRESET:-across-the-border}.json
     volumes:
       - ./cellserver:/app:ro
-      - ./presets:/app/presets:ro
     command: ["dotnet", "/app/Gametest.CellServer.dll"]
 
   cellserver-2:
@@ -56,8 +54,6 @@ services:
       - servicehost
     environment:
       CELL_SERVER_ID: "2"
-      PRESET: /app/presets/${PRESET:-across-the-border}.json
     volumes:
       - ./cellserver:/app:ro
-      - ./presets:/app/presets:ro
     command: ["dotnet", "/app/Gametest.CellServer.dll"]

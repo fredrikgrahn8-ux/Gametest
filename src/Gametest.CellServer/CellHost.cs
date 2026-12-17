@@ -42,41 +42,7 @@ public sealed class CellHost(Cell cell, Preset preset, int server, string server
     /// <summary>Runs until cancelled or until a listener or the turn loop fails. Returns false on failure.</summary>
     public async Task<bool> RunAsync(CancellationToken cancellation)
     {
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
-        var tasks = new List<Task>
-        {
-            Task.Run(() => ListenAsync(linked.Token), CancellationToken.None),
-            Task.Run(() => TurnLoopAsync(linked.Token), CancellationToken.None),
-        };
-
-        await Task.WhenAny(tasks).ConfigureAwait(false);
-        await linked.CancelAsync().ConfigureAwait(false);
-
-        var healthy = true;
-        foreach (var task in tasks)
-        {
-            try
-            {
-                await task.ConfigureAwait(false);
-            }
-            catch (OperationCanceledException) when (cancellation.IsCancellationRequested || linked.IsCancellationRequested)
-            {
-                // Ended with the token.
-            }
-            catch (Exception e)
-            {
-                healthy = false;
-                await log.WriteLineAsync($"the cell server stops because a part of it failed: {e.Message}").ConfigureAwait(false);
-            }
-        }
-
-        if (healthy && !cancellation.IsCancellationRequested)
-        {
-            await log.WriteLineAsync("the cell server stops because a part of it ended unexpectedly").ConfigureAwait(false);
-            healthy = false;
-        }
-
-        return healthy;
+        return await Supervisor.RunAsync("the cell server", log, cancellation, ListenAsync, TurnLoopAsync).ConfigureAwait(false);
     }
 
     private async Task TurnLoopAsync(CancellationToken cancellation)
