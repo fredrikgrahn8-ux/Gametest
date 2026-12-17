@@ -8,6 +8,7 @@
 #
 # Jobs under judges:
 #   client     Godot's export of the Windows client, uploaded as client-windows (tools/play.ps1 fetches it)
+#   bot        the bot for Windows, uploaded as bot-windows (tools/bots.ps1 fetches it)
 #   cluster    the gateway, the cell server and the service host for Linux, uploaded as cluster-linux (tools/cluster.sh fetches it)
 #   smoke      that cluster (two cell servers, the service host and PostgreSQL) started with Docker Compose and one
 #              headless client: it must join and all keep running
@@ -97,7 +98,7 @@ jobs:
             /d:sonar.host.url="https://sonarcloud.io" \
             /d:sonar.token="$SONAR_TOKEN" \
             /d:sonar.exclusions="docs/**,reports/**,research_notes/**" \
-            /d:sonar.coverage.exclusions="client/**,tools/**,src/Gametest.CellServer/Program.cs,src/Gametest.CellServer/CellHost.cs,src/Gametest.Gateway/Program.cs,src/Gametest.Gateway/GatewayHost.cs,src/Gametest.ServiceHost/Program.cs,src/Gametest.ServiceHost/WorldHost.cs,src/Gametest.ServiceHost/PostgresRegistryStore.cs,src/Gametest.ServiceHost/ServiceEndpoints.cs,src/Gametest.Bot/Program.cs,src/Gametest.BotCheck/Program.cs,src/Gametest.BotCheck/HistoryReader.cs" \
+            /d:sonar.coverage.exclusions="client/**,tools/**,src/Gametest.CellServer/Program.cs,src/Gametest.CellServer/CellHost.cs,src/Gametest.Gateway/Program.cs,src/Gametest.Gateway/GatewayHost.cs,src/Gametest.ServiceHost/Program.cs,src/Gametest.ServiceHost/WorldHost.cs,src/Gametest.ServiceHost/PostgresRegistryStore.cs,src/Gametest.ServiceHost/ServiceEndpoints.cs,src/Gametest.Bot/Program.cs,src/Gametest.BotCheck/Program.cs,src/Gametest.BotCheck/HistoryReader.cs,src/Gametest.CellServer/DirectShadows.cs" \
             /d:sonar.cs.opencover.reportsPaths="TestResults/**/coverage.opencover.xml" \
             /d:sonar.qualitygate.wait=true \
             /d:sonar.qualitygate.timeout=600
@@ -156,6 +157,25 @@ jobs:
         with:
           name: client-windows
           path: out/client/
+          if-no-files-found: error
+
+  bot:
+    name: bot
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Publish the bot for Windows
+        run: dotnet publish src/Gametest.Bot/Gametest.Bot.csproj -c Release -r win-x64 --self-contained -o out/bot-windows
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bot-windows
+          path: out/bot-windows/
           if-no-files-found: error
 
   cluster:
@@ -267,7 +287,7 @@ jobs:
   judges:
     name: judges
     if: always()
-    needs: [build, sonarqube, client, cluster, smoke]
+    needs: [build, sonarqube, client, bot, cluster, smoke]
     runs-on: ubuntu-latest
     steps:
       - name: Every judge green
