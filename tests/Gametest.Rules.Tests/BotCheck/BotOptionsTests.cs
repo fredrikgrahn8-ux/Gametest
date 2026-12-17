@@ -1,0 +1,53 @@
+using System.Net;
+using Gametest.Rules.BotCheck;
+
+namespace Gametest.Rules.Tests.BotCheck;
+
+public class BotOptionsTests
+{
+    [Fact]
+    public void ParsesTheCheckForm()
+    {
+        var options = BotOptions.Parse(["--address", "127.0.0.1", "--count", "30", "--seconds", "60", "--report", "r"]);
+
+        Assert.Equal(new BotOptions(IPAddress.Loopback, 30, 60, "r"), options);
+    }
+
+    [Fact]
+    public void ParsesTheCommandForm()
+    {
+        var options = BotOptions.Parse(["--count", "40", "--seconds", "90"]);
+
+        Assert.Equal(new BotOptions(null, 40, 90, null), options);
+    }
+
+    [Fact]
+    public void ParsesTheLimits()
+    {
+        Assert.NotNull(BotOptions.Parse(["--count", "1", "--seconds", "1"]));
+        Assert.NotNull(BotOptions.Parse(["--count", "200", "--seconds", "1"]));
+    }
+
+    [Theory]
+    [InlineData("--count", "3", "--seconds")]
+    [InlineData("--count", "0", "--seconds", "5")]
+    [InlineData("--count", "201", "--seconds", "5")]
+    [InlineData("--count", "3", "--seconds", "-1")]
+    [InlineData("--count", "3", "--seconds", "0")]
+    [InlineData("--count", "3", "--seconds", "5", "--speed", "3")]
+    [InlineData("--count", "3", "--count", "4", "--seconds", "5")]
+    [InlineData("--address", "nowhere", "--count", "3", "--seconds", "5")]
+    [InlineData("--count", "3", "--seconds", "5", "--report", "")]
+    [InlineData("--seconds", "5")]
+    [InlineData("--count", "3")]
+    public void RefusesBadArguments(params string[] args)
+    {
+        Assert.Null(BotOptions.Parse(args));
+    }
+
+    [Fact]
+    public void TheUsageNamesTheFlags()
+    {
+        Assert.Equal("usage: Gametest.Bot [--address <ip>] --count <n> --seconds <s> [--report <path>]", BotOptions.Usage);
+    }
+}

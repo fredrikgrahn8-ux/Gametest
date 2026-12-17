@@ -7,12 +7,12 @@ namespace Gametest.Rules.BotCheck;
 /// <summary>
 /// One bot's own account of its run, without a socket: what it was told (its <c>Welcome</c>, the cell server each
 /// <see cref="TestInfo"/> names), the state it sends next, by <see cref="BotWalk"/> from its <c>Welcome</c> place, and
-/// its <see cref="BotRecord"/>. A hand-over is a change of the cell server <see cref="TestInfo"/> names while its
+/// its <see cref="BotRecord"/>; with <see cref="BotMeasures"/> it also gives what it sent and received to the measurements. A hand-over is a change of the cell server <see cref="TestInfo"/> names while its
 /// borders stay as they were: the bot walked over the line. A change that comes with new borders (a cell move, a
 /// drift, a replacement and take-up) moved the line, not the bot, so it is not counted; a bot that stands still then
 /// counts none.
 /// </summary>
-public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset startedAt)
+public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset startedAt, BotMeasures? measures = null)
 {
     private Welcome? welcome;
     private DateTimeOffset welcomedAt;
@@ -23,6 +23,9 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
     private bool refused;
     private int handOvers;
     private DateTimeOffset? leftAt;
+
+    /// <summary>The bot's player id from its <c>Welcome</c>; 0 before it.</summary>
+    public int Player => welcome?.PlayerId ?? 0;
 
     /// <summary>Whether the bot has left: refused, lost, or said goodbye.</summary>
     public bool Left => leftAt is not null;
@@ -37,11 +40,24 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
                 welcomedAt = at;
                 turn = w.Turn;
                 break;
+            case WorldState world when welcome is not null:
+                measures?.Received(Player, world, at);
+                break;
             case TestInfo info:
                 var seen = new HashSet<BorderSegment>(info.Borders);
-                if (cellServer is { } before && before != info.CellServer && seen.SetEquals(borders))
+                var handOver = cellServer is { } before && before != info.CellServer && seen.SetEquals(borders);
+                if (handOver)
                 {
                     handOvers++;
+                }
+
+                if (welcome is not null)
+                {
+                    measures?.OnServer(Player, info.CellServer);
+                    if (handOver)
+                    {
+                        measures?.HandOver(Player, at);
+                    }
                 }
 
                 cellServer = info.CellServer;
@@ -51,10 +67,17 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
     }
 
     /// <summary>The state to send at <paramref name="now"/>, with the next turn; none before the <c>Welcome</c> or after leaving.</summary>
-    public PlayerState? Next(DateTimeOffset now) =>
-        welcome is { } w && leftAt is null
-            ? new PlayerState(turn++, BotWalk.At(pattern, index, w.Place, now - welcomedAt))
-            : null;
+    public PlayerState? Next(DateTimeOffset now)
+    {
+        if (welcome is not { } w || leftAt is not null)
+        {
+            return null;
+        }
+
+        var next = new PlayerState(turn++, BotWalk.At(pattern, index, w.Place, now - welcomedAt));
+        measures?.Sent(w.PlayerId, next.State, now);
+        return next;
+    }
 
     /// <summary>The bot leaves at <paramref name="at"/>; only the first leaving counts.</summary>
     public void Leave(DateTimeOffset at) => leftAt ??= at;
