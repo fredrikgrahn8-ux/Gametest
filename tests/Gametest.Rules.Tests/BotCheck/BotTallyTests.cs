@@ -1,0 +1,121 @@
+using Gametest.Rules.BotCheck;
+using Gametest.Rules.Protocol;
+
+namespace Gametest.Rules.Tests.BotCheck;
+
+public class BotTallyTests
+{
+    private static readonly DateTimeOffset T = new(2026, 12, 17, 12, 0, 0, TimeSpan.Zero);
+
+    private static Welcome WelcomeAt(int player, int xCm) => new(player, 100, new State(xCm, 0, 0), "commit");
+
+    [Fact]
+    public void ABotNeverWelcomedIsPlayerZeroAndSendsNothing()
+    {
+        var tally = new BotTally(3, WalkPattern.Crowd, T);
+
+        Assert.Null(tally.Next(T + TimeSpan.FromSeconds(1)));
+        tally.Leave(T + TimeSpan.FromSeconds(5));
+
+        Assert.Equal(new BotRecord(0, T, T + TimeSpan.FromSeconds(5), 0), tally.Record(T + TimeSpan.FromSeconds(9)));
+    }
+
+    [Fact]
+    public void AWelcomedBotWalksFromItsPlaceWithTurnsFromTheWelcome()
+    {
+        var tally = new BotTally(0, WalkPattern.Crowd, T);
+        tally.Take(WelcomeAt(7, 0), T + TimeSpan.FromSeconds(1));
+
+        var first = tally.Next(T + TimeSpan.FromSeconds(1));
+        var second = tally.Next(T + TimeSpan.FromSeconds(2));
+
+        Assert.Equal(new PlayerState(100, BotWalk.At(WalkPattern.Crowd, 0, new State(0, 0, 0), TimeSpan.Zero)), first);
+        Assert.Equal(new PlayerState(101, BotWalk.At(WalkPattern.Crowd, 0, new State(0, 0, 0), TimeSpan.FromSeconds(1))), second);
+        Assert.Equal(-500, second!.State.XCm);
+    }
+
+    [Fact]
+    public void ASecondWelcomeIsIgnored()
+    {
+        var tally = new BotTally(0, WalkPattern.Crowd, T);
+        tally.Take(WelcomeAt(7, 0), T + TimeSpan.FromSeconds(1));
+        tally.Take(WelcomeAt(8, 900), T + TimeSpan.FromSeconds(2));
+        tally.Leave(T + TimeSpan.FromSeconds(3));
+
+        Assert.Equal(new BotRecord(7, T + TimeSpan.FromSeconds(1), T + TimeSpan.FromSeconds(3), 0), tally.Record(T));
+    }
+
+    [Fact]
+    public void AHandOverIsAChangeOfCellServerNotARepeatedTestInfo()
+    {
+        var tally = new BotTally(0, WalkPattern.Cross, T);
+        tally.Take(WelcomeAt(7, 0), T);
+        foreach (var server in new[] { 1, 1, 2, 2, 1, 2 })
+        {
+            tally.Take(new TestInfo(server, []), T);
+        }
+
+        Assert.Equal(3, tally.Record(T).HandOvers);
+    }
+
+    [Fact]
+    public void AfterLeavingABotSendsNothingAndKeepsItsFirstLeavingTime()
+    {
+        var tally = new BotTally(0, WalkPattern.Crowd, T);
+        tally.Take(WelcomeAt(7, 0), T);
+        tally.Leave(T + TimeSpan.FromSeconds(4));
+        tally.Leave(T + TimeSpan.FromSeconds(6));
+
+        Assert.True(tally.Left);
+        Assert.Null(tally.Next(T + TimeSpan.FromSeconds(5)));
+        Assert.Equal(T + TimeSpan.FromSeconds(4), tally.Record(T + TimeSpan.FromSeconds(9)).LeftAt);
+    }
+
+    [Fact]
+    public void ABotStillHereAtTheEndLeavesThen()
+    {
+        var tally = new BotTally(0, WalkPattern.Crowd, T);
+        tally.Take(WelcomeAt(7, 0), T);
+
+        Assert.False(tally.Left);
+        Assert.Equal(T + TimeSpan.FromSeconds(9), tally.Record(T + TimeSpan.FromSeconds(9)).LeftAt);
+    }
+
+    [Fact]
+    public void ARecordLineIsJsonWithUtcIsoTimes()
+    {
+        var record = new BotRecord(7, new DateTimeOffset(2026, 12, 17, 13, 0, 0, 500, TimeSpan.FromHours(1)), T + TimeSpan.FromSeconds(60), 4);
+
+        Assert.Equal(
+            """{"player":7,"welcomedAt":"2026-12-17T12:00:00.5000000Z","leftAt":"2026-12-17T12:01:00.0000000Z","handOvers":4}""",
+            BotTally.ToLine(record));
+    }
+
+    [Fact]
+    public void ARecordLineRoundTrips()
+    {
+        BotRecord[] records =
+        [
+            new(7, T + TimeSpan.FromTicks(1234567), T + TimeSpan.FromSeconds(60), 4),
+            new(0, T, T + TimeSpan.FromSeconds(1), 0),
+        ];
+
+        foreach (var record in records)
+        {
+            var line = BotTally.ToLine(record);
+            Assert.Equal(record, BotTally.ParseLine(line));
+        }
+
+        Assert.Contains("\"player\":0,", BotTally.ToLine(records[1]), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("not json")]
+    [InlineData("""{"player":7,"leftAt":"2026-12-17T12:01:00Z","handOvers":4}""")]
+    [InlineData("""{"player":7,"welcomedAt":"yesterday","leftAt":"2026-12-17T12:01:00Z","handOvers":4}""")]
+    public void AMalformedLineIsRefused(string line)
+    {
+        Assert.Throws<FormatException>(() => BotTally.ParseLine(line));
+    }
+}

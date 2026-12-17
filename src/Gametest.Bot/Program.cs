@@ -1,8 +1,14 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Net;
-using Gametest.Bot;
+using Gametest.Client.Net;
+using Gametest.Rules.BotCheck;
 
 // dotnet Gametest.Bot.dll --address <ip> --count <n> --seconds <s> --report <path>
+//
+// A run of bots in one process: each bot is a player with its own Connection to the gateway, the client's own. One
+// loop polls them all 20 times a second and sends each welcomed bot's state every 100 ms. At the end each bot says
+// goodbye and its record is written. What needs no socket is in BotTally, in the rule library, and tested there.
 var options = new Dictionary<string, string>(StringComparer.Ordinal);
 for (var i = 0; i + 1 < args.Length; i += 2)
 {
@@ -26,17 +32,79 @@ Console.CancelKeyPress += (_, e) =>
 };
 
 Console.WriteLine($"bots: {count} for {seconds} s against {address}");
-IReadOnlyList<Gametest.Rules.BotCheck.BotRecord> records;
+var pollEvery = TimeSpan.FromMilliseconds(50);
+var sendEvery = TimeSpan.FromMilliseconds(100);
+var length = TimeSpan.FromSeconds(seconds);
+var started = DateTimeOffset.UtcNow;
+var bots = new List<(BotTally Tally, Connection Connection)>();
+for (var i = 0; i < count; i++)
+{
+    var index = i;
+    var tally = new BotTally(index, BotWalk.PatternOf(index, count), started);
+    var connection = new Connection(address);
+    connection.Received += message => tally.Take(message, DateTimeOffset.UtcNow);
+    connection.Refused += reason => End(index, tally, $"was refused: {reason}");
+    connection.Lost += reason => End(index, tally, $"lost its connection: {reason}");
+    bots.Add((tally, connection));
+}
+
 try
 {
-    records = await new BotRun(address, count, TimeSpan.FromSeconds(seconds), Console.Out).RunAsync(stop.Token);
+    foreach (var (_, connection) in bots)
+    {
+        connection.Connect();
+    }
+
+    var clock = Stopwatch.StartNew();
+    var sent = TimeSpan.Zero;
+    using var timer = new PeriodicTimer(pollEvery);
+    while (clock.Elapsed < length && await timer.WaitForNextTickAsync(stop.Token))
+    {
+        foreach (var (_, connection) in bots.Where(b => !b.Tally.Left))
+        {
+            connection.Poll();
+        }
+
+        if (clock.Elapsed - sent >= sendEvery)
+        {
+            sent = clock.Elapsed;
+            var now = DateTimeOffset.UtcNow;
+            foreach (var (tally, connection) in bots)
+            {
+                if (tally.Next(now) is { } state)
+                {
+                    connection.Send(state);
+                }
+            }
+        }
+    }
 }
 catch (OperationCanceledException)
 {
     await Console.Error.WriteLineAsync("bots: stopped before the end of the run");
     return 1;
 }
+finally
+{
+    // Each bot says goodbye to the gateway.
+    var end = DateTimeOffset.UtcNow;
+    foreach (var (tally, connection) in bots)
+    {
+        tally.Leave(end);
+        connection.Dispose();
+    }
+}
 
-await File.WriteAllLinesAsync(report, records.Select(BotRun.ToLine));
+var records = bots.Select(b => b.Tally.Record(DateTimeOffset.UtcNow)).ToList();
+await File.WriteAllLinesAsync(report, records.Select(BotTally.ToLine));
 Console.WriteLine($"bots: {records.Count(r => r.Player != 0)}/{count} welcomed, {records.Sum(r => r.HandOvers)} hand-overs; records in {report}");
 return 0;
+
+static void End(int index, BotTally tally, string why)
+{
+    if (!tally.Left)
+    {
+        tally.Leave(DateTimeOffset.UtcNow);
+        Console.WriteLine($"bot {index} {why}");
+    }
+}

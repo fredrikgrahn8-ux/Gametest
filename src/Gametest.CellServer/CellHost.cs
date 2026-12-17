@@ -156,6 +156,10 @@ public sealed class CellHost
             toPlayers.Add((playerId, false, message));
         }
 
+        // The report goes out before the hand-overs, on the same connection. That the world module then sees a giver's
+        // claim without a player before the taker's claim with it relies on the cluster's one NATS server and on the
+        // world module reading all reports through its one queue; a NATS cluster or a second world subscription would
+        // need another guarantee, or the bot check's "twice" may count a hand-over.
         await ReportAsync(cancellation).ConfigureAwait(false);
 
         foreach (var (subject, data, headers) in toServers)
@@ -494,12 +498,11 @@ public sealed class CellHost
 }
 
 /// <summary>
-/// A cell server's subscriptions to <c>cell.&lt;n&gt;.&gt;</c>, <c>partition.changed</c> and its own inbox for the verdicts
-/// on its reports, opened before it asks
-/// the world module for its assignment, and the one queue the turn loop reads. A cell server that comes back before it
-/// was replaced is told at once, after its assignment reply, that its players were moved to it, and the gateway sends
-/// each of them a <c>taken</c>; opened later, it would miss them, and those players would stand frozen for good.
-/// What arrives before the turn loop starts waits in the queue.
+/// A cell server's subscriptions to <c>cell.&lt;n&gt;.&gt;</c>, <c>partition.changed</c> and its own inbox for the
+/// verdicts on its reports, opened before it asks the world module for its assignment, and the one queue the turn loop
+/// reads. A cell server that comes back before it was replaced is told at once, after its assignment reply, that its
+/// players were moved to it, and the gateway sends each of them a <c>taken</c>; opened later, it would miss them, and
+/// those players would stand frozen for good. What arrives before the turn loop starts waits in the queue.
 /// </summary>
 public sealed class CellInbox : IAsyncDisposable
 {
