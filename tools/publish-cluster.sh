@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Publishes the gateway, the cell server, the service host, the bot and the bot check, and copies the compose files (the small form's and the full form's) and
-# the presets beside them: tools/publish-cluster.sh <out-dir>
+# Publishes the gateway, the cell server, the service host, the bot and the bot check, and copies the compose files
+# (the small form's and the full form's) and the presets beside them: tools/publish-cluster.sh <out-dir>
 set -euo pipefail
 
 if [[ $# -ne 1 ]]; then

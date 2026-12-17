@@ -44,11 +44,13 @@ cd "$dir"
 # One compose file for every docker compose call below; the service that logs the world module's lines is named here.
 export COMPOSE_FILE="$compose_file"
 world_service=servicehost
-registered_wanted=2
+servers=(1 2)
+services=()
 walk=()
 if [[ "$form" = "full" ]]; then
     world_service=module-world
-    registered_wanted=3
+    servers=(1 2 3)
+    services=(npc-strategy economy contracts structures delta social saving accounts shuttles)
     walk=(--walk corner)
     echo "bot check: the full form"
 fi
@@ -73,12 +75,31 @@ trap 'exit 143' TERM
 
 docker compose up -d --quiet-pull
 # As at the smoke run's start: every cell server registered with the world module, and the gateway listening.
-if ! WORLD="$world_service" WANTED="$registered_wanted" timeout 90 sh -c 'until [ "$(docker compose logs "$WORLD" | grep -c "cell server [0-9]* registered")" -ge "$WANTED" ] \
-        && docker compose logs gateway | grep -q "listening on udp"; do sleep 1; done'; then
-    echo "bot check: red: the cluster did not start within 90 s"
-    docker compose logs --no-color --tail 20
-    exit 1
-fi
+ready() {
+    local server service
+    for server in "${servers[@]}"; do
+        docker compose logs "$world_service" | grep -q "cell server $server registered" || return 1
+    done
+    docker compose logs gateway | grep -q "listening on udp" || return 1
+    # The full form: every service program has answered its one call over NATS.
+    for service in ${services[@]+"${services[@]}"}; do
+        docker compose logs "module-$service" | grep -q "every service answered: $service" || return 1
+    done
+}
+start=$SECONDS
+until ready; do
+    if (( SECONDS - start >= 90 )); then
+        echo "bot check: red: the cluster did not start within 90 s"
+        for service in ${services[@]+"${services[@]}"}; do
+            if ! docker compose logs "module-$service" | grep -q "every service answered: $service"; then
+                echo "bot check: red: module-$service did not log that its service answered"
+            fi
+        done
+        docker compose logs --no-color --tail 20
+        exit 1
+    fi
+    sleep 1
+done
 
 # The bots end on their own after their run and write their records then; the limit only ends a run that hangs.
 timeout --signal=INT $((seconds + 60)) dotnet "$dir/bot/Gametest.Bot.dll" \
@@ -105,6 +126,10 @@ fi
 if ! docker compose logs "$world_service" | grep "cell server 1 is silent" >/dev/null; then
     echo "bot check: red: cellserver-1 was not replaced while it was frozen"
     status=1
+fi
+if [[ "$form" = "full" ]]; then
+    # Which survivor took the silent server's cells.
+    docker compose logs --no-color "$world_service" | grep "is silent; its cells go to" | sed 's/^[^|]*| */bot check: /' || true
 fi
 
 # The cell manager's moves and drifts, as the service host logs them (ManagedChange.Describe).

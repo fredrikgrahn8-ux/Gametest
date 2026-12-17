@@ -69,15 +69,16 @@ if [[ ! -f "$dir/compose.yml" ]]; then
     mv "$tmp" "$dir"
 fi
 
+if [[ ! -f "$dir/$compose_file" ]]; then
+    echo "the build of pull request #$pr has no $compose_file, so it cannot start the $form form" >&2
+    exit 1
+fi
+
 address="$(hostname -I | awk '{print $1}')"
 echo "cluster of pull request #$pr, commit ${sha:0:7}, on $address:7777"
 echo "shadows travel through $shadows"
 
 cd "$dir"
-if [[ ! -f "$compose_file" ]]; then
-    echo "the build of pull request #$pr has no $compose_file, so it cannot start the $form form" >&2
-    exit 1
-fi
 status=0
 # Without --abort-on-container-exit: a replaced cell server exits by design, and Compose brings it back.
 # Ctrl+C still stops everything.
