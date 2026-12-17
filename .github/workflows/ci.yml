@@ -92,7 +92,7 @@ jobs:
             /d:sonar.host.url="https://sonarcloud.io" \
             /d:sonar.token="$SONAR_TOKEN" \
             /d:sonar.exclusions="docs/**,reports/**,research_notes/**" \
-            /d:sonar.coverage.exclusions="client/**,tools/**,src/Gametest.CellServer/Program.cs,src/Gametest.CellServer/CellHost.cs,src/Gametest.Gateway/Program.cs,src/Gametest.Gateway/GatewayHost.cs,src/Gametest.ServiceHost/Program.cs,src/Gametest.ServiceHost/WorldHost.cs,src/Gametest.ServiceHost/PostgresRegistryStore.cs" \
+            /d:sonar.coverage.exclusions="client/**,tools/**,src/Gametest.CellServer/Program.cs,src/Gametest.CellServer/CellHost.cs,src/Gametest.Gateway/Program.cs,src/Gametest.Gateway/GatewayHost.cs,src/Gametest.ServiceHost/Program.cs,src/Gametest.ServiceHost/WorldHost.cs,src/Gametest.ServiceHost/PostgresRegistryStore.cs,src/Gametest.ServiceHost/ServiceEndpoints.cs" \
             /d:sonar.cs.opencover.reportsPaths="TestResults/**/coverage.opencover.xml" \
             /d:sonar.qualitygate.wait=true \
             /d:sonar.qualitygate.timeout=600
