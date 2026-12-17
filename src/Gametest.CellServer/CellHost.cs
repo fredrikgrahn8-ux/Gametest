@@ -453,6 +453,7 @@ public sealed class CellHost
         {
             map = newMap;
             partition = Partition.FromMap(newMap);
+            DropShadowsOfTheFallen(newMap);
             neighbours = NeighboursIn(partition);
             changed = true;
         }
@@ -466,6 +467,21 @@ public sealed class CellHost
         if (changed)
         {
             log.WriteLine($"cell server {server} takes partition version {map.Version} with fencing number {fence}");
+        }
+    }
+
+    /// <summary>
+    /// A neighbour that went silent keeps its last shadows on screen until the registry gives its cells away; then
+    /// a server the map marks replaced, or that is no longer in the partition, has its shadows dropped.
+    /// </summary>
+    private void DropShadowsOfTheFallen(PartitionMap newMap)
+    {
+        foreach (var other in neighbours.Union(newMap.Servers.Select(s => s.Server)).Where(s => s != server))
+        {
+            if (!partition.Servers.Contains(other) || newMap.Servers.Any(s => s.Server == other && s.Replaced))
+            {
+                cell.DropShadowsOf(other);
+            }
         }
     }
 

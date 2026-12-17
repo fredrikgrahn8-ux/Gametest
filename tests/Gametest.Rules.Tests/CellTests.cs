@@ -212,6 +212,7 @@ public class CellTests
         cell.Tick(10);
         cell.Release(2);
 
+        Assert.Equal(5u, Cell.BridgeLifetimeTurns);
         Assert.Equal([new Other(2, East)], cell.Tick(15).Single().Message.Others);
         Assert.Empty(cell.Tick(16).Single().Message.Others);
     }
@@ -295,15 +296,60 @@ public class CellTests
     }
 
     [Fact]
-    public void ShadowsExpireAfterFiveTurns()
+    public void ASilentNeighboursShadowsAreHeldUntilItsReplacement()
     {
         var cell = new Cell();
         cell.Join(1, West, "abc");
         var shadow = new Other(7, East);
         cell.SetShadows(2, [shadow], 10);
 
-        Assert.Equal([shadow], cell.Tick(15).Single().Message.Others);
-        Assert.Empty(cell.Tick(16).Single().Message.Others);
+        // Held through the registry's wait for the silent server and one report interval more.
+        var replacementTurns = (uint)((Registry.ReplaceAfter + TimeSpan.FromSeconds(1)).TotalMilliseconds / TurnClock.TurnMilliseconds);
+        Assert.True(Cell.ShadowLifetimeTurns > replacementTurns);
+        Assert.Equal([shadow], cell.Tick(10 + replacementTurns).Single().Message.Others);
+        Assert.Equal([shadow], cell.Tick(10 + Cell.ShadowLifetimeTurns).Single().Message.Others);
+        Assert.Empty(cell.Tick(11 + Cell.ShadowLifetimeTurns).Single().Message.Others);
+    }
+
+    [Fact]
+    public void DroppedShadowsStayBrieflyAsBridges()
+    {
+        var cell = new Cell();
+        cell.Join(1, West, "abc");
+        cell.SetShadows(2, [new Other(7, East)], 10);
+        cell.SetShadows(3, [new Other(9, West)], 10);
+        cell.Tick(40);
+
+        cell.DropShadowsOf(2);
+
+        Assert.Equal([new Other(7, East), new Other(9, West)], cell.Tick(40 + Cell.BridgeLifetimeTurns).Single().Message.Others);
+        Assert.Equal([new Other(9, West)], cell.Tick(41 + Cell.BridgeLifetimeTurns).Single().Message.Others);
+    }
+
+    [Fact]
+    public void AFallenServersPlayerTakenUpHereIsListedOnce()
+    {
+        var cell = new Cell();
+        cell.Join(1, West, "abc");
+        cell.SetShadows(2, [new Other(7, East)], 10);
+        cell.Tick(40);
+        var on = new State(300, 0, 0);
+
+        cell.Expect(7);
+        Assert.Equal(UpdateResult.TakenUp, cell.Update(7, new PlayerState(41, on)));
+        Assert.Equal([new Other(7, on)], cell.Tick(41).Single(t => t.PlayerId == 1).Message.Others);
+
+        cell.DropShadowsOf(2);
+        Assert.Equal([new Other(7, on)], cell.Tick(42).Single(t => t.PlayerId == 1).Message.Others);
+        Assert.Equal([new Other(7, on)], cell.Tick(42 + Cell.ShadowLifetimeTurns).Single(t => t.PlayerId == 1).Message.Others);
+    }
+
+    [Fact]
+    public void DroppingTheShadowsOfAServerWithoutShadowsChangesNothing()
+    {
+        var cell = TwoPlayers();
+        cell.DropShadowsOf(2);
+        Assert.Equal([new Other(2, East)], cell.Tick(1).Single(t => t.PlayerId == 1).Message.Others);
     }
 
     [Fact]
