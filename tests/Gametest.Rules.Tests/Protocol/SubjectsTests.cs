@@ -26,6 +26,18 @@ public class SubjectsTests
         Assert.Equal(["world.join", "world.left", "world.assignment", "gateway.route", "gateway.to-player"], all);
     }
 
+    [Fact]
+    public void ServiceHelloIsServiceNameHello() =>
+        Assert.Equal("service.npc-strategy.hello", Subjects.ServiceHello("npc-strategy"));
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("Economy")]
+    [InlineData("a.b")]
+    [InlineData("a*")]
+    public void AServiceNameOfAnythingButLowerCaseLettersAndHyphensIsRefused(string name) =>
+        Assert.Throws<ArgumentException>(() => Subjects.ServiceHello(name));
+
     [Theory]
     [InlineData(1, true)]
     [InlineData(40000, false)]

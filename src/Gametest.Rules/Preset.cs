@@ -14,6 +14,9 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
     /// <summary>Whether the match draws the border line and the cell server's number.</summary>
     public bool ShowBorder { get; init; }
 
+    /// <summary>The cell manager's figures; the defaults when the preset has no "cellManager" block.</summary>
+    public CellManagerSettings CellManager { get; init; } = new();
+
     private static readonly JsonSerializerOptions Options = new() { PropertyNameCaseInsensitive = true };
 
     public static Preset Parse(string json)
@@ -33,12 +36,16 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
             throw new InvalidDataException("The preset has no places.");
         }
 
+        var cellManager = file.CellManager is { } c ? c.ToSettings() : new CellManagerSettings();
+        cellManager.Check();
+
         return new Preset(
             file.Name ?? string.Empty,
             places.ConvertAll(p => new State(p.XCm, p.ZCm, Heading.Normalise(p.HeadingCentiDegrees))))
         {
             Partition = file.Border is { } b ? Partition.SplitAtX(b.XCm, b.West, b.East) : Partition.SingleServer(),
             ShowBorder = file.ShowBorder,
+            CellManager = cellManager,
         };
     }
 
@@ -63,7 +70,25 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
         return new State(x, z, last.HeadingCentiDegrees);
     }
 
-    private sealed record PresetFile(string? Name, List<PlaceFile>? Places, BorderFile? Border, bool ShowBorder);
+    private sealed record PresetFile(string? Name, List<PlaceFile>? Places, BorderFile? Border, bool ShowBorder, CellManagerFile? CellManager);
+
+    private sealed record CellManagerFile(int? SplitAbove, int? MergeAtMost, int? ServerCeiling, int? ServerFloor, double? PaceSeconds)
+    {
+        public CellManagerSettings ToSettings()
+        {
+            var defaults = new CellManagerSettings();
+            return new CellManagerSettings
+            {
+                SplitAbove = SplitAbove ?? defaults.SplitAbove,
+                MergeAtMost = MergeAtMost ?? defaults.MergeAtMost,
+                ServerCeiling = ServerCeiling ?? defaults.ServerCeiling,
+                ServerFloor = ServerFloor ?? defaults.ServerFloor,
+                Pace = PaceSeconds is { } seconds
+                    ? (seconds is >= 0 and <= 86_400 ? TimeSpan.FromSeconds(seconds) : throw new InvalidDataException($"The cell manager's paceSeconds ({seconds}) is not from 0 to 86 400."))
+                    : defaults.Pace,
+            };
+        }
+    }
 
     private sealed record BorderFile(int XCm, int West, int East);
 

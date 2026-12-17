@@ -14,6 +14,15 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Gametest.Rules\Gametest.Rules.csproj" />
+    <ProjectReference Include="..\Gametest.Services.NpcStrategy\Gametest.Services.NpcStrategy.csproj" />
+    <ProjectReference Include="..\Gametest.Services.Economy\Gametest.Services.Economy.csproj" />
+    <ProjectReference Include="..\Gametest.Services.Contracts\Gametest.Services.Contracts.csproj" />
+    <ProjectReference Include="..\Gametest.Services.Structures\Gametest.Services.Structures.csproj" />
+    <ProjectReference Include="..\Gametest.Services.Delta\Gametest.Services.Delta.csproj" />
+    <ProjectReference Include="..\Gametest.Services.Social\Gametest.Services.Social.csproj" />
+    <ProjectReference Include="..\Gametest.Services.Saving\Gametest.Services.Saving.csproj" />
+    <ProjectReference Include="..\Gametest.Services.Accounts\Gametest.Services.Accounts.csproj" />
+    <ProjectReference Include="..\Gametest.Services.Shuttles\Gametest.Services.Shuttles.csproj" />
   </ItemGroup>
 
   <ItemGroup>

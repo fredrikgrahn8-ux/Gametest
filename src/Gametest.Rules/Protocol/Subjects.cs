@@ -27,6 +27,17 @@ public static class Subjects
 
         return $"cell.{server}.{kind}";
     }
+
+    /// <summary><c>service.&lt;name&gt;.hello</c>, where the name is lower-case letters and hyphens.</summary>
+    public static string ServiceHello(string name)
+    {
+        if (string.IsNullOrEmpty(name) || !name.All(c => c is (>= 'a' and <= 'z') or '-'))
+        {
+            throw new ArgumentException($"'{name}' is not a service name: use lower-case letters and hyphens.", nameof(name));
+        }
+
+        return $"service.{name}.hello";
+    }
 }
 
 /// <summary>What travels on a NATS subject: a player, whether the message is reliable, and the encoded message; Server and Fence are the sending cell server and its fencing number, both 0 when the gateway sends.</summary>

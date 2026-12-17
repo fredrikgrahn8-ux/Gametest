@@ -8,7 +8,7 @@ public class WorldTests
 
     private static World WorldOver(Preset preset, out Registry registry)
     {
-        registry = new Registry(preset.Partition);
+        registry = new Registry(preset.Partition, preset.CellManager);
         return new World(preset, registry);
     }
 

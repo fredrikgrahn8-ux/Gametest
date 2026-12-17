@@ -1,9 +1,20 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Gametest.Rules/Gametest.Rules.csproj" />
+    <Project Path="src/Gametest.Bot/Gametest.Bot.csproj" />
+    <Project Path="src/Gametest.BotCheck/Gametest.BotCheck.csproj" />
     <Project Path="src/Gametest.CellServer/Gametest.CellServer.csproj" />
     <Project Path="src/Gametest.ServiceHost/Gametest.ServiceHost.csproj" />
     <Project Path="src/Gametest.Gateway/Gametest.Gateway.csproj" />
+    <Project Path="src/Gametest.Services.NpcStrategy/Gametest.Services.NpcStrategy.csproj" />
+    <Project Path="src/Gametest.Services.Economy/Gametest.Services.Economy.csproj" />
+    <Project Path="src/Gametest.Services.Contracts/Gametest.Services.Contracts.csproj" />
+    <Project Path="src/Gametest.Services.Structures/Gametest.Services.Structures.csproj" />
+    <Project Path="src/Gametest.Services.Delta/Gametest.Services.Delta.csproj" />
+    <Project Path="src/Gametest.Services.Social/Gametest.Services.Social.csproj" />
+    <Project Path="src/Gametest.Services.Saving/Gametest.Services.Saving.csproj" />
+    <Project Path="src/Gametest.Services.Accounts/Gametest.Services.Accounts.csproj" />
+    <Project Path="src/Gametest.Services.Shuttles/Gametest.Services.Shuttles.csproj" />
   </Folder>
   <Folder Name="/client/">
     <Project Path="client/Gametest.Client.csproj" />

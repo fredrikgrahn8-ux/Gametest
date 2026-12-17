@@ -146,6 +146,44 @@ public class CodecTests
         Assert.Equal(2, back.Server);
         Assert.Equal(9, back.Fence);
         Assert.Equal([4, 5, 6], back.Players);
+        Assert.Empty(back.Loads);
+    }
+
+    [Fact]
+    public void OwnedReportCarriesItsLoads()
+    {
+        var back = Codec.DecodeInternal<OwnedReport>(Codec.EncodeInternal(new OwnedReport(2, 9, [4], [new CellLoad(3, -1, 0, 7)])));
+        Assert.Equal([new CellLoad(3, -1, 0, 7)], back.Loads);
+    }
+
+    [Fact]
+    public void AnOwnedReportFromBeforeTheLoadsDecodesWithNone()
+    {
+        int[] players = [4];
+        var old = MessagePackSerializer.Serialize(new object[] { 2, 9L, players });
+        var back = Codec.DecodeInternal<OwnedReport>(old);
+        Assert.Equal([4], back.Players);
+        Assert.Empty(back.Loads);
+    }
+
+    [Fact]
+    public void ReportAndReplyKeepTheirNumber()
+    {
+        var report = Codec.DecodeInternal<OwnedReport>(Codec.EncodeInternal(new OwnedReport(2, 9, [4], null, 17)));
+        Assert.Equal(17, report.Number);
+        var reply = Codec.DecodeInternal<OwnedReply>(Codec.EncodeInternal(new OwnedReply(Verdict.Accepted, 9, SampleMap(), 17)));
+        Assert.Equal(17, reply.Number);
+
+        int[] players = [4];
+        Assert.Equal(0, Codec.DecodeInternal<OwnedReport>(MessagePackSerializer.Serialize(new object[] { 2, 9L, players })).Number);
+        Assert.Equal(0, Codec.DecodeInternal<OwnedReply>(Codec.EncodeInternal(new OwnedReply(Verdict.Accepted, 9, SampleMap()))).Number);
+    }
+
+    [Fact]
+    public void AReportWithABadLoadIsRefused()
+    {
+        Assert.Null(Codec.TryDecodeInternal<OwnedReport>(Codec.EncodeInternal(new OwnedReport(2, 9, [4], [new CellLoad(4, 0, 0, 1)]))));
+        Assert.Null(Codec.TryDecodeInternal<OwnedReport>(Codec.EncodeInternal(new OwnedReport(2, 9, [4], [new CellLoad(3, 0, 0, -1)]))));
     }
 
     [Fact]
@@ -219,6 +257,21 @@ public class CodecTests
         Assert.False(new PartitionMap(1, [new CellOwner(0, 0, 0)], 1, []).IsValid());
         Assert.False(new PartitionMap(1, [], 1, [new ServerFence(0, 1, 1, false)]).IsValid());
         Assert.True(SampleMap().IsValid());
+    }
+
+    [Fact]
+    public void AMapWithOverlappingOrRepeatedLeavesIsRefusedOffTheWire()
+    {
+        PartitionMap Map(params CellOwner[] cells) => new(1, cells, 1, [new ServerFence(1, 1, 1, false)]);
+        var inside = Map(new CellOwner(0, 0, 1), new CellOwner(1, 0, 2, 2));
+        var twice = Map(new CellOwner(0, 0, 1), new CellOwner(0, 0, 2));
+        var sideBySide = Map(new CellOwner(-1, 0, 1, 1), new CellOwner(0, 0, 2, 3), new CellOwner(1, 0, 2));
+
+        Assert.False(inside.IsValid());
+        Assert.False(twice.IsValid());
+        Assert.True(sideBySide.IsValid());
+        Assert.Null(Codec.TryDecodeInternal<PartitionChanged>(Codec.EncodeInternal(new PartitionChanged(inside, []))));
+        Assert.NotNull(Codec.TryDecodeInternal<PartitionChanged>(Codec.EncodeInternal(new PartitionChanged(sideBySide, []))));
     }
 
     [Fact]

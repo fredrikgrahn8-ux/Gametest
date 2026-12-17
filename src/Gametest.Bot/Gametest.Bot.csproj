@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="LiteNetLib" Version="2.1.5" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Gametest.Rules\Gametest.Rules.csproj" />
+  </ItemGroup>
+
+  <!-- The client's own network code, linked, not copied: a bot sends what a client can send. -->
+  <ItemGroup>
+    <Compile Include="..\..\client\Net\Connection.cs" Link="Net\Connection.cs" />
+    <Compile Include="..\..\client\Net\Discovery.cs" Link="Net\Discovery.cs" />
+  </ItemGroup>
+
+  <Import Project="..\..\build\Commit.props" />
+
+</Project>
