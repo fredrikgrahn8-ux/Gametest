@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Gametest.Rules\Gametest.Rules.csproj" />
+    <ProjectReference Include="..\..\src\Gametest.ServiceHost\Gametest.ServiceHost.csproj" />
   </ItemGroup>
 
   <Import Project="..\..\build\Commit.props" />

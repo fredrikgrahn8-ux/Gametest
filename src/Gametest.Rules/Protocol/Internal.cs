@@ -30,17 +30,20 @@ public sealed record JoinReply(
 
 /// <summary>Cell server to world module, request: which preset is the world running?</summary>
 [MessagePackObject]
-public sealed record AssignmentRequest : IInternalMessage
+public sealed record AssignmentRequest(
+    [property: Key(0)] int Server) : IInternalMessage
 {
-    public bool IsValid() => true;
+    public bool IsValid() => Server > 0;
 }
 
-/// <summary>World module to cell server: the preset as JSON, so every server parses the same one.</summary>
+/// <summary>World module to cell server: the preset as JSON, so every server parses the same one, and the server's fencing number and the map.</summary>
 [MessagePackObject]
 public sealed record AssignmentReply(
-    [property: Key(0)] string PresetJson) : IInternalMessage
+    [property: Key(0)] string PresetJson,
+    [property: Key(1)] long Fence,
+    [property: Key(2)] PartitionMap Map) : IInternalMessage
 {
-    public bool IsValid() => PresetJson is not null;
+    public bool IsValid() => PresetJson is not null && Map is not null && Map.IsValid();
 }
 
 /// <summary>Old owner to new owner: a player's whole state, including the last turn taken from its client.</summary>
@@ -48,7 +51,8 @@ public sealed record AssignmentReply(
 public sealed record HandOver(
     [property: Key(0)] int PlayerId,
     [property: Key(1)] State State,
-    [property: Key(2)] uint? LastTurn) : IInternalMessage
+    [property: Key(2)] uint? LastTurn,
+    [property: Key(3)] long Fence = 0) : IInternalMessage
 {
     public bool IsValid() => PlayerId > 0;
 }
@@ -57,7 +61,8 @@ public sealed record HandOver(
 [MessagePackObject]
 public sealed record Route(
     [property: Key(0)] int PlayerId,
-    [property: Key(1)] int Server) : IInternalMessage
+    [property: Key(1)] int Server,
+    [property: Key(2)] long Fence = 0) : IInternalMessage
 {
     public bool IsValid() => PlayerId > 0 && Server > 0;
 }
@@ -66,7 +71,142 @@ public sealed record Route(
 [MessagePackObject]
 public sealed record ShadowCopies(
     [property: Key(0)] int FromServer,
-    [property: Key(1)] Other[] Players) : IInternalMessage
+    [property: Key(1)] Other[] Players,
+    [property: Key(2)] long Fence = 0) : IInternalMessage
 {
     public bool IsValid() => FromServer > 0 && Players is not null && Players.All(p => p is { PlayerId: > 0 });
+}
+
+/// <summary>One leaf of the partition and the server that owns it; a map from before the levels decodes as level 0.</summary>
+[MessagePackObject]
+public sealed record CellOwner(
+    [property: Key(0)] int X,
+    [property: Key(1)] int Z,
+    [property: Key(2)] int Server,
+    [property: Key(3)] int Level = 0) : IInternalMessage
+{
+    public bool IsValid() => Server > 0 && Level is >= 0 and <= CellKey.DeepestLevel;
+}
+
+/// <summary>
+/// A cell server's fencing numbers: <paramref name="Registered"/> is the number its running instance got at registration,
+/// <paramref name="Current"/> its number now (equal, or higher after its cells changed).
+/// </summary>
+[MessagePackObject]
+public sealed record ServerFence(
+    [property: Key(0)] int Server,
+    [property: Key(1)] long Registered,
+    [property: Key(2)] long Current,
+    [property: Key(3)] bool Replaced) : IInternalMessage
+{
+    public bool IsValid() => Server > 0;
+}
+
+/// <summary>The partition as it travels in messages: the listed cells, the owner of every other cell, and each server's fencing numbers.</summary>
+[MessagePackObject]
+public sealed record PartitionMap(
+    [property: Key(0)] long Version,
+    [property: Key(1)] CellOwner[] Cells,
+    [property: Key(2)] int DefaultOwner,
+    [property: Key(3)] ServerFence[] Servers) : IInternalMessage
+{
+    public bool IsValid() =>
+        Cells is not null && Cells.All(c => c is not null && c.IsValid())
+        && Servers is not null && Servers.All(s => s is not null && s.IsValid())
+        && DefaultOwner > 0
+        && LeavesApart(Cells);
+
+    /// <summary>No leaf is listed twice, and none lies inside another, so the map can become a <see cref="Partition"/>.</summary>
+    private static bool LeavesApart(CellOwner[] cells)
+    {
+        var keys = new HashSet<CellKey>();
+        if (!cells.All(c => keys.Add(new CellKey(c.Level, c.X, c.Z))))
+        {
+            return false;
+        }
+
+        foreach (var key in keys)
+        {
+            for (var above = key; above.Level > 0;)
+            {
+                above = above.Parent;
+                if (keys.Contains(above))
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+}
+
+/// <summary>Every cell of <paramref name="From"/> went to <paramref name="To"/>; From equal to To is a server that started again.</summary>
+[MessagePackObject]
+public sealed record Move(
+    [property: Key(0)] int From,
+    [property: Key(1)] int To) : IInternalMessage
+{
+    public bool IsValid() => From > 0 && To > 0;
+}
+
+/// <summary>World module to everyone: the partition changed, and what moved.</summary>
+[MessagePackObject]
+public sealed record PartitionChanged(
+    [property: Key(0)] PartitionMap Map,
+    [property: Key(1)] Move[] Moves) : IInternalMessage
+{
+    public bool IsValid() => Map is not null && Map.IsValid() && Moves is not null;
+}
+
+/// <summary>The number of a cell server's own players in one leaf of the partition.</summary>
+[MessagePackObject]
+public sealed record CellLoad(
+    [property: Key(0)] int Level,
+    [property: Key(1)] int X,
+    [property: Key(2)] int Z,
+    [property: Key(3)] int Players) : IInternalMessage
+{
+    public bool IsValid() => Level is >= 0 and <= CellKey.DeepestLevel && Players >= 0;
+}
+
+/// <summary>
+/// Cell server to world module, request: the players this server owns, under its fencing number, and its load per leaf;
+/// a report from before the loads decodes with none.
+/// </summary>
+[MessagePackObject]
+public sealed record OwnedReport(
+    [property: Key(0)] int Server,
+    [property: Key(1)] long Fence,
+    [property: Key(2)] int[] Players,
+    CellLoad[]? Loads = null,
+    long Number = 0) : IInternalMessage
+{
+    [Key(3)]
+    public CellLoad[] Loads { get; init; } = Loads ?? [];
+
+    /// <summary>The report's number, counted from 1 by the cell server and echoed in the reply; 0 when it has none.</summary>
+    [Key(4)]
+    public long Number { get; init; } = Number;
+
+    public bool IsValid() => Server > 0 && Players is not null && Loads is not null && Loads.All(l => l is not null && l.IsValid());
+}
+
+/// <summary>What the registry made of a report.</summary>
+public enum Verdict
+{
+    Accepted = 0,
+    Stale = 1,
+    Replaced = 2,
+}
+
+/// <summary>World module to cell server: the verdict on a report, and the server's current number and map.</summary>
+[MessagePackObject]
+public sealed record OwnedReply(
+    [property: Key(0)] Verdict Verdict,
+    [property: Key(1)] long Fence,
+    [property: Key(2)] PartitionMap Map,
+    [property: Key(3)] long Number = 0) : IInternalMessage
+{
+    public bool IsValid() => Enum.IsDefined(Verdict) && Map is not null && Map.IsValid();
 }

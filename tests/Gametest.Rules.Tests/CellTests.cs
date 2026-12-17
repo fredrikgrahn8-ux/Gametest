@@ -212,8 +212,49 @@ public class CellTests
         cell.Tick(10);
         cell.Release(2);
 
+        Assert.Equal(5u, Cell.BridgeLifetimeTurns);
         Assert.Equal([new Other(2, East)], cell.Tick(15).Single().Message.Others);
         Assert.Empty(cell.Tick(16).Single().Message.Others);
+    }
+
+    [Fact]
+    public void AKeptBridgeOutlivesFiveTurns()
+    {
+        var cell = TwoPlayers();
+        cell.Tick(10);
+        cell.Release(2);
+
+        cell.KeepBridge(2, 14);
+        cell.KeepBridge(99, 14);
+        Assert.Equal([new Other(2, East)], cell.Tick(19).Single().Message.Others);
+        Assert.Empty(cell.Tick(20).Single().Message.Others);
+    }
+
+    [Fact]
+    public void AHeldHandOverIsSentWithTheBridgesLatestState()
+    {
+        var cell = TwoPlayers();
+        cell.Update(2, new PlayerState(8, East));
+        cell.Tick(10);
+        var held = cell.Release(2)!;
+        var on = new State(300, 0, -9000);
+        var further = new State(400, 0, -9000);
+        cell.UpdateBridge(2, new PlayerState(9, on));
+
+        var sent = cell.Latest(held);
+        Assert.Equal(new HandOver(2, on, 9), sent);
+
+        // The state sent is now the handed-over one: a shadow of it keeps a bridge that has moved on.
+        cell.UpdateBridge(2, new PlayerState(10, further));
+        cell.SetShadows(3, [new Other(2, on)], 11);
+        Assert.Equal([new Other(2, further)], cell.Tick(11).Single().Message.Others);
+    }
+
+    [Fact]
+    public void ALatestHandOverWithoutABridgeIsUnchanged()
+    {
+        var held = new HandOver(7, East, 3);
+        Assert.Same(held, new Cell().Latest(held));
     }
 
     [Fact]
@@ -295,15 +336,60 @@ public class CellTests
     }
 
     [Fact]
-    public void ShadowsExpireAfterFiveTurns()
+    public void ASilentNeighboursShadowsAreHeldUntilItsReplacement()
     {
         var cell = new Cell();
         cell.Join(1, West, "abc");
         var shadow = new Other(7, East);
         cell.SetShadows(2, [shadow], 10);
 
-        Assert.Equal([shadow], cell.Tick(15).Single().Message.Others);
-        Assert.Empty(cell.Tick(16).Single().Message.Others);
+        // Held through the registry's wait for the silent server and one report interval more.
+        var replacementTurns = (uint)((Registry.ReplaceAfter + TimeSpan.FromSeconds(1)).TotalMilliseconds / TurnClock.TurnMilliseconds);
+        Assert.True(Cell.ShadowLifetimeTurns > replacementTurns);
+        Assert.Equal([shadow], cell.Tick(10 + replacementTurns).Single().Message.Others);
+        Assert.Equal([shadow], cell.Tick(10 + Cell.ShadowLifetimeTurns).Single().Message.Others);
+        Assert.Empty(cell.Tick(11 + Cell.ShadowLifetimeTurns).Single().Message.Others);
+    }
+
+    [Fact]
+    public void DroppedShadowsStayBrieflyAsBridges()
+    {
+        var cell = new Cell();
+        cell.Join(1, West, "abc");
+        cell.SetShadows(2, [new Other(7, East)], 10);
+        cell.SetShadows(3, [new Other(9, West)], 10);
+        cell.Tick(40);
+
+        cell.DropShadowsOf(2);
+
+        Assert.Equal([new Other(7, East), new Other(9, West)], cell.Tick(40 + Cell.BridgeLifetimeTurns).Single().Message.Others);
+        Assert.Equal([new Other(9, West)], cell.Tick(41 + Cell.BridgeLifetimeTurns).Single().Message.Others);
+    }
+
+    [Fact]
+    public void AFallenServersPlayerTakenUpHereIsListedOnce()
+    {
+        var cell = new Cell();
+        cell.Join(1, West, "abc");
+        cell.SetShadows(2, [new Other(7, East)], 10);
+        cell.Tick(40);
+        var on = new State(300, 0, 0);
+
+        cell.Expect(7);
+        Assert.Equal(UpdateResult.TakenUp, cell.Update(7, new PlayerState(41, on)));
+        Assert.Equal([new Other(7, on)], cell.Tick(41).Single(t => t.PlayerId == 1).Message.Others);
+
+        cell.DropShadowsOf(2);
+        Assert.Equal([new Other(7, on)], cell.Tick(42).Single(t => t.PlayerId == 1).Message.Others);
+        Assert.Equal([new Other(7, on)], cell.Tick(42 + Cell.ShadowLifetimeTurns).Single(t => t.PlayerId == 1).Message.Others);
+    }
+
+    [Fact]
+    public void DroppingTheShadowsOfAServerWithoutShadowsChangesNothing()
+    {
+        var cell = TwoPlayers();
+        cell.DropShadowsOf(2);
+        Assert.Equal([new Other(2, East)], cell.Tick(1).Single(t => t.PlayerId == 1).Message.Others);
     }
 
     [Fact]
@@ -315,5 +401,57 @@ public class CellTests
 
         var one = cell.Tick(11).Single(t => t.PlayerId == 1).Message;
         Assert.Equal([new Other(2, East)], one.Others);
+    }
+    [Fact]
+    public void AnExpectedPlayerIsTakenUpFromItsState()
+    {
+        var cell = TwoPlayers();
+        var state = new State(400, 0, 100);
+        cell.Expect(4);
+
+        Assert.Equal(UpdateResult.TakenUp, cell.Update(4, new PlayerState(9, state)));
+        Assert.Equal(UpdateResult.Ignored, cell.Update(4, new PlayerState(8, new State(0, 0, 0))));
+
+        var tick = cell.Tick(10);
+        Assert.Equal([1, 2, 4], tick.Select(t => t.PlayerId));
+        Assert.Equal([new Other(2, East), new Other(4, state)], tick.Single(t => t.PlayerId == 1).Message.Others);
+        Assert.Contains((4, state), cell.Members);
+    }
+
+    [Fact]
+    public void AnUnexpectedUnknownPlayerIsStillIgnored()
+    {
+        var cell = TwoPlayers();
+        cell.Expect(4);
+
+        Assert.Equal(UpdateResult.Ignored, cell.Update(5, new PlayerState(9, East)));
+        Assert.Equal(UpdateResult.Updated, cell.Update(1, new PlayerState(9, East)));
+        Assert.Equal([1, 2], cell.Tick(10).Select(t => t.PlayerId));
+    }
+
+    [Fact]
+    public void TakeUpSendsNoWelcome()
+    {
+        var cell = TwoPlayers();
+        cell.Expect(4);
+        cell.Update(4, new PlayerState(9, East));
+
+        // Only world states come out of a tick, and the taken-up player's next update is an ordinary one.
+        var tick = cell.Tick(10);
+        Assert.All(tick, t => Assert.IsType<WorldState>(t.Message));
+        Assert.Equal(UpdateResult.Updated, cell.Update(4, new PlayerState(10, West)));
+        Assert.Equal(UpdateResult.Ignored, cell.Update(4, new PlayerState(9, East)));
+        Assert.Equal(3, cell.Members.Count);
+    }
+
+    [Fact]
+    public void LeaveForgetsAnExpectedPlayer()
+    {
+        var cell = TwoPlayers();
+        cell.Expect(4);
+
+        Assert.Empty(cell.Leave(4));
+        Assert.Equal(UpdateResult.Ignored, cell.Update(4, new PlayerState(9, East)));
+        Assert.Equal([1, 2], cell.Tick(10).Select(t => t.PlayerId));
     }
 }

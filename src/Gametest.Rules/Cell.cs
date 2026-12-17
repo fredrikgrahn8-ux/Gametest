@@ -8,11 +8,25 @@ namespace Gametest.Rules;
 /// </summary>
 public sealed class Cell
 {
-    /// <summary>A neighbour's shadows are dropped when they are more than this many turns older than the tick.</summary>
-    public const uint ShadowLifetimeTurns = 5;
+    /// <summary>
+    /// A neighbour's shadows are dropped when they are more than this many turns older than the tick. A live
+    /// neighbour sends its list every turn, an empty one too, so a shadow that has left goes at once by replacement;
+    /// this only ends the last shadows of a neighbour that has gone silent. They are held, standing still, while the
+    /// registry waits to replace it (<see cref="Registry.ReplaceAfter"/>, 3 s, from its last report, which can be one
+    /// report interval, 1 s, older than its last shadows), and the cell server drops them when the map says it was
+    /// replaced (<see cref="DropShadowsOf"/>). 5 s leaves a second for the news to come; the bound remains for a
+    /// silent server the registry never replaces, such as one that never registered or a world module that is gone.
+    /// </summary>
+    public const uint ShadowLifetimeTurns = 50;
+
+    /// <summary>A released player's bridge ends after this many turns.</summary>
+    public const uint BridgeLifetimeTurns = 5;
 
     private readonly SortedDictionary<int, Member> members = [];
     private readonly SortedDictionary<int, (Other[] Players, uint Turn)> shadows = [];
+
+    // Players expected to be taken up from their next state, after their cells came here from a fallen server.
+    private readonly HashSet<int> expected = [];
 
     // Released players, still shown at their last state until a neighbour's shadows name them, so no one sees a gap.
     // Turn is the tick it was released at, which its lifetime counts from; LastTurn is the client's last turn;
@@ -32,27 +46,50 @@ public sealed class Cell
         return new Welcome(playerId, Turn, place, serverCommit);
     }
 
-    /// <summary>Takes a player's state; unknown players and older turns are ignored.</summary>
-    public void Update(int playerId, PlayerState message)
+    /// <summary>
+    /// Expects a player whose cells came to this server from a fallen one: its next state makes it a member
+    /// (see <see cref="Update"/>). Expecting a member, or a player already expected, changes nothing.
+    /// </summary>
+    public void Expect(int playerId)
+    {
+        if (!members.ContainsKey(playerId))
+        {
+            expected.Add(playerId);
+        }
+    }
+
+    /// <summary>
+    /// Takes a player's state; older turns are ignored. An unknown player that is expected is taken up: it becomes
+    /// a member with this state and turn, and no one is welcomed. Other unknown players are ignored.
+    /// </summary>
+    public UpdateResult Update(int playerId, PlayerState message)
     {
         ArgumentNullException.ThrowIfNull(message);
         if (!members.TryGetValue(playerId, out var member))
         {
-            return;
+            if (!expected.Remove(playerId))
+            {
+                return UpdateResult.Ignored;
+            }
+
+            Add(playerId, new Member(message.State, message.Turn));
+            return UpdateResult.TakenUp;
         }
 
         if (member.LastTurn is { } last && message.Turn < last)
         {
-            return;
+            return UpdateResult.Ignored;
         }
 
         member.LastTurn = message.Turn;
         member.State = message.State;
+        return UpdateResult.Updated;
     }
 
-    /// <summary>Removes a player and returns the leave message for each remaining player.</summary>
+    /// <summary>Removes a player, or forgets an expected one, and returns the leave message for each remaining player.</summary>
     public IReadOnlyList<(int PlayerId, PlayerLeft Message)> Leave(int playerId)
     {
+        expected.Remove(playerId);
         if (!members.Remove(playerId))
         {
             return [];
@@ -65,7 +102,7 @@ public sealed class Cell
     /// <summary>
     /// Removes a player that another cell server takes over, without telling anyone it left, and returns its
     /// whole state; null for an unknown player. The others keep seeing it at its last state (a bridge) until a
-    /// neighbour's shadows list it, or for <see cref="ShadowLifetimeTurns"/> turns.
+    /// neighbour's shadows list it, or for <see cref="BridgeLifetimeTurns"/> turns.
     /// </summary>
     public HandOver? Release(int playerId)
     {
@@ -92,6 +129,34 @@ public sealed class Cell
         }
 
         bridges[playerId] = bridge with { State = message.State, LastTurn = message.Turn };
+    }
+
+    /// <summary>
+    /// Keeps a released player's bridge while its hand-over waits to be sent: its lifetime counts again from
+    /// <paramref name="turn"/>. A player without a bridge is ignored.
+    /// </summary>
+    public void KeepBridge(int playerId, uint turn)
+    {
+        if (bridges.TryGetValue(playerId, out var bridge))
+        {
+            bridges[playerId] = bridge with { Turn = turn };
+        }
+    }
+
+    /// <summary>
+    /// A held hand-over as it stands when it is sent: with the bridge's latest state and client turn, which become
+    /// the state the player was handed over with. Without a bridge it is returned unchanged.
+    /// </summary>
+    public HandOver Latest(HandOver handOver)
+    {
+        ArgumentNullException.ThrowIfNull(handOver);
+        if (!bridges.TryGetValue(handOver.PlayerId, out var bridge))
+        {
+            return handOver;
+        }
+
+        bridges[handOver.PlayerId] = bridge with { HandedOver = bridge.State };
+        return handOver with { State = bridge.State, LastTurn = bridge.LastTurn };
     }
 
     /// <summary>Takes over a player from another cell server, with the state and last turn it had there.</summary>
@@ -124,9 +189,28 @@ public sealed class Cell
     }
 
     /// <summary>
-    /// Sets the turn the host gives, drops shadows more than <see cref="ShadowLifetimeTurns"/> turns old, and
-    /// returns, for each own player, the other own players, the bridges and the live shadows. Each id is listed
-    /// once: an own player before a bridge, a bridge before a shadow.
+    /// Drops the shadows from a server that was replaced. Each of its players that is not a member here stays at
+    /// its last state as a bridge for <see cref="BridgeLifetimeTurns"/> turns, so a player whose cells came here is
+    /// not gone for a turn before its next state takes it up; a player that left meanwhile goes then.
+    /// </summary>
+    public void DropShadowsOf(int server)
+    {
+        if (!shadows.Remove(server, out var dropped))
+        {
+            return;
+        }
+
+        foreach (var player in dropped.Players.Where(p => !members.ContainsKey(p.PlayerId) && !bridges.ContainsKey(p.PlayerId)))
+        {
+            bridges[player.PlayerId] = (player.State, Turn, null, player.State);
+        }
+    }
+
+    /// <summary>
+    /// Sets the turn the host gives, drops shadows more than <see cref="ShadowLifetimeTurns"/> turns old and bridges
+    /// more than <see cref="BridgeLifetimeTurns"/> turns old, and returns, for each own player, the other own
+    /// players, the bridges and the live shadows. Each id is listed once: an own player before a bridge, a bridge
+    /// before a shadow.
     /// </summary>
     public IReadOnlyList<(int PlayerId, WorldState Message)> Tick(uint turn)
     {
@@ -136,7 +220,7 @@ public sealed class Cell
             shadows.Remove(server);
         }
 
-        foreach (var id in bridges.Where(b => turn > b.Value.Turn && turn - b.Value.Turn > ShadowLifetimeTurns).Select(b => b.Key).ToList())
+        foreach (var id in bridges.Where(b => turn > b.Value.Turn && turn - b.Value.Turn > BridgeLifetimeTurns).Select(b => b.Key).ToList())
         {
             bridges.Remove(id);
         }
@@ -159,6 +243,7 @@ public sealed class Cell
         }
 
         bridges.Remove(playerId);
+        expected.Remove(playerId);
     }
 
     private sealed class Member(State state, uint? lastTurn)
@@ -167,4 +252,17 @@ public sealed class Cell
 
         public uint? LastTurn { get; set; } = lastTurn;
     }
+}
+
+/// <summary>What <see cref="Cell.Update"/> made of a player's state.</summary>
+public enum UpdateResult
+{
+    /// <summary>A member's state was taken.</summary>
+    Updated,
+
+    /// <summary>An older turn, or a player that is neither a member nor expected.</summary>
+    Ignored,
+
+    /// <summary>An expected player became a member with this state.</summary>
+    TakenUp,
 }

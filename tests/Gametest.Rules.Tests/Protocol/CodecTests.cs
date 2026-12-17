@@ -80,8 +80,8 @@ public class CodecTests
         Assert.Equal(new JoinRequest(4), Codec.DecodeInternal<JoinRequest>(Codec.EncodeInternal(new JoinRequest(4))));
         var reply = new JoinReply(2, new State(500, 0, -9000));
         Assert.Equal(reply, Codec.DecodeInternal<JoinReply>(Codec.EncodeInternal(reply)));
-        Assert.IsType<AssignmentRequest>(Codec.DecodeInternal<AssignmentRequest>(Codec.EncodeInternal(new AssignmentRequest())));
-        var assignment = new AssignmentReply("""{ "name": "x" }""");
+        Assert.IsType<AssignmentRequest>(Codec.DecodeInternal<AssignmentRequest>(Codec.EncodeInternal(new AssignmentRequest(1))));
+        var assignment = new AssignmentReply("""{ "name": "x" }""", 0, new PartitionMap(1, [], 1, []));
         Assert.Equal(assignment, Codec.DecodeInternal<AssignmentReply>(Codec.EncodeInternal(assignment)));
         Assert.Equal(new Route(4, 2), Codec.DecodeInternal<Route>(Codec.EncodeInternal(new Route(4, 2))));
 
@@ -135,4 +135,153 @@ public class CodecTests
     [Fact]
     public void AJoinRequestForPlayerZeroIsRefused() =>
         Assert.Null(Codec.TryDecodeInternal<JoinRequest>(Codec.EncodeInternal(new JoinRequest(0))));
+
+    private static PartitionMap SampleMap() =>
+        new(7, [new CellOwner(-1, 0, 1), new CellOwner(0, 0, 2)], 1, [new ServerFence(1, 3, 5, false), new ServerFence(2, 4, 4, true)]);
+
+    [Fact]
+    public void OwnedReportRoundTrips()
+    {
+        var back = Codec.DecodeInternal<OwnedReport>(Codec.EncodeInternal(new OwnedReport(2, 9, [4, 5, 6])));
+        Assert.Equal(2, back.Server);
+        Assert.Equal(9, back.Fence);
+        Assert.Equal([4, 5, 6], back.Players);
+        Assert.Empty(back.Loads);
+    }
+
+    [Fact]
+    public void OwnedReportCarriesItsLoads()
+    {
+        var back = Codec.DecodeInternal<OwnedReport>(Codec.EncodeInternal(new OwnedReport(2, 9, [4], [new CellLoad(3, -1, 0, 7)])));
+        Assert.Equal([new CellLoad(3, -1, 0, 7)], back.Loads);
+    }
+
+    [Fact]
+    public void AnOwnedReportFromBeforeTheLoadsDecodesWithNone()
+    {
+        int[] players = [4];
+        var old = MessagePackSerializer.Serialize(new object[] { 2, 9L, players });
+        var back = Codec.DecodeInternal<OwnedReport>(old);
+        Assert.Equal([4], back.Players);
+        Assert.Empty(back.Loads);
+    }
+
+    [Fact]
+    public void ReportAndReplyKeepTheirNumber()
+    {
+        var report = Codec.DecodeInternal<OwnedReport>(Codec.EncodeInternal(new OwnedReport(2, 9, [4], null, 17)));
+        Assert.Equal(17, report.Number);
+        var reply = Codec.DecodeInternal<OwnedReply>(Codec.EncodeInternal(new OwnedReply(Verdict.Accepted, 9, SampleMap(), 17)));
+        Assert.Equal(17, reply.Number);
+
+        int[] players = [4];
+        Assert.Equal(0, Codec.DecodeInternal<OwnedReport>(MessagePackSerializer.Serialize(new object[] { 2, 9L, players })).Number);
+        Assert.Equal(0, Codec.DecodeInternal<OwnedReply>(Codec.EncodeInternal(new OwnedReply(Verdict.Accepted, 9, SampleMap()))).Number);
+    }
+
+    [Fact]
+    public void AReportWithABadLoadIsRefused()
+    {
+        Assert.Null(Codec.TryDecodeInternal<OwnedReport>(Codec.EncodeInternal(new OwnedReport(2, 9, [4], [new CellLoad(4, 0, 0, 1)]))));
+        Assert.Null(Codec.TryDecodeInternal<OwnedReport>(Codec.EncodeInternal(new OwnedReport(2, 9, [4], [new CellLoad(3, 0, 0, -1)]))));
+    }
+
+    [Fact]
+    public void OwnedReplyRoundTrips()
+    {
+        var back = Codec.DecodeInternal<OwnedReply>(Codec.EncodeInternal(new OwnedReply(Verdict.Stale, 12, SampleMap())));
+        Assert.Equal(Verdict.Stale, back.Verdict);
+        Assert.Equal(12, back.Fence);
+        Assert.Equal(7, back.Map.Version);
+        Assert.Equal(new CellOwner(0, 0, 2), back.Map.Cells[1]);
+        Assert.Equal(new ServerFence(2, 4, 4, true), back.Map.Servers[1]);
+    }
+
+    [Fact]
+    public void PartitionChangedRoundTrips()
+    {
+        var back = Codec.DecodeInternal<PartitionChanged>(Codec.EncodeInternal(new PartitionChanged(SampleMap(), [new Move(2, 1), new Move(1, 1)])));
+        Assert.Equal(7, back.Map.Version);
+        Assert.Equal(1, back.Map.DefaultOwner);
+        Assert.Equal([new Move(2, 1), new Move(1, 1)], back.Moves);
+    }
+
+    [Fact]
+    public void FencedMessagesRoundTrip()
+    {
+        Assert.Equal(new Route(4, 2, 11), Codec.DecodeInternal<Route>(Codec.EncodeInternal(new Route(4, 2, 11))));
+        Assert.Equal(11, Codec.DecodeInternal<HandOver>(Codec.EncodeInternal(new HandOver(3, new State(1, 2, 3), null, 11))).Fence);
+        Assert.Equal(11, Codec.DecodeInternal<ShadowCopies>(Codec.EncodeInternal(new ShadowCopies(1, [], 11))).Fence);
+    }
+
+    [Fact]
+    public void OldEncodingsDecodeWithFenceZero()
+    {
+        // Encoded as the messages were before the fencing number: an array of two or three values.
+        var route = MessagePackSerializer.Serialize(new object[] { 4, 2 });
+        Assert.Equal(new Route(4, 2, 0), MessagePackSerializer.Deserialize<Route>(route));
+        var handOver = MessagePackSerializer.Serialize(new object?[] { 3, new State(1, 2, 3), null });
+        Assert.Equal(0, MessagePackSerializer.Deserialize<HandOver>(handOver).Fence);
+        var shadows = MessagePackSerializer.Serialize(new object[] { 1, Array.Empty<Other>() });
+        Assert.Equal(0, MessagePackSerializer.Deserialize<ShadowCopies>(shadows).Fence);
+    }
+
+    [Fact]
+    public void EnvelopeWithoutServerDecodesAsZero()
+    {
+        var old = MessagePackSerializer.Serialize(new object[] { 5, true, new byte[] { 1, 2 } });
+        var envelope = Codec.DecodeEnvelope(old);
+        Assert.Equal(0, envelope.Server);
+        Assert.Equal(0, envelope.Fence);
+        Assert.Equal(new byte[] { 1, 2 }, envelope.Payload);
+        var full = Codec.DecodeEnvelope(Codec.EncodeEnvelope(new Envelope(5, true, [], 2, 9)));
+        Assert.Equal(2, full.Server);
+        Assert.Equal(9, full.Fence);
+    }
+
+    [Fact]
+    public void InvalidFencingMessagesAreRefused()
+    {
+        Assert.Null(Codec.TryDecodeInternal<OwnedReport>(Codec.EncodeInternal(new OwnedReport(0, 1, []))));
+        Assert.Null(Codec.TryDecodeInternal<OwnedReport>(MessagePackSerializer.Serialize(new object?[] { 1, 1L, null })));
+        Assert.Null(Codec.TryDecodeInternal<PartitionMap>(MessagePackSerializer.Serialize(new object?[] { 1L, null, 1, Array.Empty<ServerFence>() })));
+        Assert.Null(Codec.TryDecodeInternal<PartitionMap>(MessagePackSerializer.Serialize(new object?[] { 1L, Array.Empty<CellOwner>(), 1, null })));
+        Assert.Null(Codec.TryDecodeInternal<AssignmentRequest>(Codec.EncodeInternal(new AssignmentRequest(0))));
+    }
+
+    [Fact]
+    public void AMapWithANullOrInvalidCellOrServerIsRefused()
+    {
+        Assert.False(new PartitionMap(1, [null!], 1, []).IsValid());
+        Assert.False(new PartitionMap(1, [], 1, [null!]).IsValid());
+        Assert.False(new PartitionMap(1, [new CellOwner(0, 0, 0)], 1, []).IsValid());
+        Assert.False(new PartitionMap(1, [], 1, [new ServerFence(0, 1, 1, false)]).IsValid());
+        Assert.True(SampleMap().IsValid());
+    }
+
+    [Fact]
+    public void AMapWithOverlappingOrRepeatedLeavesIsRefusedOffTheWire()
+    {
+        PartitionMap Map(params CellOwner[] cells) => new(1, cells, 1, [new ServerFence(1, 1, 1, false)]);
+        var inside = Map(new CellOwner(0, 0, 1), new CellOwner(1, 0, 2, 2));
+        var twice = Map(new CellOwner(0, 0, 1), new CellOwner(0, 0, 2));
+        var sideBySide = Map(new CellOwner(-1, 0, 1, 1), new CellOwner(0, 0, 2, 3), new CellOwner(1, 0, 2));
+
+        Assert.False(inside.IsValid());
+        Assert.False(twice.IsValid());
+        Assert.True(sideBySide.IsValid());
+        Assert.Null(Codec.TryDecodeInternal<PartitionChanged>(Codec.EncodeInternal(new PartitionChanged(inside, []))));
+        Assert.NotNull(Codec.TryDecodeInternal<PartitionChanged>(Codec.EncodeInternal(new PartitionChanged(sideBySide, []))));
+    }
+
+    [Fact]
+    public void AnAssignmentWithAnInvalidMapIsRefused()
+    {
+        Assert.Null(Codec.TryDecodeInternal<AssignmentReply>(Codec.EncodeInternal(new AssignmentReply("{}", 1, new PartitionMap(1, [], 0, [])))));
+        Assert.Null(Codec.TryDecodeInternal<AssignmentReply>(Codec.EncodeInternal(new AssignmentReply("{}", 1, new PartitionMap(1, [], 1, [new ServerFence(-1, 1, 1, false)])))));
+        Assert.NotNull(Codec.TryDecodeInternal<AssignmentReply>(Codec.EncodeInternal(new AssignmentReply("{}", 1, SampleMap()))));
+    }
+
+    [Fact]
+    public void TheTakenKindIsACellSubject() => Assert.Equal("cell.2.taken", Subjects.Cell(2, "taken"));
 }

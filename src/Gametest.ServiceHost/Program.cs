@@ -3,6 +3,7 @@ using Gametest.Rules;
 using Gametest.ServiceHost;
 using NATS.Client.Core;
 using NATS.Net;
+using Npgsql;
 
 var stamp = BuildInfo.Read(Assembly.GetEntryAssembly() ?? typeof(WorldHost).Assembly);
 var natsUrl = Environment.GetEnvironmentVariable("NATS_URL") is { Length: > 0 } url ? url : "nats://127.0.0.1:4222";
@@ -38,6 +39,56 @@ using var sigterm = System.Runtime.InteropServices.PosixSignalRegistration.Creat
         stop.Cancel();
     });
 
+NpgsqlDataSource? built = null;
+if (Environment.GetEnvironmentVariable("REGISTRY") is { Length: > 0 } registryConnection)
+{
+    try
+    {
+        built = new NpgsqlDataSourceBuilder(registryConnection).Build();
+    }
+    catch (ArgumentException e)
+    {
+        Console.WriteLine($"the service host stops: REGISTRY is not a connection string PostgreSQL can use: {e.Message}");
+        return 1;
+    }
+}
+
+IRegistryStore store;
+await using var dataSource = built;
+if (dataSource is null)
+{
+    store = new MemoryRegistryStore();
+}
+else
+{
+    try
+    {
+        store = await PostgresRegistryStore.ConnectAsync(dataSource, Console.Out, stop.Token);
+    }
+    catch (NpgsqlException e)
+    {
+        Console.WriteLine($"the service host stops: PostgreSQL did not answer: {e.Message}");
+        return 1;
+    }
+    catch (OperationCanceledException) when (stop.IsCancellationRequested)
+    {
+        return 0;
+    }
+}
+
 await using var nats = new NatsClient(new NatsOpts { Url = natsUrl, RetryOnInitialConnect = true });
-var clean = await new WorldHost(new World(preset), presetJson, nats, Console.Out).RunAsync(stop.Token);
+var registry = new Registry(preset.Partition, preset.CellManager);
+var host = new WorldHost(new World(preset, registry), registry, store, presetJson, nats, Console.Out, TimeProvider.System);
+var clean = await Supervisor.RunAsync(
+    "the service host",
+    Console.Out,
+    stop.Token,
+    async token =>
+    {
+        if (!await host.RunAsync(token))
+        {
+            throw new InvalidOperationException("the world module failed");
+        }
+    },
+    token => ServiceEndpoints.RunAsync(nats, ServiceModules.All, Console.Out, token));
 return clean ? 0 : 1;
