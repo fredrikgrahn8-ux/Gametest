@@ -77,14 +77,15 @@ public sealed record ShadowCopies(
     public bool IsValid() => FromServer > 0 && Players is not null && Players.All(p => p is { PlayerId: > 0 });
 }
 
-/// <summary>One cell and the server that owns it.</summary>
+/// <summary>One leaf of the partition and the server that owns it; a map from before the levels decodes as level 0.</summary>
 [MessagePackObject]
 public sealed record CellOwner(
     [property: Key(0)] int X,
     [property: Key(1)] int Z,
-    [property: Key(2)] int Server) : IInternalMessage
+    [property: Key(2)] int Server,
+    [property: Key(3)] int Level = 0) : IInternalMessage
 {
-    public bool IsValid() => Server > 0;
+    public bool IsValid() => Server > 0 && Level is >= 0 and <= CellKey.DeepestLevel;
 }
 
 /// <summary>

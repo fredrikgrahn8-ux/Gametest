@@ -72,6 +72,13 @@ public sealed class PostgresRegistryStore : IRegistryStore
     public async Task SaveMapAsync(PartitionMap map, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(map);
+        if (map.Cells.FirstOrDefault(c => c.Level != 0) is { } split)
+        {
+            // The cells table has no level column yet; writing a split leaf as a 2 km cell would corrupt the map.
+            throw new NotSupportedException(
+                $"The PostgreSQL store keeps only cells of 2 km; the map has a leaf of level {split.Level} at ({split.X}, {split.Z}).");
+        }
+
         var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using (connection.ConfigureAwait(false))
         {
