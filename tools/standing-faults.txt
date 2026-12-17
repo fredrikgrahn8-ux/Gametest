@@ -4,5 +4,6 @@
 # The weekly run lays each fault on today's code (tools/standing-fault.sh) and puts it to its judge.
 # Judges: build (the strict build of ci.yml), botcheck (tools/bot-check.sh on a published small-form cluster).
 drill/23-fencing-unchecked botcheck stale writes
-drill/23-copied-by-handover botcheck twice
-drill/24-bots-stand-still botcheck under the floor handOversAtLeast
+drill/23-copied-by-handover-2 botcheck twice
+drill/24-bots-stand-still-2 botcheck under the floor handOversAtLeast
+drill/9-compiler-warning build CS0219
