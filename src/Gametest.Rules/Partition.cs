@@ -237,8 +237,8 @@ public sealed class Partition
     public int OwnerOf(int xCm, int zCm) => LeafAt(xCm, zCm) is { } leaf ? _leaves[leaf] : _defaultOwner;
 
     /// <summary>
-    /// Another owner only when the point and the points <see cref="InertiaCm"/> either side of it
-    /// along x and along z all agree on it; otherwise the current owner keeps the player.
+    /// The current owner keeps the player while it owns the point or a point <see cref="InertiaCm"/> either side of it
+    /// along x or z; otherwise the point's owner takes the player.
     /// </summary>
     public int OwnerWithInertia(int current, int xCm, int zCm)
     {
@@ -248,12 +248,12 @@ public sealed class Partition
             return current;
         }
 
-        return OwnerOf(xCm - InertiaCm, zCm) == candidate
-            && OwnerOf(xCm + InertiaCm, zCm) == candidate
-            && OwnerOf(xCm, zCm - InertiaCm) == candidate
-            && OwnerOf(xCm, zCm + InertiaCm) == candidate
-            ? candidate
-            : current;
+        return OwnerOf(xCm - InertiaCm, zCm) == current
+            || OwnerOf(xCm + InertiaCm, zCm) == current
+            || OwnerOf(xCm, zCm - InertiaCm) == current
+            || OwnerOf(xCm, zCm + InertiaCm) == current
+            ? current
+            : candidate;
     }
 
     /// <summary>The other owners at the point moved by plus or minus the range along x, z and both diagonals.</summary>

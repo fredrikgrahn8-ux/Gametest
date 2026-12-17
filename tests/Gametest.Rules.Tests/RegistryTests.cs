@@ -362,4 +362,24 @@ public class RegistryTests
         Assert.False(Entry(registry.Map, 3).Replaced);
         Assert.True(registry.Partition.IsContiguous(2));
     }
+
+    [Fact]
+    public void ReplaceSilentAmongThreePicksTheServerWithFewestCells()
+    {
+        // Server 3 gives its corner cell to server 2: 26 cells against 24, so 3 is the survivor though 2 has the lower number.
+        var start = Partition.CornerAt(0, 0, 1, 2, 3).Move(new CellKey(0, 0, 0), 2);
+        var registry = new Registry(start, new CellManagerSettings());
+        registry.Register(1, 1, T0);
+        registry.Register(2, 2, T0);
+        registry.Register(3, 3, T0);
+        registry.Report(2, 2, T0 + TimeSpan.FromSeconds(3));
+        registry.Report(3, 3, T0 + TimeSpan.FromSeconds(3));
+
+        var change = registry.ReplaceSilent(T0 + TimeSpan.FromSeconds(4), () => 9)!;
+
+        Assert.Equal([new Move(1, 3)], change.Moves);
+        Assert.Equal(9, Entry(registry.Map, 3).Current);
+        Assert.Equal(2, Entry(registry.Map, 2).Current);
+        Assert.Equal(2, registry.Partition.OwnerOf(100, 100));
+    }
 }

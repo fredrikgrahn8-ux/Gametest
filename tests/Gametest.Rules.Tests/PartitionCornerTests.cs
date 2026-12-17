@@ -76,7 +76,6 @@ public class PartitionCornerTests
     [InlineData(2, 0, 0)]
     [InlineData(3, -50, 50)]
     [InlineData(3, 50, -50)]
-    [InlineData(3, -50, -50)]
     public void InertiaHoldsAtTheCorner(int current, int x, int z)
     {
         var partition = Corner();
@@ -112,7 +111,7 @@ public class PartitionCornerTests
         var partition = Corner();
         var current = 1;
         var changes = 0;
-        // Half a turn round the corner at 3 m, in steps of 10 cm: west, then south-east, then north-east, then west again.
+        // One full lap round the corner at 3 m, in steps of about half a centimetre: west, then south-east, then north-east, then west again.
         for (var step = 0; step < 3600; step++)
         {
             var angle = Math.PI + (step * Math.PI * 2 / 3600);
@@ -167,5 +166,28 @@ public class PartitionCornerTests
         Assert.Equal(5, partition.OwnerOf(Partition.CellSizeCm, -Partition.CellSizeCm - 1));
         Assert.Equal(6, partition.OwnerOf(Partition.CellSizeCm, -Partition.CellSizeCm));
         Assert.Equal(4, partition.DefaultOwner);
+    }
+
+    [Theory]
+    [InlineData(1, 100_000, 50, 3)]
+    [InlineData(1, 100_000, -50, 2)]
+    [InlineData(2, 100_000, 500, 3)]
+    [InlineData(3, 100_000, -500, 2)]
+    [InlineData(2, -100_000, -50, 1)]
+    public void InertiaDoesNotHoldFarFromTheCurrentOwnersGroundAlongTheOtherLine(int current, int x, int z, int owner)
+    {
+        Assert.Equal(owner, Corner().OwnerWithInertia(current, x, z));
+    }
+
+    [Fact]
+    public void TwoServerInertiaIsUnchanged()
+    {
+        var partition = Partition.SplitAtX(0, 1, 2);
+
+        Assert.Equal(1, partition.OwnerWithInertia(1, 150, 0));
+        Assert.Equal(2, partition.OwnerWithInertia(1, 201, 0));
+        Assert.Equal(2, partition.OwnerWithInertia(2, -150, 0));
+        Assert.Equal(1, partition.OwnerWithInertia(2, -201, 0));
+        Assert.Equal(1, partition.OwnerWithInertia(1, 150, 100_000));
     }
 }
