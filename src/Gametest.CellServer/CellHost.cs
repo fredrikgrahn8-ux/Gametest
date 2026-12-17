@@ -195,10 +195,9 @@ public sealed class CellHost
             toPlayers.Add((playerId, false, message));
         }
 
-        // The report goes out before the hand-overs, on the same connection. That the world module then sees a giver's
-        // claim without a player before the taker's claim with it relies on the cluster's one NATS server and on the
-        // world module reading all reports through its one queue; a NATS cluster or a second world subscription would
-        // need another guarantee, or the bot check's "twice" may count a hand-over.
+        // The report goes out before the hand-overs. A hand-over is sent only after the world module has accepted (and
+        // written) a report without the player, so the taker's claim cannot be counted before the giver's release,
+        // whatever the NATS topology or the number of world subscriptions.
         await ReportAsync(released, cancellation).ConfigureAwait(false);
         if (replaced)
         {

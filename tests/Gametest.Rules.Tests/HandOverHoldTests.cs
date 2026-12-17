@@ -99,4 +99,12 @@ public class HandOverHoldTests
         Assert.Equal([4], hold.HeldLongerThan(111, 10));
         Assert.Empty(hold.HeldLongerThan(120, 10));
     }
+
+    [Fact]
+    public void HeldLongerThanDoesNotWrapWhenTheTurnIsBeforeTheHold()
+    {
+        var hold = new HandOverHold();
+        hold.Hold(2, For(4), 3, 100);
+        Assert.Empty(hold.HeldLongerThan(90, 10));
+    }
 }

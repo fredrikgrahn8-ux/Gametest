@@ -68,7 +68,7 @@ public sealed class HandOverHold
         foreach (var key in _held.Keys.Order().ToList())
         {
             var h = _held[key];
-            if (!h.Named && turn - h.Since > turns)
+            if (!h.Named && turn > h.Since && turn - h.Since > turns)
             {
                 _held[key] = h with { Named = true };
                 names.Add(key);
