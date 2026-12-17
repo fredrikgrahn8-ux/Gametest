@@ -515,14 +515,14 @@ public sealed class CellHost
 
     /// <summary>
     /// Releases each player now owned by a neighbour, with the inertia band, and holds its hand-over until the world
-    /// module accepts this turn's coming report, the first without the player.
+    /// module accepts this turn's coming report, the first without the player. A neighbour that has gone silent gets
+    /// no player (<see cref="Cell.Leavers"/>).
     /// </summary>
     private void HandOverLeavers(uint turn)
     {
-        foreach (var (playerId, state) in cell.Members)
+        foreach (var (playerId, owner) in cell.Leavers(partition, server, turn))
         {
-            var owner = partition.OwnerWithInertia(server, state.XCm, state.ZCm);
-            if (owner == server || cell.Release(playerId) is not { } handOver)
+            if (cell.Release(playerId) is not { } handOver)
             {
                 continue;
             }

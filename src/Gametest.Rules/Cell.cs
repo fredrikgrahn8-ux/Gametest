@@ -19,6 +19,12 @@ public sealed class Cell
     /// </summary>
     public const uint ShadowLifetimeTurns = 50;
 
+    /// <summary>
+    /// A neighbour whose last shadows are more than this many turns older than the turn is silent, and no player is
+    /// handed to it (<see cref="Leavers"/>). A live neighbour sends its shadows every turn.
+    /// </summary>
+    public const uint SilentAfterTurns = 3;
+
     /// <summary>A released player's bridge ends after this many turns.</summary>
     public const uint BridgeLifetimeTurns = 5;
 
@@ -98,6 +104,28 @@ public sealed class Cell
         var message = new PlayerLeft(playerId);
         return [.. members.Keys.Select(id => (id, message))];
     }
+
+    /// <summary>
+    /// The members that <paramref name="server"/> is to hand over at <paramref name="turn"/>, each with the cell
+    /// server that owns its place by <paramref name="partition"/>, with the inertia band, in order. A member whose
+    /// owner is silent (<see cref="Hears"/>) stays: a hand-over sent to a frozen server waits in its inbox, and if the
+    /// server is replaced meanwhile the player is owned by no one, and stays so, as its route never switched. Kept
+    /// here, it is still owned, and leaves once the owner is heard again or its cells have gone to another server.
+    /// </summary>
+    public IReadOnlyList<(int PlayerId, int Owner)> Leavers(Partition partition, int server, uint turn)
+    {
+        ArgumentNullException.ThrowIfNull(partition);
+        return [.. members
+            .Select(m => (PlayerId: m.Key, Owner: partition.OwnerWithInertia(server, m.Value.State.XCm, m.Value.State.ZCm)))
+            .Where(l => l.Owner != server && Hears(l.Owner, turn))];
+    }
+
+    /// <summary>
+    /// Whether <paramref name="server"/>'s shadows have come within <see cref="SilentAfterTurns"/> turns of
+    /// <paramref name="turn"/>.
+    /// </summary>
+    public bool Hears(int server, uint turn) =>
+        shadows.TryGetValue(server, out var last) && (turn <= last.Turn || turn - last.Turn <= SilentAfterTurns);
 
     /// <summary>
     /// Removes a player that another cell server takes over, without telling anyone it left, and returns its
