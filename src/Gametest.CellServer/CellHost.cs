@@ -247,7 +247,8 @@ public sealed class CellHost
     private async Task ReportAsync(List<(int Target, HandOver HandOver)> released, CancellationToken cancellation)
     {
         var now = DateTimeOffset.UtcNow;
-        int[] players = [.. cell.Members.Select(m => m.PlayerId).Order()];
+        // DRILL 23: a player handed over is kept among this server's players as well (a player copied by hand-over).
+        int[] players = [.. cell.Members.Select(m => m.PlayerId).Concat(forwards.Keys).Distinct().Order()];
         if (reportedPlayers is not null
             && players.SequenceEqual(reportedPlayers)
             && fence == reportedFence
