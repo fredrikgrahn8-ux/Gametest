@@ -214,7 +214,7 @@ jobs:
         # Red unless the client exits 0, one of the two cell servers has logged "client joined" within
         # 30 seconds, the service host has written a cell server's players to PostgreSQL under its fencing
         # number within 30 seconds, and nats, postgres, gateway, servicehost and both cell servers are all
-        # still running at the end.
+        # still running at the end, none of them restarted.
         run: |
           set -euo pipefail
           GODOT=~/godot/Godot_v4.7.1-stable_mono_linux_x86_64/Godot_v4.7.1-stable_mono_linux.x86_64
@@ -228,6 +228,9 @@ jobs:
           timeout 30 sh -c 'until docker compose logs servicehost | grep -q "writes its players with fencing number"; do sleep 1; done'
           running="$(docker compose ps --status running --services | sort | tr '\n' ' ')"
           [[ "$running" == "cellserver-1 cellserver-2 gateway nats postgres servicehost " ]] || { echo "not all running: $running"; exit 1; }
+          # A container restarted by its restart policy would still be running, so a crash is caught here.
+          restarted="$(docker inspect -f '{{.Name}} {{.RestartCount}}' $(docker compose ps -aq) | awk '$2 != 0')"
+          [[ -z "$restarted" ]] || { echo "restarted during the run: $restarted"; exit 1; }
       - name: The cluster's logs
         if: always()
         working-directory: out/cluster
