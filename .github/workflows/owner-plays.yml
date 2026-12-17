@@ -1,0 +1,88 @@
+# The check "owner plays". It reads the pull request's description, and is green only when the description
+# says what the owner is to play and how to answer (hand-over, section 6: evidence is only what the owner has
+# played), or says plainly that there is nothing to play, and why.
+#
+# Green when the description has either
+#   - a section headed "## What the owner plays, and answers" holding at least one numbered sentence with a
+#     Given, a When and a Then, and a fenced block (```) holding the reply form with "holds / does not hold"; or
+#   - a line that starts "Nothing to play:" followed by the reason.
+# A draft is not judged; the check runs again when the pull request is marked ready, and on every edit.
+#
+# This file is a locked path: a pull request that changes it turns "locked paths" red. It may read and nothing
+# more, it never fetches the pull request's code, and the description reaches the command only as data in an
+# environment variable, printed with workflow commands switched off.
+name: owner plays
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, edited, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: owner-plays-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  owner-plays:
+    name: owner plays
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Read what the owner is to play and answer
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          set -euo pipefail
+          printf '%s\n' "${BODY:-}" | tr -d '\r' > body.md
+
+          token=$(uuidgen)
+          echo "::stop-commands::$token"
+
+          # Nothing to play, with a reason of at least a few words.
+          if grep -Eq '^Nothing to play: *[^ ].{9,}' body.md; then
+            echo "The description says there is nothing to play:"
+            grep -E '^Nothing to play:' body.md | head -n 1 | sed 's/^/  /'
+            echo "::$token::"
+            exit 0
+          fi
+
+          # The section, from its heading to the next heading of the same level.
+          awk '
+            /^## What the owner plays, and answers[[:space:]]*$/ { inside = 1; next }
+            inside && /^## / { inside = 0 }
+            inside { print }
+          ' body.md > section.md
+          # The sentences are read outside the fenced blocks, so the reply form's numbered lines do not count.
+          awk '/^```/ { fence = !fence; next } !fence { print }' section.md > prose.md
+
+          status=0
+          if [ ! -s section.md ]; then
+            echo "Missing: a section headed \"## What the owner plays, and answers\", or a line \"Nothing to play: <why>\"."
+            status=1
+          else
+            sentences=$(grep -Ec '^[0-9]+\. ' prose.md || true)
+            given=$(grep -Ec '^[[:space:]]*(- )?Given ' prose.md || true)
+            when=$(grep -Ec '^[[:space:]]*(- )?When ' prose.md || true)
+            then_=$(grep -Ec '^[[:space:]]*(- )?Then ' prose.md || true)
+            form=$(awk '/^```/ { fence = !fence; next } fence && /holds \/ does not hold/ { n++ } END { print n + 0 }' section.md)
+            echo "Numbered sentences: $sentences; Given: $given, When: $when, Then: $then_; reply-form lines: $form."
+            if [ "$sentences" -lt 1 ]; then echo "Missing: a numbered sentence (\"1. ...\")."; status=1; fi
+            if [ "$given" -lt "$sentences" ] || [ "$when" -lt "$sentences" ] || [ "$then_" -lt "$sentences" ]; then
+              echo "Missing: a Given, a When and a Then for every numbered sentence."
+              status=1
+            fi
+            if grep -Eq '^[[:space:]]*([0-9]+\. |(- )?(Given|When|Then) ).*<[^>]+>' prose.md; then
+              echo "Not filled in: a sentence still holds a <placeholder> from the template."
+              status=1
+            fi
+            if [ "$form" -lt "$sentences" ]; then
+              echo "Missing: a reply form in a fenced block (\`\`\`), one \"holds / does not hold\" line per sentence."
+              status=1
+            fi
+          fi
+          if [ "$status" -eq 0 ]; then echo "The owner can see what to play and how to answer."; fi
+          echo "::$token::"
+          exit "$status"
