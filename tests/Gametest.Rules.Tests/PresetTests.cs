@@ -4,7 +4,7 @@ namespace Gametest.Rules.Tests;
 
 public class PresetTests
 {
-    private static Preset TwoClose()
+    private static Preset Load(string name)
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Gametest.slnx")))
@@ -13,8 +13,10 @@ public class PresetTests
         }
 
         Assert.NotNull(dir);
-        return Preset.Parse(File.ReadAllText(Path.Combine(dir.FullName, "cluster", "presets", "two-close.json")));
+        return Preset.Parse(File.ReadAllText(Path.Combine(dir.FullName, "cluster", "presets", $"{name}.json")));
     }
+
+    private static Preset TwoClose() => Load("two-close");
 
     [Fact]
     public void TwoCloseHasTwoPlacesFiveMetresApart()
@@ -50,4 +52,56 @@ public class PresetTests
         Assert.Throws<InvalidDataException>(() => Preset.Parse("""{ "name": "x", "places": [] }"""));
         Assert.Throws<InvalidDataException>(() => Preset.Parse("""{ "name": "x" }"""));
     }
+
+    [Fact]
+    public void AcrossTheBorderParses()
+    {
+        var preset = Load("across-the-border");
+        Assert.Equal(new HashSet<int> { 1, 2 }, preset.Partition.Servers);
+        Assert.True(preset.ShowBorder);
+        Assert.Equal(2, preset.Places.Count);
+        Assert.Equal(1000, preset.Places[1].XCm - preset.Places[0].XCm);
+        Assert.Equal(1, preset.Partition.OwnerOf(preset.Places[0].XCm, preset.Places[0].ZCm));
+        Assert.Equal(2, preset.Partition.OwnerOf(preset.Places[1].XCm, preset.Places[1].ZCm));
+    }
+
+    [Fact]
+    public void APresetWithoutABorderIsOneServer()
+    {
+        var preset = TwoClose();
+        Assert.Equal(new HashSet<int> { 1 }, preset.Partition.Servers);
+        Assert.False(preset.ShowBorder);
+    }
+
+    [Fact]
+    public void ABorderOffTheGridIsRefused() =>
+        Assert.Throws<InvalidDataException>(() => Preset.Parse(
+            """{ "name": "x", "places": [ { "xCm": 0, "zCm": 0, "headingCentiDegrees": 0 } ], "border": { "xCm": 100, "west": 1, "east": 2 } }"""));
+
+    [Fact]
+    public void TheCellManagerBlockIsOptional()
+    {
+        Assert.Equal(new CellManagerSettings(), TwoClose().CellManager);
+        Assert.Equal(8, TwoClose().CellManager.SplitAbove);
+        Assert.Equal(4, TwoClose().CellManager.MergeAtMost);
+        Assert.Equal(20, TwoClose().CellManager.ServerCeiling);
+        Assert.Equal(10, TwoClose().CellManager.ServerFloor);
+        Assert.Equal(TimeSpan.FromSeconds(5), TwoClose().CellManager.Pace);
+
+        var some = Preset.Parse(
+            """{ "name": "x", "places": [ { "xCm": 0, "zCm": 0, "headingCentiDegrees": 0 } ], "cellManager": { "splitAbove": 6, "paceSeconds": 2 } }""");
+        Assert.Equal(new CellManagerSettings { SplitAbove = 6, Pace = TimeSpan.FromSeconds(2) }, some.CellManager);
+    }
+
+    [Theory]
+    [InlineData("""{ "splitAbove": -1 }""")]
+    [InlineData("""{ "mergeAtMost": -1 }""")]
+    [InlineData("""{ "paceSeconds": -1 }""")]
+    [InlineData("""{ "serverCeiling": 20, "serverFloor": 20 }""")]
+    [InlineData("""{ "splitAbove": 4, "mergeAtMost": 4 }""")]
+    [InlineData("""{ "serverFloor": 11 }""")]
+    [InlineData("""{ "serverCeiling": 20, "serverFloor": 15 }""")]
+    public void ABadCellManagerBlockIsRefused(string block) =>
+        Assert.Throws<InvalidDataException>(() => Preset.Parse(
+            $$"""{ "name": "x", "places": [ { "xCm": 0, "zCm": 0, "headingCentiDegrees": 0 } ], "cellManager": {{block}} }"""));
 }

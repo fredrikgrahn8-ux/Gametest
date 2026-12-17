@@ -22,6 +22,7 @@ public readonly record struct State(
 [UnionTag(typeof(Welcome), 1)]
 [UnionTag(typeof(WorldState), 2)]
 [UnionTag(typeof(PlayerLeft), 3)]
+[UnionTag(typeof(TestInfo), 4)]
 public interface IMessage
 {
 }
@@ -56,6 +57,15 @@ public sealed record WorldState(
 [MessagePackObject]
 public sealed record PlayerLeft(
     [property: Key(0)] int PlayerId) : IMessage;
+
+/// <summary>
+/// Server to client, reliable, only when the preset shows the border: the cell server the player is on, and
+/// where the borders are.
+/// </summary>
+[MessagePackObject]
+public sealed record TestInfo(
+    [property: Key(0)] int CellServer,
+    [property: Key(1)] BorderSegment[] Borders) : IMessage;
 
 /// <summary>The gateway's answer to LAN discovery.</summary>
 [MessagePackObject]
