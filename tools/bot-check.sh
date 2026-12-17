@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# The bot check on an unpacked cluster (the cluster-linux artifact, or tools/publish-cluster.sh's output):
+# tools/bot-check.sh <cluster-dir>
+# Starts the cluster with Docker Compose, sends 30 bots walking for 60 s, freezes cellserver-1 for 8 s from 20 s in so
+# that it is replaced, lets the bots end, counts the cell moves in the service host's log, and runs the bot check. It
+# prints the cluster's last log lines when red, and takes the cluster down in every case. Needs dotnet 10 on the host.
+# The gateway's address and the registry's connection string are the published cluster's, unless
+# BOT_CHECK_GATEWAY and BOT_CHECK_REGISTRY say otherwise. The floors are read from thresholds/bot-check.json, if there.
+set -euo pipefail
+
+if [[ $# -ne 1 ]]; then
+    echo "usage: bot-check.sh <cluster-dir>" >&2
+    exit 1
+fi
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+dir="$(cd "$1" && pwd)"
+for need in compose.yml bot/Gametest.Bot.dll botcheck/Gametest.BotCheck.dll; do
+    if [[ ! -f "$dir/$need" ]]; then
+        echo "$dir has no $need; publish the cluster first with tools/publish-cluster.sh" >&2
+        exit 1
+    fi
+done
+
+gateway="${BOT_CHECK_GATEWAY:-127.0.0.1}"
+registry="${BOT_CHECK_REGISTRY:-Host=127.0.0.1;Port=55432;Username=gametest;Database=gametest;GSS Encryption Mode=Disable}"
+bots=30
+seconds=60
+freeze_after=20
+freeze_for=8
+
+cd "$dir"
+began=$SECONDS
+records="$(mktemp)"
+bot=""
+paused=0
+# Whatever happens, the frozen server is woken, a bot run still going is stopped, and the cluster is taken down.
+finish() {
+    if [[ "$paused" == 1 ]]; then
+        docker compose unpause cellserver-1 >/dev/null 2>&1 || true
+    fi
+    if [[ -n "$bot" ]] && kill -0 "$bot" 2>/dev/null; then
+        kill "$bot" 2>/dev/null || true
+    fi
+    docker compose down >/dev/null 2>&1 || true
+    rm -f "$records"
+}
+trap finish EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+docker compose up -d --quiet-pull
+# As at the smoke run's start: both cell servers registered with the world module, and the gateway listening.
+if ! timeout 90 sh -c 'until docker compose logs servicehost | grep -q "cell server 1 registered" \
+        && docker compose logs servicehost | grep -q "cell server 2 registered" \
+        && docker compose logs gateway | grep -q "listening on udp"; do sleep 1; done'; then
+    echo "bot check: red: the cluster did not start within 90 s"
+    docker compose logs --no-color --tail 20
+    exit 1
+fi
+
+# The bots end on their own after their run and write their records then; the limit only ends a run that hangs.
+timeout --signal=INT $((seconds + 60)) dotnet "$dir/bot/Gametest.Bot.dll" \
+    --address "$gateway" --count "$bots" --seconds "$seconds" --report "$records" &
+bot=$!
+
+sleep "$freeze_after"
+echo "bot check: freezing cellserver-1 for $freeze_for s"
+docker compose pause cellserver-1 >/dev/null
+paused=1
+sleep "$freeze_for"
+docker compose unpause cellserver-1 >/dev/null
+paused=0
+
+bot_status=0
+wait "$bot" || bot_status=$?
+bot=""
+
+status=0
+if [[ "$bot_status" != 0 ]]; then
+    echo "bot check: red: the bots' run ended with $bot_status"
+    status=1
+fi
+if ! docker compose logs servicehost | grep "cell server 1 is silent" >/dev/null; then
+    echo "bot check: red: cellserver-1 was not replaced while it was frozen"
+    status=1
+fi
+
+# The cell manager's moves and drifts, as the service host logs them (ManagedChange.Describe).
+moves="$(docker compose logs --no-color servicehost | grep -cE 'moved cell |drifts back to cell server ' || true)"
+check_status=0
+dotnet "$dir/botcheck/Gametest.BotCheck.dll" --registry "$registry" --bots "$records" --cell-moves "$moves" \
+    --floors "$root/thresholds/bot-check.json" || check_status=$?
+if [[ "$check_status" != 0 ]]; then
+    status=1
+fi
+
+if [[ "$status" != 0 ]]; then
+    echo "bot check: the cluster's last log lines"
+    docker compose logs --no-color --tail 15
+fi
+echo "bot check: took $((SECONDS - began)) s"
+exit "$status"
