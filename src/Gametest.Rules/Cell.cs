@@ -131,6 +131,34 @@ public sealed class Cell
         bridges[playerId] = bridge with { State = message.State, LastTurn = message.Turn };
     }
 
+    /// <summary>
+    /// Keeps a released player's bridge while its hand-over waits to be sent: its lifetime counts again from
+    /// <paramref name="turn"/>. A player without a bridge is ignored.
+    /// </summary>
+    public void KeepBridge(int playerId, uint turn)
+    {
+        if (bridges.TryGetValue(playerId, out var bridge))
+        {
+            bridges[playerId] = bridge with { Turn = turn };
+        }
+    }
+
+    /// <summary>
+    /// A held hand-over as it stands when it is sent: with the bridge's latest state and client turn, which become
+    /// the state the player was handed over with. Without a bridge it is returned unchanged.
+    /// </summary>
+    public HandOver Latest(HandOver handOver)
+    {
+        ArgumentNullException.ThrowIfNull(handOver);
+        if (!bridges.TryGetValue(handOver.PlayerId, out var bridge))
+        {
+            return handOver;
+        }
+
+        bridges[handOver.PlayerId] = bridge with { HandedOver = bridge.State };
+        return handOver with { State = bridge.State, LastTurn = bridge.LastTurn };
+    }
+
     /// <summary>Takes over a player from another cell server, with the state and last turn it had there.</summary>
     public void Adopt(HandOver handOver)
     {

@@ -179,10 +179,15 @@ public sealed record OwnedReport(
     [property: Key(0)] int Server,
     [property: Key(1)] long Fence,
     [property: Key(2)] int[] Players,
-    CellLoad[]? Loads = null) : IInternalMessage
+    CellLoad[]? Loads = null,
+    long Number = 0) : IInternalMessage
 {
     [Key(3)]
     public CellLoad[] Loads { get; init; } = Loads ?? [];
+
+    /// <summary>The report's number, counted from 1 by the cell server and echoed in the reply; 0 when it has none.</summary>
+    [Key(4)]
+    public long Number { get; init; } = Number;
 
     public bool IsValid() => Server > 0 && Players is not null && Loads is not null && Loads.All(l => l is not null && l.IsValid());
 }
@@ -200,7 +205,8 @@ public enum Verdict
 public sealed record OwnedReply(
     [property: Key(0)] Verdict Verdict,
     [property: Key(1)] long Fence,
-    [property: Key(2)] PartitionMap Map) : IInternalMessage
+    [property: Key(2)] PartitionMap Map,
+    [property: Key(3)] long Number = 0) : IInternalMessage
 {
     public bool IsValid() => Enum.IsDefined(Verdict) && Map is not null && Map.IsValid();
 }
