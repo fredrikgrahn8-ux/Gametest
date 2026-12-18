@@ -174,4 +174,10 @@ public class CarbineBenchTests
         var xs = Enumerable.Range(0, part.Mesh.Positions.Length / 3).Select(i => part.Mesh.Positions[i * 3]).ToList();
         return xs.Max() - xs.Min();
     }
+
+    [Fact]
+    public void RandomIsPinnedToTheSeededGenerator()
+    {
+        Assert.Equal(352, CarbineBench.Random(1, 1)[0].BarrelMm);
+    }
 }

@@ -85,26 +85,47 @@ public static class CarbineBench
     }
 
     /// <summary>
-    /// Recipes with every number drawn uniformly, limits included, from its range with <c>System.Random(seed)</c>;
+    /// Recipes with every number drawn uniformly, limits included, from its range with a seeded SplitMix64 generator;
     /// the same seed gives the same list, and each recipe's seed field is its index.
     /// </summary>
     public static IReadOnlyList<CarbineRecipe> Random(int seed, int count)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(count);
-        var rng = new System.Random(seed);
+        var rng = new SplitMix64((ulong)seed);
         var list = new List<CarbineRecipe>(count);
         for (var i = 0; i < count; i++)
         {
             var v = new int[Sliders.Count];
             for (var k = 0; k < v.Length; k++)
             {
-                v[k] = rng.Next(Sliders[k].Min, Sliders[k].Max + 1);
+                v[k] = rng.NextInclusive(Sliders[k].Min, Sliders[k].Max);
             }
 
             list.Add(new CarbineRecipe(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], i));
         }
 
         return list;
+    }
+
+    /// <summary>
+    /// A small deterministic generator (SplitMix64) so a seed always gives the same carbines; it is for repeatable
+    /// bench lists, not for anything security-relevant.
+    /// </summary>
+    private sealed class SplitMix64(ulong seed)
+    {
+        private ulong _state = seed;
+
+        private ulong Next()
+        {
+            _state += 0x9E3779B97F4A7C15UL;
+            var z = _state;
+            z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL;
+            z = (z ^ (z >> 27)) * 0x94D049BB133111EBUL;
+            return z ^ (z >> 31);
+        }
+
+        // The modulo bias is below 1e-16 for the ranges used here (at most 161 values), so it is accepted.
+        public int NextInclusive(int min, int max) => (int)(Next() % (ulong)(max - min + 1)) + min;
     }
 
     /// <summary>
