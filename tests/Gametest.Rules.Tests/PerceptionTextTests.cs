@@ -73,4 +73,15 @@ public class PerceptionTextTests
         Assert.Equal(
             "",
             PerceptionText.Line(new Dictionary<int, Perception> { [7] = Perception.Seen }, [At(7, 0)]));
+
+    [Theory]
+    [InlineData(37, 2, "Lock on Player 2: 37 %")]
+    [InlineData(0, 2, "Lock on Player 2: 0 %")]
+    [InlineData(100, 1, "Lock on Player 1: 100 %")]
+    public void TheLockLineNamesThePlaceAndThePercent(byte yourLock, byte place, string expected) =>
+        Assert.Equal(expected, PerceptionText.LockLine(yourLock, place));
+
+    [Fact]
+    public void AnUnknownPlaceHasNoLockLine() =>
+        Assert.Equal("", PerceptionText.LockLine(37, 0));
 }

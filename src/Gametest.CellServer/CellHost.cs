@@ -410,16 +410,34 @@ public sealed class CellHost
 
                 break;
             case IncomingKind.State:
-                if (TryDecodeEnvelope(item.Data) is { } envelope && TryDecodeState(envelope.Payload) is { } state)
+                // Everything a client sends comes on this subject: its states, and Mark and ClearMark.
+                if (TryDecodeEnvelope(item.Data) is { } envelope && TryDecodeFromClient(envelope.Payload) is { } fromClient)
                 {
                     // Sent after the hand-over, so the new owner gets it after it has adopted the player. The bridge
                     // here moves with it, so this side's watchers see no hold until the new owner's shadow comes.
                     if (forwards.TryGetValue(envelope.PlayerId, out var forward))
                     {
                         toServers.Add((Subjects.Cell(forward.Server, "state"), item.Data, null));
-                        cell.UpdateBridge(envelope.PlayerId, state);
+                        if (fromClient is PlayerState forwarded)
+                        {
+                            cell.UpdateBridge(envelope.PlayerId, forwarded);
+                        }
                     }
-                    else
+                    else if (fromClient is Mark)
+                    {
+                        if (cell.Mark(envelope.PlayerId) is { } target)
+                        {
+                            log.WriteLine($"{envelope.PlayerId} marked {target}");
+                        }
+                    }
+                    else if (fromClient is ClearMark)
+                    {
+                        if (cell.ClearMark(envelope.PlayerId))
+                        {
+                            log.WriteLine($"{envelope.PlayerId} cleared its mark");
+                        }
+                    }
+                    else if (fromClient is PlayerState state)
                     {
                         var result = cell.Update(envelope.PlayerId, state);
                         if (result == UpdateResult.TakenUp)
@@ -704,11 +722,11 @@ public sealed class CellHost
         }
     }
 
-    private static PlayerState? TryDecodeState(byte[] payload)
+    private static IMessage? TryDecodeFromClient(byte[] payload)
     {
         try
         {
-            return Codec.Decode(payload) as PlayerState;
+            return Codec.Decode(payload);
         }
         catch (MessagePackSerializationException)
         {

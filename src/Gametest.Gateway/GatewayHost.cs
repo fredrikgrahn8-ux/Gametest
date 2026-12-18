@@ -412,6 +412,7 @@ public sealed class GatewayHost(BuildStamp stamp, INatsClient nats, TextWriter l
         publishQueue.Add((Subjects.WorldLeft, left));
     }
 
+    // Everything a client sends, whatever its type (its states, Mark and ClearMark), goes to its cell server as it is.
     private void OnReceive(NetPeer peer, byte[] bytes)
     {
         if (players.TryGetValue(peer, out var playerId) && routes.ServerOf(playerId) is { } server)

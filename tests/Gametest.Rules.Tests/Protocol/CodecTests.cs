@@ -12,6 +12,8 @@ public class CodecTests
         new Welcome(3, 42, new State(350, 0, -250), "0123456789abcdef"),
         new WorldState(9, [new Other(1, new State(1, 2, 3)), new Other(2, new State(-4, -5, -6))]),
         new PlayerLeft(2),
+        new Mark(),
+        new ClearMark(),
     ];
 
     public static TheoryData<int> Messages => [.. Enumerable.Range(0, AllMessages.Length)];
@@ -44,9 +46,59 @@ public class CodecTests
 
         Assert.Equal(other, decoded.Others.Single());
         var fields = (object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(other))!;
-        Assert.Equal(4, fields.Length);
+        Assert.Equal(6, fields.Length);
         Assert.Equal(2, Convert.ToInt32(fields[2], CultureInfo.InvariantCulture));
         Assert.Equal(4, Convert.ToInt32(fields[3], CultureInfo.InvariantCulture));
+        Assert.Equal(0, Convert.ToInt32(fields[4], CultureInfo.InvariantCulture));
+        Assert.False((bool)fields[5]);
+    }
+
+    [Fact]
+    public void AnOtherKeepsMarkedUnderKeyFive()
+    {
+        var other = new Other(5, new State(1, 2, 3), YourLock: 0, Marked: true);
+        var decoded = Assert.IsType<WorldState>(Codec.Decode(Codec.Encode(new WorldState(9, [other]))));
+
+        Assert.True(decoded.Others.Single().Marked);
+        var fields = (object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(other))!;
+        Assert.True((bool)fields[5]);
+    }
+
+    [Fact]
+    public void AnOtherFromBeforeTheMarkDecodesAsNotMarked()
+    {
+        var old = MessagePackSerializer.Serialize(new object[] { 5, new State(1, 2, 3), 2, 4, 37 });
+
+        Assert.Equal(new Other(5, new State(1, 2, 3), 2, 4, 37), MessagePackSerializer.Deserialize<Other>(old));
+    }
+
+    [Fact]
+    public void AnOtherKeepsYourLockUnderKeyFour()
+    {
+        var other = new Other(5, new State(1, 2, 3), YourLock: 37);
+        var decoded = Assert.IsType<WorldState>(Codec.Decode(Codec.Encode(new WorldState(9, [other]))));
+
+        Assert.Equal(37, decoded.Others.Single().YourLock);
+        var fields = (object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(other))!;
+        Assert.Equal(37, Convert.ToInt32(fields[4], CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
+    public void AnOtherFromBeforeTheLockDecodesWithNoLock()
+    {
+        var old = MessagePackSerializer.Serialize(new object[] { 5, new State(1, 2, 3), 2, 4 });
+
+        Assert.Equal(new Other(5, new State(1, 2, 3), 2, 4), MessagePackSerializer.Deserialize<Other>(old));
+    }
+
+    [Fact]
+    public void MarkAndClearMarkHaveUnionTagsFiveAndSix()
+    {
+        var mark = (object[])MessagePackSerializer.Deserialize<object>(Codec.Encode(new Mark()))!;
+        var clear = (object[])MessagePackSerializer.Deserialize<object>(Codec.Encode(new ClearMark()))!;
+
+        Assert.Equal(5, Convert.ToInt32(mark[0], CultureInfo.InvariantCulture));
+        Assert.Equal(6, Convert.ToInt32(clear[0], CultureInfo.InvariantCulture));
     }
 
     [Fact]
