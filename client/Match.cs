@@ -46,6 +46,7 @@ public partial class Match : Node3D
     private readonly PerceptionShown perceptionShown = new();
     private ulong perceptionLineAtMs;
     private Label lockLine = null!;
+    private Label warningLine = null!;
     private MeshInstance3D lockRing = null!;
     private readonly MarkHeld markHeld = new();
     private bool markWasDown;
@@ -160,6 +161,19 @@ public partial class Match : Node3D
         };
         lockLine.AddThemeFontSizeOverride("font_size", 24);
         hud.AddChild(lockLine);
+        warningLine = new Label
+        {
+            Visible = false,
+            AnchorLeft = 0.5f,
+            AnchorRight = 0.5f,
+            OffsetLeft = -300,
+            OffsetRight = 300,
+            OffsetTop = 84,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Modulate = Colors.Orange,
+        };
+        warningLine.AddThemeFontSizeOverride("font_size", 24);
+        hud.AddChild(warningLine);
         lockRing = BuildLockRing();
         AddChild(lockRing);
         childStartedAtMs = Time.GetTicksMsec();
@@ -566,6 +580,7 @@ public partial class Match : Node3D
                 {
                     ShowPerception(PerceptionText.Line(perceptionShown.Take(world, now), change.Show));
                     markHeld.Take(change.Show, now);
+                    ShowWarning(PerceptionText.Warning(welcome!.Helmet, OwnState(), change.Show));
                 }
 
                 break;
@@ -607,6 +622,21 @@ public partial class Match : Node3D
         perceptionLine.Text = text;
         perceptionLine.Visible = text.Length > 0;
         GD.Print(text.Length > 0 ? $"match: {text}" : "match: no perception line");
+    }
+
+    /// <summary>
+    /// The helmet's warning, in orange under the lock line, from the newest world state; an empty text hides it.
+    /// </summary>
+    private void ShowWarning(string text)
+    {
+        if (text == warningLine.Text && warningLine.Visible == (text.Length > 0))
+        {
+            return;
+        }
+
+        warningLine.Text = text;
+        warningLine.Visible = text.Length > 0;
+        GD.Print(text.Length > 0 ? $"match: {text}" : "match: no warning line");
     }
 
     private void RemoveOther(int playerId)

@@ -10,6 +10,8 @@ public class CodecTests
     [
         new PlayerState(7, new State(-250, 0, 17999)),
         new Welcome(3, 42, new State(350, 0, -250), "0123456789abcdef"),
+        new Welcome(3, 42, new State(350, 0, -250), "0123456789abcdef", 1),
+        new WorldState(9, [new Other(1, new State(1, 2, 3), WarnPercent: 34, Helmet: 1, LockTarget: 2, LockQuality: 345)]),
         new WorldState(9, [new Other(1, new State(1, 2, 3)), new Other(2, new State(-4, -5, -6))]),
         new PlayerLeft(2),
         new Mark(),
@@ -46,7 +48,7 @@ public class CodecTests
 
         Assert.Equal(other, decoded.Others.Single());
         var fields = (object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(other))!;
-        Assert.Equal(6, fields.Length);
+        Assert.Equal(10, fields.Length);
         Assert.Equal(2, Convert.ToInt32(fields[2], CultureInfo.InvariantCulture));
         Assert.Equal(4, Convert.ToInt32(fields[3], CultureInfo.InvariantCulture));
         Assert.Equal(0, Convert.ToInt32(fields[4], CultureInfo.InvariantCulture));
@@ -109,6 +111,52 @@ public class CodecTests
 
         var handOver = new HandOver(3, new State(1, 2, 3), 4, 6, 2);
         Assert.Equal(handOver, Codec.DecodeInternal<HandOver>(Codec.EncodeInternal(handOver)));
+    }
+
+    [Fact]
+    public void AWelcomeKeepsTheHelmetUnderKeyFourAndAnOldOneIsSimple()
+    {
+        var fields = (object[])MessagePackSerializer.Deserialize<object>(
+            MessagePackSerializer.Serialize(new Welcome(3, 42, new State(1, 2, 3), "abc", 1)))!;
+        Assert.Equal(1, Convert.ToInt32(fields[4], CultureInfo.InvariantCulture));
+
+        var old = MessagePackSerializer.Serialize(new object[] { 3, 42, new State(1, 2, 3), "abc" });
+        Assert.Equal(0, MessagePackSerializer.Deserialize<Welcome>(old).Helmet);
+    }
+
+    [Fact]
+    public void AnOtherKeepsTheWarningAndTheServersFieldsUnderKeysSixToNine()
+    {
+        var other = new Other(5, new State(1, 2, 3), WarnPercent: 34, Helmet: 1, LockTarget: 8, LockQuality: 345);
+
+        var fields = (object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(other))!;
+        Assert.Equal(
+            [34, 1, 8, 345],
+            fields[6..].Select(f => Convert.ToInt32(f, CultureInfo.InvariantCulture)).ToArray());
+
+        var old = MessagePackSerializer.Serialize(new object[] { 5, new State(1, 2, 3), 2, 4, 37, true });
+        Assert.Equal(new Other(5, new State(1, 2, 3), 2, 4, 37, true), MessagePackSerializer.Deserialize<Other>(old));
+    }
+
+    [Fact]
+    public void AJoinReplyAndAHandOverKeepTheHelmetAndRefuseAnUnknownOne()
+    {
+        var reply = new JoinReply(2, new State(500, 0, -9000), 2, 1);
+        Assert.Equal(reply, Codec.DecodeInternal<JoinReply>(Codec.EncodeInternal(reply)));
+        var handOver = new HandOver(3, new State(1, 2, 3), 4, 6, 2, 1);
+        Assert.Equal(handOver, Codec.DecodeInternal<HandOver>(Codec.EncodeInternal(handOver)));
+
+        Assert.Null(Codec.TryDecodeInternal<JoinReply>(Codec.EncodeInternal(reply with { Helmet = 2 })));
+        Assert.Null(Codec.TryDecodeInternal<JoinReply>(Codec.EncodeInternal(reply with { Server = 0 })));
+        Assert.Null(Codec.TryDecodeInternal<HandOver>(Codec.EncodeInternal(handOver with { Helmet = 2 })));
+    }
+
+    [Fact]
+    public void ShadowsKeepEachPlayersHelmetAndLock()
+    {
+        var players = new[] { new Other(1, new State(1, 2, 3), Helmet: 1, LockTarget: 2, LockQuality: 1000) };
+
+        Assert.Equal(players, Codec.DecodeInternal<ShadowCopies>(Codec.EncodeInternal(new ShadowCopies(1, players))).Players);
     }
 
     [Fact]
@@ -186,6 +234,10 @@ public class CodecTests
         MessagePackSerializer.Serialize(new object?[] { 1, new object?[] { null } }),
         Codec.EncodeInternal(new ShadowCopies(0, [])),
         Codec.EncodeInternal(new ShadowCopies(1, [new Other(0, new State(1, 2, 3))])),
+        Codec.EncodeInternal(new ShadowCopies(1, [new Other(1, new State(1, 2, 3), Helmet: 2)])),
+        Codec.EncodeInternal(new ShadowCopies(1, [new Other(1, new State(1, 2, 3), LockTarget: -1)])),
+        Codec.EncodeInternal(new ShadowCopies(1, [new Other(1, new State(1, 2, 3), LockQuality: -1)])),
+        Codec.EncodeInternal(new ShadowCopies(1, [new Other(1, new State(1, 2, 3), LockQuality: 1001)])),
     ];
 
     [Theory]

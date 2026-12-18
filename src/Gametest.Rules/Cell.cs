@@ -56,8 +56,9 @@ public sealed class Cell
     // Released players, still shown at their last state until a neighbour's shadows name them, so no one sees a gap.
     // Turn is the tick it was released at, which its lifetime counts from; LastTurn is the client's last turn;
     // HandedOver is the state the player was handed over with; Place is the player's preset place number, 0 unknown;
-    // Movement is how it moved when it was released, which a lock on it, and its first shadow here, go on with.
-    private readonly SortedDictionary<int, (State State, uint Turn, uint? LastTurn, State HandedOver, byte Place, Movement Movement)> bridges = [];
+    // Movement is how it moved when it was released, which a lock on it, and its first shadow here, go on with;
+    // Helmet is its helmet, which a lock on it climbs by.
+    private readonly SortedDictionary<int, (State State, uint Turn, uint? LastTurn, State HandedOver, byte Place, Movement Movement, HelmetKind Helmet)> bridges = [];
 
     /// <summary>The turn of the last tick.</summary>
     public uint Turn { get; private set; }
@@ -65,17 +66,20 @@ public sealed class Cell
     /// <summary>Each own player and its latest state, by id.</summary>
     public IReadOnlyList<(int PlayerId, State State)> Members => [.. members.Select(m => (m.Key, m.Value.State))];
 
-    /// <summary>Each own player as a read copy for a neighbour: its latest state and its place number.</summary>
-    public IReadOnlyList<Other> Copies => [.. members.Select(m => new Other(m.Key, m.Value.State, Place: m.Value.Place))];
+    /// <summary>
+    /// Each own player as a read copy for a neighbour: its latest state, its place number, its helmet, and the lock it
+    /// holds, if any, as it stands after the last tick: the target's id and the quality in tenths.
+    /// </summary>
+    public IReadOnlyList<Other> Copies => [.. members.Select(m => Copy(m.Key, m.Value))];
 
     /// <summary>
     /// Adds a new player at the place the world module gave it, with the place's number in the preset, counted from 1
-    /// (0 when it is not known).
+    /// (0 when it is not known), and its helmet, which the welcome tells it.
     /// </summary>
-    public Welcome Join(int playerId, State place, string serverCommit, byte placeNumber = 0)
+    public Welcome Join(int playerId, State place, string serverCommit, byte placeNumber = 0, HelmetKind helmet = HelmetKind.Simple)
     {
-        Add(playerId, new Member(place, null, placeNumber));
-        return new Welcome(playerId, Turn, place, serverCommit);
+        Add(playerId, new Member(place, null, placeNumber, helmet));
+        return new Welcome(playerId, Turn, place, serverCommit, (byte)helmet);
     }
 
     /// <summary>
@@ -92,7 +96,8 @@ public sealed class Cell
 
     /// <summary>
     /// Takes a player's state; older turns are ignored. An unknown player that is expected is taken up: it becomes
-    /// a member with this state and turn, and no one is welcomed; it keeps the place number its bridge had, if any.
+    /// a member with this state and turn, and no one is welcomed; it keeps the place number and the helmet its bridge
+    /// had, if any (else 0 and simple).
     /// Other unknown players are ignored.
     /// </summary>
     public UpdateResult Update(int playerId, PlayerState message)
@@ -105,8 +110,8 @@ public sealed class Cell
                 return UpdateResult.Ignored;
             }
 
-            var place = bridges.TryGetValue(playerId, out var bridge) ? bridge.Place : (byte)0;
-            Add(playerId, new Member(message.State, message.Turn, place));
+            var (place, helmet) = bridges.TryGetValue(playerId, out var bridge) ? (bridge.Place, bridge.Helmet) : ((byte)0, HelmetKind.Simple);
+            Add(playerId, new Member(message.State, message.Turn, place, helmet));
             return UpdateResult.TakenUp;
         }
 
@@ -183,8 +188,8 @@ public sealed class Cell
 
         locks.Remove(playerId);
 
-        bridges[playerId] = (member.State, Turn, member.LastTurn, member.State, member.Place, HowMoves(member));
-        return new HandOver(playerId, member.State, member.LastTurn, Place: member.Place);
+        bridges[playerId] = (member.State, Turn, member.LastTurn, member.State, member.Place, HowMoves(member), member.Helmet);
+        return new HandOver(playerId, member.State, member.LastTurn, Place: member.Place, Helmet: (byte)member.Helmet);
     }
 
     /// <summary>
@@ -231,11 +236,11 @@ public sealed class Cell
         return handOver with { State = bridge.State, LastTurn = bridge.LastTurn };
     }
 
-    /// <summary>Takes over a player from another cell server, with the state, last turn and place number it had there.</summary>
+    /// <summary>Takes over a player from another cell server, with the state, last turn, place number and helmet it had there.</summary>
     public void Adopt(HandOver handOver)
     {
         ArgumentNullException.ThrowIfNull(handOver);
-        Add(handOver.PlayerId, new Member(handOver.State, handOver.LastTurn, handOver.Place));
+        Add(handOver.PlayerId, new Member(handOver.State, handOver.LastTurn, handOver.Place, (HelmetKind)handOver.Helmet));
     }
 
     /// <summary>
@@ -284,18 +289,20 @@ public sealed class Cell
 
         foreach (var player in dropped.Players.Where(p => !members.ContainsKey(p.PlayerId) && !bridges.ContainsKey(p.PlayerId)))
         {
-            bridges[player.PlayerId] = (player.State, Turn, null, player.State, player.Place, tracks[player.PlayerId].Movement);
+            bridges[player.PlayerId] = (player.State, Turn, null, player.State, player.Place, tracks[player.PlayerId].Movement, (HelmetKind)player.Helmet);
         }
     }
 
     /// <summary>
     /// Sets the turn the host gives, drops shadows more than <see cref="ShadowLifetimeTurns"/> turns old and bridges
-    /// more than <see cref="BridgeLifetimeTurns"/> turns old, steps each lock once (<see cref="SensorLock.Step"/>), and
-    /// returns, for each own player, the other own players, the bridges and the live shadows. Each id is listed once:
-    /// an own player before a bridge, a bridge before a shadow. Each other carries its place number, how it takes in
-    /// the receiver: by the receiver's movement (<see cref="MovementOf"/>) and the distance between them
-    /// (<see cref="Signature.Perceive"/>), and, when the receiver has marked it, that it is marked and the receiver's
-    /// lock in whole percent.
+    /// more than <see cref="BridgeLifetimeTurns"/> turns old, steps each lock once at the target's helmet's rate
+    /// (<see cref="SensorLock.Step(int, Movement, int, HelmetKind)"/>), and returns, for each own player, the other own
+    /// players, the bridges and the live shadows. Each id is listed once: an own player before a bridge, a bridge
+    /// before a shadow. Each other carries its place number, how it takes in the receiver: by the receiver's movement
+    /// (<see cref="MovementOf"/>) and the distance between them (<see cref="Signature.Perceive"/>), when the receiver
+    /// has marked it, that it is marked and the receiver's lock in whole percent, and, when it holds a lock on the
+    /// receiver that has reached the receiver's helmet's threshold (<see cref="Helmet.Warns"/>), that lock in whole
+    /// percent as the warning. A shadow's lock is as its own cell last sent it.
     /// A lock whose target is gone or beyond <see cref="SensorLock.MarkRangeCm"/> is dropped for good.
     /// </summary>
     public IReadOnlyList<(int PlayerId, WorldState Message)> Tick(uint turn)
@@ -317,8 +324,10 @@ public sealed class Cell
             tracks.Remove(id);
         }
 
+        StepLocks(Seen());
+
+        // Seen again after the step, so an own locker's lock on a receiver is the one just stepped.
         var seen = Seen();
-        StepLocks(seen);
         return [.. members.Select(m => (m.Key, new WorldState(turn, [.. Perceived(m.Key, m.Value, seen)])))];
     }
 
@@ -405,7 +414,17 @@ public sealed class Cell
                 NoticesYou = (byte)Signature.Perceive(movement, DistanceCm(receiver.State, o.State)),
                 YourLock = o.PlayerId == held?.Target ? (byte)(held.Value.Quality / 10) : (byte)0,
                 Marked = o.PlayerId == held?.Target,
+                WarnPercent = o.LockTarget == playerId && Helmet.Warns(receiver.Helmet, o.LockQuality) ? (byte)(o.LockQuality / 10) : (byte)0,
+                Helmet = 0,
+                LockTarget = 0,
+                LockQuality = 0,
             });
+    }
+
+    private Other Copy(int playerId, Member member)
+    {
+        var (target, quality) = locks.TryGetValue(playerId, out var held) ? held : (0, 0);
+        return new Other(playerId, member.State, Place: member.Place, Helmet: (byte)member.Helmet, LockTarget: target, LockQuality: quality);
     }
 
     // The other own players, the bridges and the shadows, each id once: an own player before a bridge, a bridge
@@ -415,7 +434,7 @@ public sealed class Cell
         Other[] seen =
         [
             .. Copies,
-            .. bridges.Select(b => new Other(b.Key, b.Value.State, Place: b.Value.Place)),
+            .. bridges.Select(b => new Other(b.Key, b.Value.State, Place: b.Value.Place, Helmet: (byte)b.Value.Helmet)),
             .. shadows.Values.SelectMany(s => s.Players),
         ];
         return [.. seen.DistinctBy(o => o.PlayerId)];
@@ -441,7 +460,7 @@ public sealed class Cell
                 continue;
             }
 
-            locks[markerId] = (targetId, SensorLock.Step(quality, MovementOfOther(targetId), distance));
+            locks[markerId] = (targetId, SensorLock.Step(quality, MovementOfOther(targetId), distance, (HelmetKind)target.Helmet));
         }
     }
 
@@ -493,7 +512,7 @@ public sealed class Cell
         }
     }
 
-    private sealed class Member(State state, uint? lastTurn, byte place)
+    private sealed class Member(State state, uint? lastTurn, byte place, HelmetKind helmet)
     {
         public State State { get; private set; } = state;
 
@@ -501,6 +520,9 @@ public sealed class Cell
 
         /// <summary>The preset place number, counted from 1; 0 when it is not known.</summary>
         public byte Place { get; } = place;
+
+        /// <summary>The helmet the player wears.</summary>
+        public HelmetKind Helmet { get; } = helmet;
 
         /// <summary>The state before <see cref="State"/>, from an earlier client turn; null until there is one.</summary>
         public (State State, uint Turn)? Previous { get; private set; }

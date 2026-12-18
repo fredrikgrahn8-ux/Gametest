@@ -1,3 +1,4 @@
+using Gametest.Logic;
 using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules.Tests;
@@ -175,5 +176,50 @@ public class PresetTests
             """;
 
         Assert.Throws<InvalidDataException>(() => Preset.Parse(json));
+    }
+
+    [Fact]
+    public void TwoApartGivesBothPlacesASimpleHelmet() =>
+        Assert.Equal([HelmetKind.Simple, HelmetKind.Simple], Load("two-apart").Helmets);
+
+    [Fact]
+    public void TwoApartSensorHasTwoApartsPlacesWithASensorHelmetOnPlaceTwo()
+    {
+        var sensor = Load("two-apart-sensor");
+        var apart = Load("two-apart");
+
+        Assert.Equal("two-apart-sensor", sensor.Name);
+        Assert.Equal(apart.Places, sensor.Places);
+        Assert.Equal(apart.Partition.Servers, sensor.Partition.Servers);
+        Assert.False(sensor.ShowBorder);
+        Assert.Equal(HelmetKind.Simple, sensor.HelmetFor(0));
+        Assert.Equal(HelmetKind.Sensor, sensor.HelmetFor(1));
+    }
+
+    [Fact]
+    public void APlaceWithoutAHelmetAndAPlayerPastTheLastPlaceWearASimpleOne()
+    {
+        var preset = TwoClose();
+
+        Assert.Equal([HelmetKind.Simple, HelmetKind.Simple], preset.Helmets);
+        Assert.Equal(HelmetKind.Simple, Load("two-apart-sensor").HelmetFor(2));
+        Assert.Equal(HelmetKind.Simple, new Preset("bare", [new State(0, 0, 0)]).HelmetFor(0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => preset.HelmetFor(-1));
+    }
+
+    [Theory]
+    [InlineData("hat")]
+    [InlineData("Sensor")]
+    [InlineData("")]
+    public void AnUnknownHelmetIsRefused(string helmet)
+    {
+        var json = $$"""
+            { "places": [ { "xCm": 0, "zCm": 0, "headingCentiDegrees": 0, "helmet": "sensor" },
+                          { "xCm": 0, "zCm": 0, "headingCentiDegrees": 0, "helmet": "{{helmet}}" } ] }
+            """;
+
+        var refusal = Assert.Throws<InvalidDataException>(() => Preset.Parse(json));
+        Assert.Contains("Place 2", refusal.Message, StringComparison.Ordinal);
+        Assert.Contains($"\"{helmet}\"", refusal.Message, StringComparison.Ordinal);
     }
 }

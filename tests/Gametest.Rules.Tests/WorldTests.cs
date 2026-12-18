@@ -60,6 +60,20 @@ public class WorldTests
     }
 
     [Fact]
+    public void EachReplyNamesItsPlacesHelmet()
+    {
+        var preset = Preset.Parse("""
+            { "places": [ { "xCm": 0, "zCm": 0, "headingCentiDegrees": 0, "helmet": "sensor" },
+                          { "xCm": 100, "zCm": 0, "headingCentiDegrees": 0 } ] }
+            """);
+        var world = WorldOver(preset, out _);
+
+        Assert.Equal(1, world.Join(7).Helmet);
+        Assert.Equal(0, world.Join(8).Helmet);
+        Assert.Equal(0, world.Join(9).Helmet);
+    }
+
+    [Fact]
     public void ALeftPlaceIsGivenAgain()
     {
         var world = Across();
