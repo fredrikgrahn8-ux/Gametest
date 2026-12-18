@@ -90,3 +90,8 @@ text = "Measure renderer: Forward+"
 unique_name_in_owner = true
 layout_mode = 2
 text = "Measure renderer: Mobile"
+
+[node name="Bench" type="Button" parent="Center/Lines/MeasureButtons"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Test bench: carbine"

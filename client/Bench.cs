@@ -1,0 +1,350 @@
+using System.Diagnostics;
+using System.Globalization;
+using Gametest.Generators;
+using Gametest.Logic;
+using Godot;
+
+namespace Gametest.Client;
+
+/// <summary>
+/// The carbine's test bench, built in code: on the left the form, the eight sliders, the live overall length and
+/// weight, and the buttons Middle, Sheet, Random and Back; on the right a 3D view from the carbine's right side,
+/// orthographic, lit as the sheet is. It shows one carbine (the sliders' recipe), the twenty recipes of
+/// <c>recipes/carbine.tsv</c> in the sheet's 5 × 4 order, or a hundred random carbines in a 10 × 10 grid. Opened from the
+/// start menu, or by the start option <c>--bench</c>; <c>--bench=random</c> also presses Random once at start and
+/// prints <c>bench: 100 carbines in &lt;ms&gt; ms, &lt;n&gt; floating</c>.
+/// </summary>
+public partial class Bench : Control
+{
+    private const string Option = "--bench";
+    private const string RandomOption = "--bench=random";
+    private const float CameraDistanceMetres = 20f;
+    private const double SlowSeconds = 5.0;
+
+    // One carbine: its own origin (the rear of the receiver) stays at this point, so a slider moves only its own
+    // part; the frame holds the longest and tallest recipe.
+    private static readonly Vector3 SingleOrigin = new(-0.23f, 0.08f, 0);
+    private static readonly Vector2 SingleFrame = new(1.25f, 0.7f);
+
+    // The sheet's 2000 × 1200 px at 380 px a metre.
+    private static readonly Vector2 SheetFrame = new(
+        SheetLayout.Width / SheetLayout.PixelsPerMetre, SheetLayout.Height / SheetLayout.PixelsPerMetre);
+
+    // A hundred in rows of ten.
+    private const int RandomColumns = 10;
+    private const float RandomSpacingX = 1.15f;
+    private const float RandomSpacingY = 0.6f;
+    private static readonly Vector2 RandomFrame = new(RandomColumns * RandomSpacingX, RandomColumns * RandomSpacingY);
+
+    private static IReadOnlyList<(string Name, CarbineRecipe Recipe)>? sheetRecipes;
+
+    private readonly List<(MeshInstance3D Instance, bool Steel)> instances = [];
+    private readonly List<HSlider> sliders = [];
+    private readonly List<Label> sliderValues = [];
+
+    private CarbineRecipe recipe = CarbineBench.Middle();
+    private CarbineStyle style = CarbineBench.Styles[0].Style;
+    private int nextSeed = 1;
+    private Vector2 frame = SingleFrame;
+
+    private SubViewportContainer view = null!;
+    private SubViewport viewport = null!;
+    private WorldEnvironment environment = null!;
+    private DirectionalLight3D light = null!;
+    private Camera3D camera = null!;
+    private Node3D? shown;
+    private OptionButton forms = null!;
+    private Label overall = null!;
+    private Label weight = null!;
+    private Label status = null!;
+
+    /// <summary>Whether the command line asks for the bench: <c>--bench</c> or <c>--bench=&lt;anything&gt;</c>.</summary>
+    public static bool Asked(IReadOnlyList<string> args) =>
+        args.Any(a => a == Option || a.StartsWith(Option + "=", StringComparison.Ordinal));
+
+    public override void _Ready()
+    {
+        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        var row = new HBoxContainer();
+        row.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        AddChild(row);
+        row.AddChild(BuildPanel());
+        BuildView(row);
+        ShowSingle();
+
+        var args = OS.GetCmdlineUserArgs();
+        var given = args.LastOrDefault(a => a.StartsWith(Option + "=", StringComparison.Ordinal));
+        if (given == RandomOption)
+        {
+            Callable.From(() => PressRandom(print: true)).CallDeferred();
+        }
+        else if (given is not null)
+        {
+            GD.PrintErr($"bench: unknown option '{given}' (the bench is started with --bench or --bench=random)");
+            status.Text = $"Unknown option {given}: only --bench and --bench=random.";
+            status.AddThemeColorOverride("font_color", Colors.Red);
+        }
+    }
+
+    private MarginContainer BuildPanel()
+    {
+        var margin = new MarginContainer { CustomMinimumSize = new Vector2(460, 0) };
+        foreach (var side in new[] { "margin_left", "margin_top", "margin_right", "margin_bottom" })
+        {
+            margin.AddThemeConstantOverride(side, 12);
+        }
+
+        var lines = new VBoxContainer();
+        lines.AddThemeConstantOverride("separation", 8);
+        margin.AddChild(lines);
+
+        var formRow = new HBoxContainer();
+        formRow.AddChild(new Label { Text = "form", CustomMinimumSize = new Vector2(150, 0) });
+        forms = new OptionButton();
+        foreach (var (label, _) in CarbineBench.Styles)
+        {
+            forms.AddItem(label);
+        }
+
+        forms.Selected = 0;
+        forms.ItemSelected += index =>
+        {
+            style = CarbineBench.Styles[(int)index].Style;
+            ShowSingle();
+        };
+        formRow.AddChild(forms);
+        lines.AddChild(formRow);
+
+        foreach (var slider in CarbineBench.Sliders)
+        {
+            var sliderRow = new HBoxContainer();
+            sliderRow.AddChild(new Label { Text = slider.Label, CustomMinimumSize = new Vector2(150, 0) });
+            var control = new HSlider
+            {
+                MinValue = slider.Min,
+                MaxValue = slider.Max,
+                Step = 1,
+                Value = CarbineBench.ValueOf(recipe, slider.Key),
+                CustomMinimumSize = new Vector2(180, 0),
+                SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                SizeFlagsVertical = SizeFlags.ShrinkCenter,
+            };
+            var key = slider.Key;
+            control.ValueChanged += value =>
+            {
+                recipe = CarbineBench.With(recipe, key, (int)Math.Round(value));
+                ShowSingle();
+            };
+            var shownValue = new Label { CustomMinimumSize = new Vector2(80, 0), HorizontalAlignment = HorizontalAlignment.Right };
+            sliderRow.AddChild(control);
+            sliderRow.AddChild(shownValue);
+            lines.AddChild(sliderRow);
+            sliders.Add(control);
+            sliderValues.Add(shownValue);
+        }
+
+        overall = new Label();
+        weight = new Label();
+        lines.AddChild(overall);
+        lines.AddChild(weight);
+
+        var buttons = new HBoxContainer();
+        buttons.AddThemeConstantOverride("separation", 8);
+        buttons.AddChild(NewButton("Middle", OnMiddlePressed));
+        buttons.AddChild(NewButton("Sheet", ShowSheet));
+        buttons.AddChild(NewButton("Random", () => PressRandom(print: false)));
+        buttons.AddChild(NewButton("Back", () => StartMenu.ReturnFromBench(this)));
+        lines.AddChild(buttons);
+
+        status = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(400, 0) };
+        lines.AddChild(status);
+        return margin;
+    }
+
+    private static Button NewButton(string text, Action pressed)
+    {
+        var button = new Button { Text = text };
+        button.Pressed += pressed;
+        return button;
+    }
+
+    /// <summary>The 3D view: its own world with the sheet's light and an orthographic side camera.</summary>
+    private void BuildView(Container row)
+    {
+        view = new SubViewportContainer
+        {
+            Stretch = true,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+        };
+        row.AddChild(view);
+        viewport = new SubViewport { OwnWorld3D = true, TransparentBg = false };
+        view.AddChild(viewport);
+        environment = new WorldEnvironment { Environment = new Godot.Environment() };
+        viewport.AddChild(environment);
+        light = CarbineScene.AddLight(viewport);
+        camera = CarbineScene.AddCamera(viewport, SingleFrame.Y, CameraDistanceMetres);
+        view.Resized += Fit;
+    }
+
+    /// <summary>The camera shows the whole frame, whatever the view's shape.</summary>
+    private void Fit()
+    {
+        var size = view.Size;
+        var aspect = size.Y > 0 ? size.X / size.Y : 1f;
+        camera.Size = Math.Max(frame.Y, frame.X / Math.Max(aspect, 0.01f));
+    }
+
+    /// <summary>Frees what is shown (meshes and all) and gives an empty node for what comes next.</summary>
+    private Node3D Clear(Vector2 newFrame)
+    {
+        shown?.Free();
+        instances.Clear();
+        shown = new Node3D();
+        viewport.AddChild(shown);
+        frame = newFrame;
+        Fit();
+        return shown;
+    }
+
+    /// <summary>The sliders' recipe in the chosen form, with its measures beside the sliders.</summary>
+    private void ShowSingle()
+    {
+        var holder = Clear(SingleFrame);
+        CarbineScene.AddFormAt(holder, CarbineForm.Build(recipe, style), SingleOrigin, instances);
+        CarbineScene.ShowLit(environment, light, instances);
+
+        for (var i = 0; i < sliders.Count; i++)
+        {
+            sliderValues[i].Text = Shown(CarbineBench.Sliders[i], CarbineBench.ValueOf(recipe, CarbineBench.Sliders[i].Key));
+        }
+
+        var measures = CarbineMeasures.Of(recipe);
+        overall.Text = string.Create(CultureInfo.InvariantCulture, $"overall length {measures.OverallLengthMm / 10.0:F1} cm");
+        weight.Text = $"weight {measures.WeightG.ToString("#,0", CultureInfo.InvariantCulture).Replace(',', ' ')} g";
+    }
+
+    private void OnMiddlePressed()
+    {
+        recipe = CarbineBench.Middle();
+        for (var i = 0; i < sliders.Count; i++)
+        {
+            sliders[i].SetValueNoSignal(CarbineBench.ValueOf(recipe, CarbineBench.Sliders[i].Key));
+        }
+
+        ShowSingle();
+    }
+
+    /// <summary>The twenty recipes of the embedded list, in file order, in the sheet's cells, in the chosen form.</summary>
+    private void ShowSheet()
+    {
+        IReadOnlyList<(string Name, CarbineRecipe Recipe)> recipes;
+        try
+        {
+            recipes = SheetRecipes();
+        }
+        catch (Exception e) when (e is InvalidOperationException or FormatException or ArgumentException)
+        {
+            status.Text = $"The recipe list could not be read: {e.Message}";
+            status.AddThemeColorOverride("font_color", Colors.Red);
+            return;
+        }
+
+        var holder = Clear(SheetFrame);
+        var count = Math.Min(recipes.Count, SheetLayout.Columns * SheetLayout.Rows);
+        var floating = 0;
+        for (var i = 0; i < count; i++)
+        {
+            var parts = CarbineForm.Build(recipes[i].Recipe, style);
+            if (CarbineChecks.FirstFailure(parts) is not null)
+            {
+                floating++;
+            }
+
+            var (px, py) = SheetLayout.CellCentre(i);
+            var cell = new Vector3(
+                (px - SheetLayout.Width / 2f) / SheetLayout.PixelsPerMetre,
+                (SheetLayout.Height / 2f - py) / SheetLayout.PixelsPerMetre,
+                0);
+            CarbineScene.AddForm(holder, parts, cell, instances);
+        }
+
+        CarbineScene.ShowLit(environment, light, instances);
+        status.RemoveThemeColorOverride("font_color");
+        status.Text = $"Sheet: the {count} recipes of recipes/carbine.tsv in form {FormLabel()}, {floating} floating";
+    }
+
+    /// <summary>
+    /// A hundred random carbines with the next seed, timed from the press until the hundredth is in the tree; the
+    /// time shows beside the seed, red when over five seconds. With <paramref name="print"/> the result is also printed.
+    /// </summary>
+    private void PressRandom(bool print)
+    {
+        var clock = Stopwatch.StartNew();
+        var seed = nextSeed++;
+        var holder = Clear(RandomFrame);
+        var recipes = CarbineBench.Random(seed, CarbineBench.RandomCount);
+        var floating = 0;
+        for (var i = 0; i < recipes.Count; i++)
+        {
+            var parts = CarbineForm.Build(recipes[i], style);
+            if (CarbineChecks.FirstFailure(parts) is not null)
+            {
+                floating++;
+            }
+
+            var (x, y) = CarbineBench.GridCentre(i, RandomColumns, RandomSpacingX, RandomSpacingY);
+            CarbineScene.AddForm(holder, parts, new Vector3(x, y, 0), instances);
+        }
+
+        CarbineScene.ShowLit(environment, light, instances);
+        clock.Stop();
+
+        var seconds = clock.Elapsed.TotalSeconds;
+        status.Text = string.Create(
+            CultureInfo.InvariantCulture,
+            $"{recipes.Count} carbines in {seconds:F1} s (seed {seed}, form {FormLabel()}), {floating} floating");
+        if (seconds > SlowSeconds)
+        {
+            status.AddThemeColorOverride("font_color", Colors.Red);
+        }
+        else
+        {
+            status.RemoveThemeColorOverride("font_color");
+        }
+
+        if (print)
+        {
+            GD.Print($"bench: {recipes.Count} carbines in {clock.ElapsedMilliseconds} ms, {floating} floating");
+        }
+    }
+
+    private string FormLabel() => CarbineBench.Styles[forms.Selected].Label;
+
+    /// <summary>A slider's value in the owner's units: lengths in cm, the diameter in mm, the angle in degrees.</summary>
+    private static string Shown(BenchSlider slider, int value)
+    {
+        var tenths = value / 10.0;
+        return slider switch
+        {
+            { Unit: "deg" } => string.Create(CultureInfo.InvariantCulture, $"{tenths:F1}°"),
+            { Scale: 10 } => string.Create(CultureInfo.InvariantCulture, $"{tenths:F1} {slider.Unit}"),
+            _ => string.Create(CultureInfo.InvariantCulture, $"{tenths:F1} cm"),
+        };
+    }
+
+    /// <summary>The embedded <c>recipes/carbine.tsv</c>, read once.</summary>
+    private static IReadOnlyList<(string Name, CarbineRecipe Recipe)> SheetRecipes()
+    {
+        if (sheetRecipes is not null)
+        {
+            return sheetRecipes;
+        }
+
+        using var stream = typeof(Bench).Assembly.GetManifestResourceStream("carbine.tsv")
+            ?? throw new InvalidOperationException("the client was built without carbine.tsv");
+        using var reader = new StreamReader(stream);
+        sheetRecipes = CarbineBench.ReadRecipes(reader.ReadToEnd().Replace("\r", "", StringComparison.Ordinal));
+        return sheetRecipes;
+    }
+}
