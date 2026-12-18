@@ -7,10 +7,18 @@ namespace Gametest.Rules.Sending;
 /// order they arrive. Per other it keeps the newest position by turn, the last <see cref="Rarely"/> and the last
 /// <see cref="Effect"/>. An other is shown once it has a position, with default rarely-values (place 0, suit 100,
 /// body 0) and no effect until those arrive. An id seen in <see cref="PlayerLeft"/> is never shown again, since player
-/// ids are never reused. One view is kept per client or bot.
+/// ids are never reused. An other whose newest position is more than <see cref="StaleAfterTurns"/> turns behind the
+/// newest turn seen is let go, as if out of range: after a hand-over or a replacement the new cell server neither sends
+/// it nor its leaving. One view is kept per client or bot.
 /// </summary>
 public sealed class View(int ownId)
 {
+    /// <summary>
+    /// An other not sent for more than this many turns (3 s) is let go; at exactly this many it stays. The sending
+    /// rates (Task 3) must send every other in range at least once in this many turns.
+    /// </summary>
+    public const uint StaleAfterTurns = 30;
+
     private readonly Dictionary<int, (uint Turn, State State)> _positions = [];
     private readonly Dictionary<int, Rarely> _rarely = [];
     private readonly Dictionary<int, Effect> _effect = [];
@@ -91,9 +99,22 @@ public sealed class View(int ownId)
             _newestTurn = positions.Turn;
         }
 
+        // Others no server sends any more go, as if out of range: a later Rarely and Positions bring them back.
+        foreach (var stale in _positions.Where(p => _newestTurn - p.Value.Turn > StaleAfterTurns).Select(p => p.Key).ToList())
+        {
+            Forget(stale);
+            moved.Remove(stale);
+        }
+
+        if (!tookYou && moved.Count == 0)
+        {
+            return null;
+        }
+
         // The hit flash belongs to the chunk that carried it; a later chunk keeps the suit and body only.
         var shownYou = tookYou ? _you : _you is { } kept ? kept with { HitDamage = 0 } : null;
-        return (new WorldState(positions.Turn, [.. _positions.Select(p => Show(p.Key, p.Value.State))], shownYou), moved);
+        // Stamped with the newest turn seen, so a late chunk of an older turn that moved someone is not dropped as old.
+        return (new WorldState(_newestTurn, [.. _positions.Select(p => Show(p.Key, p.Value.State))], shownYou), moved);
     }
 
     private Other Show(int id, State state)

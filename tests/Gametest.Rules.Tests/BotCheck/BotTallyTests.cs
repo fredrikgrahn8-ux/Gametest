@@ -303,7 +303,7 @@ public class BotTallyTests
     }
 
     [Fact]
-    public void BotTallyFeedsMeasuresTheMergedSnapshot()
+    public void BotTallyFeedsMeasuresTheOthersEachChunkMoved()
     {
         var measures = new BotMeasures();
         var tally = new BotTally(0, WalkPattern.Crowd, T, measures);
@@ -325,6 +325,24 @@ public class BotTallyTests
         Assert.Equal([TimeSpan.FromMilliseconds(30)], measures.SameServerSightings());
         Assert.Equal([TimeSpan.FromMilliseconds(50)], measures.AcrossSightings());
         Assert.Equal(1, tally.WorldStates);
+    }
+
+    [Fact]
+    public void ALateChunkOfAnOlderTurnIsNotAReceipt()
+    {
+        var measures = new BotMeasures();
+        var tally = new BotTally(0, WalkPattern.Crowd, T, measures);
+        tally.Take(WelcomeAt(7, 0), T);
+
+        tally.Take(Chunk(5, new Moved(8, new State(1, 0, 0))), T + TimeSpan.FromMilliseconds(100));
+        // Turn 4's chunk, late: news for the view (a new other), but not a world state received now, so it does not
+        // split the fall from turn 5 to turn 6 in two.
+        tally.Take(new Positions(4, [new Moved(9, new State(3, 0, 0))]), T + TimeSpan.FromMilliseconds(700));
+        tally.Take(Chunk(6, new Moved(8, new State(2, 0, 0))), T + TimeSpan.FromMilliseconds(1300));
+        measures.Finish(T + TimeSpan.FromMilliseconds(1400));
+
+        Assert.Equal(2, tally.WorldStates);
+        Assert.Equal([TimeSpan.FromMilliseconds(1200)], measures.FallGaps());
     }
 
     private static ServerFigures FiguresOf(int server, int turns, int sequence = 1) => new(server, turns, 10, 1000, 2000, 3000, 400, 20000, 2000, sequence, 100, 1000, 2000, 3000, 400);

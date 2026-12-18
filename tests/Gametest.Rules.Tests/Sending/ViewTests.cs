@@ -191,4 +191,53 @@ public class ViewTests
         Assert.NotNull(result);
         Assert.Equal(new You(60, 1, 0), result.Value.Snapshot.You);
     }
+
+    [Fact]
+    public void ALateOlderChunkIsStampedWithTheNewestTurn()
+    {
+        var view = new View(1);
+        view.Take(At(9, (2, 200)));
+        var result = view.Take(At(8, (3, 300)));
+
+        Assert.NotNull(result);
+        Assert.Equal(9u, result.Value.Snapshot.Turn);
+        Assert.Equal([2, 3], result.Value.Snapshot.Others.Select(o => o.PlayerId).Order());
+    }
+
+    [Fact]
+    public void AnOtherNotSentForThirtyTurnsIsRemoved()
+    {
+        var view = new View(1);
+        view.Take(new Rarely(2, 3, 1, 70, 1));
+        view.Take(At(10, (2, 200), (3, 300)));
+
+        // At exactly StaleAfterTurns behind, the other stays; one turn more and it is let go.
+        var atEdge = view.Take(At(10 + View.StaleAfterTurns, (3, 310)));
+        var past = view.Take(At(11 + View.StaleAfterTurns, (3, 320)));
+
+        Assert.Equal(30u, View.StaleAfterTurns);
+        Assert.Equal([2, 3], atEdge!.Value.Snapshot.Others.Select(o => o.PlayerId).Order());
+        Assert.Equal([3], past!.Value.Snapshot.Others.Select(o => o.PlayerId));
+    }
+
+    [Fact]
+    public void AStaleOtherComesBackWithItsNextPositions()
+    {
+        var view = new View(1);
+        view.Take(new Rarely(2, 3, 1, 70, 1));
+        view.Take(At(10, (2, 200)));
+        view.Take(At(41, (3, 300)));
+
+        // A late chunk from before it went stale does not bring it back.
+        var late = view.Take(At(9, (2, 190)));
+        view.Take(new Rarely(2, 4, 0, 50, 0));
+        var back = view.Take(At(42, (2, 420)));
+
+        Assert.Null(late);
+        Assert.NotNull(back);
+        var other = Assert.Single(back.Value.Snapshot.Others, o => o.PlayerId == 2);
+        Assert.Equal(new State(420, 0, 0), other.State);
+        Assert.Equal(4, other.Place);
+        Assert.Contains(2, back.Value.Moved);
+    }
 }

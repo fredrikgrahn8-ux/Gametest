@@ -66,18 +66,22 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
                 view = new View(w.PlayerId);
                 break;
             case Positions or Rarely or Effect or OutOfRange or PlayerLeft when view is not null:
-                if (view.Take(message) is { } taken)
+                if (view.Take(message) is { } taken && message is Positions chunk)
                 {
-                    if (countedTurn is not { } counted || taken.Snapshot.Turn > counted)
+                    if (countedTurn is not { } counted || chunk.Turn > counted)
                     {
-                        countedTurn = taken.Snapshot.Turn;
+                        countedTurn = chunk.Turn;
                         WorldStates++;
                     }
 
-                    // Of the merged snapshot, the others this chunk moved: each is sighted when the chunk that moved it
-                    // comes, and the rest were sighted with the chunk before, so they are not matched again.
-                    var snapshot = taken.Snapshot;
-                    measures?.Received(Player, snapshot with { Others = [.. snapshot.Others.Where(o => taken.Moved.Contains(o.PlayerId))] }, at);
+                    // A late chunk of an older turn is no world state received now, so the gaps stay per turn. Of the
+                    // merged snapshot, the measures get the others this chunk moved: each is sighted when the chunk that
+                    // moved it comes, and the rest were sighted with the chunk before, so they are not matched again.
+                    if (chunk.Turn >= countedTurn)
+                    {
+                        var snapshot = taken.Snapshot;
+                        measures?.Received(Player, snapshot with { Others = [.. snapshot.Others.Where(o => taken.Moved.Contains(o.PlayerId))] }, at);
+                    }
                 }
 
                 break;
