@@ -1,7 +1,7 @@
 namespace Gametest.Logic;
 
 /// <summary>The lock rule: how fast a mark's lock builds, and how high it can go. Quality is in tenths of a percent.</summary>
-public static class Lock
+public static class SensorLock
 {
     /// <summary>A full lock, 100 %, in tenths of a percent.</summary>
     public const int Full = 1000;
