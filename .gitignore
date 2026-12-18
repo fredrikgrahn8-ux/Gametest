@@ -8,3 +8,7 @@ artifacts/
 
 # Written by tools/draw-frames.sh for the length of a drawing only
 client/override.cfg
+
+# Written by tools/mutation.sh and Stryker
+out/
+StrykerOutput/
