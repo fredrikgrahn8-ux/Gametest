@@ -1,0 +1,11 @@
+{
+  "stryker-config": {
+    "project": "Gametest.Logic.csproj",
+    "thresholds": {
+      "high": 80,
+      "low": 60,
+      "break": 0
+    },
+    "reporters": ["html", "json", "progress"]
+  }
+}

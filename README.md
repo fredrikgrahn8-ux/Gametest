@@ -7,7 +7,9 @@ The game is described in [docs/game-concept.md](docs/game-concept.md); how it is
 
 | Path | What it holds |
 |---|---|
-| `src/Gametest.Rules/` | The rule library: the game's rules in plain C#, with no reference to the engine (hand-over, section 6). Empty until the first feature with rules. |
+| `src/Gametest.Logic/` | The logic project: the game's rules in plain C# (signature, lock, damage), with no reference to the engine, the network or `Gametest.Rules`. Stryker runs here and nowhere else (hand-over, section 6; stop rule 4). Every new rule of the game goes here. |
+| `tests/Gametest.Logic.Tests/` | Its tests, which Stryker judges weekly (`tools/mutation.sh`). |
+| `src/Gametest.Rules/` | The cluster's shared infrastructure: cells, the ownership registry, the protocol, presets, the command line. Judged by the bots and the smoke run, not by Stryker. |
 | `tests/Gametest.Rules.Tests/` | Its tests. |
 | `.github/workflows/ci.yml` | The checks `build` and `sonarqube`, on every pull request and every push to `main`. |
 | `.github/workflows/locked-paths.yml` | The check `locked paths`, on every pull request into `main`. |

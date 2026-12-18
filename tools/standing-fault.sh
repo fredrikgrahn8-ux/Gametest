@@ -3,10 +3,15 @@
 # The fault is the drill branch's own change (git diff <merge-base> origin/<branch>), laid by a three-way apply.
 # <expected> is a fixed string the judge's red output must contain, tied to the fault: for botcheck a word of the red
 # verdict ("stale writes", "twice", "under the floor handOversAtLeast"), for build a diagnostic id ("CS0219"). Without
-# it the fault is not caught for its own reason, so a missing expected string is refused.
+# it the fault is not caught for its own reason, so a missing expected string is refused. For mutation it is instead
+# a space-separated list of repo-relative files.
 # Judges: build    the strict build of ci.yml (the STRICT flags read from it), caught only by a compiler diagnostic;
 #                  today's code is built clean first (red there: the judge did not run); the fault is caught only if
 #                  the expected id is an error in one of the files the fault touched, any other error is "no longer applies".
+#         mutation tools/mutation.sh into a temporary directory, then tools/mutation-summary.sh on its report; the
+#                  expected files are repo-relative paths, and the fault is caught only if every one of them reads
+#                  "red" in the summary (a file missing from the report is not red). Stryker not running reads "did
+#                  not run". A fault touching a binary file reads "no longer applies".
 #         botcheck tools/publish-cluster.sh into a temporary directory, then tools/bot-check.sh on it (small form),
 #                  caught only by a verdict line "bot check: red: ..." that contains the expected string. A run that
 #                  also ends the bots badly (lost after welcome, refused) reads "did not run", so a fault cannot be
@@ -29,7 +34,7 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
 
 if [[ $# -ne 3 ]] || [[ -z "$3" ]]; then
-    echo "usage: standing-fault.sh <drill-branch> <judge: build|botcheck> <expected>" >&2
+    echo "usage: standing-fault.sh <drill-branch> <judge: build|botcheck|mutation> <expected>" >&2
     exit 3
 fi
 branch="$1"
@@ -42,7 +47,7 @@ verdict_not_run() {
 }
 
 case "$judge" in
-    build | botcheck) ;;
+    build | botcheck | mutation) ;;
     *) verdict_not_run "unknown judge '$judge'" ;;
 esac
 if ! git rev-parse --verify --quiet "refs/remotes/origin/$branch^{commit}" >/dev/null; then
@@ -146,6 +151,34 @@ if [[ "$judge" == "build" ]]; then
     fi
     tail -n 5 "$tmp/build.log" >&2
     verdict_not_run "the build failed without a compiler diagnostic"
+fi
+
+if [[ "$judge" == "mutation" ]]; then
+    read -r -a want <<<"$expected"
+    if [[ ${#want[@]} -eq 0 ]]; then
+        verdict_not_run "no files expected"
+    fi
+    mkdir -p "$tmp/mutation"
+    if ! tools/mutation.sh "$tmp/mutation" >"$tmp/mutation.log" 2>&1; then
+        tail -n 5 "$tmp/mutation.log" >&2
+        verdict_not_run "stryker did not run"
+    fi
+    tools/mutation-summary.sh "$tmp/mutation/mutation-report.json" >"$tmp/summary.log" 2>&1
+    summary_status=$?
+    cat "$tmp/summary.log" >&2
+    if [[ "$summary_status" == 3 || "$summary_status" == 2 ]]; then
+        verdict_not_run "no readable mutation summary"
+    fi
+    missed=()
+    for f in "${want[@]}"; do
+        grep -q -F -- "red $f " "$tmp/summary.log" || missed+=("$f")
+    done
+    if [[ ${#missed[@]} -eq 0 ]]; then
+        echo "$branch: caught by mutation (${want[*]})"
+        exit 0
+    fi
+    echo "$branch: MISSED by mutation (not red: ${missed[*]})"
+    exit 1
 fi
 
 # botcheck
