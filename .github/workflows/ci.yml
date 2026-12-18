@@ -19,6 +19,8 @@
 #   frames-compare  how much runs 2 to 5 differ from run 1, per checkpoint; run 1 as approve-candidates-frames;
 #                   red when a frame differs from run 1's or from its approved baseline by more than the owner's
 #                   tolerance in thresholds/frames.json, or has no counterpart (tools/frames-judge.sh)
+#   ground-same     on Windows and on Linux, the small world baked afresh against tests/ground/known-heights.tsv;
+#                   its last step prints "ground: <n> of 1000 points the same on <Windows|Linux>" (measurement 2)
 #
 # Reporting, not under judges until the first sheet is approved (batch 2):
 #   sheets              five drawings of the carbine's silhouette and lit sheets and its frozen measures, from the
@@ -671,10 +673,38 @@ jobs:
             gh api "repos/$REPO/issues/$PR/comments" -F body=@body.md --jq '.html_url'
           fi
 
+  ground-same:
+    name: ground-same (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: The small world against tests/ground/known-heights.tsv
+        run: |
+          dotnet test tests/Gametest.Logic.Tests -c Release $STRICT \
+            --filter TheSmallWorldIsTheSameAsTheFile --logger "console;verbosity=detailed" | tee ground.log
+      - name: The ground line
+        run: |
+          line=$(grep -o 'ground: [0-9]* of [0-9]* points the same on [A-Za-z]*' ground.log | tail -1)
+          [ -n "$line" ] || { echo "no ground line in the test output"; exit 1; }
+          echo "$line"
+
   judges:
     name: judges
     if: always()
-    needs: [build, sonarqube, client, bot, cluster, smoke, botcheck, frames, frames-compare]
+    needs: [build, sonarqube, client, bot, cluster, smoke, botcheck, frames, frames-compare, ground-same]
     runs-on: ubuntu-latest
     steps:
       - name: Every judge green
