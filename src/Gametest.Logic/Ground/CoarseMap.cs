@@ -88,6 +88,23 @@ public sealed class CoarseMap
         return new CoarseMap(heights);
     }
 
+    /// <summary>For tests: a map whose heights are given point by point instead of baked from a seed.</summary>
+    /// <param name="heightAtGridCm">The height at grid point (i, j), in centimetres.</param>
+    /// <returns>The map.</returns>
+    internal static CoarseMap FromGrid(Func<int, int, int> heightAtGridCm)
+    {
+        var heights = new int[Points * Points];
+        for (var i = 0; i < Points; i++)
+        {
+            for (var j = 0; j < Points; j++)
+            {
+                heights[(i * Points) + j] = heightAtGridCm(i, j);
+            }
+        }
+
+        return new CoarseMap(heights);
+    }
+
     /// <summary>The height at a grid point.</summary>
     /// <param name="i">The index along x, 0 to 500; 0 is x = −200 000 cm.</param>
     /// <param name="j">The index along z, 0 to 500; 0 is z = −200 000 cm.</param>
