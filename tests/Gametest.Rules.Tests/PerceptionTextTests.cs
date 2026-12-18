@@ -75,15 +75,41 @@ public class PerceptionTextTests
             PerceptionText.Line(new Dictionary<int, Perception> { [7] = Perception.Seen }, [At(7, 0)]));
 
     [Theory]
-    [InlineData(37, 2, "Lock on Player 2: 37 %")]
-    [InlineData(0, 2, "Lock on Player 2: 0 %")]
-    [InlineData(100, 1, "Lock on Player 1: 100 %")]
-    public void TheLockLineNamesThePlaceAndThePercent(byte yourLock, byte place, string expected) =>
-        Assert.Equal(expected, PerceptionText.LockLine(yourLock, place));
+    [InlineData(37, 2, 100, "Lock on Player 2: 37 % · suit 100")]
+    [InlineData(0, 2, 100, "Lock on Player 2: 0 % · suit 100")]
+    [InlineData(100, 1, 60, "Lock on Player 1: 100 % · suit 60")]
+    [InlineData(100, 2, 0, "Lock on Player 2: 100 % · suit 0")]
+    public void TheLockLineNamesThePlaceThePercentAndTheSuit(byte yourLock, byte place, byte suit, string expected) =>
+        Assert.Equal(expected, PerceptionText.LockLine(yourLock, place, suit));
 
     [Fact]
     public void AnUnknownPlaceHasNoLockLine() =>
-        Assert.Equal("", PerceptionText.LockLine(37, 0));
+        Assert.Equal("", PerceptionText.LockLine(37, 0, 60));
+
+    [Theory]
+    [InlineData(100, 0, "Suit 100")]
+    [InlineData(60, 0, "Suit 60")]
+    [InlineData(0, 0, "Suit 0")]
+    [InlineData(0, 1, "Suit 0 · damaged")]
+    [InlineData(0, 2, "Suit 0 · downed")]
+    [InlineData(20, 1, "Suit 20 · damaged")]
+    public void TheSuitLineNamesTheSuitAndABodyThatIsNotHealthy(byte suit, byte body, string expected) =>
+        Assert.Equal(expected, PerceptionText.SuitLine(suit, body));
+
+    [Fact]
+    public void AnUnknownBodyShowsOnlyTheSuit() =>
+        Assert.Equal("Suit 40", PerceptionText.SuitLine(40, 3));
+
+    [Theory]
+    [InlineData(40, "Hit: -40")]
+    [InlineData(16, "Hit: -16")]
+    [InlineData(1, "Hit: -1")]
+    public void TheHitLineNamesTheDamage(byte damage, string expected) =>
+        Assert.Equal(expected, PerceptionText.HitLine(damage));
+
+    [Fact]
+    public void NoDamageHasNoHitLine() =>
+        Assert.Equal("", PerceptionText.HitLine(0));
 
     private static Other Warns(int id, byte place, byte warnPercent, int xCm, int zCm) =>
         new(id, new State(xCm, zCm, 0), Place: place, WarnPercent: warnPercent);
