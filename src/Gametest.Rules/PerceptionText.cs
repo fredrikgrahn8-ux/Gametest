@@ -27,11 +27,26 @@ public static class PerceptionText
     }
 
     /// <summary>
-    /// "Lock on Player 2: 37 %", the own lock in whole percent on the other at preset place <paramref name="place"/>;
-    /// an empty string for place 0 (not known).
+    /// "Lock on Player 2: 37 % · suit 60", the own lock in whole percent on the other at preset place
+    /// <paramref name="place"/>, and that other's suit; an empty string for place 0 (not known).
     /// </summary>
-    public static string LockLine(byte yourLock, byte place) =>
-        place == 0 ? "" : $"Lock on Player {place}: {yourLock} %";
+    public static string LockLine(byte yourLock, byte place, byte suit) =>
+        place == 0 ? "" : $"Lock on Player {place}: {yourLock} % · suit {suit}";
+
+    /// <summary>
+    /// The own condition at the bottom left: "Suit 60", and for a body that is not healthy "Suit 0 · damaged" or
+    /// "Suit 0 · downed"; <paramref name="body"/> is a <see cref="BodyState"/> as a byte, and an unknown one shows
+    /// only the suit.
+    /// </summary>
+    public static string SuitLine(byte suit, byte body) => (BodyState)body switch
+    {
+        BodyState.Damaged => $"Suit {suit} · damaged",
+        BodyState.Downed => $"Suit {suit} · downed",
+        _ => $"Suit {suit}",
+    };
+
+    /// <summary>"Hit: -40", the flash for a hit on the own player of this damage; an empty string for no damage.</summary>
+    public static string HitLine(byte damage) => damage == 0 ? "" : $"Hit: -{damage}";
 
     /// <summary>
     /// The helmet's warning of a lock on the own player: "Someone is locking you" for a simple helmet (byte 0), and

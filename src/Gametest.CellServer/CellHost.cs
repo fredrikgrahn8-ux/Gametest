@@ -504,12 +504,13 @@ public sealed class CellHost
         }
     }
 
-    // A shot fired here, or taken from a shooter's copy: the damage, and the target's suit and body when it is ours.
+    // A shot fired here, or taken from a shooter's copy: the damage, and the target's suit and body when it is ours. A
+    // shot at a shadow goes to the target's cell server only when it does damage; a hit of 0 is sent nowhere.
     private void LogShot(Shot shot, string what)
     {
         var landed = shot.Condition is { } condition
             ? $"suit {condition.Suit.ToString(CultureInfo.InvariantCulture)}, {condition.Body.ToString().ToLowerInvariant()}"
-            : "sent to the target's cell server";
+            : shot.Damage > 0 ? "sent to the target's cell server" : "a hit of 0, nothing sent";
         log.WriteLine($"{shot.Shooter} {what} {shot.Target}: damage {shot.Damage.ToString(CultureInfo.InvariantCulture)}, {landed}");
     }
 
