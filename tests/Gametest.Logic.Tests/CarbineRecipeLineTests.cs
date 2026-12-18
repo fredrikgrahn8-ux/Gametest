@@ -204,4 +204,31 @@ public class CarbineRecipeLineTests
         Assert.Contains("too large", e.Message);
         Assert.Throws<FormatException>(() => CarbineRecipeLine.Parse("h\t-70000000000\t21\t26\t6.5\t24\t17.5\t18\t5\t1"));
     }
+
+    [Fact]
+    public void AValueWhoseScaledSizeOverflowsAnIntegerIsAFormatError()
+    {
+        // 500 000 000 passes an unscaled check against int.MaxValue but is 5 000 000 000 once in mm.
+        var e = Assert.Throws<FormatException>(() => CarbineRecipeLine.Parse("o\t500000000\t21\t26\t6.5\t24\t17.5\t18\t5\t1"));
+        Assert.Contains("barrel_cm", e.Message);
+        Assert.Contains("too large", e.Message);
+        Assert.Throws<FormatException>(() => CarbineRecipeLine.Parse("o\t-500000000\t21\t26\t6.5\t24\t17.5\t18\t5\t1"));
+        Assert.Throws<FormatException>(() => CarbineRecipeLine.Parse("o\t36\t21\t26\t6.5\t24\t17.5\t18\t5\t2147483648"));
+    }
+
+    [Fact]
+    public void AnOutOfRangeNumberNamesTheLine()
+    {
+        var e = Assert.Throws<ArgumentOutOfRangeException>(() => CarbineRecipeLine.Parse("mine\t45\t21\t26\t6.5\t24\t17.5\t18\t5\t1"));
+        Assert.Equal("barrel_cm", e.ParamName);
+        Assert.Contains("mine", e.Message);
+    }
+
+    [Fact]
+    public void ATabWinsOverSpacesOnTheSameLine()
+    {
+        var (name, r) = CarbineRecipeLine.Parse("a b\t36 \t21\t26\t6.5\t24\t17.5\t18\t5\t1");
+        Assert.Equal("a b", name);
+        Assert.Equal(360, r.BarrelMm);
+    }
 }

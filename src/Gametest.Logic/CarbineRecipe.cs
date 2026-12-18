@@ -61,7 +61,7 @@ public sealed record CarbineRecipe
     {
         if (value < low || value > high)
         {
-            throw new ArgumentOutOfRangeException(name, value, $"{name} must be from {low} to {high}.");
+            throw new ArgumentOutOfRangeException(name, value, $"{name} must be from {low} to {high} in the library's units (mm, tenths of a mm, tenths of a degree).");
         }
 
         return value;

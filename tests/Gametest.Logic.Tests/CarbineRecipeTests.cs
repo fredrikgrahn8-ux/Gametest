@@ -49,8 +49,10 @@ public class CarbineRecipeTests
     public void EachLimitIsAllowed(int index, string name, int low, int high)
     {
         Assert.NotNull(name);
-        Assert.Equal(low, With(index, low) is var a ? Value(a, index) : 0);
-        Assert.Equal(high, With(index, high) is var b ? Value(b, index) : 0);
+        var atLow = With(index, low);
+        var atHigh = With(index, high);
+        Assert.Equal(low, Value(atLow, index));
+        Assert.Equal(high, Value(atHigh, index));
     }
 
     [Theory]

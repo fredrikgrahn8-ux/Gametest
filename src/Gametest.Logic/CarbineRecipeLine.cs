@@ -53,7 +53,14 @@ public static class CarbineRecipeLine
             v[i] = Convert(name, Columns[i], fields[i + 1], Factors[i]);
         }
 
-        return (name, new CarbineRecipe(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8]));
+        try
+        {
+            return (name, new CarbineRecipe(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8]));
+        }
+        catch (ArgumentOutOfRangeException e)
+        {
+            throw new ArgumentOutOfRangeException(e.ParamName, e.ActualValue, $"Recipe '{name}': {e.Message}");
+        }
     }
 
     private static string[] Split(string line)
@@ -77,6 +84,10 @@ public static class CarbineRecipeLine
         }
 
         var scaled = Math.Round(number * factor, MidpointRounding.AwayFromZero);
+        if (Math.Abs(scaled) > int.MaxValue)
+        {
+            throw new FormatException($"Recipe '{name}': {column} '{text}' is too large.");
+        }
         if (factor == 1 && scaled != number)
         {
             throw new FormatException($"Recipe '{name}': {column} '{text}' is not a whole number.");
