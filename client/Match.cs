@@ -9,7 +9,8 @@ namespace Gametest.Client;
 
 /// <summary>
 /// The test match: a plane with a 1 m grid, the own player moved by the keys and the mouse, the others drawn
-/// 150 ms behind through the interpolator. With the smoke flag it runs headless, never moves, and quits.
+/// 150 ms behind through the interpolator. With the smoke flag it runs headless, never moves, and quits. With a
+/// timeline, the player of timelines presses the input actions from the Welcome on, in place of the keys.
 /// </summary>
 public partial class Match : Node3D
 {
@@ -18,7 +19,6 @@ public partial class Match : Node3D
     private const double MouseDegreesPerPixel = 0.2;
     private const int GridHalfMetres = 50;
     private const ulong SmokeWelcomeLimitMs = 15_000;
-    private const ulong SmokeSendingMs = 10_000;
 
     private readonly Dictionary<int, (Player Node, Interpolator Interpolator)> others = [];
 
@@ -31,6 +31,8 @@ public partial class Match : Node3D
     private Connection? connection;
     private IPAddress address = IPAddress.Loopback;
     private bool smoke;
+    private ulong smokeSendingMs = ClientOptions.DefaultSmokeSeconds * 1_000UL;
+    private Timeline? timeline;
     private int? slot;
     private ControlHandoff? handoff;
     private bool hasControls;
@@ -55,13 +57,23 @@ public partial class Match : Node3D
     private ulong welcomedAtMs;
     private bool finished;
 
-    /// <summary>Sets where to connect and whether this is the smoke run; called before the node enters the tree.</summary>
-    public void Setup(IPAddress gatewayAddress, bool smokeRun, int? testMatchSlot = null)
+    /// <summary>
+    /// Sets where to connect, whether this is the smoke run and how long a smoke client sends before it quits;
+    /// called before the node enters the tree.
+    /// </summary>
+    public void Setup(IPAddress gatewayAddress, bool smokeRun, int? testMatchSlot = null, int smokeSeconds = ClientOptions.DefaultSmokeSeconds)
     {
         address = gatewayAddress;
         smoke = smokeRun;
         slot = smokeRun ? null : testMatchSlot;
+        smokeSendingMs = (ulong)smokeSeconds * 1_000UL;
     }
+
+    /// <summary>
+    /// Has the player of timelines press <paramref name="played"/> from the Welcome on; this window then holds the
+    /// controls without focus. Called before the node enters the tree.
+    /// </summary>
+    public void PlayTimeline(Timeline played) => timeline = played;
 
     /// <summary>
     /// Has the first window of a test match watch the second process <paramref name="pid"/> on its HUD until the
@@ -143,8 +155,9 @@ public partial class Match : Node3D
             }
         }
 
-        // In a test match the controls follow focus and nothing else; a single window always has them.
-        SetControls(slot is null || DisplayServer.WindowIsFocused());
+        // In a test match the controls follow focus and nothing else; a single window, or one played by a
+        // timeline (a movie run has no focus to follow), always has them.
+        SetControls(timeline is not null || slot is null || DisplayServer.WindowIsFocused());
     }
 
     public override void _ExitTree()
@@ -157,7 +170,7 @@ public partial class Match : Node3D
 
     public override void _Notification(int what)
     {
-        if (smoke || slot is null)
+        if (smoke || slot is null || timeline is not null)
         {
             return;
         }
@@ -243,7 +256,7 @@ public partial class Match : Node3D
 
         switch (@event)
         {
-            case InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.F1 } when handoff is not null:
+            case InputEventKey key when handoff is not null && key.IsActionPressed("hand_over"):
                 Input.MouseMode = Input.MouseModeEnum.Visible;
                 TestMatch.AllowOtherToTakeFront();
                 handoff.SendTake();
@@ -298,18 +311,13 @@ public partial class Match : Node3D
 
     private void Move(float delta)
     {
-        if (Input.MouseMode != Input.MouseModeEnum.Captured)
+        // At the keys, movement waits for the mouse to be captured; a timeline presses without a mouse.
+        if (timeline is null && Input.MouseMode != Input.MouseModeEnum.Captured)
         {
             return;
         }
 
-        var forward = 0f;
-        var right = 0f;
-        forward += Input.IsPhysicalKeyPressed(Key.W) ? 1f : 0f;
-        forward -= Input.IsPhysicalKeyPressed(Key.S) ? 1f : 0f;
-        right += Input.IsPhysicalKeyPressed(Key.D) ? 1f : 0f;
-        right -= Input.IsPhysicalKeyPressed(Key.A) ? 1f : 0f;
-        var input = new Vector2(right, forward);
+        var input = new Vector2(Input.GetAxis("move_left", "move_right"), Input.GetAxis("move_back", "move_forward"));
         if (input == Vector2.Zero)
         {
             return;
@@ -505,6 +513,11 @@ public partial class Match : Node3D
         {
             DisplayServer.WindowSetTitle($"Gametest — player {w.PlayerId}");
         }
+
+        if (timeline is not null && !smoke)
+        {
+            AddChild(TimelinePlayer.For(timeline));
+        }
     }
 
     private void SmokeClock(ulong now)
@@ -514,7 +527,7 @@ public partial class Match : Node3D
             GD.Print("smoke: no welcome within 15 seconds");
             Finish(1);
         }
-        else if (welcome is not null && now - welcomedAtMs >= SmokeSendingMs)
+        else if (welcome is not null && now - welcomedAtMs >= smokeSendingMs)
         {
             GD.Print("smoke: done");
             Finish(0);

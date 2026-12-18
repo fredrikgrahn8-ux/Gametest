@@ -92,7 +92,13 @@ public partial class StartMenu : Control
                     return;
                 }
 
-                EnterMatch(address, smokeRun: true);
+                Swap(this, NewMatch(address, smokeRun: true, slot: null, options.SmokeSeconds));
+                return;
+            }
+
+            if (options.Timeline is { } path)
+            {
+                PlayTimeline(path, address);
                 return;
             }
 
@@ -272,10 +278,31 @@ public partial class StartMenu : Control
     private void EnterMatch(IPAddress address, bool smokeRun, int? slot = null) =>
         Swap(this, NewMatch(address, smokeRun, slot));
 
-    private static Match NewMatch(IPAddress address, bool smokeRun, int? slot)
+    /// <summary>Goes straight to a match played by the timeline at <paramref name="path"/>, or quits with 1 saying why not.</summary>
+    private void PlayTimeline(string path, IPAddress? address)
+    {
+        if (address is null)
+        {
+            GD.Print("frames: no address given (--address=<ip>)");
+            GetTree().Quit(1);
+            return;
+        }
+
+        if (TimelinePlayer.Load(path) is not { } timeline)
+        {
+            GetTree().Quit(1);
+            return;
+        }
+
+        var match = NewMatch(address, smokeRun: false, slot: null);
+        match.PlayTimeline(timeline);
+        Swap(this, match);
+    }
+
+    private static Match NewMatch(IPAddress address, bool smokeRun, int? slot, int smokeSeconds = ClientOptions.DefaultSmokeSeconds)
     {
         var match = GD.Load<PackedScene>("res://Match.tscn").Instantiate<Match>();
-        match.Setup(address, smokeRun, slot);
+        match.Setup(address, smokeRun, slot, smokeSeconds);
         return match;
     }
 }

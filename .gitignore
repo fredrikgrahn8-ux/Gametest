@@ -5,3 +5,6 @@ TestResults/
 artifacts/
 .sonar/
 .claude/settings.local.json
+
+# Written by tools/draw-frames.sh for the length of a drawing only
+client/override.cfg

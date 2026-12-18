@@ -40,4 +40,32 @@ public class CommandLineTests
     [Fact]
     public void MeasureRendererIsOffByDefault() =>
         Assert.False(ClientOptions.Parse(["--smoke"]).MeasureRenderer);
+
+    [Fact]
+    public void TimelineIsRead() =>
+        Assert.Equal("cluster/presets/two-close.json", ClientOptions.Parse(["--timeline=cluster/presets/two-close.json"]).Timeline);
+
+    [Fact]
+    public void NoTimelineByDefault()
+    {
+        Assert.Null(ClientOptions.Parse(["--timeline="]).Timeline);
+        Assert.Null(ClientOptions.Parse([]).Timeline);
+    }
+
+    [Fact]
+    public void SmokeSecondsIsRead() =>
+        Assert.Equal(45, ClientOptions.Parse(["--smoke", "--smoke-seconds=45"]).SmokeSeconds);
+
+    [Theory]
+    [InlineData("--smoke-seconds=0")]
+    [InlineData("--smoke-seconds=601")]
+    [InlineData("--smoke-seconds=-3")]
+    [InlineData("--smoke-seconds=ten")]
+    [InlineData("--smoke-seconds=")]
+    public void SmokeSecondsOutOfRangeIsTen(string argument) =>
+        Assert.Equal(10, ClientOptions.Parse([argument]).SmokeSeconds);
+
+    [Fact]
+    public void SmokeSecondsDefaultsToTen() =>
+        Assert.Equal(10, ClientOptions.Parse(["--smoke"]).SmokeSeconds);
 }
