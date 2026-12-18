@@ -1,2 +1,5 @@
 # Godot's import cache and editor state; rebuilt on the first start.
-.godot/
+# Except the list of GDExtensions: with it missing, Godot 4.7.1's first headless import segfaults (exit 139) as it
+# finds Terrain3D for the first time (see client/addons/terrain_3d/SOURCE.md).
+.godot/*
+!.godot/extension_list.cfg

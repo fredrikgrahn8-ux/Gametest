@@ -12,3 +12,6 @@ client/override.cfg
 # Written by tools/mutation.sh and Stryker
 out/
 StrykerOutput/
+
+# Terrain3D ships its native libraries in bin/ (see client/addons/terrain_3d/SOURCE.md)
+!client/addons/terrain_3d/bin/
