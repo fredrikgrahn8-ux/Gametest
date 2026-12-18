@@ -52,8 +52,9 @@ public class KnownHeightsTests(ITestOutputHelper output)
 
             differ++;
             first ??= height == fileHeight
-                ? $"x={x} z={z}: {height} passable={Bit(passable)} here, {fileHeight} passable={Bit(filePassable)} in the file"
-                : $"x={x} z={z}: {height} here, {fileHeight} in the file";
+                ? string.Create(CultureInfo.InvariantCulture,
+                    $"x={x} z={z}: {height} passable={Bit(passable)} here, {fileHeight} passable={Bit(filePassable)} in the file")
+                : string.Create(CultureInfo.InvariantCulture, $"x={x} z={z}: {height} here, {fileHeight} in the file");
         }
 
         Assert.True(differ == 0, $"ground: {differ} of {Count} points differ, first at {first}");
@@ -104,7 +105,36 @@ public class KnownHeightsTests(ITestOutputHelper output)
 
     private static string Bit(bool value) => value ? "1" : "0";
 
-    private static string OsWord() => RuntimeInformation.OSDescription.Split(' ', StringSplitOptions.RemoveEmptyEntries)[0];
+    private static string OsWord() => OsWord(RuntimeInformation.OSDescription);
+
+    internal static string OsWord(string description)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return "Windows";
+        }
+
+        if (OperatingSystem.IsLinux())
+        {
+            return "Linux";
+        }
+
+        if (OperatingSystem.IsMacOS())
+        {
+            return "macOS";
+        }
+
+        return description.Split(' ', StringSplitOptions.RemoveEmptyEntries)[0];
+    }
+
+    [Fact]
+    public void TheOsWordOnLinuxIsLinuxNotTheDistribution()
+    {
+        if (OperatingSystem.IsLinux())
+        {
+            Assert.Equal("Linux", OsWord("Ubuntu 24.04 LTS"));
+        }
+    }
 
     private static string FindFile()
     {
