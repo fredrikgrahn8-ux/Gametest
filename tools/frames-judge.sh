@@ -26,17 +26,18 @@ rate="$(node -e '
   try { v = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).framesDifferAtMostPercent; } catch { process.exit(1); }
   if (typeof v !== "number" || !Number.isFinite(v) || v < 0 || v > 100) process.exit(1);
   console.log(String(v / 100));' "$thresholds")" || { bad "framesDifferAtMostPercent in $thresholds is missing or not between 0 and 100"; echo "frames: red"; exit 1; }
-echo "tolerance: $(node -e 'console.log(String(Number(process.argv[1]) * 100))' "$rate") % of the pixels"
+echo "tolerance: a share of $rate of the pixels"
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
 compare() { # label, actual dir, expected dir
-    local label="$1" actual="$2" expected="$3" json="$work/$1.json" out
-    json="${json// /_}"; json="${json//\//_}"
+    local label="$1" actual="$2" expected="$3" safe out json
+    safe="${label//[^A-Za-z0-9]/_}"
+    json="$work/$safe.json"
     if [[ ! -d "$actual" ]]; then bad "$label: $actual is missing"; return; fi
     if [[ ! -d "$expected" ]]; then bad "$label: $expected is missing"; return; fi
-    npx --yes reg-cli@0.18.16 "$actual" "$expected" "$work/diff-${label//[ \/]/_}" -J "$json" -T "$rate" -E >/dev/null 2>&1 || true
+    npx --yes reg-cli@0.18.16 "$actual" "$expected" "$work/diff-$safe" -J "$json" -T "$rate" -E >/dev/null 2>&1 || true
     out="$(node -e '
       let r;
       try { r = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); } catch { console.log("no report"); process.exit(0); }
