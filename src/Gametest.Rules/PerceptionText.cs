@@ -27,6 +27,13 @@ public static class PerceptionText
     }
 
     /// <summary>
+    /// "Lock on Player 2: 37 %", the own lock in whole percent on the other at preset place <paramref name="place"/>;
+    /// an empty string for place 0 (not known).
+    /// </summary>
+    public static string LockLine(byte yourLock, byte place) =>
+        place == 0 ? "" : $"Lock on Player {place}: {yourLock} %";
+
+    /// <summary>
     /// The line for the screen: of <paramref name="others"/> with a known place and something in
     /// <paramref name="shown"/>, the one that notices most, and of those the lowest place; empty when there is none.
     /// </summary>

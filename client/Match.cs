@@ -11,7 +11,9 @@ namespace Gametest.Client;
 /// The test match: a plane with a 1 m grid, the own player moved by the keys and the mouse, the others drawn
 /// 150 ms behind through the interpolator. With the smoke flag it runs headless, never moves, and quits. With a
 /// timeline, the player of timelines presses the input actions from the Welcome on, in place of the keys. Shift (the
-/// action <c>run</c>) runs; the line at the top tells how another player takes in this one.
+/// action <c>run</c>) runs; the line at the top tells how another player takes in this one. Tab (the action
+/// <c>mark</c>) marks the nearest other, or lets go of the mark; the line under it shows the lock, and an orange ring
+/// lies at the marked player's feet.
 /// </summary>
 public partial class Match : Node3D
 {
@@ -43,6 +45,10 @@ public partial class Match : Node3D
     private Label perceptionLine = null!;
     private readonly PerceptionShown perceptionShown = new();
     private ulong perceptionLineAtMs;
+    private Label lockLine = null!;
+    private MeshInstance3D lockRing = null!;
+    private readonly MarkHeld markHeld = new();
+    private bool markWasDown;
     private int? childPid;
     private string childLog = "";
     private ulong childStartedAtMs;
@@ -141,6 +147,21 @@ public partial class Match : Node3D
         };
         perceptionLine.AddThemeFontSizeOverride("font_size", 24);
         hud.AddChild(perceptionLine);
+        lockLine = new Label
+        {
+            Visible = false,
+            AnchorLeft = 0.5f,
+            AnchorRight = 0.5f,
+            OffsetLeft = -300,
+            OffsetRight = 300,
+            OffsetTop = 48,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Modulate = Colors.Orange,
+        };
+        lockLine.AddThemeFontSizeOverride("font_size", 24);
+        hud.AddChild(lockLine);
+        lockRing = BuildLockRing();
+        AddChild(lockRing);
         childStartedAtMs = Time.GetTicksMsec();
         WatchChild();
 
@@ -242,7 +263,18 @@ public partial class Match : Node3D
         if (!smoke && hasControls)
         {
             Move((float)delta);
+            // The edge is kept here: a timeline's press comes from a child, processed after this node, so
+            // IsActionJustPressed would already be over when this node next looks.
+            var markDown = Input.IsActionPressed("mark");
+            if (markDown && !markWasDown)
+            {
+                connection?.SendReliable(markHeld.Press((long)now));
+            }
+
+            markWasDown = markDown;
         }
+
+        ShowLock((long)now);
 
         own.Place(x, z, headingDegrees);
         PlaceCamera();
@@ -329,6 +361,51 @@ public partial class Match : Node3D
 
         mesh.SurfaceEnd();
         return new MeshInstance3D { Name = "Grid", Mesh = mesh };
+    }
+
+    /// <summary>A flat orange ring, 0.8 m across, laid on the ground; hidden until a mark is held.</summary>
+    private static MeshInstance3D BuildLockRing() => new()
+    {
+        Name = "LockRing",
+        Visible = false,
+        Mesh = new TorusMesh
+        {
+            InnerRadius = 0.7f,
+            OuterRadius = 0.8f,
+            Material = new StandardMaterial3D
+            {
+                AlbedoColor = Colors.Orange,
+                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            },
+        },
+    };
+
+    /// <summary>
+    /// The lock line and the ring, from the mark held at <paramref name="nowMs"/>: shown while a marked other is in
+    /// the newest world state; a pending mark, whose target is not known yet, shows nothing.
+    /// </summary>
+    private void ShowLock(long nowMs)
+    {
+        var target = markHeld.Holds(nowMs) ? markHeld.Target : null;
+        var text = target is null ? "" : PerceptionText.LockLine(target.YourLock, target.Place);
+        if (target is not null && others.TryGetValue(target.PlayerId, out var entry))
+        {
+            lockRing.Position = new Vector3(entry.Node.Position.X, 0.05f, entry.Node.Position.Z);
+            lockRing.Visible = true;
+        }
+        else
+        {
+            lockRing.Visible = false;
+        }
+
+        if (text == lockLine.Text && lockLine.Visible == (text.Length > 0))
+        {
+            return;
+        }
+
+        lockLine.Text = text;
+        lockLine.Visible = text.Length > 0;
+        GD.Print(text.Length > 0 ? $"match: {text}" : "match: no lock line");
     }
 
     private void Move(float delta)
@@ -488,6 +565,7 @@ public partial class Match : Node3D
                 if (!ReferenceEquals(change, RosterChange.None))
                 {
                     ShowPerception(PerceptionText.Line(perceptionShown.Take(world, now), change.Show));
+                    markHeld.Take(change.Show, now);
                 }
 
                 break;

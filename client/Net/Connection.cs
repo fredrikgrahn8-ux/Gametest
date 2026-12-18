@@ -43,6 +43,9 @@ public sealed class Connection : IDisposable
 
     public void Send(PlayerState state) => peer?.Send(Codec.Encode(state), DeliveryMethod.Unreliable);
 
+    /// <summary>Sends a <see cref="Mark"/> or a <see cref="ClearMark"/>, reliably and in order.</summary>
+    public void SendReliable(IMessage message) => peer?.Send(Codec.Encode(message), DeliveryMethod.ReliableOrdered);
+
     /// <summary>Says goodbye to the gateway and closes the socket.</summary>
     public void Dispose() => manager.Stop(true);
 
