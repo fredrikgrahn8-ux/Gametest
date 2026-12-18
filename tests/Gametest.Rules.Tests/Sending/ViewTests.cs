@@ -221,6 +221,27 @@ public class ViewTests
     }
 
     [Fact]
+    public void ARarelyTakenBeforeTheSweepIsKept()
+    {
+        var view = new View(1);
+        view.Take(At(10, (2, 200)));
+        view.Take(At(35, (3, 300)));
+
+        // After a hand-over the new server sends the other's rare values once; its old position is swept before its
+        // first new positions come.
+        view.Take(new Rarely(2, 4, 1, 50, 1));
+        view.Take(new Effect(2, 30, true, 0));
+        var swept = view.Take(At(41, (3, 310)));
+        var back = view.Take(At(42, (2, 420)));
+
+        Assert.DoesNotContain(swept!.Value.Snapshot.Others, o => o.PlayerId == 2);
+        var other = Assert.Single(back!.Value.Snapshot.Others, o => o.PlayerId == 2);
+        Assert.Equal(
+            new Other(2, new State(420, 0, 0), NoticesYou: 1, Place: 4, YourLock: 30, Marked: true, WarnPercent: 0, Suit: 50, Body: 1),
+            other);
+    }
+
+    [Fact]
     public void AStaleOtherComesBackWithItsNextPositions()
     {
         var view = new View(1);

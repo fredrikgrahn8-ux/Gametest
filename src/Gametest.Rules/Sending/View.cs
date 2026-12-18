@@ -8,13 +8,13 @@ namespace Gametest.Rules.Sending;
 /// <see cref="Effect"/>. An other is shown once it has a position, with default rarely-values (place 0, suit 100,
 /// body 0) and no effect until those arrive. An id seen in <see cref="PlayerLeft"/> is never shown again, since player
 /// ids are never reused. An other whose newest position is more than <see cref="StaleAfterTurns"/> turns behind the
-/// newest turn seen is let go, as if out of range: after a hand-over or a replacement the new cell server neither sends
-/// it nor its leaving. One view is kept per client or bot.
+/// newest turn seen is no longer shown (its rare values and effects are kept): after a hand-over or a replacement the new
+/// cell server neither sends it nor its leaving. One view is kept per client or bot.
 /// </summary>
 public sealed class View(int ownId)
 {
     /// <summary>
-    /// An other not sent for more than this many turns (3 s) is let go; at exactly this many it stays. The sending
+    /// An other not sent for more than this many turns (3 s) is no longer shown; at exactly this many it stays. The sending
     /// rates (Task 3) must send every other in range at least once in this many turns.
     /// </summary>
     public const uint StaleAfterTurns = 30;
@@ -99,10 +99,12 @@ public sealed class View(int ownId)
             _newestTurn = positions.Turn;
         }
 
-        // Others no server sends any more go, as if out of range: a later Rarely and Positions bring them back.
+        // Others no server sends any more are no longer shown: only the position goes. Their rare values and effects
+        // stay, since a new server sends those once, possibly before the old position is swept; the next positions
+        // show the other again with them.
         foreach (var stale in _positions.Where(p => _newestTurn - p.Value.Turn > StaleAfterTurns).Select(p => p.Key).ToList())
         {
-            Forget(stale);
+            _positions.Remove(stale);
             moved.Remove(stale);
         }
 
