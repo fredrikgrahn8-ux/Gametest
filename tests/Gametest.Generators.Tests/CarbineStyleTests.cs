@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Gametest.Logic;
 
 namespace Gametest.Generators.Tests;
@@ -89,7 +90,9 @@ public class CarbineStyleTests
         var magazine = CarbineForm.Build(r, CarbineStyle.Candidates[1]).Single(p => p.Name == "magazine").Mesh;
         var bottom = Vertices(magazine).Where(p => p.Y < -top - r.MagazineMm + 0.5f).ToArray();
         Assert.NotEmpty(bottom);
-        Assert.All(bottom, p => Assert.True(p.X >= front - 70 + 0.15f * r.MagazineMm - 0.5f));
+        var lowest = bottom.Select(p => p.X).Order().ToArray();
+        Assert.Equal(front - 70 + 0.15f * r.MagazineMm, lowest[0], 0.5f);
+        Assert.Equal(front + 0.15f * r.MagazineMm, lowest[^1], 0.5f);
     }
 
     [Fact]
@@ -98,5 +101,67 @@ public class CarbineStyleTests
         Assert.Equal(CarbineStyle.Candidates[3], CarbineStyle.Named("c4"));
         Assert.Null(CarbineStyle.Named("c7"));
         Assert.Null(CarbineStyle.Named(""));
+    }
+
+    private static string Hash(IReadOnlyList<Part> parts)
+    {
+        var bytes = new List<byte>();
+        foreach (var part in parts)
+        {
+            foreach (var f in part.Mesh.Positions) { bytes.AddRange(BitConverter.GetBytes(f)); }
+            foreach (var f in part.Mesh.Normals) { bytes.AddRange(BitConverter.GetBytes(f)); }
+            foreach (var n in part.Mesh.Indices) { bytes.AddRange(BitConverter.GetBytes(n)); }
+        }
+
+        return Convert.ToHexString(SHA256.HashData(bytes.ToArray()));
+    }
+
+    [Theory]
+    [InlineData(2, "324B46AB136871FCC4DF79ED8C6FF165CBCA19A9DFDE0B53DE1774EBC333D11A")]
+    [InlineData(6, "5BBCDE613DF21362E5796F094960FB6E8F8D68512210D8EC02F0496D329911FC")]
+    [InlineData(17, "EB6119C5FDCA585F25A5A644AC2416FADD18092FF35A53CCCF8FB678B256BD83")]
+    public void PlainMatchesTheFormOfTheBaseCommit(int i, string hash) =>
+        Assert.Equal(hash, Hash(CarbineForm.Build(Recipe(i), CarbineStyle.Plain)));
+
+    private static bool Has(IEnumerable<(float X, float Y)> v, float x, float y) =>
+        v.Any(p => Math.Abs(p.X - x) < 0.01f && Math.Abs(p.Y - y) < 0.01f);
+
+    [Fact]
+    public void BevelledCutsAllFourReceiverCorners()
+    {
+        var r = Recipe(2);
+        float rec = r.ReceiverMm;
+        var top = r.ReceiverHeightMm / 2f;
+        var v = Vertices(CarbineForm.Build(r, CarbineStyle.Candidates[4]).Single(p => p.Name == "receiver").Mesh).ToArray();
+        foreach (var sy in new[] { -1f, 1f })
+        {
+            Assert.True(Has(v, 6, sy * top));
+            Assert.True(Has(v, rec - 6, sy * top));
+            Assert.True(Has(v, 0, sy * (top - 6)));
+            Assert.True(Has(v, rec, sy * (top - 6)));
+            Assert.False(Has(v, 0, sy * top));
+            Assert.False(Has(v, rec, sy * top));
+        }
+    }
+
+    [Fact]
+    public void StraightStockHasNoDropAtTheButt()
+    {
+        var r = Recipe(2);
+        var top = r.ReceiverHeightMm / 2f;
+        var v = Vertices(CarbineForm.Build(r, CarbineStyle.Candidates[2]).Single(p => p.Name == "stock").Mesh).ToArray();
+        Assert.DoesNotContain(v, p => p.Y < -top - 0.01f);
+        Assert.True(Has(v, -r.StockMm, -top));
+        Assert.True(Has(v, -r.StockMm, top));
+    }
+
+    [Fact]
+    public void TaperedStockDropsAtTheButtAndRisesAtTheComb()
+    {
+        var r = Recipe(2);
+        var top = r.ReceiverHeightMm / 2f;
+        var v = Vertices(CarbineForm.Build(r, CarbineStyle.Candidates[3]).Single(p => p.Name == "stock").Mesh).ToArray();
+        Assert.True(Has(v, -r.StockMm, -top - 50));
+        Assert.True(Has(v, -r.StockMm, top + 10));
     }
 }
