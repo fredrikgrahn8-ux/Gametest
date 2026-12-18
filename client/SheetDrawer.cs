@@ -26,6 +26,7 @@ public partial class SheetDrawer : Node
     private const string PageOnlyFlag = "--page-only";
     private const float CameraDistanceMetres = 10f;
     private const int FramesBeforeCapture = 3;
+    private const int ShutdownGraceSeconds = 5;
 
     // The lit sheet's light, brightened from the plan's first values (ambient 0.4, energy 1, steel metallic 0.8 and
     // roughness 0.4), which drew the steel near-black: steel now reads clearly lighter than the polymer.
@@ -65,6 +66,12 @@ public partial class SheetDrawer : Node
     private async Task Draw()
     {
         var args = OS.GetCmdlineUserArgs();
+        if (BadOption(args) is { } bad)
+        {
+            Fail(bad);
+            return;
+        }
+
         var kind = Value(args, SheetPrefix);
         var recipesPath = Value(args, RecipesPrefix);
         var outDir = Value(args, OutPrefix);
@@ -156,7 +163,7 @@ public partial class SheetDrawer : Node
                 return;
             }
 
-            GetTree().Quit(0);
+            Finish(0);
             return;
         }
 
@@ -182,7 +189,7 @@ public partial class SheetDrawer : Node
             return;
         }
 
-        GetTree().Quit(0);
+        Finish(0);
     }
 
     /// <summary>Builds and draws the recipes in a style; the sheets are saved when paths are given. Null after a failure.</summary>
@@ -448,6 +455,34 @@ public partial class SheetDrawer : Node
         return true;
     }
 
+    /// <summary>The first option that is given empty or without its <c>=</c>, or <c>--page-only</c> with a value; else null.</summary>
+    private static string? BadOption(IReadOnlyList<string> args)
+    {
+        foreach (var arg in args)
+        {
+            if (arg.StartsWith(PageOnlyFlag, StringComparison.Ordinal) && arg != PageOnlyFlag)
+            {
+                return $"sheet: {PageOnlyFlag} is a flag and takes no value (got '{arg}')";
+            }
+
+            foreach (var prefix in new[] { SheetPrefix, RecipesPrefix, OutPrefix, ApprovedPrefix, StylePrefix, TrialPrefix })
+            {
+                var name = prefix.TrimEnd('=');
+                if (arg == name)
+                {
+                    return $"sheet: {name} needs a value, as {prefix}<value>";
+                }
+
+                if (arg.StartsWith(prefix, StringComparison.Ordinal) && arg[prefix.Length..].Trim().Length == 0)
+                {
+                    return $"sheet: {name} is given empty; it needs a value";
+                }
+            }
+        }
+
+        return null;
+    }
+
     private static string? Value(IEnumerable<string> args, string prefix)
     {
         var arg = args.LastOrDefault(a => a.StartsWith(prefix, StringComparison.Ordinal));
@@ -606,6 +641,27 @@ public partial class SheetDrawer : Node
     private void Fail(string message)
     {
         GD.PrintErr(message);
-        GetTree().Quit(1);
+        Finish(1);
     }
+
+    /// <summary>
+    /// Quits with the code. Under Wayland on the GPU the engine's own shutdown was seen to stall after every file was
+    /// written (once in about fifteen draws), so a watchdog ends the process with the same code after a few seconds.
+    /// </summary>
+    private void Finish(int code)
+    {
+        GetTree().Quit(code);
+        if (OperatingSystem.IsLinux())
+        {
+            _ = Task.Run(async () =>
+            {
+                await Task.Delay(TimeSpan.FromSeconds(ShutdownGraceSeconds));
+                GD.PrintErr($"sheet: the engine did not shut down within {ShutdownGraceSeconds} seconds; ending the process with {code}");
+                ExitNow(code);
+            });
+        }
+    }
+
+    [System.Runtime.InteropServices.LibraryImport("libc", EntryPoint = "_exit")]
+    private static partial void ExitNow(int code);
 }

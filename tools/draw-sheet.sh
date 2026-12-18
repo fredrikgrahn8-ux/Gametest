@@ -14,7 +14,7 @@
 # PAGE_ONLY=1 the drawer writes only <out-dir>/candidate-<STYLE>.png (one 800 x 1200 page of four carbines).
 # DRAWER_DISPLAY=wayland draws on the real GPU: the script starts its own headless Weston (stopped on exit, by its pid),
 # runs Godot on Wayland without xvfb, and prints the line of Godot's log that names the Vulkan device. It fails when
-# that device is the software renderer. Without it the drawer runs under xvfb-run when there is no DISPLAY (llvmpipe).
+# that device does not name DRAWER_GPU_MATCH (a fixed string; default "Intel(R) UHD Graphics 630"). Without it the drawer runs under xvfb-run when there is no DISPLAY (llvmpipe).
 set -euo pipefail
 
 if [[ $# -lt 1 ]] || [[ $# -gt 2 ]]; then
@@ -33,6 +33,8 @@ style="${STYLE:-}"
 page_only="${PAGE_ONLY:-}"
 display_mode="${DRAWER_DISPLAY:-}"
 weston_pid=""
+draw_pid=""
+gpu_match="${DRAWER_GPU_MATCH:-Intel(R) UHD Graphics 630}"
 
 if [[ "$kind" != "carbine" ]]; then
     echo "there is no sheet of kind $kind; only carbine is drawn" >&2
@@ -71,6 +73,12 @@ work="$(mktemp -d)"
 cleanup() {
     local code=$?
     trap - EXIT INT TERM
+    if [[ -n "$draw_pid" ]] && kill -0 "$draw_pid" 2>/dev/null; then
+        # The drawer this script started: its timeout wrapper (or xvfb-run) and the Godot under it.
+        pkill -TERM -P "$draw_pid" 2>/dev/null || true
+        kill "$draw_pid" 2>/dev/null || true
+        wait "$draw_pid" 2>/dev/null || true
+    fi
     if [[ -n "$weston_pid" ]]; then
         # Only the compositor this script started; it takes its own helper processes with it.
         kill "$weston_pid" 2>/dev/null || true
@@ -152,7 +160,10 @@ elif [[ -z "${DISPLAY:-}" ]]; then
 fi
 echo "drawing the $kind sheet from $recipes"
 status=0
-"${draw[@]}" >"$work/draw.log" 2>&1 || status=$?
+# In the background and waited for, so a signal runs the trap at once; the trap stops the drawer as well.
+"${draw[@]}" >"$work/draw.log" 2>&1 &
+draw_pid=$!
+wait "$draw_pid" || status=$?
 if [[ $status -eq 124 ]]; then
     cat "$work/draw.log" >&2
     echo "the drawer did not finish within $draw_timeout seconds" >&2
@@ -165,9 +176,10 @@ fi
 
 if [[ "$display_mode" == "wayland" ]]; then
     device="$(grep -m1 -E 'Vulkan .* - Using Device' "$work/draw.log" || true)"
-    if [[ -z "$device" ]] || grep -qi 'llvmpipe' <<<"$device"; then
+    if [[ -z "$device" ]] || ! grep -qF -- "$gpu_match" <<<"$device"; then
         cat "$work/draw.log" >&2
-        echo "the drawer did not draw on the GPU (Godot's device line was: ${device:-none})" >&2
+        [[ -n "$device" ]] || device="none (no Vulkan device line in Godot's log)"
+        echo "the drawer did not draw on $gpu_match; the device found was: $device" >&2
         exit 1
     fi
     echo "device: $device"
