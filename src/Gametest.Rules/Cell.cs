@@ -35,7 +35,7 @@ public sealed class Cell
     /// A shadow's movement is taken from its speed over at least this many turns, a second: a shadow comes once a
     /// server turn, holding the client's latest state, and the client counts 15 turns a second to the server's 10, so
     /// over one turn a walking body seems to move one or two client turns' way, and could seem to run. Until a second
-    /// of a shadow has come it is still.
+    /// of a shadow has come it is still, or, for a player handed over from here, as it moved when it was released.
     /// </summary>
     public const uint ShadowSpeedSpanTurns = 10;
 
@@ -55,8 +55,9 @@ public sealed class Cell
 
     // Released players, still shown at their last state until a neighbour's shadows name them, so no one sees a gap.
     // Turn is the tick it was released at, which its lifetime counts from; LastTurn is the client's last turn;
-    // HandedOver is the state the player was handed over with; Place is the player's preset place number, 0 unknown.
-    private readonly SortedDictionary<int, (State State, uint Turn, uint? LastTurn, State HandedOver, byte Place)> bridges = [];
+    // HandedOver is the state the player was handed over with; Place is the player's preset place number, 0 unknown;
+    // Movement is how it moved when it was released, which a lock on it, and its first shadow here, go on with.
+    private readonly SortedDictionary<int, (State State, uint Turn, uint? LastTurn, State HandedOver, byte Place, Movement Movement)> bridges = [];
 
     /// <summary>The turn of the last tick.</summary>
     public uint Turn { get; private set; }
@@ -182,7 +183,7 @@ public sealed class Cell
 
         locks.Remove(playerId);
 
-        bridges[playerId] = (member.State, Turn, member.LastTurn, member.State, member.Place);
+        bridges[playerId] = (member.State, Turn, member.LastTurn, member.State, member.Place, HowMoves(member));
         return new HandOver(playerId, member.State, member.LastTurn, Place: member.Place);
     }
 
@@ -252,7 +253,8 @@ public sealed class Cell
         {
             if (!tracks.TryGetValue(player.PlayerId, out var track))
             {
-                track = new ShadowTrack();
+                // A player handed over from here goes on as it moved, not still, while its first second of shadows comes.
+                track = new ShadowTrack(bridges.TryGetValue(player.PlayerId, out var released) ? released.Movement : Movement.Still);
                 tracks[player.PlayerId] = track;
             }
 
@@ -282,7 +284,7 @@ public sealed class Cell
 
         foreach (var player in dropped.Players.Where(p => !members.ContainsKey(p.PlayerId) && !bridges.ContainsKey(p.PlayerId)))
         {
-            bridges[player.PlayerId] = (player.State, Turn, null, player.State, player.Place);
+            bridges[player.PlayerId] = (player.State, Turn, null, player.State, player.Place, tracks[player.PlayerId].Movement);
         }
     }
 
@@ -441,10 +443,10 @@ public sealed class Cell
         }
     }
 
-    // How another player moves: a member by its client turns, a bridge as still, a shadow by its track.
+    // How another player moves: a member by its client turns, a bridge as it moved when released, a shadow by its track.
     private Movement MovementOfOther(int playerId) =>
         members.TryGetValue(playerId, out var member) ? HowMoves(member)
-        : bridges.ContainsKey(playerId) ? Movement.Still
+        : bridges.TryGetValue(playerId, out var bridge) ? bridge.Movement
         : tracks[playerId].Movement;
 
     private void Add(int playerId, Member member)
@@ -459,12 +461,13 @@ public sealed class Cell
     }
 
     /// <summary>A shadowed player's states as they came, a server turn each, and the movement they show.</summary>
-    private sealed class ShadowTrack
+    private sealed class ShadowTrack(Movement movement)
     {
         // The states from the newest that is at least ShadowSpeedSpanTurns old up to the latest, oldest first.
         private readonly List<(State State, uint Turn)> samples = [];
 
-        public Movement Movement { get; private set; } = Movement.Still;
+        /// <summary>How it moves; until a second of it has come, the movement it started with.</summary>
+        public Movement Movement { get; private set; } = movement;
 
         /// <summary>Takes a state that came at a server turn; one at the same turn as the last, or older, is ignored.</summary>
         public void Take(State state, uint turn)

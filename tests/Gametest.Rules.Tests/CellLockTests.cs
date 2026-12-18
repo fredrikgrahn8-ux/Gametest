@@ -299,7 +299,7 @@ public class CellLockTests
     }
 
     [Fact]
-    public void ABridgeIsLockedAsStill()
+    public void ABridgeKeepsTheMovementItWasReleasedWith()
     {
         var cell = TwoPlayers(6000);
         RunTwo(cell, 6000);
@@ -307,6 +307,42 @@ public class CellLockTests
 
         Assert.Equal(2, cell.Mark(1));
 
-        Assert.Equal(1, LockSeenBy(TickThrough(cell, 1, 2), 1, 2));
+        Assert.Equal(5, LockSeenBy(TickThrough(cell, 1, 2), 1, 2));
+    }
+
+    [Fact]
+    public void AFullLockOnARunningTargetStaysFullAcrossItsHandOver()
+    {
+        var cell = TwoPlayers(6000);
+        RunTwo(cell, 6000);
+        cell.Mark(1);
+        Assert.Equal(100, LockSeenBy(TickThrough(cell, 1, 40), 1, 2));
+
+        cell.Release(2);
+        Assert.Equal(100, LockSeenBy(cell.Tick(41), 1, 2));
+
+        // The neighbour's shadows of player 2 keep running, 80 cm a server turn.
+        for (uint turn = 42; turn <= 70; turn++)
+        {
+            cell.SetShadows(2, [new Other(2, new State(6080 + (80 * (int)(turn - 41)), 0, 0))], turn);
+            Assert.Equal(100, LockSeenBy(cell.Tick(turn), 1, 2));
+        }
+    }
+
+    [Fact]
+    public void AShadowDroppedForAReplacedServerKeepsItsMovementAsABridge()
+    {
+        var cell = new Cell();
+        cell.Join(1, Origin, "abc");
+        for (uint turn = 0; turn <= 10; turn++)
+        {
+            cell.SetShadows(2, [new Other(7, new State(6000 + (80 * (int)turn), 0, 0))], turn);
+            cell.Tick(turn);
+        }
+
+        cell.DropShadowsOf(2);
+        Assert.Equal(7, cell.Mark(1));
+
+        Assert.Equal(5, LockSeenBy(TickThrough(cell, 11, 12), 1, 7));
     }
 }
