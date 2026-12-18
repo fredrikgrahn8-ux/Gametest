@@ -1,0 +1,181 @@
+using Gametest.Rules.Protocol;
+using Gametest.Rules.Sending;
+
+namespace Gametest.Rules.Tests.Sending;
+
+public class ViewTests
+{
+    private static Positions At(uint turn, params (int Id, int X)[] moved) =>
+        new(turn, moved.Select(m => new Moved(m.Id, new State(m.X, 0, 0))).ToArray());
+
+    [Fact]
+    public void RarelyThenPositionsShowsTheMergedOther()
+    {
+        var view = new View(1);
+        Assert.Null(view.Take(new Rarely(2, 3, 1, 70, 1)));
+        Assert.Null(view.Take(new Effect(2, 40, true, 60)));
+        var result = view.Take(At(5, (2, 500)));
+
+        Assert.NotNull(result);
+        var other = Assert.Single(result.Value.Snapshot.Others);
+        Assert.Equal(
+            new Other(2, new State(500, 0, 0), NoticesYou: 1, Place: 3, YourLock: 40, Marked: true, WarnPercent: 60, Suit: 70, Body: 1),
+            other);
+    }
+
+    [Fact]
+    public void RarelyWithoutPositionsShowsNothing()
+    {
+        var view = new View(1);
+        view.Take(new Rarely(2, 3, 1, 70, 1));
+        var result = view.Take(At(5, (3, 100)));
+
+        Assert.NotNull(result);
+        Assert.Equal([3], result.Value.Snapshot.Others.Select(o => o.PlayerId));
+    }
+
+    [Fact]
+    public void PositionsWithoutRarelyShowsDefaults()
+    {
+        var view = new View(1);
+        var result = view.Take(At(5, (2, 500)));
+
+        Assert.NotNull(result);
+        Assert.Equal(new Other(2, new State(500, 0, 0)), Assert.Single(result.Value.Snapshot.Others));
+    }
+
+    [Fact]
+    public void AnOlderChunkNeverMovesAnOtherBack()
+    {
+        var view = new View(1);
+        view.Take(At(6, (2, 600)));
+        Assert.Null(view.Take(At(5, (2, 500))));
+
+        var result = view.Take(At(7, (3, 0)));
+        Assert.NotNull(result);
+        Assert.Equal(new State(600, 0, 0), result.Value.Snapshot.Others.Single(o => o.PlayerId == 2).State);
+    }
+
+    [Fact]
+    public void PlayerLeftIsNeverShownAgainEvenAfterALateRarely()
+    {
+        var view = new View(1);
+        view.Take(At(5, (2, 500), (3, 300)));
+        Assert.Null(view.Take(new PlayerLeft(2)));
+        view.Take(new Rarely(2, 3, 1, 70, 1));
+        view.Take(new Effect(2, 40, true, 60));
+        var result = view.Take(At(6, (2, 600), (3, 300)));
+
+        Assert.NotNull(result);
+        Assert.Equal([3], result.Value.Snapshot.Others.Select(o => o.PlayerId));
+        Assert.Equal([3], result.Value.Moved);
+    }
+
+    [Fact]
+    public void MovedListsOnlyTheIdsInThisPositions()
+    {
+        var view = new View(1);
+        view.Take(At(5, (2, 500)));
+        var result = view.Take(At(6, (3, 300)));
+
+        Assert.NotNull(result);
+        Assert.Equal([3], result.Value.Moved);
+        Assert.Equal([2, 3], result.Value.Snapshot.Others.Select(o => o.PlayerId).Order());
+    }
+
+    [Fact]
+    public void TwoChunksOfOneTurnGiveTwoSnapshots()
+    {
+        var view = new View(1);
+        var first = view.Take(new Positions(8, [new Moved(2, new State(200, 0, 0))], new You(90, 0, 10)));
+        var second = view.Take(At(8, (3, 300)));
+
+        Assert.NotNull(first);
+        Assert.NotNull(second);
+        Assert.Equal(8u, first.Value.Snapshot.Turn);
+        Assert.Equal(8u, second.Value.Snapshot.Turn);
+        Assert.Equal([2], first.Value.Snapshot.Others.Select(o => o.PlayerId));
+        Assert.Equal([2, 3], second.Value.Snapshot.Others.Select(o => o.PlayerId).Order());
+        Assert.Equal(new You(90, 0, 10), first.Value.Snapshot.You);
+    }
+
+    [Fact]
+    public void AChunkWithoutYouKeepsTheSuitButNotTheFlash()
+    {
+        var view = new View(1);
+        view.Take(new Positions(8, [], new You(90, 1, 10)));
+        var result = view.Take(At(8, (3, 300)));
+
+        Assert.NotNull(result);
+        Assert.Equal(new You(90, 1, 0), result.Value.Snapshot.You);
+    }
+
+    [Fact]
+    public void AnEmptyPositionsWithYouIsNews()
+    {
+        var view = new View(1);
+        var result = view.Take(new Positions(8, [], new You(90, 0, 0)));
+
+        Assert.NotNull(result);
+        Assert.Empty(result.Value.Snapshot.Others);
+        Assert.Empty(result.Value.Moved);
+    }
+
+    [Fact]
+    public void OutOfRangeRemovesTheOtherAndAStaleChunkDoesNotBringItBack()
+    {
+        var view = new View(1);
+        view.Take(At(6, (2, 600), (3, 300)));
+        Assert.Null(view.Take(new OutOfRange(2)));
+        Assert.Null(view.Take(At(5, (2, 500))));
+        var result = view.Take(At(7, (3, 310)));
+
+        Assert.NotNull(result);
+        Assert.Equal([3], result.Value.Snapshot.Others.Select(o => o.PlayerId));
+
+        var back = view.Take(At(8, (2, 800)));
+        Assert.NotNull(back);
+        Assert.Equal(new Other(2, new State(800, 0, 0)), back.Value.Snapshot.Others.Single(o => o.PlayerId == 2));
+    }
+
+    [Fact]
+    public void TheViewNeverShowsItsOwnPlayer()
+    {
+        var view = new View(1);
+        var result = view.Take(At(5, (1, 100), (2, 200)));
+
+        Assert.NotNull(result);
+        Assert.Equal([2], result.Value.Snapshot.Others.Select(o => o.PlayerId));
+        Assert.Equal([2], result.Value.Moved);
+    }
+
+    [Fact]
+    public void OtherMessagesAreNotNews()
+    {
+        var view = new View(1);
+        Assert.Null(view.Take(new Mark()));
+    }
+
+    [Fact]
+    public void AnOlderChunkDoesNotTakeBackTheSuit()
+    {
+        var view = new View(1);
+        view.Take(new Positions(9, [], new You(60, 1, 0)));
+        Assert.Null(view.Take(new Positions(8, [], new You(90, 0, 0))));
+        var result = view.Take(At(9, (3, 300)));
+
+        Assert.NotNull(result);
+        Assert.Equal(new You(60, 1, 0), result.Value.Snapshot.You);
+    }
+
+    [Fact]
+    public void AnOlderChunkThatMovesSomeoneShowsTheNewerSuit()
+    {
+        var view = new View(1);
+        view.Take(new Positions(9, [], new You(60, 1, 0)));
+        var result = view.Take(new Positions(8, [new Moved(3, new State(300, 0, 0))], new You(90, 0, 15)));
+
+        Assert.NotNull(result);
+        Assert.Equal(new You(60, 1, 0), result.Value.Snapshot.You);
+    }
+}
