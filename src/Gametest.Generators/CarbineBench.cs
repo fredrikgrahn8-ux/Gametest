@@ -108,15 +108,17 @@ public static class CarbineBench
     }
 
     /// <summary>
-    /// Reads the recipe list's text: the header and empty lines are skipped, every other line is read with
-    /// <see cref="CarbineRecipeLine.Parse"/>, whose errors pass through.
+    /// Reads the recipe list's text, LF or CRLF (a trailing <c>\r</c> is stripped from each line): the header and
+    /// empty lines are skipped, every other line is read with <see cref="CarbineRecipeLine.Parse"/>, whose errors
+    /// pass through.
     /// </summary>
     public static IReadOnlyList<(string Name, CarbineRecipe Recipe)> ReadRecipes(string tsvText)
     {
         ArgumentNullException.ThrowIfNull(tsvText);
         var list = new List<(string Name, CarbineRecipe Recipe)>();
-        foreach (var line in tsvText.Split('\n'))
+        foreach (var raw in tsvText.Split('\n'))
         {
+            var line = raw.TrimEnd('\r');
             if (string.IsNullOrWhiteSpace(line) || CarbineRecipeLine.IsHeader(line))
             {
                 continue;

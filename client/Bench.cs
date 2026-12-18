@@ -53,6 +53,7 @@ public partial class Bench : Control
     private DirectionalLight3D light = null!;
     private Camera3D camera = null!;
     private Node3D? shown;
+    private int shownCount;
     private OptionButton forms = null!;
     private Label overall = null!;
     private Label weight = null!;
@@ -76,7 +77,7 @@ public partial class Bench : Control
         var given = args.LastOrDefault(a => a.StartsWith(Option + "=", StringComparison.Ordinal));
         if (given == RandomOption)
         {
-            Callable.From(() => PressRandom(print: true)).CallDeferred();
+            Callable.From(() => _ = PressRandom(print: true)).CallDeferred();
         }
         else if (given is not null)
         {
@@ -152,7 +153,7 @@ public partial class Bench : Control
         buttons.AddThemeConstantOverride("separation", 8);
         buttons.AddChild(NewButton("Middle", OnMiddlePressed));
         buttons.AddChild(NewButton("Sheet", ShowSheet));
-        buttons.AddChild(NewButton("Random", () => PressRandom(print: false)));
+        buttons.AddChild(NewButton("Random", () => _ = PressRandom(print: false)));
         buttons.AddChild(NewButton("Back", () => StartMenu.ReturnFromBench(this)));
         lines.AddChild(buttons);
 
@@ -199,6 +200,7 @@ public partial class Bench : Control
     private Node3D Clear(Vector2 newFrame)
     {
         shown?.Free();
+        shownCount++;
         instances.Clear();
         shown = new Node3D();
         viewport.AddChild(shown);
@@ -210,6 +212,8 @@ public partial class Bench : Control
     /// <summary>The sliders' recipe in the chosen form, with its measures beside the sliders.</summary>
     private void ShowSingle()
     {
+        status.Text = "";
+        status.RemoveThemeColorOverride("font_color");
         var holder = Clear(SingleFrame);
         CarbineScene.AddFormAt(holder, CarbineForm.Build(recipe, style), SingleOrigin, instances);
         CarbineScene.ShowLit(environment, light, instances);
@@ -275,10 +279,12 @@ public partial class Bench : Control
     }
 
     /// <summary>
-    /// A hundred random carbines with the next seed, timed from the press until the hundredth is in the tree; the
-    /// time shows beside the seed, red when over five seconds. With <paramref name="print"/> the result is also printed.
+    /// A hundred random carbines with the next seed, timed from the press until the first frame with all hundred has
+    /// been drawn; the time shows beside the seed, red when over five seconds. With <paramref name="print"/> the
+    /// result is also printed. When something else is shown before that frame (another press, a slider, Back), the
+    /// press says nothing.
     /// </summary>
-    private void PressRandom(bool print)
+    private async Task PressRandom(bool print)
     {
         var clock = Stopwatch.StartNew();
         var seed = nextSeed++;
@@ -298,7 +304,13 @@ public partial class Bench : Control
         }
 
         CarbineScene.ShowLit(environment, light, instances);
+        var drawing = shownCount;
+        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         clock.Stop();
+        if (!IsInstanceValid(this) || !IsInsideTree() || drawing != shownCount)
+        {
+            return;
+        }
 
         var seconds = clock.Elapsed.TotalSeconds;
         status.Text = string.Create(
@@ -344,7 +356,7 @@ public partial class Bench : Control
         using var stream = typeof(Bench).Assembly.GetManifestResourceStream("carbine.tsv")
             ?? throw new InvalidOperationException("the client was built without carbine.tsv");
         using var reader = new StreamReader(stream);
-        sheetRecipes = CarbineBench.ReadRecipes(reader.ReadToEnd().Replace("\r", "", StringComparison.Ordinal));
+        sheetRecipes = CarbineBench.ReadRecipes(reader.ReadToEnd());
         return sheetRecipes;
     }
 }

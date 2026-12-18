@@ -110,9 +110,49 @@ public class CarbineBenchTests
         }
 
         Assert.NotNull(dir);
-        var list = CarbineBench.ReadRecipes(File.ReadAllText(Path.Combine(dir.FullName, "recipes", "carbine.tsv")));
+        var list = CarbineBench.ReadRecipes(LockedList());
         Assert.Equal(20, list.Count);
         Assert.Equal("barrel-short", list[0].Name);
+    }
+
+    [Fact]
+    public void ReadRecipesReadsACrlfCopyTheSame()
+    {
+        var text = LockedList().Replace("\r\n", "\n", StringComparison.Ordinal);
+        var lf = CarbineBench.ReadRecipes(text);
+        var crlf = CarbineBench.ReadRecipes(text.Replace("\n", "\r\n", StringComparison.Ordinal));
+        Assert.Equal(20, crlf.Count);
+        Assert.Equal(lf, crlf);
+    }
+
+    [Fact]
+    public void EverySliderAtEitherEndLeavesTheOtherSlidersAlone()
+    {
+        var middle = CarbineBench.Middle();
+        foreach (var slider in CarbineBench.Sliders)
+        {
+            foreach (var value in new[] { slider.Min, slider.Max })
+            {
+                var moved = CarbineBench.With(middle, slider.Key, value);
+                Assert.Equal(value, CarbineBench.ValueOf(moved, slider.Key));
+                foreach (var other in CarbineBench.Sliders.Where(o => o.Key != slider.Key))
+                {
+                    Assert.Equal(CarbineBench.ValueOf(middle, other.Key), CarbineBench.ValueOf(moved, other.Key));
+                }
+            }
+        }
+    }
+
+    private static string LockedList()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !Directory.Exists(Path.Combine(dir.FullName, "recipes")))
+        {
+            dir = dir.Parent;
+        }
+
+        Assert.NotNull(dir);
+        return File.ReadAllText(Path.Combine(dir.FullName, "recipes", "carbine.tsv"));
     }
 
     [Fact]
