@@ -577,8 +577,10 @@ jobs:
     # Puts run 1's telephone pages on the branch review (never merged) and shows them in one comment on the pull
     # request. Only for this repository's own pull requests: a fork's code never gets this job's write token.
     name: sheets-review
+    # A report: its failure must not make the run red, since play takes only a successful run.
     needs: [sheets]
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    continue-on-error: true
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -600,7 +602,9 @@ jobs:
           set -euo pipefail
           ls sheets-1/phone/*.png >/dev/null
           dest="pr-$PR/$RUN"
-          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          basic="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$basic"
+          auth="AUTHORIZATION: basic $basic"
           git init -q review && cd review
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
@@ -634,6 +638,7 @@ jobs:
           RUN_ID: ${{ github.run_id }}
           SHA: ${{ steps.push.outputs.sha }}
           DEST: ${{ steps.push.outputs.dest }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
           marker='<!-- sheets-review -->'
@@ -656,10 +661,10 @@ jobs:
               echo "| $page | $number | \`$name\` |"
             done
             echo
-            echo "Run 1 of CI run $RUN_ID; pictures are kept on the branch \`review\`, which is never merged."
+            echo "Drawn from commit ${HEAD_SHA:0:7}: run 1 of CI run $RUN_ID; pictures are kept on the branch \`review\`, which is never merged."
           } >body.md
-          id="$(gh api "repos/$REPO/issues/$PR/comments?per_page=100" \
-            --jq "[.[] | select(.user.login == \"github-actions[bot]\" and (.body | contains(\"$marker\")))][0].id // empty")"
+          id="$(gh api --paginate "repos/$REPO/issues/$PR/comments?per_page=100" \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | contains(\"$marker\"))) | .id" | head -n 1)"
           if [[ -n "$id" ]]; then
             gh api -X PATCH "repos/$REPO/issues/comments/$id" -F body=@body.md --jq '.html_url'
           else
