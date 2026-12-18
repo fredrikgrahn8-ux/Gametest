@@ -227,12 +227,17 @@ if [[ ${#pages[@]} -eq 0 ]]; then
     missing=1
 fi
 for page in "${pages[@]}"; do
+    [[ "${page##*/}" == "ground.png" ]] && continue  # the ground picture is 800 x 800
     size="$(od -An -tu1 -j16 -N8 "$page" | awk '{ print $1 * 16777216 + $2 * 65536 + $3 * 256 + $4 "x" $5 * 16777216 + $6 * 65536 + $7 * 256 + $8 }')"
     if [[ "$size" != "800x1200" ]]; then
         echo "phone: ${page##*/} is $size, not 800x1200" >&2
         missing=1
     fi
 done
+if [[ ! -s "$out/phone/ground.png" ]]; then
+    echo "phone: $out/phone/ground.png is missing or empty" >&2
+    missing=1
+fi
 if [[ ! -s "$out/phone/pages.tsv" ]]; then
     echo "phone: $out/phone/pages.tsv is missing or empty" >&2
     missing=1
