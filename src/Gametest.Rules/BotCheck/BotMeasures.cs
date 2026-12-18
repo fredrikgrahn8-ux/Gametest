@@ -21,8 +21,15 @@ public sealed class BotMeasures
     /// <summary>How long a sent state is remembered for sightings.</summary>
     public static readonly TimeSpan SentMemory = TimeSpan.FromSeconds(5);
 
+    /// <summary>The ceiling of the bandwidth per client down, in kB/s (concept 16.5). Shown, not judged.</summary>
+    private const int CeilingDownKilobytes = 30;
+
+    /// <summary>The ceiling of the bandwidth per client up, in kB/s (concept 16.5). Shown, not judged.</summary>
+    private const int CeilingUpKilobytes = 4;
+
     private readonly Dictionary<int, List<(State State, DateTimeOffset At)>> sent = [];
     private readonly Dictionary<int, int> servers = [];
+    private readonly HashSet<int> lost = [];
     private readonly Dictionary<int, List<DateTimeOffset>> receipts = [];
     private readonly Dictionary<int, List<DateTimeOffset>> handOvers = [];
     // Per sender, so a send prunes only its own sender's entries: the work of one send is bounded by that sender's
@@ -163,9 +170,12 @@ public sealed class BotMeasures
     /// <summary>The delays of sightings between bots on the same cell server.</summary>
     public IReadOnlyList<TimeSpan> SameServerSightings() => sameServer;
 
-    /// <summary>How many bots each cell server last told them they were on, keyed by the server.</summary>
+    /// <summary>The bot <paramref name="player"/> was lost after its welcome: it is not on a server at the end.</summary>
+    public void Lost(int player) => lost.Add(player);
+
+    /// <summary>How many bots each cell server last told them they were on, keyed by the server; bots lost are not counted.</summary>
     public IReadOnlyDictionary<int, int> BotsPerServer() =>
-        servers.Values.GroupBy(server => server).ToDictionary(g => g.Key, g => g.Count());
+        servers.Where(pair => !lost.Contains(pair.Key)).GroupBy(pair => pair.Value).ToDictionary(g => g.Key, g => g.Count());
 
     /// <summary>The three measurement lines, 4, 6 and 7, in order.</summary>
     public IReadOnlyList<string> Lines()
@@ -186,12 +196,6 @@ public sealed class BotMeasures
         ];
     }
 
-    /// <summary>The ceiling of the bandwidth per client down, in kB/s (concept 16.5). Shown, not judged.</summary>
-    private const int CeilingDownKilobytes = 30;
-
-    /// <summary>The ceiling of the bandwidth per client up, in kB/s (concept 16.5). Shown, not judged.</summary>
-    private const int CeilingUpKilobytes = 4;
-
     /// <summary>
     /// Measurement 1, the load: the line the owner reads and, when the bots' own count differs by more than 10 % from the
     /// cell server's in either direction (down or up), a second line with it. <paramref name="botsPerServer"/> is how many
@@ -200,7 +204,9 @@ public sealed class BotMeasures
     /// the most clients in its figures stands in. With no figures at all there is the one line saying so. The bots' own
     /// count is the payload bytes of the bots divided by the time they were connected, which the bots count from their
     /// <c>Welcome</c> while their bytes also include what came before it, so it is a little high; the line is
-    /// informational. The cell server's down figure is the bytes it offered to the gateway, not the bytes delivered to
+    /// informational. The turn median, 99th percentile, longest turn and longest GC pause are the run's, from the
+    /// <c>Run</c> fields of the figures (turns with a player present, the whole run); the bandwidth is the last window's mean
+    /// per client. The cell server's down figure is the bytes it offered to the gateway, not the bytes delivered to
     /// the players: a message the gateway cannot send (one too big for a packet) is counted there and never arrives, so
     /// read it with <see cref="ReceivedLine"/>. Numbers are in the invariant culture.
     /// </summary>
@@ -218,17 +224,18 @@ public sealed class BotMeasures
             return ["measurement 1: no figures from the cell servers"];
         }
 
-        var chosen = botsPerServer
+        var counted = botsPerServer
             .Where(pair => latest.ContainsKey(pair.Key))
             .OrderByDescending(pair => pair.Value)
             .ThenBy(pair => pair.Key)
-            .Select(pair => ((int Server, int Bots)?)(pair.Key, pair.Value))
-            .FirstOrDefault()
-            ?? latest.Values.OrderByDescending(f => f.Clients).ThenBy(f => f.Server).Select(f => ((int Server, int Bots)?)(f.Server, f.Clients)).First();
-        var figures = latest[chosen!.Value.Server];
+            .ToList();
+        var chosen = counted.Count > 0
+            ? (Server: counted[0].Key, Bots: counted[0].Value)
+            : latest.Values.OrderByDescending(f => f.Clients).ThenBy(f => f.Server).Select(f => (f.Server, Bots: f.Clients)).First();
+        var figures = latest[chosen.Server];
         var lines = new List<string>
         {
-            Text($"measurement 1: {chosen.Value.Bots} bots on cell server {chosen.Value.Server}, turn median {Ms1(figures.MedianTurnMicros)} ms, p99 {Ms1(figures.P99TurnMicros)} ms, longest {Ms1(figures.LongestTurnMicros)} ms (a turn is 100 ms); longest GC pause {Ms1(figures.LongestGcPauseMicros)} ms; per client down {Kb1(figures.DownBytesPerClientPerSecond)} kB/s (ceiling {CeilingDownKilobytes}), up {Kb1(figures.UpBytesPerClientPerSecond)} kB/s (ceiling {CeilingUpKilobytes})"),
+            Text($"measurement 1: {chosen.Bots} bots on cell server {chosen.Server}, turn median {Ms1(figures.RunMedianTurnMicros)} ms, p99 {Ms1(figures.RunP99TurnMicros)} ms, longest {Ms1(figures.RunLongestTurnMicros)} ms (a turn is 100 ms); longest GC pause {Ms1(figures.RunLongestGcPauseMicros)} ms; per client down {Kb1(figures.DownBytesPerClientPerSecond)} kB/s (ceiling {CeilingDownKilobytes}), up {Kb1(figures.UpBytesPerClientPerSecond)} kB/s (ceiling {CeilingUpKilobytes})"),
         };
         if (connected > TimeSpan.Zero)
         {
@@ -309,4 +316,3 @@ public sealed class BotMeasures
         return gaps;
     }
 }
-

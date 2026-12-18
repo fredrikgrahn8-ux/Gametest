@@ -1,7 +1,9 @@
-# Sends bots of a pull request from CI's build at the cluster on the home network, and prints measurements 1 (with -Load), 4, 6 and 7:
+# Sends bots of a pull request from CI's build at the cluster on the home network, and prints measurement 1 with -Load,
+# otherwise measurements 4, 6 and 7:
 # bots.ps1 <pull-request> <count> [seconds] [address] [-Load]
-# The count is 1 to 300; -Load sends every bot to crowd on one cell server (measurement 1, the load); the seconds default to 90. Without an address the bots look for the cluster on the home
-# network; give the development machine's address when they cannot find it. Works in Windows PowerShell 5.1 and in PowerShell 7.
+# The count is 1 to 300; -Load sends every bot to crowd on one cell server; the seconds default to 90. Without an
+# address the bots look for the cluster on the home network; give the development machine's address when they cannot
+# find it. Works in Windows PowerShell 5.1 and in PowerShell 7.
 param(
     [Parameter(Mandatory = $true, Position = 0)]
     [int]$PullRequest,

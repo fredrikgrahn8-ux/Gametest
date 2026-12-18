@@ -7,7 +7,7 @@ public class MeasurementOneTests
 {
     private const string Expected = "measurement 1: 300 bots on cell server 1, turn median 3.1 ms, p99 7.4 ms, longest 12.0 ms (a turn is 100 ms); longest GC pause 4.2 ms; per client down 11.3 kB/s (ceiling 30), up 1.6 kB/s (ceiling 4)";
 
-    private static ServerFigures Figures(int server) => new(server, 50, 300, 3100, 7400, 12000, 4200, 11300, 1600);
+    private static ServerFigures Figures(int server) => new(server, 50, 300, 100, 200, 300, 400, 11300, 1600, 7, 4000, 3100, 7400, 12000, 4200);
 
     private static Dictionary<int, ServerFigures> Latest(params int[] servers) => servers.ToDictionary(s => s, Figures);
 
@@ -83,5 +83,17 @@ public class MeasurementOneTests
         Assert.Equal(
             "measurement 1, received: each bot got 0.3 world states a second of 10",
             BotMeasures.ReceivedLine([(3, TimeSpan.FromSeconds(10))]));
+    }
+
+    [Fact]
+    public void BotsLostAreNotCountedOnTheirServer()
+    {
+        var measures = new BotMeasures();
+        measures.OnServer(1, 1);
+        measures.OnServer(2, 1);
+        measures.OnServer(3, 2);
+        measures.Lost(2);
+        Assert.Equal(1, measures.BotsPerServer()[1]);
+        Assert.Equal(1, measures.BotsPerServer()[2]);
     }
 }

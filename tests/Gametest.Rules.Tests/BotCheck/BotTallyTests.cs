@@ -277,7 +277,7 @@ public class BotTallyTests
         Assert.Equal([TimeSpan.FromMilliseconds(70)], measures.AcrossSightings());
     }
 
-    private static ServerFigures FiguresOf(int server, int turns) => new(server, turns, 10, 1000, 2000, 3000, 400, 20000, 2000);
+    private static ServerFigures FiguresOf(int server, int turns, int sequence = 1) => new(server, turns, 10, 1000, 2000, 3000, 400, 20000, 2000, sequence, 100, 1000, 2000, 3000, 400);
 
     [Fact]
     public void TallyKeepsTheLatestFiguresPerServer()
@@ -285,13 +285,23 @@ public class BotTallyTests
         var tally = new BotTally(0, WalkPattern.Crowd, T);
         tally.Take(WelcomeAt(7, 0), T);
 
-        tally.Take(FiguresOf(1, 50), T + TimeSpan.FromSeconds(5));
+        tally.Take(FiguresOf(1, 50, 1), T + TimeSpan.FromSeconds(5));
         tally.Take(FiguresOf(2, 50), T + TimeSpan.FromSeconds(6));
-        tally.Take(FiguresOf(1, 49), T + TimeSpan.FromSeconds(10));
+        tally.Take(FiguresOf(1, 49, 2), T + TimeSpan.FromSeconds(10));
 
         Assert.Equal(2, tally.LatestFigures.Count);
-        Assert.Equal(FiguresOf(1, 49), tally.LatestFigures[1]);
+        Assert.Equal(FiguresOf(1, 49, 2), tally.LatestFigures[1]);
         Assert.Equal(FiguresOf(2, 50), tally.LatestFigures[2]);
+    }
+
+    [Fact]
+    public void AnOlderWindowArrivingLateDoesNotReplaceANewerOne()
+    {
+        var tally = new BotTally(0, WalkPattern.Crowd, T);
+        tally.Take(FiguresOf(1, 50, 5), T);
+        tally.Take(FiguresOf(1, 49, 4), T + TimeSpan.FromSeconds(1));
+
+        Assert.Equal(FiguresOf(1, 50, 5), tally.LatestFigures[1]);
     }
 
     [Fact]

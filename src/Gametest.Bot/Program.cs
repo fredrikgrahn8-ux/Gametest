@@ -173,7 +173,28 @@ Console.WriteLine($"bots: {records.Count(r => r.Player != 0)}/{count} welcomed, 
 measures.Finish(end);
 if (options.Walk == Walk.Crowd)
 {
-    // Nobody crosses a border in the crowd, so measurements 4 and 7 have nothing to see, and measurement 6 only shows the load.
+    var totals = BotTally.TotalOf([.. bots.Select(b => b.Tally)]);
+
+    // Of each server, the newest window any bot heard: the highest sequence number.
+    var latestFigures = new Dictionary<int, ServerFigures>();
+    foreach (var (tally, _) in bots)
+    {
+        foreach (var (server, figures) in tally.LatestFigures)
+        {
+            if (!latestFigures.TryGetValue(server, out var known) || figures.Sequence > known.Sequence)
+            {
+                latestFigures[server] = figures;
+            }
+        }
+    }
+
+    foreach (var line in BotMeasures.MeasurementOne(latestFigures, measures.BotsPerServer(), totals.BytesDown, totals.BytesUp, totals.Connected))
+    {
+        Console.WriteLine(line);
+    }
+
+    Console.WriteLine(BotMeasures.ReceivedLine([.. bots.Select(b => (b.Tally.WorldStates, b.Tally.Connected))]));
+    // Nobody crosses a border in the crowd, so measurements 4 and 7 have nothing to see.
     Console.WriteLine("bots: measurements 4, 6 and 7 are not printed for --walk crowd");
 }
 else
@@ -183,25 +204,6 @@ else
         Console.WriteLine(line);
     }
 }
-
-var totals = BotTally.TotalOf([.. bots.Select(b => b.Tally)]);
-var latestFigures = new Dictionary<int, ServerFigures>();
-foreach (var (tally, _) in bots)
-{
-    // Every bot still here to the end holds the same newest window of a server; one that left early may hold an older one,
-    // and the figures carry no sequence number, so the last bot in the list that has any wins.
-    foreach (var (server, figures) in tally.LatestFigures)
-    {
-        latestFigures[server] = figures;
-    }
-}
-
-foreach (var line in BotMeasures.MeasurementOne(latestFigures, measures.BotsPerServer(), totals.BytesDown, totals.BytesUp, totals.Connected))
-{
-    Console.WriteLine(line);
-}
-
-Console.WriteLine(BotMeasures.ReceivedLine([.. bots.Select(b => (b.Tally.WorldStates, b.Tally.Connected))]));
 
 if (!measures.KnowsServers && records.Any(r => r.Player != 0))
 {

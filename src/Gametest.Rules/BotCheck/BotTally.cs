@@ -63,7 +63,12 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
                 measures?.Received(Player, world, at);
                 break;
             case ServerFigures figures:
-                latestFigures[figures.Server] = figures;
+                // The newest window wins, whatever order they arrive in.
+                if (!latestFigures.TryGetValue(figures.Server, out var known) || figures.Sequence >= known.Sequence)
+                {
+                    latestFigures[figures.Server] = figures;
+                }
+
                 break;
             case TestInfo info:
                 var seen = new HashSet<BorderSegment>(info.Borders);
@@ -139,6 +144,7 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
         if (leftAt is null && welcome is not null)
         {
             lostAfterWelcome = true;
+            measures?.Lost(Player);
         }
 
         Leave(at);
