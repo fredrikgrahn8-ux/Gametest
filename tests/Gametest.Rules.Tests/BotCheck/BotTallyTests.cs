@@ -276,4 +276,62 @@ public class BotTallyTests
 
         Assert.Equal([TimeSpan.FromMilliseconds(70)], measures.AcrossSightings());
     }
+
+    private static ServerFigures FiguresOf(int server, int turns) => new(server, turns, 10, 1000, 2000, 3000, 400, 20000, 2000);
+
+    [Fact]
+    public void TallyKeepsTheLatestFiguresPerServer()
+    {
+        var tally = new BotTally(0, WalkPattern.Crowd, T);
+        tally.Take(WelcomeAt(7, 0), T);
+
+        tally.Take(FiguresOf(1, 50), T + TimeSpan.FromSeconds(5));
+        tally.Take(FiguresOf(2, 50), T + TimeSpan.FromSeconds(6));
+        tally.Take(FiguresOf(1, 49), T + TimeSpan.FromSeconds(10));
+
+        Assert.Equal(2, tally.LatestFigures.Count);
+        Assert.Equal(FiguresOf(1, 49), tally.LatestFigures[1]);
+        Assert.Equal(FiguresOf(2, 50), tally.LatestFigures[2]);
+    }
+
+    [Fact]
+    public void FiguresBeforeTheWelcomeAreKeptToo()
+    {
+        var tally = new BotTally(0, WalkPattern.Crowd, T);
+
+        tally.Take(FiguresOf(3, 50), T);
+
+        Assert.Equal(FiguresOf(3, 50), tally.LatestFigures[3]);
+    }
+
+    [Fact]
+    public void TheTotalsSumEachBotsBytesAndTimeFromWelcomeToLeaving()
+    {
+        var first = new BotTally(0, WalkPattern.Crowd, T);
+        first.Take(WelcomeAt(7, 0), T + TimeSpan.FromSeconds(1));
+        first.CountBytes(5000, 400);
+        first.Leave(T + TimeSpan.FromSeconds(11));
+        var second = new BotTally(1, WalkPattern.Crowd, T);
+        second.Take(WelcomeAt(8, 0), T + TimeSpan.FromSeconds(2));
+        second.CountBytes(3000, 200);
+        second.Leave(T + TimeSpan.FromSeconds(7));
+        var never = new BotTally(2, WalkPattern.Crowd, T);
+        never.CountBytes(10, 0);
+        never.Refuse(T + TimeSpan.FromSeconds(1));
+
+        var totals = BotTally.TotalOf([first, second, never]);
+
+        Assert.Equal(TimeSpan.FromSeconds(10), first.Connected);
+        Assert.Equal(TimeSpan.Zero, never.Connected);
+        Assert.Equal(new BotTotals(8010, 600, TimeSpan.FromSeconds(15)), totals);
+    }
+
+    [Fact]
+    public void ABotStillHereHasNoConnectedTimeYet()
+    {
+        var tally = new BotTally(0, WalkPattern.Crowd, T);
+        tally.Take(WelcomeAt(7, 0), T);
+
+        Assert.Equal(TimeSpan.Zero, tally.Connected);
+    }
 }

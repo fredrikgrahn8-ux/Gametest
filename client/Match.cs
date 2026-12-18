@@ -650,6 +650,9 @@ public partial class Match : Node3D
                 roster.Leave(left.PlayerId);
                 RemoveOther(left.PlayerId);
                 break;
+            case ServerFigures:
+                // The cell server's load figures are for the bots' measurement 1; the game has no use for them.
+                break;
         }
     }
 

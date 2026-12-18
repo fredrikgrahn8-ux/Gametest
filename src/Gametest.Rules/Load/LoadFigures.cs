@@ -5,7 +5,8 @@ namespace Gametest.Rules.Load;
 /// <summary>
 /// Counts a cell server's load over a window of <see cref="WindowTurns"/> turns, without the engine: the time per
 /// turn, the garbage collector's longest pause and the bytes to and from the players. Bytes are the encoded payload
-/// length of each message to or from a player at the cell server; transport headers are not counted.
+/// length of each message to or from a player at the cell server; transport headers are not counted. Not thread-safe:
+/// feed it from the cell server's turn loop only.
 /// </summary>
 public sealed class LoadFigures
 {
