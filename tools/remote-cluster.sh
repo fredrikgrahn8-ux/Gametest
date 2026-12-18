@@ -41,13 +41,7 @@ log="$state/cluster.log"
 args=("$pr")
 [[ -n "$preset" ]] && args+=("$preset")
 
-# Job control gives the cluster a process group of its own (and keeps SIGINT from being ignored in it).
-# The lock (fd 9) is inherited, so it is held until the cluster has really exited.
-set -m
-FORM="$form" "$cluster_sh" "${args[@]}" </dev/null >"$log" 2>&1 &
-pgid=$!
-set +m
-
+pgid=""
 cdir=""
 ambiguous=0
 shown=0
@@ -95,8 +89,8 @@ stop_cluster() {
     stopped=1
     trap '' HUP INT TERM PIPE
     local i
-    kill -INT -- "-$pgid" 2>/dev/null
-    for ((i = 0; i < stop_seconds * 2; i++)); do
+    if [[ -n "$pgid" ]]; then kill -INT -- "-$pgid" 2>/dev/null; fi
+    for ((i = 0; i < stop_seconds * 2 && ${#pgid} > 0; i++)); do
         kill -0 -- "-$pgid" 2>/dev/null || break
         sleep 0.5
     done
@@ -104,13 +98,20 @@ stop_cluster() {
     if [[ -n "$cdir" ]]; then
         (cd "$cdir" && timeout 120 docker compose -f "$compose_file" down) >>"$log" 2>&1
     fi
-    kill -KILL -- "-$pgid" 2>/dev/null
+    if [[ -n "$pgid" ]]; then kill -KILL -- "-$pgid" 2>/dev/null; fi
     show_new
     echo "stopped" || true
 }
 # Every way out after the start goes through the stop.
 trap 'stop_cluster; exit 1' HUP INT TERM
 trap 'stop_cluster' EXIT
+
+# Job control gives the cluster a process group of its own (and keeps SIGINT from being ignored in it).
+# The lock (fd 9) is inherited, so it is held until the cluster has really exited.
+set -m
+FORM="$form" "$cluster_sh" "${args[@]}" </dev/null >"$log" 2>&1 &
+pgid=$!
+set +m
 
 # Waits up to $1 seconds for a line of input; 0 = got a line, 1 = input closed, 2 = timed out.
 wait_input() {
@@ -171,6 +172,7 @@ while true; do
     rc=$?
     show_new
     ((rc == 1)) && break
+    line_read="${line_read%$'\r'}"
     [[ "${line_read-}" == "alive" ]] && last_alive=$SECONDS
     if ! kill -0 -- "-$pgid" 2>/dev/null; then break; fi
 done

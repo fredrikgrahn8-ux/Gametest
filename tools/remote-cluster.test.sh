@@ -174,6 +174,21 @@ check "heartbeat: no alive line for the timeout stops the cluster (input still o
 exec 5>&-
 wait "$pid4" 2>/dev/null
 
+# A Windows client ends its lines with CR LF: "alive\r" still counts as a heartbeat.
+fifo8="$work/in8"
+mkfifo "$fifo8"
+set -m
+"$script" "cluster 37" <"$fifo8" >"$work/out8" 2>&1 &
+pid8=$!
+set +m
+exec 7>"$fifo8"
+for _ in $(seq 40); do grep -qx ready "$work/out8" 2>/dev/null && break; sleep 0.2; done
+for _ in 1 2 3 4 5; do printf 'alive\r\n' >&7; sleep 1; done
+left_running
+check "heartbeat: alive with a CR keeps the cluster up past the timeout" $?
+exec 7>&-
+wait "$pid8" 2>/dev/null
+
 # The 8 hour limit (shortened).
 export CLUSTER_HEARTBEAT_SECONDS=60
 fifo5="$work/in5"
