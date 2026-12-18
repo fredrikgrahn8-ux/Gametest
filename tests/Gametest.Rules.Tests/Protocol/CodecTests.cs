@@ -1,3 +1,4 @@
+using System.Globalization;
 using Gametest.Rules.Protocol;
 using MessagePack;
 
@@ -33,6 +34,29 @@ public class CodecTests
         {
             Assert.Equal(message, decoded);
         }
+    }
+
+    [Fact]
+    public void AnOtherKeepsHowItNoticesYouAndItsPlaceUnderKeysTwoAndThree()
+    {
+        var other = new Other(5, new State(1, 2, 3), 2, 4);
+        var decoded = Assert.IsType<WorldState>(Codec.Decode(Codec.Encode(new WorldState(9, [other]))));
+
+        Assert.Equal(other, decoded.Others.Single());
+        var fields = (object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(other))!;
+        Assert.Equal(4, fields.Length);
+        Assert.Equal(2, Convert.ToInt32(fields[2], CultureInfo.InvariantCulture));
+        Assert.Equal(4, Convert.ToInt32(fields[3], CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
+    public void AJoinReplyAndAHandOverKeepThePlaceNumber()
+    {
+        var reply = new JoinReply(2, new State(500, 0, -9000), 2);
+        Assert.Equal(reply, Codec.DecodeInternal<JoinReply>(Codec.EncodeInternal(reply)));
+
+        var handOver = new HandOver(3, new State(1, 2, 3), 4, 6, 2);
+        Assert.Equal(handOver, Codec.DecodeInternal<HandOver>(Codec.EncodeInternal(handOver)));
     }
 
     [Fact]

@@ -15,6 +15,9 @@ public class CellTests
         return cell;
     }
 
+    // The others as the tests before the signature saw them: how each notices the receiver is tested on its own.
+    private static Other[] WithoutNotice(Other[] others) => [.. others.Select(o => o with { NoticesYou = 0 })];
+
     [Fact]
     public void AJoinerIsWelcomedAtTheGivenPlace()
     {
@@ -35,8 +38,8 @@ public class CellTests
         Assert.Equal(2, tick.Count);
         var one = tick.Single(t => t.PlayerId == 1).Message;
         var two = tick.Single(t => t.PlayerId == 2).Message;
-        Assert.Equal([new Other(2, East)], one.Others);
-        Assert.Equal([new Other(1, West)], two.Others);
+        Assert.Equal([new Other(2, East)], WithoutNotice(one.Others));
+        Assert.Equal([new Other(1, West)], WithoutNotice(two.Others));
     }
 
     [Fact]
@@ -47,7 +50,7 @@ public class CellTests
         cell.Update(2, new PlayerState(5, moved));
 
         var one = cell.Tick(1).Single(t => t.PlayerId == 1).Message;
-        Assert.Equal([new Other(2, moved)], one.Others);
+        Assert.Equal([new Other(2, moved)], WithoutNotice(one.Others));
     }
 
     [Fact]
@@ -59,7 +62,7 @@ public class CellTests
         cell.Update(2, new PlayerState(6, new State(0, 0, 0)));
 
         var one = cell.Tick(1).Single(t => t.PlayerId == 1).Message;
-        Assert.Equal([new Other(2, newer)], one.Others);
+        Assert.Equal([new Other(2, newer)], WithoutNotice(one.Others));
     }
 
     [Fact]
@@ -71,7 +74,7 @@ public class CellTests
         cell.Update(2, new PlayerState(7, replacement));
 
         var one = cell.Tick(1).Single(t => t.PlayerId == 1).Message;
-        Assert.Equal([new Other(2, replacement)], one.Others);
+        Assert.Equal([new Other(2, replacement)], WithoutNotice(one.Others));
     }
 
     [Fact]
@@ -148,7 +151,7 @@ public class CellTests
         Assert.Equal([(1, West)], cell.Members);
         var tick = cell.Tick(1);
         Assert.Equal([1], tick.Select(t => t.PlayerId));
-        Assert.Equal([new Other(2, moved)], tick[0].Message.Others);
+        Assert.Equal([new Other(2, moved)], WithoutNotice(tick[0].Message.Others));
         Assert.Empty(cell.Leave(2));
     }
 
@@ -161,10 +164,10 @@ public class CellTests
         var there = new Other(2, new State(70, 0, 0));
 
         cell.SetShadows(3, [new Other(9, East)], 10);
-        Assert.Equal([new Other(2, East), new Other(9, East)], cell.Tick(11).Single().Message.Others);
+        Assert.Equal([new Other(2, East), new Other(9, East)], WithoutNotice(cell.Tick(11).Single().Message.Others));
 
         cell.SetShadows(2, [there], 11);
-        Assert.Equal([there, new Other(9, East)], cell.Tick(12).Single().Message.Others);
+        Assert.Equal([there, new Other(9, East)], WithoutNotice(cell.Tick(12).Single().Message.Others));
     }
 
     [Fact]
@@ -177,13 +180,13 @@ public class CellTests
         var on = new State(300, 0, -9000);
 
         cell.UpdateBridge(2, new PlayerState(9, on));
-        Assert.Equal([new Other(2, on)], cell.Tick(11).Single().Message.Others);
+        Assert.Equal([new Other(2, on)], WithoutNotice(cell.Tick(11).Single().Message.Others));
 
         cell.UpdateBridge(2, new PlayerState(7, new State(1, 1, 1)));
         cell.UpdateBridge(1, new PlayerState(12, new State(2, 2, 2)));
         cell.UpdateBridge(99, new PlayerState(12, new State(3, 3, 3)));
         var tick = cell.Tick(12).Single();
-        Assert.Equal([new Other(2, on)], tick.Message.Others);
+        Assert.Equal([new Other(2, on)], WithoutNotice(tick.Message.Others));
         Assert.Equal([(1, West)], cell.Members);
     }
 
@@ -199,10 +202,10 @@ public class CellTests
 
         cell.UpdateBridge(2, new PlayerState(9, on));
         cell.SetShadows(2, [new Other(2, East)], 11);
-        Assert.Equal([new Other(2, on)], cell.Tick(11).Single().Message.Others);
+        Assert.Equal([new Other(2, on)], WithoutNotice(cell.Tick(11).Single().Message.Others));
 
         cell.SetShadows(2, [new Other(2, further)], 12);
-        Assert.Equal([new Other(2, further)], cell.Tick(12).Single().Message.Others);
+        Assert.Equal([new Other(2, further)], WithoutNotice(cell.Tick(12).Single().Message.Others));
     }
 
     [Fact]
@@ -213,7 +216,7 @@ public class CellTests
         cell.Release(2);
 
         Assert.Equal(5u, Cell.BridgeLifetimeTurns);
-        Assert.Equal([new Other(2, East)], cell.Tick(15).Single().Message.Others);
+        Assert.Equal([new Other(2, East)], WithoutNotice(cell.Tick(15).Single().Message.Others));
         Assert.Empty(cell.Tick(16).Single().Message.Others);
     }
 
@@ -226,7 +229,7 @@ public class CellTests
 
         cell.KeepBridge(2, 14);
         cell.KeepBridge(99, 14);
-        Assert.Equal([new Other(2, East)], cell.Tick(19).Single().Message.Others);
+        Assert.Equal([new Other(2, East)], WithoutNotice(cell.Tick(19).Single().Message.Others));
         Assert.Empty(cell.Tick(20).Single().Message.Others);
     }
 
@@ -247,7 +250,7 @@ public class CellTests
         // The state sent is now the handed-over one: a shadow of it keeps a bridge that has moved on.
         cell.UpdateBridge(2, new PlayerState(10, further));
         cell.SetShadows(3, [new Other(2, on)], 11);
-        Assert.Equal([new Other(2, further)], cell.Tick(11).Single().Message.Others);
+        Assert.Equal([new Other(2, further)], WithoutNotice(cell.Tick(11).Single().Message.Others));
     }
 
     [Fact]
@@ -265,7 +268,7 @@ public class CellTests
 
         cell.Adopt(cell.Release(2)!);
 
-        Assert.Equal([new Other(2, East)], cell.Tick(11).Single(t => t.PlayerId == 1).Message.Others);
+        Assert.Equal([new Other(2, East)], WithoutNotice(cell.Tick(11).Single(t => t.PlayerId == 1).Message.Others));
         cell.Release(2);
         Assert.Empty(cell.Tick(17).Single().Message.Others);
     }
@@ -287,7 +290,7 @@ public class CellTests
 
         Assert.Contains((2, moved), to.Members);
         var five = to.Tick(1).Single(t => t.PlayerId == 5).Message;
-        Assert.Equal([new Other(2, moved)], five.Others);
+        Assert.Equal([new Other(2, moved)], WithoutNotice(five.Others));
     }
 
     [Fact]
@@ -306,7 +309,7 @@ public class CellTests
         cell.Update(2, new PlayerState(100, new State(9, 9, 9)));
 
         Assert.Equal([(1, West)], cell.Members);
-        Assert.Equal([new Other(2, East)], cell.Tick(1).Single().Message.Others);
+        Assert.Equal([new Other(2, East)], WithoutNotice(cell.Tick(1).Single().Message.Others));
     }
 
     [Fact]
@@ -318,8 +321,8 @@ public class CellTests
         cell.SetShadows(2, [shadow], 10);
         var tick = cell.Tick(11);
 
-        Assert.Equal([new Other(2, East), shadow], tick.Single(t => t.PlayerId == 1).Message.Others);
-        Assert.Equal([new Other(1, West), shadow], tick.Single(t => t.PlayerId == 2).Message.Others);
+        Assert.Equal([new Other(2, East), shadow], WithoutNotice(tick.Single(t => t.PlayerId == 1).Message.Others));
+        Assert.Equal([new Other(1, West), shadow], WithoutNotice(tick.Single(t => t.PlayerId == 2).Message.Others));
     }
 
     [Fact]
@@ -332,7 +335,7 @@ public class CellTests
 
         cell.SetShadows(2, [new Other(8, West)], 11);
 
-        Assert.Equal([new Other(8, West), new Other(9, East)], cell.Tick(12).Single().Message.Others);
+        Assert.Equal([new Other(8, West), new Other(9, East)], WithoutNotice(cell.Tick(12).Single().Message.Others));
     }
 
     [Fact]
@@ -346,8 +349,8 @@ public class CellTests
         // Held through the registry's wait for the silent server and one report interval more.
         var replacementTurns = (uint)((Registry.ReplaceAfter + TimeSpan.FromSeconds(1)).TotalMilliseconds / TurnClock.TurnMilliseconds);
         Assert.True(Cell.ShadowLifetimeTurns > replacementTurns);
-        Assert.Equal([shadow], cell.Tick(10 + replacementTurns).Single().Message.Others);
-        Assert.Equal([shadow], cell.Tick(10 + Cell.ShadowLifetimeTurns).Single().Message.Others);
+        Assert.Equal([shadow], WithoutNotice(cell.Tick(10 + replacementTurns).Single().Message.Others));
+        Assert.Equal([shadow], WithoutNotice(cell.Tick(10 + Cell.ShadowLifetimeTurns).Single().Message.Others));
         Assert.Empty(cell.Tick(11 + Cell.ShadowLifetimeTurns).Single().Message.Others);
     }
 
@@ -362,8 +365,8 @@ public class CellTests
 
         cell.DropShadowsOf(2);
 
-        Assert.Equal([new Other(7, East), new Other(9, West)], cell.Tick(40 + Cell.BridgeLifetimeTurns).Single().Message.Others);
-        Assert.Equal([new Other(9, West)], cell.Tick(41 + Cell.BridgeLifetimeTurns).Single().Message.Others);
+        Assert.Equal([new Other(7, East), new Other(9, West)], WithoutNotice(cell.Tick(40 + Cell.BridgeLifetimeTurns).Single().Message.Others));
+        Assert.Equal([new Other(9, West)], WithoutNotice(cell.Tick(41 + Cell.BridgeLifetimeTurns).Single().Message.Others));
     }
 
     [Fact]
@@ -377,11 +380,11 @@ public class CellTests
 
         cell.Expect(7);
         Assert.Equal(UpdateResult.TakenUp, cell.Update(7, new PlayerState(41, on)));
-        Assert.Equal([new Other(7, on)], cell.Tick(41).Single(t => t.PlayerId == 1).Message.Others);
+        Assert.Equal([new Other(7, on)], WithoutNotice(cell.Tick(41).Single(t => t.PlayerId == 1).Message.Others));
 
         cell.DropShadowsOf(2);
-        Assert.Equal([new Other(7, on)], cell.Tick(42).Single(t => t.PlayerId == 1).Message.Others);
-        Assert.Equal([new Other(7, on)], cell.Tick(42 + Cell.ShadowLifetimeTurns).Single(t => t.PlayerId == 1).Message.Others);
+        Assert.Equal([new Other(7, on)], WithoutNotice(cell.Tick(42).Single(t => t.PlayerId == 1).Message.Others));
+        Assert.Equal([new Other(7, on)], WithoutNotice(cell.Tick(42 + Cell.ShadowLifetimeTurns).Single(t => t.PlayerId == 1).Message.Others));
     }
 
     [Fact]
@@ -389,7 +392,7 @@ public class CellTests
     {
         var cell = TwoPlayers();
         cell.DropShadowsOf(2);
-        Assert.Equal([new Other(2, East)], cell.Tick(1).Single(t => t.PlayerId == 1).Message.Others);
+        Assert.Equal([new Other(2, East)], WithoutNotice(cell.Tick(1).Single(t => t.PlayerId == 1).Message.Others));
     }
 
     [Fact]
@@ -400,7 +403,7 @@ public class CellTests
         cell.SetShadows(2, [new Other(2, new State(9, 9, 9))], 10);
 
         var one = cell.Tick(11).Single(t => t.PlayerId == 1).Message;
-        Assert.Equal([new Other(2, East)], one.Others);
+        Assert.Equal([new Other(2, East)], WithoutNotice(one.Others));
     }
     [Fact]
     public void AnExpectedPlayerIsTakenUpFromItsState()
@@ -414,7 +417,7 @@ public class CellTests
 
         var tick = cell.Tick(10);
         Assert.Equal([1, 2, 4], tick.Select(t => t.PlayerId));
-        Assert.Equal([new Other(2, East), new Other(4, state)], tick.Single(t => t.PlayerId == 1).Message.Others);
+        Assert.Equal([new Other(2, East), new Other(4, state)], WithoutNotice(tick.Single(t => t.PlayerId == 1).Message.Others));
         Assert.Contains((4, state), cell.Members);
     }
 

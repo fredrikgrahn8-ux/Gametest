@@ -1,3 +1,4 @@
+using Gametest.Logic;
 using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules;
@@ -30,6 +31,9 @@ public sealed class Cell
     /// <summary>A released player's bridge ends after this many turns.</summary>
     public const uint BridgeLifetimeTurns = 5;
 
+    /// <summary>Turns in a second, by <see cref="TurnClock.TurnMilliseconds"/>.</summary>
+    public const int TurnsPerSecond = 1000 / TurnClock.TurnMilliseconds;
+
     private readonly SortedDictionary<int, Member> members = [];
     private readonly SortedDictionary<int, (Other[] Players, uint Turn)> shadows = [];
 
@@ -38,8 +42,8 @@ public sealed class Cell
 
     // Released players, still shown at their last state until a neighbour's shadows name them, so no one sees a gap.
     // Turn is the tick it was released at, which its lifetime counts from; LastTurn is the client's last turn;
-    // HandedOver is the state the player was handed over with.
-    private readonly SortedDictionary<int, (State State, uint Turn, uint? LastTurn, State HandedOver)> bridges = [];
+    // HandedOver is the state the player was handed over with; Place is the player's preset place number, 0 unknown.
+    private readonly SortedDictionary<int, (State State, uint Turn, uint? LastTurn, State HandedOver, byte Place)> bridges = [];
 
     /// <summary>The turn of the last tick.</summary>
     public uint Turn { get; private set; }
@@ -47,10 +51,16 @@ public sealed class Cell
     /// <summary>Each own player and its latest state, by id.</summary>
     public IReadOnlyList<(int PlayerId, State State)> Members => [.. members.Select(m => (m.Key, m.Value.State))];
 
-    /// <summary>Adds a new player at the place the world module gave it.</summary>
-    public Welcome Join(int playerId, State place, string serverCommit)
+    /// <summary>Each own player as a read copy for a neighbour: its latest state and its place number.</summary>
+    public IReadOnlyList<Other> Copies => [.. members.Select(m => new Other(m.Key, m.Value.State, Place: m.Value.Place))];
+
+    /// <summary>
+    /// Adds a new player at the place the world module gave it, with the place's number in the preset, counted from 1
+    /// (0 when it is not known).
+    /// </summary>
+    public Welcome Join(int playerId, State place, string serverCommit, byte placeNumber = 0)
     {
-        Add(playerId, new Member(place, null));
+        Add(playerId, new Member(place, null, placeNumber));
         return new Welcome(playerId, Turn, place, serverCommit);
     }
 
@@ -68,7 +78,8 @@ public sealed class Cell
 
     /// <summary>
     /// Takes a player's state; older turns are ignored. An unknown player that is expected is taken up: it becomes
-    /// a member with this state and turn, and no one is welcomed. Other unknown players are ignored.
+    /// a member with this state and turn, and no one is welcomed; it keeps the place number its bridge had, if any.
+    /// Other unknown players are ignored.
     /// </summary>
     public UpdateResult Update(int playerId, PlayerState message)
     {
@@ -80,7 +91,8 @@ public sealed class Cell
                 return UpdateResult.Ignored;
             }
 
-            Add(playerId, new Member(message.State, message.Turn));
+            var place = bridges.TryGetValue(playerId, out var bridge) ? bridge.Place : (byte)0;
+            Add(playerId, new Member(message.State, message.Turn, place));
             return UpdateResult.TakenUp;
         }
 
@@ -89,8 +101,7 @@ public sealed class Cell
             return UpdateResult.Ignored;
         }
 
-        member.LastTurn = message.Turn;
-        member.State = message.State;
+        member.Take(message.State, message.Turn);
         return UpdateResult.Updated;
     }
 
@@ -154,8 +165,8 @@ public sealed class Cell
             return null;
         }
 
-        bridges[playerId] = (member.State, Turn, member.LastTurn, member.State);
-        return new HandOver(playerId, member.State, member.LastTurn);
+        bridges[playerId] = (member.State, Turn, member.LastTurn, member.State, member.Place);
+        return new HandOver(playerId, member.State, member.LastTurn, Place: member.Place);
     }
 
     /// <summary>
@@ -202,11 +213,11 @@ public sealed class Cell
         return handOver with { State = bridge.State, LastTurn = bridge.LastTurn };
     }
 
-    /// <summary>Takes over a player from another cell server, with the state and last turn it had there.</summary>
+    /// <summary>Takes over a player from another cell server, with the state, last turn and place number it had there.</summary>
     public void Adopt(HandOver handOver)
     {
         ArgumentNullException.ThrowIfNull(handOver);
-        Add(handOver.PlayerId, new Member(handOver.State, handOver.LastTurn));
+        Add(handOver.PlayerId, new Member(handOver.State, handOver.LastTurn, handOver.Place));
     }
 
     /// <summary>
@@ -245,7 +256,7 @@ public sealed class Cell
 
         foreach (var player in dropped.Players.Where(p => !members.ContainsKey(p.PlayerId) && !bridges.ContainsKey(p.PlayerId)))
         {
-            bridges[player.PlayerId] = (player.State, Turn, null, player.State);
+            bridges[player.PlayerId] = (player.State, Turn, null, player.State, player.Place);
         }
     }
 
@@ -253,7 +264,8 @@ public sealed class Cell
     /// Sets the turn the host gives, drops shadows more than <see cref="ShadowLifetimeTurns"/> turns old and bridges
     /// more than <see cref="BridgeLifetimeTurns"/> turns old, and returns, for each own player, the other own
     /// players, the bridges and the live shadows. Each id is listed once: an own player before a bridge, a bridge
-    /// before a shadow.
+    /// before a shadow. Each other carries its place number and how it takes in the receiver: by the receiver's
+    /// movement (<see cref="MovementOf"/>) and the distance between them (<see cref="Signature.Perceive"/>).
     /// </summary>
     public IReadOnlyList<(int PlayerId, WorldState Message)> Tick(uint turn)
     {
@@ -270,12 +282,58 @@ public sealed class Cell
 
         Other[] seen =
         [
-            .. members.Select(m => new Other(m.Key, m.Value.State)),
-            .. bridges.Select(b => new Other(b.Key, b.Value.State)),
+            .. Copies,
+            .. bridges.Select(b => new Other(b.Key, b.Value.State, Place: b.Value.Place)),
             .. shadows.Values.SelectMany(s => s.Players),
         ];
         seen = [.. seen.DistinctBy(o => o.PlayerId)];
-        return [.. members.Keys.Select(id => (id, new WorldState(turn, [.. seen.Where(o => o.PlayerId != id)])))];
+        return [.. members.Select(m => (m.Key, new WorldState(turn, [.. Perceived(m.Key, m.Value, seen)])))];
+    }
+
+    /// <summary>
+    /// How a member moves, from its speed between its last two states: a member with one state is still, and so is
+    /// one that jumped (<see cref="Signature.MovementFromSpeed"/>).
+    /// </summary>
+    public Movement MovementOf(int playerId) =>
+        members.TryGetValue(playerId, out var member) ? HowMoves(member) : throw new KeyNotFoundException($"Player {playerId} is not in the cell.");
+
+    /// <summary>
+    /// The speed in centimetres per second, rounded, of a body that went from <paramref name="from"/> to
+    /// <paramref name="to"/> in <paramref name="turns"/> turns (more than 0). A speed past <see cref="int.MaxValue"/>
+    /// is <see cref="int.MaxValue"/>.
+    /// </summary>
+    public static int SpeedCmPerSecond(State from, State to, uint turns)
+    {
+        ArgumentOutOfRangeException.ThrowIfZero(turns);
+        var speed = Math.Round(Distance(from, to) * TurnsPerSecond / turns);
+        return speed >= int.MaxValue ? int.MaxValue : (int)speed;
+    }
+
+    /// <summary>The distance on the ground plane in centimetres, rounded; past <see cref="int.MaxValue"/> it is <see cref="int.MaxValue"/>.</summary>
+    public static int DistanceCm(State a, State b)
+    {
+        var distance = Math.Round(Distance(a, b));
+        return distance >= int.MaxValue ? int.MaxValue : (int)distance;
+    }
+
+    private static double Distance(State a, State b)
+    {
+        double dx = (long)a.XCm - b.XCm;
+        double dz = (long)a.ZCm - b.ZCm;
+        return Math.Sqrt((dx * dx) + (dz * dz));
+    }
+
+    private static Movement HowMoves(Member member) =>
+        member.Previous is { } previous && member.LastTurn is { } last
+            ? Signature.MovementFromSpeed(SpeedCmPerSecond(previous.State, member.State, last - previous.Turn))
+            : Movement.Still;
+
+    private static IEnumerable<Other> Perceived(int playerId, Member receiver, Other[] seen)
+    {
+        var movement = HowMoves(receiver);
+        return seen
+            .Where(o => o.PlayerId != playerId)
+            .Select(o => o with { NoticesYou = (byte)Signature.Perceive(movement, DistanceCm(receiver.State, o.State)) });
     }
 
     private void Add(int playerId, Member member)
@@ -289,11 +347,32 @@ public sealed class Cell
         expected.Remove(playerId);
     }
 
-    private sealed class Member(State state, uint? lastTurn)
+    private sealed class Member(State state, uint? lastTurn, byte place)
     {
-        public State State { get; set; } = state;
+        public State State { get; private set; } = state;
 
-        public uint? LastTurn { get; set; } = lastTurn;
+        public uint? LastTurn { get; private set; } = lastTurn;
+
+        /// <summary>The preset place number, counted from 1; 0 when it is not known.</summary>
+        public byte Place { get; } = place;
+
+        /// <summary>The state before <see cref="State"/>, from an earlier client turn; null until there is one.</summary>
+        public (State State, uint Turn)? Previous { get; private set; }
+
+        /// <summary>
+        /// Takes a state at a client turn no older than <see cref="LastTurn"/>. The current state becomes the previous
+        /// one when the turn is newer; a state again at the same turn only replaces the current one.
+        /// </summary>
+        public void Take(State state, uint turn)
+        {
+            if (LastTurn is { } last && turn > last)
+            {
+                Previous = (State, last);
+            }
+
+            LastTurn = turn;
+            State = state;
+        }
     }
 }
 

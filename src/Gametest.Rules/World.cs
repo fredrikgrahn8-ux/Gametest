@@ -40,6 +40,7 @@ public sealed class World(Preset preset, Registry registry)
     private JoinReply Reply(int index)
     {
         var place = preset.PlaceFor(index);
-        return new JoinReply(registry.Partition.OwnerOf(place.XCm, place.ZCm), place);
+        var number = index < byte.MaxValue ? (byte)(index + 1) : (byte)0;
+        return new JoinReply(registry.Partition.OwnerOf(place.XCm, place.ZCm), place, number);
     }
 }
