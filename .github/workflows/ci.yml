@@ -19,6 +19,12 @@
 #   frames-compare  how much runs 2 to 5 differ from run 1, per checkpoint; run 1 as approve-candidates;
 #                   red when a frame differs from run 1's or from its approved baseline by more than the owner's
 #                   tolerance in thresholds/frames.json, or has no counterpart (tools/frames-judge.sh)
+#
+# Reporting, not under judges until the first sheet is approved (batch 2):
+#   sheets              five drawings of the carbine's silhouette and lit sheets and its frozen measures, from the
+#                       owner's recipes/carbine.tsv (tools/draw-sheet.sh)
+#   sheets-compare      how the five drawings and the measures differ, and run 1 against the approved ones if any
+#   approve-candidates  the frames' and the sheets' candidates in the one artifact the approve workflow fetches
 name: ci
 
 on:
@@ -410,7 +416,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: approve-candidates
+          name: approve-candidates-frames
           path: artifacts/approve
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -420,6 +426,135 @@ jobs:
             out/diff-*
             out/report-*
           if-no-files-found: ignore
+
+  sheets:
+    # Reports only until the first sheet is approved (batch 2, pull request 6): not in judges' needs.
+    name: sheets ${{ matrix.run }}
+    needs: [build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Keep Godot between runs
+        id: godot-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates/4.7.1.stable.mono
+          key: godot-4.7.1-stable-mono
+      - name: Install Godot 4.7.1 .NET and its export templates
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          base=https://github.com/godotengine/godot-builds/releases/download/4.7.1-stable
+          curl --proto '=https' --tlsv1.2 -fsSL -o "$RUNNER_TEMP/godot.zip" "$base/Godot_v4.7.1-stable_mono_linux_x86_64.zip"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d ~/godot
+          curl --proto '=https' --tlsv1.2 -fsSL -o "$RUNNER_TEMP/templates.tpz" "$base/Godot_v4.7.1-stable_mono_export_templates.tpz"
+          unzip -q "$RUNNER_TEMP/templates.tpz" -d "$RUNNER_TEMP/templates"
+          mkdir -p ~/.local/share/godot/export_templates
+          mv "$RUNNER_TEMP/templates/templates" ~/.local/share/godot/export_templates/4.7.1.stable.mono
+      - name: A virtual screen for the drawer
+        run: command -v xvfb-run || { sudo apt-get update -q && sudo apt-get install -y -q xvfb; }
+      - name: Draw the carbine's two sheets and its frozen measures from recipes/carbine.tsv
+        run: |
+          set -euo pipefail
+          export GODOT=~/godot/Godot_v4.7.1-stable_mono_linux_x86_64/Godot_v4.7.1-stable_mono_linux.x86_64
+          tools/draw-sheet.sh "out/sheets-${{ matrix.run }}" carbine
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sheets-${{ matrix.run }}
+          path: out/sheets-${{ matrix.run }}
+          if-no-files-found: error
+
+  sheets-compare:
+    # Reports only: prints how the five drawings and the measures differ; red only when a drawing is missing.
+    name: sheets-compare
+    needs: [sheets]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: sheets-*
+          path: out
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 20
+      - name: The five drawings and their measures are all there
+        run: |
+          set -euo pipefail
+          for n in 1 2 3 4 5; do
+            for f in carbine-silhouette.png carbine-lit.png carbine.tsv; do
+              [[ -s "out/sheets-$n/$f" ]] || { echo "sheets $n: $f is missing"; exit 1; }
+            done
+          done
+      - name: The measures of runs 2 to 5 against run 1, and run 1 against measures/carbine.tsv if there is one
+        run: |
+          set -uo pipefail
+          for n in 2 3 4 5; do
+            if cmp -s out/sheets-1/carbine.tsv "out/sheets-$n/carbine.tsv"; then echo "measures: run $n equals run 1"
+            else echo "measures: run $n differs from run 1"; diff out/sheets-1/carbine.tsv "out/sheets-$n/carbine.tsv" || true; fi
+          done
+          if [[ -f measures/carbine.tsv ]]; then
+            if cmp -s measures/carbine.tsv out/sheets-1/carbine.tsv; then echo "measures: run 1 equals measures/carbine.tsv"
+            else echo "measures: run 1 differs from measures/carbine.tsv"; diff measures/carbine.tsv out/sheets-1/carbine.tsv || true; fi
+          else
+            echo "measures: no measures/carbine.tsv approved yet"
+          fi
+      - name: The sheets of runs 2 to 5 against run 1, and run 1 against baselines/sheets/carbine (a report, not a judge yet)
+        run: |
+          set -uo pipefail
+          mkdir -p cmp
+          for n in 1 2 3 4 5; do
+            mkdir -p "cmp/frames-$n" && cp out/sheets-$n/*.png "cmp/frames-$n/"
+          done
+          bash tools/frames-judge.sh cmp baselines/sheets/carbine thresholds/frames.json \
+            || echo "sheets: not yet a judge, so this run stays green"
+      - name: Run 1's sheets and measures as candidates for approve
+        if: always()
+        run: |
+          mkdir -p artifacts/approve/baselines/sheets/carbine artifacts/approve/measures
+          cp out/sheets-1/*.png artifacts/approve/baselines/sheets/carbine/
+          cp out/sheets-1/carbine.tsv artifacts/approve/measures/carbine.tsv
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: approve-candidates-sheets
+          path: artifacts/approve
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: sheets-compare
+          path: |
+            cmp/diff-*
+            cmp/report-*
+          if-no-files-found: ignore
+
+  approve-candidates:
+    # The approve workflow fetches one artifact, approve-candidates: the frames' and the sheets' candidates in one.
+    name: approve-candidates
+    needs: [frames-compare, sheets-compare]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/upload-artifact/merge@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: approve-candidates
+          pattern: approve-candidates-*
 
   judges:
     name: judges
