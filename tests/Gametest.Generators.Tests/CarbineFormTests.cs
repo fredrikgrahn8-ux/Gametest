@@ -1,0 +1,167 @@
+using Gametest.Logic;
+
+namespace Gametest.Generators.Tests;
+
+public class CarbineFormTests
+{
+    /// <summary>The 20 recipes of the roadmap's <c>recipes/carbine.tsv</c>, tab-separated, as the owner wrote them.</summary>
+    private static readonly string[] Roadmap =
+    [
+        "barrel-short\t28\t21\t26\t6.5\t24\t17.5\t18\t5\t1",
+        "barrel-long\t44\t21\t26\t6.5\t24\t17.5\t18\t5\t2",
+        "barrel-thin\t36\t16\t26\t6.5\t24\t17.5\t18\t5\t3",
+        "barrel-thick\t36\t26\t26\t6.5\t24\t17.5\t18\t5\t4",
+        "receiver-short\t36\t21\t22\t6.5\t24\t17.5\t18\t5\t5",
+        "receiver-long\t36\t21\t30\t6.5\t24\t17.5\t18\t5\t6",
+        "receiver-low\t36\t21\t26\t5\t24\t17.5\t18\t5\t7",
+        "receiver-high\t36\t21\t26\t8\t24\t17.5\t18\t5\t8",
+        "stock-short\t36\t21\t26\t6.5\t20\t17.5\t18\t5\t9",
+        "stock-long\t36\t21\t26\t6.5\t28\t17.5\t18\t5\t10",
+        "grip-upright\t36\t21\t26\t6.5\t24\t10\t18\t5\t11",
+        "grip-raked\t36\t21\t26\t6.5\t24\t25\t18\t5\t12",
+        "magazine-short\t36\t21\t26\t6.5\t24\t17.5\t12\t5\t13",
+        "magazine-long\t36\t21\t26\t6.5\t24\t17.5\t24\t5\t14",
+        "sight-low\t36\t21\t26\t6.5\t24\t17.5\t18\t3\t15",
+        "sight-high\t36\t21\t26\t6.5\t24\t17.5\t18\t7\t16",
+        "random-1\t34\t24.5\t24\t5\t22.5\t16.5\t17.5\t6\t17",
+        "random-2\t32\t20\t29\t7.5\t26.5\t10.5\t15.5\t3.5\t18",
+        "random-3\t43.5\t19\t24\t7.5\t24.5\t13\t18.5\t3.5\t19",
+        "random-4\t28.5\t22\t29.5\t7\t23\t14.5\t19\t7\t20",
+    ];
+
+    private static readonly string[] Names = ["receiver", "barrel", "stock", "grip", "magazine", "sight", "sight post"];
+
+    public static TheoryData<int> Indexes()
+    {
+        var data = new TheoryData<int>();
+        for (var i = 0; i < Roadmap.Length; i++)
+        {
+            data.Add(i);
+        }
+
+        return data;
+    }
+
+    private static CarbineRecipe Recipe(int i) => CarbineRecipeLine.Parse(Roadmap[i]).Recipe;
+
+    private static CarbineRecipe With(CarbineRecipe r, int? barrel = null, int? diameter = null, int? grip = null, int? receiver = null, int? sight = null) =>
+        new(barrel ?? r.BarrelMm, diameter ?? r.BarrelDiameterTenthMm, receiver ?? r.ReceiverMm, r.ReceiverHeightMm, r.StockMm,
+            grip ?? r.GripAngleTenthDeg, r.MagazineMm, sight ?? r.SightHeightMm, r.Seed);
+
+    private static void AssertShape(CarbineRecipe r)
+    {
+        var parts = CarbineForm.Build(r);
+        Assert.Equal(Names, parts.Select(p => p.Name).ToArray());
+        foreach (var p in parts)
+        {
+            Assert.True(ShapeChecks.IsClosed(p.Mesh), p.Name + " is not closed");
+            Assert.True(ShapeChecks.SignedVolume(p.Mesh) > 0, p.Name + " has no volume");
+        }
+
+        var byName = parts.ToDictionary(p => p.Name, p => p.Mesh);
+        const float tolerance = 0.0005f;
+        foreach (var name in Names.Where(n => n is not ("receiver" or "sight")))
+        {
+            Assert.True(ShapeChecks.Touches(byName[name], byName["receiver"], tolerance), name + " does not touch the receiver");
+        }
+
+        Assert.True(ShapeChecks.Touches(byName["sight"], byName["sight post"], tolerance));
+        var (min, max) = ShapeChecks.ExtentX(CarbineForm.Combined(parts));
+        Assert.Equal(CarbineMeasures.Of(r).OverallLengthMm, (max - min) * 1000f, 1f);
+        Assert.Equal(-r.StockMm / 1000f, min, 1e-4f);
+        Assert.Equal((r.ReceiverMm + r.BarrelMm) / 1000f, max, 1e-4f);
+    }
+
+    [Theory]
+    [MemberData(nameof(Indexes))]
+    public void EveryRoadmapRecipeBuildsSevenClosedTouchingParts(int i) => AssertShape(Recipe(i));
+
+    [Fact]
+    public void TheExtremesPassTheShapeTests()
+    {
+        var r = Recipe(2);
+        AssertShape(With(r, grip: 250));
+        AssertShape(With(r, grip: 100));
+        AssertShape(With(r, barrel: 280, receiver: 220, sight: 30));
+        AssertShape(With(r, barrel: 440, receiver: 300, sight: 70));
+        AssertShape(With(r, diameter: 260, sight: 30));
+        AssertShape(With(r, diameter: 160, sight: 70));
+    }
+
+    [Fact]
+    public void OnlyTheBarrelFollowsTheBarrelLength()
+    {
+        var r = Recipe(0);
+        var a = CarbineForm.Build(r);
+        var b = CarbineForm.Build(With(r, barrel: 440));
+        for (var i = 0; i < a.Count; i++)
+        {
+            if (a[i].Name == "barrel")
+            {
+                Assert.False(Same(a[i].Mesh, b[i].Mesh));
+            }
+            else
+            {
+                Assert.True(Same(a[i].Mesh, b[i].Mesh), a[i].Name + " changed");
+            }
+        }
+    }
+
+    [Fact]
+    public void TheBarrelIsATubeWithABore()
+    {
+        var r = Recipe(2);
+        var barrel = CarbineForm.Build(r).Single(p => p.Name == "barrel").Mesh;
+        var radius = r.BarrelDiameterTenthMm / 20000f;
+        var solid = MathF.PI * radius * radius * r.BarrelMm / 1000f;
+        var volume = ShapeChecks.SignedVolume(barrel);
+        Assert.InRange(volume, solid * 0.80 * 0.9, solid * 0.84);
+        var radii = Enumerable.Range(0, barrel.Positions.Length / 3)
+            .Select(v => MathF.Sqrt(barrel.Positions[v * 3 + 1] * barrel.Positions[v * 3 + 1] + barrel.Positions[v * 3 + 2] * barrel.Positions[v * 3 + 2]));
+        Assert.Contains(radii, x => Math.Abs(x - 0.4f * radius) < 1e-6f);
+    }
+
+    [Fact]
+    public void TheGripLeansBack()
+    {
+        var r = Recipe(11);
+        var grip = CarbineForm.Build(r).Single(p => p.Name == "grip").Mesh;
+        var (min, max) = ShapeChecks.ExtentX(grip);
+        var top = 0.25f * r.ReceiverMm / 1000f;
+        Assert.True(min < top - 0.015f);
+        Assert.Equal(top + 0.015f, max, 1e-5f);
+    }
+
+    [Fact]
+    public void CombinedJoinsThePartsByOffsettingIndices()
+    {
+        var parts = CarbineForm.Build(Recipe(0));
+        var all = CarbineForm.Combined(parts);
+        Assert.Equal(parts.Sum(p => p.Mesh.Positions.Length), all.Positions.Length);
+        Assert.Equal(parts.Sum(p => p.Mesh.Normals.Length), all.Normals.Length);
+        Assert.Equal(parts.Sum(p => p.Mesh.Indices.Length), all.Indices.Length);
+        Assert.Equal(parts.Sum(p => ShapeChecks.SignedVolume(p.Mesh)), ShapeChecks.SignedVolume(all), 1e-9);
+        Assert.True(all.Indices.All(i => i >= 0 && i < all.Positions.Length / 3));
+    }
+
+    [Fact]
+    public void ABuildIsRepeatable()
+    {
+        var a = CarbineForm.Build(Recipe(16));
+        var b = CarbineForm.Build(Recipe(16));
+        for (var i = 0; i < a.Count; i++)
+        {
+            Assert.True(Same(a[i].Mesh, b[i].Mesh));
+        }
+    }
+
+    [Fact]
+    public void NullsAreRefused()
+    {
+        Assert.Throws<ArgumentNullException>(() => CarbineForm.Build(null!));
+        Assert.Throws<ArgumentNullException>(() => CarbineForm.Combined(null!));
+    }
+
+    private static bool Same(Mesh a, Mesh b) =>
+        a.Positions.SequenceEqual(b.Positions) && a.Normals.SequenceEqual(b.Normals) && a.Indices.SequenceEqual(b.Indices);
+}

@@ -5,7 +5,7 @@ namespace Gametest.Generators;
 /// </summary>
 /// <param name="Positions">Three floats a vertex.</param>
 /// <param name="Normals">Three floats a vertex, one for each position, of length one.</param>
-/// <param name="Indices">Three indices a triangle, wound counter-clockwise seen from outside (Godot's front face).</param>
+/// <param name="Indices">Three indices a triangle, wound counter-clockwise seen from outside. Godot's front face is clockwise: the library keeps counter-clockwise-outward, and the client reverses each triangle at the boundary.</param>
 public sealed record Mesh(float[] Positions, float[] Normals, int[] Indices);
 
 /// <summary>Collects vertices and triangles into a <see cref="Mesh"/>.</summary>
