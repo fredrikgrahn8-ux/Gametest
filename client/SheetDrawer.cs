@@ -13,7 +13,7 @@ namespace Gametest.Client;
 /// sheets beside the new ones when <c>--approved</c> holds usable ones. It prints <c>sheet: &lt;file&gt;</c> for each and quits with 0, or prints
 /// what went wrong and quits with 1. <c>--style=&lt;c1..c6&gt;</c> draws the sheets in a candidate's shape; with <c>--page-only</c>
 /// it writes only <c>candidate-&lt;name&gt;.png</c>, one page of carbines 2, 6, 10 and 14; <c>--trial=&lt;file&gt;</c> (a TSV
-/// <c>letter style</c>) appends each listed candidate's page to <c>phone/</c> under its letter. It needs a real display (xvfb will do), not <c>--headless</c>.
+/// with the header <c>style</c>) appends each listed candidate's page to <c>phone/</c>, lettered after the sheet's own pages. It needs a real display (xvfb will do), not <c>--headless</c>.
 /// </summary>
 public partial class SheetDrawer : Node
 {
@@ -129,7 +129,7 @@ public partial class SheetDrawer : Node
             return;
         }
 
-        List<(char Letter, CarbineStyle Style)> trial;
+        List<CarbineStyle> trial;
         try
         {
             trial = ReadTrial(Value(args, TrialPrefix));
@@ -235,38 +235,31 @@ public partial class SheetDrawer : Node
         return (litImage, silhouetteImage);
     }
 
-    /// <summary>The trial file's lines (<c>letter</c> and <c>style</c>, tab-separated, with a header), or none without a file.</summary>
-    private static List<(char Letter, CarbineStyle Style)> ReadTrial(string? path)
+    /// <summary>The trial file's styles in order (a TSV with the header <c>style</c>, one style a line), or none without a file.</summary>
+    private static List<CarbineStyle> ReadTrial(string? path)
     {
-        var list = new List<(char, CarbineStyle)>();
+        var list = new List<CarbineStyle>();
         if (path is null)
         {
             return list;
         }
 
-        var lines = File.ReadAllLines(path).Where(l => l.Trim().Length > 0).ToList();
-        if (lines.Count == 0 || lines[0].TrimEnd('\r') != "letter\tstyle")
+        var lines = File.ReadAllLines(path).Select(l => l.TrimEnd('\r')).Where(l => l.Trim().Length > 0).ToList();
+        if (lines.Count == 0 || lines[0] != "style")
         {
-            throw new FormatException($"{path}: the first line must be 'letter<TAB>style'");
+            throw new FormatException($"{path}: the first line must be 'style', then one style a line");
         }
 
-        var taken = new HashSet<char>();
         foreach (var line in lines.Skip(1))
         {
-            var cells = line.TrimEnd('\r').Split('\t');
-            if (cells.Length != 2 || cells[0].Length != 1 || !char.IsAsciiLetterUpper(cells[0][0]))
+            var style = CarbineStyle.Named(line.Trim())
+                ?? throw new FormatException($"{path}: unknown style '{line}' (the styles are {string.Join(", ", CarbineStyle.Candidates.Select(c => c.Name))})");
+            if (list.Contains(style))
             {
-                throw new FormatException($"{path}: '{line}' is not one capital letter, a tab and a style");
+                throw new FormatException($"{path}: the style {style.Name} is listed twice");
             }
 
-            var style = CarbineStyle.Named(cells[1].Trim())
-                ?? throw new FormatException($"{path}: unknown style '{cells[1]}' on the line for {cells[0]}");
-            if (!taken.Add(cells[0][0]))
-            {
-                throw new FormatException($"{path}: the letter {cells[0]} is listed twice");
-            }
-
-            list.Add((cells[0][0], style));
+            list.Add(style);
         }
 
         return list;
@@ -274,18 +267,14 @@ public partial class SheetDrawer : Node
 
     /// <summary>Draws each listed candidate's sheets, cuts its page into <c>phone/</c> under its letter and lists it in pages.tsv.</summary>
     private async Task<bool> DrawTrialPages(
-        string outPath, List<(string Name, CarbineRecipe Recipe)> recipes, List<(char Letter, CarbineStyle Style)> trial)
+        string outPath, List<(string Name, CarbineRecipe Recipe)> recipes, List<CarbineStyle> trial)
     {
         var phoneDir = Path.Combine(outPath, "phone");
-        var taken = Directory.GetFiles(phoneDir, "*.png").Select(f => Path.GetFileNameWithoutExtension(f)).ToHashSet();
+        var letters = PhoneLayout.TrialLetters(Directory.GetFiles(phoneDir, "*.png").Length, trial.Count);
         var lines = new System.Text.StringBuilder();
-        foreach (var (letter, style) in trial)
+        for (var t = 0; t < trial.Count; t++)
         {
-            if (taken.Contains(letter.ToString()))
-            {
-                Fail($"sheet: the trial letter {letter} is already a page of the sheets");
-                return false;
-            }
+            var (letter, style) = (letters[t], trial[t]);
 
             var sheets = await DrawSheets(recipes, style, null, null);
             if (sheets is null)

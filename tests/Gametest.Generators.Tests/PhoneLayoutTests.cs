@@ -96,4 +96,13 @@ public class PhoneLayoutTests
         Assert.Equal("page\tnumber\tname\nA\t1\ta\nA\t2\tb\nA\t3\tc\nA\t4\td\nB\t5\te\n", text);
         Assert.Throws<ArgumentException>(() => PhoneLayout.PagesFile(PhoneLayout.Pages(5, false), ["a"]));
     }
+
+    [Fact]
+    public void TrialLettersContinueAfterTheSheetPages()
+    {
+        Assert.Equal("FGHIJK", new string(PhoneLayout.TrialLetters(5, 6).ToArray()));
+        Assert.Equal("KLMNOP", new string(PhoneLayout.TrialLetters(10, 6).ToArray()));
+        Assert.Empty(PhoneLayout.TrialLetters(1, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => PhoneLayout.TrialLetters(20, 7));
+    }
 }
