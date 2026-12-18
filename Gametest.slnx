@@ -16,6 +16,7 @@
     <Project Path="src/Gametest.Services.Accounts/Gametest.Services.Accounts.csproj" />
     <Project Path="src/Gametest.Services.Shuttles/Gametest.Services.Shuttles.csproj" />
     <Project Path="src/Gametest.Logic/Gametest.Logic.csproj" />
+    <Project Path="src/Gametest.Generators/Gametest.Generators.csproj" />
   </Folder>
   <Folder Name="/client/">
     <Project Path="client/Gametest.Client.csproj" />
@@ -23,5 +24,6 @@
   <Folder Name="/tests/">
     <Project Path="tests/Gametest.Rules.Tests/Gametest.Rules.Tests.csproj" />
     <Project Path="tests/Gametest.Logic.Tests/Gametest.Logic.Tests.csproj" />
+    <Project Path="tests/Gametest.Generators.Tests/Gametest.Generators.Tests.csproj" />
   </Folder>
 </Solution>
