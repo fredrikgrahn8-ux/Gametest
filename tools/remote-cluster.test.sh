@@ -1,0 +1,280 @@
+#!/usr/bin/env bash
+# Tests tools/remote-cluster.sh against a stub cluster.sh and a stub docker. Never runs the real ones.
+# tools/remote-cluster.test.sh
+set -uo pipefail
+trap "" PIPE
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+script="$here/remote-cluster.sh"
+work="$(mktemp -d)"
+cleanup() {
+    pkill -f "$work/" 2>/dev/null || true
+    rm -rf "$work"
+}
+trap cleanup EXIT
+
+dir="$work/home/.cache/gametest/cluster/abc1234deadbeef"
+mkdir -p "$work/bin" "$dir" "$work/run"
+touch "$dir/compose.yml" "$dir/compose.full.yml"
+
+# Stub docker: records its arguments and directory; "compose logs" says the gateway listens unless told not to.
+cat >"$work/bin/docker" <<STUB
+#!/usr/bin/env bash
+echo "\$PWD docker \$*" >>"$work/docker.log"
+if [[ "\$1 \$2" == "ps --format" ]]; then
+    [[ -e "$work/ps-output" ]] && cat "$work/ps-output"
+    exit 0
+fi
+if [[ "\$*" == *" logs "* ]]; then
+    [[ -e "$work/never-ready" || "\$*" != *" --since "* ]] || echo "gateway-1  | listening on udp 0.0.0.0:7777"
+fi
+exit 0
+STUB
+# Stub cluster.sh: prints cluster.sh's lines, then sleeps; SIGINT stops it, as Compose's up does.
+cat >"$work/cluster-stub.sh" <<STUB
+#!/usr/bin/env bash
+trap 'echo "the cluster has stopped"; echo "interrupted \$*" >>"$work/interrupted.log"; exit 0' INT
+echo "\$FORM \$*" >>"$work/started.log"
+echo "cluster of pull request #\$1, commit abc1234, on 10.0.0.1:7777"
+echo "shadows travel through nats"
+if [[ -e "$work/flood" ]]; then sleep 1; yes flood-line | head -n 20000; fi
+while true; do sleep 0.2; done
+STUB
+chmod +x "$work/bin/docker" "$work/cluster-stub.sh"
+
+export PATH="$work/bin:$PATH" HOME="$work/home" CLUSTER_SH="$work/cluster-stub.sh" XDG_RUNTIME_DIR="$work/run"
+unset SSH_ORIGINAL_COMMAND
+export CLUSTER_READY_SECONDS=4 CLUSTER_STOP_SECONDS=5 CLUSTER_HEARTBEAT_SECONDS=60
+
+total=0
+passed=0
+check() { # name, status of the condition (0 = ok)
+    total=$((total + 1))
+    if [[ "$2" -eq 0 ]]; then
+        passed=$((passed + 1))
+        echo "ok   $1"
+    else
+        echo "FAIL $1"
+    fi
+}
+# A background job of a script without job control starts with SIGINT ignored; sshd does not do that.
+left_running() { pgrep -f "$work/cluster-stub.sh" >/dev/null; }
+
+# Refused lines: one line "refused", exit 1, nothing runs.
+refused=(
+    'cluster 28; rm -rf ~'
+    'cluster $(id)'
+    'cluster 28 small ../x'
+    'cluster 28 full a b'
+    'ls'
+    'cluster 1234567'
+    'cluster 28 medium'
+    $'cluster 28\nrm -rf ~'
+    'cluster 28 small -x'
+    'cluster 28 '
+    ' cluster 28'
+    'cluster 28 '$'\t'
+    'cluster 28 three-corner'
+    ''
+)
+for line in "${refused[@]}"; do
+    out="$("$script" "$line" </dev/null 2>&1)"
+    rc=$?
+    [[ "$out" == "refused" && $rc -eq 1 && ! -e "$work/started.log" ]]
+    check "refused: ${line//$'\n'/\\n}" $?
+done
+out="$(SSH_ORIGINAL_COMMAND='cluster $(id)' "$script" </dev/null 2>&1)"
+[[ "$out" == "refused" ]]
+check "refused through SSH_ORIGINAL_COMMAND" $?
+
+# A good line: ready, then closed input: stopped, down recorded for that directory only.
+fifo="$work/in1"
+mkfifo "$fifo"
+set -m
+"$script" "cluster 28 full three-corner" <"$fifo" >"$work/out1" 2>&1 &
+set +m
+pid1=$!
+exec 7>"$fifo"
+for _ in $(seq 40); do grep -qx ready "$work/out1" 2>/dev/null && break; sleep 0.2; done
+grep -qx ready "$work/out1"
+check "good line prints ready" $?
+grep -q "commit abc1234" "$work/out1"
+check "the cluster's lines are passed on" $?
+[[ "$(cat "$work/started.log")" == "full 28 three-corner" ]]
+check "cluster.sh started with FORM, pull request and preset" $?
+
+# A second start while the first holds the lock.
+out="$("$script" "cluster 29" </dev/null 2>&1)"
+rc=$?
+[[ $rc -eq 1 && "$out" == *busy* && $(wc -l <"$work/started.log") -eq 1 ]]
+check "second start refused as busy" $?
+left_running
+check "the first cluster keeps running after the refusal" $?
+
+exec 7>&-
+wait "$pid1"
+rc=$?
+[[ $rc -eq 0 ]] && grep -qx stopped "$work/out1"
+check "closed input prints stopped" $?
+grep -q "abc1234deadbeef docker compose -f compose.full.yml down" "$work/docker.log"
+check "docker compose down in the cluster's directory with the form's file" $?
+[[ -e "$work/interrupted.log" ]]
+check "SIGINT reached cluster.sh" $?
+! left_running
+check "nothing left running after stopped" $?
+! grep -v -e " logs " -e " down" -e "ps --format" "$work/docker.log" | grep -q .
+check "docker was only used for logs and down" $?
+
+# Never ready (input kept open): not ready, exit 1, nothing left.
+touch "$work/never-ready"
+fifo3="$work/in3"
+mkfifo "$fifo3"
+exec 6<>"$fifo3"
+out="$("$script" "cluster 30" <"$fifo3" 2>&1)"
+rc=$?
+exec 6>&-
+[[ $rc -eq 1 && "$out" == *"not ready"* && "$out" != *$'\nready'* ]]
+check "never ready: not ready and exit 1" $?
+! left_running
+check "never ready: nothing left running" $?
+
+# Input closed before ready: nothing left.
+out="$("$script" "cluster 31" </dev/null 2>&1)"
+rc=$?
+[[ $rc -eq 1 && "$out" != *$'\nready'* ]] && ! left_running
+check "input closed before ready: nothing left" $?
+rm -f "$work/never-ready"
+
+# The lock is free again after a stop.
+fifo2="$work/in2"
+mkfifo "$fifo2"
+set -m
+"$script" "cluster 32" <"$fifo2" >"$work/out2" 2>&1 &
+set +m
+pid2=$!
+exec 8>"$fifo2"
+for _ in $(seq 40); do grep -qx ready "$work/out2" 2>/dev/null && break; sleep 0.2; done
+grep -qx ready "$work/out2"
+check "a new cluster starts after the old one stopped" $?
+exec 8>&-
+wait "$pid2"
+
+# Heartbeat: "alive" lines keep it up, other lines do not count, then silence stops it.
+export CLUSTER_HEARTBEAT_SECONDS=3
+fifo4="$work/in4"
+mkfifo "$fifo4"
+set -m
+"$script" "cluster 33" <"$fifo4" >"$work/out4" 2>&1 &
+pid4=$!
+set +m
+exec 5>"$fifo4"
+for _ in $(seq 40); do grep -qx ready "$work/out4" 2>/dev/null && break; sleep 0.2; done
+for _ in 1 2 3 4 5; do echo alive >&5; sleep 1; done
+left_running
+check "heartbeat: alive lines keep the cluster up past the timeout" $?
+for _ in 1 2 3 4 5 6; do echo "noise" >&5 2>/dev/null; sleep 1; done
+for _ in $(seq 20); do kill -0 "$pid4" 2>/dev/null || break; sleep 0.5; done
+! kill -0 "$pid4" 2>/dev/null && grep -qx stopped "$work/out4" && ! left_running
+check "heartbeat: no alive line for the timeout stops the cluster (input still open)" $?
+exec 5>&-
+wait "$pid4" 2>/dev/null
+
+# A Windows client ends its lines with CR LF: "alive\r" still counts as a heartbeat.
+fifo8="$work/in8"
+mkfifo "$fifo8"
+set -m
+"$script" "cluster 37" <"$fifo8" >"$work/out8" 2>&1 &
+pid8=$!
+set +m
+exec 7>"$fifo8"
+for _ in $(seq 40); do grep -qx ready "$work/out8" 2>/dev/null && break; sleep 0.2; done
+for _ in 1 2 3 4 5; do printf 'alive\r\n' >&7; sleep 1; done
+left_running
+check "heartbeat: alive with a CR keeps the cluster up past the timeout" $?
+exec 7>&-
+wait "$pid8" 2>/dev/null
+grep -qx stopped "$work/out8"
+check "heartbeat with CR: the cluster is stopped at the end" $?
+
+# The 8 hour limit (shortened).
+export CLUSTER_HEARTBEAT_SECONDS=60
+fifo5="$work/in5"
+mkfifo "$fifo5"
+set -m
+CLUSTER_LIMIT_SECONDS=3 "$script" "cluster 34" <"$fifo5" >"$work/out5" 2>&1 &
+pid5=$!
+set +m
+exec 4>"$fifo5"
+for _ in $(seq 40); do kill -0 "$pid5" 2>/dev/null || break; sleep 0.5; done
+! kill -0 "$pid5" 2>/dev/null && grep -qx stopped "$work/out5" && ! left_running
+check "the limit stops the cluster" $?
+exec 4>&-
+
+# The client's output is closed (a reader that is already gone) while the input stays open: stopped, nothing left.
+fifo6="$work/in6"
+mkfifo "$fifo6"
+set -m
+( "$script" "cluster 35" <"$fifo6" 2>&1; echo "exit $?" >"$work/exit6" ) | { :; } &
+set +m
+exec 3>"$fifo6"
+for _ in $(seq 40); do [[ -e "$work/exit6" ]] && break; sleep 0.5; done
+[[ -e "$work/exit6" ]] && ! left_running
+check "closed output: the cluster is stopped and nothing is left" $?
+exec 3>&-
+
+# Two cached builds with the same short sha: refused, and no down is guessed.
+mkdir -p "$work/home/.cache/gametest/cluster/abc1234cafe"
+touch "$work/home/.cache/gametest/cluster/abc1234cafe/compose.yml"
+: >"$work/docker.log"
+fifo7="$work/in7"
+mkfifo "$fifo7"
+exec 6<>"$fifo7"
+out="$("$script" "cluster 36" <"$fifo7" 2>&1)"
+rc=$?
+exec 6>&-
+[[ $rc -eq 1 && "$out" == *"more than one"* ]] && ! grep -q " down" "$work/docker.log" && ! left_running
+check "ambiguous directory: refused, no down, nothing left" $?
+rm -rf "$work/home/.cache/gametest/cluster/abc1234cafe"
+
+# A cluster started by hand (a running Compose project under the cluster cache): refused, nothing started.
+echo "$HOME/.cache/gametest/cluster/abc1234deadbeef" >"$work/ps-output"
+rm -f "$work/started.log"
+out="$("$script" "cluster 37" </dev/null 2>&1)"
+rc=$?
+[[ $rc -eq 1 && "$out" == busy:* && ! -e "$work/started.log" ]] && ! left_running
+check "a cluster started by hand: busy, nothing started" $?
+echo "/home/other/project" >"$work/ps-output"
+fifo9="$work/in9"
+mkfifo "$fifo9"
+set -m
+"$script" "cluster 38" <"$fifo9" >"$work/out9" 2>&1 &
+pid9=$!
+set +m
+exec 3>"$fifo9"
+for _ in $(seq 40); do grep -qx ready "$work/out9" 2>/dev/null && break; sleep 0.2; done
+grep -qx ready "$work/out9"
+check "other Compose projects do not make it busy" $?
+exec 3>&-
+wait "$pid9"
+rm -f "$work/ps-output"
+
+# After ready the cluster's output goes to the log only: a client that reads nothing and sends no alive cannot block it.
+touch "$work/flood"
+export CLUSTER_HEARTBEAT_SECONDS=3
+fifo10="$work/in10"
+mkfifo "$fifo10"
+rm -f "$work/exit10"
+set -m
+( "$script" "cluster 39" <"$fifo10" 2>&1; echo "exit $?" >"$work/exit10" ) | { read -r _; sleep 40; } &
+set +m
+exec 3>"$fifo10"
+for _ in $(seq 30); do [[ -e "$work/exit10" ]] && break; sleep 0.5; done
+[[ -e "$work/exit10" ]] && ! left_running
+check "a client that reads nothing and sends no alive: stopped within the heartbeat time" $?
+exec 3>&-
+pkill -f "sleep 40" 2>/dev/null
+rm -f "$work/flood"
+export CLUSTER_HEARTBEAT_SECONDS=60
+
+echo "ok $passed of $total"
+[[ $passed -eq $total ]]
