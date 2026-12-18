@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Gametest.Logic;
 using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules;
@@ -16,6 +17,12 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
 
     /// <summary>The cell manager's figures; the defaults when the preset has no "cellManager" block.</summary>
     public CellManagerSettings CellManager { get; init; } = new();
+
+    /// <summary>
+    /// The helmet of each place, in the order of <see cref="Places"/>; a place past the end of the list wears a simple
+    /// helmet (see <see cref="HelmetFor"/>).
+    /// </summary>
+    public IReadOnlyList<HelmetKind> Helmets { get; init; } = [];
 
     private static readonly JsonSerializerOptions Options = new() { PropertyNameCaseInsensitive = true };
 
@@ -48,6 +55,7 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
             file.Name ?? string.Empty,
             places.ConvertAll(p => new State(p.XCm, p.ZCm, Heading.Normalise(p.HeadingCentiDegrees))))
         {
+            Helmets = places.Select((p, i) => ParseHelmet(p.Helmet, i + 1)).ToList(),
             Partition = file.Border is { } b
                 ? Partition.SplitAtX(b.XCm, b.West, b.East)
                 : file.Corner is { } c3 ? Partition.CornerAt(c3.XCm, c3.ZCm, c3.West, c3.SouthEast, c3.NorthEast) : Partition.SingleServer(),
@@ -77,6 +85,24 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
         return new State(x, z, last.HeadingCentiDegrees);
     }
 
+    /// <summary>
+    /// The helmet of the player at place <paramref name="joinIndex"/>, counted from 0: the place's own, and simple for a
+    /// player past the last place, as for a place without one.
+    /// </summary>
+    public HelmetKind HelmetFor(int joinIndex)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(joinIndex);
+        return joinIndex < Helmets.Count ? Helmets[joinIndex] : HelmetKind.Simple;
+    }
+
+    // A place's "helmet": "simple" or "sensor", in lower case; a missing one is simple, any other value is refused.
+    private static HelmetKind ParseHelmet(string? helmet, int placeNumber) => helmet switch
+    {
+        null or "simple" => HelmetKind.Simple,
+        "sensor" => HelmetKind.Sensor,
+        _ => throw new InvalidDataException($"Place {placeNumber} of the preset has the helmet \"{helmet}\"; it can be simple or sensor."),
+    };
+
     private sealed record PresetFile(string? Name, List<PlaceFile>? Places, BorderFile? Border, CornerFile? Corner, bool ShowBorder, CellManagerFile? CellManager);
 
     private sealed record CellManagerFile(int? SplitAbove, int? MergeAtMost, int? ServerCeiling, int? ServerFloor, double? PaceSeconds)
@@ -101,7 +127,7 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
 
     private sealed record CornerFile(int XCm, int ZCm, int West, int SouthEast, int NorthEast);
 
-    private sealed record PlaceFile(int XCm, int ZCm, int HeadingCentiDegrees);
+    private sealed record PlaceFile(int XCm, int ZCm, int HeadingCentiDegrees, string? Helmet);
 }
 
 public static class Heading

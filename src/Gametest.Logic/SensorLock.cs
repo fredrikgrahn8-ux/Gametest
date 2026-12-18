@@ -46,12 +46,19 @@ public static class SensorLock
     /// One turn of the lock: moves the quality toward the ceiling by the rate and never past it. A quality outside
     /// 0 to 1000 or a negative distance is refused.
     /// </summary>
-    public static int Step(int quality, Movement target, int distanceCm)
+    public static int Step(int quality, Movement target, int distanceCm) =>
+        Step(quality, target, distanceCm, HelmetKind.Simple);
+
+    /// <summary>
+    /// One turn of the lock on a target wearing this helmet: as the three-argument step, with the helmet's rate. A
+    /// quality outside 0 to 1000 or a negative distance is refused.
+    /// </summary>
+    public static int Step(int quality, Movement target, int distanceCm, HelmetKind helmet)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(quality);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(quality, Full);
         var ceiling = Ceiling(target, distanceCm);
-        var rate = RatePerTurn(target);
+        var rate = Helmet.RatePerTurn(helmet, target);
         return quality < ceiling
             ? Math.Min(quality + rate, ceiling)
             : Math.Max(quality - rate, ceiling);

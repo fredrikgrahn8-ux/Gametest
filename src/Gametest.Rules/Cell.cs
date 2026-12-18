@@ -50,14 +50,23 @@ public sealed class Cell
     // Each marking member's lock, by the marker's id: the target's id and the quality in tenths of a percent.
     private readonly SortedDictionary<int, (int Target, int Quality)> locks = [];
 
+    // Markers whose lock a hit cut since the last tick: it is shown as cut, so it is not stepped in that tick.
+    private readonly HashSet<int> locksCutByHit = [];
+
+    // The shots taken here from a shooter's copy on another cell, by the shooter's id and the shot's server turn, so a
+    // copy that comes twice is taken once. Each is kept until a copy that old is no longer taken (ShadowLifetimeTurns).
+    private readonly HashSet<(int Shooter, uint ShotTurn)> takenShots = [];
+
     // Players expected to be taken up from their next state, after their cells came here from a fallen server.
     private readonly HashSet<int> expected = [];
 
     // Released players, still shown at their last state until a neighbour's shadows name them, so no one sees a gap.
     // Turn is the tick it was released at, which its lifetime counts from; LastTurn is the client's last turn;
     // HandedOver is the state the player was handed over with; Place is the player's preset place number, 0 unknown;
-    // Movement is how it moved when it was released, which a lock on it, and its first shadow here, go on with.
-    private readonly SortedDictionary<int, (State State, uint Turn, uint? LastTurn, State HandedOver, byte Place, Movement Movement)> bridges = [];
+    // Movement is how it moved when it was released, which a lock on it, and its first shadow here, go on with;
+    // Helmet is its helmet, which a lock on it climbs by; Condition its suit and body; ShotTurn the server turn of its
+    // last shot, 0 for none, which a lock on it counts as running for a while.
+    private readonly SortedDictionary<int, (State State, uint Turn, uint? LastTurn, State HandedOver, byte Place, Movement Movement, HelmetKind Helmet, Condition Condition, uint ShotTurn)> bridges = [];
 
     /// <summary>The turn of the last tick.</summary>
     public uint Turn { get; private set; }
@@ -65,17 +74,29 @@ public sealed class Cell
     /// <summary>Each own player and its latest state, by id.</summary>
     public IReadOnlyList<(int PlayerId, State State)> Members => [.. members.Select(m => (m.Key, m.Value.State))];
 
-    /// <summary>Each own player as a read copy for a neighbour: its latest state and its place number.</summary>
-    public IReadOnlyList<Other> Copies => [.. members.Select(m => new Other(m.Key, m.Value.State, Place: m.Value.Place))];
+    /// <summary>
+    /// Each own player as a read copy for a neighbour: its latest state, its place number, its helmet, the lock it
+    /// holds, if any, as it stands after the last tick: the target's id and the quality in tenths, its condition, the
+    /// server turn of its last shot, and a shot it fired since the last tick at a player on another cell, if any.
+    /// </summary>
+    public IReadOnlyList<Other> Copies => [.. members.Select(m => Copy(m.Key, m.Value))];
+
+    /// <summary>
+    /// The <see cref="Copies"/> for the neighbour <paramref name="server"/>: a shot since the last tick stays on a copy
+    /// only when its target's shadow came from that server, so no other server can take it. A target that has moved
+    /// on meanwhile is not hit at all, and never twice.
+    /// </summary>
+    public IReadOnlyList<Other> CopiesFor(int server) =>
+        [.. members.Select(m => m.Value.Outgoing?.Server == server ? Copy(m.Key, m.Value) : Copy(m.Key, m.Value) with { ShotTarget = 0, ShotDamage = 0 })];
 
     /// <summary>
     /// Adds a new player at the place the world module gave it, with the place's number in the preset, counted from 1
-    /// (0 when it is not known).
+    /// (0 when it is not known), and its helmet, which the welcome tells it.
     /// </summary>
-    public Welcome Join(int playerId, State place, string serverCommit, byte placeNumber = 0)
+    public Welcome Join(int playerId, State place, string serverCommit, byte placeNumber = 0, HelmetKind helmet = HelmetKind.Simple)
     {
-        Add(playerId, new Member(place, null, placeNumber));
-        return new Welcome(playerId, Turn, place, serverCommit);
+        Add(playerId, new Member(place, null, placeNumber, helmet, Condition.Fresh, 0));
+        return new Welcome(playerId, Turn, place, serverCommit, (byte)helmet);
     }
 
     /// <summary>
@@ -92,8 +113,9 @@ public sealed class Cell
 
     /// <summary>
     /// Takes a player's state; older turns are ignored. An unknown player that is expected is taken up: it becomes
-    /// a member with this state and turn, and no one is welcomed; it keeps the place number its bridge had, if any.
-    /// Other unknown players are ignored.
+    /// a member with this state and turn, and no one is welcomed; it keeps the place number, the helmet, the condition
+    /// and the last shot its bridge had, if any (else 0, simple, fresh and none).
+    /// Other unknown players, and a downed member's states, are ignored: a downed player stays where it fell.
     /// </summary>
     public UpdateResult Update(int playerId, PlayerState message)
     {
@@ -105,12 +127,14 @@ public sealed class Cell
                 return UpdateResult.Ignored;
             }
 
-            var place = bridges.TryGetValue(playerId, out var bridge) ? bridge.Place : (byte)0;
-            Add(playerId, new Member(message.State, message.Turn, place));
+            var takenUp = bridges.TryGetValue(playerId, out var bridge)
+                ? new Member(message.State, message.Turn, bridge.Place, bridge.Helmet, bridge.Condition, bridge.ShotTurn)
+                : new Member(message.State, message.Turn, 0, HelmetKind.Simple, Condition.Fresh, 0);
+            Add(playerId, takenUp);
             return UpdateResult.TakenUp;
         }
 
-        if (member.LastTurn is { } last && message.Turn < last)
+        if ((member.LastTurn is { } last && message.Turn < last) || member.Condition.Body == BodyState.Downed)
         {
             return UpdateResult.Ignored;
         }
@@ -172,7 +196,8 @@ public sealed class Cell
     /// Removes a player that another cell server takes over, without telling anyone it left, and returns its
     /// whole state; null for an unknown player. The others keep seeing it at its last state (a bridge) until a
     /// neighbour's shadows list it, or for <see cref="BridgeLifetimeTurns"/> turns. Its lock, if it had one, is
-    /// dropped: a lock does not go with a hand-over.
+    /// dropped: a lock does not go with a hand-over. So is a shot it fired since the last tick at a player on another
+    /// cell: that hit is lost, never doubled. Its condition and its last shot go with it.
     /// </summary>
     public HandOver? Release(int playerId)
     {
@@ -183,8 +208,16 @@ public sealed class Cell
 
         locks.Remove(playerId);
 
-        bridges[playerId] = (member.State, Turn, member.LastTurn, member.State, member.Place, HowMoves(member));
-        return new HandOver(playerId, member.State, member.LastTurn, Place: member.Place);
+        bridges[playerId] = (member.State, Turn, member.LastTurn, member.State, member.Place, HowMoves(member), member.Helmet, member.Condition, member.ShotTurn);
+        return new HandOver(
+            playerId,
+            member.State,
+            member.LastTurn,
+            Place: member.Place,
+            Helmet: (byte)member.Helmet,
+            Suit: (byte)member.Condition.Suit,
+            Body: (byte)member.Condition.Body,
+            ShotTurn: member.ShotTurn);
     }
 
     /// <summary>
@@ -231,11 +264,22 @@ public sealed class Cell
         return handOver with { State = bridge.State, LastTurn = bridge.LastTurn };
     }
 
-    /// <summary>Takes over a player from another cell server, with the state, last turn and place number it had there.</summary>
+    /// <summary>
+    /// Takes over a player from another cell server, with the state, last turn, place number, helmet, condition and
+    /// last shot it had there.
+    /// </summary>
     public void Adopt(HandOver handOver)
     {
         ArgumentNullException.ThrowIfNull(handOver);
-        Add(handOver.PlayerId, new Member(handOver.State, handOver.LastTurn, handOver.Place));
+        Add(
+            handOver.PlayerId,
+            new Member(
+                handOver.State,
+                handOver.LastTurn,
+                handOver.Place,
+                (HelmetKind)handOver.Helmet,
+                new Condition(handOver.Suit, (BodyState)handOver.Body),
+                handOver.ShotTurn));
     }
 
     /// <summary>
@@ -244,13 +288,27 @@ public sealed class Cell
     /// the player was handed over with: the new owner has not yet had a newer state, and the bridge has. Each
     /// shadow's state is also taken for its movement (<see cref="ShadowSpeedSpanTurns"/>); a second copy of a player
     /// in the same turn is not.
+    /// <para>
+    /// A shadow that carries a shot at one of this cell's own players hits it (see <see cref="Fire"/>), once: the same
+    /// shot again, or a shot from <see cref="ShadowLifetimeTurns"/> or more turns before the last tick, is not taken.
+    /// Returns the shots taken.
+    /// </para>
     /// </summary>
-    public void SetShadows(int fromServer, Other[] players, uint turn)
+    public IReadOnlyList<Shot> SetShadows(int fromServer, Other[] players, uint turn)
     {
         ArgumentNullException.ThrowIfNull(players);
         shadows[fromServer] = ([.. players], turn);
+        var taken = new List<Shot>();
         foreach (var player in players)
         {
+            if (player is { ShotTarget: > 0, ShotDamage: > 0, ShotTurn: > 0 }
+                && members.TryGetValue(player.ShotTarget, out var hit)
+                && (long)Turn < (long)player.ShotTurn + ShadowLifetimeTurns
+                && takenShots.Add((player.PlayerId, player.ShotTurn)))
+            {
+                taken.Add(new Shot(player.PlayerId, player.ShotTarget, player.ShotDamage, Hit(player.ShotTarget, hit, player.PlayerId, player.ShotDamage)));
+            }
+
             if (!tracks.TryGetValue(player.PlayerId, out var track))
             {
                 // A player handed over from here goes on as it moved, not still, while its first second of shadows comes.
@@ -268,6 +326,8 @@ public sealed class Cell
 
             bridges.Remove(player.PlayerId);
         }
+
+        return taken;
     }
 
     /// <summary>
@@ -284,18 +344,29 @@ public sealed class Cell
 
         foreach (var player in dropped.Players.Where(p => !members.ContainsKey(p.PlayerId) && !bridges.ContainsKey(p.PlayerId)))
         {
-            bridges[player.PlayerId] = (player.State, Turn, null, player.State, player.Place, tracks[player.PlayerId].Movement);
+            bridges[player.PlayerId] = (
+                player.State,
+                Turn,
+                null,
+                player.State,
+                player.Place,
+                tracks[player.PlayerId].Movement,
+                (HelmetKind)player.Helmet,
+                new Condition(player.Suit, (BodyState)player.Body),
+                player.ShotTurn);
         }
     }
 
     /// <summary>
     /// Sets the turn the host gives, drops shadows more than <see cref="ShadowLifetimeTurns"/> turns old and bridges
-    /// more than <see cref="BridgeLifetimeTurns"/> turns old, steps each lock once (<see cref="SensorLock.Step"/>), and
-    /// returns, for each own player, the other own players, the bridges and the live shadows. Each id is listed once:
-    /// an own player before a bridge, a bridge before a shadow. Each other carries its place number, how it takes in
-    /// the receiver: by the receiver's movement (<see cref="MovementOf"/>) and the distance between them
-    /// (<see cref="Signature.Perceive"/>), and, when the receiver has marked it, that it is marked and the receiver's
-    /// lock in whole percent.
+    /// more than <see cref="BridgeLifetimeTurns"/> turns old, steps each lock once at the target's helmet's rate
+    /// (<see cref="SensorLock.Step(int, Movement, int, HelmetKind)"/>), and returns, for each own player, the other own
+    /// players, the bridges and the live shadows. Each id is listed once: an own player before a bridge, a bridge
+    /// before a shadow. Each other carries its place number, how it takes in the receiver: by the receiver's movement
+    /// (<see cref="MovementOf"/>) and the distance between them (<see cref="Signature.Perceive"/>), when the receiver
+    /// has marked it, that it is marked and the receiver's lock in whole percent, and, when it holds a lock on the
+    /// receiver that has reached the receiver's helmet's threshold (<see cref="Helmet.Warns"/>), that lock in whole
+    /// percent as the warning. A shadow's lock is as its own cell last sent it.
     /// A lock whose target is gone or beyond <see cref="SensorLock.MarkRangeCm"/> is dropped for good.
     /// </summary>
     public IReadOnlyList<(int PlayerId, WorldState Message)> Tick(uint turn)
@@ -317,19 +388,116 @@ public sealed class Cell
             tracks.Remove(id);
         }
 
+        takenShots.RemoveWhere(s => (long)s.ShotTurn + ShadowLifetimeTurns <= turn);
+
+        StepLocks(Seen());
+
+        // Seen again after the step, so an own locker's lock on a receiver is the one just stepped.
         var seen = Seen();
-        StepLocks(seen);
-        return [.. members.Select(m => (m.Key, new WorldState(turn, [.. Perceived(m.Key, m.Value, seen)])))];
+        IReadOnlyList<(int PlayerId, WorldState Message)> states =
+            [.. members.Select(m => (m.Key, new WorldState(turn, [.. Perceived(m.Key, m.Value, seen)], YouOf(m.Value))))];
+        locksCutByHit.Clear();
+        foreach (var member in members.Values)
+        {
+            member.HitDamage = 0;
+            member.Outgoing = null;
+        }
+
+        return states;
     }
+
+    /// <summary>
+    /// Fires an aimed shot from a member at the target it has marked, as the shot of the coming turn (the last tick's
+    /// turn and one). It is fired only by <see cref="AimedShot.CanFire"/>: a mark, the target within
+    /// <see cref="AimedShot.RangeCm"/>, <see cref="AimedShot.CooldownTurns"/> turns since the last shot's turn, and a
+    /// shooter that is not downed; and only at a target that is a member or a shadow, not one on its way between two
+    /// cells (a bridge). A shot that is not fired changes nothing and returns null.
+    /// <para>
+    /// The damage is <see cref="AimedShot.Damage"/> of the shooter's lock. A target that is a member is hit at once:
+    /// its condition takes the damage (<see cref="Condition.Hit"/>), it sees the damage in its next world state, its own
+    /// lock on the shooter falls by <see cref="AimedShot.LockLossOnHit"/>, and when it is downed its lock is gone. A
+    /// target that is a shadow is hit by its own cell: the shot goes on the shooter's next copy, to the server the
+    /// shadow came from (<see cref="CopiesFor"/>), and the returned shot has no condition. A hit of 0 changes nothing.
+    /// For <see cref="AimedShot.ShowsForTurns"/> turns from the shot's turn the shooter counts as running, to the others'
+    /// perception and to locks on it.
+    /// </para>
+    /// </summary>
+    public Shot? Fire(int shooterId)
+    {
+        if (!members.TryGetValue(shooterId, out var shooter) || !locks.TryGetValue(shooterId, out var held))
+        {
+            return null;
+        }
+
+        var shotTurn = Turn + 1;
+        var target = Seen().FirstOrDefault(o => o.PlayerId == held.Target);
+        var inTransit = !members.ContainsKey(held.Target) && bridges.ContainsKey(held.Target);
+        if (target is null
+            || inTransit
+            || !AimedShot.CanFire(true, DistanceCm(shooter.State, target.State), TurnsSince(shooter.ShotTurn, shotTurn), shooter.Condition.Body))
+        {
+            return null;
+        }
+
+        shooter.ShotTurn = shotTurn;
+        var damage = AimedShot.Damage(held.Quality);
+        if (members.TryGetValue(held.Target, out var hit))
+        {
+            return new Shot(shooterId, held.Target, damage, Hit(held.Target, hit, shooterId, damage));
+        }
+
+        if (damage > 0)
+        {
+            var server = shadows.First(s => s.Value.Players.Any(p => p.PlayerId == held.Target)).Key;
+            shooter.Outgoing = (held.Target, damage, server);
+        }
+
+        return new Shot(shooterId, held.Target, damage, null);
+    }
+
+    // A hit of this damage on a member from a shooter: its condition, the flash, its lock on the shooter, and its lock
+    // gone when it is downed. A hit of 0, or on a downed member, changes nothing. Returns the condition after it.
+    private Condition Hit(int targetId, Member target, int shooterId, int damage)
+    {
+        if (damage == 0 || target.Condition.Body == BodyState.Downed)
+        {
+            return target.Condition;
+        }
+
+        target.Condition = target.Condition.Hit(damage);
+        target.HitDamage += damage;
+        if (locks.TryGetValue(targetId, out var held) && held.Target == shooterId)
+        {
+            locks[targetId] = held with { Quality = AimedShot.LockAfterHit(held.Quality) };
+            locksCutByHit.Add(targetId);
+        }
+
+        if (target.Condition.Body == BodyState.Downed)
+        {
+            locks.Remove(targetId);
+        }
+
+        return target.Condition;
+    }
+
+    // The turns from a shot's turn to a later turn, for AimedShot: int.MaxValue for no shot (0), 0 before the shot's turn.
+    private static int TurnsSince(uint shotTurn, uint turn) =>
+        shotTurn == 0 ? int.MaxValue
+        : turn <= shotTurn ? 0
+        : (int)Math.Min(turn - shotTurn, int.MaxValue);
+
+    private static You YouOf(Member member) =>
+        new((byte)member.Condition.Suit, (byte)member.Condition.Body, (byte)Math.Min(member.HitDamage, byte.MaxValue));
 
     /// <summary>
     /// Marks, for a member, the nearest other within <see cref="SensorLock.MarkRangeCm"/>: an own player, a bridge or
     /// a shadow, the lowest id when two are as near, and starts a lock on it at 0. Returns the target's id; null, and
-    /// nothing changes, for a member that already has a lock, a player that is not a member, or no one within range.
+    /// nothing changes, for a member that already has a lock or is downed, a player that is not a member, or no one
+    /// within range.
     /// </summary>
     public int? Mark(int markerId)
     {
-        if (!members.TryGetValue(markerId, out var marker) || locks.ContainsKey(markerId))
+        if (!members.TryGetValue(markerId, out var marker) || locks.ContainsKey(markerId) || marker.Condition.Body == BodyState.Downed)
         {
             return null;
         }
@@ -354,7 +522,8 @@ public sealed class Cell
 
     /// <summary>
     /// How a member moves, from its speed between its last two states: a member with one state is still, and so is
-    /// one that jumped (<see cref="Signature.MovementFromSpeed"/>).
+    /// one that jumped (<see cref="Signature.MovementFromSpeed"/>) or is downed. This is the measured movement, before
+    /// a shot shows it as running.
     /// </summary>
     public Movement MovementOf(int playerId) =>
         members.TryGetValue(playerId, out var member) ? HowMoves(member) : throw new KeyNotFoundException($"Player {playerId} is not in the cell.");
@@ -390,13 +559,13 @@ public sealed class Cell
     }
 
     private static Movement HowMoves(Member member) =>
-        member.Previous is { } previous && member.LastTurn is { } last
+        member.Condition.Body != BodyState.Downed && member.Previous is { } previous && member.LastTurn is { } last
             ? Signature.MovementFromSpeed(SpeedCmPerSecond(previous.State, member.State, last - previous.Turn))
             : Movement.Still;
 
     private IEnumerable<Other> Perceived(int playerId, Member receiver, Other[] seen)
     {
-        var movement = HowMoves(receiver);
+        var movement = AimedShot.Shown(HowMoves(receiver), TurnsSince(receiver.ShotTurn, Turn));
         var held = locks.TryGetValue(playerId, out var mark) ? mark : ((int Target, int Quality)?)null;
         return seen
             .Where(o => o.PlayerId != playerId)
@@ -405,7 +574,31 @@ public sealed class Cell
                 NoticesYou = (byte)Signature.Perceive(movement, DistanceCm(receiver.State, o.State)),
                 YourLock = o.PlayerId == held?.Target ? (byte)(held.Value.Quality / 10) : (byte)0,
                 Marked = o.PlayerId == held?.Target,
+                WarnPercent = o.LockTarget == playerId && Helmet.Warns(receiver.Helmet, o.LockQuality) ? (byte)(o.LockQuality / 10) : (byte)0,
+                Helmet = 0,
+                LockTarget = 0,
+                LockQuality = 0,
+                ShotTurn = 0,
+                ShotTarget = 0,
+                ShotDamage = 0,
             });
+    }
+
+    private Other Copy(int playerId, Member member)
+    {
+        var (target, quality) = locks.TryGetValue(playerId, out var held) ? held : (0, 0);
+        return new Other(
+            playerId,
+            member.State,
+            Place: member.Place,
+            Helmet: (byte)member.Helmet,
+            LockTarget: target,
+            LockQuality: quality,
+            Suit: (byte)member.Condition.Suit,
+            Body: (byte)member.Condition.Body,
+            ShotTurn: member.ShotTurn,
+            ShotTarget: member.Outgoing?.Target ?? 0,
+            ShotDamage: member.Outgoing?.Damage ?? 0);
     }
 
     // The other own players, the bridges and the shadows, each id once: an own player before a bridge, a bridge
@@ -415,7 +608,14 @@ public sealed class Cell
         Other[] seen =
         [
             .. Copies,
-            .. bridges.Select(b => new Other(b.Key, b.Value.State, Place: b.Value.Place)),
+            .. bridges.Select(b => new Other(
+                b.Key,
+                b.Value.State,
+                Place: b.Value.Place,
+                Helmet: (byte)b.Value.Helmet,
+                Suit: (byte)b.Value.Condition.Suit,
+                Body: (byte)b.Value.Condition.Body,
+                ShotTurn: b.Value.ShotTurn)),
             .. shadows.Values.SelectMany(s => s.Players),
         ];
         return [.. seen.DistinctBy(o => o.PlayerId)];
@@ -441,11 +641,18 @@ public sealed class Cell
                 continue;
             }
 
-            locks[markerId] = (targetId, SensorLock.Step(quality, MovementOfOther(targetId), distance));
+            if (locksCutByHit.Contains(markerId))
+            {
+                continue;
+            }
+
+            var movement = AimedShot.Shown(MovementOfOther(targetId), TurnsSince(target.ShotTurn, Turn));
+            locks[markerId] = (targetId, SensorLock.Step(quality, movement, distance, (HelmetKind)target.Helmet));
         }
     }
 
-    // How another player moves: a member by its client turns, a bridge as it moved when released, a shadow by its track.
+    // How another player moves, as measured: a member by its client turns, a bridge as it moved when released, a shadow
+    // by its track. A lock on it also counts its last shot (AimedShot.Shown).
     private Movement MovementOfOther(int playerId) =>
         members.TryGetValue(playerId, out var member) ? HowMoves(member)
         : bridges.TryGetValue(playerId, out var bridge) ? bridge.Movement
@@ -493,14 +700,29 @@ public sealed class Cell
         }
     }
 
-    private sealed class Member(State state, uint? lastTurn, byte place)
+    private sealed class Member(State state, uint? lastTurn, byte place, HelmetKind helmet, Condition condition, uint shotTurn)
     {
+        /// <summary>The suit and the body.</summary>
+        public Condition Condition { get; set; } = condition;
+
+        /// <summary>The server turn of the last shot fired, 0 for none.</summary>
+        public uint ShotTurn { get; set; } = shotTurn;
+
+        /// <summary>The damage of the hits that landed since the last tick.</summary>
+        public int HitDamage { get; set; }
+
+        /// <summary>A shot fired since the last tick at a shadow: the target, the damage and the server it came from.</summary>
+        public (int Target, int Damage, int Server)? Outgoing { get; set; }
+
         public State State { get; private set; } = state;
 
         public uint? LastTurn { get; private set; } = lastTurn;
 
         /// <summary>The preset place number, counted from 1; 0 when it is not known.</summary>
         public byte Place { get; } = place;
+
+        /// <summary>The helmet the player wears.</summary>
+        public HelmetKind Helmet { get; } = helmet;
 
         /// <summary>The state before <see cref="State"/>, from an earlier client turn; null until there is one.</summary>
         public (State State, uint Turn)? Previous { get; private set; }
@@ -521,6 +743,13 @@ public sealed class Cell
         }
     }
 }
+
+/// <summary>
+/// An aimed shot that was fired (<see cref="Cell.Fire"/>) or taken from a shooter's copy
+/// (<see cref="Cell.SetShadows"/>): the shooter, the target, the damage, and the target's condition after the hit;
+/// null when the target is on another cell, which applies it.
+/// </summary>
+public sealed record Shot(int Shooter, int Target, int Damage, Condition? Condition);
 
 /// <summary>What <see cref="Cell.Update"/> made of a player's state.</summary>
 public enum UpdateResult

@@ -10,10 +10,14 @@ public class CodecTests
     [
         new PlayerState(7, new State(-250, 0, 17999)),
         new Welcome(3, 42, new State(350, 0, -250), "0123456789abcdef"),
+        new Welcome(3, 42, new State(350, 0, -250), "0123456789abcdef", 1),
+        new WorldState(9, [new Other(1, new State(1, 2, 3), WarnPercent: 34, Helmet: 1, LockTarget: 2, LockQuality: 345)]),
         new WorldState(9, [new Other(1, new State(1, 2, 3)), new Other(2, new State(-4, -5, -6))]),
         new PlayerLeft(2),
         new Mark(),
         new ClearMark(),
+        new Fire(),
+        new WorldState(9, [new Other(1, new State(1, 2, 3), Suit: 60, Body: 1)], new You(60, 1, 40)),
     ];
 
     public static TheoryData<int> Messages => [.. Enumerable.Range(0, AllMessages.Length)];
@@ -31,6 +35,7 @@ public class CodecTests
             var actual = Assert.IsType<WorldState>(decoded);
             Assert.Equal(expected.Turn, actual.Turn);
             Assert.Equal(expected.Others, actual.Others);
+            Assert.Equal(expected.You, actual.You);
         }
         else
         {
@@ -46,7 +51,7 @@ public class CodecTests
 
         Assert.Equal(other, decoded.Others.Single());
         var fields = (object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(other))!;
-        Assert.Equal(6, fields.Length);
+        Assert.Equal(15, fields.Length);
         Assert.Equal(2, Convert.ToInt32(fields[2], CultureInfo.InvariantCulture));
         Assert.Equal(4, Convert.ToInt32(fields[3], CultureInfo.InvariantCulture));
         Assert.Equal(0, Convert.ToInt32(fields[4], CultureInfo.InvariantCulture));
@@ -109,6 +114,52 @@ public class CodecTests
 
         var handOver = new HandOver(3, new State(1, 2, 3), 4, 6, 2);
         Assert.Equal(handOver, Codec.DecodeInternal<HandOver>(Codec.EncodeInternal(handOver)));
+    }
+
+    [Fact]
+    public void AWelcomeKeepsTheHelmetUnderKeyFourAndAnOldOneIsSimple()
+    {
+        var fields = (object[])MessagePackSerializer.Deserialize<object>(
+            MessagePackSerializer.Serialize(new Welcome(3, 42, new State(1, 2, 3), "abc", 1)))!;
+        Assert.Equal(1, Convert.ToInt32(fields[4], CultureInfo.InvariantCulture));
+
+        var old = MessagePackSerializer.Serialize(new object[] { 3, 42, new State(1, 2, 3), "abc" });
+        Assert.Equal(0, MessagePackSerializer.Deserialize<Welcome>(old).Helmet);
+    }
+
+    [Fact]
+    public void AnOtherKeepsTheWarningAndTheServersFieldsUnderKeysSixToNine()
+    {
+        var other = new Other(5, new State(1, 2, 3), WarnPercent: 34, Helmet: 1, LockTarget: 8, LockQuality: 345);
+
+        var fields = (object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(other))!;
+        Assert.Equal(
+            [34, 1, 8, 345],
+            fields[6..10].Select(f => Convert.ToInt32(f, CultureInfo.InvariantCulture)).ToArray());
+
+        var old = MessagePackSerializer.Serialize(new object[] { 5, new State(1, 2, 3), 2, 4, 37, true });
+        Assert.Equal(new Other(5, new State(1, 2, 3), 2, 4, 37, true), MessagePackSerializer.Deserialize<Other>(old));
+    }
+
+    [Fact]
+    public void AJoinReplyAndAHandOverKeepTheHelmetAndRefuseAnUnknownOne()
+    {
+        var reply = new JoinReply(2, new State(500, 0, -9000), 2, 1);
+        Assert.Equal(reply, Codec.DecodeInternal<JoinReply>(Codec.EncodeInternal(reply)));
+        var handOver = new HandOver(3, new State(1, 2, 3), 4, 6, 2, 1);
+        Assert.Equal(handOver, Codec.DecodeInternal<HandOver>(Codec.EncodeInternal(handOver)));
+
+        Assert.Null(Codec.TryDecodeInternal<JoinReply>(Codec.EncodeInternal(reply with { Helmet = 2 })));
+        Assert.Null(Codec.TryDecodeInternal<JoinReply>(Codec.EncodeInternal(reply with { Server = 0 })));
+        Assert.Null(Codec.TryDecodeInternal<HandOver>(Codec.EncodeInternal(handOver with { Helmet = 2 })));
+    }
+
+    [Fact]
+    public void ShadowsKeepEachPlayersHelmetAndLock()
+    {
+        var players = new[] { new Other(1, new State(1, 2, 3), Helmet: 1, LockTarget: 2, LockQuality: 1000) };
+
+        Assert.Equal(players, Codec.DecodeInternal<ShadowCopies>(Codec.EncodeInternal(new ShadowCopies(1, players))).Players);
     }
 
     [Fact]
@@ -186,6 +237,15 @@ public class CodecTests
         MessagePackSerializer.Serialize(new object?[] { 1, new object?[] { null } }),
         Codec.EncodeInternal(new ShadowCopies(0, [])),
         Codec.EncodeInternal(new ShadowCopies(1, [new Other(0, new State(1, 2, 3))])),
+        Codec.EncodeInternal(new ShadowCopies(1, [new Other(1, new State(1, 2, 3), Helmet: 2)])),
+        Codec.EncodeInternal(new ShadowCopies(1, [new Other(1, new State(1, 2, 3), LockTarget: -1)])),
+        Codec.EncodeInternal(new ShadowCopies(1, [new Other(1, new State(1, 2, 3), LockQuality: -1)])),
+        Codec.EncodeInternal(new ShadowCopies(1, [new Other(1, new State(1, 2, 3), LockQuality: 1001)])),
+        Codec.EncodeInternal(new ShadowCopies(1, [new Other(1, new State(1, 2, 3), Suit: 101)])),
+        Codec.EncodeInternal(new ShadowCopies(1, [new Other(1, new State(1, 2, 3), Body: 3)])),
+        Codec.EncodeInternal(new ShadowCopies(1, [new Other(1, new State(1, 2, 3), ShotTarget: -1)])),
+        Codec.EncodeInternal(new ShadowCopies(1, [new Other(1, new State(1, 2, 3), ShotDamage: -1)])),
+        Codec.EncodeInternal(new ShadowCopies(1, [new Other(1, new State(1, 2, 3), ShotDamage: 41)])),
     ];
 
     [Theory]
@@ -360,4 +420,58 @@ public class CodecTests
 
     [Fact]
     public void TheTakenKindIsACellSubject() => Assert.Equal("cell.2.taken", Subjects.Cell(2, "taken"));
+
+    [Fact]
+    public void FireHasUnionTagSeven()
+    {
+        var fire = (object[])MessagePackSerializer.Deserialize<object>(Codec.Encode(new Fire()))!;
+
+        Assert.Equal(7, Convert.ToInt32(fire[0], CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
+    public void AWorldStateKeepsYouUnderKeyTwoAndAnOldOneHasNone()
+    {
+        var fields = (object[])MessagePackSerializer.Deserialize<object>(
+            MessagePackSerializer.Serialize(new WorldState(9, [], new You(60, 1, 40))))!;
+        Assert.Equal(
+            [60, 1, 40],
+            ((object[])fields[2]).Select(f => Convert.ToInt32(f, CultureInfo.InvariantCulture)).ToArray());
+
+        var old = MessagePackSerializer.Serialize(new object[] { 9, Array.Empty<Other>() });
+        Assert.Null(MessagePackSerializer.Deserialize<WorldState>(old).You);
+    }
+
+    [Fact]
+    public void AnOtherKeepsTheSuitAndBodyUnderKeysTenAndElevenAndTheShotUnderTwelveToFourteen()
+    {
+        var other = new Other(5, new State(1, 2, 3), Suit: 60, Body: 2, ShotTurn: 77, ShotTarget: 8, ShotDamage: 40);
+
+        var fields = (object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(other))!;
+        Assert.Equal(
+            [60, 2, 77, 8, 40],
+            fields[10..].Select(f => Convert.ToInt32(f, CultureInfo.InvariantCulture)).ToArray());
+        Assert.Equal(other, Codec.DecodeInternal<ShadowCopies>(Codec.EncodeInternal(new ShadowCopies(1, [other]))).Players.Single());
+
+        // From before the suit: a full suit, a healthy body and no shot.
+        var old = MessagePackSerializer.Serialize(new object[] { 5, new State(1, 2, 3), 0, 0, 0, false, 0, 0, 0, 0 });
+        var decoded = MessagePackSerializer.Deserialize<Other>(old);
+        Assert.Equal((100, 0, 0u, 0, 0), (decoded.Suit, decoded.Body, decoded.ShotTurn, decoded.ShotTarget, decoded.ShotDamage));
+    }
+
+    [Fact]
+    public void AHandOverKeepsTheConditionAndTheLastShotAndAnOldOneIsFresh()
+    {
+        var handOver = new HandOver(3, new State(1, 2, 3), 4, 6, 2, 1, Suit: 20, Body: 1, ShotTurn: 77);
+        Assert.Equal(handOver, Codec.DecodeInternal<HandOver>(Codec.EncodeInternal(handOver)));
+        var fields = (object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(handOver))!;
+        Assert.Equal([20, 1, 77], fields[6..].Select(f => Convert.ToInt32(f, CultureInfo.InvariantCulture)).ToArray());
+
+        Assert.Null(Codec.TryDecodeInternal<HandOver>(Codec.EncodeInternal(handOver with { Suit = 101 })));
+        Assert.Null(Codec.TryDecodeInternal<HandOver>(Codec.EncodeInternal(handOver with { Body = 3 })));
+
+        var old = MessagePackSerializer.Serialize(new object?[] { 3, new State(1, 2, 3), null, 0, 0, 0 });
+        var decoded = MessagePackSerializer.Deserialize<HandOver>(old);
+        Assert.Equal((100, 0, 0u), (decoded.Suit, decoded.Body, decoded.ShotTurn));
+    }
 }

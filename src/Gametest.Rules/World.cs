@@ -13,7 +13,7 @@ public sealed class World(Preset preset, Registry registry)
     private readonly Dictionary<int, int> placeIndex = [];
 
     /// <summary>
-    /// The lowest free place, and the server that owns it now. A player already placed gets the same answer again, so
+    /// The lowest free place, the server that owns it now, and the place's helmet. A player already placed gets the same answer again, so
     /// a join asked twice (the first answer lost) is answered.
     /// </summary>
     public JoinReply Join(int playerId)
@@ -41,6 +41,6 @@ public sealed class World(Preset preset, Registry registry)
     {
         var place = preset.PlaceFor(index);
         var number = index < byte.MaxValue ? (byte)(index + 1) : (byte)0;
-        return new JoinReply(registry.Partition.OwnerOf(place.XCm, place.ZCm), place, number);
+        return new JoinReply(registry.Partition.OwnerOf(place.XCm, place.ZCm), place, number, (byte)preset.HelmetFor(index));
     }
 }

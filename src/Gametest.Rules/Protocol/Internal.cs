@@ -1,3 +1,4 @@
+using Gametest.Logic;
 using MessagePack;
 
 namespace Gametest.Rules.Protocol;
@@ -20,16 +21,25 @@ public sealed record JoinRequest(
 }
 
 /// <summary>
-/// World module to gateway: the cell server that owns the player's place, the place, and the place's number in the
-/// preset, counted from 1 (0 when it is not known, such as past place 255).
+/// World module to gateway: the cell server that owns the player's place, the place, the place's number in the
+/// preset, counted from 1 (0 when it is not known, such as past place 255), and the player's helmet (a
+/// <see cref="HelmetKind"/> as a byte).
 /// </summary>
 [MessagePackObject]
 public sealed record JoinReply(
     [property: Key(0)] int Server,
     [property: Key(1)] State Place,
-    [property: Key(2)] byte PlaceNumber = 0) : IInternalMessage
+    [property: Key(2)] byte PlaceNumber = 0,
+    [property: Key(3)] byte Helmet = 0) : IInternalMessage
 {
-    public bool IsValid() => Server > 0;
+    public bool IsValid() => Server > 0 && HelmetByte.IsValid(Helmet);
+}
+
+/// <summary>A <see cref="HelmetKind"/> as it travels: a byte.</summary>
+public static class HelmetByte
+{
+    /// <summary>Whether the byte names a helmet.</summary>
+    public static bool IsValid(byte helmet) => Enum.IsDefined((HelmetKind)helmet);
 }
 
 /// <summary>Cell server to world module, request: which preset is the world running?</summary>
@@ -51,8 +61,10 @@ public sealed record AssignmentReply(
 }
 
 /// <summary>
-/// Old owner to new owner: a player's whole state, including the last turn taken from its client and its preset
-/// place number (0 when it is not known).
+/// Old owner to new owner: a player's whole state, including the last turn taken from its client, its preset
+/// place number (0 when it is not known), its helmet (a <see cref="HelmetKind"/> as a byte), its suit and body
+/// (a <see cref="BodyState"/> as a byte), fresh from before the suit, and the server turn of its last aimed shot,
+/// 0 for none.
 /// </summary>
 [MessagePackObject]
 public sealed record HandOver(
@@ -60,9 +72,20 @@ public sealed record HandOver(
     [property: Key(1)] State State,
     [property: Key(2)] uint? LastTurn,
     [property: Key(3)] long Fence = 0,
-    [property: Key(4)] byte Place = 0) : IInternalMessage
+    [property: Key(4)] byte Place = 0,
+    [property: Key(5)] byte Helmet = 0,
+    [property: Key(6)] byte Suit = 100,
+    [property: Key(7)] byte Body = 0,
+    [property: Key(8)] uint ShotTurn = 0) : IInternalMessage
 {
-    public bool IsValid() => PlayerId > 0;
+    public bool IsValid() => PlayerId > 0 && HelmetByte.IsValid(Helmet) && ConditionBytes.IsValid(Suit, Body);
+}
+
+/// <summary>A <see cref="Condition"/> as it travels: the suit and the body as bytes.</summary>
+public static class ConditionBytes
+{
+    /// <summary>Whether the suit is 0 to 100 and the byte names a body state.</summary>
+    public static bool IsValid(byte suit, byte body) => suit <= Condition.Fresh.Suit && Enum.IsDefined((BodyState)body);
 }
 
 /// <summary>Cell server to gateway: from now on, this player's messages go to this cell server.</summary>
@@ -75,14 +98,22 @@ public sealed record Route(
     public bool IsValid() => PlayerId > 0 && Server > 0;
 }
 
-/// <summary>Cell server to its neighbour: read copies of its players near the border. Not named Shadows, a reserved word in Visual Basic (CA1716).</summary>
+/// <summary>
+/// Cell server to its neighbour: read copies of its players near the border, each with its helmet, the lock it
+/// holds, its condition and its last shot (<see cref="Other"/>). Not named Shadows, a reserved word in Visual Basic (CA1716).
+/// </summary>
 [MessagePackObject]
 public sealed record ShadowCopies(
     [property: Key(0)] int FromServer,
     [property: Key(1)] Other[] Players,
     [property: Key(2)] long Fence = 0) : IInternalMessage
 {
-    public bool IsValid() => FromServer > 0 && Players is not null && Players.All(p => p is { PlayerId: > 0 });
+    public bool IsValid() =>
+        FromServer > 0 && Players is not null
+        && Players.All(p =>
+            p is { PlayerId: > 0, LockTarget: >= 0, LockQuality: >= 0 and <= SensorLock.Full, ShotTarget: >= 0, ShotDamage: >= 0 and <= AimedShot.MaxDamage }
+            && HelmetByte.IsValid(p.Helmet)
+            && ConditionBytes.IsValid(p.Suit, p.Body));
 }
 
 /// <summary>One leaf of the partition and the server that owns it; a map from before the levels decodes as level 0.</summary>

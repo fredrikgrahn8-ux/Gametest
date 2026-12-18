@@ -12,8 +12,10 @@ namespace Gametest.Client;
 /// 150 ms behind through the interpolator. With the smoke flag it runs headless, never moves, and quits. With a
 /// timeline, the player of timelines presses the input actions from the Welcome on, in place of the keys. Shift (the
 /// action <c>run</c>) runs; the line at the top tells how another player takes in this one. Tab (the action
-/// <c>mark</c>) marks the nearest other, or lets go of the mark; the line under it shows the lock, and an orange ring
-/// lies at the marked player's feet.
+/// <c>mark</c>) marks the nearest other, or lets go of the mark; the line under it shows the lock and the marked
+/// player's suit, and an orange ring lies at the marked player's feet. 1 (the action <c>fire</c>) fires an aimed shot
+/// at the marked player. The own suit is at the bottom left, a hit on the own player flashes in red for a second, and
+/// a downed player no longer moves.
 /// </summary>
 public partial class Match : Node3D
 {
@@ -23,6 +25,7 @@ public partial class Match : Node3D
     private const double MouseDegreesPerPixel = 0.2;
     private const int GridHalfMetres = 50;
     private const ulong SmokeWelcomeLimitMs = 15_000;
+    private const ulong HitShownMs = 1_000;
 
     private readonly Dictionary<int, (Player Node, Interpolator Interpolator)> others = [];
 
@@ -46,9 +49,15 @@ public partial class Match : Node3D
     private readonly PerceptionShown perceptionShown = new();
     private ulong perceptionLineAtMs;
     private Label lockLine = null!;
+    private Label warningLine = null!;
     private MeshInstance3D lockRing = null!;
     private readonly MarkHeld markHeld = new();
     private bool markWasDown;
+    private bool fireWasDown;
+    private Label suitLine = null!;
+    private Label hitLine = null!;
+    private ulong hitLineAtMs;
+    private bool downed;
     private int? childPid;
     private string childLog = "";
     private ulong childStartedAtMs;
@@ -160,6 +169,47 @@ public partial class Match : Node3D
         };
         lockLine.AddThemeFontSizeOverride("font_size", 24);
         hud.AddChild(lockLine);
+        warningLine = new Label
+        {
+            Visible = false,
+            AnchorLeft = 0.5f,
+            AnchorRight = 0.5f,
+            OffsetLeft = -300,
+            OffsetRight = 300,
+            OffsetTop = 84,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Modulate = Colors.Orange,
+        };
+        warningLine.AddThemeFontSizeOverride("font_size", 24);
+        hud.AddChild(warningLine);
+        suitLine = new Label
+        {
+            Visible = false,
+            AnchorTop = 1,
+            AnchorBottom = 1,
+            OffsetLeft = 16,
+            OffsetRight = 416,
+            OffsetTop = -48,
+            OffsetBottom = -12,
+        };
+        suitLine.AddThemeFontSizeOverride("font_size", 24);
+        hud.AddChild(suitLine);
+        hitLine = new Label
+        {
+            Visible = false,
+            AnchorLeft = 0.5f,
+            AnchorRight = 0.5f,
+            AnchorTop = 0.5f,
+            AnchorBottom = 0.5f,
+            OffsetLeft = -300,
+            OffsetRight = 300,
+            OffsetTop = -80,
+            OffsetBottom = -40,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Modulate = Colors.Red,
+        };
+        hitLine.AddThemeFontSizeOverride("font_size", 32);
+        hud.AddChild(hitLine);
         lockRing = BuildLockRing();
         AddChild(lockRing);
         childStartedAtMs = Time.GetTicksMsec();
@@ -255,6 +305,12 @@ public partial class Match : Node3D
             ShowPerception("");
         }
 
+        if (hitLine.Visible && now - hitLineAtMs >= HitShownMs)
+        {
+            hitLine.Visible = false;
+            GD.Print("match: no hit line");
+        }
+
         if (welcome is null || own is null)
         {
             return;
@@ -262,7 +318,12 @@ public partial class Match : Node3D
 
         if (!smoke && hasControls)
         {
-            Move((float)delta);
+            // A downed player reads no movement: the server holds its place, and no stale input is left to send.
+            if (!downed)
+            {
+                Move((float)delta);
+            }
+
             // The edge is kept here: a timeline's press comes from a child, processed after this node, so
             // IsActionJustPressed would already be over when this node next looks.
             var markDown = Input.IsActionPressed("mark");
@@ -272,6 +333,14 @@ public partial class Match : Node3D
             }
 
             markWasDown = markDown;
+            var fireDown = Input.IsActionPressed("fire");
+            if (fireDown && !fireWasDown)
+            {
+                connection?.SendReliable(new Fire());
+                GD.Print("match: fire");
+            }
+
+            fireWasDown = fireDown;
         }
 
         ShowLock((long)now);
@@ -387,7 +456,7 @@ public partial class Match : Node3D
     private void ShowLock(long nowMs)
     {
         var target = markHeld.Holds(nowMs) ? markHeld.Target : null;
-        var text = target is null ? "" : PerceptionText.LockLine(target.YourLock, target.Place);
+        var text = target is null ? "" : PerceptionText.LockLine(target.YourLock, target.Place, target.Suit);
         if (target is not null && others.TryGetValue(target.PlayerId, out var entry))
         {
             lockRing.Position = new Vector3(entry.Node.Position.X, 0.05f, entry.Node.Position.Z);
@@ -566,6 +635,11 @@ public partial class Match : Node3D
                 {
                     ShowPerception(PerceptionText.Line(perceptionShown.Take(world, now), change.Show));
                     markHeld.Take(change.Show, now);
+                    ShowWarning(PerceptionText.Warning(welcome!.Helmet, OwnState(), change.Show));
+                    if (world.You is { } you)
+                    {
+                        ShowYou(you);
+                    }
                 }
 
                 break;
@@ -607,6 +681,45 @@ public partial class Match : Node3D
         perceptionLine.Text = text;
         perceptionLine.Visible = text.Length > 0;
         GD.Print(text.Length > 0 ? $"match: {text}" : "match: no perception line");
+    }
+
+    /// <summary>
+    /// The helmet's warning, in orange under the lock line, from the newest world state; an empty text hides it.
+    /// </summary>
+    private void ShowWarning(string text)
+    {
+        if (text == warningLine.Text && warningLine.Visible == (text.Length > 0))
+        {
+            return;
+        }
+
+        warningLine.Text = text;
+        warningLine.Visible = text.Length > 0;
+        GD.Print(text.Length > 0 ? $"match: {text}" : "match: no warning line");
+    }
+
+    /// <summary>
+    /// The own condition from the newest world state: the suit line at the bottom left, the red hit flash for
+    /// <see cref="HitShownMs"/> when a hit landed in that turn, and whether the player is downed.
+    /// </summary>
+    private void ShowYou(You you)
+    {
+        downed = you.Body == (byte)Gametest.Logic.BodyState.Downed;
+        var text = PerceptionText.SuitLine(you.Suit, you.Body);
+        if (text != suitLine.Text || !suitLine.Visible)
+        {
+            suitLine.Text = text;
+            suitLine.Visible = true;
+            GD.Print($"match: {text}");
+        }
+
+        if (PerceptionText.HitLine(you.HitDamage) is { Length: > 0 } hit)
+        {
+            hitLine.Text = hit;
+            hitLine.Visible = true;
+            hitLineAtMs = Time.GetTicksMsec();
+            GD.Print($"match: {hit}");
+        }
     }
 
     private void RemoveOther(int playerId)

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Threading.Channels;
+using Gametest.Logic;
 using Gametest.Rules;
 using Gametest.Rules.Protocol;
 using MessagePack;
@@ -393,7 +394,7 @@ public sealed class CellHost
             case IncomingKind.Joined:
                 if (TryDecodeEnvelope(item.Data) is { Payload: { } payload } joined && Codec.TryDecodeInternal<JoinReply>(payload) is { } reply)
                 {
-                    Join(joined.PlayerId, reply.Place, reply.PlaceNumber, toPlayers);
+                    Join(joined.PlayerId, reply.Place, reply.PlaceNumber, (HelmetKind)reply.Helmet, toPlayers);
                 }
 
                 break;
@@ -410,7 +411,7 @@ public sealed class CellHost
 
                 break;
             case IncomingKind.State:
-                // Everything a client sends comes on this subject: its states, and Mark and ClearMark.
+                // Everything a client sends comes on this subject: its states, and Mark, ClearMark and Fire.
                 if (TryDecodeEnvelope(item.Data) is { } envelope && TryDecodeFromClient(envelope.Payload) is { } fromClient)
                 {
                     // Sent after the hand-over, so the new owner gets it after it has adopted the player. The bridge
@@ -435,6 +436,13 @@ public sealed class CellHost
                         if (cell.ClearMark(envelope.PlayerId))
                         {
                             log.WriteLine($"{envelope.PlayerId} cleared its mark");
+                        }
+                    }
+                    else if (fromClient is Fire)
+                    {
+                        if (cell.Fire(envelope.PlayerId) is { } shot)
+                        {
+                            LogShot(shot, "shot");
                         }
                     }
                     else if (fromClient is PlayerState state)
@@ -468,7 +476,10 @@ public sealed class CellHost
                     && copies.FromServer != server
                     && IsCurrent(IncomingKind.Shadows, copies.FromServer, copies.Fence))
                 {
-                    cell.SetShadows(copies.FromServer, copies.Players, turn);
+                    foreach (var shot in cell.SetShadows(copies.FromServer, copies.Players, turn))
+                    {
+                        LogShot(shot, $"on cell server {copies.FromServer.ToString(CultureInfo.InvariantCulture)} shot");
+                    }
                 }
 
                 break;
@@ -493,12 +504,22 @@ public sealed class CellHost
         }
     }
 
-    private void Join(int playerId, State place, byte placeNumber, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
+    // A shot fired here, or taken from a shooter's copy: the damage, and the target's suit and body when it is ours. A
+    // shot at a shadow goes to the target's cell server only when it does damage; a hit of 0 is sent nowhere.
+    private void LogShot(Shot shot, string what)
+    {
+        var landed = shot.Condition is { } condition
+            ? $"suit {condition.Suit.ToString(CultureInfo.InvariantCulture)}, {condition.Body.ToString().ToLowerInvariant()}"
+            : shot.Damage > 0 ? "sent to the target's cell server" : "a hit of 0, nothing sent";
+        log.WriteLine($"{shot.Shooter} {what} {shot.Target}: damage {shot.Damage.ToString(CultureInfo.InvariantCulture)}, {landed}");
+    }
+
+    private void Join(int playerId, State place, byte placeNumber, HelmetKind helmet, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
     {
         Welcome welcome;
         try
         {
-            welcome = cell.Join(playerId, place, serverCommit, placeNumber);
+            welcome = cell.Join(playerId, place, serverCommit, placeNumber, helmet);
         }
         catch (InvalidOperationException)
         {
@@ -589,12 +610,11 @@ public sealed class CellHost
     /// </summary>
     private void CastShadows(List<(string Subject, byte[] Data, NatsHeaders? Headers)> toServers, List<(int Neighbour, byte[] Data)> directShadows)
     {
-        var copies = cell.Copies;
         foreach (var neighbour in neighbours)
         {
             Other[] near =
             [
-                .. copies
+                .. cell.CopiesFor(neighbour)
                     .Where(m => partition.NeighboursWithin(server, m.State.XCm, m.State.ZCm, Partition.ShadowRangeCm).Contains(neighbour)),
             ];
             var data = Codec.EncodeInternal(new ShadowCopies(server, near, fence));
