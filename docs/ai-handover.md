@@ -712,6 +712,9 @@ Claude Code. The first feature is a pilot.
   by the owner in any case. The danger is the other one: an owner who begins to approve on its word.
 * **The bots** are the AI's code judging the AI's code. The planted faults of the drill and the floors are what
   stands between that and a stage set, and they cover what was planted.
+* **Drill row 23, adapted.** Until the first feature with a ledger, row 23 plants "a player copied by
+  hand-over" in place of "a carried thing copied", and "a transfer that books one side only" is not planted.
+  Until then nothing shows that the bot check would catch a transfer booked on one side.
 * **Load.** No figure for how many players a cell server carries counts until the owner has run it from the target
   machine, and until then every such figure in the concept is a guess.
 * **A batch** runs with nobody reading the stop rules: that it halts when it should is instruction, checked only

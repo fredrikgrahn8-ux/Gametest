@@ -1,9 +1,12 @@
 # Starts the Windows client of a pull request from CI's build:
-# play.ps1 <pull-request>
+# play.ps1 <pull-request> [-Full]
+# With $env:GAMETEST_SERVER (e.g. fredrik@192.168.50.55) it also starts the pull request's cluster on the development
+# machine over SSH (key $HOME\.ssh\gametest_play), and stops it when the client is closed.
 # Works in Windows PowerShell 5.1 and in PowerShell 7.
 param(
     [Parameter(Mandatory = $true, Position = 0)]
-    [int]$PullRequest
+    [int]$PullRequest,
+    [switch]$Full
 )
 
 # 'Continue', not 'Stop': in Windows PowerShell 5.1 a redirected stderr of a native command (gh) becomes an
@@ -11,6 +14,12 @@ param(
 # checks $LASTEXITCODE; the file commands below ask for -ErrorAction Stop themselves.
 $ErrorActionPreference = 'Continue'
 $repo = 'fredrikgrahn8-ux/Gametest'
+
+$server = $env:GAMETEST_SERVER
+if ($Full -and [string]::IsNullOrWhiteSpace($server)) {
+    [Console]::Error.WriteLine('-Full needs GAMETEST_SERVER: it starts the full cluster on the development machine.')
+    exit 1
+}
 
 function Stop-Play([string]$Message) {
     [Console]::Error.WriteLine($Message)
@@ -69,4 +78,119 @@ if (-not (Test-Path -LiteralPath $exe)) {
 }
 
 Write-Output "client of pull request #$PullRequest, commit $short"
-Start-Process -FilePath $exe -WorkingDirectory $dir -ErrorAction Stop
+
+if ([string]::IsNullOrWhiteSpace($server)) {
+    Start-Process -FilePath $exe -WorkingDirectory $dir -ErrorAction Stop
+    return
+}
+
+# The cluster on the development machine: one SSH command; its input is the heartbeat.
+$command = "cluster $PullRequest"
+if ($Full) { $command += ' full' }
+$psi = New-Object System.Diagnostics.ProcessStartInfo
+$psi.FileName = 'ssh'
+if ($env:GAMETEST_SSH) { $psi.FileName = $env:GAMETEST_SSH }  # for tests only: a stub in place of ssh
+$psi.Arguments = '-T -i "' + (Join-Path $HOME '.ssh\gametest_play') + '" -o BatchMode=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=4 ' + $server + ' "' + $command + '"'
+$psi.UseShellExecute = $false
+$psi.RedirectStandardInput = $true
+$psi.RedirectStandardOutput = $true
+$psi.RedirectStandardError = $true
+$psi.CreateNoWindow = $true
+$ssh = New-Object System.Diagnostics.Process
+$ssh.StartInfo = $psi
+$lines = New-Object System.Collections.Concurrent.ConcurrentQueue[string]
+$onLine = {
+    if ($null -ne $EventArgs.Data) { $Event.MessageData.Enqueue([string]$EventArgs.Data) }
+}
+$subs = @()
+$subs += Register-ObjectEvent -InputObject $ssh -EventName OutputDataReceived -Action $onLine -MessageData $lines
+$subs += Register-ObjectEvent -InputObject $ssh -EventName ErrorDataReceived -Action $onLine -MessageData $lines
+$started = $false
+try {
+    try {
+        [void]$ssh.Start()
+        $started = $true
+    }
+    catch {
+        Stop-Play 'ssh could not be started. Windows OpenSSH is an optional feature (Settings, Optional features).'
+    }
+    $ssh.BeginOutputReadLine()
+    $ssh.BeginErrorReadLine()
+    $writer = $ssh.StandardInput
+    $writer.NewLine = "`n"
+    $writer.AutoFlush = $true
+
+    function Show-Lines {
+        $line = $null
+        $seen = ''
+        while ($lines.TryDequeue([ref]$line)) {
+            Write-Host $line
+            $t = $line.Trim()
+            if ($t -eq 'ready' -or $t -eq 'refused' -or $t -eq 'not ready' -or $t -like 'busy*') { $seen = $t }
+        }
+        return $seen
+    }
+
+    $result = ''
+    $deadline = (Get-Date).AddSeconds(200)
+    while ($result -eq '' -and (Get-Date) -lt $deadline) {
+        Start-Sleep -Milliseconds 200
+        $result = Show-Lines
+        if ($result -eq '' -and $ssh.HasExited) {
+            Start-Sleep -Milliseconds 500
+            $result = Show-Lines
+            if ($result -eq '') { $result = 'ended' }
+        }
+    }
+    if ($result -eq '') { $result = 'timeout' }
+    if ($result -ne 'ready') {
+        if ($result -like 'busy*') { Stop-Play 'The cluster is busy: another cluster started by play is still running.' }
+        if ($result -eq 'refused') { Stop-Play 'The development machine refused the command.' }
+        if ($result -eq 'not ready') { Stop-Play 'The cluster did not get ready.' }
+        if ($result -eq 'timeout') { Stop-Play 'The cluster was not ready within 200 seconds.' }
+        Stop-Play 'The connection to the development machine ended before the cluster was ready (is GAMETEST_SERVER right, and the key in place?).'
+    }
+
+    Start-Process -FilePath $exe -WorkingDirectory $dir -ErrorAction Stop
+    $startedAt = Get-Date
+    $prefix = $dir.TrimEnd('\') + '\'
+    $nextBeat = Get-Date
+    $nextPoll = (Get-Date).AddSeconds(2)
+    $first = $true
+    while ($true) {
+        $now = Get-Date
+        if ($now -ge $nextBeat) {
+            try { $writer.WriteLine('alive') } catch { }
+            $nextBeat = $now.AddSeconds(15)
+        }
+        [void](Show-Lines)
+        if ($ssh.HasExited) {
+            Write-Host 'The connection to the development machine ended; the server stops the cluster within a minute.'
+            break
+        }
+        if ($now -ge $nextPoll) {
+            $nextPoll = $now.AddSeconds(2)
+            $running = @(Get-Process -Name ([System.IO.Path]::GetFileNameWithoutExtension($exe)) -ErrorAction SilentlyContinue | Where-Object {
+                    $p = $null
+                    try { $p = $_.Path } catch { }
+                    $p -and $p.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)
+                })
+            # Give the client a few seconds to show up before concluding it is gone.
+            if ($running.Count -gt 0) { $first = $false }
+            elseif (-not $first -or $now -gt $startedAt.AddSeconds(20)) { break }
+        }
+        Start-Sleep -Milliseconds 250
+    }
+}
+finally {
+    if ($started) {
+        try { $ssh.StandardInput.Close() } catch { }
+        if (-not $ssh.WaitForExit(60000)) {
+            try { $ssh.Kill() } catch { }
+        }
+        Start-Sleep -Milliseconds 300
+        $line = $null
+        foreach ($sub in $subs) { Unregister-Event -SubscriptionId $sub.Id -ErrorAction SilentlyContinue }
+        while ($lines.TryDequeue([ref]$line)) { Write-Host $line }
+    }
+}

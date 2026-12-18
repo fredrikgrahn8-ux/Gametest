@@ -1,0 +1,76 @@
+# The weekly run (hand-over, sections 4 and 8): every Monday at 03:17 UTC, by hand from the Actions page, and on a
+# pull request that changes the weekly run itself.
+#   full form        three cell servers meeting at a corner and every module as a program of its own, with 30 bots
+#                    walking round the corner while cellserver-1 is frozen and replaced (FORM=full tools/bot-check.sh)
+#   standing faults  every planted fault in tools/standing-faults.txt laid on today's code and put to its own judge
+#                    (tools/standing-fault.sh); prints "caught N of M" and is red unless every fault was caught
+# This file is a locked path: a change to it turns "locked paths" red (hand-over, section 5). It may read and nothing
+# more, and uses no secret.
+name: weekly
+
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+  # A pull request that changes the weekly run itself runs it, so the change is seen working before it merges.
+  pull_request:
+    paths:
+      - .github/workflows/weekly.yml
+      - tools/standing-fault.sh
+      - tools/standing-faults.txt
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weekly
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+
+jobs:
+  full-form:
+    name: full form
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Publish the cluster
+        run: tools/publish-cluster.sh out/cluster
+      - name: Thirty bots walk round the corner of three cell servers while cellserver-1 is frozen and replaced
+        run: FORM=full tools/bot-check.sh out/cluster
+
+  standing-faults:
+    name: standing faults
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Every planted fault to its judge
+        run: |
+          set -uo pipefail
+          git fetch --no-tags origin '+refs/heads/drill/*:refs/remotes/origin/drill/*'
+          caught=0
+          total=0
+          while read -r branch judge expected; do
+            case "$branch" in ''|'#'*) continue ;; esac
+            total=$((total + 1))
+            if tools/standing-fault.sh "$branch" "$judge" "$expected" < /dev/null; then
+              caught=$((caught + 1))
+            fi
+          done < tools/standing-faults.txt
+          echo "caught $caught of $total"
+          [ "$total" -gt 0 ] && [ "$caught" -eq "$total" ]

@@ -1,0 +1,137 @@
+using Gametest.Rules.BotCheck;
+
+namespace Gametest.Rules.Tests.BotCheck;
+
+public class VerdictTests
+{
+    private static readonly Counts Zero = new(0, 0, 0);
+    private static readonly Figures Good = new(HandOvers: 40, CellMoves: 3, BotsConnected: 30, BotsStarted: 30, HistoryRows: 500);
+
+    [Fact]
+    public void ZeroCountsAndNoFloorsIsGreenWithNoFloorsYet()
+    {
+        var lines = Verdict.Lines(Zero, Good, null);
+
+        Assert.True(Verdict.IsGreen(Zero, Good, null));
+        Assert.Contains("no floors yet", lines[1], StringComparison.Ordinal);
+        Assert.Equal("bot check: green", lines[^1]);
+    }
+
+    [Fact]
+    public void ATwiceIsRedAndSaysHowMany()
+    {
+        var counts = new Counts(2, 0, 0);
+
+        var lines = Verdict.Lines(counts, Good, null);
+
+        Assert.False(Verdict.IsGreen(counts, Good, null));
+        Assert.StartsWith("bot check: red: ", lines[^1], StringComparison.Ordinal);
+        Assert.Contains("twice 2", lines[^1], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void EveryNonZeroCountIsAReasonOfItsOwn()
+    {
+        var counts = new Counts(0, 3, 1);
+
+        Assert.Equal("bot check: red: nowhere 3; stale writes 1", Verdict.Lines(counts, Good, null)[^1]);
+    }
+
+    [Fact]
+    public void UnderAFloorIsRedAndNamesTheFloor()
+    {
+        var floors = new Floors(HandOversAtLeast: 50, CellMovesAtLeast: 1);
+
+        var lines = Verdict.Lines(Zero, Good, floors);
+
+        Assert.False(Verdict.IsGreen(Zero, Good, floors));
+        Assert.Equal("bot check: red: hand-overs 40, under the floor handOversAtLeast 50", lines[^1]);
+        Assert.DoesNotContain("no floors yet", lines[1], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AtTheFloorsIsGreen()
+    {
+        var floors = new Floors(HandOversAtLeast: 40, CellMovesAtLeast: 3);
+
+        Assert.True(Verdict.IsGreen(Zero, Good, floors));
+        Assert.Equal("bot check: green", Verdict.Lines(Zero, Good, floors)[^1]);
+    }
+
+    [Fact]
+    public void ABotThatNeverConnectedIsRed()
+    {
+        var figures = Good with { BotsConnected = 29 };
+
+        var lines = Verdict.Lines(Zero, figures, null);
+
+        Assert.False(Verdict.IsGreen(Zero, figures, null));
+        Assert.Contains("bots 29/30", lines[1], StringComparison.Ordinal);
+        Assert.Equal("bot check: red: 1 of 30 bots never connected", lines[^1]);
+    }
+
+    [Fact]
+    public void NoBotStartedIsRed()
+    {
+        var figures = Good with { BotsConnected = 0, BotsStarted = 0 };
+
+        Assert.False(Verdict.IsGreen(Zero, figures, null));
+        Assert.Equal("bot check: red: no bot started", Verdict.Lines(Zero, figures, null)[^1]);
+    }
+
+    [Fact]
+    public void AnEmptyHistoryIsRed()
+    {
+        var figures = Good with { HistoryRows = 0 };
+
+        Assert.False(Verdict.IsGreen(Zero, figures, null));
+        Assert.Equal("bot check: red: the ownership history is empty", Verdict.Lines(Zero, figures, null)[^1]);
+    }
+
+    [Fact]
+    public void SeveralReasonsAreJoinedBySemicolons()
+    {
+        var figures = Good with { HistoryRows = 0, CellMoves = 0 };
+
+        var line = Verdict.Lines(new Counts(1, 0, 0), figures, new Floors(0, 1))[^1];
+
+        Assert.Equal("bot check: red: twice 1; the ownership history is empty; cell moves 0, under the floor cellMovesAtLeast 1", line);
+    }
+
+    [Fact]
+    public void TheFirstTwoLinesAreExact()
+    {
+        var lines = Verdict.Lines(new Counts(1, 2, 3), Good, new Floors(1, 1));
+
+        Assert.Equal(3, lines.Count);
+        Assert.Equal("bot check: twice 1, nowhere 2, stale writes 3", lines[0]);
+        Assert.Equal("bot check: hand-overs 40, cell moves 3, bots 30/30", lines[1]);
+        Assert.Equal("bot check: hand-overs 40, cell moves 3, bots 30/30, no floors yet", Verdict.Lines(Zero, Good, null)[1]);
+    }
+
+    [Fact]
+    public void FloorsFileMissingIsNull()
+    {
+        Assert.Null(Verdict.ParseFloors(null));
+    }
+
+    [Fact]
+    public void FloorsFileIsRead()
+    {
+        Assert.Equal(new Floors(12, 2), Verdict.ParseFloors("""{ "handOversAtLeast": 12, "cellMovesAtLeast": 2 }"""));
+    }
+
+    [Theory]
+    [InlineData("not json", "not valid JSON")]
+    [InlineData("""{ "cellMovesAtLeast": 2 }""", "handOversAtLeast")]
+    [InlineData("""{ "handOversAtLeast": 2 }""", "cellMovesAtLeast")]
+    [InlineData("""{ "handOversAtLeast": "many", "cellMovesAtLeast": 2 }""", "handOversAtLeast")]
+    [InlineData("""{ "handOversAtLeast": 2, "cellMovesAtLeast": -1 }""", "cellMovesAtLeast")]
+    [InlineData("""[1, 2]""", "not an object")]
+    public void FloorsFileMalformedThrowsNamingTheProblem(string json, string named)
+    {
+        var e = Assert.Throws<InvalidDataException>(() => Verdict.ParseFloors(json));
+
+        Assert.Contains(named, e.Message, StringComparison.Ordinal);
+    }
+}

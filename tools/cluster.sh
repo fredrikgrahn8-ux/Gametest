@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Starts the cluster of a pull request from CI's build:
 # tools/cluster.sh <pull-request> [preset]
+# FORM=full tools/cluster.sh <pull-request> starts the full form (three cell servers, every module a program of its own).
+# SHADOWS=direct tools/cluster.sh <pull-request> sends the cell servers' shadows direct over UDP, for measurement 7.
 set -euo pipefail
 
 repo="fredrikgrahn8-ux/Gametest"
@@ -10,7 +12,25 @@ if [[ $# -lt 1 ]] || [[ $# -gt 2 ]]; then
     exit 1
 fi
 pr="$1"
-preset="${2:-two-close}"
+
+form="${FORM:-small}"
+if [[ "$form" != "small" ]] && [[ "$form" != "full" ]]; then
+    echo "FORM must be small or full, but it is '$form'" >&2
+    exit 1
+fi
+if [[ "$form" = "full" ]]; then
+    preset="${2:-three-corner}"
+    compose_file="compose.full.yml"
+else
+    preset="${2:-across-the-border}"
+    compose_file="compose.yml"
+fi
+
+shadows="${SHADOWS:-nats}"
+if [[ "$shadows" != "nats" ]] && [[ "$shadows" != "direct" ]]; then
+    echo "SHADOWS must be nats or direct, but it is '$shadows'" >&2
+    exit 1
+fi
 
 if ! command -v gh >/dev/null 2>&1; then
     echo "the GitHub command line tool (gh) is not installed; install it and run 'gh auth login'" >&2
@@ -49,11 +69,26 @@ if [[ ! -f "$dir/compose.yml" ]]; then
     mv "$tmp" "$dir"
 fi
 
+if [[ ! -f "$dir/$compose_file" ]]; then
+    echo "the build of pull request #$pr has no $compose_file, so it cannot start the $form form" >&2
+    exit 1
+fi
+
 address="$(hostname -I | awk '{print $1}')"
 echo "cluster of pull request #$pr, commit ${sha:0:7}, on $address:7777"
+echo "shadows travel through $shadows"
 
 cd "$dir"
 status=0
-PRESET="$preset" docker compose up --abort-on-container-exit || status=$?
-echo "the cluster has stopped; start it again with: tools/cluster.sh $pr $preset"
+# Without --abort-on-container-exit: a replaced cell server exits by design, and Compose brings it back.
+# Ctrl+C still stops everything.
+SHADOWS="$shadows" PRESET="$preset" docker compose -f "$compose_file" up || status=$?
+again="tools/cluster.sh $pr $preset"
+if [[ "$shadows" = "direct" ]]; then
+    again="SHADOWS=direct $again"
+fi
+if [[ "$form" = "full" ]]; then
+    again="FORM=full $again"
+fi
+echo "the cluster has stopped; start it again with: $again"
 exit "$status"

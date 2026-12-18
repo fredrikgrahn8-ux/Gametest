@@ -1,0 +1,126 @@
+using System.Globalization;
+using System.Text.Json;
+
+namespace Gametest.Rules.BotCheck;
+
+/// <summary>The owner's floors for the bot check's figures, from <c>thresholds/bot-check.json</c>.</summary>
+public sealed record Floors(int HandOversAtLeast, int CellMovesAtLeast);
+
+/// <summary>
+/// The figures of one bot-check run besides the three counts: the hand-overs the bots saw, the cell moves in the
+/// service host's log, the bots that got a <c>Welcome</c> of those started, and the rows of the ownership history.
+/// </summary>
+public sealed record Figures(int HandOvers, int CellMoves, int BotsConnected, int BotsStarted, int HistoryRows);
+
+/// <summary>
+/// The bot check's verdict. Red when a count is not zero, a bot never connected, no bot started, the history is empty,
+/// or a figure is under its floor; without floors no figure is red for want of one.
+/// </summary>
+public static class Verdict
+{
+    /// <summary>
+    /// Reads the floors file. A missing file (<paramref name="json"/> null) is no floors; a malformed one throws
+    /// <see cref="InvalidDataException"/> naming the problem.
+    /// </summary>
+    public static Floors? ParseFloors(string? json)
+    {
+        if (json is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                throw new InvalidDataException("The floors are not an object.");
+            }
+
+            return new Floors(Floor(root, "handOversAtLeast"), Floor(root, "cellMovesAtLeast"));
+        }
+        catch (JsonException e)
+        {
+            throw new InvalidDataException("The floors are not valid JSON.", e);
+        }
+    }
+
+    /// <summary>
+    /// The lines the bot check prints: the three counts, the figures (with <c>no floors yet</c> when there are none),
+    /// and <c>bot check: green</c> or <c>bot check: red: </c> with the reasons, joined by semicolons.
+    /// </summary>
+    public static IReadOnlyList<string> Lines(Counts counts, Figures figures, Floors? floors)
+    {
+        ArgumentNullException.ThrowIfNull(counts);
+        ArgumentNullException.ThrowIfNull(figures);
+        var reasons = Reasons(counts, figures, floors);
+        return
+        [
+            Invariant($"bot check: twice {counts.Twice}, nowhere {counts.Nowhere}, stale writes {counts.StaleWrites}"),
+            Invariant($"bot check: hand-overs {figures.HandOvers}, cell moves {figures.CellMoves}, bots {figures.BotsConnected}/{figures.BotsStarted}")
+                + (floors is null ? ", no floors yet" : string.Empty),
+            reasons.Count == 0 ? "bot check: green" : "bot check: red: " + string.Join("; ", reasons),
+        ];
+    }
+
+    /// <summary>Whether the run is green: no reason to be red.</summary>
+    public static bool IsGreen(Counts counts, Figures figures, Floors? floors)
+    {
+        ArgumentNullException.ThrowIfNull(counts);
+        ArgumentNullException.ThrowIfNull(figures);
+        return Reasons(counts, figures, floors).Count == 0;
+    }
+
+    private static List<string> Reasons(Counts counts, Figures figures, Floors? floors)
+    {
+        var reasons = new List<string>();
+        if (counts.Twice != 0)
+        {
+            reasons.Add(Invariant($"twice {counts.Twice}"));
+        }
+
+        if (counts.Nowhere != 0)
+        {
+            reasons.Add(Invariant($"nowhere {counts.Nowhere}"));
+        }
+
+        if (counts.StaleWrites != 0)
+        {
+            reasons.Add(Invariant($"stale writes {counts.StaleWrites}"));
+        }
+
+        if (figures.BotsStarted == 0)
+        {
+            reasons.Add("no bot started");
+        }
+        else if (figures.BotsConnected < figures.BotsStarted)
+        {
+            reasons.Add(Invariant($"{figures.BotsStarted - figures.BotsConnected} of {figures.BotsStarted} bots never connected"));
+        }
+
+        if (figures.HistoryRows == 0)
+        {
+            reasons.Add("the ownership history is empty");
+        }
+
+        if (floors is not null && figures.HandOvers < floors.HandOversAtLeast)
+        {
+            reasons.Add(Invariant($"hand-overs {figures.HandOvers}, under the floor handOversAtLeast {floors.HandOversAtLeast}"));
+        }
+
+        if (floors is not null && figures.CellMoves < floors.CellMovesAtLeast)
+        {
+            reasons.Add(Invariant($"cell moves {figures.CellMoves}, under the floor cellMovesAtLeast {floors.CellMovesAtLeast}"));
+        }
+
+        return reasons;
+    }
+
+    private static int Floor(JsonElement root, string name) =>
+        root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var floor) && floor >= 0
+            ? floor
+            : throw new InvalidDataException($"The floors have no {name} that is a whole number of at least 0.");
+
+    private static string Invariant(FormattableString text) => text.ToString(CultureInfo.InvariantCulture);
+}
