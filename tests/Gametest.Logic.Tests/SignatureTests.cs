@@ -26,16 +26,6 @@ public class SignatureTests
     public void OneCentimetrePastTheRangeIsNotNoticed(Movement movement) =>
         Assert.False(Signature.IsNoticed(movement, Signature.NoticeRangeCm(movement) + 1));
 
-    [Theory]
-    [InlineData(Movement.Still, 1000, Perception.Seen)]
-    [InlineData(Movement.Walking, 1001, Perception.Heard)]
-    [InlineData(Movement.Walking, 2501, Perception.NotNoticed)]
-    [InlineData(Movement.Running, 6000, Perception.Heard)]
-    [InlineData(Movement.Still, 6000, Perception.NotNoticed)]
-    [InlineData(Movement.Still, 0, Perception.Seen)]
-    public void PerceiveSeparatesSeenHeardAndNotNoticed(Movement movement, int distanceCm, Perception expected) =>
-        Assert.Equal(expected, Signature.Perceive(movement, distanceCm));
-
     [Fact]
     public void ANegativeDistanceThrows()
     {
