@@ -73,4 +73,15 @@ public class MeasurementOneTests
         var lines = BotMeasures.MeasurementOne(Latest(3), new Dictionary<int, int>(), 0, 0, TimeSpan.Zero);
         Assert.Equal([Expected.Replace("cell server 1", "cell server 3", StringComparison.Ordinal)], lines);
     }
+
+    [Fact]
+    public void ReceivedLineShowsTheMeanRateOverTheBots()
+    {
+        Assert.Equal(
+            "measurement 1, received: each bot got 10.0 world states a second of 10",
+            BotMeasures.ReceivedLine([(1000, TimeSpan.FromSeconds(100)), (900, TimeSpan.FromSeconds(90))]));
+        Assert.Equal(
+            "measurement 1, received: each bot got 0.3 world states a second of 10",
+            BotMeasures.ReceivedLine([(3, TimeSpan.FromSeconds(10))]));
+    }
 }

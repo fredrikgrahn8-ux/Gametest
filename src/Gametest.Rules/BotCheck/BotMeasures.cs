@@ -200,7 +200,9 @@ public sealed class BotMeasures
     /// the most clients in its figures stands in. With no figures at all there is the one line saying so. The bots' own
     /// count is the payload bytes of the bots divided by the time they were connected, which the bots count from their
     /// <c>Welcome</c> while their bytes also include what came before it, so it is a little high; the line is
-    /// informational. Numbers are in the invariant culture.
+    /// informational. The cell server's down figure is the bytes it offered to the gateway, not the bytes delivered to
+    /// the players: a message the gateway cannot send (one too big for a packet) is counted there and never arrives, so
+    /// read it with <see cref="ReceivedLine"/>. Numbers are in the invariant culture.
     /// </summary>
     public static IReadOnlyList<string> MeasurementOne(
         IReadOnlyDictionary<int, ServerFigures> latest,
@@ -240,6 +242,20 @@ public sealed class BotMeasures
         }
 
         return lines;
+    }
+
+    /// <summary>
+    /// The line that follows measurement 1, always: how many world states a second each bot got, of the 10 a second sent,
+    /// as the mean over the bots of their count over their connected time from the <c>Welcome</c>. Bots never connected
+    /// count as 0.
+    /// </summary>
+    public static string ReceivedLine(IReadOnlyList<(int WorldStates, TimeSpan Connected)> bots)
+    {
+        ArgumentNullException.ThrowIfNull(bots);
+        var rate = bots.Count == 0
+            ? 0.0
+            : bots.Sum(b => b.Connected > TimeSpan.Zero ? b.WorldStates / b.Connected.TotalSeconds : 0.0) / bots.Count;
+        return Text($"measurement 1, received: each bot got {rate.ToString("F1", CultureInfo.InvariantCulture)} world states a second of 10");
     }
 
     // More than 10 % from the server's figure, either way; any difference from a server figure of zero counts.
