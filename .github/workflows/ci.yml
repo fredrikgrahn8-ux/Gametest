@@ -16,7 +16,7 @@
 #              red when a player is twice or nowhere, a replaced server's write was accepted, or a figure is under a
 #              floor in thresholds/bot-check.json
 #   frames          five drawings of the preset two-close's checkpoint frames (tools/draw-frames.sh)
-#   frames-compare  how much runs 2 to 5 differ from run 1, per checkpoint; run 1 as approve-candidates;
+#   frames-compare  how much runs 2 to 5 differ from run 1, per checkpoint; run 1 as approve-candidates-frames;
 #                   red when a frame differs from run 1's or from its approved baseline by more than the owner's
 #                   tolerance in thresholds/frames.json, or has no counterpart (tools/frames-judge.sh)
 #
@@ -503,6 +503,7 @@ jobs:
             done
           done
       - name: The measures of runs 2 to 5 against run 1, and run 1 against measures/carbine.tsv if there is one
+        if: always()
         run: |
           set -uo pipefail
           for n in 2 3 4 5; do
@@ -516,14 +517,27 @@ jobs:
             echo "measures: no measures/carbine.tsv approved yet"
           fi
       - name: The sheets of runs 2 to 5 against run 1, and run 1 against baselines/sheets/carbine (a report, not a judge yet)
+        if: always()
         run: |
           set -uo pipefail
-          mkdir -p cmp
-          for n in 1 2 3 4 5; do
-            mkdir -p "cmp/frames-$n" && cp out/sheets-$n/*.png "cmp/frames-$n/"
+          same=0
+          for n in 2 3 4 5; do
+            for f in carbine-silhouette.png carbine-lit.png; do
+              if cmp -s "out/sheets-1/$f" "out/sheets-$n/$f"; then same=$((same + 1)); echo "sheets: run $n's $f is byte for byte run 1's"
+              else echo "sheets: run $n's $f differs from run 1's"; fi
+            done
           done
-          bash tools/frames-judge.sh cmp baselines/sheets/carbine thresholds/frames.json \
-            || echo "sheets: not yet a judge, so this run stays green"
+          echo "sheets: $same of 8 drawings byte for byte the same as run 1's"
+          if [[ -d baselines/sheets/carbine ]]; then
+            mkdir -p cmp
+            for n in 1 2 3 4 5; do
+              mkdir -p "cmp/frames-$n" && cp out/sheets-$n/*.png "cmp/frames-$n/"
+            done
+            bash tools/frames-judge.sh cmp baselines/sheets/carbine thresholds/frames.json \
+              || echo "sheets: not yet a judge, so this run stays green"
+          else
+            echo "sheets: no sheet approved yet in baselines/sheets/carbine"
+          fi
       - name: Run 1's sheets and measures as candidates for approve
         if: always()
         run: |
@@ -550,6 +564,7 @@ jobs:
     needs: [frames-compare, sheets-compare]
     if: always()
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/upload-artifact/merge@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
