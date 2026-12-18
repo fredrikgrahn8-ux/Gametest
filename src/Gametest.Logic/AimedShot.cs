@@ -12,7 +12,7 @@ public static class AimedShot
     /// <summary>The damage of a shot at a full lock.</summary>
     public const int MaxDamage = 40;
 
-    /// <summary>The tenths of lock a hit costs the shooter's lock on the target.</summary>
+    /// <summary>The tenths a hit costs the target's own lock on the shooter, if it holds one.</summary>
     public const int LockLossOnHit = 300;
 
     /// <summary>The server turns after a shot during which the shooter shows as running.</summary>
