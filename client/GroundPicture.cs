@@ -7,6 +7,7 @@ namespace Gametest.Client;
 /// A picture of the small world's ground, drawn on the CPU from <see cref="Ground.HeightCm"/> at 5 m a pixel. The
 /// colour is integer arithmetic only, so two runs give the same bytes: water is flat blue, land a green-grey ramp by
 /// height with the difference to the western neighbour as hillshade, and impassable land is tinted a little red.
+/// A red column marks the border at x = 0 (cell server 1 to the west, 2 to the east), and pixel-font words name the ridge, the valley and the two cells.
 /// </summary>
 internal static class GroundPicture
 {
@@ -20,6 +21,7 @@ internal static class GroundPicture
     private const int TopCm = 22_000;
 
     private const int ContourCm = 2_500;
+    private const int GlyphScale = 3;
 
     private static readonly int[][] Stops =
     [
@@ -47,7 +49,12 @@ internal static class GroundPicture
             }
         }
 
+        Rect(image, 400, 0, 2, Size, Color.Color8(220, 30, 30));
         DrawScaleAndNorth(image);
+        DrawLabel(image, "RIDGE", 640 - (LabelWidth("RIDGE") / 2), 48);
+        DrawLabel(image, "VALLEY", 160 - (LabelWidth("VALLEY") / 2), 48);
+        DrawLabel(image, "CELL 1", 392 - LabelWidth("CELL 1"), 96);
+        DrawLabel(image, "CELL 2", 410, 96);
         return image;
     }
 
@@ -124,4 +131,44 @@ internal static class GroundPicture
             }
         }
     }
+
+    private static int LabelWidth(string text) => (text.Length * 6 * GlyphScale) - GlyphScale + 8;
+
+    /// <summary>White 5 x 7 pixel letters, three times larger, on a dark box.</summary>
+    private static void DrawLabel(Image image, string text, int x0, int y0)
+    {
+        Rect(image, x0, y0, LabelWidth(text), (7 * GlyphScale) + 8, Color.Color8(0, 0, 0));
+        var white = Color.Color8(255, 255, 255);
+        for (var k = 0; k < text.Length; k++)
+        {
+            var rows = Glyph(text[k]);
+            for (var row = 0; row < 7; row++)
+            {
+                for (var col = 0; col < 5; col++)
+                {
+                    if (rows[row][col] == 'X')
+                    {
+                        Rect(image, x0 + 4 + (k * 6 * GlyphScale) + (col * GlyphScale), y0 + 4 + (row * GlyphScale), GlyphScale, GlyphScale, white);
+                    }
+                }
+            }
+        }
+    }
+
+    private static string[] Glyph(char c) => c switch
+    {
+        'R' => ["XXXX.", "X...X", "X...X", "XXXX.", "X.X..", "X..X.", "X...X"],
+        'I' => ["XXXXX", "..X..", "..X..", "..X..", "..X..", "..X..", "XXXXX"],
+        'D' => ["XXXX.", "X...X", "X...X", "X...X", "X...X", "X...X", "XXXX."],
+        'G' => [".XXX.", "X...X", "X....", "X.XXX", "X...X", "X...X", ".XXXX"],
+        'E' => ["XXXXX", "X....", "X....", "XXXX.", "X....", "X....", "XXXXX"],
+        'V' => ["X...X", "X...X", "X...X", "X...X", "X...X", ".X.X.", "..X.."],
+        'A' => [".XXX.", "X...X", "X...X", "XXXXX", "X...X", "X...X", "X...X"],
+        'L' => ["X....", "X....", "X....", "X....", "X....", "X....", "XXXXX"],
+        'Y' => ["X...X", "X...X", ".X.X.", "..X..", "..X..", "..X..", "..X.."],
+        'C' => [".XXXX", "X....", "X....", "X....", "X....", "X....", ".XXXX"],
+        '1' => ["..X..", ".XX..", "..X..", "..X..", "..X..", "..X..", ".XXX."],
+        '2' => [".XXX.", "X...X", "....X", "...X.", "..X..", ".X...", "XXXXX"],
+        _ => [".....", ".....", ".....", ".....", ".....", ".....", "....."],
+    };
 }
