@@ -4,6 +4,8 @@
 #                    walking round the corner while cellserver-1 is frozen and replaced (FORM=full tools/bot-check.sh)
 #   standing faults  every planted fault in tools/standing-faults.txt laid on today's code and put to its own judge
 #                    (tools/standing-fault.sh); prints "caught N of M" and is red unless every fault was caught
+#   mutation         Stryker.NET over the logic project, src/Gametest.Logic (tools/mutation.sh), one line per file
+#                    from tools/mutation-summary.sh; red when any file is under 60 %; the report is kept as an artifact
 # This file is a locked path: a change to it turns "locked paths" red (hand-over, section 5). It may read and nothing
 # more, and uses no secret.
 name: weekly
@@ -18,6 +20,8 @@ on:
       - .github/workflows/weekly.yml
       - tools/standing-fault.sh
       - tools/standing-faults.txt
+      - tools/mutation.sh
+      - tools/mutation-summary.sh
 
 permissions:
   contents: read
@@ -74,3 +78,26 @@ jobs:
           done < tools/standing-faults.txt
           echo "caught $caught of $total"
           [ "$total" -gt 0 ] && [ "$caught" -eq "$total" ]
+
+  mutation:
+    name: mutation
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Stryker over the logic project
+        run: tools/mutation.sh out/mutation
+      - name: One line per file, red when any file is under 60 %
+        run: |
+          set -o pipefail
+          tools/mutation-summary.sh out/mutation/mutation-report.json | tee out/mutation/summary.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: mutation-report
+          path: out/mutation/
