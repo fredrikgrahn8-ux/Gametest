@@ -1,0 +1,213 @@
+# The full form of concept 16.1, the weekly one: NATS, PostgreSQL, the gateway, three cell servers that meet at a corner,
+# and every module of the service host as a program of its own (the world module and the nine services).
+# Run from the directory this file is in (the cluster-linux artifact): docker compose -f compose.full.yml up
+# Host network, because LAN broadcast does not reach a container on Docker's bridge.
+services:
+  nats:
+    image: nats:2
+    command: ["-a", "127.0.0.1", "-p", "4222"]
+    network_mode: host
+    restart: "no"
+
+  # The ownership registry. No volume: every start of the world begins empty.
+  postgres:
+    image: postgres:17
+    network_mode: host
+    restart: "no"
+    environment:
+      POSTGRES_USER: gametest
+      POSTGRES_DB: gametest
+      POSTGRES_HOST_AUTH_METHOD: trust
+      PGPORT: "55432"
+    command: ["postgres", "-c", "listen_addresses=127.0.0.1"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-p", "55432", "-U", "gametest"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+
+  # The world module: the registry, the cell manager and the shadows' book. Only it has a preset and the registry.
+  module-world:
+    image: mcr.microsoft.com/dotnet/runtime:10.0
+    network_mode: host
+    restart: "no"
+    depends_on:
+      nats:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+    environment:
+      MODULES: world
+      PRESET: /app/presets/${PRESET:-three-corner}.json
+      REGISTRY: Host=127.0.0.1;Port=55432;Username=gametest;Database=gametest;GSS Encryption Mode=Disable
+    volumes:
+      - ./servicehost:/app:ro
+      - ./presets:/app/presets:ro
+    command: ["dotnet", "/app/Gametest.ServiceHost.dll"]
+
+  module-npc-strategy:
+    image: mcr.microsoft.com/dotnet/runtime:10.0
+    network_mode: host
+    restart: "no"
+    depends_on:
+      - nats
+    environment:
+      MODULES: npc-strategy
+    volumes:
+      - ./servicehost:/app:ro
+    command: ["dotnet", "/app/Gametest.ServiceHost.dll"]
+
+  module-economy:
+    image: mcr.microsoft.com/dotnet/runtime:10.0
+    network_mode: host
+    restart: "no"
+    depends_on:
+      - nats
+    environment:
+      MODULES: economy
+    volumes:
+      - ./servicehost:/app:ro
+    command: ["dotnet", "/app/Gametest.ServiceHost.dll"]
+
+  module-contracts:
+    image: mcr.microsoft.com/dotnet/runtime:10.0
+    network_mode: host
+    restart: "no"
+    depends_on:
+      - nats
+    environment:
+      MODULES: contracts
+    volumes:
+      - ./servicehost:/app:ro
+    command: ["dotnet", "/app/Gametest.ServiceHost.dll"]
+
+  module-structures:
+    image: mcr.microsoft.com/dotnet/runtime:10.0
+    network_mode: host
+    restart: "no"
+    depends_on:
+      - nats
+    environment:
+      MODULES: structures
+    volumes:
+      - ./servicehost:/app:ro
+    command: ["dotnet", "/app/Gametest.ServiceHost.dll"]
+
+  module-delta:
+    image: mcr.microsoft.com/dotnet/runtime:10.0
+    network_mode: host
+    restart: "no"
+    depends_on:
+      - nats
+    environment:
+      MODULES: delta
+    volumes:
+      - ./servicehost:/app:ro
+    command: ["dotnet", "/app/Gametest.ServiceHost.dll"]
+
+  module-social:
+    image: mcr.microsoft.com/dotnet/runtime:10.0
+    network_mode: host
+    restart: "no"
+    depends_on:
+      - nats
+    environment:
+      MODULES: social
+    volumes:
+      - ./servicehost:/app:ro
+    command: ["dotnet", "/app/Gametest.ServiceHost.dll"]
+
+  module-saving:
+    image: mcr.microsoft.com/dotnet/runtime:10.0
+    network_mode: host
+    restart: "no"
+    depends_on:
+      - nats
+    environment:
+      MODULES: saving
+    volumes:
+      - ./servicehost:/app:ro
+    command: ["dotnet", "/app/Gametest.ServiceHost.dll"]
+
+  module-accounts:
+    image: mcr.microsoft.com/dotnet/runtime:10.0
+    network_mode: host
+    restart: "no"
+    depends_on:
+      - nats
+    environment:
+      MODULES: accounts
+    volumes:
+      - ./servicehost:/app:ro
+    command: ["dotnet", "/app/Gametest.ServiceHost.dll"]
+
+  module-shuttles:
+    image: mcr.microsoft.com/dotnet/runtime:10.0
+    network_mode: host
+    restart: "no"
+    depends_on:
+      - nats
+    environment:
+      MODULES: shuttles
+    volumes:
+      - ./servicehost:/app:ro
+    command: ["dotnet", "/app/Gametest.ServiceHost.dll"]
+
+  gateway:
+    image: mcr.microsoft.com/dotnet/runtime:10.0
+    network_mode: host
+    restart: "no"
+    depends_on:
+      - nats
+      - module-world
+    volumes:
+      - ./gateway:/app:ro
+    command: ["dotnet", "/app/Gametest.Gateway.dll"]
+
+  cellserver-1:
+    image: mcr.microsoft.com/dotnet/runtime:10.0
+    network_mode: host
+    # A replaced cell server exits with 1; Compose brings it back, empty, and it joins as a new server.
+    restart: on-failure
+    depends_on:
+      - nats
+      - module-world
+    environment:
+      CELL_SERVER_ID: "1"
+      # nats, or direct over UDP on 127.0.0.1:(7800 + the server) for measurement 7.
+      SHADOWS: ${SHADOWS:-nats}
+    volumes:
+      - ./cellserver:/app:ro
+    command: ["dotnet", "/app/Gametest.CellServer.dll"]
+
+  cellserver-2:
+    image: mcr.microsoft.com/dotnet/runtime:10.0
+    network_mode: host
+    # A replaced cell server exits with 1; Compose brings it back, empty, and it joins as a new server.
+    restart: on-failure
+    depends_on:
+      - nats
+      - module-world
+    environment:
+      CELL_SERVER_ID: "2"
+      # nats, or direct over UDP on 127.0.0.1:(7800 + the server) for measurement 7.
+      SHADOWS: ${SHADOWS:-nats}
+    volumes:
+      - ./cellserver:/app:ro
+    command: ["dotnet", "/app/Gametest.CellServer.dll"]
+
+  cellserver-3:
+    image: mcr.microsoft.com/dotnet/runtime:10.0
+    network_mode: host
+    # A replaced cell server exits with 1; Compose brings it back, empty, and it joins as a new server.
+    restart: on-failure
+    depends_on:
+      - nats
+      - module-world
+    environment:
+      CELL_SERVER_ID: "3"
+      # nats, or direct over UDP on 127.0.0.1:(7800 + the server) for measurement 7.
+      SHADOWS: ${SHADOWS:-nats}
+    volumes:
+      - ./cellserver:/app:ro
+    command: ["dotnet", "/app/Gametest.CellServer.dll"]

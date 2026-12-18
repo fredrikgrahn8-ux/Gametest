@@ -513,4 +513,28 @@ public class CellManagerTests
 
         Assert.Equal(new CellChange(CellChangeKind.DefaultDrift, default, 1), change);
     }
+
+    [Fact]
+    public void CellManagerMovesBetweenThree()
+    {
+        var corner = Partition.CornerAt(0, 0, 1, 2, 3);
+        var scene = new Scene(corner);
+        var all = new HashSet<int> { 1, 2, 3 };
+        // 24 players in server 1, each third in a leaf of its own (none over the split limit): two at the corner.
+        List<(int X, int Z)> players =
+        [
+            .. Enumerable.Repeat((-100_000, -100_000), 8),
+            .. Enumerable.Repeat((-100_000, 100_000), 8),
+            .. Enumerable.Repeat((-300_000, 100_000), 8),
+        ];
+
+        var change = scene.Step(players, all);
+
+        Assert.NotNull(change);
+        Assert.Equal(CellChangeKind.Move, change.Kind);
+        Assert.Equal(1, corner.Leaves[change.Key]);
+        Assert.True(change.To is 2 or 3, $"Moved to {change.To}.");
+        Assert.All(all, s => Assert.True(scene.Now.IsContiguous(s), $"Server {s} is not contiguous."));
+        Assert.Equal(change.To, scene.Now.OwnerOf(change.Key.X0Cm, change.Key.Z0Cm));
+    }
 }

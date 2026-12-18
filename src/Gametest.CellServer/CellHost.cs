@@ -55,6 +55,9 @@ public sealed class CellHost
     // Players released but not yet sent, each waiting for an accepted report without it.
     private readonly HandOverHold hold = new();
 
+    // The players kept back from a silent server, each said once per silent spell.
+    private readonly HashSet<(int PlayerId, int Owner)> keptSaid = [];
+
     // Each refused sender and number is said once.
     private readonly HashSet<(IncomingKind Kind, int Server, long Fence)> refusedSaid = [];
 
@@ -515,14 +518,24 @@ public sealed class CellHost
 
     /// <summary>
     /// Releases each player now owned by a neighbour, with the inertia band, and holds its hand-over until the world
-    /// module accepts this turn's coming report, the first without the player.
+    /// module accepts this turn's coming report, the first without the player. A neighbour that has gone silent gets
+    /// no player (<see cref="Cell.Leavers"/>); each player kept back is said once per silent spell.
     /// </summary>
     private void HandOverLeavers(uint turn)
     {
-        foreach (var (playerId, state) in cell.Members)
+        var kept = cell.KeptBack(partition, server, turn);
+        keptSaid.IntersectWith(kept);
+        foreach (var (playerId, owner) in kept)
         {
-            var owner = partition.OwnerWithInertia(server, state.XCm, state.ZCm);
-            if (owner == server || cell.Release(playerId) is not { } handOver)
+            if (keptSaid.Add((playerId, owner)))
+            {
+                log.WriteLine($"keeps player {playerId}: cell server {owner} is silent");
+            }
+        }
+
+        foreach (var (playerId, owner) in cell.Leavers(partition, server, turn))
+        {
+            if (cell.Release(playerId) is not { } handOver)
             {
                 continue;
             }

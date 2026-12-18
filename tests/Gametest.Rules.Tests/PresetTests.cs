@@ -104,4 +104,42 @@ public class PresetTests
     public void ABadCellManagerBlockIsRefused(string block) =>
         Assert.Throws<InvalidDataException>(() => Preset.Parse(
             $$"""{ "name": "x", "places": [ { "xCm": 0, "zCm": 0, "headingCentiDegrees": 0 } ], "cellManager": {{block}} }"""));
+
+    [Fact]
+    public void PresetReadsTheCorner()
+    {
+        var preset = Load("three-corner");
+
+        Assert.Equal("three-corner", preset.Name);
+        Assert.True(preset.ShowBorder);
+        Assert.Equal(new State(-500, 500, 9000), preset.PlaceFor(0));
+        Assert.Equal(new State(500, -500, -9000), preset.PlaceFor(1));
+        Assert.Equal(new HashSet<int> { 1, 2, 3 }, preset.Partition.Servers);
+        Assert.Equal(1, preset.Partition.OwnerOf(-500, 500));
+        Assert.Equal(2, preset.Partition.OwnerOf(500, -500));
+        Assert.Equal(3, preset.Partition.OwnerOf(500, 500));
+    }
+
+    [Fact]
+    public void PresetWithBorderAndCornerIsRefused()
+    {
+        const string json = """
+            { "places": [ { "xCm": 0, "zCm": 0, "headingCentiDegrees": 0 } ],
+              "border": { "xCm": 0, "west": 1, "east": 2 },
+              "corner": { "xCm": 0, "zCm": 0, "west": 1, "southEast": 2, "northEast": 3 } }
+            """;
+
+        Assert.Throws<InvalidDataException>(() => Preset.Parse(json));
+    }
+
+    [Fact]
+    public void PresetWithACornerOffACellEdgeIsRefused()
+    {
+        const string json = """
+            { "places": [ { "xCm": 0, "zCm": 0, "headingCentiDegrees": 0 } ],
+              "corner": { "xCm": 5, "zCm": 0, "west": 1, "southEast": 2, "northEast": 3 } }
+            """;
+
+        Assert.Throws<InvalidDataException>(() => Preset.Parse(json));
+    }
 }
