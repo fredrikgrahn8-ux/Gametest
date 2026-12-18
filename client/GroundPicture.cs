@@ -16,6 +16,19 @@ internal static class GroundPicture
     private const int HalfWorldCm = 200_000;
     private const int PixelCm = 500;
 
+    /// <summary>The height the ramp reaches white at, a little above the highest ridge (about 215 m).</summary>
+    private const int TopCm = 22_000;
+
+    private const int ContourCm = 2_500;
+
+    private static readonly int[][] Stops =
+    [
+        [0, 50, 130, 60],
+        [85, 170, 165, 70],
+        [170, 150, 105, 65],
+        [255, 245, 245, 245],
+    ];
+
     /// <summary>Draws the picture; north (larger z) is up and west (smaller x) is left.</summary>
     public static Image Draw(Ground ground)
     {
@@ -29,32 +42,86 @@ internal static class GroundPicture
                 var x = (px * PixelCm) - HalfWorldCm;
                 var height = ground.HeightCm(x, z);
                 var west = px == 0 ? height : ground.HeightCm(x - PixelCm, z);
-                image.SetPixel(px, py, Colour(height, height - west, ground.Passable(x, z)));
+                var north = py == 0 ? height : ground.HeightCm(x, z + PixelCm);
+                image.SetPixel(px, py, Colour(height, west, north, ground.Passable(x, z)));
             }
         }
 
+        DrawScaleAndNorth(image);
         return image;
     }
 
-    private static Color Colour(int heightCm, int westRiseCm, bool passable)
+    private static Color Colour(int heightCm, int westCm, int northCm, bool passable)
     {
         if (heightCm <= 0)
         {
             return Color.Color8(40, 90, 160);
         }
 
-        var shade = Math.Clamp(westRiseCm / 4, -40, 40);
-        var ramp = Math.Min(heightCm / 40, 120);
-        var red = 70 + (ramp / 2) + shade;
-        var green = 100 + ramp + shade;
-        var blue = 60 + (ramp / 2) + shade;
-        if (!passable)
+        var t = Math.Min(heightCm * 255 / TopCm, 255);
+        var i = t < Stops[1][0] ? 0 : (t < Stops[2][0] ? 1 : 2);
+        var span = Stops[i + 1][0] - Stops[i][0];
+        var into = t - Stops[i][0];
+        var rgb = new int[3];
+        for (var c = 0; c < 3; c++)
         {
-            red += 50;
-            green -= 25;
-            blue -= 25;
+            rgb[c] = Stops[i][c + 1] + ((Stops[i + 1][c + 1] - Stops[i][c + 1]) * into / span);
         }
 
-        return Color.Color8((byte)Math.Clamp(red, 0, 255), (byte)Math.Clamp(green, 0, 255), (byte)Math.Clamp(blue, 0, 255));
+        var shade = Math.Clamp((heightCm - westCm) / 2, -70, 70);
+        var contour = (heightCm / ContourCm != westCm / ContourCm) || (heightCm / ContourCm != northCm / ContourCm);
+        for (var c = 0; c < 3; c++)
+        {
+            rgb[c] += shade;
+            if (contour)
+            {
+                rgb[c] = rgb[c] * 55 / 100;
+            }
+        }
+
+        if (!passable)
+        {
+            rgb[0] += 40;
+            rgb[1] -= 20;
+            rgb[2] -= 20;
+        }
+
+        return Color.Color8((byte)Math.Clamp(rgb[0], 0, 255), (byte)Math.Clamp(rgb[1], 0, 255), (byte)Math.Clamp(rgb[2], 0, 255));
+    }
+
+    private static void Rect(Image image, int x0, int y0, int w, int h, Color colour)
+    {
+        for (var y = y0; y < y0 + h; y++)
+        {
+            for (var x = x0; x < x0 + w; x++)
+            {
+                image.SetPixel(x, y, colour);
+            }
+        }
+    }
+
+    /// <summary>A 1 km scale bar (200 px) with end ticks at the lower left, and an N with a tick at the top edge.</summary>
+    private static void DrawScaleAndNorth(Image image)
+    {
+        var black = Color.Color8(0, 0, 0);
+        var white = Color.Color8(255, 255, 255);
+        Rect(image, 16, 764, 208, 20, black);
+        Rect(image, 20, 776, 200, 4, white);
+        Rect(image, 20, 768, 4, 12, white);
+        Rect(image, 216, 768, 4, 12, white);
+
+        string[] n = ["X...X", "XX..X", "X.X.X", "X..XX", "X...X"];
+        Rect(image, 388, 4, 24, 28, black);
+        Rect(image, 398, 4, 4, 6, white);
+        for (var row = 0; row < n.Length; row++)
+        {
+            for (var col = 0; col < 5; col++)
+            {
+                if (n[row][col] == 'X')
+                {
+                    Rect(image, 390 + (col * 4), 12 + (row * 4), 4, 4, white);
+                }
+            }
+        }
     }
 }
