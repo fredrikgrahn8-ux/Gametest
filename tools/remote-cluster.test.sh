@@ -2,6 +2,7 @@
 # Tests tools/remote-cluster.sh against a stub cluster.sh and a stub docker. Never runs the real ones.
 # tools/remote-cluster.test.sh
 set -uo pipefail
+trap "" PIPE
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 script="$here/remote-cluster.sh"
@@ -21,7 +22,7 @@ cat >"$work/bin/docker" <<STUB
 #!/usr/bin/env bash
 echo "\$PWD docker \$*" >>"$work/docker.log"
 if [[ "\$*" == *" logs "* ]]; then
-    [[ -e "$work/never-ready" ]] || echo "gateway-1  | listening on udp 0.0.0.0:7777"
+    [[ -e "$work/never-ready" || "\$*" != *" --since "* ]] || echo "gateway-1  | listening on udp 0.0.0.0:7777"
 fi
 exit 0
 STUB
@@ -38,7 +39,7 @@ chmod +x "$work/bin/docker" "$work/cluster-stub.sh"
 
 export PATH="$work/bin:$PATH" HOME="$work/home" CLUSTER_SH="$work/cluster-stub.sh" XDG_RUNTIME_DIR="$work/run"
 unset SSH_ORIGINAL_COMMAND
-export CLUSTER_READY_SECONDS=4 CLUSTER_STOP_SECONDS=5
+export CLUSTER_READY_SECONDS=4 CLUSTER_STOP_SECONDS=5 CLUSTER_HEARTBEAT_SECONDS=60
 
 total=0
 passed=0
@@ -65,6 +66,10 @@ refused=(
     'cluster 28 medium'
     $'cluster 28\nrm -rf ~'
     'cluster 28 small -x'
+    'cluster 28 '
+    ' cluster 28'
+    'cluster 28 '$'\t'
+    'cluster 28 three-corner'
     ''
 )
 for line in "${refused[@]}"; do
@@ -148,6 +153,66 @@ grep -qx ready "$work/out2"
 check "a new cluster starts after the old one stopped" $?
 exec 8>&-
 wait "$pid2"
+
+# Heartbeat: "alive" lines keep it up, other lines do not count, then silence stops it.
+export CLUSTER_HEARTBEAT_SECONDS=3
+fifo4="$work/in4"
+mkfifo "$fifo4"
+set -m
+"$script" "cluster 33" <"$fifo4" >"$work/out4" 2>&1 &
+pid4=$!
+set +m
+exec 5>"$fifo4"
+for _ in $(seq 40); do grep -qx ready "$work/out4" 2>/dev/null && break; sleep 0.2; done
+for _ in 1 2 3 4 5; do echo alive >&5; sleep 1; done
+left_running
+check "heartbeat: alive lines keep the cluster up past the timeout" $?
+for _ in 1 2 3 4 5 6; do echo "noise" >&5 2>/dev/null; sleep 1; done
+for _ in $(seq 20); do kill -0 "$pid4" 2>/dev/null || break; sleep 0.5; done
+! kill -0 "$pid4" 2>/dev/null && grep -qx stopped "$work/out4" && ! left_running
+check "heartbeat: no alive line for the timeout stops the cluster (input still open)" $?
+exec 5>&-
+wait "$pid4" 2>/dev/null
+
+# The 8 hour limit (shortened).
+export CLUSTER_HEARTBEAT_SECONDS=60
+fifo5="$work/in5"
+mkfifo "$fifo5"
+set -m
+CLUSTER_LIMIT_SECONDS=3 "$script" "cluster 34" <"$fifo5" >"$work/out5" 2>&1 &
+pid5=$!
+set +m
+exec 4>"$fifo5"
+for _ in $(seq 40); do kill -0 "$pid5" 2>/dev/null || break; sleep 0.5; done
+! kill -0 "$pid5" 2>/dev/null && grep -qx stopped "$work/out5" && ! left_running
+check "the limit stops the cluster" $?
+exec 4>&-
+
+# The client's output is closed (a reader that is already gone) while the input stays open: stopped, nothing left.
+fifo6="$work/in6"
+mkfifo "$fifo6"
+set -m
+( "$script" "cluster 35" <"$fifo6" 2>&1; echo "exit $?" >"$work/exit6" ) | { :; } &
+set +m
+exec 3>"$fifo6"
+for _ in $(seq 40); do [[ -e "$work/exit6" ]] && break; sleep 0.5; done
+[[ -e "$work/exit6" ]] && ! left_running
+check "closed output: the cluster is stopped and nothing is left" $?
+exec 3>&-
+
+# Two cached builds with the same short sha: refused, and no down is guessed.
+mkdir -p "$work/home/.cache/gametest/cluster/abc1234cafe"
+touch "$work/home/.cache/gametest/cluster/abc1234cafe/compose.yml"
+: >"$work/docker.log"
+fifo7="$work/in7"
+mkfifo "$fifo7"
+exec 6<>"$fifo7"
+out="$("$script" "cluster 36" <"$fifo7" 2>&1)"
+rc=$?
+exec 6>&-
+[[ $rc -eq 1 && "$out" == *"more than one"* ]] && ! grep -q " down" "$work/docker.log" && ! left_running
+check "ambiguous directory: refused, no down, nothing left" $?
+rm -rf "$work/home/.cache/gametest/cluster/abc1234cafe"
 
 echo "ok $passed of $total"
 [[ $passed -eq $total ]]

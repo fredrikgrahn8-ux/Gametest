@@ -3,9 +3,11 @@
 # In authorized_keys: restrict,command="<path>/tools/remote-cluster.sh" ssh-ed25519 ...
 # The line the client sent (SSH_ORIGINAL_COMMAND, or the first argument when testing):
 #   cluster <pull request, 1-6 digits> [small|full [preset of a-z, 0-9 and -]]
-# Prints cluster.sh's lines, then "ready" when the gateway listens; then blocks on its input. At end of input, on a
-# signal, or after 8 hours it stops the cluster and prints "stopped". Anything else: "refused", exit 1.
+# Prints cluster.sh's lines, then "ready" when the gateway listens; then reads its input, where the client writes a
+# line "alive" every 15 seconds. The cluster is stopped ("stopped" is printed) at end of input, when no "alive" has come
+# for 60 seconds (other lines are ignored), on a signal or a closed output, or after 8 hours. Anything else: "refused", exit 1.
 set -uo pipefail
+trap '' PIPE
 
 line="${SSH_ORIGINAL_COMMAND-${1-}}"
 re='^cluster ([0-9]{1,6})( (small|full)( ([a-z0-9][a-z0-9-]*))?)?$'
@@ -20,6 +22,7 @@ preset="${BASH_REMATCH[5]:-}"
 ready_seconds="${CLUSTER_READY_SECONDS:-180}"
 stop_seconds="${CLUSTER_STOP_SECONDS:-30}"
 limit_seconds="${CLUSTER_LIMIT_SECONDS:-28800}"
+heartbeat_seconds="${CLUSTER_HEARTBEAT_SECONDS:-60}"
 cluster_sh="${CLUSTER_SH:-$HOME/.local/bin/cluster.sh}"
 if [[ "$form" = "full" ]]; then compose_file="compose.full.yml"; else compose_file="compose.yml"; fi
 
@@ -32,6 +35,7 @@ if ! flock -n 9; then
     exit 1
 fi
 
+since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 log="$state/cluster.log"
 : >"$log"
 args=("$pr")
@@ -45,15 +49,23 @@ pgid=$!
 set +m
 
 cdir=""
+ambiguous=0
 shown=0
 stopped=0
+
+# A closed output (the client is gone) stops the cluster.
+say() {
+    printf '%s\n' "$1" || { stop_cluster; exit 1; }
+}
 
 show_new() {
     local total
     total="$(wc -l <"$log")"
     if ((total > shown)); then
-        tail -n +"$((shown + 1))" "$log" | head -n "$((total - shown))"
+        local text
+        text="$(tail -n +"$((shown + 1))" "$log" | head -n "$((total - shown))")"
         shown="$total"
+        say "$text"
     fi
 }
 
@@ -61,15 +73,20 @@ show_new() {
 # ~/.cache/gametest/cluster/<sha>, so the short sha is a prefix of exactly one directory name.
 find_dir() {
     [[ -n "$cdir" ]] && return 0
-    local short d
+    local short d found=()
     short="$(sed -n 's/^cluster of pull request #[0-9]*, commit \([0-9a-f]\{7,40\}\),.*/\1/p' "$log" | head -n 1)"
     [[ -n "$short" ]] || return 1
     for d in "$HOME/.cache/gametest/cluster/$short"*/; do
-        if [[ -f "${d}$compose_file" ]]; then
-            cdir="${d%/}"
-            return 0
-        fi
+        [[ -f "${d}$compose_file" ]] && found+=("${d%/}")
     done
+    if ((${#found[@]} > 1)); then
+        ambiguous=1
+        return 1
+    fi
+    if ((${#found[@]} == 1)); then
+        cdir="${found[0]}"
+        return 0
+    fi
     return 1
 }
 
@@ -89,14 +106,17 @@ stop_cluster() {
     fi
     kill -KILL -- "-$pgid" 2>/dev/null
     show_new
-    echo "stopped"
+    echo "stopped" || true
 }
+# Every way out after the start goes through the stop.
 trap 'stop_cluster; exit 1' HUP INT TERM
+trap 'stop_cluster' EXIT
 
 # Waits up to $1 seconds for a line of input; 0 = got a line, 1 = input closed, 2 = timed out.
 wait_input() {
     local rc
-    IFS= read -r -t "$1" _ 2>/dev/null
+    line_read=""
+    IFS= read -r -t "$1" line_read 2>/dev/null
     rc=$?
     ((rc == 0)) && return 0
     ((rc > 128)) && return 2
@@ -106,7 +126,7 @@ wait_input() {
 is_ready() {
     local out
     find_dir || return 1
-    out="$(cd "$cdir" && timeout 10 docker compose -f "$compose_file" logs --no-color gateway 2>/dev/null)" || true
+    out="$(cd "$cdir" && timeout 10 docker compose -f "$compose_file" logs --no-color --since "$since" gateway 2>/dev/null)" || true
     grep -q "listening on udp" <<<"$out"
 }
 
@@ -116,6 +136,10 @@ ready=0
 while ((SECONDS - start < ready_seconds)); do
     show_new
     if ! kill -0 -- "-$pgid" 2>/dev/null; then break; fi
+    if ((ambiguous)); then
+        say "more than one cached build matches the cluster's commit"
+        break
+    fi
     if is_ready; then
         ready=1
         break
@@ -129,21 +153,25 @@ while ((SECONDS - start < ready_seconds)); do
 done
 show_new
 if ((!ready)); then
-    echo "not ready"
+    say "not ready"
     stop_cluster
     exit 1
 fi
-echo "ready"
+say "ready"
 
-# Blocks on the input; the end of it, or the limit, stops the cluster.
+# Reads the heartbeat: "alive" lines keep the cluster up; the end of input, 60 seconds without one, or the limit stops it.
 start=$SECONDS
+last_alive=$SECONDS
 while true; do
     left=$((limit_seconds - (SECONDS - start)))
-    ((left > 0)) || break
-    wait_input "$((left < 5 ? left : 5))"
+    quiet=$((heartbeat_seconds - (SECONDS - last_alive)))
+    ((left > 0 && quiet > 0)) || break
+    wait_for=$((left < quiet ? left : quiet))
+    wait_input "$((wait_for < 5 ? wait_for : 5))"
     rc=$?
     show_new
     ((rc == 1)) && break
+    [[ "${line_read-}" == "alive" ]] && last_alive=$SECONDS
     if ! kill -0 -- "-$pgid" 2>/dev/null; then break; fi
 done
 stop_cluster
