@@ -31,8 +31,24 @@ public sealed class Cell
     /// <summary>A released player's bridge ends after this many turns.</summary>
     public const uint BridgeLifetimeTurns = 5;
 
+    /// <summary>
+    /// A shadow's movement is taken from its speed over at least this many turns, a second: a shadow comes once a
+    /// server turn, holding the client's latest state, and the client counts 15 turns a second to the server's 10, so
+    /// over one turn a walking body seems to move one or two client turns' way, and could seem to run. Until a second
+    /// of a shadow has come it is still.
+    /// </summary>
+    public const uint ShadowSpeedSpanTurns = 10;
+
+    private const int ServerTurnsPerSecond = 1000 / TurnClock.TurnMilliseconds;
+
     private readonly SortedDictionary<int, Member> members = [];
     private readonly SortedDictionary<int, (Other[] Players, uint Turn)> shadows = [];
+
+    // How each shadowed player moves, by id, from the shadows' states as they came.
+    private readonly Dictionary<int, ShadowTrack> tracks = [];
+
+    // Each marking member's lock, by the marker's id: the target's id and the quality in tenths of a percent.
+    private readonly SortedDictionary<int, (int Target, int Quality)> locks = [];
 
     // Players expected to be taken up from their next state, after their cells came here from a fallen server.
     private readonly HashSet<int> expected = [];
@@ -106,6 +122,7 @@ public sealed class Cell
     public IReadOnlyList<(int PlayerId, PlayerLeft Message)> Leave(int playerId)
     {
         expected.Remove(playerId);
+        locks.Remove(playerId);
         if (!members.Remove(playerId))
         {
             return [];
@@ -153,7 +170,8 @@ public sealed class Cell
     /// <summary>
     /// Removes a player that another cell server takes over, without telling anyone it left, and returns its
     /// whole state; null for an unknown player. The others keep seeing it at its last state (a bridge) until a
-    /// neighbour's shadows list it, or for <see cref="BridgeLifetimeTurns"/> turns.
+    /// neighbour's shadows list it, or for <see cref="BridgeLifetimeTurns"/> turns. Its lock, if it had one, is
+    /// dropped: a lock does not go with a hand-over.
     /// </summary>
     public HandOver? Release(int playerId)
     {
@@ -161,6 +179,8 @@ public sealed class Cell
         {
             return null;
         }
+
+        locks.Remove(playerId);
 
         bridges[playerId] = (member.State, Turn, member.LastTurn, member.State, member.Place);
         return new HandOver(playerId, member.State, member.LastTurn, Place: member.Place);
@@ -220,7 +240,9 @@ public sealed class Cell
     /// <summary>
     /// Replaces the shadows from <paramref name="fromServer"/>, received at <paramref name="turn"/>. A shadow ends
     /// the player's bridge, unless the bridge has moved since the hand-over and the shadow still shows the state
-    /// the player was handed over with: the new owner has not yet had a newer state, and the bridge has.
+    /// the player was handed over with: the new owner has not yet had a newer state, and the bridge has. Each
+    /// shadow's state is also taken for its movement (<see cref="ShadowSpeedSpanTurns"/>); a second copy of a player
+    /// in the same turn is not.
     /// </summary>
     public void SetShadows(int fromServer, Other[] players, uint turn)
     {
@@ -228,6 +250,13 @@ public sealed class Cell
         shadows[fromServer] = ([.. players], turn);
         foreach (var player in players)
         {
+            if (!tracks.TryGetValue(player.PlayerId, out var track))
+            {
+                track = new ShadowTrack();
+                tracks[player.PlayerId] = track;
+            }
+
+            track.Take(player.State, turn);
             if (bridges.TryGetValue(player.PlayerId, out var bridge)
                 && bridge.State != bridge.HandedOver
                 && player.State == bridge.HandedOver)
@@ -259,10 +288,12 @@ public sealed class Cell
 
     /// <summary>
     /// Sets the turn the host gives, drops shadows more than <see cref="ShadowLifetimeTurns"/> turns old and bridges
-    /// more than <see cref="BridgeLifetimeTurns"/> turns old, and returns, for each own player, the other own
-    /// players, the bridges and the live shadows. Each id is listed once: an own player before a bridge, a bridge
-    /// before a shadow. Each other carries its place number and how it takes in the receiver: by the receiver's
-    /// movement (<see cref="MovementOf"/>) and the distance between them (<see cref="Signature.Perceive"/>).
+    /// more than <see cref="BridgeLifetimeTurns"/> turns old, steps each lock once (<see cref="SensorLock.Step"/>), and
+    /// returns, for each own player, the other own players, the bridges and the live shadows. Each id is listed once:
+    /// an own player before a bridge, a bridge before a shadow. Each other carries its place number, how it takes in
+    /// the receiver: by the receiver's movement (<see cref="MovementOf"/>) and the distance between them
+    /// (<see cref="Signature.Perceive"/>), and, when the receiver has marked it, the receiver's lock in whole percent.
+    /// A lock whose target is gone or beyond <see cref="SensorLock.MarkRangeCm"/> is dropped for good.
     /// </summary>
     public IReadOnlyList<(int PlayerId, WorldState Message)> Tick(uint turn)
     {
@@ -277,15 +308,46 @@ public sealed class Cell
             bridges.Remove(id);
         }
 
-        Other[] seen =
-        [
-            .. Copies,
-            .. bridges.Select(b => new Other(b.Key, b.Value.State, Place: b.Value.Place)),
-            .. shadows.Values.SelectMany(s => s.Players),
-        ];
-        seen = [.. seen.DistinctBy(o => o.PlayerId)];
+        var shadowed = shadows.Values.SelectMany(s => s.Players).Select(p => p.PlayerId).ToHashSet();
+        foreach (var id in tracks.Keys.Where(id => !shadowed.Contains(id)).ToList())
+        {
+            tracks.Remove(id);
+        }
+
+        var seen = Seen();
+        StepLocks(seen);
         return [.. members.Select(m => (m.Key, new WorldState(turn, [.. Perceived(m.Key, m.Value, seen)])))];
     }
+
+    /// <summary>
+    /// Marks, for a member, the nearest other within <see cref="SensorLock.MarkRangeCm"/>: an own player, a bridge or
+    /// a shadow, the lowest id when two are as near, and starts a lock on it at 0. Returns the target's id; null, and
+    /// nothing changes, for a member that already has a lock, a player that is not a member, or no one within range.
+    /// </summary>
+    public int? Mark(int markerId)
+    {
+        if (!members.TryGetValue(markerId, out var marker) || locks.ContainsKey(markerId))
+        {
+            return null;
+        }
+
+        var inRange = Seen()
+            .Where(o => o.PlayerId != markerId)
+            .Select(o => (o.PlayerId, Distance: DistanceCm(marker.State, o.State)))
+            .Where(o => SensorLock.InMarkRange(o.Distance))
+            .ToList();
+        if (inRange.Count == 0)
+        {
+            return null;
+        }
+
+        var target = inRange.MinBy(o => (o.Distance, o.PlayerId)).PlayerId;
+        locks[markerId] = (target, 0);
+        return target;
+    }
+
+    /// <summary>Lets go of a player's mark: its lock is gone at once. Returns whether there was one.</summary>
+    public bool ClearMark(int markerId) => locks.Remove(markerId);
 
     /// <summary>
     /// How a member moves, from its speed between its last two states: a member with one state is still, and so is
@@ -300,10 +362,13 @@ public sealed class Cell
     /// <see cref="Protocol.Protocol.ClientTurnsPerSecond"/>. A speed past <see cref="int.MaxValue"/> is
     /// <see cref="int.MaxValue"/>.
     /// </summary>
-    public static int SpeedCmPerSecond(State from, State to, uint turns)
+    public static int SpeedCmPerSecond(State from, State to, uint turns) =>
+        Speed(from, to, turns, Protocol.Protocol.ClientTurnsPerSecond);
+
+    private static int Speed(State from, State to, uint turns, int turnsPerSecond)
     {
         ArgumentOutOfRangeException.ThrowIfZero(turns);
-        var speed = Math.Round(Distance(from, to) * Protocol.Protocol.ClientTurnsPerSecond / turns);
+        var speed = Math.Round(Distance(from, to) * turnsPerSecond / turns);
         return speed >= int.MaxValue ? int.MaxValue : (int)speed;
     }
 
@@ -326,13 +391,61 @@ public sealed class Cell
             ? Signature.MovementFromSpeed(SpeedCmPerSecond(previous.State, member.State, last - previous.Turn))
             : Movement.Still;
 
-    private static IEnumerable<Other> Perceived(int playerId, Member receiver, Other[] seen)
+    private IEnumerable<Other> Perceived(int playerId, Member receiver, Other[] seen)
     {
         var movement = HowMoves(receiver);
+        var (target, quality) = locks.TryGetValue(playerId, out var held) ? held : (0, 0);
         return seen
             .Where(o => o.PlayerId != playerId)
-            .Select(o => o with { NoticesYou = (byte)Signature.Perceive(movement, DistanceCm(receiver.State, o.State)) });
+            .Select(o => o with
+            {
+                NoticesYou = (byte)Signature.Perceive(movement, DistanceCm(receiver.State, o.State)),
+                YourLock = o.PlayerId == target ? (byte)(quality / 10) : (byte)0,
+            });
     }
+
+    // The other own players, the bridges and the shadows, each id once: an own player before a bridge, a bridge
+    // before a shadow.
+    private Other[] Seen()
+    {
+        Other[] seen =
+        [
+            .. Copies,
+            .. bridges.Select(b => new Other(b.Key, b.Value.State, Place: b.Value.Place)),
+            .. shadows.Values.SelectMany(s => s.Players),
+        ];
+        return [.. seen.DistinctBy(o => o.PlayerId)];
+    }
+
+    // Steps each lock once against its target as seen now; drops one whose target is gone or out of range. Every
+    // marker is a member: a lock goes when its marker leaves or is released.
+    private void StepLocks(Other[] seen)
+    {
+        var byId = seen.ToDictionary(o => o.PlayerId);
+        foreach (var (markerId, (targetId, quality)) in locks.ToList())
+        {
+            if (!byId.TryGetValue(targetId, out var target))
+            {
+                locks.Remove(markerId);
+                continue;
+            }
+
+            var distance = DistanceCm(members[markerId].State, target.State);
+            if (!SensorLock.InMarkRange(distance))
+            {
+                locks.Remove(markerId);
+                continue;
+            }
+
+            locks[markerId] = (targetId, SensorLock.Step(quality, MovementOfOther(targetId), distance));
+        }
+    }
+
+    // How another player moves: a member by its client turns, a bridge as still, a shadow by its track.
+    private Movement MovementOfOther(int playerId) =>
+        members.TryGetValue(playerId, out var member) ? HowMoves(member)
+        : bridges.ContainsKey(playerId) ? Movement.Still
+        : tracks[playerId].Movement;
 
     private void Add(int playerId, Member member)
     {
@@ -343,6 +456,36 @@ public sealed class Cell
 
         bridges.Remove(playerId);
         expected.Remove(playerId);
+    }
+
+    /// <summary>A shadowed player's states as they came, a server turn each, and the movement they show.</summary>
+    private sealed class ShadowTrack
+    {
+        // The states from the newest that is at least ShadowSpeedSpanTurns old up to the latest, oldest first.
+        private readonly List<(State State, uint Turn)> samples = [];
+
+        public Movement Movement { get; private set; } = Movement.Still;
+
+        /// <summary>Takes a state that came at a server turn; one at the same turn as the last, or older, is ignored.</summary>
+        public void Take(State state, uint turn)
+        {
+            if (samples.Count > 0 && turn <= samples[^1].Turn)
+            {
+                return;
+            }
+
+            samples.Add((state, turn));
+            while (samples.Count > 1 && turn - samples[1].Turn >= ShadowSpeedSpanTurns)
+            {
+                samples.RemoveAt(0);
+            }
+
+            var (oldest, since) = samples[0];
+            if (turn - since >= ShadowSpeedSpanTurns)
+            {
+                Movement = Signature.MovementFromSpeed(Speed(oldest, state, turn - since, ServerTurnsPerSecond));
+            }
+        }
     }
 
     private sealed class Member(State state, uint? lastTurn, byte place)

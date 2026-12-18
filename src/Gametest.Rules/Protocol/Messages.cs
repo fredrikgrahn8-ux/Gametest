@@ -30,6 +30,8 @@ public readonly record struct State(
 [UnionTag(typeof(WorldState), 2)]
 [UnionTag(typeof(PlayerLeft), 3)]
 [UnionTag(typeof(TestInfo), 4)]
+[UnionTag(typeof(Mark), 5)]
+[UnionTag(typeof(ClearMark), 6)]
 public interface IMessage
 {
 }
@@ -52,14 +54,17 @@ public sealed record Welcome(
 /// One other player's state in a <see cref="WorldState"/>: <paramref name="NoticesYou"/> is how this other takes in
 /// the receiver (a <c>Gametest.Logic.Perception</c> as a byte, 0 not noticed), and <paramref name="Place"/> the
 /// other's preset place number, counted from 1, or 0 when it is not known. Between the servers, in
-/// <see cref="ShadowCopies"/>, NoticesYou is 0: each receiver's own cell works it out.
+/// <see cref="ShadowCopies"/>, NoticesYou is 0: each receiver's own cell works it out. <paramref name="YourLock"/> is
+/// the receiver's lock on this other in whole percent, rounded down, 0 to 100; 0 when the receiver has not marked it,
+/// and always 0 between the servers.
 /// </summary>
 [MessagePackObject]
 public sealed record Other(
     [property: Key(0)] int PlayerId,
     [property: Key(1)] State State,
     [property: Key(2)] byte NoticesYou = 0,
-    [property: Key(3)] byte Place = 0);
+    [property: Key(3)] byte Place = 0,
+    [property: Key(4)] byte YourLock = 0);
 
 /// <summary>Server to client, unreliable: where the other players are.</summary>
 [MessagePackObject]
@@ -80,6 +85,17 @@ public sealed record PlayerLeft(
 public sealed record TestInfo(
     [property: Key(0)] int CellServer,
     [property: Key(1)] BorderSegment[] Borders) : IMessage;
+
+/// <summary>
+/// Client to server, reliable: mark the nearest other player within range and start a lock on it. A client that
+/// already has a lock, or has no one within range, changes nothing.
+/// </summary>
+[MessagePackObject]
+public sealed record Mark : IMessage;
+
+/// <summary>Client to server, reliable: let go of the mark; the lock falls to 0 at once. Without a mark it changes nothing.</summary>
+[MessagePackObject]
+public sealed record ClearMark : IMessage;
 
 /// <summary>The gateway's answer to LAN discovery.</summary>
 [MessagePackObject]
