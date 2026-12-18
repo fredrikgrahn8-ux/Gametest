@@ -26,7 +26,7 @@ shape tests that catch holes, floating parts and a length that does not match.
 - **`Mesh`:**
   - `public sealed record Mesh(float[] Positions, float[] Normals, int[] Indices)`;
   - three floats a vertex, three indices a triangle;
-  - triangles wind counter-clockwise seen from outside, which is Godot's front face. The signed volume of a closed
+  - triangles wind counter-clockwise seen from outside. Godot's front face is clockwise, so the client (pull request 3) reverses each triangle at the boundary. The signed volume of a closed
     mesh is positive.
 - **`Lathe.Turn(IReadOnlyList<(float X, float Radius)> profile, int segments)`** turns a profile about the x axis.
   - A radius of 0 at either end closes that end in a point.
