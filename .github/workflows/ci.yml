@@ -12,8 +12,6 @@
 #   cluster    the gateway, the cell server and the service host for Linux, uploaded as cluster-linux (tools/cluster.sh fetches it)
 #   smoke      that cluster (two cell servers, the service host and PostgreSQL) started with Docker Compose and one
 #              headless client: it must join and all keep running
-#
-# On trial, outside judges (hand-over 7.1; blocks nothing until the owner has written its floors):
 #   botcheck   that cluster with 30 bots walking for 60 s while cellserver-1 is frozen and replaced (tools/bot-check.sh):
 #              red when a player is twice or nowhere, a replaced server's write was accepted, or a figure is under a
 #              floor in thresholds/bot-check.json
@@ -287,7 +285,7 @@ jobs:
   judges:
     name: judges
     if: always()
-    needs: [build, sonarqube, client, bot, cluster, smoke]
+    needs: [build, sonarqube, client, bot, cluster, smoke, botcheck]
     runs-on: ubuntu-latest
     steps:
       - name: Every judge green
