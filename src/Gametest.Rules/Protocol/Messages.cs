@@ -42,13 +42,17 @@ public sealed record PlayerState(
     [property: Key(0)] uint Turn,
     [property: Key(1)] State State) : IMessage;
 
-/// <summary>Server to client, reliable: the answer to a login.</summary>
+/// <summary>
+/// Server to client, reliable: the answer to a login. <paramref name="Helmet"/> is the player's own helmet, a
+/// <c>Gametest.Logic.HelmetKind</c> as a byte: 0 simple, 1 sensor.
+/// </summary>
 [MessagePackObject]
 public sealed record Welcome(
     [property: Key(0)] int PlayerId,
     [property: Key(1)] uint Turn,
     [property: Key(2)] State Place,
-    [property: Key(3)] string ServerCommit) : IMessage;
+    [property: Key(3)] string ServerCommit,
+    [property: Key(4)] byte Helmet = 0) : IMessage;
 
 /// <summary>
 /// One other player's state in a <see cref="WorldState"/>: <paramref name="NoticesYou"/> is how this other takes in
@@ -57,7 +61,16 @@ public sealed record Welcome(
 /// <see cref="ShadowCopies"/>, NoticesYou is 0: each receiver's own cell works it out. <paramref name="YourLock"/> is
 /// the receiver's lock on this other in whole percent, rounded down, 0 to 100; 0 when the receiver has not marked it,
 /// and always 0 between the servers. <paramref name="Marked"/> is whether the receiver holds a mark on this other, a
-/// lock still at 0 % too; always false between the servers.
+/// lock still at 0 % too; always false between the servers. <paramref name="WarnPercent"/> is this other's lock on the
+/// receiver in whole percent, rounded down, once it has reached the receiver's helmet's threshold
+/// (<c>Gametest.Logic.Helmet.WarnsAt</c>); 0 below it, when this other has no lock on the receiver, and always 0
+/// between the servers.
+/// <para>
+/// The last three keys are for the servers only, and always 0 to a client: <paramref name="Helmet"/> is this other's
+/// helmet (a <c>Gametest.Logic.HelmetKind</c> as a byte, 0 simple, 1 sensor), so a lock on it climbs at its rate;
+/// <paramref name="LockTarget"/> is the player this other holds a lock on, 0 for none, and
+/// <paramref name="LockQuality"/> that lock in tenths of a percent, 0 to 1000, so the target's own cell can warn it.
+/// </para>
 /// </summary>
 [MessagePackObject]
 public sealed record Other(
@@ -66,7 +79,11 @@ public sealed record Other(
     [property: Key(2)] byte NoticesYou = 0,
     [property: Key(3)] byte Place = 0,
     [property: Key(4)] byte YourLock = 0,
-    [property: Key(5)] bool Marked = false);
+    [property: Key(5)] bool Marked = false,
+    [property: Key(6)] byte WarnPercent = 0,
+    [property: Key(7)] byte Helmet = 0,
+    [property: Key(8)] int LockTarget = 0,
+    [property: Key(9)] int LockQuality = 0);
 
 /// <summary>Server to client, unreliable: where the other players are.</summary>
 [MessagePackObject]

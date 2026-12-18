@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Threading.Channels;
+using Gametest.Logic;
 using Gametest.Rules;
 using Gametest.Rules.Protocol;
 using MessagePack;
@@ -393,7 +394,7 @@ public sealed class CellHost
             case IncomingKind.Joined:
                 if (TryDecodeEnvelope(item.Data) is { Payload: { } payload } joined && Codec.TryDecodeInternal<JoinReply>(payload) is { } reply)
                 {
-                    Join(joined.PlayerId, reply.Place, reply.PlaceNumber, toPlayers);
+                    Join(joined.PlayerId, reply.Place, reply.PlaceNumber, (HelmetKind)reply.Helmet, toPlayers);
                 }
 
                 break;
@@ -493,12 +494,12 @@ public sealed class CellHost
         }
     }
 
-    private void Join(int playerId, State place, byte placeNumber, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
+    private void Join(int playerId, State place, byte placeNumber, HelmetKind helmet, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
     {
         Welcome welcome;
         try
         {
-            welcome = cell.Join(playerId, place, serverCommit, placeNumber);
+            welcome = cell.Join(playerId, place, serverCommit, placeNumber, helmet);
         }
         catch (InvalidOperationException)
         {

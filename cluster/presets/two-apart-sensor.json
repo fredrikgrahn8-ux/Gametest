@@ -1,0 +1,8 @@
+{
+  "name": "two-apart-sensor",
+  "seed": 1,
+  "places": [
+    { "xCm": -3000, "zCm": 0, "headingCentiDegrees": 9000, "helmet": "simple" },
+    { "xCm": 3000, "zCm": 0, "headingCentiDegrees": -9000, "helmet": "sensor" }
+  ]
+}
