@@ -5,7 +5,7 @@ namespace Gametest.Rules.Protocol;
 /// <summary>Constants both sides of the wire agree on.</summary>
 public static class Protocol
 {
-    public const int Version = 1;
+    public const int Version = 2;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
 
@@ -33,6 +33,7 @@ public readonly record struct State(
 [UnionTag(typeof(Mark), 5)]
 [UnionTag(typeof(ClearMark), 6)]
 [UnionTag(typeof(Fire), 7)]
+[UnionTag(typeof(ServerFigures), 8)]
 public interface IMessage
 {
 }
@@ -150,6 +151,24 @@ public sealed record ClearMark : IMessage;
 /// </summary>
 [MessagePackObject]
 public sealed record Fire : IMessage;
+
+/// <summary>
+/// Server to client, reliable, every 50 turns: a cell server's load figures for the window just ended. It has no
+/// effect on the game and a client ignores it. Times are in microseconds; the bytes are means per client-second,
+/// counted as encoded payload lengths without transport headers. <paramref name="Clients"/> is the mean number of
+/// players present, rounded.
+/// </summary>
+[MessagePackObject]
+public sealed record ServerFigures(
+    [property: Key(0)] int Server,
+    [property: Key(1)] int Turns,
+    [property: Key(2)] int Clients,
+    [property: Key(3)] int MedianTurnMicros,
+    [property: Key(4)] int P99TurnMicros,
+    [property: Key(5)] int LongestTurnMicros,
+    [property: Key(6)] int LongestGcPauseMicros,
+    [property: Key(7)] int DownBytesPerClientPerSecond,
+    [property: Key(8)] int UpBytesPerClientPerSecond) : IMessage;
 
 /// <summary>The gateway's answer to LAN discovery.</summary>
 [MessagePackObject]
