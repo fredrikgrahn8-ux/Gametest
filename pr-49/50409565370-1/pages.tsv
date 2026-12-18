@@ -1,0 +1,46 @@
+page	number	name
+A	1	barrel-short
+A	2	barrel-long
+A	3	barrel-thin
+A	4	barrel-thick
+B	5	receiver-short
+B	6	receiver-long
+B	7	receiver-low
+B	8	receiver-high
+C	9	stock-short
+C	10	stock-long
+C	11	grip-upright
+C	12	grip-raked
+D	13	magazine-short
+D	14	magazine-long
+D	15	sight-low
+D	16	sight-high
+E	17	random-1
+E	18	random-2
+E	19	random-3
+E	20	random-4
+F	2	c1: barrel-long
+F	6	c1: receiver-long
+F	10	c1: stock-long
+F	14	c1: magazine-long
+G	2	c2: barrel-long
+G	6	c2: receiver-long
+G	10	c2: stock-long
+G	14	c2: magazine-long
+H	2	c3: barrel-long
+H	6	c3: receiver-long
+H	10	c3: stock-long
+H	14	c3: magazine-long
+I	2	c4: barrel-long
+I	6	c4: receiver-long
+I	10	c4: stock-long
+I	14	c4: magazine-long
+J	2	c5: barrel-long
+J	6	c5: receiver-long
+J	10	c5: stock-long
+J	14	c5: magazine-long
+K	2	c6: barrel-long
+K	6	c6: receiver-long
+K	10	c6: stock-long
+K	14	c6: magazine-long
+ground	-	small-world
