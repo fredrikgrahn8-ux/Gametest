@@ -113,6 +113,21 @@ public class CellShotTests
     }
 
     [Fact]
+    public void ALockCutByAHitIsNotSteppedInTheTickOfTheHitSoItReadsSeventyThenClimbs()
+    {
+        var cell = FullLock();
+        Assert.Equal(1, cell.Mark(2));
+        Assert.Equal(100, Entry(TickThrough(cell, 201, 400), 2, 1).YourLock);
+
+        cell.Fire(1);
+
+        Assert.Equal(70, Entry(cell.Tick(401), 2, 1).YourLock);
+        Assert.Equal(700, cell.Copies.Single(c => c.PlayerId == 2).LockQuality);
+        Assert.Equal(72, Entry(cell.Tick(402), 2, 1).YourLock);
+        Assert.Equal(725, cell.Copies.Single(c => c.PlayerId == 2).LockQuality);
+    }
+
+    [Fact]
     public void AShotLeavesTheShootersOwnLockAlone()
     {
         var cell = FullLock();
@@ -367,6 +382,8 @@ public class CellShotTests
 
         var eastTick = east.Tick(201);
         Assert.Equal(new You(60, 0, 40), YouOf(eastTick, 2));
+        Assert.Equal(70, Entry(eastTick, 2, 1).YourLock);
+        Assert.Equal(700, east.Copies.Single().LockQuality);
 
         // The next copies carry no shot; the west side sees the suit when the target's next copy comes.
         west.SetShadows(2, [.. east.Copies], 201);

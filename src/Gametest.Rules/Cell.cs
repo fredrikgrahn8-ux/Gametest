@@ -50,6 +50,9 @@ public sealed class Cell
     // Each marking member's lock, by the marker's id: the target's id and the quality in tenths of a percent.
     private readonly SortedDictionary<int, (int Target, int Quality)> locks = [];
 
+    // Markers whose lock a hit cut since the last tick: it is shown as cut, so it is not stepped in that tick.
+    private readonly HashSet<int> locksCutByHit = [];
+
     // The shots taken here from a shooter's copy on another cell, by the shooter's id and the shot's server turn, so a
     // copy that comes twice is taken once. Each is kept until a copy that old is no longer taken (ShadowLifetimeTurns).
     private readonly HashSet<(int Shooter, uint ShotTurn)> takenShots = [];
@@ -393,6 +396,7 @@ public sealed class Cell
         var seen = Seen();
         IReadOnlyList<(int PlayerId, WorldState Message)> states =
             [.. members.Select(m => (m.Key, new WorldState(turn, [.. Perceived(m.Key, m.Value, seen)], YouOf(m.Value))))];
+        locksCutByHit.Clear();
         foreach (var member in members.Values)
         {
             member.HitDamage = 0;
@@ -465,6 +469,7 @@ public sealed class Cell
         if (locks.TryGetValue(targetId, out var held) && held.Target == shooterId)
         {
             locks[targetId] = held with { Quality = AimedShot.LockAfterHit(held.Quality) };
+            locksCutByHit.Add(targetId);
         }
 
         if (target.Condition.Body == BodyState.Downed)
@@ -633,6 +638,11 @@ public sealed class Cell
             if (!SensorLock.InMarkRange(distance))
             {
                 locks.Remove(markerId);
+                continue;
+            }
+
+            if (locksCutByHit.Contains(markerId))
+            {
                 continue;
             }
 
