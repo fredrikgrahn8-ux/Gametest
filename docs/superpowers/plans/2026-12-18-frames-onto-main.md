@@ -8,7 +8,7 @@
 
 **Tech Stack:** bash, Docker Compose, Godot 4.7.1 .NET, .NET 10, GitHub Actions.
 
-**Spec:** `docs/superpowers/specs/` — the walking skeleton's design, section "The scene frames", and #16's own plan `docs/superpowers/plans/2026-12-16-walking-skeleton-pr3-frames.md`.
+**Spec:** `docs/superpowers/specs/2026-12-16-walking-skeleton-design.md`, section "The scene frames", and the plan of #16, `docs/superpowers/plans/2026-12-16-walking-skeleton-pr3-frames.md`.
 
 ## Global Constraints
 
