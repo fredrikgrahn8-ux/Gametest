@@ -35,6 +35,13 @@ if ! flock -n 9; then
     exit 1
 fi
 
+# A cluster started by hand (any running Compose project from a cached cluster build) is never attached to or torn down.
+running="$(timeout 10 docker ps --format '{{.Label "com.docker.compose.project.working_dir"}}' 2>/dev/null || true)"
+if grep -q -F "$HOME/.cache/gametest/cluster/" <<<"$running"; then
+    echo "busy: a cluster is already running on this machine"
+    exit 1
+fi
+
 since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 log="$state/cluster.log"
 : >"$log"
@@ -46,6 +53,7 @@ cdir=""
 ambiguous=0
 shown=0
 stopped=0
+forward=1 # until "ready"; after it the cluster's lines go to the log only, so a dead connection cannot block a write
 
 # A closed output (the client is gone) stops the cluster.
 say() {
@@ -59,7 +67,7 @@ show_new() {
         local text
         text="$(tail -n +"$((shown + 1))" "$log" | head -n "$((total - shown))")"
         shown="$total"
-        say "$text"
+        ((forward)) && say "$text"
     fi
 }
 
@@ -159,6 +167,7 @@ if ((!ready)); then
     exit 1
 fi
 say "ready"
+forward=0
 
 # Reads the heartbeat: "alive" lines keep the cluster up; the end of input, 60 seconds without one, or the limit stops it.
 start=$SECONDS

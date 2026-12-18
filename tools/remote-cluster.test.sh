@@ -21,6 +21,10 @@ touch "$dir/compose.yml" "$dir/compose.full.yml"
 cat >"$work/bin/docker" <<STUB
 #!/usr/bin/env bash
 echo "\$PWD docker \$*" >>"$work/docker.log"
+if [[ "\$1 \$2" == "ps --format" ]]; then
+    [[ -e "$work/ps-output" ]] && cat "$work/ps-output"
+    exit 0
+fi
 if [[ "\$*" == *" logs "* ]]; then
     [[ -e "$work/never-ready" || "\$*" != *" --since "* ]] || echo "gateway-1  | listening on udp 0.0.0.0:7777"
 fi
@@ -33,6 +37,7 @@ trap 'echo "the cluster has stopped"; echo "interrupted \$*" >>"$work/interrupte
 echo "\$FORM \$*" >>"$work/started.log"
 echo "cluster of pull request #\$1, commit abc1234, on 10.0.0.1:7777"
 echo "shadows travel through nats"
+if [[ -e "$work/flood" ]]; then sleep 1; yes flood-line | head -n 20000; fi
 while true; do sleep 0.2; done
 STUB
 chmod +x "$work/bin/docker" "$work/cluster-stub.sh"
@@ -117,7 +122,7 @@ check "docker compose down in the cluster's directory with the form's file" $?
 check "SIGINT reached cluster.sh" $?
 ! left_running
 check "nothing left running after stopped" $?
-! grep -v -e " logs " -e " down" "$work/docker.log" | grep -q .
+! grep -v -e " logs " -e " down" -e "ps --format" "$work/docker.log" | grep -q .
 check "docker was only used for logs and down" $?
 
 # Never ready (input kept open): not ready, exit 1, nothing left.
@@ -230,6 +235,46 @@ exec 6>&-
 [[ $rc -eq 1 && "$out" == *"more than one"* ]] && ! grep -q " down" "$work/docker.log" && ! left_running
 check "ambiguous directory: refused, no down, nothing left" $?
 rm -rf "$work/home/.cache/gametest/cluster/abc1234cafe"
+
+# A cluster started by hand (a running Compose project under the cluster cache): refused, nothing started.
+echo "$HOME/.cache/gametest/cluster/abc1234deadbeef" >"$work/ps-output"
+rm -f "$work/started.log"
+out="$("$script" "cluster 37" </dev/null 2>&1)"
+rc=$?
+[[ $rc -eq 1 && "$out" == busy:* && ! -e "$work/started.log" ]] && ! left_running
+check "a cluster started by hand: busy, nothing started" $?
+echo "/home/other/project" >"$work/ps-output"
+fifo9="$work/in9"
+mkfifo "$fifo9"
+set -m
+"$script" "cluster 38" <"$fifo9" >"$work/out9" 2>&1 &
+pid9=$!
+set +m
+exec 3>"$fifo9"
+for _ in $(seq 40); do grep -qx ready "$work/out9" 2>/dev/null && break; sleep 0.2; done
+grep -qx ready "$work/out9"
+check "other Compose projects do not make it busy" $?
+exec 3>&-
+wait "$pid9"
+rm -f "$work/ps-output"
+
+# After ready the cluster's output goes to the log only: a client that reads nothing and sends no alive cannot block it.
+touch "$work/flood"
+export CLUSTER_HEARTBEAT_SECONDS=3
+fifo10="$work/in10"
+mkfifo "$fifo10"
+rm -f "$work/exit10"
+set -m
+( "$script" "cluster 39" <"$fifo10" 2>&1; echo "exit $?" >"$work/exit10" ) | { read -r _; sleep 40; } &
+set +m
+exec 3>"$fifo10"
+for _ in $(seq 30); do [[ -e "$work/exit10" ]] && break; sleep 0.5; done
+[[ -e "$work/exit10" ]] && ! left_running
+check "a client that reads nothing and sends no alive: stopped within the heartbeat time" $?
+exec 3>&-
+pkill -f "sleep 40" 2>/dev/null
+rm -f "$work/flood"
+export CLUSTER_HEARTBEAT_SECONDS=60
 
 echo "ok $passed of $total"
 [[ $passed -eq $total ]]
