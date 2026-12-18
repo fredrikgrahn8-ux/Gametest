@@ -51,6 +51,20 @@ public class PresetTests
     }
 
     [Fact]
+    public void TwoApartHasTwoPlacesSixtyMetresApartOnOneServer()
+    {
+        var preset = Load("two-apart");
+        Assert.Equal("two-apart", preset.Name);
+        Assert.Equal(2, preset.Places.Count);
+        Assert.Equal(6000, preset.Places[1].XCm - preset.Places[0].XCm);
+        Assert.Equal(preset.Places[0].ZCm, preset.Places[1].ZCm);
+        Assert.Equal(new State(-3000, 0, 9000), preset.PlaceFor(0));
+        Assert.Equal(new State(3000, 0, -9000), preset.PlaceFor(1));
+        Assert.False(preset.ShowBorder);
+        Assert.Equal(new HashSet<int> { 1 }, preset.Partition.Servers);
+    }
+
+    [Fact]
     public void AThirdPlayerStandsOneMetreBehindTheLast() =>
         Assert.Equal(new State(350, 0, -9000), TwoClose().PlaceFor(2));
 
