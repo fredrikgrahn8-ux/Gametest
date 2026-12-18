@@ -65,15 +65,6 @@ jobs:
         run: dotnet build --no-restore -c Release $STRICT
       - name: Test
         run: dotnet test --no-build -c Release
-      # Whatever the build and the tests wrote under artifacts/approve/ is what the approve workflow
-      # (approve.yml) may later copy to the locked folders, when the owner lets it through.
-      - name: Keep the candidates for approval
-        if: ${{ hashFiles('artifacts/approve/**') != '' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: approve-candidates
-          path: artifacts/approve/
-          if-no-files-found: error
 
   sonarqube:
     name: sonarqube
@@ -385,7 +376,8 @@ jobs:
               const pct = t => (100 * t).toString() + " %";
               for (const f of fs.readdirSync(actual).filter(f => f.endsWith(".png")).sort()) {
                 let s;
-                if (reports.some(([, r]) => r === null)) s = "no report";
+                // A report that is missing, or lacks either list, reads "no report" instead of stopping the step.
+                if (reports.some(([, r]) => r === null || !Array.isArray(r.newItems) || !Array.isArray(r.failedItems))) s = "no report";
                 else if (reports[0][1].newItems.includes(f)) s = "no counterpart";
                 else {
                   const failedAt = reports.filter(([, r]) => r.failedItems.includes(f)).map(([t]) => t);
