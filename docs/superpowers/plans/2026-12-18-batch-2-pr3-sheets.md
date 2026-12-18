@@ -31,8 +31,11 @@ frozen measures are written as text, on GitHub's machines, five times a run, and
   - nothing else in it: no terrain, no weather, no server.
 - **The silhouette:** black, unshaded, on white.
 - **The lit sheet:**
-  - one directional light, fixed at 45° from above and in front, and a grey ambient;
-  - steel parts (receiver, barrel, sight, sight post) are grey `#6b6e72`, metallic 0.8, roughness 0.4;
+  - one directional light of energy 1.5, without shadows, fixed at 45° from above and in front (from the camera's
+    side, along (0, −1, −1)), and a grey ambient of 0.8;
+  - steel parts (receiver, barrel, sight, sight post) are grey `#6b6e72`, metallic 0.2, roughness 0.6. The first
+    values (metallic 0.8, roughness 0.4, ambient 0.4, energy 1) drew the steel near-black, with nothing for it to
+    reflect; the controller ruled to brighten it on 18 December 2026;
   - polymer parts (stock, grip, magazine) are `#2b2d2f`, metallic 0, roughness 0.8;
   - the background is a flat light grey `#d8d8d8`.
 - **Godot's winding.** Each triangle is reversed when a `Mesh` becomes an `ArrayMesh`. Godot's front face is clockwise,

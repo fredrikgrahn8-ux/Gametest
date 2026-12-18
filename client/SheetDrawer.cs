@@ -18,8 +18,14 @@ public partial class SheetDrawer : Node
     private const string RecipesPrefix = "--recipes=";
     private const string OutPrefix = "--out=";
     private const float CameraDistanceMetres = 10f;
-    private const float TouchToleranceMetres = 0.0005f;
     private const int FramesBeforeCapture = 3;
+
+    // The lit sheet's light, brightened from the plan's first values (ambient 0.4, energy 1, steel metallic 0.8 and
+    // roughness 0.4), which drew the steel near-black: steel now reads clearly lighter than the polymer.
+    private const float AmbientGrey = 0.8f;
+    private const float LightEnergy = 1.5f;
+    private const float SteelMetallic = 0.2f;
+    private const float SteelRoughness = 0.6f;
 
     private static readonly HashSet<string> SteelParts = ["receiver", "barrel", "sight", "sight post"];
 
@@ -32,7 +38,20 @@ public partial class SheetDrawer : Node
     public static bool Asked(IReadOnlyList<string> args) =>
         args.Any(a => a.StartsWith(SheetPrefix, StringComparison.Ordinal));
 
+    /// <summary>Draws the sheet; anything thrown on the way ends the drawer with 1 and the message, never a hang.</summary>
     public override async void _Ready()
+    {
+        try
+        {
+            await Draw();
+        }
+        catch (Exception e)
+        {
+            Fail($"sheet: the drawer stopped: {e.GetType().Name}: {e.Message}");
+        }
+    }
+
+    private async Task Draw()
     {
         var args = OS.GetCmdlineUserArgs();
         var kind = Value(args, SheetPrefix);
@@ -77,7 +96,7 @@ public partial class SheetDrawer : Node
         foreach (var (name, recipe) in recipes)
         {
             var parts = CarbineForm.Build(recipe);
-            if (FailedCheck(parts) is { } failed)
+            if (CarbineChecks.FirstFailure(parts) is { } failed)
             {
                 Fail($"sheet: recipe '{name}' fails the shape check: {failed}");
                 return;
@@ -123,36 +142,6 @@ public partial class SheetDrawer : Node
             .Where(line => line.Trim().Length > 0 && !CarbineRecipeLine.IsHeader(line))
             .Select(CarbineRecipeLine.Parse)
             .ToList();
-
-    /// <summary>The first shape check a form fails, in words, or null when it passes them all.</summary>
-    private static string? FailedCheck(IReadOnlyList<Part> parts)
-    {
-        foreach (var part in parts)
-        {
-            if (!ShapeChecks.IsClosed(part.Mesh))
-            {
-                return $"the {part.Name} is not closed";
-            }
-
-            if (ShapeChecks.SignedVolume(part.Mesh) <= 0)
-            {
-                return $"the {part.Name} has no volume";
-            }
-        }
-
-        var byName = parts.ToDictionary(p => p.Name, p => p.Mesh);
-        foreach (var part in parts.Where(p => p.Name is not ("receiver" or "sight")))
-        {
-            if (!ShapeChecks.Touches(part.Mesh, byName["receiver"], TouchToleranceMetres))
-            {
-                return $"the {part.Name} does not touch the receiver";
-            }
-        }
-
-        return ShapeChecks.Touches(byName["sight"], byName["sight post"], TouchToleranceMetres)
-            ? null
-            : "the sight does not touch the sight post";
-    }
 
     /// <summary>The sheet's own world: an orthographic camera looking along -z, and each form centred in its cell.</summary>
     private void BuildScene(List<IReadOnlyList<Part>> forms)
@@ -247,9 +236,10 @@ public partial class SheetDrawer : Node
         environment.Environment.BackgroundMode = Godot.Environment.BGMode.Color;
         environment.Environment.BackgroundColor = new Color("#d8d8d8");
         environment.Environment.AmbientLightSource = Godot.Environment.AmbientSource.Color;
-        environment.Environment.AmbientLightColor = new Color(0.4f, 0.4f, 0.4f);
+        environment.Environment.AmbientLightColor = new Color(AmbientGrey, AmbientGrey, AmbientGrey);
+        light.LightEnergy = LightEnergy;
         light.Visible = true;
-        var steel = new StandardMaterial3D { AlbedoColor = new Color("#6b6e72"), Metallic = 0.8f, Roughness = 0.4f };
+        var steel = new StandardMaterial3D { AlbedoColor = new Color("#6b6e72"), Metallic = SteelMetallic, Roughness = SteelRoughness };
         var polymer = new StandardMaterial3D { AlbedoColor = new Color("#2b2d2f"), Metallic = 0f, Roughness = 0.8f };
         foreach (var (instance, isSteel) in instances)
         {
