@@ -8,6 +8,13 @@ public static class Protocol
     public const int Version = 1;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
+
+    /// <summary>
+    /// How many turns a client counts in a second: <see cref="PlayerState.Turn"/> goes up by this many each second, so
+    /// the cell can take a speed from two states. The client sends one state a turn; a bot sends less often and sets
+    /// the turn from the time since its welcome.
+    /// </summary>
+    public const int ClientTurnsPerSecond = 15;
 }
 
 /// <summary>A character's place: centimetres on the ground plane, heading in hundredths of a degree.</summary>
@@ -41,11 +48,18 @@ public sealed record Welcome(
     [property: Key(2)] State Place,
     [property: Key(3)] string ServerCommit) : IMessage;
 
-/// <summary>One other player's state in a <see cref="WorldState"/>.</summary>
+/// <summary>
+/// One other player's state in a <see cref="WorldState"/>: <paramref name="NoticesYou"/> is how this other takes in
+/// the receiver (a <c>Gametest.Logic.Perception</c> as a byte, 0 not noticed), and <paramref name="Place"/> the
+/// other's preset place number, counted from 1, or 0 when it is not known. Between the servers, in
+/// <see cref="ShadowCopies"/>, NoticesYou is 0: each receiver's own cell works it out.
+/// </summary>
 [MessagePackObject]
 public sealed record Other(
     [property: Key(0)] int PlayerId,
-    [property: Key(1)] State State);
+    [property: Key(1)] State State,
+    [property: Key(2)] byte NoticesYou = 0,
+    [property: Key(3)] byte Place = 0);
 
 /// <summary>Server to client, unreliable: where the other players are.</summary>
 [MessagePackObject]

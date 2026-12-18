@@ -1,0 +1,5 @@
+{
+  "name": "two-apart",
+  "seed": 1,
+  "places": [ { "xCm": -3000, "zCm": 0, "headingCentiDegrees": 9000 }, { "xCm": 3000, "zCm": 0, "headingCentiDegrees": -9000 } ]
+}

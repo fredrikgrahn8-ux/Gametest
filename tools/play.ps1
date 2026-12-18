@@ -1,12 +1,14 @@
 # Starts the Windows client of a pull request from CI's build:
-# play.ps1 <pull-request> [-Full]
+# play.ps1 <pull-request> [-Full] [-Preset <name>]
 # With $env:GAMETEST_SERVER (e.g. fredrik@192.168.50.55) it also starts the pull request's cluster on the development
-# machine over SSH (key $HOME\.ssh\gametest_play), and stops it when the client is closed.
+# machine over SSH (key $HOME\.ssh\gametest_play), and stops it when the client is closed. -Preset starts that cluster
+# with a preset from cluster/presets (such as two-apart) in place of the cluster's own.
 # Works in Windows PowerShell 5.1 and in PowerShell 7.
 param(
     [Parameter(Mandatory = $true, Position = 0)]
     [int]$PullRequest,
-    [switch]$Full
+    [switch]$Full,
+    [string]$Preset = ''
 )
 
 # 'Continue', not 'Stop': in Windows PowerShell 5.1 a redirected stderr of a native command (gh) becomes an
@@ -24,6 +26,16 @@ if ($Full -and [string]::IsNullOrWhiteSpace($server)) {
 function Stop-Play([string]$Message) {
     [Console]::Error.WriteLine($Message)
     exit 1
+}
+
+if ($Preset -ne '') {
+    if ([string]::IsNullOrWhiteSpace($server)) {
+        Stop-Play '-Preset needs GAMETEST_SERVER: it starts the cluster on the development machine with that preset.'
+    }
+    # The same words the development machine's forced command accepts: a-z, 0-9 and -, not starting with -.
+    if ($Preset -cnotmatch '^[a-z0-9][a-z0-9-]*\z') {
+        Stop-Play "-Preset '$Preset' is not a preset name: only a-z, 0-9 and -, such as two-apart."
+    }
 }
 
 if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
@@ -87,6 +99,8 @@ if ([string]::IsNullOrWhiteSpace($server)) {
 # The cluster on the development machine: one SSH command; its input is the heartbeat.
 $command = "cluster $PullRequest"
 if ($Full) { $command += ' full' }
+elseif ($Preset -ne '') { $command += ' small' }
+if ($Preset -ne '') { $command += " $Preset" }
 $psi = New-Object System.Diagnostics.ProcessStartInfo
 $psi.FileName = 'ssh'
 if ($env:GAMETEST_SSH) { $psi.FileName = $env:GAMETEST_SSH }  # for tests only: a stub in place of ssh

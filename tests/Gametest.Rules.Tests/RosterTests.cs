@@ -16,6 +16,16 @@ public class RosterTests
     }
 
     [Fact]
+    public void AnOtherIsShownWithHowItNoticesYouAndItsPlace()
+    {
+        var roster = new Roster(ownId: 1);
+        var change = roster.Apply(new WorldState(5, [new Other(2, new State(0, 0, 0), NoticesYou: 1, Place: 2)]));
+        var shown = Assert.Single(change.Show);
+        Assert.Equal(1, shown.NoticesYou);
+        Assert.Equal(2, shown.Place);
+    }
+
+    [Fact]
     public void AWorldStateThatIsNotNewerIsDropped()
     {
         var roster = new Roster(ownId: 1);

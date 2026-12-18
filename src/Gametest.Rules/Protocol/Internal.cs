@@ -19,11 +19,15 @@ public sealed record JoinRequest(
     public bool IsValid() => PlayerId > 0;
 }
 
-/// <summary>World module to gateway: the cell server that owns the player's place, and the place.</summary>
+/// <summary>
+/// World module to gateway: the cell server that owns the player's place, the place, and the place's number in the
+/// preset, counted from 1 (0 when it is not known, such as past place 255).
+/// </summary>
 [MessagePackObject]
 public sealed record JoinReply(
     [property: Key(0)] int Server,
-    [property: Key(1)] State Place) : IInternalMessage
+    [property: Key(1)] State Place,
+    [property: Key(2)] byte PlaceNumber = 0) : IInternalMessage
 {
     public bool IsValid() => Server > 0;
 }
@@ -46,13 +50,17 @@ public sealed record AssignmentReply(
     public bool IsValid() => PresetJson is not null && Map is not null && Map.IsValid();
 }
 
-/// <summary>Old owner to new owner: a player's whole state, including the last turn taken from its client.</summary>
+/// <summary>
+/// Old owner to new owner: a player's whole state, including the last turn taken from its client and its preset
+/// place number (0 when it is not known).
+/// </summary>
 [MessagePackObject]
 public sealed record HandOver(
     [property: Key(0)] int PlayerId,
     [property: Key(1)] State State,
     [property: Key(2)] uint? LastTurn,
-    [property: Key(3)] long Fence = 0) : IInternalMessage
+    [property: Key(3)] long Fence = 0,
+    [property: Key(4)] byte Place = 0) : IInternalMessage
 {
     public bool IsValid() => PlayerId > 0;
 }

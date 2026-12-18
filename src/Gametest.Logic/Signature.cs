@@ -32,6 +32,25 @@ public static class Signature
     /// <summary>The distance in centimetres within which a body is seen, not only heard.</summary>
     public const int CloseRangeCm = 1000;
 
+    /// <summary>The highest speed in centimetres per second that is real movement; above it the body jumped.</summary>
+    public const int MaxPlausibleSpeedCmPerSecond = 2000;
+
+    /// <summary>
+    /// How a body moves, from its speed in centimetres per second: under 50 still, 50 to 650 walking, 651 to 2000
+    /// running, and over 2000 (a jump, not movement) still. A negative speed is refused.
+    /// </summary>
+    public static Movement MovementFromSpeed(int cmPerSecond)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(cmPerSecond);
+        return cmPerSecond switch
+        {
+            > MaxPlausibleSpeedCmPerSecond => Movement.Still,
+            > 650 => Movement.Running,
+            >= 50 => Movement.Walking,
+            _ => Movement.Still,
+        };
+    }
+
     /// <summary>The distance in centimetres out to which a body moving this way is noticed.</summary>
     public static int NoticeRangeCm(Movement movement) => movement switch
     {

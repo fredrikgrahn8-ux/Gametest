@@ -10,12 +10,14 @@ namespace Gametest.Client;
 /// <summary>
 /// The test match: a plane with a 1 m grid, the own player moved by the keys and the mouse, the others drawn
 /// 150 ms behind through the interpolator. With the smoke flag it runs headless, never moves, and quits. With a
-/// timeline, the player of timelines presses the input actions from the Welcome on, in place of the keys.
+/// timeline, the player of timelines presses the input actions from the Welcome on, in place of the keys. Shift (the
+/// action <c>run</c>) runs; the line at the top tells how another player takes in this one.
 /// </summary>
 public partial class Match : Node3D
 {
-    private const float Speed = 5f;
-    private const double SendInterval = 1.0 / 15.0;
+    private const float WalkSpeed = 5f;
+    private const float RunSpeed = 8f;
+    private const double SendInterval = 1.0 / Protocol.ClientTurnsPerSecond;
     private const double MouseDegreesPerPixel = 0.2;
     private const int GridHalfMetres = 50;
     private const ulong SmokeWelcomeLimitMs = 15_000;
@@ -38,6 +40,9 @@ public partial class Match : Node3D
     private bool hasControls;
     private Label handoffLine = null!;
     private Label childLine = null!;
+    private Label perceptionLine = null!;
+    private readonly PerceptionShown perceptionShown = new();
+    private ulong perceptionLineAtMs;
     private int? childPid;
     private string childLog = "";
     private ulong childStartedAtMs;
@@ -124,6 +129,18 @@ public partial class Match : Node3D
             AutowrapMode = TextServer.AutowrapMode.Arbitrary,
         };
         hud.AddChild(childLine);
+        perceptionLine = new Label
+        {
+            Visible = false,
+            AnchorLeft = 0.5f,
+            AnchorRight = 0.5f,
+            OffsetLeft = -300,
+            OffsetRight = 300,
+            OffsetTop = 12,
+            HorizontalAlignment = HorizontalAlignment.Center,
+        };
+        perceptionLine.AddThemeFontSizeOverride("font_size", 24);
+        hud.AddChild(perceptionLine);
         childStartedAtMs = Time.GetTicksMsec();
         WatchChild();
 
@@ -210,6 +227,11 @@ public partial class Match : Node3D
         if (smoke)
         {
             SmokeClock(now);
+        }
+
+        if (perceptionLine.Visible && now - perceptionLineAtMs >= (ulong)PerceptionShown.ForgetAfterMs)
+        {
+            ShowPerception("");
         }
 
         if (welcome is null || own is null)
@@ -323,7 +345,8 @@ public partial class Match : Node3D
             return;
         }
 
-        input = input.Normalized() * Speed * delta;
+        var speed = Input.IsActionPressed("run") ? RunSpeed : WalkSpeed;
+        input = input.Normalized() * speed * delta;
         // Heading h faces (sin h, -cos h) on the ground; its right is (cos h, sin h).
         var h = Mathf.DegToRad(headingDegrees);
         var (sin, cos) = ((float)Math.Sin(h), (float)Math.Cos(h));
@@ -461,6 +484,12 @@ public partial class Match : Node3D
                     entry.Interpolator.Add(now, other.State);
                 }
 
+                // A world state that is not newer (the same None) is not news for the line either.
+                if (!ReferenceEquals(change, RosterChange.None))
+                {
+                    ShowPerception(PerceptionText.Line(perceptionShown.Take(world, now), change.Show));
+                }
+
                 break;
             case TestInfo info:
                 ShowTestInfo(info);
@@ -479,6 +508,27 @@ public partial class Match : Node3D
         cellServerLine.Visible = true;
         border.Replace(info.Borders, GridHalfMetres);
         GD.Print($"match: cell server {info.CellServer}, {info.Borders.Length} border segments");
+    }
+
+    /// <summary>
+    /// The line at the top of the screen; an empty text hides it. A line not renewed by a world state for
+    /// <see cref="PerceptionShown.ForgetAfterMs"/> is hidden.
+    /// </summary>
+    private void ShowPerception(string text)
+    {
+        if (text.Length > 0)
+        {
+            perceptionLineAtMs = Time.GetTicksMsec();
+        }
+
+        if (text == perceptionLine.Text && perceptionLine.Visible == (text.Length > 0))
+        {
+            return;
+        }
+
+        perceptionLine.Text = text;
+        perceptionLine.Visible = text.Length > 0;
+        GD.Print(text.Length > 0 ? $"match: {text}" : "match: no perception line");
     }
 
     private void RemoveOther(int playerId)

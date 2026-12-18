@@ -38,6 +38,28 @@ public class WorldTests
     }
 
     [Fact]
+    public void EachReplyNamesItsPlaceNumberFromOne()
+    {
+        var world = Across();
+
+        Assert.Equal(1, world.Join(7).PlaceNumber);
+        Assert.Equal(2, world.Join(8).PlaceNumber);
+        Assert.Equal(1, world.Join(7).PlaceNumber);
+    }
+
+    [Fact]
+    public void APlacePastTwoHundredAndFiftyFiveHasNoNumber()
+    {
+        var world = Across();
+        for (var player = 1; player <= byte.MaxValue; player++)
+        {
+            Assert.Equal(player, world.Join(player).PlaceNumber);
+        }
+
+        Assert.Equal(0, world.Join(byte.MaxValue + 1).PlaceNumber);
+    }
+
+    [Fact]
     public void ALeftPlaceIsGivenAgain()
     {
         var world = Across();

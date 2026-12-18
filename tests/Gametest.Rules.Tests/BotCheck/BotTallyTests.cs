@@ -30,8 +30,37 @@ public class BotTallyTests
         var second = tally.Next(T + TimeSpan.FromSeconds(2));
 
         Assert.Equal(new PlayerState(100, BotWalk.At(WalkPattern.Crowd, 0, new State(0, 0, 0), TimeSpan.Zero)), first);
-        Assert.Equal(new PlayerState(101, BotWalk.At(WalkPattern.Crowd, 0, new State(0, 0, 0), TimeSpan.FromSeconds(1))), second);
+        Assert.Equal(new PlayerState(115, BotWalk.At(WalkPattern.Crowd, 0, new State(0, 0, 0), TimeSpan.FromSeconds(1))), second);
         Assert.Equal(-500, second!.State.XCm);
+    }
+
+    [Fact]
+    public void TurnsAdvanceFifteenASecondOfTimeSinceTheWelcome()
+    {
+        var tally = new BotTally(0, WalkPattern.Crowd, T);
+        tally.Take(WelcomeAt(7, 0), T);
+
+        var turns = Enumerable.Range(0, 31).Select(i => tally.Next(T + TimeSpan.FromMilliseconds(100 * i))!.Turn).ToList();
+
+        Assert.Equal(100u, turns[0]);
+        Assert.Equal(115u, turns[10]);
+        Assert.Equal(145u, turns[30]);
+        Assert.All(turns.Zip(turns.Skip(1)), p => Assert.True(p.Second > p.First));
+    }
+
+    [Fact]
+    public void TwoSendsInTheSameTurnStillGetIncreasingTurns()
+    {
+        var tally = new BotTally(0, WalkPattern.Crowd, T);
+        tally.Take(WelcomeAt(7, 0), T);
+
+        var first = tally.Next(T)!.Turn;
+        var again = tally.Next(T + TimeSpan.FromMilliseconds(10))!.Turn;
+        var before = tally.Next(T - TimeSpan.FromSeconds(1))!.Turn;
+        var later = tally.Next(T + TimeSpan.FromMilliseconds(70))!.Turn;
+
+        Assert.Equal([100u, 101u, 102u, 103u], [first, again, before, later]);
+        Assert.Equal(116u, tally.Next(T + TimeSpan.FromMilliseconds(1100))!.Turn);
     }
 
     [Fact]

@@ -393,7 +393,7 @@ public sealed class CellHost
             case IncomingKind.Joined:
                 if (TryDecodeEnvelope(item.Data) is { Payload: { } payload } joined && Codec.TryDecodeInternal<JoinReply>(payload) is { } reply)
                 {
-                    Join(joined.PlayerId, reply.Place, toPlayers);
+                    Join(joined.PlayerId, reply.Place, reply.PlaceNumber, toPlayers);
                 }
 
                 break;
@@ -475,12 +475,12 @@ public sealed class CellHost
         }
     }
 
-    private void Join(int playerId, State place, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
+    private void Join(int playerId, State place, byte placeNumber, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
     {
         Welcome welcome;
         try
         {
-            welcome = cell.Join(playerId, place, serverCommit);
+            welcome = cell.Join(playerId, place, serverCommit, placeNumber);
         }
         catch (InvalidOperationException)
         {
@@ -571,14 +571,13 @@ public sealed class CellHost
     /// </summary>
     private void CastShadows(List<(string Subject, byte[] Data, NatsHeaders? Headers)> toServers, List<(int Neighbour, byte[] Data)> directShadows)
     {
-        var members = cell.Members;
+        var copies = cell.Copies;
         foreach (var neighbour in neighbours)
         {
             Other[] near =
             [
-                .. members
-                    .Where(m => partition.NeighboursWithin(server, m.State.XCm, m.State.ZCm, Partition.ShadowRangeCm).Contains(neighbour))
-                    .Select(m => new Other(m.PlayerId, m.State)),
+                .. copies
+                    .Where(m => partition.NeighboursWithin(server, m.State.XCm, m.State.ZCm, Partition.ShadowRangeCm).Contains(neighbour)),
             ];
             var data = Codec.EncodeInternal(new ShadowCopies(server, near, fence));
             if (Direct is not null)

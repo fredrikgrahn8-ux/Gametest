@@ -36,6 +36,25 @@ public class SignatureTests
     public void PerceiveSeparatesSeenHeardAndNotNoticed(Movement movement, int distanceCm, Perception expected) =>
         Assert.Equal(expected, Signature.Perceive(movement, distanceCm));
 
+    [Theory]
+    [InlineData(0, Movement.Still)]
+    [InlineData(49, Movement.Still)]
+    [InlineData(50, Movement.Walking)]
+    [InlineData(650, Movement.Walking)]
+    [InlineData(651, Movement.Running)]
+    [InlineData(2000, Movement.Running)]
+    [InlineData(2001, Movement.Still)]
+    public void MovementFollowsTheSpeed(int cmPerSecond, Movement expected) =>
+        Assert.Equal(expected, Signature.MovementFromSpeed(cmPerSecond));
+
+    [Fact]
+    public void TheMaxPlausibleSpeedIsTwentyMetresPerSecond() =>
+        Assert.Equal(2000, Signature.MaxPlausibleSpeedCmPerSecond);
+
+    [Fact]
+    public void ANegativeSpeedThrows() =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => Signature.MovementFromSpeed(-1));
+
     [Fact]
     public void ANegativeDistanceThrows()
     {
