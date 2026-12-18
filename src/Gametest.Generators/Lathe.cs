@@ -3,6 +3,9 @@ namespace Gametest.Generators;
 /// <summary>Turns a profile about the x axis.</summary>
 public static class Lathe
 {
+    // Below this (in m² or m·m of loop area) an outline or profile encloses nothing.
+    private const double AreaTolerance = 1e-12;
+
     /// <summary>
     /// A solid of revolution. The profile runs along x, at a radius from the x axis; it may run either way. A radius
     /// of 0 at an end closes that end in a point; otherwise the end is closed with a flat cap. Only the ends may have
@@ -43,7 +46,7 @@ public static class Lathe
         for (var i = 0; i < profile.Count; i++)
         {
             var end = i == 0 || i == profile.Count - 1;
-            if (profile[i].Radius < 0 || (!end && profile[i].Radius == 0))
+            if (profile[i].Radius < 0 || (!end && profile[i].Radius <= 0))
             {
                 throw new ArgumentException("A profile's radius is positive, and only an end's may be 0.", nameof(profile));
             }
@@ -66,7 +69,7 @@ public static class Lathe
 
         // The polygon is made clockwise in the (x, radius) plane: then the outside is to the left of every edge.
         var area = LoopArea(points, boreRadius);
-        if (area == 0)
+        if (Math.Abs(area) < AreaTolerance)
         {
             throw new ArgumentException("A profile must enclose an area.", nameof(profile));
         }
@@ -106,7 +109,7 @@ public static class Lathe
         for (var i = 0; i < closing.Length - 1; i++)
         {
             var (p, q) = (closing[i], closing[i + 1]);
-            if (p == q || (p.Radius == 0 && q.Radius == 0))
+            if (p == q || (p.Radius <= 0 && q.Radius <= 0))
             {
                 continue;
             }
@@ -157,7 +160,7 @@ public static class Lathe
         var x = edgeNormals[i - 1].X + edgeNormals[i].X;
         var r = edgeNormals[i - 1].R + edgeNormals[i].R;
         var length = MathF.Sqrt(x * x + r * r);
-        return length == 0 ? edgeNormals[i] : (x / length, r / length);
+        return length < 1e-6f ? edgeNormals[i] : (x / length, r / length);
     }
 
     /// <summary>

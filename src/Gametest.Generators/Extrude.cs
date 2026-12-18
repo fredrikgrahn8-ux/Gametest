@@ -3,6 +3,9 @@ namespace Gametest.Generators;
 /// <summary>Extrudes an outline in the xy plane along z.</summary>
 public static class Extrude
 {
+    // Below this (in m² or m·m of loop area) an outline or profile encloses nothing.
+    private const double AreaTolerance = 1e-12;
+
     /// <summary>
     /// A prism: a convex polygon in the xy plane, extruded from z = -halfWidth to +halfWidth and closed by flat caps.
     /// The outline may come in either winding. The normals are flat: each side and each cap has its own vertices.
@@ -24,7 +27,7 @@ public static class Extrude
             area += (double)x0 * y1 - (double)x1 * y0;
         }
 
-        if (area == 0)
+        if (Math.Abs(area) < AreaTolerance)
         {
             throw new ArgumentException("An outline must enclose an area.", nameof(outline));
         }

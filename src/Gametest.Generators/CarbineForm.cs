@@ -4,7 +4,7 @@ namespace Gametest.Generators;
 
 /// <summary>
 /// The carbine's grammar: its seven parts, built from a recipe and placed by the frozen measures. The origin is the
-/// rear face of the receiver on the bore axis; x runs forward, y up, z to the left. Nothing is welded: each part is
+/// rear face of the receiver on the bore axis; x runs forward, y up, z to the carbine's right. Nothing is welded: each part is
 /// its own closed mesh, and the carbine is their list.
 /// </summary>
 public static class CarbineForm

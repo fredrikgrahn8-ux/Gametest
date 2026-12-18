@@ -21,7 +21,7 @@ shape tests that catch holes, floating parts and a length that does not match.
 
 - **Mesh units are metres,** in `float`. The measures are in mm, and are divided by 1000.
 - **The axes are as in pull request 1:**
-  - x runs forward along the bore, y up, and z to the carbine's left;
+  - x runs forward along the bore, y up, and z to the carbine's right;
   - the origin is the rear face of the receiver on the bore axis.
 - **`Mesh`:**
   - `public sealed record Mesh(float[] Positions, float[] Normals, int[] Indices)`;

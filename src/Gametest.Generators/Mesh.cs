@@ -1,7 +1,7 @@
 namespace Gametest.Generators;
 
 /// <summary>
-/// A triangle mesh with no engine types, in metres. x runs forward along the bore, y up and z to the carbine's left.
+/// A triangle mesh with no engine types, in metres. x runs forward along the bore, y up and z to the carbine's right.
 /// </summary>
 /// <param name="Positions">Three floats a vertex.</param>
 /// <param name="Normals">Three floats a vertex, one for each position, of length one.</param>

@@ -33,7 +33,7 @@ internal static class MeshAssert
         {
             var a = p[m.Indices[t]];
             var cross = Vector3.Cross(p[m.Indices[t + 1]] - a, p[m.Indices[t + 2]] - a);
-            if (cross.LengthSquared() == 0)
+            if (cross.LengthSquared() < 1e-24f)
             {
                 count++;
             }

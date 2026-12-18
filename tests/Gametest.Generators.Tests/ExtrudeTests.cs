@@ -47,7 +47,7 @@ public class ExtrudeTests
         foreach (var n in MeshAssert.Normals(prism))
         {
             // Flat: every normal is along z, or lies in the xy plane.
-            Assert.True(Math.Abs(n.Z) == 1f || n.Z == 0f, $"normal {n} is neither a cap's nor a side's");
+            Assert.True(Math.Abs(Math.Abs(n.Z) - 1f) < 1e-6f || Math.Abs(n.Z) < 1e-6f, $"normal {n} is neither a cap's nor a side's");
         }
     }
 

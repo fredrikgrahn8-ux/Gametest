@@ -130,6 +130,40 @@ public class CarbineFormTests
         var top = 0.25f * r.ReceiverMm / 1000f;
         Assert.True(min < top - 0.015f);
         Assert.Equal(top + 0.015f, max, 1e-5f);
+        // 100 mm long at 25 degrees: the bottom edge sits 100 sin 25 mm behind the top edge.
+        var lean = 0.1f * MathF.Sin(25f * MathF.PI / 180f);
+        Assert.Equal(top - 0.015f - lean, min, 1e-5f);
+        var magazine = CarbineForm.Build(r).Single(p => p.Name == "magazine").Mesh;
+        Assert.True(ShapeChecks.ExtentX(magazine).Min > max);
+    }
+
+    [Theory]
+    [MemberData(nameof(Indexes))]
+    public void TheFormSitsAtTheFrozenAttachmentPoints(int i)
+    {
+        var r = Recipe(i);
+        var m = CarbineMeasures.Of(r);
+        var parts = CarbineForm.Build(r).ToDictionary(p => p.Name, p => p.Mesh);
+        const float mm = 1f;
+
+        Assert.Equal(m.Butt.X, ShapeChecks.ExtentX(parts["stock"]).Min * 1000f, mm);
+
+        // The grip's axis runs through the centres of its top and bottom edges.
+        var top = 0.25f * r.ReceiverMm;
+        var lean = 100 * MathF.Sin(r.GripAngleTenthDeg / 10f * MathF.PI / 180f);
+        var drop = 100 * MathF.Cos(r.GripAngleTenthDeg / 10f * MathF.PI / 180f);
+        var (ax, ay) = (top, -r.ReceiverHeightMm / 2f);
+        var (bx, by) = (ax - lean, ay - drop);
+        var cross = (bx - ax) * (m.GripHand.Y - ay) - (by - ay) * (m.GripHand.X - ax);
+        Assert.True(Math.Abs(cross) / MathF.Sqrt(lean * lean + drop * drop) <= mm, "the grip's axis misses GripHand");
+
+        var sight = parts["sight"];
+        var maxY = Enumerable.Range(0, sight.Positions.Length / 3).Max(v => sight.Positions[v * 3 + 1]);
+        Assert.Equal(m.SightLine.Y, maxY * 1000f, mm);
+
+        var post = parts["sight post"];
+        var (pmin, pmax) = ShapeChecks.ExtentX(post);
+        Assert.Equal(m.SightLine.X, (pmin + pmax) / 2f * 1000f, mm);
     }
 
     [Fact]
