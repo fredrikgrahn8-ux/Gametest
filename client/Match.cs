@@ -15,7 +15,7 @@ namespace Gametest.Client;
 public partial class Match : Node3D
 {
     private const float Speed = 5f;
-    private const double SendInterval = 1.0 / 15.0;
+    private const double SendInterval = 1.0 / Protocol.ClientTurnsPerSecond;
     private const double MouseDegreesPerPixel = 0.2;
     private const int GridHalfMetres = 50;
     private const ulong SmokeWelcomeLimitMs = 15_000;

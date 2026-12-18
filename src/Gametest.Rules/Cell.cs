@@ -31,9 +31,6 @@ public sealed class Cell
     /// <summary>A released player's bridge ends after this many turns.</summary>
     public const uint BridgeLifetimeTurns = 5;
 
-    /// <summary>Turns in a second, by <see cref="TurnClock.TurnMilliseconds"/>.</summary>
-    public const int TurnsPerSecond = 1000 / TurnClock.TurnMilliseconds;
-
     private readonly SortedDictionary<int, Member> members = [];
     private readonly SortedDictionary<int, (Other[] Players, uint Turn)> shadows = [];
 
@@ -299,13 +296,14 @@ public sealed class Cell
 
     /// <summary>
     /// The speed in centimetres per second, rounded, of a body that went from <paramref name="from"/> to
-    /// <paramref name="to"/> in <paramref name="turns"/> turns (more than 0). A speed past <see cref="int.MaxValue"/>
-    /// is <see cref="int.MaxValue"/>.
+    /// <paramref name="to"/> in <paramref name="turns"/> client turns (more than 0), at
+    /// <see cref="Protocol.Protocol.ClientTurnsPerSecond"/>. A speed past <see cref="int.MaxValue"/> is
+    /// <see cref="int.MaxValue"/>.
     /// </summary>
     public static int SpeedCmPerSecond(State from, State to, uint turns)
     {
         ArgumentOutOfRangeException.ThrowIfZero(turns);
-        var speed = Math.Round(Distance(from, to) * TurnsPerSecond / turns);
+        var speed = Math.Round(Distance(from, to) * Protocol.Protocol.ClientTurnsPerSecond / turns);
         return speed >= int.MaxValue ? int.MaxValue : (int)speed;
     }
 

@@ -16,7 +16,7 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
 {
     private Welcome? welcome;
     private DateTimeOffset welcomedAt;
-    private uint turn;
+    private uint? lastTurn;
     private int? cellServer;
     private HashSet<BorderSegment> borders = [];
     private bool lostAfterWelcome;
@@ -38,7 +38,6 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
             case Welcome w when welcome is null:
                 welcome = w;
                 welcomedAt = at;
-                turn = w.Turn;
                 break;
             case WorldState world when welcome is not null:
                 measures?.Received(Player, world, at);
@@ -66,7 +65,11 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
         }
     }
 
-    /// <summary>The state to send at <paramref name="now"/>, with the next turn; none before the <c>Welcome</c> or after leaving.</summary>
+    /// <summary>
+    /// The state to send at <paramref name="now"/>, with its turn: the <c>Welcome</c>'s turn and
+    /// <see cref="Protocol.Protocol.ClientTurnsPerSecond"/> turns a second of the time since, as a client counts them,
+    /// and always one more than the last turn sent at least. None before the <c>Welcome</c> or after leaving.
+    /// </summary>
     public PlayerState? Next(DateTimeOffset now)
     {
         if (welcome is not { } w || leftAt is not null)
@@ -74,7 +77,15 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
             return null;
         }
 
-        var next = new PlayerState(turn++, BotWalk.At(pattern, index, w.Place, now - welcomedAt));
+        var elapsedMs = Math.Max(0, (long)(now - welcomedAt).TotalMilliseconds);
+        var turn = (uint)(w.Turn + (elapsedMs * Protocol.Protocol.ClientTurnsPerSecond / 1000));
+        if (lastTurn is { } last && turn <= last)
+        {
+            turn = last + 1;
+        }
+
+        lastTurn = turn;
+        var next = new PlayerState(turn, BotWalk.At(pattern, index, w.Place, now - welcomedAt));
         measures?.Sent(w.PlayerId, next.State, now);
         return next;
     }

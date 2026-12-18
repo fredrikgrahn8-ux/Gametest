@@ -8,6 +8,13 @@ public static class Protocol
     public const int Version = 1;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
+
+    /// <summary>
+    /// How many turns a client counts in a second: <see cref="PlayerState.Turn"/> goes up by this many each second, so
+    /// the cell can take a speed from two states. The client sends one state a turn; a bot sends less often and sets
+    /// the turn from the time since its welcome.
+    /// </summary>
+    public const int ClientTurnsPerSecond = 15;
 }
 
 /// <summary>A character's place: centimetres on the ground plane, heading in hundredths of a degree.</summary>

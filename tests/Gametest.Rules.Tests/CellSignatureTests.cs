@@ -13,7 +13,7 @@ public class CellSignatureTests
     private static Perception NoticesYou(Cell cell, uint turn, int receiver, int other) =>
         (Perception)OtherSeenBy(cell, turn, receiver, other).NoticesYou;
 
-    // Moves player 1 from the origin 80 cm a turn, at turns 1 and 2: 800 cm/s, running.
+    // Moves player 1 from the origin 80 cm a turn, at turns 1 and 2: 1200 cm/s at 15 turns a second, running.
     private static void Run(Cell cell)
     {
         cell.Update(1, new PlayerState(1, Origin));
@@ -84,6 +84,29 @@ public class CellSignatureTests
     }
 
     [Fact]
+    public void EightMetresASecondInClientTurnsIsRunning()
+    {
+        var cell = new Cell();
+        cell.Join(1, Origin, "abc");
+        cell.Update(1, new PlayerState(1, Origin));
+        cell.Update(1, new PlayerState(2, new State(53, 0, 0)));
+
+        // 53 cm in one fifteenth of a second is 795 cm/s.
+        Assert.Equal(Movement.Running, cell.MovementOf(1));
+    }
+
+    [Fact]
+    public void FiveMetresASecondInClientTurnsIsWalking()
+    {
+        var cell = new Cell();
+        cell.Join(1, Origin, "abc");
+        cell.Update(1, new PlayerState(1, Origin));
+        cell.Update(1, new PlayerState(16, new State(500, 0, 0)));
+
+        Assert.Equal(Movement.Walking, cell.MovementOf(1));
+    }
+
+    [Fact]
     public void AJoinerAndItsFirstStateAreStill()
     {
         var cell = new Cell();
@@ -100,7 +123,7 @@ public class CellSignatureTests
         var cell = new Cell();
         cell.Join(1, Origin, "abc");
         cell.Update(1, new PlayerState(1, Origin));
-        cell.Update(1, new PlayerState(2, new State(201, 0, 0)));
+        cell.Update(1, new PlayerState(2, new State(134, 0, 0)));
 
         Assert.Equal(Movement.Still, cell.MovementOf(1));
     }
@@ -111,9 +134,9 @@ public class CellSignatureTests
         var cell = new Cell();
         cell.Join(1, Origin, "abc");
         cell.Update(1, new PlayerState(10, Origin));
-        cell.Update(1, new PlayerState(14, new State(0, 120, 0)));
+        cell.Update(1, new PlayerState(14, new State(0, 80, 0)));
 
-        // 120 cm in 4 turns is 300 cm/s.
+        // 80 cm in 4 turns of a fifteenth of a second is 300 cm/s.
         Assert.Equal(Movement.Walking, cell.MovementOf(1));
     }
 
@@ -201,9 +224,10 @@ public class CellSignatureTests
     [Fact]
     public void ASpeedIsTheDistanceOverTheTurnsInCentimetresPerSecond()
     {
-        Assert.Equal(800, Cell.SpeedCmPerSecond(Origin, new State(80, 0, 0), 1));
-        Assert.Equal(500, Cell.SpeedCmPerSecond(Origin, new State(30, 40, 0), 1));
-        Assert.Equal(250, Cell.SpeedCmPerSecond(Origin, new State(30, 40, 0), 2));
+        Assert.Equal(15, Gametest.Rules.Protocol.Protocol.ClientTurnsPerSecond);
+        Assert.Equal(1200, Cell.SpeedCmPerSecond(Origin, new State(80, 0, 0), 1));
+        Assert.Equal(750, Cell.SpeedCmPerSecond(Origin, new State(30, 40, 0), 1));
+        Assert.Equal(375, Cell.SpeedCmPerSecond(Origin, new State(30, 40, 0), 2));
         Assert.Throws<ArgumentOutOfRangeException>(() => Cell.SpeedCmPerSecond(Origin, Origin, 0));
     }
 
