@@ -23,6 +23,7 @@ godot="${GODOT:-godot}"
 address="${GAMETEST_ADDRESS:-127.0.0.1}"
 preset_file="$cluster/presets/$preset.json"
 project="gametest-frames"
+ready_wait=90     # seconds the cluster may take until the gateway listens
 join_wait=60      # seconds the partner may take to join
 draw_timeout=300  # seconds the timeline client may take
 # The partner stays for the join wait and the whole drawing, with a minute to spare.
@@ -78,7 +79,21 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-joins() { compose_timeout=30 compose logs cellserver 2>/dev/null | grep -c "client joined" || true; }
+# Every cell server the cluster has (cellserver-1, cellserver-2, ...); a player may land on any of them.
+cell_servers=()
+# How many joins the cell servers have logged between them. One bounded read of the logs; a here-string counts it,
+# so no closed pipe can kill docker and fake a missing line.
+joins() {
+    local log
+    log="$(compose_timeout=30 compose logs --no-color "${cell_servers[@]}" 2>/dev/null || true)"
+    grep -c "client joined" <<<"$log" || true
+}
+# Ready when the gateway logs that it listens, the same signal tools/remote-cluster.sh waits for.
+gateway_listens() {
+    local log
+    log="$(compose_timeout=10 compose logs --no-color gateway 2>/dev/null || true)"
+    grep -q "listening on udp" <<<"$log"
+}
 
 # Read the checkpoints first, so that a bad preset fails here and not as a silent run of nothing.
 names="$(jq -r '.checkpoints[].name' "$preset_file")" || { echo "the preset $preset_file has no readable checkpoints" >&2; exit 1; }
@@ -99,7 +114,23 @@ limited 300 "the import of the client" "$godot" --headless --path "$root/client"
 echo "starting the cluster, preset $preset, gateway at $address"
 cluster_started=true
 compose_timeout=60 compose down >/dev/null 2>&1 || true
+mapfile -t cell_servers < <(compose_timeout=30 compose config --services | grep '^cellserver' || true)
+if [[ ${#cell_servers[@]} -eq 0 ]]; then
+    echo "the cluster's compose.yml has no cell server (no service named cellserver...)" >&2
+    exit 1
+fi
 compose up -d
+
+seconds=0
+until gateway_listens; do
+    if [[ $seconds -ge $ready_wait ]]; then
+        compose_timeout=30 compose logs --no-color --tail 20 >&2 || true
+        echo "the gateway did not log 'listening on udp' within $ready_wait seconds" >&2
+        exit 1
+    fi
+    sleep 1
+    seconds=$((seconds + 1))
+done
 
 # The partner: a smoke client that joins and never moves, and stays through the whole drawing.
 "$godot" --headless --path "$root/client" -- --smoke --smoke-seconds="$partner_seconds" --address="$address" >"$work/partner.log" 2>&1 &
@@ -109,11 +140,11 @@ seconds=0
 until [[ "$(joins)" -ge 1 ]]; do
     if ! kill -0 "$partner_pid" 2>/dev/null; then
         cat "$work/partner.log" >&2
-        echo "the partner client quit before the cell server logged that it joined" >&2
+        echo "the partner client quit before a cell server logged that it joined" >&2
         exit 1
     fi
     if [[ $seconds -ge $join_wait ]]; then
-        echo "the cell server did not log 'client joined' within $join_wait seconds" >&2
+        echo "no cell server (${cell_servers[*]}) logged 'client joined' within $join_wait seconds" >&2
         exit 1
     fi
     sleep 1
@@ -181,7 +212,7 @@ fi
 
 count="$(joins)"
 if [[ "$count" -ne 2 ]]; then
-    echo "the cell server logged $count joins, not 2 (the partner and the timeline client)" >&2
+    echo "the cell servers (${cell_servers[*]}) logged $count joins between them, not 2 (the partner and the timeline client)" >&2
     exit 1
 fi
 echo "drew $(wc -l <<<"$names") checkpoint frames into $out"

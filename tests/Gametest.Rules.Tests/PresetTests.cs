@@ -4,7 +4,7 @@ namespace Gametest.Rules.Tests;
 
 public class PresetTests
 {
-    private static Preset Load(string name)
+    private static string RepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Gametest.slnx")))
@@ -13,8 +13,11 @@ public class PresetTests
         }
 
         Assert.NotNull(dir);
-        return Preset.Parse(File.ReadAllText(Path.Combine(dir.FullName, "cluster", "presets", $"{name}.json")));
+        return dir.FullName;
     }
+
+    private static Preset Load(string name) =>
+        Preset.Parse(File.ReadAllText(Path.Combine(RepoRoot(), "cluster", "presets", $"{name}.json")));
 
     private static Preset TwoClose() => Load("two-close");
 
@@ -28,6 +31,23 @@ public class PresetTests
         Assert.Equal(preset.Places[0].ZCm, preset.Places[1].ZCm);
         Assert.Equal(new State(-250, 0, 9000), preset.PlaceFor(0));
         Assert.Equal(new State(250, 0, -9000), preset.PlaceFor(1));
+    }
+
+    [Fact]
+    public void TwoCloseWithTimelineParses()
+    {
+        // The scene frames' timeline and checkpoints sit in two-close beside its places; the preset reader that
+        // the service host and the cell servers use must still read the file, and the timeline reader its script.
+        var json = File.ReadAllText(Path.Combine(RepoRoot(), "cluster", "presets", "two-close.json"));
+
+        var preset = Preset.Parse(json);
+        Assert.Equal(2, preset.Places.Count);
+
+        var timeline = Timeline.Parse(json);
+        Assert.Equal(4, timeline.Steps.Count);
+        Assert.Equal(
+            ["after-loading", "after-walking", "after-strafing"],
+            timeline.Checkpoints.Select(c => c.Name).ToArray());
     }
 
     [Fact]
