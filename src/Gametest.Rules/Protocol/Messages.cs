@@ -32,6 +32,7 @@ public readonly record struct State(
 [UnionTag(typeof(TestInfo), 4)]
 [UnionTag(typeof(Mark), 5)]
 [UnionTag(typeof(ClearMark), 6)]
+[UnionTag(typeof(Fire), 7)]
 public interface IMessage
 {
 }
@@ -65,11 +66,18 @@ public sealed record Welcome(
 /// receiver in whole percent, rounded down, once it has reached the receiver's helmet's threshold
 /// (<c>Gametest.Logic.Helmet.WarnsAt</c>); 0 below it, when this other has no lock on the receiver, and always 0
 /// between the servers.
+/// <paramref name="Suit"/> is this other's suit, 100 to 0, and <paramref name="Body"/> its body (a
+/// <c>Gametest.Logic.BodyState</c> as a byte: 0 healthy, 1 damaged, 2 downed); an other from before the suit is fresh.
 /// <para>
-/// The last three keys are for the servers only, and always 0 to a client: <paramref name="Helmet"/> is this other's
-/// helmet (a <c>Gametest.Logic.HelmetKind</c> as a byte, 0 simple, 1 sensor), so a lock on it climbs at its rate;
-/// <paramref name="LockTarget"/> is the player this other holds a lock on, 0 for none, and
+/// Keys 7 to 9 and 12 to 14 are for the servers only, and always 0 to a client: <paramref name="Helmet"/> is this
+/// other's helmet (a <c>Gametest.Logic.HelmetKind</c> as a byte, 0 simple, 1 sensor), so a lock on it climbs at its
+/// rate; <paramref name="LockTarget"/> is the player this other holds a lock on, 0 for none, and
 /// <paramref name="LockQuality"/> that lock in tenths of a percent, 0 to 1000, so the target's own cell can warn it.
+/// <paramref name="ShotTurn"/> is the server turn of this other's last aimed shot, 0 for none, so a lock on it, on any
+/// cell, counts it as running for <c>Gametest.Logic.AimedShot.ShowsForTurns</c> turns after it.
+/// <paramref name="ShotTarget"/> and <paramref name="ShotDamage"/> are a shot this other fired in that turn at a
+/// player that is not on its own cell: the target, 0 for none, and the damage, 0 to 40. They are sent once, only to
+/// the server the target's shadow came from, which applies the hit if the target is its own player.
 /// </para>
 /// </summary>
 [MessagePackObject]
@@ -83,13 +91,33 @@ public sealed record Other(
     [property: Key(6)] byte WarnPercent = 0,
     [property: Key(7)] byte Helmet = 0,
     [property: Key(8)] int LockTarget = 0,
-    [property: Key(9)] int LockQuality = 0);
+    [property: Key(9)] int LockQuality = 0,
+    [property: Key(10)] byte Suit = 100,
+    [property: Key(11)] byte Body = 0,
+    [property: Key(12)] uint ShotTurn = 0,
+    [property: Key(13)] int ShotTarget = 0,
+    [property: Key(14)] int ShotDamage = 0);
 
-/// <summary>Server to client, unreliable: where the other players are.</summary>
+/// <summary>
+/// Server to client, unreliable: where the other players are, and <paramref name="You"/>, the receiver's own
+/// condition; null from a server from before the suit.
+/// </summary>
 [MessagePackObject]
 public sealed record WorldState(
     [property: Key(0)] uint Turn,
-    [property: Key(1)] Other[] Others) : IMessage;
+    [property: Key(1)] Other[] Others,
+    [property: Key(2)] You? You = null) : IMessage;
+
+/// <summary>
+/// The receiver's own condition in a <see cref="WorldState"/>: the suit, 100 to 0, the body (a
+/// <c>Gametest.Logic.BodyState</c> as a byte: 0 healthy, 1 damaged, 2 downed), and the damage of the hits that
+/// landed on the receiver in this turn, 0 for none. A lost world state only loses the flash: the next one has the suit.
+/// </summary>
+[MessagePackObject]
+public sealed record You(
+    [property: Key(0)] byte Suit,
+    [property: Key(1)] byte Body,
+    [property: Key(2)] byte HitDamage);
 
 /// <summary>Server to client, reliable: a player is gone.</summary>
 [MessagePackObject]
@@ -115,6 +143,13 @@ public sealed record Mark : IMessage;
 /// <summary>Client to server, reliable: let go of the mark; the lock falls to 0 at once. Without a mark it changes nothing.</summary>
 [MessagePackObject]
 public sealed record ClearMark : IMessage;
+
+/// <summary>
+/// Client to server, reliable: an aimed shot at the marked target. A shot that cannot be fired (no mark, out of range,
+/// cooling down or downed) changes nothing.
+/// </summary>
+[MessagePackObject]
+public sealed record Fire : IMessage;
 
 /// <summary>The gateway's answer to LAN discovery.</summary>
 [MessagePackObject]

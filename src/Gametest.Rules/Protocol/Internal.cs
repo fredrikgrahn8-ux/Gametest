@@ -62,7 +62,9 @@ public sealed record AssignmentReply(
 
 /// <summary>
 /// Old owner to new owner: a player's whole state, including the last turn taken from its client, its preset
-/// place number (0 when it is not known) and its helmet (a <see cref="HelmetKind"/> as a byte).
+/// place number (0 when it is not known), its helmet (a <see cref="HelmetKind"/> as a byte), its suit and body
+/// (a <see cref="BodyState"/> as a byte), fresh from before the suit, and the server turn of its last aimed shot,
+/// 0 for none.
 /// </summary>
 [MessagePackObject]
 public sealed record HandOver(
@@ -71,9 +73,19 @@ public sealed record HandOver(
     [property: Key(2)] uint? LastTurn,
     [property: Key(3)] long Fence = 0,
     [property: Key(4)] byte Place = 0,
-    [property: Key(5)] byte Helmet = 0) : IInternalMessage
+    [property: Key(5)] byte Helmet = 0,
+    [property: Key(6)] byte Suit = 100,
+    [property: Key(7)] byte Body = 0,
+    [property: Key(8)] uint ShotTurn = 0) : IInternalMessage
 {
-    public bool IsValid() => PlayerId > 0 && HelmetByte.IsValid(Helmet);
+    public bool IsValid() => PlayerId > 0 && HelmetByte.IsValid(Helmet) && ConditionBytes.IsValid(Suit, Body);
+}
+
+/// <summary>A <see cref="Condition"/> as it travels: the suit and the body as bytes.</summary>
+public static class ConditionBytes
+{
+    /// <summary>Whether the suit is 0 to 100 and the byte names a body state.</summary>
+    public static bool IsValid(byte suit, byte body) => suit <= Condition.Fresh.Suit && Enum.IsDefined((BodyState)body);
 }
 
 /// <summary>Cell server to gateway: from now on, this player's messages go to this cell server.</summary>
@@ -87,8 +99,8 @@ public sealed record Route(
 }
 
 /// <summary>
-/// Cell server to its neighbour: read copies of its players near the border, each with its helmet and the lock it
-/// holds (<see cref="Other"/>). Not named Shadows, a reserved word in Visual Basic (CA1716).
+/// Cell server to its neighbour: read copies of its players near the border, each with its helmet, the lock it
+/// holds, its condition and its last shot (<see cref="Other"/>). Not named Shadows, a reserved word in Visual Basic (CA1716).
 /// </summary>
 [MessagePackObject]
 public sealed record ShadowCopies(
@@ -98,7 +110,10 @@ public sealed record ShadowCopies(
 {
     public bool IsValid() =>
         FromServer > 0 && Players is not null
-        && Players.All(p => p is { PlayerId: > 0, LockTarget: >= 0, LockQuality: >= 0 and <= SensorLock.Full } && HelmetByte.IsValid(p.Helmet));
+        && Players.All(p =>
+            p is { PlayerId: > 0, LockTarget: >= 0, LockQuality: >= 0 and <= SensorLock.Full, ShotTarget: >= 0, ShotDamage: >= 0 and <= AimedShot.MaxDamage }
+            && HelmetByte.IsValid(p.Helmet)
+            && ConditionBytes.IsValid(p.Suit, p.Body));
 }
 
 /// <summary>One leaf of the partition and the server that owns it; a map from before the levels decodes as level 0.</summary>
