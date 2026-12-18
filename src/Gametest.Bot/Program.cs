@@ -5,7 +5,7 @@ using Gametest.Rules;
 using Gametest.Rules.BotCheck;
 using Gametest.Rules.Protocol;
 
-// dotnet Gametest.Bot.dll [--address <ip>] --count <n> --seconds <s> [--report <path>] [--walk border|corner]
+// dotnet Gametest.Bot.dll [--address <ip>] --count <n> --seconds <s> [--report <path>] [--walk border|corner|crowd]
 //
 // A run of bots in one process: each bot is a player with its own Connection to the gateway, the client's own. Without
 // an address the cluster is found on the home network by the client's own Discovery. One loop polls every bot each
@@ -172,6 +172,23 @@ Console.WriteLine($"bots: {records.Count(r => r.Player != 0)}/{count} welcomed, 
     + (options.Report is { } written ? $"; records in {written}" : string.Empty));
 measures.Finish(end);
 foreach (var line in measures.Lines())
+{
+    Console.WriteLine(line);
+}
+
+var totals = BotTally.TotalOf([.. bots.Select(b => b.Tally)]);
+var latestFigures = new Dictionary<int, ServerFigures>();
+foreach (var (tally, _) in bots)
+{
+    // Every bot still here to the end holds the same newest window of a server; one that left early may hold an older one,
+    // and the figures carry no sequence number, so the last bot in the list that has any wins.
+    foreach (var (server, figures) in tally.LatestFigures)
+    {
+        latestFigures[server] = figures;
+    }
+}
+
+foreach (var line in BotMeasures.MeasurementOne(latestFigures, measures.BotsPerServer(), totals.BytesDown, totals.BytesUp, totals.Connected))
 {
     Console.WriteLine(line);
 }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules.BotCheck;
@@ -162,6 +163,10 @@ public sealed class BotMeasures
     /// <summary>The delays of sightings between bots on the same cell server.</summary>
     public IReadOnlyList<TimeSpan> SameServerSightings() => sameServer;
 
+    /// <summary>How many bots each cell server last told them they were on, keyed by the server.</summary>
+    public IReadOnlyDictionary<int, int> BotsPerServer() =>
+        servers.Values.GroupBy(server => server).ToDictionary(g => g.Key, g => g.Count());
+
     /// <summary>The three measurement lines, 4, 6 and 7, in order.</summary>
     public IReadOnlyList<string> Lines()
     {
@@ -180,6 +185,69 @@ public sealed class BotMeasures
             Text($"measurement 7, shadows: across the border {Half(across7)}; on the same server {Half(same7)}"),
         ];
     }
+
+    /// <summary>The ceiling of the bandwidth per client down, in kB/s (concept 16.5). Shown, not judged.</summary>
+    private const int CeilingDownKilobytes = 30;
+
+    /// <summary>The ceiling of the bandwidth per client up, in kB/s (concept 16.5). Shown, not judged.</summary>
+    private const int CeilingUpKilobytes = 4;
+
+    /// <summary>
+    /// Measurement 1, the load: the line the owner reads and, when the bots' own count differs by more than 10 % from the
+    /// cell server's in either direction (down or up), a second line with it. <paramref name="botsPerServer"/> is how many
+    /// bots ended on each server; the server shown is the one with the most (the lowest number on a tie), and its latest
+    /// <see cref="ServerFigures"/> are used. Without a server count (the preset does not show the border) the server with
+    /// the most clients in its figures stands in. With no figures at all there is the one line saying so. The bots' own
+    /// count is the payload bytes of the bots divided by the time they were connected, which the bots count from their
+    /// <c>Welcome</c> while their bytes also include what came before it, so it is a little high; the line is
+    /// informational. Numbers are in the invariant culture.
+    /// </summary>
+    public static IReadOnlyList<string> MeasurementOne(
+        IReadOnlyDictionary<int, ServerFigures> latest,
+        IReadOnlyDictionary<int, int> botsPerServer,
+        long bytesDown,
+        long bytesUp,
+        TimeSpan connected)
+    {
+        ArgumentNullException.ThrowIfNull(latest);
+        ArgumentNullException.ThrowIfNull(botsPerServer);
+        if (latest.Count == 0)
+        {
+            return ["measurement 1: no figures from the cell servers"];
+        }
+
+        var chosen = botsPerServer
+            .Where(pair => latest.ContainsKey(pair.Key))
+            .OrderByDescending(pair => pair.Value)
+            .ThenBy(pair => pair.Key)
+            .Select(pair => ((int Server, int Bots)?)(pair.Key, pair.Value))
+            .FirstOrDefault()
+            ?? latest.Values.OrderByDescending(f => f.Clients).ThenBy(f => f.Server).Select(f => ((int Server, int Bots)?)(f.Server, f.Clients)).First();
+        var figures = latest[chosen!.Value.Server];
+        var lines = new List<string>
+        {
+            Text($"measurement 1: {chosen.Value.Bots} bots on cell server {chosen.Value.Server}, turn median {Ms1(figures.MedianTurnMicros)} ms, p99 {Ms1(figures.P99TurnMicros)} ms, longest {Ms1(figures.LongestTurnMicros)} ms (a turn is 100 ms); longest GC pause {Ms1(figures.LongestGcPauseMicros)} ms; per client down {Kb1(figures.DownBytesPerClientPerSecond)} kB/s (ceiling {CeilingDownKilobytes}), up {Kb1(figures.UpBytesPerClientPerSecond)} kB/s (ceiling {CeilingUpKilobytes})"),
+        };
+        if (connected > TimeSpan.Zero)
+        {
+            var seconds = connected.TotalSeconds;
+            var down = bytesDown / seconds;
+            var up = bytesUp / seconds;
+            if (Differs(down, figures.DownBytesPerClientPerSecond) || Differs(up, figures.UpBytesPerClientPerSecond))
+            {
+                lines.Add(Text($"measurement 1, the bots' own count: per client down {Kb1(down)} kB/s, up {Kb1(up)} kB/s"));
+            }
+        }
+
+        return lines;
+    }
+
+    // More than 10 % from the server's figure, either way; any difference from a server figure of zero counts.
+    private static bool Differs(double own, double server) => Math.Abs(own - server) * 10 > server;
+
+    private static string Ms1(double micros) => (micros / 1000).ToString("F1", CultureInfo.InvariantCulture);
+
+    private static string Kb1(double bytesPerSecond) => (bytesPerSecond / 1000).ToString("F1", CultureInfo.InvariantCulture);
 
     private static string Half(List<TimeSpan> sorted) => sorted.Count == 0
         ? "no sightings"
@@ -225,3 +293,4 @@ public sealed class BotMeasures
         return gaps;
     }
 }
+

@@ -23,6 +23,9 @@ public enum Walk
 
     /// <summary>The crowd in the west server and the rest round the corner of three servers.</summary>
     Corner,
+
+    /// <summary>Every bot crowds in the west server, for the load measurement (measurement 1).</summary>
+    Crowd,
 }
 
 /// <summary>
@@ -43,9 +46,16 @@ public static class BotWalk
         return index < count * 4 / 5 ? WalkPattern.Crowd : WalkPattern.Cross;
     }
 
-    /// <summary>The pattern for bot <paramref name="index"/> of <paramref name="count"/>: with <see cref="Walk.Corner"/> the first four fifths crowd, the rest go round.</summary>
+    /// <summary>The pattern for bot <paramref name="index"/> of <paramref name="count"/>: with <see cref="Walk.Corner"/> the first four fifths crowd, the rest go round; with <see cref="Walk.Crowd"/> all crowd.</summary>
     public static WalkPattern PatternOf(int index, int count, Walk walk)
     {
+        if (walk == Walk.Crowd)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(index);
+            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, count);
+            return WalkPattern.Crowd;
+        }
+
         var pattern = PatternOf(index, count);
         return walk == Walk.Corner && pattern == WalkPattern.Cross ? WalkPattern.Round : pattern;
     }

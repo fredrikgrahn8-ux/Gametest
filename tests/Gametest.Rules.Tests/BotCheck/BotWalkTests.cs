@@ -196,4 +196,13 @@ public class BotWalkTests
 
         return entries;
     }
+
+    [Fact]
+    public void CrowdPutsEveryBotInTheWestServer()
+    {
+        for (var i = 0; i < 300; i++)
+        {
+            Assert.Equal(WalkPattern.Crowd, BotWalk.PatternOf(i, 300, Walk.Crowd));
+        }
+    }
 }
