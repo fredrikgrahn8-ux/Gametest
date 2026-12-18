@@ -5,7 +5,9 @@
 # kind is carbine (the default and, for now, the only one). The recipes are read from <repo>/recipes/<kind>.tsv;
 # RECIPES overrides that path, for trials. GODOT names the Godot executable (default: godot). No cluster is needed.
 # The drawer renders, so it runs under xvfb-run when there is no DISPLAY.
-# Writes <out-dir>/<kind>-silhouette.png, <out-dir>/<kind>-lit.png and <out-dir>/<kind>.tsv (the frozen measures).
+# Writes <out-dir>/<kind>-silhouette.png, <out-dir>/<kind>-lit.png and <out-dir>/<kind>.tsv (the frozen measures),
+# and the telephone pages <out-dir>/phone/A.png ... and <out-dir>/phone/pages.tsv. APPROVED names a directory with the
+# approved sheets (default: <repo>/baselines/sheets/<kind> when it exists); with them the pages show new beside approved.
 set -euo pipefail
 
 if [[ $# -lt 1 ]] || [[ $# -gt 2 ]]; then
@@ -60,6 +62,15 @@ limited() {
     return "$status"
 }
 
+approved="${APPROVED:-}"
+if [[ -z "$approved" && -d "$root/baselines/sheets/$kind" ]]; then
+    approved="$root/baselines/sheets/$kind"
+fi
+if [[ -n "$approved" && -d "$approved" ]]; then
+    approved="$(cd "$approved" && pwd)"
+fi
+
+rm -rf "$out/phone"
 outputs=("$kind-silhouette.png" "$kind-lit.png" "$kind.tsv")
 for file in "${outputs[@]}"; do
     rm -f "$out/$file"
@@ -72,6 +83,9 @@ limited 300 "the import of the client" "$godot" --headless --path "$root/client"
     || { cat "$work/import.log" >&2; echo "the import of the client failed" >&2; exit 1; }
 
 draw=(timeout "$draw_timeout" "$godot" --path "$root/client" -- --sheet="$kind" --recipes="$recipes" --out="$out")
+if [[ -n "$approved" ]]; then
+    draw+=(--approved="$approved")
+fi
 if [[ -z "${DISPLAY:-}" ]]; then
     draw=(xvfb-run -a "${draw[@]}")
 fi
@@ -109,6 +123,26 @@ for file in "${outputs[@]}"; do
         fi
     fi
 done
+
+# The telephone pages: at least one PNG, each 800 x 1200, and a pages.tsv with something in it.
+shopt -s nullglob
+pages=("$out"/phone/*.png)
+shopt -u nullglob
+if [[ ${#pages[@]} -eq 0 ]]; then
+    echo "phone: the drawer exited with 0 but wrote no page in $out/phone" >&2
+    missing=1
+fi
+for page in "${pages[@]}"; do
+    size="$(od -An -tu1 -j16 -N8 "$page" | awk '{ print $1 * 16777216 + $2 * 65536 + $3 * 256 + $4 "x" $5 * 16777216 + $6 * 65536 + $7 * 256 + $8 }')"
+    if [[ "$size" != "800x1200" ]]; then
+        echo "phone: ${page##*/} is $size, not 800x1200" >&2
+        missing=1
+    fi
+done
+if [[ ! -s "$out/phone/pages.tsv" ]]; then
+    echo "phone: $out/phone/pages.tsv is missing or empty" >&2
+    missing=1
+fi
 if [[ $missing -ne 0 ]]; then
     cat "$work/draw.log" >&2
     exit 1
