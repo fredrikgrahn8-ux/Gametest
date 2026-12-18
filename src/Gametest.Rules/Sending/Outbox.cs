@@ -7,7 +7,8 @@ namespace Gametest.Rules.Sending;
 /// Turns one receiver's full <see cref="WorldState"/> of a turn into the messages that go on the wire: a
 /// <see cref="Rarely"/> and an <see cref="Effect"/> for each other whose values changed since they were last sent
 /// (reliable), then the turn's positions in <see cref="Positions"/> chunks of at most <see cref="MaxPacketBytes"/>
-/// encoded (unreliable). One outbox is kept per receiver.
+/// encoded (unreliable). An other that was sent and is missing from a turn's full state is sent an
+/// <see cref="OutOfRange"/> (reliable), so the receiver stops showing it. One outbox is kept per receiver.
 /// </summary>
 public sealed class Outbox(int receiverId)
 {
@@ -19,8 +20,8 @@ public sealed class Outbox(int receiverId)
 
     /// <summary>
     /// Everything to send to the receiver after this turn's full state, reliable ones first. An other missing from
-    /// <paramref name="full"/> is forgotten, so it gets its <see cref="Rarely"/> and <see cref="Effect"/> again if it
-    /// comes back. <paramref name="receiver"/> is the receiver's own state.
+    /// <paramref name="full"/> is sent an <see cref="OutOfRange"/> and forgotten, so it gets its <see cref="Rarely"/>
+    /// and <see cref="Effect"/> again if it comes back. <paramref name="receiver"/> is the receiver's own state.
     /// </summary>
     public IReadOnlyList<(bool Reliable, IMessage Message)> Next(WorldState full, State receiver)
     {
@@ -45,6 +46,11 @@ public sealed class Outbox(int receiverId)
 
             rarely[other.PlayerId] = r;
             effect[other.PlayerId] = e;
+        }
+
+        foreach (var gone in _rarely.Keys.Where(id => !rarely.ContainsKey(id)))
+        {
+            sent.Add((true, new OutOfRange(gone)));
         }
 
         _rarely = rarely;

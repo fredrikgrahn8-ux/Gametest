@@ -111,6 +111,19 @@ public class ViewTests
     }
 
     [Fact]
+    public void ADuplicatedFirstChunkDoesNotRepeatTheFlash()
+    {
+        var view = new View(1);
+        view.Take(new Positions(8, [new Moved(3, new State(300, 0, 0))], new You(90, 1, 10)));
+        var again = view.Take(new Positions(8, [new Moved(3, new State(300, 0, 0))], new You(90, 1, 10)));
+        var later = view.Take(At(8, (4, 400)));
+
+        Assert.Null(again);
+        Assert.NotNull(later);
+        Assert.Equal(new You(90, 1, 0), later.Value.Snapshot.You);
+    }
+
+    [Fact]
     public void AnEmptyPositionsWithYouIsNews()
     {
         var view = new View(1);

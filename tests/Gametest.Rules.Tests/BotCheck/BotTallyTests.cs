@@ -9,6 +9,9 @@ public class BotTallyTests
 
     private static Welcome WelcomeAt(int player, int xCm) => new(player, 100, new State(xCm, 0, 0), "commit");
 
+    /// <summary>A positions chunk as the cell server sends it; the first chunk of a turn carries the player's own condition.</summary>
+    private static Positions Chunk(uint turn, params Moved[] moved) => new(turn, moved, new You(100, 0, 0));
+
     [Fact]
     public void ABotNeverWelcomedIsPlayerZeroAndSendsNothing()
     {
@@ -246,16 +249,16 @@ public class BotTallyTests
         var borders = new[] { new BorderSegment(0, -100, 0, 100) };
         tally.Take(WelcomeAt(7, 0), T);
         tally.Take(new TestInfo(1, borders), T + TimeSpan.FromMilliseconds(10));
-        tally.Take(new WorldState(1, []), T + TimeSpan.FromMilliseconds(100));
+        tally.Take(Chunk(1), T + TimeSpan.FromMilliseconds(100));
         tally.Take(new TestInfo(2, borders), T + TimeSpan.FromMilliseconds(150));
-        tally.Take(new WorldState(2, []), T + TimeSpan.FromMilliseconds(300));
+        tally.Take(Chunk(2), T + TimeSpan.FromMilliseconds(300));
 
         Assert.Equal([TimeSpan.FromMilliseconds(200)], measures.HandOverGaps());
 
         // This bot is now on server 2, so a bot on server 1 that it sights is across the border.
         measures.OnServer(9, 1);
         measures.Sent(9, new State(1, 1, 0), T + TimeSpan.FromMilliseconds(400));
-        tally.Take(new WorldState(3, [new Other(9, new State(1, 1, 0))]), T + TimeSpan.FromMilliseconds(450));
+        tally.Take(Chunk(3, new Moved(9, new State(1, 1, 0))), T + TimeSpan.FromMilliseconds(450));
 
         Assert.Equal([TimeSpan.FromMilliseconds(50)], measures.AcrossSightings());
     }
@@ -272,9 +275,56 @@ public class BotTallyTests
         watcher.Take(new TestInfo(2, []), T);
 
         var sent = sender.Next(T + TimeSpan.FromMilliseconds(100));
-        watcher.Take(new WorldState(1, [new Other(7, sent!.State)]), T + TimeSpan.FromMilliseconds(170));
+        watcher.Take(Chunk(1, new Moved(7, sent!.State)), T + TimeSpan.FromMilliseconds(170));
 
         Assert.Equal([TimeSpan.FromMilliseconds(70)], measures.AcrossSightings());
+    }
+
+    [Fact]
+    public void BotTallyCountsTurnsNotChunks()
+    {
+        var tally = new BotTally(0, WalkPattern.Crowd, T);
+        tally.Take(WelcomeAt(7, 0), T);
+
+        tally.Take(Chunk(7, new Moved(8, new State(1, 0, 0))), T + TimeSpan.FromMilliseconds(100));
+        tally.Take(new Positions(7, [new Moved(9, new State(2, 0, 0))]), T + TimeSpan.FromMilliseconds(101));
+        tally.Take(Chunk(8, new Moved(8, new State(3, 0, 0)), new Moved(9, new State(4, 0, 0))), T + TimeSpan.FromMilliseconds(200));
+
+        Assert.Equal(2, tally.WorldStates);
+    }
+
+    [Fact]
+    public void ChunksBeforeTheWelcomeAreNotCounted()
+    {
+        var tally = new BotTally(0, WalkPattern.Crowd, T);
+        tally.Take(Chunk(7, new Moved(8, new State(1, 0, 0))), T);
+
+        Assert.Equal(0, tally.WorldStates);
+    }
+
+    [Fact]
+    public void BotTallyFeedsMeasuresTheMergedSnapshot()
+    {
+        var measures = new BotMeasures();
+        var tally = new BotTally(0, WalkPattern.Crowd, T, measures);
+        tally.Take(WelcomeAt(7, 0), T);
+        tally.Take(new TestInfo(1, []), T);
+        measures.OnServer(8, 1);
+        measures.OnServer(9, 2);
+        measures.Sent(8, new State(1, 0, 0), T + TimeSpan.FromMilliseconds(10));
+        measures.Sent(9, new State(2, 0, 0), T + TimeSpan.FromMilliseconds(10));
+
+        // The rarely-values and the two chunks of one turn arrive apart; each other is sighted when its chunk comes.
+        tally.Take(new Rarely(9, 2, 0, 100, 0), T + TimeSpan.FromMilliseconds(30));
+        tally.Take(Chunk(5, new Moved(8, new State(1, 0, 0))), T + TimeSpan.FromMilliseconds(40));
+        tally.Take(new Positions(5, [new Moved(9, new State(2, 0, 0))]), T + TimeSpan.FromMilliseconds(60));
+        tally.Take(new PlayerLeft(9), T + TimeSpan.FromMilliseconds(70));
+        tally.Take(new OutOfRange(8), T + TimeSpan.FromMilliseconds(70));
+        tally.Take(new Effect(8, 0, false, 0), T + TimeSpan.FromMilliseconds(70));
+
+        Assert.Equal([TimeSpan.FromMilliseconds(30)], measures.SameServerSightings());
+        Assert.Equal([TimeSpan.FromMilliseconds(50)], measures.AcrossSightings());
+        Assert.Equal(1, tally.WorldStates);
     }
 
     private static ServerFigures FiguresOf(int server, int turns, int sequence = 1) => new(server, turns, 10, 1000, 2000, 3000, 400, 20000, 2000, sequence, 100, 1000, 2000, 3000, 400);

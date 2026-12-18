@@ -26,16 +26,23 @@ public class RosterTests
     }
 
     [Fact]
-    public void AWorldStateThatIsNotNewerIsDropped()
+    public void AnOlderWorldStateIsDropped()
+    {
+        var roster = new Roster(ownId: 1);
+        roster.Apply(new WorldState(5, [Someone(2)]));
+        var older = roster.Apply(new WorldState(4, []));
+        Assert.Empty(older.Show);
+        Assert.Empty(older.Remove);
+    }
+
+    [Fact]
+    public void ASecondChunkOfTheSameTurnIsApplied()
     {
         var roster = new Roster(ownId: 1);
         roster.Apply(new WorldState(5, [Someone(2)]));
         var same = roster.Apply(new WorldState(5, [Someone(2), Someone(3)]));
-        var older = roster.Apply(new WorldState(4, []));
-        Assert.Empty(same.Show);
+        Assert.Equal([2, 3], same.Show.Select(o => o.PlayerId));
         Assert.Empty(same.Remove);
-        Assert.Empty(older.Show);
-        Assert.Empty(older.Remove);
     }
 
     [Fact]

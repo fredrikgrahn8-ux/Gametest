@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Gametest.Rules.Protocol;
+using Gametest.Rules.Sending;
 
 namespace Gametest.Rules.BotCheck;
 
@@ -24,6 +25,8 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
     private int handOvers;
     private DateTimeOffset? leftAt;
     private readonly Dictionary<int, ServerFigures> latestFigures = [];
+    private View? view;
+    private uint? countedTurn;
 
     /// <summary>The bot's player id from its <c>Welcome</c>; 0 before it.</summary>
     public int Player => welcome?.PlayerId ?? 0;
@@ -43,7 +46,10 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
     /// <summary>The bot's own bytes up: the payload length of every message its connection sent. Transport headers are not counted.</summary>
     public long BytesUp { get; private set; }
 
-    /// <summary>How many <c>WorldState</c> messages the bot took after its <c>Welcome</c>.</summary>
+    /// <summary>
+    /// How many turns of the world the bot took after its <c>Welcome</c>: the turns whose positions it put together
+    /// into a newer snapshot, however many chunks each came in.
+    /// </summary>
     public int WorldStates { get; private set; }
 
     /// <summary>The time from the bot's <c>Welcome</c> to its leaving; zero before either.</summary>
@@ -57,10 +63,23 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
             case Welcome w when welcome is null:
                 welcome = w;
                 welcomedAt = at;
+                view = new View(w.PlayerId);
                 break;
-            case WorldState world when welcome is not null:
-                WorldStates++;
-                measures?.Received(Player, world, at);
+            case Positions or Rarely or Effect or OutOfRange or PlayerLeft when view is not null:
+                if (view.Take(message) is { } taken)
+                {
+                    if (countedTurn is not { } counted || taken.Snapshot.Turn > counted)
+                    {
+                        countedTurn = taken.Snapshot.Turn;
+                        WorldStates++;
+                    }
+
+                    // Of the merged snapshot, the others this chunk moved: each is sighted when the chunk that moved it
+                    // comes, and the rest were sighted with the chunk before, so they are not matched again.
+                    var snapshot = taken.Snapshot;
+                    measures?.Received(Player, snapshot with { Others = [.. snapshot.Others.Where(o => taken.Moved.Contains(o.PlayerId))] }, at);
+                }
+
                 break;
             case ServerFigures figures:
                 // The newest window wins, whatever order they arrive in.

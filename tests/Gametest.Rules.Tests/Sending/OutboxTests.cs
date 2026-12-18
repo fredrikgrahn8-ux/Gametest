@@ -109,6 +109,18 @@ public class OutboxTests
     }
 
     [Fact]
+    public void AnOtherThatGoesMissingIsSentOutOfRangeOnce()
+    {
+        var outbox = new Outbox(1);
+        outbox.Next(World(5, Someone(2), Someone(3)), Here);
+        var missing = outbox.Next(World(6, Someone(3)), Here);
+        var still = outbox.Next(World(7, Someone(3)), Here);
+
+        Assert.Equal((true, new OutOfRange(2)), Assert.Single(missing, s => s.Message is OutOfRange));
+        Assert.DoesNotContain(still, s => s.Message is OutOfRange);
+    }
+
+    [Fact]
     public void TheReceiverIsNeverSentItself()
     {
         var outbox = new Outbox(1);

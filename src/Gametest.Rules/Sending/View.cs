@@ -49,6 +49,7 @@ public sealed class View(int ownId)
                 return null;
             case PlayerLeft left:
                 Forget(left.PlayerId);
+                _outSince.Remove(left.PlayerId);
                 _departed.Add(left.PlayerId);
                 return null;
             default:
@@ -73,7 +74,8 @@ public sealed class View(int ownId)
             moved.Add(entry.PlayerId);
         }
 
-        var tookYou = positions.You is not null && positions.Turn >= _youTurn;
+        // Only a newer turn's own condition is taken, so a duplicated first chunk does not flash the hit again.
+        var tookYou = positions.You is not null && (_you is null || positions.Turn > _youTurn);
         if (tookYou)
         {
             _you = positions.You;

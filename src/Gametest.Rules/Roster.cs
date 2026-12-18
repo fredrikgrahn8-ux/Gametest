@@ -18,9 +18,13 @@ public sealed class Roster(int ownId)
     private readonly HashSet<int> _departed = [];
     private uint? _lastTurn;
 
+    /// <summary>
+    /// Takes a world state, or a later snapshot of the same turn (a further chunk of it), and says what to show and
+    /// remove; a world state of an older turn changes nothing.
+    /// </summary>
     public RosterChange Apply(WorldState world)
     {
-        if (_lastTurn is { } last && world.Turn <= last)
+        if (_lastTurn is { } last && world.Turn < last)
         {
             return RosterChange.None;
         }
