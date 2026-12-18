@@ -294,7 +294,8 @@ public sealed class Cell
     /// returns, for each own player, the other own players, the bridges and the live shadows. Each id is listed once:
     /// an own player before a bridge, a bridge before a shadow. Each other carries its place number, how it takes in
     /// the receiver: by the receiver's movement (<see cref="MovementOf"/>) and the distance between them
-    /// (<see cref="Signature.Perceive"/>), and, when the receiver has marked it, the receiver's lock in whole percent.
+    /// (<see cref="Signature.Perceive"/>), and, when the receiver has marked it, that it is marked and the receiver's
+    /// lock in whole percent.
     /// A lock whose target is gone or beyond <see cref="SensorLock.MarkRangeCm"/> is dropped for good.
     /// </summary>
     public IReadOnlyList<(int PlayerId, WorldState Message)> Tick(uint turn)
@@ -396,13 +397,14 @@ public sealed class Cell
     private IEnumerable<Other> Perceived(int playerId, Member receiver, Other[] seen)
     {
         var movement = HowMoves(receiver);
-        var (target, quality) = locks.TryGetValue(playerId, out var held) ? held : (0, 0);
+        var held = locks.TryGetValue(playerId, out var mark) ? mark : ((int Target, int Quality)?)null;
         return seen
             .Where(o => o.PlayerId != playerId)
             .Select(o => o with
             {
                 NoticesYou = (byte)Signature.Perceive(movement, DistanceCm(receiver.State, o.State)),
-                YourLock = o.PlayerId == target ? (byte)(quality / 10) : (byte)0,
+                YourLock = o.PlayerId == held?.Target ? (byte)(held.Value.Quality / 10) : (byte)0,
+                Marked = o.PlayerId == held?.Target,
             });
     }
 

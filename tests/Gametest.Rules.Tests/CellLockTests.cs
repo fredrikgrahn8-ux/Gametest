@@ -9,6 +9,9 @@ public class CellLockTests
     private static byte LockSeenBy(IReadOnlyList<(int PlayerId, WorldState Message)> tick, int receiver, int other) =>
         tick.Single(t => t.PlayerId == receiver).Message.Others.Single(o => o.PlayerId == other).YourLock;
 
+    private static bool MarkedSeenBy(IReadOnlyList<(int PlayerId, WorldState Message)> tick, int receiver, int other) =>
+        tick.Single(t => t.PlayerId == receiver).Message.Others.Single(o => o.PlayerId == other).Marked;
+
     // Ticks turns from..to and returns the last tick.
     private static IReadOnlyList<(int PlayerId, WorldState Message)> TickThrough(Cell cell, uint from, uint to)
     {
@@ -344,5 +347,54 @@ public class CellLockTests
         Assert.Equal(7, cell.Mark(1));
 
         Assert.Equal(5, LockSeenBy(TickThrough(cell, 11, 12), 1, 7));
+    }
+
+    [Fact]
+    public void AMarkIsShownAtOnceAndOnlyToTheMarkerOnItsTarget()
+    {
+        var cell = new Cell();
+        cell.Join(1, Origin, "abc");
+        cell.Join(2, new State(6000, 0, 0), "abc");
+        cell.Join(3, new State(9000, 0, 0), "abc");
+        cell.Mark(1);
+
+        var tick = cell.Tick(1);
+
+        Assert.True(MarkedSeenBy(tick, 1, 2));
+        Assert.Equal(0, LockSeenBy(tick, 1, 2));
+        Assert.False(MarkedSeenBy(tick, 1, 3));
+        Assert.False(MarkedSeenBy(tick, 2, 1));
+    }
+
+    [Fact]
+    public void ClearingShowsNoMark()
+    {
+        var cell = TwoPlayers(6000);
+        cell.Mark(1);
+        cell.Tick(1);
+
+        cell.ClearMark(1);
+
+        Assert.False(MarkedSeenBy(cell.Tick(2), 1, 2));
+    }
+
+    [Fact]
+    public void AMarkTheServerDropsIsNoLongerShown()
+    {
+        var cell = TwoPlayers(6000);
+        cell.Mark(1);
+        Assert.True(MarkedSeenBy(cell.Tick(1), 1, 2));
+
+        cell.Update(2, new PlayerState(1, new State(10001, 0, 0)));
+        Assert.False(MarkedSeenBy(cell.Tick(2), 1, 2));
+
+        cell.Update(2, new PlayerState(2, new State(6000, 0, 0)));
+        Assert.Equal(2, cell.Mark(1));
+        Assert.True(MarkedSeenBy(cell.Tick(3), 1, 2));
+
+        cell.Leave(2);
+        cell.Tick(4);
+        cell.Join(2, new State(6000, 0, 0), "abc");
+        Assert.False(MarkedSeenBy(cell.Tick(5), 1, 2));
     }
 }

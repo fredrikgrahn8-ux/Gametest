@@ -56,7 +56,8 @@ public sealed record Welcome(
 /// other's preset place number, counted from 1, or 0 when it is not known. Between the servers, in
 /// <see cref="ShadowCopies"/>, NoticesYou is 0: each receiver's own cell works it out. <paramref name="YourLock"/> is
 /// the receiver's lock on this other in whole percent, rounded down, 0 to 100; 0 when the receiver has not marked it,
-/// and always 0 between the servers.
+/// and always 0 between the servers. <paramref name="Marked"/> is whether the receiver holds a mark on this other, a
+/// lock still at 0 % too; always false between the servers.
 /// </summary>
 [MessagePackObject]
 public sealed record Other(
@@ -64,7 +65,8 @@ public sealed record Other(
     [property: Key(1)] State State,
     [property: Key(2)] byte NoticesYou = 0,
     [property: Key(3)] byte Place = 0,
-    [property: Key(4)] byte YourLock = 0);
+    [property: Key(4)] byte YourLock = 0,
+    [property: Key(5)] bool Marked = false);
 
 /// <summary>Server to client, unreliable: where the other players are.</summary>
 [MessagePackObject]

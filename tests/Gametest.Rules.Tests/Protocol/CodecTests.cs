@@ -46,10 +46,30 @@ public class CodecTests
 
         Assert.Equal(other, decoded.Others.Single());
         var fields = (object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(other))!;
-        Assert.Equal(5, fields.Length);
+        Assert.Equal(6, fields.Length);
         Assert.Equal(2, Convert.ToInt32(fields[2], CultureInfo.InvariantCulture));
         Assert.Equal(4, Convert.ToInt32(fields[3], CultureInfo.InvariantCulture));
         Assert.Equal(0, Convert.ToInt32(fields[4], CultureInfo.InvariantCulture));
+        Assert.False((bool)fields[5]);
+    }
+
+    [Fact]
+    public void AnOtherKeepsMarkedUnderKeyFive()
+    {
+        var other = new Other(5, new State(1, 2, 3), YourLock: 0, Marked: true);
+        var decoded = Assert.IsType<WorldState>(Codec.Decode(Codec.Encode(new WorldState(9, [other]))));
+
+        Assert.True(decoded.Others.Single().Marked);
+        var fields = (object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(other))!;
+        Assert.True((bool)fields[5]);
+    }
+
+    [Fact]
+    public void AnOtherFromBeforeTheMarkDecodesAsNotMarked()
+    {
+        var old = MessagePackSerializer.Serialize(new object[] { 5, new State(1, 2, 3), 2, 4, 37 });
+
+        Assert.Equal(new Other(5, new State(1, 2, 3), 2, 4, 37), MessagePackSerializer.Deserialize<Other>(old));
     }
 
     [Fact]
