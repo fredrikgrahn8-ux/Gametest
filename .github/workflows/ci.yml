@@ -15,10 +15,10 @@
 #   botcheck   that cluster with 30 bots walking for 60 s while cellserver-1 is frozen and replaced (tools/bot-check.sh):
 #              red when a player is twice or nowhere, a replaced server's write was accepted, or a figure is under a
 #              floor in thresholds/bot-check.json
-#
-# On trial, not under judges (spec, "The scene frames"; the owner keeps or strikes them):
 #   frames          five drawings of the preset two-close's checkpoint frames (tools/draw-frames.sh)
-#   frames-compare  how much runs 2 to 5 differ from run 1, per checkpoint; run 1 as approve-candidates
+#   frames-compare  how much runs 2 to 5 differ from run 1, per checkpoint; run 1 as approve-candidates;
+#                   red when a frame differs from run 1's or from its approved baseline by more than the owner's
+#                   tolerance in thresholds/frames.json, or has no counterpart (tools/frames-judge.sh)
 name: ci
 
 on:
@@ -278,7 +278,7 @@ jobs:
         run: tools/bot-check.sh out/cluster
 
   frames:
-    # On trial (spec, "The scene frames"): reports and blocks nothing, so it is not in judges' needs.
+    # A judge since batch 1, pull request 6: a drawing that fails turns judges red.
     name: frames ${{ matrix.run }}
     needs: [cluster]
     runs-on: ubuntu-latest
@@ -332,7 +332,7 @@ jobs:
           if-no-files-found: error
 
   frames-compare:
-    # On trial: prints how much the five drawings differ; red only when a drawing is missing.
+    # Prints how much the five drawings differ, then judges them at the owner's tolerance (thresholds/frames.json).
     name: frames-compare
     needs: [frames]
     if: always()
@@ -397,11 +397,18 @@ jobs:
             echo "checkpoint	run 1 against the baselines"
             share out/frames-1 baselines/scenes/two-close baselines
           fi
+      - name: The frames judge's own tests
+        run: bash tools/frames-judge.test.sh
+      - name: The frames judged at the owner's tolerance
+        run: bash tools/frames-judge.sh out baselines/scenes/two-close thresholds/frames.json
       - name: Run 1's frames as candidates for approve
+        # Also when the judge is red: a look changed on purpose is approved from these.
+        if: always()
         run: |
           mkdir -p artifacts/approve/baselines/scenes/two-close
           cp out/frames-1/*.png artifacts/approve/baselines/scenes/two-close/
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
         with:
           name: approve-candidates
           path: artifacts/approve
@@ -417,7 +424,7 @@ jobs:
   judges:
     name: judges
     if: always()
-    needs: [build, sonarqube, client, bot, cluster, smoke, botcheck]
+    needs: [build, sonarqube, client, bot, cluster, smoke, botcheck, frames, frames-compare]
     runs-on: ubuntu-latest
     steps:
       - name: Every judge green
