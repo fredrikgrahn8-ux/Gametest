@@ -71,5 +71,11 @@ echo "not json" >"$work/bad.json"
 "$script" "$work/bad.json" >/dev/null; status=$?
 check "unreadable report: exit 3" $((status == 3 ? 0 : 1))
 
+# A report with an empty "files" object is no report.
+report "" "$work/empty.json"
+out="$("$script" "$work/empty.json")"; status=$?
+check "empty files: exit 3" $((status == 3 ? 0 : 1))
+[[ "$out" == "no files in the report" ]]; check "empty files: says so" $?
+
 echo "ok $passed of $total"
 [[ $passed -eq $total ]]

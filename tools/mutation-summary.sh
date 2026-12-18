@@ -5,7 +5,8 @@
 # Colour: green at 80 % and over, yellow at 60 % and over, otherwise red (the thresholds of stryker-config.json).
 # A file with nothing counted reads "green <path> 0 of 0 (no mutants)". The last line is
 # "files: <g> green, <y> yellow, <r> red". Paths are made relative to the repository root.
-# Exit 0 when no file is red, 1 when any is, 2 for a usage error, 3 when the report is missing or unreadable.
+# Exit 0 when no file is red, 1 when any is, 2 for a usage error, 3 when the report is missing, unreadable or has no
+# files (it then prints "no files in the report"; the hand-over reads a week with no report as all red).
 set -uo pipefail
 
 if [[ $# -ne 1 ]]; then
@@ -17,6 +18,11 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 if [[ ! -r "$report" ]] || ! jq -e '.files | type == "object"' "$report" >/dev/null 2>&1; then
     echo "mutation summary: the report is missing or unreadable: $report"
+    exit 3
+fi
+
+if [[ "$(jq '.files | length' "$report")" -eq 0 ]]; then
+    echo "no files in the report"
     exit 3
 fi
 
