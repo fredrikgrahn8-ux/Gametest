@@ -11,7 +11,9 @@ namespace Gametest.Client;
 /// carbine's right side at 1 m = 380 px, and writes <c>carbine-silhouette.png</c>, <c>carbine-lit.png</c> and the
 /// frozen measures as <c>carbine.tsv</c>, then cuts them into telephone pages under <c>phone/</c>, with the approved
 /// sheets beside the new ones when <c>--approved</c> holds usable ones. It prints <c>sheet: &lt;file&gt;</c> for each and quits with 0, or prints
-/// what went wrong and quits with 1. It needs a real display (xvfb will do), not <c>--headless</c>.
+/// what went wrong and quits with 1. <c>--style=&lt;c1..c6&gt;</c> draws the sheets in a candidate's shape; with <c>--page-only</c>
+/// it writes only <c>candidate-&lt;name&gt;.png</c>, one page of carbines 2, 6, 10 and 14; <c>--trial=&lt;file&gt;</c> (a TSV
+/// <c>letter style</c>) appends each listed candidate's page to <c>phone/</c> under its letter. It needs a real display (xvfb will do), not <c>--headless</c>.
 /// </summary>
 public partial class SheetDrawer : Node
 {
@@ -19,6 +21,9 @@ public partial class SheetDrawer : Node
     private const string RecipesPrefix = "--recipes=";
     private const string OutPrefix = "--out=";
     private const string ApprovedPrefix = "--approved=";
+    private const string StylePrefix = "--style=";
+    private const string TrialPrefix = "--trial=";
+    private const string PageOnlyFlag = "--page-only";
     private const float CameraDistanceMetres = 10f;
     private const int FramesBeforeCapture = 3;
 
@@ -29,10 +34,14 @@ public partial class SheetDrawer : Node
     private const float SteelMetallic = 0.2f;
     private const float SteelRoughness = 0.6f;
 
+    // A candidate's page: carbines 2, 6, 10 and 14 of the list (0-based 1, 5, 9, 13): barrel-, receiver-, stock- and
+    // magazine-long.
+    private static readonly int[] CandidateCarbines = [1, 5, 9, 13];
+
     private static readonly HashSet<string> SteelParts = ["receiver", "barrel", "sight", "sight post"];
 
     private readonly List<(MeshInstance3D Instance, bool Steel)> instances = [];
-    private SubViewport viewport = null!;
+    private SubViewport? viewport;
     private WorldEnvironment environment = null!;
     private DirectionalLight3D light = null!;
 
@@ -94,35 +103,65 @@ public partial class SheetDrawer : Node
             return;
         }
 
-        var forms = new List<IReadOnlyList<Part>>();
-        foreach (var (name, recipe) in recipes)
+        var styleName = Value(args, StylePrefix);
+        var style = CarbineStyle.Plain;
+        if (styleName is not null)
         {
-            var parts = CarbineForm.Build(recipe);
-            if (CarbineChecks.FirstFailure(parts) is { } failed)
+            style = CarbineStyle.Named(styleName);
+            if (style is null)
             {
-                Fail($"sheet: recipe '{name}' fails the shape check: {failed}");
+                Fail($"sheet: unknown style '{styleName}' (the styles are {string.Join(", ", CarbineStyle.Candidates.Select(c => c.Name))})");
                 return;
             }
+        }
 
-            forms.Add(parts);
+        var pageOnly = args.Contains(PageOnlyFlag);
+        if (pageOnly && styleName is null)
+        {
+            Fail("sheet: --page-only needs --style=<name>");
+            return;
+        }
+
+        List<(char Letter, CarbineStyle Style)> trial;
+        try
+        {
+            trial = ReadTrial(Value(args, TrialPrefix));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or FormatException)
+        {
+            Fail($"sheet: the trial file could not be used: {e.Message}");
+            return;
+        }
+
+        var needsPages = pageOnly || trial.Count > 0;
+        if (needsPages && recipes.Count <= CandidateCarbines.Max())
+        {
+            Fail($"sheet: a candidate's page needs carbines {string.Join(", ", CandidateCarbines.Select(i => i + 1))}, but the recipe list has {recipes.Count}");
+            return;
         }
 
         var outPath = Path.GetFullPath(outDir);
         Directory.CreateDirectory(outPath);
-        BuildScene(forms);
 
-        var silhouette = Path.Combine(outPath, "carbine-silhouette.png");
-        ShowSilhouette();
-        var silhouetteImage = await Capture(silhouette);
-        if (silhouetteImage is null)
+        if (pageOnly)
         {
+            var sheets = await DrawSheets(recipes, style, null, null);
+            if (sheets is null)
+            {
+                return;
+            }
+
+            if (!SaveCandidatePage(Path.Combine(outPath, $"candidate-{style.Name}.png"), sheets.Value.Lit, sheets.Value.Silhouette))
+            {
+                return;
+            }
+
+            GetTree().Quit(0);
             return;
         }
 
-        var lit = Path.Combine(outPath, "carbine-lit.png");
-        ShowLit();
-        var litImage = await Capture(lit);
-        if (litImage is null)
+        var main = await DrawSheets(recipes, style, Path.Combine(outPath, "carbine-silhouette.png"), Path.Combine(outPath, "carbine-lit.png"));
+        if (main is null)
         {
             return;
         }
@@ -132,12 +171,191 @@ public partial class SheetDrawer : Node
         GD.Print($"sheet: {measures}");
 
         var approved = ReadApproved(Value(args, ApprovedPrefix));
-        if (!DrawPhonePages(outPath, recipes.Select(r => r.Name).ToList(), litImage, silhouetteImage, approved))
+        var names = recipes.Select(r => r.Name).ToList();
+        if (!DrawPhonePages(outPath, names, main.Value.Lit, main.Value.Silhouette, approved))
+        {
+            return;
+        }
+
+        if (trial.Count > 0 && !await DrawTrialPages(outPath, recipes, trial))
         {
             return;
         }
 
         GetTree().Quit(0);
+    }
+
+    /// <summary>Builds and draws the recipes in a style; the sheets are saved when paths are given. Null after a failure.</summary>
+    private async Task<(Image Lit, Image Silhouette)?> DrawSheets(
+        List<(string Name, CarbineRecipe Recipe)> recipes, CarbineStyle style, string? silhouettePath, string? litPath)
+    {
+        var forms = new List<IReadOnlyList<Part>>();
+        foreach (var (name, recipe) in recipes)
+        {
+            var parts = CarbineForm.Build(recipe, style);
+            if (CarbineChecks.FirstFailure(parts) is { } failed)
+            {
+                Fail($"sheet: recipe '{name}' fails the shape check in style {style.Name}: {failed}");
+                return null;
+            }
+
+            forms.Add(parts);
+        }
+
+        if (viewport is not null)
+        {
+            viewport.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled;
+            viewport.QueueFree();
+            instances.Clear();
+        }
+
+        BuildScene(forms);
+
+        ShowSilhouette();
+        var silhouetteImage = await Capture(silhouettePath);
+        if (silhouetteImage is null)
+        {
+            return null;
+        }
+
+        ShowLit();
+        var litImage = await Capture(litPath);
+        if (litImage is null)
+        {
+            return null;
+        }
+
+        return (litImage, silhouetteImage);
+    }
+
+    /// <summary>The trial file's lines (<c>letter</c> and <c>style</c>, tab-separated, with a header), or none without a file.</summary>
+    private static List<(char Letter, CarbineStyle Style)> ReadTrial(string? path)
+    {
+        var list = new List<(char, CarbineStyle)>();
+        if (path is null)
+        {
+            return list;
+        }
+
+        var lines = File.ReadAllLines(path).Where(l => l.Trim().Length > 0).ToList();
+        if (lines.Count == 0 || lines[0].TrimEnd('\r') != "letter\tstyle")
+        {
+            throw new FormatException($"{path}: the first line must be 'letter<TAB>style'");
+        }
+
+        var taken = new HashSet<char>();
+        foreach (var line in lines.Skip(1))
+        {
+            var cells = line.TrimEnd('\r').Split('\t');
+            if (cells.Length != 2 || cells[0].Length != 1 || !char.IsAsciiLetterUpper(cells[0][0]))
+            {
+                throw new FormatException($"{path}: '{line}' is not one capital letter, a tab and a style");
+            }
+
+            var style = CarbineStyle.Named(cells[1].Trim())
+                ?? throw new FormatException($"{path}: unknown style '{cells[1]}' on the line for {cells[0]}");
+            if (!taken.Add(cells[0][0]))
+            {
+                throw new FormatException($"{path}: the letter {cells[0]} is listed twice");
+            }
+
+            list.Add((cells[0][0], style));
+        }
+
+        return list;
+    }
+
+    /// <summary>Draws each listed candidate's sheets, cuts its page into <c>phone/</c> under its letter and lists it in pages.tsv.</summary>
+    private async Task<bool> DrawTrialPages(
+        string outPath, List<(string Name, CarbineRecipe Recipe)> recipes, List<(char Letter, CarbineStyle Style)> trial)
+    {
+        var phoneDir = Path.Combine(outPath, "phone");
+        var taken = Directory.GetFiles(phoneDir, "*.png").Select(f => Path.GetFileNameWithoutExtension(f)).ToHashSet();
+        var lines = new System.Text.StringBuilder();
+        foreach (var (letter, style) in trial)
+        {
+            if (taken.Contains(letter.ToString()))
+            {
+                Fail($"sheet: the trial letter {letter} is already a page of the sheets");
+                return false;
+            }
+
+            var sheets = await DrawSheets(recipes, style, null, null);
+            if (sheets is null)
+            {
+                return false;
+            }
+
+            var path = Path.Combine(phoneDir, $"{letter}.png");
+            if (!SaveCandidatePage(path, sheets.Value.Lit, sheets.Value.Silhouette))
+            {
+                return false;
+            }
+
+            foreach (var carbine in CandidateCarbines)
+            {
+                lines.Append(letter).Append('\t').Append(carbine + 1).Append('\t').Append(style.Name).Append(": ").Append(recipes[carbine].Name).Append('\n');
+            }
+        }
+
+        var tsv = Path.Combine(phoneDir, "pages.tsv");
+        try
+        {
+            File.AppendAllText(tsv, lines.ToString());
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Fail($"phone: {tsv} could not be written: {e.Message}");
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>One 800 × 1200 page of carbines 2, 6, 10 and 14 cut from the sheets exactly as a phone page is.</summary>
+    private bool SaveCandidatePage(string path, Image lit, Image silhouette)
+    {
+        var layout = PhoneLayout.Pages(4, false)[0];
+        var image = ComposePage(layout.Placements, lit, silhouette, null, slot => CandidateCarbines[slot]);
+        var error = image.SavePng(path);
+        if (error != Error.Ok)
+        {
+            Fail($"sheet: {path} could not be saved: {error}");
+            return false;
+        }
+
+        GD.Print($"sheet: {path}");
+        return true;
+    }
+
+    /// <summary>Lays the placements on a white page; <paramref name="carbineAt"/> maps a placement's carbine to the sheet cell it is cut from.</summary>
+    private static Image ComposePage(
+        IReadOnlyList<PhonePlacement> placements, Image lit, Image silhouette, (Image Lit, Image Silhouette)? approved,
+        Func<int, int> carbineAt)
+    {
+        var image = Image.CreateEmpty(PhoneLayout.Width, PhoneLayout.Height, false, Image.Format.Rgb8);
+        image.Fill(Colors.White);
+        foreach (var p in placements)
+        {
+            var source = (p.Source, p.Silhouette) switch
+            {
+                (PhoneSource.New, false) => lit,
+                (PhoneSource.New, true) => silhouette,
+                (PhoneSource.Approved, false) => approved!.Value.Lit,
+                _ => approved!.Value.Silhouette,
+            };
+            var cell = carbineAt(p.Carbine);
+            image.BlitRect(
+                source,
+                new Rect2I(
+                    cell % SheetLayout.Columns * SheetLayout.CellWidth,
+                    cell / SheetLayout.Columns * SheetLayout.CellHeight,
+                    SheetLayout.CellWidth,
+                    SheetLayout.CellHeight),
+                new Vector2I(p.PageX, p.PageY));
+        }
+
+        return image;
     }
 
     /// <summary>The approved lit and silhouette sheets, or null (with a line saying why) when there are none to use.</summary>
@@ -202,22 +420,7 @@ public partial class SheetDrawer : Node
         var pages = PhoneLayout.Pages(names.Count, approved is not null);
         foreach (var page in pages)
         {
-            var image = Image.CreateEmpty(PhoneLayout.Width, PhoneLayout.Height, false, Image.Format.Rgb8);
-            image.Fill(Colors.White);
-            foreach (var p in page.Placements)
-            {
-                var source = (p.Source, p.Silhouette) switch
-                {
-                    (PhoneSource.New, false) => lit,
-                    (PhoneSource.New, true) => silhouette,
-                    (PhoneSource.Approved, false) => approved!.Value.Lit,
-                    _ => approved!.Value.Silhouette,
-                };
-                image.BlitRect(
-                    source,
-                    new Rect2I(p.SourceX, p.SourceY, SheetLayout.CellWidth, SheetLayout.CellHeight),
-                    new Vector2I(p.PageX, p.PageY));
-            }
+            var image = ComposePage(page.Placements, lit, silhouette, approved, carbine => carbine);
 
             var path = Path.Combine(phoneDir, $"{page.Letter}.png");
             var error = image.SavePng(path);
@@ -364,14 +567,14 @@ public partial class SheetDrawer : Node
     }
 
     /// <summary>Lets a few frames be drawn, then saves the sheet's viewport as a PNG.</summary>
-    private async Task<Image?> Capture(string path)
+    private async Task<Image?> Capture(string? path)
     {
         for (var i = 0; i < FramesBeforeCapture; i++)
         {
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         }
 
-        var image = viewport.GetTexture()?.GetImage();
+        var image = viewport!.GetTexture()?.GetImage();
         if (image is null || image.IsEmpty())
         {
             Fail("sheet: the viewport gave no image (is there a display?)");
@@ -384,14 +587,18 @@ public partial class SheetDrawer : Node
             return null;
         }
 
-        var error = image.SavePng(path);
-        if (error != Error.Ok)
+        if (path is not null)
         {
-            Fail($"sheet: {path} could not be saved: {error}");
-            return null;
+            var error = image.SavePng(path);
+            if (error != Error.Ok)
+            {
+                Fail($"sheet: {path} could not be saved: {error}");
+                return null;
+            }
+
+            GD.Print($"sheet: {path}");
         }
 
-        GD.Print($"sheet: {path}");
         image.Convert(Image.Format.Rgb8);
         return image;
     }
