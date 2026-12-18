@@ -188,6 +188,8 @@ left_running
 check "heartbeat: alive with a CR keeps the cluster up past the timeout" $?
 exec 7>&-
 wait "$pid8" 2>/dev/null
+grep -qx stopped "$work/out8"
+check "heartbeat with CR: the cluster is stopped at the end" $?
 
 # The 8 hour limit (shortened).
 export CLUSTER_HEARTBEAT_SECONDS=60

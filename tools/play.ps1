@@ -89,6 +89,7 @@ $command = "cluster $PullRequest"
 if ($Full) { $command += ' full' }
 $psi = New-Object System.Diagnostics.ProcessStartInfo
 $psi.FileName = 'ssh'
+if ($env:GAMETEST_SSH) { $psi.FileName = $env:GAMETEST_SSH }  # for tests only: a stub in place of ssh
 $psi.Arguments = '-T -i "' + (Join-Path $HOME '.ssh\gametest_play') + '" -o BatchMode=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=4 ' + $server + ' "' + $command + '"'
 $psi.UseShellExecute = $false
 $psi.RedirectStandardInput = $true
@@ -123,7 +124,7 @@ try {
         $line = $null
         $seen = ''
         while ($lines.TryDequeue([ref]$line)) {
-            Write-Output $line
+            Write-Host $line
             $t = $line.Trim()
             if ($t -eq 'ready' -or $t -eq 'refused' -or $t -eq 'not ready' -or $t -like 'busy*') { $seen = $t }
         }
@@ -164,12 +165,12 @@ try {
         }
         [void](Show-Lines)
         if ($ssh.HasExited) {
-            Write-Output 'The connection to the development machine ended; the cluster is stopped.'
+            Write-Host 'The connection to the development machine ended; the server stops the cluster within a minute.'
             break
         }
         if ($now -ge $nextPoll) {
             $nextPoll = $now.AddSeconds(2)
-            $running = @(Get-Process -ErrorAction SilentlyContinue | Where-Object {
+            $running = @(Get-Process -Name ([System.IO.Path]::GetFileNameWithoutExtension($exe)) -ErrorAction SilentlyContinue | Where-Object {
                     $p = $null
                     try { $p = $_.Path } catch { }
                     $p -and $p.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)
@@ -189,7 +190,7 @@ finally {
         }
         Start-Sleep -Milliseconds 300
         $line = $null
-        while ($lines.TryDequeue([ref]$line)) { Write-Output $line }
+        foreach ($sub in $subs) { Unregister-Event -SubscriptionId $sub.Id -ErrorAction SilentlyContinue }
+        while ($lines.TryDequeue([ref]$line)) { Write-Host $line }
     }
-    foreach ($sub in $subs) { Unregister-Event -SubscriptionId $sub.Id -ErrorAction SilentlyContinue }
 }
