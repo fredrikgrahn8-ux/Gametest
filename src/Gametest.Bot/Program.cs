@@ -171,9 +171,17 @@ if (options.Report is { } report)
 Console.WriteLine($"bots: {records.Count(r => r.Player != 0)}/{count} welcomed, {records.Sum(r => r.HandOvers)} hand-overs"
     + (options.Report is { } written ? $"; records in {written}" : string.Empty));
 measures.Finish(end);
-foreach (var line in measures.Lines())
+if (options.Walk == Walk.Crowd)
 {
-    Console.WriteLine(line);
+    // Nobody crosses a border in the crowd, so measurements 4 and 7 have nothing to see, and measurement 6 only shows the load.
+    Console.WriteLine("bots: measurements 4, 6 and 7 are not printed for --walk crowd");
+}
+else
+{
+    foreach (var line in measures.Lines())
+    {
+        Console.WriteLine(line);
+    }
 }
 
 var totals = BotTally.TotalOf([.. bots.Select(b => b.Tally)]);

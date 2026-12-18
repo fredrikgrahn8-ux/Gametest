@@ -13,6 +13,12 @@ public enum WalkPattern
 
     /// <summary>Round a square loop of 60 m a side centred on the corner (0, 0), where three cell servers meet.</summary>
     Round,
+
+    /// <summary>
+    /// The load measurement's crowd: to and fro between x = -180 m and x = -20 m at its own z between 20 m and 180 m, all
+    /// inside the one deepest cell of 250 m (cell 3/-1/0, x -250 to 0 m, z 0 to 250 m), so the cell manager cannot split it.
+    /// </summary>
+    Load,
 }
 
 /// <summary>Which walks a run of bots uses.</summary>
@@ -53,7 +59,7 @@ public static class BotWalk
         {
             ArgumentOutOfRangeException.ThrowIfNegative(index);
             ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, count);
-            return WalkPattern.Crowd;
+            return WalkPattern.Load;
         }
 
         var pattern = PatternOf(index, count);
@@ -69,9 +75,12 @@ public static class BotWalk
             return Round(index, start, elapsed);
         }
 
-        var (west, east, ownZ) = pattern == WalkPattern.Crowd
-            ? (-18000, -2000, (((index * 53) % 41) - 20) * 500)
-            : (-3000, 3000, (((index * 53) % 9) - 4) * 500);
+        var (west, east, ownZ) = pattern switch
+        {
+            WalkPattern.Crowd => (-18000, -2000, (((index * 53) % 41) - 20) * 500),
+            WalkPattern.Load => (-18000, -2000, 2000 + (((index * 53) % 33) * 500)),
+            _ => (-3000, 3000, (((index * 53) % 9) - 4) * 500),
+        };
         var entryX = Math.Clamp(start.XCm, west, east);
         var walked = Math.Max(0L, elapsed.Ticks) * SpeedCmPerSecond / TimeSpan.TicksPerSecond;
 
