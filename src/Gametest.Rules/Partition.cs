@@ -237,8 +237,8 @@ public sealed class Partition
     public int OwnerOf(int xCm, int zCm) => LeafAt(xCm, zCm) is { } leaf ? _leaves[leaf] : _defaultOwner;
 
     /// <summary>
-    /// Another owner only when the point and the points <see cref="InertiaCm"/> either side of it
-    /// along x and along z all agree on it; otherwise the current owner keeps the player.
+    /// The current owner keeps the player while it owns the point or a point <see cref="InertiaCm"/> either side of it
+    /// along x or z; otherwise the point's owner takes the player.
     /// </summary>
     public int OwnerWithInertia(int current, int xCm, int zCm)
     {
@@ -248,12 +248,12 @@ public sealed class Partition
             return current;
         }
 
-        return OwnerOf(xCm - InertiaCm, zCm) == candidate
-            && OwnerOf(xCm + InertiaCm, zCm) == candidate
-            && OwnerOf(xCm, zCm - InertiaCm) == candidate
-            && OwnerOf(xCm, zCm + InertiaCm) == candidate
-            ? candidate
-            : current;
+        return OwnerOf(xCm - InertiaCm, zCm) == current
+            || OwnerOf(xCm + InertiaCm, zCm) == current
+            || OwnerOf(xCm, zCm - InertiaCm) == current
+            || OwnerOf(xCm, zCm + InertiaCm) == current
+            ? current
+            : candidate;
     }
 
     /// <summary>The other owners at the point moved by plus or minus the range along x, z and both diagonals.</summary>
@@ -416,6 +416,37 @@ public sealed class Partition
             for (var z = -5; z <= 4; z++)
             {
                 owners[new CellKey(0, x, z)] = x < edge ? west : east;
+            }
+        }
+
+        return new Partition(owners, west);
+    }
+
+    /// <summary>
+    /// Three servers meeting at one corner; cells of 2 km -5..4 on both axes. A cell west of <paramref name="xCm"/> is
+    /// <paramref name="west"/>; of the rest, a cell south of <paramref name="zCm"/> (lower z) is <paramref name="southEast"/>
+    /// and the others are <paramref name="northEast"/>. The corner point itself is in the north-east cell.
+    /// </summary>
+    public static Partition CornerAt(int xCm, int zCm, int west, int southEast, int northEast)
+    {
+        if (xCm % CellSizeCm != 0 || zCm % CellSizeCm != 0)
+        {
+            throw new InvalidDataException($"The corner at ({xCm}, {zCm}) cm is not on a cell edge (multiples of {CellSizeCm} cm).");
+        }
+
+        if (west <= 0 || southEast <= 0 || northEast <= 0 || west == southEast || west == northEast || southEast == northEast)
+        {
+            throw new InvalidDataException($"The corner's servers ({west}, {southEast}, {northEast}) are not three different positive numbers.");
+        }
+
+        var edgeX = xCm / CellSizeCm;
+        var edgeZ = zCm / CellSizeCm;
+        var owners = new Dictionary<CellKey, int>();
+        for (var x = -5; x <= 4; x++)
+        {
+            for (var z = -5; z <= 4; z++)
+            {
+                owners[new CellKey(0, x, z)] = x < edgeX ? west : (z < edgeZ ? southEast : northEast);
             }
         }
 

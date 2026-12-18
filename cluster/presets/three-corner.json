@@ -1,0 +1,1 @@
+{ "name": "three-corner", "places": [ { "xCm": -500, "zCm": 500, "headingCentiDegrees": 9000 }, { "xCm": 500, "zCm": -500, "headingCentiDegrees": -9000 } ], "corner": { "xCm": 0, "zCm": 0, "west": 1, "southEast": 2, "northEast": 3 }, "showBorder": true }

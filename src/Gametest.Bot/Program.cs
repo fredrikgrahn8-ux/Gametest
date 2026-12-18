@@ -5,7 +5,7 @@ using Gametest.Rules;
 using Gametest.Rules.BotCheck;
 using Gametest.Rules.Protocol;
 
-// dotnet Gametest.Bot.dll [--address <ip>] --count <n> --seconds <s> [--report <path>]
+// dotnet Gametest.Bot.dll [--address <ip>] --count <n> --seconds <s> [--report <path>] [--walk border|corner]
 //
 // A run of bots in one process: each bot is a player with its own Connection to the gateway, the client's own. Without
 // an address the cluster is found on the home network by the client's own Discovery. One loop polls every bot each
@@ -96,7 +96,7 @@ var bots = new List<(BotTally Tally, Connection Connection)>();
 for (var i = 0; i < count; i++)
 {
     var index = i;
-    var tally = new BotTally(index, BotWalk.PatternOf(index, count), started, measures);
+    var tally = new BotTally(index, BotWalk.PatternOf(index, count, options.Walk), started, measures);
     var connection = new Connection(address);
     connection.Received += message => tally.Take(message, DateTimeOffset.UtcNow);
     connection.Refused += reason =>

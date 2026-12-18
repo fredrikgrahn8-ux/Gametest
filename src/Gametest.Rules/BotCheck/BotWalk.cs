@@ -10,6 +10,19 @@ public enum WalkPattern
 
     /// <summary>To and fro between x = -30 m and x = +30 m, across the border at x = 0.</summary>
     Cross,
+
+    /// <summary>Round a square loop of 60 m a side centred on the corner (0, 0), where three cell servers meet.</summary>
+    Round,
+}
+
+/// <summary>Which walks a run of bots uses.</summary>
+public enum Walk
+{
+    /// <summary>The crowd in the west server and the crossers over the border at x = 0.</summary>
+    Border,
+
+    /// <summary>The crowd in the west server and the rest round the corner of three servers.</summary>
+    Corner,
 }
 
 /// <summary>
@@ -30,10 +43,22 @@ public static class BotWalk
         return index < count * 4 / 5 ? WalkPattern.Crowd : WalkPattern.Cross;
     }
 
+    /// <summary>The pattern for bot <paramref name="index"/> of <paramref name="count"/>: with <see cref="Walk.Corner"/> the first four fifths crowd, the rest go round.</summary>
+    public static WalkPattern PatternOf(int index, int count, Walk walk)
+    {
+        var pattern = PatternOf(index, count);
+        return walk == Walk.Corner && pattern == WalkPattern.Cross ? WalkPattern.Round : pattern;
+    }
+
     /// <summary>The state to send at <paramref name="elapsed"/> after the <c>Welcome</c> for bot <paramref name="index"/>, from its <c>Welcome</c> place.</summary>
     public static State At(WalkPattern pattern, int index, State start, TimeSpan elapsed)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(index);
+        if (pattern == WalkPattern.Round)
+        {
+            return Round(index, start, elapsed);
+        }
+
         var (west, east, ownZ) = pattern == WalkPattern.Crowd
             ? (-18000, -2000, (((index * 53) % 41) - 20) * 500)
             : (-3000, 3000, (((index * 53) % 9) - 4) * 500);
@@ -72,6 +97,57 @@ public static class BotWalk
         return lap % 2 == 0
             ? Along(west, east, into, ownZ, alongX: true)
             : Along(east, west, into, ownZ, alongX: true);
+    }
+
+    /// <summary>
+    /// The round walk. The bot enters the loop at the point its own offset (0 to 40 m) past the nearest corner, along
+    /// the loop's order (-30, -30), (30, -30), (30, 30), (-30, 30) m, by two axis-aligned legs: across the side first,
+    /// then along it. From there it goes round, and the offset is what keeps the bots from walking in one file.
+    /// </summary>
+    private static State Round(int index, State start, TimeSpan elapsed)
+    {
+        const int half = 3000;
+        const int side = 2 * half;
+        var corner = start.XCm < 0 ? (start.ZCm < 0 ? 0 : 3) : (start.ZCm < 0 ? 1 : 2);
+        var first = (long)corner * side + (((index * 53) % 41) * 100L);
+        var entry = LoopPoint(first);
+        var walked = Math.Max(0L, elapsed.Ticks) * SpeedCmPerSecond / TimeSpan.TicksPerSecond;
+
+        // Even sides run along x, so the bot crosses in z first; odd sides run along z, so it crosses in x first.
+        var xFirst = corner % 2 == 1;
+        var (fromA, toA, fromB, toB) = xFirst
+            ? (start.XCm, entry.XCm, start.ZCm, entry.ZCm)
+            : (start.ZCm, entry.ZCm, start.XCm, entry.XCm);
+        var leg = Math.Abs((long)toA - fromA);
+        if (walked < leg)
+        {
+            return Along(fromA, toA, walked, fromB, alongX: xFirst);
+        }
+
+        walked -= leg;
+        leg = Math.Abs((long)toB - fromB);
+        if (walked < leg)
+        {
+            return Along(fromB, toB, walked, toA, alongX: !xFirst);
+        }
+
+        return LoopPoint(first + walked - leg);
+    }
+
+    /// <summary>The place <paramref name="distance"/> centimetres round the loop from its corner (-30, -30) m, facing the way it goes.</summary>
+    private static State LoopPoint(long distance)
+    {
+        const int half = 3000;
+        const int side = 2 * half;
+        var along = distance % (4 * side);
+        var into = along % side;
+        return (int)(along / side) switch
+        {
+            0 => Along(-half, half, into, -half, alongX: true),
+            1 => Along(-half, half, into, half, alongX: false),
+            2 => Along(half, -half, into, half, alongX: true),
+            _ => Along(half, -half, into, -half, alongX: false),
+        };
     }
 
     /// <summary>The state <paramref name="walked"/> centimetres from <paramref name="from"/> towards <paramref name="to"/>, facing that way.</summary>

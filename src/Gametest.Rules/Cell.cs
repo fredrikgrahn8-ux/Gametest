@@ -19,6 +19,14 @@ public sealed class Cell
     /// </summary>
     public const uint ShadowLifetimeTurns = 50;
 
+    /// <summary>
+    /// A neighbour whose last shadows are more than this many turns older than the turn is silent, and no player is
+    /// handed to it (<see cref="Leavers"/>). A live neighbour sends its shadows every turn, an empty list too, so its
+    /// shadows are normally 0 or 1 turn old. A neighbour that pauses for longer, such as for garbage collection, only
+    /// delays a hand-over: the player stays a member here, owned and reported.
+    /// </summary>
+    public const uint SilentAfterTurns = 3;
+
     /// <summary>A released player's bridge ends after this many turns.</summary>
     public const uint BridgeLifetimeTurns = 5;
 
@@ -98,6 +106,41 @@ public sealed class Cell
         var message = new PlayerLeft(playerId);
         return [.. members.Keys.Select(id => (id, message))];
     }
+
+    /// <summary>
+    /// The members that <paramref name="server"/> is to hand over at <paramref name="turn"/>, each with the cell
+    /// server that owns its place by <paramref name="partition"/>, with the inertia band, in order. A member whose
+    /// owner is silent (<see cref="Hears"/>) stays: a hand-over sent to a frozen server waits in its inbox, and if the
+    /// server is replaced meanwhile the player is owned by no one, and stays so, as its route never switched. Kept
+    /// here, it is still owned, and leaves once the owner is heard again or its cells have gone to another server.
+    /// This narrows the loss and does not cure it: a hand-over already released, or held for an accepted report
+    /// (through Stale verdicts too), when its target freezes is still sent and still lost the same way. The cure is
+    /// for the gateway to re-home a hand-over in flight to a server it moves away from at a replacement.
+    /// </summary>
+    public IReadOnlyList<(int PlayerId, int Owner)> Leavers(Partition partition, int server, uint turn) =>
+        [.. Outside(partition, server).Where(l => Hears(l.Owner, turn))];
+
+    /// <summary>
+    /// The members kept back at <paramref name="turn"/>: each stands in the cells of a silent server, by
+    /// <paramref name="partition"/> with the inertia band, and is not handed over (<see cref="Leavers"/>).
+    /// </summary>
+    public IReadOnlyList<(int PlayerId, int Owner)> KeptBack(Partition partition, int server, uint turn) =>
+        [.. Outside(partition, server).Where(l => !Hears(l.Owner, turn))];
+
+    private IEnumerable<(int PlayerId, int Owner)> Outside(Partition partition, int server)
+    {
+        ArgumentNullException.ThrowIfNull(partition);
+        return members
+            .Select(m => (PlayerId: m.Key, Owner: partition.OwnerWithInertia(server, m.Value.State.XCm, m.Value.State.ZCm)))
+            .Where(l => l.Owner != server);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="server"/>'s shadows have come within <see cref="SilentAfterTurns"/> turns of
+    /// <paramref name="turn"/>.
+    /// </summary>
+    public bool Hears(int server, uint turn) =>
+        shadows.TryGetValue(server, out var last) && (turn <= last.Turn || turn - last.Turn <= SilentAfterTurns);
 
     /// <summary>
     /// Removes a player that another cell server takes over, without telling anyone it left, and returns its
