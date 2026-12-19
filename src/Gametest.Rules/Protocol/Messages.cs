@@ -5,7 +5,7 @@ namespace Gametest.Rules.Protocol;
 /// <summary>Constants both sides of the wire agree on.</summary>
 public static class Protocol
 {
-    public const int Version = 3;
+    public const int Version = 4;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
 
@@ -38,6 +38,7 @@ public readonly record struct State(
 [UnionTag(typeof(Rarely), 10)]
 [UnionTag(typeof(Effect), 11)]
 [UnionTag(typeof(OutOfRange), 12)]
+[UnionTag(typeof(PutBack), 13)]
 public interface IMessage
 {
 }
@@ -172,6 +173,16 @@ public sealed record Effect(
 public sealed record OutOfRange(
     [property: Key(0)] int PlayerId,
     [property: Key(1)] uint Turn = 0) : IMessage;
+
+/// <summary>
+/// Server to client, reliable: the ground did not allow the client's last step, so it is not applied. The client goes
+/// back to <paramref name="State"/>, its last good state, and sends its next steps from there. <paramref name="Turn"/>
+/// is the client turn of that state.
+/// </summary>
+[MessagePackObject]
+public sealed record PutBack(
+    [property: Key(0)] uint Turn,
+    [property: Key(1)] State State) : IMessage;
 
 /// <summary>Server to client, reliable: a player is gone.</summary>
 [MessagePackObject]

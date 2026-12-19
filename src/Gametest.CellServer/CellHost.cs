@@ -560,8 +560,20 @@ public sealed class CellHost
                     }
                     else if (fromClient is PlayerState state)
                     {
-                        var result = cell.Update(envelope.PlayerId, state);
-                        if (result == UpdateResult.TakenUp)
+                        var result = cell.Update(envelope.PlayerId, state, out var refusal);
+                        if (result == UpdateResult.Refused && refusal is not null)
+                        {
+                            if (refusal.PutBack is { } putBack)
+                            {
+                                toPlayers.Add((envelope.PlayerId, true, putBack));
+                            }
+
+                            if (refusal.LogCount is { } count)
+                            {
+                                log.WriteLine($"step refused: player {envelope.PlayerId}, {Reason(refusal.Verdict)}, {count.ToString(CultureInfo.InvariantCulture)} in the last 10 s");
+                            }
+                        }
+                        else if (result == UpdateResult.TakenUp)
                         {
                             log.WriteLine($"took up {envelope.PlayerId}");
                             AddTestInfo(envelope.PlayerId, toPlayers);
@@ -616,6 +628,14 @@ public sealed class CellHost
                 break;
         }
     }
+
+    private static string Reason(StepVerdict verdict) => verdict switch
+    {
+        StepVerdict.TooFast => "too fast",
+        StepVerdict.Impassable => "impassable ground",
+        StepVerdict.Blocked => "blocked",
+        _ => "stale",
+    };
 
     // A shot fired here, or taken from a shooter's copy: the damage, and the target's suit and body when it is ours. A
     // shot at a shadow goes to the target's cell server only when it does damage; a hit of 0 is sent nowhere.

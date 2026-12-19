@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Reflection;
 using Gametest.CellServer;
+using Gametest.Logic;
 using Gametest.Rules;
 using Gametest.Rules.Protocol;
 using NATS.Client.Core;
@@ -149,6 +150,8 @@ Console.WriteLine(direct is null
     ? $"cell server {server} sends its shadows through nats"
     : $"cell server {server} sends its shadows direct, on udp 127.0.0.1:{ShadowRoutes.PortOf(server)}");
 
-var host = new CellHost(new Cell(), preset, server, assignment.Fence, assignment.Map, stamp.Commit, nats, inbox, Console.Out) { Direct = direct };
+// The ground bakes in a few seconds the first time: do it now, not inside a turn.
+var ground = Ground.SmallWorld;
+var host = new CellHost(new Cell(ground), preset, server, assignment.Fence, assignment.Map, stamp.Commit, nats, inbox, Console.Out) { Direct = direct };
 var clean = await host.RunAsync(stop.Token);
 return clean ? 0 : 1;

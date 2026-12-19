@@ -39,7 +39,18 @@ public sealed class Cell
     /// </summary>
     public const uint ShadowSpeedSpanTurns = 10;
 
+    /// <summary>A put-back is sent at most once in this many server turns to one player.</summary>
+    public const uint PutBackEveryTurns = 2;
+
+    /// <summary>The refusals that are counted together for the log rule span this many server turns (10 s).</summary>
+    public const uint RefusalWindowTurns = 100;
+
+    /// <summary>A player's refusals are logged from this many within <see cref="RefusalWindowTurns"/>.</summary>
+    public const int RefusalsBeforeLog = 3;
+
     private const int ServerTurnsPerSecond = 1000 / TurnClock.TurnMilliseconds;
+
+    private readonly Ground? ground;
 
     private readonly SortedDictionary<int, Member> members = [];
     private readonly SortedDictionary<int, (Other[] Players, uint Turn)> shadows = [];
@@ -67,6 +78,16 @@ public sealed class Cell
     // Helmet is its helmet, which a lock on it climbs by; Condition its suit and body; ShotTurn the server turn of its
     // last shot, 0 for none, which a lock on it counts as running for a while.
     private readonly SortedDictionary<int, (State State, uint Turn, uint? LastTurn, State HandedOver, byte Place, Movement Movement, HelmetKind Helmet, Condition Condition, uint ShotTurn)> bridges = [];
+
+    /// <summary>
+    /// Makes a cell. With a <paramref name="ground"/> every member's state is checked as a step from its last good
+    /// state (<see cref="StepCheck"/>) and a refused one is not applied; without one every state is taken.
+    /// </summary>
+    /// <param name="ground">The ground to judge steps against, or null for no check.</param>
+    public Cell(Ground? ground = null)
+    {
+        this.ground = ground;
+    }
 
     /// <summary>The turn of the last tick.</summary>
     public uint Turn { get; private set; }
@@ -117,9 +138,24 @@ public sealed class Cell
     /// and the last shot its bridge had, if any (else 0, simple, fresh and none).
     /// Other unknown players, and a downed member's states, are ignored: a downed player stays where it fell.
     /// </summary>
-    public UpdateResult Update(int playerId, PlayerState message)
+    public UpdateResult Update(int playerId, PlayerState message) => Update(playerId, message, out _);
+
+    /// <summary>
+    /// As <see cref="Update(int, PlayerState)"/>, and when the cell has a ground and a member's step is refused,
+    /// <paramref name="refusal"/> says why, whether the player is to be put back now (at most once every
+    /// <see cref="PutBackEveryTurns"/> turns), and whether to log it. A refused state is never applied. A member's
+    /// first state is a step from the place it joined at, or the state it was handed over with, over as many client
+    /// turns as a step may take, so it is never refused for lack of an earlier state. A state again at the last turn,
+    /// at the last place, is a duplicate and is ignored; at another place it is stale and refused.
+    /// </summary>
+    /// <param name="playerId">The player.</param>
+    /// <param name="message">The state it sent.</param>
+    /// <param name="refusal">The refusal, or null.</param>
+    /// <returns>What was made of the state.</returns>
+    public UpdateResult Update(int playerId, PlayerState message, out StepRefusal? refusal)
     {
         ArgumentNullException.ThrowIfNull(message);
+        refusal = null;
         if (!members.TryGetValue(playerId, out var member))
         {
             if (!expected.Remove(playerId))
@@ -137,6 +173,32 @@ public sealed class Cell
         if ((member.LastTurn is { } last && message.Turn < last) || member.Condition.Body == BodyState.Downed)
         {
             return UpdateResult.Ignored;
+        }
+
+        if (ground is not null)
+        {
+            var elapsed = member.LastTurn is { } from ? message.Turn - from : StepCheck.MaxStepClientTurns;
+            var verdict = StepCheck.Check(
+                ground,
+                member.State.XCm,
+                member.State.ZCm,
+                message.State.XCm,
+                message.State.ZCm,
+                elapsed,
+                Protocol.Protocol.ClientTurnsPerSecond,
+                []);
+            if (verdict == StepVerdict.Stale && message.State.XCm == member.State.XCm && message.State.ZCm == member.State.ZCm)
+            {
+                // The same turn again at the same place: a duplicate, or a turn of heading only.
+                member.Take(message.State, message.Turn);
+                return UpdateResult.Updated;
+            }
+
+            if (verdict != StepVerdict.Taken)
+            {
+                refusal = member.Refuse(verdict, Turn, playerId);
+                return UpdateResult.Refused;
+            }
         }
 
         member.Take(message.State, message.Turn);
@@ -724,6 +786,37 @@ public sealed class Cell
         /// <summary>The helmet the player wears.</summary>
         public HelmetKind Helmet { get; } = helmet;
 
+        // The server turns of the refusals within the log window, the turn of the last put-back, and of the last log line.
+        private readonly List<uint> refusedAt = [];
+        private uint? putBackAt;
+        private uint? loggedAt;
+
+        /// <summary>
+        /// Counts a refusal at the server <paramref name="turn"/>: whether to put the player back now, and whether the
+        /// refusal is to be logged, which is at the third within <see cref="RefusalWindowTurns"/> turns and then at most
+        /// once in that many turns.
+        /// </summary>
+        public StepRefusal Refuse(StepVerdict verdict, uint turn, int playerId)
+        {
+            refusedAt.RemoveAll(t => turn - t >= RefusalWindowTurns);
+            refusedAt.Add(turn);
+            PutBack? putBack = null;
+            if (putBackAt is not { } sent || turn - sent >= PutBackEveryTurns)
+            {
+                putBackAt = turn;
+                putBack = new PutBack(LastTurn ?? 0, State);
+            }
+
+            int? logCount = null;
+            if (refusedAt.Count >= RefusalsBeforeLog && (loggedAt is not { } logged || turn - logged >= RefusalWindowTurns))
+            {
+                loggedAt = turn;
+                logCount = refusedAt.Count;
+            }
+
+            return new StepRefusal(playerId, verdict, putBack, logCount);
+        }
+
         /// <summary>The state before <see cref="State"/>, from an earlier client turn; null until there is one.</summary>
         public (State State, uint Turn)? Previous { get; private set; }
 
@@ -762,4 +855,13 @@ public enum UpdateResult
 
     /// <summary>An expected player became a member with this state.</summary>
     TakenUp,
+
+    /// <summary>A member's step was refused by the ground: its state is not applied.</summary>
+    Refused,
 }
+
+/// <summary>
+/// A refused step: the player, the verdict, the <see cref="PutBack"/> to send now (null when one went in the last
+/// turn), and how many refusals the last 100 turns hold when this one is to be logged (null when it is not).
+/// </summary>
+public sealed record StepRefusal(int PlayerId, StepVerdict Verdict, PutBack? PutBack, int? LogCount);
