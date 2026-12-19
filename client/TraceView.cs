@@ -22,7 +22,7 @@ public partial class TraceView : Node3D
     /// <summary>Shows exactly these marks: reuses the quads it has, makes more when needed and hides the rest.</summary>
     /// <param name="traces">The newest message; an empty one clears every footprint.</param>
     /// <param name="onGround">The drawn point on the ground for a place in centimetres.</param>
-    public void Show(TracesNear traces, Func<int, int, Vector3> onGround)
+    public void ShowMarks(TracesNear traces, Func<int, int, Vector3> onGround)
     {
         var marks = traces.Marks ?? [];
         while (pool.Count < marks.Length)

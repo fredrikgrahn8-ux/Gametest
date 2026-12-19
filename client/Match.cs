@@ -1215,7 +1215,7 @@ public partial class Match : Node3D
 
                 break;
             case TracesNear near when welcome is not null:
-                traces.Show(near, OnGround);
+                traces.ShowMarks(near, OnGround);
                 break;
             case TestInfo info:
                 ShowTestInfo(info);

@@ -7,11 +7,11 @@
   "timeline": [
     { "frame": 30, "action": "run", "down": true },
     { "frame": 30, "action": "move_forward", "down": true },
-    { "frame": 1800, "action": "move_forward", "down": false },
-    { "frame": 1800, "action": "run", "down": false }
+    { "frame": 780, "action": "move_forward", "down": false },
+    { "frame": 780, "action": "run", "down": false }
   ],
   "checkpoints": [
     { "frame": 20, "name": "trail-start" },
-    { "frame": 1800, "name": "trail-end" }
+    { "frame": 790, "name": "trail-end" }
   ]
 }
