@@ -30,6 +30,7 @@ public partial class Match : Node3D
 {
     private const float WalkSpeed = 5f;
     private const float RunSpeed = 8f;
+    private const float CheatSpeedFactor = 3f;
     private const double MouseDegreesPerPixel = 0.2;
     private const int BorderHalfMetres = 50;
     private const float LiftMetres = 0.5f;
@@ -100,6 +101,12 @@ public partial class Match : Node3D
     /// <c>--cheat-*</c> start options turn off, so a cheating client walks where it likes and the server must catch it.
     /// </summary>
     private bool predictGround = true;
+
+    /// <summary>Test only (<c>--cheat-speed</c>): the own body moves at <see cref="CheatSpeedFactor"/> times run speed.</summary>
+    private bool cheatSpeed;
+
+    /// <summary>Test only (<c>--cheat-climb</c>): the own body runs the way it faces, whatever the ground.</summary>
+    private bool cheatClimb;
     private IReadOnlyList<BorderSegment> borders = [];
 
     private Welcome? welcome;
@@ -270,6 +277,15 @@ public partial class Match : Node3D
         }
 
         hitchEverySeconds = HitchAsked(OS.GetCmdlineUserArgs());
+        var asked = ClientOptions.Parse(OS.GetCmdlineUserArgs());
+        cheatSpeed = asked.CheatSpeed;
+        cheatClimb = asked.CheatClimb;
+        if (cheatSpeed || cheatClimb)
+        {
+            predictGround = false;
+            GD.Print($"match: CHEATING for the test (speed {cheatSpeed}, climb {cheatClimb}); the server should put this window back");
+        }
+
         if (GroundView.Loads)
         {
             _ = Bake();
@@ -806,6 +822,13 @@ public partial class Match : Node3D
     /// <summary>The velocity the keys ask for on the ground, x and z in metres a second; zero without input.</summary>
     private Vector2 Wish()
     {
+        if (cheatClimb)
+        {
+            // Straight ahead at run speed, with no keys; heading h faces (sin h, -cos h) on the ground.
+            var facing = Mathf.DegToRad(headingDegrees);
+            return new Vector2((float)Math.Sin(facing), (float)-Math.Cos(facing)) * RunSpeed * (cheatSpeed ? CheatSpeedFactor : 1f);
+        }
+
         // At the keys, movement waits for the mouse to be captured; a timeline presses without a mouse.
         if (timeline is null && Input.MouseMode != Input.MouseModeEnum.Captured)
         {
@@ -819,7 +842,7 @@ public partial class Match : Node3D
         }
 
         var speed = Input.IsActionPressed("run") ? RunSpeed : WalkSpeed;
-        input = input.Normalized() * speed;
+        input = input.Normalized() * speed * (cheatSpeed ? CheatSpeedFactor : 1f);
         // Heading h faces (sin h, -cos h) on the ground; its right is (cos h, sin h).
         var h = Mathf.DegToRad(headingDegrees);
         var (sin, cos) = ((float)Math.Sin(h), (float)Math.Cos(h));

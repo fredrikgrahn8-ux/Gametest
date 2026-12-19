@@ -9,15 +9,47 @@ public sealed record Floors(int HandOversAtLeast, int CellMovesAtLeast);
 /// <summary>
 /// The figures of one bot-check run besides the three counts: the hand-overs the bots saw, the cell moves in the
 /// service host's log, the bots that got a <c>Welcome</c> of those started, and the rows of the ownership history.
+/// The cheating bots (<paramref name="Cheaters"/>), the put-backs of them and of the honest bots, and the cheaters'
+/// connected time in whole seconds (<paramref name="CheaterSeconds"/>, see <see cref="CheaterSecondsOf"/>) come from the
+/// bots' records.
 /// </summary>
-public sealed record Figures(int HandOvers, int CellMoves, int BotsConnected, int BotsStarted, int HistoryRows);
+public sealed record Figures(
+    int HandOvers, int CellMoves, int BotsConnected, int BotsStarted, int HistoryRows,
+    int Cheaters = 0, int CheaterPutBacks = 0, int HonestPutBacks = 0, int CheaterSeconds = 0)
+{
+    /// <summary>The cheating bots' time from <c>Welcome</c> to leaving, together, in whole seconds.</summary>
+    public static int CheaterSecondsOf(IEnumerable<BotRecord> records)
+    {
+        ArgumentNullException.ThrowIfNull(records);
+        var connected = records.Where(r => r.Cheater && r.LeftAt > r.WelcomedAt).Aggregate(TimeSpan.Zero, (sum, r) => sum + (r.LeftAt - r.WelcomedAt));
+        return (int)Math.Min(int.MaxValue, Math.Floor(connected.TotalSeconds));
+    }
+}
 
 /// <summary>
 /// The bot check's verdict. Red when a count is not zero, a bot never connected, no bot started, the history is empty,
-/// or a figure is under its floor; without floors no figure is red for want of one.
+/// or a figure is under its floor; without floors no figure is red for want of one. It is also red if no bot cheated,
+/// if the cheating bots were put back fewer than <see cref="CheaterPutBacksPerSecondAtLeast"/> times a second of their
+/// connected time (never at all: the server let a cheater walk), or if the honest bots were put back more than
+/// <see cref="HonestPutBacksAtMost"/> times together.
 /// </summary>
 public static class Verdict
 {
+    /// <summary>
+    /// The fewest put-backs a cheater must have in each second it is connected. A cheating bot sends a refused step every
+    /// 100 ms and the server puts it back at most once every other server turn, so at most 5 a second; the live runs of
+    /// batch 8 gave about 3.8. Two a second leaves room for a hand-over or a frozen server, and is far above a cheater
+    /// who is put back only now and then.
+    /// </summary>
+    public const int CheaterPutBacksPerSecondAtLeast = 2;
+
+    /// <summary>
+    /// The most put-backs all the honest bots may have together. Honest bots walk on ground the server accepts and none was
+    /// put back in the live runs of batch 8, so a put-back is a fault; two is only a margin for a hand-over or a
+    /// replacement landing on the very step that was sent.
+    /// </summary>
+    public const int HonestPutBacksAtMost = 2;
+
     /// <summary>
     /// Reads the floors file. A missing file (<paramref name="json"/> null) is no floors; a malformed one throws
     /// <see cref="InvalidDataException"/> naming the problem.
@@ -60,6 +92,7 @@ public static class Verdict
             Invariant($"bot check: twice {counts.Twice}, nowhere {counts.Nowhere}, stale writes {counts.StaleWrites}"),
             Invariant($"bot check: hand-overs {figures.HandOvers}, cell moves {figures.CellMoves}, bots {figures.BotsConnected}/{figures.BotsStarted}")
                 + (floors is null ? ", no floors yet" : string.Empty),
+            Invariant($"bot check: put-backs: cheaters {figures.CheaterPutBacks} of {figures.Cheaters} in {figures.CheaterSeconds} s, honest {figures.HonestPutBacks}"),
             reasons.Count == 0 ? "bot check: green" : "bot check: red: " + string.Join("; ", reasons),
         ];
     }
@@ -102,6 +135,25 @@ public static class Verdict
         if (figures.HistoryRows == 0)
         {
             reasons.Add("the ownership history is empty");
+        }
+
+        if (figures.Cheaters == 0)
+        {
+            reasons.Add("no cheating bot ran");
+        }
+        else if (figures.CheaterPutBacks == 0)
+        {
+            reasons.Add("the cheater was never put back");
+        }
+        else if (figures.CheaterPutBacks < (long)figures.CheaterSeconds * CheaterPutBacksPerSecondAtLeast)
+        {
+            reasons.Add(Invariant(
+                $"the cheater was put back {figures.CheaterPutBacks} times in {figures.CheaterSeconds} s, fewer than {(long)figures.CheaterSeconds * CheaterPutBacksPerSecondAtLeast}"));
+        }
+
+        if (figures.HonestPutBacks > HonestPutBacksAtMost)
+        {
+            reasons.Add(Invariant($"honest bots put back {figures.HonestPutBacks} times, more than {HonestPutBacksAtMost}"));
         }
 
         if (floors is not null && figures.HandOvers < floors.HandOversAtLeast)

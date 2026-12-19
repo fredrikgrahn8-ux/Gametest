@@ -112,7 +112,7 @@ done
 
 # The bots end on their own after their run and write their records then; the limit only ends a run that hangs.
 timeout --signal=INT $((seconds + 60)) dotnet "$dir/bot/Gametest.Bot.dll" \
-    --address "$gateway" --count "$bots" --seconds "$seconds" --report "$records" ${walk[@]+"${walk[@]}"} &
+    --address "$gateway" --count "$bots" --seconds "$seconds" --report "$records" --cheat 1 ${walk[@]+"${walk[@]}"} &
 bot=$!
 
 sleep "$freeze_after"
