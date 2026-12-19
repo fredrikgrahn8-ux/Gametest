@@ -16,8 +16,8 @@ public static class CameraSettings
     /// <summary>How far one step of <c>zoom_in</c> or <c>zoom_out</c> moves the camera, in metres.</summary>
     public const double ZoomStepMetres = 0.5;
 
-    /// <summary>The lowest pitch, in degrees: the camera under the feet's height, looking up.</summary>
-    public const double MinPitchDegrees = -30;
+    /// <summary>The lowest pitch, in degrees: the camera nearly level with the feet. On flat ground the clearance lift makes anything lower the same as this.</summary>
+    public const double MinPitchDegrees = -5;
 
     /// <summary>The highest pitch, in degrees: the camera over the character, looking down.</summary>
     public const double MaxPitchDegrees = 60;

@@ -70,6 +70,38 @@ public class CameraRigTests
     }
 
     [Fact]
+    public void LiftLeavesCameraXAndZUnchanged()
+    {
+        var free = Default(30, 10, Deep);
+        var lifted = Default(30, 10, (_, _) => 50);
+        Assert.Equal(free.X, lifted.X, Tolerance);
+        Assert.Equal(free.Z, lifted.Z, Tolerance);
+    }
+
+    [Fact]
+    public void GroundIsAskedAtTheCamerasOwnPlaceNotTheFeet()
+    {
+        var asked = new List<(double X, double Z)>();
+        var pose = Default(30, 10, (x, z) =>
+        {
+            asked.Add((x, z));
+            return -100;
+        });
+        var only = Assert.Single(asked);
+        Assert.NotEqual((10.0, -7.0), only);
+        Near(pose.X, only.X);
+        Near(pose.Z, only.Z);
+    }
+
+    [Fact]
+    public void GroundHighOnlyUnderTheCameraLiftsIt()
+    {
+        var expected = Default(0, 0, Deep);
+        var pose = Default(0, 0, (x, z) => Math.Abs(x - expected.X) < 0.01 && Math.Abs(z - expected.Z) < 0.01 ? 50 : -100);
+        Assert.True(pose.Y >= 50.3 - Tolerance);
+    }
+
+    [Fact]
     public void CameraAboveGroundIsNotMoved()
     {
         var pose = Default(30, 10, Deep);
