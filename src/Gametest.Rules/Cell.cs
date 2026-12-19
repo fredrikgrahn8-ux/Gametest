@@ -1,4 +1,5 @@
 using Gametest.Logic;
+using Gametest.Logic.Things;
 using Gametest.Rules.Protocol;
 using Gametest.Rules.Sending;
 
@@ -130,7 +131,38 @@ public sealed class Cell
     /// </summary>
     public bool WorkSites { get; init; }
 
+    /// <summary>Every <see cref="ThingsEveryTurns"/>th turn each member is sent the crates near it.</summary>
+    public const uint ThingsEveryTurns = 10;
+
+    /// <summary>
+    /// The most crates one <see cref="ThingsNear"/> holds (the nearest): its widest encoding stays within
+    /// <see cref="Sending.Outbox.MaxPacketBytes"/>.
+    /// </summary>
+    public const int MaxThingsSent = 24;
+
     private bool dayIsSet;
+
+    /// <summary>The crates lying on the ground in this cell server, by id; set as a whole.</summary>
+    public IReadOnlyList<(int Id, int XCm, int ZCm, CrateRecipe Recipe)> GroundThings { get; set; } = [];
+
+    /// <summary>
+    /// The crates to send after <see cref="Tick"/> of <paramref name="turn"/>: on every <see cref="ThingsEveryTurns"/>th
+    /// turn each member is sent the crates within <see cref="Sending.Outbox.RangeCm"/> of it, the nearest
+    /// <see cref="MaxThingsSent"/>, also when there are none, so the client clears what is gone. Other turns send nothing.
+    /// </summary>
+    /// <param name="turn">The turn just ticked.</param>
+    /// <returns>Each member's message.</returns>
+    public IReadOnlyList<(int PlayerId, ThingsNear Message)> ThingsToSend(uint turn) =>
+        turn % ThingsEveryTurns != 0
+            ? []
+            : [.. members.Select(m => (m.Key, new ThingsNear(
+                turn,
+                [.. GroundThings
+                    .Select(t => (Thing: t, Distance: DistanceCm(m.Value.State, t.XCm, t.ZCm)))
+                    .Where(t => t.Distance <= Sending.Outbox.RangeCm)
+                    .OrderBy(t => t.Distance).ThenBy(t => t.Thing.Id)
+                    .Take(MaxThingsSent)
+                    .Select(t => new ThingSeen(t.Thing.Id, t.Thing.XCm, t.Thing.ZCm, CrateRecipeWire.Of(t.Thing.Recipe)))])))];
 
     /// <summary>Gets the footsteps this cell's members have laid; they live in this server's memory only.</summary>
     public TraceField Traces { get; } = new();
