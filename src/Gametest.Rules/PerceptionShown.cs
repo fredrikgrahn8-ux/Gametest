@@ -58,6 +58,23 @@ public sealed class PerceptionShown
         return shown;
     }
 
+    /// <summary>
+    /// Marks the known players among <paramref name="playerIds"/> as still there at <paramref name="atMs"/> without
+    /// counting a value for them, so an other that is still shown but sent rarely (once a second when far) is not
+    /// forgotten between its world states. Unknown players are ignored.
+    /// </summary>
+    public void Keep(IEnumerable<int> playerIds, long atMs)
+    {
+        ArgumentNullException.ThrowIfNull(playerIds);
+        foreach (var id in playerIds)
+        {
+            if (players.TryGetValue(id, out var entry))
+            {
+                entry.SeenAtMs = atMs;
+            }
+        }
+    }
+
     /// <summary>What is shown for <paramref name="playerId"/>; null for a player not known or forgotten.</summary>
     public Perception? Of(int playerId) => players.TryGetValue(playerId, out var entry) ? entry.Shown : null;
 

@@ -667,6 +667,8 @@ public partial class Match : Node3D
         // A world state that is not newer (the same None) is not news for the line either.
         if (!ReferenceEquals(change, RosterChange.None))
         {
+            // An other still shown is still there, even when it is sent only once a second.
+            perceptionShown.Keep(change.Show.Select(o => o.PlayerId), now);
             perceptionShown.Take(world with { Others = [.. world.Others.Where(o => moved.Contains(o.PlayerId))] }, now);
             var shown = new Dictionary<int, Gametest.Logic.Perception>();
             foreach (var other in change.Show)

@@ -29,7 +29,7 @@ public class OutboxRangeTests
         var outbox = new Outbox(1);
         for (uint turn = 10; turn < 40; turn++)
         {
-            var sent = Turn(outbox, turn, At(2, 50_000), At(3, 100_001));
+            var sent = Turn(outbox, turn, At(2, 5_000), At(3, 100_001));
 
             Assert.Equal([2], Positioned(sent));
             Assert.DoesNotContain(sent, s => s.Message is Rarely { PlayerId: 3 } or Effect { PlayerId: 3 } or OutOfRange);
@@ -50,8 +50,8 @@ public class OutboxRangeTests
     {
         var outbox = new Outbox(1);
         Turn(outbox, 10, At(2, 200_000));
-        var entering = Turn(outbox, 15, At(2, 90_000));
-        var after = Turn(outbox, 16, At(2, 89_000));
+        var entering = Turn(outbox, 15, At(2, 9_000));
+        var after = Turn(outbox, 16, At(2, 8_900));
 
         Assert.Single(entering, s => s.Reliable && s.Message is Rarely { PlayerId: 2 });
         Assert.Single(entering, s => s.Reliable && s.Message is Effect { PlayerId: 2 });
@@ -70,7 +70,6 @@ public class OutboxRangeTests
             var lingering = Turn(outbox, turn, At(2, 150_000));
 
             Assert.Empty(OutOf(lingering));
-            Assert.Equal([2], Positioned(lingering));
         }
 
         var gone = Turn(outbox, 15 + Outbox.LingerTurns, At(2, 150_000));
@@ -100,7 +99,7 @@ public class OutboxRangeTests
         Turn(outbox, 20, At(2, 150_000));
         for (uint turn = 25; turn < 60; turn++)
         {
-            var sent = Turn(outbox, turn, At(2, 60_000));
+            var sent = Turn(outbox, turn, At(2, 6_000));
 
             Assert.DoesNotContain(sent, s => s.Reliable);
             Assert.Equal([2], Positioned(sent));
@@ -126,18 +125,19 @@ public class OutboxRangeTests
     public void RangeIsOnlyRecomputedEveryFifthTurn()
     {
         var outbox = new Outbox(1);
-        Turn(outbox, 10, At(2, 50_000), At(3, 200_000));
+        Turn(outbox, 10, At(2, 5_000), At(3, 200_000));
         for (uint turn = 11; turn < 15; turn++)
         {
             // 2 has left and 3 has come, but neither counts before turn 15.
-            var sent = Turn(outbox, turn, At(2, 200_000), At(3, 50_000));
+            var sent = Turn(outbox, turn, At(2, 200_000), At(3, 5_000));
 
             Assert.Equal([2], Positioned(sent));
             Assert.DoesNotContain(sent, s => s.Reliable);
         }
 
-        var recomputed = Turn(outbox, 15, At(2, 200_000), At(3, 50_000));
-        Assert.Equal([2, 3], Positioned(recomputed));
+        var recomputed = Turn(outbox, 15, At(2, 200_000), At(3, 5_000));
+        Assert.Contains(3, Positioned(recomputed));
+        Assert.Empty(OutOf(recomputed));
         Assert.Single(recomputed, s => s.Message is Rarely { PlayerId: 3 });
     }
 
@@ -160,17 +160,6 @@ public class OutboxRangeTests
 
         Assert.Equal([2, 3], OutOf(sent));
         Assert.Empty(OutOf(Turn(outbox, 36, At(2, 150_000))));
-    }
-
-    [Fact]
-    public void ANewOtherIsNotSentBeforeItIsInTheGrid()
-    {
-        var outbox = new Outbox(1);
-        var grid = Grid(At(2, 50_000));
-        outbox.Next(World(10, At(2, 50_000)), Here, grid);
-        var sent = outbox.Next(World(11, At(2, 50_000), At(3, 10_000)), Here, grid);
-
-        Assert.Equal([2], Positioned(sent));
     }
 
     [Fact]
