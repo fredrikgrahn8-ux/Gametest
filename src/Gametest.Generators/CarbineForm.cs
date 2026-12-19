@@ -18,9 +18,9 @@ public static class CarbineForm
     private const float PostOverlapMm = 5f;
 
     /// <summary>Builds the parts: receiver, barrel, stock, grip, magazine, sight and sight post, in that order.</summary>
-    public static IReadOnlyList<Part> Build(CarbineRecipe r) => Build(r, CarbineStyle.Plain);
+    public static IReadOnlyList<Part> Build(CarbineRecipe r) => Build(r, CarbineStyle.Chosen);
 
-    /// <summary>Builds the parts in a shape option; <see cref="CarbineStyle.Plain"/> is today's form.</summary>
+    /// <summary>Builds the parts in a shape option; the form without one is <see cref="CarbineStyle.Chosen"/>.</summary>
     public static IReadOnlyList<Part> Build(CarbineRecipe r, CarbineStyle style)
     {
         ArgumentNullException.ThrowIfNull(r);

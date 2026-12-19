@@ -8,8 +8,8 @@ namespace Gametest.Client;
 
 /// <summary>
 /// The start menu: the client's build, the cluster found by LAN discovery and its build, the button to the test
-/// match and the two renderer-measurement buttons. Also the entry point that reads the command line and goes
-/// straight to the match or to the renderer measurement when told to.
+/// match, the two renderer-measurement buttons and the carbine's test bench. Also the entry point that reads the
+/// command line and goes straight to the match, the renderer measurement or the test bench when told to.
 /// </summary>
 public partial class StartMenu : Control
 {
@@ -23,6 +23,7 @@ public partial class StartMenu : Control
     private bool searching;
     private IPAddress? found;
     private string? refusal;
+    private bool backFromBench;
 
     private Label cluster = null!;
     private Label mismatch = null!;
@@ -43,6 +44,15 @@ public partial class StartMenu : Control
         Swap(from, menu);
     }
 
+    /// <summary>Goes back to the menu from the test bench; the command line's <c>--bench</c> is not followed again.</summary>
+    public static void ReturnFromBench(Node from)
+    {
+        ArgumentNullException.ThrowIfNull(from);
+        var menu = GD.Load<PackedScene>("res://StartMenu.tscn").Instantiate<StartMenu>();
+        menu.backFromBench = true;
+        Swap(from, menu);
+    }
+
     public override void _Ready()
     {
         cluster = GetNode<Label>("%Cluster");
@@ -58,6 +68,7 @@ public partial class StartMenu : Control
         measureMobile = GetNode<Button>("%MeasureMobile");
         measureForward.Pressed += () => OnMeasurePressed("forward_plus");
         measureMobile.Pressed += () => OnMeasurePressed("mobile");
+        GetNode<Button>("%Bench").Pressed += () => Swap(this, new Bench());
         start.Disabled = true;
         manual.Visible = false;
         mismatch.Visible = false;
@@ -65,6 +76,12 @@ public partial class StartMenu : Control
         if (SheetDrawer.Asked(OS.GetCmdlineUserArgs()) && refusal is null)
         {
             Swap(this, GD.Load<PackedScene>("res://SheetDrawer.tscn").Instantiate());
+            return;
+        }
+
+        if (Bench.Asked(OS.GetCmdlineUserArgs()) && refusal is null && !backFromBench)
+        {
+            Swap(this, new Bench());
             return;
         }
 

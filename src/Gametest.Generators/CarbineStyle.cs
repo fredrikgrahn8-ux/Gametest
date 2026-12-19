@@ -35,8 +35,11 @@ public enum StockShape
 /// <param name="MagazineRake">The fraction of the magazine's length that its bottom moves forward.</param>
 public sealed record CarbineStyle(string Name, ReceiverProfile Receiver, StockShape Stock, float MagazineRake)
 {
-    /// <summary>Today's form.</summary>
+    /// <summary>The first form, c1 (form F on the bench); no longer the carbine's default.</summary>
     public static CarbineStyle Plain { get; } = new("c1", ReceiverProfile.Box, StockShape.Wedge, 0f);
+
+    /// <summary>The carbine's form: candidate c5, the owner's choice on the bench (form J).</summary>
+    public static CarbineStyle Chosen => Candidates[4];
 
     /// <summary>The six candidates, in order.</summary>
     public static IReadOnlyList<CarbineStyle> Candidates { get; } =

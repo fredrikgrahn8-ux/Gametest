@@ -17,6 +17,10 @@
     <ProjectReference Include="..\src\Gametest.Generators\Gametest.Generators.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="..\recipes\carbine.tsv" LogicalName="carbine.tsv" />
+  </ItemGroup>
+
   <Import Project="..\build\Commit.props" />
 
 </Project>

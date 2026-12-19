@@ -1,7 +1,6 @@
 using Gametest.Generators;
 using Gametest.Logic;
 using Godot;
-using GenMesh = Gametest.Generators.Mesh;
 
 namespace Gametest.Client;
 
@@ -28,18 +27,9 @@ public partial class SheetDrawer : Node
     private const int FramesBeforeCapture = 3;
     private const int ShutdownGraceSeconds = 5;
 
-    // The lit sheet's light, brightened from the plan's first values (ambient 0.4, energy 1, steel metallic 0.8 and
-    // roughness 0.4), which drew the steel near-black: steel now reads clearly lighter than the polymer.
-    private const float AmbientGrey = 0.8f;
-    private const float LightEnergy = 1.5f;
-    private const float SteelMetallic = 0.2f;
-    private const float SteelRoughness = 0.6f;
-
     // A candidate's page: carbines 2, 6, 10 and 14 of the list (0-based 1, 5, 9, 13): barrel-, receiver-, stock- and
     // magazine-long.
     private static readonly int[] CandidateCarbines = [1, 5, 9, 13];
-
-    private static readonly HashSet<string> SteelParts = ["receiver", "barrel", "sight", "sight post"];
 
     private readonly List<(MeshInstance3D Instance, bool Steel)> instances = [];
     private SubViewport? viewport;
@@ -111,7 +101,7 @@ public partial class SheetDrawer : Node
         }
 
         var styleName = Value(args, StylePrefix);
-        var style = CarbineStyle.Plain;
+        var style = CarbineStyle.Chosen;
         if (styleName is not null)
         {
             style = CarbineStyle.Named(styleName);
@@ -501,22 +491,8 @@ public partial class SheetDrawer : Node
         environment = new WorldEnvironment { Environment = new Godot.Environment() };
         viewport.AddChild(environment);
 
-        light = new DirectionalLight3D { ShadowEnabled = false };
-        viewport.AddChild(light);
-        // At 45 degrees from above and in front: from +y and the camera's side (+z), towards the carbines.
-        light.LookAtFromPosition(Vector3.Zero, new Vector3(0, -1, -1), Vector3.Up);
-
-        var camera = new Camera3D
-        {
-            Projection = Camera3D.ProjectionType.Orthogonal,
-            KeepAspect = Camera3D.KeepAspectEnum.Height,
-            Size = SheetLayout.Height / SheetLayout.PixelsPerMetre,
-            Near = 0.05f,
-            Far = 2 * CameraDistanceMetres,
-            Position = new Vector3(0, 0, CameraDistanceMetres),
-            Current = true,
-        };
-        viewport.AddChild(camera);
+        light = CarbineScene.AddLight(viewport);
+        CarbineScene.AddCamera(viewport, SheetLayout.Height / SheetLayout.PixelsPerMetre, CameraDistanceMetres);
 
         for (var i = 0; i < forms.Count; i++)
         {
@@ -525,34 +501,8 @@ public partial class SheetDrawer : Node
                 (px - SheetLayout.Width / 2f) / SheetLayout.PixelsPerMetre,
                 (SheetLayout.Height / 2f - py) / SheetLayout.PixelsPerMetre,
                 0);
-            var (min, max) = Bounds(CarbineForm.Combined(forms[i]));
-            var form = new Node3D { Position = cell - (min + max) / 2 };
-            viewport.AddChild(form);
-            foreach (var part in forms[i])
-            {
-                var instance = new MeshInstance3D
-                {
-                    Mesh = MeshAdapter.ToArrayMesh(part.Mesh),
-                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-                };
-                form.AddChild(instance);
-                instances.Add((instance, SteelParts.Contains(part.Name)));
-            }
+            CarbineScene.AddForm(viewport, forms[i], cell, instances);
         }
-    }
-
-    private static (Vector3 Min, Vector3 Max) Bounds(GenMesh mesh)
-    {
-        var min = new Vector3(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity);
-        var max = -min;
-        for (var i = 0; i < mesh.Positions.Length; i += 3)
-        {
-            var p = new Vector3(mesh.Positions[i], mesh.Positions[i + 1], mesh.Positions[i + 2]);
-            min = min.Min(p);
-            max = max.Max(p);
-        }
-
-        return (min, max);
     }
 
     /// <summary>Black and unshaded on white, with no light.</summary>
@@ -574,21 +524,7 @@ public partial class SheetDrawer : Node
     }
 
     /// <summary>One directional light and a grey ambient; steel and polymer on a flat light grey.</summary>
-    private void ShowLit()
-    {
-        environment.Environment.BackgroundMode = Godot.Environment.BGMode.Color;
-        environment.Environment.BackgroundColor = new Color("#d8d8d8");
-        environment.Environment.AmbientLightSource = Godot.Environment.AmbientSource.Color;
-        environment.Environment.AmbientLightColor = new Color(AmbientGrey, AmbientGrey, AmbientGrey);
-        light.LightEnergy = LightEnergy;
-        light.Visible = true;
-        var steel = new StandardMaterial3D { AlbedoColor = new Color("#6b6e72"), Metallic = SteelMetallic, Roughness = SteelRoughness };
-        var polymer = new StandardMaterial3D { AlbedoColor = new Color("#2b2d2f"), Metallic = 0f, Roughness = 0.8f };
-        foreach (var (instance, isSteel) in instances)
-        {
-            instance.MaterialOverride = isSteel ? steel : polymer;
-        }
-    }
+    private void ShowLit() => CarbineScene.ShowLit(environment, light, instances);
 
     /// <summary>Lets a few frames be drawn, then saves the sheet's viewport as a PNG.</summary>
     private async Task<Image?> Capture(string? path)

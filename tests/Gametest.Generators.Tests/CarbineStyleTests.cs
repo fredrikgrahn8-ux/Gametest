@@ -24,12 +24,19 @@ public class CarbineStyleTests
     private static IEnumerable<(float X, float Y)> Vertices(Mesh m) =>
         Enumerable.Range(0, m.Positions.Length / 3).Select(v => (m.Positions[v * 3] * 1000f, m.Positions[v * 3 + 1] * 1000f));
 
+    [Fact]
+    public void TheChosenFormIsC5()
+    {
+        Assert.Equal("c5", CarbineStyle.Chosen.Name);
+        Assert.Same(CarbineStyle.Named("c5"), CarbineStyle.Chosen);
+    }
+
     [Theory]
     [MemberData(nameof(Indexes))]
-    public void PlainIsTodaysForm(int i)
+    public void TheDefaultBuildIsTheChosenForm(int i)
     {
         var a = CarbineForm.Build(Recipe(i));
-        var b = CarbineForm.Build(Recipe(i), CarbineStyle.Plain);
+        var b = CarbineForm.Build(Recipe(i), CarbineStyle.Chosen);
         Assert.Equal(a.Count, b.Count);
         for (var p = 0; p < a.Count; p++)
         {
