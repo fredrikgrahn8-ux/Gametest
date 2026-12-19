@@ -1,0 +1,16 @@
+{
+  "name": "buoy-fog",
+  "seed": 1,
+  "clock": { "startAt": "10:00", "fixed": true },
+  "weather": { "is": "fog", "turns": false },
+  "places": [ { "xCm": -100000, "zCm": 2200, "headingCentiDegrees": -9000 }, { "xCm": -100000, "zCm": 2700, "headingCentiDegrees": -9000 } ],
+  "timeline": [
+    { "frame": 30, "action": "move_forward", "down": true },
+    { "frame": 4800, "action": "move_forward", "down": false }
+  ],
+  "checkpoints": [
+    { "frame": 20, "name": "fog-start" },
+    { "frame": 2400, "name": "fog-at-the-post" },
+    { "frame": 2700, "name": "fog-past-the-post" }
+  ]
+}

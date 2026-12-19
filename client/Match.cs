@@ -144,6 +144,15 @@ public partial class Match : Node3D
     private bool sceneSunShadow;
     private Godot.Environment sky = null!;
 
+    /// <summary>The world's weather (0 clear, 1 fog, 2 rain), set from the Welcome and every Positions.</summary>
+    private byte weather;
+
+    /// <summary>The weather whose fog and rain are set now; -1 before the first look is applied.</summary>
+    private int shownWeather = -1;
+
+    /// <summary>The rain around the camera, made in code; hidden unless it rains.</summary>
+    private CpuParticles3D rain = null!;
+
     /// <summary>The own body's shown speed in metres per second, not smoothed (<see cref="Gait.OwnShownSpeed"/>).</summary>
     private double ownShownSpeed;
 
@@ -206,6 +215,8 @@ public partial class Match : Node3D
         sceneSun = sun.Basis;
         sceneSunShadow = sun.ShadowEnabled;
         sky = GetNode<WorldEnvironment>("Environment").Environment;
+        rain = MakeRain();
+        AddChild(rain);
         capsuleHalf = ((CapsuleShape3D)GetNode<CollisionShape3D>("Body/Shape").Shape).Height / 2;
         border = new BorderView { Name = "Border" };
         AddChild(border);
@@ -1185,6 +1196,7 @@ public partial class Match : Node3D
                 {
                     // Every chunk carries the turn's time of day, so a lost one costs nothing; pinned stays pinned.
                     dayClock.Sample(positions.DayMs, welcome!.DayFixed, (long)Time.GetTicksMsec());
+                    weather = positions.Weather;
                 }
 
                 if (message is PlayerLeft left)
@@ -1417,6 +1429,7 @@ public partial class Match : Node3D
     {
         welcome = w;
         dayClock.Sample(w.DayMs, w.DayFixed, (long)Time.GetTicksMsec());
+        weather = w.Weather;
         roster = new Roster(w.PlayerId);
         view = new View(w.PlayerId);
         highestAtWelcome = SecondWindow.HighestAtWelcome(w.PlayerId, others.Keys);
@@ -1455,6 +1468,7 @@ public partial class Match : Node3D
     /// </summary>
     private void ShowDayLight()
     {
+        ShowWeather();
         if (!dayClock.HasTime)
         {
             return;
@@ -1468,9 +1482,10 @@ public partial class Match : Node3D
             new Vector3((float)r[2], (float)r[5], (float)r[8]));
         sun.Basis = turn * sceneSun;
         sun.LightColor = new Color(light.Sun.Red, light.Sun.Green, light.Sun.Blue);
-        sun.LightEnergy = light.SunEnergy;
+        var lightScale = WeatherLook.Of(weather).LightScale;
+        sun.LightEnergy = light.SunEnergy * lightScale;
         sky.AmbientLightEnergy = light.AmbientEnergy;
-        sky.BackgroundEnergyMultiplier = light.BackgroundEnergy;
+        sky.BackgroundEnergyMultiplier = light.BackgroundEnergy * lightScale;
         sky.AmbientLightSkyContribution = light.SkyShare;
         sky.AmbientLightColor = new Color(DayLight.AmbientColour.Red, DayLight.AmbientColour.Green, DayLight.AmbientColour.Blue);
         sky.FogLightEnergy = light.FogEnergy;
@@ -1478,6 +1493,55 @@ public partial class Match : Node3D
         // A sun under the horizon with no light casts no shadow; otherwise the scene's own setting.
         sun.ShadowEnabled = light.SunShines && sceneSunShadow;
     }
+
+    /// <summary>
+    /// Sets the fog density and shows or hides the rain when the weather changes (and once at the start), and keeps the
+    /// rain over the camera. A clear weather is the scene's own fog, so a clear frame is as it was.
+    /// </summary>
+    private void ShowWeather()
+    {
+        if (shownWeather != weather)
+        {
+            shownWeather = weather;
+            var look = WeatherLook.Of(weather);
+            sky.FogDensity = look.FogDensity;
+            rain.Visible = look.Rain;
+            rain.Emitting = look.Rain;
+        }
+
+        rain.GlobalPosition = camera.GlobalPosition + new Vector3(0f, RainHeight, 0f);
+    }
+
+    private const float RainHeight = 9f;
+
+    /// <summary>Plain rain: thin grey streaks falling from a box over the camera. The AI's first look.</summary>
+    private static CpuParticles3D MakeRain() => new()
+    {
+        Name = "Rain",
+        Emitting = false,
+        Visible = false,
+        Amount = 1200,
+        Lifetime = 0.9,
+        LocalCoords = false,
+        EmissionShape = CpuParticles3D.EmissionShapeEnum.Box,
+        EmissionBoxExtents = new Vector3(14f, 0.1f, 14f),
+        Direction = Vector3.Down,
+        Spread = 0f,
+        Gravity = Vector3.Zero,
+        InitialVelocityMin = 20f,
+        InitialVelocityMax = 20f,
+        Mesh = new QuadMesh
+        {
+            Size = new Vector2(0.02f, 0.5f),
+            Material = new StandardMaterial3D
+            {
+                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled,
+                AlbedoColor = new Color(0.7f, 0.72f, 0.78f, 0.55f),
+            },
+        },
+    };
 
     private void SmokeClock(ulong now)
     {
