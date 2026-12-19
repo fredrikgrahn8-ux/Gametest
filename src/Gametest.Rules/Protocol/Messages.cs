@@ -5,7 +5,7 @@ namespace Gametest.Rules.Protocol;
 /// <summary>Constants both sides of the wire agree on.</summary>
 public static class Protocol
 {
-    public const int Version = 2;
+    public const int Version = 3;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
 
@@ -34,6 +34,10 @@ public readonly record struct State(
 [UnionTag(typeof(ClearMark), 6)]
 [UnionTag(typeof(Fire), 7)]
 [UnionTag(typeof(ServerFigures), 8)]
+[UnionTag(typeof(Positions), 9)]
+[UnionTag(typeof(Rarely), 10)]
+[UnionTag(typeof(Effect), 11)]
+[UnionTag(typeof(OutOfRange), 12)]
 public interface IMessage
 {
 }
@@ -119,6 +123,51 @@ public sealed record You(
     [property: Key(0)] byte Suit,
     [property: Key(1)] byte Body,
     [property: Key(2)] byte HitDamage);
+
+/// <summary>One other player's place in a <see cref="Positions"/>.</summary>
+[MessagePackObject]
+public readonly record struct Moved(
+    [property: Key(0)] int PlayerId,
+    [property: Key(1)] State State);
+
+/// <summary>
+/// Server to client, unreliable: where some of the other players are in <paramref name="Turn"/>. A turn's others can
+/// be split over several of these, each at most <c>Gametest.Rules.Sending.Outbox.MaxPacketBytes</c> encoded and each
+/// readable on its own; only the first of a turn carries <paramref name="You"/>.
+/// </summary>
+[MessagePackObject]
+public sealed record Positions(
+    [property: Key(0)] uint Turn,
+    [property: Key(1)] Moved[] Others,
+    [property: Key(2)] You? You = null) : IMessage;
+
+/// <summary>
+/// Server to client, reliable, when one of them changes: the parts of an <see cref="Other"/> that change rarely, with
+/// the same meaning as there.
+/// </summary>
+[MessagePackObject]
+public sealed record Rarely(
+    [property: Key(0)] int PlayerId,
+    [property: Key(1)] byte Place,
+    [property: Key(2)] byte NoticesYou,
+    [property: Key(3)] byte Suit,
+    [property: Key(4)] byte Body) : IMessage;
+
+/// <summary>
+/// Server to client, reliable, when one of them changes: the receiver's lock and mark on an other, and that other's
+/// lock on the receiver, with the same meaning as in <see cref="Other"/>.
+/// </summary>
+[MessagePackObject]
+public sealed record Effect(
+    [property: Key(0)] int PlayerId,
+    [property: Key(1)] byte YourLock,
+    [property: Key(2)] bool Marked,
+    [property: Key(3)] byte WarnPercent) : IMessage;
+
+/// <summary>Server to client, reliable: an other is no longer sent to the receiver, but is still in the game.</summary>
+[MessagePackObject]
+public sealed record OutOfRange(
+    [property: Key(0)] int PlayerId) : IMessage;
 
 /// <summary>Server to client, reliable: a player is gone.</summary>
 [MessagePackObject]

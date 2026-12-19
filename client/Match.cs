@@ -3,6 +3,7 @@ using System.Net.Sockets;
 using Gametest.Client.Net;
 using Gametest.Rules;
 using Gametest.Rules.Protocol;
+using Gametest.Rules.Sending;
 using Godot;
 
 namespace Gametest.Client;
@@ -72,6 +73,7 @@ public partial class Match : Node3D
     private double headingDegrees;
     private uint turn;
     private Roster? roster;
+    private View? view;
     private double sinceSend;
     private ulong startedAtMs;
     private ulong welcomedAtMs;
@@ -608,51 +610,80 @@ public partial class Match : Node3D
             case Welcome w when welcome is null:
                 OnWelcome(w);
                 break;
-            case WorldState world when roster is not null:
-                var now = (long)Time.GetTicksMsec();
-                var change = roster.Apply(world);
-                foreach (var id in change.Remove)
+            case Positions or Rarely or Effect or OutOfRange or PlayerLeft when roster is not null && view is not null:
+                if (message is PlayerLeft left)
                 {
-                    RemoveOther(id);
+                    roster.Leave(left.PlayerId);
+                    RemoveOther(left.PlayerId);
                 }
 
-                foreach (var other in change.Show)
+                if (view.Take(message) is { } taken)
                 {
-                    if (!others.TryGetValue(other.PlayerId, out var entry))
-                    {
-                        var node = playerScene.Instantiate<Player>();
-                        AddChild(node);
-                        node.ShowId(other.PlayerId);
-                        entry = (node, new Interpolator());
-                        others[other.PlayerId] = entry;
-                    }
-
-                    entry.Interpolator.Add(now, other.State);
-                }
-
-                // A world state that is not newer (the same None) is not news for the line either.
-                if (!ReferenceEquals(change, RosterChange.None))
-                {
-                    ShowPerception(PerceptionText.Line(perceptionShown.Take(world, now), change.Show));
-                    markHeld.Take(change.Show, now);
-                    ShowWarning(PerceptionText.Warning(welcome!.Helmet, OwnState(), change.Show));
-                    if (world.You is { } you)
-                    {
-                        ShowYou(you);
-                    }
+                    ShowWorld(taken.Snapshot, taken.Moved);
                 }
 
                 break;
             case TestInfo info:
                 ShowTestInfo(info);
                 break;
-            case PlayerLeft left when roster is not null:
-                roster.Leave(left.PlayerId);
-                RemoveOther(left.PlayerId);
-                break;
             case ServerFigures:
                 // The cell server's load figures are for the bots' measurement 1; the game has no use for them.
                 break;
+        }
+    }
+
+    /// <summary>
+    /// Shows a snapshot the view put together. Only an other the snapshot moved (or one just shown) gets an interpolator
+    /// sample, and only those count for the steadied perception, so a turn that comes in several chunks counts once.
+    /// </summary>
+    private void ShowWorld(WorldState world, IReadOnlySet<int> moved)
+    {
+        var now = (long)Time.GetTicksMsec();
+        var change = roster!.Apply(world);
+        foreach (var id in change.Remove)
+        {
+            RemoveOther(id);
+        }
+
+        foreach (var other in change.Show)
+        {
+            var shownNow = false;
+            if (!others.TryGetValue(other.PlayerId, out var entry))
+            {
+                var node = playerScene.Instantiate<Player>();
+                AddChild(node);
+                node.ShowId(other.PlayerId);
+                entry = (node, new Interpolator());
+                others[other.PlayerId] = entry;
+                shownNow = true;
+            }
+
+            if (shownNow || moved.Contains(other.PlayerId))
+            {
+                entry.Interpolator.Add(now, other.State);
+            }
+        }
+
+        // A world state that is not newer (the same None) is not news for the line either.
+        if (!ReferenceEquals(change, RosterChange.None))
+        {
+            perceptionShown.Take(world with { Others = [.. world.Others.Where(o => moved.Contains(o.PlayerId))] }, now);
+            var shown = new Dictionary<int, Gametest.Logic.Perception>();
+            foreach (var other in change.Show)
+            {
+                if (perceptionShown.Of(other.PlayerId) is { } perception)
+                {
+                    shown[other.PlayerId] = perception;
+                }
+            }
+
+            ShowPerception(PerceptionText.Line(shown, change.Show));
+            markHeld.Take(change.Show, now);
+            ShowWarning(PerceptionText.Warning(welcome!.Helmet, OwnState(), change.Show));
+            if (world.You is { } you)
+            {
+                ShowYou(you);
+            }
         }
     }
 
@@ -737,6 +768,7 @@ public partial class Match : Node3D
     {
         welcome = w;
         roster = new Roster(w.PlayerId);
+        view = new View(w.PlayerId);
         highestAtWelcome = SecondWindow.HighestAtWelcome(w.PlayerId, others.Keys);
         welcomedAtMs = Time.GetTicksMsec();
         turn = w.Turn;

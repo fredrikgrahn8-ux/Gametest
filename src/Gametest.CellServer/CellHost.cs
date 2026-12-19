@@ -5,6 +5,7 @@ using Gametest.Logic;
 using Gametest.Rules;
 using Gametest.Rules.Load;
 using Gametest.Rules.Protocol;
+using Gametest.Rules.Sending;
 using MessagePack;
 using NATS.Client.Core;
 using NATS.Net;
@@ -64,6 +65,10 @@ public sealed class CellHost
 
     // Players released but not yet sent, each waiting for an accepted report without it.
     private readonly HandOverHold hold = new();
+
+    // What each member was last sent of the others, so only changes go out reliably; made when the player is first in
+    // a tick here (a join or a hand-over to this server) and dropped in the first tick without it (a leave or a hand-over away).
+    private readonly Dictionary<int, Outbox> outboxes = [];
 
     // The players kept back from a silent server, each said once per silent spell.
     private readonly HashSet<(int PlayerId, int Owner)> keptSaid = [];
@@ -210,10 +215,7 @@ public sealed class CellHost
 
         CastShadows(toServers, directShadows);
 
-        foreach (var (playerId, message) in cell.Tick(turn))
-        {
-            toPlayers.Add((playerId, false, message));
-        }
+        SendWorld(turn, toPlayers);
 
         // The report goes out before the hand-overs. A hand-over is sent only after the world module has accepted (and
         // written) a report without the player, so the taker's claim cannot be counted before the giver's release,
@@ -253,6 +255,37 @@ public sealed class CellHost
             load.Sent(playerId, payload.Length);
             var envelope = new Envelope(playerId, reliable, payload, server, fence);
             await nats.PublishAsync(Subjects.ToPlayer, Codec.EncodeEnvelope(envelope), cancellationToken: cancellation).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// The tick, and each member's full state of it through the member's <see cref="Outbox"/>: the changed rarely-values
+    /// and effects and the others gone (reliable), then the positions in packets of at most
+    /// <see cref="Outbox.MaxPacketBytes"/> (unreliable), in that order. A player no longer in the tick loses its outbox,
+    /// so it is sent everything afresh if it comes back.
+    /// </summary>
+    private void SendWorld(uint turn, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
+    {
+        var states = cell.Members.ToDictionary(m => m.PlayerId, m => m.State);
+        var ticked = new HashSet<int>();
+        foreach (var (playerId, full) in cell.Tick(turn))
+        {
+            ticked.Add(playerId);
+            if (!outboxes.TryGetValue(playerId, out var outbox))
+            {
+                outbox = new Outbox(playerId);
+                outboxes[playerId] = outbox;
+            }
+
+            foreach (var (reliable, message) in outbox.Next(full, states.GetValueOrDefault(playerId)))
+            {
+                toPlayers.Add((playerId, reliable, message));
+            }
+        }
+
+        foreach (var gone in outboxes.Keys.Where(id => !ticked.Contains(id)).ToList())
+        {
+            outboxes.Remove(gone);
         }
     }
 
