@@ -5,7 +5,7 @@
 # <cluster-dir> is a published cluster (the cluster-linux artifact, or tools/publish-cluster.sh's output).
 # The cluster runs in its own compose project, gametest-frames, which this script starts and stops; it never
 # touches another project. The gateway is expected at 127.0.0.1 (the cluster is on the host network);
-# GAMETEST_ADDRESS overrides that. GODOT names the Godot executable (default: godot).
+# GAMETEST_ADDRESS overrides that. DRAW_TIMEOUT sets the seconds the timeline client may take (default 300). GODOT names the Godot executable (default: godot).
 # Writes <out-dir>/<checkpoint>.png for each checkpoint of the preset's timeline.
 set -euo pipefail
 
@@ -25,7 +25,7 @@ preset_file="$cluster/presets/$preset.json"
 project="gametest-frames"
 ready_wait=90     # seconds the cluster may take until the gateway listens
 join_wait=60      # seconds the partner may take to join
-draw_timeout=300  # seconds the timeline client may take
+draw_timeout="${DRAW_TIMEOUT:-300}"  # seconds the timeline client may take
 # The partner stays for the join wait and the whole drawing, with a minute to spare.
 partner_seconds=$((join_wait + draw_timeout + 60))
 

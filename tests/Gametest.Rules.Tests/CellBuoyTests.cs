@@ -191,7 +191,7 @@ public class CellBuoyTests
 
     private static readonly byte HeatBit = (byte)Channels.Heat;
 
-    private const int RidgeX = 100_000;
+    private static readonly int RidgeX = Buoy.Ridge.XCm;
 
     private static byte RidgeOf(IReadOnlyList<(int PlayerId, WorldState Message)> tick, int receiver = 1) =>
         ChannelsOf(tick, receiver, Buoy.Ridge.Id);
@@ -238,6 +238,16 @@ public class CellBuoyTests
 
         Assert.True(lostAndGone, "the walker never left the buoy's sight for 20 turns");
         Assert.True(x > 120_000, "the walker was only lost behind the crest");
+    }
+
+    [Fact]
+    public void AWalkerBeyondFiveHundredMetresOfTheRidgeBuoyIsNotSeenOnHeat()
+    {
+        // 500 m is the farthest heat reaches on a clear line, so the blocked line is not asked.
+        var cell = new Cell(Ground.SmallWorld);
+        cell.Join(1, new State(RidgeX - 50_001, 0, 0), "abc");
+
+        Assert.Equal(0, RidgeOf(TickTo(cell, 5)));
     }
 
     [Fact]

@@ -69,11 +69,17 @@ public class SightlineTests
     }
 
     [Fact]
-    public void TheSamplesStopBeforeTheMoverAndStartAfterTheSensor()
+    public void AnEightHundredCentimetreLineIsJudgedAtItsMiddleSampleOnly()
     {
-        // Ground tall at the ends only: the end points themselves are never samples. 800 cm apart gives one sample.
-        var ground = Flat((i, _) => i == 0 || i == 2 ? 100_000 : 0);
-        Assert.True(Sightline.Clear(ground, -Edge, 0, -Edge + 400, 0));
+        // 800 cm apart gives one sample, at 400 cm: here exactly on grid point 1, the ground between two level
+        // neighbours. The ends stand at half its height, so at 350 the line is at 350 and at 352 it is at 351.
+        var atTheLine = Flat((i, _) => i == 1 ? 350 : 0);
+        Assert.True(Sightline.Clear(atTheLine, -Edge + 400, 0, -Edge + 1_200, 0));
+        Assert.True(Sightline.Clear(atTheLine, -Edge + 1_200, 0, -Edge + 400, 0));
+
+        var above = Flat((i, _) => i == 1 ? 352 : 0);
+        Assert.False(Sightline.Clear(above, -Edge + 400, 0, -Edge + 1_200, 0));
+        Assert.False(Sightline.Clear(above, -Edge + 1_200, 0, -Edge + 400, 0));
     }
 
     [Theory]

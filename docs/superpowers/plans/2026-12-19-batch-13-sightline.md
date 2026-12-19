@@ -53,13 +53,13 @@ as it is.
     noticing it.
   - Decisions still come every `Buoy.DecideEveryTurns = 5` turns.
 - **The ridge buoy** (the AI's first figures):
-  - `Sensor` id 2 at x = 100 000, z = 0: on the ridge's west slope, 20 m below the crest's x.
+  - `Sensor` id 2 at x = 118 000, z = 0: 20 m west of the crest at x = 120 000.
   - Its senses: `Heat` at acuity 2000 (a walker, heat 25, out to 500 m), `Sound` at 100 and `Vibration` at 150.
   - **Check the slope at the arrange step of its test:** from the ridge buoy, a point 150 m west on the plain side must
     be in clear sight, and a point 150 m east of the crest must be blocked. If the coarse map does not give that, move
     the buoy's x and record why. The figures above do not move.
-- **The client** draws post 2 like post 1. A preset `ridge-buoy.json` has two places 200 m west of the ridge buoy:
-  x = 80 000 and 80 500, z = 0, both heading east.
+- **The client** draws post 2 like post 1. A preset `ridge-buoy.json` has two places 100 m west of the ridge buoy:
+  x = 108 000 and 108 500, z = 0, both heading east; no timeline (the frames use a scratch preset in the controller's kit).
 - **Unchanged from batch 12:** strict build, coverage, Stryker ≥ 80 % on the new Logic files; no locked path; no
   `sentences/` file; the frames stay byte-identical (the two-close frames are far from both buoys).
 

@@ -679,15 +679,23 @@ public sealed class Cell
     {
         var kind = ground?.KindAt(member.State.XCm, member.State.ZCm) ?? GroundKind.Firm;
         var strengths = FootSignature.Of(PaceOf(member), kind, 0);
-        return [.. Buoy.InWorld.Select(s => new SensorNotice(s.Id, (byte)member.MemoryOf(s.Id).Decide(Turn, Notices(s, strengths, member)))) ];
+        return [.. Buoy.InWorld.Select(s => new SensorNotice(s.Id, (byte)member.MemoryOf(s.Id).Decide(Turn, Notices(s, strengths, member))))];
     }
 
     // What the sensor notices of the member right now: the line from the sensor over the coarse ground (always clear in
     // a cell without ground) and the distance on the ground plane.
     private Channels Notices(Sensor sensor, ChannelStrengths strengths, Member member)
     {
+        var distanceCm = DistanceCm(member.State, sensor.XCm, sensor.ZCm);
+
+        // A blocked line never notices more than a clear one, so what a clear line misses needs no sightline.
+        if (Sensing.Notices(sensor, strengths, distanceCm) == Channels.None)
+        {
+            return Channels.None;
+        }
+
         var clear = ground is null || Sightline.Clear(ground, sensor.XCm, sensor.ZCm, member.State.XCm, member.State.ZCm);
-        return Sensing.Notices(sensor, strengths, DistanceCm(member.State, sensor.XCm, sensor.ZCm), clear);
+        return Sensing.Notices(sensor, strengths, distanceCm, clear);
     }
 
     /// <summary>
