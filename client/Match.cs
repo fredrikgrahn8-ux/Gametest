@@ -83,6 +83,7 @@ public partial class Match : Node3D
     private Label lockLine = null!;
     private Label warningLine = null!;
     private Label sensorLine = null!;
+    private bool? sensorNotices;
     private MeshInstance3D lockRing = null!;
     private readonly MarkHeld markHeld = new();
     private bool markWasDown;
@@ -1311,9 +1312,9 @@ public partial class Match : Node3D
     {
         var own = OwnState();
         var text = SensorText.Line(you.Sensors, own.XCm, own.ZCm);
-        var colour = SensorText.Notices(you.Sensors, own.XCm, own.ZCm) ? Colors.Orange : Colors.White;
+        var notices = SensorText.Notices(you.Sensors, own.XCm, own.ZCm);
         var visible = text.Length > 0;
-        if (text == sensorLine.Text && sensorLine.Visible == visible && sensorLine.Modulate == colour)
+        if (text == sensorLine.Text && sensorLine.Visible == visible && sensorNotices == notices)
         {
             return;
         }
@@ -1321,7 +1322,8 @@ public partial class Match : Node3D
         var changed = text != sensorLine.Text;
         sensorLine.Text = text;
         sensorLine.Visible = visible;
-        sensorLine.Modulate = colour;
+        sensorLine.Modulate = notices ? Colors.Orange : Colors.White;
+        sensorNotices = notices;
         if (changed)
         {
             GD.Print(visible ? $"match: {text}" : "match: no sensor line");
