@@ -152,6 +152,25 @@ public class ViewTests
     }
 
     [Fact]
+    public void OutOfRangeRemovesButALaterRarelyBringsBack()
+    {
+        var view = new View(1);
+        view.Take(new Rarely(2, 3, 1, 70, 1));
+        view.Take(At(6, (2, 600), (3, 300)));
+        Assert.Null(view.Take(new OutOfRange(2)));
+        var gone = view.Take(At(7, (3, 310)));
+        Assert.NotNull(gone);
+        Assert.Equal([3], gone.Value.Snapshot.Others.Select(o => o.PlayerId));
+
+        // Unlike PlayerLeft, coming back into range shows the other again, with the rare values sent afresh.
+        Assert.Null(view.Take(new Rarely(2, 4, 0, 50, 0)));
+        var back = view.Take(At(9, (2, 900)));
+
+        Assert.NotNull(back);
+        Assert.Equal(new Other(2, new State(900, 0, 0), Place: 4, Suit: 50), back.Value.Snapshot.Others.Single(o => o.PlayerId == 2));
+    }
+
+    [Fact]
     public void TheViewNeverShowsItsOwnPlayer()
     {
         var view = new View(1);
