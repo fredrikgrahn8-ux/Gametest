@@ -70,6 +70,9 @@ public sealed class CellHost
     // a tick here (a join or a hand-over to this server) and dropped in the first tick without it (a leave or a hand-over away).
     private readonly Dictionary<int, Outbox> outboxes = [];
 
+    /// <summary>Where everyone was at the last range recompute; every outbox finds its range in it.</summary>
+    private Neighbourhood? grid;
+
     // The players kept back from a silent server, each said once per silent spell.
     private readonly HashSet<(int PlayerId, int Owner)> keptSaid = [];
 
@@ -259,7 +262,9 @@ public sealed class CellHost
     }
 
     /// <summary>
-    /// The tick, and each member's full state of it through the member's <see cref="Outbox"/>: the changed rarely-values
+    /// The tick, and each member's full state of it through the member's <see cref="Outbox"/>, with one
+    /// <see cref="Neighbourhood"/> built on each range recompute turn from every member's state and every other in their
+    /// full states: the changed rarely-values
     /// and effects and the others gone (reliable), then the positions in packets of at most
     /// <see cref="Outbox.MaxPacketBytes"/> (unreliable), in that order. A player no longer in the tick loses its outbox,
     /// so it is sent everything afresh if it comes back.
@@ -267,8 +272,16 @@ public sealed class CellHost
     private void SendWorld(uint turn, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
     {
         var states = cell.Members.ToDictionary(m => m.PlayerId, m => m.State);
+        var ticks = cell.Tick(turn);
+        if (grid is null || turn % Outbox.RecomputeEveryTurns == 0)
+        {
+            grid = new Neighbourhood(
+                ticks.SelectMany(t => t.Message.Others.Select(o => (o.PlayerId, o.State)))
+                    .Concat(states.Select(s => (s.Key, s.Value))));
+        }
+
         var ticked = new HashSet<int>();
-        foreach (var (playerId, full) in cell.Tick(turn))
+        foreach (var (playerId, full) in ticks)
         {
             ticked.Add(playerId);
             if (!outboxes.TryGetValue(playerId, out var outbox))
@@ -277,7 +290,7 @@ public sealed class CellHost
                 outboxes[playerId] = outbox;
             }
 
-            foreach (var (reliable, message) in outbox.Next(full, states.GetValueOrDefault(playerId)))
+            foreach (var (reliable, message) in outbox.Next(full, states.GetValueOrDefault(playerId), grid))
             {
                 toPlayers.Add((playerId, reliable, message));
             }
