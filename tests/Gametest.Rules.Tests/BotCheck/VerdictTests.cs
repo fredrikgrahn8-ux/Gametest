@@ -5,7 +5,7 @@ namespace Gametest.Rules.Tests.BotCheck;
 public class VerdictTests
 {
     private static readonly Counts Zero = new(0, 0, 0);
-    private static readonly Figures Good = new(HandOvers: 40, CellMoves: 3, BotsConnected: 30, BotsStarted: 30, HistoryRows: 500, Cheaters: 1, CheaterPutBacks: 4, HonestPutBacks: 0);
+    private static readonly Figures Good = new(HandOvers: 40, CellMoves: 3, BotsConnected: 30, BotsStarted: 30, HistoryRows: 500, Cheaters: 1, CheaterPutBacks: 130, HonestPutBacks: 0, CheaterSeconds: 60);
 
     [Fact]
     public void ZeroCountsAndNoFloorsIsGreenWithNoFloorsYet()
@@ -119,6 +119,34 @@ public class VerdictTests
     }
 
     [Fact]
+    public void ACheaterPutBackLessThanTwiceASecondIsRed()
+    {
+        var enough = Good with { CheaterSeconds = 60, CheaterPutBacks = 120 };
+        var tooFew = Good with { CheaterSeconds = 60, CheaterPutBacks = 119 };
+
+        Assert.True(Verdict.IsGreen(Zero, enough, null));
+        Assert.False(Verdict.IsGreen(Zero, tooFew, null));
+        Assert.Equal(
+            "bot check: red: the cheater was put back 119 times in 60 s, fewer than 120; honest bots put back 3 times, more than 2",
+            Verdict.Lines(Zero, tooFew with { HonestPutBacks = 3 }, null)[^1]);
+    }
+
+    [Fact]
+    public void TheCheatersSecondsAreTheirConnectedTimeInWholeSeconds()
+    {
+        var at = new DateTimeOffset(2026, 12, 19, 4, 0, 0, TimeSpan.Zero);
+        BotRecord[] records =
+        [
+            new(1, at, at.AddSeconds(59.9), 1, 0, Cheater: true),
+            new(2, at, at.AddSeconds(30.5), 1, 0, Cheater: true),
+            new(3, at, at.AddSeconds(60), 1, 0),
+            new(0, at, at.AddSeconds(-1), 0, 0, Cheater: true),
+        ];
+
+        Assert.Equal(90, Figures.CheaterSecondsOf(records));
+    }
+
+    [Fact]
     public void ARunWithNoCheaterIsRed()
     {
         var figures = Good with { Cheaters = 0, CheaterPutBacks = 0 };
@@ -140,7 +168,7 @@ public class VerdictTests
     [Fact]
     public void ThePutBackLineSaysWhoWasPutBack()
     {
-        Assert.Equal("bot check: put-backs: cheaters 4 of 1, honest 0", Verdict.Lines(Zero, Good, null)[2]);
+        Assert.Equal("bot check: put-backs: cheaters 130 of 1 in 60 s, honest 0", Verdict.Lines(Zero, Good, null)[2]);
     }
 
     [Fact]
