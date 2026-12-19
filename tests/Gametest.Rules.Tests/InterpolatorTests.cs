@@ -55,9 +55,128 @@ public class InterpolatorTests
     [Fact]
     public void ADelayOfZeroSamplesNow()
     {
+        // States 10 ms apart want a 60 ms delay on top of a minimum of zero.
         var interpolator = new Interpolator(0);
+        for (var t = 0; t <= 100; t += 10)
+        {
+            interpolator.Add(t, new State(t, 0, 0));
+        }
+
+        Assert.Equal(20, interpolator.Sample(80)!.Value.XCm);
+        Assert.Equal(60, interpolator.DelayMs, 3);
+    }
+
+    // A straight walk of 1 cm per ms, so the shown x is the shown time. Returns the shown x at every frame.
+    private static List<double> Walk(Interpolator interpolator, Func<long, long> gapAfter, long endMs, long startMs = 0)
+    {
+        var shown = new List<double>();
+        var nextSend = startMs;
+        for (var now = startMs; now <= endMs; now += 16)
+        {
+            while (nextSend <= now)
+            {
+                interpolator.Add(nextSend, new State((int)nextSend, 0, 0));
+                nextSend += gapAfter(nextSend);
+            }
+
+            shown.Add(interpolator.Sample(now)!.Value.XCm);
+        }
+
+        return shown;
+    }
+
+    [Fact]
+    public void ANearOtherStaysAHundredAndFiftyBehind()
+    {
+        var interpolator = new Interpolator();
+        Walk(interpolator, _ => 100, 5000);
+        Assert.Equal(150, interpolator.DelayMs, 1);
+    }
+
+    [Fact]
+    public void ATwoHundredMillisecondOtherIsShownTwoHundredFiftyBehind()
+    {
+        var interpolator = new Interpolator();
+        Walk(interpolator, _ => 200, 5000);
+        Assert.Equal(250, interpolator.DelayMs, 1);
+    }
+
+    [Fact]
+    public void AnOtherSentOnceASecondIsShownAboutASecondBehind()
+    {
+        var interpolator = new Interpolator();
+        Walk(interpolator, _ => 1000, 8000);
+        Assert.Equal(1050, interpolator.DelayMs, 1);
+    }
+
+    [Fact]
+    public void AFarOtherMovesEveryFrameBetweenSamples()
+    {
+        var interpolator = new Interpolator();
+        var shown = Walk(interpolator, _ => 1000, 8000);
+        Assert.NotEqual(shown[^1], shown[^7]);
+        Assert.NotEqual(shown[^2], shown[^3]);
+        Assert.NotEqual(
+            interpolator.Sample(8100)!.Value.XCm,
+            interpolator.Sample(8200)!.Value.XCm);
+    }
+
+    [Fact]
+    public void TheShownTimeNeverGoesBackWhenAnOtherMovesAway()
+    {
+        var interpolator = new Interpolator();
+        var shown = Walk(interpolator, at => at < 3000 ? 100 : 1000, 12_000);
+        for (var k = 1; k < shown.Count; k++)
+        {
+            Assert.True(shown[k] >= shown[k - 1], $"went back at frame {k}");
+        }
+
+        Assert.Equal(1050, interpolator.DelayMs, 1);
+    }
+
+    [Fact]
+    public void TheDelayShrinksWhenAnOtherComesClose()
+    {
+        var interpolator = new Interpolator();
+        var shown = Walk(interpolator, at => at < 5000 ? 1000 : 100, 5000);
+        Assert.Equal(1050, interpolator.DelayMs, 1);
+        var more = Walk(interpolator, _ => 100, 6200, 5016);
+        Assert.Equal(150, interpolator.DelayMs, 1);
+        Assert.True(more[0] >= shown[^1]);
+    }
+
+    [Fact]
+    public void OneLostSampleDoesNotDoubleTheDelay()
+    {
+        var interpolator = new Interpolator();
         interpolator.Add(0, new State(0, 0, 0));
-        interpolator.Add(100, new State(100, 0, 0));
-        Assert.Equal(25, interpolator.Sample(25)!.Value.XCm);
+        interpolator.Add(1000, new State(1, 0, 0));
+        interpolator.Add(2000, new State(2, 0, 0));
+        interpolator.Add(4000, new State(3, 0, 0));
+        interpolator.Add(5000, new State(4, 0, 0));
+        Assert.Equal(1050, interpolator.TargetDelayMs, 3);
+    }
+
+    [Fact]
+    public void TargetDelayMsAllocatesNothing()
+    {
+        var interpolator = new Interpolator();
+        for (var t = 0; t <= 5000; t += 1000)
+        {
+            interpolator.Add(t, new State(t, 0, 0));
+        }
+
+        for (var k = 0; k < 100; k++)
+        {
+            interpolator.Sample(6000 + k);
+        }
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var k = 0; k < 1000; k++)
+        {
+            _ = interpolator.TargetDelayMs;
+        }
+
+        Assert.Equal(before, GC.GetAllocatedBytesForCurrentThread());
     }
 }

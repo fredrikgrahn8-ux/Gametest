@@ -84,6 +84,34 @@ public class PerceptionShownTests
     }
 
     [Fact]
+    public void AFarOtherSentOnceASecondAndKeptMeanwhileStaysSteadied()
+    {
+        var shown = new PerceptionShown();
+        ShownAfter(shown, 0, (7, Perception.Heard));
+        for (long atMs = 100; atMs < 1000; atMs += 100)
+        {
+            shown.Take(World((8, Perception.Seen)), atMs);
+            shown.Keep([7, 8], atMs);
+        }
+
+        shown.Take(World((8, Perception.Seen)), 1000);
+        Assert.Equal(Perception.Heard, shown.Of(7));
+
+        // A one-sample blip a second later is held back, as for an other sent every turn.
+        Assert.Equal(Perception.Heard, ShownAfter(shown, 1010, (7, Perception.NotNoticed)));
+    }
+
+    [Fact]
+    public void KeepIgnoresAnUnknownPlayer()
+    {
+        var shown = new PerceptionShown();
+        shown.Keep([9], 0);
+
+        Assert.Null(shown.Of(9));
+        Assert.Throws<ArgumentNullException>(() => shown.Keep(null!, 0));
+    }
+
+    [Fact]
     public void NullIsRefused() =>
         Assert.Throws<ArgumentNullException>(() => new PerceptionShown().Take(null!, 0));
 }

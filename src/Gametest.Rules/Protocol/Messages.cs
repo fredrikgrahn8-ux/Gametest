@@ -164,10 +164,14 @@ public sealed record Effect(
     [property: Key(2)] bool Marked,
     [property: Key(3)] byte WarnPercent) : IMessage;
 
-/// <summary>Server to client, reliable: an other is no longer sent to the receiver, but is still in the game.</summary>
+/// <summary>
+/// Server to client, reliable: an other is no longer sent to the receiver, but is still in the game. Sent after the
+/// cell server's <paramref name="Turn"/>, so a position of that turn or older that arrives later is stale.
+/// </summary>
 [MessagePackObject]
 public sealed record OutOfRange(
-    [property: Key(0)] int PlayerId) : IMessage;
+    [property: Key(0)] int PlayerId,
+    [property: Key(1)] uint Turn = 0) : IMessage;
 
 /// <summary>Server to client, reliable: a player is gone.</summary>
 [MessagePackObject]
