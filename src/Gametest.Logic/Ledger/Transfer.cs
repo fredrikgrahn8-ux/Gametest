@@ -1,12 +1,13 @@
 namespace Gametest.Logic.Ledger;
 
-/// <summary>A request to move cells from one account to another, once per key.</summary>
+/// <summary>A request to move cells, or one thing, from one account to another, once per key.</summary>
 /// <param name="Key">1 to 96 characters of a-z, 0-9, '-', ':' and '.'.</param>
 /// <param name="From">A holder or a source.</param>
 /// <param name="To">A holder or a sink.</param>
-/// <param name="Amount">1 to 1 000 000 whole cells.</param>
+/// <param name="Amount">1 to 1 000 000 whole cells; exactly 1 of a thing.</param>
 /// <param name="Reason">Up to 64 characters.</param>
-public sealed record Transfer(string Key, string From, string To, long Amount, string Reason)
+/// <param name="Asset">What moves: <see cref="LedgerAssets.Cells"/> or a thing; the ground takes and gives only things.</param>
+public sealed record Transfer(string Key, string From, string To, long Amount, string Reason, string Asset = LedgerAssets.Cells)
 {
     /// <summary>The longest key.</summary>
     public const int MaxKeyLength = 96;
@@ -23,8 +24,9 @@ public sealed record Transfer(string Key, string From, string To, long Amount, s
     public static BookOutcome Check(Transfer t)
     {
         ArgumentNullException.ThrowIfNull(t);
-        if (!ValidKey(t.Key) || t.Amount < 1 || t.Amount > MaxAmount
-            || t.Reason is null || t.Reason.Length > MaxReasonLength)
+        var thing = LedgerAssets.IsThing(t.Asset);
+        if (!ValidKey(t.Key) || t.Amount < 1 || t.Amount > (thing ? 1 : MaxAmount)
+            || t.Reason is null || t.Reason.Length > MaxReasonLength || !LedgerAssets.IsValid(t.Asset))
         {
             return BookOutcome.Invalid;
         }
@@ -35,7 +37,8 @@ public sealed record Transfer(string Key, string From, string To, long Amount, s
             return BookOutcome.UnknownAccount;
         }
 
-        if (from == to || from.Kind == AccountKind.Sink || to.Kind == AccountKind.Source)
+        if (from == to || from.Kind == AccountKind.Sink || to.Kind == AccountKind.Source
+            || (!thing && (from.Kind == AccountKind.Ground || to.Kind == AccountKind.Ground)))
         {
             return BookOutcome.Invalid;
         }

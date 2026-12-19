@@ -53,4 +53,38 @@ public class LedgerAccountTests
         Assert.False(LedgerNames.IsNamed(new LedgerAccount(AccountKind.Sink, "trial-grant")));
         Assert.False(LedgerNames.IsNamed(new LedgerAccount(AccountKind.Source, "trial-upkeep")));
     }
+
+    [Fact]
+    public void GroundParsesAsItsOwnKindWithNoName()
+    {
+        Assert.True(LedgerAccount.TryParse("ground", out var account));
+        Assert.Equal(AccountKind.Ground, account.Kind);
+        Assert.Equal(string.Empty, account.Name);
+        Assert.Equal("ground", account.ToString());
+        Assert.Equal("ground", LedgerAccount.Ground);
+    }
+
+    [Theory]
+    [InlineData("ground:")]
+    [InlineData("ground:1")]
+    [InlineData("Ground")]
+    [InlineData("grounds")]
+    public void OnlyTheExactWordIsGround(string text) => Assert.False(LedgerAccount.TryParse(text, out _));
+
+    [Fact]
+    public void PlayersAndTheGroundAreHoldersAndNothingElseIs()
+    {
+        Assert.True(new LedgerAccount(AccountKind.Holder, "1").IsHolder);
+        Assert.True(new LedgerAccount(AccountKind.Ground, string.Empty).IsHolder);
+        Assert.False(new LedgerAccount(AccountKind.Source, "trial-grant").IsHolder);
+        Assert.False(new LedgerAccount(AccountKind.Sink, "trial-upkeep").IsHolder);
+    }
+
+    [Fact]
+    public void TheGroundAndTheWorldPlacedSourceAreNamed()
+    {
+        Assert.True(LedgerNames.IsNamed(new LedgerAccount(AccountKind.Ground, string.Empty)));
+        Assert.True(LedgerNames.IsNamed(new LedgerAccount(AccountKind.Source, "world-placed")));
+        Assert.False(LedgerNames.IsNamed(new LedgerAccount(AccountKind.Sink, "world-placed")));
+    }
 }

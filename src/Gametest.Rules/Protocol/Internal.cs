@@ -256,17 +256,23 @@ public sealed record OwnedReply(
     public bool IsValid() => Enum.IsDefined(Verdict) && Map is not null && Map.IsValid();
 }
 
-/// <summary>Cell server to economy service, request: book this transfer once, whatever the key has seen before.</summary>
+/// <summary>
+/// Cell server to economy service, request: book this transfer once, whatever the key has seen before. The asset is
+/// cells unless a thing is named; a thing booked to the ground lies at XCm, ZCm.
+/// </summary>
 [MessagePackObject]
 public sealed record BookRequest(
     [property: Key(0)] string Key,
     [property: Key(1)] string From,
     [property: Key(2)] string To,
     [property: Key(3)] long Amount,
-    [property: Key(4)] string Reason) : IInternalMessage
+    [property: Key(4)] string Reason,
+    [property: Key(5)] string Asset = Gametest.Logic.Ledger.LedgerAssets.Cells,
+    [property: Key(6)] int XCm = 0,
+    [property: Key(7)] int ZCm = 0) : IInternalMessage
 {
-    // The ledger's own rules (key length, amount, names) answer Invalid; here only a request that cannot be read is refused.
-    public bool IsValid() => !string.IsNullOrEmpty(Key) && From is not null && To is not null && Reason is not null;
+    // The ledger's own rules (key length, amount, names, asset) answer Invalid; here only a request that cannot be read is refused.
+    public bool IsValid() => !string.IsNullOrEmpty(Key) && From is not null && To is not null && Reason is not null && Asset is not null;
 }
 
 /// <summary>Economy service to cell server: what came of the transfer with this key, a <see cref="Gametest.Logic.Ledger.BookOutcome"/> as a byte.</summary>
@@ -294,4 +300,26 @@ public sealed record LedgerSumReply(
     [property: Key(3)] long Transfers) : IInternalMessage
 {
     public bool IsValid() => Sourced >= 0 && Sunk >= 0 && Transfers >= 0;
+}
+
+/// <summary>Cell server or bot check to economy service, request: who holds each thing, and where those on the ground lie.</summary>
+[MessagePackObject]
+public sealed record ThingsRequest : IInternalMessage
+{
+    public bool IsValid() => true;
+}
+
+/// <summary>One thing and its holder: the ground (with its place) or a player (XCm and ZCm 0).</summary>
+[MessagePackObject]
+public sealed record ThingOwner(
+    [property: Key(0)] string Asset,
+    [property: Key(1)] string Owner,
+    [property: Key(2)] int XCm,
+    [property: Key(3)] int ZCm);
+
+/// <summary>Economy service to the asker: every thing a player or the ground holds now, in asset order.</summary>
+[MessagePackObject]
+public sealed record ThingsReply([property: Key(0)] ThingOwner[] Things) : IInternalMessage
+{
+    public bool IsValid() => Things is not null && Things.All(t => t is { Asset: not null, Owner: not null });
 }

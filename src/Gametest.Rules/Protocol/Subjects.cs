@@ -18,6 +18,9 @@ public static class Subjects
     /// <summary>The economy service answers the ledger's totals here.</summary>
     public const string EconomySum = "service.economy.sum";
 
+    /// <summary>The economy service answers who holds each thing here.</summary>
+    public const string EconomyThings = "service.economy.things";
+
     /// <summary>Outside <c>world.&gt;</c>, so the world module does not hear its own news.</summary>
     public const string PartitionChanged = "partition.changed";
 

@@ -153,4 +153,113 @@ public class LedgerCountsTests
         Assert.Equal(0, counts.Sum.Transfers);
         Assert.True(counts.Sum.Holds);
     }
+
+    private static (LedgerEntryRow[] Entries, LedgerTransferRow[] Transfers, LedgerBalanceRow[] Balances) WithThings()
+    {
+        var (entries, transfers, balances) = Fine();
+        return (
+            [
+                .. entries,
+                new("place-crate-1", "source:world-placed", -1, "crate-1"), new("place-crate-1", "ground", 1, "crate-1"),
+                new("pick-1-1-5", "ground", -1, "crate-1"), new("pick-1-1-5", "player:1", 1, "crate-1"),
+                new("place-crate-2", "source:world-placed", -1, "crate-2"), new("place-crate-2", "ground", 1, "crate-2"),
+            ],
+            [
+                .. transfers,
+                new("place-crate-1", "source:world-placed", "ground", 1, "crate-1"),
+                new("pick-1-1-5", "ground", "player:1", 1, "crate-1"),
+                new("place-crate-2", "source:world-placed", "ground", 1, "crate-2"),
+            ],
+            [
+                .. balances,
+                new("source:world-placed", -1, "crate-1"), new("ground", 0, "crate-1"), new("player:1", 1, "crate-1"),
+                new("source:world-placed", -1, "crate-2"), new("ground", 1, "crate-2"),
+            ]);
+    }
+
+    [Fact]
+    public void ThingsDoNotTripTheChecksOrChangeTheCellsSum()
+    {
+        var (entries, transfers, balances) = WithThings();
+        var (cellEntries, cellTransfers, cellBalances) = Fine();
+
+        var counts = LedgerCounts.Count(entries, transfers, balances, 1, 2);
+
+        Assert.Equal(LedgerCounts.Count(cellEntries, cellTransfers, cellBalances, 1, 2).Sum, counts.Sum);
+        Assert.Equal(0, counts.OneSided);
+        Assert.Equal(0, counts.BalancesDiffer);
+        Assert.Equal(0, counts.OutOfBounds);
+    }
+
+    [Fact]
+    public void EachThingCountsItsHolders()
+    {
+        var (entries, transfers, balances) = WithThings();
+
+        var counts = LedgerCounts.Count(entries, transfers, balances, 0, 0);
+
+        Assert.Equal(new Dictionary<string, int> { ["crate-1"] = 1, ["crate-2"] = 1 }, counts.ThingHolders);
+    }
+
+    [Fact]
+    public void AThingInTwoPlacesOrNoneShowsInItsHolderCount()
+    {
+        LedgerBalanceRow[] balances = [B("player:1", 1, "crate-1"), B("ground", 1, "crate-1"), B("player:2", 0, "crate-2"), B("source:world-placed", -1, "crate-2")];
+
+        var counts = LedgerCounts.Count([], [], balances, 0, 0);
+
+        Assert.Equal(new Dictionary<string, int> { ["crate-1"] = 2, ["crate-2"] = 0 }, counts.ThingHolders);
+    }
+
+    [Fact]
+    public void CellsHaveNoHolderCountAndAnEmptyLedgerHasNone()
+    {
+        var (entries, transfers, balances) = Fine();
+
+        Assert.Empty(LedgerCounts.Count(entries, transfers, balances, 0, 0).ThingHolders);
+        Assert.Empty(new LedgerCounts(new Gametest.Logic.Ledger.LedgerSum(0, 0, 0, 0), 0, 0, 0, 0, 0).ThingHolders);
+    }
+
+    [Fact]
+    public void AThingBalanceWrittenWrongIsReportedPerAsset()
+    {
+        var (entries, transfers, balances) = WithThings();
+        var wrong = balances.Select(b => b.Account == "player:1" && b.Asset == "crate-1" ? b with { Balance = 0 } : b).ToArray();
+
+        Assert.Equal(1, LedgerCounts.Count(entries, transfers, wrong, 0, 0).BalancesDiffer);
+    }
+
+    [Fact]
+    public void ACellsBalanceStoredUnderAThingIsReported()
+    {
+        var (entries, transfers, balances) = Fine();
+        var moved = balances.Select(b => b.Account == "player:2" ? b with { Asset = "crate-1" } : b).ToArray();
+
+        Assert.Equal(2, LedgerCounts.Count(entries, transfers, moved, 0, 0).BalancesDiffer);
+    }
+
+    [Fact]
+    public void AThingTransferWhoseEntriesAreOfAnotherAssetIsOneSided()
+    {
+        LedgerEntryRow[] entries = [new("p", "source:world-placed", -1, "crate-1"), new("p", "ground", 1, "crate-2")];
+        LedgerTransferRow[] transfers = [new("p", "source:world-placed", "ground", 1, "crate-1")];
+
+        Assert.Equal(1, LedgerCounts.Count(entries, transfers, [], 0, 0).OneSided);
+    }
+
+    [Fact]
+    public void AGroundBelowZeroIsOutOfBoundsAndThingsSourcedAndSunkAreNotCells()
+    {
+        LedgerEntryRow[] entries = [new("p", "source:world-placed", -1, "crate-1"), new("p", "sink:trial-upkeep", 1, "crate-1")];
+
+        var counts = LedgerCounts.Count(entries, [new("p", "source:world-placed", "sink:trial-upkeep", 1, "crate-1")], [B("ground", -1, "crate-1")], 0, 0);
+
+        Assert.Equal(1, counts.OutOfBounds);
+        Assert.Equal(0, counts.Sum.Sourced);
+        Assert.Equal(0, counts.Sum.Sunk);
+        Assert.Equal(0, counts.Sum.Exists);
+        Assert.Equal(0, counts.Sum.Transfers);
+    }
+
+    private static LedgerBalanceRow B(string account, long balance, string asset) => new(account, balance, asset);
 }

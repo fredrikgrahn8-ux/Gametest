@@ -54,6 +54,7 @@ internal static class ServiceEndpoints
                 {
                     await AddLedgerEndpointAsync(service, ledger, "book", Subjects.EconomyBook, cancellation).ConfigureAwait(false);
                     await AddLedgerEndpointAsync(service, ledger, "sum", Subjects.EconomySum, cancellation).ConfigureAwait(false);
+                    await AddLedgerEndpointAsync(service, ledger, "things", Subjects.EconomyThings, cancellation).ConfigureAwait(false);
                 }
             }
 

@@ -58,4 +58,69 @@ public class EconomyModuleTests
         Assert.Equal(19, outcomes.Count(o => o == BookOutcome.Duplicate));
         Assert.True((await store.SumAsync(CancellationToken.None)).Holds);
     }
+
+    private static BookRequest Thing(string key, string from, string to, int xCm = 0, int zCm = 0) => new(key, from, to, 1, "thing", "crate-1", xCm, zCm);
+
+    private static async Task<ThingsReply> ThingsAsync(EconomyModule module) =>
+        Codec.DecodeInternal<ThingsReply>((await module.AnswerLedgerAsync(Subjects.EconomyThings, Codec.EncodeInternal(new ThingsRequest()), CancellationToken.None))!);
+
+    [Fact]
+    public void TheThingsSubjectIsTheEconomys() => Assert.Equal("service.economy.things", Subjects.EconomyThings);
+
+    [Fact]
+    public async Task AThingsRequestAnswersWhoHoldsEachThingAndWhereItLies()
+    {
+        var module = new EconomyModule(new MemoryLedgerStore());
+        Assert.Empty((await ThingsAsync(module)).Things);
+
+        Assert.Equal(new BookReply("place-crate-1", (byte)BookOutcome.Booked), await BookAsync(module, Thing("place-crate-1", "source:world-placed", "ground", 250, -75)));
+        Assert.Equal(new BookReply("place-crate-2", (byte)BookOutcome.Booked), await BookAsync(module, Thing("place-crate-2", "source:world-placed", "ground", 9, 9) with { Asset = "crate-2" }));
+        Assert.Equal(new BookReply("pick-2-4-1", (byte)BookOutcome.Booked), await BookAsync(module, Thing("pick-2-4-1", "ground", "player:4") with { Asset = "crate-2" }));
+
+        Assert.Equal([new ThingOwner("crate-1", "ground", 250, -75), new ThingOwner("crate-2", "player:4", 0, 0)], (await ThingsAsync(module)).Things);
+    }
+
+    [Fact]
+    public async Task ASecondPlayerTakingTheSameCrateLacksAndTheFirstKeepsIt()
+    {
+        var module = new EconomyModule(new MemoryLedgerStore());
+        await BookAsync(module, Thing("place-crate-1", "source:world-placed", "ground", 1, 2));
+
+        Assert.Equal(new BookReply("pick-1-1-9", (byte)BookOutcome.Booked), await BookAsync(module, Thing("pick-1-1-9", "ground", "player:1")));
+        Assert.Equal(new BookReply("pick-1-2-9", (byte)BookOutcome.Lacking), await BookAsync(module, Thing("pick-1-2-9", "ground", "player:2")));
+
+        Assert.Equal([new ThingOwner("crate-1", "player:1", 0, 0)], (await ThingsAsync(module)).Things);
+    }
+
+    [Fact]
+    public async Task ThingsLeaveTheCellsSumAlone()
+    {
+        var module = new EconomyModule(new MemoryLedgerStore());
+        await BookAsync(module, Grant("a"));
+        await BookAsync(module, Thing("place-crate-1", "source:world-placed", "ground"));
+        await BookAsync(module, Thing("pick-1-1-9", "ground", "player:1"));
+
+        var reply = Codec.DecodeInternal<LedgerSumReply>((await module.AnswerLedgerAsync(Subjects.EconomySum, Codec.EncodeInternal(new LedgerSumRequest()), CancellationToken.None))!);
+
+        Assert.Equal(new LedgerSumReply(10, 10, 0, 1), reply);
+    }
+
+    [Fact]
+    public async Task AGarbageThingsRequestAnswersNothing() =>
+        Assert.Null(await new EconomyModule(new MemoryLedgerStore()).AnswerLedgerAsync(Subjects.EconomyThings, [1, 2, 3], CancellationToken.None));
+
+    [Fact]
+    public async Task TheMemoryStoreKeepsThePlaceAndTheSumPerAsset()
+    {
+        var store = new MemoryLedgerStore();
+
+        Assert.Equal(BookOutcome.Booked, await store.BookAsync(new Transfer("place-crate-1", "source:world-placed", "ground", 1, "", "crate-1"), 30, 40, CancellationToken.None));
+        Assert.Equal([new ThingHolding("crate-1", "ground", 30, 40)], await store.ThingsAsync(CancellationToken.None));
+        Assert.Equal(BookOutcome.Booked, await store.BookAsync(new Transfer("pick", "ground", "player:1", 1, "", "crate-1"), CancellationToken.None));
+        Assert.Equal(BookOutcome.Booked, await store.BookAsync(new Transfer("drop", "player:1", "ground", 1, "", "crate-1"), -5, 6, CancellationToken.None));
+
+        Assert.Equal([new ThingHolding("crate-1", "ground", -5, 6)], await store.ThingsAsync(CancellationToken.None));
+        Assert.Equal(new LedgerSum(1, 1, 0, 3), await store.SumAsync("crate-1", CancellationToken.None));
+        Assert.Equal(new LedgerSum(0, 0, 0, 0), await store.SumAsync(CancellationToken.None));
+    }
 }

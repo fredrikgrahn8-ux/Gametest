@@ -758,4 +758,42 @@ public class CodecTests
         Assert.False(new LedgerSumReply(0, -1, 0, 0).IsValid());
         Assert.Null(Codec.TryDecodeInternal<BookRequest>(Codec.EncodeInternal(new BookRequest("", "a", "b", 1, ""))));
     }
+
+    [Fact]
+    public void TheThingLedgerMessagesRoundTrip()
+    {
+        var book = new BookRequest("drop-1-3-40", "player:3", "ground", 1, "put down", "crate-1", -120, 4500);
+        Assert.Equal(book, Codec.DecodeInternal<BookRequest>(Codec.EncodeInternal(book)));
+        var ask = new ThingsRequest();
+        Assert.Equal(ask, Codec.DecodeInternal<ThingsRequest>(Codec.EncodeInternal(ask)));
+        var things = new ThingsReply([new ThingOwner("crate-1", "ground", -120, 4500), new ThingOwner("crate-2", "player:3", 0, 0)]);
+        var back = Codec.DecodeInternal<ThingsReply>(Codec.EncodeInternal(things));
+        Assert.Equal(things.Things, back.Things);
+    }
+
+    [Fact]
+    public void ABookRequestWithoutAnAssetIsCellsAtNoPlace()
+    {
+        var book = new BookRequest("k", "source:trial-grant", "player:3", 10, "grant");
+        Assert.Equal("cells", book.Asset);
+
+        var old = MessagePackSerializer.Serialize(new object[] { "k", "source:trial-grant", "player:3", 10L, "grant" });
+        var decoded = Codec.DecodeInternal<BookRequest>(old);
+
+        Assert.Equal(book, decoded);
+        Assert.Equal(("cells", 0, 0), (decoded.Asset, decoded.XCm, decoded.ZCm));
+    }
+
+    [Fact]
+    public void AThingsMessageWithNothingMissingIsValid()
+    {
+        Assert.False(new BookRequest("k", "player:1", "ground", 1, "", null!).IsValid());
+        Assert.True(new ThingsRequest().IsValid());
+        Assert.True(new ThingsReply([]).IsValid());
+        Assert.False(new ThingsReply(null!).IsValid());
+        Assert.False(new ThingsReply([null!]).IsValid());
+        Assert.False(new ThingsReply([new ThingOwner(null!, "ground", 0, 0)]).IsValid());
+        Assert.False(new ThingsReply([new ThingOwner("crate-1", null!, 0, 0)]).IsValid());
+        Assert.True(new ThingsReply([new ThingOwner("crate-1", "ground", 0, 0)]).IsValid());
+    }
 }

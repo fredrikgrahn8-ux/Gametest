@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace Gametest.Logic.Ledger;
 
-/// <summary>The three kinds of account.</summary>
+/// <summary>The kinds of account.</summary>
 public enum AccountKind
 {
     /// <summary>A player's holding: never below 0.</summary>
@@ -13,13 +13,19 @@ public enum AccountKind
 
     /// <summary>Where cells go: only receives.</summary>
     Sink,
+
+    /// <summary>The ground, where things lie: a holder like a player, never below 0, and it holds only things.</summary>
+    Ground,
 }
 
-/// <summary>An account, written as <c>player:&lt;id&gt;</c>, <c>source:&lt;name&gt;</c> or <c>sink:&lt;name&gt;</c>.</summary>
+/// <summary>An account, written as <c>player:&lt;id&gt;</c>, <c>source:&lt;name&gt;</c>, <c>sink:&lt;name&gt;</c> or <c>ground</c>.</summary>
 /// <param name="Kind">What kind of account it is.</param>
-/// <param name="Name">The player id in digits for a holder, the name for a source or a sink.</param>
+/// <param name="Name">The player id in digits for a holder, the name for a source or a sink, empty for the ground.</param>
 public readonly record struct LedgerAccount(AccountKind Kind, string Name)
 {
+    /// <summary>The text of the ground's account.</summary>
+    public const string Ground = "ground";
+
     private const string PlayerPrefix = "player:";
     private const string SourcePrefix = "source:";
     private const string SinkPrefix = "sink:";
@@ -28,6 +34,9 @@ public readonly record struct LedgerAccount(AccountKind Kind, string Name)
     /// <param name="id">The player id, 0 or more.</param>
     /// <returns>The account text.</returns>
     public static string Player(int id) => PlayerPrefix + id.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>Whether the account holds what it has: a player or the ground, neither ever below 0.</summary>
+    public bool IsHolder => Kind is AccountKind.Holder or AccountKind.Ground;
 
     /// <summary>Reads an account from its text form.</summary>
     /// <param name="text">The text.</param>
@@ -39,6 +48,12 @@ public readonly record struct LedgerAccount(AccountKind Kind, string Name)
         if (text is null)
         {
             return false;
+        }
+
+        if (text == Ground)
+        {
+            account = new LedgerAccount(AccountKind.Ground, string.Empty);
+            return true;
         }
 
         if (text.StartsWith(PlayerPrefix, StringComparison.Ordinal))
@@ -75,6 +90,7 @@ public readonly record struct LedgerAccount(AccountKind Kind, string Name)
     {
         AccountKind.Holder => PlayerPrefix + Name,
         AccountKind.Source => SourcePrefix + Name,
+        AccountKind.Ground => Ground,
         _ => SinkPrefix + Name,
     };
 
