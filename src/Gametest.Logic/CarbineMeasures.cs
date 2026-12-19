@@ -44,7 +44,8 @@ public sealed record CarbineMeasures(int OverallLengthMm, int WeightG, Point2 Bu
             Round(weight),
             new Point2(-r.StockMm, 0),
             new Point2(Round(0.25 * rec - 60 * Math.Sin(theta)), Round(-h / 2 - 60 * Math.Cos(theta))),
-            new Point2(Round(rec + 0.3 * b), Round(-d / 2 - 20)),
+            // DRILL 20: the support hand moved 1 mm down.
+            new Point2(Round(rec + 0.3 * b), Round(-d / 2 - 21)),
             new Point2(Round(0.5 * rec), Round(h / 2 + r.SightHeightMm)));
     }
 
