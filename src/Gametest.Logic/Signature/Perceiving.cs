@@ -28,9 +28,25 @@ public static class Perceiving
     /// <param name="distanceCm">The distance on the ground plane in centimetres, 0 or more.</param>
     /// <param name="clearLine">Whether the line to the other is clear.</param>
     /// <returns>The channels noticed; not <see cref="Channels.None"/> when perceived.</returns>
-    public static Channels Perceives(ChannelStrengths other, int distanceCm, bool clearLine)
+    public static Channels Perceives(ChannelStrengths other, int distanceCm, bool clearLine) =>
+        Perceives(other, distanceCm, clearLine, ChannelPercents.Neutral);
+
+    /// <summary>
+    /// The channels by which a person perceives another under the night and the weather. Within
+    /// <see cref="NearCm"/> the other is perceived whatever the conditions; beyond it each reach is scaled by its
+    /// channel's percent.
+    /// </summary>
+    /// <param name="other">The other's strengths.</param>
+    /// <param name="distanceCm">The distance on the ground plane in centimetres, 0 or more.</param>
+    /// <param name="clearLine">Whether the line to the other is clear.</param>
+    /// <param name="conditions">The percents of the night and the weather.</param>
+    /// <returns>The channels noticed; not <see cref="Channels.None"/> when perceived.</returns>
+    public static Channels Perceives(
+        ChannelStrengths other, int distanceCm, bool clearLine, ChannelPercents conditions)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(distanceCm);
-        return distanceCm <= NearCm ? Channels.Heat : Sensing.Notices(Person, other, distanceCm, clearLine);
+        return distanceCm <= NearCm
+            ? Channels.Heat
+            : Sensing.Notices(Person, other, distanceCm, clearLine, conditions);
     }
 }
