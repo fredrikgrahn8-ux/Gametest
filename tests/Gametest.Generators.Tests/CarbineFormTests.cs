@@ -148,14 +148,13 @@ public class CarbineFormTests
 
         Assert.Equal(m.Butt.X, ShapeChecks.ExtentX(parts["stock"]).Min * 1000f, mm);
 
-        // The grip's axis runs through the centres of its top and bottom edges.
-        var top = 0.25f * r.ReceiverMm;
-        var lean = 100 * MathF.Sin(r.GripAngleTenthDeg / 10f * MathF.PI / 180f);
-        var drop = 100 * MathF.Cos(r.GripAngleTenthDeg / 10f * MathF.PI / 180f);
-        var (ax, ay) = (top, -r.ReceiverHeightMm / 2f);
-        var (bx, by) = (ax - lean, ay - drop);
+        // The grip's axis runs through the centres of its top and bottom edges, read from the grip's own mesh.
+        var (ax, ay) = EdgeCentreMm(parts["grip"], top: true);
+        var (bx, by) = EdgeCentreMm(parts["grip"], top: false);
         var cross = (bx - ax) * (m.GripHand.Y - ay) - (by - ay) * (m.GripHand.X - ax);
-        Assert.True(Math.Abs(cross) / MathF.Sqrt(lean * lean + drop * drop) <= mm, "the grip's axis misses GripHand");
+        var length = MathF.Sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay));
+        Assert.True(length > 50f, "the grip has no length");
+        Assert.True(Math.Abs(cross) / length <= mm, "the grip's axis misses GripHand");
 
         var sight = parts["sight"];
         var maxY = Enumerable.Range(0, sight.Positions.Length / 3).Max(v => sight.Positions[v * 3 + 1]);
@@ -194,6 +193,21 @@ public class CarbineFormTests
     {
         Assert.Throws<ArgumentNullException>(() => CarbineForm.Build(null!));
         Assert.Throws<ArgumentNullException>(() => CarbineForm.Combined(null!));
+    }
+
+    /// <summary>
+    /// The centre, in millimetres, of a mesh's top (greatest y) or bottom (least y) edge: the middle of the x extent
+    /// of the vertices at that y.
+    /// </summary>
+    private static (float X, float Y) EdgeCentreMm(Mesh mesh, bool top)
+    {
+        var ys = Enumerable.Range(0, mesh.Positions.Length / 3).Select(v => mesh.Positions[v * 3 + 1]).ToArray();
+        var y = top ? ys.Max() : ys.Min();
+        var xs = Enumerable.Range(0, ys.Length)
+            .Where(v => Math.Abs(ys[v] - y) < 1e-6f)
+            .Select(v => mesh.Positions[v * 3])
+            .ToArray();
+        return ((xs.Min() + xs.Max()) / 2f * 1000f, y * 1000f);
     }
 
     private static bool Same(Mesh a, Mesh b) =>

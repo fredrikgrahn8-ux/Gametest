@@ -62,6 +62,12 @@ public partial class StartMenu : Control
         manual.Visible = false;
         mismatch.Visible = false;
 
+        if (SheetDrawer.Asked(OS.GetCmdlineUserArgs()) && refusal is null)
+        {
+            Swap(this, GD.Load<PackedScene>("res://SheetDrawer.tscn").Instantiate());
+            return;
+        }
+
         var options = ClientOptions.Parse(OS.GetCmdlineUserArgs());
         if (options.MeasureRenderer && refusal is null)
         {
