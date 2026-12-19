@@ -6,4 +6,8 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\ThirdParty.FastNoiseLite\ThirdParty.FastNoiseLite.csproj" />
+  </ItemGroup>
+
 </Project>

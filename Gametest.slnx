@@ -17,6 +17,7 @@
     <Project Path="src/Gametest.Services.Shuttles/Gametest.Services.Shuttles.csproj" />
     <Project Path="src/Gametest.Logic/Gametest.Logic.csproj" />
     <Project Path="src/Gametest.Generators/Gametest.Generators.csproj" />
+    <Project Path="src/ThirdParty.FastNoiseLite/ThirdParty.FastNoiseLite.csproj" />
   </Folder>
   <Folder Name="/client/">
     <Project Path="client/Gametest.Client.csproj" />
