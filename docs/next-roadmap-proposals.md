@@ -1,0 +1,55 @@
+# Proposals for the next roadmap
+
+This file collects what should go into the **next** roadmap, so that nothing the owner has said yes to is lost in a
+morning report or a commit message. Nothing in it is built, and nothing in it is approved until the owner approves
+the roadmap it ends up in.
+
+## Three levels, kept apart
+
+| Level | What it is | Where it is |
+|---|---|---|
+| **The running chain** | What is built now: batches 7 to 20 of the approved roadmap #55, as pull requests #56 to #79, plus the follow-ups #80 and later | `docs/superpowers/specs/2026-12-19-batches-7-20-roadmap.md` (branch `batch/7-roadmap`, pull request #55), and each pull request |
+| **The current order of steps** | The whole game concept broken into steps, stage 0 to Q | `docs/steps.md` |
+| **Proposals for the next roadmap** | What the owner has said should come, but which is not in the running chain | this file, `docs/next-roadmap-proposals.md` |
+
+A proposal moves out of this file when a roadmap that holds it is approved. Its line here then names that roadmap.
+
+## Proposals the owner has said yes to
+
+### 1. The fencing number refuses a stale cell server
+
+- **Where it comes from:** batch 19, question 1, in the morning report of 19 December 2026. The owner answered
+  "Alternativ A", yes, as a later step, the same day.
+- **The concept:** `docs/game-concept.md`, section 16.10, "The fencing number protects against double owners": a
+  cell server gets a fencing number when it starts and a new one each time its cells change. Everything it saves or
+  books carries the number. The saving, the ledger and the gateway refuse an old one, and a cell server that has hung,
+  been replaced and woken up again is rejected and shuts itself down.
+- **In the current order:** step **C8** of `docs/steps.md`, "A hand-over with things carried, and the fencing number
+  refusing a stale server" (16.3, 16.10; measurements 4 and 5).
+- **What exists after the running chain:** the ledger (batch 19, #75 and #76) takes the fencing number only as part
+  of a booking's key, so a replaced server's keys never collide with its successor's. It does **not** refuse a
+  booking from an old number. A frozen cell server that wakes up can still book something new until it stops.
+- **The proposal:**
+  - the ledger keeps the newest fencing number of each cell server, and refuses a booking with an older one;
+  - the cell server that is refused stops itself;
+  - the bot check freezes cell server 1, lets it wake up after it has been replaced, and is red if anything it sends
+    is booked.
+- **A draft of the sentence the owner reads:** "I read in the bot check that a cell server woken up after it was
+  replaced books nothing, and stops."
+
+## Found while building, not yet put to the owner
+
+These came up in the running chain and are written in the pull requests named. They are listed here so they are
+not lost. Each is a question for the owner when the next roadmap is drafted, not a decision.
+
+| What | Where it was found |
+|---|---|
+| A player outside the world's edge makes their cell server throw | #71 (batch 15) |
+| Fog should break a lock, and the helmet's "notices you" line ignores night and weather | #72 (batch 16) |
+| Traces live per cell server, so a border or a failover breaks a trail | #73 (batch 17) |
+| If the economy service restarts, its tables are made again and the crates are not placed again | #78, #79 (batch 20) |
+| The crate label shows through the ground within 30 m | #77 (batch 20) |
+| Closing the game window hangs about one time in three | #58 (batch 8) |
+
+The question of the coarse marker in #74 (quiet within 1 km before the box is in sight) waits for the owner's play
+of #74 and is not listed here.
