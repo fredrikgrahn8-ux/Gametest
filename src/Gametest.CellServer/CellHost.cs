@@ -959,7 +959,9 @@ public sealed class CellHost
             }
         }
 
-        foreach (var (playerId, owner) in cell.Leavers(partition, server, turn))
+        var leavers = cell.Leavers(partition, server, turn);
+        cell.KeepWaitsOf(leavers.Select(l => l.PlayerId));
+        foreach (var (playerId, owner) in leavers)
         {
             // A booking of its things on its way: it waits, so the hand-over carries what the ledger booked.
             if (cell.WaitsForThings(playerId, turn))

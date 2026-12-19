@@ -168,6 +168,13 @@ public sealed class Cell
     // The things whose booking is on its way to the ledger, by thing: no new action is taken on them until it is answered.
     private readonly Dictionary<int, PendingThing> pending = [];
 
+    // Whether this cell's ground changed since the crates were last sent: they go to every member on the next turn.
+    private bool groundChanged;
+
+    // Whether a things answer has been taken: with crates, nothing is sent before it, so a fresh or replacing cell
+    // shows no crate from the preset that the ledger has moved meanwhile.
+    private bool thingsTaken;
+
     // The members kept from leaving for a pending booking, with the first turn each was kept.
     private readonly Dictionary<int, uint> waitingForThings = [];
 
@@ -412,6 +419,7 @@ public sealed class Cell
             ground.Add((thing, move.XCm, move.ZCm, recipe));
         }
 
+        groundChanged |= ground.Count != groundThings.Count || move.Move == ThingMove.PutDown;
         groundThings = ground;
         foreach (var playerId in new[] { move.Actor, move.Receiver }.Distinct())
         {
@@ -448,7 +456,10 @@ public sealed class Cell
 
         var ground = groundThings.Where(t => !ledger.ContainsKey(t.Id)).ToList();
         ground.AddRange(ledger.Where(l => l.Value.Owner == LedgerAccount.Ground).Select(l => (l.Key, l.Value.XCm, l.Value.ZCm, recipes[l.Key])));
-        groundThings = [.. ground.OrderBy(t => t.Id)];
+        IReadOnlyList<(int Id, int XCm, int ZCm, CrateRecipe Recipe)> taken = [.. ground.OrderBy(t => t.Id)];
+        groundChanged |= !thingsTaken || !taken.SequenceEqual(groundThings);
+        thingsTaken = true;
+        groundThings = taken;
 
         List<(int PlayerId, BackpackNow Message)> sent = [];
         foreach (var (playerId, member) in members)
@@ -503,15 +514,22 @@ public sealed class Cell
 
     /// <summary>
     /// The crates to send after <see cref="Tick"/> of <paramref name="turn"/>: on every <see cref="ThingsEveryTurns"/>th
-    /// turn each member is sent the crates within <see cref="Sending.Outbox.RangeCm"/> of it, the nearest
-    /// <see cref="MaxThingsSent"/>, also when there are none, so the client clears what is gone. Other turns send nothing.
+    /// turn, and on the first turn after this cell's ground changed, each member is sent the crates within
+    /// <see cref="Sending.Outbox.RangeCm"/> of it, the nearest <see cref="MaxThingsSent"/>, also when there are none, so
+    /// the client clears what is gone. Other turns send nothing. A cell that knows of crates sends nothing until it has
+    /// taken its first things answer (<see cref="TakeThings"/>); a cell without crates sends as it always did.
     /// </summary>
     /// <param name="turn">The turn just ticked.</param>
     /// <returns>Each member's message.</returns>
-    public IReadOnlyList<(int PlayerId, ThingsNear Message)> ThingsToSend(uint turn) =>
-        turn % ThingsEveryTurns != 0
-            ? []
-            : [.. members.Select(m => (m.Key, new ThingsNear(
+    public IReadOnlyList<(int PlayerId, ThingsNear Message)> ThingsToSend(uint turn)
+    {
+        if ((recipes.Count > 0 && !thingsTaken) || (turn % ThingsEveryTurns != 0 && !groundChanged))
+        {
+            return [];
+        }
+
+        groundChanged = false;
+        return [.. members.Select(m => (m.Key, new ThingsNear(
                 turn,
                 [.. GroundThings
                     .Select(t => (Thing: t, Distance: DistanceCm(m.Value.State, t.XCm, t.ZCm)))
@@ -519,6 +537,21 @@ public sealed class Cell
                     .OrderBy(t => t.Distance).ThenBy(t => t.Thing.Id)
                     .Take(MaxThingsSent)
                     .Select(t => new ThingSeen(t.Thing.Id, t.Thing.XCm, t.Thing.ZCm, CrateRecipeWire.Of(t.Thing.Recipe)))])))];
+    }
+
+    /// <summary>
+    /// Forgets the waits (<see cref="WaitsForThings"/>) of every member that is not among <paramref name="leavers"/> this
+    /// turn, so a member that turned back and leaves again later starts a fresh wait.
+    /// </summary>
+    public void KeepWaitsOf(IEnumerable<int> leavers)
+    {
+        ArgumentNullException.ThrowIfNull(leavers);
+        var leaving = leavers.ToHashSet();
+        foreach (var playerId in waitingForThings.Keys.Where(id => !leaving.Contains(id)).ToList())
+        {
+            waitingForThings.Remove(playerId);
+        }
+    }
 
     /// <summary>Gets the footsteps this cell's members have laid; they live in this server's memory only.</summary>
     public TraceField Traces { get; } = new();
@@ -946,7 +979,9 @@ public sealed class Cell
 
         // The crates it carries are its own here at once, and off this ground: an older things answer does not undo it.
         member.Carried.AddRange(handOver.Carried.Distinct());
+        var before = groundThings.Count;
         groundThings = [.. groundThings.Where(t => !member.Carried.Contains(t.Id))];
+        groundChanged |= groundThings.Count != before;
         foreach (var id in member.Carried)
         {
             changedAt[id] = Turn;

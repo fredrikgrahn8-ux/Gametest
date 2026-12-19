@@ -1478,7 +1478,7 @@ public partial class Match : Node3D
         var pickUpDown = Input.IsActionPressed("pick_up");
         if (pickUpDown && !pickUpWasDown)
         {
-            connection?.SendReliable(new PickUp(ThingPick.NearestCrate(crates.Seen, (int)Math.Round(x * 100f), (int)Math.Round(z * 100f), PickUpReachCm)));
+            connection?.SendReliable(new PickUp(ThingPick.NearestCrate(crates.Seen, (int)Math.Round(x * 100f), (int)Math.Round(z * 100f), PickUpReachCm, [.. carried.Select(c => c.Id)])));
             GD.Print("match: pick up");
         }
 

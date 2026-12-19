@@ -48,7 +48,7 @@ internal static class LedgerReader
         long duplicates;
         long refused;
         await using (var command = new NpgsqlCommand(
-            "SELECT count(*) FILTER (WHERE outcome = @duplicate), count(*) FILTER (WHERE outcome <> @duplicate) FROM ledger_rejected", connection, transaction))
+            "SELECT count(*) FILTER (WHERE outcome = @duplicate), count(*) FILTER (WHERE outcome <> @duplicate) FROM ledger_rejected WHERE asset = 'cells'", connection, transaction))
         {
             command.Parameters.AddWithValue("duplicate", DuplicateOutcome);
             await using var reader = await command.ExecuteReaderAsync(cancellationToken);

@@ -7,15 +7,21 @@ public static class ThingPick
 {
     /// <summary>
     /// The id of the nearest crate whose centre is within <paramref name="reachCm"/> of the feet (ground plane), the
-    /// lowest id among equals; 0 when the client sees none, so the server may choose.
+    /// lowest id among equals; 0 when the client sees none, so the server may choose. A crate the player already carries
+    /// (<paramref name="carried"/>), still shown on the ground until the next picture comes, is left out.
     /// </summary>
-    public static int NearestCrate(IReadOnlyList<ThingSeen> seen, int xCm, int zCm, int reachCm)
+    public static int NearestCrate(IReadOnlyList<ThingSeen> seen, int xCm, int zCm, int reachCm, IReadOnlyCollection<int>? carried = null)
     {
         ArgumentNullException.ThrowIfNull(seen);
         var best = 0;
         var bestSquared = long.MaxValue;
         foreach (var thing in seen)
         {
+            if (carried is not null && carried.Contains(thing.Id))
+            {
+                continue;
+            }
+
             var squared = Squared(thing.XCm - xCm, thing.ZCm - zCm);
             if (squared <= (long)reachCm * reachCm && (squared < bestSquared || (squared == bestSquared && thing.Id < best)))
             {

@@ -17,6 +17,10 @@ public class CellThingsTests
         };
         cell.Join(1, new State(0, 0, 0), "abc");
         cell.Join(2, new State(50_000, 0, 0), "abc");
+
+        // The first things answer, which lists none yet, so the preset's crates stay; its own send is taken here.
+        cell.TakeThings(new ThingsReply([]), 0);
+        cell.ThingsToSend(0);
         return cell;
     }
 
@@ -598,5 +602,129 @@ public class CellThingsTests
         Assert.Equal([1], to.CarriedBy(1));
         Assert.Empty(to.GroundThings);
         Assert.Empty(sent);
+    }
+
+    private static Cell Answered(params (int Id, int XCm, int ZCm)[] crates)
+    {
+        var cell = Near(crates);
+        cell.TakeThings(new ThingsReply([]), 0);
+        cell.ThingsToSend(0);
+        return cell;
+    }
+
+    [Fact]
+    public void AfterABookedPickUpTheNextTurnSendsTheGroundWithoutTheCrate()
+    {
+        var cell = Answered((1, 100, 0));
+        Assert.Empty(cell.ThingsToSend(1));
+        cell.Settle(cell.TryPickUp(1, 1, 2).Booking!.Key, BookOutcome.Booked, 3);
+
+        var sent = cell.ThingsToSend(3);
+
+        Assert.Equal([1, 2], sent.Select(s => s.PlayerId));
+        Assert.All(sent, s => Assert.Empty(s.Message.Things));
+        Assert.Empty(cell.ThingsToSend(4));
+    }
+
+    [Fact]
+    public void AfterABookedPutDownTheNextTurnSendsTheCrate()
+    {
+        var cell = Answered((1, 100, 0));
+        cell.Settle(cell.TryPickUp(1, 1, 2).Booking!.Key, BookOutcome.Booked, 3);
+        cell.ThingsToSend(3);
+
+        cell.Settle(cell.TryPutDown(1, 1, 4).Booking!.Key, BookOutcome.Booked, 5);
+        var one = cell.ThingsToSend(5).Single(s => s.PlayerId == 1).Message;
+
+        Assert.Equal([new ThingSeen(1, 0, 0, CrateRecipeWire.Of(CrateRecipe.First))], one.Things);
+    }
+
+    [Fact]
+    public void ARefusedOrMovedBetweenBackpacksBookingSendsNothingOffTheBeat()
+    {
+        var cell = Answered((1, 100, 0));
+        cell.Settle(cell.TryPickUp(1, 1, 2).Booking!.Key, BookOutcome.Lacking, 3);
+        Assert.Empty(cell.ThingsToSend(3));
+
+        cell.Settle(cell.TryPickUp(1, 1, 4).Booking!.Key, BookOutcome.Booked, 5);
+        cell.ThingsToSend(5);
+        cell.Settle(cell.TryGive(1, 1, 2, 6).Booking!.Key, BookOutcome.Booked, 7);
+        Assert.Empty(cell.ThingsToSend(7));
+    }
+
+    [Fact]
+    public void AnAdoptThatTakesACrateOffTheGroundSendsOnTheNextTurn()
+    {
+        var cell = Answered((1, 100, 0));
+
+        cell.Adopt(new HandOver(3, new State(0, 0, 0), null, Carried: [1]));
+
+        var sent = cell.ThingsToSend(1);
+
+        Assert.Equal([1, 2, 3], sent.Select(s => s.PlayerId));
+        Assert.All(sent, s => Assert.Empty(s.Message.Things));
+    }
+
+    [Fact]
+    public void AThingsAnswerThatChangesTheGroundSendsOnTheNextTurnAndOneThatDoesNotWaitsForTheBeat()
+    {
+        var cell = Answered((1, 100, 0));
+
+        cell.TakeThings(Ledger((1, "ground", 100, 0)), 20);
+        Assert.Empty(cell.ThingsToSend(21));
+
+        cell.TakeThings(Ledger((1, "ground", 300, 0)), 40);
+        Assert.Equal(300, cell.ThingsToSend(41).Single(s => s.PlayerId == 1).Message.Things.Single().XCm);
+    }
+
+    [Fact]
+    public void ACellWithCratesSendsNoneBeforeItsFirstThingsAnswer()
+    {
+        var cell = Near((1, 100, 0));
+
+        Assert.Empty(cell.ThingsToSend(10));
+        Assert.Empty(cell.ThingsToSend(20));
+
+        cell.TakeThings(Ledger((1, "ground", 100, 0)), 20);
+
+        Assert.Equal([1], cell.ThingsToSend(21).Single(s => s.PlayerId == 1).Message.Things.Select(t => t.Id));
+    }
+
+    [Fact]
+    public void ACellWithoutCratesSendsOnTheBeatOnlyAsBefore()
+    {
+        var cell = new Cell();
+        cell.Join(1, new State(0, 0, 0), "abc");
+        cell.Adopt(new HandOver(2, new State(0, 0, 0), null));
+
+        Assert.Empty(cell.ThingsToSend(1));
+        Assert.Equal(2, cell.ThingsToSend(10).Count);
+    }
+
+    [Fact]
+    public void AWaitOfAMemberThatIsNoLongerLeavingIsForgotten()
+    {
+        var cell = Near((1, 100, 0));
+        cell.TryPickUp(1, 1, 9);
+        Assert.True(cell.WaitsForThings(1, 100));
+
+        // Turned back: not a leaver at turn 110, then leaves again at 200 with the booking still on its way.
+        cell.KeepWaitsOf([]);
+
+        Assert.True(cell.WaitsForThings(1, 200));
+        Assert.True(cell.WaitsForThings(1, 239));
+        Assert.False(cell.WaitsForThings(1, 240));
+    }
+
+    [Fact]
+    public void AWaitOfAMemberStillLeavingIsKept()
+    {
+        var cell = Near((1, 100, 0));
+        cell.TryPickUp(1, 1, 9);
+        Assert.True(cell.WaitsForThings(1, 100));
+
+        cell.KeepWaitsOf([1]);
+
+        Assert.False(cell.WaitsForThings(1, 140));
     }
 }
