@@ -1,4 +1,5 @@
 using Gametest.Logic;
+using Gametest.Rules;
 using Gametest.Rules.Protocol;
 using Godot;
 
@@ -12,7 +13,7 @@ namespace Gametest.Client;
 public partial class BuoyView : Node3D
 {
     /// <summary>Posts farther than this from the camera are not drawn, in metres.</summary>
-    public const float DrawRangeMetres = 1000f;
+    public const float DrawRangeMetres = SensorText.ShownWithinCm / 100f;
 
     private const float PostHeightMetres = 2f;
     private const float PostWidthMetres = 0.2f;
