@@ -126,7 +126,9 @@ public class TimelineTests
     public void TheClientInputMapHasTheGameActions()
     {
         var actions = ClientInputActions();
-        Assert.Equal(["fire", "hand_over", "mark", "move_back", "move_forward", "move_left", "move_right", "run"], actions.Order(StringComparer.Ordinal));
+        Assert.Equal(
+            ["fire", "free_look", "hand_over", "mark", "move_back", "move_forward", "move_left", "move_right", "release_mouse", "run", "zoom_in", "zoom_out"],
+            actions.Order(StringComparer.Ordinal));
     }
 
     [Fact]
