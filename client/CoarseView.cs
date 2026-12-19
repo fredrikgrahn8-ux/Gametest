@@ -27,7 +27,8 @@ public partial class CoarseView : Node3D
                 Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
                 FixedSize = true,
                 NoDepthTest = true,
-                PixelSize = 0.0007f,
+                PixelSize = 0.002f,
+                OutlineSize = 8,
                 Modulate = Colors.Orange,
                 Visible = false,
             };
@@ -37,7 +38,7 @@ public partial class CoarseView : Node3D
 
         for (var i = 0; i < pool.Count; i++)
         {
-            pool[i].Visible = false;
+            pool[i].Visible = i < marks.Length;
             if (i < marks.Length)
             {
                 pool[i].Text = $"something working, about {marks[i].DistanceMetres} m";
