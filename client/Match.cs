@@ -131,6 +131,9 @@ public partial class Match : Node3D
 
     /// <summary>The scene's own Sun basis; the day's light turns it, so at T0 it stays exactly as the scene has it.</summary>
     private Basis sceneSun;
+
+    /// <summary>The scene Sun's own <c>shadow_enabled</c>, kept while the sun gives light.</summary>
+    private bool sceneSunShadow;
     private Godot.Environment sky = null!;
 
     /// <summary>The own body's shown speed in metres per second, not smoothed (<see cref="Gait.OwnShownSpeed"/>).</summary>
@@ -193,6 +196,7 @@ public partial class Match : Node3D
         body = GetNode<CharacterBody3D>("Body");
         sun = GetNode<DirectionalLight3D>("Sun");
         sceneSun = sun.Basis;
+        sceneSunShadow = sun.ShadowEnabled;
         sky = GetNode<WorldEnvironment>("Environment").Environment;
         capsuleHalf = ((CapsuleShape3D)GetNode<CollisionShape3D>("Body/Shape").Shape).Height / 2;
         border = new BorderView { Name = "Border" };
@@ -1347,7 +1351,7 @@ public partial class Match : Node3D
     }
 
     /// <summary>
-    /// Sets the Sun's angle, colour and energy and the Environment's sky energy and ambient light from the world's
+    /// Sets the Sun's angle, colour, energy and shadow and the Environment's sky energy, ambient light and fog from the world's
     /// time of day. Before the first Welcome nothing is set, so the scene's own light shows. At <see cref="DayLight.T0Ms"/> the
     /// numbers are exactly the scene's, so a preset pinned there draws as before.
     /// </summary>
@@ -1371,6 +1375,10 @@ public partial class Match : Node3D
         sky.BackgroundEnergyMultiplier = light.BackgroundEnergy;
         sky.AmbientLightSkyContribution = light.SkyShare;
         sky.AmbientLightColor = new Color(DayLight.AmbientColour.Red, DayLight.AmbientColour.Green, DayLight.AmbientColour.Blue);
+        sky.FogLightEnergy = light.FogEnergy;
+
+        // A sun under the horizon with no light casts no shadow; otherwise the scene's own setting.
+        sun.ShadowEnabled = light.SunShines && sceneSunShadow;
     }
 
     private void SmokeClock(ulong now)

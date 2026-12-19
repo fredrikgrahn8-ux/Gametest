@@ -24,7 +24,20 @@ public readonly record struct SkyLight(
     float SunEnergy,
     float AmbientEnergy,
     float BackgroundEnergy,
-    float SkyShare);
+    float SkyShare)
+{
+    /// <summary>
+    /// The Environment's <c>fog_light_energy</c>: the fog dims with the sky, so the far ground fades into a dark
+    /// distance at night instead of a day-bright band at the horizon. By day and at T0 it is exactly the scene's 1.
+    /// </summary>
+    public float FogEnergy => BackgroundEnergy;
+
+    /// <summary>
+    /// Whether the sun gives any light. A sun with none, under the horizon at night, casts no shadow; while it shines,
+    /// the Sun keeps the scene's own shadow setting.
+    /// </summary>
+    public bool SunShines => SunEnergy > 0f;
+}
 
 /// <summary>
 /// The light of the four-hour day, from smooth keyframes for night, dawn, day and dusk. One point of the curve,
@@ -57,6 +70,9 @@ public static class DayLight
 
     /// <summary>The scene Environment's <c>ambient_light_sky_contribution</c>: not set, so Godot's default.</summary>
     public const float SceneSkyShare = 1f;
+
+    /// <summary>The scene Environment's <c>fog_light_energy</c>: not set, so Godot's default.</summary>
+    public const float SceneFogEnergy = 1f;
 
     /// <summary>
     /// The time of day whose light is exactly the scene's: 08:00 on the 24-hour face, a morning sun low in the east.

@@ -55,6 +55,8 @@ public class DayLightTests
         Assert.Equal(1f, light.AmbientEnergy);
         Assert.Equal(1f, light.BackgroundEnergy);
         Assert.Equal(1f, light.SkyShare);
+        Assert.Equal(1f, light.FogEnergy);
+        Assert.True(light.SunShines, "the sun at T0 does not keep the scene's shadow");
 
         // And the turn the client puts on the scene's Sun is exactly none, so its basis stays the scene's.
         Assert.Equal([1, 0, 0, 0, 1, 0, 0, 0, 1], DayLight.SunTurn(light.ElevationDegrees, light.AzimuthDegrees));
@@ -87,6 +89,12 @@ public class DayLightTests
         Assert.DoesNotContain("light_color", sun, StringComparison.Ordinal);
         Assert.DoesNotContain("ambient_light_energy", scene, StringComparison.Ordinal);
         Assert.Contains("ambient_light_source = 3\n", scene, StringComparison.Ordinal);
+        Assert.Contains("shadow_enabled = true\n", sun, StringComparison.Ordinal);
+        Assert.Contains("fog_enabled = true\n", scene, StringComparison.Ordinal);
+        Assert.DoesNotContain("fog_light_energy", scene, StringComparison.Ordinal);
+        Assert.DoesNotContain("fog_light_color", scene, StringComparison.Ordinal);
+        Assert.Equal(1f, DayLight.SceneFogEnergy);
+        Assert.Equal(DayLight.SceneFogEnergy, DayLight.At(DayLight.T0Ms).FogEnergy);
 
         var (elevation, azimuth) = Facing(SceneSunRows());
         Assert.Equal(DayLight.SceneElevationDegrees, elevation, 1e-4);
@@ -143,10 +151,25 @@ public class DayLightTests
     }
 
     [Fact]
+    public void TheNightPresetStartsBeforeMidnightAndRuns()
+    {
+        var preset = Preset.Parse(ClientProject.RepoFile("cluster", "presets", "night.json"));
+        Assert.Equal(new PresetClock(DayClock.Parse("23:40"), false), preset.Clock);
+        Assert.Equal(Preset.Parse(ClientProject.RepoFile("cluster", "presets", "dusk.json")).Places, preset.Places);
+    }
+
+    [Fact]
     public void NightIsDarkButPlayable()
     {
         var midnight = DayLight.At(0);
         Assert.Equal(0f, midnight.SunEnergy);
+        Assert.False(midnight.SunShines, "the sun under the horizon at midnight still casts a shadow");
+
+        // The fog dims with the sky, so the far ground is no day-bright band at night; by day it is the scene's 1.
+        Assert.InRange(midnight.FogEnergy, 0.05f, 0.15f);
+        Assert.Equal(1f, DayLight.At(DayClock.NoonMs).FogEnergy);
+        Assert.Equal(1f, DayLight.At(DayClock.Parse("14:00")).FogEnergy);
+        Assert.True(DayLight.At(DayClock.Parse("18:10")).SunShines, "the low glow after sunset gives no light");
 
         // The sky is dark at night, and full by day: exactly 1 (the Environment's default) at T0, at noon and between.
         Assert.InRange(midnight.BackgroundEnergy, 0.05f, 0.15f);
@@ -166,6 +189,8 @@ public class DayLightTests
             {
                 Assert.True(light.BackgroundEnergy <= 0.3f, $"the sky at {t} ms is not dark");
                 Assert.True(light.SkyShare <= 0.5f, $"the dark sky at {t} ms is still most of the ambient light");
+                Assert.True(light.FogEnergy <= 0.3f, $"the fog at {t} ms is not dark");
+                Assert.False(light.SunShines, $"the sun at {t} ms still shines at night");
             }
         }
 
