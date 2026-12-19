@@ -80,4 +80,61 @@ public class SensingTests
     [InlineData(1051, Channels.None)]
     public void ASoftGroundWalkerIsFeltByTheTestBuoyOutToTenAndAHalfMetres(int distanceCm, Channels expected) =>
         Assert.Equal(expected, Sensing.Notices(Buoy.Test, FootSignature.Of(Pace.Walk, GroundKind.Soft, 0), distanceCm) & Channels.Vibration);
+
+    private static Sensor Everything(int acuity) => new(9, 0, 0,
+    [
+        new Sense(Channels.Heat, acuity),
+        new Sense(Channels.Sound, acuity),
+        new Sense(Channels.Vibration, acuity),
+        new Sense(Channels.Light, acuity),
+    ]);
+
+    [Fact]
+    public void AClearLineIsTheOldBehaviour()
+    {
+        var strengths = new ChannelStrengths(10, 20, 30, 40);
+        foreach (var distance in new[] { 0, 1000, 2000, 3000, 4000, 5000 })
+        {
+            Assert.Equal(
+                Sensing.Notices(Everything(100), strengths, distance),
+                Sensing.Notices(Everything(100), strengths, distance, true));
+        }
+    }
+
+    [Fact]
+    public void ABlockedLineDropsHeatAndLightAtAnyDistance()
+    {
+        var sensor = new Sensor(9, 0, 0, [new Sense(Channels.Heat, 10_000), new Sense(Channels.Light, 10_000)]);
+        Assert.Equal(Channels.None, Sensing.Notices(sensor, new ChannelStrengths(50, 0, 0, 50), 0, false));
+        Assert.Equal(Channels.None, Sensing.Notices(sensor, new ChannelStrengths(50, 0, 0, 50), 100, false));
+    }
+
+    [Fact]
+    public void ARunnerOnSoftGroundBehindALineIsHeardTo36MetresAndFeltTo25()
+    {
+        var strengths = FootSignature.Of(Pace.Run, GroundKind.Soft, 0);
+        var ear = new Sensor(9, 0, 0, [new Sense(Channels.Sound, 100), new Sense(Channels.Vibration, 150)]);
+        Assert.Equal(Channels.Sound | Channels.Vibration, Sensing.Notices(ear, strengths, 2550, false));
+        Assert.Equal(Channels.Sound, Sensing.Notices(ear, strengths, 2551, false));
+        Assert.Equal(Channels.Sound, Sensing.Notices(ear, strengths, 3600, false));
+        Assert.Equal(Channels.None, Sensing.Notices(ear, strengths, 3601, false));
+    }
+
+    [Fact]
+    public void ABlockedLineWeakensSoundByHalfAndVibrationBySeventyPercent()
+    {
+        var ear = new Sensor(9, 0, 0, [new Sense(Channels.Sound, 100), new Sense(Channels.Vibration, 100)]);
+        var strengths = new ChannelStrengths(0, 31, 31, 0);
+        // 31 * 50 / 100 = 15.5 -> 16; 31 * 70 / 100 = 21.7 -> 22.
+        Assert.Equal(Channels.Sound | Channels.Vibration, Sensing.Notices(ear, strengths, 1600, false));
+        Assert.Equal(Channels.Vibration, Sensing.Notices(ear, strengths, 1601, false));
+        Assert.Equal(Channels.None, Sensing.Notices(ear, strengths, 2201, false));
+    }
+
+    [Fact]
+    public void ABlockedLineStillRefusesANegativeDistanceAndANullSensor()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => Sensing.Notices(Ear(100), new ChannelStrengths(0, 30, 0, 0), -1, false));
+        Assert.Throws<ArgumentNullException>(() => Sensing.Notices(null!, new ChannelStrengths(0, 30, 0, 0), 1, false));
+    }
 }
