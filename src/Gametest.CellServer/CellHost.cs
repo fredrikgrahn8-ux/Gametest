@@ -129,7 +129,7 @@ public sealed class CellHost
     /// The world's clock, from the world module's registration reply: every welcome and every turn's state carries its
     /// time of day.
     /// </summary>
-    internal WorldClock Clock { get; init; }
+    public required WorldClock Clock { get; init; }
 
     /// <summary>
     /// Runs until cancelled, until a part fails, or until the world module says this server was replaced. Returns
