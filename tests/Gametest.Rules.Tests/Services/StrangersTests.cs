@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Xml.Linq;
+using Gametest.Rules.Ledger;
 using Gametest.Rules.Services;
 using Gametest.ServiceHost;
 
@@ -28,7 +29,10 @@ public class StrangersTests
             var references = xml.Descendants("ProjectReference").Select(r => (string?)r.Attribute("Include") ?? "").ToList();
             var reference = Assert.Single(references);
             Assert.EndsWith("Gametest.Rules.csproj", reference.Replace('\\', '/'), StringComparison.Ordinal);
-            Assert.Empty(xml.Descendants("PackageReference"));
+            // The economy keeps its ledger in PostgreSQL, so it alone has Npgsql; no module has any other package.
+            Assert.All(
+                xml.Descendants("PackageReference").Select(r => (string?)r.Attribute("Include")),
+                package => Assert.Equal("Npgsql", package));
         }
     }
 
@@ -79,7 +83,8 @@ public class StrangersTests
         Assert.Equal(9, ServiceModules.All.Count);
         foreach (var type in ServiceModules.All.Select(m => m.GetType()))
         {
-            Assert.All(AllInstanceFields(type), f => Assert.Equal(typeof(ServiceModule), f.DeclaringType));
+            // A handle to the ledger's store is not state of the module: the ledger is kept in the store.
+            Assert.All(AllInstanceFields(type).Where(f => f.FieldType != typeof(ILedgerStore)), f => Assert.Equal(typeof(ServiceModule), f.DeclaringType));
             Assert.Empty(type.GetFields(BindingFlags.Static | all));
         }
     }

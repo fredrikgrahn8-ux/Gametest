@@ -255,3 +255,43 @@ public sealed record OwnedReply(
 {
     public bool IsValid() => Enum.IsDefined(Verdict) && Map is not null && Map.IsValid();
 }
+
+/// <summary>Cell server to economy service, request: book this transfer once, whatever the key has seen before.</summary>
+[MessagePackObject]
+public sealed record BookRequest(
+    [property: Key(0)] string Key,
+    [property: Key(1)] string From,
+    [property: Key(2)] string To,
+    [property: Key(3)] long Amount,
+    [property: Key(4)] string Reason) : IInternalMessage
+{
+    // The ledger's own rules (key length, amount, names) answer Invalid; here only a request that cannot be read is refused.
+    public bool IsValid() => !string.IsNullOrEmpty(Key) && From is not null && To is not null && Reason is not null;
+}
+
+/// <summary>Economy service to cell server: what came of the transfer with this key, a <see cref="Gametest.Logic.Ledger.BookOutcome"/> as a byte.</summary>
+[MessagePackObject]
+public sealed record BookReply(
+    [property: Key(0)] string Key,
+    [property: Key(1)] byte Outcome) : IInternalMessage
+{
+    public bool IsValid() => !string.IsNullOrEmpty(Key) && Enum.IsDefined((Gametest.Logic.Ledger.BookOutcome)Outcome);
+}
+
+/// <summary>Bot check to economy service, request: the totals of the ledger.</summary>
+[MessagePackObject]
+public sealed record LedgerSumRequest : IInternalMessage
+{
+    public bool IsValid() => true;
+}
+
+/// <summary>Economy service to bot check: the totals of the ledger.</summary>
+[MessagePackObject]
+public sealed record LedgerSumReply(
+    [property: Key(0)] long Exists,
+    [property: Key(1)] long Sourced,
+    [property: Key(2)] long Sunk,
+    [property: Key(3)] long Transfers) : IInternalMessage
+{
+    public bool IsValid() => Exists >= 0 && Sourced >= 0 && Sunk >= 0 && Transfers >= 0;
+}
