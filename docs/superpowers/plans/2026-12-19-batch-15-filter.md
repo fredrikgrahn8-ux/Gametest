@@ -64,7 +64,8 @@ batches 12–14: `FootSignature`, `Sense`, `Sensing`, `Sightline`, `SenseMemory`
 
 ## Review Focus
 
-1. **Exactly 10 m** is near (≤); 10.01 m with a creeping, line-blocked other is not perceived.
+1. **Exactly 10 m** is near (≤); 10.01 m with a standing, line-blocked other is not perceived (a creeper behind a
+   ridge is still heard to 12 m: sound 8, halved, at 300 %).
 2. **A creeping other at 200 m** is absent from the receiver's `WorldState`; the same other running is present after
    the next decision; after it stops 200 m away it stays present for 20 turns (memory), then is gone.
 3. **A marked other, or one warning the receiver,** stays in the receiver's `WorldState` while creeping at 200 m.
