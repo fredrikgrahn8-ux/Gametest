@@ -74,4 +74,10 @@ public class SensingTests
         Assert.Equal(5, sensor.ZCm);
         Assert.Single(sensor.Senses);
     }
+
+    [Theory]
+    [InlineData(1050, Channels.Vibration)]
+    [InlineData(1051, Channels.None)]
+    public void ASoftGroundWalkerIsFeltByTheTestBuoyOutToTenAndAHalfMetres(int distanceCm, Channels expected) =>
+        Assert.Equal(expected, Sensing.Notices(Buoy.Test, FootSignature.Of(Pace.Walk, GroundKind.Soft, 0), distanceCm) & Channels.Vibration);
 }

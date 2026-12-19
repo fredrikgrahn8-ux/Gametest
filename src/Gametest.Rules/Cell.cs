@@ -565,6 +565,14 @@ public sealed class Cell
 
         takenShots.RemoveWhere(s => (long)s.ShotTurn + ShadowLifetimeTurns <= turn);
 
+        if (turn % Buoy.DecideEveryTurns == 0)
+        {
+            foreach (var member in members.Values)
+            {
+                member.Sensors = DecideSensors(member);
+            }
+        }
+
         StepLocks(Seen());
 
         // Seen again after the step, so an own locker's lock on a receiver is the one just stepped.
@@ -662,7 +670,17 @@ public sealed class Cell
         : (int)Math.Min(turn - shotTurn, int.MaxValue);
 
     private static You YouOf(Member member) =>
-        new((byte)member.Condition.Suit, (byte)member.Condition.Body, (byte)Math.Min(member.HitDamage, byte.MaxValue));
+        new((byte)member.Condition.Suit, (byte)member.Condition.Body, (byte)Math.Min(member.HitDamage, byte.MaxValue), member.Sensors);
+
+    // What each sensor of the world notices of a member, as it stands now: the pace from the measured speed, the ground
+    // under the member (firm when the cell has no ground), no load until batch 20, and the distance on the ground
+    // plane. Every sensor is listed, noticed or not, so the client can tell "not noticed" from "no news".
+    private SensorNotice[] DecideSensors(Member member)
+    {
+        var kind = ground?.KindAt(member.State.XCm, member.State.ZCm) ?? GroundKind.Firm;
+        var strengths = FootSignature.Of(PaceOf(member), kind, 0);
+        return [.. Buoy.InWorld.Select(s => new SensorNotice(s.Id, (byte)Sensing.Notices(s, strengths, DistanceCm(member.State, s.XCm, s.ZCm))))];
+    }
 
     /// <summary>
     /// Marks, for a member, the nearest other within <see cref="SensorLock.MarkRangeCm"/>: an own player, a bridge or
@@ -726,6 +744,14 @@ public sealed class Cell
         return distance >= int.MaxValue ? int.MaxValue : (int)distance;
     }
 
+    private static int DistanceCm(State a, int xCm, int zCm)
+    {
+        double dx = (long)a.XCm - xCm;
+        double dz = (long)a.ZCm - zCm;
+        var distance = Math.Round(Math.Sqrt((dx * dx) + (dz * dz)));
+        return distance >= int.MaxValue ? int.MaxValue : (int)distance;
+    }
+
     private static double Distance(State a, State b)
     {
         double dx = (long)a.XCm - b.XCm;
@@ -737,6 +763,12 @@ public sealed class Cell
         member.Condition.Body != BodyState.Downed && member.Previous is { } previous && member.LastTurn is { } last
             ? Signature.MovementFromSpeed(SpeedCmPerSecond(previous.State, member.State, last - previous.Turn))
             : Movement.Still;
+
+    // The pace from the same measured speed as HowMoves, and the same rule for a downed member: still.
+    private static Pace PaceOf(Member member) =>
+        member.Condition.Body != BodyState.Downed && member.Previous is { } previous && member.LastTurn is { } last
+            ? Paces.FromSpeed(SpeedCmPerSecond(previous.State, member.State, last - previous.Turn))
+            : Pace.Still;
 
     private IEnumerable<Other> Perceived(int playerId, Member receiver, Other[] seen)
     {
@@ -840,6 +872,7 @@ public sealed class Cell
             throw new InvalidOperationException($"Player {playerId} is already in the cell.");
         }
 
+        member.Sensors = DecideSensors(member);
         bridges.Remove(playerId);
         bridgeRefusals.Remove(playerId);
         expected.Remove(playerId);
@@ -957,6 +990,9 @@ public sealed class Cell
 
         /// <summary>The server turn of the last shot fired, 0 for none.</summary>
         public uint ShotTurn { get; set; } = shotTurn;
+
+        /// <summary>What each sensor of the world noticed at the last verdict; never null once the member is added.</summary>
+        public SensorNotice[] Sensors { get; set; } = [];
 
         /// <summary>The damage of the hits that landed since the last tick.</summary>
         public int HitDamage { get; set; }

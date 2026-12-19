@@ -5,7 +5,7 @@ namespace Gametest.Rules.Protocol;
 /// <summary>Constants both sides of the wire agree on.</summary>
 public static class Protocol
 {
-    public const int Version = 5;
+    public const int Version = 6;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
 
@@ -129,7 +129,17 @@ public sealed record WorldState(
 public sealed record You(
     [property: Key(0)] byte Suit,
     [property: Key(1)] byte Body,
-    [property: Key(2)] byte HitDamage);
+    [property: Key(2)] byte HitDamage,
+    [property: Key(3)] SensorNotice[]? Sensors = null);
+
+/// <summary>
+/// What one sensor of the world noticed of the receiver at its last verdict: the sensor's id, and the channels it
+/// noticed as a bit set (1 heat, 2 sound, 4 vibration, 8 light; 0 not noticed).
+/// </summary>
+[MessagePackObject]
+public readonly record struct SensorNotice(
+    [property: Key(0)] byte SensorId,
+    [property: Key(1)] byte Channels);
 
 /// <summary>One other player's place in a <see cref="Positions"/>.</summary>
 [MessagePackObject]

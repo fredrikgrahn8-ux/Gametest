@@ -47,6 +47,24 @@ public class CodecTests
     }
 
     [Fact]
+    public void AYouWithSensorsRoundTripsAndOneWithoutStaysNull()
+    {
+        var with = new WorldState(9, [], new You(60, 1, 40, [new SensorNotice(1, 6), new SensorNotice(2, 0)]));
+        var back = MessagePackSerializer.Deserialize<WorldState>(MessagePackSerializer.Serialize(with));
+        Assert.Equal([new SensorNotice(1, 6), new SensorNotice(2, 0)], back.You!.Sensors!);
+
+        var without = MessagePackSerializer.Deserialize<WorldState>(MessagePackSerializer.Serialize(new WorldState(9, [], new You(60, 1, 40))));
+        Assert.Null(without.You!.Sensors);
+    }
+
+    [Fact]
+    public void ASensorNoticeKeepsItsIdAndItsChannelBits()
+    {
+        var back = MessagePackSerializer.Deserialize<SensorNotice>(MessagePackSerializer.Serialize(new SensorNotice(1, 15)));
+        Assert.Equal((1, 15), (back.SensorId, back.Channels));
+    }
+
+    [Fact]
     public void AnOtherKeepsHowItNoticesYouAndItsPlaceUnderKeysTwoAndThree()
     {
         var other = new Other(5, new State(1, 2, 3), 2, 4);
@@ -496,7 +514,11 @@ public class CodecTests
             MessagePackSerializer.Serialize(new WorldState(9, [], new You(60, 1, 40))))!;
         Assert.Equal(
             [60, 1, 40],
-            ((object[])fields[2]).Select(f => Convert.ToInt32(f, CultureInfo.InvariantCulture)).ToArray());
+            ((object[])fields[2]).Take(3).Select(f => Convert.ToInt32(f, CultureInfo.InvariantCulture)).ToArray());
+        Assert.Null(((object[])fields[2])[3]);
+
+        var oldYou = MessagePackSerializer.Serialize(new object[] { 9, Array.Empty<Other>(), new object[] { 60, 1, 40 } });
+        Assert.Null(MessagePackSerializer.Deserialize<WorldState>(oldYou).You!.Sensors);
 
         var old = MessagePackSerializer.Serialize(new object[] { 9, Array.Empty<Other>() });
         Assert.Null(MessagePackSerializer.Deserialize<WorldState>(old).You);
