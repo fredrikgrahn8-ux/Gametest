@@ -30,13 +30,15 @@ public partial class Match : Node3D
 {
     private const float WalkSpeed = 5f;
     private const float RunSpeed = 8f;
-    private const double SendInterval = 1.0 / Protocol.ClientTurnsPerSecond;
     private const double MouseDegreesPerPixel = 0.2;
     private const int BorderHalfMetres = 50;
     private const float LiftMetres = 0.5f;
     private const ulong CollisionWaitMs = 2_000;
     private const float FallLimitMetres = 5f;
     private const float BorderLiftMetres = 0.04f;
+    private const string HitchOption = "--hitch-every=";
+    private const int HitchMs = 300;
+    private const int FallsBeforeWarning = 3;
     private const ulong SmokeWelcomeLimitMs = 15_000;
     private const ulong HitShownMs = 1_000;
 
@@ -88,6 +90,16 @@ public partial class Match : Node3D
     private bool standing;
     private Vector2 wish;
     private readonly PutBackGlide glide = new();
+    private int falls;
+    private bool stoppedAtEdge;
+    private double hitchEverySeconds;
+    private double sinceHitch;
+
+    /// <summary>
+    /// Whether the own body is kept off ground the server would refuse (<see cref="StepGuard"/>): the seam Task 5's
+    /// <c>--cheat-*</c> start options turn off, so a cheating client walks where it likes and the server must catch it.
+    /// </summary>
+    private bool predictGround = true;
     private IReadOnlyList<BorderSegment> borders = [];
 
     private Welcome? welcome;
@@ -95,10 +107,10 @@ public partial class Match : Node3D
     private float x;
     private float z;
     private double headingDegrees;
-    private uint turn;
+    private ClientTurns? clientTurns;
+    private State lastSent = new(0, 0, 0);
     private Roster? roster;
     private View? view;
-    private double sinceSend;
     private ulong startedAtMs;
     private ulong welcomedAtMs;
     private bool finished;
@@ -257,6 +269,7 @@ public partial class Match : Node3D
             return;
         }
 
+        hitchEverySeconds = HitchAsked(OS.GetCmdlineUserArgs());
         if (GroundView.Loads)
         {
             _ = Bake();
@@ -266,6 +279,7 @@ public partial class Match : Node3D
             GD.PrintErr("match: the Terrain3D class is not registered, the extension did not load");
             status.Text = "Terrain3D did not load: the ground cannot be drawn.";
             status.Modulate = Colors.Red;
+            QuitTimeline("Terrain3D did not load");
         }
 
         if (slot is { } s)
@@ -389,16 +403,7 @@ public partial class Match : Node3D
         own.Place(OwnFeet(), headingDegrees);
         PlaceCamera();
 
-        // Nothing is sent before the own player stands on the ground, nor while it glides back from a put-back.
-        sinceSend += delta;
-        if (sinceSend >= SendInterval)
-        {
-            sinceSend = Math.Min(sinceSend - SendInterval, SendInterval);
-            if ((smoke || standing) && glide.Target is null)
-            {
-                connection?.Send(new PlayerState(turn++, OwnState()));
-            }
-        }
+        Hitch(delta);
 
         foreach (var (node, interpolator) in others.Values)
         {
@@ -411,11 +416,37 @@ public partial class Match : Node3D
 
     public override void _PhysicsProcess(double delta)
     {
-        if (!BodyInPlay)
+        if (BodyInPlay)
+        {
+            MoveBody(delta);
+        }
+
+        SendTick();
+    }
+
+    /// <summary>
+    /// One physics tick of the turn counter: a state goes out every fourth tick (15 a second at 60 ticks), with the turn
+    /// the ticks have counted, so a hitch that runs many ticks in one frame credits its step with the time it took.
+    /// Nothing is sent, and the turns are held, before the own player stands on the ground and while it glides back.
+    /// </summary>
+    private void SendTick()
+    {
+        if (welcome is null || clientTurns is null || finished)
         {
             return;
         }
 
+        var heldNow = !(smoke || standing) || glide.Target is not null;
+        if (clientTurns.Tick(heldNow) is { } at)
+        {
+            lastSent = OwnState();
+            connection?.Send(new PlayerState(at, lastSent));
+        }
+    }
+
+    /// <summary>One physics tick of the own body: a glide back, the hold, or a step by the keys that the ground allows.</summary>
+    private void MoveBody(double delta)
+    {
         if (glide.At((long)Time.GetTicksMsec()) is { } back)
         {
             Glide(back);
@@ -437,7 +468,9 @@ public partial class Match : Node3D
         velocity.X = wish.X;
         velocity.Z = wish.Y;
         body.Velocity = velocity;
+        var before = body.GlobalPosition;
         body.MoveAndSlide();
+        KeepOnAllowedGround(before, velocity.Y);
         x = body.GlobalPosition.X + ground.DrawShift;
         z = body.GlobalPosition.Z + ground.DrawShift;
         CatchFall();
@@ -445,6 +478,78 @@ public partial class Match : Node3D
         {
             Stand();
         }
+    }
+
+    /// <summary>
+    /// The client's prediction of the server's step check: a step whose line from the last state sent crosses or ends on
+    /// ground the server would refuse (water, a slope over 45°) is undone, and the body only falls where it stood. An
+    /// honest player so stops at the water's edge and at a cliff instead of being put back.
+    /// </summary>
+    private void KeepOnAllowedGround(Vector3 before, float fall)
+    {
+        if (!predictGround)
+        {
+            return;
+        }
+
+        var toXCm = ground.WorldCm(body.GlobalPosition.X);
+        var toZCm = ground.WorldCm(body.GlobalPosition.Z);
+        if (StepGuard.Allows(Ground.SmallWorld, lastSent.XCm, lastSent.ZCm, toXCm, toZCm))
+        {
+            stoppedAtEdge = false;
+            return;
+        }
+
+        body.GlobalPosition = before;
+        body.Velocity = new Vector3(0, fall, 0);
+        body.MoveAndSlide();
+        if (!stoppedAtEdge)
+        {
+            stoppedAtEdge = true;
+            GD.Print(string.Create(
+                CultureInfo.InvariantCulture,
+                $"match: stopped at ({toXCm / 100f:0.00}, {toZCm / 100f:0.00}) m, ground the server would refuse"));
+        }
+    }
+
+    /// <summary>The seconds between test hitches asked by <c>--hitch-every=&lt;s&gt;</c>; 0 when none is asked.</summary>
+    private static double HitchAsked(IReadOnlyList<string> args) =>
+        args.LastOrDefault(a => a.StartsWith(HitchOption, StringComparison.Ordinal)) is { } given
+        && double.TryParse(given.AsSpan(HitchOption.Length), NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds)
+        && seconds > 0
+            ? seconds
+            : 0;
+
+    /// <summary>Test only: with <c>--hitch-every=&lt;s&gt;</c>, stalls the main thread for 300 ms every s seconds once standing.</summary>
+    private void Hitch(double delta)
+    {
+        if (hitchEverySeconds <= 0 || !standing)
+        {
+            return;
+        }
+
+        sinceHitch += delta;
+        if (sinceHitch < hitchEverySeconds)
+        {
+            return;
+        }
+
+        sinceHitch = 0;
+        GD.Print(string.Create(CultureInfo.InvariantCulture, $"match: hitch of {HitchMs} ms at ({x:0.00}, {z:0.00}) m, turn {clientTurns?.Next}"));
+        System.Threading.Thread.Sleep(HitchMs);
+    }
+
+    /// <summary>In a frames run (a timeline), the ground failing means no frame can be drawn: say why and quit with 1.</summary>
+    private void QuitTimeline(string why)
+    {
+        if (timeline is null)
+        {
+            return;
+        }
+
+        GD.PrintErr($"frames: {why}, so the frames cannot be drawn");
+        finished = true;
+        GetTree().Quit(1);
     }
 
     /// <summary>The own body moves by physics once the ground is drawn, the Welcome has placed it, and it is not smoke.</summary>
@@ -490,6 +595,7 @@ public partial class Match : Node3D
             {
                 status.Text = $"The ground could not be made: {e.Message}";
                 status.Modulate = Colors.Red;
+                QuitTimeline("the ground could not be made");
             }
         }
     }
@@ -539,7 +645,10 @@ public partial class Match : Node3D
         }
     }
 
-    /// <summary>A body more than 5 m under the drawn ground has fallen through it: it is put back over the ground and held.</summary>
+    /// <summary>
+    /// A body more than 5 m under the drawn ground has fallen through it: it is put back over the ground and held. The
+    /// third time, the status line says the ground did not hold the body, and the log says so once.
+    /// </summary>
     private void CatchFall()
     {
         var (xCm, zCm) = ((int)Math.Round(x * 100f), (int)Math.Round(z * 100f));
@@ -550,6 +659,12 @@ public partial class Match : Node3D
 
         GD.Print(string.Create(CultureInfo.InvariantCulture, $"match: the body fell through the ground at ({x:0.0}, {z:0.0}) m; put back over it"));
         PlaceBody();
+        if (++falls == FallsBeforeWarning)
+        {
+            GD.PrintErr($"match: the ground did not hold the body: it fell through {FallsBeforeWarning} times");
+            status.Text = "The ground did not hold the body.";
+            status.Modulate = Colors.Red;
+        }
     }
 
     /// <summary>One physics step of a glide back: the body is set on the glide's place, just over the drawn ground.</summary>
@@ -575,14 +690,20 @@ public partial class Match : Node3D
             return;
         }
 
+        // The server's last good state is the put-back state: the next steps are judged, and predicted, from there.
+        lastSent = back.State;
         GD.Print(string.Create(
             CultureInfo.InvariantCulture,
             $"match: put back to turn {back.Turn} at ({back.State.XCm / 100f:0.00}, {back.State.ZCm / 100f:0.00}) m from ({x:0.00}, {z:0.00}) m"));
     }
 
-    /// <summary>The drawn point at the ground's own height under a world point in centimetres.</summary>
+    /// <summary>
+    /// The drawn point on the ground under a world point in centimetres: on the drawn ground, the one the own body
+    /// stands on, once it is there, else at the ground's own height. Height is not in <see cref="State"/>, so both sides
+    /// take it from the ground (concept 16.6).
+    /// </summary>
     private Vector3 OnGround(int xCm, int zCm) =>
-        ground.Drawn(xCm / 100f, Ground.SmallWorld.HeightCm(xCm, zCm) / 100f, zCm / 100f);
+        ground.Drawn(xCm / 100f, groundReady ? ground.DrawnHeight(xCm, zCm) : Ground.SmallWorld.HeightCm(xCm, zCm) / 100f, zCm / 100f);
 
     /// <summary>Where the own player's feet are drawn: on the body once it is placed, else on the ground's own height.</summary>
     private Vector3 OwnFeet() =>
@@ -997,7 +1118,8 @@ public partial class Match : Node3D
         view = new View(w.PlayerId);
         highestAtWelcome = SecondWindow.HighestAtWelcome(w.PlayerId, others.Keys);
         welcomedAtMs = Time.GetTicksMsec();
-        turn = w.Turn;
+        clientTurns = new ClientTurns(w.Turn, ClientTurns.TicksPerTurnAt(Engine.PhysicsTicksPerSecond, Protocol.ClientTurnsPerSecond));
+        lastSent = w.Place;
         x = w.Place.XCm / 100f;
         z = w.Place.ZCm / 100f;
         headingDegrees = w.Place.HeadingCentiDegrees / 100.0;
