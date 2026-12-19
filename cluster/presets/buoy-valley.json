@@ -3,13 +3,15 @@
   "seed": 1,
   "places": [ { "xCm": -110000, "zCm": 0, "headingCentiDegrees": -9000 }, { "xCm": -109500, "zCm": 0, "headingCentiDegrees": -9000 } ],
   "timeline": [
-    { "frame": 90, "action": "move_forward", "down": true },
-    { "frame": 570, "action": "move_forward", "down": false },
-    { "frame": 620, "action": "move_back", "down": true },
-    { "frame": 680, "action": "move_back", "down": false }
+    { "frame": 90, "action": "move_right", "down": true },
+    { "frame": 108, "action": "move_right", "down": false },
+    { "frame": 110, "action": "move_forward", "down": true },
+    { "frame": 650, "action": "move_forward", "down": false },
+    { "frame": 655, "action": "move_back", "down": true },
+    { "frame": 775, "action": "move_back", "down": false }
   ],
   "checkpoints": [
-    { "frame": 615, "name": "buoy-lit" },
-    { "frame": 725, "name": "buoy-dark" }
+    { "frame": 640, "name": "buoy-lit" },
+    { "frame": 770, "name": "buoy-dark" }
   ]
 }
