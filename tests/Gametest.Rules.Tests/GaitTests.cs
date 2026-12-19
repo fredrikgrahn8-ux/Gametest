@@ -9,9 +9,9 @@ public class GaitTests
 
     private static void Near(double expected, double actual) => Assert.InRange(actual, expected - Tolerance, expected + Tolerance);
 
-    // The switch speeds, worked out by hand: sqrt(1.006 * 5.968) and sqrt(5.968 * 6.435) at leg-length ratio 1.
+    // The switch speeds, worked out by hand: sqrt(1.006 * 5.968) and sqrt(5.968 * 8.69) at leg-length ratio 1.
     private const double WalkToJog = 2.4502669242349904;
-    private const double JogToSprint = 6.197102548772289;
+    private const double JogToSprint = 7.2015220613423105;
     private const double Just = 1e-6;
 
     // How late the one late state is in SteadyMotionWithNormalPacketGapsNeverDropsToZero, in milliseconds.
@@ -45,7 +45,7 @@ public class GaitTests
     {
         Near(1.006, Gait.WalkSpeed);
         Near(5.968, Gait.JogSpeed);
-        Near(6.435, Gait.SprintSpeed);
+        Near(8.69, Gait.SprintSpeed);
     }
 
     [Fact]
@@ -74,8 +74,8 @@ public class GaitTests
         // At the walk-jog switch the walk plays 2.436 times as fast as authored and the jog 0.411 times, whatever the leg.
         Assert.InRange(Gait.Pick((WalkToJog * ratio) - Just, ratio).PlayRate, 2.4356, 2.4357);
         Assert.InRange(Gait.Pick((WalkToJog * ratio) + Just, ratio).PlayRate, 0.4105, 0.4106);
-        Assert.InRange(Gait.Pick((JogToSprint * ratio) - Just, ratio).PlayRate, 1.0383, 1.0384);
-        Assert.InRange(Gait.Pick((JogToSprint * ratio) + Just, ratio).PlayRate, 0.9630, 0.9631);
+        Assert.InRange(Gait.Pick((JogToSprint * ratio) - Just, ratio).PlayRate, 1.2066, 1.2067);
+        Assert.InRange(Gait.Pick((JogToSprint * ratio) + Just, ratio).PlayRate, 0.8287, 0.8288);
     }
 
     [Fact]

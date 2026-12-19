@@ -25,15 +25,22 @@ public static class Gait
 
     // Natural speeds, in metres per second: the speed at which the clip's planted foot stands still. Measured on
     // 19 December 2026 with the body check's own machinery (client/BodyCheck.cs: the placeholder body at rest
-    // proportions, its own tree, FootDrift's planted spans): each clip played at rate 1 while the body was moved at a
-    // trial speed, the trial speed scanned in steps of 0.05 % of the clip's speed, and the speed kept that gives the
-    // least drift, the worse of the two feet. Least drift: walk 0.69 cm, jog 0.80 cm, sprint 2.07 cm. The root's
-    // travel in UAL1_Standard_RM.glb, used before, is not the planted foot's speed: 1.3 m in 1.3333 s (0.975 m/s) for
-    // the walk, 5.0 m in 0.9333 s (5.357 m/s) for the jog, 5.5 m in 0.6667 s (8.25 m/s) for the sprint.
+    // proportions, its own tree, steps of 1/240 s): each clip played at rate 1 while the body was moved at a trial
+    // speed, the trial speed scanned in steps of 0.05 % of the clip's speed (0.25 % for the sprint), and the speed kept
+    // that gives the least drift, the worse of the two feet.
+    // - Walk and jog: planted means flat (FootDrift: ankle and toes both low), the drift the ankle's. Least drift: walk
+    //   0.69 cm, jog 0.80 cm.
+    // - Sprint: planted means the toes low, the drift the toes'. A sprinting foot lands on its toes and its heel barely
+    //   comes down, so the flat definition catches only a moment of each step, and the two feet disagree under it: the
+    //   left is stillest at 6.435 m/s, the right at about 8.6 m/s. Read from the toes, both feet are stillest together at
+    //   8.69 m/s (2.44 cm and 2.41 cm); with steps of 1/960 s, at about 8.55 m/s. 6.435 m/s, the flat-foot figure used
+    //   before, slid the left foot 4.5 cm at the match's run speed.
+    // The root's travel in UAL1_Standard_RM.glb, used first, is not the planted foot's speed: 1.3 m in 1.3333 s
+    // (0.975 m/s) for the walk, 5.0 m in 0.9333 s (5.357 m/s) for the jog, 5.5 m in 0.6667 s (8.25 m/s) for the sprint.
     public const double IdleSpeed = 0;
     public const double WalkSpeed = 1.006;
     public const double JogSpeed = 5.968;
-    public const double SprintSpeed = 6.435;
+    public const double SprintSpeed = 8.69;
 
     /// <summary>Below this shown speed (metres per second) the body stands.</summary>
     public const double IdleBelow = 0.2;

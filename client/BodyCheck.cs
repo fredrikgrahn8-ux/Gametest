@@ -8,8 +8,8 @@ namespace Gametest.Client;
 /// The start option <c>--body-check</c>: the movements, bound to Godot's humanoid profile, hold on a body with longer
 /// legs. It builds the placeholder body (<see cref="PlaceholderBody"/>, its own tree and cross-fade) twice, at rest
 /// proportions and with the thighs and calves 1.2 times as long (the bones' rest lengths, not the node's scale), and
-/// moves each on flat ground at 2 m/s and at 5 m/s (the match's walk speed), the body picking its clip and rate through
-/// <see cref="Gait.Pick"/> with its leg-length ratio. It measures how far each foot slides while planted
+/// moves each on flat ground at 2 m/s, at 5 m/s (the match's walk speed) and at 8 m/s (its run speed), the body picking
+/// its clip and rate through <see cref="Gait.Pick"/> with its leg-length ratio. It measures how far each foot slides while planted
 /// (<see cref="FootDrift"/>) and prints <c>body-check: &lt;body&gt;@&lt;speed&gt; &lt;foot&gt; drift &lt;cm&gt; cm</c>
 /// per foot, then <c>body-check: ok</c> and quits with 0 if every drift is under 3 cm, or quits with 1.
 /// <para>
@@ -22,8 +22,10 @@ public partial class BodyCheck : Node
 {
     private const string Option = "--body-check";
 
-    /// <summary>The speeds the bodies are moved at, in metres per second: a walk, and the match's walk speed, a jog.</summary>
-    private static readonly double[] Speeds = [2, 5];
+    /// <summary>
+    /// The speeds the bodies are moved at, in metres per second: a walk, the match's walk speed, and its run speed.
+    /// </summary>
+    private static readonly double[] Speeds = [2, 5, 8];
 
     /// <summary>How much longer the second body's thighs and calves are.</summary>
     private const float LongLegs = 1.2f;
