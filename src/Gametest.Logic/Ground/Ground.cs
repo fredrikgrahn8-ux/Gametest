@@ -68,7 +68,7 @@ public sealed class Ground
     {
         ThrowIfOutside(xCm, nameof(xCm));
         ThrowIfOutside(zCm, nameof(zCm));
-        return CoarseCm(xCm, zCm) + DetailCm(xCm, zCm);
+        return CoarseHeightCm(xCm, zCm) + DetailCm(xCm, zCm);
     }
 
     /// <summary>
@@ -134,8 +134,14 @@ public sealed class Ground
     /// The coarse map read between its four nearest grid points, weighted by area, with integers only. The offset
     /// from the west and south edge is never negative, so its division is the floor; the last cell takes the edge.
     /// </summary>
-    private int CoarseCm(int xCm, int zCm)
+    /// <param name="xCm">East of the border, −200 000 to 200 000.</param>
+    /// <param name="zCm">North of the middle, −200 000 to 200 000.</param>
+    /// <returns>The coarse height in whole centimetres above the water surface, without the fine unevenness.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The point lies outside the small world.</exception>
+    public int CoarseHeightCm(int xCm, int zCm)
     {
+        ThrowIfOutside(xCm, nameof(xCm));
+        ThrowIfOutside(zCm, nameof(zCm));
         var (i, rx) = Cell(xCm);
         var (j, rz) = Cell(zCm);
         long wx = CoarseMap.StepCm - rx;
