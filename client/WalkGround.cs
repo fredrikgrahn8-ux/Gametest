@@ -11,7 +11,8 @@ namespace Gametest.Client;
 /// capsule walked by the keys and the mouse. No server. The heights are baked on a background thread while "Baking
 /// the ground…" shows; the grid becomes a 32-bit float image in metres that Terrain3D imports at the spacing as its
 /// vertex spacing. The body starts at x = +1200 m, z = 0, 2 m above the ground, held still until the ground's collision
-/// is under it (or 2 s have passed). The corner shows <c>fps &lt;now&gt;, lowest &lt;lowest of the last 10 s&gt;</c>.
+/// is under it (or 2 s have passed). The corner shows <c>fps &lt;now&gt;, lowest &lt;m&gt;</c>, m the lowest second of the
+/// last ten since the body stood.
 /// Opened from the start menu, or by the start option <c>--walk-ground[=100|150|230]</c> (230 when no spacing is given),
 /// which also prints <c>walk-ground: &lt;spacing&gt; cm, &lt;n&gt; x &lt;n&gt;, baked in &lt;t&gt; ms, standing at &lt;h&gt; m</c> when the
 /// body first stands, and the fps line 10 s after that. <c>--walk-ground-shot=&lt;file.png&gt;</c> also saves the window
@@ -32,8 +33,11 @@ public partial class WalkGround : Node3D
     private const float RunSpeed = 6f;
     private const float MouseRadiansPerPixel = 0.0035f;
     private const float PitchLimit = 1.5f;
-    private const float StartPitch = -0.2f;
+    private const float StartPitch = -0.25f;
     private const double PrintFpsAfterSeconds = 10.0;
+    private const float FallLimitMetres = 5f;
+    private const int EarthTextureSize = 256;
+    private static readonly Color EarthColour = new(0.4f, 0.32f, 0.22f);
     private const int FpsWindowSeconds = 10;
 
     // Terrain3D's Terrain3DCollision.CollisionMode.DYNAMIC_GAME: collision is built around the collision target.
@@ -41,6 +45,7 @@ public partial class WalkGround : Node3D
 
     private readonly Queue<int> fpsSeconds = new();
     private double fpsClock;
+    private int fpsFrames;
     private int spacingCm = DefaultSpacingCm;
     private int bakeGeneration;
     private bool fromCommandLine;
@@ -183,6 +188,11 @@ public partial class WalkGround : Node3D
         velocity.Z = direction.Z * speed;
         body.Velocity = velocity;
         body.MoveAndSlide();
+        CatchFall();
+        if (held)
+        {
+            return;
+        }
 
         if (!reported && body.IsOnFloor())
         {
@@ -220,6 +230,7 @@ public partial class WalkGround : Node3D
     /// <summary>
     /// Bakes the grid at <paramref name="cm"/> off the main thread, then hands it to a new Terrain3D. The body stays
     /// where it is (at the start the start point), lifted to 2 m over the ground and held until collision is ready.
+    /// A failure is printed and shown in the status line, and the spacing buttons come back.
     /// </summary>
     private async Task Bake(int cm)
     {
@@ -231,75 +242,155 @@ public partial class WalkGround : Node3D
         baking = true;
         status.Text = "Baking the ground…";
         status.Visible = true;
+        SetSpacingButtons(enabled: false);
+        try
+        {
+            var clock = Stopwatch.StartNew();
+            var size = GroundSamples.SizeFor(cm);
+            var bytes = await Task.Run(() => HeightBytes(cm)).ConfigureAwait(true);
+            bakedMs = clock.ElapsedMilliseconds;
+            if (!IsInstanceValid(this) || generation != bakeGeneration || !IsInsideTree())
+            {
+                return;
+            }
+
+            await DropTerrain().ConfigureAwait(true);
+            status.Text = "Handing the ground to Terrain3D…";
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            if (!IsInstanceValid(this) || generation != bakeGeneration || !IsInsideTree())
+            {
+                return;
+            }
+
+            var importClock = Stopwatch.StartNew();
+            using (var image = Image.CreateFromData(size, size, false, Image.Format.Rf, bytes))
+            {
+                Import(image, cm);
+            }
+
+            var importMs = importClock.ElapsedMilliseconds;
+
+            // The first bake puts the body at the start point; a later one keeps it where it walked to, inside the world.
+            var at = body.GlobalPosition;
+            var xCm = placed ? Math.Clamp((int)MathF.Round(at.X * 100), -199_000, 199_000) : StartXCm;
+            var zCm = placed ? Math.Clamp((int)MathF.Round(at.Z * 100), -199_000, 199_000) : StartZCm;
+            placed = true;
+            var ground = Lift(xCm, zCm);
+            GD.Print(string.Create(
+                CultureInfo.InvariantCulture,
+                $"walk-ground: {cm} cm, imported by Terrain3D in {importMs} ms; the ground under the body is at {ground:0.00} m"));
+            status.Text = $"Ground at {cm / 100f:0.0#} m between points. Click to walk (WASD, Shift runs), Esc frees the mouse.";
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            GD.PrintErr($"walk-ground: the ground at {cm} cm could not be made: {e}");
+            status.Text = $"The ground at {cm / 100f:0.0#} m could not be made: {e.Message}";
+        }
+        finally
+        {
+            if (IsInstanceValid(this) && generation == bakeGeneration)
+            {
+                baking = false;
+                SetSpacingButtons(enabled: true);
+            }
+        }
+    }
+
+    private void SetSpacingButtons(bool enabled)
+    {
         foreach (var button in spacingButtons)
         {
-            button.Disabled = true;
+            button.Disabled = !enabled;
         }
+    }
 
-        var clock = Stopwatch.StartNew();
-        var size = GroundSamples.SizeFor(cm);
-        var bytes = await Task.Run(() => HeightBytes(cm)).ConfigureAwait(true);
-        bakedMs = clock.ElapsedMilliseconds;
-        if (!IsInstanceValid(this) || generation != bakeGeneration || !IsInsideTree())
-        {
-            return;
-        }
-
-        var image = Image.CreateFromData(size, size, false, Image.Format.Rf, bytes);
-        var importClock = Stopwatch.StartNew();
-        Import(image, cm);
-        var importMs = importClock.ElapsedMilliseconds;
-
-        // The first bake puts the body at the start point; a later one keeps it where it walked to, inside the world.
-        var at = body.GlobalPosition;
-        var xCm = placed ? Math.Clamp((int)MathF.Round(at.X * 100), -199_000, 199_000) : StartXCm;
-        var zCm = placed ? Math.Clamp((int)MathF.Round(at.Z * 100), -199_000, 199_000) : StartZCm;
-        placed = true;
+    /// <summary>
+    /// Puts the body 2 m above the ground at (<paramref name="xCm"/>, <paramref name="zCm"/>), still, and holds it
+    /// until collision is ready; returns the ground's height there in metres.
+    /// </summary>
+    private float Lift(int xCm, int zCm)
+    {
         var ground = Ground.SmallWorld.HeightCm(xCm, zCm) / 100f;
-        GD.Print(string.Create(
-            CultureInfo.InvariantCulture,
-            $"walk-ground: {cm} cm, imported by Terrain3D in {importMs} ms; the ground under the body is at {ground:0.00} m"));
         body.Velocity = Vector3.Zero;
         body.GlobalPosition = new Vector3(xCm / 100f, ground + DropMetres + (CapsuleHeight / 2), zCm / 100f);
+        held = true;
         heldSinceMs = Time.GetTicksMsec();
-        baking = false;
-        status.Text = $"Ground at {cm / 100f:0.0#} m between points. Click to walk (WASD, Shift runs), Esc frees the mouse.";
-        foreach (var button in spacingButtons)
-        {
-            button.Disabled = false;
-        }
+        return ground;
     }
 
     /// <summary>The heights at <paramref name="cm"/> in metres, as the bytes of a 32-bit float image, row-major.</summary>
     private static byte[] HeightBytes(int cm)
     {
         var heights = GroundSamples.HeightsCm(Ground.SmallWorld, cm);
-        var metres = new float[heights.Length];
+        var bytes = new byte[heights.Length * sizeof(float)];
+        var metres = MemoryMarshal.Cast<byte, float>(bytes.AsSpan());
         for (var k = 0; k < heights.Length; k++)
         {
             metres[k] = heights[k] / 100f;
         }
 
-        return MemoryMarshal.AsBytes(metres.AsSpan()).ToArray();
+        return bytes;
+    }
+
+    /// <summary>Takes the old Terrain3D out of the tree and lets a frame pass, so it is gone before the new one comes.</summary>
+    private async Task DropTerrain()
+    {
+        if (terrain is null)
+        {
+            return;
+        }
+
+        RemoveChild(terrain);
+        terrain.QueueFree();
+        terrain = null;
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
     }
 
     /// <summary>A new Terrain3D (by reflection, through ClassDB) at <paramref name="cm"/>, holding <paramref name="image"/>.</summary>
     private void Import(Image image, int cm)
     {
-        terrain?.QueueFree();
         terrain = ClassDB.Instantiate("Terrain3D").AsGodotObject() as Node3D
                   ?? throw new InvalidOperationException("Terrain3D is not a Node3D");
         terrain.Name = "Terrain";
         terrain.Set("vertex_spacing", cm / 100f);
         // Freeing the editor's textures needs the assets saved to a file; the scene keeps none, so it is off.
         terrain.Set("free_editor_textures", false);
+        GiveEarth(terrain);
         AddChild(terrain);
         terrain.Call("change_region_size", RegionSize);
         terrain.Set("collision_target", body);
         terrain.Set("collision_mode", CollisionDynamicGame);
         var data = terrain.Get("data").AsGodotObject();
-        var images = new Godot.Collections.Array { image, default, default };
+        using var images = new Godot.Collections.Array { image, default, default };
         data.Call("import_images", images, new Vector3(WorldOriginMetres, 0, WorldOriginMetres), 0f, 1f);
+    }
+
+    /// <summary>
+    /// Terrain3D's assets with one plain earth texture in place of its checker, so the light alone shapes the ground
+    /// and its facets. The texture is made here: earth brown, a faint grain, no file.
+    /// </summary>
+    private static void GiveEarth(GodotObject target)
+    {
+        using var grain = new Godot.FastNoiseLite { Frequency = 0.05f };
+        using var picture = Image.CreateEmpty(EarthTextureSize, EarthTextureSize, false, Image.Format.Rgba8);
+        for (var y = 0; y < EarthTextureSize; y++)
+        {
+            for (var x = 0; x < EarthTextureSize; x++)
+            {
+                var shade = 1f + (0.06f * grain.GetNoise2D(x, y));
+                picture.SetPixel(x, y, new Color(EarthColour.R * shade, EarthColour.G * shade, EarthColour.B * shade, 0.5f));
+            }
+        }
+
+        picture.GenerateMipmaps();
+        using var albedo = ImageTexture.CreateFromImage(picture);
+        using var earth = ClassDB.Instantiate("Terrain3DTextureAsset").AsGodotObject();
+        earth.Set("name", "earth");
+        earth.Set("albedo_texture", albedo);
+        earth.Set("roughness", 0.5f);
+        using var assets = ClassDB.Instantiate("Terrain3DAssets").AsGodotObject();
+        assets.Call("set_texture_asset", 0, earth);
+        target.Set("assets", assets);
     }
 
     /// <summary>Holds the body still until a ray straight down from it meets the ground's collision, or 2 s pass.</summary>
@@ -320,20 +411,58 @@ public partial class WalkGround : Node3D
             {
                 GD.Print("walk-ground: no collision under the body after 2 s; released anyway");
             }
+
+            // The fps window starts when the body stands free, so the bake and the import do not count as lows.
+            fpsSeconds.Clear();
+            fpsClock = 0;
+            fpsFrames = 0;
+            fps.Text = $"fps {(int)Engine.GetFramesPerSecond()}, lowest -";
         }
     }
 
-    /// <summary>The corner line: the frames of the last whole second, and the lowest such second of the last ten.</summary>
+    /// <summary>
+    /// A body more than 5 m under the ground has fallen through it: it goes back 2 m above the ground where it is,
+    /// held until collision is ready again.
+    /// </summary>
+    private void CatchFall()
+    {
+        var at = body.GlobalPosition;
+        var xCm = Math.Clamp((int)MathF.Round(at.X * 100), -199_000, 199_000);
+        var zCm = Math.Clamp((int)MathF.Round(at.Z * 100), -199_000, 199_000);
+        var feet = at.Y - (CapsuleHeight / 2);
+        if (feet >= (Ground.SmallWorld.HeightCm(xCm, zCm) / 100f) - FallLimitMetres)
+        {
+            return;
+        }
+
+        var ground = Lift(xCm, zCm);
+        GD.Print(string.Create(
+            CultureInfo.InvariantCulture,
+            $"walk-ground: the body fell through the ground at ({xCm / 100f:0.0}, {zCm / 100f:0.0}) m; put back 2 m above {ground:0.00} m"));
+    }
+
+    /// <summary>
+    /// The corner line: the frames counted over the last whole second, and the lowest such second of the last ten
+    /// since the body stood. The seconds are this scene's own, so none starts before the body is released.
+    /// </summary>
     private void CountFps(double delta)
     {
         fpsClock += delta;
+        fpsFrames++;
         if (fpsClock < 1.0)
         {
             return;
         }
 
-        fpsClock -= 1.0;
-        var now = (int)Engine.GetFramesPerSecond();
+        var now = (int)Math.Round(fpsFrames / fpsClock);
+        fpsClock = 0;
+        fpsFrames = 0;
+        if (held)
+        {
+            fps.Text = $"fps {now}, lowest -";
+            return;
+        }
+
         fpsSeconds.Enqueue(now);
         while (fpsSeconds.Count > FpsWindowSeconds)
         {
