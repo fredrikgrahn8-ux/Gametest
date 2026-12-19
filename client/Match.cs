@@ -82,6 +82,8 @@ public partial class Match : Node3D
     private ulong perceptionLineAtMs;
     private Label lockLine = null!;
     private Label warningLine = null!;
+    private Label sensorLine = null!;
+    private bool? sensorNotices;
     private MeshInstance3D lockRing = null!;
     private readonly MarkHeld markHeld = new();
     private bool markWasDown;
@@ -275,6 +277,19 @@ public partial class Match : Node3D
         };
         warningLine.AddThemeFontSizeOverride("font_size", 24);
         hud.AddChild(warningLine);
+        sensorLine = new Label
+        {
+            Visible = false,
+            AnchorLeft = 0.5f,
+            AnchorRight = 0.5f,
+            OffsetLeft = -300,
+            OffsetRight = 300,
+            OffsetTop = 120,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Modulate = Colors.White,
+        };
+        sensorLine.AddThemeFontSizeOverride("font_size", 24);
+        hud.AddChild(sensorLine);
         suitLine = new Label
         {
             Visible = false,
@@ -1290,6 +1305,32 @@ public partial class Match : Node3D
     }
 
     /// <summary>
+    /// Whether the nearest relevant buoy notices the player, under the warning line: orange while it notices, white
+    /// while it does not; an empty text hides it.
+    /// </summary>
+    private void ShowSensorLine(You you)
+    {
+        var own = OwnState();
+        var text = SensorText.Line(you.Sensors, own.XCm, own.ZCm);
+        var notices = SensorText.Notices(you.Sensors, own.XCm, own.ZCm);
+        var visible = text.Length > 0;
+        if (text == sensorLine.Text && sensorLine.Visible == visible && sensorNotices == notices)
+        {
+            return;
+        }
+
+        var changed = text != sensorLine.Text;
+        sensorLine.Text = text;
+        sensorLine.Visible = visible;
+        sensorLine.Modulate = notices ? Colors.Orange : Colors.White;
+        sensorNotices = notices;
+        if (changed)
+        {
+            GD.Print(visible ? $"match: {text}" : "match: no sensor line");
+        }
+    }
+
+    /// <summary>
     /// The own condition from the newest world state: the suit line at the bottom left, the red hit flash for
     /// <see cref="HitShownMs"/> when a hit landed in that turn, and whether the player is downed.
     /// </summary>
@@ -1297,6 +1338,7 @@ public partial class Match : Node3D
     {
         downed = you.Body == (byte)Gametest.Logic.BodyState.Downed;
         buoys.Show(you);
+        ShowSensorLine(you);
         var text = PerceptionText.SuitLine(you.Suit, you.Body);
         if (text != suitLine.Text || !suitLine.Visible)
         {
