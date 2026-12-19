@@ -109,32 +109,46 @@ public class CellFilterTests
     }
 
     [Fact]
+    public void AnOtherTheMarkerDoesNotPerceiveCannotBeMarkedButARunnerCan()
+    {
+        // 90 m: within the mark range, beyond a creeper's heat (88 m) and a still other's (80 m).
+        var cell = TwoAt(9000);
+        Assert.DoesNotContain(2, OthersOf(Go(cell, 5, (2, 0)), 1));
+        Assert.Null(cell.Mark(1));
+
+        Assert.Contains(2, OthersOf(Go(cell, 10, (2, RunStep)), 1));
+        Assert.Equal(2, cell.Mark(1));
+    }
+
+    [Fact]
     public void TheOtherTheReceiverHasMarkedStaysWhileCreeping()
     {
-        // 95 m: within the mark range (100 m), beyond a creeper's heat (88 m).
-        var cell = TwoAt(9500);
-        Assert.DoesNotContain(2, OthersOf(Go(cell, 5, (2, CreepStep)), 1));
+        // About 95 m once it has run: within the mark range (100 m), beyond a creeper's heat (88 m); perceived while it runs.
+        var cell = TwoAt(9000);
+        Assert.Contains(2, OthersOf(Go(cell, 10, (2, RunStep)), 1));
 
         Assert.Equal(2, cell.Mark(1));
-        var tick = Go(cell, 6, (2, CreepStep));
+        var tick = Go(cell, 11, (2, CreepStep));
 
         Assert.True(StateOf(tick, 1).Others.Single(o => o.PlayerId == 2).Marked);
-        Assert.Contains(2, OthersOf(Go(cell, 20, (2, CreepStep)), 1));
+        Assert.Contains(2, OthersOf(Go(cell, 30, (2, CreepStep)), 1));
     }
 
     [Fact]
     public void AnOtherWhoseLockWarnsTheReceiverStaysWhileCreeping()
     {
         // The receiver stands in a sensor helmet: a lock on it climbs 7 tenths a turn to 400 and warns from 300, at turn
-        // 43. The locker creeps at 90 to 95 m, beyond a creeper's heat (88 m), within the mark range.
+        // 53 after the receiver, who first ran 10 turns west to be perceived, has been marked. The locker creeps toward it from about
+        // 95 m to 90 m, beyond a creeper's heat (88 m), within the mark range.
         var cell = TwoAt(9000, HelmetKind.Sensor);
+        Assert.Contains(1, OthersOf(Go(cell, 10, (1, -RunStep)), 2));
         Assert.Equal(1, cell.Mark(2));
 
-        Assert.DoesNotContain(2, OthersOf(Go(cell, 42, (2, CreepStep)), 1));
+        Assert.DoesNotContain(2, OthersOf(Go(cell, 50, (1, 0), (2, -CreepStep)), 1));
 
-        var tick = Go(cell, 43, (2, CreepStep));
+        var tick = Go(cell, 53, (1, 0), (2, -CreepStep));
         Assert.True(StateOf(tick, 1).Others.Single(o => o.PlayerId == 2).WarnPercent > 0);
-        Assert.Contains(2, OthersOf(Go(cell, 50, (2, CreepStep)), 1));
+        Assert.Contains(2, OthersOf(Go(cell, 60, (1, 0), (2, -CreepStep)), 1));
     }
 
     [Theory]

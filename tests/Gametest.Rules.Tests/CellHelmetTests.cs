@@ -289,6 +289,7 @@ public class CellHelmetTests
         cell.Join(1, Origin, "abc");
         cell.SetShadows(5, [new Other(7, new State(2000, 0, 0), Helmet: 1)], 0);
         cell.DropShadowsOf(5);
+        cell.Tick(0);
 
         Assert.Equal(7, cell.Mark(1));
 

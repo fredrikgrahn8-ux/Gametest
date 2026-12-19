@@ -722,7 +722,7 @@ public sealed class Cell
     /// Marks, for a member, the nearest other within <see cref="SensorLock.MarkRangeCm"/>: an own player, a bridge or
     /// a shadow, the lowest id when two are as near, and starts a lock on it at 0. Returns the target's id; null, and
     /// nothing changes, for a member that already has a lock or is downed, a player that is not a member, or no one
-    /// within range.
+    /// within range that the marker perceives (without a signature there is nothing to mark).
     /// </summary>
     public int? Mark(int markerId)
     {
@@ -735,6 +735,7 @@ public sealed class Cell
             .Where(o => o.PlayerId != markerId)
             .Select(o => (o.PlayerId, Distance: DistanceCm(marker.State, o.State)))
             .Where(o => SensorLock.InMarkRange(o.Distance))
+            .Where(o => o.Distance <= Perceiving.NearCm || marker.Perceives(o.PlayerId))
             .ToList();
         if (inRange.Count == 0)
         {
