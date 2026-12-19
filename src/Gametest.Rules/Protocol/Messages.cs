@@ -156,7 +156,11 @@ public sealed record Fire : IMessage;
 /// Server to client, reliable, every 50 turns: a cell server's load figures for the window just ended. It has no
 /// effect on the game and a client ignores it. Times are in microseconds; the bytes are means per client-second,
 /// counted as encoded payload lengths without transport headers. <paramref name="Clients"/> is the mean number of
-/// players present, rounded.
+/// players present, rounded. The first nine fields are of the window just ended (the last 50 turns); the bytes are always
+/// of the window. <paramref name="Sequence"/> numbers the windows a server has sent, from 1, so the newest of two is the
+/// higher. The <c>Run</c> fields are of the whole run so far, counted only over turns with at least one player present:
+/// the turns counted, the median and 99th percentile of the time per turn (nearest rank, to 100 microseconds), the longest
+/// turn and the longest garbage collection pause.
 /// </summary>
 [MessagePackObject]
 public sealed record ServerFigures(
@@ -168,7 +172,13 @@ public sealed record ServerFigures(
     [property: Key(5)] int LongestTurnMicros,
     [property: Key(6)] int LongestGcPauseMicros,
     [property: Key(7)] int DownBytesPerClientPerSecond,
-    [property: Key(8)] int UpBytesPerClientPerSecond) : IMessage;
+    [property: Key(8)] int UpBytesPerClientPerSecond,
+    [property: Key(9)] int Sequence,
+    [property: Key(10)] int RunTurns,
+    [property: Key(11)] int RunMedianTurnMicros,
+    [property: Key(12)] int RunP99TurnMicros,
+    [property: Key(13)] int RunLongestTurnMicros,
+    [property: Key(14)] int RunLongestGcPauseMicros) : IMessage;
 
 /// <summary>The gateway's answer to LAN discovery.</summary>
 [MessagePackObject]

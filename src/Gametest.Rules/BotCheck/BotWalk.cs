@@ -13,6 +13,12 @@ public enum WalkPattern
 
     /// <summary>Round a square loop of 60 m a side centred on the corner (0, 0), where three cell servers meet.</summary>
     Round,
+
+    /// <summary>
+    /// The load measurement's crowd: to and fro between x = -180 m and x = -20 m at its own z between 20 m and 180 m, all
+    /// inside the one deepest cell of 250 m (cell 3/-1/0, x -250 to 0 m, z 0 to 250 m), so the cell manager cannot split it.
+    /// </summary>
+    Load,
 }
 
 /// <summary>Which walks a run of bots uses.</summary>
@@ -23,6 +29,9 @@ public enum Walk
 
     /// <summary>The crowd in the west server and the rest round the corner of three servers.</summary>
     Corner,
+
+    /// <summary>Every bot crowds in the west server, for the load measurement (measurement 1).</summary>
+    Crowd,
 }
 
 /// <summary>
@@ -43,9 +52,16 @@ public static class BotWalk
         return index < count * 4 / 5 ? WalkPattern.Crowd : WalkPattern.Cross;
     }
 
-    /// <summary>The pattern for bot <paramref name="index"/> of <paramref name="count"/>: with <see cref="Walk.Corner"/> the first four fifths crowd, the rest go round.</summary>
+    /// <summary>The pattern for bot <paramref name="index"/> of <paramref name="count"/>: with <see cref="Walk.Corner"/> the first four fifths crowd, the rest go round; with <see cref="Walk.Crowd"/> all crowd.</summary>
     public static WalkPattern PatternOf(int index, int count, Walk walk)
     {
+        if (walk == Walk.Crowd)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(index);
+            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, count);
+            return WalkPattern.Load;
+        }
+
         var pattern = PatternOf(index, count);
         return walk == Walk.Corner && pattern == WalkPattern.Cross ? WalkPattern.Round : pattern;
     }
@@ -59,9 +75,12 @@ public static class BotWalk
             return Round(index, start, elapsed);
         }
 
-        var (west, east, ownZ) = pattern == WalkPattern.Crowd
-            ? (-18000, -2000, (((index * 53) % 41) - 20) * 500)
-            : (-3000, 3000, (((index * 53) % 9) - 4) * 500);
+        var (west, east, ownZ) = pattern switch
+        {
+            WalkPattern.Crowd => (-18000, -2000, (((index * 53) % 41) - 20) * 500),
+            WalkPattern.Load => (-18000, -2000, 2000 + (((index * 53) % 33) * 500)),
+            _ => (-3000, 3000, (((index * 53) % 9) - 4) * 500),
+        };
         var entryX = Math.Clamp(start.XCm, west, east);
         var walked = Math.Max(0L, elapsed.Ticks) * SpeedCmPerSecond / TimeSpan.TicksPerSecond;
 

@@ -5,7 +5,7 @@ using Gametest.Rules;
 using Gametest.Rules.BotCheck;
 using Gametest.Rules.Protocol;
 
-// dotnet Gametest.Bot.dll [--address <ip>] --count <n> --seconds <s> [--report <path>] [--walk border|corner]
+// dotnet Gametest.Bot.dll [--address <ip>] --count <n> --seconds <s> [--report <path>] [--walk border|corner|crowd]
 //
 // A run of bots in one process: each bot is a player with its own Connection to the gateway, the client's own. Without
 // an address the cluster is found on the home network by the client's own Discovery. One loop polls every bot each
@@ -171,9 +171,38 @@ if (options.Report is { } report)
 Console.WriteLine($"bots: {records.Count(r => r.Player != 0)}/{count} welcomed, {records.Sum(r => r.HandOvers)} hand-overs"
     + (options.Report is { } written ? $"; records in {written}" : string.Empty));
 measures.Finish(end);
-foreach (var line in measures.Lines())
+if (options.Walk == Walk.Crowd)
 {
-    Console.WriteLine(line);
+    var totals = BotTally.TotalOf([.. bots.Select(b => b.Tally)]);
+
+    // Of each server, the newest window any bot heard: the highest sequence number.
+    var latestFigures = new Dictionary<int, ServerFigures>();
+    foreach (var (tally, _) in bots)
+    {
+        foreach (var (server, figures) in tally.LatestFigures)
+        {
+            if (!latestFigures.TryGetValue(server, out var known) || figures.Sequence > known.Sequence)
+            {
+                latestFigures[server] = figures;
+            }
+        }
+    }
+
+    foreach (var line in BotMeasures.MeasurementOne(latestFigures, measures.BotsPerServer(), totals.BytesDown, totals.BytesUp, totals.Connected))
+    {
+        Console.WriteLine(line);
+    }
+
+    Console.WriteLine(BotMeasures.ReceivedLine([.. bots.Select(b => (b.Tally.WorldStates, b.Tally.Connected))]));
+    // Nobody crosses a border in the crowd, so measurements 4 and 7 have nothing to see.
+    Console.WriteLine("bots: measurements 4, 6 and 7 are not printed for --walk crowd");
+}
+else
+{
+    foreach (var line in measures.Lines())
+    {
+        Console.WriteLine(line);
+    }
 }
 
 if (!measures.KnowsServers && records.Any(r => r.Player != 0))

@@ -25,13 +25,13 @@ public class BotOptionsTests
     public void ParsesTheLimits()
     {
         Assert.NotNull(BotOptions.Parse(["--count", "1", "--seconds", "1"]));
-        Assert.NotNull(BotOptions.Parse(["--count", "200", "--seconds", "1"]));
+        Assert.NotNull(BotOptions.Parse(["--count", "300", "--seconds", "1"]));
     }
 
     [Theory]
     [InlineData("--count", "3", "--seconds")]
     [InlineData("--count", "0", "--seconds", "5")]
-    [InlineData("--count", "201", "--seconds", "5")]
+    [InlineData("--count", "301", "--seconds", "5")]
     [InlineData("--count", "3", "--seconds", "-1")]
     [InlineData("--count", "3", "--seconds", "0")]
     [InlineData("--count", "3", "--seconds", "5", "--speed", "3")]
@@ -50,7 +50,7 @@ public class BotOptionsTests
     [Fact]
     public void TheUsageNamesTheFlags()
     {
-        Assert.Equal("usage: Gametest.Bot [--address <ip>] --count <n> --seconds <s> [--report <path>] [--walk border|corner]", BotOptions.Usage);
+        Assert.Equal("usage: Gametest.Bot [--address <ip>] --count <n> --seconds <s> [--report <path>] [--walk border|corner|crowd]", BotOptions.Usage);
     }
 
     [Fact]
@@ -59,6 +59,12 @@ public class BotOptionsTests
         Assert.Equal(Walk.Corner, BotOptions.Parse(["--count", "5", "--seconds", "9", "--walk", "corner"])!.Walk);
         Assert.Equal(Walk.Border, BotOptions.Parse(["--count", "5", "--seconds", "9", "--walk", "border"])!.Walk);
         Assert.Equal(Walk.Border, BotOptions.Parse(["--count", "5", "--seconds", "9"])!.Walk);
+    }
+
+    [Fact]
+    public void OptionsReadWalkCrowd()
+    {
+        Assert.Equal(Walk.Crowd, BotOptions.Parse(["--count", "300", "--seconds", "9", "--walk", "crowd"])!.Walk);
     }
 
     [Fact]

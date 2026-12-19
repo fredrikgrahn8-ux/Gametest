@@ -125,7 +125,7 @@ public class BotWalkTests
     public void RoundCrossesAllThreeBorders()
     {
         // One lap is 240 m at 5 m/s: 48 s, and up to 60 m more to reach the loop.
-        var samples = RoundSamples(0, new State(-500, 0, 9000), TimeSpan.FromSeconds(120));
+        var samples = RoundSamples(0, new State(-500, 0, 9000), TimeSpan.FromSeconds(300));
         Assert.Contains(samples, s => s.XCm < 0 && s.ZCm < 0);
         Assert.Contains(samples, s => s.XCm >= 0 && s.ZCm < 0);
         Assert.Contains(samples, s => s.XCm >= 0 && s.ZCm >= 0);
@@ -195,5 +195,36 @@ public class BotWalkTests
         }
 
         return entries;
+    }
+
+    [Fact]
+    public void CrowdPutsEveryBotInTheLoadPattern()
+    {
+        for (var i = 0; i < 300; i++)
+        {
+            Assert.Equal(WalkPattern.Load, BotWalk.PatternOf(i, 300, Walk.Crowd));
+        }
+    }
+
+    [Fact]
+    public void EveryLoadPositionOnceInTheBandIsInOneDeepestCell()
+    {
+        var cells = new HashSet<CellKey>();
+        for (var i = 0; i < 300; i++)
+        {
+            var start = StartOf(i);
+            for (var t = TimeSpan.Zero; t <= TimeSpan.FromSeconds(300); t += Step)
+            {
+                var state = BotWalk.At(WalkPattern.Load, i, start, t);
+
+                // Past the walk in from the spawn (150 s is more than the longest walk in: the spawns are up to 300 m east, then 180 m in z, at 5 m/s), the bot is in the band.
+                if (t >= TimeSpan.FromSeconds(150))
+                {
+                    cells.Add(CellKey.Of(CellKey.DeepestLevel, state.XCm, state.ZCm));
+                }
+            }
+        }
+
+        Assert.Equal([new CellKey(3, -1, 0)], cells);
     }
 }

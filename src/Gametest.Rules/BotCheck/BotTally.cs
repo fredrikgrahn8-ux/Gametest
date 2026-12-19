@@ -43,6 +43,9 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
     /// <summary>The bot's own bytes up: the payload length of every message its connection sent. Transport headers are not counted.</summary>
     public long BytesUp { get; private set; }
 
+    /// <summary>How many <c>WorldState</c> messages the bot took after its <c>Welcome</c>.</summary>
+    public int WorldStates { get; private set; }
+
     /// <summary>The time from the bot's <c>Welcome</c> to its leaving; zero before either.</summary>
     public TimeSpan Connected => welcome is not null && leftAt is { } left && left > welcomedAt ? left - welcomedAt : TimeSpan.Zero;
 
@@ -56,10 +59,16 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
                 welcomedAt = at;
                 break;
             case WorldState world when welcome is not null:
+                WorldStates++;
                 measures?.Received(Player, world, at);
                 break;
             case ServerFigures figures:
-                latestFigures[figures.Server] = figures;
+                // The newest window wins, whatever order they arrive in.
+                if (!latestFigures.TryGetValue(figures.Server, out var known) || figures.Sequence >= known.Sequence)
+                {
+                    latestFigures[figures.Server] = figures;
+                }
+
                 break;
             case TestInfo info:
                 var seen = new HashSet<BorderSegment>(info.Borders);
@@ -135,6 +144,7 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
         if (leftAt is null && welcome is not null)
         {
             lostAfterWelcome = true;
+            measures?.Lost(Player);
         }
 
         Leave(at);
