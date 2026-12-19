@@ -22,10 +22,11 @@ namespace Gametest.Rules.Sending;
 /// Everything to one receiver stays within <see cref="MaxDownBytesPerTurn"/> a turn on average (30 kB/s): the turn's
 /// reliable messages, the load figures (<see cref="ServerFiguresReserveBytes"/> kept for them) and the positions. The
 /// positions get what is left; what a turn spends over the ceiling (a burst of reliable messages, say) is a debt taken
-/// from the next turns' positions. The due others get room in this order:
+/// from the next turns' positions, up to <see cref="MaxDebtTurns"/> turns' worth. The due others get room in this order:
 /// <list type="number">
-/// <item>must-go: not sent for <see cref="View.StaleAfterTurns"/> turns, the longest waiting first; these go even over
-/// the ceiling, so the receiver never stops showing an other in range;</item>
+/// <item>must-go: not sent for <see cref="MustGoTurns"/> turns, or entered that long ago and never sent, the longest
+/// waiting first; these go even over the ceiling, so the receiver never stops showing an other in range and every
+/// entered other is shown in time;</item>
 /// <item>entered: never sent yet, the nearest first, so a newly entered other is normally sent in its first turn;</item>
 /// <item>overdue: due on an earlier turn and left out, the longest waiting first, then the nearest;</item>
 /// <item>just due, the nearest first.</item>
@@ -64,11 +65,33 @@ public sealed class Outbox(int receiverId)
     /// <summary>The most bytes sent down to one receiver in one turn, on average: 30 kB/s, reliable messages included.</summary>
     public const int MaxDownBytesPerTurn = 3000;
 
-    /// <summary>The bytes a turn keeps free of positions for the cell server's load figures, which go to every player.</summary>
-    public const int ServerFiguresReserveBytes = 100;
+    /// <summary>
+    /// The bytes a turn keeps free of positions for the cell server's load figures. They go to every player once a window
+    /// of 50 turns and encode to well under 500 bytes, so 10 bytes a turn covers them.
+    /// </summary>
+    public const int ServerFiguresReserveBytes = 10;
 
-    private Dictionary<int, Rarely> _rarely = [];
-    private Dictionary<int, Effect> _effect = [];
+    /// <summary>
+    /// An other not sent a position for this many turns, or entered this many turns ago and never sent, is must-go and
+    /// is sent even over the ceiling. It is 5 turns short of <see cref="View.StaleAfterTurns"/> (30), so a lost chunk
+    /// or two still leaves the receiver a later position before it stops showing the other.
+    /// </summary>
+    public const int MustGoTurns = 25;
+
+    /// <summary>
+    /// The carried debt is at most this many turns' worth of positions, so after any burst of reliable messages the
+    /// positions come back within this many turns.
+    /// </summary>
+    public const int MaxDebtTurns = 10;
+
+    /// <summary>What was last sent of each other in range or lingering, by id.</summary>
+    private readonly Dictionary<int, Known> _known = [];
+
+    /// <summary>Counts the calls of <see cref="Next(WorldState, State, Neighbourhood?)"/>, to tell the others seen in this one.</summary>
+    private uint _stamp;
+
+    /// <summary>The turn each entered other that was never sent a position entered.</summary>
+    private readonly Dictionary<int, uint> _enteredAt = [];
 
     /// <summary>The others found in range at the last recompute; null before the first.</summary>
     private HashSet<int>? _inRange;
@@ -80,7 +103,7 @@ public sealed class Outbox(int receiverId)
     private Dictionary<int, int> _distance = [];
 
     /// <summary>The turn each other in range or lingering was last sent a position.</summary>
-    private Dictionary<int, uint> _lastSent = [];
+    private readonly Dictionary<int, uint> _lastSent = [];
 
     /// <summary>
     /// The others found beyond the range (and not lingering) at the last recompute, or since; any other not in range, not
@@ -103,9 +126,10 @@ public sealed class Outbox(int receiverId)
 
     /// <summary>
     /// Everything to send to the receiver after this turn's full state, reliable ones first. <paramref name="receiver"/> is
-    /// the receiver's own state. On a turn that is a multiple of <see cref="RecomputeEveryTurns"/>, and on the outbox's
-    /// first turn with a grid, the range is worked out again from <paramref name="grid"/>; an other not in the grid is not
-    /// in range. On any other turn an other new in <paramref name="full"/> is in range if it is within
+    /// the receiver's own state. Every <see cref="RecomputeEveryTurns"/> turns, staggered by the receiver's id so the
+    /// receivers do not all recompute on the same turn, and on the outbox's first turn with a grid, the range is worked
+    /// out again from <paramref name="grid"/>; an other not in the grid (newer than it) is checked by distance. On any
+    /// other turn an other new in <paramref name="full"/> is in range if it is within
     /// <see cref="RangeCm"/> of <paramref name="receiver"/>. With no grid every other in <paramref name="full"/> is in
     /// range and sent every turn, with no ceiling. An other sent an
     /// <see cref="OutOfRange"/> is forgotten, so it gets its <see cref="Rarely"/> and <see cref="Effect"/> again if it
@@ -121,6 +145,7 @@ public sealed class Outbox(int receiverId)
             _leftAt.Clear();
             _distance.Clear();
             _lastSent.Clear();
+            _enteredAt.Clear();
             _beyond.Clear();
             _order.Clear();
             _debt = 0;
@@ -128,7 +153,7 @@ public sealed class Outbox(int receiverId)
         }
         else
         {
-            if (_inRange is null || full.Turn % RecomputeEveryTurns == 0)
+            if (_inRange is null || ((long)full.Turn + receiverId) % RecomputeEveryTurns == 0)
             {
                 _inRange = Recompute(full, receiver, grid);
             }
@@ -146,44 +171,54 @@ public sealed class Outbox(int receiverId)
         }
 
         var sent = new List<(bool Reliable, IMessage Message)>();
-        var rarely = new Dictionary<int, Rarely>(others.Count);
-        var effect = new Dictionary<int, Effect>(others.Count);
+        _stamp++;
         foreach (var other in others)
         {
-            var r = new Rarely(other.PlayerId, other.Place, other.NoticesYou, other.Suit, other.Body);
-            if (!_rarely.TryGetValue(other.PlayerId, out var lastRarely) || lastRarely != r)
+            if (!_known.TryGetValue(other.PlayerId, out var known))
             {
-                sent.Add((true, r));
+                known = new Known(
+                    new Rarely(other.PlayerId, other.Place, other.NoticesYou, other.Suit, other.Body),
+                    new Effect(other.PlayerId, other.YourLock, other.Marked, other.WarnPercent));
+                _known[other.PlayerId] = known;
+                sent.Add((true, known.Rarely));
+                sent.Add((true, known.Effect));
+            }
+            else
+            {
+                var r = known.Rarely;
+                if (r.Place != other.Place || r.NoticesYou != other.NoticesYou || r.Suit != other.Suit || r.Body != other.Body)
+                {
+                    known.Rarely = new Rarely(other.PlayerId, other.Place, other.NoticesYou, other.Suit, other.Body);
+                    sent.Add((true, known.Rarely));
+                }
+
+                var e = known.Effect;
+                if (e.YourLock != other.YourLock || e.Marked != other.Marked || e.WarnPercent != other.WarnPercent)
+                {
+                    known.Effect = new Effect(other.PlayerId, other.YourLock, other.Marked, other.WarnPercent);
+                    sent.Add((true, known.Effect));
+                }
             }
 
-            var e = new Effect(other.PlayerId, other.YourLock, other.Marked, other.WarnPercent);
-            if (!_effect.TryGetValue(other.PlayerId, out var lastEffect) || lastEffect != e)
-            {
-                sent.Add((true, e));
-            }
-
-            rarely[other.PlayerId] = r;
-            effect[other.PlayerId] = e;
+            known.Stamp = _stamp;
         }
 
-        foreach (var gone in _rarely.Keys.Where(id => !rarely.ContainsKey(id)))
+        if (_known.Count > others.Count)
         {
-            sent.Add((true, new OutOfRange(gone)));
-            _lastSent.Remove(gone);
-        }
-
-        // A lingering other is always sent, so one not sent this turn is missing from the full state and is gone already.
-        if (_leftAt.Count > 0)
-        {
-            foreach (var missing in _leftAt.Keys.Where(id => !rarely.ContainsKey(id)).ToList())
+            // A lingering other is always among the others, so one gone now is missing from the full state.
+            foreach (var gone in _known.Where(k => k.Value.Stamp != _stamp).Select(k => k.Key).ToList())
             {
-                _leftAt.Remove(missing);
-                _order.Remove(missing);
+                sent.Add((true, new OutOfRange(gone, full.Turn)));
+                _known.Remove(gone);
+                _lastSent.Remove(gone);
+                _enteredAt.Remove(gone);
+                if (_leftAt.Remove(gone))
+                {
+                    _order.Remove(gone);
+                }
             }
         }
 
-        _rarely = rarely;
-        _effect = effect;
         if (grid is null)
         {
             foreach (var (chunk, _) in Chunks(full.Turn, [.. others.Select(o => new Moved(o.PlayerId, o.State))], full.You, long.MaxValue, 0))
@@ -208,13 +243,15 @@ public sealed class Outbox(int receiverId)
             foreach (var moved in chunk.Others)
             {
                 _lastSent[moved.PlayerId] = full.Turn;
+                _enteredAt.Remove(moved.PlayerId);
             }
 
             positionsBytes += bytes;
             sent.Add((false, chunk));
         }
 
-        _debt = Math.Max(0, _debt + reliableBytes + ServerFiguresReserveBytes + positionsBytes - MaxDownBytesPerTurn);
+        const long MaxDebt = (long)MaxDebtTurns * (MaxDownBytesPerTurn - ServerFiguresReserveBytes);
+        _debt = Math.Clamp(_debt + reliableBytes + ServerFiguresReserveBytes + positionsBytes - MaxDownBytesPerTurn, 0, MaxDebt);
         return sent;
     }
 
@@ -245,13 +282,28 @@ public sealed class Outbox(int receiverId)
 
             if (!_lastSent.TryGetValue(id, out var last))
             {
-                entered.Add(new Moved(id, state));
+                if (!_enteredAt.TryGetValue(id, out var enteredAt))
+                {
+                    enteredAt = turn;
+                    _enteredAt[id] = turn;
+                }
+
+                var waited = (long)turn - enteredAt;
+                if (waited >= MustGoTurns)
+                {
+                    mustGo.Add((waited, rank, new Moved(id, state)));
+                }
+                else
+                {
+                    entered.Add(new Moved(id, state));
+                }
+
                 continue;
             }
 
             var age = (long)turn - last;
             var every = EveryTurns(_distance.GetValueOrDefault(id, RangeCm));
-            if (age >= View.StaleAfterTurns)
+            if (age >= MustGoTurns)
             {
                 mustGo.Add((age, rank, new Moved(id, state)));
             }
@@ -353,7 +405,14 @@ public sealed class Outbox(int receiverId)
                 _leftAt.Remove(other.PlayerId);
                 _distance[other.PlayerId] = Cell.DistanceCm(receiver, other.State);
             }
-            else if (_rarely.ContainsKey(other.PlayerId))
+            else if (!grid.Has(other.PlayerId) && Cell.DistanceCm(receiver, other.State) is var distance && distance <= RangeCm)
+            {
+                // Newer than the grid, which may be a few turns old: in range by its own distance.
+                inRange.Add(other.PlayerId);
+                _leftAt.Remove(other.PlayerId);
+                _distance[other.PlayerId] = distance;
+            }
+            else if (_known.ContainsKey(other.PlayerId))
             {
                 _leftAt.TryAdd(other.PlayerId, full.Turn);
                 _distance[other.PlayerId] = Cell.DistanceCm(receiver, other.State);
@@ -454,4 +513,14 @@ public sealed class Outbox(int receiverId)
     }
 
     private static int Encoded(Positions chunk) => Codec.Encode(chunk).Length;
+
+    /// <summary>The rare values and the effect last sent of one other, and the call it was last seen in.</summary>
+    private sealed class Known(Rarely rarely, Effect effect)
+    {
+        public Rarely Rarely { get; set; } = rarely;
+
+        public Effect Effect { get; set; } = effect;
+
+        public uint Stamp { get; set; }
+    }
 }

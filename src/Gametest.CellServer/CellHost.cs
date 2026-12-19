@@ -263,8 +263,9 @@ public sealed class CellHost
 
     /// <summary>
     /// The tick, and each member's full state of it through the member's <see cref="Outbox"/>, with one
-    /// <see cref="Neighbourhood"/> built on each range recompute turn from every member's state and every other in their
-    /// full states: the changed rarely-values
+    /// <see cref="Neighbourhood"/> built every <see cref="Outbox.RecomputeEveryTurns"/> turns from every member's state and
+    /// every other in their full states (each outbox recomputes on its own staggered turn, and checks an other newer than
+    /// the grid by distance): the changed rarely-values
     /// and effects and the others gone (reliable), then the positions in packets of at most
     /// <see cref="Outbox.MaxPacketBytes"/> (unreliable), in that order. A player no longer in the tick loses its outbox,
     /// so it is sent everything afresh if it comes back.

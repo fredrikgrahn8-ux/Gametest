@@ -5,6 +5,9 @@ namespace Gametest.Rules.Tests.Sending;
 
 public class OutboxRangeTests
 {
+    /// <summary>A receiver whose range recompute turns are the multiples of five.</summary>
+    private const int Me = 0;
+
     private static readonly State Here = new(0, 0, 0);
 
     private static Other At(int id, int xCm, byte suit = 100) => new(id, new State(xCm, 0, 0), Suit: suit);
@@ -26,7 +29,7 @@ public class OutboxRangeTests
     [Fact]
     public void AnOtherBeyondAKilometreIsNeverSent()
     {
-        var outbox = new Outbox(1);
+        var outbox = new Outbox(Me);
         for (uint turn = 10; turn < 40; turn++)
         {
             var sent = Turn(outbox, turn, At(2, 5_000), At(3, 100_001));
@@ -39,7 +42,7 @@ public class OutboxRangeTests
     [Fact]
     public void AnOtherAtExactlyAKilometreIsInRange()
     {
-        var outbox = new Outbox(1);
+        var outbox = new Outbox(Me);
         var sent = Turn(outbox, 10, At(2, Outbox.RangeCm), At(3, -Outbox.RangeCm));
 
         Assert.Equal([2, 3], Positioned(sent));
@@ -48,7 +51,7 @@ public class OutboxRangeTests
     [Fact]
     public void EnteringSendsRarelyAndEffectOnce()
     {
-        var outbox = new Outbox(1);
+        var outbox = new Outbox(Me);
         Turn(outbox, 10, At(2, 200_000));
         var entering = Turn(outbox, 15, At(2, 9_000));
         var after = Turn(outbox, 16, At(2, 8_900));
@@ -63,7 +66,7 @@ public class OutboxRangeTests
     [Fact]
     public void LeavingSendsOutOfRangeAfterTwentyTurns()
     {
-        var outbox = new Outbox(1);
+        var outbox = new Outbox(Me);
         Turn(outbox, 10, At(2, 50_000));
         for (uint turn = 15; turn < 15 + Outbox.LingerTurns; turn++)
         {
@@ -74,7 +77,7 @@ public class OutboxRangeTests
 
         var gone = Turn(outbox, 15 + Outbox.LingerTurns, At(2, 150_000));
         var reliable = Assert.Single(gone, s => s.Reliable);
-        Assert.Equal(new OutOfRange(2), reliable.Message);
+        Assert.Equal(new OutOfRange(2, 15 + Outbox.LingerTurns), reliable.Message);
         Assert.Empty(Positioned(gone));
         Assert.Empty(Positioned(Turn(outbox, 36, At(2, 150_000))));
     }
@@ -82,7 +85,7 @@ public class OutboxRangeTests
     [Fact]
     public void ARarelyChangeWhileLingeringIsStillSent()
     {
-        var outbox = new Outbox(1);
+        var outbox = new Outbox(Me);
         Turn(outbox, 10, At(2, 50_000));
         Turn(outbox, 15, At(2, 150_000));
         var sent = Turn(outbox, 16, At(2, 150_000, suit: 40));
@@ -93,7 +96,7 @@ public class OutboxRangeTests
     [Fact]
     public void ComingBackWithinTheLingerSendsNothingNew()
     {
-        var outbox = new Outbox(1);
+        var outbox = new Outbox(Me);
         Turn(outbox, 10, At(2, 50_000));
         Turn(outbox, 15, At(2, 150_000));
         Turn(outbox, 20, At(2, 150_000));
@@ -109,7 +112,7 @@ public class OutboxRangeTests
     [Fact]
     public void LeavingAgainAfterComingBackLingersAfresh()
     {
-        var outbox = new Outbox(1);
+        var outbox = new Outbox(Me);
         Turn(outbox, 10, At(2, 50_000));
         Turn(outbox, 15, At(2, 150_000));
         Turn(outbox, 25, At(2, 50_000));
@@ -124,7 +127,7 @@ public class OutboxRangeTests
     [Fact]
     public void RangeIsOnlyRecomputedEveryFifthTurn()
     {
-        var outbox = new Outbox(1);
+        var outbox = new Outbox(Me);
         Turn(outbox, 10, At(2, 5_000), At(3, 200_000));
         for (uint turn = 11; turn < 15; turn++)
         {
@@ -144,7 +147,7 @@ public class OutboxRangeTests
     [Fact]
     public void AFreshOutboxComputesItsRangeOnItsFirstTurn()
     {
-        var outbox = new Outbox(1);
+        var outbox = new Outbox(Me);
         var sent = Turn(outbox, 12, At(2, 50_000), At(3, 200_000));
 
         Assert.Equal([2], Positioned(sent));
@@ -153,7 +156,7 @@ public class OutboxRangeTests
     [Fact]
     public void AnOtherMissingFromTheFullStateIsSentOutOfRangeAtOnceEvenWhileLingering()
     {
-        var outbox = new Outbox(1);
+        var outbox = new Outbox(Me);
         Turn(outbox, 10, At(2, 50_000), At(3, 50_000));
         Turn(outbox, 15, At(2, 150_000), At(3, 50_000));
         var sent = outbox.Next(World(16), Here, Grid(At(2, 150_000), At(3, 50_000)));
@@ -165,7 +168,7 @@ public class OutboxRangeTests
     [Fact]
     public void WithoutAGridEveryOtherIsInRange()
     {
-        var outbox = new Outbox(1);
+        var outbox = new Outbox(Me);
         Turn(outbox, 10, At(2, 50_000));
         Turn(outbox, 15, At(2, 150_000));
         var sent = outbox.Next(World(16, At(2, 150_000), At(3, 900_000)), Here, null);

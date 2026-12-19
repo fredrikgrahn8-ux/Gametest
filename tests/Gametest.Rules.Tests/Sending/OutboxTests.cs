@@ -116,7 +116,7 @@ public class OutboxTests
         var missing = outbox.Next(World(6, Someone(3)), Here);
         var still = outbox.Next(World(7, Someone(3)), Here);
 
-        Assert.Equal((true, new OutOfRange(2)), Assert.Single(missing, s => s.Message is OutOfRange));
+        Assert.Equal((true, new OutOfRange(2, 6)), Assert.Single(missing, s => s.Message is OutOfRange));
         Assert.DoesNotContain(still, s => s.Message is OutOfRange);
     }
 
@@ -140,6 +140,6 @@ public class OutboxTests
         Assert.Equal(chunk.You, back.You);
         Assert.Equal(new Rarely(2, 3, 1, 50, 1), Codec.Decode(Codec.Encode(new Rarely(2, 3, 1, 50, 1))));
         Assert.Equal(new Effect(2, 40, true, 60), Codec.Decode(Codec.Encode(new Effect(2, 40, true, 60))));
-        Assert.Equal(new OutOfRange(2), Codec.Decode(Codec.Encode(new OutOfRange(2))));
+        Assert.Equal(new OutOfRange(2, 9), Codec.Decode(Codec.Encode(new OutOfRange(2, 9))));
     }
 }

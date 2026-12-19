@@ -53,7 +53,9 @@ public sealed class View(int ownId)
                 return null;
             case OutOfRange outOfRange:
                 Forget(outOfRange.PlayerId);
-                _outSince[outOfRange.PlayerId] = _newestTurn;
+                // The cell server's turn, so a position sent before it and arriving after it is stale even when this view
+                // has not seen that turn yet.
+                _outSince[outOfRange.PlayerId] = Math.Max(outOfRange.Turn, _newestTurn);
                 return null;
             case PlayerLeft left:
                 Forget(left.PlayerId);

@@ -14,6 +14,8 @@ public sealed class Neighbourhood
 
     private readonly Dictionary<(long X, long Z), List<(int Id, State State)>> _squares = [];
 
+    private readonly HashSet<int> _ids = [];
+
     /// <summary>Puts every (id, state) into its square.</summary>
     public Neighbourhood(IEnumerable<(int Id, State State)> everyone)
     {
@@ -26,6 +28,7 @@ public sealed class Neighbourhood
 
         foreach (var (id, state) in last)
         {
+            _ids.Add(id);
             var key = (Square(state.XCm), Square(state.ZCm));
             if (!_squares.TryGetValue(key, out var square))
             {
@@ -36,6 +39,9 @@ public sealed class Neighbourhood
             square.Add((id, state));
         }
     }
+
+    /// <summary>Whether <paramref name="id"/> was given when this was built.</summary>
+    public bool Has(int id) => _ids.Contains(id);
 
     /// <summary>The ids at most <paramref name="radiusCm"/> from <paramref name="at"/>, by <see cref="Cell.DistanceCm"/>.</summary>
     public IReadOnlySet<int> Within(State at, int radiusCm)

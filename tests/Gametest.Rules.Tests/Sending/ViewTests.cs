@@ -152,6 +152,20 @@ public class ViewTests
     }
 
     [Fact]
+    public void AnOutOfRangeKeepsOutALateChunkSentBeforeItsTurn()
+    {
+        var view = new View(1);
+        view.Take(At(15, (2, 1500), (3, 300)));
+        // The server sent turns 16 to 19 and then, after turn 20, the reliable OutOfRange, which overtakes them.
+        Assert.Null(view.Take(new OutOfRange(2, 20)));
+        var late = view.Take(At(18, (2, 1800), (3, 310)));
+
+        Assert.NotNull(late);
+        Assert.Equal([3], late.Value.Snapshot.Others.Select(o => o.PlayerId));
+        Assert.Equal([3], view.Take(At(21, (3, 320)))!.Value.Snapshot.Others.Select(o => o.PlayerId));
+    }
+
+    [Fact]
     public void OutOfRangeRemovesButALaterRarelyBringsBack()
     {
         var view = new View(1);
