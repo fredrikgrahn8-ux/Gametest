@@ -27,6 +27,18 @@ public static class FootPlacement
     /// <summary>The most a foot is lifted above the lowered standing height, in metres.</summary>
     public const double MaxRaise = 0.5;
 
+    /// <summary>
+    /// A body drawn more than this, in metres, above the ground under it is in the air (before it first stands, or in a
+    /// fall): its feet are not put on the ground, which would stretch its legs down to it.
+    /// </summary>
+    public const double AirborneAbove = 0.6;
+
+    /// <summary>
+    /// Whether a body drawn standing at <paramref name="standing"/> is in the air over <paramref name="ground"/>, both in
+    /// metres: more than <see cref="AirborneAbove"/> over it. An unknown height (NaN) is not in the air.
+    /// </summary>
+    public static bool Airborne(double standing, double ground) => standing - ground > AirborneAbove;
+
     /// <summary>The drop and the lifts for a body drawn at <paramref name="standing"/> with its feet over the given ground heights, all in metres.</summary>
     public static FootPlaced Place(double standing, double left, double right)
     {

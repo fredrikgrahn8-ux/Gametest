@@ -139,6 +139,7 @@ public partial class PlaceholderBody : Node3D
         feetOnGround = new FeetOnGround { Name = "FeetOnGround", Ground = ground, Standing = this, Active = false };
         var legs = new TwoBoneIK3D { Name = "Legs", Active = false };
         var tilt = new FeetOnGround { Name = "FeetTilt", Lead = feetOnGround, Active = false };
+        feetOnGround.Legs = legs;
         skeleton.AddChild(feetOnGround);
         skeleton.AddChild(legs);
         skeleton.AddChild(tilt);

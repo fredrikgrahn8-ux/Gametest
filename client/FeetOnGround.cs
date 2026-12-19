@@ -15,6 +15,11 @@ namespace Gametest.Client;
 /// <para>
 /// The skeleton puts the animated pose back after it is drawn, so nothing here adds up from frame to frame.
 /// </para>
+/// <para>
+/// A body in the air (<see cref="FootPlacement.Airborne"/>: before it first stands, or in a fall) is not placed, and the
+/// first pass turns the <see cref="Legs"/> IK off until it is back on the ground, so its legs play as animated instead of
+/// stretching down to the ground.
+/// </para>
 /// </summary>
 public partial class FeetOnGround : SkeletonModifier3D
 {
@@ -30,6 +35,9 @@ public partial class FeetOnGround : SkeletonModifier3D
     // Whether the first pass placed the feet this frame: only then does the second turn them.
     private bool placed;
 
+    // Whether the IK's influence is on, as the first pass last set it.
+    private bool legsOn = true;
+
     /// <summary>The ground the feet stand on; nothing is placed without it.</summary>
     public GroundView? Ground { get; set; }
 
@@ -42,6 +50,9 @@ public partial class FeetOnGround : SkeletonModifier3D
     /// <summary>For the second pass: the first, whose wanted foot rotations it applies.</summary>
     public FeetOnGround? Lead { get; set; }
 
+    /// <summary>For the first pass: the IK that bends the legs, on only while the first pass places the feet.</summary>
+    public SkeletonModifier3D? Legs { get; set; }
+
     public override void _ProcessModificationWithDelta(double delta)
     {
         if (GetSkeleton() is not { } skeleton || !Found(skeleton))
@@ -52,6 +63,13 @@ public partial class FeetOnGround : SkeletonModifier3D
         if (Lead is null)
         {
             placed = Place(skeleton);
+            // Left on, the IK would bend the legs to where the targets were left, or down to the ground under a body in
+            // the air.
+            if (Legs is not null && placed != legsOn)
+            {
+                Legs.Influence = placed ? 1 : 0;
+                legsOn = placed;
+            }
         }
         else if (Lead.placed)
         {
@@ -75,7 +93,7 @@ public partial class FeetOnGround : SkeletonModifier3D
         return hips >= 0 && feet[0] >= 0 && feet[1] >= 0 && lowerLegs[0] >= 0 && lowerLegs[1] >= 0;
     }
 
-    /// <summary>The first pass; false if it placed nothing (no ground, or no standing point).</summary>
+    /// <summary>The first pass; false if it placed nothing (no ground, no standing point, or a body in the air).</summary>
     private bool Place(Skeleton3D skeleton)
     {
         if (Ground is null || Standing is null || Targets[0] is null || Targets[1] is null)
@@ -86,6 +104,10 @@ public partial class FeetOnGround : SkeletonModifier3D
         var toWorld = skeleton.GlobalTransform;
         var toSkeleton = toWorld.Basis.Inverse();
         var standing = Standing.GlobalPosition.Y;
+        if (FootPlacement.Airborne(standing, Ground.DrawnSurface(Standing.GlobalPosition.X, Standing.GlobalPosition.Z).Height))
+        {
+            return false;
+        }
 
         Span<Vector3> at = stackalloc Vector3[2];
         Span<float> under = stackalloc float[2];
@@ -100,8 +122,8 @@ public partial class FeetOnGround : SkeletonModifier3D
             wanted[i] = toSkeleton * tilt * toWorld.Basis * pose.Basis;
         }
 
-        var placed = FootPlacement.Place(standing, under[0], under[1]);
-        var drop = (float)placed.HipDrop;
+        var placement = FootPlacement.Place(standing, under[0], under[1]);
+        var drop = (float)placement.HipDrop;
         if (drop > 0)
         {
             var parent = skeleton.GetBoneParent(hips);
@@ -114,7 +136,7 @@ public partial class FeetOnGround : SkeletonModifier3D
             skeleton.SetBonePosePosition(hips, skeleton.GetBonePosePosition(hips) + down);
         }
 
-        Span<double?> raises = [placed.LeftRaise, placed.RightRaise];
+        Span<double?> raises = [placement.LeftRaise, placement.RightRaise];
         for (var i = 0; i < 2; i++)
         {
             var lowered = standing - drop;

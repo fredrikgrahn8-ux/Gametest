@@ -80,4 +80,28 @@ public class FootPlacementTests
         Assert.Null(placed.LeftRaise);
         Assert.Null(placed.RightRaise);
     }
+
+    [Fact]
+    public void ABodyMoreThanSixtyCentimetresUpIsInTheAir()
+    {
+        Near(0.6, FootPlacement.AirborneAbove);
+        Assert.True(FootPlacement.Airborne(standing: 12.61, ground: 12));
+        Assert.True(FootPlacement.Airborne(standing: 40, ground: 12));
+    }
+
+    [Fact]
+    public void ABodyOnOrNearTheGroundIsNotInTheAir()
+    {
+        Assert.False(FootPlacement.Airborne(standing: 12, ground: 12));
+        Assert.False(FootPlacement.Airborne(standing: 12.59, ground: 12));
+        Assert.False(FootPlacement.Airborne(standing: 0.6, ground: 0)); // exactly 0.6 m up is not over it
+        Assert.False(FootPlacement.Airborne(standing: 11, ground: 12)); // below its ground (the hips drop there)
+    }
+
+    [Fact]
+    public void AnUnknownHeightIsNotInTheAir()
+    {
+        Assert.False(FootPlacement.Airborne(standing: 12, ground: double.NaN));
+        Assert.False(FootPlacement.Airborne(standing: double.NaN, ground: 12));
+    }
 }
