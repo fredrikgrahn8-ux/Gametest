@@ -59,6 +59,15 @@ public partial class Match : Node3D
     private int? slot;
     private ControlHandoff? handoff;
     private bool hasControls;
+
+    /// <summary>
+    /// Whether the gamepad plays this window: set by a gamepad button or a stick beyond the dead zone, as a click
+    /// captures the mouse; cleared by <c>release_mouse</c>, a hand-over or the controls leaving the window.
+    /// </summary>
+    private bool gamepadPlays;
+
+    /// <summary>Whether the right stick looked last frame; only for the log line where it starts and stops.</summary>
+    private bool stickLooked;
     private Label handoffLine = null!;
     private Label childLine = null!;
     private Label perceptionLine = null!;
@@ -171,7 +180,7 @@ public partial class Match : Node3D
         AddChild(border);
         controlsLine = new Label
         {
-            Text = "A click or F1 in the other window gives the controls here",
+            Text = "A click or F1 in the other window, or Back on the gamepad there, gives the controls here",
             Visible = false,
             Position = new Vector2(16, 44),
         };
@@ -354,6 +363,7 @@ public partial class Match : Node3D
     private void SetControls(bool value)
     {
         hasControls = value;
+        gamepadPlays = false;
         controlsLine.Visible = !value;
         Input.MouseMode = value ? Input.MouseModeEnum.Captured : Input.MouseModeEnum.Visible;
     }
@@ -424,6 +434,25 @@ public partial class Match : Node3D
         }
 
         ShowLock((long)now);
+
+        var stickLooks = !smoke && hasControls && Playing && StickLooks;
+        if (stickLooks != stickLooked)
+        {
+            // A line where the stick starts and stops looking, so a run's log shows what it turned.
+            GD.Print(string.Create(
+                CultureInfo.InvariantCulture,
+                $"match: the right stick {(stickLooks ? "looks" : "rests")} at heading {headingDegrees:0.0}°, pitch {cameraPitch:0.0}°"));
+            stickLooked = stickLooks;
+        }
+
+        if (stickLooks)
+        {
+            // The right stick, read each frame with the actions' dead zone. A stick resting inside it is not pressed,
+            // and leaves the heading and the camera exactly as they were.
+            Look(
+                Gamepad.StickDegrees(Input.GetAxis("look_left", "look_right"), CameraSettings.StickDegreesPerSecond, delta),
+                Gamepad.StickDegrees(Input.GetAxis("look_up", "look_down"), CameraSettings.StickDegreesPerSecond, delta));
+        }
 
         own.Place(OwnFeet(), headingDegrees);
         if (!Input.IsActionPressed("free_look"))
@@ -754,28 +783,40 @@ public partial class Match : Node3D
             return;
         }
 
+        // A gamepad button, or a stick beyond the dead zone, takes the controls as a click does. Only the focused
+        // window hears the gamepad (project.godot), and only the window holding the controls gets this far.
+        var fromGamepad = GamepadTakes(@event);
         switch (@event)
         {
-            case InputEventKey key when handoff is not null && key.IsActionPressed("hand_over"):
+            case not null when handoff is not null && @event.IsActionPressed("hand_over"):
                 Input.MouseMode = Input.MouseModeEnum.Visible;
+                gamepadPlays = false;
                 TestMatch.AllowOtherToTakeFront();
                 handoff.SendTake();
                 break;
             case InputEventMouseMotion motion when Input.MouseMode == Input.MouseModeEnum.Captured:
-                Look(motion.Relative);
+                Look(motion.Relative.X * CameraSettings.MouseDegreesPerPixel, motion.Relative.Y * CameraSettings.MouseDegreesPerPixel);
                 break;
             case not null when @event.IsActionPressed("release_mouse"):
+                // Escape or Start: the mouse and the gamepad both let go.
                 Input.MouseMode = Input.MouseModeEnum.Visible;
+                gamepadPlays = false;
                 break;
             case InputEventMouseButton when @event.IsActionPressed("zoom_in") || @event.IsActionPressed("zoom_out"):
                 // The wheel zooms only while the mouse is captured, and never captures it: a scroll is not a click.
                 if (Input.MouseMode == Input.MouseModeEnum.Captured)
                 {
-                    var step = @event.IsActionPressed("zoom_in") ? -CameraSettings.ZoomStepMetres : CameraSettings.ZoomStepMetres;
-                    cameraDistance = CameraRig.Clamp(
-                        cameraDistance + step, CameraSettings.MinDistanceMetres, CameraSettings.MaxDistanceMetres);
+                    Zoom(@event.IsActionPressed("zoom_in"));
                 }
 
+                break;
+            case InputEventJoypadButton when fromGamepad && (@event.IsActionPressed("zoom_in") || @event.IsActionPressed("zoom_out")):
+                // The d-pad zooms, and takes the controls as any other gamepad button does.
+                gamepadPlays = true;
+                Zoom(@event.IsActionPressed("zoom_in"));
+                break;
+            case InputEventJoypadButton or InputEventJoypadMotion when fromGamepad:
+                gamepadPlays = true;
                 break;
             case InputEventMouseButton { Pressed: true }:
                 Input.MouseMode = Input.MouseModeEnum.Captured;
@@ -783,13 +824,36 @@ public partial class Match : Node3D
         }
     }
 
-    /// <summary>
-    /// Mouse motion, in pixels: X turns the heading, or the camera around the character while <c>free_look</c> is held;
-    /// Y tilts the camera, so the mouse pushed away looks up.
-    /// </summary>
-    private void Look(Vector2 relative)
+    /// <summary>Whether this window is being played: by a timeline, a captured mouse or the gamepad.</summary>
+    private bool Playing => timeline is not null || Input.MouseMode == Input.MouseModeEnum.Captured || gamepadPlays;
+
+    /// <summary>Whether the right stick is pushed beyond the dead zone (or a timeline presses a <c>look_*</c> action).</summary>
+    private static bool StickLooks =>
+        Input.IsActionPressed("look_left") || Input.IsActionPressed("look_right")
+        || Input.IsActionPressed("look_up") || Input.IsActionPressed("look_down");
+
+    /// <summary>Whether a gamepad event takes the controls: a pressed button, or an axis beyond the dead zone.</summary>
+    private static bool GamepadTakes(InputEvent? @event) => @event switch
     {
-        var turn = relative.X * CameraSettings.MouseDegreesPerPixel;
+        InputEventJoypadButton button => Gamepad.ButtonTakes(button.Pressed),
+        InputEventJoypadMotion motion => Gamepad.AxisTakes(motion.AxisValue, Gamepad.DeadZone),
+        _ => false,
+    };
+
+    /// <summary>One step of <c>zoom_in</c> (nearer) or <c>zoom_out</c> (farther), held between the limits.</summary>
+    private void Zoom(bool zoomIn)
+    {
+        var step = zoomIn ? -CameraSettings.ZoomStepMetres : CameraSettings.ZoomStepMetres;
+        cameraDistance = CameraRig.Clamp(cameraDistance + step, CameraSettings.MinDistanceMetres, CameraSettings.MaxDistanceMetres);
+    }
+
+    /// <summary>
+    /// A turn and a tilt, in degrees, from the mouse or the right stick: the turn moves the heading, or the camera around
+    /// the character while <c>free_look</c> is held. A positive tilt raises the camera to look down; the mouse pushed away
+    /// or the stick pushed up gives a negative tilt, which looks up.
+    /// </summary>
+    private void Look(double turn, double tilt)
+    {
         if (Input.IsActionPressed("free_look"))
         {
             cameraYawOffset = Wrap(cameraYawOffset + turn);
@@ -800,7 +864,7 @@ public partial class Match : Node3D
         }
 
         cameraPitch = CameraRig.Clamp(
-            cameraPitch + (relative.Y * CameraSettings.MouseDegreesPerPixel),
+            cameraPitch + tilt,
             CameraSettings.MinPitchDegrees,
             CameraSettings.MaxPitchDegrees);
     }
@@ -875,8 +939,8 @@ public partial class Match : Node3D
             return new Vector2((float)Math.Sin(facing), (float)-Math.Cos(facing)) * RunSpeed * (cheatSpeed ? CheatSpeedFactor : 1f);
         }
 
-        // At the keys, movement waits for the mouse to be captured; a timeline presses without a mouse.
-        if (timeline is null && Input.MouseMode != Input.MouseModeEnum.Captured)
+        // At the keys, movement waits for the mouse to be captured or the gamepad to play; a timeline presses without either.
+        if (!Playing)
         {
             return Vector2.Zero;
         }

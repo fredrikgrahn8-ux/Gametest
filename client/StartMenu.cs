@@ -35,6 +35,8 @@ public partial class StartMenu : Control
     private Button start = null!;
     private Button measureForward = null!;
     private Button measureMobile = null!;
+    private Button[] menuButtons = [];
+    private Control? autoFocused;
     private int measurePid;
 
     /// <summary>Goes back to the menu from <paramref name="from"/>, showing the gateway's reason for refusing.</summary>
@@ -81,6 +83,7 @@ public partial class StartMenu : Control
         measureMobile.Pressed += () => OnMeasurePressed("mobile");
         GetNode<Button>("%Bench").Pressed += () => Swap(this, new Bench());
         GetNode<Button>("%Walk").Pressed += () => Swap(this, NewWalk(null, null));
+        menuButtons = [start, measureForward, measureMobile, GetNode<Button>("%Bench"), GetNode<Button>("%Walk")];
         start.Disabled = true;
         manual.Visible = false;
         mismatch.Visible = false;
@@ -164,6 +167,7 @@ public partial class StartMenu : Control
             }
         }
 
+        FocusFirstButton();
         discovery = new Discovery();
         Search(options.Address);
     }
@@ -179,8 +183,11 @@ public partial class StartMenu : Control
         UpdateMeasureButtons();
         if (discovery is null)
         {
+            // The menu is not shown: it is on its way to the match, the bench or a measurement.
             return;
         }
+
+        FocusFirstButton();
 
         discovery.Poll();
         var now = Time.GetTicksMsec();
@@ -316,6 +323,30 @@ public partial class StartMenu : Control
         }
 
         UpdateMeasureButtons();
+    }
+
+    /// <summary>
+    /// Gives the focus to the first enabled button, in the menu's order, so a gamepad can press it with <c>ui_accept</c>
+    /// and move from it with <c>ui_up</c>, <c>ui_down</c>, <c>ui_left</c> and <c>ui_right</c>. The focus moves on when
+    /// a button before it is enabled (the cluster found) or its own is disabled, and is left alone once the player has
+    /// moved it elsewhere.
+    /// </summary>
+    private void FocusFirstButton()
+    {
+        var owner = GetViewport().GuiGetFocusOwner();
+        if (owner is not null && owner != autoFocused && owner is not BaseButton { Disabled: true })
+        {
+            return;
+        }
+
+        var first = Array.Find(menuButtons, b => b.IsVisibleInTree() && !b.Disabled);
+        if (first is null || first == owner)
+        {
+            return;
+        }
+
+        first.GrabFocus();
+        autoFocused = first;
     }
 
     /// <summary>One measurement at a time: both buttons are off while the started window is still running.</summary>
