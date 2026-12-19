@@ -10,7 +10,8 @@ namespace Gametest.Client;
 
 /// <summary>
 /// The test match: a plane with a 1 m grid, the own player moved by the keys and the mouse, the others drawn
-/// 150 ms behind through the interpolator. With the smoke flag it runs headless, never moves, and quits. With a
+/// behind through the interpolator, by as much as their states arrive apart (at least 150 ms). With the smoke
+/// flag it runs headless, never moves, and quits. With a
 /// timeline, the player of timelines presses the input actions from the Welcome on, in place of the keys. Shift (the
 /// action <c>run</c>) runs; the line at the top tells how another player takes in this one. Tab (the action
 /// <c>mark</c>) marks the nearest other, or lets go of the mark; the line under it shows the lock and the marked
