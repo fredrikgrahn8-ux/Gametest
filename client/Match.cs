@@ -22,7 +22,8 @@ namespace Gametest.Client;
 /// put-back state over 150 ms, and the next states are sent from there. With the smoke flag it runs headless, draws
 /// no ground, never moves, and quits. With a timeline, the player of timelines presses the input actions from the
 /// moment the own player first stands, in place of the keys. Shift (the
-/// action <c>run</c>) runs; the line at the top tells how another player takes in this one. Tab (the action
+/// action <c>run</c>) runs; left Ctrl, or the pad's B button (the action <c>creep</c>), creeps at 1.5 m/s and wins
+/// over run; the line at the top tells how another player takes in this one. Tab (the action
 /// <c>mark</c>) marks the nearest other, or lets go of the mark; the line under it shows the lock and the marked
 /// player's suit, and an orange ring lies at the marked player's feet. 1 (the action <c>fire</c>) fires an aimed shot
 /// at the marked player. The own suit is at the bottom left, a hit on the own player flashes in red for a second, and
@@ -52,6 +53,7 @@ public partial class Match : Node3D
     private Label status = null!;
     private Label cellServerLine = null!;
     private BorderView border = null!;
+    private BuoyView buoys = null!;
     private Label controlsLine = null!;
     private Connection? connection;
     private IPAddress address = IPAddress.Loopback;
@@ -202,6 +204,8 @@ public partial class Match : Node3D
         capsuleHalf = ((CapsuleShape3D)GetNode<CollisionShape3D>("Body/Shape").Shape).Height / 2;
         border = new BorderView { Name = "Border" };
         AddChild(border);
+        buoys = new BuoyView { Name = "Buoys" };
+        AddChild(buoys);
         controlsLine = new Label
         {
             Text = "A click or F1 in the other window, or Back on the gamepad there, gives the controls here",
@@ -488,6 +492,7 @@ public partial class Match : Node3D
         }
 
         PlaceCamera();
+        buoys.Refresh(camera.GlobalPosition, OnGround);
 
         Hitch(delta);
 
@@ -1291,6 +1296,7 @@ public partial class Match : Node3D
     private void ShowYou(You you)
     {
         downed = you.Body == (byte)Gametest.Logic.BodyState.Downed;
+        buoys.Show(you);
         var text = PerceptionText.SuitLine(you.Suit, you.Body);
         if (text != suitLine.Text || !suitLine.Visible)
         {
