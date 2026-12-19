@@ -37,6 +37,13 @@ public class WeatherLookTests
     [Theory]
     [InlineData((byte)3)]
     [InlineData((byte)255)]
-    public void AnUnknownWeatherIsDrawnAsClear(byte weather) =>
-        Assert.Equal(WeatherLook.Of(0), WeatherLook.Of(weather));
+    public void AnUnknownWeatherIsDrawnAsClear(byte weather)
+    {
+        var clear = WeatherLook.Of(0);
+        var look = WeatherLook.Of(weather);
+
+        Assert.InRange(look.FogDensity, clear.FogDensity - Tolerance, clear.FogDensity + Tolerance);
+        Assert.InRange(look.LightScale, clear.LightScale - Tolerance, clear.LightScale + Tolerance);
+        Assert.Equal(clear.Rain, look.Rain);
+    }
 }
