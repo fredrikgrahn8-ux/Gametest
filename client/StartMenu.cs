@@ -79,6 +79,12 @@ public partial class StartMenu : Control
             return;
         }
 
+        if (Terrain3DCheck.Asked(OS.GetCmdlineUserArgs()))
+        {
+            Swap(this, new Terrain3DCheck());
+            return;
+        }
+
         if (Bench.Asked(OS.GetCmdlineUserArgs()) && refusal is null && !backFromBench)
         {
             Swap(this, new Bench());
