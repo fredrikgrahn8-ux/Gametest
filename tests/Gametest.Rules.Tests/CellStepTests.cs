@@ -258,7 +258,132 @@ public class CellStepTests
         var cell = new Cell(World);
         cell.Expect(5);
 
-        Assert.Equal(UpdateResult.TakenUp, cell.Update(5, new PlayerState(9, At(Run.X + 9000, Run.Z))));
+        Assert.Equal(UpdateResult.TakenUp, cell.Update(5, new PlayerState(9, At(Run.X + 1000, Run.Z))));
+    }
+
+    [Fact]
+    public void ATurnThatRunsAheadOfTheServerClockBuysNoLongerStep()
+    {
+        var cell = Joined(At(Run.X, Run.Z), out var id);
+        cell.Tick(1);
+        cell.Update(id, new PlayerState(1, At(Run.X, Run.Z)));
+
+        // Each server turn the cheat claims 50 client turns, which would allow some 33 m, and goes 20 m.
+        var results = new List<UpdateResult>();
+        var turn = 1u;
+        var east = true;
+        for (uint server = 2; server <= 6; server++)
+        {
+            cell.Tick(server);
+            turn += 50;
+            var result = cell.Update(id, new PlayerState(turn, At(east ? Run.X + 2000 : Run.X, Run.Z)), out var refusal);
+            results.Add(result);
+            if (result == UpdateResult.Updated)
+            {
+                east = !east;
+            }
+            else
+            {
+                Assert.Equal(StepVerdict.TooFast, refusal!.Verdict);
+            }
+        }
+
+        // The slack lets the first through; then the credit grows only with the server's clock.
+        Assert.Equal(UpdateResult.Updated, results[0]);
+        Assert.Equal([UpdateResult.Refused, UpdateResult.Refused, UpdateResult.Refused, UpdateResult.Refused], results.Skip(1));
+    }
+
+    [Fact]
+    public void HonestStatesThatComeBunchedAfterAGapAreStillTaken()
+    {
+        var cell = Joined(At(Run.X, Run.Z), out var id);
+        cell.Tick(1);
+        cell.Update(id, new PlayerState(1, At(Run.X + 50, Run.Z)));
+
+        // The client counts 15 turns a second to the server's 10 and walks at 7.5 m/s, back and forth along the run.
+        // Its states come together: a server turn with none, then a few at once, and once nothing for 2 s.
+        var sent = 1u;
+        for (uint server = 2; server <= 120; server++)
+        {
+            cell.Tick(server);
+            var delivered = server % 4 == 0 && server is < 40 or > 60 ? server * 3 / 2 : sent;
+            for (var clientTurn = sent + 1; clientTurn <= delivered; clientTurn++)
+            {
+                var leg = (int)(clientTurn % 80);
+                var x = Run.X + (leg < 40 ? leg * 50 : (80 - leg) * 50);
+                Assert.Equal(UpdateResult.Updated, cell.Update(id, new PlayerState(clientTurn, At(x, Run.Z)), out var refusal));
+                Assert.Null(refusal);
+            }
+
+            sent = delivered;
+        }
+
+        Assert.True(sent >= 170);
+    }
+
+    [Fact]
+    public void ABridgeStateThatRunsAheadOfTheServerClockIsRefused()
+    {
+        var cell = Joined(At(Run.X, Run.Z), out var id);
+        cell.Tick(1);
+        cell.Update(id, new PlayerState(1, At(Run.X, Run.Z)));
+        cell.Release(id);
+
+        cell.Tick(2);
+        var first = cell.UpdateBridge(id, new PlayerState(51, At(Run.X + 2000, Run.Z)));
+        cell.Tick(3);
+        var second = cell.UpdateBridge(id, new PlayerState(101, At(Run.X, Run.Z)), out var refusal);
+
+        Assert.Equal(UpdateResult.Updated, first);
+        Assert.Equal(UpdateResult.Refused, second);
+        Assert.Equal(StepVerdict.TooFast, refusal!.Verdict);
+    }
+
+    [Fact]
+    public void AnExpectedPlayersStateThatRunsAheadOfTheServerClockIsRefused()
+    {
+        var cell = Joined(At(Run.X, Run.Z), out var id);
+        cell.Tick(1);
+        cell.Update(id, new PlayerState(1, At(Run.X, Run.Z)));
+        cell.Release(id);
+        cell.Tick(2);
+        cell.UpdateBridge(id, new PlayerState(51, At(Run.X + 2000, Run.Z)));
+        cell.Expect(id);
+
+        cell.Tick(3);
+        var result = cell.Update(id, new PlayerState(101, At(Run.X, Run.Z)), out var refusal);
+
+        Assert.Equal(UpdateResult.Refused, result);
+        Assert.Equal(StepVerdict.TooFast, refusal!.Verdict);
+    }
+
+    [Fact]
+    public void AnExpectedPlayersOlderTurnThanItsBridgeIsIgnored()
+    {
+        var cell = new Cell(World);
+        cell.Join(1, At(Run.X, Run.Z), "abc");
+        cell.Update(1, new PlayerState(20, At(Run.X + 1000, Run.Z)));
+        cell.Release(1);
+        cell.Expect(1);
+
+        Assert.Equal(UpdateResult.Ignored, cell.Update(1, new PlayerState(19, At(Run.X + 1000, Run.Z)), out var refusal));
+        Assert.Null(refusal);
+        Assert.Equal(UpdateResult.TakenUp, cell.Update(1, new PlayerState(21, At(Run.X + 1050, Run.Z))));
+    }
+
+    [Fact]
+    public void AnExpectedPlayerWithoutABridgeIsNotTakenUpOnGroundNobodyCanStandOn()
+    {
+        var cell = new Cell(World);
+        cell.Expect(5);
+
+        var result = cell.Update(5, new PlayerState(9, At(Cliff.X + 100, Cliff.Z)), out var refusal);
+
+        Assert.Equal(UpdateResult.Refused, result);
+        Assert.Equal(StepVerdict.Impassable, refusal!.Verdict);
+        Assert.Null(refusal.PutBack);
+        Assert.Empty(cell.Members);
+        Assert.Equal(UpdateResult.TakenUp, cell.Update(5, new PlayerState(10, At(Run.X, Run.Z))));
     }
 
     [Fact]
