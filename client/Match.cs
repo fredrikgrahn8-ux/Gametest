@@ -125,6 +125,17 @@ public partial class Match : Node3D
     private Welcome? welcome;
     private Player? own;
 
+    /// <summary>The world's time of day, set from the Welcome and every Positions; it drives the Sun and the sky.</summary>
+    private readonly DayClock dayClock = new();
+    private DirectionalLight3D sun = null!;
+
+    /// <summary>The scene's own Sun basis; the day's light turns it, so at T0 it stays exactly as the scene has it.</summary>
+    private Basis sceneSun;
+
+    /// <summary>The scene Sun's own <c>shadow_enabled</c>, kept while the sun gives light.</summary>
+    private bool sceneSunShadow;
+    private Godot.Environment sky = null!;
+
     /// <summary>The own body's shown speed in metres per second, not smoothed (<see cref="Gait.OwnShownSpeed"/>).</summary>
     private double ownShownSpeed;
 
@@ -183,6 +194,10 @@ public partial class Match : Node3D
         status = GetNode<Label>("Hud/Status");
         ground = GetNode<GroundView>("Ground");
         body = GetNode<CharacterBody3D>("Body");
+        sun = GetNode<DirectionalLight3D>("Sun");
+        sceneSun = sun.Basis;
+        sceneSunShadow = sun.ShadowEnabled;
+        sky = GetNode<WorldEnvironment>("Environment").Environment;
         capsuleHalf = ((CapsuleShape3D)GetNode<CollisionShape3D>("Body/Shape").Shape).Height / 2;
         border = new BorderView { Name = "Border" };
         AddChild(border);
@@ -390,6 +405,7 @@ public partial class Match : Node3D
             return;
         }
 
+        ShowDayLight();
         var now = Time.GetTicksMsec();
         if (smoke)
         {
@@ -1116,6 +1132,12 @@ public partial class Match : Node3D
                 OnWelcome(w);
                 break;
             case Positions or Rarely or Effect or OutOfRange or PlayerLeft when roster is not null && view is not null:
+                if (message is Positions positions)
+                {
+                    // Every chunk carries the turn's time of day, so a lost one costs nothing; pinned stays pinned.
+                    dayClock.Sample(positions.DayMs, welcome!.DayFixed, (long)Time.GetTicksMsec());
+                }
+
                 if (message is PlayerLeft left)
                 {
                     roster.Leave(left.PlayerId);
@@ -1296,6 +1318,7 @@ public partial class Match : Node3D
     private void OnWelcome(Welcome w)
     {
         welcome = w;
+        dayClock.Sample(w.DayMs, w.DayFixed, (long)Time.GetTicksMsec());
         roster = new Roster(w.PlayerId);
         view = new View(w.PlayerId);
         highestAtWelcome = SecondWindow.HighestAtWelcome(w.PlayerId, others.Keys);
@@ -1325,6 +1348,37 @@ public partial class Match : Node3D
         {
             DisplayServer.WindowSetTitle($"Gametest — player {w.PlayerId}");
         }
+    }
+
+    /// <summary>
+    /// Sets the Sun's angle, colour, energy and shadow and the Environment's sky energy, ambient light and fog from the world's
+    /// time of day. Before the first Welcome nothing is set, so the scene's own light shows. At <see cref="DayLight.T0Ms"/> the
+    /// numbers are exactly the scene's, so a preset pinned there draws as before.
+    /// </summary>
+    private void ShowDayLight()
+    {
+        if (!dayClock.HasTime)
+        {
+            return;
+        }
+
+        var light = DayLight.At(dayClock.Now((long)Time.GetTicksMsec()));
+        var r = DayLight.SunTurn(light.ElevationDegrees, light.AzimuthDegrees);
+        var turn = new Basis(
+            new Vector3((float)r[0], (float)r[3], (float)r[6]),
+            new Vector3((float)r[1], (float)r[4], (float)r[7]),
+            new Vector3((float)r[2], (float)r[5], (float)r[8]));
+        sun.Basis = turn * sceneSun;
+        sun.LightColor = new Color(light.Sun.Red, light.Sun.Green, light.Sun.Blue);
+        sun.LightEnergy = light.SunEnergy;
+        sky.AmbientLightEnergy = light.AmbientEnergy;
+        sky.BackgroundEnergyMultiplier = light.BackgroundEnergy;
+        sky.AmbientLightSkyContribution = light.SkyShare;
+        sky.AmbientLightColor = new Color(DayLight.AmbientColour.Red, DayLight.AmbientColour.Green, DayLight.AmbientColour.Blue);
+        sky.FogLightEnergy = light.FogEnergy;
+
+        // A sun under the horizon with no light casts no shadow; otherwise the scene's own setting.
+        sun.ShadowEnabled = light.SunShines && sceneSunShadow;
     }
 
     private void SmokeClock(ulong now)

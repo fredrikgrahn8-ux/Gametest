@@ -25,7 +25,7 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
     public IReadOnlyList<HelmetKind> Helmets { get; init; } = [];
 
     /// <summary>The world clock's start and whether it is pinned; the default when the preset has no "clock".</summary>
-    public PresetClock Clock { get; init; } = new(DayClock.DefaultStartAtMs, false);
+    public PresetClock Clock { get; init; } = PresetClock.Default;
 
     private static readonly JsonSerializerOptions Options = new() { PropertyNameCaseInsensitive = true };
 
@@ -53,7 +53,7 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
 
         var cellManager = file.CellManager is { } c ? c.ToSettings() : new CellManagerSettings();
         cellManager.Check();
-        var clock = file.Clock is { } k ? k.ToClock() : new PresetClock(DayClock.DefaultStartAtMs, false);
+        var clock = file.Clock is { } k ? k.ToClock() : PresetClock.Default;
 
         return new Preset(
             file.Name ?? string.Empty,
@@ -141,7 +141,11 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
 }
 
 /// <summary>A preset's "clock": the time of day the world starts at, and whether it stays there.</summary>
-public sealed record PresetClock(uint StartAtMs, bool Fixed);
+public sealed record PresetClock(uint StartAtMs, bool Fixed)
+{
+    /// <summary>A preset with no "clock": the day starts at 10:00 and runs.</summary>
+    public static PresetClock Default { get; } = new(DayClock.DefaultStartAtMs, false);
+}
 
 public static class Heading
 {

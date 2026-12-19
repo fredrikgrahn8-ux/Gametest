@@ -111,7 +111,16 @@ public sealed class DayClock
     private static double Wrap(double differenceMs)
     {
         var d = differenceMs % DayLengthMs;
-        return d > DayLengthMs / 2.0 ? d - DayLengthMs : d <= -DayLengthMs / 2.0 ? d + DayLengthMs : d;
+        if (d > DayLengthMs / 2.0)
+        {
+            return d - DayLengthMs;
+        }
+        else if (d <= -DayLengthMs / 2.0)
+        {
+            return d + DayLengthMs;
+        }
+
+        return d;
     }
 
     private void Take(uint server, bool fixedDay)

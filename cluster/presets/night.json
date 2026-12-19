@@ -1,0 +1,17 @@
+{
+  "name": "night",
+  "seed": 1,
+  "clock": { "startAt": "23:40", "fixed": false },
+  "places": [ { "xCm": -250, "zCm": 0, "headingCentiDegrees": 9000 }, { "xCm": 250, "zCm": 0, "headingCentiDegrees": -9000 } ],
+  "timeline": [
+    { "frame": 30, "action": "move_forward", "down": true },
+    { "frame": 45, "action": "move_forward", "down": false },
+    { "frame": 120, "action": "move_right", "down": true },
+    { "frame": 135, "action": "move_right", "down": false }
+  ],
+  "checkpoints": [
+    { "frame": 20, "name": "after-loading" },
+    { "frame": 100, "name": "after-walking" },
+    { "frame": 170, "name": "after-strafing" }
+  ]
+}
