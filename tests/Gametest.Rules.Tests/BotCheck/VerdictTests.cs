@@ -184,6 +184,51 @@ public class VerdictTests
         Assert.Equal(new Floors(12, 2), Verdict.ParseFloors("""{ "handOversAtLeast": 12, "cellMovesAtLeast": 2 }"""));
     }
 
+    [Fact]
+    public void FloorsFileWithoutTheLedgerKeyHasNoLedgerFloor()
+    {
+        var floors = Verdict.ParseFloors("""{ "handOversAtLeast": 12, "cellMovesAtLeast": 2 }""");
+
+        Assert.Equal(0, floors!.LedgerTransfersAtLeast);
+    }
+
+    [Fact]
+    public void FloorsFileReadsTheLedgerKey()
+    {
+        var floors = Verdict.ParseFloors("""{ "handOversAtLeast": 12, "cellMovesAtLeast": 2, "ledgerTransfersAtLeast": 200 }""");
+
+        Assert.Equal(new Floors(12, 2, 200), floors);
+    }
+
+    [Theory]
+    [InlineData("-1")]
+    [InlineData("\"many\"")]
+    [InlineData("2.5")]
+    public void FloorsFileWithABadLedgerKeyThrowsNamingIt(string value)
+    {
+        var e = Assert.Throws<InvalidDataException>(() => Verdict.ParseFloors("{ \"handOversAtLeast\": 1, \"cellMovesAtLeast\": 1, \"ledgerTransfersAtLeast\": " + value + " }"));
+
+        Assert.Contains("ledgerTransfersAtLeast", e.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void LedgerTransfersUnderTheFloorIsRed()
+    {
+        var floors = new Floors(40, 3, 200);
+        var ledger = LedgerOf(40, 50, 10, 199);
+
+        Assert.False(Verdict.IsGreen(Zero, Good, floors, ledger));
+        Assert.Equal("bot check: red: ledger transfers 199, under the floor ledgerTransfersAtLeast 200", Verdict.Lines(Zero, Good, floors, ledger)[^1]);
+    }
+
+    [Fact]
+    public void LedgerTransfersAtTheFloorIsGreen()
+    {
+        var floors = new Floors(40, 3, 200);
+
+        Assert.True(Verdict.IsGreen(Zero, Good, floors, LedgerOf(40, 50, 10, 200)));
+    }
+
     [Theory]
     [InlineData("not json", "not valid JSON")]
     [InlineData("""{ "cellMovesAtLeast": 2 }""", "handOversAtLeast")]

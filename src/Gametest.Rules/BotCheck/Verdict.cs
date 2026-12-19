@@ -3,8 +3,11 @@ using System.Text.Json;
 
 namespace Gametest.Rules.BotCheck;
 
-/// <summary>The owner's floors for the bot check's figures, from <c>thresholds/bot-check.json</c>.</summary>
-public sealed record Floors(int HandOversAtLeast, int CellMovesAtLeast);
+/// <summary>
+/// The owner's floors for the bot check's figures, from <c>thresholds/bot-check.json</c>. The ledger floor
+/// (<c>ledgerTransfersAtLeast</c>) is optional: a file without it has no ledger floor (0).
+/// </summary>
+public sealed record Floors(int HandOversAtLeast, int CellMovesAtLeast, int LedgerTransfersAtLeast = 0);
 
 /// <summary>
 /// The figures of one bot-check run besides the three counts: the hand-overs the bots saw, the cell moves in the
@@ -72,7 +75,10 @@ public static class Verdict
                 throw new InvalidDataException("The floors are not an object.");
             }
 
-            return new Floors(Floor(root, "handOversAtLeast"), Floor(root, "cellMovesAtLeast"));
+            return new Floors(
+                Floor(root, "handOversAtLeast"),
+                Floor(root, "cellMovesAtLeast"),
+                root.TryGetProperty("ledgerTransfersAtLeast", out _) ? Floor(root, "ledgerTransfersAtLeast") : 0);
         }
         catch (JsonException e)
         {
@@ -201,6 +207,11 @@ public static class Verdict
         if (ledger.Sum.Transfers == 0)
         {
             reasons.Add("ledger empty");
+        }
+
+        if (floors is not null && ledger.Sum.Transfers < floors.LedgerTransfersAtLeast)
+        {
+            reasons.Add(Invariant($"ledger transfers {ledger.Sum.Transfers}, under the floor ledgerTransfersAtLeast {floors.LedgerTransfersAtLeast}"));
         }
 
         // The bot check sends every booking twice on purpose, so no refused duplicate means the key was never exercised.
