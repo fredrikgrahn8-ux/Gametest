@@ -1,6 +1,7 @@
 # Batches 7 to 20: the sheets judge, the body on real ground, signature, and the ledger — roadmap
 
-Written 19 December 2026, for the owner to review once. After the owner's yes, the AI writes each batch's detailed
+Written 19 December 2026, for the owner to review once. Approved by the owner on 19 December 2026, with the two
+clarifications of batches 8 and 10 and points 1 to 4 below. After the owner's yes, the AI writes each batch's detailed
 task plan just before building it, and builds the batches in order without asking again, overnight and on.
 
 Its own decisions and the questions only the owner can answer are collected in a report each morning, as before.
@@ -92,13 +93,20 @@ Today the test match is played on a flat floor. A5 needs the ground of batches 4
   - The capsule stands on it.
   - The preset `two-close` places the two players in the valley.
   - Everything else stays as it is.
-- **8.2, the server checks each step** against `Ground` (concept 16.6):
-  - the top speed, walking and running, as constants in the rule library;
-  - the slope: a step onto ground that `Passable` refuses is not taken;
-  - a margin of a few centimetres for the height.
+- **8.2, the server checks each step, with no physics engine** (concept 16.6). The client moves with Godot's
+  physics and shows its own character at once. The server checks each step, from the last good state to the new
+  one, deterministically against `Ground` (the same code and integers as batch 4):
+  - **top speed:** the distance over the time, walking and running, with a small margin; the speeds are constants
+    in the rule library;
+  - **the line between start and end:** sampled about every metre; at each point `Passable` must hold, so no slope
+    above 45° and nothing under water;
+  - **height:** within a few centimetres of the ground.
 
-  A step that breaks a rule is corrected back: the server sends the player its last good state, reliably. Repeated
-  breaches are logged with the player's id.
+  That is a handful of look-ups per step, with no mesh and no physics: cheap at 300 players and ten steps a second.
+  - **Prepared for simple volumes:** the check takes a list of obstacles (boxes and capsules), empty for now. Things
+    from C2 and structures from stage M join it without the check being rewritten.
+  - **A step that breaks a rule is corrected back:** the server sends the player its last good state, reliably,
+    and the client glides back to it. Repeated breaches are logged with the player's id.
 - **8.3, a cheat to prove it:**
   - `--cheat-speed` and `--cheat-climb` are client flags for tests only. They make the client claim a step it may
     not take.
@@ -136,11 +144,23 @@ Quaternius as the base.** The base body of MPFB2 belongs to character creation, 
   - Quaternius *Universal Animation Library*, CC0;
   - Quaternius *Universal Base Characters*, CC0. It is made for the same rig, and its plain body stands in until
     the characters' trial (rule 4).
+- **The body is a placeholder, marked as such:**
+  - it lives in `client/placeholder/quaternius-body/`, with a README saying that MPFB2's base body replaces it;
+  - the code calls it `PlaceholderBody`;
+  - the pull request says the same.
+- **The movements are bound to Godot's humanoid profile, not to Quaternius's bone names.**
+  - On import, a `BoneMap` maps the rig to `SkeletonProfileHumanoid`.
+  - When MPFB2's body comes, it gets its own `BoneMap` to the same profile, and the same movements play on it.
+    Retargeting against the rest pose takes the different proportions.
 - **10.1, the body and three movements:**
   - standing, walking and running, blended by the speed each player is shown at;
   - another player's movement follows the interpolated state of batch 6.
 - **10.2, the feet on the ground:** the feet are placed by Godot's IK on the ground of batch 8, so no one floats
   on the slope.
+- **10.3, tests of the binding:**
+  - the animation library uses only the profile's bone names;
+  - the walk cycle is played on a second body with other proportions, for example the same body with longer legs,
+    and the feet do not slide.
 
 **The scene frames change again**, and the owner approves them again.
 
