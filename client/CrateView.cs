@@ -19,14 +19,27 @@ public partial class CrateView : Node3D
 
     private static readonly Color PlywoodColour = new(0.78f, 0.62f, 0.40f);
 
+    private uint lastTurn;
+
     private readonly List<(MeshInstance3D Box, BoxMesh Mesh, Label3D Label)> pool = [];
 
+    /// <summary>The crates of the last message shown, for the client to choose from when it picks one up.</summary>
+    public ThingSeen[] Seen { get; private set; } = [];
+
     /// <summary>Shows exactly these crates: reuses the boxes it has, makes more when needed and hides the rest.</summary>
-    /// <param name="things">The newest message; an empty one clears every crate.</param>
+    /// <param name="things">The newest message, an empty one clearing every crate; one older than the last shown is ignored.</param>
     /// <param name="onGround">The drawn point on the ground for a place in centimetres.</param>
     public void ShowThings(ThingsNear things, Func<int, int, Vector3> onGround)
     {
+        if (things.Turn < lastTurn)
+        {
+            // Crates move now, and an unreliable message can arrive late: an older picture is not shown.
+            return;
+        }
+
+        lastTurn = things.Turn;
         var seen = things.Things ?? [];
+        Seen = seen;
         while (pool.Count < seen.Length)
         {
             pool.Add(MakeBox());

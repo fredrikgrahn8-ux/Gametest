@@ -39,4 +39,15 @@ public class CratePresetTests
         // Heading -9000 faces (sin h, -cos h) = (-1, 0): west, so 300 cm in front is 300 cm less in x.
         Assert.Equal([(1, -110_300, 0, CrateRecipe.First), (2, -110_300, 500, CrateRecipe.First)], preset.Crates);
     }
+
+    [Fact]
+    public void TheCrateGivePresetPutsOneCrateBetweenTwoPlayersTwoMetresApart()
+    {
+        var preset = Preset.Parse(ClientProject.RepoFile("cluster", "presets", "crate-give.json"));
+
+        Assert.Equal("crate-give", preset.Name);
+        Assert.Equal(new State(-110_000, 0, -9000), preset.PlaceFor(0));
+        Assert.Equal(new State(-110_000, 200, -9000), preset.PlaceFor(1));
+        Assert.Equal([(1, -110_100, 100, CrateRecipe.First)], preset.Crates);
+    }
 }
