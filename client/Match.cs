@@ -54,6 +54,7 @@ public partial class Match : Node3D
     private Label cellServerLine = null!;
     private BorderView border = null!;
     private BuoyView buoys = null!;
+    private TraceView traces = null!;
     private Label controlsLine = null!;
     private Connection? connection;
     private IPAddress address = IPAddress.Loopback;
@@ -222,6 +223,8 @@ public partial class Match : Node3D
         AddChild(border);
         buoys = new BuoyView { Name = "Buoys" };
         AddChild(buoys);
+        traces = new TraceView { Name = "Traces" };
+        AddChild(traces);
         controlsLine = new Label
         {
             Text = "A click or F1 in the other window, or Back on the gamepad there, gives the controls here",
@@ -1210,6 +1213,9 @@ public partial class Match : Node3D
                     ShowWorld(taken.Snapshot, taken.Moved);
                 }
 
+                break;
+            case TracesNear near when welcome is not null:
+                traces.Show(near, OnGround);
                 break;
             case TestInfo info:
                 ShowTestInfo(info);

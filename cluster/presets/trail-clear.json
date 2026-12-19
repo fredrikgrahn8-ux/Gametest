@@ -1,0 +1,17 @@
+{
+  "name": "trail-clear",
+  "seed": 1,
+  "clock": { "startAt": "10:00", "fixed": true },
+  "weather": { "is": "clear", "turns": false },
+  "places": [ { "xCm": -110000, "zCm": 0, "headingCentiDegrees": -9000 }, { "xCm": -110000, "zCm": 500, "headingCentiDegrees": -9000 } ],
+  "timeline": [
+    { "frame": 30, "action": "run", "down": true },
+    { "frame": 30, "action": "move_forward", "down": true },
+    { "frame": 1800, "action": "move_forward", "down": false },
+    { "frame": 1800, "action": "run", "down": false }
+  ],
+  "checkpoints": [
+    { "frame": 20, "name": "trail-start" },
+    { "frame": 1800, "name": "trail-end" }
+  ]
+}
