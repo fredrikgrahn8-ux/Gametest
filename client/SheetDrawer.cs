@@ -101,7 +101,7 @@ public partial class SheetDrawer : Node
         }
 
         var styleName = Value(args, StylePrefix);
-        var style = CarbineStyle.Plain;
+        var style = CarbineStyle.Chosen;
         if (styleName is not null)
         {
             style = CarbineStyle.Named(styleName);

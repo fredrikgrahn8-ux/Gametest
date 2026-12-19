@@ -42,6 +42,9 @@ public static class CarbineBench
         ("J (c5)", Named("c5")),
     ];
 
+    /// <summary>The index in <see cref="Styles"/> of the chosen form, where the picker starts.</summary>
+    public static int StartStyleIndex { get; } = IndexOfChosen();
+
     /// <summary>The recipe with every slider at the midpoint of its range and seed 0.</summary>
     public static CarbineRecipe Middle() => new(360, 210, 260, 65, 240, 175, 180, 50, 0);
 
@@ -174,4 +177,17 @@ public static class CarbineBench
 
     private static CarbineRecipe Make(CarbineRecipe r, int a, int b, int c, int d, int e, int f, int g, int h) =>
         new(a, b, c, d, e, f, g, h, r.Seed);
+
+    private static int IndexOfChosen()
+    {
+        for (var i = 0; i < Styles.Count; i++)
+        {
+            if (Styles[i].Style == CarbineStyle.Chosen)
+            {
+                return i;
+            }
+        }
+
+        throw new InvalidOperationException("the chosen form is not among the bench's forms");
+    }
 }

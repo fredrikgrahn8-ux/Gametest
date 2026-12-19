@@ -69,6 +69,13 @@ public class CarbineBenchTests
     }
 
     [Fact]
+    public void TheBenchStartsOnTheChosenForm()
+    {
+        Assert.Equal(CarbineStyle.Chosen, CarbineBench.Styles[CarbineBench.StartStyleIndex].Style);
+        Assert.Equal("J (c5)", CarbineBench.Styles[CarbineBench.StartStyleIndex].Label);
+    }
+
+    [Fact]
     public void StylesAreTheFourGoOnForms()
     {
         Assert.Equal(["F (c1)", "G (c2)", "I (c4)", "J (c5)"], CarbineBench.Styles.Select(s => s.Label));

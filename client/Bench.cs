@@ -43,7 +43,7 @@ public partial class Bench : Control
     private readonly List<Label> sliderValues = [];
 
     private CarbineRecipe recipe = CarbineBench.Middle();
-    private CarbineStyle style = CarbineBench.Styles[0].Style;
+    private CarbineStyle style = CarbineBench.Styles[CarbineBench.StartStyleIndex].Style;
     private int nextSeed = 1;
     private Vector2 frame = SingleFrame;
 
@@ -107,7 +107,7 @@ public partial class Bench : Control
             forms.AddItem(label);
         }
 
-        forms.Selected = 0;
+        forms.Selected = CarbineBench.StartStyleIndex;
         forms.ItemSelected += index =>
         {
             style = CarbineBench.Styles[(int)index].Style;
