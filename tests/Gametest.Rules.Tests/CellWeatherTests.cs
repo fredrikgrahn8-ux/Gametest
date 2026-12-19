@@ -8,7 +8,9 @@ namespace Gametest.Rules.Tests;
 public class CellWeatherTests
 {
     private const int BuoyX = -120_000;
-    private const int WalkerX = BuoyX + 2200;
+    private const int WalkerZ = 2200;
+    private const int Heading = -9000;
+    private const int Step = 33;
     private const long Origin = 1_766_000_000_000;
 
     private static WorldClock Pinned(string face, Weather weather) =>
@@ -18,13 +20,17 @@ public class CellWeatherTests
     {
         var cell = new Cell(Ground.SmallWorld);
         cell.SetDay(clock, Origin);
-        cell.Join(1, new State(WalkerX, 0, 0), "abc");
-        Assert.Equal(GroundKind.Soft, Ground.SmallWorld.KindAt(WalkerX, 0));
+        // The preset walk: from 5 steps east of the post towards -x along z = 2200, 22 m from the buoy at the post.
+        var startX = BuoyX + (5 * Step);
+        cell.Join(1, new State(startX, WalkerZ, Heading), "abc");
+        Assert.Equal(GroundKind.Soft, Ground.SmallWorld.KindAt(BuoyX, WalkerZ));
+        Assert.Equal(GroundKind.Soft, Ground.SmallWorld.KindAt(startX, WalkerZ));
+        Assert.True(Sightline.Clear(Ground.SmallWorld, BuoyX, 0, BuoyX, WalkerZ));
 
         IReadOnlyList<(int PlayerId, WorldState Message)> tick = [];
         for (var turn = 1u; turn <= 5; turn++)
         {
-            cell.Update(1, new PlayerState(turn, new State(WalkerX + ((int)turn * 33), 0, 0)));
+            cell.Update(1, new PlayerState(turn, new State(startX - ((int)turn * Step), WalkerZ, Heading)));
             tick = cell.Tick(turn);
         }
 
