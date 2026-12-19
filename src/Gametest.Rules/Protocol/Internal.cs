@@ -293,5 +293,5 @@ public sealed record LedgerSumReply(
     [property: Key(2)] long Sunk,
     [property: Key(3)] long Transfers) : IInternalMessage
 {
-    public bool IsValid() => Exists >= 0 && Sourced >= 0 && Sunk >= 0 && Transfers >= 0;
+    public bool IsValid() => Sourced >= 0 && Sunk >= 0 && Transfers >= 0;
 }

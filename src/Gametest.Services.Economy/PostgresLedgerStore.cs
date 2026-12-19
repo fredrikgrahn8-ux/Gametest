@@ -179,7 +179,7 @@ public sealed class PostgresLedgerStore : ILedgerStore
         var command = dataSource.CreateCommand(InsertRejected);
         await using (command.ConfigureAwait(false))
         {
-            command.Parameters.Add(new NpgsqlParameter { Value = key });
+            command.Parameters.Add(new NpgsqlParameter { Value = key.Length > 96 ? key[..96] : key });
             command.Parameters.Add(new NpgsqlParameter { Value = (short)outcome });
             await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }

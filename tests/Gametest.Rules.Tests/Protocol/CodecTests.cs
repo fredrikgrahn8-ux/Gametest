@@ -723,7 +723,8 @@ public class CodecTests
         Assert.False(new BookReply("", 0).IsValid());
         Assert.False(new BookReply("k", 5).IsValid());
         Assert.True(new BookReply("k", 4).IsValid());
-        Assert.False(new LedgerSumReply(-1, 0, 0, 0).IsValid());
+        Assert.True(new LedgerSumReply(-1, 0, 0, 0).IsValid());
+        Assert.False(new LedgerSumReply(0, -1, 0, 0).IsValid());
         Assert.Null(Codec.TryDecodeInternal<BookRequest>(Codec.EncodeInternal(new BookRequest("", "a", "b", 1, ""))));
     }
 }

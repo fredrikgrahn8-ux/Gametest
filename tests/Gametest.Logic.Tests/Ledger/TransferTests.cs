@@ -66,7 +66,7 @@ public class TransferTests
         Assert.Equal(BookOutcome.Invalid, Transfer.Check(Make(from: "player:1", to: "source:trial-grant")));
 
     [Fact]
-    public void ASourceCannotPayASink() =>
+    public void ASourceMayPayASinkDirectly() =>
         Assert.Equal(BookOutcome.Booked, Transfer.Check(Make(from: "source:trial-grant", to: "sink:trial-upkeep")));
 
     [Fact]

@@ -157,7 +157,7 @@ public class LedgerBookTests
     }
 
     [Fact]
-    public void AOneSidedPlantedBalanceIsReportedAsNotHolding()
+    public void ASumThatDoesNotAddUpDoesNotHold()
     {
         // A holds-check that only looks at the book's own totals cannot see a planted entry; the sum shows it.
         var sum = new LedgerSum(Exists: 11, Sourced: 10, Sunk: 0, Transfers: 1);

@@ -3,6 +3,7 @@ using System.Xml.Linq;
 using Gametest.Rules.Ledger;
 using Gametest.Rules.Services;
 using Gametest.ServiceHost;
+using Gametest.Services.Economy;
 
 namespace Gametest.Rules.Tests.Services;
 
@@ -32,9 +33,23 @@ public class StrangersTests
             // The economy keeps its ledger in PostgreSQL, so it alone has Npgsql; no module has any other package.
             Assert.All(
                 xml.Descendants("PackageReference").Select(r => (string?)r.Attribute("Include")),
-                package => Assert.Equal("Npgsql", package));
+                package => Assert.True(PackageIsAllowed(project, package), $"{Path.GetFileName(project)} may not reference {package}."));
         }
     }
+
+    [Fact]
+    public void OnlyTheEconomyMayReferenceNpgsql()
+    {
+        Assert.True(PackageIsAllowed("src/Gametest.Services.Economy/Gametest.Services.Economy.csproj", "Npgsql"));
+        Assert.False(PackageIsAllowed("src/Gametest.Services.Economy/Gametest.Services.Economy.csproj", "Newtonsoft.Json"));
+        Assert.False(PackageIsAllowed("src/Gametest.Services.Social/Gametest.Services.Social.csproj", "Npgsql"));
+        Assert.False(PackageIsAllowed("src/Gametest.Services.Social/Gametest.Services.Social.csproj", null));
+    }
+
+    private static bool PackageIsAllowed(string projectPath, string? package) =>
+        package == "Npgsql"
+        && Path.GetFileName(projectPath) == "Gametest.Services.Economy.csproj"
+        && Path.GetFileName(Path.GetDirectoryName(projectPath)) == "Gametest.Services.Economy";
 
     [Fact]
     public void OnlyTheServiceHostAndTheTestsReferenceAModule()
@@ -83,8 +98,9 @@ public class StrangersTests
         Assert.Equal(9, ServiceModules.All.Count);
         foreach (var type in ServiceModules.All.Select(m => m.GetType()))
         {
-            // A handle to the ledger's store is not state of the module: the ledger is kept in the store.
-            Assert.All(AllInstanceFields(type).Where(f => f.FieldType != typeof(ILedgerStore)), f => Assert.Equal(typeof(ServiceModule), f.DeclaringType));
+            // The economy's handle to the ledger's store is not state of the module: the ledger is kept in the store.
+            // No other module is excused.
+            Assert.All(AllInstanceFields(type).Where(f => !(type == typeof(EconomyModule) && f.FieldType == typeof(ILedgerStore))), f => Assert.Equal(typeof(ServiceModule), f.DeclaringType));
             Assert.Empty(type.GetFields(BindingFlags.Static | all));
         }
     }
