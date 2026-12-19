@@ -32,6 +32,10 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
     private readonly Dictionary<int, ServerFigures> latestFigures = [];
     private View? view;
     private uint? countedTurn;
+    private int[] carried = [];
+
+    /// <summary>The ids of the crates the bot carries, by its cell server's last <see cref="BackpackNow"/>; none before one.</summary>
+    public IReadOnlyList<int> Carried => carried;
 
     /// <summary>The bot's player id from its <c>Welcome</c>; 0 before it.</summary>
     public int Player => welcome?.PlayerId ?? 0;
@@ -109,6 +113,10 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
                 break;
             case ThingsNear:
                 // The crates near the bot are for a player's eyes; the bot check has no use for them yet.
+                break;
+            case BackpackNow backpack:
+                // What the bot carries now, as its cell server says; a refusal comes with the same list.
+                carried = [.. backpack.Carried.Select(t => t.Id)];
                 break;
             case CoarseMarks:
                 // The coarse markers are for a player's senses; the bot check has no use for them.

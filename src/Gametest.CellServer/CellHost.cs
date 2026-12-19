@@ -105,6 +105,9 @@ public sealed class CellHost
     private readonly Stopwatch bookingClock = Stopwatch.StartNew();
     private long bookingsLoggedAtMs;
     private uint? lastBookedTurn;
+
+    // Whether the preset's crates have been put in the booking outbox; done in the first turn.
+    private bool cratesPlaced;
     private DateTimeOffset verdictAt = DateTimeOffset.UtcNow;
     private bool silentSaid;
 
@@ -209,6 +212,9 @@ public sealed class CellHost
             return;
         }
 
+        // The ledger's answers first, so this turn's actions see what it has booked.
+        TakeLedgerReplies(turn, toPlayers);
+
         while (inbox.TryRead(out var item))
         {
             Handle(item, turn, toPlayers, toServers);
@@ -270,10 +276,8 @@ public sealed class CellHost
             Direct?.Send(neighbour, data);
         }
 
-        if (LedgerTrial)
-        {
-            await BookTrialAsync(turn, cancellation).ConfigureAwait(false);
-        }
+        await BookAsync(turn, cancellation).ConfigureAwait(false);
+        await AskThingsAsync(turn, cancellation).ConfigureAwait(false);
 
         AddFiguresAtWindowEnd(toPlayers);
         foreach (var (playerId, reliable, message) in toPlayers)
@@ -286,10 +290,11 @@ public sealed class CellHost
     }
 
     /// <summary>
-    /// The ledger trial: settles the replies that came, adds this turn's bookings for the members, and sends what is due,
-    /// the unanswered ones again with their key. A failed send is not a failure: the booking is due again in a second.
+    /// The ledger's answers that came since the last turn: each booking reply settles its booking, and the cell applies
+    /// the ones for its things (<see cref="Cell.Settle"/>); each things answer is taken with the turn it was asked in
+    /// (<see cref="Cell.TakeThings"/>). Every member whose backpack changed, or whose action was refused, is told.
     /// </summary>
-    private async Task BookTrialAsync(uint turn, CancellationToken cancellation)
+    private void TakeLedgerReplies(uint turn, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
     {
         while (inbox.TryReadBookReply(out var data))
         {
@@ -297,10 +302,81 @@ public sealed class CellHost
             if (Codec.TryDecodeInternal<BookReply>(data) is { } reply && reply.IsValid())
             {
                 bookings.Settle(reply.Key, (BookOutcome)reply.Outcome);
+                foreach (var (playerId, message) in cell.Settle(reply.Key, (BookOutcome)reply.Outcome, turn))
+                {
+                    toPlayers.Add((playerId, true, message));
+                }
             }
         }
 
+        while (inbox.TryReadThingsReply(out var asked, out var data))
+        {
+            if (Codec.TryDecodeInternal<ThingsReply>(data) is { } reply)
+            {
+                foreach (var (playerId, message) in cell.TakeThings(reply, asked))
+                {
+                    toPlayers.Add((playerId, true, message));
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// A member's pick-up, put-down or hand-over: the cell's booking goes into the outbox, to be sent this turn and
+    /// again until answered; a refusal is answered at once with the member's backpack.
+    /// </summary>
+    private void Act(int playerId, ThingAction action, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers, uint turn)
+    {
+        if (action.Booking is { } booking)
+        {
+            if (bookings.Waiting >= BookingOutbox.MaxWaiting)
+            {
+                // The outbox is full: the action is refused now rather than held pending without a booking.
+                foreach (var (refusedId, message) in cell.Settle(booking.Key, BookOutcome.Invalid, turn))
+                {
+                    toPlayers.Add((refusedId, true, message));
+                }
+
+                return;
+            }
+
+            bookings.Add(booking, bookingClock.ElapsedMilliseconds);
+            log.WriteLine($"{playerId} books {booking.Key}");
+        }
+        else if (action.Refusal != ThingRefusal.None && cell.BackpackOf(playerId, action.Refusal) is { } refused)
+        {
+            toPlayers.Add((playerId, true, refused));
+        }
+    }
+
+    /// <summary>
+    /// The bookings: in the first turn the preset's crates are placed (each cell server sends them, the first is booked,
+    /// the rest are Duplicate); with the ledger trial, this turn's trial bookings for the members; then what is due is
+    /// sent, the unanswered ones again with their key. A failed send is not a failure: the booking is due again in a second.
+    /// </summary>
+    private async Task BookAsync(uint turn, CancellationToken cancellation)
+    {
         var now = bookingClock.ElapsedMilliseconds;
+        if (!cratesPlaced)
+        {
+            cratesPlaced = true;
+            foreach (var (id, xCm, zCm, _) in preset.Crates)
+            {
+                bookings.Add(ThingBookings.Place(id, xCm, zCm), now);
+            }
+        }
+
+        if (LedgerTrial)
+        {
+            AddTrialBookings(turn, now);
+        }
+
+        await SendBookingsAsync(now, cancellation).ConfigureAwait(false);
+    }
+
+    /// <summary>Adds this turn's trial bookings for the members, catching up on the turns since the last.</summary>
+    private void AddTrialBookings(uint turn, long now)
+    {
         var last = lastBookedTurn ?? (turn > 0 ? turn - 1 : 0);
         int[] members = [.. cell.Members.Select(m => m.PlayerId)];
         foreach (var t in TrialBookings.TurnsToBook(last, turn))
@@ -312,7 +388,10 @@ public sealed class CellHost
         }
 
         lastBookedTurn = Math.Max(last, turn);
+    }
 
+    private async Task SendBookingsAsync(long now, CancellationToken cancellation)
+    {
         foreach (var booking in bookings.Due(now, MaxBookingSendsPerTurn))
         {
             try
@@ -325,12 +404,34 @@ public sealed class CellHost
             }
         }
 
-        if (now - bookingsLoggedAtMs >= 10_000)
+        if (LedgerTrial && now - bookingsLoggedAtMs >= 10_000)
         {
             bookingsLoggedAtMs = now;
             await log.WriteLineAsync(string.Create(
                 CultureInfo.InvariantCulture,
                 $"ledger trial: booked {bookings.Booked}, duplicates {bookings.Duplicates}, refused {bookings.Refused}, waiting {bookings.Waiting}, dropped {bookings.Dropped}")).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Every <see cref="Cell.ThingsAskEveryTurns"/> turns, when there are crates, asks the economy service where the
+    /// things are; the answer comes on a subject that names this turn, so the cell knows how old it is. A failed send is
+    /// not a failure: the next ask comes in two seconds.
+    /// </summary>
+    private async Task AskThingsAsync(uint turn, CancellationToken cancellation)
+    {
+        if (!cell.AsksThings(turn))
+        {
+            return;
+        }
+
+        try
+        {
+            await nats.PublishAsync(Subjects.EconomyThings, Codec.EncodeInternal(new ThingsRequest()), replyTo: inbox.ThingsSubject(turn), cancellationToken: cancellation).ConfigureAwait(false);
+        }
+        catch (NatsException)
+        {
+            // Asked again in two seconds.
         }
     }
 
@@ -607,7 +708,7 @@ public sealed class CellHost
 
                 break;
             case IncomingKind.State:
-                // Everything a client sends comes on this subject: its states, and Mark, ClearMark and Fire.
+                // Everything a client sends comes on this subject: its states, and Mark, ClearMark, Fire, PickUp, PutDown and GiveThing.
                 if (TryDecodeEnvelope(item.Data) is { } envelope && TryDecodeFromClient(envelope.Payload) is { } fromClient)
                 {
                     // Counted where it is handled: a state sent on to the new owner is counted there, not here too.
@@ -645,6 +746,18 @@ public sealed class CellHost
                         {
                             log.WriteLine($"{envelope.PlayerId} cleared its mark");
                         }
+                    }
+                    else if (fromClient is PickUp pickUp)
+                    {
+                        Act(envelope.PlayerId, cell.TryPickUp(envelope.PlayerId, pickUp.ThingId, turn), toPlayers, turn);
+                    }
+                    else if (fromClient is PutDown putDown)
+                    {
+                        Act(envelope.PlayerId, cell.TryPutDown(envelope.PlayerId, putDown.ThingId, turn), toPlayers, turn);
+                    }
+                    else if (fromClient is GiveThing give)
+                    {
+                        Act(envelope.PlayerId, cell.TryGive(envelope.PlayerId, give.ThingId, give.ToPlayer, turn), toPlayers, turn);
                     }
                     else if (fromClient is Fire)
                     {
@@ -775,6 +888,7 @@ public sealed class CellHost
         log.WriteLine($"client joined {playerId}");
         toPlayers.Add((playerId, true, welcome));
         AddTestInfo(playerId, toPlayers);
+        AddBackpack(playerId, toPlayers);
     }
 
     private void Adopt(
@@ -798,6 +912,16 @@ public sealed class CellHost
         var from = fromServer is { } n ? n.ToString(CultureInfo.InvariantCulture) : "an unknown cell server";
         log.WriteLine($"adopted {handOver.PlayerId} from {from}");
         AddTestInfo(handOver.PlayerId, toPlayers);
+        AddBackpack(handOver.PlayerId, toPlayers);
+    }
+
+    // What a member carries, empty too, after its welcome or its hand-over to this server.
+    private void AddBackpack(int playerId, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
+    {
+        if (cell.BackpackOf(playerId) is { } backpack)
+        {
+            toPlayers.Add((playerId, true, backpack));
+        }
     }
 
     /// <summary>
@@ -1020,6 +1144,11 @@ public sealed class CellInbox : IAsyncDisposable
     // The economy service's replies to bookings, apart from the rest; nothing arrives unless the ledger trial books.
     private readonly Channel<byte[]> bookReplies = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = true });
     private readonly INatsSub<byte[]> bookedSub;
+
+    // The economy service's answers to the things requests, each with the turn its subject names.
+    private readonly Channel<(uint Asked, byte[] Data)> thingsReplies = Channel.CreateUnbounded<(uint Asked, byte[] Data)>(new UnboundedChannelOptions { SingleReader = true });
+    private readonly INatsSub<byte[]> thingsSub;
+    private readonly string thingsPrefix;
     private readonly CancellationTokenSource stop = new();
     private readonly Task pumps;
     private readonly string joinedSubject;
@@ -1029,12 +1158,14 @@ public sealed class CellInbox : IAsyncDisposable
     private readonly string shadowsSubject;
     private readonly string takenSubject;
 
-    private CellInbox(int server, INatsSub<byte[]> cellSub, INatsSub<byte[]> partitionSub, INatsSub<byte[]> verdictSub, INatsSub<byte[]> bookedSub)
+    private CellInbox(int server, INatsSub<byte[]> cellSub, INatsSub<byte[]> partitionSub, INatsSub<byte[]> verdictSub, INatsSub<byte[]> bookedSub, INatsSub<byte[]> thingsSub)
     {
         this.cellSub = cellSub;
         this.partitionSub = partitionSub;
         this.verdictSub = verdictSub;
         this.bookedSub = bookedSub;
+        this.thingsSub = thingsSub;
+        thingsPrefix = thingsSub.Subject[..^1];
         joinedSubject = Subjects.Cell(server, "joined");
         leftSubject = Subjects.Cell(server, "left");
         stateSubject = Subjects.Cell(server, "state");
@@ -1045,7 +1176,8 @@ public sealed class CellInbox : IAsyncDisposable
             Task.Run(() => PumpAsync(cellSub, KindOf), CancellationToken.None),
             Task.Run(() => PumpAsync(partitionSub, _ => IncomingKind.PartitionChanged), CancellationToken.None),
             Task.Run(PumpVerdictsAsync, CancellationToken.None),
-            Task.Run(PumpBookRepliesAsync, CancellationToken.None));
+            Task.Run(PumpBookRepliesAsync, CancellationToken.None),
+            Task.Run(PumpThingsRepliesAsync, CancellationToken.None));
     }
 
     /// <summary>The subject the world module answers this instance's reports on; no other instance listens there.</summary>
@@ -1053,6 +1185,9 @@ public sealed class CellInbox : IAsyncDisposable
 
     /// <summary>The subject the economy service answers this instance's bookings on.</summary>
     public string BookedSubject => bookedSub.Subject;
+
+    /// <summary>The subject the economy service answers the things request asked in <paramref name="turn"/> on.</summary>
+    public string ThingsSubject(uint turn) => thingsPrefix + turn.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>
     /// Subscribes, and returns once the NATS server has the subscriptions, so anything published after this,
@@ -1067,7 +1202,8 @@ public sealed class CellInbox : IAsyncDisposable
         var partitionSub = await nats.Connection.SubscribeCoreAsync<byte[]>(Subjects.PartitionChanged, cancellationToken: cancellation).ConfigureAwait(false);
         var verdictSub = await nats.Connection.SubscribeCoreAsync<byte[]>(nats.Connection.NewInbox(), cancellationToken: cancellation).ConfigureAwait(false);
         var bookedSub = await nats.Connection.SubscribeCoreAsync<byte[]>(nats.Connection.NewInbox(), cancellationToken: cancellation).ConfigureAwait(false);
-        var inbox = new CellInbox(server, cellSub, partitionSub, verdictSub, bookedSub);
+        var thingsSub = await nats.Connection.SubscribeCoreAsync<byte[]>(nats.Connection.NewInbox() + ".>", cancellationToken: cancellation).ConfigureAwait(false);
+        var inbox = new CellInbox(server, cellSub, partitionSub, verdictSub, bookedSub, thingsSub);
         try
         {
             // The PONG comes after the server has taken the SUBs.
@@ -1092,6 +1228,7 @@ public sealed class CellInbox : IAsyncDisposable
         await partitionSub.DisposeAsync().ConfigureAwait(false);
         await verdictSub.DisposeAsync().ConfigureAwait(false);
         await bookedSub.DisposeAsync().ConfigureAwait(false);
+        await thingsSub.DisposeAsync().ConfigureAwait(false);
         try
         {
             await pumps.ConfigureAwait(false);
@@ -1120,6 +1257,27 @@ public sealed class CellInbox : IAsyncDisposable
     internal ValueTask<bool> WaitForVerdictAsync(CancellationToken cancellation) => verdicts.Reader.WaitToReadAsync(cancellation);
 
     internal bool TryReadBookReply(out byte[] data) => bookReplies.Reader.TryRead(out data!);
+
+    internal bool TryReadThingsReply(out uint asked, out byte[] data)
+    {
+        var read = thingsReplies.Reader.TryRead(out var reply);
+        (asked, data) = reply;
+        return read;
+    }
+
+    private async Task PumpThingsRepliesAsync()
+    {
+        await foreach (var message in thingsSub.Msgs.ReadAllAsync(stop.Token).ConfigureAwait(false))
+        {
+            // The subject's last token is the turn the request was asked in; anything else is not an answer of ours.
+            if (message.Data is { } data
+                && message.Subject.StartsWith(thingsPrefix, StringComparison.Ordinal)
+                && uint.TryParse(message.Subject.AsSpan(thingsPrefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out var asked))
+            {
+                thingsReplies.Writer.TryWrite((asked, data));
+            }
+        }
+    }
 
     private async Task PumpBookRepliesAsync()
     {

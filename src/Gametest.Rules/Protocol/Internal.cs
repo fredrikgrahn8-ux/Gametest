@@ -70,7 +70,7 @@ public sealed record AssignmentReply(
 /// Old owner to new owner: a player's whole state, including the last turn taken from its client, its preset
 /// place number (0 when it is not known), its helmet (a <see cref="HelmetKind"/> as a byte), its suit and body
 /// (a <see cref="BodyState"/> as a byte), fresh from before the suit, and the server turn of its last aimed shot,
-/// 0 for none.
+/// 0 for none, and the ids of the crates it carries.
 /// </summary>
 [MessagePackObject]
 public sealed record HandOver(
@@ -82,9 +82,30 @@ public sealed record HandOver(
     [property: Key(5)] byte Helmet = 0,
     [property: Key(6)] byte Suit = 100,
     [property: Key(7)] byte Body = 0,
-    [property: Key(8)] uint ShotTurn = 0) : IInternalMessage
+    [property: Key(8)] uint ShotTurn = 0,
+    int[]? Carried = null) : IInternalMessage
 {
-    public bool IsValid() => PlayerId > 0 && HelmetByte.IsValid(Helmet) && ConditionBytes.IsValid(Suit, Body);
+    /// <summary>The ids of the crates the player carries; none from a server from before the things.</summary>
+    [Key(9)]
+    public int[] Carried { get; init; } = Carried ?? [];
+
+    public bool IsValid() => PlayerId > 0 && HelmetByte.IsValid(Helmet) && ConditionBytes.IsValid(Suit, Body) && Carried is not null;
+
+    /// <summary>Equal when every field is, the carried ids in the same order.</summary>
+    public bool Equals(HandOver? other) =>
+        other is not null
+        && PlayerId == other.PlayerId
+        && State == other.State
+        && LastTurn == other.LastTurn
+        && Fence == other.Fence
+        && Place == other.Place
+        && Helmet == other.Helmet
+        && Suit == other.Suit
+        && Body == other.Body
+        && ShotTurn == other.ShotTurn
+        && Carried.SequenceEqual(other.Carried);
+
+    public override int GetHashCode() => HashCode.Combine(PlayerId, State, LastTurn, Fence, Place, Helmet, (Suit, Body, ShotTurn), Carried.Length);
 }
 
 /// <summary>A <see cref="Condition"/> as it travels: the suit and the body as bytes.</summary>
