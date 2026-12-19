@@ -5,7 +5,7 @@ namespace Gametest.Rules.Protocol;
 /// <summary>Constants both sides of the wire agree on.</summary>
 public static class Protocol
 {
-    public const int Version = 6;
+    public const int Version = 7;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
 
@@ -123,14 +123,17 @@ public sealed record WorldState(
 /// <summary>
 /// The receiver's own condition in a <see cref="WorldState"/>: the suit, 100 to 0, the body (a
 /// <c>Gametest.Logic.BodyState</c> as a byte: 0 healthy, 1 damaged, 2 downed), and the damage of the hits that
-/// landed on the receiver in this turn, 0 for none. A lost world state only loses the flash: the next one has the suit.
+/// landed on the receiver in this turn, 0 for none. The sensor notices say what each buoy noticed of the receiver, and
+/// the signature is the receiver's own pace, ground and channel strengths behind them. A lost world state only loses
+/// the flash: the next one has the suit.
 /// </summary>
 [MessagePackObject]
 public sealed record You(
     [property: Key(0)] byte Suit,
     [property: Key(1)] byte Body,
     [property: Key(2)] byte HitDamage,
-    [property: Key(3)] SensorNotice[]? Sensors = null);
+    [property: Key(3)] SensorNotice[]? Sensors = null,
+    [property: Key(4)] OwnSignature? Signature = null);
 
 /// <summary>
 /// What one sensor of the world noticed of the receiver at its last verdict: the sensor's id, and the channels it
@@ -140,6 +143,19 @@ public sealed record You(
 public readonly record struct SensorNotice(
     [property: Key(0)] byte SensorId,
     [property: Key(1)] byte Channels);
+
+/// <summary>
+/// The receiver's own signature at the last decision: the pace (a <c>Gametest.Logic.Pace</c> as a byte), the ground
+/// under the receiver (a <c>Gametest.Logic.GroundKind</c> as a byte), and the strength of each of the four channels.
+/// </summary>
+[MessagePackObject]
+public readonly record struct OwnSignature(
+    [property: Key(0)] byte Pace,
+    [property: Key(1)] byte Ground,
+    [property: Key(2)] int Heat,
+    [property: Key(3)] int Sound,
+    [property: Key(4)] int Vibration,
+    [property: Key(5)] int Light);
 
 /// <summary>One other player's place in a <see cref="Positions"/>.</summary>
 [MessagePackObject]

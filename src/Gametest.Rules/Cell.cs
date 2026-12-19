@@ -569,7 +569,7 @@ public sealed class Cell
         {
             foreach (var member in members.Values)
             {
-                member.Sensors = DecideSensors(member);
+                Decide(member);
             }
         }
 
@@ -670,16 +670,19 @@ public sealed class Cell
         : (int)Math.Min(turn - shotTurn, int.MaxValue);
 
     private static You YouOf(Member member) =>
-        new((byte)member.Condition.Suit, (byte)member.Condition.Body, (byte)Math.Min(member.HitDamage, byte.MaxValue), member.Sensors);
+        new((byte)member.Condition.Suit, (byte)member.Condition.Body, (byte)Math.Min(member.HitDamage, byte.MaxValue), member.Sensors, member.Signature);
 
     // What each sensor of the world notices of a member, as it stands now: the pace from the measured speed, the ground
     // under the member (firm when the cell has no ground), no load until batch 20, and the distance on the ground
     // plane. Every sensor is listed, noticed or not, so the client can tell "not noticed" from "no news".
-    private SensorNotice[] DecideSensors(Member member)
+    // The pace, ground and strengths behind them are kept as the member's own signature, which it is told.
+    private void Decide(Member member)
     {
+        var pace = PaceOf(member);
         var kind = ground?.KindAt(member.State.XCm, member.State.ZCm) ?? GroundKind.Firm;
-        var strengths = FootSignature.Of(PaceOf(member), kind, 0);
-        return [.. Buoy.InWorld.Select(s => new SensorNotice(s.Id, (byte)member.MemoryOf(s.Id).Decide(Turn, Notices(s, strengths, member))))];
+        var strengths = FootSignature.Of(pace, kind, 0);
+        member.Signature = new OwnSignature((byte)pace, (byte)kind, strengths.Heat, strengths.Sound, strengths.Vibration, strengths.Light);
+        member.Sensors = [.. Buoy.InWorld.Select(s => new SensorNotice(s.Id, (byte)member.MemoryOf(s.Id).Decide(Turn, Notices(s, strengths, member))))];
     }
 
     // What the sensor notices of the member right now: the line from the sensor over the coarse ground (always clear in
@@ -884,7 +887,7 @@ public sealed class Cell
             throw new InvalidOperationException($"Player {playerId} is already in the cell.");
         }
 
-        member.Sensors = DecideSensors(member);
+        Decide(member);
         bridges.Remove(playerId);
         bridgeRefusals.Remove(playerId);
         expected.Remove(playerId);
@@ -1007,6 +1010,9 @@ public sealed class Cell
 
         /// <summary>What each sensor of the world noticed at the last verdict; never null once the member is added.</summary>
         public SensorNotice[] Sensors { get; set; } = [];
+
+        /// <summary>The member's own pace, ground and channel strengths at the last verdict; null only before the member is added.</summary>
+        public OwnSignature? Signature { get; set; }
 
         /// <summary>The memory this member has of one sensor; empty until the sensor first decides on it, and gone with the member.</summary>
         public SenseMemory MemoryOf(byte sensorId)
