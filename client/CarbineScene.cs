@@ -90,7 +90,9 @@ internal static class CarbineScene
         environment.Environment.AmbientLightColor = new Color(AmbientGrey, AmbientGrey, AmbientGrey);
         light.LightEnergy = LightEnergy;
         light.Visible = true;
-        var steel = new StandardMaterial3D { AlbedoColor = new Color("#6b6e72"), Metallic = SteelMetallic, Roughness = SteelRoughness };
+        // DRILL 19: the steel's material changed (a warm brown in place of its grey); the silhouette's own black
+        // material replaces it there, so only the lit sheet can change.
+        var steel = new StandardMaterial3D { AlbedoColor = new Color("#8a5a3c"), Metallic = SteelMetallic, Roughness = SteelRoughness };
         var polymer = new StandardMaterial3D { AlbedoColor = new Color("#2b2d2f"), Metallic = 0f, Roughness = 0.8f };
         foreach (var (instance, isSteel) in instances)
         {
