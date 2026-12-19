@@ -196,4 +196,57 @@ public class VerdictTests
 
         Assert.Contains(named, e.Message, StringComparison.Ordinal);
     }
+
+    private static LedgerCounts LedgerOf(long exists, long sourced, long sunk, long transfers, int oneSided = 0) =>
+        new(new Gametest.Logic.Ledger.LedgerSum(exists, sourced, sunk, transfers), oneSided, 2, 3);
+
+    [Fact]
+    public void ALedgerThatHoldsPrintsItsTwoLinesAndIsGreen()
+    {
+        var ledger = LedgerOf(40, 50, 10, 7);
+
+        var lines = Verdict.Lines(Zero, Good, null, ledger);
+
+        Assert.True(Verdict.IsGreen(Zero, Good, null, ledger));
+        Assert.Equal(6, lines.Count);
+        Assert.Equal("bot check: ledger: transfers 7, duplicates refused 2, refused 3", lines[3]);
+        Assert.Equal("bot check: ledger: exists 40 = sourced 50 - sunk 10, holds", lines[4]);
+        Assert.Equal("bot check: green", lines[5]);
+    }
+
+    [Fact]
+    public void ASumThatIsOffIsRed()
+    {
+        var ledger = LedgerOf(41, 50, 10, 7);
+
+        var lines = Verdict.Lines(Zero, Good, null, ledger);
+
+        Assert.False(Verdict.IsGreen(Zero, Good, null, ledger));
+        Assert.Equal("bot check: ledger: exists 41 = sourced 50 - sunk 10, off", lines[4]);
+        Assert.Equal("bot check: red: ledger sum off", lines[5]);
+    }
+
+    [Fact]
+    public void OneSidedTransfersAreRedAndSayHowMany()
+    {
+        var ledger = LedgerOf(40, 50, 10, 7, oneSided: 2);
+
+        Assert.False(Verdict.IsGreen(Zero, Good, null, ledger));
+        Assert.Equal("bot check: red: ledger one-sided transfers 2", Verdict.Lines(Zero, Good, null, ledger)[^1]);
+    }
+
+    [Fact]
+    public void NothingBookedIsRed()
+    {
+        var ledger = LedgerOf(0, 0, 0, 0);
+
+        Assert.False(Verdict.IsGreen(Zero, Good, null, ledger));
+        Assert.Equal("bot check: red: ledger empty", Verdict.Lines(Zero, Good, null, ledger)[^1]);
+    }
+
+    [Fact]
+    public void WithoutALedgerThereAreNoLedgerLines()
+    {
+        Assert.Equal(4, Verdict.Lines(Zero, Good, null).Count);
+    }
 }

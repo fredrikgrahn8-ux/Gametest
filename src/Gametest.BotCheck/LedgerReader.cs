@@ -1,0 +1,53 @@
+using System.Data;
+using Gametest.Rules.BotCheck;
+using Npgsql;
+
+namespace Gametest.BotCheck;
+
+/// <summary>Reads the economy service's ledger tables from PostgreSQL, in one <c>REPEATABLE READ</c> transaction.</summary>
+internal static class LedgerReader
+{
+    private const short DuplicateOutcome = 1;
+
+    public static async Task<LedgerCounts> ReadAsync(string connectionString, CancellationToken cancellationToken)
+    {
+        await using var dataSource = new NpgsqlDataSourceBuilder(connectionString).Build();
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
+
+        var keys = new List<string>();
+        await using (var command = new NpgsqlCommand("SELECT key FROM ledger_transfers", connection, transaction))
+        await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
+        {
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                keys.Add(reader.GetString(0));
+            }
+        }
+
+        var entries = new List<LedgerEntryRow>();
+        await using (var command = new NpgsqlCommand("SELECT transfer_key, account, amount FROM ledger_entries ORDER BY id", connection, transaction))
+        await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
+        {
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                entries.Add(new LedgerEntryRow(reader.GetString(0), reader.GetString(1), reader.GetInt64(2)));
+            }
+        }
+
+        int duplicates;
+        int refused;
+        await using (var command = new NpgsqlCommand(
+            "SELECT count(*) FILTER (WHERE outcome = @duplicate), count(*) FILTER (WHERE outcome <> @duplicate) FROM ledger_rejected", connection, transaction))
+        {
+            command.Parameters.AddWithValue("duplicate", DuplicateOutcome);
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            await reader.ReadAsync(cancellationToken);
+            duplicates = (int)reader.GetInt64(0);
+            refused = (int)reader.GetInt64(1);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return LedgerCounts.Count(entries, keys, duplicates, refused);
+    }
+}

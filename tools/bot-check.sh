@@ -73,6 +73,8 @@ trap finish EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+# The cell servers book trial changes for their members (passed on by the compose files).
+export LEDGER_TRIAL=1
 docker compose up -d --quiet-pull
 # As at the smoke run's start: every cell server registered with the world module, and the gateway listening.
 # One bounded read of a service's log; a here-string tests it, so no closed pipe can kill docker and fake a missing line.

@@ -80,32 +80,40 @@ public static class Verdict
 
     /// <summary>
     /// The lines the bot check prints: the three counts, the figures (with <c>no floors yet</c> when there are none),
-    /// and <c>bot check: green</c> or <c>bot check: red: </c> with the reasons, joined by semicolons.
+    /// the two ledger lines when the ledger was read, and <c>bot check: green</c> or <c>bot check: red: </c> with the reasons, joined by semicolons.
     /// </summary>
-    public static IReadOnlyList<string> Lines(Counts counts, Figures figures, Floors? floors)
+    public static IReadOnlyList<string> Lines(Counts counts, Figures figures, Floors? floors, LedgerCounts? ledger = null)
     {
         ArgumentNullException.ThrowIfNull(counts);
         ArgumentNullException.ThrowIfNull(figures);
-        var reasons = Reasons(counts, figures, floors);
-        return
-        [
+        var reasons = Reasons(counts, figures, floors, ledger);
+        var lines = new List<string>
+        {
             Invariant($"bot check: twice {counts.Twice}, nowhere {counts.Nowhere}, stale writes {counts.StaleWrites}"),
             Invariant($"bot check: hand-overs {figures.HandOvers}, cell moves {figures.CellMoves}, bots {figures.BotsConnected}/{figures.BotsStarted}")
                 + (floors is null ? ", no floors yet" : string.Empty),
             Invariant($"bot check: put-backs: cheaters {figures.CheaterPutBacks} of {figures.Cheaters} in {figures.CheaterSeconds} s, honest {figures.HonestPutBacks}"),
-            reasons.Count == 0 ? "bot check: green" : "bot check: red: " + string.Join("; ", reasons),
-        ];
+        };
+        if (ledger is not null)
+        {
+            var sum = ledger.Sum;
+            lines.Add(Invariant($"bot check: ledger: transfers {sum.Transfers}, duplicates refused {ledger.Duplicates}, refused {ledger.Refused}"));
+            lines.Add(Invariant($"bot check: ledger: exists {sum.Exists} = sourced {sum.Sourced} - sunk {sum.Sunk}, ") + (sum.Holds ? "holds" : "off"));
+        }
+
+        lines.Add(reasons.Count == 0 ? "bot check: green" : "bot check: red: " + string.Join("; ", reasons));
+        return lines;
     }
 
     /// <summary>Whether the run is green: no reason to be red.</summary>
-    public static bool IsGreen(Counts counts, Figures figures, Floors? floors)
+    public static bool IsGreen(Counts counts, Figures figures, Floors? floors, LedgerCounts? ledger = null)
     {
         ArgumentNullException.ThrowIfNull(counts);
         ArgumentNullException.ThrowIfNull(figures);
-        return Reasons(counts, figures, floors).Count == 0;
+        return Reasons(counts, figures, floors, ledger).Count == 0;
     }
 
-    private static List<string> Reasons(Counts counts, Figures figures, Floors? floors)
+    private static List<string> Reasons(Counts counts, Figures figures, Floors? floors, LedgerCounts? ledger)
     {
         var reasons = new List<string>();
         if (counts.Twice != 0)
@@ -164,6 +172,24 @@ public static class Verdict
         if (floors is not null && figures.CellMoves < floors.CellMovesAtLeast)
         {
             reasons.Add(Invariant($"cell moves {figures.CellMoves}, under the floor cellMovesAtLeast {floors.CellMovesAtLeast}"));
+        }
+
+        if (ledger is not null)
+        {
+            if (!ledger.Sum.Holds)
+            {
+                reasons.Add("ledger sum off");
+            }
+
+            if (ledger.OneSided != 0)
+            {
+                reasons.Add(Invariant($"ledger one-sided transfers {ledger.OneSided}"));
+            }
+
+            if (ledger.Sum.Transfers == 0)
+            {
+                reasons.Add("ledger empty");
+            }
         }
 
         return reasons;
