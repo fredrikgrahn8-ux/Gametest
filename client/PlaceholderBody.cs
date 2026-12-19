@@ -20,8 +20,8 @@ namespace Gametest.Client;
 /// </summary>
 public partial class PlaceholderBody : Node3D
 {
-    private const string BodyPath = "res://placeholder/quaternius-body/body.gltf";
-    private const string LibraryPath = "res://placeholder/quaternius-body/locomotion.tres";
+    internal const string BodyPath = "res://placeholder/quaternius-body/body.gltf";
+    internal const string LibraryPath = "res://placeholder/quaternius-body/locomotion.tres";
     private const string SlotA = "A";
     private const string SlotB = "B";
 
