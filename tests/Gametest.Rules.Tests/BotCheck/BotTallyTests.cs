@@ -42,6 +42,29 @@ public class BotTallyTests
     }
 
     [Fact]
+    public void ARecordLineWithoutPutBacksIsAnHonestOneWithNone()
+    {
+        var record = BotTally.ParseLine("""{"player":7,"welcomedAt":"2026-12-17T12:00:00.0000000Z","leftAt":"2026-12-17T12:01:00.0000000Z","handOvers":4}""");
+
+        Assert.Equal(0, record.PutBacks);
+        Assert.False(record.Cheater);
+    }
+
+    [Fact]
+    public void ACheatingBotWalksThreeTimesItsPaceAndSaysSoInItsRecord()
+    {
+        var tally = new BotTally(0, WalkPattern.Crowd, T, cheats: true);
+        tally.Take(WelcomeAt(7, 0), T);
+        tally.Take(new PutBack(130, new State(0, 0, 0)), T);
+
+        var step = tally.Next(T + TimeSpan.FromSeconds(1));
+
+        Assert.True(tally.Cheats);
+        Assert.Equal(BotWalk.At(WalkPattern.Crowd, 0, new State(0, 0, 0), TimeSpan.FromSeconds(3)), step!.State);
+        Assert.Equal(new BotRecord(7, T, T + TimeSpan.FromSeconds(2), 0, 1, true), tally.Record(T + TimeSpan.FromSeconds(2)));
+    }
+
+    [Fact]
     public void APutBackBeforeTheWelcomeIsNotCounted()
     {
         var tally = new BotTally(0, WalkPattern.Crowd, T);
@@ -226,7 +249,7 @@ public class BotTallyTests
         var record = new BotRecord(7, new DateTimeOffset(2026, 12, 17, 13, 0, 0, 500, TimeSpan.FromHours(1)), T + TimeSpan.FromSeconds(60), 4);
 
         Assert.Equal(
-            """{"player":7,"welcomedAt":"2026-12-17T12:00:00.5000000Z","leftAt":"2026-12-17T12:01:00.0000000Z","handOvers":4}""",
+            """{"player":7,"welcomedAt":"2026-12-17T12:00:00.5000000Z","leftAt":"2026-12-17T12:01:00.0000000Z","handOvers":4,"putBacks":0,"cheater":false}""",
             BotTally.ToLine(record));
     }
 
@@ -237,6 +260,7 @@ public class BotTallyTests
         [
             new(7, T + TimeSpan.FromTicks(1234567), T + TimeSpan.FromSeconds(60), 4),
             new(0, T, T + TimeSpan.FromSeconds(1), 0),
+            new(8, T, T + TimeSpan.FromSeconds(2), 1, 5, true),
         ];
 
         foreach (var record in records)

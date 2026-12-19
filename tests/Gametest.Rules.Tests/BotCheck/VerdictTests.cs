@@ -5,7 +5,7 @@ namespace Gametest.Rules.Tests.BotCheck;
 public class VerdictTests
 {
     private static readonly Counts Zero = new(0, 0, 0);
-    private static readonly Figures Good = new(HandOvers: 40, CellMoves: 3, BotsConnected: 30, BotsStarted: 30, HistoryRows: 500);
+    private static readonly Figures Good = new(HandOvers: 40, CellMoves: 3, BotsConnected: 30, BotsStarted: 30, HistoryRows: 500, Cheaters: 1, CheaterPutBacks: 4, HonestPutBacks: 0);
 
     [Fact]
     public void ZeroCountsAndNoFloorsIsGreenWithNoFloorsYet()
@@ -103,10 +103,44 @@ public class VerdictTests
     {
         var lines = Verdict.Lines(new Counts(1, 2, 3), Good, new Floors(1, 1));
 
-        Assert.Equal(3, lines.Count);
+        Assert.Equal(4, lines.Count);
         Assert.Equal("bot check: twice 1, nowhere 2, stale writes 3", lines[0]);
         Assert.Equal("bot check: hand-overs 40, cell moves 3, bots 30/30", lines[1]);
         Assert.Equal("bot check: hand-overs 40, cell moves 3, bots 30/30, no floors yet", Verdict.Lines(Zero, Good, null)[1]);
+    }
+
+    [Fact]
+    public void ACheaterNeverPutBackIsRed()
+    {
+        var figures = Good with { CheaterPutBacks = 0 };
+
+        Assert.False(Verdict.IsGreen(Zero, figures, null));
+        Assert.Equal("bot check: red: the cheater was never put back", Verdict.Lines(Zero, figures, null)[^1]);
+    }
+
+    [Fact]
+    public void ARunWithNoCheaterIsRed()
+    {
+        var figures = Good with { Cheaters = 0, CheaterPutBacks = 0 };
+
+        Assert.Equal("bot check: red: no cheating bot ran", Verdict.Lines(Zero, figures, null)[^1]);
+    }
+
+    [Fact]
+    public void HonestBotsMayBePutBackUpToTheLimitButNoMore()
+    {
+        var atLimit = Good with { HonestPutBacks = Verdict.HonestPutBacksAtMost };
+        var over = Good with { HonestPutBacks = Verdict.HonestPutBacksAtMost + 1 };
+
+        Assert.True(Verdict.IsGreen(Zero, atLimit, null));
+        Assert.False(Verdict.IsGreen(Zero, over, null));
+        Assert.Contains("honest bots put back 3 times, more than 2", Verdict.Lines(Zero, over, null)[^1], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ThePutBackLineSaysWhoWasPutBack()
+    {
+        Assert.Equal("bot check: put-backs: cheaters 4 of 1, honest 0", Verdict.Lines(Zero, Good, null)[2]);
     }
 
     [Fact]

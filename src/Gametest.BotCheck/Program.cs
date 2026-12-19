@@ -55,7 +55,8 @@ catch (Exception e) when (e is NpgsqlException or ArgumentException or Operation
 }
 
 var counts = OwnershipCounts.Count(history, bots);
-var figures = new Figures(bots.Sum(b => b.HandOvers), cellMoves, bots.Count(b => b.Player != 0), bots.Count, history.Count);
+var figures = new Figures(bots.Sum(b => b.HandOvers), cellMoves, bots.Count(b => b.Player != 0), bots.Count, history.Count,
+    bots.Count(b => b.Cheater), bots.Where(b => b.Cheater).Sum(b => b.PutBacks), bots.Where(b => !b.Cheater).Sum(b => b.PutBacks));
 foreach (var line in Verdict.Lines(counts, figures, floors))
 {
     Console.WriteLine(line);
