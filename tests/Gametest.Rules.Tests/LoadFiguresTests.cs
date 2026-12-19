@@ -115,9 +115,9 @@ public class LoadFiguresTests
     }
 
     [Fact]
-    public void ProtocolVersionIsSeven()
+    public void ProtocolVersionIsEight()
     {
-        Assert.Equal(7, Gametest.Rules.Protocol.Protocol.Version);
+        Assert.Equal(8, Gametest.Rules.Protocol.Protocol.Version);
     }
 
     [Fact]

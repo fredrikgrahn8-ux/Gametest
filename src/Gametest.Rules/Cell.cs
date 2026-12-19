@@ -115,6 +115,14 @@ public sealed class Cell
     public bool DayFixed { get; private set; }
 
     /// <summary>
+    /// The world's weather from the last <see cref="SetDay"/>: every <see cref="Welcome"/> and <see cref="WorldState"/>
+    /// carries it, and every sensing is done through it with the time of day. Clear until it is set.
+    /// </summary>
+    public Weather Weather { get; private set; }
+
+    private bool dayIsSet;
+
+    /// <summary>
     /// Sets the time of day by the world's <paramref name="clock"/> at <paramref name="nowUnixMs"/>. The cell server
     /// calls it before each tick and join.
     /// </summary>
@@ -122,6 +130,8 @@ public sealed class Cell
     {
         DayMs = clock.At(nowUnixMs);
         DayFixed = clock.Fixed;
+        Weather = clock.WeatherAt(nowUnixMs);
+        dayIsSet = true;
     }
 
     /// <summary>Each own player and its latest state, by id.</summary>
@@ -149,7 +159,7 @@ public sealed class Cell
     public Welcome Join(int playerId, State place, string serverCommit, byte placeNumber = 0, HelmetKind helmet = HelmetKind.Simple)
     {
         Add(playerId, new Member(place, null, placeNumber, helmet, Condition.Fresh, 0, new TurnCredit(Turn)));
-        return new Welcome(playerId, Turn, place, serverCommit, (byte)helmet, DayMs, DayFixed);
+        return new Welcome(playerId, Turn, place, serverCommit, (byte)helmet, DayMs, DayFixed, (byte)Weather);
     }
 
     /// <summary>
@@ -595,7 +605,7 @@ public sealed class Cell
         // Seen again after the step, so an own locker's lock on a receiver is the one just stepped.
         var seen = Seen();
         IReadOnlyList<(int PlayerId, WorldState Message)> states =
-            [.. members.Select(m => (m.Key, new WorldState(turn, [.. Perceived(m.Key, m.Value, seen)], YouOf(m.Value), DayMs)))];
+            [.. members.Select(m => (m.Key, new WorldState(turn, [.. Perceived(m.Key, m.Value, seen)], YouOf(m.Value), DayMs, (byte)Weather)))];
         locksCutByHit.Clear();
         foreach (var member in members.Values)
         {
@@ -702,6 +712,10 @@ public sealed class Cell
         member.Sensors = [.. Buoy.InWorld.Select(s => new SensorNotice(s.Id, (byte)member.MemoryOf(s.Id).Decide(Turn, Notices(s, strengths, member))))];
     }
 
+    // How far each channel carries now: the night and the weather, through the one table.
+    // A cell whose day was never set (no clock, as in most tests) is a clear day, not the midnight its 0 would say.
+    private ChannelPercents CurrentConditions() => Gametest.Logic.Conditions.Of(dayIsSet && DayClock.IsNight(DayMs), Weather);
+
     // What the sensor notices of the member right now: the line from the sensor over the coarse ground (always clear in
     // a cell without ground) and the distance on the ground plane.
     private Channels Notices(Sensor sensor, ChannelStrengths strengths, Member member)
@@ -709,13 +723,13 @@ public sealed class Cell
         var distanceCm = DistanceCm(member.State, sensor.XCm, sensor.ZCm);
 
         // A blocked line never notices more than a clear one, so what a clear line misses needs no sightline.
-        if (Sensing.Notices(sensor, strengths, distanceCm) == Channels.None)
+        if (Sensing.Notices(sensor, strengths, distanceCm, true, CurrentConditions()) == Channels.None)
         {
             return Channels.None;
         }
 
         var clear = ground is null || Sightline.Clear(ground, sensor.XCm, sensor.ZCm, member.State.XCm, member.State.ZCm);
-        return Sensing.Notices(sensor, strengths, distanceCm, clear);
+        return Sensing.Notices(sensor, strengths, distanceCm, clear, CurrentConditions());
     }
 
     /// <summary>
@@ -869,7 +883,7 @@ public sealed class Cell
     private Channels Perceives(Member receiver, Other other, int distanceCm)
     {
         var strengths = StrengthsOf(other);
-        if (Perceiving.Perceives(strengths, distanceCm, true) == Channels.None)
+        if (Perceiving.Perceives(strengths, distanceCm, true, CurrentConditions()) == Channels.None)
         {
             return Channels.None;
         }
@@ -878,7 +892,7 @@ public sealed class Cell
             || !InWorld(receiver.State)
             || !InWorld(other.State)
             || Sightline.Clear(ground, receiver.State.XCm, receiver.State.ZCm, other.State.XCm, other.State.ZCm);
-        return Perceiving.Perceives(strengths, distanceCm, clear);
+        return Perceiving.Perceives(strengths, distanceCm, clear, CurrentConditions());
     }
 
     // An other's strengths, with no load: an own member and a shadow by the pace and ground they carry (an own member's

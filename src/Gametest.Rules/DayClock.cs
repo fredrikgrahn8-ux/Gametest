@@ -46,6 +46,9 @@ public sealed class DayClock
         return (uint)(sinceOrigin < 0 ? sinceOrigin + DayLengthMs : sinceOrigin);
     }
 
+    /// <summary>Whether the time of day is night: before sunrise (06:00) or from sunset (18:00) on.</summary>
+    public static bool IsNight(uint dayMs) => dayMs < SunriseMs || dayMs >= SunsetMs;
+
     /// <summary>
     /// A time of day written "HH:MM" on a 24-hour face, mapped onto the four-hour day: "18:00" is the sunset.
     /// Anything else is refused.

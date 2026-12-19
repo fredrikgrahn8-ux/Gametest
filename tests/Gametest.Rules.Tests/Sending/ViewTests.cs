@@ -12,9 +12,10 @@ public class ViewTests
     public void TheSnapshotCarriesTheNewestTurnsTimeOfDay()
     {
         var view = new View(1);
-        var first = view.Take(At(5, (2, 500)) with { DayMs = 7_000 });
+        var first = view.Take(At(5, (2, 500)) with { DayMs = 7_000, Weather = 1 });
         Assert.NotNull(first);
         Assert.Equal(7_000u, first.Value.Snapshot.DayMs);
+        Assert.Equal(1, first.Value.Snapshot.Weather);
 
         // A newer turn's chunk that is no news (nobody new moved) still brings its time of day.
         Assert.Null(view.Take(At(6) with { DayMs = 7_100 }));

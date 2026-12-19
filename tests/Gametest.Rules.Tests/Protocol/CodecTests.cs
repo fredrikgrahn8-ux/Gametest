@@ -1,4 +1,5 @@
 using System.Globalization;
+using Gametest.Logic;
 using Gametest.Rules.Protocol;
 using MessagePack;
 
@@ -191,11 +192,71 @@ public class CodecTests
         var assignment = new AssignmentReply("{}", 1, SampleMap(), new WorldClock(-5, 600_000, true));
         var fields = (object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(assignment))!;
         Assert.Equal(
-            [-5L, 600_000L, 1L],
+            [-5L, 600_000L, 1L, 0L, 0L],
             ((object[])fields[3]).Select(f => Convert.ToInt64(f, CultureInfo.InvariantCulture)).ToArray());
 
         var old = MessagePackSerializer.Serialize(new object[] { "{}", 1, SampleMap() });
         Assert.Equal(default, MessagePackSerializer.Deserialize<AssignmentReply>(old).Clock);
+    }
+
+    [Fact]
+    public void TheWeatherRidesUnderTheNewKeysAndAnOldMessageIsClear()
+    {
+        var welcome = (object[])MessagePackSerializer.Deserialize<object>(
+            MessagePackSerializer.Serialize(new Welcome(3, 42, new State(1, 2, 3), "abc", 1, 7_200_000, true, 2)))!;
+        var state = (object[])MessagePackSerializer.Deserialize<object>(
+            MessagePackSerializer.Serialize(new WorldState(9, [], null, 10_800_000, 1)))!;
+        var positions = (object[])MessagePackSerializer.Deserialize<object>(
+            MessagePackSerializer.Serialize(new Positions(9, [], null, 10_800_000, 2)))!;
+        Assert.Equal(2, Convert.ToInt32(welcome[7], CultureInfo.InvariantCulture));
+        Assert.Equal(1, Convert.ToInt32(state[4], CultureInfo.InvariantCulture));
+        Assert.Equal(2, Convert.ToInt32(positions[4], CultureInfo.InvariantCulture));
+
+        var oldWelcome = MessagePackSerializer.Deserialize<Welcome>(MessagePackSerializer.Serialize(new object[] { 3, 42, new State(1, 2, 3), "abc", 1, 5, true }));
+        var oldState = MessagePackSerializer.Deserialize<WorldState>(MessagePackSerializer.Serialize(new object[] { 9, Array.Empty<Other>(), null!, 5 }));
+        var oldPositions = MessagePackSerializer.Deserialize<Positions>(MessagePackSerializer.Serialize(new object[] { 9, Array.Empty<Moved>(), null!, 5 }));
+        Assert.Equal(0, oldWelcome.Weather);
+        Assert.Equal(0, oldState.Weather);
+        Assert.Equal(0, oldPositions.Weather);
+    }
+
+    [Fact]
+    public void TheWeatherSurvivesARoundTripInEveryMessageThatCarriesTheDay()
+    {
+        var welcome = new Welcome(3, 42, new State(1, 2, 3), "abc", 1, 7_200_000, true, 2);
+        Assert.Equal(welcome, Codec.Decode(Codec.Encode(welcome)));
+        var state = Assert.IsType<WorldState>(Codec.Decode(Codec.Encode(new WorldState(9, [], null, 5, 1))));
+        Assert.Equal(1, state.Weather);
+        var positions = Assert.IsType<Positions>(Codec.Decode(Codec.Encode(new Positions(9, [], null, 5, 2))));
+        Assert.Equal(2, positions.Weather);
+    }
+
+    [Fact]
+    public void AnAssignmentKeepsTheWeatherInTheClockAndAnOldClockIsClearAndNotTurning()
+    {
+        var assignment = new AssignmentReply("{}", 1, SampleMap(), new WorldClock(-5, 600_000, true, Weather.Rain, true));
+        var back = Codec.DecodeInternal<AssignmentReply>(Codec.EncodeInternal(assignment));
+        Assert.Equal(Weather.Rain, back.Clock.StartWeather);
+        Assert.True(back.Clock.WeatherTurns);
+
+        var fields = (object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(assignment))!;
+        Assert.Equal(
+            [-5L, 600_000L, 1L, 2L, 1L],
+            ((object[])fields[3]).Select(f => Convert.ToInt64(f, CultureInfo.InvariantCulture)).ToArray());
+
+        var oldClock = MessagePackSerializer.Serialize(new object[] { "{}", 1, SampleMap(), new object[] { 7L, 600_000L, true } });
+        var old = MessagePackSerializer.Deserialize<AssignmentReply>(oldClock).Clock;
+        Assert.Equal(Weather.Clear, old.StartWeather);
+        Assert.False(old.WeatherTurns);
+    }
+
+    [Fact]
+    public void AnAssignmentWithAStartWeatherAboveRainIsRefused()
+    {
+        var bad = new AssignmentReply("{}", 1, SampleMap(), new WorldClock(0, 0, false, (Weather)3, false));
+        Assert.Null(Codec.TryDecodeInternal<AssignmentReply>(Codec.EncodeInternal(bad)));
+        var good = new AssignmentReply("{}", 1, SampleMap(), new WorldClock(0, 0, false, Weather.Rain, false));
+        Assert.NotNull(Codec.TryDecodeInternal<AssignmentReply>(Codec.EncodeInternal(good)));
     }
 
     [Fact]

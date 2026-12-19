@@ -37,6 +37,7 @@ public sealed class View(int ownId)
     /// not), and passed on in every snapshot; <see cref="_dayTurn"/> is that turn.
     /// </summary>
     private uint _dayMs;
+    private byte _weather;
     private uint _dayTurn;
     private You? _you;
     private uint _youTurn;
@@ -80,6 +81,7 @@ public sealed class View(int ownId)
         {
             _dayTurn = positions.Turn;
             _dayMs = positions.DayMs;
+            _weather = positions.Weather;
         }
 
         var moved = new HashSet<int>();
@@ -131,7 +133,7 @@ public sealed class View(int ownId)
         // The hit flash belongs to the chunk that carried it; a later chunk keeps the suit and body only.
         var shownYou = tookYou ? _you : _you is { } kept ? kept with { HitDamage = 0 } : null;
         // Stamped with the newest turn seen, so a late chunk of an older turn that moved someone is not dropped as old.
-        return (new WorldState(_newestTurn, [.. _positions.Select(p => Show(p.Key, p.Value.State))], shownYou, _dayMs), moved);
+        return (new WorldState(_newestTurn, [.. _positions.Select(p => Show(p.Key, p.Value.State))], shownYou, _dayMs, _weather), moved);
     }
 
     private Other Show(int id, State state)

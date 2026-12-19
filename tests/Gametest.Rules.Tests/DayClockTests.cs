@@ -284,4 +284,23 @@ public class DayClockTests
         clock.Sample(Day + 5, fixedDay: false, localMs: 0);
         Assert.Equal(5u, clock.Now(0));
     }
+
+    [Theory]
+    [InlineData("05:59", true)]
+    [InlineData("06:00", false)]
+    [InlineData("17:59", false)]
+    [InlineData("18:00", true)]
+    [InlineData("00:00", true)]
+    [InlineData("12:00", false)]
+    public void NightIsBeforeSunriseAndFromSunset(string face, bool night) =>
+        Assert.Equal(night, DayClock.IsNight(DayClock.Parse(face)));
+
+    [Fact]
+    public void TheMillisecondAroundSunriseAndSunsetFlipsNight()
+    {
+        Assert.True(DayClock.IsNight(DayClock.SunriseMs - 1));
+        Assert.False(DayClock.IsNight(DayClock.SunriseMs));
+        Assert.False(DayClock.IsNight(DayClock.SunsetMs - 1));
+        Assert.True(DayClock.IsNight(DayClock.SunsetMs));
+    }
 }

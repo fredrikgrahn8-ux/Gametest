@@ -5,7 +5,7 @@ namespace Gametest.Rules.Protocol;
 /// <summary>Constants both sides of the wire agree on.</summary>
 public static class Protocol
 {
-    public const int Version = 7;
+    public const int Version = 8;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
 
@@ -63,7 +63,8 @@ public sealed record Welcome(
     [property: Key(3)] string ServerCommit,
     [property: Key(4)] byte Helmet = 0,
     [property: Key(5)] uint DayMs = 0,
-    [property: Key(6)] bool DayFixed = false) : IMessage;
+    [property: Key(6)] bool DayFixed = false,
+    [property: Key(7)] byte Weather = 0) : IMessage;
 
 /// <summary>
 /// One other player's state in a <see cref="WorldState"/>: <paramref name="NoticesYou"/> is how this other takes in
@@ -116,14 +117,16 @@ public sealed record Other(
 /// <summary>
 /// Server to client, unreliable: where the other players are, and <paramref name="You"/>, the receiver's own
 /// condition; null from a server from before the suit. <paramref name="DayMs"/> is the time of day of the turn, in
-/// milliseconds into the four-hour day.
+/// milliseconds into the four-hour day, and <paramref name="Weather"/> the world's weather
+/// (a <c>Gametest.Logic.Weather</c> as a byte: 0 clear, 1 fog, 2 rain).
 /// </summary>
 [MessagePackObject]
 public sealed record WorldState(
     [property: Key(0)] uint Turn,
     [property: Key(1)] Other[] Others,
     [property: Key(2)] You? You = null,
-    [property: Key(3)] uint DayMs = 0) : IMessage;
+    [property: Key(3)] uint DayMs = 0,
+    [property: Key(4)] byte Weather = 0) : IMessage;
 
 /// <summary>
 /// The receiver's own condition in a <see cref="WorldState"/>: the suit, 100 to 0, the body (a
@@ -172,14 +175,16 @@ public readonly record struct Moved(
 /// Server to client, unreliable: where some of the other players are in <paramref name="Turn"/>. A turn's others can
 /// be split over several of these, each at most <c>Gametest.Rules.Sending.Outbox.MaxPacketBytes</c> encoded and each
 /// readable on its own; only the first of a turn carries <paramref name="You"/>. Every one of a turn carries
-/// <paramref name="DayMs"/>, the turn's time of day, so the client has it from whichever arrives.
+/// <paramref name="DayMs"/>, the turn's time of day, and <paramref name="Weather"/>, the turn's weather, so the client
+/// has them from whichever arrives.
 /// </summary>
 [MessagePackObject]
 public sealed record Positions(
     [property: Key(0)] uint Turn,
     [property: Key(1)] Moved[] Others,
     [property: Key(2)] You? You = null,
-    [property: Key(3)] uint DayMs = 0) : IMessage;
+    [property: Key(3)] uint DayMs = 0,
+    [property: Key(4)] byte Weather = 0) : IMessage;
 
 /// <summary>
 /// Server to client, reliable, when one of them changes: the parts of an <see cref="Other"/> that change rarely, with

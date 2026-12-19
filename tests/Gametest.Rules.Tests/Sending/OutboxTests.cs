@@ -74,7 +74,7 @@ public class OutboxTests
         var sent = outbox.Next(new WorldState(70_000, others, new You(80, 1, 20)), Here);
 
         var chunks = sent.Where(s => !s.Reliable).Select(s => Assert.IsType<Positions>(s.Message)).ToList();
-        Assert.True(chunks.Count > 1);
+        Assert.True(chunks.Count > 1, $"chunks {chunks.Count} sent {sent.Count} others {chunks.Sum(c => c.Others.Length)}");
         Assert.All(chunks, c => Assert.True(MessagePack.MessagePackSerializer.Serialize<IMessage>(c).Length <= Outbox.MaxPacketBytes));
         var ids = chunks.SelectMany(c => c.Others.Select(m => m.PlayerId)).ToList();
         Assert.Equal(Enumerable.Range(2, 300), ids.Order());
@@ -96,11 +96,13 @@ public class OutboxTests
 
         // The first turn's rare values and effects fill a ranged turn's budget; the second sends positions only.
         outbox.Next(new WorldState(70_000, others, new You(80, 1, 20), DayMs: 10_799_899), Here, grid);
-        var sent = outbox.Next(new WorldState(70_001, others, new You(80, 1, 20), DayMs: 10_799_999), Here, grid);
+        outbox.Next(new WorldState(70_001, others, new You(80, 1, 20), DayMs: 10_799_949), Here, grid);
+        var sent = outbox.Next(new WorldState(70_002, others, new You(80, 1, 20), DayMs: 10_799_999, Weather: 2), Here, grid);
 
         var chunks = sent.Where(s => !s.Reliable).Select(s => Assert.IsType<Positions>(s.Message)).ToList();
         Assert.True(chunks.Count > 1);
         Assert.All(chunks, c => Assert.Equal(10_799_999u, c.DayMs));
+        Assert.All(chunks, c => Assert.Equal(2, c.Weather));
     }
 
     [Fact]

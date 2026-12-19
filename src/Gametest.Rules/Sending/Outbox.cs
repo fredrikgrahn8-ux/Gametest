@@ -470,7 +470,7 @@ public sealed class Outbox(int receiverId)
         do
         {
             var carried = chunks.Count == 0 ? full.You : null;
-            var size = Encoded(new Positions(full.Turn, [], carried, full.DayMs));
+            var size = Encoded(new Positions(full.Turn, [], carried, full.DayMs, full.Weather));
             var count = 0;
             while (next + count < moved.Count)
             {
@@ -495,12 +495,12 @@ public sealed class Outbox(int receiverId)
                 break;
             }
 
-            var chunk = new Positions(full.Turn, moved.GetRange(next, count).ToArray(), carried, full.DayMs);
+            var chunk = new Positions(full.Turn, moved.GetRange(next, count).ToArray(), carried, full.DayMs, full.Weather);
             var encoded = Encoded(chunk);
             while (count > 1 && encoded > MaxPacketBytes)
             {
                 count--;
-                chunk = new Positions(full.Turn, moved.GetRange(next, count).ToArray(), carried, full.DayMs);
+                chunk = new Positions(full.Turn, moved.GetRange(next, count).ToArray(), carried, full.DayMs, full.Weather);
                 encoded = Encoded(chunk);
             }
 

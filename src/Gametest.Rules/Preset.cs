@@ -54,6 +54,11 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
         var cellManager = file.CellManager is { } c ? c.ToSettings() : new CellManagerSettings();
         cellManager.Check();
         var clock = file.Clock is { } k ? k.ToClock() : PresetClock.Default;
+        if (file.Weather is { } w)
+        {
+            var (start, turns) = w.Read();
+            clock = clock with { StartWeather = start, WeatherTurns = turns };
+        }
 
         return new Preset(
             file.Name ?? string.Empty,
@@ -108,11 +113,22 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
         _ => throw new InvalidDataException($"Place {placeNumber} of the preset has the helmet \"{helmet}\"; it can be simple or sensor."),
     };
 
-    private sealed record PresetFile(string? Name, List<PlaceFile>? Places, BorderFile? Border, CornerFile? Corner, bool ShowBorder, CellManagerFile? CellManager, ClockFile? Clock);
+    private sealed record PresetFile(string? Name, List<PlaceFile>? Places, BorderFile? Border, CornerFile? Corner, bool ShowBorder, CellManagerFile? CellManager, ClockFile? Clock, WeatherFile? Weather);
 
     private sealed record ClockFile(string? StartAt, bool Fixed)
     {
         public PresetClock ToClock() => new(StartAt is null ? DayClock.DefaultStartAtMs : DayClock.Parse(StartAt), Fixed);
+    }
+
+    private sealed record WeatherFile(string? Is, bool Turns)
+    {
+        public (Weather Weather, bool Turns) Read() => (Is switch
+        {
+            "clear" => Weather.Clear,
+            "fog" => Weather.Fog,
+            "rain" => Weather.Rain,
+            _ => throw new InvalidDataException($"The preset's weather is \"{Is}\"; it can be clear, fog or rain."),
+        }, Turns);
     }
 
     private sealed record CellManagerFile(int? SplitAbove, int? MergeAtMost, int? ServerCeiling, int? ServerFloor, double? PaceSeconds)
@@ -140,10 +156,13 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
     private sealed record PlaceFile(int XCm, int ZCm, int HeadingCentiDegrees, string? Helmet);
 }
 
-/// <summary>A preset's "clock": the time of day the world starts at, and whether it stays there.</summary>
-public sealed record PresetClock(uint StartAtMs, bool Fixed)
+/// <summary>
+/// A preset's "clock" and "weather": the time of day the world starts at, whether it stays there, the weather it
+/// starts with, and whether the weather turns about once an hour.
+/// </summary>
+public sealed record PresetClock(uint StartAtMs, bool Fixed, Weather StartWeather = Weather.Clear, bool WeatherTurns = false)
 {
-    /// <summary>A preset with no "clock": the day starts at 10:00 and runs.</summary>
+    /// <summary>A preset with no "clock": the day starts at 10:00 and runs, clear and not turning.</summary>
     public static PresetClock Default { get; } = new(DayClock.DefaultStartAtMs, false);
 }
 
