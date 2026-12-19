@@ -9,6 +9,29 @@ public class ViewTests
         new(turn, moved.Select(m => new Moved(m.Id, new State(m.X, 0, 0))).ToArray());
 
     [Fact]
+    public void TheSnapshotCarriesTheNewestTurnsTimeOfDay()
+    {
+        var view = new View(1);
+        var first = view.Take(At(5, (2, 500)) with { DayMs = 7_000 });
+        Assert.NotNull(first);
+        Assert.Equal(7_000u, first.Value.Snapshot.DayMs);
+
+        // A newer turn's chunk that is no news (nobody new moved) still brings its time of day.
+        Assert.Null(view.Take(At(6) with { DayMs = 7_100 }));
+
+        // A late chunk of an older turn moves someone, but its older time of day is not taken.
+        var late = view.Take(At(4, (3, 100)) with { DayMs = 6_900 });
+        Assert.NotNull(late);
+        Assert.Equal(7_100u, late.Value.Snapshot.DayMs);
+
+        // Another chunk of the newest turn carries the same time; a newer turn's own is taken.
+        var next = view.Take(At(7, (2, 600)) with { DayMs = 7_200 });
+        Assert.NotNull(next);
+        Assert.Equal(7_200u, next.Value.Snapshot.DayMs);
+        Assert.Equal(7u, next.Value.Snapshot.Turn);
+    }
+
+    [Fact]
     public void RarelyThenPositionsShowsTheMergedOther()
     {
         var view = new View(1);
