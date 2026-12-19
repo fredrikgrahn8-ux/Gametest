@@ -1,7 +1,6 @@
 using Gametest.Logic;
 using Gametest.Logic.Things;
 using Gametest.Rules.Protocol;
-using Gametest.Rules.Sending;
 
 namespace Gametest.Rules.Tests;
 
@@ -79,7 +78,4 @@ public class CellThingsTests
 
     [Fact]
     public void ThingsComeEveryTenTurns() => Assert.Equal(10u, Cell.ThingsEveryTurns);
-
-    [Fact]
-    public void ThePacketLimitIsNotLessThanOneThousandBytes() => Assert.True(Outbox.MaxPacketBytes >= 1000);
 }

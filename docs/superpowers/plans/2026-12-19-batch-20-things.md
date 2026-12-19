@@ -46,7 +46,7 @@ concept 17.1, 16.9 and rule 11.
 - **The wire, version 11** (`Protocol.Version = 11`; tags continue from 15):
   - 16 `ThingsNear([Key(0)] uint Turn, [Key(1)] ThingSeen[] Things)`, server → client, unreliable, every 10 turns,
     also when empty; `ThingSeen([Key(0)] int Id, [Key(1)] int XCm, [Key(2)] int ZCm, [Key(3)] CrateRecipeWire
-    Recipe)` for each crate on the ground within `Outbox.RangeCm` of the member; `CrateRecipeWire` carries the six
+    Recipe)` for each crate on the ground within `Outbox.RangeCm` of the member, the nearest 24 at most (`Cell.MaxThingsSent`); `CrateRecipeWire` carries the six
     recipe numbers (`short` mm, `short` density, `int` seed). The client works out the measures with the same
     generator.
   - 17 `PickUp([Key(0)] int ThingId)`, 18 `PutDown([Key(0)] int ThingId)`, 19 `GiveThing([Key(0)] int ThingId,
@@ -127,9 +127,9 @@ concept 17.1, 16.9 and rule 11.
   `src/Gametest.Rules/BotCheck/BotTally.cs` (ignore), `client/Match.cs`
 - Create: `client/CrateView.cs` (a pool of boxes with labels, like `TraceView`), `src/Gametest.Rules/CrateLook.cs`
   (`static string Label(CrateMeasures m)` → "crate, 5.8 kg"), `cluster/presets/crate-ground.json` (places
-  (-110000, 0) and (-110000, 500) heading 9000, 10:00 fixed, clear, crates at (-109700, 200) and (-109700, 800); one
+  (-110000, 0) and (-110000, 500) heading -9000, which faces -x, 10:00 fixed, clear, crates 3 m ahead at (-110300, 0) and (-110300, 500); one
   checkpoint `{ "frame": 120, "name": "crate-ground" }`; the valley floor of batch 17's trail presets)
-- Test: `CodecTests` (version 11; round trip; 64 crates fit `Outbox.MaxPacketBytes`), `CellThingsTests` (a member
+- Test: `CodecTests` (version 11; round trip; the nearest `Cell.MaxThingsSent` = 24 crates at their widest fit `Outbox.MaxPacketBytes` (64 do not; ruling)), `CellThingsTests` (a member
   gets the crates within range every 10 turns, nothing on other turns, none beyond range, an empty message without
   crates), `PresetTests` (crates parsed; an older preset has none), `CrateLookTests`
 

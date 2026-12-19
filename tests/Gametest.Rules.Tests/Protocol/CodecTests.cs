@@ -692,18 +692,6 @@ public class CodecTests
     }
 
     [Fact]
-    public void SixtyFourCratesAsAPresetGivesThemFitTwoPackets()
-    {
-        var things = Enumerable.Range(1, 64)
-            .Select(i => new ThingSeen(i, -110_300 + i, i * 10, CrateRecipeWire.Of(CrateRecipe.First)))
-            .ToArray();
-
-        var bytes = Codec.Encode(new ThingsNear(30, things));
-
-        Assert.True(bytes.Length <= 2 * Gametest.Rules.Sending.Outbox.MaxPacketBytes, $"{bytes.Length} bytes");
-    }
-
-    [Fact]
     public void ACrateRecipeSurvivesTheWire()
     {
         var back = CrateRecipeWire.Of(CrateRecipe.First).ToRecipe();

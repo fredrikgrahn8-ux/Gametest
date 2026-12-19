@@ -57,12 +57,19 @@ public class CrateMeasuresTests
     }
 
     [Fact]
-    public void JustUnderAHalfRoundsDown()
+    public void ThreeQuartersOfAMillilitreRoundsUp()
     {
-        // 205 x 201 x 150 = 6 180 750 mm3 = 6180.75 ml, and 41 205 mm2 = 412.05 cm2.
+        // 205 x 201 x 150 = 6 180 750 mm3 = 6180.75 ml.
         var m = CrateMeasures.Of(new CrateRecipe(205, 201, 150, 6, 600, 0));
         Assert.Equal(6181, m.VolumeMl);
-        Assert.Equal(412, m.FootprintCm2); // 205 x 201 = 41 205 mm2 = 412.05 cm2
+    }
+
+    [Fact]
+    public void JustOverAWholeSquareCentimetreRoundsDown()
+    {
+        // 205 x 201 = 41 205 mm2 = 412.05 cm2.
+        var m = CrateMeasures.Of(new CrateRecipe(205, 201, 150, 6, 600, 0));
+        Assert.Equal(412, m.FootprintCm2);
     }
 
     [Fact]
