@@ -50,7 +50,7 @@ public static class Gait
     /// <summary>The natural speed, at leg-length ratio 1, where the jog gives way to the sprint.</summary>
     public static readonly double JogToSprint = Math.Sqrt(JogSpeed * SprintSpeed);
 
-    /// <summary>The time constant of the smoothing of the shown speed, in seconds.</summary>
+    /// <summary>The time constant of the smoothing of another player's shown speed, in seconds.</summary>
     public const double SmoothingSeconds = 0.15;
 
     /// <summary>
@@ -59,6 +59,11 @@ public static class Gait
     /// </summary>
     public static GaitPick Pick(double shownSpeedMetresPerSecond, double legLengthRatio = 1.0)
     {
+        if (!double.IsFinite(legLengthRatio) || legLengthRatio <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(legLengthRatio), legLengthRatio, "A leg-length ratio is a positive, finite number.");
+        }
+
         if (shownSpeedMetresPerSecond < IdleBelow)
         {
             return new GaitPick(Idle, 1);
@@ -111,6 +116,14 @@ public static class Gait
         return Math.Clamp(previousShown + ((raw - previousShown) * alpha), 0, MaxShownSpeed);
     }
 
+    /// <summary>
+    /// The own body's shown speed: its horizontal speed as it is, capped at <see cref="MaxShownSpeed"/>, with no
+    /// smoothing, so the feet start and stop with the body. While the body glides back after a put-back,
+    /// <paramref name="previousShown"/> is kept: the glide is drawn neither as a run nor as a stop.
+    /// </summary>
+    public static double OwnShownSpeed(double previousShown, double rawSpeed, bool gliding) =>
+        gliding ? previousShown : Math.Clamp(rawSpeed, 0, MaxShownSpeed);
+
     private static double ClipSpeed(string clip) => clip switch
     {
         Walk => WalkSpeed,
@@ -121,13 +134,26 @@ public static class Gait
 }
 
 /// <summary>
-/// Reads the shown speed of one other player from the positions it is seen at. Feed it the positions the
-/// interpolator shows (time in milliseconds, x and z in metres); read <see cref="Shown"/> each frame.
+/// Reads the shown speed of one other player from the positions it is seen at. Feed it the position the interpolator
+/// shows every frame (time in milliseconds, x and z in metres); read <see cref="Shown"/> each frame.
+/// <para>
+/// Only a position that moved more than <see cref="MovedMetres"/> is a sample of the speed: shown positions are whole
+/// centimetres, so a slow body can be drawn at the same place for a frame or two while it moves. A body seen at the
+/// same place for <see cref="StallMs"/> has stopped: its shown speed is 0 at once, and when it moves again its speed
+/// is read afresh from standing.
+/// </para>
 /// </summary>
 public sealed class GaitTracker
 {
-    /// <summary>With no new position for longer than this many milliseconds the body is taken to have stopped.</summary>
-    public const long StallMs = 500;
+    /// <summary>
+    /// With no move for this many milliseconds the body is taken to have stopped. The interpolator shows others at least
+    /// 150 ms behind with a 50 ms margin over the gaps between their states, so a shown position stands still only when a
+    /// state comes later than that; one late by up to about 250 ms at a 150 ms cadence is still not a stop.
+    /// </summary>
+    public const long StallMs = 200;
+
+    /// <summary>How far, in metres, a shown position must move from the last sample to be a new one.</summary>
+    public const double MovedMetres = 0.001;
 
     private long _lastMs;
     private double _lastX;
@@ -135,7 +161,10 @@ public sealed class GaitTracker
     private double _shown;
     private bool _seen;
 
-    /// <summary>Takes a position seen at <paramref name="timeMs"/>. A time not after the previous one is ignored.</summary>
+    /// <summary>
+    /// Takes a position seen at <paramref name="timeMs"/>. A time not after the previous sample's, or a position within
+    /// <see cref="MovedMetres"/> of it, is not a sample.
+    /// </summary>
     public void Observe(long timeMs, double x, double z)
     {
         if (_seen && timeMs <= _lastMs)
@@ -145,9 +174,15 @@ public sealed class GaitTracker
 
         if (_seen)
         {
-            var dt = (timeMs - _lastMs) / 1000.0;
-            var raw = Math.Sqrt(((x - _lastX) * (x - _lastX)) + ((z - _lastZ) * (z - _lastZ))) / dt;
-            _shown = Gait.ShownSpeed(_shown, raw, dt);
+            var distance = Math.Sqrt(((x - _lastX) * (x - _lastX)) + ((z - _lastZ) * (z - _lastZ)));
+            if (distance <= MovedMetres)
+            {
+                return;
+            }
+
+            var elapsedMs = timeMs - _lastMs;
+            // After a stop the old speed is not carried into the new move, and the stale position is no measure of it.
+            _shown = elapsedMs >= StallMs ? 0 : Gait.ShownSpeed(_shown, distance * 1000.0 / elapsedMs, elapsedMs / 1000.0);
         }
 
         _seen = true;
@@ -156,6 +191,9 @@ public sealed class GaitTracker
         _lastZ = z;
     }
 
-    /// <summary>The smoothed, capped speed in metres per second at <paramref name="nowMs"/>; 0 once the positions stop.</summary>
-    public double Shown(long nowMs) => !_seen || nowMs - _lastMs > StallMs ? 0 : _shown;
+    /// <summary>
+    /// The smoothed, capped speed in metres per second at <paramref name="nowMs"/>; 0 once the body has not moved for
+    /// <see cref="StallMs"/>.
+    /// </summary>
+    public double Shown(long nowMs) => !_seen || nowMs - _lastMs >= StallMs ? 0 : _shown;
 }
