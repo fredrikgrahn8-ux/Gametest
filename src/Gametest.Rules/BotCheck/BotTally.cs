@@ -13,10 +13,15 @@ namespace Gametest.Rules.BotCheck;
 /// they were: the bot walked over the line. A change that comes with new borders (a cell move, a drift, a replacement
 /// and take-up) moved the line, not the bot, so it is not counted; a bot that stands still then counts none.
 /// </summary>
-public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset startedAt, BotMeasures? measures = null)
+public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset startedAt, BotMeasures? measures = null, bool cheats = false)
 {
+    /// <summary>How many times faster than the client's pace a cheating bot walks; the server's limit is 1.25 times 8 m/s, and 5 m/s times this is 15 m/s.</summary>
+    public const int CheatSpeedFactor = 3;
+
     private Welcome? welcome;
     private DateTimeOffset welcomedAt;
+    private State walkFrom = new(0, 0, 0);
+    private DateTimeOffset walkFromAt;
     private uint? lastTurn;
     private int? cellServer;
     private HashSet<BorderSegment> borders = [];
@@ -30,6 +35,12 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
 
     /// <summary>The bot's player id from its <c>Welcome</c>; 0 before it.</summary>
     public int Player => welcome?.PlayerId ?? 0;
+
+    /// <summary>How many times the cell server put the bot back after refusing a step; an honest walker gets about none.</summary>
+    public int PutBacks { get; private set; }
+
+    /// <summary>Whether this bot claims <see cref="CheatSpeedFactor"/> times its pace, so the server must put it back.</summary>
+    public bool Cheats => cheats;
 
     /// <summary>Whether the bot has left: refused, lost, or said goodbye.</summary>
     public bool Left => leftAt is not null;
@@ -63,6 +74,8 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
             case Welcome w when welcome is null:
                 welcome = w;
                 welcomedAt = at;
+                walkFrom = w.Place;
+                walkFromAt = at;
                 view = new View(w.PlayerId);
                 break;
             case Positions or Rarely or Effect or OutOfRange or PlayerLeft when view is not null:
@@ -84,6 +97,12 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
                     }
                 }
 
+                break;
+            case PutBack back when welcome is not null:
+                // The server refused a step: the bot stands where it says and walks on from there.
+                PutBacks++;
+                walkFrom = back.State;
+                walkFromAt = at;
                 break;
             case ServerFigures figures:
                 // The newest window wins, whatever order they arrive in.
@@ -136,7 +155,7 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
         }
 
         lastTurn = turn;
-        var next = new PlayerState(turn, BotWalk.At(pattern, index, w.Place, now - welcomedAt));
+        var next = new PlayerState(turn, BotWalk.At(pattern, index, walkFrom, (now - walkFromAt) * (cheats ? CheatSpeedFactor : 1)));
         measures?.Sent(w.PlayerId, next.State, now);
         return next;
     }
@@ -200,8 +219,8 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
 
     /// <summary>The bot's record; one still here leaves at <paramref name="now"/>. A bot never welcomed has player 0 and the time of its try.</summary>
     public BotRecord Record(DateTimeOffset now) => welcome is { } w
-        ? new BotRecord(w.PlayerId, welcomedAt, leftAt ?? now, handOvers)
-        : new BotRecord(0, startedAt, leftAt ?? now, 0);
+        ? new BotRecord(w.PlayerId, welcomedAt, leftAt ?? now, handOvers, PutBacks, cheats)
+        : new BotRecord(0, startedAt, leftAt ?? now, 0, 0, cheats);
 
     /// <summary>A record as one JSON line: <c>{"player":…,"welcomedAt":"…Z","leftAt":"…Z","handOvers":…}</c>, times in UTC ISO-8601.</summary>
     public static string ToLine(BotRecord record)
@@ -209,7 +228,7 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
         ArgumentNullException.ThrowIfNull(record);
         return string.Create(
             CultureInfo.InvariantCulture,
-            $$"""{"player":{{record.Player}},"welcomedAt":"{{Utc(record.WelcomedAt)}}","leftAt":"{{Utc(record.LeftAt)}}","handOvers":{{record.HandOvers}}}""");
+            $$"""{"player":{{record.Player}},"welcomedAt":"{{Utc(record.WelcomedAt)}}","leftAt":"{{Utc(record.LeftAt)}}","handOvers":{{record.HandOvers}},"putBacks":{{record.PutBacks}},"cheater":{{(record.Cheater ? "true" : "false")}}}""");
     }
 
     /// <summary>Reads a line <see cref="ToLine"/> wrote. A line that is not one throws <see cref="FormatException"/>.</summary>
@@ -224,7 +243,9 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
                 root.GetProperty("player").GetInt32(),
                 Time(root.GetProperty("welcomedAt")),
                 Time(root.GetProperty("leftAt")),
-                root.GetProperty("handOvers").GetInt32());
+                root.GetProperty("handOvers").GetInt32(),
+                root.TryGetProperty("putBacks", out var putBacks) ? putBacks.GetInt32() : 0,
+                root.TryGetProperty("cheater", out var cheater) && cheater.GetBoolean());
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException)
         {

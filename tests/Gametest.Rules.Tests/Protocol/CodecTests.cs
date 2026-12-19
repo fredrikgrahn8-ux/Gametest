@@ -18,6 +18,8 @@ public class CodecTests
         new ClearMark(),
         new Fire(),
         new WorldState(9, [new Other(1, new State(1, 2, 3), Suit: 60, Body: 1)], new You(60, 1, 40)),
+        new Welcome(3, 42, new State(350, 0, -250), "0123456789abcdef", 1, 14_399_999, true),
+        new WorldState(9, [new Other(1, new State(1, 2, 3))], new You(60, 1, 40), 10_800_000),
     ];
 
     public static TheoryData<int> Messages => [.. Enumerable.Range(0, AllMessages.Length)];
@@ -36,6 +38,7 @@ public class CodecTests
             Assert.Equal(expected.Turn, actual.Turn);
             Assert.Equal(expected.Others, actual.Others);
             Assert.Equal(expected.You, actual.You);
+            Assert.Equal(expected.DayMs, actual.DayMs);
         }
         else
         {
@@ -128,6 +131,51 @@ public class CodecTests
     }
 
     [Fact]
+    public void AWelcomeKeepsTheDayUnderKeysFiveAndSixAndAnOldOneHasMidnightRunning()
+    {
+        var fields = (object[])MessagePackSerializer.Deserialize<object>(
+            MessagePackSerializer.Serialize(new Welcome(3, 42, new State(1, 2, 3), "abc", 1, 7_200_000, true)))!;
+        Assert.Equal(7_200_000, Convert.ToInt32(fields[5], CultureInfo.InvariantCulture));
+        Assert.True((bool)fields[6]);
+
+        var old = MessagePackSerializer.Deserialize<Welcome>(MessagePackSerializer.Serialize(new object[] { 3, 42, new State(1, 2, 3), "abc", 1 }));
+        Assert.Equal(0u, old.DayMs);
+        Assert.False(old.DayFixed);
+    }
+
+    [Fact]
+    public void AWorldStateAndAPositionsKeepTheDayUnderKeyThree()
+    {
+        var state = (object[])MessagePackSerializer.Deserialize<object>(
+            MessagePackSerializer.Serialize(new WorldState(9, [], null, 10_800_000)))!;
+        var positions = (object[])MessagePackSerializer.Deserialize<object>(
+            MessagePackSerializer.Serialize(new Positions(9, [], null, 10_800_000)))!;
+
+        Assert.Equal(10_800_000, Convert.ToInt32(state[3], CultureInfo.InvariantCulture));
+        Assert.Equal(10_800_000, Convert.ToInt32(positions[3], CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
+    public void AnAssignmentKeepsTheClockUnderKeyThreeAndAnOldOneHasNone()
+    {
+        var assignment = new AssignmentReply("{}", 1, SampleMap(), new WorldClock(-5, 600_000, true));
+        var fields = (object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(assignment))!;
+        Assert.Equal(
+            [-5L, 600_000L, 1L],
+            ((object[])fields[3]).Select(f => Convert.ToInt64(f, CultureInfo.InvariantCulture)).ToArray());
+
+        var old = MessagePackSerializer.Serialize(new object[] { "{}", 1, SampleMap() });
+        Assert.Equal(default, MessagePackSerializer.Deserialize<AssignmentReply>(old).Clock);
+    }
+
+    [Fact]
+    public void AnAssignmentWhoseClockStartsOutsideTheDayIsRefused()
+    {
+        var assignment = new AssignmentReply("{}", 1, SampleMap(), new WorldClock(0, DayClock.DayLengthMs, false));
+        Assert.Null(Codec.TryDecodeInternal<AssignmentReply>(Codec.EncodeInternal(assignment)));
+    }
+
+    [Fact]
     public void AnOtherKeepsTheWarningAndTheServersFieldsUnderKeysSixToNine()
     {
         var other = new Other(5, new State(1, 2, 3), WarnPercent: 34, Helmet: 1, LockTarget: 8, LockQuality: 345);
@@ -181,6 +229,18 @@ public class CodecTests
     }
 
     [Fact]
+    public void PutBackRoundTrips()
+    {
+        var putBack = new PutBack(41, new State(-250, 1200, 9000));
+
+        var decoded = Assert.IsType<PutBack>(Codec.Decode(Codec.Encode(putBack)));
+        var tag = (object[])MessagePackSerializer.Deserialize<object>(Codec.Encode(putBack))!;
+
+        Assert.Equal(putBack, decoded);
+        Assert.Equal(13, Convert.ToInt32(tag[0], CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
     public void TestInfoRoundTrips()
     {
         var borders = new[] { new BorderSegment(0, -1_000_000, 0, -800_000), new BorderSegment(0, -800_000, 0, -600_000) };
@@ -208,7 +268,7 @@ public class CodecTests
         var reply = new JoinReply(2, new State(500, 0, -9000));
         Assert.Equal(reply, Codec.DecodeInternal<JoinReply>(Codec.EncodeInternal(reply)));
         Assert.IsType<AssignmentRequest>(Codec.DecodeInternal<AssignmentRequest>(Codec.EncodeInternal(new AssignmentRequest(1))));
-        var assignment = new AssignmentReply("""{ "name": "x" }""", 0, new PartitionMap(1, [], 1, []));
+        var assignment = new AssignmentReply("""{ "name": "x" }""", 0, new PartitionMap(1, [], 1, []), new WorldClock(1_766_000_000_000, 6_600_000, true));
         Assert.Equal(assignment, Codec.DecodeInternal<AssignmentReply>(Codec.EncodeInternal(assignment)));
         Assert.Equal(new Route(4, 2), Codec.DecodeInternal<Route>(Codec.EncodeInternal(new Route(4, 2))));
 

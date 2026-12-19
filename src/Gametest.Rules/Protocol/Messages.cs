@@ -5,7 +5,7 @@ namespace Gametest.Rules.Protocol;
 /// <summary>Constants both sides of the wire agree on.</summary>
 public static class Protocol
 {
-    public const int Version = 3;
+    public const int Version = 5;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
 
@@ -38,6 +38,7 @@ public readonly record struct State(
 [UnionTag(typeof(Rarely), 10)]
 [UnionTag(typeof(Effect), 11)]
 [UnionTag(typeof(OutOfRange), 12)]
+[UnionTag(typeof(PutBack), 13)]
 public interface IMessage
 {
 }
@@ -50,7 +51,9 @@ public sealed record PlayerState(
 
 /// <summary>
 /// Server to client, reliable: the answer to a login. <paramref name="Helmet"/> is the player's own helmet, a
-/// <c>Gametest.Logic.HelmetKind</c> as a byte: 0 simple, 1 sensor.
+/// <c>Gametest.Logic.HelmetKind</c> as a byte: 0 simple, 1 sensor. <paramref name="DayMs"/> is the time of day, in
+/// milliseconds into the four-hour day (<c>Gametest.Rules.DayClock</c>), and <paramref name="DayFixed"/> whether the
+/// preset pins it, so the client does not run it on.
 /// </summary>
 [MessagePackObject]
 public sealed record Welcome(
@@ -58,7 +61,9 @@ public sealed record Welcome(
     [property: Key(1)] uint Turn,
     [property: Key(2)] State Place,
     [property: Key(3)] string ServerCommit,
-    [property: Key(4)] byte Helmet = 0) : IMessage;
+    [property: Key(4)] byte Helmet = 0,
+    [property: Key(5)] uint DayMs = 0,
+    [property: Key(6)] bool DayFixed = false) : IMessage;
 
 /// <summary>
 /// One other player's state in a <see cref="WorldState"/>: <paramref name="NoticesYou"/> is how this other takes in
@@ -105,13 +110,15 @@ public sealed record Other(
 
 /// <summary>
 /// Server to client, unreliable: where the other players are, and <paramref name="You"/>, the receiver's own
-/// condition; null from a server from before the suit.
+/// condition; null from a server from before the suit. <paramref name="DayMs"/> is the time of day of the turn, in
+/// milliseconds into the four-hour day.
 /// </summary>
 [MessagePackObject]
 public sealed record WorldState(
     [property: Key(0)] uint Turn,
     [property: Key(1)] Other[] Others,
-    [property: Key(2)] You? You = null) : IMessage;
+    [property: Key(2)] You? You = null,
+    [property: Key(3)] uint DayMs = 0) : IMessage;
 
 /// <summary>
 /// The receiver's own condition in a <see cref="WorldState"/>: the suit, 100 to 0, the body (a
@@ -133,13 +140,15 @@ public readonly record struct Moved(
 /// <summary>
 /// Server to client, unreliable: where some of the other players are in <paramref name="Turn"/>. A turn's others can
 /// be split over several of these, each at most <c>Gametest.Rules.Sending.Outbox.MaxPacketBytes</c> encoded and each
-/// readable on its own; only the first of a turn carries <paramref name="You"/>.
+/// readable on its own; only the first of a turn carries <paramref name="You"/>. Every one of a turn carries
+/// <paramref name="DayMs"/>, the turn's time of day, so the client has it from whichever arrives.
 /// </summary>
 [MessagePackObject]
 public sealed record Positions(
     [property: Key(0)] uint Turn,
     [property: Key(1)] Moved[] Others,
-    [property: Key(2)] You? You = null) : IMessage;
+    [property: Key(2)] You? You = null,
+    [property: Key(3)] uint DayMs = 0) : IMessage;
 
 /// <summary>
 /// Server to client, reliable, when one of them changes: the parts of an <see cref="Other"/> that change rarely, with
@@ -172,6 +181,16 @@ public sealed record Effect(
 public sealed record OutOfRange(
     [property: Key(0)] int PlayerId,
     [property: Key(1)] uint Turn = 0) : IMessage;
+
+/// <summary>
+/// Server to client, reliable: the ground did not allow the client's last step, so it is not applied. The client goes
+/// back to <paramref name="State"/>, its last good state, and sends its next steps from there. <paramref name="Turn"/>
+/// is the client turn of that state.
+/// </summary>
+[MessagePackObject]
+public sealed record PutBack(
+    [property: Key(0)] uint Turn,
+    [property: Key(1)] State State) : IMessage;
 
 /// <summary>Server to client, reliable: a player is gone.</summary>
 [MessagePackObject]

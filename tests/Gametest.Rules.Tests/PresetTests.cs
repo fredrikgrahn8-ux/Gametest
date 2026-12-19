@@ -222,4 +222,54 @@ public class PresetTests
         Assert.Contains("Place 2", refusal.Message, StringComparison.Ordinal);
         Assert.Contains($"\"{helmet}\"", refusal.Message, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void APresetWithoutAClockStartsAtTenAndRuns()
+    {
+        var preset = Preset.Parse("""{ "places": [ { "xCm": 0, "zCm": 0, "headingCentiDegrees": 0 } ] }""");
+        Assert.Equal(6_000_000u, preset.Clock.StartAtMs);
+        Assert.False(preset.Clock.Fixed);
+        Assert.Equal(new PresetClock(DayClock.DefaultStartAtMs, false), new Preset("bare", [new State(0, 0, 0)]).Clock);
+    }
+
+    [Fact]
+    public void AClockIsReadFromTheJson()
+    {
+        var preset = Preset.Parse("""
+            { "places": [ { "xCm": 0, "zCm": 0, "headingCentiDegrees": 0 } ],
+              "clock": { "startAt": "18:00", "fixed": true } }
+            """);
+        Assert.Equal(10_800_000u, preset.Clock.StartAtMs);
+        Assert.True(preset.Clock.Fixed);
+    }
+
+    [Fact]
+    public void AClockWithOnlyStartAtRunsAndOneWithOnlyFixedStartsAtTen()
+    {
+        var running = Preset.Parse("""
+            { "places": [ { "xCm": 0, "zCm": 0, "headingCentiDegrees": 0 } ], "clock": { "startAt": "17:40" } }
+            """);
+        Assert.Equal(10_600_000u, running.Clock.StartAtMs);
+        Assert.False(running.Clock.Fixed);
+
+        var pinned = Preset.Parse("""
+            { "places": [ { "xCm": 0, "zCm": 0, "headingCentiDegrees": 0 } ], "clock": { "fixed": true } }
+            """);
+        Assert.Equal(6_000_000u, pinned.Clock.StartAtMs);
+        Assert.True(pinned.Clock.Fixed);
+    }
+
+    [Theory]
+    [InlineData("25:00")]
+    [InlineData("noon")]
+    [InlineData("")]
+    public void ABadClockTimeRefusesThePreset(string face)
+    {
+        var json = $$"""
+            { "places": [ { "xCm": 0, "zCm": 0, "headingCentiDegrees": 0 } ], "clock": { "startAt": "{{face}}" } }
+            """;
+
+        var refusal = Assert.Throws<InvalidDataException>(() => Preset.Parse(json));
+        Assert.Contains($"\"{face}\"", refusal.Message, StringComparison.Ordinal);
+    }
 }

@@ -2,39 +2,11 @@ namespace Gametest.Rules.Tests;
 
 public class TimelineTests
 {
-    private static string RepoFile(params string[] parts)
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Gametest.slnx")))
-        {
-            dir = dir.Parent;
-        }
-
-        Assert.NotNull(dir);
-        return File.ReadAllText(Path.Combine([dir.FullName, .. parts]));
-    }
+    private static string RepoFile(params string[] parts) => ClientProject.RepoFile(parts);
 
     private static string TwoCloseJson() => RepoFile("cluster", "presets", "two-close.json");
 
-    /// <summary>The action names in the client's input map: the keys of project.godot's [input] section.</summary>
-    private static HashSet<string> ClientInputActions()
-    {
-        var actions = new HashSet<string>(StringComparer.Ordinal);
-        var inInput = false;
-        foreach (var line in RepoFile("client", "project.godot").Split('\n'))
-        {
-            if (line.StartsWith('['))
-            {
-                inInput = line.TrimEnd() == "[input]";
-            }
-            else if (inInput && line.IndexOf("={", StringComparison.Ordinal) is var at and > 0)
-            {
-                actions.Add(line[..at]);
-            }
-        }
-
-        return actions;
-    }
+    private static HashSet<string> ClientInputActions() => [.. ClientProject.InputActions().Keys];
 
     private const string Small =
         """{ "seed": 7, "timeline": [ { "frame": 5, "action": "a", "down": true }, { "frame": 5, "action": "b", "down": true }, { "frame": 9, "action": "a", "down": false } ], "checkpoints": [ { "frame": 3, "name": "one" }, { "frame": 12, "name": "two" } ] }""";
@@ -126,7 +98,9 @@ public class TimelineTests
     public void TheClientInputMapHasTheGameActions()
     {
         var actions = ClientInputActions();
-        Assert.Equal(["fire", "hand_over", "mark", "move_back", "move_forward", "move_left", "move_right", "run"], actions.Order(StringComparer.Ordinal));
+        Assert.Equal(
+            ["fire", "free_look", "hand_over", "look_down", "look_left", "look_right", "look_up", "mark", "move_back", "move_forward", "move_left", "move_right", "release_mouse", "run", "zoom_in", "zoom_out"],
+            actions.Order(StringComparer.Ordinal));
     }
 
     [Fact]
