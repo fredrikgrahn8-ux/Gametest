@@ -7,6 +7,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Gametest.Logic.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\ThirdParty.FastNoiseLite\ThirdParty.FastNoiseLite.csproj" />
   </ItemGroup>
 
