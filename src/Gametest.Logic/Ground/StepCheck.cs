@@ -22,11 +22,20 @@ public enum StepVerdict
 /// <summary>A deterministic check of a reported step: its speed, the ground along the line, and the volumes in the way.</summary>
 public static class StepCheck
 {
-    /// <summary>The fastest speed accepted, run speed with a margin, in centimetres a second.</summary>
-    public const int MaxSpeedCmPerSecond = 1000;
+    /// <summary>The top speed of a runner, in centimetres a second.</summary>
+    public const int TopSpeedCmPerSecond = 800;
+
+    /// <summary>How far above the top speed a step may be, in percent.</summary>
+    public const int SpeedMarginPercent = 25;
+
+    /// <summary>The fastest speed accepted: the top speed with its margin, in centimetres a second.</summary>
+    public const int LimitCmPerSecond = TopSpeedCmPerSecond * (100 + SpeedMarginPercent) / 100;
 
     /// <summary>The distance between two samples along the line, in centimetres.</summary>
-    public const int SampleEveryCm = 50;
+    public const int SampleEveryCm = 100;
+
+    /// <summary>The most client turns one step may be credited with, 5 seconds at 10 turns a second.</summary>
+    public const uint MaxStepClientTurns = 50;
 
     /// <summary>Judges a step from one point to another over some client turns.</summary>
     /// <param name="ground">The ground to judge against.</param>
@@ -50,6 +59,7 @@ public static class StepCheck
     {
         ArgumentNullException.ThrowIfNull(ground);
         ArgumentNullException.ThrowIfNull(obstacles);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(clientTurnsPerSecond);
         if (elapsedClientTurns == 0)
         {
             return StepVerdict.Stale;
@@ -57,17 +67,28 @@ public static class StepCheck
 
         var dx = (long)toXCm - fromXCm;
         var dz = (long)toZCm - fromZCm;
+
+        // No credited step can be longer than the limit times MaxStepClientTurns seconds, so a longer one is refused
+        // before any squaring, which keeps every product below inside Int128 over the whole int range.
+        const long LongestStepCm = (long)LimitCmPerSecond * MaxStepClientTurns;
+        if (Math.Abs(dx) > LongestStepCm || Math.Abs(dz) > LongestStepCm)
+        {
+            return StepVerdict.TooFast;
+        }
+
         var distanceSquared = (dx * dx) + (dz * dz);
 
-        // distance / (elapsed / turnsPerSecond) <= max, squared to stay in integers.
-        var allowed = (Int128)MaxSpeedCmPerSecond * elapsedClientTurns;
+        // distance / (credited turns / turnsPerSecond) <= limit, squared to stay in integers.
+        var credited = Math.Min(elapsedClientTurns, MaxStepClientTurns);
+        var allowed = (Int128)LimitCmPerSecond * credited;
         var moved = (Int128)distanceSquared * clientTurnsPerSecond * clientTurnsPerSecond;
         if (moved > allowed * allowed)
         {
             return StepVerdict.TooFast;
         }
 
-        var samples = SampleCount(distanceSquared);
+        // A step of no length still samples its end point, so standing on bad ground is refused.
+        var samples = Math.Max(1, SampleCount(distanceSquared));
         var passable = true;
         var blocked = false;
         for (var i = 1L; i <= samples && passable; i++)
@@ -99,10 +120,27 @@ public static class StepCheck
         return false;
     }
 
-    // ceil(distance / SampleEveryCm). The square root of a perfect square is exact in a double, and so is the
-    // division when it comes out whole, so the ceiling does not round a whole number up.
-    internal static long SampleCount(long distanceSquared) =>
-        (long)Math.Ceiling(Math.Sqrt(distanceSquared) / SampleEveryCm);
+    // ceil(distance / SampleEveryCm): the least n whose (n * SampleEveryCm)^2 reaches the squared distance,
+    // found by bisection in integers.
+    internal static long SampleCount(long distanceSquared)
+    {
+        var low = 0L;
+        var high = 1L << 20;
+        while (low < high)
+        {
+            var mid = (low + high) / 2;
+            if (mid * SampleEveryCm * mid * SampleEveryCm >= distanceSquared)
+            {
+                high = mid;
+            }
+            else
+            {
+                low = mid + 1;
+            }
+        }
+
+        return low;
+    }
 
     // The i-th of n evenly spaced points from a start along a delta, in integers.
     internal static int SampleAt(int startCm, long deltaCm, long i, long n) =>

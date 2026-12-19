@@ -21,12 +21,12 @@ public class StepCheckTests
         {
             for (var z = -67_000; z < 190_000; z += 59)
             {
-                if (!World.Passable(x, z) || World.Passable(x + 50, z))
+                if (!World.Passable(x, z) || World.Passable(x + 100, z))
                 {
                     continue;
                 }
 
-                for (var d = 100; d <= 250; d += 50)
+                for (var d = 200; d <= 300; d += 100)
                 {
                     if (World.Passable(x + d, z))
                     {
@@ -45,7 +45,7 @@ public class StepCheckTests
         {
             for (var z = -112_000; z < 190_000; z += 59)
             {
-                if (World.Passable(x, z) && !World.Passable(x + 50, z))
+                if (World.Passable(x, z) && !World.Passable(x + 100, z))
                 {
                     return (x, z);
                 }
@@ -115,7 +115,7 @@ public class StepCheckTests
     {
         Assert.True(World.Passable(Cross.X, Cross.Z));
         Assert.True(World.Passable(Cross.ToX, Cross.Z));
-        Assert.False(World.Passable(Cross.X + 50, Cross.Z));
+        Assert.False(World.Passable(Cross.X + 100, Cross.Z));
         Assert.Equal(StepVerdict.Impassable, StepCheck.Check(World, Cross.X, Cross.Z, Cross.ToX, Cross.Z, 5, TurnsPerSecond, NoObstacles));
     }
 
@@ -123,14 +123,18 @@ public class StepCheckTests
     public void AStepThatEndsOnImpassableGroundIsRefused()
     {
         Assert.True(World.Passable(Edge.X, Edge.Z));
-        Assert.False(World.Passable(Edge.X + 50, Edge.Z));
-        Assert.Equal(StepVerdict.Impassable, StepCheck.Check(World, Edge.X, Edge.Z, Edge.X + 50, Edge.Z, 1, TurnsPerSecond, NoObstacles));
+        Assert.False(World.Passable(Edge.X + 100, Edge.Z));
+        Assert.Equal(StepVerdict.Impassable, StepCheck.Check(World, Edge.X, Edge.Z, Edge.X + 100, Edge.Z, 1, TurnsPerSecond, NoObstacles));
     }
+
+    [Fact]
+    public void StandingStillOnImpassableGroundIsRefused() =>
+        Assert.Equal(StepVerdict.Impassable, StepCheck.Check(World, Edge.X + 100, Edge.Z, Edge.X + 100, Edge.Z, 1, TurnsPerSecond, NoObstacles));
 
     [Fact]
     public void AStepIntoABoxIsBlocked()
     {
-        Obstacle[] box = [new Obstacle(Start.X + 40, Start.Z - 5, Start.X + 60, Start.Z + 5)];
+        Obstacle[] box = [new Obstacle(Start.X + 70, Start.Z - 5, Start.X + 90, Start.Z + 5)];
         Assert.Equal(StepVerdict.Blocked, East(80, 1, box));
     }
 
@@ -144,12 +148,12 @@ public class StepCheckTests
     [Theory]
     [InlineData(0L, 0L)]
     [InlineData(1L, 1L)]
-    [InlineData(2_500L, 1L)]
-    [InlineData(2_501L, 2L)]
-    [InlineData(10_000L, 2L)]
-    [InlineData(10_001L, 3L)]
-    [InlineData(160_000L, 8L)]
-    public void SamplesAreTheDistanceOverFiftyRoundedUp(long distanceSquared, long expected) =>
+    [InlineData(10_000L, 1L)]
+    [InlineData(10_001L, 2L)]
+    [InlineData(40_000L, 2L)]
+    [InlineData(40_001L, 3L)]
+    [InlineData(640_000L, 8L)]
+    public void SamplesAreTheDistanceOverAHundredRoundedUp(long distanceSquared, long expected) =>
         Assert.Equal(expected, StepCheck.SampleCount(distanceSquared));
 
     [Theory]
@@ -171,8 +175,8 @@ public class StepCheckTests
     [Fact]
     public void ABoxOnTheLineIsFoundWhenSeveralSamplesAreInsideIt()
     {
-        Obstacle[] box = [new Obstacle(Start.X + 30, Start.Z - 5, Start.X + 90, Start.Z + 5)];
-        Assert.Equal(StepVerdict.Blocked, East(100, 1, box));
+        Obstacle[] box = [new Obstacle(Start.X + 50, Start.Z - 5, Start.X + 250, Start.Z + 5)];
+        Assert.Equal(StepVerdict.Blocked, East(300, 3, box));
     }
 
     [Fact]
@@ -190,15 +194,68 @@ public class StepCheckTests
         var z = 0;
         for (var cz = Start.Z; cz < Start.Z + 5000 && !found; cz += 7)
         {
-            found = World.Passable(Start.X, cz) && World.Passable(Start.X, cz + 40) && World.Passable(Start.X, cz + 80);
+            found = World.Passable(Start.X, cz) && World.Passable(Start.X, cz + 100) && World.Passable(Start.X, cz + 200);
             (x, z) = (Start.X, cz);
         }
 
         Assert.True(found);
-        Obstacle[] box = [new Obstacle(x - 5, z + 35, x + 5, z + 45)];
-        Assert.Equal(StepVerdict.Blocked, StepCheck.Check(World, x, z, x, z + 80, 1, TurnsPerSecond, box));
-        Obstacle[] elsewhere = [new Obstacle(x + 20, z + 35, x + 30, z + 45)];
-        Assert.Equal(StepVerdict.Taken, StepCheck.Check(World, x, z, x, z + 80, 1, TurnsPerSecond, elsewhere));
+        Obstacle[] box = [new Obstacle(x - 5, z + 95, x + 5, z + 105)];
+        Assert.Equal(StepVerdict.Blocked, StepCheck.Check(World, x, z, x, z + 200, 2, TurnsPerSecond, box));
+        Obstacle[] elsewhere = [new Obstacle(x + 20, z + 95, x + 30, z + 105)];
+        Assert.Equal(StepVerdict.Taken, StepCheck.Check(World, x, z, x, z + 200, 2, TurnsPerSecond, elsewhere));
+    }
+
+    [Fact]
+    public void TheSpeedLimitIsTheTopSpeedWithItsMargin()
+    {
+        Assert.Equal(800, StepCheck.TopSpeedCmPerSecond);
+        Assert.Equal(25, StepCheck.SpeedMarginPercent);
+        Assert.Equal(1000, StepCheck.LimitCmPerSecond);
+        Assert.Equal(100, StepCheck.SampleEveryCm);
+        Assert.Equal(50u, StepCheck.MaxStepClientTurns);
+    }
+
+    [Fact]
+    public void AStepAcrossTheWholeIntRangeIsNotTaken()
+    {
+        Assert.Equal(StepVerdict.TooFast, StepCheck.Check(World, int.MinValue, 0, int.MaxValue, 0, uint.MaxValue, TurnsPerSecond, NoObstacles));
+        Assert.Equal(StepVerdict.TooFast, StepCheck.Check(World, int.MinValue, int.MinValue, int.MaxValue, int.MaxValue, uint.MaxValue, int.MaxValue, NoObstacles));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void ATurnRateOfZeroOrLessIsRefused(int turnsPerSecond) =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => StepCheck.Check(World, 0, 0, 0, 0, 1, turnsPerSecond, NoObstacles));
+
+    [Fact]
+    public void ALongWaitDoesNotBuyALongerStep()
+    {
+        // 50 turns at 10 a second is 5 s, so 5000 cm is the most; a wait of 1000 turns buys no more.
+        Assert.Equal(StepVerdict.TooFast, East(5001, 1000));
+        Assert.Equal(StepVerdict.TooFast, East(60_000, uint.MaxValue));
+    }
+
+    [Fact]
+    public void AStartInsideAnObstacleIsNotBlocked()
+    {
+        Obstacle[] box = [new Obstacle(Start.X - 20, Start.Z - 20, Start.X + 20, Start.Z + 20)];
+        Assert.Equal(StepVerdict.Taken, East(80, 1, box));
+    }
+
+    [Fact]
+    public void StaleComesBeforeTooFast() =>
+        Assert.Equal(StepVerdict.Stale, StepCheck.Check(World, 0, 0, 100_000, 0, 0, TurnsPerSecond, NoObstacles));
+
+    [Fact]
+    public void TooFastComesBeforeImpassable() =>
+        Assert.Equal(StepVerdict.TooFast, StepCheck.Check(World, Edge.X, Edge.Z, Edge.X + 150, Edge.Z, 1, TurnsPerSecond, NoObstacles));
+
+    [Fact]
+    public void ImpassableComesBeforeBlockedWhenTheBadGroundIsFirst()
+    {
+        Obstacle[] box = [new Obstacle(Cross.ToX - 5, Cross.Z - 5, Cross.ToX + 5, Cross.Z + 5)];
+        Assert.Equal(StepVerdict.Impassable, StepCheck.Check(World, Cross.X, Cross.Z, Cross.ToX, Cross.Z, 5, TurnsPerSecond, box));
     }
 
     [Fact]
