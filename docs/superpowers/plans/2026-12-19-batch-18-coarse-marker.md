@@ -91,8 +91,9 @@ roadmap "What this roadmap does not do": plain boxes only.
   (20 000, 0) on `Ground.SmallWorld`: the line to the site is blocked, the distance is 125 000 cm, and
   `Perceiving.Perceives` gives exactly `Channels.Sound` on a clear day; from (121 000, 0) the line is clear.
 - [ ] **Step 2: Run them to see them fail.**
-- [ ] **Step 3: Implement.** `Math.Atan2` on doubles is fine for the bearing; round with `MidpointRounding.AwayFromZero`
-  on the angle in centi-degrees before rounding to 1000, and map −18000 to 18000. No float `==`.
+- [ ] **Step 3: Implement.** `Math.Atan2` on doubles is fine for the bearing; round once, the exact angle in centi-degrees
+  to the nearest 1000 with `MidpointRounding.AwayFromZero`, and map −18000 to 18000. (Corrected 19 December 2026: the
+  first wording rounded twice, which is wrong just under a half-step.) No float `==`.
 - [ ] **Step 4: Run the Logic tests and Stryker on `CoarseMarker.cs`** (≥ 80 %).
 - [ ] **Step 5: Commit** "A work site beyond the ridge, and the coarse marker's rounding".
 
