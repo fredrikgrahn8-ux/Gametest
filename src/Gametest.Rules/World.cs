@@ -12,6 +12,9 @@ public sealed class World(Preset preset, Registry registry)
     private readonly Registry registry = registry ?? throw new ArgumentNullException(nameof(registry));
     private readonly Dictionary<int, int> placeIndex = [];
 
+    /// <summary>The preset the world runs.</summary>
+    public Preset Preset => preset;
+
     /// <summary>
     /// The lowest free place, the server that owns it now, and the place's helmet. A player already placed gets the same answer again, so
     /// a join asked twice (the first answer lost) is answered.
