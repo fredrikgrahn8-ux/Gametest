@@ -13,12 +13,18 @@ public sealed record HistoryRow(long Seq, int Server, IReadOnlyList<int> Players
 /// A bot's own record: its player, from its <c>Welcome</c> to its leaving, the times the server put it back, and whether
 /// it was the cheating bot. A bot never welcomed has player 0. <see cref="Carried"/> is the crates it carried when it
 /// left, by its last <c>BackpackNow</c>, and <see cref="Crates"/> what it did with crates. Two records are equal when
-/// every value is, the carried ids in order.
+/// every value is, the carried ids in order; <see cref="CarriedRecorded"/> is not compared.
 /// </summary>
 public sealed record BotRecord(int Player, DateTimeOffset WelcomedAt, DateTimeOffset LeftAt, int HandOvers, int PutBacks = 0, bool Cheater = false)
 {
     /// <summary>The ids of the crates the bot carried when it left; none by default.</summary>
     public IReadOnlyList<int> Carried { get; init; } = [];
+
+    /// <summary>
+    /// Whether the record says what the bot carried: true from a bot's tally and from a line with a <c>carried</c> field,
+    /// false for an older line. It tells how the record was written, not what the bot did, so equality leaves it out.
+    /// </summary>
+    public bool CarriedRecorded { get; init; }
 
     /// <summary>The crate actions the bot sent and the refusals it got; none by default.</summary>
     public CrateCounts Crates { get; init; } = CrateCounts.None;

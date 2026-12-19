@@ -333,6 +333,7 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
         : new BotRecord(0, startedAt, leftAt ?? now, 0, 0, cheats)) with
         {
             Carried = carried,
+            CarriedRecorded = true,
             Crates = new CrateCounts(PickUps, Gives, PutDowns, Refusals),
         };
 
@@ -371,6 +372,7 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
                 root.TryGetProperty("cheater", out var cheater) && cheater.GetBoolean())
             {
                 Carried = root.TryGetProperty("carried", out var carriedIds) ? CarriedOf(carriedIds.GetString()) : [],
+                CarriedRecorded = root.TryGetProperty("carried", out _),
                 Crates = new CrateCounts(Count(root, "pickUps"), Count(root, "gives"), Count(root, "putDowns"), Count(root, "refusals")),
             };
         }
