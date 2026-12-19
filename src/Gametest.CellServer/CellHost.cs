@@ -301,10 +301,18 @@ public sealed class CellHost
             // A reply that is not a booking reply, such as the service's error reply, settles nothing.
             if (Codec.TryDecodeInternal<BookReply>(data) is { } reply && reply.IsValid())
             {
-                bookings.Settle(reply.Key, (BookOutcome)reply.Outcome);
-                foreach (var (playerId, message) in cell.Settle(reply.Key, (BookOutcome)reply.Outcome, turn))
+                var outcome = (BookOutcome)reply.Outcome;
+                var resent = bookings.Sends(reply.Key) > 1;
+                bookings.Settle(reply.Key, outcome);
+                var thing = cell.IsPendingKey(reply.Key);
+                foreach (var (playerId, message) in cell.Settle(reply.Key, outcome, turn, resent))
                 {
                     toPlayers.Add((playerId, true, message));
+                }
+
+                if (thing && outcome != BookOutcome.Booked && !(outcome == BookOutcome.Duplicate && resent))
+                {
+                    log.WriteLine($"the ledger refused {reply.Key}: {outcome}");
                 }
             }
         }
@@ -332,6 +340,7 @@ public sealed class CellHost
             if (bookings.Waiting >= BookingOutbox.MaxWaiting)
             {
                 // The outbox is full: the action is refused now rather than held pending without a booking.
+                log.WriteLine($"the booking outbox is full; {booking.Key} is refused");
                 foreach (var (refusedId, message) in cell.Settle(booking.Key, BookOutcome.Invalid, turn))
                 {
                     toPlayers.Add((refusedId, true, message));
@@ -341,7 +350,11 @@ public sealed class CellHost
             }
 
             bookings.Add(booking, bookingClock.ElapsedMilliseconds);
-            log.WriteLine($"{playerId} books {booking.Key}");
+        }
+        else if (action == ThingAction.Ignored && hold.HandOverOf(playerId) is { } held)
+        {
+            // Released and waiting for its hand-over to go: it is no member here, and its crates go with the hand-over.
+            toPlayers.Add((playerId, true, cell.BackpackWith(held.Carried, ThingRefusal.NotFree)));
         }
         else if (action.Refusal != ThingRefusal.None && cell.BackpackOf(playerId, action.Refusal) is { } refused)
         {
@@ -363,6 +376,11 @@ public sealed class CellHost
             foreach (var (id, xCm, zCm, _) in preset.Crates)
             {
                 bookings.Add(ThingBookings.Place(id, xCm, zCm), now);
+            }
+
+            if (preset.Crates.Count > 0)
+            {
+                await log.WriteLineAsync($"places {preset.Crates.Count.ToString(CultureInfo.InvariantCulture)} crates in the ledger").ConfigureAwait(false);
             }
         }
 
@@ -943,6 +961,12 @@ public sealed class CellHost
 
         foreach (var (playerId, owner) in cell.Leavers(partition, server, turn))
         {
+            // A booking of its things on its way: it waits, so the hand-over carries what the ledger booked.
+            if (cell.WaitsForThings(playerId, turn))
+            {
+                continue;
+            }
+
             if (cell.Release(playerId) is not { } handOver)
             {
                 continue;

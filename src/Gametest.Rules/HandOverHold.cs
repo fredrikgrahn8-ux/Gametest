@@ -49,6 +49,9 @@ public sealed class HandOverHold
 
     public void Drop() => _held.Clear();
 
+    /// <summary>The hand-over held for <paramref name="playerId"/>, or null.</summary>
+    public HandOver? HandOverOf(int playerId) => _held.TryGetValue(playerId, out var held) ? held.HandOver : null;
+
     /// <summary>The players whose hand-overs are held, in order.</summary>
     public IReadOnlyList<int> Players => [.. _held.Keys.Order()];
 

@@ -298,12 +298,12 @@ public class CellThingsTests
     [InlineData(BookOutcome.Duplicate)]
     [InlineData(BookOutcome.Invalid)]
     [InlineData(BookOutcome.UnknownAccount)]
-    public void AnyOtherRefusalIsNotFree(BookOutcome outcome)
+    public void AnyOtherRefusalOfAKeySentOnceIsNotFree(BookOutcome outcome)
     {
         var cell = Carrying(1, 1, (1, 100, 0));
         var booking = cell.TryGive(1, 1, 2, 9).Booking!;
 
-        var (_, message) = Assert.Single(cell.Settle(booking.Key, outcome, 10));
+        var (_, message) = Assert.Single(cell.Settle(booking.Key, outcome, 10, resent: false));
 
         Assert.Equal((byte)ThingRefusal.NotFree, message.Refusal);
         Assert.Equal([1], cell.CarriedBy(1));
@@ -485,5 +485,118 @@ public class CellThingsTests
         {
             Assert.Equal(BookOutcome.Booked, Transfer.Check(new Transfer(booking.Key, booking.From, booking.To, booking.Amount, booking.Reason, booking.Asset)));
         }
+    }
+
+    [Fact]
+    public void ADuplicateOfAResentKeyIsItsOwnFirstSendAndIsApplied()
+    {
+        var cell = Carrying(1, 1, (1, 100, 0));
+        var booking = cell.TryGive(1, 1, 2, 9).Booking!;
+
+        var sent = cell.Settle(booking.Key, BookOutcome.Duplicate, 10, resent: true);
+
+        Assert.Empty(cell.CarriedBy(1));
+        Assert.Equal([1], cell.CarriedBy(2));
+        Assert.All(sent, s => Assert.Equal(0, s.Message.Refusal));
+        Assert.False(cell.IsPending(1));
+    }
+
+    [Fact]
+    public void AResentKeyRefusedForAnotherReasonIsStillRefused()
+    {
+        var cell = Near((1, 100, 0));
+        var booking = cell.TryPickUp(1, 1, 9).Booking!;
+
+        var (_, message) = Assert.Single(cell.Settle(booking.Key, BookOutcome.Lacking, 10, resent: true));
+
+        Assert.Equal((byte)ThingRefusal.NotFree, message.Refusal);
+        Assert.Empty(cell.CarriedBy(1));
+    }
+
+    [Fact]
+    public void AMemberWithABookingOnItsWayWaitsBeforeLeavingAndGoesOnceItIsAnswered()
+    {
+        var cell = Carrying(1, 1, (1, 100, 0));
+        Assert.False(cell.WaitsForThings(1, 50));
+
+        var booking = cell.TryGive(1, 1, 2, 51).Booking!;
+        Assert.True(cell.HasPendingThings(1));
+        Assert.True(cell.HasPendingThings(2));
+        Assert.False(cell.HasPendingThings(3));
+        Assert.True(cell.WaitsForThings(1, 52));
+        Assert.True(cell.WaitsForThings(2, 52));
+
+        cell.Settle(booking.Key, BookOutcome.Booked, 53);
+
+        Assert.False(cell.WaitsForThings(1, 53));
+        Assert.False(cell.WaitsForThings(2, 53));
+        Assert.Empty(cell.Release(1)!.Carried);
+        Assert.Equal([1], cell.Release(2)!.Carried);
+    }
+
+    [Fact]
+    public void AMemberWaitsForItsThingsAtMostFortyTurns()
+    {
+        var cell = Near((1, 100, 0));
+        cell.TryPickUp(1, 1, 9);
+
+        Assert.Equal(40u, Cell.ThingsWaitTurns);
+        Assert.True(cell.WaitsForThings(1, 100));
+        Assert.True(cell.WaitsForThings(1, 139));
+        Assert.False(cell.WaitsForThings(1, 140));
+        Assert.True(cell.IsPending(1));
+    }
+
+    [Fact]
+    public void AWaitThatEndedStartsAfreshForTheNextBooking()
+    {
+        var cell = Near((1, 100, 0));
+        var booking = cell.TryPickUp(1, 1, 9).Booking!;
+        Assert.True(cell.WaitsForThings(1, 100));
+        cell.Settle(booking.Key, BookOutcome.Booked, 110);
+        Assert.False(cell.WaitsForThings(1, 120));
+
+        cell.TryPutDown(1, 1, 130);
+
+        Assert.True(cell.WaitsForThings(1, 150));
+        Assert.True(cell.WaitsForThings(1, 189));
+        Assert.False(cell.WaitsForThings(1, 190));
+    }
+
+    [Fact]
+    public void AHeldPlayersBackpackIsMadeFromItsHandOver()
+    {
+        var cell = new Cell { GroundThings = [(1, 100, 0, CrateRecipe.First)] };
+
+        var now = cell.BackpackWith([1, 77], ThingRefusal.NotFree);
+
+        Assert.Equal([Carried(1)], now.Carried);
+        Assert.Equal((byte)ThingRefusal.NotFree, now.Refusal);
+    }
+
+    [Fact]
+    public void AKnownCrateHeldOnAnotherCellIsNotFreeNotOutOfReach()
+    {
+        var cell = Carrying(1, 1, (1, 100, 0), (2, 150, 0));
+        cell.TakeThings(Ledger((1, "player:1", 0, 0), (2, "player:9", 0, 0)), 40);
+        Assert.Empty(cell.GroundThings);
+
+        Assert.Equal(new ThingAction(null, ThingRefusal.NotFree), cell.TryPickUp(2, 2, 41));
+        Assert.Equal(new ThingAction(null, ThingRefusal.OutOfReach), cell.TryPickUp(2, 99, 41));
+    }
+
+    [Fact]
+    public void AThingsAnswerAskedBeforeAnAdoptDoesNotTakeTheCrateBack()
+    {
+        var to = new Cell { GroundThings = [(1, 100, 0, CrateRecipe.First)] };
+        to.Tick(10);
+
+        // Asked after turn 10's tick; the player crosses carrying the crate in turn 11, before the answer comes.
+        to.Adopt(new HandOver(1, new State(0, 0, 0), null, Carried: [1]));
+        var sent = to.TakeThings(Ledger((1, "ground", 100, 0)), 10);
+
+        Assert.Equal([1], to.CarriedBy(1));
+        Assert.Empty(to.GroundThings);
+        Assert.Empty(sent);
     }
 }

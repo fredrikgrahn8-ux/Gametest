@@ -151,6 +151,12 @@ public sealed class Cell
     /// <summary>A member hands a crate to another member of this cell within this many centimetres.</summary>
     public const int GiveReachCm = 300;
 
+    /// <summary>
+    /// A member that is to leave while a booking of its things is on its way waits at most this many turns from the
+    /// first turn it was kept (<see cref="WaitsForThings"/>); then it leaves all the same.
+    /// </summary>
+    public const uint ThingsWaitTurns = 40;
+
     /// <summary>Every <see cref="ThingsAskEveryTurns"/>th turn the cell server asks the ledger where the things are (<see cref="AsksThings"/>).</summary>
     public const uint ThingsAskEveryTurns = 20;
 
@@ -161,6 +167,9 @@ public sealed class Cell
 
     // The things whose booking is on its way to the ledger, by thing: no new action is taken on them until it is answered.
     private readonly Dictionary<int, PendingThing> pending = [];
+
+    // The members kept from leaving for a pending booking, with the first turn each was kept.
+    private readonly Dictionary<int, uint> waitingForThings = [];
 
     // The turn of this cell's last own change of each thing: a booked action, or a hand-over that brought it.
     private readonly Dictionary<int, uint> changedAt = [];
@@ -190,6 +199,34 @@ public sealed class Cell
     /// <summary>The ids of the crates a member carries, in the order it took them; none for a player that is not a member.</summary>
     public IReadOnlyList<int> CarriedBy(int playerId) => members.TryGetValue(playerId, out var member) ? [.. member.Carried] : [];
 
+    /// <summary>Whether the player acts in, or receives by, a booking on its way to the ledger.</summary>
+    public bool HasPendingThings(int playerId) => pending.Values.Any(p => p.Actor == playerId || p.Receiver == playerId);
+
+    /// <summary>
+    /// Whether a member that is to leave at <paramref name="turn"/> waits instead, because a booking of its things is on
+    /// its way (<see cref="HasPendingThings"/>): so the hand-over carries what the ledger booked. It waits at most
+    /// <see cref="ThingsWaitTurns"/> turns from the first turn it was kept; then, or once nothing is pending, it leaves.
+    /// </summary>
+    public bool WaitsForThings(int playerId, uint turn)
+    {
+        if (!HasPendingThings(playerId))
+        {
+            waitingForThings.Remove(playerId);
+            return false;
+        }
+
+        if (!waitingForThings.TryGetValue(playerId, out var since))
+        {
+            waitingForThings[playerId] = turn;
+            return true;
+        }
+
+        return turn - since < ThingsWaitTurns;
+    }
+
+    /// <summary>Whether the booking with this key is one of this cell's things on its way.</summary>
+    public bool IsPendingKey(string key) => pending.Values.Any(p => p.Key == key);
+
     /// <summary>Whether a booking of the thing is on its way to the ledger.</summary>
     public bool IsPending(int thingId) => pending.ContainsKey(thingId);
 
@@ -198,11 +235,16 @@ public sealed class Cell
     /// null for a player that is not a member.
     /// </summary>
     public BackpackNow? BackpackOf(int playerId, ThingRefusal refusal = ThingRefusal.None) =>
-        members.TryGetValue(playerId, out var member)
-            ? new BackpackNow(
-                [.. member.Carried.Where(recipes.ContainsKey).Select(id => new ThingSeen(id, 0, 0, CrateRecipeWire.Of(recipes[id])))],
-                (byte)refusal)
-            : null;
+        members.TryGetValue(playerId, out var member) ? BackpackWith(member.Carried, refusal) : null;
+
+    /// <summary>A <see cref="BackpackNow"/> of these crate ids, such as a held hand-over's; an id without a known recipe is left out.</summary>
+    public BackpackNow BackpackWith(IEnumerable<int> carried, ThingRefusal refusal)
+    {
+        ArgumentNullException.ThrowIfNull(carried);
+        return new BackpackNow(
+            [.. carried.Where(recipes.ContainsKey).Select(id => new ThingSeen(id, 0, 0, CrateRecipeWire.Of(recipes[id])))],
+            (byte)refusal);
+    }
 
     /// <summary>
     /// A member asks to pick up the crate <paramref name="thingId"/>, or with 0 the nearest free crate, lying within
@@ -247,7 +289,9 @@ public sealed class Cell
 
         if (index < 0)
         {
-            return ThingAction.Refused(ThingRefusal.OutOfReach);
+            // A known crate that is neither on this ground nor carried here is held on another cell: not free.
+            var elsewhere = recipes.ContainsKey(thingId) && !groundThings.Any(t => t.Id == thingId);
+            return ThingAction.Refused(elsewhere ? ThingRefusal.NotFree : ThingRefusal.OutOfReach);
         }
 
         var thing = inReach[index];
@@ -321,11 +365,17 @@ public sealed class Cell
     /// The ledger's answer to the booking with <paramref name="key"/>, in <paramref name="turn"/>. Booked applies it:
     /// ground to backpack, backpack to ground at the place, or backpack to backpack; a member no longer here is left
     /// out. Any other answer changes nothing: Lacking on a put-down or a hand-over is not yours, the rest not free. The
-    /// thing is no longer pending either way. Returns a <see cref="BackpackNow"/> for each member concerned; a key that
-    /// is not pending, such as a crate's placing, gives none.
+    /// thing is no longer pending either way. A Duplicate for a key that was <paramref name="resent"/> is its own
+    /// earlier send, booked with its reply lost, and is applied as Booked. Returns a <see cref="BackpackNow"/> for each
+    /// member concerned; a key that is not pending, such as a crate's placing, gives none.
     /// </summary>
-    public IReadOnlyList<(int PlayerId, BackpackNow Message)> Settle(string key, BookOutcome outcome, uint turn)
+    public IReadOnlyList<(int PlayerId, BackpackNow Message)> Settle(string key, BookOutcome outcome, uint turn, bool resent = false)
     {
+        if (outcome == BookOutcome.Duplicate && resent)
+        {
+            outcome = BookOutcome.Booked;
+        }
+
         var (thing, move) = pending.FirstOrDefault(p => p.Value.Key == key);
         if (move is null)
         {
@@ -731,6 +781,7 @@ public sealed class Cell
     {
         expected.Remove(playerId);
         locks.Remove(playerId);
+        waitingForThings.Remove(playerId);
         if (!members.Remove(playerId))
         {
             return [];
@@ -796,6 +847,7 @@ public sealed class Cell
         }
 
         locks.Remove(playerId);
+        waitingForThings.Remove(playerId);
         bridgeRefusals[playerId] = member.Refusals;
 
         bridges[playerId] = (member.State, Turn, member.LastTurn, member.State, member.Place, HowMoves(member), member.Helmet, member.Condition, member.ShotTurn, member.Credit);
