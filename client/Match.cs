@@ -52,6 +52,7 @@ public partial class Match : Node3D
     private Label status = null!;
     private Label cellServerLine = null!;
     private BorderView border = null!;
+    private BuoyView buoys = null!;
     private Label controlsLine = null!;
     private Connection? connection;
     private IPAddress address = IPAddress.Loopback;
@@ -202,6 +203,8 @@ public partial class Match : Node3D
         capsuleHalf = ((CapsuleShape3D)GetNode<CollisionShape3D>("Body/Shape").Shape).Height / 2;
         border = new BorderView { Name = "Border" };
         AddChild(border);
+        buoys = new BuoyView { Name = "Buoys" };
+        AddChild(buoys);
         controlsLine = new Label
         {
             Text = "A click or F1 in the other window, or Back on the gamepad there, gives the controls here",
@@ -488,6 +491,7 @@ public partial class Match : Node3D
         }
 
         PlaceCamera();
+        buoys.Refresh(camera.GlobalPosition, OnGround);
 
         Hitch(delta);
 
@@ -1291,6 +1295,7 @@ public partial class Match : Node3D
     private void ShowYou(You you)
     {
         downed = you.Body == (byte)Gametest.Logic.BodyState.Downed;
+        buoys.Show(you);
         var text = PerceptionText.SuitLine(you.Suit, you.Body);
         if (text != suitLine.Text || !suitLine.Visible)
         {
