@@ -63,4 +63,13 @@ public partial class InputMapTests
             }
         }
     }
+
+    [Fact]
+    public void CreepIsCtrlAndThePadsBButton()
+    {
+        var actions = ClientProject.InputActions();
+        Assert.True(actions.ContainsKey("creep"), "creep is missing");
+        Assert.Contains("\"physical_keycode\":4194326", actions["creep"], StringComparison.Ordinal);
+        Assert.Equal(["button 1"], GamepadControls(actions["creep"]));
+    }
 }

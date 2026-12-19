@@ -32,6 +32,7 @@ public partial class Match : Node3D
 {
     private const float WalkSpeed = 5f;
     private const float RunSpeed = 8f;
+    private const float CreepSpeed = 1.5f;
     private const float CheatSpeedFactor = 3f;
     private const int BorderHalfMetres = 50;
     private const float LiftMetres = 0.5f;
@@ -997,7 +998,7 @@ public partial class Match : Node3D
             return Vector2.Zero;
         }
 
-        var speed = Input.IsActionPressed("run") ? RunSpeed : WalkSpeed;
+        var speed = Input.IsActionPressed("creep") ? CreepSpeed : Input.IsActionPressed("run") ? RunSpeed : WalkSpeed;
         input = input.Normalized() * speed * (cheatSpeed ? CheatSpeedFactor : 1f);
         // Heading h faces (sin h, -cos h) on the ground; its right is (cos h, sin h).
         var h = Mathf.DegToRad(headingDegrees);
