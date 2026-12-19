@@ -5,6 +5,7 @@ using System.Net.Sockets;
 using Gametest.Client.Net;
 using Gametest.Logic;
 using Gametest.Rules;
+using Gametest.Rules.Camera;
 using Gametest.Rules.Protocol;
 using Gametest.Rules.Sending;
 using Godot;
@@ -31,7 +32,6 @@ public partial class Match : Node3D
     private const float WalkSpeed = 5f;
     private const float RunSpeed = 8f;
     private const float CheatSpeedFactor = 3f;
-    private const double MouseDegreesPerPixel = 0.2;
     private const int BorderHalfMetres = 50;
     private const float LiftMetres = 0.5f;
     private const ulong CollisionWaitMs = 2_000;
@@ -114,6 +114,15 @@ public partial class Match : Node3D
     private float x;
     private float z;
     private double headingDegrees;
+
+    /// <summary>The camera's turn around the character, beside the heading, while <c>free_look</c> is held; in degrees.</summary>
+    private double cameraYawOffset;
+
+    /// <summary>The camera's pitch over the feet, in degrees; today's angle by default.</summary>
+    private double cameraPitch = CameraRig.DefaultPitchDegrees;
+
+    /// <summary>The camera's distance from the feet, in metres; today's distance by default.</summary>
+    private double cameraDistance = CameraRig.DefaultDistanceMetres;
     private ClientTurns? clientTurns;
     private State lastSent = new(0, 0, 0);
     private Roster? roster;
@@ -417,6 +426,11 @@ public partial class Match : Node3D
         ShowLock((long)now);
 
         own.Place(OwnFeet(), headingDegrees);
+        if (!Input.IsActionPressed("free_look"))
+        {
+            cameraYawOffset = CameraRig.ReturnTowardZero(cameraYawOffset, CameraSettings.FreeLookReturnDegreesPerSecond, delta);
+        }
+
         PlaceCamera();
 
         Hitch(delta);
@@ -748,15 +762,47 @@ public partial class Match : Node3D
                 handoff.SendTake();
                 break;
             case InputEventMouseMotion motion when Input.MouseMode == Input.MouseModeEnum.Captured:
-                headingDegrees = Wrap(headingDegrees + (motion.Relative.X * MouseDegreesPerPixel));
+                Look(motion.Relative);
                 break;
-            case InputEventKey { Pressed: true, PhysicalKeycode: Key.Escape }:
+            case not null when @event.IsActionPressed("release_mouse"):
                 Input.MouseMode = Input.MouseModeEnum.Visible;
+                break;
+            case InputEventMouseButton when @event.IsActionPressed("zoom_in") || @event.IsActionPressed("zoom_out"):
+                // The wheel zooms only while the mouse is captured, and never captures it: a scroll is not a click.
+                if (Input.MouseMode == Input.MouseModeEnum.Captured)
+                {
+                    var step = @event.IsActionPressed("zoom_in") ? -CameraSettings.ZoomStepMetres : CameraSettings.ZoomStepMetres;
+                    cameraDistance = CameraRig.Clamp(
+                        cameraDistance + step, CameraSettings.MinDistanceMetres, CameraSettings.MaxDistanceMetres);
+                }
+
                 break;
             case InputEventMouseButton { Pressed: true }:
                 Input.MouseMode = Input.MouseModeEnum.Captured;
                 break;
         }
+    }
+
+    /// <summary>
+    /// Mouse motion, in pixels: X turns the heading, or the camera around the character while <c>free_look</c> is held;
+    /// Y tilts the camera, so the mouse pushed away looks up.
+    /// </summary>
+    private void Look(Vector2 relative)
+    {
+        var turn = relative.X * CameraSettings.MouseDegreesPerPixel;
+        if (Input.IsActionPressed("free_look"))
+        {
+            cameraYawOffset = Wrap(cameraYawOffset + turn);
+        }
+        else
+        {
+            headingDegrees = Wrap(headingDegrees + turn);
+        }
+
+        cameraPitch = CameraRig.Clamp(
+            cameraPitch + (relative.Y * CameraSettings.MouseDegreesPerPixel),
+            CameraSettings.MinPitchDegrees,
+            CameraSettings.MaxPitchDegrees);
     }
 
     private static double Wrap(double degrees)
@@ -849,13 +895,31 @@ public partial class Match : Node3D
         return new Vector2((input.Y * sin) + (input.X * cos), (input.Y * -cos) + (input.X * sin));
     }
 
+    /// <summary>
+    /// Places the camera by the rig: behind the feet by the heading and the yaw offset, at the pitch and distance, and
+    /// at least <see cref="CameraSettings.GroundClearanceMetres"/> over the drawn ground under it.
+    /// </summary>
     private void PlaceCamera()
     {
-        var h = Mathf.DegToRad(headingDegrees);
-        var facing = new Vector3((float)Math.Sin(h), 0, (float)-Math.Cos(h));
         var at = OwnFeet();
-        camera.Position = at - (facing * 4f) + (Vector3.Up * 2f);
-        camera.LookAt(at + (Vector3.Up * 1.2f) + (facing * 2f), Vector3.Up);
+        var pose = CameraRig.Pose(
+            at.X, at.Y, at.Z, headingDegrees, cameraYawOffset, cameraPitch, cameraDistance,
+            CameraGroundAt, CameraSettings.GroundClearanceMetres);
+        camera.Position = new Vector3((float)pose.X, (float)pose.Y, (float)pose.Z);
+        camera.LookAt(new Vector3((float)pose.LookX, (float)pose.LookY, (float)pose.LookZ), Vector3.Up);
+    }
+
+    /// <summary>
+    /// The ground's height under a drawn point in metres: the drawn ground once it is there, as the feet stand on it,
+    /// else the ground's own height (as <see cref="OnGround"/>); minus infinity where neither is known.
+    /// </summary>
+    private double CameraGroundAt(double drawnX, double drawnZ)
+    {
+        var xCm = ground.WorldCm((float)drawnX);
+        var zCm = ground.WorldCm((float)drawnZ);
+        var height = groundReady ? ground.DrawnHeight(xCm, zCm) : Ground.SmallWorld.HeightCm(xCm, zCm) / 100.0;
+        // Without a drawn height (NaN), nothing lifts the camera.
+        return double.IsNaN(height) ? double.NegativeInfinity : height;
     }
 
     private State OwnState() => new(
