@@ -17,6 +17,13 @@ public partial class Player : Node3D
         set => Body.ShownSpeed = value;
     }
 
+    /// <summary>The ground the feet stand on (<see cref="PlaceholderBody.Ground"/>).</summary>
+    public GroundView? Ground
+    {
+        get => Body.Ground;
+        set => Body.Ground = value;
+    }
+
     // Found once: it is set every frame.
     private PlaceholderBody Body => body ??= GetNode<PlaceholderBody>("Body");
 

@@ -1169,6 +1169,7 @@ public partial class Match : Node3D
                 var node = playerScene.Instantiate<Player>();
                 AddChild(node);
                 node.ShowId(other.PlayerId);
+                node.Ground = ground;
                 entry = (node, new Interpolator(), new GaitTracker());
                 others[other.PlayerId] = entry;
                 shownNow = true;
@@ -1315,6 +1316,7 @@ public partial class Match : Node3D
         own = playerScene.Instantiate<Player>();
         AddChild(own);
         own.ShowId(w.PlayerId);
+        own.Ground = ground;
         if (groundReady)
         {
             PlaceBody();
