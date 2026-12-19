@@ -51,5 +51,14 @@ not lost. Each is a question for the owner when the next roadmap is drafted, not
 | The crate label shows through the ground within 30 m | #77 (batch 20) |
 | Closing the game window hangs about one time in three | #58 (batch 8) |
 
+## Noted by the owner while playing, not blocking
+
+The owner's notes from the reply comments: things that hold, but should be put right later. When one is put right,
+its line names the pull request that did it.
+
+| What the owner saw | Where | What it probably is (the AI's reading, not checked) |
+|---|---|---|
+| At dusk there is a visible gap between the horizon of the ground and the sun's disk: the sun does not meet the horizon cleanly | #65, [the owner's reply of 19 December 2026](https://github.com/fredrikgrahn8-ux/Gametest/pull/65#issuecomment-7876190571) | The sky sets the sun at the true horizon, at the eye's height. The drawn ground is lower, and it ends at the edge of the small world, so sky shows between them. Two ways out: ground or haze out to the horizon, or the sun set against the ground's horizon. No step in `docs/steps.md` covers the far horizon yet. |
+
 The question of the coarse marker in #74 (quiet within 1 km before the box is in sight) waits for the owner's play
 of #74 and is not listed here.
