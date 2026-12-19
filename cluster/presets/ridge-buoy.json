@@ -1,0 +1,14 @@
+{
+  "name": "ridge-buoy",
+  "seed": 1,
+  "places": [ { "xCm": 80000, "zCm": 0, "headingCentiDegrees": -9000 }, { "xCm": 80500, "zCm": 0, "headingCentiDegrees": -9000 } ],
+  "timeline": [
+    { "frame": 90, "action": "move_back", "down": true },
+    { "frame": 2580, "action": "move_back", "down": false }
+  ],
+  "checkpoints": [
+    { "frame": 1440, "name": "past-the-post" },
+    { "frame": 2460, "name": "on-the-crest" },
+    { "frame": 2550, "name": "past-the-crest" }
+  ]
+}
