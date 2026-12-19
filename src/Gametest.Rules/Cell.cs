@@ -293,7 +293,10 @@ public sealed class Cell
         return log;
     }
 
-    /// <summary>Removes a player, or forgets an expected one, and returns the leave message for each remaining player.</summary>
+    /// <summary>
+    /// Removes a player, or forgets an expected one, and returns the leave message for each remaining player. Every
+    /// remaining player forgets it at once: a player that comes back is perceived only by what it gives off then.
+    /// </summary>
     public IReadOnlyList<(int PlayerId, PlayerLeft Message)> Leave(int playerId)
     {
         expected.Remove(playerId);
@@ -301,6 +304,12 @@ public sealed class Cell
         if (!members.Remove(playerId))
         {
             return [];
+        }
+
+        // Gone for good, unlike a hand-over, whose bridge keeps it: no one holds a memory of it.
+        foreach (var member in members.Values)
+        {
+            member.Forget(playerId);
         }
 
         var message = new PlayerLeft(playerId);
@@ -854,7 +863,8 @@ public sealed class Cell
     }
 
     // What the receiver notices of the other right now: the line over the coarse ground (always clear in a cell without
-    // ground), skipped when a clear line would notice nothing, as for the buoys.
+    // ground, or when either end is outside the small world), skipped when a clear line would notice nothing, as for
+    // the buoys.
     private Channels Perceives(Member receiver, Other other, int distanceCm)
     {
         var strengths = StrengthsOf(other);
@@ -864,21 +874,31 @@ public sealed class Cell
         }
 
         var clear = ground is null
+            || !InWorld(receiver.State)
+            || !InWorld(other.State)
             || Sightline.Clear(ground, receiver.State.XCm, receiver.State.ZCm, other.State.XCm, other.State.ZCm);
         return Perceiving.Perceives(strengths, distanceCm, clear);
     }
 
     // An other's strengths, with no load: an own member and a shadow by the pace and ground they carry (an own member's
-    // from its signature, see Copy); a bridge, a player on its way between two cells, still on the ground at its place.
+    // from its signature, see Copy); a bridge, a player on its way between two cells, still on the ground at its place
+    // (firm outside the small world). Within AimedShot.ShowsForTurns turns of its last shot any of them runs, so a
+    // shooter is never hidden by its pace.
     private ChannelStrengths StrengthsOf(Other other)
     {
-        if (!members.ContainsKey(other.PlayerId) && bridges.ContainsKey(other.PlayerId))
-        {
-            return FootSignature.Of(Pace.Still, ground?.KindAt(other.State.XCm, other.State.ZCm) ?? GroundKind.Firm, 0);
-        }
-
-        return FootSignature.Of((Pace)other.Pace, (GroundKind)other.Ground, 0);
+        var bridge = !members.ContainsKey(other.PlayerId) && bridges.ContainsKey(other.PlayerId);
+        var kind = !bridge ? (GroundKind)other.Ground
+            : ground is not null && InWorld(other.State) ? ground.KindAt(other.State.XCm, other.State.ZCm)
+            : GroundKind.Firm;
+        var pace = TurnsSince(other.ShotTurn, Turn) < AimedShot.ShowsForTurns ? Pace.Run
+            : bridge ? Pace.Still
+            : (Pace)other.Pace;
+        return FootSignature.Of(pace, kind, 0);
     }
+
+    // Whether a place lies within the small world, where the ground can be asked about it.
+    private static bool InWorld(State state) =>
+        Math.Abs((long)state.XCm) <= CoarseMap.HalfSizeCm && Math.Abs((long)state.ZCm) <= CoarseMap.HalfSizeCm;
 
     private Other Copy(int playerId, Member member)
     {
@@ -1121,6 +1141,13 @@ public sealed class Cell
             }
 
             return memory;
+        }
+
+        /// <summary>Drops the memory of one other and its place in the last verdict, at once.</summary>
+        public void Forget(int otherId)
+        {
+            others.Remove(otherId);
+            perceived.Remove(otherId);
         }
 
         /// <summary>Drops the memory of every other that is not among <paramref name="inReach"/>.</summary>

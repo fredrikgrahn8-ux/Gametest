@@ -198,4 +198,80 @@ public class CellFilterTests
 
         Assert.DoesNotContain(2, OthersOf(Go(cell, 15, (2, 0)), 1));
     }
+
+    [Fact]
+    public void ACreeperThatFiresIsPerceivedUntilTheShotAndTheMemoryHaveAgedOut()
+    {
+        // The shooter creeps 150 m from the receiver, beyond a creeper's heat (88 m), and fires at a target 50 m from it.
+        var cell = new Cell();
+        cell.Join(1, new State(0, 0, 0), "abc");
+        cell.Join(2, new State(15_000, 0, 0), "abc");
+        cell.Join(3, new State(20_000, 0, 0), "abc");
+        Assert.Equal(3, cell.Mark(2));
+        Assert.DoesNotContain(2, OthersOf(Go(cell, 5, (2, CreepStep)), 1));
+
+        Assert.NotNull(cell.Fire(2));
+        Assert.Equal(6u, cell.Copies.Single(o => o.PlayerId == 2).ShotTurn);
+
+        // Shown as running for 50 turns from turn 6: perceived from the decision of turn 10 to that of turn 55, then
+        // held by the memory through turn 74, and gone at the decision of turn 75.
+        Assert.DoesNotContain(2, OthersOf(Go(cell, 9, (2, CreepStep)), 1));
+        Assert.Contains(2, OthersOf(Go(cell, 10, (2, CreepStep)), 1));
+        Assert.Contains(2, OthersOf(Go(cell, 74, (2, CreepStep)), 1));
+        Assert.DoesNotContain(2, OthersOf(Go(cell, 75, (2, CreepStep)), 1));
+    }
+
+    [Fact]
+    public void ALeaverIsForgottenAtOnceAndComesBackUnperceived()
+    {
+        var cell = TwoAt(Far);
+        Assert.Contains(2, OthersOf(Go(cell, 5, (2, RunStep)), 1));
+        cell.Tick(6);
+
+        // No decision between the leave and the return: only the leave itself can drop the memory of turn 5.
+        cell.Leave(2);
+        cell.Tick(7);
+        cell.Join(2, new State(Far, 0, 0), "abc");
+
+        Assert.DoesNotContain(2, OthersOf(Go(cell, 8, (2, CreepStep)), 1));
+        Assert.DoesNotContain(2, OthersOf(Go(cell, 10, (2, CreepStep)), 1));
+    }
+
+    [Fact]
+    public void ABridgeTwoHundredMetresAwayIsStillAndNotPerceived()
+    {
+        // It runs, but is released before any decision has heard it: as a bridge it counts as standing.
+        var cell = TwoAt(Far);
+        Go(cell, 4, (2, RunStep));
+        Assert.NotNull(cell.Release(2));
+
+        Assert.DoesNotContain(2, OthersOf(cell.Tick(5), 1));
+    }
+
+    [Fact]
+    public void ABridgeSeventyMetresAwayIsPerceivedAtTheNextDecision()
+    {
+        var cell = TwoAt(Far);
+        cell.Update(2, new PlayerState(1, new State(7000, 0, 0)));
+        cell.Tick(1);
+        Assert.NotNull(cell.Release(2));
+
+        Assert.DoesNotContain(2, OthersOf(Go(cell, 4), 1));
+        Assert.Contains(2, OthersOf(Go(cell, 5), 1));
+    }
+
+    [Fact]
+    public void AShadowAndABridgeJustOutsideTheWorldStandOnFirmGroundWithAClearLine()
+    {
+        // The member stands 10 m inside the east edge; the shadow 15 m east of it, 5 m outside the small world.
+        var cell = new Cell(Ground.SmallWorld);
+        cell.Join(1, new State(CoarseMap.HalfSizeCm - 1000, 0, 0), "abc");
+        cell.SetShadows(7, [new Other(5, new State(CoarseMap.HalfSizeCm + 500, 0, 0))], 0);
+
+        Assert.Contains(5, OthersOf(Go(cell, 5), 1));
+
+        // Dropped for a replaced server: a bridge there, whose ground is asked for, until it goes.
+        cell.DropShadowsOf(7);
+        Assert.Contains(5, OthersOf(Go(cell, 10), 1));
+    }
 }
