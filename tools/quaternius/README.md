@@ -35,6 +35,9 @@ The output folder must lie inside `client/`. The script exits with 0 when everyt
    loops, and saves them as `locomotion.tres`.
 5. Reads `UAL1_Standard_RM.glb` (root motion) and prints each clip's natural speed: the `root` joint's horizontal
    travel from the loop's start to its end, in metres, divided by the loop's length.
+   These figures are no longer the ones the game uses: since 19 December 2026 the natural speeds in
+   `src/Gametest.Rules/Bodies/Gait.cs` are measured from the planted foot (the speed at which it stands still), as
+   its comment says.
 6. Removes the temporary folder and its imported files.
 
 Nothing from the downloads is executed: the glTF files are read as data by Godot's importer.

@@ -23,14 +23,17 @@ public static class Gait
     public const string Jog = "Jog_Fwd_Loop";
     public const string Sprint = "Sprint_Loop";
 
-    // Natural speeds, in metres per second: the horizontal travel of the root joint over one loop divided by the loop
-    // length, measured in UAL1_Standard_RM.glb (Quaternius Universal Animation Library, root motion) by
-    // tools/quaternius/extract.gd. Idle_Loop: 0. Walk_Loop: 1.3 m in 1.3333 s. Jog_Fwd_Loop: 5.0 m in 0.9333 s.
-    // Sprint_Loop: 5.5 m in 0.6667 s.
+    // Natural speeds, in metres per second: the speed at which the clip's planted foot stands still. Measured on
+    // 19 December 2026 with the body check's own machinery (client/BodyCheck.cs: the placeholder body at rest
+    // proportions, its own tree, FootDrift's planted spans): each clip played at rate 1 while the body was moved at a
+    // trial speed, the trial speed scanned in steps of 0.05 % of the clip's speed, and the speed kept that gives the
+    // least drift, the worse of the two feet. Least drift: walk 0.69 cm, jog 0.80 cm, sprint 2.07 cm. The root's
+    // travel in UAL1_Standard_RM.glb, used before, is not the planted foot's speed: 1.3 m in 1.3333 s (0.975 m/s) for
+    // the walk, 5.0 m in 0.9333 s (5.357 m/s) for the jog, 5.5 m in 0.6667 s (8.25 m/s) for the sprint.
     public const double IdleSpeed = 0;
-    public const double WalkSpeed = 1.3 / (4.0 / 3.0);
-    public const double JogSpeed = 5.0 / (28.0 / 30.0);
-    public const double SprintSpeed = 5.5 / (2.0 / 3.0);
+    public const double WalkSpeed = 1.006;
+    public const double JogSpeed = 5.968;
+    public const double SprintSpeed = 6.435;
 
     /// <summary>Below this shown speed (metres per second) the body stands.</summary>
     public const double IdleBelow = 0.2;
@@ -62,17 +65,32 @@ public static class Gait
         }
 
         var n = shownSpeedMetresPerSecond / legLengthRatio;
+        var clip = Sprint;
         if (n < WalkToJog)
         {
-            return new GaitPick(Walk, n / WalkSpeed);
+            clip = Walk;
         }
-
-        if (n < JogToSprint)
+        else if (n < JogToSprint)
         {
-            return new GaitPick(Jog, n / JogSpeed);
+            clip = Jog;
         }
 
-        return new GaitPick(Sprint, Math.Min(n / SprintSpeed, MaxSprintRate));
+        return Play(clip, shownSpeedMetresPerSecond, legLengthRatio);
+    }
+
+    /// <summary>
+    /// <paramref name="clip"/> played so that it covers <paramref name="shownSpeedMetresPerSecond"/>: at the shown speed
+    /// over its natural speed for the leg-length ratio, the sprint at most <see cref="MaxSprintRate"/>; idle at rate 1.
+    /// </summary>
+    public static GaitPick Play(string clip, double shownSpeedMetresPerSecond, double legLengthRatio = 1.0)
+    {
+        if (clip == Idle)
+        {
+            return new GaitPick(Idle, 1);
+        }
+
+        var rate = shownSpeedMetresPerSecond / (legLengthRatio * ClipSpeed(clip));
+        return new GaitPick(clip, clip == Sprint ? Math.Min(rate, MaxSprintRate) : rate);
     }
 
     /// <summary>

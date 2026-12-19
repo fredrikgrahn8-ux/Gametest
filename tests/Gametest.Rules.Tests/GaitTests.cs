@@ -8,9 +8,9 @@ public class GaitTests
 
     private static void Near(double expected, double actual) => Assert.InRange(actual, expected - Tolerance, expected + Tolerance);
 
-    // The switch speeds, worked out by hand: sqrt(0.975 * 5.357...) and sqrt(5.357... * 8.25) at leg-length ratio 1.
-    private const double WalkToJog = 2.285435250825165;
-    private const double JogToSprint = 6.648039453209387;
+    // The switch speeds, worked out by hand: sqrt(1.006 * 5.968) and sqrt(5.968 * 6.435) at leg-length ratio 1.
+    private const double WalkToJog = 2.4502669242349904;
+    private const double JogToSprint = 6.197102548772289;
     private const double Just = 1e-6;
 
     private static readonly string[] SlowToFast = ["Idle_Loop", "Walk_Loop", "Jog_Fwd_Loop", "Sprint_Loop"];
@@ -37,11 +37,11 @@ public class GaitTests
     }
 
     [Fact]
-    public void TheNaturalSpeedsAreTheMeasuredOnes()
+    public void TheNaturalSpeedsAreTheFootMeasuredOnes()
     {
-        Near(1.3 / (4.0 / 3.0), Gait.WalkSpeed);
-        Near(5.0 / (28.0 / 30.0), Gait.JogSpeed);
-        Near(5.5 / (2.0 / 3.0), Gait.SprintSpeed);
+        Near(1.006, Gait.WalkSpeed);
+        Near(5.968, Gait.JogSpeed);
+        Near(6.435, Gait.SprintSpeed);
     }
 
     [Fact]
@@ -67,11 +67,11 @@ public class GaitTests
     [InlineData(1.2)]
     public void OnEachSideOfASwitchTheRateCarriesTheSpeed(double ratio)
     {
-        // At the walk-jog switch the walk plays 2.344 times as fast as authored and the jog 0.427 times, whatever the leg.
-        Assert.InRange(Gait.Pick((WalkToJog * ratio) - Just, ratio).PlayRate, 2.3440, 2.3441);
-        Assert.InRange(Gait.Pick((WalkToJog * ratio) + Just, ratio).PlayRate, 0.4266, 0.4267);
-        Assert.InRange(Gait.Pick((JogToSprint * ratio) - Just, ratio).PlayRate, 1.2409, 1.2410);
-        Assert.InRange(Gait.Pick((JogToSprint * ratio) + Just, ratio).PlayRate, 0.8058, 0.8059);
+        // At the walk-jog switch the walk plays 2.436 times as fast as authored and the jog 0.411 times, whatever the leg.
+        Assert.InRange(Gait.Pick((WalkToJog * ratio) - Just, ratio).PlayRate, 2.4356, 2.4357);
+        Assert.InRange(Gait.Pick((WalkToJog * ratio) + Just, ratio).PlayRate, 0.4105, 0.4106);
+        Assert.InRange(Gait.Pick((JogToSprint * ratio) - Just, ratio).PlayRate, 1.0383, 1.0384);
+        Assert.InRange(Gait.Pick((JogToSprint * ratio) + Just, ratio).PlayRate, 0.9630, 0.9631);
     }
 
     [Fact]
@@ -114,8 +114,8 @@ public class GaitTests
     [Fact]
     public void ALongerLegPlaysSlower()
     {
-        // At every speed the longer leg plays the same clip more slowly, or a slower clip.
-        for (var speed = 0.0; speed <= 12; speed += 0.01)
+        // At every speed shown the longer leg plays the same clip more slowly, or a slower clip.
+        for (var speed = 0.0; speed <= Gait.MaxShownSpeed; speed += 0.01)
         {
             var normal = Gait.Pick(speed);
             var tall = Gait.Pick(speed, 1.2);

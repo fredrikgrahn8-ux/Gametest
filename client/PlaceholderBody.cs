@@ -4,7 +4,8 @@ using Godot;
 namespace Gametest.Client;
 
 /// <summary>
-/// The Quaternius placeholder body with its four movements, played from the speed shown (<see cref="Gait.Pick"/>).
+/// The Quaternius placeholder body with its four movements, played from the speed shown (<see cref="Gait.Pick"/>,
+/// held near its switch points by <see cref="GaitClipHold"/>).
 /// <para>
 /// One clip plays at a time. An <see cref="AnimationTree"/> has one input per clip, each clip through its own
 /// <c>TimeScale</c>, into an <see cref="AnimationNodeTransition"/>. Each frame the picked clip's time scale is the pick's
@@ -49,6 +50,8 @@ public partial class PlaceholderBody : Node3D
     private GroundView? ground;
     private bool feetOn;
 
+    // The clip, held near its switch points so a hovering speed does not cross-fade back and forth.
+    private readonly GaitClipHold hold = new();
     private AnimationTree? tree;
     private Skeleton3D? skeleton;
     private double speed;
@@ -207,7 +210,7 @@ public partial class PlaceholderBody : Node3D
             return;
         }
 
-        var pick = Gait.Pick(speed, LegLengthRatio);
+        var pick = hold.Pick(speed, LegLengthRatio);
         if (pick == Playing)
         {
             return;
