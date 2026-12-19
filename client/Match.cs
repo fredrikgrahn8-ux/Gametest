@@ -1504,7 +1504,8 @@ public partial class Match : Node3D
     {
         var ownX = (int)Math.Round(x * 100f);
         var ownZ = (int)Math.Round(z * 100f);
-        var players = others.Select(o => (o.Key, (int)Math.Round(o.Value.Node.Position.X * 100f), (int)Math.Round(o.Value.Node.Position.Z * 100f)));
+        // A drawn node lies in the drawn frame, DrawShift off the world; WorldCm puts it back beside the own place.
+        var players = others.Select(o => (o.Key, ground.WorldCm(o.Value.Node.Position.X), ground.WorldCm(o.Value.Node.Position.Z)));
         var to = ThingPick.NearestPlayer(players, ownX, ownZ);
         if (to == 0)
         {
@@ -1583,6 +1584,9 @@ public partial class Match : Node3D
     private void OnWelcome(Welcome w)
     {
         welcome = w;
+        carried = [];
+        backpackLine.Visible = false;
+        refusalLine.Visible = false;
         workSites.Visible = w.WorkSites;
         dayClock.Sample(w.DayMs, w.DayFixed, (long)Time.GetTicksMsec());
         weather = w.Weather;
