@@ -19,6 +19,10 @@ public sealed class Ground
     /// <summary>The largest rise over <see cref="SlopeRunCm"/> that is still passable: 100 cm over 100 cm, 45°.</summary>
     public const int SteepestRiseCm = 100;
 
+    private const int WaterBelowCm = 50;
+    private const int RockRiseCm = 40;
+    private const int RockAboveCm = 16_000;
+    private const int SoftBelowCm = 6_000;
     private const float DetailFrequencyPerMetre = 1f / 64f;
     private const int DetailOctaves = 3;
     private const int CellsPerSide = CoarseMap.Points - 1;
@@ -86,6 +90,33 @@ public sealed class Ground
         var alongXCm = HeightCm(Neighbour(xCm), zCm) - hereCm;
         var alongZCm = HeightCm(xCm, Neighbour(zCm)) - hereCm;
         return Math.Abs(alongXCm) <= SteepestRiseCm && Math.Abs(alongZCm) <= SteepestRiseCm;
+    }
+
+    /// <summary>
+    /// What the ground at a point is like, the first match winning: water under 50 cm of height, rock where the rise
+    /// over <see cref="SlopeRunCm"/> is over 40 cm in x or in z or the height is over 16 000 cm, soft under 6 000 cm
+    /// of height, and firm otherwise.
+    /// </summary>
+    /// <param name="xCm">East of the border, −200 000 to 200 000.</param>
+    /// <param name="zCm">North of the middle, −200 000 to 200 000.</param>
+    /// <returns>The kind of ground.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The point lies outside the small world.</exception>
+    public GroundKind KindAt(int xCm, int zCm)
+    {
+        var hereCm = HeightCm(xCm, zCm);
+        if (hereCm < WaterBelowCm)
+        {
+            return GroundKind.Water;
+        }
+
+        var alongXCm = HeightCm(Neighbour(xCm), zCm) - hereCm;
+        var alongZCm = HeightCm(xCm, Neighbour(zCm)) - hereCm;
+        if (Math.Abs(alongXCm) > RockRiseCm || Math.Abs(alongZCm) > RockRiseCm || hereCm > RockAboveCm)
+        {
+            return GroundKind.Rock;
+        }
+
+        return hereCm < SoftBelowCm ? GroundKind.Soft : GroundKind.Firm;
     }
 
     private static void ThrowIfOutside(int cm, string name)

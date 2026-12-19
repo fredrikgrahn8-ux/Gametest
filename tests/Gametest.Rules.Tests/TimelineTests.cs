@@ -99,7 +99,7 @@ public class TimelineTests
     {
         var actions = ClientInputActions();
         Assert.Equal(
-            ["fire", "free_look", "hand_over", "look_down", "look_left", "look_right", "look_up", "mark", "move_back", "move_forward", "move_left", "move_right", "release_mouse", "run", "zoom_in", "zoom_out"],
+            ["creep", "fire", "free_look", "hand_over", "look_down", "look_left", "look_right", "look_up", "mark", "move_back", "move_forward", "move_left", "move_right", "release_mouse", "run", "zoom_in", "zoom_out"],
             actions.Order(StringComparer.Ordinal));
     }
 
