@@ -9,6 +9,8 @@ namespace Gametest.Generators;
 /// </summary>
 public static class CarbineForm
 {
+    // DRILL 22: a comment only. The client is built from it, but the drawing reads nothing new, so five drawings
+    // must all be within tolerance of the approved sheets and the measures equal to measures/carbine.tsv.
     private const float MmToM = 0.001f;
     private const int BarrelSegments = 16;
     private const int SightSegments = 16;
