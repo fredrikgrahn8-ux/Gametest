@@ -9,8 +9,11 @@ namespace Gametest.Rules.BotCheck;
 /// </summary>
 public sealed record HistoryRow(long Seq, int Server, IReadOnlyList<int> Players, long Fence, long CurrentFence, DateTimeOffset WrittenAt, bool Replaced);
 
-/// <summary>A bot's own record: its player, from its <c>Welcome</c> to its leaving. A bot never welcomed has player 0.</summary>
-public sealed record BotRecord(int Player, DateTimeOffset WelcomedAt, DateTimeOffset LeftAt, int HandOvers);
+/// <summary>
+/// A bot's own record: its player, from its <c>Welcome</c> to its leaving, the times the server put it back, and whether
+/// it was the cheating bot. A bot never welcomed has player 0.
+/// </summary>
+public sealed record BotRecord(int Player, DateTimeOffset WelcomedAt, DateTimeOffset LeftAt, int HandOvers, int PutBacks = 0, bool Cheater = false);
 
 /// <summary>The bot check's three counts; each must be zero.</summary>
 public sealed record Counts(int Twice, int Nowhere, int StaleWrites);

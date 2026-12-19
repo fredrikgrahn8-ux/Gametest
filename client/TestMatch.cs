@@ -31,7 +31,8 @@ public static partial class TestMatch
             GD.Print($"test match: could not remove the earlier log {log}; it may hold an older run");
         }
 
-        var args = SecondWindow.Arguments(project, method, driver, log, address.ToString());
+        var cheat = ClientOptions.Parse(OS.GetCmdlineUserArgs()).CheatSecond;
+        var args = SecondWindow.Arguments(project, method, driver, log, address.ToString(), cheat);
         GD.Print($"test match: starting {OS.GetExecutablePath()} [{string.Join(", ", args)}]");
         return OS.CreateProcess(OS.GetExecutablePath(), [.. args]);
     }

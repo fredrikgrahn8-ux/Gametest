@@ -5,9 +5,10 @@ namespace Gametest.Rules;
 /// <summary>
 /// The client's own command-line arguments (Godot passes them after <c>--</c>): the test-match slot, the
 /// cluster's address, the smoke flag (and how long a smoke client stays), the renderer-measurement flag and
-/// the timeline file a client plays. Unknown arguments are ignored.
+/// the timeline file a client plays, and the test-only cheat flags. Unknown arguments are ignored.
 /// </summary>
-public sealed record ClientOptions(int? TestMatchSlot, string? Address, bool Smoke, bool MeasureRenderer, string? Timeline = null, int SmokeSeconds = ClientOptions.DefaultSmokeSeconds)
+public sealed record ClientOptions(int? TestMatchSlot, string? Address, bool Smoke, bool MeasureRenderer, string? Timeline = null, int SmokeSeconds = ClientOptions.DefaultSmokeSeconds,
+    bool CheatSpeed = false, bool CheatClimb = false, bool CheatSecond = false)
 {
     public const int DefaultSmokeSeconds = 10;
     private const int MaxSmokeSeconds = 600;
@@ -18,6 +19,15 @@ public sealed record ClientOptions(int? TestMatchSlot, string? Address, bool Smo
     private const string SmokeFlag = "--smoke";
     private const string MeasureRendererFlag = "--measure-renderer";
 
+    /// <summary>Test only: the client moves at 3 times run speed and does not predict the server's step check.</summary>
+    public const string CheatSpeedFlag = "--cheat-speed";
+
+    /// <summary>Test only: the client runs the way it faces, without prediction, up cliffs and into water.</summary>
+    public const string CheatClimbFlag = "--cheat-climb";
+
+    /// <summary>Test only: the first window starts the second with <see cref="CheatSpeedFlag"/> (<c>play -Cheat</c>).</summary>
+    public const string CheatSecondFlag = "--cheat-second";
+
     public static ClientOptions Parse(IReadOnlyList<string> args)
     {
         ArgumentNullException.ThrowIfNull(args);
@@ -27,6 +37,7 @@ public sealed record ClientOptions(int? TestMatchSlot, string? Address, bool Smo
         var measureRenderer = false;
         string? timeline = null;
         var smokeSeconds = DefaultSmokeSeconds;
+        bool cheatSpeed = false, cheatClimb = false, cheatSecond = false;
         foreach (var arg in args)
         {
             if (arg.StartsWith(SlotPrefix, StringComparison.Ordinal))
@@ -56,12 +67,24 @@ public sealed record ClientOptions(int? TestMatchSlot, string? Address, bool Smo
             {
                 smoke = true;
             }
+            else if (arg == CheatSpeedFlag)
+            {
+                cheatSpeed = true;
+            }
+            else if (arg == CheatClimbFlag)
+            {
+                cheatClimb = true;
+            }
+            else if (arg == CheatSecondFlag)
+            {
+                cheatSecond = true;
+            }
             else if (arg == MeasureRendererFlag)
             {
                 measureRenderer = true;
             }
         }
 
-        return new ClientOptions(slot, address, smoke, measureRenderer, timeline, smokeSeconds);
+        return new ClientOptions(slot, address, smoke, measureRenderer, timeline, smokeSeconds, cheatSpeed, cheatClimb, cheatSecond);
     }
 }

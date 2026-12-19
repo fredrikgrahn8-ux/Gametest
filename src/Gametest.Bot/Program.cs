@@ -5,7 +5,7 @@ using Gametest.Rules;
 using Gametest.Rules.BotCheck;
 using Gametest.Rules.Protocol;
 
-// dotnet Gametest.Bot.dll [--address <ip>] --count <n> --seconds <s> [--report <path>] [--walk border|corner|crowd]
+// dotnet Gametest.Bot.dll [--address <ip>] --count <n> --seconds <s> [--report <path>] [--walk border|corner|crowd] [--cheat <n>]
 //
 // A run of bots in one process: each bot is a player with its own Connection to the gateway, the client's own. Without
 // an address the cluster is found on the home network by the client's own Discovery. One loop polls every bot each
@@ -97,7 +97,7 @@ var bots = new List<(BotTally Tally, Connection Connection)>();
 for (var i = 0; i < count; i++)
 {
     var index = i;
-    var tally = new BotTally(index, BotWalk.PatternOf(index, count, options.Walk), started, measures);
+    var tally = new BotTally(index, BotWalk.PatternOf(index, count, options.Walk), started, measures, cheats: index >= count - options.Cheaters);
     var connection = new Connection(address);
     connection.Received += message => tally.Take(message, DateTimeOffset.UtcNow);
     connection.Refused += reason =>
@@ -169,6 +169,11 @@ if (options.Report is { } report)
 }
 
 Console.WriteLine($"bots: {bots.Sum(b => b.Tally.PutBacks)} put-backs, {bots.Count(b => b.Tally.PutBacks > 0)} of {count} bots put back");
+if (options.Cheaters > 0)
+{
+    Console.WriteLine($"bots: {options.Cheaters} cheating, {bots.Where(b => b.Tally.Cheats).Sum(b => b.Tally.PutBacks)} put-backs of them");
+}
+
 Console.WriteLine($"bots: {records.Count(r => r.Player != 0)}/{count} welcomed, {records.Sum(r => r.HandOvers)} hand-overs"
     + (options.Report is { } written ? $"; records in {written}" : string.Empty));
 measures.Finish(end);
