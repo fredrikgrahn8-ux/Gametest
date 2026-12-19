@@ -2,11 +2,11 @@
 
 [ext_resource type="Script" path="res://Match.cs" id="1"]
 
-[sub_resource type="PlaneMesh" id="ground"]
-size = Vector2(100, 100)
+[ext_resource type="Script" path="res://GroundView.cs" id="2"]
 
-[sub_resource type="StandardMaterial3D" id="groundColour"]
-albedo_color = Color(0.45, 0.55, 0.45, 1)
+[sub_resource type="CapsuleShape3D" id="capsule"]
+radius = 0.3
+height = 1.8
 
 [sub_resource type="ProceduralSkyMaterial" id="skyMaterial"]
 
@@ -17,6 +17,10 @@ sky_material = SubResource("skyMaterial")
 background_mode = 2
 sky = SubResource("sky")
 ambient_light_source = 3
+tonemap_mode = 2
+fog_enabled = true
+fog_density = 0.0002
+fog_sky_affect = 0.0
 
 [node name="Match" type="Node3D"]
 script = ExtResource("1")
@@ -25,11 +29,20 @@ script = ExtResource("1")
 environment = SubResource("environment")
 
 [node name="Sun" type="DirectionalLight3D" parent="."]
-transform = Transform3D(0.866, 0, -0.5, -0.383, 0.643, -0.663, 0.321, 0.766, 0.557, 0, 10, 0)
+transform = Transform3D(-0.766044, 0.000000, 0.642788, 0.198632, 0.951057, 0.236721, -0.611327, 0.309017, -0.728552, 0, 100, 0)
+light_energy = 2.2
+shadow_enabled = true
+directional_shadow_max_distance = 500.0
 
-[node name="Ground" type="MeshInstance3D" parent="."]
-mesh = SubResource("ground")
-surface_material_override/0 = SubResource("groundColour")
+[node name="Ground" type="Node3D" parent="."]
+script = ExtResource("2")
+
+[node name="Body" type="CharacterBody3D" parent="."]
+floor_max_angle = 0.785398
+floor_snap_length = 0.3
+
+[node name="Shape" type="CollisionShape3D" parent="Body"]
+shape = SubResource("capsule")
 
 [node name="Camera" type="Camera3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 4)

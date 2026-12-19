@@ -181,6 +181,18 @@ public class CodecTests
     }
 
     [Fact]
+    public void PutBackRoundTrips()
+    {
+        var putBack = new PutBack(41, new State(-250, 1200, 9000));
+
+        var decoded = Assert.IsType<PutBack>(Codec.Decode(Codec.Encode(putBack)));
+        var tag = (object[])MessagePackSerializer.Deserialize<object>(Codec.Encode(putBack))!;
+
+        Assert.Equal(putBack, decoded);
+        Assert.Equal(13, Convert.ToInt32(tag[0], CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
     public void TestInfoRoundTrips()
     {
         var borders = new[] { new BorderSegment(0, -1_000_000, 0, -800_000), new BorderSegment(0, -800_000, 0, -600_000) };

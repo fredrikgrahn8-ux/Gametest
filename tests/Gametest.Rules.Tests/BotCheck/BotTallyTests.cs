@@ -24,6 +24,34 @@ public class BotTallyTests
     }
 
     [Fact]
+    public void APutBackMovesTheBotAndItWalksOnFromThere()
+    {
+        var tally = new BotTally(0, WalkPattern.Crowd, T);
+        tally.Take(WelcomeAt(7, 0), T);
+        Assert.Equal(0, tally.PutBacks);
+
+        var back = new State(-9000, 500, 0);
+        tally.Take(new PutBack(130, back), T + TimeSpan.FromSeconds(2));
+        var first = tally.Next(T + TimeSpan.FromSeconds(2));
+        var later = tally.Next(T + TimeSpan.FromSeconds(3));
+
+        Assert.Equal(1, tally.PutBacks);
+        Assert.Equal(BotWalk.At(WalkPattern.Crowd, 0, back, TimeSpan.Zero), first!.State);
+        Assert.Equal(BotWalk.At(WalkPattern.Crowd, 0, back, TimeSpan.FromSeconds(1)), later!.State);
+        Assert.True(later.Turn > first.Turn);
+    }
+
+    [Fact]
+    public void APutBackBeforeTheWelcomeIsNotCounted()
+    {
+        var tally = new BotTally(0, WalkPattern.Crowd, T);
+        tally.Take(new PutBack(130, new State(1, 2, 3)), T);
+
+        Assert.Equal(0, tally.PutBacks);
+        Assert.Null(tally.Next(T + TimeSpan.FromSeconds(1)));
+    }
+
+    [Fact]
     public void AWelcomedBotWalksFromItsPlaceWithTurnsFromTheWelcome()
     {
         var tally = new BotTally(0, WalkPattern.Crowd, T);

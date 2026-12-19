@@ -168,6 +168,7 @@ if (options.Report is { } report)
     await File.WriteAllLinesAsync(report, records.Select(BotTally.ToLine));
 }
 
+Console.WriteLine($"bots: {bots.Sum(b => b.Tally.PutBacks)} put-backs, {bots.Count(b => b.Tally.PutBacks > 0)} of {count} bots put back");
 Console.WriteLine($"bots: {records.Count(r => r.Player != 0)}/{count} welcomed, {records.Sum(r => r.HandOvers)} hand-overs"
     + (options.Report is { } written ? $"; records in {written}" : string.Empty));
 measures.Finish(end);
