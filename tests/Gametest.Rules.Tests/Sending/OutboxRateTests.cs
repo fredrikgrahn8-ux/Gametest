@@ -32,6 +32,9 @@ public class OutboxRateTests
     private static int Bytes(IReadOnlyList<(bool Reliable, IMessage Message)> sent) =>
         Chunks(sent).Sum(c => MessagePack.MessagePackSerializer.Serialize<IMessage>(c).Length);
 
+    /// <summary>Every byte of the turn to the receiver: reliable messages and positions.</summary>
+    private static int Down(IReadOnlyList<(bool Reliable, IMessage Message)> sent) => sent.Sum(s => Codec.Encode(s.Message).Length);
+
     private static int TimesSent(int xCm)
     {
         var outbox = new Outbox(1);
@@ -88,18 +91,25 @@ public class OutboxRateTests
         var crowd = Crowd(300);
         var distance = crowd.ToDictionary(o => o.PlayerId, o => Cell.DistanceCm(Here, o.State));
         var outbox = new Outbox(1);
-        var first = Turn(outbox, 10, crowd);
+        int[] before = [];
+        for (uint turn = 10; turn < 20; turn++)
+        {
+            before = Positioned(Turn(outbox, turn, crowd));
+        }
+
+        var leftBefore = crowd.Select(o => o.PlayerId).Except(before).ToHashSet();
+        var first = Turn(outbox, 20, crowd);
         var firstIds = Positioned(first);
         var leftOut = crowd.Select(o => o.PlayerId).Except(firstIds).Order().ToArray();
 
         Assert.NotEmpty(leftOut);
-        Assert.True(Bytes(first) <= Outbox.MaxPositionsBytesPerTurn);
-        Assert.True(leftOut.Min(id => distance[id]) >= firstIds.Max(id => distance[id]));
+        Assert.True(Down(first) <= Outbox.MaxDownBytesPerTurn - Outbox.ServerFiguresReserveBytes);
+        Assert.True(leftOut.Min(id => distance[id]) >= firstIds.Where(id => !leftBefore.Contains(id)).Max(id => distance[id]));
 
-        var second = Turn(outbox, 11, crowd);
+        var second = Turn(outbox, 21, crowd);
         var secondOrder = Chunks(second).SelectMany(c => c.Others).Select(m => m.PlayerId).ToList();
 
-        Assert.True(Bytes(second) <= Outbox.MaxPositionsBytesPerTurn);
+        Assert.True(Down(second) <= Outbox.MaxDownBytesPerTurn - Outbox.ServerFiguresReserveBytes);
         Assert.Equal(leftOut, secondOrder.Take(leftOut.Length).Order());
         var nearest = crowd.MinBy(o => distance[o.PlayerId])!.PlayerId;
         Assert.Equal(nearest, secondOrder[leftOut.Length]);
@@ -123,12 +133,37 @@ public class OutboxRateTests
     {
         var crowd = Crowd(300);
         var outbox = new Outbox(1);
-        Turn(outbox, 10, crowd);
-        Turn(outbox, 11, crowd);
+        for (uint turn = 10; turn < 17; turn++)
+        {
+            Turn(outbox, turn, crowd);
+        }
 
-        var entering = Turn(outbox, 12, [.. crowd, At(900, 99_000)]);
+        var entering = Turn(outbox, 17, [.. crowd, At(900, 99_000)]);
 
         Assert.Equal(900, Chunks(entering)[0].Others[0].PlayerId);
+    }
+
+    [Theory]
+    [InlineData(300)]
+    [InlineData(1_000)]
+    public void ManyEnteringAtOnceKeepTheWholeDownUnderTheCeilingOverTenTurns(int count)
+    {
+        var outbox = new Outbox(1);
+        var crowd = Crowd(count);
+        var down = new List<int>();
+        for (uint turn = 1; turn <= 60; turn++)
+        {
+            var sent = turn <= 10 ? Turn(outbox, turn, crowd[0]) : Turn(outbox, turn, crowd);
+            down.Add(Down(sent));
+        }
+
+        for (var start = 0; start + 10 <= down.Count; start++)
+        {
+            Assert.True(down.Skip(start).Take(10).Sum() <= 10 * Outbox.MaxDownBytesPerTurn);
+        }
+
+        // The entering turn alone is far over; the next turns make up for it.
+        Assert.True(down[10] > Outbox.MaxDownBytesPerTurn);
     }
 
     [Fact]
@@ -186,9 +221,8 @@ public class OutboxRateTests
         for (uint turn = 1; turn <= 60; turn++)
         {
             var sent = Turn(outbox, turn, crowd);
-            var bytes = Bytes(sent);
-            Assert.True(bytes <= Outbox.MaxPositionsBytesPerTurn);
-            saturated += bytes > Outbox.MaxPositionsBytesPerTurn - 50 ? 1 : 0;
+            Assert.True(Bytes(sent) <= Outbox.MaxDownBytesPerTurn);
+            saturated += Down(sent) > Outbox.MaxDownBytesPerTurn - Outbox.ServerFiguresReserveBytes - 50 ? 1 : 0;
             foreach (var id in Positioned(sent))
             {
                 lastSent[id] = turn;
@@ -198,33 +232,41 @@ public class OutboxRateTests
         }
 
         Assert.Equal(crowd.Length, lastSent.Count);
-        Assert.Equal(60, saturated);
+        // All but the first few turns, which make up for the entering turn's reliable messages.
+        Assert.True(saturated >= 50);
     }
 
     [Fact]
     public void TheLongestWaitingIsSentEvenOverTheCeiling()
     {
-        // Far more far others than the ceiling lets through in thirty turns. Near the origin a position is short on the
-        // wire; after turn 30 everyone has moved far from it, so the positions due by age no longer fit the ceiling.
+        // Five far others are sent on turn 1. From turn 2, 300 others close by change their suit every turn, so the
+        // reliable messages alone fill the ceiling and no position fits; the five still go when they reach 30 turns.
+        Other[] watched = [.. Enumerable.Range(2, 5).Select(id => At(id, 50_000 + id))];
         var outbox = new Outbox(1);
         var lastSent = new Dictionary<int, uint>();
-        var over = false;
-        for (uint turn = 1; turn <= 45; turn++)
+        var crowdPositioned = 0;
+        for (uint turn = 1; turn <= 40; turn++)
         {
-            var shift = turn > 30 ? Base : 0;
-            Other[] crowd = [.. Enumerable.Range(2, 9_000).Select(id => new Other(id, new State(shift + 30_000 + (id % 2_700), shift + (id / 2_700 * 100), 0)))];
-            var sent = outbox.Next(World(turn, crowd), new State(shift, shift, 0), Grid(crowd));
-            over |= Bytes(sent) > Outbox.MaxPositionsBytesPerTurn;
-            Assert.All(Chunks(sent), c => Assert.True(MessagePack.MessagePackSerializer.Serialize<IMessage>(c).Length <= Outbox.MaxPacketBytes));
+            var suit = (byte)(turn % 2 == 0 ? 100 : 99);
+            Other[] busy = turn == 1 ? [] : [.. Crowd(300).Select(o => (o with { PlayerId = o.PlayerId + 1_000 }) with { Suit = suit })];
+            var sent = Turn(outbox, turn, [.. watched, .. busy]);
             foreach (var id in Positioned(sent))
             {
-                lastSent[id] = turn;
+                if (id >= 1_000)
+                {
+                    crowdPositioned++;
+                }
+                else
+                {
+                    lastSent[id] = turn;
+                }
             }
 
             Assert.All(lastSent.Values, last => Assert.True(turn - last <= View.StaleAfterTurns));
         }
 
-        Assert.True(over);
+        Assert.Equal(0, crowdPositioned);
+        Assert.All(watched, o => Assert.Equal(31u, lastSent[o.PlayerId]));
     }
 
     [Fact]

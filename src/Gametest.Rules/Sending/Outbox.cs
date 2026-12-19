@@ -16,11 +16,22 @@ namespace Gametest.Rules.Sending;
 /// <para>
 /// Positions go at a rate by the other's distance at the last recompute (or at its entry): every turn under
 /// <see cref="NearCm"/>, every <see cref="MiddleEveryTurns"/>th turn under <see cref="MiddleCm"/>, and every
-/// <see cref="FarEveryTurns"/>th turn beyond. A newly entered other is sent in its first turn. The positions to one
-/// receiver in one turn encode to at most <see cref="MaxPositionsBytesPerTurn"/> over all chunks: overdue others go
-/// first, the longest waiting first (then the nearest), then those just due, the nearest first; the farthest are left
-/// out and stay due. An other not sent for <see cref="View.StaleAfterTurns"/> turns is sent even over the ceiling, so
-/// the receiver never stops showing an other in range.
+/// <see cref="FarEveryTurns"/>th turn beyond.
+/// </para>
+/// <para>
+/// Everything to one receiver stays within <see cref="MaxDownBytesPerTurn"/> a turn on average (30 kB/s): the turn's
+/// reliable messages, the load figures (<see cref="ServerFiguresReserveBytes"/> kept for them) and the positions. The
+/// positions get what is left; what a turn spends over the ceiling (a burst of reliable messages, say) is a debt taken
+/// from the next turns' positions. The due others get room in this order:
+/// <list type="number">
+/// <item>must-go: not sent for <see cref="View.StaleAfterTurns"/> turns, the longest waiting first; these go even over
+/// the ceiling, so the receiver never stops showing an other in range;</item>
+/// <item>entered: never sent yet, the nearest first, so a newly entered other is normally sent in its first turn;</item>
+/// <item>overdue: due on an earlier turn and left out, the longest waiting first, then the nearest;</item>
+/// <item>just due, the nearest first.</item>
+/// </list>
+/// The rest, the farthest, are left out and stay due. The first chunk, which carries the receiver's own condition, is
+/// sent every turn.
 /// </para>
 /// One outbox is kept per receiver.
 /// </summary>
@@ -50,8 +61,11 @@ public sealed class Outbox(int receiverId)
     /// <summary>How often an other at <see cref="MiddleCm"/> or farther is sent: every tenth turn (once a second).</summary>
     public const int FarEveryTurns = 10;
 
-    /// <summary>The most bytes the <see cref="Positions"/> to one receiver may encode to in one turn (30 kB/s).</summary>
-    public const int MaxPositionsBytesPerTurn = 3000;
+    /// <summary>The most bytes sent down to one receiver in one turn, on average: 30 kB/s, reliable messages included.</summary>
+    public const int MaxDownBytesPerTurn = 3000;
+
+    /// <summary>The bytes a turn keeps free of positions for the cell server's load figures, which go to every player.</summary>
+    public const int ServerFiguresReserveBytes = 100;
 
     private Dictionary<int, Rarely> _rarely = [];
     private Dictionary<int, Effect> _effect = [];
@@ -73,6 +87,12 @@ public sealed class Outbox(int receiverId)
     /// lingering and not here is new, and is checked by distance at once.
     /// </summary>
     private HashSet<int> _beyond = [];
+
+    /// <summary>The others in range or lingering, nearest first by their distance in <see cref="_distance"/>.</summary>
+    private List<int> _order = [];
+
+    /// <summary>The bytes spent over <see cref="MaxDownBytesPerTurn"/> in earlier turns and not yet made up.</summary>
+    private long _debt;
 
     /// <summary>How often an other at <paramref name="distanceCm"/> is sent: every 1, <see cref="MiddleEveryTurns"/> or <see cref="FarEveryTurns"/> turns.</summary>
     public static int EveryTurns(int distanceCm) =>
@@ -102,6 +122,8 @@ public sealed class Outbox(int receiverId)
             _distance.Clear();
             _lastSent.Clear();
             _beyond.Clear();
+            _order.Clear();
+            _debt = 0;
             others = [.. full.Others.Where(o => o.PlayerId != receiverId)];
         }
         else
@@ -116,6 +138,7 @@ public sealed class Outbox(int receiverId)
                 foreach (var expired in _leftAt.Where(l => full.Turn >= (long)l.Value + LingerTurns).Select(l => l.Key).ToList())
                 {
                     _leftAt.Remove(expired);
+                    _order.Remove(expired);
                 }
             }
 
@@ -147,7 +170,6 @@ public sealed class Outbox(int receiverId)
         {
             sent.Add((true, new OutOfRange(gone)));
             _lastSent.Remove(gone);
-            _distance.Remove(gone);
         }
 
         // A lingering other is always sent, so one not sent this turn is missing from the full state and is gone already.
@@ -156,6 +178,7 @@ public sealed class Outbox(int receiverId)
             foreach (var missing in _leftAt.Keys.Where(id => !rarely.ContainsKey(id)).ToList())
             {
                 _leftAt.Remove(missing);
+                _order.Remove(missing);
             }
         }
 
@@ -163,7 +186,7 @@ public sealed class Outbox(int receiverId)
         _effect = effect;
         if (grid is null)
         {
-            foreach (var chunk in Chunks(full.Turn, [.. others.Select(o => new Moved(o.PlayerId, o.State))], full.You, int.MaxValue, 0))
+            foreach (var (chunk, _) in Chunks(full.Turn, [.. others.Select(o => new Moved(o.PlayerId, o.State))], full.You, long.MaxValue, 0))
             {
                 sent.Add((false, chunk));
             }
@@ -171,58 +194,99 @@ public sealed class Outbox(int receiverId)
             return sent;
         }
 
+        long reliableBytes = 0;
+        foreach (var (_, message) in sent)
+        {
+            reliableBytes += Codec.Encode(message).Length;
+        }
+
         var (ordered, forced) = Due(full.Turn, others);
-        foreach (var chunk in Chunks(full.Turn, ordered, full.You, MaxPositionsBytesPerTurn, forced))
+        var budget = Math.Max(0, MaxDownBytesPerTurn - ServerFiguresReserveBytes - reliableBytes - _debt);
+        long positionsBytes = 0;
+        foreach (var (chunk, bytes) in Chunks(full.Turn, ordered, full.You, budget, forced))
         {
             foreach (var moved in chunk.Others)
             {
                 _lastSent[moved.PlayerId] = full.Turn;
             }
 
+            positionsBytes += bytes;
             sent.Add((false, chunk));
         }
 
+        _debt = Math.Max(0, _debt + reliableBytes + ServerFiguresReserveBytes + positionsBytes - MaxDownBytesPerTurn);
         return sent;
     }
 
     /// <summary>
-    /// The others due a position this turn, in the order they get room under the ceiling: first those not sent for
-    /// <see cref="View.StaleAfterTurns"/> turns, the longest waiting first, which go even over the ceiling (how many is
-    /// returned too); then the newly entered, never sent; then the overdue (due on an earlier turn and left out), the
-    /// longest waiting first; then those due just now. Each kind is nearest first after that.
+    /// The others due a position this turn, in the order they get room under the ceiling (see the class), and how many at
+    /// the front are must-go. <see cref="_order"/> is already nearest first, so each kind keeps that order and only the
+    /// must-go and the overdue, few as a rule, are sorted again by how long they have waited.
     /// </summary>
     private (List<Moved> Ordered, int Forced) Due(uint turn, List<Other> others)
     {
-        const int MustGo = 0, Entered = 1, Overdue = 2, JustDue = 3;
-        var due = new List<(int Kind, long Age, int Distance, Moved Moved)>(others.Count);
-        var forced = 0;
+        var byId = new Dictionary<int, State>(others.Count);
         foreach (var other in others)
         {
-            var distance = _distance.GetValueOrDefault(other.PlayerId, RangeCm);
-            if (!_lastSent.TryGetValue(other.PlayerId, out var last))
+            byId[other.PlayerId] = other.State;
+        }
+
+        var mustGo = new List<(long Age, int Rank, Moved Moved)>();
+        var overdue = new List<(long Age, int Rank, Moved Moved)>();
+        var entered = new List<Moved>();
+        var justDue = new List<Moved>();
+        for (var rank = 0; rank < _order.Count; rank++)
+        {
+            var id = _order[rank];
+            if (!byId.TryGetValue(id, out var state))
             {
-                due.Add((Entered, 0, distance, new Moved(other.PlayerId, other.State)));
+                continue;
+            }
+
+            if (!_lastSent.TryGetValue(id, out var last))
+            {
+                entered.Add(new Moved(id, state));
                 continue;
             }
 
             var age = (long)turn - last;
-            var every = EveryTurns(distance);
-            if (age >= every)
+            var every = EveryTurns(_distance.GetValueOrDefault(id, RangeCm));
+            if (age >= View.StaleAfterTurns)
             {
-                var kind = age >= View.StaleAfterTurns ? MustGo : age > every ? Overdue : JustDue;
-                forced += kind == MustGo ? 1 : 0;
-                due.Add((kind, age, distance, new Moved(other.PlayerId, other.State)));
+                mustGo.Add((age, rank, new Moved(id, state)));
+            }
+            else if (age > every)
+            {
+                overdue.Add((age, rank, new Moved(id, state)));
+            }
+            else if (age == every)
+            {
+                justDue.Add(new Moved(id, state));
             }
         }
 
-        due.Sort(static (a, b) =>
+        static int LongestWaitingFirst((long Age, int Rank, Moved Moved) a, (long Age, int Rank, Moved Moved) b)
         {
-            var order = a.Kind.CompareTo(b.Kind);
-            order = order != 0 ? order : b.Age.CompareTo(a.Age);
-            order = order != 0 ? order : a.Distance.CompareTo(b.Distance);
-            return order != 0 ? order : a.Moved.PlayerId.CompareTo(b.Moved.PlayerId);
-        });
-        return (due.ConvertAll(d => d.Moved), forced);
+            var order = b.Age.CompareTo(a.Age);
+            return order != 0 ? order : a.Rank.CompareTo(b.Rank);
+        }
+
+        mustGo.Sort(LongestWaitingFirst);
+        overdue.Sort(LongestWaitingFirst);
+        var ordered = new List<Moved>(mustGo.Count + entered.Count + overdue.Count + justDue.Count);
+        foreach (var (_, _, moved) in mustGo)
+        {
+            ordered.Add(moved);
+        }
+
+        ordered.AddRange(entered);
+        foreach (var (_, _, moved) in overdue)
+        {
+            ordered.Add(moved);
+        }
+
+        ordered.AddRange(justDue);
+        return (ordered, mustGo.Count);
     }
 
     /// <summary>
@@ -253,6 +317,7 @@ public sealed class Outbox(int receiverId)
             {
                 inRange.Add(id);
                 _distance[id] = distance;
+                _order.Insert(OrderIndex(distance, id), id);
                 others.Add(other);
             }
             else
@@ -299,21 +364,46 @@ public sealed class Outbox(int receiverId)
             }
         }
 
+        _order = [.. _distance.OrderBy(d => d.Value).ThenBy(d => d.Key).Select(d => d.Key)];
         return inRange;
+    }
+
+    /// <summary>Where an other at <paramref name="distance"/> goes in <see cref="_order"/>: after all nearer, by id among equals.</summary>
+    private int OrderIndex(int distance, int id)
+    {
+        int low = 0, high = _order.Count;
+        while (low < high)
+        {
+            var middle = (low + high) / 2;
+            var at = _order[middle];
+            var atDistance = _distance.GetValueOrDefault(at, RangeCm);
+            if (atDistance < distance || (atDistance == distance && at < id))
+            {
+                low = middle + 1;
+            }
+            else
+            {
+                high = middle;
+            }
+        }
+
+        return low;
     }
 
     /// <summary>
     /// Splits the turn's positions, in order, into chunks that each encode to at most <see cref="MaxPacketBytes"/>; the
-    /// first carries <paramref name="you"/> and is sent even with no positions. All chunks together encode to at most
-    /// <paramref name="budget"/> bytes: the positions that do not fit are left out, except the first
+    /// first carries <paramref name="you"/> and is sent even with no positions or no budget left. The positions together
+    /// stay within <paramref name="budget"/> bytes, counting every chunk whole: the positions that do not fit are left
+    /// out, except the first
     /// <paramref name="forced"/>, which go regardless. Each entry's size is measured on its own, and each chunk is
-    /// measured whole and shortened if it still does not fit (the array header grows with the count).
+    /// measured whole and shortened if it still does not fit (the array header grows with the count). Each chunk comes
+    /// with its encoded size.
     /// </summary>
-    private static List<Positions> Chunks(uint turn, List<Moved> moved, You? you, int budget, int forced)
+    private static List<(Positions Chunk, int Bytes)> Chunks(uint turn, List<Moved> moved, You? you, long budget, int forced)
     {
         // Room for the array header to grow from one byte to three once it holds more than 15 entries.
         const int HeaderGrowth = 2;
-        var chunks = new List<Positions>();
+        var chunks = new List<(Positions Chunk, int Bytes)>();
         var next = 0;
         long spent = 0;
         var full = false;
@@ -354,7 +444,7 @@ public sealed class Outbox(int receiverId)
                 encoded = Encoded(chunk);
             }
 
-            chunks.Add(chunk);
+            chunks.Add((chunk, encoded));
             spent += encoded;
             next += count;
         }
