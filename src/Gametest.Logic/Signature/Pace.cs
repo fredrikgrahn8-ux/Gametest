@@ -1,0 +1,38 @@
+namespace Gametest.Logic;
+
+/// <summary>How fast a person on foot goes, which decides how strong the channels they give off are.</summary>
+public enum Pace
+{
+    /// <summary>Standing still, or a jump too fast to be movement.</summary>
+    Still,
+
+    /// <summary>Creeping, 50 to 250 cm/s.</summary>
+    Creep,
+
+    /// <summary>Walking, 251 to 650 cm/s.</summary>
+    Walk,
+
+    /// <summary>Running, 651 to 2000 cm/s.</summary>
+    Run,
+}
+
+/// <summary>The pace rule.</summary>
+public static class Paces
+{
+    /// <summary>
+    /// The pace from a speed in centimetres per second: under 50 still, 50 to 250 creep, 251 to 650 walk, 651 to 2000
+    /// run, and over 2000 (a jump, not movement) still. A negative speed is refused.
+    /// </summary>
+    public static Pace FromSpeed(int cmPerSecond)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(cmPerSecond);
+        return cmPerSecond switch
+        {
+            > Signature.MaxPlausibleSpeedCmPerSecond => Pace.Still,
+            > 650 => Pace.Run,
+            > 250 => Pace.Walk,
+            >= 50 => Pace.Creep,
+            _ => Pace.Still,
+        };
+    }
+}
