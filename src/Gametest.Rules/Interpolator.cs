@@ -14,7 +14,6 @@ public sealed class Interpolator(int delayMs = Interpolator.MinDelayMs)
     public const int MaxDelayMs = 1500;
     private const double GrowPerMs = 0.5;
     private const double ShrinkPerMs = 1.0;
-    private const int GapsKept = 3;
 
     private readonly List<(long At, State State)> _samples = [];
     private double _delay;
@@ -35,15 +34,24 @@ public sealed class Interpolator(int delayMs = Interpolator.MinDelayMs)
                 return min;
             }
 
-            var count = Math.Min(GapsKept, _samples.Count - 1);
-            var gaps = new long[count];
-            for (var k = 0; k < count; k++)
+            var g0 = _samples[^1].At - _samples[^2].At;
+            if (_samples.Count == 2)
             {
-                gaps[k] = _samples[^(k + 1)].At - _samples[^(k + 2)].At;
+                return Math.Clamp(g0 + MarginMs, min, MaxDelayMs);
             }
 
-            Array.Sort(gaps);
-            double estimate = count == 2 ? (gaps[0] + gaps[1]) / 2.0 : gaps[count / 2];
+            var g1 = _samples[^2].At - _samples[^3].At;
+            double estimate;
+            if (_samples.Count == 3)
+            {
+                estimate = (g0 + g1) / 2.0;
+            }
+            else
+            {
+                var g2 = _samples[^3].At - _samples[^4].At;
+                estimate = Math.Max(Math.Min(g0, g1), Math.Min(Math.Max(g0, g1), g2));
+            }
+
             return Math.Clamp(estimate + MarginMs, min, MaxDelayMs);
         }
     }

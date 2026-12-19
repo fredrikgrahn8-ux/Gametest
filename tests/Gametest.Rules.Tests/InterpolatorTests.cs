@@ -156,4 +156,27 @@ public class InterpolatorTests
         interpolator.Add(5000, new State(4, 0, 0));
         Assert.Equal(1050, interpolator.TargetDelayMs, 3);
     }
+
+    [Fact]
+    public void TargetDelayMsAllocatesNothing()
+    {
+        var interpolator = new Interpolator();
+        for (var t = 0; t <= 5000; t += 1000)
+        {
+            interpolator.Add(t, new State(t, 0, 0));
+        }
+
+        for (var k = 0; k < 100; k++)
+        {
+            interpolator.Sample(6000 + k);
+        }
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var k = 0; k < 1000; k++)
+        {
+            _ = interpolator.TargetDelayMs;
+        }
+
+        Assert.Equal(before, GC.GetAllocatedBytesForCurrentThread());
+    }
 }
