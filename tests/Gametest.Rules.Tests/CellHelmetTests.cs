@@ -149,16 +149,16 @@ public class CellHelmetTests
         var cell = new Cell();
         cell.Join(2, Origin, "abc", 2, HelmetKind.Sensor);
 
-        cell.SetShadows(5, [new Other(7, new State(-6000, 0, 0), LockTarget: 2, LockQuality: 299)], 1);
+        cell.SetShadows(5, [new Other(7, new State(-1000, 0, 0), LockTarget: 2, LockQuality: 299)], 1);
         Assert.Equal(0, WarnSeenBy(cell.Tick(1), 2, 7));
 
-        cell.SetShadows(5, [new Other(7, new State(-6000, 0, 0), LockTarget: 2, LockQuality: 300)], 2);
+        cell.SetShadows(5, [new Other(7, new State(-1000, 0, 0), LockTarget: 2, LockQuality: 300)], 2);
         Assert.Equal(30, WarnSeenBy(cell.Tick(2), 2, 7));
 
-        cell.SetShadows(5, [new Other(7, new State(-6000, 0, 0), LockTarget: 9, LockQuality: 800)], 3);
+        cell.SetShadows(5, [new Other(7, new State(-1000, 0, 0), LockTarget: 9, LockQuality: 800)], 3);
         Assert.Equal(0, WarnSeenBy(cell.Tick(3), 2, 7));
 
-        cell.SetShadows(5, [new Other(7, new State(-6000, 0, 0), LockTarget: 2, LockQuality: 499)], 4);
+        cell.SetShadows(5, [new Other(7, new State(-1000, 0, 0), LockTarget: 2, LockQuality: 499)], 4);
         cell.Join(3, new State(0, 100, 0), "abc");
         var tick = cell.Tick(4);
         Assert.Equal(49, WarnSeenBy(tick, 2, 7));
@@ -195,12 +195,13 @@ public class CellHelmetTests
     [Fact]
     public void ALockerOnTheNeighbouringServerWarnsTheTarget()
     {
-        // Locker 1 on server 1, target 2 in a sensor helmet on server 2, 20 m apart and still: each server sends the
-        // other its copies every turn, as the cell servers do with the shadows.
+        // Locker 1 on server 1, target 2 in a sensor helmet on server 2, 10 m apart (near, so each perceives the other
+        // from the first turn) and still: each server sends the other its copies every turn, as the cell servers do
+        // with the shadows.
         var west = new Cell();
         var east = new Cell();
         west.Join(1, Origin, "abc", 1);
-        east.Join(2, new State(2000, 0, 0), "abc", 2, HelmetKind.Sensor);
+        east.Join(2, new State(1000, 0, 0), "abc", 2, HelmetKind.Sensor);
         east.SetShadows(1, [.. west.Copies], 0);
         west.SetShadows(2, [.. east.Copies], 0);
         Assert.Equal(2, west.Mark(1));

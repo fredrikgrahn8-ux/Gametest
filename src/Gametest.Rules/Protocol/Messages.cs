@@ -79,7 +79,7 @@ public sealed record Welcome(
 /// <paramref name="Suit"/> is this other's suit, 100 to 0, and <paramref name="Body"/> its body (a
 /// <c>Gametest.Logic.BodyState</c> as a byte: 0 healthy, 1 damaged, 2 downed); an other from before the suit is fresh.
 /// <para>
-/// Keys 7 to 9 and 12 to 14 are for the servers only, and always 0 to a client: <paramref name="Helmet"/> is this
+/// Keys 7 to 9 and 12 to 16 are for the servers only, and always 0 to a client: <paramref name="Helmet"/> is this
 /// other's helmet (a <c>Gametest.Logic.HelmetKind</c> as a byte, 0 simple, 1 sensor), so a lock on it climbs at its
 /// rate; <paramref name="LockTarget"/> is the player this other holds a lock on, 0 for none, and
 /// <paramref name="LockQuality"/> that lock in tenths of a percent, 0 to 1000, so the target's own cell can warn it.
@@ -88,6 +88,9 @@ public sealed record Welcome(
 /// <paramref name="ShotTarget"/> and <paramref name="ShotDamage"/> are a shot this other fired in that turn at a
 /// player that is not on its own cell: the target, 0 for none, and the damage, 0 to 40. They are sent once, only to
 /// the server the target's shadow came from, which applies the hit if the target is its own player.
+/// <paramref name="Pace"/> and <paramref name="Ground"/> are this other's pace (a <c>Gametest.Logic.Pace</c> as a
+/// byte, 0 still) and the ground under it (a <c>Gametest.Logic.GroundKind</c> as a byte, 0 firm) at its own cell's
+/// last verdict, so the receiving cell can work out its signature and whether its own players perceive it.
 /// </para>
 /// </summary>
 [MessagePackObject]
@@ -106,7 +109,9 @@ public sealed record Other(
     [property: Key(11)] byte Body = 0,
     [property: Key(12)] uint ShotTurn = 0,
     [property: Key(13)] int ShotTarget = 0,
-    [property: Key(14)] int ShotDamage = 0);
+    [property: Key(14)] int ShotDamage = 0,
+    [property: Key(15)] byte Pace = 0,
+    [property: Key(16)] byte Ground = 0);
 
 /// <summary>
 /// Server to client, unreliable: where the other players are, and <paramref name="You"/>, the receiver's own

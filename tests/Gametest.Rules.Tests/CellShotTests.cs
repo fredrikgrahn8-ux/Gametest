@@ -509,7 +509,7 @@ public class CellShotTests
     {
         var cell = new Cell();
         cell.Join(1, Origin, "abc");
-        cell.SetShadows(5, [new Other(7, new State(2000, 0, 0), Suit: 20, Body: 1)], 0);
+        cell.SetShadows(5, [new Other(7, new State(1000, 0, 0), Suit: 20, Body: 1)], 0);
         cell.DropShadowsOf(5);
 
         var seen = Entry(cell.Tick(1), 1, 7);

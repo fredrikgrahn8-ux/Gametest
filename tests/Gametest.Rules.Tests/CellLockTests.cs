@@ -162,7 +162,9 @@ public class CellLockTests
     [Fact]
     public void MarkingWithNobodyInRangeDoesNothing()
     {
+        // Player 2 runs, so player 1 perceives it beyond the mark range and its (absent) lock can be read.
         var cell = TwoPlayers(10001);
+        RunTwo(cell, 10001);
 
         Assert.Null(cell.Mark(1));
         Assert.Equal(0, LockSeenBy(TickThrough(cell, 1, 20), 1, 2));
@@ -355,7 +357,7 @@ public class CellLockTests
         var cell = new Cell();
         cell.Join(1, Origin, "abc");
         cell.Join(2, new State(6000, 0, 0), "abc");
-        cell.Join(3, new State(9000, 0, 0), "abc");
+        cell.Join(3, new State(7000, 0, 0), "abc");
         cell.Mark(1);
 
         var tick = cell.Tick(1);

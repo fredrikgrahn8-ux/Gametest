@@ -1,0 +1,201 @@
+using Gametest.Logic;
+using Gametest.Rules.Protocol;
+using Gametest.Rules.Sending;
+
+namespace Gametest.Rules.Tests;
+
+// A cell without ground: every line is clear and every ground firm. A person hears a runner to 270 m and feels the heat
+// of a creeper to 88 m and of a standing other to 80 m, so 200 m apart a creeper or a standing other is not perceived
+// and a runner is.
+public class CellFilterTests
+{
+    private const int Far = 20_000;
+
+    // A client turn at 15 a second: 10 cm is 150 cm/s, a creep; 53 cm is 795 cm/s, a run.
+    private const int CreepStep = 10;
+    private const int RunStep = 53;
+
+    private static int[] OthersOf(IReadOnlyList<(int PlayerId, WorldState Message)> tick, int receiver) =>
+        [.. StateOf(tick, receiver).Others.Select(o => o.PlayerId)];
+
+    private static WorldState StateOf(IReadOnlyList<(int PlayerId, WorldState Message)> tick, int receiver) =>
+        tick.Single(t => t.PlayerId == receiver).Message;
+
+    // Ticks each server turn up to toTurn; each mover sends a state every turn, one client turn per server turn, stepCm
+    // east of its last (0 for standing). Returns the last tick.
+    private static IReadOnlyList<(int PlayerId, WorldState Message)> Go(Cell cell, uint toTurn, params (int Id, int StepCm)[] movers)
+    {
+        IReadOnlyList<(int PlayerId, WorldState Message)> tick = [];
+        for (var turn = cell.Turn + 1; turn <= toTurn; turn++)
+        {
+            foreach (var (id, step) in movers)
+            {
+                var state = cell.Members.Single(m => m.PlayerId == id).State;
+                cell.Update(id, new PlayerState(turn, state with { XCm = state.XCm + step }));
+            }
+
+            tick = cell.Tick(turn);
+        }
+
+        return tick;
+    }
+
+    private static Cell TwoAt(int otherX, HelmetKind receiverHelmet = HelmetKind.Simple)
+    {
+        var cell = new Cell();
+        cell.Join(1, new State(0, 0, 0), "abc", helmet: receiverHelmet);
+        cell.Join(2, new State(otherX, 0, 0), "abc");
+        return cell;
+    }
+
+    [Fact]
+    public void ACreeperTwoHundredMetresAwayIsNotInTheReceiversState()
+    {
+        var cell = TwoAt(Far);
+
+        Assert.DoesNotContain(2, OthersOf(Go(cell, 5, (2, CreepStep)), 1));
+    }
+
+    [Fact]
+    public void ARunnerTwoHundredMetresAwayIsPresentFromTheNextDecision()
+    {
+        var cell = TwoAt(Far);
+        Assert.DoesNotContain(2, OthersOf(Go(cell, 5, (2, CreepStep)), 1));
+
+        // Between decisions the last verdict holds: not yet at turn 9, present at the decision of turn 10.
+        Assert.DoesNotContain(2, OthersOf(Go(cell, 9, (2, RunStep)), 1));
+        Assert.Contains(2, OthersOf(Go(cell, 10, (2, RunStep)), 1));
+    }
+
+    [Fact]
+    public void ARunnerThatStopsStaysForTwentyTurnsThenIsGone()
+    {
+        var cell = TwoAt(Far);
+        Assert.Contains(2, OthersOf(Go(cell, 10, (2, RunStep)), 1));
+
+        // Last noticed at the decision of turn 10: held through turn 29, gone at the decision of turn 30.
+        for (var turn = 11u; turn <= 29; turn++)
+        {
+            Assert.Contains(2, OthersOf(Go(cell, turn, (2, 0)), 1));
+        }
+
+        Assert.DoesNotContain(2, OthersOf(Go(cell, 30, (2, 0)), 1));
+    }
+
+    [Fact]
+    public void PerceptionIsPerReceiverAndOneWay()
+    {
+        var cell = TwoAt(Far);
+
+        var tick = Go(cell, 5, (1, RunStep));
+
+        Assert.Contains(1, OthersOf(tick, 2));
+        Assert.DoesNotContain(2, OthersOf(tick, 1));
+    }
+
+    [Theory]
+    [InlineData(Perceiving.NearCm, true)]
+    [InlineData(Perceiving.NearCm + 1, false)]
+    public void AnOtherWithinTenMetresIsPerceivedOnEveryTurnNotOnlyAtADecision(int distanceCm, bool present)
+    {
+        var cell = TwoAt(Far);
+        Assert.DoesNotContain(2, OthersOf(Go(cell, 5, (2, CreepStep)), 1));
+
+        // Turn 6 is not a decision: only the near rule can bring it in at once.
+        cell.Update(2, new PlayerState(6, new State(distanceCm, 0, 0)));
+        var tick = cell.Tick(6);
+
+        Assert.Equal(present, OthersOf(tick, 1).Contains(2));
+    }
+
+    [Fact]
+    public void TheOtherTheReceiverHasMarkedStaysWhileCreeping()
+    {
+        // 95 m: within the mark range (100 m), beyond a creeper's heat (88 m).
+        var cell = TwoAt(9500);
+        Assert.DoesNotContain(2, OthersOf(Go(cell, 5, (2, CreepStep)), 1));
+
+        Assert.Equal(2, cell.Mark(1));
+        var tick = Go(cell, 6, (2, CreepStep));
+
+        Assert.True(StateOf(tick, 1).Others.Single(o => o.PlayerId == 2).Marked);
+        Assert.Contains(2, OthersOf(Go(cell, 20, (2, CreepStep)), 1));
+    }
+
+    [Fact]
+    public void AnOtherWhoseLockWarnsTheReceiverStaysWhileCreeping()
+    {
+        // The receiver stands in a sensor helmet: a lock on it climbs 7 tenths a turn to 400 and warns from 300, at turn
+        // 43. The locker creeps at 90 to 95 m, beyond a creeper's heat (88 m), within the mark range.
+        var cell = TwoAt(9000, HelmetKind.Sensor);
+        Assert.Equal(1, cell.Mark(2));
+
+        Assert.DoesNotContain(2, OthersOf(Go(cell, 42, (2, CreepStep)), 1));
+
+        var tick = Go(cell, 43, (2, CreepStep));
+        Assert.True(StateOf(tick, 1).Others.Single(o => o.PlayerId == 2).WarnPercent > 0);
+        Assert.Contains(2, OthersOf(Go(cell, 50, (2, CreepStep)), 1));
+    }
+
+    [Theory]
+    [InlineData(Pace.Run, true)]
+    [InlineData(Pace.Creep, false)]
+    public void AShadowTwoHundredMetresAwayIsPerceivedByItsPace(Pace pace, bool present)
+    {
+        var cell = new Cell();
+        cell.Join(1, new State(0, 0, 0), "abc");
+        cell.SetShadows(7, [new Other(5, new State(Far, 0, 0), Pace: (byte)pace)], 0);
+
+        var tick = Go(cell, 5);
+
+        Assert.Equal(present, OthersOf(tick, 1).Contains(5));
+    }
+
+    [Fact]
+    public void ACopyCarriesThePaceAndGroundAndAClientAlwaysGetsZero()
+    {
+        // On the valley floor near the test buoy: soft ground. The two stand 5 m apart, so each perceives the other.
+        var x = Buoy.Test.XCm + 2000;
+        var cell = new Cell(Ground.SmallWorld);
+        cell.Join(1, new State(x, 0, 0), "abc");
+        cell.Join(2, new State(x + 500, 0, 0), "abc");
+        cell.SetShadows(7, [new Other(5, new State(x - 500, 0, 0), Pace: (byte)Pace.Run, Ground: (byte)GroundKind.Soft)], 0);
+
+        var tick = Go(cell, 5, (1, RunStep));
+
+        var copy = cell.Copies.Single(o => o.PlayerId == 1);
+        Assert.Equal((byte)Pace.Run, copy.Pace);
+        Assert.Equal((byte)GroundKind.Soft, copy.Ground);
+        var received = tick.SelectMany(t => t.Message.Others).ToList();
+        Assert.Equal(4, received.Count);
+        Assert.All(received, o => Assert.Equal((0, 0), (o.Pace, o.Ground)));
+    }
+
+    [Fact]
+    public void AnOtherThatLeftIsForgottenAndComesBackUnperceived()
+    {
+        var cell = TwoAt(Far);
+        Assert.Contains(2, OthersOf(Go(cell, 5, (2, RunStep)), 1));
+
+        // Gone at the decision of turn 10: its memory goes with it, so standing 200 m away again it is not held.
+        cell.Leave(2);
+        Go(cell, 10);
+        cell.Join(2, new State(Far, 0, 0), "abc");
+
+        Assert.DoesNotContain(2, OthersOf(Go(cell, 11), 1));
+    }
+
+    [Fact]
+    public void AnOtherBeyondTheSendingRangeIsForgotten()
+    {
+        var cell = TwoAt(Far);
+        Assert.Contains(2, OthersOf(Go(cell, 5, (2, RunStep)), 1));
+
+        // Beyond 1 km at the decision of turn 10, then back 200 m away standing: the run of turn 5 is not held.
+        cell.Update(2, new PlayerState(6, new State(Outbox.RangeCm + 10_000, 0, 0)));
+        Go(cell, 10);
+        cell.Update(2, new PlayerState(11, new State(Far, 0, 0)));
+
+        Assert.DoesNotContain(2, OthersOf(Go(cell, 15, (2, 0)), 1));
+    }
+}
