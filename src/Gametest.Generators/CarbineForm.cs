@@ -36,8 +36,9 @@ public static class CarbineForm
 
         var receiver = Prism(ReceiverOutline(style.Receiver, rec, top), 15);
 
+        // DRILL 18: the barrel drawn 20 % longer than its recipe (the measures still read the recipe's length).
         var barrel = Lathe.Turn(
-            [(rec * MmToM, d / 2 * MmToM), ((rec + r.BarrelMm) * MmToM, d / 2 * MmToM)],
+            [(rec * MmToM, d / 2 * MmToM), ((rec + r.BarrelMm * 1.2f) * MmToM, d / 2 * MmToM)],
             BarrelSegments,
             0.4f * d / 2 * MmToM);
 
