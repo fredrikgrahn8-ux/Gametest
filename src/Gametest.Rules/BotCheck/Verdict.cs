@@ -82,10 +82,11 @@ public static class Verdict
     /// The lines the bot check prints: the three counts, the figures (with <c>no floors yet</c> when there are none),
     /// the two ledger lines when the ledger was read, and <c>bot check: green</c> or <c>bot check: red: </c> with the reasons, joined by semicolons.
     /// </summary>
-    public static IReadOnlyList<string> Lines(Counts counts, Figures figures, Floors? floors, LedgerCounts? ledger = null)
+    public static IReadOnlyList<string> Lines(Counts counts, Figures figures, Floors? floors, LedgerCounts ledger)
     {
         ArgumentNullException.ThrowIfNull(counts);
         ArgumentNullException.ThrowIfNull(figures);
+        ArgumentNullException.ThrowIfNull(ledger);
         var reasons = Reasons(counts, figures, floors, ledger);
         var lines = new List<string>
         {
@@ -94,7 +95,6 @@ public static class Verdict
                 + (floors is null ? ", no floors yet" : string.Empty),
             Invariant($"bot check: put-backs: cheaters {figures.CheaterPutBacks} of {figures.Cheaters} in {figures.CheaterSeconds} s, honest {figures.HonestPutBacks}"),
         };
-        if (ledger is not null)
         {
             var sum = ledger.Sum;
             lines.Add(Invariant($"bot check: ledger: transfers {sum.Transfers}, duplicates refused {ledger.Duplicates}, refused {ledger.Refused}"));
@@ -106,14 +106,15 @@ public static class Verdict
     }
 
     /// <summary>Whether the run is green: no reason to be red.</summary>
-    public static bool IsGreen(Counts counts, Figures figures, Floors? floors, LedgerCounts? ledger = null)
+    public static bool IsGreen(Counts counts, Figures figures, Floors? floors, LedgerCounts ledger)
     {
         ArgumentNullException.ThrowIfNull(counts);
         ArgumentNullException.ThrowIfNull(figures);
+        ArgumentNullException.ThrowIfNull(ledger);
         return Reasons(counts, figures, floors, ledger).Count == 0;
     }
 
-    private static List<string> Reasons(Counts counts, Figures figures, Floors? floors, LedgerCounts? ledger)
+    private static List<string> Reasons(Counts counts, Figures figures, Floors? floors, LedgerCounts ledger)
     {
         var reasons = new List<string>();
         if (counts.Twice != 0)
@@ -174,7 +175,6 @@ public static class Verdict
             reasons.Add(Invariant($"cell moves {figures.CellMoves}, under the floor cellMovesAtLeast {floors.CellMovesAtLeast}"));
         }
 
-        if (ledger is not null)
         {
             if (!ledger.Sum.Holds)
             {
@@ -184,6 +184,11 @@ public static class Verdict
             if (ledger.OneSided != 0)
             {
                 reasons.Add(Invariant($"ledger one-sided transfers {ledger.OneSided}"));
+            }
+
+            if (ledger.BalancesDiffer != 0)
+            {
+                reasons.Add(Invariant($"ledger balances differ {ledger.BalancesDiffer}"));
             }
 
             if (ledger.Sum.Transfers == 0)

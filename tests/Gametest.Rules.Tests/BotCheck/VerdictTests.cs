@@ -4,15 +4,16 @@ namespace Gametest.Rules.Tests.BotCheck;
 
 public class VerdictTests
 {
+    private static readonly LedgerCounts Holding = LedgerOf(40, 50, 10, 7);
     private static readonly Counts Zero = new(0, 0, 0);
     private static readonly Figures Good = new(HandOvers: 40, CellMoves: 3, BotsConnected: 30, BotsStarted: 30, HistoryRows: 500, Cheaters: 1, CheaterPutBacks: 130, HonestPutBacks: 0, CheaterSeconds: 60);
 
     [Fact]
     public void ZeroCountsAndNoFloorsIsGreenWithNoFloorsYet()
     {
-        var lines = Verdict.Lines(Zero, Good, null);
+        var lines = Verdict.Lines(Zero, Good, null, Holding);
 
-        Assert.True(Verdict.IsGreen(Zero, Good, null));
+        Assert.True(Verdict.IsGreen(Zero, Good, null, Holding));
         Assert.Contains("no floors yet", lines[1], StringComparison.Ordinal);
         Assert.Equal("bot check: green", lines[^1]);
     }
@@ -22,9 +23,9 @@ public class VerdictTests
     {
         var counts = new Counts(2, 0, 0);
 
-        var lines = Verdict.Lines(counts, Good, null);
+        var lines = Verdict.Lines(counts, Good, null, Holding);
 
-        Assert.False(Verdict.IsGreen(counts, Good, null));
+        Assert.False(Verdict.IsGreen(counts, Good, null, Holding));
         Assert.StartsWith("bot check: red: ", lines[^1], StringComparison.Ordinal);
         Assert.Contains("twice 2", lines[^1], StringComparison.Ordinal);
     }
@@ -34,7 +35,7 @@ public class VerdictTests
     {
         var counts = new Counts(0, 3, 1);
 
-        Assert.Equal("bot check: red: nowhere 3; stale writes 1", Verdict.Lines(counts, Good, null)[^1]);
+        Assert.Equal("bot check: red: nowhere 3; stale writes 1", Verdict.Lines(counts, Good, null, Holding)[^1]);
     }
 
     [Fact]
@@ -42,9 +43,9 @@ public class VerdictTests
     {
         var floors = new Floors(HandOversAtLeast: 50, CellMovesAtLeast: 1);
 
-        var lines = Verdict.Lines(Zero, Good, floors);
+        var lines = Verdict.Lines(Zero, Good, floors, Holding);
 
-        Assert.False(Verdict.IsGreen(Zero, Good, floors));
+        Assert.False(Verdict.IsGreen(Zero, Good, floors, Holding));
         Assert.Equal("bot check: red: hand-overs 40, under the floor handOversAtLeast 50", lines[^1]);
         Assert.DoesNotContain("no floors yet", lines[1], StringComparison.Ordinal);
     }
@@ -54,8 +55,8 @@ public class VerdictTests
     {
         var floors = new Floors(HandOversAtLeast: 40, CellMovesAtLeast: 3);
 
-        Assert.True(Verdict.IsGreen(Zero, Good, floors));
-        Assert.Equal("bot check: green", Verdict.Lines(Zero, Good, floors)[^1]);
+        Assert.True(Verdict.IsGreen(Zero, Good, floors, Holding));
+        Assert.Equal("bot check: green", Verdict.Lines(Zero, Good, floors, Holding)[^1]);
     }
 
     [Fact]
@@ -63,9 +64,9 @@ public class VerdictTests
     {
         var figures = Good with { BotsConnected = 29 };
 
-        var lines = Verdict.Lines(Zero, figures, null);
+        var lines = Verdict.Lines(Zero, figures, null, Holding);
 
-        Assert.False(Verdict.IsGreen(Zero, figures, null));
+        Assert.False(Verdict.IsGreen(Zero, figures, null, Holding));
         Assert.Contains("bots 29/30", lines[1], StringComparison.Ordinal);
         Assert.Equal("bot check: red: 1 of 30 bots never connected", lines[^1]);
     }
@@ -75,8 +76,8 @@ public class VerdictTests
     {
         var figures = Good with { BotsConnected = 0, BotsStarted = 0 };
 
-        Assert.False(Verdict.IsGreen(Zero, figures, null));
-        Assert.Equal("bot check: red: no bot started", Verdict.Lines(Zero, figures, null)[^1]);
+        Assert.False(Verdict.IsGreen(Zero, figures, null, Holding));
+        Assert.Equal("bot check: red: no bot started", Verdict.Lines(Zero, figures, null, Holding)[^1]);
     }
 
     [Fact]
@@ -84,8 +85,8 @@ public class VerdictTests
     {
         var figures = Good with { HistoryRows = 0 };
 
-        Assert.False(Verdict.IsGreen(Zero, figures, null));
-        Assert.Equal("bot check: red: the ownership history is empty", Verdict.Lines(Zero, figures, null)[^1]);
+        Assert.False(Verdict.IsGreen(Zero, figures, null, Holding));
+        Assert.Equal("bot check: red: the ownership history is empty", Verdict.Lines(Zero, figures, null, Holding)[^1]);
     }
 
     [Fact]
@@ -93,7 +94,7 @@ public class VerdictTests
     {
         var figures = Good with { HistoryRows = 0, CellMoves = 0 };
 
-        var line = Verdict.Lines(new Counts(1, 0, 0), figures, new Floors(0, 1))[^1];
+        var line = Verdict.Lines(new Counts(1, 0, 0), figures, new Floors(0, 1), Holding)[^1];
 
         Assert.Equal("bot check: red: twice 1; the ownership history is empty; cell moves 0, under the floor cellMovesAtLeast 1", line);
     }
@@ -101,12 +102,12 @@ public class VerdictTests
     [Fact]
     public void TheFirstTwoLinesAreExact()
     {
-        var lines = Verdict.Lines(new Counts(1, 2, 3), Good, new Floors(1, 1));
+        var lines = Verdict.Lines(new Counts(1, 2, 3), Good, new Floors(1, 1), Holding);
 
-        Assert.Equal(4, lines.Count);
+        Assert.Equal(6, lines.Count);
         Assert.Equal("bot check: twice 1, nowhere 2, stale writes 3", lines[0]);
         Assert.Equal("bot check: hand-overs 40, cell moves 3, bots 30/30", lines[1]);
-        Assert.Equal("bot check: hand-overs 40, cell moves 3, bots 30/30, no floors yet", Verdict.Lines(Zero, Good, null)[1]);
+        Assert.Equal("bot check: hand-overs 40, cell moves 3, bots 30/30, no floors yet", Verdict.Lines(Zero, Good, null, Holding)[1]);
     }
 
     [Fact]
@@ -114,8 +115,8 @@ public class VerdictTests
     {
         var figures = Good with { CheaterPutBacks = 0 };
 
-        Assert.False(Verdict.IsGreen(Zero, figures, null));
-        Assert.Equal("bot check: red: the cheater was never put back", Verdict.Lines(Zero, figures, null)[^1]);
+        Assert.False(Verdict.IsGreen(Zero, figures, null, Holding));
+        Assert.Equal("bot check: red: the cheater was never put back", Verdict.Lines(Zero, figures, null, Holding)[^1]);
     }
 
     [Fact]
@@ -124,11 +125,11 @@ public class VerdictTests
         var enough = Good with { CheaterSeconds = 60, CheaterPutBacks = 120 };
         var tooFew = Good with { CheaterSeconds = 60, CheaterPutBacks = 119 };
 
-        Assert.True(Verdict.IsGreen(Zero, enough, null));
-        Assert.False(Verdict.IsGreen(Zero, tooFew, null));
+        Assert.True(Verdict.IsGreen(Zero, enough, null, Holding));
+        Assert.False(Verdict.IsGreen(Zero, tooFew, null, Holding));
         Assert.Equal(
             "bot check: red: the cheater was put back 119 times in 60 s, fewer than 120; honest bots put back 3 times, more than 2",
-            Verdict.Lines(Zero, tooFew with { HonestPutBacks = 3 }, null)[^1]);
+            Verdict.Lines(Zero, tooFew with { HonestPutBacks = 3 }, null, Holding)[^1]);
     }
 
     [Fact]
@@ -151,7 +152,7 @@ public class VerdictTests
     {
         var figures = Good with { Cheaters = 0, CheaterPutBacks = 0 };
 
-        Assert.Equal("bot check: red: no cheating bot ran", Verdict.Lines(Zero, figures, null)[^1]);
+        Assert.Equal("bot check: red: no cheating bot ran", Verdict.Lines(Zero, figures, null, Holding)[^1]);
     }
 
     [Fact]
@@ -160,15 +161,15 @@ public class VerdictTests
         var atLimit = Good with { HonestPutBacks = Verdict.HonestPutBacksAtMost };
         var over = Good with { HonestPutBacks = Verdict.HonestPutBacksAtMost + 1 };
 
-        Assert.True(Verdict.IsGreen(Zero, atLimit, null));
-        Assert.False(Verdict.IsGreen(Zero, over, null));
-        Assert.Contains("honest bots put back 3 times, more than 2", Verdict.Lines(Zero, over, null)[^1], StringComparison.Ordinal);
+        Assert.True(Verdict.IsGreen(Zero, atLimit, null, Holding));
+        Assert.False(Verdict.IsGreen(Zero, over, null, Holding));
+        Assert.Contains("honest bots put back 3 times, more than 2", Verdict.Lines(Zero, over, null, Holding)[^1], StringComparison.Ordinal);
     }
 
     [Fact]
     public void ThePutBackLineSaysWhoWasPutBack()
     {
-        Assert.Equal("bot check: put-backs: cheaters 130 of 1 in 60 s, honest 0", Verdict.Lines(Zero, Good, null)[2]);
+        Assert.Equal("bot check: put-backs: cheaters 130 of 1 in 60 s, honest 0", Verdict.Lines(Zero, Good, null, Holding)[2]);
     }
 
     [Fact]
@@ -197,8 +198,8 @@ public class VerdictTests
         Assert.Contains(named, e.Message, StringComparison.Ordinal);
     }
 
-    private static LedgerCounts LedgerOf(long exists, long sourced, long sunk, long transfers, int oneSided = 0) =>
-        new(new Gametest.Logic.Ledger.LedgerSum(exists, sourced, sunk, transfers), oneSided, 2, 3);
+    private static LedgerCounts LedgerOf(long exists, long sourced, long sunk, long transfers, int oneSided = 0, int balancesDiffer = 0) =>
+        new(new Gametest.Logic.Ledger.LedgerSum(exists, sourced, sunk, transfers), oneSided, balancesDiffer, 2, 3);
 
     [Fact]
     public void ALedgerThatHoldsPrintsItsTwoLinesAndIsGreen()
@@ -245,8 +246,11 @@ public class VerdictTests
     }
 
     [Fact]
-    public void WithoutALedgerThereAreNoLedgerLines()
+    public void BalancesThatDifferAreRedAndSayHowMany()
     {
-        Assert.Equal(4, Verdict.Lines(Zero, Good, null).Count);
+        var ledger = LedgerOf(40, 50, 10, 7, balancesDiffer: 3);
+
+        Assert.False(Verdict.IsGreen(Zero, Good, null, ledger));
+        Assert.Equal("bot check: red: ledger balances differ 3", Verdict.Lines(Zero, Good, null, ledger)[^1]);
     }
 }

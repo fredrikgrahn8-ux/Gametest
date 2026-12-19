@@ -15,13 +15,23 @@ internal static class LedgerReader
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
 
-        var keys = new List<string>();
-        await using (var command = new NpgsqlCommand("SELECT key FROM ledger_transfers", connection, transaction))
+        var transfers = new List<LedgerTransferRow>();
+        await using (var command = new NpgsqlCommand("SELECT key, from_account, to_account, amount FROM ledger_transfers", connection, transaction))
         await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
         {
             while (await reader.ReadAsync(cancellationToken))
             {
-                keys.Add(reader.GetString(0));
+                transfers.Add(new LedgerTransferRow(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetInt64(3)));
+            }
+        }
+
+        var balances = new List<LedgerBalanceRow>();
+        await using (var command = new NpgsqlCommand("SELECT account, balance FROM ledger_balances", connection, transaction))
+        await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
+        {
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                balances.Add(new LedgerBalanceRow(reader.GetString(0), reader.GetInt64(1)));
             }
         }
 
@@ -48,6 +58,6 @@ internal static class LedgerReader
         }
 
         await transaction.CommitAsync(cancellationToken);
-        return LedgerCounts.Count(entries, keys, duplicates, refused);
+        return LedgerCounts.Count(entries, transfers, balances, duplicates, refused);
     }
 }
