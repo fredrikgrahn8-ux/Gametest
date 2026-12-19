@@ -10,7 +10,7 @@ public class DayLightTests
     private const double Tolerance = 1e-6;
 
     // Each keyframe of the curve, on the 24-hour face.
-    private static readonly string[] Keyframes = ["00:00", "05:00", "06:00", "08:00", "12:00", "16:00", "18:00", "19:00"];
+    private static readonly string[] Keyframes = ["00:00", "05:00", "05:40", "06:00", "08:00", "12:00", "16:00", "18:00", "18:20", "19:00"];
 
     private static IEnumerable<uint> Sweep(uint stepMs)
     {
@@ -36,6 +36,8 @@ public class DayLightTests
         Math.Abs(a.Sun.Blue - b.Sun.Blue),
         Math.Abs(a.SunEnergy - b.SunEnergy),
         Math.Abs(a.AmbientEnergy - b.AmbientEnergy),
+        Math.Abs(a.BackgroundEnergy - b.BackgroundEnergy),
+        Math.Abs(a.SkyShare - b.SkyShare),
     }.Max();
 
     [Fact]
@@ -51,6 +53,8 @@ public class DayLightTests
         Assert.Equal(1f, light.Sun.Blue);
         Assert.Equal(2.2f, light.SunEnergy);
         Assert.Equal(1f, light.AmbientEnergy);
+        Assert.Equal(1f, light.BackgroundEnergy);
+        Assert.Equal(1f, light.SkyShare);
 
         // And the turn the client puts on the scene's Sun is exactly none, so its basis stays the scene's.
         Assert.Equal([1, 0, 0, 0, 1, 0, 0, 0, 1], DayLight.SunTurn(light.ElevationDegrees, light.AzimuthDegrees));
@@ -72,20 +76,6 @@ public class DayLightTests
     // Elevation and azimuth, in degrees, of the place the light comes from: the basis's z column.
     private static (double Elevation, double Azimuth) Facing(double[] rows) =>
         (Math.Asin(rows[5]) * 180 / Math.PI, Math.Atan2(rows[2], rows[8]) * 180 / Math.PI);
-
-    private static double[] Times(double[] a, double[] b)
-    {
-        var rows = new double[9];
-        for (var r = 0; r < 3; r++)
-        {
-            for (var c = 0; c < 3; c++)
-            {
-                rows[(r * 3) + c] = (a[r * 3] * b[c]) + (a[(r * 3) + 1] * b[3 + c]) + (a[(r * 3) + 2] * b[6 + c]);
-            }
-        }
-
-        return rows;
-    }
 
     [Fact]
     public void TheScenesNumbersAreMatchTscns()
@@ -116,16 +106,25 @@ public class DayLightTests
     public void TheTurnedSceneSunStandsWhereTheLightSays(string face)
     {
         var light = DayLight.At(DayClock.Parse(face));
-        var turned = Times(DayLight.SunTurn(light.ElevationDegrees, light.AzimuthDegrees), SceneSunRows());
-        var (elevation, azimuth) = Facing(turned);
-        Assert.Equal(light.ElevationDegrees, elevation, 1e-3);
-        Assert.Equal(0, AngleApart(light.AzimuthDegrees, azimuth), 1e-3);
+        var turn = DayLight.SunTurn(light.ElevationDegrees, light.AzimuthDegrees);
 
-        // Still a rotation: the rows stay of length 1.
+        // The turn applied to the scene Sun's z column (where its light comes from), one row at a time.
+        var scene = SceneSunRows();
+        double[] from = [scene[2], scene[5], scene[8]];
+        var to = new double[3];
         for (var r = 0; r < 3; r++)
         {
-            var length = Math.Sqrt((turned[r * 3] * turned[r * 3]) + (turned[(r * 3) + 1] * turned[(r * 3) + 1]) + (turned[(r * 3) + 2] * turned[(r * 3) + 2]));
-            Assert.Equal(1, length, 1e-5);
+            to[r] = (turn[r * 3] * from[0]) + (turn[(r * 3) + 1] * from[1]) + (turn[(r * 3) + 2] * from[2]);
+        }
+
+        Assert.Equal(light.ElevationDegrees, Math.Asin(to[1]) * 180 / Math.PI, 1e-3);
+        Assert.Equal(0, AngleApart(light.AzimuthDegrees, Math.Atan2(to[0], to[2]) * 180 / Math.PI), 1e-3);
+
+        // Still a rotation: each row is of length 1.
+        for (var r = 0; r < 3; r++)
+        {
+            var length = Math.Sqrt((turn[r * 3] * turn[r * 3]) + (turn[(r * 3) + 1] * turn[(r * 3) + 1]) + (turn[(r * 3) + 2] * turn[(r * 3) + 2]));
+            Assert.Equal(1, length, 1e-9);
         }
     }
 
@@ -148,11 +147,43 @@ public class DayLightTests
     {
         var midnight = DayLight.At(0);
         Assert.Equal(0f, midnight.SunEnergy);
-        Assert.InRange(midnight.AmbientEnergy, 0.15f, 0.3f);
+
+        // The sky is dark at night, and full by day: exactly 1 (the Environment's default) at T0, at noon and between.
+        Assert.InRange(midnight.BackgroundEnergy, 0.05f, 0.15f);
+        Assert.Equal(1f, DayLight.At(DayLight.T0Ms).BackgroundEnergy);
+        Assert.Equal(1f, DayLight.At(DayClock.NoonMs).BackgroundEnergy);
+        Assert.Equal(1f, DayLight.At(DayClock.Parse("14:00")).BackgroundEnergy);
+
+        // Playable: under the dark sky most of the ambient light is the night colour, at an energy of at least 0.15.
+        Assert.InRange(midnight.SkyShare, 0f, 0.5f);
+        Assert.InRange(midnight.AmbientEnergy, 0.3f, 1f);
+        Assert.True(DayLight.AmbientColour.Blue > DayLight.AmbientColour.Red, "the night colour is not cool");
         foreach (var t in Sweep(Minute))
         {
-            Assert.True(DayLight.At(t).AmbientEnergy >= 0.15f, $"the ambient energy at {t} ms is under 0.15");
+            var light = DayLight.At(t);
+            Assert.True(light.AmbientEnergy >= 0.15f, $"the ambient energy at {t} ms is under 0.15");
+            if (t < DayClock.SunriseMs - (DayClock.DayLengthMs / 24) || t > DayClock.SunsetMs + (DayClock.DayLengthMs / 24))
+            {
+                Assert.True(light.BackgroundEnergy <= 0.3f, $"the sky at {t} ms is not dark");
+                Assert.True(light.SkyShare <= 0.5f, $"the dark sky at {t} ms is still most of the ambient light");
+            }
         }
+
+        // By day the sky is all of the ambient light, as in the scene.
+        Assert.Equal(1f, DayLight.At(DayClock.NoonMs).SkyShare);
+        Assert.Equal(1f, DayLight.At(DayClock.Parse("14:00")).SkyShare);
+    }
+
+    [Fact]
+    public void DuskKeepsALowGlowJustAfterSunset()
+    {
+        // Ten minutes on the face after sunset the sun is under the horizon but still gives a little light, and the
+        // sky has not gone dark yet; by 19:00 the glow is gone.
+        var glow = DayLight.At(DayClock.Parse("18:10"));
+        Assert.True(glow.ElevationDegrees < 0);
+        Assert.InRange(glow.SunEnergy, 0.1f, 0.6f);
+        Assert.True(glow.BackgroundEnergy > 0.3f);
+        Assert.Equal(0f, DayLight.At(DayClock.Parse("19:00")).SunEnergy);
     }
 
     [Fact]
@@ -163,7 +194,7 @@ public class DayLightTests
         {
             var light = DayLight.At(t);
             Assert.True(light.SunEnergy <= noon.SunEnergy, $"the sun at {t} ms is brighter than at noon");
-            Assert.True(light.AmbientEnergy <= noon.AmbientEnergy, $"the sky at {t} ms is brighter than at noon");
+            Assert.True(light.BackgroundEnergy <= noon.BackgroundEnergy, $"the sky at {t} ms is brighter than at noon");
             Assert.True(light.ElevationDegrees <= noon.ElevationDegrees, $"the sun at {t} ms is higher than at noon");
         }
 
@@ -238,8 +269,9 @@ public class DayLightTests
         Assert.Equal(60 - (35 * 0.5), DayLight.At(noon + (span / 2)).ElevationDegrees, 1e-4);
         Assert.Equal(60 - (35 * 0.84375), DayLight.At(noon + (span / 4 * 3)).ElevationDegrees, 1e-4);
         Assert.Equal(2.6 - (0.8 * 0.5), DayLight.At(noon + (span / 2)).SunEnergy, 1e-5);
-        Assert.Equal(1.1 - (0.25 * 0.5), DayLight.At(noon + (span / 2)).AmbientEnergy, 1e-5);
         Assert.Equal(0.95, DayLight.At(noon + (span / 2)).Sun.Green, 1e-5);
+        Assert.Equal(1f, DayLight.At(noon + (span / 2)).AmbientEnergy);
+        Assert.Equal(1f, DayLight.At(noon + (span / 2)).BackgroundEnergy);
         Assert.Equal(207.5 - 360, DayLight.At(noon + (span / 2)).AzimuthDegrees, 1e-4);
     }
 

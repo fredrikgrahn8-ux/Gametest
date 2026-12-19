@@ -6,10 +6,25 @@ public readonly record struct SunColour(float Red, float Green, float Blue);
 /// <summary>
 /// The light of one time of day. <paramref name="ElevationDegrees"/> is the sun's height over the horizon;
 /// <paramref name="AzimuthDegrees"/> is where it stands round the horizon, in (-180, 180]: 0 puts it at +Z, 90 at +X
-/// (east), 180 at -Z, -90 at -X (west). The light shines from there. <paramref name="SunEnergy"/> is the Sun's <c>light_energy</c> and
-/// <paramref name="AmbientEnergy"/> the Environment's <c>ambient_light_energy</c>.
+/// (east), 180 at -Z, -90 at -X (west). The light shines from there. <paramref name="SunEnergy"/> is the Sun's
+/// <c>light_energy</c>. The rest is the Environment's:
+/// <list type="bullet">
+/// <item><paramref name="BackgroundEnergy"/>, its <c>background_energy_multiplier</c>: how bright the sky is drawn. The
+/// ambient light taken from the sky dims with it.</item>
+/// <item><paramref name="SkyShare"/>, its <c>ambient_light_sky_contribution</c>: how much of the ambient light comes
+/// from the sky; the rest is <see cref="DayLight.AmbientColour"/> at <paramref name="AmbientEnergy"/>, its
+/// <c>ambient_light_energy</c>. Drawn on the GPU, the ambient energy does nothing while the share is 1, so at night
+/// the share drops and that colour keeps the ground and the bodies in sight under a dark sky.</item>
+/// </list>
 /// </summary>
-public readonly record struct SkyLight(float ElevationDegrees, float AzimuthDegrees, SunColour Sun, float SunEnergy, float AmbientEnergy);
+public readonly record struct SkyLight(
+    float ElevationDegrees,
+    float AzimuthDegrees,
+    SunColour Sun,
+    float SunEnergy,
+    float AmbientEnergy,
+    float BackgroundEnergy,
+    float SkyShare);
 
 /// <summary>
 /// The light of the four-hour day, from smooth keyframes for night, dawn, day and dusk. One point of the curve,
@@ -37,6 +52,12 @@ public static class DayLight
     /// <summary>The scene Environment's <c>ambient_light_energy</c>: not set, so Godot's default.</summary>
     public const float SceneAmbientEnergy = 1f;
 
+    /// <summary>The scene Environment's <c>background_energy_multiplier</c>: not set, so Godot's default.</summary>
+    public const float SceneBackgroundEnergy = 1f;
+
+    /// <summary>The scene Environment's <c>ambient_light_sky_contribution</c>: not set, so Godot's default.</summary>
+    public const float SceneSkyShare = 1f;
+
     /// <summary>
     /// The time of day whose light is exactly the scene's: 08:00 on the 24-hour face, a morning sun low in the east.
     /// </summary>
@@ -50,19 +71,31 @@ public static class DayLight
     private static readonly SunColour Low = new(1f, 0.55f, 0.3f);
     private static readonly SunColour Moon = new(0.55f, 0.62f, 0.85f);
 
-    // The keyframes, by time of day. The azimuth runs on without wrapping (0 to 360) so that it is interpolated the
-    // short way; At wraps it into (-180, 180]. The last keyframe is the first one a day later.
+    /// <summary>
+    /// The colour of the ambient light that is not the sky's (the Environment's <c>ambient_light_color</c>): a cool
+    /// night blue. It shows only while <see cref="SkyLight.SkyShare"/> is under 1.
+    /// </summary>
+    public static readonly SunColour AmbientColour = Moon;
+
+    // The keyframes, by time of day: the AI's first figures, for the owner to change by playing. The azimuth runs on
+    // without wrapping (0 to 360) so that it is interpolated the short way; At wraps it into (-180, 180]. The last
+    // keyframe is the first one a day later. By day the sky is full and is all the ambient light (exactly the scene's
+    // 1 and 1). At night the sky is dark (0.12) and gives a fifth of the ambient light; the night-blue colour at 0.6
+    // gives the rest. Around sunrise and sunset the sun keeps a little light while it is a few degrees under the
+    // horizon: a short low glow.
     private static readonly (uint AtMs, SkyLight Light)[] Keys =
     [
-        (0, new SkyLight(-40f, 0f, Moon, 0f, 0.18f)),
-        (5 * Hour, new SkyLight(-10f, 75f, Low, 0f, 0.22f)),
-        (DayClock.SunriseMs, new SkyLight(0f, 90f, Low, 0.4f, 0.45f)),
-        (T0Ms, new SkyLight(SceneElevationDegrees, SceneAzimuthDegrees, White, SceneSunEnergy, SceneAmbientEnergy)),
-        (DayClock.NoonMs, new SkyLight(60f, 180f, White, 2.6f, 1.1f)),
-        (16 * Hour, new SkyLight(25f, 235f, new SunColour(1f, 0.9f, 0.8f), 1.8f, 0.85f)),
-        (DayClock.SunsetMs, new SkyLight(0f, 270f, Low, 0.4f, 0.45f)),
-        (19 * Hour, new SkyLight(-10f, 285f, Low, 0f, 0.22f)),
-        (DayClock.DayLengthMs, new SkyLight(-40f, FullCircle, Moon, 0f, 0.18f)),
+        (0, new SkyLight(-40f, 0f, Moon, 0f, 0.6f, 0.12f, 0.2f)),
+        (5 * Hour, new SkyLight(-10f, 75f, Low, 0f, 0.6f, 0.25f, 0.4f)),
+        (DayClock.SunriseMs - (Hour / 3), new SkyLight(-3f, 85f, Low, 0.15f, 0.6f, 0.55f, 0.7f)),
+        (DayClock.SunriseMs, new SkyLight(0f, 90f, Low, 0.6f, 0.8f, 0.85f, 0.9f)),
+        (T0Ms, new SkyLight(SceneElevationDegrees, SceneAzimuthDegrees, White, SceneSunEnergy, SceneAmbientEnergy, SceneBackgroundEnergy, SceneSkyShare)),
+        (DayClock.NoonMs, new SkyLight(60f, 180f, White, 2.6f, 1f, 1f, 1f)),
+        (16 * Hour, new SkyLight(25f, 235f, new SunColour(1f, 0.9f, 0.8f), 1.8f, 1f, 1f, 1f)),
+        (DayClock.SunsetMs, new SkyLight(0f, 270f, Low, 0.6f, 0.8f, 0.85f, 0.9f)),
+        (DayClock.SunsetMs + (Hour / 3), new SkyLight(-3f, 275f, Low, 0.15f, 0.6f, 0.55f, 0.7f)),
+        (19 * Hour, new SkyLight(-10f, 285f, Low, 0f, 0.6f, 0.25f, 0.4f)),
+        (DayClock.DayLengthMs, new SkyLight(-40f, FullCircle, Moon, 0f, 0.6f, 0.12f, 0.2f)),
     ];
 
     /// <summary>The light at <paramref name="dayMs"/> milliseconds into the day (a later day is the same day again).</summary>
@@ -88,7 +121,9 @@ public static class DayLight
                 Mix(from.Sun.Green, to.Sun.Green, eased),
                 Mix(from.Sun.Blue, to.Sun.Blue, eased)),
             Mix(from.SunEnergy, to.SunEnergy, eased),
-            Mix(from.AmbientEnergy, to.AmbientEnergy, eased));
+            Mix(from.AmbientEnergy, to.AmbientEnergy, eased),
+            Mix(from.BackgroundEnergy, to.BackgroundEnergy, eased),
+            Mix(from.SkyShare, to.SkyShare, eased));
     }
 
     /// <summary>

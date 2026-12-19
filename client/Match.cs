@@ -1347,9 +1347,9 @@ public partial class Match : Node3D
     }
 
     /// <summary>
-    /// Sets the Sun's angle, colour and energy and the sky's ambient energy from the world's time of day. Before the
-    /// first Welcome nothing is set, so the scene's own light shows. At <see cref="DayLight.T0Ms"/> the numbers are
-    /// exactly the scene's, so a preset pinned there draws as before.
+    /// Sets the Sun's angle, colour and energy and the Environment's sky energy and ambient light from the world's
+    /// time of day. Before the first Welcome nothing is set, so the scene's own light shows. At <see cref="DayLight.T0Ms"/> the
+    /// numbers are exactly the scene's, so a preset pinned there draws as before.
     /// </summary>
     private void ShowDayLight()
     {
@@ -1368,6 +1368,9 @@ public partial class Match : Node3D
         sun.LightColor = new Color(light.Sun.Red, light.Sun.Green, light.Sun.Blue);
         sun.LightEnergy = light.SunEnergy;
         sky.AmbientLightEnergy = light.AmbientEnergy;
+        sky.BackgroundEnergyMultiplier = light.BackgroundEnergy;
+        sky.AmbientLightSkyContribution = light.SkyShare;
+        sky.AmbientLightColor = new Color(DayLight.AmbientColour.Red, DayLight.AmbientColour.Green, DayLight.AmbientColour.Blue);
     }
 
     private void SmokeClock(ulong now)
