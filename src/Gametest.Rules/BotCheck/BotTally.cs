@@ -17,6 +17,8 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
 {
     private Welcome? welcome;
     private DateTimeOffset welcomedAt;
+    private State walkFrom = new(0, 0, 0);
+    private DateTimeOffset walkFromAt;
     private uint? lastTurn;
     private int? cellServer;
     private HashSet<BorderSegment> borders = [];
@@ -30,6 +32,9 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
 
     /// <summary>The bot's player id from its <c>Welcome</c>; 0 before it.</summary>
     public int Player => welcome?.PlayerId ?? 0;
+
+    /// <summary>How many times the cell server put the bot back after refusing a step; an honest walker gets about none.</summary>
+    public int PutBacks { get; private set; }
 
     /// <summary>Whether the bot has left: refused, lost, or said goodbye.</summary>
     public bool Left => leftAt is not null;
@@ -63,6 +68,8 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
             case Welcome w when welcome is null:
                 welcome = w;
                 welcomedAt = at;
+                walkFrom = w.Place;
+                walkFromAt = at;
                 view = new View(w.PlayerId);
                 break;
             case Positions or Rarely or Effect or OutOfRange or PlayerLeft when view is not null:
@@ -84,6 +91,12 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
                     }
                 }
 
+                break;
+            case PutBack back when welcome is not null:
+                // The server refused a step: the bot stands where it says and walks on from there.
+                PutBacks++;
+                walkFrom = back.State;
+                walkFromAt = at;
                 break;
             case ServerFigures figures:
                 // The newest window wins, whatever order they arrive in.
@@ -136,7 +149,7 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
         }
 
         lastTurn = turn;
-        var next = new PlayerState(turn, BotWalk.At(pattern, index, w.Place, now - welcomedAt));
+        var next = new PlayerState(turn, BotWalk.At(pattern, index, walkFrom, now - walkFromAt));
         measures?.Sent(w.PlayerId, next.State, now);
         return next;
     }
