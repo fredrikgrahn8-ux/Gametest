@@ -83,11 +83,25 @@ public class SensorTextTests
     }
 
     [Fact]
-    public void TheDistanceIsOnTheGroundPlane()
+    public void TheDistanceIsOnTheGroundPlaneRoundedDown()
     {
-        // 70 710 cm on each axis is just under 100 000 cm; 70 711 is just over.
-        Assert.NotEqual("", SensorText.Line(null, ValleyX + 70_710, 70_710));
-        Assert.Equal("", SensorText.Line(null, ValleyX + 70_711, 70_711));
+        // 70 711 on each axis is 100 000.64 cm, which rounds down to 100 000: named.
+        Assert.NotEqual("", SensorText.Line(null, ValleyX + 70_711, 70_711));
+        // 70 712 on each axis is 100 002.05 cm, which rounds down to 100 002: not named.
+        Assert.Equal("", SensorText.Line(null, ValleyX + 70_712, 70_712));
+    }
+
+    [Fact]
+    public void AnOffsetWhoseSquareIsJustOverTheLimitButRoundsToItIsNamed() =>
+        Assert.Equal("The valley buoy does not notice you", SensorText.Line(null, ValleyX + 100_000, 1));
+
+    [Fact]
+    public void TheSameWholeCentimetreDistanceFallsToTheLowerId()
+    {
+        // Ids 1 and 2 at 5000 cm and at 5000.0001 cm: both round down to 5000.
+        IReadOnlyList<Sensor> two = [new Sensor(2, 5000, 0, []), new Sensor(1, 5000, 1, [])];
+        SensorNotice[] notices = [Notice(1, Channels.Sound), Notice(2, Channels.Sound)];
+        Assert.Equal("The valley buoy hears you", SensorText.Line(notices, 0, 0, two));
     }
 
     private static Sensor At(byte id, int xCm) => new(id, xCm, 0, []);

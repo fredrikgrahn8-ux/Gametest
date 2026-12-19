@@ -6,7 +6,7 @@ namespace Gametest.Rules;
 /// <summary>The words on the match's screen about whether the buoy near the own player notices them.</summary>
 public static class SensorText
 {
-    /// <summary>A buoy is named only within this distance on the ground plane, in cm (1 km).</summary>
+    /// <summary>A buoy is named only within this distance on the ground plane, in cm (1 km), by the distance rounded down to whole centimetres.</summary>
     public const int ShownWithinCm = 100_000;
 
     /// <summary>The buoy's name in lower case: "the valley buoy", "the ridge buoy", or "buoy 7" for an unknown id.</summary>
@@ -58,6 +58,23 @@ public static class SensorText
     public static bool Notices(SensorNotice[]? notices, int ownXCm, int ownZCm, IReadOnlyList<Sensor> sensors) =>
         Named(notices, ownXCm, ownZCm, sensors) is { } named && Rank(named.Noticed) > 0;
 
+    /// <summary>The largest r with r * r at most <paramref name="square"/>, found without trusting the float.</summary>
+    private static long FloorSqrt(long square)
+    {
+        var root = (long)Math.Sqrt(square);
+        while (root * root > square)
+        {
+            root--;
+        }
+
+        while ((root + 1) * (root + 1) <= square)
+        {
+            root++;
+        }
+
+        return root;
+    }
+
     private static int Rank(Channels noticed) =>
         (noticed & (Channels.Heat | Channels.Light)) != 0 ? 3
         : (noticed & Channels.Sound) != 0 ? 2
@@ -67,7 +84,6 @@ public static class SensorText
     private static (byte Id, Channels Noticed)? Named(
         SensorNotice[]? notices, int ownXCm, int ownZCm, IReadOnlyList<Sensor> sensors)
     {
-        const long LimitSquared = (long)ShownWithinCm * ShownWithinCm;
         (byte Id, Channels Noticed)? best = null;
         var bestRank = -1;
         var bestDistance = 0L;
@@ -75,8 +91,8 @@ public static class SensorText
         {
             long dx = sensor.XCm - ownXCm;
             long dz = sensor.ZCm - ownZCm;
-            var distance = (dx * dx) + (dz * dz);
-            if (distance > LimitSquared)
+            var distance = FloorSqrt((dx * dx) + (dz * dz));
+            if (distance > ShownWithinCm)
             {
                 continue;
             }
