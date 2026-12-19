@@ -1,0 +1,107 @@
+using Gametest.Logic;
+
+namespace Gametest.Generators;
+
+/// <summary>
+/// The carbine's grammar: its seven parts, built from a recipe and placed by the frozen measures. The origin is the
+/// rear face of the receiver on the bore axis; x runs forward, y up, z to the carbine's right. Nothing is welded: each part is
+/// its own closed mesh, and the carbine is their list.
+/// </summary>
+public static class CarbineForm
+{
+    private const float MmToM = 0.001f;
+    private const int BarrelSegments = 16;
+    private const int SightSegments = 16;
+
+    // The sight post runs this far into the receiver and into the sight, so that they overlap where they meet (and
+    // so that the post keeps a height when the sight sits right on the receiver).
+    private const float PostOverlapMm = 5f;
+
+    /// <summary>Builds the parts: receiver, barrel, stock, grip, magazine, sight and sight post, in that order.</summary>
+    public static IReadOnlyList<Part> Build(CarbineRecipe r)
+    {
+        ArgumentNullException.ThrowIfNull(r);
+        float rec = r.ReceiverMm;
+        float h = r.ReceiverHeightMm;
+        float s = r.StockMm;
+        float d = r.BarrelDiameterTenthMm / 10f;
+        float theta = r.GripAngleTenthDeg / 10f * MathF.PI / 180f;
+        float sightHeight = r.SightHeightMm;
+        var top = h / 2;
+        var underside = top + sightHeight - 30;
+
+        var receiver = Prism([(0, -top), (rec, -top), (rec, top), (0, top)], 15);
+
+        var barrel = Lathe.Turn(
+            [(rec * MmToM, d / 2 * MmToM), ((rec + r.BarrelMm) * MmToM, d / 2 * MmToM)],
+            BarrelSegments,
+            0.4f * d / 2 * MmToM);
+
+        var stock = Prism([(-s, -top - 50), (-s, top), (0, top), (0, -top)], 20);
+
+        // The grip hangs from y = -H/2, its top edge 30 mm wide centred on x = 0.25 R; it is 100 mm long, leaning back.
+        var gripX = 0.25f * rec;
+        var lean = 100 * MathF.Sin(theta);
+        var drop = 100 * MathF.Cos(theta);
+        var grip = Prism(
+            [(gripX - 15, -top), (gripX + 15, -top), (gripX + 15 - lean, -top - drop), (gripX - 15 - lean, -top - drop)],
+            14);
+
+        var front = 0.85f * rec;
+        var magazine = Prism([(front - 70, -top), (front, -top), (front, -top - r.MagazineMm), (front - 70, -top - r.MagazineMm)], 12);
+
+        // The sight: a cylinder along the bore, 15 mm in radius, its underside 30 mm below the sight height.
+        var sight = Translate(
+            Lathe.Turn([(0.35f * rec * MmToM, 15 * MmToM), (0.65f * rec * MmToM, 15 * MmToM)], SightSegments),
+            (top + sightHeight - 15) * MmToM);
+
+        var post = Prism(
+            [(0.5f * rec - 10, top - PostOverlapMm), (0.5f * rec + 10, top - PostOverlapMm),
+             (0.5f * rec + 10, underside + PostOverlapMm), (0.5f * rec - 10, underside + PostOverlapMm)],
+            6);
+
+        return
+        [
+            new Part("receiver", receiver),
+            new Part("barrel", barrel),
+            new Part("stock", stock),
+            new Part("grip", grip),
+            new Part("magazine", magazine),
+            new Part("sight", sight),
+            new Part("sight post", post),
+        ];
+    }
+
+    /// <summary>One mesh of all the parts, their indices offset to follow each other.</summary>
+    public static Mesh Combined(IReadOnlyList<Part> parts)
+    {
+        ArgumentNullException.ThrowIfNull(parts);
+        var positions = new List<float>();
+        var normals = new List<float>();
+        var indices = new List<int>();
+        foreach (var part in parts)
+        {
+            var offset = positions.Count / 3;
+            positions.AddRange(part.Mesh.Positions);
+            normals.AddRange(part.Mesh.Normals);
+            indices.AddRange(part.Mesh.Indices.Select(i => i + offset));
+        }
+
+        return new Mesh([.. positions], [.. normals], [.. indices]);
+    }
+
+    /// <summary>A prism from an outline in millimetres and a half-width in millimetres, as a mesh in metres.</summary>
+    private static Mesh Prism(IReadOnlyList<(float X, float Y)> outlineMm, float halfWidthMm) =>
+        Extrude.Prism(outlineMm.Select(p => (p.X * MmToM, p.Y * MmToM)).ToArray(), halfWidthMm * MmToM);
+
+    private static Mesh Translate(Mesh mesh, float dy)
+    {
+        var moved = (float[])mesh.Positions.Clone();
+        for (var i = 0; i < moved.Length; i += 3)
+        {
+            moved[i + 1] += dy;
+        }
+
+        return mesh with { Positions = moved };
+    }
+}
