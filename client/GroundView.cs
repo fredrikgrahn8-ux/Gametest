@@ -145,9 +145,14 @@ public partial class GroundView : Node3D
     /// <summary>The drawn point of a world point in metres, <paramref name="y"/> unchanged.</summary>
     public Vector3 Drawn(float xMetres, float y, float zMetres) => new(xMetres - DrawShift, y, zMetres - DrawShift);
 
+    /// <summary>How far from the world's middle a reported coordinate may be, in centimetres: 10 m inside the world.</summary>
+    public const int InsideCm = 199_000;
+
     /// <summary>The world coordinate in whole centimetres of a drawn coordinate, kept 10 m inside the world.</summary>
-    public int WorldCm(float drawnMetres) =>
-        Math.Clamp((int)MathF.Round((drawnMetres + DrawShift) * 100), -199_000, 199_000);
+    public int WorldCm(float drawnMetres) => KeptInside((int)MathF.Round((drawnMetres + DrawShift) * 100));
+
+    /// <summary>A world coordinate in whole centimetres kept within <see cref="InsideCm"/> of the middle.</summary>
+    public static int KeptInside(int cm) => Math.Clamp(cm, -InsideCm, InsideCm);
 
     /// <summary>Terrain3D's vertex grid overlay (its material's <c>show_vertex_grid</c>), on or off.</summary>
     public void ShowVertexGrid(bool on)

@@ -836,8 +836,8 @@ public partial class Match : Node3D
     }
 
     private State OwnState() => new(
-        (int)Math.Round(x * 100f),
-        (int)Math.Round(z * 100f),
+        GroundView.KeptInside((int)Math.Round(x * 100f)),
+        GroundView.KeptInside((int)Math.Round(z * 100f)),
         Heading.Normalise((int)Math.Round(headingDegrees * 100.0)));
 
     /// <summary>
