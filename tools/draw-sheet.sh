@@ -6,7 +6,7 @@
 # RECIPES overrides that path, for trials. GODOT names the Godot executable (default: godot). No cluster is needed.
 # The drawer renders, so it runs under xvfb-run when there is no DISPLAY.
 # Writes <out-dir>/<kind>-silhouette.png, <out-dir>/<kind>-lit.png and <out-dir>/<kind>.tsv (the frozen measures),
-# and the telephone pages <out-dir>/phone/A.png ... and <out-dir>/phone/pages.tsv. APPROVED names a directory with the
+# and the telephone pages <out-dir>/phone/A.png ... and <out-dir>/phone/pages.tsv, then the ground picture <out-dir>/phone/ground.png (800 x 800, with a ground row in pages.tsv). APPROVED names a directory with the
 # approved sheets (default: <repo>/baselines/sheets/<kind> when it exists); with them the pages show new beside approved.
 #
 # The trial of the candidate shapes: when <repo>/trial/<kind>/candidates.tsv exists it is given to the drawer, which then
@@ -220,7 +220,10 @@ fi
 
 # The telephone pages: at least one PNG, each 800 x 1200, and a pages.tsv with something in it.
 shopt -s nullglob
-pages=("$out"/phone/*.png)
+pages=()
+for page in "$out"/phone/*.png; do
+    [[ "${page##*/}" == "ground.png" ]] || pages+=("$page")
+done
 shopt -u nullglob
 if [[ ${#pages[@]} -eq 0 ]]; then
     echo "phone: the drawer exited with 0 but wrote no page in $out/phone" >&2
@@ -233,6 +236,16 @@ for page in "${pages[@]}"; do
         missing=1
     fi
 done
+if [[ ! -s "$out/phone/ground.png" ]]; then
+    echo "phone: $out/phone/ground.png is missing or empty" >&2
+    missing=1
+else
+    size="$(od -An -tu1 -j16 -N8 "$out/phone/ground.png" | awk '{ print $1 * 16777216 + $2 * 65536 + $3 * 256 + $4 "x" $5 * 16777216 + $6 * 65536 + $7 * 256 + $8 }')"
+    if [[ "$size" != "800x800" ]]; then
+        echo "phone: ground.png is $size, not 800x800" >&2
+        missing=1
+    fi
+fi
 if [[ ! -s "$out/phone/pages.tsv" ]]; then
     echo "phone: $out/phone/pages.tsv is missing or empty" >&2
     missing=1

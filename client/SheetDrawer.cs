@@ -179,7 +179,39 @@ public partial class SheetDrawer : Node
             return;
         }
 
+        if (!DrawGround(outPath))
+        {
+            return;
+        }
+
         Finish(0);
+    }
+
+    /// <summary>Draws the small world's ground as <c>phone/ground.png</c> and adds its row to <c>pages.tsv</c>.</summary>
+    private bool DrawGround(string outPath)
+    {
+        var phoneDir = Path.Combine(outPath, "phone");
+        var path = Path.Combine(phoneDir, "ground.png");
+        var error = GroundPicture.Draw(Ground.SmallWorld).SavePng(path);
+        if (error != Error.Ok)
+        {
+            Fail($"phone: {path} could not be saved: {error}");
+            return false;
+        }
+
+        GD.Print($"sheet: {path}");
+        var tsv = Path.Combine(phoneDir, "pages.tsv");
+        try
+        {
+            File.AppendAllText(tsv, "ground\t-\tsmall-world\n");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Fail($"phone: {tsv} could not be written: {e.Message}");
+            return false;
+        }
+
+        return true;
     }
 
     /// <summary>Builds and draws the recipes in a style; the sheets are saved when paths are given. Null after a failure.</summary>
