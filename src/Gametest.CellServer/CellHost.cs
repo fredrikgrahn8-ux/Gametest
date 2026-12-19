@@ -126,6 +126,12 @@ public sealed class CellHost
     internal DirectShadows? Direct { get; init; }
 
     /// <summary>
+    /// The world's clock, from the world module's registration reply: every welcome and every turn's state carries its
+    /// time of day.
+    /// </summary>
+    internal WorldClock Clock { get; init; }
+
+    /// <summary>
     /// Runs until cancelled, until a part fails, or until the world module says this server was replaced. Returns
     /// false on failure and when it was replaced.
     /// </summary>
@@ -273,6 +279,7 @@ public sealed class CellHost
     private void SendWorld(uint turn, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
     {
         var states = cell.Members.ToDictionary(m => m.PlayerId, m => m.State);
+        cell.SetDay(Clock, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
         var ticks = cell.Tick(turn);
         if (grid is null || turn % Outbox.RecomputeEveryTurns == 0)
         {
@@ -674,6 +681,7 @@ public sealed class CellHost
         Welcome welcome;
         try
         {
+            cell.SetDay(Clock, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
             welcome = cell.Join(playerId, place, serverCommit, placeNumber, helmet);
         }
         catch (InvalidOperationException)

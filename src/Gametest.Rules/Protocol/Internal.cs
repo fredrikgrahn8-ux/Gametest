@@ -50,14 +50,19 @@ public sealed record AssignmentRequest(
     public bool IsValid() => Server > 0;
 }
 
-/// <summary>World module to cell server: the preset as JSON, so every server parses the same one, and the server's fencing number and the map.</summary>
+/// <summary>
+/// World module to cell server: the preset as JSON, so every server parses the same one, the server's fencing number,
+/// the map, and the world's <see cref="WorldClock"/>: the origin the world module picked at its start, and the preset's
+/// start time and pin. A reply from before the clock decodes with the default clock, origin 0 at midnight, running.
+/// </summary>
 [MessagePackObject]
 public sealed record AssignmentReply(
     [property: Key(0)] string PresetJson,
     [property: Key(1)] long Fence,
-    [property: Key(2)] PartitionMap Map) : IInternalMessage
+    [property: Key(2)] PartitionMap Map,
+    [property: Key(3)] WorldClock Clock = default) : IInternalMessage
 {
-    public bool IsValid() => PresetJson is not null && Map is not null && Map.IsValid();
+    public bool IsValid() => PresetJson is not null && Map is not null && Map.IsValid() && Clock.StartAtMs < DayClock.DayLengthMs;
 }
 
 /// <summary>

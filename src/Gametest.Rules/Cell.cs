@@ -105,6 +105,25 @@ public sealed class Cell
     /// <summary>The turn of the last tick.</summary>
     public uint Turn { get; private set; }
 
+    /// <summary>
+    /// The time of day from the last <see cref="SetDay"/>: every <see cref="Welcome"/> and <see cref="WorldState"/>
+    /// carries it. 0, midnight, until it is set.
+    /// </summary>
+    public uint DayMs { get; private set; }
+
+    /// <summary>Whether the preset pins the time of day; every <see cref="Welcome"/> says so.</summary>
+    public bool DayFixed { get; private set; }
+
+    /// <summary>
+    /// Sets the time of day by the world's <paramref name="clock"/> at <paramref name="nowUnixMs"/>. The cell server
+    /// calls it before each tick and join.
+    /// </summary>
+    public void SetDay(WorldClock clock, long nowUnixMs)
+    {
+        DayMs = clock.At(nowUnixMs);
+        DayFixed = clock.Fixed;
+    }
+
     /// <summary>Each own player and its latest state, by id.</summary>
     public IReadOnlyList<(int PlayerId, State State)> Members => [.. members.Select(m => (m.Key, m.Value.State))];
 
@@ -130,7 +149,7 @@ public sealed class Cell
     public Welcome Join(int playerId, State place, string serverCommit, byte placeNumber = 0, HelmetKind helmet = HelmetKind.Simple)
     {
         Add(playerId, new Member(place, null, placeNumber, helmet, Condition.Fresh, 0, new TurnCredit(Turn)));
-        return new Welcome(playerId, Turn, place, serverCommit, (byte)helmet);
+        return new Welcome(playerId, Turn, place, serverCommit, (byte)helmet, DayMs, DayFixed);
     }
 
     /// <summary>
@@ -551,7 +570,7 @@ public sealed class Cell
         // Seen again after the step, so an own locker's lock on a receiver is the one just stepped.
         var seen = Seen();
         IReadOnlyList<(int PlayerId, WorldState Message)> states =
-            [.. members.Select(m => (m.Key, new WorldState(turn, [.. Perceived(m.Key, m.Value, seen)], YouOf(m.Value))))];
+            [.. members.Select(m => (m.Key, new WorldState(turn, [.. Perceived(m.Key, m.Value, seen)], YouOf(m.Value), DayMs)))];
         locksCutByHit.Clear();
         foreach (var member in members.Values)
         {

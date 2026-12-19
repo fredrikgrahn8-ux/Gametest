@@ -139,6 +139,7 @@ catch (InvalidDataException e)
 }
 
 Console.WriteLine($"cell server {server} {stamp.Display}, preset {preset.Name}, fencing number {assignment.Fence}");
+Console.WriteLine($"cell server {server} keeps the world's clock: origin {assignment.Clock.OriginUnixMs}, {(assignment.Clock.Fixed ? "pinned" : "running")}, time of day now {assignment.Clock.At(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())} ms");
 if (!Partition.FromMap(assignment.Map).Servers.Contains(server))
 {
     // Runs idle: it still answers its subjects, ticks and reports, so the cluster stays up with a one-server preset
@@ -152,6 +153,6 @@ Console.WriteLine(direct is null
 
 // The ground bakes in a few seconds the first time: do it now, not inside a turn.
 var ground = Ground.SmallWorld;
-var host = new CellHost(new Cell(ground), preset, server, assignment.Fence, assignment.Map, stamp.Commit, nats, inbox, Console.Out) { Direct = direct };
+var host = new CellHost(new Cell(ground), preset, server, assignment.Fence, assignment.Map, stamp.Commit, nats, inbox, Console.Out) { Direct = direct, Clock = assignment.Clock };
 var clean = await host.RunAsync(stop.Token);
 return clean ? 0 : 1;
