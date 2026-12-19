@@ -330,4 +330,46 @@ public class PresetTests
         Assert.Throws<InvalidDataException>(() => Preset.Parse("{" + OnePlace + """, "weather": { "turns": true } }"""));
         Assert.Throws<InvalidDataException>(() => Preset.Parse("{" + OnePlace + """, "weather": { } }"""));
     }
+
+    [Theory]
+    [InlineData("bots-crates", "across-the-border")]
+    [InlineData("bots-crates-corner", "three-corner")]
+    public void TheBotCratePresetsAreTheirBorderPresetsWithACrateAtEachEvenBotsPlace(string name, string from)
+    {
+        // The bot check's 30 bots: bot i joins at place i (Preset.PlaceFor), the even ones (0, 2, ... 28) pick up.
+        const int bots = 30;
+        var preset = Load(name);
+        var original = Load(from);
+
+        Assert.Equal(name, preset.Name);
+        Assert.Equal(original.Places, preset.Places);
+        Assert.Equal(WithoutNameAndCrates(from), WithoutNameAndCrates(name));
+        Assert.Equal(bots / 2, preset.Crates.Count);
+        for (var bot = 0; bot < bots; bot++)
+        {
+            var place = preset.PlaceFor(bot);
+            if (bot % 2 == 0)
+            {
+                var crate = preset.Crates[bot / 2];
+                Assert.Equal((bot / 2) + 1, crate.Id);
+                Assert.True(Distance(place, crate.XCm, crate.ZCm) <= 200, $"bot {bot}'s crate is too far from its place");
+            }
+            else
+            {
+                Assert.DoesNotContain(preset.Crates, c => Distance(place, c.XCm, c.ZCm) <= 50);
+            }
+        }
+    }
+
+    // A preset file as JSON text without its "name" and "crates": the rest must be the same as the preset it copies.
+    private static string WithoutNameAndCrates(string name)
+    {
+        var node = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(RepoRoot(), "cluster", "presets", $"{name}.json")))!.AsObject();
+        node.Remove("name");
+        node.Remove("crates");
+        return node.ToJsonString();
+    }
+
+    private static double Distance(State place, int xCm, int zCm) =>
+        Math.Sqrt(Math.Pow(place.XCm - xCm, 2) + Math.Pow(place.ZCm - zCm, 2));
 }

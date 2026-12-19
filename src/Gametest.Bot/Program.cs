@@ -5,14 +5,15 @@ using Gametest.Rules;
 using Gametest.Rules.BotCheck;
 using Gametest.Rules.Protocol;
 
-// dotnet Gametest.Bot.dll [--address <ip>] --count <n> --seconds <s> [--report <path>] [--walk border|corner|crowd] [--cheat <n>]
+// dotnet Gametest.Bot.dll [--address <ip>] --count <n> --seconds <s> [--report <path>] [--walk border|corner|crowd] [--cheat <n>] [--crates yes|no]
 //
 // A run of bots in one process: each bot is a player with its own Connection to the gateway, the client's own. Without
 // an address the cluster is found on the home network by the client's own Discovery. One loop polls every bot each
 // 10 ms and sends each welcomed bot's state every 100 ms; the events of every connection fire inside its Poll, on this
 // one thread, so BotMeasures needs no lock. Each bot keeps the cell servers' latest ServerFigures and, at the end, its
 // connection's own payload bytes down and up. At the end each bot says goodbye, measurements 4, 6 and 7 are printed and,
-// if asked for, the records are written. What needs no socket is in BotOptions, BotTally and BotMeasures, in the rule
+// if asked for, the records are written. With --crates yes each bot also sends its crate actions (BotTally.Actions,
+// by CrateSchedule) reliably, right after its state; bot i gives to bot i + 1's player. What needs no socket is in BotOptions, BotTally and BotMeasures, in the rule
 // library, and tested there.
 if (BotOptions.Parse(args) is not { } options)
 {
@@ -97,7 +98,7 @@ var bots = new List<(BotTally Tally, Connection Connection)>();
 for (var i = 0; i < count; i++)
 {
     var index = i;
-    var tally = new BotTally(index, BotWalk.PatternOf(index, count, options.Walk), started, measures, cheats: index >= count - options.Cheaters);
+    var tally = new BotTally(index, BotWalk.PatternOf(index, count, options.Walk), started, measures, cheats: index >= count - options.Cheaters, crates: options.Crates);
     var connection = new Connection(address);
     connection.Received += message => tally.Take(message, DateTimeOffset.UtcNow);
     connection.Refused += reason =>
@@ -135,11 +136,18 @@ try
         {
             sent = clock.Elapsed;
             var now = DateTimeOffset.UtcNow;
-            foreach (var (tally, connection) in bots)
+            for (var i = 0; i < bots.Count; i++)
             {
+                var (tally, connection) = bots[i];
                 if (tally.Next(now) is { } state)
                 {
                     connection.Send(state);
+                }
+
+                var next = i + 1 < bots.Count ? bots[i + 1].Tally.Player : 0;
+                foreach (var action in tally.Actions(now, next))
+                {
+                    connection.SendReliable(action);
                 }
             }
         }
@@ -172,6 +180,12 @@ Console.WriteLine($"bots: {bots.Sum(b => b.Tally.PutBacks)} put-backs, {bots.Cou
 if (options.Cheaters > 0)
 {
     Console.WriteLine($"bots: {options.Cheaters} cheating, {bots.Where(b => b.Tally.Cheats).Sum(b => b.Tally.PutBacks)} put-backs of them");
+}
+
+if (options.Crates)
+{
+    Console.WriteLine($"bots: crates: {records.Sum(r => r.Crates.PickUps)} picked up, {records.Sum(r => r.Crates.Gives)} given, "
+        + $"{records.Sum(r => r.Crates.PutDowns)} put down, {records.Sum(r => r.Crates.Refusals)} refusals, {records.Sum(r => r.Carried.Count)} carried at the end");
 }
 
 Console.WriteLine($"bots: {records.Count(r => r.Player != 0)}/{count} welcomed, {records.Sum(r => r.HandOvers)} hand-overs"

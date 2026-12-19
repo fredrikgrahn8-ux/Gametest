@@ -5,7 +5,8 @@
 # that it is replaced, lets the bots end, counts the cell moves in the service host's log, and runs the bot check. It
 # prints the cluster's last log lines when red, and takes the cluster down in every case. Needs dotnet 10 on the host.
 # FORM=full runs the full form instead (compose.full.yml: three cell servers meeting at a corner, every module a program
-# of its own, the bots walking round the corner); the verdict is the same code.
+# of its own, the bots walking round the corner); the verdict is the same code. The cluster runs the preset bots-crates
+# (bots-crates-corner in the full form): a crate at each even bot's place, which the bots pick up, give and put down.
 # The gateway's address and the registry's connection string are the published cluster's, unless
 # BOT_CHECK_GATEWAY and BOT_CHECK_REGISTRY say otherwise. The floors are read from thresholds/bot-check.json, if there.
 set -euo pipefail
@@ -47,7 +48,10 @@ world_service=servicehost
 servers=(1 2)
 services=()
 walk=()
+# The world module's preset (the compose files pass PRESET on): the border's, with the bots' crates.
+export PRESET=bots-crates
 if [[ "$form" = "full" ]]; then
+    export PRESET=bots-crates-corner
     world_service=module-world
     servers=(1 2 3)
     services=(npc-strategy economy contracts structures delta social saving accounts shuttles)
@@ -114,7 +118,7 @@ done
 
 # The bots end on their own after their run and write their records then; the limit only ends a run that hangs.
 timeout --signal=INT $((seconds + 60)) dotnet "$dir/bot/Gametest.Bot.dll" \
-    --address "$gateway" --count "$bots" --seconds "$seconds" --report "$records" --cheat 1 ${walk[@]+"${walk[@]}"} &
+    --address "$gateway" --count "$bots" --seconds "$seconds" --report "$records" --cheat 1 --crates yes ${walk[@]+"${walk[@]}"} &
 bot=$!
 
 sleep "$freeze_after"

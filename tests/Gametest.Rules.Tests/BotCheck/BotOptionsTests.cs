@@ -61,7 +61,7 @@ public class BotOptionsTests
     [Fact]
     public void TheUsageNamesTheFlags()
     {
-        Assert.Equal("usage: Gametest.Bot [--address <ip>] --count <n> --seconds <s> [--report <path>] [--walk border|corner|crowd] [--cheat <n>]", BotOptions.Usage);
+        Assert.Equal("usage: Gametest.Bot [--address <ip>] --count <n> --seconds <s> [--report <path>] [--walk border|corner|crowd] [--cheat <n>] [--crates yes|no]", BotOptions.Usage);
     }
 
     [Fact]
@@ -82,5 +82,15 @@ public class BotOptionsTests
     public void UnknownWalkIsRefused()
     {
         Assert.Null(BotOptions.Parse(["--count", "5", "--seconds", "9", "--walk", "diagonal"]));
+    }
+
+    [Fact]
+    public void TheCratesFlagIsReadAsYesOrNo()
+    {
+        Assert.False(BotOptions.Parse(["--count", "5", "--seconds", "9"])!.Crates);
+        Assert.True(BotOptions.Parse(["--count", "5", "--seconds", "9", "--crates", "yes"])!.Crates);
+        Assert.False(BotOptions.Parse(["--count", "5", "--seconds", "9", "--crates", "no"])!.Crates);
+        Assert.Null(BotOptions.Parse(["--count", "5", "--seconds", "9", "--crates", "maybe"]));
+        Assert.Contains("--crates yes|no", BotOptions.Usage, StringComparison.Ordinal);
     }
 }

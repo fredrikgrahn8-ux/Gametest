@@ -12,8 +12,10 @@ namespace Gametest.Rules.BotCheck;
 /// measurements. A hand-over is a change of the cell server <see cref="TestInfo"/> names while its borders stay as
 /// they were: the bot walked over the line. A change that comes with new borders (a cell move, a drift, a replacement
 /// and take-up) moved the line, not the bot, so it is not counted; a bot that stands still then counts none.
+/// With <paramref name="crates"/> the bot also acts on crates by <see cref="CrateSchedule"/> (<see cref="Actions"/>) and
+/// stands still until <see cref="CrateSchedule.WalkFrom"/>.
 /// </summary>
-public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset startedAt, BotMeasures? measures = null, bool cheats = false)
+public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset startedAt, BotMeasures? measures = null, bool cheats = false, bool crates = false)
 {
     /// <summary>How many times faster than the client's pace a cheating bot walks; the server's limit is 1.25 times 8 m/s, and 5 m/s times this is 15 m/s.</summary>
     public const int CheatSpeedFactor = 3;
@@ -33,9 +35,26 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
     private View? view;
     private uint? countedTurn;
     private int[] carried = [];
+    private State? lastSent;
+    private Dictionary<int, State> othersSeen = [];
+    private bool pickUpDecided;
+    private bool giveDecided;
+    private bool putDownDecided;
 
     /// <summary>The ids of the crates the bot carries, by its cell server's last <see cref="BackpackNow"/>; none before one.</summary>
     public IReadOnlyList<int> Carried => carried;
+
+    /// <summary>How many <see cref="PickUp"/> the bot sent.</summary>
+    public int PickUps { get; private set; }
+
+    /// <summary>How many <see cref="GiveThing"/> the bot sent.</summary>
+    public int Gives { get; private set; }
+
+    /// <summary>How many <see cref="PutDown"/> the bot sent.</summary>
+    public int PutDowns { get; private set; }
+
+    /// <summary>How many <see cref="BackpackNow"/> with a refusal the bot got.</summary>
+    public int Refusals { get; private set; }
 
     /// <summary>The bot's player id from its <c>Welcome</c>; 0 before it.</summary>
     public int Player => welcome?.PlayerId ?? 0;
@@ -85,6 +104,7 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
             case Positions or Rarely or Effect or OutOfRange or PlayerLeft when view is not null:
                 if (view.Take(message) is { } taken && message is Positions chunk)
                 {
+                    othersSeen = taken.Snapshot.Others.ToDictionary(o => o.PlayerId, o => o.State);
                     if (countedTurn is not { } counted || chunk.Turn > counted)
                     {
                         countedTurn = chunk.Turn;
@@ -117,6 +137,11 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
             case BackpackNow backpack:
                 // What the bot carries now, as its cell server says; a refusal comes with the same list.
                 carried = [.. backpack.Carried.Select(t => t.Id)];
+                if (backpack.Refusal != 0)
+                {
+                    Refusals++;
+                }
+
                 break;
             case CoarseMarks:
                 // The coarse markers are for a player's senses; the bot check has no use for them.
@@ -172,9 +197,77 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
         }
 
         lastTurn = turn;
-        var next = new PlayerState(turn, BotWalk.At(pattern, index, walkFrom, (now - walkFromAt) * (cheats ? CheatSpeedFactor : 1)));
+
+        // A crate bot stands at its place until its walk starts; a put-back after that walks on from the put-back.
+        var walkStart = crates && welcomedAt + CrateSchedule.WalkFrom > walkFromAt ? welcomedAt + CrateSchedule.WalkFrom : walkFromAt;
+        var walked = now > walkStart ? now - walkStart : TimeSpan.Zero;
+        var next = new PlayerState(turn, BotWalk.At(pattern, index, walkFrom, walked * (cheats ? CheatSpeedFactor : 1)));
+        lastSent = next.State;
         measures?.Sent(w.PlayerId, next.State, now);
         return next;
+    }
+
+    /// <summary>
+    /// The crate actions due at <paramref name="now"/> by <see cref="CrateSchedule"/>, from the bot's first
+    /// <c>Welcome</c>, each decided once and in schedule order: at 2 s an even bot picks up the nearest crate; at 6 s a
+    /// bot carrying one gives it to <paramref name="next"/>, the next bot's player id (0 for none: no give), unless it
+    /// last saw that bot further than <see cref="Cell.GiveReachCm"/> from its own last sent place (a bot it has not seen
+    /// is given to anyway, and the server refuses if it is not near); at 45 s a bot carrying one puts it down. None
+    /// without crates, before the <c>Welcome</c> or after leaving. Every action is sent reliably.
+    /// </summary>
+    public IReadOnlyList<IMessage> Actions(DateTimeOffset now, int next)
+    {
+        if (!crates || welcome is null || leftAt is not null)
+        {
+            return [];
+        }
+
+        var since = now - welcomedAt;
+        var due = new List<IMessage>();
+        if (!pickUpDecided && since >= CrateSchedule.PickUpAt)
+        {
+            pickUpDecided = true;
+            if (CrateSchedule.PicksUp(index))
+            {
+                due.Add(new PickUp(0));
+                PickUps++;
+            }
+        }
+
+        if (!giveDecided && since >= CrateSchedule.GiveAt)
+        {
+            giveDecided = true;
+            if (carried.Length > 0 && next != 0 && Sees(next))
+            {
+                due.Add(new GiveThing(0, next));
+                Gives++;
+            }
+        }
+
+        if (!putDownDecided && since >= CrateSchedule.PutDownAt)
+        {
+            putDownDecided = true;
+            if (carried.Length > 0)
+            {
+                due.Add(new PutDown(0));
+                PutDowns++;
+            }
+        }
+
+        return due;
+    }
+
+    // Whether the bot may give to the player: not seen, or seen within the give reach of its own last sent place.
+    private bool Sees(int player)
+    {
+        if (!othersSeen.TryGetValue(player, out var other) || lastSent is not { } own)
+        {
+            return true;
+        }
+
+        var dx = (long)other.XCm - own.XCm;
+        var dz = (long)other.ZCm - own.ZCm;
+        return (dx * dx) + (dz * dz) <= (long)Cell.GiveReachCm * Cell.GiveReachCm;
     }
 
     /// <summary>Takes the connection's byte counts so far, payload lengths down and up; the last call counts.</summary>
@@ -235,20 +328,33 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
     }
 
     /// <summary>The bot's record; one still here leaves at <paramref name="now"/>. A bot never welcomed has player 0 and the time of its try.</summary>
-    public BotRecord Record(DateTimeOffset now) => welcome is { } w
+    public BotRecord Record(DateTimeOffset now) => (welcome is { } w
         ? new BotRecord(w.PlayerId, welcomedAt, leftAt ?? now, handOvers, PutBacks, cheats)
-        : new BotRecord(0, startedAt, leftAt ?? now, 0, 0, cheats);
+        : new BotRecord(0, startedAt, leftAt ?? now, 0, 0, cheats)) with
+        {
+            Carried = carried,
+            Crates = new CrateCounts(PickUps, Gives, PutDowns, Refusals),
+        };
 
-    /// <summary>A record as one JSON line: <c>{"player":…,"welcomedAt":"…Z","leftAt":"…Z","handOvers":…}</c>, times in UTC ISO-8601.</summary>
+    /// <summary>
+    /// A record as one JSON line: <c>{"player":…,"welcomedAt":"…Z","leftAt":"…Z","handOvers":…,"putBacks":…,
+    /// "cheater":…,"carried":"3,11","pickUps":…,"gives":…,"putDowns":…,"refusals":…}</c>, times in UTC ISO-8601, the
+    /// carried crate ids comma-separated, or "-" for none.
+    /// </summary>
     public static string ToLine(BotRecord record)
     {
         ArgumentNullException.ThrowIfNull(record);
+        var carriedIds = record.Carried.Count == 0 ? "-" : string.Join(',', record.Carried.Select(id => id.ToString(CultureInfo.InvariantCulture)));
+        var counts = record.Crates;
         return string.Create(
             CultureInfo.InvariantCulture,
-            $$"""{"player":{{record.Player}},"welcomedAt":"{{Utc(record.WelcomedAt)}}","leftAt":"{{Utc(record.LeftAt)}}","handOvers":{{record.HandOvers}},"putBacks":{{record.PutBacks}},"cheater":{{(record.Cheater ? "true" : "false")}}}""");
+            $$"""{"player":{{record.Player}},"welcomedAt":"{{Utc(record.WelcomedAt)}}","leftAt":"{{Utc(record.LeftAt)}}","handOvers":{{record.HandOvers}},"putBacks":{{record.PutBacks}},"cheater":{{(record.Cheater ? "true" : "false")}},"carried":"{{carriedIds}}","pickUps":{{counts.PickUps}},"gives":{{counts.Gives}},"putDowns":{{counts.PutDowns}},"refusals":{{counts.Refusals}}}""");
     }
 
-    /// <summary>Reads a line <see cref="ToLine"/> wrote. A line that is not one throws <see cref="FormatException"/>.</summary>
+    /// <summary>
+    /// Reads a line <see cref="ToLine"/> wrote; an older line without the putBacks, cheater, carried or crate counts has
+    /// none of them. A line that is not one throws <see cref="FormatException"/>.
+    /// </summary>
     public static BotRecord ParseLine(string line)
     {
         ArgumentNullException.ThrowIfNull(line);
@@ -262,13 +368,27 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
                 Time(root.GetProperty("leftAt")),
                 root.GetProperty("handOvers").GetInt32(),
                 root.TryGetProperty("putBacks", out var putBacks) ? putBacks.GetInt32() : 0,
-                root.TryGetProperty("cheater", out var cheater) && cheater.GetBoolean());
+                root.TryGetProperty("cheater", out var cheater) && cheater.GetBoolean())
+            {
+                Carried = root.TryGetProperty("carried", out var carriedIds) ? CarriedOf(carriedIds.GetString()) : [],
+                Crates = new CrateCounts(Count(root, "pickUps"), Count(root, "gives"), Count(root, "putDowns"), Count(root, "refusals")),
+            };
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException)
         {
             throw new FormatException($"not a bot record line: {line}", e);
         }
     }
+
+    private static int Count(JsonElement root, string name) => root.TryGetProperty(name, out var count) ? count.GetInt32() : 0;
+
+    // "-" is none; otherwise whole numbers, comma-separated.
+    private static int[] CarriedOf(string? text) => text switch
+    {
+        "-" => [],
+        null or "" => throw new FormatException("an empty carried list"),
+        _ => [.. text.Split(',').Select(id => int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : throw new FormatException($"not a crate id: {id}"))],
+    };
 
     private static string Utc(DateTimeOffset time) => time.UtcDateTime.ToString("O", CultureInfo.InvariantCulture);
 

@@ -5,18 +5,19 @@ namespace Gametest.Rules.BotCheck;
 
 /// <summary>
 /// The arguments of a run of bots. <see cref="Address"/> is the gateway's address, or null to find the cluster on the
-/// home network; <see cref="Report"/> is where the bots' records go, or null for none.
+/// home network; <see cref="Report"/> is where the bots' records go, or null for none; <see cref="Crates"/> whether the
+/// bots act on crates by <see cref="CrateSchedule"/>.
 /// </summary>
-public sealed record BotOptions(IPAddress? Address, int Count, int Seconds, string? Report, Walk Walk = Walk.Border, int Cheaters = 0)
+public sealed record BotOptions(IPAddress? Address, int Count, int Seconds, string? Report, Walk Walk = Walk.Border, int Cheaters = 0, bool Crates = false)
 {
     /// <summary>The line printed when the arguments are refused.</summary>
-    public const string Usage = "usage: Gametest.Bot [--address <ip>] --count <n> --seconds <s> [--report <path>] [--walk border|corner|crowd] [--cheat <n>]";
+    public const string Usage = "usage: Gametest.Bot [--address <ip>] --count <n> --seconds <s> [--report <path>] [--walk border|corner|crowd] [--cheat <n>] [--crates yes|no]";
 
     /// <summary>The most bots one run may send.</summary>
     private const int MostBots = 300;
 
     /// <summary>
-    /// Reads the flags <c>--address</c>, <c>--count</c>, <c>--seconds</c>, <c>--report</c> and <c>--walk</c> (border, corner or crowd) and <c>--cheat</c> (how many of the last bots claim 3 times their pace, 0 to the count), each with a value. Null for an
+    /// Reads the flags <c>--address</c>, <c>--count</c>, <c>--seconds</c>, <c>--report</c> and <c>--walk</c> (border, corner or crowd) and <c>--cheat</c> (how many of the last bots claim 3 times their pace, 0 to the count) and <c>--crates</c> (yes or no), each with a value. Null for an
     /// odd number of arguments, an unknown or repeated flag, a bad address, a count outside 1 to 300, seconds that are
     /// not a positive whole number, or an empty report path; <c>--count</c> and <c>--seconds</c> are required.
     /// </summary>
@@ -32,7 +33,7 @@ public sealed record BotOptions(IPAddress? Address, int Count, int Seconds, stri
         for (var i = 0; i < args.Count; i += 2)
         {
             var flag = args[i];
-            if (flag is not ("--address" or "--count" or "--seconds" or "--report" or "--walk" or "--cheat") || !values.TryAdd(flag, args[i + 1]))
+            if (flag is not ("--address" or "--count" or "--seconds" or "--report" or "--walk" or "--cheat" or "--crates") || !values.TryAdd(flag, args[i + 1]))
             {
                 return null;
             }
@@ -79,7 +80,18 @@ public sealed record BotOptions(IPAddress? Address, int Count, int Seconds, stri
             return null;
         }
 
+        var crates = false;
+        if (values.TryGetValue("--crates", out var cratesText))
+        {
+            if (cratesText is not ("yes" or "no"))
+            {
+                return null;
+            }
+
+            crates = cratesText == "yes";
+        }
+
         values.TryGetValue("--report", out var report);
-        return report is { Length: 0 } ? null : new BotOptions(address, count, seconds, report, walk, cheaters);
+        return report is { Length: 0 } ? null : new BotOptions(address, count, seconds, report, walk, cheaters, crates);
     }
 }

@@ -11,9 +11,41 @@ public sealed record HistoryRow(long Seq, int Server, IReadOnlyList<int> Players
 
 /// <summary>
 /// A bot's own record: its player, from its <c>Welcome</c> to its leaving, the times the server put it back, and whether
-/// it was the cheating bot. A bot never welcomed has player 0.
+/// it was the cheating bot. A bot never welcomed has player 0. <see cref="Carried"/> is the crates it carried when it
+/// left, by its last <c>BackpackNow</c>, and <see cref="Crates"/> what it did with crates. Two records are equal when
+/// every value is, the carried ids in order.
 /// </summary>
-public sealed record BotRecord(int Player, DateTimeOffset WelcomedAt, DateTimeOffset LeftAt, int HandOvers, int PutBacks = 0, bool Cheater = false);
+public sealed record BotRecord(int Player, DateTimeOffset WelcomedAt, DateTimeOffset LeftAt, int HandOvers, int PutBacks = 0, bool Cheater = false)
+{
+    /// <summary>The ids of the crates the bot carried when it left; none by default.</summary>
+    public IReadOnlyList<int> Carried { get; init; } = [];
+
+    /// <summary>The crate actions the bot sent and the refusals it got; none by default.</summary>
+    public CrateCounts Crates { get; init; } = CrateCounts.None;
+
+    public bool Equals(BotRecord? other) =>
+        other is not null
+        && Player == other.Player
+        && WelcomedAt == other.WelcomedAt
+        && LeftAt == other.LeftAt
+        && HandOvers == other.HandOvers
+        && PutBacks == other.PutBacks
+        && Cheater == other.Cheater
+        && Carried.SequenceEqual(other.Carried)
+        && Crates == other.Crates;
+
+    public override int GetHashCode() => HashCode.Combine(Player, WelcomedAt, LeftAt, HandOvers, PutBacks, Cheater, Carried.Count, Crates);
+}
+
+/// <summary>
+/// A bot's crate actions: the <c>PickUp</c>, <c>GiveThing</c> and <c>PutDown</c> it sent, and the <c>BackpackNow</c>
+/// refusals it got.
+/// </summary>
+public sealed record CrateCounts(int PickUps, int Gives, int PutDowns, int Refusals)
+{
+    /// <summary>No action sent and no refusal.</summary>
+    public static readonly CrateCounts None = new(0, 0, 0, 0);
+}
 
 /// <summary>The bot check's three counts; each must be zero.</summary>
 public sealed record Counts(int Twice, int Nowhere, int StaleWrites);
