@@ -1,0 +1,98 @@
+using Gametest.Logic.Ledger;
+using Gametest.Rules.Protocol;
+
+namespace Gametest.Rules.Ledger;
+
+/// <summary>
+/// The bookings a cell server has sent and not had answered. Each is sent again with the same key every
+/// <see cref="RetryMs"/> until a reply settles it, so the economy service books it once however often it arrives.
+/// Pure: the caller gives the time.
+/// </summary>
+public sealed class BookingOutbox
+{
+    /// <summary>Milliseconds before an unanswered booking is sent again.</summary>
+    public const long RetryMs = 1000;
+
+    /// <summary>The most bookings waiting at once; a new one beyond is dropped.</summary>
+    public const int MaxWaiting = 10_000;
+
+    private readonly Dictionary<string, (BookRequest Request, long NextAt)> waiting = [];
+
+    /// <summary>Bookings answered Booked.</summary>
+    public long Booked { get; private set; }
+
+    /// <summary>Bookings answered Duplicate.</summary>
+    public long Duplicates { get; private set; }
+
+    /// <summary>Bookings answered with any refusal (Invalid, UnknownAccount, Lacking).</summary>
+    public long Refused { get; private set; }
+
+    /// <summary>Bookings dropped because too many were waiting.</summary>
+    public long Dropped { get; private set; }
+
+    /// <summary>How many are waiting for an answer.</summary>
+    public int Waiting => waiting.Count;
+
+    /// <summary>Adds a booking, due at once. One whose key already waits is ignored.</summary>
+    /// <param name="request">The booking.</param>
+    /// <param name="nowMs">The time, in milliseconds on any monotonic clock the caller keeps.</param>
+    public void Add(BookRequest request, long nowMs)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (waiting.ContainsKey(request.Key))
+        {
+            return;
+        }
+
+        if (waiting.Count >= MaxWaiting)
+        {
+            Dropped++;
+            return;
+        }
+
+        waiting[request.Key] = (request, nowMs);
+    }
+
+    /// <summary>The bookings to send now; each is next due <see cref="RetryMs"/> later.</summary>
+    /// <param name="nowMs">The time, on the clock given to <see cref="Add"/>.</param>
+    /// <returns>The bookings to send.</returns>
+    public IReadOnlyList<BookRequest> Due(long nowMs)
+    {
+        List<BookRequest> due = [];
+        foreach (var key in waiting.Keys.ToList())
+        {
+            var (request, nextAt) = waiting[key];
+            if (nextAt <= nowMs)
+            {
+                due.Add(request);
+                waiting[key] = (request, nowMs + RetryMs);
+            }
+        }
+
+        return due;
+    }
+
+    /// <summary>Settles a booking by its key; a key that is not waiting is ignored.</summary>
+    /// <param name="key">The key the reply carries.</param>
+    /// <param name="outcome">What the economy service answered.</param>
+    public void Settle(string key, BookOutcome outcome)
+    {
+        if (key is null || !waiting.Remove(key))
+        {
+            return;
+        }
+
+        switch (outcome)
+        {
+            case BookOutcome.Booked:
+                Booked++;
+                break;
+            case BookOutcome.Duplicate:
+                Duplicates++;
+                break;
+            default:
+                Refused++;
+                break;
+        }
+    }
+}
