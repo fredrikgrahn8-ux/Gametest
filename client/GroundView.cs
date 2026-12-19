@@ -136,11 +136,46 @@ public partial class GroundView : Node3D
             $"drawn vs ground at {SpacingCm} cm: {atSamples:0.000} m; between samples {between:0.000} m");
     }
 
-    /// <summary>Terrain3D's drawn height at the world point (<paramref name="xCm"/>, <paramref name="zCm"/>), in metres; NaN without a ground.</summary>
-    public float DrawnHeight(int xCm, int zCm) =>
-        terrain?.Get("data").AsGodotObject() is { } data
-            ? data.Call("get_height", new Vector3((xCm / 100f) - DrawShift, 0, (zCm / 100f) - DrawShift)).AsSingle()
-            : float.NaN;
+    /// <summary>The drawn ground's height at the world point (<paramref name="xCm"/>, <paramref name="zCm"/>), in metres; NaN without a ground.</summary>
+    public float DrawnHeight(int xCm, int zCm) => DrawnSurface((xCm / 100f) - DrawShift, (zCm / 100f) - DrawShift).Height;
+
+    /// <summary>
+    /// The drawn ground at a drawn point (metres): its height, NaN without a ground, and its up (unit) vector.
+    /// <para>
+    /// Terrain3D's <c>get_height</c> gives the height of the grid vertex at or west and north of the point, not the
+    /// surface between vertices (Godot 4.7.1, Terrain3D 1.1.0: measured, 19 December 2026), so on a slope it is up to a
+    /// whole step's rise off. The surface is therefore interpolated here, bilinearly, between the four vertices around
+    /// the point, each read a quarter of a step inside its own cell. Terrain3D draws each cell as two triangles, so the
+    /// drawn surface may differ from this by a quarter of the cell's twist (<c>h00 + h11 - h10 - h01</c>) at most.
+    /// </para>
+    /// </summary>
+    public (float Height, Vector3 Up) DrawnSurface(float xMetres, float zMetres)
+    {
+        if (terrain?.Get("data").AsGodotObject() is not { } data || SpacingCm <= 0)
+        {
+            return (float.NaN, Vector3.Up);
+        }
+
+        var step = SpacingCm / 100f;
+        var cellX = MathF.Floor(xMetres / step);
+        var cellZ = MathF.Floor(zMetres / step);
+        var fx = Math.Clamp((xMetres / step) - cellX, 0f, 1f);
+        var fz = Math.Clamp((zMetres / step) - cellZ, 0f, 1f);
+        float Vertex(float i, float k) => data.Call("get_height", new Vector3((i + 0.25f) * step, 0, (k + 0.25f) * step)).AsSingle();
+        var h00 = Vertex(cellX, cellZ);
+        var h10 = Vertex(cellX + 1, cellZ);
+        var h01 = Vertex(cellX, cellZ + 1);
+        var h11 = Vertex(cellX + 1, cellZ + 1);
+        var height = (h00 * (1 - fx) * (1 - fz)) + (h10 * fx * (1 - fz)) + (h01 * (1 - fx) * fz) + (h11 * fx * fz);
+        if (!float.IsFinite(height))
+        {
+            return (float.NaN, Vector3.Up);
+        }
+
+        var riseX = (((h10 - h00) * (1 - fz)) + ((h11 - h01) * fz)) / step;
+        var riseZ = (((h01 - h00) * (1 - fx)) + ((h11 - h10) * fx)) / step;
+        return (height, new Vector3(-riseX, 1, -riseZ).Normalized());
+    }
 
     /// <summary>The drawn point of a world point in metres, <paramref name="y"/> unchanged.</summary>
     public Vector3 Drawn(float xMetres, float y, float zMetres) => new(xMetres - DrawShift, y, zMetres - DrawShift);

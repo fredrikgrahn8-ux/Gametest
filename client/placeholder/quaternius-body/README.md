@@ -47,3 +47,5 @@ godot --headless --path client --script "$PWD/tools/quaternius/extract.gd" -- \
 
 The tool also prints the four movements' natural speeds, measured from `UAL1_Standard_RM.glb`. See
 `tools/quaternius/README.md`.
+The game does not use these root-motion speeds: it uses the speeds measured from the planted foot, in
+`src/Gametest.Rules/Bodies/Gait.cs`.

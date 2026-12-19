@@ -44,10 +44,6 @@ public partial class Match : Node3D
     private const ulong SmokeWelcomeLimitMs = 15_000;
     private const ulong HitShownMs = 1_000;
 
-    // An other's shown position that moved less than this, squared in square metres, did not move: states are in whole
-    // centimetres, so a step is at least 1e-4.
-    private const float MovedSquaredMetres = 1e-6f;
-
     private readonly Dictionary<int, (Player Node, Interpolator Interpolator, GaitTracker Gait)> others = [];
 
     private PackedScene playerScene = null!;
@@ -129,7 +125,7 @@ public partial class Match : Node3D
     private Welcome? welcome;
     private Player? own;
 
-    /// <summary>The own body's shown speed in metres per second, smoothed (<see cref="Gait.ShownSpeed"/>).</summary>
+    /// <summary>The own body's shown speed in metres per second, not smoothed (<see cref="Gait.OwnShownSpeed"/>).</summary>
     private double ownShownSpeed;
 
     private float x;
@@ -467,7 +463,7 @@ public partial class Match : Node3D
         }
 
         own.Place(OwnFeet(), headingDegrees);
-        ownShownSpeed = Gait.ShownSpeed(ownShownSpeed, OwnSpeed(), delta);
+        ownShownSpeed = Gait.OwnShownSpeed(ownShownSpeed, OwnSpeed(), glide.Target is not null);
         own.ShownSpeed = ownShownSpeed;
         if (!Input.IsActionPressed("free_look"))
         {
@@ -482,13 +478,9 @@ public partial class Match : Node3D
         {
             if (interpolator.Sample((long)now) is { } state)
             {
-                var before = node.Position;
                 node.Place(OnGround(state.XCm, state.ZCm), state.HeadingCentiDegrees / 100.0);
-                // Only a shown position that moved is a sample of the speed; one held still lets the tracker stall.
-                if (new Vector2(node.Position.X - before.X, node.Position.Z - before.Z).LengthSquared() > MovedSquaredMetres)
-                {
-                    gait.Observe((long)now, node.Position.X, node.Position.Z);
-                }
+                // Every frame: a position held still is how the tracker sees a stop (GaitTracker.StallMs).
+                gait.Observe((long)now, node.Position.X, node.Position.Z);
             }
 
             node.ShownSpeed = gait.Shown((long)now);
@@ -787,12 +779,12 @@ public partial class Match : Node3D
         ground.Drawn(xCm / 100f, groundReady ? ground.DrawnHeight(xCm, zCm) : Ground.SmallWorld.HeightCm(xCm, zCm) / 100f, zCm / 100f);
 
     /// <summary>
-    /// The own body's horizontal speed in metres per second, for its movement: 0 before it is in play and while it
-    /// glides back, so a put-back is not shown as a walk or a sprint.
+    /// The own body's horizontal speed in metres per second, for its movement: 0 before it is in play. During a glide
+    /// back <see cref="Gait.OwnShownSpeed"/> keeps the speed shown before it.
     /// </summary>
     private double OwnSpeed()
     {
-        if (!BodyInPlay || glide.Target is not null)
+        if (!BodyInPlay)
         {
             return 0;
         }
@@ -1169,6 +1161,7 @@ public partial class Match : Node3D
                 var node = playerScene.Instantiate<Player>();
                 AddChild(node);
                 node.ShowId(other.PlayerId);
+                node.Ground = ground;
                 entry = (node, new Interpolator(), new GaitTracker());
                 others[other.PlayerId] = entry;
                 shownNow = true;
@@ -1315,6 +1308,7 @@ public partial class Match : Node3D
         own = playerScene.Instantiate<Player>();
         AddChild(own);
         own.ShowId(w.PlayerId);
+        own.Ground = ground;
         if (groundReady)
         {
             PlaceBody();
