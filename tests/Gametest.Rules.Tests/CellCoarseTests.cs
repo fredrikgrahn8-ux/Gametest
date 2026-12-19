@@ -59,7 +59,8 @@ public class CellCoarseTests
     [InlineData(100_001, 1)]
     public void ASiteAtExactlyAKilometreGivesNoMarkAndJustBeyondItGivesOne(int distanceCm, int expected)
     {
-        // The player stands west of the site on the clear plain, so only the range edge decides.
+        // The player stands west of the site at x = 45 000, where the line to the site is blocked by the ridge;
+        // blocked sound still carries 1500 m, so only the range edge decides.
         var cell = Cell(SiteX - distanceCm);
 
         Assert.Equal(expected, Marks(cell).Length);
