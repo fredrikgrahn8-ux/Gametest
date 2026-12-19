@@ -738,24 +738,20 @@ public sealed class Cell
     }
 
     /// <summary>The distance on the ground plane in centimetres, rounded; past <see cref="int.MaxValue"/> it is <see cref="int.MaxValue"/>.</summary>
-    public static int DistanceCm(State a, State b)
-    {
-        var distance = Math.Round(Distance(a, b));
-        return distance >= int.MaxValue ? int.MaxValue : (int)distance;
-    }
+    public static int DistanceCm(State a, State b) => DistanceCm(a, b.XCm, b.ZCm);
 
     private static int DistanceCm(State a, int xCm, int zCm)
     {
-        double dx = (long)a.XCm - xCm;
-        double dz = (long)a.ZCm - zCm;
-        var distance = Math.Round(Math.Sqrt((dx * dx) + (dz * dz)));
+        var distance = Math.Round(Distance(a, xCm, zCm));
         return distance >= int.MaxValue ? int.MaxValue : (int)distance;
     }
 
-    private static double Distance(State a, State b)
+    private static double Distance(State a, State b) => Distance(a, b.XCm, b.ZCm);
+
+    private static double Distance(State a, int xCm, int zCm)
     {
-        double dx = (long)a.XCm - b.XCm;
-        double dz = (long)a.ZCm - b.ZCm;
+        double dx = (long)a.XCm - xCm;
+        double dz = (long)a.ZCm - zCm;
         return Math.Sqrt((dx * dx) + (dz * dz));
     }
 

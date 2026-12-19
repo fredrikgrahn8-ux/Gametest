@@ -22,6 +22,14 @@ public partial class BuoyView : Node3D
     private static readonly Color DarkColour = new(0.2f, 0.2f, 0.2f);
     private static readonly Color LitColour = Color.FromHtml("#ff8a00");
 
+    private static readonly StandardMaterial3D LitMaterial = new()
+    {
+        AlbedoColor = LitColour,
+        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+    };
+
+    private static readonly StandardMaterial3D DarkMaterial = new() { AlbedoColor = DarkColour };
+
     private readonly Dictionary<byte, Post> posts = [];
     private Dictionary<byte, byte> channels = [];
 
@@ -51,8 +59,16 @@ public partial class BuoyView : Node3D
     }
 
     /// <summary>Takes the newest own notices; a buoy missing from them does not notice.</summary>
-    public void Show(You you) =>
-        channels = (you.Sensors ?? []).ToDictionary(n => n.SensorId, n => n.Channels);
+    public void Show(You you)
+    {
+        var next = new Dictionary<byte, byte>();
+        foreach (var notice in you.Sensors ?? [])
+        {
+            next[notice.SensorId] = notice.Channels;
+        }
+
+        channels = next;
+    }
 
     /// <summary>
     /// Places each post on the ground at its sensor (<paramref name="onGround"/> gives the drawn point from
@@ -72,9 +88,11 @@ public partial class BuoyView : Node3D
 
             post.Root.Position = at;
             var lit = channels.TryGetValue(id, out var c) && c != 0;
-            post.Top.MaterialOverride = lit
-                ? new StandardMaterial3D { AlbedoColor = LitColour, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded }
-                : new StandardMaterial3D { AlbedoColor = DarkColour };
+            var wanted = lit ? LitMaterial : DarkMaterial;
+            if (!ReferenceEquals(post.Top.MaterialOverride, wanted))
+            {
+                post.Top.MaterialOverride = wanted;
+            }
         }
     }
 

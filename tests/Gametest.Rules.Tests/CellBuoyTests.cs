@@ -105,6 +105,17 @@ public class CellBuoyTests
         Assert.Equal(0, NoticedOf(TickTo(cell, 5), 1));
     }
 
+    [Fact]
+    public void AMemberHandedInIsNotHeardAsARunner()
+    {
+        // 30 m from the buoy a runner is heard and felt; a member adopted in the same tick as the verdict has no
+        // earlier state in this cell to measure a speed from, so its first verdict is still.
+        var cell = new Cell(Ground.SmallWorld);
+        cell.Adopt(new HandOver(1, new State(BuoyX + 3000, 0, 0), 3));
+
+        Assert.Equal(0, NoticedOf(TickTo(cell, 5), 1));
+    }
+
     private static IReadOnlyList<(int PlayerId, WorldState Message)> TickTo(Cell cell, uint last)
     {
         IReadOnlyList<(int PlayerId, WorldState Message)> tick = [];
