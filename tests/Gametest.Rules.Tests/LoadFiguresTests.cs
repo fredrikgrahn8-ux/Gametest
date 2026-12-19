@@ -115,12 +115,6 @@ public class LoadFiguresTests
     }
 
     [Fact]
-    public void ProtocolVersionIsEight()
-    {
-        Assert.Equal(8, Gametest.Rules.Protocol.Protocol.Version);
-    }
-
-    [Fact]
     public void RunFiguresSpanTheWholeRunAndCountOnlyTurnsWithPlayers()
     {
         var figures = new LoadFigures(1);

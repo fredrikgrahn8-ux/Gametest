@@ -57,6 +57,9 @@ public sealed class Cell
     /// </summary>
     public const uint ClockSlackClientTurns = 15;
 
+    /// <summary>Each member is sent the traces near it every this many turns (once a second).</summary>
+    public const uint TracesEveryTurns = 10;
+
     private const int ServerTurnsPerSecond = 1000 / TurnClock.TurnMilliseconds;
 
     private readonly Ground? ground;
@@ -121,6 +124,31 @@ public sealed class Cell
     public Weather Weather { get; private set; }
 
     private bool dayIsSet;
+
+    /// <summary>Gets the footsteps this cell's members have laid; they live in this server's memory only.</summary>
+    public TraceField Traces { get; } = new();
+
+    /// <summary>Whether a member at a pace on a ground lays a trace: a runner does, on any ground but water.</summary>
+    /// <param name="pace">The member's pace.</param>
+    /// <param name="kind">The ground under it.</param>
+    /// <returns>True when it lays one.</returns>
+    public static bool LaysATrace(Pace pace, GroundKind kind) => pace == Pace.Run && kind != GroundKind.Water;
+
+    /// <summary>
+    /// The traces to send after <see cref="Tick"/> of <paramref name="turn"/>: on every <see cref="TracesEveryTurns"/>th
+    /// turn each member is sent the traces within <see cref="TraceField.ReadRangeCm"/> of it, at most
+    /// <see cref="TraceField.MaxSent"/>, also when there are none, so the client clears marks that faded. Other turns
+    /// send nothing.
+    /// </summary>
+    /// <param name="turn">The turn just ticked.</param>
+    /// <returns>Each member's message.</returns>
+    public IReadOnlyList<(int PlayerId, TracesNear Message)> TracesToSend(uint turn) =>
+        turn % TracesEveryTurns != 0
+            ? []
+            : [.. members.Select(m => (m.Key, new TracesNear(
+                turn,
+                [.. Traces.Near(m.Value.State.XCm, m.Value.State.ZCm, TraceField.ReadRangeCm, TraceField.MaxSent)
+                    .Select(t => new TraceMark(t.Trace.XCm, t.Trace.ZCm, t.Trace.HeadingCentiDegrees, (byte)t.FreshPercent))])))];
 
     /// <summary>
     /// Sets the time of day by the world's <paramref name="clock"/> at <paramref name="nowUnixMs"/>. The cell server
@@ -600,6 +628,12 @@ public sealed class Cell
             DecidePerceiving();
         }
 
+        Traces.Advance(Weather);
+        if (turn % TraceField.LayEveryTurns == 0)
+        {
+            LayTraces();
+        }
+
         StepLocks(Seen());
 
         // Seen again after the step, so an own locker's lock on a receiver is the one just stepped.
@@ -698,6 +732,24 @@ public sealed class Cell
 
     private static You YouOf(Member member) =>
         new((byte)member.Condition.Suit, (byte)member.Condition.Body, (byte)Math.Min(member.HitDamage, byte.MaxValue), member.Sensors, member.Signature);
+
+    // A runner's footstep: at its place and heading, with the heat and vibration of its signature as of this turn's
+    // decision (a downed member is still, so it lays none).
+    private void LayTraces()
+    {
+        foreach (var member in members.Values)
+        {
+            if (member.Signature is { } own && LaysATrace((Pace)own.Pace, (GroundKind)own.Ground))
+            {
+                Traces.Lay(
+                    member.State.XCm,
+                    member.State.ZCm,
+                    member.State.HeadingCentiDegrees,
+                    (byte)Math.Clamp(own.Heat, 0, byte.MaxValue),
+                    (byte)Math.Clamp(own.Vibration, 0, byte.MaxValue));
+            }
+        }
+    }
 
     // What each sensor of the world notices of a member, as it stands now: the pace from the measured speed, the ground
     // under the member (firm when the cell has no ground), no load until batch 20, and the distance on the ground

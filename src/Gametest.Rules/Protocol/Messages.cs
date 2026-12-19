@@ -5,7 +5,7 @@ namespace Gametest.Rules.Protocol;
 /// <summary>Constants both sides of the wire agree on.</summary>
 public static class Protocol
 {
-    public const int Version = 8;
+    public const int Version = 9;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
 
@@ -39,6 +39,7 @@ public readonly record struct State(
 [UnionTag(typeof(Effect), 11)]
 [UnionTag(typeof(OutOfRange), 12)]
 [UnionTag(typeof(PutBack), 13)]
+[UnionTag(typeof(TracesNear), 14)]
 public interface IMessage
 {
 }
@@ -294,3 +295,21 @@ public sealed record DiscoveryReply(
     [property: Key(0)] int ProtocolVersion,
     [property: Key(1)] string Commit,
     [property: Key(2)] int? PullRequest);
+
+/// <summary>One footstep in a <see cref="TracesNear"/>: its place, its heading and how fresh it still is.</summary>
+[MessagePackObject]
+public readonly record struct TraceMark(
+    [property: Key(0)] int XCm,
+    [property: Key(1)] int ZCm,
+    [property: Key(2)] short HeadingCentiDegrees,
+    [property: Key(3)] byte FreshPercent);
+
+/// <summary>
+/// Server to client, unreliable: the traces near the receiver in <paramref name="Turn"/>, at most
+/// <c>Gametest.Logic.TraceField.MaxSent</c>, freshest first. Each one replaces the last, and an empty one clears what
+/// the client shows. Its encoded size stays within <c>Gametest.Rules.Sending.Outbox.MaxPacketBytes</c>.
+/// </summary>
+[MessagePackObject]
+public sealed record TracesNear(
+    [property: Key(0)] uint Turn,
+    [property: Key(1)] TraceMark[] Marks) : IMessage;

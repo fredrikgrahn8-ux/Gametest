@@ -21,6 +21,8 @@ public class CodecTests
         new WorldState(9, [new Other(1, new State(1, 2, 3), Suit: 60, Body: 1)], new You(60, 1, 40)),
         new Welcome(3, 42, new State(350, 0, -250), "0123456789abcdef", 1, 14_399_999, true),
         new WorldState(9, [new Other(1, new State(1, 2, 3))], new You(60, 1, 40), 10_800_000),
+        new TracesNear(30, [new TraceMark(-1200, 3400, -9000, 100), new TraceMark(5, 6, 18000, 1)]),
+        new TracesNear(40, []),
     ];
 
     public static TheoryData<int> Messages => [.. Enumerable.Range(0, AllMessages.Length)];
@@ -40,6 +42,12 @@ public class CodecTests
             Assert.Equal(expected.Others, actual.Others);
             Assert.Equal(expected.You, actual.You);
             Assert.Equal(expected.DayMs, actual.DayMs);
+        }
+        else if (message is TracesNear marks)
+        {
+            var actual = Assert.IsType<TracesNear>(decoded);
+            Assert.Equal(marks.Turn, actual.Turn);
+            Assert.Equal(marks.Marks, actual.Marks);
         }
         else
         {
@@ -647,5 +655,21 @@ public class CodecTests
         var old = MessagePackSerializer.Serialize(new object?[] { 3, new State(1, 2, 3), null, 0, 0, 0 });
         var decoded = MessagePackSerializer.Deserialize<HandOver>(old);
         Assert.Equal((100, 0, 0u), (decoded.Suit, decoded.Body, decoded.ShotTurn));
+    }
+
+    [Fact]
+    public void ProtocolVersionIsNine() => Assert.Equal(9, Gametest.Rules.Protocol.Protocol.Version);
+
+    [Fact]
+    public void AFullTracesNearWithTheWidestValuesFitsAPacket()
+    {
+        var half = Gametest.Logic.CoarseMap.HalfSizeCm;
+        var marks = Enumerable.Range(0, 48)
+            .Select(i => new TraceMark(i % 2 == 0 ? half : -half, i % 2 == 0 ? -half : half, -18000, 100))
+            .ToArray();
+
+        var bytes = Codec.Encode(new TracesNear(uint.MaxValue, marks));
+
+        Assert.True(bytes.Length <= Gametest.Rules.Sending.Outbox.MaxPacketBytes, $"{bytes.Length} bytes");
     }
 }
