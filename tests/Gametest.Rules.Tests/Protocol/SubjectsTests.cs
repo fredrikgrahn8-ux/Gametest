@@ -14,6 +14,29 @@ public class SubjectsTests
         Assert.Equal(expected, Subjects.Cell(server, kind));
 
     [Fact]
+    public void TheThingsAnswersListenOutsideTheInboxPrefix()
+    {
+        var wildcard = Subjects.ThingsAnswers("abc123");
+
+        Assert.False(wildcard.StartsWith("_INBOX", StringComparison.Ordinal));
+        Assert.EndsWith(".>", wildcard);
+        Assert.Contains("abc123", wildcard);
+        Assert.NotEqual(wildcard, Subjects.ThingsAnswers("def456"));
+    }
+
+    [Fact]
+    public void ATurnAfterTheThingsPrefixParsesBackToTheTurn()
+    {
+        var wildcard = Subjects.ThingsAnswers("abc123");
+        var prefix = wildcard[..^1];
+
+        var ok = uint.TryParse((prefix + "17").AsSpan(prefix.Length), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var turn);
+
+        Assert.True(ok);
+        Assert.Equal(17u, turn);
+    }
+
+    [Fact]
     public void AnUnknownKindIsRefused() =>
         Assert.Throws<ArgumentException>(() => Subjects.Cell(1, "welcome"));
 

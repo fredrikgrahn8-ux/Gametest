@@ -1174,6 +1174,7 @@ public sealed class CellInbox : IAsyncDisposable
     // The economy service's answers to the things requests, each with the turn its subject names.
     private readonly Channel<(uint Asked, byte[] Data)> thingsReplies = Channel.CreateUnbounded<(uint Asked, byte[] Data)>(new UnboundedChannelOptions { SingleReader = true });
     private readonly INatsSub<byte[]> thingsSub;
+    // Outside the inbox prefix: the library takes subjects under it for exact names only (see Subjects.ThingsAnswersRoot).
     private readonly string thingsPrefix;
     private readonly CancellationTokenSource stop = new();
     private readonly Task pumps;
@@ -1228,7 +1229,7 @@ public sealed class CellInbox : IAsyncDisposable
         var partitionSub = await nats.Connection.SubscribeCoreAsync<byte[]>(Subjects.PartitionChanged, cancellationToken: cancellation).ConfigureAwait(false);
         var verdictSub = await nats.Connection.SubscribeCoreAsync<byte[]>(nats.Connection.NewInbox(), cancellationToken: cancellation).ConfigureAwait(false);
         var bookedSub = await nats.Connection.SubscribeCoreAsync<byte[]>(nats.Connection.NewInbox(), cancellationToken: cancellation).ConfigureAwait(false);
-        var thingsSub = await nats.Connection.SubscribeCoreAsync<byte[]>(nats.Connection.NewInbox() + ".>", cancellationToken: cancellation).ConfigureAwait(false);
+        var thingsSub = await nats.Connection.SubscribeCoreAsync<byte[]>(Subjects.ThingsAnswers(Guid.NewGuid().ToString("N")), cancellationToken: cancellation).ConfigureAwait(false);
         var inbox = new CellInbox(server, cellSub, partitionSub, verdictSub, bookedSub, thingsSub);
         try
         {
