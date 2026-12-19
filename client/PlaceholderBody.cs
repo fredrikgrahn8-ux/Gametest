@@ -1,0 +1,228 @@
+using Gametest.Rules.Bodies;
+using Godot;
+
+namespace Gametest.Client;
+
+/// <summary>
+/// The Quaternius placeholder body with its four movements, played from the speed shown (<see cref="Gait.Pick"/>,
+/// held near its switch points by <see cref="GaitClipHold"/>).
+/// <para>
+/// One clip plays at a time. An <see cref="AnimationTree"/> has one input per clip, each clip through its own
+/// <c>TimeScale</c>, into an <see cref="AnimationNodeTransition"/>. Each frame the picked clip's time scale is the pick's
+/// play rate; when the pick changes clip, the transition cross-fades to it over <see cref="FadeSeconds"/>, the old
+/// clip keeping its last rate while it fades out. Outside a fade no two loops play together, so a planted foot does not
+/// slide: two loops of different lengths plant their feet at different moments.
+/// </para>
+/// <para>
+/// The feet stand on the drawn ground (<see cref="FeetOnGround"/>): Godot's <see cref="TwoBoneIK3D"/> bends each leg,
+/// upper leg to foot, so the foot reaches its IK target, the knee turned toward a pole in front of it. Beyond
+/// <see cref="IkMetres"/> from the camera the IK is off and the movement plays as authored.
+/// </para>
+/// </summary>
+public partial class PlaceholderBody : Node3D
+{
+    internal const string BodyPath = "res://placeholder/quaternius-body/body.gltf";
+    internal const string LibraryPath = "res://placeholder/quaternius-body/locomotion.tres";
+    private const string Transition = "Transition";
+
+    /// <summary>How long a change of clip cross-fades, in seconds.</summary>
+    public const double FadeSeconds = 0.2;
+
+    // One flat colour on every surface: today's capsule colour.
+    private static readonly Color Flat = new(0.85f, 0.55f, 0.25f);
+
+    // Made once: a string passed where a StringName is asked is converted, and allocated, on every call.
+    private static readonly StringName TransitionRequest = $"parameters/{Transition}/transition_request";
+    private static readonly string[] Clips = [Gait.Idle, Gait.Walk, Gait.Jog, Gait.Sprint];
+    private static readonly Dictionary<string, StringName> Rates =
+        Clips.ToDictionary(c => c, c => new StringName($"parameters/{c}Rate/scale"));
+
+    /// <summary>Beyond this distance from the camera, in metres, the feet are not put on the ground.</summary>
+    public const float IkMetres = 100;
+
+    private static readonly string[] Sides = ["Left", "Right"];
+
+    private static StandardMaterial3D? flatMaterial;
+
+    // The modifiers that put the feet on the ground, on or off together.
+    private readonly List<SkeletonModifier3D> feetModifiers = [];
+    private FeetOnGround? feetOnGround;
+    private GroundView? ground;
+    private bool feetOn;
+
+    // The clip, held near its switch points so a hovering speed does not cross-fade back and forth.
+    private readonly GaitClipHold hold = new();
+    private AnimationTree? tree;
+    private Skeleton3D? skeleton;
+    private double speed;
+
+    /// <summary>The speed shown, in metres per second; the movement and its pace follow it from the next frame.</summary>
+    public double ShownSpeed
+    {
+        get => speed;
+        set => speed = Math.Clamp(value, 0, Gait.MaxShownSpeed);
+    }
+
+    /// <summary>The ground the feet stand on; without it they are left as the movement puts them.</summary>
+    public GroundView? Ground
+    {
+        get => ground;
+        set
+        {
+            ground = value;
+            if (feetOnGround is not null)
+            {
+                feetOnGround.Ground = value;
+            }
+        }
+    }
+
+    /// <summary>Whether the feet are put on the ground now: a ground, and the camera within <see cref="IkMetres"/>.</summary>
+    public bool FeetOnGroundNow => feetOn;
+
+    /// <summary>How much longer this body's legs are than the placeholder's; the clips' natural speeds scale with it.</summary>
+    public double LegLengthRatio { get; set; } = 1.0;
+
+    /// <summary>The pick the body plays now.</summary>
+    public GaitPick Playing { get; private set; } = Gait.Pick(0);
+
+    /// <summary>The body's skeleton, once the body is ready.</summary>
+    internal Skeleton3D? Skeleton => skeleton;
+
+    public override void _Ready()
+    {
+        var body = GD.Load<PackedScene>(BodyPath).Instantiate<Node3D>();
+        // The model faces +z; the player's forward (and its nose) is -z.
+        body.Rotation = new Vector3(0, Mathf.Pi, 0);
+        AddChild(body);
+
+        flatMaterial ??= new StandardMaterial3D { AlbedoColor = Flat };
+        foreach (var mesh in body.FindChildren("*", nameof(MeshInstance3D), true, false).OfType<MeshInstance3D>())
+        {
+            mesh.MaterialOverride = flatMaterial;
+        }
+
+        // Each clip through its own time scale into one input of the transition.
+        var transition = new AnimationNodeTransition { XfadeTime = FadeSeconds };
+        var blend = new AnimationNodeBlendTree();
+        blend.AddNode(Transition, transition, new Vector2(400, 0));
+        for (var i = 0; i < Clips.Length; i++)
+        {
+            var clip = Clips[i];
+            transition.AddInput(clip);
+            blend.AddNode(clip, new AnimationNodeAnimation { Animation = clip }, new Vector2(0, i * 150));
+            blend.AddNode($"{clip}Rate", new AnimationNodeTimeScale(), new Vector2(200, i * 150));
+            blend.ConnectNode($"{clip}Rate", 0, clip);
+            blend.ConnectNode(Transition, i, $"{clip}Rate");
+        }
+
+        blend.ConnectNode("output", 0, Transition);
+
+        // The tree is a child of the body's root, its root node (".."), so its tracks (%GeneralSkeleton:<bone>) resolve.
+        tree = new AnimationTree { TreeRoot = blend };
+        tree.AddAnimationLibrary("", GD.Load<AnimationLibrary>(LibraryPath));
+        body.AddChild(tree);
+        // A transition has no input until one is asked for: without this the body stands in its rest pose.
+        tree.Set(TransitionRequest, Playing.Clip);
+        tree.Active = true;
+
+        skeleton = body.GetNode<Skeleton3D>("%GeneralSkeleton");
+        AddFeet(skeleton);
+    }
+
+    /// <summary>
+    /// Adds, under the skeleton and in this order: the pass that lowers the hips and puts the IK targets on the ground,
+    /// one <see cref="TwoBoneIK3D"/> with a setting per leg, and the pass that tilts the feet onto the slope.
+    /// </summary>
+    private void AddFeet(Skeleton3D skeleton)
+    {
+        feetOnGround = new FeetOnGround { Name = "FeetOnGround", Ground = ground, Standing = this, Active = false };
+        var legs = new TwoBoneIK3D { Name = "Legs", Active = false };
+        var tilt = new FeetOnGround { Name = "FeetTilt", Lead = feetOnGround, Active = false };
+        feetOnGround.Legs = legs;
+        skeleton.AddChild(feetOnGround);
+        skeleton.AddChild(legs);
+        skeleton.AddChild(tilt);
+        feetModifiers.AddRange([feetOnGround, legs, tilt]);
+
+        legs.SettingCount = Sides.Length;
+        for (var i = 0; i < Sides.Length; i++)
+        {
+            var side = Sides[i];
+            var target = new Node3D { Name = $"{side}FootTarget", TopLevel = true };
+            AddChild(target);
+            feetOnGround.Targets[i] = target;
+
+            // The pole: in front of the knee, on its side (the model faces +z in the skeleton's space).
+            var upperLeg = skeleton.FindBone($"{side}UpperLeg");
+            var pole = new Node3D { Name = $"{side}KneePole", Position = new Vector3(skeleton.GetBoneRest(upperLeg).Origin.X, 0.5f, 1f) };
+            skeleton.AddChild(pole);
+
+            legs.SetRootBoneName(i, $"{side}UpperLeg");
+            legs.SetMiddleBoneName(i, $"{side}LowerLeg");
+            legs.SetEndBoneName(i, $"{side}Foot");
+            legs.SetTargetNode(i, legs.GetPathTo(target));
+            legs.SetPoleNode(i, legs.GetPathTo(pole));
+            // The lower leg's -z axis is the front of the shin in this skeleton: the knee bends toward the pole.
+            legs.SetPoleDirection(i, SkeletonModifier3D.SecondaryDirection.MinusZ);
+        }
+    }
+
+    public override void _Process(double delta)
+    {
+        var camera = GetViewport().GetCamera3D();
+        var on = ground is not null
+            && (camera is null || GlobalPosition.DistanceSquaredTo(camera.GlobalPosition) <= IkMetres * IkMetres);
+        if (on != feetOn)
+        {
+            foreach (var modifier in feetModifiers)
+            {
+                modifier.Active = on;
+            }
+
+            feetOn = on;
+        }
+
+        Choose();
+    }
+
+    /// <summary>
+    /// For a check that needs no frames: stops the body's own frame updates, then picks the clip and moves the movement
+    /// on by <paramref name="delta"/> seconds, now.
+    /// </summary>
+    internal void AdvanceByHand(double delta)
+    {
+        if (tree is null)
+        {
+            return;
+        }
+
+        SetProcess(false);
+        tree.CallbackModeProcess = AnimationMixer.AnimationCallbackModeProcess.Manual;
+        Choose();
+        tree.Advance(delta);
+    }
+
+    /// <summary>Picks the clip and its rate from the shown speed; a new clip is cross-faded to.</summary>
+    private void Choose()
+    {
+        if (tree is null)
+        {
+            return;
+        }
+
+        var pick = hold.Pick(speed, LegLengthRatio);
+        if (pick == Playing)
+        {
+            return;
+        }
+
+        tree.Set(Rates[pick.Clip], pick.PlayRate);
+        if (pick.Clip != Playing.Clip)
+        {
+            tree.Set(TransitionRequest, pick.Clip);
+        }
+
+        Playing = pick;
+    }
+}

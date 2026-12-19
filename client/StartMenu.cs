@@ -98,6 +98,12 @@ public partial class StartMenu : Control
             return;
         }
 
+        if (BodyCheck.Asked(OS.GetCmdlineUserArgs()))
+        {
+            Swap(this, new BodyCheck());
+            return;
+        }
+
         if (Bench.Asked(OS.GetCmdlineUserArgs()) && refusal is null && !backFromBench)
         {
             Swap(this, new Bench());

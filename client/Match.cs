@@ -5,6 +5,7 @@ using System.Net.Sockets;
 using Gametest.Client.Net;
 using Gametest.Logic;
 using Gametest.Rules;
+using Gametest.Rules.Bodies;
 using Gametest.Rules.Camera;
 using Gametest.Rules.Protocol;
 using Gametest.Rules.Sending;
@@ -14,7 +15,7 @@ namespace Gametest.Client;
 
 /// <summary>
 /// The test match on the small world's ground, drawn by Terrain3D at 2.3 m (<see cref="GroundView"/>, baked off the
-/// main thread). The own player is a capsule that stands on the drawn ground with Godot's physics, moved by the keys
+/// main thread). The own player is a person that stands on the drawn ground with Godot's physics, moved by the keys
 /// and the mouse; it is held until the ground's collision is under it, and no state is sent before it first stands.
 /// The others are drawn behind through the interpolator, by as much as their states arrive apart (at least 150 ms),
 /// at the ground's own height at the server's x and z. A <see cref="PutBack"/> glides the own body back to the
@@ -43,7 +44,7 @@ public partial class Match : Node3D
     private const ulong SmokeWelcomeLimitMs = 15_000;
     private const ulong HitShownMs = 1_000;
 
-    private readonly Dictionary<int, (Player Node, Interpolator Interpolator)> others = [];
+    private readonly Dictionary<int, (Player Node, Interpolator Interpolator, GaitTracker Gait)> others = [];
 
     private PackedScene playerScene = null!;
     private Camera3D camera = null!;
@@ -123,6 +124,10 @@ public partial class Match : Node3D
 
     private Welcome? welcome;
     private Player? own;
+
+    /// <summary>The own body's shown speed in metres per second, not smoothed (<see cref="Gait.OwnShownSpeed"/>).</summary>
+    private double ownShownSpeed;
+
     private float x;
     private float z;
     private double headingDegrees;
@@ -458,6 +463,8 @@ public partial class Match : Node3D
         }
 
         own.Place(OwnFeet(), headingDegrees);
+        ownShownSpeed = Gait.OwnShownSpeed(ownShownSpeed, OwnSpeed(), glide.Target is not null);
+        own.ShownSpeed = ownShownSpeed;
         if (!Input.IsActionPressed("free_look"))
         {
             cameraYawOffset = CameraRig.ReturnTowardZero(cameraYawOffset, CameraSettings.FreeLookReturnDegreesPerSecond, delta);
@@ -467,12 +474,16 @@ public partial class Match : Node3D
 
         Hitch(delta);
 
-        foreach (var (node, interpolator) in others.Values)
+        foreach (var (node, interpolator, gait) in others.Values)
         {
             if (interpolator.Sample((long)now) is { } state)
             {
                 node.Place(OnGround(state.XCm, state.ZCm), state.HeadingCentiDegrees / 100.0);
+                // Every frame: a position held still is how the tracker sees a stop (GaitTracker.StallMs).
+                gait.Observe((long)now, node.Position.X, node.Position.Z);
             }
+
+            node.ShownSpeed = gait.Shown((long)now);
         }
     }
 
@@ -766,6 +777,21 @@ public partial class Match : Node3D
     /// </summary>
     private Vector3 OnGround(int xCm, int zCm) =>
         ground.Drawn(xCm / 100f, groundReady ? ground.DrawnHeight(xCm, zCm) : Ground.SmallWorld.HeightCm(xCm, zCm) / 100f, zCm / 100f);
+
+    /// <summary>
+    /// The own body's horizontal speed in metres per second, for its movement: 0 before it is in play. During a glide
+    /// back <see cref="Gait.OwnShownSpeed"/> keeps the speed shown before it.
+    /// </summary>
+    private double OwnSpeed()
+    {
+        if (!BodyInPlay)
+        {
+            return 0;
+        }
+
+        var velocity = body.GetRealVelocity();
+        return new Vector2(velocity.X, velocity.Z).Length();
+    }
 
     /// <summary>Where the own player's feet are drawn: on the body once it is placed, else on the ground's own height.</summary>
     private Vector3 OwnFeet() =>
@@ -1135,7 +1161,8 @@ public partial class Match : Node3D
                 var node = playerScene.Instantiate<Player>();
                 AddChild(node);
                 node.ShowId(other.PlayerId);
-                entry = (node, new Interpolator());
+                node.Ground = ground;
+                entry = (node, new Interpolator(), new GaitTracker());
                 others[other.PlayerId] = entry;
                 shownNow = true;
             }
@@ -1281,6 +1308,7 @@ public partial class Match : Node3D
         own = playerScene.Instantiate<Player>();
         AddChild(own);
         own.ShowId(w.PlayerId);
+        own.Ground = ground;
         if (groundReady)
         {
             PlaceBody();
