@@ -56,6 +56,15 @@ public static class PhoneLayout
         return pages;
     }
 
+    /// <summary>The page letters of <paramref name="count"/> trial pages, continuing after the sheet's own <paramref name="sheetPages"/>.</summary>
+    public static IReadOnlyList<char> TrialLetters(int sheetPages, int count)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(sheetPages);
+        ArgumentOutOfRangeException.ThrowIfNegative(count);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(sheetPages + count, 26);
+        return Enumerable.Range(sheetPages, count).Select(i => (char)('A' + i)).ToList();
+    }
+
     private static void Add(List<PhonePlacement> list, int carbine, PhoneSource source, int sx, int sy, int px, int py)
     {
         list.Add(new PhonePlacement(carbine, source, false, sx, sy, px, py));

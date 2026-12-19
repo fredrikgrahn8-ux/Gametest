@@ -8,6 +8,13 @@
 # Writes <out-dir>/<kind>-silhouette.png, <out-dir>/<kind>-lit.png and <out-dir>/<kind>.tsv (the frozen measures),
 # and the telephone pages <out-dir>/phone/A.png ... and <out-dir>/phone/pages.tsv. APPROVED names a directory with the
 # approved sheets (default: <repo>/baselines/sheets/<kind> when it exists); with them the pages show new beside approved.
+#
+# The trial of the candidate shapes: when <repo>/trial/<kind>/candidates.tsv exists it is given to the drawer, which then
+# appends each listed candidate's page to phone/. STYLE=<c1..c6> draws the sheets in that candidate's shape; with
+# PAGE_ONLY=1 the drawer writes only <out-dir>/candidate-<STYLE>.png (one 800 x 1200 page of four carbines).
+# DRAWER_DISPLAY=wayland draws on the real GPU: the script starts its own headless Weston (stopped on exit, by its pid),
+# runs Godot on Wayland without xvfb, and prints the line of Godot's log that names the Vulkan device. It fails when
+# that device does not name DRAWER_GPU_MATCH (a fixed string; default "Intel(R) UHD Graphics 630"). Without it the drawer runs under xvfb-run when there is no DISPLAY (llvmpipe).
 set -euo pipefail
 
 if [[ $# -lt 1 ]] || [[ $# -gt 2 ]]; then
@@ -22,6 +29,12 @@ kind="${2:-carbine}"
 godot="${GODOT:-godot}"
 recipes="${RECIPES:-$root/recipes/$kind.tsv}"
 draw_timeout=300  # seconds the drawer may take
+style="${STYLE:-}"
+page_only="${PAGE_ONLY:-}"
+display_mode="${DRAWER_DISPLAY:-}"
+weston_pid=""
+draw_pid=""
+gpu_match="${DRAWER_GPU_MATCH:-Intel(R) UHD Graphics 630}"
 
 if [[ "$kind" != "carbine" ]]; then
     echo "there is no sheet of kind $kind; only carbine is drawn" >&2
@@ -30,7 +43,23 @@ fi
 for tool in timeout dotnet "$godot"; do
     command -v "$tool" >/dev/null 2>&1 || { echo "$tool is not installed (or not on the path)" >&2; exit 1; }
 done
-if [[ -z "${DISPLAY:-}" ]] && ! command -v xvfb-run >/dev/null 2>&1; then
+if [[ -n "$page_only" && -z "$style" ]]; then
+    echo "PAGE_ONLY needs STYLE=<c1..c6>" >&2
+    exit 1
+fi
+if [[ -n "$display_mode" && "$display_mode" != "wayland" ]]; then
+    echo "DRAWER_DISPLAY can only be wayland, not $display_mode" >&2
+    exit 1
+fi
+if [[ "$display_mode" == "wayland" ]]; then
+    for tool in weston; do
+        command -v "$tool" >/dev/null 2>&1 || { echo "$tool is not installed (or not on the path)" >&2; exit 1; }
+    done
+    if [[ -z "${XDG_RUNTIME_DIR:-}" || ! -d "$XDG_RUNTIME_DIR" ]]; then
+        echo "XDG_RUNTIME_DIR is not set to a directory, so Weston has nowhere to put its socket" >&2
+        exit 1
+    fi
+elif [[ -z "${DISPLAY:-}" ]] && ! command -v xvfb-run >/dev/null 2>&1; then
     echo "there is no DISPLAY and xvfb-run is not installed, so nothing can be drawn" >&2
     exit 1
 fi
@@ -44,6 +73,17 @@ work="$(mktemp -d)"
 cleanup() {
     local code=$?
     trap - EXIT INT TERM
+    if [[ -n "$draw_pid" ]] && kill -0 "$draw_pid" 2>/dev/null; then
+        # The drawer this script started: its timeout wrapper (or xvfb-run) and the Godot under it.
+        pkill -TERM -P "$draw_pid" 2>/dev/null || true
+        kill "$draw_pid" 2>/dev/null || true
+        wait "$draw_pid" 2>/dev/null || true
+    fi
+    if [[ -n "$weston_pid" ]]; then
+        # Only the compositor this script started; it takes its own helper processes with it.
+        kill "$weston_pid" 2>/dev/null || true
+        wait "$weston_pid" 2>/dev/null || true
+    fi
     rm -rf "$work"
     exit "$code"
 }
@@ -70,8 +110,12 @@ if [[ -n "$approved" && -d "$approved" ]]; then
     approved="$(cd "$approved" && pwd)"
 fi
 
-rm -rf "$out/phone"
-outputs=("$kind-silhouette.png" "$kind-lit.png" "$kind.tsv")
+if [[ -n "$page_only" ]]; then
+    outputs=("candidate-$style.png")
+else
+    rm -rf "$out/phone"
+    outputs=("$kind-silhouette.png" "$kind-lit.png" "$kind.tsv")
+fi
 for file in "${outputs[@]}"; do
     rm -f "$out/$file"
 done
@@ -86,12 +130,40 @@ draw=(timeout "$draw_timeout" "$godot" --path "$root/client" -- --sheet="$kind" 
 if [[ -n "$approved" ]]; then
     draw+=(--approved="$approved")
 fi
-if [[ -z "${DISPLAY:-}" ]]; then
+if [[ -n "$style" ]]; then
+    draw+=(--style="$style")
+fi
+if [[ -n "$page_only" ]]; then
+    draw+=(--page-only)
+elif [[ -f "$root/trial/$kind/candidates.tsv" ]]; then
+    draw+=(--trial="$root/trial/$kind/candidates.tsv")
+fi
+if [[ "$display_mode" == "wayland" ]]; then
+    socket="gametest-weston-$$-$RANDOM"
+    weston --backend=headless --renderer=gl --socket="$socket" --width=2000 --height=1200 >"$work/weston.log" 2>&1 &
+    weston_pid=$!
+    for _ in $(seq 1 100); do
+        [[ -S "$XDG_RUNTIME_DIR/$socket" ]] && break
+        kill -0 "$weston_pid" 2>/dev/null || break
+        sleep 0.2
+    done
+    if [[ ! -S "$XDG_RUNTIME_DIR/$socket" ]]; then
+        cat "$work/weston.log" >&2
+        echo "Weston did not open its socket $XDG_RUNTIME_DIR/$socket" >&2
+        exit 1
+    fi
+    # Godot starts at the end of the line, after --; the display driver is an engine argument and goes before it.
+    draw=("${draw[@]:0:5}" --display-driver wayland "${draw[@]:5}")
+    draw=(env WAYLAND_DISPLAY="$socket" "${draw[@]}")
+elif [[ -z "${DISPLAY:-}" ]]; then
     draw=(xvfb-run -a "${draw[@]}")
 fi
 echo "drawing the $kind sheet from $recipes"
 status=0
-"${draw[@]}" >"$work/draw.log" 2>&1 || status=$?
+# In the background and waited for, so a signal runs the trap at once; the trap stops the drawer as well.
+"${draw[@]}" >"$work/draw.log" 2>&1 &
+draw_pid=$!
+wait "$draw_pid" || status=$?
 if [[ $status -eq 124 ]]; then
     cat "$work/draw.log" >&2
     echo "the drawer did not finish within $draw_timeout seconds" >&2
@@ -100,6 +172,17 @@ elif [[ $status -ne 0 ]]; then
     cat "$work/draw.log" >&2
     echo "the drawer exited with $status" >&2
     exit 1
+fi
+
+if [[ "$display_mode" == "wayland" ]]; then
+    device="$(grep -m1 -E 'Vulkan .* - Using Device' "$work/draw.log" || true)"
+    if [[ -z "$device" ]] || ! grep -qF -- "$gpu_match" <<<"$device"; then
+        cat "$work/draw.log" >&2
+        [[ -n "$device" ]] || device="none (no Vulkan device line in Godot's log)"
+        echo "the drawer did not draw on $gpu_match; the device found was: $device" >&2
+        exit 1
+    fi
+    echo "device: $device"
 fi
 
 missing=0
@@ -117,12 +200,23 @@ for file in "${outputs[@]}"; do
     if [[ "$file" == *.png ]]; then
         # A PNG's header holds its width and height as two big-endian 32-bit numbers at bytes 16 to 23.
         size="$(od -An -tu1 -j16 -N8 "$out/$file" | awk '{ print $1 * 16777216 + $2 * 65536 + $3 * 256 + $4 "x" $5 * 16777216 + $6 * 65536 + $7 * 256 + $8 }')"
-        if [[ "$size" != "2000x1200" ]]; then
-            echo "$file: the image is $size, not 2000x1200" >&2
+        want="2000x1200"
+        [[ "$file" == candidate-* ]] && want="800x1200"
+        if [[ "$size" != "$want" ]]; then
+            echo "$file: the image is $size, not $want" >&2
             missing=1
         fi
     fi
 done
+
+if [[ -n "$page_only" ]]; then
+    if [[ $missing -ne 0 ]]; then
+        cat "$work/draw.log" >&2
+        exit 1
+    fi
+    echo "drew the candidate $style page into $out"
+    exit 0
+fi
 
 # The telephone pages: at least one PNG, each 800 x 1200, and a pages.tsv with something in it.
 shopt -s nullglob

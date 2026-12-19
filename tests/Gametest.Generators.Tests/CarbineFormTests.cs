@@ -5,7 +5,7 @@ namespace Gametest.Generators.Tests;
 public class CarbineFormTests
 {
     /// <summary>The 20 recipes of the roadmap's <c>recipes/carbine.tsv</c>, tab-separated, as the owner wrote them.</summary>
-    private static readonly string[] Roadmap =
+    internal static readonly string[] Roadmap =
     [
         "barrel-short\t28\t21\t26\t6.5\t24\t17.5\t18\t5\t1",
         "barrel-long\t44\t21\t26\t6.5\t24\t17.5\t18\t5\t2",
@@ -42,7 +42,7 @@ public class CarbineFormTests
         return data;
     }
 
-    private static CarbineRecipe Recipe(int i) => CarbineRecipeLine.Parse(Roadmap[i]).Recipe;
+    internal static CarbineRecipe Recipe(int i) => CarbineRecipeLine.Parse(Roadmap[i]).Recipe;
 
     private static CarbineRecipe With(CarbineRecipe r, int? barrel = null, int? diameter = null, int? grip = null, int? receiver = null, int? sight = null) =>
         new(barrel ?? r.BarrelMm, diameter ?? r.BarrelDiameterTenthMm, receiver ?? r.ReceiverMm, r.ReceiverHeightMm, r.StockMm,

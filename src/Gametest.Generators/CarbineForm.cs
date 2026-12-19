@@ -18,9 +18,13 @@ public static class CarbineForm
     private const float PostOverlapMm = 5f;
 
     /// <summary>Builds the parts: receiver, barrel, stock, grip, magazine, sight and sight post, in that order.</summary>
-    public static IReadOnlyList<Part> Build(CarbineRecipe r)
+    public static IReadOnlyList<Part> Build(CarbineRecipe r) => Build(r, CarbineStyle.Plain);
+
+    /// <summary>Builds the parts in a shape option; <see cref="CarbineStyle.Plain"/> is today's form.</summary>
+    public static IReadOnlyList<Part> Build(CarbineRecipe r, CarbineStyle style)
     {
         ArgumentNullException.ThrowIfNull(r);
+        ArgumentNullException.ThrowIfNull(style);
         float rec = r.ReceiverMm;
         float h = r.ReceiverHeightMm;
         float s = r.StockMm;
@@ -30,14 +34,14 @@ public static class CarbineForm
         var top = h / 2;
         var underside = top + sightHeight - 30;
 
-        var receiver = Prism([(0, -top), (rec, -top), (rec, top), (0, top)], 15);
+        var receiver = Prism(ReceiverOutline(style.Receiver, rec, top), 15);
 
         var barrel = Lathe.Turn(
             [(rec * MmToM, d / 2 * MmToM), ((rec + r.BarrelMm) * MmToM, d / 2 * MmToM)],
             BarrelSegments,
             0.4f * d / 2 * MmToM);
 
-        var stock = Prism([(-s, -top - 50), (-s, top), (0, top), (0, -top)], 20);
+        var stock = Prism(StockOutline(style.Stock, s, top), 20);
 
         // The grip hangs from y = -H/2, its top edge 30 mm wide centred on x = 0.25 R; it is 100 mm long, leaning back.
         var gripX = 0.25f * rec;
@@ -48,7 +52,10 @@ public static class CarbineForm
             14);
 
         var front = 0.85f * rec;
-        var magazine = Prism([(front - 70, -top), (front, -top), (front, -top - r.MagazineMm), (front - 70, -top - r.MagazineMm)], 12);
+        var shift = style.MagazineRake * r.MagazineMm;
+        var magazine = Prism(
+            [(front - 70, -top), (front, -top), (front + shift, -top - r.MagazineMm), (front - 70 + shift, -top - r.MagazineMm)],
+            12);
 
         // The sight: a cylinder along the bore, 15 mm in radius, its underside 30 mm below the sight height.
         var sight = Translate(
@@ -71,6 +78,22 @@ public static class CarbineForm
             new Part("sight post", post),
         ];
     }
+
+    private static (float X, float Y)[] ReceiverOutline(ReceiverProfile profile, float rec, float top) => profile switch
+    {
+        ReceiverProfile.Chamfered =>
+            [(0, -top), (rec, -top), (rec, top - 12), (rec - 12, top), (12, top), (0, top - 12)],
+        ReceiverProfile.Bevelled =>
+            [(6, -top), (rec - 6, -top), (rec, -top + 6), (rec, top - 6), (rec - 6, top), (6, top), (0, top - 6), (0, -top + 6)],
+        _ => [(0, -top), (rec, -top), (rec, top), (0, top)],
+    };
+
+    private static (float X, float Y)[] StockOutline(StockShape shape, float s, float top) => shape switch
+    {
+        StockShape.Straight => [(-s, -top), (-s, top), (0, top), (0, -top)],
+        StockShape.Tapered => [(-s, -top - 50), (-s, top + 10), (0, top), (0, -top)],
+        _ => [(-s, -top - 50), (-s, top), (0, top), (0, -top)],
+    };
 
     /// <summary>One mesh of all the parts, their indices offset to follow each other.</summary>
     public static Mesh Combined(IReadOnlyList<Part> parts)
