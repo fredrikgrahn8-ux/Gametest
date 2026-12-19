@@ -26,27 +26,39 @@ public class CoarseMarkerTests
     public void ExactlyFiveDegreesRoundsAwayFromZeroAtBothSigns()
     {
         // Large vectors make the angle exactly 500 centi-degrees to within a hundredth of a centi-degree.
-        Assert.Equal(1000, CoarseMarker.BearingCentiDegrees(871_557, -9_961_947));
-        Assert.Equal(-1000, CoarseMarker.BearingCentiDegrees(-871_557, -9_961_947));
+        Assert.Equal(1000, CoarseMarker.BearingCentiDegrees(874_887, -10_000_000));
+        Assert.Equal(-1000, CoarseMarker.BearingCentiDegrees(-874_887, -10_000_000));
     }
 
     [Fact]
     public void JustUnderFiveDegreesRoundsToZeroAtBothSigns()
     {
-        Assert.Equal(0, CoarseMarker.BearingCentiDegrees(870_000, -9_961_947));
-        Assert.Equal(0, CoarseMarker.BearingCentiDegrees(-870_000, -9_961_947));
+        Assert.Equal(0, CoarseMarker.BearingCentiDegrees(874_000, -10_000_000));
+        Assert.Equal(0, CoarseMarker.BearingCentiDegrees(-874_000, -10_000_000));
     }
+
+    [Fact]
+    public void JustUnderAHalfStepRoundsDownAtBothSigns()
+    {
+        // About 4.995 degrees (499.5 centi-degrees): the nearest multiple of 1000 is 0.
+        Assert.Equal(0, CoarseMarker.BearingCentiDegrees(874_040, -10_000_000));
+        Assert.Equal(0, CoarseMarker.BearingCentiDegrees(-874_040, -10_000_000));
+    }
+
+    [Fact]
+    public void AboutFifteenDegreesRoundsToTen() =>
+        Assert.Equal(1000, CoarseMarker.BearingCentiDegrees(2_678_744, -10_000_000));
 
     [Fact]
     public void MinusOneHundredSeventyFiveDegreesIsWrittenPlusEighteenThousand()
     {
-        Assert.Equal(18000, CoarseMarker.BearingCentiDegrees(-871_557, 9_961_947));
+        Assert.Equal(18000, CoarseMarker.BearingCentiDegrees(-874_880, 10_000_000));
         Assert.Equal(18000, CoarseMarker.BearingCentiDegrees(-1, 1_000_000));
     }
 
     [Fact]
     public void PlusOneHundredSeventyFiveDegreesIsAlsoEighteenThousand() =>
-        Assert.Equal(18000, CoarseMarker.BearingCentiDegrees(871_557, 9_961_947));
+        Assert.Equal(18000, CoarseMarker.BearingCentiDegrees(874_880, 10_000_000));
 
     [Fact]
     public void AnAngleJustOverMinusNinetyIsMinusNine() =>

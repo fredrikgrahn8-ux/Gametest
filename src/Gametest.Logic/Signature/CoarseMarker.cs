@@ -26,8 +26,7 @@ public static class CoarseMarker
         }
 
         var exact = Math.Atan2(dxCm, -(double)dzCm) * CentiDegreesPerRadian;
-        var whole = Math.Round(exact, MidpointRounding.AwayFromZero);
-        var rounded = (int)Math.Round(whole / BearingStep, MidpointRounding.AwayFromZero) * BearingStep;
+        var rounded = (int)Math.Round(exact / BearingStep, MidpointRounding.AwayFromZero) * BearingStep;
         return rounded == -18_000 ? 18_000 : rounded;
     }
 
