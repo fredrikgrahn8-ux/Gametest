@@ -10,7 +10,8 @@ using Gametest.Rules.Protocol;
 // A run of bots in one process: each bot is a player with its own Connection to the gateway, the client's own. Without
 // an address the cluster is found on the home network by the client's own Discovery. One loop polls every bot each
 // 10 ms and sends each welcomed bot's state every 100 ms; the events of every connection fire inside its Poll, on this
-// one thread, so BotMeasures needs no lock. At the end each bot says goodbye, measurements 4, 6 and 7 are printed and,
+// one thread, so BotMeasures needs no lock. Each bot keeps the cell servers' latest ServerFigures and, at the end, its
+// connection's own payload bytes down and up. At the end each bot says goodbye, measurements 4, 6 and 7 are printed and,
 // if asked for, the records are written. What needs no socket is in BotOptions, BotTally and BotMeasures, in the rule
 // library, and tested there.
 if (BotOptions.Parse(args) is not { } options)
@@ -156,6 +157,7 @@ finally
     foreach (var (tally, connection) in bots)
     {
         tally.Leave(end);
+        tally.CountBytes(connection.BytesReceived, connection.BytesSent);
         connection.Dispose();
     }
 }

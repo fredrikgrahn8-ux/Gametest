@@ -23,12 +23,28 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
     private bool refused;
     private int handOvers;
     private DateTimeOffset? leftAt;
+    private readonly Dictionary<int, ServerFigures> latestFigures = [];
 
     /// <summary>The bot's player id from its <c>Welcome</c>; 0 before it.</summary>
     public int Player => welcome?.PlayerId ?? 0;
 
     /// <summary>Whether the bot has left: refused, lost, or said goodbye.</summary>
     public bool Left => leftAt is not null;
+
+    /// <summary>The latest <see cref="ServerFigures"/> from each cell server, keyed by the server.</summary>
+    public IReadOnlyDictionary<int, ServerFigures> LatestFigures => latestFigures;
+
+    /// <summary>
+    /// The bot's own bytes down: the payload length of every message its connection received, as given to
+    /// <see cref="CountBytes"/>. Transport headers are not counted.
+    /// </summary>
+    public long BytesDown { get; private set; }
+
+    /// <summary>The bot's own bytes up: the payload length of every message its connection sent. Transport headers are not counted.</summary>
+    public long BytesUp { get; private set; }
+
+    /// <summary>The time from the bot's <c>Welcome</c> to its leaving; zero before either.</summary>
+    public TimeSpan Connected => welcome is not null && leftAt is { } left && left > welcomedAt ? left - welcomedAt : TimeSpan.Zero;
 
     /// <summary>Takes a message from the gateway at <paramref name="at"/>. Only the first <c>Welcome</c> counts.</summary>
     public void Take(IMessage message, DateTimeOffset at)
@@ -41,6 +57,9 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
                 break;
             case WorldState world when welcome is not null:
                 measures?.Received(Player, world, at);
+                break;
+            case ServerFigures figures:
+                latestFigures[figures.Server] = figures;
                 break;
             case TestInfo info:
                 var seen = new HashSet<BorderSegment>(info.Borders);
@@ -88,6 +107,23 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
         var next = new PlayerState(turn, BotWalk.At(pattern, index, w.Place, now - welcomedAt));
         measures?.Sent(w.PlayerId, next.State, now);
         return next;
+    }
+
+    /// <summary>Takes the connection's byte counts so far, payload lengths down and up; the last call counts.</summary>
+    public void CountBytes(long down, long up)
+    {
+        BytesDown = down;
+        BytesUp = up;
+    }
+
+    /// <summary>The bots' bytes down and up and their connected time, each summed over the bots.</summary>
+    public static BotTotals TotalOf(IReadOnlyList<BotTally> tallies)
+    {
+        ArgumentNullException.ThrowIfNull(tallies);
+        return new BotTotals(
+            tallies.Sum(t => t.BytesDown),
+            tallies.Sum(t => t.BytesUp),
+            tallies.Aggregate(TimeSpan.Zero, (sum, t) => sum + t.Connected));
     }
 
     /// <summary>The bot leaves at <paramref name="at"/>; only the first leaving counts.</summary>
@@ -170,3 +206,6 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
             ? time
             : throw new FormatException($"not a time: {element}");
 }
+
+/// <summary>The bots' own count, summed over the bots: payload bytes down and up, and the time connected.</summary>
+public sealed record BotTotals(long BytesDown, long BytesUp, TimeSpan Connected);

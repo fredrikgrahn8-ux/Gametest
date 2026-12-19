@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Threading.Channels;
 using Gametest.Logic;
 using Gametest.Rules;
+using Gametest.Rules.Load;
 using Gametest.Rules.Protocol;
 using MessagePack;
 using NATS.Client.Core;
@@ -19,7 +20,8 @@ namespace Gametest.CellServer;
 /// takes up a fallen server's players from their next state, and stops when it was replaced. Its
 /// <see cref="CellInbox"/>, opened before the assignment was asked for, only queues what it receives, the verdicts on
 /// the reports too; the turn loop is the one place that touches the cell, the number and the map, so they stay
-/// single-threaded.
+/// single-threaded. The turn loop alone also feeds its <see cref="LoadFigures"/>, and every
+/// <see cref="LoadFigures.WindowTurns"/> turns sends each of its players the window's <see cref="ServerFigures"/>.
 /// </summary>
 public sealed class CellHost
 {
@@ -41,6 +43,9 @@ public sealed class CellHost
     // A hand-over held longer than this is said once.
     private const uint HeldTooLongTurns = 10;
 
+    // The kinds of garbage collection read every turn, in this order.
+    private static readonly GCKind[] GcKinds = [GCKind.Ephemeral, GCKind.FullBlocking, GCKind.Background];
+
     private readonly Cell cell;
     private readonly Preset preset;
     private readonly int server;
@@ -49,6 +54,10 @@ public sealed class CellHost
     private readonly TextWriter log;
 
     private readonly CellInbox inbox;
+
+    // The load figures and the garbage collector's pauses: fed and read by the turn loop only, as neither is thread-safe.
+    private readonly LoadFigures load;
+    private readonly GcPauseFeed gcPauses = new();
 
     // Players handed over lately: the cell server they went to, and the last turn their states are sent on.
     private readonly Dictionary<int, (int Server, uint Until)> forwards = [];
@@ -99,6 +108,7 @@ public sealed class CellHost
         this.map = map;
         partition = Partition.FromMap(map);
         neighbours = NeighboursIn(partition);
+        load = new LoadFigures(server);
     }
 
     /// <summary>
@@ -127,14 +137,20 @@ public sealed class CellHost
     private async Task TurnLoopAsync(CancellationTokenSource stopping, CancellationToken cancellation)
     {
         using var timer = new PeriodicTimer(TurnLength);
+        var took = new Stopwatch();
         while (await timer.WaitForNextTickAsync(cancellation).ConfigureAwait(false))
         {
+            // The turn's time runs from its start to just before the wait for the next.
+            took.Restart();
             await TurnAsync(cancellation).ConfigureAwait(false);
             if (replaced)
             {
                 await stopping.CancelAsync().ConfigureAwait(false);
                 return;
             }
+
+            took.Stop();
+            CountTurn(took.Elapsed);
         }
     }
 
@@ -230,10 +246,54 @@ public sealed class CellHost
             Direct?.Send(neighbour, data);
         }
 
+        AddFiguresAtWindowEnd(toPlayers);
         foreach (var (playerId, reliable, message) in toPlayers)
         {
-            var envelope = new Envelope(playerId, reliable, Codec.Encode(message), server, fence);
+            var payload = Codec.Encode(message);
+            load.Sent(playerId, payload.Length);
+            var envelope = new Envelope(playerId, reliable, payload, server, fence);
             await nats.PublishAsync(Subjects.ToPlayer, Codec.EncodeEnvelope(envelope), cancellationToken: cancellation).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Counts a turn that took <paramref name="took"/>, with the players this server owns after it, so a player handed
+    /// over is counted only by its owner in each turn; then reads the garbage collector's pauses since the last turn.
+    /// </summary>
+    private void CountTurn(TimeSpan took)
+    {
+        int[] present = [.. cell.Members.Select(m => m.PlayerId)];
+        load.Turn(took, present);
+        GcRead[] kinds = [.. GcKinds.Select(ReadGc)];
+        gcPauses.Read(load, kinds, GC.GetTotalPauseDuration());
+    }
+
+    private static GcRead ReadGc(GCKind kind)
+    {
+        var info = GC.GetGCMemoryInfo(kind);
+        return new GcRead(info.Index, info.PauseDurations.ToArray());
+    }
+
+    /// <summary>
+    /// When the window is full, takes it and adds its <see cref="ServerFigures"/>, reliably, for every player this
+    /// server owns now. A window with no player sends nothing. This send is itself counted in the next window.
+    /// </summary>
+    private void AddFiguresAtWindowEnd(List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
+    {
+        if (load.TurnsInWindow < LoadFigures.WindowTurns)
+        {
+            return;
+        }
+
+        gcPauses.EndWindow(load);
+        if (load.TakeWindow() is not { } figures)
+        {
+            return;
+        }
+
+        foreach (var (playerId, _) in cell.Members)
+        {
+            toPlayers.Add((playerId, true, figures));
         }
     }
 
@@ -414,6 +474,12 @@ public sealed class CellHost
                 // Everything a client sends comes on this subject: its states, and Mark, ClearMark and Fire.
                 if (TryDecodeEnvelope(item.Data) is { } envelope && TryDecodeFromClient(envelope.Payload) is { } fromClient)
                 {
+                    // Counted where it is handled: a state sent on to the new owner is counted there, not here too.
+                    if (!forwards.ContainsKey(envelope.PlayerId))
+                    {
+                        load.Received(envelope.PlayerId, envelope.Payload.Length);
+                    }
+
                     // Sent after the hand-over, so the new owner gets it after it has adopted the player. The bridge
                     // here moves with it, so this side's watchers see no hold until the new owner's shadow comes.
                     if (forwards.TryGetValue(envelope.PlayerId, out var forward))

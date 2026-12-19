@@ -37,17 +37,33 @@ public sealed class Connection : IDisposable
 
     public event Action<IMessage>? Received;
 
+    /// <summary>The payload bytes received so far, every message's encoded length; transport headers are not counted.</summary>
+    public long BytesReceived { get; private set; }
+
+    /// <summary>The payload bytes sent so far, every message's encoded length; transport headers are not counted.</summary>
+    public long BytesSent { get; private set; }
+
     public void Connect() => peer = manager.Connect(gateway, Admission.ConnectKey(Protocol.Version));
 
     public void Poll() => manager.PollEvents();
 
-    public void Send(PlayerState state) => peer?.Send(Codec.Encode(state), DeliveryMethod.Unreliable);
+    public void Send(PlayerState state) => SendPayload(Codec.Encode(state), DeliveryMethod.Unreliable);
 
     /// <summary>Sends a <see cref="Mark"/> or a <see cref="ClearMark"/>, reliably and in order.</summary>
-    public void SendReliable(IMessage message) => peer?.Send(Codec.Encode(message), DeliveryMethod.ReliableOrdered);
+    public void SendReliable(IMessage message) => SendPayload(Codec.Encode(message), DeliveryMethod.ReliableOrdered);
 
     /// <summary>Says goodbye to the gateway and closes the socket.</summary>
     public void Dispose() => manager.Stop(true);
+
+    // Counted only when there is a peer to send to.
+    private void SendPayload(byte[] payload, DeliveryMethod method)
+    {
+        if (peer is { } connected)
+        {
+            BytesSent += payload.Length;
+            connected.Send(payload, method);
+        }
+    }
 
     private void OnDisconnected(DisconnectInfo info)
     {
@@ -67,6 +83,7 @@ public sealed class Connection : IDisposable
 
     private void OnReceive(byte[] bytes)
     {
+        BytesReceived += bytes.Length;
         IMessage message;
         try
         {
