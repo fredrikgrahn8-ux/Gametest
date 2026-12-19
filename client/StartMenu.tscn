@@ -95,3 +95,8 @@ text = "Measure renderer: Mobile"
 unique_name_in_owner = true
 layout_mode = 2
 text = "Test bench: carbine"
+
+[node name="Walk" type="Button" parent="Center/Lines/MeasureButtons"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Walk the ground"

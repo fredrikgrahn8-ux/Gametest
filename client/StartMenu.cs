@@ -8,8 +8,9 @@ namespace Gametest.Client;
 
 /// <summary>
 /// The start menu: the client's build, the cluster found by LAN discovery and its build, the button to the test
-/// match, the two renderer-measurement buttons and the carbine's test bench. Also the entry point that reads the
-/// command line and goes straight to the match, the renderer measurement or the test bench when told to.
+/// match, the two renderer-measurement buttons, the carbine's test bench and "Walk the ground". Also the entry point
+/// that reads the command line and goes straight to the match, the renderer measurement, the test bench or "Walk the
+/// ground" when told to.
 /// </summary>
 public partial class StartMenu : Control
 {
@@ -24,6 +25,7 @@ public partial class StartMenu : Control
     private IPAddress? found;
     private string? refusal;
     private bool backFromBench;
+    private bool backFromWalk;
 
     private Label cluster = null!;
     private Label mismatch = null!;
@@ -53,6 +55,15 @@ public partial class StartMenu : Control
         Swap(from, menu);
     }
 
+    /// <summary>Goes back to the menu from "Walk the ground"; the command line's <c>--walk-ground</c> is not followed again.</summary>
+    public static void ReturnFromWalk(Node from)
+    {
+        ArgumentNullException.ThrowIfNull(from);
+        var menu = GD.Load<PackedScene>("res://StartMenu.tscn").Instantiate<StartMenu>();
+        menu.backFromWalk = true;
+        Swap(from, menu);
+    }
+
     public override void _Ready()
     {
         cluster = GetNode<Label>("%Cluster");
@@ -69,6 +80,7 @@ public partial class StartMenu : Control
         measureForward.Pressed += () => OnMeasurePressed("forward_plus");
         measureMobile.Pressed += () => OnMeasurePressed("mobile");
         GetNode<Button>("%Bench").Pressed += () => Swap(this, new Bench());
+        GetNode<Button>("%Walk").Pressed += () => Swap(this, NewWalk(null, null));
         start.Disabled = true;
         manual.Visible = false;
         mismatch.Visible = false;
@@ -88,6 +100,20 @@ public partial class StartMenu : Control
         if (Bench.Asked(OS.GetCmdlineUserArgs()) && refusal is null && !backFromBench)
         {
             Swap(this, new Bench());
+            return;
+        }
+
+        if (WalkGround.Asked(OS.GetCmdlineUserArgs()) && refusal is null && !backFromWalk)
+        {
+            var args = OS.GetCmdlineUserArgs();
+            if (WalkGround.SpacingAsked(args) is not { } spacing)
+            {
+                GD.PrintErr("walk-ground: the spacing must be 100, 150 or 230 (--walk-ground[=100|150|230])");
+                GetTree().Quit(1);
+                return;
+            }
+
+            Swap(this, NewWalk(spacing, WalkGround.ShotAsked(args)));
             return;
         }
 
@@ -326,6 +352,18 @@ public partial class StartMenu : Control
         var match = NewMatch(address, smokeRun: false, slot: null);
         match.PlayTimeline(timeline);
         Swap(this, match);
+    }
+
+    /// <summary>"Walk the ground"; from the command line when <paramref name="spacing"/> is given.</summary>
+    private static WalkGround NewWalk(int? spacing, string? shot)
+    {
+        var walk = GD.Load<PackedScene>("res://WalkGround.tscn").Instantiate<WalkGround>();
+        if (spacing is { } cm)
+        {
+            walk.FromCommandLine(cm, shot);
+        }
+
+        return walk;
     }
 
     private static Match NewMatch(IPAddress address, bool smokeRun, int? slot, int smokeSeconds = ClientOptions.DefaultSmokeSeconds)
