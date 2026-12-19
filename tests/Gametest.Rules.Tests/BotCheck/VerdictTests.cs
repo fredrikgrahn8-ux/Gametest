@@ -209,6 +209,23 @@ public class VerdictTests
         };
 
     [Fact]
+    public void ALedgerThatRefusedNoDuplicatesIsRed()
+    {
+        var ledger = Holding with { Duplicates = 0 };
+
+        Assert.False(Verdict.IsGreen(Zero, Good, null, ledger));
+        Assert.Equal("bot check: red: ledger duplicates refused 0", Verdict.Lines(Zero, Good, null, ledger)[^1]);
+    }
+
+    [Fact]
+    public void ALedgerThatRefusedDuplicatesStaysGreen()
+    {
+        var ledger = Holding with { Duplicates = 1 };
+
+        Assert.True(Verdict.IsGreen(Zero, Good, null, ledger));
+    }
+
+    [Fact]
     public void BalancesOutOfBoundsMakeItRedWithTheirCount()
     {
         var ledger = LedgerOf(40, 50, 10, 7, outOfBounds: 2);
