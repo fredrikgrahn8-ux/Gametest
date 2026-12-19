@@ -1,5 +1,6 @@
 using Gametest.Logic;
 using Gametest.Rules.Protocol;
+using Gametest.Rules.Sending;
 
 namespace Gametest.Rules;
 
@@ -123,6 +124,12 @@ public sealed class Cell
     /// </summary>
     public Weather Weather { get; private set; }
 
+    /// <summary>
+    /// Whether the world has its work sites (<see cref="WorkSite.InWorld"/>); every <see cref="Welcome"/> says so, and
+    /// <see cref="CoarseToSend"/> sends markers only then.
+    /// </summary>
+    public bool WorkSites { get; init; }
+
     private bool dayIsSet;
 
     /// <summary>Gets the footsteps this cell's members have laid; they live in this server's memory only.</summary>
@@ -149,6 +156,53 @@ public sealed class Cell
                 turn,
                 [.. Traces.Near(m.Value.State.XCm, m.Value.State.ZCm, TraceField.ReadRangeCm, TraceField.MaxSent)
                     .Select(t => new TraceMark(t.Trace.XCm, t.Trace.ZCm, t.Trace.HeadingCentiDegrees, (byte)t.FreshPercent))])))];
+
+    /// <summary>
+    /// The coarse markers to send after <see cref="Tick"/> of <paramref name="turn"/>: on every
+    /// <see cref="CoarseMarker.EveryTurns"/>th turn each member is sent a marker for each work site beyond
+    /// <see cref="Outbox.RangeCm"/> whose strengths its senses reach (<see cref="Perceiving.Perceives(ChannelStrengths, int, bool, ChannelPercents)"/>,
+    /// through the sightline and the conditions), also when there are none, so the client clears a marker that went
+    /// quiet. Without <see cref="WorkSites"/> every message is empty; on other turns nothing is sent.
+    /// </summary>
+    /// <param name="turn">The turn just ticked.</param>
+    /// <returns>Each member's message.</returns>
+    public IReadOnlyList<(int PlayerId, CoarseMarks Message)> CoarseToSend(uint turn)
+    {
+        if (turn % CoarseMarker.EveryTurns != 0)
+        {
+            return [];
+        }
+
+        var conditions = CurrentConditions();
+        return [.. members.Select(m => (m.Key, new CoarseMarks(turn, [.. CoarseMarksOf(m.Value.State, conditions)])))];
+    }
+
+    private IEnumerable<CoarseMark> CoarseMarksOf(State at, ChannelPercents conditions)
+    {
+        if (!WorkSites)
+        {
+            yield break;
+        }
+
+        foreach (var site in WorkSite.InWorld)
+        {
+            var distanceCm = DistanceCm(at, site.XCm, site.ZCm);
+            if (distanceCm <= Outbox.RangeCm)
+            {
+                continue;
+            }
+
+            var clear = ground is null || Sightline.Clear(ground, at.XCm, at.ZCm, site.XCm, site.ZCm);
+            var noticed = Perceiving.Perceives(site.Strengths, distanceCm, clear, conditions);
+            if (noticed != Channels.None)
+            {
+                yield return new CoarseMark(
+                    (short)CoarseMarker.BearingCentiDegrees(site.XCm - at.XCm, site.ZCm - at.ZCm),
+                    (ushort)CoarseMarker.RoughDistanceMetres(distanceCm),
+                    (byte)noticed);
+            }
+        }
+    }
 
     /// <summary>
     /// Sets the time of day by the world's <paramref name="clock"/> at <paramref name="nowUnixMs"/>. The cell server
@@ -187,7 +241,7 @@ public sealed class Cell
     public Welcome Join(int playerId, State place, string serverCommit, byte placeNumber = 0, HelmetKind helmet = HelmetKind.Simple)
     {
         Add(playerId, new Member(place, null, placeNumber, helmet, Condition.Fresh, 0, new TurnCredit(Turn)));
-        return new Welcome(playerId, Turn, place, serverCommit, (byte)helmet, DayMs, DayFixed, (byte)Weather);
+        return new Welcome(playerId, Turn, place, serverCommit, (byte)helmet, DayMs, DayFixed, (byte)Weather, WorkSites);
     }
 
     /// <summary>

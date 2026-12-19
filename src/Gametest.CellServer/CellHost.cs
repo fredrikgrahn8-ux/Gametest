@@ -293,6 +293,11 @@ public sealed class CellHost
             toPlayers.Add((playerId, false, traces));
         }
 
+        foreach (var (playerId, coarse) in cell.CoarseToSend(turn))
+        {
+            toPlayers.Add((playerId, false, coarse));
+        }
+
         var ticked = new HashSet<int>();
         foreach (var (playerId, full) in ticks)
         {

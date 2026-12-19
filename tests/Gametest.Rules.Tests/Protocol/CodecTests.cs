@@ -23,6 +23,9 @@ public class CodecTests
         new WorldState(9, [new Other(1, new State(1, 2, 3))], new You(60, 1, 40), 10_800_000),
         new TracesNear(30, [new TraceMark(-1200, 3400, -9000, 100), new TraceMark(5, 6, 18000, 1)]),
         new TracesNear(40, []),
+        new CoarseMarks(60, [new CoarseMark(9000, 1250, 2), new CoarseMark(-18000, 65535, 255)]),
+        new CoarseMarks(80, []),
+        new Welcome(3, 42, new State(1, 2, 3), "abc", 1, 7_200_000, true, 2, true),
     ];
 
     public static TheoryData<int> Messages => [.. Enumerable.Range(0, AllMessages.Length)];
@@ -42,6 +45,12 @@ public class CodecTests
             Assert.Equal(expected.Others, actual.Others);
             Assert.Equal(expected.You, actual.You);
             Assert.Equal(expected.DayMs, actual.DayMs);
+        }
+        else if (message is CoarseMarks coarse)
+        {
+            var actual = Assert.IsType<CoarseMarks>(decoded);
+            Assert.Equal(coarse.Turn, actual.Turn);
+            Assert.Equal(coarse.Marks, actual.Marks);
         }
         else if (message is TracesNear marks)
         {
@@ -658,7 +667,7 @@ public class CodecTests
     }
 
     [Fact]
-    public void ProtocolVersionIsNine() => Assert.Equal(9, Gametest.Rules.Protocol.Protocol.Version);
+    public void ProtocolVersionIsTen() => Assert.Equal(10, Gametest.Rules.Protocol.Protocol.Version);
 
     [Fact]
     public void AFullTracesNearWithTheWidestValuesFitsAPacket()
@@ -671,5 +680,25 @@ public class CodecTests
         var bytes = Codec.Encode(new TracesNear(uint.MaxValue, marks));
 
         Assert.True(bytes.Length <= Gametest.Rules.Sending.Outbox.MaxPacketBytes, $"{bytes.Length} bytes");
+    }
+
+    [Fact]
+    public void EightCoarseMarksWithTheWidestValuesFitAPacket()
+    {
+        var marks = Enumerable.Range(0, 8)
+            .Select(i => new CoarseMark(i % 2 == 0 ? short.MinValue : short.MaxValue, ushort.MaxValue, byte.MaxValue))
+            .ToArray();
+
+        var bytes = Codec.Encode(new CoarseMarks(uint.MaxValue, marks));
+
+        Assert.True(bytes.Length <= Gametest.Rules.Sending.Outbox.MaxPacketBytes, $"{bytes.Length} bytes");
+    }
+
+    [Fact]
+    public void AnOldWelcomeWithoutTheWorkSitesKeyHasNoWorkSites()
+    {
+        var old = MessagePackSerializer.Serialize(new object[] { 3, 42u, new State(1, 2, 3), "abc", 1, 7u, true, 2 });
+
+        Assert.False(MessagePackSerializer.Deserialize<Welcome>(old).WorkSites);
     }
 }

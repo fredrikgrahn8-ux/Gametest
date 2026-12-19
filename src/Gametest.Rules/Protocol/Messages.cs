@@ -5,7 +5,7 @@ namespace Gametest.Rules.Protocol;
 /// <summary>Constants both sides of the wire agree on.</summary>
 public static class Protocol
 {
-    public const int Version = 9;
+    public const int Version = 10;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
 
@@ -40,6 +40,7 @@ public readonly record struct State(
 [UnionTag(typeof(OutOfRange), 12)]
 [UnionTag(typeof(PutBack), 13)]
 [UnionTag(typeof(TracesNear), 14)]
+[UnionTag(typeof(CoarseMarks), 15)]
 public interface IMessage
 {
 }
@@ -65,7 +66,8 @@ public sealed record Welcome(
     [property: Key(4)] byte Helmet = 0,
     [property: Key(5)] uint DayMs = 0,
     [property: Key(6)] bool DayFixed = false,
-    [property: Key(7)] byte Weather = 0) : IMessage;
+    [property: Key(7)] byte Weather = 0,
+    [property: Key(8)] bool WorkSites = false) : IMessage;
 
 /// <summary>
 /// One other player's state in a <see cref="WorldState"/>: <paramref name="NoticesYou"/> is how this other takes in
@@ -313,3 +315,23 @@ public readonly record struct TraceMark(
 public sealed record TracesNear(
     [property: Key(0)] uint Turn,
     [property: Key(1)] TraceMark[] Marks) : IMessage;
+
+/// <summary>
+/// One coarse marker in a <see cref="CoarseMarks"/>: the bearing to a strong source beyond the sending range, rounded
+/// to 10 degrees, how far it is, rounded to 250 m, and the channels noticed (a <c>Gametest.Logic.Channels</c> as a byte).
+/// </summary>
+[MessagePackObject]
+public readonly record struct CoarseMark(
+    [property: Key(0)] short BearingCentiDegrees,
+    [property: Key(1)] ushort DistanceMetres,
+    [property: Key(2)] byte Channels);
+
+/// <summary>
+/// Server to client, unreliable: the coarse markers the receiver's senses reach in <paramref name="Turn"/>, one for each
+/// strong source beyond <c>Gametest.Rules.Sending.Outbox.RangeCm</c>. Each one replaces the last, and an empty one
+/// clears what the client shows. Its encoded size stays within <c>Gametest.Rules.Sending.Outbox.MaxPacketBytes</c>.
+/// </summary>
+[MessagePackObject]
+public sealed record CoarseMarks(
+    [property: Key(0)] uint Turn,
+    [property: Key(1)] CoarseMark[] Marks) : IMessage;
