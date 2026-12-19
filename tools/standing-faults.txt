@@ -3,9 +3,15 @@
 # caught only for its own reason. The rest of the line after the judge is the string (it may hold spaces).
 # The weekly run lays each fault on today's code (tools/standing-fault.sh) and puts it to its judge.
 # Judges: build (the strict build of ci.yml), botcheck (tools/bot-check.sh on a published small-form cluster), mutation
-# (Stryker over the logic project; the rest of the line is the files that must all read red).
+# (Stryker over the logic project; the rest of the line is the files that must all read red), sheets (the carbine's
+# sheets drawn five times and judged as in ci.yml; the rest of the line must be in the verdict "sheets: lit <green|red>,
+# silhouette <green|red>, measures <green|red>"; drill/22 is caught by being green five times).
 drill/23-fencing-unchecked botcheck stale writes
 drill/23-copied-by-handover-2 botcheck twice
 drill/24-bots-stand-still-2 botcheck under the floor handOversAtLeast
 drill/9-compiler-warning build CS0219
 drill/11-hollow-test mutation src/Gametest.Logic/Hollow.cs src/Gametest.Logic/Signature.cs
+drill/18-longer-form sheets lit red, silhouette red
+drill/19-material sheets lit red, silhouette green
+drill/20-measure-moved sheets measures red
+drill/22-five-times sheets lit green, silhouette green, measures green
