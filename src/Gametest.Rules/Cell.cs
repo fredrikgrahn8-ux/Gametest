@@ -679,7 +679,15 @@ public sealed class Cell
     {
         var kind = ground?.KindAt(member.State.XCm, member.State.ZCm) ?? GroundKind.Firm;
         var strengths = FootSignature.Of(PaceOf(member), kind, 0);
-        return [.. Buoy.InWorld.Select(s => new SensorNotice(s.Id, (byte)Sensing.Notices(s, strengths, DistanceCm(member.State, s.XCm, s.ZCm))))];
+        return [.. Buoy.InWorld.Select(s => new SensorNotice(s.Id, (byte)member.MemoryOf(s.Id).Decide(Turn, Notices(s, strengths, member)))) ];
+    }
+
+    // What the sensor notices of the member right now: the line from the sensor over the coarse ground (always clear in
+    // a cell without ground) and the distance on the ground plane.
+    private Channels Notices(Sensor sensor, ChannelStrengths strengths, Member member)
+    {
+        var clear = ground is null || Sightline.Clear(ground, sensor.XCm, sensor.ZCm, member.State.XCm, member.State.ZCm);
+        return Sensing.Notices(sensor, strengths, DistanceCm(member.State, sensor.XCm, sensor.ZCm), clear);
     }
 
     /// <summary>
@@ -978,6 +986,8 @@ public sealed class Cell
 
     private sealed class Member(State state, uint? lastTurn, byte place, HelmetKind helmet, Condition condition, uint shotTurn, TurnCredit credit)
     {
+        private readonly Dictionary<byte, SenseMemory> memories = [];
+
         /// <summary>The client turns this member's steps may still be credited with.</summary>
         public TurnCredit Credit { get; } = credit;
 
@@ -989,6 +999,18 @@ public sealed class Cell
 
         /// <summary>What each sensor of the world noticed at the last verdict; never null once the member is added.</summary>
         public SensorNotice[] Sensors { get; set; } = [];
+
+        /// <summary>The memory this member has of one sensor; empty until the sensor first decides on it, and gone with the member.</summary>
+        public SenseMemory MemoryOf(byte sensorId)
+        {
+            if (!memories.TryGetValue(sensorId, out var memory))
+            {
+                memory = new SenseMemory();
+                memories[sensorId] = memory;
+            }
+
+            return memory;
+        }
 
         /// <summary>The damage of the hits that landed since the last tick.</summary>
         public int HitDamage { get; set; }

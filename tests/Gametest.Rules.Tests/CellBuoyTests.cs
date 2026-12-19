@@ -15,7 +15,10 @@ public class CellBuoyTests
         tick.Single(t => t.PlayerId == receiver).Message.You!.Sensors!;
 
     private static byte NoticedOf(IReadOnlyList<(int PlayerId, WorldState Message)> tick, int receiver) =>
-        Assert.Single(SensorsOf(tick, receiver)).Channels;
+        ChannelsOf(tick, receiver, Buoy.Test.Id);
+
+    private static byte ChannelsOf(IReadOnlyList<(int PlayerId, WorldState Message)> tick, int receiver, byte sensorId) =>
+        SensorsOf(tick, receiver).Single(n => n.SensorId == sensorId).Channels;
 
     // Walks player 1 east from its start by stepCm every client turn, one client turn per server turn, and returns
     // the tick of server turn 5, the first verdict.
@@ -157,7 +160,9 @@ public class CellBuoyTests
         var tick = cell.Tick(8);
 
         var sensors = SensorsOf(tick, 1);
-        Assert.Equal(new SensorNotice(Buoy.Test.Id, 0), Assert.Single(sensors));
+        Assert.Equal(2, sensors.Length);
+        Assert.Equal(new SensorNotice(Buoy.Test.Id, 0), sensors[0]);
+        Assert.Equal(new SensorNotice(Buoy.Ridge.Id, 0), sensors[1]);
     }
 
     [Fact]
@@ -182,5 +187,125 @@ public class CellBuoyTests
 
         Assert.Equal(2, tick.Single(t => t.PlayerId == 2).Message.You!.Body);
         Assert.Equal(0, NoticedOf(tick, 2));
+    }
+
+    private static readonly byte HeatBit = (byte)Channels.Heat;
+
+    private const int RidgeX = 100_000;
+
+    private static byte RidgeOf(IReadOnlyList<(int PlayerId, WorldState Message)> tick, int receiver = 1) =>
+        ChannelsOf(tick, receiver, Buoy.Ridge.Id);
+
+    [Fact]
+    public void AWalkerOnThePlainOneHundredFiftyMetresWestOfTheRidgeBuoyIsSeenOnHeat()
+    {
+        var cell = new Cell(Ground.SmallWorld);
+        cell.Join(1, new State(RidgeX - 15_000, 0, 0), "abc");
+
+        Assert.Equal(HeatBit, RidgeOf(TickTo(cell, 5)));
+    }
+
+    [Fact]
+    public void BehindTheCrestHeatIsKeptTwentyTurnsAndThenGone()
+    {
+        // Walks east from 150 m west of the ridge buoy over the crest, 33 cm a client turn, one client turn a server
+        // turn. At each decision the verdict holds Heat exactly while the line was clear within the last 20 turns.
+        var ground = Ground.SmallWorld;
+        var cell = new Cell(ground);
+        var x = RidgeX - 15_000;
+        cell.Join(1, new State(x, 0, 0), "abc");
+        uint? lastClear = null;
+        var lostAndGone = false;
+        for (var turn = 1u; turn <= 4000 && !lostAndGone; turn++)
+        {
+            x += 33;
+            cell.Update(1, new PlayerState(turn, new State(x, 0, 0)));
+            var tick = cell.Tick(turn);
+            if (turn % Buoy.DecideEveryTurns != 0)
+            {
+                continue;
+            }
+
+            if (Sightline.Clear(ground, Buoy.Ridge.XCm, 0, x, 0))
+            {
+                lastClear = turn;
+            }
+
+            var held = lastClear is { } t && turn - t < SenseMemory.MemoryTurns;
+            Assert.Equal(held, (RidgeOf(tick) & HeatBit) != 0);
+            lostAndGone = lastClear is { } c && turn - c >= SenseMemory.MemoryTurns;
+        }
+
+        Assert.True(lostAndGone, "the walker never left the buoy's sight for 20 turns");
+        Assert.True(x > 120_000, "the walker was only lost behind the crest");
+    }
+
+    [Fact]
+    public void ANeverSeenPlayerBehindTheCrestIsNotHeldOnHeat()
+    {
+        var cell = new Cell(Ground.SmallWorld);
+        cell.Join(1, new State(135_000, 0, 0), "abc");
+
+        Assert.Equal(0, RidgeOf(TickTo(cell, 5)) & HeatBit);
+        Assert.Equal(0, RidgeOf(TickTo(cell, 25)) & HeatBit);
+    }
+
+    [Fact]
+    public void ARejoiningPlayerStartsWithEmptyMemory()
+    {
+        var cell = new Cell(Ground.SmallWorld);
+        cell.Join(1, new State(RidgeX - 15_000, 0, 0), "abc");
+        Assert.Equal(HeatBit, RidgeOf(TickTo(cell, 5)));
+
+        cell.Leave(1);
+        cell.Join(1, new State(135_000, 0, 0), "abc");
+
+        Assert.Equal(0, RidgeOf(TickTo(cell, 10)) & HeatBit);
+    }
+
+    [Fact]
+    public void AHandedInPlayerStartsWithEmptyMemory()
+    {
+        var cell = new Cell(Ground.SmallWorld);
+        cell.Join(1, new State(RidgeX - 15_000, 0, 0), "abc");
+        Assert.Equal(HeatBit, RidgeOf(TickTo(cell, 5)));
+
+        Assert.NotNull(cell.Release(1));
+        cell.Adopt(new HandOver(1, new State(135_000, 0, 0), 3));
+
+        Assert.Equal(0, RidgeOf(TickTo(cell, 10)) & HeatBit);
+    }
+
+    [Fact]
+    public void APlayerThatJoinsBetweenVerdictsGetsTheCurrentVerdictNotAStaleOne()
+    {
+        var cell = new Cell(Ground.SmallWorld);
+        cell.Join(2, new State(RidgeX - 15_000, 0, 0), "abc");
+        TickTo(cell, 7);
+
+        cell.Join(1, new State(135_000, 0, 0), "abc");
+
+        Assert.Equal(0, RidgeOf(cell.Tick(8), 1));
+    }
+
+    [Fact]
+    public void ACellWithoutGroundSeesEveryLineAsClear()
+    {
+        var cell = new Cell();
+        cell.Join(1, new State(135_000, 0, 0), "abc");
+
+        Assert.Equal(HeatBit, RidgeOf(TickTo(cell, 5)));
+    }
+
+    [Fact]
+    public void TheValleyBuoyIsStillJudgedOnItsOwnWhenTheRidgeBuoyIsInSight()
+    {
+        var cell = new Cell(Ground.SmallWorld);
+        cell.Join(1, new State(RidgeX - 15_000, 0, 0), "abc");
+
+        var tick = TickTo(cell, 5);
+
+        Assert.Equal(0, NoticedOf(tick, 1));
+        Assert.Equal(HeatBit, RidgeOf(tick));
     }
 }

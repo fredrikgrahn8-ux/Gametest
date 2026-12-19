@@ -25,7 +25,44 @@ public class BuoyTests
     }
 
     [Fact]
-    public void TheBuoysAreJustTheTestBuoy() => Assert.Equal([Buoy.Test], Buoy.InWorld);
+    public void TheBuoysAreTheTestBuoyAndTheRidgeBuoy() => Assert.Equal([Buoy.Test, Buoy.Ridge], Buoy.InWorld);
+
+    [Fact]
+    public void TheRidgeBuoyIsIdTwoWestOfTheCrest()
+    {
+        Assert.Equal(2, Buoy.Ridge.Id);
+        Assert.Equal(100_000, Buoy.Ridge.XCm);
+        Assert.Equal(0, Buoy.Ridge.ZCm);
+    }
+
+    [Fact]
+    public void TheRidgeBuoySeesHeatFarAndListensForSoundAndVibration()
+    {
+        Assert.Equal(3, Buoy.Ridge.Senses.Count);
+        Assert.Contains(new Sense(Channels.Heat, 2000), Buoy.Ridge.Senses);
+        Assert.Contains(new Sense(Channels.Sound, 100), Buoy.Ridge.Senses);
+        Assert.Contains(new Sense(Channels.Vibration, 150), Buoy.Ridge.Senses);
+    }
+
+    [Fact]
+    public void FromTheRidgeBuoyThePlainIsInSightAndTheFarSideOfTheCrestIsNot()
+    {
+        // Arrange check of batch 13: the buoy at x = 100 000 stands 200 m west of the crest (x = 120 000), and the map
+        // gives what the plan needs without moving it. A point 150 m west is in clear sight; a point 150 m east of the
+        // crest is behind it.
+        var ground = Ground.SmallWorld;
+        Assert.True(Sightline.Clear(ground, Buoy.Ridge.XCm, Buoy.Ridge.ZCm, Buoy.Ridge.XCm - 15_000, 0));
+        Assert.False(Sightline.Clear(ground, Buoy.Ridge.XCm, Buoy.Ridge.ZCm, 135_000, 0));
+    }
+
+    [Fact]
+    public void AStandingWalkerIsSeenByHeatFromFiveHundredMetresOnAClearLine()
+    {
+        var strengths = FootSignature.Of(Pace.Walk, GroundKind.Soft, 0);
+
+        Assert.Equal(Channels.Heat, Sensing.Notices(Buoy.Ridge, strengths, 50_000) & Channels.Heat);
+        Assert.Equal(Channels.None, Sensing.Notices(Buoy.Ridge, strengths, 50_001) & Channels.Heat);
+    }
 
     [Fact]
     public void TheTestBuoyStandsOnSoftGround() =>
