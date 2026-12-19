@@ -6,10 +6,11 @@ using GenMesh = Gametest.Generators.Mesh;
 namespace Gametest.Client;
 
 /// <summary>
-/// The sheet drawer, started by <c>--sheet=carbine --recipes=&lt;path&gt; --out=&lt;dir&gt;</c>. It reads the
+/// The sheet drawer, started by <c>--sheet=carbine --recipes=&lt;path&gt; --out=&lt;dir&gt; [--approved=&lt;dir&gt;]</c>. It reads the
 /// recipe list, builds every carbine on this thread and checks its shape, lays them in a 5 × 4 grid seen from the
 /// carbine's right side at 1 m = 380 px, and writes <c>carbine-silhouette.png</c>, <c>carbine-lit.png</c> and the
-/// frozen measures as <c>carbine.tsv</c>. It prints <c>sheet: &lt;file&gt;</c> for each and quits with 0, or prints
+/// frozen measures as <c>carbine.tsv</c>, then cuts them into telephone pages under <c>phone/</c>, with the approved
+/// sheets beside the new ones when <c>--approved</c> holds usable ones. It prints <c>sheet: &lt;file&gt;</c> for each and quits with 0, or prints
 /// what went wrong and quits with 1. It needs a real display (xvfb will do), not <c>--headless</c>.
 /// </summary>
 public partial class SheetDrawer : Node
@@ -17,6 +18,7 @@ public partial class SheetDrawer : Node
     private const string SheetPrefix = "--sheet=";
     private const string RecipesPrefix = "--recipes=";
     private const string OutPrefix = "--out=";
+    private const string ApprovedPrefix = "--approved=";
     private const float CameraDistanceMetres = 10f;
     private const int FramesBeforeCapture = 3;
 
@@ -111,14 +113,16 @@ public partial class SheetDrawer : Node
 
         var silhouette = Path.Combine(outPath, "carbine-silhouette.png");
         ShowSilhouette();
-        if (!await Capture(silhouette))
+        var silhouetteImage = await Capture(silhouette);
+        if (silhouetteImage is null)
         {
             return;
         }
 
         var lit = Path.Combine(outPath, "carbine-lit.png");
         ShowLit();
-        if (!await Capture(lit))
+        var litImage = await Capture(lit);
+        if (litImage is null)
         {
             return;
         }
@@ -126,7 +130,119 @@ public partial class SheetDrawer : Node
         var measures = Path.Combine(outPath, "carbine.tsv");
         File.WriteAllText(measures, SheetLayout.MeasuresFile(recipes));
         GD.Print($"sheet: {measures}");
+
+        var approved = ReadApproved(Value(args, ApprovedPrefix));
+        if (!DrawPhonePages(outPath, recipes.Select(r => r.Name).ToList(), litImage, silhouetteImage, approved))
+        {
+            return;
+        }
+
         GetTree().Quit(0);
+    }
+
+    /// <summary>The approved lit and silhouette sheets, or null (with a line saying why) when there are none to use.</summary>
+    private static (Image Lit, Image Silhouette)? ReadApproved(string? dir)
+    {
+        if (dir is null)
+        {
+            GD.Print("phone: no approved sheets (none given)");
+            return null;
+        }
+
+        var images = new List<Image>();
+        foreach (var file in new[] { "carbine-lit.png", "carbine-silhouette.png" })
+        {
+            var path = Path.Combine(Path.GetFullPath(dir), file);
+            if (!File.Exists(path))
+            {
+                GD.Print($"phone: no approved sheets ({path} does not exist)");
+                return null;
+            }
+
+            var image = Image.LoadFromFile(path);
+            if (image is null || image.IsEmpty())
+            {
+                GD.Print($"phone: no approved sheets ({path} could not be read as an image)");
+                return null;
+            }
+
+            if (image.GetWidth() != SheetLayout.Width || image.GetHeight() != SheetLayout.Height)
+            {
+                GD.Print($"phone: no approved sheets ({path} is {image.GetWidth()} × {image.GetHeight()}, not {SheetLayout.Width} × {SheetLayout.Height})");
+                return null;
+            }
+
+            image.Convert(Image.Format.Rgb8);
+            images.Add(image);
+        }
+
+        return (images[0], images[1]);
+    }
+
+    /// <summary>Cuts the sheets into the telephone pages in <c>phone/</c> and lists them in <c>pages.tsv</c>.</summary>
+    private bool DrawPhonePages(
+        string outPath, List<string> names, Image lit, Image silhouette, (Image Lit, Image Silhouette)? approved)
+    {
+        var phoneDir = Path.Combine(outPath, "phone");
+        try
+        {
+            if (Directory.Exists(phoneDir))
+            {
+                Directory.Delete(phoneDir, true);
+            }
+
+            Directory.CreateDirectory(phoneDir);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Fail($"phone: {phoneDir} could not be cleared: {e.Message}");
+            return false;
+        }
+
+        var pages = PhoneLayout.Pages(names.Count, approved is not null);
+        foreach (var page in pages)
+        {
+            var image = Image.CreateEmpty(PhoneLayout.Width, PhoneLayout.Height, false, Image.Format.Rgb8);
+            image.Fill(Colors.White);
+            foreach (var p in page.Placements)
+            {
+                var source = (p.Source, p.Silhouette) switch
+                {
+                    (PhoneSource.New, false) => lit,
+                    (PhoneSource.New, true) => silhouette,
+                    (PhoneSource.Approved, false) => approved!.Value.Lit,
+                    _ => approved!.Value.Silhouette,
+                };
+                image.BlitRect(
+                    source,
+                    new Rect2I(p.SourceX, p.SourceY, SheetLayout.CellWidth, SheetLayout.CellHeight),
+                    new Vector2I(p.PageX, p.PageY));
+            }
+
+            var path = Path.Combine(phoneDir, $"{page.Letter}.png");
+            var error = image.SavePng(path);
+            if (error != Error.Ok)
+            {
+                Fail($"phone: {path} could not be saved: {error}");
+                return false;
+            }
+
+            GD.Print($"sheet: {path}");
+        }
+
+        var tsv = Path.Combine(phoneDir, "pages.tsv");
+        try
+        {
+            File.WriteAllText(tsv, PhoneLayout.PagesFile(pages, names));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Fail($"phone: {tsv} could not be written: {e.Message}");
+            return false;
+        }
+
+        GD.Print($"sheet: {tsv}");
+        return true;
     }
 
     private static string? Value(IEnumerable<string> args, string prefix)
@@ -248,7 +364,7 @@ public partial class SheetDrawer : Node
     }
 
     /// <summary>Lets a few frames be drawn, then saves the sheet's viewport as a PNG.</summary>
-    private async Task<bool> Capture(string path)
+    private async Task<Image?> Capture(string path)
     {
         for (var i = 0; i < FramesBeforeCapture; i++)
         {
@@ -259,24 +375,25 @@ public partial class SheetDrawer : Node
         if (image is null || image.IsEmpty())
         {
             Fail("sheet: the viewport gave no image (is there a display?)");
-            return false;
+            return null;
         }
 
         if (image.GetWidth() != SheetLayout.Width || image.GetHeight() != SheetLayout.Height)
         {
             Fail($"sheet: the image is {image.GetWidth()} × {image.GetHeight()}, not {SheetLayout.Width} × {SheetLayout.Height}");
-            return false;
+            return null;
         }
 
         var error = image.SavePng(path);
         if (error != Error.Ok)
         {
             Fail($"sheet: {path} could not be saved: {error}");
-            return false;
+            return null;
         }
 
         GD.Print($"sheet: {path}");
-        return true;
+        image.Convert(Image.Format.Rgb8);
+        return image;
     }
 
     private void Fail(string message)
