@@ -3,7 +3,7 @@ using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules;
 
-/// <summary>The words of the channels panel: what the own signature gives on each channel and which channel gave the player away.</summary>
+/// <summary>The words of the channels panel: the strength the own signature gives on each channel and which channel gave the player away.</summary>
 public static class ChannelPanel
 {
     /// <summary>The lines of the panel for the own <paramref name="you"/>.</summary>
@@ -56,7 +56,7 @@ public static class ChannelPanel
     {
         var line = strength == 0
             ? $"{label} 0 · gives nothing"
-            : $"{label} {strength} · carries {Sensing.ReachCm(strength, 100) / 100} m";
+            : $"{label} {strength}";
         var ids = (notices ?? [])
             .Where(notice => (notice.Channels & (byte)channel) != 0)
             .Select(notice => notice.SensorId)

@@ -85,9 +85,9 @@ public class SensorTextTests
     [Fact]
     public void TheDistanceIsOnTheGroundPlaneRoundedDown()
     {
-        // 70 711 on each axis is 100 000.64 cm, which rounds down to 100 000: named.
+        // 70 711 on each axis is 100 000.46 cm, which rounds down to 100 000: named.
         Assert.NotEqual("", SensorText.Line(null, ValleyX + 70_711, 70_711));
-        // 70 712 on each axis is 100 002.05 cm, which rounds down to 100 002: not named.
+        // 70 712 on each axis is 100 001.87 cm, which rounds down to 100 001: not named.
         Assert.Equal("", SensorText.Line(null, ValleyX + 70_712, 70_712));
     }
 

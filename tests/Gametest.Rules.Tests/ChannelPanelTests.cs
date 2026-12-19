@@ -22,9 +22,9 @@ public class ChannelPanelTests
         Assert.Equal(
             [
                 "Walking on firm ground",
-                "Heat 25 · carries 25 m",
-                "Sound 30 · carries 30 m · gave you away to the valley buoy",
-                "Vibration 12 · carries 12 m · gave you away to the valley buoy",
+                "Heat 25",
+                "Sound 30 · gave you away to the valley buoy",
+                "Vibration 12 · gave you away to the valley buoy",
                 "Light 0 · gives nothing",
             ],
             ChannelPanel.Lines(WithSignature(Walker(), Notice(1, Channels.Sound | Channels.Vibration))));
@@ -34,7 +34,7 @@ public class ChannelPanelTests
         Assert.Equal(
             [
                 "Standing still on firm ground",
-                "Heat 20 · carries 20 m",
+                "Heat 20",
                 "Sound 0 · gives nothing",
                 "Vibration 0 · gives nothing",
                 "Light 0 · gives nothing",
@@ -45,7 +45,7 @@ public class ChannelPanelTests
     [Fact]
     public void TwoBuoysOnHeatAreNamedInIdOrder() =>
         Assert.Equal(
-            "Heat 25 · carries 25 m · gave you away to the valley buoy and the ridge buoy",
+            "Heat 25 · gave you away to the valley buoy and the ridge buoy",
             ChannelPanel.Lines(WithSignature(
                 Walker(),
                 Notice(2, Channels.Heat),
@@ -54,7 +54,7 @@ public class ChannelPanelTests
     [Fact]
     public void ThreeBuoysAreAllJoinedWithAnd() =>
         Assert.Equal(
-            "Heat 25 · carries 25 m · gave you away to the valley buoy and the ridge buoy and buoy 3",
+            "Heat 25 · gave you away to the valley buoy and the ridge buoy and buoy 3",
             ChannelPanel.Lines(WithSignature(
                 Walker(),
                 Notice(3, Channels.Heat),
@@ -64,7 +64,7 @@ public class ChannelPanelTests
     [Fact]
     public void TheSameBuoyTwiceIsNamedOnce() =>
         Assert.Equal(
-            "Heat 25 · carries 25 m · gave you away to the valley buoy",
+            "Heat 25 · gave you away to the valley buoy",
             ChannelPanel.Lines(WithSignature(
                 Walker(),
                 Notice(1, Channels.Heat),
@@ -74,8 +74,8 @@ public class ChannelPanelTests
     public void ABuoyIsNamedOnlyOnItsOwnChannels()
     {
         var lines = ChannelPanel.Lines(WithSignature(Walker(light: 5), Notice(1, Channels.Light)));
-        Assert.Equal("Heat 25 · carries 25 m", lines[1]);
-        Assert.Equal("Light 5 · carries 5 m · gave you away to the valley buoy", lines[4]);
+        Assert.Equal("Heat 25", lines[1]);
+        Assert.Equal("Light 5 · gave you away to the valley buoy", lines[4]);
         Assert.DoesNotContain("Nothing gave you away", lines);
     }
 
@@ -114,7 +114,7 @@ public class ChannelPanelTests
     [Fact]
     public void AnUnknownSensorIdIsNamedByItsNumber() =>
         Assert.Equal(
-            "Heat 25 · carries 25 m · gave you away to buoy 7",
+            "Heat 25 · gave you away to buoy 7",
             ChannelPanel.Lines(WithSignature(Walker(), Notice(7, Channels.Heat)))[1]);
 
     [Fact]
@@ -124,9 +124,9 @@ public class ChannelPanelTests
             ChannelPanel.Lines(WithSignature(Walker(sound: 0), Notice(1, Channels.Sound)))[2]);
 
     [Fact]
-    public void ReachIsWholeMetresRoundedDown() =>
+    public void AStrengthIsGivenAsItIsWithoutAReach() =>
         Assert.Equal(
-            "Heat 1 · carries 1 m",
+            "Heat 1",
             ChannelPanel.Lines(WithSignature(Walker(heat: 1)))[1]);
 
     [Fact]

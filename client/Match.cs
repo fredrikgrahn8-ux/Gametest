@@ -1396,8 +1396,12 @@ public partial class Match : Node3D
         var text = string.Join("\n", lines);
         if (text != channelsPanel.Text)
         {
+            var firstLine = channelsPanel.Text.Split('\n')[0];
             channelsPanel.Text = text;
-            GD.Print($"match: {lines[0]}");
+            if (lines[0] != firstLine)
+            {
+                GD.Print($"match: {lines[0]}");
+            }
         }
     }
 
