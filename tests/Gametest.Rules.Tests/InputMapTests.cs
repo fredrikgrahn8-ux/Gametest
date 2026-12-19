@@ -72,4 +72,13 @@ public partial class InputMapTests
         Assert.Contains("\"physical_keycode\":4194326", actions["creep"], StringComparison.Ordinal);
         Assert.Equal(["button 1"], GamepadControls(actions["creep"]));
     }
+
+    [Fact]
+    public void ChannelsIsCAndThePadsYButton()
+    {
+        var actions = ClientProject.InputActions();
+        Assert.True(actions.ContainsKey("channels"), "channels is missing");
+        Assert.Contains("\"physical_keycode\":67", actions["channels"], StringComparison.Ordinal);
+        Assert.Equal(["button 3"], GamepadControls(actions["channels"]));
+    }
 }
