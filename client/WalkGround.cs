@@ -11,20 +11,23 @@ namespace Gametest.Client;
 /// capsule walked by the keys and the mouse. No server. The heights are baked on a background thread while "Baking
 /// the ground…" shows; the grid becomes a 32-bit float image in metres that Terrain3D imports at the spacing as its
 /// vertex spacing. The body starts at x = +1200 m, z = 0, 2 m above the ground, held still until the ground's collision
-/// is under it (or 2 s have passed). The corner shows <c>fps &lt;now&gt;, lowest &lt;m&gt;</c>, m the lowest second of the
-/// last ten since the body stood.
-/// Opened from the start menu, or by the start option <c>--walk-ground[=100|150|230]</c> (230 when no spacing is given),
+/// is under it (or 2 s have passed). The corner shows <c>fps &lt;now&gt;, lowest &lt;m&gt;, since standing &lt;k&gt;</c>: m the
+/// lowest second of the last ten, k the lowest since the body last stood. Key F turns the sun's shadow off and on, key G
+/// Terrain3D's vertex grid.
+/// Opened from the start menu, or by the start option <c>--walk-ground[=100|150|230]</c> (1 m when no spacing is given),
 /// which also prints <c>walk-ground: &lt;spacing&gt; cm, &lt;n&gt; x &lt;n&gt;, baked in &lt;t&gt; ms, standing at &lt;h&gt; m</c> when the
 /// body first stands, and the fps line 10 s after that. <c>--walk-ground-shot=&lt;file.png&gt;</c> also saves the window
-/// then and quits.
+/// then and quits; <c>--walk-ground-no-shadow</c> and <c>--walk-ground-grid</c> start as keys F and G would leave it.
 /// </summary>
 public partial class WalkGround : Node3D
 {
     private const string Option = "--walk-ground";
     private const string ShotOption = "--walk-ground-shot=";
-    private const int DefaultSpacingCm = 230;
+    private const string NoShadowOption = "--walk-ground-no-shadow";
+    private const string GridOption = "--walk-ground-grid";
+    private const int DefaultSpacingCm = 100;
     private const int RegionSize = 1024;
-    private const float WorldOriginMetres = -2000f;
+    private const int WorldOriginCm = -200_000;
     private const int StartXCm = 120_000;
     private const int StartZCm = 0;
     private const float DropMetres = 2f;
@@ -40,11 +43,15 @@ public partial class WalkGround : Node3D
     private static readonly Color EarthColour = new(0.4f, 0.32f, 0.22f);
     private const int FpsWindowSeconds = 10;
 
+    // Three points on the western slope of the ridge, z = 0, where an offset of the image would show in the heights.
+    private static readonly int[] CheckXCm = [110_000, 105_000, 90_000];
+
     // Terrain3D's Terrain3DCollision.CollisionMode.DYNAMIC_GAME: collision is built around the collision target.
     private const int CollisionDynamicGame = 1;
 
     private readonly Queue<int> fpsSeconds = new();
     private double fpsClock;
+    private int? lowestSinceStanding;
     private int fpsFrames;
     private int spacingCm = DefaultSpacingCm;
     private int bakeGeneration;
@@ -52,6 +59,13 @@ public partial class WalkGround : Node3D
     private string? shotPath;
 
     private Node3D? terrain;
+    private DirectionalLight3D sun = null!;
+    private bool vertexGrid;
+
+    // Terrain3D puts an imported image on its own vertex grid (multiples of the spacing from 0). The samples start at
+    // −2000 m, which is not on that grid at 1.5 m or 2.3 m (1 m short of −2001), so the drawn ground lies this far west
+    // and south of the samples' own coordinates; the scene draws everything shifted by it. 0 at 1 m, 1 m at 1.5 and 2.3.
+    private float drawShift;
     private CharacterBody3D body = null!;
     private Camera3D camera = null!;
     private Label status = null!;
@@ -71,7 +85,7 @@ public partial class WalkGround : Node3D
     public static bool Asked(IReadOnlyList<string> args) =>
         args.Any(a => a == Option || a.StartsWith(Option + "=", StringComparison.Ordinal));
 
-    /// <summary>The spacing the command line asks for: 100, 150 or 230; 230 when none is given; null when not one of those.</summary>
+    /// <summary>The spacing the command line asks for: 100, 150 or 230; 100 when none is given; null when not one of those.</summary>
     public static int? SpacingAsked(IReadOnlyList<string> args)
     {
         var given = args.LastOrDefault(a => a.StartsWith(Option + "=", StringComparison.Ordinal));
@@ -81,7 +95,7 @@ public partial class WalkGround : Node3D
         }
 
         return int.TryParse(given.AsSpan(Option.Length + 1), NumberStyles.None, CultureInfo.InvariantCulture, out var cm)
-               && Array.IndexOf(GroundSamples.Spacings, cm) >= 0
+               && GroundSamples.Spacings.Contains(cm)
             ? cm
             : null;
     }
@@ -106,6 +120,15 @@ public partial class WalkGround : Node3D
         camera = GetNode<Camera3D>("Body/Camera");
         status = GetNode<Label>("%Status");
         fps = GetNode<Label>("%Fps");
+        sun = GetNode<DirectionalLight3D>("Sun");
+        if (fromCommandLine)
+        {
+            // Test-only start options: the state keys F and G would otherwise give.
+            var args = OS.GetCmdlineUserArgs();
+            sun.ShadowEnabled = !args.Contains(NoShadowOption);
+            vertexGrid = args.Contains(GridOption);
+        }
+
         GetNode<Button>("%Back").Pressed += () =>
         {
             Input.MouseMode = Input.MouseModeEnum.Visible;
@@ -219,6 +242,15 @@ public partial class WalkGround : Node3D
             case InputEventKey { Pressed: true, PhysicalKeycode: Key.Escape }:
                 Input.MouseMode = Input.MouseModeEnum.Visible;
                 break;
+            case InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.F }:
+                sun.ShadowEnabled = !sun.ShadowEnabled;
+                GD.Print($"walk-ground: the sun's shadow {(sun.ShadowEnabled ? "on" : "off")}");
+                break;
+            case InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.G }:
+                vertexGrid = !vertexGrid;
+                ShowVertexGrid();
+                GD.Print($"walk-ground: the vertex grid {(vertexGrid ? "on" : "off")}");
+                break;
             case InputEventMouseButton { Pressed: true }:
                 Input.MouseMode = Input.MouseModeEnum.Captured;
                 break;
@@ -255,12 +287,22 @@ public partial class WalkGround : Node3D
             }
 
             await DropTerrain().ConfigureAwait(true);
+            if (!IsInstanceValid(this) || generation != bakeGeneration || !IsInsideTree())
+            {
+                return;
+            }
+
             status.Text = "Handing the ground to Terrain3D…";
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             if (!IsInstanceValid(this) || generation != bakeGeneration || !IsInsideTree())
             {
                 return;
             }
+
+            // The first bake puts the body at the start point; a later one keeps it where it walked to, inside the world.
+            var xCm = placed ? WorldCm(body.GlobalPosition.X) : StartXCm;
+            var zCm = placed ? WorldCm(body.GlobalPosition.Z) : StartZCm;
+            placed = true;
 
             var importClock = Stopwatch.StartNew();
             using (var image = Image.CreateFromData(size, size, false, Image.Format.Rf, bytes))
@@ -269,22 +311,22 @@ public partial class WalkGround : Node3D
             }
 
             var importMs = importClock.ElapsedMilliseconds;
-
-            // The first bake puts the body at the start point; a later one keeps it where it walked to, inside the world.
-            var at = body.GlobalPosition;
-            var xCm = placed ? Math.Clamp((int)MathF.Round(at.X * 100), -199_000, 199_000) : StartXCm;
-            var zCm = placed ? Math.Clamp((int)MathF.Round(at.Z * 100), -199_000, 199_000) : StartZCm;
-            placed = true;
+            CompareDrawn(cm);
             var ground = Lift(xCm, zCm);
             GD.Print(string.Create(
                 CultureInfo.InvariantCulture,
                 $"walk-ground: {cm} cm, imported by Terrain3D in {importMs} ms; the ground under the body is at {ground:0.00} m"));
-            status.Text = $"Ground at {cm / 100f:0.0#} m between points. Click to walk (WASD, Shift runs), Esc frees the mouse.";
+            status.Text = string.Create(
+                CultureInfo.InvariantCulture,
+                $"Ground at {cm / 100f:0.0#} m between points. Click to walk (WASD, Shift runs), Esc frees the mouse, F shadow, G grid.");
         }
-        catch (Exception e) when (e is not OutOfMemoryException)
+        catch (Exception e)
         {
             GD.PrintErr($"walk-ground: the ground at {cm} cm could not be made: {e}");
-            status.Text = $"The ground at {cm / 100f:0.0#} m could not be made: {e.Message}";
+            if (IsInstanceValid(this))
+            {
+                status.Text = $"The ground at {cm / 100f:0.0#} m could not be made: {e.Message}";
+            }
         }
         finally
         {
@@ -295,6 +337,42 @@ public partial class WalkGround : Node3D
             }
         }
     }
+
+    /// <summary>
+    /// Compares the height Terrain3D draws with the ground's own near three points on the ridge's western slope and
+    /// prints the largest differences: at the nearest sample points, where they must agree if the image sits where
+    /// the heights were sampled, and at the points themselves, between samples, where the drawn ground is Terrain3D's
+    /// interpolation and the ground's finer unevenness is lost.
+    /// </summary>
+    private void CompareDrawn(int cm)
+    {
+        if (terrain?.Get("data").AsGodotObject() is not { } data)
+        {
+            return;
+        }
+
+        var atSamples = 0f;
+        var between = 0f;
+        var zCm = OnSamples(0, cm);
+        foreach (var xCm in CheckXCm)
+        {
+            var sampleXCm = OnSamples(xCm, cm);
+            atSamples = Math.Max(atSamples, Math.Abs(DrawnHeight(data, sampleXCm, zCm) - (Ground.SmallWorld.HeightCm(sampleXCm, zCm) / 100f)));
+            between = Math.Max(between, Math.Abs(DrawnHeight(data, xCm, 0) - (Ground.SmallWorld.HeightCm(xCm, 0) / 100f)));
+        }
+
+        GD.Print(string.Create(
+            CultureInfo.InvariantCulture,
+            $"walk-ground: drawn vs ground at {cm} cm: {atSamples:0.000} m; between samples {between:0.000} m"));
+    }
+
+    /// <summary>The sample point nearest <paramref name="worldCm"/> at <paramref name="cm"/>, along one axis.</summary>
+    private static int OnSamples(int worldCm, int cm) =>
+        WorldOriginCm + ((int)Math.Round((worldCm - WorldOriginCm) / (double)cm) * cm);
+
+    /// <summary>Terrain3D's drawn height at the world point (<paramref name="xCm"/>, <paramref name="zCm"/>), in metres.</summary>
+    private float DrawnHeight(GodotObject data, int xCm, int zCm) =>
+        data.Call("get_height", new Vector3((xCm / 100f) - drawShift, 0, (zCm / 100f) - drawShift)).AsSingle();
 
     private void SetSpacingButtons(bool enabled)
     {
@@ -312,9 +390,10 @@ public partial class WalkGround : Node3D
     {
         var ground = Ground.SmallWorld.HeightCm(xCm, zCm) / 100f;
         body.Velocity = Vector3.Zero;
-        body.GlobalPosition = new Vector3(xCm / 100f, ground + DropMetres + (CapsuleHeight / 2), zCm / 100f);
+        body.GlobalPosition = new Vector3((xCm / 100f) - drawShift, ground + DropMetres + (CapsuleHeight / 2), (zCm / 100f) - drawShift);
         held = true;
         heldSinceMs = Time.GetTicksMsec();
+        ResetFps();
         return ground;
     }
 
@@ -360,9 +439,16 @@ public partial class WalkGround : Node3D
         terrain.Call("change_region_size", RegionSize);
         terrain.Set("collision_target", body);
         terrain.Set("collision_mode", CollisionDynamicGame);
+        ShowVertexGrid();
         var data = terrain.Get("data").AsGodotObject();
+
+        // The vertex at or west of the samples' first point; the image is placed a quarter of a step past it, so
+        // Terrain3D's rounding to its grid lands on that vertex whether it rounds down or to the nearest.
+        var vertexCm = (int)Math.Floor(WorldOriginCm / (double)cm) * cm;
+        drawShift = (WorldOriginCm - vertexCm) / 100f;
+        var place = (vertexCm + (cm / 4f)) / 100f;
         using var images = new Godot.Collections.Array { image, default, default };
-        data.Call("import_images", images, new Vector3(WorldOriginMetres, 0, WorldOriginMetres), 0f, 1f);
+        data.Call("import_images", images, new Vector3(place, 0, place), 0f, 1f);
     }
 
     /// <summary>
@@ -393,6 +479,29 @@ public partial class WalkGround : Node3D
         target.Set("assets", assets);
     }
 
+    /// <summary>The world coordinate in whole centimetres of a drawn coordinate, kept 10 m inside the world.</summary>
+    private int WorldCm(float drawnMetres) =>
+        Math.Clamp((int)MathF.Round((drawnMetres + drawShift) * 100), -199_000, 199_000);
+
+    /// <summary>Terrain3D's vertex grid overlay (its material's <c>show_vertex_grid</c>), on or off as key G left it.</summary>
+    private void ShowVertexGrid()
+    {
+        if (terrain?.Get("material").AsGodotObject() is { } material)
+        {
+            material.Set("show_vertex_grid", vertexGrid);
+        }
+    }
+
+    /// <summary>Empties the fps window: it and the lowest since standing start again when the body is released.</summary>
+    private void ResetFps()
+    {
+        fpsSeconds.Clear();
+        fpsClock = 0;
+        fpsFrames = 0;
+        lowestSinceStanding = null;
+        fps.Text = $"fps {(int)Engine.GetFramesPerSecond()}, lowest -, since standing -";
+    }
+
     /// <summary>Holds the body still until a ray straight down from it meets the ground's collision, or 2 s pass.</summary>
     private void Hold()
     {
@@ -413,10 +522,7 @@ public partial class WalkGround : Node3D
             }
 
             // The fps window starts when the body stands free, so the bake and the import do not count as lows.
-            fpsSeconds.Clear();
-            fpsClock = 0;
-            fpsFrames = 0;
-            fps.Text = $"fps {(int)Engine.GetFramesPerSecond()}, lowest -";
+            ResetFps();
         }
     }
 
@@ -427,8 +533,8 @@ public partial class WalkGround : Node3D
     private void CatchFall()
     {
         var at = body.GlobalPosition;
-        var xCm = Math.Clamp((int)MathF.Round(at.X * 100), -199_000, 199_000);
-        var zCm = Math.Clamp((int)MathF.Round(at.Z * 100), -199_000, 199_000);
+        var xCm = WorldCm(at.X);
+        var zCm = WorldCm(at.Z);
         var feet = at.Y - (CapsuleHeight / 2);
         if (feet >= (Ground.SmallWorld.HeightCm(xCm, zCm) / 100f) - FallLimitMetres)
         {
@@ -442,8 +548,8 @@ public partial class WalkGround : Node3D
     }
 
     /// <summary>
-    /// The corner line: the frames counted over the last whole second, and the lowest such second of the last ten
-    /// since the body stood. The seconds are this scene's own, so none starts before the body is released.
+    /// The corner line: the frames counted over the last whole second, the lowest such second of the last ten, and
+    /// the lowest since the body last stood. The seconds are this scene's own, so none starts before the release.
     /// </summary>
     private void CountFps(double delta)
     {
@@ -459,7 +565,7 @@ public partial class WalkGround : Node3D
         fpsFrames = 0;
         if (held)
         {
-            fps.Text = $"fps {now}, lowest -";
+            fps.Text = $"fps {now}, lowest -, since standing -";
             return;
         }
 
@@ -469,7 +575,8 @@ public partial class WalkGround : Node3D
             fpsSeconds.Dequeue();
         }
 
-        fps.Text = $"fps {now}, lowest {fpsSeconds.Min()}";
+        lowestSinceStanding = Math.Min(lowestSinceStanding ?? now, now);
+        fps.Text = $"fps {now}, lowest {fpsSeconds.Min()}, since standing {lowestSinceStanding}";
     }
 
     private void Save(string path)

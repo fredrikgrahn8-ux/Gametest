@@ -7,7 +7,7 @@ namespace Gametest.Logic;
 public static class GroundSamples
 {
     /// <summary>The grid spacings in centimetres: 1 m, 1.5 m and 2.3 m.</summary>
-    public static readonly int[] Spacings = [100, 150, 230];
+    public static readonly IReadOnlyList<int> Spacings = [100, 150, 230];
 
     private const int WorldSizeCm = 2 * CoarseMap.HalfSizeCm;
 
@@ -41,7 +41,7 @@ public static class GroundSamples
 
     private static void RequireKnown(int spacingCm)
     {
-        if (Array.IndexOf(Spacings, spacingCm) < 0)
+        if (!Spacings.Contains(spacingCm))
         {
             throw new ArgumentOutOfRangeException(nameof(spacingCm), spacingCm, "The spacing must be 100, 150 or 230 cm.");
         }
