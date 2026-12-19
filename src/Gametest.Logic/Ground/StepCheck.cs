@@ -34,7 +34,7 @@ public static class StepCheck
     /// <summary>The distance between two samples along the line, in centimetres.</summary>
     public const int SampleEveryCm = 100;
 
-    /// <summary>The most client turns one step may be credited with, 5 seconds at 10 turns a second.</summary>
+    /// <summary>The most client turns one step may be credited with, a little over 3 seconds at the 15 client turns a second of <c>Protocol.ClientTurnsPerSecond</c>.</summary>
     public const uint MaxStepClientTurns = 50;
 
     /// <summary>Judges a step from one point to another over some client turns.</summary>

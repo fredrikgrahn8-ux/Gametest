@@ -531,10 +531,16 @@ public sealed class CellHost
                     // here moves with it, so this side's watchers see no hold until the new owner's shadow comes.
                     if (forwards.TryGetValue(envelope.PlayerId, out var forward))
                     {
-                        toServers.Add((Subjects.Cell(forward.Server, "state"), item.Data, null));
-                        if (fromClient is PlayerState forwarded)
+                        // A state is checked against the bridge's last good state first: a refused one is not taken,
+                        // not forwarded, and the client, still connected here, is put back.
+                        if (fromClient is PlayerState forwarded
+                            && cell.UpdateBridge(envelope.PlayerId, forwarded, out var bridgeRefusal) == UpdateResult.Refused)
                         {
-                            cell.UpdateBridge(envelope.PlayerId, forwarded);
+                            AnnounceRefusal(envelope.PlayerId, bridgeRefusal, toPlayers);
+                        }
+                        else
+                        {
+                            toServers.Add((Subjects.Cell(forward.Server, "state"), item.Data, null));
                         }
                     }
                     else if (fromClient is Mark)
@@ -561,17 +567,9 @@ public sealed class CellHost
                     else if (fromClient is PlayerState state)
                     {
                         var result = cell.Update(envelope.PlayerId, state, out var refusal);
-                        if (result == UpdateResult.Refused && refusal is not null)
+                        if (result == UpdateResult.Refused)
                         {
-                            if (refusal.PutBack is { } putBack)
-                            {
-                                toPlayers.Add((envelope.PlayerId, true, putBack));
-                            }
-
-                            if (refusal.LogCount is { } count)
-                            {
-                                log.WriteLine($"step refused: player {envelope.PlayerId}, {Reason(refusal.Verdict)}, {count.ToString(CultureInfo.InvariantCulture)} in the last 10 s");
-                            }
+                            AnnounceRefusal(envelope.PlayerId, refusal, toPlayers);
                         }
                         else if (result == UpdateResult.TakenUp)
                         {
@@ -581,8 +579,11 @@ public sealed class CellHost
                         else if (result == UpdateResult.Ignored)
                         {
                             // A player whose hand-over is held is still routed here; its bridge follows it, as it
-                            // does while its states are forwarded.
-                            cell.UpdateBridge(envelope.PlayerId, state);
+                            // does while its states are forwarded, and a refused state is put back the same way.
+                            if (cell.UpdateBridge(envelope.PlayerId, state, out var heldRefusal) == UpdateResult.Refused)
+                            {
+                                AnnounceRefusal(envelope.PlayerId, heldRefusal, toPlayers);
+                            }
                         }
                     }
                 }
@@ -629,12 +630,33 @@ public sealed class CellHost
         }
     }
 
+    // A refused step: the put-back, if one is due, and the log line, if one is.
+    private void AnnounceRefusal(int playerId, StepRefusal? refusal, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
+    {
+        if (refusal is null)
+        {
+            return;
+        }
+
+        if (refusal.PutBack is { } putBack)
+        {
+            toPlayers.Add((playerId, true, putBack));
+        }
+
+        if (refusal.LogCount is { } count)
+        {
+            log.WriteLine($"step refused: player {playerId}, {Reason(refusal.Verdict)}, {count.ToString(CultureInfo.InvariantCulture)} in the last 10 s");
+        }
+    }
+
     private static string Reason(StepVerdict verdict) => verdict switch
     {
         StepVerdict.TooFast => "too fast",
         StepVerdict.Impassable => "impassable ground",
         StepVerdict.Blocked => "blocked",
-        _ => "stale",
+        StepVerdict.Stale => "stale",
+        StepVerdict.Taken => throw new ArgumentOutOfRangeException(nameof(verdict), verdict, "A taken step is not a refusal."),
+        _ => throw new ArgumentOutOfRangeException(nameof(verdict), verdict, "Unknown verdict."),
     };
 
     // A shot fired here, or taken from a shooter's copy: the damage, and the target's suit and body when it is ours. A

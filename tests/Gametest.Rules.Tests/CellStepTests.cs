@@ -201,6 +201,67 @@ public class CellStepTests
     }
 
     [Fact]
+    public void AStateSentDuringTheHandOverIsCheckedToo()
+    {
+        var from = new Cell(World);
+        from.Join(1, At(Run.X, Run.Z), "abc");
+        from.Update(1, new PlayerState(20, At(Run.X + 1000, Run.Z)));
+        from.Release(1);
+
+        var teleport = from.UpdateBridge(1, new PlayerState(21, At(Run.X + 9000, Run.Z)), out var refusal);
+        var honest = from.UpdateBridge(1, new PlayerState(30, At(Run.X + 1500, Run.Z)), out var none);
+
+        Assert.Equal(UpdateResult.Refused, teleport);
+        Assert.Equal(new PutBack(20, At(Run.X + 1000, Run.Z)), refusal!.PutBack);
+        Assert.Equal(UpdateResult.Updated, honest);
+        Assert.Null(none);
+        var to = new Cell(World);
+        to.Adopt(from.Latest(new HandOver(1, At(Run.X + 1000, Run.Z), 20)));
+        Assert.Equal([(1, At(Run.X + 1500, Run.Z))], to.Members);
+    }
+
+    [Fact]
+    public void ARefusedBridgeStateIsNeverHandedOver()
+    {
+        var from = new Cell(World);
+        from.Join(1, At(Run.X, Run.Z), "abc");
+        from.Update(1, new PlayerState(20, At(Run.X + 1000, Run.Z)));
+        var handOver = from.Release(1)!;
+        from.UpdateBridge(1, new PlayerState(21, At(Run.X + 9000, Run.Z)));
+
+        var to = new Cell(World);
+        to.Adopt(from.Latest(handOver));
+
+        Assert.Equal([(1, At(Run.X + 1000, Run.Z))], to.Members);
+    }
+
+    [Fact]
+    public void AnExpectedPlayersFirstStateIsCheckedFromItsBridgeWhenThereIsOne()
+    {
+        var cell = new Cell(World);
+        cell.Join(1, At(Run.X, Run.Z), "abc");
+        cell.Update(1, new PlayerState(20, At(Run.X + 1000, Run.Z)));
+        cell.Release(1);
+        cell.Expect(1);
+
+        var wild = cell.Update(1, new PlayerState(21, At(Run.X + 9000, Run.Z)), out var refusal);
+        var honest = cell.Update(1, new PlayerState(30, At(Run.X + 1500, Run.Z)));
+
+        Assert.Equal(UpdateResult.Refused, wild);
+        Assert.Equal(new PutBack(20, At(Run.X + 1000, Run.Z)), refusal!.PutBack);
+        Assert.Equal(UpdateResult.TakenUp, honest);
+    }
+
+    [Fact]
+    public void AnExpectedPlayerWithoutABridgeIsTakenUpAsItIs()
+    {
+        var cell = new Cell(World);
+        cell.Expect(5);
+
+        Assert.Equal(UpdateResult.TakenUp, cell.Update(5, new PlayerState(9, At(Run.X + 9000, Run.Z))));
+    }
+
+    [Fact]
     public void ACellWithoutGroundTakesEveryState()
     {
         var cell = new Cell();

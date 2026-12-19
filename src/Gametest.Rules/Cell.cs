@@ -52,6 +52,9 @@ public sealed class Cell
 
     private readonly Ground? ground;
 
+    // The refusals of released and expected players, by id, so a put-back and a log line keep their rate on a bridge.
+    private readonly Dictionary<int, RefusalLog> bridgeRefusals = [];
+
     private readonly SortedDictionary<int, Member> members = [];
     private readonly SortedDictionary<int, (Other[] Players, uint Turn)> shadows = [];
 
@@ -158,12 +161,22 @@ public sealed class Cell
         refusal = null;
         if (!members.TryGetValue(playerId, out var member))
         {
-            if (!expected.Remove(playerId))
+            if (!expected.Contains(playerId))
             {
                 return UpdateResult.Ignored;
             }
 
-            var takenUp = bridges.TryGetValue(playerId, out var bridge)
+            // A bridge here is the only state the saving gave: the first state is a step from it. Without one there is
+            // nothing to judge it against, and it is taken as it is.
+            var hasBridge = bridges.TryGetValue(playerId, out var bridge);
+            if (hasBridge && Judge(bridge.State, bridge.LastTurn, message) is { } verdict)
+            {
+                refusal = Refusals(playerId).Refuse(verdict, Turn, playerId, bridge.LastTurn ?? 0, bridge.State);
+                return UpdateResult.Refused;
+            }
+
+            expected.Remove(playerId);
+            var takenUp = hasBridge
                 ? new Member(message.State, message.Turn, bridge.Place, bridge.Helmet, bridge.Condition, bridge.ShotTurn)
                 : new Member(message.State, message.Turn, 0, HelmetKind.Simple, Condition.Fresh, 0);
             Add(playerId, takenUp);
@@ -175,34 +188,53 @@ public sealed class Cell
             return UpdateResult.Ignored;
         }
 
-        if (ground is not null)
+        if (Judge(member.State, member.LastTurn, message) is { } refused)
         {
-            var elapsed = member.LastTurn is { } from ? message.Turn - from : StepCheck.MaxStepClientTurns;
-            var verdict = StepCheck.Check(
-                ground,
-                member.State.XCm,
-                member.State.ZCm,
-                message.State.XCm,
-                message.State.ZCm,
-                elapsed,
-                Protocol.Protocol.ClientTurnsPerSecond,
-                []);
-            if (verdict == StepVerdict.Stale && message.State.XCm == member.State.XCm && message.State.ZCm == member.State.ZCm)
-            {
-                // The same turn again at the same place: a duplicate, or a turn of heading only.
-                member.Take(message.State, message.Turn);
-                return UpdateResult.Updated;
-            }
-
-            if (verdict != StepVerdict.Taken)
-            {
-                refusal = member.Refuse(verdict, Turn, playerId);
-                return UpdateResult.Refused;
-            }
+            refusal = member.Refusals.Refuse(refused, Turn, playerId, member.LastTurn ?? 0, member.State);
+            return UpdateResult.Refused;
         }
 
         member.Take(message.State, message.Turn);
         return UpdateResult.Updated;
+    }
+
+    // The verdict on a state as a step from the last good one, or null when it is taken. A state at the last turn and the
+    // last place is a duplicate, or a turn of heading only, and is taken. Without a ground every state is taken.
+    private StepVerdict? Judge(State from, uint? fromTurn, PlayerState message)
+    {
+        if (ground is null)
+        {
+            return null;
+        }
+
+        var elapsed = fromTurn is { } t ? message.Turn - t : StepCheck.MaxStepClientTurns;
+        var verdict = StepCheck.Check(
+            ground,
+            from.XCm,
+            from.ZCm,
+            message.State.XCm,
+            message.State.ZCm,
+            elapsed,
+            Protocol.Protocol.ClientTurnsPerSecond,
+            []);
+        if (verdict == StepVerdict.Stale && message.State.XCm == from.XCm && message.State.ZCm == from.ZCm)
+        {
+            return null;
+        }
+
+        return verdict == StepVerdict.Taken ? null : verdict;
+    }
+
+    // The refusals of a player that is not a member: a released one with a bridge, or an expected one.
+    private RefusalLog Refusals(int playerId)
+    {
+        if (!bridgeRefusals.TryGetValue(playerId, out var log))
+        {
+            log = new RefusalLog();
+            bridgeRefusals[playerId] = log;
+        }
+
+        return log;
     }
 
     /// <summary>Removes a player, or forgets an expected one, and returns the leave message for each remaining player.</summary>
@@ -269,6 +301,7 @@ public sealed class Cell
         }
 
         locks.Remove(playerId);
+        bridgeRefusals[playerId] = member.Refusals;
 
         bridges[playerId] = (member.State, Turn, member.LastTurn, member.State, member.Place, HowMoves(member), member.Helmet, member.Condition, member.ShotTurn);
         return new HandOver(
@@ -287,15 +320,35 @@ public sealed class Cell
     /// forwards to the new owner; older turns, and players without a bridge, are ignored. The bridge's lifetime
     /// still counts from the release.
     /// </summary>
-    public void UpdateBridge(int playerId, PlayerState message)
+    public UpdateResult UpdateBridge(int playerId, PlayerState message) => UpdateBridge(playerId, message, out _);
+
+    /// <summary>
+    /// As <see cref="UpdateBridge(int, PlayerState)"/>, and the state is judged as a step from the bridge's own last good
+    /// state and turn, like a member's (<see cref="Update(int, PlayerState, out StepRefusal?)"/>). A refused state is not
+    /// taken, so it is not handed over and not to be forwarded; <paramref name="refusal"/> says why and whether the player
+    /// is to be put back. Older turns, and players without a bridge, are <see cref="UpdateResult.Ignored"/>.
+    /// </summary>
+    /// <param name="playerId">The player.</param>
+    /// <param name="message">The state it sent.</param>
+    /// <param name="refusal">The refusal, or null.</param>
+    /// <returns>Updated, Ignored or Refused.</returns>
+    public UpdateResult UpdateBridge(int playerId, PlayerState message, out StepRefusal? refusal)
     {
         ArgumentNullException.ThrowIfNull(message);
+        refusal = null;
         if (!bridges.TryGetValue(playerId, out var bridge) || (bridge.LastTurn is { } last && message.Turn < last))
         {
-            return;
+            return UpdateResult.Ignored;
+        }
+
+        if (Judge(bridge.State, bridge.LastTurn, message) is { } verdict)
+        {
+            refusal = Refusals(playerId).Refuse(verdict, Turn, playerId, bridge.LastTurn ?? 0, bridge.State);
+            return UpdateResult.Refused;
         }
 
         bridges[playerId] = bridge with { State = message.State, LastTurn = message.Turn };
+        return UpdateResult.Updated;
     }
 
     /// <summary>
@@ -387,6 +440,7 @@ public sealed class Cell
             }
 
             bridges.Remove(player.PlayerId);
+            bridgeRefusals.Remove(player.PlayerId);
         }
 
         return taken;
@@ -442,6 +496,7 @@ public sealed class Cell
         foreach (var id in bridges.Where(b => turn > b.Value.Turn && turn - b.Value.Turn > BridgeLifetimeTurns).Select(b => b.Key).ToList())
         {
             bridges.Remove(id);
+            bridgeRefusals.Remove(id);
         }
 
         var shadowed = shadows.Values.SelectMany(s => s.Players).Select(p => p.PlayerId).ToHashSet();
@@ -728,6 +783,7 @@ public sealed class Cell
         }
 
         bridges.Remove(playerId);
+        bridgeRefusals.Remove(playerId);
         expected.Remove(playerId);
     }
 
@@ -762,6 +818,41 @@ public sealed class Cell
         }
     }
 
+    /// <summary>One player's refusals: the put-back and log rates.</summary>
+    private sealed class RefusalLog
+    {
+        // The server turns of the refusals within the log window, the turn of the last put-back, and of the last log line.
+        private readonly List<uint> refusedAt = [];
+        private uint? putBackAt;
+        private uint? loggedAt;
+
+        /// <summary>
+        /// Counts a refusal at the server <paramref name="turn"/>: whether to put the player back now to the last good
+        /// state, and whether the refusal is to be logged, which is at the third within <see cref="RefusalWindowTurns"/>
+        /// turns and then at most once in that many turns.
+        /// </summary>
+        public StepRefusal Refuse(StepVerdict verdict, uint turn, int playerId, uint goodTurn, State good)
+        {
+            refusedAt.RemoveAll(t => turn - t >= RefusalWindowTurns);
+            refusedAt.Add(turn);
+            PutBack? putBack = null;
+            if (putBackAt is not { } sent || turn - sent >= PutBackEveryTurns)
+            {
+                putBackAt = turn;
+                putBack = new PutBack(goodTurn, good);
+            }
+
+            int? logCount = null;
+            if (refusedAt.Count >= RefusalsBeforeLog && (loggedAt is not { } logged || turn - logged >= RefusalWindowTurns))
+            {
+                loggedAt = turn;
+                logCount = refusedAt.Count;
+            }
+
+            return new StepRefusal(playerId, verdict, putBack, logCount);
+        }
+    }
+
     private sealed class Member(State state, uint? lastTurn, byte place, HelmetKind helmet, Condition condition, uint shotTurn)
     {
         /// <summary>The suit and the body.</summary>
@@ -786,36 +877,8 @@ public sealed class Cell
         /// <summary>The helmet the player wears.</summary>
         public HelmetKind Helmet { get; } = helmet;
 
-        // The server turns of the refusals within the log window, the turn of the last put-back, and of the last log line.
-        private readonly List<uint> refusedAt = [];
-        private uint? putBackAt;
-        private uint? loggedAt;
-
-        /// <summary>
-        /// Counts a refusal at the server <paramref name="turn"/>: whether to put the player back now, and whether the
-        /// refusal is to be logged, which is at the third within <see cref="RefusalWindowTurns"/> turns and then at most
-        /// once in that many turns.
-        /// </summary>
-        public StepRefusal Refuse(StepVerdict verdict, uint turn, int playerId)
-        {
-            refusedAt.RemoveAll(t => turn - t >= RefusalWindowTurns);
-            refusedAt.Add(turn);
-            PutBack? putBack = null;
-            if (putBackAt is not { } sent || turn - sent >= PutBackEveryTurns)
-            {
-                putBackAt = turn;
-                putBack = new PutBack(LastTurn ?? 0, State);
-            }
-
-            int? logCount = null;
-            if (refusedAt.Count >= RefusalsBeforeLog && (loggedAt is not { } logged || turn - logged >= RefusalWindowTurns))
-            {
-                loggedAt = turn;
-                logCount = refusedAt.Count;
-            }
-
-            return new StepRefusal(playerId, verdict, putBack, logCount);
-        }
+        /// <summary>The refusals of this member's steps.</summary>
+        public RefusalLog Refusals { get; } = new();
 
         /// <summary>The state before <see cref="State"/>, from an earlier client turn; null until there is one.</summary>
         public (State State, uint Turn)? Previous { get; private set; }
