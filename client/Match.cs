@@ -66,6 +66,9 @@ public partial class Match : Node3D
     /// </summary>
     private bool gamepadPlays;
 
+    /// <summary>Keeps a stick still held after <c>release_mouse</c> from retaking the controls at once.</summary>
+    private readonly StickGuard stickGuard = new();
+
     /// <summary>Whether the right stick looked last frame; only for the log line where it starts and stops.</summary>
     private bool stickLooked;
     private Label handoffLine = null!;
@@ -801,6 +804,7 @@ public partial class Match : Node3D
                 // Escape or Start: the mouse and the gamepad both let go.
                 Input.MouseMode = Input.MouseModeEnum.Visible;
                 gamepadPlays = false;
+                stickGuard.Release();
                 break;
             case InputEventMouseButton when @event.IsActionPressed("zoom_in") || @event.IsActionPressed("zoom_out"):
                 // The wheel zooms only while the mouse is captured, and never captures it: a scroll is not a click.
@@ -833,10 +837,10 @@ public partial class Match : Node3D
         || Input.IsActionPressed("look_up") || Input.IsActionPressed("look_down");
 
     /// <summary>Whether a gamepad event takes the controls: a pressed button, or an axis beyond the dead zone.</summary>
-    private static bool GamepadTakes(InputEvent? @event) => @event switch
+    private bool GamepadTakes(InputEvent? @event) => @event switch
     {
         InputEventJoypadButton button => Gamepad.ButtonTakes(button.Pressed),
-        InputEventJoypadMotion motion => Gamepad.AxisTakes(motion.AxisValue, Gamepad.DeadZone),
+        InputEventJoypadMotion motion => stickGuard.Takes(motion.Device, (int)motion.Axis, motion.AxisValue, Gamepad.DeadZone),
         _ => false,
     };
 

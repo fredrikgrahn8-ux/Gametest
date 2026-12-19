@@ -25,3 +25,43 @@ public static class Gamepad
     public static double StickDegrees(double strength, double degreesPerSecond, double seconds) =>
         strength * degreesPerSecond * seconds;
 }
+
+/// <summary>
+/// Stops a stick that is still held from retaking the controls right after <c>release_mouse</c>: after a
+/// <see cref="Release"/>, an axis takes only once it has been seen inside the dead zone since then.
+/// </summary>
+public sealed class StickGuard
+{
+    private readonly HashSet<(int Device, int Axis)> rested = [];
+    private bool guarding;
+
+    /// <summary>The controls were just let go: every axis must come back inside the dead zone before it takes again.</summary>
+    public void Release()
+    {
+        guarding = true;
+        rested.Clear();
+    }
+
+    /// <summary>Whether this reading of an axis gives the window the controls.</summary>
+    public bool Takes(int device, int axis, double axisValue, double deadZone)
+    {
+        if (!guarding)
+        {
+            return Gamepad.AxisTakes(axisValue, deadZone);
+        }
+
+        if (!Gamepad.AxisTakes(axisValue, deadZone))
+        {
+            rested.Add((device, axis));
+            return false;
+        }
+
+        if (!rested.Contains((device, axis)))
+        {
+            return false;
+        }
+
+        guarding = false;
+        return true;
+    }
+}

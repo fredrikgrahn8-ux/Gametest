@@ -70,4 +70,59 @@ public class GamepadTests
 
         Assert.Equal(75, heading, 9);
     }
+
+    [Fact]
+    public void WithoutARecentReleaseAStickBeyondTheDeadZoneTakes()
+    {
+        var guard = new StickGuard();
+        Assert.True(guard.Takes(0, 3, 0.9, DeadZone));
+    }
+
+    [Fact]
+    public void AHeldStickDoesNotTakeAfterARelease()
+    {
+        var guard = new StickGuard();
+        guard.Release();
+        Assert.False(guard.Takes(0, 3, 0.9, DeadZone));
+        Assert.False(guard.Takes(0, 3, 0.95, DeadZone));
+    }
+
+    [Fact]
+    public void AStickThatCameBackInsideTheDeadZoneTakesAgainWhenPushed()
+    {
+        var guard = new StickGuard();
+        guard.Release();
+        Assert.False(guard.Takes(0, 3, 0.9, DeadZone));
+        Assert.False(guard.Takes(0, 3, 0.05, DeadZone));
+        Assert.True(guard.Takes(0, 3, 0.9, DeadZone));
+    }
+
+    [Fact]
+    public void RestingOneAxisDoesNotFreeAnother()
+    {
+        var guard = new StickGuard();
+        guard.Release();
+        Assert.False(guard.Takes(0, 2, 0.0, DeadZone));
+        Assert.False(guard.Takes(0, 3, 0.9, DeadZone));
+    }
+
+    [Fact]
+    public void RestingOneDeviceDoesNotFreeAnother()
+    {
+        var guard = new StickGuard();
+        guard.Release();
+        Assert.False(guard.Takes(0, 3, 0.0, DeadZone));
+        Assert.False(guard.Takes(1, 3, 0.9, DeadZone));
+    }
+
+    [Fact]
+    public void ASecondReleaseGuardsAgain()
+    {
+        var guard = new StickGuard();
+        guard.Release();
+        Assert.False(guard.Takes(0, 3, 0.0, DeadZone));
+        Assert.True(guard.Takes(0, 3, 0.9, DeadZone));
+        guard.Release();
+        Assert.False(guard.Takes(0, 3, 0.9, DeadZone));
+    }
 }
