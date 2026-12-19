@@ -7,8 +7,8 @@ namespace Gametest.Services.Economy;
 
 /// <summary>
 /// The ledger in PostgreSQL: five tables dropped and made again at start, and one transaction per booking. The order is
-/// that of <see cref="LedgerBook.Book"/>: <see cref="Transfer.Check"/> first, then the key, then the balance of the giving
-/// holder, then that the taking holder of a thing does not hold it already. Every row has an asset; a balance is kept per
+/// that of <see cref="LedgerBook.Book"/>: <see cref="Transfer.Check"/> first, then the key (and that a thing is made once), then the balance of
+/// the giving holder, then that the taking holder of a thing does not hold it already. Every row has an asset; a balance is kept per
 /// account and asset. A thing booked to the ground writes its place in <c>ledger_places</c> in the same transaction, and
 /// one taken off the ground deletes it. A refusal is rolled back, and one row in <c>ledger_rejected</c> is written after it.
 /// </summary>
@@ -24,18 +24,20 @@ public sealed class PostgresLedgerStore : ILedgerStore
         CREATE TABLE ledger_balances (account text NOT NULL, asset text NOT NULL DEFAULT 'cells', balance bigint NOT NULL, PRIMARY KEY (account, asset));
         CREATE TABLE ledger_rejected (id bigserial PRIMARY KEY, key text NOT NULL, outcome smallint NOT NULL, at timestamptz NOT NULL, asset text NOT NULL DEFAULT 'cells');
         CREATE TABLE ledger_places (asset text PRIMARY KEY, x_cm int NOT NULL, z_cm int NOT NULL);
+        CREATE UNIQUE INDEX ledger_things_minted_once ON ledger_transfers (asset) WHERE asset <> 'cells' AND from_account LIKE 'source:%';
         """;
 
+    // Untargeted ON CONFLICT: a key booked before and a thing made before (ledger_things_minted_once) both insert 0 rows, a Duplicate.
     private const string InsertTransfer =
         "INSERT INTO ledger_transfers (key, from_account, to_account, amount, reason, booked_at, asset) VALUES ($1, $2, $3, $4, $5, now(), $6) ON CONFLICT DO NOTHING";
 
-    // Both accounts get a row for the asset, in (account, asset) order, then both rows are locked in that order: two
+    // Both accounts get a row for the asset, in account order, then both rows (one asset) are locked in that order: two
     // opposite transfers never wait on each other in a circle.
     private const string EnsureBalances =
         "INSERT INTO ledger_balances (account, asset, balance) SELECT a, $2, 0 FROM unnest($1::text[]) AS t(a) ORDER BY a ON CONFLICT DO NOTHING";
 
     private const string LockBalances =
-        "SELECT account, balance FROM ledger_balances WHERE account = ANY($1::text[]) AND asset = $2 ORDER BY account, asset FOR UPDATE";
+        "SELECT account, balance FROM ledger_balances WHERE account = ANY($1::text[]) AND asset = $2 ORDER BY account FOR UPDATE";
 
     private const string AddToBalance = "UPDATE ledger_balances SET balance = balance + $2 WHERE account = $1 AND asset = $3";
 
@@ -242,7 +244,7 @@ public sealed class PostgresLedgerStore : ILedgerStore
         {
             command.Parameters.Add(new NpgsqlParameter { Value = key.Length > 96 ? key[..96] : key });
             command.Parameters.Add(new NpgsqlParameter { Value = (short)outcome });
-            command.Parameters.Add(new NpgsqlParameter { Value = asset.Length > 96 ? asset[..96] : asset });
+            command.Parameters.Add(new NpgsqlParameter { Value = asset });
             await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
     }

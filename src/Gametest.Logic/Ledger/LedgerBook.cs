@@ -17,8 +17,8 @@ public sealed class LedgerBook
     public IReadOnlyList<(string Key, string Account, long Amount)> Entries => _entries;
 
     /// <summary>
-    /// Books a transfer: checks it, then its key, then the giving holder's balance, then that a holder of a thing would
-    /// not hold two. A thing booked to the ground lies at the place given; one taken off the ground loses its place.
+    /// Books a transfer: checks it, then its key, then that a thing from a source is not made a second time (a
+    /// <see cref="BookOutcome.Duplicate"/>), then the giving holder's balance, then that a holder of a thing would not hold two. A thing booked to the ground lies at the place given; one taken off the ground loses its place.
     /// </summary>
     /// <param name="t">The transfer.</param>
     /// <param name="xCm">Where on the ground a thing booked to the ground lies; ignored otherwise.</param>
@@ -39,6 +39,12 @@ public sealed class LedgerBook
 
         _ = LedgerAccount.TryParse(t.From, out var from);
         _ = LedgerAccount.TryParse(t.To, out var to);
+        if (from.Kind == AccountKind.Source && LedgerAssets.IsThing(t.Asset) && _totals.GetValueOrDefault(t.Asset).Sourced >= 1)
+        {
+            // A thing is made once: a second making, under any key and to any account, is the same making again.
+            return BookOutcome.Duplicate;
+        }
+
         if (from.IsHolder && BalanceOf(t.From, t.Asset) < t.Amount)
         {
             return BookOutcome.Lacking;

@@ -28,7 +28,8 @@ public sealed record LedgerCounts(LedgerSum Sum, int OneSided, int BalancesDiffe
     /// source accounts, Sunk the sum on sink accounts; Transfers the cells transfers. A transfer key is one-sided unless it
     /// has exactly two entries of one asset that sum to 0 on accounts that parse. Balances differ counts each account and
     /// asset whose stored balance is not the sum of its entries (a missing side is 0) and each transfer whose amount is not
-    /// the credit on its to-account or whose debit on its from-account is not minus the amount. Out of bounds counts the
+    /// the credit in its asset on its to-account or whose debit in its asset on its from-account is not minus the amount
+    /// (so a transfer row of another asset than its entries differs). Out of bounds counts the
     /// holders below 0, the sources above 0 and the sinks below 0, none of which a correct ledger has.
     /// </summary>
     public static LedgerCounts Count(
@@ -45,7 +46,7 @@ public sealed record LedgerCounts(LedgerSum Sum, int OneSided, int BalancesDiffe
         long sunk = 0;
         var perKey = new Dictionary<string, (int Count, long Sum, bool Bad, string? Asset)>(StringComparer.Ordinal);
         var perAccount = new Dictionary<(string, string), long>();
-        var perKeyAccount = new Dictionary<(string, string), long>();
+        var perKeyAccount = new Dictionary<(string, string, string), long>();
         foreach (var transfer in transfers)
         {
             perKey.TryAdd(transfer.Key, (0, 0, false, null));
@@ -69,7 +70,7 @@ public sealed record LedgerCounts(LedgerSum Sum, int OneSided, int BalancesDiffe
             var (count, sum, bad, asset) = perKey.GetValueOrDefault(entry.Key);
             perKey[entry.Key] = (count + 1, sum + entry.Amount, bad || !known || (asset is not null && asset != entry.Asset), asset ?? entry.Asset);
             perAccount[(entry.Account, entry.Asset)] = perAccount.GetValueOrDefault((entry.Account, entry.Asset)) + entry.Amount;
-            perKeyAccount[(entry.Key, entry.Account)] = perKeyAccount.GetValueOrDefault((entry.Key, entry.Account)) + entry.Amount;
+            perKeyAccount[(entry.Key, entry.Account, entry.Asset)] = perKeyAccount.GetValueOrDefault((entry.Key, entry.Account, entry.Asset)) + entry.Amount;
         }
 
         long exists = 0;
@@ -117,7 +118,7 @@ public sealed record LedgerCounts(LedgerSum Sum, int OneSided, int BalancesDiffe
         var differ = perAccount.Keys.Union(stored.Keys)
             .Count(a => perAccount.GetValueOrDefault(a) != stored.GetValueOrDefault(a));
         differ += transfers.Count(t =>
-            perKeyAccount.GetValueOrDefault((t.Key, t.To)) != t.Amount || perKeyAccount.GetValueOrDefault((t.Key, t.From)) != -t.Amount);
+            perKeyAccount.GetValueOrDefault((t.Key, t.To, t.Asset)) != t.Amount || perKeyAccount.GetValueOrDefault((t.Key, t.From, t.Asset)) != -t.Amount);
 
         var oneSided = perKey.Values.Count(v => v.Count != 2 || v.Sum != 0 || v.Bad);
         var booked = transfers.Where(t => t.Asset == LedgerAssets.Cells).Select(t => t.Key).Distinct(StringComparer.Ordinal).Count();

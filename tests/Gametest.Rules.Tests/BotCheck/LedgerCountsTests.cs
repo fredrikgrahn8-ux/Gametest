@@ -262,4 +262,16 @@ public class LedgerCountsTests
     }
 
     private static LedgerBalanceRow B(string account, long balance, string asset) => new(account, balance, asset);
+
+    [Fact]
+    public void ATransferRowOfAnotherAssetThanItsEntriesIsReported()
+    {
+        var (entries, transfers, balances) = Fine();
+        var relabelled = transfers.Select(t => t.Key == "b" ? t with { Asset = "crate-1" } : t).ToArray();
+
+        var counts = LedgerCounts.Count(entries, relabelled, balances, 0, 0);
+
+        Assert.Equal(1, counts.BalancesDiffer);
+        Assert.Equal(0, counts.OneSided);
+    }
 }

@@ -233,7 +233,7 @@ public class LedgerBookTests
         var book = Placed();
         book.Book(Move("pick-1-1-10", "ground", "player:1"));
 
-        Assert.Equal(BookOutcome.Invalid, book.Book(Move("again", "source:world-placed", "player:1")));
+        Assert.Equal(BookOutcome.Duplicate, book.Book(Move("again", "source:world-placed", "player:1")));
         Assert.Equal(1, book.BalanceOf("player:1", Crate));
         Assert.Equal(new LedgerSum(1, 1, 0, 2), book.Sum(Crate));
     }
@@ -243,7 +243,7 @@ public class LedgerBookTests
     {
         var book = Placed();
 
-        Assert.Equal(BookOutcome.Invalid, book.Book(Move("place-again", "source:world-placed", "ground"), 9, 9));
+        Assert.Equal(BookOutcome.Duplicate, book.Book(Move("place-again", "source:world-placed", "ground"), 9, 9));
 
         Assert.Equal(1, book.BalanceOf("ground", Crate));
         Assert.Equal([new ThingHolding(Crate, "ground", 120, -340)], book.Things());
@@ -345,24 +345,55 @@ public class LedgerBookTests
     }
 
     [Fact]
-    public void ASinkMayTakeTheSameThingTwice()
+    public void AThingMadeStraightIntoASinkIsStillMadeOnlyOnce()
     {
         var book = new LedgerBook();
-        book.Book(Move("a", "source:world-placed", "sink:trial-upkeep"));
+        Assert.Equal(BookOutcome.Booked, book.Book(Move("a", "source:world-placed", "sink:trial-upkeep")));
 
-        Assert.Equal(BookOutcome.Booked, book.Book(Move("b", "source:world-placed", "sink:trial-upkeep")));
-        Assert.Equal(2, book.BalanceOf("sink:trial-upkeep", Crate));
+        Assert.Equal(BookOutcome.Duplicate, book.Book(Move("b", "source:world-placed", "sink:trial-upkeep")));
+        Assert.Equal(1, book.BalanceOf("sink:trial-upkeep", Crate));
+        Assert.Equal(new LedgerSum(0, 1, 1, 1), book.Sum(Crate));
     }
 
     [Fact]
-    public void OnlyTheGroundsCopyOfAThingHasAPlace()
+    public void CellsMayComeFromASourceAgainAndAgain()
     {
-        // A second copy is the bot check's to find ("in two places"); the ledger only refuses a holder holding two.
+        var book = new LedgerBook();
+        book.Book(T("g1", "source:trial-grant", "player:1", 10));
+
+        Assert.Equal(BookOutcome.Booked, book.Book(T("g2", "source:trial-grant", "player:2", 10)));
+        Assert.Equal(new LedgerSum(20, 20, 0, 2), book.Sum());
+    }
+
+    [Fact]
+    public void ADifferentThingMayBeMadeBesideAMadeOne()
+    {
         var book = Placed();
 
-        Assert.Equal(BookOutcome.Booked, book.Book(Move("copy", "source:world-placed", "player:1"), 7, 7));
+        Assert.Equal(BookOutcome.Booked, book.Book(Move("place-crate-2", "source:world-placed", "player:1", "crate-2")));
+        Assert.Equal(1, book.BalanceOf("player:1", "crate-2"));
+    }
 
-        Assert.Equal([new ThingHolding(Crate, "ground", 120, -340), new ThingHolding(Crate, "player:1", 0, 0)], book.Things());
-        Assert.Equal(new LedgerSum(2, 2, 0, 2), book.Sum(Crate));
+    [Fact]
+    public void ASecondMakingUnderAnotherKeyToAnotherHolderIsADuplicate()
+    {
+        var book = Placed();
+
+        Assert.Equal(BookOutcome.Duplicate, book.Book(Move("copy", "source:world-placed", "player:1"), 7, 7));
+
+        Assert.Equal([new ThingHolding(Crate, "ground", 120, -340)], book.Things());
+        Assert.Equal(0, book.BalanceOf("player:1", Crate));
+        Assert.Equal(new LedgerSum(1, 1, 0, 1), book.Sum(Crate));
+        Assert.Equal(2, book.Entries.Count);
+    }
+
+    [Fact]
+    public void AThingTakenOffTheGroundMayNotBeMadeAgain()
+    {
+        var book = Placed();
+        book.Book(Move("pick-1-1-10", "ground", "player:1"));
+
+        Assert.Equal(BookOutcome.Duplicate, book.Book(Move("copy", "source:world-placed", "ground"), 7, 7));
+        Assert.Equal([new ThingHolding(Crate, "player:1", 0, 0)], book.Things());
     }
 }
