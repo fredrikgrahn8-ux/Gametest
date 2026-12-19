@@ -16,21 +16,22 @@ public sealed record LedgerBalanceRow(string Account, long Balance);
 /// entries, so the identity compares two independent sources), the transfers whose entries are not exactly two that sum
 /// to 0, the accounts and transfers whose stored figures differ from their entries, and the refused bookings.
 /// </summary>
-public sealed record LedgerCounts(LedgerSum Sum, int OneSided, int BalancesDiffer, int Duplicates, int Refused)
+public sealed record LedgerCounts(LedgerSum Sum, int OneSided, int BalancesDiffer, int OutOfBounds, long Duplicates, long Refused)
 {
     /// <summary>
     /// Counts the ledger. Exists is the sum of the holder balances in <c>ledger_balances</c>; Sourced is minus the sum of
     /// the entries on source accounts, Sunk the sum on sink accounts. A transfer key is one-sided unless it has exactly two
     /// entries that sum to 0 on accounts that parse. Balances differ counts each account whose stored balance is not the
     /// sum of its entries (a missing side is 0) and each transfer whose amount is not the credit on its to-account or whose
-    /// debit on its from-account is not minus the amount.
+    /// debit on its from-account is not minus the amount. Out of bounds counts the holders below 0, the sources above 0 and the
+    /// sinks below 0, none of which a correct ledger has.
     /// </summary>
     public static LedgerCounts Count(
         IReadOnlyCollection<LedgerEntryRow> entries,
         IReadOnlyCollection<LedgerTransferRow> transfers,
         IReadOnlyCollection<LedgerBalanceRow> balances,
-        int duplicates,
-        int refused)
+        long duplicates,
+        long refused)
     {
         ArgumentNullException.ThrowIfNull(entries);
         ArgumentNullException.ThrowIfNull(transfers);
@@ -67,13 +68,27 @@ public sealed record LedgerCounts(LedgerSum Sum, int OneSided, int BalancesDiffe
         }
 
         long exists = 0;
+        var outOfBounds = 0;
         var stored = new Dictionary<string, long>(StringComparer.Ordinal);
         foreach (var balance in balances)
         {
             stored[balance.Account] = stored.GetValueOrDefault(balance.Account) + balance.Balance;
-            if (LedgerAccount.TryParse(balance.Account, out var account) && account.Kind == AccountKind.Holder)
+            if (!LedgerAccount.TryParse(balance.Account, out var account))
+            {
+                continue;
+            }
+
+            if (account.Kind == AccountKind.Holder)
             {
                 exists += balance.Balance;
+                if (balance.Balance < 0)
+                {
+                    outOfBounds++;
+                }
+            }
+            else if ((account.Kind == AccountKind.Source && balance.Balance > 0) || (account.Kind == AccountKind.Sink && balance.Balance < 0))
+            {
+                outOfBounds++;
             }
         }
 
@@ -84,6 +99,6 @@ public sealed record LedgerCounts(LedgerSum Sum, int OneSided, int BalancesDiffe
 
         var oneSided = perKey.Values.Count(v => v.Count != 2 || v.Sum != 0 || v.Bad);
         var booked = transfers.Select(t => t.Key).Distinct(StringComparer.Ordinal).Count();
-        return new LedgerCounts(new LedgerSum(exists, sourced, sunk, booked), oneSided, differ, duplicates, refused);
+        return new LedgerCounts(new LedgerSum(exists, sourced, sunk, booked), oneSided, differ, outOfBounds, duplicates, refused);
     }
 }

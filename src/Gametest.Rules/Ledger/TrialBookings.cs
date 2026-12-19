@@ -19,8 +19,35 @@ public static class TrialBookings
     /// <summary>The turn period of the grant.</summary>
     public const uint GrantEvery = 100;
 
+    /// <summary>The reason of a hand-over booking; those are sent twice.</summary>
+    public const string HandOverReason = "trial hand-over";
+
     private const string GrantSource = "source:trial-grant";
     private const string UpkeepSink = "sink:trial-upkeep";
+
+    /// <summary>The most turns one call books, so a long stall books only the latest.</summary>
+    public const uint CatchUpTurns = 10;
+
+    /// <summary>The turns to book now: after the last booked one and after <see cref="CatchUpTurns"/> back, up to this turn.</summary>
+    /// <param name="last">The last turn booked.</param>
+    /// <param name="turn">The turn now.</param>
+    /// <returns>The turns in order; none when this turn is not after the last booked.</returns>
+    public static IReadOnlyList<uint> TurnsToBook(uint last, uint turn)
+    {
+        if (turn <= last)
+        {
+            return [];
+        }
+
+        var from = Math.Max(last, turn > CatchUpTurns ? turn - CatchUpTurns : 0);
+        List<uint> turns = [];
+        for (var t = from + 1; t <= turn; t++)
+        {
+            turns.Add(t);
+        }
+
+        return turns;
+    }
 
     /// <summary>The bookings of one turn; the same turn, server, fence and members always give the same keys.</summary>
     /// <param name="turn">The turn.</param>
@@ -46,7 +73,7 @@ public static class TrialBookings
             for (var i = 0; i < players.Count; i++)
             {
                 var to = players[(i + 1) % players.Count];
-                bookings.Add(new BookRequest(KeyOf(server, fence, turn, 'h', players[i]), LedgerAccount.Player(players[i]), LedgerAccount.Player(to), HandOverAmount, "trial hand-over"));
+                bookings.Add(new BookRequest(KeyOf(server, fence, turn, 'h', players[i]), LedgerAccount.Player(players[i]), LedgerAccount.Player(to), HandOverAmount, HandOverReason));
             }
         }
 

@@ -85,4 +85,29 @@ public class TrialBookingsTests
         var fresh = TrialBookings.At(100, 1, 2, Three).Select(b => b.Key);
         Assert.Empty(old.Intersect(fresh));
     }
+
+    [Fact]
+    public void ASkippedTurnIsBookedOnce()
+    {
+        Assert.Equal<uint>([5, 6, 7], TrialBookings.TurnsToBook(4, 7));
+        Assert.Equal<uint>([8], TrialBookings.TurnsToBook(7, 8));
+    }
+
+    [Fact]
+    public void ARepeatedTurnBooksNothing()
+    {
+        Assert.Empty(TrialBookings.TurnsToBook(7, 7));
+        Assert.Empty(TrialBookings.TurnsToBook(7, 5));
+    }
+
+    [Fact]
+    public void AJumpOfMoreThanTenBooksOnlyTheLastTen()
+    {
+        var turns = TrialBookings.TurnsToBook(100, 200);
+
+        Assert.Equal(10, turns.Count);
+        Assert.Equal<uint>(191, turns[0]);
+        Assert.Equal<uint>(200, turns[^1]);
+        Assert.Equal<uint>(8, (uint)TrialBookings.TurnsToBook(0, 8).Count);
+    }
 }

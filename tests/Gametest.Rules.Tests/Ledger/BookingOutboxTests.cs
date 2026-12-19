@@ -90,4 +90,50 @@ public class BookingOutboxTests
         Assert.Equal(1, outbox.Dropped);
         Assert.DoesNotContain(outbox.Due(0), r => r.Key == "extra");
     }
+
+    [Fact]
+    public void ASendTwiceBookingIsDueTwiceTheFirstTimeAndOnceOnAResend()
+    {
+        var outbox = new BookingOutbox();
+        outbox.Add(Req("h"), 0, sendTwice: true);
+        Assert.Equal(2, outbox.Due(0).Count);
+        Assert.Empty(outbox.Due(999));
+        Assert.Single(outbox.Due(1000));
+        Assert.Single(outbox.Due(2000));
+    }
+
+    [Fact]
+    public void ASettledSendTwiceBookingIsNeverDueAndASecondReplyIsIgnored()
+    {
+        var outbox = new BookingOutbox();
+        outbox.Add(Req("h"), 0, sendTwice: true);
+        Assert.Equal(2, outbox.Due(0).Count);
+        outbox.Settle("h", BookOutcome.Booked);
+        outbox.Settle("h", BookOutcome.Duplicate);
+        Assert.Empty(outbox.Due(10_000));
+        Assert.Equal(1, outbox.Booked);
+        Assert.Equal(0, outbox.Duplicates);
+    }
+
+    [Fact]
+    public void ANormalBookingIsDueOnceTheFirstTime()
+    {
+        var outbox = new BookingOutbox();
+        outbox.Add(Req("g"), 0);
+        Assert.Single(outbox.Due(0));
+    }
+
+    [Fact]
+    public void DueReturnsAtMostTheGivenCountAndLeavesTheRestDue()
+    {
+        var outbox = new BookingOutbox();
+        for (var i = 0; i < 5; i++)
+        {
+            outbox.Add(Req("k" + i), 0);
+        }
+
+        Assert.Equal(3, outbox.Due(0, 3).Count);
+        Assert.Equal(2, outbox.Due(0, 3).Count);
+        Assert.Empty(outbox.Due(0, 3));
+    }
 }

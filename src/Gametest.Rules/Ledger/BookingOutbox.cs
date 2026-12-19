@@ -16,7 +16,7 @@ public sealed class BookingOutbox
     /// <summary>The most bookings waiting at once; a new one beyond is dropped.</summary>
     public const int MaxWaiting = 10_000;
 
-    private readonly Dictionary<string, (BookRequest Request, long NextAt)> waiting = [];
+    private readonly Dictionary<string, (BookRequest Request, long NextAt, bool Twice)> waiting = [];
 
     /// <summary>Bookings answered Booked.</summary>
     public long Booked { get; private set; }
@@ -36,7 +36,8 @@ public sealed class BookingOutbox
     /// <summary>Adds a booking, due at once. One whose key already waits is ignored.</summary>
     /// <param name="request">The booking.</param>
     /// <param name="nowMs">The time, in milliseconds on any monotonic clock the caller keeps.</param>
-    public void Add(BookRequest request, long nowMs)
+    /// <param name="sendTwice">True to send it twice with its key the first time, so a refused duplicate is seen live.</param>
+    public void Add(BookRequest request, long nowMs, bool sendTwice = false)
     {
         ArgumentNullException.ThrowIfNull(request);
         if (waiting.ContainsKey(request.Key))
@@ -50,23 +51,39 @@ public sealed class BookingOutbox
             return;
         }
 
-        waiting[request.Key] = (request, nowMs);
+        waiting[request.Key] = (request, nowMs, sendTwice);
     }
 
-    /// <summary>The bookings to send now; each is next due <see cref="RetryMs"/> later.</summary>
+    /// <summary>
+    /// The bookings to send now; each is next due <see cref="RetryMs"/> later. A send-twice booking is returned twice the
+    /// first time it is sent, once on a resend.
+    /// </summary>
     /// <param name="nowMs">The time, on the clock given to <see cref="Add"/>.</param>
+    /// <param name="max">The most requests to return; the rest stay due.</param>
     /// <returns>The bookings to send.</returns>
-    public IReadOnlyList<BookRequest> Due(long nowMs)
+    public IReadOnlyList<BookRequest> Due(long nowMs, int max = int.MaxValue)
     {
         List<BookRequest> due = [];
         foreach (var key in waiting.Keys.ToList())
         {
-            var (request, nextAt) = waiting[key];
-            if (nextAt <= nowMs)
+            if (due.Count >= max)
+            {
+                break;
+            }
+
+            var (request, nextAt, twice) = waiting[key];
+            if (nextAt > nowMs)
+            {
+                continue;
+            }
+
+            due.Add(request);
+            if (twice && due.Count < max)
             {
                 due.Add(request);
-                waiting[key] = (request, nowMs + RetryMs);
             }
+
+            waiting[key] = (request, nowMs + RetryMs, false);
         }
 
         return due;

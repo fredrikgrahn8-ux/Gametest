@@ -100,9 +100,11 @@ public sealed class CellHost
     // The highest report number a verdict has come back for, and whether a report NATS refused has been said.
     private long answeredNumber;
     private bool reportFailedSaid;
+    private const int MaxBookingSendsPerTurn = 200;
     private readonly BookingOutbox bookings = new();
     private readonly Stopwatch bookingClock = Stopwatch.StartNew();
     private long bookingsLoggedAtMs;
+    private uint? lastBookedTurn;
     private DateTimeOffset verdictAt = DateTimeOffset.UtcNow;
     private bool silentSaid;
 
@@ -299,12 +301,19 @@ public sealed class CellHost
         }
 
         var now = bookingClock.ElapsedMilliseconds;
-        foreach (var booking in TrialBookings.At(turn, server, fence, [.. cell.Members.Select(m => m.PlayerId)]))
+        var last = lastBookedTurn ?? (turn > 0 ? turn - 1 : 0);
+        int[] members = [.. cell.Members.Select(m => m.PlayerId)];
+        foreach (var t in TrialBookings.TurnsToBook(last, turn))
         {
-            bookings.Add(booking, now);
+            foreach (var booking in TrialBookings.At(t, server, fence, members))
+            {
+                bookings.Add(booking, now, booking.Reason == TrialBookings.HandOverReason);
+            }
         }
 
-        foreach (var booking in bookings.Due(now))
+        lastBookedTurn = Math.Max(last, turn);
+
+        foreach (var booking in bookings.Due(now, MaxBookingSendsPerTurn))
         {
             try
             {

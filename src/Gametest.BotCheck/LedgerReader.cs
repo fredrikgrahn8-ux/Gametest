@@ -45,16 +45,16 @@ internal static class LedgerReader
             }
         }
 
-        int duplicates;
-        int refused;
+        long duplicates;
+        long refused;
         await using (var command = new NpgsqlCommand(
             "SELECT count(*) FILTER (WHERE outcome = @duplicate), count(*) FILTER (WHERE outcome <> @duplicate) FROM ledger_rejected", connection, transaction))
         {
             command.Parameters.AddWithValue("duplicate", DuplicateOutcome);
             await using var reader = await command.ExecuteReaderAsync(cancellationToken);
             await reader.ReadAsync(cancellationToken);
-            duplicates = (int)reader.GetInt64(0);
-            refused = (int)reader.GetInt64(1);
+            duplicates = reader.GetInt64(0);
+            refused = reader.GetInt64(1);
         }
 
         await transaction.CommitAsync(cancellationToken);

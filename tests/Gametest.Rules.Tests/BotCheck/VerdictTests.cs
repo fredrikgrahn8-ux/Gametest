@@ -198,8 +198,17 @@ public class VerdictTests
         Assert.Contains(named, e.Message, StringComparison.Ordinal);
     }
 
-    private static LedgerCounts LedgerOf(long exists, long sourced, long sunk, long transfers, int oneSided = 0, int balancesDiffer = 0) =>
-        new(new Gametest.Logic.Ledger.LedgerSum(exists, sourced, sunk, transfers), oneSided, balancesDiffer, 2, 3);
+    private static LedgerCounts LedgerOf(long exists, long sourced, long sunk, long transfers, int oneSided = 0, int balancesDiffer = 0, int outOfBounds = 0) =>
+        new(new Gametest.Logic.Ledger.LedgerSum(exists, sourced, sunk, transfers), oneSided, balancesDiffer, outOfBounds, 2, 3);
+
+    [Fact]
+    public void BalancesOutOfBoundsMakeItRedWithTheirCount()
+    {
+        var ledger = LedgerOf(40, 50, 10, 7, outOfBounds: 2);
+
+        Assert.False(Verdict.IsGreen(Zero, Good, null, ledger));
+        Assert.Contains("bot check: red: ledger balances out of bounds 2", Verdict.Lines(Zero, Good, null, ledger)[^1]);
+    }
 
     [Fact]
     public void ALedgerThatHoldsPrintsItsTwoLinesAndIsGreen()

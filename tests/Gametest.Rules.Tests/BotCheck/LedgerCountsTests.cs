@@ -101,14 +101,38 @@ public class LedgerCountsTests
     }
 
     [Fact]
-    public void AnEntryWithoutATransferRowIsOneSidedButNotATransfer()
+    public void AnEntryPairWithoutATransferRowIsNotOneSidedAndNotATransfer()
     {
-        LedgerEntryRow[] entries = [E("x", "player:1", 1), E("x", "player:2", -1)];
+        LedgerEntryRow[] entries = [E("x", "source:s", -1), E("x", "player:1", 1)];
 
-        var counts = LedgerCounts.Count(entries, [], [B("player:1", 1), B("player:2", -1)], 0, 0);
+        var counts = LedgerCounts.Count(entries, [], [B("source:s", -1), B("player:1", 1)], 0, 0);
 
         Assert.Equal(0, counts.Sum.Transfers);
         Assert.Equal(0, counts.OneSided);
+    }
+
+    [Fact]
+    public void AHolderBelowZeroIsOutOfBounds()
+    {
+        var counts = LedgerCounts.Count([], [], [B("player:1", -1), B("player:2", 0)], 0, 0);
+
+        Assert.Equal(1, counts.OutOfBounds);
+    }
+
+    [Fact]
+    public void ASourceAboveZeroAndASinkBelowZeroAreOutOfBounds()
+    {
+        var counts = LedgerCounts.Count([], [], [B("source:s", 1), B("sink:k", -1), B("source:t", -5), B("sink:j", 5)], 0, 0);
+
+        Assert.Equal(2, counts.OutOfBounds);
+    }
+
+    [Fact]
+    public void ACorrectLedgerHasNothingOutOfBounds()
+    {
+        var (entries, transfers, balances) = Fine();
+
+        Assert.Equal(0, LedgerCounts.Count(entries, transfers, balances, 0, 0).OutOfBounds);
     }
 
     [Fact]

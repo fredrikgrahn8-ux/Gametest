@@ -80,7 +80,7 @@ public static class Verdict
 
     /// <summary>
     /// The lines the bot check prints: the three counts, the figures (with <c>no floors yet</c> when there are none),
-    /// the two ledger lines when the ledger was read, and <c>bot check: green</c> or <c>bot check: red: </c> with the reasons, joined by semicolons.
+    /// the two ledger lines, and <c>bot check: green</c> or <c>bot check: red: </c> with the reasons, joined by semicolons.
     /// </summary>
     public static IReadOnlyList<string> Lines(Counts counts, Figures figures, Floors? floors, LedgerCounts ledger)
     {
@@ -175,26 +175,29 @@ public static class Verdict
             reasons.Add(Invariant($"cell moves {figures.CellMoves}, under the floor cellMovesAtLeast {floors.CellMovesAtLeast}"));
         }
 
+        if (!ledger.Sum.Holds)
         {
-            if (!ledger.Sum.Holds)
-            {
-                reasons.Add("ledger sum off");
-            }
+            reasons.Add("ledger sum off");
+        }
 
-            if (ledger.OneSided != 0)
-            {
-                reasons.Add(Invariant($"ledger one-sided transfers {ledger.OneSided}"));
-            }
+        if (ledger.OneSided != 0)
+        {
+            reasons.Add(Invariant($"ledger one-sided transfers {ledger.OneSided}"));
+        }
 
-            if (ledger.BalancesDiffer != 0)
-            {
-                reasons.Add(Invariant($"ledger balances differ {ledger.BalancesDiffer}"));
-            }
+        if (ledger.BalancesDiffer != 0)
+        {
+            reasons.Add(Invariant($"ledger balances differ {ledger.BalancesDiffer}"));
+        }
 
-            if (ledger.Sum.Transfers == 0)
-            {
-                reasons.Add("ledger empty");
-            }
+        if (ledger.OutOfBounds != 0)
+        {
+            reasons.Add(Invariant($"ledger balances out of bounds {ledger.OutOfBounds}"));
+        }
+
+        if (ledger.Sum.Transfers == 0)
+        {
+            reasons.Add("ledger empty");
         }
 
         return reasons;
