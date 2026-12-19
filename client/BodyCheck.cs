@@ -6,32 +6,34 @@ namespace Gametest.Client;
 
 /// <summary>
 /// The start option <c>--body-check</c>: the movements, bound to Godot's humanoid profile, hold on a body with longer
-/// legs. It builds the placeholder body twice, at rest proportions and with the thighs and calves 1.2 times as long
-/// (the bones' rest lengths, not the node's scale), walks each at 2 m/s on flat ground with the leg-length ratio, and
-/// measures how far each foot slides while planted (<see cref="FootDrift"/>). It prints
-/// <c>body-check: &lt;body&gt; &lt;foot&gt; drift &lt;cm&gt; cm</c> per foot, then <c>body-check: ok</c> and quits
-/// with 0 if every drift is under 3 cm, or quits with 1.
+/// legs. It builds the placeholder body (<see cref="PlaceholderBody"/>, its own tree and cross-fade) twice, at rest
+/// proportions and with the thighs and calves 1.2 times as long (the bones' rest lengths, not the node's scale), and
+/// moves each on flat ground at 2 m/s and at 5 m/s (the match's walk speed), the body picking its clip and rate through
+/// <see cref="Gait.Pick"/> with its leg-length ratio. It measures how far each foot slides while planted
+/// (<see cref="FootDrift"/>) and prints <c>body-check: &lt;body&gt;@&lt;speed&gt; &lt;foot&gt; drift &lt;cm&gt; cm</c>
+/// per foot, then <c>body-check: ok</c> and quits with 0 if every drift is under 3 cm, or quits with 1.
 /// <para>
-/// The walk is <see cref="Gait.Walk"/> played alone, at the play rate of the no-sliding identity:
-/// <c>rate * Gait.NaturalSpeed(walk, ratio) = 2 m/s</c>. The body is moved along at 2 m/s, so a foot the movement
-/// plants stays put in world space. The animation is stepped by hand, so the check needs no frames and runs headless.
-/// No IK: the check is about the binding and the leg-length ratio, not about the ground.
+/// The body is moved along at the speed it is shown at, so a foot the movement plants stays put in world space. The
+/// movement is stepped by hand, so the check needs no frames and runs headless. No IK: the check is about the binding,
+/// the pick and the leg-length ratio, not about the ground.
 /// </para>
 /// </summary>
 public partial class BodyCheck : Node
 {
     private const string Option = "--body-check";
 
-    /// <summary>The speed the bodies walk at, in metres per second.</summary>
-    private const double Speed = 2;
+    /// <summary>The speeds the bodies are moved at, in metres per second: a walk, and the match's walk speed, a jog.</summary>
+    private static readonly double[] Speeds = [2, 5];
 
     /// <summary>How much longer the second body's thighs and calves are.</summary>
     private const float LongLegs = 1.2f;
 
     private const double StepSeconds = 1.0 / 240;
+
+    // Longer than the cross-fade from standing (PlaceholderBody.FadeSeconds), so only the picked clip is measured.
     private const double WarmUpSeconds = 0.5;
 
-    // Three loops of the walk measured: at least two full steps of each foot, whatever the phase it starts in.
+    // Three loops of the clip measured: at least two full steps of each foot, whatever the phase it starts in.
     private const int Loops = 3;
 
     private static readonly string[] Sides = ["Left", "Right"];
@@ -41,39 +43,46 @@ public partial class BodyCheck : Node
 
     public override void _Ready()
     {
+        var library = GD.Load<AnimationLibrary>(PlaceholderBody.LibraryPath);
         var holds = true;
-        double? restLeg = null;
-        foreach (var (name, scale) in new[] { ("rest", 1f), ("legs-1.2", LongLegs) })
+        foreach (var speed in Speeds)
         {
-            var holder = new Node3D { Name = name };
-            AddChild(holder);
-            var body = GD.Load<PackedScene>(PlaceholderBody.BodyPath).Instantiate<Node3D>();
-            holder.AddChild(body);
-            var skeleton = body.GetNode<Skeleton3D>("%GeneralSkeleton");
-            var leg = LegLength(skeleton);
-            restLeg ??= leg;
-            if (!Mathf.IsEqualApprox(scale, 1f))
+            double? restLeg = null;
+            foreach (var (name, scale) in new[] { ("rest", 1f), ("legs-1.2", LongLegs) })
             {
-                Lengthen(skeleton, scale);
-                // The longer legs carry the hips higher: the hips' animated position is scaled by the motion scale,
-                // which Godot's import sets to the hips' height, so it grows by what the legs grew.
-                var longer = LegLength(skeleton);
-                skeleton.MotionScale += (float)(longer - leg);
-                leg = longer;
-            }
+                var body = new PlaceholderBody { Name = name };
+                AddChild(body);
+                var skeleton = body.Skeleton!;
+                var leg = LegLength(skeleton);
+                restLeg ??= leg;
+                if (!Mathf.IsEqualApprox(scale, 1f))
+                {
+                    Lengthen(skeleton, scale);
+                    // The longer legs carry the hips higher: the hips' animated position is scaled by the motion scale,
+                    // which Godot's import sets to the hips' height, so it grows by what the legs grew.
+                    var longer = LegLength(skeleton);
+                    skeleton.MotionScale += (float)(longer - leg);
+                    leg = longer;
+                }
 
-            var ratio = leg / restLeg.Value;
-            var samples = Walk(holder, body, skeleton, ratio);
-            for (var i = 0; i < Sides.Length; i++)
-            {
-                var drift = FootDrift.Measure(samples[i]);
-                holds &= drift.Holds;
+                body.LegLengthRatio = leg / restLeg.Value;
+                body.ShownSpeed = speed;
+                var label = string.Create(CultureInfo.InvariantCulture, $"{name}@{speed:0.#}m/s");
+                var samples = Walk(body, skeleton, speed, library);
                 GD.Print(string.Create(
                     CultureInfo.InvariantCulture,
-                    $"body-check: {name} {Sides[i].ToLowerInvariant()} drift {drift.Metres * 100:0.00} cm"));
-            }
+                    $"body-check: {label} plays {body.Playing.Clip} at rate {body.Playing.PlayRate:0.000}"));
+                for (var i = 0; i < Sides.Length; i++)
+                {
+                    var drift = FootDrift.Measure(samples[i]);
+                    holds &= drift.Holds;
+                    GD.Print(string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"body-check: {label} {Sides[i].ToLowerInvariant()} drift {drift.Metres * 100:0.00} cm"));
+                }
 
-            holder.QueueFree();
+                body.QueueFree();
+            }
         }
 
         if (holds)
@@ -114,25 +123,23 @@ public partial class BodyCheck : Node
         }
     }
 
-    /// <summary>Walks the body along +z (the model's front) at <see cref="Speed"/>; each foot's samples after the warm-up.</summary>
-    private static List<FootSample>[] Walk(Node3D holder, Node3D body, Skeleton3D skeleton, double ratio)
+    /// <summary>Moves the body along -z (its front) at <paramref name="speed"/>; each foot's samples after the warm-up.</summary>
+    private static List<FootSample>[] Walk(PlaceholderBody body, Skeleton3D skeleton, double speed, AnimationLibrary library)
     {
-        var walk = new GaitPick(Gait.Walk, Gait.Walk, 0, 1);
-        var rate = Speed / Gait.NaturalSpeed(walk, ratio);
-        var player = new AnimationPlayer { CallbackModeProcess = AnimationMixer.AnimationCallbackModeProcess.Manual };
-        player.AddAnimationLibrary("", GD.Load<AnimationLibrary>(PlaceholderBody.LibraryPath));
-        body.AddChild(player);
-        player.Play(Gait.Walk, customSpeed: (float)rate);
-
-        var loopSeconds = player.GetAnimation(Gait.Walk).Length / rate;
-        var steps = (int)Math.Ceiling((WarmUpSeconds + (Loops * loopSeconds)) / StepSeconds);
         var warmUp = (int)Math.Ceiling(WarmUpSeconds / StepSeconds);
         var feet = Sides.Select(s => (Foot: skeleton.FindBone($"{s}Foot"), Toes: skeleton.FindBone($"{s}Toes"))).ToArray();
         var samples = Sides.Select(_ => new List<FootSample>()).ToArray();
+        var steps = int.MaxValue;
         for (var step = 1; step <= steps; step++)
         {
-            player.Advance(StepSeconds);
-            holder.Position = new Vector3(0, 0, (float)(Speed * step * StepSeconds));
+            body.AdvanceByHand(StepSeconds);
+            body.Position = new Vector3(0, 0, (float)(-speed * step * StepSeconds));
+            if (step == 1)
+            {
+                var loopSeconds = library.GetAnimation(body.Playing.Clip).Length / body.Playing.PlayRate;
+                steps = warmUp + (int)Math.Ceiling(Loops * loopSeconds / StepSeconds);
+            }
+
             if (step <= warmUp)
             {
                 continue;

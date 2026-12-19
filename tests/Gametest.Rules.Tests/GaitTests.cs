@@ -8,15 +8,20 @@ public class GaitTests
 
     private static void Near(double expected, double actual) => Assert.InRange(actual, expected - Tolerance, expected + Tolerance);
 
+    // The switch speeds, worked out by hand: sqrt(0.975 * 5.357...) and sqrt(5.357... * 8.25) at leg-length ratio 1.
+    private const double WalkToJog = 2.285435250825165;
+    private const double JogToSprint = 6.648039453209387;
+    private const double Just = 1e-6;
+
+    private static readonly string[] SlowToFast = ["Idle_Loop", "Walk_Loop", "Jog_Fwd_Loop", "Sprint_Loop"];
+
     [Theory]
     [InlineData(0)]
     [InlineData(0.19)]
     public void StandingIsIdle(double speed)
     {
         var pick = Gait.Pick(speed);
-        Assert.Equal("Idle_Loop", pick.ClipA);
-        Assert.Equal("Idle_Loop", pick.ClipB);
-        Near(0, pick.Blend);
+        Assert.Equal("Idle_Loop", pick.Clip);
         Near(1, pick.PlayRate);
     }
 
@@ -24,12 +29,10 @@ public class GaitTests
     [InlineData("Walk_Loop", Gait.WalkSpeed)]
     [InlineData("Jog_Fwd_Loop", Gait.JogSpeed)]
     [InlineData("Sprint_Loop", Gait.SprintSpeed)]
-    public void AtAClipsNaturalSpeedItPlaysAloneAtRateOne(string clip, double speed)
+    public void AtAClipsNaturalSpeedItPlaysAtRateOne(string clip, double speed)
     {
         var pick = Gait.Pick(speed);
-        Assert.Equal(clip, pick.ClipA);
-        Assert.Equal(clip, pick.ClipB);
-        Near(0, pick.Blend);
+        Assert.Equal(clip, pick.Clip);
         Near(1, pick.PlayRate);
     }
 
@@ -42,29 +45,54 @@ public class GaitTests
     }
 
     [Fact]
-    public void BetweenTwoClipsTheBlendIsLinearInSpeed()
+    public void TheSwitchesAreAtTheGeometricMeansOfNeighbouringSpeeds()
     {
-        var mid = Gait.Pick((Gait.WalkSpeed + Gait.JogSpeed) / 2);
-        Assert.Equal("Walk_Loop", mid.ClipA);
-        Assert.Equal("Jog_Fwd_Loop", mid.ClipB);
-        Near(0.5, mid.Blend);
+        Near(WalkToJog, Gait.WalkToJog);
+        Near(JogToSprint, Gait.JogToSprint);
+    }
 
-        var quarter = Gait.Pick(Gait.JogSpeed + (0.25 * (Gait.SprintSpeed - Gait.JogSpeed)));
-        Assert.Equal("Jog_Fwd_Loop", quarter.ClipA);
-        Assert.Equal("Sprint_Loop", quarter.ClipB);
-        Near(0.25, quarter.Blend);
+    [Theory]
+    [InlineData(1.0)]
+    [InlineData(1.2)]
+    public void TheClipSwitchesAtTheScaledGeometricMean(double ratio)
+    {
+        Assert.Equal("Walk_Loop", Gait.Pick((WalkToJog * ratio) - Just, ratio).Clip);
+        Assert.Equal("Jog_Fwd_Loop", Gait.Pick((WalkToJog * ratio) + Just, ratio).Clip);
+        Assert.Equal("Jog_Fwd_Loop", Gait.Pick((JogToSprint * ratio) - Just, ratio).Clip);
+        Assert.Equal("Sprint_Loop", Gait.Pick((JogToSprint * ratio) + Just, ratio).Clip);
+    }
+
+    [Theory]
+    [InlineData(1.0)]
+    [InlineData(1.2)]
+    public void OnEachSideOfASwitchTheRateCarriesTheSpeed(double ratio)
+    {
+        // At the walk-jog switch the walk plays 2.344 times as fast as authored and the jog 0.427 times, whatever the leg.
+        Assert.InRange(Gait.Pick((WalkToJog * ratio) - Just, ratio).PlayRate, 2.3440, 2.3441);
+        Assert.InRange(Gait.Pick((WalkToJog * ratio) + Just, ratio).PlayRate, 0.4266, 0.4267);
+        Assert.InRange(Gait.Pick((JogToSprint * ratio) - Just, ratio).PlayRate, 1.2409, 1.2410);
+        Assert.InRange(Gait.Pick((JogToSprint * ratio) + Just, ratio).PlayRate, 0.8058, 0.8059);
+    }
+
+    [Fact]
+    public void TheMatchsWalkIsAJogAndItsRunASprint()
+    {
+        var walk = Gait.Pick(5);
+        Assert.Equal("Jog_Fwd_Loop", walk.Clip);
+        Near(5 / Gait.JogSpeed, walk.PlayRate);
+        var run = Gait.Pick(8);
+        Assert.Equal("Sprint_Loop", run.Clip);
+        Near(8 / Gait.SprintSpeed, run.PlayRate);
     }
 
     [Theory]
     [InlineData(0.2)]
     [InlineData(0.5)]
-    [InlineData(0.975)]
-    public void BelowWalkSpeedWalkPlaysAloneSlower(double speed)
+    [InlineData(2)]
+    public void SlowerThanTheSwitchTheWalkPlays(double speed)
     {
         var pick = Gait.Pick(speed);
-        Assert.Equal("Walk_Loop", pick.ClipA);
-        Assert.Equal("Walk_Loop", pick.ClipB);
-        Near(0, pick.Blend);
+        Assert.Equal("Walk_Loop", pick.Clip);
         Near(speed / Gait.WalkSpeed, pick.PlayRate);
     }
 
@@ -79,7 +107,6 @@ public class GaitTests
                 var natural = Gait.NaturalSpeed(pick, ratio);
                 var sprintLimit = Gait.MaxSprintRate * Gait.SprintSpeed * ratio;
                 Near(Math.Min(speed, sprintLimit), pick.PlayRate * natural);
-                Assert.InRange(pick.Blend, 0, 1);
             }
         }
     }
@@ -87,26 +114,26 @@ public class GaitTests
     [Fact]
     public void ALongerLegPlaysSlower()
     {
-        var normal = Gait.Pick(0.9);
-        var tall = Gait.Pick(0.9, 1.2);
-        Assert.Equal(normal.ClipA, tall.ClipA);
-        Near(normal.PlayRate / 1.2, tall.PlayRate);
-
-        var normalSprint = Gait.Pick(10);
-        var tallSprint = Gait.Pick(10, 1.2);
-        Assert.Equal("Sprint_Loop", normalSprint.ClipA);
-        Assert.Equal("Sprint_Loop", tallSprint.ClipA);
-        Near(normalSprint.PlayRate / 1.2, tallSprint.PlayRate);
-
-        // Inside a blend the rate stays one and the longer leg shows as more of the slower clip.
-        Assert.True(Gait.Pick(5, 1.2).Blend < Gait.Pick(5).Blend);
+        // At every speed the longer leg plays the same clip more slowly, or a slower clip.
+        for (var speed = 0.0; speed <= 12; speed += 0.01)
+        {
+            var normal = Gait.Pick(speed);
+            var tall = Gait.Pick(speed, 1.2);
+            var normalOrder = Array.IndexOf(SlowToFast, normal.Clip);
+            var tallOrder = Array.IndexOf(SlowToFast, tall.Clip);
+            Assert.True(tallOrder <= normalOrder, $"at {speed} m/s the longer leg plays {tall.Clip}, faster than {normal.Clip}");
+            if (tallOrder == normalOrder && normal.Clip != "Idle_Loop")
+            {
+                Assert.True(tall.PlayRate < normal.PlayRate, $"at {speed} m/s the longer leg plays {tall.Clip} no slower");
+            }
+        }
     }
 
     [Fact]
     public void AGlideIsNotASprint()
     {
         var pick = Gait.Pick(100);
-        Assert.Equal("Sprint_Loop", pick.ClipA);
+        Assert.Equal("Sprint_Loop", pick.Clip);
         Near(Gait.MaxSprintRate, pick.PlayRate);
         Near(1.5, Gait.MaxSprintRate);
     }

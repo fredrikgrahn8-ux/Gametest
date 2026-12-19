@@ -34,7 +34,11 @@ public class FootDriftTests
     public void TheWorstSpanCounts()
     {
         var drift = FootDrift.Measure(
-            [Flat(0, 0), Flat(0, 0.01), Up(0, 0), Flat(5, 5), Flat(5, 5.02), Up(0, 0), Flat(9, 9)]);
+            [
+                Flat(0, 0), Flat(0, 0.01), Flat(0, 0), Up(0, 0),
+                Flat(5, 5), Flat(5, 5.02), Flat(5, 5), Up(0, 0),
+                Flat(9, 9), Flat(9, 9), Flat(9, 9),
+            ]);
         Near(0.02, drift.Metres);
         Assert.Equal(3, drift.Spans);
     }
@@ -44,7 +48,7 @@ public class FootDriftTests
     {
         // Heel strike: the heel is down but the toes are still high and the foot still swings forward.
         var drift = FootDrift.Measure(
-            [new FootSample(0, 0, 0.08, 0.09), new FootSample(0, 0.2, 0.08, 0.09), Flat(0, 0.3), Flat(0, 0.3)]);
+            [new FootSample(0, 0, 0.08, 0.09), new FootSample(0, 0.2, 0.08, 0.09), Flat(0, 0.3), Flat(0, 0.3), Flat(0, 0.3)]);
         Near(0, drift.Metres);
         Assert.Equal(1, drift.Spans);
     }
@@ -57,9 +61,20 @@ public class FootDriftTests
         [
             new FootSample(0, 0, 0.10, 0.05),
             new FootSample(0, 0.01, 0.129, 0.079),
+            new FootSample(0, 0.005, 0.11, 0.06),
             new FootSample(0, 0.5, 0.131, 0.05),
         ]);
         Near(0.01, drift.Metres);
+        Assert.Equal(1, drift.Spans);
+    }
+
+    [Fact]
+    public void ASpanOfFewerThanThreeSamplesIsNotCounted()
+    {
+        // A foot that brushes the ground for two samples on its way through was not planted; its slide is not counted.
+        var drift = FootDrift.Measure(
+            [Up(0, 0), Flat(0, 0), Flat(0, 0.5), Up(0, 0), Flat(1, 1), Flat(1, 1.01), Flat(1, 1.02), Up(0, 0)]);
+        Near(0.02, drift.Metres);
         Assert.Equal(1, drift.Spans);
     }
 

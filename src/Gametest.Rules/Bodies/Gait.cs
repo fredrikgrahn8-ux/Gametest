@@ -1,21 +1,19 @@
 namespace Gametest.Rules.Bodies;
 
-/// <summary>Which two clips to blend, how much of the second, and how fast to play the blend.</summary>
-/// <param name="ClipA">The first clip. Equal to <paramref name="ClipB"/> when one clip plays alone.</param>
-/// <param name="ClipB">The second clip.</param>
-/// <param name="Blend">The weight of <paramref name="ClipB"/>, 0 to 1; the weight of <paramref name="ClipA"/> is one minus it.</param>
-/// <param name="PlayRate">The time scale of the blend; 1 plays the clips as authored.</param>
-public readonly record struct GaitPick(string ClipA, string ClipB, double Blend, double PlayRate);
+/// <summary>Which clip plays and how fast.</summary>
+/// <param name="Clip">The one clip that plays.</param>
+/// <param name="PlayRate">Its time scale; 1 plays it as authored.</param>
+public readonly record struct GaitPick(string Clip, double PlayRate);
 
 /// <summary>
 /// Picks the movement and its pace from the speed shown, so the feet do not slide.
 /// <para>
-/// The no-sliding identity: for every shown speed above <see cref="IdleBelow"/> up to the sprint cap,
-/// <c>PlayRate * NaturalSpeed(pick, ratio) = shown speed</c>, where for a blend of A and B with weight w the blended
-/// natural speed is <c>(1 - w) * vA + w * vB</c>, times the leg-length ratio. Inside a blend between two clips the
-/// rate is therefore 1 and the speed is carried by the weight; a single clip playing alone is sped up or slowed down.
-/// Between idle and the walk's natural speed the walk plays alone at <c>shown / walk speed</c> (no idle blend), and
-/// above the sprint's natural speed the sprint plays alone, up to <see cref="MaxSprintRate"/> times as fast.
+/// One clip plays at a time. Two loops of different lengths blended together plant their feet at different moments,
+/// so a blend slides the planted foot even when its average speed is right; one clip at the right rate does not.
+/// Above <see cref="IdleBelow"/> the clip is the one whose natural speed times the leg-length ratio is nearest the shown
+/// speed in ratio, so the switch between two neighbouring clips is at the geometric mean of their scaled natural speeds.
+/// The no-sliding identity: <c>PlayRate * NaturalSpeed(pick, ratio) = shown speed</c>, except that the sprint plays
+/// at most <see cref="MaxSprintRate"/> times as fast as authored.
 /// </para>
 /// </summary>
 public static class Gait
@@ -43,48 +41,45 @@ public static class Gait
     /// <summary>The fastest speed shown, in metres per second: the run speed, 8, times 1.25.</summary>
     public const double MaxShownSpeed = 10;
 
+    /// <summary>The natural speed, at leg-length ratio 1, where the walk gives way to the jog: the geometric mean of theirs.</summary>
+    public static readonly double WalkToJog = Math.Sqrt(WalkSpeed * JogSpeed);
+
+    /// <summary>The natural speed, at leg-length ratio 1, where the jog gives way to the sprint.</summary>
+    public static readonly double JogToSprint = Math.Sqrt(JogSpeed * SprintSpeed);
+
     /// <summary>The time constant of the smoothing of the shown speed, in seconds.</summary>
     public const double SmoothingSeconds = 0.15;
 
-    private const double AloneWithin = 1e-9;
-
     /// <summary>
-    /// The clips, weight and play rate for a body moving at <paramref name="shownSpeedMetresPerSecond"/>. A longer leg
-    /// (<paramref name="legLengthRatio"/> above 1) makes a longer stride, so the clips' natural speeds scale with it:
-    /// the blend is chosen at <c>shown / ratio</c> and the rate follows.
+    /// The clip and play rate for a body moving at <paramref name="shownSpeedMetresPerSecond"/>. A longer leg
+    /// (<paramref name="legLengthRatio"/> above 1) makes a longer stride, so the clips' natural speeds scale with it.
     /// </summary>
     public static GaitPick Pick(double shownSpeedMetresPerSecond, double legLengthRatio = 1.0)
     {
         if (shownSpeedMetresPerSecond < IdleBelow)
         {
-            return new GaitPick(Idle, Idle, 0, 1);
+            return new GaitPick(Idle, 1);
         }
 
         var n = shownSpeedMetresPerSecond / legLengthRatio;
-        if (n <= WalkSpeed)
+        if (n < WalkToJog)
         {
-            return new GaitPick(Walk, Walk, 0, n / WalkSpeed);
+            return new GaitPick(Walk, n / WalkSpeed);
         }
 
-        if (n < JogSpeed)
+        if (n < JogToSprint)
         {
-            return Blend(Walk, WalkSpeed, Jog, JogSpeed, n);
+            return new GaitPick(Jog, n / JogSpeed);
         }
 
-        if (n < SprintSpeed)
-        {
-            return Blend(Jog, JogSpeed, Sprint, SprintSpeed, n);
-        }
-
-        return new GaitPick(Sprint, Sprint, 0, Math.Min(n / SprintSpeed, MaxSprintRate));
+        return new GaitPick(Sprint, Math.Min(n / SprintSpeed, MaxSprintRate));
     }
 
     /// <summary>
-    /// The speed, in metres per second, that the pick's clips cover at play rate 1 for a body of the given leg-length
-    /// ratio: <c>ratio * ((1 - w) * vA + w * vB)</c>.
+    /// The speed, in metres per second, that the pick's clip covers at play rate 1 for a body of the given leg-length
+    /// ratio.
     /// </summary>
-    public static double NaturalSpeed(GaitPick pick, double legLengthRatio = 1.0) =>
-        legLengthRatio * (((1 - pick.Blend) * ClipSpeed(pick.ClipA)) + (pick.Blend * ClipSpeed(pick.ClipB)));
+    public static double NaturalSpeed(GaitPick pick, double legLengthRatio = 1.0) => legLengthRatio * ClipSpeed(pick.Clip);
 
     /// <summary>
     /// One step of the smoothing of the shown speed: moves <paramref name="previousShown"/> toward
@@ -96,13 +91,6 @@ public static class Gait
         var raw = Math.Clamp(rawSpeed, 0, MaxShownSpeed);
         var alpha = 1 - Math.Exp(-Math.Max(dtSeconds, 0) / SmoothingSeconds);
         return Math.Clamp(previousShown + ((raw - previousShown) * alpha), 0, MaxShownSpeed);
-    }
-
-    private static GaitPick Blend(string a, double va, string b, double vb, double n)
-    {
-        var w = (n - va) / (vb - va);
-        // At a clip's own natural speed it plays alone, not as a blend with weight zero.
-        return w < AloneWithin ? new GaitPick(a, a, 0, 1) : new GaitPick(a, b, w, 1);
     }
 
     private static double ClipSpeed(string clip) => clip switch

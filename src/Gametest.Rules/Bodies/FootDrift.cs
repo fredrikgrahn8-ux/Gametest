@@ -31,6 +31,9 @@ public static class FootDrift
     /// <summary>How far above its lowest, in metres, a point of the foot still counts as on the ground.</summary>
     public const double PlantedBand = 0.03;
 
+    /// <summary>The fewest samples a planted span has; a foot that only brushes the ground on its way is not planted.</summary>
+    public const int MinSpanSamples = 3;
+
     /// <summary>The drift a foot must stay under, in metres.</summary>
     public const double MaxMetres = 0.03;
 
@@ -47,24 +50,41 @@ public static class FootDrift
         var worst = 0.0;
         var spans = 0;
         FootSample? start = null;
+        var length = 0;
+        var spanWorst = 0.0;
         foreach (var s in samples)
         {
             if (s.Heel > lowestHeel + PlantedBand || s.Toe > lowestToe + PlantedBand)
             {
-                start = null;
+                End();
                 continue;
             }
 
             if (start is not { } from)
             {
                 start = s;
-                spans++;
+                length = 1;
+                spanWorst = 0;
                 continue;
             }
 
-            worst = Math.Max(worst, Math.Sqrt(((s.X - from.X) * (s.X - from.X)) + ((s.Z - from.Z) * (s.Z - from.Z))));
+            length++;
+            spanWorst = Math.Max(spanWorst, Math.Sqrt(((s.X - from.X) * (s.X - from.X)) + ((s.Z - from.Z) * (s.Z - from.Z))));
         }
 
+        End();
         return new DriftMeasured(worst, spans);
+
+        // A span counts once it has ended, and only if the foot stayed down for at least MinSpanSamples samples.
+        void End()
+        {
+            if (start is not null && length >= MinSpanSamples)
+            {
+                spans++;
+                worst = Math.Max(worst, spanWorst);
+            }
+
+            start = null;
+        }
     }
 }
