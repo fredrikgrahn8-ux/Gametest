@@ -518,4 +518,127 @@ public class VerdictTests
         Assert.DoesNotContain(lines, l => l.Contains("saved", StringComparison.Ordinal));
         Assert.Equal(9, lines.Count);
     }
+
+    private static MeasurementSix SixOf(int[] lostMs, int before = 1, int after = 1, int lost = 0, int notTold = 0) =>
+        new("killed", 2, lostMs.Length, lostMs, before, after, lost, notTold);
+
+    private static readonly MeasurementSix Slow = SixOf([3080, 3400]);
+
+    [Fact]
+    public void TheMeasurementSixLineFollowsTheSavedLine()
+    {
+        var lines = Verdict.Lines(Zero, Good, null, Burning, new SavedCounts(30, 2), Slow);
+
+        var at = lines.ToList().FindIndex(l => l.StartsWith("bot check: saved:", StringComparison.Ordinal));
+        Assert.Equal(
+            "bot check: measurement 6: cell server 2 killed; 2 bots on it lost median 3.1 s, longest 3.4 s; carried 1 things before, 1 after, 0 lost",
+            lines[at + 1]);
+        Assert.Equal("bot check: green", lines[^1]);
+    }
+
+    [Fact]
+    public void TheMeasurementSixLineShowsTheFloor()
+    {
+        var floors = new Floors(1, 1, 0, 5);
+
+        var lines = Verdict.Lines(Zero, Good, floors, Burning, new SavedCounts(30, 2), Slow);
+
+        Assert.Contains(
+            "bot check: measurement 6: cell server 2 killed; 2 bots on it lost median 3.1 s, longest 3.4 s (at most 5 s); carried 1 things before, 1 after, 0 lost",
+            lines);
+    }
+
+    [Fact]
+    public void TheMeasurementSixLineFollowsTheBurnedLineWithoutSaved()
+    {
+        var lines = Verdict.Lines(Zero, Good, null, Burning, null, Slow);
+
+        var at = lines.ToList().FindIndex(l => l.StartsWith("bot check: burned:", StringComparison.Ordinal));
+        Assert.StartsWith("bot check: measurement 6:", lines[at + 1], StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(5000, true)]
+    [InlineData(5001, false)]
+    public void TheFloorOnSecondsLostIsInclusive(int longest, bool green)
+    {
+        var floors = new Floors(1, 1, 0, 5);
+        var six = SixOf([longest]);
+
+        Assert.Equal(green, Verdict.IsGreen(Zero, Good, floors, Burning, null, six));
+        if (!green)
+        {
+            Assert.Contains("measurement 6: 5.1 s lost, over the floor secondsLostAtMost 5", Verdict.Lines(Zero, Good, floors, Burning, null, six)[^1], StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void WithoutAFloorNoLossOfTimeIsGreen()
+    {
+        Assert.True(Verdict.IsGreen(Zero, Good, new Floors(1, 1), Burning, null, SixOf([6200])));
+        Assert.True(Verdict.IsGreen(Zero, Good, null, Burning, null, SixOf([6200])));
+    }
+
+    [Fact]
+    public void ThingsLostIsRed()
+    {
+        Assert.Equal(
+            "bot check: red: measurement 6: 2 carried things lost",
+            Verdict.Lines(Zero, Good, null, Burning, null, SixOf([3000], lost: 2))[^1]);
+    }
+
+    [Fact]
+    public void BotsNotToldIsRed()
+    {
+        Assert.Equal(
+            "bot check: red: measurement 6: 1 of 2 bots not told what they carry",
+            Verdict.Lines(Zero, Good, null, Burning, null, SixOf([3000, 3100], notTold: 1))[^1]);
+    }
+
+    [Fact]
+    public void NoBotOnTheKilledServerIsRed()
+    {
+        var six = SixOf([]);
+
+        var lines = Verdict.Lines(Zero, Good, null, Burning, null, six);
+
+        Assert.Contains("bot check: measurement 6: cell server 2 killed; no bot was on it", lines);
+        Assert.Equal("bot check: red: measurement 6: no bot on the killed cell server", lines[^1]);
+    }
+
+    [Fact]
+    public void NoFaultPrintsItsLineAndIsNeverRed()
+    {
+        var lines = Verdict.Lines(Zero, Good, new Floors(1, 1, 0, 5), Burning, null, MeasurementSix.None);
+
+        Assert.Contains("bot check: measurement 6: no cell server was killed", lines);
+        Assert.Equal("bot check: green", lines[^1]);
+    }
+
+    [Fact]
+    public void WithoutMeasurementSixThereIsNoLine()
+    {
+        Assert.DoesNotContain(Verdict.Lines(Zero, Good, null, Burning), l => l.Contains("measurement 6", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void FloorsFileReadsSecondsLostAtMost()
+    {
+        var floors = Verdict.ParseFloors("""{ "handOversAtLeast": 12, "cellMovesAtLeast": 2, "ledgerTransfersAtLeast": 200, "secondsLostAtMost": 5 }""");
+
+        Assert.Equal(new Floors(12, 2, 200, 5), floors);
+        Assert.Null(Verdict.ParseFloors("""{ "handOversAtLeast": 12, "cellMovesAtLeast": 2 }""")!.SecondsLostAtMost);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("-1")]
+    [InlineData("4.5")]
+    [InlineData("\"5\"")]
+    public void FloorsFileWithABadSecondsLostThrows(string value)
+    {
+        var e = Assert.Throws<InvalidDataException>(() => Verdict.ParseFloors("{ \"handOversAtLeast\": 1, \"cellMovesAtLeast\": 1, \"secondsLostAtMost\": " + value + " }"));
+
+        Assert.Equal("The floors have no secondsLostAtMost that is a whole number of at least 1.", e.Message);
+    }
 }
