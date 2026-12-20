@@ -13,6 +13,20 @@ public static class ThingBookings
     /// <summary>The source every crate comes from when the world places it.</summary>
     public const string WorldPlaced = "source:world-placed";
 
+    /// <summary>The source every cell thing's starting charge comes from.</summary>
+    public const string WorldCharged = "source:world-charged";
+
+    /// <summary>Charges a cell thing once at the start: every cell server sends it, the first is booked, the rest are Duplicate.</summary>
+    /// <param name="thing">The thing's id, 1 or more.</param>
+    /// <param name="chargeWh">The charge in watt-hours (cells), 1 or more.</param>
+    /// <returns>The booking <c>charge-thing-&lt;id&gt;</c>, of cells from the world to <c>thing:&lt;id&gt;</c>.</returns>
+    public static BookRequest Charge(int thing, int chargeWh)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(thing, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(chargeWh, 1);
+        return new(Key($"charge-thing-{thing}"), WorldCharged, LedgerAccount.Thing(thing), chargeWh, "world charged", LedgerAssets.Cells);
+    }
+
     /// <summary>Places a crate on the ground, once: every cell server sends it, the first is booked, the rest are Duplicate.</summary>
     /// <param name="thing">The crate's id.</param>
     /// <param name="xCm">Where it lies.</param>

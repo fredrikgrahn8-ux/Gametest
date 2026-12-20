@@ -382,6 +382,23 @@ public sealed class CellHost
             {
                 await log.WriteLineAsync($"places {preset.Crates.Count.ToString(CultureInfo.InvariantCulture)} crates in the ledger").ConfigureAwait(false);
             }
+
+            var charged = 0;
+            var chargedWh = 0L;
+            foreach (var (id, chargeWh) in preset.Charges)
+            {
+                if (chargeWh >= 1)
+                {
+                    bookings.Add(ThingBookings.Charge(id, chargeWh), now);
+                    charged++;
+                    chargedWh += chargeWh;
+                }
+            }
+
+            if (charged > 0)
+            {
+                await log.WriteLineAsync($"charges {charged.ToString(CultureInfo.InvariantCulture)} cells with {chargedWh.ToString(CultureInfo.InvariantCulture)} Wh in the ledger").ConfigureAwait(false);
+            }
         }
 
         if (LedgerTrial)

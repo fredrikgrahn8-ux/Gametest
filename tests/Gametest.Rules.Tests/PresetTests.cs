@@ -1,4 +1,5 @@
 using Gametest.Logic;
+using Gametest.Logic.Things;
 using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules.Tests;
@@ -344,7 +345,25 @@ public class PresetTests
         Assert.Equal(name, preset.Name);
         Assert.Equal(original.Places, preset.Places);
         Assert.Equal(WithoutNameAndCrates(from), WithoutNameAndCrates(name));
-        Assert.Equal(bots / 2, preset.Crates.Count);
+        Assert.Equal((bots / 2) + 2, preset.Crates.Count);
+        Assert.All(preset.Crates.Take(bots / 2), c => Assert.Equal(CrateRecipe.First, c.Recipe));
+        Assert.Equal(CellThings.Pack, preset.Crates[15].Recipe);
+        Assert.Equal(CellThings.Cassette, preset.Crates[16].Recipe);
+        Assert.Equal([(16, 1000), (17, 10_000)], preset.Charges);
+        for (var bot = 0; bot < bots; bot++)
+        {
+            var place = preset.PlaceFor(bot);
+            foreach (var cell in preset.Crates.Skip(bots / 2))
+            {
+                Assert.True(Distance(place, cell.XCm, cell.ZCm) > 1000, $"thing {cell.Id} is reachable from bot {bot}");
+            }
+        }
+
+        foreach (var cell in preset.Crates.Skip(bots / 2))
+        {
+            Assert.All(preset.Crates.Where(c => c.Id != cell.Id), c => Assert.True(Distance(new State(cell.XCm, cell.ZCm, 0), c.XCm, c.ZCm) > 1000));
+        }
+
         for (var bot = 0; bot < bots; bot++)
         {
             var place = preset.PlaceFor(bot);

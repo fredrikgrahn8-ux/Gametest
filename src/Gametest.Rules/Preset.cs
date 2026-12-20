@@ -37,6 +37,12 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
     /// </summary>
     public IReadOnlyList<(int Id, int XCm, int ZCm, CrateRecipe Recipe)> Crates { get; init; } = [];
 
+    /// <summary>
+    /// The charge of each cell thing (a cell pack or a cassette) at the start, in watt-hours, by the thing's id and in id
+    /// order: the preset's "chargeWh", or the full capacity when a pack or cassette has none; none for a crate.
+    /// </summary>
+    public IReadOnlyList<(int Id, int ChargeWh)> Charges { get; init; } = [];
+
     private static readonly JsonSerializerOptions Options = new() { PropertyNameCaseInsensitive = true };
 
     public static Preset Parse(string json)
@@ -83,6 +89,7 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
             Clock = clock,
             WorkSites = file.WorkSites,
             Crates = [.. (file.Crates ?? []).Select((c, i) => (i + 1, c.XCm, c.ZCm, ParseRecipe(c.Recipe, i + 1)))],
+            Charges = [.. (file.Crates ?? []).Select((c, i) => (Id: i + 1, ChargeWh: ParseCharge(c, i + 1))).Where(c => c.ChargeWh >= 0)],
         };
     }
 
@@ -132,10 +139,29 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
     {
         null or "first" => CrateRecipe.First,
         "heavy" => CrateRecipe.Heavy,
-        _ => throw new InvalidDataException($"Crate {crateNumber} of the preset has the recipe \"{recipe}\"; it can be first or heavy."),
+        "pack" => CellThings.Pack,
+        "cassette" => CellThings.Cassette,
+        _ => throw new InvalidDataException($"Crate {crateNumber} of the preset has the recipe \"{recipe}\"; it can be first, heavy, pack or cassette."),
     };
 
-    private sealed record CrateFile(int XCm, int ZCm, string? Recipe);
+    // A thing's charge in Wh: -1 when it holds none to book (a crate); a pack or cassette has its "chargeWh" or its full capacity.
+    private static int ParseCharge(CrateFile crate, int crateNumber)
+    {
+        var capacity = CellThings.CapacityWh(CellThings.KindOf(ParseRecipe(crate.Recipe, crateNumber)));
+        if (capacity == 0)
+        {
+            return crate.ChargeWh is null
+                ? -1
+                : throw new InvalidDataException($"Crate {crateNumber} of the preset has a chargeWh but is not a pack or a cassette.");
+        }
+
+        var charge = crate.ChargeWh ?? capacity;
+        return charge >= 0 && charge <= capacity
+            ? charge
+            : throw new InvalidDataException($"Thing {crateNumber} of the preset has the chargeWh {charge}; it can be from 0 to {capacity}.");
+    }
+
+    private sealed record CrateFile(int XCm, int ZCm, string? Recipe, int? ChargeWh);
 
     private sealed record ClockFile(string? StartAt, bool Fixed)
     {
