@@ -701,4 +701,30 @@ public class CodecTests
 
         Assert.False(MessagePackSerializer.Deserialize<Welcome>(old).WorkSites);
     }
+
+    [Fact]
+    public void TheLedgerMessagesRoundTrip()
+    {
+        var book = new BookRequest("trial-1-1-100-g-3", "source:trial-grant", "player:3", 10, "grant");
+        Assert.Equal(book, Codec.DecodeInternal<BookRequest>(Codec.EncodeInternal(book)));
+        var reply = new BookReply("trial-1-1-100-g-3", 4);
+        Assert.Equal(reply, Codec.DecodeInternal<BookReply>(Codec.EncodeInternal(reply)));
+        var ask = new LedgerSumRequest();
+        Assert.Equal(ask, Codec.DecodeInternal<LedgerSumRequest>(Codec.EncodeInternal(ask)));
+        var sum = new LedgerSumReply(30, 40, 10, 7);
+        Assert.Equal(sum, Codec.DecodeInternal<LedgerSumReply>(Codec.EncodeInternal(sum)));
+    }
+
+    [Fact]
+    public void ALedgerMessageWithAnEmptyKeyOrAnUnknownOutcomeIsNotValid()
+    {
+        Assert.False(new BookRequest("", "player:1", "player:2", 1, "").IsValid());
+        Assert.True(new BookRequest("k", "player:1", "player:2", 1, "").IsValid());
+        Assert.False(new BookReply("", 0).IsValid());
+        Assert.False(new BookReply("k", 5).IsValid());
+        Assert.True(new BookReply("k", 4).IsValid());
+        Assert.True(new LedgerSumReply(-1, 0, 0, 0).IsValid());
+        Assert.False(new LedgerSumReply(0, -1, 0, 0).IsValid());
+        Assert.Null(Codec.TryDecodeInternal<BookRequest>(Codec.EncodeInternal(new BookRequest("", "a", "b", 1, ""))));
+    }
 }

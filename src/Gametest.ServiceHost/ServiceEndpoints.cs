@@ -1,3 +1,5 @@
+using Gametest.Rules.Ledger;
+using Gametest.Rules.Protocol;
 using Gametest.Rules.Services;
 using NATS.Client.Core;
 using NATS.Client.Services;
@@ -11,6 +13,19 @@ namespace Gametest.ServiceHost;
 /// </summary>
 internal static class ServiceEndpoints
 {
+    private static Task AddLedgerEndpointAsync(INatsSvcServer service, ILedgerModule ledger, string name, string subject, CancellationToken cancellation) =>
+        service.AddEndpointAsync<byte[]>(
+            async msg =>
+            {
+                if (await ledger.AnswerLedgerAsync(subject, msg.Data ?? [], cancellation).ConfigureAwait(false) is { } reply)
+                {
+                    await msg.ReplyAsync(reply, cancellationToken: cancellation).ConfigureAwait(false);
+                }
+            },
+            name: name,
+            subject: subject,
+            cancellationToken: cancellation).AsTask();
+
     public static async Task RunAsync(INatsClient nats, IReadOnlyList<IServiceModule> modules, TextWriter log, CancellationToken cancellation)
     {
         var context = nats.CreateServicesContext();
@@ -34,6 +49,12 @@ internal static class ServiceEndpoints
                     name: "hello",
                     subject: module.Subject,
                     cancellationToken: cancellation).ConfigureAwait(false);
+
+                if (module is ILedgerModule ledger)
+                {
+                    await AddLedgerEndpointAsync(service, ledger, "book", Subjects.EconomyBook, cancellation).ConfigureAwait(false);
+                    await AddLedgerEndpointAsync(service, ledger, "sum", Subjects.EconomySum, cancellation).ConfigureAwait(false);
+                }
             }
 
             await log.WriteLineAsync(RollCall.ListeningLine(modules)).ConfigureAwait(false);

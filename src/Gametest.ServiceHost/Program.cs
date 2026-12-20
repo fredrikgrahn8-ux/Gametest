@@ -54,7 +54,7 @@ using var sigterm = System.Runtime.InteropServices.PosixSignalRegistration.Creat
 await using var nats = new NatsClient(new NatsOpts { Url = natsUrl, RetryOnInitialConnect = true });
 var loops = new List<Func<CancellationToken, Task>>();
 NpgsqlDataSource? built = null;
-if (selection.World && preset is not null)
+if ((selection.World && preset is not null) || selection.Services.Any(m => m.Name == "economy"))
 {
     if (Environment.GetEnvironmentVariable("REGISTRY") is { Length: > 0 } registryConnection)
     {
@@ -68,7 +68,10 @@ if (selection.World && preset is not null)
             return 1;
         }
     }
+}
 
+if (selection.World && preset is not null)
+{
     IRegistryStore store;
     if (built is null)
     {
@@ -106,6 +109,27 @@ if (selection.World && preset is not null)
 
 if (selection.Services.Count > 0)
 {
+    if (selection.Services.Any(m => m.Name == "economy"))
+    {
+        try
+        {
+            var ledger = await ServiceModules.OpenLedgerAsync(built, Console.Out, stop.Token);
+            var withLedger = ServiceModules.Create(ledger);
+            selection = selection with { Services = [.. selection.Services.Select(m => m.Name == "economy" ? withLedger.First(w => w.Name == "economy") : m)] };
+        }
+        catch (NpgsqlException e)
+        {
+            Console.WriteLine($"the service host stops: PostgreSQL did not answer: {e.Message}");
+            await (built?.DisposeAsync() ?? ValueTask.CompletedTask);
+            return 1;
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested)
+        {
+            await (built?.DisposeAsync() ?? ValueTask.CompletedTask);
+            return 0;
+        }
+    }
+
     loops.Add(token => ServiceEndpoints.RunAsync(nats, selection.Services, Console.Out, token));
 }
 
