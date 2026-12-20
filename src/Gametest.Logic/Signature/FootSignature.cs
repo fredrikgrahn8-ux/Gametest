@@ -20,8 +20,8 @@ public static class FootSignature
 
     /// <summary>
     /// The strengths of a person at a pace on a ground, carrying a load. Heat and light do not change with the
-    /// ground or the load. Sound and vibration are scaled by the ground's percent and by (100 + 2 x load) percent,
-    /// rounded once at the end, half away from zero. A negative load is refused.
+    /// ground or the load. Sound and vibration are scaled by the ground's percent and by
+    /// (100 + CarriedLoad.SignaturePercentPerKilogram x load) percent, rounded once at the end, half away from zero. A negative load is refused.
     /// </summary>
     /// <param name="pace">The pace.</param>
     /// <param name="ground">The ground underfoot.</param>

@@ -1444,8 +1444,8 @@ public sealed class Cell
         return Perceiving.Perceives(strengths, distanceCm, clear, CurrentConditions());
     }
 
-    // An other's strengths, with no load: an own member and a shadow by the pace and ground they carry (an own member's
-    // from its signature, see Copy); a bridge, a player on its way between two cells, still on the ground at its place
+    // An other's strengths, with the load it carries (other.LoadKg): an own member and a shadow by the pace and ground
+    // they carry (an own member's from its signature, see Copy); a bridge, a player on its way between two cells, still on the ground at its place
     // (firm outside the small world). Within AimedShot.ShowsForTurns turns of its last shot any of them runs, so a
     // shooter is never hidden by its pace.
     private ChannelStrengths StrengthsOf(Other other)

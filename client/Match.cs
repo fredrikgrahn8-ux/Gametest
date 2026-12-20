@@ -28,7 +28,8 @@ namespace Gametest.Client;
 /// <c>mark</c>) marks the nearest other, or lets go of the mark; the line under it shows the lock and the marked
 /// player's suit, and an orange ring lies at the marked player's feet. 1 (the action <c>fire</c>) fires an aimed shot
 /// at the marked player. The own suit is at the bottom left, a hit on the own player flashes in red for a second, and
-/// a downed player no longer moves.
+/// a downed player no longer moves. A carried load slows the pace speeds above (CarriedLoad.SpeedCmPerSecond),
+/// the cheat climb excepted.
 /// </summary>
 public partial class Match : Node3D
 {
