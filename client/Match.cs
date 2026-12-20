@@ -2047,7 +2047,7 @@ public partial class Match : Node3D
         stepsPanel.Text = string.Join('\n', JobText.Steps(stepsDone, wayWanted, ore).Concat(ahead));
         stepsPanel.Visible = true;
         ShowDisturbance(stepsDone, serverWay, stepSeconds, turns, working, (long)(now - Math.Min(now, jobAtMs)));
-        var text = JobText.Work(stepsDone, seconds, working, pause, workHeld, serverWay, ore);
+        var text = JobText.Work(stepsDone, seconds, working, pause, workHeld, serverWay, ore, job?.OtherHand ?? false);
         workLine.Text = text;
         workLine.Visible = true;
         var secondsPart = string.Create(CultureInfo.InvariantCulture, $" {seconds} of {stepSeconds} s");
