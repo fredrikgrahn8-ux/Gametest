@@ -16,11 +16,13 @@ public sealed class ClaimsInTransit
     // Per giver: its open transits, player to target, as its latest report listed them.
     private readonly Dictionary<int, Dictionary<int, int>> _open = [];
 
-    // Per giver: the players in transit that their targets have claimed.
-    private readonly Dictionary<int, HashSet<int>> _completed = [];
+    // Per giver: the players in transit that their targets have claimed, each with the target that claimed it.
+    private readonly Dictionary<int, Dictionary<int, int>> _completed = [];
 
     /// <summary>
-    /// Records the server's open transits, forgets its completed ones no longer listed, and returns the claim to write:
+    /// Records the server's open transits, forgets its completed ones no longer listed or now listed to another target
+    /// (the target that took the player fell, so the giver claims it again until the new target's write releases it),
+    /// and returns the claim to write:
     /// <paramref name="players"/>, then every transit player not completed for this server, in order.
     /// </summary>
     public IReadOnlyList<int> ClaimOf(int server, IReadOnlyList<int> players, IReadOnlyList<InTransit> transit)
@@ -35,9 +37,19 @@ public sealed class ClaimsInTransit
 
         _open[server] = open;
         var completed = _completed.GetValueOrDefault(server);
-        completed?.RemoveWhere(p => !open.ContainsKey(p));
+        if (completed is not null)
+        {
+            foreach (var (player, target) in completed.ToList())
+            {
+                if (!open.TryGetValue(player, out var listed) || listed != target)
+                {
+                    completed.Remove(player);
+                }
+            }
+        }
+
         List<int> claim = [.. players];
-        claim.AddRange(transit.Select(t => t.PlayerId).Where(p => completed?.Contains(p) != true && !claim.Contains(p)).Distinct());
+        claim.AddRange(transit.Select(t => t.PlayerId).Where(p => completed?.ContainsKey(p) != true && !claim.Contains(p)).Distinct());
         return claim;
     }
 
@@ -54,7 +66,7 @@ public sealed class ClaimsInTransit
         {
             var completed = _completed.GetValueOrDefault(giver);
             List<int> released = [.. open
-                .Where(t => t.Value == taker && taken.Contains(t.Key) && completed?.Contains(t.Key) != true)
+                .Where(t => t.Value == taker && taken.Contains(t.Key) && completed?.ContainsKey(t.Key) != true)
                 .Select(t => t.Key)
                 .Order()];
             if (released.Count > 0)
@@ -66,7 +78,7 @@ public sealed class ClaimsInTransit
         return releases;
     }
 
-    /// <summary>Marks each (giver, player) of the releases completed.</summary>
+    /// <summary>Marks each (giver, player) of the releases completed, by the target its open transit names.</summary>
     public void Commit(IReadOnlyList<ClaimRelease> releases)
     {
         ArgumentNullException.ThrowIfNull(releases);
@@ -77,7 +89,14 @@ public sealed class ClaimsInTransit
                 _completed[release.Server] = completed = [];
             }
 
-            completed.UnionWith(release.Players);
+            var open = _open.GetValueOrDefault(release.Server);
+            foreach (var player in release.Players)
+            {
+                if (open is not null && open.TryGetValue(player, out var target))
+                {
+                    completed[player] = target;
+                }
+            }
         }
     }
 
@@ -86,7 +105,7 @@ public sealed class ClaimsInTransit
     {
         ArgumentNullException.ThrowIfNull(transit);
         var completed = _completed.GetValueOrDefault(giver);
-        return completed is null ? [] : [.. transit.Select(t => t.PlayerId).Where(completed.Contains)];
+        return completed is null ? [] : [.. transit.Select(t => t.PlayerId).Where(completed.ContainsKey)];
     }
 
     /// <summary>A replaced server: its transits and completions are dropped.</summary>

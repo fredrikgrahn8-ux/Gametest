@@ -102,6 +102,33 @@ public class ClaimsInTransitTests
     }
 
     [Fact]
+    public void ATargetThatTookThePlayerAndFellLeavesItWithTheGiver()
+    {
+        var transit = OneToTwoCommitted();
+        transit.Forget(2);
+
+        Assert.Equal([7], transit.ClaimOf(1, [], [new InTransit(7, 3)]));
+        var release = Assert.Single(transit.ReleasesFor(3, [7]));
+        Assert.Equal(1, release.Server);
+        Assert.Equal([7], release.Players);
+    }
+
+    [Fact]
+    public void ANewTargetThatClaimedFirstReleasesTheGiverAtItsNextWrite()
+    {
+        var transit = OneToTwoCommitted();
+
+        Assert.Equal([7], transit.ClaimOf(1, [], [new InTransit(7, 3)]));
+        var releases = transit.ReleasesFor(3, [7]);
+        var release = Assert.Single(releases);
+        Assert.Equal(1, release.Server);
+        Assert.Equal([7], release.Players);
+
+        transit.Commit(releases);
+        Assert.Empty(transit.ClaimOf(1, [], [new InTransit(7, 3)]));
+    }
+
+    [Fact]
     public void AReplacedGiverIsForgotten()
     {
         var transit = OneToTwoCommitted();
