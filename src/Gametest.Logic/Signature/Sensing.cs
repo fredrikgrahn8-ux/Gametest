@@ -36,9 +36,25 @@ public static class Sensing
     public static Channels Notices(Sensor sensor, ChannelStrengths strengths, int distanceCm, bool clearLine)
     {
         ArgumentNullException.ThrowIfNull(sensor);
+        return Notices(sensor.Senses, strengths, distanceCm, clearLine);
+    }
+
+    /// <summary>
+    /// The channels of a list of senses that notice a body: the same rule as for a sensor. Strength above 0 and
+    /// distance within reach; on a blocked line heat and light are never noticed, and sound is scaled to 50 percent and
+    /// vibration to 70 percent, rounded half away from zero, before the reach.
+    /// </summary>
+    /// <param name="senses">The senses.</param>
+    /// <param name="strengths">The body's strengths.</param>
+    /// <param name="distanceCm">The distance in centimetres, 0 or more.</param>
+    /// <param name="clearLine">Whether the line from the senses to the body is clear.</param>
+    /// <returns>The set of channels noticed.</returns>
+    public static Channels Notices(IReadOnlyList<Sense> senses, ChannelStrengths strengths, int distanceCm, bool clearLine)
+    {
+        ArgumentNullException.ThrowIfNull(senses);
         ArgumentOutOfRangeException.ThrowIfNegative(distanceCm);
         var noticed = Channels.None;
-        foreach (var sense in sensor.Senses)
+        foreach (var sense in senses)
         {
             var strength = clearLine ? strengths.Of(sense.Channel) : BlockedStrength(sense.Channel, strengths);
             if (strength > 0 && distanceCm <= ReachCm(strength, sense.AcuityPercent))

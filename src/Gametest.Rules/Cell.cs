@@ -293,7 +293,10 @@ public sealed class Cell
         return log;
     }
 
-    /// <summary>Removes a player, or forgets an expected one, and returns the leave message for each remaining player.</summary>
+    /// <summary>
+    /// Removes a player, or forgets an expected one, and returns the leave message for each remaining player. Every
+    /// remaining player forgets it at once: a player that comes back is perceived only by what it gives off then.
+    /// </summary>
     public IReadOnlyList<(int PlayerId, PlayerLeft Message)> Leave(int playerId)
     {
         expected.Remove(playerId);
@@ -301,6 +304,12 @@ public sealed class Cell
         if (!members.Remove(playerId))
         {
             return [];
+        }
+
+        // Gone for good, unlike a hand-over, whose bridge keeps it: no one holds a memory of it.
+        foreach (var member in members.Values)
+        {
+            member.Forget(playerId);
         }
 
         var message = new PlayerLeft(playerId);
@@ -541,6 +550,12 @@ public sealed class Cell
     /// has marked it, that it is marked and the receiver's lock in whole percent, and, when it holds a lock on the
     /// receiver that has reached the receiver's helmet's threshold (<see cref="Helmet.Warns"/>), that lock in whole
     /// percent as the warning. A shadow's lock is as its own cell last sent it.
+    /// <para>
+    /// Each own player is sent only the others it perceives (<see cref="Perceiving.Perceives"/>): by its verdict at the
+    /// last decision turn (every <see cref="Buoy.DecideEveryTurns"/> turns, and when a player is added), held by its
+    /// memory of each other (<see cref="SenseMemory"/>), or within <see cref="Perceiving.NearCm"/> now; and always the
+    /// other it holds a mark on and an other whose lock on it warns it.
+    /// </para>
     /// A lock whose target is gone or beyond <see cref="SensorLock.MarkRangeCm"/> is dropped for good.
     /// </summary>
     public IReadOnlyList<(int PlayerId, WorldState Message)> Tick(uint turn)
@@ -571,6 +586,8 @@ public sealed class Cell
             {
                 Decide(member);
             }
+
+            DecidePerceiving();
         }
 
         StepLocks(Seen());
@@ -705,7 +722,7 @@ public sealed class Cell
     /// Marks, for a member, the nearest other within <see cref="SensorLock.MarkRangeCm"/>: an own player, a bridge or
     /// a shadow, the lowest id when two are as near, and starts a lock on it at 0. Returns the target's id; null, and
     /// nothing changes, for a member that already has a lock or is downed, a player that is not a member, or no one
-    /// within range.
+    /// within range that the marker perceives (without a signature there is nothing to mark).
     /// </summary>
     public int? Mark(int markerId)
     {
@@ -718,6 +735,7 @@ public sealed class Cell
             .Where(o => o.PlayerId != markerId)
             .Select(o => (o.PlayerId, Distance: DistanceCm(marker.State, o.State)))
             .Where(o => SensorLock.InMarkRange(o.Distance))
+            .Where(o => o.Distance <= Perceiving.NearCm || marker.Perceives(o.PlayerId))
             .ToList();
         if (inRange.Count == 0)
         {
@@ -785,15 +803,18 @@ public sealed class Cell
             ? Paces.FromSpeed(SpeedCmPerSecond(previous.State, member.State, last - previous.Turn))
             : Pace.Still;
 
+    // The others the receiver perceives, as it is to be told of them: by the last verdict, or within
+    // Perceiving.NearCm now; and always the other it holds a mark on and an other whose lock on it warns it.
     private IEnumerable<Other> Perceived(int playerId, Member receiver, Other[] seen)
     {
         var movement = AimedShot.Shown(HowMoves(receiver), TurnsSince(receiver.ShotTurn, Turn));
         var held = locks.TryGetValue(playerId, out var mark) ? mark : ((int Target, int Quality)?)null;
-        return seen
-            .Where(o => o.PlayerId != playerId)
-            .Select(o => o with
+        foreach (var o in seen.Where(o => o.PlayerId != playerId))
+        {
+            var distanceCm = DistanceCm(receiver.State, o.State);
+            var shown = o with
             {
-                NoticesYou = (byte)Signature.Perceive(movement, DistanceCm(receiver.State, o.State)),
+                NoticesYou = (byte)Signature.Perceive(movement, distanceCm),
                 YourLock = o.PlayerId == held?.Target ? (byte)(held.Value.Quality / 10) : (byte)0,
                 Marked = o.PlayerId == held?.Target,
                 WarnPercent = o.LockTarget == playerId && Helmet.Warns(receiver.Helmet, o.LockQuality) ? (byte)(o.LockQuality / 10) : (byte)0,
@@ -803,8 +824,82 @@ public sealed class Cell
                 ShotTurn = 0,
                 ShotTarget = 0,
                 ShotDamage = 0,
-            });
+                Pace = 0,
+                Ground = 0,
+            };
+            if (shown.Marked || shown.WarnPercent > 0 || distanceCm <= Perceiving.NearCm || receiver.Perceives(o.PlayerId))
+            {
+                yield return shown;
+            }
+        }
     }
+
+    // Each member's verdict on each other it can be sent (in Seen, within Outbox.RangeCm): what it notices of the other
+    // now, through its memory of that other. A memory of an other that is no longer in reach is dropped.
+    private void DecidePerceiving()
+    {
+        var seen = Seen();
+        foreach (var (playerId, receiver) in members)
+        {
+            var inReach = new HashSet<int>();
+            var perceived = new HashSet<int>();
+            foreach (var other in seen.Where(o => o.PlayerId != playerId))
+            {
+                var distanceCm = DistanceCm(receiver.State, other.State);
+                if (distanceCm > Sending.Outbox.RangeCm)
+                {
+                    continue;
+                }
+
+                inReach.Add(other.PlayerId);
+                if (receiver.MemoryOfOther(other.PlayerId).Decide(Turn, Perceives(receiver, other, distanceCm)) != Channels.None)
+                {
+                    perceived.Add(other.PlayerId);
+                }
+            }
+
+            receiver.Forget(inReach);
+            receiver.Perceive(perceived);
+        }
+    }
+
+    // What the receiver notices of the other right now: the line over the coarse ground (always clear in a cell without
+    // ground, or when either end is outside the small world), skipped when a clear line would notice nothing, as for
+    // the buoys.
+    private Channels Perceives(Member receiver, Other other, int distanceCm)
+    {
+        var strengths = StrengthsOf(other);
+        if (Perceiving.Perceives(strengths, distanceCm, true) == Channels.None)
+        {
+            return Channels.None;
+        }
+
+        var clear = ground is null
+            || !InWorld(receiver.State)
+            || !InWorld(other.State)
+            || Sightline.Clear(ground, receiver.State.XCm, receiver.State.ZCm, other.State.XCm, other.State.ZCm);
+        return Perceiving.Perceives(strengths, distanceCm, clear);
+    }
+
+    // An other's strengths, with no load: an own member and a shadow by the pace and ground they carry (an own member's
+    // from its signature, see Copy); a bridge, a player on its way between two cells, still on the ground at its place
+    // (firm outside the small world). Within AimedShot.ShowsForTurns turns of its last shot any of them runs, so a
+    // shooter is never hidden by its pace.
+    private ChannelStrengths StrengthsOf(Other other)
+    {
+        var bridge = !members.ContainsKey(other.PlayerId) && bridges.ContainsKey(other.PlayerId);
+        var kind = !bridge ? (GroundKind)other.Ground
+            : ground is not null && InWorld(other.State) ? ground.KindAt(other.State.XCm, other.State.ZCm)
+            : GroundKind.Firm;
+        var pace = TurnsSince(other.ShotTurn, Turn) < AimedShot.ShowsForTurns ? Pace.Run
+            : bridge ? Pace.Still
+            : (Pace)other.Pace;
+        return FootSignature.Of(pace, kind, 0);
+    }
+
+    // Whether a place lies within the small world, where the ground can be asked about it.
+    private static bool InWorld(State state) =>
+        Math.Abs((long)state.XCm) <= CoarseMap.HalfSizeCm && Math.Abs((long)state.ZCm) <= CoarseMap.HalfSizeCm;
 
     private Other Copy(int playerId, Member member)
     {
@@ -820,7 +915,9 @@ public sealed class Cell
             Body: (byte)member.Condition.Body,
             ShotTurn: member.ShotTurn,
             ShotTarget: member.Outgoing?.Target ?? 0,
-            ShotDamage: member.Outgoing?.Damage ?? 0);
+            ShotDamage: member.Outgoing?.Damage ?? 0,
+            Pace: member.Signature?.Pace ?? 0,
+            Ground: member.Signature?.Ground ?? 0);
     }
 
     // The other own players, the bridges and the shadows, each id once: an own player before a bridge, a bridge
@@ -891,6 +988,7 @@ public sealed class Cell
         bridges.Remove(playerId);
         bridgeRefusals.Remove(playerId);
         expected.Remove(playerId);
+        DecidePerceiving();
     }
 
     /// <summary>A shadowed player's states as they came, a server turn each, and the movement they show.</summary>
@@ -998,6 +1096,8 @@ public sealed class Cell
     private sealed class Member(State state, uint? lastTurn, byte place, HelmetKind helmet, Condition condition, uint shotTurn, TurnCredit credit)
     {
         private readonly Dictionary<byte, SenseMemory> memories = [];
+        private readonly Dictionary<int, SenseMemory> others = [];
+        private HashSet<int> perceived = [];
 
         /// <summary>The client turns this member's steps may still be credited with.</summary>
         public TurnCredit Credit { get; } = credit;
@@ -1024,6 +1124,40 @@ public sealed class Cell
             }
 
             return memory;
+        }
+
+        /// <summary>Whether this member perceived the other at the last verdict.</summary>
+        public bool Perceives(int otherId) => perceived.Contains(otherId);
+
+        /// <summary>Takes the others this member perceives at a verdict, by id; they hold until the next.</summary>
+        public void Perceive(HashSet<int> otherIds) => perceived = otherIds;
+
+        /// <summary>The memory this member has of one other; empty until it first decides on it, and gone with the member.</summary>
+        public SenseMemory MemoryOfOther(int otherId)
+        {
+            if (!others.TryGetValue(otherId, out var memory))
+            {
+                memory = new SenseMemory();
+                others[otherId] = memory;
+            }
+
+            return memory;
+        }
+
+        /// <summary>Drops the memory of one other and its place in the last verdict, at once.</summary>
+        public void Forget(int otherId)
+        {
+            others.Remove(otherId);
+            perceived.Remove(otherId);
+        }
+
+        /// <summary>Drops the memory of every other that is not among <paramref name="inReach"/>.</summary>
+        public void Forget(HashSet<int> inReach)
+        {
+            foreach (var id in others.Keys.Where(id => !inReach.Contains(id)).ToList())
+            {
+                others.Remove(id);
+            }
         }
 
         /// <summary>The damage of the hits that landed since the last tick.</summary>

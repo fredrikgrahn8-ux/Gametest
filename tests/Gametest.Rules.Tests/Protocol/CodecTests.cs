@@ -84,7 +84,7 @@ public class CodecTests
 
         Assert.Equal(other, decoded.Others.Single());
         var fields = (object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(other))!;
-        Assert.Equal(15, fields.Length);
+        Assert.Equal(17, fields.Length);
         Assert.Equal(2, Convert.ToInt32(fields[2], CultureInfo.InvariantCulture));
         Assert.Equal(4, Convert.ToInt32(fields[3], CultureInfo.InvariantCulture));
         Assert.Equal(0, Convert.ToInt32(fields[4], CultureInfo.InvariantCulture));
@@ -336,6 +336,8 @@ public class CodecTests
         Codec.EncodeInternal(new ShadowCopies(1, [new Other(1, new State(1, 2, 3), ShotTarget: -1)])),
         Codec.EncodeInternal(new ShadowCopies(1, [new Other(1, new State(1, 2, 3), ShotDamage: -1)])),
         Codec.EncodeInternal(new ShadowCopies(1, [new Other(1, new State(1, 2, 3), ShotDamage: 41)])),
+        Codec.EncodeInternal(new ShadowCopies(1, [new Other(1, new State(1, 2, 3), Pace: 4)])),
+        Codec.EncodeInternal(new ShadowCopies(1, [new Other(1, new State(1, 2, 3), Ground: 4)])),
     ];
 
     [Theory]
@@ -544,13 +546,30 @@ public class CodecTests
         var fields = (object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(other))!;
         Assert.Equal(
             [60, 2, 77, 8, 40],
-            fields[10..].Select(f => Convert.ToInt32(f, CultureInfo.InvariantCulture)).ToArray());
+            fields[10..15].Select(f => Convert.ToInt32(f, CultureInfo.InvariantCulture)).ToArray());
         Assert.Equal(other, Codec.DecodeInternal<ShadowCopies>(Codec.EncodeInternal(new ShadowCopies(1, [other]))).Players.Single());
 
         // From before the suit: a full suit, a healthy body and no shot.
         var old = MessagePackSerializer.Serialize(new object[] { 5, new State(1, 2, 3), 0, 0, 0, false, 0, 0, 0, 0 });
         var decoded = MessagePackSerializer.Deserialize<Other>(old);
         Assert.Equal((100, 0, 0u, 0, 0), (decoded.Suit, decoded.Body, decoded.ShotTurn, decoded.ShotTarget, decoded.ShotDamage));
+    }
+
+    [Fact]
+    public void AnOtherKeepsThePaceAndGroundUnderKeysFifteenAndSixteenAndAnOldOneIsStillOnFirm()
+    {
+        var other = new Other(5, new State(1, 2, 3), Pace: 3, Ground: 2);
+
+        var fields = (object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(other))!;
+        Assert.Equal(
+            [3, 2],
+            fields[15..].Select(f => Convert.ToInt32(f, CultureInfo.InvariantCulture)).ToArray());
+        Assert.Equal(other, Codec.DecodeInternal<ShadowCopies>(Codec.EncodeInternal(new ShadowCopies(1, [other]))).Players.Single());
+
+        // From before the signature: still, on firm ground.
+        var old = MessagePackSerializer.Serialize(new object[] { 5, new State(1, 2, 3), 0, 0, 0, false, 0, 0, 0, 0, 100, 0, 0u, 0, 0 });
+        var decoded = MessagePackSerializer.Deserialize<Other>(old);
+        Assert.Equal((0, 0), (decoded.Pace, decoded.Ground));
     }
 
     [Fact]

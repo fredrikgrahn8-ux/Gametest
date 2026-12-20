@@ -105,7 +105,7 @@ public sealed record Route(
 
 /// <summary>
 /// Cell server to its neighbour: read copies of its players near the border, each with its helmet, the lock it
-/// holds, its condition and its last shot (<see cref="Other"/>). Not named Shadows, a reserved word in Visual Basic (CA1716).
+/// holds, its condition, its last shot, and its pace and ground (<see cref="Other"/>). Not named Shadows, a reserved word in Visual Basic (CA1716).
 /// </summary>
 [MessagePackObject]
 public sealed record ShadowCopies(
@@ -116,7 +116,7 @@ public sealed record ShadowCopies(
     public bool IsValid() =>
         FromServer > 0 && Players is not null
         && Players.All(p =>
-            p is { PlayerId: > 0, LockTarget: >= 0, LockQuality: >= 0 and <= SensorLock.Full, ShotTarget: >= 0, ShotDamage: >= 0 and <= AimedShot.MaxDamage }
+            p is { PlayerId: > 0, LockTarget: >= 0, LockQuality: >= 0 and <= SensorLock.Full, ShotTarget: >= 0, ShotDamage: >= 0 and <= AimedShot.MaxDamage, Pace: <= (byte)Logic.Pace.Run, Ground: <= (byte)GroundKind.Water }
             && HelmetByte.IsValid(p.Helmet)
             && ConditionBytes.IsValid(p.Suit, p.Body));
 }

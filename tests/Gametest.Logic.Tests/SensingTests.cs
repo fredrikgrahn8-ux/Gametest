@@ -135,6 +135,26 @@ public class SensingTests
     public void ABlockedLineStillRefusesANegativeDistanceAndANullSensor()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => Sensing.Notices(Ear(100), new ChannelStrengths(0, 30, 0, 0), -1, false));
-        Assert.Throws<ArgumentNullException>(() => Sensing.Notices(null!, new ChannelStrengths(0, 30, 0, 0), 1, false));
+        Assert.Throws<ArgumentNullException>(() => Sensing.Notices((Sensor)null!, new ChannelStrengths(0, 30, 0, 0), 1, false));
     }
+
+    [Fact]
+    public void AListOfSensesNoticesLikeASensorWithThem()
+    {
+        IReadOnlyList<Sense> senses = [new Sense(Channels.Sound, 100), new Sense(Channels.Heat, 100)];
+        var strengths = new ChannelStrengths(20, 30, 0, 0);
+        Assert.Equal(Channels.Sound | Channels.Heat, Sensing.Notices(senses, strengths, 2000, true));
+        Assert.Equal(Channels.Sound, Sensing.Notices(senses, strengths, 2500, true));
+        Assert.Equal(Channels.Sound, Sensing.Notices(senses, strengths, 1000, false));
+    }
+
+    [Fact]
+    public void AListOfSensesWithANegativeDistanceThrows() =>
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            Sensing.Notices([new Sense(Channels.Sound, 100)], new ChannelStrengths(0, 30, 0, 0), -1, true));
+
+    [Fact]
+    public void ANullListOfSensesThrows() =>
+        Assert.Throws<ArgumentNullException>(() =>
+            Sensing.Notices((IReadOnlyList<Sense>)null!, new ChannelStrengths(0, 30, 0, 0), 0, true));
 }
