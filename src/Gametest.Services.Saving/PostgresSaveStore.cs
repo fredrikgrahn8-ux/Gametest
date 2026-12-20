@@ -1,0 +1,151 @@
+using System.Diagnostics;
+using Gametest.Rules.Saving;
+using Npgsql;
+
+namespace Gametest.Services.Saving;
+
+/// <summary>
+/// The saved players in PostgreSQL: one row per player in <c>saved_players</c>, made when missing and never dropped.
+/// A save is one transaction; a row is written when its turn is at least the stored one, else it is kept.
+/// </summary>
+public sealed class PostgresSaveStore : ISaveStore
+{
+    /// <summary>How long the service host waits for PostgreSQL at start, trying once a second.</summary>
+    public static readonly TimeSpan WaitAtStart = TimeSpan.FromSeconds(30);
+
+    private const string Schema = """
+        CREATE TABLE IF NOT EXISTS saved_players (player int PRIMARY KEY, server int NOT NULL, fence bigint NOT NULL, turn bigint NOT NULL, cell_level int NOT NULL, cell_x int NOT NULL, cell_z int NOT NULL, state bytea NOT NULL, saved_at timestamptz NOT NULL);
+        CREATE INDEX IF NOT EXISTS saved_players_server ON saved_players (server);
+        """;
+
+    private const string Upsert = """
+        INSERT INTO saved_players (player, server, fence, turn, cell_level, cell_x, cell_z, state, saved_at)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now())
+        ON CONFLICT (player) DO UPDATE SET server = EXCLUDED.server, fence = EXCLUDED.fence, turn = EXCLUDED.turn, cell_level = EXCLUDED.cell_level, cell_x = EXCLUDED.cell_x, cell_z = EXCLUDED.cell_z, state = EXCLUDED.state, saved_at = now()
+        WHERE saved_players.turn <= EXCLUDED.turn
+        """;
+
+    private const string Select =
+        "SELECT player, server, fence, turn, cell_level, cell_x, cell_z, state FROM saved_players WHERE server = $1 ORDER BY player";
+
+    private const string Count = "SELECT COUNT(*) FROM saved_players";
+
+    private readonly NpgsqlDataSource dataSource;
+
+    private PostgresSaveStore(NpgsqlDataSource dataSource, int keptAtStart)
+    {
+        this.dataSource = dataSource;
+        KeptAtStart = keptAtStart;
+    }
+
+    /// <summary>The number of rows the table held when the store was connected.</summary>
+    public int KeptAtStart { get; }
+
+    /// <summary>
+    /// Connects and makes the table and index when missing, trying once a second for <see cref="WaitAtStart"/> and saying
+    /// <c>waiting for PostgreSQL</c> once. The last failure is thrown.
+    /// </summary>
+    public static async Task<PostgresSaveStore> ConnectAsync(NpgsqlDataSource dataSource, TextWriter log, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(dataSource);
+        ArgumentNullException.ThrowIfNull(log);
+        var waited = Stopwatch.StartNew();
+        var said = false;
+        while (true)
+        {
+            try
+            {
+                var make = dataSource.CreateCommand(Schema);
+                await using (make.ConfigureAwait(false))
+                {
+                    await make.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+                }
+
+                var count = dataSource.CreateCommand(Count);
+                await using (count.ConfigureAwait(false))
+                {
+                    var kept = Convert.ToInt32(await count.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false), System.Globalization.CultureInfo.InvariantCulture);
+                    return new PostgresSaveStore(dataSource, kept);
+                }
+            }
+            catch (NpgsqlException) when (waited.Elapsed < WaitAtStart && !cancellationToken.IsCancellationRequested)
+            {
+                if (!said)
+                {
+                    await log.WriteLineAsync("waiting for PostgreSQL").ConfigureAwait(false);
+                    said = true;
+                }
+
+                await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken).ConfigureAwait(false);
+            }
+        }
+    }
+
+    public async Task<SaveCounts> SaveAsync(IReadOnlyList<SavedRow> rows, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using (connection.ConfigureAwait(false))
+        {
+            var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+            await using (transaction.ConfigureAwait(false))
+            {
+                var saved = 0;
+                var kept = 0;
+                foreach (var row in rows)
+                {
+                    var command = new NpgsqlCommand(Upsert, connection, transaction)
+                    {
+                        Parameters =
+                        {
+                            new() { Value = row.PlayerId },
+                            new() { Value = row.Server },
+                            new() { Value = row.Fence },
+                            new() { Value = (long)row.Turn },
+                            new() { Value = row.CellLevel },
+                            new() { Value = row.CellX },
+                            new() { Value = row.CellZ },
+                            new() { Value = row.State },
+                        },
+                    };
+                    await using (command.ConfigureAwait(false))
+                    {
+                        if (await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1)
+                        {
+                            saved++;
+                        }
+                        else
+                        {
+                            kept++;
+                        }
+                    }
+                }
+
+                await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+                return new SaveCounts(saved, kept);
+            }
+        }
+    }
+
+    public async Task<IReadOnlyList<SavedRow>> LoadAsync(int server, CancellationToken cancellationToken)
+    {
+        var command = dataSource.CreateCommand(Select);
+        await using (command.ConfigureAwait(false))
+        {
+            command.Parameters.Add(new NpgsqlParameter { Value = server });
+            var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                var rows = new List<SavedRow>();
+                while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    rows.Add(new SavedRow(
+                        reader.GetInt32(0), reader.GetInt32(1), reader.GetInt64(2), checked((uint)reader.GetInt64(3)),
+                        reader.GetInt32(4), reader.GetInt32(5), reader.GetInt32(6), (byte[])reader.GetValue(7)));
+                }
+
+                return rows;
+            }
+        }
+    }
+}

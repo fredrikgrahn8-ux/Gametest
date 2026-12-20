@@ -1,5 +1,7 @@
 using System.Reflection;
 using Gametest.Rules;
+using Gametest.Rules.Ledger;
+using Gametest.Rules.Saving;
 using Gametest.Rules.Services;
 using Gametest.ServiceHost;
 using NATS.Client.Core;
@@ -54,7 +56,7 @@ using var sigterm = System.Runtime.InteropServices.PosixSignalRegistration.Creat
 await using var nats = new NatsClient(new NatsOpts { Url = natsUrl, RetryOnInitialConnect = true });
 var loops = new List<Func<CancellationToken, Task>>();
 NpgsqlDataSource? built = null;
-if ((selection.World && preset is not null) || selection.Services.Any(m => m.Name == "economy"))
+if ((selection.World && preset is not null) || selection.Services.Any(m => m.Name is "economy" or "saving"))
 {
     if (Environment.GetEnvironmentVariable("REGISTRY") is { Length: > 0 } registryConnection)
     {
@@ -109,13 +111,19 @@ if (selection.World && preset is not null)
 
 if (selection.Services.Count > 0)
 {
-    if (selection.Services.Any(m => m.Name == "economy"))
+    var economy = selection.Services.Any(m => m.Name == "economy");
+    var saving = selection.Services.Any(m => m.Name == "saving");
+    if (economy || saving)
     {
         try
         {
-            var ledger = await ServiceModules.OpenLedgerAsync(built, Console.Out, stop.Token);
-            var withLedger = ServiceModules.Create(ledger);
-            selection = selection with { Services = [.. selection.Services.Select(m => m.Name == "economy" ? withLedger.First(w => w.Name == "economy") : m)] };
+            var ledger = economy ? await ServiceModules.OpenLedgerAsync(built, Console.Out, stop.Token) : new MemoryLedgerStore();
+            var saves = saving ? await ServiceModules.OpenSavesAsync(built, Console.Out, stop.Token) : new MemorySaveStore();
+            var withStores = ServiceModules.Create(ledger, saves);
+            selection = selection with
+            {
+                Services = [.. selection.Services.Select(m => m.Name is "economy" or "saving" ? withStores.First(w => w.Name == m.Name) : m)],
+            };
         }
         catch (NpgsqlException e)
         {

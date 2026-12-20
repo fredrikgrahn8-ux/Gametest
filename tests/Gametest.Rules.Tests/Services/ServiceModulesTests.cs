@@ -1,4 +1,5 @@
 using Gametest.Rules.Protocol;
+using Gametest.Rules.Saving;
 using Gametest.Rules.Services;
 using Gametest.ServiceHost;
 
@@ -26,6 +27,10 @@ public class ServiceModulesTests
 
         Assert.Equal(expected, ServiceModules.All.Select(m => (m.Name, m.Responsibility)));
     }
+
+    [Fact]
+    public void TheSavingModuleAnswersSaveAndLoad() =>
+        Assert.IsAssignableFrom<ISavingModule>(ServiceModules.All.Single(m => m.Name == "saving"));
 
     [Fact]
     public void EveryListedModuleAnswersHelloWithItsNameAndResponsibility()

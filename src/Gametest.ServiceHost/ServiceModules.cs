@@ -1,4 +1,5 @@
 using Gametest.Rules.Ledger;
+using Gametest.Rules.Saving;
 using Gametest.Rules.Services;
 using Gametest.Services.Accounts;
 using Gametest.Services.Contracts;
@@ -17,7 +18,7 @@ namespace Gametest.ServiceHost;
 public static class ServiceModules
 {
     /// <summary>The modules with the economy's ledger in memory.</summary>
-    public static IReadOnlyList<IServiceModule> All { get; } = Create(new MemoryLedgerStore());
+    public static IReadOnlyList<IServiceModule> All { get; } = Create(new MemoryLedgerStore(), new MemorySaveStore());
 
     /// <summary>The ledger in PostgreSQL, made again empty, or in memory when there is no data source.</summary>
     public static async Task<ILedgerStore> OpenLedgerAsync(NpgsqlDataSource? dataSource, TextWriter log, CancellationToken cancellationToken)
@@ -28,8 +29,23 @@ public static class ServiceModules
         return store;
     }
 
-    /// <summary>The modules in the order of concept 16.2, the economy over the given ledger.</summary>
-    public static IReadOnlyList<IServiceModule> Create(ILedgerStore ledger) =>
+    /// <summary>The saved players in PostgreSQL, kept from the last start, or in memory when there is no data source.</summary>
+    public static async Task<ISaveStore> OpenSavesAsync(NpgsqlDataSource? dataSource, TextWriter log, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(log);
+        if (dataSource is null)
+        {
+            await log.WriteLineAsync("saving: in memory");
+            return new MemorySaveStore();
+        }
+
+        var store = await PostgresSaveStore.ConnectAsync(dataSource, log, cancellationToken);
+        await log.WriteLineAsync($"saving: in PostgreSQL, {store.KeptAtStart} players kept");
+        return store;
+    }
+
+    /// <summary>The modules in the order of concept 16.2, the economy over the given ledger and the saving over the given store.</summary>
+    public static IReadOnlyList<IServiceModule> Create(ILedgerStore ledger, ISaveStore saves) =>
     [
         new NpcStrategyModule(),
         new EconomyModule(ledger),
@@ -37,7 +53,7 @@ public static class ServiceModules
         new StructuresModule(),
         new DeltaModule(),
         new SocialModule(),
-        new SavingModule(),
+        new SavingModule(saves),
         new AccountsModule(),
         new ShuttlesModule(),
     ];

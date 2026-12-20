@@ -1,5 +1,6 @@
 using Gametest.Rules.Ledger;
 using Gametest.Rules.Protocol;
+using Gametest.Rules.Saving;
 using Gametest.Rules.Services;
 using NATS.Client.Core;
 using NATS.Client.Services;
@@ -13,11 +14,11 @@ namespace Gametest.ServiceHost;
 /// </summary>
 internal static class ServiceEndpoints
 {
-    private static Task AddLedgerEndpointAsync(INatsSvcServer service, ILedgerModule ledger, string name, string subject, CancellationToken cancellation) =>
+    private static Task AddEndpointAsync(INatsSvcServer service, Func<string, byte[], CancellationToken, Task<byte[]?>> answer, string name, string subject, CancellationToken cancellation) =>
         service.AddEndpointAsync<byte[]>(
             async msg =>
             {
-                if (await ledger.AnswerLedgerAsync(subject, msg.Data ?? [], cancellation).ConfigureAwait(false) is { } reply)
+                if (await answer(subject, msg.Data ?? [], cancellation).ConfigureAwait(false) is { } reply)
                 {
                     await msg.ReplyAsync(reply, cancellationToken: cancellation).ConfigureAwait(false);
                 }
@@ -52,9 +53,15 @@ internal static class ServiceEndpoints
 
                 if (module is ILedgerModule ledger)
                 {
-                    await AddLedgerEndpointAsync(service, ledger, "book", Subjects.EconomyBook, cancellation).ConfigureAwait(false);
-                    await AddLedgerEndpointAsync(service, ledger, "sum", Subjects.EconomySum, cancellation).ConfigureAwait(false);
-                    await AddLedgerEndpointAsync(service, ledger, "things", Subjects.EconomyThings, cancellation).ConfigureAwait(false);
+                    await AddEndpointAsync(service, ledger.AnswerLedgerAsync, "book", Subjects.EconomyBook, cancellation).ConfigureAwait(false);
+                    await AddEndpointAsync(service, ledger.AnswerLedgerAsync, "sum", Subjects.EconomySum, cancellation).ConfigureAwait(false);
+                    await AddEndpointAsync(service, ledger.AnswerLedgerAsync, "things", Subjects.EconomyThings, cancellation).ConfigureAwait(false);
+                }
+
+                if (module is ISavingModule saving)
+                {
+                    await AddEndpointAsync(service, saving.AnswerSavingAsync, "save", Subjects.SavingSave, cancellation).ConfigureAwait(false);
+                    await AddEndpointAsync(service, saving.AnswerSavingAsync, "load", Subjects.SavingLoad, cancellation).ConfigureAwait(false);
                 }
             }
 
