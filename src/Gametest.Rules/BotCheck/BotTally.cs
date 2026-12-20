@@ -30,6 +30,9 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
     private bool lostAfterWelcome;
     private bool refused;
     private int handOvers;
+    private int handOversCarrying;
+    private DateTimeOffset? lastWorldAt;
+    private bool fallPutDownDone;
     private DateTimeOffset? leftAt;
     private readonly Dictionary<int, ServerFigures> latestFigures = [];
     private View? view;
@@ -56,6 +59,9 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
 
     /// <summary>How many <see cref="PutDown"/> the bot sent.</summary>
     public int PutDowns { get; private set; }
+
+    /// <summary>How many of the hand-overs the bot counted came while its carried list was not empty.</summary>
+    public int HandOversCarrying => handOversCarrying;
 
     /// <summary>How many <see cref="BackpackNow"/> with a refusal the bot got.</summary>
     public int Refusals { get; private set; }
@@ -114,6 +120,8 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
                     {
                         countedTurn = chunk.Turn;
                         WorldStates++;
+                        lastWorldAt = at;
+                        fallPutDownDone = false;
                         falls.WorldState(at);
                     }
 
@@ -170,6 +178,10 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
                 if (handOver)
                 {
                     handOvers++;
+                    if (carried.Length > 0)
+                    {
+                        handOversCarrying++;
+                    }
                 }
 
                 if (welcome is not null)
@@ -269,6 +281,13 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
                 due.Add(new PutDown(0));
                 PutDowns++;
             }
+        }
+
+        if (!fallPutDownDone && !lampBot && carried.Length > 0 && lastWorldAt is { } last && now - last >= CrateSchedule.FallPutDownAfter)
+        {
+            fallPutDownDone = true;
+            due.Add(new PutDown(0));
+            PutDowns++;
         }
 
         return due;
@@ -372,7 +391,7 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
 
     /// <summary>The bot's record; one still here leaves at <paramref name="now"/>. A bot never welcomed has player 0 and the time of its try.</summary>
     public BotRecord Record(DateTimeOffset now) => (welcome is { } w
-        ? new BotRecord(w.PlayerId, welcomedAt, leftAt ?? now, handOvers, PutBacks, cheats)
+        ? new BotRecord(w.PlayerId, welcomedAt, leftAt ?? now, handOvers, PutBacks, cheats) { HandOversCarrying = handOversCarrying }
         : new BotRecord(0, startedAt, leftAt ?? now, 0, 0, cheats)) with
         {
             Carried = carried,
@@ -393,7 +412,7 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
         var counts = record.Crates;
         return string.Create(
             CultureInfo.InvariantCulture,
-            $$"""{"player":{{record.Player}},"welcomedAt":"{{Utc(record.WelcomedAt)}}","leftAt":"{{Utc(record.LeftAt)}}","handOvers":{{record.HandOvers}},"putBacks":{{record.PutBacks}},"cheater":{{(record.Cheater ? "true" : "false")}},"carried":"{{carriedIds}}","pickUps":{{counts.PickUps}},"gives":{{counts.Gives}},"putDowns":{{counts.PutDowns}},"refusals":{{counts.Refusals}},"falls":[{{FallsJson(record.Falls)}}]}""");
+            $$"""{"player":{{record.Player}},"welcomedAt":"{{Utc(record.WelcomedAt)}}","leftAt":"{{Utc(record.LeftAt)}}","handOvers":{{record.HandOvers}},"handOversCarrying":{{record.HandOversCarrying}},"putBacks":{{record.PutBacks}},"cheater":{{(record.Cheater ? "true" : "false")}},"carried":"{{carriedIds}}","pickUps":{{counts.PickUps}},"gives":{{counts.Gives}},"putDowns":{{counts.PutDowns}},"refusals":{{counts.Refusals}},"falls":[{{FallsJson(record.Falls)}}]}""");
     }
 
     /// <summary>
@@ -415,6 +434,7 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
                 root.TryGetProperty("putBacks", out var putBacks) ? putBacks.GetInt32() : 0,
                 root.TryGetProperty("cheater", out var cheater) && cheater.GetBoolean())
             {
+                HandOversCarrying = Count(root, "handOversCarrying"),
                 Carried = root.TryGetProperty("carried", out var carriedIds) ? CarriedOf(carriedIds.GetString()) : [],
                 CarriedRecorded = root.TryGetProperty("carried", out _),
                 Crates = new CrateCounts(Count(root, "pickUps"), Count(root, "gives"), Count(root, "putDowns"), Count(root, "refusals")),

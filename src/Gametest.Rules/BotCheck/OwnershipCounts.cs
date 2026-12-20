@@ -17,6 +17,9 @@ public sealed record HistoryRow(long Seq, int Server, IReadOnlyList<int> Players
 /// </summary>
 public sealed record BotRecord(int Player, DateTimeOffset WelcomedAt, DateTimeOffset LeftAt, int HandOvers, int PutBacks = 0, bool Cheater = false)
 {
+    /// <summary>The hand-overs the bot counted while its carried list was not empty; none by default.</summary>
+    public int HandOversCarrying { get; init; }
+
     /// <summary>The ids of the crates the bot carried when it left; none by default.</summary>
     public IReadOnlyList<int> Carried { get; init; } = [];
 
@@ -38,6 +41,7 @@ public sealed record BotRecord(int Player, DateTimeOffset WelcomedAt, DateTimeOf
         && WelcomedAt == other.WelcomedAt
         && LeftAt == other.LeftAt
         && HandOvers == other.HandOvers
+        && HandOversCarrying == other.HandOversCarrying
         && PutBacks == other.PutBacks
         && Cheater == other.Cheater
         && Carried.SequenceEqual(other.Carried)

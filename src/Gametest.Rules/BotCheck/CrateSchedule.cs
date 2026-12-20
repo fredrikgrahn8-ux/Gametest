@@ -17,6 +17,9 @@ public static class CrateSchedule
     /// <summary>When a bot still carrying a crate puts it down.</summary>
     public static readonly TimeSpan PutDownAt = TimeSpan.FromSeconds(45);
 
+    /// <summary>How long without a world state a bot carrying a crate waits before it tries to put the crate down (the AI's first figure of 20 December 2026).</summary>
+    public static readonly TimeSpan FallPutDownAfter = TimeSpan.FromSeconds(1);
+
     /// <summary>
     /// How near a cell must lie to a bot's <c>Welcome</c> place for the bot to take it for its lamp. The places are 100 cm
     /// apart, so only the bot standing on the cell's own place takes it.

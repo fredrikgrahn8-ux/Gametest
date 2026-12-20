@@ -264,7 +264,7 @@ public class BotTallyTests
         var record = new BotRecord(7, new DateTimeOffset(2026, 12, 17, 13, 0, 0, 500, TimeSpan.FromHours(1)), T + TimeSpan.FromSeconds(60), 4);
 
         Assert.Equal(
-            """{"player":7,"welcomedAt":"2026-12-17T12:00:00.5000000Z","leftAt":"2026-12-17T12:01:00.0000000Z","handOvers":4,"putBacks":0,"cheater":false,"carried":"-","pickUps":0,"gives":0,"putDowns":0,"refusals":0,"falls":[]}""",
+            """{"player":7,"welcomedAt":"2026-12-17T12:00:00.5000000Z","leftAt":"2026-12-17T12:01:00.0000000Z","handOvers":4,"handOversCarrying":0,"putBacks":0,"cheater":false,"carried":"-","pickUps":0,"gives":0,"putDowns":0,"refusals":0,"falls":[]}""",
             BotTally.ToLine(record));
     }
 
@@ -592,7 +592,7 @@ public class BotTallyTests
         var tally = CrateBot(0);
         tally.Actions(T + S(2), 8);
         tally.Take(new BackpackNow([Crate(3)], 0), T + S(2.2));
-        tally.Take(Chunk(150, new Moved(9, new State(0, 0, 0))), T + S(5));
+        tally.Take(Chunk(150, new Moved(9, new State(0, 0, 0))), T + S(5.5));
 
         Assert.Equal([new GiveThing(0, 8)], tally.Actions(T + S(6), 8));
     }
@@ -621,6 +621,84 @@ public class BotTallyTests
         Assert.Empty(empty.Actions(T + S(45), 0));
         empty.Take(new BackpackNow([Crate(5)], 0), T + S(46));
         Assert.Empty(empty.Actions(T + S(47), 0));
+    }
+
+    private static void WorldStateAt(BotTally tally, uint turn, double seconds) =>
+        tally.Take(Chunk(turn, new Moved(9, new State(0, 0, 0))), T + S(seconds));
+
+    [Fact]
+    public void ACarrierInAFallPutsItsCrateDownOnce()
+    {
+        var tally = CrateBot(1);
+        tally.Take(new BackpackNow([Crate(3)], 0), T + S(7));
+        WorldStateAt(tally, 100, 20.0);
+
+        Assert.Empty(tally.Actions(T + S(20.9), 0));
+        Assert.Equal([new PutDown(0)], tally.Actions(T + S(21.0), 0));
+        Assert.Empty(tally.Actions(T + S(22), 0));
+        WorldStateAt(tally, 101, 28);
+        WorldStateAt(tally, 102, 30);
+        Assert.Empty(tally.Actions(T + S(30.9), 0));
+        Assert.Equal([new PutDown(0)], tally.Actions(T + S(31), 0));
+        Assert.Equal(2, tally.PutDowns);
+    }
+
+    [Fact]
+    public void ABotCarryingNothingPutsNothingDownInAFall()
+    {
+        var tally = CrateBot(1);
+        WorldStateAt(tally, 100, 20);
+
+        Assert.Empty(tally.Actions(T + S(25), 0));
+        Assert.Equal(0, tally.PutDowns);
+    }
+
+    [Fact]
+    public void ALampBotPutsNothingDownInAFall()
+    {
+        var tally = SeeingBot(1, Seen(18, 0, Gametest.Logic.Things.CellThings.Pack));
+        tally.Actions(T + S(2), 0);
+        tally.Take(new BackpackNow([Crate(3)], 0), T + S(2.5));
+        WorldStateAt(tally, 100, 20);
+
+        Assert.Empty(tally.Actions(T + S(25), 0));
+        Assert.Equal(0, tally.PutDowns);
+    }
+
+    [Fact]
+    public void NoPutDownBeforeTheFirstWorldState()
+    {
+        var tally = CrateBot(1);
+        tally.Take(new BackpackNow([Crate(3)], 0), T + S(7));
+
+        Assert.Empty(tally.Actions(T + S(30), 0));
+        Assert.Equal(0, tally.PutDowns);
+    }
+
+    [Fact]
+    public void AHandOverWhileCarryingIsCounted()
+    {
+        var tally = new BotTally(0, WalkPattern.Cross, T);
+        tally.Take(WelcomeAt(7, 0), T);
+        tally.Take(new TestInfo(1, Line(0)), T);
+        tally.Take(new TestInfo(2, Line(0)), T);
+        tally.Take(new BackpackNow([Crate(3)], 0), T + S(1));
+        tally.Take(new TestInfo(1, Line(0)), T + S(2));
+
+        Assert.Equal(1, tally.HandOversCarrying);
+        Assert.Equal(1, tally.Record(T).HandOversCarrying);
+        Assert.Equal(2, tally.Record(T).HandOvers);
+    }
+
+    [Fact]
+    public void TheRecordLineCarriesTheHandOversCarrying()
+    {
+        var record = new BotRecord(7, T, T + S(60), 6) { HandOversCarrying = 4 };
+
+        Assert.Equal(4, BotTally.ParseLine(BotTally.ToLine(record)).HandOversCarrying);
+        Assert.Equal(record, BotTally.ParseLine(BotTally.ToLine(record)));
+        Assert.Contains("\"handOvers\":6,\"handOversCarrying\":4,", BotTally.ToLine(record));
+        Assert.Equal(0, BotTally.ParseLine("""{"player":7,"welcomedAt":"2026-12-17T12:00:00Z","leftAt":"2026-12-17T12:01:00Z","handOvers":4}""").HandOversCarrying);
     }
 
     [Fact]
