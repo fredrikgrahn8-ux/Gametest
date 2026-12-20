@@ -1,4 +1,5 @@
 using Gametest.Logic;
+using Gametest.Logic.Ledger;
 using Gametest.Logic.Things;
 using Gametest.Rules.Protocol;
 
@@ -54,6 +55,7 @@ public class CellTakeUpTests
     {
         Assert.Equal(10u, Cell.SaveWaitTurns);
         Assert.Equal(100u, Cell.SavedLifetimeTurns);
+        Assert.Equal(30u, Cell.TellWaitTurns);
     }
 
     [Fact]
@@ -294,6 +296,92 @@ public class CellTakeUpTests
         Assert.Equal(At(400, 0), member.State);
         Assert.Equal(4, member.Place);
         Assert.Equal([3], cell.CarriedBy(7));
+    }
+
+    // The ledger's answer that player 7 carries crate 3.
+    private static ThingsReply SevenCarriesThree() =>
+        new([new ThingOwner(LedgerAssets.Crate(3), "player:7", 0, 0)]);
+
+    // A cell that has taken player 7 up from its save at turn 1030, carrying crate 3.
+    private static Cell TakenUpCarryingThree()
+    {
+        var cell = Expecting(1030);
+        cell.TakeSave([Saved([3])]);
+        Assert.Equal(UpdateResult.TakenUp, cell.Update(7, new PlayerState(145, At(300, 0))));
+        return cell;
+    }
+
+    [Fact]
+    public void APlayerTakenUpCarryingIsNotHandedOnBeforeItIsTold()
+    {
+        var cell = TakenUpCarryingThree();
+
+        Assert.True(cell.WaitsForThings(7, 1030));
+        cell.Tick(1031);
+        Assert.True(cell.WaitsForThings(7, 1031));
+    }
+
+    [Fact]
+    public void APlayerTakenUpCarryingIsHandedOnOnceItIsTold()
+    {
+        var cell = TakenUpCarryingThree();
+        Assert.True(cell.WaitsForThings(7, 1030));
+
+        cell.Tick(1031);
+        var told = cell.TakeThings(SevenCarriesThree(), 1031);
+        cell.Tick(1032);
+
+        Assert.Contains(told, t => t.PlayerId == 7);
+        Assert.False(cell.WaitsForThings(7, 1032));
+        Assert.Equal([3], cell.Release(7)!.Carried);
+    }
+
+    [Fact]
+    public void APlayerTakenUpCarryingIsHandedOnAfterThirtyTurnsUntold()
+    {
+        var cell = TakenUpCarryingThree();
+
+        cell.Tick(1030 + Cell.TellWaitTurns - 1);
+        Assert.True(cell.WaitsForThings(7, 1030 + Cell.TellWaitTurns - 1));
+        cell.Tick(1030 + Cell.TellWaitTurns);
+        Assert.False(cell.WaitsForThings(7, 1030 + Cell.TellWaitTurns));
+
+        Assert.NotNull(cell.Release(7));
+        cell.Tick(1031 + Cell.TellWaitTurns);
+        Assert.DoesNotContain(cell.TakeThings(SevenCarriesThree(), 1031 + Cell.TellWaitTurns), t => t.PlayerId == 7);
+    }
+
+    [Fact]
+    public void APlayerTakenUpCarryingNothingIsHandedOnAtOnce()
+    {
+        var cell = Expecting(1030);
+        cell.TakeSave([Saved()]);
+        Assert.Equal(UpdateResult.TakenUp, cell.Update(7, new PlayerState(145, At(300, 0))));
+
+        Assert.False(cell.WaitsForThings(7, 1030));
+    }
+
+    [Fact]
+    public void APlayerTakenUpWithoutASaveIsHandedOnAtOnce()
+    {
+        var cell = Expecting(1030);
+        Assert.Equal(UpdateResult.TakenUp, cell.Update(7, new PlayerState(145, At(300, 0))));
+
+        Assert.False(cell.WaitsForThings(7, 1030));
+    }
+
+    [Fact]
+    public void APlayerWaitingToBeToldIsSavedAndLeavesNormally()
+    {
+        var cell = TakenUpCarryingThree();
+        Assert.True(cell.WaitsForThings(7, 1030));
+
+        Assert.Equal([3], Assert.Single(cell.Saves()).Carried);
+
+        cell.Leave(7);
+        Assert.False(cell.WaitsForThings(7, 1030));
+        Assert.Empty(cell.Members);
+        Assert.DoesNotContain(cell.TakeThings(SevenCarriesThree(), 1030), t => t.PlayerId == 7);
     }
 
     [Fact]

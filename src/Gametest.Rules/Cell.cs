@@ -222,9 +222,16 @@ public sealed class Cell
     /// Whether a member that is to leave at <paramref name="turn"/> waits instead, because a booking of its things is on
     /// its way (<see cref="HasPendingThings"/>): so the hand-over carries what the ledger booked. It waits at most
     /// <see cref="ThingsWaitTurns"/> turns from the first turn it was kept; then, or once nothing is pending, it leaves.
+    /// A member taken up from a save carrying something also waits until it has been told its backpack with a things
+    /// answer (Ruling 11), for at most <see cref="TellWaitTurns"/> turns from its take-up.
     /// </summary>
     public bool WaitsForThings(int playerId, uint turn)
     {
+        if (WaitsToBeTold(playerId, turn))
+        {
+            return true;
+        }
+
         if (!HasPendingThings(playerId))
         {
             waitingForThings.Remove(playerId);
@@ -239,6 +246,14 @@ public sealed class Cell
 
         return turn - since < ThingsWaitTurns;
     }
+
+    // Whether a member taken up carrying something, which only a save gives (from it, or added to a bridge), has not
+    // yet been told its backpack, and was taken up less than TellWaitTurns turns before the turn.
+    private bool WaitsToBeTold(int playerId, uint turn) =>
+        toldWithNextAnswer.TryGetValue(playerId, out var takenUpAt)
+        && members.TryGetValue(playerId, out var member)
+        && member.Carried.Count > 0
+        && (turn <= takenUpAt || turn - takenUpAt < TellWaitTurns);
 
     /// <summary>Whether the booking with this key is one of this cell's things on its way.</summary>
     public bool IsPendingKey(string key) => pending.Values.Any(p => p.Key == key);
@@ -327,8 +342,16 @@ public sealed class Cell
     // The take-up of expected players waits for a save until the tick passes this turn; null when it does not wait.
     private uint? awaitSaveUntil;
 
-    // The members taken up that are told their backpack with the next things answer (Ruling 11).
-    private readonly HashSet<int> toldWithNextAnswer = [];
+    /// <summary>
+    /// A member taken up from a save that carries something and has not yet been told its backpack with a things answer
+    /// is not handed on for at most this many turns, three seconds, from its take-up (<see cref="WaitsForThings"/>);
+    /// then it is handed on all the same, and the telling is dropped. The AI's first figure of 20 December 2026.
+    /// </summary>
+    public const uint TellWaitTurns = 30;
+
+    // The members taken up that are told their backpack with the next things answer (Ruling 11), each with the turn it
+    // was taken up in.
+    private readonly Dictionary<int, uint> toldWithNextAnswer = [];
 
     // The backpacks of members taken up in a cell that knows no thing, told at once (TakeUpBackpacks).
     private readonly List<(int PlayerId, BackpackNow Message)> takeUpBackpacks = [];
@@ -1155,7 +1178,7 @@ public sealed class Cell
         }
         else
         {
-            toldWithNextAnswer.Add(playerId);
+            toldWithNextAnswer[playerId] = Turn;
         }
     }
 
