@@ -100,12 +100,17 @@ public sealed class ClaimsInTransit
         }
     }
 
-    /// <summary>The players of <paramref name="transit"/> already completed for <paramref name="giver"/>, in order.</summary>
+    /// <summary>
+    /// The players of <paramref name="transit"/> already completed for <paramref name="giver"/> by the target listed for
+    /// them there, in order: a completion by another target (one that fell) does not make a player taken.
+    /// </summary>
     public IReadOnlyList<int> TakenFrom(int giver, IReadOnlyList<InTransit> transit)
     {
         ArgumentNullException.ThrowIfNull(transit);
         var completed = _completed.GetValueOrDefault(giver);
-        return completed is null ? [] : [.. transit.Select(t => t.PlayerId).Where(completed.ContainsKey)];
+        return completed is null
+            ? []
+            : [.. transit.Where(t => completed.TryGetValue(t.PlayerId, out var target) && target == t.Target).Select(t => t.PlayerId)];
     }
 
     /// <summary>A replaced server: its transits and completions are dropped.</summary>

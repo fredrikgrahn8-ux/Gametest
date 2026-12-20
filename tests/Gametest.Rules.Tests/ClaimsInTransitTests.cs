@@ -18,6 +18,15 @@ public class ClaimsInTransitTests
     }
 
     [Fact]
+    public void ATakenPlayerIsOnlyReportedForTheTargetThatTookIt()
+    {
+        var transit = OneToTwoCommitted();
+
+        Assert.Empty(transit.TakenFrom(1, [new InTransit(7, 3)]));
+        Assert.Equal([7], transit.TakenFrom(1, [new InTransit(7, 2)]));
+    }
+
+    [Fact]
     public void AGiverKeepsClaimingAPlayerInTransit()
     {
         var transit = new ClaimsInTransit();
