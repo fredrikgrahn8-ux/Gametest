@@ -453,7 +453,7 @@ public partial class Match : Node3D
             OffsetBottom = 200,
             GrowHorizontal = Control.GrowDirection.Begin,
         };
-        stepsPanel.AddThemeFontSizeOverride("font_size", 20);
+        stepsPanel.AddThemeFontSizeOverride("font_size", 18);
         hud.AddChild(stepsPanel);
         workLine = new Label
         {
