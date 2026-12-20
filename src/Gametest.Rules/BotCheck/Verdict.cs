@@ -20,7 +20,7 @@ public sealed record Floors(int HandOversAtLeast, int CellMovesAtLeast, int Ledg
 /// </summary>
 public sealed record Figures(
     int HandOvers, int CellMoves, int BotsConnected, int BotsStarted, int HistoryRows,
-    int Cheaters = 0, int CheaterPutBacks = 0, int HonestPutBacks = 0, int CheaterSeconds = 0, int ThingsAstray = 0)
+    int Cheaters = 0, int CheaterPutBacks = 0, int HonestPutBacks = 0, int CheaterSeconds = 0, int ThingsAstray = 0, int HandOversCarrying = 0)
 {
     /// <summary>The cheating bots' time from <c>Welcome</c> to leaving, together, in whole seconds.</summary>
     public static int CheaterSecondsOf(IEnumerable<BotRecord> records)
@@ -92,12 +92,12 @@ public static class Verdict
     /// The lines the bot check prints: the three counts, the figures (with <c>no floors yet</c> when there are none),
     /// the two ledger lines, the things line, the cells line, the burned line, the saved line (when the saves were read), and <c>bot check: green</c> or <c>bot check: red: </c> with the reasons, joined by semicolons.
     /// </summary>
-    public static IReadOnlyList<string> Lines(Counts counts, Figures figures, Floors? floors, LedgerCounts ledger, SavedCounts? saved = null, MeasurementSix? six = null)
+    public static IReadOnlyList<string> Lines(Counts counts, Figures figures, Floors? floors, LedgerCounts ledger, SavedCounts? saved = null, MeasurementSix? six = null, MeasurementFive? five = null)
     {
         ArgumentNullException.ThrowIfNull(counts);
         ArgumentNullException.ThrowIfNull(figures);
         ArgumentNullException.ThrowIfNull(ledger);
-        var reasons = Reasons(counts, figures, floors, ledger, saved, six);
+        var reasons = Reasons(counts, figures, floors, ledger, saved, six, five);
         var lines = new List<string>
         {
             Invariant($"bot check: twice {counts.Twice}, nowhere {counts.Nowhere}, stale writes {counts.StaleWrites}"),
@@ -123,6 +123,12 @@ public static class Verdict
             {
                 lines.Add(SixLine(six, floors));
             }
+
+            lines.Add(Invariant($"bot check: measurement 4: {figures.HandOversCarrying} of {figures.HandOvers} hand-overs carried crates"));
+            if (five is not null)
+            {
+                lines.Add(Invariant($"bot check: measurement 5: cell server {five.Server} frozen; woken after it was replaced, it sent {five.Sent} bookings, {five.Booked} booked; {five.SavesTaken} saves taken"));
+            }
         }
 
         lines.Add(reasons.Count == 0 ? "bot check: green" : "bot check: red: " + string.Join("; ", reasons));
@@ -130,15 +136,15 @@ public static class Verdict
     }
 
     /// <summary>Whether the run is green: no reason to be red.</summary>
-    public static bool IsGreen(Counts counts, Figures figures, Floors? floors, LedgerCounts ledger, SavedCounts? saved = null, MeasurementSix? six = null)
+    public static bool IsGreen(Counts counts, Figures figures, Floors? floors, LedgerCounts ledger, SavedCounts? saved = null, MeasurementSix? six = null, MeasurementFive? five = null)
     {
         ArgumentNullException.ThrowIfNull(counts);
         ArgumentNullException.ThrowIfNull(figures);
         ArgumentNullException.ThrowIfNull(ledger);
-        return Reasons(counts, figures, floors, ledger, saved, six).Count == 0;
+        return Reasons(counts, figures, floors, ledger, saved, six, five).Count == 0;
     }
 
-    private static List<string> Reasons(Counts counts, Figures figures, Floors? floors, LedgerCounts ledger, SavedCounts? saved, MeasurementSix? six)
+    private static List<string> Reasons(Counts counts, Figures figures, Floors? floors, LedgerCounts ledger, SavedCounts? saved, MeasurementSix? six, MeasurementFive? five)
     {
         var reasons = new List<string>();
         if (counts.Twice != 0)
@@ -304,6 +310,29 @@ public static class Verdict
         if (!nothingBooked && ledger.ThingsPickedUp == 0)
         {
             reasons.Add("no crate picked up");
+        }
+
+        if (figures.HandOvers > 0 && ledger.ThingsPickedUp > 0 && figures.HandOversCarrying == 0)
+        {
+            reasons.Add("no hand-over carried a crate");
+        }
+
+        if (five is not null)
+        {
+            if (five.Booked > 0)
+            {
+                reasons.Add(Invariant($"stale bookings {five.Booked}"));
+            }
+
+            if (five.SavesTaken > 0)
+            {
+                reasons.Add(Invariant($"stale saves {five.SavesTaken}"));
+            }
+
+            if (five.Sent == 0)
+            {
+                reasons.Add("measurement 5: the woken server sent nothing, so the fence was not put to the test");
+            }
         }
 
         return reasons;
