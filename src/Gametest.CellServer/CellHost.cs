@@ -311,7 +311,7 @@ public sealed class CellHost
                 DisturbanceChange.Gone => string.Create(
                     CultureInfo.InvariantCulture,
                     $"disturbance: player {playerId}, step {step} of the silo, {WorkWays.Name(way)}: {DisturbanceText.Name(kind)} is gone"),
-                _ => string.Create(CultureInfo.InvariantCulture, $"disturbance: player {playerId} did not answer {DisturbanceText.Name(kind)}: {DisturbanceText.Consequence(kind, step)}"),
+                _ => string.Create(CultureInfo.InvariantCulture, $"disturbance: player {playerId} did not answer {DisturbanceText.Name(kind)}: {DisturbanceText.Consequence(kind, step)}{Missing(playerId, kind)}"),
             });
         }
 
@@ -363,7 +363,9 @@ public sealed class CellHost
 
         foreach (var (playerId, move) in ended)
         {
-            log.WriteLine(string.Create(CultureInfo.InvariantCulture, $"gear: player {playerId} put thing {move.Thing} in place {(byte)move.To}"));
+            log.WriteLine(move.IsSwap
+                ? string.Create(CultureInfo.InvariantCulture, $"gear: player {playerId} swapped thing {move.Out} for thing {move.Thing} in place {(byte)move.To}")
+                : string.Create(CultureInfo.InvariantCulture, $"gear: player {playerId} put thing {move.Thing} in place {(byte)move.To}"));
         }
 
         await BookAsync(turn, cancellation).ConfigureAwait(false);
@@ -498,6 +500,14 @@ public sealed class CellHost
         }
 
         loadsToAsk.Clear();
+    }
+
+    // What the unanswered line adds about the answering tool, read in the same turn: not packed, in the backpack, still
+    // coming to hand, or nothing when it was in hand.
+    private string Missing(int playerId, DisturbanceKind kind)
+    {
+        var tool = Gametest.Logic.Things.ToolAbilities.ToolOf(DisturbanceText.Answer(kind, cell.SiloNumbers));
+        return DisturbanceText.Missing(cell.ToolWhereOf(playerId, tool), tool);
     }
 
     /// <summary>

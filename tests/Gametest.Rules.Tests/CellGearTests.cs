@@ -190,8 +190,6 @@ public class CellGearTests
 
         var next = Place(cell, 5, GearPlace.Tool, 3);
         PickUp(cell, 1, 7, next);
-        Assert.Equal(ThingRefusal.PlaceTaken, cell.TryPlace(1, 7, 17, next));
-        Assert.Equal(ThingRefusal.PlaceTaken, cell.TryPlace(1, 0, 17, next));
         Assert.Equal(ThingRefusal.None, cell.TryPlace(1, 6, 3, next));
         Assert.Equal(ThingRefusal.Busy, cell.TryPlace(1, 7, 17, next));
         Assert.Equal(ThingRefusal.Busy, cell.TryPlace(1, 7, 0, next));

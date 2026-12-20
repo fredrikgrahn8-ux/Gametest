@@ -197,9 +197,10 @@ public sealed class Cell
     /// the job's (<see cref="JobProgress.ChooseWay"/>, the share of the step kept); a byte that is not a way is ignored.
     /// A member works when its last taken state wanted to work, it was heard within
     /// <see cref="WorkHeardTurns"/> of <see cref="Turn"/>, it is not downed, it stands within the silo's reach
-    /// (<see cref="Gametest.Logic.Work.Silo.InReach"/>), its pace is still and its job is not done: one turn of its
+    /// (<see cref="Gametest.Logic.Work.Silo.InReach"/>), its pace is still, it is not swapping tools (a swap under way
+    /// before the turn it ends; a single move into or out of a hand does not stop the work) and its job is not done: one turn of its
     /// current step is counted, and that step is what it gives off until the next call. A wish that is heard but does
-    /// not count says why: out of reach before not still. A step finished takes its price in the way it was finished in
+    /// not count says why: out of reach before not still before hands busy. A step finished takes its price in the way it was finished in
     /// from <see cref="SiloOre"/>, at most what is left. A <see cref="JobNow"/> goes to each member whose steps done,
     /// working, pause, way or ore differ from the one last sent it (none sent counts as nothing done, not working, no
     /// pause, safe, the full silo), which a step's end always does; a member earlier in the loop than the one that paid
@@ -237,7 +238,10 @@ public sealed class Cell
             var wishes = member.Working && !(Turn > member.HeardAt && Turn - member.HeardAt > WorkHeardTurns);
             var inReach = Gametest.Logic.Work.Silo.InReach(member.State.XCm, member.State.ZCm);
             var still = PaceOf(member) == Pace.Still;
-            var works = wishes && member.Condition.Body != BodyState.Downed && inReach && still && !member.Job.Done;
+            // A swap ends in its own turn's FinishMoves, after this call: from that turn on the hands are free, so a swap
+            // pauses exactly its own turns.
+            var swapping = member.Gear.Moving is { IsSwap: true } swap && swap.DoneAt > turn;
+            var works = wishes && member.Condition.Body != BodyState.Downed && inReach && still && !swapping && !member.Job.Done;
             member.WorkingStep = works ? member.Job.Current : null;
             if (works && member.Job.WorkOneTurn(ServerTurnsPerSecond) is not null)
             {
@@ -276,6 +280,7 @@ public sealed class Cell
             var pause = !wishes ? JobPause.None
                 : !inReach ? JobPause.OutOfReach
                 : !still ? JobPause.NotStill
+                : swapping ? JobPause.HandsBusy
                 : JobPause.None;
             member.JobState = (works && !member.Job.Done, pause);
             var now = JobOf(member);
@@ -801,15 +806,31 @@ public sealed class Cell
             moving is { } move ? TurnsLeft(move) : 0);
     }
 
-    // A move's turns left counted from Turn, never more than the whole move: on the live server a request is handled
-    // before its turn's tick, so Turn is still one behind the turn the move started in.
+    // A move's turns left counted from Turn, never more than the whole move (a swap's own seconds for a swap): on the
+    // live server a request is handled before its turn's tick, so Turn is still one behind the turn the move started in.
     private int TurnsLeft(GearMove move) =>
         move.DoneAt > Turn
-            ? (int)Math.Min(move.DoneAt - Turn, (uint)(GearPlaces.MoveSeconds(move.From, move.To) * ServerTurnsPerSecond))
+            ? (int)Math.Min(move.DoneAt - Turn, (uint)(GearPlaces.SecondsOf(move) * ServerTurnsPerSecond))
             : 0;
 
     // A carried thing's place in a gear; none for an id below 1.
     private static GearPlace PlaceIn(Gear gear, int thingId) => thingId >= 1 ? gear.PlaceOf(thingId) : GearPlace.None;
+
+    /// <summary>
+    /// Where a member's tool of a kind is (<see cref="ToolPacking.Where"/>): its carried things with their kinds and
+    /// places, and the kind of the thing a swap or a move is bringing into the tool hand. A thing swapped out is still in
+    /// the hand until the swap ends. <see cref="ToolWhere.NotPacked"/> for a player that is not a member.
+    /// </summary>
+    public ToolWhere ToolWhereOf(int playerId, ThingKind tool)
+    {
+        if (!members.TryGetValue(playerId, out var member))
+        {
+            return ToolWhere.NotPacked;
+        }
+
+        var coming = member.Gear.Moving is { To: GearPlace.Tool } move ? KindOf(move.Thing) : (ThingKind?)null;
+        return ToolPacking.Where(tool, [.. member.Carried.Select(id => (KindOf(id), PlaceIn(member.Gear, id)))], coming);
+    }
 
     /// <summary>The place a member has a thing in; none for a thing in no place, and for a player that is not a member.</summary>
     public GearPlace PlaceOf(int playerId, int thingId) =>
@@ -821,8 +842,11 @@ public sealed class Cell
     /// there. Returns <see cref="ThingRefusal.None"/> when the move started, or the thing is already there; else the
     /// refusal, in this order: a place above 17 does not go there; thing 0 while a move is under way is busy; thing 0
     /// with place 0, or with nothing that goes there, is nothing goes there; a thing not carried is not yours; a pending one is not free; into a backpack it does not
-    /// fit is too heavy or too big; then the move's own refusals (<see cref="Gear.Start"/>). Null for a player that is
-    /// not a member (ignored). Never throws on a client's values.
+    /// fit is too heavy or too big; then the move's own refusals (<see cref="Gear.Start"/>). A thing in the backpack
+    /// asked into a hand place another thing holds swaps with it in one move (<see cref="Gear.StartSwap"/>), so thing 0
+    /// into a held tool hand swaps in the first tool in the backpack: the outgoing thing must fit the backpack with the
+    /// incoming one gone (too heavy or too big) and must not be pending (not free). Null for a player that is not a
+    /// member (ignored). Never throws on a client's values.
     /// </summary>
     public ThingRefusal? TryPlace(int playerId, int thingId, byte place, uint turn)
     {
@@ -877,7 +901,26 @@ public sealed class Cell
             return full;
         }
 
-        return member.Gear.Start(thingId, KindOf(thingId), to, turn, ServerTurnsPerSecond) switch
+        var started = member.Gear.Start(thingId, KindOf(thingId), to, turn, ServerTurnsPerSecond);
+        if (started == GearRefusal.PlaceTaken
+            && GearPlaces.GroupOf(to) == GearGroup.Hands
+            && member.Gear.PlaceOf(thingId) == GearPlace.None)
+        {
+            var outgoing = member.Gear.In(to);
+            if (recipes.TryGetValue(outgoing, out var outRecipe) && FitFor(playerId, outRecipe, thingId) is { } swapFull)
+            {
+                return swapFull;
+            }
+
+            if (pending.ContainsKey(outgoing))
+            {
+                return ThingRefusal.NotFree;
+            }
+
+            started = member.Gear.StartSwap(thingId, KindOf(thingId), to, turn, ServerTurnsPerSecond);
+        }
+
+        return started switch
         {
             GearRefusal.DoesNotGoThere => ThingRefusal.DoesNotGoThere,
             GearRefusal.PlaceTaken => ThingRefusal.PlaceTaken,
@@ -1225,13 +1268,14 @@ public sealed class Cell
     }
 
     // Too heavy or too big when the crate is added to what the player's backpack holds and has on its way to it; null
-    // when it fits. The backpack holds the carried things in no place, and the one moving into it (Ruling 6), but not
-    // the thing that is to go in (except).
+    // when it fits. The backpack holds the carried things in no place, the one moving into it (Ruling 6) and the one a
+    // swap takes out of a hand (with the incoming one, still in no place), but not the thing that is to go in (except).
     private ThingRefusal? FitFor(int playerId, CrateRecipe recipe, int except = 0)
     {
         var incoming = pending.Where(p => p.Value.Move != ThingMove.PutDown && p.Value.Receiver == playerId).Select(p => p.Key);
         var inBackpack = members.TryGetValue(playerId, out var member)
-            ? member.Carried.Where(id => PlaceIn(member.Gear, id) == GearPlace.None || member.Gear.Moving is { To: GearPlace.None } m && m.Thing == id)
+            ? member.Carried.Where(id => PlaceIn(member.Gear, id) == GearPlace.None || member.Gear.Moving is { To: GearPlace.None } m && m.Thing == id
+                || member.Gear.Moving is { IsSwap: true } swap && swap.Out == id)
             : [];
         CrateMeasures[] carried = [.. inBackpack.Concat(incoming).Distinct().Where(id => id != except && recipes.ContainsKey(id)).Select(id => CrateMeasures.Of(recipes[id]))];
         return Backpack.Fits(carried, CrateMeasures.Of(recipe)) switch
