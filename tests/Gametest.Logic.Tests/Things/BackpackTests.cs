@@ -82,4 +82,30 @@ public class BackpackTests
         var e = Assert.Throws<ArgumentException>(() => Backpack.Fits([Thing(1, 1), null!], Thing(1, 1)));
         Assert.Equal("carried", e.ParamName);
     }
+
+    [Fact]
+    public void TheHeavyCrateFitsAnEmptyBackpack() =>
+        Assert.Equal(BackpackFit.Fits, Backpack.Fits([], CrateMeasures.Of(CrateRecipe.Heavy)));
+
+    [Fact]
+    public void NothingHeavyFitsBesideTheHeavyCrate() =>
+        Assert.Equal(BackpackFit.TooHeavy, Backpack.Fits([CrateMeasures.Of(CrateRecipe.Heavy)], CrateMeasures.Of(CrateRecipe.First)));
+
+    [Fact]
+    public void TheWeightOfNothingIsZero() => Assert.Equal(0, Backpack.WeightG([]));
+
+    [Fact]
+    public void TheWeightIsTheSumOfTheWeights()
+    {
+        var first = CrateMeasures.Of(CrateRecipe.First);
+        Assert.Equal(11_606, Backpack.WeightG([first, first]));
+    }
+
+    [Fact]
+    public void AWeightOfANullListOrEntryThrows()
+    {
+        Assert.Throws<ArgumentNullException>(() => Backpack.WeightG(null!));
+        var e = Assert.Throws<ArgumentException>(() => Backpack.WeightG([Thing(1, 1), null!]));
+        Assert.Equal("carried", e.ParamName);
+    }
 }

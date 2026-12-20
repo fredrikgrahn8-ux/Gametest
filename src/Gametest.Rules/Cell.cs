@@ -770,6 +770,7 @@ public sealed class Cell
             message.State.ZCm,
             credited,
             Protocol.Protocol.ClientTurnsPerSecond,
+            StepCheck.TopSpeedCmPerSecond,
             []);
         if (verdict == StepVerdict.Stale && message.State.XCm == from.XCm && message.State.ZCm == from.ZCm)
         {

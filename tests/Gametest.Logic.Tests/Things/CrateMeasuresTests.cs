@@ -87,4 +87,16 @@ public class CrateMeasuresTests
     {
         Assert.Throws<ArgumentNullException>(() => CrateMeasures.Of(null!));
     }
+
+    [Fact]
+    public void TheHeavyCrateWeighsTwentySevenThousandFourHundredSeventyFiveGrams() =>
+        Assert.Equal(27_475, CrateMeasures.Of(CrateRecipe.Heavy).WeightG);
+
+    [Fact]
+    public void TheHeavyCrateHoldsSixtyFourThousandEightHundredMillilitres() =>
+        Assert.Equal(64_800, CrateMeasures.Of(CrateRecipe.Heavy).VolumeMl);
+
+    [Fact]
+    public void TheHeavyCrateCoversThirtySixHundredSquareCentimetres() =>
+        Assert.Equal(3600, CrateMeasures.Of(CrateRecipe.Heavy).FootprintCm2);
 }

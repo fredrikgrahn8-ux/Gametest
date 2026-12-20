@@ -113,4 +113,16 @@ public class FootSignatureTests
     [InlineData((Channels)16)]
     public void OfRefusesNoneAndCombinations(Channels notSingle) =>
         Assert.Throws<ArgumentOutOfRangeException>(() => new ChannelStrengths(1, 2, 3, 4).Of(notSingle));
+
+    [Fact]
+    public void AHeavyLoadMakesTheWalkOnSoftGroundLouder()
+    {
+        var walk = FootSignature.Of(Pace.Walk, GroundKind.Soft, 27);
+        Assert.Equal(37, walk.Sound);
+        Assert.Equal(11, walk.Vibration);
+    }
+
+    [Fact]
+    public void AHeavyLoadMakesTheRunOnSoftGroundLouder() =>
+        Assert.Equal(111, FootSignature.Of(Pace.Run, GroundKind.Soft, 27).Sound);
 }

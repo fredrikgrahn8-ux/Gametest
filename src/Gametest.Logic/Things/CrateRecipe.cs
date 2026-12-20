@@ -28,6 +28,9 @@ public sealed record CrateRecipe
     /// <summary>A plywood crate: 500 by 350 by 300 mm, a 12 mm wall, 600 kg per cubic metre, seed 1.</summary>
     public static CrateRecipe First { get; } = new(500, 350, 300, 12, 600, 1);
 
+    /// <summary>A heavy crate: 900 by 400 by 180 mm, a 30 mm wall, 900 kg per cubic metre, seed 2; 27 475 g, the AI's first figures.</summary>
+    public static CrateRecipe Heavy { get; } = new(900, 400, 180, 30, 900, 2);
+
     /// <summary>The outer width in millimetres, 200 to 1200.</summary>
     public int WidthMm { get; }
 

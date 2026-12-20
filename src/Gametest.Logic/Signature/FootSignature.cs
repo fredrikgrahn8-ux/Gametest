@@ -1,3 +1,5 @@
+using Gametest.Logic.Things;
+
 namespace Gametest.Logic;
 
 /// <summary>The four channels of a person on foot, by pace, ground and what they carry.</summary>
@@ -16,8 +18,6 @@ public static class FootSignature
     private static readonly int[] GroundSoundPercent = [100, 80, 120, 150];
     private static readonly int[] GroundVibrationPercent = [100, 60, 130, 50];
 
-    private const int PercentPerKilogram = 2;
-
     /// <summary>
     /// The strengths of a person at a pace on a ground, carrying a load. Heat and light do not change with the
     /// ground or the load. Sound and vibration are scaled by the ground's percent and by (100 + 2 x load) percent,
@@ -31,7 +31,7 @@ public static class FootSignature
     {
         ArgumentOutOfRangeException.ThrowIfNegative(loadKg);
         var baseStrengths = ByPace[IndexOf(pace)];
-        long loadPercent = 100 + (PercentPerKilogram * (long)loadKg);
+        long loadPercent = 100 + (CarriedLoad.SignaturePercentPerKilogram * (long)loadKg);
         var groundIndex = IndexOf(ground);
         return baseStrengths with
         {
