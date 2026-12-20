@@ -1559,7 +1559,11 @@ public partial class Match : Node3D
         var chargeText = BackpackText.Charges(recipes, now.ChargesWh is null ? null : charges);
         chargeLine.Text = chargeText;
         chargeLine.Visible = chargeText.Length > 0;
-        GD.Print($"match: cells: {chargeText}");
+        if (chargeText.Length > 0)
+        {
+            GD.Print($"match: {chargeText}");
+        }
+
         GD.Print($"match: backpack carries {carried.Length}: {text}");
         if (now.Refusal != 0)
         {
