@@ -1,5 +1,6 @@
 using System.Globalization;
 using Gametest.Logic;
+using Gametest.Logic.Things;
 using Gametest.Rules.Protocol;
 using MessagePack;
 
@@ -25,6 +26,8 @@ public class CodecTests
         new TracesNear(40, []),
         new CoarseMarks(60, [new CoarseMark(9000, 1250, 2), new CoarseMark(-18000, 65535, 255)]),
         new CoarseMarks(80, []),
+        new ThingsNear(90, [new ThingSeen(1, -110_300, 0, CrateRecipeWire.Of(CrateRecipe.First)), new ThingSeen(int.MaxValue, int.MinValue, int.MaxValue, new CrateRecipeWire(1200, 200, 150, 30, 900, int.MaxValue))]),
+        new ThingsNear(100, []),
         new Welcome(3, 42, new State(1, 2, 3), "abc", 1, 7_200_000, true, 2, true),
     ];
 
@@ -51,6 +54,12 @@ public class CodecTests
             var actual = Assert.IsType<CoarseMarks>(decoded);
             Assert.Equal(coarse.Turn, actual.Turn);
             Assert.Equal(coarse.Marks, actual.Marks);
+        }
+        else if (message is ThingsNear things)
+        {
+            var actual = Assert.IsType<ThingsNear>(decoded);
+            Assert.Equal(things.Turn, actual.Turn);
+            Assert.Equal(things.Things, actual.Things);
         }
         else if (message is TracesNear marks)
         {
@@ -667,7 +676,29 @@ public class CodecTests
     }
 
     [Fact]
-    public void ProtocolVersionIsTen() => Assert.Equal(10, Gametest.Rules.Protocol.Protocol.Version);
+    public void ProtocolVersionIsEleven() => Assert.Equal(11, Gametest.Rules.Protocol.Protocol.Version);
+
+    [Fact]
+    public void AFullThingsNearWithTheWidestValuesFitsAPacket()
+    {
+        var wide = new CrateRecipeWire(1200, 1200, 1000, 30, 900, int.MaxValue);
+        var things = Enumerable.Range(0, Cell.MaxThingsSent)
+            .Select(i => new ThingSeen(int.MaxValue - i, i % 2 == 0 ? int.MinValue : int.MaxValue, int.MinValue, wide))
+            .ToArray();
+
+        var bytes = Codec.Encode(new ThingsNear(uint.MaxValue, things));
+
+        Assert.True(bytes.Length <= Gametest.Rules.Sending.Outbox.MaxPacketBytes, $"{bytes.Length} bytes");
+    }
+
+    [Fact]
+    public void ACrateRecipeSurvivesTheWire()
+    {
+        var back = CrateRecipeWire.Of(CrateRecipe.First).ToRecipe();
+
+        Assert.Equal(CrateRecipe.First, back);
+        Assert.Equal(5803, CrateMeasures.Of(back).WeightG);
+    }
 
     [Fact]
     public void AFullTracesNearWithTheWidestValuesFitsAPacket()

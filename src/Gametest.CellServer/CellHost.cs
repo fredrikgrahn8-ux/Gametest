@@ -365,6 +365,11 @@ public sealed class CellHost
             toPlayers.Add((playerId, false, coarse));
         }
 
+        foreach (var (playerId, things) in cell.ThingsToSend(turn))
+        {
+            toPlayers.Add((playerId, false, things));
+        }
+
         var ticked = new HashSet<int>();
         foreach (var (playerId, full) in ticks)
         {

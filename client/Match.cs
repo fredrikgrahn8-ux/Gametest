@@ -57,6 +57,7 @@ public partial class Match : Node3D
     private CoarseView coarse = null!;
     private WorkSiteView workSites = null!;
     private TraceView traces = null!;
+    private CrateView crates = null!;
     private Label controlsLine = null!;
     private Connection? connection;
     private IPAddress address = IPAddress.Loopback;
@@ -227,6 +228,8 @@ public partial class Match : Node3D
         AddChild(buoys);
         traces = new TraceView { Name = "Traces" };
         AddChild(traces);
+        crates = new CrateView { Name = "Crates" };
+        AddChild(crates);
         coarse = new CoarseView { Name = "Coarse" };
         AddChild(coarse);
         workSites = new WorkSiteView { Name = "WorkSites", Visible = false };
@@ -1224,6 +1227,9 @@ public partial class Match : Node3D
                 break;
             case TracesNear near when welcome is not null:
                 traces.ShowMarks(near, OnGround);
+                break;
+            case ThingsNear things when welcome is not null:
+                crates.ShowThings(things, OnGround);
                 break;
             case CoarseMarks marks when welcome is not null:
                 coarse.ShowMarks(marks);
