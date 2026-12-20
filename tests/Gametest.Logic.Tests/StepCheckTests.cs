@@ -309,4 +309,74 @@ public class StepCheckTests
     [Fact]
     public void TheLimitOfAFullyLoadedRunnerIsNotBelowTheRunSpeed() =>
         Assert.True(StepCheck.LimitFor(CarriedLoad.SpeedCmPerSecond(FootSpeeds.RunCmPerSecond, Backpack.MaxWeightG)) >= FootSpeeds.RunCmPerSecond);
+
+    private const int TakeUpTurnsPerSecond = 15;
+
+    private static readonly (int X, int Z) LongRun = FindRun(19_500);
+
+    private static StepVerdict TakeUp(int distanceCm, uint turns, uint maxClientTurns) =>
+        StepCheck.Check(World, LongRun.X, LongRun.Z, LongRun.X + distanceCm, LongRun.Z, turns, TakeUpTurnsPerSecond, StepCheck.TopSpeedCmPerSecond, NoObstacles, maxClientTurns);
+
+    [Fact]
+    public void ATakeUpStepMayCoverTheSecondsSinceTheSave()
+    {
+        Assert.Equal(StepVerdict.Taken, TakeUp(4500, 135, 300));
+        Assert.Equal(
+            StepVerdict.TooFast,
+            StepCheck.Check(World, LongRun.X, LongRun.Z, LongRun.X + 4500, LongRun.Z, 135, TakeUpTurnsPerSecond, StepCheck.TopSpeedCmPerSecond, NoObstacles));
+    }
+
+    [Fact]
+    public void ATakeUpStepIsCreditedWithAtMostItsLongest()
+    {
+        Assert.Equal(StepVerdict.TooFast, TakeUp(21_000, 400, 300));
+        Assert.Equal(StepVerdict.Taken, TakeUp(19_500, 400, 300));
+    }
+
+    [Fact]
+    public void ATakeUpStepStillSamplesTheGround()
+    {
+        Assert.True(World.Passable(Edge.X, Edge.Z));
+        Assert.False(World.Passable(Edge.X + 100, Edge.Z));
+        Assert.Equal(
+            StepVerdict.Impassable,
+            StepCheck.Check(World, Edge.X - 4400, Edge.Z, Edge.X + 100, Edge.Z, 135, TakeUpTurnsPerSecond, StepCheck.TopSpeedCmPerSecond, NoObstacles, 300));
+    }
+
+    [Theory]
+    [InlineData(0u, true)]
+    [InlineData(1u, false)]
+    [InlineData(300u, false)]
+    [InlineData(301u, true)]
+    public void TheLongestIsFromOneToThreeHundred(uint longest, bool throws)
+    {
+        Action check = () => _ = StepCheck.Check(World, 0, 0, 0, 0, 1, TakeUpTurnsPerSecond, StepCheck.TopSpeedCmPerSecond, NoObstacles, longest);
+        if (throws)
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(check);
+        }
+        else
+        {
+            check();
+        }
+    }
+
+    [Fact]
+    public void FiftyIsTheOldCheck()
+    {
+        (int Distance, uint Turns)[] steps = [(80, 1), (101, 1), (0, 0)];
+        foreach (var (distance, turns) in steps)
+        {
+            Assert.Equal(
+                StepCheck.Check(World, Start.X, Start.Z, Start.X + distance, Start.Z, turns, TurnsPerSecond, StepCheck.TopSpeedCmPerSecond, NoObstacles),
+                StepCheck.Check(World, Start.X, Start.Z, Start.X + distance, Start.Z, turns, TurnsPerSecond, StepCheck.TopSpeedCmPerSecond, NoObstacles, 50));
+        }
+    }
+
+    [Fact]
+    public void TheLongestTakeUpIsTwentySeconds()
+    {
+        Assert.Equal(300u, StepCheck.LongestTakeUpClientTurns);
+        Assert.Equal(20u, StepCheck.LongestTakeUpClientTurns / 15);
+    }
 }
