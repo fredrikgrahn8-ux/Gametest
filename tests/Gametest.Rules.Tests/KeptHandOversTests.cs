@@ -195,4 +195,46 @@ public class KeptHandOversTests
 
         Assert.Single(kept.TargetsFell([new Move(2, 1)], Before.Reassign(2, 1), 3, h => h, id => id == 27));
     }
+
+    [Fact]
+    public void InTransitListsEachKeptPlayerWithItsTarget()
+    {
+        var kept = new KeptHandOvers(keepTurns: 100, quietTurns: 10);
+        kept.Keep(2, At(500) with { PlayerId = 30 }, 100);
+        kept.Keep(2, At(500), 100);
+
+        Assert.Equal([new InTransit(26, 2), new InTransit(30, 2)], kept.InTransit());
+
+        kept.TargetsFell([new Move(2, 1)], Before.Reassign(2, 1), 3, h => h);
+
+        Assert.Equal([new InTransit(26, 1), new InTransit(30, 1)], kept.InTransit());
+    }
+
+    [Fact]
+    public void ATakenPlayerWhoseTargetIsUnchangedIsForgotten()
+    {
+        var kept = Keeping(500);
+
+        Assert.Equal([26], kept.ForgetTaken([26], [new InTransit(26, 2)]));
+        Assert.False(kept.Holds(26));
+    }
+
+    [Fact]
+    public void ATakenPlayerWhoseTargetChangedSinceThatReportIsNotForgotten()
+    {
+        var kept = Keeping(500);
+        kept.TargetsFell([new Move(2, 1)], Before.Reassign(2, 1), 3, h => h);
+
+        Assert.Empty(kept.ForgetTaken([26], [new InTransit(26, 2)]));
+        Assert.Equal([new InTransit(26, 1)], kept.InTransit());
+    }
+
+    [Fact]
+    public void ATakenPlayerTheReportDidNotListIsNotForgotten()
+    {
+        var kept = Keeping(500);
+
+        Assert.Empty(kept.ForgetTaken([26], []));
+        Assert.True(kept.Holds(26));
+    }
 }
