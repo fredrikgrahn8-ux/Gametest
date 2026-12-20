@@ -350,6 +350,9 @@ public class PresetTests
         Assert.Equal(CellThings.Pack, preset.Crates[15].Recipe);
         Assert.Equal(CellThings.Cassette, preset.Crates[16].Recipe);
         Assert.Equal([(16, 1000), (17, 10_000)], preset.Charges);
+        var z = name == "bots-crates" ? -3000 : 3000;
+        Assert.Equal((-1000, z), (preset.Crates[15].XCm, preset.Crates[15].ZCm));
+        Assert.Equal((1000, z), (preset.Crates[16].XCm, preset.Crates[16].ZCm));
         for (var bot = 0; bot < bots; bot++)
         {
             var place = preset.PlaceFor(bot);
