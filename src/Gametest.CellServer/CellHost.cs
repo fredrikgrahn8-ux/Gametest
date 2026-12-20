@@ -300,18 +300,17 @@ public sealed class CellHost
                 : string.Create(CultureInfo.InvariantCulture, $"work: player {playerId} done step {step} of the silo, {WorkWays.Name(way)}"));
         }
 
-        // Until DisturbanceText has the words (Task 3 of batch 31), the kind's enum name stands in for them.
         foreach (var (playerId, step, way, kind, change) in cell.Disturbed)
         {
             log.WriteLine(change switch
             {
                 DisturbanceChange.Came => string.Create(
                     CultureInfo.InvariantCulture,
-                    $"disturbance: player {playerId}, step {step} of the silo, {WorkWays.Name(way)}: {kind}, {Disturbances.CountdownSeconds} s to answer"),
+                    $"disturbance: player {playerId}, step {step} of the silo, {WorkWays.Name(way)}: {DisturbanceText.Comes(kind)}, {Disturbances.CountdownSeconds} s to answer"),
                 DisturbanceChange.Gone => string.Create(
                     CultureInfo.InvariantCulture,
-                    $"disturbance: player {playerId}, step {step} of the silo, {WorkWays.Name(way)}: {kind} is gone"),
-                _ => string.Create(CultureInfo.InvariantCulture, $"disturbance: player {playerId} did not answer {kind}: {change}"),
+                    $"disturbance: player {playerId}, step {step} of the silo, {WorkWays.Name(way)}: {DisturbanceText.Name(kind)} is gone"),
+                _ => string.Create(CultureInfo.InvariantCulture, $"disturbance: player {playerId} did not answer {DisturbanceText.Name(kind)}: {DisturbanceText.Consequence(kind, step)}"),
             });
         }
 
@@ -1083,13 +1082,13 @@ public sealed class CellHost
                                 {
                                     log.WriteLine(string.Create(
                                         CultureInfo.InvariantCulture,
-                                        $"disturbance: player {envelope.PlayerId} answered {press.Counting} with {AbilityText.Name(press.Ability)}"));
+                                        $"disturbance: player {envelope.PlayerId} answered {DisturbanceText.Name(press.Counting)} with {AbilityText.Name(press.Ability)}"));
                                 }
                                 else if (press.Counting != DisturbanceKind.None)
                                 {
                                     log.WriteLine(string.Create(
                                         CultureInfo.InvariantCulture,
-                                        $"disturbance: player {envelope.PlayerId}'s {AbilityText.Name(press.Ability)} does not answer {press.Counting}"));
+                                        $"disturbance: player {envelope.PlayerId}'s {AbilityText.Name(press.Ability)} does not answer {DisturbanceText.Name(press.Counting)}"));
                                 }
 
                                 toPlayers.Add((envelope.PlayerId, true, new AbilityUsed(use.ThingId, use.Slot)));

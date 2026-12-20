@@ -1,0 +1,145 @@
+using System.Globalization;
+using Gametest.Logic;
+using Gametest.Logic.Things;
+using Gametest.Logic.Work;
+
+namespace Gametest.Rules;
+
+/// <summary>The words for the disturbances of the silo's steps: the AI's first draft of 20 December 2026.</summary>
+public static class DisturbanceText
+{
+    private const int TurnsPerSecond = 10;
+    private const int MillisecondsPerTurn = 100;
+    private const int MillisecondsPerSecond = 1000;
+    private const int CentimetresPerMetre = 100;
+
+    /// <summary>The name of a disturbance.</summary>
+    /// <param name="kind">The kind.</param>
+    /// <returns>"the lock's countdown".</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="kind"/> is none or not a kind.</exception>
+    public static string Name(DisturbanceKind kind) => kind switch
+    {
+        DisturbanceKind.LockCountdown => "the lock's countdown",
+        _ => throw NoWords(kind),
+    };
+
+    /// <summary>What comes, in words.</summary>
+    /// <param name="kind">The kind.</param>
+    /// <returns>"the lock counts toward an alarm".</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="kind"/> is none or not a kind.</exception>
+    public static string Comes(DisturbanceKind kind) => kind switch
+    {
+        DisturbanceKind.LockCountdown => "the lock counts toward an alarm",
+        _ => throw NoWords(kind),
+    };
+
+    /// <summary>Why it comes, from the silo's number.</summary>
+    /// <param name="kind">The kind.</param>
+    /// <returns>"the lock is worn 30 %".</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="kind"/> is none or not a kind.</exception>
+    public static string Cause(DisturbanceKind kind) => kind switch
+    {
+        DisturbanceKind.LockCountdown => string.Create(
+            CultureInfo.InvariantCulture, $"the lock is worn {Silo.Numbers.LockWearPercent} %"),
+        _ => throw NoWords(kind),
+    };
+
+    /// <summary>What it costs unanswered, in the panel's short form.</summary>
+    /// <param name="kind">The kind.</param>
+    /// <param name="step">The step counted from 1.</param>
+    /// <returns>"the alarm goes off".</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="kind"/> is none or not a kind.</exception>
+    public static string Price(DisturbanceKind kind, int step) => kind switch
+    {
+        DisturbanceKind.LockCountdown => "the alarm goes off",
+        _ => throw NoWords(kind),
+    };
+
+    /// <summary>What it costs unanswered, in the log's form.</summary>
+    /// <param name="kind">The kind.</param>
+    /// <param name="step">The step counted from 1.</param>
+    /// <returns>The price and, for the lock, how far and how long the alarm is heard.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="kind"/> is none or not a kind.</exception>
+    public static string Consequence(DisturbanceKind kind, int step) => kind switch
+    {
+        DisturbanceKind.LockCountdown => string.Create(
+            CultureInfo.InvariantCulture,
+            $"{Price(kind, step)}, heard to {AlarmMetres()} m for {Disturbances.AlarmSeconds} s"),
+        _ => throw NoWords(kind),
+    };
+
+    /// <summary>The panel's lines for the next step in a way.</summary>
+    /// <param name="stepsDone">The steps done, 0 or more.</param>
+    /// <param name="way">The way.</param>
+    /// <returns>No line when the silo is open, one when nothing disturbs the step, two when something does.</returns>
+    public static IReadOnlyList<string> Ahead(int stepsDone, WorkWay way)
+    {
+        if (stepsDone >= Silo.Steps.Count)
+        {
+            return [];
+        }
+
+        var head = string.Create(CultureInfo.InvariantCulture, $"step {stepsDone + 1}, {WorkWays.Name(way)}:");
+        if (Disturbances.ForSilo(stepsDone, way) is not { } d)
+        {
+            return [$"{head} nothing disturbs it"];
+        }
+
+        var start = d.StartTurn(Silo.Steps[stepsDone].In(way).Seconds, TurnsPerSecond) / TurnsPerSecond;
+        var answer = string.Create(
+            CultureInfo.InvariantCulture,
+            $"{d.CountdownSeconds} s to answer: {AbilityText.Name(d.Answer)} ({CrateLook.Name(ToolAbilities.ToolOf(d.Answer))}), or {Price(d.Kind, stepsDone + 1)}");
+        return
+        [
+            string.Create(CultureInfo.InvariantCulture, $"{head} {Comes(d.Kind)} at {start} s ({Cause(d.Kind)})"),
+            answer,
+        ];
+    }
+
+    /// <summary>The whole seconds a countdown has left.</summary>
+    /// <param name="endTurn">The turn into the step at which it goes off.</param>
+    /// <param name="turnsIntoStep">The turns into the step so far.</param>
+    /// <param name="working">Whether the step is being worked now.</param>
+    /// <param name="msSince">The milliseconds since the last turn; counted only while working.</param>
+    /// <returns>The turns left times 100 ms, less the milliseconds since when working, rounded up, 0 to the countdown.</returns>
+    public static int SecondsLeft(int endTurn, int turnsIntoStep, bool working, long msSince)
+    {
+        var ms = ((long)(endTurn - turnsIntoStep) * MillisecondsPerTurn) - (working ? msSince : 0);
+        var seconds = ms > 0 ? (ms + MillisecondsPerSecond - 1) / MillisecondsPerSecond : 0;
+        return (int)Math.Min(seconds, Disturbances.CountdownSeconds);
+    }
+
+    /// <summary>The line for the disturbance of the step being worked.</summary>
+    /// <param name="kind">The kind; none gives no line unless the alarm sounds.</param>
+    /// <param name="phase">The phase.</param>
+    /// <param name="secondsLeft">The seconds left while counting, or null.</param>
+    /// <param name="alarm">Whether the member's alarm sounds.</param>
+    /// <returns>The line, or empty.</returns>
+    public static string Line(DisturbanceKind kind, DisturbancePhase phase, int? secondsLeft, bool alarm)
+    {
+        var sounds = string.Create(CultureInfo.InvariantCulture, $"the alarm sounds, heard to {AlarmMetres()} m");
+        switch (phase)
+        {
+            case DisturbancePhase.Counting:
+                var left = secondsLeft is { } s ? string.Create(CultureInfo.InvariantCulture, $": {s} s") : string.Empty;
+                return $"{Comes(kind)}{left} · answer: {AbilityText.Name(Answer(kind))}";
+            case DisturbancePhase.Answered:
+                return $"{Name(kind)} answered with {AbilityText.Name(Answer(kind))}";
+            case DisturbancePhase.WentOff:
+                return alarm ? sounds : "the alarm went off";
+            default:
+                return alarm ? sounds : string.Empty;
+        }
+    }
+
+    private static long AlarmMetres() => Sensing.ReachCm(Disturbances.AlarmSound, 100) / CentimetresPerMetre;
+
+    private static ToolAbility Answer(DisturbanceKind kind) => kind switch
+    {
+        DisturbanceKind.LockCountdown => ToolAbility.FreezeTheCounter,
+        _ => throw NoWords(kind),
+    };
+
+    private static ArgumentOutOfRangeException NoWords(DisturbanceKind kind) =>
+        new(nameof(kind), kind, "disturbance has no words.");
+}
