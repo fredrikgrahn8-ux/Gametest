@@ -441,10 +441,13 @@ public partial class Match : Node3D
             AnchorRight = 1,
             AnchorTop = 0.5f,
             AnchorBottom = 0.5f,
-            OffsetLeft = -560,
+            // Wide enough for the longest step line at 1280 x 720, and still clear of the channels panel's text on
+            // the left; a line wider than the box grows it leftwards, never past the right edge.
+            OffsetLeft = -820,
             OffsetRight = -16,
             OffsetTop = -100,
             OffsetBottom = 100,
+            GrowHorizontal = Control.GrowDirection.Begin,
         };
         stepsPanel.AddThemeFontSizeOverride("font_size", 20);
         hud.AddChild(stepsPanel);
@@ -625,8 +628,10 @@ public partial class Match : Node3D
             return;
         }
 
-        // The work key held stands the player still and holds the camera (Ruling 6); letting go gives both back.
-        var workDown = !smoke && hasControls && Input.IsActionPressed("work");
+        // The work key held stands the player still and holds the camera (Ruling 6); letting go gives both back. It
+        // holds only where the steps are shown, beside the silo: elsewhere it neither stops the player nor works.
+        var workDown = !smoke && hasControls && Input.IsActionPressed("work")
+            && JobText.Shows(welcome.Silo, (int)Math.Round(x * 100f), (int)Math.Round(z * 100f));
         if (workDown != workHeld)
         {
             workHeld = workDown;
