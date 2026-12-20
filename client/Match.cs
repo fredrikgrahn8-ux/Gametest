@@ -5,6 +5,7 @@ using System.Net.Sockets;
 using Gametest.Client.Net;
 using Gametest.Logic;
 using Gametest.Logic.Things;
+using Gametest.Logic.Work;
 using Gametest.Rules;
 using Gametest.Rules.Bodies;
 using Gametest.Rules.Camera;
@@ -107,6 +108,8 @@ public partial class Match : Node3D
     private Label handsLine = null!;
     private Label wornLine = null!;
     private Label movingLine = null!;
+    private Label stepsPanel = null!;
+    private Label workLine = null!;
     private ulong refusalAtMs;
     private bool pickUpWasDown;
     private bool putDownWasDown;
@@ -123,6 +126,10 @@ public partial class Match : Node3D
     private CrateRecipe? movingRecipe;
     private byte movingFrom;
     private bool lampWanted;
+    private bool workHeld;
+    private JobNow? job;
+    private ulong jobAtMs;
+    private string workKey = "";
     private int lampThingId;
     private List<(int Id, CrateRecipe Recipe)> lampCarried = [];
     private int[]? lampCharges;
@@ -426,6 +433,33 @@ public partial class Match : Node3D
         };
         movingLine.AddThemeFontSizeOverride("font_size", 24);
         hud.AddChild(movingLine);
+        stepsPanel = new Label
+        {
+            Visible = false,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            AnchorLeft = 1,
+            AnchorRight = 1,
+            AnchorTop = 0.5f,
+            AnchorBottom = 0.5f,
+            OffsetLeft = -560,
+            OffsetRight = -16,
+            OffsetTop = -100,
+            OffsetBottom = 100,
+        };
+        stepsPanel.AddThemeFontSizeOverride("font_size", 20);
+        hud.AddChild(stepsPanel);
+        workLine = new Label
+        {
+            Visible = false,
+            AnchorLeft = 0.5f,
+            AnchorRight = 0.5f,
+            OffsetLeft = -300,
+            OffsetRight = 300,
+            OffsetTop = 192,
+            HorizontalAlignment = HorizontalAlignment.Center,
+        };
+        workLine.AddThemeFontSizeOverride("font_size", 24);
+        hud.AddChild(workLine);
         channelsPanel = new Label
         {
             Visible = false,
@@ -591,8 +625,16 @@ public partial class Match : Node3D
             return;
         }
 
+        // The work key held stands the player still and holds the camera (Ruling 6); letting go gives both back.
+        var workDown = !smoke && hasControls && Input.IsActionPressed("work");
+        if (workDown != workHeld)
+        {
+            workHeld = workDown;
+            GD.Print(workHeld ? "match: work held" : "match: work let go");
+        }
+
         // A downed player reads no movement: the server holds its place, and no stale input is left to send.
-        wish = !smoke && hasControls && !downed && standing ? Wish() : Vector2.Zero;
+        wish = !smoke && hasControls && !downed && standing && !workHeld ? Wish() : Vector2.Zero;
         if (!BodyInPlay && glide.At((long)now) is { } back)
         {
             x = (float)(back.XCm / 100.0);
@@ -634,6 +676,7 @@ public partial class Match : Node3D
         }
 
         ShowLock((long)now);
+        ShowJob(now);
 
         var stickLooks = !smoke && hasControls && Playing && StickLooks;
         if (stickLooks != stickLooked)
@@ -709,7 +752,7 @@ public partial class Match : Node3D
         if (clientTurns.Tick(heldNow) is { } at)
         {
             lastSent = OwnState();
-            connection?.Send(new PlayerState(at, lastSent, lampWanted));
+            connection?.Send(new PlayerState(at, lastSent, lampWanted, workHeld));
         }
     }
 
@@ -1053,10 +1096,13 @@ public partial class Match : Node3D
     /// <summary>Whether this window is being played: by a timeline, a captured mouse or the gamepad.</summary>
     private bool Playing => timeline is not null || Input.MouseMode == Input.MouseModeEnum.Captured || gamepadPlays;
 
-    /// <summary>Whether the right stick is pushed beyond the dead zone (or a timeline presses a <c>look_*</c> action).</summary>
-    private static bool StickLooks =>
-        Input.IsActionPressed("look_left") || Input.IsActionPressed("look_right")
-        || Input.IsActionPressed("look_up") || Input.IsActionPressed("look_down");
+    /// <summary>
+    /// Whether the right stick is pushed beyond the dead zone (or a timeline presses a <c>look_*</c> action); never while the
+    /// work key is held.
+    /// </summary>
+    private bool StickLooks =>
+        !workHeld && (Input.IsActionPressed("look_left") || Input.IsActionPressed("look_right")
+        || Input.IsActionPressed("look_up") || Input.IsActionPressed("look_down"));
 
     /// <summary>Whether a gamepad event takes the controls: a pressed button, or an axis beyond the dead zone.</summary>
     private bool GamepadTakes(InputEvent? @event) => @event switch
@@ -1080,6 +1126,12 @@ public partial class Match : Node3D
     /// </summary>
     private void Look(double turn, double tilt)
     {
+        if (workHeld)
+        {
+            // Holding the work key holds the camera: letting go is how to look around (Ruling 6).
+            return;
+        }
+
         if (Input.IsActionPressed("free_look"))
         {
             cameraYawOffset = Wrap(cameraYawOffset + turn);
@@ -1349,6 +1401,15 @@ public partial class Match : Node3D
                 break;
             case PutBack back when welcome is not null:
                 TakePutBack(back);
+                break;
+            case JobNow jobNow when welcome is not null:
+                if (jobNow.StepsDone != (job?.StepsDone ?? 0))
+                {
+                    GD.Print(string.Create(CultureInfo.InvariantCulture, $"match: steps {jobNow.StepsDone} done"));
+                }
+
+                job = jobNow;
+                jobAtMs = Time.GetTicksMsec();
                 break;
             case ServerFigures:
                 // The cell server's load figures are for the bots' measurement 1; the game has no use for them.
@@ -1750,6 +1811,42 @@ public partial class Match : Node3D
         }
     }
 
+    /// <summary>
+    /// Sets the silo's steps and the work line, shown only within <see cref="JobText.ShowWithinCm"/> of a silo, the seconds
+    /// counted on from the newest job while it works; prints the work line without its seconds when it changes.
+    /// </summary>
+    private void ShowJob(ulong now)
+    {
+        var xCm = (int)Math.Round(x * 100f);
+        var zCm = (int)Math.Round(z * 100f);
+        if (!JobText.Shows(welcome!.Silo, xCm, zCm))
+        {
+            stepsPanel.Visible = false;
+            workLine.Visible = false;
+            workKey = "";
+            return;
+        }
+
+        var stepsDone = Math.Min(job?.StepsDone ?? 0, Silo.Steps.Count);
+        var turns = job?.TurnsIntoStep ?? 0;
+        var working = job?.Working ?? false;
+        var pause = (JobPause)(job?.Pause ?? 0);
+        var stepSeconds = stepsDone < Silo.Steps.Count ? Silo.Steps[stepsDone].Seconds : 0;
+        var seconds = JobText.SecondsDone(turns, working, (long)(now - Math.Min(now, jobAtMs)), stepSeconds);
+        stepsPanel.Text = string.Join('\n', JobText.Steps(stepsDone));
+        stepsPanel.Visible = true;
+        var text = JobText.Work(stepsDone, seconds, working, pause, workHeld);
+        workLine.Text = text;
+        workLine.Visible = true;
+        var secondsPart = string.Create(CultureInfo.InvariantCulture, $" {seconds} of {stepSeconds} s");
+        var words = text.EndsWith(secondsPart, StringComparison.Ordinal) ? text[..^secondsPart.Length].TrimEnd(',') : text;
+        if (words != workKey)
+        {
+            workKey = words;
+            GD.Print($"match: {words}");
+        }
+    }
+
     private static bool KnownPlace(byte place) => place == 0 || GearPlaces.IsPlace(place);
 
     /// <summary>A line of the bottom-left stack, hidden until it has words.</summary>
@@ -1828,7 +1925,10 @@ public partial class Match : Node3D
         movingRecipe = null;
         movingFrom = 0;
         movingKey = "";
-        foreach (var line in new[] { inBackpackLine, handsLine, wornLine, movingLine })
+        job = null;
+        jobAtMs = 0;
+        workKey = "";
+        foreach (var line in new[] { inBackpackLine, handsLine, wornLine, movingLine, stepsPanel, workLine })
         {
             line.Text = "";
             line.Visible = false;
