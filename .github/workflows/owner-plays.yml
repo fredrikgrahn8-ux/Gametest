@@ -80,7 +80,7 @@ jobs:
               echo "Not filled in: a sentence still holds a <placeholder> from the template."
               status=1
             fi
-            if [ "$form" -lt "$sentences" ]; then
+                        if [ "$form" -lt "$sentences" ]; then
               echo "Missing: a reply form in a fenced block (\`\`\`), one \"holds / does not hold\" line per sentence."
               status=1
             fi
