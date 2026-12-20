@@ -4,10 +4,10 @@ namespace Gametest.Logic.Ledger;
 public static class LedgerNames
 {
     /// <summary>The named sources.</summary>
-    public static readonly IReadOnlyList<string> Sources = ["trial-grant", "world-placed", "world-charged"];
+    public static readonly IReadOnlyList<string> Sources = ["trial-grant", "world-placed", "world-charged", "world-ore"];
 
     /// <summary>The named sinks.</summary>
-    public static readonly IReadOnlyList<string> Sinks = ["trial-upkeep", "burned"];
+    public static readonly IReadOnlyList<string> Sinks = ["trial-upkeep", "burned", "lost"];
 
     /// <summary>Whether an account is allowed: a player, the ground or a thing always, a source or a sink only by a listed name.</summary>
     /// <param name="account">The account.</param>

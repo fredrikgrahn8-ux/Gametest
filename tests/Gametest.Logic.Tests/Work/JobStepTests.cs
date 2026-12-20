@@ -44,4 +44,34 @@ public class JobStepTests
         var ex = Assert.Throws<ArgumentOutOfRangeException>(() => step.In((WorkWay)3));
         Assert.Contains("not a way", ex.Message, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void FastHasThePriceAndTheOthersNone()
+    {
+        var step = new JobStep(Make("x", 1), Make("x", 1), Make("x", 1), 100);
+        Assert.Equal(100, step.FastOre);
+        Assert.Equal(100, step.OreLost(WorkWay.Fast));
+        Assert.Equal(0, step.OreLost(WorkWay.Quiet));
+        Assert.Equal(0, step.OreLost(WorkWay.Safe));
+    }
+
+    [Fact]
+    public void ANegativePriceThrows() =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => new JobStep(Make("x", 1), Make("x", 1), Make("x", 1), -1));
+
+    [Fact]
+    public void AStepWithoutAPriceCostsNothing()
+    {
+        var step = new JobStep(Make("x", 1), Make("x", 1), Make("x", 1));
+        Assert.Equal(0, step.OreLost(WorkWay.Fast));
+        Assert.Equal(0, step.OreLost(WorkWay.Quiet));
+        Assert.Equal(0, step.OreLost(WorkWay.Safe));
+    }
+
+    [Fact]
+    public void ThePriceOfANotWayThrows()
+    {
+        var step = new JobStep(Make("x", 1), Make("x", 1), Make("x", 1), 5);
+        Assert.Throws<ArgumentOutOfRangeException>(() => step.OreLost((WorkWay)99));
+    }
 }

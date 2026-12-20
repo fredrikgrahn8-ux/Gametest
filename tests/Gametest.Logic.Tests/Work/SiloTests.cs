@@ -76,4 +76,30 @@ public class SiloTests
             Assert.Equal(Channels.None, Sensing.Notices(Buoy.Test, Silo.Steps[i].In(WorkWay.Safe).Strengths, 10_000));
         }
     }
+
+    [Fact]
+    public void TheSiloHoldsAThousandOre()
+    {
+        Assert.Equal(1000, Silo.Ore);
+        Assert.Equal(1_000_000, Silo.ThingId);
+    }
+
+    [Fact]
+    public void OnlyTheVesselHasAPrice()
+    {
+        Assert.Equal([0, 0, 100, 0], Silo.Steps.Select(s => s.OreLost(WorkWay.Fast)));
+        Assert.Equal([0, 0, 0, 0], Silo.Steps.Select(s => s.OreLost(WorkWay.Quiet)));
+        Assert.Equal([0, 0, 0, 0], Silo.Steps.Select(s => s.OreLost(WorkWay.Safe)));
+    }
+
+    [Fact]
+    public void TheVesselCostsATenth() => Assert.Equal(Silo.Ore, Silo.Steps[2].FastOre * 10);
+
+    [Fact]
+    public void TheWholeJobLosesATenthFastAndNothingOtherwise()
+    {
+        Assert.Equal(100, Silo.OreLost(WorkWay.Fast));
+        Assert.Equal(0, Silo.OreLost(WorkWay.Quiet));
+        Assert.Equal(0, Silo.OreLost(WorkWay.Safe));
+    }
 }

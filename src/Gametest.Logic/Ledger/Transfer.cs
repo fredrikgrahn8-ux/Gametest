@@ -6,7 +6,7 @@ namespace Gametest.Logic.Ledger;
 /// <param name="To">A holder, a thing's account or a sink.</param>
 /// <param name="Amount">1 to 1 000 000 whole cells, each of a thing's cells one Wh; exactly 1 of a thing.</param>
 /// <param name="Reason">Up to 64 characters.</param>
-/// <param name="Asset">What moves: <see cref="LedgerAssets.Cells"/> or a thing; the ground takes and gives only things, and a thing's account only cells.</param>
+/// <param name="Asset">What moves: <see cref="LedgerAssets.Cells"/>, <see cref="LedgerAssets.Ore"/> or a thing; the ground takes and gives only things, and a thing's account only cells or ore.</param>
 public sealed record Transfer(string Key, string From, string To, long Amount, string Reason, string Asset = LedgerAssets.Cells)
 {
     /// <summary>The longest key.</summary>

@@ -4,15 +4,21 @@ namespace Gametest.Logic.Work;
 /// The silo: where it stands, how far a hand reaches it, and the four steps of working it. These are the AI's
 /// first figures of 20 December 2026, not the owner's.
 /// <list type="table">
-/// <listheader><term>Step</term><description>fast / quiet / safe: seconds, sound, vibration</description></listheader>
-/// <item><term>break the casing</term><description>40 s, 150, 40 / 220 s, 20, 5 / 120 s, 60, 20</description></item>
-/// <item><term>bypass the lock</term><description>30 s, 20, 5 / 165 s, 5, 1 / 90 s, 10, 3</description></item>
-/// <item><term>release the vessel</term><description>30 s, 120, 100 / 165 s, 15, 10 / 90 s, 50, 40</description></item>
-/// <item><term>lift aboard</term><description>20 s, 60, 120 / 110 s, 10, 15 / 60 s, 30, 50</description></item>
+/// <listheader><term>Step</term><description>fast / quiet / safe: seconds, sound, vibration; then the ore the fast way loses</description></listheader>
+/// <item><term>break the casing</term><description>40 s, 150, 40 / 220 s, 20, 5 / 120 s, 60, 20; no ore</description></item>
+/// <item><term>bypass the lock</term><description>30 s, 20, 5 / 165 s, 5, 1 / 90 s, 10, 3; no ore</description></item>
+/// <item><term>release the vessel</term><description>30 s, 120, 100 / 165 s, 15, 10 / 90 s, 50, 40; fast loses 100 ore, a tenth</description></item>
+/// <item><term>lift aboard</term><description>20 s, 60, 120 / 110 s, 10, 15 / 60 s, 30, 50; no ore</description></item>
 /// </list>
 /// </summary>
 public static class Silo
 {
+    /// <summary>The ore the silo holds.</summary>
+    public const int Ore = 1000;
+
+    /// <summary>The id of the silo's thing account, <c>thing:1000000</c>.</summary>
+    public const int ThingId = 1_000_000;
+
     /// <summary>The centre's east position in centimetres.</summary>
     public const int XCm = -110_000;
 
@@ -36,7 +42,7 @@ public static class Silo
     [
         Step("break the casing", (40, 150, 40), (220, 20, 5), (120, 60, 20)),
         Step("bypass the lock", (30, 20, 5), (165, 5, 1), (90, 10, 3)),
-        Step("release the vessel", (30, 120, 100), (165, 15, 10), (90, 50, 40)),
+        Step("release the vessel", (30, 120, 100), (165, 15, 10), (90, 50, 40), fastOre: 100),
         Step("lift aboard", (20, 60, 120), (110, 10, 15), (60, 30, 50)),
     ];
 
@@ -45,6 +51,12 @@ public static class Silo
     /// <returns>The sum of the steps' seconds in that way.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="way"/> is not a way.</exception>
     public static int TotalSeconds(WorkWay way) => Steps.Sum(s => s.In(way).Seconds);
+
+    /// <summary>The ore all the steps together lose in one way.</summary>
+    /// <param name="way">The way.</param>
+    /// <returns>The sum of the steps' ore lost in that way.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="way"/> is not a way.</exception>
+    public static int OreLost(WorkWay way) => Steps.Sum(s => s.OreLost(way));
 
     /// <summary>Whether a point is within reach: its ground distance to the centre is at most <see cref="ReachCm"/>.</summary>
     /// <param name="xCm">East position in centimetres.</param>
@@ -66,9 +78,11 @@ public static class Silo
         string name,
         (int Seconds, int Sound, int Vibration) fast,
         (int Seconds, int Sound, int Vibration) quiet,
-        (int Seconds, int Sound, int Vibration) safe) =>
+        (int Seconds, int Sound, int Vibration) safe,
+        int fastOre = 0) =>
         new(
             new(name, fast.Seconds, fast.Sound, fast.Vibration),
             new(name, quiet.Seconds, quiet.Sound, quiet.Vibration),
-            new(name, safe.Seconds, safe.Sound, safe.Vibration));
+            new(name, safe.Seconds, safe.Sound, safe.Vibration),
+            fastOre);
 }

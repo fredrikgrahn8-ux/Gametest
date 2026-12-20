@@ -17,7 +17,7 @@ public enum AccountKind
     /// <summary>The ground, where things lie: a holder like a player, never below 0, and it holds only things.</summary>
     Ground,
 
-    /// <summary>A thing that holds charge: a holder like a player, never below 0, and it holds only cells.</summary>
+    /// <summary>A thing that holds charge or ore: a holder like a player, never below 0, and it holds only cells or ore.</summary>
     Thing,
 }
 

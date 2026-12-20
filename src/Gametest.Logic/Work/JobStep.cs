@@ -4,8 +4,12 @@ namespace Gametest.Logic.Work;
 /// <param name="Fast">The fast way.</param>
 /// <param name="Quiet">The quiet way.</param>
 /// <param name="Safe">The safe way.</param>
-public sealed record JobStep(WorkStep Fast, WorkStep Quiet, WorkStep Safe)
+/// <param name="FastOre">The ore the fast way loses, 0 or more; the quiet and the safe way lose none.</param>
+public sealed record JobStep(WorkStep Fast, WorkStep Quiet, WorkStep Safe, int FastOre = 0)
 {
+    /// <summary>The ore the fast way loses.</summary>
+    public int FastOre { get; } = FastOre >= 0 ? FastOre : throw new ArgumentOutOfRangeException(nameof(FastOre), FastOre, "a price is not negative");
+
     /// <summary>The fast way.</summary>
     public WorkStep Fast { get; } = Fast ?? throw new ArgumentNullException(nameof(Fast));
 
@@ -31,6 +35,17 @@ public sealed record JobStep(WorkStep Fast, WorkStep Quiet, WorkStep Safe)
         WorkWay.Fast => Fast,
         WorkWay.Quiet => Quiet,
         WorkWay.Safe => Safe,
+        _ => throw new ArgumentOutOfRangeException(nameof(way), way, "not a way"),
+    };
+
+    /// <summary>The ore the step loses in one way.</summary>
+    /// <param name="way">The way.</param>
+    /// <returns><see cref="FastOre"/> for fast, 0 for quiet and safe.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="way"/> is not a way.</exception>
+    public int OreLost(WorkWay way) => way switch
+    {
+        WorkWay.Fast => FastOre,
+        WorkWay.Quiet or WorkWay.Safe => 0,
         _ => throw new ArgumentOutOfRangeException(nameof(way), way, "not a way"),
     };
 }

@@ -202,4 +202,27 @@ public class TransferTests
     [Fact]
     public void ACrateFromAPlayerToTheBurnedSinkIsBooked() =>
         Assert.Equal(BookOutcome.Booked, Transfer.Check(new Transfer("k1", "player:1", "sink:burned", 1, "x", "crate-7")));
+
+    [Fact]
+    public void OreGoesBetweenASourceAThingAndASink()
+    {
+        Assert.Equal(BookOutcome.Booked, Transfer.Check(new("o1", "source:world-ore", "thing:1000000", 1000, "fill", "ore")));
+        Assert.Equal(BookOutcome.Booked, Transfer.Check(new("o2", "thing:1000000", "sink:lost", 100, "lost", "ore")));
+        Assert.Equal(BookOutcome.Booked, Transfer.Check(new("o3", "thing:1000000", "player:1", 100, "take", "ore")));
+    }
+
+    [Fact]
+    public void OreNeverLiesOnTheGround()
+    {
+        Assert.Equal(BookOutcome.Invalid, Transfer.Check(new("o1", "player:1", "ground", 5, "drop", "ore")));
+        Assert.Equal(BookOutcome.Invalid, Transfer.Check(new("o2", "ground", "player:1", 5, "take", "ore")));
+    }
+
+    [Fact]
+    public void MoreThanOneOreMoves()
+    {
+        Assert.Equal(BookOutcome.Booked, Transfer.Check(new("o1", "source:world-ore", "player:1", 100, "fill", "ore")));
+        Assert.Equal(BookOutcome.Invalid, Transfer.Check(new("c1", "player:1", "player:2", 2, "crate", "crate-1")));
+        Assert.Equal(BookOutcome.Booked, Transfer.Check(new("c2", "player:1", "player:2", 1, "crate", "crate-1")));
+    }
 }

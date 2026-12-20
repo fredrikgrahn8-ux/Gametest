@@ -89,6 +89,15 @@ public class LedgerAccountTests
     }
 
     [Fact]
+    public void TheWorldsOreAndTheLostSinkAreNamed()
+    {
+        Assert.True(LedgerNames.IsNamed(new LedgerAccount(AccountKind.Source, "world-ore")));
+        Assert.True(LedgerNames.IsNamed(new LedgerAccount(AccountKind.Sink, "lost")));
+        Assert.False(LedgerNames.IsNamed(new LedgerAccount(AccountKind.Sink, "world-ore")));
+        Assert.False(LedgerNames.IsNamed(new LedgerAccount(AccountKind.Source, "lost")));
+    }
+
+    [Fact]
     public void AThingAccountIsThingColonItsId() => Assert.Equal("thing:7", LedgerAccount.Thing(7));
 
     [Theory]
