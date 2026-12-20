@@ -3,7 +3,9 @@
 #   full form        three cell servers meeting at a corner and every module as a program of its own, with 30 bots
 #                    walking round the corner while cellserver-1 is frozen and replaced (FORM=full tools/bot-check.sh)
 #   standing faults  every planted fault in tools/standing-faults.txt laid on today's code and put to its own judge
-#                    (tools/standing-fault.sh); prints "caught N of M" and is red unless every fault was caught
+#                    (tools/standing-fault.sh); prints "caught N of M" and is red unless every fault was caught.
+#                    Godot 4.7.1 .NET, a virtual screen and Node are set up as in ci.yml's sheets and sheets-compare
+#                    jobs, for the faults judged by the carbine's sheets (drawn five times each)
 #   mutation         Stryker.NET over the logic project, src/Gametest.Logic (tools/mutation.sh), one line per file
 #                    from tools/mutation-summary.sh; red when any file is under 60 %; the report is kept as an artifact
 # This file is a locked path: a change to it turns "locked paths" red (hand-over, section 5). It may read and nothing
@@ -54,7 +56,8 @@ jobs:
   standing-faults:
     name: standing faults
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # 90, not 60: the four sheets faults draw the carbine five times each (about a minute a fault on a workstation).
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -63,9 +66,35 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
+      # Godot, a virtual screen and Node for the sheets judge, copied from ci.yml's sheets and sheets-compare jobs.
+      - name: Keep Godot between runs
+        id: godot-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates/4.7.1.stable.mono
+          key: godot-4.7.1-stable-mono
+      - name: Install Godot 4.7.1 .NET and its export templates
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          base=https://github.com/godotengine/godot-builds/releases/download/4.7.1-stable
+          curl --proto '=https' --tlsv1.2 -fsSL -o "$RUNNER_TEMP/godot.zip" "$base/Godot_v4.7.1-stable_mono_linux_x86_64.zip"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d ~/godot
+          curl --proto '=https' --tlsv1.2 -fsSL -o "$RUNNER_TEMP/templates.tpz" "$base/Godot_v4.7.1-stable_mono_export_templates.tpz"
+          unzip -q "$RUNNER_TEMP/templates.tpz" -d "$RUNNER_TEMP/templates"
+          mkdir -p ~/.local/share/godot/export_templates
+          mv "$RUNNER_TEMP/templates/templates" ~/.local/share/godot/export_templates/4.7.1.stable.mono
+      - name: A virtual screen for the drawer
+        run: command -v xvfb-run || { sudo apt-get update -q && sudo apt-get install -y -q xvfb; }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 20
       - name: Every planted fault to its judge
         run: |
           set -uo pipefail
+          export GODOT=~/godot/Godot_v4.7.1-stable_mono_linux_x86_64/Godot_v4.7.1-stable_mono_linux.x86_64
           git fetch --no-tags origin '+refs/heads/drill/*:refs/remotes/origin/drill/*'
           caught=0
           total=0
