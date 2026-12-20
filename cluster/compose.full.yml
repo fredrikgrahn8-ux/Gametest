@@ -62,9 +62,13 @@ services:
     network_mode: host
     restart: "no"
     depends_on:
-      - nats
+      nats:
+        condition: service_started
+      postgres:
+        condition: service_healthy
     environment:
       MODULES: economy
+      REGISTRY: Host=127.0.0.1;Port=55432;Username=gametest;Database=gametest;GSS Encryption Mode=Disable
     volumes:
       - ./servicehost:/app:ro
     command: ["dotnet", "/app/Gametest.ServiceHost.dll"]
@@ -176,6 +180,7 @@ services:
       CELL_SERVER_ID: "1"
       # nats, or direct over UDP on 127.0.0.1:(7800 + the server) for measurement 7.
       SHADOWS: ${SHADOWS:-nats}
+      LEDGER_TRIAL: ${LEDGER_TRIAL:-}
     volumes:
       - ./cellserver:/app:ro
     command: ["dotnet", "/app/Gametest.CellServer.dll"]
@@ -192,6 +197,7 @@ services:
       CELL_SERVER_ID: "2"
       # nats, or direct over UDP on 127.0.0.1:(7800 + the server) for measurement 7.
       SHADOWS: ${SHADOWS:-nats}
+      LEDGER_TRIAL: ${LEDGER_TRIAL:-}
     volumes:
       - ./cellserver:/app:ro
     command: ["dotnet", "/app/Gametest.CellServer.dll"]
@@ -208,6 +214,7 @@ services:
       CELL_SERVER_ID: "3"
       # nats, or direct over UDP on 127.0.0.1:(7800 + the server) for measurement 7.
       SHADOWS: ${SHADOWS:-nats}
+      LEDGER_TRIAL: ${LEDGER_TRIAL:-}
     volumes:
       - ./cellserver:/app:ro
     command: ["dotnet", "/app/Gametest.CellServer.dll"]

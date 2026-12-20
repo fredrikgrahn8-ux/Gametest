@@ -24,6 +24,9 @@ if (!ShadowRoutes.TryParse(shadowsSetting, out var shadowRoute))
     return 1;
 }
 
+// Only the bot check turns the trial on; the owner's play cluster books nothing.
+var ledgerTrial = Environment.GetEnvironmentVariable("LEDGER_TRIAL") == "1";
+
 using var stop = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) =>
 {
@@ -153,6 +156,6 @@ Console.WriteLine(direct is null
 
 // The ground bakes in a few seconds the first time: do it now, not inside a turn.
 var ground = Ground.SmallWorld;
-var host = new CellHost(new Cell(ground) { WorkSites = preset.WorkSites }, preset, server, assignment.Fence, assignment.Map, stamp.Commit, nats, inbox, Console.Out) { Direct = direct, Clock = assignment.Clock };
+var host = new CellHost(new Cell(ground) { WorkSites = preset.WorkSites }, preset, server, assignment.Fence, assignment.Map, stamp.Commit, nats, inbox, Console.Out) { Direct = direct, Clock = assignment.Clock, LedgerTrial = ledgerTrial };
 var clean = await host.RunAsync(stop.Token);
 return clean ? 0 : 1;
