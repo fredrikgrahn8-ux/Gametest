@@ -43,6 +43,9 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
         return (new AssignmentReply(presetJson, fence, change.Map, Clock), change);
     }
 
+    /// <summary>The answer to a <c>world.map</c> request: the registry's map, with each server's fencing numbers.</summary>
+    public byte[] MapAnswer() => Codec.EncodeInternal(registry.Map);
+
     /// <summary>
     /// Empties the registry's store and writes the starting map, then runs until cancelled or until a part fails.
     /// Returns false on failure.
@@ -67,11 +70,13 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
                 Subjects.WorldAssignment => Kind.Assignment,
                 Subjects.WorldLeft => Kind.Left,
                 Subjects.WorldOwned => Kind.Owned,
+                Subjects.WorldMap => Kind.Map,
                 _ => null,
             };
-            if (kind is { } known && message.Data is { } data)
+            // A map request carries nothing, and an empty payload may arrive as no data at all.
+            if (kind is { } known && (message.Data is not null || known == Kind.Map))
             {
-                queue.Writer.TryWrite(new Incoming(known, data, message.ReplyTo));
+                queue.Writer.TryWrite(new Incoming(known, message.Data ?? [], message.ReplyTo));
             }
         }
     }
@@ -100,6 +105,9 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
                     break;
                 case Kind.Owned:
                     await HandleOwnedAsync(item, cancellation).ConfigureAwait(false);
+                    break;
+                case Kind.Map:
+                    await ReplyAsync(item, MapAnswer(), cancellation).ConfigureAwait(false);
                     break;
                 case Kind.Check:
                     await CheckSilentAsync(cancellation).ConfigureAwait(false);
@@ -249,6 +257,7 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
         Assignment,
         Left,
         Owned,
+        Map,
         Check,
     }
 
