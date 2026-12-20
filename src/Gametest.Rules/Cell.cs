@@ -250,7 +250,7 @@ public sealed class Cell
         List<(int PlayerId, int Step, WorkWay Way, DisturbanceKind Kind, DisturbanceChange Change)> disturbed = [];
         List<HandChange> hands = [];
 
-        // Who wishes, holds and could work this turn, in id order.
+        // Who wishes, holds and could work this turn.
         Dictionary<int, (bool Wishes, bool InReach, bool Still, bool Swapping, bool Holds, bool Could)> looks = [];
         foreach (var (playerId, member) in members)
         {
@@ -265,10 +265,11 @@ public sealed class Cell
             looks[playerId] = (wishes, inReach, still, swapping, holds, could);
         }
 
-        // The hand keeps the silo while it holds it; otherwise the lowest id that could work takes it.
+        // The hand keeps the silo while it holds it; otherwise the lowest id that could work takes it, whatever the order of
+        // the looks.
         int? worker = looks.TryGetValue(silo.Hand, out var hand) && hand.Holds
             ? hand.Could ? silo.Hand : null
-            : looks.Where(l => l.Value.Could).Select(l => (int?)l.Key).FirstOrDefault();
+            : looks.Where(l => l.Value.Could).Min(l => (int?)l.Key);
         foreach (var member in members.Values)
         {
             member.WorkingStep = null;

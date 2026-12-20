@@ -171,6 +171,90 @@ public class CellSiloHandTests
     }
 
     [Fact]
+    public void TheHandOutOfReachLosesTheSiloWhileHoldingF()
+    {
+        var cell = Pair();
+        Steps(cell, 1, 50, One(), Two(false));
+
+        // Member 1 still holds F and is heard, but stands 10 m from the silo: the silo passes to member 2 at once.
+        var log = Step(cell, 51, One(x: AtX + 1000), Two());
+
+        Assert.Equal([(51u, new HandChange(1, 2, 1, 50))], log.Hands);
+        Assert.Equal(2, cell.SiloHand);
+        Assert.True(cell.JobOf(2)!.Working);
+    }
+
+    [Fact]
+    public void ADownedHandLosesTheSiloWhileItsHeldFIsStillHeard()
+    {
+        var cell = Pair();
+        cell.Join(3, new State(AtX, 2000, 0), "abc");
+        Assert.Equal(1, cell.Mark(3));
+        var log = Steps(cell, 1, 200, One(), Two(false));
+        Assert.Equal(1, cell.SiloHand);
+
+        // Member 3 fires until member 1 is downed; the hit lands at the shot. Member 1's F is still heard for ten turns.
+        var turn = 201u;
+        for (var shot = 0; ; shot++)
+        {
+            Assert.True(shot < 5);
+            var fired = cell.Fire(3);
+            Assert.NotNull(fired);
+            if (fired.Condition!.Value.Body == BodyState.Downed)
+            {
+                break;
+            }
+
+            for (var end = turn + 30; turn < end; turn++)
+            {
+                Step(cell, turn, One(), Two(false), log);
+            }
+        }
+
+        Assert.Empty(log.Hands);
+        var done = cell.JobOf(1)!.TurnsIntoStep;
+        Step(cell, turn, One(), Two(), log);
+
+        Assert.Equal([(turn, new HandChange(1, 2, 1, done))], log.Hands);
+        Assert.Equal(2, cell.SiloHand);
+    }
+
+    [Fact]
+    public void AnUnheardHandLosesTheSiloAfterTheHeardTurns()
+    {
+        var cell = Pair();
+        Steps(cell, 1, 50, One(), Two(false));
+
+        // Member 1 sends nothing more though its F stays held: it is heard for ten turns, member 2 holds meanwhile.
+        for (var turn = 51u; turn <= 50 + Cell.WorkHeardTurns; turn++)
+        {
+            var kept = Step(cell, turn, null, Two());
+            Assert.Empty(kept.Hands);
+            Assert.Equal(1, cell.SiloHand);
+        }
+
+        var log = Step(cell, 51 + Cell.WorkHeardTurns, null, Two());
+
+        Assert.Equal([(51u + Cell.WorkHeardTurns, new HandChange(1, 2, 1, 60))], log.Hands);
+        Assert.Equal(2, cell.SiloHand);
+    }
+
+    [Fact]
+    public void TheLowestIdTakesTheHandWhenSeveralCould()
+    {
+        var cell = Pair();
+        cell.Join(3, new State(AtX, 500, 0), "abc");
+        Steps(cell, 1, 50, One(), Two(false));
+
+        // Members 2 and 3 both hold F when member 1 lets go: the lowest id, 2, takes the hand.
+        cell.Update(3, PlayerState.Of(51, new State(AtX, 500, 0), false, true, (byte)WorkWay.Fast));
+        var log = Step(cell, 51, One(false), Two());
+
+        Assert.Equal([(51u, new HandChange(1, 2, 1, 50))], log.Hands);
+        Assert.Equal(2, cell.SiloHand);
+    }
+
+    [Fact]
     public void ASwapDoesNotGiveTheSiloAway()
     {
         var cell = new Cell
