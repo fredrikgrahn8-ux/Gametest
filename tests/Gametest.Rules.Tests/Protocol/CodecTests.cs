@@ -58,6 +58,18 @@ public class CodecTests
     }
 
     [Fact]
+    public void AYouWithASignatureRoundTripsAndOneWithoutStaysNull()
+    {
+        var signature = new OwnSignature(2, 1, 25, 30, 12, 0);
+        var with = new WorldState(9, [], new You(60, 1, 40, null, signature));
+        var back = MessagePackSerializer.Deserialize<WorldState>(MessagePackSerializer.Serialize(with));
+        Assert.Equal(signature, back.You!.Signature);
+
+        var without = MessagePackSerializer.Deserialize<WorldState>(MessagePackSerializer.Serialize(new WorldState(9, [], new You(60, 1, 40))));
+        Assert.Null(without.You!.Signature);
+    }
+
+    [Fact]
     public void ASensorNoticeKeepsItsIdAndItsChannelBits()
     {
         var back = MessagePackSerializer.Deserialize<SensorNotice>(MessagePackSerializer.Serialize(new SensorNotice(1, 15)));

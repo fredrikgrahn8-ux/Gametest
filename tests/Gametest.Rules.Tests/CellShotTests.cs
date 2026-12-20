@@ -11,7 +11,7 @@ public class CellShotTests
         tick.Single(t => t.PlayerId == receiver).Message.Others.Single(o => o.PlayerId == other);
 
     private static You YouOf(IReadOnlyList<(int PlayerId, WorldState Message)> tick, int receiver) =>
-        tick.Single(t => t.PlayerId == receiver).Message.You! with { Sensors = null };
+        tick.Single(t => t.PlayerId == receiver).Message.You! with { Sensors = null, Signature = null };
 
     // Ticks turns from..to and returns the last tick.
     private static IReadOnlyList<(int PlayerId, WorldState Message)> TickThrough(Cell cell, uint from, uint to)

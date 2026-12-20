@@ -88,6 +88,9 @@ public partial class Match : Node3D
     private readonly MarkHeld markHeld = new();
     private bool markWasDown;
     private bool fireWasDown;
+    private bool channelsWasDown;
+    private You? lastYou;
+    private Label channelsPanel = null!;
     private Label suitLine = null!;
     private Label hitLine = null!;
     private ulong hitLineAtMs;
@@ -302,6 +305,19 @@ public partial class Match : Node3D
         };
         suitLine.AddThemeFontSizeOverride("font_size", 24);
         hud.AddChild(suitLine);
+        channelsPanel = new Label
+        {
+            Visible = false,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            AnchorTop = 0.5f,
+            AnchorBottom = 0.5f,
+            OffsetLeft = 16,
+            OffsetRight = 516,
+            OffsetTop = -100,
+            OffsetBottom = 100,
+        };
+        channelsPanel.AddThemeFontSizeOverride("font_size", 20);
+        hud.AddChild(channelsPanel);
         hitLine = new Label
         {
             Visible = false,
@@ -475,6 +491,18 @@ public partial class Match : Node3D
             }
 
             fireWasDown = fireDown;
+            var channelsDown = Input.IsActionPressed("channels");
+            if (channelsDown && !channelsWasDown)
+            {
+                channelsPanel.Visible = !channelsPanel.Visible;
+                GD.Print(channelsPanel.Visible ? "match: channels open" : "match: channels closed");
+                if (channelsPanel.Visible)
+                {
+                    ShowChannels();
+                }
+            }
+
+            channelsWasDown = channelsDown;
         }
 
         ShowLock((long)now);
@@ -1337,6 +1365,12 @@ public partial class Match : Node3D
     private void ShowYou(You you)
     {
         downed = you.Body == (byte)Gametest.Logic.BodyState.Downed;
+        lastYou = you;
+        if (channelsPanel.Visible)
+        {
+            ShowChannels();
+        }
+
         buoys.Show(you);
         ShowSensorLine(you);
         var text = PerceptionText.SuitLine(you.Suit, you.Body);
@@ -1353,6 +1387,21 @@ public partial class Match : Node3D
             hitLine.Visible = true;
             hitLineAtMs = Time.GetTicksMsec();
             GD.Print($"match: {hit}");
+        }
+    }
+
+    private void ShowChannels()
+    {
+        var lines = ChannelPanel.Lines(lastYou ?? new You(0, 0, 0));
+        var text = string.Join("\n", lines);
+        if (text != channelsPanel.Text)
+        {
+            var firstLine = channelsPanel.Text.Split('\n')[0];
+            channelsPanel.Text = text;
+            if (lines[0] != firstLine)
+            {
+                GD.Print($"match: {lines[0]}");
+            }
         }
     }
 

@@ -318,4 +318,26 @@ public class CellBuoyTests
         Assert.Equal(0, NoticedOf(tick, 1));
         Assert.Equal(HeatBit, RidgeOf(tick));
     }
+
+    [Fact]
+    public void AWalkerOnFirmGroundIsToldItsOwnSignatureAfterADecision()
+    {
+        var cell = new Cell();
+        cell.Join(1, new State(0, 0, 0), "abc");
+
+        var tick = WalkToFirstVerdict(cell, 0, 33);
+
+        Assert.Equal(new OwnSignature((byte)Pace.Walk, (byte)GroundKind.Firm, 25, 30, 12, 0), tick.Single(t => t.PlayerId == 1).Message.You!.Signature);
+    }
+
+    [Fact]
+    public void AMemberJustAddedIsToldItIsStillWithOnlyHeat()
+    {
+        var cell = new Cell();
+        cell.Join(1, new State(0, 0, 0), "abc");
+
+        var signature = cell.Tick(1).Single(t => t.PlayerId == 1).Message.You!.Signature;
+
+        Assert.Equal(new OwnSignature((byte)Pace.Still, (byte)GroundKind.Firm, 20, 0, 0, 0), signature);
+    }
 }

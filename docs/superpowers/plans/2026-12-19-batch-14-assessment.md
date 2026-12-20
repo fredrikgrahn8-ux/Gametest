@@ -49,9 +49,9 @@ to see what each channel gives and which one gave them away.
   - First line: the pace and the ground: "Standing still", "Creeping", "Walking", "Running", followed by " on firm
     ground", " on soft ground", " on rock", " in water". An unknown pace byte gives "Moving"; an unknown ground byte
     adds nothing.
-  - Then one line per channel in the order Heat, Sound, Vibration, Light: "{Channel} {strength} · carries {m} m",
-    where m = `Sensing.ReachCm(strength, 100) / 100` (whole metres, rounded down); a strength of 0 gives
-    "{Channel} 0 · gives nothing".
+  - Then one line per channel in the order Heat, Sound, Vibration, Light: "{Channel} {strength}"; a strength of 0
+    gives "{Channel} 0 · gives nothing". (Changed after the final review, 19 December 2026: a reach in metres at
+    100 % acuity contradicted what the buoys, at other acuities, notice.)
   - A channel that is in any notice's set gets " · gave you away to {names}", the names in sensor-id order joined
     with " and ", e.g. " · gave you away to the valley buoy and the ridge buoy". This holds even when the strength is
     now 0: a sensor remembers for two seconds (batch 13).
@@ -147,9 +147,8 @@ to see what each channel gives and which one gave them away.
 - Produces: `ChannelPanel.Lines` (Task 5 uses it).
 
 - [ ] **Failing tests first:** null signature; a walker on firm ground noticed by the valley buoy on Sound and
-  Vibration gives exactly ["Walking on firm ground", "Heat 25 · carries 25 m", "Sound 30 · carries 30 m · gave you
-  away to the valley buoy", "Vibration 12 · carries 12 m · gave you away to the valley buoy", "Light 0 · gives
-  nothing"]; a standing player noticed by no one ends with "Nothing gave you away"; two buoys on Heat; each pace and
+  Vibration gives exactly ["Walking on firm ground", "Heat 25", "Sound 30 · gave you away to the valley buoy",
+  "Vibration 12 · gave you away to the valley buoy", "Light 0 · gives nothing"]; a standing player noticed by no one ends with "Nothing gave you away"; two buoys on Heat; each pace and
   ground word; unknown bytes; Review Focus 4–5.
 - [ ] **Implement, run, Stryker on `ChannelPanel.cs`.**
 - [ ] **Commit:** "The channels panel says what each channel gives and which gave you away".
