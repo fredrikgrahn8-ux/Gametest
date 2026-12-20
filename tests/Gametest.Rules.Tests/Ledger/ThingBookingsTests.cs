@@ -87,4 +87,87 @@ public class ThingBookingsTests
         Assert.Equal(15, book.BalanceOf("thing:18"));
         Assert.Equal(BookOutcome.Lacking, book.Book(ToTransfer(ThingBookings.Burn(18, 16, 1, 1, 11))));
     }
+
+    [Fact]
+    public void FillSiloPutsTheThousandOreInTheSilo()
+    {
+        var book = new LedgerBook();
+        var request = ThingBookings.FillSilo();
+
+        Assert.Equal(new BookRequest("fill-silo-ore", "source:world-ore", "thing:1000000", 1000, "world filled", "ore", 0, 0), request);
+        Assert.Equal(BookOutcome.Booked, book.Book(ToTransfer(request)));
+        Assert.Equal(1000, book.BalanceOf("thing:1000000", LedgerAssets.Ore));
+    }
+
+    [Fact]
+    public void FillSiloSentByEveryServerIsBookedOnce()
+    {
+        var book = new LedgerBook();
+        var fill = ToTransfer(ThingBookings.FillSilo());
+
+        Assert.Equal(BookOutcome.Booked, book.Book(fill));
+        Assert.Equal(BookOutcome.Duplicate, book.Book(fill));
+        Assert.Equal(BookOutcome.Duplicate, book.Book(fill));
+        Assert.Equal(1000, book.BalanceOf("thing:1000000", LedgerAssets.Ore));
+    }
+
+    [Fact]
+    public void LoseOreMovesOreFromTheSiloToTheLostSink()
+    {
+        var book = new LedgerBook();
+        book.Book(ToTransfer(ThingBookings.FillSilo()));
+        var request = ThingBookings.LoseOre(1, 3, 100, 0, 7, 1200);
+
+        Assert.Equal(BookOutcome.Booked, book.Book(ToTransfer(request)));
+        Assert.Equal(ThingBookings.Lost, request.To);
+        Assert.Equal(900, book.BalanceOf("thing:1000000", LedgerAssets.Ore));
+        Assert.Equal(100, book.BalanceOf("sink:lost", LedgerAssets.Ore));
+    }
+
+    [Fact]
+    public void LoseOreBookedTwiceIsBookedThenDuplicate()
+    {
+        var book = new LedgerBook();
+        book.Book(ToTransfer(ThingBookings.FillSilo()));
+        var loss = ToTransfer(ThingBookings.LoseOre(1, 3, 100, 0, 7, 1200));
+
+        Assert.Equal(BookOutcome.Booked, book.Book(loss));
+        Assert.Equal(BookOutcome.Duplicate, book.Book(loss));
+        Assert.Equal(900, book.BalanceOf("thing:1000000", LedgerAssets.Ore));
+    }
+
+    [Fact]
+    public void LoseOreOfAnotherTurnIsANewLoss()
+    {
+        var book = new LedgerBook();
+        book.Book(ToTransfer(ThingBookings.FillSilo()));
+
+        Assert.Equal(BookOutcome.Booked, book.Book(ToTransfer(ThingBookings.LoseOre(1, 3, 100, 0, 7, 10))));
+        Assert.Equal(BookOutcome.Booked, book.Book(ToTransfer(ThingBookings.LoseOre(1, 3, 100, 0, 7, 11))));
+        Assert.Equal(800, book.BalanceOf("thing:1000000", LedgerAssets.Ore));
+    }
+
+    [Fact]
+    public void LoseOreKeyNamesEverything()
+    {
+        Assert.Equal("lose-ore-1-3-0-7-1200", ThingBookings.LoseOre(1, 3, 100, 0, 7, 1200).Key);
+    }
+
+    [Fact]
+    public void LoseOreOutsideItsRangesThrows()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => ThingBookings.LoseOre(-1, 1, 1, 0, 1, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ThingBookings.LoseOre(1, 0, 1, 0, 1, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ThingBookings.LoseOre(1, 5, 1, 0, 1, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ThingBookings.LoseOre(1, 1, 0, 0, 1, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ThingBookings.LoseOre(1, 1, 1, -1, 1, 1));
+    }
+
+    [Fact]
+    public void LoseOreBeforeTheFillIsLacking()
+    {
+        var book = new LedgerBook();
+
+        Assert.Equal(BookOutcome.Lacking, book.Book(ToTransfer(ThingBookings.LoseOre(1, 1, 100, 0, 1, 1))));
+    }
 }

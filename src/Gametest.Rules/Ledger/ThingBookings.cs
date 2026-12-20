@@ -1,5 +1,6 @@
 using System.Globalization;
 using Gametest.Logic.Ledger;
+using Gametest.Logic.Work;
 using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules.Ledger;
@@ -18,6 +19,12 @@ public static class ThingBookings
 
     /// <summary>The sink the lamp's burned charge goes to.</summary>
     public const string Burned = "sink:burned";
+
+    /// <summary>The source the silo's ore comes from when the world fills it.</summary>
+    public const string WorldOre = "source:world-ore";
+
+    /// <summary>The sink the ore lost working fast goes to.</summary>
+    public const string Lost = "sink:lost";
 
     /// <summary>Charges a cell thing once at the start: every cell server sends it, the first is booked, the rest are Duplicate.</summary>
     /// <param name="thing">The thing's id, 1 or more.</param>
@@ -43,6 +50,29 @@ public static class ThingBookings
         ArgumentOutOfRangeException.ThrowIfLessThan(wh, 1);
         ArgumentOutOfRangeException.ThrowIfNegative(server);
         return new(Key($"burn-{thing}-{server}-{fence}-{turn}"), LedgerAccount.Thing(thing), Burned, wh, "burned", LedgerAssets.Cells);
+    }
+
+    /// <summary>Fills the silo once: every cell server sends it, the first is booked, the rest are Duplicate.</summary>
+    /// <returns>The booking <c>fill-silo-ore</c>, of <see cref="Silo.Ore"/> ore from the world to the silo.</returns>
+    public static BookRequest FillSilo() =>
+        new("fill-silo-ore", WorldOre, LedgerAccount.Thing(Silo.ThingId), Silo.Ore, "world filled", LedgerAssets.Ore);
+
+    /// <summary>Loses ore working fast: ore from the silo to the lost sink. Keyed by the server, its fence and the turn, so a resend is Duplicate.</summary>
+    /// <param name="player">The player who worked, 0 or more.</param>
+    /// <param name="step">The step of the job, 1 to 4.</param>
+    /// <param name="ore">The ore lost, 1 or more.</param>
+    /// <param name="server">The cell server's number, 0 or more.</param>
+    /// <param name="fence">The server's fence.</param>
+    /// <param name="turn">The turn of the loss.</param>
+    /// <returns>The booking <c>lose-ore-&lt;player&gt;-&lt;step&gt;-&lt;server&gt;-&lt;fence&gt;-&lt;turn&gt;</c>.</returns>
+    public static BookRequest LoseOre(int player, int step, int ore, int server, long fence, uint turn)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(player);
+        ArgumentOutOfRangeException.ThrowIfLessThan(step, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(step, 4);
+        ArgumentOutOfRangeException.ThrowIfLessThan(ore, 1);
+        ArgumentOutOfRangeException.ThrowIfNegative(server);
+        return new(Key($"lose-ore-{player}-{step}-{server}-{fence}-{turn}"), LedgerAccount.Thing(Silo.ThingId), Lost, ore, "lost working fast", LedgerAssets.Ore);
     }
 
     /// <summary>Places a crate on the ground, once: every cell server sends it, the first is booked, the rest are Duplicate.</summary>
