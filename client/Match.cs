@@ -2049,7 +2049,8 @@ public partial class Match : Node3D
         var phase = (DisturbancePhase)(job?.DisturbancePhase ?? 0);
         var alarm = job?.Alarm ?? false;
         // A kind this client has no words for counts as none: only the alarm can then be shown.
-        if (kind != DisturbanceKind.LockCountdown && phase is DisturbancePhase.Counting or DisturbancePhase.Answered)
+        if (kind is not (DisturbanceKind.LockCountdown or DisturbanceKind.CasingBinds)
+            && phase is DisturbancePhase.Counting or DisturbancePhase.Answered or DisturbancePhase.WentOff)
         {
             kind = DisturbanceKind.None;
             phase = DisturbancePhase.Ahead;

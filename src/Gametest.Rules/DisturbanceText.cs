@@ -15,21 +15,23 @@ public static class DisturbanceText
 
     /// <summary>The name of a disturbance.</summary>
     /// <param name="kind">The kind.</param>
-    /// <returns>"the lock's countdown".</returns>
+    /// <returns>"the lock's countdown"; "the binding casing".</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="kind"/> is none or not a kind.</exception>
     public static string Name(DisturbanceKind kind) => kind switch
     {
         DisturbanceKind.LockCountdown => "the lock's countdown",
+        DisturbanceKind.CasingBinds => "the binding casing",
         _ => throw NoWords(kind),
     };
 
     /// <summary>What comes, in words.</summary>
     /// <param name="kind">The kind.</param>
-    /// <returns>"the lock counts toward an alarm".</returns>
+    /// <returns>"the lock counts toward an alarm"; "the casing binds on the cut".</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="kind"/> is none or not a kind.</exception>
     public static string Comes(DisturbanceKind kind) => kind switch
     {
         DisturbanceKind.LockCountdown => "the lock counts toward an alarm",
+        DisturbanceKind.CasingBinds => "the casing binds on the cut",
         _ => throw NoWords(kind),
     };
 
@@ -46,36 +48,40 @@ public static class DisturbanceText
 
     /// <summary>Why it comes, from the silo's number.</summary>
     /// <param name="kind">The kind.</param>
-    /// <returns>"the lock is worn 30 %".</returns>
+    /// <returns>"the lock is worn 30 %"; "the casing's wall is 12 mm".</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="kind"/> is none or not a kind.</exception>
     public static string Cause(DisturbanceKind kind) => kind switch
     {
         DisturbanceKind.LockCountdown => string.Create(
             CultureInfo.InvariantCulture, $"the lock is worn {Silo.Numbers.LockWearPercent} %"),
+        DisturbanceKind.CasingBinds => string.Create(
+            CultureInfo.InvariantCulture, $"the casing's wall is {Silo.Numbers.CasingWallMm} mm"),
         _ => throw NoWords(kind),
     };
 
     /// <summary>What it costs unanswered, in the panel's short form.</summary>
     /// <param name="kind">The kind.</param>
     /// <param name="step">The step counted from 1.</param>
-    /// <returns>"the alarm goes off".</returns>
+    /// <returns>"the alarm goes off"; "step 1 is done over".</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="kind"/> is none or not a kind.</exception>
     public static string Price(DisturbanceKind kind, int step) => kind switch
     {
         DisturbanceKind.LockCountdown => "the alarm goes off",
+        DisturbanceKind.CasingBinds => string.Create(CultureInfo.InvariantCulture, $"step {step} is done over"),
         _ => throw NoWords(kind),
     };
 
     /// <summary>What it costs unanswered, in the log's form.</summary>
     /// <param name="kind">The kind.</param>
     /// <param name="step">The step counted from 1.</param>
-    /// <returns>The price and, for the lock, how far and how long the alarm is heard.</returns>
+    /// <returns>The price and, for the lock, how far and how long the alarm is heard; the casing's price alone.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="kind"/> is none or not a kind.</exception>
     public static string Consequence(DisturbanceKind kind, int step) => kind switch
     {
         DisturbanceKind.LockCountdown => string.Create(
             CultureInfo.InvariantCulture,
             $"{Price(kind, step)}, heard to {AlarmMetres()} m for {Disturbances.AlarmSeconds} s"),
+        DisturbanceKind.CasingBinds => Price(kind, step),
         _ => throw NoWords(kind),
     };
 
@@ -136,6 +142,8 @@ public static class DisturbanceText
                 return $"{Comes(kind)}{left} · answer: {AbilityText.Name(Answer(kind))}";
             case DisturbancePhase.Answered:
                 return $"{Name(kind)} answered with {AbilityText.Name(Answer(kind))}";
+            case DisturbancePhase.WentOff when kind == DisturbanceKind.CasingBinds:
+                return "the casing bound: the step is done over";
             case DisturbancePhase.WentOff:
                 return alarm ? sounds : "the alarm went off";
             default:
@@ -145,11 +153,9 @@ public static class DisturbanceText
 
     private static long AlarmMetres() => Sensing.ReachCm(Disturbances.AlarmSound, 100) / CentimetresPerMetre;
 
-    private static ToolAbility Answer(DisturbanceKind kind) => kind switch
-    {
-        DisturbanceKind.LockCountdown => ToolAbility.FreezeTheCounter,
-        _ => throw NoWords(kind),
-    };
+    // The answer is the silo's own row of the kind, so the words follow the table.
+    private static ToolAbility Answer(DisturbanceKind kind) =>
+        Disturbances.Of(Silo.Numbers).FirstOrDefault(d => d.Kind == kind)?.Answer ?? throw NoWords(kind);
 
     private static ArgumentOutOfRangeException NoWords(DisturbanceKind kind) =>
         new(nameof(kind), kind, "disturbance has no words.");

@@ -66,8 +66,39 @@ public class DisturbanceTextTests
         Assert.Equal(["step 2, quiet: nothing disturbs it"], DisturbanceText.Ahead(1, WorkWay.Quiet));
 
     [Fact]
-    public void TheCasingIsNotDisturbedYet() =>
-        Assert.Equal(["step 1, fast: nothing disturbs it"], DisturbanceText.Ahead(0, WorkWay.Fast));
+    public void TheCasingsWords()
+    {
+        Assert.Equal("the binding casing", DisturbanceText.Name(DisturbanceKind.CasingBinds));
+        Assert.Equal("the casing binds on the cut", DisturbanceText.Comes(DisturbanceKind.CasingBinds));
+        Assert.Equal("the casing's wall is 12 mm", DisturbanceText.Cause(DisturbanceKind.CasingBinds));
+        Assert.Equal("step 1 is done over", DisturbanceText.Price(DisturbanceKind.CasingBinds, 1));
+        Assert.Equal("step 3 is done over", DisturbanceText.Price(DisturbanceKind.CasingBinds, 3));
+        Assert.Equal("step 1 is done over", DisturbanceText.Consequence(DisturbanceKind.CasingBinds, 1));
+        Assert.Equal(
+            "the casing binds on the cut, 10 s to answer",
+            DisturbanceText.Came(Disturbances.ForSilo(0, WorkWay.Fast)!));
+    }
+
+    [Fact]
+    public void TheCasingIsShownAheadInFastAndSafe()
+    {
+        Assert.Equal(
+            [
+                "step 1, fast: the casing binds on the cut at 10 s (the casing's wall is 12 mm)",
+                "10 s to answer: Cool the Cut (cutting torch), or step 1 is done over",
+            ],
+            DisturbanceText.Ahead(0, WorkWay.Fast));
+        Assert.Equal(
+            [
+                "step 1, safe: the casing binds on the cut at 30 s (the casing's wall is 12 mm)",
+                "10 s to answer: Cool the Cut (cutting torch), or step 1 is done over",
+            ],
+            DisturbanceText.Ahead(0, WorkWay.Safe));
+    }
+
+    [Fact]
+    public void QuietCasingIsQuiet() =>
+        Assert.Equal(["step 1, quiet: nothing disturbs it"], DisturbanceText.Ahead(0, WorkWay.Quiet));
 
     [Fact]
     public void AnOpenSiloHasNothingAhead()
@@ -117,6 +148,21 @@ public class DisturbanceTextTests
             DisturbanceText.Line(kind, DisturbancePhase.Ahead, null, true));
         Assert.Equal(string.Empty, DisturbanceText.Line(kind, DisturbancePhase.Ahead, null, false));
         Assert.Equal(string.Empty, DisturbanceText.Line(DisturbanceKind.None, DisturbancePhase.Ahead, null, false));
+
+        const DisturbanceKind casing = DisturbanceKind.CasingBinds;
+        Assert.Equal(
+            "the casing binds on the cut: 5 s · answer: Cool the Cut",
+            DisturbanceText.Line(casing, DisturbancePhase.Counting, 5, false));
+        Assert.Equal(
+            "the casing binds on the cut · answer: Cool the Cut",
+            DisturbanceText.Line(casing, DisturbancePhase.Counting, null, false));
+        Assert.Equal(
+            "the binding casing answered with Cool the Cut",
+            DisturbanceText.Line(casing, DisturbancePhase.Answered, null, false));
+        Assert.Equal(
+            "the casing bound: the step is done over",
+            DisturbanceText.Line(casing, DisturbancePhase.WentOff, null, false));
+        Assert.Equal(string.Empty, DisturbanceText.Line(casing, DisturbancePhase.Ahead, null, false));
     }
 
     [Fact]
@@ -135,6 +181,6 @@ public class DisturbanceTextTests
             }
         }
 
-        Assert.Equal(77, longest);
+        Assert.Equal(78, longest);
     }
 }
