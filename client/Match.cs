@@ -109,6 +109,7 @@ public partial class Match : Node3D
     private Label wornLine = null!;
     private Label movingLine = null!;
     private Label stepsPanel = null!;
+    private int oreTold = Silo.Ore;
     private Label workLine = null!;
     private ulong refusalAtMs;
     private bool pickUpWasDown;
@@ -448,8 +449,8 @@ public partial class Match : Node3D
             // the left; a line wider than the box grows it leftwards, never past the right edge.
             OffsetLeft = -820,
             OffsetRight = -16,
-            OffsetTop = -150,
-            OffsetBottom = 150,
+            OffsetTop = -130,
+            OffsetBottom = 200,
             GrowHorizontal = Control.GrowDirection.Begin,
         };
         stepsPanel.AddThemeFontSizeOverride("font_size", 20);
@@ -1862,9 +1863,17 @@ public partial class Match : Node3D
         var serverWay = job is not null && WorkWays.IsWay(job.Way) ? (WorkWay)job.Way : wayWanted;
         var stepSeconds = stepsDone < Silo.Steps.Count ? Silo.Steps[stepsDone].In(serverWay).Seconds : 0;
         var seconds = JobText.SecondsDone(turns, working, (long)(now - Math.Min(now, jobAtMs)), stepSeconds);
-        stepsPanel.Text = string.Join('\n', JobText.Steps(stepsDone, wayWanted, Silo.Ore));
+        // The ore the server told (none from an older sender counts as the silo's full ore).
+        var ore = job is { Ore: >= 0 } ? job.Ore : Silo.Ore;
+        if (ore != oreTold)
+        {
+            oreTold = ore;
+            GD.Print($"match: ore {ore}");
+        }
+
+        stepsPanel.Text = string.Join('\n', JobText.Steps(stepsDone, wayWanted, ore));
         stepsPanel.Visible = true;
-        var text = JobText.Work(stepsDone, seconds, working, pause, workHeld, serverWay, Silo.Ore);
+        var text = JobText.Work(stepsDone, seconds, working, pause, workHeld, serverWay, ore);
         workLine.Text = text;
         workLine.Visible = true;
         var secondsPart = string.Create(CultureInfo.InvariantCulture, $" {seconds} of {stepSeconds} s");
