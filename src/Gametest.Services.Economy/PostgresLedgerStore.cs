@@ -6,7 +6,9 @@ using Npgsql;
 namespace Gametest.Services.Economy;
 
 /// <summary>
-/// The ledger in PostgreSQL: five tables dropped and made again at start, and one transaction per booking. The order is
+/// The ledger in PostgreSQL: five tables made at start when they are missing and kept across a restart of the economy,
+/// so a restarted economy finds every booking where it was (a new world is a new database), and one transaction per
+/// booking. The order is
 /// that of <see cref="LedgerBook.Book"/>: <see cref="Transfer.Check"/> first, then the key (and that a thing is made once), then the balance of
 /// the giving holder, then that the taking holder of a thing does not hold it already. Every row has an asset; a balance is kept per
 /// account and asset. A thing booked to the ground writes its place in <c>ledger_places</c> in the same transaction, and
@@ -18,13 +20,12 @@ public sealed class PostgresLedgerStore : ILedgerStore
     public static readonly TimeSpan WaitAtStart = TimeSpan.FromSeconds(30);
 
     private const string Schema = """
-        DROP TABLE IF EXISTS ledger_places, ledger_rejected, ledger_entries, ledger_balances, ledger_transfers;
-        CREATE TABLE ledger_transfers (key text PRIMARY KEY, from_account text, to_account text, amount bigint CHECK (amount > 0), reason text, booked_at timestamptz, asset text NOT NULL DEFAULT 'cells');
-        CREATE TABLE ledger_entries (id bigserial PRIMARY KEY, transfer_key text NOT NULL REFERENCES ledger_transfers (key), account text NOT NULL, amount bigint NOT NULL, asset text NOT NULL DEFAULT 'cells');
-        CREATE TABLE ledger_balances (account text NOT NULL, asset text NOT NULL DEFAULT 'cells', balance bigint NOT NULL, PRIMARY KEY (account, asset));
-        CREATE TABLE ledger_rejected (id bigserial PRIMARY KEY, key text NOT NULL, outcome smallint NOT NULL, at timestamptz NOT NULL, asset text NOT NULL DEFAULT 'cells');
-        CREATE TABLE ledger_places (asset text PRIMARY KEY, x_cm int NOT NULL, z_cm int NOT NULL);
-        CREATE UNIQUE INDEX ledger_things_minted_once ON ledger_transfers (asset) WHERE asset <> 'cells' AND from_account LIKE 'source:%';
+        CREATE TABLE IF NOT EXISTS ledger_transfers (key text PRIMARY KEY, from_account text, to_account text, amount bigint CHECK (amount > 0), reason text, booked_at timestamptz, asset text NOT NULL DEFAULT 'cells');
+        CREATE TABLE IF NOT EXISTS ledger_entries (id bigserial PRIMARY KEY, transfer_key text NOT NULL REFERENCES ledger_transfers (key), account text NOT NULL, amount bigint NOT NULL, asset text NOT NULL DEFAULT 'cells');
+        CREATE TABLE IF NOT EXISTS ledger_balances (account text NOT NULL, asset text NOT NULL DEFAULT 'cells', balance bigint NOT NULL, PRIMARY KEY (account, asset));
+        CREATE TABLE IF NOT EXISTS ledger_rejected (id bigserial PRIMARY KEY, key text NOT NULL, outcome smallint NOT NULL, at timestamptz NOT NULL, asset text NOT NULL DEFAULT 'cells');
+        CREATE TABLE IF NOT EXISTS ledger_places (asset text PRIMARY KEY, x_cm int NOT NULL, z_cm int NOT NULL);
+        CREATE UNIQUE INDEX IF NOT EXISTS ledger_things_minted_once ON ledger_transfers (asset) WHERE asset <> 'cells' AND from_account LIKE 'source:%';
         """;
 
     // Untargeted ON CONFLICT: a key booked before and a thing made before (ledger_things_minted_once) both insert 0 rows, a Duplicate.
@@ -68,12 +69,21 @@ public sealed class PostgresLedgerStore : ILedgerStore
         ORDER BY b.asset COLLATE "C"
         """;
 
+    private const string CountTransfers = "SELECT COUNT(*) FROM ledger_transfers";
+
     private readonly NpgsqlDataSource dataSource;
 
-    private PostgresLedgerStore(NpgsqlDataSource dataSource) => this.dataSource = dataSource;
+    private PostgresLedgerStore(NpgsqlDataSource dataSource, int keptAtStart)
+    {
+        this.dataSource = dataSource;
+        KeptAtStart = keptAtStart;
+    }
+
+    /// <summary>The number of transfers the ledger held when the store was connected.</summary>
+    public int KeptAtStart { get; }
 
     /// <summary>
-    /// Connects, and drops and makes the tables, trying once a second for <see cref="WaitAtStart"/> and saying
+    /// Connects, and makes the tables and the index when they are missing, trying once a second for <see cref="WaitAtStart"/> and saying
     /// <c>waiting for PostgreSQL</c> once. The last failure is thrown.
     /// </summary>
     public static async Task<PostgresLedgerStore> ConnectAsync(NpgsqlDataSource dataSource, TextWriter log, CancellationToken cancellationToken)
@@ -92,7 +102,12 @@ public sealed class PostgresLedgerStore : ILedgerStore
                     await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
                 }
 
-                return new PostgresLedgerStore(dataSource);
+                var count = dataSource.CreateCommand(CountTransfers);
+                await using (count.ConfigureAwait(false))
+                {
+                    var kept = Convert.ToInt32(await count.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false), System.Globalization.CultureInfo.InvariantCulture);
+                    return new PostgresLedgerStore(dataSource, kept);
+                }
             }
             catch (NpgsqlException) when (waited.Elapsed < WaitAtStart && !cancellationToken.IsCancellationRequested)
             {

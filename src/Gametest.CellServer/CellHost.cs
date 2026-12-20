@@ -127,6 +127,9 @@ public sealed class CellHost
     private long playersKept;
     private long saveLoggedAtMs;
 
+    // The fallen servers whose cells came to this one, whose saves are asked for this turn.
+    private readonly List<int> loadsToAsk = [];
+
     public CellHost(Cell cell, Preset preset, int server, long fence, PartitionMap map, string serverCommit, INatsClient nats, CellInbox inbox, TextWriter log)
     {
         ArgumentNullException.ThrowIfNull(map);
@@ -241,6 +244,12 @@ public sealed class CellHost
             }
         }
 
+        // Players taken up in a cell that knows no thing are told their backpack at once (Ruling 11).
+        foreach (var (playerId, message) in cell.TakeUpBackpacks())
+        {
+            toPlayers.Add((playerId, true, message));
+        }
+
         HandOverLeavers(turn);
         foreach (var playerId in hold.Players)
         {
@@ -300,6 +309,7 @@ public sealed class CellHost
 
         await BookAsync(turn, cancellation).ConfigureAwait(false);
         await AskThingsAsync(turn, cancellation).ConfigureAwait(false);
+        await AskLoadsAsync(cancellation).ConfigureAwait(false);
         await SaveAsync(turn, cancellation).ConfigureAwait(false);
 
         AddFiguresAtWindowEnd(toPlayers);
@@ -315,7 +325,8 @@ public sealed class CellHost
     /// <summary>
     /// The ledger's answers that came since the last turn: each booking reply settles its booking, and the cell applies
     /// the ones for its things (<see cref="Cell.Settle"/>) and its lumps (<see cref="Cell.SettleLump"/>); each things answer is taken with the turn it was asked in
-    /// (<see cref="Cell.TakeThings"/>). Every member whose backpack changed, or whose action was refused, is told.
+    /// (<see cref="Cell.TakeThings"/>). Every member whose backpack changed, or whose action was refused, is told. Each
+    /// load answer of the saving service is given to the cell (<see cref="Cell.TakeSave"/>) and logged.
     /// </summary>
     private void TakeLedgerReplies(uint turn, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
     {
@@ -352,6 +363,56 @@ public sealed class CellHost
                 }
             }
         }
+
+        while (inbox.TryReadLoadReply(out var data))
+        {
+            // A reply that is not a load answer, such as the service's error reply, ends no wait: the wait runs out.
+            if (Codec.TryDecodeInternal<LoadReply>(data) is { } loaded && loaded.IsValid())
+            {
+                cell.TakeSave(loaded.Players);
+                log.WriteLine(string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"loads the save of cell server {loaded.Server}: {loaded.Players.Length} players, the newest {NewestAgeSeconds(loaded.Players, turn):0.0} s old"));
+            }
+        }
+    }
+
+    /// <summary>
+    /// The age of the newest of <paramref name="saved"/> in <paramref name="turn"/>, in seconds rounded up to a tenth; 0
+    /// when there is none, or when the save's turn is ahead.
+    /// </summary>
+    private static double NewestAgeSeconds(SavedPlayer[] saved, uint turn)
+    {
+        if (saved.Length == 0)
+        {
+            return 0;
+        }
+
+        var newest = saved.Max(p => p.Turn);
+        var ageMs = newest >= turn ? 0L : (long)(turn - newest) * TurnClock.TurnMilliseconds;
+        return (ageMs + 99) / 100 / 10.0;
+    }
+
+    /// <summary>
+    /// Asks the saving service for the last save of each fallen server whose cells came to this one; the answer comes on
+    /// this instance's load subject. A failed send is not a failure: the take-up waits out its second and goes on
+    /// without the save.
+    /// </summary>
+    private async Task AskLoadsAsync(CancellationToken cancellation)
+    {
+        foreach (var from in loadsToAsk)
+        {
+            try
+            {
+                await nats.PublishAsync(Subjects.SavingLoad, Codec.EncodeInternal(new LoadRequest(from)), replyTo: inbox.LoadedSubject, cancellationToken: cancellation).ConfigureAwait(false);
+            }
+            catch (NatsException)
+            {
+                // The wait runs out.
+            }
+        }
+
+        loadsToAsk.Clear();
     }
 
     /// <summary>
@@ -900,7 +961,10 @@ public sealed class CellHost
                         }
                         else if (result == UpdateResult.TakenUp)
                         {
-                            log.WriteLine($"took up {envelope.PlayerId}");
+                            // Only a take-up judged from the save says so; one a shadow bridge won keeps the plain line.
+                            log.WriteLine(cell.SavedAgeOf(envelope.PlayerId) is null
+                                ? $"took up {envelope.PlayerId}"
+                                : $"took up {envelope.PlayerId} from the save");
                             AddTestInfo(envelope.PlayerId, toPlayers);
                         }
                         else if (result == UpdateResult.Ignored)
@@ -946,7 +1010,10 @@ public sealed class CellHost
             case IncomingKind.PartitionChanged:
                 if (Codec.TryDecodeInternal<PartitionChanged>(item.Data) is { } changed)
                 {
-                    Take(changed.Map, changed.Map.Servers.FirstOrDefault(s => s.Server == server)?.Current);
+                    if (Take(changed.Map, changed.Map.Servers.FirstOrDefault(s => s.Server == server)?.Current))
+                    {
+                        AskForSaves(changed.Moves, turn);
+                    }
                 }
                 else
                 {
@@ -1184,13 +1251,13 @@ public sealed class CellHost
     /// <summary>
     /// Takes a newer map, and a higher fencing number for this server. A map in which this instance is no longer
     /// the current one is not taken, nor its numbers, which belong to the instance that replaced it; the next
-    /// report's verdict stops this one.
+    /// report's verdict stops this one. Returns whether this instance is the current one in the map.
     /// </summary>
-    private void Take(PartitionMap newMap, long? newFence)
+    private bool Take(PartitionMap newMap, long? newFence)
     {
         if (!Fencing.IsCurrentInstance(newMap, server, fence))
         {
-            return;
+            return false;
         }
 
         var changed = false;
@@ -1213,6 +1280,22 @@ public sealed class CellHost
         if (changed)
         {
             log.WriteLine($"cell server {server} takes partition version {map.Version} with fencing number {fence}");
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// For each move of a server's cells to this one, the save of the server it came from is asked for in this turn, and
+    /// the take-up of expected players waits for it at most <see cref="Cell.SaveWaitTurns"/> turns.
+    /// </summary>
+    private void AskForSaves(IReadOnlyList<Move> moves, uint turn)
+    {
+        foreach (var from in moves.Where(m => m is not null && m.To == server).Select(m => m.From).Distinct())
+        {
+            log.WriteLine($"asks for the save of cell server {from}");
+            loadsToAsk.Add(from);
+            cell.AwaitSave(turn + Cell.SaveWaitTurns);
         }
     }
 
@@ -1287,6 +1370,10 @@ public sealed class CellInbox : IAsyncDisposable
     private readonly Channel<byte[]> saveReplies = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = true });
     private readonly INatsSub<byte[]> savedSub;
 
+    // The saving service's answers to the loads.
+    private readonly Channel<byte[]> loadReplies = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = true });
+    private readonly INatsSub<byte[]> loadedSub;
+
     // Outside the inbox prefix: the library takes subjects under it for exact names only (see Subjects.ThingsAnswersRoot).
     private readonly string thingsPrefix;
     private readonly CancellationTokenSource stop = new();
@@ -1298,7 +1385,7 @@ public sealed class CellInbox : IAsyncDisposable
     private readonly string shadowsSubject;
     private readonly string takenSubject;
 
-    private CellInbox(int server, INatsSub<byte[]> cellSub, INatsSub<byte[]> partitionSub, INatsSub<byte[]> verdictSub, INatsSub<byte[]> bookedSub, INatsSub<byte[]> thingsSub, INatsSub<byte[]> savedSub)
+    private CellInbox(int server, INatsSub<byte[]> cellSub, INatsSub<byte[]> partitionSub, INatsSub<byte[]> verdictSub, INatsSub<byte[]> bookedSub, INatsSub<byte[]> thingsSub, INatsSub<byte[]> savedSub, INatsSub<byte[]> loadedSub)
     {
         this.cellSub = cellSub;
         this.partitionSub = partitionSub;
@@ -1306,6 +1393,7 @@ public sealed class CellInbox : IAsyncDisposable
         this.bookedSub = bookedSub;
         this.thingsSub = thingsSub;
         this.savedSub = savedSub;
+        this.loadedSub = loadedSub;
         thingsPrefix = thingsSub.Subject[..^1];
         joinedSubject = Subjects.Cell(server, "joined");
         leftSubject = Subjects.Cell(server, "left");
@@ -1319,7 +1407,8 @@ public sealed class CellInbox : IAsyncDisposable
             Task.Run(PumpVerdictsAsync, CancellationToken.None),
             Task.Run(PumpBookRepliesAsync, CancellationToken.None),
             Task.Run(PumpThingsRepliesAsync, CancellationToken.None),
-            Task.Run(PumpSaveRepliesAsync, CancellationToken.None));
+            Task.Run(PumpSaveRepliesAsync, CancellationToken.None),
+            Task.Run(PumpLoadRepliesAsync, CancellationToken.None));
     }
 
     /// <summary>The subject the world module answers this instance's reports on; no other instance listens there.</summary>
@@ -1330,6 +1419,9 @@ public sealed class CellInbox : IAsyncDisposable
 
     /// <summary>The subject the saving service answers this instance's saves on.</summary>
     public string SavedSubject => savedSub.Subject;
+
+    /// <summary>The subject the saving service answers this instance's loads on.</summary>
+    public string LoadedSubject => loadedSub.Subject;
 
     /// <summary>The subject the economy service answers the things request asked in <paramref name="turn"/> on.</summary>
     public string ThingsSubject(uint turn) => thingsPrefix + turn.ToString(CultureInfo.InvariantCulture);
@@ -1349,7 +1441,8 @@ public sealed class CellInbox : IAsyncDisposable
         var bookedSub = await nats.Connection.SubscribeCoreAsync<byte[]>(nats.Connection.NewInbox(), cancellationToken: cancellation).ConfigureAwait(false);
         var thingsSub = await nats.Connection.SubscribeCoreAsync<byte[]>(Subjects.ThingsAnswers(Guid.NewGuid().ToString("N")), cancellationToken: cancellation).ConfigureAwait(false);
         var savedSub = await nats.Connection.SubscribeCoreAsync<byte[]>(nats.Connection.NewInbox(), cancellationToken: cancellation).ConfigureAwait(false);
-        var inbox = new CellInbox(server, cellSub, partitionSub, verdictSub, bookedSub, thingsSub, savedSub);
+        var loadedSub = await nats.Connection.SubscribeCoreAsync<byte[]>(nats.Connection.NewInbox(), cancellationToken: cancellation).ConfigureAwait(false);
+        var inbox = new CellInbox(server, cellSub, partitionSub, verdictSub, bookedSub, thingsSub, savedSub, loadedSub);
         try
         {
             // The PONG comes after the server has taken the SUBs.
@@ -1376,6 +1469,7 @@ public sealed class CellInbox : IAsyncDisposable
         await bookedSub.DisposeAsync().ConfigureAwait(false);
         await thingsSub.DisposeAsync().ConfigureAwait(false);
         await savedSub.DisposeAsync().ConfigureAwait(false);
+        await loadedSub.DisposeAsync().ConfigureAwait(false);
         try
         {
             await pumps.ConfigureAwait(false);
@@ -1407,6 +1501,8 @@ public sealed class CellInbox : IAsyncDisposable
 
     internal bool TryReadSaveReply(out byte[] data) => saveReplies.Reader.TryRead(out data!);
 
+    internal bool TryReadLoadReply(out byte[] data) => loadReplies.Reader.TryRead(out data!);
+
     internal bool TryReadThingsReply(out uint asked, out byte[] data)
     {
         var read = thingsReplies.Reader.TryRead(out var reply);
@@ -1434,6 +1530,15 @@ public sealed class CellInbox : IAsyncDisposable
         {
             // An error reply from the service has no body this can read; it counts for nothing.
             saveReplies.Writer.TryWrite(message.Data ?? []);
+        }
+    }
+
+    private async Task PumpLoadRepliesAsync()
+    {
+        await foreach (var message in loadedSub.Msgs.ReadAllAsync(stop.Token).ConfigureAwait(false))
+        {
+            // An error reply from the service has no body this can read; the take-up's wait runs out.
+            loadReplies.Writer.TryWrite(message.Data ?? []);
         }
     }
 

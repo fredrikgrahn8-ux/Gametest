@@ -20,12 +20,18 @@ public static class ServiceModules
     /// <summary>The modules with the economy's ledger in memory.</summary>
     public static IReadOnlyList<IServiceModule> All { get; } = Create(new MemoryLedgerStore(), new MemorySaveStore());
 
-    /// <summary>The ledger in PostgreSQL, made again empty, or in memory when there is no data source.</summary>
+    /// <summary>The ledger in PostgreSQL, kept from the last start, or in memory when there is no data source.</summary>
     public static async Task<ILedgerStore> OpenLedgerAsync(NpgsqlDataSource? dataSource, TextWriter log, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(log);
-        ILedgerStore store = dataSource is null ? new MemoryLedgerStore() : await PostgresLedgerStore.ConnectAsync(dataSource, log, cancellationToken);
-        await log.WriteLineAsync(dataSource is null ? "ledger: in memory" : "ledger: in PostgreSQL");
+        if (dataSource is null)
+        {
+            await log.WriteLineAsync("ledger: in memory");
+            return new MemoryLedgerStore();
+        }
+
+        var store = await PostgresLedgerStore.ConnectAsync(dataSource, log, cancellationToken);
+        await log.WriteLineAsync($"ledger: in PostgreSQL, {store.KeptAtStart} transfers kept");
         return store;
     }
 
