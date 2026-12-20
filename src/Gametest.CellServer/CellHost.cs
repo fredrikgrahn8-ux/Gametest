@@ -111,6 +111,11 @@ public sealed class CellHost
     // The players, players in transit and number of the last report, and when it went out; when the last verdict came back.
     private int[]? reportedPlayers;
     private InTransit[] reportedTransit = [];
+
+    // The transit list of each report sent whose verdict has not come, by number: a reply's Taken is matched against
+    // the targets its own report listed. At most ReportsRemembered are kept.
+    private readonly SortedDictionary<long, InTransit[]> transitSent = [];
+    private const int ReportsRemembered = 64;
     private long reportedFence;
     private DateTimeOffset reportedAt;
     private long reportNumber;
@@ -865,6 +870,12 @@ public sealed class CellHost
         reportFailedSaid = false;
         reportedPlayers = players;
         reportedTransit = transit;
+        transitSent[reportNumber] = transit;
+        while (transitSent.Count > ReportsRemembered)
+        {
+            transitSent.Remove(transitSent.First().Key);
+        }
+
         reportedFence = fence;
         reportedAt = DateTimeOffset.UtcNow;
         return true;
@@ -903,7 +914,7 @@ public sealed class CellHost
 
     /// <summary>
     /// Takes one verdict through <see cref="TakeVerdict"/>, and forgets the kept hand-overs of the players it says
-    /// their targets have taken; null when it is not valid.
+    /// their targets have taken, where the target is still the one its report listed; null when it is not valid.
     /// </summary>
     private OwnedReply? TakeReply(byte[] data, List<(int Target, HandOver HandOver)> released)
     {
@@ -917,10 +928,16 @@ public sealed class CellHost
 
         answeredNumber = Math.Max(answeredNumber, reply.Number);
 
-        // A player its target has claimed is no longer this server's to send again.
-        foreach (var playerId in reply.Taken)
+        // A player its target has claimed is no longer this server's to send again, unless it was sent again since that
+        // report, to a new target. A reply to a report no longer remembered, or older than one answered, forgets nothing.
+        if (transitSent.TryGetValue(reply.Number, out var listed))
         {
-            kept.Forget(playerId);
+            kept.ForgetTaken(reply.Taken, listed);
+        }
+
+        foreach (var number in transitSent.Keys.Where(n => n <= reply.Number).ToList())
+        {
+            transitSent.Remove(number);
         }
 
         released.AddRange(TakeVerdict(reply));

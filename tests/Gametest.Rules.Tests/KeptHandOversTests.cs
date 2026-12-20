@@ -209,4 +209,32 @@ public class KeptHandOversTests
 
         Assert.Equal([new InTransit(26, 1), new InTransit(30, 1)], kept.InTransit());
     }
+
+    [Fact]
+    public void ATakenPlayerWhoseTargetIsUnchangedIsForgotten()
+    {
+        var kept = Keeping(500);
+
+        Assert.Equal([26], kept.ForgetTaken([26], [new InTransit(26, 2)]));
+        Assert.False(kept.Holds(26));
+    }
+
+    [Fact]
+    public void ATakenPlayerWhoseTargetChangedSinceThatReportIsNotForgotten()
+    {
+        var kept = Keeping(500);
+        kept.TargetsFell([new Move(2, 1)], Before.Reassign(2, 1), 3, h => h);
+
+        Assert.Empty(kept.ForgetTaken([26], [new InTransit(26, 2)]));
+        Assert.Equal([new InTransit(26, 1)], kept.InTransit());
+    }
+
+    [Fact]
+    public void ATakenPlayerTheReportDidNotListIsNotForgotten()
+    {
+        var kept = Keeping(500);
+
+        Assert.Empty(kept.ForgetTaken([26], []));
+        Assert.True(kept.Holds(26));
+    }
 }
