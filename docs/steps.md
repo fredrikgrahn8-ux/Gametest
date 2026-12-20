@@ -97,10 +97,10 @@ A character of our own on generated ground, checked by the server.
 | A2 | **The first generator**: the carbine's trial; the sheets, the telephone, the bench and the frozen measures join | I approve or refuse the carbine's stills on the target machine | 17.1, 17.2; measurement 3 | done: played 19 December 2026, #43, #44 |
 | A3 | The ground's chain baked to a coarse map for the small world, and height and passability in the rule library | the same height on Windows and Linux for the test points (measurement 2) | 14.2, 16.6 | done: played 19 December 2026, #49 |
 | A4 | Terrain3D draws that ground, at 1 m, 1.5 m and 2.3 m between its points | I walk from the ridge to the valley floor at each spacing and say whether 2.3 m holds (measurement 9) | 17.6, 18.1 risk 10 | done: played 19 December 2026, #53 |
-| A5 | The server checks a walker against the ground: top speed, slope, corrected back | I cannot run up the cliff, and a client that claims to is put back | 16.6 | does not hold: 19 December 2026, #58 |
-| A6 | The camera in third person with free rotation and zoom, on keyboard and mouse and on a gamepad | I walk and look around with both, and neither lacks a control | 2.5 | built, not yet played: #60, #61 |
+| A5 | The server checks a walker against the ground: top speed, slope, corrected back | I cannot run up the cliff, and a client that claims to is put back | 16.6 | does not hold: 19 December 2026, #58 (the sinking fixed in #63, seen fixed 19 December 2026; sentence 1 of #58 not played again) |
+| A6 | The camera in third person with free rotation and zoom, on keyboard and mouse and on a gamepad | I walk and look around with both, and neither lacks a control | 2.5 | built, not yet played: #60, #61 (keyboard and mouse hold; the gamepad not yet tried) |
 | A7 | The base body and one skeleton with walking, running and standing | another player is a person who walks, not a capsule that slides | 17.3 characters, movements | done: played 19 December 2026, #62, #63 |
-| A8 | The world clock and a day of four hours, from the world server | dusk falls at the same moment in both windows | 4.4 | built, not yet played: #64, #65 |
+| A8 | The world clock and a day of four hours, from the world server | dusk falls at the same moment in both windows | 4.4 | done: played 19 December 2026, #64, #65 |
 | A9 | The filter by distance: an entity is sent when it is near and taken away when it is not | a player beyond the range is not in my client, and appears whole when near | 16.4, 16.5 | built, not yet played: #52, #54 |
 | A10 | The states at three rates, and others shown 150 ms behind | a distant walker moves smoothly on a line with 100 ms delay and lost packets added | 16.5, 17.10 | built, not yet played: #51, #54 |
 
@@ -113,12 +113,12 @@ Rule 1. Nothing else in the game works without it, and it is also what the netwo
 
 | # | Step | The owner plays | Concept | Where it stands |
 |---|---|---|---|---|
-| B1 | The channels for a person on foot — heat, sound, vibration, light — from speed, load and ground | creeping, walking and running give three different answers from the same sensor | 3.1 | built, not yet played: #66 |
-| B2 | A sensor as a thing in the world with senses and a range: the test buoy | I find the distance at which the buoy stops hearing me, and it is farther when I run | 3.1, 12.1 | built, not yet played: #67 |
-| B3 | Line of sight against the coarse height map, with a couple of seconds of memory | behind the ridge the buoy loses me, and I do not blink at the crest | 16.4 | built, not yet played: #68 |
-| B4 | The one assessment on the screen: who notices you | I read "the buoy does not see you" without opening anything | 3.1 | built, not yet played: #69 |
-| B5 | The channels one keypress away | I open them and see which channel gave me away | 3.1 | built, not yet played: #70 |
-| B6 | The filter by signature: the server sends a mover only to a client whose senses it reaches | a creeping player at 200 m is not in my client at all; when they run, they are | 16.4 | built, not yet played: #71 |
+| B1 | The channels for a person on foot — heat, sound, vibration, light — from speed, load and ground | creeping, walking and running give three different answers from the same sensor | 3.1 | done: played 20 December 2026, #66 |
+| B2 | A sensor as a thing in the world with senses and a range: the test buoy | I find the distance at which the buoy stops hearing me, and it is farther when I run | 3.1, 12.1 | done: played 20 December 2026, #67 |
+| B3 | Line of sight against the coarse height map, with a couple of seconds of memory | behind the ridge the buoy loses me, and I do not blink at the crest | 16.4 | done: played 20 December 2026, #68 |
+| B4 | The one assessment on the screen: who notices you | I read "the buoy does not see you" without opening anything | 3.1 | done: played 20 December 2026, #69 |
+| B5 | The channels one keypress away | I open them and see which channel gave me away | 3.1 | done: played 20 December 2026, #70 |
+| B6 | The filter by signature: the server sends a mover only to a client whose senses it reaches | a creeping player at 200 m is not in my client at all; when they run, they are | 16.4 | done: played 20 December 2026, #71 |
 | B7 | Time of day and weather change every signature: fog, rain, a clear night | the same walk past the buoy succeeds in fog and fails on a clear night | 3.1, 4.4 | built, not yet played: #72 |
 | B8 | Traces that fade with time and weather, read fresh by anyone | I follow a friend's track across the valley ten minutes after they ran it, and rain takes it | 3.1 | built, not yet played: #73 |
 | B9 | A distant strong signature as a coarse marker at a low rate | I see that something is working beyond the ridge before I can see what | 16.4 | built, not yet played: #74 |
