@@ -21,11 +21,12 @@
 #                   tolerance in thresholds/frames.json, or has no counterpart (tools/frames-judge.sh)
 #   ground-same     on Windows and on Linux, the small world baked afresh against tests/ground/known-heights.tsv;
 #                   its last step prints "ground: <n> of 1000 points the same on <Windows|Linux>" (measurement 2)
+#   sheets          five drawings of the carbine's silhouette and lit sheets and its frozen measures, from the
+#                   owner's recipes/carbine.tsv (tools/draw-sheet.sh)
+#   sheets-compare  red when a run's measures differ from run 1's or from measures/carbine.tsv, or a sheet differs
+#                   from its approved one in baselines/sheets/carbine by more than thresholds/frames.json allows
 #
-# Reporting, not under judges until the first sheet is approved (batch 2):
-#   sheets              five drawings of the carbine's silhouette and lit sheets and its frozen measures, from the
-#                       owner's recipes/carbine.tsv (tools/draw-sheet.sh)
-#   sheets-compare      how the five drawings and the measures differ, and run 1 against the approved ones if any
+# Reporting, not under judges:
 #   approve-candidates  the frames' and the sheets' candidates in the one artifact the approve workflow fetches
 #   sheets-review       run 1's telephone pages on the branch review, shown in one comment on the pull request
 #                       (this repository's own pull requests only)
@@ -432,7 +433,7 @@ jobs:
           if-no-files-found: ignore
 
   sheets:
-    # Reports only until the first sheet is approved (batch 2, pull request 6): not in judges' needs.
+    # A judge since the first sheet was approved on 19 December 2026 (approve run 50421996485).
     name: sheets ${{ matrix.run }}
     needs: [build]
     runs-on: ubuntu-latest
@@ -506,21 +507,23 @@ jobs:
               [[ -s "out/sheets-$n/$f" ]] || { echo "sheets $n: $f is missing"; exit 1; }
             done
           done
-      - name: The measures of runs 2 to 5 against run 1, and run 1 against measures/carbine.tsv if there is one
+      - name: The measures of runs 2 to 5 against run 1, and run 1 against measures/carbine.tsv
         if: always()
         run: |
           set -uo pipefail
+          bad=0
           for n in 2 3 4 5; do
             if cmp -s out/sheets-1/carbine.tsv "out/sheets-$n/carbine.tsv"; then echo "measures: run $n equals run 1"
-            else echo "measures: run $n differs from run 1"; diff out/sheets-1/carbine.tsv "out/sheets-$n/carbine.tsv" || true; fi
+            else echo "measures: run $n differs from run 1"; diff out/sheets-1/carbine.tsv "out/sheets-$n/carbine.tsv" || true; bad=1; fi
           done
           if [[ -f measures/carbine.tsv ]]; then
             if cmp -s measures/carbine.tsv out/sheets-1/carbine.tsv; then echo "measures: run 1 equals measures/carbine.tsv"
-            else echo "measures: run 1 differs from measures/carbine.tsv"; diff measures/carbine.tsv out/sheets-1/carbine.tsv || true; fi
+            else echo "measures: run 1 differs from measures/carbine.tsv"; diff measures/carbine.tsv out/sheets-1/carbine.tsv || true; bad=1; fi
           else
-            echo "measures: no measures/carbine.tsv approved yet"
+            echo "measures: measures/carbine.tsv is missing"; bad=1
           fi
-      - name: The sheets of runs 2 to 5 against run 1, and run 1 against baselines/sheets/carbine (a report, not a judge yet)
+          exit "$bad"
+      - name: The sheets of runs 2 to 5 against run 1, and all five against baselines/sheets/carbine
         if: always()
         run: |
           set -uo pipefail
@@ -537,10 +540,10 @@ jobs:
             for n in 1 2 3 4 5; do
               mkdir -p "cmp/frames-$n" && cp out/sheets-$n/*.png "cmp/frames-$n/"
             done
-            bash tools/frames-judge.sh cmp baselines/sheets/carbine thresholds/frames.json \
-              || echo "sheets: not yet a judge, so this run stays green"
+            bash tools/frames-judge.sh cmp baselines/sheets/carbine thresholds/frames.json
           else
-            echo "sheets: no sheet approved yet in baselines/sheets/carbine"
+            echo "sheets: baselines/sheets/carbine is missing"
+            exit 1
           fi
       - name: Run 1's sheets and measures as candidates for approve
         if: always()
@@ -708,7 +711,7 @@ jobs:
   judges:
     name: judges
     if: always()
-    needs: [build, sonarqube, client, bot, cluster, smoke, botcheck, frames, frames-compare, ground-same]
+    needs: [build, sonarqube, client, bot, cluster, smoke, botcheck, frames, frames-compare, ground-same, sheets, sheets-compare]
     runs-on: ubuntu-latest
     steps:
       - name: Every judge green

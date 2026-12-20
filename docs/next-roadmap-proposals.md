@@ -37,6 +37,21 @@ A proposal moves out of this file when a roadmap that holds it is approved. Its 
 - **A draft of the sentence the owner reads:** "I read in the bot check that a cell server woken up after it was
   replaced books nothing, and stops."
 
+### 2. The table of the tools' abilities, a first draft
+
+- **Where it comes from:** the roadmap of batches 21 to 37 (`docs/superpowers/specs/2026-12-20-batches-21-37-roadmap.md`),
+  approved by the owner on 20 December 2026 with this table as a first draft. Concept 3.8 says the table "is not
+  written"; the owner chose to keep the draft here, not in the concept, until stage D has been played.
+- **The draft:**
+
+  | Tool | Ability 1 | Ability 2 | Answers |
+  |---|---|---|---|
+  | Breaching tool | *Freeze the Counter* (3.8's example) | *Read the Lock* | the lock's countdown to an alarm |
+  | Cutting torch | *Cool the Cut* | *Brace* | pressure rising; a casing that binds |
+
+- **In the running chain:** batches 30 and 32 build it, with its figures labelled in code.
+- **Next:** when the owner has played stage D, the owner moves the table into the concept, changed as play showed.
+
 ## Found while building, not yet put to the owner
 
 These came up in the running chain and are written in the pull requests named. They are listed here so they are
@@ -59,6 +74,7 @@ its line names the pull request that did it.
 | What the owner saw | Where | What it probably is (the AI's reading, not checked) |
 |---|---|---|
 | At dusk there is a visible gap between the horizon of the ground and the sun's disk: the sun does not meet the horizon cleanly | #65, [the owner's reply of 19 December 2026](https://github.com/fredrikgrahn8-ux/Gametest/pull/65#issuecomment-7876190571) | The sky sets the sun at the true horizon, at the eye's height. The drawn ground is lower, and it ends at the edge of the small world, so sky shows between them. Two ways out: ground or haze out to the horizon, or the sun set against the ground's horizon. No step in `docs/steps.md` covers the far horizon yet. |
+| The camera's zoom and its correction against the ground feel jerky and would benefit from smoothing | #60, [the owner's reply of 19 December 2026](https://github.com/fredrikgrahn8-ux/Gametest/pull/60#issuecomment-7874528932) (written in the reply, without "Note:") | The camera jumps to its new distance in one frame; a short easing (a tenth of a second or two) would smooth both. |
 | For future balancing, locking should be much faster; now it feels a bit arcade-like, and faster locking would give combat more sense of action | #35 (the helmet's warning), [the owner's reply](https://github.com/fredrikgrahn8-ux/Gametest/pull/35#issuecomment-7849157041) | A figure, not a fault: the time to lock is one of the AI's first figures. It belongs with stage F (combat), where the lock's figures are set. |
 
 The question of the coarse marker in #74 (quiet within 1 km before the box is in sight) waits for the owner's play
