@@ -48,7 +48,7 @@ public class ThingPickTests
     private static readonly CrateRecipe Torch = GearThings.CuttingTorch;
 
     [Fact]
-    public void HandPutsBackTheToolInHand()
+    public void HandWithNoToolInTheToolHandAsksTheServer()
     {
         Assert.Equal((0, (byte)17), ThingPick.ForHand([5, 6], [Crate, Crate], [0, 3], 0));
         Assert.Equal((0, (byte)17), ThingPick.ForHand([5, 6], [Crate, Crate], null, 0));
