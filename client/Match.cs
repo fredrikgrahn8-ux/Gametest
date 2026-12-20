@@ -144,6 +144,7 @@ public partial class Match : Node3D
     private bool workHeld;
     private WorkWay wayWanted = WorkWay.Safe;
     private bool wayWasDown;
+    private bool safelyWasDown;
     private bool padRunPressed;
     private JobNow? job;
     private ulong jobAtMs;
@@ -697,6 +698,7 @@ public partial class Match : Node3D
         // edge is kept here, as for mark: a timeline's press comes from a child processed after this node.
         var wayDown = Input.IsActionPressed("way");
         if (!smoke && hasControls
+            && !(job?.Safely ?? false)
             && JobText.ChangesWay(wayDown && !wayWasDown, workHeld, padRunPressed)
             && JobText.Shows(welcome.Silo, (int)Math.Round(x * 100f), (int)Math.Round(z * 100f)))
         {
@@ -706,6 +708,25 @@ public partial class Match : Node3D
 
         wayWasDown = wayDown;
         padRunPressed = false;
+
+        // K asks to do it all safely, or to stop; it has its own edge, as the way key has. Doing it all safely is always
+        // the safe way, so the way wanted follows it.
+        var safelyDown = Input.IsActionPressed("safely");
+        if (!smoke && hasControls
+            && JobText.AsksSafely(safelyDown && !safelyWasDown, workHeld)
+            && JobText.Shows(welcome.Silo, (int)Math.Round(x * 100f), (int)Math.Round(z * 100f)))
+        {
+            var on = !(job?.Safely ?? false);
+            if (on)
+            {
+                wayWanted = WorkWay.Safe;
+            }
+
+            connection?.SendReliable(new DoSafely(on));
+            GD.Print(on ? "match: asks to do it all safely" : "match: asks to stop doing it all safely");
+        }
+
+        safelyWasDown = safelyDown;
 
         // 2 and 3, or on the pad the D-pad left and right while work is held, press the two abilities of the tool in
         // hand (Ruling 7); with no tool in hand nothing is sent. The edges are kept here, as for the way.
@@ -2047,7 +2068,8 @@ public partial class Match : Node3D
         stepsPanel.Text = string.Join('\n', JobText.Steps(stepsDone, wayWanted, ore).Concat(ahead));
         stepsPanel.Visible = true;
         ShowDisturbance(stepsDone, serverWay, stepSeconds, turns, working, (long)(now - Math.Min(now, jobAtMs)));
-        var text = JobText.Work(stepsDone, seconds, working, pause, workHeld, serverWay, ore, job?.OtherHand ?? false);
+        var text = JobText.Work(stepsDone, seconds, working, pause, workHeld, serverWay, ore, job?.OtherHand ?? false,
+            job?.Safely ?? false, Enum.IsDefined((SafelyReason)(job?.SafelyWhy ?? 0)) ? (SafelyReason)(job?.SafelyWhy ?? 0) : SafelyReason.None);
         workLine.Text = text;
         workLine.Visible = true;
         var secondsPart = string.Create(CultureInfo.InvariantCulture, $" {seconds} of {stepSeconds} s");
