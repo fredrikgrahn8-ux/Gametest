@@ -17,4 +17,7 @@ public enum BookOutcome : byte
 
     /// <summary>A holder would go below 0.</summary>
     Lacking = 4,
+
+    /// <summary>The sender is not the running instance of its cell server; nothing changes.</summary>
+    Fenced = 5,
 }

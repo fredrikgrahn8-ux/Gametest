@@ -307,10 +307,13 @@ public sealed record BookRequest(
     [property: Key(4)] string Reason,
     [property: Key(5)] string Asset = Gametest.Logic.Ledger.LedgerAssets.Cells,
     [property: Key(6)] int XCm = 0,
-    [property: Key(7)] int ZCm = 0) : IInternalMessage
+    [property: Key(7)] int ZCm = 0,
+    [property: Key(8)] int Server = 0,
+    [property: Key(9)] long Fence = 0) : IInternalMessage
 {
     // The ledger's own rules (key length, amount, names, asset) answer Invalid; here only a request that cannot be read is refused.
-    public bool IsValid() => !string.IsNullOrEmpty(Key) && From is not null && To is not null && Reason is not null && Asset is not null;
+    // Server is the sending cell server (0 for none) and Fence its number, which the ledger checks against the fence book.
+    public bool IsValid() => !string.IsNullOrEmpty(Key) && From is not null && To is not null && Reason is not null && Asset is not null && Server >= 0;
 }
 
 /// <summary>Economy service to cell server: what came of the transfer with this key, a <see cref="Gametest.Logic.Ledger.BookOutcome"/> as a byte.</summary>

@@ -77,6 +77,24 @@ public class SavingCodecTests
     }
 
     [Fact]
+    public void ASaveReplyRoundTripsWithFenced()
+    {
+        var reply = new SaveReply(1025, 0, 0, true);
+        var back = Codec.DecodeInternal<SaveReply>(Codec.EncodeInternal(reply));
+        Assert.True(back.Fenced);
+        Assert.Equal(reply, back);
+    }
+
+    [Fact]
+    public void ASaveReplyFromBeforeIsNotFenced()
+    {
+        var old = MessagePack.MessagePackSerializer.Serialize(new object[] { 1025u, 2, 1 });
+        var back = Codec.DecodeInternal<SaveReply>(old);
+        Assert.False(back.Fenced);
+        Assert.Equal((2, 1), (back.Saved, back.Kept));
+    }
+
+    [Fact]
     public void ALoadReplyIsValidOnlyWithValidPlayers()
     {
         Assert.False(new LoadReply(1, null!).IsValid());

@@ -35,7 +35,8 @@ public sealed record SaveRequest(
 public sealed record SaveReply(
     [property: Key(0)] uint Turn,
     [property: Key(1)] int Saved,
-    [property: Key(2)] int Kept) : IInternalMessage
+    [property: Key(2)] int Kept,
+    [property: Key(3)] bool Fenced = false) : IInternalMessage
 {
     public bool IsValid() => Saved >= 0 && Kept >= 0;
 }
