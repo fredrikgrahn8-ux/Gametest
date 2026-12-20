@@ -181,22 +181,30 @@ public class CellWorkTests
             Step(cell, turn, x: x);
         }
 
-        for (var shot = 0; shot < 5; shot++)
+        // Shots until one downs it; the hit lands at the shot, so nothing is stepped between the downing and the check.
+        for (var shot = 0; ; shot++)
         {
-            Assert.NotNull(cell.Fire(2));
+            Assert.True(shot < 5);
+            var fired = cell.Fire(2);
+            Assert.NotNull(fired);
+            if (fired.Condition!.Value.Body == BodyState.Downed)
+            {
+                break;
+            }
+
             for (var end = turn + 30; turn < end; turn++)
             {
                 Step(cell, turn, x: x);
             }
         }
 
-        Assert.Equal(BodyState.Downed, (BodyState)YouOf(cell.Tick(turn)).Body);
+        // It worked up to the turn it fell, and its held wish is still heard for ten turns: the body alone stops it.
         var before = cell.JobOf(1)!;
-        var sent = Steps(cell, turn + 1, turn + 50, x: x);
+        Assert.True(before.Working);
+        var sent = Steps(cell, turn, turn + 4, x: x);
 
+        Assert.Equal([Job(before.StepsDone, before.TurnsIntoStep, false)], sent);
         Assert.Equal(before.TurnsIntoStep, cell.JobOf(1)!.TurnsIntoStep);
-        Assert.False(cell.JobOf(1)!.Working);
-        Assert.DoesNotContain(sent, m => m.Working);
     }
 
     [Fact]
