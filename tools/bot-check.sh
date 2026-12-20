@@ -274,8 +274,12 @@ fi
 # The cell manager's moves and drifts, as the service host logs them (ManagedChange.Describe).
 moves="$(docker compose logs --no-color "$world_service" | grep -cE 'moved cell |drifts back to cell server ' || true)"
 check_status=0
+fault_args=()
+if [[ -n "${killed_at:-}" ]]; then
+    fault_args=(--fault killed --fault-server 2 --fault-at "$killed_at")
+fi
 dotnet "$dir/botcheck/Gametest.BotCheck.dll" --registry "$registry" --bots "$records" --cell-moves "$moves" \
-    --floors "$root/thresholds/bot-check.json" || check_status=$?
+    --floors "$root/thresholds/bot-check.json" "${fault_args[@]}" || check_status=$?
 if [[ "$check_status" != 0 ]]; then
     status=1
 fi
