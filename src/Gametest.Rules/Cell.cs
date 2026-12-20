@@ -574,8 +574,15 @@ public sealed class Cell
             gear is null ? null : [.. known.Select(id => (byte)PlaceIn(gear, id))],
             moving?.Thing ?? 0,
             (byte)(moving?.To ?? GearPlace.None),
-            moving is { } move && move.DoneAt > Turn ? (int)(move.DoneAt - Turn) : 0);
+            moving is { } move ? TurnsLeft(move) : 0);
     }
+
+    // A move's turns left counted from Turn, never more than the whole move: on the live server a request is handled
+    // before its turn's tick, so Turn is still one behind the turn the move started in.
+    private int TurnsLeft(GearMove move) =>
+        move.DoneAt > Turn
+            ? (int)Math.Min(move.DoneAt - Turn, (uint)(GearPlaces.MoveSeconds(move.From, move.To) * ServerTurnsPerSecond))
+            : 0;
 
     // A carried thing's place in a gear; none for an id below 1.
     private static GearPlace PlaceIn(Gear gear, int thingId) => thingId >= 1 ? gear.PlaceOf(thingId) : GearPlace.None;
@@ -588,8 +595,8 @@ public sealed class Cell
     /// A member asks to put the thing <paramref name="thingId"/> it carries in <paramref name="place"/> (0: back into
     /// the backpack); with thing 0, the first carried thing in no place, not pending and not moving, whose kind goes
     /// there. Returns <see cref="ThingRefusal.None"/> when the move started, or the thing is already there; else the
-    /// refusal, in this order: a place above 17 does not go there; thing 0 with place 0, or with nothing that goes there,
-    /// is nothing goes there; a thing not carried is not yours; a pending one is not free; into a backpack it does not
+    /// refusal, in this order: a place above 17 does not go there; thing 0 while a move is under way is busy; thing 0
+    /// with place 0, or with nothing that goes there, is nothing goes there; a thing not carried is not yours; a pending one is not free; into a backpack it does not
     /// fit is too heavy or too big; then the move's own refusals (<see cref="Gear.Start"/>). Null for a player that is
     /// not a member (ignored). Never throws on a client's values.
     /// </summary>
@@ -608,6 +615,11 @@ public sealed class Cell
         var to = (GearPlace)place;
         if (thingId == 0)
         {
+            if (member.Gear.Moving is not null)
+            {
+                return ThingRefusal.Busy;
+            }
+
             var first = to == GearPlace.None
                 ? 0
                 : member.Carried.FirstOrDefault(id => id >= 1

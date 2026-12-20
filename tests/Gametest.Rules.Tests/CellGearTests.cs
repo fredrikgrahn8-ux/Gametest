@@ -130,6 +130,49 @@ public class CellGearTests
     }
 
     [Fact]
+    public void ASecondPressDuringAMoveIsBusy()
+    {
+        var cell = Carrying();
+        cell.Tick(10);
+
+        Assert.Equal(ThingRefusal.None, cell.TryPlace(1, 0, 17, 10));
+        Assert.Equal(ThingRefusal.Busy, cell.TryPlace(1, 0, 17, 11));
+        Assert.Equal(ThingRefusal.Busy, cell.TryPlace(1, 0, 3, 11));
+        Assert.Equal(ThingRefusal.Busy, cell.TryPlace(1, 0, 0, 11));
+        Assert.Equal(5, cell.BackpackOf(1)!.MovingThingId);
+    }
+
+    [Fact]
+    public void ASecondWearPressDuringAMoveIsBusy()
+    {
+        var cell = Carrying();
+        cell.Tick(10);
+
+        Assert.Equal(ThingRefusal.None, cell.TryPlace(1, 0, 3, 10));
+        Assert.Equal(ThingRefusal.Busy, cell.TryPlace(1, 0, 3, 11));
+        Assert.Equal(6, cell.BackpackOf(1)!.MovingThingId);
+    }
+
+    // On the live server a client's request is handled before the turn's tick, so the cell's turn is one behind.
+    [Fact]
+    public void AMoveRequestedBeforeTheTurnsTickStillCountsItsFullSeconds()
+    {
+        var cell = Carrying();
+        cell.Tick(9);
+
+        Assert.Equal(ThingRefusal.None, cell.TryPlace(1, 5, 17, 10));
+        Assert.Equal(30, cell.BackpackOf(1)!.MovingTurnsLeft);
+        cell.Tick(10);
+        Assert.Equal(30, cell.BackpackOf(1)!.MovingTurnsLeft);
+        Assert.Empty(Run(cell, 11, 39));
+        Assert.Equal(1, cell.BackpackOf(1)!.MovingTurnsLeft);
+        Assert.Single(Run(cell, 40, 40));
+
+        Assert.Equal(ThingRefusal.None, cell.TryPlace(1, 6, 3, 41));
+        Assert.Equal(100, cell.BackpackOf(1)!.MovingTurnsLeft);
+    }
+
+    [Fact]
     public void EveryBadRequestIsARefusalWithABackpack()
     {
         var cell = Carrying((7, GearThings.TestTool));
