@@ -308,6 +308,12 @@ public sealed class CellHost
             log.WriteLine(JobText.HandLine(change, ServerTurnsPerSecond));
         }
 
+        // A change of a safe run, after the changes of hands: a stop first, then the asks in ascending player id.
+        foreach (var change in cell.SafelyChanged)
+        {
+            log.WriteLine(JobText.SafelyLine(change));
+        }
+
         // A countdown that came is the row of its step and way, so the comes line tells that row's own seconds.
         foreach (var (playerId, step, way, kind, change) in cell.Disturbed)
         {
@@ -1023,7 +1029,7 @@ public sealed class CellHost
 
                 break;
             case IncomingKind.State:
-                // Everything a client sends comes on this subject: its states, and Mark, ClearMark, Fire, PickUp, PutDown, GiveThing, PlaceThing and UseAbility.
+                // Everything a client sends comes on this subject: its states, and Mark, ClearMark, Fire, PickUp, PutDown, GiveThing, PlaceThing, UseAbility and DoSafely.
                 if (TryDecodeEnvelope(item.Data) is { } envelope && TryDecodeFromClient(envelope.Payload) is { } fromClient)
                 {
                     // The route still leads here: a hand-over kept for the player is not yet known to be adopted.
@@ -1123,6 +1129,11 @@ public sealed class CellHost
                                 }
                             }
                         }
+                    }
+                    else if (fromClient is DoSafely ask)
+                    {
+                        // Only noted: the next counting Work decides it, and the next JobNow answers.
+                        cell.AskSafely(envelope.PlayerId, ask.On);
                     }
                     else if (fromClient is Fire)
                     {
