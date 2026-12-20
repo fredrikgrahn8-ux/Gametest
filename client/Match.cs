@@ -32,9 +32,6 @@ namespace Gametest.Client;
 /// </summary>
 public partial class Match : Node3D
 {
-    private const float WalkSpeed = 5f;
-    private const float RunSpeed = 8f;
-    private const float CreepSpeed = 1.5f;
     private const float CheatSpeedFactor = 3f;
     private const int BorderHalfMetres = 50;
     private const float LiftMetres = 0.5f;
@@ -107,6 +104,7 @@ public partial class Match : Node3D
     private bool putDownWasDown;
     private bool giveWasDown;
     private ThingSeen[] carried = [];
+    private int carriedG;
     private ulong hitLineAtMs;
     private bool downed;
     private int? childPid;
@@ -1097,7 +1095,7 @@ public partial class Match : Node3D
         {
             // Straight ahead at run speed, with no keys; heading h faces (sin h, -cos h) on the ground.
             var facing = Mathf.DegToRad(headingDegrees);
-            return new Vector2((float)Math.Sin(facing), (float)-Math.Cos(facing)) * RunSpeed * (cheatSpeed ? CheatSpeedFactor : 1f);
+            return new Vector2((float)Math.Sin(facing), (float)-Math.Cos(facing)) * (FootSpeeds.RunCmPerSecond / 100f) * (cheatSpeed ? CheatSpeedFactor : 1f);
         }
 
         // At the keys, movement waits for the mouse to be captured or the gamepad to play; a timeline presses without either.
@@ -1112,7 +1110,8 @@ public partial class Match : Node3D
             return Vector2.Zero;
         }
 
-        var speed = Input.IsActionPressed("creep") ? CreepSpeed : Input.IsActionPressed("run") ? RunSpeed : WalkSpeed;
+        var emptyCmPerSecond = Input.IsActionPressed("creep") ? FootSpeeds.CreepCmPerSecond : Input.IsActionPressed("run") ? FootSpeeds.RunCmPerSecond : FootSpeeds.WalkCmPerSecond;
+        var speed = CarriedLoad.SpeedCmPerSecond(emptyCmPerSecond, carriedG) / 100f;
         input = input.Normalized() * speed * (cheatSpeed ? CheatSpeedFactor : 1f);
         // Heading h faces (sin h, -cos h) on the ground; its right is (cos h, sin h).
         var h = Mathf.DegToRad(headingDegrees);
@@ -1534,6 +1533,7 @@ public partial class Match : Node3D
             }
         }
 
+        carriedG = Backpack.WeightG(measures);
         var text = BackpackText.Line(measures);
         backpackLine.Text = text;
         backpackLine.Visible = text.Length > 0;
@@ -1585,6 +1585,7 @@ public partial class Match : Node3D
     {
         welcome = w;
         carried = [];
+        carriedG = 0;
         backpackLine.Visible = false;
         refusalLine.Visible = false;
         workSites.Visible = w.WorkSites;
