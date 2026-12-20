@@ -109,6 +109,8 @@ public partial class Match : Node3D
     private Label wornLine = null!;
     private Label movingLine = null!;
     private Label abilityBar = null!;
+    private Label disturbanceLine = null!;
+    private string disturbanceKey = "";
     private int toolInHand;
     private ThingKind? toolKind;
     private int lastHeld;
@@ -453,6 +455,25 @@ public partial class Match : Node3D
         };
         abilityBar.AddThemeFontSizeOverride("font_size", 20);
         hud.AddChild(abilityBar);
+        // The disturbance of the step being worked, just above the ability bar and below the steps panel; shown only
+        // near the silo and while it has words.
+        disturbanceLine = new Label
+        {
+            Visible = false,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            AnchorLeft = 1,
+            AnchorRight = 1,
+            AnchorTop = 1,
+            AnchorBottom = 1,
+            OffsetLeft = -760,
+            OffsetRight = -16,
+            OffsetTop = -80,
+            OffsetBottom = -48,
+            GrowHorizontal = Control.GrowDirection.Begin,
+            Modulate = Colors.Orange,
+        };
+        disturbanceLine.AddThemeFontSizeOverride("font_size", 20);
+        hud.AddChild(disturbanceLine);
         movingLine = new Label
         {
             Visible = false,
@@ -1982,6 +2003,8 @@ public partial class Match : Node3D
             stepsPanel.Visible = false;
             workLine.Visible = false;
             workKey = "";
+            disturbanceLine.Visible = false;
+            disturbanceKey = "";
             return;
         }
 
@@ -2001,8 +2024,9 @@ public partial class Match : Node3D
             GD.Print($"match: ore {ore}");
         }
 
-        stepsPanel.Text = string.Join('\n', JobText.Steps(stepsDone, wayWanted, ore));
+        stepsPanel.Text = string.Join('\n', JobText.Steps(stepsDone, wayWanted, ore).Concat(DisturbanceText.Ahead(stepsDone, wayWanted)));
         stepsPanel.Visible = true;
+        ShowDisturbance(stepsDone, serverWay, stepSeconds, turns, working, (long)(now - Math.Min(now, jobAtMs)));
         var text = JobText.Work(stepsDone, seconds, working, pause, workHeld, serverWay, ore);
         workLine.Text = text;
         workLine.Visible = true;
@@ -2012,6 +2036,40 @@ public partial class Match : Node3D
         {
             workKey = words;
             GD.Print($"match: {words}");
+        }
+    }
+
+    /// <summary>
+    /// Sets the line of the step's disturbance from the newest job, its seconds counted down while it counts; prints it
+    /// without the seconds when that changes.
+    /// </summary>
+    private void ShowDisturbance(int stepsDone, WorkWay serverWay, int stepSeconds, int turns, bool working, long msSince)
+    {
+        var kind = (DisturbanceKind)(job?.Disturbance ?? 0);
+        var phase = (DisturbancePhase)(job?.DisturbancePhase ?? 0);
+        var alarm = job?.Alarm ?? false;
+        // A kind this client has no words for counts as none: only the alarm can then be shown.
+        if (kind != DisturbanceKind.LockCountdown && phase is DisturbancePhase.Counting or DisturbancePhase.Answered)
+        {
+            kind = DisturbanceKind.None;
+            phase = DisturbancePhase.Ahead;
+        }
+
+        int? left = null;
+        if (phase == DisturbancePhase.Counting && stepSeconds > 0
+            && Disturbances.ForSilo(stepsDone, serverWay)?.EndTurn(stepSeconds, 10) is { } end)
+        {
+            left = DisturbanceText.SecondsLeft(end, turns, working, msSince);
+        }
+
+        var text = DisturbanceText.Line(kind, phase, left, alarm);
+        disturbanceLine.Text = text;
+        disturbanceLine.Visible = text.Length > 0;
+        var key = DisturbanceText.Line(kind, phase, null, alarm);
+        if (key != disturbanceKey)
+        {
+            disturbanceKey = key;
+            GD.Print(key.Length > 0 ? $"match: disturbance {key}" : "match: disturbance none");
         }
     }
 
@@ -2102,7 +2160,8 @@ public partial class Match : Node3D
         job = null;
         jobAtMs = 0;
         workKey = "";
-        foreach (var line in new[] { inBackpackLine, handsLine, wornLine, abilityBar, movingLine, stepsPanel, workLine })
+        disturbanceKey = "";
+        foreach (var line in new[] { inBackpackLine, handsLine, wornLine, abilityBar, disturbanceLine, movingLine, stepsPanel, workLine })
         {
             line.Text = "";
             line.Visible = false;
