@@ -8,7 +8,7 @@ the roadmap it ends up in.
 
 | Level | What it is | Where it is |
 |---|---|---|
-| **The running chain** | What is built now: batches 7 to 20 of the approved roadmap #55, as pull requests #56 to #79, plus the follow-ups #80 and later | `docs/superpowers/specs/2026-12-19-batches-7-20-roadmap.md` (branch `batch/7-roadmap`, pull request #55), and each pull request |
+| **The running chain** | What is built now: batches 7 to 20 of the approved roadmap #55, as pull requests #56 to #79, plus the follow-ups #80 and later | `docs/superpowers/specs/2026-12-19-batches-7-20-roadmap.md` (from pull request #55), and each pull request |
 | **The current order of steps** | The whole game concept broken into steps, stage 0 to Q | `docs/steps.md` |
 | **Proposals for the next roadmap** | What the owner has said should come, but which is not in the running chain | this file, `docs/next-roadmap-proposals.md` |
 
