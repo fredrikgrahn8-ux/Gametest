@@ -85,7 +85,8 @@ public sealed record HandOver(
     [property: Key(8)] uint ShotTurn = 0,
     int[]? Carried = null,
     int[]? ChargesWh = null,
-    int[]? DrawnWh = null) : IInternalMessage
+    int[]? DrawnWh = null,
+    byte[]? Places = null) : IInternalMessage
 {
     /// <summary>The ids of the crates the player carries; none from a server from before the things.</summary>
     [Key(9)]
@@ -99,12 +100,18 @@ public sealed record HandOver(
     [Key(11)]
     public int[] DrawnWh { get; init; } = DrawnWh ?? [];
 
+    /// <summary>The place of each carried thing, in the order of <see cref="Carried"/> (0 is the backpack); none from an older server.</summary>
+    [Key(12)]
+    public byte[] Places { get; init; } = Places ?? [];
+
     public bool IsValid() =>
         PlayerId > 0 && HelmetByte.IsValid(Helmet) && ConditionBytes.IsValid(Suit, Body) && Carried is not null
         && ChargesWh is not null && DrawnWh is not null
         && (ChargesWh.Length == 0 || ChargesWh.Length == Carried.Length)
         && (DrawnWh.Length == 0 || DrawnWh.Length == Carried.Length)
-        && ChargesWh.All(w => w >= 0) && DrawnWh.All(w => w >= 0);
+        && ChargesWh.All(w => w >= 0) && DrawnWh.All(w => w >= 0)
+        && Places is not null && (Places.Length == 0 || Places.Length == Carried.Length)
+        && Places.All(p => p <= Gametest.Logic.Things.GearPlaces.Count) && Places.Where(p => p != 0).Distinct().Count() == Places.Count(p => p != 0);
 
     /// <summary>Equal when every field is, the carried ids in the same order.</summary>
     public bool Equals(HandOver? other) =>
@@ -120,9 +127,10 @@ public sealed record HandOver(
         && ShotTurn == other.ShotTurn
         && Carried.SequenceEqual(other.Carried)
         && ChargesWh.SequenceEqual(other.ChargesWh)
-        && DrawnWh.SequenceEqual(other.DrawnWh);
+        && DrawnWh.SequenceEqual(other.DrawnWh)
+        && Places.SequenceEqual(other.Places);
 
-    public override int GetHashCode() => HashCode.Combine(PlayerId, State, LastTurn, Fence, Place, Helmet, (Suit, Body, ShotTurn), (Carried.Length, ChargesWh.Length, DrawnWh.Length));
+    public override int GetHashCode() => HashCode.Combine(PlayerId, State, LastTurn, Fence, Place, Helmet, (Suit, Body, ShotTurn), (Carried.Length, ChargesWh.Length, DrawnWh.Length, Places.Length));
 }
 
 /// <summary>A <see cref="Condition"/> as it travels: the suit and the body as bytes.</summary>

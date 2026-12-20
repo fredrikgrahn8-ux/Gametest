@@ -748,7 +748,55 @@ public class CodecTests
     }
 
     [Fact]
-    public void ProtocolVersionIsFourteen() => Assert.Equal(14, Gametest.Rules.Protocol.Protocol.Version);
+    public void PlaceThingRoundTripsAsAMessageWithTagTwentyOne()
+    {
+        var decoded = Assert.IsType<PlaceThing>(Codec.Decode(Codec.Encode(new PlaceThing(5, 17))));
+
+        Assert.Equal(5, decoded.ThingId);
+        Assert.Equal(17, decoded.Place);
+        Assert.Equal(21, TagOf(new PlaceThing(5, 17)));
+    }
+
+    [Fact]
+    public void ABackpackNowKeepsThePlacesAndTheMoveAndAnOldOneHasNone()
+    {
+        var sent = new BackpackNow([], 0, null, 0, [0, 17], 6, 3, 100);
+        var back = Assert.IsType<BackpackNow>(Codec.Decode(Codec.Encode(sent)));
+
+        Assert.Equal(new byte[] { 0, 17 }, back.Places);
+        Assert.Equal((6, (byte)3, 100), (back.MovingThingId, back.MovingTo, back.MovingTurnsLeft));
+
+        var old = MessagePackSerializer.Serialize(new object[] { Array.Empty<object>(), (byte)0, Array.Empty<int>(), 0 });
+        var older = MessagePackSerializer.Deserialize<BackpackNow>(old);
+        Assert.Null(older.Places);
+        Assert.Equal((0, (byte)0, 0), (older.MovingThingId, older.MovingTo, older.MovingTurnsLeft));
+    }
+
+    [Fact]
+    public void AHandOverKeepsItsPlacesAndRefusesBadOnes()
+    {
+        var handOver = new HandOver(3, new State(1, 2, 3), 4, Carried: [5, 6], Places: [17, 3]);
+        var back = Codec.DecodeInternal<HandOver>(Codec.EncodeInternal(handOver));
+
+        Assert.Equal(handOver, back);
+        Assert.Equal(new byte[] { 17, 3 }, back.Places);
+        Assert.True(back.IsValid());
+        Assert.NotEqual(handOver, handOver with { Places = [3, 17] });
+
+        int[] carried = [5, 6];
+        var old = MessagePackSerializer.Serialize(new object?[] { 3, new State(1, 2, 3), null, 0, 0, 0, 100, 0, 0, carried });
+        var older = Codec.DecodeInternal<HandOver>(old);
+        Assert.Empty(older.Places);
+        Assert.True(older.IsValid());
+
+        Assert.False((handOver with { Places = [17] }).IsValid());
+        Assert.False((handOver with { Places = [18, 0] }).IsValid());
+        Assert.False((handOver with { Places = [17, 17] }).IsValid());
+        Assert.True((handOver with { Places = [0, 0] }).IsValid());
+    }
+
+    [Fact]
+    public void ProtocolVersionIsFifteen() => Assert.Equal(15, Gametest.Rules.Protocol.Protocol.Version);
 
     [Fact]
     public void APlayerStateKeepsTheLampsWishAndAnOlderOneWantsItOff()

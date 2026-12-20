@@ -5,7 +5,7 @@ namespace Gametest.Rules.Protocol;
 /// <summary>Constants both sides of the wire agree on.</summary>
 public static class Protocol
 {
-    public const int Version = 14;
+    public const int Version = 15;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
 
@@ -46,6 +46,7 @@ public readonly record struct State(
 [UnionTag(typeof(PutDown), 18)]
 [UnionTag(typeof(GiveThing), 19)]
 [UnionTag(typeof(BackpackNow), 20)]
+[UnionTag(typeof(PlaceThing), 21)]
 public interface IMessage
 {
 }
@@ -419,7 +420,17 @@ public sealed record GiveThing(
     [property: Key(0)] int ThingId,
     [property: Key(1)] int ToPlayer) : IMessage;
 
-/// <summary>Why the server refused a <see cref="PickUp"/>, <see cref="PutDown"/> or <see cref="GiveThing"/>, as a byte in <see cref="BackpackNow"/>.</summary>
+/// <summary>
+/// Client to server, reliable: put the carried thing <paramref name="ThingId"/> in the place <paramref name="Place"/>
+/// (a <c>GearPlace</c> as a byte; 0 means into the backpack); thing 0 with a place means the first thing in the
+/// backpack that goes there. The move ends after its seconds; the answer is a <see cref="BackpackNow"/>.
+/// </summary>
+[MessagePackObject]
+public sealed record PlaceThing(
+    [property: Key(0)] int ThingId,
+    [property: Key(1)] byte Place) : IMessage;
+
+/// <summary>Why the server refused a <see cref="PickUp"/>, <see cref="PutDown"/>, <see cref="GiveThing"/> or <see cref="PlaceThing"/>, as a byte in <see cref="BackpackNow"/>.</summary>
 public enum ThingRefusal : byte
 {
     /// <summary>Nothing was refused.</summary>
@@ -442,6 +453,18 @@ public enum ThingRefusal : byte
 
     /// <summary>The receiver is not on this cell server, or not within reach.</summary>
     NoOneToGive = 6,
+
+    /// <summary>The thing does not go in that place.</summary>
+    DoesNotGoThere = 7,
+
+    /// <summary>Another thing is already in that place.</summary>
+    PlaceTaken = 8,
+
+    /// <summary>A move of this player's is still under way.</summary>
+    Busy = 9,
+
+    /// <summary>Thing 0 was asked for, and nothing in the backpack goes there.</summary>
+    NothingGoesThere = 10,
 }
 
 /// <summary>
@@ -450,11 +473,18 @@ public enum ThingRefusal : byte
 /// welcome and a hand-over, whenever the carried crates change, and whenever an action is refused.
 /// <paramref name="ChargesWh"/> is the charge in Wh of each entry of <paramref name="Carried"/>, in the same order
 /// (0 for a crate); null from an older sender. <paramref name="LampThingId"/> is the id of the carried cell the lamp
-/// draws from now, 0 when the lamp is off or out.
+/// draws from now, 0 when the lamp is off or out. <paramref name="Places"/> is the place of each entry of
+/// <paramref name="Carried"/>, in the same order (0 is the backpack; null or short reads 0). A move under way is
+/// <paramref name="MovingThingId"/> going to <paramref name="MovingTo"/> with <paramref name="MovingTurnsLeft"/> server
+/// turns to go; all 0 when none.
 /// </summary>
 [MessagePackObject]
 public sealed record BackpackNow(
     [property: Key(0)] ThingSeen[] Carried,
     [property: Key(1)] byte Refusal,
     [property: Key(2)] int[]? ChargesWh = null,
-    [property: Key(3)] int LampThingId = 0) : IMessage;
+    [property: Key(3)] int LampThingId = 0,
+    [property: Key(4)] byte[]? Places = null,
+    [property: Key(5)] int MovingThingId = 0,
+    [property: Key(6)] byte MovingTo = 0,
+    [property: Key(7)] int MovingTurnsLeft = 0) : IMessage;
