@@ -796,7 +796,36 @@ public class CodecTests
     }
 
     [Fact]
-    public void ProtocolVersionIsEighteen() => Assert.Equal(18, Gametest.Rules.Protocol.Protocol.Version);
+    public void ProtocolVersionIsNineteen() => Assert.Equal(19, Gametest.Rules.Protocol.Protocol.Version);
+
+    [Fact]
+    public void AUseAbilityRoundTripsAsAMessageWithItsFieldsAndHasUnionTagTwentyThree()
+    {
+        var back = Assert.IsType<UseAbility>(MessagePackSerializer.Deserialize<IMessage>(MessagePackSerializer.Serialize<IMessage>(new UseAbility(7, 2))));
+        Assert.Equal(7, back.ThingId);
+        Assert.Equal(2, back.Slot);
+
+        var fields = (object[])MessagePackSerializer.Deserialize<object>(Codec.Encode(new UseAbility(7, 2)))!;
+        Assert.Equal(23, Convert.ToInt32(fields[0], CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
+    public void AnAbilityUsedRoundTripsAsAMessageWithItsFieldsAndHasUnionTagTwentyFour()
+    {
+        var back = Assert.IsType<AbilityUsed>(MessagePackSerializer.Deserialize<IMessage>(MessagePackSerializer.Serialize<IMessage>(new AbilityUsed(7, 1))));
+        Assert.Equal(7, back.ThingId);
+        Assert.Equal(1, back.Slot);
+
+        var fields = (object[])MessagePackSerializer.Deserialize<object>(Codec.Encode(new AbilityUsed(7, 1)))!;
+        Assert.Equal(24, Convert.ToInt32(fields[0], CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
+    public void TheAbilityRefusalsAreElevenAndTwelve()
+    {
+        Assert.Equal(11, (byte)ThingRefusal.NotInHand);
+        Assert.Equal(12, (byte)ThingRefusal.NoSuchAbility);
+    }
 
     [Fact]
     public void APlayerStateKeepsWorkingAndTheWayInOneByteAndAnOlderOneIsNotWorkingAndSafe()

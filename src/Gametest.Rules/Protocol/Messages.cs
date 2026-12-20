@@ -5,7 +5,7 @@ namespace Gametest.Rules.Protocol;
 /// <summary>Constants both sides of the wire agree on.</summary>
 public static class Protocol
 {
-    public const int Version = 18;
+    public const int Version = 19;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
 
@@ -48,6 +48,8 @@ public readonly record struct State(
 [UnionTag(typeof(BackpackNow), 20)]
 [UnionTag(typeof(PlaceThing), 21)]
 [UnionTag(typeof(JobNow), 22)]
+[UnionTag(typeof(UseAbility), 23)]
+[UnionTag(typeof(AbilityUsed), 24)]
 public interface IMessage
 {
 }
@@ -467,6 +469,25 @@ public sealed record JobNow(
     [property: Key(4)] byte Way = 0,
     [property: Key(5)] int Ore = -1) : IMessage;
 
+/// <summary>
+/// Client to server, reliable: press the ability <paramref name="Slot"/> (1 or 2) of the tool <paramref name="ThingId"/>,
+/// which must be in the player's tool hand. The answer is an <see cref="AbilityUsed"/>, or a <see cref="BackpackNow"/>
+/// with a refusal.
+/// </summary>
+[MessagePackObject]
+public sealed record UseAbility(
+    [property: Key(0)] int ThingId,
+    [property: Key(1)] byte Slot) : IMessage;
+
+/// <summary>
+/// Server to client, reliable, to the presser only: the press of the ability <paramref name="Slot"/> of the tool
+/// <paramref name="ThingId"/> was heard. It changes nothing else.
+/// </summary>
+[MessagePackObject]
+public sealed record AbilityUsed(
+    [property: Key(0)] int ThingId,
+    [property: Key(1)] byte Slot) : IMessage;
+
 /// <summary>Why held work counts nothing, as a byte in <see cref="JobNow"/>.</summary>
 public enum JobPause : byte
 {
@@ -480,7 +501,7 @@ public enum JobPause : byte
     NotStill = 2,
 }
 
-/// <summary>Why the server refused a <see cref="PickUp"/>, <see cref="PutDown"/>, <see cref="GiveThing"/> or <see cref="PlaceThing"/>, as a byte in <see cref="BackpackNow"/>.</summary>
+/// <summary>Why the server refused a <see cref="PickUp"/>, <see cref="PutDown"/>, <see cref="GiveThing"/>, <see cref="PlaceThing"/> or <see cref="UseAbility"/>, as a byte in <see cref="BackpackNow"/>.</summary>
 public enum ThingRefusal : byte
 {
     /// <summary>Nothing was refused.</summary>
@@ -515,6 +536,12 @@ public enum ThingRefusal : byte
 
     /// <summary>Thing 0 was asked for, and nothing in the backpack goes there.</summary>
     NothingGoesThere = 10,
+
+    /// <summary>The thing is not in the tool hand.</summary>
+    NotInHand = 11,
+
+    /// <summary>The tool has no ability in that slot (not 1 or 2).</summary>
+    NoSuchAbility = 12,
 }
 
 /// <summary>
