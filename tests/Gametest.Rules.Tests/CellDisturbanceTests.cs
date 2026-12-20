@@ -606,6 +606,37 @@ public class CellDisturbanceTests
     }
 
     [Fact]
+    public void ChangingWayPastTheCasingsEndDoesTheStepOver()
+    {
+        var cell = Disturbing(numbers: Silo.Numbers);
+        var log = Steps(cell, 1, 150);
+        Assert.Equal(150, cell.JobOf(1)!.TurnsIntoStep);
+
+        // Fast to safe: 150 of 400 turns becomes 450 of 1200, past the safe countdown's end at 400.
+        Steps(cell, 151, 151, log, way: (byte)WorkWay.Safe);
+
+        Assert.Equal(
+            [(100u, CasingCame), (151u, (1, 1, WorkWay.Safe, DisturbanceKind.CasingBinds, DisturbanceChange.WentOff))],
+            log.Disturbed);
+        Assert.Equal(
+            Job(0, 0, true, DisturbancePhase.WentOff, DisturbanceKind.CasingBinds, way: WorkWay.Safe),
+            log.SentAt(151));
+        Assert.DoesNotContain(log.Sent, s => s.Message.Alarm);
+
+        // The redone step does not bind again, and is done after the safe way's whole 1200 turns.
+        List<uint> finished = [];
+        for (var turn = 152u; turn <= 1351; turn++)
+        {
+            Step(cell, turn, log, way: (byte)WorkWay.Safe);
+            finished.AddRange(cell.Finished.Select(_ => turn));
+        }
+
+        Assert.Equal(2, log.Disturbed.Count);
+        Assert.Equal([1351u], finished);
+        Assert.Equal(Silo.Ore, cell.SiloOre);
+    }
+
+    [Fact]
     public void TheCasingThenTheLock()
     {
         var cell = Disturbing(numbers: Silo.Numbers);
