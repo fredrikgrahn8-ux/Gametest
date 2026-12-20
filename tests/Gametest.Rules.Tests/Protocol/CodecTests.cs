@@ -796,7 +796,7 @@ public class CodecTests
     }
 
     [Fact]
-    public void ProtocolVersionIsSeventeen() => Assert.Equal(17, Gametest.Rules.Protocol.Protocol.Version);
+    public void ProtocolVersionIsEighteen() => Assert.Equal(18, Gametest.Rules.Protocol.Protocol.Version);
 
     [Fact]
     public void APlayerStateKeepsWorkingAndTheWayInOneByteAndAnOlderOneIsNotWorkingAndSafe()
@@ -839,6 +839,22 @@ public class CodecTests
 
         var old = MessagePackSerializer.Serialize(new object[] { (byte)1, 40, true, (byte)0 });
         Assert.Equal(0, MessagePackSerializer.Deserialize<JobNow>(old).Way);
+    }
+
+    [Fact]
+    public void AJobNowWithTheSilosOreRoundTripsAsAMessageWithAllSixFieldsAndAnOlderOneReadsMinusOne()
+    {
+        var sent = new JobNow(2, 0, false, 0, 2, 900);
+        var back = Assert.IsType<JobNow>(MessagePackSerializer.Deserialize<IMessage>(MessagePackSerializer.Serialize<IMessage>(sent)));
+        Assert.Equal(2, back.StepsDone);
+        Assert.Equal(0, back.TurnsIntoStep);
+        Assert.False(back.Working);
+        Assert.Equal(0, back.Pause);
+        Assert.Equal(2, back.Way);
+        Assert.Equal(900, back.Ore);
+
+        var old = MessagePackSerializer.Serialize(new object[] { (byte)2, 0, false, (byte)0, (byte)2 });
+        Assert.Equal(-1, MessagePackSerializer.Deserialize<JobNow>(old).Ore);
     }
 
     [Fact]

@@ -5,7 +5,7 @@ namespace Gametest.Rules.Protocol;
 /// <summary>Constants both sides of the wire agree on.</summary>
 public static class Protocol
 {
-    public const int Version = 17;
+    public const int Version = 18;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
 
@@ -454,7 +454,9 @@ public sealed record PlaceThing(
 /// for pausing changes. <paramref name="StepsDone"/> is 0 to 4; <paramref name="TurnsIntoStep"/> the turns of the
 /// current step done, 0 when all four are done; <paramref name="Working"/> whether work counted on the last turn;
 /// <paramref name="Pause"/> a <see cref="JobPause"/> as a byte; <paramref name="Way"/> the way the server counts the
-/// work in, a <c>Gametest.Logic.Work.WorkWay</c> as a byte (0 safe, 1 quiet, 2 fast), 0 from an older sender.
+/// work in, a <c>Gametest.Logic.Work.WorkWay</c> as a byte (0 safe, 1 quiet, 2 fast), 0 from an older sender;
+/// <paramref name="Ore"/> the silo's ore as the cell server counts it, -1 from an older sender (the client then shows
+/// the full silo).
 /// </summary>
 [MessagePackObject]
 public sealed record JobNow(
@@ -462,7 +464,8 @@ public sealed record JobNow(
     [property: Key(1)] int TurnsIntoStep,
     [property: Key(2)] bool Working,
     [property: Key(3)] byte Pause,
-    [property: Key(4)] byte Way = 0) : IMessage;
+    [property: Key(4)] byte Way = 0,
+    [property: Key(5)] int Ore = -1) : IMessage;
 
 /// <summary>Why held work counts nothing, as a byte in <see cref="JobNow"/>.</summary>
 public enum JobPause : byte
