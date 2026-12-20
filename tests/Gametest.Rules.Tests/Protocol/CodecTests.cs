@@ -342,8 +342,8 @@ public class CodecTests
     }
 
     [Fact]
-    public void APlayerStateIsAtMostTwentyFiveBytes() =>
-        Assert.True(Codec.Encode(new PlayerState(123456, new State(-250000, 250000, 17999))).Length <= 25);
+    public void APlayerStateIsAtMostTwentyFourBytes() =>
+        Assert.True(Codec.Encode(new PlayerState(123456, new State(-250000, 250000, 17999))).Length <= 24);
 
     [Fact]
     public void GarbageIsRefused() =>
@@ -799,25 +799,31 @@ public class CodecTests
     public void ProtocolVersionIsSeventeen() => Assert.Equal(17, Gametest.Rules.Protocol.Protocol.Version);
 
     [Fact]
-    public void APlayerStateKeepsWorkingAndAnOlderOneIsNotWorking()
+    public void APlayerStateKeepsWorkingAndTheWayInOneByteAndAnOlderOneIsNotWorkingAndSafe()
     {
-        var on = new PlayerState(5, new State(1, 2, 3), false, true);
-        var back = MessagePackSerializer.Deserialize<PlayerState>(MessagePackSerializer.Serialize(on));
+        var sent = PlayerState.Of(5, new State(1, 2, 3), false, true, 2);
+        var back = MessagePackSerializer.Deserialize<PlayerState>(MessagePackSerializer.Serialize(sent));
         Assert.True(back.Working);
+        Assert.Equal(2, back.Way);
+        Assert.Equal(5, back.Work);
+
+        var idle = MessagePackSerializer.Deserialize<PlayerState>(MessagePackSerializer.Serialize(PlayerState.Of(5, new State(1, 2, 3), true, false, 1)));
+        Assert.False(idle.Working);
+        Assert.Equal(1, idle.Way);
 
         var old = MessagePackSerializer.Serialize(new object[] { 5u, new State(1, 2, 3), true });
-        Assert.False(MessagePackSerializer.Deserialize<PlayerState>(old).Working);
+        var read = MessagePackSerializer.Deserialize<PlayerState>(old);
+        Assert.False(read.Working);
+        Assert.Equal(0, read.Way);
     }
 
     [Fact]
-    public void APlayerStateKeepsTheWayAndAnOlderOneIsSafe()
+    public void AWorkOf255DecodesAndReadsAsWayOneHundredTwentySeven()
     {
-        var sent = new PlayerState(5, new State(1, 2, 3), false, true, 2);
-        var back = MessagePackSerializer.Deserialize<PlayerState>(MessagePackSerializer.Serialize(sent));
-        Assert.Equal(2, back.Way);
-
-        var old = MessagePackSerializer.Serialize(new object[] { 5u, new State(1, 2, 3), true, true });
-        Assert.Equal(0, MessagePackSerializer.Deserialize<PlayerState>(old).Way);
+        var bytes = MessagePackSerializer.Serialize(new object[] { 5u, new State(1, 2, 3), false, (byte)255 });
+        var read = MessagePackSerializer.Deserialize<PlayerState>(bytes);
+        Assert.True(read.Working);
+        Assert.Equal(127, read.Way);
     }
 
     [Fact]

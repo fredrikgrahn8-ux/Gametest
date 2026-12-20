@@ -27,7 +27,7 @@ public class CellWorkTests
     {
         if (update)
         {
-            cell.Update(1, new PlayerState(turn, new State(x, z, 0), false, working));
+            cell.Update(1, PlayerState.Of(turn, new State(x, z, 0), false, working, 0));
         }
 
         var sent = cell.Work(turn);
@@ -223,7 +223,7 @@ public class CellWorkTests
     public void TheWorkIsCountedOncePerTurn()
     {
         var cell = Working();
-        cell.Update(1, new PlayerState(5, new State(AtX, 0, 0), false, true));
+        cell.Update(1, PlayerState.Of(5, new State(AtX, 0, 0), false, true, 0));
 
         var first = cell.Work(5);
         var second = cell.Work(5);
@@ -323,7 +323,7 @@ public class CellWorkTests
 
         for (var turn = 101u; turn <= 110; turn++)
         {
-            cell.Update(2, new PlayerState(turn, new State(AtX, -100, 0), false, true));
+            cell.Update(2, PlayerState.Of(turn, new State(AtX, -100, 0), false, true, 0));
             Step(cell, turn);
         }
 
@@ -349,7 +349,7 @@ public class CellWorkTests
     public void ANonMemberIsIgnored()
     {
         var cell = Working();
-        cell.Update(9, new PlayerState(1, new State(AtX, 0, 0), false, true));
+        cell.Update(9, PlayerState.Of(1, new State(AtX, 0, 0), false, true, 0));
 
         var sent = Step(cell, 1).Sent;
 

@@ -54,17 +54,30 @@ public interface IMessage
 
 /// <summary>
 /// Client to server, unreliable: the client's own state. <paramref name="Lamp"/> is whether the player wants the lamp
-/// on; false from an older sender. <paramref name="Working"/> is whether the work key is held; false from an older
-/// sender. <paramref name="Way"/> is the way the player wants to work, a <c>Gametest.Logic.Work.WorkWay</c> as a byte:
-/// 0 safe, 1 quiet, 2 fast; 0 from an older sender.
+/// on; false from an older sender. <paramref name="Work"/> holds two values packed in one byte so that a player's
+/// state stays within 24 bytes: <c>way * 2 + (working ? 1 : 0)</c>, where <see cref="Working"/> is whether the work
+/// key is held and <see cref="Way"/> is the way the player wants to work, a <c>Gametest.Logic.Work.WorkWay</c> as a
+/// byte (0 safe, 1 quiet, 2 fast). 0 from an older sender: not working, safe. Build one with <see cref="Of"/>.
 /// </summary>
 [MessagePackObject]
 public sealed record PlayerState(
     [property: Key(0)] uint Turn,
     [property: Key(1)] State State,
     [property: Key(2)] bool Lamp = false,
-    [property: Key(3)] bool Working = false,
-    [property: Key(4)] byte Way = 0) : IMessage;
+    [property: Key(3)] byte Work = 0) : IMessage
+{
+    /// <summary>Whether the work key is held.</summary>
+    [IgnoreMember]
+    public bool Working => (Work & 1) != 0;
+
+    /// <summary>The way the player wants to work, as a byte; a value above 2 is not a way.</summary>
+    [IgnoreMember]
+    public byte Way => (byte)(Work >> 1);
+
+    /// <summary>A state with the work key and the wanted way packed into <see cref="Work"/>.</summary>
+    public static PlayerState Of(uint turn, State state, bool lamp, bool working, byte way) =>
+        new(turn, state, lamp, (byte)((way * 2) + (working ? 1 : 0)));
+}
 
 /// <summary>
 /// Server to client, reliable: the answer to a login. <paramref name="Helmet"/> is the player's own helmet, a
