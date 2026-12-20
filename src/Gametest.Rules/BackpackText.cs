@@ -74,6 +74,54 @@ public static class BackpackText
         return parts.Count == 0 ? "" : "cells: " + string.Join(", ", parts);
     }
 
+    /// <summary>
+    /// The HUD line for the lamp, empty when it is not wanted: "lamp: on, 3600 W from cell pack, 30 Wh left" when the
+    /// server names a carried cell, "lamp: lighting" when it names none but a carried cell has charge, "lamp: out, the
+    /// cells are empty" when cells are carried and none has charge, "lamp: out, no cell carried" when none is. A
+    /// missing charge reads 0; a lamp id that is not a carried cell counts as none named.
+    /// </summary>
+    /// <param name="wanted">Whether the player wants the lamp on.</param>
+    /// <param name="lampThingId">The carried cell the lamp draws from now, from the newest <see cref="BackpackNow"/>; 0 for none.</param>
+    /// <param name="carried">What the backpack holds, in order, with each recipe.</param>
+    /// <param name="chargesWh">The charge of each in watt-hours, parallel to <paramref name="carried"/>; may be null or short.</param>
+    /// <returns>The line, or an empty string.</returns>
+    /// <exception cref="ArgumentException">A carried recipe is null.</exception>
+    public static string Lamp(bool wanted, int lampThingId, IReadOnlyList<(int Id, CrateRecipe Recipe)> carried, IReadOnlyList<int>? chargesWh)
+    {
+        ArgumentNullException.ThrowIfNull(carried);
+        if (!wanted)
+        {
+            return "";
+        }
+
+        var cells = 0;
+        var charged = false;
+        for (var i = 0; i < carried.Count; i++)
+        {
+            var recipe = carried[i].Recipe ?? throw new ArgumentException("a carried recipe is null.", nameof(carried));
+            var kind = CellThings.KindOf(recipe);
+            var wh = chargesWh is not null && i < chargesWh.Count ? Math.Max(0, chargesWh[i]) : 0;
+            if (kind == ThingKind.Crate)
+            {
+                continue;
+            }
+
+            cells++;
+            charged |= wh >= 1;
+            if (lampThingId != 0 && carried[i].Id == lampThingId)
+            {
+                return string.Create(CultureInfo.InvariantCulture, $"lamp: on, {Gametest.Logic.Things.Lamp.DrawW} W from {CrateLook.Name(kind)}, {wh} Wh left");
+            }
+        }
+
+        if (cells == 0)
+        {
+            return "lamp: out, no cell carried";
+        }
+
+        return charged ? "lamp: lighting" : "lamp: out, the cells are empty";
+    }
+
     /// <summary>The words for a refusal code; empty for none and for a code nobody knows.</summary>
     /// <param name="refusal">A <see cref="ThingRefusal"/> as sent in a <see cref="BackpackNow"/>.</param>
     /// <returns>The words.</returns>

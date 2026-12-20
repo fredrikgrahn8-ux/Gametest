@@ -100,11 +100,18 @@ public partial class Match : Node3D
     private Label hitLine = null!;
     private Label backpackLine = null!;
     private Label chargeLine = null!;
+    private Label lampLine = null!;
     private Label refusalLine = null!;
     private ulong refusalAtMs;
     private bool pickUpWasDown;
     private bool putDownWasDown;
     private bool giveWasDown;
+    private bool lampWasDown;
+    private bool lampWanted;
+    private int lampThingId;
+    private List<(int Id, CrateRecipe Recipe)> lampCarried = [];
+    private int[]? lampCharges;
+    private string lampKey = "";
     private ThingSeen[] carried = [];
     private int carriedG;
     private ulong hitLineAtMs;
@@ -362,6 +369,18 @@ public partial class Match : Node3D
         };
         chargeLine.AddThemeFontSizeOverride("font_size", 24);
         hud.AddChild(chargeLine);
+        lampLine = new Label
+        {
+            Visible = false,
+            AnchorTop = 1,
+            AnchorBottom = 1,
+            OffsetLeft = 16,
+            OffsetRight = 516,
+            OffsetTop = -156,
+            OffsetBottom = -120,
+        };
+        lampLine.AddThemeFontSizeOverride("font_size", 24);
+        hud.AddChild(lampLine);
         refusalLine = new Label
         {
             Visible = false,
@@ -656,7 +675,7 @@ public partial class Match : Node3D
         if (clientTurns.Tick(heldNow) is { } at)
         {
             lastSent = OwnState();
-            connection?.Send(new PlayerState(at, lastSent));
+            connection?.Send(new PlayerState(at, lastSent, lampWanted));
         }
     }
 
@@ -1511,6 +1530,32 @@ public partial class Match : Node3D
         }
 
         giveWasDown = giveDown;
+        var lampDown = Input.IsActionPressed("lamp");
+        if (lampDown && !lampWasDown)
+        {
+            lampWanted = !lampWanted;
+            GD.Print(lampWanted ? "match: lamp on" : "match: lamp off");
+            ShowLamp();
+        }
+
+        lampWasDown = lampDown;
+    }
+
+    /// <summary>Sets the lamp line from the wish and the newest backpack, and prints it when the cell named or the state changes.</summary>
+    private void ShowLamp()
+    {
+        var text = BackpackText.Lamp(lampWanted, lampThingId, lampCarried, lampCharges);
+        lampLine.Text = text;
+        lampLine.Visible = text.Length > 0;
+        var key = string.Join(',', text.Split(',').Take(2));
+        if (key != lampKey)
+        {
+            lampKey = key;
+            if (text.Length > 0)
+            {
+                GD.Print($"match: {text}");
+            }
+        }
     }
 
     private void Give()
@@ -1537,6 +1582,8 @@ public partial class Match : Node3D
         var measures = new List<CrateMeasures>();
         var recipes = new List<CrateRecipe>();
         var charges = new List<int>();
+        var lampList = new List<(int Id, CrateRecipe Recipe)>();
+        var lampWhs = new List<int>();
         for (var i = 0; i < carried.Length; i++)
         {
             try
@@ -1544,6 +1591,8 @@ public partial class Match : Node3D
                 var recipe = carried[i].Recipe.ToRecipe();
                 measures.Add(CrateMeasures.Of(recipe));
                 recipes.Add(recipe);
+                lampList.Add((carried[i].Id, recipe));
+                lampWhs.Add(now.ChargesWh is { } w && i < w.Length ? w[i] : 0);
                 charges.Add(now.ChargesWh is { } whs && i < whs.Length ? whs[i] : 0);
             }
             catch (ArgumentOutOfRangeException)
@@ -1564,6 +1613,10 @@ public partial class Match : Node3D
             GD.Print($"match: {chargeText}");
         }
 
+        lampCarried = lampList;
+        lampCharges = now.ChargesWh is null ? null : [.. lampWhs];
+        lampThingId = now.LampThingId;
+        ShowLamp();
         GD.Print($"match: backpack carries {carried.Length}: {text}");
         if (now.Refusal != 0)
         {
@@ -1615,6 +1668,12 @@ public partial class Match : Node3D
         carriedG = 0;
         backpackLine.Visible = false;
         chargeLine.Visible = false;
+        lampLine.Visible = false;
+        lampWanted = false;
+        lampThingId = 0;
+        lampCarried = [];
+        lampCharges = null;
+        lampKey = "";
         refusalLine.Visible = false;
         workSites.Visible = w.WorkSites;
         dayClock.Sample(w.DayMs, w.DayFixed, (long)Time.GetTicksMsec());

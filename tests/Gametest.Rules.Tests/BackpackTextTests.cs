@@ -78,4 +78,47 @@ public class BackpackTextTests
     [Fact]
     public void ANullRecipeInTheCarriedListIsRefused() =>
         Assert.Throws<ArgumentException>(() => BackpackText.Charges([null!], [0]));
+
+    private static readonly (int Id, CrateRecipe Recipe)[] OnePack = [(18, CellThings.Pack)];
+
+    [Fact]
+    public void AnUnwantedLampIsAnEmptyLine() =>
+        Assert.Equal("", BackpackText.Lamp(false, 18, OnePack, [30]));
+
+    [Fact]
+    public void ALampDrawingFromThePackNamesItAndItsCharge() =>
+        Assert.Equal("lamp: on, 3600 W from cell pack, 30 Wh left", BackpackText.Lamp(true, 18, OnePack, [30]));
+
+    [Fact]
+    public void ALampDrawingFromTheCassetteNamesTheCassette() =>
+        Assert.Equal(
+            "lamp: on, 3600 W from cassette, 10000 Wh left",
+            BackpackText.Lamp(true, 19, [(18, CellThings.Pack), (19, CellThings.Cassette)], [0, 10_000]));
+
+    [Fact]
+    public void ACellWithChargeAndNoNamedCellIsLighting() =>
+        Assert.Equal("lamp: lighting", BackpackText.Lamp(true, 0, OnePack, [30]));
+
+    [Fact]
+    public void CellsWithoutChargeAreOut() =>
+        Assert.Equal("lamp: out, the cells are empty", BackpackText.Lamp(true, 0, OnePack, [0]));
+
+    [Fact]
+    public void ACrateOnlyOrNothingCarriedIsNoCell()
+    {
+        Assert.Equal("lamp: out, no cell carried", BackpackText.Lamp(true, 0, [(1, CrateRecipe.First)], [0]));
+        Assert.Equal("lamp: out, no cell carried", BackpackText.Lamp(true, 0, [], []));
+    }
+
+    [Fact]
+    public void AMissingChargeReadsZero() =>
+        Assert.Equal("lamp: on, 3600 W from cell pack, 0 Wh left", BackpackText.Lamp(true, 18, OnePack, null));
+
+    [Fact]
+    public void ALampIdNotAmongTheCarriedIsNoId() =>
+        Assert.Equal("lamp: lighting", BackpackText.Lamp(true, 99, OnePack, [30]));
+
+    [Fact]
+    public void ANullRecipeInTheLampListIsRefused() =>
+        Assert.Throws<ArgumentException>(() => BackpackText.Lamp(true, 0, [(1, null!)], [0]));
 }
