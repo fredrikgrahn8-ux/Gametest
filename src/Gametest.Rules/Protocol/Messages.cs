@@ -5,7 +5,7 @@ namespace Gametest.Rules.Protocol;
 /// <summary>Constants both sides of the wire agree on.</summary>
 public static class Protocol
 {
-    public const int Version = 21;
+    public const int Version = 22;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
 
@@ -50,6 +50,7 @@ public readonly record struct State(
 [UnionTag(typeof(JobNow), 22)]
 [UnionTag(typeof(UseAbility), 23)]
 [UnionTag(typeof(AbilityUsed), 24)]
+[UnionTag(typeof(DoSafely), 25)]
 public interface IMessage
 {
 }
@@ -464,7 +465,9 @@ public sealed record PlaceThing(
 /// 3 went off); <paramref name="Alarm"/> whether the player's alarm sounds. The last three are 0, 0 and false from an
 /// older sender. Also sent when the disturbance, its phase or the alarm changes. <paramref name="OtherHand"/> whether
 /// the step in progress has turns worked by another player, so that working it starts it over; false from an older
-/// sender.
+/// sender. <paramref name="Safely"/> whether the player is doing it all safely; <paramref name="SafelyWhy"/> a
+/// <c>Gametest.Logic.Work.SafelyReason</c> as a byte, why a run was refused or stopped, 0 for none; false and 0 from
+/// an older sender.
 /// </summary>
 [MessagePackObject]
 public sealed record JobNow(
@@ -477,7 +480,16 @@ public sealed record JobNow(
     [property: Key(6)] byte Disturbance = 0,
     [property: Key(7)] byte DisturbancePhase = 0,
     [property: Key(8)] bool Alarm = false,
-    [property: Key(9)] bool OtherHand = false) : IMessage;
+    [property: Key(9)] bool OtherHand = false,
+    [property: Key(10)] bool Safely = false,
+    [property: Key(11)] byte SafelyWhy = 0) : IMessage;
+
+/// <summary>
+/// Client to server, reliable: the player wants to do the silo all safely (<paramref name="On"/>) or to stop. The
+/// answer is the next <see cref="JobNow"/>.
+/// </summary>
+[MessagePackObject]
+public sealed record DoSafely([property: Key(0)] bool On) : IMessage;
 
 /// <summary>
 /// Client to server, reliable: press the ability <paramref name="Slot"/> (1 or 2) of the tool <paramref name="ThingId"/>,

@@ -796,7 +796,7 @@ public class CodecTests
     }
 
     [Fact]
-    public void ProtocolVersionIsTwentyOne() => Assert.Equal(21, Gametest.Rules.Protocol.Protocol.Version);
+    public void ProtocolVersionIsTwentyTwo() => Assert.Equal(22, Gametest.Rules.Protocol.Protocol.Version);
 
     [Fact]
     public void AUseAbilityRoundTripsAsAMessageWithItsFieldsAndHasUnionTagTwentyThree()
@@ -917,6 +917,29 @@ public class CodecTests
 
         var old = MessagePackSerializer.Deserialize<JobNow>(MessagePackSerializer.Serialize(new object[] { (byte)1, 0, false, (byte)0, (byte)2, 1000, (byte)0, (byte)0, false }));
         Assert.False(old.OtherHand);
+    }
+
+    [Fact]
+    public void ADoSafelyRoundTripsAsAMessageWithItsFieldAndHasUnionTagTwentyFive()
+    {
+        var bytes = MessagePackSerializer.Serialize<IMessage>(new DoSafely(true));
+        var back = Assert.IsType<DoSafely>(MessagePackSerializer.Deserialize<IMessage>(bytes));
+        Assert.True(back.On);
+        var array = MessagePackSerializer.Deserialize<object[]>(bytes);
+        Assert.Equal(25, Convert.ToInt32(array[0], System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
+    public void AJobNowDoingItSafelyRoundTripsAndAnOlderOneReadsFalse()
+    {
+        var sent = new JobNow(0, 10, true, 0, 0, 1000, 0, 0, false, false, true, 4);
+        var back = Assert.IsType<JobNow>(MessagePackSerializer.Deserialize<IMessage>(MessagePackSerializer.Serialize<IMessage>(sent)));
+        Assert.True(back.Safely);
+        Assert.Equal(4, back.SafelyWhy);
+
+        var old = MessagePackSerializer.Deserialize<JobNow>(MessagePackSerializer.Serialize(new object[] { (byte)1, 0, false, (byte)0, (byte)2, 1000, (byte)0, (byte)0, false, false }));
+        Assert.False(old.Safely);
+        Assert.Equal(0, old.SafelyWhy);
     }
 
     [Fact]
