@@ -50,10 +50,10 @@ public sealed class PostgresLedgerStore : ILedgerStore
 
     private const string DeletePlace = "DELETE FROM ledger_places WHERE asset = $1";
 
-    // The holders are the players and the ground, as LedgerAccount.IsHolder says.
+    // The holders are the players, the ground and the things' accounts, as LedgerAccount.IsHolder says.
     private const string SumQuery = """
         SELECT
-          (SELECT COALESCE(SUM(balance), 0)::bigint FROM ledger_balances WHERE asset = $1 AND (account LIKE 'player:%' OR account = 'ground')),
+          (SELECT COALESCE(SUM(balance), 0)::bigint FROM ledger_balances WHERE asset = $1 AND (account LIKE 'player:%' OR account = 'ground' OR account LIKE 'thing:%')),
           (SELECT COALESCE(SUM(amount), 0)::bigint FROM ledger_transfers WHERE asset = $1 AND from_account LIKE 'source:%'),
           (SELECT COALESCE(SUM(amount), 0)::bigint FROM ledger_transfers WHERE asset = $1 AND to_account LIKE 'sink:%'),
           (SELECT COUNT(*) FROM ledger_transfers WHERE asset = $1)

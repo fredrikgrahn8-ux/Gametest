@@ -172,4 +172,22 @@ public class TransferTests
         Assert.False(LedgerAssets.IsThing(null));
         Assert.Throws<ArgumentOutOfRangeException>(() => LedgerAssets.Crate(0));
     }
+
+    [Fact]
+    public void TheWorldChargesAThingAccountWithCells() =>
+        Assert.Equal(BookOutcome.Booked, Transfer.Check(Make(from: "source:world-charged", to: "thing:7", amount: 10_000)));
+
+    [Theory]
+    [InlineData("ground", "thing:7")]
+    [InlineData("thing:7", "player:1")]
+    public void ACrateNeverMovesFromOrToAThingAccount(string from, string to) =>
+        Assert.Equal(BookOutcome.Invalid, Transfer.Check(new Transfer("k1", from, to, 1, "thing", "crate-7")));
+
+    [Fact]
+    public void AMisspeltChargeSourceIsUnknown() =>
+        Assert.Equal(BookOutcome.UnknownAccount, Transfer.Check(Make(from: "source:world-chargd", to: "thing:7")));
+
+    [Fact]
+    public void AThingAccountMayGiveCellsToAPlayer() =>
+        Assert.Equal(BookOutcome.Booked, Transfer.Check(Make(from: "thing:7", to: "player:1", amount: 5)));
 }

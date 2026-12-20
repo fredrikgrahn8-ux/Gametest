@@ -396,4 +396,41 @@ public class LedgerBookTests
         Assert.Equal(BookOutcome.Duplicate, book.Book(Move("copy", "source:world-placed", "ground"), 7, 7));
         Assert.Equal([new ThingHolding(Crate, "player:1", 0, 0)], book.Things());
     }
+
+    [Fact]
+    public void AChargedThingHoldsItsCellsAsMoney()
+    {
+        var book = new LedgerBook();
+        Assert.Equal(BookOutcome.Booked, book.Book(T("charge-3", "source:world-charged", "thing:3", 10_000)));
+        Assert.Equal(10_000, book.BalanceOf("thing:3"));
+        var sum = book.Sum();
+        Assert.Equal(new LedgerSum(10_000, 10_000, 0, 1), sum);
+        Assert.True(sum.Holds);
+        Assert.Equal(BookOutcome.Duplicate, book.Book(T("charge-3", "source:world-charged", "thing:3", 10_000)));
+        Assert.Equal(sum, book.Sum());
+    }
+
+    [Fact]
+    public void AThingAccountNeverGoesBelowZeroAndGivesToAPlayer()
+    {
+        var book = new LedgerBook();
+        book.Book(T("charge-3", "source:world-charged", "thing:3", 10_000));
+        Assert.Equal(BookOutcome.Lacking, book.Book(T("draw-1", "thing:3", "player:1", 10_001)));
+        Assert.Equal(BookOutcome.Booked, book.Book(T("draw-2", "thing:3", "player:1", 2750)));
+        Assert.Equal(7250, book.BalanceOf("thing:3"));
+        Assert.Equal(2750, book.BalanceOf("player:1"));
+        Assert.Equal(10_000, book.Sum().Exists);
+    }
+
+    [Fact]
+    public void AThingAccountIsNotAThingAndTheChargeLeavesACratesSumAlone()
+    {
+        var book = new LedgerBook();
+        Assert.Equal(BookOutcome.Booked, book.Book(Move("place-crate-3", "source:world-placed", "ground", "crate-3")));
+        var before = book.Sum("crate-3");
+        book.Book(T("charge-3", "source:world-charged", "thing:3", 10_000));
+        Assert.Equal(before, book.Sum("crate-3"));
+        Assert.DoesNotContain(book.Things(), t => t.Owner.StartsWith("thing:", StringComparison.Ordinal));
+        Assert.Equal(10_000, book.Sum().Exists);
+    }
 }

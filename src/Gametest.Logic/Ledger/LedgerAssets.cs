@@ -3,7 +3,7 @@ using System.Globalization;
 namespace Gametest.Logic.Ledger;
 
 /// <summary>
-/// What a transfer moves: <see cref="Cells"/>, the money, or one thing, written <c>crate-&lt;id&gt;</c> with a positive id
+/// What a transfer moves: <see cref="Cells"/>, the money (a thing's charge is counted in cells, one cell a Wh), or one thing, written <c>crate-&lt;id&gt;</c> with a positive id
 /// in plain digits. A thing is moved one at a time and is held by at most one account.
 /// </summary>
 public static class LedgerAssets
