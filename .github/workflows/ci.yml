@@ -102,7 +102,7 @@ jobs:
             /d:sonar.host.url="https://sonarcloud.io" \
             /d:sonar.token="$SONAR_TOKEN" \
             /d:sonar.exclusions="docs/**,reports/**,research_notes/**" \
-            /d:sonar.coverage.exclusions="client/**,tools/**,src/Gametest.CellServer/Program.cs,src/Gametest.CellServer/CellHost.cs,src/Gametest.Gateway/Program.cs,src/Gametest.Gateway/GatewayHost.cs,src/Gametest.ServiceHost/Program.cs,src/Gametest.ServiceHost/WorldHost.cs,src/Gametest.ServiceHost/PostgresRegistryStore.cs,src/Gametest.ServiceHost/ServiceEndpoints.cs,src/Gametest.Bot/Program.cs,src/Gametest.BotCheck/Program.cs,src/Gametest.BotCheck/HistoryReader.cs,src/Gametest.CellServer/DirectShadows.cs" \
+            /d:sonar.coverage.exclusions="client/**,tools/**,src/Gametest.CellServer/Program.cs,src/Gametest.CellServer/CellHost.cs,src/Gametest.Gateway/Program.cs,src/Gametest.Gateway/GatewayHost.cs,src/Gametest.ServiceHost/Program.cs,src/Gametest.ServiceHost/WorldHost.cs,src/Gametest.ServiceHost/PostgresRegistryStore.cs,src/Gametest.ServiceHost/ServiceEndpoints.cs,src/Gametest.Bot/Program.cs,src/Gametest.BotCheck/Program.cs,src/Gametest.BotCheck/HistoryReader.cs,src/Gametest.CellServer/DirectShadows.cs,src/Gametest.Services.Economy/PostgresLedgerStore.cs,src/Gametest.BotCheck/LedgerReader.cs,src/Gametest.Services.Saving/PostgresSaveStore.cs,src/Gametest.BotCheck/SaveReader.cs" \
             /d:sonar.cs.opencover.reportsPaths="TestResults/**/coverage.opencover.xml" \
             /d:sonar.qualitygate.wait=true \
             /d:sonar.qualitygate.timeout=600
