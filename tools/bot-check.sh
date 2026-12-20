@@ -18,7 +18,54 @@
 # (bots-crates-corner in the full form): a crate at each even bot's place, which the bots pick up, give and put down.
 # The gateway's address and the registry's connection string are the published cluster's, unless
 # BOT_CHECK_GATEWAY and BOT_CHECK_REGISTRY say otherwise. The floors are read from thresholds/bot-check.json, if there.
+# When a check of this script is red but the bot check program's own verdict is green, the last verdict line is still
+# red: "bot check: red: the script's checks above failed". tools/bot-check.test.sh tests the two helpers below.
 set -euo pipefail
+
+# Whether cellserver-1's log since $1 (the unpause) says "it stops". Read up to three times, 2 s apart, each read bounded
+# (BOT_CHECK_LOG_READ_SECONDS, 10 s); a log read fine without the line stays red. When red, prints the red line and,
+# when the last read itself failed, why.
+woken_server_stopped() {
+    local since="$1" bound="${BOT_CHECK_LOG_READ_SECONDS:-10}" attempt log read_status reason="" err
+    err="$(mktemp)"
+    for attempt in 1 2 3; do
+        read_status=0
+        log="$(timeout "$bound" docker compose logs --no-color --since "$since" cellserver-1 2>"$err")" || read_status=$?
+        if grep -q "it stops" <<<"$log"; then
+            rm -f "$err"
+            return 0
+        fi
+        if [[ "$read_status" == 124 ]]; then
+            reason="it timed out after $bound s"
+        elif [[ "$read_status" != 0 ]]; then
+            reason="exit $read_status: $(tr '\n' ' ' <"$err" | sed 's/ *$//')"
+        else
+            reason=""
+        fi
+        if [[ "$attempt" != 3 ]]; then
+            sleep 2
+        fi
+    done
+    rm -f "$err"
+    echo "bot check: red: cellserver-1 did not stop after it woke"
+    if [[ -n "$reason" ]]; then
+        echo "bot check: the log read of cellserver-1 failed: $reason"
+    fi
+    return 1
+}
+
+# The last verdict line when a check of this script failed ($1, the script's status, not 0) but the bot check program
+# was green ($2, its exit status, 0): otherwise its "bot check: green" would be the last.
+script_checks_verdict() {
+    if [[ "$1" != 0 ]] && [[ "$2" == 0 ]]; then
+        echo "bot check: red: the script's checks above failed"
+    fi
+}
+
+# Sourced (by tools/bot-check.test.sh): the helpers only.
+if [[ "${BASH_SOURCE[0]}" != "$0" ]]; then
+    return 0
+fi
 
 if [[ $# -ne 1 ]]; then
     echo "usage: bot-check.sh <cluster-dir>" >&2
@@ -239,14 +286,12 @@ if ! docker compose logs "$world_service" | grep "cell server 1 is silent" >/dev
     echo "bot check: red: cellserver-1 was not replaced while it was frozen"
     status=1
 fi
-# Woken after it was replaced, cellserver-1 stops: its log since the unpause says so. One bounded read, tested by a
-# here-string as in log_of; the bot check is told the stop with --frozen-stopped.
+# Woken after it was replaced, cellserver-1 stops: its log since the unpause says so (woken_server_stopped). The bot
+# check is told the stop with --frozen-stopped.
 frozen_stopped_args=()
-woken_log="$(timeout 10 docker compose logs --no-color --since "$unpaused_at" cellserver-1 2>/dev/null || true)"
-if grep -q "it stops" <<<"$woken_log"; then
+if woken_server_stopped "$unpaused_at"; then
     frozen_stopped_args=(--frozen-stopped)
 else
-    echo "bot check: red: cellserver-1 did not stop after it woke"
     status=1
 fi
 if [[ -n "${killed_at:-}" ]]; then
@@ -296,6 +341,7 @@ if [[ -n "${killed_at:-}" ]]; then
 fi
 dotnet "$dir/botcheck/Gametest.BotCheck.dll" --registry "$registry" --bots "$records" --cell-moves "$moves" \
     --floors "$root/thresholds/bot-check.json" "${fault_args[@]}" --frozen-server 1 --frozen-at "$frozen_at" "${frozen_stopped_args[@]}" || check_status=$?
+script_checks_verdict "$status" "$check_status"
 if [[ "$check_status" != 0 ]]; then
     status=1
 fi
