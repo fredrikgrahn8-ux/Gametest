@@ -7,6 +7,7 @@ using Gametest.Rules;
 using Gametest.Rules.Ledger;
 using Gametest.Rules.Load;
 using Gametest.Rules.Protocol;
+using Gametest.Rules.Saving;
 using Gametest.Rules.Sending;
 using MessagePack;
 using NATS.Client.Core;
@@ -42,6 +43,12 @@ public sealed class CellHost
 
     // In a turn with a held hand-over, the report's reply, and one report again after a Stale, are awaited this long in all.
     private static readonly TimeSpan ReportWait = TimeSpan.FromMilliseconds(40);
+
+    /// <summary>
+    /// A save is sent only while the world module has answered one of this server's reports within this time: a server
+    /// woken after a freeze saves nothing before it learns it was replaced. The AI's first figure of 20 December 2026.
+    /// </summary>
+    public static readonly TimeSpan SaveFreshFor = TimeSpan.FromSeconds(2);
 
     // A hand-over held longer than this is said once.
     private const uint HeldTooLongTurns = 10;
@@ -111,6 +118,14 @@ public sealed class CellHost
     private bool cratesPlaced;
     private DateTimeOffset verdictAt = DateTimeOffset.UtcNow;
     private bool silentSaid;
+
+    // The players adopted this turn, saved at once; the saves sent and the saving service's answers, logged every 10 s.
+    private readonly List<int> adoptedThisTurn = [];
+    private long savesSent;
+    private long savesAnswered;
+    private long playersSaved;
+    private long playersKept;
+    private long saveLoggedAtMs;
 
     public CellHost(Cell cell, Preset preset, int server, long fence, PartitionMap map, string serverCommit, INatsClient nats, CellInbox inbox, TextWriter log)
     {
@@ -285,6 +300,7 @@ public sealed class CellHost
 
         await BookAsync(turn, cancellation).ConfigureAwait(false);
         await AskThingsAsync(turn, cancellation).ConfigureAwait(false);
+        await SaveAsync(turn, cancellation).ConfigureAwait(false);
 
         AddFiguresAtWindowEnd(toPlayers);
         foreach (var (playerId, reliable, message) in toPlayers)
@@ -492,6 +508,55 @@ public sealed class CellHost
         catch (NatsException)
         {
             // Asked again in two seconds.
+        }
+    }
+
+    /// <summary>
+    /// The saving service's answers that came since the last turn are counted; then, on a save turn
+    /// (<see cref="Cell.SavesAt"/>) every member, and otherwise the players adopted this turn, are sent to the saving
+    /// service, but only while the world module has answered a report within <see cref="SaveFreshFor"/>. A failed send
+    /// is not a failure: the next save comes. Every 10 s, once a save was answered, the saving is logged.
+    /// </summary>
+    private async Task SaveAsync(uint turn, CancellationToken cancellation)
+    {
+        while (inbox.TryReadSaveReply(out var data))
+        {
+            // A reply that is not a save reply, such as the service's error reply, counts for nothing.
+            if (Codec.TryDecodeInternal<SaveReply>(data) is { } reply && reply.IsValid())
+            {
+                savesAnswered++;
+                playersSaved += reply.Saved;
+                playersKept += reply.Kept;
+            }
+        }
+
+        var adopted = adoptedThisTurn.ToList();
+        adoptedThisTurn.Clear();
+        var fresh = DateTimeOffset.UtcNow - verdictAt <= SaveFreshFor;
+        IReadOnlyList<HandOver> players = Cell.SavesAt(turn)
+            ? cell.Saves()
+            : [.. adopted.Distinct().Select(cell.SaveOf).OfType<HandOver>()];
+        if (fresh && players.Count > 0)
+        {
+            try
+            {
+                var request = Saves.Request(server, fence, turn, players, partition);
+                await nats.PublishAsync(Subjects.SavingSave, Codec.EncodeInternal(request), replyTo: inbox.SavedSubject, cancellationToken: cancellation).ConfigureAwait(false);
+                savesSent++;
+            }
+            catch (NatsException)
+            {
+                // The next save comes.
+            }
+        }
+
+        var now = bookingClock.ElapsedMilliseconds;
+        if (savesAnswered > 0 && now - saveLoggedAtMs >= 10_000)
+        {
+            saveLoggedAtMs = now;
+            await log.WriteLineAsync(string.Create(
+                CultureInfo.InvariantCulture,
+                $"saving: sent {savesSent} saves, {savesAnswered} answered; {playersSaved} players saved, {playersKept} kept as older")).ConfigureAwait(false);
         }
     }
 
@@ -961,6 +1026,7 @@ public sealed class CellHost
         {
             cell.Adopt(handOver);
             forwards.Remove(handOver.PlayerId);
+            adoptedThisTurn.Add(handOver.PlayerId);
         }
         catch (InvalidOperationException)
         {
@@ -1216,6 +1282,11 @@ public sealed class CellInbox : IAsyncDisposable
     // The economy service's answers to the things requests, each with the turn its subject names.
     private readonly Channel<(uint Asked, byte[] Data)> thingsReplies = Channel.CreateUnbounded<(uint Asked, byte[] Data)>(new UnboundedChannelOptions { SingleReader = true });
     private readonly INatsSub<byte[]> thingsSub;
+
+    // The saving service's answers to the saves.
+    private readonly Channel<byte[]> saveReplies = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = true });
+    private readonly INatsSub<byte[]> savedSub;
+
     // Outside the inbox prefix: the library takes subjects under it for exact names only (see Subjects.ThingsAnswersRoot).
     private readonly string thingsPrefix;
     private readonly CancellationTokenSource stop = new();
@@ -1227,13 +1298,14 @@ public sealed class CellInbox : IAsyncDisposable
     private readonly string shadowsSubject;
     private readonly string takenSubject;
 
-    private CellInbox(int server, INatsSub<byte[]> cellSub, INatsSub<byte[]> partitionSub, INatsSub<byte[]> verdictSub, INatsSub<byte[]> bookedSub, INatsSub<byte[]> thingsSub)
+    private CellInbox(int server, INatsSub<byte[]> cellSub, INatsSub<byte[]> partitionSub, INatsSub<byte[]> verdictSub, INatsSub<byte[]> bookedSub, INatsSub<byte[]> thingsSub, INatsSub<byte[]> savedSub)
     {
         this.cellSub = cellSub;
         this.partitionSub = partitionSub;
         this.verdictSub = verdictSub;
         this.bookedSub = bookedSub;
         this.thingsSub = thingsSub;
+        this.savedSub = savedSub;
         thingsPrefix = thingsSub.Subject[..^1];
         joinedSubject = Subjects.Cell(server, "joined");
         leftSubject = Subjects.Cell(server, "left");
@@ -1246,7 +1318,8 @@ public sealed class CellInbox : IAsyncDisposable
             Task.Run(() => PumpAsync(partitionSub, _ => IncomingKind.PartitionChanged), CancellationToken.None),
             Task.Run(PumpVerdictsAsync, CancellationToken.None),
             Task.Run(PumpBookRepliesAsync, CancellationToken.None),
-            Task.Run(PumpThingsRepliesAsync, CancellationToken.None));
+            Task.Run(PumpThingsRepliesAsync, CancellationToken.None),
+            Task.Run(PumpSaveRepliesAsync, CancellationToken.None));
     }
 
     /// <summary>The subject the world module answers this instance's reports on; no other instance listens there.</summary>
@@ -1254,6 +1327,9 @@ public sealed class CellInbox : IAsyncDisposable
 
     /// <summary>The subject the economy service answers this instance's bookings on.</summary>
     public string BookedSubject => bookedSub.Subject;
+
+    /// <summary>The subject the saving service answers this instance's saves on.</summary>
+    public string SavedSubject => savedSub.Subject;
 
     /// <summary>The subject the economy service answers the things request asked in <paramref name="turn"/> on.</summary>
     public string ThingsSubject(uint turn) => thingsPrefix + turn.ToString(CultureInfo.InvariantCulture);
@@ -1272,7 +1348,8 @@ public sealed class CellInbox : IAsyncDisposable
         var verdictSub = await nats.Connection.SubscribeCoreAsync<byte[]>(nats.Connection.NewInbox(), cancellationToken: cancellation).ConfigureAwait(false);
         var bookedSub = await nats.Connection.SubscribeCoreAsync<byte[]>(nats.Connection.NewInbox(), cancellationToken: cancellation).ConfigureAwait(false);
         var thingsSub = await nats.Connection.SubscribeCoreAsync<byte[]>(Subjects.ThingsAnswers(Guid.NewGuid().ToString("N")), cancellationToken: cancellation).ConfigureAwait(false);
-        var inbox = new CellInbox(server, cellSub, partitionSub, verdictSub, bookedSub, thingsSub);
+        var savedSub = await nats.Connection.SubscribeCoreAsync<byte[]>(nats.Connection.NewInbox(), cancellationToken: cancellation).ConfigureAwait(false);
+        var inbox = new CellInbox(server, cellSub, partitionSub, verdictSub, bookedSub, thingsSub, savedSub);
         try
         {
             // The PONG comes after the server has taken the SUBs.
@@ -1298,6 +1375,7 @@ public sealed class CellInbox : IAsyncDisposable
         await verdictSub.DisposeAsync().ConfigureAwait(false);
         await bookedSub.DisposeAsync().ConfigureAwait(false);
         await thingsSub.DisposeAsync().ConfigureAwait(false);
+        await savedSub.DisposeAsync().ConfigureAwait(false);
         try
         {
             await pumps.ConfigureAwait(false);
@@ -1327,6 +1405,8 @@ public sealed class CellInbox : IAsyncDisposable
 
     internal bool TryReadBookReply(out byte[] data) => bookReplies.Reader.TryRead(out data!);
 
+    internal bool TryReadSaveReply(out byte[] data) => saveReplies.Reader.TryRead(out data!);
+
     internal bool TryReadThingsReply(out uint asked, out byte[] data)
     {
         var read = thingsReplies.Reader.TryRead(out var reply);
@@ -1345,6 +1425,15 @@ public sealed class CellInbox : IAsyncDisposable
             {
                 thingsReplies.Writer.TryWrite((asked, data));
             }
+        }
+    }
+
+    private async Task PumpSaveRepliesAsync()
+    {
+        await foreach (var message in savedSub.Msgs.ReadAllAsync(stop.Token).ConfigureAwait(false))
+        {
+            // An error reply from the service has no body this can read; it counts for nothing.
+            saveReplies.Writer.TryWrite(message.Data ?? []);
         }
     }
 

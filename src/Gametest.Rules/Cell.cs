@@ -292,6 +292,21 @@ public sealed class Cell
     public const uint LumpEveryTurns = 50;
 
     /// <summary>
+    /// The members are saved every this many turns: every five seconds. The AI's first figure of 20 December 2026; the
+    /// owner changes it by playing.
+    /// </summary>
+    public const uint SaveEveryTurns = 50;
+
+    /// <summary>
+    /// The turn within <see cref="SaveEveryTurns"/> on which the members are saved: half way between the lumps of
+    /// <see cref="LumpEveryTurns"/>. The AI's first figure of 20 December 2026.
+    /// </summary>
+    public const uint SaveAtTurn = 25;
+
+    /// <summary>Whether the members are saved in <paramref name="turn"/>.</summary>
+    public static bool SavesAt(uint turn) => turn % SaveEveryTurns == SaveAtTurn;
+
+    /// <summary>
     /// A lamp draws only for a member whose last state was taken within this many turns of the turn: a server woken
     /// after a freeze does not draw for the players it has lost. The AI's first figure of 20 December 2026.
     /// </summary>
@@ -1111,6 +1126,28 @@ public sealed class Cell
             ChargesWh: [.. released.Select(r => r.ChargeWh)],
             DrawnWh: [.. released.Select(r => r.DrawnWh)]);
     }
+
+    /// <summary>
+    /// Every member, in id order, as <see cref="Release"/> would hand it over, but changing nothing: no charge is released
+    /// and no bridge is made. The carried ids are a copy; <see cref="HandOver.ChargesWh"/> and
+    /// <see cref="HandOver.DrawnWh"/> are empty, for the charge is the ledger's.
+    /// </summary>
+    public IReadOnlyList<HandOver> Saves() => [.. members.Select(m => SaveOf(m.Key, m.Value))];
+
+    /// <summary>One member as <see cref="Saves"/> has it; null for a player that is not a member.</summary>
+    public HandOver? SaveOf(int playerId) => members.TryGetValue(playerId, out var member) ? SaveOf(playerId, member) : null;
+
+    private static HandOver SaveOf(int playerId, Member member) =>
+        new(
+            playerId,
+            member.State,
+            member.LastTurn,
+            Place: member.Place,
+            Helmet: (byte)member.Helmet,
+            Suit: (byte)member.Condition.Suit,
+            Body: (byte)member.Condition.Body,
+            ShotTurn: member.ShotTurn,
+            Carried: [.. member.Carried]);
 
     /// <summary>
     /// Moves a released player's bridge to a state its client sent after the release, which the cell server also
