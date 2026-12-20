@@ -2477,7 +2477,14 @@ public sealed class Cell
         public bool Working { get; private set; }
 
         /// <summary>Its job at the silo: its own, begun fresh when it joins, is adopted or is taken up (Ruling 4).</summary>
-        public JobProgress Job { get; } = new(Gametest.Logic.Work.Silo.Steps);
+        public JobProgress Job { get; } = NewJob();
+
+        private static JobProgress NewJob()
+        {
+            var job = new JobProgress(Gametest.Logic.Work.Silo.Steps);
+            job.ChooseWay(Gametest.Logic.Work.WorkWay.Fast, ServerTurnsPerSecond);
+            return job;
+        }
 
         /// <summary>The step it worked in the last counted turn; null when it did not work.</summary>
         public WorkStep? WorkingStep { get; set; }

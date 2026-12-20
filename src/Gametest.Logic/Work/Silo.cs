@@ -4,11 +4,11 @@ namespace Gametest.Logic.Work;
 /// The silo: where it stands, how far a hand reaches it, and the four steps of working it. These are the AI's
 /// first figures of 20 December 2026, not the owner's.
 /// <list type="table">
-/// <listheader><term>Step</term><description>seconds, sound, vibration</description></listheader>
-/// <item><term>break the casing</term><description>40 s, 150, 40</description></item>
-/// <item><term>bypass the lock</term><description>30 s, 20, 5</description></item>
-/// <item><term>release the vessel</term><description>30 s, 120, 100</description></item>
-/// <item><term>lift aboard</term><description>20 s, 60, 120</description></item>
+/// <listheader><term>Step</term><description>fast / quiet / safe: seconds, sound, vibration</description></listheader>
+/// <item><term>break the casing</term><description>40 s, 150, 40 / 220 s, 20, 5 / 120 s, 60, 20</description></item>
+/// <item><term>bypass the lock</term><description>30 s, 20, 5 / 165 s, 5, 1 / 90 s, 10, 3</description></item>
+/// <item><term>release the vessel</term><description>30 s, 120, 100 / 165 s, 15, 10 / 90 s, 50, 40</description></item>
+/// <item><term>lift aboard</term><description>20 s, 60, 120 / 110 s, 10, 15 / 60 s, 30, 50</description></item>
 /// </list>
 /// </summary>
 public static class Silo
@@ -31,17 +31,20 @@ public static class Silo
     /// <summary>How far from the centre a hand reaches the silo, in centimetres.</summary>
     public const int ReachCm = 350;
 
-    /// <summary>The four steps, in order.</summary>
-    public static IReadOnlyList<WorkStep> Steps { get; } =
+    /// <summary>The four steps, in order, each in its three ways.</summary>
+    public static IReadOnlyList<JobStep> Steps { get; } =
     [
-        new("break the casing", 40, 150, 40),
-        new("bypass the lock", 30, 20, 5),
-        new("release the vessel", 30, 120, 100),
-        new("lift aboard", 20, 60, 120),
+        Step("break the casing", (40, 150, 40), (220, 20, 5), (120, 60, 20)),
+        Step("bypass the lock", (30, 20, 5), (165, 5, 1), (90, 10, 3)),
+        Step("release the vessel", (30, 120, 100), (165, 15, 10), (90, 50, 40)),
+        Step("lift aboard", (20, 60, 120), (110, 10, 15), (60, 30, 50)),
     ];
 
-    /// <summary>The seconds of all the steps together.</summary>
-    public static int TotalSeconds => Steps.Sum(s => s.Seconds);
+    /// <summary>The seconds of all the steps together in one way.</summary>
+    /// <param name="way">The way.</param>
+    /// <returns>The sum of the steps' seconds in that way.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="way"/> is not a way.</exception>
+    public static int TotalSeconds(WorkWay way) => Steps.Sum(s => s.In(way).Seconds);
 
     /// <summary>Whether a point is within reach: its ground distance to the centre is at most <see cref="ReachCm"/>.</summary>
     /// <param name="xCm">East position in centimetres.</param>
@@ -58,4 +61,14 @@ public static class Silo
 
         return (dx * dx) + (dz * dz) <= (long)ReachCm * ReachCm;
     }
+
+    private static JobStep Step(
+        string name,
+        (int Seconds, int Sound, int Vibration) fast,
+        (int Seconds, int Sound, int Vibration) quiet,
+        (int Seconds, int Sound, int Vibration) safe) =>
+        new(
+            new(name, fast.Seconds, fast.Sound, fast.Vibration),
+            new(name, quiet.Seconds, quiet.Sound, quiet.Vibration),
+            new(name, safe.Seconds, safe.Sound, safe.Vibration));
 }

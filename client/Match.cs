@@ -1836,7 +1836,7 @@ public partial class Match : Node3D
         var turns = job?.TurnsIntoStep ?? 0;
         var working = job?.Working ?? false;
         var pause = (JobPause)(job?.Pause ?? 0);
-        var stepSeconds = stepsDone < Silo.Steps.Count ? Silo.Steps[stepsDone].Seconds : 0;
+        var stepSeconds = stepsDone < Silo.Steps.Count ? Silo.Steps[stepsDone].In(WorkWay.Fast).Seconds : 0;
         var seconds = JobText.SecondsDone(turns, working, (long)(now - Math.Min(now, jobAtMs)), stepSeconds);
         stepsPanel.Text = string.Join('\n', JobText.Steps(stepsDone));
         stepsPanel.Visible = true;

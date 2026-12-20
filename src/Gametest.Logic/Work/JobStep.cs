@@ -1,0 +1,36 @@
+namespace Gametest.Logic.Work;
+
+/// <summary>One step of a job in its three ways; the three share a name.</summary>
+/// <param name="Fast">The fast way.</param>
+/// <param name="Quiet">The quiet way.</param>
+/// <param name="Safe">The safe way.</param>
+public sealed record JobStep(WorkStep Fast, WorkStep Quiet, WorkStep Safe)
+{
+    /// <summary>The fast way.</summary>
+    public WorkStep Fast { get; } = Fast ?? throw new ArgumentNullException(nameof(Fast));
+
+    /// <summary>The quiet way.</summary>
+    public WorkStep Quiet { get; } = Quiet ?? throw new ArgumentNullException(nameof(Quiet));
+
+    /// <summary>The safe way; the three names must be the same.</summary>
+    public WorkStep Safe { get; } = Safe is null
+        ? throw new ArgumentNullException(nameof(Safe))
+        : Fast is not null && Quiet is not null && (Fast.Name != Quiet.Name || Fast.Name != Safe.Name)
+            ? throw new ArgumentException("the three ways of a step share a name", nameof(Safe))
+            : Safe;
+
+    /// <summary>The step's name, shared by its ways.</summary>
+    public string Name => Fast.Name;
+
+    /// <summary>The step in one way.</summary>
+    /// <param name="way">The way.</param>
+    /// <returns>That way's step.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="way"/> is not a way.</exception>
+    public WorkStep In(WorkWay way) => way switch
+    {
+        WorkWay.Fast => Fast,
+        WorkWay.Quiet => Quiet,
+        WorkWay.Safe => Safe,
+        _ => throw new ArgumentOutOfRangeException(nameof(way), way, "not a way"),
+    };
+}

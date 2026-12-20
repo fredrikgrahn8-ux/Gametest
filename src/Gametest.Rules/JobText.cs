@@ -56,11 +56,11 @@ public static class JobText
         ArgumentOutOfRangeException.ThrowIfGreaterThan(stepsDone, steps.Count);
         var lines = new List<string>
         {
-            string.Create(CultureInfo.InvariantCulture, $"silo: {steps.Count} steps, {Silo.TotalSeconds} s in all"),
+            string.Create(CultureInfo.InvariantCulture, $"silo: {steps.Count} steps, {Silo.TotalSeconds(WorkWay.Fast)} s in all"),
         };
         for (var i = 0; i < steps.Count; i++)
         {
-            var line = StepLine(i + 1, steps[i]);
+            var line = StepLine(i + 1, steps[i].In(WorkWay.Fast));
             if (i < stepsDone)
             {
                 line += " · done";
@@ -104,7 +104,7 @@ public static class JobText
             return string.Create(CultureInfo.InvariantCulture, $"the silo is open: all {steps.Count} steps done");
         }
 
-        var step = steps[stepsDone];
+        var step = steps[stepsDone].In(WorkWay.Fast);
         if (held && pause == JobPause.OutOfReach)
         {
             return "too far from the silo to work";

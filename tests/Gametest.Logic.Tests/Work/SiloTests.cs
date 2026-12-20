@@ -5,16 +5,37 @@ namespace Gametest.Logic.Tests.Work;
 
 public class SiloTests
 {
-    [Fact]
-    public void TheSiloHasThe4StepsOfTheExampleInOrder()
+    private static void Check(WorkWay way, int[] seconds, int[] sounds, int[] vibrations)
     {
+        Assert.Equal(seconds, Silo.Steps.Select(s => s.In(way).Seconds));
+        Assert.Equal(sounds, Silo.Steps.Select(s => s.In(way).Sound));
+        Assert.Equal(vibrations, Silo.Steps.Select(s => s.In(way).Vibration));
+    }
+
+    [Fact]
+    public void TheSiloHasThe4StepsOfTheExampleInOrder() =>
         Assert.Equal(
             ["break the casing", "bypass the lock", "release the vessel", "lift aboard"],
             Silo.Steps.Select(s => s.Name));
-        Assert.Equal([40, 30, 30, 20], Silo.Steps.Select(s => s.Seconds));
-        Assert.Equal([150, 20, 120, 60], Silo.Steps.Select(s => s.Sound));
-        Assert.Equal([40, 5, 100, 120], Silo.Steps.Select(s => s.Vibration));
-        Assert.Equal(120, Silo.TotalSeconds);
+
+    [Fact]
+    public void FastIsBatch27sFigures() =>
+        Check(WorkWay.Fast, [40, 30, 30, 20], [150, 20, 120, 60], [40, 5, 100, 120]);
+
+    [Fact]
+    public void QuietTakesElevenMinutes() =>
+        Check(WorkWay.Quiet, [220, 165, 165, 110], [20, 5, 15, 10], [5, 1, 10, 15]);
+
+    [Fact]
+    public void SafeLiesInBetween() =>
+        Check(WorkWay.Safe, [120, 90, 90, 60], [60, 10, 50, 30], [20, 3, 40, 50]);
+
+    [Fact]
+    public void TheWholeJobTakesTwoElevenOrSixMinutes()
+    {
+        Assert.Equal(120, Silo.TotalSeconds(WorkWay.Fast));
+        Assert.Equal(660, Silo.TotalSeconds(WorkWay.Quiet));
+        Assert.Equal(360, Silo.TotalSeconds(WorkWay.Safe));
     }
 
     [Fact]
@@ -45,12 +66,14 @@ public class SiloTests
     }
 
     [Fact]
-    public void TheTestBuoyHearsTheCasingFromTheFirstPlace()
+    public void TheTestBuoyHearsFastAndNotQuietOrSafe()
     {
-        Assert.Equal(Channels.Sound, Sensing.Notices(Buoy.Test, Silo.Steps[0].Strengths, 10_000));
-        Assert.Equal(Channels.None, Sensing.Notices(Buoy.Test, Silo.Steps[1].Strengths, 10_000));
-        Assert.Equal(
-            Channels.Sound | Channels.Vibration, Sensing.Notices(Buoy.Test, Silo.Steps[2].Strengths, 10_000));
-        Assert.Equal(Channels.Vibration, Sensing.Notices(Buoy.Test, Silo.Steps[3].Strengths, 10_000));
+        Channels[] fast = [Channels.Sound, Channels.None, Channels.Sound | Channels.Vibration, Channels.Vibration];
+        for (var i = 0; i < 4; i++)
+        {
+            Assert.Equal(fast[i], Sensing.Notices(Buoy.Test, Silo.Steps[i].In(WorkWay.Fast).Strengths, 10_000));
+            Assert.Equal(Channels.None, Sensing.Notices(Buoy.Test, Silo.Steps[i].In(WorkWay.Quiet).Strengths, 10_000));
+            Assert.Equal(Channels.None, Sensing.Notices(Buoy.Test, Silo.Steps[i].In(WorkWay.Safe).Strengths, 10_000));
+        }
     }
 }

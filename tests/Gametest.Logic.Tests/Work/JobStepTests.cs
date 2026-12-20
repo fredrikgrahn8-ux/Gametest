@@ -1,0 +1,47 @@
+using Gametest.Logic.Work;
+using Xunit;
+
+namespace Gametest.Logic.Tests.Work;
+
+public class JobStepTests
+{
+    private static WorkStep Make(string name, int seconds) => new(name, seconds, 1, 1);
+
+    [Fact]
+    public void TheThreeWaysShareTheNameAndAreFoundByWay()
+    {
+        var fast = Make("x", 1);
+        var quiet = Make("x", 2);
+        var safe = Make("x", 3);
+        var step = new JobStep(fast, quiet, safe);
+        Assert.Equal("x", step.Name);
+        Assert.Same(fast, step.In(WorkWay.Fast));
+        Assert.Same(quiet, step.In(WorkWay.Quiet));
+        Assert.Same(safe, step.In(WorkWay.Safe));
+    }
+
+    [Fact]
+    public void DifferentNamesThrow()
+    {
+        var ex = Assert.Throws<ArgumentException>(() => new JobStep(Make("x", 1), Make("x", 1), Make("y", 1)));
+        Assert.Contains("share a name", ex.Message, StringComparison.Ordinal);
+        Assert.Throws<ArgumentException>(() => new JobStep(Make("x", 1), Make("y", 1), Make("x", 1)));
+        Assert.Throws<ArgumentException>(() => new JobStep(Make("y", 1), Make("x", 1), Make("x", 1)));
+    }
+
+    [Fact]
+    public void ANullWayThrows()
+    {
+        Assert.Throws<ArgumentNullException>(() => new JobStep(null!, Make("x", 1), Make("x", 1)));
+        Assert.Throws<ArgumentNullException>(() => new JobStep(Make("x", 1), null!, Make("x", 1)));
+        Assert.Throws<ArgumentNullException>(() => new JobStep(Make("x", 1), Make("x", 1), null!));
+    }
+
+    [Fact]
+    public void ANotAWayThrows()
+    {
+        var step = new JobStep(Make("x", 1), Make("x", 1), Make("x", 1));
+        var ex = Assert.Throws<ArgumentOutOfRangeException>(() => step.In((WorkWay)3));
+        Assert.Contains("not a way", ex.Message, StringComparison.Ordinal);
+    }
+}
