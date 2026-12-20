@@ -55,5 +55,40 @@ public static class ThingPick
         return best;
     }
 
+    /// <summary>
+    /// What a hand key asks for: the thing in the tool hand goes to the backpack (it, 0); with none there, the tool
+    /// is taken in hand (0, 17), the server choosing which. A missing or short places list reads 0.
+    /// </summary>
+    public static (int ThingId, byte Place) ForHand(IReadOnlyList<int> carried, IReadOnlyList<byte>? places)
+    {
+        ArgumentNullException.ThrowIfNull(carried);
+        var id = FirstIn(carried, places, 17, 17);
+        return id != 0 ? (id, (byte)0) : (0, (byte)17);
+    }
+
+    /// <summary>
+    /// What the wear key asks for: the first carried thing in a place 1 to 14 comes off (it, 0); with none worn, the
+    /// server is asked to put on in the chest plate (0, 3).
+    /// </summary>
+    public static (int ThingId, byte Place) ForWear(IReadOnlyList<int> carried, IReadOnlyList<byte>? places)
+    {
+        ArgumentNullException.ThrowIfNull(carried);
+        var id = FirstIn(carried, places, 1, 14);
+        return id != 0 ? (id, (byte)0) : (0, (byte)3);
+    }
+
+    private static int FirstIn(IReadOnlyList<int> carried, IReadOnlyList<byte>? places, int low, int high)
+    {
+        for (var i = 0; i < carried.Count && places is not null && i < places.Count; i++)
+        {
+            if (places[i] >= low && places[i] <= high)
+            {
+                return carried[i];
+            }
+        }
+
+        return 0;
+    }
+
     private static long Squared(int dx, int dz) => ((long)dx * dx) + ((long)dz * dz);
 }

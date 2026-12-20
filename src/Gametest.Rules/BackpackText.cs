@@ -133,6 +133,10 @@ public static class BackpackText
         ThingRefusal.NotYours => "not yours",
         ThingRefusal.NotFree => "someone else has it",
         ThingRefusal.NoOneToGive => "no one to give to",
+        ThingRefusal.DoesNotGoThere => "it does not go there",
+        ThingRefusal.PlaceTaken => "that place is taken",
+        ThingRefusal.Busy => "busy with another",
+        ThingRefusal.NothingGoesThere => "nothing to put there",
         _ => "",
     };
 }

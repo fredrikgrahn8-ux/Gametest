@@ -36,7 +36,11 @@ public class BackpackTextTests
     [InlineData(4, "not yours")]
     [InlineData(5, "someone else has it")]
     [InlineData(6, "no one to give to")]
-    [InlineData(7, "")]
+    [InlineData(7, "it does not go there")]
+    [InlineData(8, "that place is taken")]
+    [InlineData(9, "busy with another")]
+    [InlineData(10, "nothing to put there")]
+    [InlineData(11, "")]
     public void EachRefusalHasItsWords(byte code, string expected) =>
         Assert.Equal(expected, BackpackText.Refusal(code));
 

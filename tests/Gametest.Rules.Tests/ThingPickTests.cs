@@ -41,4 +41,20 @@ public class ThingPickTests
         Assert.Equal(0, ThingPick.NearestCrate(seen, 0, 0, 200, [1, 2]));
         Assert.Equal(1, ThingPick.NearestCrate(seen, 0, 0, 200, []));
     }
+
+    [Fact]
+    public void ForHandPutsAwayWhatIsInTheToolHandElseTakesInHand()
+    {
+        Assert.Equal((0, (byte)17), ThingPick.ForHand([5, 6], [0, 3]));
+        Assert.Equal((5, (byte)0), ThingPick.ForHand([5, 6], [17, 3]));
+        Assert.Equal((0, (byte)17), ThingPick.ForHand([5, 6], null));
+    }
+
+    [Fact]
+    public void ForWearTakesOffTheFirstWornElsePutsOnInTheChestPlate()
+    {
+        Assert.Equal((6, (byte)0), ThingPick.ForWear([5, 6], [17, 3]));
+        Assert.Equal((0, (byte)3), ThingPick.ForWear([5], [17]));
+        Assert.Equal((0, (byte)3), ThingPick.ForWear([5, 6], null));
+    }
 }
