@@ -22,7 +22,7 @@
 # red: "bot check: red: the script's checks above failed". tools/bot-check.test.sh tests the two helpers below.
 set -euo pipefail
 
-# Whether cellserver-1's log since $1 (the unpause) says "it stops". Read up to three times, 2 s apart, each read bounded
+# Whether cellserver-1's log since $1 (the freeze) says "it stops". Read up to three times, 2 s apart, each read bounded
 # (BOT_CHECK_LOG_READ_SECONDS, 10 s); a log read fine without the line stays red. When red, prints the red line and,
 # when the last read itself failed, why.
 woken_server_stopped() {
@@ -234,7 +234,6 @@ frozen_at="$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)"
 docker compose pause cellserver-1 >/dev/null
 paused=1
 sleep "$freeze_for"
-unpaused_at="$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)"
 docker compose unpause cellserver-1 >/dev/null
 paused=0
 
@@ -286,10 +285,13 @@ if ! docker compose logs "$world_service" | grep "cell server 1 is silent" >/dev
     echo "bot check: red: cellserver-1 was not replaced while it was frozen"
     status=1
 fi
-# Woken after it was replaced, cellserver-1 stops: its log since the unpause says so (woken_server_stopped). The bot
-# check is told the stop with --frozen-stopped.
+# Woken after it was replaced, cellserver-1 stops: its log since the freeze says so (woken_server_stopped). The bot
+# check is told the stop with --frozen-stopped. The log is read from the freeze, not the unpause: on 20 December 2026
+# the stop line was stamped 0.3 s before the unpause time this script had taken, and a read from the unpause missed
+# it (why the stamp came first is not known). A frozen server writes nothing, and a server that has not been replaced
+# never says "it stops", so reading from the freeze finds the same line and nothing else.
 frozen_stopped_args=()
-if woken_server_stopped "$unpaused_at"; then
+if woken_server_stopped "$frozen_at"; then
     frozen_stopped_args=(--frozen-stopped)
 else
     status=1
