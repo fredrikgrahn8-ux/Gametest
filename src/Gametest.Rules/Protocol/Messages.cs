@@ -5,7 +5,7 @@ namespace Gametest.Rules.Protocol;
 /// <summary>Constants both sides of the wire agree on.</summary>
 public static class Protocol
 {
-    public const int Version = 13;
+    public const int Version = 14;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
 
@@ -50,11 +50,15 @@ public interface IMessage
 {
 }
 
-/// <summary>Client to server, unreliable: the client's own state.</summary>
+/// <summary>
+/// Client to server, unreliable: the client's own state. <paramref name="Lamp"/> is whether the player wants the lamp
+/// on; false from an older sender.
+/// </summary>
 [MessagePackObject]
 public sealed record PlayerState(
     [property: Key(0)] uint Turn,
-    [property: Key(1)] State State) : IMessage;
+    [property: Key(1)] State State,
+    [property: Key(2)] bool Lamp = false) : IMessage;
 
 /// <summary>
 /// Server to client, reliable: the answer to a login. <paramref name="Helmet"/> is the player's own helmet, a
@@ -445,10 +449,12 @@ public enum ThingRefusal : byte
 /// <paramref name="Refusal"/>, a <see cref="ThingRefusal"/> as a byte, 0 when nothing was refused. Sent after a
 /// welcome and a hand-over, whenever the carried crates change, and whenever an action is refused.
 /// <paramref name="ChargesWh"/> is the charge in Wh of each entry of <paramref name="Carried"/>, in the same order
-/// (0 for a crate); null from an older sender.
+/// (0 for a crate); null from an older sender. <paramref name="LampThingId"/> is the id of the carried cell the lamp
+/// draws from now, 0 when the lamp is off or out.
 /// </summary>
 [MessagePackObject]
 public sealed record BackpackNow(
     [property: Key(0)] ThingSeen[] Carried,
     [property: Key(1)] byte Refusal,
-    [property: Key(2)] int[]? ChargesWh = null) : IMessage;
+    [property: Key(2)] int[]? ChargesWh = null,
+    [property: Key(3)] int LampThingId = 0) : IMessage;

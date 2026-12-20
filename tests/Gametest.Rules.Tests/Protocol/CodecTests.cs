@@ -748,7 +748,65 @@ public class CodecTests
     }
 
     [Fact]
-    public void ProtocolVersionIsThirteen() => Assert.Equal(13, Gametest.Rules.Protocol.Protocol.Version);
+    public void ProtocolVersionIsFourteen() => Assert.Equal(14, Gametest.Rules.Protocol.Protocol.Version);
+
+    [Fact]
+    public void APlayerStateKeepsTheLampsWishAndAnOlderOneWantsItOff()
+    {
+        var on = new PlayerState(5, new State(1, 2, 3), true);
+        var back = MessagePack.MessagePackSerializer.Deserialize<PlayerState>(MessagePack.MessagePackSerializer.Serialize(on));
+        Assert.True(back.Lamp);
+
+        var old = MessagePack.MessagePackSerializer.Serialize(new object[] { 5u, new State(1, 2, 3) });
+        Assert.False(MessagePack.MessagePackSerializer.Deserialize<PlayerState>(old).Lamp);
+    }
+
+    [Fact]
+    public void ABackpackNowKeepsTheLampsCellAndAnOlderOneHasNone()
+    {
+        var backpack = new BackpackNow([], 0, [23], 18);
+        var back = MessagePack.MessagePackSerializer.Deserialize<BackpackNow>(MessagePack.MessagePackSerializer.Serialize(backpack));
+        Assert.Equal(18, back.LampThingId);
+
+        var old = MessagePack.MessagePackSerializer.Serialize(new object?[] { Array.Empty<object>(), (byte)0, null });
+        Assert.Equal(0, MessagePack.MessagePackSerializer.Deserialize<BackpackNow>(old).LampThingId);
+    }
+
+    [Fact]
+    public void AHandOverKeepsTheChargeAndTheUnsentDrawAndEqualsItsCopy()
+    {
+        var handOver = new HandOver(3, new State(1, 2, 3), 4, Carried: [18, 1], ChargesWh: [23, 0], DrawnWh: [2, 0]);
+        var back = Codec.DecodeInternal<HandOver>(Codec.EncodeInternal(handOver));
+
+        Assert.Equal([23, 0], back.ChargesWh);
+        Assert.Equal([2, 0], back.DrawnWh);
+        Assert.Equal(handOver, back);
+        Assert.True(back.IsValid());
+        Assert.NotEqual(handOver, handOver with { DrawnWh = [3, 0] });
+        Assert.NotEqual(handOver, handOver with { ChargesWh = [24, 0] });
+    }
+
+    [Fact]
+    public void AnOlderHandOverWithoutKeysTenAndElevenIsValidWithBothEmpty()
+    {
+        int[] ids = [18, 1];
+        var old = MessagePack.MessagePackSerializer.Serialize(new object?[] { 3, new State(1, 2, 3), null, 0L, (byte)0, (byte)0, (byte)100, (byte)0, 0u, ids });
+        var back = MessagePack.MessagePackSerializer.Deserialize<HandOver>(old);
+
+        Assert.Empty(back.ChargesWh);
+        Assert.Empty(back.DrawnWh);
+        Assert.True(back.IsValid());
+    }
+
+    [Fact]
+    public void AHandOverWithChargesOfTheWrongLengthOrANegativeDrawIsNotValid()
+    {
+        var ok = new HandOver(3, new State(1, 2, 3), 4, Carried: [18, 1], ChargesWh: [23, 0], DrawnWh: [2, 0]);
+        Assert.False((ok with { ChargesWh = [23] }).IsValid());
+        Assert.False((ok with { DrawnWh = [-1, 0] }).IsValid());
+        Assert.False((ok with { ChargesWh = [23, -1] }).IsValid());
+        Assert.Null(Codec.TryDecodeInternal<HandOver>(Codec.EncodeInternal(ok with { DrawnWh = [-1, 0] })));
+    }
 
     [Fact]
     public void AFullThingsNearWithTheWidestValuesFitsAPacket()
