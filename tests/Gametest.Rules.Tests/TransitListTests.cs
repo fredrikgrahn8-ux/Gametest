@@ -46,4 +46,44 @@ public class TransitListTests
         Assert.True(new OwnedReport(1, 1, players, [], 1, [.. transit]).IsValid());
         Assert.Equal([new InTransit(3, 2)], transit);
     }
+
+    [Fact]
+    public void HeldReleasedAndKeptPlayersAreAllInTransit()
+    {
+        var transit = TransitList.Of([new InTransit(9, 2)], [new InTransit(5, 3)], [new InTransit(12, 2)], []);
+
+        Assert.Equal([new InTransit(5, 3), new InTransit(9, 2), new InTransit(12, 2)], transit);
+    }
+
+    [Fact]
+    public void APlayerReleasedButNotYetSentIsInTransit()
+    {
+        var transit = TransitList.Of([], [new InTransit(5, 3)], [], [4]);
+
+        Assert.Equal([new InTransit(5, 3)], transit);
+    }
+
+    [Fact]
+    public void AKeptPlayerThatIsAMemberIsNotInTransitWithTheReleased()
+    {
+        var transit = TransitList.Of([], [new InTransit(5, 3)], [new InTransit(7, 2)], [7]);
+
+        Assert.Equal([new InTransit(5, 3)], transit);
+    }
+
+    [Fact]
+    public void AReleasedPlayersTargetWinsOverItsKeptOne()
+    {
+        var transit = TransitList.Of([], [new InTransit(7, 5)], [new InTransit(7, 2)], []);
+
+        Assert.Equal([new InTransit(7, 5)], transit);
+    }
+
+    [Fact]
+    public void AReleasedPlayersTargetWinsOverItsHeldOne()
+    {
+        var transit = TransitList.Of([new InTransit(7, 2)], [new InTransit(7, 5)], [], []);
+
+        Assert.Equal([new InTransit(7, 5)], transit);
+    }
 }

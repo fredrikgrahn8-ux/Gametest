@@ -886,7 +886,7 @@ public sealed class CellHost
     /// sent, and those kept after sending, none of them a member. The giver claims them until their targets do.
     /// </summary>
     private IReadOnlyList<InTransit> TransitNow(int[] players, List<(int Target, HandOver HandOver)> released) =>
-        TransitList.Of([.. hold.Targets, .. released.Select(r => new InTransit(r.HandOver.PlayerId, r.Target))], kept.InTransit(), players);
+        TransitList.Of([.. hold.Targets], [.. released.Select(r => new InTransit(r.HandOver.PlayerId, r.Target))], kept.InTransit(), players);
 
     /// <summary>Waits at most <paramref name="left"/> for a verdict to arrive; false when none did.</summary>
     private async Task<bool> WaitForVerdictAsync(TimeSpan left, CancellationToken cancellation)

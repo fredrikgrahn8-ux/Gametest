@@ -163,26 +163,15 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
         }
 
         var verdict = registry.Report(report.Server, report.Fence, report.Players.Length, report.Loads, time.GetUtcNow());
-        var map = registry.Map;
-        if (verdict == Verdict.Accepted)
+        var reply = await ClaimHandOver.AnswerAsync(report, verdict, registry.Map, transit, store, cancellation).ConfigureAwait(false);
+        if (verdict == Verdict.Accepted && reply.Verdict != Verdict.Accepted)
         {
-            // The giver keeps claiming its players in transit until their targets' own writes take them out of its claim.
-            var claim = transit.ClaimOf(report.Server, report.Players, report.Transit);
-            var releases = transit.ReleasesFor(report.Server, report.Players);
-            if (await store.WriteOwnedAsync(report.Server, report.Fence, map.Version, claim, releases, cancellation).ConfigureAwait(false))
-            {
-                transit.Commit(releases);
-            }
-            else
-            {
-                verdict = Verdict.Replaced;
-                await log.WriteLineAsync($"the registry's store refused cell server {report.Server}'s players under fencing number {report.Fence}; it is told it was replaced").ConfigureAwait(false);
-            }
+            await log.WriteLineAsync($"the registry's store refused cell server {report.Server}'s players under fencing number {report.Fence}; it is told it was replaced").ConfigureAwait(false);
         }
 
-        var current = map.Servers.FirstOrDefault(s => s.Server == report.Server)?.Current ?? report.Fence;
-        var taken = transit.TakenFrom(report.Server, report.Transit);
-        await ReplyAsync(item, Codec.EncodeInternal(new OwnedReply(verdict, current, map, report.Number, [.. taken])), cancellation).ConfigureAwait(false);
+        verdict = reply.Verdict;
+        var current = reply.Fence;
+        await ReplyAsync(item, Codec.EncodeInternal(reply), cancellation).ConfigureAwait(false);
 
         if (verdict == Verdict.Accepted && acceptedSaid.Add((report.Server, report.Fence)))
         {
