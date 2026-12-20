@@ -293,9 +293,11 @@ public sealed class CellHost
             toPlayers.Add((playerId, true, message));
         }
 
-        foreach (var (playerId, step, way) in cell.Finished)
+        foreach (var (playerId, step, way, oreLost) in cell.Finished)
         {
-            log.WriteLine(string.Create(CultureInfo.InvariantCulture, $"work: player {playerId} done step {step} of the silo, {WorkWays.Name(way)}"));
+            log.WriteLine(oreLost >= 1
+                ? string.Create(CultureInfo.InvariantCulture, $"work: player {playerId} done step {step} of the silo, {WorkWays.Name(way)}; {oreLost} ore lost")
+                : string.Create(CultureInfo.InvariantCulture, $"work: player {playerId} done step {step} of the silo, {WorkWays.Name(way)}"));
         }
 
         SendWorld(turn, toPlayers);
@@ -371,7 +373,8 @@ public sealed class CellHost
 
     /// <summary>
     /// The ledger's answers that came since the last turn: each booking reply settles its booking, and the cell applies
-    /// the ones for its things (<see cref="Cell.Settle"/>) and its lumps (<see cref="Cell.SettleLump"/>); each things answer is taken with the turn it was asked in
+    /// the ones for its things (<see cref="Cell.Settle"/>), its lumps (<see cref="Cell.SettleLump"/>) and its losses of
+    /// ore (<see cref="Cell.SettleOre"/>); each things answer is taken with the turn it was asked in
     /// (<see cref="Cell.TakeThings"/>). Every member whose backpack changed, or whose action was refused, is told. Each
     /// load answer of the saving service is given to the cell (<see cref="Cell.TakeSave"/>) and logged.
     /// </summary>
@@ -401,7 +404,19 @@ public sealed class CellHost
 
                 // A lump of burned charge is settled in the cell, which counts it.
                 thing |= cell.SettleLump(reply.Key, outcome, resent);
-                if (thing && outcome != BookOutcome.Booked && !(outcome == BookOutcome.Duplicate && resent))
+
+                // So is a loss of ore from the silo; refused, the ore is not given back (Ruling 8).
+                var oreBooked = outcome == BookOutcome.Booked || (outcome == BookOutcome.Duplicate && resent);
+                if (cell.SettleOre(reply.Key, outcome, resent) is { } ore)
+                {
+                    thing = true;
+                    if (oreBooked)
+                    {
+                        log.WriteLine(string.Create(CultureInfo.InvariantCulture, $"ore: {ore} ore lost from the silo booked"));
+                    }
+                }
+
+                if (thing && !oreBooked)
                 {
                     log.WriteLine($"the ledger refused {reply.Key}: {outcome}");
                 }
@@ -505,9 +520,10 @@ public sealed class CellHost
 
     /// <summary>
     /// The bookings: in the first turn the preset's crates are placed (each cell server sends them, the first is booked,
-    /// the rest are Duplicate); with the ledger trial, this turn's trial bookings for the members; the lumps the lamps
-    /// burned (<see cref="Cell.Lumps"/>), within the outbox's room; then what is due is sent, the unanswered ones again
-    /// with their key. A failed send is not a failure: the booking is due again in a second. Every 10 s, once a lump has
+    /// the rest are Duplicate), and a cell with the silo fills it (<see cref="ThingBookings.FillSilo"/>, likewise); with
+    /// the ledger trial, this turn's trial bookings for the members; the lumps the lamps burned (<see cref="Cell.Lumps"/>),
+    /// within the outbox's room; the ore the silo lost (<see cref="Cell.OreLosses"/>); then what is due is sent, the
+    /// unanswered ones again with their key. A failed send is not a failure: the booking is due again in a second. Every 10 s, once a lump has
     /// been settled, the burn is logged.
     /// </summary>
     private async Task BookAsync(uint turn, CancellationToken cancellation)
@@ -542,6 +558,13 @@ public sealed class CellHost
             {
                 await log.WriteLineAsync($"charges {charged.ToString(CultureInfo.InvariantCulture)} cells with {chargedWh.ToString(CultureInfo.InvariantCulture)} Wh in the ledger").ConfigureAwait(false);
             }
+
+            // The silo is filled once: every cell server with the silo sends it, the first is booked, the rest are Duplicate.
+            if (cell.Silo)
+            {
+                bookings.Add(ThingBookings.FillSilo(), now);
+                await log.WriteLineAsync($"fills the silo with {Silo.Ore.ToString(CultureInfo.InvariantCulture)} ore in the ledger").ConfigureAwait(false);
+            }
         }
 
         if (LedgerTrial)
@@ -553,6 +576,13 @@ public sealed class CellHost
         foreach (var lump in cell.Lumps(turn, server, fence, BookingOutbox.MaxWaiting - bookings.Waiting))
         {
             bookings.Add(lump, now);
+        }
+
+        // The ore the silo lost this turn, one booking at most per member; added whatever the room, as the outbox
+        // drops what passes its maximum anyway.
+        foreach (var loss in cell.OreLosses(turn, server, fence))
+        {
+            bookings.Add(loss, now);
         }
 
         await SendBookingsAsync(now, cancellation).ConfigureAwait(false);

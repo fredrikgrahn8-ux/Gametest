@@ -1,5 +1,7 @@
 using Gametest.Logic;
+using Gametest.Logic.Ledger;
 using Gametest.Logic.Work;
+using Gametest.Rules.Ledger;
 using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules.Tests;
@@ -10,7 +12,7 @@ public class CellWorkTests
 {
     private const int AtX = Silo.XCm;
 
-    private static readonly JobNow Fresh = new(0, 0, false, (byte)JobPause.None);
+    private static readonly JobNow Fresh = new(0, 0, false, (byte)JobPause.None, (byte)WorkWay.Safe, Silo.Ore);
 
     private static Cell Working(bool silo = true) => Working(out _, silo);
 
@@ -48,8 +50,8 @@ public class CellWorkTests
     }
 
     private static JobNow Job(
-        int stepsDone, int turnsIntoStep, bool working, JobPause pause = JobPause.None, WorkWay way = WorkWay.Fast) =>
-        new((byte)stepsDone, turnsIntoStep, working, (byte)pause, (byte)way);
+        int stepsDone, int turnsIntoStep, bool working, JobPause pause = JobPause.None, WorkWay way = WorkWay.Fast, int ore = Silo.Ore) =>
+        new((byte)stepsDone, turnsIntoStep, working, (byte)pause, (byte)way, ore);
 
     private static You YouOf(IReadOnlyList<(int PlayerId, WorldState Message)> tick) =>
         tick.Single(t => t.PlayerId == 1).Message.You!;
@@ -102,9 +104,9 @@ public class CellWorkTests
 
         Assert.Equal([(400u, 1), (700u, 2), (1000u, 3), (1200u, 4)], finished);
         Assert.Equal(
-            [(1u, Job(0, 1, true)), (400u, Job(1, 0, true)), (700u, Job(2, 0, true)), (1000u, Job(3, 0, true)), (1200u, Job(4, 0, false))],
+            [(1u, Job(0, 1, true)), (400u, Job(1, 0, true)), (700u, Job(2, 0, true)), (1000u, Job(3, 0, true, ore: 900)), (1200u, Job(4, 0, false, ore: 900))],
             sent);
-        Assert.Equal(Job(4, 0, false), cell.JobOf(1));
+        Assert.Equal(Job(4, 0, false, ore: 900), cell.JobOf(1));
     }
 
     [Fact]
@@ -112,7 +114,7 @@ public class CellWorkTests
     {
         var cell = Working();
         Steps(cell, 1, 400);
-        Assert.Equal([(1, 1, WorkWay.Fast)], cell.Finished);
+        Assert.Equal([(1, 1, WorkWay.Fast, 0)], cell.Finished);
 
         Steps(cell, 401, 401);
 
@@ -124,7 +126,7 @@ public class CellWorkTests
     {
         var cell = Working();
         Steps(cell, 1, 400);
-        Assert.Equal([(1, 1, WorkWay.Fast)], cell.Finished);
+        Assert.Equal([(1, 1, WorkWay.Fast, 0)], cell.Finished);
 
         Assert.Empty(cell.Work(400));
 
@@ -236,6 +238,22 @@ public class CellWorkTests
     }
 
     [Fact]
+    public void AFullSiloSendsNothingNew()
+    {
+        var cell = Working();
+        cell.Update(1, PlayerState.Of(5, new State(AtX, 0, 0), false, true, (byte)WorkWay.Fast));
+
+        var first = cell.Work(5);
+        var second = cell.Work(5);
+        var later = Steps(cell, 6, 20);
+
+        Assert.Equal([(1, new JobNow(0, 1, true, (byte)JobPause.None, (byte)WorkWay.Fast, 1000))], first);
+        Assert.Empty(second);
+        Assert.Empty(later);
+        Assert.Equal(1000, cell.JobOf(1)!.Ore);
+    }
+
+    [Fact]
     public void ACellWithoutTheSiloNeverWorks()
     {
         var cell = Working(out var welcome, silo: false);
@@ -246,6 +264,7 @@ public class CellWorkTests
         Assert.Empty(sent);
         Assert.Equal(Fresh, cell.JobOf(1));
         Assert.Empty(cell.Finished);
+        Assert.Empty(cell.OreLosses(50, 0, 7));
     }
 
     [Fact]
@@ -310,7 +329,7 @@ public class CellWorkTests
         Assert.Empty(after);
         Assert.Equal((byte)Channels.None, BuoyHears(tick));
         Assert.Equal(0, YouOf(tick).Signature!.Value.Sound);
-        Assert.Equal(Job(4, 0, false), cell.JobOf(1));
+        Assert.Equal(Job(4, 0, false, ore: 900), cell.JobOf(1));
     }
 
     [Fact]
@@ -403,7 +422,7 @@ public class CellWorkTests
         var cell = Working();
         Steps(cell, 1, 400);
 
-        Assert.Equal([(1, 1, WorkWay.Fast)], cell.Finished);
+        Assert.Equal([(1, 1, WorkWay.Fast, 0)], cell.Finished);
     }
 
     [Fact]
@@ -507,5 +526,236 @@ public class CellWorkTests
 
         Assert.Null(cell.JobOf(9));
         Assert.Equal([1], sent.Select(s => s.PlayerId));
+    }
+
+    // Steps member 1 to the end of a step: from turn `from` until a step finishes or `to` passes; returns the turn.
+    private static uint UntilFinished(Cell cell, uint from, uint to, byte way)
+    {
+        for (var turn = from; turn <= to; turn++)
+        {
+            Step(cell, turn, way: way);
+            if (cell.Finished.Count > 0)
+            {
+                return turn;
+            }
+        }
+
+        throw new InvalidOperationException("no step finished");
+    }
+
+    // Steps several members, all held still at the silo working in a way, for one turn each; returns every message.
+    private static IReadOnlyList<(int PlayerId, JobNow Message)> StepAll(Cell cell, uint turn, IEnumerable<int> workers, byte way)
+    {
+        foreach (var id in workers)
+        {
+            cell.Update(id, PlayerState.Of(turn, new State(AtX, 0, 0), false, true, way));
+        }
+
+        var sent = cell.Work(turn);
+        cell.Tick(turn);
+        return sent;
+    }
+
+    [Fact]
+    public void TheVesselFinishedFastLosesATenth()
+    {
+        var cell = Working();
+        Steps(cell, 1, 999);
+
+        var sent = Step(cell, 1000).Sent;
+
+        Assert.Equal([(1, 3, WorkWay.Fast, 100)], cell.Finished);
+        Assert.Equal(900, cell.SiloOre);
+        Assert.Equal([(1, new JobNow(3, 0, true, (byte)JobPause.None, (byte)WorkWay.Fast, 900))], sent);
+    }
+
+    [Fact]
+    public void TheSiloStartsFull()
+    {
+        Assert.Equal(Silo.Ore, Working().SiloOre);
+    }
+
+    [Fact]
+    public void FastStepsWithoutAPriceLoseNothing()
+    {
+        var cell = Working();
+        List<(int PlayerId, int Step, WorkWay Way, int OreLost)> finished = [];
+        List<BookRequest> losses = [];
+        for (var turn = 1u; turn <= 700; turn++)
+        {
+            Step(cell, turn);
+            finished.AddRange(cell.Finished);
+            losses.AddRange(cell.OreLosses(turn, 0, 7));
+        }
+
+        Assert.Equal([(1, 1, WorkWay.Fast, 0), (1, 2, WorkWay.Fast, 0)], finished);
+        Assert.Equal(1000, cell.SiloOre);
+        Assert.Empty(losses);
+    }
+
+    [Theory]
+    [InlineData(WorkWay.Quiet)]
+    [InlineData(WorkWay.Safe)]
+    public void QuietAndSafeLoseNothing(WorkWay way)
+    {
+        var cell = Working();
+        (int PlayerId, int Step, WorkWay Way, int OreLost) vessel = default;
+        var turn = 1u;
+        for (var step = 0; step < 3; step++)
+        {
+            var at = UntilFinished(cell, turn, turn + 10_000, (byte)way);
+            vessel = cell.Finished.Single();
+            Assert.Empty(cell.OreLosses(at, 0, 7));
+            turn = at + 1;
+        }
+
+        Assert.Equal((1, 3, way, 0), vessel);
+        Assert.Equal(1000, cell.SiloOre);
+    }
+
+    [Fact]
+    public void ThePriceIsTheFinishingWays()
+    {
+        var fastThenSafe = Working();
+        Steps(fastThenSafe, 1, 800);
+        Assert.Equal(Job(2, 100, true), fastThenSafe.JobOf(1));
+        UntilFinished(fastThenSafe, 801, 5000, (byte)WorkWay.Safe);
+
+        var quietThenFast = Working();
+        Steps(quietThenFast, 1, 3950, way: (byte)WorkWay.Quiet);
+        Assert.Equal(Job(2, 100, true, way: WorkWay.Quiet), quietThenFast.JobOf(1));
+        UntilFinished(quietThenFast, 3951, 9000, (byte)WorkWay.Fast);
+
+        Assert.Equal([(1, 3, WorkWay.Safe, 0)], fastThenSafe.Finished);
+        Assert.Equal(1000, fastThenSafe.SiloOre);
+        Assert.Equal([(1, 3, WorkWay.Fast, 100)], quietThenFast.Finished);
+        Assert.Equal(900, quietThenFast.SiloOre);
+    }
+
+    [Fact]
+    public void ThePriceIsNeverMoreThanIsLeft()
+    {
+        var cell = new Cell { Silo = true };
+        for (var id = 1; id <= 11; id++)
+        {
+            cell.Join(id, new State(AtX, 0, 0), "abc");
+        }
+
+        // Ten work the casing, the lock and the vessel together; the eleventh waits, and then works it alone.
+        var ten = Enumerable.Range(1, 10).ToList();
+        for (var turn = 1u; turn <= 1000; turn++)
+        {
+            StepAll(cell, turn, ten, (byte)WorkWay.Fast);
+        }
+
+        Assert.Equal(10, cell.Finished.Count);
+        Assert.All(cell.Finished, f => Assert.Equal(100, f.OreLost));
+        Assert.Equal(0, cell.SiloOre);
+        Assert.Equal(10, cell.OreLosses(1000, 0, 7).Count);
+
+        List<(int PlayerId, int Step, WorkWay Way, int OreLost)> eleventh = [];
+        List<BookRequest> losses = [];
+        for (var turn = 1001u; turn <= 2000; turn++)
+        {
+            StepAll(cell, turn, [11], (byte)WorkWay.Fast);
+            eleventh.AddRange(cell.Finished);
+            losses.AddRange(cell.OreLosses(turn, 0, 7));
+        }
+
+        Assert.Equal([(11, 1, WorkWay.Fast, 0), (11, 2, WorkWay.Fast, 0), (11, 3, WorkWay.Fast, 0)], eleventh);
+        Assert.Equal(0, cell.SiloOre);
+        Assert.Empty(losses);
+    }
+
+    [Fact]
+    public void EveryMemberIsToldTheOre()
+    {
+        var cell = Working();
+        cell.Join(2, new State(AtX, -100, 0), "abc");
+        Steps(cell, 1, 999);
+        Assert.Equal(1000, cell.JobOf(2)!.Ore);
+
+        List<JobNow> toTwo = [];
+        for (var turn = 1000u; turn <= 1100; turn++)
+        {
+            toTwo.AddRange(Step(cell, turn).Sent.Where(s => s.PlayerId == 2).Select(s => s.Message));
+            if (turn == 1001)
+            {
+                Assert.Equal([new JobNow(0, 0, false, (byte)JobPause.None, (byte)WorkWay.Safe, 900)], toTwo);
+            }
+        }
+
+        Assert.Single(toTwo);
+        Assert.Equal(900, cell.JobOf(2)!.Ore);
+    }
+
+    [Fact]
+    public void TheLossIsBookedOnce()
+    {
+        var cell = Working();
+        Steps(cell, 1, 1000);
+
+        var losses = cell.OreLosses(1000, 0, 7);
+        var again = cell.OreLosses(1000, 0, 7);
+        var next = cell.OreLosses(1001, 0, 7);
+
+        Assert.Equal([ThingBookings.LoseOre(1, 3, 100, 0, 7, 1000)], losses);
+        Assert.Empty(again);
+        Assert.Empty(next);
+    }
+
+    [Fact]
+    public void TheLossOfAnotherTurnIsNotBooked()
+    {
+        var cell = Working();
+        Steps(cell, 1, 1000);
+
+        Assert.Empty(cell.OreLosses(999, 0, 7));
+        Assert.Single(cell.OreLosses(1000, 0, 7));
+    }
+
+    [Fact]
+    public void AResentLossCountsOnce()
+    {
+        var cell = Working();
+        Steps(cell, 1, 1000);
+        var key = cell.OreLosses(1000, 0, 7).Single().Key;
+
+        var settled = cell.SettleOre(key, BookOutcome.Duplicate, resent: true);
+        var twice = cell.SettleOre(key, BookOutcome.Booked);
+        var unknown = cell.SettleOre("lose-ore-9-3-0-7-1000", BookOutcome.Booked);
+
+        Assert.Equal(100, settled);
+        Assert.Null(twice);
+        Assert.Null(unknown);
+        Assert.Equal(100, cell.OreLostBooked);
+        Assert.Equal(0, cell.OreLossesRefused);
+    }
+
+    [Fact]
+    public void ARefusedLossIsCountedAndNotGivenBack()
+    {
+        var cell = Working();
+        Steps(cell, 1, 1000);
+        var key = cell.OreLosses(1000, 0, 7).Single().Key;
+
+        var settled = cell.SettleOre(key, BookOutcome.Lacking);
+
+        Assert.Equal(100, settled);
+        Assert.Equal(1, cell.OreLossesRefused);
+        Assert.Equal(0, cell.OreLostBooked);
+        Assert.Equal(900, cell.SiloOre);
+    }
+
+    [Fact]
+    public void ADuplicateNotResentIsRefused()
+    {
+        var cell = Working();
+        Steps(cell, 1, 1000);
+        var key = cell.OreLosses(1000, 0, 7).Single().Key;
+
+        Assert.Equal(100, cell.SettleOre(key, BookOutcome.Duplicate));
+        Assert.Equal(1, cell.OreLossesRefused);
+        Assert.Equal(0, cell.OreLostBooked);
     }
 }

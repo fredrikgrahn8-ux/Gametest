@@ -152,10 +152,27 @@ public sealed class Cell
     private uint? workedAt;
 
     /// <summary>
-    /// The steps the last <see cref="Work"/> call finished, for the log: each player, its step, counted from 1, and the
-    /// way the step was finished in; empty after a call that did not count.
+    /// The steps the last <see cref="Work"/> call finished, for the log: each player, its step, counted from 1, the
+    /// way the step was finished in, and the ore that cost the silo; empty after a call that did not count.
     /// </summary>
-    public IReadOnlyList<(int PlayerId, int Step, WorkWay Way)> Finished { get; private set; } = [];
+    public IReadOnlyList<(int PlayerId, int Step, WorkWay Way, int OreLost)> Finished { get; private set; } = [];
+
+    /// <summary>
+    /// The ore the silo holds in this cell's count: <see cref="Gametest.Logic.Work.Silo.Ore"/> at the start, less the
+    /// price of every step finished fast here (<see cref="JobStep.OreLost"/>), never below 0. A refused booking does not
+    /// give it back (Ruling 8).
+    /// </summary>
+    public int SiloOre { get; private set; } = Gametest.Logic.Work.Silo.Ore;
+
+    /// <summary>Losses of ore settled as booked (a resent Duplicate counts as booked), in ore.</summary>
+    public int OreLostBooked { get; private set; }
+
+    /// <summary>Losses of ore settled with a refusal.</summary>
+    public int OreLossesRefused { get; private set; }
+
+    // The losses of the last counting Work call and its turn, until OreLosses takes them; then the losses on their way.
+    private (uint Turn, List<(int PlayerId, int Step, int Ore)> Losses)? unbookedLosses;
+    private readonly Dictionary<string, int> oreLosses = [];
 
     /// <summary>
     /// The work of <paramref name="turn"/>, counted once however often the turn comes; without <see cref="Silo"/>
@@ -165,9 +182,11 @@ public sealed class Cell
     /// <see cref="WorkHeardTurns"/> of <see cref="Turn"/>, it is not downed, it stands within the silo's reach
     /// (<see cref="Gametest.Logic.Work.Silo.InReach"/>), its pace is still and its job is not done: one turn of its
     /// current step is counted, and that step is what it gives off until the next call. A wish that is heard but does
-    /// not count says why: out of reach before not still. A <see cref="JobNow"/> goes to each member whose steps done,
-    /// working, pause or way differ from the one last sent it (none sent counts as nothing done, not working, no pause,
-    /// safe), which a step's end always does. The working it is told is false once the last step is done.
+    /// not count says why: out of reach before not still. A step finished takes its price in the way it was finished in
+    /// from <see cref="SiloOre"/>, at most what is left. A <see cref="JobNow"/> goes to each member whose steps done,
+    /// working, pause, way or ore differ from the one last sent it (none sent counts as nothing done, not working, no
+    /// pause, safe, the full silo), which a step's end always does; a member earlier in the loop than the one that paid
+    /// is told the ore on the next call. The working it is told is false once the last step is done.
     /// </summary>
     /// <param name="turn">The server turn.</param>
     /// <returns>Each member's message; empty on a second call in the same turn.</returns>
@@ -181,7 +200,7 @@ public sealed class Cell
 
         workedAt = turn;
         List<(int PlayerId, JobNow Message)> sent = [];
-        List<(int PlayerId, int Step, WorkWay Way)> finished = [];
+        List<(int PlayerId, int Step, WorkWay Way, int OreLost)> finished = [];
         foreach (var (playerId, member) in members)
         {
             if (WorkWays.IsWay(member.WantedWay) && (WorkWay)member.WantedWay != member.Job.Way)
@@ -196,7 +215,10 @@ public sealed class Cell
             member.WorkingStep = works ? member.Job.Current : null;
             if (works && member.Job.WorkOneTurn(ServerTurnsPerSecond) is not null)
             {
-                finished.Add((playerId, member.Job.StepsDone, member.Job.Way));
+                var price = Gametest.Logic.Work.Silo.Steps[member.Job.StepsDone - 1].OreLost(member.Job.Way);
+                var lost = Math.Min(price, SiloOre);
+                SiloOre -= lost;
+                finished.Add((playerId, member.Job.StepsDone, member.Job.Way, lost));
             }
 
             var pause = !wishes ? JobPause.None
@@ -213,14 +235,64 @@ public sealed class Cell
         }
 
         Finished = finished;
+        unbookedLosses = (turn, [.. finished.Where(f => f.OreLost >= 1).Select(f => (f.PlayerId, f.Step, f.OreLost))]);
         return sent;
+    }
+
+    /// <summary>
+    /// The ore bookings of <paramref name="turn"/>: when the last counting <see cref="Work"/> call was of that turn, one
+    /// <see cref="ThingBookings.LoseOre"/> for each step it finished that cost ore, in order. Each is on its way until
+    /// <see cref="SettleOre"/>. None for another turn, nor twice for one.
+    /// </summary>
+    public IReadOnlyList<BookRequest> OreLosses(uint turn, int server, long fence)
+    {
+        if (unbookedLosses is not { } unbooked || unbooked.Turn != turn)
+        {
+            return [];
+        }
+
+        unbookedLosses = null;
+        List<BookRequest> booked = [];
+        foreach (var (playerId, step, ore) in unbooked.Losses)
+        {
+            var booking = ThingBookings.LoseOre(playerId, step, ore, server, fence, turn);
+            oreLosses[booking.Key] = ore;
+            booked.Add(booking);
+        }
+
+        return booked;
+    }
+
+    /// <summary>
+    /// The ledger's answer to a loss of ore: the ore when <paramref name="key"/> is a loss on its way, which then leaves
+    /// flight; null otherwise, also for a loss already settled. A Booked answer, or a Duplicate of a
+    /// <paramref name="resent"/> key, adds the ore to <see cref="OreLostBooked"/>; any other adds one to
+    /// <see cref="OreLossesRefused"/>. The silo's ore is not given back either way (Ruling 8).
+    /// </summary>
+    public int? SettleOre(string key, BookOutcome outcome, bool resent = false)
+    {
+        if (key is null || !oreLosses.Remove(key, out var ore))
+        {
+            return null;
+        }
+
+        if (outcome == BookOutcome.Booked || (outcome == BookOutcome.Duplicate && resent))
+        {
+            OreLostBooked += ore;
+        }
+        else
+        {
+            OreLossesRefused++;
+        }
+
+        return ore;
     }
 
     /// <summary>A member's job as of the last <see cref="Work"/> call; null for a player that is not a member.</summary>
     public JobNow? JobOf(int playerId) => members.TryGetValue(playerId, out var member) ? JobOf(member) : null;
 
-    private static JobNow JobOf(Member member) =>
-        new((byte)member.Job.StepsDone, member.Job.TurnsIntoStep, member.JobState.Working, (byte)member.JobState.Pause, (byte)member.Job.Way);
+    private JobNow JobOf(Member member) =>
+        new((byte)member.Job.StepsDone, member.Job.TurnsIntoStep, member.JobState.Working, (byte)member.JobState.Pause, (byte)member.Job.Way, SiloOre);
 
     /// <summary>Every <see cref="ThingsEveryTurns"/>th turn each member is sent the crates near it.</summary>
     public const uint ThingsEveryTurns = 10;
@@ -2500,8 +2572,10 @@ public sealed class Cell
         /// <summary>Whether it worked, and why held work paused, at the last counted turn.</summary>
         public (bool Working, JobPause Pause) JobState { get; set; }
 
-        /// <summary>The job <see cref="Cell.Work"/> last sent it; nothing done, not working, no pause, safe before the first.</summary>
-        public JobNow JobSent { get; set; } = new(0, 0, false, (byte)JobPause.None, (byte)WorkWay.Safe);
+        /// <summary>
+        /// The job <see cref="Cell.Work"/> last sent it; nothing done, not working, no pause, safe, the full silo before the first.
+        /// </summary>
+        public JobNow JobSent { get; set; } = new(0, 0, false, (byte)JobPause.None, (byte)WorkWay.Safe, Gametest.Logic.Work.Silo.Ore);
 
         /// <summary>Takes the lamp, the wish to work and the wanted way of a state taken in a server turn.</summary>
         public void Hear(bool lamp, bool working, byte way, uint turn)
