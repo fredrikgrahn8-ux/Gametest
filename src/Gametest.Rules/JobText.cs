@@ -145,8 +145,9 @@ public static class JobText
     /// <param name="held">Whether the work key is held.</param>
     /// <param name="way">The chosen way.</param>
     /// <param name="ore">The ore in the silo.</param>
+    /// <param name="otherHand">Whether the step in progress was begun by another hand, so that working it starts it over.</param>
     /// <returns>The line.</returns>
-    public static string Work(int stepsDone, int secondsDone, bool working, JobPause pause, bool held, WorkWay way, int ore)
+    public static string Work(int stepsDone, int secondsDone, bool working, JobPause pause, bool held, WorkWay way, int ore, bool otherHand = false)
     {
         var steps = Silo.Steps;
         if (stepsDone >= steps.Count)
@@ -171,14 +172,38 @@ public static class JobText
             return "swapping tools: the work waits";
         }
 
+        if (held && pause == JobPause.OtherHand)
+        {
+            return "another hand is on the silo: the work waits";
+        }
+
         if (working)
         {
             return string.Create(CultureInfo.InvariantCulture, $"working: {step.Name}, {wayName}, {secondsDone} of {step.Seconds} s");
         }
 
+        if (otherHand)
+        {
+            return $"hold F to {step.Name}, {wayName}: begun by another hand, it starts over";
+        }
+
         return secondsDone > 0
             ? string.Create(CultureInfo.InvariantCulture, $"let go: {step.Name}, {wayName}, stays at {secondsDone} of {step.Seconds} s")
             : $"hold F to {step.Name}, {wayName}";
+    }
+
+    /// <summary>The words for a change of the silo's hand.</summary>
+    /// <param name="change">The change.</param>
+    /// <param name="turnsPerSecond">The server's turns per second, at least 1.</param>
+    /// <returns>The line.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><see cref="HandChange.From"/> or <paramref name="turnsPerSecond"/> is below 1.</exception>
+    public static string HandLine(HandChange change, int turnsPerSecond)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(change.From, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(turnsPerSecond, 1);
+        return change.TurnsDoneOver > 0
+            ? string.Create(CultureInfo.InvariantCulture, $"work: player {change.To} takes over step {change.Step} of the silo from player {change.From}: {change.TurnsDoneOver / turnsPerSecond} s done over")
+            : string.Create(CultureInfo.InvariantCulture, $"work: player {change.To} goes on with step {change.Step} of the silo after player {change.From}");
     }
 
     /// <summary>Whether the way changes this frame: Q, or the stick pressed while the work key is held.</summary>

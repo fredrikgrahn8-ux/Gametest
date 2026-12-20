@@ -5,7 +5,7 @@ namespace Gametest.Rules.Protocol;
 /// <summary>Constants both sides of the wire agree on.</summary>
 public static class Protocol
 {
-    public const int Version = 20;
+    public const int Version = 21;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
 
@@ -462,7 +462,9 @@ public sealed record PlaceThing(
 /// went off, a <c>Gametest.Logic.Work.DisturbanceKind</c> as a byte (0 none); <paramref name="DisturbancePhase"/> where
 /// the player stands to it, a <c>Gametest.Logic.Work.DisturbancePhase</c> as a byte (0 ahead, 1 counting, 2 answered,
 /// 3 went off); <paramref name="Alarm"/> whether the player's alarm sounds. The last three are 0, 0 and false from an
-/// older sender. Also sent when the disturbance, its phase or the alarm changes.
+/// older sender. Also sent when the disturbance, its phase or the alarm changes. <paramref name="OtherHand"/> whether
+/// the step in progress has turns worked by another player, so that working it starts it over; false from an older
+/// sender.
 /// </summary>
 [MessagePackObject]
 public sealed record JobNow(
@@ -474,7 +476,8 @@ public sealed record JobNow(
     [property: Key(5)] int Ore = -1,
     [property: Key(6)] byte Disturbance = 0,
     [property: Key(7)] byte DisturbancePhase = 0,
-    [property: Key(8)] bool Alarm = false) : IMessage;
+    [property: Key(8)] bool Alarm = false,
+    [property: Key(9)] bool OtherHand = false) : IMessage;
 
 /// <summary>
 /// Client to server, reliable: press the ability <paramref name="Slot"/> (1 or 2) of the tool <paramref name="ThingId"/>,
@@ -509,6 +512,9 @@ public enum JobPause : byte
 
     /// <summary>The player is swapping tools.</summary>
     HandsBusy = 3,
+
+    /// <summary>Another player holds the silo.</summary>
+    OtherHand = 4,
 }
 
 /// <summary>Why the server refused a <see cref="PickUp"/>, <see cref="PutDown"/>, <see cref="GiveThing"/>, <see cref="PlaceThing"/> or <see cref="UseAbility"/>, as a byte in <see cref="BackpackNow"/>.</summary>

@@ -796,7 +796,7 @@ public class CodecTests
     }
 
     [Fact]
-    public void ProtocolVersionIsTwenty() => Assert.Equal(20, Gametest.Rules.Protocol.Protocol.Version);
+    public void ProtocolVersionIsTwentyOne() => Assert.Equal(21, Gametest.Rules.Protocol.Protocol.Version);
 
     [Fact]
     public void AUseAbilityRoundTripsAsAMessageWithItsFieldsAndHasUnionTagTwentyThree()
@@ -905,6 +905,18 @@ public class CodecTests
         Assert.Equal(0, old.Disturbance);
         Assert.Equal(0, old.DisturbancePhase);
         Assert.False(old.Alarm);
+    }
+
+    [Fact]
+    public void AJobNowWithAnotherHandRoundTripsAndAnOlderOneReadsFalse()
+    {
+        var sent = new JobNow(1, 0, false, 4, 2, 1000, 0, 0, false, true);
+        var back = Assert.IsType<JobNow>(MessagePackSerializer.Deserialize<IMessage>(MessagePackSerializer.Serialize<IMessage>(sent)));
+        Assert.True(back.OtherHand);
+        Assert.Equal(4, back.Pause);
+
+        var old = MessagePackSerializer.Deserialize<JobNow>(MessagePackSerializer.Serialize(new object[] { (byte)1, 0, false, (byte)0, (byte)2, 1000, (byte)0, (byte)0, false }));
+        Assert.False(old.OtherHand);
     }
 
     [Fact]

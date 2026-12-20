@@ -156,4 +156,49 @@ public class JobTextTests
         Assert.False(JobText.Shows(true, -110000, 701));
         Assert.False(JobText.Shows(false, -110000, 0));
     }
+
+    [Fact]
+    public void AnotherHandMakesTheWorkWait()
+    {
+        Assert.Equal("another hand is on the silo: the work waits", JobText.Work(1, 0, false, JobPause.OtherHand, true, WorkWay.Fast, 1000));
+        Assert.NotEqual("another hand is on the silo: the work waits", JobText.Work(1, 0, false, JobPause.OtherHand, false, WorkWay.Fast, 1000));
+    }
+
+    [Fact]
+    public void AStepBegunByAnotherSaysItStartsOver()
+    {
+        Assert.Equal("hold F to bypass the lock, fast: begun by another hand, it starts over", JobText.Work(1, 0, false, JobPause.None, false, WorkWay.Fast, 1000, true));
+        Assert.Equal("hold F to bypass the lock, fast: begun by another hand, it starts over", JobText.Work(1, 12, false, JobPause.None, false, WorkWay.Fast, 1000, true));
+        Assert.Equal("working: bypass the lock, fast, 12 of 30 s", JobText.Work(1, 12, true, JobPause.None, true, WorkWay.Fast, 1000, true));
+    }
+
+    [Fact]
+    public void ADoneSiloIgnoresAnotherHand() =>
+        Assert.Equal(JobText.Work(4, 0, false, JobPause.None, false, WorkWay.Fast, 900), JobText.Work(4, 0, false, JobPause.None, false, WorkWay.Fast, 900, true));
+
+    [Fact]
+    public void EveryNewWorkLineFits()
+    {
+        for (var done = 0; done < Silo.Steps.Count; done++)
+        {
+            foreach (var way in WorkWays.Shown)
+            {
+                Assert.True(JobText.Work(done, 0, false, JobPause.None, false, way, 1000, true).Length <= 74);
+                Assert.True(JobText.Work(done, 0, false, JobPause.OtherHand, true, way, 1000).Length <= 74);
+            }
+        }
+
+        Assert.Equal(
+            "hold F to release the vessel, quiet: begun by another hand, it starts over",
+            JobText.Work(2, 0, false, JobPause.None, false, WorkWay.Quiet, 1000, true));
+    }
+
+    [Fact]
+    public void HandLineSaysWhatWasDoneOver()
+    {
+        Assert.Equal("work: player 2 takes over step 2 of the silo from player 1: 10 s done over", JobText.HandLine(new HandChange(1, 2, 2, 105), 10));
+        Assert.Equal("work: player 2 goes on with step 2 of the silo after player 1", JobText.HandLine(new HandChange(1, 2, 2, 0), 10));
+        Assert.Throws<ArgumentOutOfRangeException>(() => JobText.HandLine(new HandChange(0, 2, 1, 0), 10));
+        Assert.Throws<ArgumentOutOfRangeException>(() => JobText.HandLine(new HandChange(1, 2, 1, 0), 0));
+    }
 }
