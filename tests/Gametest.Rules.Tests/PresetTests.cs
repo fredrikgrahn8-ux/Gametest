@@ -414,4 +414,29 @@ public class PresetTests
 
     private static double Distance(State place, int xCm, int zCm) =>
         Math.Sqrt(Math.Pow(place.XCm - xCm, 2) + Math.Pow(place.ZCm - zCm, 2));
+
+    [Fact]
+    public void AToolAndASuitParseToTheirRecipesWithNoCharge()
+    {
+        var preset = Preset.Parse("{" + OnePlace + """, "crates": [ { "xCm": 1, "zCm": 2, "recipe": "tool" }, { "xCm": 3, "zCm": 4, "recipe": "suit" } ] }""");
+
+        Assert.Equal(GearThings.TestTool, preset.Crates[0].Recipe);
+        Assert.Equal(GearThings.TestSuit, preset.Crates[1].Recipe);
+        Assert.Empty(preset.Charges);
+    }
+
+    [Theory]
+    [InlineData("tool")]
+    [InlineData("suit")]
+    public void AChargeOnAToolOrASuitIsRefused(string recipe) =>
+        Assert.Throws<InvalidDataException>(() => Preset.Parse("{" + OnePlace + $$""", "crates": [ { "xCm": 1, "zCm": 2, "recipe": "{{recipe}}", "chargeWh": 5 } ] }"""));
+
+    [Fact]
+    public void AnUnknownRecipeIsRefusedWithTheNewList()
+    {
+        var refusal = Assert.Throws<InvalidDataException>(() => Preset.Parse("{" + OnePlace + """, "crates": [ { "xCm": 1, "zCm": 2, "recipe": "spade" } ] }"""));
+
+        Assert.Contains("\"spade\"", refusal.Message, StringComparison.Ordinal);
+        Assert.EndsWith("it can be first, heavy, pack, cassette, tool or suit.", refusal.Message, StringComparison.Ordinal);
+    }
 }

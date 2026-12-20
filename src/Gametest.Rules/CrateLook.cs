@@ -21,7 +21,7 @@ public static class CrateLook
         return string.Create(CultureInfo.InvariantCulture, $"crate, {whole}.{decimalPart} kg");
     }
 
-    /// <summary>The name of a kind of thing: "crate", "cell pack" or "cassette".</summary>
+    /// <summary>The name of a kind of thing: "crate", "cell pack", "cassette", "test tool" or "test suit".</summary>
     /// <param name="kind">The kind.</param>
     /// <returns>The name.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The kind is not a thing kind.</exception>
@@ -30,6 +30,8 @@ public static class CrateLook
         ThingKind.Crate => "crate",
         ThingKind.Pack => "cell pack",
         ThingKind.Cassette => "cassette",
+        ThingKind.Tool => "test tool",
+        ThingKind.Suit => "test suit",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "kind is not a thing kind."),
     };
 

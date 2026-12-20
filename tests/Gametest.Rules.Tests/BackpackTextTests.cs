@@ -121,4 +121,11 @@ public class BackpackTextTests
     [Fact]
     public void ANullRecipeInTheLampListIsRefused() =>
         Assert.Throws<ArgumentException>(() => BackpackText.Lamp(true, 0, [(1, null!)], [0]));
+
+    [Fact]
+    public void AToolIsNotACellOnTheChargeLine()
+    {
+        Assert.Equal("cells: cell pack 0.50 of 1 kWh", BackpackText.Charges([GearThings.TestTool, CellThings.Pack], [0, 500]));
+        Assert.Equal("lamp: out, no cell carried", BackpackText.Lamp(true, 0, [(1, GearThings.TestTool)], [0]));
+    }
 }
