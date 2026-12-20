@@ -5,7 +5,12 @@ namespace Gametest.Logic.Things;
 /// <param name="From">Where it is.</param>
 /// <param name="To">Where it goes.</param>
 /// <param name="DoneAt">The turn the move is done.</param>
-public readonly record struct GearMove(int Thing, GearPlace From, GearPlace To, uint DoneAt);
+/// <param name="Out">The thing that leaves <paramref name="To"/> for the backpack when the move ends; 0 when this is not a swap.</param>
+public readonly record struct GearMove(int Thing, GearPlace From, GearPlace To, uint DoneAt, int Out = 0)
+{
+    /// <summary>Whether this move swaps the thing in <see cref="To"/> out for <see cref="Thing"/>.</summary>
+    public bool IsSwap => Out != 0;
+}
 
 /// <summary>Why a move did not start. The values are fixed.</summary>
 public enum GearRefusal : byte
@@ -86,6 +91,30 @@ public sealed class Gear
         return GearRefusal.None;
     }
 
+    /// <summary>
+    /// Starts swapping a thing from the backpack with the one in a full hand place; refused with
+    /// <see cref="GearRefusal.Busy"/> during a move, and with <see cref="GearRefusal.DoesNotGoThere"/> when the place is
+    /// not a hand, the kind does not go there, the thing is in a place, or the hand is empty.
+    /// </summary>
+    public GearRefusal StartSwap(int thing, ThingKind kind, GearPlace to, uint turn, int turnsPerSecond)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(thing, 1);
+        CheckPlace(to, allowNone: false);
+        if (Moving is not null)
+        {
+            return GearRefusal.Busy;
+        }
+
+        if (GearPlaces.GroupOf(to) != GearGroup.Hands || !GearPlaces.Goes(kind, to) || PlaceOf(thing) != GearPlace.None
+            || !placed.TryGetValue(to, out var outgoing))
+        {
+            return GearRefusal.DoesNotGoThere;
+        }
+
+        Moving = new GearMove(thing, GearPlace.None, to, turn + (uint)(GearPlaces.SwapSeconds * turnsPerSecond), outgoing);
+        return GearRefusal.None;
+    }
+
     /// <summary>Applies the move under way when its turn has come; returns it, or null.</summary>
     public GearMove? Finish(uint turn)
     {
@@ -117,7 +146,7 @@ public sealed class Gear
             placed.Remove(place);
         }
 
-        if (Moving?.Thing == thing)
+        if (Moving is { } move && (move.Thing == thing || move.Out == thing))
         {
             Moving = null;
         }

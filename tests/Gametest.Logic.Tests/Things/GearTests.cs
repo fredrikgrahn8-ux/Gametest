@@ -211,4 +211,126 @@ public class GearTests
         Assert.Throws<ArgumentOutOfRangeException>(() => gear.PlaceOf(0));
         Assert.Throws<ArgumentOutOfRangeException>(() => gear.In((GearPlace)18));
     }
+
+    private static Gear ToolAndTorch()
+    {
+        var gear = new Gear();
+        Assert.True(gear.Set(7, ThingKind.Tool, GearPlace.Tool));
+        return gear;
+    }
+
+    [Fact]
+    public void ASwapStartsWithOnePress()
+    {
+        var gear = ToolAndTorch();
+
+        Assert.Equal(GearRefusal.None, gear.StartSwap(8, ThingKind.Torch, GearPlace.Tool, 100, Tps));
+        Assert.Equal(new GearMove(8, GearPlace.None, GearPlace.Tool, 140, 7), gear.Moving);
+        Assert.True(gear.Moving!.Value.IsSwap);
+    }
+
+    [Fact]
+    public void ASwapEndsWithBothMoved()
+    {
+        var gear = ToolAndTorch();
+        gear.StartSwap(8, ThingKind.Torch, GearPlace.Tool, 100, Tps);
+
+        Assert.Null(gear.Finish(139));
+        Assert.Equal(GearPlace.Tool, gear.PlaceOf(7));
+        Assert.Equal(GearPlace.None, gear.PlaceOf(8));
+        Assert.Equal(new GearMove(8, GearPlace.None, GearPlace.Tool, 140, 7), gear.Finish(140));
+        Assert.Equal(GearPlace.Tool, gear.PlaceOf(8));
+        Assert.Equal(GearPlace.None, gear.PlaceOf(7));
+        Assert.Equal(8, gear.In(GearPlace.Tool));
+        Assert.Null(gear.Moving);
+    }
+
+    [Fact]
+    public void ASwapNeedsAFullHand()
+    {
+        var gear = new Gear();
+
+        Assert.Equal(GearRefusal.DoesNotGoThere, gear.StartSwap(8, ThingKind.Torch, GearPlace.Tool, 100, Tps));
+        Assert.Null(gear.Moving);
+    }
+
+    [Fact]
+    public void ASwapIsIntoAHandOnly()
+    {
+        var gear = new Gear();
+        Assert.True(gear.Set(6, ThingKind.Suit, GearPlace.ChestPlate));
+
+        Assert.Equal(GearRefusal.DoesNotGoThere, gear.StartSwap(9, ThingKind.Suit, GearPlace.ChestPlate, 100, Tps));
+        Assert.Null(gear.Moving);
+    }
+
+    [Fact]
+    public void ASwapIsOfAKindThatGoesThere()
+    {
+        var gear = ToolAndTorch();
+
+        Assert.Equal(GearRefusal.DoesNotGoThere, gear.StartSwap(9, ThingKind.Crate, GearPlace.Tool, 100, Tps));
+        Assert.Null(gear.Moving);
+    }
+
+    [Fact]
+    public void ASwapIsFromTheBackpackOnly()
+    {
+        var gear = ToolAndTorch();
+        Assert.True(gear.Set(8, ThingKind.Suit, GearPlace.ChestPlate));
+
+        Assert.Equal(GearRefusal.DoesNotGoThere, gear.StartSwap(8, ThingKind.Torch, GearPlace.Tool, 100, Tps));
+        Assert.Null(gear.Moving);
+    }
+
+    [Fact]
+    public void ASwapWaitsForAMove()
+    {
+        var gear = ToolAndTorch();
+        gear.Start(7, ThingKind.Tool, GearPlace.None, 100, Tps);
+
+        Assert.Equal(GearRefusal.Busy, gear.StartSwap(8, ThingKind.Torch, GearPlace.Tool, 101, Tps));
+
+        var other = ToolAndTorch();
+        other.StartSwap(8, ThingKind.Torch, GearPlace.Tool, 100, Tps);
+
+        Assert.Equal(GearRefusal.Busy, other.Start(7, ThingKind.Tool, GearPlace.None, 101, Tps));
+    }
+
+    [Fact]
+    public void ForgettingEitherDropsTheSwap()
+    {
+        var gear = ToolAndTorch();
+        gear.StartSwap(8, ThingKind.Torch, GearPlace.Tool, 100, Tps);
+        gear.Forget(7);
+
+        Assert.Null(gear.Moving);
+        Assert.Equal(0, gear.In(GearPlace.Tool));
+        Assert.Equal(GearPlace.None, gear.PlaceOf(8));
+
+        var afresh = ToolAndTorch();
+        afresh.StartSwap(8, ThingKind.Torch, GearPlace.Tool, 100, Tps);
+        afresh.Forget(8);
+
+        Assert.Null(afresh.Moving);
+        Assert.Equal(GearPlace.Tool, afresh.PlaceOf(7));
+    }
+
+    [Fact]
+    public void CancelDropsTheSwap()
+    {
+        var gear = ToolAndTorch();
+        gear.StartSwap(8, ThingKind.Torch, GearPlace.Tool, 100, Tps);
+        gear.Cancel();
+
+        Assert.Null(gear.Moving);
+        Assert.Equal(GearPlace.Tool, gear.PlaceOf(7));
+        Assert.Equal(GearPlace.None, gear.PlaceOf(8));
+    }
+
+    [Fact]
+    public void ASwapOfNoThingThrows()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new Gear().StartSwap(0, ThingKind.Torch, GearPlace.Tool, 0, Tps));
+    }
 }
