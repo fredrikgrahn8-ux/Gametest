@@ -44,4 +44,30 @@ public class MeasurementFiveTests
 
         Assert.Equal(1, five.SavesTaken);
     }
+
+    [Fact]
+    public void AServerThatStoppedAndSentNothingStoppedFirst()
+    {
+        var five = MeasurementFive.Of(1, Frozen, 40, [], [], [], stopped: true);
+
+        Assert.True(five.StoppedFirst);
+        Assert.Equal(0, five.Sent);
+    }
+
+    [Fact]
+    public void AServerThatSentNothingAndDidNotStopDidNotStopFirst()
+    {
+        var five = MeasurementFive.Of(1, Frozen, 40, [], [], [], stopped: false);
+
+        Assert.False(five.StoppedFirst);
+    }
+
+    [Fact]
+    public void StoppedFirstNeedsNothingSent()
+    {
+        var five = MeasurementFive.Of(1, Frozen, 40, [], [Row(1, 7, 28)], [], stopped: true);
+
+        Assert.False(five.StoppedFirst);
+        Assert.Equal(1, five.Sent);
+    }
 }

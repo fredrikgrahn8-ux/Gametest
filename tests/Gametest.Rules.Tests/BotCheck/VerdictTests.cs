@@ -671,6 +671,61 @@ public class VerdictTests
     }
 
     [Fact]
+    public void AServerThatStoppedFirstAndSentNothingIsGreen()
+    {
+        var five = new MeasurementFive(1, 0, 0, 0) { StoppedFirst = true };
+
+        var lines = Verdict.Lines(Zero, Carrying, null, Holding, null, null, five);
+
+        Assert.Contains(
+            "bot check: measurement 5: cell server 1 frozen; woken after it was replaced, it stopped on the world's verdict before it sent a booking; 0 booked; 0 saves taken",
+            lines);
+        Assert.DoesNotContain(lines, l => l.Contains("sent nothing", StringComparison.Ordinal));
+        Assert.Equal("bot check: green", lines[^1]);
+        Assert.True(Verdict.IsGreen(Zero, Carrying, null, Holding, null, null, five));
+    }
+
+    [Fact]
+    public void AServerThatSentNothingAndDidNotStopIsRed()
+    {
+        var five = new MeasurementFive(1, 0, 0, 0) { StoppedFirst = false };
+
+        var lines = Verdict.Lines(Zero, Carrying, null, Holding, null, null, five);
+
+        Assert.Contains(
+            "bot check: measurement 5: cell server 1 frozen; woken after it was replaced, it sent 0 bookings, 0 booked; 0 saves taken",
+            lines);
+        Assert.Equal("bot check: red: measurement 5: the woken server sent nothing, so the fence was not put to the test", lines[^1]);
+        Assert.False(Verdict.IsGreen(Zero, Carrying, null, Holding, null, null, five));
+    }
+
+    [Fact]
+    public void StoppedFirstNeedsNothingSent()
+    {
+        FencedRow[] refused = [new(1, 7, new DateTimeOffset(2026, 12, 20, 20, 0, 28, TimeSpan.Zero))];
+        var five = MeasurementFive.Of(1, new DateTimeOffset(2026, 12, 20, 20, 0, 20, TimeSpan.Zero), 40, [], refused, [], stopped: true);
+
+        var lines = Verdict.Lines(Zero, Carrying, null, Holding, null, null, five);
+
+        Assert.False(five.StoppedFirst);
+        Assert.Contains(
+            "bot check: measurement 5: cell server 1 frozen; woken after it was replaced, it sent 1 bookings, 0 booked; 0 saves taken",
+            lines);
+        Assert.Equal("bot check: green", lines[^1]);
+    }
+
+    [Fact]
+    public void AStaleBookingIsRedEvenWhenItStopped()
+    {
+        FencedRow[] booked = [new(1, 7, new DateTimeOffset(2026, 12, 20, 20, 0, 28, TimeSpan.Zero))];
+        var five = MeasurementFive.Of(1, new DateTimeOffset(2026, 12, 20, 20, 0, 20, TimeSpan.Zero), 40, booked, [], [], stopped: true);
+
+        Assert.False(five.StoppedFirst);
+        Assert.False(Verdict.IsGreen(Zero, Carrying, null, Holding, null, null, five));
+        Assert.Equal("bot check: red: stale bookings 1", Verdict.Lines(Zero, Carrying, null, Holding, null, null, five)[^1]);
+    }
+
+    [Fact]
     public void WithoutMeasurementFiveThereIsNoLineAndNoReason()
     {
         var lines = Verdict.Lines(Zero, Carrying, null, Holding);

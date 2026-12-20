@@ -7,7 +7,9 @@
 # last save. It lets the bots end, counts the cell moves in the service host's log, prints who took the silent servers'
 # cells and the load of the killed server's save, and runs the bot check. Woken after it was replaced, cellserver-1 must
 # log that it stops, and the bot check reads what it sent after its freeze (measurement 5: nothing booked, no save
-# taken, at least one booking sent and refused); red when it did not stop. It prints the cluster's last log lines when
+# taken, at least one booking sent and refused); red when it did not stop. The stop is read before the bot check runs,
+# which is told so with --frozen-stopped: a server that stopped on the world's verdict before it sent a booking is not
+# red for sending nothing. It prints the cluster's last log lines when
 # red, and takes the cluster down in every case. Needs dotnet 10 on the host.
 # RESTART_ECONOMY=1 (full form only) also restarts module-economy at 12 s in, and is red when its ledger kept no
 # transfers over the restart.
@@ -237,8 +239,13 @@ if ! docker compose logs "$world_service" | grep "cell server 1 is silent" >/dev
     echo "bot check: red: cellserver-1 was not replaced while it was frozen"
     status=1
 fi
-# Woken after it was replaced, cellserver-1 stops: its log since the unpause says so.
-if ! docker compose logs --no-color --since "$unpaused_at" cellserver-1 | grep "it stops" >/dev/null; then
+# Woken after it was replaced, cellserver-1 stops: its log since the unpause says so. One bounded read, tested by a
+# here-string as in log_of; the bot check is told the stop with --frozen-stopped.
+frozen_stopped_args=()
+woken_log="$(timeout 10 docker compose logs --no-color --since "$unpaused_at" cellserver-1 2>/dev/null || true)"
+if grep -q "it stops" <<<"$woken_log"; then
+    frozen_stopped_args=(--frozen-stopped)
+else
     echo "bot check: red: cellserver-1 did not stop after it woke"
     status=1
 fi
@@ -288,7 +295,7 @@ if [[ -n "${killed_at:-}" ]]; then
     fault_args=(--fault killed --fault-server 2 --fault-at "$killed_at")
 fi
 dotnet "$dir/botcheck/Gametest.BotCheck.dll" --registry "$registry" --bots "$records" --cell-moves "$moves" \
-    --floors "$root/thresholds/bot-check.json" "${fault_args[@]}" --frozen-server 1 --frozen-at "$frozen_at" || check_status=$?
+    --floors "$root/thresholds/bot-check.json" "${fault_args[@]}" --frozen-server 1 --frozen-at "$frozen_at" "${frozen_stopped_args[@]}" || check_status=$?
 if [[ "$check_status" != 0 ]]; then
     status=1
 fi

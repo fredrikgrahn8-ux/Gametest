@@ -4,15 +4,18 @@ using Gametest.Rules.BotCheck;
 using Npgsql;
 
 // dotnet Gametest.BotCheck.dll --registry <connection string> --bots <report path> --cell-moves <n> [--floors <path>]
-//     [--fault <killed|frozen> --fault-server <n> --fault-at <time>] [--frozen-server <n> --frozen-at <time>]
+//     [--fault <killed|frozen> --fault-server <n> --fault-at <time>] [--frozen-server <n> --frozen-at <time> [--frozen-stopped]]
 //
 // Reads the ownership history, the bots' records and the floors, and prints the verdict. Exits 0 when green, 1 when
 // red, and 2 when its inputs could not be read, which is red too. What needs no database is in Verdict and
-// OwnershipCounts, in the rule library, and tested there.
+// OwnershipCounts, in the rule library, and tested there. --frozen-stopped, a flag with no value, says the frozen
+// server's log showed that it stopped after it was woken (measurement 5).
+var frozenStopped = args.Contains("--frozen-stopped", StringComparer.Ordinal);
+var paired = args.Where(a => a != "--frozen-stopped").ToArray();
 var options = new Dictionary<string, string>(StringComparer.Ordinal);
-for (var i = 0; i + 1 < args.Length; i += 2)
+for (var i = 0; i + 1 < paired.Length; i += 2)
 {
-    options[args[i]] = args[i + 1];
+    options[paired[i]] = paired[i + 1];
 }
 
 if (!options.TryGetValue("--registry", out var registry) || registry.Length == 0
@@ -43,11 +46,11 @@ if (faultGiven == 3)
     }
 }
 
-// The frozen server of measurement 5 is both options or neither.
+// The frozen server of measurement 5 is both options or neither, and --frozen-stopped goes only with them.
 var frozenServer = 0;
 var frozenAt = default(DateTimeOffset);
 var frozenGiven = (options.ContainsKey("--frozen-server") ? 1 : 0) + (options.ContainsKey("--frozen-at") ? 1 : 0);
-if (frozenGiven == 1)
+if (frozenGiven == 1 || (frozenStopped && frozenGiven == 0))
 {
     return await Usage();
 }
@@ -137,7 +140,7 @@ if (frozenGiven == 2)
         return 2;
     }
 
-    five = MeasurementFive.Of(frozenServer, frozenAt, registered, sent.Booked, sent.Refused, saves);
+    five = MeasurementFive.Of(frozenServer, frozenAt, registered, sent.Booked, sent.Refused, saves, frozenStopped);
 }
 
 var six = faultKind is null ? MeasurementSix.None : MeasurementSix.Of(bots, faultKind, faultServer, faultAt);
@@ -160,6 +163,6 @@ static async Task<int> CouldNotRead(string what, Exception e)
 
 static async Task<int> Usage()
 {
-    await Console.Error.WriteLineAsync("usage: Gametest.BotCheck --registry <connection string> --bots <report path> --cell-moves <n> [--floors <path>] [--fault <killed|frozen> --fault-server <n> --fault-at <time>] [--frozen-server <n> --frozen-at <time>]");
+    await Console.Error.WriteLineAsync("usage: Gametest.BotCheck --registry <connection string> --bots <report path> --cell-moves <n> [--floors <path>] [--fault <killed|frozen> --fault-server <n> --fault-at <time>] [--frozen-server <n> --frozen-at <time> [--frozen-stopped]]");
     return 2;
 }

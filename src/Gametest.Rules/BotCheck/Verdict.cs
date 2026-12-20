@@ -127,7 +127,9 @@ public static class Verdict
             lines.Add(Invariant($"bot check: measurement 4: {figures.HandOversCarrying} of {figures.HandOvers} hand-overs carried crates"));
             if (five is not null)
             {
-                lines.Add(Invariant($"bot check: measurement 5: cell server {five.Server} frozen; woken after it was replaced, it sent {five.Sent} bookings, {five.Booked} booked; {five.SavesTaken} saves taken"));
+                lines.Add(StoppedFirst(five)
+                    ? Invariant($"bot check: measurement 5: cell server {five.Server} frozen; woken after it was replaced, it stopped on the world's verdict before it sent a booking; {five.Booked} booked; {five.SavesTaken} saves taken")
+                    : Invariant($"bot check: measurement 5: cell server {five.Server} frozen; woken after it was replaced, it sent {five.Sent} bookings, {five.Booked} booked; {five.SavesTaken} saves taken"));
             }
         }
 
@@ -329,7 +331,9 @@ public static class Verdict
                 reasons.Add(Invariant($"stale saves {five.SavesTaken}"));
             }
 
-            if (five.Sent == 0)
+            // A server that stopped on the world module's verdict before it booked anything is the fence's other way of
+            // holding; a server that neither booked nor stopped left the fence untested.
+            if (five.Sent == 0 && !StoppedFirst(five))
             {
                 reasons.Add("measurement 5: the woken server sent nothing, so the fence was not put to the test");
             }
@@ -337,6 +341,8 @@ public static class Verdict
 
         return reasons;
     }
+
+    private static bool StoppedFirst(MeasurementFive five) => five.StoppedFirst && five.Sent == 0;
 
     private static string SixLine(MeasurementSix six, Floors? floors)
     {
