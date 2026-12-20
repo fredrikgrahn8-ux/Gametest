@@ -116,4 +116,24 @@ public class CellChargeTests
         Assert.Equal([2, 4], now.Carried.Select(t => t.Id));
         Assert.Equal([10_000, 500], now.ChargesWh!);
     }
+
+    [Fact]
+    public void ALampNeverWantedChangesNoCharge()
+    {
+        var cell = Laid();
+        PickUp(cell, 1, 2, 1);
+        PickUp(cell, 1, 4, 3);
+
+        for (uint turn = 5; turn <= 100; turn++)
+        {
+            cell.Tick(turn);
+            cell.Update(1, new PlayerState(turn, new State(0, 0, 0)));
+            Assert.Empty(cell.DrawLamps(turn));
+        }
+
+        Assert.Empty(cell.Lumps(100, 1, 1, 10));
+        Assert.Equal(10_000, cell.ChargeOf(2));
+        Assert.Equal(500, cell.ChargeOf(4));
+        Assert.Equal(0, cell.BackpackOf(1)!.LampThingId);
+    }
 }
