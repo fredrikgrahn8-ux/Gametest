@@ -14,6 +14,12 @@ public class SecondWindowTests
             ["--path", "/home/a/Gametest/client", "--rendering-method", "forward_plus", "--rendering-driver", "vulkan", "--log-file", "x.log", "--", "--test-match-slot=2", "--address=10.0.0.2"],
             SecondWindow.Arguments("/home/a/Gametest/client", "forward_plus", "vulkan", "x.log", "10.0.0.2"));
 
+    [Fact]
+    public void ACheatingSecondWindowIsToldToCheatOnSpeed() =>
+        Assert.Equal(
+            ["--log-file", "x.log", "--", "--test-match-slot=2", "--address=10.0.0.2", "--cheat-speed"],
+            SecondWindow.Arguments(null, "", "", "x.log", "10.0.0.2", cheatSpeed: true));
+
     [Theory]
     [InlineData("", "")]
     [InlineData("forward_plus", "dummy")]

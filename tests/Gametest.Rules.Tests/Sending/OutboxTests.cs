@@ -83,6 +83,26 @@ public class OutboxTests
         Assert.All(chunks.Skip(1), c => Assert.Null(c.You));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void EveryPositionsChunkOfATurnCarriesTheWorldStatesDay(bool withGrid)
+    {
+        var others = Enumerable.Range(2, 300)
+            .Select(id => new Other(id, new State(id, id, 0), Suit: 55, Body: 1))
+            .ToArray();
+        var grid = withGrid ? new Neighbourhood([.. others.Select(o => (o.PlayerId, o.State)), (1, Here)]) : null;
+        var outbox = new Outbox(1);
+
+        // The first turn's rare values and effects fill a ranged turn's budget; the second sends positions only.
+        outbox.Next(new WorldState(70_000, others, new You(80, 1, 20), DayMs: 10_799_899), Here, grid);
+        var sent = outbox.Next(new WorldState(70_001, others, new You(80, 1, 20), DayMs: 10_799_999), Here, grid);
+
+        var chunks = sent.Where(s => !s.Reliable).Select(s => Assert.IsType<Positions>(s.Message)).ToList();
+        Assert.True(chunks.Count > 1);
+        Assert.All(chunks, c => Assert.Equal(10_799_999u, c.DayMs));
+    }
+
     [Fact]
     public void NoOthersStillSendsOnePositionsWithYou()
     {
@@ -133,11 +153,12 @@ public class OutboxTests
     [Fact]
     public void PositionsSurviveTheWire()
     {
-        var chunk = new Positions(9, [new Moved(2, new State(1, 2, 3))], new You(90, 0, 5));
+        var chunk = new Positions(9, [new Moved(2, new State(1, 2, 3))], new You(90, 0, 5), 7_200_000);
         var back = Assert.IsType<Positions>(Codec.Decode(Codec.Encode(chunk)));
         Assert.Equal(chunk.Turn, back.Turn);
         Assert.Equal(chunk.Others, back.Others);
         Assert.Equal(chunk.You, back.You);
+        Assert.Equal(chunk.DayMs, back.DayMs);
         Assert.Equal(new Rarely(2, 3, 1, 50, 1), Codec.Decode(Codec.Encode(new Rarely(2, 3, 1, 50, 1))));
         Assert.Equal(new Effect(2, 40, true, 60), Codec.Decode(Codec.Encode(new Effect(2, 40, true, 60))));
         Assert.Equal(new OutOfRange(2, 9), Codec.Decode(Codec.Encode(new OutOfRange(2, 9))));

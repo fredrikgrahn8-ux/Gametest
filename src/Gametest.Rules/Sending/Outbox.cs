@@ -221,7 +221,7 @@ public sealed class Outbox(int receiverId)
 
         if (grid is null)
         {
-            foreach (var (chunk, _) in Chunks(full.Turn, [.. others.Select(o => new Moved(o.PlayerId, o.State))], full.You, long.MaxValue, 0))
+            foreach (var (chunk, _) in Chunks(full, [.. others.Select(o => new Moved(o.PlayerId, o.State))], long.MaxValue, 0))
             {
                 sent.Add((false, chunk));
             }
@@ -238,7 +238,7 @@ public sealed class Outbox(int receiverId)
         var (ordered, forced) = Due(full.Turn, others);
         var budget = Math.Max(0, MaxDownBytesPerTurn - ServerFiguresReserveBytes - reliableBytes - _debt);
         long positionsBytes = 0;
-        foreach (var (chunk, bytes) in Chunks(full.Turn, ordered, full.You, budget, forced))
+        foreach (var (chunk, bytes) in Chunks(full, ordered, budget, forced))
         {
             foreach (var moved in chunk.Others)
             {
@@ -451,25 +451,26 @@ public sealed class Outbox(int receiverId)
 
     /// <summary>
     /// Splits the turn's positions, in order, into chunks that each encode to at most <see cref="MaxPacketBytes"/>; the
-    /// first carries <paramref name="you"/> and is sent even with no positions or no budget left. The positions together
+    /// first carries the receiver's own condition from <paramref name="full"/> and is sent even with no positions or no
+    /// budget left, and every one carries the turn and the time of day of <paramref name="full"/>. The positions together
     /// stay within <paramref name="budget"/> bytes, counting every chunk whole: the positions that do not fit are left
     /// out, except the first
     /// <paramref name="forced"/>, which go regardless. Each entry's size is measured on its own, and each chunk is
     /// measured whole and shortened if it still does not fit (the array header grows with the count). Each chunk comes
     /// with its encoded size.
     /// </summary>
-    private static List<(Positions Chunk, int Bytes)> Chunks(uint turn, List<Moved> moved, You? you, long budget, int forced)
+    private static List<(Positions Chunk, int Bytes)> Chunks(WorldState full, List<Moved> moved, long budget, int forced)
     {
         // Room for the array header to grow from one byte to three once it holds more than 15 entries.
         const int HeaderGrowth = 2;
         var chunks = new List<(Positions Chunk, int Bytes)>();
         var next = 0;
         long spent = 0;
-        var full = false;
+        var spentAll = false;
         do
         {
-            var carried = chunks.Count == 0 ? you : null;
-            var size = Encoded(new Positions(turn, [], carried));
+            var carried = chunks.Count == 0 ? full.You : null;
+            var size = Encoded(new Positions(full.Turn, [], carried, full.DayMs));
             var count = 0;
             while (next + count < moved.Count)
             {
@@ -481,7 +482,7 @@ public sealed class Outbox(int receiverId)
 
                 if (spent + size + entry + HeaderGrowth > budget && next + count >= forced)
                 {
-                    full = true;
+                    spentAll = true;
                     break;
                 }
 
@@ -494,12 +495,12 @@ public sealed class Outbox(int receiverId)
                 break;
             }
 
-            var chunk = new Positions(turn, moved.GetRange(next, count).ToArray(), carried);
+            var chunk = new Positions(full.Turn, moved.GetRange(next, count).ToArray(), carried, full.DayMs);
             var encoded = Encoded(chunk);
             while (count > 1 && encoded > MaxPacketBytes)
             {
                 count--;
-                chunk = new Positions(turn, moved.GetRange(next, count).ToArray(), carried);
+                chunk = new Positions(full.Turn, moved.GetRange(next, count).ToArray(), carried, full.DayMs);
                 encoded = Encoded(chunk);
             }
 
@@ -507,7 +508,7 @@ public sealed class Outbox(int receiverId)
             spent += encoded;
             next += count;
         }
-        while (next < moved.Count && !full);
+        while (next < moved.Count && !spentAll);
 
         return chunks;
     }

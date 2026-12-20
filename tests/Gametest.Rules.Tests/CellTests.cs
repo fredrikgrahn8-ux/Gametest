@@ -30,6 +30,49 @@ public class CellTests
     }
 
     [Fact]
+    public void AWelcomeAndEveryWorldStateCarryTheDayTheCellServerSet()
+    {
+        var clock = new WorldClock(OriginUnixMs: 1_000, StartAtMs: DayClock.SunriseMs, Fixed: false);
+        var cell = new Cell();
+        cell.SetDay(clock, 1_000 + DayClock.SunriseMs);
+        var welcome = cell.Join(1, West, "abc");
+        cell.Join(2, East, "abc");
+
+        cell.SetDay(clock, 1_000 + DayClock.SunriseMs + 100);
+        var tick = cell.Tick(1);
+
+        Assert.Equal(DayClock.SunriseMs, welcome.DayMs);
+        Assert.False(welcome.DayFixed);
+        Assert.Equal(2, tick.Count);
+        Assert.All(tick, t => Assert.Equal(DayClock.SunriseMs + 100, t.Message.DayMs));
+    }
+
+    [Fact]
+    public void APinnedDayIsTheSameInTheWelcomeAndEveryTick()
+    {
+        var clock = new WorldClock(OriginUnixMs: 0, StartAtMs: DayClock.NoonMs, Fixed: true);
+        var cell = new Cell();
+        cell.SetDay(clock, 5_000);
+        var welcome = cell.Join(1, West, "abc");
+        cell.SetDay(clock, 9_000_000);
+
+        Assert.Equal(DayClock.NoonMs, welcome.DayMs);
+        Assert.True(welcome.DayFixed);
+        Assert.Equal(DayClock.NoonMs, Assert.Single(cell.Tick(1)).Message.DayMs);
+    }
+
+    [Fact]
+    public void ACellWhoseDayWasNeverSetSaysMidnightAndRunning()
+    {
+        var cell = new Cell();
+        var welcome = cell.Join(1, West, "abc");
+
+        Assert.Equal(0u, welcome.DayMs);
+        Assert.False(welcome.DayFixed);
+        Assert.Equal(0u, Assert.Single(cell.Tick(1)).Message.DayMs);
+    }
+
+    [Fact]
     public void EachSeesTheOtherAndNotItself()
     {
         var cell = TwoPlayers();

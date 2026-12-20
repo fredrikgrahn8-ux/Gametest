@@ -1,0 +1,84 @@
+using System.Text.RegularExpressions;
+
+namespace Gametest.Rules.Tests;
+
+public partial class InputMapTests
+{
+    private static readonly string[] LookActions = ["look_left", "look_right", "look_up", "look_down"];
+
+    [GeneratedRegex("""Object\(InputEventJoypadButton,.*?"button_index":(\d+)""")]
+    private static partial Regex JoypadButton();
+
+    [GeneratedRegex("""Object\(InputEventJoypadMotion,.*?"axis":(\d+),"axis_value":(-?[\d.]+)""")]
+    private static partial Regex JoypadMotion();
+
+    private static List<string> GamepadControls(string events) =>
+    [
+        .. JoypadButton().Matches(events).Select(m => "button " + m.Groups[1].Value),
+        .. JoypadMotion().Matches(events).Select(m => "axis " + m.Groups[1].Value + (m.Groups[2].Value.StartsWith('-') ? " -" : " +")),
+    ];
+
+    [Fact]
+    public void EveryActionHasAKeyOrMouseButton()
+    {
+        foreach (var (action, events) in ClientProject.InputActions().Where(a => !LookActions.Contains(a.Key)))
+        {
+            Assert.True(
+                events.Contains("Object(InputEventKey,", StringComparison.Ordinal) || events.Contains("Object(InputEventMouseButton,", StringComparison.Ordinal),
+                $"{action} has no key or mouse button");
+        }
+    }
+
+    [Fact]
+    public void EveryActionHasAGamepadControl()
+    {
+        foreach (var (action, events) in ClientProject.InputActions())
+        {
+            Assert.True(GamepadControls(events).Count > 0, $"{action} has no gamepad control");
+        }
+    }
+
+    [Fact]
+    public void TheLookExceptionIsOnlyTheFourLookActions()
+    {
+        var actions = ClientProject.InputActions();
+        foreach (var look in LookActions)
+        {
+            Assert.True(actions.ContainsKey(look), $"{look} is missing");
+        }
+
+        Assert.Equal(["look_down", "look_left", "look_right", "look_up"], actions.Keys.Where(a => a.StartsWith("look_", StringComparison.Ordinal)).Order(StringComparer.Ordinal));
+        Assert.All(LookActions, look => Assert.Empty(Regex.Matches(actions[look], "InputEvent(Key|MouseButton)")));
+    }
+
+    [Fact]
+    public void NoTwoActionsShareAGamepadControl()
+    {
+        var owners = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (action, events) in ClientProject.InputActions())
+        {
+            foreach (var control in GamepadControls(events))
+            {
+                Assert.True(owners.TryAdd(control, action), $"{control} is used by both {owners.GetValueOrDefault(control)} and {action}");
+            }
+        }
+    }
+
+    [Fact]
+    public void CreepIsCtrlAndThePadsBButton()
+    {
+        var actions = ClientProject.InputActions();
+        Assert.True(actions.ContainsKey("creep"), "creep is missing");
+        Assert.Contains("\"physical_keycode\":4194326", actions["creep"], StringComparison.Ordinal);
+        Assert.Equal(["button 1"], GamepadControls(actions["creep"]));
+    }
+
+    [Fact]
+    public void ChannelsIsCAndThePadsYButton()
+    {
+        var actions = ClientProject.InputActions();
+        Assert.True(actions.ContainsKey("channels"), "channels is missing");
+        Assert.Contains("\"physical_keycode\":67", actions["channels"], StringComparison.Ordinal);
+        Assert.Equal(["button 3"], GamepadControls(actions["channels"]));
+    }
+}

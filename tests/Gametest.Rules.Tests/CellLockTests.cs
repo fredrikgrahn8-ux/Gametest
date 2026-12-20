@@ -1,3 +1,4 @@
+using Gametest.Logic;
 using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules.Tests;
@@ -154,7 +155,10 @@ public class CellLockTests
     [Fact]
     public void ATargetAtExactlyAHundredMetresCanBeMarked()
     {
-        var cell = TwoPlayers(10000);
+        // Player 2 runs the last 80 cm to exactly 100 m, so player 1 perceives it at the decision of turn 10.
+        var cell = TwoPlayers(9920);
+        RunTwo(cell, 9920);
+        TickThrough(cell, 1, 10);
 
         Assert.Equal(2, cell.Mark(1));
     }
@@ -162,7 +166,9 @@ public class CellLockTests
     [Fact]
     public void MarkingWithNobodyInRangeDoesNothing()
     {
+        // Player 2 runs, so player 1 perceives it beyond the mark range and its (absent) lock can be read.
         var cell = TwoPlayers(10001);
+        RunTwo(cell, 10001);
 
         Assert.Null(cell.Mark(1));
         Assert.Equal(0, LockSeenBy(TickThrough(cell, 1, 20), 1, 2));
@@ -227,6 +233,7 @@ public class CellLockTests
         var cell = new Cell();
         cell.Join(1, Origin, "abc");
         cell.SetShadows(2, [new Other(7, new State(6000, 0, 0))], 0);
+        cell.Tick(0);
 
         Assert.Equal(7, cell.Mark(1));
 
@@ -246,6 +253,7 @@ public class CellLockTests
         var cell = new Cell();
         cell.Join(1, Origin, "abc");
         cell.SetShadows(2, [new Other(7, new State(6000, 0, 0))], 0);
+        cell.Tick(0);
         cell.Mark(1);
 
         // 80 cm a server turn is 800 cm/s, running. The first 10 turns it is still: less than a second has come.
@@ -269,8 +277,9 @@ public class CellLockTests
         for (uint turn = 0; turn <= 10; turn++)
         {
             cell.SetShadows(2, [new Other(7, new State(6000 + (80 * (int)turn), 0, 0))], turn);
-            cell.SetShadows(2, [new Other(7, new State(9999, 0, 0))], turn);
+            cell.SetShadows(2, [new Other(7, new State(9999, 0, 0), Pace: (byte)Pace.Run)], turn);
         }
+        cell.Tick(10);
 
         Assert.Equal(7, cell.Mark(1));
         cell.SetShadows(2, [new Other(7, new State(6880, 0, 0))], 11);
@@ -355,7 +364,7 @@ public class CellLockTests
         var cell = new Cell();
         cell.Join(1, Origin, "abc");
         cell.Join(2, new State(6000, 0, 0), "abc");
-        cell.Join(3, new State(9000, 0, 0), "abc");
+        cell.Join(3, new State(7000, 0, 0), "abc");
         cell.Mark(1);
 
         var tick = cell.Tick(1);

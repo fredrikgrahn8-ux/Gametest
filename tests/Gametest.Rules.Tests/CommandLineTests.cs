@@ -9,6 +9,18 @@ public class CommandLineTests
             ClientOptions.Parse(["--test-match-slot=2", "--address=192.168.50.55"]));
 
     [Fact]
+    public void TheCheatFlagsAreRead()
+    {
+        var options = ClientOptions.Parse(["--cheat-speed", "--cheat-climb", "--cheat-second"]);
+
+        Assert.True(options.CheatSpeed);
+        Assert.True(options.CheatClimb);
+        Assert.True(options.CheatSecond);
+        Assert.False(ClientOptions.Parse([]).CheatSpeed);
+        Assert.False(ClientOptions.Parse(["--cheat-speedy"]).CheatSpeed);
+    }
+
+    [Fact]
     public void SmokeAloneIsRead() =>
         Assert.Equal(new ClientOptions(null, null, true, false), ClientOptions.Parse(["--smoke"]));
 

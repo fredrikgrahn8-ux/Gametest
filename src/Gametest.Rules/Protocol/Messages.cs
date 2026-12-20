@@ -5,7 +5,7 @@ namespace Gametest.Rules.Protocol;
 /// <summary>Constants both sides of the wire agree on.</summary>
 public static class Protocol
 {
-    public const int Version = 3;
+    public const int Version = 7;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
 
@@ -38,6 +38,7 @@ public readonly record struct State(
 [UnionTag(typeof(Rarely), 10)]
 [UnionTag(typeof(Effect), 11)]
 [UnionTag(typeof(OutOfRange), 12)]
+[UnionTag(typeof(PutBack), 13)]
 public interface IMessage
 {
 }
@@ -50,7 +51,9 @@ public sealed record PlayerState(
 
 /// <summary>
 /// Server to client, reliable: the answer to a login. <paramref name="Helmet"/> is the player's own helmet, a
-/// <c>Gametest.Logic.HelmetKind</c> as a byte: 0 simple, 1 sensor.
+/// <c>Gametest.Logic.HelmetKind</c> as a byte: 0 simple, 1 sensor. <paramref name="DayMs"/> is the time of day, in
+/// milliseconds into the four-hour day (<c>Gametest.Rules.DayClock</c>), and <paramref name="DayFixed"/> whether the
+/// preset pins it, so the client does not run it on.
 /// </summary>
 [MessagePackObject]
 public sealed record Welcome(
@@ -58,7 +61,9 @@ public sealed record Welcome(
     [property: Key(1)] uint Turn,
     [property: Key(2)] State Place,
     [property: Key(3)] string ServerCommit,
-    [property: Key(4)] byte Helmet = 0) : IMessage;
+    [property: Key(4)] byte Helmet = 0,
+    [property: Key(5)] uint DayMs = 0,
+    [property: Key(6)] bool DayFixed = false) : IMessage;
 
 /// <summary>
 /// One other player's state in a <see cref="WorldState"/>: <paramref name="NoticesYou"/> is how this other takes in
@@ -74,7 +79,7 @@ public sealed record Welcome(
 /// <paramref name="Suit"/> is this other's suit, 100 to 0, and <paramref name="Body"/> its body (a
 /// <c>Gametest.Logic.BodyState</c> as a byte: 0 healthy, 1 damaged, 2 downed); an other from before the suit is fresh.
 /// <para>
-/// Keys 7 to 9 and 12 to 14 are for the servers only, and always 0 to a client: <paramref name="Helmet"/> is this
+/// Keys 7 to 9 and 12 to 16 are for the servers only, and always 0 to a client: <paramref name="Helmet"/> is this
 /// other's helmet (a <c>Gametest.Logic.HelmetKind</c> as a byte, 0 simple, 1 sensor), so a lock on it climbs at its
 /// rate; <paramref name="LockTarget"/> is the player this other holds a lock on, 0 for none, and
 /// <paramref name="LockQuality"/> that lock in tenths of a percent, 0 to 1000, so the target's own cell can warn it.
@@ -83,6 +88,9 @@ public sealed record Welcome(
 /// <paramref name="ShotTarget"/> and <paramref name="ShotDamage"/> are a shot this other fired in that turn at a
 /// player that is not on its own cell: the target, 0 for none, and the damage, 0 to 40. They are sent once, only to
 /// the server the target's shadow came from, which applies the hit if the target is its own player.
+/// <paramref name="Pace"/> and <paramref name="Ground"/> are this other's pace (a <c>Gametest.Logic.Pace</c> as a
+/// byte, 0 still) and the ground under it (a <c>Gametest.Logic.GroundKind</c> as a byte, 0 firm) at its own cell's
+/// last verdict, so the receiving cell can work out its signature and whether its own players perceive it.
 /// </para>
 /// </summary>
 [MessagePackObject]
@@ -101,28 +109,58 @@ public sealed record Other(
     [property: Key(11)] byte Body = 0,
     [property: Key(12)] uint ShotTurn = 0,
     [property: Key(13)] int ShotTarget = 0,
-    [property: Key(14)] int ShotDamage = 0);
+    [property: Key(14)] int ShotDamage = 0,
+    [property: Key(15)] byte Pace = 0,
+    [property: Key(16)] byte Ground = 0);
 
 /// <summary>
 /// Server to client, unreliable: where the other players are, and <paramref name="You"/>, the receiver's own
-/// condition; null from a server from before the suit.
+/// condition; null from a server from before the suit. <paramref name="DayMs"/> is the time of day of the turn, in
+/// milliseconds into the four-hour day.
 /// </summary>
 [MessagePackObject]
 public sealed record WorldState(
     [property: Key(0)] uint Turn,
     [property: Key(1)] Other[] Others,
-    [property: Key(2)] You? You = null) : IMessage;
+    [property: Key(2)] You? You = null,
+    [property: Key(3)] uint DayMs = 0) : IMessage;
 
 /// <summary>
 /// The receiver's own condition in a <see cref="WorldState"/>: the suit, 100 to 0, the body (a
 /// <c>Gametest.Logic.BodyState</c> as a byte: 0 healthy, 1 damaged, 2 downed), and the damage of the hits that
-/// landed on the receiver in this turn, 0 for none. A lost world state only loses the flash: the next one has the suit.
+/// landed on the receiver in this turn, 0 for none. The sensor notices say what each buoy noticed of the receiver, and
+/// the signature is the receiver's own pace, ground and channel strengths behind them. A lost world state only loses
+/// the flash: the next one has the suit.
 /// </summary>
 [MessagePackObject]
 public sealed record You(
     [property: Key(0)] byte Suit,
     [property: Key(1)] byte Body,
-    [property: Key(2)] byte HitDamage);
+    [property: Key(2)] byte HitDamage,
+    [property: Key(3)] SensorNotice[]? Sensors = null,
+    [property: Key(4)] OwnSignature? Signature = null);
+
+/// <summary>
+/// What one sensor of the world noticed of the receiver at its last verdict: the sensor's id, and the channels it
+/// noticed as a bit set (1 heat, 2 sound, 4 vibration, 8 light; 0 not noticed).
+/// </summary>
+[MessagePackObject]
+public readonly record struct SensorNotice(
+    [property: Key(0)] byte SensorId,
+    [property: Key(1)] byte Channels);
+
+/// <summary>
+/// The receiver's own signature at the last decision: the pace (a <c>Gametest.Logic.Pace</c> as a byte), the ground
+/// under the receiver (a <c>Gametest.Logic.GroundKind</c> as a byte), and the strength of each of the four channels.
+/// </summary>
+[MessagePackObject]
+public readonly record struct OwnSignature(
+    [property: Key(0)] byte Pace,
+    [property: Key(1)] byte Ground,
+    [property: Key(2)] int Heat,
+    [property: Key(3)] int Sound,
+    [property: Key(4)] int Vibration,
+    [property: Key(5)] int Light);
 
 /// <summary>One other player's place in a <see cref="Positions"/>.</summary>
 [MessagePackObject]
@@ -133,13 +171,15 @@ public readonly record struct Moved(
 /// <summary>
 /// Server to client, unreliable: where some of the other players are in <paramref name="Turn"/>. A turn's others can
 /// be split over several of these, each at most <c>Gametest.Rules.Sending.Outbox.MaxPacketBytes</c> encoded and each
-/// readable on its own; only the first of a turn carries <paramref name="You"/>.
+/// readable on its own; only the first of a turn carries <paramref name="You"/>. Every one of a turn carries
+/// <paramref name="DayMs"/>, the turn's time of day, so the client has it from whichever arrives.
 /// </summary>
 [MessagePackObject]
 public sealed record Positions(
     [property: Key(0)] uint Turn,
     [property: Key(1)] Moved[] Others,
-    [property: Key(2)] You? You = null) : IMessage;
+    [property: Key(2)] You? You = null,
+    [property: Key(3)] uint DayMs = 0) : IMessage;
 
 /// <summary>
 /// Server to client, reliable, when one of them changes: the parts of an <see cref="Other"/> that change rarely, with
@@ -172,6 +212,16 @@ public sealed record Effect(
 public sealed record OutOfRange(
     [property: Key(0)] int PlayerId,
     [property: Key(1)] uint Turn = 0) : IMessage;
+
+/// <summary>
+/// Server to client, reliable: the ground did not allow the client's last step, so it is not applied. The client goes
+/// back to <paramref name="State"/>, its last good state, and sends its next steps from there. <paramref name="Turn"/>
+/// is the client turn of that state.
+/// </summary>
+[MessagePackObject]
+public sealed record PutBack(
+    [property: Key(0)] uint Turn,
+    [property: Key(1)] State State) : IMessage;
 
 /// <summary>Server to client, reliable: a player is gone.</summary>
 [MessagePackObject]

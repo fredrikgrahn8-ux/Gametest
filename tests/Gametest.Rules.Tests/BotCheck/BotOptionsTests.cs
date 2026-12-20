@@ -22,6 +22,17 @@ public class BotOptionsTests
     }
 
     [Fact]
+    public void ParsesHowManyBotsCheat()
+    {
+        Assert.Equal(0, BotOptions.Parse(["--count", "5", "--seconds", "9"])!.Cheaters);
+        Assert.Equal(1, BotOptions.Parse(["--count", "5", "--seconds", "9", "--cheat", "1"])!.Cheaters);
+        Assert.Equal(5, BotOptions.Parse(["--count", "5", "--seconds", "9", "--cheat", "5"])!.Cheaters);
+        Assert.Null(BotOptions.Parse(["--count", "5", "--seconds", "9", "--cheat", "6"]));
+        Assert.Null(BotOptions.Parse(["--count", "5", "--seconds", "9", "--cheat", "-1"]));
+        Assert.Null(BotOptions.Parse(["--count", "5", "--seconds", "9", "--cheat", "x"]));
+    }
+
+    [Fact]
     public void ParsesTheLimits()
     {
         Assert.NotNull(BotOptions.Parse(["--count", "1", "--seconds", "1"]));
@@ -50,7 +61,7 @@ public class BotOptionsTests
     [Fact]
     public void TheUsageNamesTheFlags()
     {
-        Assert.Equal("usage: Gametest.Bot [--address <ip>] --count <n> --seconds <s> [--report <path>] [--walk border|corner|crowd]", BotOptions.Usage);
+        Assert.Equal("usage: Gametest.Bot [--address <ip>] --count <n> --seconds <s> [--report <path>] [--walk border|corner|crowd] [--cheat <n>]", BotOptions.Usage);
     }
 
     [Fact]

@@ -12,6 +12,9 @@ public partial class BorderView : MeshInstance3D
     private const float WidthMetres = 0.05f;
     private const float HeightMetres = 0.01f;
 
+    /// <summary>The longest piece of a border laid on the ground, in metres: under the drawn ground's 2.3 m spacing.</summary>
+    public const float PieceMetres = 2f;
+
     // The grid's lines also lie 1 cm up, and its line at x = 0 runs exactly along the preset's border, so the two
     // fight over the same pixels. The shader keeps the border where it is and only pulls its depth a hair towards the
     // camera (Godot's depth is reversed: larger is nearer), so the border is drawn over the grid where they meet and
@@ -35,15 +38,18 @@ public partial class BorderView : MeshInstance3D
     private static readonly Color LineColour = new(1f, 0.15f, 0.75f);
 
     /// <summary>
-    /// Replaces whatever was drawn with the given segments (centimetres), each cut to the ground's square of
-    /// ±<paramref name="groundHalfMetres"/>: a segment kilometres long is not drawn whole, and past the ground there
-    /// is nothing to draw it on.
+    /// Replaces whatever was drawn with the given segments (centimetres), each cut to the square of
+    /// ±<paramref name="groundHalfMetres"/>: a segment kilometres long is not drawn whole. With
+    /// <paramref name="onGround"/>, which gives the drawn point on the ground of a world point (x, z) in metres, each
+    /// segment is laid on the ground in pieces of at most <see cref="PieceMetres"/>, lifted by 1 cm; without, it lies
+    /// flat, 1 cm up.
     /// </summary>
-    public void Replace(IReadOnlyList<BorderSegment> borders, float groundHalfMetres)
+    public void Replace(IReadOnlyList<BorderSegment> borders, float groundHalfMetres, Func<float, float, Vector3>? onGround = null)
     {
         var lines = borders
             .Select(b => OnGround(b, groundHalfMetres))
             .OfType<(Vector3 From, Vector3 To)>()
+            .SelectMany(line => onGround is null ? [line] : Laid(line.From, line.To, onGround))
             .ToList();
         if (lines.Count == 0)
         {
@@ -79,6 +85,21 @@ public partial class BorderView : MeshInstance3D
 
         mesh.SurfaceEnd();
         Mesh = mesh;
+    }
+
+    /// <summary>A flat line from <paramref name="from"/> to <paramref name="to"/> cut into pieces laid on the ground.</summary>
+    private static IEnumerable<(Vector3 From, Vector3 To)> Laid(Vector3 from, Vector3 to, Func<float, float, Vector3> onGround)
+    {
+        var pieces = Math.Max(1, (int)Math.Ceiling(from.DistanceTo(to) / PieceMetres));
+        var lift = Vector3.Up * HeightMetres;
+        var previous = onGround(from.X, from.Z) + lift;
+        for (var k = 1; k <= pieces; k++)
+        {
+            var at = from.Lerp(to, k / (float)pieces);
+            var next = onGround(at.X, at.Z) + lift;
+            yield return (previous, next);
+            previous = next;
+        }
     }
 
     /// <summary>
