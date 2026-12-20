@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Gametest.Logic;
+using Gametest.Logic.Things;
 using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules;
@@ -26,6 +27,15 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
 
     /// <summary>The world clock's start and whether it is pinned; the default when the preset has no "clock".</summary>
     public PresetClock Clock { get; init; } = PresetClock.Default;
+
+    /// <summary>Whether the world has its work sites (<see cref="Gametest.Logic.WorkSite.InWorld"/>); the preset's "workSites".</summary>
+    public bool WorkSites { get; init; }
+
+    /// <summary>
+    /// The crates lying on the ground at the start, each a <see cref="CrateRecipe.First"/>, ids 1, 2, ... in the order of
+    /// the preset's "crates"; none when it has no such key.
+    /// </summary>
+    public IReadOnlyList<(int Id, int XCm, int ZCm, CrateRecipe Recipe)> Crates { get; init; } = [];
 
     private static readonly JsonSerializerOptions Options = new() { PropertyNameCaseInsensitive = true };
 
@@ -71,6 +81,8 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
             ShowBorder = file.ShowBorder,
             CellManager = cellManager,
             Clock = clock,
+            WorkSites = file.WorkSites,
+            Crates = [.. (file.Crates ?? []).Select((c, i) => (i + 1, c.XCm, c.ZCm, CrateRecipe.First))],
         };
     }
 
@@ -113,7 +125,9 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
         _ => throw new InvalidDataException($"Place {placeNumber} of the preset has the helmet \"{helmet}\"; it can be simple or sensor."),
     };
 
-    private sealed record PresetFile(string? Name, List<PlaceFile>? Places, BorderFile? Border, CornerFile? Corner, bool ShowBorder, CellManagerFile? CellManager, ClockFile? Clock, WeatherFile? Weather);
+    private sealed record PresetFile(string? Name, List<PlaceFile>? Places, BorderFile? Border, CornerFile? Corner, bool ShowBorder, CellManagerFile? CellManager, ClockFile? Clock, WeatherFile? Weather, bool WorkSites, List<CrateFile>? Crates);
+
+    private sealed record CrateFile(int XCm, int ZCm);
 
     private sealed record ClockFile(string? StartAt, bool Fixed)
     {

@@ -1,0 +1,11 @@
+{
+  "name": "ridge-work",
+  "seed": 1,
+  "clock": { "startAt": "10:00", "fixed": true },
+  "weather": { "is": "clear", "turns": false },
+  "workSites": true,
+  "places": [ { "xCm": 20000, "zCm": 0, "headingCentiDegrees": 9000 }, { "xCm": 20000, "zCm": 500, "headingCentiDegrees": 9000 } ],
+  "checkpoints": [
+    { "frame": 120, "name": "ridge-work-marker" }
+  ]
+}

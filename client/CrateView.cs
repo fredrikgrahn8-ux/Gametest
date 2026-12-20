@@ -1,0 +1,98 @@
+using Gametest.Logic.Things;
+using Gametest.Rules;
+using Gametest.Rules.Protocol;
+using Godot;
+
+namespace Gametest.Client;
+
+/// <summary>
+/// The crates the server sends as plain light-brown boxes of their measured size standing on the drawn ground, each
+/// with a billboard label "crate, 5.8 kg" 0.4 m over its top, drawn within 30 m. The client rebuilds each recipe and
+/// works the measures out with the same generator as the server. It keeps the crates of the last
+/// <see cref="ThingsNear"/> only, in a pool made in code and reused between messages.
+/// </summary>
+public partial class CrateView : Node3D
+{
+    private const float LabelLiftMetres = 0.4f;
+    private const float LabelRangeMetres = 30f;
+    private const float MmPerMetre = 1000f;
+
+    private static readonly Color PlywoodColour = new(0.78f, 0.62f, 0.40f);
+
+    private readonly List<(MeshInstance3D Box, BoxMesh Mesh, Label3D Label)> pool = [];
+
+    /// <summary>Shows exactly these crates: reuses the boxes it has, makes more when needed and hides the rest.</summary>
+    /// <param name="things">The newest message; an empty one clears every crate.</param>
+    /// <param name="onGround">The drawn point on the ground for a place in centimetres.</param>
+    public void ShowThings(ThingsNear things, Func<int, int, Vector3> onGround)
+    {
+        var seen = things.Things ?? [];
+        while (pool.Count < seen.Length)
+        {
+            pool.Add(MakeBox());
+        }
+
+        for (var i = 0; i < pool.Count; i++)
+        {
+            var (box, mesh, label) = pool[i];
+            if (i >= seen.Length)
+            {
+                box.Visible = false;
+                continue;
+            }
+
+            var at = onGround(seen[i].XCm, seen[i].ZCm);
+            CrateRecipe recipe;
+            try
+            {
+                recipe = seen[i].Recipe.ToRecipe();
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                box.Visible = false;
+                continue;
+            }
+
+            if (!float.IsFinite(at.Y))
+            {
+                box.Visible = false;
+                continue;
+            }
+
+            var measures = CrateMeasures.Of(recipe);
+            var size = new Vector3(measures.WidthMm / MmPerMetre, measures.HeightMm / MmPerMetre, measures.DepthMm / MmPerMetre);
+            mesh.Size = size;
+            box.Position = at + (Vector3.Up * (size.Y / 2));
+            label.Text = CrateLook.Label(measures);
+            label.Position = new Vector3(0, (size.Y / 2) + LabelLiftMetres, 0);
+            box.Visible = true;
+        }
+    }
+
+    private (MeshInstance3D, BoxMesh, Label3D) MakeBox()
+    {
+        var mesh = new BoxMesh();
+        var box = new MeshInstance3D
+        {
+            Name = $"Crate{pool.Count}",
+            Mesh = mesh,
+            MaterialOverride = new StandardMaterial3D { AlbedoColor = PlywoodColour },
+            Visible = false,
+        };
+        var label = new Label3D
+        {
+            Name = "Label",
+            Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
+            FixedSize = true,
+            PixelSize = 0.0008f,
+            FontSize = 32,
+            OutlineSize = 8,
+            Modulate = Colors.White,
+            NoDepthTest = true,
+            VisibilityRangeEnd = LabelRangeMetres,
+        };
+        box.AddChild(label);
+        AddChild(box);
+        return (box, mesh, label);
+    }
+}

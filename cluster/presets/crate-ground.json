@@ -1,0 +1,11 @@
+{
+  "name": "crate-ground",
+  "seed": 1,
+  "clock": { "startAt": "10:00", "fixed": true },
+  "weather": { "is": "clear", "turns": false },
+  "places": [ { "xCm": -110000, "zCm": 0, "headingCentiDegrees": -9000 }, { "xCm": -110000, "zCm": 500, "headingCentiDegrees": -9000 } ],
+  "crates": [ { "xCm": -110300, "zCm": 0 }, { "xCm": -110300, "zCm": 500 } ],
+  "checkpoints": [
+    { "frame": 120, "name": "crate-ground" }
+  ]
+}

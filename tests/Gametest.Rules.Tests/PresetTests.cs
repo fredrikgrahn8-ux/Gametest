@@ -52,6 +52,14 @@ public class PresetTests
     }
 
     [Fact]
+    public void AnOlderPresetHasNoWorkSites()
+    {
+        var json = File.ReadAllText(Path.Combine(RepoRoot(), "cluster", "presets", "two-close.json"));
+
+        Assert.False(Preset.Parse(json).WorkSites);
+    }
+
+    [Fact]
     public void TwoApartHasTwoPlacesSixtyMetresApartOnOneServer()
     {
         var preset = Load("two-apart");

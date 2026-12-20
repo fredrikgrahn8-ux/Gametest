@@ -5,7 +5,7 @@ namespace Gametest.Rules.Protocol;
 /// <summary>Constants both sides of the wire agree on.</summary>
 public static class Protocol
 {
-    public const int Version = 8;
+    public const int Version = 11;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
 
@@ -39,6 +39,9 @@ public readonly record struct State(
 [UnionTag(typeof(Effect), 11)]
 [UnionTag(typeof(OutOfRange), 12)]
 [UnionTag(typeof(PutBack), 13)]
+[UnionTag(typeof(TracesNear), 14)]
+[UnionTag(typeof(CoarseMarks), 15)]
+[UnionTag(typeof(ThingsNear), 16)]
 public interface IMessage
 {
 }
@@ -64,7 +67,8 @@ public sealed record Welcome(
     [property: Key(4)] byte Helmet = 0,
     [property: Key(5)] uint DayMs = 0,
     [property: Key(6)] bool DayFixed = false,
-    [property: Key(7)] byte Weather = 0) : IMessage;
+    [property: Key(7)] byte Weather = 0,
+    [property: Key(8)] bool WorkSites = false) : IMessage;
 
 /// <summary>
 /// One other player's state in a <see cref="WorldState"/>: <paramref name="NoticesYou"/> is how this other takes in
@@ -294,3 +298,87 @@ public sealed record DiscoveryReply(
     [property: Key(0)] int ProtocolVersion,
     [property: Key(1)] string Commit,
     [property: Key(2)] int? PullRequest);
+
+/// <summary>One footstep in a <see cref="TracesNear"/>: its place, its heading and how fresh it still is.</summary>
+[MessagePackObject]
+public readonly record struct TraceMark(
+    [property: Key(0)] int XCm,
+    [property: Key(1)] int ZCm,
+    [property: Key(2)] short HeadingCentiDegrees,
+    [property: Key(3)] byte FreshPercent);
+
+/// <summary>
+/// Server to client, unreliable: the traces near the receiver in <paramref name="Turn"/>, at most
+/// <c>Gametest.Logic.TraceField.MaxSent</c>, freshest first. Each one replaces the last, and an empty one clears what
+/// the client shows. Its encoded size stays within <c>Gametest.Rules.Sending.Outbox.MaxPacketBytes</c>.
+/// </summary>
+[MessagePackObject]
+public sealed record TracesNear(
+    [property: Key(0)] uint Turn,
+    [property: Key(1)] TraceMark[] Marks) : IMessage;
+
+/// <summary>
+/// One coarse marker in a <see cref="CoarseMarks"/>: the bearing to a strong source beyond the sending range, rounded
+/// to 10 degrees, how far it is, rounded to 250 m, and the channels noticed (a <c>Gametest.Logic.Channels</c> as a byte).
+/// </summary>
+[MessagePackObject]
+public readonly record struct CoarseMark(
+    [property: Key(0)] short BearingCentiDegrees,
+    [property: Key(1)] ushort DistanceMetres,
+    [property: Key(2)] byte Channels);
+
+/// <summary>
+/// Server to client, unreliable: the coarse markers the receiver's senses reach in <paramref name="Turn"/>, one for each
+/// strong source beyond <c>Gametest.Rules.Sending.Outbox.RangeCm</c>. Each one replaces the last, and an empty one
+/// clears what the client shows. Its encoded size stays within <c>Gametest.Rules.Sending.Outbox.MaxPacketBytes</c>.
+/// </summary>
+[MessagePackObject]
+public sealed record CoarseMarks(
+    [property: Key(0)] uint Turn,
+    [property: Key(1)] CoarseMark[] Marks) : IMessage;
+
+/// <summary>
+/// A crate's recipe on the wire: the six recipe numbers, millimetres and density as <see cref="short"/>. The receiver
+/// works out the measures with the same generator (<c>Gametest.Logic.Things.CrateMeasures.Of</c>).
+/// </summary>
+[MessagePackObject]
+public readonly record struct CrateRecipeWire(
+    [property: Key(0)] short WidthMm,
+    [property: Key(1)] short DepthMm,
+    [property: Key(2)] short HeightMm,
+    [property: Key(3)] short WallMm,
+    [property: Key(4)] short DensityKgM3,
+    [property: Key(5)] int Seed)
+{
+    /// <summary>The wire form of a recipe.</summary>
+    /// <param name="recipe">The recipe.</param>
+    /// <returns>Its six numbers.</returns>
+    public static CrateRecipeWire Of(Gametest.Logic.Things.CrateRecipe recipe)
+    {
+        ArgumentNullException.ThrowIfNull(recipe);
+        return new((short)recipe.WidthMm, (short)recipe.DepthMm, (short)recipe.HeightMm, (short)recipe.WallMm, (short)recipe.DensityKgM3, recipe.Seed);
+    }
+
+    /// <summary>The recipe these numbers are; it throws when one is out of range, as the recipe does.</summary>
+    /// <returns>The recipe.</returns>
+    public Gametest.Logic.Things.CrateRecipe ToRecipe() => new(WidthMm, DepthMm, HeightMm, WallMm, DensityKgM3, Seed);
+}
+
+/// <summary>One crate lying on the ground in a <see cref="ThingsNear"/>: its id, its place and its recipe.</summary>
+[MessagePackObject]
+public readonly record struct ThingSeen(
+    [property: Key(0)] int Id,
+    [property: Key(1)] int XCm,
+    [property: Key(2)] int ZCm,
+    [property: Key(3)] CrateRecipeWire Recipe);
+
+/// <summary>
+/// Server to client, unreliable: the crates on the ground within <c>Gametest.Rules.Sending.Outbox.RangeCm</c> of the
+/// receiver in <paramref name="Turn"/>, the nearest at most <c>Gametest.Rules.Cell.MaxThingsSent</c>. Each one replaces
+/// the last, and an empty one clears what the client shows. Its encoded size stays within
+/// <c>Gametest.Rules.Sending.Outbox.MaxPacketBytes</c>.
+/// </summary>
+[MessagePackObject]
+public sealed record ThingsNear(
+    [property: Key(0)] uint Turn,
+    [property: Key(1)] ThingSeen[] Things) : IMessage;

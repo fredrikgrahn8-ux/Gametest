@@ -2,7 +2,9 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Threading.Channels;
 using Gametest.Logic;
+using Gametest.Logic.Ledger;
 using Gametest.Rules;
+using Gametest.Rules.Ledger;
 using Gametest.Rules.Load;
 using Gametest.Rules.Protocol;
 using Gametest.Rules.Sending;
@@ -98,6 +100,11 @@ public sealed class CellHost
     // The highest report number a verdict has come back for, and whether a report NATS refused has been said.
     private long answeredNumber;
     private bool reportFailedSaid;
+    private const int MaxBookingSendsPerTurn = 200;
+    private readonly BookingOutbox bookings = new();
+    private readonly Stopwatch bookingClock = Stopwatch.StartNew();
+    private long bookingsLoggedAtMs;
+    private uint? lastBookedTurn;
     private DateTimeOffset verdictAt = DateTimeOffset.UtcNow;
     private bool silentSaid;
 
@@ -124,6 +131,12 @@ public sealed class CellHost
     /// NATS. What it receives was posted to the inbox, so it meets the same fencing check as shadows from NATS.
     /// </summary>
     internal DirectShadows? Direct { get; init; }
+
+    /// <summary>
+    /// True when <c>LEDGER_TRIAL=1</c>: the members are booked trial changes at the economy service, sent again with the
+    /// same key until answered. False books nothing and changes nothing.
+    /// </summary>
+    public bool LedgerTrial { get; init; }
 
     /// <summary>
     /// The world's clock, from the world module's registration reply: every welcome and every turn's state carries its
@@ -257,6 +270,11 @@ public sealed class CellHost
             Direct?.Send(neighbour, data);
         }
 
+        if (LedgerTrial)
+        {
+            await BookTrialAsync(turn, cancellation).ConfigureAwait(false);
+        }
+
         AddFiguresAtWindowEnd(toPlayers);
         foreach (var (playerId, reliable, message) in toPlayers)
         {
@@ -264,6 +282,55 @@ public sealed class CellHost
             load.Sent(playerId, payload.Length);
             var envelope = new Envelope(playerId, reliable, payload, server, fence);
             await nats.PublishAsync(Subjects.ToPlayer, Codec.EncodeEnvelope(envelope), cancellationToken: cancellation).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// The ledger trial: settles the replies that came, adds this turn's bookings for the members, and sends what is due,
+    /// the unanswered ones again with their key. A failed send is not a failure: the booking is due again in a second.
+    /// </summary>
+    private async Task BookTrialAsync(uint turn, CancellationToken cancellation)
+    {
+        while (inbox.TryReadBookReply(out var data))
+        {
+            // A reply that is not a booking reply, such as the service's error reply, settles nothing.
+            if (Codec.TryDecodeInternal<BookReply>(data) is { } reply && reply.IsValid())
+            {
+                bookings.Settle(reply.Key, (BookOutcome)reply.Outcome);
+            }
+        }
+
+        var now = bookingClock.ElapsedMilliseconds;
+        var last = lastBookedTurn ?? (turn > 0 ? turn - 1 : 0);
+        int[] members = [.. cell.Members.Select(m => m.PlayerId)];
+        foreach (var t in TrialBookings.TurnsToBook(last, turn))
+        {
+            foreach (var booking in TrialBookings.At(t, server, fence, members))
+            {
+                bookings.Add(booking, now, booking.Reason == TrialBookings.HandOverReason);
+            }
+        }
+
+        lastBookedTurn = Math.Max(last, turn);
+
+        foreach (var booking in bookings.Due(now, MaxBookingSendsPerTurn))
+        {
+            try
+            {
+                await nats.PublishAsync(Subjects.EconomyBook, Codec.EncodeInternal(booking), replyTo: inbox.BookedSubject, cancellationToken: cancellation).ConfigureAwait(false);
+            }
+            catch (NatsException)
+            {
+                // Sent again when due.
+            }
+        }
+
+        if (now - bookingsLoggedAtMs >= 10_000)
+        {
+            bookingsLoggedAtMs = now;
+            await log.WriteLineAsync(string.Create(
+                CultureInfo.InvariantCulture,
+                $"ledger trial: booked {bookings.Booked}, duplicates {bookings.Duplicates}, refused {bookings.Refused}, waiting {bookings.Waiting}, dropped {bookings.Dropped}")).ConfigureAwait(false);
         }
     }
 
@@ -286,6 +353,21 @@ public sealed class CellHost
             grid = new Neighbourhood(
                 ticks.SelectMany(t => t.Message.Others.Select(o => (o.PlayerId, o.State)))
                     .Concat(states.Select(s => (s.Key, s.Value))));
+        }
+
+        foreach (var (playerId, traces) in cell.TracesToSend(turn))
+        {
+            toPlayers.Add((playerId, false, traces));
+        }
+
+        foreach (var (playerId, coarse) in cell.CoarseToSend(turn))
+        {
+            toPlayers.Add((playerId, false, coarse));
+        }
+
+        foreach (var (playerId, things) in cell.ThingsToSend(turn))
+        {
+            toPlayers.Add((playerId, false, things));
         }
 
         var ticked = new HashSet<int>();
@@ -934,6 +1016,10 @@ public sealed class CellInbox : IAsyncDisposable
     private readonly INatsSub<byte[]> cellSub;
     private readonly INatsSub<byte[]> partitionSub;
     private readonly INatsSub<byte[]> verdictSub;
+
+    // The economy service's replies to bookings, apart from the rest; nothing arrives unless the ledger trial books.
+    private readonly Channel<byte[]> bookReplies = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = true });
+    private readonly INatsSub<byte[]> bookedSub;
     private readonly CancellationTokenSource stop = new();
     private readonly Task pumps;
     private readonly string joinedSubject;
@@ -943,11 +1029,12 @@ public sealed class CellInbox : IAsyncDisposable
     private readonly string shadowsSubject;
     private readonly string takenSubject;
 
-    private CellInbox(int server, INatsSub<byte[]> cellSub, INatsSub<byte[]> partitionSub, INatsSub<byte[]> verdictSub)
+    private CellInbox(int server, INatsSub<byte[]> cellSub, INatsSub<byte[]> partitionSub, INatsSub<byte[]> verdictSub, INatsSub<byte[]> bookedSub)
     {
         this.cellSub = cellSub;
         this.partitionSub = partitionSub;
         this.verdictSub = verdictSub;
+        this.bookedSub = bookedSub;
         joinedSubject = Subjects.Cell(server, "joined");
         leftSubject = Subjects.Cell(server, "left");
         stateSubject = Subjects.Cell(server, "state");
@@ -957,11 +1044,15 @@ public sealed class CellInbox : IAsyncDisposable
         pumps = Task.WhenAll(
             Task.Run(() => PumpAsync(cellSub, KindOf), CancellationToken.None),
             Task.Run(() => PumpAsync(partitionSub, _ => IncomingKind.PartitionChanged), CancellationToken.None),
-            Task.Run(PumpVerdictsAsync, CancellationToken.None));
+            Task.Run(PumpVerdictsAsync, CancellationToken.None),
+            Task.Run(PumpBookRepliesAsync, CancellationToken.None));
     }
 
     /// <summary>The subject the world module answers this instance's reports on; no other instance listens there.</summary>
     public string VerdictSubject => verdictSub.Subject;
+
+    /// <summary>The subject the economy service answers this instance's bookings on.</summary>
+    public string BookedSubject => bookedSub.Subject;
 
     /// <summary>
     /// Subscribes, and returns once the NATS server has the subscriptions, so anything published after this,
@@ -975,7 +1066,8 @@ public sealed class CellInbox : IAsyncDisposable
         var cellSub = await nats.Connection.SubscribeCoreAsync<byte[]>(all, cancellationToken: cancellation).ConfigureAwait(false);
         var partitionSub = await nats.Connection.SubscribeCoreAsync<byte[]>(Subjects.PartitionChanged, cancellationToken: cancellation).ConfigureAwait(false);
         var verdictSub = await nats.Connection.SubscribeCoreAsync<byte[]>(nats.Connection.NewInbox(), cancellationToken: cancellation).ConfigureAwait(false);
-        var inbox = new CellInbox(server, cellSub, partitionSub, verdictSub);
+        var bookedSub = await nats.Connection.SubscribeCoreAsync<byte[]>(nats.Connection.NewInbox(), cancellationToken: cancellation).ConfigureAwait(false);
+        var inbox = new CellInbox(server, cellSub, partitionSub, verdictSub, bookedSub);
         try
         {
             // The PONG comes after the server has taken the SUBs.
@@ -999,6 +1091,7 @@ public sealed class CellInbox : IAsyncDisposable
         await cellSub.DisposeAsync().ConfigureAwait(false);
         await partitionSub.DisposeAsync().ConfigureAwait(false);
         await verdictSub.DisposeAsync().ConfigureAwait(false);
+        await bookedSub.DisposeAsync().ConfigureAwait(false);
         try
         {
             await pumps.ConfigureAwait(false);
@@ -1025,6 +1118,17 @@ public sealed class CellInbox : IAsyncDisposable
 
     /// <summary>Completes when a verdict is waiting (true), or when no more can come (false).</summary>
     internal ValueTask<bool> WaitForVerdictAsync(CancellationToken cancellation) => verdicts.Reader.WaitToReadAsync(cancellation);
+
+    internal bool TryReadBookReply(out byte[] data) => bookReplies.Reader.TryRead(out data!);
+
+    private async Task PumpBookRepliesAsync()
+    {
+        await foreach (var message in bookedSub.Msgs.ReadAllAsync(stop.Token).ConfigureAwait(false))
+        {
+            // An error reply from the service has no body this can read; the booking stays waiting.
+            bookReplies.Writer.TryWrite(message.Data ?? []);
+        }
+    }
 
     private async Task PumpVerdictsAsync()
     {

@@ -12,6 +12,12 @@ public static class Subjects
     public const string ToPlayer = "gateway.to-player";
     public const string WorldOwned = "world.owned";
 
+    /// <summary>The economy service books a transfer here.</summary>
+    public const string EconomyBook = "service.economy.book";
+
+    /// <summary>The economy service answers the ledger's totals here.</summary>
+    public const string EconomySum = "service.economy.sum";
+
     /// <summary>Outside <c>world.&gt;</c>, so the world module does not hear its own news.</summary>
     public const string PartitionChanged = "partition.changed";
 

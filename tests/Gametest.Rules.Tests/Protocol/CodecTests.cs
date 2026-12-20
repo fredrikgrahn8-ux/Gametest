@@ -1,5 +1,6 @@
 using System.Globalization;
 using Gametest.Logic;
+using Gametest.Logic.Things;
 using Gametest.Rules.Protocol;
 using MessagePack;
 
@@ -21,6 +22,13 @@ public class CodecTests
         new WorldState(9, [new Other(1, new State(1, 2, 3), Suit: 60, Body: 1)], new You(60, 1, 40)),
         new Welcome(3, 42, new State(350, 0, -250), "0123456789abcdef", 1, 14_399_999, true),
         new WorldState(9, [new Other(1, new State(1, 2, 3))], new You(60, 1, 40), 10_800_000),
+        new TracesNear(30, [new TraceMark(-1200, 3400, -9000, 100), new TraceMark(5, 6, 18000, 1)]),
+        new TracesNear(40, []),
+        new CoarseMarks(60, [new CoarseMark(9000, 1250, 2), new CoarseMark(-18000, 65535, 255)]),
+        new CoarseMarks(80, []),
+        new ThingsNear(90, [new ThingSeen(1, -110_300, 0, CrateRecipeWire.Of(CrateRecipe.First)), new ThingSeen(int.MaxValue, int.MinValue, int.MaxValue, new CrateRecipeWire(1200, 200, 150, 30, 900, int.MaxValue))]),
+        new ThingsNear(100, []),
+        new Welcome(3, 42, new State(1, 2, 3), "abc", 1, 7_200_000, true, 2, true),
     ];
 
     public static TheoryData<int> Messages => [.. Enumerable.Range(0, AllMessages.Length)];
@@ -40,6 +48,24 @@ public class CodecTests
             Assert.Equal(expected.Others, actual.Others);
             Assert.Equal(expected.You, actual.You);
             Assert.Equal(expected.DayMs, actual.DayMs);
+        }
+        else if (message is CoarseMarks coarse)
+        {
+            var actual = Assert.IsType<CoarseMarks>(decoded);
+            Assert.Equal(coarse.Turn, actual.Turn);
+            Assert.Equal(coarse.Marks, actual.Marks);
+        }
+        else if (message is ThingsNear things)
+        {
+            var actual = Assert.IsType<ThingsNear>(decoded);
+            Assert.Equal(things.Turn, actual.Turn);
+            Assert.Equal(things.Things, actual.Things);
+        }
+        else if (message is TracesNear marks)
+        {
+            var actual = Assert.IsType<TracesNear>(decoded);
+            Assert.Equal(marks.Turn, actual.Turn);
+            Assert.Equal(marks.Marks, actual.Marks);
         }
         else
         {
@@ -647,5 +673,89 @@ public class CodecTests
         var old = MessagePackSerializer.Serialize(new object?[] { 3, new State(1, 2, 3), null, 0, 0, 0 });
         var decoded = MessagePackSerializer.Deserialize<HandOver>(old);
         Assert.Equal((100, 0, 0u), (decoded.Suit, decoded.Body, decoded.ShotTurn));
+    }
+
+    [Fact]
+    public void ProtocolVersionIsEleven() => Assert.Equal(11, Gametest.Rules.Protocol.Protocol.Version);
+
+    [Fact]
+    public void AFullThingsNearWithTheWidestValuesFitsAPacket()
+    {
+        var wide = new CrateRecipeWire(1200, 1200, 1000, 30, 900, int.MaxValue);
+        var things = Enumerable.Range(0, Cell.MaxThingsSent)
+            .Select(i => new ThingSeen(int.MaxValue - i, i % 2 == 0 ? int.MinValue : int.MaxValue, int.MinValue, wide))
+            .ToArray();
+
+        var bytes = Codec.Encode(new ThingsNear(uint.MaxValue, things));
+
+        Assert.True(bytes.Length <= Gametest.Rules.Sending.Outbox.MaxPacketBytes, $"{bytes.Length} bytes");
+    }
+
+    [Fact]
+    public void ACrateRecipeSurvivesTheWire()
+    {
+        var back = CrateRecipeWire.Of(CrateRecipe.First).ToRecipe();
+
+        Assert.Equal(CrateRecipe.First, back);
+        Assert.Equal(5803, CrateMeasures.Of(back).WeightG);
+    }
+
+    [Fact]
+    public void AFullTracesNearWithTheWidestValuesFitsAPacket()
+    {
+        var half = Gametest.Logic.CoarseMap.HalfSizeCm;
+        var marks = Enumerable.Range(0, 48)
+            .Select(i => new TraceMark(i % 2 == 0 ? half : -half, i % 2 == 0 ? -half : half, -18000, 100))
+            .ToArray();
+
+        var bytes = Codec.Encode(new TracesNear(uint.MaxValue, marks));
+
+        Assert.True(bytes.Length <= Gametest.Rules.Sending.Outbox.MaxPacketBytes, $"{bytes.Length} bytes");
+    }
+
+    [Fact]
+    public void EightCoarseMarksWithTheWidestValuesFitAPacket()
+    {
+        var marks = Enumerable.Range(0, 8)
+            .Select(i => new CoarseMark(i % 2 == 0 ? short.MinValue : short.MaxValue, ushort.MaxValue, byte.MaxValue))
+            .ToArray();
+
+        var bytes = Codec.Encode(new CoarseMarks(uint.MaxValue, marks));
+
+        Assert.True(bytes.Length <= Gametest.Rules.Sending.Outbox.MaxPacketBytes, $"{bytes.Length} bytes");
+    }
+
+    [Fact]
+    public void AnOldWelcomeWithoutTheWorkSitesKeyHasNoWorkSites()
+    {
+        var old = MessagePackSerializer.Serialize(new object[] { 3, 42u, new State(1, 2, 3), "abc", 1, 7u, true, 2 });
+
+        Assert.False(MessagePackSerializer.Deserialize<Welcome>(old).WorkSites);
+    }
+
+    [Fact]
+    public void TheLedgerMessagesRoundTrip()
+    {
+        var book = new BookRequest("trial-1-1-100-g-3", "source:trial-grant", "player:3", 10, "grant");
+        Assert.Equal(book, Codec.DecodeInternal<BookRequest>(Codec.EncodeInternal(book)));
+        var reply = new BookReply("trial-1-1-100-g-3", 4);
+        Assert.Equal(reply, Codec.DecodeInternal<BookReply>(Codec.EncodeInternal(reply)));
+        var ask = new LedgerSumRequest();
+        Assert.Equal(ask, Codec.DecodeInternal<LedgerSumRequest>(Codec.EncodeInternal(ask)));
+        var sum = new LedgerSumReply(30, 40, 10, 7);
+        Assert.Equal(sum, Codec.DecodeInternal<LedgerSumReply>(Codec.EncodeInternal(sum)));
+    }
+
+    [Fact]
+    public void ALedgerMessageWithAnEmptyKeyOrAnUnknownOutcomeIsNotValid()
+    {
+        Assert.False(new BookRequest("", "player:1", "player:2", 1, "").IsValid());
+        Assert.True(new BookRequest("k", "player:1", "player:2", 1, "").IsValid());
+        Assert.False(new BookReply("", 0).IsValid());
+        Assert.False(new BookReply("k", 5).IsValid());
+        Assert.True(new BookReply("k", 4).IsValid());
+        Assert.True(new LedgerSumReply(-1, 0, 0, 0).IsValid());
+        Assert.False(new LedgerSumReply(0, -1, 0, 0).IsValid());
+        Assert.Null(Codec.TryDecodeInternal<BookRequest>(Codec.EncodeInternal(new BookRequest("", "a", "b", 1, ""))));
     }
 }

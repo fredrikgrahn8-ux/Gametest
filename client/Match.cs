@@ -54,6 +54,10 @@ public partial class Match : Node3D
     private Label cellServerLine = null!;
     private BorderView border = null!;
     private BuoyView buoys = null!;
+    private CoarseView coarse = null!;
+    private WorkSiteView workSites = null!;
+    private TraceView traces = null!;
+    private CrateView crates = null!;
     private Label controlsLine = null!;
     private Connection? connection;
     private IPAddress address = IPAddress.Loopback;
@@ -222,6 +226,14 @@ public partial class Match : Node3D
         AddChild(border);
         buoys = new BuoyView { Name = "Buoys" };
         AddChild(buoys);
+        traces = new TraceView { Name = "Traces" };
+        AddChild(traces);
+        crates = new CrateView { Name = "Crates" };
+        AddChild(crates);
+        coarse = new CoarseView { Name = "Coarse" };
+        AddChild(coarse);
+        workSites = new WorkSiteView { Name = "WorkSites", Visible = false };
+        AddChild(workSites);
         controlsLine = new Label
         {
             Text = "A click or F1 in the other window, or Back on the gamepad there, gives the controls here",
@@ -547,6 +559,8 @@ public partial class Match : Node3D
 
         PlaceCamera();
         buoys.Refresh(camera.GlobalPosition, OnGround);
+        coarse.Refresh(OwnFeet());
+        workSites.Place(OnGround);
 
         Hitch(delta);
 
@@ -1211,6 +1225,15 @@ public partial class Match : Node3D
                 }
 
                 break;
+            case TracesNear near when welcome is not null:
+                traces.ShowMarks(near, OnGround);
+                break;
+            case ThingsNear things when welcome is not null:
+                crates.ShowThings(things, OnGround);
+                break;
+            case CoarseMarks marks when welcome is not null:
+                coarse.ShowMarks(marks);
+                break;
             case TestInfo info:
                 ShowTestInfo(info);
                 break;
@@ -1428,6 +1451,7 @@ public partial class Match : Node3D
     private void OnWelcome(Welcome w)
     {
         welcome = w;
+        workSites.Visible = w.WorkSites;
         dayClock.Sample(w.DayMs, w.DayFixed, (long)Time.GetTicksMsec());
         weather = w.Weather;
         roster = new Roster(w.PlayerId);

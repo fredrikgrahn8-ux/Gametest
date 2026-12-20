@@ -1,0 +1,49 @@
+namespace Gametest.Logic.Ledger;
+
+/// <summary>A request to move cells from one account to another, once per key.</summary>
+/// <param name="Key">1 to 96 characters of a-z, 0-9, '-', ':' and '.'.</param>
+/// <param name="From">A holder or a source.</param>
+/// <param name="To">A holder or a sink.</param>
+/// <param name="Amount">1 to 1 000 000 whole cells.</param>
+/// <param name="Reason">Up to 64 characters.</param>
+public sealed record Transfer(string Key, string From, string To, long Amount, string Reason)
+{
+    /// <summary>The longest key.</summary>
+    public const int MaxKeyLength = 96;
+
+    /// <summary>The most one transfer may move.</summary>
+    public const long MaxAmount = 1_000_000;
+
+    /// <summary>The longest reason.</summary>
+    public const int MaxReasonLength = 64;
+
+    /// <summary>Checks a transfer against the rules that need no book.</summary>
+    /// <param name="t">The transfer.</param>
+    /// <returns><see cref="BookOutcome.Booked"/> when valid, else <see cref="BookOutcome.Invalid"/> or <see cref="BookOutcome.UnknownAccount"/>.</returns>
+    public static BookOutcome Check(Transfer t)
+    {
+        ArgumentNullException.ThrowIfNull(t);
+        if (!ValidKey(t.Key) || t.Amount < 1 || t.Amount > MaxAmount
+            || t.Reason is null || t.Reason.Length > MaxReasonLength)
+        {
+            return BookOutcome.Invalid;
+        }
+
+        if (!LedgerAccount.TryParse(t.From, out var from) || !LedgerAccount.TryParse(t.To, out var to)
+            || !LedgerNames.IsNamed(from) || !LedgerNames.IsNamed(to))
+        {
+            return BookOutcome.UnknownAccount;
+        }
+
+        if (from == to || from.Kind == AccountKind.Sink || to.Kind == AccountKind.Source)
+        {
+            return BookOutcome.Invalid;
+        }
+
+        return BookOutcome.Booked;
+    }
+
+    private static bool ValidKey(string? key) =>
+        key is { Length: >= 1 and <= MaxKeyLength }
+        && key.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c is '-' or ':' or '.');
+}
