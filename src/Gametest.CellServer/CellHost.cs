@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Threading.Channels;
 using Gametest.Logic;
 using Gametest.Logic.Ledger;
+using Gametest.Logic.Work;
 using Gametest.Rules;
 using Gametest.Rules.Ledger;
 using Gametest.Rules.Load;
@@ -292,9 +293,9 @@ public sealed class CellHost
             toPlayers.Add((playerId, true, message));
         }
 
-        foreach (var (playerId, step) in cell.Finished)
+        foreach (var (playerId, step, way) in cell.Finished)
         {
-            log.WriteLine(string.Create(CultureInfo.InvariantCulture, $"work: player {playerId} done step {step} of the silo"));
+            log.WriteLine(string.Create(CultureInfo.InvariantCulture, $"work: player {playerId} done step {step} of the silo, {WorkWays.Name(way)}"));
         }
 
         SendWorld(turn, toPlayers);

@@ -151,18 +151,23 @@ public sealed class Cell
     // The last turn the work was counted in, so a turn that comes twice counts once.
     private uint? workedAt;
 
-    /// <summary>The steps the last <see cref="Work"/> call finished, for the log: each player and its step, counted from 1; empty after a call that did not count.</summary>
-    public IReadOnlyList<(int PlayerId, int Step)> Finished { get; private set; } = [];
+    /// <summary>
+    /// The steps the last <see cref="Work"/> call finished, for the log: each player, its step, counted from 1, and the
+    /// way the step was finished in; empty after a call that did not count.
+    /// </summary>
+    public IReadOnlyList<(int PlayerId, int Step, WorkWay Way)> Finished { get; private set; } = [];
 
     /// <summary>
     /// The work of <paramref name="turn"/>, counted once however often the turn comes; without <see cref="Silo"/>
-    /// nothing. A member works when its last taken state wanted to work, it was heard within
+    /// nothing. First each member's job takes the way its last taken state wanted, when that is a way and differs from
+    /// the job's (<see cref="JobProgress.ChooseWay"/>, the share of the step kept); a byte that is not a way is ignored.
+    /// A member works when its last taken state wanted to work, it was heard within
     /// <see cref="WorkHeardTurns"/> of <see cref="Turn"/>, it is not downed, it stands within the silo's reach
     /// (<see cref="Gametest.Logic.Work.Silo.InReach"/>), its pace is still and its job is not done: one turn of its
     /// current step is counted, and that step is what it gives off until the next call. A wish that is heard but does
     /// not count says why: out of reach before not still. A <see cref="JobNow"/> goes to each member whose steps done,
-    /// working or pause differ from the one last sent it (none sent counts as nothing done, not working, no pause),
-    /// which a step's end always does. The working it is told is false once the last step is done.
+    /// working, pause or way differ from the one last sent it (none sent counts as nothing done, not working, no pause,
+    /// safe), which a step's end always does. The working it is told is false once the last step is done.
     /// </summary>
     /// <param name="turn">The server turn.</param>
     /// <returns>Each member's message; empty on a second call in the same turn.</returns>
@@ -176,9 +181,14 @@ public sealed class Cell
 
         workedAt = turn;
         List<(int PlayerId, JobNow Message)> sent = [];
-        List<(int PlayerId, int Step)> finished = [];
+        List<(int PlayerId, int Step, WorkWay Way)> finished = [];
         foreach (var (playerId, member) in members)
         {
+            if (WorkWays.IsWay(member.WantedWay) && (WorkWay)member.WantedWay != member.Job.Way)
+            {
+                member.Job.ChooseWay((WorkWay)member.WantedWay, ServerTurnsPerSecond);
+            }
+
             var wishes = member.Working && !(Turn > member.HeardAt && Turn - member.HeardAt > WorkHeardTurns);
             var inReach = Gametest.Logic.Work.Silo.InReach(member.State.XCm, member.State.ZCm);
             var still = PaceOf(member) == Pace.Still;
@@ -186,7 +196,7 @@ public sealed class Cell
             member.WorkingStep = works ? member.Job.Current : null;
             if (works && member.Job.WorkOneTurn(ServerTurnsPerSecond) is not null)
             {
-                finished.Add((playerId, member.Job.StepsDone));
+                finished.Add((playerId, member.Job.StepsDone, member.Job.Way));
             }
 
             var pause = !wishes ? JobPause.None
@@ -210,7 +220,7 @@ public sealed class Cell
     public JobNow? JobOf(int playerId) => members.TryGetValue(playerId, out var member) ? JobOf(member) : null;
 
     private static JobNow JobOf(Member member) =>
-        new((byte)member.Job.StepsDone, member.Job.TurnsIntoStep, member.JobState.Working, (byte)member.JobState.Pause);
+        new((byte)member.Job.StepsDone, member.Job.TurnsIntoStep, member.JobState.Working, (byte)member.JobState.Pause, (byte)member.Job.Way);
 
     /// <summary>Every <see cref="ThingsEveryTurns"/>th turn each member is sent the crates near it.</summary>
     public const uint ThingsEveryTurns = 10;
@@ -1264,7 +1274,7 @@ public sealed class Cell
         }
 
         member.Take(message.State, message.Turn);
-        member.Hear(message.Lamp, message.Working, Turn);
+        member.Hear(message.Lamp, message.Working, message.Way, Turn);
         return UpdateResult.Updated;
     }
 
@@ -1305,7 +1315,7 @@ public sealed class Cell
         var takenUp = hasBridge
             ? new Member(message.State, message.Turn, bridge.Place, bridge.Helmet, bridge.Condition, bridge.ShotTurn, bridge.Credit)
             : new Member(message.State, message.Turn, 0, HelmetKind.Simple, Condition.Fresh, 0, new TurnCredit(Turn));
-        takenUp.Hear(message.Lamp, message.Working, Turn);
+        takenUp.Hear(message.Lamp, message.Working, message.Way, Turn);
         AddTakenUp(playerId, takenUp, save?.Player);
         return UpdateResult.TakenUp;
     }
@@ -1359,7 +1369,7 @@ public sealed class Cell
             new Condition(saved.Suit, (BodyState)saved.Body),
             saved.ShotTurn,
             new TurnCredit(Turn));
-        takenUp.Hear(!downed && message.Lamp, !downed && message.Working, Turn);
+        takenUp.Hear(!downed && message.Lamp, !downed && message.Working, message.Way, Turn);
         var age = Turn > save.Turn ? Turn - save.Turn : 0;
         AddTakenUp(playerId, takenUp, saved);
         savedAges[playerId] = age;
@@ -2476,15 +2486,13 @@ public sealed class Cell
         /// <summary>Whether its last taken state wanted to work.</summary>
         public bool Working { get; private set; }
 
-        /// <summary>Its job at the silo: its own, begun fresh when it joins, is adopted or is taken up (Ruling 4).</summary>
-        public JobProgress Job { get; } = NewJob();
+        /// <summary>
+        /// Its job at the silo: its own, begun fresh and safe when it joins, is adopted or is taken up (Rulings 1 and 4).
+        /// </summary>
+        public JobProgress Job { get; } = new(Gametest.Logic.Work.Silo.Steps);
 
-        private static JobProgress NewJob()
-        {
-            var job = new JobProgress(Gametest.Logic.Work.Silo.Steps);
-            job.ChooseWay(Gametest.Logic.Work.WorkWay.Fast, ServerTurnsPerSecond);
-            return job;
-        }
+        /// <summary>The way its last taken state wanted, as a byte, which may not be a way; safe (0) before the first.</summary>
+        public byte WantedWay { get; private set; }
 
         /// <summary>The step it worked in the last counted turn; null when it did not work.</summary>
         public WorkStep? WorkingStep { get; set; }
@@ -2492,14 +2500,15 @@ public sealed class Cell
         /// <summary>Whether it worked, and why held work paused, at the last counted turn.</summary>
         public (bool Working, JobPause Pause) JobState { get; set; }
 
-        /// <summary>The job <see cref="Cell.Work"/> last sent it; nothing done, not working, no pause before the first.</summary>
-        public JobNow JobSent { get; set; } = new(0, 0, false, (byte)JobPause.None);
+        /// <summary>The job <see cref="Cell.Work"/> last sent it; nothing done, not working, no pause, safe before the first.</summary>
+        public JobNow JobSent { get; set; } = new(0, 0, false, (byte)JobPause.None, (byte)WorkWay.Safe);
 
-        /// <summary>Takes the lamp and the wish to work of a state taken in a server turn.</summary>
-        public void Hear(bool lamp, bool working, uint turn)
+        /// <summary>Takes the lamp, the wish to work and the wanted way of a state taken in a server turn.</summary>
+        public void Hear(bool lamp, bool working, byte way, uint turn)
         {
             Lamp = lamp;
             Working = working;
+            WantedWay = way;
             HeardAt = turn;
         }
 
