@@ -33,6 +33,17 @@ public static class DisturbanceText
         _ => throw NoWords(kind),
     };
 
+    /// <summary>What comes and how long it counts, for the log.</summary>
+    /// <param name="disturbance">The disturbance that came.</param>
+    /// <returns>"the lock counts toward an alarm, 10 s to answer", with the row's own seconds.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The kind has no words.</exception>
+    public static string Came(Disturbance disturbance)
+    {
+        ArgumentNullException.ThrowIfNull(disturbance);
+        return string.Create(
+            CultureInfo.InvariantCulture, $"{Comes(disturbance.Kind)}, {disturbance.CountdownSeconds} s to answer");
+    }
+
     /// <summary>Why it comes, from the silo's number.</summary>
     /// <param name="kind">The kind.</param>
     /// <returns>"the lock is worn 30 %".</returns>

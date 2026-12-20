@@ -300,13 +300,14 @@ public sealed class CellHost
                 : string.Create(CultureInfo.InvariantCulture, $"work: player {playerId} done step {step} of the silo, {WorkWays.Name(way)}"));
         }
 
+        // A countdown that came is the row of its step and way, so the comes line tells that row's own seconds.
         foreach (var (playerId, step, way, kind, change) in cell.Disturbed)
         {
             log.WriteLine(change switch
             {
                 DisturbanceChange.Came => string.Create(
                     CultureInfo.InvariantCulture,
-                    $"disturbance: player {playerId}, step {step} of the silo, {WorkWays.Name(way)}: {DisturbanceText.Comes(kind)}, {Disturbances.CountdownSeconds} s to answer"),
+                    $"disturbance: player {playerId}, step {step} of the silo, {WorkWays.Name(way)}: {DisturbanceText.Came(Disturbances.In(step - 1, way, cell.SiloNumbers)!)}"),
                 DisturbanceChange.Gone => string.Create(
                     CultureInfo.InvariantCulture,
                     $"disturbance: player {playerId}, step {step} of the silo, {WorkWays.Name(way)}: {DisturbanceText.Name(kind)} is gone"),

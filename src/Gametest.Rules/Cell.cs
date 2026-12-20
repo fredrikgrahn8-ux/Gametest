@@ -339,6 +339,8 @@ public sealed class Cell
     /// <summary>A member's job as of the last <see cref="Work"/> call; null for a player that is not a member.</summary>
     public JobNow? JobOf(int playerId) => members.TryGetValue(playerId, out var member) ? JobOf(member) : null;
 
+    // The alarm is read against the last work turn here and against Turn in Decide; under the host's Work-then-Tick
+    // order the two are the same turn, so both agree.
     private JobNow JobOf(Member member) =>
         new(
             (byte)member.Job.StepsDone,
@@ -2159,7 +2161,7 @@ public sealed class Cell
         var strengths = WorkSignature.With(
             FootSignature.Of(pace, kind, CarriedLoad.Kilograms(CarriedG(playerId))),
             member.WorkingStep,
-            Turn < member.AlarmUntil ? Disturbances.AlarmSound : 0);
+            Turn < member.AlarmUntil ? Disturbances.AlarmSound : 0); // agrees with JobOf under Work-then-Tick
         member.Signature = new OwnSignature((byte)pace, (byte)kind, strengths.Heat, strengths.Sound, strengths.Vibration, strengths.Light);
         member.Sensors = [.. Buoy.InWorld.Select(s => new SensorNotice(s.Id, (byte)member.MemoryOf(s.Id).Decide(Turn, Notices(s, strengths, member))))];
     }

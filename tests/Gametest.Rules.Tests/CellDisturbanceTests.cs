@@ -304,6 +304,99 @@ public class CellDisturbanceTests
     }
 
     [Fact]
+    public void ADoubleTapThroughQuietStillGoesOff()
+    {
+        var cell = Disturbing();
+        var log = Steps(cell, 1, 649);
+        Assert.Equal(249, cell.JobOf(1)!.TurnsIntoStep);
+
+        // Q twice in one turn: the server sees quiet for one turn, then fast again, the share now at the lock's end.
+        Steps(cell, 650, 650, log, way: (byte)WorkWay.Quiet);
+        Steps(cell, 651, 700, log);
+
+        Assert.Equal(
+            [
+                (550u, LockCame),
+                (650u, (1, 2, WorkWay.Quiet, DisturbanceKind.LockCountdown, DisturbanceChange.Gone)),
+                (651u, LockWentOff),
+            ],
+            log.Disturbed);
+        Assert.Equal(Job(1, 250, true, DisturbancePhase.WentOff, DisturbanceKind.LockCountdown, alarm: true), log.SentAt(651));
+        Assert.Equal(1000, YouOf(log.LastTick).Signature!.Value.Sound);
+    }
+
+    [Fact]
+    public void FromQuietIntoSafePastTheEndGoesOff()
+    {
+        var cell = Disturbing();
+        var log = Steps(cell, 1, 600);
+
+        Steps(cell, 601, 601, log, way: (byte)WorkWay.Quiet);
+        Steps(cell, 602, 602, log, way: (byte)WorkWay.Safe);
+
+        Assert.Equal(
+            [
+                (550u, LockCame),
+                (601u, (1, 2, WorkWay.Quiet, DisturbanceKind.LockCountdown, DisturbanceChange.Gone)),
+                (602u, (1, 2, WorkWay.Safe, DisturbanceKind.LockCountdown, DisturbanceChange.WentOff)),
+            ],
+            log.Disturbed);
+        Assert.Equal(601, log.SentAt(602).TurnsIntoStep);
+        Assert.True(log.SentAt(602).Alarm);
+    }
+
+    [Fact]
+    public void ChangingWayPastTheEndGoesOff()
+    {
+        var cell = Disturbing();
+        var log = Steps(cell, 1, 600);
+
+        Steps(cell, 601, 601, log, way: (byte)WorkWay.Safe);
+
+        Assert.Equal(
+            [(550u, LockCame), (601u, (1, 2, WorkWay.Safe, DisturbanceKind.LockCountdown, DisturbanceChange.WentOff))],
+            log.Disturbed);
+        Assert.Equal(
+            Job(1, 601, true, DisturbancePhase.WentOff, DisturbanceKind.LockCountdown, alarm: true, way: WorkWay.Safe),
+            log.SentAt(601));
+    }
+
+    [Fact]
+    public void APressBeforeTheLastTurnsWorkAnswers()
+    {
+        var log = new Log();
+        var cell = InHand(Tool, log);
+        Steps(cell, 401, 649, log);
+
+        var press = cell.TryUseAbility(1, Tool, 1);
+        Steps(cell, 650, 700, log);
+
+        Assert.Equal(new AbilityPress(ThingRefusal.None, ThingKind.Tool, ToolAbility.FreezeTheCounter, DisturbanceKind.LockCountdown, true), press);
+        Assert.Equal([(550u, LockCame)], log.Disturbed);
+        Assert.DoesNotContain(log.Sent, s => s.Message.Alarm);
+    }
+
+    [Fact]
+    public void APressAfterTheLastTurnsWorkIsTooLate()
+    {
+        var log = new Log();
+        var cell = InHand(Tool, log);
+        Steps(cell, 401, 649, log);
+
+        cell.Update(1, PlayerState.Of(650, new State(AtX, 0, 0), false, true, (byte)WorkWay.Fast));
+        log.Sent.AddRange(cell.Work(650).Where(s => s.PlayerId == 1).Select(s => (650u, s.Message)));
+        log.Disturbed.AddRange(cell.Disturbed.Select(d => (650u, d)));
+        var press = cell.TryUseAbility(1, Tool, 1);
+        cell.Tick(650);
+        cell.FinishMoves(650);
+
+        Assert.Equal(new AbilityPress(ThingRefusal.None, ThingKind.Tool, ToolAbility.FreezeTheCounter), press);
+        Assert.Equal([(550u, LockCame), (650u, LockWentOff)], log.Disturbed);
+        Assert.True(log.SentAt(650).Alarm);
+        Assert.True(cell.JobOf(1)!.Alarm);
+    }
+
+    [Fact]
     public void SafeCountsAtFortyFiveSeconds()
     {
         var cell = Disturbing();

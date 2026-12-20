@@ -126,6 +126,74 @@ public class DisturbanceWatchTests
     }
 
     [Fact]
+    public void BackFromQuietPastTheEndGoesOff()
+    {
+        var w = new DisturbanceWatch();
+        SeeFast(w, 200);
+        Assert.Equal(DisturbanceChange.Gone, w.See(null, 1100, 165, 10));
+        Assert.Equal(DisturbanceChange.None, w.See(null, 1400, 165, 10));
+        Assert.Equal(DisturbancePhase.Ahead, w.Phase);
+        Assert.Equal(DisturbanceKind.None, w.Kind);
+
+        Assert.Equal(DisturbanceChange.WentOff, SeeFast(w, 255));
+        Assert.Equal(DisturbancePhase.WentOff, w.Phase);
+        Assert.Equal(DisturbanceKind.LockCountdown, w.Kind);
+        Assert.False(w.Answer(ToolAbility.FreezeTheCounter));
+        Assert.Equal(DisturbanceChange.None, SeeFast(w, 256));
+    }
+
+    [Fact]
+    public void BackFromQuietWithinTheWindowCountsAgain()
+    {
+        var w = new DisturbanceWatch();
+        SeeFast(w, 200);
+        Assert.Equal(DisturbanceChange.Gone, w.See(null, 1100, 165, 10));
+
+        Assert.Equal(DisturbanceChange.Came, SeeFast(w, 210));
+        Assert.Equal(DisturbancePhase.Counting, w.Phase);
+        Assert.Equal(DisturbanceKind.LockCountdown, w.Kind);
+        Assert.Equal(DisturbanceChange.None, SeeFast(w, 249));
+        Assert.Equal(DisturbanceChange.WentOff, SeeFast(w, 250));
+    }
+
+    [Fact]
+    public void BackFromQuietBeforeTheStartComesAtTheStart()
+    {
+        var w = new DisturbanceWatch();
+        SeeFast(w, 200);
+        Assert.Equal(DisturbanceChange.Gone, w.See(null, 1100, 165, 10));
+
+        Assert.Equal(DisturbanceChange.None, SeeFast(w, 100));
+        Assert.Equal(DisturbancePhase.Ahead, w.Phase);
+        Assert.Equal(DisturbanceChange.Came, SeeFast(w, 150));
+    }
+
+    [Fact]
+    public void FromQuietIntoSafePastTheEndGoesOff()
+    {
+        var w = new DisturbanceWatch();
+        SeeFast(w, 200);
+        Assert.Equal(DisturbanceChange.Gone, w.See(null, 1100, 165, 10));
+
+        Assert.Equal(DisturbanceChange.WentOff, w.See(Safe, 600, 90, 10));
+        Assert.Equal(DisturbancePhase.WentOff, w.Phase);
+        Assert.Equal(DisturbanceKind.LockCountdown, w.Kind);
+    }
+
+    [Fact]
+    public void NextStepForgetsWhatCame()
+    {
+        var w = new DisturbanceWatch();
+        SeeFast(w, 200);
+        w.See(null, 1100, 165, 10);
+        w.NextStep();
+
+        Assert.Equal(DisturbanceChange.None, SeeFast(w, 260));
+        Assert.Equal(DisturbancePhase.Ahead, w.Phase);
+        Assert.Equal(DisturbanceKind.None, w.Kind);
+    }
+
+    [Fact]
     public void NextStepStartsFresh()
     {
         var w = new DisturbanceWatch();

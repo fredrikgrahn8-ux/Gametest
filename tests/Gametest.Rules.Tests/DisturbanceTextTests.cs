@@ -1,3 +1,4 @@
+using Gametest.Logic.Things;
 using Gametest.Logic.Work;
 
 namespace Gametest.Rules.Tests;
@@ -17,6 +18,17 @@ public class DisturbanceTextTests
         Assert.Equal(
             "the alarm goes off, heard to 1000 m for 60 s",
             DisturbanceText.Consequence(DisturbanceKind.LockCountdown, 1));
+    }
+
+    [Fact]
+    public void TheComesLineTellsTheRowsSeconds()
+    {
+        Assert.Equal(
+            "the lock counts toward an alarm, 10 s to answer",
+            DisturbanceText.Came(Disturbances.ForSilo(1, WorkWay.Fast)!));
+        Assert.Equal(
+            "the lock counts toward an alarm, 7 s to answer",
+            DisturbanceText.Came(new Disturbance(DisturbanceKind.LockCountdown, 1, [WorkWay.Fast], 50, 7, ToolAbility.FreezeTheCounter)));
     }
 
     [Fact]
