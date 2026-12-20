@@ -300,6 +300,21 @@ public sealed class CellHost
                 : string.Create(CultureInfo.InvariantCulture, $"work: player {playerId} done step {step} of the silo, {WorkWays.Name(way)}"));
         }
 
+        // Until DisturbanceText has the words (Task 3 of batch 31), the kind's enum name stands in for them.
+        foreach (var (playerId, step, way, kind, change) in cell.Disturbed)
+        {
+            log.WriteLine(change switch
+            {
+                DisturbanceChange.Came => string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"disturbance: player {playerId}, step {step} of the silo, {WorkWays.Name(way)}: {kind}, {Disturbances.CountdownSeconds} s to answer"),
+                DisturbanceChange.Gone => string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"disturbance: player {playerId}, step {step} of the silo, {WorkWays.Name(way)}: {kind} is gone"),
+                _ => string.Create(CultureInfo.InvariantCulture, $"disturbance: player {playerId} did not answer {kind}: {change}"),
+            });
+        }
+
         SendWorld(turn, toPlayers);
 
         // The report goes out before the hand-overs. A hand-over is sent only after the world module has accepted (and
@@ -1055,8 +1070,8 @@ public sealed class CellHost
                     }
                     else if (fromClient is UseAbility use)
                     {
-                        // A press changes nothing yet: heard is told with the ability's answer; a refusal with its
-                        // reason, as a backpack; a player not a member here, nothing.
+                        // A heard press is told with the ability's answer, and may answer a counting disturbance; a
+                        // refusal with its reason, as a backpack; a player not a member here, nothing.
                         if (cell.TryUseAbility(envelope.PlayerId, use.ThingId, use.Slot) is { } press)
                         {
                             if (press.Refusal == ThingRefusal.None)
@@ -1064,6 +1079,19 @@ public sealed class CellHost
                                 log.WriteLine(string.Create(
                                     CultureInfo.InvariantCulture,
                                     $"ability: player {envelope.PlayerId} used {AbilityText.Name(press.Ability)} of the {CrateLook.Name(press.Tool)}"));
+                                if (press.Answered)
+                                {
+                                    log.WriteLine(string.Create(
+                                        CultureInfo.InvariantCulture,
+                                        $"disturbance: player {envelope.PlayerId} answered {press.Counting} with {AbilityText.Name(press.Ability)}"));
+                                }
+                                else if (press.Counting != DisturbanceKind.None)
+                                {
+                                    log.WriteLine(string.Create(
+                                        CultureInfo.InvariantCulture,
+                                        $"disturbance: player {envelope.PlayerId}'s {AbilityText.Name(press.Ability)} does not answer {press.Counting}"));
+                                }
+
                                 toPlayers.Add((envelope.PlayerId, true, new AbilityUsed(use.ThingId, use.Slot)));
                             }
                             else

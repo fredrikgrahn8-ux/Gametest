@@ -5,7 +5,7 @@ namespace Gametest.Rules.Protocol;
 /// <summary>Constants both sides of the wire agree on.</summary>
 public static class Protocol
 {
-    public const int Version = 19;
+    public const int Version = 20;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
 
@@ -458,7 +458,11 @@ public sealed record PlaceThing(
 /// <paramref name="Pause"/> a <see cref="JobPause"/> as a byte; <paramref name="Way"/> the way the server counts the
 /// work in, a <c>Gametest.Logic.Work.WorkWay</c> as a byte (0 safe, 1 quiet, 2 fast), 0 from an older sender;
 /// <paramref name="Ore"/> the silo's ore as the cell server counts it, -1 from an older sender (the client then shows
-/// the full silo).
+/// the full silo); <paramref name="Disturbance"/> the disturbance of the current step that is counting, answered or
+/// went off, a <c>Gametest.Logic.Work.DisturbanceKind</c> as a byte (0 none); <paramref name="DisturbancePhase"/> where
+/// the player stands to it, a <c>Gametest.Logic.Work.DisturbancePhase</c> as a byte (0 ahead, 1 counting, 2 answered,
+/// 3 went off); <paramref name="Alarm"/> whether the player's alarm sounds. The last three are 0, 0 and false from an
+/// older sender. Also sent when the disturbance, its phase or the alarm changes.
 /// </summary>
 [MessagePackObject]
 public sealed record JobNow(
@@ -467,7 +471,10 @@ public sealed record JobNow(
     [property: Key(2)] bool Working,
     [property: Key(3)] byte Pause,
     [property: Key(4)] byte Way = 0,
-    [property: Key(5)] int Ore = -1) : IMessage;
+    [property: Key(5)] int Ore = -1,
+    [property: Key(6)] byte Disturbance = 0,
+    [property: Key(7)] byte DisturbancePhase = 0,
+    [property: Key(8)] bool Alarm = false) : IMessage;
 
 /// <summary>
 /// Client to server, reliable: press the ability <paramref name="Slot"/> (1 or 2) of the tool <paramref name="ThingId"/>,

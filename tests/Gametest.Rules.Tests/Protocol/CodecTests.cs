@@ -796,7 +796,7 @@ public class CodecTests
     }
 
     [Fact]
-    public void ProtocolVersionIsNineteen() => Assert.Equal(19, Gametest.Rules.Protocol.Protocol.Version);
+    public void ProtocolVersionIsTwenty() => Assert.Equal(20, Gametest.Rules.Protocol.Protocol.Version);
 
     [Fact]
     public void AUseAbilityRoundTripsAsAMessageWithItsFieldsAndHasUnionTagTwentyThree()
@@ -884,6 +884,27 @@ public class CodecTests
 
         var old = MessagePackSerializer.Serialize(new object[] { (byte)2, 0, false, (byte)0, (byte)2 });
         Assert.Equal(-1, MessagePackSerializer.Deserialize<JobNow>(old).Ore);
+    }
+
+    [Fact]
+    public void AJobNowWithADisturbanceRoundTripsAndAnOlderOneReadsNone()
+    {
+        var sent = new JobNow(1, 150, true, 0, 2, 1000, 1, 1, true);
+        var back = Assert.IsType<JobNow>(MessagePackSerializer.Deserialize<IMessage>(MessagePackSerializer.Serialize<IMessage>(sent)));
+        Assert.Equal(1, back.StepsDone);
+        Assert.Equal(150, back.TurnsIntoStep);
+        Assert.True(back.Working);
+        Assert.Equal(0, back.Pause);
+        Assert.Equal(2, back.Way);
+        Assert.Equal(1000, back.Ore);
+        Assert.Equal(1, back.Disturbance);
+        Assert.Equal(1, back.DisturbancePhase);
+        Assert.True(back.Alarm);
+
+        var old = MessagePackSerializer.Deserialize<JobNow>(MessagePackSerializer.Serialize(new object[] { (byte)2, 0, false, (byte)0, (byte)2, 900 }));
+        Assert.Equal(0, old.Disturbance);
+        Assert.Equal(0, old.DisturbancePhase);
+        Assert.False(old.Alarm);
     }
 
     [Fact]
