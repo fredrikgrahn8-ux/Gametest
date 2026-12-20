@@ -285,6 +285,18 @@ public sealed class CellHost
 
         CastShadows(toServers, directShadows);
 
+        // The work of this turn is counted before SendWorld, which ticks the cell: the heard window and the working
+        // step it decides on are those of this turn, so this call must run before SendWorld ticks.
+        foreach (var (playerId, message) in cell.Work(turn))
+        {
+            toPlayers.Add((playerId, true, message));
+        }
+
+        foreach (var (playerId, step) in cell.Finished)
+        {
+            log.WriteLine(string.Create(CultureInfo.InvariantCulture, $"work: player {playerId} done step {step} of the silo"));
+        }
+
         SendWorld(turn, toPlayers);
 
         // The report goes out before the hand-overs. A hand-over is sent only after the world module has accepted (and
