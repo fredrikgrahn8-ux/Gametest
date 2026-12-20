@@ -16,13 +16,24 @@
 #                  caught only by a verdict line "bot check: red: ..." that contains the expected string. A run that
 #                  also ends the bots badly (lost after welcome, refused) reads "did not run", so a fault cannot be
 #                  caught by dropping bots. A fault touching a binary file reads "no longer applies".
+#         sheets   the carbine's sheets as ci.yml's sheets and sheets-compare judge them: tools/draw-sheet.sh five times
+#                  (GODOT passed on), the measures of runs 2 to 5 against run 1 and run 1 against measures/carbine.tsv
+#                  (byte for byte), then tools/frames-judge.sh on the five drawings against baselines/sheets/carbine at
+#                  thresholds/frames.json. It ends in one verdict line, "sheets: lit <green|red>, silhouette
+#                  <green|red>, measures <green|red>" (a sheet is green only when all five of its comparison lines read
+#                  "ok"), and the fault is caught only if that line contains the expected string: "lit red, silhouette
+#                  red" needs both sheets red, "lit red, silhouette green" the lit sheet red and the silhouette within
+#                  tolerance, "measures red" the measures differing, and "lit green, silhouette green, measures green"
+#                  is the stability drill (the same drawing five times, all within tolerance, the measures equal), whose
+#                  caught condition is green. Any other line is "MISSED". A drawing that fails, a missing baseline or
+#                  measures file, or a comparison without a report reads "did not run".
 # Run from a checkout with full history (the branch is read as origin/<branch>) and without uncommitted changes to
 # tracked files. The tree is restored on every exit (only the files the fault touched; files that were there before
 # as untracked are never removed).
 # Prints one line: "<branch>: caught by <judge>" (exit 0), "<branch>: MISSED by <judge>" (exit 1),
 # "<branch>: no longer applies to today's code" (exit 2), or "<branch>: the judge did not run: <why>" (exit 3,
 # also for an unknown judge or a branch that does not exist). Anything but exit 0 is "not caught".
-# Environment passed on unchanged: BOT_CHECK_GATEWAY and BOT_CHECK_REGISTRY, FORM is not used (small form always).
+# Environment passed on unchanged: BOT_CHECK_GATEWAY and BOT_CHECK_REGISTRY, GODOT (for sheets); FORM is not used (small form always).
 # Count a run by exit code (0 = caught), not by printed lines; a usage error prints no "<branch>:" line.
 #   STANDING_FAULT_CLUSTER_HOOK  an executable path (no arguments, no spaces) run as "$hook <published-dir>" before bot-check.sh (for botcheck): an
 #                                isolated Compose copy of the cluster can be put in place there.
@@ -34,7 +45,7 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
 
 if [[ $# -ne 3 ]] || [[ -z "$3" ]]; then
-    echo "usage: standing-fault.sh <drill-branch> <judge: build|botcheck|mutation> <expected>" >&2
+    echo "usage: standing-fault.sh <drill-branch> <judge: build|botcheck|mutation|sheets> <expected>" >&2
     exit 3
 fi
 branch="$1"
@@ -47,7 +58,7 @@ verdict_not_run() {
 }
 
 case "$judge" in
-    build | botcheck | mutation) ;;
+    build | botcheck | mutation | sheets) ;;
     *) verdict_not_run "unknown judge '$judge'" ;;
 esac
 if ! git rev-parse --verify --quiet "refs/remotes/origin/$branch^{commit}" >/dev/null; then
@@ -178,6 +189,67 @@ if [[ "$judge" == "mutation" ]]; then
         exit 0
     fi
     echo "$branch: MISSED by mutation (not red: ${missed[*]})"
+    exit 1
+fi
+
+if [[ "$judge" == "sheets" ]]; then
+    # Five drawings, as ci.yml's sheets job draws them, laid out as frames-judge.sh reads them (frames-1 to frames-5).
+    for n in 1 2 3 4 5; do
+        if ! tools/draw-sheet.sh "$tmp/sheets-$n" carbine >"$tmp/draw-$n.log" 2>&1; then
+            tail -n 5 "$tmp/draw-$n.log" >&2
+            verdict_not_run "drawing $n of the sheets failed"
+        fi
+        mkdir -p "$tmp/cmp/frames-$n"
+        cp "$tmp/sheets-$n"/*.png "$tmp/cmp/frames-$n/"
+    done
+    [[ -f measures/carbine.tsv ]] || verdict_not_run "measures/carbine.tsv is missing"
+    [[ -d baselines/sheets/carbine ]] || verdict_not_run "baselines/sheets/carbine is missing"
+    # The measures, byte for byte, as sheets-compare compares them.
+    measures=green
+    for n in 2 3 4 5; do
+        if ! cmp -s "$tmp/sheets-1/carbine.tsv" "$tmp/sheets-$n/carbine.tsv"; then
+            echo "measures: run $n differs from run 1" >&2
+            measures=red
+        fi
+    done
+    if ! cmp -s measures/carbine.tsv "$tmp/sheets-1/carbine.tsv"; then
+        echo "measures: run 1 differs from measures/carbine.tsv" >&2
+        diff measures/carbine.tsv "$tmp/sheets-1/carbine.tsv" >&2 || true
+        measures=red
+    fi
+    # The sheets at the owner's tolerance, by the same judge as sheets-compare.
+    judge_status=0
+    bash tools/frames-judge.sh "$tmp/cmp" baselines/sheets/carbine thresholds/frames.json >"$tmp/judge.log" 2>&1 \
+        || judge_status=$?
+    cat "$tmp/judge.log" >&2
+    if [[ "$judge_status" -ge 2 ]] || grep -q '^red: ' "$tmp/judge.log" || grep -q $'\tno report$' "$tmp/judge.log"; then
+        verdict_not_run "the sheets were not compared (frames-judge.sh exit $judge_status)"
+    fi
+    # Each sheet has five comparison lines (runs 2 to 5 against run 1, run 1 against its baseline); green only if all are ok.
+    sheet() {
+        local rows bad
+        rows="$(awk -F'\t' -v n="$1" '$1 == n' "$tmp/judge.log" | wc -l)"
+        bad="$(awk -F'\t' -v n="$1" '$1 == n && $3 != "ok"' "$tmp/judge.log" | wc -l)"
+        if [[ "$rows" -ne 5 ]]; then
+            echo "missing"
+        elif [[ "$bad" -eq 0 ]]; then
+            echo "green"
+        else
+            echo "red"
+        fi
+    }
+    lit="$(sheet carbine-lit)"
+    silhouette="$(sheet carbine-silhouette)"
+    if [[ "$lit" == missing || "$silhouette" == missing ]]; then
+        verdict_not_run "the sheets judge did not give five lines for each sheet"
+    fi
+    line="sheets: lit $lit, silhouette $silhouette, measures $measures"
+    echo "$line" >&2
+    if grep -q -F -- "$expected" <<<"$line"; then
+        echo "$branch: caught by sheets ($expected)"
+        exit 0
+    fi
+    echo "$branch: MISSED by sheets (${line#sheets: })"
     exit 1
 fi
 
