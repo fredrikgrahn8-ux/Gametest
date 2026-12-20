@@ -27,6 +27,9 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
     /// <summary>The world clock's start and whether it is pinned; the default when the preset has no "clock".</summary>
     public PresetClock Clock { get; init; } = PresetClock.Default;
 
+    /// <summary>Whether the world has its work sites (<see cref="Gametest.Logic.WorkSite.InWorld"/>); the preset's "workSites".</summary>
+    public bool WorkSites { get; init; }
+
     private static readonly JsonSerializerOptions Options = new() { PropertyNameCaseInsensitive = true };
 
     public static Preset Parse(string json)
@@ -71,6 +74,7 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
             ShowBorder = file.ShowBorder,
             CellManager = cellManager,
             Clock = clock,
+            WorkSites = file.WorkSites,
         };
     }
 
@@ -113,7 +117,7 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
         _ => throw new InvalidDataException($"Place {placeNumber} of the preset has the helmet \"{helmet}\"; it can be simple or sensor."),
     };
 
-    private sealed record PresetFile(string? Name, List<PlaceFile>? Places, BorderFile? Border, CornerFile? Corner, bool ShowBorder, CellManagerFile? CellManager, ClockFile? Clock, WeatherFile? Weather);
+    private sealed record PresetFile(string? Name, List<PlaceFile>? Places, BorderFile? Border, CornerFile? Corner, bool ShowBorder, CellManagerFile? CellManager, ClockFile? Clock, WeatherFile? Weather, bool WorkSites);
 
     private sealed record ClockFile(string? StartAt, bool Fixed)
     {
