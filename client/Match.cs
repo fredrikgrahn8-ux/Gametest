@@ -1862,9 +1862,9 @@ public partial class Match : Node3D
         var serverWay = job is not null && WorkWays.IsWay(job.Way) ? (WorkWay)job.Way : wayWanted;
         var stepSeconds = stepsDone < Silo.Steps.Count ? Silo.Steps[stepsDone].In(serverWay).Seconds : 0;
         var seconds = JobText.SecondsDone(turns, working, (long)(now - Math.Min(now, jobAtMs)), stepSeconds);
-        stepsPanel.Text = string.Join('\n', JobText.Steps(stepsDone, wayWanted));
+        stepsPanel.Text = string.Join('\n', JobText.Steps(stepsDone, wayWanted, Silo.Ore));
         stepsPanel.Visible = true;
-        var text = JobText.Work(stepsDone, seconds, working, pause, workHeld, serverWay);
+        var text = JobText.Work(stepsDone, seconds, working, pause, workHeld, serverWay, Silo.Ore);
         workLine.Text = text;
         workLine.Visible = true;
         var secondsPart = string.Create(CultureInfo.InvariantCulture, $" {seconds} of {stepSeconds} s");

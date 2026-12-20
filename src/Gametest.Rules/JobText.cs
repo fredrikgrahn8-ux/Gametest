@@ -31,41 +31,61 @@ public static class JobText
         return (dx * dx) + (dz * dz) <= (long)ShowWithinCm * ShowWithinCm;
     }
 
-    /// <summary>One step's line: number, name, seconds, and how far it is heard and felt.</summary>
+    /// <summary>What a way costs in ore, in words.</summary>
+    /// <param name="ore">The ore lost, 0 or more.</param>
+    /// <returns>"loses no ore", "loses n ore, a tenth" for a tenth of the silo's ore, or "loses n ore".</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="ore"/> is negative.</exception>
+    public static string Price(int ore)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(ore);
+        if (ore == 0)
+        {
+            return "loses no ore";
+        }
+
+        return ore * 10 == Silo.Ore
+            ? string.Create(CultureInfo.InvariantCulture, $"loses {ore} ore, a tenth")
+            : string.Create(CultureInfo.InvariantCulture, $"loses {ore} ore");
+    }
+
+    /// <summary>One step's line: number, name, seconds, how far it is heard and felt, and its price when it has one.</summary>
     /// <param name="number">The step's number, from 1.</param>
     /// <param name="step">The step.</param>
+    /// <param name="ore">The ore the step loses; the price is shown from 1.</param>
     /// <returns>The line.</returns>
-    public static string StepLine(int number, WorkStep step)
+    public static string StepLine(int number, WorkStep step, int ore = 0)
     {
         ArgumentNullException.ThrowIfNull(step);
         var heard = Sensing.ReachCm(step.Sound, 100) / CentimetresPerMetre;
         var felt = Sensing.ReachCm(step.Vibration, 100) / CentimetresPerMetre;
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"{number}. {step.Name} · {step.Seconds} s · heard to {heard} m, felt to {felt} m");
+            $"{number}. {step.Name} · {step.Seconds} s · heard to {heard} m, felt to {felt} m{(ore >= 1 ? " · " + Price(ore) : string.Empty)}");
     }
 
     /// <summary>One way's line for a step: the way, seconds, and how far it is heard and felt, chosen or not.</summary>
     /// <param name="way">The way.</param>
     /// <param name="step">The step in that way.</param>
+    /// <param name="ore">The ore the step loses in that way.</param>
     /// <param name="chosen">Whether this is the way chosen.</param>
     /// <returns>The line.</returns>
-    public static string WayLine(WorkWay way, WorkStep step, bool chosen)
+    public static string WayLine(WorkWay way, WorkStep step, int ore, bool chosen)
     {
         ArgumentNullException.ThrowIfNull(step);
         var heard = Sensing.ReachCm(step.Sound, 100) / CentimetresPerMetre;
         var felt = Sensing.ReachCm(step.Vibration, 100) / CentimetresPerMetre;
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"{WorkWays.Name(way)} · {step.Seconds} s · heard to {heard} m, felt to {felt} m{(chosen ? " · chosen" : string.Empty)}");
+            $"{WorkWays.Name(way)} · {step.Seconds} s · heard to {heard} m, felt to {felt} m · {Price(ore)}{(chosen ? " · chosen" : string.Empty)}");
     }
 
     /// <summary>The silo's heading, the four step lines in the chosen way, and the next step's three ways.</summary>
     /// <param name="stepsDone">How many steps are done, 0 to 4.</param>
     /// <param name="way">The chosen way.</param>
+    /// <param name="ore">The ore in the silo, clamped to 0 to <see cref="Silo.Ore"/>.</param>
     /// <returns>The lines.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="stepsDone"/> is not 0 to 4.</exception>
-    public static IReadOnlyList<string> Steps(int stepsDone, WorkWay way)
+    public static IReadOnlyList<string> Steps(int stepsDone, WorkWay way, int ore)
     {
         var steps = Silo.Steps;
         ArgumentOutOfRangeException.ThrowIfNegative(stepsDone);
@@ -74,11 +94,11 @@ public static class JobText
         {
             string.Create(
                 CultureInfo.InvariantCulture,
-                $"silo: {steps.Count} steps, {WorkWays.Name(way)}, {Silo.TotalSeconds(way)} s in all"),
+                $"silo: {steps.Count} steps, {WorkWays.Name(way)}, {Silo.TotalSeconds(way)} s in all, {Price(Silo.OreLost(way))}"),
         };
         for (var i = 0; i < steps.Count; i++)
         {
-            var line = StepLine(i + 1, steps[i].In(way));
+            var line = StepLine(i + 1, steps[i].In(way), steps[i].OreLost(way));
             if (i < stepsDone)
             {
                 line += " · done";
@@ -96,10 +116,11 @@ public static class JobText
             lines.Add(string.Create(CultureInfo.InvariantCulture, $"ways of step {stepsDone + 1} (Q changes):"));
             foreach (var shown in WorkWays.Shown)
             {
-                lines.Add(WayLine(shown, steps[stepsDone].In(shown), shown == way));
+                lines.Add(WayLine(shown, steps[stepsDone].In(shown), steps[stepsDone].OreLost(shown), shown == way));
             }
         }
 
+        lines.Add(string.Create(CultureInfo.InvariantCulture, $"ore in the silo: {Math.Clamp(ore, 0, Silo.Ore)} of {Silo.Ore}"));
         return lines;
     }
 
@@ -123,13 +144,14 @@ public static class JobText
     /// <param name="pause">Why held work counts nothing.</param>
     /// <param name="held">Whether the work key is held.</param>
     /// <param name="way">The chosen way.</param>
+    /// <param name="ore">The ore in the silo.</param>
     /// <returns>The line.</returns>
-    public static string Work(int stepsDone, int secondsDone, bool working, JobPause pause, bool held, WorkWay way)
+    public static string Work(int stepsDone, int secondsDone, bool working, JobPause pause, bool held, WorkWay way, int ore)
     {
         var steps = Silo.Steps;
         if (stepsDone >= steps.Count)
         {
-            return string.Create(CultureInfo.InvariantCulture, $"the silo is open: all {steps.Count} steps done");
+            return string.Create(CultureInfo.InvariantCulture, $"the silo is open: all {steps.Count} steps done, {ore} ore inside");
         }
 
         var step = steps[stepsDone].In(way);
