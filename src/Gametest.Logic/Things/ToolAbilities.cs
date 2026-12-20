@@ -33,6 +33,17 @@ public static class ToolAbilities
         return slot >= 1 && slot <= abilities.Count ? abilities[slot - 1] : ToolAbility.None;
     }
 
+    /// <summary>The tool that has an ability.</summary>
+    /// <param name="ability">The ability.</param>
+    /// <returns><see cref="ThingKind.Tool"/> for the breaching tool's two, <see cref="ThingKind.Torch"/> for the torch's.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="ability"/> is none or not an ability.</exception>
+    public static ThingKind ToolOf(ToolAbility ability) => ability switch
+    {
+        ToolAbility.FreezeTheCounter or ToolAbility.ReadTheLock => ThingKind.Tool,
+        ToolAbility.CoolTheCut or ToolAbility.Brace => ThingKind.Torch,
+        _ => throw new ArgumentOutOfRangeException(nameof(ability), ability, "not an ability of a tool"),
+    };
+
     /// <summary>Whether a kind has abilities.</summary>
     public static bool HasAbilities(ThingKind kind) => Of(kind).Count > 0;
 }

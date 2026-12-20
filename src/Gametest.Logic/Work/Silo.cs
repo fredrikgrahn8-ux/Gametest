@@ -10,6 +10,8 @@ namespace Gametest.Logic.Work;
 /// <item><term>release the vessel</term><description>30 s, 120, 100 / 165 s, 15, 10 / 90 s, 50, 40; fast loses 100 ore, a tenth</description></item>
 /// <item><term>lift aboard</term><description>20 s, 60, 120 / 110 s, 10, 15 / 60 s, 30, 50; no ore</description></item>
 /// </list>
+/// The lock is worn 30 percent (<see cref="Numbers"/>); below 50 percent its alarm counts down in the fast and the
+/// safe way, half way through the step, for 10 seconds.
 /// </summary>
 public static class Silo
 {
@@ -36,6 +38,9 @@ public static class Silo
 
     /// <summary>How far from the centre a hand reaches the silo, in centimetres.</summary>
     public const int ReachCm = 350;
+
+    /// <summary>The silo's figures that are not times: its lock is worn 30 percent.</summary>
+    public static SiloNumbers Numbers { get; } = new(30);
 
     /// <summary>The four steps, in order, each in its three ways.</summary>
     public static IReadOnlyList<JobStep> Steps { get; } =

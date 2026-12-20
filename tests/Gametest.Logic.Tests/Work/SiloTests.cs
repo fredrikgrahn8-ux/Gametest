@@ -102,4 +102,7 @@ public class SiloTests
         Assert.Equal(0, Silo.OreLost(WorkWay.Quiet));
         Assert.Equal(0, Silo.OreLost(WorkWay.Safe));
     }
+
+    [Fact]
+    public void TheSilosLockIsWornThirtyPercent() => Assert.Equal(30, Silo.Numbers.LockWearPercent);
 }

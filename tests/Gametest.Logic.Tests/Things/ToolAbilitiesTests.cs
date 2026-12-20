@@ -60,4 +60,21 @@ public class ToolAbilitiesTests
         Assert.Equal(4, all.Distinct().Count());
         Assert.DoesNotContain(ToolAbility.None, all);
     }
+
+    [Fact]
+    public void EachAbilityKnowsItsTool()
+    {
+        foreach (var a in ToolAbilities.Of(ThingKind.Tool))
+        {
+            Assert.Equal(ThingKind.Tool, ToolAbilities.ToolOf(a));
+        }
+
+        foreach (var a in ToolAbilities.Of(ThingKind.Torch))
+        {
+            Assert.Equal(ThingKind.Torch, ToolAbilities.ToolOf(a));
+        }
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => ToolAbilities.ToolOf(ToolAbility.None));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ToolAbilities.ToolOf((ToolAbility)9));
+    }
 }
