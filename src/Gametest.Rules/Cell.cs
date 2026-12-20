@@ -2,6 +2,7 @@ using System.Globalization;
 using Gametest.Logic;
 using Gametest.Logic.Ledger;
 using Gametest.Logic.Things;
+using Gametest.Logic.Work;
 using Gametest.Rules.Ledger;
 using Gametest.Rules.Protocol;
 using Gametest.Rules.Sending;
@@ -133,6 +134,82 @@ public sealed class Cell
     /// <see cref="CoarseToSend"/> sends markers only then.
     /// </summary>
     public bool WorkSites { get; init; }
+
+    /// <summary>
+    /// Whether the world has the silo (<see cref="Gametest.Logic.Work.Silo"/>); every <see cref="Welcome"/> says so,
+    /// and <see cref="Work"/> counts work only then.
+    /// </summary>
+    public bool Silo { get; init; }
+
+    /// <summary>
+    /// A held wish to work counts only for a member whose last state was taken within this many turns of the turn, as
+    /// the lamp (<see cref="LampHeardTurns"/>): a frozen or lost client does not keep working. The AI's first figure of
+    /// 20 December 2026.
+    /// </summary>
+    public const uint WorkHeardTurns = 10;
+
+    // The last turn the work was counted in, so a turn that comes twice counts once.
+    private uint? workedAt;
+
+    /// <summary>The steps the last counting <see cref="Work"/> call finished, for the log: each player and its step, counted from 1.</summary>
+    public IReadOnlyList<(int PlayerId, int Step)> Finished { get; private set; } = [];
+
+    /// <summary>
+    /// The work of <paramref name="turn"/>, counted once however often the turn comes; without <see cref="Silo"/>
+    /// nothing. A member works when its last taken state wanted to work, it was heard within
+    /// <see cref="WorkHeardTurns"/> of <see cref="Turn"/>, it is not downed, it stands within the silo's reach
+    /// (<see cref="Gametest.Logic.Work.Silo.InReach"/>), its pace is still and its job is not done: one turn of its
+    /// current step is counted, and that step is what it gives off until the next call. A wish that is heard but does
+    /// not count says why: out of reach before not still. A <see cref="JobNow"/> goes to each member whose steps done,
+    /// working or pause differ from the one last sent it (none sent counts as nothing done, not working, no pause),
+    /// which a step's end always does. The working it is told is false once the last step is done.
+    /// </summary>
+    /// <param name="turn">The server turn.</param>
+    /// <returns>Each member's message; empty on a second call in the same turn.</returns>
+    public IReadOnlyList<(int PlayerId, JobNow Message)> Work(uint turn)
+    {
+        if (!Silo || workedAt == turn)
+        {
+            return [];
+        }
+
+        workedAt = turn;
+        List<(int PlayerId, JobNow Message)> sent = [];
+        List<(int PlayerId, int Step)> finished = [];
+        foreach (var (playerId, member) in members)
+        {
+            var wishes = member.Working && !(Turn > member.HeardAt && Turn - member.HeardAt > WorkHeardTurns);
+            var inReach = Gametest.Logic.Work.Silo.InReach(member.State.XCm, member.State.ZCm);
+            var still = PaceOf(member) == Pace.Still;
+            var works = wishes && member.Condition.Body != BodyState.Downed && inReach && still && !member.Job.Done;
+            member.WorkingStep = works ? member.Job.Current : null;
+            if (works && member.Job.WorkOneTurn(ServerTurnsPerSecond) is not null)
+            {
+                finished.Add((playerId, member.Job.StepsDone));
+            }
+
+            var pause = !wishes ? JobPause.None
+                : !inReach ? JobPause.OutOfReach
+                : !still ? JobPause.NotStill
+                : JobPause.None;
+            member.JobState = (works && !member.Job.Done, pause);
+            var now = JobOf(member);
+            if (now with { TurnsIntoStep = 0 } != member.JobSent with { TurnsIntoStep = 0 })
+            {
+                member.JobSent = now;
+                sent.Add((playerId, now));
+            }
+        }
+
+        Finished = finished;
+        return sent;
+    }
+
+    /// <summary>A member's job as of the last <see cref="Work"/> call; null for a player that is not a member.</summary>
+    public JobNow? JobOf(int playerId) => members.TryGetValue(playerId, out var member) ? JobOf(member) : null;
+
+    private static JobNow JobOf(Member member) =>
+        new((byte)member.Job.StepsDone, member.Job.TurnsIntoStep, member.JobState.Working, (byte)member.JobState.Pause);
 
     /// <summary>Every <see cref="ThingsEveryTurns"/>th turn each member is sent the crates near it.</summary>
     public const uint ThingsEveryTurns = 10;
@@ -1128,7 +1205,7 @@ public sealed class Cell
     public Welcome Join(int playerId, State place, string serverCommit, byte placeNumber = 0, HelmetKind helmet = HelmetKind.Simple)
     {
         Add(playerId, new Member(place, null, placeNumber, helmet, Condition.Fresh, 0, new TurnCredit(Turn)));
-        return new Welcome(playerId, Turn, place, serverCommit, (byte)helmet, DayMs, DayFixed, (byte)Weather, WorkSites);
+        return new Welcome(playerId, Turn, place, serverCommit, (byte)helmet, DayMs, DayFixed, (byte)Weather, WorkSites, Silo);
     }
 
     /// <summary>
@@ -1186,7 +1263,7 @@ public sealed class Cell
         }
 
         member.Take(message.State, message.Turn);
-        member.Hear(message.Lamp, Turn);
+        member.Hear(message.Lamp, message.Working, Turn);
         return UpdateResult.Updated;
     }
 
@@ -1227,7 +1304,7 @@ public sealed class Cell
         var takenUp = hasBridge
             ? new Member(message.State, message.Turn, bridge.Place, bridge.Helmet, bridge.Condition, bridge.ShotTurn, bridge.Credit)
             : new Member(message.State, message.Turn, 0, HelmetKind.Simple, Condition.Fresh, 0, new TurnCredit(Turn));
-        takenUp.Hear(message.Lamp, Turn);
+        takenUp.Hear(message.Lamp, message.Working, Turn);
         AddTakenUp(playerId, takenUp, save?.Player);
         return UpdateResult.TakenUp;
     }
@@ -1281,7 +1358,7 @@ public sealed class Cell
             new Condition(saved.Suit, (BodyState)saved.Body),
             saved.ShotTurn,
             new TurnCredit(Turn));
-        takenUp.Hear(!downed && message.Lamp, Turn);
+        takenUp.Hear(!downed && message.Lamp, !downed && message.Working, Turn);
         var age = Turn > save.Turn ? Turn - save.Turn : 0;
         AddTakenUp(playerId, takenUp, saved);
         savedAges[playerId] = age;
@@ -1894,7 +1971,7 @@ public sealed class Cell
     {
         var pace = PaceOf(member);
         var kind = ground?.KindAt(member.State.XCm, member.State.ZCm) ?? GroundKind.Firm;
-        var strengths = FootSignature.Of(pace, kind, CarriedLoad.Kilograms(CarriedG(playerId)));
+        var strengths = WorkSignature.With(FootSignature.Of(pace, kind, CarriedLoad.Kilograms(CarriedG(playerId))), member.WorkingStep);
         member.Signature = new OwnSignature((byte)pace, (byte)kind, strengths.Heat, strengths.Sound, strengths.Vibration, strengths.Light);
         member.Sensors = [.. Buoy.InWorld.Select(s => new SensorNotice(s.Id, (byte)member.MemoryOf(s.Id).Decide(Turn, Notices(s, strengths, member))))];
     }
@@ -2395,10 +2472,26 @@ public sealed class Cell
         /// <summary>The lamp and the charges <see cref="DrawLamps"/> last sent it; null before the first.</summary>
         public (int Lamp, int[] ChargesWh)? LampSent { get; set; }
 
-        /// <summary>Takes the lamp of a state taken in a server turn.</summary>
-        public void Hear(bool lamp, uint turn)
+        /// <summary>Whether its last taken state wanted to work.</summary>
+        public bool Working { get; private set; }
+
+        /// <summary>Its job at the silo: its own, begun fresh when it joins, is adopted or is taken up (Ruling 4).</summary>
+        public JobProgress Job { get; } = new(Gametest.Logic.Work.Silo.Steps);
+
+        /// <summary>The step it worked in the last counted turn; null when it did not work.</summary>
+        public WorkStep? WorkingStep { get; set; }
+
+        /// <summary>Whether it worked, and why held work paused, at the last counted turn.</summary>
+        public (bool Working, JobPause Pause) JobState { get; set; }
+
+        /// <summary>The job <see cref="Cell.Work"/> last sent it; nothing done, not working, no pause before the first.</summary>
+        public JobNow JobSent { get; set; } = new(0, 0, false, (byte)JobPause.None);
+
+        /// <summary>Takes the lamp and the wish to work of a state taken in a server turn.</summary>
+        public void Hear(bool lamp, bool working, uint turn)
         {
             Lamp = lamp;
+            Working = working;
             HeardAt = turn;
         }
 
