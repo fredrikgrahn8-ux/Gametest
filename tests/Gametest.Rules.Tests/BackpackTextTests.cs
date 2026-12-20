@@ -39,4 +39,43 @@ public class BackpackTextTests
     [InlineData(7, "")]
     public void EachRefusalHasItsWords(byte code, string expected) =>
         Assert.Equal(expected, BackpackText.Refusal(code));
+
+    [Fact]
+    public void AFullCassetteReadsTenOfTen() =>
+        Assert.Equal("cells: cassette 10.00 of 10 kWh", BackpackText.Charges([CellThings.Cassette], [10_000]));
+
+    [Fact]
+    public void OnlyCellsAreListedInCarriedOrder() =>
+        Assert.Equal(
+            "cells: cassette 7.25 of 10 kWh, cell pack 0.50 of 1 kWh",
+            BackpackText.Charges([CellThings.Cassette, CrateRecipe.First, CellThings.Pack], [7250, 0, 500]));
+
+    [Fact]
+    public void ACrateAloneIsAnEmptyChargeLine() =>
+        Assert.Equal("", BackpackText.Charges([CrateRecipe.First], [0]));
+
+    [Fact]
+    public void NothingCarriedIsAnEmptyChargeLine() =>
+        Assert.Equal("", BackpackText.Charges([], []));
+
+    [Theory]
+    [InlineData(5, "cells: cell pack 0.01 of 1 kWh")]
+    [InlineData(4, "cells: cell pack 0.00 of 1 kWh")]
+    [InlineData(-3, "cells: cell pack 0.00 of 1 kWh")]
+    public void TheChargeRoundsHalfUpAndNegativeReadsZero(int wh, string expected) =>
+        Assert.Equal(expected, BackpackText.Charges([CellThings.Pack], [wh]));
+
+    [Fact]
+    public void AMissingListReadsZero() =>
+        Assert.Equal("cells: cassette 0.00 of 10 kWh", BackpackText.Charges([CellThings.Cassette], null));
+
+    [Fact]
+    public void AShortListReadsZeroForTheMissing() =>
+        Assert.Equal(
+            "cells: cassette 10.00 of 10 kWh, cell pack 0.00 of 1 kWh",
+            BackpackText.Charges([CellThings.Cassette, CellThings.Pack], [10_000]));
+
+    [Fact]
+    public void ANullRecipeInTheCarriedListIsRefused() =>
+        Assert.Throws<ArgumentException>(() => BackpackText.Charges([null!], [0]));
 }

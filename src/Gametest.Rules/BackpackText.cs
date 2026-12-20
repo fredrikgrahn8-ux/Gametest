@@ -11,6 +11,7 @@ public static class BackpackText
     private const int TenthsPerKilogram = 10;
     private const int GramsPerKilogram = 1000;
     private const int MillilitresPerLitre = 1000;
+    private const int WhPerHundredthKilowattHour = 10;
 
     /// <summary>
     /// The HUD line "backpack 5.8 of 30 kg, 53 of 65 l": the carried weight in kilograms to one decimal and the
@@ -39,6 +40,38 @@ public static class BackpackText
         return string.Create(
             CultureInfo.InvariantCulture,
             $"backpack {tenths / TenthsPerKilogram}.{tenths % TenthsPerKilogram} of {Backpack.MaxWeightG / GramsPerKilogram} kg, {litres} of {Backpack.MaxVolumeMl / MillilitresPerLitre} l");
+    }
+
+    /// <summary>
+    /// The HUD line "cells: cassette 7.25 of 10 kWh, cell pack 0.50 of 1 kWh": each carried cell in carried order with
+    /// its charge in kilowatt-hours to two decimals, rounded half up in integers, against its capacity. Crates are left
+    /// out; a negative, missing or short list reads 0. Empty when no cell is carried.
+    /// </summary>
+    /// <param name="carried">The recipes carried, in order.</param>
+    /// <param name="chargesWh">The charge of each in watt-hours, parallel to <paramref name="carried"/>; may be null or short.</param>
+    /// <returns>The line, or an empty string.</returns>
+    /// <exception cref="ArgumentException">A carried recipe is null.</exception>
+    public static string Charges(IReadOnlyList<CrateRecipe> carried, IReadOnlyList<int>? chargesWh)
+    {
+        ArgumentNullException.ThrowIfNull(carried);
+        var parts = new List<string>();
+        for (var i = 0; i < carried.Count; i++)
+        {
+            var recipe = carried[i] ?? throw new ArgumentException("a carried recipe is null.", nameof(carried));
+            var kind = CellThings.KindOf(recipe);
+            if (kind == ThingKind.Crate)
+            {
+                continue;
+            }
+
+            var wh = chargesWh is not null && i < chargesWh.Count ? Math.Max(0, chargesWh[i]) : 0;
+            var hundredths = ((long)wh + (WhPerHundredthKilowattHour / 2)) / WhPerHundredthKilowattHour;
+            parts.Add(string.Create(
+                CultureInfo.InvariantCulture,
+                $"{CrateLook.Name(kind)} {hundredths / 100}.{hundredths % 100:D2} of {CellThings.CapacityWh(kind) / CellThings.WhPerCell} kWh"));
+        }
+
+        return parts.Count == 0 ? "" : "cells: " + string.Join(", ", parts);
     }
 
     /// <summary>The words for a refusal code; empty for none and for a code nobody knows.</summary>

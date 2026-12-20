@@ -23,5 +23,32 @@ public class CrateLookTests
 
     [Fact]
     public void ANullMeasuresIsRefused() =>
-        Assert.Throws<ArgumentNullException>(() => CrateLook.Label(null!));
+        Assert.Throws<ArgumentNullException>(() => CrateLook.Label((CrateMeasures)null!));
+
+    [Fact]
+    public void ACassetteIsLabelledByItsName() =>
+        Assert.Equal("cassette, 11.3 kg", CrateLook.Label(CellThings.Cassette));
+
+    [Fact]
+    public void ACellPackIsLabelledByItsName() =>
+        Assert.Equal("cell pack, 3.8 kg", CrateLook.Label(CellThings.Pack));
+
+    [Fact]
+    public void TheFirstCrateRecipeIsLabelledAsACrate() =>
+        Assert.Equal("crate, 5.8 kg", CrateLook.Label(CrateRecipe.First));
+
+    [Fact]
+    public void ANullRecipeIsRefused() =>
+        Assert.Throws<ArgumentNullException>(() => CrateLook.Label((CrateRecipe)null!));
+
+    [Theory]
+    [InlineData(ThingKind.Crate, "crate")]
+    [InlineData(ThingKind.Pack, "cell pack")]
+    [InlineData(ThingKind.Cassette, "cassette")]
+    public void EachKindHasItsName(ThingKind kind, string expected) =>
+        Assert.Equal(expected, CrateLook.Name(kind));
+
+    [Fact]
+    public void AnUndefinedKindHasNoName() =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => CrateLook.Name((ThingKind)3));
 }
