@@ -13,6 +13,9 @@ public static class DisturbanceText
     private const int MillisecondsPerSecond = 1000;
     private const int CentimetresPerMetre = 100;
 
+    // Figures under which every row of the table comes: a new lock and a wall thick enough to bind.
+    private static readonly SiloNumbers WholeTable = new(0, Disturbances.CasingBindsFromWallMm);
+
     /// <summary>The name of a disturbance.</summary>
     /// <param name="kind">The kind.</param>
     /// <returns>"the lock's countdown"; "the binding casing".</returns>
@@ -113,6 +116,32 @@ public static class DisturbanceText
         ];
     }
 
+    /// <summary>
+    /// The panel's lines for the next step in a way, knowing the job's disturbance: a step whose disturbance is
+    /// answered or went off has one line that says so instead of the lines ahead.
+    /// </summary>
+    /// <param name="stepsDone">The steps done, 0 or more.</param>
+    /// <param name="way">The way.</param>
+    /// <param name="kind">The kind of the job's disturbance, of the step being worked.</param>
+    /// <param name="phase">Its phase.</param>
+    /// <returns>The settled line; else, and for a kind without words, the lines of <see cref="Ahead(int, WorkWay)"/>.</returns>
+    public static IReadOnlyList<string> Ahead(int stepsDone, WorkWay way, DisturbanceKind kind, DisturbancePhase phase)
+    {
+        if (stepsDone >= Silo.Steps.Count
+            || kind is not (DisturbanceKind.LockCountdown or DisturbanceKind.CasingBinds)
+            || phase is not (DisturbancePhase.Answered or DisturbancePhase.WentOff))
+        {
+            return Ahead(stepsDone, way);
+        }
+
+        var step = string.Create(CultureInfo.InvariantCulture, $"step {stepsDone + 1}:");
+        return phase == DisturbancePhase.Answered
+            ? [$"{step} {Name(kind)} was answered"]
+            : kind == DisturbanceKind.CasingBinds
+                ? [$"{step} the casing bound; nothing more binds it"]
+                : [$"{step} the alarm went off; nothing more counts"];
+    }
+
     /// <summary>The whole seconds a countdown has left.</summary>
     /// <param name="endTurn">The turn into the step at which it goes off.</param>
     /// <param name="turnsIntoStep">The turns into the step so far.</param>
@@ -132,16 +161,26 @@ public static class DisturbanceText
     /// <param name="secondsLeft">The seconds left while counting, or null.</param>
     /// <param name="alarm">Whether the member's alarm sounds.</param>
     /// <returns>The line, or empty.</returns>
-    public static string Line(DisturbanceKind kind, DisturbancePhase phase, int? secondsLeft, bool alarm)
+    public static string Line(DisturbanceKind kind, DisturbancePhase phase, int? secondsLeft, bool alarm) =>
+        Line(kind, phase, secondsLeft, alarm, Silo.Numbers);
+
+    /// <summary>The line for the disturbance of the step being worked, its answer read from given figures.</summary>
+    /// <param name="kind">The kind; none gives no line unless the alarm sounds.</param>
+    /// <param name="phase">The phase.</param>
+    /// <param name="secondsLeft">The seconds left while counting, or null.</param>
+    /// <param name="alarm">Whether the member's alarm sounds.</param>
+    /// <param name="numbers">The silo's figures.</param>
+    /// <returns>The line, or empty.</returns>
+    public static string Line(DisturbanceKind kind, DisturbancePhase phase, int? secondsLeft, bool alarm, SiloNumbers numbers)
     {
         var sounds = string.Create(CultureInfo.InvariantCulture, $"the alarm sounds, heard to {AlarmMetres()} m");
         switch (phase)
         {
             case DisturbancePhase.Counting:
                 var left = secondsLeft is { } s ? string.Create(CultureInfo.InvariantCulture, $": {s} s") : string.Empty;
-                return $"{Comes(kind)}{left} · answer: {AbilityText.Name(Answer(kind))}";
+                return $"{Comes(kind)}{left} · answer: {AbilityText.Name(Answer(kind, numbers))}";
             case DisturbancePhase.Answered:
-                return $"{Name(kind)} answered with {AbilityText.Name(Answer(kind))}";
+                return $"{Name(kind)} answered with {AbilityText.Name(Answer(kind, numbers))}";
             case DisturbancePhase.WentOff when kind == DisturbanceKind.CasingBinds:
                 return "the casing bound: the step is done over";
             case DisturbancePhase.WentOff:
@@ -151,11 +190,20 @@ public static class DisturbanceText
         }
     }
 
-    private static long AlarmMetres() => Sensing.ReachCm(Disturbances.AlarmSound, 100) / CentimetresPerMetre;
+    /// <summary>The ability that answers a kind.</summary>
+    /// <param name="kind">The kind.</param>
+    /// <param name="numbers">The silo's figures; their row of the kind, else the kind's row of the whole table.</param>
+    /// <returns>The answer of the row; a kind the figures drop still has its own answer.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="kind"/> is none or not a kind.</exception>
+    public static ToolAbility Answer(DisturbanceKind kind, SiloNumbers numbers)
+    {
+        ArgumentNullException.ThrowIfNull(numbers);
+        return (Disturbances.Of(numbers).FirstOrDefault(d => d.Kind == kind)
+                ?? Disturbances.Of(WholeTable).FirstOrDefault(d => d.Kind == kind))?.Answer
+            ?? throw NoWords(kind);
+    }
 
-    // The answer is the silo's own row of the kind, so the words follow the table.
-    private static ToolAbility Answer(DisturbanceKind kind) =>
-        Disturbances.Of(Silo.Numbers).FirstOrDefault(d => d.Kind == kind)?.Answer ?? throw NoWords(kind);
+    private static long AlarmMetres() => Sensing.ReachCm(Disturbances.AlarmSound, 100) / CentimetresPerMetre;
 
     private static ArgumentOutOfRangeException NoWords(DisturbanceKind kind) =>
         new(nameof(kind), kind, "disturbance has no words.");

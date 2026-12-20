@@ -166,6 +166,69 @@ public class DisturbanceTextTests
     }
 
     [Fact]
+    public void ASettledStepIsNotPromisedAhead()
+    {
+        Assert.Equal(
+            ["step 1: the binding casing was answered"],
+            DisturbanceText.Ahead(0, WorkWay.Fast, DisturbanceKind.CasingBinds, DisturbancePhase.Answered));
+        Assert.Equal(
+            ["step 1: the casing bound; nothing more binds it"],
+            DisturbanceText.Ahead(0, WorkWay.Safe, DisturbanceKind.CasingBinds, DisturbancePhase.WentOff));
+        Assert.Equal(
+            ["step 2: the lock's countdown was answered"],
+            DisturbanceText.Ahead(1, WorkWay.Fast, DisturbanceKind.LockCountdown, DisturbancePhase.Answered));
+        Assert.Equal(
+            ["step 2: the alarm went off; nothing more counts"],
+            DisturbanceText.Ahead(1, WorkWay.Safe, DisturbanceKind.LockCountdown, DisturbancePhase.WentOff));
+    }
+
+    [Fact]
+    public void AStepNotSettledIsShownAheadAsBefore()
+    {
+        foreach (var way in WorkWays.Shown)
+        {
+            for (var done = 0; done <= 5; done++)
+            {
+                Assert.Equal(
+                    DisturbanceText.Ahead(done, way),
+                    DisturbanceText.Ahead(done, way, DisturbanceKind.None, DisturbancePhase.Ahead));
+                Assert.Equal(
+                    DisturbanceText.Ahead(done, way),
+                    DisturbanceText.Ahead(done, way, DisturbanceKind.CasingBinds, DisturbancePhase.Counting));
+                Assert.Equal(
+                    DisturbanceText.Ahead(done, way),
+                    DisturbanceText.Ahead(done, way, (DisturbanceKind)200, DisturbancePhase.WentOff));
+                Assert.Equal(
+                    DisturbanceText.Ahead(done, way),
+                    DisturbanceText.Ahead(done, way, DisturbanceKind.None, DisturbancePhase.Answered));
+            }
+        }
+    }
+
+    [Fact]
+    public void AnOpenSiloHasNothingSettledAhead() =>
+        Assert.Empty(DisturbanceText.Ahead(5, WorkWay.Fast, DisturbanceKind.LockCountdown, DisturbancePhase.WentOff));
+
+    [Fact]
+    public void TheAnswerDoesNotNeedTheSilosRow()
+    {
+        var wornAndThin = new SiloNumbers(60, 1);
+        Assert.Empty(Disturbances.Of(wornAndThin));
+        Assert.Equal(ToolAbility.FreezeTheCounter, DisturbanceText.Answer(DisturbanceKind.LockCountdown, wornAndThin));
+        Assert.Equal(ToolAbility.CoolTheCut, DisturbanceText.Answer(DisturbanceKind.CasingBinds, wornAndThin));
+        Assert.Equal(ToolAbility.FreezeTheCounter, DisturbanceText.Answer(DisturbanceKind.LockCountdown, Silo.Numbers));
+        Assert.Equal(ToolAbility.CoolTheCut, DisturbanceText.Answer(DisturbanceKind.CasingBinds, Silo.Numbers));
+        Assert.Throws<ArgumentOutOfRangeException>(() => DisturbanceText.Answer(DisturbanceKind.None, wornAndThin));
+        Assert.Throws<ArgumentOutOfRangeException>(() => DisturbanceText.Answer((DisturbanceKind)200, Silo.Numbers));
+        Assert.Equal(
+            "the lock counts toward an alarm: 3 s · answer: Freeze the Counter",
+            DisturbanceText.Line(DisturbanceKind.LockCountdown, DisturbancePhase.Counting, 3, false, wornAndThin));
+        Assert.Equal(
+            "the binding casing answered with Cool the Cut",
+            DisturbanceText.Line(DisturbanceKind.CasingBinds, DisturbancePhase.Answered, null, false, wornAndThin));
+    }
+
+    [Fact]
     public void EveryAheadLineFitsThePanel()
     {
         var longest = 0;
@@ -176,6 +239,17 @@ public class DisturbanceTextTests
                 foreach (var line in DisturbanceText.Ahead(done, way))
                 {
                     longest = Math.Max(longest, line.Length);
+                    Assert.True(line.Length <= LongestLine, line);
+                }
+            }
+        }
+
+        foreach (var kind in new[] { DisturbanceKind.LockCountdown, DisturbanceKind.CasingBinds })
+        {
+            foreach (var phase in new[] { DisturbancePhase.Answered, DisturbancePhase.WentOff })
+            {
+                foreach (var line in DisturbanceText.Ahead(1, WorkWay.Fast, kind, phase))
+                {
                     Assert.True(line.Length <= LongestLine, line);
                 }
             }

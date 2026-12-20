@@ -2024,7 +2024,10 @@ public partial class Match : Node3D
             GD.Print($"match: ore {ore}");
         }
 
-        stepsPanel.Text = string.Join('\n', JobText.Steps(stepsDone, wayWanted, ore).Concat(DisturbanceText.Ahead(stepsDone, wayWanted)));
+        // A step whose disturbance is settled says so instead of promising it ahead.
+        var ahead = DisturbanceText.Ahead(
+            stepsDone, wayWanted, (DisturbanceKind)(job?.Disturbance ?? 0), (DisturbancePhase)(job?.DisturbancePhase ?? 0));
+        stepsPanel.Text = string.Join('\n', JobText.Steps(stepsDone, wayWanted, ore).Concat(ahead));
         stepsPanel.Visible = true;
         ShowDisturbance(stepsDone, serverWay, stepSeconds, turns, working, (long)(now - Math.Min(now, jobAtMs)));
         var text = JobText.Work(stepsDone, seconds, working, pause, workHeld, serverWay, ore);
