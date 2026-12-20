@@ -264,5 +264,38 @@ public class CellTakeUpTests
     }
 
     [Fact]
+    public void AHandOverSentAgainToAMemberIsRefusedAndChangesNothing()
+    {
+        var cell = Expecting(1030);
+        cell.TakeSave([Saved()]);
+        cell.Update(7, new PlayerState(145, At(300, 0)));
+
+        Assert.Throws<InvalidOperationException>(() => cell.Adopt(new HandOver(7, At(100, 0), 120, Carried: [3])));
+
+        var member = Assert.Single(cell.Members);
+        Assert.Equal(At(300, 0), member.State);
+        Assert.Empty(cell.CarriedBy(7));
+        Assert.Contains(cell.GroundThings, t => t.Id == 3);
+    }
+
+    [Fact]
+    public void AHandOverSentAgainToAnExpectingCellSatisfiesTheExpectation()
+    {
+        var cell = Expecting(1030);
+        cell.AwaitSave(1040);
+        cell.TakeSave([Saved()]);
+
+        cell.Adopt(new HandOver(7, At(300, 0), 140, Place: 4, Carried: [3]));
+
+        Assert.Equal(UpdateResult.Updated, cell.Update(7, new PlayerState(145, At(400, 0))));
+        Assert.Null(cell.SavedAgeOf(7));
+        Assert.Empty(cell.TakeUpBackpacks());
+        var member = cell.SaveOf(7)!;
+        Assert.Equal(At(400, 0), member.State);
+        Assert.Equal(4, member.Place);
+        Assert.Equal([3], cell.CarriedBy(7));
+    }
+
+    [Fact]
     public void TakingANullSaveThrows() => Assert.Throws<ArgumentNullException>(() => Expecting(1030).TakeSave(null!));
 }

@@ -38,6 +38,12 @@ public sealed class CellHost
     /// </summary>
     public const uint ForwardTurns = 10;
 
+    /// <summary>
+    /// A hand-over sent is kept at most this many turns, ten seconds, in case its target falls before it adopts the
+    /// player (<see cref="KeptHandOvers"/>): enough for the three seconds of silence and the partition change after them.
+    /// </summary>
+    public const uint KeptTurns = 100;
+
     private static readonly TimeSpan TurnLength = TimeSpan.FromMilliseconds(TurnClock.TurnMilliseconds);
     private static readonly TimeSpan ReportEvery = TimeSpan.FromSeconds(1);
 
@@ -74,6 +80,9 @@ public sealed class CellHost
 
     // Players released but not yet sent, each waiting for an accepted report without it.
     private readonly HandOverHold hold = new();
+
+    // Hand-overs sent, kept until the player's states stop coming here, to go again if the target falls before it adopts.
+    private readonly KeptHandOvers kept = new(KeptTurns, ForwardTurns);
 
     // What each member was last sent of the others, so only changes go out reliably; made when the player is first in
     // a tick here (a join or a hand-over to this server) and dropped in the first tick without it (a leave or a hand-over away).
@@ -221,6 +230,8 @@ public sealed class CellHost
         {
             forwards.Remove(expired);
         }
+
+        kept.Expire(turn);
 
         // Verdicts that came since the last turn first: a late accepted one sends its hand-overs in this turn, after
         // this turn's report.
@@ -886,6 +897,7 @@ public sealed class CellHost
                 {
                     log.WriteLine($"client left {left.PlayerId}");
                     forwards.Remove(left.PlayerId);
+                    kept.Forget(left.PlayerId);
                     foreach (var (playerId, message) in cell.Leave(left.PlayerId))
                     {
                         toPlayers.Add((playerId, true, message));
@@ -897,6 +909,9 @@ public sealed class CellHost
                 // Everything a client sends comes on this subject: its states, and Mark, ClearMark, Fire, PickUp, PutDown and GiveThing.
                 if (TryDecodeEnvelope(item.Data) is { } envelope && TryDecodeFromClient(envelope.Payload) is { } fromClient)
                 {
+                    // The route still leads here: a hand-over kept for the player is not yet known to be adopted.
+                    kept.Heard(envelope.PlayerId, turn);
+
                     // Counted where it is handled: a state sent on to the new owner is counted there, not here too.
                     if (!forwards.ContainsKey(envelope.PlayerId))
                     {
@@ -1013,6 +1028,7 @@ public sealed class CellHost
                     if (Take(changed.Map, changed.Map.Servers.FirstOrDefault(s => s.Server == server)?.Current))
                     {
                         AskForSaves(changed.Moves, turn);
+                        HandOverAgain(changed.Moves, turn, toPlayers, toServers);
                     }
                 }
                 else
@@ -1169,7 +1185,50 @@ public sealed class CellHost
             var latest = cell.Latest(handOver) with { Fence = fence };
             toServers.Add((Subjects.Cell(target, "handover"), Codec.EncodeInternal(latest), headers));
             forwards[handOver.PlayerId] = (target, turn + ForwardTurns);
+            kept.Keep(target, latest, turn);
             log.WriteLine($"handed over {handOver.PlayerId} to {target}");
+        }
+    }
+
+    /// <summary>
+    /// A partition change moved the cells of a server a kept hand-over went to: it fell, perhaps before it adopted the
+    /// player. The hand-over goes again, with the bridge's latest state, under the current fencing number, to the server
+    /// that now owns the player's leaf, and the player's states are sent on there; a server that already has the player
+    /// ignores it. When the leaf is this server's own, the player is taken back as a member and the gateway is told.
+    /// </summary>
+    private void HandOverAgain(
+        IReadOnlyList<Move> moves,
+        uint turn,
+        List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers,
+        List<(string Subject, byte[] Data, NatsHeaders? Headers)> toServers)
+    {
+        foreach (var again in kept.TargetsFell(moves, partition, server, cell.Latest))
+        {
+            var playerId = again.PlayerId;
+            if (!again.TakenBack)
+            {
+                var headers = new NatsHeaders { [FromServerHeader] = server.ToString(CultureInfo.InvariantCulture) };
+                toServers.Add((Subjects.Cell(again.To, "handover"), Codec.EncodeInternal(again.HandOver with { Fence = fence }), headers));
+                forwards[playerId] = (again.To, turn + ForwardTurns);
+                log.WriteLine($"handed over {playerId} to {again.To} again: cell server {again.Fallen} fell");
+                continue;
+            }
+
+            try
+            {
+                cell.Adopt(again.HandOver);
+            }
+            catch (InvalidOperationException)
+            {
+                continue;
+            }
+
+            forwards.Remove(playerId);
+            adoptedThisTurn.Add(playerId);
+            toServers.Add((Subjects.GatewayRoute, Codec.EncodeInternal(new Route(playerId, server, fence)), null));
+            log.WriteLine($"took back {playerId}: cell server {again.Fallen} fell");
+            AddTestInfo(playerId, toPlayers);
+            AddBackpack(playerId, toPlayers);
         }
     }
 
