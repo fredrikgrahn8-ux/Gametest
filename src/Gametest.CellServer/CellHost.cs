@@ -21,7 +21,8 @@ namespace Gametest.CellServer;
 /// module has accepted a report without the player, takes over the players a neighbour hands to it, sends each
 /// neighbour shadows of its players near the border, and reports its players to the world module in the turn they
 /// change, in every turn a hand-over is held, and every second besides. It takes a new number or map when told,
-/// takes up a fallen server's players from their next state, and stops when it was replaced. Its
+/// takes up a fallen server's players from their next state, stamps its bookings with its number, and stops when it was
+/// replaced (the world module's verdict, or the ledger or the saving refusing its number). Its
 /// <see cref="CellInbox"/>, opened before the assignment was asked for, only queues what it receives, the verdicts on
 /// the reports too; the turn loop is the one place that touches the cell, the number and the map, so they stay
 /// single-threaded. The turn loop alone also feeds its <see cref="LoadFigures"/>, and every
@@ -176,8 +177,8 @@ public sealed class CellHost
     public required WorldClock Clock { get; init; }
 
     /// <summary>
-    /// Runs until cancelled, until a part fails, or until the world module says this server was replaced. Returns
-    /// false on failure and when it was replaced.
+    /// Runs until cancelled, until a part fails, or until the world module, the ledger or the saving says this server was
+    /// replaced. Returns false on failure and when it was replaced.
     /// </summary>
     public async Task<bool> RunAsync(CancellationToken cancellation)
     {
@@ -244,6 +245,11 @@ public sealed class CellHost
 
         // The ledger's answers first, so this turn's actions see what it has booked.
         TakeLedgerReplies(turn, toPlayers);
+        if (replaced)
+        {
+            // The ledger refused this server's number: nothing more is sent under it.
+            return;
+        }
 
         while (inbox.TryRead(out var item))
         {
@@ -322,6 +328,11 @@ public sealed class CellHost
         await AskThingsAsync(turn, cancellation).ConfigureAwait(false);
         await AskLoadsAsync(cancellation).ConfigureAwait(false);
         await SaveAsync(turn, cancellation).ConfigureAwait(false);
+        if (replaced)
+        {
+            // The saving refused this server's number: nothing more is sent under it.
+            return;
+        }
 
         AddFiguresAtWindowEnd(toPlayers);
         foreach (var (playerId, reliable, message) in toPlayers)
@@ -347,6 +358,14 @@ public sealed class CellHost
             if (Codec.TryDecodeInternal<BookReply>(data) is { } reply && reply.IsValid())
             {
                 var outcome = (BookOutcome)reply.Outcome;
+                if (outcome == BookOutcome.Fenced)
+                {
+                    // The ledger holds a newer number for this server: it was replaced, and stops.
+                    log.WriteLine(FenceBook.StopLine(server, fence, "ledger", reply.Key));
+                    Stop();
+                    return;
+                }
+
                 var resent = bookings.Sends(reply.Key) > 1;
                 bookings.Settle(reply.Key, outcome);
                 var thing = cell.IsPendingKey(reply.Key);
@@ -544,7 +563,9 @@ public sealed class CellHost
         {
             try
             {
-                await nats.PublishAsync(Subjects.EconomyBook, Codec.EncodeInternal(booking), replyTo: inbox.BookedSubject, cancellationToken: cancellation).ConfigureAwait(false);
+                // Stamped at each send with this server and its current number; the outbox keeps the request unstamped.
+                var stamped = booking with { Server = server, Fence = fence };
+                await nats.PublishAsync(Subjects.EconomyBook, Codec.EncodeInternal(stamped), replyTo: inbox.BookedSubject, cancellationToken: cancellation).ConfigureAwait(false);
             }
             catch (NatsException)
             {
@@ -596,6 +617,14 @@ public sealed class CellHost
             // A reply that is not a save reply, such as the service's error reply, counts for nothing.
             if (Codec.TryDecodeInternal<SaveReply>(data) is { } reply && reply.IsValid())
             {
+                if (reply.Fenced)
+                {
+                    // The saving holds a newer number for this server: it was replaced, sends no save, and stops.
+                    log.WriteLine(FenceBook.StopLine(server, fence, "saving", null));
+                    Stop();
+                    return;
+                }
+
                 savesAnswered++;
                 playersSaved += reply.Saved;
                 playersKept += reply.Kept;
@@ -1291,7 +1320,7 @@ public sealed class CellHost
     }
 
     /// <summary>
-    /// Stale: the reply's number and map are taken. Replaced: the held hand-overs are dropped and the server stops.
+    /// Stale: the reply's number and map are taken. Replaced: the server stops (<see cref="Stop"/>).
     /// Accepted: the hand-overs held for this report or an earlier one are released, and returned to be sent.
     /// </summary>
     private IReadOnlyList<(int Target, HandOver HandOver)> TakeVerdict(OwnedReply reply)
@@ -1303,12 +1332,21 @@ public sealed class CellHost
                 break;
             case Verdict.Replaced:
                 log.WriteLine($"cell server {server} was replaced (fencing number {fence} is old); it stops");
-                hold.Drop();
-                replaced = true;
+                Stop();
                 return [];
         }
 
         return hold.Release(reply.Number, reply.Verdict);
+    }
+
+    /// <summary>
+    /// This server was replaced (the world module's verdict, the ledger or the saving refused its fencing number): the
+    /// held hand-overs are dropped, and the turn loop stops the server, which exits 1 so Compose starts it again.
+    /// </summary>
+    private void Stop()
+    {
+        hold.Drop();
+        replaced = true;
     }
 
     /// <summary>
