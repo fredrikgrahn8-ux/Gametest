@@ -39,7 +39,30 @@ public sealed class Cell
     /// </summary>
     public const uint ShadowSpeedSpanTurns = 10;
 
+    /// <summary>A put-back is sent at most once in this many server turns to one player.</summary>
+    public const uint PutBackEveryTurns = 2;
+
+    /// <summary>The refusals that are counted together for the log rule span this many server turns (10 s).</summary>
+    public const uint RefusalWindowTurns = 100;
+
+    /// <summary>A player's refusals are logged from this many within <see cref="RefusalWindowTurns"/>.</summary>
+    public const int RefusalsBeforeLog = 3;
+
+    /// <summary>
+    /// How many client turns a player's clock may run ahead of the server's before its steps are credited with fewer
+    /// turns than it claims: a second, so states that come late and then bunched are taken. A step is credited with at
+    /// most the client turns the server's clock has given the player since, at
+    /// <see cref="Protocol.Protocol.ClientTurnsPerSecond"/>, with up to <see cref="StepCheck.MaxStepClientTurns"/>
+    /// and this many more saved up; a turn number that runs ahead of the server's clock buys no longer step.
+    /// </summary>
+    public const uint ClockSlackClientTurns = 15;
+
     private const int ServerTurnsPerSecond = 1000 / TurnClock.TurnMilliseconds;
+
+    private readonly Ground? ground;
+
+    // The refusals of released and expected players, by id, so a put-back and a log line keep their rate on a bridge.
+    private readonly Dictionary<int, RefusalLog> bridgeRefusals = [];
 
     private readonly SortedDictionary<int, Member> members = [];
     private readonly SortedDictionary<int, (Other[] Players, uint Turn)> shadows = [];
@@ -66,10 +89,40 @@ public sealed class Cell
     // Movement is how it moved when it was released, which a lock on it, and its first shadow here, go on with;
     // Helmet is its helmet, which a lock on it climbs by; Condition its suit and body; ShotTurn the server turn of its
     // last shot, 0 for none, which a lock on it counts as running for a while.
-    private readonly SortedDictionary<int, (State State, uint Turn, uint? LastTurn, State HandedOver, byte Place, Movement Movement, HelmetKind Helmet, Condition Condition, uint ShotTurn)> bridges = [];
+    // Credit is the client turns its steps may still be credited with (see ClockSlackClientTurns).
+    private readonly SortedDictionary<int, (State State, uint Turn, uint? LastTurn, State HandedOver, byte Place, Movement Movement, HelmetKind Helmet, Condition Condition, uint ShotTurn, TurnCredit Credit)> bridges = [];
+
+    /// <summary>
+    /// Makes a cell. With a <paramref name="ground"/> every member's state is checked as a step from its last good
+    /// state (<see cref="StepCheck"/>) and a refused one is not applied; without one every state is taken.
+    /// </summary>
+    /// <param name="ground">The ground to judge steps against, or null for no check.</param>
+    public Cell(Ground? ground = null)
+    {
+        this.ground = ground;
+    }
 
     /// <summary>The turn of the last tick.</summary>
     public uint Turn { get; private set; }
+
+    /// <summary>
+    /// The time of day from the last <see cref="SetDay"/>: every <see cref="Welcome"/> and <see cref="WorldState"/>
+    /// carries it. 0, midnight, until it is set.
+    /// </summary>
+    public uint DayMs { get; private set; }
+
+    /// <summary>Whether the preset pins the time of day; every <see cref="Welcome"/> says so.</summary>
+    public bool DayFixed { get; private set; }
+
+    /// <summary>
+    /// Sets the time of day by the world's <paramref name="clock"/> at <paramref name="nowUnixMs"/>. The cell server
+    /// calls it before each tick and join.
+    /// </summary>
+    public void SetDay(WorldClock clock, long nowUnixMs)
+    {
+        DayMs = clock.At(nowUnixMs);
+        DayFixed = clock.Fixed;
+    }
 
     /// <summary>Each own player and its latest state, by id.</summary>
     public IReadOnlyList<(int PlayerId, State State)> Members => [.. members.Select(m => (m.Key, m.Value.State))];
@@ -95,8 +148,8 @@ public sealed class Cell
     /// </summary>
     public Welcome Join(int playerId, State place, string serverCommit, byte placeNumber = 0, HelmetKind helmet = HelmetKind.Simple)
     {
-        Add(playerId, new Member(place, null, placeNumber, helmet, Condition.Fresh, 0));
-        return new Welcome(playerId, Turn, place, serverCommit, (byte)helmet);
+        Add(playerId, new Member(place, null, placeNumber, helmet, Condition.Fresh, 0, new TurnCredit(Turn)));
+        return new Welcome(playerId, Turn, place, serverCommit, (byte)helmet, DayMs, DayFixed);
     }
 
     /// <summary>
@@ -117,19 +170,53 @@ public sealed class Cell
     /// and the last shot its bridge had, if any (else 0, simple, fresh and none).
     /// Other unknown players, and a downed member's states, are ignored: a downed player stays where it fell.
     /// </summary>
-    public UpdateResult Update(int playerId, PlayerState message)
+    public UpdateResult Update(int playerId, PlayerState message) => Update(playerId, message, out _);
+
+    /// <summary>
+    /// As <see cref="Update(int, PlayerState)"/>, and when the cell has a ground and a member's step is refused,
+    /// <paramref name="refusal"/> says why, whether the player is to be put back now (at most once every
+    /// <see cref="PutBackEveryTurns"/> turns), and whether to log it. A refused state is never applied. A member's
+    /// first state is a step from the place it joined at, or the state it was handed over with, over as many client
+    /// turns as a step may take, so it is never refused for lack of an earlier state. A state again at the last turn,
+    /// at the last place, is a duplicate and is ignored; at another place it is stale and refused.
+    /// </summary>
+    /// <param name="playerId">The player.</param>
+    /// <param name="message">The state it sent.</param>
+    /// <param name="refusal">The refusal, or null.</param>
+    /// <returns>What was made of the state.</returns>
+    public UpdateResult Update(int playerId, PlayerState message, out StepRefusal? refusal)
     {
         ArgumentNullException.ThrowIfNull(message);
+        refusal = null;
         if (!members.TryGetValue(playerId, out var member))
         {
-            if (!expected.Remove(playerId))
+            if (!expected.Contains(playerId))
             {
                 return UpdateResult.Ignored;
             }
 
-            var takenUp = bridges.TryGetValue(playerId, out var bridge)
-                ? new Member(message.State, message.Turn, bridge.Place, bridge.Helmet, bridge.Condition, bridge.ShotTurn)
-                : new Member(message.State, message.Turn, 0, HelmetKind.Simple, Condition.Fresh, 0);
+            // A bridge here is the only state the saving gave: the first state is a step from it. Without one there is
+            // nothing to judge it against, and it is taken as it is, if it stands on ground a body can stand on; else
+            // it is refused, with no state to put the player back to, and the next one is waited for.
+            var hasBridge = bridges.TryGetValue(playerId, out var bridge);
+            if (hasBridge && bridge.LastTurn is { } bridgeTurn && message.Turn < bridgeTurn)
+            {
+                return UpdateResult.Ignored;
+            }
+
+            var verdict = hasBridge ? Judge(bridge.State, bridge.LastTurn, message, bridge.Credit) : Stands(message.State);
+            if (verdict is { } refused)
+            {
+                refusal = hasBridge
+                    ? Refusals(playerId).Refuse(refused, Turn, playerId, new PutBack(bridge.LastTurn ?? 0, bridge.State))
+                    : Refusals(playerId).Refuse(refused, Turn, playerId, null);
+                return UpdateResult.Refused;
+            }
+
+            expected.Remove(playerId);
+            var takenUp = hasBridge
+                ? new Member(message.State, message.Turn, bridge.Place, bridge.Helmet, bridge.Condition, bridge.ShotTurn, bridge.Credit)
+                : new Member(message.State, message.Turn, 0, HelmetKind.Simple, Condition.Fresh, 0, new TurnCredit(Turn));
             Add(playerId, takenUp);
             return UpdateResult.TakenUp;
         }
@@ -139,11 +226,77 @@ public sealed class Cell
             return UpdateResult.Ignored;
         }
 
+        if (Judge(member.State, member.LastTurn, message, member.Credit) is { } refusedStep)
+        {
+            refusal = member.Refusals.Refuse(refusedStep, Turn, playerId, new PutBack(member.LastTurn ?? 0, member.State));
+            return UpdateResult.Refused;
+        }
+
         member.Take(message.State, message.Turn);
         return UpdateResult.Updated;
     }
 
-    /// <summary>Removes a player, or forgets an expected one, and returns the leave message for each remaining player.</summary>
+    // The verdict on a state as a step from the last good one, or null when it is taken. A state at the last turn and the
+    // last place is a duplicate, or a turn of heading only, and is taken. Without a ground every state is taken. A step
+    // from a last good state with a turn is credited with no more client turns than the credit holds, and a taken one
+    // spends them; the first step from a place, with no turn, is credited the most a step may take and spends none.
+    private StepVerdict? Judge(State from, uint? fromTurn, PlayerState message, TurnCredit credit)
+    {
+        if (ground is null)
+        {
+            return null;
+        }
+
+        var elapsed = fromTurn is { } t ? message.Turn - t : StepCheck.MaxStepClientTurns;
+        var credited = fromTurn is null ? elapsed : Math.Min(elapsed, credit.Available(Turn));
+        var verdict = StepCheck.Check(
+            ground,
+            from.XCm,
+            from.ZCm,
+            message.State.XCm,
+            message.State.ZCm,
+            credited,
+            Protocol.Protocol.ClientTurnsPerSecond,
+            []);
+        if (verdict == StepVerdict.Stale && message.State.XCm == from.XCm && message.State.ZCm == from.ZCm)
+        {
+            return null;
+        }
+
+        if (verdict == StepVerdict.Taken)
+        {
+            if (fromTurn is not null)
+            {
+                credit.Spend(credited);
+            }
+
+            return null;
+        }
+
+        // Turns that passed but are not credited: the client's clock ran ahead of the server's.
+        return verdict == StepVerdict.Stale && elapsed > 0 ? StepVerdict.TooFast : verdict;
+    }
+
+    // The verdict on a first state with nothing to judge it from: refused only when it stands where no body can.
+    private StepVerdict? Stands(State state) =>
+        ground is null || ground.Passable(state.XCm, state.ZCm) ? null : StepVerdict.Impassable;
+
+    // The refusals of a player that is not a member: a released one with a bridge, or an expected one.
+    private RefusalLog Refusals(int playerId)
+    {
+        if (!bridgeRefusals.TryGetValue(playerId, out var log))
+        {
+            log = new RefusalLog();
+            bridgeRefusals[playerId] = log;
+        }
+
+        return log;
+    }
+
+    /// <summary>
+    /// Removes a player, or forgets an expected one, and returns the leave message for each remaining player. Every
+    /// remaining player forgets it at once: a player that comes back is perceived only by what it gives off then.
+    /// </summary>
     public IReadOnlyList<(int PlayerId, PlayerLeft Message)> Leave(int playerId)
     {
         expected.Remove(playerId);
@@ -151,6 +304,12 @@ public sealed class Cell
         if (!members.Remove(playerId))
         {
             return [];
+        }
+
+        // Gone for good, unlike a hand-over, whose bridge keeps it: no one holds a memory of it.
+        foreach (var member in members.Values)
+        {
+            member.Forget(playerId);
         }
 
         var message = new PlayerLeft(playerId);
@@ -207,8 +366,9 @@ public sealed class Cell
         }
 
         locks.Remove(playerId);
+        bridgeRefusals[playerId] = member.Refusals;
 
-        bridges[playerId] = (member.State, Turn, member.LastTurn, member.State, member.Place, HowMoves(member), member.Helmet, member.Condition, member.ShotTurn);
+        bridges[playerId] = (member.State, Turn, member.LastTurn, member.State, member.Place, HowMoves(member), member.Helmet, member.Condition, member.ShotTurn, member.Credit);
         return new HandOver(
             playerId,
             member.State,
@@ -225,15 +385,35 @@ public sealed class Cell
     /// forwards to the new owner; older turns, and players without a bridge, are ignored. The bridge's lifetime
     /// still counts from the release.
     /// </summary>
-    public void UpdateBridge(int playerId, PlayerState message)
+    public UpdateResult UpdateBridge(int playerId, PlayerState message) => UpdateBridge(playerId, message, out _);
+
+    /// <summary>
+    /// As <see cref="UpdateBridge(int, PlayerState)"/>, and the state is judged as a step from the bridge's own last good
+    /// state and turn, like a member's (<see cref="Update(int, PlayerState, out StepRefusal?)"/>). A refused state is not
+    /// taken, so it is not handed over and not to be forwarded; <paramref name="refusal"/> says why and whether the player
+    /// is to be put back. Older turns, and players without a bridge, are <see cref="UpdateResult.Ignored"/>.
+    /// </summary>
+    /// <param name="playerId">The player.</param>
+    /// <param name="message">The state it sent.</param>
+    /// <param name="refusal">The refusal, or null.</param>
+    /// <returns>Updated, Ignored or Refused.</returns>
+    public UpdateResult UpdateBridge(int playerId, PlayerState message, out StepRefusal? refusal)
     {
         ArgumentNullException.ThrowIfNull(message);
+        refusal = null;
         if (!bridges.TryGetValue(playerId, out var bridge) || (bridge.LastTurn is { } last && message.Turn < last))
         {
-            return;
+            return UpdateResult.Ignored;
+        }
+
+        if (Judge(bridge.State, bridge.LastTurn, message, bridge.Credit) is { } verdict)
+        {
+            refusal = Refusals(playerId).Refuse(verdict, Turn, playerId, new PutBack(bridge.LastTurn ?? 0, bridge.State));
+            return UpdateResult.Refused;
         }
 
         bridges[playerId] = bridge with { State = message.State, LastTurn = message.Turn };
+        return UpdateResult.Updated;
     }
 
     /// <summary>
@@ -279,7 +459,8 @@ public sealed class Cell
                 handOver.Place,
                 (HelmetKind)handOver.Helmet,
                 new Condition(handOver.Suit, (BodyState)handOver.Body),
-                handOver.ShotTurn));
+                handOver.ShotTurn,
+                new TurnCredit(Turn)));
     }
 
     /// <summary>
@@ -325,6 +506,7 @@ public sealed class Cell
             }
 
             bridges.Remove(player.PlayerId);
+            bridgeRefusals.Remove(player.PlayerId);
         }
 
         return taken;
@@ -353,7 +535,8 @@ public sealed class Cell
                 tracks[player.PlayerId].Movement,
                 (HelmetKind)player.Helmet,
                 new Condition(player.Suit, (BodyState)player.Body),
-                player.ShotTurn);
+                player.ShotTurn,
+                new TurnCredit(Turn));
         }
     }
 
@@ -367,6 +550,12 @@ public sealed class Cell
     /// has marked it, that it is marked and the receiver's lock in whole percent, and, when it holds a lock on the
     /// receiver that has reached the receiver's helmet's threshold (<see cref="Helmet.Warns"/>), that lock in whole
     /// percent as the warning. A shadow's lock is as its own cell last sent it.
+    /// <para>
+    /// Each own player is sent only the others it perceives (<see cref="Perceiving.Perceives"/>): by its verdict at the
+    /// last decision turn (every <see cref="Buoy.DecideEveryTurns"/> turns, and when a player is added), held by its
+    /// memory of each other (<see cref="SenseMemory"/>), or within <see cref="Perceiving.NearCm"/> now; and always the
+    /// other it holds a mark on and an other whose lock on it warns it.
+    /// </para>
     /// A lock whose target is gone or beyond <see cref="SensorLock.MarkRangeCm"/> is dropped for good.
     /// </summary>
     public IReadOnlyList<(int PlayerId, WorldState Message)> Tick(uint turn)
@@ -380,6 +569,7 @@ public sealed class Cell
         foreach (var id in bridges.Where(b => turn > b.Value.Turn && turn - b.Value.Turn > BridgeLifetimeTurns).Select(b => b.Key).ToList())
         {
             bridges.Remove(id);
+            bridgeRefusals.Remove(id);
         }
 
         var shadowed = shadows.Values.SelectMany(s => s.Players).Select(p => p.PlayerId).ToHashSet();
@@ -390,12 +580,22 @@ public sealed class Cell
 
         takenShots.RemoveWhere(s => (long)s.ShotTurn + ShadowLifetimeTurns <= turn);
 
+        if (turn % Buoy.DecideEveryTurns == 0)
+        {
+            foreach (var member in members.Values)
+            {
+                Decide(member);
+            }
+
+            DecidePerceiving();
+        }
+
         StepLocks(Seen());
 
         // Seen again after the step, so an own locker's lock on a receiver is the one just stepped.
         var seen = Seen();
         IReadOnlyList<(int PlayerId, WorldState Message)> states =
-            [.. members.Select(m => (m.Key, new WorldState(turn, [.. Perceived(m.Key, m.Value, seen)], YouOf(m.Value))))];
+            [.. members.Select(m => (m.Key, new WorldState(turn, [.. Perceived(m.Key, m.Value, seen)], YouOf(m.Value), DayMs)))];
         locksCutByHit.Clear();
         foreach (var member in members.Values)
         {
@@ -487,13 +687,42 @@ public sealed class Cell
         : (int)Math.Min(turn - shotTurn, int.MaxValue);
 
     private static You YouOf(Member member) =>
-        new((byte)member.Condition.Suit, (byte)member.Condition.Body, (byte)Math.Min(member.HitDamage, byte.MaxValue));
+        new((byte)member.Condition.Suit, (byte)member.Condition.Body, (byte)Math.Min(member.HitDamage, byte.MaxValue), member.Sensors, member.Signature);
+
+    // What each sensor of the world notices of a member, as it stands now: the pace from the measured speed, the ground
+    // under the member (firm when the cell has no ground), no load until batch 20, and the distance on the ground
+    // plane. Every sensor is listed, noticed or not, so the client can tell "not noticed" from "no news".
+    // The pace, ground and strengths behind them are kept as the member's own signature, which it is told.
+    private void Decide(Member member)
+    {
+        var pace = PaceOf(member);
+        var kind = ground?.KindAt(member.State.XCm, member.State.ZCm) ?? GroundKind.Firm;
+        var strengths = FootSignature.Of(pace, kind, 0);
+        member.Signature = new OwnSignature((byte)pace, (byte)kind, strengths.Heat, strengths.Sound, strengths.Vibration, strengths.Light);
+        member.Sensors = [.. Buoy.InWorld.Select(s => new SensorNotice(s.Id, (byte)member.MemoryOf(s.Id).Decide(Turn, Notices(s, strengths, member))))];
+    }
+
+    // What the sensor notices of the member right now: the line from the sensor over the coarse ground (always clear in
+    // a cell without ground) and the distance on the ground plane.
+    private Channels Notices(Sensor sensor, ChannelStrengths strengths, Member member)
+    {
+        var distanceCm = DistanceCm(member.State, sensor.XCm, sensor.ZCm);
+
+        // A blocked line never notices more than a clear one, so what a clear line misses needs no sightline.
+        if (Sensing.Notices(sensor, strengths, distanceCm) == Channels.None)
+        {
+            return Channels.None;
+        }
+
+        var clear = ground is null || Sightline.Clear(ground, sensor.XCm, sensor.ZCm, member.State.XCm, member.State.ZCm);
+        return Sensing.Notices(sensor, strengths, distanceCm, clear);
+    }
 
     /// <summary>
     /// Marks, for a member, the nearest other within <see cref="SensorLock.MarkRangeCm"/>: an own player, a bridge or
     /// a shadow, the lowest id when two are as near, and starts a lock on it at 0. Returns the target's id; null, and
     /// nothing changes, for a member that already has a lock or is downed, a player that is not a member, or no one
-    /// within range.
+    /// within range that the marker perceives (without a signature there is nothing to mark).
     /// </summary>
     public int? Mark(int markerId)
     {
@@ -506,6 +735,7 @@ public sealed class Cell
             .Where(o => o.PlayerId != markerId)
             .Select(o => (o.PlayerId, Distance: DistanceCm(marker.State, o.State)))
             .Where(o => SensorLock.InMarkRange(o.Distance))
+            .Where(o => o.Distance <= Perceiving.NearCm || marker.Perceives(o.PlayerId))
             .ToList();
         if (inRange.Count == 0)
         {
@@ -545,16 +775,20 @@ public sealed class Cell
     }
 
     /// <summary>The distance on the ground plane in centimetres, rounded; past <see cref="int.MaxValue"/> it is <see cref="int.MaxValue"/>.</summary>
-    public static int DistanceCm(State a, State b)
+    public static int DistanceCm(State a, State b) => DistanceCm(a, b.XCm, b.ZCm);
+
+    private static int DistanceCm(State a, int xCm, int zCm)
     {
-        var distance = Math.Round(Distance(a, b));
+        var distance = Math.Round(Distance(a, xCm, zCm));
         return distance >= int.MaxValue ? int.MaxValue : (int)distance;
     }
 
-    private static double Distance(State a, State b)
+    private static double Distance(State a, State b) => Distance(a, b.XCm, b.ZCm);
+
+    private static double Distance(State a, int xCm, int zCm)
     {
-        double dx = (long)a.XCm - b.XCm;
-        double dz = (long)a.ZCm - b.ZCm;
+        double dx = (long)a.XCm - xCm;
+        double dz = (long)a.ZCm - zCm;
         return Math.Sqrt((dx * dx) + (dz * dz));
     }
 
@@ -563,15 +797,24 @@ public sealed class Cell
             ? Signature.MovementFromSpeed(SpeedCmPerSecond(previous.State, member.State, last - previous.Turn))
             : Movement.Still;
 
+    // The pace from the same measured speed as HowMoves, and the same rule for a downed member: still.
+    private static Pace PaceOf(Member member) =>
+        member.Condition.Body != BodyState.Downed && member.Previous is { } previous && member.LastTurn is { } last
+            ? Paces.FromSpeed(SpeedCmPerSecond(previous.State, member.State, last - previous.Turn))
+            : Pace.Still;
+
+    // The others the receiver perceives, as it is to be told of them: by the last verdict, or within
+    // Perceiving.NearCm now; and always the other it holds a mark on and an other whose lock on it warns it.
     private IEnumerable<Other> Perceived(int playerId, Member receiver, Other[] seen)
     {
         var movement = AimedShot.Shown(HowMoves(receiver), TurnsSince(receiver.ShotTurn, Turn));
         var held = locks.TryGetValue(playerId, out var mark) ? mark : ((int Target, int Quality)?)null;
-        return seen
-            .Where(o => o.PlayerId != playerId)
-            .Select(o => o with
+        foreach (var o in seen.Where(o => o.PlayerId != playerId))
+        {
+            var distanceCm = DistanceCm(receiver.State, o.State);
+            var shown = o with
             {
-                NoticesYou = (byte)Signature.Perceive(movement, DistanceCm(receiver.State, o.State)),
+                NoticesYou = (byte)Signature.Perceive(movement, distanceCm),
                 YourLock = o.PlayerId == held?.Target ? (byte)(held.Value.Quality / 10) : (byte)0,
                 Marked = o.PlayerId == held?.Target,
                 WarnPercent = o.LockTarget == playerId && Helmet.Warns(receiver.Helmet, o.LockQuality) ? (byte)(o.LockQuality / 10) : (byte)0,
@@ -581,8 +824,82 @@ public sealed class Cell
                 ShotTurn = 0,
                 ShotTarget = 0,
                 ShotDamage = 0,
-            });
+                Pace = 0,
+                Ground = 0,
+            };
+            if (shown.Marked || shown.WarnPercent > 0 || distanceCm <= Perceiving.NearCm || receiver.Perceives(o.PlayerId))
+            {
+                yield return shown;
+            }
+        }
     }
+
+    // Each member's verdict on each other it can be sent (in Seen, within Outbox.RangeCm): what it notices of the other
+    // now, through its memory of that other. A memory of an other that is no longer in reach is dropped.
+    private void DecidePerceiving()
+    {
+        var seen = Seen();
+        foreach (var (playerId, receiver) in members)
+        {
+            var inReach = new HashSet<int>();
+            var perceived = new HashSet<int>();
+            foreach (var other in seen.Where(o => o.PlayerId != playerId))
+            {
+                var distanceCm = DistanceCm(receiver.State, other.State);
+                if (distanceCm > Sending.Outbox.RangeCm)
+                {
+                    continue;
+                }
+
+                inReach.Add(other.PlayerId);
+                if (receiver.MemoryOfOther(other.PlayerId).Decide(Turn, Perceives(receiver, other, distanceCm)) != Channels.None)
+                {
+                    perceived.Add(other.PlayerId);
+                }
+            }
+
+            receiver.Forget(inReach);
+            receiver.Perceive(perceived);
+        }
+    }
+
+    // What the receiver notices of the other right now: the line over the coarse ground (always clear in a cell without
+    // ground, or when either end is outside the small world), skipped when a clear line would notice nothing, as for
+    // the buoys.
+    private Channels Perceives(Member receiver, Other other, int distanceCm)
+    {
+        var strengths = StrengthsOf(other);
+        if (Perceiving.Perceives(strengths, distanceCm, true) == Channels.None)
+        {
+            return Channels.None;
+        }
+
+        var clear = ground is null
+            || !InWorld(receiver.State)
+            || !InWorld(other.State)
+            || Sightline.Clear(ground, receiver.State.XCm, receiver.State.ZCm, other.State.XCm, other.State.ZCm);
+        return Perceiving.Perceives(strengths, distanceCm, clear);
+    }
+
+    // An other's strengths, with no load: an own member and a shadow by the pace and ground they carry (an own member's
+    // from its signature, see Copy); a bridge, a player on its way between two cells, still on the ground at its place
+    // (firm outside the small world). Within AimedShot.ShowsForTurns turns of its last shot any of them runs, so a
+    // shooter is never hidden by its pace.
+    private ChannelStrengths StrengthsOf(Other other)
+    {
+        var bridge = !members.ContainsKey(other.PlayerId) && bridges.ContainsKey(other.PlayerId);
+        var kind = !bridge ? (GroundKind)other.Ground
+            : ground is not null && InWorld(other.State) ? ground.KindAt(other.State.XCm, other.State.ZCm)
+            : GroundKind.Firm;
+        var pace = TurnsSince(other.ShotTurn, Turn) < AimedShot.ShowsForTurns ? Pace.Run
+            : bridge ? Pace.Still
+            : (Pace)other.Pace;
+        return FootSignature.Of(pace, kind, 0);
+    }
+
+    // Whether a place lies within the small world, where the ground can be asked about it.
+    private static bool InWorld(State state) =>
+        Math.Abs((long)state.XCm) <= CoarseMap.HalfSizeCm && Math.Abs((long)state.ZCm) <= CoarseMap.HalfSizeCm;
 
     private Other Copy(int playerId, Member member)
     {
@@ -598,7 +915,9 @@ public sealed class Cell
             Body: (byte)member.Condition.Body,
             ShotTurn: member.ShotTurn,
             ShotTarget: member.Outgoing?.Target ?? 0,
-            ShotDamage: member.Outgoing?.Damage ?? 0);
+            ShotDamage: member.Outgoing?.Damage ?? 0,
+            Pace: member.Signature?.Pace ?? 0,
+            Ground: member.Signature?.Ground ?? 0);
     }
 
     // The other own players, the bridges and the shadows, each id once: an own player before a bridge, a bridge
@@ -665,8 +984,11 @@ public sealed class Cell
             throw new InvalidOperationException($"Player {playerId} is already in the cell.");
         }
 
+        Decide(member);
         bridges.Remove(playerId);
+        bridgeRefusals.Remove(playerId);
         expected.Remove(playerId);
+        DecidePerceiving();
     }
 
     /// <summary>A shadowed player's states as they came, a server turn each, and the movement they show.</summary>
@@ -700,13 +1022,143 @@ public sealed class Cell
         }
     }
 
-    private sealed class Member(State state, uint? lastTurn, byte place, HelmetKind helmet, Condition condition, uint shotTurn)
+    /// <summary>
+    /// The client turns a player's steps may still be credited with, kept in client turns times
+    /// <see cref="ServerTurnsPerSecond"/> so it stays whole: it grows by <see cref="Protocol.Protocol.ClientTurnsPerSecond"/>
+    /// such units a server turn, up to <see cref="StepCheck.MaxStepClientTurns"/> and <see cref="ClockSlackClientTurns"/>
+    /// client turns, and starts full at the server turn it is made at.
+    /// </summary>
+    private sealed class TurnCredit(uint turn)
     {
+        private const uint UnitsPerClientTurn = ServerTurnsPerSecond;
+        private const uint Full = (StepCheck.MaxStepClientTurns + ClockSlackClientTurns) * UnitsPerClientTurn;
+
+        private uint units = Full;
+        private uint filledAt = turn;
+
+        /// <summary>The whole client turns there is credit for at the server <paramref name="serverTurn"/>.</summary>
+        public uint Available(uint serverTurn)
+        {
+            if (serverTurn > filledAt)
+            {
+                var grown = ((ulong)(serverTurn - filledAt) * Protocol.Protocol.ClientTurnsPerSecond) + units;
+                units = (uint)Math.Min(grown, Full);
+                filledAt = serverTurn;
+            }
+
+            return units / UnitsPerClientTurn;
+        }
+
+        /// <summary>Spends credit for <paramref name="clientTurns"/> turns, no more than <see cref="Available"/> gave.</summary>
+        public void Spend(uint clientTurns) => units -= Math.Min(units, clientTurns * UnitsPerClientTurn);
+    }
+
+    /// <summary>One player's refusals: the put-back and log rates.</summary>
+    private sealed class RefusalLog
+    {
+        // The server turns of the refusals within the log window, oldest first, the turn of the last put-back, and of the
+        // last log line.
+        private readonly Queue<uint> refusedAt = [];
+        private uint? putBackAt;
+        private uint? loggedAt;
+
+        /// <summary>
+        /// Counts a refusal at the server <paramref name="turn"/>: whether to put the player back now to the last good
+        /// state, <paramref name="good"/> (none when there is no good state), and whether the refusal is to be logged,
+        /// which is at the third within <see cref="RefusalWindowTurns"/> turns and then at most once in that many turns.
+        /// </summary>
+        public StepRefusal Refuse(StepVerdict verdict, uint turn, int playerId, PutBack? good)
+        {
+            while (refusedAt.TryPeek(out var oldest) && turn - oldest >= RefusalWindowTurns)
+            {
+                refusedAt.Dequeue();
+            }
+
+            refusedAt.Enqueue(turn);
+            PutBack? putBack = null;
+            if (good is not null && (putBackAt is not { } sent || turn - sent >= PutBackEveryTurns))
+            {
+                putBackAt = turn;
+                putBack = good;
+            }
+
+            int? logCount = null;
+            if (refusedAt.Count >= RefusalsBeforeLog && (loggedAt is not { } logged || turn - logged >= RefusalWindowTurns))
+            {
+                loggedAt = turn;
+                logCount = refusedAt.Count;
+            }
+
+            return new StepRefusal(playerId, verdict, putBack, logCount);
+        }
+    }
+
+    private sealed class Member(State state, uint? lastTurn, byte place, HelmetKind helmet, Condition condition, uint shotTurn, TurnCredit credit)
+    {
+        private readonly Dictionary<byte, SenseMemory> memories = [];
+        private readonly Dictionary<int, SenseMemory> others = [];
+        private HashSet<int> perceived = [];
+
+        /// <summary>The client turns this member's steps may still be credited with.</summary>
+        public TurnCredit Credit { get; } = credit;
+
         /// <summary>The suit and the body.</summary>
         public Condition Condition { get; set; } = condition;
 
         /// <summary>The server turn of the last shot fired, 0 for none.</summary>
         public uint ShotTurn { get; set; } = shotTurn;
+
+        /// <summary>What each sensor of the world noticed at the last verdict; never null once the member is added.</summary>
+        public SensorNotice[] Sensors { get; set; } = [];
+
+        /// <summary>The member's own pace, ground and channel strengths at the last verdict; null only before the member is added.</summary>
+        public OwnSignature? Signature { get; set; }
+
+        /// <summary>The memory this member has of one sensor; empty until the sensor first decides on it, and gone with the member.</summary>
+        public SenseMemory MemoryOf(byte sensorId)
+        {
+            if (!memories.TryGetValue(sensorId, out var memory))
+            {
+                memory = new SenseMemory();
+                memories[sensorId] = memory;
+            }
+
+            return memory;
+        }
+
+        /// <summary>Whether this member perceived the other at the last verdict.</summary>
+        public bool Perceives(int otherId) => perceived.Contains(otherId);
+
+        /// <summary>Takes the others this member perceives at a verdict, by id; they hold until the next.</summary>
+        public void Perceive(HashSet<int> otherIds) => perceived = otherIds;
+
+        /// <summary>The memory this member has of one other; empty until it first decides on it, and gone with the member.</summary>
+        public SenseMemory MemoryOfOther(int otherId)
+        {
+            if (!others.TryGetValue(otherId, out var memory))
+            {
+                memory = new SenseMemory();
+                others[otherId] = memory;
+            }
+
+            return memory;
+        }
+
+        /// <summary>Drops the memory of one other and its place in the last verdict, at once.</summary>
+        public void Forget(int otherId)
+        {
+            others.Remove(otherId);
+            perceived.Remove(otherId);
+        }
+
+        /// <summary>Drops the memory of every other that is not among <paramref name="inReach"/>.</summary>
+        public void Forget(HashSet<int> inReach)
+        {
+            foreach (var id in others.Keys.Where(id => !inReach.Contains(id)).ToList())
+            {
+                others.Remove(id);
+            }
+        }
 
         /// <summary>The damage of the hits that landed since the last tick.</summary>
         public int HitDamage { get; set; }
@@ -723,6 +1175,9 @@ public sealed class Cell
 
         /// <summary>The helmet the player wears.</summary>
         public HelmetKind Helmet { get; } = helmet;
+
+        /// <summary>The refusals of this member's steps.</summary>
+        public RefusalLog Refusals { get; } = new();
 
         /// <summary>The state before <see cref="State"/>, from an earlier client turn; null until there is one.</summary>
         public (State State, uint Turn)? Previous { get; private set; }
@@ -762,4 +1217,13 @@ public enum UpdateResult
 
     /// <summary>An expected player became a member with this state.</summary>
     TakenUp,
+
+    /// <summary>A member's step was refused by the ground: its state is not applied.</summary>
+    Refused,
 }
+
+/// <summary>
+/// A refused step: the player, the verdict, the <see cref="PutBack"/> to send now (null when one went in the last
+/// turn), and how many refusals the last 100 turns hold when this one is to be logged (null when it is not).
+/// </summary>
+public sealed record StepRefusal(int PlayerId, StepVerdict Verdict, PutBack? PutBack, int? LogCount);

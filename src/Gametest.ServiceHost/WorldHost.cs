@@ -28,6 +28,22 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
     private readonly Queue<long> spareFences = [];
 
     /// <summary>
+    /// The world's clock, picked once as the world module starts: the preset's start time of day now. Every cell server
+    /// that registers, again or in place of another, is given this same clock.
+    /// </summary>
+    public WorldClock Clock { get; } = WorldClock.Start(world.Preset.Clock, time.GetUtcNow().ToUnixTimeMilliseconds());
+
+    /// <summary>
+    /// Registers cell server <paramref name="server"/> under <paramref name="fence"/>: its assignment, with the preset,
+    /// the map and the world's <see cref="Clock"/>, and the partition change to publish.
+    /// </summary>
+    public (AssignmentReply Reply, PartitionChanged Change) Register(int server, long fence)
+    {
+        var change = registry.Register(server, fence, time.GetUtcNow());
+        return (new AssignmentReply(presetJson, fence, change.Map, Clock), change);
+    }
+
+    /// <summary>
     /// Empties the registry's store and writes the starting map, then runs until cancelled or until a part fails.
     /// Returns false on failure.
     /// </summary>
@@ -36,6 +52,7 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
         await store.ResetAsync(cancellation).ConfigureAwait(false);
         await store.SaveMapAsync(registry.Map, cancellation).ConfigureAwait(false);
         await log.WriteLineAsync(store is MemoryRegistryStore ? "registry: in memory" : "registry: PostgreSQL").ConfigureAwait(false);
+        await log.WriteLineAsync($"world clock: origin {Clock.OriginUnixMs}, {(Clock.Fixed ? "pinned" : "running")} from {Clock.StartAtMs} ms").ConfigureAwait(false);
         return await Supervisor.RunAsync("the world module", log, cancellation, ListenAsync, ClockAsync, LoopAsync).ConfigureAwait(false);
     }
 
@@ -120,9 +137,9 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
         }
 
         var fence = spareFences.Count > 0 ? spareFences.Dequeue() : await store.NextFenceAsync(cancellation).ConfigureAwait(false);
-        var change = registry.Register(request.Server, fence, time.GetUtcNow());
+        var (reply, change) = Register(request.Server, fence);
         await store.SaveMapAsync(change.Map, cancellation).ConfigureAwait(false);
-        await ReplyAsync(item, Codec.EncodeInternal(new AssignmentReply(presetJson, fence, change.Map)), cancellation).ConfigureAwait(false);
+        await ReplyAsync(item, Codec.EncodeInternal(reply), cancellation).ConfigureAwait(false);
         await nats.PublishAsync(Subjects.PartitionChanged, Codec.EncodeInternal(change), cancellationToken: cancellation).ConfigureAwait(false);
         await log.WriteLineAsync($"cell server {request.Server} registered with fencing number {fence}").ConfigureAwait(false);
     }

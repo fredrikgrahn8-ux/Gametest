@@ -18,6 +18,8 @@ public class CodecTests
         new ClearMark(),
         new Fire(),
         new WorldState(9, [new Other(1, new State(1, 2, 3), Suit: 60, Body: 1)], new You(60, 1, 40)),
+        new Welcome(3, 42, new State(350, 0, -250), "0123456789abcdef", 1, 14_399_999, true),
+        new WorldState(9, [new Other(1, new State(1, 2, 3))], new You(60, 1, 40), 10_800_000),
     ];
 
     public static TheoryData<int> Messages => [.. Enumerable.Range(0, AllMessages.Length)];
@@ -36,11 +38,42 @@ public class CodecTests
             Assert.Equal(expected.Turn, actual.Turn);
             Assert.Equal(expected.Others, actual.Others);
             Assert.Equal(expected.You, actual.You);
+            Assert.Equal(expected.DayMs, actual.DayMs);
         }
         else
         {
             Assert.Equal(message, decoded);
         }
+    }
+
+    [Fact]
+    public void AYouWithSensorsRoundTripsAndOneWithoutStaysNull()
+    {
+        var with = new WorldState(9, [], new You(60, 1, 40, [new SensorNotice(1, 6), new SensorNotice(2, 0)]));
+        var back = MessagePackSerializer.Deserialize<WorldState>(MessagePackSerializer.Serialize(with));
+        Assert.Equal([new SensorNotice(1, 6), new SensorNotice(2, 0)], back.You!.Sensors!);
+
+        var without = MessagePackSerializer.Deserialize<WorldState>(MessagePackSerializer.Serialize(new WorldState(9, [], new You(60, 1, 40))));
+        Assert.Null(without.You!.Sensors);
+    }
+
+    [Fact]
+    public void AYouWithASignatureRoundTripsAndOneWithoutStaysNull()
+    {
+        var signature = new OwnSignature(2, 1, 25, 30, 12, 0);
+        var with = new WorldState(9, [], new You(60, 1, 40, null, signature));
+        var back = MessagePackSerializer.Deserialize<WorldState>(MessagePackSerializer.Serialize(with));
+        Assert.Equal(signature, back.You!.Signature);
+
+        var without = MessagePackSerializer.Deserialize<WorldState>(MessagePackSerializer.Serialize(new WorldState(9, [], new You(60, 1, 40))));
+        Assert.Null(without.You!.Signature);
+    }
+
+    [Fact]
+    public void ASensorNoticeKeepsItsIdAndItsChannelBits()
+    {
+        var back = MessagePackSerializer.Deserialize<SensorNotice>(MessagePackSerializer.Serialize(new SensorNotice(1, 15)));
+        Assert.Equal((1, 15), (back.SensorId, back.Channels));
     }
 
     [Fact]
@@ -51,7 +84,7 @@ public class CodecTests
 
         Assert.Equal(other, decoded.Others.Single());
         var fields = (object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(other))!;
-        Assert.Equal(15, fields.Length);
+        Assert.Equal(17, fields.Length);
         Assert.Equal(2, Convert.ToInt32(fields[2], CultureInfo.InvariantCulture));
         Assert.Equal(4, Convert.ToInt32(fields[3], CultureInfo.InvariantCulture));
         Assert.Equal(0, Convert.ToInt32(fields[4], CultureInfo.InvariantCulture));
@@ -128,6 +161,51 @@ public class CodecTests
     }
 
     [Fact]
+    public void AWelcomeKeepsTheDayUnderKeysFiveAndSixAndAnOldOneHasMidnightRunning()
+    {
+        var fields = (object[])MessagePackSerializer.Deserialize<object>(
+            MessagePackSerializer.Serialize(new Welcome(3, 42, new State(1, 2, 3), "abc", 1, 7_200_000, true)))!;
+        Assert.Equal(7_200_000, Convert.ToInt32(fields[5], CultureInfo.InvariantCulture));
+        Assert.True((bool)fields[6]);
+
+        var old = MessagePackSerializer.Deserialize<Welcome>(MessagePackSerializer.Serialize(new object[] { 3, 42, new State(1, 2, 3), "abc", 1 }));
+        Assert.Equal(0u, old.DayMs);
+        Assert.False(old.DayFixed);
+    }
+
+    [Fact]
+    public void AWorldStateAndAPositionsKeepTheDayUnderKeyThree()
+    {
+        var state = (object[])MessagePackSerializer.Deserialize<object>(
+            MessagePackSerializer.Serialize(new WorldState(9, [], null, 10_800_000)))!;
+        var positions = (object[])MessagePackSerializer.Deserialize<object>(
+            MessagePackSerializer.Serialize(new Positions(9, [], null, 10_800_000)))!;
+
+        Assert.Equal(10_800_000, Convert.ToInt32(state[3], CultureInfo.InvariantCulture));
+        Assert.Equal(10_800_000, Convert.ToInt32(positions[3], CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
+    public void AnAssignmentKeepsTheClockUnderKeyThreeAndAnOldOneHasNone()
+    {
+        var assignment = new AssignmentReply("{}", 1, SampleMap(), new WorldClock(-5, 600_000, true));
+        var fields = (object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(assignment))!;
+        Assert.Equal(
+            [-5L, 600_000L, 1L],
+            ((object[])fields[3]).Select(f => Convert.ToInt64(f, CultureInfo.InvariantCulture)).ToArray());
+
+        var old = MessagePackSerializer.Serialize(new object[] { "{}", 1, SampleMap() });
+        Assert.Equal(default, MessagePackSerializer.Deserialize<AssignmentReply>(old).Clock);
+    }
+
+    [Fact]
+    public void AnAssignmentWhoseClockStartsOutsideTheDayIsRefused()
+    {
+        var assignment = new AssignmentReply("{}", 1, SampleMap(), new WorldClock(0, DayClock.DayLengthMs, false));
+        Assert.Null(Codec.TryDecodeInternal<AssignmentReply>(Codec.EncodeInternal(assignment)));
+    }
+
+    [Fact]
     public void AnOtherKeepsTheWarningAndTheServersFieldsUnderKeysSixToNine()
     {
         var other = new Other(5, new State(1, 2, 3), WarnPercent: 34, Helmet: 1, LockTarget: 8, LockQuality: 345);
@@ -181,6 +259,18 @@ public class CodecTests
     }
 
     [Fact]
+    public void PutBackRoundTrips()
+    {
+        var putBack = new PutBack(41, new State(-250, 1200, 9000));
+
+        var decoded = Assert.IsType<PutBack>(Codec.Decode(Codec.Encode(putBack)));
+        var tag = (object[])MessagePackSerializer.Deserialize<object>(Codec.Encode(putBack))!;
+
+        Assert.Equal(putBack, decoded);
+        Assert.Equal(13, Convert.ToInt32(tag[0], CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
     public void TestInfoRoundTrips()
     {
         var borders = new[] { new BorderSegment(0, -1_000_000, 0, -800_000), new BorderSegment(0, -800_000, 0, -600_000) };
@@ -208,7 +298,7 @@ public class CodecTests
         var reply = new JoinReply(2, new State(500, 0, -9000));
         Assert.Equal(reply, Codec.DecodeInternal<JoinReply>(Codec.EncodeInternal(reply)));
         Assert.IsType<AssignmentRequest>(Codec.DecodeInternal<AssignmentRequest>(Codec.EncodeInternal(new AssignmentRequest(1))));
-        var assignment = new AssignmentReply("""{ "name": "x" }""", 0, new PartitionMap(1, [], 1, []));
+        var assignment = new AssignmentReply("""{ "name": "x" }""", 0, new PartitionMap(1, [], 1, []), new WorldClock(1_766_000_000_000, 6_600_000, true));
         Assert.Equal(assignment, Codec.DecodeInternal<AssignmentReply>(Codec.EncodeInternal(assignment)));
         Assert.Equal(new Route(4, 2), Codec.DecodeInternal<Route>(Codec.EncodeInternal(new Route(4, 2))));
 
@@ -246,6 +336,8 @@ public class CodecTests
         Codec.EncodeInternal(new ShadowCopies(1, [new Other(1, new State(1, 2, 3), ShotTarget: -1)])),
         Codec.EncodeInternal(new ShadowCopies(1, [new Other(1, new State(1, 2, 3), ShotDamage: -1)])),
         Codec.EncodeInternal(new ShadowCopies(1, [new Other(1, new State(1, 2, 3), ShotDamage: 41)])),
+        Codec.EncodeInternal(new ShadowCopies(1, [new Other(1, new State(1, 2, 3), Pace: 4)])),
+        Codec.EncodeInternal(new ShadowCopies(1, [new Other(1, new State(1, 2, 3), Ground: 4)])),
     ];
 
     [Theory]
@@ -436,7 +528,11 @@ public class CodecTests
             MessagePackSerializer.Serialize(new WorldState(9, [], new You(60, 1, 40))))!;
         Assert.Equal(
             [60, 1, 40],
-            ((object[])fields[2]).Select(f => Convert.ToInt32(f, CultureInfo.InvariantCulture)).ToArray());
+            ((object[])fields[2]).Take(3).Select(f => Convert.ToInt32(f, CultureInfo.InvariantCulture)).ToArray());
+        Assert.Null(((object[])fields[2])[3]);
+
+        var oldYou = MessagePackSerializer.Serialize(new object[] { 9, Array.Empty<Other>(), new object[] { 60, 1, 40 } });
+        Assert.Null(MessagePackSerializer.Deserialize<WorldState>(oldYou).You!.Sensors);
 
         var old = MessagePackSerializer.Serialize(new object[] { 9, Array.Empty<Other>() });
         Assert.Null(MessagePackSerializer.Deserialize<WorldState>(old).You);
@@ -450,13 +546,30 @@ public class CodecTests
         var fields = (object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(other))!;
         Assert.Equal(
             [60, 2, 77, 8, 40],
-            fields[10..].Select(f => Convert.ToInt32(f, CultureInfo.InvariantCulture)).ToArray());
+            fields[10..15].Select(f => Convert.ToInt32(f, CultureInfo.InvariantCulture)).ToArray());
         Assert.Equal(other, Codec.DecodeInternal<ShadowCopies>(Codec.EncodeInternal(new ShadowCopies(1, [other]))).Players.Single());
 
         // From before the suit: a full suit, a healthy body and no shot.
         var old = MessagePackSerializer.Serialize(new object[] { 5, new State(1, 2, 3), 0, 0, 0, false, 0, 0, 0, 0 });
         var decoded = MessagePackSerializer.Deserialize<Other>(old);
         Assert.Equal((100, 0, 0u, 0, 0), (decoded.Suit, decoded.Body, decoded.ShotTurn, decoded.ShotTarget, decoded.ShotDamage));
+    }
+
+    [Fact]
+    public void AnOtherKeepsThePaceAndGroundUnderKeysFifteenAndSixteenAndAnOldOneIsStillOnFirm()
+    {
+        var other = new Other(5, new State(1, 2, 3), Pace: 3, Ground: 2);
+
+        var fields = (object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(other))!;
+        Assert.Equal(
+            [3, 2],
+            fields[15..].Select(f => Convert.ToInt32(f, CultureInfo.InvariantCulture)).ToArray());
+        Assert.Equal(other, Codec.DecodeInternal<ShadowCopies>(Codec.EncodeInternal(new ShadowCopies(1, [other]))).Players.Single());
+
+        // From before the signature: still, on firm ground.
+        var old = MessagePackSerializer.Serialize(new object[] { 5, new State(1, 2, 3), 0, 0, 0, false, 0, 0, 0, 0, 100, 0, 0u, 0, 0 });
+        var decoded = MessagePackSerializer.Deserialize<Other>(old);
+        Assert.Equal((0, 0), (decoded.Pace, decoded.Ground));
     }
 
     [Fact]

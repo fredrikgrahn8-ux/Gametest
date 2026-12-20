@@ -59,9 +59,10 @@ public class CellSignatureTests
     [Fact]
     public void AShadowSixtyMetresAwayHearsARunningPlayer()
     {
+        // The shadow is there before the player joins, so the player's first verdict perceives it (standing, 80 m by heat).
         var cell = new Cell();
-        cell.Join(1, Origin, "abc");
         cell.SetShadows(2, [new Other(7, new State(80, 6000, 0), Place: 3)], 1);
+        cell.Join(1, Origin, "abc");
 
         Run(cell);
 

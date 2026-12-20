@@ -1,14 +1,16 @@
 # Starts the Windows client of a pull request from CI's build:
-# play.ps1 <pull-request> [-Full] [-Preset <name>]
+# play.ps1 <pull-request> [-Full] [-Preset <name>] [-Cheat]
 # With $env:GAMETEST_SERVER (e.g. fredrik@192.168.50.55) it also starts the pull request's cluster on the development
 # machine over SSH (key $HOME\.ssh\gametest_play), and stops it when the client is closed. -Preset starts that cluster
-# with a preset from cluster/presets (such as two-apart) in place of the cluster's own.
+# with a preset from cluster/presets (such as two-apart) in place of the cluster's own. -Cheat is for testing the server's
+# step check: the client starts its second window with --cheat-speed, so that window claims 3 times run speed and is put back.
 # Works in Windows PowerShell 5.1 and in PowerShell 7.
 param(
     [Parameter(Mandatory = $true, Position = 0)]
     [int]$PullRequest,
     [switch]$Full,
-    [string]$Preset = ''
+    [string]$Preset = '',
+    [switch]$Cheat
 )
 
 # 'Continue', not 'Stop': in Windows PowerShell 5.1 a redirected stderr of a native command (gh) becomes an
@@ -91,8 +93,16 @@ if (-not (Test-Path -LiteralPath $exe)) {
 
 Write-Output "client of pull request #$PullRequest, commit $short"
 
+# The client's own arguments (Godot keeps what follows --): -Cheat has the first window start the second one cheating.
+# (An empty -ArgumentList is an error, so it is splatted only when there is something to pass.)
+$clientArgs = @{}
+if ($Cheat) {
+    $clientArgs = @{ ArgumentList = @('--', '--cheat-second') }
+    Write-Output 'cheating: the second window will claim 3 times run speed and should be put back by the server'
+}
+
 if ([string]::IsNullOrWhiteSpace($server)) {
-    Start-Process -FilePath $exe -WorkingDirectory $dir -ErrorAction Stop
+    Start-Process -FilePath $exe -WorkingDirectory $dir @clientArgs -ErrorAction Stop
     return
 }
 
@@ -165,7 +175,7 @@ try {
         Stop-Play 'The connection to the development machine ended before the cluster was ready (is GAMETEST_SERVER right, and the key in place?).'
     }
 
-    Start-Process -FilePath $exe -WorkingDirectory $dir -ErrorAction Stop
+    Start-Process -FilePath $exe -WorkingDirectory $dir @clientArgs -ErrorAction Stop
     $startedAt = Get-Date
     $prefix = $dir.TrimEnd('\') + '\'
     $nextBeat = Get-Date

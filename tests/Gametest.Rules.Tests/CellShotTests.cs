@@ -11,7 +11,7 @@ public class CellShotTests
         tick.Single(t => t.PlayerId == receiver).Message.Others.Single(o => o.PlayerId == other);
 
     private static You YouOf(IReadOnlyList<(int PlayerId, WorldState Message)> tick, int receiver) =>
-        tick.Single(t => t.PlayerId == receiver).Message.You!;
+        tick.Single(t => t.PlayerId == receiver).Message.You! with { Sensors = null, Signature = null };
 
     // Ticks turns from..to and returns the last tick.
     private static IReadOnlyList<(int PlayerId, WorldState Message)> TickThrough(Cell cell, uint from, uint to)
@@ -205,7 +205,15 @@ public class CellShotTests
     [Fact]
     public void AShotAtExactlyAHundredMetresLands()
     {
-        var cell = Marked(10000);
+        // Player 2 runs the last 80 cm to exactly 100 m, so player 1 perceives it at the decision of turn 10.
+        var cell = new Cell();
+        cell.Join(1, Origin, "abc");
+        cell.Join(2, new State(9920, 0, 0), "abc");
+        cell.Update(2, new PlayerState(1, new State(9920, 0, 0)));
+        cell.Update(2, new PlayerState(2, new State(10000, 0, 0)));
+        cell.Tick(0);
+        cell.Update(2, new PlayerState(3, new State(10000, 0, 0)));
+        Assert.Equal(2, cell.Mark(1));
         TickThrough(cell, 1, 80);
 
         Assert.Equal(new Shot(1, 2, 16, new Condition(84, BodyState.Healthy)), cell.Fire(1));
@@ -361,6 +369,8 @@ public class CellShotTests
         east.Join(2, new State(2000, 0, 0), "abc");
         west.SetShadows(2, [.. east.Copies], 0);
         east.SetShadows(1, [.. west.Copies], 0);
+        west.Tick(0);
+        east.Tick(0);
         Assert.Equal(2, west.Mark(1));
         Assert.Equal(1, east.Mark(2));
         for (uint turn = 1; turn <= 200; turn++)
@@ -425,6 +435,7 @@ public class CellShotTests
         cell.Join(1, Origin, "abc");
         cell.SetShadows(5, [new Other(7, new State(2000, 0, 0))], 0);
         cell.SetShadows(6, [new Other(8, new State(-2000, 0, 0))], 0);
+        cell.Tick(0);
         Assert.Equal(7, cell.Mark(1));
         for (uint turn = 1; turn <= 200; turn++)
         {
@@ -470,6 +481,7 @@ public class CellShotTests
         var cell = new Cell();
         cell.Join(2, Origin, "abc");
         cell.SetShadows(5, [new Other(7, new State(6000, 0, 0))], 0);
+        cell.Tick(0);
         Assert.Equal(7, cell.Mark(2));
         for (uint turn = 1; turn <= 80; turn++)
         {
@@ -509,7 +521,7 @@ public class CellShotTests
     {
         var cell = new Cell();
         cell.Join(1, Origin, "abc");
-        cell.SetShadows(5, [new Other(7, new State(2000, 0, 0), Suit: 20, Body: 1)], 0);
+        cell.SetShadows(5, [new Other(7, new State(1000, 0, 0), Suit: 20, Body: 1)], 0);
         cell.DropShadowsOf(5);
 
         var seen = Entry(cell.Tick(1), 1, 7);

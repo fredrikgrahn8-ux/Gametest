@@ -35,6 +35,7 @@ public partial class StartMenu : Control
     private Button start = null!;
     private Button measureForward = null!;
     private Button measureMobile = null!;
+    private Control? autoFocused;
     private int measurePid;
 
     /// <summary>Goes back to the menu from <paramref name="from"/>, showing the gateway's reason for refusing.</summary>
@@ -94,6 +95,12 @@ public partial class StartMenu : Control
         if (Terrain3DCheck.Asked(OS.GetCmdlineUserArgs()))
         {
             Swap(this, new Terrain3DCheck());
+            return;
+        }
+
+        if (BodyCheck.Asked(OS.GetCmdlineUserArgs()))
+        {
+            Swap(this, new BodyCheck());
             return;
         }
 
@@ -164,6 +171,7 @@ public partial class StartMenu : Control
             }
         }
 
+        FocusFirstButton();
         discovery = new Discovery();
         Search(options.Address);
     }
@@ -179,8 +187,11 @@ public partial class StartMenu : Control
         UpdateMeasureButtons();
         if (discovery is null)
         {
+            // The menu is not shown: it is on its way to the match, the bench or a measurement.
             return;
         }
+
+        FocusFirstButton();
 
         discovery.Poll();
         var now = Time.GetTicksMsec();
@@ -316,6 +327,33 @@ public partial class StartMenu : Control
         }
 
         UpdateMeasureButtons();
+    }
+
+    /// <summary>
+    /// Gives the focus to Start once it is enabled (the cluster found), so a gamepad can press it with <c>ui_accept</c>
+    /// and move from it with <c>ui_up</c>, <c>ui_down</c>, <c>ui_left</c> and <c>ui_right</c>. Before that it goes to
+    /// the manual address field if that is shown, else nowhere; it never lands on a button that starts something other
+    /// than the match. It is left alone once the player has moved it elsewhere.
+    /// </summary>
+    private void FocusFirstButton()
+    {
+        var owner = GetViewport().GuiGetFocusOwner();
+        if (owner is not null && owner != autoFocused && owner is not BaseButton { Disabled: true })
+        {
+            return;
+        }
+
+        // Only the match is focused by itself: never a button that starts a measurement, the bench or the walk.
+        Control? first = start.IsVisibleInTree() && !start.Disabled
+            ? start
+            : addressField.IsVisibleInTree() ? addressField : null;
+        if (first is null || first == owner)
+        {
+            return;
+        }
+
+        first.GrabFocus();
+        autoFocused = first;
     }
 
     /// <summary>One measurement at a time: both buttons are off while the started window is still running.</summary>

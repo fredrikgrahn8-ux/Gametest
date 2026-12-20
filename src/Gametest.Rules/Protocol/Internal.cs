@@ -50,14 +50,19 @@ public sealed record AssignmentRequest(
     public bool IsValid() => Server > 0;
 }
 
-/// <summary>World module to cell server: the preset as JSON, so every server parses the same one, and the server's fencing number and the map.</summary>
+/// <summary>
+/// World module to cell server: the preset as JSON, so every server parses the same one, the server's fencing number,
+/// the map, and the world's <see cref="WorldClock"/>: the origin the world module picked at its start, and the preset's
+/// start time and pin. A reply from before the clock decodes with the default clock, origin 0 at midnight, running.
+/// </summary>
 [MessagePackObject]
 public sealed record AssignmentReply(
     [property: Key(0)] string PresetJson,
     [property: Key(1)] long Fence,
-    [property: Key(2)] PartitionMap Map) : IInternalMessage
+    [property: Key(2)] PartitionMap Map,
+    [property: Key(3)] WorldClock Clock = default) : IInternalMessage
 {
-    public bool IsValid() => PresetJson is not null && Map is not null && Map.IsValid();
+    public bool IsValid() => PresetJson is not null && Map is not null && Map.IsValid() && Clock.StartAtMs < DayClock.DayLengthMs;
 }
 
 /// <summary>
@@ -100,7 +105,7 @@ public sealed record Route(
 
 /// <summary>
 /// Cell server to its neighbour: read copies of its players near the border, each with its helmet, the lock it
-/// holds, its condition and its last shot (<see cref="Other"/>). Not named Shadows, a reserved word in Visual Basic (CA1716).
+/// holds, its condition, its last shot, and its pace and ground (<see cref="Other"/>). Not named Shadows, a reserved word in Visual Basic (CA1716).
 /// </summary>
 [MessagePackObject]
 public sealed record ShadowCopies(
@@ -111,7 +116,7 @@ public sealed record ShadowCopies(
     public bool IsValid() =>
         FromServer > 0 && Players is not null
         && Players.All(p =>
-            p is { PlayerId: > 0, LockTarget: >= 0, LockQuality: >= 0 and <= SensorLock.Full, ShotTarget: >= 0, ShotDamage: >= 0 and <= AimedShot.MaxDamage }
+            p is { PlayerId: > 0, LockTarget: >= 0, LockQuality: >= 0 and <= SensorLock.Full, ShotTarget: >= 0, ShotDamage: >= 0 and <= AimedShot.MaxDamage, Pace: <= (byte)Logic.Pace.Run, Ground: <= (byte)GroundKind.Water }
             && HelmetByte.IsValid(p.Helmet)
             && ConditionBytes.IsValid(p.Suit, p.Body));
 }

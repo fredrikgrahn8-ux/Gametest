@@ -5,7 +5,7 @@
 # <cluster-dir> is a published cluster (the cluster-linux artifact, or tools/publish-cluster.sh's output).
 # The cluster runs in its own compose project, gametest-frames, which this script starts and stops; it never
 # touches another project. The gateway is expected at 127.0.0.1 (the cluster is on the host network);
-# GAMETEST_ADDRESS overrides that. GODOT names the Godot executable (default: godot).
+# GAMETEST_ADDRESS overrides that. DRAW_TIMEOUT sets the seconds the timeline client may take (default 300). GODOT names the Godot executable (default: godot).
 # Writes <out-dir>/<checkpoint>.png for each checkpoint of the preset's timeline.
 set -euo pipefail
 
@@ -25,9 +25,14 @@ preset_file="$cluster/presets/$preset.json"
 project="gametest-frames"
 ready_wait=90     # seconds the cluster may take until the gateway listens
 join_wait=60      # seconds the partner may take to join
-draw_timeout=300  # seconds the timeline client may take
-# The partner stays for the join wait and the whole drawing, with a minute to spare.
+draw_timeout="${DRAW_TIMEOUT:-300}"  # seconds the timeline client may take
+# The partner stays for the join wait and the whole drawing, with a minute to spare. The client takes at most 600 smoke
+# seconds (CommandLine's MaxSmokeSeconds), so the drawing may take at most 480.
 partner_seconds=$((join_wait + draw_timeout + 60))
+if (( partner_seconds > 600 )); then
+    echo "DRAW_TIMEOUT is $draw_timeout, but at most 480 fits the partner client's 600 seconds" >&2
+    exit 1
+fi
 
 for tool in jq docker timeout dotnet "$godot"; do
     command -v "$tool" >/dev/null 2>&1 || { echo "$tool is not installed (or not on the path)" >&2; exit 1; }
