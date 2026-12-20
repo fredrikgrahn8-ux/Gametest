@@ -26,6 +26,7 @@ Floors? floors;
 List<BotRecord> bots;
 IReadOnlyList<HistoryRow> history;
 LedgerCounts ledger;
+SavedCounts saved;
 var floorsPath = options.GetValueOrDefault("--floors");
 try
 {
@@ -65,16 +66,26 @@ catch (Exception e) when (e is NpgsqlException or ArgumentException or Operation
     return await CouldNotRead("the ledger in PostgreSQL", e);
 }
 
+try
+{
+    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+    saved = await SaveReader.ReadAsync(registry, timeout.Token);
+}
+catch (Exception e) when (e is NpgsqlException or ArgumentException or OperationCanceledException or InvalidCastException or OverflowException)
+{
+    return await CouldNotRead("the saves in PostgreSQL", e);
+}
+
 var counts = OwnershipCounts.Count(history, bots);
 var figures = new Figures(bots.Sum(b => b.HandOvers), cellMoves, bots.Count(b => b.Player != 0), bots.Count, history.Count,
     bots.Count(b => b.Cheater), bots.Where(b => b.Cheater).Sum(b => b.PutBacks), bots.Where(b => !b.Cheater).Sum(b => b.PutBacks),
     Figures.CheaterSecondsOf(bots), ThingCounts.Astray(bots, ledger.ThingOwners));
-foreach (var line in Verdict.Lines(counts, figures, floors, ledger))
+foreach (var line in Verdict.Lines(counts, figures, floors, ledger, saved))
 {
     Console.WriteLine(line);
 }
 
-return Verdict.IsGreen(counts, figures, floors, ledger) ? 0 : 1;
+return Verdict.IsGreen(counts, figures, floors, ledger, saved) ? 0 : 1;
 
 static async Task<int> CouldNotRead(string what, Exception e)
 {

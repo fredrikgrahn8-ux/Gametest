@@ -88,14 +88,14 @@ public static class Verdict
 
     /// <summary>
     /// The lines the bot check prints: the three counts, the figures (with <c>no floors yet</c> when there are none),
-    /// the two ledger lines, the things line, the cells line, the burned line, and <c>bot check: green</c> or <c>bot check: red: </c> with the reasons, joined by semicolons.
+    /// the two ledger lines, the things line, the cells line, the burned line, the saved line (when the saves were read), and <c>bot check: green</c> or <c>bot check: red: </c> with the reasons, joined by semicolons.
     /// </summary>
-    public static IReadOnlyList<string> Lines(Counts counts, Figures figures, Floors? floors, LedgerCounts ledger)
+    public static IReadOnlyList<string> Lines(Counts counts, Figures figures, Floors? floors, LedgerCounts ledger, SavedCounts? saved = null)
     {
         ArgumentNullException.ThrowIfNull(counts);
         ArgumentNullException.ThrowIfNull(figures);
         ArgumentNullException.ThrowIfNull(ledger);
-        var reasons = Reasons(counts, figures, floors, ledger);
+        var reasons = Reasons(counts, figures, floors, ledger, saved);
         var lines = new List<string>
         {
             Invariant($"bot check: twice {counts.Twice}, nowhere {counts.Nowhere}, stale writes {counts.StaleWrites}"),
@@ -112,6 +112,10 @@ public static class Verdict
             lines.Add(Invariant(
                 $"bot check: burned: {ledger.BurnedWh} Wh in {ledger.BurnLumps} lumps from {ledger.ThingsBurned} things, {ledger.ThingsRunDown} run down; charged {ledger.ChargedWh} - burned {ledger.BurnedWh} = held {ledger.HeldWh} Wh, ")
                 + (ledger.BurnHolds ? "holds" : "off"));
+            if (saved is not null)
+            {
+                lines.Add(Invariant($"bot check: saved: {saved.Players} of {figures.BotsConnected} players, by {saved.Servers} cell servers"));
+            }
         }
 
         lines.Add(reasons.Count == 0 ? "bot check: green" : "bot check: red: " + string.Join("; ", reasons));
@@ -119,15 +123,15 @@ public static class Verdict
     }
 
     /// <summary>Whether the run is green: no reason to be red.</summary>
-    public static bool IsGreen(Counts counts, Figures figures, Floors? floors, LedgerCounts ledger)
+    public static bool IsGreen(Counts counts, Figures figures, Floors? floors, LedgerCounts ledger, SavedCounts? saved = null)
     {
         ArgumentNullException.ThrowIfNull(counts);
         ArgumentNullException.ThrowIfNull(figures);
         ArgumentNullException.ThrowIfNull(ledger);
-        return Reasons(counts, figures, floors, ledger).Count == 0;
+        return Reasons(counts, figures, floors, ledger, saved).Count == 0;
     }
 
-    private static List<string> Reasons(Counts counts, Figures figures, Floors? floors, LedgerCounts ledger)
+    private static List<string> Reasons(Counts counts, Figures figures, Floors? floors, LedgerCounts ledger, SavedCounts? saved)
     {
         var reasons = new List<string>();
         if (counts.Twice != 0)
@@ -252,6 +256,11 @@ public static class Verdict
         if (ledger.ChargedWh > 0 && ledger.BurnLumps == 0)
         {
             reasons.Add("nothing burned");
+        }
+
+        if (saved is not null && saved.Players < figures.BotsConnected)
+        {
+            reasons.Add(Invariant($"saved {saved.Players} of {figures.BotsConnected} players"));
         }
 
         // The bot check always runs a crate preset, so a ledger with bookings but no crate made or none picked up is

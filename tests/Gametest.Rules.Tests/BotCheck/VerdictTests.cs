@@ -477,4 +477,45 @@ public class VerdictTests
         Assert.Equal("bot check: burned: 0 Wh in 0 lumps from 0 things, 0 run down; charged 0 - burned 0 = held 0 Wh, holds", lines[7]);
         Assert.Equal("bot check: green", lines[8]);
     }
+
+    [Fact]
+    public void TheSavedLineFollowsTheBurnedLine()
+    {
+        var lines = Verdict.Lines(Zero, Good, null, Burning, new SavedCounts(30, 2));
+
+        Assert.StartsWith("bot check: burned: ", lines[7], StringComparison.Ordinal);
+        Assert.Equal("bot check: saved: 30 of 30 players, by 2 cell servers", lines[8]);
+        Assert.Equal("bot check: green", lines[9]);
+        Assert.True(Verdict.IsGreen(Zero, Good, null, Burning, new SavedCounts(30, 2)));
+    }
+
+    [Fact]
+    public void FewerSavedThanConnectedIsRed()
+    {
+        var saved = new SavedCounts(28, 2);
+
+        var lines = Verdict.Lines(Zero, Good, null, Burning, saved);
+
+        Assert.Equal("bot check: saved: 28 of 30 players, by 2 cell servers", lines[8]);
+        Assert.Equal("bot check: red: saved 28 of 30 players", lines[9]);
+        Assert.False(Verdict.IsGreen(Zero, Good, null, Burning, saved));
+    }
+
+    [Fact]
+    public void MoreSavedThanConnectedIsNotRed()
+    {
+        var saved = new SavedCounts(31, 3);
+
+        Assert.True(Verdict.IsGreen(Zero, Good, null, Burning, saved));
+        Assert.Equal("bot check: green", Verdict.Lines(Zero, Good, null, Burning, saved)[^1]);
+    }
+
+    [Fact]
+    public void WithoutSavedCountsThereIsNoSavedLine()
+    {
+        var lines = Verdict.Lines(Zero, Good, null, Burning);
+
+        Assert.DoesNotContain(lines, l => l.Contains("saved", StringComparison.Ordinal));
+        Assert.Equal(9, lines.Count);
+    }
 }
