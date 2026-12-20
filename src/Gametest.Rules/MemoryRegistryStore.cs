@@ -76,15 +76,36 @@ public sealed class MemoryRegistryStore : IRegistryStore
         return Task.CompletedTask;
     }
 
-    public Task<bool> WriteOwnedAsync(int server, long fence, long version, IReadOnlyList<int> players, CancellationToken cancellationToken)
+    public Task<bool> WriteOwnedAsync(int server, long fence, long version, IReadOnlyList<int> players, CancellationToken cancellationToken) =>
+        WriteOwnedAsync(server, fence, version, players, [], cancellationToken);
+
+    public Task<bool> WriteOwnedAsync(
+        int server,
+        long fence,
+        long version,
+        IReadOnlyList<int> players,
+        IReadOnlyList<ClaimRelease> releases,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(players);
+        ArgumentNullException.ThrowIfNull(releases);
         lock (gate)
         {
             var entry = servers.FirstOrDefault(s => s.Server == server);
             if (entry is null || !acceptsWrite(entry, fence))
             {
                 return Task.FromResult(false);
+            }
+
+            foreach (var release in releases)
+            {
+                if (servers.FirstOrDefault(s => s.Server == release.Server) is not { Replaced: false } giver)
+                {
+                    continue;
+                }
+
+                owned.RemoveAll(o => o.Server == giver.Server && release.Players.Contains(o.Player));
+                Append(giver.Server, [.. owned.Where(o => o.Server == giver.Server).Select(o => o.Player).Order()], giver.Current, giver.Current, replaced: false);
             }
 
             owned.RemoveAll(o => o.Server == server);
