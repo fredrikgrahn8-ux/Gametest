@@ -106,4 +106,28 @@ public class SavingModuleTests
 
         Assert.Equal(new HelloReply("saving", Responsibility), Codec.DecodeInternal<HelloReply>(reply!));
     }
+    [Fact]
+    public async Task ASaveFromAReplacedInstanceIsNotWritten()
+    {
+        using var log = new StringWriter();
+        var module = new SavingModule(new MemorySaveStore(), log);
+        module.Fences.Take(new PartitionMap(1, [], 1, [new ServerFence(1, 5, 5, true)]));
+
+        var reply = await SaveAsync(module, new SaveRequest(1, 5, 1025, [Player(7, 0)]));
+
+        Assert.Equal(new SaveReply(1025, 0, 0, true), reply);
+        Assert.Empty((await LoadAsync(module, 1))!.Players);
+        Assert.Equal(["saving: refused a save of cell server 1: fencing number 5 is old"], log.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries));
+    }
+
+    [Fact]
+    public async Task ASaveFromTheRunningInstanceIsWritten()
+    {
+        var module = new SavingModule(new MemorySaveStore());
+        module.Fences.Take(new PartitionMap(1, [], 1, [new ServerFence(1, 5, 9, false)]));
+
+        var reply = await SaveAsync(module, new SaveRequest(1, 9, 1025, [Player(7, 0)]));
+
+        Assert.Equal(new SaveReply(1025, 1, 0, false), reply);
+    }
 }

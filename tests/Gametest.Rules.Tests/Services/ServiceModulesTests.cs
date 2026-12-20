@@ -82,4 +82,16 @@ public class ServiceModulesTests
 
         Assert.All(ServiceModules.All, module => Assert.Null(module.Answer(request)));
     }
+    [Fact]
+    public void TheEconomyAndTheSavingEachKeepAFenceBookOfTheirOwn()
+    {
+        var modules = ServiceModules.Create(new Gametest.Rules.Ledger.MemoryLedgerStore(), new MemorySaveStore());
+
+        var economy = Assert.IsAssignableFrom<IFenceKeeper>(modules.Single(m => m.Name == "economy"));
+        var saving = Assert.IsAssignableFrom<IFenceKeeper>(modules.Single(m => m.Name == "saving"));
+
+        Assert.Equal("ledger", economy.FenceName);
+        Assert.Equal("saving", saving.FenceName);
+        Assert.NotSame(economy.Fences, saving.Fences);
+    }
 }

@@ -119,7 +119,7 @@ if (selection.Services.Count > 0)
         {
             var ledger = economy ? await ServiceModules.OpenLedgerAsync(built, Console.Out, stop.Token) : new MemoryLedgerStore();
             var saves = saving ? await ServiceModules.OpenSavesAsync(built, Console.Out, stop.Token) : new MemorySaveStore();
-            var withStores = ServiceModules.Create(ledger, saves);
+            var withStores = ServiceModules.Create(ledger, saves, Console.Out);
             selection = selection with
             {
                 Services = [.. selection.Services.Select(m => m.Name is "economy" or "saving" ? withStores.First(w => w.Name == m.Name) : m)],

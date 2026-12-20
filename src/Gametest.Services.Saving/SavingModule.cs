@@ -1,3 +1,4 @@
+using Gametest.Rules;
 using Gametest.Rules.Protocol;
 using Gametest.Rules.Saving;
 using Gametest.Rules.Services;
@@ -7,15 +8,27 @@ namespace Gametest.Services.Saving;
 /// <summary>
 /// The saving service of concept 16.2: answers hello, keeps the players a cell server sends on
 /// <see cref="Subjects.SavingSave"/> (the newer turn wins) and gives them back on <see cref="Subjects.SavingLoad"/>.
-/// The rows are in the store; a player's state is kept as its encoded hand-over, which only this module reads.
+/// The rows are in the store; a player's state is kept as its encoded hand-over, which only this module reads. A save
+/// from a cell server whose fencing number is old is not written and is answered <see cref="SaveReply.Fenced"/>.
 /// </summary>
-public sealed class SavingModule(ISaveStore saves) : ServiceModule("saving", "The only one that writes state and condition to storage"), ISavingModule
+public sealed class SavingModule(ISaveStore saves, TextWriter? log = null) : ServiceModule("saving", "The only one that writes state and condition to storage"), ISavingModule, IFenceKeeper
 {
+    private readonly FenceGuard guard = new("saving", log);
+
+    public FenceBook Fences => guard.Fences;
+
+    public string FenceName => guard.Name;
+
     public async Task<byte[]?> AnswerSavingAsync(string subject, byte[] payload, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(payload);
         if (subject == Subjects.SavingSave && Codec.TryDecodeInternal<SaveRequest>(payload) is { } save)
         {
+            if (!guard.Admits(save.Server, save.Fence, "a save"))
+            {
+                return Codec.EncodeInternal(new SaveReply(save.Turn, 0, 0, Fenced: true));
+            }
+
             var rows = save.Players
                 .Select(p => new SavedRow(p.Player.PlayerId, save.Server, save.Fence, save.Turn, p.CellLevel, p.CellX, p.CellZ, Codec.EncodeInternal(p.Player)))
                 .ToArray();

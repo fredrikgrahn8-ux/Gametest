@@ -50,16 +50,19 @@ public static class ServiceModules
         return store;
     }
 
-    /// <summary>The modules in the order of concept 16.2, the economy over the given ledger and the saving over the given store.</summary>
-    public static IReadOnlyList<IServiceModule> Create(ILedgerStore ledger, ISaveStore saves) =>
+    /// <summary>
+    /// The modules in the order of concept 16.2, the economy over the given ledger and the saving over the given store;
+    /// both log their refusals of an old fencing number to the log.
+    /// </summary>
+    public static IReadOnlyList<IServiceModule> Create(ILedgerStore ledger, ISaveStore saves, TextWriter? log = null) =>
     [
         new NpcStrategyModule(),
-        new EconomyModule(ledger),
+        new EconomyModule(ledger, log),
         new ContractsModule(),
         new StructuresModule(),
         new DeltaModule(),
         new SocialModule(),
-        new SavingModule(saves),
+        new SavingModule(saves, log),
         new AccountsModule(),
         new ShuttlesModule(),
     ];

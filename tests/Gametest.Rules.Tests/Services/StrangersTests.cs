@@ -102,9 +102,12 @@ public class StrangersTests
         foreach (var type in ServiceModules.All.Select(m => m.GetType()))
         {
             // The economy's handle to the ledger's store and the saving's handle to the save store are not state of the
-            // module: the ledger and the saved players are kept in the store. No other module is excused.
+            // module: the ledger and the saved players are kept in the store. Their fence guards are what they know of the
+            // cell servers' fencing numbers (concept 16.10), fed from the partition map. No other module is excused.
+            var keeper = type == typeof(EconomyModule) || type == typeof(SavingModule);
             Assert.All(AllInstanceFields(type).Where(f => !(type == typeof(EconomyModule) && f.FieldType == typeof(ILedgerStore))
-                && !(type == typeof(SavingModule) && f.FieldType == typeof(ISaveStore))), f => Assert.Equal(typeof(ServiceModule), f.DeclaringType));
+                && !(type == typeof(SavingModule) && f.FieldType == typeof(ISaveStore))
+                && !(keeper && f.FieldType == typeof(FenceGuard))), f => Assert.Equal(typeof(ServiceModule), f.DeclaringType));
             Assert.Empty(type.GetFields(BindingFlags.Static | all));
         }
     }

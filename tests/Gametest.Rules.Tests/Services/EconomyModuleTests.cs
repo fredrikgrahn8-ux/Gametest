@@ -144,4 +144,65 @@ public class EconomyModuleTests
 
         Assert.Null(owner.ChargeWh);
     }
+    private static PartitionMap MapOf(ServerFence fence) => new(1, [], 1, [fence]);
+
+    private static EconomyModule Fenced(ServerFence fence, TextWriter? log = null)
+    {
+        var module = new EconomyModule(new MemoryLedgerStore(), log);
+        module.Fences.Take(MapOf(fence));
+        return module;
+    }
+
+    [Fact]
+    public async Task ABookingFromAReplacedInstanceIsFenced()
+    {
+        var store = new MemoryLedgerStore();
+        var module = new EconomyModule(store);
+        module.Fences.Take(MapOf(new ServerFence(1, 5, 5, true)));
+
+        Assert.Equal(new BookReply("a", (byte)BookOutcome.Fenced), await BookAsync(module, Grant("a") with { Server = 1, Fence = 5 }));
+        Assert.Equal(0, (await store.SumAsync(CancellationToken.None)).Transfers);
+    }
+
+    [Fact]
+    public async Task ABookingFromTheRunningInstanceIsBooked()
+    {
+        var module = Fenced(new ServerFence(1, 5, 9, false));
+
+        Assert.Equal(new BookReply("a", (byte)BookOutcome.Booked), await BookAsync(module, Grant("a") with { Server = 1, Fence = 5 }));
+    }
+
+    [Fact]
+    public async Task ABookingFromNoServerIsNotFenced()
+    {
+        var module = Fenced(new ServerFence(1, 5, 5, true));
+
+        Assert.Equal(new BookReply("a", (byte)BookOutcome.Booked), await BookAsync(module, Grant("a")));
+    }
+
+    [Fact]
+    public async Task AFencedBookingIsLoggedOncePerServerAndNumber()
+    {
+        using var log = new StringWriter();
+        var module = Fenced(new ServerFence(1, 12, 12, true), log);
+
+        await BookAsync(module, Grant("a") with { Server = 1, Fence = 5 });
+        await BookAsync(module, Grant("b") with { Server = 1, Fence = 5 });
+        await BookAsync(module, Grant("c") with { Server = 1, Fence = 6 });
+
+        Assert.Equal(
+            ["ledger: refused a booking of cell server 1: fencing number 5 is old", "ledger: refused a booking of cell server 1: fencing number 6 is old"],
+            log.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries));
+    }
+
+    [Fact]
+    public async Task AFencedBookingIsNotBookedEvenWithAFreshKey()
+    {
+        var module = Fenced(new ServerFence(1, 5, 5, true));
+        Assert.Equal(new BookReply("a", (byte)BookOutcome.Fenced), await BookAsync(module, Grant("a") with { Server = 1, Fence = 5 }));
+
+        module.Fences.Take(MapOf(new ServerFence(1, 12, 12, false)));
+
+        Assert.Equal(new BookReply("a", (byte)BookOutcome.Booked), await BookAsync(module, Grant("a") with { Server = 1, Fence = 12 }));
+    }
 }
