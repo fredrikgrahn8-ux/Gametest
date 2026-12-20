@@ -57,6 +57,7 @@ public partial class Match : Node3D
     private BuoyView buoys = null!;
     private CoarseView coarse = null!;
     private WorkSiteView workSites = null!;
+    private SiloView silo = null!;
     private TraceView traces = null!;
     private CrateView crates = null!;
     private Label controlsLine = null!;
@@ -265,6 +266,8 @@ public partial class Match : Node3D
         AddChild(coarse);
         workSites = new WorkSiteView { Name = "WorkSites", Visible = false };
         AddChild(workSites);
+        silo = new SiloView { Name = "Silo", Visible = false };
+        AddChild(silo);
         controlsLine = new Label
         {
             Text = "A click or F1 in the other window, or Back on the gamepad there, gives the controls here",
@@ -663,6 +666,7 @@ public partial class Match : Node3D
         buoys.Refresh(camera.GlobalPosition, OnGround);
         coarse.Refresh(OwnFeet());
         workSites.Place(OnGround);
+        silo.Place(OnGround);
 
         Hitch(delta);
 
@@ -1830,6 +1834,7 @@ public partial class Match : Node3D
             line.Visible = false;
         }
         workSites.Visible = w.WorkSites;
+        silo.Visible = w.Silo;
         dayClock.Sample(w.DayMs, w.DayFixed, (long)Time.GetTicksMsec());
         weather = w.Weather;
         roster = new Roster(w.PlayerId);
