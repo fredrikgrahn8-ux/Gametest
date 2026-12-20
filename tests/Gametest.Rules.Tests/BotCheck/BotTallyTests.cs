@@ -264,7 +264,7 @@ public class BotTallyTests
         var record = new BotRecord(7, new DateTimeOffset(2026, 12, 17, 13, 0, 0, 500, TimeSpan.FromHours(1)), T + TimeSpan.FromSeconds(60), 4);
 
         Assert.Equal(
-            """{"player":7,"welcomedAt":"2026-12-17T12:00:00.5000000Z","leftAt":"2026-12-17T12:01:00.0000000Z","handOvers":4,"putBacks":0,"cheater":false,"carried":"-","pickUps":0,"gives":0,"putDowns":0,"refusals":0}""",
+            """{"player":7,"welcomedAt":"2026-12-17T12:00:00.5000000Z","leftAt":"2026-12-17T12:01:00.0000000Z","handOvers":4,"putBacks":0,"cheater":false,"carried":"-","pickUps":0,"gives":0,"putDowns":0,"refusals":0,"falls":[]}""",
             BotTally.ToLine(record));
     }
 
@@ -854,5 +854,65 @@ public class BotTallyTests
 
         Assert.Equal([new GiveThing(0, 8)], tally.Actions(T + S(6), 8));
         Assert.Equal([new PutDown(0)], tally.Actions(T + S(45), 8));
+    }
+
+    private static BotTally FallenTally()
+    {
+        var tally = new BotTally(0, WalkPattern.Crowd, T);
+        tally.Take(WelcomeAt(7, 0), T);
+        tally.Take(new TestInfo(2, []), T);
+        var crate = new ThingSeen(3, 0, 0, CrateRecipeWire.Of(Gametest.Logic.Things.CrateRecipe.First));
+        tally.Take(new BackpackNow([crate], 0), T + TimeSpan.FromSeconds(1));
+        uint turn = 1;
+        for (var ms = 0; ms <= 2000; ms += 100)
+        {
+            tally.Take(new Positions(turn++, [new Moved(9, new State(2, 0, 0))]), T + TimeSpan.FromMilliseconds(ms));
+        }
+
+        for (var ms = 5100; ms <= 10000; ms += 100)
+        {
+            if (ms == 6000)
+            {
+                tally.Take(new BackpackNow([crate], 0), T + TimeSpan.FromSeconds(6));
+            }
+
+            tally.Take(new Positions(turn++, [new Moved(9, new State(2, 0, 0))]), T + TimeSpan.FromMilliseconds(ms));
+        }
+
+        return tally;
+    }
+
+    [Fact]
+    public void ATallyRecordsItsFall()
+    {
+        var record = FallenTally().Record(T + TimeSpan.FromSeconds(10));
+
+        var fall = Assert.Single(record.Falls);
+        Assert.Equal(new Fall(T + TimeSpan.FromSeconds(2), 3100, 2, [3], [3], true), fall);
+    }
+
+    [Fact]
+    public void AFallRoundTripsThroughTheRecordLine()
+    {
+        var record = FallenTally().Record(T + TimeSpan.FromSeconds(10));
+
+        var line = BotTally.ToLine(record);
+
+        Assert.Contains("\"falls\":[{\"from\":", line, StringComparison.Ordinal);
+        Assert.Equal(record, BotTally.ParseLine(line));
+        Assert.Single(BotTally.ParseLine(line).Falls);
+    }
+
+    [Fact]
+    public void AnOlderLineWithoutFallsHasNone()
+    {
+        var record = new BotRecord(7, T, T + TimeSpan.FromSeconds(5), 2, 1, false);
+        var line = BotTally.ToLine(record);
+        var older = line[..line.IndexOf(",\"falls\"", StringComparison.Ordinal)] + "}";
+
+        var parsed = BotTally.ParseLine(older);
+
+        Assert.Empty(parsed.Falls);
+        Assert.Equal(record, parsed);
     }
 }

@@ -29,6 +29,9 @@ public sealed record BotRecord(int Player, DateTimeOffset WelcomedAt, DateTimeOf
     /// <summary>The crate actions the bot sent and the refusals it got; none by default.</summary>
     public CrateCounts Crates { get; init; } = CrateCounts.None;
 
+    /// <summary>The falls the bot logged, in order: gaps of more than a second between its world states; none by default.</summary>
+    public IReadOnlyList<Fall> Falls { get; init; } = [];
+
     public bool Equals(BotRecord? other) =>
         other is not null
         && Player == other.Player
@@ -38,9 +41,10 @@ public sealed record BotRecord(int Player, DateTimeOffset WelcomedAt, DateTimeOf
         && PutBacks == other.PutBacks
         && Cheater == other.Cheater
         && Carried.SequenceEqual(other.Carried)
-        && Crates == other.Crates;
+        && Crates == other.Crates
+        && Falls.SequenceEqual(other.Falls);
 
-    public override int GetHashCode() => HashCode.Combine(Player, WelcomedAt, LeftAt, HandOvers, PutBacks, Cheater, Carried.Count, Crates);
+    public override int GetHashCode() => HashCode.Combine(Player, WelcomedAt, LeftAt, HandOvers, PutBacks, Cheater, Crates, Falls.Count);
 }
 
 /// <summary>

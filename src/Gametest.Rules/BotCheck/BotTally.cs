@@ -43,6 +43,7 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
     private bool pickUpDecided;
     private bool giveDecided;
     private bool putDownDecided;
+    private readonly FallLog falls = new();
 
     /// <summary>The ids of the crates the bot carries, by its cell server's last <see cref="BackpackNow"/>; none before one.</summary>
     public IReadOnlyList<int> Carried => carried;
@@ -95,6 +96,7 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
     /// <summary>Takes a message from the gateway at <paramref name="at"/>. Only the first <c>Welcome</c> counts.</summary>
     public void Take(IMessage message, DateTimeOffset at)
     {
+        falls.Tick(at);
         switch (message)
         {
             case Welcome w when welcome is null:
@@ -112,6 +114,7 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
                     {
                         countedTurn = chunk.Turn;
                         WorldStates++;
+                        falls.WorldState(at);
                     }
 
                     // A late chunk of an older turn is no world state received now, so the gaps stay per turn. Of the
@@ -142,6 +145,7 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
             case BackpackNow backpack:
                 // What the bot carries now, as its cell server says; a refusal comes with the same list.
                 carried = [.. backpack.Carried.Select(t => t.Id)];
+                falls.Backpack(carried, at);
                 if (backpack.Refusal != 0)
                 {
                     Refusals++;
@@ -160,6 +164,7 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
 
                 break;
             case TestInfo info:
+                falls.Server(info.CellServer);
                 var seen = new HashSet<BorderSegment>(info.Borders);
                 var handOver = cellServer is { } before && before != info.CellServer && seen.SetEquals(borders);
                 if (handOver)
@@ -373,11 +378,12 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
             Carried = carried,
             CarriedRecorded = true,
             Crates = new CrateCounts(PickUps, Gives, PutDowns, Refusals),
+            Falls = falls.Falls(now),
         };
 
     /// <summary>
     /// A record as one JSON line: <c>{"player":…,"welcomedAt":"…Z","leftAt":"…Z","handOvers":…,"putBacks":…,
-    /// "cheater":…,"carried":"3,11","pickUps":…,"gives":…,"putDowns":…,"refusals":…}</c>, times in UTC ISO-8601, the
+    /// "cheater":…,"carried":"3,11","pickUps":…,"gives":…,"putDowns":…,"refusals":…,"falls":[{"from":"…Z","ms":…,"server":…,"before":"3","after":"3","told":true}]}</c>, times in UTC ISO-8601, the
     /// carried crate ids comma-separated, or "-" for none.
     /// </summary>
     public static string ToLine(BotRecord record)
@@ -387,7 +393,7 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
         var counts = record.Crates;
         return string.Create(
             CultureInfo.InvariantCulture,
-            $$"""{"player":{{record.Player}},"welcomedAt":"{{Utc(record.WelcomedAt)}}","leftAt":"{{Utc(record.LeftAt)}}","handOvers":{{record.HandOvers}},"putBacks":{{record.PutBacks}},"cheater":{{(record.Cheater ? "true" : "false")}},"carried":"{{carriedIds}}","pickUps":{{counts.PickUps}},"gives":{{counts.Gives}},"putDowns":{{counts.PutDowns}},"refusals":{{counts.Refusals}}}""");
+            $$"""{"player":{{record.Player}},"welcomedAt":"{{Utc(record.WelcomedAt)}}","leftAt":"{{Utc(record.LeftAt)}}","handOvers":{{record.HandOvers}},"putBacks":{{record.PutBacks}},"cheater":{{(record.Cheater ? "true" : "false")}},"carried":"{{carriedIds}}","pickUps":{{counts.PickUps}},"gives":{{counts.Gives}},"putDowns":{{counts.PutDowns}},"refusals":{{counts.Refusals}},"falls":[{{FallsJson(record.Falls)}}]}""");
     }
 
     /// <summary>
@@ -412,6 +418,7 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
                 Carried = root.TryGetProperty("carried", out var carriedIds) ? CarriedOf(carriedIds.GetString()) : [],
                 CarriedRecorded = root.TryGetProperty("carried", out _),
                 Crates = new CrateCounts(Count(root, "pickUps"), Count(root, "gives"), Count(root, "putDowns"), Count(root, "refusals")),
+                Falls = root.TryGetProperty("falls", out var fallList) ? [.. fallList.EnumerateArray().Select(FallOf)] : [],
             };
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException)
@@ -419,6 +426,20 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
             throw new FormatException($"not a bot record line: {line}", e);
         }
     }
+
+    private static string FallsJson(IReadOnlyList<Fall> falls) => string.Join(',', falls.Select(f => string.Create(
+        CultureInfo.InvariantCulture,
+        $$"""{"from":"{{Utc(f.From)}}","ms":{{f.Ms}},"server":{{f.Server}},"before":"{{CarriedText(f.Before)}}","after":"{{CarriedText(f.After)}}","told":{{(f.Told ? "true" : "false")}}}""")));
+
+    private static string CarriedText(IReadOnlyList<int> ids) => ids.Count == 0 ? "-" : string.Join(',', ids.Select(id => id.ToString(CultureInfo.InvariantCulture)));
+
+    private static Fall FallOf(JsonElement fall) => new(
+        Time(fall.GetProperty("from")),
+        fall.GetProperty("ms").GetInt32(),
+        fall.GetProperty("server").GetInt32(),
+        CarriedOf(fall.GetProperty("before").GetString()),
+        CarriedOf(fall.GetProperty("after").GetString()),
+        fall.GetProperty("told").GetBoolean());
 
     private static int Count(JsonElement root, string name) => root.TryGetProperty(name, out var count) ? count.GetInt32() : 0;
 
