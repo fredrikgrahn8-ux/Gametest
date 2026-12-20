@@ -157,4 +157,74 @@ public class SensingTests
     public void ANullListOfSensesThrows() =>
         Assert.Throws<ArgumentNullException>(() =>
             Sensing.Notices((IReadOnlyList<Sense>)null!, new ChannelStrengths(0, 30, 0, 0), 0, true));
+
+    [Theory]
+    [InlineData(30, 100, 100, 3000)]
+    [InlineData(24, 100, 80, 1920)]
+    [InlineData(24, 100, 150, 3600)]
+    [InlineData(7, 100, 33, 231)]
+    [InlineData(0, 100, 150, 0)]
+    public void ReachScalesByTheConditionAndFloors(int strength, int acuity, int condition, long reach) =>
+        Assert.Equal(reach, Sensing.ReachCm(strength, acuity, condition));
+
+    [Fact]
+    public void ReachDoesNotOverflowWithAConditionPercent() =>
+        Assert.Equal(2_000_000_000L * 100 * 300 / 100, Sensing.ReachCm(2_000_000_000, 100, 300));
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void NeutralConditionsEqualTheOldRuleAtTheEdgeAndBeyond(bool clearLine)
+    {
+        var strengths = new ChannelStrengths(0, 30, 0, 0);
+        var edge = clearLine ? 3000 : 1500;
+        foreach (var distance in new[] { edge - 1, edge, edge + 1 })
+        {
+            Assert.Equal(
+                Sensing.Notices(Ear(100), strengths, distance, clearLine),
+                Sensing.Notices(Ear(100), strengths, distance, clearLine, ChannelPercents.Neutral));
+            Assert.Equal(
+                Sensing.Notices(Ear(100).Senses, strengths, distance, clearLine),
+                Sensing.Notices(Ear(100).Senses, strengths, distance, clearLine, ChannelPercents.Neutral));
+        }
+
+        Assert.Equal(Channels.Sound, Sensing.Notices(Ear(100), strengths, edge, clearLine, ChannelPercents.Neutral));
+        Assert.Equal(Channels.None, Sensing.Notices(Ear(100), strengths, edge + 1, clearLine, ChannelPercents.Neutral));
+    }
+
+    [Fact]
+    public void WalkingSoundInFogIsNoticedAt1920AndNotAt1921()
+    {
+        var strengths = new ChannelStrengths(0, 24, 0, 0);
+        var fog = Conditions.Of(false, Weather.Fog);
+        Assert.Equal(Channels.Sound, Sensing.Notices(Ear(100), strengths, 1920, true, fog));
+        Assert.Equal(Channels.None, Sensing.Notices(Ear(100), strengths, 1921, true, fog));
+    }
+
+    [Fact]
+    public void WalkingSoundOnAClearNightIsNoticedAt3600AndNotAt3601()
+    {
+        var strengths = new ChannelStrengths(0, 24, 0, 0);
+        var night = Conditions.Of(true, Weather.Clear);
+        Assert.Equal(Channels.Sound, Sensing.Notices(Ear(100), strengths, 3600, true, night));
+        Assert.Equal(Channels.None, Sensing.Notices(Ear(100), strengths, 3601, true, night));
+    }
+
+    [Fact]
+    public void ABlockedLineAtNightWeakensTheStrengthFirstThenScalesTheReach()
+    {
+        var strengths = new ChannelStrengths(0, 24, 0, 0);
+        var night = Conditions.Of(true, Weather.Clear);
+        Assert.Equal(Channels.Sound, Sensing.Notices(Ear(100), strengths, 1800, false, night));
+        Assert.Equal(Channels.None, Sensing.Notices(Ear(100), strengths, 1801, false, night));
+    }
+
+    [Fact]
+    public void EachSenseUsesItsOwnChannelPercent()
+    {
+        var sensor = new Sensor(9, 0, 0, [new Sense(Channels.Heat, 100), new Sense(Channels.Light, 100)]);
+        var strengths = new ChannelStrengths(10, 0, 0, 10);
+        var conditions = new ChannelPercents(200, 100, 100, 50);
+        Assert.Equal(Channels.Heat, Sensing.Notices(sensor, strengths, 1500, true, conditions));
+    }
 }

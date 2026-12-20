@@ -96,4 +96,29 @@ public class PerceivingTests
     [Fact]
     public void ANegativeDistanceThrows() =>
         Assert.Throws<ArgumentOutOfRangeException>(() => Perceiving.Perceives(On(Pace.Run), -1, true));
+
+    [Theory]
+    [InlineData(Weather.Clear)]
+    [InlineData(Weather.Fog)]
+    [InlineData(Weather.Rain)]
+    public void WithinTenMetresIsPerceivedInAnyWeather(Weather weather)
+    {
+        Assert.NotEqual(
+            Channels.None,
+            Perceiving.Perceives(new ChannelStrengths(0, 0, 0, 0), Perceiving.NearCm, true, Conditions.Of(true, weather)));
+        Assert.Equal(
+            Channels.None,
+            Perceiving.Perceives(new ChannelStrengths(0, 0, 0, 0), Perceiving.NearCm + 1, true, Conditions.Of(false, weather)));
+    }
+
+    [Fact]
+    public void AStandingPersonAtNinetyMetresIsPerceivedOnAClearNightAndNotByAClearDay()
+    {
+        var standing = new ChannelStrengths(20, 0, 0, 0);
+        Assert.Equal(Channels.Heat, Perceiving.Perceives(standing, 9000, true, Conditions.Of(true, Weather.Clear)));
+        Assert.Equal(Channels.Heat, Perceiving.Perceives(standing, 10_400, true, Conditions.Of(true, Weather.Clear)));
+        Assert.Equal(Channels.None, Perceiving.Perceives(standing, 10_401, true, Conditions.Of(true, Weather.Clear)));
+        Assert.Equal(Channels.None, Perceiving.Perceives(standing, 9000, true, Conditions.Of(false, Weather.Clear)));
+        Assert.Equal(Channels.None, Perceiving.Perceives(standing, 9000, true));
+    }
 }

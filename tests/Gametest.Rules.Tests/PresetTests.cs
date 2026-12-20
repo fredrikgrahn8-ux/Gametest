@@ -272,4 +272,54 @@ public class PresetTests
         var refusal = Assert.Throws<InvalidDataException>(() => Preset.Parse(json));
         Assert.Contains($"\"{face}\"", refusal.Message, StringComparison.Ordinal);
     }
+
+    private const string OnePlace = """ "places": [ { "xCm": 0, "zCm": 0, "headingCentiDegrees": 0 } ] """;
+
+    [Fact]
+    public void APresetWithoutWeatherIsClearAndDoesNotTurn()
+    {
+        var preset = Preset.Parse("{" + OnePlace + "}");
+
+        Assert.Equal(Weather.Clear, preset.Clock.StartWeather);
+        Assert.False(preset.Clock.WeatherTurns);
+        Assert.Equal(Weather.Clear, PresetClock.Default.StartWeather);
+        Assert.False(PresetClock.Default.WeatherTurns);
+    }
+
+    [Fact]
+    public void AWeatherIsReadFromTheJson()
+    {
+        var preset = Preset.Parse("{" + OnePlace + """, "weather": { "is": "rain", "turns": true } }""");
+
+        Assert.Equal(Weather.Rain, preset.Clock.StartWeather);
+        Assert.True(preset.Clock.WeatherTurns);
+    }
+
+    [Theory]
+    [InlineData("clear", Weather.Clear)]
+    [InlineData("fog", Weather.Fog)]
+    [InlineData("rain", Weather.Rain)]
+    public void EachWeatherNameIsRead(string name, Weather expected)
+    {
+        var preset = Preset.Parse("{" + OnePlace + ", \"weather\": { \"is\": \"" + name + "\" }, \"clock\": { \"fixed\": true } }");
+
+        Assert.Equal(expected, preset.Clock.StartWeather);
+        Assert.False(preset.Clock.WeatherTurns);
+        Assert.True(preset.Clock.Fixed);
+    }
+
+    [Fact]
+    public void ABadWeatherNameIsRefusedByName()
+    {
+        var refusal = Assert.Throws<InvalidDataException>(() => Preset.Parse("{" + OnePlace + """, "weather": { "is": "snow" } }"""));
+
+        Assert.Contains("\"snow\"", refusal.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AWeatherWithoutAnIsIsRefused()
+    {
+        Assert.Throws<InvalidDataException>(() => Preset.Parse("{" + OnePlace + """, "weather": { "turns": true } }"""));
+        Assert.Throws<InvalidDataException>(() => Preset.Parse("{" + OnePlace + """, "weather": { } }"""));
+    }
 }

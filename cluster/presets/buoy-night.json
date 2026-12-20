@@ -1,0 +1,16 @@
+{
+  "name": "buoy-night",
+  "seed": 1,
+  "clock": { "startAt": "02:00", "fixed": true },
+  "weather": { "is": "clear", "turns": false },
+  "places": [ { "xCm": -100000, "zCm": 2200, "headingCentiDegrees": -9000 }, { "xCm": -100000, "zCm": 2700, "headingCentiDegrees": -9000 } ],
+  "timeline": [
+    { "frame": 30, "action": "move_forward", "down": true },
+    { "frame": 1800, "action": "move_forward", "down": false }
+  ],
+  "checkpoints": [
+    { "frame": 20, "name": "night-start" },
+    { "frame": 1230, "name": "night-at-the-post" },
+    { "frame": 1500, "name": "night-past-the-post" }
+  ]
+}
