@@ -111,8 +111,14 @@ public sealed class CellHost
     // A newer map was taken this turn: the members still here are told the new borders once the leavers are gone.
     private bool mapTaken;
 
-    // The players and number of the last report, and when it went out; when the last verdict came back.
+    // The players, players in transit and number of the last report, and when it went out; when the last verdict came back.
     private int[]? reportedPlayers;
+    private InTransit[] reportedTransit = [];
+
+    // The transit list of each report sent whose verdict has not come, by number: a reply's Taken is matched against
+    // the targets its own report listed. At most ReportsRemembered are kept.
+    private readonly SortedDictionary<long, InTransit[]> transitSent = [];
+    private const int ReportsRemembered = 64;
     private long reportedFence;
     private DateTimeOffset reportedAt;
     private long reportNumber;
@@ -849,8 +855,8 @@ public sealed class CellHost
     }
 
     /// <summary>
-    /// Reports the players this server owns, under its fencing number, when they or the number changed since the last
-    /// report, when a held hand-over wants one (<see cref="HandOverHold.WantsReport"/>), and every second besides. A
+    /// Reports the players this server owns, and those it is handing over (<see cref="TransitNow"/>), under its fencing
+    /// number, when they or the number changed since the last report, when a held hand-over wants one (<see cref="HandOverHold.WantsReport"/>), and every second besides. A
     /// released player is not a member, so it is not owned. The verdict comes back on this instance's verdict subject.
     /// With a hand-over held, it is awaited for <see cref="ReportWait"/> in all, and after a Stale the players are
     /// reported once more under the new number; a verdict that comes later is read at the start of a later turn.
@@ -862,6 +868,7 @@ public sealed class CellHost
         int[] players = [.. cell.Members.Select(m => m.PlayerId).Order()];
         if (reportedPlayers is not null
             && players.SequenceEqual(reportedPlayers)
+            && TransitNow(players, released).SequenceEqual(reportedTransit)
             && fence == reportedFence
             && now - reportedAt < ReportEvery
             && !hold.WantsReport(reportNumber, answeredNumber))
@@ -876,7 +883,7 @@ public sealed class CellHost
         }
 
         var waited = Stopwatch.StartNew();
-        if (!await PublishReportAsync(players, cancellation).ConfigureAwait(false))
+        if (!await PublishReportAsync(players, released, cancellation).ConfigureAwait(false))
         {
             return;
         }
@@ -913,7 +920,7 @@ public sealed class CellHost
             }
 
             reportedAgain = true;
-            if (!await PublishReportAsync(players, cancellation).ConfigureAwait(false))
+            if (!await PublishReportAsync(players, released, cancellation).ConfigureAwait(false))
             {
                 break;
             }
@@ -923,15 +930,16 @@ public sealed class CellHost
     }
 
     /// <summary>
-    /// Publishes the next numbered report of these players under the current number and map, with this instance's
-    /// verdict subject to answer on. Returns false when NATS refused it, for example while it reconnects: what is held
-    /// stays held, and the turn goes on.
+    /// Publishes the next numbered report of these players and the players in transit (<see cref="TransitNow"/>) under
+    /// the current number and map, with this instance's verdict subject to answer on. Returns false when NATS refused
+    /// it, for example while it reconnects: what is held stays held, and the turn goes on.
     /// </summary>
-    private async Task<bool> PublishReportAsync(int[] players, CancellationToken cancellation)
+    private async Task<bool> PublishReportAsync(int[] players, List<(int Target, HandOver HandOver)> released, CancellationToken cancellation)
     {
         reportNumber++;
         var loads = partition.LoadsOf(server, cell.Members.Select(m => (m.State.XCm, m.State.ZCm)));
-        var report = Codec.EncodeInternal(new OwnedReport(server, fence, players, [.. loads], reportNumber));
+        InTransit[] transit = [.. TransitNow(players, released)];
+        var report = Codec.EncodeInternal(new OwnedReport(server, fence, players, [.. loads], reportNumber, transit));
         try
         {
             await nats.PublishAsync(Subjects.WorldOwned, report, replyTo: inbox.VerdictSubject, cancellationToken: cancellation).ConfigureAwait(false);
@@ -949,10 +957,24 @@ public sealed class CellHost
 
         reportFailedSaid = false;
         reportedPlayers = players;
+        reportedTransit = transit;
+        transitSent[reportNumber] = transit;
+        while (transitSent.Count > ReportsRemembered)
+        {
+            transitSent.Remove(transitSent.First().Key);
+        }
+
         reportedFence = fence;
         reportedAt = DateTimeOffset.UtcNow;
         return true;
     }
+
+    /// <summary>
+    /// The players this server is handing over, each with its target: those held, those released this turn but not yet
+    /// sent, and those kept after sending, none of them a member. The giver claims them until their targets do.
+    /// </summary>
+    private IReadOnlyList<InTransit> TransitNow(int[] players, List<(int Target, HandOver HandOver)> released) =>
+        TransitList.Of([.. hold.Targets], [.. released.Select(r => new InTransit(r.HandOver.PlayerId, r.Target))], kept.InTransit(), players);
 
     /// <summary>Waits at most <paramref name="left"/> for a verdict to arrive; false when none did.</summary>
     private async Task<bool> WaitForVerdictAsync(TimeSpan left, CancellationToken cancellation)
@@ -978,7 +1000,10 @@ public sealed class CellHost
         }
     }
 
-    /// <summary>Takes one verdict through <see cref="TakeVerdict"/>; null when it is not valid.</summary>
+    /// <summary>
+    /// Takes one verdict through <see cref="TakeVerdict"/>, and forgets the kept hand-overs of the players it says
+    /// their targets have taken, where the target is still the one its report listed; null when it is not valid.
+    /// </summary>
     private OwnedReply? TakeReply(byte[] data, List<(int Target, HandOver HandOver)> released)
     {
         verdictAt = DateTimeOffset.UtcNow;
@@ -990,6 +1015,19 @@ public sealed class CellHost
         }
 
         answeredNumber = Math.Max(answeredNumber, reply.Number);
+
+        // A player its target has claimed is no longer this server's to send again, unless it was sent again since that
+        // report, to a new target. A reply to a report no longer remembered, or older than one answered, forgets nothing.
+        if (transitSent.TryGetValue(reply.Number, out var listed))
+        {
+            kept.ForgetTaken(reply.Taken, listed);
+        }
+
+        foreach (var number in transitSent.Keys.Where(n => n <= reply.Number).ToList())
+        {
+            transitSent.Remove(number);
+        }
+
         released.AddRange(TakeVerdict(reply));
         return reply;
     }
