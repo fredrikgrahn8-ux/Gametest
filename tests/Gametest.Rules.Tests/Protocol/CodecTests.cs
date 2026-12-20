@@ -342,8 +342,8 @@ public class CodecTests
     }
 
     [Fact]
-    public void APlayerStateIsAtMostTwentyFourBytes() =>
-        Assert.True(Codec.Encode(new PlayerState(123456, new State(-250000, 250000, 17999))).Length <= 24);
+    public void APlayerStateIsAtMostTwentyFiveBytes() =>
+        Assert.True(Codec.Encode(new PlayerState(123456, new State(-250000, 250000, 17999))).Length <= 25);
 
     [Fact]
     public void GarbageIsRefused() =>
@@ -796,7 +796,7 @@ public class CodecTests
     }
 
     [Fact]
-    public void ProtocolVersionIsSixteen() => Assert.Equal(16, Gametest.Rules.Protocol.Protocol.Version);
+    public void ProtocolVersionIsSeventeen() => Assert.Equal(17, Gametest.Rules.Protocol.Protocol.Version);
 
     [Fact]
     public void APlayerStateKeepsWorkingAndAnOlderOneIsNotWorking()
@@ -807,6 +807,32 @@ public class CodecTests
 
         var old = MessagePackSerializer.Serialize(new object[] { 5u, new State(1, 2, 3), true });
         Assert.False(MessagePackSerializer.Deserialize<PlayerState>(old).Working);
+    }
+
+    [Fact]
+    public void APlayerStateKeepsTheWayAndAnOlderOneIsSafe()
+    {
+        var sent = new PlayerState(5, new State(1, 2, 3), false, true, 2);
+        var back = MessagePackSerializer.Deserialize<PlayerState>(MessagePackSerializer.Serialize(sent));
+        Assert.Equal(2, back.Way);
+
+        var old = MessagePackSerializer.Serialize(new object[] { 5u, new State(1, 2, 3), true, true });
+        Assert.Equal(0, MessagePackSerializer.Deserialize<PlayerState>(old).Way);
+    }
+
+    [Fact]
+    public void AJobNowWithAWayRoundTripsAsAMessageWithAllFiveFieldsAndAnOlderOneIsSafe()
+    {
+        var sent = new JobNow(1, 40, true, 0, 2);
+        var back = Assert.IsType<JobNow>(MessagePackSerializer.Deserialize<IMessage>(MessagePackSerializer.Serialize<IMessage>(sent)));
+        Assert.Equal(1, back.StepsDone);
+        Assert.Equal(40, back.TurnsIntoStep);
+        Assert.True(back.Working);
+        Assert.Equal(0, back.Pause);
+        Assert.Equal(2, back.Way);
+
+        var old = MessagePackSerializer.Serialize(new object[] { (byte)1, 40, true, (byte)0 });
+        Assert.Equal(0, MessagePackSerializer.Deserialize<JobNow>(old).Way);
     }
 
     [Fact]

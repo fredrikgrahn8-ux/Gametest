@@ -5,7 +5,7 @@ namespace Gametest.Rules.Protocol;
 /// <summary>Constants both sides of the wire agree on.</summary>
 public static class Protocol
 {
-    public const int Version = 16;
+    public const int Version = 17;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
 
@@ -55,14 +55,16 @@ public interface IMessage
 /// <summary>
 /// Client to server, unreliable: the client's own state. <paramref name="Lamp"/> is whether the player wants the lamp
 /// on; false from an older sender. <paramref name="Working"/> is whether the work key is held; false from an older
-/// sender.
+/// sender. <paramref name="Way"/> is the way the player wants to work, a <c>Gametest.Logic.Work.WorkWay</c> as a byte:
+/// 0 safe, 1 quiet, 2 fast; 0 from an older sender.
 /// </summary>
 [MessagePackObject]
 public sealed record PlayerState(
     [property: Key(0)] uint Turn,
     [property: Key(1)] State State,
     [property: Key(2)] bool Lamp = false,
-    [property: Key(3)] bool Working = false) : IMessage;
+    [property: Key(3)] bool Working = false,
+    [property: Key(4)] byte Way = 0) : IMessage;
 
 /// <summary>
 /// Server to client, reliable: the answer to a login. <paramref name="Helmet"/> is the player's own helmet, a
@@ -438,14 +440,16 @@ public sealed record PlaceThing(
 /// Server to client, reliable: how the player's job at the silo stands, sent when the step, the working or the reason
 /// for pausing changes. <paramref name="StepsDone"/> is 0 to 4; <paramref name="TurnsIntoStep"/> the turns of the
 /// current step done, 0 when all four are done; <paramref name="Working"/> whether work counted on the last turn;
-/// <paramref name="Pause"/> a <see cref="JobPause"/> as a byte.
+/// <paramref name="Pause"/> a <see cref="JobPause"/> as a byte; <paramref name="Way"/> the way the server counts the
+/// work in, a <c>Gametest.Logic.Work.WorkWay</c> as a byte (0 safe, 1 quiet, 2 fast), 0 from an older sender.
 /// </summary>
 [MessagePackObject]
 public sealed record JobNow(
     [property: Key(0)] byte StepsDone,
     [property: Key(1)] int TurnsIntoStep,
     [property: Key(2)] bool Working,
-    [property: Key(3)] byte Pause) : IMessage;
+    [property: Key(3)] byte Pause,
+    [property: Key(4)] byte Way = 0) : IMessage;
 
 /// <summary>Why held work counts nothing, as a byte in <see cref="JobNow"/>.</summary>
 public enum JobPause : byte
