@@ -104,7 +104,7 @@ public class VerdictTests
     {
         var lines = Verdict.Lines(new Counts(1, 2, 3), Good, new Floors(1, 1), Holding);
 
-        Assert.Equal(8, lines.Count);
+        Assert.Equal(9, lines.Count);
         Assert.Equal("bot check: twice 1, nowhere 2, stale writes 3", lines[0]);
         Assert.Equal("bot check: hand-overs 40, cell moves 3, bots 30/30", lines[1]);
         Assert.Equal("bot check: hand-overs 40, cell moves 3, bots 30/30, no floors yet", Verdict.Lines(Zero, Good, null, Holding)[1]);
@@ -287,10 +287,10 @@ public class VerdictTests
         var lines = Verdict.Lines(Zero, Good, null, ledger);
 
         Assert.True(Verdict.IsGreen(Zero, Good, null, ledger));
-        Assert.Equal(8, lines.Count);
+        Assert.Equal(9, lines.Count);
         Assert.Equal("bot check: ledger: transfers 7, duplicates refused 2, refused 3", lines[3]);
         Assert.Equal("bot check: ledger: exists 40 = sourced 50 - sunk 10, holds", lines[4]);
-        Assert.Equal("bot check: green", lines[7]);
+        Assert.Equal("bot check: green", lines[8]);
     }
 
     [Fact]
@@ -302,7 +302,7 @@ public class VerdictTests
 
         Assert.False(Verdict.IsGreen(Zero, Good, null, ledger));
         Assert.Equal("bot check: ledger: exists 41 = sourced 50 - sunk 10, off", lines[4]);
-        Assert.Equal("bot check: red: ledger sum off", lines[7]);
+        Assert.Equal("bot check: red: ledger sum off", lines[8]);
     }
 
     [Fact]
@@ -421,7 +421,7 @@ public class VerdictTests
 
         Assert.Equal("bot check: things: crates 15, picked up 8, given 4, put down 6", lines[5]);
         Assert.Equal("bot check: cells: things charged 2, holding 11000 Wh, in things never made 0", lines[6]);
-        Assert.Equal("bot check: green", lines[7]);
+        Assert.Equal("bot check: green", lines[8]);
     }
 
     [Fact]
@@ -431,5 +431,50 @@ public class VerdictTests
 
         Assert.False(Verdict.IsGreen(Zero, Good, null, ledger));
         Assert.Equal("bot check: red: charge in things never made 1", Verdict.Lines(Zero, Good, null, ledger)[^1]);
+    }
+
+    private static readonly LedgerCounts Burning = Holding with { ChargedWh = 1020, BurnedWh = 30, BurnLumps = 3, ThingsBurned = 2, ThingsRunDown = 1, HeldWh = 990, ThingsCharged = 2, ChargeWh = 990 };
+
+    [Fact]
+    public void TheBurnedLineFollowsTheCellsLine()
+    {
+        var lines = Verdict.Lines(Zero, Good, null, Burning);
+
+        Assert.StartsWith("bot check: cells: ", lines[6], StringComparison.Ordinal);
+        Assert.Equal("bot check: burned: 30 Wh in 3 lumps from 2 things, 1 run down; charged 1020 - burned 30 = held 990 Wh, holds", lines[7]);
+        Assert.Equal("bot check: green", lines[8]);
+        Assert.True(Verdict.IsGreen(Zero, Good, null, Burning));
+    }
+
+    [Fact]
+    public void ABurnThatDoesNotAddUpIsRedAndSaysOff()
+    {
+        var ledger = Burning with { HeldWh = 995 };
+
+        var lines = Verdict.Lines(Zero, Good, null, ledger);
+
+        Assert.EndsWith("= held 995 Wh, off", lines[7], StringComparison.Ordinal);
+        Assert.Equal("bot check: red: burned off", lines[8]);
+        Assert.False(Verdict.IsGreen(Zero, Good, null, ledger));
+    }
+
+    [Fact]
+    public void ChargeWithNothingBurnedIsRed()
+    {
+        var ledger = Holding with { ChargedWh = 1020, HeldWh = 1020 };
+
+        var lines = Verdict.Lines(Zero, Good, null, ledger);
+
+        Assert.Equal("bot check: burned: 0 Wh in 0 lumps from 0 things, 0 run down; charged 1020 - burned 0 = held 1020 Wh, holds", lines[7]);
+        Assert.Equal("bot check: red: nothing burned", lines[8]);
+    }
+
+    [Fact]
+    public void NoChargeAndNoBurnIsNotRedForIt()
+    {
+        var lines = Verdict.Lines(Zero, Good, null, Holding);
+
+        Assert.Equal("bot check: burned: 0 Wh in 0 lumps from 0 things, 0 run down; charged 0 - burned 0 = held 0 Wh, holds", lines[7]);
+        Assert.Equal("bot check: green", lines[8]);
     }
 }

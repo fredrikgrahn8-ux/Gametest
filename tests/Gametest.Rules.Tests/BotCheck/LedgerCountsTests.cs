@@ -437,4 +437,94 @@ public class LedgerCountsTests
 
         Assert.Equal(1, counts.BalancesDiffer);
     }
+
+    private static (LedgerEntryRow[] Entries, LedgerTransferRow[] Transfers, LedgerBalanceRow[] Balances) Burned(long thing18, bool burn = true)
+    {
+        List<LedgerEntryRow> entries =
+        [
+            new("place-crate-18", "source:world-placed", -1, "crate-18"), new("place-crate-18", "ground", 1, "crate-18"),
+            new("place-crate-19", "source:world-placed", -1, "crate-19"), new("place-crate-19", "ground", 1, "crate-19"),
+            E("charge-thing-18", "source:world-charged", -1000), E("charge-thing-18", "thing:18", 1000),
+            E("charge-thing-19", "source:world-charged", -20), E("charge-thing-19", "thing:19", 20),
+        ];
+        List<LedgerTransferRow> transfers =
+        [
+            new("place-crate-18", "source:world-placed", "ground", 1, "crate-18"),
+            new("place-crate-19", "source:world-placed", "ground", 1, "crate-19"),
+            T("charge-thing-18", "source:world-charged", "thing:18", 1000),
+            T("charge-thing-19", "source:world-charged", "thing:19", 20),
+        ];
+        List<LedgerBalanceRow> balances =
+        [
+            B("source:world-placed", -1, "crate-18"), B("ground", 1, "crate-18"),
+            B("source:world-placed", -1, "crate-19"), B("ground", 1, "crate-19"),
+            B("source:world-charged", -1020),
+        ];
+        if (burn)
+        {
+            foreach (var (key, thing, wh) in new[] { ("burn-18-1-1-50", 18, 5), ("burn-18-1-1-100", 18, 5), ("burn-19-2-1-50", 19, 20) })
+            {
+                entries.AddRange([E(key, $"thing:{thing}", -wh), E(key, "sink:burned", wh)]);
+                transfers.Add(T(key, $"thing:{thing}", "sink:burned", wh));
+            }
+
+            balances.AddRange([B("thing:18", thing18), B("thing:19", 0), B("sink:burned", 30)]);
+        }
+        else
+        {
+            balances.AddRange([B("thing:18", 1000), B("thing:19", 20)]);
+        }
+
+        return ([.. entries], [.. transfers], [.. balances]);
+    }
+
+    [Fact]
+    public void BurnedCellsAreCountedAndTheIdentityHolds()
+    {
+        var (entries, transfers, balances) = Burned(990);
+
+        var counts = LedgerCounts.Count(entries, transfers, balances, 0, 0);
+
+        Assert.Equal(1020, counts.ChargedWh);
+        Assert.Equal(30, counts.BurnedWh);
+        Assert.Equal(3, counts.BurnLumps);
+        Assert.Equal(2, counts.ThingsBurned);
+        Assert.Equal(1, counts.ThingsRunDown);
+        Assert.Equal(990, counts.HeldWh);
+        Assert.True(counts.BurnHolds);
+        Assert.Equal(990, counts.Sum.Exists);
+        Assert.Equal(1020, counts.Sum.Sourced);
+        Assert.Equal(30, counts.Sum.Sunk);
+        Assert.True(counts.Sum.Holds);
+        Assert.Equal(1, counts.ThingsCharged);
+        Assert.Equal(0, counts.BalancesDiffer);
+    }
+
+    [Fact]
+    public void ABalanceOfAThingThatDoesNotFallByWhatWasBurnedBreaksTheBurn()
+    {
+        var (entries, transfers, balances) = Burned(995);
+
+        var counts = LedgerCounts.Count(entries, transfers, balances, 0, 0);
+
+        Assert.False(counts.BurnHolds);
+        Assert.Equal(995, counts.HeldWh);
+        Assert.Equal(1, counts.BalancesDiffer);
+    }
+
+    [Fact]
+    public void WithNoBurnRowsNothingIsBurned()
+    {
+        var (entries, transfers, balances) = Burned(1000, burn: false);
+
+        var counts = LedgerCounts.Count(entries, transfers, balances, 0, 0);
+
+        Assert.Equal(0, counts.BurnedWh);
+        Assert.Equal(0, counts.BurnLumps);
+        Assert.Equal(0, counts.ThingsBurned);
+        Assert.Equal(0, counts.ThingsRunDown);
+        Assert.Equal(1020, counts.ChargedWh);
+        Assert.Equal(1020, counts.HeldWh);
+        Assert.True(counts.BurnHolds);
+    }
 }

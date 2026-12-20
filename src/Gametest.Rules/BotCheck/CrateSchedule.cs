@@ -20,6 +20,12 @@ public static class CrateSchedule
     /// <summary>When a crate bot starts its walk; before, it stands at its <c>Welcome</c> place.</summary>
     public static readonly TimeSpan WalkFrom = TimeSpan.FromSeconds(3);
 
-    /// <summary>Whether bot <paramref name="index"/> picks up a crate: the even ones.</summary>
-    public static bool PicksUp(int index) => index % 2 == 0;
+    /// <summary>When a lamp bot turns its lamp on (the AI's first figure of 20 December 2026).</summary>
+    public static readonly TimeSpan LampFrom = TimeSpan.FromSeconds(3);
+
+    /// <summary>Whether bot <paramref name="index"/> keeps a lamp lit: bots 1 and 3. It never gives its pack away and never puts it down.</summary>
+    public static bool LampBot(int index) => index is 1 or 3;
+
+    /// <summary>Whether bot <paramref name="index"/> picks up a crate: the even ones and the lamp bots.</summary>
+    public static bool PicksUp(int index) => index % 2 == 0 || LampBot(index);
 }

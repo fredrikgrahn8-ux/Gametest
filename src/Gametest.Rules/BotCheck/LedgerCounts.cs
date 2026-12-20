@@ -23,6 +23,9 @@ public sealed record LedgerCounts(LedgerSum Sum, int OneSided, int BalancesDiffe
     private const string PickPrefix = "pick-";
     private const string GivePrefix = "give-";
     private const string DropPrefix = "drop-";
+    private const string ChargedSource = "source:world-charged";
+    private const string BurnedSink = "sink:burned";
+    private const string ThingPrefix = "thing:";
 
     /// <summary>For each thing seen in the ledger, how many players or the ground hold it (more than 0); 1 in a correct ledger once it is placed.</summary>
     public IReadOnlyDictionary<string, int> ThingHolders { get; init; } = new Dictionary<string, int>();
@@ -56,6 +59,27 @@ public sealed record LedgerCounts(LedgerSum Sum, int OneSided, int BalancesDiffe
 
     /// <summary>How many charged things are things no booked transfer from a source made (<c>crate-&lt;id&gt;</c>).</summary>
     public int ChargeInNothing { get; init; }
+
+    /// <summary>The Wh booked from <c>source:world-charged</c> into things (cells transfers).</summary>
+    public long ChargedWh { get; init; }
+
+    /// <summary>The Wh booked to <c>sink:burned</c> (cells transfers).</summary>
+    public long BurnedWh { get; init; }
+
+    /// <summary>The cells transfers to <c>sink:burned</c>: one lump each.</summary>
+    public int BurnLumps { get; init; }
+
+    /// <summary>How many distinct <c>thing:</c> accounts were burned from.</summary>
+    public int ThingsBurned { get; init; }
+
+    /// <summary>How many <c>thing:</c> accounts had a charge booked and hold a cells balance of 0.</summary>
+    public int ThingsRunDown { get; init; }
+
+    /// <summary>The sum of every <c>thing:</c> account's cells balance, in Wh.</summary>
+    public long HeldWh { get; init; }
+
+    /// <summary>Whether what was charged less what was burned is what the things hold.</summary>
+    public bool BurnHolds => ChargedWh - BurnedWh == HeldWh;
 
     /// <summary>
     /// Counts the ledger. Every figure is per asset: an account's cells and its things are apart. The sum is of cells only:
@@ -114,6 +138,7 @@ public sealed record LedgerCounts(LedgerSum Sum, int OneSided, int BalancesDiffe
         var holders = new Dictionary<string, int>(StringComparer.Ordinal);
         var chargedAssets = new List<string>();
         long chargeWh = 0;
+        long heldWh = 0;
         var owners = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         foreach (var asset in transfers.Select(t => t.Asset).Concat(entries.Select(e => e.Asset)).Concat(balances.Select(b => b.Asset)))
         {
@@ -137,6 +162,11 @@ public sealed record LedgerCounts(LedgerSum Sum, int OneSided, int BalancesDiffe
                 if (balance.Asset == LedgerAssets.Cells)
                 {
                     exists += balance.Balance;
+                    if (account.Kind == AccountKind.Thing)
+                    {
+                        heldWh += balance.Balance;
+                    }
+
                     if (account.Kind == AccountKind.Thing && balance.Balance > 0 && int.TryParse(account.Name, NumberStyles.None, CultureInfo.InvariantCulture, out var thingId) && thingId >= 1)
                     {
                         chargeWh += balance.Balance;
@@ -172,6 +202,10 @@ public sealed record LedgerCounts(LedgerSum Sum, int OneSided, int BalancesDiffe
             .Where(t => LedgerAccount.TryParse(t.From, out var from) && from.Kind == AccountKind.Source)
             .Select(t => t.Asset)
             .ToHashSet(StringComparer.Ordinal);
+        var cellsTransfers = transfers.Where(t => t.Asset == LedgerAssets.Cells).ToList();
+        var charges = cellsTransfers.Where(t => t.From == ChargedSource).ToList();
+        var burns = cellsTransfers.Where(t => t.To == BurnedSink).ToList();
+        var chargedAccounts = charges.Select(t => t.To).Where(to => to.StartsWith(ThingPrefix, StringComparison.Ordinal)).ToHashSet(StringComparer.Ordinal);
         var thingKeys = thingTransfers.Select(t => t.Key).Distinct(StringComparer.Ordinal).ToList();
         return new LedgerCounts(new LedgerSum(exists, sourced, sunk, booked), oneSided, differ, outOfBounds, duplicates, refused)
         {
@@ -184,6 +218,12 @@ public sealed record LedgerCounts(LedgerSum Sum, int OneSided, int BalancesDiffe
             ThingsCharged = chargedAssets.Count,
             ChargeWh = chargeWh,
             ChargeInNothing = chargedAssets.Count(asset => !made.Contains(asset)),
+            ChargedWh = charges.Sum(t => t.Amount),
+            BurnedWh = burns.Sum(t => t.Amount),
+            BurnLumps = burns.Count,
+            ThingsBurned = burns.Select(t => t.From).Where(from => from.StartsWith(ThingPrefix, StringComparison.Ordinal)).Distinct(StringComparer.Ordinal).Count(),
+            ThingsRunDown = chargedAccounts.Count(account => stored.GetValueOrDefault((account, LedgerAssets.Cells)) == 0),
+            HeldWh = heldWh,
             ThingsPutDown = thingKeys.Count(k => k.StartsWith(DropPrefix, StringComparison.Ordinal)),
         };
     }

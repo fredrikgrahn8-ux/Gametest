@@ -201,7 +201,8 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
         // A crate bot stands at its place until its walk starts; a put-back after that walks on from the put-back.
         var walkStart = crates && welcomedAt + CrateSchedule.WalkFrom > walkFromAt ? welcomedAt + CrateSchedule.WalkFrom : walkFromAt;
         var walked = now > walkStart ? now - walkStart : TimeSpan.Zero;
-        var next = new PlayerState(turn, BotWalk.At(pattern, index, walkFrom, walked * (cheats ? CheatSpeedFactor : 1)));
+        var lamp = crates && CrateSchedule.LampBot(index) && now - welcomedAt >= CrateSchedule.LampFrom;
+        var next = new PlayerState(turn, BotWalk.At(pattern, index, walkFrom, walked * (cheats ? CheatSpeedFactor : 1)), lamp);
         lastSent = next.State;
         measures?.Sent(w.PlayerId, next.State, now);
         return next;
@@ -237,7 +238,7 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
         if (!giveDecided && since >= CrateSchedule.GiveAt)
         {
             giveDecided = true;
-            if (carried.Length > 0 && next != 0 && Sees(next))
+            if (!CrateSchedule.LampBot(index) && carried.Length > 0 && next != 0 && Sees(next))
             {
                 due.Add(new GiveThing(0, next));
                 Gives++;
@@ -247,7 +248,7 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
         if (!putDownDecided && since >= CrateSchedule.PutDownAt)
         {
             putDownDecided = true;
-            if (carried.Length > 0)
+            if (!CrateSchedule.LampBot(index) && carried.Length > 0)
             {
                 due.Add(new PutDown(0));
                 PutDowns++;

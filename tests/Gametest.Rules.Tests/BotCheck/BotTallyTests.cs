@@ -528,7 +528,7 @@ public class BotTallyTests
     [Fact]
     public void AnOddBotPicksNothingUp()
     {
-        var tally = CrateBot(3);
+        var tally = CrateBot(5);
 
         Assert.Empty(tally.Actions(T + S(2), 8));
         Assert.Empty(tally.Actions(T + S(6), 8));
@@ -604,14 +604,14 @@ public class BotTallyTests
     [Fact]
     public void AnyBotCarryingACratePutsItDownAtFortyFiveSecondsOnlyOnce()
     {
-        var odd = CrateBot(1);
+        var odd = CrateBot(5);
         odd.Take(new BackpackNow([Crate(5)], 0), T + S(7));
         Assert.Empty(odd.Actions(T + S(44.9), 0));
         Assert.Equal([new PutDown(0)], odd.Actions(T + S(45), 0));
         Assert.Empty(odd.Actions(T + S(50), 0));
         Assert.Equal(1, odd.PutDowns);
 
-        var empty = CrateBot(1);
+        var empty = CrateBot(5);
         Assert.Empty(empty.Actions(T + S(45), 0));
         empty.Take(new BackpackNow([Crate(5)], 0), T + S(46));
         Assert.Empty(empty.Actions(T + S(47), 0));
@@ -702,5 +702,60 @@ public class BotTallyTests
     public void AMalformedCarriedIsRefused(string line)
     {
         Assert.Throws<FormatException>(() => BotTally.ParseLine(line));
+    }
+
+    [Fact]
+    public void BotOneWantsTheLampFromThreeSecondsAndBotTwoNever()
+    {
+        var one = CrateBot(1);
+        var two = CrateBot(2);
+
+        Assert.False(one.Next(T + S(2.9))!.Lamp);
+        Assert.True(one.Next(T + S(3))!.Lamp);
+        Assert.True(one.Next(T + S(30))!.Lamp);
+        Assert.False(two.Next(T + S(2.9))!.Lamp);
+        Assert.False(two.Next(T + S(30))!.Lamp);
+    }
+
+    [Fact]
+    public void BotThreeWantsTheLampToo()
+    {
+        var three = CrateBot(3);
+
+        Assert.True(three.Next(T + S(4))!.Lamp);
+    }
+
+    [Fact]
+    public void NoBotWantsTheLampWithoutCrates()
+    {
+        var tally = new BotTally(1, WalkPattern.Crowd, T);
+        tally.Take(WelcomeAt(7, 0), T);
+
+        Assert.False(tally.Next(T + S(30))!.Lamp);
+    }
+
+    [Fact]
+    public void ALampBotPicksUpAtTwoSecondsAndNeverGivesOrPutsDown()
+    {
+        var tally = CrateBot(1);
+
+        Assert.Equal([new PickUp(0)], tally.Actions(T + S(2), 8));
+        tally.Take(new BackpackNow([Crate(18)], 0), T + S(2.2));
+        Assert.Empty(tally.Actions(T + S(6), 8));
+        Assert.Empty(tally.Actions(T + S(45), 8));
+        Assert.Equal(1, tally.PickUps);
+        Assert.Equal(0, tally.Gives);
+        Assert.Equal(0, tally.PutDowns);
+    }
+
+    [Fact]
+    public void AnEvenBotStillGivesAndPutsDown()
+    {
+        var tally = CrateBot(0);
+        tally.Actions(T + S(2), 8);
+        tally.Take(new BackpackNow([Crate(3)], 0), T + S(2.2));
+
+        Assert.Equal([new GiveThing(0, 8)], tally.Actions(T + S(6), 8));
+        Assert.Equal([new PutDown(0)], tally.Actions(T + S(45), 8));
     }
 }

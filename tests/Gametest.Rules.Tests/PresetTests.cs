@@ -345,24 +345,26 @@ public class PresetTests
         Assert.Equal(name, preset.Name);
         Assert.Equal(original.Places, preset.Places);
         Assert.Equal(WithoutNameAndCrates(from), WithoutNameAndCrates(name));
-        Assert.Equal((bots / 2) + 2, preset.Crates.Count);
+        Assert.Equal((bots / 2) + 4, preset.Crates.Count);
         Assert.All(preset.Crates.Take(bots / 2), c => Assert.Equal(CrateRecipe.First, c.Recipe));
         Assert.Equal(CellThings.Pack, preset.Crates[15].Recipe);
         Assert.Equal(CellThings.Cassette, preset.Crates[16].Recipe);
-        Assert.Equal([(16, 1000), (17, 10_000)], preset.Charges);
+        Assert.Equal(CellThings.Pack, preset.Crates[17].Recipe);
+        Assert.Equal(CellThings.Pack, preset.Crates[18].Recipe);
+        Assert.Equal([(16, 1000), (17, 10_000), (18, 1000), (19, 20)], preset.Charges);
         var z = name == "bots-crates" ? -3000 : 3000;
         Assert.Equal((-1000, z), (preset.Crates[15].XCm, preset.Crates[15].ZCm));
         Assert.Equal((1000, z), (preset.Crates[16].XCm, preset.Crates[16].ZCm));
         for (var bot = 0; bot < bots; bot++)
         {
             var place = preset.PlaceFor(bot);
-            foreach (var cell in preset.Crates.Skip(bots / 2))
+            foreach (var cell in preset.Crates.Skip(bots / 2).Take(2))
             {
                 Assert.True(Distance(place, cell.XCm, cell.ZCm) > 1000, $"thing {cell.Id} is reachable from bot {bot}");
             }
         }
 
-        foreach (var cell in preset.Crates.Skip(bots / 2))
+        foreach (var cell in preset.Crates.Skip(bots / 2).Take(2))
         {
             Assert.All(preset.Crates.Where(c => c.Id != cell.Id), c => Assert.True(Distance(new State(cell.XCm, cell.ZCm, 0), c.XCm, c.ZCm) > 1000));
         }
@@ -378,9 +380,27 @@ public class PresetTests
             }
             else
             {
-                Assert.DoesNotContain(preset.Crates, c => Distance(place, c.XCm, c.ZCm) <= 50);
+                Assert.DoesNotContain(preset.Crates.Take(bots / 2), c => Distance(place, c.XCm, c.ZCm) <= 50);
             }
         }
+
+        // The lamp bots' packs: thing 18 at bot 1's place, thing 19 at bot 3's; each lamp bot's nearest thing in reach is its own.
+        Assert.Equal((preset.PlaceFor(1).XCm, preset.PlaceFor(1).ZCm), (preset.Crates[17].XCm, preset.Crates[17].ZCm));
+        Assert.Equal((preset.PlaceFor(3).XCm, preset.PlaceFor(3).ZCm), (preset.Crates[18].XCm, preset.Crates[18].ZCm));
+        Assert.Equal(18, NearestInReach(preset, 1));
+        Assert.Equal(19, NearestInReach(preset, 3));
+        for (var bot = 0; bot < bots; bot += 2)
+        {
+            Assert.Equal((bot / 2) + 1, NearestInReach(preset, bot));
+            Assert.Equal(0, Distance(preset.PlaceFor(bot), preset.Crates[bot / 2].XCm, preset.Crates[bot / 2].ZCm), 3);
+        }
+    }
+
+    private static int NearestInReach(Preset preset, int bot)
+    {
+        var place = preset.PlaceFor(bot);
+        var seen = preset.Crates.Select(c => new ThingSeen(c.Id, c.XCm, c.ZCm, CrateRecipeWire.Of(CrateRecipe.First))).ToList();
+        return ThingPick.NearestCrate(seen, place.XCm, place.ZCm, Cell.PickUpReachCm);
     }
 
     // A preset file as JSON text without its "name" and "crates": the rest must be the same as the preset it copies.
