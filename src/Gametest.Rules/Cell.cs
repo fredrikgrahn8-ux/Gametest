@@ -207,7 +207,8 @@ public sealed class Cell
     /// With <see cref="Disturbs"/>, after its work turn each member's watch starts fresh when the turn finished a step,
     /// and, while the job is not done, looks at the disturbance of its step in its way (<see cref="DisturbanceWatch.See"/>,
     /// in the step's own turns, so whatever pauses the step pauses the countdown); the lock's countdown going off sounds
-    /// the member's alarm for <see cref="Disturbances.AlarmSeconds"/> from this turn. Every change goes in
+    /// the member's alarm for <see cref="Disturbances.AlarmSeconds"/> from this turn, and the casing binding unanswered
+    /// starts the step over (<see cref="JobProgress.StartStepOver"/>), with no alarm, no ore and no booking. Every change goes in
     /// <see cref="Disturbed"/>, and the disturbance, its phase and the alarm are part of what a <see cref="JobNow"/> is
     /// sent for.
     /// </summary>
@@ -259,6 +260,10 @@ public sealed class Cell
                 if (change == DisturbanceChange.WentOff && member.Watch.Kind == DisturbanceKind.LockCountdown)
                 {
                     member.AlarmUntil = turn + (uint)(Disturbances.AlarmSeconds * ServerTurnsPerSecond);
+                }
+                else if (change == DisturbanceChange.WentOff && member.Watch.Kind == DisturbanceKind.CasingBinds)
+                {
+                    job.StartStepOver();
                 }
 
                 if (change != DisturbanceChange.None)

@@ -3,12 +3,14 @@ using Gametest.Logic.Things;
 namespace Gametest.Logic.Work;
 
 /// <summary>
-/// The table of disturbances: the AI's first draft. The lock of the silo's second step counts down to an alarm,
-/// half way through the step in the fast and the safe way, unless the lock is worn past the alarm.
+/// The table of disturbances: the AI's first draft. The casing of the silo's first step binds on the cut a quarter
+/// through the step in the fast and the safe way when its wall is thick enough, and unanswered the step is done over;
+/// the lock of the second step counts down to an alarm, half way through the step in the fast and the safe way, unless
+/// the lock is worn past the alarm.
 /// </summary>
 public static class Disturbances
 {
-    /// <summary>How long the lock counts, in seconds.</summary>
+    /// <summary>How long a disturbance counts, in seconds.</summary>
     public const int CountdownSeconds = 10;
 
     /// <summary>How long an alarm sounds, in seconds.</summary>
@@ -20,18 +22,34 @@ public static class Disturbances
     /// <summary>The wear, in percent, from which the lock's alarm is dead.</summary>
     public const int LockAlarmDeadFromWearPercent = 50;
 
-    private static readonly WorkWay[] LockWays = [WorkWay.Fast, WorkWay.Safe];
+    /// <summary>The casing's wall, in millimetres, from which the casing binds on the cut.</summary>
+    public const int CasingBindsFromWallMm = 10;
 
-    /// <summary>The disturbances of a silo.</summary>
+    private static readonly WorkWay[] FastAndSafe = [WorkWay.Fast, WorkWay.Safe];
+
+    /// <summary>The disturbances of a silo, in step order.</summary>
     /// <param name="numbers">The silo's figures.</param>
-    /// <returns>The lock's countdown, or none when the lock is worn past its alarm.</returns>
+    /// <returns>
+    /// The casing binding, when its wall is <see cref="CasingBindsFromWallMm"/> or more; the lock's countdown, unless
+    /// the lock is worn past its alarm.
+    /// </returns>
     public static IReadOnlyList<Disturbance> Of(SiloNumbers numbers)
     {
         ArgumentNullException.ThrowIfNull(numbers);
-        return numbers.LockWearPercent < LockAlarmDeadFromWearPercent
-            ? [new Disturbance(
-                DisturbanceKind.LockCountdown, 1, LockWays, 50, CountdownSeconds, ToolAbility.FreezeTheCounter)]
-            : [];
+        List<Disturbance> rows = [];
+        if (numbers.CasingWallMm >= CasingBindsFromWallMm)
+        {
+            rows.Add(new Disturbance(
+                DisturbanceKind.CasingBinds, 0, FastAndSafe, 25, CountdownSeconds, ToolAbility.CoolTheCut));
+        }
+
+        if (numbers.LockWearPercent < LockAlarmDeadFromWearPercent)
+        {
+            rows.Add(new Disturbance(
+                DisturbanceKind.LockCountdown, 1, FastAndSafe, 50, CountdownSeconds, ToolAbility.FreezeTheCounter));
+        }
+
+        return rows;
     }
 
     /// <summary>The disturbance of a step in a way.</summary>

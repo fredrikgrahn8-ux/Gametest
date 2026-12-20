@@ -8,7 +8,8 @@ namespace Gametest.Rules.Tests;
 
 // A cell that watches disturbances: the lock of the second step counts toward an alarm half way through the step,
 // Freeze the Counter answers it within reach, and unanswered the alarm sounds in the worker's signature for 60 s.
-// Member 1 works fast from turn 1, so step 2 runs turns 401 to 700.
+// Member 1 works fast from turn 1, so step 2 runs turns 401 to 700. The lock's tests take a 1 mm casing wall, which
+// does not bind; the casing's tests take the silo's own 12 mm, whose casing binds a quarter into step 1.
 public class CellDisturbanceTests
 {
     private const int AtX = Silo.XCm;
@@ -21,13 +22,19 @@ public class CellDisturbanceTests
     private static readonly (int PlayerId, int Step, WorkWay Way, DisturbanceKind Kind, DisturbanceChange Change) LockWentOff =
         (1, 2, WorkWay.Fast, DisturbanceKind.LockCountdown, DisturbanceChange.WentOff);
 
+    private static readonly (int PlayerId, int Step, WorkWay Way, DisturbanceKind Kind, DisturbanceChange Change) CasingCame =
+        (1, 1, WorkWay.Fast, DisturbanceKind.CasingBinds, DisturbanceChange.Came);
+
+    private static readonly (int PlayerId, int Step, WorkWay Way, DisturbanceKind Kind, DisturbanceChange Change) CasingWentOff =
+        (1, 1, WorkWay.Fast, DisturbanceKind.CasingBinds, DisturbanceChange.WentOff);
+
     private static Cell Disturbing(bool disturbs = true, SiloNumbers? numbers = null, bool things = false)
     {
         var cell = new Cell
         {
             Silo = true,
             Disturbs = disturbs,
-            SiloNumbers = numbers ?? Silo.Numbers,
+            SiloNumbers = numbers ?? new SiloNumbers(30, 1),
             GroundThings = things
                 ? [(Tool, AtX + 100, 0, GearThings.TestTool), (Torch, AtX + 100, 0, GearThings.CuttingTorch)]
                 : [],
@@ -89,17 +96,17 @@ public class CellDisturbanceTests
         YouOf(tick).Sensors!.Single(n => n.SensorId == buoy.Id).Channels;
 
     // A disturbing cell whose member 1 has picked up the thing at turn 1 and put it in its tool hand from turn 2,
-    // working fast all the while; returns the cell after turn 400.
-    private static Cell InHand(int thing, Log log)
+    // working fast all the while; returns the cell after turn until.
+    private static Cell InHand(int thing, Log log, uint until = 400, SiloNumbers? numbers = null)
     {
-        var cell = Disturbing(things: true);
+        var cell = Disturbing(numbers: numbers, things: true);
         Step(cell, 1, log);
         var action = cell.TryPickUp(1, thing, 1);
         Assert.Equal(ThingRefusal.None, action.Refusal);
         cell.Settle(action.Booking!.Key, BookOutcome.Booked, 1);
         Step(cell, 2, log);
         Assert.Equal(ThingRefusal.None, cell.TryPlace(1, thing, (byte)GearPlace.Tool, 2));
-        Steps(cell, 3, 400, log);
+        Steps(cell, 3, until, log);
         Assert.Equal(GearPlace.Tool, cell.PlaceOf(1, thing));
         return cell;
     }
@@ -468,7 +475,7 @@ public class CellDisturbanceTests
     [Fact]
     public void AWornLockHasNoAlarm()
     {
-        var cell = Disturbing(numbers: new SiloNumbers(60));
+        var cell = Disturbing(numbers: new SiloNumbers(60, 1));
         var log = Steps(cell, 1, 1000);
 
         Assert.Empty(log.Disturbed);
@@ -499,5 +506,126 @@ public class CellDisturbanceTests
 
         Assert.Null(cell.TryUseAbility(9, Tool, 1));
         Assert.Equal([1, 1], named);
+    }
+
+    [Fact]
+    public void TheCasingBindsAtAQuarter()
+    {
+        var cell = Disturbing(numbers: Silo.Numbers);
+        var log = Steps(cell, 1, 99);
+        Assert.Empty(log.Disturbed);
+
+        Steps(cell, 100, 100, log);
+
+        Assert.Equal([CasingCame], cell.Disturbed);
+        Assert.Equal(Job(0, 100, true, DisturbancePhase.Counting, DisturbanceKind.CasingBinds), log.SentAt(100));
+    }
+
+    [Fact]
+    public void UnansweredTheCutIsLost()
+    {
+        var cell = Disturbing(numbers: Silo.Numbers);
+        List<(uint Turn, int Step, int OreLost)> finished = [];
+        List<BookRequest> losses = [];
+        var log = new Log();
+        for (var turn = 1u; turn <= 600; turn++)
+        {
+            Step(cell, turn, log);
+            finished.AddRange(cell.Finished.Select(f => (turn, f.Step, f.OreLost)));
+            losses.AddRange(cell.OreLosses(turn, 0, 7));
+            Assert.NotEqual(1000, YouOf(log.LastTick).Signature!.Value.Sound);
+        }
+
+        Assert.Equal([(100u, CasingCame), (200u, CasingWentOff)], log.Disturbed);
+        Assert.Equal(Job(0, 0, true, DisturbancePhase.WentOff, DisturbanceKind.CasingBinds), log.SentAt(200));
+        Assert.Equal([(600u, 1, 0)], finished);
+        Assert.Equal(Job(1, 0, true), log.SentAt(600));
+        Assert.Equal(Silo.Ore, cell.SiloOre);
+        Assert.Empty(losses);
+        Assert.DoesNotContain(log.Sent, s => s.Message.Alarm);
+    }
+
+    [Fact]
+    public void TheJobOfABoundCasingStartsAtNought()
+    {
+        var cell = Disturbing(numbers: Silo.Numbers);
+        Steps(cell, 1, 200);
+
+        var job = cell.JobOf(1)!;
+        Assert.Equal(0, job.TurnsIntoStep);
+        Assert.Equal(0, job.StepsDone);
+        Assert.Equal((byte)DisturbancePhase.WentOff, job.DisturbancePhase);
+        Assert.Equal((byte)DisturbanceKind.CasingBinds, job.Disturbance);
+        Assert.False(job.Alarm);
+    }
+
+    [Fact]
+    public void CoolTheCutAnswers()
+    {
+        var log = new Log();
+        var cell = InHand(Torch, log, 150, Silo.Numbers);
+
+        var press = cell.TryUseAbility(1, Torch, 1);
+        Steps(cell, 151, 400, log);
+
+        Assert.Equal(new AbilityPress(ThingRefusal.None, ThingKind.Torch, ToolAbility.CoolTheCut, DisturbanceKind.CasingBinds, true), press);
+        Assert.Equal(Job(0, 151, true, DisturbancePhase.Answered, DisturbanceKind.CasingBinds), log.SentAt(151));
+        Assert.Equal([(100u, CasingCame)], log.Disturbed);
+        Assert.Equal(Job(1, 0, true), log.SentAt(400));
+    }
+
+    [Fact]
+    public void TheBreachingToolCannotAnswerTheCasing()
+    {
+        var log = new Log();
+        var cell = InHand(Tool, log, 150, Silo.Numbers);
+
+        var freeze = cell.TryUseAbility(1, Tool, 1);
+        var read = cell.TryUseAbility(1, Tool, 2);
+        Steps(cell, 151, 200, log);
+
+        Assert.Equal(new AbilityPress(ThingRefusal.None, ThingKind.Tool, ToolAbility.FreezeTheCounter, DisturbanceKind.CasingBinds, false), freeze);
+        Assert.Equal(new AbilityPress(ThingRefusal.None, ThingKind.Tool, ToolAbility.ReadTheLock, DisturbanceKind.CasingBinds, false), read);
+        Assert.Equal([(100u, CasingCame), (200u, CasingWentOff)], log.Disturbed);
+    }
+
+    [Fact]
+    public void TheTorchCannotAnswerTheLock()
+    {
+        var log = new Log();
+        var cell = InHand(Torch, log);
+        Steps(cell, 401, 600, log);
+
+        var cool = cell.TryUseAbility(1, Torch, 1);
+        var brace = cell.TryUseAbility(1, Torch, 2);
+        Steps(cell, 601, 700, log);
+
+        Assert.Equal(new AbilityPress(ThingRefusal.None, ThingKind.Torch, ToolAbility.CoolTheCut, DisturbanceKind.LockCountdown, false), cool);
+        Assert.Equal(new AbilityPress(ThingRefusal.None, ThingKind.Torch, ToolAbility.Brace, DisturbanceKind.LockCountdown, false), brace);
+        Assert.Equal([(550u, LockCame), (650u, LockWentOff)], log.Disturbed);
+    }
+
+    [Fact]
+    public void TheCasingThenTheLock()
+    {
+        var cell = Disturbing(numbers: Silo.Numbers);
+        List<(uint Turn, int Step)> finished = [];
+        var log = new Log();
+        for (var turn = 1u; turn <= 900; turn++)
+        {
+            Step(cell, turn, log);
+            finished.AddRange(cell.Finished.Select(f => (turn, f.Step)));
+        }
+
+        Assert.Equal(
+            [
+                (100u, CasingCame),
+                (200u, CasingWentOff),
+                (750u, LockCame),
+                (850u, LockWentOff),
+            ],
+            log.Disturbed);
+        Assert.Equal([(600u, 1), (900u, 2)], finished);
+        Assert.True(log.SentAt(850).Alarm);
     }
 }

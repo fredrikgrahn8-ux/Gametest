@@ -11,7 +11,13 @@ namespace Gametest.Logic.Work;
 /// <item><term>lift aboard</term><description>20 s, 60, 120 / 110 s, 10, 15 / 60 s, 30, 50; no ore</description></item>
 /// </list>
 /// The lock is worn 30 percent (<see cref="Numbers"/>); below 50 percent its alarm counts down in the fast and the
-/// safe way, half way through the step, for 10 seconds.
+/// safe way, half way through the step, for 10 seconds. The casing's wall is 12 mm; from 10 mm it binds on the cut in
+/// the fast and the safe way, a quarter into the step, for 10 seconds, and unanswered the step is done over.
+/// <list type="table">
+/// <listheader><term>Disturbance</term><description>step; ways; when it comes; start; countdown; answer; unanswered</description></listheader>
+/// <item><term>the casing binds on the cut</term><description>1, break the casing; fast, safe; the wall 10 mm or more; a quarter (fast 10 s, safe 30 s); 10 s; Cool the Cut (cutting torch); the step is done over from 0 s</description></item>
+/// <item><term>the lock's countdown</term><description>2, bypass the lock; fast, safe; the lock worn below 50 %; half (fast 15 s, safe 45 s); 10 s; Freeze the Counter (breaching tool); the alarm, 1000 for 60 s</description></item>
+/// </list>
 /// </summary>
 public static class Silo
 {
@@ -39,8 +45,8 @@ public static class Silo
     /// <summary>How far from the centre a hand reaches the silo, in centimetres.</summary>
     public const int ReachCm = 350;
 
-    /// <summary>The silo's figures that are not times: its lock is worn 30 percent.</summary>
-    public static SiloNumbers Numbers { get; } = new(30);
+    /// <summary>The silo's figures that are not times: its lock is worn 30 percent and its casing's wall is 12 mm.</summary>
+    public static SiloNumbers Numbers { get; } = new(30, 12);
 
     /// <summary>The four steps, in order, each in its three ways.</summary>
     public static IReadOnlyList<JobStep> Steps { get; } =

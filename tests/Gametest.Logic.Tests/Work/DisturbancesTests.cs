@@ -32,9 +32,9 @@ public class DisturbancesTests
     }
 
     [Fact]
-    public void NoOtherStepIsDisturbedYet()
+    public void TheVesselAndTheLiftAreNotDisturbed()
     {
-        foreach (var step in new[] { 0, 2, 3, -1, 4 })
+        foreach (var step in new[] { 2, 3, -1, 4 })
         {
             foreach (var way in Ways)
             {
@@ -46,12 +46,12 @@ public class DisturbancesTests
     [Fact]
     public void AWornLockHasADeadAlarm()
     {
-        Assert.NotNull(Disturbances.In(1, WorkWay.Fast, new SiloNumbers(49)));
-        Assert.Null(Disturbances.In(1, WorkWay.Fast, new SiloNumbers(50)));
-        Assert.Null(Disturbances.In(1, WorkWay.Fast, new SiloNumbers(100)));
-        Assert.NotNull(Disturbances.In(1, WorkWay.Fast, new SiloNumbers(0)));
-        Assert.Empty(Disturbances.Of(new SiloNumbers(50)));
-        Assert.Single(Disturbances.Of(new SiloNumbers(49)));
+        Assert.NotNull(Disturbances.In(1, WorkWay.Fast, new SiloNumbers(49, 1)));
+        Assert.Null(Disturbances.In(1, WorkWay.Fast, new SiloNumbers(50, 1)));
+        Assert.Null(Disturbances.In(1, WorkWay.Fast, new SiloNumbers(100, 1)));
+        Assert.NotNull(Disturbances.In(1, WorkWay.Fast, new SiloNumbers(0, 1)));
+        Assert.Empty(Disturbances.Of(new SiloNumbers(50, 1)));
+        Assert.Single(Disturbances.Of(new SiloNumbers(49, 1)));
     }
 
     [Fact]
@@ -72,7 +72,7 @@ public class DisturbancesTests
         Assert.Equal(60, Disturbances.AlarmSeconds);
         Assert.Equal(1000, Disturbances.AlarmSound);
         Assert.Equal(50, Disturbances.LockAlarmDeadFromWearPercent);
-        var d = Assert.Single(Disturbances.Of(Silo.Numbers));
+        var d = Disturbances.Of(Silo.Numbers).Single(r => r.Kind == DisturbanceKind.LockCountdown);
         Assert.Equal(1, d.Step);
         Assert.Equal([WorkWay.Fast, WorkWay.Safe], d.Ways);
         Assert.Equal(50, d.StartPercent);
@@ -90,6 +90,62 @@ public class DisturbancesTests
                 Assert.True(d.EndTurn(seconds, 10) < Silo.Steps[d.Step].In(way).Turns(10));
             }
         }
+    }
+
+    [Fact]
+    public void TheCasingBindsInFastAndSafe()
+    {
+        foreach (var way in new[] { WorkWay.Fast, WorkWay.Safe })
+        {
+            var d = Disturbances.ForSilo(0, way);
+            Assert.NotNull(d);
+            Assert.Equal(DisturbanceKind.CasingBinds, d.Kind);
+            Assert.Equal(ToolAbility.CoolTheCut, d.Answer);
+            Assert.Equal(0, d.Step);
+            Assert.Equal([WorkWay.Fast, WorkWay.Safe], d.Ways);
+            Assert.Equal(25, d.StartPercent);
+            Assert.Equal(10, d.CountdownSeconds);
+        }
+
+        Assert.Null(Disturbances.ForSilo(0, WorkWay.Quiet));
+    }
+
+    [Fact]
+    public void AThinWallDoesNotBind()
+    {
+        Assert.Equal(10, Disturbances.CasingBindsFromWallMm);
+        Assert.Null(Disturbances.In(0, WorkWay.Fast, new SiloNumbers(30, 9)));
+        Assert.Null(Disturbances.In(0, WorkWay.Fast, new SiloNumbers(30, 1)));
+        Assert.Equal(DisturbanceKind.CasingBinds, Disturbances.In(0, WorkWay.Fast, new SiloNumbers(30, 10))?.Kind);
+        Assert.Equal(DisturbanceKind.CasingBinds, Disturbances.In(0, WorkWay.Fast, new SiloNumbers(60, 10))?.Kind);
+        Assert.Equal(
+            [DisturbanceKind.CasingBinds, DisturbanceKind.LockCountdown],
+            Disturbances.Of(new SiloNumbers(30, 10)).Select(d => d.Kind));
+        Assert.Equal([DisturbanceKind.CasingBinds], Disturbances.Of(new SiloNumbers(50, 12)).Select(d => d.Kind));
+    }
+
+    [Fact]
+    public void TheRowsAreInStepOrder() =>
+        Assert.Equal([0, 1], Disturbances.Of(Silo.Numbers).Select(d => d.Step));
+
+    [Fact]
+    public void TheCasingStartsAtAQuarter()
+    {
+        var fast = Disturbances.ForSilo(0, WorkWay.Fast)!;
+        Assert.Equal(100, fast.StartTurn(40, 10));
+        Assert.Equal(200, fast.EndTurn(40, 10));
+        Assert.Equal(400, Silo.Steps[0].Fast.Turns(10));
+        var safe = Disturbances.ForSilo(0, WorkWay.Safe)!;
+        Assert.Equal(300, safe.StartTurn(120, 10));
+        Assert.Equal(400, safe.EndTurn(120, 10));
+        Assert.Equal(1200, Silo.Steps[0].Safe.Turns(10));
+    }
+
+    [Fact]
+    public void EachToolAnswersOne()
+    {
+        Assert.Equal(ThingKind.Tool, ToolAbilities.ToolOf(Disturbances.ForSilo(1, WorkWay.Fast)!.Answer));
+        Assert.Equal(ThingKind.Torch, ToolAbilities.ToolOf(Disturbances.ForSilo(0, WorkWay.Fast)!.Answer));
     }
 
     [Fact]
@@ -123,9 +179,13 @@ public class DisturbancesTests
     [Fact]
     public void SiloNumbersAreChecked()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => new SiloNumbers(-1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new SiloNumbers(101));
-        Assert.Equal(0, new SiloNumbers(0).LockWearPercent);
-        Assert.Equal(100, new SiloNumbers(100).LockWearPercent);
+        Assert.Throws<ArgumentOutOfRangeException>(() => new SiloNumbers(-1, 12));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new SiloNumbers(101, 12));
+        Assert.Equal(0, new SiloNumbers(0, 12).LockWearPercent);
+        Assert.Equal(100, new SiloNumbers(100, 12).LockWearPercent);
+        Assert.Throws<ArgumentOutOfRangeException>(() => new SiloNumbers(30, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new SiloNumbers(30, -1));
+        Assert.Equal(1, new SiloNumbers(30, 1).CasingWallMm);
+        Assert.Equal(12, new SiloNumbers(30, 12).CasingWallMm);
     }
 }

@@ -161,6 +161,31 @@ public class JobProgressTests
     }
 
     [Fact]
+    public void StartingOverKeepsTheStepAndTheWay()
+    {
+        var job = Job(WorkWay.Fast);
+        Work(job, 450);
+        Assert.Equal(50, job.TurnsIntoStep);
+
+        job.StartStepOver();
+
+        Assert.Equal(0, job.TurnsIntoStep);
+        Assert.Equal(1, job.StepsDone);
+        Assert.Equal(WorkWay.Fast, job.Way);
+        Assert.False(job.Done);
+        Assert.Same(Silo.Steps[1].Fast, job.Current);
+        Work(job, 299);
+        Assert.Equal(1, job.StepsDone);
+        Assert.Same(Silo.Steps[1].Fast, job.WorkOneTurn(Tps));
+
+        Work(job, 1000);
+        job.StartStepOver();
+        Assert.True(job.Done);
+        Assert.Equal(4, job.StepsDone);
+        Assert.Equal(0, job.TurnsIntoStep);
+    }
+
+    [Fact]
     public void AnEmptyJobThrows() =>
         Assert.Throws<ArgumentException>(() => new JobProgress([]));
 

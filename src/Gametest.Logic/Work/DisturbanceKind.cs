@@ -8,6 +8,9 @@ public enum DisturbanceKind : byte
 
     /// <summary>The lock's countdown to an alarm.</summary>
     LockCountdown = 1,
+
+    /// <summary>The casing binds on the cut.</summary>
+    CasingBinds = 2,
 }
 
 /// <summary>Where a member stands to a disturbance in the step being worked.</summary>

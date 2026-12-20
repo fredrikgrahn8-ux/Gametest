@@ -105,4 +105,7 @@ public class SiloTests
 
     [Fact]
     public void TheSilosLockIsWornThirtyPercent() => Assert.Equal(30, Silo.Numbers.LockWearPercent);
+
+    [Fact]
+    public void TheSilosCasingWallIsTwelveMillimetres() => Assert.Equal(12, Silo.Numbers.CasingWallMm);
 }
