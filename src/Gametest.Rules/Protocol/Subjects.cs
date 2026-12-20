@@ -21,6 +21,12 @@ public static class Subjects
     /// <summary>The economy service answers who holds each thing here.</summary>
     public const string EconomyThings = "service.economy.things";
 
+    /// <summary>A cell server saves its players here.</summary>
+    public const string SavingSave = "service.saving.save";
+
+    /// <summary>A cell server asks here for the players it last saved.</summary>
+    public const string SavingLoad = "service.saving.load";
+
     /// <summary>Outside <c>world.&gt;</c>, so the world module does not hear its own news.</summary>
     public const string PartitionChanged = "partition.changed";
 
