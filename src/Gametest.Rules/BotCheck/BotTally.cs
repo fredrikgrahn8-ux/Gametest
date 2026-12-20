@@ -104,6 +104,9 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
                 walkFrom = back.State;
                 walkFromAt = at;
                 break;
+            case TracesNear:
+                // The footsteps near the bot are for a player's eyes; the bot check has no use for them.
+                break;
             case ServerFigures figures:
                 // The newest window wins, whatever order they arrive in.
                 if (!latestFigures.TryGetValue(figures.Server, out var known) || figures.Sequence >= known.Sequence)

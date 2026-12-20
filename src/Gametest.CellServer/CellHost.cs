@@ -288,6 +288,11 @@ public sealed class CellHost
                     .Concat(states.Select(s => (s.Key, s.Value))));
         }
 
+        foreach (var (playerId, traces) in cell.TracesToSend(turn))
+        {
+            toPlayers.Add((playerId, false, traces));
+        }
+
         var ticked = new HashSet<int>();
         foreach (var (playerId, full) in ticks)
         {
