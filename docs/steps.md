@@ -120,8 +120,8 @@ Rule 1. Nothing else in the game works without it, and it is also what the netwo
 | B5 | The channels one keypress away | I open them and see which channel gave me away | 3.1 | done: played 20 December 2026, #70 |
 | B6 | The filter by signature: the server sends a mover only to a client whose senses it reaches | a creeping player at 200 m is not in my client at all; when they run, they are | 16.4 | done: played 20 December 2026, #71 |
 | B7 | Time of day and weather change every signature: fog, rain, a clear night | the same walk past the buoy succeeds in fog and fails on a clear night | 3.1, 4.4 | done: played 20 December 2026, #72 |
-| B8 | Traces that fade with time and weather, read fresh by anyone | I follow a friend's track across the valley ten minutes after they ran it, and rain takes it | 3.1 | built, not yet played: #73 |
-| B9 | A distant strong signature as a coarse marker at a low rate | I see that something is working beyond the ridge before I can see what | 16.4 | built, not yet played: #74 |
+| B8 | Traces that fade with time and weather, read fresh by anyone | I follow a friend's track across the valley ten minutes after they ran it, and rain takes it | 3.1 | done: played 20 December 2026, #73 (rain takes the track; the ten minutes without rain not waited out) |
+| B9 | A distant strong signature as a coarse marker at a low rate | I see that something is working beyond the ridge before I can see what | 16.4 | done: played 20 December 2026, #74 (the marker is to stay until the box is in sight) |
 
 ## C. Things, cells and the ledger
 
@@ -129,8 +129,8 @@ Rule 5 in code, before anything is worth anything.
 
 | # | Step | The owner plays | Concept | Where it stands |
 |---|---|---|---|---|
-| C1 | The ledger: double entry in one transaction, a key against double delivery, sources and sinks named | the weekly line shows the sum of all that exists equal to sources minus sinks | 16.2, 3.5 | built, not yet played: #75, #76 |
-| C2 | A thing as a recipe with frozen measures: size, weight, footprint | a crate lies on the ground with the weight its recipe gives, the same in both windows | 17.1 | built, not yet played: #77 |
+| C1 | The ledger: double entry in one transaction, a key against double delivery, sources and sinks named | the weekly line shows the sum of all that exists equal to sources minus sinks | 16.2, 3.5 | done: read 20 December 2026, #75, #76 |
+| C2 | A thing as a recipe with frozen measures: size, weight, footprint | a crate lies on the ground with the weight its recipe gives, the same in both windows | 17.1 | done: played 20 December 2026, #77 |
 | C3 | The backpack: weight and volume; pick up, put down, hand over, each a booked change of owner | I give a crate to a friend and it is in one backpack, never two and never none | 16.9, rule 11 | built, not yet played: #78, #79 |
 | C4 | Carried weight is heard: load raises the signature and lowers the speed | the buoy hears me sooner with a full backpack | 3.1, 7.3 | — |
 | C5 | Cells as things: the 1-cell pack and the 10-cell cassette, with a charge that is their value | I hold a cassette and read its charge | 8.2 | — |
