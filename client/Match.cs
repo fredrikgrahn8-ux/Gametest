@@ -99,6 +99,7 @@ public partial class Match : Node3D
     private Label suitLine = null!;
     private Label hitLine = null!;
     private Label backpackLine = null!;
+    private Label chargeLine = null!;
     private Label refusalLine = null!;
     private ulong refusalAtMs;
     private bool pickUpWasDown;
@@ -349,6 +350,18 @@ public partial class Match : Node3D
         };
         backpackLine.AddThemeFontSizeOverride("font_size", 24);
         hud.AddChild(backpackLine);
+        chargeLine = new Label
+        {
+            Visible = false,
+            AnchorTop = 1,
+            AnchorBottom = 1,
+            OffsetLeft = 16,
+            OffsetRight = 516,
+            OffsetTop = -120,
+            OffsetBottom = -84,
+        };
+        chargeLine.AddThemeFontSizeOverride("font_size", 24);
+        hud.AddChild(chargeLine);
         refusalLine = new Label
         {
             Visible = false,
@@ -1522,11 +1535,16 @@ public partial class Match : Node3D
     {
         carried = now.Carried ?? [];
         var measures = new List<CrateMeasures>();
-        foreach (var thing in carried)
+        var recipes = new List<CrateRecipe>();
+        var charges = new List<int>();
+        for (var i = 0; i < carried.Length; i++)
         {
             try
             {
-                measures.Add(CrateMeasures.Of(thing.Recipe.ToRecipe()));
+                var recipe = carried[i].Recipe.ToRecipe();
+                measures.Add(CrateMeasures.Of(recipe));
+                recipes.Add(recipe);
+                charges.Add(now.ChargesWh is { } whs && i < whs.Length ? whs[i] : 0);
             }
             catch (ArgumentOutOfRangeException)
             {
@@ -1538,6 +1556,10 @@ public partial class Match : Node3D
         var text = BackpackText.Line(measures);
         backpackLine.Text = text;
         backpackLine.Visible = text.Length > 0;
+        var chargeText = BackpackText.Charges(recipes, now.ChargesWh is null ? null : charges);
+        chargeLine.Text = chargeText;
+        chargeLine.Visible = chargeText.Length > 0;
+        GD.Print($"match: cells: {chargeText}");
         GD.Print($"match: backpack carries {carried.Length}: {text}");
         if (now.Refusal != 0)
         {
@@ -1588,6 +1610,7 @@ public partial class Match : Node3D
         carried = [];
         carriedG = 0;
         backpackLine.Visible = false;
+        chargeLine.Visible = false;
         refusalLine.Visible = false;
         workSites.Visible = w.WorkSites;
         dayClock.Sample(w.DayMs, w.DayFixed, (long)Time.GetTicksMsec());
