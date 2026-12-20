@@ -108,6 +108,16 @@ public partial class Match : Node3D
     private Label handsLine = null!;
     private Label wornLine = null!;
     private Label movingLine = null!;
+    private Label abilityBar = null!;
+    private int toolInHand;
+    private ThingKind? toolKind;
+    private int lastHeld;
+    private int usedSlot;
+    private ulong usedAtMs;
+    private bool ability1WasDown;
+    private bool ability2WasDown;
+    private bool padAbility1Pressed;
+    private bool padAbility2Pressed;
     private Label stepsPanel = null!;
     private int oreTold = Silo.Ore;
     private Label workLine = null!;
@@ -425,6 +435,24 @@ public partial class Match : Node3D
         inBackpackLine = GearLine(hud, -192, -156);
         handsLine = GearLine(hud, -228, -192);
         wornLine = GearLine(hud, -264, -228);
+        // The two abilities of the tool in hand, bottom right: below the steps panel, clear of the work line, the
+        // channels panel and the bottom-left lines; shown only while a tool is in the tool hand (Ruling 11).
+        abilityBar = new Label
+        {
+            Visible = false,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            AnchorLeft = 1,
+            AnchorRight = 1,
+            AnchorTop = 1,
+            AnchorBottom = 1,
+            OffsetLeft = -760,
+            OffsetRight = -16,
+            OffsetTop = -44,
+            OffsetBottom = -16,
+            GrowHorizontal = Control.GrowDirection.Begin,
+        };
+        abilityBar.AddThemeFontSizeOverride("font_size", 20);
+        hud.AddChild(abilityBar);
         movingLine = new Label
         {
             Visible = false,
@@ -655,6 +683,33 @@ public partial class Match : Node3D
 
         wayWasDown = wayDown;
         padRunPressed = false;
+
+        // 2 and 3, or on the pad the D-pad left and right while work is held, press the two abilities of the tool in
+        // hand (Ruling 7); with no tool in hand nothing is sent. The edges are kept here, as for the way.
+        var ability1Down = Input.IsActionPressed("ability_1");
+        var ability2Down = Input.IsActionPressed("ability_2");
+        if (!smoke && hasControls && toolInHand != 0)
+        {
+            if (AbilityText.Pressed(ability1Down && !ability1WasDown, workHeld, padAbility1Pressed))
+            {
+                PressAbility(1);
+            }
+
+            if (AbilityText.Pressed(ability2Down && !ability2WasDown, workHeld, padAbility2Pressed))
+            {
+                PressAbility(2);
+            }
+        }
+
+        ability1WasDown = ability1Down;
+        ability2WasDown = ability2Down;
+        padAbility1Pressed = false;
+        padAbility2Pressed = false;
+        if (usedSlot != 0 && now - usedAtMs >= (ulong)AbilityText.UsedMs)
+        {
+            usedSlot = 0;
+            ShowAbilities();
+        }
 
         // A downed player reads no movement: the server holds its place, and no stale input is left to send.
         wish = !smoke && hasControls && !downed && standing && !workHeld ? Wish() : Vector2.Zero;
@@ -1112,6 +1167,13 @@ public partial class Match : Node3D
                 gamepadPlays = true;
                 padRunPressed = true;
                 break;
+            case InputEventJoypadButton when fromGamepad && (@event.IsActionPressed("put_down") || @event.IsActionPressed("give")):
+                // The D-pad left and right: with work held they press the two abilities, read and cleared in _Process;
+                // without, they put down and give in BackpackKeys.
+                gamepadPlays = true;
+                padAbility1Pressed |= @event.IsActionPressed("put_down");
+                padAbility2Pressed |= @event.IsActionPressed("give");
+                break;
             case InputEventJoypadButton or InputEventJoypadMotion when fromGamepad:
                 gamepadPlays = true;
                 break;
@@ -1439,6 +1501,9 @@ public partial class Match : Node3D
                 job = jobNow;
                 jobAtMs = Time.GetTicksMsec();
                 break;
+            case AbilityUsed used when welcome is not null:
+                ShowAbilityUsed(used);
+                break;
             case ServerFigures:
                 // The cell server's load figures are for the bots' measurement 1; the game has no use for them.
                 break;
@@ -1626,7 +1691,8 @@ public partial class Match : Node3D
 
     /// <summary>
     /// The press edges of E, G, R, L, H and U: pick up the nearest crate the client sees within reach (0 when it sees none, the
-    /// server may know better), put down the first carried crate, give it to the nearest player within reach.
+    /// server may know better), put down the first carried crate, give it to the nearest player within reach; H takes the
+    /// next tool after the one last held (Ruling 8).
     /// </summary>
     private void BackpackKeys()
     {
@@ -1639,7 +1705,10 @@ public partial class Match : Node3D
 
         pickUpWasDown = pickUpDown;
         var putDownDown = Input.IsActionPressed("put_down");
-        if (putDownDown && !putDownWasDown)
+        // While work is held the D-pad left and right are the abilities, and put down and give do nothing (Ruling 7);
+        // the edges are still kept, so letting go of work does not fire a press made while working.
+        var backpackKeysAct = AbilityText.BackpackKeysAct(workHeld);
+        if (backpackKeysAct && putDownDown && !putDownWasDown)
         {
             connection?.SendReliable(new PutDown(carried.Length > 0 ? carried[0].Id : 0));
             GD.Print("match: put down");
@@ -1647,7 +1716,7 @@ public partial class Match : Node3D
 
         putDownWasDown = putDownDown;
         var giveDown = Input.IsActionPressed("give");
-        if (giveDown && !giveWasDown)
+        if (backpackKeysAct && giveDown && !giveWasDown)
         {
             Give();
         }
@@ -1665,7 +1734,7 @@ public partial class Match : Node3D
         var handDown = Input.IsActionPressed("hand");
         if (handDown && !handWasDown)
         {
-            var (thingId, place) = ThingPick.ForHand([.. carried.Select(c => c.Id)], [.. carried.Select(c => c.Recipe.ToRecipe())], places, 0);
+            var (thingId, place) = ThingPick.ForHand([.. carried.Select(c => c.Id)], [.. carried.Select(c => c.Recipe.ToRecipe())], places, lastHeld);
             connection?.SendReliable(new PlaceThing(thingId, place));
             GD.Print("match: hand");
         }
@@ -1721,6 +1790,8 @@ public partial class Match : Node3D
     {
         carried = now.Carried ?? [];
         places = now.Places;
+        var inHandId = 0;
+        ThingKind? inHandKind = null;
         var measures = new List<CrateMeasures>();
         var looseMeasures = new List<CrateMeasures>();
         var recipes = new List<CrateRecipe>();
@@ -1742,6 +1813,12 @@ public partial class Match : Node3D
 
                 recipes.Add(recipe);
                 recipePlaces.Add(place);
+                if (place == (byte)GearPlace.Tool && inHandId == 0)
+                {
+                    inHandId = carried[i].Id;
+                    inHandKind = CellThings.KindOf(recipe);
+                }
+
                 lampList.Add((carried[i].Id, recipe));
                 lampWhs.Add(now.ChargesWh is { } w && i < w.Length ? w[i] : 0);
                 charges.Add(now.ChargesWh is { } whs && i < whs.Length ? whs[i] : 0);
@@ -1772,6 +1849,19 @@ public partial class Match : Node3D
         ShowGear(inBackpackLine, GearText.InBackpack(recipes, recipePlaces));
         ShowGear(handsLine, GearText.Hands(recipes, recipePlaces));
         ShowGear(wornLine, GearText.Worn(recipes, recipePlaces));
+        if (inHandId != toolInHand)
+        {
+            usedSlot = 0;
+        }
+
+        toolInHand = inHandId;
+        toolKind = inHandKind;
+        if (inHandId != 0)
+        {
+            lastHeld = inHandId;
+        }
+
+        ShowAbilities();
         var movingIndex = Array.FindIndex(carried, c => c.Id == now.MovingThingId);
         movingThingId = now.MovingThingId;
         movingTo = now.MovingTo;
@@ -1797,6 +1887,46 @@ public partial class Match : Node3D
         if (now.Refusal != 0)
         {
             ShowRefusal(now.Refusal);
+        }
+    }
+
+    /// <summary>Sends a press of the ability in a slot (1 or 2) of the tool in hand.</summary>
+    private void PressAbility(byte slot)
+    {
+        connection?.SendReliable(new UseAbility(toolInHand, slot));
+        GD.Print(string.Create(CultureInfo.InvariantCulture, $"match: ability {slot}"));
+    }
+
+    /// <summary>Marks the button of an answered press "used" for a while; an answer for a thing no longer in hand is ignored.</summary>
+    private void ShowAbilityUsed(AbilityUsed used)
+    {
+        if (toolInHand == 0 || used.ThingId != toolInHand || toolKind is not { } kind)
+        {
+            return;
+        }
+
+        var ability = ToolAbilities.InSlot(kind, used.Slot);
+        if (ability == ToolAbility.None)
+        {
+            return;
+        }
+
+        usedSlot = used.Slot;
+        usedAtMs = Time.GetTicksMsec();
+        GD.Print($"match: {AbilityText.Name(ability)} used");
+        ShowAbilities();
+    }
+
+    /// <summary>Sets the bar of the tool in hand, hidden while empty, and prints it when it changes.</summary>
+    private void ShowAbilities()
+    {
+        var text = AbilityText.Bar(toolKind, usedSlot);
+        var changed = text != abilityBar.Text;
+        abilityBar.Text = text;
+        abilityBar.Visible = text.Length > 0;
+        if (changed)
+        {
+            GD.Print(text.Length > 0 ? $"match: abilities {text}" : "match: abilities none");
         }
     }
 
@@ -1956,6 +2086,11 @@ public partial class Match : Node3D
         lampCarried = [];
         lampCharges = null;
         lampKey = "";
+        toolInHand = 0;
+        toolKind = null;
+        lastHeld = 0;
+        usedSlot = 0;
+        usedAtMs = 0;
         refusalLine.Visible = false;
         places = null;
         movingThingId = 0;
@@ -1967,7 +2102,7 @@ public partial class Match : Node3D
         job = null;
         jobAtMs = 0;
         workKey = "";
-        foreach (var line in new[] { inBackpackLine, handsLine, wornLine, movingLine, stepsPanel, workLine })
+        foreach (var line in new[] { inBackpackLine, handsLine, wornLine, abilityBar, movingLine, stepsPanel, workLine })
         {
             line.Text = "";
             line.Visible = false;

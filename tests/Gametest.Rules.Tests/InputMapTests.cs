@@ -5,7 +5,7 @@ namespace Gametest.Rules.Tests;
 public partial class InputMapTests
 {
     private static readonly string[] LookActions = ["look_left", "look_right", "look_up", "look_down"];
-    private static readonly string[] ComboActions = ["way"];
+    private static readonly string[] ComboActions = ["way", "ability_1", "ability_2"];
 
     [GeneratedRegex("""Object\(InputEventJoypadButton,.*?"button_index":(\d+)""")]
     private static partial Regex JoypadButton();
@@ -91,6 +91,21 @@ public partial class InputMapTests
         Assert.Contains("\"physical_keycode\":81,", actions["way"], StringComparison.Ordinal);
         Assert.Empty(GamepadControls(actions["way"]));
         Assert.Equal(["button 7"], GamepadControls(actions["run"]));
+        Assert.Equal(["button 15"], GamepadControls(actions["work"]));
+    }
+
+    [Fact]
+    public void TheAbilitiesAreTwoAndThreeWithThePadsDPadWhileWorking()
+    {
+        var actions = ClientProject.InputActions();
+        Assert.True(actions.ContainsKey("ability_1"), "ability_1 is missing");
+        Assert.True(actions.ContainsKey("ability_2"), "ability_2 is missing");
+        Assert.Contains("\"physical_keycode\":50,", actions["ability_1"], StringComparison.Ordinal);
+        Assert.Contains("\"physical_keycode\":51,", actions["ability_2"], StringComparison.Ordinal);
+        Assert.Empty(GamepadControls(actions["ability_1"]));
+        Assert.Empty(GamepadControls(actions["ability_2"]));
+        Assert.Equal(["button 13"], GamepadControls(actions["put_down"]));
+        Assert.Equal(["button 14"], GamepadControls(actions["give"]));
         Assert.Equal(["button 15"], GamepadControls(actions["work"]));
     }
 
