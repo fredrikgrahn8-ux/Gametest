@@ -6,6 +6,24 @@ namespace Gametest.Logic.Tests.Things;
 public class CrateMeasuresTests
 {
     [Fact]
+    public void ACellPackWeighsThirtyEightHundredTwelveGramsAndHoldsSixLitres()
+    {
+        var m = CrateMeasures.Of(CellThings.Pack);
+        Assert.Equal(3812, m.WeightG);
+        Assert.Equal(6000, m.VolumeMl);
+        Assert.Equal(400, m.FootprintCm2);
+    }
+
+    [Fact]
+    public void ACassetteWeighsElevenKilogramsAndHoldsTwentyFourLitres()
+    {
+        var m = CrateMeasures.Of(CellThings.Cassette);
+        Assert.Equal(11_318, m.WeightG);
+        Assert.Equal(24_000, m.VolumeMl);
+        Assert.Equal(1200, m.FootprintCm2);
+    }
+
+    [Fact]
     public void AFirstCrateWeighsFiveThousandEightHundredThreeGrams()
     {
         Assert.Equal(5803, CrateMeasures.Of(CrateRecipe.First).WeightG);
