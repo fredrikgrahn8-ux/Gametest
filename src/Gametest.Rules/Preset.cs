@@ -147,7 +147,8 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
         "cassette" => CellThings.Cassette,
         "tool" => GearThings.TestTool,
         "suit" => GearThings.TestSuit,
-        _ => throw new InvalidDataException($"Crate {crateNumber} of the preset has the recipe \"{recipe}\"; it can be first, heavy, pack, cassette, tool or suit."),
+        "torch" => GearThings.CuttingTorch,
+        _ => throw new InvalidDataException($"Crate {crateNumber} of the preset has the recipe \"{recipe}\"; it can be first, heavy, pack, cassette, tool, suit or torch."),
     };
 
     // A thing's charge in Wh: -1 when it holds none to book (a crate); a pack or cassette has its "chargeWh" or its full capacity.

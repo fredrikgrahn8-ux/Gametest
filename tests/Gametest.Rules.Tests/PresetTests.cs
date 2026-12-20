@@ -439,11 +439,19 @@ public class PresetTests
         Assert.Throws<InvalidDataException>(() => Preset.Parse("{" + OnePlace + $$""", "crates": [ { "xCm": 1, "zCm": 2, "recipe": "{{recipe}}", "chargeWh": 5 } ] }"""));
 
     [Fact]
+    public void ATorchRecipeParses()
+    {
+        var preset = Preset.Parse("{" + OnePlace + """, "crates": [ { "xCm": 1, "zCm": 2, "recipe": "torch" } ] }""");
+
+        Assert.Equal(GearThings.CuttingTorch, preset.Crates[0].Recipe);
+    }
+
+    [Fact]
     public void AnUnknownRecipeIsRefusedWithTheNewList()
     {
         var refusal = Assert.Throws<InvalidDataException>(() => Preset.Parse("{" + OnePlace + """, "crates": [ { "xCm": 1, "zCm": 2, "recipe": "spade" } ] }"""));
 
         Assert.Contains("\"spade\"", refusal.Message, StringComparison.Ordinal);
-        Assert.EndsWith("it can be first, heavy, pack, cassette, tool or suit.", refusal.Message, StringComparison.Ordinal);
+        Assert.EndsWith("it can be first, heavy, pack, cassette, tool, suit or torch.", refusal.Message, StringComparison.Ordinal);
     }
 }

@@ -1,3 +1,4 @@
+using Gametest.Logic.Things;
 using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules.Tests;
@@ -42,13 +43,45 @@ public class ThingPickTests
         Assert.Equal(1, ThingPick.NearestCrate(seen, 0, 0, 200, []));
     }
 
+    private static readonly CrateRecipe Crate = CrateRecipe.First;
+    private static readonly CrateRecipe Tool = GearThings.TestTool;
+    private static readonly CrateRecipe Torch = GearThings.CuttingTorch;
+
     [Fact]
-    public void ForHandPutsAwayWhatIsInTheToolHandElseTakesInHand()
+    public void HandPutsBackTheToolInHand()
     {
-        Assert.Equal((0, (byte)17), ThingPick.ForHand([5, 6], [0, 3]));
-        Assert.Equal((5, (byte)0), ThingPick.ForHand([5, 6], [17, 3]));
-        Assert.Equal((0, (byte)17), ThingPick.ForHand([5, 6], null));
+        Assert.Equal((5, (byte)0), ThingPick.ForHand([5, 6], [Tool, Torch], [17, 0], 0));
+        Assert.Equal((0, (byte)17), ThingPick.ForHand([5, 6], [Crate, Crate], [0, 3], 0));
+        Assert.Equal((0, (byte)17), ThingPick.ForHand([5, 6], [Crate, Crate], null, 0));
     }
+
+    [Fact]
+    public void HandTakesTheNextToolAfterTheLastHeld()
+    {
+        IReadOnlyList<int> carried = [4, 5, 6];
+        IReadOnlyList<CrateRecipe> recipes = [Crate, Tool, Torch];
+        IReadOnlyList<byte> places = [0, 0, 0];
+
+        Assert.Equal((5, (byte)17), ThingPick.ForHand(carried, recipes, places, 0));
+        Assert.Equal((6, (byte)17), ThingPick.ForHand(carried, recipes, places, 5));
+        Assert.Equal((5, (byte)17), ThingPick.ForHand(carried, recipes, places, 6));
+    }
+
+    [Fact]
+    public void HandWithOneToolTakesIt() =>
+        Assert.Equal((5, (byte)17), ThingPick.ForHand([4, 5], [Crate, Tool], [0, 0], 5));
+
+    [Fact]
+    public void HandWithNoToolAsksTheServer() =>
+        Assert.Equal((0, (byte)17), ThingPick.ForHand([4, 5], [Crate, Crate], [0, 0], 0));
+
+    [Fact]
+    public void AStaleLastHeldStartsFromTheTop() =>
+        Assert.Equal((5, (byte)17), ThingPick.ForHand([4, 5, 6], [Crate, Tool, Torch], [0, 0, 0], 99));
+
+    [Fact]
+    public void ShortRecipesAreRefused() =>
+        Assert.Throws<ArgumentException>(() => ThingPick.ForHand([4, 5], [Crate], [0, 0], 0));
 
     [Fact]
     public void ForWearTakesOffTheFirstWornElsePutsOnInTheChestPlate()

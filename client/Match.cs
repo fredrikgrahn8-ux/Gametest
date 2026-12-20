@@ -1665,7 +1665,7 @@ public partial class Match : Node3D
         var handDown = Input.IsActionPressed("hand");
         if (handDown && !handWasDown)
         {
-            var (thingId, place) = ThingPick.ForHand([.. carried.Select(c => c.Id)], places);
+            var (thingId, place) = ThingPick.ForHand([.. carried.Select(c => c.Id)], [.. carried.Select(c => c.Recipe.ToRecipe())], places, 0);
             connection?.SendReliable(new PlaceThing(thingId, place));
             GD.Print("match: hand");
         }

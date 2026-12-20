@@ -1063,14 +1063,14 @@ public sealed class CellHost
                             {
                                 log.WriteLine(string.Create(
                                     CultureInfo.InvariantCulture,
-                                    $"ability: player {envelope.PlayerId} used {press.Ability} of the {CrateLook.Name(press.Tool)}"));
+                                    $"ability: player {envelope.PlayerId} used {AbilityText.Name(press.Ability)} of the {CrateLook.Name(press.Tool)}"));
                                 toPlayers.Add((envelope.PlayerId, true, new AbilityUsed(use.ThingId, use.Slot)));
                             }
                             else
                             {
                                 log.WriteLine(string.Create(
                                     CultureInfo.InvariantCulture,
-                                    $"ability: player {envelope.PlayerId} pressed {use.Slot}, refused: {press.Refusal}"));
+                                    $"ability: player {envelope.PlayerId} pressed {use.Slot}, refused: {BackpackText.Refusal((byte)press.Refusal)}"));
                                 if (cell.BackpackOf(envelope.PlayerId, press.Refusal) is { } refused)
                                 {
                                     toPlayers.Add((envelope.PlayerId, true, refused));

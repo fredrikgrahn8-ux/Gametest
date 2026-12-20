@@ -40,9 +40,17 @@ public class BackpackTextTests
     [InlineData(8, "that place is taken")]
     [InlineData(9, "busy with another")]
     [InlineData(10, "nothing to put there")]
-    [InlineData(11, "")]
+    [InlineData(11, "not in hand")]
+    [InlineData(12, "no such ability")]
     public void EachRefusalHasItsWords(byte code, string expected) =>
         Assert.Equal(expected, BackpackText.Refusal(code));
+
+    [Fact]
+    public void TheAbilityRefusalsHaveWords()
+    {
+        Assert.Equal("not in hand", BackpackText.Refusal(11));
+        Assert.Equal("no such ability", BackpackText.Refusal(12));
+    }
 
     [Fact]
     public void AFullCassetteReadsTenOfTen() =>
