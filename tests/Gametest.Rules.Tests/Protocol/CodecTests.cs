@@ -35,6 +35,7 @@ public class CodecTests
         new GiveThing(4, 9),
         new BackpackNow([new ThingSeen(1, 0, 0, CrateRecipeWire.Of(CrateRecipe.First))], 0),
         new BackpackNow([], 6),
+        new BackpackNow([new ThingSeen(2, 0, 0, CrateRecipeWire.Of(CrateRecipe.First)), new ThingSeen(1, 0, 0, CrateRecipeWire.Of(CrateRecipe.First))], 0, [10_000, 0]),
     ];
 
     public static TheoryData<int> Messages => [.. Enumerable.Range(0, AllMessages.Length)];
@@ -72,6 +73,7 @@ public class CodecTests
             var actual = Assert.IsType<BackpackNow>(decoded);
             Assert.Equal(backpack.Carried, actual.Carried);
             Assert.Equal(backpack.Refusal, actual.Refusal);
+            Assert.Equal(backpack.ChargesWh, actual.ChargesWh);
         }
         else if (message is TracesNear marks)
         {
@@ -736,7 +738,17 @@ public class CodecTests
     }
 
     [Fact]
-    public void ProtocolVersionIsTwelve() => Assert.Equal(12, Gametest.Rules.Protocol.Protocol.Version);
+    public void AnOlderBackpackNowWithoutKeyTwoDecodesWithNullCharges()
+    {
+        var old = MessagePack.MessagePackSerializer.Serialize(new object[] { Array.Empty<object>(), (byte)0 });
+
+        var back = MessagePack.MessagePackSerializer.Deserialize<BackpackNow>(old);
+
+        Assert.Null(back.ChargesWh);
+    }
+
+    [Fact]
+    public void ProtocolVersionIsThirteen() => Assert.Equal(13, Gametest.Rules.Protocol.Protocol.Version);
 
     [Fact]
     public void AFullThingsNearWithTheWidestValuesFitsAPacket()

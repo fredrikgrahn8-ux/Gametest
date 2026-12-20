@@ -5,7 +5,7 @@ namespace Gametest.Rules.Protocol;
 /// <summary>Constants both sides of the wire agree on.</summary>
 public static class Protocol
 {
-    public const int Version = 12;
+    public const int Version = 13;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
 
@@ -444,8 +444,11 @@ public enum ThingRefusal : byte
 /// Server to client, reliable: the crates the receiver carries now (each with its recipe; its place is 0, 0), and
 /// <paramref name="Refusal"/>, a <see cref="ThingRefusal"/> as a byte, 0 when nothing was refused. Sent after a
 /// welcome and a hand-over, whenever the carried crates change, and whenever an action is refused.
+/// <paramref name="ChargesWh"/> is the charge in Wh of each entry of <paramref name="Carried"/>, in the same order
+/// (0 for a crate); null from an older sender.
 /// </summary>
 [MessagePackObject]
 public sealed record BackpackNow(
     [property: Key(0)] ThingSeen[] Carried,
-    [property: Key(1)] byte Refusal) : IMessage;
+    [property: Key(1)] byte Refusal,
+    [property: Key(2)] int[]? ChargesWh = null) : IMessage;

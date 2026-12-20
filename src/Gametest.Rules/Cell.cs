@@ -241,6 +241,23 @@ public sealed class Cell
     /// <summary>Whether a booking of the thing is on its way to the ledger.</summary>
     public bool IsPending(int thingId) => pending.ContainsKey(thingId);
 
+    /// <summary>The charge in Wh of each cell thing, by id; the cell server sets the preset's, and every cell server has the same.</summary>
+    public IReadOnlyList<(int Id, int ChargeWh)> Charges { get; init; } = [];
+
+    /// <summary>The listed charge of a thing in Wh; 0 for a crate or an unknown id.</summary>
+    public int ChargeOf(int thingId)
+    {
+        foreach (var (id, chargeWh) in Charges)
+        {
+            if (id == thingId)
+            {
+                return chargeWh;
+            }
+        }
+
+        return 0;
+    }
+
     /// <summary>
     /// What a member carries, each crate with its recipe (an id without a known recipe is left out), and a refusal;
     /// null for a player that is not a member.
@@ -252,9 +269,11 @@ public sealed class Cell
     public BackpackNow BackpackWith(IEnumerable<int> carried, ThingRefusal refusal)
     {
         ArgumentNullException.ThrowIfNull(carried);
+        var known = carried.Where(recipes.ContainsKey).ToList();
         return new BackpackNow(
-            [.. carried.Where(recipes.ContainsKey).Select(id => new ThingSeen(id, 0, 0, CrateRecipeWire.Of(recipes[id])))],
-            (byte)refusal);
+            [.. known.Select(id => new ThingSeen(id, 0, 0, CrateRecipeWire.Of(recipes[id])))],
+            (byte)refusal,
+            [.. known.Select(ChargeOf)]);
     }
 
     /// <summary>
