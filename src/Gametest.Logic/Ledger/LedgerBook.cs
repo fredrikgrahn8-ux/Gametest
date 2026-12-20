@@ -121,7 +121,7 @@ public sealed class LedgerBook
             if (balance == 1 && LedgerAssets.IsThing(asset) && LedgerAccount.TryParse(account, out var parsed) && parsed.IsHolder)
             {
                 var (x, z) = parsed.Kind == AccountKind.Ground ? _places.GetValueOrDefault(asset) : default;
-                things.Add(new ThingHolding(asset, account, x, z));
+                things.Add(new ThingHolding(asset, account, x, z, BalanceOf($"thing:{asset["crate-".Length..]}")));
             }
         }
 

@@ -190,4 +190,16 @@ public class TransferTests
     [Fact]
     public void AThingAccountMayGiveCellsToAPlayer() =>
         Assert.Equal(BookOutcome.Booked, Transfer.Check(Make(from: "thing:7", to: "player:1", amount: 5)));
+
+    [Fact]
+    public void ACellsTransferFromAThingToTheBurnedSinkIsBooked() =>
+        Assert.Equal(BookOutcome.Booked, Transfer.Check(Make(from: "thing:7", to: "sink:burned", amount: 5)));
+
+    [Fact]
+    public void AMisspeltBurnedSinkIsUnknown() =>
+        Assert.Equal(BookOutcome.UnknownAccount, Transfer.Check(Make(from: "thing:7", to: "sink:burnt", amount: 5)));
+
+    [Fact]
+    public void ACrateFromAPlayerToTheBurnedSinkIsBooked() =>
+        Assert.Equal(BookOutcome.Booked, Transfer.Check(new Transfer("k1", "player:1", "sink:burned", 1, "x", "crate-7")));
 }

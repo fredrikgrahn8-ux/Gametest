@@ -7,7 +7,7 @@ public static class LedgerNames
     public static readonly IReadOnlyList<string> Sources = ["trial-grant", "world-placed", "world-charged"];
 
     /// <summary>The named sinks.</summary>
-    public static readonly IReadOnlyList<string> Sinks = ["trial-upkeep"];
+    public static readonly IReadOnlyList<string> Sinks = ["trial-upkeep", "burned"];
 
     /// <summary>Whether an account is allowed: a player, the ground or a thing always, a source or a sink only by a listed name.</summary>
     /// <param name="account">The account.</param>

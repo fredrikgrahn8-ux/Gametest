@@ -61,8 +61,9 @@ public sealed class PostgresLedgerStore : ILedgerStore
 
     // Only valid assets are ever booked, so every asset other than cells is a thing; COLLATE "C" orders as ordinal does.
     private const string ThingsQuery = """
-        SELECT b.asset, b.account, COALESCE(p.x_cm, 0), COALESCE(p.z_cm, 0)
+        SELECT b.asset, b.account, COALESCE(p.x_cm, 0), COALESCE(p.z_cm, 0), COALESCE(c.balance, 0)
         FROM ledger_balances b LEFT JOIN ledger_places p ON p.asset = b.asset AND b.account = 'ground'
+        LEFT JOIN ledger_balances c ON c.asset = 'cells' AND c.account = 'thing:' || substring(b.asset from 7)
         WHERE b.balance = 1 AND b.asset <> 'cells' AND (b.account LIKE 'player:%' OR b.account = 'ground')
         ORDER BY b.asset COLLATE "C"
         """;
@@ -154,7 +155,7 @@ public sealed class PostgresLedgerStore : ILedgerStore
                 var things = new List<ThingHolding>();
                 while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
                 {
-                    things.Add(new ThingHolding(reader.GetString(0), reader.GetString(1), reader.GetInt32(2), reader.GetInt32(3)));
+                    things.Add(new ThingHolding(reader.GetString(0), reader.GetString(1), reader.GetInt32(2), reader.GetInt32(3), reader.GetInt64(4)));
                 }
 
                 return things;

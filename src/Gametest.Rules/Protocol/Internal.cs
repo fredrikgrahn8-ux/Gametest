@@ -336,7 +336,8 @@ public sealed record ThingOwner(
     [property: Key(0)] string Asset,
     [property: Key(1)] string Owner,
     [property: Key(2)] int XCm,
-    [property: Key(3)] int ZCm);
+    [property: Key(3)] int ZCm,
+    [property: Key(4)] long? ChargeWh = null);
 
 /// <summary>Economy service to the asker: every thing a player or the ground holds now, in asset order.</summary>
 [MessagePackObject]

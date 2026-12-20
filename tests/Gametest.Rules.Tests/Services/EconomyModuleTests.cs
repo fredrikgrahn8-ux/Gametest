@@ -77,7 +77,7 @@ public class EconomyModuleTests
         Assert.Equal(new BookReply("place-crate-2", (byte)BookOutcome.Booked), await BookAsync(module, Thing("place-crate-2", "source:world-placed", "ground", 9, 9) with { Asset = "crate-2" }));
         Assert.Equal(new BookReply("pick-2-4-1", (byte)BookOutcome.Booked), await BookAsync(module, Thing("pick-2-4-1", "ground", "player:4") with { Asset = "crate-2" }));
 
-        Assert.Equal([new ThingOwner("crate-1", "ground", 250, -75), new ThingOwner("crate-2", "player:4", 0, 0)], (await ThingsAsync(module)).Things);
+        Assert.Equal([new ThingOwner("crate-1", "ground", 250, -75, 0), new ThingOwner("crate-2", "player:4", 0, 0, 0)], (await ThingsAsync(module)).Things);
     }
 
     [Fact]
@@ -89,7 +89,7 @@ public class EconomyModuleTests
         Assert.Equal(new BookReply("pick-1-1-9", (byte)BookOutcome.Booked), await BookAsync(module, Thing("pick-1-1-9", "ground", "player:1")));
         Assert.Equal(new BookReply("pick-1-2-9", (byte)BookOutcome.Lacking), await BookAsync(module, Thing("pick-1-2-9", "ground", "player:2")));
 
-        Assert.Equal([new ThingOwner("crate-1", "player:1", 0, 0)], (await ThingsAsync(module)).Things);
+        Assert.Equal([new ThingOwner("crate-1", "player:1", 0, 0, 0)], (await ThingsAsync(module)).Things);
     }
 
     [Fact]
@@ -122,5 +122,26 @@ public class EconomyModuleTests
         Assert.Equal([new ThingHolding("crate-1", "ground", -5, 6)], await store.ThingsAsync(CancellationToken.None));
         Assert.Equal(new LedgerSum(1, 1, 0, 3), await store.SumAsync("crate-1", CancellationToken.None));
         Assert.Equal(new LedgerSum(0, 0, 0, 0), await store.SumAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task TheThingsAnswerCarriesTheChargeLeftAfterABurn()
+    {
+        var module = new EconomyModule(new MemoryLedgerStore());
+        await BookAsync(module, Thing("place-crate-18", "source:world-placed", "ground", 1, 2) with { Asset = "crate-18" });
+        await BookAsync(module, ThingBookings.Charge(18, 20));
+        await BookAsync(module, ThingBookings.Burn(18, 5, 1, 1, 10));
+
+        Assert.Equal([new ThingOwner("crate-18", "ground", 1, 2, 15)], (await ThingsAsync(module)).Things);
+    }
+
+    [Fact]
+    public void AThingOwnerWithoutKeyFourDecodesWithNoCharge()
+    {
+        var old = MessagePack.MessagePackSerializer.Serialize(new object[] { "crate-1", "ground", 1, 2 });
+
+        var owner = MessagePack.MessagePackSerializer.Deserialize<ThingOwner>(old);
+
+        Assert.Null(owner.ChargeWh);
     }
 }

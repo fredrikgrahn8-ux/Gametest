@@ -48,4 +48,43 @@ public class ThingBookingsTests
         Assert.Equal(10_000, book.BalanceOf("thing:17"));
         Assert.True(book.Sum().Holds);
     }
+
+    [Fact]
+    public void BurnMovesCellsFromTheThingToTheBurnedSink()
+    {
+        var request = ThingBookings.Burn(18, 5, 2, 7, 1234);
+
+        Assert.Equal(new BookRequest("burn-18-2-7-1234", "thing:18", "sink:burned", 5, "burned", "cells", 0, 0), request);
+        Assert.Equal(ThingBookings.Burned, request.To);
+    }
+
+    [Fact]
+    public void BurnOfNoThingNoChargeOrANegativeServerIsRefused()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => ThingBookings.Burn(0, 1, 1, 1, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ThingBookings.Burn(1, 0, 1, 1, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ThingBookings.Burn(1, 1, -1, 1, 1));
+    }
+
+    [Fact]
+    public void TheLongestBurnKeyIsWithinTheLimitAndBooked()
+    {
+        var request = ThingBookings.Burn(int.MaxValue, 1, int.MaxValue, long.MaxValue, uint.MaxValue);
+
+        Assert.Equal(57, request.Key.Length);
+        Assert.Equal(BookOutcome.Booked, Transfer.Check(ToTransfer(request)));
+    }
+
+    [Fact]
+    public void BurnBookedThenSentAgainIsDuplicateAndMoreThanTheChargeLacks()
+    {
+        var book = new LedgerBook();
+        book.Book(ToTransfer(ThingBookings.Charge(18, 20)));
+        var burn = ToTransfer(ThingBookings.Burn(18, 5, 1, 1, 10));
+
+        Assert.Equal(BookOutcome.Booked, book.Book(burn));
+        Assert.Equal(BookOutcome.Duplicate, book.Book(burn));
+        Assert.Equal(15, book.BalanceOf("thing:18"));
+        Assert.Equal(BookOutcome.Lacking, book.Book(ToTransfer(ThingBookings.Burn(18, 16, 1, 1, 11))));
+    }
 }

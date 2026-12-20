@@ -433,4 +433,68 @@ public class LedgerBookTests
         Assert.DoesNotContain(book.Things(), t => t.Owner.StartsWith("thing:", StringComparison.Ordinal));
         Assert.Equal(10_000, book.Sum().Exists);
     }
+
+    private static Transfer Charged(int thing, long wh) => new($"charge-{thing}", "source:world-charged", $"thing:{thing}", wh, "charged");
+
+    private static Transfer Burn(string key, int thing, long wh) => new(key, $"thing:{thing}", "sink:burned", wh, "burned");
+
+    [Fact]
+    public void BurningChargeMovesItToTheSinkAndTheSumHolds()
+    {
+        var book = new LedgerBook();
+        book.Book(Charged(3, 30));
+
+        Assert.Equal(BookOutcome.Booked, book.Book(Burn("b1", 3, 12)));
+
+        Assert.Equal(18, book.BalanceOf("thing:3"));
+        var sum = book.Sum();
+        Assert.Equal(18, sum.Exists);
+        Assert.Equal(30, sum.Sourced);
+        Assert.Equal(12, sum.Sunk);
+        Assert.True(sum.Holds);
+    }
+
+    [Fact]
+    public void BurningMoreThanTheChargeLacksAndLeavesTheBalance()
+    {
+        var book = new LedgerBook();
+        book.Book(Charged(3, 30));
+        book.Book(Burn("b1", 3, 12));
+
+        Assert.Equal(BookOutcome.Lacking, book.Book(Burn("b2", 3, 19)));
+        Assert.Equal(18, book.BalanceOf("thing:3"));
+        Assert.Equal(BookOutcome.Booked, book.Book(Burn("b3", 3, 18)));
+        Assert.Equal(0, book.BalanceOf("thing:3"));
+        Assert.True(book.Sum().Holds);
+    }
+
+    [Fact]
+    public void ABurnWithTheSameKeyIsDuplicateAndMovesNothing()
+    {
+        var book = new LedgerBook();
+        book.Book(Charged(3, 30));
+        book.Book(Burn("b1", 3, 12));
+        var before = book.Sum();
+
+        Assert.Equal(BookOutcome.Duplicate, book.Book(Burn("b1", 3, 12)));
+        Assert.Equal(before, book.Sum());
+    }
+
+    [Fact]
+    public void TheThingsAnswerCarriesEachThingsCharge()
+    {
+        var book = new LedgerBook();
+        book.Book(Move("place-crate-3", "source:world-placed", "ground", "crate-3"), 5, 6);
+        book.Book(Move("place-crate-4", "source:world-placed", "ground", "crate-4"), 7, 8);
+        book.Book(Charged(3, 30));
+
+        Assert.Equal(
+            [new ThingHolding("crate-3", "ground", 5, 6, 30), new ThingHolding("crate-4", "ground", 7, 8, 0)],
+            book.Things());
+
+        book.Book(Burn("b1", 3, 12));
+
+        Assert.Equal(18, book.Things()[0].ChargeWh);
+        Assert.Equal(2, book.Things().Count);
+    }
 }
