@@ -52,7 +52,7 @@ public class CrateLookTests
 
     [Fact]
     public void AnUndefinedKindHasNoName() =>
-        Assert.Throws<ArgumentOutOfRangeException>(() => CrateLook.Name((ThingKind)5));
+        Assert.Throws<ArgumentOutOfRangeException>(() => CrateLook.Name((ThingKind)6));
 
     [Fact]
     public void ATestToolAndATestSuitAreLabelledByTheirNamesAndWeights()

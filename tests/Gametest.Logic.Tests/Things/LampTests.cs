@@ -47,4 +47,8 @@ public class LampTests
         Assert.Equal(3, Lamp.DrawFrom([(1, ThingKind.Tool, 5), (2, ThingKind.Suit, 5), (3, ThingKind.Pack, 30)]));
         Assert.Equal(0, Lamp.DrawFrom([(1, ThingKind.Tool, 5)]));
     }
+
+    [Fact]
+    public void ALampNeverDrawsFromATorch() =>
+        Assert.Equal(2, Lamp.DrawFrom([(1, ThingKind.Torch, 5), (2, ThingKind.Pack, 30)]));
 }

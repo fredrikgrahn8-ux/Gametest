@@ -30,7 +30,7 @@ public static class CrateLook
         ThingKind.Crate => "crate",
         ThingKind.Pack => "cell pack",
         ThingKind.Cassette => "cassette",
-        ThingKind.Tool => "test tool",
+        ThingKind.Tool or ThingKind.Torch => "test tool",
         ThingKind.Suit => "test suit",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "kind is not a thing kind."),
     };

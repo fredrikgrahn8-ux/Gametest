@@ -73,7 +73,7 @@ public class CellThingsTests
     [Fact]
     public void AnUndefinedKindIsRefused()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => CellThings.CapacityWh((ThingKind)5));
+        Assert.Throws<ArgumentOutOfRangeException>(() => CellThings.CapacityWh((ThingKind)6));
     }
 
     [Fact]
@@ -111,5 +111,13 @@ public class CellThingsTests
         Assert.False(CellThings.IsCell(ThingKind.Crate));
         Assert.False(CellThings.IsCell(ThingKind.Tool));
         Assert.False(CellThings.IsCell(ThingKind.Suit));
+    }
+
+    [Fact]
+    public void TheTorchIsNotACell()
+    {
+        Assert.Equal(ThingKind.Torch, CellThings.KindOf(GearThings.CuttingTorch));
+        Assert.Equal(0, CellThings.CapacityWh(ThingKind.Torch));
+        Assert.False(CellThings.IsCell(ThingKind.Torch));
     }
 }

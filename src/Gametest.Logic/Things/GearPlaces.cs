@@ -35,10 +35,10 @@ public static class GearPlaces
     public static IReadOnlyList<GearPlace> In(GearGroup group) =>
         All.Where(p => GroupOf(p) == group).ToArray();
 
-    /// <summary>The places a kind goes in: the tool the tool hand, the suit the chest plate, the rest none.</summary>
+    /// <summary>The places a kind goes in: the tool and the torch the tool hand, the suit the chest plate, the rest none.</summary>
     public static IReadOnlyList<GearPlace> PlacesFor(ThingKind kind) => kind switch
     {
-        ThingKind.Tool => [GearPlace.Tool],
+        ThingKind.Tool or ThingKind.Torch => [GearPlace.Tool],
         ThingKind.Suit => [GearPlace.ChestPlate],
         _ => [],
     };
