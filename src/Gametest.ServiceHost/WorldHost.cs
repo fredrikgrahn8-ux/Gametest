@@ -10,7 +10,7 @@ namespace Gametest.ServiceHost;
 /// <summary>
 /// Runs the world module over NATS: the <see cref="World"/>, the ownership <see cref="Registry"/> and the registry's
 /// store. The subscription and the clock only queue; the one loop is the only place that touches the world, the
-/// registry and the store, and it sends the replies, so all three stay single-threaded. Once a second, after the check
+/// registry, the store and the players in transit, and it sends the replies, so all of them stay single-threaded. Once a second, after the check
 /// for silent servers, the registry's cell manager may change the map by load.
 /// </summary>
 public sealed class WorldHost(World world, Registry registry, IRegistryStore store, string presetJson, INatsClient nats, TextWriter log, TimeProvider time)
@@ -26,6 +26,9 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
     // ones handed out, by a registration, a replacement or a move, so a number handed out is always higher than every
     // number handed out before it.
     private readonly Queue<long> spareFences = [];
+
+    // The players each cell server has in transit; single-threaded, so touched only by the one loop.
+    private readonly ClaimsInTransit transit = new();
 
     /// <summary>
     /// The world's clock, picked once as the world module starts: the preset's start time of day now. Every cell server
@@ -160,16 +163,15 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
         }
 
         var verdict = registry.Report(report.Server, report.Fence, report.Players.Length, report.Loads, time.GetUtcNow());
-        var map = registry.Map;
-        if (verdict == Verdict.Accepted
-            && !await store.WriteOwnedAsync(report.Server, report.Fence, map.Version, report.Players, cancellation).ConfigureAwait(false))
+        var reply = await ClaimHandOver.AnswerAsync(report, verdict, registry.Map, transit, store, cancellation).ConfigureAwait(false);
+        if (verdict == Verdict.Accepted && reply.Verdict != Verdict.Accepted)
         {
-            verdict = Verdict.Replaced;
             await log.WriteLineAsync($"the registry's store refused cell server {report.Server}'s players under fencing number {report.Fence}; it is told it was replaced").ConfigureAwait(false);
         }
 
-        var current = map.Servers.FirstOrDefault(s => s.Server == report.Server)?.Current ?? report.Fence;
-        await ReplyAsync(item, Codec.EncodeInternal(new OwnedReply(verdict, current, map, report.Number)), cancellation).ConfigureAwait(false);
+        verdict = reply.Verdict;
+        var current = reply.Fence;
+        await ReplyAsync(item, Codec.EncodeInternal(reply), cancellation).ConfigureAwait(false);
 
         if (verdict == Verdict.Accepted && acceptedSaid.Add((report.Server, report.Fence)))
         {
@@ -198,6 +200,12 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
         }
 
         await store.SaveMapAsync(change.Map, cancellation).ConfigureAwait(false);
+        foreach (var move in change.Moves)
+        {
+            // The replaced server's rows are gone with the map; its transits and completions go with them.
+            transit.Forget(move.From);
+        }
+
         await nats.PublishAsync(Subjects.PartitionChanged, Codec.EncodeInternal(change), cancellationToken: cancellation).ConfigureAwait(false);
         foreach (var move in change.Moves)
         {

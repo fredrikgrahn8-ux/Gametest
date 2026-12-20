@@ -509,6 +509,34 @@ public class CodecTests
     }
 
     [Fact]
+    public void ReportAndReplyKeepThePlayersInTransit()
+    {
+        var report = Codec.DecodeInternal<OwnedReport>(Codec.EncodeInternal(new OwnedReport(2, 9, [4], null, 17, [new InTransit(7, 2)])));
+        Assert.Equal([new InTransit(7, 2)], report.Transit);
+        var reply = Codec.DecodeInternal<OwnedReply>(Codec.EncodeInternal(new OwnedReply(Verdict.Accepted, 9, SampleMap(), 17, [7])));
+        Assert.Equal([7], reply.Taken);
+    }
+
+    [Fact]
+    public void AReportAndAReplyFromBeforeTheTransitDecodeWithNone()
+    {
+        int[] players = [4];
+        var report = Codec.DecodeInternal<OwnedReport>(MessagePackSerializer.Serialize(new object[] { 2, 9L, players, Array.Empty<CellLoad>(), 17L }));
+        Assert.Empty(report.Transit);
+        var reply = Codec.DecodeInternal<OwnedReply>(MessagePackSerializer.Serialize(new object[] { (int)Verdict.Accepted, 9L, SampleMap(), 17L }));
+        Assert.Empty(reply.Taken);
+    }
+
+    [Fact]
+    public void AReportWithAPlayerBothOwnedAndInTransitIsRefused()
+    {
+        Assert.False(new OwnedReport(2, 9, [7], null, 17, [new InTransit(7, 3)]).IsValid());
+        Assert.Null(Codec.TryDecodeInternal<OwnedReport>(Codec.EncodeInternal(new OwnedReport(2, 9, [7], null, 17, [new InTransit(7, 3)]))));
+        Assert.Null(Codec.TryDecodeInternal<OwnedReport>(Codec.EncodeInternal(new OwnedReport(2, 9, [4], null, 17, [new InTransit(7, 0)]))));
+        Assert.Null(Codec.TryDecodeInternal<OwnedReport>(Codec.EncodeInternal(new OwnedReport(2, 9, [4], null, 17, [new InTransit(0, 3)]))));
+    }
+
+    [Fact]
     public void AReportWithABadLoadIsRefused()
     {
         Assert.Null(Codec.TryDecodeInternal<OwnedReport>(Codec.EncodeInternal(new OwnedReport(2, 9, [4], [new CellLoad(4, 0, 0, 1)]))));

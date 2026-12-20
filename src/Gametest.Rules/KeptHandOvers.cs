@@ -37,8 +37,43 @@ public sealed class KeptHandOvers(uint keepTurns, uint quietTurns)
         }
     }
 
+    /// <summary>Each kept player with its current target, in player order.</summary>
+    public IReadOnlyList<InTransit> InTransit() =>
+        [.. _kept.OrderBy(p => p.Key).Select(p => new InTransit(p.Key, p.Value.Target))];
+
     /// <summary>Drops the player's hand-over, as when it left; whether one was kept.</summary>
     public bool Forget(int playerId) => _kept.Remove(playerId);
+
+    /// <summary>
+    /// The world module says the players <paramref name="taken"/> were claimed by the targets the report it answers
+    /// <paramref name="listed"/> for them. Each is forgotten only when its kept hand-over still goes to that listed
+    /// target: one sent again since, to a new target, is kept, for the target that took it may have fallen. Returns the
+    /// players forgotten, in order.
+    /// </summary>
+    public IReadOnlyList<int> ForgetTaken(IReadOnlyList<int> taken, IReadOnlyList<InTransit> listed)
+    {
+        ArgumentNullException.ThrowIfNull(taken);
+        ArgumentNullException.ThrowIfNull(listed);
+        var targets = new Dictionary<int, int>();
+        foreach (var t in listed)
+        {
+            targets[t.PlayerId] = t.Target;
+        }
+
+        List<int> forgotten = [];
+        foreach (var playerId in taken.Distinct().Order())
+        {
+            if (targets.TryGetValue(playerId, out var target)
+                && _kept.TryGetValue(playerId, out var kept)
+                && kept.Target == target)
+            {
+                _kept.Remove(playerId);
+                forgotten.Add(playerId);
+            }
+        }
+
+        return forgotten;
+    }
 
     /// <summary>
     /// Drops, at <paramref name="turn"/>, each hand-over whose player's states have not come for more than the quiet
