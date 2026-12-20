@@ -506,6 +506,9 @@ public enum JobPause : byte
 
     /// <summary>The player is walking.</summary>
     NotStill = 2,
+
+    /// <summary>The player is swapping tools.</summary>
+    HandsBusy = 3,
 }
 
 /// <summary>Why the server refused a <see cref="PickUp"/>, <see cref="PutDown"/>, <see cref="GiveThing"/>, <see cref="PlaceThing"/> or <see cref="UseAbility"/>, as a byte in <see cref="BackpackNow"/>.</summary>

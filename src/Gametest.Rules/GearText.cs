@@ -147,6 +147,24 @@ public static class GearText
         return string.Create(CultureInfo.InvariantCulture, $"{words}: {secondsLeft} s");
     }
 
+    /// <summary>The HUD line of a tool swap under way, such as "swapping the breaching tool for the cutting torch: 3 s".</summary>
+    /// <param name="outgoing">The tool going to the backpack.</param>
+    /// <param name="incoming">The tool coming to the hand.</param>
+    /// <param name="secondsLeft">The seconds left.</param>
+    /// <returns>The line.</returns>
+    /// <exception cref="ArgumentException">A recipe is null.</exception>
+    public static string Swapping(CrateRecipe outgoing, CrateRecipe incoming, int secondsLeft)
+    {
+        if (outgoing is null || incoming is null)
+        {
+            throw new ArgumentException("a recipe is null.", outgoing is null ? nameof(outgoing) : nameof(incoming));
+        }
+
+        var from = CrateLook.Name(CellThings.KindOf(outgoing));
+        var to = CrateLook.Name(CellThings.KindOf(incoming));
+        return string.Create(CultureInfo.InvariantCulture, $"swapping the {from} for the {to}: {secondsLeft} s");
+    }
+
     /// <summary>The whole seconds left of a move, rounded up and never below 0.</summary>
     /// <param name="turnsLeft">The turns the move still has, as the server counts them.</param>
     /// <param name="msSince">The milliseconds since that count was received.</param>

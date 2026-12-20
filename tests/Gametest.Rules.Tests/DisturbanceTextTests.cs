@@ -9,6 +9,79 @@ public class DisturbanceTextTests
     private const int LongestLine = 84;
 
     [Fact]
+    public void TheLineSaysWhereTheToolIs()
+    {
+        const string head = "the casing binds on the cut: 7 s";
+        var casing = DisturbanceKind.CasingBinds;
+        var counting = DisturbancePhase.Counting;
+        Assert.Equal(head + " · answer: Cool the Cut", DisturbanceText.Line(casing, counting, 7, false, ToolWhere.InHand));
+        Assert.Equal(head + " · H for the cutting torch", DisturbanceText.Line(casing, counting, 7, false, ToolWhere.Packed));
+        Assert.Equal(head + " · swapping to the cutting torch", DisturbanceText.Line(casing, counting, 7, false, ToolWhere.ComingToHand));
+        Assert.Equal(head + " · the cutting torch is not packed", DisturbanceText.Line(casing, counting, 7, false, ToolWhere.NotPacked));
+
+        var lock1 = DisturbanceKind.LockCountdown;
+        const string lockHead = "the lock counts toward an alarm: 7 s";
+        Assert.StartsWith(lockHead + " · answer: ", DisturbanceText.Line(lock1, counting, 7, false, ToolWhere.InHand), StringComparison.Ordinal);
+        Assert.Equal(lockHead + " · H for the breaching tool", DisturbanceText.Line(lock1, counting, 7, false, ToolWhere.Packed));
+        Assert.Equal(lockHead + " · swapping to the breaching tool", DisturbanceText.Line(lock1, counting, 7, false, ToolWhere.ComingToHand));
+        Assert.Equal(lockHead + " · the breaching tool is not packed", DisturbanceText.Line(lock1, counting, 7, false, ToolWhere.NotPacked));
+
+        Assert.Equal(
+            "the casing binds on the cut · the cutting torch is not packed",
+            DisturbanceText.Line(casing, counting, null, false, ToolWhere.NotPacked));
+        Assert.Equal(
+            "the lock counts toward an alarm · H for the breaching tool",
+            DisturbanceText.Line(lock1, counting, null, false, ToolWhere.Packed));
+    }
+
+    [Fact]
+    public void WhereDoesNotChangeASettledLine()
+    {
+        foreach (var kind in new[] { DisturbanceKind.LockCountdown, DisturbanceKind.CasingBinds })
+        {
+            foreach (var where in new[] { ToolWhere.NotPacked, ToolWhere.Packed, ToolWhere.ComingToHand, ToolWhere.InHand })
+            {
+                foreach (var phase in new[] { DisturbancePhase.Answered, DisturbancePhase.WentOff })
+                {
+                    foreach (var alarm in new[] { false, true })
+                    {
+                        Assert.Equal(
+                            DisturbanceText.Line(kind, phase, null, alarm),
+                            DisturbanceText.Line(kind, phase, null, alarm, where));
+                    }
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void EveryCountingLineFitsAboveTheButtons()
+    {
+        var longest = 0;
+        foreach (var kind in new[] { DisturbanceKind.LockCountdown, DisturbanceKind.CasingBinds })
+        {
+            foreach (var where in new[] { ToolWhere.NotPacked, ToolWhere.Packed, ToolWhere.ComingToHand, ToolWhere.InHand })
+            {
+                var line = DisturbanceText.Line(kind, DisturbancePhase.Counting, 10, false, where);
+                Assert.True(line.Length <= 72, line);
+                longest = Math.Max(longest, line.Length);
+            }
+        }
+
+        Assert.Equal(72, longest);
+    }
+
+    [Fact]
+    public void MissingSaysWhereItWas()
+    {
+        Assert.Equal("; the cutting torch was not packed", DisturbanceText.Missing(ToolWhere.NotPacked, ThingKind.Torch));
+        Assert.Equal("; the cutting torch was in the backpack", DisturbanceText.Missing(ToolWhere.Packed, ThingKind.Torch));
+        Assert.Equal("; the cutting torch was still coming to hand", DisturbanceText.Missing(ToolWhere.ComingToHand, ThingKind.Torch));
+        Assert.Equal("", DisturbanceText.Missing(ToolWhere.InHand, ThingKind.Torch));
+        Assert.Throws<ArgumentOutOfRangeException>(() => DisturbanceText.Missing((ToolWhere)9, ThingKind.Torch));
+    }
+
+    [Fact]
     public void TheLocksWords()
     {
         Assert.Equal("the lock's countdown", DisturbanceText.Name(DisturbanceKind.LockCountdown));

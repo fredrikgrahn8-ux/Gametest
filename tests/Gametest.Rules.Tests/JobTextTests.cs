@@ -133,6 +133,13 @@ public class JobTextTests
     }
 
     [Fact]
+    public void ASwapMakesTheWorkWait()
+    {
+        Assert.Equal("swapping tools: the work waits", JobText.Work(0, 3, false, JobPause.HandsBusy, true, WorkWay.Safe, 1000));
+        Assert.Equal("let go: break the casing, quiet, stays at 12 of 220 s", JobText.Work(0, 12, false, JobPause.HandsBusy, false, WorkWay.Quiet, 1000));
+    }
+
+    [Fact]
     public void TheWayChangesOnQOrTheStickWhileWorking()
     {
         Assert.True(JobText.ChangesWay(true, false, false));

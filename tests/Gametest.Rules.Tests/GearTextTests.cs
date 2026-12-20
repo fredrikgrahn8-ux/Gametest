@@ -70,6 +70,24 @@ public class GearTextTests
         Assert.Equal("taking off the test suit: 1 s", GearText.Moving(S, GearPlace.ChestPlate, GearPlace.None, 1));
 
     [Fact]
+    public void ASwapIsNamed()
+    {
+        Assert.Equal(
+            "swapping the breaching tool for the cutting torch: 3 s",
+            GearText.Swapping(T, GearThings.CuttingTorch, 3));
+        Assert.Equal(
+            "swapping the cutting torch for the breaching tool: 1 s",
+            GearText.Swapping(GearThings.CuttingTorch, T, 1));
+    }
+
+    [Fact]
+    public void ASwapWithoutARecipeThrows()
+    {
+        Assert.Throws<ArgumentException>(() => GearText.Swapping(null!, T, 3));
+        Assert.Throws<ArgumentException>(() => GearText.Swapping(T, null!, 3));
+    }
+
+    [Fact]
     public void AMoveWithANullRecipeThrows() =>
         Assert.Throws<ArgumentException>(() => GearText.Moving(null!, GearPlace.None, GearPlace.Tool, 3));
 

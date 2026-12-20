@@ -190,6 +190,51 @@ public static class DisturbanceText
         }
     }
 
+    /// <summary>The line for the disturbance of the step being worked, saying where the answering tool is.</summary>
+    /// <param name="kind">The kind; none gives no line unless the alarm sounds.</param>
+    /// <param name="phase">The phase.</param>
+    /// <param name="secondsLeft">The seconds left while counting, or null.</param>
+    /// <param name="alarm">Whether the member's alarm sounds.</param>
+    /// <param name="where">Where the answering tool is; only a counting line changes with it.</param>
+    /// <returns>The line, or empty.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The kind has no words while counting.</exception>
+    public static string Line(DisturbanceKind kind, DisturbancePhase phase, int? secondsLeft, bool alarm, ToolWhere where)
+    {
+        if (phase != DisturbancePhase.Counting || where == ToolWhere.InHand)
+        {
+            return Line(kind, phase, secondsLeft, alarm, Silo.Numbers);
+        }
+
+        var tool = CrateLook.Name(ToolAbilities.ToolOf(Answer(kind, Silo.Numbers)));
+        var left = secondsLeft is { } s ? string.Create(CultureInfo.InvariantCulture, $": {s} s") : string.Empty;
+        var words = where switch
+        {
+            ToolWhere.Packed => $"H for the {tool}",
+            ToolWhere.ComingToHand => $"swapping to the {tool}",
+            ToolWhere.NotPacked => $"the {tool} is not packed",
+            _ => throw new ArgumentOutOfRangeException(nameof(where), where, "where is not a place of a tool."),
+        };
+        return $"{Comes(kind)}{left} · {words}";
+    }
+
+    /// <summary>What to add to a missed answer about the tool that was not in hand.</summary>
+    /// <param name="where">Where the tool was.</param>
+    /// <param name="tool">The kind of the answering tool.</param>
+    /// <returns>"; the cutting torch was not packed" and the like; empty when it was in hand.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="where"/> is not a place of a tool.</exception>
+    public static string Missing(ToolWhere where, ThingKind tool)
+    {
+        var name = CrateLook.Name(tool);
+        return where switch
+        {
+            ToolWhere.NotPacked => $"; the {name} was not packed",
+            ToolWhere.Packed => $"; the {name} was in the backpack",
+            ToolWhere.ComingToHand => $"; the {name} was still coming to hand",
+            ToolWhere.InHand => string.Empty,
+            _ => throw new ArgumentOutOfRangeException(nameof(where), where, "where is not a place of a tool."),
+        };
+    }
+
     /// <summary>The ability that answers a kind.</summary>
     /// <param name="kind">The kind.</param>
     /// <param name="numbers">The silo's figures; their row of the kind, else the kind's row of the whole table.</param>

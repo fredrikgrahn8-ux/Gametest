@@ -166,6 +166,11 @@ public static class JobText
             return "stand still to work";
         }
 
+        if (held && pause == JobPause.HandsBusy)
+        {
+            return "swapping tools: the work waits";
+        }
+
         if (working)
         {
             return string.Create(CultureInfo.InvariantCulture, $"working: {step.Name}, {wayName}, {secondsDone} of {step.Seconds} s");
