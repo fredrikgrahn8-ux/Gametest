@@ -178,4 +178,21 @@ public class KeptHandOversTests
         Assert.Empty(kept.Expire(159));
         Assert.Single(kept.TargetsFell([new Move(4, 1)], Partition.SplitAtX(0, 3, 1), 3, h => h));
     }
+
+    [Fact]
+    public void APlayerThatIsAMemberHereAgainIsNeitherSentAgainNorTakenBack()
+    {
+        var kept = Keeping(500);
+
+        Assert.Empty(kept.TargetsFell([new Move(2, 1)], Before.Reassign(2, 1), 3, h => h, id => id == 26));
+        Assert.False(kept.Holds(26));
+    }
+
+    [Fact]
+    public void AnotherPlayersMembershipKeepsTheHandOver()
+    {
+        var kept = Keeping(500);
+
+        Assert.Single(kept.TargetsFell([new Move(2, 1)], Before.Reassign(2, 1), 3, h => h, id => id == 27));
+    }
 }

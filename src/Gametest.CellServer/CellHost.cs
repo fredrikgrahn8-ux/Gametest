@@ -976,6 +976,8 @@ public sealed class CellHost
                         }
                         else if (result == UpdateResult.TakenUp)
                         {
+                            // A member here again: no kept hand-over of it may go anywhere.
+                            kept.Forget(envelope.PlayerId);
                             // Only a take-up judged from the save says so; one a shadow bridge won keeps the plain line.
                             log.WriteLine(cell.SavedAgeOf(envelope.PlayerId) is null
                                 ? $"took up {envelope.PlayerId}"
@@ -1093,6 +1095,7 @@ public sealed class CellHost
             return;
         }
 
+        kept.Forget(playerId);
         log.WriteLine($"client joined {playerId}");
         toPlayers.Add((playerId, true, welcome));
         AddTestInfo(playerId, toPlayers);
@@ -1109,6 +1112,7 @@ public sealed class CellHost
         {
             cell.Adopt(handOver);
             forwards.Remove(handOver.PlayerId);
+            kept.Forget(handOver.PlayerId);
             adoptedThisTurn.Add(handOver.PlayerId);
         }
         catch (InvalidOperationException)
@@ -1202,7 +1206,7 @@ public sealed class CellHost
         List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers,
         List<(string Subject, byte[] Data, NatsHeaders? Headers)> toServers)
     {
-        foreach (var again in kept.TargetsFell(moves, partition, server, cell.Latest))
+        foreach (var again in kept.TargetsFell(moves, partition, server, cell.Latest, id => cell.SaveOf(id) is not null))
         {
             var playerId = again.PlayerId;
             if (!again.TakenBack)

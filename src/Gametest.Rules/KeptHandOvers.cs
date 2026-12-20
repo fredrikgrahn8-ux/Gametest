@@ -62,9 +62,16 @@ public sealed class KeptHandOvers(uint keepTurns, uint quietTurns)
     /// A partition change: for each kept hand-over whose target's cells moved (a move from the target), the hand-over
     /// as <paramref name="latest"/> makes it, to go again to the owner of its player's leaf in
     /// <paramref name="partition"/>. When that owner is <paramref name="self"/>, the player is taken back and the
-    /// hand-over is no longer kept; otherwise it is kept for its new target. In player order.
+    /// hand-over is no longer kept; otherwise it is kept for its new target. A player that
+    /// <paramref name="isMember"/> says is a member here again (it came back) is neither: its hand-over is dropped. In
+    /// player order.
     /// </summary>
-    public IReadOnlyList<HandOverAgain> TargetsFell(IReadOnlyList<Move> moves, Partition partition, int self, Func<HandOver, HandOver> latest)
+    public IReadOnlyList<HandOverAgain> TargetsFell(
+        IReadOnlyList<Move> moves,
+        Partition partition,
+        int self,
+        Func<HandOver, HandOver> latest,
+        Func<int, bool>? isMember = null)
     {
         ArgumentNullException.ThrowIfNull(moves);
         ArgumentNullException.ThrowIfNull(partition);
@@ -73,6 +80,12 @@ public sealed class KeptHandOvers(uint keepTurns, uint quietTurns)
         List<HandOverAgain> again = [];
         foreach (var (playerId, kept) in _kept.Where(p => fallen.Contains(p.Value.Target)).OrderBy(p => p.Key).ToList())
         {
+            if (isMember?.Invoke(playerId) == true)
+            {
+                _kept.Remove(playerId);
+                continue;
+            }
+
             var handOver = latest(kept.HandOver);
             var to = partition.OwnerOf(handOver.State.XCm, handOver.State.ZCm);
             if (to == self)
