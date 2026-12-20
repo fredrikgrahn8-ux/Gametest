@@ -21,9 +21,25 @@ public interface IRegistryStore
     /// <summary>
     /// Replaces the server's owned rows with the players, but only when the stored entry for the server has
     /// <paramref name="fence"/> as its current number and is not replaced; otherwise nothing is written and the
-    /// answer is false. A write that is taken is also appended to the ownership history.
+    /// answer is false. A write that is taken is also appended to the ownership history. Writes no release.
     /// </summary>
-    Task<bool> WriteOwnedAsync(int server, long fence, long version, IReadOnlyList<int> players, CancellationToken cancellationToken);
+    Task<bool> WriteOwnedAsync(int server, long fence, long version, IReadOnlyList<int> players, CancellationToken cancellationToken) =>
+        WriteOwnedAsync(server, fence, version, players, [], cancellationToken);
+
+    /// <summary>
+    /// Replaces the server's owned rows with the players, but only when the stored entry for the server has
+    /// <paramref name="fence"/> as its current number and is not replaced; otherwise nothing is written, no release
+    /// either, and the answer is false. In the same write, before the server's own rows: for each release whose server
+    /// is not replaced, its players are deleted from that server's owned rows, and one history row is appended for it
+    /// with its remaining players in order, its current number as both fence and current fence, not replaced.
+    /// </summary>
+    Task<bool> WriteOwnedAsync(
+        int server,
+        long fence,
+        long version,
+        IReadOnlyList<int> players,
+        IReadOnlyList<ClaimRelease> releases,
+        CancellationToken cancellationToken);
 
     /// <summary>The ownership history: every write taken and every replacement, in <c>Seq</c> order.</summary>
     Task<IReadOnlyList<HistoryRow>> HistoryAsync(CancellationToken cancellationToken);
