@@ -195,4 +195,18 @@ public class KeptHandOversTests
 
         Assert.Single(kept.TargetsFell([new Move(2, 1)], Before.Reassign(2, 1), 3, h => h, id => id == 27));
     }
+
+    [Fact]
+    public void InTransitListsEachKeptPlayerWithItsTarget()
+    {
+        var kept = new KeptHandOvers(keepTurns: 100, quietTurns: 10);
+        kept.Keep(2, At(500) with { PlayerId = 30 }, 100);
+        kept.Keep(2, At(500), 100);
+
+        Assert.Equal([new InTransit(26, 2), new InTransit(30, 2)], kept.InTransit());
+
+        kept.TargetsFell([new Move(2, 1)], Before.Reassign(2, 1), 3, h => h);
+
+        Assert.Equal([new InTransit(26, 1), new InTransit(30, 1)], kept.InTransit());
+    }
 }

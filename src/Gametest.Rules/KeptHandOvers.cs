@@ -37,6 +37,10 @@ public sealed class KeptHandOvers(uint keepTurns, uint quietTurns)
         }
     }
 
+    /// <summary>Each kept player with its current target, in player order.</summary>
+    public IReadOnlyList<InTransit> InTransit() =>
+        [.. _kept.OrderBy(p => p.Key).Select(p => new InTransit(p.Key, p.Value.Target))];
+
     /// <summary>Drops the player's hand-over, as when it left; whether one was kept.</summary>
     public bool Forget(int playerId) => _kept.Remove(playerId);
 
