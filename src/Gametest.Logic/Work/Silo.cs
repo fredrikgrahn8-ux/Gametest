@@ -10,6 +10,8 @@ namespace Gametest.Logic.Work;
 /// <item><term>release the vessel</term><description>30 s, 120, 100 / 165 s, 15, 10 / 90 s, 50, 40; fast loses 100 ore, a tenth</description></item>
 /// <item><term>lift aboard</term><description>20 s, 60, 120 / 110 s, 10, 15 / 60 s, 30, 50; no ore</description></item>
 /// </list>
+/// The order (<see cref="Before"/>): break the casing first; bypass the lock and release the vessel after the casing,
+/// side by side; lift aboard after both.
 /// The lock is worn 30 percent (<see cref="Numbers"/>); below 50 percent its alarm counts down in the fast and the
 /// safe way, half way through the step, for 10 seconds. The casing's wall is 12 mm; from 10 mm it binds on the cut in
 /// the fast and the safe way, a quarter into the step, for 10 seconds, and unanswered the step is done over.
@@ -56,6 +58,12 @@ public static class Silo
         Step("release the vessel", (30, 120, 100), (165, 15, 10), (90, 50, 40), fastOre: 100),
         Step("lift aboard", (20, 60, 120), (110, 10, 15), (60, 30, 50)),
     ];
+
+    /// <summary>
+    /// The order of the steps: for each step, the indexes of the steps that must be done before it. The casing first;
+    /// the lock and the vessel after the casing; the lift after the lock and the vessel.
+    /// </summary>
+    public static IReadOnlyList<IReadOnlyList<int>> Before { get; } = [[], [0], [0], [1, 2]];
 
     /// <summary>The seconds of all the steps together in one way.</summary>
     /// <param name="way">The way.</param>

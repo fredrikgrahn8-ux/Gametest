@@ -19,6 +19,16 @@ public class SiloTests
             Silo.Steps.Select(s => s.Name));
 
     [Fact]
+    public void TheOrderIsTheCasingThenTheLockAndTheVesselThenTheLift()
+    {
+        Assert.Equal(4, Silo.Before.Count);
+        Assert.Empty(Silo.Before[0]);
+        Assert.Equal([0], Silo.Before[1]);
+        Assert.Equal([0], Silo.Before[2]);
+        Assert.Equal([1, 2], Silo.Before[3]);
+    }
+
+    [Fact]
     public void FastIsBatch27sFigures() =>
         Check(WorkWay.Fast, [40, 30, 30, 20], [150, 20, 120, 60], [40, 5, 100, 120]);
 
