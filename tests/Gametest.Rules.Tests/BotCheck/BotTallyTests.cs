@@ -482,10 +482,16 @@ public class BotTallyTests
 
     private static ThingSeen Crate(int id) => new(id, 0, 0, CrateRecipeWire.Of(Gametest.Logic.Things.CrateRecipe.First));
 
-    private static BotTally CrateBot(int index, int player = 7)
+    // With picture, the bot has had an empty things picture by 1 s; without, none ever came.
+    private static BotTally CrateBot(int index, int player = 7, bool picture = true)
     {
         var tally = new BotTally(index, WalkPattern.Crowd, T, crates: true);
         tally.Take(WelcomeAt(player, 0), T);
+        if (picture)
+        {
+            tally.Take(new ThingsNear(1, []), T + S(1));
+        }
+
         return tally;
     }
 
@@ -786,9 +792,46 @@ public class BotTallyTests
     [Fact]
     public void WithNoThingsPictureTheOldBehaviourHolds()
     {
-        Assert.Equal([new PickUp(0)], CrateBot(0).Actions(T + S(2), 8));
-        Assert.Empty(CrateBot(1).Actions(T + S(2), 8));
-        Assert.False(CrateBot(1).Next(T + S(30))!.Lamp);
+        Assert.Equal([new PickUp(0)], CrateBot(0, picture: false).Actions(T + S(3), 8));
+        Assert.Empty(CrateBot(1, picture: false).Actions(T + S(3), 8));
+        Assert.False(CrateBot(1, picture: false).Next(T + S(30))!.Lamp);
+    }
+
+    [Fact]
+    public void AThingsPictureThatComesAfterThePickUpTimeIsWaitedFor()
+    {
+        var tally = CrateBot(1, picture: false);
+
+        Assert.Empty(tally.Actions(T + S(2), 8));
+        Assert.Empty(tally.Actions(T + S(2.4), 8));
+        tally.Take(new ThingsNear(1, [Seen(18, 0, Gametest.Logic.Things.CellThings.Pack)]), T + S(2.5));
+        Assert.Equal([new PickUp(18)], tally.Actions(T + S(2.5), 8));
+        Assert.Empty(tally.Actions(T + S(2.6), 8));
+        Assert.False(tally.Next(T + S(2.9))!.Lamp);
+        Assert.True(tally.Next(T + S(3))!.Lamp);
+        Assert.Equal(1, tally.PickUps);
+    }
+
+    [Fact]
+    public void WithNoThingsPictureByTheWalkStartTheOldBehaviourHolds()
+    {
+        var even = CrateBot(0, picture: false);
+        var odd = CrateBot(1, picture: false);
+
+        Assert.Empty(even.Actions(T + S(2.9), 8));
+        Assert.Equal([new PickUp(0)], even.Actions(T + CrateSchedule.WalkFrom, 8));
+        Assert.Empty(odd.Actions(T + S(2.9), 8));
+        Assert.Empty(odd.Actions(T + CrateSchedule.WalkFrom, 8));
+        Assert.False(odd.Next(T + S(30))!.Lamp);
+    }
+
+    [Fact]
+    public void AnEvenBotWithAPictureBeforeThePickUpTimeActsAtThePickUpTimeAsBefore()
+    {
+        var tally = SeeingBot(2, Seen(4, 0, Gametest.Logic.Things.CrateRecipe.First));
+
+        Assert.Equal([new PickUp(0)], tally.Actions(T + CrateSchedule.PickUpAt, 8));
+        Assert.Empty(tally.Actions(T + S(3), 8));
     }
 
     [Fact]

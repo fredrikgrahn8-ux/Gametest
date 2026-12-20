@@ -38,6 +38,7 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
     private State? lastSent;
     private Dictionary<int, State> othersSeen = [];
     private ThingSeen[] lastThings = [];
+    private bool thingsSeen;
     private bool lampBot;
     private bool pickUpDecided;
     private bool giveDecided;
@@ -136,6 +137,7 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
             case ThingsNear near:
                 // The last picture of the things near the bot: a bot that finds a cell at its place is a lamp bot.
                 lastThings = near.Things;
+                thingsSeen = true;
                 break;
             case BackpackNow backpack:
                 // What the bot carries now, as its cell server says; a refusal comes with the same list.
@@ -213,7 +215,7 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
 
     /// <summary>
     /// The crate actions due at <paramref name="now"/> by <see cref="CrateSchedule"/>, from the bot's first
-    /// <c>Welcome</c>, each decided once and in schedule order: at 2 s an even bot picks up the nearest crate; at 6 s a
+    /// <c>Welcome</c>, each decided once and in schedule order: at 2 s (or when its first things picture comes, if later, but by 3 s) an even bot picks up the nearest crate; at 6 s a
     /// bot carrying one gives it to <paramref name="next"/>, the next bot's player id (0 for none: no give), unless it
     /// last saw that bot further than <see cref="Cell.GiveReachCm"/> from its own last sent place (a bot it has not seen
     /// is given to anyway, and the server refuses if it is not near); at 45 s a bot carrying one puts it down. None
@@ -228,7 +230,7 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
 
         var since = now - welcomedAt;
         var due = new List<IMessage>();
-        if (!pickUpDecided && since >= CrateSchedule.PickUpAt)
+        if (!pickUpDecided && since >= CrateSchedule.PickUpAt && (thingsSeen || since >= CrateSchedule.WalkFrom))
         {
             pickUpDecided = true;
             if (CellAtPlace() is { } cell)
