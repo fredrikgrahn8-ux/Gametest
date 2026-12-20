@@ -5,7 +5,9 @@
 # so that it is replaced, and kills cellserver-2 with SIGKILL at 34 s in, once cellserver-1 has registered again after
 # its freeze (not after 38 s), and starts it again 8 s later, so that its cells go to a survivor that loads its players'
 # last save. It lets the bots end, counts the cell moves in the service host's log, prints who took the silent servers'
-# cells and the load of the killed server's save, and runs the bot check. It prints the cluster's last log lines when
+# cells and the load of the killed server's save, and runs the bot check. Woken after it was replaced, cellserver-1 must
+# log that it stops, and the bot check reads what it sent after its freeze (measurement 5: nothing booked, no save
+# taken, at least one booking sent and refused); red when it did not stop. It prints the cluster's last log lines when
 # red, and takes the cluster down in every case. Needs dotnet 10 on the host.
 # RESTART_ECONOMY=1 (full form only) also restarts module-economy at 12 s in, and is red when its ledger kept no
 # transfers over the restart.
@@ -179,9 +181,11 @@ else
     sleep "$freeze_after"
 fi
 echo "bot check: freezing cellserver-1 for $freeze_for s"
+frozen_at="$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)"
 docker compose pause cellserver-1 >/dev/null
 paused=1
 sleep "$freeze_for"
+unpaused_at="$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)"
 docker compose unpause cellserver-1 >/dev/null
 paused=0
 
@@ -233,6 +237,11 @@ if ! docker compose logs "$world_service" | grep "cell server 1 is silent" >/dev
     echo "bot check: red: cellserver-1 was not replaced while it was frozen"
     status=1
 fi
+# Woken after it was replaced, cellserver-1 stops: its log since the unpause says so.
+if ! docker compose logs --no-color --since "$unpaused_at" cellserver-1 | grep "it stops" >/dev/null; then
+    echo "bot check: red: cellserver-1 did not stop after it woke"
+    status=1
+fi
 if [[ -n "${killed_at:-}" ]]; then
     if ! docker compose logs "$world_service" | grep "cell server 2 is silent" >/dev/null; then
         echo "bot check: red: cellserver-2 was not replaced after it was killed"
@@ -279,7 +288,7 @@ if [[ -n "${killed_at:-}" ]]; then
     fault_args=(--fault killed --fault-server 2 --fault-at "$killed_at")
 fi
 dotnet "$dir/botcheck/Gametest.BotCheck.dll" --registry "$registry" --bots "$records" --cell-moves "$moves" \
-    --floors "$root/thresholds/bot-check.json" "${fault_args[@]}" || check_status=$?
+    --floors "$root/thresholds/bot-check.json" "${fault_args[@]}" --frozen-server 1 --frozen-at "$frozen_at" || check_status=$?
 if [[ "$check_status" != 0 ]]; then
     status=1
 fi

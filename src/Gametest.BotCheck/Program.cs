@@ -4,7 +4,7 @@ using Gametest.Rules.BotCheck;
 using Npgsql;
 
 // dotnet Gametest.BotCheck.dll --registry <connection string> --bots <report path> --cell-moves <n> [--floors <path>]
-//     [--fault <killed|frozen> --fault-server <n> --fault-at <time>]
+//     [--fault <killed|frozen> --fault-server <n> --fault-at <time>] [--frozen-server <n> --frozen-at <time>]
 //
 // Reads the ownership history, the bots' records and the floors, and prints the verdict. Exits 0 when green, 1 when
 // red, and 2 when its inputs could not be read, which is red too. What needs no database is in Verdict and
@@ -41,6 +41,22 @@ if (faultGiven == 3)
     {
         return await Usage();
     }
+}
+
+// The frozen server of measurement 5 is both options or neither.
+var frozenServer = 0;
+var frozenAt = default(DateTimeOffset);
+var frozenGiven = (options.ContainsKey("--frozen-server") ? 1 : 0) + (options.ContainsKey("--frozen-at") ? 1 : 0);
+if (frozenGiven == 1)
+{
+    return await Usage();
+}
+
+if (frozenGiven == 2
+    && (!int.TryParse(options["--frozen-server"], NumberStyles.None, CultureInfo.InvariantCulture, out frozenServer) || frozenServer < 1
+        || !DateTimeOffset.TryParse(options["--frozen-at"], CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out frozenAt)))
+{
+    return await Usage();
 }
 
 Floors? floors;
@@ -97,17 +113,44 @@ catch (Exception e) when (e is NpgsqlException or ArgumentException or Operation
     return await CouldNotRead("the saves in PostgreSQL", e);
 }
 
+MeasurementFive? five = null;
+if (frozenGiven == 2)
+{
+    long? registeredNow;
+    (IReadOnlyList<FencedRow> Booked, IReadOnlyList<FencedRow> Refused) sent;
+    IReadOnlyList<FencedRow> saves;
+    try
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        registeredNow = await HistoryReader.RegisteredAsync(registry, frozenServer, timeout.Token);
+        sent = await LedgerReader.FencedAsync(registry, timeout.Token);
+        saves = await SaveReader.FencedAsync(registry, timeout.Token);
+    }
+    catch (Exception e) when (e is NpgsqlException or ArgumentException or OperationCanceledException or InvalidCastException)
+    {
+        return await CouldNotRead($"what cell server {frozenServer} sent, in PostgreSQL", e);
+    }
+
+    if (registeredNow is not { } registered)
+    {
+        Console.WriteLine($"bot check: red: cell server {frozenServer} is not registered with the registry");
+        return 2;
+    }
+
+    five = MeasurementFive.Of(frozenServer, frozenAt, registered, sent.Booked, sent.Refused, saves);
+}
+
 var six = faultKind is null ? MeasurementSix.None : MeasurementSix.Of(bots, faultKind, faultServer, faultAt);
 var counts = OwnershipCounts.Count(history, bots);
 var figures = new Figures(bots.Sum(b => b.HandOvers), cellMoves, bots.Count(b => b.Player != 0), bots.Count, history.Count,
     bots.Count(b => b.Cheater), bots.Where(b => b.Cheater).Sum(b => b.PutBacks), bots.Where(b => !b.Cheater).Sum(b => b.PutBacks),
-    Figures.CheaterSecondsOf(bots), ThingCounts.Astray(bots, ledger.ThingOwners));
-foreach (var line in Verdict.Lines(counts, figures, floors, ledger, saved, six))
+    Figures.CheaterSecondsOf(bots), ThingCounts.Astray(bots, ledger.ThingOwners), bots.Sum(b => b.HandOversCarrying));
+foreach (var line in Verdict.Lines(counts, figures, floors, ledger, saved, six, five))
 {
     Console.WriteLine(line);
 }
 
-return Verdict.IsGreen(counts, figures, floors, ledger, saved, six) ? 0 : 1;
+return Verdict.IsGreen(counts, figures, floors, ledger, saved, six, five) ? 0 : 1;
 
 static async Task<int> CouldNotRead(string what, Exception e)
 {
@@ -117,6 +160,6 @@ static async Task<int> CouldNotRead(string what, Exception e)
 
 static async Task<int> Usage()
 {
-    await Console.Error.WriteLineAsync("usage: Gametest.BotCheck --registry <connection string> --bots <report path> --cell-moves <n> [--floors <path>] [--fault <killed|frozen> --fault-server <n> --fault-at <time>]");
+    await Console.Error.WriteLineAsync("usage: Gametest.BotCheck --registry <connection string> --bots <report path> --cell-moves <n> [--floors <path>] [--fault <killed|frozen> --fault-server <n> --fault-at <time>] [--frozen-server <n> --frozen-at <time>]");
     return 2;
 }
