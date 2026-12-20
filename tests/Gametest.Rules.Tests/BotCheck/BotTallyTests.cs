@@ -737,7 +737,7 @@ public class BotTallyTests
     [Fact]
     public void ACassetteCountsAsACellAndTheNearestIsChosen()
     {
-        var tally = SeeingBot(1, Seen(19, 150, Gametest.Logic.Things.CellThings.Cassette), Seen(18, 50, Gametest.Logic.Things.CellThings.Pack));
+        var tally = SeeingBot(1, Seen(19, 40, Gametest.Logic.Things.CellThings.Cassette), Seen(18, 30, Gametest.Logic.Things.CellThings.Pack));
 
         Assert.Equal([new PickUp(18)], tally.Actions(T + S(2), 8));
     }
@@ -761,14 +761,26 @@ public class BotTallyTests
     }
 
     [Fact]
-    public void ACellBeyondPickUpReachIsIgnored()
+    public void ACellBeyondTheOwnPlaceIsIgnored()
     {
-        var tally = SeeingBot(1, Seen(18, Cell.PickUpReachCm + 1, Gametest.Logic.Things.CellThings.Pack));
-        var even = SeeingBot(0, Seen(18, Cell.PickUpReachCm + 1, Gametest.Logic.Things.CellThings.Pack));
+        var tally = SeeingBot(1, Seen(18, CrateSchedule.CellAtPlaceCm + 1, Gametest.Logic.Things.CellThings.Pack));
+        var even = SeeingBot(0, Seen(18, CrateSchedule.CellAtPlaceCm + 1, Gametest.Logic.Things.CellThings.Pack));
 
         Assert.Empty(tally.Actions(T + S(2), 8));
         Assert.Equal([new PickUp(0)], even.Actions(T + S(2), 8));
         Assert.False(tally.Next(T + S(30))!.Lamp);
+    }
+
+    [Fact]
+    public void APackOnTheNeighbouringPlaceIsNotTakenForTheLamp()
+    {
+        var odd = SeeingBot(1, Seen(18, 100, Gametest.Logic.Things.CellThings.Pack));
+        var even = SeeingBot(2, Seen(18, 100, Gametest.Logic.Things.CellThings.Pack));
+
+        Assert.Empty(odd.Actions(T + S(2), 8));
+        Assert.Equal([new PickUp(0)], even.Actions(T + S(2), 8));
+        Assert.False(odd.Next(T + S(30))!.Lamp);
+        Assert.False(even.Next(T + S(30))!.Lamp);
     }
 
     [Fact]

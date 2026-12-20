@@ -17,6 +17,12 @@ public static class CrateSchedule
     /// <summary>When a bot still carrying a crate puts it down.</summary>
     public static readonly TimeSpan PutDownAt = TimeSpan.FromSeconds(45);
 
+    /// <summary>
+    /// How near a cell must lie to a bot's <c>Welcome</c> place for the bot to take it for its lamp. The places are 100 cm
+    /// apart, so only the bot standing on the cell's own place takes it.
+    /// </summary>
+    public const int CellAtPlaceCm = 50;
+
     /// <summary>When a crate bot starts its walk; before, it stands at its <c>Welcome</c> place.</summary>
     public static readonly TimeSpan WalkFrom = TimeSpan.FromSeconds(3);
 

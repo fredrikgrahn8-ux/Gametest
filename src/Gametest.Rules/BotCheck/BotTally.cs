@@ -267,7 +267,7 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
         return due;
     }
 
-    // The id of the nearest pack or cassette within pick-up reach of the Welcome place in the last things picture, if any.
+    // The id of the nearest pack or cassette within CrateSchedule.CellAtPlaceCm of the Welcome place in the last things picture, if any.
     private int? CellAtPlace()
     {
         if (welcome is not { } w)
@@ -282,7 +282,7 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
             var dx = (long)thing.XCm - w.Place.XCm;
             var dz = (long)thing.ZCm - w.Place.ZCm;
             var squared = (dx * dx) + (dz * dz);
-            if (squared <= (long)Cell.PickUpReachCm * Cell.PickUpReachCm && squared < bestSquared
+            if (squared <= (long)CrateSchedule.CellAtPlaceCm * CrateSchedule.CellAtPlaceCm && squared < bestSquared
                 && Gametest.Logic.Things.CellThings.KindOf(thing.Recipe.ToRecipe()) != Gametest.Logic.Things.ThingKind.Crate)
             {
                 best = thing.Id;
