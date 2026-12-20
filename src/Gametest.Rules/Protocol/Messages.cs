@@ -5,7 +5,7 @@ namespace Gametest.Rules.Protocol;
 /// <summary>Constants both sides of the wire agree on.</summary>
 public static class Protocol
 {
-    public const int Version = 15;
+    public const int Version = 16;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
 
@@ -47,19 +47,22 @@ public readonly record struct State(
 [UnionTag(typeof(GiveThing), 19)]
 [UnionTag(typeof(BackpackNow), 20)]
 [UnionTag(typeof(PlaceThing), 21)]
+[UnionTag(typeof(JobNow), 22)]
 public interface IMessage
 {
 }
 
 /// <summary>
 /// Client to server, unreliable: the client's own state. <paramref name="Lamp"/> is whether the player wants the lamp
-/// on; false from an older sender.
+/// on; false from an older sender. <paramref name="Working"/> is whether the work key is held; false from an older
+/// sender.
 /// </summary>
 [MessagePackObject]
 public sealed record PlayerState(
     [property: Key(0)] uint Turn,
     [property: Key(1)] State State,
-    [property: Key(2)] bool Lamp = false) : IMessage;
+    [property: Key(2)] bool Lamp = false,
+    [property: Key(3)] bool Working = false) : IMessage;
 
 /// <summary>
 /// Server to client, reliable: the answer to a login. <paramref name="Helmet"/> is the player's own helmet, a
@@ -77,7 +80,8 @@ public sealed record Welcome(
     [property: Key(5)] uint DayMs = 0,
     [property: Key(6)] bool DayFixed = false,
     [property: Key(7)] byte Weather = 0,
-    [property: Key(8)] bool WorkSites = false) : IMessage;
+    [property: Key(8)] bool WorkSites = false,
+    [property: Key(9)] bool Silo = false) : IMessage;
 
 /// <summary>
 /// One other player's state in a <see cref="WorldState"/>: <paramref name="NoticesYou"/> is how this other takes in
@@ -429,6 +433,32 @@ public sealed record GiveThing(
 public sealed record PlaceThing(
     [property: Key(0)] int ThingId,
     [property: Key(1)] byte Place) : IMessage;
+
+/// <summary>
+/// Server to client, reliable: how the player's job at the silo stands, sent when the step, the working or the reason
+/// for pausing changes. <paramref name="StepsDone"/> is 0 to 4; <paramref name="TurnsIntoStep"/> the turns of the
+/// current step done, 0 when all four are done; <paramref name="Working"/> whether work counted on the last turn;
+/// <paramref name="Pause"/> a <see cref="JobPause"/> as a byte.
+/// </summary>
+[MessagePackObject]
+public sealed record JobNow(
+    [property: Key(0)] byte StepsDone,
+    [property: Key(1)] int TurnsIntoStep,
+    [property: Key(2)] bool Working,
+    [property: Key(3)] byte Pause) : IMessage;
+
+/// <summary>Why held work counts nothing, as a byte in <see cref="JobNow"/>.</summary>
+public enum JobPause : byte
+{
+    /// <summary>Nothing pauses the work.</summary>
+    None = 0,
+
+    /// <summary>The player is beyond the silo's reach.</summary>
+    OutOfReach = 1,
+
+    /// <summary>The player is walking.</summary>
+    NotStill = 2,
+}
 
 /// <summary>Why the server refused a <see cref="PickUp"/>, <see cref="PutDown"/>, <see cref="GiveThing"/> or <see cref="PlaceThing"/>, as a byte in <see cref="BackpackNow"/>.</summary>
 public enum ThingRefusal : byte

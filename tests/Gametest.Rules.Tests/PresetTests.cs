@@ -53,6 +53,13 @@ public class PresetTests
     }
 
     [Fact]
+    public void ASiloFlagGivesASiloAndAPresetWithoutOneHasNone()
+    {
+        Assert.True(Preset.Parse("{ \"name\": \"x\", \"silo\": true, \"places\": [ { \"xCm\": 0, \"zCm\": 0, \"headingCentiDegrees\": 0 } ] }").Silo);
+        Assert.False(Preset.Parse("{ \"name\": \"x\", \"places\": [ { \"xCm\": 0, \"zCm\": 0, \"headingCentiDegrees\": 0 } ] }").Silo);
+    }
+
+    [Fact]
     public void AnOlderPresetHasNoWorkSites()
     {
         var json = File.ReadAllText(Path.Combine(RepoRoot(), "cluster", "presets", "two-close.json"));

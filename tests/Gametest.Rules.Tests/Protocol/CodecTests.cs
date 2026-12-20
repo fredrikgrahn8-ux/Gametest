@@ -796,7 +796,42 @@ public class CodecTests
     }
 
     [Fact]
-    public void ProtocolVersionIsFifteen() => Assert.Equal(15, Gametest.Rules.Protocol.Protocol.Version);
+    public void ProtocolVersionIsSixteen() => Assert.Equal(16, Gametest.Rules.Protocol.Protocol.Version);
+
+    [Fact]
+    public void APlayerStateKeepsWorkingAndAnOlderOneIsNotWorking()
+    {
+        var on = new PlayerState(5, new State(1, 2, 3), false, true);
+        var back = MessagePackSerializer.Deserialize<PlayerState>(MessagePackSerializer.Serialize(on));
+        Assert.True(back.Working);
+
+        var old = MessagePackSerializer.Serialize(new object[] { 5u, new State(1, 2, 3), true });
+        Assert.False(MessagePackSerializer.Deserialize<PlayerState>(old).Working);
+    }
+
+    [Fact]
+    public void AWelcomeKeepsTheSiloAndAnOlderOneHasNone()
+    {
+        var welcome = new Welcome(3, 42u, new State(1, 2, 3), "abc", 1, 7u, true, 2, true, true);
+        var back = MessagePackSerializer.Deserialize<Welcome>(MessagePackSerializer.Serialize(welcome));
+        Assert.True(back.Silo);
+
+        var old = MessagePackSerializer.Serialize(new object[] { 3, 42u, new State(1, 2, 3), "abc", 1, 7u, true, 2, true });
+        Assert.False(MessagePackSerializer.Deserialize<Welcome>(old).Silo);
+    }
+
+    [Fact]
+    public void AJobNowRoundTripsAsAMessageWithAllFourFields()
+    {
+        var sent = new JobNow(2, 150, true, 1);
+
+        var back = Assert.IsType<JobNow>(MessagePackSerializer.Deserialize<IMessage>(MessagePackSerializer.Serialize<IMessage>(sent)));
+
+        Assert.Equal(2, back.StepsDone);
+        Assert.Equal(150, back.TurnsIntoStep);
+        Assert.True(back.Working);
+        Assert.Equal((byte)JobPause.OutOfReach, back.Pause);
+    }
 
     [Fact]
     public void APlayerStateKeepsTheLampsWishAndAnOlderOneWantsItOff()
