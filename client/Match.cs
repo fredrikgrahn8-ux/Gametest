@@ -138,6 +138,8 @@ public partial class Match : Node3D
     private string movingKey = "";
     private CrateRecipe? movingRecipe;
     private byte movingFrom;
+    private CrateRecipe? movingOutRecipe;
+    private List<(ThingKind Kind, GearPlace Place)> carriedKinds = [];
     private bool lampWanted;
     private bool workHeld;
     private WorkWay wayWanted = WorkWay.Safe;
@@ -1820,6 +1822,7 @@ public partial class Match : Node3D
         var charges = new List<int>();
         var lampList = new List<(int Id, CrateRecipe Recipe)>();
         var lampWhs = new List<int>();
+        var kinds = new List<(ThingKind Kind, GearPlace Place)>();
         for (var i = 0; i < carried.Length; i++)
         {
             try
@@ -1834,6 +1837,7 @@ public partial class Match : Node3D
 
                 recipes.Add(recipe);
                 recipePlaces.Add(place);
+                kinds.Add((CellThings.KindOf(recipe), (GearPlace)place));
                 if (place == (byte)GearPlace.Tool && inHandId == 0)
                 {
                     inHandId = carried[i].Id;
@@ -1890,12 +1894,23 @@ public partial class Match : Node3D
         movingAtMs = Time.GetTicksMsec();
         movingRecipe = null;
         movingFrom = 0;
+        movingOutRecipe = null;
+        carriedKinds = kinds;
         if (movingThingId != 0 && movingIndex >= 0)
         {
             try
             {
                 movingRecipe = carried[movingIndex].Recipe.ToRecipe();
                 movingFrom = now.Places is { } mp && movingIndex < mp.Length ? mp[movingIndex] : (byte)0;
+                // A move into a hand that another thing still holds is a swap: that thing goes to the backpack.
+                var outIndex = now.Places is { } op && GearPlaces.IsPlace(movingTo)
+                    && GearPlaces.GroupOf((GearPlace)movingTo) == GearGroup.Hands
+                    ? Array.FindIndex(op, 0, Math.Min(op.Length, carried.Length), q => q == movingTo)
+                    : -1;
+                if (outIndex >= 0 && outIndex != movingIndex)
+                {
+                    movingOutRecipe = carried[outIndex].Recipe.ToRecipe();
+                }
             }
             catch (ArgumentOutOfRangeException)
             {
@@ -1978,7 +1993,9 @@ public partial class Match : Node3D
 
         // At least 1 s while the line shows: the countdown can reach 0 a moment before the move's last backpack comes.
         var seconds = Math.Max(1, GearText.SecondsLeft(movingTurnsLeft, (long)(now - Math.Min(now, movingAtMs))));
-        var text = GearText.Moving(movingRecipe, (GearPlace)movingFrom, (GearPlace)movingTo, seconds);
+        var text = movingOutRecipe is { } outgoing
+            ? GearText.Swapping(outgoing, movingRecipe, seconds)
+            : GearText.Moving(movingRecipe, (GearPlace)movingFrom, (GearPlace)movingTo, seconds);
         movingLine.Text = text;
         movingLine.Visible = true;
         var words = text[..text.LastIndexOf(": ", StringComparison.Ordinal)];
@@ -2066,10 +2083,19 @@ public partial class Match : Node3D
             left = DisturbanceText.SecondsLeft(end, turns, working, msSince);
         }
 
-        var text = DisturbanceText.Line(kind, phase, left, alarm);
+        // Where the answering tool is: in hand, coming to it, in the backpack or not packed; it changes only a counting line.
+        var where = ToolWhere.InHand;
+        if (phase == DisturbancePhase.Counting)
+        {
+            var tool = ToolAbilities.ToolOf(DisturbanceText.Answer(kind, Silo.Numbers));
+            var coming = movingRecipe is { } incoming && movingTo == (byte)GearPlace.Tool ? CellThings.KindOf(incoming) : (ThingKind?)null;
+            where = ToolPacking.Where(tool, carriedKinds, coming);
+        }
+
+        var text = DisturbanceText.Line(kind, phase, left, alarm, where);
         disturbanceLine.Text = text;
         disturbanceLine.Visible = text.Length > 0;
-        var key = DisturbanceText.Line(kind, phase, null, alarm);
+        var key = DisturbanceText.Line(kind, phase, null, alarm, where);
         if (key != disturbanceKey)
         {
             disturbanceKey = key;
@@ -2160,6 +2186,8 @@ public partial class Match : Node3D
         movingTurnsLeft = 0;
         movingRecipe = null;
         movingFrom = 0;
+        movingOutRecipe = null;
+        carriedKinds = [];
         movingKey = "";
         job = null;
         jobAtMs = 0;
