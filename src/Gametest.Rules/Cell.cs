@@ -151,7 +151,7 @@ public sealed class Cell
     // The last turn the work was counted in, so a turn that comes twice counts once.
     private uint? workedAt;
 
-    /// <summary>The steps the last counting <see cref="Work"/> call finished, for the log: each player and its step, counted from 1.</summary>
+    /// <summary>The steps the last <see cref="Work"/> call finished, for the log: each player and its step, counted from 1; empty after a call that did not count.</summary>
     public IReadOnlyList<(int PlayerId, int Step)> Finished { get; private set; } = [];
 
     /// <summary>
@@ -170,6 +170,7 @@ public sealed class Cell
     {
         if (!Silo || workedAt == turn)
         {
+            Finished = [];
             return [];
         }
 

@@ -1045,6 +1045,7 @@ public sealed class CellHost
                                 ? $"took up {envelope.PlayerId}"
                                 : $"took up {envelope.PlayerId} from the save");
                             AddTestInfo(envelope.PlayerId, toPlayers);
+                            AddJob(envelope.PlayerId, toPlayers);
                         }
                         else if (result == UpdateResult.Ignored)
                         {
@@ -1188,6 +1189,16 @@ public sealed class CellHost
         log.WriteLine($"adopted {handOver.PlayerId} from {from}");
         AddTestInfo(handOver.PlayerId, toPlayers);
         AddBackpack(handOver.PlayerId, toPlayers);
+        AddJob(handOver.PlayerId, toPlayers);
+    }
+
+    // The fresh job of a member adopted or taken up here (Ruling 4), so the client stops showing the old cell's work.
+    private void AddJob(int playerId, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
+    {
+        if (cell.Silo && cell.JobOf(playerId) is { } job)
+        {
+            toPlayers.Add((playerId, true, job));
+        }
     }
 
     // What a member carries, empty too, after its welcome or its hand-over to this server.
@@ -1295,6 +1306,7 @@ public sealed class CellHost
             log.WriteLine($"took back {playerId}: cell server {again.Fallen} fell");
             AddTestInfo(playerId, toPlayers);
             AddBackpack(playerId, toPlayers);
+            AddJob(playerId, toPlayers);
         }
     }
 

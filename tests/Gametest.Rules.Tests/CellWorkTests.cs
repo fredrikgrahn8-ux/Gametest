@@ -118,6 +118,18 @@ public class CellWorkTests
     }
 
     [Fact]
+    public void ASecondWorkOfTheSameTurnFinishesNothing()
+    {
+        var cell = Working();
+        Steps(cell, 1, 400);
+        Assert.Equal([(1, 1)], cell.Finished);
+
+        Assert.Empty(cell.Work(400));
+
+        Assert.Empty(cell.Finished);
+    }
+
+    [Fact]
     public void OutOfReachPausesAndSaysSo()
     {
         var cell = new Cell { Silo = true };
