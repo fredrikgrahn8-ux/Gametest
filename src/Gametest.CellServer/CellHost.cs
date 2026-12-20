@@ -324,6 +324,18 @@ public sealed class CellHost
             toPlayers.Add((playerId, true, message));
         }
 
+        // The moves into and out of the places that end this turn, and each member's backpack with its new places.
+        var finished = cell.FinishMoves(turn, out var ended);
+        foreach (var (playerId, message) in finished)
+        {
+            toPlayers.Add((playerId, true, message));
+        }
+
+        foreach (var (playerId, move) in ended)
+        {
+            log.WriteLine(string.Create(CultureInfo.InvariantCulture, $"gear: player {playerId} put thing {move.Thing} in place {(byte)move.To}"));
+        }
+
         await BookAsync(turn, cancellation).ConfigureAwait(false);
         await AskThingsAsync(turn, cancellation).ConfigureAwait(false);
         await AskLoadsAsync(cancellation).ConfigureAwait(false);
@@ -935,7 +947,7 @@ public sealed class CellHost
 
                 break;
             case IncomingKind.State:
-                // Everything a client sends comes on this subject: its states, and Mark, ClearMark, Fire, PickUp, PutDown and GiveThing.
+                // Everything a client sends comes on this subject: its states, and Mark, ClearMark, Fire, PickUp, PutDown, GiveThing and PlaceThing.
                 if (TryDecodeEnvelope(item.Data) is { } envelope && TryDecodeFromClient(envelope.Payload) is { } fromClient)
                 {
                     // The route still leads here: a hand-over kept for the player is not yet known to be adopted.
@@ -988,6 +1000,15 @@ public sealed class CellHost
                     else if (fromClient is GiveThing give)
                     {
                         Act(envelope.PlayerId, cell.TryGive(envelope.PlayerId, give.ThingId, give.ToPlayer, turn), toPlayers, turn);
+                    }
+                    else if (fromClient is PlaceThing placeThing)
+                    {
+                        // A move that starts is told with None; a refusal with its reason; a player not a member here, nothing.
+                        if (cell.TryPlace(envelope.PlayerId, placeThing.ThingId, placeThing.Place, turn) is { } placed
+                            && cell.BackpackOf(envelope.PlayerId, placed) is { } backpack)
+                        {
+                            toPlayers.Add((envelope.PlayerId, true, backpack));
+                        }
                     }
                     else if (fromClient is Fire)
                     {
