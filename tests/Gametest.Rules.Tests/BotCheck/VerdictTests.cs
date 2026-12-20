@@ -104,7 +104,7 @@ public class VerdictTests
     {
         var lines = Verdict.Lines(new Counts(1, 2, 3), Good, new Floors(1, 1), Holding);
 
-        Assert.Equal(7, lines.Count);
+        Assert.Equal(8, lines.Count);
         Assert.Equal("bot check: twice 1, nowhere 2, stale writes 3", lines[0]);
         Assert.Equal("bot check: hand-overs 40, cell moves 3, bots 30/30", lines[1]);
         Assert.Equal("bot check: hand-overs 40, cell moves 3, bots 30/30, no floors yet", Verdict.Lines(Zero, Good, null, Holding)[1]);
@@ -287,10 +287,10 @@ public class VerdictTests
         var lines = Verdict.Lines(Zero, Good, null, ledger);
 
         Assert.True(Verdict.IsGreen(Zero, Good, null, ledger));
-        Assert.Equal(7, lines.Count);
+        Assert.Equal(8, lines.Count);
         Assert.Equal("bot check: ledger: transfers 7, duplicates refused 2, refused 3", lines[3]);
         Assert.Equal("bot check: ledger: exists 40 = sourced 50 - sunk 10, holds", lines[4]);
-        Assert.Equal("bot check: green", lines[6]);
+        Assert.Equal("bot check: green", lines[7]);
     }
 
     [Fact]
@@ -302,7 +302,7 @@ public class VerdictTests
 
         Assert.False(Verdict.IsGreen(Zero, Good, null, ledger));
         Assert.Equal("bot check: ledger: exists 41 = sourced 50 - sunk 10, off", lines[4]);
-        Assert.Equal("bot check: red: ledger sum off", lines[6]);
+        Assert.Equal("bot check: red: ledger sum off", lines[7]);
     }
 
     [Fact]
@@ -410,5 +410,26 @@ public class VerdictTests
         var ledger = Holding with { ThingsMade = 0, ThingsPickedUp = 0, ThingsGiven = 0, ThingsPutDown = 0 };
 
         Assert.Equal("bot check: red: no crate made; no crate picked up", Verdict.Lines(Zero, Good, null, ledger)[^1]);
+    }
+
+    [Fact]
+    public void TheChargeLineFollowsTheThingsLine()
+    {
+        var ledger = Holding with { ThingsCharged = 2, ChargeWh = 11000 };
+
+        var lines = Verdict.Lines(Zero, Good, null, ledger);
+
+        Assert.Equal("bot check: things: crates 15, picked up 8, given 4, put down 6", lines[5]);
+        Assert.Equal("bot check: cells: things charged 2, holding 11000 Wh, in things never made 0", lines[6]);
+        Assert.Equal("bot check: green", lines[7]);
+    }
+
+    [Fact]
+    public void ChargeInAThingNeverMadeIsRed()
+    {
+        var ledger = Holding with { ThingsCharged = 2, ChargeWh = 11000, ChargeInNothing = 1 };
+
+        Assert.False(Verdict.IsGreen(Zero, Good, null, ledger));
+        Assert.Equal("bot check: red: charge in things never made 1", Verdict.Lines(Zero, Good, null, ledger)[^1]);
     }
 }

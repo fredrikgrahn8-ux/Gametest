@@ -1,3 +1,4 @@
+using System.Globalization;
 using Gametest.Logic.Ledger;
 
 namespace Gametest.Rules.BotCheck;
@@ -46,6 +47,15 @@ public sealed record LedgerCounts(LedgerSum Sum, int OneSided, int BalancesDiffe
 
     /// <summary>The booked transfers of things whose key starts with <c>drop-</c>.</summary>
     public int ThingsPutDown { get; init; }
+
+    /// <summary>How many <c>thing:</c> accounts hold a cells balance above 0.</summary>
+    public int ThingsCharged { get; init; }
+
+    /// <summary>The sum of the cells balances of the charged <c>thing:</c> accounts, in Wh.</summary>
+    public long ChargeWh { get; init; }
+
+    /// <summary>How many charged things are things no booked transfer from a source made (<c>crate-&lt;id&gt;</c>).</summary>
+    public int ChargeInNothing { get; init; }
 
     /// <summary>
     /// Counts the ledger. Every figure is per asset: an account's cells and its things are apart. The sum is of cells only:
@@ -102,6 +112,8 @@ public sealed record LedgerCounts(LedgerSum Sum, int OneSided, int BalancesDiffe
         var outOfBounds = 0;
         var stored = new Dictionary<(string, string), long>();
         var holders = new Dictionary<string, int>(StringComparer.Ordinal);
+        var chargedAssets = new List<string>();
+        long chargeWh = 0;
         var owners = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         foreach (var asset in transfers.Select(t => t.Asset).Concat(entries.Select(e => e.Asset)).Concat(balances.Select(b => b.Asset)))
         {
@@ -125,6 +137,11 @@ public sealed record LedgerCounts(LedgerSum Sum, int OneSided, int BalancesDiffe
                 if (balance.Asset == LedgerAssets.Cells)
                 {
                     exists += balance.Balance;
+                    if (account.Kind == AccountKind.Thing && balance.Balance > 0 && int.TryParse(account.Name, NumberStyles.None, CultureInfo.InvariantCulture, out var thingId) && thingId >= 1)
+                    {
+                        chargeWh += balance.Balance;
+                        chargedAssets.Add(LedgerAssets.Crate(thingId));
+                    }
                 }
                 else if (balance.Balance > 0 && holders.TryGetValue(balance.Asset, out var held))
                 {
@@ -164,6 +181,9 @@ public sealed record LedgerCounts(LedgerSum Sum, int OneSided, int BalancesDiffe
             ThingsNowhere = made.Count(asset => holders.GetValueOrDefault(asset) == 0),
             ThingsPickedUp = thingKeys.Count(k => k.StartsWith(PickPrefix, StringComparison.Ordinal)),
             ThingsGiven = thingKeys.Count(k => k.StartsWith(GivePrefix, StringComparison.Ordinal)),
+            ThingsCharged = chargedAssets.Count,
+            ChargeWh = chargeWh,
+            ChargeInNothing = chargedAssets.Count(asset => !made.Contains(asset)),
             ThingsPutDown = thingKeys.Count(k => k.StartsWith(DropPrefix, StringComparison.Ordinal)),
         };
     }

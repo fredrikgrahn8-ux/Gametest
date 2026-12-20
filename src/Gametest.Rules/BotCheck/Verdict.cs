@@ -88,7 +88,7 @@ public static class Verdict
 
     /// <summary>
     /// The lines the bot check prints: the three counts, the figures (with <c>no floors yet</c> when there are none),
-    /// the two ledger lines, the things line, and <c>bot check: green</c> or <c>bot check: red: </c> with the reasons, joined by semicolons.
+    /// the two ledger lines, the things line, the cells line, and <c>bot check: green</c> or <c>bot check: red: </c> with the reasons, joined by semicolons.
     /// </summary>
     public static IReadOnlyList<string> Lines(Counts counts, Figures figures, Floors? floors, LedgerCounts ledger)
     {
@@ -108,6 +108,7 @@ public static class Verdict
             lines.Add(Invariant($"bot check: ledger: transfers {sum.Transfers}, duplicates refused {ledger.Duplicates}, refused {ledger.Refused}"));
             lines.Add(Invariant($"bot check: ledger: exists {sum.Exists} = sourced {sum.Sourced} - sunk {sum.Sunk}, ") + (sum.Holds ? "holds" : "off"));
             lines.Add(Invariant($"bot check: things: crates {ledger.ThingsMade}, picked up {ledger.ThingsPickedUp}, given {ledger.ThingsGiven}, put down {ledger.ThingsPutDown}"));
+            lines.Add(Invariant($"bot check: cells: things charged {ledger.ThingsCharged}, holding {ledger.ChargeWh} Wh, in things never made {ledger.ChargeInNothing}"));
         }
 
         lines.Add(reasons.Count == 0 ? "bot check: green" : "bot check: red: " + string.Join("; ", reasons));
@@ -233,6 +234,11 @@ public static class Verdict
         if (figures.ThingsAstray != 0)
         {
             reasons.Add(Invariant($"things astray {figures.ThingsAstray}"));
+        }
+
+        if (ledger.ChargeInNothing != 0)
+        {
+            reasons.Add(Invariant($"charge in things never made {ledger.ChargeInNothing}"));
         }
 
         // The bot check always runs a crate preset, so a ledger with bookings but no crate made or none picked up is
