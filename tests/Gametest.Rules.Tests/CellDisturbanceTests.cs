@@ -458,6 +458,7 @@ public class CellDisturbanceTests
     [Fact]
     public void AnAdoptedMemberStartsWithoutTheAlarm()
     {
+        // The adopting cell's silo is fresh: the job lies in the silo, not in the player.
         var cell = Disturbing();
         Steps(cell, 1, 700);
         Assert.True(cell.JobOf(1)!.Alarm);

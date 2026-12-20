@@ -168,11 +168,23 @@ public sealed class Cell
     public IReadOnlyList<(int PlayerId, int Step, WorkWay Way, int OreLost)> Finished { get; private set; } = [];
 
     /// <summary>
-    /// The disturbance changes of the last <see cref="Work"/> call, for the log, in member order: each player, its step,
-    /// counted from 1, the way worked, the kind and what changed (never <see cref="DisturbanceChange.None"/>); empty
+    /// The disturbance changes of the last <see cref="Work"/> call, for the log: the player whose change it is (the
+    /// worker, else the silo's hand), the step, counted from 1, the way worked, the kind and what changed (never <see cref="DisturbanceChange.None"/>); empty
     /// after a call that did not count, as <see cref="Finished"/>.
     /// </summary>
     public IReadOnlyList<(int PlayerId, int Step, WorkWay Way, DisturbanceKind Kind, DisturbanceChange Change)> Disturbed { get; private set; } = [];
+
+    // The silo's job: its steps done, the step in progress, the way, the watch and the hand (Ruling 1).
+    private readonly SiloJob silo = new(Gametest.Logic.Work.Silo.Steps);
+
+    /// <summary>The player id of the silo's hand: the one who works the silo, or last worked it; 0 until the first.</summary>
+    public int SiloHand => silo.Hand;
+
+    /// <summary>
+    /// The changes of the silo's hand in the last <see cref="Work"/> call, for the log, each from an earlier hand (the
+    /// first hand the silo ever has is not listed); empty after a call that did not count, as <see cref="Finished"/>.
+    /// </summary>
+    public IReadOnlyList<HandChange> HandsChanged { get; private set; } = [];
 
     /// <summary>
     /// The ore the silo holds in this cell's count: <see cref="Gametest.Logic.Work.Silo.Ore"/> at the start, less the
@@ -193,25 +205,32 @@ public sealed class Cell
 
     /// <summary>
     /// The work of <paramref name="turn"/>, counted once however often the turn comes; without <see cref="Silo"/>
-    /// nothing. First each member's job takes the way its last taken state wanted, when that is a way and differs from
-    /// the job's (<see cref="JobProgress.ChooseWay"/>, the share of the step kept); a byte that is not a way is ignored.
-    /// A member works when its last taken state wanted to work, it was heard within
-    /// <see cref="WorkHeardTurns"/> of <see cref="Turn"/>, it is not downed, it stands within the silo's reach
-    /// (<see cref="Gametest.Logic.Work.Silo.InReach"/>), its pace is still, it is not swapping tools (a swap under way
-    /// before the turn it ends; a single move into or out of a hand does not stop the work) and its job is not done: one turn of its
-    /// current step is counted, and that step is what it gives off until the next call. A wish that is heard but does
-    /// not count says why: out of reach before not still before hands busy. A step finished takes its price in the way it was finished in
-    /// from <see cref="SiloOre"/>, at most what is left. A <see cref="JobNow"/> goes to each member whose steps done,
-    /// working, pause, way or ore differ from the one last sent it (none sent counts as nothing done, not working, no
-    /// pause, safe, the full silo), which a step's end always does; a member earlier in the loop than the one that paid
-    /// is told the ore on the next call. The working it is told is false once the last step is done.
-    /// With <see cref="Disturbs"/>, after its work turn each member's watch starts fresh when the turn finished a step,
-    /// and, while the job is not done, looks at the disturbance of its step in its way (<see cref="DisturbanceWatch.See"/>,
-    /// in the step's own turns, so whatever pauses the step pauses the countdown); the lock's countdown going off sounds
-    /// the member's alarm for <see cref="Disturbances.AlarmSeconds"/> from this turn, and the casing binding unanswered
-    /// starts the step over (<see cref="JobProgress.StartStepOver"/>), with no alarm, no ore and no booking. Every change goes in
-    /// <see cref="Disturbed"/>, and the disturbance, its phase and the alarm are part of what a <see cref="JobNow"/> is
-    /// sent for.
+    /// nothing. The cell holds the silo's one job (<see cref="SiloJob"/>), worked by one hand at a time.
+    /// First each member is looked at: it wishes to work when its last taken state wanted to work and it was heard within
+    /// <see cref="WorkHeardTurns"/> of <see cref="Turn"/>; it holds the silo when it wishes, stands within the silo's
+    /// reach (<see cref="Gametest.Logic.Work.Silo.InReach"/>) and is not downed; and it could work when it holds, its
+    /// pace is still, it is not swapping tools (a swap under way before the turn it ends; a single move into or out of a
+    /// hand does not stop the work) and the job is not done.
+    /// Then the worker is chosen. The hand keeps the silo while it is a member that holds it: then the worker is the
+    /// hand when it could work, else no one. Otherwise the worker is the lowest-id member that could work, else no one.
+    /// The worker takes the hand (<see cref="SiloJob.TakeHand"/>: another hand's half step is done over); a change from
+    /// an earlier hand goes in <see cref="HandsChanged"/>. The silo takes the worker's wanted way when that is a way and
+    /// differs (<see cref="JobProgress.ChooseWay"/>, the share of the step kept; a byte that is not a way is ignored), and
+    /// one turn of its step is counted, which is what the worker gives off until the next call. With no worker, the silo
+    /// takes the way the hand wants, when the hand is a member. A step finished takes its price in the way it was
+    /// finished in from <see cref="SiloOre"/>, at most what is left, once, under the worker's id.
+    /// With <see cref="Disturbs"/>, after the work the silo's watch starts fresh when the turn finished a step, and, while
+    /// the job is not done, looks once at the disturbance of the step in progress in the silo's way
+    /// (<see cref="DisturbanceWatch.See"/>, in the step's own turns, so whatever pauses the step pauses the countdown).
+    /// A change is the worker's, else the hand's when it is a member; else it is listed under the hand and no alarm
+    /// sounds. The lock's countdown going off sounds that member's alarm for <see cref="Disturbances.AlarmSeconds"/> from
+    /// this turn, and the casing binding unanswered starts the step over (<see cref="JobProgress.StartStepOver"/>), with
+    /// no alarm, no ore and no booking. Every change goes in <see cref="Disturbed"/>.
+    /// Each member is told why held work pauses: out of reach before not still before hands busy before another hand
+    /// (<see cref="JobPause.OtherHand"/>, one that could work but is not the worker). A <see cref="JobNow"/>
+    /// (<see cref="JobOf(int)"/>) goes to each member whose message differs from the one last sent it in anything but the
+    /// turns (none sent counts as nothing done, not working, no pause, safe, the full silo), which a step's end always
+    /// does. The working it is told is false once the last step is done.
     /// </summary>
     /// <param name="turn">The server turn.</param>
     /// <returns>Each member's message; empty on a second call in the same turn.</returns>
@@ -221,6 +240,7 @@ public sealed class Cell
         {
             Finished = [];
             Disturbed = [];
+            HandsChanged = [];
             return [];
         }
 
@@ -228,62 +248,105 @@ public sealed class Cell
         List<(int PlayerId, JobNow Message)> sent = [];
         List<(int PlayerId, int Step, WorkWay Way, int OreLost)> finished = [];
         List<(int PlayerId, int Step, WorkWay Way, DisturbanceKind Kind, DisturbanceChange Change)> disturbed = [];
+        List<HandChange> hands = [];
+
+        // Who wishes, holds and could work this turn, in id order.
+        Dictionary<int, (bool Wishes, bool InReach, bool Still, bool Swapping, bool Holds, bool Could)> looks = [];
         foreach (var (playerId, member) in members)
         {
-            if (WorkWays.IsWay(member.WantedWay) && (WorkWay)member.WantedWay != member.Job.Way)
-            {
-                member.Job.ChooseWay((WorkWay)member.WantedWay, ServerTurnsPerSecond);
-            }
-
             var wishes = member.Working && !(Turn > member.HeardAt && Turn - member.HeardAt > WorkHeardTurns);
             var inReach = Gametest.Logic.Work.Silo.InReach(member.State.XCm, member.State.ZCm);
             var still = PaceOf(member) == Pace.Still;
             // A swap ends in its own turn's FinishMoves, after this call: from that turn on the hands are free, so a swap
             // pauses exactly its own turns.
             var swapping = member.Gear.Moving is { IsSwap: true } swap && swap.DoneAt > turn;
-            var works = wishes && member.Condition.Body != BodyState.Downed && inReach && still && !swapping && !member.Job.Done;
-            member.WorkingStep = works ? member.Job.Current : null;
-            if (works && member.Job.WorkOneTurn(ServerTurnsPerSecond) is not null)
+            var holds = wishes && inReach && member.Condition.Body != BodyState.Downed;
+            var could = holds && still && !swapping && !silo.Progress.Done;
+            looks[playerId] = (wishes, inReach, still, swapping, holds, could);
+        }
+
+        // The hand keeps the silo while it holds it; otherwise the lowest id that could work takes it.
+        int? worker = looks.TryGetValue(silo.Hand, out var hand) && hand.Holds
+            ? hand.Could ? silo.Hand : null
+            : looks.Where(l => l.Value.Could).Select(l => (int?)l.Key).FirstOrDefault();
+        foreach (var member in members.Values)
+        {
+            member.WorkingStep = null;
+        }
+
+        if (worker is { } workerId)
+        {
+            var member = members[workerId];
+            if (silo.TakeHand(workerId) is { From: >= 1 } change)
             {
-                var price = Gametest.Logic.Work.Silo.Steps[member.Job.StepsDone - 1].OreLost(member.Job.Way);
+                hands.Add(change);
+            }
+
+            var job = silo.Progress;
+            if (WorkWays.IsWay(member.WantedWay) && (WorkWay)member.WantedWay != job.Way)
+            {
+                job.ChooseWay((WorkWay)member.WantedWay, ServerTurnsPerSecond);
+            }
+
+            member.WorkingStep = job.Current;
+            if (job.WorkOneTurn(ServerTurnsPerSecond) is not null)
+            {
+                var price = Gametest.Logic.Work.Silo.Steps[job.StepsDone - 1].OreLost(job.Way);
                 var lost = Math.Min(price, SiloOre);
                 SiloOre -= lost;
-                finished.Add((playerId, member.Job.StepsDone, member.Job.Way, lost));
-                member.Watch.NextStep();
+                finished.Add((workerId, job.StepsDone, job.Way, lost));
+                silo.Watch.NextStep();
             }
+        }
+        else if (members.TryGetValue(silo.Hand, out var handMember)
+            && WorkWays.IsWay(handMember.WantedWay)
+            && (WorkWay)handMember.WantedWay != silo.Progress.Way)
+        {
+            silo.Progress.ChooseWay((WorkWay)handMember.WantedWay, ServerTurnsPerSecond);
+        }
 
-            if (Disturbs && !member.Job.Done)
+        if (Disturbs && !silo.Progress.Done)
+        {
+            var job = silo.Progress;
+            var watch = silo.Watch;
+            var seen = watch.Kind;
+            var change = watch.See(
+                Disturbances.In(job.StepsDone, job.Way, SiloNumbers),
+                job.TurnsIntoStep,
+                Gametest.Logic.Work.Silo.Steps[job.StepsDone].In(job.Way).Seconds,
+                ServerTurnsPerSecond);
+            // The change is the worker's, else the hand's; a hand that is not a member hears no alarm.
+            var whose = worker ?? silo.Hand;
+            if (change == DisturbanceChange.WentOff && watch.Kind == DisturbanceKind.LockCountdown)
             {
-                var job = member.Job;
-                var seen = member.Watch.Kind;
-                var change = member.Watch.See(
-                    Disturbances.In(job.StepsDone, job.Way, SiloNumbers),
-                    job.TurnsIntoStep,
-                    Gametest.Logic.Work.Silo.Steps[job.StepsDone].In(job.Way).Seconds,
-                    ServerTurnsPerSecond);
-                if (change == DisturbanceChange.WentOff && member.Watch.Kind == DisturbanceKind.LockCountdown)
+                if (members.TryGetValue(whose, out var alarmed))
                 {
-                    member.AlarmUntil = turn + (uint)(Disturbances.AlarmSeconds * ServerTurnsPerSecond);
-                }
-                else if (change == DisturbanceChange.WentOff && member.Watch.Kind == DisturbanceKind.CasingBinds)
-                {
-                    job.StartStepOver();
-                }
-
-                if (change != DisturbanceChange.None)
-                {
-                    // A countdown that is gone has left the watch; the log names the one it was.
-                    disturbed.Add((playerId, job.StepsDone + 1, job.Way, change == DisturbanceChange.Gone ? seen : member.Watch.Kind, change));
+                    alarmed.AlarmUntil = turn + (uint)(Disturbances.AlarmSeconds * ServerTurnsPerSecond);
                 }
             }
+            else if (change == DisturbanceChange.WentOff && watch.Kind == DisturbanceKind.CasingBinds)
+            {
+                job.StartStepOver();
+            }
 
-            var pause = !wishes ? JobPause.None
-                : !inReach ? JobPause.OutOfReach
-                : !still ? JobPause.NotStill
-                : swapping ? JobPause.HandsBusy
+            if (change != DisturbanceChange.None)
+            {
+                // A countdown that is gone has left the watch; the log names the one it was.
+                disturbed.Add((whose, job.StepsDone + 1, job.Way, change == DisturbanceChange.Gone ? seen : watch.Kind, change));
+            }
+        }
+
+        foreach (var (playerId, member) in members)
+        {
+            var look = looks[playerId];
+            var pause = !look.Wishes ? JobPause.None
+                : !look.InReach ? JobPause.OutOfReach
+                : !look.Still ? JobPause.NotStill
+                : look.Swapping ? JobPause.HandsBusy
+                : look.Could && worker != playerId ? JobPause.OtherHand
                 : JobPause.None;
-            member.JobState = (works && !member.Job.Done, pause);
-            var now = JobOf(member);
+            member.JobState = (worker == playerId && !silo.Progress.Done, pause);
+            var now = JobOf(playerId, member);
             if (now with { TurnsIntoStep = 0 } != member.JobSent with { TurnsIntoStep = 0 })
             {
                 member.JobSent = now;
@@ -293,6 +356,7 @@ public sealed class Cell
 
         Finished = finished;
         Disturbed = disturbed;
+        HandsChanged = hands;
         unbookedLosses = (turn, [.. finished.Where(f => f.OreLost >= 1).Select(f => (f.PlayerId, f.Step, f.OreLost))]);
         return sent;
     }
@@ -346,22 +410,32 @@ public sealed class Cell
         return ore;
     }
 
-    /// <summary>A member's job as of the last <see cref="Work"/> call; null for a player that is not a member.</summary>
-    public JobNow? JobOf(int playerId) => members.TryGetValue(playerId, out var member) ? JobOf(member) : null;
+    /// <summary>
+    /// A member's job as of the last <see cref="Work"/> call; null for a player that is not a member. The steps done, the
+    /// turns, the ore and the disturbance are the silo's; the way is the silo's for the hand, and for anyone else the way
+    /// it wants, when that is a way. <see cref="JobNow.OtherHand"/> says when the step in progress has another hand's turns.
+    /// </summary>
+    public JobNow? JobOf(int playerId) => members.TryGetValue(playerId, out var member) ? JobOf(playerId, member) : null;
 
     // The alarm is read against the last work turn here and against Turn in Decide; under the host's Work-then-Tick
     // order the two are the same turn, so both agree.
-    private JobNow JobOf(Member member) =>
-        new(
-            (byte)member.Job.StepsDone,
-            member.Job.TurnsIntoStep,
+    private JobNow JobOf(int playerId, Member member)
+    {
+        var job = silo.Progress;
+        // A cell without the silo has no job to want a way for.
+        var way = Silo && playerId != silo.Hand && WorkWays.IsWay(member.WantedWay) ? (WorkWay)member.WantedWay : job.Way;
+        return new(
+            (byte)job.StepsDone,
+            job.TurnsIntoStep,
             member.JobState.Working,
             (byte)member.JobState.Pause,
-            (byte)member.Job.Way,
+            (byte)way,
             SiloOre,
-            (byte)member.Watch.Kind,
-            (byte)member.Watch.Phase,
-            (workedAt ?? 0) < member.AlarmUntil);
+            (byte)silo.Watch.Kind,
+            (byte)silo.Watch.Phase,
+            (workedAt ?? 0) < member.AlarmUntil,
+            silo.InOtherHands(playerId));
+    }
 
     /// <summary>Every <see cref="ThingsEveryTurns"/>th turn each member is sent the crates near it.</summary>
     public const uint ThingsEveryTurns = 10;
@@ -935,10 +1009,10 @@ public sealed class Cell
     /// <see cref="ThingRefusal.None"/>; else the refusal, in this order: a slot not 1 or 2 is no such ability; a thing
     /// not carried is not yours; a pending one is not free; one not in the tool hand (as <see cref="PlaceOf"/>: a thing
     /// moving out of the hand is still in it, one moving in is not yet) is not in hand. Null for a player that is not a
-    /// member. A heard press of a member whose disturbance is counting names its kind in
+    /// member. A heard press while the silo's disturbance is counting names its kind in
     /// <see cref="AbilityPress.Counting"/>, and answers it (<see cref="DisturbanceWatch.Answer"/>, which then ends it) when
-    /// the member stands within the silo's reach and the ability is the one that answers it; a refused press never
-    /// answers. Never throws on a client's values.
+    /// the member, whoever works the silo, stands within the silo's reach and the ability is the one that answers it; a
+    /// refused press never answers. Never throws on a client's values.
     /// </summary>
     public AbilityPress? TryUseAbility(int playerId, int thingId, byte slot)
     {
@@ -964,13 +1038,13 @@ public sealed class Cell
             return new AbilityPress(ThingRefusal.NoSuchAbility, ThingKind.Crate, ToolAbility.None);
         }
 
-        if (member.Watch.Phase != DisturbancePhase.Counting)
+        if (silo.Watch.Phase != DisturbancePhase.Counting)
         {
             return new AbilityPress(ThingRefusal.None, kind, ability);
         }
 
-        var counting = member.Watch.Kind;
-        var answered = Gametest.Logic.Work.Silo.InReach(member.State.XCm, member.State.ZCm) && member.Watch.Answer(ability);
+        var counting = silo.Watch.Kind;
+        var answered = Gametest.Logic.Work.Silo.InReach(member.State.XCm, member.State.ZCm) && silo.Watch.Answer(ability);
         return new AbilityPress(ThingRefusal.None, kind, ability, counting, answered);
     }
 
@@ -2714,11 +2788,6 @@ public sealed class Cell
         /// <summary>Whether its last taken state wanted to work.</summary>
         public bool Working { get; private set; }
 
-        /// <summary>
-        /// Its job at the silo: its own, begun fresh and safe when it joins, is adopted or is taken up (Rulings 1 and 4).
-        /// </summary>
-        public JobProgress Job { get; } = new(Gametest.Logic.Work.Silo.Steps);
-
         /// <summary>The way its last taken state wanted, as a byte, which may not be a way; safe (0) before the first.</summary>
         public byte WantedWay { get; private set; }
 
@@ -2732,9 +2801,6 @@ public sealed class Cell
         /// The job <see cref="Cell.Work"/> last sent it; nothing done, not working, no pause, safe, the full silo before the first.
         /// </summary>
         public JobNow JobSent { get; set; } = new(0, 0, false, (byte)JobPause.None, (byte)WorkWay.Safe, Gametest.Logic.Work.Silo.Ore);
-
-        /// <summary>What it has seen of the disturbance of the step it works; fresh when it joins, is adopted or is taken up.</summary>
-        public DisturbanceWatch Watch { get; } = new();
 
         /// <summary>The turn its alarm falls silent; it sounds while the turn is before this; 0, none, when it joins (Ruling 8).</summary>
         public uint AlarmUntil { get; set; }
@@ -2781,7 +2847,7 @@ public sealed record Shot(int Shooter, int Target, int Damage, Condition? Condit
 /// <summary>
 /// What <see cref="Cell.TryUseAbility"/> made of a press: the refusal, or <see cref="ThingRefusal.None"/> with the
 /// kind of the tool in hand and the ability pressed (a refusal names a crate and no ability). A heard press names the
-/// member's disturbance that was counting as it came (<paramref name="Counting"/>, none when none was) and whether the
+/// silo's disturbance that was counting as it came (<paramref name="Counting"/>, none when none was) and whether the
 /// press answered it (<paramref name="Answered"/>).
 /// </summary>
 public readonly record struct AbilityPress(

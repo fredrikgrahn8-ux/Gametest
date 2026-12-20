@@ -46,6 +46,8 @@ public sealed class CellHost
     /// </summary>
     public const uint KeptTurns = 100;
 
+    private const int ServerTurnsPerSecond = 1000 / TurnClock.TurnMilliseconds;
+
     private static readonly TimeSpan TurnLength = TimeSpan.FromMilliseconds(TurnClock.TurnMilliseconds);
     private static readonly TimeSpan ReportEvery = TimeSpan.FromSeconds(1);
 
@@ -298,6 +300,12 @@ public sealed class CellHost
             log.WriteLine(oreLost >= 1
                 ? string.Create(CultureInfo.InvariantCulture, $"work: player {playerId} done step {step} of the silo, {WorkWays.Name(way)}; {oreLost} ore lost")
                 : string.Create(CultureInfo.InvariantCulture, $"work: player {playerId} done step {step} of the silo, {WorkWays.Name(way)}"));
+        }
+
+        // A change of the silo's hand, after the steps done: the first hand the silo ever has gets no line.
+        foreach (var change in cell.HandsChanged)
+        {
+            log.WriteLine(JobText.HandLine(change, ServerTurnsPerSecond));
         }
 
         // A countdown that came is the row of its step and way, so the comes line tells that row's own seconds.
@@ -1286,7 +1294,8 @@ public sealed class CellHost
         AddJob(handOver.PlayerId, toPlayers);
     }
 
-    // The fresh job of a member adopted or taken up here (Ruling 4), so the client stops showing the old cell's work.
+    // The silo's job as this cell holds it, for a member welcomed, adopted or taken up here, so the client stops showing
+    // the old cell's work.
     private void AddJob(int playerId, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
     {
         if (cell.Silo && cell.JobOf(playerId) is { } job)

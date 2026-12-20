@@ -333,28 +333,9 @@ public class CellWorkTests
     }
 
     [Fact]
-    public void TheSecondPlayerHasItsOwnJob()
-    {
-        var cell = Working();
-        cell.Join(2, new State(AtX, -100, 0), "abc");
-        Steps(cell, 1, 100);
-
-        Assert.Equal(Job(0, 100, true), cell.JobOf(1));
-        Assert.Equal(Fresh, cell.JobOf(2));
-
-        for (var turn = 101u; turn <= 110; turn++)
-        {
-            cell.Update(2, PlayerState.Of(turn, new State(AtX, -100, 0), false, true, (byte)WorkWay.Fast));
-            Step(cell, turn);
-        }
-
-        Assert.Equal(Job(0, 110, true), cell.JobOf(1));
-        Assert.Equal(Job(0, 10, true), cell.JobOf(2));
-    }
-
-    [Fact]
     public void AnAdoptedPlayerStartsAFreshJob()
     {
+        // The adopting cell's silo is fresh: the job lies in the silo, not in the player.
         var cell = Working();
         Steps(cell, 1, 100);
 
@@ -500,6 +481,7 @@ public class CellWorkTests
     [Fact]
     public void AnAdoptedPlayerStartsSafe()
     {
+        // The adopting cell's silo is fresh: the job lies in the silo, not in the player.
         var cell = Working();
         Steps(cell, 1, 100);
         Assert.Equal(WorkWay.Fast, (WorkWay)cell.JobOf(1)!.Way);
@@ -633,38 +615,28 @@ public class CellWorkTests
     }
 
     [Fact]
-    public void ThePriceIsNeverMoreThanIsLeft()
+    public void TenHoldingPayOnce()
     {
         var cell = new Cell { Silo = true };
-        for (var id = 1; id <= 11; id++)
+        for (var id = 1; id <= 10; id++)
         {
             cell.Join(id, new State(AtX, 0, 0), "abc");
         }
 
-        // Ten work the casing, the lock and the vessel together; the eleventh waits, and then works it alone.
+        // Ten hold F at the silo together; one hand works it, and the vessel finished fast is paid once.
         var ten = Enumerable.Range(1, 10).ToList();
+        List<(uint Turn, (int PlayerId, int Step, WorkWay Way, int OreLost) Finished)> vessel = [];
+        List<BookRequest> losses = [];
         for (var turn = 1u; turn <= 1000; turn++)
         {
             StepAll(cell, turn, ten, (byte)WorkWay.Fast);
-        }
-
-        Assert.Equal(10, cell.Finished.Count);
-        Assert.All(cell.Finished, f => Assert.Equal(100, f.OreLost));
-        Assert.Equal(0, cell.SiloOre);
-        Assert.Equal(10, cell.OreLosses(1000, 0, 7).Count);
-
-        List<(int PlayerId, int Step, WorkWay Way, int OreLost)> eleventh = [];
-        List<BookRequest> losses = [];
-        for (var turn = 1001u; turn <= 2000; turn++)
-        {
-            StepAll(cell, turn, [11], (byte)WorkWay.Fast);
-            eleventh.AddRange(cell.Finished);
+            vessel.AddRange(cell.Finished.Where(f => f.Step == 3).Select(f => (turn, f)));
             losses.AddRange(cell.OreLosses(turn, 0, 7));
         }
 
-        Assert.Equal([(11, 1, WorkWay.Fast, 0), (11, 2, WorkWay.Fast, 0), (11, 3, WorkWay.Fast, 0)], eleventh);
-        Assert.Equal(0, cell.SiloOre);
-        Assert.Empty(losses);
+        Assert.Equal([(1000u, (1, 3, WorkWay.Fast, 100))], vessel);
+        Assert.Equal(900, cell.SiloOre);
+        Assert.Equal([ThingBookings.LoseOre(1, 3, 100, 0, 7, 1000)], losses);
     }
 
     [Fact]
@@ -679,13 +651,10 @@ public class CellWorkTests
         for (var turn = 1000u; turn <= 1100; turn++)
         {
             toTwo.AddRange(Step(cell, turn).Sent.Where(s => s.PlayerId == 2).Select(s => s.Message));
-            if (turn == 1001)
-            {
-                Assert.Equal([new JobNow(0, 0, false, (byte)JobPause.None, (byte)WorkWay.Safe, 900)], toTwo);
-            }
         }
 
-        Assert.Single(toTwo);
+        Assert.Equal(new JobNow(3, 0, false, (byte)JobPause.None, (byte)WorkWay.Safe, 900), toTwo[0]);
+        Assert.All(toTwo, m => Assert.Equal(900, m.Ore));
         Assert.Equal(900, cell.JobOf(2)!.Ore);
     }
 
