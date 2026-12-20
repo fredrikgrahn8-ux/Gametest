@@ -1720,7 +1720,7 @@ public partial class Match : Node3D
     }
 
     /// <summary>
-    /// Sets the line of a move under way, its seconds counted down from the newest backpack's turns; prints the move's
+    /// Sets the line of a move under way, its seconds counted down from the newest backpack's turns and never below 1; prints the move's
     /// words without the seconds once when it starts.
     /// </summary>
     private void ShowMoving(ulong now)
@@ -1732,7 +1732,8 @@ public partial class Match : Node3D
             return;
         }
 
-        var seconds = GearText.SecondsLeft(movingTurnsLeft, (long)(now - Math.Min(now, movingAtMs)));
+        // At least 1 s while the line shows: the countdown can reach 0 a moment before the move's last backpack comes.
+        var seconds = Math.Max(1, GearText.SecondsLeft(movingTurnsLeft, (long)(now - Math.Min(now, movingAtMs))));
         var text = GearText.Moving(movingRecipe, (GearPlace)movingFrom, (GearPlace)movingTo, seconds);
         movingLine.Text = text;
         movingLine.Visible = true;
