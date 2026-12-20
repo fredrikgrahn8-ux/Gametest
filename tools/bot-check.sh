@@ -1,9 +1,14 @@
 #!/usr/bin/env bash
 # The bot check on an unpacked cluster (the cluster-linux artifact, or tools/publish-cluster.sh's output):
 # tools/bot-check.sh <cluster-dir>
-# Starts the cluster with Docker Compose, sends 30 bots walking for 60 s, freezes cellserver-1 for 8 s from 20 s in so
-# that it is replaced, lets the bots end, counts the cell moves in the service host's log, and runs the bot check. It
-# prints the cluster's last log lines when red, and takes the cluster down in every case. Needs dotnet 10 on the host.
+# Starts the cluster with Docker Compose and sends 30 bots walking for 60 s. It freezes cellserver-1 for 8 s from 20 s in
+# so that it is replaced, and kills cellserver-2 with SIGKILL at 34 s in, once cellserver-1 has registered again after
+# its freeze (not after 38 s), and starts it again 8 s later, so that its cells go to a survivor that loads its players'
+# last save. It lets the bots end, counts the cell moves in the service host's log, prints who took the silent servers'
+# cells and the load of the killed server's save, and runs the bot check. It prints the cluster's last log lines when
+# red, and takes the cluster down in every case. Needs dotnet 10 on the host.
+# RESTART_ECONOMY=1 (full form only) also restarts module-economy at 12 s in, and is red when its ledger kept no
+# transfers over the restart.
 # FORM=full runs the full form instead (compose.full.yml: three cell servers meeting at a corner, every module a program
 # of its own, the bots walking round the corner); the verdict is the same code. The cluster runs the preset bots-crates
 # (bots-crates-corner in the full form): a crate at each even bot's place, which the bots pick up, give and put down.
@@ -23,6 +28,15 @@ if [[ "$form" != "small" ]] && [[ "$form" != "full" ]]; then
     echo "FORM must be small or full, but it is '$form'" >&2
     exit 1
 fi
+restart_economy="${RESTART_ECONOMY:-0}"
+if [[ "$restart_economy" != 0 ]] && [[ "$restart_economy" != 1 ]]; then
+    echo "RESTART_ECONOMY must be 0 or 1, but it is '$restart_economy'" >&2
+    exit 1
+fi
+if [[ "$restart_economy" = 1 ]] && [[ "$form" != "full" ]]; then
+    echo "RESTART_ECONOMY needs FORM=full" >&2
+    exit 1
+fi
 compose_file="compose.yml"
 if [[ "$form" = "full" ]]; then
     compose_file="compose.full.yml"
@@ -40,6 +54,12 @@ bots=30
 seconds=60
 freeze_after=20
 freeze_for=8
+# The kill of cellserver-2: not before 34 s into the bots' run, once cellserver-1 is back, and not after 38 s; it is
+# started again 8 s after the kill. The economy's restart, when asked for, comes at 12 s.
+kill_after=34
+kill_latest=38
+kill_for=8
+restart_economy_after=12
 
 cd "$dir"
 # One compose file for every docker compose call below; the service that logs the world module's lines is named here.
@@ -62,10 +82,16 @@ began=$SECONDS
 records="$(mktemp)"
 bot=""
 paused=0
-# Whatever happens, the frozen server is woken, a bot run still going is stopped, and the cluster is taken down.
+killed=0
+# Whatever happens, the frozen server is woken, the killed one started again, a bot run still going is stopped, and the
+# cluster is taken down.
 finish() {
     if [[ "$paused" == 1 ]]; then
         docker compose unpause cellserver-1 >/dev/null 2>&1 || true
+    fi
+    if [[ "$killed" == 1 ]]; then
+        docker compose start cellserver-2 >/dev/null 2>&1 || true
+        killed=0
     fi
     if [[ -n "$bot" ]] && kill -0 "$bot" 2>/dev/null; then
         kill "$bot" 2>/dev/null || true
@@ -116,12 +142,41 @@ until ready; do
     sleep 1
 done
 
+status=0
+# The container of a service, or nothing (and red) when Compose has none, so that an empty answer never reaches docker.
+container_of() {
+    local id
+    id="$(docker compose ps -q "$1")"
+    if [[ -z "$id" ]]; then
+        echo "bot check: red: Compose has no container for $1" >&2
+        return 1
+    fi
+    echo "$id"
+}
+# How many times the world module has logged cellserver-1's registration (the start, and again after its freeze).
+registrations_of_one() {
+    local log
+    log="$(log_of "$world_service")"
+    grep -c "cell server 1 registered" <<<"$log" || true
+}
+
 # The bots end on their own after their run and write their records then; the limit only ends a run that hangs.
 timeout --signal=INT $((seconds + 60)) dotnet "$dir/bot/Gametest.Bot.dll" \
     --address "$gateway" --count "$bots" --seconds "$seconds" --report "$records" --cheat 1 --crates yes ${walk[@]+"${walk[@]}"} &
 bot=$!
+launched=$SECONDS
 
-sleep "$freeze_after"
+if [[ "$restart_economy" = 1 ]]; then
+    sleep "$restart_economy_after"
+    echo "bot check: restarting module-economy"
+    docker compose restart module-economy >/dev/null
+    rest=$((freeze_after - (SECONDS - launched)))
+    if (( rest > 0 )); then
+        sleep "$rest"
+    fi
+else
+    sleep "$freeze_after"
+fi
 echo "bot check: freezing cellserver-1 for $freeze_for s"
 docker compose pause cellserver-1 >/dev/null
 paused=1
@@ -129,11 +184,46 @@ sleep "$freeze_for"
 docker compose unpause cellserver-1 >/dev/null
 paused=0
 
+# Wait for cellserver-1 to register again after its freeze and for the kill's time; past the latest, nothing is killed.
+again=0
+while true; do
+    if (( $(registrations_of_one) >= 2 )); then
+        again=1
+        if (( SECONDS - launched >= kill_after )); then
+            break
+        fi
+    elif (( SECONDS - launched >= kill_latest )); then
+        break
+    fi
+    sleep 0.5
+done
+if [[ "$again" != 1 ]]; then
+    echo "bot check: red: cellserver-1 did not register again after its freeze, so nothing was killed"
+    status=1
+elif cell2="$(container_of cellserver-2)"; then
+    # The restart policy is no while it is down, so that only this script starts it again.
+    docker update --restart no "$cell2" >/dev/null
+    killed_at="$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)"
+    echo "bot check: killing cellserver-2"
+    killed=1
+    docker compose kill -s KILL cellserver-2 >/dev/null
+    sleep "$kill_for"
+    echo "bot check: starting cellserver-2 again"
+    docker compose start cellserver-2 >/dev/null
+    killed=0
+    if cell2="$(container_of cellserver-2)"; then
+        docker update --restart on-failure "$cell2" >/dev/null
+    else
+        status=1
+    fi
+else
+    status=1
+fi
+
 bot_status=0
 wait "$bot" || bot_status=$?
 bot=""
 
-status=0
 if [[ "$bot_status" != 0 ]]; then
     echo "bot check: red: the bots' run ended with $bot_status"
     status=1
@@ -142,9 +232,39 @@ if ! docker compose logs "$world_service" | grep "cell server 1 is silent" >/dev
     echo "bot check: red: cellserver-1 was not replaced while it was frozen"
     status=1
 fi
-if [[ "$form" = "full" ]]; then
-    # Which survivor took the silent server's cells.
-    docker compose logs --no-color "$world_service" | grep "is silent; its cells go to" | sed 's/^[^|]*| */bot check: /' || true
+if [[ -n "${killed_at:-}" ]]; then
+    if ! docker compose logs "$world_service" | grep "cell server 2 is silent" >/dev/null; then
+        echo "bot check: red: cellserver-2 was not replaced after it was killed"
+        status=1
+    fi
+fi
+# Which survivor took each silent server's cells.
+docker compose logs --no-color "$world_service" | grep "is silent; its cells go to" | sed 's/^[^|]*| */bot check: /' || true
+if [[ -n "${killed_at:-}" ]]; then
+    # The cell server given the killed server's cells loads its players' last save.
+    cell_servers=()
+    for server in "${servers[@]}"; do
+        cell_servers+=("cellserver-$server")
+    done
+    loads="$(docker compose logs --no-color "${cell_servers[@]}" | grep "loads the save of cell server 2" \
+        | sed 's/^[^|]*| */bot check: /' || true)"
+    if [[ -z "$loads" ]]; then
+        echo "bot check: red: the save of cell server 2 was not loaded"
+        status=1
+    else
+        echo "$loads"
+    fi
+fi
+if [[ "$restart_economy" = 1 ]]; then
+    # The ledger logs what it kept at each start; the second start is the restart.
+    second="$(docker compose logs --no-color module-economy | grep "ledger: in PostgreSQL" | sed -n 2p || true)"
+    if [[ -z "$second" ]]; then
+        echo "bot check: red: module-economy did not start its ledger again after its restart"
+        status=1
+    elif grep -q "ledger: in PostgreSQL, 0 transfers kept" <<<"$second"; then
+        echo "bot check: red: the economy kept no transfers when it restarted"
+        status=1
+    fi
 fi
 
 # The cell manager's moves and drifts, as the service host logs them (ManagedChange.Describe).
