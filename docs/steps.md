@@ -119,7 +119,7 @@ Rule 1. Nothing else in the game works without it, and it is also what the netwo
 | B4 | The one assessment on the screen: who notices you | I read "the buoy does not see you" without opening anything | 3.1 | done: played 20 December 2026, #69 |
 | B5 | The channels one keypress away | I open them and see which channel gave me away | 3.1 | done: played 20 December 2026, #70 |
 | B6 | The filter by signature: the server sends a mover only to a client whose senses it reaches | a creeping player at 200 m is not in my client at all; when they run, they are | 16.4 | done: played 20 December 2026, #71 |
-| B7 | Time of day and weather change every signature: fog, rain, a clear night | the same walk past the buoy succeeds in fog and fails on a clear night | 3.1, 4.4 | built, not yet played: #72 |
+| B7 | Time of day and weather change every signature: fog, rain, a clear night | the same walk past the buoy succeeds in fog and fails on a clear night | 3.1, 4.4 | done: played 20 December 2026, #72 |
 | B8 | Traces that fade with time and weather, read fresh by anyone | I follow a friend's track across the valley ten minutes after they ran it, and rain takes it | 3.1 | built, not yet played: #73 |
 | B9 | A distant strong signature as a coarse marker at a low rate | I see that something is working beyond the ridge before I can see what | 16.4 | built, not yet played: #74 |
 
