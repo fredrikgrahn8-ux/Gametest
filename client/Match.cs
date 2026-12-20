@@ -127,6 +127,9 @@ public partial class Match : Node3D
     private byte movingFrom;
     private bool lampWanted;
     private bool workHeld;
+    private WorkWay wayWanted = WorkWay.Safe;
+    private bool wayWasDown;
+    private bool padRunPressed;
     private JobNow? job;
     private ulong jobAtMs;
     private string workKey = "";
@@ -445,8 +448,8 @@ public partial class Match : Node3D
             // the left; a line wider than the box grows it leftwards, never past the right edge.
             OffsetLeft = -820,
             OffsetRight = -16,
-            OffsetTop = -100,
-            OffsetBottom = 100,
+            OffsetTop = -150,
+            OffsetBottom = 150,
             GrowHorizontal = Control.GrowDirection.Begin,
         };
         stepsPanel.AddThemeFontSizeOverride("font_size", 20);
@@ -638,6 +641,20 @@ public partial class Match : Node3D
             GD.Print(workHeld ? "match: work held" : "match: work let go");
         }
 
+        // Q, or on the pad the run stick pressed while work is held, changes the way of the next step (Ruling 6). The
+        // edge is kept here, as for mark: a timeline's press comes from a child processed after this node.
+        var wayDown = Input.IsActionPressed("way");
+        if (!smoke && hasControls
+            && JobText.ChangesWay(wayDown && !wayWasDown, workHeld, padRunPressed)
+            && JobText.Shows(welcome.Silo, (int)Math.Round(x * 100f), (int)Math.Round(z * 100f)))
+        {
+            wayWanted = WorkWays.Next(wayWanted);
+            GD.Print($"match: way {WorkWays.Name(wayWanted)}");
+        }
+
+        wayWasDown = wayDown;
+        padRunPressed = false;
+
         // A downed player reads no movement: the server holds its place, and no stale input is left to send.
         wish = !smoke && hasControls && !downed && standing && !workHeld ? Wish() : Vector2.Zero;
         if (!BodyInPlay && glide.At((long)now) is { } back)
@@ -757,7 +774,7 @@ public partial class Match : Node3D
         if (clientTurns.Tick(heldNow) is { } at)
         {
             lastSent = OwnState();
-            connection?.Send(PlayerState.Of(at, lastSent, lampWanted, workHeld, 0));
+            connection?.Send(PlayerState.Of(at, lastSent, lampWanted, workHeld, (byte)wayWanted));
         }
     }
 
@@ -1088,6 +1105,11 @@ public partial class Match : Node3D
                 // The d-pad zooms, and takes the controls as any other gamepad button does.
                 gamepadPlays = true;
                 Zoom(@event.IsActionPressed("zoom_in"));
+                break;
+            case InputEventJoypadButton when fromGamepad && @event.IsActionPressed("run"):
+                // The run stick pressed: with work held it changes the way, read and cleared in _Process.
+                gamepadPlays = true;
+                padRunPressed = true;
                 break;
             case InputEventJoypadButton or InputEventJoypadMotion when fromGamepad:
                 gamepadPlays = true;
@@ -1836,12 +1858,13 @@ public partial class Match : Node3D
         var turns = job?.TurnsIntoStep ?? 0;
         var working = job?.Working ?? false;
         var pause = (JobPause)(job?.Pause ?? 0);
-        var way = WorkWays.IsWay(job?.Way ?? 0) ? (WorkWay)(job?.Way ?? 0) : WorkWay.Safe;
-        var stepSeconds = stepsDone < Silo.Steps.Count ? Silo.Steps[stepsDone].In(way).Seconds : 0;
+        // The panel shows the way asked for; the seconds and the work line the way the server counts in (Ruling 8).
+        var serverWay = job is not null && WorkWays.IsWay(job.Way) ? (WorkWay)job.Way : wayWanted;
+        var stepSeconds = stepsDone < Silo.Steps.Count ? Silo.Steps[stepsDone].In(serverWay).Seconds : 0;
         var seconds = JobText.SecondsDone(turns, working, (long)(now - Math.Min(now, jobAtMs)), stepSeconds);
-        stepsPanel.Text = string.Join('\n', JobText.Steps(stepsDone, WorkWay.Safe));
+        stepsPanel.Text = string.Join('\n', JobText.Steps(stepsDone, wayWanted));
         stepsPanel.Visible = true;
-        var text = JobText.Work(stepsDone, seconds, working, pause, workHeld, way);
+        var text = JobText.Work(stepsDone, seconds, working, pause, workHeld, serverWay);
         workLine.Text = text;
         workLine.Visible = true;
         var secondsPart = string.Create(CultureInfo.InvariantCulture, $" {seconds} of {stepSeconds} s");
@@ -1919,6 +1942,7 @@ public partial class Match : Node3D
         chargeLine.Visible = false;
         lampLine.Visible = false;
         lampWanted = false;
+        wayWanted = WorkWay.Safe;
         lampThingId = 0;
         lampCarried = [];
         lampCharges = null;

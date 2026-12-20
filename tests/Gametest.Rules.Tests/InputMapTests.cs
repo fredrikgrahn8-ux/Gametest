@@ -5,6 +5,7 @@ namespace Gametest.Rules.Tests;
 public partial class InputMapTests
 {
     private static readonly string[] LookActions = ["look_left", "look_right", "look_up", "look_down"];
+    private static readonly string[] ComboActions = ["way"];
 
     [GeneratedRegex("""Object\(InputEventJoypadButton,.*?"button_index":(\d+)""")]
     private static partial Regex JoypadButton();
@@ -32,7 +33,7 @@ public partial class InputMapTests
     [Fact]
     public void EveryActionHasAGamepadControl()
     {
-        foreach (var (action, events) in ClientProject.InputActions())
+        foreach (var (action, events) in ClientProject.InputActions().Where(a => !ComboActions.Contains(a.Key)))
         {
             Assert.True(GamepadControls(events).Count > 0, $"{action} has no gamepad control");
         }
@@ -80,6 +81,17 @@ public partial class InputMapTests
         Assert.True(actions.ContainsKey("channels"), "channels is missing");
         Assert.Contains("\"physical_keycode\":67", actions["channels"], StringComparison.Ordinal);
         Assert.Equal(["button 3"], GamepadControls(actions["channels"]));
+    }
+
+    [Fact]
+    public void TheWayIsQAndHasNoPadControlOfItsOwn()
+    {
+        var actions = ClientProject.InputActions();
+        Assert.True(actions.ContainsKey("way"), "way is missing");
+        Assert.Contains("\"physical_keycode\":81,", actions["way"], StringComparison.Ordinal);
+        Assert.Empty(GamepadControls(actions["way"]));
+        Assert.Equal(["button 7"], GamepadControls(actions["run"]));
+        Assert.Equal(["button 15"], GamepadControls(actions["work"]));
     }
 
     [Theory]
