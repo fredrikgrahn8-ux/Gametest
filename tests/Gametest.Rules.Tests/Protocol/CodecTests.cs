@@ -123,7 +123,7 @@ public class CodecTests
 
         Assert.Equal(other, decoded.Others.Single());
         var fields = (object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(other))!;
-        Assert.Equal(17, fields.Length);
+        Assert.Equal(18, fields.Length);
         Assert.Equal(2, Convert.ToInt32(fields[2], CultureInfo.InvariantCulture));
         Assert.Equal(4, Convert.ToInt32(fields[3], CultureInfo.InvariantCulture));
         Assert.Equal(0, Convert.ToInt32(fields[4], CultureInfo.InvariantCulture));
@@ -662,13 +662,27 @@ public class CodecTests
         var fields = (object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(other))!;
         Assert.Equal(
             [3, 2],
-            fields[15..].Select(f => Convert.ToInt32(f, CultureInfo.InvariantCulture)).ToArray());
+            fields[15..17].Select(f => Convert.ToInt32(f, CultureInfo.InvariantCulture)).ToArray());
         Assert.Equal(other, Codec.DecodeInternal<ShadowCopies>(Codec.EncodeInternal(new ShadowCopies(1, [other]))).Players.Single());
 
         // From before the signature: still, on firm ground.
         var old = MessagePackSerializer.Serialize(new object[] { 5, new State(1, 2, 3), 0, 0, 0, false, 0, 0, 0, 0, 100, 0, 0u, 0, 0 });
         var decoded = MessagePackSerializer.Deserialize<Other>(old);
         Assert.Equal((0, 0), (decoded.Pace, decoded.Ground));
+    }
+
+    [Fact]
+    public void AnOtherKeepsTheLoadUnderKeySeventeenAndAnOldOneCarriesNothing()
+    {
+        var other = new Other(5, new State(1, 2, 3), Pace: 3, Ground: 2, LoadKg: 27);
+
+        var fields = (object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(other))!;
+        Assert.Equal(27, Convert.ToInt32(fields[17], CultureInfo.InvariantCulture));
+        Assert.Equal(other, MessagePackSerializer.Deserialize<Other>(MessagePackSerializer.Serialize(other)));
+        Assert.Equal(other, Codec.DecodeInternal<ShadowCopies>(Codec.EncodeInternal(new ShadowCopies(1, [other]))).Players.Single());
+
+        var old = MessagePackSerializer.Serialize(new object[] { 5, new State(1, 2, 3), 0, 0, 0, false, 0, 0, 0, 0, 100, 0, 0u, 0, 0, 3, 2 });
+        Assert.Equal(0, MessagePackSerializer.Deserialize<Other>(old).LoadKg);
     }
 
     [Fact]
@@ -722,7 +736,7 @@ public class CodecTests
     }
 
     [Fact]
-    public void ProtocolVersionIsEleven() => Assert.Equal(11, Gametest.Rules.Protocol.Protocol.Version);
+    public void ProtocolVersionIsTwelve() => Assert.Equal(12, Gametest.Rules.Protocol.Protocol.Version);
 
     [Fact]
     public void AFullThingsNearWithTheWidestValuesFitsAPacket()

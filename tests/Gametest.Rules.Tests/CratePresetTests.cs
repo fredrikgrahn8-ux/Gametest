@@ -18,6 +18,18 @@ public class CratePresetTests
     }
 
     [Fact]
+    public void ACrateNamesItsRecipeAndWithoutOneItIsTheFirst()
+    {
+        var preset = Preset.Parse("{ " + Places + ", \"crates\": [ { \"xCm\": 5, \"zCm\": 6, \"recipe\": \"heavy\" }, { \"xCm\": 7, \"zCm\": 8, \"recipe\": \"first\" }, { \"xCm\": 9, \"zCm\": 1 } ] }");
+
+        Assert.Equal([(1, 5, 6, CrateRecipe.Heavy), (2, 7, 8, CrateRecipe.First), (3, 9, 1, CrateRecipe.First)], preset.Crates);
+    }
+
+    [Fact]
+    public void ACrateWithAnUnknownRecipeIsRefused() =>
+        Assert.Throws<InvalidDataException>(() => Preset.Parse("{ " + Places + ", \"crates\": [ { \"xCm\": 5, \"zCm\": 6, \"recipe\": \"stone\" } ] }"));
+
+    [Fact]
     public void AnOlderPresetWithoutTheKeyHasNoCrates() =>
         Assert.Empty(Preset.Parse("{ " + Places + " }").Crates);
 

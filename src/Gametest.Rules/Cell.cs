@@ -206,6 +206,10 @@ public sealed class Cell
     /// <summary>The ids of the crates a member carries, in the order it took them; none for a player that is not a member.</summary>
     public IReadOnlyList<int> CarriedBy(int playerId) => members.TryGetValue(playerId, out var member) ? [.. member.Carried] : [];
 
+    /// <summary>The weight, in grams, of the crates a member carries whose recipe is known; 0 for a player that is not a member.</summary>
+    public int CarriedG(int playerId) =>
+        Backpack.WeightG([.. CarriedBy(playerId).Where(recipes.ContainsKey).Select(id => CrateMeasures.Of(recipes[id]))]);
+
     /// <summary>Whether the player acts in, or receives by, a booking on its way to the ledger.</summary>
     public bool HasPendingThings(int playerId) => pending.Values.Any(p => p.Actor == playerId || p.Receiver == playerId);
 
@@ -717,7 +721,7 @@ public sealed class Cell
                 return UpdateResult.Ignored;
             }
 
-            var verdict = hasBridge ? Judge(bridge.State, bridge.LastTurn, message, bridge.Credit) : Stands(message.State);
+            var verdict = hasBridge ? Judge(bridge.State, bridge.LastTurn, message, bridge.Credit, 0) : Stands(message.State);
             if (verdict is { } refused)
             {
                 refusal = hasBridge
@@ -739,7 +743,7 @@ public sealed class Cell
             return UpdateResult.Ignored;
         }
 
-        if (Judge(member.State, member.LastTurn, message, member.Credit) is { } refusedStep)
+        if (Judge(member.State, member.LastTurn, message, member.Credit, CarriedG(playerId)) is { } refusedStep)
         {
             refusal = member.Refusals.Refuse(refusedStep, Turn, playerId, new PutBack(member.LastTurn ?? 0, member.State));
             return UpdateResult.Refused;
@@ -752,8 +756,9 @@ public sealed class Cell
     // The verdict on a state as a step from the last good one, or null when it is taken. A state at the last turn and the
     // last place is a duplicate, or a turn of heading only, and is taken. Without a ground every state is taken. A step
     // from a last good state with a turn is credited with no more client turns than the credit holds, and a taken one
-    // spends them; the first step from a place, with no turn, is credited the most a step may take and spends none.
-    private StepVerdict? Judge(State from, uint? fromTurn, PlayerState message, TurnCredit credit)
+    // spends them; the first step from a place, with no turn, is credited the most a step may take and spends none. The
+    // top speed is the run, slowed by what the mover carries (a released bridge carries nothing).
+    private StepVerdict? Judge(State from, uint? fromTurn, PlayerState message, TurnCredit credit, int carriedG)
     {
         if (ground is null)
         {
@@ -770,7 +775,7 @@ public sealed class Cell
             message.State.ZCm,
             credited,
             Protocol.Protocol.ClientTurnsPerSecond,
-            StepCheck.TopSpeedCmPerSecond,
+            CarriedLoad.SpeedCmPerSecond(FootSpeeds.RunCmPerSecond, carriedG),
             []);
         if (verdict == StepVerdict.Stale && message.State.XCm == from.XCm && message.State.ZCm == from.ZCm)
         {
@@ -923,7 +928,7 @@ public sealed class Cell
             return UpdateResult.Ignored;
         }
 
-        if (Judge(bridge.State, bridge.LastTurn, message, bridge.Credit) is { } verdict)
+        if (Judge(bridge.State, bridge.LastTurn, message, bridge.Credit, 0) is { } verdict)
         {
             refusal = Refusals(playerId).Refuse(verdict, Turn, playerId, new PutBack(bridge.LastTurn ?? 0, bridge.State));
             return UpdateResult.Refused;
@@ -987,6 +992,9 @@ public sealed class Cell
         {
             changedAt[id] = Turn;
         }
+
+        // Its signature now has the load it arrived with.
+        Decide(handOver.PlayerId, member);
     }
 
     /// <summary>
@@ -1108,9 +1116,9 @@ public sealed class Cell
 
         if (turn % Buoy.DecideEveryTurns == 0)
         {
-            foreach (var member in members.Values)
+            foreach (var (playerId, member) in members)
             {
-                Decide(member);
+                Decide(playerId, member);
             }
 
             DecidePerceiving();
@@ -1240,14 +1248,14 @@ public sealed class Cell
     }
 
     // What each sensor of the world notices of a member, as it stands now: the pace from the measured speed, the ground
-    // under the member (firm when the cell has no ground), no load until batch 20, and the distance on the ground
+    // under the member (firm when the cell has no ground), the load it carries, and the distance on the ground
     // plane. Every sensor is listed, noticed or not, so the client can tell "not noticed" from "no news".
     // The pace, ground and strengths behind them are kept as the member's own signature, which it is told.
-    private void Decide(Member member)
+    private void Decide(int playerId, Member member)
     {
         var pace = PaceOf(member);
         var kind = ground?.KindAt(member.State.XCm, member.State.ZCm) ?? GroundKind.Firm;
-        var strengths = FootSignature.Of(pace, kind, 0);
+        var strengths = FootSignature.Of(pace, kind, CarriedLoad.Kilograms(CarriedG(playerId)));
         member.Signature = new OwnSignature((byte)pace, (byte)kind, strengths.Heat, strengths.Sound, strengths.Vibration, strengths.Light);
         member.Sensors = [.. Buoy.InWorld.Select(s => new SensorNotice(s.Id, (byte)member.MemoryOf(s.Id).Decide(Turn, Notices(s, strengths, member))))];
     }
@@ -1380,6 +1388,7 @@ public sealed class Cell
                 ShotDamage = 0,
                 Pace = 0,
                 Ground = 0,
+                LoadKg = 0,
             };
             if (shown.Marked || shown.WarnPercent > 0 || distanceCm <= Perceiving.NearCm || receiver.Perceives(o.PlayerId))
             {
@@ -1448,7 +1457,7 @@ public sealed class Cell
         var pace = TurnsSince(other.ShotTurn, Turn) < AimedShot.ShowsForTurns ? Pace.Run
             : bridge ? Pace.Still
             : (Pace)other.Pace;
-        return FootSignature.Of(pace, kind, 0);
+        return FootSignature.Of(pace, kind, other.LoadKg);
     }
 
     // Whether a place lies within the small world, where the ground can be asked about it.
@@ -1471,7 +1480,8 @@ public sealed class Cell
             ShotTarget: member.Outgoing?.Target ?? 0,
             ShotDamage: member.Outgoing?.Damage ?? 0,
             Pace: member.Signature?.Pace ?? 0,
-            Ground: member.Signature?.Ground ?? 0);
+            Ground: member.Signature?.Ground ?? 0,
+            LoadKg: (byte)Math.Clamp(CarriedLoad.Kilograms(CarriedG(playerId)), 0, byte.MaxValue));
     }
 
     // The other own players, the bridges and the shadows, each id once: an own player before a bridge, a bridge
@@ -1538,7 +1548,7 @@ public sealed class Cell
             throw new InvalidOperationException($"Player {playerId} is already in the cell.");
         }
 
-        Decide(member);
+        Decide(playerId, member);
         bridges.Remove(playerId);
         bridgeRefusals.Remove(playerId);
         expected.Remove(playerId);
