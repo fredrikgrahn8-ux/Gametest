@@ -178,8 +178,8 @@ persistence writer is on the list of what is ours; storage is PostgreSQL, taken 
    check here as in the ledger.
 6. **Rows are never deleted while a world runs; a new world is a new database.** A player that leaves keeps its row;
    it is never loaded for anyone (only expected players are taken up) and expires unused. `tools/cluster.sh` now takes
-   its cluster down with its volumes before it starts (`docker compose down -v`), as `tools/bot-check.sh` already does
-   at its end, so every start of a cluster begins empty. What a logged-out player's save means waits for concept 3.4
+   its cluster down with its volumes before it starts (`docker compose down -v`), as `tools/bot-check.sh` does
+   at its end, however it ends (its `finish` runs `down -v`), so every start of a cluster begins empty. What a logged-out player's save means waits for concept 3.4
    (logging out). *If wrong:* a `Gone` list in `SaveRequest`.
 7. **A killed server is replaced by the neighbour, as a frozen one is; the bot check keeps the freeze and adds a
    kill.** 16.9 allows "a new one or the neighbours", and `Registry.ReplaceSilent` already gives a silent server's

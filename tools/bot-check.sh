@@ -96,7 +96,8 @@ finish() {
     if [[ -n "$bot" ]] && kill -0 "$bot" 2>/dev/null; then
         kill "$bot" 2>/dev/null || true
     fi
-    docker compose down >/dev/null 2>&1 || true
+    # With its volumes, so a bot check that ends any way leaves no database behind.
+    docker compose down -v >/dev/null 2>&1 || true
     rm -f "$records"
 }
 trap finish EXIT
@@ -242,11 +243,14 @@ fi
 docker compose logs --no-color "$world_service" | grep "is silent; its cells go to" | sed 's/^[^|]*| */bot check: /' || true
 if [[ -n "${killed_at:-}" ]]; then
     # The cell server given the killed server's cells loads its players' last save.
+    # Not cellserver-2 itself: its own load at start-up has no players and is not the taker's load.
     cell_servers=()
     for server in "${servers[@]}"; do
-        cell_servers+=("cellserver-$server")
+        if [[ "$server" != 2 ]]; then
+            cell_servers+=("cellserver-$server")
+        fi
     done
-    loads="$(docker compose logs --no-color "${cell_servers[@]}" | grep "loads the save of cell server 2" \
+    loads="$(docker compose logs --no-color "${cell_servers[@]}" | grep "loads the save of cell server 2: [1-9]" \
         | sed 's/^[^|]*| */bot check: /' || true)"
     if [[ -z "$loads" ]]; then
         echo "bot check: red: the save of cell server 2 was not loaded"
