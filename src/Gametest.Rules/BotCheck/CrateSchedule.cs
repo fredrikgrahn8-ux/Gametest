@@ -23,9 +23,6 @@ public static class CrateSchedule
     /// <summary>When a lamp bot turns its lamp on (the AI's first figure of 20 December 2026).</summary>
     public static readonly TimeSpan LampFrom = TimeSpan.FromSeconds(3);
 
-    /// <summary>Whether bot <paramref name="index"/> keeps a lamp lit: bots 1 and 3. It never gives its pack away and never puts it down.</summary>
-    public static bool LampBot(int index) => index is 1 or 3;
-
-    /// <summary>Whether bot <paramref name="index"/> picks up a crate: the even ones and the lamp bots.</summary>
-    public static bool PicksUp(int index) => index % 2 == 0 || LampBot(index);
+    /// <summary>Whether bot <paramref name="index"/> picks up the nearest crate when it sees no cell at its place: the even ones. A bot that sees a pack or cassette in reach of its place picks that up instead, whatever its number, and keeps its lamp on.</summary>
+    public static bool PicksUp(int index) => index % 2 == 0;
 }
