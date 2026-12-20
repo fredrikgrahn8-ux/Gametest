@@ -822,6 +822,35 @@ public sealed class Cell
         };
     }
 
+    /// <summary>
+    /// A member presses the ability in <paramref name="slot"/> of the thing <paramref name="thingId"/>, which must be in
+    /// its tool hand. Returns the tool's kind and the ability (<see cref="ToolAbilities.InSlot"/>) with
+    /// <see cref="ThingRefusal.None"/>; else the refusal, in this order: a slot not 1 or 2 is no such ability; a thing
+    /// not carried is not yours; a pending one is not free; one not in the tool hand (as <see cref="PlaceOf"/>: a thing
+    /// moving out of the hand is still in it, one moving in is not yet) is not in hand. Null for a player that is not a
+    /// member. Changes no state; never throws on a client's values.
+    /// </summary>
+    public AbilityPress? TryUseAbility(int playerId, int thingId, byte slot)
+    {
+        if (!members.TryGetValue(playerId, out var member))
+        {
+            return null;
+        }
+
+        var refusal = slot is < 1 or > ToolAbilities.PerTool ? ThingRefusal.NoSuchAbility
+            : thingId < 1 || !member.Carried.Contains(thingId) ? ThingRefusal.NotYours
+            : pending.ContainsKey(thingId) ? ThingRefusal.NotFree
+            : PlaceIn(member.Gear, thingId) != GearPlace.Tool ? ThingRefusal.NotInHand
+            : ThingRefusal.None;
+        if (refusal != ThingRefusal.None)
+        {
+            return new AbilityPress(refusal, ThingKind.Crate, ToolAbility.None);
+        }
+
+        var kind = KindOf(thingId);
+        return new AbilityPress(ThingRefusal.None, kind, ToolAbilities.InSlot(kind, slot));
+    }
+
     /// <summary>The moves that end in <paramref name="turn"/>, as <see cref="FinishMoves(uint, out IReadOnlyList{ValueTuple{int, GearMove}})"/>.</summary>
     public IReadOnlyList<(int PlayerId, BackpackNow Message)> FinishMoves(uint turn) => FinishMoves(turn, out _);
 
@@ -2615,6 +2644,12 @@ public sealed class Cell
 /// null when the target is on another cell, which applies it.
 /// </summary>
 public sealed record Shot(int Shooter, int Target, int Damage, Condition? Condition);
+
+/// <summary>
+/// What <see cref="Cell.TryUseAbility"/> made of a press: the refusal, or <see cref="ThingRefusal.None"/> with the
+/// kind of the tool in hand and the ability pressed (a refusal names a crate and no ability).
+/// </summary>
+public readonly record struct AbilityPress(ThingRefusal Refusal, ThingKind Tool, ToolAbility Ability);
 
 /// <summary>What <see cref="Cell.Update"/> made of a player's state.</summary>
 public enum UpdateResult

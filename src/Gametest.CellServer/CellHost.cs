@@ -990,7 +990,7 @@ public sealed class CellHost
 
                 break;
             case IncomingKind.State:
-                // Everything a client sends comes on this subject: its states, and Mark, ClearMark, Fire, PickUp, PutDown, GiveThing and PlaceThing.
+                // Everything a client sends comes on this subject: its states, and Mark, ClearMark, Fire, PickUp, PutDown, GiveThing, PlaceThing and UseAbility.
                 if (TryDecodeEnvelope(item.Data) is { } envelope && TryDecodeFromClient(envelope.Payload) is { } fromClient)
                 {
                     // The route still leads here: a hand-over kept for the player is not yet known to be adopted.
@@ -1051,6 +1051,31 @@ public sealed class CellHost
                             && cell.BackpackOf(envelope.PlayerId, placed) is { } backpack)
                         {
                             toPlayers.Add((envelope.PlayerId, true, backpack));
+                        }
+                    }
+                    else if (fromClient is UseAbility use)
+                    {
+                        // A press changes nothing yet: heard is told with the ability's answer; a refusal with its
+                        // reason, as a backpack; a player not a member here, nothing.
+                        if (cell.TryUseAbility(envelope.PlayerId, use.ThingId, use.Slot) is { } press)
+                        {
+                            if (press.Refusal == ThingRefusal.None)
+                            {
+                                log.WriteLine(string.Create(
+                                    CultureInfo.InvariantCulture,
+                                    $"ability: player {envelope.PlayerId} used {press.Ability} of the {CrateLook.Name(press.Tool)}"));
+                                toPlayers.Add((envelope.PlayerId, true, new AbilityUsed(use.ThingId, use.Slot)));
+                            }
+                            else
+                            {
+                                log.WriteLine(string.Create(
+                                    CultureInfo.InvariantCulture,
+                                    $"ability: player {envelope.PlayerId} pressed {use.Slot}, refused: {press.Refusal}"));
+                                if (cell.BackpackOf(envelope.PlayerId, press.Refusal) is { } refused)
+                                {
+                                    toPlayers.Add((envelope.PlayerId, true, refused));
+                                }
+                            }
                         }
                     }
                     else if (fromClient is Fire)
