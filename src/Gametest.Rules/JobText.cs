@@ -45,22 +45,40 @@ public static class JobText
             $"{number}. {step.Name} · {step.Seconds} s · heard to {heard} m, felt to {felt} m");
     }
 
-    /// <summary>The silo's heading and the four step lines, the done ones marked and the next one too.</summary>
+    /// <summary>One way's line for a step: the way, seconds, and how far it is heard and felt, chosen or not.</summary>
+    /// <param name="way">The way.</param>
+    /// <param name="step">The step in that way.</param>
+    /// <param name="chosen">Whether this is the way chosen.</param>
+    /// <returns>The line.</returns>
+    public static string WayLine(WorkWay way, WorkStep step, bool chosen)
+    {
+        ArgumentNullException.ThrowIfNull(step);
+        var heard = Sensing.ReachCm(step.Sound, 100) / CentimetresPerMetre;
+        var felt = Sensing.ReachCm(step.Vibration, 100) / CentimetresPerMetre;
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $"{WorkWays.Name(way)} · {step.Seconds} s · heard to {heard} m, felt to {felt} m{(chosen ? " · chosen" : string.Empty)}");
+    }
+
+    /// <summary>The silo's heading, the four step lines in the chosen way, and the next step's three ways.</summary>
     /// <param name="stepsDone">How many steps are done, 0 to 4.</param>
+    /// <param name="way">The chosen way.</param>
     /// <returns>The lines.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="stepsDone"/> is not 0 to 4.</exception>
-    public static IReadOnlyList<string> Steps(int stepsDone)
+    public static IReadOnlyList<string> Steps(int stepsDone, WorkWay way)
     {
         var steps = Silo.Steps;
         ArgumentOutOfRangeException.ThrowIfNegative(stepsDone);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(stepsDone, steps.Count);
         var lines = new List<string>
         {
-            string.Create(CultureInfo.InvariantCulture, $"silo: {steps.Count} steps, {Silo.TotalSeconds(WorkWay.Fast)} s in all"),
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"silo: {steps.Count} steps, {WorkWays.Name(way)}, {Silo.TotalSeconds(way)} s in all"),
         };
         for (var i = 0; i < steps.Count; i++)
         {
-            var line = StepLine(i + 1, steps[i].In(WorkWay.Fast));
+            var line = StepLine(i + 1, steps[i].In(way));
             if (i < stepsDone)
             {
                 line += " · done";
@@ -71,6 +89,15 @@ public static class JobText
             }
 
             lines.Add(line);
+        }
+
+        if (stepsDone < steps.Count)
+        {
+            lines.Add(string.Create(CultureInfo.InvariantCulture, $"ways of step {stepsDone + 1} (Q changes):"));
+            foreach (var shown in WorkWays.Shown)
+            {
+                lines.Add(WayLine(shown, steps[stepsDone].In(shown), shown == way));
+            }
         }
 
         return lines;
@@ -95,8 +122,9 @@ public static class JobText
     /// <param name="working">Whether work is counting.</param>
     /// <param name="pause">Why held work counts nothing.</param>
     /// <param name="held">Whether the work key is held.</param>
+    /// <param name="way">The chosen way.</param>
     /// <returns>The line.</returns>
-    public static string Work(int stepsDone, int secondsDone, bool working, JobPause pause, bool held)
+    public static string Work(int stepsDone, int secondsDone, bool working, JobPause pause, bool held, WorkWay way)
     {
         var steps = Silo.Steps;
         if (stepsDone >= steps.Count)
@@ -104,7 +132,8 @@ public static class JobText
             return string.Create(CultureInfo.InvariantCulture, $"the silo is open: all {steps.Count} steps done");
         }
 
-        var step = steps[stepsDone].In(WorkWay.Fast);
+        var step = steps[stepsDone].In(way);
+        var wayName = WorkWays.Name(way);
         if (held && pause == JobPause.OutOfReach)
         {
             return "too far from the silo to work";
@@ -117,11 +146,19 @@ public static class JobText
 
         if (working)
         {
-            return string.Create(CultureInfo.InvariantCulture, $"working: {step.Name}, {secondsDone} of {step.Seconds} s");
+            return string.Create(CultureInfo.InvariantCulture, $"working: {step.Name}, {wayName}, {secondsDone} of {step.Seconds} s");
         }
 
         return secondsDone > 0
-            ? string.Create(CultureInfo.InvariantCulture, $"let go: {step.Name} stays at {secondsDone} of {step.Seconds} s")
-            : $"hold F to {step.Name}";
+            ? string.Create(CultureInfo.InvariantCulture, $"let go: {step.Name}, {wayName}, stays at {secondsDone} of {step.Seconds} s")
+            : $"hold F to {step.Name}, {wayName}";
     }
+
+    /// <summary>Whether the way changes this frame: Q, or the stick pressed while the work key is held.</summary>
+    /// <param name="wayKeyPressed">Whether the way key was pressed.</param>
+    /// <param name="workHeld">Whether the work key is held.</param>
+    /// <param name="padRunPressed">Whether the pad's run stick was pressed.</param>
+    /// <returns>True when the way changes.</returns>
+    public static bool ChangesWay(bool wayKeyPressed, bool workHeld, bool padRunPressed) =>
+        wayKeyPressed || (workHeld && padRunPressed);
 }

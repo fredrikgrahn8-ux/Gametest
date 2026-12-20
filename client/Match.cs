@@ -1836,11 +1836,12 @@ public partial class Match : Node3D
         var turns = job?.TurnsIntoStep ?? 0;
         var working = job?.Working ?? false;
         var pause = (JobPause)(job?.Pause ?? 0);
-        var stepSeconds = stepsDone < Silo.Steps.Count ? Silo.Steps[stepsDone].In(WorkWay.Fast).Seconds : 0;
+        var way = WorkWays.IsWay(job?.Way ?? 0) ? (WorkWay)(job?.Way ?? 0) : WorkWay.Safe;
+        var stepSeconds = stepsDone < Silo.Steps.Count ? Silo.Steps[stepsDone].In(way).Seconds : 0;
         var seconds = JobText.SecondsDone(turns, working, (long)(now - Math.Min(now, jobAtMs)), stepSeconds);
-        stepsPanel.Text = string.Join('\n', JobText.Steps(stepsDone));
+        stepsPanel.Text = string.Join('\n', JobText.Steps(stepsDone, WorkWay.Safe));
         stepsPanel.Visible = true;
-        var text = JobText.Work(stepsDone, seconds, working, pause, workHeld);
+        var text = JobText.Work(stepsDone, seconds, working, pause, workHeld, way);
         workLine.Text = text;
         workLine.Visible = true;
         var secondsPart = string.Create(CultureInfo.InvariantCulture, $" {seconds} of {stepSeconds} s");
