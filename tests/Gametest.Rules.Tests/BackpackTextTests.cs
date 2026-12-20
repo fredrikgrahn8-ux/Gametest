@@ -42,6 +42,8 @@ public class BackpackTextTests
     [InlineData(10, "nothing to put there")]
     [InlineData(11, "not in hand")]
     [InlineData(12, "no such ability")]
+    [InlineData(13, "")]
+    [InlineData(255, "")]
     public void EachRefusalHasItsWords(byte code, string expected) =>
         Assert.Equal(expected, BackpackText.Refusal(code));
 

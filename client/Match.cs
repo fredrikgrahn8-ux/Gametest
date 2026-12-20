@@ -705,7 +705,7 @@ public partial class Match : Node3D
         ability2WasDown = ability2Down;
         padAbility1Pressed = false;
         padAbility2Pressed = false;
-        if (usedSlot != 0 && now - usedAtMs >= (ulong)AbilityText.UsedMs)
+        if (usedSlot != 0 && now >= usedAtMs + (ulong)AbilityText.UsedMs)
         {
             usedSlot = 0;
             ShowAbilities();

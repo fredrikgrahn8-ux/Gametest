@@ -848,7 +848,10 @@ public sealed class Cell
         }
 
         var kind = KindOf(thingId);
-        return new AbilityPress(ThingRefusal.None, kind, ToolAbilities.InSlot(kind, slot));
+        var ability = ToolAbilities.InSlot(kind, slot);
+        return ability == ToolAbility.None
+            ? new AbilityPress(ThingRefusal.NoSuchAbility, ThingKind.Crate, ToolAbility.None)
+            : new AbilityPress(ThingRefusal.None, kind, ability);
     }
 
     /// <summary>The moves that end in <paramref name="turn"/>, as <see cref="FinishMoves(uint, out IReadOnlyList{ValueTuple{int, GearMove}})"/>.</summary>

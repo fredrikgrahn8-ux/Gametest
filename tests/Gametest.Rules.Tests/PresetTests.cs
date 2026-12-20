@@ -435,6 +435,7 @@ public class PresetTests
     [Theory]
     [InlineData("tool")]
     [InlineData("suit")]
+    [InlineData("torch")]
     public void AChargeOnAToolOrASuitIsRefused(string recipe) =>
         Assert.Throws<InvalidDataException>(() => Preset.Parse("{" + OnePlace + $$""", "crates": [ { "xCm": 1, "zCm": 2, "recipe": "{{recipe}}", "chargeWh": 5 } ] }"""));
 
