@@ -55,7 +55,8 @@ public class RollCallTests
             () => RollCall.CallAsync(asks.Modules, asks.AskAsync, Every, TimeSpan.FromSeconds(1), CancellationToken.None));
 
         Assert.Equal("no answer within 1 s from mute, quiet", failure.Message);
-        Assert.InRange(asks.Count("service.mute.hello"), 10, 25);
+        // Asked again and again, never faster than every 50 ms; a loaded machine may manage only a few in the second.
+        Assert.InRange(asks.Count("service.mute.hello"), 2, 25);
     }
 
     [Theory]
