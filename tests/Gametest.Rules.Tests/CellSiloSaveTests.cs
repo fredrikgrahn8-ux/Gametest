@@ -14,13 +14,13 @@ public class CellSiloSaveTests
 
     private static readonly (int X, int Z)[] Places = [(AtX, 0), (AtX + 200, Silo.ZCm)];
 
-    private static Cell Build(bool repairs = true, bool silo = true)
+    private static Cell Build(bool repairs = true, bool silo = true, bool sideBySide = true)
     {
         var cell = new Cell
         {
             Silo = silo,
             Disturbs = true,
-            SideBySide = true,
+            SideBySide = sideBySide,
             TwoHands = true,
             TakesOre = true,
             Repairs = repairs,
@@ -283,5 +283,68 @@ public class CellSiloSaveTests
         Assert.Equal([1, 2], saved.Holders);
         Assert.Equal([450, 450], saved.HeldOre);
         Assert.Equal([true, true], saved.OneAnchor);
+    }
+
+    [Fact]
+    public void AHalfStepWorkedHereIsNotLostByATakeOver()
+    {
+        var fresh = Build().SiloSave()!;
+        var b = Build();
+        Run(b, 1, 100, WorkWay.Fast, null);
+
+        Assert.False(b.TakeSiloSave(fresh));
+        Assert.Equal(SiloTake.WorkedHere, b.TryTakeSiloSave(fresh));
+
+        var seen = Run(b, 101, 400, WorkWay.Fast, null);
+        Assert.All(seen.Where(s => s.Turn < 400), s => Assert.Empty(s.Finished));
+        Assert.Single(seen.Single(s => s.Turn == 400).Finished);
+    }
+
+    [Fact]
+    public void TheRefusalReasonsTellApart()
+    {
+        var worked = Worked(500).SiloSave()!;
+        var cell = Build();
+
+        Assert.Equal(SiloTake.DoesNotFit, cell.TryTakeSiloSave(worked with { Done = [3] }));
+        Assert.Equal(SiloTake.DoesNotFit, cell.TryTakeSiloSave(worked with { LockMax = 0, LockNow = 0 }));
+        Assert.Equal(SiloTake.DoesNotFit, Build(silo: false).TryTakeSiloSave(worked));
+        Assert.Equal(SiloTake.Taken, cell.TryTakeSiloSave(worked));
+        Assert.Equal(SiloTake.WorkedHere, cell.TryTakeSiloSave(worked));
+    }
+
+    [Fact]
+    public void AnOrderThatDoesNotFitTheCellIsRefused()
+    {
+        var sideBySide = Build().SiloSave()! with { Done = [0, 2] };
+        Assert.True(sideBySide.IsValid());
+        var cell = Build(sideBySide: false);
+
+        Assert.Equal(SiloTake.DoesNotFit, cell.TryTakeSiloSave(sideBySide));
+        Assert.Empty(cell.SiloSave()!.Done);
+    }
+
+    [Fact]
+    public void AWholeLockOfNoMaximumIsNotValid() =>
+        Assert.False((Build().SiloSave()! with { LockNow = 0, LockMax = 0 }).IsValid());
+
+    [Fact]
+    public void WithoutTheRepairTheLockFieldsOfASaveAreIgnored()
+    {
+        var broken = Worked(400);
+        Run(broken, 401, 700, WorkWay.Fast, null);
+        var saved = broken.SiloSave()! with { LockLowered = 10 };
+        Assert.True(saved.LockBroke);
+        var cell = Build(repairs: false);
+
+        Assert.True(cell.TakeSiloSave(saved));
+
+        Assert.Equal(new Durability(70, 100), cell.SiloLock);
+        Assert.Equal(0, cell.SiloLockLowered);
+        var again = cell.SiloSave()!;
+        Assert.False(again.LockBroke);
+        Assert.Equal(0, again.RepairDone);
+        Assert.Equal(saved.Done, again.Done);
+        Assert.Equal(saved.Ore, again.Ore);
     }
 }

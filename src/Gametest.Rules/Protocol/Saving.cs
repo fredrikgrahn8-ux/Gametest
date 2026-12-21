@@ -52,7 +52,7 @@ public sealed record SavedSilo(
         Done is not null && Holders is not null && HeldOre is not null && OneAnchor is not null
         && new SiloJob(Silo.Steps, Silo.Before, twoHands: false).CanRestore([.. Done.Select(d => (int)d)])
         && Ore is >= 0 and <= Silo.Ore
-        && LockNow >= 0 && LockNow <= LockMax && LockMax <= 100
+        && LockNow >= 0 && LockMax >= 1 && LockNow <= LockMax && LockMax <= 100
         && LockLowered >= 0
         && RepairDone <= LockRepair.Steps.Count
         && (RepairDone == 0 || (LockBroke && Done.Length == Silo.Steps.Count))

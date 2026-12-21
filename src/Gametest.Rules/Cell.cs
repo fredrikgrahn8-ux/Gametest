@@ -355,35 +355,53 @@ public sealed class Cell
     /// ore. Nothing else changes: not the members, the watches, the alarms or the safe run.
     /// </summary>
     /// <param name="saved">The saved silo.</param>
-    /// <returns>False, with nothing changed, without <see cref="Silo"/>, for a silo that does not fit (<see cref="SavedSilo.IsValid"/>, or a lock with no maximum) and when a step of the silo or of the repair is already finished here; else true.</returns>
-    public bool TakeSiloSave(SavedSilo saved)
+    /// <returns>False, with nothing changed (<see cref="TryTakeSiloSave"/> tells why), without <see cref="Silo"/>, for a silo that does not fit (<see cref="SavedSilo.IsValid"/>, or a lock with no maximum) and when a step of the silo or of the repair is already finished here; else true.</returns>
+    public bool TakeSiloSave(SavedSilo saved) => TryTakeSiloSave(saved) == SiloTake.Taken;
+
+    /// <summary>
+    /// <see cref="TakeSiloSave"/> with its reason: <see cref="SiloTake.DoesNotFit"/> for no <see cref="Silo"/>, a silo
+    /// that is not valid or whose step order does not fit this cell, and <see cref="SiloTake.WorkedHere"/> when a step
+    /// of the silo or of the repair is finished or has turns worked on it here.
+    /// </summary>
+    /// <param name="saved">The saved silo.</param>
+    /// <returns>What came of it; nothing changes unless <see cref="SiloTake.Taken"/>.</returns>
+    public SiloTake TryTakeSiloSave(SavedSilo saved)
     {
         ArgumentNullException.ThrowIfNull(saved);
         if (!Silo || !saved.IsValid() || saved.LockMax < 1)
         {
-            return false;
+            return SiloTake.DoesNotFit;
         }
 
         List<int> done = [.. saved.Done.Select(d => (int)d)];
         List<int> mended = [.. Enumerable.Range(0, saved.RepairDone)];
+        if (silo.Steps.Concat(repair.Steps).Any(s => s.Done || s.Progress.TurnsIntoStep > 0))
+        {
+            return SiloTake.WorkedHere;
+        }
+
         if (!silo.CanRestore(done) || !repair.CanRestore(mended))
         {
-            return false;
+            return SiloTake.DoesNotFit;
         }
 
         silo.Restore(done);
-        repair.Restore(mended);
         SiloOre = saved.Ore;
-        SiloLock = new Durability(saved.LockNow, saved.LockMax);
-        SiloLockLowered = saved.LockLowered;
-        lockBroke = saved.LockBroke;
+        if (Repairs)
+        {
+            repair.Restore(mended);
+            SiloLock = new Durability(saved.LockNow, saved.LockMax);
+            SiloLockLowered = saved.LockLowered;
+            lockBroke = saved.LockBroke;
+        }
+
         carried.Clear();
         for (var i = 0; i < saved.Holders.Length; i++)
         {
             carried[saved.Holders[i]] = (saved.HeldOre[i], saved.OneAnchor[i]);
         }
 
-        return true;
+        return SiloTake.Taken;
     }
 
     /// <summary>The ore the player took from the silo in this cell (<see cref="TakesOre"/>); 0 for none.</summary>
