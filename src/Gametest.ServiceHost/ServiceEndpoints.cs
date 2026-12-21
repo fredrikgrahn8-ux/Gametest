@@ -66,6 +66,7 @@ internal static class ServiceEndpoints
                 {
                     await AddEndpointAsync(service, saving.AnswerSavingAsync, "save", Subjects.SavingSave, cancellation).ConfigureAwait(false);
                     await AddEndpointAsync(service, saving.AnswerSavingAsync, "load", Subjects.SavingLoad, cancellation).ConfigureAwait(false);
+                    await AddEndpointAsync(service, saving.AnswerSavingAsync, "loadthing", Subjects.SavingLoadThing, cancellation).ConfigureAwait(false);
                 }
             }
 

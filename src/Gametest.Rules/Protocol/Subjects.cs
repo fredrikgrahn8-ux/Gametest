@@ -27,6 +27,9 @@ public static class Subjects
     /// <summary>A cell server asks here for the players it last saved.</summary>
     public const string SavingLoad = "service.saving.load";
 
+    /// <summary>A cell server asks here for a thing's saved row by its id, whichever server wrote it.</summary>
+    public const string SavingLoadThing = "service.saving.loadthing";
+
     /// <summary>Outside <c>world.&gt;</c>, so the world module does not hear its own news.</summary>
     public const string PartitionChanged = "partition.changed";
 

@@ -46,4 +46,12 @@ public sealed class MemorySaveStore : ISaveStore
             return Task.FromResult(book.LoadThings(server));
         }
     }
+
+    public Task<SavedThing?> LoadThingAsync(int thingId, CancellationToken cancellationToken)
+    {
+        lock (gate)
+        {
+            return Task.FromResult(book.LoadThing(thingId));
+        }
+    }
 }

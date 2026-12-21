@@ -252,4 +252,44 @@ public class SavingModuleTests
 
         Assert.Equal(new SaveReply(1025, 1, 0, false), reply);
     }
+
+    private static Task<LoadThingReply?> LoadThingAsync(SavingModule module, int thingId) =>
+        AskAsync<LoadThingReply>(module, Subjects.SavingLoadThing, Codec.EncodeInternal(new LoadThingRequest(thingId)));
+
+    [Fact]
+    public async Task ALoadThingAnswersTheSilosRow()
+    {
+        var module = new SavingModule(new MemorySaveStore());
+        var silo = Silo(700);
+        await SaveAsync(module, new SaveRequest(2, 7, 1025, [], silo));
+
+        var reply = await LoadThingAsync(module, Gametest.Logic.Work.Silo.ThingId);
+
+        Assert.NotNull(reply);
+        Assert.Equal((Gametest.Logic.Work.Silo.ThingId, 2), (reply.ThingId, reply.Server));
+        Assert.Equal(silo.Done, reply.Silo!.Done);
+        Assert.Equal(700, reply.Silo.Ore);
+    }
+
+    [Fact]
+    public async Task ALoadThingWithoutARowAnswersNoSilo()
+    {
+        var module = new SavingModule(new MemorySaveStore());
+
+        var reply = await LoadThingAsync(module, Gametest.Logic.Work.Silo.ThingId);
+
+        Assert.Equal(new LoadThingReply(Gametest.Logic.Work.Silo.ThingId, 0), reply);
+    }
+
+    [Fact]
+    public async Task ALoadThingWhoseRowDoesNotDecodeAnswersNoSilo()
+    {
+        var store = new MemorySaveStore();
+        await store.SaveThingAsync(new SavedThing(Gametest.Logic.Work.Silo.ThingId, 1, 7, 1025, [0xC1]), CancellationToken.None);
+
+        var reply = await LoadThingAsync(new SavingModule(store), Gametest.Logic.Work.Silo.ThingId);
+
+        Assert.Equal((Gametest.Logic.Work.Silo.ThingId, 1), (reply!.ThingId, reply.Server));
+        Assert.Null(reply.Silo);
+    }
 }

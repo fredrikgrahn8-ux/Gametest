@@ -106,4 +106,27 @@ public class SaveBookTests
         Assert.Empty(book.LoadThings(3));
         Assert.Throws<ArgumentNullException>(() => book.SaveThing(null!));
     }
+
+    [Fact]
+    public void AThingIsLoadedByItsIdWhoeverWroteIt()
+    {
+        var book = new SaveBook();
+        book.SaveThing(Thing(1_000_000, 2, 100));
+        book.SaveThing(Thing(1_000_000, 1, 200));
+
+        var row = book.LoadThing(1_000_000);
+
+        Assert.NotNull(row);
+        Assert.Equal(1, row.Server);
+        Assert.Equal(200u, row.Turn);
+    }
+
+    [Fact]
+    public void ALoadThingWithoutARowIsNull()
+    {
+        var book = new SaveBook();
+        book.SaveThing(Thing(5, 1, 100));
+
+        Assert.Null(book.LoadThing(6));
+    }
 }

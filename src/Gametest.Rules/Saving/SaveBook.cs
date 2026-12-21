@@ -49,4 +49,6 @@ public sealed class SaveBook
 
     public IReadOnlyList<SavedThing> LoadThings(int server) =>
         [.. things.Values.Where(t => t.Server == server).OrderBy(t => t.ThingId)];
+
+    public SavedThing? LoadThing(int thingId) => things.GetValueOrDefault(thingId);
 }

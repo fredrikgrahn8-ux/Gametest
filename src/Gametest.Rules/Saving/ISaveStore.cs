@@ -26,6 +26,9 @@ public interface ISaveStore
 
     /// <summary>The rows of the things a server saved, by thing id.</summary>
     Task<IReadOnlyList<SavedThing>> LoadThingsAsync(int server, CancellationToken cancellationToken);
+
+    /// <summary>The row of a thing whichever server wrote it, or null when there is none.</summary>
+    Task<SavedThing?> LoadThingAsync(int thingId, CancellationToken cancellationToken);
 }
 
 /// <summary>A module of the service host that answers the saving subjects; null when it does not own the subject.</summary>

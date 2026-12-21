@@ -206,4 +206,33 @@ public class SavingCodecTests
         Assert.Equal(1, cell.TakeSave(reply.Players));
         Assert.Equal(SiloTake.DoesNotFit, cell.TryTakeSiloSave(reply.Silo!));
     }
+
+    [Fact]
+    public void ALoadThingRequestAndReplyRoundTrip()
+    {
+        var request = Codec.DecodeInternal<LoadThingRequest>(Codec.EncodeInternal(new LoadThingRequest(1_000_000)));
+        var reply = Codec.DecodeInternal<LoadThingReply>(Codec.EncodeInternal(new LoadThingReply(1_000_000, 2, Fine())));
+        var none = Codec.DecodeInternal<LoadThingReply>(Codec.EncodeInternal(new LoadThingReply(1_000_000, 0)));
+
+        Assert.Equal(1_000_000, request.ThingId);
+        Assert.Equal((1_000_000, 2), (reply.ThingId, reply.Server));
+        Assert.Equal(Fine().Done, reply.Silo!.Done);
+        Assert.Equal(1000, reply.Silo.Ore);
+        Assert.Null(none.Silo);
+        Assert.Equal(0, none.Server);
+    }
+
+    [Fact]
+    public void ALoadThingMessageIsValidOnlyWithAThingAndAServer()
+    {
+        Assert.False(new LoadThingRequest(0).IsValid());
+        Assert.True(new LoadThingRequest(1).IsValid());
+        Assert.False(new LoadThingReply(0, 0).IsValid());
+        Assert.False(new LoadThingReply(1, -1).IsValid());
+        Assert.True(new LoadThingReply(1, 0).IsValid());
+        Assert.True(new LoadThingReply(1, 2, Fine() with { Ore = -1 }).IsValid());
+    }
+
+    [Fact]
+    public void TheLoadThingSubjectIsNamed() => Assert.Equal("service.saving.loadthing", Subjects.SavingLoadThing);
 }

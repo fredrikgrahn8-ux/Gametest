@@ -105,3 +105,22 @@ public sealed record LoadReply(
     // The silo is not judged here: a bad silo does not fit (Cell.TryTakeSiloSave), and its players are kept.
     public bool IsValid() => Players is not null && Players.All(p => p is not null && p.IsValid());
 }
+
+/// <summary>A cell server to the saving service, request: the saved row of this thing, whichever server wrote it.</summary>
+[MessagePackObject]
+public sealed record LoadThingRequest(
+    [property: Key(0)] int ThingId) : IInternalMessage
+{
+    public bool IsValid() => ThingId >= 1;
+}
+
+/// <summary>The saving service's answer to a thing load: the server that wrote the row (0 when there is none) and the silo it holds.</summary>
+[MessagePackObject]
+public sealed record LoadThingReply(
+    [property: Key(0)] int ThingId,
+    [property: Key(1)] int Server,
+    [property: Key(2)] SavedSilo? Silo = null) : IInternalMessage
+{
+    // The silo is not judged here: a bad silo does not fit (Cell.TryTakeSiloSave).
+    public bool IsValid() => ThingId >= 1 && Server >= 0;
+}

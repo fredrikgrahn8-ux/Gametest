@@ -41,6 +41,9 @@ public sealed class PostgresSaveStore : ISaveStore
     private const string SelectThings =
         "SELECT thing, server, fence, turn, state FROM saved_things WHERE server = $1 ORDER BY thing";
 
+    private const string SelectThing =
+        "SELECT thing, server, fence, turn, state FROM saved_things WHERE thing = $1";
+
     private const string Count = "SELECT COUNT(*) FROM saved_players";
 
     private readonly NpgsqlDataSource dataSource;
@@ -216,6 +219,22 @@ public sealed class PostgresSaveStore : ISaveStore
                 }
 
                 return rows;
+            }
+        }
+    }
+
+    public async Task<SavedThing?> LoadThingAsync(int thingId, CancellationToken cancellationToken)
+    {
+        var command = dataSource.CreateCommand(SelectThing);
+        await using (command.ConfigureAwait(false))
+        {
+            command.Parameters.Add(new NpgsqlParameter { Value = thingId });
+            var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                return await reader.ReadAsync(cancellationToken).ConfigureAwait(false)
+                    ? new SavedThing(reader.GetInt32(0), reader.GetInt32(1), reader.GetInt64(2), checked((uint)reader.GetInt64(3)), (byte[])reader.GetValue(4))
+                    : null;
             }
         }
     }

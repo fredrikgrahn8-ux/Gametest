@@ -60,6 +60,14 @@ public sealed class SavingModule(ISaveStore saves, TextWriter? log = null) : Ser
             return Codec.EncodeInternal(new LoadReply(load.Server, players, silo));
         }
 
+        if (subject == Subjects.SavingLoadThing && Codec.TryDecodeInternal<LoadThingRequest>(payload) is { } loadThing)
+        {
+            var row = await saves.LoadThingAsync(loadThing.ThingId, cancellationToken).ConfigureAwait(false);
+            return Codec.EncodeInternal(row is null
+                ? new LoadThingReply(loadThing.ThingId, 0)
+                : new LoadThingReply(loadThing.ThingId, row.Server, ReadSilo(row)));
+        }
+
         return null;
     }
 
