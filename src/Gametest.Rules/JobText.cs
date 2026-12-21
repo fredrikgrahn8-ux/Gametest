@@ -107,7 +107,7 @@ public static class JobText
     {
         ArgumentOutOfRangeException.ThrowIfNegative(stepsDone);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(stepsDone, Silo.Steps.Count);
-        return Steps(stepsDone, (1 << stepsDone) - 1, 0, false, way, ore);
+        return StepsCore(stepsDone, (1 << stepsDone) - 1, 0, false, false, way, ore);
     }
 
     /// <summary>The silo's heading, the four step lines with each step's mark, and the player's step's three ways.</summary>
@@ -119,7 +119,10 @@ public static class JobText
     /// <param name="ore">The ore in the silo, clamped to 0 to <see cref="Silo.Ore"/>.</param>
     /// <returns>The lines: " · done", " · working", " · next", " · another hand", " · open" or nothing for each step.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="step"/> is not 0 to 4.</exception>
-    public static IReadOnlyList<string> Steps(int step, int doneSteps, int othersOn, bool working, WorkWay way, int ore)
+    public static IReadOnlyList<string> Steps(int step, int doneSteps, int othersOn, bool working, WorkWay way, int ore) =>
+        StepsCore(step, doneSteps, othersOn, working, true, way, ore);
+
+    private static List<string> StepsCore(int step, int doneSteps, int othersOn, bool working, bool marksOpen, WorkWay way, int ore)
     {
         var steps = Silo.Steps;
         ArgumentOutOfRangeException.ThrowIfNegative(step);
@@ -145,7 +148,7 @@ public static class JobText
             {
                 line += " · another hand";
             }
-            else if (Silo.Before[i].All(before => Has(doneSteps, before)))
+            else if (marksOpen && Silo.Before[i].All(before => Has(doneSteps, before)))
             {
                 line += " · open";
             }

@@ -55,11 +55,35 @@ public class JobTextTests
     }
 
     [Fact]
-    public void ThePanelOfTheOlderCallIsUnchanged() =>
-        Assert.Equal(JobText.Steps(2, 0b0011, 0, false, WorkWay.Fast, 900), JobText.Steps(2, WorkWay.Fast, 900));
+    public void ThePanelOfTheOlderCallIsUnchanged()
+    {
+        Assert.Equal([
+            "silo: 4 steps, quiet, 660 s in all, loses no ore",
+            "1. break the casing · 220 s · heard to 20 m, felt to 5 m · done",
+            "2. bypass the lock · 165 s · heard to 5 m, felt to 1 m · next",
+            "3. release the vessel · 165 s · heard to 15 m, felt to 10 m",
+            "4. lift aboard · 110 s · heard to 10 m, felt to 15 m",
+            "ways of step 2 (Q changes):",
+            "fast · 30 s · heard to 20 m, felt to 5 m · loses no ore",
+            "quiet · 165 s · heard to 5 m, felt to 1 m · loses no ore · chosen",
+            "safe · 90 s · heard to 10 m, felt to 3 m · loses no ore",
+            "ore in the silo: 1000 of 1000",
+        ], JobText.Steps(1, WorkWay.Quiet, 1000));
+        Assert.Equal([
+            "silo: 4 steps, fast, 120 s in all, loses 100 ore, a tenth",
+            "1. break the casing · 40 s · heard to 150 m, felt to 40 m · done",
+            "2. bypass the lock · 30 s · heard to 20 m, felt to 5 m · done",
+            "3. release the vessel · 30 s · heard to 120 m, felt to 100 m · loses 100 ore, a tenth · done",
+            "4. lift aboard · 20 s · heard to 60 m, felt to 120 m · next",
+            "ways of step 4 (Q changes):",
+            "fast · 20 s · heard to 60 m, felt to 120 m · loses no ore · chosen",
+            "quiet · 110 s · heard to 10 m, felt to 15 m · loses no ore",
+            "safe · 60 s · heard to 30 m, felt to 50 m · loses no ore",
+            "ore in the silo: 900 of 1000",
+        ], JobText.Steps(3, WorkWay.Fast, 900));
+    }
 
-    // The limit is the width the frames have shown: batch 33's frames draw lines of 95 characters whole at 1280 x 720,
-    // and the controller's scratch frames check it.
+    // The limit, 100 characters, is the width of the client panel: it draws a line of that length whole.
     [Fact]
     public void EveryPanelLineFits()
     {
