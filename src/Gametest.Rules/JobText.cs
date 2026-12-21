@@ -539,6 +539,30 @@ public static class JobText
         return string.Create(CultureInfo.InvariantCulture, $"loads the silo of cell server {server}: a half step here is done over");
     }
 
+    /// <summary>The words for the silo forgotten because its place went to another server, for the log.</summary>
+    /// <param name="server">The cell server the silo's place went to, 1 or more.</param>
+    /// <returns>The line.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="server"/> is below 1.</exception>
+    public static string SiloForgottenLine(int server)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(server, 1);
+        return string.Create(CultureInfo.InvariantCulture, $"forgets the silo: its place went to cell server {server}");
+    }
+
+    /// <summary>The words for the silo asked for because its place came from another server, for the log.</summary>
+    /// <param name="server">The cell server the silo's place came from, 1 or more.</param>
+    /// <returns>The line.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="server"/> is below 1.</exception>
+    public static string SiloAskedLine(int server)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(server, 1);
+        return string.Create(CultureInfo.InvariantCulture, $"asks for the silo: its place came from cell server {server}");
+    }
+
+    /// <summary>The words for a silo whose place moved here but has no save, for the log.</summary>
+    /// <returns>The line.</returns>
+    public static string SiloMovedFreshLine() => "the silo moved here has no save; it starts fresh";
+
     /// <summary>The words for a saved silo not taken because it does not fit this cell, for the log.</summary>
     /// <param name="server">The cell server whose save it was, 1 or more.</param>
     /// <returns>The line.</returns>

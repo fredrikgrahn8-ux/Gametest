@@ -350,4 +350,58 @@ public class CellSiloSaveTests
         Assert.Equal(saved.Done, again.Done);
         Assert.Equal(saved.Ore, again.Ore);
     }
+
+    // The way a member wants is its own input, not the silo's, so JobNow is compared without it.
+    [Fact]
+    public void AForgottenSiloIsANewCellsSilo()
+    {
+        var cell = Worked(500);
+        Assert.True(cell.SiloWorthSaving);
+
+        cell.ForgetSilo();
+
+        var fresh = Build();
+        Assert.False(cell.SiloWorthSaving);
+        Assert.Equal(Codec.EncodeInternal(fresh.SiloSave()!), Codec.EncodeInternal(cell.SiloSave()!));
+        Assert.Equal(fresh.SiloOre, cell.SiloOre);
+        Assert.Equal(fresh.SiloLock, cell.SiloLock);
+        Assert.Equal(fresh.SiloLockLowered, cell.SiloLockLowered);
+        Assert.Equal(fresh.SiloHand, cell.SiloHand);
+        Assert.Equal(fresh.SafelyHand, cell.SafelyHand);
+        Assert.False(cell.SiloTakeDidOver);
+        foreach (var id in new[] { 1, 2 })
+        {
+            Assert.Equal(Codec.Encode(fresh.JobOf(id)! with { Way = 0 }), Codec.Encode(cell.JobOf(id)! with { Way = 0 }));
+            Assert.Equal(fresh.OreCarried(id), cell.OreCarried(id));
+        }
+    }
+
+    [Fact]
+    public void AForgottenFinishedSiloIsANewCellsSilo()
+    {
+        var cell = Silo900();
+        Assert.True(cell.SiloOre < Silo.Ore || cell.OreCarried(1) + cell.OreCarried(2) > 0);
+
+        cell.ForgetSilo();
+
+        var fresh = Build();
+        Assert.Equal(Silo.Ore, cell.SiloOre);
+        Assert.Equal(0, cell.OreCarried(1) + cell.OreCarried(2));
+        Assert.Equal(Codec.EncodeInternal(fresh.SiloSave()!), Codec.EncodeInternal(cell.SiloSave()!));
+        Assert.Equal(Codec.Encode(fresh.JobOf(1)! with { Way = 0 }), Codec.Encode(cell.JobOf(1)! with { Way = 0 }));
+        Assert.Equal(Codec.Encode(fresh.JobOf(2)! with { Way = 0 }), Codec.Encode(cell.JobOf(2)! with { Way = 0 }));
+    }
+
+    [Fact]
+    public void AForgottenSiloTakesTheRowAgain()
+    {
+        var row = Worked(500).SiloSave()!;
+        var cell = Build();
+        Run(cell, 1, 700, WorkWay.Fast, WorkWay.Fast);
+        Assert.Equal(SiloTake.WorkedHere, cell.TryTakeSiloSave(row));
+
+        cell.ForgetSilo();
+
+        Assert.Equal(SiloTake.Taken, cell.TryTakeSiloSave(row));
+    }
 }

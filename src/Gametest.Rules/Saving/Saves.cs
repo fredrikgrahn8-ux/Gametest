@@ -43,4 +43,29 @@ public static class Saves
             ? cell.SiloSave()
             : null;
     }
+
+    /// <summary>
+    /// The server that owned the silo's place in <paramref name="before"/>, when the place moved to <paramref name="server"/>
+    /// in a live move: <paramref name="moves"/> is empty, <paramref name="server"/> did not own it before and owns it
+    /// after; else null (a takeover or a restart in place sends moves and loads by server).
+    /// </summary>
+    public static int? SiloGained(Partition before, Partition after, int server, IReadOnlyList<Move> moves)
+    {
+        ArgumentNullException.ThrowIfNull(before);
+        ArgumentNullException.ThrowIfNull(after);
+        ArgumentNullException.ThrowIfNull(moves);
+        return moves.Count == 0 && !OwnsSilo(before, server) && OwnsSilo(after, server)
+            ? before.OwnerOf(Silo.XCm, Silo.ZCm)
+            : null;
+    }
+
+    /// <summary>The server that owns the silo's place in <paramref name="after"/>, when <paramref name="server"/> owned it in <paramref name="before"/> and no longer does; else null.</summary>
+    public static int? SiloLost(Partition before, Partition after, int server)
+    {
+        ArgumentNullException.ThrowIfNull(before);
+        ArgumentNullException.ThrowIfNull(after);
+        return OwnsSilo(before, server) && !OwnsSilo(after, server)
+            ? after.OwnerOf(Silo.XCm, Silo.ZCm)
+            : null;
+    }
 }

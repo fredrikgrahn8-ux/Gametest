@@ -674,4 +674,27 @@ public class JobTextTests
         Assert.True(JobText.SiloHalfStepDoneOverLine(99).Length <= 72);
         Assert.Throws<ArgumentOutOfRangeException>(() => JobText.SiloHalfStepDoneOverLine(0));
     }
+
+    [Fact]
+    public void TheSiloForgottenLineFits()
+    {
+        Assert.Equal("forgets the silo: its place went to cell server 2", JobText.SiloForgottenLine(2));
+        Assert.True(JobText.SiloForgottenLine(99).Length <= 72);
+        Assert.Throws<ArgumentOutOfRangeException>(() => JobText.SiloForgottenLine(0));
+    }
+
+    [Fact]
+    public void TheSiloAskedLineFits()
+    {
+        Assert.Equal("asks for the silo: its place came from cell server 2", JobText.SiloAskedLine(2));
+        Assert.True(JobText.SiloAskedLine(99).Length <= 72);
+        Assert.Throws<ArgumentOutOfRangeException>(() => JobText.SiloAskedLine(0));
+    }
+
+    [Fact]
+    public void TheSiloMovedFreshLineFits()
+    {
+        Assert.Equal("the silo moved here has no save; it starts fresh", JobText.SiloMovedFreshLine());
+        Assert.True(JobText.SiloMovedFreshLine().Length <= 72);
+    }
 }

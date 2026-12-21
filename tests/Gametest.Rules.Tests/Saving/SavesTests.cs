@@ -132,4 +132,27 @@ public class SavesTests
         Assert.Null(Saves.SiloFor(cell, partition, 1, 25, false));
         Assert.Null(Saves.SiloFor(cell, partition, 1, 30, true));
     }
+
+    // The silo's place is owned by server 2 in one map and by server 1 in the other.
+    private static readonly Partition SiloAtTwo = Partition.SplitAtX(0, 2, 1);
+    private static readonly Partition SiloAtOne = Partition.SplitAtX(0, 1, 2);
+
+    [Fact]
+    public void SiloGainedIsOnlyALiveMove()
+    {
+        Assert.Equal(2, Saves.SiloGained(SiloAtTwo, SiloAtOne, 1, []));
+        Assert.Null(Saves.SiloGained(SiloAtTwo, SiloAtOne, 2, []));
+        Assert.Null(Saves.SiloGained(SiloAtTwo, SiloAtOne, 1, [new Move(2, 1)]));
+        Assert.Null(Saves.SiloGained(SiloAtOne, SiloAtOne, 1, []));
+        Assert.Null(Saves.SiloGained(SiloAtTwo, SiloAtTwo, 1, []));
+    }
+
+    [Fact]
+    public void SiloLostNamesTheNewOwner()
+    {
+        Assert.Equal(1, Saves.SiloLost(SiloAtTwo, SiloAtOne, 2));
+        Assert.Null(Saves.SiloLost(SiloAtTwo, SiloAtOne, 1));
+        Assert.Null(Saves.SiloLost(SiloAtTwo, SiloAtTwo, 2));
+        Assert.Null(Saves.SiloLost(SiloAtOne, SiloAtOne, 1));
+    }
 }

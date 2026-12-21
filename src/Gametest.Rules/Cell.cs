@@ -424,6 +424,41 @@ public sealed class Cell
         return SiloTake.Taken;
     }
 
+    /// <summary>
+    /// The turns a cell server waits, after it gains the silo's place in a live move, before it asks for the silo's row,
+    /// so that the loser's last send has landed first. The AI's first figure of 21 December 2026.
+    /// </summary>
+    public const uint SiloMoveWaitTurns = 5;
+
+    /// <summary>
+    /// Forgets the silo and the lock's repair: every piece of their state goes back to a new cell's (the jobs, the ore,
+    /// the lock, the ore the hands hold, a saved silo taken, the safe run, the watches and the alarms). The members
+    /// stay, but those working the silo lose their hands. The booked ore ledgers are not touched.
+    /// </summary>
+    public void ForgetSilo()
+    {
+        siloJob = null;
+        repairJob = null;
+        safelyOn = null;
+        safelyHand = 0;
+        safelyAsks.Clear();
+        lockBroke = false;
+        SiloLock = LockRepair.Whole;
+        SiloLockLowered = 0;
+        SiloOre = Gametest.Logic.Work.Silo.Ore;
+        carried.Clear();
+        siloTaken = false;
+        SiloTakeDidOver = false;
+        foreach (var member in members.Values)
+        {
+            member.AlarmUntil = 0;
+            member.SafelyWhy = default;
+            member.WorkingStep = null;
+            member.JobState = default;
+            member.JobSent = new(0, 0, false, (byte)JobPause.None, (byte)WorkWay.Safe, Gametest.Logic.Work.Silo.Ore);
+        }
+    }
+
     /// <summary>The ore the player took from the silo in this cell (<see cref="TakesOre"/>); 0 for none.</summary>
     /// <param name="playerId">The player.</param>
     /// <returns>The ore, 0 or more.</returns>
