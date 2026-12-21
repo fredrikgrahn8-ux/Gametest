@@ -124,6 +124,40 @@ public sealed class SiloJob
     /// <summary>The steps finished: bit <c>i</c> set when the step of index <c>i</c> is.</summary>
     public byte DoneSteps => (byte)Steps.Where(s => s.Done).Sum(s => 1 << s.Index);
 
+    /// <summary>The indexes of the steps finished, ascending.</summary>
+    public IReadOnlyList<int> DoneIndexes => [.. Steps.Where(s => s.Done).Select(s => s.Index)];
+
+    /// <summary>
+    /// Marks steps done when a job is restored: no hand, no keepers.
+    /// </summary>
+    /// <param name="done">The indexes of the finished steps, each with all its before-steps named too.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="done"/> is null.</exception>
+    /// <exception cref="ArgumentException">An index is out of range or repeated, a step is named without its before-steps, or a step is already done.</exception>
+    public void Restore(IReadOnlyCollection<int> done)
+    {
+        if (!CanRestore(done))
+        {
+            throw new ArgumentException("the steps done do not fit the job", nameof(done));
+        }
+
+        foreach (var index in done)
+        {
+            Steps[index].Progress.Complete();
+        }
+    }
+
+    /// <summary>Whether <see cref="Restore"/> would accept these indexes.</summary>
+    /// <param name="done">The indexes of the finished steps.</param>
+    /// <returns>True when they fit.</returns>
+    public bool CanRestore(IReadOnlyCollection<int> done)
+    {
+        ArgumentNullException.ThrowIfNull(done);
+        var named = done.Distinct().ToArray();
+        return StepsDone == 0
+            && named.Length == done.Count
+            && named.All(i => i >= 0 && i < Steps.Count && before[i].All(named.Contains));
+    }
+
     /// <summary>The player id of the hand last given a step; 0 until the first.</summary>
     public int Hand { get; private set; }
 

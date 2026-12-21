@@ -192,4 +192,29 @@ public class JobProgressTests
     [Fact]
     public void ANullJobThrows() =>
         Assert.ThrowsAny<ArgumentException>(() => new JobProgress(null!));
+
+    [Fact]
+    public void CompleteMarksEveryStepDone()
+    {
+        var job = new JobProgress([Silo.Steps[0]]);
+        Work(job, 5);
+        Assert.Equal(5, job.TurnsIntoStep);
+        job.ChooseWay(WorkWay.Fast, Tps);
+        job.Complete();
+        Assert.True(job.Done);
+        Assert.Equal(1, job.StepsDone);
+        Assert.Equal(0, job.TurnsIntoStep);
+        Assert.Null(job.Current);
+        Assert.Null(job.WorkOneTurn(Tps));
+        Assert.Equal(WorkWay.Fast, job.Way);
+    }
+
+    [Fact]
+    public void CompleteMarksAllOfSeveralStepsDone()
+    {
+        var job = new JobProgress(Silo.Steps);
+        job.Complete();
+        Assert.Equal(Silo.Steps.Count, job.StepsDone);
+        Assert.True(job.Done);
+    }
 }
