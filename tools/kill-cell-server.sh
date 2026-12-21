@@ -123,7 +123,8 @@ done
 # A line that came in the last second, or while a slow docker answered, is read before the verdict.
 [[ "$save_seen" == 1 && "$drift_seen" == 1 && "$silo_seen" == 1 ]] || read_logs
 
-grep -E 'silent|asks for the save|loads the save|loads the silo|loads the lock|load the silo|took up|registered|drifts back|forgets the silo|asks for the silo|moved here' <<<"$logs" || true
+shown="$(grep -E 'silent|asks for the save|loads the save|loads the silo|loads the lock|load the silo|took up|registered|drifts back|forgets the silo|asks for the silo|moved here' <<<"$logs" || true)"
+[[ -z "$shown" ]] || echo "$shown"
 if [[ "$save_seen" == 1 && "$drift_seen" == 1 && "$silo_seen" == 1 ]]; then
     if [[ "$silo" == 1 ]]; then
         echo "seen: the save was loaded, the cells drifted back and the silo with them"
@@ -132,11 +133,17 @@ if [[ "$save_seen" == 1 && "$drift_seen" == 1 && "$silo_seen" == 1 ]]; then
     fi
     exit 0
 fi
-if [[ "$save_seen" == 0 ]]; then
-    echo "NOT seen within $wait_seconds s: nothing loaded the save of cell server $server; the lines above are what the cluster said: paste them into the pull request"
-elif [[ "$drift_seen" == 0 ]]; then
-    echo "NOT seen within $wait_seconds s: the cells did not drift back to cell server $server; the lines above are what the cluster said: paste them into the pull request"
+# The lines printed above are only pointed at when there were any.
+if [[ -n "$shown" ]]; then
+    ending="; the lines above are what the cluster said: paste them into the pull request"
 else
-    echo "NOT seen within $wait_seconds s: nothing loaded the silo after cell server $server came back; the lines above are what the cluster said: paste them into the pull request"
+    ending="; the cluster printed none of the expected lines: paste the output of tools/kill-cell-server.sh into the pull request"
+fi
+if [[ "$save_seen" == 0 ]]; then
+    echo "NOT seen within $wait_seconds s: nothing loaded the save of cell server $server$ending"
+elif [[ "$drift_seen" == 0 ]]; then
+    echo "NOT seen within $wait_seconds s: the cells did not drift back to cell server $server$ending"
+else
+    echo "NOT seen within $wait_seconds s: nothing loaded the silo after cell server $server came back$ending"
 fi
 exit 1

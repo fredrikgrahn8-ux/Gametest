@@ -67,7 +67,14 @@ if [[ "\$*" == *" logs "* ]]; then
 fi
 exit 0
 STUB
-chmod +x "$work/bin/gh" "$work/bin/sleep" "$work/bin/date" "$work/bin/docker"
+# Stub timeout: runs the command after its options; when "docker-hangs" exists, a docker call does not answer (exit 124).
+cat >"$work/bin/timeout" <<STUB
+#!/usr/bin/env bash
+while [[ "\$1" != docker ]]; do shift; done
+[[ -f "$work/docker-hangs" ]] && exit 124
+exec "\$@"
+STUB
+chmod +x "$work/bin/gh" "$work/bin/sleep" "$work/bin/date" "$work/bin/docker" "$work/bin/timeout"
 export PATH="$work/bin:$PATH" HOME="$work/home" PRESET_NAME=plain
 echo '{ "silo": false }' >"$dir/presets/plain.json"
 echo '{ "silo": true }' >"$dir/presets/silo.json"
@@ -170,6 +177,30 @@ printf '%s\n' "11 loads the save of cell server 1: 2 players, the newest 0.5 s o
 run_case "a stopped cell server is still read" 0 "seen: the save was loaded"
 rm -f "$work/services-all"
 printf '%s\n' nats servicehost gateway cellserver-1 cellserver-2 >"$work/services"
+
+# A full-form module that is stopped (listed only by -a) does not make a small cluster full: the running services say
+# which form it is.
+printf '%s\n' nats servicehost gateway cellserver-1 cellserver-2 >"$work/services"
+printf '%s\n' nats servicehost module-world gateway cellserver-1 cellserver-2 >"$work/services-all"
+printf '%s\n' "11 loads the save of cell server 1: 2 players, the newest 0.5 s old" "12 drifts back to cell server 1" >"$work/lines"
+: >"$work/docker.log"
+run_case "a stale full-form module does not make a small cluster full" 0 "seen: the save was loaded and the cells drifted back"
+if ! grep -E ' logs ' "$work/docker.log" | grep -q servicehost \
+    || grep -E ' logs ' "$work/docker.log" | grep -q module-world; then
+    passed=$((passed - 1))
+    echo "FAIL a stale full-form module does not make a small cluster full (the logs name module-world)"
+fi
+rm -f "$work/services-all"
+
+# Docker that does not answer ends the script with a plain message and kills nothing.
+: >"$work/docker.log"
+touch "$work/docker-hangs"
+run_case "Docker that does not answer is named" 1 "Docker did not answer within 10 s; is Docker running? (try: docker ps)"
+if grep -q 'kill' "$work/docker.log"; then
+    passed=$((passed - 1))
+    echo "FAIL Docker that does not answer is named (a kill was sent)"
+fi
+rm -f "$work/docker-hangs"
 
 # Every docker call takes 30 s of the fake clock, so the loop's two reads end exactly at the 60 s deadline; the drift
 # line comes at that second and is only in the read after the loop.

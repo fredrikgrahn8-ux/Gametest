@@ -6,7 +6,7 @@
 ps_out=""
 docker_ps() {
     local code=0
-    ps_out="$(timeout 10 docker "$@" 2>/dev/null)" || code=$?
+    ps_out="$(timeout -k 5 10 docker "$@" 2>/dev/null)" || code=$?
     if [[ "$code" == 124 ]]; then
         echo "Docker did not answer within 10 s; is Docker running? (try: docker ps)" >&2
         exit 1
@@ -52,11 +52,14 @@ find_running_cluster() {
 # The two forms of the cluster: the small one has servicehost and cell servers 1 and 2, the full one has the world and
 # saving modules and cell servers 1 to 3. The services of the running project say which it is. Run in the cluster's
 # folder. Sets form (small or full), log_services and cell_services.
-# -a: a cell server that is already down is still one of the cluster's services.
+# The form is told by the running services (a stopped full-form module does not make a small cluster full); the cell
+# servers come from all of them (-a), as a cell server that is already down is still one of the cluster's services.
 read_form() {
+    docker_ps compose ps --services || true
+    local running_services="$ps_out"
     docker_ps compose ps -a --services || true
     local services="$ps_out"
-    if grep -qx 'module-world' <<<"$services"; then
+    if grep -qx 'module-world' <<<"$running_services"; then
         form="full"
         log_services="module-world module-saving"
     else
