@@ -156,6 +156,6 @@ Console.WriteLine(direct is null
 
 // The ground bakes in a few seconds the first time: do it now, not inside a turn.
 var ground = Ground.SmallWorld;
-var host = new CellHost(new Cell(ground) { WorkSites = preset.WorkSites, Silo = preset.Silo, Disturbs = preset.Silo, SideBySide = preset.Silo, TwoHands = preset.Silo, TakesOre = preset.Silo, GroundThings = preset.Crates, Charges = preset.Charges }, preset, server, assignment.Fence, assignment.Map, stamp.Commit, nats, inbox, Console.Out) { Direct = direct, Clock = assignment.Clock, LedgerTrial = ledgerTrial };
+var host = new CellHost(new Cell(ground) { WorkSites = preset.WorkSites, Silo = preset.Silo, Disturbs = preset.Silo, SideBySide = preset.Silo, TwoHands = preset.Silo, TakesOre = preset.Silo, Repairs = preset.Repair, GroundThings = preset.Crates, Charges = preset.Charges }, preset, server, assignment.Fence, assignment.Map, stamp.Commit, nats, inbox, Console.Out) { Direct = direct, Clock = assignment.Clock, LedgerTrial = ledgerTrial };
 var clean = await host.RunAsync(stop.Token);
 return clean ? 0 : 1;

@@ -301,9 +301,12 @@ public sealed class CellHost
             toPlayers.Add((playerId, true, message));
         }
 
+        var repair = cell.WorkedJob == JobKind.Repair;
         foreach (var (playerId, step, way, oreLost) in cell.Finished)
         {
-            log.WriteLine(oreLost >= 1
+            log.WriteLine(repair
+                ? JobText.RepairDoneLine(playerId, step, way)
+                : oreLost >= 1
                 ? string.Create(CultureInfo.InvariantCulture, $"work: player {playerId} done step {step} of the silo, {WorkWays.Name(way)}; {oreLost} ore lost")
                 : string.Create(CultureInfo.InvariantCulture, $"work: player {playerId} done step {step} of the silo, {WorkWays.Name(way)}"));
         }
@@ -317,28 +320,40 @@ public sealed class CellHost
         // A change of the silo's hand, after the steps done: the first hand the silo ever has gets no line.
         foreach (var change in cell.HandsChanged)
         {
-            log.WriteLine(JobText.HandLine(change, ServerTurnsPerSecond));
+            log.WriteLine(JobText.HandLine(change, ServerTurnsPerSecond, cell.WorkedJob));
         }
 
         // A change of a safe run, after the changes of hands: a stop first, then the asks in ascending player id.
         foreach (var change in cell.SafelyChanged)
         {
-            log.WriteLine(JobText.SafelyLine(change));
+            log.WriteLine(JobText.SafelyLine(change, cell.WorkedJob));
         }
 
         // A countdown that came is the row of its step and way, so the comes line tells that row's own seconds.
         foreach (var (playerId, step, way, kind, change) in cell.Disturbed)
         {
-            log.WriteLine(change switch
-            {
-                DisturbanceChange.Came => string.Create(
-                    CultureInfo.InvariantCulture,
-                    $"disturbance: player {playerId}, step {step} of the silo, {WorkWays.Name(way)}: {DisturbanceText.Came(Disturbances.In(step - 1, way, cell.SiloNumbers)!)}"),
-                DisturbanceChange.Gone => string.Create(
-                    CultureInfo.InvariantCulture,
-                    $"disturbance: player {playerId}, step {step} of the silo, {WorkWays.Name(way)}: {DisturbanceText.Name(kind)} is gone"),
-                _ => string.Create(CultureInfo.InvariantCulture, $"disturbance: player {playerId} did not answer {DisturbanceText.Name(kind)}: {DisturbanceText.Consequence(kind, step)}{Missing(playerId, kind)}"),
-            });
+            log.WriteLine(repair && change != DisturbanceChange.WentOff
+                ? DisturbanceText.RepairLine(playerId, step, way, kind, change)
+                : change switch
+                {
+                    DisturbanceChange.Came => string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"disturbance: player {playerId}, step {step} of the silo, {WorkWays.Name(way)}: {DisturbanceText.Came(Disturbances.In(step - 1, way, cell.SiloNumbers)!)}"),
+                    DisturbanceChange.Gone => string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"disturbance: player {playerId}, step {step} of the silo, {WorkWays.Name(way)}: {DisturbanceText.Name(kind)} is gone"),
+                    _ => string.Create(CultureInfo.InvariantCulture, $"disturbance: player {playerId} did not answer {DisturbanceText.Name(kind)}: {DisturbanceText.Consequence(kind, step)}{Missing(playerId, kind)}"),
+                });
+        }
+
+        if (cell.LockBrokenBy >= 1)
+        {
+            log.WriteLine(JobText.LockBrokeLine(cell.LockBrokenBy));
+        }
+
+        if (cell.LockMended is { } mended)
+        {
+            log.WriteLine(JobText.LockMendedLine(mended));
         }
 
         SendWorld(turn, toPlayers);

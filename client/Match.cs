@@ -1542,8 +1542,18 @@ public partial class Match : Node3D
                     GD.Print(string.Create(CultureInfo.InvariantCulture, $"match: steps {jobNow.StepsDone} done"));
                 }
 
+                if (jobNow.Job == 1 && (job?.Job ?? 0) != 1)
+                {
+                    GD.Print("match: the lock's repair opens");
+                }
+
+                if (jobNow.LockNow is { } lockTold && (job?.LockNow != lockTold || (job?.LockMax ?? 0) != jobNow.LockMax))
+                {
+                    GD.Print(string.Create(CultureInfo.InvariantCulture, $"match: the lock {lockTold} of at most {jobNow.LockMax}"));
+                }
+
                 var stepNow = JobText.StepOf(jobNow);
-                if (stepNow != (job is null ? 0 : JobText.StepOf(job)) && stepNow < Silo.Steps.Count)
+                if (stepNow != (job is null ? 0 : JobText.StepOf(job)) && stepNow < (jobNow.Job == 1 ? LockRepair.Steps.Count : Silo.Steps.Count))
                 {
                     GD.Print(string.Create(CultureInfo.InvariantCulture, $"match: on step {stepNow + 1}"));
                 }
@@ -2058,7 +2068,9 @@ public partial class Match : Node3D
         var pause = (JobPause)(job?.Pause ?? 0);
         // The panel shows the way asked for; the seconds and the work line the way the server counts in (Ruling 8).
         var serverWay = job is not null && WorkWays.IsWay(job.Way) ? (WorkWay)job.Way : wayWanted;
-        var stepSeconds = step < Silo.Steps.Count ? Silo.Steps[step].In(serverWay).Seconds : 0;
+        var repair = job?.Job == 1;
+        var jobSteps = repair ? LockRepair.Steps : Silo.Steps;
+        var stepSeconds = step < jobSteps.Count ? jobSteps[step].In(serverWay).Seconds : 0;
         var seconds = JobText.SecondsDone(turns, working, (long)(now - Math.Min(now, jobAtMs)), stepSeconds);
         // The ore the server told (none from an older sender counts as the silo's full ore).
         var ore = job is { Ore: >= 0 } ? job.Ore : Silo.Ore;
@@ -2070,16 +2082,31 @@ public partial class Match : Node3D
 
         // A step whose disturbance is settled says so instead of promising it ahead.
         // A disturbance elsewhere is another step's: the vessel's own step has only its outlook.
-        var ahead = job?.DisturbanceElsewhere ?? false
-            ? DisturbanceText.Ahead(step, wayWanted)
-            : DisturbanceText.Ahead(
+        IReadOnlyList<string> ahead;
+        string text;
+        var lockNow = LockOf(job);
+        if (repair)
+        {
+            ahead = DisturbanceText.RepairAhead(
                 step, wayWanted, (DisturbanceKind)(job?.Disturbance ?? 0), (DisturbancePhase)(job?.DisturbancePhase ?? 0));
-        stepsPanel.Text = string.Join('\n', JobText.Steps(step, job is null ? 0 : JobText.DoneOf(job), job?.OthersOn ?? 0, working, wayWanted, ore).Concat(ahead));
+            stepsPanel.Text = string.Join('\n', JobText.RepairSteps(step, JobText.DoneOf(job!), job!.OthersOn, working, wayWanted, lockNow, job.LockLowered, job.Carried, job.OneAnchor).Concat(ahead));
+            text = JobText.RepairWork(step, seconds, working, pause, workHeld, serverWay, lockNow, job.OtherHand,
+                job.Safely, Enum.IsDefined((SafelyReason)job.SafelyWhy) ? (SafelyReason)job.SafelyWhy : SafelyReason.None);
+        }
+        else
+        {
+            ahead = job?.DisturbanceElsewhere ?? false
+                ? DisturbanceText.Ahead(step, wayWanted)
+                : DisturbanceText.Ahead(
+                    step, wayWanted, (DisturbanceKind)(job?.Disturbance ?? 0), (DisturbancePhase)(job?.DisturbancePhase ?? 0));
+            stepsPanel.Text = string.Join('\n', JobText.Steps(step, job is null ? 0 : JobText.DoneOf(job), job?.OthersOn ?? 0, working, wayWanted, ore, job?.LockNow is not null).Concat(ahead));
+            text = JobText.Work(step, seconds, working, pause, workHeld, serverWay, ore, job?.OtherHand ?? false,
+                job?.Safely ?? false, Enum.IsDefined((SafelyReason)(job?.SafelyWhy ?? 0)) ? (SafelyReason)(job?.SafelyWhy ?? 0) : SafelyReason.None,
+                job?.Carried, job?.OneAnchor ?? false);
+        }
+
         stepsPanel.Visible = true;
         ShowDisturbance(step, serverWay, stepSeconds, turns, working, (long)(now - Math.Min(now, jobAtMs)));
-        var text = JobText.Work(step, seconds, working, pause, workHeld, serverWay, ore, job?.OtherHand ?? false,
-            job?.Safely ?? false, Enum.IsDefined((SafelyReason)(job?.SafelyWhy ?? 0)) ? (SafelyReason)(job?.SafelyWhy ?? 0) : SafelyReason.None,
-            job?.Carried, job?.OneAnchor ?? false);
         workLine.Text = text;
         workLine.Visible = true;
         var secondsPart = string.Create(CultureInfo.InvariantCulture, $" {seconds} of {stepSeconds} s");
@@ -2110,7 +2137,7 @@ public partial class Match : Node3D
 
         int? left = null;
         if (phase == DisturbancePhase.Counting && stepSeconds > 0 && !(job?.DisturbanceElsewhere ?? false)
-            && Disturbances.ForSilo(step, serverWay)?.EndTurn(stepSeconds, 10) is { } end)
+            && (job?.Job == 1 ? Disturbances.ForLockRepair(step, serverWay) : Disturbances.ForSilo(step, serverWay))?.EndTurn(stepSeconds, 10) is { } end)
         {
             left = DisturbanceText.SecondsLeft(end, turns, working, msSince);
         }
@@ -2133,6 +2160,13 @@ public partial class Match : Node3D
             disturbanceKey = key;
             GD.Print(key.Length > 0 ? $"match: disturbance {key}" : "match: disturbance none");
         }
+    }
+
+    // The lock as the job tells it; whole when the sender told none, and kept inside what a durability allows.
+    private static Durability LockOf(JobNow? job)
+    {
+        var max = Math.Clamp(job?.LockMax ?? 0, 1, 100);
+        return new Durability(Math.Clamp(job?.LockNow ?? max, 0, max), max);
     }
 
     private static bool KnownPlace(byte place) => place == 0 || GearPlaces.IsPlace(place);
