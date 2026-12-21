@@ -1547,7 +1547,7 @@ public partial class Match : Node3D
                     GD.Print("match: the lock's repair opens");
                 }
 
-                if (jobNow.LockNow is { } lockTold && (job?.LockNow != lockTold || (job?.LockMax ?? 0) != jobNow.LockMax))
+                if (jobNow.LockNow is { } lockTold && (job is null || job.LockNow != lockTold || job.LockMax != jobNow.LockMax))
                 {
                     GD.Print(string.Create(CultureInfo.InvariantCulture, $"match: the lock {lockTold} of at most {jobNow.LockMax}"));
                 }
