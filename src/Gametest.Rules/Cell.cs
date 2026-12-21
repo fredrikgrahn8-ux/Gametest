@@ -868,7 +868,7 @@ public sealed class Cell
             elsewhere = true;
         }
 
-        var othersOn = cur.Steps.Where(s => s.Keepers.Any(k => k != playerId)).Sum(s => 1 << s.Index);
+        var othersOn = cur.Steps.Where(s => !s.Done && s.Keepers.Any(k => k != playerId)).Sum(s => 1 << s.Index);
         return new(
             (byte)cur.StepsDone,
             job.TurnsIntoStep,

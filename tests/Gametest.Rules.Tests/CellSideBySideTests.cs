@@ -167,6 +167,21 @@ public class CellSideBySideTests
     }
 
     [Fact]
+    public void AStepThatJustFinishedIsNotAnotherHandForOneTurn()
+    {
+        // Member 1 finishes the lock at turn 700 while member 2 is still on the vessel: the lock is done, so it is no
+        // longer a step another member keeps.
+        var cell = Pair();
+        Steps(cell, 1, 699, One(), Two());
+        Assert.Equal((byte)0b0010, cell.JobOf(2)!.OthersOn);
+
+        Step(cell, 700, One(), Two());
+
+        Assert.Equal((byte)0b0010, cell.JobOf(2)!.DoneSteps & (byte)0b0010);
+        Assert.Equal((byte)0, cell.JobOf(2)!.OthersOn & (byte)0b0010);
+    }
+
+    [Fact]
     public void TheLiftWaitsForBoth()
     {
         // Member 2 holds from turn 501: member 1 finishes the lock at 700 with the vessel at 200 turns, and waits.
