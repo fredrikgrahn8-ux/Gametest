@@ -52,6 +52,8 @@ if [[ "\$1" == "inspect" ]]; then
     exit 0
 fi
 if [[ "\$*" == *" logs "* ]]; then
+    # The fixture lines are written by cellserver-2: they are shown only when it is among the services asked for.
+    [[ "\$*" == *cellserver-2* ]] || exit 0
     since=""
     while [[ \$# -gt 0 ]]; do [[ "\$1" == "--since" ]] && since="\${2#T}"; shift; done
     now=\$(( \$(cat "$work/clock") - \$(cat "$work/clock-start") ))
@@ -160,11 +162,12 @@ fi
 printf '%s\n' nats servicehost gateway cellserver-1 cellserver-2 >"$work/services"
 server=3 run_case "server 3 in the small form is refused" 1 "the small form has cell servers 1 and 2"
 
-# A stopped cell server is left out of 'ps --services' and listed by 'ps -a --services'.
+# The other cell server (cellserver-2, which writes the save line) is stopped when the script starts: 'ps --services'
+# leaves it out and 'ps -a --services' lists it, and its logs must still be read.
 printf '%s\n' nats servicehost gateway cellserver-1 >"$work/services"
 printf '%s\n' nats servicehost gateway cellserver-1 cellserver-2 >"$work/services-all"
-printf '%s\n' "11 loads the save of cell server 2: 2 players, the newest 0.5 s old" "12 drifts back to cell server 2" >"$work/lines"
-server=2 run_case "a stopped cell server is still read" 0 "seen: the save was loaded"
+printf '%s\n' "11 loads the save of cell server 1: 2 players, the newest 0.5 s old" "12 drifts back to cell server 1" >"$work/lines"
+run_case "a stopped cell server is still read" 0 "seen: the save was loaded"
 rm -f "$work/services-all"
 printf '%s\n' nats servicehost gateway cellserver-1 cellserver-2 >"$work/services"
 
