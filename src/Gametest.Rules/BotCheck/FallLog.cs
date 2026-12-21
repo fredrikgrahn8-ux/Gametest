@@ -32,9 +32,11 @@ public sealed class FallLog
 
     /// <summary>
     /// How long before the world state that ends a gap a backpack may arrive and still count as told after the fall.
-    /// After a takeover the cell server sends the backpack reliably and the world state unreliably, which are separate
-    /// queues, so the backpack can arrive a moment before the first world state although it was sent after the fall.
-    /// 250 ms is about two cell server turns of 100 ms.
+    /// After a takeover the cell server only marks the backpack message reliable. LiteNetLib in the gateway keeps reliable
+    /// and unreliable messages in separate queues, so the backpack can arrive a moment before the first world state
+    /// although it was sent after the fall. 250 ms is about two cell server turns of 100 ms. For gaps between 1000 and
+    /// 1250 ms the slack is effectively shorter, because a backpack counts only if it arrives more than 1 s after the
+    /// last world state; this is deliberate, it keeps a backpack sent just before the fault from counting.
     /// </summary>
     public static readonly TimeSpan TellSlack = TimeSpan.FromMilliseconds(250);
 
