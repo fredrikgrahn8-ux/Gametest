@@ -9,3 +9,8 @@ Feature: Giving a crate
     Given the preset crate-give
     When one player has picked up the crate and the other presses pick up
     Then the other is told "out of reach", and the crate stays with the first player
+
+  Scenario: Every crate is in exactly one place while a cell server is frozen and replaced
+    Given the bot check, with thirty bots, fifteen crates and cellserver-1 frozen for 8 seconds and replaced
+    When the bots pick up, give and put down crates
+    Then the things line counts crates picked up and given, and the run is green
