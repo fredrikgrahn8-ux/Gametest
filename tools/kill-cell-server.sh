@@ -82,9 +82,49 @@ sleep "$seconds"
 docker compose start "$service"
 killed=0
 docker update --restart on-failure "$id" >/dev/null
-# Long enough for its cells to drift back and the silo to follow them (asked for 0.5 s after the move).
-echo "$service started again; waiting 20 s"
-sleep 20
+# Its cells drift back and the silo follows them (asked for 0.5 s after the move); the lines are waited for, up to
+# KILL_WAIT_SECONDS (60 when not set), not guessed at with a fixed sleep.
+wait_seconds="${KILL_WAIT_SECONDS:-60}"
+echo "$service started again; waiting up to $wait_seconds s for what the cluster says"
 
-docker compose logs --no-color --since "$since" servicehost gateway cellserver-1 cellserver-2 \
-    | grep -E 'silent|asks for the save|loads the save|loads the silo|loads the lock|load the silo|took up|registered|drifts back|forgets the silo|asks for the silo|moved here' || true
+# A preset with a silo also has to load, or find nothing to load of, the silo.
+silo=0
+preset="$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$id" 2>/dev/null | sed -n 's/^PRESET=//p' | head -n 1)" || preset=""
+preset_file="presets/$(basename "${preset:-none}")"
+if [[ -f "$preset_file" ]] && grep -Eq '"silo"[[:space:]]*:[[:space:]]*true' "$preset_file"; then
+    silo=1
+fi
+
+cluster_logs() {
+    docker compose logs --no-color --since "$since" servicehost gateway cellserver-1 cellserver-2 2>/dev/null || true
+}
+save_seen=0
+silo_seen=1
+[[ "$silo" == 1 ]] && silo_seen=0
+started="$(date +%s)"
+while :; do
+    logs="$(cluster_logs)"
+    grep -q "loads the save of cell server $server" <<<"$logs" && save_seen=1
+    if [[ "$silo" == 1 ]] && grep -Eq 'loads the silo of cell server|the silo moved here has no save' <<<"$logs"; then
+        silo_seen=1
+    fi
+    [[ "$save_seen" == 1 && "$silo_seen" == 1 ]] && break
+    (( $(date +%s) - started >= wait_seconds )) && break
+    sleep 1
+done
+
+grep -E 'silent|asks for the save|loads the save|loads the silo|loads the lock|load the silo|took up|registered|drifts back|forgets the silo|asks for the silo|moved here' <<<"$logs" || true
+if [[ "$save_seen" == 1 && "$silo_seen" == 1 ]]; then
+    if [[ "$silo" == 1 ]]; then
+        echo "seen: the save was loaded, and the silo with it"
+    else
+        echo "seen: the save was loaded"
+    fi
+    exit 0
+fi
+if [[ "$save_seen" == 0 ]]; then
+    echo "NOT seen within $wait_seconds s: nothing loaded the save of cell server $server"
+else
+    echo "NOT seen within $wait_seconds s: nothing loaded the silo of cell server"
+fi
+exit 1
