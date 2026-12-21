@@ -664,4 +664,14 @@ public class JobTextTests
         Assert.True(JobText.SiloDoesNotFitLine(99).Length <= 72);
         Assert.Throws<ArgumentOutOfRangeException>(() => JobText.SiloDoesNotFitLine(0));
     }
+
+    [Fact]
+    public void TheHalfStepDoneOverLineFits()
+    {
+        Assert.Equal(
+            "loads the silo of cell server 1: a half step here is done over",
+            JobText.SiloHalfStepDoneOverLine(1));
+        Assert.True(JobText.SiloHalfStepDoneOverLine(99).Length <= 72);
+        Assert.Throws<ArgumentOutOfRangeException>(() => JobText.SiloHalfStepDoneOverLine(0));
+    }
 }

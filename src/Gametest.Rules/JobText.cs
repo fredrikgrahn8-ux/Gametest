@@ -529,6 +529,16 @@ public static class JobText
         return string.Create(CultureInfo.InvariantCulture, $"does not load the silo of cell server {server}: it was worked here");
     }
 
+    /// <summary>The words for a saved silo taken while a half step here was done over, for the log.</summary>
+    /// <param name="server">The cell server whose save it was, 1 or more.</param>
+    /// <returns>The line.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="server"/> is below 1.</exception>
+    public static string SiloHalfStepDoneOverLine(int server)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(server, 1);
+        return string.Create(CultureInfo.InvariantCulture, $"loads the silo of cell server {server}: a half step here is done over");
+    }
+
     /// <summary>The words for a saved silo not taken because it does not fit this cell, for the log.</summary>
     /// <param name="server">The cell server whose save it was, 1 or more.</param>
     /// <returns>The line.</returns>
