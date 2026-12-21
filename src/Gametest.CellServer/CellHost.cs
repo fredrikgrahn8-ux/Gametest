@@ -863,13 +863,14 @@ public sealed class CellHost
         var owns = Saves.OwnsSilo(partition, server);
         if (lost is { } loss && !owns)
         {
+            var awaiting = siloMoveAwaitedUntil is not null;
             siloMoveFrom = 0;
             siloMoveAskAt = null;
             siloMoveAwaitedUntil = null;
             siloMoveAskedTurn = null;
 
-            // Not while a takeover's load is still awaited: the send could overwrite what that load would give.
-            if (Saves.SiloFor(cell, loss.Before, server, turn, changedThisTurn: true, loadPending: loadsPending.Count > 0) is { } last)
+            // Not while a takeover's load or a move's answer is still awaited: the send could overwrite what that load would give.
+            if (Saves.SiloFor(cell, loss.Before, server, turn, changedThisTurn: true, loadPending: loadsPending.Count > 0 || awaiting) is { } last)
             {
                 try
                 {

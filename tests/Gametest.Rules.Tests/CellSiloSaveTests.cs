@@ -426,4 +426,20 @@ public class CellSiloSaveTests
         Assert.Contains(sent, s => s.PlayerId == 2);
         Assert.Equal(Codec.Encode(Build(repairs: false).JobOf(1)! with { Way = 0 }), Codec.Encode(sent.First(s => s.PlayerId == 1).Message with { Way = 0 }));
     }
+
+    // What a member was last sent is kept: a member who already holds the fresh silo is not sent it again.
+    [Fact]
+    public void AMemberAlreadyToldTheFreshSiloIsNotToldAgain()
+    {
+        var cell = Build(repairs: false);
+        cell.Update(1, PlayerState.Of(1, new State(Places[0].X, Places[0].Z, 0), false, false, (byte)WorkWay.Safe));
+        cell.Update(2, PlayerState.Of(1, new State(Places[1].X, Places[1].Z, 0), false, false, (byte)WorkWay.Safe));
+        Assert.Equal(2, cell.Work(1).Count);
+
+        cell.ForgetSilo();
+        cell.Update(1, PlayerState.Of(2, new State(Places[0].X, Places[0].Z, 0), false, false, (byte)WorkWay.Safe));
+        cell.Update(2, PlayerState.Of(2, new State(Places[1].X, Places[1].Z, 0), false, false, (byte)WorkWay.Safe));
+
+        Assert.Empty(cell.Work(2));
+    }
 }

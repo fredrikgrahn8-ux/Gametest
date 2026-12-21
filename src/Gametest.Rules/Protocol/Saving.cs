@@ -106,7 +106,10 @@ public sealed record LoadReply(
     public bool IsValid() => Players is not null && Players.All(p => p is not null && p.IsValid());
 }
 
-/// <summary>A cell server to the saving service, request: the saved row of this thing, whichever server wrote it.</summary>
+/// <summary>
+/// A cell server to the saving service, request: the saved row of this thing, whichever server wrote it. The silo is the
+/// only saved thing so far.
+/// </summary>
 [MessagePackObject]
 public sealed record LoadThingRequest(
     [property: Key(0)] int ThingId) : IInternalMessage
@@ -114,7 +117,10 @@ public sealed record LoadThingRequest(
     public bool IsValid() => ThingId >= 1;
 }
 
-/// <summary>The saving service's answer to a thing load: the server that wrote the row (0 when there is none) and the silo it holds.</summary>
+/// <summary>
+/// The saving service's answer to a thing load: the server that wrote the row (0 when there is none) and the silo it holds.
+/// The silo is the only saved thing so far, so a reply's row is read as a <see cref="SavedSilo"/>.
+/// </summary>
 [MessagePackObject]
 public sealed record LoadThingReply(
     [property: Key(0)] int ThingId,

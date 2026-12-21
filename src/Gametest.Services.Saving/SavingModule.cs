@@ -60,6 +60,7 @@ public sealed class SavingModule(ISaveStore saves, TextWriter? log = null) : Ser
             return Codec.EncodeInternal(new LoadReply(load.Server, players, silo));
         }
 
+        // The silo is the only saved thing so far, so the row is read as a SavedSilo.
         if (subject == Subjects.SavingLoadThing && Codec.TryDecodeInternal<LoadThingRequest>(payload) is { } loadThing)
         {
             var row = await saves.LoadThingAsync(loadThing.ThingId, cancellationToken).ConfigureAwait(false);
