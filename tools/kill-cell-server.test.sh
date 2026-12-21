@@ -67,11 +67,11 @@ if [[ "\$*" == *" logs "* ]]; then
 fi
 exit 0
 STUB
-# Stub timeout: runs the command after its options; when "docker-hangs" exists, a docker call does not answer (exit 124).
+# Stub timeout: runs the command after its options; when "docker-hangs" exists, a docker call does not answer (exit code in the file, 124 or 137).
 cat >"$work/bin/timeout" <<STUB
 #!/usr/bin/env bash
 while [[ "\$1" != docker ]]; do shift; done
-[[ -f "$work/docker-hangs" ]] && exit 124
+[[ -f "$work/docker-hangs" ]] && exit "\$(cat "$work/docker-hangs")"
 exec "\$@"
 STUB
 chmod +x "$work/bin/gh" "$work/bin/sleep" "$work/bin/date" "$work/bin/docker" "$work/bin/timeout"
@@ -194,11 +194,21 @@ rm -f "$work/services-all"
 
 # Docker that does not answer ends the script with a plain message and kills nothing.
 : >"$work/docker.log"
-touch "$work/docker-hangs"
+echo 124 >"$work/docker-hangs"
 run_case "Docker that does not answer is named" 1 "Docker did not answer within 10 s; is Docker running? (try: docker ps)"
 if grep -q 'kill' "$work/docker.log"; then
     passed=$((passed - 1))
     echo "FAIL Docker that does not answer is named (a kill was sent)"
+fi
+rm -f "$work/docker-hangs"
+
+# Docker that ignores the stop is ended by the timeout's -k KILL (exit 137) and is named the same way.
+: >"$work/docker.log"
+echo 137 >"$work/docker-hangs"
+run_case "Docker that ignores the stop is named too" 1 "Docker did not answer within 10 s; is Docker running? (try: docker ps)"
+if grep -q 'kill' "$work/docker.log"; then
+    passed=$((passed - 1))
+    echo "FAIL Docker that ignores the stop is named too (a kill was sent)"
 fi
 rm -f "$work/docker-hangs"
 

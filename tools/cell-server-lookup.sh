@@ -7,7 +7,7 @@ ps_out=""
 docker_ps() {
     local code=0
     ps_out="$(timeout -k 5 10 docker "$@" 2>/dev/null)" || code=$?
-    if [[ "$code" == 124 ]]; then
+    if [[ "$code" == 124 || "$code" == 137 ]]; then
         echo "Docker did not answer within 10 s; is Docker running? (try: docker ps)" >&2
         exit 1
     fi
