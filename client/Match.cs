@@ -1542,9 +1542,10 @@ public partial class Match : Node3D
                     GD.Print(string.Create(CultureInfo.InvariantCulture, $"match: steps {jobNow.StepsDone} done"));
                 }
 
-                if (JobText.StepOf(jobNow) != (job is null ? 0 : JobText.StepOf(job)))
+                var stepNow = JobText.StepOf(jobNow);
+                if (stepNow != (job is null ? 0 : JobText.StepOf(job)) && stepNow < Silo.Steps.Count)
                 {
-                    GD.Print(string.Create(CultureInfo.InvariantCulture, $"match: on step {JobText.StepOf(jobNow) + 1}"));
+                    GD.Print(string.Create(CultureInfo.InvariantCulture, $"match: on step {stepNow + 1}"));
                 }
 
                 job = jobNow;
@@ -2068,8 +2069,11 @@ public partial class Match : Node3D
         }
 
         // A step whose disturbance is settled says so instead of promising it ahead.
-        var ahead = DisturbanceText.Ahead(
-            step, wayWanted, (DisturbanceKind)(job?.Disturbance ?? 0), (DisturbancePhase)(job?.DisturbancePhase ?? 0));
+        // A disturbance elsewhere is another step's: the vessel's own step has only its outlook.
+        var ahead = job?.DisturbanceElsewhere ?? false
+            ? DisturbanceText.Ahead(step, wayWanted)
+            : DisturbanceText.Ahead(
+                step, wayWanted, (DisturbanceKind)(job?.Disturbance ?? 0), (DisturbancePhase)(job?.DisturbancePhase ?? 0));
         stepsPanel.Text = string.Join('\n', JobText.Steps(step, job is null ? 0 : JobText.DoneOf(job), job?.OthersOn ?? 0, working, wayWanted, ore).Concat(ahead));
         stepsPanel.Visible = true;
         ShowDisturbance(step, serverWay, stepSeconds, turns, working, (long)(now - Math.Min(now, jobAtMs)));

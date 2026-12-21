@@ -122,7 +122,7 @@ public static class DisturbanceText
     /// </summary>
     /// <param name="stepsDone">The steps done, 0 or more.</param>
     /// <param name="way">The way.</param>
-    /// <param name="kind">The kind of the job's disturbance, of the step being worked.</param>
+    /// <param name="kind">The kind of the job's disturbance, belonging to the player's own step.</param>
     /// <param name="phase">Its phase.</param>
     /// <returns>The settled line; else, and for a kind without words, the lines of <see cref="Ahead(int, WorkWay)"/>.</returns>
     public static IReadOnlyList<string> Ahead(int stepsDone, WorkWay way, DisturbanceKind kind, DisturbancePhase phase)
