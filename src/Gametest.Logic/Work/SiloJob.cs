@@ -140,6 +140,14 @@ public sealed class SiloJob
             throw new ArgumentException("the steps done do not fit the job", nameof(done));
         }
 
+        foreach (var step in Steps)
+        {
+            step.Hand = 0;
+            step.SecondHand = 0;
+            step.Keepers = [];
+        }
+
+        Hand = 0;
         foreach (var index in done)
         {
             Steps[index].Progress.Complete();

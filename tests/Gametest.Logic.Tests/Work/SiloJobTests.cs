@@ -743,4 +743,24 @@ public class SiloJobTests
         ThrowAssert.Named("done", Assert.Throws<ArgumentNullException>(() => fresh.Restore(null!)));
         ThrowAssert.Named("done", Assert.Throws<ArgumentNullException>(() => fresh.CanRestore(null!)));
     }
+
+    [Fact]
+    public void ARestoreClearsTheHandsAndKeepersOfAJobWithNoStepDone()
+    {
+        var job = new SiloJob(Silo.Steps, Silo.Before);
+        job.TakeHand(0, 3);
+        job.Assign([3], [3]);
+        Assert.Equal(3, job.Hand);
+        Assert.Equal([3], job.Steps[0].Keepers);
+
+        job.Restore([0]);
+
+        Assert.Equal(0, job.Hand);
+        Assert.All(job.Steps, s => Assert.Equal(0, s.Hand));
+        Assert.All(job.Steps, s => Assert.Equal(0, s.SecondHand));
+        Assert.All(job.Steps, s => Assert.Empty(s.Keepers));
+        var change = job.TakeHand(1, 5)!.Value;
+        Assert.Equal(0, change.From);
+        Assert.Equal(2, change.Step);
+    }
 }
