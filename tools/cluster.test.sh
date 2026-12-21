@@ -20,6 +20,10 @@ exit 0
 STUB
 cat >"$work/bin/docker" <<STUB
 #!/usr/bin/env bash
+if [[ "\$1 \$2" == "ps --filter" ]]; then
+    [[ -e "$work/gateway-projects" ]] && cat "$work/gateway-projects"
+    exit 0
+fi
 echo "docker \$*" >>"$work/docker.log"
 exit 0
 STUB
@@ -54,6 +58,19 @@ out="$("$script" 5 silo-kill 2>&1)"
 rc=$?
 grep -q "docker compose -f compose.yml up" "$work/docker.log" 2>/dev/null
 check "a known preset starts" $?
+
+# A gateway of any running cluster makes the start busy; a stopped one does not.
+rm -f "$work/docker.log"
+echo "gametest-frames" >"$work/gateway-projects"
+out="$("$script" 5 silo-kill 2>&1)"
+rc=$?
+[[ $rc -eq 1 && "$out" == *"busy: a cluster is already running on this machine (project gametest-frames); stop it first" && ! -e "$work/docker.log" ]]
+check "a cluster running anywhere makes the start busy" $?
+
+rm -f "$work/gateway-projects"
+out="$("$script" 5 silo-kill 2>&1)"
+grep -q "docker compose -f compose.yml up" "$work/docker.log" 2>/dev/null
+check "a cluster started by play itself is not busy after it stopped" $?
 
 echo "ok $passed of $total"
 [[ $passed -eq $total ]]

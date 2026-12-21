@@ -85,6 +85,14 @@ if [[ -z "$preset" ]] || [[ "$preset" == */* ]] || [[ "$preset" == *..* ]] || [[
     exit 1
 fi
 
+# Any running cluster (a gateway container of any Compose project) stops a second one from starting.
+projects="$(timeout 10 docker ps --filter label=com.docker.compose.service=gateway \
+    --format '{{.Label "com.docker.compose.project"}}' 2>/dev/null | sort -u | paste -sd, - | sed 's/,/, /g' || true)"
+if [[ -n "$projects" ]]; then
+    echo "busy: a cluster is already running on this machine (project $projects); stop it first"
+    exit 1
+fi
+
 address="$(hostname -I | awk '{print $1}')"
 echo "cluster of pull request #$pr, commit ${sha:0:7}, on $address:7777"
 echo "shadows travel through $shadows"

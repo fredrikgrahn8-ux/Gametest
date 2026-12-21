@@ -20,6 +20,10 @@ touch "$dir/compose.yml" "$dir/compose.full.yml"
 # Stub docker: records its arguments and directory; "compose logs" says the gateway listens unless told not to.
 cat >"$work/bin/docker" <<STUB
 #!/usr/bin/env bash
+if [[ "\$1 \$2" == "ps --filter" ]]; then
+    [[ -e "$work/gateway-projects" ]] && cat "$work/gateway-projects"
+    exit 0
+fi
 echo "\$PWD docker \$*" >>"$work/docker.log"
 if [[ "\$1 \$2" == "ps --format" ]]; then
     [[ -e "$work/ps-output" ]] && cat "$work/ps-output"
@@ -257,6 +261,15 @@ check "other Compose projects do not make it busy" $?
 exec 3>&-
 wait "$pid9"
 rm -f "$work/ps-output"
+
+# A cluster of another project (a frames run) with a gateway: refused, nothing started.
+echo "gametest-frames" >"$work/gateway-projects"
+rm -f "$work/started.log"
+out="$("$script" "cluster 42" </dev/null 2>&1)"
+rc=$?
+[[ $rc -eq 1 && "$out" == "busy: a cluster is already running on this machine (project gametest-frames); stop it first" && ! -e "$work/started.log" ]] && ! left_running
+check "a frames cluster running makes play busy" $?
+rm -f "$work/gateway-projects"
 
 # After ready the cluster's output goes to the log only: a client that reads nothing and sends no alive cannot block it.
 touch "$work/flood"
