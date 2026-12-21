@@ -269,7 +269,7 @@ echo "gametest-frames" >"$work/gateway-projects"
 rm -f "$work/started.log"
 out="$("$script" "cluster 42" </dev/null 2>&1)"
 rc=$?
-[[ $rc -eq 1 && "$out" == "busy: a cluster is already running on this machine (project gametest-frames); stop it first" && ! -e "$work/started.log" ]] && ! left_running
+[[ $rc -eq 1 && "$out" == "busy: a cluster is already running on this machine (project gametest-frames); wait until it has stopped, then start again" && ! -e "$work/started.log" ]] && ! left_running
 check "a frames cluster running makes play busy" $?
 rm -f "$work/gateway-projects"
 

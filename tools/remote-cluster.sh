@@ -45,7 +45,7 @@ fi
 projects="$(timeout 10 docker ps --filter label=com.docker.compose.service=gateway \
     --format '{{.Label "com.docker.compose.project"}}' 2>/dev/null | sort -u | paste -sd, - | sed 's/,/, /g' || true)"
 if [[ -n "$projects" ]]; then
-    echo "busy: a cluster is already running on this machine (project $projects); stop it first"
+    echo "busy: a cluster is already running on this machine (project $projects); wait until it has stopped, then start again"
     exit 1
 fi
 

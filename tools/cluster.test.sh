@@ -64,7 +64,7 @@ rm -f "$work/docker.log"
 echo "gametest-frames" >"$work/gateway-projects"
 out="$("$script" 5 silo-kill 2>&1)"
 rc=$?
-[[ $rc -eq 1 && "$out" == *"busy: a cluster is already running on this machine (project gametest-frames); stop it first" && ! -e "$work/docker.log" ]]
+[[ $rc -eq 1 && "$out" == *"busy: a cluster is already running on this machine (project gametest-frames); wait until it has stopped, then start again" && ! -e "$work/docker.log" ]]
 check "a cluster running anywhere makes the start busy" $?
 
 rm -f "$work/gateway-projects"
