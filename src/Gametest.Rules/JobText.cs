@@ -202,7 +202,7 @@ public static class JobText
     /// <param name="otherHand">Whether the step in progress was begun by another hand, so that working it starts it over.</param>
     /// <param name="safely">Whether the player is doing it all safely.</param>
     /// <param name="why">Why a safe run was refused or stopped.</param>
-    /// <param name="carried">The ore the player holds after the lift, or null when the vessel is not aboard.</param>
+    /// <param name="carried">The ore the player holds: 0 until the vessel is aboard (or when the hands took nothing), the player's share once taken, null from an older sender or a cell that does not take ore.</param>
     /// <param name="oneAnchor">Whether the lift lay on one anchor point.</param>
     /// <returns>The line.</returns>
     public static string Work(int stepsDone, int secondsDone, bool working, JobPause pause, bool held, WorkWay way, int ore, bool otherHand = false, bool safely = false, SafelyReason why = SafelyReason.None, int? carried = null, bool oneAnchor = false)

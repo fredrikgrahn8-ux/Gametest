@@ -2,7 +2,8 @@ namespace Gametest.Logic.Work;
 
 /// <summary>
 /// The silo: where it stands, how far a hand reaches it, and the four steps of working it. These are the AI's
-/// first figures of 20 December 2026, not the owner's.
+/// first figures of 20 December 2026, not the owner's; the lift's anchor figure is of 21 December 2026 (see the
+/// paragraph below the table).
 /// <list type="table">
 /// <listheader><term>Step</term><description>fast / quiet / safe: seconds, sound, vibration; then the ore the fast way loses; then the hands it needs</description></listheader>
 /// <item><term>break the casing</term><description>40 s, 150, 40 / 220 s, 20, 5 / 120 s, 60, 20; no ore; one hand</description></item>

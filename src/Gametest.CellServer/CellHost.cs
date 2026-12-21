@@ -585,9 +585,9 @@ public sealed class CellHost
     /// the rest are Duplicate), and a cell with the silo fills it (<see cref="ThingBookings.FillSilo"/>, likewise); with
     /// the ledger trial, this turn's trial bookings for the members; the lumps the lamps burned (<see cref="Cell.Lumps"/>),
     /// within the outbox's room; the ore the silo lost (<see cref="Cell.OreLosses"/>) and the ore taken from it
-    /// (<see cref="Cell.OreTakes"/>); then what is due is sent, the
-    /// unanswered ones again with their key. A failed send is not a failure: the booking is due again in a second. Every 10 s, once a lump has
-    /// been settled, the burn is logged.
+    /// (<see cref="Cell.OreTakes"/>); then what is due is sent, the unanswered ones again with their key. A failed
+    /// send is not a failure: the booking is due again in a second. Every 10 s, once a lump has been settled, the
+    /// burn is logged.
     /// </summary>
     private async Task BookAsync(uint turn, CancellationToken cancellation)
     {
