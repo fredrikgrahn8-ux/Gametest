@@ -667,8 +667,8 @@ public sealed class Cell
         var shown = Math.Min(on, silo.Steps.Count - 1);
         var step = silo.Steps[shown];
         var job = step.Progress;
-        // A cell without the silo has no job to want a way for.
-        var way = Silo && playerId != step.Hand && WorkWays.IsWay(member.WantedWay) ? (WorkWay)member.WantedWay : job.Way;
+        // A cell without the silo has no job to want a way for; a lift's second hand is shown the lift's way.
+        var way = Silo && playerId != step.Hand && !(step.SecondHand != 0 && playerId == step.SecondHand) && WorkWays.IsWay(member.WantedWay) ? (WorkWay)member.WantedWay : job.Way;
         // Side by side, a member whose own step shows no disturbance is shown the lowest other step's that is not ahead.
         var watch = step.Watch;
         var elsewhere = false;

@@ -235,6 +235,18 @@ public class CellTwoHandsTests
     }
 
     [Fact]
+    public void TheSecondHandIsShownTheLiftsWay()
+    {
+        var (cell, log) = LiftNext(count: 3);
+        Steps(cell, 701, 800, log, Holds(1), LetGo(2), LetGo(3));
+        Steps(cell, 801, 830, log, Holds(1, WorkWay.Quiet), Holds(2), Holds(3));
+
+        Assert.Equal((byte)WorkWay.Quiet, cell.JobOf(1)!.Way);
+        Assert.Equal((byte)WorkWay.Quiet, cell.JobOf(2)!.Way);
+        Assert.Equal((byte)JobPause.OtherHand, cell.JobOf(3)!.Pause);
+    }
+
+    [Fact]
     public void TwoCellsLiftAlike()
     {
         var runs = new[] { LiftNext(count: 3), LiftNext(count: 3, reversed: true) };
