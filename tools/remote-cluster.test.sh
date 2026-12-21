@@ -122,6 +122,8 @@ rc=$?
 check "closed input prints stopped" $?
 grep -q "abc1234deadbeef docker compose -f compose.full.yml down" "$work/docker.log"
 check "docker compose down in the cluster's directory with the form's file" $?
+grep -q "abc1234deadbeef docker compose -f compose.full.yml down -v$" "$work/docker.log"
+check "stopping removes the cluster's volumes" $?
 [[ -e "$work/interrupted.log" ]]
 check "SIGINT reached cluster.sh" $?
 ! left_running

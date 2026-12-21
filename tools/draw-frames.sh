@@ -73,7 +73,7 @@ cleanup() {
         wait "$partner_pid" 2>/dev/null || true
     fi
     if $cluster_started; then
-        compose_timeout=60 compose down >/dev/null 2>&1 \
+        compose_timeout=60 compose down -v >/dev/null 2>&1 \
             || echo "could not stop the compose project $project" >&2
     fi
     [[ -n "$override" ]] && rm -f "$override"
@@ -118,7 +118,7 @@ limited 300 "the import of the client" "$godot" --headless --path "$root/client"
 
 echo "starting the cluster, preset $preset, gateway at $address"
 cluster_started=true
-compose_timeout=60 compose down >/dev/null 2>&1 || true
+compose_timeout=60 compose down -v >/dev/null 2>&1 || true
 mapfile -t cell_servers < <(compose_timeout=30 compose config --services | grep '^cellserver' || true)
 if [[ ${#cell_servers[@]} -eq 0 ]]; then
     echo "the cluster's compose.yml has no cell server (no service named cellserver...)" >&2
