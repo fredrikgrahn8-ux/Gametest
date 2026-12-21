@@ -38,4 +38,26 @@ public class DurabilityTests
         Assert.Equal(new Durability(0, 80), new Durability(0, 100).Lowered(20));
         Assert.Throws<ArgumentOutOfRangeException>(() => d.Lowered(-1));
     }
+
+    [Fact]
+    public void LoweringByLessThanNothingThrowsAtTheBorder()
+    {
+        Named("by", Assert.Throws<ArgumentOutOfRangeException>(() => new Durability(50, 50).Lowered(-1)));
+    }
+
+    [Fact]
+    public void TheThrowsNameTheirParameter()
+    {
+        Named("max", Assert.Throws<ArgumentOutOfRangeException>(() => new Durability(0, 0)));
+        Named("max", Assert.Throws<ArgumentOutOfRangeException>(() => new Durability(0, 101)));
+        Named("now", Assert.Throws<ArgumentOutOfRangeException>(() => new Durability(-1, 5)));
+        Named("now", Assert.Throws<ArgumentOutOfRangeException>(() => new Durability(6, 5)));
+    }
+
+    private static void Named(string parameter, ArgumentException thrown)
+    {
+        Assert.Equal(parameter, thrown.ParamName);
+        string reason = thrown.Message.Split(" (Parameter", StringSplitOptions.None)[0].Trim();
+        Assert.NotEmpty(reason);
+    }
 }

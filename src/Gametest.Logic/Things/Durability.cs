@@ -1,6 +1,9 @@
 namespace Gametest.Logic.Things;
 
-/// <summary>A thing's durability: how much is left now, and the most it can hold.</summary>
+/// <summary>
+/// A thing's durability: how much is left now, and the most it can hold. <c>default(Durability)</c> is (0, 0), which
+/// is not a valid durability.
+/// </summary>
 public readonly record struct Durability
 {
     /// <summary>Creates a durability.</summary>

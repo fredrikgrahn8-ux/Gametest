@@ -120,4 +120,29 @@ public class JobStepTests
         Assert.Throws<ArgumentOutOfRangeException>(() => step.MaxLost((WorkWay)9));
         Assert.Throws<ArgumentOutOfRangeException>(() => new JobStep(Make("x", 1), Make("x", 1), Make("x", 1), FastMaxLoss: -1));
     }
+
+    [Fact]
+    public void TheThrowsNameTheirParameter()
+    {
+        var step = new JobStep(Make("x", 1), Make("x", 1), Make("x", 1));
+        Named("FastMaxLoss", Assert.Throws<ArgumentOutOfRangeException>(() => new JobStep(Make("x", 1), Make("x", 1), Make("x", 1), FastMaxLoss: -1)));
+        Named("FastOre", Assert.Throws<ArgumentOutOfRangeException>(() => new JobStep(Make("x", 1), Make("x", 1), Make("x", 1), FastOre: -1)));
+        Named("Hands", Assert.Throws<ArgumentOutOfRangeException>(() => new JobStep(Make("x", 1), Make("x", 1), Make("x", 1), Hands: 0)));
+        Named("way", Assert.Throws<ArgumentOutOfRangeException>(() => step.Breaks((WorkWay)9)));
+        Named("way", Assert.Throws<ArgumentOutOfRangeException>(() => step.MaxLost((WorkWay)9)));
+        Named("way", Assert.Throws<ArgumentOutOfRangeException>(() => step.OneAnchor((WorkWay)9)));
+        Named("way", Assert.Throws<ArgumentOutOfRangeException>(() => step.OreLost((WorkWay)9)));
+        Named("way", Assert.Throws<ArgumentOutOfRangeException>(() => step.In((WorkWay)9)));
+        Named("Safe", Assert.Throws<ArgumentException>(() => new JobStep(Make("x", 1), Make("x", 1), Make("y", 1))));
+        Named("Safe", Assert.Throws<ArgumentNullException>(() => new JobStep(Make("x", 1), Make("x", 1), null!)));
+        Named("Fast", Assert.Throws<ArgumentNullException>(() => new JobStep(null!, Make("x", 1), Make("x", 1))));
+        Named("Quiet", Assert.Throws<ArgumentNullException>(() => new JobStep(Make("x", 1), null!, Make("x", 1))));
+    }
+
+    private static void Named(string parameter, ArgumentException thrown)
+    {
+        Assert.Equal(parameter, thrown.ParamName);
+        string reason = thrown.Message.Split(" (Parameter", StringSplitOptions.None)[0].Trim();
+        Assert.NotEmpty(reason);
+    }
 }
