@@ -130,6 +130,8 @@ $subs = @()
 $subs += Register-ObjectEvent -InputObject $ssh -EventName OutputDataReceived -Action $onLine -MessageData $lines
 $subs += Register-ObjectEvent -InputObject $ssh -EventName ErrorDataReceived -Action $onLine -MessageData $lines
 $started = $false
+$stoppedSeen = $false
+$result = ''
 try {
     try {
         [void]$ssh.Start()
@@ -150,6 +152,7 @@ try {
         while ($lines.TryDequeue([ref]$line)) {
             Write-Host $line
             $t = $line.Trim()
+            if ($t -eq 'stopped') { $script:stoppedSeen = $true }
             if ($t -eq 'ready' -or $t -eq 'refused' -or $t -eq 'not ready' -or $t -like 'busy*') { $seen = $t }
         }
         return $seen
@@ -168,7 +171,7 @@ try {
     }
     if ($result -eq '') { $result = 'timeout' }
     if ($result -ne 'ready') {
-        if ($result -like 'busy*') { Stop-Play 'The cluster is busy: another cluster started by play is still running.' }
+        if ($result -like 'busy*') { Stop-Play 'The cluster is busy: another cluster is running on the development machine (see the line above). Wait a few minutes and start again; if it stays busy, ask the AI to stop it.' }
         if ($result -eq 'refused') { Stop-Play 'The development machine refused the command.' }
         if ($result -eq 'not ready') { Stop-Play 'The cluster did not get ready.' }
         if ($result -eq 'timeout') { Stop-Play 'The cluster was not ready within 200 seconds.' }
@@ -209,7 +212,18 @@ try {
 finally {
     if ($started) {
         try { $ssh.StandardInput.Close() } catch { }
-        if (-not $ssh.WaitForExit(60000)) {
+        $quiet = ($result -ne 'ready')
+        if (-not $quiet) { Write-Host 'stopping the cluster on the development machine (up to a minute)...' }
+        if ($ssh.WaitForExit($(if ($quiet) { 3000 } else { 60000 }))) {
+            Start-Sleep -Milliseconds 300
+            [void](Show-Lines)
+            if (-not $quiet) {
+                if ($stoppedSeen) { Write-Host 'the cluster has stopped' }
+                else { Write-Host 'the connection has ended' }
+            }
+        }
+        else {
+            if (-not $quiet) { Write-Host 'the cluster did not say it stopped within a minute; if the next start says busy, wait a minute and try again' }
             try { $ssh.Kill() } catch { }
         }
         Start-Sleep -Milliseconds 300

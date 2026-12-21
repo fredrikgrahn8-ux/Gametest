@@ -20,6 +20,10 @@ touch "$dir/compose.yml" "$dir/compose.full.yml"
 # Stub docker: records its arguments and directory; "compose logs" says the gateway listens unless told not to.
 cat >"$work/bin/docker" <<STUB
 #!/usr/bin/env bash
+if [[ "\$1 \$2" == "ps --filter" ]]; then
+    [[ -e "$work/gateway-projects" ]] && cat "$work/gateway-projects"
+    exit 0
+fi
 echo "\$PWD docker \$*" >>"$work/docker.log"
 if [[ "\$1 \$2" == "ps --format" ]]; then
     [[ -e "$work/ps-output" ]] && cat "$work/ps-output"
@@ -118,6 +122,8 @@ rc=$?
 check "closed input prints stopped" $?
 grep -q "abc1234deadbeef docker compose -f compose.full.yml down" "$work/docker.log"
 check "docker compose down in the cluster's directory with the form's file" $?
+grep -q "abc1234deadbeef docker compose -f compose.full.yml down -v$" "$work/docker.log"
+check "stopping removes the cluster's volumes" $?
 [[ -e "$work/interrupted.log" ]]
 check "SIGINT reached cluster.sh" $?
 ! left_running
@@ -258,6 +264,15 @@ exec 3>&-
 wait "$pid9"
 rm -f "$work/ps-output"
 
+# A cluster of another project (a frames run) with a gateway: refused, nothing started.
+echo "gametest-frames" >"$work/gateway-projects"
+rm -f "$work/started.log"
+out="$("$script" "cluster 42" </dev/null 2>&1)"
+rc=$?
+[[ $rc -eq 1 && "$out" == "busy: a cluster is already running on this machine (project gametest-frames); wait until it has stopped, then start again" && ! -e "$work/started.log" ]] && ! left_running
+check "a frames cluster running makes play busy" $?
+rm -f "$work/gateway-projects"
+
 # After ready the cluster's output goes to the log only: a client that reads nothing and sends no alive cannot block it.
 touch "$work/flood"
 export CLUSTER_HEARTBEAT_SECONDS=3
@@ -275,6 +290,20 @@ exec 3>&-
 pkill -f "sleep 40" 2>/dev/null
 rm -f "$work/flood"
 export CLUSTER_HEARTBEAT_SECONDS=60
+
+# An unknown preset: cluster.sh refuses it, so the client sees the message, "not ready", exit 1, and the lock is free.
+cat >"$work/cluster-refuse.sh" <<STUB
+#!/usr/bin/env bash
+echo "there is no preset '\$2'; the presets are: across-the-border, silo-kill"
+exit 1
+STUB
+chmod +x "$work/cluster-refuse.sh"
+out="$(CLUSTER_SH="$work/cluster-refuse.sh" "$script" "cluster 41 small silo-kil" </dev/null 2>&1)"
+rc=$?
+[[ $rc -eq 1 && "$out" == *"there is no preset 'silo-kil'; the presets are: across-the-border, silo-kill"* ]]
+check "an unknown preset ends in exit 1 with the cluster's message" $?
+flock -n "$work/run/gametest-remote/lock" true
+check "the lock is free after an unknown preset" $?
 
 echo "ok $passed of $total"
 [[ $passed -eq $total ]]
