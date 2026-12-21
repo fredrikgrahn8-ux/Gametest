@@ -84,9 +84,9 @@ public class JobTextTests
             "1. break the casing · 40 s · heard to 150 m, felt to 40 m · done",
             "2. bypass the lock · 30 s · heard to 20 m, felt to 5 m · done",
             "3. release the vessel · 30 s · heard to 120 m, felt to 100 m · loses 100 ore, a tenth · done",
-            "4. lift aboard · 20 s · heard to 60 m, felt to 120 m · next",
+            "4. lift aboard · 20 s · heard to 60 m, felt to 120 m · one anchor point · next",
             "ways of step 4 (Q changes):",
-            "fast · 20 s · heard to 60 m, felt to 120 m · loses no ore · chosen",
+            "fast · 20 s · heard to 60 m, felt to 120 m · loses no ore, one anchor point · chosen",
             "quiet · 110 s · heard to 10 m, felt to 15 m · loses no ore",
             "safe · 60 s · heard to 30 m, felt to 50 m · loses no ore",
             "ore in the silo: 900 of 1000",
@@ -414,6 +414,34 @@ public class JobTextTests
         Assert.EndsWith(" · another hand", JobText.Steps(1, 0b0001, 0b0100, true, WorkWay.Safe, 900)[3], StringComparison.Ordinal);
 
         foreach (var line in new[] { waits, joins, why, Two, Needs })
+        {
+            Assert.True(line.Length <= 72, $"{line.Length}: {line}");
+        }
+    }
+
+    [Fact]
+    public void TheFastLiftNamesItsAnchorBeforeTheChoice()
+    {
+        var fast = JobText.Steps(3, WorkWay.Fast, 900);
+        Assert.Equal("4. lift aboard · 20 s · heard to 60 m, felt to 120 m · one anchor point · next", fast[4]);
+        Assert.Equal("fast · 20 s · heard to 60 m, felt to 120 m · loses no ore, one anchor point · chosen", fast[6]);
+
+        var safe = JobText.Steps(3, WorkWay.Safe, 900);
+        Assert.DoesNotContain("anchor", safe[4], StringComparison.Ordinal);
+        Assert.Equal("fast · 20 s · heard to 60 m, felt to 120 m · loses no ore, one anchor point", safe[6]);
+    }
+
+    [Fact]
+    public void TheVesselAboardSaysWhatYouHold()
+    {
+        var one = JobText.Work(4, 0, false, JobPause.None, false, WorkWay.Fast, 0, carried: 450, oneAnchor: true);
+        var two = JobText.Work(4, 0, false, JobPause.None, false, WorkWay.Fast, 0, carried: 450, oneAnchor: false);
+        var none = JobText.Work(4, 0, false, JobPause.None, false, WorkWay.Fast, 0, carried: 0);
+        Assert.Equal("the vessel is aboard: you hold 450 ore, on one anchor point", one);
+        Assert.Equal("the vessel is aboard: you hold 450 ore, on two anchor points", two);
+        Assert.Equal("the vessel is aboard: the hands that lifted it hold its ore", none);
+        Assert.Equal("the silo is open: all 4 steps done, 0 ore inside", JobText.Work(4, 0, false, JobPause.None, false, WorkWay.Fast, 0, carried: null));
+        foreach (var line in new[] { one, two, none })
         {
             Assert.True(line.Length <= 72, $"{line.Length}: {line}");
         }

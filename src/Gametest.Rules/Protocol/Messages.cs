@@ -5,7 +5,7 @@ namespace Gametest.Rules.Protocol;
 /// <summary>Constants both sides of the wire agree on.</summary>
 public static class Protocol
 {
-    public const int Version = 24;
+    public const int Version = 25;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
 
@@ -472,6 +472,8 @@ public sealed record PlaceThing(
 /// from an older sender: the first <paramref name="StepsDone"/> steps); <paramref name="OthersOn"/> the steps another
 /// hand keeps, a bit per step, 0 from an older sender; <paramref name="DisturbanceElsewhere"/> whether a disturbance
 /// counts on a step other than the player's, false from an older sender.
+/// <paramref name="Carried"/> the ore the player holds after the lift, null from an older sender or before the lift;
+/// <paramref name="OneAnchor"/> whether the lift lies on one anchor point, false from an older sender.
 /// </summary>
 [MessagePackObject]
 public sealed record JobNow(
@@ -490,7 +492,9 @@ public sealed record JobNow(
     [property: Key(12)] byte? Step = null,
     [property: Key(13)] byte? DoneSteps = null,
     [property: Key(14)] byte OthersOn = 0,
-    [property: Key(15)] bool DisturbanceElsewhere = false) : IMessage;
+    [property: Key(15)] bool DisturbanceElsewhere = false,
+    [property: Key(16)] int? Carried = null,
+    [property: Key(17)] bool OneAnchor = false) : IMessage;
 
 /// <summary>
 /// Client to server, reliable: the player wants to do the silo all safely (<paramref name="On"/>) or to stop. The

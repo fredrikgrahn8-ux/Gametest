@@ -52,15 +52,16 @@ public static class JobText
     /// <param name="number">The step's number, from 1.</param>
     /// <param name="step">The step.</param>
     /// <param name="ore">The ore the step loses; the price is shown from 1.</param>
+    /// <param name="oneAnchor">Whether the step lies on one anchor point; the words follow the price.</param>
     /// <returns>The line.</returns>
-    public static string StepLine(int number, WorkStep step, int ore = 0)
+    public static string StepLine(int number, WorkStep step, int ore = 0, bool oneAnchor = false)
     {
         ArgumentNullException.ThrowIfNull(step);
         var heard = Sensing.ReachCm(step.Sound, 100) / CentimetresPerMetre;
         var felt = Sensing.ReachCm(step.Vibration, 100) / CentimetresPerMetre;
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"{number}. {step.Name} · {step.Seconds} s · heard to {heard} m, felt to {felt} m{(ore >= 1 ? " · " + Price(ore) : string.Empty)}");
+            $"{number}. {step.Name} · {step.Seconds} s · heard to {heard} m, felt to {felt} m{(ore >= 1 ? " · " + Price(ore) : string.Empty)}{(oneAnchor ? " · one anchor point" : string.Empty)}");
     }
 
     /// <summary>One way's line for a step: the way, seconds, and how far it is heard and felt, chosen or not.</summary>
@@ -68,15 +69,16 @@ public static class JobText
     /// <param name="step">The step in that way.</param>
     /// <param name="ore">The ore the step loses in that way.</param>
     /// <param name="chosen">Whether this is the way chosen.</param>
+    /// <param name="oneAnchor">Whether the step lies on one anchor point in this way; the price then ends ", one anchor point".</param>
     /// <returns>The line.</returns>
-    public static string WayLine(WorkWay way, WorkStep step, int ore, bool chosen)
+    public static string WayLine(WorkWay way, WorkStep step, int ore, bool chosen, bool oneAnchor = false)
     {
         ArgumentNullException.ThrowIfNull(step);
         var heard = Sensing.ReachCm(step.Sound, 100) / CentimetresPerMetre;
         var felt = Sensing.ReachCm(step.Vibration, 100) / CentimetresPerMetre;
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"{WorkWays.Name(way)} · {step.Seconds} s · heard to {heard} m, felt to {felt} m · {Price(ore)}{(chosen ? " · chosen" : string.Empty)}");
+            $"{WorkWays.Name(way)} · {step.Seconds} s · heard to {heard} m, felt to {felt} m · {Price(ore)}{(oneAnchor ? ", one anchor point" : string.Empty)}{(chosen ? " · chosen" : string.Empty)}");
     }
 
     /// <summary>The step the player is on: <see cref="JobNow.Step"/>, else the steps done.</summary>
@@ -139,7 +141,7 @@ public static class JobText
         };
         for (var i = 0; i < steps.Count; i++)
         {
-            var line = StepLine(i + 1, steps[i].In(way), steps[i].OreLost(way));
+            var line = StepLine(i + 1, steps[i].In(way), steps[i].OreLost(way), steps[i].OneAnchor(way));
             if (Has(doneSteps, i))
             {
                 line += " · done";
@@ -168,7 +170,7 @@ public static class JobText
             lines.Add(string.Create(CultureInfo.InvariantCulture, $"ways of step {step + 1} (Q changes):"));
             foreach (var shown in WorkWays.Shown)
             {
-                lines.Add(WayLine(shown, steps[step].In(shown), steps[step].OreLost(shown), shown == way));
+                lines.Add(WayLine(shown, steps[step].In(shown), steps[step].OreLost(shown), shown == way, steps[step].OneAnchor(shown)));
             }
         }
 
@@ -200,12 +202,21 @@ public static class JobText
     /// <param name="otherHand">Whether the step in progress was begun by another hand, so that working it starts it over.</param>
     /// <param name="safely">Whether the player is doing it all safely.</param>
     /// <param name="why">Why a safe run was refused or stopped.</param>
+    /// <param name="carried">The ore the player holds after the lift, or null when the vessel is not aboard.</param>
+    /// <param name="oneAnchor">Whether the lift lay on one anchor point.</param>
     /// <returns>The line.</returns>
-    public static string Work(int stepsDone, int secondsDone, bool working, JobPause pause, bool held, WorkWay way, int ore, bool otherHand = false, bool safely = false, SafelyReason why = SafelyReason.None)
+    public static string Work(int stepsDone, int secondsDone, bool working, JobPause pause, bool held, WorkWay way, int ore, bool otherHand = false, bool safely = false, SafelyReason why = SafelyReason.None, int? carried = null, bool oneAnchor = false)
     {
         var steps = Silo.Steps;
         if (stepsDone >= steps.Count)
         {
+            if (carried is { } hold)
+            {
+                return hold >= 1
+                    ? string.Create(CultureInfo.InvariantCulture, $"the vessel is aboard: you hold {hold} ore, on {(oneAnchor ? "one anchor point" : "two anchor points")}")
+                    : "the vessel is aboard: the hands that lifted it hold its ore";
+            }
+
             return string.Create(CultureInfo.InvariantCulture, $"the silo is open: all {steps.Count} steps done, {ore} ore inside");
         }
 
