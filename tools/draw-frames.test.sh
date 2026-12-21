@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Tests tools/draw-frames.sh against stub docker, godot, dotnet and timeout. Never runs the real ones.
+# Tests tools/draw-frames.sh against stub docker, godot, dotnet and df. Never runs the real ones.
 set -u
+# The stubs run on whatever disk this is; the free-space case sets its own limit.
+export DRAW_MIN_FREE_MB=0
 script="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/draw-frames.sh"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
@@ -38,6 +40,53 @@ downs="$(grep -c "^docker compose -p gametest-frames down -v$" "$work/docker.log
 check "both down calls carry -v and -p gametest-frames" $?
 ! grep " down" "$work/docker.log" | grep -qv -e " -p gametest-frames " -e " -v$"
 check "no down call lacks the project or -v" $?
+
+# The cases below reach the drawing: the docker stub also logs a join, the partner godot stays alive, and the drawing
+# godot records its --write-movie path and prints nothing.
+mkdir -p "$work/bin2"
+cp "$work/bin/dotnet" "$work/bin2/dotnet"
+cat >"$work/bin2/docker" <<STUB
+#!/usr/bin/env bash
+echo "docker \$*" >>"$work/docker2.log"
+[[ "\$*" == *"config --services"* ]] && printf 'gateway\ncellserver-1\n'
+[[ "\$*" == *"logs"* ]] && printf 'listening on udp\nclient joined\n'
+exit 0
+STUB
+cat >"$work/bin2/godot" <<STUB
+#!/usr/bin/env bash
+echo "godot \$*" >>"$work/godot2.log"
+if [[ "\$*" == *"--smoke"* ]]; then sleep 30; fi
+if [[ "\$*" == *"--write-movie"* ]]; then
+    while [[ \$# -gt 0 ]]; do [[ "\$1" == "--write-movie" ]] && echo "\$2" >"$work/movie-path"; shift; done
+fi
+exit 0
+STUB
+chmod +x "$work"/bin2/*
+run2() { : >"$work/docker2.log"; : >"$work/godot2.log"; rm -f "$work/movie-path"; DISPLAY=:0 PATH="$work/bin2:$PATH" GODOT="$work/bin2/godot" bash "$script" "$work/cluster" "$work/out2" two-close >"$work/out2.txt" 2>&1 </dev/null; }
+
+# Case: the movie is written under the output folder, never /tmp, and the folder is gone afterwards.
+run2
+movie_path="$(cat "$work/movie-path" 2>/dev/null)"
+[[ "$movie_path" == "$work/out2/.draw-"* ]]
+check "the movie is written under the output folder" $?
+[[ -z "$(ls -A "$work/out2" 2>/dev/null | grep '^\.draw-')" ]]
+check "the work folder is gone after the run" $?
+
+# Case: too little free space is refused before drawing.
+printf '#!/usr/bin/env bash\necho "Filesystem 1048576-blocks Used Available Capacity Mounted on"\necho "/dev/x 5000 4900 100 98%% /"\n' >"$work/bin2/df"
+chmod +x "$work/bin2/df"
+DRAW_MIN_FREE_MB=3000 run2
+status=$?
+[[ $status -eq 1 ]] && grep -q "there is too little free space under $work/out2 (100 MB); the drawing needs about 3 GB" "$work/out2.txt"
+check "too little free space is refused before drawing" $?
+! grep -q -e "--write-movie" -e "--smoke" "$work/godot2.log"
+check "no godot call after the space refusal" $?
+rm -f "$work/bin2/df"
+
+# Case: a drawing whose log is empty names the log (often a full disk), not the client.
+run2
+grep -q "the drawing's log could not be written" "$work/out2.txt" && ! grep -q "the client never printed it" "$work/out2.txt"
+check "a full disk is named, not the client" $?
 
 echo "ok $passed of $total"
 [[ $passed -eq $total ]]

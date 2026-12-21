@@ -46,7 +46,8 @@ if [[ ! -f "$preset_file" ]]; then
     exit 1
 fi
 
-work="$(mktemp -d)"
+# The work folder (the movie is large) lives under the output folder, never in /tmp, which may be a small memory disk.
+work="$(mktemp -d "$out/.draw-XXXXXX")"
 partner_pid=""
 override=""
 cluster_started=false
@@ -107,7 +108,14 @@ if [[ -z "$names" ]]; then
     exit 1
 fi
 
-mkdir -p "$out"
+# The movie takes about 3 GB; refuse before drawing if the output folder's disk has less than DRAW_MIN_FREE_MB (default 3000).
+min_free="${DRAW_MIN_FREE_MB:-3000}"
+free_mb="$(df -Pm "$out" | awk 'NR == 2 { print $4 }')"
+if [[ ! "$free_mb" =~ ^[0-9]+$ ]] || (( free_mb < min_free )); then
+    echo "there is too little free space under $out (${free_mb:-unknown} MB); the drawing needs about 3 GB" >&2
+    exit 1
+fi
+
 rm -f "$out"/*.png
 
 echo "building the client"
@@ -185,6 +193,11 @@ fi
 
 if ! kill -0 "$partner_pid" 2>/dev/null; then
     echo "the partner client left before the drawing ended, so later frames would lack it" >&2
+    exit 1
+fi
+
+if [[ ! -s "$work/draw.log" ]]; then
+    echo "the drawing's log could not be written (often a full disk under $out), so no checkpoint can be read" >&2
     exit 1
 fi
 
