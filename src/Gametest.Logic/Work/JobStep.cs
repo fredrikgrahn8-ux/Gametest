@@ -5,10 +5,14 @@ namespace Gametest.Logic.Work;
 /// <param name="Quiet">The quiet way.</param>
 /// <param name="Safe">The safe way.</param>
 /// <param name="FastOre">The ore the fast way loses, 0 or more; the quiet and the safe way lose none.</param>
-public sealed record JobStep(WorkStep Fast, WorkStep Quiet, WorkStep Safe, int FastOre = 0)
+/// <param name="Hands">The hands the step needs, 1 or 2.</param>
+public sealed record JobStep(WorkStep Fast, WorkStep Quiet, WorkStep Safe, int FastOre = 0, int Hands = 1)
 {
     /// <summary>The ore the fast way loses.</summary>
     public int FastOre { get; } = FastOre >= 0 ? FastOre : throw new ArgumentOutOfRangeException(nameof(FastOre), FastOre, "a price is not negative");
+
+    /// <summary>The hands the step needs, 1 or 2.</summary>
+    public int Hands { get; } = Hands is 1 or 2 ? Hands : throw new ArgumentOutOfRangeException(nameof(Hands), Hands, "a step needs one hand or two");
 
     /// <summary>The fast way.</summary>
     public WorkStep Fast { get; } = Fast ?? throw new ArgumentNullException(nameof(Fast));

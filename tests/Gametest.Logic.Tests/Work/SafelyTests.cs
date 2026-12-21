@@ -100,6 +100,7 @@ public class SafelyTests
         Assert.Equal(6, (byte)SafelyReason.Pressed);
         Assert.Equal(7, (byte)SafelyReason.ByHand);
         Assert.Equal(8, (byte)SafelyReason.Done);
+        Assert.Equal(9, (byte)SafelyReason.NeedsTwo);
         Assert.Equal(0, (byte)SafelyChangeKind.Started);
         Assert.Equal(1, (byte)SafelyChangeKind.Stopped);
         Assert.Equal(2, (byte)SafelyChangeKind.Refused);
@@ -109,5 +110,18 @@ public class SafelyTests
     public void NoStepThrows()
     {
         Assert.Throws<ArgumentNullException>(() => Safely.HearingCm(null!));
+    }
+
+    [Fact]
+    public void NeedsTwoIsTheLastRefusalAndStop()
+    {
+        var two = Free with { NeedsTwo = true };
+        Assert.Equal(SafelyReason.NeedsTwo, Safely.Refusal(two));
+        Assert.Equal(SafelyReason.NeedsTwo, Safely.Stop(two, false));
+        Assert.Equal(SafelyReason.Heard, Safely.Refusal(two with { SomeoneHears = true }));
+        Assert.Equal(SafelyReason.Heard, Safely.Stop(two with { SomeoneHears = true }, false));
+        Assert.Equal(SafelyReason.Disturbance, Safely.Stop(two with { Clock = true }, false));
+        Assert.Equal(SafelyReason.Clock, Safely.Refusal(two with { Clock = true }));
+        Assert.False(Free.NeedsTwo);
     }
 }

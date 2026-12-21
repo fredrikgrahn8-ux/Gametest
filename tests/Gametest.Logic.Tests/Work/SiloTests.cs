@@ -118,4 +118,8 @@ public class SiloTests
 
     [Fact]
     public void TheSilosCasingWallIsTwelveMillimetres() => Assert.Equal(12, Silo.Numbers.CasingWallMm);
+
+    [Fact]
+    public void OnlyTheLiftNeedsTwo() =>
+        Assert.Equal([1, 1, 1, 2], Silo.Steps.Select(s => s.Hands));
 }

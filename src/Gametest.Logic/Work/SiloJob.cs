@@ -5,16 +5,18 @@ namespace Gametest.Logic.Work;
 /// <param name="To">The new hand's player id.</param>
 /// <param name="Step">The step the new hand goes on with, counted from 1.</param>
 /// <param name="TurnsDoneOver">The turns of the step that are done over; 0 at a checkpoint.</param>
-public readonly record struct HandChange(int From, int To, int Step, int TurnsDoneOver);
+/// <param name="Beside">Whether the new hand joins the old one, which stays on the step.</param>
+public readonly record struct HandChange(int From, int To, int Step, int TurnsDoneOver, bool Beside = false);
 
-/// <summary>One step of the silo's job: its own progress, disturbance watch, hand and keeper.</summary>
+/// <summary>One step of the silo's job: its own progress, disturbance watch, hands and keepers.</summary>
 public sealed class SiloStep
 {
-    internal SiloStep(int index, JobStep step)
+    internal SiloStep(int index, JobStep step, bool twoHands)
     {
         Index = index;
         Step = step;
         Progress = new JobProgress([step]);
+        Needs = twoHands ? step.Hands : 1;
     }
 
     /// <summary>The step's index, counted from 0.</summary>
@@ -32,15 +34,24 @@ public sealed class SiloStep
     /// <summary>The player id of the step's hand: the one who works it, or last worked it; 0 until the first.</summary>
     public int Hand { get; internal set; }
 
-    /// <summary>The player id that keeps the step this turn (<see cref="SiloJob.Assign"/>); 0 for none.</summary>
-    public int Keeper { get; internal set; }
+    /// <summary>The player id of the step's second hand, beside <see cref="Hand"/> on a step that needs two; 0 for none.</summary>
+    public int SecondHand { get; internal set; }
+
+    /// <summary>The hands the step needs: its <see cref="JobStep.Hands"/> when the job has two hands, else 1.</summary>
+    public int Needs { get; }
+
+    /// <summary>
+    /// The player ids that keep the step this turn (<see cref="SiloJob.Assign"/>), in ascending id; at most
+    /// <see cref="Needs"/>.
+    /// </summary>
+    public IReadOnlyList<int> Keepers { get; internal set; } = [];
 
     /// <summary>Whether the step is finished.</summary>
     public bool Done => Progress.Done;
 }
 
 /// <summary>
-/// The silo's job, step by step: each step its own progress, way, disturbance watch, hand and this turn's keeper, and
+/// The silo's job, step by step: each step its own progress, way, disturbance watch, hands and this turn's keepers, and
 /// the order the steps may be worked in. Another hand that takes a step in the middle does the step over; at a
 /// checkpoint nothing is lost. These are the AI's first figures of 20 December 2026, not the owner's.
 /// <list type="table">
@@ -66,11 +77,12 @@ public sealed class SiloJob
     /// For each step, the indexes of the steps that must be done before it, each lower than its own; null for each step
     /// after the one before.
     /// </param>
+    /// <param name="twoHands">Whether a step needs its <see cref="JobStep.Hands"/>; without it every step needs one hand.</param>
     /// <exception cref="ArgumentException">
     /// The steps are null or empty, or <paramref name="before"/> has another length or names a step not lower than its
     /// own.
     /// </exception>
-    public SiloJob(IReadOnlyList<JobStep> steps, IReadOnlyList<IReadOnlyList<int>>? before = null)
+    public SiloJob(IReadOnlyList<JobStep> steps, IReadOnlyList<IReadOnlyList<int>>? before = null, bool twoHands = false)
     {
         if (steps is null || steps.Count == 0)
         {
@@ -97,7 +109,7 @@ public sealed class SiloJob
         }
 
         this.before = before;
-        Steps = [.. steps.Select((s, i) => new SiloStep(i, s))];
+        Steps = [.. steps.Select((s, i) => new SiloStep(i, s, twoHands))];
     }
 
     /// <summary>The steps, in order.</summary>
@@ -151,6 +163,72 @@ public sealed class SiloJob
         return from == playerId ? null : new HandChange(from, playerId, step + 1, turns);
     }
 
+    /// <summary>
+    /// Gives a step to the hands that keep it, for a step that needs two. A lone keeper (<paramref name="second"/> 0)
+    /// becomes the step's hand only when it has none, as in <see cref="TakeHand"/>; else nothing changes. A pair becomes
+    /// the step's <see cref="SiloStep.Hand"/> and <see cref="SiloStep.SecondHand"/>; the step is done over only when
+    /// neither of the two was one of its hands and it has turns. Each of the two that was not a hand is listed: from an
+    /// old hand that is not in the pair; else, joining an old hand that stays, beside it; else from the hand of the
+    /// step's highest-numbered before-step (0 for a step with none), not listed when that is itself.
+    /// </summary>
+    /// <param name="step">The step's index.</param>
+    /// <param name="first">The first keeper's id, at least 1.</param>
+    /// <param name="second">The second keeper's id, above <paramref name="first"/>; 0 for a lone keeper.</param>
+    /// <returns>The changes; the turns done over are on the first. Empty when the step is done or nothing changes.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="first"/> is below 1, or <paramref name="second"/> is neither 0 nor above <paramref name="first"/>.
+    /// </exception>
+    public IReadOnlyList<HandChange> TakeHands(int step, int first, int second = 0)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(first, 1);
+        if (second != 0)
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(second, first);
+        }
+
+        var s = Steps[step];
+        if (s.Done)
+        {
+            return [];
+        }
+
+        if (second == 0)
+        {
+            return s.Hand == 0 && TakeHand(step, first) is { } change ? [change] : [];
+        }
+
+        int[] pair = [first, second];
+        int[] old = [.. new[] { s.Hand, s.SecondHand }.Where(h => h != 0)];
+        var leaving = new Queue<int>(old.Where(h => !pair.Contains(h)));
+        var staying = old.FirstOrDefault(pair.Contains);
+        var beforeHand = before[step].Count == 0 ? 0 : Steps[before[step].Max()].Hand;
+        var turns = s.Progress.TurnsIntoStep;
+        var over = turns > 0 && !old.Any(pair.Contains);
+        if (over)
+        {
+            s.Progress.StartStepOver();
+            s.Watch.NextStep();
+        }
+
+        s.Hand = first;
+        s.SecondHand = second;
+        Hand = first;
+        List<HandChange> changes = [];
+        foreach (var id in pair.Where(id => !old.Contains(id)))
+        {
+            HandChange? change = leaving.Count > 0 ? new HandChange(leaving.Dequeue(), id, step + 1, 0)
+                : staying != 0 ? new HandChange(staying, id, step + 1, 0, Beside: true)
+                : beforeHand != id ? new HandChange(beforeHand, id, step + 1, 0)
+                : null;
+            if (change is { } c)
+            {
+                changes.Add(over && changes.Count == 0 ? c with { TurnsDoneOver = turns } : c);
+            }
+        }
+
+        return changes;
+    }
+
     /// <summary>Whether a step has turns worked by a hand other than the player's.</summary>
     /// <param name="step">The step's index.</param>
     /// <param name="playerId">The player's id.</param>
@@ -163,21 +241,21 @@ public sealed class SiloJob
 
     /// <summary>
     /// Gives each member at most one step for this turn. Every keeper is cleared; then <paramref name="first"/> and each
-    /// of <paramref name="holding"/> in ascending id keeps the lowest available step it is hand of that has room (a
-    /// step with no hand yet counts as its highest-numbered before-step's hand's, as in <see cref="TakeHand"/>, so the
-    /// hand that finished a step goes on with the next); then
+    /// of <paramref name="holding"/> in ascending id keeps the lowest available step it is hand or second hand of that
+    /// has room (a step with no hand yet counts as its highest-numbered before-step's hand's, as in
+    /// <see cref="TakeHand"/>, so the hand that finished a step goes on with the next); then
     /// <paramref name="first"/> and each of <paramref name="could"/> in ascending id without a step takes the lowest
-    /// available step with room. A step has room while it has no keeper.
+    /// available step with room. A step has room while it has fewer keepers than it <see cref="SiloStep.Needs"/>.
     /// </summary>
     /// <param name="holding">The members that hold F on the silo.</param>
     /// <param name="could">The members that could work.</param>
     /// <param name="first">The hand of a safe run, 0 for none; it always comes first.</param>
-    /// <returns>Each keeper and its step, by ascending step.</returns>
+    /// <returns>Each keeper and its step, by ascending step, then ascending id.</returns>
     public IReadOnlyList<(int PlayerId, int Step)> Assign(IReadOnlyCollection<int> holding, IReadOnlyCollection<int> could, int first = 0)
     {
         ArgumentNullException.ThrowIfNull(holding);
         ArgumentNullException.ThrowIfNull(could);
-        var keepers = new int[Steps.Count];
+        var keepers = NoKeepers();
         HashSet<int> placed = [];
         foreach (var id in Order(holding, first))
         {
@@ -197,10 +275,10 @@ public sealed class SiloJob
 
         foreach (var s in Steps)
         {
-            s.Keeper = keepers[s.Index];
+            s.Keepers = [.. keepers[s.Index].Order()];
         }
 
-        return [.. Steps.Where(s => s.Keeper != 0).Select(s => (s.Keeper, s.Index))];
+        return [.. Steps.SelectMany(s => s.Keepers.Select(id => (id, s.Index)))];
     }
 
     /// <summary>
@@ -218,7 +296,7 @@ public sealed class SiloJob
             return Steps.Count;
         }
 
-        var keepers = new int[Steps.Count];
+        var keepers = NoKeepers();
         foreach (var id in holding.Append(playerId).Distinct().Order())
         {
             var kept = KeepOwn(id, keepers);
@@ -244,12 +322,12 @@ public sealed class SiloJob
             return Steps.Count;
         }
 
-        var keepers = Steps.Select(s => s.Keeper).ToArray();
-        if (Array.IndexOf(keepers, playerId) is var kept and >= 0)
+        if (Steps.FirstOrDefault(s => s.Keepers.Contains(playerId)) is { } kept)
         {
-            return kept;
+            return kept.Index;
         }
 
+        var keepers = Steps.Select(s => s.Keepers.ToList()).ToArray();
         var free = KeepOwn(playerId, keepers);
         free = free >= 0 ? free : TakeFree(playerId, keepers);
         return free >= 0 ? free : Steps.First(s => Available(s.Index)).Index;
@@ -264,20 +342,23 @@ public sealed class SiloJob
     private int HandOf(int step) =>
         Steps[step].Hand != 0 ? Steps[step].Hand : before[step].Count == 0 ? 0 : Steps[before[step].Max()].Hand;
 
-    // The lowest available step with room that belongs to the player, kept for it; −1 for none.
-    private int KeepOwn(int playerId, int[] keepers) =>
-        Place(playerId, keepers, s => HandOf(s.Index) == playerId);
+    // No keeper on any step.
+    private List<int>[] NoKeepers() => [.. Steps.Select(_ => new List<int>())];
+
+    // The lowest available step with room that belongs to the player (its hand or second hand), kept for it; −1 for none.
+    private int KeepOwn(int playerId, List<int>[] keepers) =>
+        Place(playerId, keepers, s => HandOf(s.Index) == playerId || s.SecondHand == playerId);
 
     // The lowest available step with room, taken by the player; −1 for none.
-    private int TakeFree(int playerId, int[] keepers) => Place(playerId, keepers, _ => true);
+    private int TakeFree(int playerId, List<int>[] keepers) => Place(playerId, keepers, _ => true);
 
-    private int Place(int playerId, int[] keepers, Func<SiloStep, bool> fits)
+    private int Place(int playerId, List<int>[] keepers, Func<SiloStep, bool> fits)
     {
         foreach (var s in Steps)
         {
-            if (keepers[s.Index] == 0 && Available(s.Index) && fits(s))
+            if (keepers[s.Index].Count < s.Needs && Available(s.Index) && fits(s))
             {
-                keepers[s.Index] = playerId;
+                keepers[s.Index].Add(playerId);
                 return s.Index;
             }
         }

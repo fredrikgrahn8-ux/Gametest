@@ -630,7 +630,7 @@ public sealed class Cell
             elsewhere = true;
         }
 
-        var othersOn = silo.Steps.Where(s => s.Keeper != 0 && s.Keeper != playerId).Sum(s => 1 << s.Index);
+        var othersOn = silo.Steps.Where(s => s.Keepers.Any(k => k != playerId)).Sum(s => 1 << s.Index);
         return new(
             (byte)silo.StepsDone,
             job.TurnsIntoStep,

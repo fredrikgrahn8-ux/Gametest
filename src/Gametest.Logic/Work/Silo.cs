@@ -4,11 +4,11 @@ namespace Gametest.Logic.Work;
 /// The silo: where it stands, how far a hand reaches it, and the four steps of working it. These are the AI's
 /// first figures of 20 December 2026, not the owner's.
 /// <list type="table">
-/// <listheader><term>Step</term><description>fast / quiet / safe: seconds, sound, vibration; then the ore the fast way loses</description></listheader>
-/// <item><term>break the casing</term><description>40 s, 150, 40 / 220 s, 20, 5 / 120 s, 60, 20; no ore</description></item>
-/// <item><term>bypass the lock</term><description>30 s, 20, 5 / 165 s, 5, 1 / 90 s, 10, 3; no ore</description></item>
-/// <item><term>release the vessel</term><description>30 s, 120, 100 / 165 s, 15, 10 / 90 s, 50, 40; fast loses 100 ore, a tenth</description></item>
-/// <item><term>lift aboard</term><description>20 s, 60, 120 / 110 s, 10, 15 / 60 s, 30, 50; no ore</description></item>
+/// <listheader><term>Step</term><description>fast / quiet / safe: seconds, sound, vibration; then the ore the fast way loses; then the hands it needs</description></listheader>
+/// <item><term>break the casing</term><description>40 s, 150, 40 / 220 s, 20, 5 / 120 s, 60, 20; no ore; one hand</description></item>
+/// <item><term>bypass the lock</term><description>30 s, 20, 5 / 165 s, 5, 1 / 90 s, 10, 3; no ore; one hand</description></item>
+/// <item><term>release the vessel</term><description>30 s, 120, 100 / 165 s, 15, 10 / 90 s, 50, 40; fast loses 100 ore, a tenth; one hand</description></item>
+/// <item><term>lift aboard</term><description>20 s, 60, 120 / 110 s, 10, 15 / 60 s, 30, 50; no ore; two hands</description></item>
 /// </list>
 /// The order (<see cref="Before"/>): break the casing first; bypass the lock and release the vessel after the casing,
 /// side by side; lift aboard after both.
@@ -56,7 +56,7 @@ public static class Silo
         Step("break the casing", (40, 150, 40), (220, 20, 5), (120, 60, 20)),
         Step("bypass the lock", (30, 20, 5), (165, 5, 1), (90, 10, 3)),
         Step("release the vessel", (30, 120, 100), (165, 15, 10), (90, 50, 40), fastOre: 100),
-        Step("lift aboard", (20, 60, 120), (110, 10, 15), (60, 30, 50)),
+        Step("lift aboard", (20, 60, 120), (110, 10, 15), (60, 30, 50), hands: 2),
     ];
 
     /// <summary>
@@ -98,10 +98,12 @@ public static class Silo
         (int Seconds, int Sound, int Vibration) fast,
         (int Seconds, int Sound, int Vibration) quiet,
         (int Seconds, int Sound, int Vibration) safe,
-        int fastOre = 0) =>
+        int fastOre = 0,
+        int hands = 1) =>
         new(
             new(name, fast.Seconds, fast.Sound, fast.Vibration),
             new(name, quiet.Seconds, quiet.Sound, quiet.Vibration),
             new(name, safe.Seconds, safe.Sound, safe.Vibration),
-            fastOre);
+            fastOre,
+            hands);
 }

@@ -74,4 +74,14 @@ public class JobStepTests
         var step = new JobStep(Make("x", 1), Make("x", 1), Make("x", 1), 5);
         Assert.Throws<ArgumentOutOfRangeException>(() => step.OreLost((WorkWay)99));
     }
+
+    [Fact]
+    public void AStepNeedsOneOrTwoHands()
+    {
+        Assert.Equal(1, new JobStep(Make("x", 1), Make("x", 1), Make("x", 1)).Hands);
+        Assert.Equal(1, new JobStep(Make("x", 1), Make("x", 1), Make("x", 1), Hands: 1).Hands);
+        Assert.Equal(2, new JobStep(Make("x", 1), Make("x", 1), Make("x", 1), 5, 2).Hands);
+        Assert.Throws<ArgumentOutOfRangeException>(() => new JobStep(Make("x", 1), Make("x", 1), Make("x", 1), Hands: 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new JobStep(Make("x", 1), Make("x", 1), Make("x", 1), Hands: 3));
+    }
 }

@@ -9,9 +9,9 @@ public class SiloJobTests
 
     private static readonly Disturbance Casing = Disturbances.ForSilo(0, WorkWay.Fast)!;
 
-    private static SiloJob Fast(IReadOnlyList<IReadOnlyList<int>>? before = null)
+    private static SiloJob Fast(IReadOnlyList<IReadOnlyList<int>>? before = null, bool twoHands = false)
     {
-        var job = new SiloJob(Silo.Steps, before);
+        var job = new SiloJob(Silo.Steps, before, twoHands);
         foreach (var step in job.Steps)
         {
             step.Progress.ChooseWay(WorkWay.Fast, Tps);
@@ -39,6 +39,22 @@ public class SiloJobTests
         return job;
     }
 
+    // The one keeper of a step, 0 for none.
+    private static int Keeper(SiloStep step) => step.Keepers.Count == 0 ? 0 : step.Keepers.Single();
+
+    // A side-by-side job whose lock and vessel are done, the lock by player 1 and the vessel by the vessel's hand.
+    private static SiloJob LiftNext(bool twoHands = true, int vesselHand = 1)
+    {
+        var job = Fast(Silo.Before, twoHands);
+        job.TakeHand(0, 1);
+        Work(job, 0, Turns(0));
+        job.TakeHand(1, 1);
+        Work(job, 1, Turns(1));
+        job.TakeHand(2, vesselHand);
+        Work(job, 2, Turns(2));
+        return job;
+    }
+
     [Fact]
     public void ANewSiloHasNoHand()
     {
@@ -51,7 +67,9 @@ public class SiloJobTests
         Assert.Equal([0, 1, 2, 3], job.Steps.Select(s => s.Index));
         Assert.Equal(Silo.Steps, job.Steps.Select(s => s.Step));
         Assert.All(job.Steps, s => Assert.Equal(0, s.Hand));
-        Assert.All(job.Steps, s => Assert.Equal(0, s.Keeper));
+        Assert.All(job.Steps, s => Assert.Equal(0, s.SecondHand));
+        Assert.All(job.Steps, s => Assert.Empty(s.Keepers));
+        Assert.All(job.Steps, s => Assert.Equal(1, s.Needs));
         Assert.All(job.Steps, s => Assert.False(s.Done));
         Assert.False(job.InOtherHands(0, 1));
     }
@@ -222,10 +240,10 @@ public class SiloJobTests
     {
         var job = CasingDone();
         Assert.Equal([(1, 1), (2, 2)], job.Assign([1, 2], [1, 2]));
-        Assert.Equal([0, 1, 2, 0], job.Steps.Select(s => s.Keeper));
+        Assert.Equal([0, 1, 2, 0], job.Steps.Select(Keeper));
 
         Assert.Equal([(1, 1), (2, 2)], job.Assign([2, 1, 3], [3, 2, 1]));
-        Assert.Equal([0, 1, 2, 0], job.Steps.Select(s => s.Keeper));
+        Assert.Equal([0, 1, 2, 0], job.Steps.Select(Keeper));
     }
 
     [Fact]
@@ -234,7 +252,7 @@ public class SiloJobTests
         var job = CasingDone();
         job.Assign([1, 2], [1, 2]);
         Assert.Empty(job.Assign([], []));
-        Assert.All(job.Steps, s => Assert.Equal(0, s.Keeper));
+        Assert.All(job.Steps, s => Assert.Empty(s.Keepers));
     }
 
     [Fact]
@@ -280,7 +298,7 @@ public class SiloJobTests
         var job = Fast();
         job.TakeHand(0, 1);
         Assert.Equal([(1, 0)], job.Assign([1, 2], [2]));
-        Assert.Equal(0, job.Steps[1].Keeper);
+        Assert.Empty(job.Steps[1].Keepers);
     }
 
     [Fact]
@@ -352,7 +370,7 @@ public class SiloJobTests
         Assert.Equal(1, job.StepFor(2, []));
         Assert.Equal(1, job.StepFor(1, []));
         Assert.Equal(1, job.StepFor(1, [2]));
-        Assert.Equal([0, 1, 0, 0], job.Steps.Select(s => s.Keeper));
+        Assert.Equal([0, 1, 0, 0], job.Steps.Select(Keeper));
         Assert.Equal(0, job.Steps[2].Hand);
 
         var casing = Fast();
@@ -449,5 +467,208 @@ public class SiloJobTests
         Assert.Throws<ArgumentException>(() => new SiloJob(Silo.Steps, [[], null!, [0], [1, 2]]));
         var free = new SiloJob(Silo.Steps, [[], [], [], []]);
         Assert.All(free.Steps, s => Assert.True(free.Available(s.Index)));
+    }
+
+    [Fact]
+    public void OnlyTheLiftNeedsTwoWithTwoHands()
+    {
+        Assert.Equal([1, 1, 1, 2], new SiloJob(Silo.Steps, Silo.Before, twoHands: true).Steps.Select(s => s.Needs));
+        Assert.Equal([1, 1, 1, 1], new SiloJob(Silo.Steps, Silo.Before).Steps.Select(s => s.Needs));
+    }
+
+    [Fact]
+    public void TheLiftHasRoomForTwo()
+    {
+        var job = LiftNext();
+        Assert.Equal([(1, 3), (2, 3)], job.Assign([1, 2], [1, 2]));
+        Assert.Equal([1, 2], job.Steps[3].Keepers);
+        Assert.Equal([(1, 3), (2, 3)], job.Assign([2, 1, 3], [3, 2, 1]));
+        Assert.Equal([1, 2], job.Steps[3].Keepers);
+        Assert.Equal(3, job.ShownStep(2));
+        Assert.Equal(3, job.ShownStep(3));
+        Assert.Equal(3, job.StepFor(3, [1, 2]));
+
+        var one = LiftNext(twoHands: false);
+        Assert.Equal([(1, 3)], one.Assign([1, 2], [1, 2]));
+        Assert.Equal([1], one.Steps[3].Keepers);
+        Assert.Equal(-1, one.StepFor(2, [1]));
+    }
+
+    [Fact]
+    public void ALoneHolderKeepsTheLift()
+    {
+        var job = LiftNext();
+        Assert.Equal([(1, 3)], job.Assign([1], [1]));
+        Assert.Equal([1], job.Steps[3].Keepers);
+        Assert.Equal(3, job.ShownStep(1));
+    }
+
+    [Fact]
+    public void TheSecondHandKeepsTheLift()
+    {
+        var job = LiftNext();
+        job.TakeHands(3, 1, 2);
+        Assert.Equal([(2, 3)], job.Assign([2], []));
+        Assert.Equal([(2, 3)], job.Assign([2, 3], []));
+        Assert.Equal([(1, 3), (2, 3)], job.Assign([1, 2, 3], [1, 2, 3]));
+        Assert.Equal([(2, 3), (3, 3)], job.Assign([2, 3], [2, 3]));
+        Assert.Equal(3, job.StepFor(2, [1, 3]));
+        Assert.Equal(-1, job.StepFor(3, [1, 2]));
+    }
+
+    [Fact]
+    public void TwoNewHandsAreListed()
+    {
+        var job = LiftNext(vesselHand: 2);
+        Assert.Equal([new HandChange(2, 1, 4, 0)], job.TakeHands(3, 1, 2));
+        Assert.Equal(1, job.Steps[3].Hand);
+        Assert.Equal(2, job.Steps[3].SecondHand);
+        Assert.Equal(1, job.Hand);
+        Assert.Empty(job.TakeHands(3, 1, 2));
+    }
+
+    [Fact]
+    public void OneReplacedHandKeepsTheProgress()
+    {
+        var job = LiftNext();
+        job.TakeHands(3, 1, 2);
+        Work(job, 3, 50);
+        Assert.Equal([new HandChange(2, 3, 4, 0)], job.TakeHands(3, 1, 3));
+        Assert.Equal(50, job.Steps[3].Progress.TurnsIntoStep);
+        Assert.Equal(1, job.Steps[3].Hand);
+        Assert.Equal(3, job.Steps[3].SecondHand);
+
+        Assert.Equal([new HandChange(1, 2, 4, 0)], job.TakeHands(3, 2, 3));
+        Assert.Equal(50, job.Steps[3].Progress.TurnsIntoStep);
+        Assert.Equal(2, job.Steps[3].Hand);
+        Assert.Equal(3, job.Steps[3].SecondHand);
+        Assert.Equal(2, job.Hand);
+    }
+
+    [Fact]
+    public void BothReplacedDoTheLiftOver()
+    {
+        var job = LiftNext();
+        job.TakeHands(3, 1, 2);
+        Work(job, 3, 50);
+        Assert.Equal([new HandChange(1, 3, 4, 50), new HandChange(2, 4, 4, 0)], job.TakeHands(3, 3, 4));
+        Assert.Equal(0, job.Steps[3].Progress.TurnsIntoStep);
+        Assert.Equal(3, job.Steps[3].Hand);
+        Assert.Equal(4, job.Steps[3].SecondHand);
+        Assert.Equal(3, job.Hand);
+    }
+
+    [Fact]
+    public void BothReplacedAtTheStartLoseNothing()
+    {
+        var job = LiftNext();
+        job.TakeHands(3, 1, 2);
+        Assert.Equal([new HandChange(1, 3, 4, 0), new HandChange(2, 4, 4, 0)], job.TakeHands(3, 3, 4));
+    }
+
+    [Fact]
+    public void BothReplacedStartTheWatchOver()
+    {
+        var job = LiftNext();
+        job.TakeHands(3, 1, 2);
+        Work(job, 3, 120);
+        var watch = job.Steps[3].Watch;
+        watch.See(Casing, 120, 40, Tps);
+        Assert.Equal(DisturbancePhase.Counting, watch.Phase);
+        job.TakeHands(3, 1, 3);
+        Assert.Equal(DisturbancePhase.Counting, watch.Phase);
+        job.TakeHands(3, 4, 5);
+        Assert.Equal(DisturbancePhase.Ahead, watch.Phase);
+    }
+
+    [Fact]
+    public void ASecondHandJoining()
+    {
+        var job = LiftNext();
+        Assert.Empty(job.TakeHands(3, 1));
+        Assert.Equal(1, job.Steps[3].Hand);
+        Assert.Equal(0, job.Steps[3].SecondHand);
+        Assert.Equal([new HandChange(1, 2, 4, 0, Beside: true)], job.TakeHands(3, 1, 2));
+        Assert.Equal(2, job.Steps[3].SecondHand);
+
+        var lone = LiftNext();
+        lone.TakeHands(3, 2);
+        Assert.Equal([new HandChange(2, 1, 4, 0, Beside: true)], lone.TakeHands(3, 1, 2));
+        Assert.Equal(1, lone.Steps[3].Hand);
+        Assert.Equal(2, lone.Steps[3].SecondHand);
+    }
+
+    [Fact]
+    public void ANewcomerWithNoHandStayingFollowsTheBeforeStep()
+    {
+        var job = LiftNext(vesselHand: 5);
+        job.TakeHands(3, 1);
+        Assert.Equal([new HandChange(1, 3, 4, 0), new HandChange(5, 4, 4, 0)], job.TakeHands(3, 3, 4));
+        Assert.Equal([new HandChange(4, 5, 4, 0)], job.TakeHands(3, 3, 5));
+    }
+
+    [Fact]
+    public void ALoneKeeperBecomesTheHandOnlyOfAHandlessStep()
+    {
+        var job = LiftNext();
+        Assert.Equal([new HandChange(1, 2, 4, 0)], job.TakeHands(3, 2));
+        Assert.Equal(2, job.Steps[3].Hand);
+        Assert.Equal(2, job.Hand);
+        Work(job, 3, 50);
+        Assert.Empty(job.TakeHands(3, 3));
+        Assert.Equal(2, job.Steps[3].Hand);
+        Assert.Equal(0, job.Steps[3].SecondHand);
+        Assert.Equal(50, job.Steps[3].Progress.TurnsIntoStep);
+        Assert.Equal(2, job.Hand);
+    }
+
+    [Fact]
+    public void TakeHandsOfADoneStepChangesNothing()
+    {
+        var job = LiftNext();
+        job.TakeHands(3, 1, 2);
+        Work(job, 3, Turns(3));
+        Assert.True(job.Done);
+        Assert.Empty(job.TakeHands(3, 3, 4));
+        Assert.Equal(1, job.Steps[3].Hand);
+        Assert.Equal(2, job.Steps[3].SecondHand);
+        Assert.Empty(LiftNext().TakeHands(2, 3, 4));
+        Assert.Equal(1, job.Hand);
+    }
+
+    [Fact]
+    public void BadHandsThrow()
+    {
+        var job = LiftNext();
+        Assert.Throws<ArgumentOutOfRangeException>(() => job.TakeHands(3, 0, 2));
+        Assert.Throws<ArgumentOutOfRangeException>(() => job.TakeHands(3, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => job.TakeHands(3, 2, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => job.TakeHands(3, 2, 2));
+        Assert.Throws<ArgumentOutOfRangeException>(() => job.TakeHands(3, 1, -1));
+        Assert.Equal(0, job.Steps[3].Hand);
+        Assert.Equal(0, job.Steps[3].SecondHand);
+    }
+
+    [Fact]
+    public void TwoHandsOnAStepWithNoBeforeStepComeFromNoOne()
+    {
+        var job = Fast(Silo.Before, twoHands: true);
+        Assert.Equal([new HandChange(0, 1, 1, 0), new HandChange(0, 2, 1, 0)], job.TakeHands(0, 1, 2));
+    }
+
+    [Fact]
+    public void BothReplacedAtACheckpointKeepASettledWatch()
+    {
+        var job = LiftNext();
+        job.TakeHands(3, 1, 2);
+        Work(job, 3, 160);
+        var watch = job.Steps[3].Watch;
+        watch.See(Casing, 120, 40, Tps);
+        Assert.Equal(DisturbanceChange.WentOff, watch.See(Casing, 200, 40, Tps));
+        job.Steps[3].Progress.StartStepOver();
+
+        Assert.Equal([new HandChange(1, 3, 4, 0), new HandChange(2, 4, 4, 0)], job.TakeHands(3, 3, 4));
+        Assert.Equal(DisturbancePhase.WentOff, watch.Phase);
+        Assert.Equal(DisturbanceKind.CasingBinds, watch.Kind);
     }
 }
