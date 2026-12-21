@@ -30,6 +30,14 @@ public sealed class FallLog
     /// <summary>How long after a fall's end its carried list is read, and a backpack told in that time counts.</summary>
     public static readonly TimeSpan SettleAfter = TimeSpan.FromSeconds(3);
 
+    /// <summary>
+    /// How long before the world state that ends a gap a backpack may arrive and still count as told after the fall.
+    /// After a takeover the cell server sends the backpack reliably and the world state unreliably, which are separate
+    /// queues, so the backpack can arrive a moment before the first world state although it was sent after the fall.
+    /// 250 ms is about two cell server turns of 100 ms.
+    /// </summary>
+    public static readonly TimeSpan TellSlack = TimeSpan.FromMilliseconds(250);
+
     private sealed class Pending(DateTimeOffset from, DateTimeOffset end, int ms, int server, IReadOnlyList<int> before)
     {
         public DateTimeOffset From { get; } = from;
@@ -55,6 +63,7 @@ public sealed class FallLog
     private int server;
     private IReadOnlyList<int> carried = [];
     private DateTimeOffset? lastState;
+    private DateTimeOffset? backpackInGap;
     private int serverAtLast;
     private IReadOnlyList<int> carriedAtLast = [];
 
@@ -71,6 +80,11 @@ public sealed class FallLog
             fall.Told = true;
         }
 
+        if (lastState is { } last && at - last > BotMeasures.FallGap)
+        {
+            backpackInGap = at;
+        }
+
         this.carried = [.. carried];
     }
 
@@ -80,8 +94,13 @@ public sealed class FallLog
         Settle(at);
         if (lastState is { } last && at - last > BotMeasures.FallGap)
         {
-            pending.Add(new Pending(last, at, (int)(at - last).TotalMilliseconds, serverAtLast, carriedAtLast));
+            pending.Add(new Pending(last, at, (int)(at - last).TotalMilliseconds, serverAtLast, carriedAtLast)
+            {
+                Told = backpackInGap is { } told && at - told <= TellSlack,
+            });
         }
+
+        backpackInGap = null;
 
         lastState = at;
         serverAtLast = server;
