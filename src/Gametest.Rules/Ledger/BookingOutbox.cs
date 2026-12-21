@@ -16,7 +16,7 @@ public sealed class BookingOutbox
     /// <summary>The most bookings waiting at once; a new one beyond is dropped.</summary>
     public const int MaxWaiting = 10_000;
 
-    private readonly Dictionary<string, (BookRequest Request, long NextAt, bool Twice)> waiting = [];
+    private readonly Dictionary<string, (BookRequest Request, long NextAt, bool Twice, int Sends)> waiting = [];
 
     /// <summary>Bookings answered Booked.</summary>
     public long Booked { get; private set; }
@@ -51,7 +51,7 @@ public sealed class BookingOutbox
             return;
         }
 
-        waiting[request.Key] = (request, nowMs, sendTwice);
+        waiting[request.Key] = (request, nowMs, sendTwice, 0);
     }
 
     /// <summary>
@@ -71,23 +71,32 @@ public sealed class BookingOutbox
                 break;
             }
 
-            var (request, nextAt, twice) = waiting[key];
+            var (request, nextAt, twice, sends) = waiting[key];
             if (nextAt > nowMs)
             {
                 continue;
             }
 
             due.Add(request);
+            sends++;
             if (twice && due.Count < max)
             {
                 due.Add(request);
+                sends++;
             }
 
-            waiting[key] = (request, nowMs + RetryMs, false);
+            waiting[key] = (request, nowMs + RetryMs, false, sends);
         }
 
         return due;
     }
+
+    /// <summary>
+    /// How many times the booking waiting with <paramref name="key"/> has been handed out to send; 0 for a key that is not
+    /// waiting. Read it before <see cref="Settle"/>: a Duplicate for a key sent more than once is most likely its own
+    /// first send, booked, whose reply was lost.
+    /// </summary>
+    public int Sends(string key) => key is not null && waiting.TryGetValue(key, out var w) ? w.Sends : 0;
 
     /// <summary>Settles a booking by its key; a key that is not waiting is ignored.</summary>
     /// <param name="key">The key the reply carries.</param>

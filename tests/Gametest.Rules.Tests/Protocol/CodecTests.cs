@@ -29,6 +29,12 @@ public class CodecTests
         new ThingsNear(90, [new ThingSeen(1, -110_300, 0, CrateRecipeWire.Of(CrateRecipe.First)), new ThingSeen(int.MaxValue, int.MinValue, int.MaxValue, new CrateRecipeWire(1200, 200, 150, 30, 900, int.MaxValue))]),
         new ThingsNear(100, []),
         new Welcome(3, 42, new State(1, 2, 3), "abc", 1, 7_200_000, true, 2, true),
+        new PickUp(3),
+        new PickUp(0),
+        new PutDown(int.MaxValue),
+        new GiveThing(4, 9),
+        new BackpackNow([new ThingSeen(1, 0, 0, CrateRecipeWire.Of(CrateRecipe.First))], 0),
+        new BackpackNow([], 6),
     ];
 
     public static TheoryData<int> Messages => [.. Enumerable.Range(0, AllMessages.Length)];
@@ -60,6 +66,12 @@ public class CodecTests
             var actual = Assert.IsType<ThingsNear>(decoded);
             Assert.Equal(things.Turn, actual.Turn);
             Assert.Equal(things.Things, actual.Things);
+        }
+        else if (message is BackpackNow backpack)
+        {
+            var actual = Assert.IsType<BackpackNow>(decoded);
+            Assert.Equal(backpack.Carried, actual.Carried);
+            Assert.Equal(backpack.Refusal, actual.Refusal);
         }
         else if (message is TracesNear marks)
         {
@@ -665,7 +677,7 @@ public class CodecTests
         var handOver = new HandOver(3, new State(1, 2, 3), 4, 6, 2, 1, Suit: 20, Body: 1, ShotTurn: 77);
         Assert.Equal(handOver, Codec.DecodeInternal<HandOver>(Codec.EncodeInternal(handOver)));
         var fields = (object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(handOver))!;
-        Assert.Equal([20, 1, 77], fields[6..].Select(f => Convert.ToInt32(f, CultureInfo.InvariantCulture)).ToArray());
+        Assert.Equal([20, 1, 77], fields[6..9].Select(f => Convert.ToInt32(f, CultureInfo.InvariantCulture)).ToArray());
 
         Assert.Null(Codec.TryDecodeInternal<HandOver>(Codec.EncodeInternal(handOver with { Suit = 101 })));
         Assert.Null(Codec.TryDecodeInternal<HandOver>(Codec.EncodeInternal(handOver with { Body = 3 })));
@@ -673,6 +685,40 @@ public class CodecTests
         var old = MessagePackSerializer.Serialize(new object?[] { 3, new State(1, 2, 3), null, 0, 0, 0 });
         var decoded = MessagePackSerializer.Deserialize<HandOver>(old);
         Assert.Equal((100, 0, 0u), (decoded.Suit, decoded.Body, decoded.ShotTurn));
+    }
+
+    [Fact]
+    public void TheNewMessagesHaveTagsSeventeenToTwenty()
+    {
+        Assert.Equal(17, TagOf(new PickUp(1)));
+        Assert.Equal(18, TagOf(new PutDown(1)));
+        Assert.Equal(19, TagOf(new GiveThing(1, 2)));
+        Assert.Equal(20, TagOf(new BackpackNow([], 0)));
+    }
+
+    private static int TagOf(IMessage message) =>
+        Convert.ToInt32(((object[])MessagePackSerializer.Deserialize<object>(Codec.Encode(message))!)[0], CultureInfo.InvariantCulture);
+
+    [Fact]
+    public void AHandOverCarriesItsCratesAndAnOldOneCarriesNone()
+    {
+        var handOver = new HandOver(3, new State(1, 2, 3), 4, Carried: [7, 2]);
+        var back = Codec.DecodeInternal<HandOver>(Codec.EncodeInternal(handOver));
+        Assert.Equal([7, 2], back.Carried);
+        Assert.Equal(handOver, back);
+        Assert.NotEqual(handOver, handOver with { Carried = [2, 7] });
+        Assert.Equal(handOver.GetHashCode(), back.GetHashCode());
+
+        Assert.Empty(new HandOver(3, new State(1, 2, 3), 4).Carried);
+        var old = MessagePackSerializer.Serialize(new object?[] { 3, new State(1, 2, 3), null, 0, 0, 0, 100, 0, 0 });
+        Assert.Empty(Codec.DecodeInternal<HandOver>(old).Carried);
+    }
+
+    [Fact]
+    public void AHandOverWithNilForItsCratesCarriesNone()
+    {
+        var nil = MessagePackSerializer.Serialize(new object?[] { 3, new State(1, 2, 3), null, 0, 0, 0, 100, 0, 0, null });
+        Assert.Empty(Codec.DecodeInternal<HandOver>(nil).Carried);
     }
 
     [Fact]
@@ -757,5 +803,43 @@ public class CodecTests
         Assert.True(new LedgerSumReply(-1, 0, 0, 0).IsValid());
         Assert.False(new LedgerSumReply(0, -1, 0, 0).IsValid());
         Assert.Null(Codec.TryDecodeInternal<BookRequest>(Codec.EncodeInternal(new BookRequest("", "a", "b", 1, ""))));
+    }
+
+    [Fact]
+    public void TheThingLedgerMessagesRoundTrip()
+    {
+        var book = new BookRequest("drop-1-3-40", "player:3", "ground", 1, "put down", "crate-1", -120, 4500);
+        Assert.Equal(book, Codec.DecodeInternal<BookRequest>(Codec.EncodeInternal(book)));
+        var ask = new ThingsRequest();
+        Assert.Equal(ask, Codec.DecodeInternal<ThingsRequest>(Codec.EncodeInternal(ask)));
+        var things = new ThingsReply([new ThingOwner("crate-1", "ground", -120, 4500), new ThingOwner("crate-2", "player:3", 0, 0)]);
+        var back = Codec.DecodeInternal<ThingsReply>(Codec.EncodeInternal(things));
+        Assert.Equal(things.Things, back.Things);
+    }
+
+    [Fact]
+    public void ABookRequestWithoutAnAssetIsCellsAtNoPlace()
+    {
+        var book = new BookRequest("k", "source:trial-grant", "player:3", 10, "grant");
+        Assert.Equal("cells", book.Asset);
+
+        var old = MessagePackSerializer.Serialize(new object[] { "k", "source:trial-grant", "player:3", 10L, "grant" });
+        var decoded = Codec.DecodeInternal<BookRequest>(old);
+
+        Assert.Equal(book, decoded);
+        Assert.Equal(("cells", 0, 0), (decoded.Asset, decoded.XCm, decoded.ZCm));
+    }
+
+    [Fact]
+    public void AThingsMessageWithNothingMissingIsValid()
+    {
+        Assert.False(new BookRequest("k", "player:1", "ground", 1, "", null!).IsValid());
+        Assert.True(new ThingsRequest().IsValid());
+        Assert.True(new ThingsReply([]).IsValid());
+        Assert.False(new ThingsReply(null!).IsValid());
+        Assert.False(new ThingsReply([null!]).IsValid());
+        Assert.False(new ThingsReply([new ThingOwner(null!, "ground", 0, 0)]).IsValid());
+        Assert.False(new ThingsReply([new ThingOwner("crate-1", null!, 0, 0)]).IsValid());
+        Assert.True(new ThingsReply([new ThingOwner("crate-1", "ground", 0, 0)]).IsValid());
     }
 }

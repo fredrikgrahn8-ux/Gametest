@@ -107,4 +107,15 @@ public class HandOverHoldTests
         hold.Hold(2, For(4), 3, 100);
         Assert.Empty(hold.HeldLongerThan(90, 10));
     }
+
+    [Fact]
+    public void TheHandOverHeldForAPlayerCanBeRead()
+    {
+        var hold = new HandOverHold();
+        var handOver = For(4) with { Carried = [3] };
+        hold.Hold(2, handOver, 7, 100);
+
+        Assert.Equal(handOver, hold.HandOverOf(4));
+        Assert.Null(hold.HandOverOf(5));
+    }
 }

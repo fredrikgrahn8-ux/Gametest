@@ -6,9 +6,11 @@ using Npgsql;
 namespace Gametest.Services.Economy;
 
 /// <summary>
-/// The ledger in PostgreSQL: four tables dropped and made again at start, and one transaction per booking. The order is
-/// that of <see cref="LedgerBook.Book"/>: <see cref="Transfer.Check"/> first, then the key, then the balance of a holder.
-/// A refusal is rolled back, and one row in <c>ledger_rejected</c> is written after it.
+/// The ledger in PostgreSQL: five tables dropped and made again at start, and one transaction per booking. The order is
+/// that of <see cref="LedgerBook.Book"/>: <see cref="Transfer.Check"/> first, then the key (and that a thing is made once), then the balance of
+/// the giving holder, then that the taking holder of a thing does not hold it already. Every row has an asset; a balance is kept per
+/// account and asset. A thing booked to the ground writes its place in <c>ledger_places</c> in the same transaction, and
+/// one taken off the ground deletes it. A refusal is rolled back, and one row in <c>ledger_rejected</c> is written after it.
 /// </summary>
 public sealed class PostgresLedgerStore : ILedgerStore
 {
@@ -16,35 +18,53 @@ public sealed class PostgresLedgerStore : ILedgerStore
     public static readonly TimeSpan WaitAtStart = TimeSpan.FromSeconds(30);
 
     private const string Schema = """
-        DROP TABLE IF EXISTS ledger_rejected, ledger_entries, ledger_balances, ledger_transfers;
-        CREATE TABLE ledger_transfers (key text PRIMARY KEY, from_account text, to_account text, amount bigint CHECK (amount > 0), reason text, booked_at timestamptz);
-        CREATE TABLE ledger_entries (id bigserial PRIMARY KEY, transfer_key text NOT NULL REFERENCES ledger_transfers (key), account text NOT NULL, amount bigint NOT NULL);
-        CREATE TABLE ledger_balances (account text PRIMARY KEY, balance bigint NOT NULL);
-        CREATE TABLE ledger_rejected (id bigserial PRIMARY KEY, key text NOT NULL, outcome smallint NOT NULL, at timestamptz NOT NULL);
+        DROP TABLE IF EXISTS ledger_places, ledger_rejected, ledger_entries, ledger_balances, ledger_transfers;
+        CREATE TABLE ledger_transfers (key text PRIMARY KEY, from_account text, to_account text, amount bigint CHECK (amount > 0), reason text, booked_at timestamptz, asset text NOT NULL DEFAULT 'cells');
+        CREATE TABLE ledger_entries (id bigserial PRIMARY KEY, transfer_key text NOT NULL REFERENCES ledger_transfers (key), account text NOT NULL, amount bigint NOT NULL, asset text NOT NULL DEFAULT 'cells');
+        CREATE TABLE ledger_balances (account text NOT NULL, asset text NOT NULL DEFAULT 'cells', balance bigint NOT NULL, PRIMARY KEY (account, asset));
+        CREATE TABLE ledger_rejected (id bigserial PRIMARY KEY, key text NOT NULL, outcome smallint NOT NULL, at timestamptz NOT NULL, asset text NOT NULL DEFAULT 'cells');
+        CREATE TABLE ledger_places (asset text PRIMARY KEY, x_cm int NOT NULL, z_cm int NOT NULL);
+        CREATE UNIQUE INDEX ledger_things_minted_once ON ledger_transfers (asset) WHERE asset <> 'cells' AND from_account LIKE 'source:%';
         """;
 
+    // Untargeted ON CONFLICT: a key booked before and a thing made before (ledger_things_minted_once) both insert 0 rows, a Duplicate.
     private const string InsertTransfer =
-        "INSERT INTO ledger_transfers (key, from_account, to_account, amount, reason, booked_at) VALUES ($1, $2, $3, $4, $5, now()) ON CONFLICT DO NOTHING";
+        "INSERT INTO ledger_transfers (key, from_account, to_account, amount, reason, booked_at, asset) VALUES ($1, $2, $3, $4, $5, now(), $6) ON CONFLICT DO NOTHING";
 
-    // Both accounts get a row, in name order, then both rows are locked in name order: two opposite transfers never wait on each other in a circle.
+    // Both accounts get a row for the asset, in account order, then both rows (one asset) are locked in that order: two
+    // opposite transfers never wait on each other in a circle.
     private const string EnsureBalances =
-        "INSERT INTO ledger_balances (account, balance) SELECT a, 0 FROM unnest($1::text[]) AS t(a) ORDER BY a ON CONFLICT DO NOTHING";
+        "INSERT INTO ledger_balances (account, asset, balance) SELECT a, $2, 0 FROM unnest($1::text[]) AS t(a) ORDER BY a ON CONFLICT DO NOTHING";
 
     private const string LockBalances =
-        "SELECT account, balance FROM ledger_balances WHERE account = ANY($1::text[]) ORDER BY account FOR UPDATE";
+        "SELECT account, balance FROM ledger_balances WHERE account = ANY($1::text[]) AND asset = $2 ORDER BY account FOR UPDATE";
 
-    private const string AddToBalance = "UPDATE ledger_balances SET balance = balance + $2 WHERE account = $1";
+    private const string AddToBalance = "UPDATE ledger_balances SET balance = balance + $2 WHERE account = $1 AND asset = $3";
 
-    private const string InsertEntry = "INSERT INTO ledger_entries (transfer_key, account, amount) VALUES ($1, $2, $3)";
+    private const string InsertEntry = "INSERT INTO ledger_entries (transfer_key, account, amount, asset) VALUES ($1, $2, $3, $4)";
 
-    private const string InsertRejected = "INSERT INTO ledger_rejected (key, outcome, at) VALUES ($1, $2, now())";
+    private const string InsertRejected = "INSERT INTO ledger_rejected (key, outcome, at, asset) VALUES ($1, $2, now(), $3)";
 
+    private const string PutPlace =
+        "INSERT INTO ledger_places (asset, x_cm, z_cm) VALUES ($1, $2, $3) ON CONFLICT (asset) DO UPDATE SET x_cm = EXCLUDED.x_cm, z_cm = EXCLUDED.z_cm";
+
+    private const string DeletePlace = "DELETE FROM ledger_places WHERE asset = $1";
+
+    // The holders are the players and the ground, as LedgerAccount.IsHolder says.
     private const string SumQuery = """
         SELECT
-          (SELECT COALESCE(SUM(balance), 0)::bigint FROM ledger_balances WHERE account LIKE 'player:%'),
-          (SELECT COALESCE(SUM(amount), 0)::bigint FROM ledger_transfers WHERE from_account LIKE 'source:%'),
-          (SELECT COALESCE(SUM(amount), 0)::bigint FROM ledger_transfers WHERE to_account LIKE 'sink:%'),
-          (SELECT COUNT(*) FROM ledger_transfers)
+          (SELECT COALESCE(SUM(balance), 0)::bigint FROM ledger_balances WHERE asset = $1 AND (account LIKE 'player:%' OR account = 'ground')),
+          (SELECT COALESCE(SUM(amount), 0)::bigint FROM ledger_transfers WHERE asset = $1 AND from_account LIKE 'source:%'),
+          (SELECT COALESCE(SUM(amount), 0)::bigint FROM ledger_transfers WHERE asset = $1 AND to_account LIKE 'sink:%'),
+          (SELECT COUNT(*) FROM ledger_transfers WHERE asset = $1)
+        """;
+
+    // Only valid assets are ever booked, so every asset other than cells is a thing; COLLATE "C" orders as ordinal does.
+    private const string ThingsQuery = """
+        SELECT b.asset, b.account, COALESCE(p.x_cm, 0), COALESCE(p.z_cm, 0)
+        FROM ledger_balances b LEFT JOIN ledger_places p ON p.asset = b.asset AND b.account = 'ground'
+        WHERE b.balance = 1 AND b.asset <> 'cells' AND (b.account LIKE 'player:%' OR b.account = 'ground')
+        ORDER BY b.asset COLLATE "C"
         """;
 
     private readonly NpgsqlDataSource dataSource;
@@ -86,28 +106,34 @@ public sealed class PostgresLedgerStore : ILedgerStore
         }
     }
 
-    public async Task<BookOutcome> BookAsync(Transfer transfer, CancellationToken cancellationToken)
+    public Task<BookOutcome> BookAsync(Transfer transfer, CancellationToken cancellationToken) =>
+        BookAsync(transfer, 0, 0, cancellationToken);
+
+    public async Task<BookOutcome> BookAsync(Transfer transfer, int xCm, int zCm, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(transfer);
         var outcome = Transfer.Check(transfer);
         if (outcome == BookOutcome.Booked)
         {
-            outcome = await TryBookAsync(transfer, cancellationToken).ConfigureAwait(false);
+            outcome = await TryBookAsync(transfer, xCm, zCm, cancellationToken).ConfigureAwait(false);
         }
 
         if (outcome != BookOutcome.Booked)
         {
-            await RejectAsync(transfer.Key ?? string.Empty, outcome, cancellationToken).ConfigureAwait(false);
+            await RejectAsync(transfer.Key ?? string.Empty, transfer.Asset ?? string.Empty, outcome, cancellationToken).ConfigureAwait(false);
         }
 
         return outcome;
     }
 
-    public async Task<LedgerSum> SumAsync(CancellationToken cancellationToken)
+    public Task<LedgerSum> SumAsync(CancellationToken cancellationToken) => SumAsync(LedgerAssets.Cells, cancellationToken);
+
+    public async Task<LedgerSum> SumAsync(string asset, CancellationToken cancellationToken)
     {
         var command = dataSource.CreateCommand(SumQuery);
         await using (command.ConfigureAwait(false))
         {
+            command.Parameters.Add(new NpgsqlParameter { Value = asset });
             var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
@@ -117,16 +143,36 @@ public sealed class PostgresLedgerStore : ILedgerStore
         }
     }
 
-    private async Task<BookOutcome> TryBookAsync(Transfer t, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<ThingHolding>> ThingsAsync(CancellationToken cancellationToken)
+    {
+        var command = dataSource.CreateCommand(ThingsQuery);
+        await using (command.ConfigureAwait(false))
+        {
+            var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                var things = new List<ThingHolding>();
+                while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    things.Add(new ThingHolding(reader.GetString(0), reader.GetString(1), reader.GetInt32(2), reader.GetInt32(3)));
+                }
+
+                return things;
+            }
+        }
+    }
+
+    private async Task<BookOutcome> TryBookAsync(Transfer t, int xCm, int zCm, CancellationToken cancellationToken)
     {
         _ = LedgerAccount.TryParse(t.From, out var from);
+        _ = LedgerAccount.TryParse(t.To, out var to);
         var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using (connection.ConfigureAwait(false))
         {
             var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
             await using (transaction.ConfigureAwait(false))
             {
-                var inserted = await RunAsync(connection, transaction, InsertTransfer, cancellationToken, t.Key, t.From, t.To, t.Amount, t.Reason).ConfigureAwait(false);
+                var inserted = await RunAsync(connection, transaction, InsertTransfer, cancellationToken, t.Key, t.From, t.To, t.Amount, t.Reason, t.Asset).ConfigureAwait(false);
                 if (inserted == 0)
                 {
                     await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
@@ -134,53 +180,71 @@ public sealed class PostgresLedgerStore : ILedgerStore
                 }
 
                 var accounts = new[] { t.From, t.To }.Order(StringComparer.Ordinal).ToArray();
-                await RunAsync(connection, transaction, EnsureBalances, cancellationToken, new object[] { accounts }).ConfigureAwait(false);
-                var fromBalance = await LockAsync(connection, transaction, t.From, accounts, cancellationToken).ConfigureAwait(false);
-                if (from.Kind == AccountKind.Holder && fromBalance < t.Amount)
+                await RunAsync(connection, transaction, EnsureBalances, cancellationToken, accounts, t.Asset).ConfigureAwait(false);
+                var (fromBalance, toBalance) = await LockAsync(connection, transaction, t, accounts, cancellationToken).ConfigureAwait(false);
+                var refusal = from.IsHolder && fromBalance < t.Amount ? BookOutcome.Lacking
+                    : to.IsHolder && LedgerAssets.IsThing(t.Asset) && toBalance >= 1 ? BookOutcome.Invalid
+                    : BookOutcome.Booked;
+                if (refusal != BookOutcome.Booked)
                 {
                     await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
-                    return BookOutcome.Lacking;
+                    return refusal;
                 }
 
-                await RunAsync(connection, transaction, InsertEntry, cancellationToken, t.Key, t.From, -t.Amount).ConfigureAwait(false);
-                await RunAsync(connection, transaction, InsertEntry, cancellationToken, t.Key, t.To, t.Amount).ConfigureAwait(false);
-                await RunAsync(connection, transaction, AddToBalance, cancellationToken, t.From, -t.Amount).ConfigureAwait(false);
-                await RunAsync(connection, transaction, AddToBalance, cancellationToken, t.To, t.Amount).ConfigureAwait(false);
+                await RunAsync(connection, transaction, InsertEntry, cancellationToken, t.Key, t.From, -t.Amount, t.Asset).ConfigureAwait(false);
+                await RunAsync(connection, transaction, InsertEntry, cancellationToken, t.Key, t.To, t.Amount, t.Asset).ConfigureAwait(false);
+                await RunAsync(connection, transaction, AddToBalance, cancellationToken, t.From, -t.Amount, t.Asset).ConfigureAwait(false);
+                await RunAsync(connection, transaction, AddToBalance, cancellationToken, t.To, t.Amount, t.Asset).ConfigureAwait(false);
+                if (from.Kind == AccountKind.Ground)
+                {
+                    await RunAsync(connection, transaction, DeletePlace, cancellationToken, t.Asset).ConfigureAwait(false);
+                }
+
+                if (to.Kind == AccountKind.Ground)
+                {
+                    await RunAsync(connection, transaction, PutPlace, cancellationToken, t.Asset, xCm, zCm).ConfigureAwait(false);
+                }
+
                 await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
                 return BookOutcome.Booked;
             }
         }
     }
 
-    private static async Task<long> LockAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, string from, string[] accounts, CancellationToken cancellationToken)
+    private static async Task<(long From, long To)> LockAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Transfer t, string[] accounts, CancellationToken cancellationToken)
     {
-        var command = new NpgsqlCommand(LockBalances, connection, transaction) { Parameters = { new() { Value = accounts } } };
+        var command = new NpgsqlCommand(LockBalances, connection, transaction) { Parameters = { new() { Value = accounts }, new() { Value = t.Asset } } };
         await using (command.ConfigureAwait(false))
         {
             var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
-                var balance = 0L;
+                var (fromBalance, toBalance) = (0L, 0L);
                 while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
                 {
-                    if (reader.GetString(0) == from)
+                    if (reader.GetString(0) == t.From)
                     {
-                        balance = reader.GetInt64(1);
+                        fromBalance = reader.GetInt64(1);
+                    }
+                    else
+                    {
+                        toBalance = reader.GetInt64(1);
                     }
                 }
 
-                return balance;
+                return (fromBalance, toBalance);
             }
         }
     }
 
-    private async Task RejectAsync(string key, BookOutcome outcome, CancellationToken cancellationToken)
+    private async Task RejectAsync(string key, string asset, BookOutcome outcome, CancellationToken cancellationToken)
     {
         var command = dataSource.CreateCommand(InsertRejected);
         await using (command.ConfigureAwait(false))
         {
             command.Parameters.Add(new NpgsqlParameter { Value = key.Length > 96 ? key[..96] : key });
             command.Parameters.Add(new NpgsqlParameter { Value = (short)outcome });
+            command.Parameters.Add(new NpgsqlParameter { Value = asset });
             await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
     }

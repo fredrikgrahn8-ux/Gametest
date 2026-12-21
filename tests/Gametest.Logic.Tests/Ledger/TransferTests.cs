@@ -101,4 +101,75 @@ public class TransferTests
         Assert.Equal(3, (byte)BookOutcome.UnknownAccount);
         Assert.Equal(4, (byte)BookOutcome.Lacking);
     }
+
+    private static Transfer Thing(string from = "source:world-placed", string to = "ground", long amount = 1, string asset = "crate-1") =>
+        new("place-crate-1", from, to, amount, "place", asset);
+
+    [Fact]
+    public void TheAssetIsCellsUnlessSaid() => Assert.Equal("cells", Make().Asset);
+
+    [Theory]
+    [InlineData("cells", BookOutcome.Booked)]
+    [InlineData("crate-1", BookOutcome.Booked)]
+    [InlineData("crate-2147483647", BookOutcome.Booked)]
+    [InlineData("crate-2147483648", BookOutcome.Invalid)]
+    [InlineData("crate-0", BookOutcome.Invalid)]
+    [InlineData("crate-01", BookOutcome.Invalid)]
+    [InlineData("crate--1", BookOutcome.Invalid)]
+    [InlineData("crate-+1", BookOutcome.Invalid)]
+    [InlineData("crate-", BookOutcome.Invalid)]
+    [InlineData("crate-1a", BookOutcome.Invalid)]
+    [InlineData("crate-١", BookOutcome.Invalid)]
+    [InlineData("Cells", BookOutcome.Invalid)]
+    [InlineData("cell", BookOutcome.Invalid)]
+    [InlineData("crate1", BookOutcome.Invalid)]
+    [InlineData("box-1", BookOutcome.Invalid)]
+    [InlineData("", BookOutcome.Invalid)]
+    public void TheAssetIsCellsOrACrateWithACanonicalPositiveId(string asset, BookOutcome expected) =>
+        Assert.Equal(expected, Transfer.Check(asset == "cells" ? Make(amount: 1) with { Asset = asset } : Thing(asset: asset)));
+
+    [Fact]
+    public void ANullAssetIsInvalid() => Assert.Equal(BookOutcome.Invalid, Transfer.Check(Make() with { Asset = null! }));
+
+    [Theory]
+    [InlineData(0, BookOutcome.Invalid)]
+    [InlineData(1, BookOutcome.Booked)]
+    [InlineData(2, BookOutcome.Invalid)]
+    public void AThingMovesExactlyOne(long amount, BookOutcome expected) =>
+        Assert.Equal(expected, Transfer.Check(Thing(amount: amount)));
+
+    [Fact]
+    public void ABadAssetIsReportedBeforeAnUnknownAccount() =>
+        Assert.Equal(BookOutcome.Invalid, Transfer.Check(Thing(from: "bank:1", asset: "crate-0")));
+
+    [Theory]
+    [InlineData("source:world-placed", "ground")]
+    [InlineData("ground", "player:1")]
+    [InlineData("player:1", "ground")]
+    [InlineData("player:1", "player:2")]
+    [InlineData("ground", "sink:trial-upkeep")]
+    public void AThingMovesBetweenTheGroundPlayersSourcesAndSinks(string from, string to) =>
+        Assert.Equal(BookOutcome.Booked, Transfer.Check(Thing(from: from, to: to)));
+
+    [Theory]
+    [InlineData("source:trial-grant", "ground")]
+    [InlineData("ground", "player:1")]
+    [InlineData("player:1", "ground")]
+    [InlineData("ground", "sink:trial-upkeep")]
+    public void TheGroundHoldsNoCells(string from, string to) =>
+        Assert.Equal(BookOutcome.Invalid, Transfer.Check(Make(from: from, to: to)));
+
+    [Fact]
+    public void TheGroundCannotGiveToItself() =>
+        Assert.Equal(BookOutcome.Invalid, Transfer.Check(Thing(from: "ground", to: "ground")));
+
+    [Fact]
+    public void ACrateAssetIsWrittenWithItsId()
+    {
+        Assert.Equal("crate-7", LedgerAssets.Crate(7));
+        Assert.True(LedgerAssets.IsThing("crate-7"));
+        Assert.False(LedgerAssets.IsThing("cells"));
+        Assert.False(LedgerAssets.IsThing(null));
+        Assert.Throws<ArgumentOutOfRangeException>(() => LedgerAssets.Crate(0));
+    }
 }

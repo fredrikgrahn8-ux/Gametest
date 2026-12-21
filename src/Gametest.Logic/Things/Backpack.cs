@@ -12,6 +12,7 @@ public static class Backpack
     /// <summary>
     /// Whether <paramref name="thing"/> fits beside what is <paramref name="carried"/>: both sums must stay within
     /// the limits. Weight is checked first, so a thing that is too heavy and too big is <see cref="BackpackFit.TooHeavy"/>.
+    /// A null among the carried things throws <see cref="ArgumentException"/>.
     /// </summary>
     public static BackpackFit Fits(IReadOnlyList<CrateMeasures> carried, CrateMeasures thing)
     {
@@ -21,6 +22,11 @@ public static class Backpack
         long volume = thing.VolumeMl;
         foreach (var c in carried)
         {
+            if (c is null)
+            {
+                throw new ArgumentException("A carried thing is null.", nameof(carried));
+            }
+
             weight += c.WeightG;
             volume += c.VolumeMl;
         }

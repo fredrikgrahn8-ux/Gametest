@@ -16,39 +16,39 @@ internal static class LedgerReader
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
 
         var transfers = new List<LedgerTransferRow>();
-        await using (var command = new NpgsqlCommand("SELECT key, from_account, to_account, amount FROM ledger_transfers", connection, transaction))
+        await using (var command = new NpgsqlCommand("SELECT key, from_account, to_account, amount, asset FROM ledger_transfers", connection, transaction))
         await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
         {
             while (await reader.ReadAsync(cancellationToken))
             {
-                transfers.Add(new LedgerTransferRow(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetInt64(3)));
+                transfers.Add(new LedgerTransferRow(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetInt64(3), reader.GetString(4)));
             }
         }
 
         var balances = new List<LedgerBalanceRow>();
-        await using (var command = new NpgsqlCommand("SELECT account, balance FROM ledger_balances", connection, transaction))
+        await using (var command = new NpgsqlCommand("SELECT account, balance, asset FROM ledger_balances", connection, transaction))
         await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
         {
             while (await reader.ReadAsync(cancellationToken))
             {
-                balances.Add(new LedgerBalanceRow(reader.GetString(0), reader.GetInt64(1)));
+                balances.Add(new LedgerBalanceRow(reader.GetString(0), reader.GetInt64(1), reader.GetString(2)));
             }
         }
 
         var entries = new List<LedgerEntryRow>();
-        await using (var command = new NpgsqlCommand("SELECT transfer_key, account, amount FROM ledger_entries ORDER BY id", connection, transaction))
+        await using (var command = new NpgsqlCommand("SELECT transfer_key, account, amount, asset FROM ledger_entries ORDER BY id", connection, transaction))
         await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
         {
             while (await reader.ReadAsync(cancellationToken))
             {
-                entries.Add(new LedgerEntryRow(reader.GetString(0), reader.GetString(1), reader.GetInt64(2)));
+                entries.Add(new LedgerEntryRow(reader.GetString(0), reader.GetString(1), reader.GetInt64(2), reader.GetString(3)));
             }
         }
 
         long duplicates;
         long refused;
         await using (var command = new NpgsqlCommand(
-            "SELECT count(*) FILTER (WHERE outcome = @duplicate), count(*) FILTER (WHERE outcome <> @duplicate) FROM ledger_rejected", connection, transaction))
+            "SELECT count(*) FILTER (WHERE outcome = @duplicate), count(*) FILTER (WHERE outcome <> @duplicate) FROM ledger_rejected WHERE asset = 'cells'", connection, transaction))
         {
             command.Parameters.AddWithValue("duplicate", DuplicateOutcome);
             await using var reader = await command.ExecuteReaderAsync(cancellationToken);

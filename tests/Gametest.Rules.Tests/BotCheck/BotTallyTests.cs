@@ -42,6 +42,21 @@ public class BotTallyTests
     }
 
     [Fact]
+    public void ABackpackNowIsTakenAndTheLastCarriedIdsKept()
+    {
+        var tally = new BotTally(0, WalkPattern.Crowd, T);
+        Assert.Empty(tally.Carried);
+        tally.Take(WelcomeAt(7, 0), T);
+        var crate = new ThingSeen(4, 0, 0, CrateRecipeWire.Of(Gametest.Logic.Things.CrateRecipe.First));
+
+        tally.Take(Codec.Decode(Codec.Encode(new BackpackNow([crate], 0))), T + TimeSpan.FromSeconds(1));
+        Assert.Equal([4], tally.Carried);
+
+        tally.Take(new BackpackNow([], 5), T + TimeSpan.FromSeconds(2));
+        Assert.Empty(tally.Carried);
+    }
+
+    [Fact]
     public void ARecordLineWithoutPutBacksIsAnHonestOneWithNone()
     {
         var record = BotTally.ParseLine("""{"player":7,"welcomedAt":"2026-12-17T12:00:00.0000000Z","leftAt":"2026-12-17T12:01:00.0000000Z","handOvers":4}""");

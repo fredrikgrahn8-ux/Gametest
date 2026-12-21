@@ -42,6 +42,10 @@ public readonly record struct State(
 [UnionTag(typeof(TracesNear), 14)]
 [UnionTag(typeof(CoarseMarks), 15)]
 [UnionTag(typeof(ThingsNear), 16)]
+[UnionTag(typeof(PickUp), 17)]
+[UnionTag(typeof(PutDown), 18)]
+[UnionTag(typeof(GiveThing), 19)]
+[UnionTag(typeof(BackpackNow), 20)]
 public interface IMessage
 {
 }
@@ -382,3 +386,63 @@ public readonly record struct ThingSeen(
 public sealed record ThingsNear(
     [property: Key(0)] uint Turn,
     [property: Key(1)] ThingSeen[] Things) : IMessage;
+
+/// <summary>
+/// Client to server, reliable: pick up the crate <paramref name="ThingId"/>, which must lie within
+/// <c>Gametest.Rules.Cell.PickUpReachCm</c> of the player's feet; 0 for the nearest crate in reach. The answer is a
+/// <see cref="BackpackNow"/>, once the ledger has booked it or when it is refused.
+/// </summary>
+[MessagePackObject]
+public sealed record PickUp([property: Key(0)] int ThingId) : IMessage;
+
+/// <summary>
+/// Client to server, reliable: put the carried crate <paramref name="ThingId"/> down at the player's feet; 0 for the
+/// first crate carried. The answer is a <see cref="BackpackNow"/>.
+/// </summary>
+[MessagePackObject]
+public sealed record PutDown([property: Key(0)] int ThingId) : IMessage;
+
+/// <summary>
+/// Client to server, reliable: hand the carried crate <paramref name="ThingId"/> (0 for the first carried) to the
+/// player <paramref name="ToPlayer"/>, who must be on the same cell server within <c>Gametest.Rules.Cell.GiveReachCm</c>.
+/// The answer is a <see cref="BackpackNow"/> to both.
+/// </summary>
+[MessagePackObject]
+public sealed record GiveThing(
+    [property: Key(0)] int ThingId,
+    [property: Key(1)] int ToPlayer) : IMessage;
+
+/// <summary>Why the server refused a <see cref="PickUp"/>, <see cref="PutDown"/> or <see cref="GiveThing"/>, as a byte in <see cref="BackpackNow"/>.</summary>
+public enum ThingRefusal : byte
+{
+    /// <summary>Nothing was refused.</summary>
+    None = 0,
+
+    /// <summary>No crate, or not that one, lies within reach.</summary>
+    OutOfReach = 1,
+
+    /// <summary>The crate would take the backpack past its weight.</summary>
+    TooHeavy = 2,
+
+    /// <summary>The crate would take the backpack past its volume.</summary>
+    TooBig = 3,
+
+    /// <summary>The player does not carry that crate.</summary>
+    NotYours = 4,
+
+    /// <summary>Someone else has it, or a change of its owner is on its way.</summary>
+    NotFree = 5,
+
+    /// <summary>The receiver is not on this cell server, or not within reach.</summary>
+    NoOneToGive = 6,
+}
+
+/// <summary>
+/// Server to client, reliable: the crates the receiver carries now (each with its recipe; its place is 0, 0), and
+/// <paramref name="Refusal"/>, a <see cref="ThingRefusal"/> as a byte, 0 when nothing was refused. Sent after a
+/// welcome and a hand-over, whenever the carried crates change, and whenever an action is refused.
+/// </summary>
+[MessagePackObject]
+public sealed record BackpackNow(
+    [property: Key(0)] ThingSeen[] Carried,
+    [property: Key(1)] byte Refusal) : IMessage;

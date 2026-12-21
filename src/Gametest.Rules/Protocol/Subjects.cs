@@ -18,8 +18,25 @@ public static class Subjects
     /// <summary>The economy service answers the ledger's totals here.</summary>
     public const string EconomySum = "service.economy.sum";
 
+    /// <summary>The economy service answers who holds each thing here.</summary>
+    public const string EconomyThings = "service.economy.things";
+
     /// <summary>Outside <c>world.&gt;</c>, so the world module does not hear its own news.</summary>
     public const string PartitionChanged = "partition.changed";
+
+    /// <summary>
+    /// The root the economy's answers to the things requests come back under. It must not be under <c>_INBOX</c>:
+    /// the NATS client library routes every subject below its inbox prefix through its own request-reply mux, which
+    /// takes exact subject names only, so a wildcard subscription there never receives anything.
+    /// </summary>
+    public const string ThingsAnswersRoot = "answers.things";
+
+    /// <summary><c>answers.things.&lt;unique&gt;.&gt;</c>: one listener's wildcard for the things answers; the turn is the last token of a reply subject.</summary>
+    public static string ThingsAnswers(string unique)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(unique);
+        return $"{ThingsAnswersRoot}.{unique}.>";
+    }
 
     private static readonly string[] CellKinds = ["joined", "left", "state", "handover", "shadows", "taken"];
 

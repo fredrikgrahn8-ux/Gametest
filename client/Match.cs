@@ -4,6 +4,7 @@ using System.Net;
 using System.Net.Sockets;
 using Gametest.Client.Net;
 using Gametest.Logic;
+using Gametest.Logic.Things;
 using Gametest.Rules;
 using Gametest.Rules.Bodies;
 using Gametest.Rules.Camera;
@@ -45,6 +46,8 @@ public partial class Match : Node3D
     private const int FallsBeforeWarning = 3;
     private const ulong SmokeWelcomeLimitMs = 15_000;
     private const ulong HitShownMs = 1_000;
+    private const ulong RefusalShownMs = 3_000;
+    private const int PickUpReachCm = 200;
 
     private readonly Dictionary<int, (Player Node, Interpolator Interpolator, GaitTracker Gait)> others = [];
 
@@ -97,6 +100,13 @@ public partial class Match : Node3D
     private Label channelsPanel = null!;
     private Label suitLine = null!;
     private Label hitLine = null!;
+    private Label backpackLine = null!;
+    private Label refusalLine = null!;
+    private ulong refusalAtMs;
+    private bool pickUpWasDown;
+    private bool putDownWasDown;
+    private bool giveWasDown;
+    private ThingSeen[] carried = [];
     private ulong hitLineAtMs;
     private bool downed;
     private int? childPid;
@@ -328,6 +338,31 @@ public partial class Match : Node3D
         };
         suitLine.AddThemeFontSizeOverride("font_size", 24);
         hud.AddChild(suitLine);
+        backpackLine = new Label
+        {
+            Visible = false,
+            AnchorTop = 1,
+            AnchorBottom = 1,
+            OffsetLeft = 16,
+            OffsetRight = 516,
+            OffsetTop = -84,
+            OffsetBottom = -48,
+        };
+        backpackLine.AddThemeFontSizeOverride("font_size", 24);
+        hud.AddChild(backpackLine);
+        refusalLine = new Label
+        {
+            Visible = false,
+            AnchorLeft = 0.5f,
+            AnchorRight = 0.5f,
+            OffsetLeft = -300,
+            OffsetRight = 300,
+            OffsetTop = 120,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Modulate = Colors.Orange,
+        };
+        refusalLine.AddThemeFontSizeOverride("font_size", 24);
+        hud.AddChild(refusalLine);
         channelsPanel = new Label
         {
             Visible = false,
@@ -476,6 +511,11 @@ public partial class Match : Node3D
             ShowPerception("");
         }
 
+        if (refusalLine.Visible && now - refusalAtMs >= RefusalShownMs)
+        {
+            refusalLine.Visible = false;
+        }
+
         if (hitLine.Visible && now - hitLineAtMs >= HitShownMs)
         {
             hitLine.Visible = false;
@@ -526,6 +566,7 @@ public partial class Match : Node3D
             }
 
             channelsWasDown = channelsDown;
+            BackpackKeys();
         }
 
         ShowLock((long)now);
@@ -1231,6 +1272,9 @@ public partial class Match : Node3D
             case ThingsNear things when welcome is not null:
                 crates.ShowThings(things, OnGround);
                 break;
+            case BackpackNow now when welcome is not null:
+                ShowBackpack(now);
+                break;
             case CoarseMarks marks when welcome is not null:
                 coarse.ShowMarks(marks);
                 break;
@@ -1425,6 +1469,95 @@ public partial class Match : Node3D
         }
     }
 
+    /// <summary>
+    /// The press edges of E, G and R: pick up the nearest crate the client sees within reach (0 when it sees none, the
+    /// server may know better), put down the first carried crate, give it to the nearest player within reach.
+    /// </summary>
+    private void BackpackKeys()
+    {
+        var pickUpDown = Input.IsActionPressed("pick_up");
+        if (pickUpDown && !pickUpWasDown)
+        {
+            connection?.SendReliable(new PickUp(ThingPick.NearestCrate(crates.Seen, (int)Math.Round(x * 100f), (int)Math.Round(z * 100f), PickUpReachCm, [.. carried.Select(c => c.Id)])));
+            GD.Print("match: pick up");
+        }
+
+        pickUpWasDown = pickUpDown;
+        var putDownDown = Input.IsActionPressed("put_down");
+        if (putDownDown && !putDownWasDown)
+        {
+            connection?.SendReliable(new PutDown(carried.Length > 0 ? carried[0].Id : 0));
+            GD.Print("match: put down");
+        }
+
+        putDownWasDown = putDownDown;
+        var giveDown = Input.IsActionPressed("give");
+        if (giveDown && !giveWasDown)
+        {
+            Give();
+        }
+
+        giveWasDown = giveDown;
+    }
+
+    private void Give()
+    {
+        var ownX = (int)Math.Round(x * 100f);
+        var ownZ = (int)Math.Round(z * 100f);
+        // A drawn node lies in the drawn frame, DrawShift off the world; WorldCm puts it back beside the own place.
+        var players = others.Select(o => (o.Key, ground.WorldCm(o.Value.Node.Position.X), ground.WorldCm(o.Value.Node.Position.Z)));
+        var to = ThingPick.NearestPlayer(players, ownX, ownZ);
+        if (to == 0)
+        {
+            // Not even a player drawn: say so here, nothing is sent.
+            ShowRefusal((byte)ThingRefusal.NoOneToGive);
+            return;
+        }
+
+        connection?.SendReliable(new GiveThing(carried.Length > 0 ? carried[0].Id : 0, to));
+        GD.Print($"match: give to {to}");
+    }
+
+    private void ShowBackpack(BackpackNow now)
+    {
+        carried = now.Carried ?? [];
+        var measures = new List<CrateMeasures>();
+        foreach (var thing in carried)
+        {
+            try
+            {
+                measures.Add(CrateMeasures.Of(thing.Recipe.ToRecipe()));
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                // A recipe out of range is not drawn or counted.
+            }
+        }
+
+        var text = BackpackText.Line(measures);
+        backpackLine.Text = text;
+        backpackLine.Visible = text.Length > 0;
+        GD.Print($"match: backpack carries {carried.Length}: {text}");
+        if (now.Refusal != 0)
+        {
+            ShowRefusal(now.Refusal);
+        }
+    }
+
+    private void ShowRefusal(byte refusal)
+    {
+        var words = BackpackText.Refusal(refusal);
+        if (words.Length == 0)
+        {
+            return;
+        }
+
+        refusalLine.Text = words;
+        refusalLine.Visible = true;
+        refusalAtMs = Time.GetTicksMsec();
+        GD.Print($"match: refused: {words}");
+    }
+
     private void ShowChannels()
     {
         var lines = ChannelPanel.Lines(lastYou ?? new You(0, 0, 0));
@@ -1451,6 +1584,9 @@ public partial class Match : Node3D
     private void OnWelcome(Welcome w)
     {
         welcome = w;
+        carried = [];
+        backpackLine.Visible = false;
+        refusalLine.Visible = false;
         workSites.Visible = w.WorkSites;
         dayClock.Sample(w.DayMs, w.DayFixed, (long)Time.GetTicksMsec());
         weather = w.Weather;

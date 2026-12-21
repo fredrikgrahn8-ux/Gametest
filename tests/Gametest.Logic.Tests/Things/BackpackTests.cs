@@ -75,4 +75,11 @@ public class BackpackTests
         Assert.Throws<ArgumentNullException>(() => Backpack.Fits(null!, Thing(1, 1)));
         Assert.Throws<ArgumentNullException>(() => Backpack.Fits([], null!));
     }
+
+    [Fact]
+    public void ANullAmongTheCarriedIsRefusedByName()
+    {
+        var e = Assert.Throws<ArgumentException>(() => Backpack.Fits([Thing(1, 1), null!], Thing(1, 1)));
+        Assert.Equal("carried", e.ParamName);
+    }
 }

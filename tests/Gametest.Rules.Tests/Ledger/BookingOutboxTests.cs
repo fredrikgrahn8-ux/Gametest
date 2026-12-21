@@ -136,4 +136,26 @@ public class BookingOutboxTests
         Assert.Equal(2, outbox.Due(0, 3).Count);
         Assert.Empty(outbox.Due(0, 3));
     }
+
+    [Fact]
+    public void TheSendsOfAWaitingKeyAreCounted()
+    {
+        var outbox = new BookingOutbox();
+        outbox.Add(Req("a"), 0);
+        outbox.Add(Req("b"), 0, sendTwice: true);
+        Assert.Equal(0, outbox.Sends("a"));
+
+        outbox.Due(0);
+        Assert.Equal(1, outbox.Sends("a"));
+        Assert.Equal(2, outbox.Sends("b"));
+
+        outbox.Due(1000);
+        Assert.Equal(2, outbox.Sends("a"));
+        Assert.Equal(3, outbox.Sends("b"));
+
+        outbox.Settle("a", BookOutcome.Duplicate);
+        Assert.Equal(0, outbox.Sends("a"));
+        Assert.Equal(0, outbox.Sends("never"));
+        Assert.Equal(0, outbox.Sends(null!));
+    }
 }

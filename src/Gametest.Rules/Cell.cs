@@ -1,5 +1,8 @@
+using System.Globalization;
 using Gametest.Logic;
+using Gametest.Logic.Ledger;
 using Gametest.Logic.Things;
+using Gametest.Rules.Ledger;
 using Gametest.Rules.Protocol;
 using Gametest.Rules.Sending;
 
@@ -142,20 +145,391 @@ public sealed class Cell
 
     private bool dayIsSet;
 
-    /// <summary>The crates lying on the ground in this cell server, by id; set as a whole.</summary>
-    public IReadOnlyList<(int Id, int XCm, int ZCm, CrateRecipe Recipe)> GroundThings { get; set; } = [];
+    /// <summary>A member picks up a crate whose centre is within this many centimetres of its feet, on the ground plane.</summary>
+    public const int PickUpReachCm = 200;
+
+    /// <summary>A member hands a crate to another member of this cell within this many centimetres.</summary>
+    public const int GiveReachCm = 300;
+
+    /// <summary>
+    /// A member that is to leave while a booking of its things is on its way waits at most this many turns from the
+    /// first turn it was kept (<see cref="WaitsForThings"/>); then it leaves all the same.
+    /// </summary>
+    public const uint ThingsWaitTurns = 40;
+
+    /// <summary>Every <see cref="ThingsAskEveryTurns"/>th turn the cell server asks the ledger where the things are (<see cref="AsksThings"/>).</summary>
+    public const uint ThingsAskEveryTurns = 20;
+
+    private IReadOnlyList<(int Id, int XCm, int ZCm, CrateRecipe Recipe)> groundThings = [];
+
+    // Every crate this cell has been told of, by id, with its recipe: all cells share the preset's list.
+    private readonly Dictionary<int, CrateRecipe> recipes = [];
+
+    // The things whose booking is on its way to the ledger, by thing: no new action is taken on them until it is answered.
+    private readonly Dictionary<int, PendingThing> pending = [];
+
+    // Whether this cell's ground changed since the crates were last sent: they go to every member on the next turn.
+    private bool groundChanged;
+
+    // Whether a things answer has been taken: with crates, nothing is sent before it, so a fresh or replacing cell
+    // shows no crate from the preset that the ledger has moved meanwhile.
+    private bool thingsTaken;
+
+    // The members kept from leaving for a pending booking, with the first turn each was kept.
+    private readonly Dictionary<int, uint> waitingForThings = [];
+
+    // The turn of this cell's last own change of each thing: a booked action, or a hand-over that brought it.
+    private readonly Dictionary<int, uint> changedAt = [];
+
+    /// <summary>
+    /// The crates lying on the ground in this cell server, by id; set as a whole. Each crate set here is also remembered
+    /// with its recipe, so a carried crate's recipe is known by its id (<see cref="BackpackOf"/>); the cell server sets
+    /// the preset's crates at start, and every cell server has the same.
+    /// </summary>
+    public IReadOnlyList<(int Id, int XCm, int ZCm, CrateRecipe Recipe)> GroundThings
+    {
+        get => groundThings;
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            groundThings = value;
+            foreach (var thing in value)
+            {
+                recipes[thing.Id] = thing.Recipe;
+            }
+        }
+    }
+
+    /// <summary>Whether the cell server asks the ledger where the things are after <paramref name="turn"/>: every <see cref="ThingsAskEveryTurns"/>th turn, when the cell knows of a crate.</summary>
+    public bool AsksThings(uint turn) => recipes.Count > 0 && turn % ThingsAskEveryTurns == 0;
+
+    /// <summary>The ids of the crates a member carries, in the order it took them; none for a player that is not a member.</summary>
+    public IReadOnlyList<int> CarriedBy(int playerId) => members.TryGetValue(playerId, out var member) ? [.. member.Carried] : [];
+
+    /// <summary>Whether the player acts in, or receives by, a booking on its way to the ledger.</summary>
+    public bool HasPendingThings(int playerId) => pending.Values.Any(p => p.Actor == playerId || p.Receiver == playerId);
+
+    /// <summary>
+    /// Whether a member that is to leave at <paramref name="turn"/> waits instead, because a booking of its things is on
+    /// its way (<see cref="HasPendingThings"/>): so the hand-over carries what the ledger booked. It waits at most
+    /// <see cref="ThingsWaitTurns"/> turns from the first turn it was kept; then, or once nothing is pending, it leaves.
+    /// </summary>
+    public bool WaitsForThings(int playerId, uint turn)
+    {
+        if (!HasPendingThings(playerId))
+        {
+            waitingForThings.Remove(playerId);
+            return false;
+        }
+
+        if (!waitingForThings.TryGetValue(playerId, out var since))
+        {
+            waitingForThings[playerId] = turn;
+            return true;
+        }
+
+        return turn - since < ThingsWaitTurns;
+    }
+
+    /// <summary>Whether the booking with this key is one of this cell's things on its way.</summary>
+    public bool IsPendingKey(string key) => pending.Values.Any(p => p.Key == key);
+
+    /// <summary>Whether a booking of the thing is on its way to the ledger.</summary>
+    public bool IsPending(int thingId) => pending.ContainsKey(thingId);
+
+    /// <summary>
+    /// What a member carries, each crate with its recipe (an id without a known recipe is left out), and a refusal;
+    /// null for a player that is not a member.
+    /// </summary>
+    public BackpackNow? BackpackOf(int playerId, ThingRefusal refusal = ThingRefusal.None) =>
+        members.TryGetValue(playerId, out var member) ? BackpackWith(member.Carried, refusal) : null;
+
+    /// <summary>A <see cref="BackpackNow"/> of these crate ids, such as a held hand-over's; an id without a known recipe is left out.</summary>
+    public BackpackNow BackpackWith(IEnumerable<int> carried, ThingRefusal refusal)
+    {
+        ArgumentNullException.ThrowIfNull(carried);
+        return new BackpackNow(
+            [.. carried.Where(recipes.ContainsKey).Select(id => new ThingSeen(id, 0, 0, CrateRecipeWire.Of(recipes[id])))],
+            (byte)refusal);
+    }
+
+    /// <summary>
+    /// A member asks to pick up the crate <paramref name="thingId"/>, or with 0 the nearest free crate, lying within
+    /// <see cref="PickUpReachCm"/> of its feet. Returns the booking to send, and the crate is pending until
+    /// <see cref="Settle"/>; or the refusal: out of reach, not free (pending, or carried by a member), too heavy or too
+    /// big for what it carries and has on its way. A player that is not a member is ignored (no booking, no refusal).
+    /// </summary>
+    public ThingAction TryPickUp(int playerId, int thingId, uint turn)
+    {
+        if (!members.TryGetValue(playerId, out var member))
+        {
+            return ThingAction.Ignored;
+        }
+
+        var inReach = groundThings
+            .Where(t => DistanceCm(member.State, t.XCm, t.ZCm) <= PickUpReachCm)
+            .OrderBy(t => DistanceCm(member.State, t.XCm, t.ZCm)).ThenBy(t => t.Id)
+            .ToList();
+        int index;
+        if (thingId > 0)
+        {
+            if (pending.ContainsKey(thingId) || members.Values.Any(m => m.Carried.Contains(thingId)))
+            {
+                return ThingAction.Refused(ThingRefusal.NotFree);
+            }
+
+            index = inReach.FindIndex(t => t.Id == thingId);
+        }
+        else
+        {
+            if (inReach.Count == 0)
+            {
+                return ThingAction.Refused(ThingRefusal.OutOfReach);
+            }
+
+            index = inReach.FindIndex(t => !pending.ContainsKey(t.Id));
+            if (index < 0)
+            {
+                return ThingAction.Refused(ThingRefusal.NotFree);
+            }
+        }
+
+        if (index < 0)
+        {
+            // A known crate that is neither on this ground nor carried here is held on another cell: not free.
+            var elsewhere = recipes.ContainsKey(thingId) && !groundThings.Any(t => t.Id == thingId);
+            return ThingAction.Refused(elsewhere ? ThingRefusal.NotFree : ThingRefusal.OutOfReach);
+        }
+
+        var thing = inReach[index];
+        if (FitFor(playerId, thing.Recipe) is { } full)
+        {
+            return ThingAction.Refused(full);
+        }
+
+        var booking = ThingBookings.PickUp(thing.Id, playerId, turn);
+        pending[thing.Id] = new PendingThing(booking.Key, ThingMove.PickUp, playerId, playerId, 0, 0);
+        return new ThingAction(booking, ThingRefusal.None);
+    }
+
+    /// <summary>
+    /// A member asks to put down the crate <paramref name="thingId"/> it carries, or with 0 its first free one, at its
+    /// feet. Returns the booking, or the refusal: not free (pending) or not yours (not carried by it).
+    /// </summary>
+    public ThingAction TryPutDown(int playerId, int thingId, uint turn)
+    {
+        if (!members.TryGetValue(playerId, out var member))
+        {
+            return ThingAction.Ignored;
+        }
+
+        if (CarriedOne(member, thingId) is { } refusal)
+        {
+            return ThingAction.Refused(refusal);
+        }
+
+        var id = thingId > 0 ? thingId : member.Carried.First(c => !pending.ContainsKey(c));
+        var booking = ThingBookings.PutDown(id, playerId, turn, member.State.XCm, member.State.ZCm);
+        pending[id] = new PendingThing(booking.Key, ThingMove.PutDown, playerId, playerId, member.State.XCm, member.State.ZCm);
+        return new ThingAction(booking, ThingRefusal.None);
+    }
+
+    /// <summary>
+    /// A member asks to hand the crate <paramref name="thingId"/> it carries, or with 0 its first free one, to
+    /// <paramref name="toPlayer"/>, another member of this cell within <see cref="GiveReachCm"/>. Returns the booking, or
+    /// the refusal: not free, not yours, no one to give to (not a member here, itself, or out of reach), or too heavy
+    /// or too big for the receiver.
+    /// </summary>
+    public ThingAction TryGive(int playerId, int thingId, int toPlayer, uint turn)
+    {
+        if (!members.TryGetValue(playerId, out var member))
+        {
+            return ThingAction.Ignored;
+        }
+
+        if (CarriedOne(member, thingId) is { } refusal)
+        {
+            return ThingAction.Refused(refusal);
+        }
+
+        if (toPlayer == playerId || !members.TryGetValue(toPlayer, out var receiver) || DistanceCm(member.State, receiver.State) > GiveReachCm)
+        {
+            return ThingAction.Refused(ThingRefusal.NoOneToGive);
+        }
+
+        var id = thingId > 0 ? thingId : member.Carried.First(c => !pending.ContainsKey(c));
+        if (recipes.TryGetValue(id, out var recipe) && FitFor(toPlayer, recipe) is { } full)
+        {
+            return ThingAction.Refused(full);
+        }
+
+        var booking = ThingBookings.Give(id, playerId, toPlayer, turn);
+        pending[id] = new PendingThing(booking.Key, ThingMove.Give, playerId, toPlayer, 0, 0);
+        return new ThingAction(booking, ThingRefusal.None);
+    }
+
+    /// <summary>
+    /// The ledger's answer to the booking with <paramref name="key"/>, in <paramref name="turn"/>. Booked applies it:
+    /// ground to backpack, backpack to ground at the place, or backpack to backpack; a member no longer here is left
+    /// out. Any other answer changes nothing: Lacking on a put-down or a hand-over is not yours, the rest not free. The
+    /// thing is no longer pending either way. A Duplicate for a key that was <paramref name="resent"/> is its own
+    /// earlier send, booked with its reply lost, and is applied as Booked. Returns a <see cref="BackpackNow"/> for each
+    /// member concerned; a key that is not pending, such as a crate's placing, gives none.
+    /// </summary>
+    public IReadOnlyList<(int PlayerId, BackpackNow Message)> Settle(string key, BookOutcome outcome, uint turn, bool resent = false)
+    {
+        if (outcome == BookOutcome.Duplicate && resent)
+        {
+            outcome = BookOutcome.Booked;
+        }
+
+        var (thing, move) = pending.FirstOrDefault(p => p.Value.Key == key);
+        if (move is null)
+        {
+            return [];
+        }
+
+        pending.Remove(thing);
+        List<(int PlayerId, BackpackNow Message)> sent = [];
+        if (outcome != BookOutcome.Booked)
+        {
+            var refusal = outcome == BookOutcome.Lacking && move.Move != ThingMove.PickUp ? ThingRefusal.NotYours : ThingRefusal.NotFree;
+            if (BackpackOf(move.Actor, refusal) is { } refused)
+            {
+                sent.Add((move.Actor, refused));
+            }
+
+            return sent;
+        }
+
+        changedAt[thing] = turn;
+        if (move.Move != ThingMove.PickUp && members.TryGetValue(move.Actor, out var giver))
+        {
+            giver.Carried.Remove(thing);
+        }
+
+        if (move.Move != ThingMove.PutDown && members.TryGetValue(move.Receiver, out var taker) && !taker.Carried.Contains(thing))
+        {
+            taker.Carried.Add(thing);
+        }
+
+        var ground = groundThings.Where(t => t.Id != thing).ToList();
+        if (move.Move == ThingMove.PutDown && recipes.TryGetValue(thing, out var recipe))
+        {
+            ground.Add((thing, move.XCm, move.ZCm, recipe));
+        }
+
+        groundChanged |= ground.Count != groundThings.Count || move.Move == ThingMove.PutDown;
+        groundThings = ground;
+        foreach (var playerId in new[] { move.Actor, move.Receiver }.Distinct())
+        {
+            if (BackpackOf(playerId) is { } now)
+            {
+                sent.Add((playerId, now));
+            }
+        }
+
+        return sent;
+    }
+
+    /// <summary>
+    /// Takes the ledger's answer to the things request sent in <paramref name="askedTurn"/>: the crates it gives to the
+    /// ground lie here at their places, and each member carries the crates it gives to <c>player:&lt;id&gt;</c>; a crate
+    /// a player who is not a member here holds is neither on this ground nor carried here. A thing this cell changed in
+    /// or after that turn, or has pending, keeps this cell's state, as does a thing the ledger does not list (not yet
+    /// placed); one without a known recipe is skipped. Returns a <see cref="BackpackNow"/> for each member whose
+    /// carried crates changed.
+    /// </summary>
+    public IReadOnlyList<(int PlayerId, BackpackNow Message)> TakeThings(ThingsReply reply, uint askedTurn)
+    {
+        ArgumentNullException.ThrowIfNull(reply);
+        bool Kept(int id) => pending.ContainsKey(id) || (changedAt.TryGetValue(id, out var at) && at >= askedTurn);
+
+        var ledger = new SortedDictionary<int, ThingOwner>();
+        foreach (var owner in reply.Things)
+        {
+            if (owner is not null && CrateIdOf(owner.Asset) is { } id && recipes.ContainsKey(id) && !Kept(id))
+            {
+                ledger[id] = owner;
+            }
+        }
+
+        var ground = groundThings.Where(t => !ledger.ContainsKey(t.Id)).ToList();
+        ground.AddRange(ledger.Where(l => l.Value.Owner == LedgerAccount.Ground).Select(l => (l.Key, l.Value.XCm, l.Value.ZCm, recipes[l.Key])));
+        IReadOnlyList<(int Id, int XCm, int ZCm, CrateRecipe Recipe)> taken = [.. ground.OrderBy(t => t.Id)];
+        groundChanged |= !thingsTaken || !taken.SequenceEqual(groundThings);
+        thingsTaken = true;
+        groundThings = taken;
+
+        List<(int PlayerId, BackpackNow Message)> sent = [];
+        foreach (var (playerId, member) in members)
+        {
+            var account = LedgerAccount.Player(playerId);
+            List<int> now = [.. member.Carried.Where(id => !ledger.TryGetValue(id, out var owner) || owner.Owner == account)];
+            now.AddRange(ledger.Where(l => l.Value.Owner == account && !now.Contains(l.Key)).Select(l => l.Key));
+            if (!now.SequenceEqual(member.Carried))
+            {
+                member.Carried.Clear();
+                member.Carried.AddRange(now);
+                sent.Add((playerId, BackpackOf(playerId)!));
+            }
+        }
+
+        return sent;
+    }
+
+    // The refusal for an action on a crate the member carries: not free when pending, not yours when not carried;
+    // with 0 its first crate that is not pending. Null when it may go on.
+    private ThingRefusal? CarriedOne(Member member, int thingId)
+    {
+        if (thingId <= 0)
+        {
+            return member.Carried.Count == 0 ? ThingRefusal.NotYours
+                : member.Carried.All(pending.ContainsKey) ? ThingRefusal.NotFree
+                : null;
+        }
+
+        return pending.ContainsKey(thingId) ? ThingRefusal.NotFree
+            : !member.Carried.Contains(thingId) ? ThingRefusal.NotYours
+            : null;
+    }
+
+    // Too heavy or too big when the crate is added to what the player carries and has on its way to it; null when it fits.
+    private ThingRefusal? FitFor(int playerId, CrateRecipe recipe)
+    {
+        var incoming = pending.Where(p => p.Value.Move != ThingMove.PutDown && p.Value.Receiver == playerId).Select(p => p.Key);
+        CrateMeasures[] carried = [.. CarriedBy(playerId).Concat(incoming).Distinct().Where(recipes.ContainsKey).Select(id => CrateMeasures.Of(recipes[id]))];
+        return Backpack.Fits(carried, CrateMeasures.Of(recipe)) switch
+        {
+            BackpackFit.TooHeavy => ThingRefusal.TooHeavy,
+            BackpackFit.TooBig => ThingRefusal.TooBig,
+            _ => null,
+        };
+    }
+
+    private static int? CrateIdOf(string asset) =>
+        LedgerAssets.IsThing(asset) && int.TryParse(asset.AsSpan(asset.IndexOf('-', StringComparison.Ordinal) + 1), NumberStyles.None, CultureInfo.InvariantCulture, out var id)
+            ? id
+            : null;
 
     /// <summary>
     /// The crates to send after <see cref="Tick"/> of <paramref name="turn"/>: on every <see cref="ThingsEveryTurns"/>th
-    /// turn each member is sent the crates within <see cref="Sending.Outbox.RangeCm"/> of it, the nearest
-    /// <see cref="MaxThingsSent"/>, also when there are none, so the client clears what is gone. Other turns send nothing.
+    /// turn, and on the first turn after this cell's ground changed, each member is sent the crates within
+    /// <see cref="Sending.Outbox.RangeCm"/> of it, the nearest <see cref="MaxThingsSent"/>, also when there are none, so
+    /// the client clears what is gone. Other turns send nothing. A cell that knows of crates sends nothing until it has
+    /// taken its first things answer (<see cref="TakeThings"/>); a cell without crates sends as it always did.
     /// </summary>
     /// <param name="turn">The turn just ticked.</param>
     /// <returns>Each member's message.</returns>
-    public IReadOnlyList<(int PlayerId, ThingsNear Message)> ThingsToSend(uint turn) =>
-        turn % ThingsEveryTurns != 0
-            ? []
-            : [.. members.Select(m => (m.Key, new ThingsNear(
+    public IReadOnlyList<(int PlayerId, ThingsNear Message)> ThingsToSend(uint turn)
+    {
+        if ((recipes.Count > 0 && !thingsTaken) || (turn % ThingsEveryTurns != 0 && !groundChanged))
+        {
+            return [];
+        }
+
+        groundChanged = false;
+        return [.. members.Select(m => (m.Key, new ThingsNear(
                 turn,
                 [.. GroundThings
                     .Select(t => (Thing: t, Distance: DistanceCm(m.Value.State, t.XCm, t.ZCm)))
@@ -163,6 +537,21 @@ public sealed class Cell
                     .OrderBy(t => t.Distance).ThenBy(t => t.Thing.Id)
                     .Take(MaxThingsSent)
                     .Select(t => new ThingSeen(t.Thing.Id, t.Thing.XCm, t.Thing.ZCm, CrateRecipeWire.Of(t.Thing.Recipe)))])))];
+    }
+
+    /// <summary>
+    /// Forgets the waits (<see cref="WaitsForThings"/>) of every member that is not among <paramref name="leavers"/> this
+    /// turn, so a member that turned back and leaves again later starts a fresh wait.
+    /// </summary>
+    public void KeepWaitsOf(IEnumerable<int> leavers)
+    {
+        ArgumentNullException.ThrowIfNull(leavers);
+        var leaving = leavers.ToHashSet();
+        foreach (var playerId in waitingForThings.Keys.Where(id => !leaving.Contains(id)).ToList())
+        {
+            waitingForThings.Remove(playerId);
+        }
+    }
 
     /// <summary>Gets the footsteps this cell's members have laid; they live in this server's memory only.</summary>
     public TraceField Traces { get; } = new();
@@ -425,6 +814,7 @@ public sealed class Cell
     {
         expected.Remove(playerId);
         locks.Remove(playerId);
+        waitingForThings.Remove(playerId);
         if (!members.Remove(playerId))
         {
             return [];
@@ -480,7 +870,7 @@ public sealed class Cell
     /// whole state; null for an unknown player. The others keep seeing it at its last state (a bridge) until a
     /// neighbour's shadows list it, or for <see cref="BridgeLifetimeTurns"/> turns. Its lock, if it had one, is
     /// dropped: a lock does not go with a hand-over. So is a shot it fired since the last tick at a player on another
-    /// cell: that hit is lost, never doubled. Its condition and its last shot go with it.
+    /// cell: that hit is lost, never doubled. Its condition, its last shot and the crates it carries go with it.
     /// </summary>
     public HandOver? Release(int playerId)
     {
@@ -490,6 +880,7 @@ public sealed class Cell
         }
 
         locks.Remove(playerId);
+        waitingForThings.Remove(playerId);
         bridgeRefusals[playerId] = member.Refusals;
 
         bridges[playerId] = (member.State, Turn, member.LastTurn, member.State, member.Place, HowMoves(member), member.Helmet, member.Condition, member.ShotTurn, member.Credit);
@@ -501,7 +892,8 @@ public sealed class Cell
             Helmet: (byte)member.Helmet,
             Suit: (byte)member.Condition.Suit,
             Body: (byte)member.Condition.Body,
-            ShotTurn: member.ShotTurn);
+            ShotTurn: member.ShotTurn,
+            Carried: [.. member.Carried]);
     }
 
     /// <summary>
@@ -569,22 +961,31 @@ public sealed class Cell
     }
 
     /// <summary>
-    /// Takes over a player from another cell server, with the state, last turn, place number, helmet, condition and
-    /// last shot it had there.
+    /// Takes over a player from another cell server, with the state, last turn, place number, helmet, condition, last
+    /// shot and carried crates it had there.
     /// </summary>
     public void Adopt(HandOver handOver)
     {
         ArgumentNullException.ThrowIfNull(handOver);
-        Add(
-            handOver.PlayerId,
-            new Member(
-                handOver.State,
-                handOver.LastTurn,
-                handOver.Place,
-                (HelmetKind)handOver.Helmet,
-                new Condition(handOver.Suit, (BodyState)handOver.Body),
-                handOver.ShotTurn,
-                new TurnCredit(Turn)));
+        var member = new Member(
+            handOver.State,
+            handOver.LastTurn,
+            handOver.Place,
+            (HelmetKind)handOver.Helmet,
+            new Condition(handOver.Suit, (BodyState)handOver.Body),
+            handOver.ShotTurn,
+            new TurnCredit(Turn));
+        Add(handOver.PlayerId, member);
+
+        // The crates it carries are its own here at once, and off this ground: an older things answer does not undo it.
+        member.Carried.AddRange(handOver.Carried.Distinct());
+        var before = groundThings.Count;
+        groundThings = [.. groundThings.Where(t => !member.Carried.Contains(t.Id))];
+        groundChanged |= groundThings.Count != before;
+        foreach (var id in member.Carried)
+        {
+            changedAt[id] = Turn;
+        }
     }
 
     /// <summary>
@@ -1328,6 +1729,9 @@ public sealed class Cell
         /// <summary>The helmet the player wears.</summary>
         public HelmetKind Helmet { get; } = helmet;
 
+        /// <summary>The ids of the crates it carries, in the order it took them.</summary>
+        public List<int> Carried { get; } = [];
+
         /// <summary>The refusals of this member's steps.</summary>
         public RefusalLog Refusals { get; } = new();
 
@@ -1379,3 +1783,26 @@ public enum UpdateResult
 /// turn), and how many refusals the last 100 turns hold when this one is to be logged (null when it is not).
 /// </summary>
 public sealed record StepRefusal(int PlayerId, StepVerdict Verdict, PutBack? PutBack, int? LogCount);
+
+/// <summary>
+/// What a cell made of a member's <see cref="PickUp"/>, <see cref="PutDown"/> or <see cref="GiveThing"/>: the booking
+/// to send to the ledger, or why it is refused. Both empty: the player is not a member, and nothing is answered.
+/// </summary>
+public readonly record struct ThingAction(BookRequest? Booking, ThingRefusal Refusal)
+{
+    /// <summary>Nothing to book and nothing to answer.</summary>
+    public static ThingAction Ignored => default;
+
+    /// <summary>A refusal.</summary>
+    public static ThingAction Refused(ThingRefusal refusal) => new(null, refusal);
+}
+
+internal enum ThingMove
+{
+    PickUp,
+    PutDown,
+    Give,
+}
+
+// A booking on its way: its key, the move, who acts, who gets it (the actor for a pick-up) and where it goes down.
+internal sealed record PendingThing(string Key, ThingMove Move, int Actor, int Receiver, int XCm, int ZCm);
