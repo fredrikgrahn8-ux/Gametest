@@ -184,14 +184,26 @@ public class SavingCodecTests
     }
 
     [Fact]
-    public void ASaveRequestIsValidWhateverItsSiloAndALoadReplyIsNotWithABadOne()
+    public void ASaveRequestIsValidWhateverItsSilo()
     {
         var bad = Fine() with { Ore = 1001 };
         Assert.True(new SaveRequest(1, 7, 1, [Player(7)], bad).IsValid());
         Assert.False(new SaveRequest(0, 7, 1, [Player(7)], Fine()).IsValid());
-        Assert.False(new LoadReply(1, [Player(7)], bad).IsValid());
     }
 
     [Fact]
     public void TheProtocolVersionIsTwentySix() => Assert.Equal(26, WireProtocol.Version);
+
+    [Fact]
+    public void AnInvalidSiloKeepsTheRepliesPlayersAndDoesNotFit()
+    {
+        var bad = Fine() with { Ore = -1 };
+        Assert.False(bad.IsValid());
+        var reply = new LoadReply(1, [Player(7)], bad);
+
+        Assert.True(reply.IsValid());
+        var cell = new Cell { Silo = true };
+        Assert.Equal(1, cell.TakeSave(reply.Players));
+        Assert.Equal(SiloTake.DoesNotFit, cell.TryTakeSiloSave(reply.Silo!));
+    }
 }

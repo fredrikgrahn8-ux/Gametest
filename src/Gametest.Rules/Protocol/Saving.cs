@@ -102,5 +102,6 @@ public sealed record LoadReply(
     [property: Key(1)] SavedPlayer[] Players,
     [property: Key(2)] SavedSilo? Silo = null) : IInternalMessage
 {
-    public bool IsValid() => Players is not null && Players.All(p => p is not null && p.IsValid()) && (Silo is null || Silo.IsValid());
+    // The silo is not judged here: a bad silo does not fit (Cell.TryTakeSiloSave), and its players are kept.
+    public bool IsValid() => Players is not null && Players.All(p => p is not null && p.IsValid());
 }
