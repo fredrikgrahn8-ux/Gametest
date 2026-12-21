@@ -8,7 +8,7 @@ namespace Gametest.Logic.Work;
 /// <item><term>break the casing</term><description>40 s, 150, 40 / 220 s, 20, 5 / 120 s, 60, 20; no ore; one hand</description></item>
 /// <item><term>bypass the lock</term><description>30 s, 20, 5 / 165 s, 5, 1 / 90 s, 10, 3; no ore; one hand</description></item>
 /// <item><term>release the vessel</term><description>30 s, 120, 100 / 165 s, 15, 10 / 90 s, 50, 40; fast loses 100 ore, a tenth; one hand</description></item>
-/// <item><term>lift aboard</term><description>20 s, 60, 120 / 110 s, 10, 15 / 60 s, 30, 50; no ore; two hands</description></item>
+/// <item><term>lift aboard</term><description>20 s, 60, 120 / 110 s, 10, 15 / 60 s, 30, 50; no ore; two hands; fast on one anchor point</description></item>
 /// </list>
 /// The order (<see cref="Before"/>): break the casing first; bypass the lock and release the vessel after the casing,
 /// side by side; lift aboard after both.
@@ -56,7 +56,7 @@ public static class Silo
         Step("break the casing", (40, 150, 40), (220, 20, 5), (120, 60, 20)),
         Step("bypass the lock", (30, 20, 5), (165, 5, 1), (90, 10, 3)),
         Step("release the vessel", (30, 120, 100), (165, 15, 10), (90, 50, 40), fastOre: 100),
-        Step("lift aboard", (20, 60, 120), (110, 10, 15), (60, 30, 50), hands: 2),
+        Step("lift aboard", (20, 60, 120), (110, 10, 15), (60, 30, 50), hands: 2, oneAnchor: true),
     ];
 
     /// <summary>
@@ -93,17 +93,35 @@ public static class Silo
         return (dx * dx) + (dz * dz) <= (long)ReachCm * ReachCm;
     }
 
+    /// <summary>Splits the ore between the hands that lifted it; the odd ore goes to the first.</summary>
+    /// <param name="ore">The ore, 0 or more.</param>
+    /// <param name="hands">The hands, 1 or 2.</param>
+    /// <returns>One share for each hand.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="ore"/> is below 0 or <paramref name="hands"/> is not 1 or 2.</exception>
+    public static IReadOnlyList<int> Split(int ore, int hands)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(ore);
+        return hands switch
+        {
+            1 => [ore],
+            2 => [ore - (ore / 2), ore / 2],
+            _ => throw new ArgumentOutOfRangeException(nameof(hands), hands, "one hand or two"),
+        };
+    }
+
     private static JobStep Step(
         string name,
         (int Seconds, int Sound, int Vibration) fast,
         (int Seconds, int Sound, int Vibration) quiet,
         (int Seconds, int Sound, int Vibration) safe,
         int fastOre = 0,
-        int hands = 1) =>
+        int hands = 1,
+        bool oneAnchor = false) =>
         new(
             new(name, fast.Seconds, fast.Sound, fast.Vibration),
             new(name, quiet.Seconds, quiet.Sound, quiet.Vibration),
             new(name, safe.Seconds, safe.Sound, safe.Vibration),
             fastOre,
-            hands);
+            hands,
+            oneAnchor);
 }
