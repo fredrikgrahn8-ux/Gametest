@@ -33,11 +33,14 @@ public static class Saves
     /// <summary>
     /// The silo of <paramref name="cell"/> to send this turn: its checkpoint when this server owns the silo's place and
     /// the turn is a save turn (<see cref="Cell.SavesAt"/>) or the turn's work finished a step or took ore; else null
-    /// (also for a cell without the silo).
+    /// (also for a cell without the silo, for a silo with nothing in it worth keeping, and while a load of a fallen
+    /// server's save is still awaited: sending then could overwrite what that load would give).
     /// </summary>
-    public static SavedSilo? SiloFor(Cell cell, Partition partition, int server, uint turn, bool changedThisTurn)
+    public static SavedSilo? SiloFor(Cell cell, Partition partition, int server, uint turn, bool changedThisTurn, bool loadPending = false)
     {
         ArgumentNullException.ThrowIfNull(cell);
-        return OwnsSilo(partition, server) && (Cell.SavesAt(turn) || changedThisTurn) ? cell.SiloSave() : null;
+        return !loadPending && cell.SiloWorthSaving && OwnsSilo(partition, server) && (Cell.SavesAt(turn) || changedThisTurn)
+            ? cell.SiloSave()
+            : null;
     }
 }

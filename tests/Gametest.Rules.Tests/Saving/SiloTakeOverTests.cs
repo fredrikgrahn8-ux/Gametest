@@ -14,6 +14,9 @@ public class SiloTakeOverTests
 
     private static readonly Partition Border = Partition.SplitAtX(0, 1, 2);
 
+    // After server 1 fell: server 2 owns every cell, the silo's place included.
+    private static readonly Partition AfterTakeOver = Partition.SplitAtX(0, 2, 2);
+
     private static Cell Build()
     {
         var cell = new Cell
@@ -121,9 +124,36 @@ public class SiloTakeOverTests
         Assert.True(refused!.Fenced);
         Assert.Equal(new byte[] { 0, 1 }, (await LoadAsync(module, 1))!.Silo!.Done);
         var b = Build();
-        var written = await SaveAsync(module, Saves.Request(2, 2, 1500, [Hand(2)], Border, b.SiloSave()));
-        Assert.Equal(new SaveReply(1500, 1, 0, false), written);
-        Assert.Empty((await LoadAsync(module, 2))!.Silo!.Done);
+        var reply = await LoadAsync(module, 1);
+        Assert.Equal(SiloTake.Taken, b.TryTakeSiloSave(reply!.Silo!));
+        Run(b, 1501, 1600, WorkWay.Fast, WorkWay.Fast);
+        var silo = Saves.SiloFor(b, AfterTakeOver, 2, 1525, false);
+        Assert.NotNull(silo);
+        Assert.True(silo.IsValid());
+        var written = await SaveAsync(module, Saves.Request(2, 2, 1525, [Hand(2)], AfterTakeOver, silo));
+        Assert.Equal(new SaveReply(1525, 1, 0, false), written);
+        Assert.Equal(b.SiloSave()!.Done, (await LoadAsync(module, 2))!.Silo!.Done);
+    }
+
+    [Fact]
+    public async Task TheNewServerSendsNoSiloUntilItsLoadIsAnswered()
+    {
+        var module = ModuleWithServerOneAtFenceOne();
+        var a = LockBroken();
+        await SaveAsync(module, Saves.Request(1, 1, 750, [Hand(1)], Border, Saves.SiloFor(a, Border, 1, 750, true)));
+        ServerOneReplaced(module);
+        var b = Build();
+
+        Assert.Null(Saves.SiloFor(b, AfterTakeOver, 2, 775, false, loadPending: true));
+        Assert.Null(Saves.SiloFor(b, AfterTakeOver, 2, 775, false));
+        var request = Saves.Request(2, 2, 775, [Hand(2)], AfterTakeOver, Saves.SiloFor(b, AfterTakeOver, 2, 775, false, loadPending: true));
+        Assert.Equal(new SaveReply(775, 1, 0, false), await SaveAsync(module, request));
+
+        var reply = await LoadAsync(module, 1);
+        Assert.Equal(new byte[] { 0, 1 }, reply!.Silo!.Done);
+        b.TakeSave(reply.Players);
+        Assert.Equal(SiloTake.Taken, b.TryTakeSiloSave(reply.Silo));
+        Assert.Equal(new byte[] { 0, 1 }, Saves.SiloFor(b, AfterTakeOver, 2, 825, false)!.Done);
     }
 
     [Fact]
@@ -138,6 +168,7 @@ public class SiloTakeOverTests
         Assert.NotNull(reply);
         Assert.Null(reply.Silo);
         Assert.Single(reply.Players);
+        Assert.Equal(1, new Cell().TakeSave(reply.Players));
         var b = Build();
         b.TakeSave(reply.Players);
         Assert.Empty(b.SiloSave()!.Done);

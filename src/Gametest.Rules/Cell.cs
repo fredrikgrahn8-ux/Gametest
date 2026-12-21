@@ -321,6 +321,20 @@ public sealed class Cell
     private (uint Turn, List<(int PlayerId, int Ore, bool OneAnchor)> Takes)? unbookedTakes;
     private readonly Dictionary<string, int> oreTakes = [];
 
+    // True once a saved silo was taken up here (TryTakeSiloSave), so that what it held is saved on from here.
+    private bool siloTaken;
+
+    /// <summary>
+    /// Whether the silo holds anything a save must keep: a step of the silo or of the repair finished or with turns on
+    /// it, the lock or the ore changed, a hand holding ore, or a saved silo taken up. A pristine silo carries nothing, so
+    /// sending it could only overwrite a better row.
+    /// </summary>
+    public bool SiloWorthSaving => Silo
+        && (siloTaken
+            || silo.Steps.Concat(repair.Steps).Any(s => s.Done || s.Progress.TurnsIntoStep > 0)
+            || SiloLock != LockRepair.Whole || SiloLockLowered > 0 || lockBroke || SiloOre != Gametest.Logic.Work.Silo.Ore
+            || carried.Values.Any(c => c.Ore >= 1));
+
     /// <summary>
     /// The silo as it stands at a checkpoint, for the saving service: the steps finished (by index), the ore left, the
     /// lock (now, at most, lowered, broken), how many of the repair's steps are finished and each hand's ore taken
@@ -401,6 +415,7 @@ public sealed class Cell
             carried[saved.Holders[i]] = (saved.HeldOre[i], saved.OneAnchor[i]);
         }
 
+        siloTaken = true;
         return SiloTake.Taken;
     }
 

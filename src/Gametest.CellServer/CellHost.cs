@@ -149,6 +149,9 @@ public sealed class CellHost
     // The fallen servers whose cells came to this one, whose saves are asked for this turn.
     private readonly List<int> loadsToAsk = [];
 
+    // The fallen servers whose save was asked for and not yet answered, with the turn their wait ends; no silo is sent meanwhile.
+    private readonly Dictionary<int, uint> loadsPending = [];
+
     public CellHost(Cell cell, Preset preset, int server, long fence, PartitionMap map, string serverCommit, INatsClient nats, CellInbox inbox, TextWriter log)
     {
         ArgumentNullException.ThrowIfNull(map);
@@ -497,6 +500,7 @@ public sealed class CellHost
             // A reply that is not a load answer, such as the service's error reply, ends no wait: the wait runs out.
             if (Codec.TryDecodeInternal<LoadReply>(data) is { } loaded && loaded.IsValid())
             {
+                loadsPending.Remove(loaded.Server);
                 cell.TakeSave(loaded.Players);
                 log.WriteLine(string.Create(
                     CultureInfo.InvariantCulture,
@@ -806,7 +810,12 @@ public sealed class CellHost
             ? cell.Saves()
             : [.. adopted.Distinct().Select(cell.SaveOf).OfType<HandOver>()];
         var changedThisTurn = cell.Finished.Count > 0 || cell.Taken.Count > 0;
-        var siloSave = Saves.SiloFor(cell, partition, server, turn, changedThisTurn);
+        foreach (var expired in loadsPending.Where(p => turn > p.Value).Select(p => p.Key).ToList())
+        {
+            loadsPending.Remove(expired);
+        }
+
+        var siloSave = Saves.SiloFor(cell, partition, server, turn, changedThisTurn, loadsPending.Count > 0);
         if (fresh && (players.Count > 0 || siloSave is not null))
         {
             try
@@ -1663,6 +1672,7 @@ public sealed class CellHost
         {
             log.WriteLine($"asks for the save of cell server {from}");
             loadsToAsk.Add(from);
+            loadsPending[from] = turn + Cell.SaveWaitTurns;
             cell.AwaitSave(turn + Cell.SaveWaitTurns);
         }
     }

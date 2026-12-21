@@ -49,7 +49,39 @@ public class SavesTests
         Assert.Equal(new CellKey(0, 0, 0), new CellKey(request.Players[1].CellLevel, request.Players[1].CellX, request.Players[1].CellZ));
     }
 
-    private static Cell SiloCell(bool silo = true) => new() { Silo = silo, Repairs = true };
+    // A cell whose silo holds something worth saving: step 0 done, taken from a save.
+    private static Cell SiloCell(bool silo = true)
+    {
+        var cell = new Cell { Silo = silo, Repairs = true };
+        if (silo)
+        {
+            Assert.Equal(SiloTake.Taken, cell.TryTakeSiloSave(new SavedSilo([0], 1000, 70, 100, 0, false, 0, [], [], [])));
+        }
+
+        return cell;
+    }
+
+    [Fact]
+    public void APristineSiloIsNeverSent()
+    {
+        var partition = Partition.SplitAtX(0, 1, 2);
+        var cell = new Cell { Silo = true, Repairs = true };
+
+        Assert.False(cell.SiloWorthSaving);
+        Assert.Null(Saves.SiloFor(cell, partition, 1, 25, false));
+        Assert.Null(Saves.SiloFor(cell, partition, 1, 30, true));
+        Assert.True(SiloCell().SiloWorthSaving);
+    }
+
+    [Fact]
+    public void ASiloIsNotSentWhileALoadIsAwaited()
+    {
+        var partition = Partition.SplitAtX(0, 1, 2);
+        var cell = SiloCell();
+
+        Assert.Null(Saves.SiloFor(cell, partition, 1, 25, true, loadPending: true));
+        Assert.NotNull(Saves.SiloFor(cell, partition, 1, 25, true, loadPending: false));
+    }
 
     [Fact]
     public void OnlyTheOwnerOfTheSilosPlaceSendsIt()
@@ -71,12 +103,12 @@ public class SavesTests
         var cell = SiloCell();
 
         Assert.Null(Saves.SiloFor(cell, partition, 1, 30, false));
-        Assert.Equal(cell.SiloSave(), Saves.SiloFor(cell, partition, 1, 30, true));
-        Assert.Equal(cell.SiloSave(), Saves.SiloFor(cell, partition, 1, 25, false));
-        Assert.Equal(cell.SiloSave(), Saves.SiloFor(cell, partition, 1, 25, true));
+        Assert.Equal([(byte)0], Saves.SiloFor(cell, partition, 1, 30, true)!.Done);
+        Assert.Equal([(byte)0], Saves.SiloFor(cell, partition, 1, 25, false)!.Done);
+        Assert.Equal([(byte)0], Saves.SiloFor(cell, partition, 1, 25, true)!.Done);
         var silo = Saves.SiloFor(cell, partition, 1, 25, false);
         var request = Saves.Request(1, 7, 25, [Player(1, -15_000, 0)], partition, silo);
-        Assert.Equal(silo, request.Silo);
+        Assert.Same(silo, request.Silo);
         Assert.True(request.IsValid());
         Assert.Null(Saves.Request(1, 7, 25, [Player(1, -15_000, 0)], partition).Silo);
     }
