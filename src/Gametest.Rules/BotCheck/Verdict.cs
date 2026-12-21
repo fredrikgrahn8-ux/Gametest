@@ -203,6 +203,12 @@ public static class Verdict
             reasons.Add("ledger empty");
         }
 
+        // The bot check sends every booking twice on purpose, so no refused duplicate means the key was never exercised.
+        if (ledger.Duplicates == 0)
+        {
+            reasons.Add("ledger duplicates refused 0");
+        }
+
         if (ledger.ThingsInTwoPlaces != 0)
         {
             reasons.Add(Invariant($"things in two places {ledger.ThingsInTwoPlaces}"));
