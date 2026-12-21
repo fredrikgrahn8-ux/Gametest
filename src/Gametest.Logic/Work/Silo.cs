@@ -7,7 +7,7 @@ namespace Gametest.Logic.Work;
 /// <list type="table">
 /// <listheader><term>Step</term><description>fast / quiet / safe: seconds, sound, vibration; then the ore the fast way loses; then the hands it needs</description></listheader>
 /// <item><term>break the casing</term><description>40 s, 150, 40 / 220 s, 20, 5 / 120 s, 60, 20; no ore; one hand</description></item>
-/// <item><term>bypass the lock</term><description>30 s, 20, 5 / 165 s, 5, 1 / 90 s, 10, 3; no ore; one hand</description></item>
+/// <item><term>bypass the lock</term><description>30 s, 20, 5 / 165 s, 5, 1 / 90 s, 10, 3; no ore; one hand; fast breaks the lock (with Repairs)</description></item>
 /// <item><term>release the vessel</term><description>30 s, 120, 100 / 165 s, 15, 10 / 90 s, 50, 40; fast loses 100 ore, a tenth; one hand</description></item>
 /// <item><term>lift aboard</term><description>20 s, 60, 120 / 110 s, 10, 15 / 60 s, 30, 50; no ore; two hands; fast on one anchor point</description></item>
 /// </list>
@@ -59,7 +59,7 @@ public static class Silo
     public static IReadOnlyList<JobStep> Steps { get; } =
     [
         Step("break the casing", (40, 150, 40), (220, 20, 5), (120, 60, 20)),
-        Step("bypass the lock", (30, 20, 5), (165, 5, 1), (90, 10, 3)),
+        Step("bypass the lock", (30, 20, 5), (165, 5, 1), (90, 10, 3), fastBreaks: true),
         Step("release the vessel", (30, 120, 100), (165, 15, 10), (90, 50, 40), fastOre: 100),
         Step("lift aboard", (20, 60, 120), (110, 10, 15), (60, 30, 50), hands: 2, oneAnchor: true),
     ];
@@ -121,12 +121,14 @@ public static class Silo
         (int Seconds, int Sound, int Vibration) safe,
         int fastOre = 0,
         int hands = 1,
-        bool oneAnchor = false) =>
+        bool oneAnchor = false,
+        bool fastBreaks = false) =>
         new(
             new(name, fast.Seconds, fast.Sound, fast.Vibration),
             new(name, quiet.Seconds, quiet.Sound, quiet.Vibration),
             new(name, safe.Seconds, safe.Sound, safe.Vibration),
             fastOre,
             hands,
-            oneAnchor);
+            oneAnchor,
+            fastBreaks);
 }

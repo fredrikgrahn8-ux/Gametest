@@ -144,4 +144,14 @@ public class SiloTests
         Assert.Throws<ArgumentOutOfRangeException>(() => Silo.Split(9, 0));
         Assert.Throws<ArgumentOutOfRangeException>(() => Silo.Split(9, 3));
     }
+
+    [Fact]
+    public void OnlyTheFastLockBreaks()
+    {
+        Assert.False(Silo.Steps[0].FastBreaks);
+        Assert.True(Silo.Steps[1].FastBreaks);
+        Assert.False(Silo.Steps[2].FastBreaks);
+        Assert.False(Silo.Steps[3].FastBreaks);
+        Assert.All(Silo.Steps, s => Assert.Equal(0, s.FastMaxLoss));
+    }
 }
