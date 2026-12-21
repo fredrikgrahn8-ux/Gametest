@@ -58,5 +58,44 @@ printf 'not json' >"$work/comments.json"
 run "$work/some.md"
 check "unreadable comments do not pass as carried" $((status != 0 ? 0 : 1))
 
+# The gh mode, with a stub gh on PATH that answers by endpoint: page 1 holds data, every later page is empty.
+stub="$work/stub"
+mkdir -p "$stub/data"
+cat >"$stub/gh" <<'STUB'
+#!/usr/bin/env bash
+# gh api <endpoint>; the endpoint's data file is chosen by its path, and page 2 is always empty.
+ep="$2"
+[[ "$ep" == *"page=1" ]] || { echo '[]'; exit 0; }
+case "$ep" in
+    *issues/comments*) f=issues ;;
+    *pulls/comments*) f=inline ;;
+    *pulls/7/reviews*) f=reviews ;;
+    *pulls\?state=all*) f=pulls ;;
+    *) exit 1 ;;
+esac
+[[ -e "$STUB_DIR/fail-$f" ]] && exit 1
+cat "$STUB_DIR/data/$f.json"
+STUB
+chmod +x "$stub/gh"
+echo '[]' >"$stub/data/issues.json"
+echo '[{"number": 7}]' >"$stub/data/pulls.json"
+echo '[{"user": {"login": "owner"}, "html_url": "https://example/pull/7#review1", "body": "Note: from a review"},
+      {"user": {"login": "owner"}, "html_url": "https://example/pull/7#review2", "body": ""}]' >"$stub/data/reviews.json"
+echo '[{"user": {"login": "owner"}, "html_url": "https://example/pull/7#inline1", "body": "Note: from an inline comment"}]' >"$stub/data/inline.json"
+
+run_gh() {
+    STUB_DIR="$stub" PATH="$stub:$PATH" OWNER_NOTES_OWNER=owner "$notes" "$work/none.md" >"$work/out" 2>"$work/err"
+    status=$?
+}
+run_gh
+check "a note in a review body is listed with the review's address" $(grep -qF "$(printf 'https://example/pull/7#review1\tNote: from a review')" "$work/out"; echo $?)
+check "a note in an inline review comment is listed" $(grep -qF "$(printf 'https://example/pull/7#inline1\tNote: from an inline comment')" "$work/out"; echo $?)
+for f in issues inline pulls reviews; do
+    touch "$stub/data/../fail-$f"
+    run_gh
+    check "a failing $f endpoint gives exit 2" $((status == 2 ? 0 : 1))
+    rm "$stub/data/../fail-$f"
+done
+
 echo "$passed of $total passed"
 [[ "$passed" -eq "$total" ]]
