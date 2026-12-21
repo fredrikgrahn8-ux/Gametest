@@ -148,6 +148,15 @@ public sealed class Cell
     /// </summary>
     public bool Disturbs { get; init; }
 
+    /// <summary>
+    /// Whether the silo's steps are worked side by side (<see cref="Gametest.Logic.Work.Silo.Before"/>): after the
+    /// casing one member may work the lock while another releases the vessel, and every <see cref="JobNow"/> tells the
+    /// member's step, the steps done, the steps others keep and whether the disturbance shown is another step's; false
+    /// by default, so a cell that is not told works each step after the one before, as before. The cell server sets it
+    /// with <see cref="Silo"/>.
+    /// </summary>
+    public bool SideBySide { get; init; }
+
     /// <summary>The silo's figures the disturbances follow from: the silo's own (<see cref="Gametest.Logic.Work.Silo.Numbers"/>) unless set.</summary>
     public SiloNumbers SiloNumbers { get; init; } = Gametest.Logic.Work.Silo.Numbers;
 
@@ -174,8 +183,11 @@ public sealed class Cell
     /// </summary>
     public IReadOnlyList<(int PlayerId, int Step, WorkWay Way, DisturbanceKind Kind, DisturbanceChange Change)> Disturbed { get; private set; } = [];
 
-    // The silo's job, step by step: each step's progress, way, watch, hand and keeper; each step after the one before.
-    private readonly SiloJob silo = new(Gametest.Logic.Work.Silo.Steps);
+    // The silo's job, step by step: each step's progress, way, watch, hand and keeper; side by side in the silo's order
+    // (SideBySide), else each step after the one before. Made on first use, after the init properties are set.
+    private SiloJob? siloJob;
+
+    private SiloJob silo => siloJob ??= new SiloJob(Gametest.Logic.Work.Silo.Steps, SideBySide ? Gametest.Logic.Work.Silo.Before : null);
 
     /// <summary>The player id of the silo's hand: the one last given a step of the silo; 0 until the first.</summary>
     public int SiloHand => silo.Hand;
@@ -236,8 +248,9 @@ public sealed class Cell
 
     /// <summary>
     /// The work of <paramref name="turn"/>, counted once however often the turn comes; without <see cref="Silo"/>
-    /// nothing. The cell holds the silo's job step by step (<see cref="SiloJob"/>), each step after the one before, each
-    /// step worked by one hand at a time.
+    /// nothing. The cell holds the silo's job step by step (<see cref="SiloJob"/>), with <see cref="SideBySide"/> in the
+    /// silo's order (<see cref="Gametest.Logic.Work.Silo.Before"/>: the lock and the vessel side by side after the casing,
+    /// the lift after both), else each step after the one before; each step worked by one hand at a time.
     /// First each member is looked at: it is heard when its last state was taken within <see cref="WorkHeardTurns"/> of
     /// <see cref="Turn"/>; it wishes to work when it is heard and its last taken state wanted to work; it holds the silo
     /// when it wishes, stands within the silo's reach (<see cref="Gametest.Logic.Work.Silo.InReach"/>) and is not
@@ -251,9 +264,11 @@ public sealed class Cell
     /// step of its own, the lowest available; no one once the job is done); and the job done, the whole silo. A run
     /// goes on unless <see cref="Safely.Stop"/> gives a reason, pressed when the hand's last ask was to stop; a hand
     /// that is no longer a member stops it as not at the silo. A stop ends the run, the reason becomes the hand's
-    /// <see cref="JobNow.SafelyWhy"/>, and it is listed in <see cref="SafelyChanged"/>. Then each ask to start, in
-    /// ascending player id, from any member but the one running: with no <see cref="Safely.Refusal"/> the run is that
-    /// member's and its reason is cleared, else the reason becomes its own; either is listed. An ask to stop from anyone
+    /// <see cref="JobNow.SafelyWhy"/>, and it is listed in <see cref="SafelyChanged"/>, with the run's step (the one the
+    /// silo would give the hand, else the lowest it waits for; each step after the one before, the steps done + 1).
+    /// Then each ask to start, in ascending player id, from any member but the one running: with no
+    /// <see cref="Safely.Refusal"/> the run is that member's and its reason is cleared, else the reason becomes its own;
+    /// either is listed, with the asker's step as for a stop. An ask to stop from anyone
     /// but the running hand does nothing; the asks are then cleared. Nothing restarts a run but an ask.
     /// Then the steps are given out (<see cref="SiloJob.Assign"/>): the member that runs it all safely first, then each
     /// member that holds keeps the lowest available step it is hand of that has room (a step with no hand yet is its
@@ -460,10 +475,10 @@ public sealed class Cell
     private List<SafelyChange> DecideSafely(uint turn, Dictionary<int, WorkLook> looks)
     {
         List<SafelyChange> changes = [];
-        var step = silo.StepsDone + 1;
         if (safelyHand != 0)
         {
             var running = members.GetValueOrDefault(safelyHand);
+            var step = RunStepOf(safelyHand, looks) + 1;
             var reason = running is null
                 ? SafelyReason.NotAtSilo
                 : Safely.Stop(SafelyLookOf(safelyHand, turn, looks), safelyAsks.TryGetValue(safelyHand, out var on) && !on);
@@ -487,6 +502,7 @@ public sealed class Cell
             }
 
             var reason = Safely.Refusal(SafelyLookOf(playerId, turn, looks));
+            var step = RunStepOf(playerId, looks) + 1;
             asker.SafelyWhy = reason;
             if (reason == SafelyReason.None)
             {
@@ -511,11 +527,19 @@ public sealed class Cell
         var step = silo.StepFor(playerId, [.. looks.Where(l => l.Value.Holds).Select(l => l.Key)]);
         var otherHandKeeps = step < 0 || members.Keys.Any(id => id != playerId && id == safelyHand);
         var clock = silo.Steps.Any(s => s.Watch.Phase == DisturbancePhase.Counting) || members.Values.Any(m => turn < m.AlarmUntil);
-        // With no step of its own, the hearing is of the lowest step it waits for.
-        var heard = step >= 0 ? step : silo.Steps.First(s => silo.Available(s.Index)).Index;
+        var heard = RunStepOf(playerId, looks);
         var someoneHears = !silo.Done && members.Any(m => m.Key != playerId
             && Safely.Hears(Gametest.Logic.Work.Silo.Steps[heard], m.Value.State.XCm, m.Value.State.ZCm));
         return new(look.AtSilo, look.Wishes, otherHandKeeps, clock, someoneHears, silo.Done);
+    }
+
+    // The step a safe run of the player is on, as an index: the one the silo would give it (SiloJob.StepFor, the members
+    // that hold deciding the others' keeps); with no step of its own, the lowest step it waits for; the steps' count once
+    // the silo is done. Each step after the one before, this is always the steps done.
+    private int RunStepOf(int playerId, Dictionary<int, WorkLook> looks)
+    {
+        var step = silo.StepFor(playerId, [.. looks.Where(l => l.Value.Holds).Select(l => l.Key)]);
+        return step >= 0 ? step : silo.Steps.First(s => silo.Available(s.Index)).Index;
     }
 
     // What Work sees of a member: heard and wishing to work, at the silo for a safe run (heard, within reach, not downed),
@@ -576,6 +600,10 @@ public sealed class Cell
     /// the ore are the silo's; the turns and the disturbance are of the member's step (<see cref="SiloJob.ShownStep"/>,
     /// the last once the silo is done); the way is the step's for its hand, and for anyone else the way it wants, when
     /// that is a way. <see cref="JobNow.OtherHand"/> says when the member's step has another hand's turns.
+    /// With <see cref="SideBySide"/>, <see cref="JobNow.Step"/> is the member's step (4 once the silo is done),
+    /// <see cref="JobNow.DoneSteps"/> the steps done, <see cref="JobNow.OthersOn"/> the steps another member keeps, and a
+    /// member whose own step's disturbance is ahead is shown the lowest other step's that is not, with
+    /// <see cref="JobNow.DisturbanceElsewhere"/>; without it the four keep their defaults.
     /// <see cref="JobNow.Safely"/> says when the member runs it all safely, and <see cref="JobNow.SafelyWhy"/> why its
     /// last ask was refused or its run stopped, until its next accepted ask or turn worked by hand.
     /// </summary>
@@ -586,11 +614,23 @@ public sealed class Cell
     private JobNow JobOf(int playerId, Member member)
     {
         // The member's step; once the silo is done, its last.
-        var shown = Math.Min(silo.ShownStep(playerId), silo.Steps.Count - 1);
+        var on = silo.ShownStep(playerId);
+        var shown = Math.Min(on, silo.Steps.Count - 1);
         var step = silo.Steps[shown];
         var job = step.Progress;
         // A cell without the silo has no job to want a way for.
         var way = Silo && playerId != step.Hand && WorkWays.IsWay(member.WantedWay) ? (WorkWay)member.WantedWay : job.Way;
+        // Side by side, a member whose own step shows no disturbance is shown the lowest other step's that is not ahead.
+        var watch = step.Watch;
+        var elsewhere = false;
+        if (SideBySide && watch.Phase == DisturbancePhase.Ahead
+            && silo.Steps.FirstOrDefault(s => s.Index != shown && s.Watch.Phase != DisturbancePhase.Ahead) is { } other)
+        {
+            watch = other.Watch;
+            elsewhere = true;
+        }
+
+        var othersOn = silo.Steps.Where(s => s.Keeper != 0 && s.Keeper != playerId).Sum(s => 1 << s.Index);
         return new(
             (byte)silo.StepsDone,
             job.TurnsIntoStep,
@@ -598,12 +638,16 @@ public sealed class Cell
             (byte)member.JobState.Pause,
             (byte)way,
             SiloOre,
-            (byte)step.Watch.Kind,
-            (byte)step.Watch.Phase,
+            (byte)watch.Kind,
+            (byte)watch.Phase,
             (workedAt ?? 0) < member.AlarmUntil,
             silo.InOtherHands(shown, playerId),
             playerId == safelyHand,
-            (byte)member.SafelyWhy);
+            (byte)member.SafelyWhy,
+            SideBySide ? (byte)on : null,
+            SideBySide ? silo.DoneSteps : null,
+            SideBySide ? (byte)othersOn : (byte)0,
+            elsewhere);
     }
 
     /// <summary>Every <see cref="ThingsEveryTurns"/>th turn each member is sent the crates near it.</summary>
