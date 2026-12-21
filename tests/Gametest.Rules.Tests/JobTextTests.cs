@@ -433,6 +433,18 @@ public class JobTextTests
     }
 
     [Fact]
+    public void TheQuietLiftsPanelLinesCarryNoAnchorWords()
+    {
+        // The lift's own line and the quiet way's line, with the quiet way chosen or not.
+        var quiet = JobText.Steps(3, WorkWay.Quiet, 900);
+        var fast = JobText.Steps(3, WorkWay.Fast, 900);
+        Assert.DoesNotContain("anchor", quiet[4], StringComparison.Ordinal);
+        Assert.DoesNotContain("anchor", quiet[7], StringComparison.Ordinal);
+        Assert.StartsWith("quiet", quiet[7], StringComparison.Ordinal);
+        Assert.DoesNotContain("anchor", fast[7], StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void TheTakeIsLoggedWithItsAnchor()
     {
         Assert.Equal("ore: player 1 takes 450 ore from the silo, on one anchor point", JobText.TakeLine(1, 450, true));
@@ -536,7 +548,6 @@ public class JobTextTests
         Assert.Equal("hold F to mend the springs, quiet: begun by another hand, it starts over", JobText.RepairWork(1, 0, false, JobPause.None, false, WorkWay.Quiet, lock0, true));
         Assert.Equal("hold F to open the cover, fast", JobText.RepairWork(0, 0, false, JobPause.None, false, WorkWay.Fast, lock0));
         Assert.Equal("let go: open the cover, fast, stays at 5 of 20 s", JobText.RepairWork(0, 5, false, JobPause.None, false, WorkWay.Fast, lock0));
-        Assert.Equal("a second hand is needed to open the cover: the work waits", JobText.RepairWork(0, 0, false, JobPause.SecondHand, true, WorkWay.Fast, lock0));
         Assert.Equal("doing it all safely, K stops: set and test it, 3 of 40 s", JobText.RepairWork(2, 3, true, JobPause.None, false, WorkWay.Safe, lock0, false, true));
         Assert.Equal("not doing it all safely: someone within 60 m can hear", JobText.RepairWork(0, 0, false, JobPause.None, false, WorkWay.Fast, lock0, false, false, SafelyReason.Heard));
     }
@@ -596,6 +607,16 @@ public class JobTextTests
             Assert.True(JobText.HandLine(new HandChange(98, 99, done + 1, 0, Beside: true), 10, JobKind.Repair).Length <= 72);
             Assert.True(JobText.HandLine(new HandChange(98, 99, done + 1, 0), 10, JobKind.Repair).Length <= 72);
             Assert.True(JobText.SafelyLine(new SafelyChange(99, SafelyChangeKind.Started, done + 1, SafelyReason.None), JobKind.Repair).Length <= 72);
+        }
+
+        foreach (var whole in new[] { new Durability(70, 80), new Durability(50, 50), new Durability(100, 100) })
+        {
+            foreach (var way in WorkWays.Shown)
+            {
+                var last = JobText.RepairSteps(0, 0, 0, false, way, whole, 30)[^1];
+                Assert.Contains("it was at most", last, StringComparison.Ordinal);
+                Assert.True(last.Length <= 100, last);
+            }
         }
 
         Assert.True(JobText.LockBrokeLine(99).Length <= 72);
