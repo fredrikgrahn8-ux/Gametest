@@ -37,9 +37,33 @@ if ! sha="$(gh api "repos/$repo/pulls/$pr" --jq .head.sha 2>/dev/null)" || [[ -z
     exit 1
 fi
 
-dir="$HOME/.cache/gametest/cluster/$sha"
+# The cluster that is running is the one used, even if the pull request has a newer commit by now: the projects docker
+# runs are asked for their folder, and only those under the cluster cache count.
+cache="$HOME/.cache/gametest/cluster"
+running=()
+while IFS= read -r folder; do
+    [[ "$folder" == "$cache/"* ]] && running+=("$folder")
+done < <(docker ps --filter label=com.docker.compose.service=gateway \
+    --format '{{.Label "com.docker.compose.project.working_dir"}}' 2>/dev/null | sort -u || true)
+if [[ ${#running[@]} -eq 0 ]]; then
+    echo "no cluster is running; start it with: tools/cluster.sh $pr" >&2
+    exit 1
+fi
+if [[ ${#running[@]} -gt 1 ]]; then
+    echo "more than one cluster is running, so none was touched:" >&2
+    for folder in "${running[@]}"; do
+        echo "  commit $(basename "$folder" | cut -c1-7) ($folder)" >&2
+    done
+    echo "stop the ones you do not mean (tools/cluster.sh stops its own), then run this again" >&2
+    exit 1
+fi
+dir="${running[0]}"
+running_sha="$(basename "$dir")"
+if [[ "$running_sha" != "$sha" ]]; then
+    echo "the running cluster is commit ${running_sha:0:7}; the pull request is now at ${sha:0:7}"
+fi
 if [[ ! -f "$dir/compose.yml" ]]; then
-    echo "the cluster of pull request #$pr (commit ${sha:0:7}) is not here; start it first with: tools/cluster.sh $pr" >&2
+    echo "the running cluster's folder $dir has no compose.yml; stop it and start it again with: tools/cluster.sh $pr" >&2
     exit 1
 fi
 

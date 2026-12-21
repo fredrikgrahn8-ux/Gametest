@@ -13,10 +13,10 @@ mkdir -p "$work/bin" "$dir/presets"
 touch "$dir/compose.yml"
 
 # Stub gh: logged in, pull request 7 has the commit abc1234deadbeef.
-cat >"$work/bin/gh" <<'STUB'
+cat >"$work/bin/gh" <<STUB
 #!/usr/bin/env bash
-[[ "$1" == "auth" ]] && exit 0
-echo abc1234deadbeef
+[[ "\$1" == "auth" ]] && exit 0
+cat "$work/sha"
 STUB
 # Stub sleep: moves the fake clock forward instead of waiting. Stub date: "+%s" is the fake clock.
 cat >"$work/bin/sleep" <<STUB
@@ -30,6 +30,8 @@ STUB
 # Stub docker: the logs show each line in "$work/lines" ("<second> <text>") once the fake clock has passed its second.
 cat >"$work/bin/docker" <<STUB
 #!/usr/bin/env bash
+echo "\$*" >>"$work/docker.log"
+if [[ "\$1" == "ps" ]]; then cat "$work/running"; exit 0; fi
 if [[ "\$*" == *"ps -q"* ]]; then echo container1; exit 0; fi
 if [[ "\$1" == "inspect" ]]; then echo "PRESET=/app/presets/\$PRESET_NAME.json"; exit 0; fi
 if [[ "\$*" == *" logs "* ]]; then
@@ -44,6 +46,9 @@ export PATH="$work/bin:$PATH" HOME="$work/home" PRESET_NAME=plain
 echo '{ "silo": false }' >"$dir/presets/plain.json"
 echo '{ "silo": true }' >"$dir/presets/silo.json"
 
+echo abc1234deadbeef >"$work/sha"
+echo "$dir" >"$work/running"
+: >"$work/docker.log"
 total=0
 passed=0
 # run_case <name> <expected exit> <expected text>; the lines to show are in $work/lines.
@@ -72,6 +77,30 @@ run_case "a line after 25 seconds is seen" 0 "seen: the save was loaded"
 
 echo "90 loads the save of cell server 1: 2 players, the newest 0.5 s old" >"$work/lines"
 run_case "no line within 60 seconds is NOT seen" 1 "NOT seen within 60 s: nothing loaded the save of cell server 1"
+
+# The cluster that is running is found by what docker says, not by the pull request's commit.
+other="$work/home/.cache/gametest/cluster/aaa1234cafe"
+mkdir -p "$other" && touch "$other/compose.yml"
+echo bbb1234deadbeef >"$work/sha"
+echo "$other" >"$work/running"
+echo "11 loads the save of cell server 1: 2 players, the newest 0.5 s old" >"$work/lines"
+run_case "the running cluster is found after a new commit" 0 "the running cluster is commit aaa1234; the pull request is now at bbb1234"
+
+other2="$work/home/.cache/gametest/cluster/fff1234frames"
+mkdir -p "$other2" && touch "$other2/compose.yml"
+printf '%s\n%s\n' "$other" "$other2" >"$work/running"
+: >"$work/docker.log"
+run_case "two running clusters are named, none is touched" 1 "aaa1234"
+total=$((total + 1))
+if [[ "$out" == *"fff1234"* ]] && ! grep -Eq 'kill|update|start' "$work/docker.log"; then
+    passed=$((passed + 1))
+    echo "ok   two running clusters: both named, nothing killed"
+else
+    echo "FAIL two running clusters: both named, nothing killed"
+fi
+
+: >"$work/running"
+run_case "no running cluster" 1 "no cluster is running; start it with: tools/cluster.sh 7"
 
 echo "$passed/$total passed"
 [[ "$passed" == "$total" ]]
