@@ -227,9 +227,9 @@ public sealed class Cell
     // The job the cell works now: the repair once the lock has broken and the silo is done, else the silo's.
     private SiloJob CurrentJob => Repairs && lockBroke && silo.Done ? repair : silo;
 
-    private JobKind KindOf(SiloJob job) => repairJob is not null && ReferenceEquals(job, repairJob) ? JobKind.Repair : JobKind.Breaching;
+    private JobKind JobKindOf(SiloJob job) => repairJob is not null && ReferenceEquals(job, repairJob) ? JobKind.Repair : JobKind.Breaching;
 
-    /// <summary>The silo's lock: worn at the start, broken by the fast lock step, then mended by the repair (<see cref="Repairs"/>).</summary>
+    /// <summary>The silo's lock: worn at the start, broken by the fast lock step, then mended by the repair (<see cref="Repairs"/>). Without <see cref="Repairs"/> it still reads (70, 100), and <see cref="JobNow"/> carries no lock.</summary>
     public Durability SiloLock { get; private set; } = LockRepair.Whole;
 
     /// <summary>What the repair's fast steps have lowered the lock's maximum by so far (<see cref="JobStep.MaxLost"/>).</summary>
@@ -415,7 +415,7 @@ public sealed class Cell
         workedAt = turn;
         var current = CurrentJob;
         var breaching = ReferenceEquals(current, silo);
-        WorkedJob = KindOf(current);
+        WorkedJob = JobKindOf(current);
         var brokenBy = 0;
         Durability? mended = null;
         List<(int PlayerId, JobNow Message)> sent = [];
@@ -888,7 +888,7 @@ public sealed class Cell
             elsewhere,
             TakesOre ? OreCarried(playerId) : null,
             TakesOre && carried.TryGetValue(playerId, out var hold) && hold.OneAnchor,
-            (byte)KindOf(cur),
+            (byte)JobKindOf(cur),
             Repairs ? SiloLock.Now : null,
             Repairs ? SiloLock.Max : 0,
             Repairs ? SiloLockLowered : 0);

@@ -7,7 +7,7 @@ using Gametest.Rules.Protocol;
 namespace Gametest.Rules.Tests;
 
 // The lock's break and repair (Cell.Repairs): the fast lock step breaks the lock, and once the silo is done the cell
-// works the lock's repair, three steps in order with one hand. Member 1 stands at (AtX, 0), member 2 two metres east of the silo's centre (out of earshot of a safe step), both
+// works the lock's repair, three steps in order with one hand. Member 1 stands at (AtX, 0), member 2 two metres east of the silo's centre (a safe step is heard from 150 m: Safely.Hears measures a radius from the silo's centre, so member 2 hears it), both
 // within reach; both fast, the casing is done at 400, the lock (by 1) and the vessel (by 2) at 700 (the lock's
 // countdown goes off unanswered at 650), the lift (by both) at 900. The silo's wall is 9 mm, which does not bind.
 public class CellRepairTests
