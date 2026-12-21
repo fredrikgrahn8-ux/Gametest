@@ -1542,6 +1542,11 @@ public partial class Match : Node3D
                     GD.Print(string.Create(CultureInfo.InvariantCulture, $"match: steps {jobNow.StepsDone} done"));
                 }
 
+                if (JobText.StepOf(jobNow) != (job is null ? 0 : JobText.StepOf(job)))
+                {
+                    GD.Print(string.Create(CultureInfo.InvariantCulture, $"match: on step {JobText.StepOf(jobNow) + 1}"));
+                }
+
                 job = jobNow;
                 jobAtMs = Time.GetTicksMsec();
                 break;
@@ -2046,13 +2051,13 @@ public partial class Match : Node3D
             return;
         }
 
-        var stepsDone = Math.Min(job?.StepsDone ?? 0, Silo.Steps.Count);
+        var step = job is null ? 0 : JobText.StepOf(job);
         var turns = job?.TurnsIntoStep ?? 0;
         var working = job?.Working ?? false;
         var pause = (JobPause)(job?.Pause ?? 0);
         // The panel shows the way asked for; the seconds and the work line the way the server counts in (Ruling 8).
         var serverWay = job is not null && WorkWays.IsWay(job.Way) ? (WorkWay)job.Way : wayWanted;
-        var stepSeconds = stepsDone < Silo.Steps.Count ? Silo.Steps[stepsDone].In(serverWay).Seconds : 0;
+        var stepSeconds = step < Silo.Steps.Count ? Silo.Steps[step].In(serverWay).Seconds : 0;
         var seconds = JobText.SecondsDone(turns, working, (long)(now - Math.Min(now, jobAtMs)), stepSeconds);
         // The ore the server told (none from an older sender counts as the silo's full ore).
         var ore = job is { Ore: >= 0 } ? job.Ore : Silo.Ore;
@@ -2064,11 +2069,11 @@ public partial class Match : Node3D
 
         // A step whose disturbance is settled says so instead of promising it ahead.
         var ahead = DisturbanceText.Ahead(
-            stepsDone, wayWanted, (DisturbanceKind)(job?.Disturbance ?? 0), (DisturbancePhase)(job?.DisturbancePhase ?? 0));
-        stepsPanel.Text = string.Join('\n', JobText.Steps(stepsDone, wayWanted, ore).Concat(ahead));
+            step, wayWanted, (DisturbanceKind)(job?.Disturbance ?? 0), (DisturbancePhase)(job?.DisturbancePhase ?? 0));
+        stepsPanel.Text = string.Join('\n', JobText.Steps(step, job is null ? 0 : JobText.DoneOf(job), job?.OthersOn ?? 0, working, wayWanted, ore).Concat(ahead));
         stepsPanel.Visible = true;
-        ShowDisturbance(stepsDone, serverWay, stepSeconds, turns, working, (long)(now - Math.Min(now, jobAtMs)));
-        var text = JobText.Work(stepsDone, seconds, working, pause, workHeld, serverWay, ore, job?.OtherHand ?? false,
+        ShowDisturbance(step, serverWay, stepSeconds, turns, working, (long)(now - Math.Min(now, jobAtMs)));
+        var text = JobText.Work(step, seconds, working, pause, workHeld, serverWay, ore, job?.OtherHand ?? false,
             job?.Safely ?? false, Enum.IsDefined((SafelyReason)(job?.SafelyWhy ?? 0)) ? (SafelyReason)(job?.SafelyWhy ?? 0) : SafelyReason.None);
         workLine.Text = text;
         workLine.Visible = true;
@@ -2085,7 +2090,7 @@ public partial class Match : Node3D
     /// Sets the line of the step's disturbance from the newest job, its seconds counted down while it counts; prints it
     /// without the seconds when that changes.
     /// </summary>
-    private void ShowDisturbance(int stepsDone, WorkWay serverWay, int stepSeconds, int turns, bool working, long msSince)
+    private void ShowDisturbance(int step, WorkWay serverWay, int stepSeconds, int turns, bool working, long msSince)
     {
         var kind = (DisturbanceKind)(job?.Disturbance ?? 0);
         var phase = (DisturbancePhase)(job?.DisturbancePhase ?? 0);
@@ -2099,8 +2104,8 @@ public partial class Match : Node3D
         }
 
         int? left = null;
-        if (phase == DisturbancePhase.Counting && stepSeconds > 0
-            && Disturbances.ForSilo(stepsDone, serverWay)?.EndTurn(stepSeconds, 10) is { } end)
+        if (phase == DisturbancePhase.Counting && stepSeconds > 0 && !(job?.DisturbanceElsewhere ?? false)
+            && Disturbances.ForSilo(step, serverWay)?.EndTurn(stepSeconds, 10) is { } end)
         {
             left = DisturbanceText.SecondsLeft(end, turns, working, msSince);
         }
