@@ -1,3 +1,4 @@
+using Gametest.Logic.Things;
 using Gametest.Logic.Work;
 using Gametest.Rules.Protocol;
 
@@ -471,5 +472,144 @@ public class JobTextTests
         Assert.True(JobText.AsksSafely(true, false));
         Assert.False(JobText.AsksSafely(true, true));
         Assert.False(JobText.AsksSafely(false, false));
+    }
+
+    [Fact]
+    public void TheFastLockSaysItBreaksBeforeTheChoice()
+    {
+        var fast = JobText.Steps(1, 1, 0, false, WorkWay.Fast, 1000, lockBreaks: true);
+        Assert.Contains("2. bypass the lock · 30 s · heard to 20 m, felt to 5 m · breaks the lock · next", fast);
+        Assert.Contains("fast · 30 s · heard to 20 m, felt to 5 m · loses no ore, breaks the lock · chosen", fast);
+
+        var safe = JobText.Steps(1, 1, 0, false, WorkWay.Safe, 1000, lockBreaks: true);
+        Assert.DoesNotContain(safe, l => l.StartsWith("2. bypass", StringComparison.Ordinal) && l.Contains("breaks", StringComparison.Ordinal));
+        Assert.Contains(safe, l => l.StartsWith("fast", StringComparison.Ordinal) && l.Contains("loses no ore, breaks the lock", StringComparison.Ordinal));
+
+        Assert.Equal(JobText.Steps(1, 1, 0, false, WorkWay.Fast, 1000), JobText.Steps(1, 1, 0, false, WorkWay.Fast, 1000, lockBreaks: false));
+        Assert.Equal(JobText.Steps(1, WorkWay.Fast, 1000), JobText.Steps(1, WorkWay.Fast, 1000, lockBreaks: false));
+        Assert.Contains("2. bypass the lock · 30 s · heard to 20 m, felt to 5 m · breaks the lock · next", JobText.Steps(1, WorkWay.Fast, 1000, lockBreaks: true));
+    }
+
+    [Fact]
+    public void TheRepairsPanelShowsItsPriceAndTheLock()
+    {
+        Assert.Equal(
+            [
+                "the lock's repair: 3 steps, fast, 75 s in all; its maximum 100 to 50",
+                "1. open the cover · 20 s · heard to 60 m, felt to 20 m · its maximum 10 lower · working",
+                "2. mend the springs · 30 s · heard to 40 m, felt to 10 m · its maximum 10 lower",
+                "3. set and test it · 25 s · heard to 30 m, felt to 5 m · its maximum 10 lower",
+                "ways of step 1 (Q changes):",
+                "fast · 20 s · heard to 60 m, felt to 20 m · lowers its maximum 10 more · chosen",
+                "quiet · 90 s · heard to 5 m, felt to 2 m · spares the lock",
+                "safe · 50 s · heard to 20 m, felt to 5 m · spares the lock",
+                "the lock: broken, 0 of at most 100",
+                "you hold 450 ore, on one anchor point",
+            ],
+            JobText.RepairSteps(0, 0, 0, true, WorkWay.Fast, new Durability(0, 100), 0, 450, true));
+        Assert.EndsWith("its maximum 100 to 80", JobText.RepairSteps(0, 0, 0, true, WorkWay.Quiet, new Durability(0, 100), 0)[0]);
+        Assert.EndsWith("100 to 70", JobText.RepairSteps(1, 1, 0, true, WorkWay.Quiet, new Durability(0, 100), 10)[0]);
+        Assert.Equal("you hold 450 ore, on two anchor points", JobText.RepairSteps(0, 0, 0, true, WorkWay.Fast, new Durability(0, 100), 0, 450)[^1]);
+        Assert.Equal("the lock: 30 of at most 100; it was at most 100", JobText.RepairSteps(0, 0, 0, true, WorkWay.Fast, new Durability(30, 100), 0)[^1]);
+    }
+
+    [Fact]
+    public void TheMendedLockIsNotWhatItWas()
+    {
+        var lines = JobText.RepairSteps(3, 7, 0, false, WorkWay.Safe, new Durability(70, 80), 0);
+        Assert.DoesNotContain(lines, l => l.StartsWith("ways of", StringComparison.Ordinal));
+        Assert.Equal("the lock: 70 of at most 80; it was at most 100", lines[^1]);
+        Assert.Equal(
+            "the lock is mended: 70 of at most 80, it was at most 100",
+            JobText.RepairWork(3, 0, false, JobPause.None, false, WorkWay.Safe, new Durability(70, 80)));
+        Assert.Equal(
+            "the lock is mended: 50 of at most 50, it was at most 100",
+            JobText.RepairWork(3, 0, false, JobPause.None, false, WorkWay.Safe, new Durability(50, 50)));
+    }
+
+    [Fact]
+    public void TheRepairsWorkLinesUseItsSteps()
+    {
+        var lock0 = new Durability(0, 100);
+        Assert.Equal("working: mend the springs, quiet, 12 of 150 s", JobText.RepairWork(1, 12, true, JobPause.None, true, WorkWay.Quiet, lock0));
+        Assert.Equal("too far from the silo to work", JobText.RepairWork(1, 12, true, JobPause.OutOfReach, true, WorkWay.Quiet, lock0));
+        Assert.Equal("hold F to mend the springs, quiet: begun by another hand, it starts over", JobText.RepairWork(1, 0, false, JobPause.None, false, WorkWay.Quiet, lock0, true));
+        Assert.Equal("hold F to open the cover, fast", JobText.RepairWork(0, 0, false, JobPause.None, false, WorkWay.Fast, lock0));
+        Assert.Equal("let go: open the cover, fast, stays at 5 of 20 s", JobText.RepairWork(0, 5, false, JobPause.None, false, WorkWay.Fast, lock0));
+        Assert.Equal("a second hand is needed to open the cover: the work waits", JobText.RepairWork(0, 0, false, JobPause.SecondHand, true, WorkWay.Fast, lock0));
+        Assert.Equal("doing it all safely, K stops: set and test it, 3 of 40 s", JobText.RepairWork(2, 3, true, JobPause.None, false, WorkWay.Safe, lock0, false, true));
+        Assert.Equal("not doing it all safely: someone within 60 m can hear", JobText.RepairWork(0, 0, false, JobPause.None, false, WorkWay.Fast, lock0, false, false, SafelyReason.Heard));
+    }
+
+    [Fact]
+    public void TheRepairsLogLinesSayRepairStep()
+    {
+        Assert.Equal("work: player 1 takes over repair step 2 from player 2: 12 s done over", JobText.HandLine(new HandChange(2, 1, 2, 120), 10, JobKind.Repair));
+        Assert.Equal("work: player 1 joins player 2 at repair step 2", JobText.HandLine(new HandChange(2, 1, 2, 0, Beside: true), 10, JobKind.Repair));
+        Assert.Equal("work: player 1 goes on with repair step 2 after player 2", JobText.HandLine(new HandChange(2, 1, 2, 0), 10, JobKind.Repair));
+        Assert.Equal("work: player 1 does it all safely from repair step 1", JobText.SafelyLine(new SafelyChange(1, SafelyChangeKind.Started, 1, SafelyReason.None), JobKind.Repair));
+        Assert.Equal("work: player 1 stopped doing it all safely: someone within 60 m can hear", JobText.SafelyLine(new SafelyChange(1, SafelyChangeKind.Stopped, 1, SafelyReason.Heard), JobKind.Repair));
+        Assert.Equal("someone within 60 m can hear", JobText.SafelyWhy(SafelyReason.Heard, 0, JobKind.Repair));
+        Assert.Equal("a second hand is needed to open the cover", JobText.SafelyWhy(SafelyReason.NeedsTwo, 0, JobKind.Repair));
+        Assert.Equal("work: player 1 done repair step 2, fast; its maximum 10 lower", JobText.RepairDoneLine(1, 2, WorkWay.Fast));
+        Assert.Equal("work: player 1 done repair step 2, safe", JobText.RepairDoneLine(1, 2, WorkWay.Safe));
+        Assert.Equal("lock: player 1 broke the silo's lock, fast", JobText.LockBrokeLine(1));
+        Assert.Equal("lock: mended, 70 of at most 80; it was at most 100", JobText.LockMendedLine(new Durability(70, 80)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => JobText.RepairDoneLine(0, 1, WorkWay.Fast));
+        Assert.Throws<ArgumentOutOfRangeException>(() => JobText.LockBrokeLine(0));
+        Assert.Equal("work: player 1 does it all safely from step 1", JobText.SafelyLine(new SafelyChange(1, SafelyChangeKind.Started, 1, SafelyReason.None), JobKind.Breaching));
+    }
+
+    [Fact]
+    public void EveryRepairLineFits()
+    {
+        var lock0 = new Durability(0, 100);
+        for (var done = 0; done < LockRepair.Steps.Count; done++)
+        {
+            foreach (var way in WorkWays.Shown)
+            {
+                var seconds = LockRepair.Steps[done].In(way).Seconds;
+                Assert.True(JobText.RepairWork(done, seconds, true, JobPause.None, false, way, lock0, false, true).Length <= 72);
+                Assert.True(JobText.RepairWork(done, seconds, true, JobPause.None, true, way, lock0).Length <= 72);
+                Assert.True(JobText.RepairWork(done, 1, false, JobPause.None, false, way, lock0, true).Length <= 72);
+                foreach (var pause in new[] { JobPause.OutOfReach, JobPause.NotStill, JobPause.HandsBusy, JobPause.OtherHand, JobPause.SecondHand })
+                {
+                    Assert.True(JobText.RepairWork(done, 0, false, pause, true, way, lock0).Length <= 72);
+                }
+
+                foreach (var why in new[] { SafelyReason.NotAtSilo, SafelyReason.OtherHand, SafelyReason.Clock, SafelyReason.Heard, SafelyReason.Disturbance, SafelyReason.Pressed, SafelyReason.ByHand, SafelyReason.NeedsTwo })
+                {
+                    Assert.True(JobText.RepairWork(done, 0, false, JobPause.None, false, way, lock0, false, false, why).Length <= 72);
+                }
+
+                Assert.True(JobText.RepairDoneLine(99, done + 1, way).Length <= 72);
+                foreach (var done2 in new[] { 0, 1, 2, 3 })
+                {
+                    foreach (var line in JobText.RepairSteps(done, done2 == 3 ? 7 : (1 << done2) - 1, 2, true, way, lock0, 20, 450, true))
+                    {
+                        Assert.True(line.Length <= 100, line);
+                    }
+                }
+            }
+
+            Assert.True(JobText.HandLine(new HandChange(98, 99, done + 1, 1500), 10, JobKind.Repair).Length <= 72);
+            Assert.True(JobText.HandLine(new HandChange(98, 99, done + 1, 0, Beside: true), 10, JobKind.Repair).Length <= 72);
+            Assert.True(JobText.HandLine(new HandChange(98, 99, done + 1, 0), 10, JobKind.Repair).Length <= 72);
+            Assert.True(JobText.SafelyLine(new SafelyChange(99, SafelyChangeKind.Started, done + 1, SafelyReason.None), JobKind.Repair).Length <= 72);
+        }
+
+        Assert.True(JobText.LockBrokeLine(99).Length <= 72);
+        Assert.True(JobText.LockMendedLine(new Durability(100, 100)).Length <= 72);
+    }
+
+    [Fact]
+    public void TheRepairsJobClampsToItsThreeSteps()
+    {
+        var silo = new JobNow(9, 0, false, 0, Step: 9, DoneSteps: null);
+        var repair = silo with { Job = 1 };
+        Assert.Equal(4, JobText.StepOf(silo));
+        Assert.Equal(3, JobText.StepOf(repair));
+        Assert.Equal(15, JobText.DoneOf(silo));
+        Assert.Equal(7, JobText.DoneOf(repair));
     }
 }

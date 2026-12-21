@@ -5,7 +5,7 @@ namespace Gametest.Rules.Protocol;
 /// <summary>Constants both sides of the wire agree on.</summary>
 public static class Protocol
 {
-    public const int Version = 25;
+    public const int Version = 26;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
 
@@ -475,6 +475,11 @@ public sealed record PlaceThing(
 /// <paramref name="Carried"/> the ore the player holds: 0 until the vessel is aboard (or when the hands took nothing),
 /// the player's share once taken, null from an older sender or a cell that does not take ore;
 /// <paramref name="OneAnchor"/> whether the lift lies on one anchor point, false from an older sender.
+/// <paramref name="Job"/> a <c>Gametest.Logic.Work.JobKind</c> as a byte, 0 (breaching) from an older sender; with 1
+/// (the lock's repair) <paramref name="StepsDone"/> and the steps are the repair's three, <paramref name="LockNow"/>
+/// and <paramref name="LockMax"/> the silo lock's durability (null and 0 from an older sender, or while the job is
+/// breaching), <paramref name="LockLowered"/> what the repair's fast steps have lowered its maximum so far, 0 from an
+/// older sender.
 /// </summary>
 [MessagePackObject]
 public sealed record JobNow(
@@ -495,7 +500,11 @@ public sealed record JobNow(
     [property: Key(14)] byte OthersOn = 0,
     [property: Key(15)] bool DisturbanceElsewhere = false,
     [property: Key(16)] int? Carried = null,
-    [property: Key(17)] bool OneAnchor = false) : IMessage;
+    [property: Key(17)] bool OneAnchor = false,
+    [property: Key(18)] byte Job = 0,
+    [property: Key(19)] int? LockNow = null,
+    [property: Key(20)] int LockMax = 0,
+    [property: Key(21)] int LockLowered = 0) : IMessage;
 
 /// <summary>
 /// Client to server, reliable: the player wants to do the silo all safely (<paramref name="On"/>) or to stop. The

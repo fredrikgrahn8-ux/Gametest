@@ -1,5 +1,6 @@
 using System.Globalization;
 using Gametest.Logic;
+using Gametest.Logic.Things;
 using Gametest.Logic.Work;
 using Gametest.Rules.Protocol;
 
@@ -53,15 +54,16 @@ public static class JobText
     /// <param name="step">The step.</param>
     /// <param name="ore">The ore the step loses; the price is shown from 1.</param>
     /// <param name="oneAnchor">Whether the step lies on one anchor point; the words follow the price.</param>
+    /// <param name="breaks">Whether the step breaks the lock; " · breaks the lock" ends the line.</param>
     /// <returns>The line.</returns>
-    public static string StepLine(int number, WorkStep step, int ore = 0, bool oneAnchor = false)
+    public static string StepLine(int number, WorkStep step, int ore = 0, bool oneAnchor = false, bool breaks = false)
     {
         ArgumentNullException.ThrowIfNull(step);
         var heard = Sensing.ReachCm(step.Sound, 100) / CentimetresPerMetre;
         var felt = Sensing.ReachCm(step.Vibration, 100) / CentimetresPerMetre;
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"{number}. {step.Name} · {step.Seconds} s · heard to {heard} m, felt to {felt} m{(ore >= 1 ? " · " + Price(ore) : string.Empty)}{(oneAnchor ? " · one anchor point" : string.Empty)}");
+            $"{number}. {step.Name} · {step.Seconds} s · heard to {heard} m, felt to {felt} m{(ore >= 1 ? " · " + Price(ore) : string.Empty)}{(oneAnchor ? " · one anchor point" : string.Empty)}{(breaks ? " · breaks the lock" : string.Empty)}");
     }
 
     /// <summary>One way's line for a step: the way, seconds, and how far it is heard and felt, chosen or not.</summary>
@@ -70,24 +72,25 @@ public static class JobText
     /// <param name="ore">The ore the step loses in that way.</param>
     /// <param name="chosen">Whether this is the way chosen.</param>
     /// <param name="oneAnchor">Whether the step lies on one anchor point in this way; the price then ends ", one anchor point".</param>
+    /// <param name="breaks">Whether the step breaks the lock in this way; the price then ends ", breaks the lock".</param>
     /// <returns>The line.</returns>
-    public static string WayLine(WorkWay way, WorkStep step, int ore, bool chosen, bool oneAnchor = false)
+    public static string WayLine(WorkWay way, WorkStep step, int ore, bool chosen, bool oneAnchor = false, bool breaks = false)
     {
         ArgumentNullException.ThrowIfNull(step);
         var heard = Sensing.ReachCm(step.Sound, 100) / CentimetresPerMetre;
         var felt = Sensing.ReachCm(step.Vibration, 100) / CentimetresPerMetre;
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"{WorkWays.Name(way)} · {step.Seconds} s · heard to {heard} m, felt to {felt} m · {Price(ore)}{(oneAnchor ? ", one anchor point" : string.Empty)}{(chosen ? " · chosen" : string.Empty)}");
+            $"{WorkWays.Name(way)} · {step.Seconds} s · heard to {heard} m, felt to {felt} m · {Price(ore)}{(oneAnchor ? ", one anchor point" : string.Empty)}{(breaks ? ", breaks the lock" : string.Empty)}{(chosen ? " · chosen" : string.Empty)}");
     }
 
     /// <summary>The step the player is on: <see cref="JobNow.Step"/>, else the steps done.</summary>
     /// <param name="job">The job.</param>
-    /// <returns>0 to 4; 4 only when the silo is open.</returns>
+    /// <returns>0 to 4; 4 only when the silo is open; for the lock's repair 0 to 3.</returns>
     public static int StepOf(JobNow job)
     {
         ArgumentNullException.ThrowIfNull(job);
-        return Math.Clamp(job.Step ?? job.StepsDone, 0, Silo.Steps.Count);
+        return Math.Clamp(job.Step ?? job.StepsDone, 0, CountOf(job));
     }
 
     /// <summary>The steps done, a bit per step: <see cref="JobNow.DoneSteps"/>, else the first steps done.</summary>
@@ -96,7 +99,7 @@ public static class JobText
     public static int DoneOf(JobNow job)
     {
         ArgumentNullException.ThrowIfNull(job);
-        return job.DoneSteps ?? (byte)((1 << Math.Min((int)job.StepsDone, Silo.Steps.Count)) - 1);
+        return job.DoneSteps ?? (byte)((1 << Math.Min((int)job.StepsDone, CountOf(job))) - 1);
     }
 
     /// <summary>The silo's heading, the four step lines in the chosen way, and the next step's three ways.</summary>
@@ -104,12 +107,13 @@ public static class JobText
     /// <param name="way">The chosen way.</param>
     /// <param name="ore">The ore in the silo, clamped to 0 to <see cref="Silo.Ore"/>.</param>
     /// <returns>The lines.</returns>
+    /// <param name="lockBreaks">Whether to say which steps break the lock.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="stepsDone"/> is not 0 to 4.</exception>
-    public static IReadOnlyList<string> Steps(int stepsDone, WorkWay way, int ore)
+    public static IReadOnlyList<string> Steps(int stepsDone, WorkWay way, int ore, bool lockBreaks = false)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(stepsDone);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(stepsDone, Silo.Steps.Count);
-        return StepsCore(stepsDone, (1 << stepsDone) - 1, 0, false, false, way, ore);
+        return StepsCore(stepsDone, (1 << stepsDone) - 1, 0, false, false, way, ore, lockBreaks);
     }
 
     /// <summary>The silo's heading, the four step lines with each step's mark, and the player's step's three ways.</summary>
@@ -119,16 +123,17 @@ public static class JobText
     /// <param name="working">Whether the player is working; a waiting player's own step that another hand keeps is marked " · another hand".</param>
     /// <param name="way">The chosen way.</param>
     /// <param name="ore">The ore in the silo, clamped to 0 to <see cref="Silo.Ore"/>.</param>
+    /// <param name="lockBreaks">Whether to say which steps break the lock: " · breaks the lock" after a step's price, ", breaks the lock" after a way's.</param>
     /// <returns>
     /// The lines: " · done", " · working", " · working, two hands" (the player's step that needs two hands, another hand on it too),
     /// " · next", " · another hand", " · another hand, needs two" (a step that needs two hands, another hand on it),
     /// " · open" or nothing for each step.
     /// </returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="step"/> is not 0 to 4.</exception>
-    public static IReadOnlyList<string> Steps(int step, int doneSteps, int othersOn, bool working, WorkWay way, int ore) =>
-        StepsCore(step, doneSteps, othersOn, working, true, way, ore);
+    public static IReadOnlyList<string> Steps(int step, int doneSteps, int othersOn, bool working, WorkWay way, int ore, bool lockBreaks = false) =>
+        StepsCore(step, doneSteps, othersOn, working, true, way, ore, lockBreaks);
 
-    private static List<string> StepsCore(int step, int doneSteps, int othersOn, bool working, bool marksOpen, WorkWay way, int ore)
+    private static List<string> StepsCore(int step, int doneSteps, int othersOn, bool working, bool marksOpen, WorkWay way, int ore, bool lockBreaks)
     {
         var steps = Silo.Steps;
         ArgumentOutOfRangeException.ThrowIfNegative(step);
@@ -141,28 +146,8 @@ public static class JobText
         };
         for (var i = 0; i < steps.Count; i++)
         {
-            var line = StepLine(i + 1, steps[i].In(way), steps[i].OreLost(way), steps[i].OneAnchor(way));
-            if (Has(doneSteps, i))
-            {
-                line += " · done";
-            }
-            else if (i == step)
-            {
-                line += working && Has(othersOn, i) && steps[i].Hands == 2 ? " · working, two hands"
-                    : working ? " · working"
-                    : Has(othersOn, i) ? " · another hand"
-                    : " · next";
-            }
-            else if (Has(othersOn, i))
-            {
-                line += steps[i].Hands == 2 ? " · another hand, needs two" : " · another hand";
-            }
-            else if (marksOpen && Silo.Before[i].All(before => Has(doneSteps, before)))
-            {
-                line += " · open";
-            }
-
-            lines.Add(line);
+            var line = StepLine(i + 1, steps[i].In(way), steps[i].OreLost(way), steps[i].OneAnchor(way), lockBreaks && steps[i].Breaks(way));
+            lines.Add(line + Mark(steps[i], i, step, doneSteps, othersOn, working, marksOpen && Silo.Before[i].All(before => Has(doneSteps, before))));
         }
 
         if (step < steps.Count)
@@ -170,11 +155,103 @@ public static class JobText
             lines.Add(string.Create(CultureInfo.InvariantCulture, $"ways of step {step + 1} (Q changes):"));
             foreach (var shown in WorkWays.Shown)
             {
-                lines.Add(WayLine(shown, steps[step].In(shown), steps[step].OreLost(shown), shown == way, steps[step].OneAnchor(shown)));
+                lines.Add(WayLine(shown, steps[step].In(shown), steps[step].OreLost(shown), shown == way, steps[step].OneAnchor(shown), lockBreaks && steps[step].Breaks(shown)));
             }
         }
 
         lines.Add(string.Create(CultureInfo.InvariantCulture, $"ore in the silo: {Math.Clamp(ore, 0, Silo.Ore)} of {Silo.Ore}"));
+        return lines;
+    }
+
+    private static string Mark(JobStep jobStep, int i, int step, int doneSteps, int othersOn, bool working, bool open)
+    {
+        if (Has(doneSteps, i))
+        {
+            return " · done";
+        }
+
+        if (i == step)
+        {
+            return working && Has(othersOn, i) && jobStep.Hands == 2 ? " · working, two hands"
+                : working ? " · working"
+                : Has(othersOn, i) ? " · another hand"
+                : " · next";
+        }
+
+        if (Has(othersOn, i))
+        {
+            return jobStep.Hands == 2 ? " · another hand, needs two" : " · another hand";
+        }
+
+        return open ? " · open" : string.Empty;
+    }
+
+    private static int CountOf(JobNow job) =>
+        job.Job == (byte)JobKind.Repair ? LockRepair.Steps.Count : Silo.Steps.Count;
+
+    /// <summary>
+    /// The lock's repair: its heading with the maximum the lock will have once mended, the three step lines with each
+    /// step's mark and what it costs the lock, the player's step's three ways, and the lock itself.
+    /// </summary>
+    /// <param name="step">The player's step, 0 to 3.</param>
+    /// <param name="doneSteps">The steps done, a bit per step.</param>
+    /// <param name="othersOn">The steps another hand keeps, a bit per step.</param>
+    /// <param name="working">Whether the player is working.</param>
+    /// <param name="way">The chosen way.</param>
+    /// <param name="lockNow">The lock's durability now.</param>
+    /// <param name="lowered">What the repair's fast steps have lowered its maximum so far.</param>
+    /// <param name="carried">The ore the player holds; shown from 1.</param>
+    /// <param name="oneAnchor">Whether the ore lies on one anchor point.</param>
+    /// <returns>The lines.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="step"/> is not 0 to 3, or <paramref name="lowered"/> is negative.</exception>
+    public static IReadOnlyList<string> RepairSteps(int step, int doneSteps, int othersOn, bool working, WorkWay way, Durability lockNow, int lowered, int? carried = null, bool oneAnchor = false)
+    {
+        var steps = LockRepair.Steps;
+        ArgumentOutOfRangeException.ThrowIfNegative(step);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(step, steps.Count);
+        var coming = lowered;
+        for (var i = 0; i < steps.Count; i++)
+        {
+            coming += Has(doneSteps, i) ? 0 : steps[i].MaxLost(way);
+        }
+
+        var lines = new List<string>
+        {
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"the lock's repair: {steps.Count} steps, {WorkWays.Name(way)}, {LockRepair.TotalSeconds(way)} s in all; its maximum {LockRepair.Whole.Max} to {LockRepair.Mended(coming).Max}"),
+        };
+        for (var i = 0; i < steps.Count; i++)
+        {
+            var lost = steps[i].MaxLost(way);
+            var line = StepLine(i + 1, steps[i].In(way)) + (lost >= 1 ? string.Create(CultureInfo.InvariantCulture, $" · its maximum {lost} lower") : string.Empty);
+            lines.Add(line + Mark(steps[i], i, step, doneSteps, othersOn, working, false));
+        }
+
+        if (step < steps.Count)
+        {
+            lines.Add(string.Create(CultureInfo.InvariantCulture, $"ways of step {step + 1} (Q changes):"));
+            foreach (var shown in WorkWays.Shown)
+            {
+                var lost = steps[step].MaxLost(shown);
+                var price = lost >= 1 ? string.Create(CultureInfo.InvariantCulture, $"lowers its maximum {lost} more") : "spares the lock";
+                var wayStep = steps[step].In(shown);
+                var heard = Sensing.ReachCm(wayStep.Sound, 100) / CentimetresPerMetre;
+                var felt = Sensing.ReachCm(wayStep.Vibration, 100) / CentimetresPerMetre;
+                lines.Add(string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"{WorkWays.Name(shown)} · {wayStep.Seconds} s · heard to {heard} m, felt to {felt} m · {price}{(shown == way ? " · chosen" : string.Empty)}"));
+            }
+        }
+
+        lines.Add(lockNow.Broken
+            ? string.Create(CultureInfo.InvariantCulture, $"the lock: broken, 0 of at most {lockNow.Max}")
+            : string.Create(CultureInfo.InvariantCulture, $"the lock: {lockNow.Now} of at most {lockNow.Max}; it was at most {LockRepair.Whole.Max}"));
+        if (carried is >= 1)
+        {
+            lines.Add(string.Create(CultureInfo.InvariantCulture, $"you hold {carried} ore, on {(oneAnchor ? "one anchor point" : "two anchor points")}"));
+        }
+
         return lines;
     }
 
@@ -220,6 +297,31 @@ public static class JobText
             return string.Create(CultureInfo.InvariantCulture, $"the silo is open: all {steps.Count} steps done, {ore} ore inside");
         }
 
+        return WorkCore(steps, JobKind.Breaching, stepsDone, secondsDone, working, pause, held, way, otherHand, safely, why);
+    }
+
+    /// <summary>What the work line says for the lock's repair, as <see cref="Work"/> for the silo's steps.</summary>
+    /// <param name="stepsDone">The player's step, 0 to 3; 3 only when the lock is mended.</param>
+    /// <param name="secondsDone">Seconds worked into the current step.</param>
+    /// <param name="working">Whether work is counting.</param>
+    /// <param name="pause">Why held work counts nothing.</param>
+    /// <param name="held">Whether the work key is held.</param>
+    /// <param name="way">The chosen way.</param>
+    /// <param name="lockNow">The lock's durability now.</param>
+    /// <param name="otherHand">Whether the step in progress was begun by another hand, so that working it starts it over.</param>
+    /// <param name="safely">Whether the player is doing it all safely.</param>
+    /// <param name="why">Why a safe run was refused or stopped.</param>
+    /// <returns>The line.</returns>
+    public static string RepairWork(int stepsDone, int secondsDone, bool working, JobPause pause, bool held, WorkWay way, Durability lockNow, bool otherHand = false, bool safely = false, SafelyReason why = SafelyReason.None)
+    {
+        var steps = LockRepair.Steps;
+        return stepsDone >= steps.Count
+            ? string.Create(CultureInfo.InvariantCulture, $"the lock is mended: {lockNow.Now} of at most {lockNow.Max}, it was at most {LockRepair.Whole.Max}")
+            : WorkCore(steps, JobKind.Repair, stepsDone, secondsDone, working, pause, held, way, otherHand, safely, why);
+    }
+
+    private static string WorkCore(IReadOnlyList<JobStep> steps, JobKind job, int stepsDone, int secondsDone, bool working, JobPause pause, bool held, WorkWay way, bool otherHand, bool safely, SafelyReason why)
+    {
         var step = steps[stepsDone].In(way);
         var wayName = WorkWays.Name(way);
         if (held && pause == JobPause.OutOfReach)
@@ -260,7 +362,7 @@ public static class JobText
 
         if (why != SafelyReason.None)
         {
-            return $"not doing it all safely: {SafelyWhy(why, stepsDone)}";
+            return $"not doing it all safely: {SafelyWhy(why, stepsDone, job)}";
         }
 
         if (otherHand)
@@ -277,35 +379,37 @@ public static class JobText
     /// <param name="reason">The reason.</param>
     /// <param name="stepsDone">The run's step, as the steps done; for <see cref="SafelyReason.Heard"/> and <see cref="SafelyReason.NeedsTwo"/> 0 to 3.</param>
     /// <returns>The words.</returns>
-    /// <exception cref="ArgumentOutOfRangeException">The reason is none or unknown, or Heard or NeedsTwo with <paramref name="stepsDone"/> not 0 to 3.</exception>
-    public static string SafelyWhy(SafelyReason reason, int stepsDone) => reason switch
+    /// <param name="job">The job whose steps the run is on.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The reason is none or unknown, or Heard or NeedsTwo with <paramref name="stepsDone"/> not a step of the job.</exception>
+    public static string SafelyWhy(SafelyReason reason, int stepsDone, JobKind job = JobKind.Breaching) => reason switch
     {
         SafelyReason.NotAtSilo => "not at the silo",
         SafelyReason.OtherHand => "another hand is on the silo",
         SafelyReason.Clock => "a clock is running",
         SafelyReason.Heard => string.Create(
             CultureInfo.InvariantCulture,
-            $"someone within {Safely.HearingCm(StepAt(stepsDone)) / CentimetresPerMetre} m can hear"),
+            $"someone within {Safely.HearingCm(StepAt(stepsDone, job)) / CentimetresPerMetre} m can hear"),
         SafelyReason.Disturbance => "a disturbance counts",
         SafelyReason.Pressed => "K pressed",
         SafelyReason.ByHand => "worked by hand",
         SafelyReason.Done => "the job is done",
-        SafelyReason.NeedsTwo => $"a second hand is needed to {StepAt(stepsDone).Name}",
+        SafelyReason.NeedsTwo => $"a second hand is needed to {StepAt(stepsDone, job).Name}",
         _ => throw new ArgumentOutOfRangeException(nameof(reason), reason, "not a reason that is told"),
     };
 
     /// <summary>The words for a change of a safe run.</summary>
     /// <param name="change">The change.</param>
+    /// <param name="job">The job the run is on.</param>
     /// <returns>The line.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><see cref="SafelyChange.PlayerId"/> is below 1.</exception>
-    public static string SafelyLine(SafelyChange change)
+    public static string SafelyLine(SafelyChange change, JobKind job = JobKind.Breaching)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(change.PlayerId, 1);
         return change.Kind switch
         {
-            SafelyChangeKind.Started => string.Create(CultureInfo.InvariantCulture, $"work: player {change.PlayerId} does it all safely from step {change.Step}"),
-            SafelyChangeKind.Stopped => string.Create(CultureInfo.InvariantCulture, $"work: player {change.PlayerId} stopped doing it all safely: {SafelyWhy(change.Reason, change.Step - 1)}"),
-            SafelyChangeKind.Refused => string.Create(CultureInfo.InvariantCulture, $"work: player {change.PlayerId} may not do it all safely: {SafelyWhy(change.Reason, change.Step - 1)}"),
+            SafelyChangeKind.Started => string.Create(CultureInfo.InvariantCulture, $"work: player {change.PlayerId} does it all safely from {(job == JobKind.Repair ? "repair " : string.Empty)}step {change.Step}"),
+            SafelyChangeKind.Stopped => string.Create(CultureInfo.InvariantCulture, $"work: player {change.PlayerId} stopped doing it all safely: {SafelyWhy(change.Reason, change.Step - 1, job)}"),
+            SafelyChangeKind.Refused => string.Create(CultureInfo.InvariantCulture, $"work: player {change.PlayerId} may not do it all safely: {SafelyWhy(change.Reason, change.Step - 1, job)}"),
             _ => throw new ArgumentOutOfRangeException(nameof(change), change.Kind, "not a kind of change"),
         };
     }
@@ -318,11 +422,12 @@ public static class JobText
 
     private static bool Has(int mask, int step) => (mask & (1 << step)) != 0;
 
-    private static JobStep StepAt(int stepsDone)
+    private static JobStep StepAt(int stepsDone, JobKind job)
     {
+        var steps = job == JobKind.Repair ? LockRepair.Steps : Silo.Steps;
         ArgumentOutOfRangeException.ThrowIfNegative(stepsDone);
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(stepsDone, Silo.Steps.Count);
-        return Silo.Steps[stepsDone];
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(stepsDone, steps.Count);
+        return steps[stepsDone];
     }
 
     /// <summary>
@@ -356,18 +461,54 @@ public static class JobText
     /// <summary>The words for a change of the silo's hand: a takeover, a hand going on after another, or one joining another beside it.</summary>
     /// <param name="change">The change.</param>
     /// <param name="turnsPerSecond">The server's turns per second, at least 1.</param>
+    /// <param name="job">The job the hands are on; the repair's steps read "repair step n".</param>
     /// <returns>The line.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><see cref="HandChange.From"/> or <paramref name="turnsPerSecond"/> is below 1.</exception>
-    public static string HandLine(HandChange change, int turnsPerSecond)
+    public static string HandLine(HandChange change, int turnsPerSecond, JobKind job = JobKind.Breaching)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(change.From, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(turnsPerSecond, 1);
+        var at = job == JobKind.Repair ? $"repair step {change.Step}" : $"step {change.Step}";
+        var of = job == JobKind.Repair ? string.Empty : " of the silo";
         return change.TurnsDoneOver > 0
-            ? string.Create(CultureInfo.InvariantCulture, $"work: player {change.To} takes over step {change.Step} of the silo from player {change.From}: {change.TurnsDoneOver / turnsPerSecond} s done over")
+            ? string.Create(CultureInfo.InvariantCulture, $"work: player {change.To} takes over {at}{of} from player {change.From}: {change.TurnsDoneOver / turnsPerSecond} s done over")
             : change.Beside
-            ? string.Create(CultureInfo.InvariantCulture, $"work: player {change.To} joins player {change.From} at step {change.Step} of the silo")
-            : string.Create(CultureInfo.InvariantCulture, $"work: player {change.To} goes on with step {change.Step} of the silo after player {change.From}");
+            ? string.Create(CultureInfo.InvariantCulture, $"work: player {change.To} joins player {change.From} at {at}{of}")
+            : string.Create(CultureInfo.InvariantCulture, $"work: player {change.To} goes on with {at}{of} after player {change.From}");
     }
+
+    /// <summary>The words for a player finishing a step of the lock's repair, for the cell server's log.</summary>
+    /// <param name="playerId">The player's id, 1 or more.</param>
+    /// <param name="step">The step, from 1.</param>
+    /// <param name="way">The way it was done in.</param>
+    /// <returns>The line; the fast way adds what it lowered the lock's maximum by.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="playerId"/> is below 1 or <paramref name="step"/> is not 1 to 3.</exception>
+    public static string RepairDoneLine(int playerId, int step, WorkWay way)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(playerId, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(step, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(step, LockRepair.Steps.Count);
+        var lost = LockRepair.Steps[step - 1].MaxLost(way);
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $"work: player {playerId} done repair step {step}, {WorkWays.Name(way)}{(lost >= 1 ? $"; its maximum {lost} lower" : string.Empty)}");
+    }
+
+    /// <summary>The words for the silo's lock breaking in a player's hands, for the cell server's log.</summary>
+    /// <param name="playerId">The player's id, 1 or more.</param>
+    /// <returns>The line.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="playerId"/> is below 1.</exception>
+    public static string LockBrokeLine(int playerId)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(playerId, 1);
+        return string.Create(CultureInfo.InvariantCulture, $"lock: player {playerId} broke the silo's lock, fast");
+    }
+
+    /// <summary>The words for the lock mended, for the cell server's log.</summary>
+    /// <param name="mended">The lock as mended.</param>
+    /// <returns>The line.</returns>
+    public static string LockMendedLine(Durability mended) =>
+        string.Create(CultureInfo.InvariantCulture, $"lock: mended, {mended.Now} of at most {mended.Max}; it was at most {LockRepair.Whole.Max}");
 
     /// <summary>Whether the way changes this frame: Q, or the stick pressed while the work key is held.</summary>
     /// <param name="wayKeyPressed">Whether the way key was pressed.</param>

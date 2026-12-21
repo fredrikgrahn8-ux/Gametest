@@ -92,29 +92,8 @@ public static class DisturbanceText
     /// <param name="stepsDone">The steps done, 0 or more.</param>
     /// <param name="way">The way.</param>
     /// <returns>No line when the silo is open, one when nothing disturbs the step, two when something does.</returns>
-    public static IReadOnlyList<string> Ahead(int stepsDone, WorkWay way)
-    {
-        if (stepsDone >= Silo.Steps.Count)
-        {
-            return [];
-        }
-
-        var head = string.Create(CultureInfo.InvariantCulture, $"step {stepsDone + 1}, {WorkWays.Name(way)}:");
-        if (Disturbances.ForSilo(stepsDone, way) is not { } d)
-        {
-            return [$"{head} nothing disturbs it"];
-        }
-
-        var start = d.StartTurn(Silo.Steps[stepsDone].In(way).Seconds, TurnsPerSecond) / TurnsPerSecond;
-        var answer = string.Create(
-            CultureInfo.InvariantCulture,
-            $"{d.CountdownSeconds} s to answer: {AbilityText.Name(d.Answer)} ({CrateLook.Name(ToolAbilities.ToolOf(d.Answer))}), or {Price(d.Kind, stepsDone + 1)}");
-        return
-        [
-            string.Create(CultureInfo.InvariantCulture, $"{head} {Comes(d.Kind)} at {start} s ({Cause(d.Kind)})"),
-            answer,
-        ];
-    }
+    public static IReadOnlyList<string> Ahead(int stepsDone, WorkWay way) =>
+        AheadCore(Silo.Steps, string.Empty, Disturbances.ForSilo, stepsDone, way);
 
     /// <summary>
     /// The panel's lines for the next step in a way, knowing the job's disturbance: a step whose disturbance is
@@ -125,16 +104,82 @@ public static class DisturbanceText
     /// <param name="kind">The kind of the job's disturbance, belonging to the player's own step.</param>
     /// <param name="phase">Its phase.</param>
     /// <returns>The settled line; else, and for a kind without words, the lines of <see cref="Ahead(int, WorkWay)"/>.</returns>
-    public static IReadOnlyList<string> Ahead(int stepsDone, WorkWay way, DisturbanceKind kind, DisturbancePhase phase)
+    public static IReadOnlyList<string> Ahead(int stepsDone, WorkWay way, DisturbanceKind kind, DisturbancePhase phase) =>
+        AheadCore(Silo.Steps, string.Empty, Disturbances.ForSilo, stepsDone, way, kind, phase);
+
+    /// <summary>The panel's lines for the next step of the lock's repair in a way.</summary>
+    /// <param name="stepsDone">The steps done, 0 or more.</param>
+    /// <param name="way">The way.</param>
+    /// <returns>No line when the lock is mended, one when nothing disturbs the step, two when something does.</returns>
+    public static IReadOnlyList<string> RepairAhead(int stepsDone, WorkWay way) =>
+        AheadCore(LockRepair.Steps, "repair ", Disturbances.ForLockRepair, stepsDone, way);
+
+    /// <summary>
+    /// The panel's lines for the next step of the lock's repair, knowing the job's disturbance, as
+    /// <see cref="Ahead(int, WorkWay, DisturbanceKind, DisturbancePhase)"/>.
+    /// </summary>
+    /// <param name="stepsDone">The steps done, 0 or more.</param>
+    /// <param name="way">The way.</param>
+    /// <param name="kind">The kind of the job's disturbance, belonging to the player's own step.</param>
+    /// <param name="phase">Its phase.</param>
+    /// <returns>The settled line; else the lines of <see cref="RepairAhead(int, WorkWay)"/>.</returns>
+    public static IReadOnlyList<string> RepairAhead(int stepsDone, WorkWay way, DisturbanceKind kind, DisturbancePhase phase) =>
+        AheadCore(LockRepair.Steps, "repair ", Disturbances.ForLockRepair, stepsDone, way, kind, phase);
+
+    /// <summary>The log line for a disturbance of the lock's repair coming or going.</summary>
+    /// <param name="playerId">The player's id, 1 or more.</param>
+    /// <param name="step">The step counted from 1.</param>
+    /// <param name="way">The way.</param>
+    /// <param name="kind">The kind.</param>
+    /// <param name="change">The change: it came or it is gone.</param>
+    /// <returns>The line.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The player is below 1, the kind has no words, or the change is neither came nor gone.</exception>
+    public static string RepairLine(int playerId, int step, WorkWay way, DisturbanceKind kind, DisturbanceChange change)
     {
-        if (stepsDone >= Silo.Steps.Count
+        ArgumentOutOfRangeException.ThrowIfLessThan(playerId, 1);
+        var head = string.Create(CultureInfo.InvariantCulture, $"disturbance: player {playerId}, repair {step}, {WorkWays.Name(way)}:");
+        return change switch
+        {
+            DisturbanceChange.Came => $"{head} {Comes(kind)}",
+            DisturbanceChange.Gone => $"{head} {Name(kind)} is gone",
+            _ => throw new ArgumentOutOfRangeException(nameof(change), change, "not a change that is told here"),
+        };
+    }
+
+    private static IReadOnlyList<string> AheadCore(IReadOnlyList<JobStep> steps, string job, Func<int, WorkWay, Disturbance?> forStep, int stepsDone, WorkWay way)
+    {
+        if (stepsDone >= steps.Count)
+        {
+            return [];
+        }
+
+        var head = string.Create(CultureInfo.InvariantCulture, $"{job}step {stepsDone + 1}, {WorkWays.Name(way)}:");
+        if (forStep(stepsDone, way) is not { } d)
+        {
+            return [$"{head} nothing disturbs it"];
+        }
+
+        var start = d.StartTurn(steps[stepsDone].In(way).Seconds, TurnsPerSecond) / TurnsPerSecond;
+        var answer = string.Create(
+            CultureInfo.InvariantCulture,
+            $"{d.CountdownSeconds} s to answer: {AbilityText.Name(d.Answer)} ({CrateLook.Name(ToolAbilities.ToolOf(d.Answer))}), or {Price(d.Kind, stepsDone + 1)}");
+        return
+        [
+            string.Create(CultureInfo.InvariantCulture, $"{head} {Comes(d.Kind)} at {start} s ({Cause(d.Kind)})"),
+            answer,
+        ];
+    }
+
+    private static IReadOnlyList<string> AheadCore(IReadOnlyList<JobStep> steps, string job, Func<int, WorkWay, Disturbance?> forStep, int stepsDone, WorkWay way, DisturbanceKind kind, DisturbancePhase phase)
+    {
+        if (stepsDone >= steps.Count
             || kind is not (DisturbanceKind.LockCountdown or DisturbanceKind.CasingBinds)
             || phase is not (DisturbancePhase.Answered or DisturbancePhase.WentOff))
         {
-            return Ahead(stepsDone, way);
+            return AheadCore(steps, job, forStep, stepsDone, way);
         }
 
-        var step = string.Create(CultureInfo.InvariantCulture, $"step {stepsDone + 1}:");
+        var step = string.Create(CultureInfo.InvariantCulture, $"{job}step {stepsDone + 1}:");
         return phase == DisturbancePhase.Answered
             ? [$"{step} {Name(kind)} was answered"]
             : kind == DisturbanceKind.CasingBinds

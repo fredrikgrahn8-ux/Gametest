@@ -110,5 +110,5 @@ public class SavingCodecTests
     }
 
     [Fact]
-    public void TheProtocolVersionIsTwentyFive() => Assert.Equal(25, WireProtocol.Version);
+    public void TheProtocolVersionIsTwentySix() => Assert.Equal(26, WireProtocol.Version);
 }
