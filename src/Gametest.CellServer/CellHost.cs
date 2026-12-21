@@ -308,6 +308,14 @@ public sealed class CellHost
                 : string.Create(CultureInfo.InvariantCulture, $"work: player {playerId} done step {step} of the silo, {WorkWays.Name(way)}"));
         }
 
+        // The ore the lifting hands took at the lift's finish, after the steps done.
+        foreach (var (playerId, ore, oneAnchor) in cell.Taken)
+        {
+            log.WriteLine(string.Create(
+                CultureInfo.InvariantCulture,
+                $"ore: player {playerId} takes {ore} ore from the silo, on {(oneAnchor ? "one anchor point" : "two anchor points")}"));
+        }
+
         // A change of the silo's hand, after the steps done: the first hand the silo ever has gets no line.
         foreach (var change in cell.HandsChanged)
         {
@@ -411,7 +419,7 @@ public sealed class CellHost
     /// <summary>
     /// The ledger's answers that came since the last turn: each booking reply settles its booking, and the cell applies
     /// the ones for its things (<see cref="Cell.Settle"/>), its lumps (<see cref="Cell.SettleLump"/>) and its losses of
-    /// ore (<see cref="Cell.SettleOre"/>); each things answer is taken with the turn it was asked in
+    /// ore (<see cref="Cell.SettleOre"/>) and its takes of ore (<see cref="Cell.SettleTake"/>); each things answer is taken with the turn it was asked in
     /// (<see cref="Cell.TakeThings"/>). Every member whose backpack changed, or whose action was refused, is told. Each
     /// load answer of the saving service is given to the cell (<see cref="Cell.TakeSave"/>) and logged.
     /// </summary>
@@ -450,6 +458,16 @@ public sealed class CellHost
                     if (oreBooked)
                     {
                         log.WriteLine(string.Create(CultureInfo.InvariantCulture, $"ore: {ore} ore lost from the silo booked"));
+                    }
+                }
+
+                // And a take of ore by the hands that lifted it; refused, what they hold is not taken back (Ruling 4).
+                if (cell.SettleTake(reply.Key, outcome, resent) is { } taken)
+                {
+                    thing = true;
+                    if (oreBooked)
+                    {
+                        log.WriteLine(string.Create(CultureInfo.InvariantCulture, $"ore: {taken} ore taken from the silo booked"));
                     }
                 }
 
@@ -567,7 +585,8 @@ public sealed class CellHost
     /// The bookings: in the first turn the preset's crates are placed (each cell server sends them, the first is booked,
     /// the rest are Duplicate), and a cell with the silo fills it (<see cref="ThingBookings.FillSilo"/>, likewise); with
     /// the ledger trial, this turn's trial bookings for the members; the lumps the lamps burned (<see cref="Cell.Lumps"/>),
-    /// within the outbox's room; the ore the silo lost (<see cref="Cell.OreLosses"/>); then what is due is sent, the
+    /// within the outbox's room; the ore the silo lost (<see cref="Cell.OreLosses"/>) and the ore taken from it
+    /// (<see cref="Cell.OreTakes"/>); then what is due is sent, the
     /// unanswered ones again with their key. A failed send is not a failure: the booking is due again in a second. Every 10 s, once a lump has
     /// been settled, the burn is logged.
     /// </summary>
@@ -628,6 +647,12 @@ public sealed class CellHost
         foreach (var loss in cell.OreLosses(turn, server, fence))
         {
             bookings.Add(loss, now);
+        }
+
+        // The ore the lifting hands took this turn, after the losses, one booking each.
+        foreach (var take in cell.OreTakes(turn, server, fence))
+        {
+            bookings.Add(take, now);
         }
 
         await SendBookingsAsync(now, cancellation).ConfigureAwait(false);

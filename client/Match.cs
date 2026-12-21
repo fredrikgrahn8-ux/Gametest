@@ -2078,7 +2078,8 @@ public partial class Match : Node3D
         stepsPanel.Visible = true;
         ShowDisturbance(step, serverWay, stepSeconds, turns, working, (long)(now - Math.Min(now, jobAtMs)));
         var text = JobText.Work(step, seconds, working, pause, workHeld, serverWay, ore, job?.OtherHand ?? false,
-            job?.Safely ?? false, Enum.IsDefined((SafelyReason)(job?.SafelyWhy ?? 0)) ? (SafelyReason)(job?.SafelyWhy ?? 0) : SafelyReason.None);
+            job?.Safely ?? false, Enum.IsDefined((SafelyReason)(job?.SafelyWhy ?? 0)) ? (SafelyReason)(job?.SafelyWhy ?? 0) : SafelyReason.None,
+            job?.Carried, job?.OneAnchor ?? false);
         workLine.Text = text;
         workLine.Visible = true;
         var secondsPart = string.Create(CultureInfo.InvariantCulture, $" {seconds} of {stepSeconds} s");

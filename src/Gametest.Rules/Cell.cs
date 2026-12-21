@@ -165,6 +165,14 @@ public sealed class Cell
     /// </summary>
     public bool TwoHands { get; init; }
 
+    /// <summary>
+    /// Whether the hands that lift the vessel aboard take the ore left in the silo at the lift's finish
+    /// (<see cref="Gametest.Logic.Work.Silo.Split"/>, in ascending id; <see cref="Taken"/>), each kept for its player
+    /// (<see cref="OreCarried"/>) and told in <see cref="JobNow.Carried"/>; false by default, so a cell that is not told
+    /// leaves the ore in the silo, as before. The cell server sets it with <see cref="Silo"/>.
+    /// </summary>
+    public bool TakesOre { get; init; }
+
     /// <summary>The silo's figures the disturbances follow from: the silo's own (<see cref="Gametest.Logic.Work.Silo.Numbers"/>) unless set.</summary>
     public SiloNumbers SiloNumbers { get; init; } = Gametest.Logic.Work.Silo.Numbers;
 
@@ -256,6 +264,31 @@ public sealed class Cell
     private readonly Dictionary<string, int> oreLosses = [];
 
     /// <summary>
+    /// The ore taken from the silo in the last <see cref="Work"/> call, for the log: each lifting hand, in ascending id,
+    /// its share (1 or more) and whether it lies on one anchor point; empty after a call that did not count, as
+    /// <see cref="Finished"/>.
+    /// </summary>
+    public IReadOnlyList<(int PlayerId, int Ore, bool OneAnchor)> Taken { get; private set; } = [];
+
+    /// <summary>Takes of ore settled as booked (a resent Duplicate counts as booked), in ore.</summary>
+    public int OreTakenBooked { get; private set; }
+
+    /// <summary>Takes of ore settled with a refusal.</summary>
+    public int OreTakesRefused { get; private set; }
+
+    // What each player took from the silo here, and whether it lies on one anchor point.
+    private readonly Dictionary<int, (int Ore, bool OneAnchor)> carried = [];
+
+    // The takes of the last counting Work call and its turn, until OreTakes takes them; then the takes on their way.
+    private (uint Turn, List<(int PlayerId, int Ore, bool OneAnchor)> Takes)? unbookedTakes;
+    private readonly Dictionary<string, int> oreTakes = [];
+
+    /// <summary>The ore the player took from the silo in this cell (<see cref="TakesOre"/>); 0 for none.</summary>
+    /// <param name="playerId">The player.</param>
+    /// <returns>The ore, 0 or more.</returns>
+    public int OreCarried(int playerId) => carried.TryGetValue(playerId, out var hold) ? hold.Ore : 0;
+
+    /// <summary>
     /// The work of <paramref name="turn"/>, counted once however often the turn comes; without <see cref="Silo"/>
     /// nothing. The cell holds the silo's job step by step (<see cref="SiloJob"/>), with <see cref="SideBySide"/> in the
     /// silo's order (<see cref="Gametest.Logic.Work.Silo.Before"/>: the lock and the vessel side by side after the casing,
@@ -298,7 +331,10 @@ public sealed class Cell
     /// turn of it is counted, which is what the keeper gives off until the next call. A keeper that does not run it all
     /// safely has its reason cleared. A step finished takes its price in the way it was finished in from
     /// <see cref="SiloOre"/>, at most what is left, once, under the keeper's id, is listed in <see cref="Finished"/>, and
-    /// its watch starts fresh. Each available step not worked this turn takes the way its hand wants, when the hand is a
+    /// its watch starts fresh. With <see cref="TakesOre"/>, a step whose finish leaves the silo done hands the ore left in
+    /// it to the keepers that worked it, in ascending id, split by <see cref="Gametest.Logic.Work.Silo.Split"/> and on
+    /// one anchor point when the step says so in its way (<see cref="JobStep.OneAnchor"/>); <see cref="SiloOre"/> becomes
+    /// 0, and each share of 1 or more is kept for its player and listed in <see cref="Taken"/>. Each available step not worked this turn takes the way its hand wants, when the hand is a
     /// member.
     /// With <see cref="Disturbs"/>, each available step's watch then looks once at the step's disturbance in the step's
     /// way (<see cref="DisturbanceWatch.See"/>, in the step's own turns, so whatever pauses the step pauses the
@@ -324,6 +360,7 @@ public sealed class Cell
             Disturbed = [];
             HandsChanged = [];
             SafelyChanged = [];
+            Taken = [];
             return [];
         }
 
@@ -332,6 +369,7 @@ public sealed class Cell
         List<(int PlayerId, int Step, WorkWay Way, int OreLost)> finished = [];
         List<(int PlayerId, int Step, WorkWay Way, DisturbanceKind Kind, DisturbanceChange Change)> disturbed = [];
         List<HandChange> hands = [];
+        List<(int PlayerId, int Ore, bool OneAnchor)> taken = [];
 
         // Who is heard, wishes, holds and could work this turn.
         Dictionary<int, WorkLook> looks = [];
@@ -428,6 +466,22 @@ public sealed class Cell
                 SiloOre -= lost;
                 finished.Add((keeperId, index + 1, job.Way, lost));
                 step.Watch.NextStep();
+                if (TakesOre && silo.Done)
+                {
+                    // The hands that worked the last step take what the silo holds, the lower id first.
+                    List<int> lifters = [.. able.Take(step.Needs).Order()];
+                    var shares = Gametest.Logic.Work.Silo.Split(SiloOre, lifters.Count);
+                    var oneAnchor = step.Step.OneAnchor(job.Way);
+                    SiloOre = 0;
+                    for (var i = 0; i < lifters.Count; i++)
+                    {
+                        if (shares[i] >= 1)
+                        {
+                            carried[lifters[i]] = (OreCarried(lifters[i]) + shares[i], oneAnchor);
+                            taken.Add((lifters[i], shares[i], oneAnchor));
+                        }
+                    }
+                }
             }
         }
 
@@ -508,6 +562,8 @@ public sealed class Cell
         HandsChanged = hands;
         SafelyChanged = safely;
         unbookedLosses = (turn, [.. finished.Where(f => f.OreLost >= 1).Select(f => (f.PlayerId, f.Step, f.OreLost))]);
+        Taken = taken;
+        unbookedTakes = (turn, taken);
         return sent;
     }
 
@@ -645,6 +701,55 @@ public sealed class Cell
     }
 
     /// <summary>
+    /// The bookings of the ore taken in <paramref name="turn"/>: when the last counting <see cref="Work"/> call was of
+    /// that turn, one <see cref="ThingBookings.TakeOre"/> for each of its <see cref="Taken"/>, in order. Each is on its
+    /// way until <see cref="SettleTake"/>. None for another turn, nor twice for one.
+    /// </summary>
+    public IReadOnlyList<BookRequest> OreTakes(uint turn, int server, long fence)
+    {
+        if (unbookedTakes is not { } unbooked || unbooked.Turn != turn)
+        {
+            return [];
+        }
+
+        unbookedTakes = null;
+        List<BookRequest> booked = [];
+        foreach (var (playerId, ore, _) in unbooked.Takes)
+        {
+            var booking = ThingBookings.TakeOre(playerId, ore, server, fence, turn);
+            oreTakes[booking.Key] = ore;
+            booked.Add(booking);
+        }
+
+        return booked;
+    }
+
+    /// <summary>
+    /// The ledger's answer to a take of ore: the ore when <paramref name="key"/> is a take on its way, which then leaves
+    /// flight; null otherwise, also for a take already settled. A Booked answer, or a Duplicate of a
+    /// <paramref name="resent"/> key, adds the ore to <see cref="OreTakenBooked"/>; any other adds one to
+    /// <see cref="OreTakesRefused"/>. What the hands hold is not taken back either way (Ruling 4).
+    /// </summary>
+    public int? SettleTake(string key, BookOutcome outcome, bool resent = false)
+    {
+        if (key is null || !oreTakes.Remove(key, out var ore))
+        {
+            return null;
+        }
+
+        if (outcome == BookOutcome.Booked || (outcome == BookOutcome.Duplicate && resent))
+        {
+            OreTakenBooked += ore;
+        }
+        else
+        {
+            OreTakesRefused++;
+        }
+
+        return ore;
+    }
+
+    /// <summary>
     /// A member's job as of the last <see cref="Work"/> call; null for a player that is not a member. The steps done and
     /// the ore are the silo's; the turns and the disturbance are of the member's step (<see cref="SiloJob.ShownStep"/>,
     /// the last once the silo is done); the way is the step's for its hand, and for anyone else the way it wants, when
@@ -655,6 +760,8 @@ public sealed class Cell
     /// <see cref="JobNow.DisturbanceElsewhere"/>; without it the four keep their defaults.
     /// <see cref="JobNow.Safely"/> says when the member runs it all safely, and <see cref="JobNow.SafelyWhy"/> why its
     /// last ask was refused or its run stopped, until its next accepted ask or turn worked by hand.
+    /// With <see cref="TakesOre"/>, <see cref="JobNow.Carried"/> is the ore the member took (<see cref="OreCarried"/>)
+    /// and <see cref="JobNow.OneAnchor"/> whether it lies on one anchor point; without it the two keep their defaults.
     /// </summary>
     public JobNow? JobOf(int playerId) => members.TryGetValue(playerId, out var member) ? JobOf(playerId, member) : null;
 
@@ -696,7 +803,9 @@ public sealed class Cell
             SideBySide ? (byte)on : null,
             SideBySide ? silo.DoneSteps : null,
             SideBySide ? (byte)othersOn : (byte)0,
-            elsewhere);
+            elsewhere,
+            TakesOre ? OreCarried(playerId) : null,
+            TakesOre && carried.TryGetValue(playerId, out var hold) && hold.OneAnchor);
     }
 
     /// <summary>Every <see cref="ThingsEveryTurns"/>th turn each member is sent the crates near it.</summary>
