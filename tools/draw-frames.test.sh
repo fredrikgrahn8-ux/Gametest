@@ -127,6 +127,7 @@ status=$?
 [[ $status -eq 1 ]] && grep -q "draw-frames.sh does not draw into baselines/ (it is locked); give a folder under out/" "$work/out4.txt" \
     && [[ ! -e "$ghost" && ! -s "$work/docker2.log" ]]
 check "an out folder under baselines is refused" $?
+rmdir "$ghost" 2>/dev/null || true
 
 # Case: free space that cannot be read is named.
 printf '#!/usr/bin/env bash\nexit 1\n' >"$work/bin2/df"

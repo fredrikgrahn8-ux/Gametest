@@ -2,6 +2,9 @@
 # Tests tools/standing-fault.sh (the botcheck judge) in a temporary git repo with stub publish and bot-check tools.
 # Never runs the real ones. tools/standing-fault.test.sh
 set -uo pipefail
+# The test must never reach the real repository or config, even when run from a git hook.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 work="$(mktemp -d)"
