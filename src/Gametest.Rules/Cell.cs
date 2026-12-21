@@ -256,7 +256,8 @@ public sealed class Cell
     /// member's and its reason is cleared, else the reason becomes its own; either is listed. An ask to stop from anyone
     /// but the running hand does nothing; the asks are then cleared. Nothing restarts a run but an ask.
     /// Then the steps are given out (<see cref="SiloJob.Assign"/>): the member that runs it all safely first, then each
-    /// member that holds keeps the lowest available step it is hand of that has room, and then each that could work and
+    /// member that holds keeps the lowest available step it is hand of that has room (a step with no hand yet is its
+    /// before-step's hand's, so the hand that finished a step goes on with the next), and then each that could work and
     /// has no step takes the lowest available step with room, in ascending id.
     /// Each kept step, in ascending order, whose keeper could work (the member that runs it all safely always could) is
     /// worked by its keeper: the keeper takes the step's hand (<see cref="SiloJob.TakeHand"/>: another hand's half step

@@ -30,11 +30,11 @@ public class SiloJobTests
 
     private static int Turns(int step) => Silo.Steps[step].Fast.Seconds * Tps;
 
-    // A side-by-side job whose casing player 1 has finished.
-    private static SiloJob CasingDone()
+    // A side-by-side job whose casing a player (1 unless named) has finished.
+    private static SiloJob CasingDone(int hand = 1)
     {
         var job = Fast(Silo.Before);
-        job.TakeHand(0, 1);
+        job.TakeHand(0, hand);
         Work(job, 0, Turns(0));
         return job;
     }
@@ -257,6 +257,24 @@ public class SiloJobTests
     }
 
     [Fact]
+    public void AFreshStepBelongsToItsBeforeStepsHand()
+    {
+        var job = Fast();
+        job.TakeHand(0, 2);
+        Work(job, 0, Turns(0));
+        Assert.Equal(0, job.Steps[1].Hand);
+        Assert.Equal([(2, 1)], job.Assign([1, 2], [1, 2]));
+        Assert.Equal([(2, 1)], job.Assign([1, 2], [1]));
+        Assert.Equal(-1, job.StepFor(1, [2]));
+        Assert.Equal(1, job.StepFor(1, []));
+        Assert.Equal(1, job.ShownStep(2));
+
+        var side = CasingDone();
+        Assert.Equal([(1, 1), (2, 2)], side.Assign([2, 1], [2, 1]));
+        Assert.Equal([(1, 1)], side.Assign([1], []));
+    }
+
+    [Fact]
     public void AHolderThatCannotWorkStillKeepsItsStep()
     {
         var job = Fast();
@@ -276,7 +294,7 @@ public class SiloJobTests
     [Fact]
     public void TheRunsHandComesFirst()
     {
-        var job = CasingDone();
+        var job = CasingDone(9);
         Assert.Equal([(2, 1), (1, 2)], job.Assign([1], [1], first: 2));
         Assert.Equal([(1, 1), (2, 2)], job.Assign([1, 2], [1, 2], first: 1));
     }
@@ -293,7 +311,7 @@ public class SiloJobTests
     [Fact]
     public void TheOthersFollowTheRunsHandInAscendingId()
     {
-        var job = CasingDone();
+        var job = CasingDone(9);
         Assert.Equal([(2, 1), (1, 2)], job.Assign([3, 1], [3, 1], first: 2));
     }
 

@@ -47,7 +47,7 @@ public sealed class SiloStep
 /// <listheader><term>Figure</term><description>value; where</description></listheader>
 /// <item><term>The order</term><description>1 break the casing first; 2 bypass the lock and 3 release the vessel after the casing, side by side; 4 lift aboard after both; <c>Silo.Before</c></description></item>
 /// <item><term>Hands on a step</term><description>one (35.1); the lift two (35.2); <c>JobStep.Hands</c>, <c>SiloJob.Assign</c></description></item>
-/// <item><term>The step a member takes</term><description>the step it keeps (it is that step's hand and holds F); else the lowest-numbered available step with room; else it waits (<c>OtherHand</c>); <c>SiloJob.Assign</c></description></item>
+/// <item><term>The step a member takes</term><description>the step it keeps (it is that step's hand, or, for a step with no hand yet, the hand of its highest-numbered before-step, and holds F); else the lowest-numbered available step with room; else it waits (<c>OtherHand</c>); <c>SiloJob.Assign</c></description></item>
 /// <item><term>A half step on a change of hands</term><description>done over, per step, as batch 33; the lift only when both its hands change (35.2); <c>SiloJob.TakeHand</c>, <c>TakeHands</c></description></item>
 /// <item><term>Disturbances, alarm, fast's ore, a safe run</term><description>per step: each step its own watch; anyone in reach answers any counting step; the alarm sounds in that step's worker; fast's ore once per finished step; a run works only its hand's step; <c>Cell.Work</c>, <c>Cell.TryUseAbility</c></description></item>
 /// <item><term>Time, fully quiet</term><description>one hand 220 + 165 + 165 + 110 = 660 s (11 min); two hands 220 + 165 + 110 = 495 s (8 min 15 s); <c>Silo.Steps</c> (unchanged)</description></item>
@@ -138,7 +138,7 @@ public sealed class SiloJob
             return null;
         }
 
-        var from = s.Hand != 0 ? s.Hand : before[step].Count == 0 ? 0 : Steps[before[step].Max()].Hand;
+        var from = HandOf(step);
         var turns = s.Progress.TurnsIntoStep;
         if (turns > 0)
         {
@@ -163,7 +163,9 @@ public sealed class SiloJob
 
     /// <summary>
     /// Gives each member at most one step for this turn. Every keeper is cleared; then <paramref name="first"/> and each
-    /// of <paramref name="holding"/> in ascending id keeps the lowest available step it is hand of that has room; then
+    /// of <paramref name="holding"/> in ascending id keeps the lowest available step it is hand of that has room (a
+    /// step with no hand yet counts as its highest-numbered before-step's hand's, as in <see cref="TakeHand"/>, so the
+    /// hand that finished a step goes on with the next); then
     /// <paramref name="first"/> and each of <paramref name="could"/> in ascending id without a step takes the lowest
     /// available step with room. A step has room while it has no keeper.
     /// </summary>
@@ -257,9 +259,14 @@ public sealed class SiloJob
     private static IEnumerable<int> Order(IEnumerable<int> ids, int first) =>
         first != 0 ? ids.Where(id => id != first).Distinct().Order().Prepend(first) : ids.Distinct().Order();
 
-    // The lowest available step with room that the player is hand of, kept for it; −1 for none.
+    // The hand a step belongs to: its own, else, before its first, the hand of its highest-numbered before-step (0 for
+    // a step with none), so the hand that finished a step goes on with the next.
+    private int HandOf(int step) =>
+        Steps[step].Hand != 0 ? Steps[step].Hand : before[step].Count == 0 ? 0 : Steps[before[step].Max()].Hand;
+
+    // The lowest available step with room that belongs to the player, kept for it; −1 for none.
     private int KeepOwn(int playerId, int[] keepers) =>
-        Place(playerId, keepers, s => s.Hand == playerId);
+        Place(playerId, keepers, s => HandOf(s.Index) == playerId);
 
     // The lowest available step with room, taken by the player; −1 for none.
     private int TakeFree(int playerId, int[] keepers) => Place(playerId, keepers, _ => true);
