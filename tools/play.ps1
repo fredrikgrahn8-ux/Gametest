@@ -209,7 +209,12 @@ try {
 finally {
     if ($started) {
         try { $ssh.StandardInput.Close() } catch { }
-        if (-not $ssh.WaitForExit(60000)) {
+        Write-Host 'stopping the cluster on the development machine (up to a minute)...'
+        if ($ssh.WaitForExit(60000)) {
+            Write-Host 'the cluster has stopped'
+        }
+        else {
+            Write-Host 'the cluster did not say it stopped within a minute; if the next start says busy, wait a minute and try again'
             try { $ssh.Kill() } catch { }
         }
         Start-Sleep -Milliseconds 300
