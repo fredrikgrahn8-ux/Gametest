@@ -321,6 +321,71 @@ public sealed class Cell
     private (uint Turn, List<(int PlayerId, int Ore, bool OneAnchor)> Takes)? unbookedTakes;
     private readonly Dictionary<string, int> oreTakes = [];
 
+    /// <summary>
+    /// The silo as it stands at a checkpoint, for the saving service: the steps finished (by index), the ore left, the
+    /// lock (now, at most, lowered, broken), how many of the repair's steps are finished and each hand's ore taken
+    /// with its anchor, in ascending player id. A half-done step, the hands, the watches, the ways and the safe run are
+    /// not in it (a step left half done is done over). Changes nothing: a job not yet made is not made by asking.
+    /// </summary>
+    /// <returns>The silo, always one that <see cref="SavedSilo.IsValid"/> accepts; null without <see cref="Silo"/>.</returns>
+    public SavedSilo? SiloSave()
+    {
+        if (!Silo)
+        {
+            return null;
+        }
+
+        var holders = carried.Where(c => c.Value.Ore >= 1).OrderBy(c => c.Key).ToArray();
+        return new SavedSilo(
+            [.. (siloJob?.DoneIndexes ?? []).Select(i => (byte)i)],
+            SiloOre,
+            SiloLock.Now,
+            SiloLock.Max,
+            SiloLockLowered,
+            lockBroke,
+            (byte)(repairJob?.StepsDone ?? 0),
+            [.. holders.Select(c => c.Key)],
+            [.. holders.Select(c => c.Value.Ore)],
+            [.. holders.Select(c => c.Value.OneAnchor)]);
+    }
+
+    /// <summary>
+    /// Takes a saved silo up on a fresh one: marks its steps finished and the repair's first steps finished (no hand
+    /// and no keeper), and sets the ore left, the lock, what the repair lowered it by, whether it broke and each hand's
+    /// ore. Nothing else changes: not the members, the watches, the alarms or the safe run.
+    /// </summary>
+    /// <param name="saved">The saved silo.</param>
+    /// <returns>False, with nothing changed, without <see cref="Silo"/>, for a silo that does not fit (<see cref="SavedSilo.IsValid"/>, or a lock with no maximum) and when a step of the silo or of the repair is already finished here; else true.</returns>
+    public bool TakeSiloSave(SavedSilo saved)
+    {
+        ArgumentNullException.ThrowIfNull(saved);
+        if (!Silo || !saved.IsValid() || saved.LockMax < 1)
+        {
+            return false;
+        }
+
+        List<int> done = [.. saved.Done.Select(d => (int)d)];
+        List<int> mended = [.. Enumerable.Range(0, saved.RepairDone)];
+        if (!silo.CanRestore(done) || !repair.CanRestore(mended))
+        {
+            return false;
+        }
+
+        silo.Restore(done);
+        repair.Restore(mended);
+        SiloOre = saved.Ore;
+        SiloLock = new Durability(saved.LockNow, saved.LockMax);
+        SiloLockLowered = saved.LockLowered;
+        lockBroke = saved.LockBroke;
+        carried.Clear();
+        for (var i = 0; i < saved.Holders.Length; i++)
+        {
+            carried[saved.Holders[i]] = (saved.HeldOre[i], saved.OneAnchor[i]);
+        }
+
+        return true;
+    }
+
     /// <summary>The ore the player took from the silo in this cell (<see cref="TakesOre"/>); 0 for none.</summary>
     /// <param name="playerId">The player.</param>
     /// <returns>The ore, 0 or more.</returns>

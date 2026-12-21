@@ -633,4 +633,27 @@ public class JobTextTests
         Assert.Equal(15, JobText.DoneOf(silo));
         Assert.Equal(7, JobText.DoneOf(repair));
     }
+
+    private static SavedSilo Saved(byte[] done, int ore, int now, int max, byte repair = 0) =>
+        new(done, ore, now, max, 0, false, repair, [], [], []);
+
+    [Fact]
+    public void TheSiloLoadLinesFit()
+    {
+        Assert.Equal(
+            "loads the silo of cell server 1: 2 of 4 steps done, 900 ore",
+            JobText.SiloLoadedLine(1, Saved([0, 1], 900, 0, 100)));
+        Assert.Equal(
+            "loads the lock of cell server 1: 0 of at most 100, repair 0 of 3",
+            JobText.LockLoadedLine(1, Saved([0, 1], 900, 0, 100)));
+        Assert.Equal("does not load the silo of cell server 1: it was worked here", JobText.SiloNotLoadedLine(1));
+
+        var most = Saved([0, 1, 2, 3], 1000, 100, 100, 3);
+        Assert.True(JobText.SiloLoadedLine(99, most).Length <= 72);
+        Assert.True(JobText.LockLoadedLine(99, most).Length <= 72);
+        Assert.True(JobText.SiloNotLoadedLine(99).Length <= 72);
+        Assert.Throws<ArgumentOutOfRangeException>(() => JobText.SiloLoadedLine(0, most));
+        Assert.Throws<ArgumentOutOfRangeException>(() => JobText.LockLoadedLine(0, most));
+        Assert.Throws<ArgumentOutOfRangeException>(() => JobText.SiloNotLoadedLine(0));
+    }
 }

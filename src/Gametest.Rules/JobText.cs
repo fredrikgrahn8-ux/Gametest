@@ -495,6 +495,40 @@ public static class JobText
             $"work: player {playerId} done repair step {step}, {WorkWays.Name(way)}{(lost >= 1 ? $"; its maximum {lost} lower" : string.Empty)}");
     }
 
+    /// <summary>The words for a cell server taking a saved silo up, for its log.</summary>
+    /// <param name="server">The cell server whose save it was, 1 or more.</param>
+    /// <param name="silo">The saved silo.</param>
+    /// <returns>The line: the steps done of 4 and the ore left.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="server"/> is below 1.</exception>
+    public static string SiloLoadedLine(int server, SavedSilo silo)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(server, 1);
+        ArgumentNullException.ThrowIfNull(silo);
+        return string.Create(CultureInfo.InvariantCulture, $"loads the silo of cell server {server}: {silo.Done.Length} of {Silo.Steps.Count} steps done, {silo.Ore} ore");
+    }
+
+    /// <summary>The words for a cell server taking a saved lock up, for its log (only with the repair).</summary>
+    /// <param name="server">The cell server whose save it was, 1 or more.</param>
+    /// <param name="silo">The saved silo.</param>
+    /// <returns>The line: the lock now, its maximum and the repair's steps done of 3.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="server"/> is below 1.</exception>
+    public static string LockLoadedLine(int server, SavedSilo silo)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(server, 1);
+        ArgumentNullException.ThrowIfNull(silo);
+        return string.Create(CultureInfo.InvariantCulture, $"loads the lock of cell server {server}: {silo.LockNow} of at most {silo.LockMax}, repair {silo.RepairDone} of {LockRepair.Steps.Count}");
+    }
+
+    /// <summary>The words for a saved silo not taken because the silo was worked here, for the log.</summary>
+    /// <param name="server">The cell server whose save it was, 1 or more.</param>
+    /// <returns>The line.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="server"/> is below 1.</exception>
+    public static string SiloNotLoadedLine(int server)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(server, 1);
+        return string.Create(CultureInfo.InvariantCulture, $"does not load the silo of cell server {server}: it was worked here");
+    }
+
     /// <summary>The words for the silo's lock breaking in a player's hands, for the cell server's log.</summary>
     /// <param name="playerId">The player's id, 1 or more.</param>
     /// <returns>The line.</returns>
