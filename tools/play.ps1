@@ -153,7 +153,9 @@ try {
             Write-Host $line
             $t = $line.Trim()
             if ($t -eq 'stopped') { $script:stoppedSeen = $true }
-            if ($t -eq 'ready' -or $t -eq 'refused' -or $t -eq 'not ready' -or $t -like 'busy*') { $seen = $t }
+            # A 'busy' line wins over anything else seen in the same batch, and nothing replaces it.
+            if ($t -like 'busy*') { $seen = $t }
+            elseif ($seen -notlike 'busy*' -and ($t -eq 'ready' -or $t -eq 'refused' -or $t -eq 'not ready')) { $seen = $t }
         }
         return $seen
     }
@@ -212,8 +214,12 @@ try {
 finally {
     if ($started) {
         try { $ssh.StandardInput.Close() } catch { }
-        $quiet = ($result -ne 'ready')
-        if (-not $quiet) { Write-Host 'stopping the cluster on the development machine (up to a minute)...' }
+        # After 'ready' the cluster is up; after 'not ready' or a timeout it may be half-started. After 'busy', 'refused'
+        # or 'ended' nothing of ours is running, so the wait is short and silent.
+        $halfStarted = ($result -eq 'not ready' -or $result -eq 'timeout')
+        $quiet = ($result -ne 'ready' -and -not $halfStarted)
+        if ($result -eq 'ready') { Write-Host 'stopping the cluster on the development machine (up to a minute)...' }
+        elseif ($halfStarted) { Write-Host 'stopping the half-started cluster on the development machine...' }
         if ($ssh.WaitForExit($(if ($quiet) { 3000 } else { 60000 }))) {
             Start-Sleep -Milliseconds 300
             [void](Show-Lines)
