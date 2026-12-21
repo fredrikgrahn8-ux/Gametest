@@ -164,6 +164,37 @@ public class SavingModuleTests
     }
 
     [Fact]
+    public async Task APlayerSaveSurvivesASiloThatDoesNotFitAndIsLogged()
+    {
+        using var log = new StringWriter();
+        var store = new MemorySaveStore();
+        var module = new SavingModule(store, log);
+
+        var reply = await SaveAsync(module, new SaveRequest(3, 9, 1025, [Player(7, 0)], Silo(1001)));
+
+        Assert.Equal(new SaveReply(1025, 1, 0), reply);
+        Assert.Single((await LoadAsync(module, 3))!.Players);
+        Assert.Empty(await store.LoadThingsAsync(3, CancellationToken.None));
+        Assert.Equal(["saving: a silo from cell server 3 does not fit; not kept"], log.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries));
+    }
+
+    [Fact]
+    public async Task TheCombinedSaveWritesPlayersAndThingAndKeepsAnOlderThing()
+    {
+        var store = new MemorySaveStore();
+        var row = new SavedRow(7, 1, 7, 1025, 0, -1, 0, Codec.EncodeInternal(Hand(7)));
+        var thing = new SavedThing(Gametest.Logic.Work.Silo.ThingId, 1, 7, 1025, [1]);
+
+        var first = await store.SaveAsync([row], thing, CancellationToken.None);
+        var older = await store.SaveAsync([row with { Turn = 1000 }], thing with { Turn = 1000, State = [2] }, CancellationToken.None);
+
+        Assert.Equal((new SaveCounts(1, 0), true), first);
+        Assert.Equal((new SaveCounts(0, 1), false), older);
+        Assert.Equal(new byte[] { 1 }, Assert.Single(await store.LoadThingsAsync(1, CancellationToken.None)).State);
+        Assert.Equal((new SaveCounts(1, 0), false), await store.SaveAsync([row], null, CancellationToken.None));
+    }
+
+    [Fact]
     public async Task ASiloFromAReplacedInstanceIsNotWritten()
     {
         var store = new MemorySaveStore();

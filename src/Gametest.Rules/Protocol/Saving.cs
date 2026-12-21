@@ -70,9 +70,9 @@ public sealed record SaveRequest(
     [property: Key(3)] SavedPlayer[] Players,
     [property: Key(4)] SavedSilo? Silo = null) : IInternalMessage
 {
+    /// <summary>Valid when its players are; a silo that does not fit is the saving service's to leave out, not a reason to drop the players.</summary>
     public bool IsValid() =>
         Server >= 1 && Fence >= 0 && Players is not null && Players.All(p => p is not null && p.IsValid())
-        && (Silo is null || Silo.IsValid())
         && Players.Select(p => p.Player.PlayerId).Distinct().Count() == Players.Length;
 }
 

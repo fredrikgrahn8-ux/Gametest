@@ -22,6 +22,15 @@ public sealed class MemorySaveStore : ISaveStore
         }
     }
 
+    public Task<(SaveCounts Counts, bool ThingWritten)> SaveAsync(IReadOnlyList<SavedRow> rows, SavedThing? thing, CancellationToken cancellationToken)
+    {
+        lock (gate)
+        {
+            var counts = book.Save(rows);
+            return Task.FromResult((counts, thing is not null && book.SaveThing(thing)));
+        }
+    }
+
     public Task<bool> SaveThingAsync(SavedThing row, CancellationToken cancellationToken)
     {
         lock (gate)

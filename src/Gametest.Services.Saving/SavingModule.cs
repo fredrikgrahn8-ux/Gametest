@@ -34,12 +34,20 @@ public sealed class SavingModule(ISaveStore saves, TextWriter? log = null) : Ser
             var rows = save.Players
                 .Select(p => new SavedRow(p.Player.PlayerId, save.Server, save.Fence, save.Turn, p.CellLevel, p.CellX, p.CellZ, Codec.EncodeInternal(p.Player)))
                 .ToArray();
-            var counts = await saves.SaveAsync(rows, cancellationToken).ConfigureAwait(false);
+            SavedThing? thing = null;
             if (save.Silo is { } silo)
             {
-                await saves.SaveThingAsync(new SavedThing(Silo.ThingId, save.Server, save.Fence, save.Turn, Codec.EncodeInternal(silo)), cancellationToken).ConfigureAwait(false);
+                if (silo.IsValid())
+                {
+                    thing = new SavedThing(Silo.ThingId, save.Server, save.Fence, save.Turn, Codec.EncodeInternal(silo));
+                }
+                else
+                {
+                    guard.Say($"{guard.Name}: a silo from cell server {save.Server} does not fit; not kept");
+                }
             }
 
+            var (counts, _) = await saves.SaveAsync(rows, thing, cancellationToken).ConfigureAwait(false);
             return Codec.EncodeInternal(new SaveReply(save.Turn, counts.Saved, counts.Kept));
         }
 

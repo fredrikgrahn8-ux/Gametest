@@ -94,7 +94,10 @@ public sealed class PostgresSaveStore : ISaveStore
         }
     }
 
-    public async Task<SaveCounts> SaveAsync(IReadOnlyList<SavedRow> rows, CancellationToken cancellationToken)
+    public async Task<SaveCounts> SaveAsync(IReadOnlyList<SavedRow> rows, CancellationToken cancellationToken) =>
+        (await SaveAsync(rows, null, cancellationToken).ConfigureAwait(false)).Counts;
+
+    public async Task<(SaveCounts Counts, bool ThingWritten)> SaveAsync(IReadOnlyList<SavedRow> rows, SavedThing? thing, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(rows);
         var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
@@ -134,8 +137,28 @@ public sealed class PostgresSaveStore : ISaveStore
                     }
                 }
 
+                var thingWritten = false;
+                if (thing is not null)
+                {
+                    var command = new NpgsqlCommand(UpsertThing, connection, transaction)
+                    {
+                        Parameters =
+                        {
+                            new() { Value = thing.ThingId },
+                            new() { Value = thing.Server },
+                            new() { Value = thing.Fence },
+                            new() { Value = (long)thing.Turn },
+                            new() { Value = thing.State },
+                        },
+                    };
+                    await using (command.ConfigureAwait(false))
+                    {
+                        thingWritten = await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
+                    }
+                }
+
                 await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-                return new SaveCounts(saved, kept);
+                return (new SaveCounts(saved, kept), thingWritten);
             }
         }
     }

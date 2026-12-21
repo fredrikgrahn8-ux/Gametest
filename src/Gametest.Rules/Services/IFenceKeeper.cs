@@ -23,6 +23,10 @@ public sealed class FenceGuard(string name, TextWriter? log)
     /// <summary>The name the refusals are logged under.</summary>
     public string Name { get; } = name;
 
+    /// <summary>Writes one line to the module's log, when it has one.</summary>
+    /// <param name="line">The line, without the end of line.</param>
+    public void Say(string line) => log?.WriteLine(line);
+
     /// <summary>The fence book, fed from the partition map.</summary>
     public FenceBook Fences { get; } = new();
 

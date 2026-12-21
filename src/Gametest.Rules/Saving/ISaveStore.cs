@@ -16,6 +16,10 @@ public interface ISaveStore
 
     Task<IReadOnlyList<SavedRow>> LoadAsync(int server, CancellationToken cancellationToken);
 
+    /// <summary>Saves the players and, in the same transaction, a thing's row (when given).</summary>
+    /// <returns>The players' counts, and whether the thing was written (false when kept as older or not given).</returns>
+    Task<(SaveCounts Counts, bool ThingWritten)> SaveAsync(IReadOnlyList<SavedRow> rows, SavedThing? thing, CancellationToken cancellationToken);
+
     /// <summary>Keeps a thing's row when its turn is at least the stored one's.</summary>
     /// <returns>True when written, false when kept as older.</returns>
     Task<bool> SaveThingAsync(SavedThing row, CancellationToken cancellationToken);

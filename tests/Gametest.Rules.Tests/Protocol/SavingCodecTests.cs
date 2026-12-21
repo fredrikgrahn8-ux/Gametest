@@ -184,10 +184,11 @@ public class SavingCodecTests
     }
 
     [Fact]
-    public void AMessageCarryingASiloThatDoesNotFitIsNotValid()
+    public void ASaveRequestIsValidWhateverItsSiloAndALoadReplyIsNotWithABadOne()
     {
         var bad = Fine() with { Ore = 1001 };
-        Assert.False(new SaveRequest(1, 7, 1, [Player(7)], bad).IsValid());
+        Assert.True(new SaveRequest(1, 7, 1, [Player(7)], bad).IsValid());
+        Assert.False(new SaveRequest(0, 7, 1, [Player(7)], Fine()).IsValid());
         Assert.False(new LoadReply(1, [Player(7)], bad).IsValid());
     }
 
