@@ -72,5 +72,10 @@ out="$("$script" 5 silo-kill 2>&1)"
 grep -q "docker compose -f compose.yml up" "$work/docker.log" 2>/dev/null
 check "a cluster started by play itself is not busy after it stopped" $?
 
+rm -f "$work/docker.log"
+out="$("$script" 5 silo-kill 2>&1)"
+grep -q "docker compose -f compose.yml up --remove-orphans" "$work/docker.log" 2>/dev/null
+check "the start removes the other form's containers" $?
+
 echo "ok $passed of $total"
 [[ $passed -eq $total ]]
