@@ -55,6 +55,16 @@ public class JobTextTests
     }
 
     [Fact]
+    public void AWaitingPlayersStepKeptByAnotherIsAnotherHands()
+    {
+        var kept = JobText.Steps(0, 0, 0b0001, false, WorkWay.Fast, 1000);
+        Assert.EndsWith(" · another hand", kept[1], StringComparison.Ordinal);
+
+        var free = JobText.Steps(0, 0, 0, false, WorkWay.Fast, 1000);
+        Assert.EndsWith(" · next", free[1], StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ThePanelOfTheOlderCallIsUnchanged()
     {
         Assert.Equal([

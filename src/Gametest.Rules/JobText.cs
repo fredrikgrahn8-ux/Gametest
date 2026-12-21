@@ -114,7 +114,7 @@ public static class JobText
     /// <param name="step">The player's step, 0 to 4.</param>
     /// <param name="doneSteps">The steps done, a bit per step.</param>
     /// <param name="othersOn">The steps another hand keeps, a bit per step.</param>
-    /// <param name="working">Whether the player is working.</param>
+    /// <param name="working">Whether the player is working; a waiting player's own step that another hand keeps is marked " · another hand".</param>
     /// <param name="way">The chosen way.</param>
     /// <param name="ore">The ore in the silo, clamped to 0 to <see cref="Silo.Ore"/>.</param>
     /// <returns>The lines: " · done", " · working", " · next", " · another hand", " · open" or nothing for each step.</returns>
@@ -142,7 +142,7 @@ public static class JobText
             }
             else if (i == step)
             {
-                line += working ? " · working" : " · next";
+                line += working ? " · working" : Has(othersOn, i) ? " · another hand" : " · next";
             }
             else if (Has(othersOn, i))
             {
