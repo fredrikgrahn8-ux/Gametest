@@ -21,4 +21,20 @@ public sealed class MemorySaveStore : ISaveStore
             return Task.FromResult(book.Load(server));
         }
     }
+
+    public Task<bool> SaveThingAsync(SavedThing row, CancellationToken cancellationToken)
+    {
+        lock (gate)
+        {
+            return Task.FromResult(book.SaveThing(row));
+        }
+    }
+
+    public Task<IReadOnlyList<SavedThing>> LoadThingsAsync(int server, CancellationToken cancellationToken)
+    {
+        lock (gate)
+        {
+            return Task.FromResult(book.LoadThings(server));
+        }
+    }
 }

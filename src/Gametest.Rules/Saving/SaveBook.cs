@@ -4,6 +4,7 @@ namespace Gametest.Rules.Saving;
 public sealed class SaveBook
 {
     private readonly Dictionary<int, SavedRow> rows = [];
+    private readonly Dictionary<int, SavedThing> things = [];
 
     public int Count => rows.Count;
 
@@ -30,4 +31,22 @@ public sealed class SaveBook
 
     public IReadOnlyList<SavedRow> Load(int server) =>
         [.. rows.Values.Where(r => r.Server == server).OrderBy(r => r.PlayerId)];
+
+    /// <summary>Keeps a thing's row when its turn is the stored one's or newer.</summary>
+    /// <param name="row">The row.</param>
+    /// <returns>True when written, false when kept as older.</returns>
+    public bool SaveThing(SavedThing row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        if (things.TryGetValue(row.ThingId, out var stored) && stored.Turn > row.Turn)
+        {
+            return false;
+        }
+
+        things[row.ThingId] = row;
+        return true;
+    }
+
+    public IReadOnlyList<SavedThing> LoadThings(int server) =>
+        [.. things.Values.Where(t => t.Server == server).OrderBy(t => t.ThingId)];
 }

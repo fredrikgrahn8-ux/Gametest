@@ -1,3 +1,4 @@
+using Gametest.Logic.Work;
 using Gametest.Rules;
 using Gametest.Rules.Protocol;
 using Gametest.Rules.Saving;
@@ -8,7 +9,8 @@ namespace Gametest.Services.Saving;
 /// <summary>
 /// The saving service of concept 16.2: answers hello, keeps the players a cell server sends on
 /// <see cref="Subjects.SavingSave"/> (the newer turn wins) and gives them back on <see cref="Subjects.SavingLoad"/>.
-/// The rows are in the store; a player's state is kept as its encoded hand-over, which only this module reads. A save
+/// The rows are in the store; a player's state is kept as its encoded hand-over, and the silo as one row of things
+/// (its thing id) holding the encoded <see cref="SavedSilo"/>, which only this module reads. A save
 /// from a cell server whose fencing number is old is not written and is answered <see cref="SaveReply.Fenced"/>.
 /// </summary>
 public sealed class SavingModule(ISaveStore saves, TextWriter? log = null) : ServiceModule("saving", "The only one that writes state and condition to storage"), ISavingModule, IFenceKeeper
@@ -33,6 +35,11 @@ public sealed class SavingModule(ISaveStore saves, TextWriter? log = null) : Ser
                 .Select(p => new SavedRow(p.Player.PlayerId, save.Server, save.Fence, save.Turn, p.CellLevel, p.CellX, p.CellZ, Codec.EncodeInternal(p.Player)))
                 .ToArray();
             var counts = await saves.SaveAsync(rows, cancellationToken).ConfigureAwait(false);
+            if (save.Silo is { } silo)
+            {
+                await saves.SaveThingAsync(new SavedThing(Silo.ThingId, save.Server, save.Fence, save.Turn, Codec.EncodeInternal(silo)), cancellationToken).ConfigureAwait(false);
+            }
+
             return Codec.EncodeInternal(new SaveReply(save.Turn, counts.Saved, counts.Kept));
         }
 
@@ -40,11 +47,17 @@ public sealed class SavingModule(ISaveStore saves, TextWriter? log = null) : Ser
         {
             var rows = await saves.LoadAsync(load.Server, cancellationToken).ConfigureAwait(false);
             var players = rows.Select(Read).OfType<SavedPlayer>().ToArray();
-            return Codec.EncodeInternal(new LoadReply(load.Server, players));
+            var things = await saves.LoadThingsAsync(load.Server, cancellationToken).ConfigureAwait(false);
+            var silo = things.Where(t => t.ThingId == Silo.ThingId).Select(ReadSilo).FirstOrDefault(r => r is not null);
+            return Codec.EncodeInternal(new LoadReply(load.Server, players, silo));
         }
 
         return null;
     }
+
+    // A silo row whose state does not decode, or decodes invalid, is left out.
+    private static SavedSilo? ReadSilo(SavedThing row) =>
+        Codec.TryDecodeInternal<SavedSilo>(row.State) is { } silo && silo.IsValid() ? silo : null;
 
     // A row whose state does not decode, or decodes invalid, is left out.
     private static SavedPlayer? Read(SavedRow row) =>

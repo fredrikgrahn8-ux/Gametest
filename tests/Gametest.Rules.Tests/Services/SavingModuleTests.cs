@@ -97,6 +97,97 @@ public class SavingModuleTests
         Assert.Empty(reply.Players);
     }
 
+    private static SavedSilo Silo(int ore = 900) => new([0, 1], ore, 0, 80, 20, true, 0, [4], [100], [false]);
+
+    [Fact]
+    public async Task ASiloIsSavedAndLoadedWithThePlayers()
+    {
+        var module = new SavingModule(new MemorySaveStore());
+        var silo = Silo();
+        await SaveAsync(module, new SaveRequest(1, 7, 1025, [Player(7, 0)], silo));
+
+        var reply = await LoadAsync(module, 1);
+
+        Assert.NotNull(reply);
+        Assert.Single(reply.Players);
+        Assert.NotNull(reply.Silo);
+        Assert.Equal(silo.Done, reply.Silo.Done);
+        Assert.Equal((900, 0, 80, 20, true), (reply.Silo.Ore, reply.Silo.LockNow, reply.Silo.LockMax, reply.Silo.LockLowered, reply.Silo.LockBroke));
+        Assert.Equal(silo.Holders, reply.Silo.Holders);
+        Assert.Null((await LoadAsync(module, 2))!.Silo);
+    }
+
+    [Fact]
+    public async Task ASiloOfANewerTurnWinsAndAnOlderIsKept()
+    {
+        var module = new SavingModule(new MemorySaveStore());
+        await SaveAsync(module, new SaveRequest(1, 7, 1025, [], Silo(900)));
+        await SaveAsync(module, new SaveRequest(1, 7, 1075, [], Silo(800)));
+        await SaveAsync(module, new SaveRequest(1, 7, 1050, [], Silo(850)));
+
+        Assert.Equal(800, (await LoadAsync(module, 1))!.Silo!.Ore);
+    }
+
+    [Fact]
+    public async Task ALoadOfAServerWithoutASiloAnswersNone()
+    {
+        var module = new SavingModule(new MemorySaveStore());
+        await SaveAsync(module, new SaveRequest(1, 7, 1025, [Player(7, 0)]));
+
+        var reply = await LoadAsync(module, 1);
+
+        Assert.Single(reply!.Players);
+        Assert.Null(reply.Silo);
+    }
+
+    [Fact]
+    public async Task AStoredSiloThatDoesNotReadIsLeftOut()
+    {
+        var store = new MemorySaveStore();
+        await store.SaveAsync([new SavedRow(7, 1, 7, 1025, 0, -1, 0, Codec.EncodeInternal(Hand(7)))], CancellationToken.None);
+        await store.SaveThingAsync(new SavedThing(Gametest.Logic.Work.Silo.ThingId, 1, 7, 1025, [0xC1]), CancellationToken.None);
+        var module = new SavingModule(store);
+
+        var reply = await LoadAsync(module, 1);
+
+        Assert.Single(reply!.Players);
+        Assert.Null(reply.Silo);
+    }
+
+    [Fact]
+    public async Task AStoredSiloThatIsNotValidIsLeftOut()
+    {
+        var store = new MemorySaveStore();
+        await store.SaveThingAsync(new SavedThing(Gametest.Logic.Work.Silo.ThingId, 1, 7, 1025, Codec.EncodeInternal(Silo(1001))), CancellationToken.None);
+
+        Assert.Null((await LoadAsync(new SavingModule(store), 1))!.Silo);
+    }
+
+    [Fact]
+    public async Task ASiloFromAReplacedInstanceIsNotWritten()
+    {
+        var store = new MemorySaveStore();
+        var module = new SavingModule(store);
+        module.Fences.Take(new PartitionMap(1, [], 1, [new ServerFence(1, 5, 5, true)]));
+
+        var reply = await SaveAsync(module, new SaveRequest(1, 5, 1025, [], Silo()));
+
+        Assert.True(reply!.Fenced);
+        Assert.Empty(await store.LoadThingsAsync(1, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task ASiloIsKeyedByTheThingAndNamesServerFenceAndTurn()
+    {
+        var store = new MemorySaveStore();
+        var module = new SavingModule(store);
+        await SaveAsync(module, new SaveRequest(3, 9, 1025, [], Silo()));
+
+        var row = Assert.Single(await store.LoadThingsAsync(3, CancellationToken.None));
+
+        Assert.Equal((Gametest.Logic.Work.Silo.ThingId, 3, 9L, 1025u), (row.ThingId, row.Server, row.Fence, row.Turn));
+    }
+
     [Fact]
     public void HelloIsStillAnswered()
     {
