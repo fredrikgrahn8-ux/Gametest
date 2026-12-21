@@ -79,6 +79,24 @@ public static class JobText
             $"{WorkWays.Name(way)} · {step.Seconds} s · heard to {heard} m, felt to {felt} m · {Price(ore)}{(chosen ? " · chosen" : string.Empty)}");
     }
 
+    /// <summary>The step the player is on: <see cref="JobNow.Step"/>, else the steps done.</summary>
+    /// <param name="job">The job.</param>
+    /// <returns>0 to 4; 4 only when the silo is open.</returns>
+    public static int StepOf(JobNow job)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+        return Math.Clamp(job.Step ?? job.StepsDone, 0, Silo.Steps.Count);
+    }
+
+    /// <summary>The steps done, a bit per step: <see cref="JobNow.DoneSteps"/>, else the first steps done.</summary>
+    /// <param name="job">The job.</param>
+    /// <returns>The mask, bit 0 the first step.</returns>
+    public static int DoneOf(JobNow job)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+        return job.DoneSteps ?? (byte)((1 << Math.Min((int)job.StepsDone, Silo.Steps.Count)) - 1);
+    }
+
     /// <summary>The silo's heading, the four step lines in the chosen way, and the next step's three ways.</summary>
     /// <param name="stepsDone">How many steps are done, 0 to 4.</param>
     /// <param name="way">The chosen way.</param>
@@ -87,9 +105,25 @@ public static class JobText
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="stepsDone"/> is not 0 to 4.</exception>
     public static IReadOnlyList<string> Steps(int stepsDone, WorkWay way, int ore)
     {
-        var steps = Silo.Steps;
         ArgumentOutOfRangeException.ThrowIfNegative(stepsDone);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(stepsDone, steps.Count);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(stepsDone, Silo.Steps.Count);
+        return Steps(stepsDone, (1 << stepsDone) - 1, 0, false, way, ore);
+    }
+
+    /// <summary>The silo's heading, the four step lines with each step's mark, and the player's step's three ways.</summary>
+    /// <param name="step">The player's step, 0 to 4.</param>
+    /// <param name="doneSteps">The steps done, a bit per step.</param>
+    /// <param name="othersOn">The steps another hand keeps, a bit per step.</param>
+    /// <param name="working">Whether the player is working.</param>
+    /// <param name="way">The chosen way.</param>
+    /// <param name="ore">The ore in the silo, clamped to 0 to <see cref="Silo.Ore"/>.</param>
+    /// <returns>The lines: " · done", " · working", " · next", " · another hand", " · open" or nothing for each step.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="step"/> is not 0 to 4.</exception>
+    public static IReadOnlyList<string> Steps(int step, int doneSteps, int othersOn, bool working, WorkWay way, int ore)
+    {
+        var steps = Silo.Steps;
+        ArgumentOutOfRangeException.ThrowIfNegative(step);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(step, steps.Count);
         var lines = new List<string>
         {
             string.Create(
@@ -99,24 +133,32 @@ public static class JobText
         for (var i = 0; i < steps.Count; i++)
         {
             var line = StepLine(i + 1, steps[i].In(way), steps[i].OreLost(way));
-            if (i < stepsDone)
+            if (Has(doneSteps, i))
             {
                 line += " · done";
             }
-            else if (i == stepsDone)
+            else if (i == step)
             {
-                line += " · next";
+                line += working ? " · working" : " · next";
+            }
+            else if (Has(othersOn, i))
+            {
+                line += " · another hand";
+            }
+            else if (Silo.Before[i].All(before => Has(doneSteps, before)))
+            {
+                line += " · open";
             }
 
             lines.Add(line);
         }
 
-        if (stepsDone < steps.Count)
+        if (step < steps.Count)
         {
-            lines.Add(string.Create(CultureInfo.InvariantCulture, $"ways of step {stepsDone + 1} (Q changes):"));
+            lines.Add(string.Create(CultureInfo.InvariantCulture, $"ways of step {step + 1} (Q changes):"));
             foreach (var shown in WorkWays.Shown)
             {
-                lines.Add(WayLine(shown, steps[stepsDone].In(shown), steps[stepsDone].OreLost(shown), shown == way));
+                lines.Add(WayLine(shown, steps[step].In(shown), steps[step].OreLost(shown), shown == way));
             }
         }
 
@@ -138,7 +180,7 @@ public static class JobText
     }
 
     /// <summary>What the work line says.</summary>
-    /// <param name="stepsDone">How many steps are done, 0 to 4.</param>
+    /// <param name="stepsDone">The player's step, 0 to 4; 4 only when the silo is open.</param>
     /// <param name="secondsDone">Seconds worked into the current step.</param>
     /// <param name="working">Whether work is counting.</param>
     /// <param name="pause">Why held work counts nothing.</param>
@@ -246,6 +288,8 @@ public static class JobText
     /// <param name="workHeld">Whether the work key is held.</param>
     /// <returns>True when it asks.</returns>
     public static bool AsksSafely(bool keyPressed, bool workHeld) => keyPressed && !workHeld;
+
+    private static bool Has(int mask, int step) => (mask & (1 << step)) != 0;
 
     private static JobStep HeardStep(int stepsDone)
     {

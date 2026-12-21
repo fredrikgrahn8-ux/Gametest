@@ -23,6 +23,72 @@ public class JobTextTests
             ],
             JobText.Steps(0, WorkWay.Safe, 1000));
 
+    [Theory]
+    [InlineData(2, 1, 2)]
+    [InlineData(-1, 3, 3)]
+    [InlineData(9, 0, 4)]
+    public void StepOfIsTheStepElseTheStepsDone(int step, int stepsDone, int expected) =>
+        Assert.Equal(expected, JobText.StepOf(new JobNow((byte)stepsDone, 0, false, 0, Step: step < 0 ? null : (byte)step)));
+
+    [Theory]
+    [InlineData(0b0101, 0, 0b0101)]
+    [InlineData(-1, 2, 0b0011)]
+    [InlineData(-1, 4, 0b1111)]
+    public void DoneOfIsTheMaskElseThePrefix(int mask, int stepsDone, int expected) =>
+        Assert.Equal(expected, JobText.DoneOf(new JobNow((byte)stepsDone, 0, false, 0, DoneSteps: mask < 0 ? null : (byte)mask)));
+
+    [Fact]
+    public void ThePanelMarksEachStepSideBySide()
+    {
+        var working = JobText.Steps(1, 0b0001, 0b0100, true, WorkWay.Safe, 1000);
+        Assert.EndsWith(" · done", working[1], StringComparison.Ordinal);
+        Assert.EndsWith(" · working", working[2], StringComparison.Ordinal);
+        Assert.EndsWith(" · another hand", working[3], StringComparison.Ordinal);
+        Assert.EndsWith("felt to 50 m", working[4], StringComparison.Ordinal);
+        Assert.Equal("ways of step 2 (Q changes):", working[5]);
+
+        var idle = JobText.Steps(1, 0b0001, 0b0100, false, WorkWay.Safe, 1000);
+        Assert.EndsWith(" · next", idle[2], StringComparison.Ordinal);
+
+        var free = JobText.Steps(1, 0b0001, 0, true, WorkWay.Safe, 1000);
+        Assert.EndsWith(" · open", free[3], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ThePanelOfTheOlderCallIsUnchanged() =>
+        Assert.Equal(JobText.Steps(2, 0b0011, 0, false, WorkWay.Fast, 900), JobText.Steps(2, WorkWay.Fast, 900));
+
+    // The limit is the width the frames have shown: batch 33's frames draw lines of 95 characters whole at 1280 x 720,
+    // and the controller's scratch frames check it.
+    [Fact]
+    public void EveryPanelLineFits()
+    {
+        const int Limit = 100;
+        var longest = string.Empty;
+        foreach (var way in new[] { WorkWay.Safe, WorkWay.Quiet, WorkWay.Fast })
+        {
+            for (var step = 0; step <= 4; step++)
+            {
+                for (var mask = 0; mask < 16; mask++)
+                {
+                    foreach (var line in JobText.Steps(step, mask, 0b1111 & ~mask, true, way, 1000)
+                        .Concat(JobText.Steps(step, mask, 0, false, way, 1000))
+                        .Concat(JobText.Steps(step, mask, 0b1111 & ~mask, false, way, 1000))
+                        .Concat(JobText.Steps(step, mask, 0, true, way, 1000)))
+                    {
+                        if (line.Length > longest.Length)
+                        {
+                            longest = line;
+                        }
+                    }
+                }
+            }
+        }
+
+        Assert.True(longest.Length <= Limit, $"{longest.Length}: {longest}");
+        Assert.Equal("3. release the vessel · 30 s · heard to 120 m, felt to 100 m · loses 100 ore, a tenth · another hand", longest);
+    }
+
     [Fact]
     public void FastAndQuietHeadTheirTimes()
     {

@@ -5,7 +5,7 @@ namespace Gametest.Rules.Protocol;
 /// <summary>Constants both sides of the wire agree on.</summary>
 public static class Protocol
 {
-    public const int Version = 22;
+    public const int Version = 23;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
 
@@ -467,7 +467,11 @@ public sealed record PlaceThing(
 /// the step in progress has turns worked by another player, so that working it starts it over; false from an older
 /// sender. <paramref name="Safely"/> whether the player is doing it all safely; <paramref name="SafelyWhy"/> a
 /// <c>Gametest.Logic.Work.SafelyReason</c> as a byte, why a run was refused or stopped, 0 for none; false and 0 from
-/// an older sender.
+/// an older sender. With steps side by side, <paramref name="Step"/> is the step the player is on, 0 to 4 (null from an
+/// older sender: the steps done); <paramref name="DoneSteps"/> the steps done as a bit per step, bit 0 the first (null
+/// from an older sender: the first <paramref name="StepsDone"/> steps); <paramref name="OthersOn"/> the steps another
+/// hand keeps, a bit per step, 0 from an older sender; <paramref name="DisturbanceElsewhere"/> whether a disturbance
+/// counts on a step other than the player's, false from an older sender.
 /// </summary>
 [MessagePackObject]
 public sealed record JobNow(
@@ -482,7 +486,11 @@ public sealed record JobNow(
     [property: Key(8)] bool Alarm = false,
     [property: Key(9)] bool OtherHand = false,
     [property: Key(10)] bool Safely = false,
-    [property: Key(11)] byte SafelyWhy = 0) : IMessage;
+    [property: Key(11)] byte SafelyWhy = 0,
+    [property: Key(12)] byte? Step = null,
+    [property: Key(13)] byte? DoneSteps = null,
+    [property: Key(14)] byte OthersOn = 0,
+    [property: Key(15)] bool DisturbanceElsewhere = false) : IMessage;
 
 /// <summary>
 /// Client to server, reliable: the player wants to do the silo all safely (<paramref name="On"/>) or to stop. The
