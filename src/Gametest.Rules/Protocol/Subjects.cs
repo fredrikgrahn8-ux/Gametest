@@ -50,6 +50,16 @@ public static class Subjects
         return $"{ThingsAnswersRoot}.{unique}.>";
     }
 
+    /// <summary>The root the saving service's answers to the silo's thing loads come back under; outside <c>_INBOX</c>, as <see cref="ThingsAnswersRoot"/>.</summary>
+    public const string SiloAnswersRoot = "answers.silo";
+
+    /// <summary><c>answers.silo.&lt;unique&gt;.&gt;</c>: one listener's wildcard for the silo's thing load answers; the turn of the ask is the last token of a reply subject.</summary>
+    public static string SiloAnswers(string unique)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(unique);
+        return $"{SiloAnswersRoot}.{unique}.>";
+    }
+
     private static readonly string[] CellKinds = ["joined", "left", "state", "handover", "shadows", "taken"];
 
     /// <summary><c>cell.&lt;server&gt;.&lt;kind&gt;</c>, where kind is joined, left, state, handover, shadows or taken.</summary>
