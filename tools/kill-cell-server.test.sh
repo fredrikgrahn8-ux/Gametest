@@ -31,8 +31,19 @@ STUB
 cat >"$work/bin/docker" <<STUB
 #!/usr/bin/env bash
 echo "\$*" >>"$work/docker.log"
-if [[ "\$1" == "ps" ]]; then cat "$work/running"; exit 0; fi
-if [[ "\$*" == *"--services"* ]]; then cat "$work/services"; exit 0; fi
+# The lookup asks for "<project> <folder>"; a line "frames:<folder>" in the running file is the frames cluster's.
+if [[ "\$1" == "ps" ]]; then
+    while read -r line; do
+        project=gametest-play; [[ "\$line" == frames:* ]] && project=gametest-frames
+        if [[ "\$*" == *'Label "com.docker.compose.project"'* ]]; then echo "\$project \${line#frames:}"; else echo "\${line#frames:}"; fi
+    done <"$work/running"
+    exit 0
+fi
+# Without -a a stopped service is left out: "services-all" (when it exists) is what -a answers.
+if [[ "\$*" == *"--services"* ]]; then
+    if [[ "\$*" == *" -a "* && -f "$work/services-all" ]]; then cat "$work/services-all"; else cat "$work/services"; fi
+    exit 0
+fi
 if [[ "\$*" == *"ps -q servicehost"* || "\$*" == *"ps -q module-world"* ]]; then echo worldcontainer; exit 0; fi
 if [[ "\$*" == *"ps -q"* ]]; then echo container1; exit 0; fi
 # Only the world container has a PRESET, as in the compose files.
@@ -48,6 +59,8 @@ if [[ "\$*" == *" logs "* ]]; then
         (( at <= now )) || continue
         (( \$(cat "$work/clock-start") + at >= since )) && echo "cellserver-2  | \$text"
     done <"$work/lines"
+    # A slow docker: when "logs-cost" exists, each logs call takes that many seconds of the fake clock.
+    [[ -f "$work/logs-cost" ]] && echo \$(( \$(cat "$work/clock") + \$(cat "$work/logs-cost") )) >"$work/clock"
     exit 0
 fi
 exit 0
@@ -146,6 +159,26 @@ fi
 
 printf '%s\n' nats servicehost gateway cellserver-1 cellserver-2 >"$work/services"
 server=3 run_case "server 3 in the small form is refused" 1 "the small form has cell servers 1 and 2"
+
+# A stopped cell server is left out of 'ps --services' and listed by 'ps -a --services'.
+printf '%s\n' nats servicehost gateway cellserver-1 >"$work/services"
+printf '%s\n' nats servicehost gateway cellserver-1 cellserver-2 >"$work/services-all"
+printf '%s\n' "11 loads the save of cell server 2: 2 players, the newest 0.5 s old" "12 drifts back to cell server 2" >"$work/lines"
+server=2 run_case "a stopped cell server is still read" 0 "seen: the save was loaded"
+rm -f "$work/services-all"
+printf '%s\n' nats servicehost gateway cellserver-1 cellserver-2 >"$work/services"
+
+# Every docker call takes 30 s of the fake clock, so the loop's two reads end exactly at the 60 s deadline; the drift
+# line comes at that second and is only in the read after the loop.
+printf '%s\n' "5 loads the save of cell server 1: 2 players, the newest 0.5 s old" "68 drifts back to cell server 1" >"$work/lines"
+echo 30 >"$work/logs-cost"
+run_case "a line in the last second is still read" 0 "seen: the save was loaded and the cells drifted back"
+rm -f "$work/logs-cost"
+
+# The frames cluster (draw-frames.sh) has a gateway too; it is not a play cluster.
+echo "frames:$other2" >"$work/running"
+run_case "a frames cluster alone is not taken for a play cluster" 1 "no cluster is running; start it with: tools/cluster.sh 7"
+echo "$dir" >"$work/running"
 
 echo "$passed/$total passed"
 [[ "$passed" == "$total" ]]

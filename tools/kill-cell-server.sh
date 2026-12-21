@@ -40,14 +40,29 @@ if ! sha="$(gh api "repos/$repo/pulls/$pr" --jq .head.sha 2>/dev/null)" || [[ -z
     exit 1
 fi
 
+# A docker call that does not answer must not hang this script: the answer is in ps_out, a timeout ends the script.
+ps_out=""
+docker_ps() {
+    local code=0
+    ps_out="$(timeout 10 docker "$@" 2>/dev/null)" || code=$?
+    if [[ "$code" == 124 ]]; then
+        echo "Docker did not answer within 10 s; is Docker running? (try: docker ps)" >&2
+        exit 1
+    fi
+    return "$code"
+}
+
 # The cluster that is running is the one used, even if the pull request has a newer commit by now: the projects docker
 # runs are asked for their folder, and only those under the cluster cache count.
 cache="$HOME/.cache/gametest/cluster"
+# The frames cluster (draw-frames.sh) has a gateway too, in the project gametest-frames; it is not a play cluster.
 running=()
-while IFS= read -r folder; do
+docker_ps ps --filter label=com.docker.compose.service=gateway \
+    --format '{{.Label "com.docker.compose.project"}} {{.Label "com.docker.compose.project.working_dir"}}' || true
+while read -r project folder; do
+    [[ "$project" == "gametest-frames" ]] && continue
     [[ "$folder" == "$cache/"* ]] && running+=("$folder")
-done < <(docker ps --filter label=com.docker.compose.service=gateway \
-    --format '{{.Label "com.docker.compose.project.working_dir"}}' 2>/dev/null | sort -u || true)
+done < <(sort -u <<<"$ps_out")
 if [[ ${#running[@]} -eq 0 ]]; then
     echo "no cluster is running; start it with: tools/cluster.sh $pr" >&2
     exit 1
@@ -73,7 +88,9 @@ fi
 cd "$dir"
 # The two forms of the cluster: the small one has servicehost and cell servers 1 and 2, the full one has the world and
 # saving modules and cell servers 1 to 3. The services of the running project say which it is.
-services="$(docker compose ps --services 2>/dev/null || true)"
+# -a: a cell server that is already down is still one of the cluster's services.
+docker_ps compose ps -a --services || true
+services="$ps_out"
 if grep -qx 'module-world' <<<"$services"; then
     log_services="module-world module-saving"
 else
@@ -90,17 +107,17 @@ if ! grep -qx "cellserver-$server" <<<"${cell_services// /$'\n'}"; then
     exit 1
 fi
 service="cellserver-$server"
-# The container of the cell server; an empty answer means the cluster is not running.
+# The container of the cell server, in id; an empty answer means the cluster is not running.
+id=""
 container_of() {
-    local id
-    id="$(docker compose ps -q "$service")"
+    docker_ps compose ps -q "$service" || true
+    id="$ps_out"
     if [[ -z "$id" ]]; then
         echo "the cluster has no container for $service; is it running? start it with: tools/cluster.sh $pr" >&2
         return 1
     fi
-    echo "$id"
 }
-id="$(container_of)"
+container_of || exit 1
 
 # Only what the cluster says from here on is printed, not the lines of an earlier kill.
 since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -136,7 +153,8 @@ echo "$service started again; waiting up to $wait_seconds s for what the cluster
 # A preset with a silo also has to load, or find nothing to load of, the silo. PRESET is set on the world container
 # (servicehost or module-world), not on a cell server.
 silo=0
-world_id="$(docker compose ps -q "${log_services%% *}" 2>/dev/null || true)"
+docker_ps compose ps -q "${log_services%% *}" || true
+world_id="$ps_out"
 preset=""
 if [[ -n "$world_id" ]]; then
     preset="$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$world_id" 2>/dev/null | sed -n 's/^PRESET=//p' | head -n 1)" || preset=""
@@ -153,8 +171,7 @@ save_seen=0
 drift_seen=0
 silo_seen=1
 [[ "$silo" == 1 ]] && silo_seen=0
-started="$(date +%s)"
-while :; do
+read_logs() {
     logs="$(cluster_logs "$since")"
     after="$(cluster_logs "$since_restart")"
     grep -q "loads the save of cell server $server" <<<"$logs" && save_seen=1
@@ -162,10 +179,17 @@ while :; do
     if [[ "$silo" == 1 ]] && grep -Eq 'loads the silo of cell server|the silo moved here has no save' <<<"$after"; then
         silo_seen=1
     fi
+    return 0
+}
+started="$(date +%s)"
+while :; do
+    read_logs
     [[ "$save_seen" == 1 && "$drift_seen" == 1 && "$silo_seen" == 1 ]] && break
     (( $(date +%s) - started >= wait_seconds )) && break
     sleep 1
 done
+# A line that came in the last second, or while a slow docker answered, is read before the verdict.
+[[ "$save_seen" == 1 && "$drift_seen" == 1 && "$silo_seen" == 1 ]] || read_logs
 
 grep -E 'silent|asks for the save|loads the save|loads the silo|loads the lock|load the silo|took up|registered|drifts back|forgets the silo|asks for the silo|moved here' <<<"$logs" || true
 if [[ "$save_seen" == 1 && "$drift_seen" == 1 && "$silo_seen" == 1 ]]; then
@@ -177,10 +201,10 @@ if [[ "$save_seen" == 1 && "$drift_seen" == 1 && "$silo_seen" == 1 ]]; then
     exit 0
 fi
 if [[ "$save_seen" == 0 ]]; then
-    echo "NOT seen within $wait_seconds s: nothing loaded the save of cell server $server"
+    echo "NOT seen within $wait_seconds s: nothing loaded the save of cell server $server; the lines above are what the cluster said: paste them into the pull request"
 elif [[ "$drift_seen" == 0 ]]; then
-    echo "NOT seen within $wait_seconds s: the cells did not drift back to cell server $server"
+    echo "NOT seen within $wait_seconds s: the cells did not drift back to cell server $server; the lines above are what the cluster said: paste them into the pull request"
 else
-    echo "NOT seen within $wait_seconds s: nothing loaded the silo after cell server $server came back"
+    echo "NOT seen within $wait_seconds s: nothing loaded the silo after cell server $server came back; the lines above are what the cluster said: paste them into the pull request"
 fi
 exit 1

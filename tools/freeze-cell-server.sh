@@ -38,14 +38,29 @@ if ! sha="$(gh api "repos/$repo/pulls/$pr" --jq .head.sha 2>/dev/null)" || [[ -z
     exit 1
 fi
 
+# A docker call that does not answer must not hang this script: the answer is in ps_out, a timeout ends the script.
+ps_out=""
+docker_ps() {
+    local code=0
+    ps_out="$(timeout 10 docker "$@" 2>/dev/null)" || code=$?
+    if [[ "$code" == 124 ]]; then
+        echo "Docker did not answer within 10 s; is Docker running? (try: docker ps)" >&2
+        exit 1
+    fi
+    return "$code"
+}
+
 # The cluster that is running is the one used, even if the pull request has a newer commit by now: the projects docker
 # runs are asked for their folder, and only those under the cluster cache count.
 cache="$HOME/.cache/gametest/cluster"
+# The frames cluster (draw-frames.sh) has a gateway too, in the project gametest-frames; it is not a play cluster.
 running=()
-while IFS= read -r folder; do
+docker_ps ps --filter label=com.docker.compose.service=gateway \
+    --format '{{.Label "com.docker.compose.project"}} {{.Label "com.docker.compose.project.working_dir"}}' || true
+while read -r project folder; do
+    [[ "$project" == "gametest-frames" ]] && continue
     [[ "$folder" == "$cache/"* ]] && running+=("$folder")
-done < <(docker ps --filter label=com.docker.compose.service=gateway \
-    --format '{{.Label "com.docker.compose.project.working_dir"}}' 2>/dev/null | sort -u || true)
+done < <(sort -u <<<"$ps_out")
 if [[ ${#running[@]} -eq 0 ]]; then
     echo "no cluster is running; start it with: tools/cluster.sh $pr" >&2
     exit 1
@@ -71,7 +86,9 @@ fi
 cd "$dir"
 # The two forms of the cluster: the small one has servicehost and cell servers 1 and 2, the full one has the world and
 # saving modules and cell servers 1 to 3. The services of the running project say which it is.
-services="$(docker compose ps --services 2>/dev/null || true)"
+# -a: a cell server that is already down is still one of the cluster's services.
+docker_ps compose ps -a --services || true
+services="$ps_out"
 if grep -qx 'module-world' <<<"$services"; then
     log_services="module-world module-saving"
 else
@@ -88,17 +105,17 @@ if ! grep -qx "cellserver-$server" <<<"${cell_services// /$'\n'}"; then
     exit 1
 fi
 service="cellserver-$server"
-# The container of the cell server; an empty answer means the cluster is not running.
+# The container of the cell server, in id; an empty answer means the cluster is not running.
+id=""
 container_of() {
-    local id
-    id="$(docker compose ps -q "$service")"
+    docker_ps compose ps -q "$service" || true
+    id="$ps_out"
     if [[ -z "$id" ]]; then
         echo "the cluster has no container for $service; is it running? start it with: tools/cluster.sh $pr" >&2
         return 1
     fi
-    echo "$id"
 }
-container_of >/dev/null || exit 1
+container_of || exit 1
 
 # Only what the cluster says from here on is printed, not the lines of an earlier freeze.
 since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"

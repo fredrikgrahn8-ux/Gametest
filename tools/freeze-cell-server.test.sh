@@ -25,7 +25,14 @@ STUB
 cat >"$work/bin/docker" <<STUB
 #!/usr/bin/env bash
 echo "\$*" >>"$work/docker.log"
-if [[ "\$1" == "ps" ]]; then echo "$dir"; exit 0; fi
+# "$work/running" (when it exists) lists the folders, one per line.
+if [[ "\$1" == "ps" ]]; then
+    if [[ -f "$work/running" ]]; then list="\$(cat "$work/running")"; else list="$dir"; fi
+    while read -r line; do
+        if [[ "\$*" == *'Label "com.docker.compose.project"'* ]]; then echo "gametest-play \$line"; else echo "\$line"; fi
+    done <<<"\$list"
+    exit 0
+fi
 if [[ "\$*" == *"--services"* ]]; then printf '%s\n' nats servicehost gateway cellserver-1 cellserver-2; exit 0; fi
 if [[ "\$*" == *"ps -q"* ]]; then cat "$work/container"; exit 0; fi
 exit 0
@@ -40,7 +47,7 @@ run_case() {
     local name="$1" want_code="$2" want_text="$3"
     total=$((total + 1))
     local code=0
-    out="$(bash "$script" 7 1 2>&1)" || code=$?
+    out="$(bash "$script" 7 "${server:-1}" 2>&1)" || code=$?
     if [[ "$code" == "$want_code" && "$out" == *"$want_text"* ]]; then
         passed=$((passed + 1))
         echo "ok   $name"
@@ -64,6 +71,23 @@ if ! grep -q 'pause' "$work/docker.log"; then
 else
     echo "FAIL freeze with no container pauses nothing"
 fi
+
+# Two clusters running: both are named and nothing is paused.
+other="$work/home/.cache/gametest/cluster/aaa1234cafe"
+mkdir -p "$other" && touch "$other/compose.yml"
+printf '%s\n%s\n' "$dir" "$other" >"$work/running"
+: >"$work/docker.log"
+echo container1 >"$work/container"
+run_case "two running clusters are named, none is paused" 1 "more than one cluster is running"
+if [[ "$out" != *"abc1234"* || "$out" != *"aaa1234"* ]] || grep -q 'pause' "$work/docker.log"; then
+    passed=$((passed - 1))
+    echo "FAIL two running clusters are named, none is paused (not both named, or something was paused)"
+fi
+rm -f "$work/running"
+
+# Server 3 does not exist in the small form.
+: >"$work/docker.log"
+server=3 run_case "server 3 in the small form is refused" 1 "the small form has cell servers 1 and 2"
 
 echo "$passed/$total passed"
 [[ "$passed" == "$total" ]]
