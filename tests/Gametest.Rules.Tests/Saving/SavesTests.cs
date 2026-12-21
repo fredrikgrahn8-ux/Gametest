@@ -48,4 +48,36 @@ public class SavesTests
         Assert.Equal([p1, p2], request.Players.Select(p => p.Player));
         Assert.Equal(new CellKey(0, 0, 0), new CellKey(request.Players[1].CellLevel, request.Players[1].CellX, request.Players[1].CellZ));
     }
+
+    private static Cell SiloCell(bool silo = true) => new() { Silo = silo, Repairs = true };
+
+    [Fact]
+    public void OnlyTheOwnerOfTheSilosPlaceSendsIt()
+    {
+        var partition = Partition.SplitAtX(0, 1, 2);
+
+        Assert.True(Saves.OwnsSilo(partition, 1));
+        Assert.False(Saves.OwnsSilo(partition, 2));
+        Assert.NotNull(Saves.SiloFor(SiloCell(), partition, 1, 25, false));
+        Assert.Null(Saves.SiloFor(SiloCell(), partition, 2, 25, false));
+        Assert.Null(Saves.SiloFor(SiloCell(), partition, 2, 30, true));
+        Assert.Null(Saves.SiloFor(SiloCell(silo: false), partition, 1, 25, true));
+    }
+
+    [Fact]
+    public void AFinishedStepIsSentAtOnce()
+    {
+        var partition = Partition.SplitAtX(0, 1, 2);
+        var cell = SiloCell();
+
+        Assert.Null(Saves.SiloFor(cell, partition, 1, 30, false));
+        Assert.Equal(cell.SiloSave(), Saves.SiloFor(cell, partition, 1, 30, true));
+        Assert.Equal(cell.SiloSave(), Saves.SiloFor(cell, partition, 1, 25, false));
+        Assert.Equal(cell.SiloSave(), Saves.SiloFor(cell, partition, 1, 25, true));
+        var silo = Saves.SiloFor(cell, partition, 1, 25, false);
+        var request = Saves.Request(1, 7, 25, [Player(1, -15_000, 0)], partition, silo);
+        Assert.Equal(silo, request.Silo);
+        Assert.True(request.IsValid());
+        Assert.Null(Saves.Request(1, 7, 25, [Player(1, -15_000, 0)], partition).Silo);
+    }
 }

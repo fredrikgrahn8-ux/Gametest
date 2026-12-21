@@ -656,4 +656,12 @@ public class JobTextTests
         Assert.Throws<ArgumentOutOfRangeException>(() => JobText.LockLoadedLine(0, most));
         Assert.Throws<ArgumentOutOfRangeException>(() => JobText.SiloNotLoadedLine(0));
     }
+
+    [Fact]
+    public void TheSiloThatDoesNotFitLineFits()
+    {
+        Assert.Equal("does not load the silo of cell server 1: it does not fit", JobText.SiloDoesNotFitLine(1));
+        Assert.True(JobText.SiloDoesNotFitLine(99).Length <= 72);
+        Assert.Throws<ArgumentOutOfRangeException>(() => JobText.SiloDoesNotFitLine(0));
+    }
 }

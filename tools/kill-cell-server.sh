@@ -86,4 +86,4 @@ echo "$service started again; waiting 5 s"
 sleep 5
 
 docker compose logs --no-color --since "$since" servicehost gateway cellserver-1 cellserver-2 \
-    | grep -E 'silent|asks for the save|loads the save|took up|registered' || true
+    | grep -E 'silent|asks for the save|loads the save|loads the silo|loads the lock|load the silo|took up|registered' || true

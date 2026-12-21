@@ -1,3 +1,4 @@
+using Gametest.Logic.Work;
 using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules.Saving;
@@ -15,10 +16,28 @@ public static class Saves
             : new SavedPlayer(player, -1, 0, 0);
     }
 
-    /// <summary>A save of <paramref name="players"/>, in their order, by this server under its fencing number, as of this turn.</summary>
-    public static SaveRequest Request(int server, long fence, uint turn, IEnumerable<HandOver> players, Partition partition)
+    /// <summary>A save of <paramref name="players"/>, in their order, by this server under its fencing number, as of this turn; with the silo, if one is given.</summary>
+    public static SaveRequest Request(int server, long fence, uint turn, IEnumerable<HandOver> players, Partition partition, SavedSilo? silo = null)
     {
         ArgumentNullException.ThrowIfNull(players);
-        return new SaveRequest(server, fence, turn, [.. players.Select(p => Of(p, partition))]);
+        return new SaveRequest(server, fence, turn, [.. players.Select(p => Of(p, partition))], silo);
+    }
+
+    /// <summary>Whether <paramref name="server"/> owns the silo's place in <paramref name="partition"/>: only that server sends the silo.</summary>
+    public static bool OwnsSilo(Partition partition, int server)
+    {
+        ArgumentNullException.ThrowIfNull(partition);
+        return partition.OwnerOf(Silo.XCm, Silo.ZCm) == server;
+    }
+
+    /// <summary>
+    /// The silo of <paramref name="cell"/> to send this turn: its checkpoint when this server owns the silo's place and
+    /// the turn is a save turn (<see cref="Cell.SavesAt"/>) or the turn's work finished a step or took ore; else null
+    /// (also for a cell without the silo).
+    /// </summary>
+    public static SavedSilo? SiloFor(Cell cell, Partition partition, int server, uint turn, bool changedThisTurn)
+    {
+        ArgumentNullException.ThrowIfNull(cell);
+        return OwnsSilo(partition, server) && (Cell.SavesAt(turn) || changedThisTurn) ? cell.SiloSave() : null;
     }
 }

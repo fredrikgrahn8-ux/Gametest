@@ -529,6 +529,16 @@ public static class JobText
         return string.Create(CultureInfo.InvariantCulture, $"does not load the silo of cell server {server}: it was worked here");
     }
 
+    /// <summary>The words for a saved silo not taken because it does not fit this cell, for the log.</summary>
+    /// <param name="server">The cell server whose save it was, 1 or more.</param>
+    /// <returns>The line.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="server"/> is below 1.</exception>
+    public static string SiloDoesNotFitLine(int server)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(server, 1);
+        return string.Create(CultureInfo.InvariantCulture, $"does not load the silo of cell server {server}: it does not fit");
+    }
+
     /// <summary>The words for the silo's lock breaking in a player's hands, for the cell server's log.</summary>
     /// <param name="playerId">The player's id, 1 or more.</param>
     /// <returns>The line.</returns>

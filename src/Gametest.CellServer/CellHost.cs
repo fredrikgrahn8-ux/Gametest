@@ -501,6 +501,26 @@ public sealed class CellHost
                 log.WriteLine(string.Create(
                     CultureInfo.InvariantCulture,
                     $"loads the save of cell server {loaded.Server}: {loaded.Players.Length} players, the newest {NewestAgeSeconds(loaded.Players, turn):0.0} s old"));
+                if (loaded.Silo is { } silo && Saves.OwnsSilo(partition, server))
+                {
+                    switch (cell.TryTakeSiloSave(silo))
+                    {
+                        case SiloTake.Taken:
+                            log.WriteLine(JobText.SiloLoadedLine(loaded.Server, silo));
+                            if (cell.Repairs)
+                            {
+                                log.WriteLine(JobText.LockLoadedLine(loaded.Server, silo));
+                            }
+
+                            break;
+                        case SiloTake.WorkedHere:
+                            log.WriteLine(JobText.SiloNotLoadedLine(loaded.Server));
+                            break;
+                        default:
+                            log.WriteLine(JobText.SiloDoesNotFitLine(loaded.Server));
+                            break;
+                    }
+                }
             }
         }
     }
@@ -785,11 +805,13 @@ public sealed class CellHost
         IReadOnlyList<HandOver> players = Cell.SavesAt(turn)
             ? cell.Saves()
             : [.. adopted.Distinct().Select(cell.SaveOf).OfType<HandOver>()];
-        if (fresh && players.Count > 0)
+        var changedThisTurn = cell.Finished.Count > 0 || cell.Taken.Count > 0;
+        var siloSave = Saves.SiloFor(cell, partition, server, turn, changedThisTurn);
+        if (fresh && (players.Count > 0 || siloSave is not null))
         {
             try
             {
-                var request = Saves.Request(server, fence, turn, players, partition);
+                var request = Saves.Request(server, fence, turn, players, partition, siloSave);
                 await nats.PublishAsync(Subjects.SavingSave, Codec.EncodeInternal(request), replyTo: inbox.SavedSubject, cancellationToken: cancellation).ConfigureAwait(false);
                 savesSent++;
             }
