@@ -5,7 +5,7 @@ Feature: Giving a crate
     When I pick up the crate and give it to the other player
     Then the crate is in the other player's backpack and not in mine, and it is not on the ground
 
-  Scenario: Two players reach for the same crate, and only one gets it
+  Scenario: A crate someone carries cannot be taken
     Given the preset crate-give
-    When both players press pick up at once
-    Then one carries the crate and the other is told "someone else has it"
+    When one player has picked up the crate and the other presses pick up
+    Then the other is told "out of reach", and the crate stays with the first player
