@@ -763,4 +763,23 @@ public class SiloJobTests
         Assert.Equal(0, change.From);
         Assert.Equal(2, change.Step);
     }
+
+    [Fact]
+    public void ARestoreDoesAHalfStepOver()
+    {
+        var job = Fast();
+        job.TakeHand(0, 1);
+        Work(job, 0, 5);
+        job.Steps[1].Progress.WorkOneTurn(Tps);
+        var watch = job.Steps[1].Watch;
+        watch.See(Casing, 120, 40, Tps);
+        Assert.Equal(DisturbancePhase.Counting, watch.Phase);
+
+        job.Restore([0]);
+
+        Assert.All(job.Steps, s => Assert.Equal(0, s.Progress.TurnsIntoStep));
+        Assert.Equal(DisturbancePhase.Ahead, watch.Phase);
+        Assert.Equal(DisturbanceKind.None, watch.Kind);
+        Assert.Equal([0], job.DoneIndexes);
+    }
 }

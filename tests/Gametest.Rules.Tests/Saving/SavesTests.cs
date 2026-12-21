@@ -1,4 +1,5 @@
 using Gametest.Logic;
+using Gametest.Logic.Work;
 using Gametest.Rules.Protocol;
 using Gametest.Rules.Saving;
 
@@ -111,5 +112,24 @@ public class SavesTests
         Assert.Same(silo, request.Silo);
         Assert.True(request.IsValid());
         Assert.Null(Saves.Request(1, 7, 25, [Player(1, -15_000, 0)], partition).Silo);
+    }
+
+    [Fact]
+    public void ASiloWithOnlyAHalfStepIsNotWorthSaving()
+    {
+        var partition = Partition.SplitAtX(0, 1, 2);
+        var cell = new Cell { Silo = true, Repairs = true, SiloNumbers = new SiloNumbers(30, 9) };
+        cell.Join(1, new State(Silo.XCm, 0, 0), "abc");
+        for (uint turn = 1; turn <= 20; turn++)
+        {
+            cell.Update(1, PlayerState.Of(turn, new State(Silo.XCm, 0, 0), false, true, (byte)WorkWay.Fast));
+            cell.Work(turn);
+            cell.Tick(turn);
+            cell.FinishMoves(turn);
+        }
+
+        Assert.False(cell.SiloWorthSaving);
+        Assert.Null(Saves.SiloFor(cell, partition, 1, 25, false));
+        Assert.Null(Saves.SiloFor(cell, partition, 1, 30, true));
     }
 }

@@ -286,18 +286,21 @@ public class CellSiloSaveTests
     }
 
     [Fact]
-    public void AHalfStepWorkedHereIsNotLostByATakeOver()
+    public void AHalfStepHereIsDoneOverWhenASaveIsTaken()
     {
-        var fresh = Build().SiloSave()!;
+        var saved = Worked(500).SiloSave()!;
+        Assert.NotEmpty(saved.Done);
         var b = Build();
         Run(b, 1, 100, WorkWay.Fast, null);
+        Assert.False(b.SiloTakeDidOver);
 
-        Assert.False(b.TakeSiloSave(fresh));
-        Assert.Equal(SiloTake.WorkedHere, b.TryTakeSiloSave(fresh));
+        Assert.Equal(SiloTake.Taken, b.TryTakeSiloSave(saved));
 
-        var seen = Run(b, 101, 400, WorkWay.Fast, null);
+        Assert.True(b.SiloTakeDidOver);
+        Assert.Equal(0, b.JobOf(1)!.TurnsIntoStep);
+        var seen = Run(b, 101, 400, WorkWay.Fast, WorkWay.Fast);
         Assert.All(seen.Where(s => s.Turn < 400), s => Assert.Empty(s.Finished));
-        Assert.Single(seen.Single(s => s.Turn == 400).Finished);
+        Assert.Equal(2, seen.Single(s => s.Turn == 400).Finished.Length);
     }
 
     [Fact]

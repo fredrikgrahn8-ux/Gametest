@@ -6,7 +6,7 @@ public enum SiloTake
     /// <summary>The silo was taken; nothing of it was here before.</summary>
     Taken,
 
-    /// <summary>Refused: a step of the silo or of the repair is finished or has turns worked on it here.</summary>
+    /// <summary>Refused: a step of the silo or of the repair is finished here.</summary>
     WorkedHere,
 
     /// <summary>Refused: no silo here, the save is not valid or its step order does not fit this cell.</summary>

@@ -321,17 +321,19 @@ public sealed class Cell
     private (uint Turn, List<(int PlayerId, int Ore, bool OneAnchor)> Takes)? unbookedTakes;
     private readonly Dictionary<string, int> oreTakes = [];
 
+    /// <summary>Whether the last <see cref="TryTakeSiloSave"/> that took a silo did a half step here over.</summary>
+    public bool SiloTakeDidOver { get; private set; }
+
     // True once a saved silo was taken up here (TryTakeSiloSave), so that what it held is saved on from here.
     private bool siloTaken;
 
     /// <summary>
-    /// Whether the silo holds anything a save must keep: a step of the silo or of the repair finished or with turns on
-    /// it, the lock or the ore changed, a hand holding ore, or a saved silo taken up. A pristine silo carries nothing, so
+    /// Whether the silo holds anything a save must keep: a step of the silo or of the repair finished, the lock or the ore changed, a hand holding ore, or a saved silo taken up. A pristine silo carries nothing, so
     /// sending it could only overwrite a better row.
     /// </summary>
     public bool SiloWorthSaving => Silo
         && (siloTaken
-            || silo.Steps.Concat(repair.Steps).Any(s => s.Done || s.Progress.TurnsIntoStep > 0)
+            || siloJob?.StepsDone > 0 || repairJob?.StepsDone > 0
             || SiloLock != LockRepair.Whole || SiloLockLowered > 0 || lockBroke || SiloOre != Gametest.Logic.Work.Silo.Ore
             || carried.Values.Any(c => c.Ore >= 1));
 
@@ -375,7 +377,8 @@ public sealed class Cell
     /// <summary>
     /// <see cref="TakeSiloSave"/> with its reason: <see cref="SiloTake.DoesNotFit"/> for no <see cref="Silo"/>, a silo
     /// that is not valid or whose step order does not fit this cell, and <see cref="SiloTake.WorkedHere"/> when a step
-    /// of the silo or of the repair is finished or has turns worked on it here.
+    /// of the silo or of the repair is finished here. A half step here does not refuse it: the save is taken and the
+    /// half step is done over (<see cref="SiloTakeDidOver"/>).
     /// </summary>
     /// <param name="saved">The saved silo.</param>
     /// <returns>What came of it; nothing changes unless <see cref="SiloTake.Taken"/>.</returns>
@@ -389,7 +392,7 @@ public sealed class Cell
 
         List<int> done = [.. saved.Done.Select(d => (int)d)];
         List<int> mended = [.. Enumerable.Range(0, saved.RepairDone)];
-        if (silo.Steps.Concat(repair.Steps).Any(s => s.Done || s.Progress.TurnsIntoStep > 0))
+        if (siloJob?.StepsDone > 0 || repairJob?.StepsDone > 0)
         {
             return SiloTake.WorkedHere;
         }
@@ -399,6 +402,7 @@ public sealed class Cell
             return SiloTake.DoesNotFit;
         }
 
+        var didOver = silo.Steps.Concat(repair.Steps).Any(s => s.Progress.TurnsIntoStep > 0);
         silo.Restore(done);
         SiloOre = saved.Ore;
         if (Repairs)
@@ -416,6 +420,7 @@ public sealed class Cell
         }
 
         siloTaken = true;
+        SiloTakeDidOver = didOver;
         return SiloTake.Taken;
     }
 

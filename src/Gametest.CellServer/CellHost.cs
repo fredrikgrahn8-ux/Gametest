@@ -516,13 +516,20 @@ public sealed class CellHost
                                 log.WriteLine(JobText.LockLoadedLine(loaded.Server, silo));
                             }
 
+                            if (cell.SiloTakeDidOver)
+                            {
+                                log.WriteLine(JobText.SiloHalfStepDoneOverLine(loaded.Server));
+                            }
+
                             break;
                         case SiloTake.WorkedHere:
                             log.WriteLine(JobText.SiloNotLoadedLine(loaded.Server));
                             break;
-                        default:
+                        case SiloTake.DoesNotFit:
                             log.WriteLine(JobText.SiloDoesNotFitLine(loaded.Server));
                             break;
+                        default:
+                            throw new InvalidOperationException("a silo take that is not known");
                     }
                 }
             }

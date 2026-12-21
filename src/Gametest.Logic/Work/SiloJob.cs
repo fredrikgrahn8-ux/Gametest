@@ -128,7 +128,8 @@ public sealed class SiloJob
     public IReadOnlyList<int> DoneIndexes => [.. Steps.Where(s => s.Done).Select(s => s.Index)];
 
     /// <summary>
-    /// Marks steps done when a job is restored: no hand, no keepers.
+    /// Marks steps done when a job is restored: no hand, no keepers, no step half done (a step with turns that is not
+    /// named done is done over, its watch started afresh).
     /// </summary>
     /// <param name="done">The indexes of the finished steps, each with all its before-steps named too.</param>
     /// <exception cref="ArgumentNullException"><paramref name="done"/> is null.</exception>
@@ -151,6 +152,12 @@ public sealed class SiloJob
         foreach (var index in done)
         {
             Steps[index].Progress.Complete();
+        }
+
+        foreach (var step in Steps.Where(s => !s.Done && s.Progress.TurnsIntoStep > 0))
+        {
+            step.Progress.StartStepOver();
+            step.Watch.NextStep();
         }
     }
 
