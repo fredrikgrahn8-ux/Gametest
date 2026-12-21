@@ -88,5 +88,61 @@ run2
 grep -q "the drawing's log could not be written" "$work/out2.txt" && ! grep -q "the client never printed it" "$work/out2.txt"
 check "a full disk is named, not the client" $?
 
+# Case: the gateway wait is measured by the clock. Stub date reads a clock file, stub sleep moves it, and a slow
+# docker logs call moves it by 10 seconds without ever printing the listening line.
+mkdir -p "$work/bin3"
+cp "$work/bin/dotnet" "$work/bin3/dotnet"
+cp "$work/bin2/godot" "$work/bin3/godot"
+echo 1000 >"$work/clock"
+cat >"$work/bin3/date" <<STUB
+#!/usr/bin/env bash
+if [[ "\$*" == "+%s" ]]; then cat "$work/clock"; else exec /bin/date "\$@"; fi
+STUB
+cat >"$work/bin3/sleep" <<STUB
+#!/usr/bin/env bash
+echo \$((\$(cat "$work/clock") + \${1%.*})) >"$work/clock"
+STUB
+cat >"$work/bin3/docker" <<STUB
+#!/usr/bin/env bash
+echo "docker \$*" >>"$work/docker3.log"
+[[ "\$*" == *"config --services"* ]] && printf 'gateway\ncellserver-1\n'
+if [[ "\$*" == *"logs"* && "\$*" == *"gateway"* ]]; then echo \$((\$(cat "$work/clock") + 10)) >"$work/clock"; fi
+exit 0
+STUB
+chmod +x "$work"/bin3/*
+: >"$work/docker3.log"
+PATH="$work/bin3:$PATH" GODOT="$work/bin3/godot" bash "$script" "$work/cluster" "$work/out3" two-close >"$work/out3.txt" 2>&1 </dev/null
+status=$?
+[[ $status -eq 1 ]] && grep -q "the gateway did not log 'listening on udp' within 90 seconds" "$work/out3.txt" \
+    && [[ "$(grep -c "logs.*gateway" "$work/docker3.log")" -le 10 ]]
+check "the gateway wait counts seconds, not turns" $?
+
+# Case: an out folder under baselines/ (locked) is refused before anything is created or called. The folder name does
+# not exist in the real repo, and must still not exist afterwards.
+repo_root="$(cd "$(dirname "$script")/.." && pwd)"
+ghost="$repo_root/baselines/draw-frames-test-$$"
+: >"$work/docker2.log"
+PATH="$work/bin2:$PATH" GODOT="$work/bin2/godot" bash "$script" "$work/cluster" "$ghost" two-close >"$work/out4.txt" 2>&1 </dev/null
+status=$?
+[[ $status -eq 1 ]] && grep -q "draw-frames.sh does not draw into baselines/ (it is locked); give a folder under out/" "$work/out4.txt" \
+    && [[ ! -e "$ghost" && ! -s "$work/docker2.log" ]]
+check "an out folder under baselines is refused" $?
+
+# Case: free space that cannot be read is named.
+printf '#!/usr/bin/env bash\nexit 1\n' >"$work/bin2/df"
+chmod +x "$work/bin2/df"
+run2
+status=$?
+[[ $status -eq 1 ]] && grep -q "could not read the free space of $work/out2; is the folder on a disk that is mounted?" "$work/out2.txt"
+check "free space that cannot be read is named" $?
+rm -f "$work/bin2/df"
+
+# Case: a leftover drawing folder from a hard-killed run is removed.
+mkdir -p "$work/out2/.draw-old123"
+: >"$work/out2/.draw-old123/x.png"
+run2
+[[ ! -e "$work/out2/.draw-old123" ]]
+check "a leftover drawing folder is removed" $?
+
 echo "ok $passed of $total"
 [[ $passed -eq $total ]]

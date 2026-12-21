@@ -7,6 +7,7 @@
 # touches another project. The gateway is expected at 127.0.0.1 (the cluster is on the host network);
 # GAMETEST_ADDRESS overrides that. DRAW_TIMEOUT sets the seconds the timeline client may take (default 300). GODOT names the Godot executable (default: godot).
 # Writes <out-dir>/<checkpoint>.png for each checkpoint of the preset's timeline.
+# Refuses an <out-dir> in baselines/ (locked). Removes any .draw-* folder in <out-dir>, which only a hard-killed earlier run leaves.
 set -euo pipefail
 
 if [[ $# -lt 2 ]] || [[ $# -gt 3 ]]; then
@@ -16,6 +17,12 @@ fi
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cluster="$(cd "$1" && pwd)"
+# baselines/ is locked: refuse before anything is created or deleted (realpath -m also resolves symlinks and ..).
+want="$(realpath -m "$2")"
+if [[ "$want" == "$(realpath -m "$root/baselines")" || "$want" == "$(realpath -m "$root/baselines")"/* ]]; then
+    echo "draw-frames.sh does not draw into baselines/ (it is locked); give a folder under out/" >&2
+    exit 1
+fi
 mkdir -p "$2"
 out="$(cd "$2" && pwd)"
 preset="${3:-two-close}"
@@ -47,6 +54,7 @@ if [[ ! -f "$preset_file" ]]; then
 fi
 
 # The work folder (the movie is large) lives under the output folder, never in /tmp, which may be a small memory disk.
+rm -rf "$out"/.draw-*
 work="$(mktemp -d "$out/.draw-XXXXXX")"
 partner_pid=""
 override=""
@@ -110,9 +118,13 @@ fi
 
 # The movie takes about 3 GB; refuse before drawing if the output folder's disk has less than DRAW_MIN_FREE_MB (default 3000).
 min_free="${DRAW_MIN_FREE_MB:-3000}"
-free_mb="$(df -Pm "$out" | awk 'NR == 2 { print $4 }')"
-if [[ ! "$free_mb" =~ ^[0-9]+$ ]] || (( free_mb < min_free )); then
-    echo "there is too little free space under $out (${free_mb:-unknown} MB); the drawing needs about 3 GB" >&2
+free_mb="$(df -Pm "$out" 2>/dev/null | awk 'NR == 2 { print $4 }' || true)"
+if [[ ! "$free_mb" =~ ^[0-9]+$ ]]; then
+    echo "could not read the free space of $out; is the folder on a disk that is mounted?" >&2
+    exit 1
+fi
+if (( free_mb < min_free )); then
+    echo "there is too little free space under $out ($free_mb MB); the drawing needs about 3 GB" >&2
     exit 1
 fi
 
@@ -134,34 +146,32 @@ if [[ ${#cell_servers[@]} -eq 0 ]]; then
 fi
 compose up -d
 
-seconds=0
+start=$(date +%s)
 until gateway_listens; do
-    if [[ $seconds -ge $ready_wait ]]; then
+    if (( $(date +%s) - start >= ready_wait )); then
         compose_timeout=30 compose logs --no-color --tail 20 >&2 || true
         echo "the gateway did not log 'listening on udp' within $ready_wait seconds" >&2
         exit 1
     fi
     sleep 1
-    seconds=$((seconds + 1))
 done
 
 # The partner: a smoke client that joins and never moves, and stays through the whole drawing.
 "$godot" --headless --path "$root/client" -- --smoke --smoke-seconds="$partner_seconds" --address="$address" >"$work/partner.log" 2>&1 &
 partner_pid=$!
 
-seconds=0
+start=$(date +%s)
 until [[ "$(joins)" -ge 1 ]]; do
     if ! kill -0 "$partner_pid" 2>/dev/null; then
         cat "$work/partner.log" >&2
         echo "the partner client quit before a cell server logged that it joined" >&2
         exit 1
     fi
-    if [[ $seconds -ge $join_wait ]]; then
+    if (( $(date +%s) - start >= join_wait )); then
         echo "no cell server (${cell_servers[*]}) logged 'client joined' within $join_wait seconds" >&2
         exit 1
     fi
     sleep 1
-    seconds=$((seconds + 1))
 done
 
 movie="$work/movie"
