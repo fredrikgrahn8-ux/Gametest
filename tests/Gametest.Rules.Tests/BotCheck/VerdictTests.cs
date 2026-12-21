@@ -104,7 +104,7 @@ public class VerdictTests
     {
         var lines = Verdict.Lines(new Counts(1, 2, 3), Good, new Floors(1, 1), Holding);
 
-        Assert.Equal(6, lines.Count);
+        Assert.Equal(7, lines.Count);
         Assert.Equal("bot check: twice 1, nowhere 2, stale writes 3", lines[0]);
         Assert.Equal("bot check: hand-overs 40, cell moves 3, bots 30/30", lines[1]);
         Assert.Equal("bot check: hand-overs 40, cell moves 3, bots 30/30, no floors yet", Verdict.Lines(Zero, Good, null, Holding)[1]);
@@ -198,8 +198,15 @@ public class VerdictTests
         Assert.Contains(named, e.Message, StringComparison.Ordinal);
     }
 
+    // A ledger of a crate run: 15 crates made, 8 picked up, 4 given, 6 put down, each in one place.
     private static LedgerCounts LedgerOf(long exists, long sourced, long sunk, long transfers, int oneSided = 0, int balancesDiffer = 0, int outOfBounds = 0) =>
-        new(new Gametest.Logic.Ledger.LedgerSum(exists, sourced, sunk, transfers), oneSided, balancesDiffer, outOfBounds, 2, 3);
+        new(new Gametest.Logic.Ledger.LedgerSum(exists, sourced, sunk, transfers), oneSided, balancesDiffer, outOfBounds, 2, 3)
+        {
+            ThingsMade = 15,
+            ThingsPickedUp = 8,
+            ThingsGiven = 4,
+            ThingsPutDown = 6,
+        };
 
     [Fact]
     public void BalancesOutOfBoundsMakeItRedWithTheirCount()
@@ -218,10 +225,10 @@ public class VerdictTests
         var lines = Verdict.Lines(Zero, Good, null, ledger);
 
         Assert.True(Verdict.IsGreen(Zero, Good, null, ledger));
-        Assert.Equal(6, lines.Count);
+        Assert.Equal(7, lines.Count);
         Assert.Equal("bot check: ledger: transfers 7, duplicates refused 2, refused 3", lines[3]);
         Assert.Equal("bot check: ledger: exists 40 = sourced 50 - sunk 10, holds", lines[4]);
-        Assert.Equal("bot check: green", lines[5]);
+        Assert.Equal("bot check: green", lines[6]);
     }
 
     [Fact]
@@ -233,7 +240,7 @@ public class VerdictTests
 
         Assert.False(Verdict.IsGreen(Zero, Good, null, ledger));
         Assert.Equal("bot check: ledger: exists 41 = sourced 50 - sunk 10, off", lines[4]);
-        Assert.Equal("bot check: red: ledger sum off", lines[5]);
+        Assert.Equal("bot check: red: ledger sum off", lines[6]);
     }
 
     [Fact]
@@ -248,7 +255,7 @@ public class VerdictTests
     [Fact]
     public void NothingBookedIsRed()
     {
-        var ledger = LedgerOf(0, 0, 0, 0);
+        var ledger = LedgerOf(0, 0, 0, 0) with { ThingsMade = 0, ThingsPickedUp = 0, ThingsGiven = 0, ThingsPutDown = 0 };
 
         Assert.False(Verdict.IsGreen(Zero, Good, null, ledger));
         Assert.Equal("bot check: red: ledger empty", Verdict.Lines(Zero, Good, null, ledger)[^1]);
@@ -261,5 +268,85 @@ public class VerdictTests
 
         Assert.False(Verdict.IsGreen(Zero, Good, null, ledger));
         Assert.Equal("bot check: red: ledger balances differ 3", Verdict.Lines(Zero, Good, null, ledger)[^1]);
+    }
+
+    [Fact]
+    public void TheThingsLineFollowsTheTwoLedgerLines()
+    {
+        var lines = Verdict.Lines(Zero, Good, null, Holding);
+
+        Assert.Equal("bot check: things: crates 15, picked up 8, given 4, put down 6", lines[5]);
+    }
+
+    [Fact]
+    public void TheLinesOfBatch19AreUnchanged()
+    {
+        var lines = Verdict.Lines(Zero, Good, null, Holding);
+
+        Assert.Equal(
+            [
+                "bot check: twice 0, nowhere 0, stale writes 0",
+                "bot check: hand-overs 40, cell moves 3, bots 30/30, no floors yet",
+                "bot check: put-backs: cheaters 130 of 1 in 60 s, honest 0",
+                "bot check: ledger: transfers 7, duplicates refused 2, refused 3",
+                "bot check: ledger: exists 40 = sourced 50 - sunk 10, holds",
+            ],
+            lines.Take(5));
+    }
+
+    [Fact]
+    public void AThingInTwoPlacesIsRed()
+    {
+        var ledger = Holding with { ThingHolders = new Dictionary<string, int> { ["crate-1"] = 2, ["crate-2"] = 1, ["crate-3"] = 3 } };
+
+        Assert.False(Verdict.IsGreen(Zero, Good, null, ledger));
+        Assert.Equal("bot check: red: things in two places 2", Verdict.Lines(Zero, Good, null, ledger)[^1]);
+    }
+
+    [Fact]
+    public void AThingNowhereIsRed()
+    {
+        var ledger = Holding with { ThingsNowhere = 1 };
+
+        Assert.False(Verdict.IsGreen(Zero, Good, null, ledger));
+        Assert.Equal("bot check: red: things nowhere 1", Verdict.Lines(Zero, Good, null, ledger)[^1]);
+    }
+
+    [Fact]
+    public void AThingAstrayIsRed()
+    {
+        var figures = Good with { ThingsAstray = 3 };
+
+        Assert.False(Verdict.IsGreen(Zero, figures, null, Holding));
+        Assert.Equal("bot check: red: things astray 3", Verdict.Lines(Zero, figures, null, Holding)[^1]);
+    }
+
+    [Fact]
+    public void NoCrateMadeIsRed()
+    {
+        var ledger = Holding with { ThingsMade = 0, ThingsPickedUp = 1 };
+
+        Assert.False(Verdict.IsGreen(Zero, Good, null, ledger));
+        Assert.Equal("bot check: red: no crate made", Verdict.Lines(Zero, Good, null, ledger)[^1]);
+    }
+
+    [Fact]
+    public void NoCratePickedUpIsRed()
+    {
+        var ledger = Holding with { ThingsPickedUp = 0 };
+
+        var lines = Verdict.Lines(Zero, Good, null, ledger);
+
+        Assert.False(Verdict.IsGreen(Zero, Good, null, ledger));
+        Assert.Equal("bot check: things: crates 15, picked up 0, given 4, put down 6", lines[5]);
+        Assert.Equal("bot check: red: no crate picked up", lines[^1]);
+    }
+
+    [Fact]
+    public void CellsBookedButNoCrateIsRedForBoth()
+    {
+        var ledger = Holding with { ThingsMade = 0, ThingsPickedUp = 0, ThingsGiven = 0, ThingsPutDown = 0 };
+
+        Assert.Equal("bot check: red: no crate made; no crate picked up", Verdict.Lines(Zero, Good, null, ledger)[^1]);
     }
 }

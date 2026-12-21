@@ -264,7 +264,7 @@ public class BotTallyTests
         var record = new BotRecord(7, new DateTimeOffset(2026, 12, 17, 13, 0, 0, 500, TimeSpan.FromHours(1)), T + TimeSpan.FromSeconds(60), 4);
 
         Assert.Equal(
-            """{"player":7,"welcomedAt":"2026-12-17T12:00:00.5000000Z","leftAt":"2026-12-17T12:01:00.0000000Z","handOvers":4,"putBacks":0,"cheater":false}""",
+            """{"player":7,"welcomedAt":"2026-12-17T12:00:00.5000000Z","leftAt":"2026-12-17T12:01:00.0000000Z","handOvers":4,"putBacks":0,"cheater":false,"carried":"-","pickUps":0,"gives":0,"putDowns":0,"refusals":0}""",
             BotTally.ToLine(record));
     }
 
@@ -478,5 +478,229 @@ public class BotTallyTests
         tally.Take(WelcomeAt(7, 0), T);
 
         Assert.Equal(TimeSpan.Zero, tally.Connected);
+    }
+
+    private static ThingSeen Crate(int id) => new(id, 0, 0, CrateRecipeWire.Of(Gametest.Logic.Things.CrateRecipe.First));
+
+    private static BotTally CrateBot(int index, int player = 7)
+    {
+        var tally = new BotTally(index, WalkPattern.Crowd, T, crates: true);
+        tally.Take(WelcomeAt(player, 0), T);
+        return tally;
+    }
+
+    private static TimeSpan S(double seconds) => TimeSpan.FromSeconds(seconds);
+
+    [Fact]
+    public void ABotWithoutCratesNeverActs()
+    {
+        var tally = new BotTally(0, WalkPattern.Crowd, T);
+        tally.Take(WelcomeAt(7, 0), T);
+        tally.Take(new BackpackNow([Crate(1)], 0), T + S(1));
+
+        Assert.Empty(tally.Actions(T + S(2), 8));
+        Assert.Empty(tally.Actions(T + S(6), 8));
+        Assert.Empty(tally.Actions(T + S(45), 8));
+    }
+
+    [Fact]
+    public void NothingIsSentBeforeTheWelcomeOrBeforeTwoSeconds()
+    {
+        var never = new BotTally(0, WalkPattern.Crowd, T, crates: true);
+        Assert.Empty(never.Actions(T + S(50), 8));
+
+        var tally = CrateBot(0);
+        Assert.Empty(tally.Actions(T, 8));
+        Assert.Empty(tally.Actions(T + S(1.99), 8));
+    }
+
+    [Fact]
+    public void AnEvenBotPicksUpTheNearestCrateAtTwoSecondsOnlyOnce()
+    {
+        var tally = CrateBot(4);
+
+        Assert.Equal([new PickUp(0)], tally.Actions(T + S(2), 8));
+        Assert.Empty(tally.Actions(T + S(2.1), 8));
+        Assert.Empty(tally.Actions(T + S(5), 8));
+        Assert.Equal(1, tally.PickUps);
+    }
+
+    [Fact]
+    public void AnOddBotPicksNothingUp()
+    {
+        var tally = CrateBot(3);
+
+        Assert.Empty(tally.Actions(T + S(2), 8));
+        Assert.Empty(tally.Actions(T + S(6), 8));
+        Assert.Equal(0, tally.PickUps);
+    }
+
+    [Fact]
+    public void ABotCarryingACrateGivesItToTheNextBotAtSixSecondsOnlyOnce()
+    {
+        var tally = CrateBot(0);
+        tally.Actions(T + S(2), 8);
+        tally.Take(new BackpackNow([Crate(3)], 0), T + S(2.2));
+
+        Assert.Empty(tally.Actions(T + S(5.9), 8));
+        Assert.Equal([new GiveThing(0, 8)], tally.Actions(T + S(6), 8));
+        Assert.Empty(tally.Actions(T + S(7), 8));
+        Assert.Equal(1, tally.Gives);
+    }
+
+    [Fact]
+    public void ABotNotCarryingAtSixSecondsGivesNothingThenOrLater()
+    {
+        var tally = CrateBot(0);
+        tally.Actions(T + S(2), 8);
+
+        Assert.Empty(tally.Actions(T + S(6), 8));
+        tally.Take(new BackpackNow([Crate(3)], 0), T + S(6.5));
+        Assert.Empty(tally.Actions(T + S(7), 8));
+        Assert.Equal(0, tally.Gives);
+    }
+
+    [Fact]
+    public void ABotGivesOnlyWhenItSeesTheNextBotWithinThreeMetres()
+    {
+        // Both stand still at x = 0 until the walk starts at 3 s, then walk the same way; the bot sends its place at 6 s first.
+        var near = CrateBot(0);
+        near.Actions(T + S(2), 8);
+        near.Take(new BackpackNow([Crate(3)], 0), T + S(2.2));
+        var at = near.Next(T + S(6))!.State;
+        near.Take(Chunk(150, new Moved(8, at with { XCm = at.XCm + 300 })), T + S(6));
+        Assert.Equal([new GiveThing(0, 8)], near.Actions(T + S(6), 8));
+
+        var far = CrateBot(0);
+        far.Actions(T + S(2), 8);
+        far.Take(new BackpackNow([Crate(3)], 0), T + S(2.2));
+        at = far.Next(T + S(6))!.State;
+        far.Take(Chunk(150, new Moved(8, at with { XCm = at.XCm + 301 })), T + S(6));
+        Assert.Empty(far.Actions(T + S(6), 8));
+        Assert.Equal([3], far.Carried);
+    }
+
+    [Fact]
+    public void ABotThatSeesOthersButNotTheNextBotStillGives()
+    {
+        var tally = CrateBot(0);
+        tally.Actions(T + S(2), 8);
+        tally.Take(new BackpackNow([Crate(3)], 0), T + S(2.2));
+        tally.Take(Chunk(150, new Moved(9, new State(0, 0, 0))), T + S(5));
+
+        Assert.Equal([new GiveThing(0, 8)], tally.Actions(T + S(6), 8));
+    }
+
+    [Fact]
+    public void ABotWithoutANextBotGivesNothing()
+    {
+        var tally = CrateBot(28);
+        tally.Actions(T + S(2), 0);
+        tally.Take(new BackpackNow([Crate(3)], 0), T + S(2.2));
+
+        Assert.Empty(tally.Actions(T + S(6), 0));
+    }
+
+    [Fact]
+    public void AnyBotCarryingACratePutsItDownAtFortyFiveSecondsOnlyOnce()
+    {
+        var odd = CrateBot(1);
+        odd.Take(new BackpackNow([Crate(5)], 0), T + S(7));
+        Assert.Empty(odd.Actions(T + S(44.9), 0));
+        Assert.Equal([new PutDown(0)], odd.Actions(T + S(45), 0));
+        Assert.Empty(odd.Actions(T + S(50), 0));
+        Assert.Equal(1, odd.PutDowns);
+
+        var empty = CrateBot(1);
+        Assert.Empty(empty.Actions(T + S(45), 0));
+        empty.Take(new BackpackNow([Crate(5)], 0), T + S(46));
+        Assert.Empty(empty.Actions(T + S(47), 0));
+    }
+
+    [Fact]
+    public void ALateFirstCallSendsWhatIsDueInScheduleOrder()
+    {
+        var tally = CrateBot(2);
+        tally.Take(new BackpackNow([Crate(1)], 0), T + S(1));
+
+        Assert.Equal<IMessage>([new PickUp(0), new GiveThing(0, 8), new PutDown(0)], tally.Actions(T + S(50), 8));
+    }
+
+    [Fact]
+    public void TheScheduleKeepsTheFirstWelcomesTime()
+    {
+        var tally = CrateBot(0);
+        tally.Take(WelcomeAt(7, 0), T + S(10));
+
+        Assert.Equal([new PickUp(0)], tally.Actions(T + S(2), 8));
+    }
+
+    [Fact]
+    public void ACrateBotStandsStillForThreeSecondsThenWalks()
+    {
+        var tally = CrateBot(0);
+        var start = new State(0, 0, 0);
+
+        Assert.Equal(BotWalk.At(WalkPattern.Crowd, 0, start, TimeSpan.Zero), tally.Next(T + S(2.9))!.State);
+        Assert.Equal(BotWalk.At(WalkPattern.Crowd, 0, start, S(1)), tally.Next(T + S(4))!.State);
+        Assert.Equal(-500, tally.Next(T + S(4))!.State.XCm);
+    }
+
+    [Fact]
+    public void RefusalsAreCountedAndTheCarriedListStillTaken()
+    {
+        var tally = CrateBot(0);
+        tally.Take(new BackpackNow([Crate(2)], 0), T + S(1));
+        tally.Take(new BackpackNow([Crate(2)], 6), T + S(2));
+        tally.Take(new BackpackNow([], 0), T + S(3));
+        tally.Take(new BackpackNow([Crate(4), Crate(9)], 5), T + S(4));
+
+        Assert.Equal(2, tally.Refusals);
+        Assert.Equal([4, 9], tally.Carried);
+    }
+
+    [Fact]
+    public void TheRecordHasTheCarriedCratesAndTheCounts()
+    {
+        var tally = CrateBot(0);
+        tally.Actions(T + S(2), 8);
+        tally.Take(new BackpackNow([Crate(3), Crate(11)], 2), T + S(3));
+        tally.Leave(T + S(60));
+
+        var record = tally.Record(T + S(61));
+
+        Assert.Equal([3, 11], record.Carried);
+        Assert.Equal(new CrateCounts(1, 0, 0, 1), record.Crates);
+        Assert.Contains("\"carried\":\"3,11\"", BotTally.ToLine(record), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ARecordLineWithCarriedCratesRoundTrips()
+    {
+        var record = new BotRecord(7, T, T + S(60), 4) { Carried = [3, 11], Crates = new CrateCounts(1, 1, 0, 2) };
+        var none = new BotRecord(8, T, T + S(60), 2) { Crates = new CrateCounts(0, 0, 1, 0) };
+
+        Assert.Equal(record, BotTally.ParseLine(BotTally.ToLine(record)));
+        Assert.Equal(none, BotTally.ParseLine(BotTally.ToLine(none)));
+        Assert.Contains("\"carried\":\"-\"", BotTally.ToLine(none), StringComparison.Ordinal);
+        Assert.NotEqual(record, record with { Carried = [3] });
+    }
+
+    [Fact]
+    public void AnOldRecordLineWithoutCarriedCarriesNothing()
+    {
+        var record = BotTally.ParseLine("""{"player":7,"welcomedAt":"2026-12-17T12:00:00.0000000Z","leftAt":"2026-12-17T12:01:00.0000000Z","handOvers":4,"putBacks":1,"cheater":false}""");
+
+        Assert.Empty(record.Carried);
+        Assert.Equal(CrateCounts.None, record.Crates);
+    }
+
+    [Theory]
+    [InlineData("""{"player":7,"welcomedAt":"2026-12-17T12:00:00Z","leftAt":"2026-12-17T12:01:00Z","handOvers":4,"carried":"3,x"}""")]
+    [InlineData("""{"player":7,"welcomedAt":"2026-12-17T12:00:00Z","leftAt":"2026-12-17T12:01:00Z","handOvers":4,"carried":""}""")]
+    [InlineData("""{"player":7,"welcomedAt":"2026-12-17T12:00:00Z","leftAt":"2026-12-17T12:01:00Z","handOvers":4,"carried":3}""")]
+    public void AMalformedCarriedIsRefused(string line)
+    {
+        Assert.Throws<FormatException>(() => BotTally.ParseLine(line));
     }
 }

@@ -15,12 +15,37 @@ public sealed record LedgerBalanceRow(string Account, long Balance, string Asset
 /// What the bot check reads off the ledger: the totals of cells (Exists from the stored balances, Sourced and Sunk from
 /// the entries, so the identity compares two independent sources), the transfers whose entries are not exactly two that
 /// sum to 0, the balances and transfers whose stored figures differ from their entries, the refused bookings, and for
-/// each thing how many holders hold it.
+/// each thing who holds it: the things made, those in two places or nowhere, and the things picked up, given and put down.
 /// </summary>
 public sealed record LedgerCounts(LedgerSum Sum, int OneSided, int BalancesDiffer, int OutOfBounds, long Duplicates, long Refused)
 {
+    private const string PickPrefix = "pick-";
+    private const string GivePrefix = "give-";
+    private const string DropPrefix = "drop-";
+
     /// <summary>For each thing seen in the ledger, how many players or the ground hold it (more than 0); 1 in a correct ledger once it is placed.</summary>
     public IReadOnlyDictionary<string, int> ThingHolders { get; init; } = new Dictionary<string, int>();
+
+    /// <summary>For each thing seen in the ledger, the holder accounts (players or the ground) with a balance above 0, in ordinal order.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> ThingOwners { get; init; } = new Dictionary<string, IReadOnlyList<string>>();
+
+    /// <summary>How many distinct things a booked transfer from a source made.</summary>
+    public int ThingsMade { get; init; }
+
+    /// <summary>How many made things no holder holds.</summary>
+    public int ThingsNowhere { get; init; }
+
+    /// <summary>How many things more than one holder holds.</summary>
+    public int ThingsInTwoPlaces => ThingHolders.Values.Count(held => held > 1);
+
+    /// <summary>The booked transfers of things whose key starts with <c>pick-</c>.</summary>
+    public int ThingsPickedUp { get; init; }
+
+    /// <summary>The booked transfers of things whose key starts with <c>give-</c>.</summary>
+    public int ThingsGiven { get; init; }
+
+    /// <summary>The booked transfers of things whose key starts with <c>drop-</c>.</summary>
+    public int ThingsPutDown { get; init; }
 
     /// <summary>
     /// Counts the ledger. Every figure is per asset: an account's cells and its things are apart. The sum is of cells only:
@@ -77,11 +102,13 @@ public sealed record LedgerCounts(LedgerSum Sum, int OneSided, int BalancesDiffe
         var outOfBounds = 0;
         var stored = new Dictionary<(string, string), long>();
         var holders = new Dictionary<string, int>(StringComparer.Ordinal);
+        var owners = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         foreach (var asset in transfers.Select(t => t.Asset).Concat(entries.Select(e => e.Asset)).Concat(balances.Select(b => b.Asset)))
         {
             if (LedgerAssets.IsThing(asset))
             {
                 holders.TryAdd(asset, 0);
+                owners.TryAdd(asset, []);
             }
         }
 
@@ -102,6 +129,7 @@ public sealed record LedgerCounts(LedgerSum Sum, int OneSided, int BalancesDiffe
                 else if (balance.Balance > 0 && holders.TryGetValue(balance.Asset, out var held))
                 {
                     holders[balance.Asset] = held + 1;
+                    owners[balance.Asset].Add(balance.Account);
                 }
 
                 if (balance.Balance < 0)
@@ -122,6 +150,21 @@ public sealed record LedgerCounts(LedgerSum Sum, int OneSided, int BalancesDiffe
 
         var oneSided = perKey.Values.Count(v => v.Count != 2 || v.Sum != 0 || v.Bad);
         var booked = transfers.Where(t => t.Asset == LedgerAssets.Cells).Select(t => t.Key).Distinct(StringComparer.Ordinal).Count();
-        return new LedgerCounts(new LedgerSum(exists, sourced, sunk, booked), oneSided, differ, outOfBounds, duplicates, refused) { ThingHolders = holders };
+        var thingTransfers = transfers.Where(t => LedgerAssets.IsThing(t.Asset)).ToList();
+        var made = thingTransfers
+            .Where(t => LedgerAccount.TryParse(t.From, out var from) && from.Kind == AccountKind.Source)
+            .Select(t => t.Asset)
+            .ToHashSet(StringComparer.Ordinal);
+        var thingKeys = thingTransfers.Select(t => t.Key).Distinct(StringComparer.Ordinal).ToList();
+        return new LedgerCounts(new LedgerSum(exists, sourced, sunk, booked), oneSided, differ, outOfBounds, duplicates, refused)
+        {
+            ThingHolders = holders,
+            ThingOwners = owners.ToDictionary(o => o.Key, o => (IReadOnlyList<string>)[.. o.Value.Order(StringComparer.Ordinal)], StringComparer.Ordinal),
+            ThingsMade = made.Count,
+            ThingsNowhere = made.Count(asset => holders.GetValueOrDefault(asset) == 0),
+            ThingsPickedUp = thingKeys.Count(k => k.StartsWith(PickPrefix, StringComparison.Ordinal)),
+            ThingsGiven = thingKeys.Count(k => k.StartsWith(GivePrefix, StringComparison.Ordinal)),
+            ThingsPutDown = thingKeys.Count(k => k.StartsWith(DropPrefix, StringComparison.Ordinal)),
+        };
     }
 }

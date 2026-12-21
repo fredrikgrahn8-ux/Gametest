@@ -4,7 +4,11 @@ using Npgsql;
 
 namespace Gametest.BotCheck;
 
-/// <summary>Reads the economy service's ledger tables from PostgreSQL, in one <c>REPEATABLE READ</c> transaction.</summary>
+/// <summary>
+/// Reads the economy service's ledger tables from PostgreSQL, in one <c>REPEATABLE READ</c> transaction. The things'
+/// figures come from the same rows: the holders of each thing asset with their accounts from <c>ledger_balances</c>, the
+/// things made and the booked pick, give and drop keys from <c>ledger_transfers</c> (see <see cref="LedgerCounts"/>).
+/// </summary>
 internal static class LedgerReader
 {
     private const short DuplicateOutcome = 1;

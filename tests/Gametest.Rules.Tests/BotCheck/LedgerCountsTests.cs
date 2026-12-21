@@ -274,4 +274,83 @@ public class LedgerCountsTests
         Assert.Equal(1, counts.BalancesDiffer);
         Assert.Equal(0, counts.OneSided);
     }
+
+    [Fact]
+    public void ACrateMadeAndPickedUpIsCountedAndInOnePlace()
+    {
+        var (entries, transfers, balances) = WithThings();
+
+        var counts = LedgerCounts.Count(entries, transfers, balances, 0, 0);
+
+        Assert.Equal(2, counts.ThingsMade);
+        Assert.Equal(0, counts.ThingsInTwoPlaces);
+        Assert.Equal(0, counts.ThingsNowhere);
+        Assert.Equal(["player:1"], counts.ThingOwners["crate-1"]);
+        Assert.Equal(["ground"], counts.ThingOwners["crate-2"]);
+    }
+
+    [Fact]
+    public void AThingWithTwoHoldersIsInTwoPlaces()
+    {
+        LedgerBalanceRow[] balances = [B("player:2", 1, "crate-1"), B("ground", 1, "crate-1"), B("ground", 1, "crate-2")];
+
+        var counts = LedgerCounts.Count([], [], balances, 0, 0);
+
+        Assert.Equal(1, counts.ThingsInTwoPlaces);
+        Assert.Equal(["ground", "player:2"], counts.ThingOwners["crate-1"]);
+    }
+
+    [Fact]
+    public void AThingMadeButHeldByNoOneIsNowhere()
+    {
+        LedgerTransferRow[] transfers =
+        [
+            new("place-crate-1", "source:world-placed", "ground", 1, "crate-1"),
+            new("place-crate-2", "source:world-placed", "ground", 1, "crate-2"),
+        ];
+        LedgerBalanceRow[] balances = [B("source:world-placed", -1, "crate-1"), B("ground", 0, "crate-1"), B("source:world-placed", -1, "crate-2"), B("ground", 1, "crate-2")];
+
+        var counts = LedgerCounts.Count([], transfers, balances, 0, 0);
+
+        Assert.Equal(2, counts.ThingsMade);
+        Assert.Equal(1, counts.ThingsNowhere);
+        Assert.Empty(counts.ThingOwners["crate-1"]);
+    }
+
+    [Fact]
+    public void PickedUpGivenAndPutDownAreTheBookedThingTransfersByKeyPrefix()
+    {
+        LedgerTransferRow[] transfers =
+        [
+            new("place-crate-1", "source:world-placed", "ground", 1, "crate-1"),
+            new("pick-1-7-40", "ground", "player:7", 1, "crate-1"),
+            new("give-1-7-8-120", "player:7", "player:8", 1, "crate-1"),
+            new("drop-1-8-900", "player:8", "ground", 1, "crate-1"),
+            new("pick-1-9-950", "ground", "player:9", 1, "crate-1"),
+            new("place-crate-2", "source:world-placed", "ground", 1, "crate-2"),
+            new("pick-2-3-41", "ground", "player:3", 1, "crate-2"),
+            // A cells transfer whose key happens to start like a pick is not a thing moved.
+            new("pick-cells", "player:1", "player:2", 3),
+        ];
+        // Entries without a transfer row are not booked.
+        LedgerEntryRow[] entries = [new("give-2-3-4-99", "player:3", -1, "crate-2"), new("give-2-3-4-99", "player:4", 1, "crate-2")];
+
+        var counts = LedgerCounts.Count(entries, transfers, [], 0, 0);
+
+        Assert.Equal(3, counts.ThingsPickedUp);
+        Assert.Equal(1, counts.ThingsGiven);
+        Assert.Equal(1, counts.ThingsPutDown);
+    }
+
+    [Fact]
+    public void AnEmptyLedgerHasNoThings()
+    {
+        var counts = LedgerCounts.Count([], [], [], 0, 0);
+
+        Assert.Equal(0, counts.ThingsMade);
+        Assert.Equal(0, counts.ThingsPickedUp);
+        Assert.Equal(0, counts.ThingsInTwoPlaces);
+        Assert.Equal(0, counts.ThingsNowhere);
+        Assert.Empty(counts.ThingOwners);
+    }
 }

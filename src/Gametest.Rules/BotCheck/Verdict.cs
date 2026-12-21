@@ -11,11 +11,12 @@ public sealed record Floors(int HandOversAtLeast, int CellMovesAtLeast);
 /// service host's log, the bots that got a <c>Welcome</c> of those started, and the rows of the ownership history.
 /// The cheating bots (<paramref name="Cheaters"/>), the put-backs of them and of the honest bots, and the cheaters'
 /// connected time in whole seconds (<paramref name="CheaterSeconds"/>, see <see cref="CheaterSecondsOf"/>) come from the
-/// bots' records.
+/// bots' records; the crates astray (<paramref name="ThingsAstray"/>, see <see cref="ThingCounts"/>) from the bots'
+/// records and the ledger together.
 /// </summary>
 public sealed record Figures(
     int HandOvers, int CellMoves, int BotsConnected, int BotsStarted, int HistoryRows,
-    int Cheaters = 0, int CheaterPutBacks = 0, int HonestPutBacks = 0, int CheaterSeconds = 0)
+    int Cheaters = 0, int CheaterPutBacks = 0, int HonestPutBacks = 0, int CheaterSeconds = 0, int ThingsAstray = 0)
 {
     /// <summary>The cheating bots' time from <c>Welcome</c> to leaving, together, in whole seconds.</summary>
     public static int CheaterSecondsOf(IEnumerable<BotRecord> records)
@@ -31,7 +32,8 @@ public sealed record Figures(
 /// or a figure is under its floor; without floors no figure is red for want of one. It is also red if no bot cheated,
 /// if the cheating bots were put back fewer than <see cref="CheaterPutBacksPerSecondAtLeast"/> times a second of their
 /// connected time (never at all: the server let a cheater walk), or if the honest bots were put back more than
-/// <see cref="HonestPutBacksAtMost"/> times together.
+/// <see cref="HonestPutBacksAtMost"/> times together. Of the crates, it is red when one is in two places, nowhere or
+/// astray, and, once anything is booked, when no crate was made or none picked up.
 /// </summary>
 public static class Verdict
 {
@@ -80,7 +82,7 @@ public static class Verdict
 
     /// <summary>
     /// The lines the bot check prints: the three counts, the figures (with <c>no floors yet</c> when there are none),
-    /// the two ledger lines, and <c>bot check: green</c> or <c>bot check: red: </c> with the reasons, joined by semicolons.
+    /// the two ledger lines, the things line, and <c>bot check: green</c> or <c>bot check: red: </c> with the reasons, joined by semicolons.
     /// </summary>
     public static IReadOnlyList<string> Lines(Counts counts, Figures figures, Floors? floors, LedgerCounts ledger)
     {
@@ -99,6 +101,7 @@ public static class Verdict
             var sum = ledger.Sum;
             lines.Add(Invariant($"bot check: ledger: transfers {sum.Transfers}, duplicates refused {ledger.Duplicates}, refused {ledger.Refused}"));
             lines.Add(Invariant($"bot check: ledger: exists {sum.Exists} = sourced {sum.Sourced} - sunk {sum.Sunk}, ") + (sum.Holds ? "holds" : "off"));
+            lines.Add(Invariant($"bot check: things: crates {ledger.ThingsMade}, picked up {ledger.ThingsPickedUp}, given {ledger.ThingsGiven}, put down {ledger.ThingsPutDown}"));
         }
 
         lines.Add(reasons.Count == 0 ? "bot check: green" : "bot check: red: " + string.Join("; ", reasons));
@@ -198,6 +201,34 @@ public static class Verdict
         if (ledger.Sum.Transfers == 0)
         {
             reasons.Add("ledger empty");
+        }
+
+        if (ledger.ThingsInTwoPlaces != 0)
+        {
+            reasons.Add(Invariant($"things in two places {ledger.ThingsInTwoPlaces}"));
+        }
+
+        if (ledger.ThingsNowhere != 0)
+        {
+            reasons.Add(Invariant($"things nowhere {ledger.ThingsNowhere}"));
+        }
+
+        if (figures.ThingsAstray != 0)
+        {
+            reasons.Add(Invariant($"things astray {figures.ThingsAstray}"));
+        }
+
+        // The bot check always runs a crate preset, so a ledger with bookings but no crate made or none picked up is
+        // red; a ledger with nothing booked at all stays the one reason "ledger empty", as in batch 19.
+        var nothingBooked = ledger.Sum.Transfers == 0 && ledger.ThingsMade == 0 && ledger.ThingsPickedUp == 0;
+        if (!nothingBooked && ledger.ThingsMade == 0)
+        {
+            reasons.Add("no crate made");
+        }
+
+        if (!nothingBooked && ledger.ThingsPickedUp == 0)
+        {
+            reasons.Add("no crate picked up");
         }
 
         return reasons;
