@@ -20,6 +20,7 @@ if ! [[ "$server" =~ ^[0-9]+$ ]]; then
     echo "the server is a number (1 or 2, or up to 3 in the full form), not '$server'" >&2
     exit 1
 fi
+server=$((10#$server))
 if ! [[ "$seconds" =~ ^[0-9]+$ ]]; then
     echo "the seconds are a whole number, not '$seconds'" >&2
     exit 1
@@ -78,7 +79,7 @@ if grep -qx 'module-world' <<<"$services"; then
 else
     log_services="servicehost"
     if [[ "$server" -gt 2 ]]; then
-        echo "the small form has cell servers 1 and 2, not $server" >&2
+        echo "the small form has cell servers 1 and 2, not $server; start the full form for cell server 3: FORM=full tools/cluster.sh $pr" >&2
         exit 1
     fi
 fi
@@ -123,50 +124,63 @@ echo "killed $service; starting it again in $seconds s"
 sleep "$seconds"
 docker compose start "$service"
 killed=0
+# What the cluster says after the restart is told apart from what it said after the kill (the save is loaded a few
+# seconds after the kill, while the cells drift back and the silo follows only after the restart).
+since_restart="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 docker update --restart on-failure "$id" >/dev/null
 # Its cells drift back and the silo follows them (asked for 0.5 s after the move); the lines are waited for, up to
-# KILL_WAIT_SECONDS (60 when not set), not guessed at with a fixed sleep.
+# KILL_WAIT_SECONDS (60 when not set) from the restart, not guessed at with a fixed sleep.
 wait_seconds="${KILL_WAIT_SECONDS:-60}"
 echo "$service started again; waiting up to $wait_seconds s for what the cluster says"
 
-# A preset with a silo also has to load, or find nothing to load of, the silo.
+# A preset with a silo also has to load, or find nothing to load of, the silo. PRESET is set on the world container
+# (servicehost or module-world), not on a cell server.
 silo=0
-preset="$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$id" 2>/dev/null | sed -n 's/^PRESET=//p' | head -n 1)" || preset=""
+world_id="$(docker compose ps -q "${log_services%% *}" 2>/dev/null || true)"
+preset=""
+if [[ -n "$world_id" ]]; then
+    preset="$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$world_id" 2>/dev/null | sed -n 's/^PRESET=//p' | head -n 1)" || preset=""
+fi
 preset_file="presets/$(basename "${preset:-none}")"
 if [[ -f "$preset_file" ]] && grep -Eq '"silo"[[:space:]]*:[[:space:]]*true' "$preset_file"; then
     silo=1
 fi
 
 cluster_logs() {
-    docker compose logs --no-color --since "$since" $log_services gateway $cell_services 2>/dev/null || true
+    docker compose logs --no-color --since "$1" $log_services gateway $cell_services 2>/dev/null || true
 }
 save_seen=0
+drift_seen=0
 silo_seen=1
 [[ "$silo" == 1 ]] && silo_seen=0
 started="$(date +%s)"
 while :; do
-    logs="$(cluster_logs)"
+    logs="$(cluster_logs "$since")"
+    after="$(cluster_logs "$since_restart")"
     grep -q "loads the save of cell server $server" <<<"$logs" && save_seen=1
-    if [[ "$silo" == 1 ]] && grep -Eq 'loads the silo of cell server|the silo moved here has no save' <<<"$logs"; then
+    grep -q "drifts back to cell server $server" <<<"$after" && drift_seen=1
+    if [[ "$silo" == 1 ]] && grep -Eq 'loads the silo of cell server|the silo moved here has no save' <<<"$after"; then
         silo_seen=1
     fi
-    [[ "$save_seen" == 1 && "$silo_seen" == 1 ]] && break
+    [[ "$save_seen" == 1 && "$drift_seen" == 1 && "$silo_seen" == 1 ]] && break
     (( $(date +%s) - started >= wait_seconds )) && break
     sleep 1
 done
 
 grep -E 'silent|asks for the save|loads the save|loads the silo|loads the lock|load the silo|took up|registered|drifts back|forgets the silo|asks for the silo|moved here' <<<"$logs" || true
-if [[ "$save_seen" == 1 && "$silo_seen" == 1 ]]; then
+if [[ "$save_seen" == 1 && "$drift_seen" == 1 && "$silo_seen" == 1 ]]; then
     if [[ "$silo" == 1 ]]; then
-        echo "seen: the save was loaded, and the silo with it"
+        echo "seen: the save was loaded, the cells drifted back and the silo with them"
     else
-        echo "seen: the save was loaded"
+        echo "seen: the save was loaded and the cells drifted back"
     fi
     exit 0
 fi
 if [[ "$save_seen" == 0 ]]; then
     echo "NOT seen within $wait_seconds s: nothing loaded the save of cell server $server"
+elif [[ "$drift_seen" == 0 ]]; then
+    echo "NOT seen within $wait_seconds s: the cells did not drift back to cell server $server"
 else
-    echo "NOT seen within $wait_seconds s: nothing loaded the silo of cell server"
+    echo "NOT seen within $wait_seconds s: nothing loaded the silo after cell server $server came back"
 fi
 exit 1

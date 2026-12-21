@@ -18,6 +18,7 @@ if ! [[ "$server" =~ ^[0-9]+$ ]]; then
     echo "the server is a number (1 or 2, or up to 3 in the full form), not '$server'" >&2
     exit 1
 fi
+server=$((10#$server))
 if ! [[ "$seconds" =~ ^[0-9]+$ ]]; then
     echo "the seconds are a whole number, not '$seconds'" >&2
     exit 1
@@ -76,7 +77,7 @@ if grep -qx 'module-world' <<<"$services"; then
 else
     log_services="servicehost"
     if [[ "$server" -gt 2 ]]; then
-        echo "the small form has cell servers 1 and 2, not $server" >&2
+        echo "the small form has cell servers 1 and 2, not $server; start the full form for cell server 3: FORM=full tools/cluster.sh $pr" >&2
         exit 1
     fi
 fi

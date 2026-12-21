@@ -25,7 +25,7 @@ echo \$(( \$(cat "$work/clock") + \${1%%.*} )) >"$work/clock"
 STUB
 cat >"$work/bin/date" <<STUB
 #!/usr/bin/env bash
-if [[ "\$*" == "+%s" ]]; then cat "$work/clock"; else /usr/bin/date "\$@"; fi
+if [[ "\$*" == "+%s" ]]; then cat "$work/clock"; elif [[ "\$*" == "-u +%Y-%m-%dT%H:%M:%SZ" ]]; then echo "T\$(cat "$work/clock")"; else /usr/bin/date "\$@"; fi
 STUB
 # Stub docker: the logs show each line in "$work/lines" ("<second> <text>") once the fake clock has passed its second.
 cat >"$work/bin/docker" <<STUB
@@ -33,11 +33,21 @@ cat >"$work/bin/docker" <<STUB
 echo "\$*" >>"$work/docker.log"
 if [[ "\$1" == "ps" ]]; then cat "$work/running"; exit 0; fi
 if [[ "\$*" == *"--services"* ]]; then cat "$work/services"; exit 0; fi
+if [[ "\$*" == *"ps -q servicehost"* || "\$*" == *"ps -q module-world"* ]]; then echo worldcontainer; exit 0; fi
 if [[ "\$*" == *"ps -q"* ]]; then echo container1; exit 0; fi
-if [[ "\$1" == "inspect" ]]; then echo "PRESET=/app/presets/\$PRESET_NAME.json"; exit 0; fi
+# Only the world container has a PRESET, as in the compose files.
+if [[ "\$1" == "inspect" ]]; then
+    [[ "\$*" == *worldcontainer* ]] && echo "PRESET=/app/presets/\$PRESET_NAME.json"
+    exit 0
+fi
 if [[ "\$*" == *" logs "* ]]; then
+    since=""
+    while [[ \$# -gt 0 ]]; do [[ "\$1" == "--since" ]] && since="\${2#T}"; shift; done
     now=\$(( \$(cat "$work/clock") - \$(cat "$work/clock-start") ))
-    while read -r at text; do (( at <= now )) && echo "cellserver-2  | \$text"; done <"$work/lines"
+    while read -r at text; do
+        (( at <= now )) || continue
+        (( \$(cat "$work/clock-start") + at >= since )) && echo "cellserver-2  | \$text"
+    done <"$work/lines"
     exit 0
 fi
 exit 0
@@ -61,7 +71,7 @@ run_case() {
     echo 1000 >"$work/clock"
     echo 1000 >"$work/clock-start"
     local code=0
-    out="$(bash "$script" 7 "${server:-1}" 2>&1)" || code=$?
+    out="$(bash "$script" 7 "${server:-1}" ${kill_seconds:-} 2>&1)" || code=$?
     if [[ "$code" == "$want_code" && "$out" == *"$want_text"* ]]; then
         passed=$((passed + 1))
         echo "ok   $name"
@@ -72,13 +82,13 @@ run_case() {
 }
 
 # The seconds of a line count from the start of the script; the cell server is down for the first 8 of them.
-echo "11 loads the save of cell server 1: 2 players, the newest 0.5 s old" >"$work/lines"
+printf '%s\n' "11 loads the save of cell server 1: 2 players, the newest 0.5 s old" "12 drifts back to cell server 1" >"$work/lines"
 run_case "the lines come and are seen" 0 "seen: the save was loaded"
 
-echo "33 loads the save of cell server 1: 2 players, the newest 0.5 s old" >"$work/lines"
+printf '%s\n' "33 loads the save of cell server 1: 2 players, the newest 0.5 s old" "34 drifts back to cell server 1" >"$work/lines"
 run_case "a line after 25 seconds is seen" 0 "seen: the save was loaded"
 
-echo "90 loads the save of cell server 1: 2 players, the newest 0.5 s old" >"$work/lines"
+printf '%s\n' "90 loads the save of cell server 1: 2 players, the newest 0.5 s old" "91 drifts back to cell server 1" >"$work/lines"
 run_case "no line within 60 seconds is NOT seen" 1 "NOT seen within 60 s: nothing loaded the save of cell server 1"
 
 # The cluster that is running is found by what docker says, not by the pull request's commit.
@@ -86,7 +96,7 @@ other="$work/home/.cache/gametest/cluster/aaa1234cafe"
 mkdir -p "$other" && touch "$other/compose.yml"
 echo bbb1234deadbeef >"$work/sha"
 echo "$other" >"$work/running"
-echo "11 loads the save of cell server 1: 2 players, the newest 0.5 s old" >"$work/lines"
+printf '%s\n' "11 loads the save of cell server 1: 2 players, the newest 0.5 s old" "12 drifts back to cell server 1" >"$work/lines"
 run_case "the running cluster is found after a new commit" 0 "the running cluster is commit aaa1234; the pull request is now at bbb1234"
 
 other2="$work/home/.cache/gametest/cluster/fff1234frames"
@@ -105,11 +115,24 @@ fi
 : >"$work/running"
 run_case "no running cluster" 1 "no cluster is running; start it with: tools/cluster.sh 7"
 
+echo "$dir" >"$work/running"
+echo abc1234deadbeef >"$work/sha"
+# The save is loaded a few seconds after the kill, the drift back only after the restart: a long kill still waits for it.
+printf '%s\n' "5 loads the save of cell server 1: 2 players, the newest 0.5 s old" "1203 drifts back to cell server 1" >"$work/lines"
+kill_seconds=1200 run_case "a long kill still waits for the drift back" 0 "seen: the save was loaded and the cells drifted back"
+if [[ "$out" != *"drifts back to cell server 1"* ]]; then
+    passed=$((passed - 1))
+    echo "FAIL a long kill still waits for the drift back (the drift line is not shown)"
+fi
+
+# The preset is read from the world container, and the silo has to be asked for after the restart.
+printf '%s\n' "11 loads the save of cell server 1: 2 players, the newest 0.5 s old" "12 drifts back to cell server 1" "14 loads the silo of cell server 1" >"$work/lines"
+PRESET_NAME=silo run_case "a silo preset waits for the silo after the restart" 0 "seen: the save was loaded, the cells drifted back and the silo with them"
 # The full form has no servicehost: the world and saving modules say what the cluster did, and there are three servers.
 echo "$dir" >"$work/running"
 echo abc1234deadbeef >"$work/sha"
 printf '%s\n' nats module-world module-saving gateway cellserver-1 cellserver-2 cellserver-3 >"$work/services"
-echo "11 loads the save of cell server 3: 2 players, the newest 0.5 s old" >"$work/lines"
+printf '%s\n' "11 loads the save of cell server 3: 2 players, the newest 0.5 s old" "12 drifts back to cell server 3" >"$work/lines"
 : >"$work/docker.log"
 server=3 run_case "the full form reads the world and saving modules" 0 "seen: the save was loaded"
 total=$((total + 1))
