@@ -2,7 +2,8 @@
 # Lists the owner's notes from the reply comments that are not yet in docs/next-roadmap-proposals.md.
 # tools/owner-notes.sh [proposals-file]
 #
-# A note is a line of one of the owner's comments on the repository's pull requests (or issues) that holds "Note:".
+# A note is a line of one of the owner's comments that holds "Note:". The comments are read from the issue and pull
+# request comments, the inline review comments, and the bodies of the pull request reviews.
 # A note counts as carried when its comment's address (html_url) appears in the proposals file. The status pull
 # request after each play session runs this and carries every note it lists (CLAUDE.md).
 #
@@ -34,15 +35,28 @@ else
     fi
     # Page by page: --paginate can stop after the first page without saying so.
     echo '[]' >"$work/comments.json"
-    page=1
-    while true; do
-        if ! gh api "repos/$repo/issues/comments?per_page=100&page=$page" >"$work/page.json" 2>/dev/null; then
-            echo "the comments of $repo could not be read" >&2
-            exit 2
-        fi
-        [[ "$(jq 'length' "$work/page.json")" -eq 0 ]] && break
-        jq -s '.[0] + .[1]' "$work/comments.json" "$work/page.json" >"$work/all.json" && mv "$work/all.json" "$work/comments.json"
-        page=$((page + 1))
+    fail() {
+        echo "the comments of $repo could not be read" >&2
+        exit 2
+    }
+    # page_all <endpoint> <out-file>: appends every page of the endpoint to the JSON array in out-file.
+    page_all() {
+        local endpoint="$1" out="$2" sep='?' page=1
+        [[ "$endpoint" == *\?* ]] && sep='&'
+        while true; do
+            gh api "${endpoint}${sep}per_page=100&page=$page" >"$work/page.json" 2>/dev/null || fail
+            [[ "$(jq 'length' "$work/page.json")" -eq 0 ]] && break
+            jq -s '.[0] + .[1]' "$out" "$work/page.json" >"$work/all.json" || fail
+            mv "$work/all.json" "$out"
+            page=$((page + 1))
+        done
+    }
+    page_all "repos/$repo/issues/comments" "$work/comments.json"
+    page_all "repos/$repo/pulls/comments" "$work/comments.json"
+    echo '[]' >"$work/pulls.json"
+    page_all "repos/$repo/pulls?state=all" "$work/pulls.json"
+    for number in $(jq -r '.[].number' "$work/pulls.json"); do
+        page_all "repos/$repo/pulls/$number/reviews" "$work/comments.json"
     done
 fi
 
