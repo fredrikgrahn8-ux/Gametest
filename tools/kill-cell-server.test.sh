@@ -32,6 +32,7 @@ cat >"$work/bin/docker" <<STUB
 #!/usr/bin/env bash
 echo "\$*" >>"$work/docker.log"
 if [[ "\$1" == "ps" ]]; then cat "$work/running"; exit 0; fi
+if [[ "\$*" == *"--services"* ]]; then cat "$work/services"; exit 0; fi
 if [[ "\$*" == *"ps -q"* ]]; then echo container1; exit 0; fi
 if [[ "\$1" == "inspect" ]]; then echo "PRESET=/app/presets/\$PRESET_NAME.json"; exit 0; fi
 if [[ "\$*" == *" logs "* ]]; then
@@ -49,16 +50,18 @@ echo '{ "silo": true }' >"$dir/presets/silo.json"
 echo abc1234deadbeef >"$work/sha"
 echo "$dir" >"$work/running"
 : >"$work/docker.log"
+printf '%s\n' nats servicehost gateway cellserver-1 cellserver-2 >"$work/services"
 total=0
 passed=0
 # run_case <name> <expected exit> <expected text>; the lines to show are in $work/lines.
 run_case() {
+    local server="${server:-1}"
     local name="$1" want_code="$2" want_text="$3"
     total=$((total + 1))
     echo 1000 >"$work/clock"
     echo 1000 >"$work/clock-start"
     local code=0
-    out="$(bash "$script" 7 1 2>&1)" || code=$?
+    out="$(bash "$script" 7 "${server:-1}" 2>&1)" || code=$?
     if [[ "$code" == "$want_code" && "$out" == *"$want_text"* ]]; then
         passed=$((passed + 1))
         echo "ok   $name"
@@ -101,6 +104,25 @@ fi
 
 : >"$work/running"
 run_case "no running cluster" 1 "no cluster is running; start it with: tools/cluster.sh 7"
+
+# The full form has no servicehost: the world and saving modules say what the cluster did, and there are three servers.
+echo "$dir" >"$work/running"
+echo abc1234deadbeef >"$work/sha"
+printf '%s\n' nats module-world module-saving gateway cellserver-1 cellserver-2 cellserver-3 >"$work/services"
+echo "11 loads the save of cell server 3: 2 players, the newest 0.5 s old" >"$work/lines"
+: >"$work/docker.log"
+server=3 run_case "the full form reads the world and saving modules" 0 "seen: the save was loaded"
+total=$((total + 1))
+if grep -E ' logs ' "$work/docker.log" | grep -q 'module-world module-saving' \
+    && ! grep -E ' logs ' "$work/docker.log" | grep -q servicehost; then
+    passed=$((passed + 1))
+    echo "ok   the full form's logs come from module-world and module-saving"
+else
+    echo "FAIL the full form's logs come from module-world and module-saving"
+fi
+
+printf '%s\n' nats servicehost gateway cellserver-1 cellserver-2 >"$work/services"
+server=3 run_case "server 3 in the small form is refused" 1 "the small form has cell servers 1 and 2"
 
 echo "$passed/$total passed"
 [[ "$passed" == "$total" ]]

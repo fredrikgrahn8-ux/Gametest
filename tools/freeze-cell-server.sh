@@ -14,8 +14,8 @@ fi
 pr="$1"
 server="$2"
 seconds="${3:-10}"
-if [[ "$server" != 1 ]] && [[ "$server" != 2 ]]; then
-    echo "the server is 1 or 2, not '$server'" >&2
+if ! [[ "$server" =~ ^[0-9]+$ ]]; then
+    echo "the server is a number (1 or 2, or up to 3 in the full form), not '$server'" >&2
     exit 1
 fi
 if ! [[ "$seconds" =~ ^[0-9]+$ ]]; then
@@ -68,6 +68,37 @@ if [[ ! -f "$dir/compose.yml" ]]; then
 fi
 
 cd "$dir"
+# The two forms of the cluster: the small one has servicehost and cell servers 1 and 2, the full one has the world and
+# saving modules and cell servers 1 to 3. The services of the running project say which it is.
+services="$(docker compose ps --services 2>/dev/null || true)"
+if grep -qx 'module-world' <<<"$services"; then
+    log_services="module-world module-saving"
+else
+    log_services="servicehost"
+    if [[ "$server" -gt 2 ]]; then
+        echo "the small form has cell servers 1 and 2, not $server" >&2
+        exit 1
+    fi
+fi
+cell_services="$(grep -E '^cellserver-[0-9]+$' <<<"$services" | sort | tr '\n' ' ')"
+[[ -n "$cell_services" ]] || cell_services="cellserver-1 cellserver-2"
+if ! grep -qx "cellserver-$server" <<<"${cell_services// /$'\n'}"; then
+    echo "the cluster has no cell server $server (it has: ${cell_services% })" >&2
+    exit 1
+fi
+service="cellserver-$server"
+# The container of the cell server; an empty answer means the cluster is not running.
+container_of() {
+    local id
+    id="$(docker compose ps -q "$service")"
+    if [[ -z "$id" ]]; then
+        echo "the cluster has no container for $service; is it running? start it with: tools/cluster.sh $pr" >&2
+        return 1
+    fi
+    echo "$id"
+}
+container_of >/dev/null || exit 1
+
 # Only what the cluster says from here on is printed, not the lines of an earlier freeze.
 since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 echo "freezing cellserver-$server for $seconds s"
@@ -90,5 +121,5 @@ paused=0
 echo "cellserver-$server woke up; waiting 5 s"
 sleep 5
 
-docker compose logs --no-color --since "$since" servicehost gateway cellserver-1 cellserver-2 \
+docker compose logs --no-color --since "$since" $log_services gateway $cell_services \
     | grep -E 'fencing number|silent|moved|took up|replaced' || true
