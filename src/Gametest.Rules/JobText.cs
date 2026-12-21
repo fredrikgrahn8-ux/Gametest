@@ -325,6 +325,34 @@ public static class JobText
         return Silo.Steps[stepsDone];
     }
 
+    /// <summary>
+    /// The words for the ore a lifting hand took from the silo at the lift's finish, for the cell server's log.
+    /// </summary>
+    /// <param name="playerId">The hand's player id, 1 or more.</param>
+    /// <param name="ore">The ore taken, 1 or more.</param>
+    /// <param name="oneAnchor">Whether it lies on one anchor point (else two).</param>
+    /// <returns>The line.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="playerId"/> or <paramref name="ore"/> is below 1.
+    /// </exception>
+    public static string TakeLine(int playerId, int ore, bool oneAnchor)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(playerId, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(ore, 1);
+        var anchor = oneAnchor ? "one anchor point" : "two anchor points";
+        return string.Create(CultureInfo.InvariantCulture, $"ore: player {playerId} takes {ore} ore from the silo, on {anchor}");
+    }
+
+    /// <summary>The words for a take of ore the ledger booked, for the cell server's log.</summary>
+    /// <param name="ore">The ore taken, 1 or more.</param>
+    /// <returns>The line.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="ore"/> is below 1.</exception>
+    public static string TakeBookedLine(int ore)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(ore, 1);
+        return string.Create(CultureInfo.InvariantCulture, $"ore: {ore} ore taken from the silo booked");
+    }
+
     /// <summary>The words for a change of the silo's hand: a takeover, a hand going on after another, or one joining another beside it.</summary>
     /// <param name="change">The change.</param>
     /// <param name="turnsPerSecond">The server's turns per second, at least 1.</param>

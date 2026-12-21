@@ -12,6 +12,10 @@ namespace Gametest.Logic.Work;
 /// </list>
 /// The order (<see cref="Before"/>): break the casing first; bypass the lock and release the vessel after the casing,
 /// side by side; lift aboard after both.
+/// The AI's first figures of 21 December 2026, not the owner's: the fast lift's price is one anchor point (quiet and
+/// safe: two), and no ore; at the lift's finish the ore left in the silo is taken by the hands that lifted it
+/// (<see cref="Split"/>): one hand takes it all; of two, the lower id takes <c>ore - ore / 2</c> and the other
+/// <c>ore / 2</c>, so the odd ore goes to the lower id.
 /// The lock is worn 30 percent (<see cref="Numbers"/>); below 50 percent its alarm counts down in the fast and the
 /// safe way, half way through the step, for 10 seconds. The casing's wall is 12 mm; from 10 mm it binds on the cut in
 /// the fast and the safe way, a quarter into the step, for 10 seconds, and unanswered the step is done over.

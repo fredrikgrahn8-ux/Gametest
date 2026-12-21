@@ -311,9 +311,7 @@ public sealed class CellHost
         // The ore the lifting hands took at the lift's finish, after the steps done.
         foreach (var (playerId, ore, oneAnchor) in cell.Taken)
         {
-            log.WriteLine(string.Create(
-                CultureInfo.InvariantCulture,
-                $"ore: player {playerId} takes {ore} ore from the silo, on {(oneAnchor ? "one anchor point" : "two anchor points")}"));
+            log.WriteLine(JobText.TakeLine(playerId, ore, oneAnchor));
         }
 
         // A change of the silo's hand, after the steps done: the first hand the silo ever has gets no line.
@@ -418,10 +416,11 @@ public sealed class CellHost
 
     /// <summary>
     /// The ledger's answers that came since the last turn: each booking reply settles its booking, and the cell applies
-    /// the ones for its things (<see cref="Cell.Settle"/>), its lumps (<see cref="Cell.SettleLump"/>) and its losses of
-    /// ore (<see cref="Cell.SettleOre"/>) and its takes of ore (<see cref="Cell.SettleTake"/>); each things answer is taken with the turn it was asked in
-    /// (<see cref="Cell.TakeThings"/>). Every member whose backpack changed, or whose action was refused, is told. Each
-    /// load answer of the saving service is given to the cell (<see cref="Cell.TakeSave"/>) and logged.
+    /// the ones for its things (<see cref="Cell.Settle"/>), its lumps (<see cref="Cell.SettleLump"/>), its losses of
+    /// ore (<see cref="Cell.SettleOre"/>) and its takes of ore (<see cref="Cell.SettleTake"/>); each things answer is
+    /// taken with the turn it was asked in (<see cref="Cell.TakeThings"/>). Every member whose backpack changed, or whose
+    /// action was refused, is told. Each load answer of the saving service is given to the cell
+    /// (<see cref="Cell.TakeSave"/>) and logged.
     /// </summary>
     private void TakeLedgerReplies(uint turn, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
     {
@@ -467,7 +466,7 @@ public sealed class CellHost
                     thing = true;
                     if (oreBooked)
                     {
-                        log.WriteLine(string.Create(CultureInfo.InvariantCulture, $"ore: {taken} ore taken from the silo booked"));
+                        log.WriteLine(JobText.TakeBookedLine(taken));
                     }
                 }
 

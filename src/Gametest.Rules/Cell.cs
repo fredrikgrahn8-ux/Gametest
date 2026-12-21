@@ -168,8 +168,8 @@ public sealed class Cell
     /// <summary>
     /// Whether the hands that lift the vessel aboard take the ore left in the silo at the lift's finish
     /// (<see cref="Gametest.Logic.Work.Silo.Split"/>, in ascending id; <see cref="Taken"/>), each kept for its player
-    /// (<see cref="OreCarried"/>) and told in <see cref="JobNow.Carried"/>; false by default, so a cell that is not told
-    /// leaves the ore in the silo, as before. The cell server sets it with <see cref="Silo"/>.
+    /// (<see cref="OreCarried"/>) and told in <see cref="JobNow.Carried"/>; false by default, so a cell that is not
+    /// told leaves the ore in the silo, as before. The cell server sets it with <see cref="Silo"/>.
     /// </summary>
     public bool TakesOre { get; init; }
 
@@ -264,8 +264,8 @@ public sealed class Cell
     private readonly Dictionary<string, int> oreLosses = [];
 
     /// <summary>
-    /// The ore taken from the silo in the last <see cref="Work"/> call, for the log: each lifting hand, in ascending id,
-    /// its share (1 or more) and whether it lies on one anchor point; empty after a call that did not count, as
+    /// The ore taken from the silo in the last <see cref="Work"/> call, for the log: each lifting hand, in ascending
+    /// id, its share (1 or more) and whether it lies on one anchor point; empty after a call that did not count, as
     /// <see cref="Finished"/>.
     /// </summary>
     public IReadOnlyList<(int PlayerId, int Ore, bool OneAnchor)> Taken { get; private set; } = [];
@@ -331,10 +331,11 @@ public sealed class Cell
     /// turn of it is counted, which is what the keeper gives off until the next call. A keeper that does not run it all
     /// safely has its reason cleared. A step finished takes its price in the way it was finished in from
     /// <see cref="SiloOre"/>, at most what is left, once, under the keeper's id, is listed in <see cref="Finished"/>, and
-    /// its watch starts fresh. With <see cref="TakesOre"/>, a step whose finish leaves the silo done hands the ore left in
-    /// it to the keepers that worked it, in ascending id, split by <see cref="Gametest.Logic.Work.Silo.Split"/> and on
-    /// one anchor point when the step says so in its way (<see cref="JobStep.OneAnchor"/>); <see cref="SiloOre"/> becomes
-    /// 0, and each share of 1 or more is kept for its player and listed in <see cref="Taken"/>. Each available step not worked this turn takes the way its hand wants, when the hand is a
+    /// its watch starts fresh. With <see cref="TakesOre"/>, a step whose finish leaves the silo done hands the ore left
+    /// in it to the keepers that worked it, in ascending id, split by <see cref="Gametest.Logic.Work.Silo.Split"/> and
+    /// on one anchor point when the step says so in its way (<see cref="JobStep.OneAnchor"/>); <see cref="SiloOre"/>
+    /// becomes 0, and each share of 1 or more is kept for its player and listed in <see cref="Taken"/>. Each available
+    /// step not worked this turn takes the way its hand wants, when the hand is a
     /// member.
     /// With <see cref="Disturbs"/>, each available step's watch then looks once at the step's disturbance in the step's
     /// way (<see cref="DisturbanceWatch.See"/>, in the step's own turns, so whatever pauses the step pauses the
@@ -725,8 +726,8 @@ public sealed class Cell
     }
 
     /// <summary>
-    /// The ledger's answer to a take of ore: the ore when <paramref name="key"/> is a take on its way, which then leaves
-    /// flight; null otherwise, also for a take already settled. A Booked answer, or a Duplicate of a
+    /// The ledger's answer to a take of ore: the ore when <paramref name="key"/> is a take on its way, which then
+    /// leaves flight; null otherwise, also for a take already settled. A Booked answer, or a Duplicate of a
     /// <paramref name="resent"/> key, adds the ore to <see cref="OreTakenBooked"/>; any other adds one to
     /// <see cref="OreTakesRefused"/>. What the hands hold is not taken back either way (Ruling 4).
     /// </summary>
