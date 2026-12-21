@@ -332,18 +332,7 @@ public sealed class CellHost
         // A countdown that came is the row of its step and way, so the comes line tells that row's own seconds.
         foreach (var (playerId, step, way, kind, change) in cell.Disturbed)
         {
-            log.WriteLine(repair && change != DisturbanceChange.WentOff
-                ? DisturbanceText.RepairLine(playerId, step, way, kind, change)
-                : change switch
-                {
-                    DisturbanceChange.Came => string.Create(
-                        CultureInfo.InvariantCulture,
-                        $"disturbance: player {playerId}, step {step} of the silo, {WorkWays.Name(way)}: {DisturbanceText.Came(Disturbances.In(step - 1, way, cell.SiloNumbers)!)}"),
-                    DisturbanceChange.Gone => string.Create(
-                        CultureInfo.InvariantCulture,
-                        $"disturbance: player {playerId}, step {step} of the silo, {WorkWays.Name(way)}: {DisturbanceText.Name(kind)} is gone"),
-                    _ => string.Create(CultureInfo.InvariantCulture, $"disturbance: player {playerId} did not answer {DisturbanceText.Name(kind)}: {DisturbanceText.Consequence(kind, step)}{Missing(playerId, kind)}"),
-                });
+            log.WriteLine(DisturbanceLine(repair, playerId, step, way, kind, change));
         }
 
         if (cell.LockBrokenBy >= 1)
@@ -552,6 +541,26 @@ public sealed class CellHost
         }
 
         loadsToAsk.Clear();
+    }
+
+    // The log line of a disturbance change: the repair's own, except for a countdown that was answered or let go.
+    private string DisturbanceLine(bool repair, int playerId, int step, WorkWay way, DisturbanceKind kind, DisturbanceChange change)
+    {
+        if (repair && change != DisturbanceChange.WentOff)
+        {
+            return DisturbanceText.RepairLine(playerId, step, way, kind, change);
+        }
+
+        return change switch
+        {
+            DisturbanceChange.Came => string.Create(
+                CultureInfo.InvariantCulture,
+                $"disturbance: player {playerId}, step {step} of the silo, {WorkWays.Name(way)}: {DisturbanceText.Came(Disturbances.In(step - 1, way, cell.SiloNumbers)!)}"),
+            DisturbanceChange.Gone => string.Create(
+                CultureInfo.InvariantCulture,
+                $"disturbance: player {playerId}, step {step} of the silo, {WorkWays.Name(way)}: {DisturbanceText.Name(kind)} is gone"),
+            _ => string.Create(CultureInfo.InvariantCulture, $"disturbance: player {playerId} did not answer {DisturbanceText.Name(kind)}: {DisturbanceText.Consequence(kind, step)}{Missing(playerId, kind)}"),
+        };
     }
 
     // What the unanswered line adds about the answering tool, read in the same turn: not packed, in the backpack, still

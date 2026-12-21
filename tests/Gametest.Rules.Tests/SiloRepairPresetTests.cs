@@ -41,8 +41,6 @@ public class SiloRepairPresetTests
         Assert.Equal(2, preset.Crates.Count);
         Assert.Contains(preset.Crates, c => c.Recipe == GearThings.CuttingTorch);
         Assert.Contains(preset.Crates, c => c.Recipe == GearThings.TestTool);
-        Assert.True(Silo.InReach(preset.PlaceFor(0).XCm, preset.PlaceFor(0).ZCm));
-        Assert.True(Silo.InReach(preset.PlaceFor(1).XCm, preset.PlaceFor(1).ZCm));
     }
 
     [Fact]

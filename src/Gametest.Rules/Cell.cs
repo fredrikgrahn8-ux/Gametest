@@ -702,7 +702,7 @@ public sealed class Cell
         var step = job.StepFor(playerId, [.. looks.Where(l => l.Value.Holds).Select(l => l.Key)]);
         var otherHandKeeps = step < 0 || members.Keys.Any(id => id != playerId && id == safelyHand);
         var clock = job.Steps.Any(s => s.Watch.Phase == DisturbancePhase.Counting) || members.Values.Any(m => turn < m.AlarmUntil);
-        var heard = RunStepOf(playerId, looks, job);
+        var heard = RunStepAt(step, job);
         var someoneHears = !job.Done && members.Any(m => m.Key != playerId
             && Safely.Hears(job.Steps[heard].Step, m.Value.State.XCm, m.Value.State.ZCm));
         var needsTwo = !job.Done && job.Steps[heard].Needs == 2 && !SecondKeeper(playerId, heard, looks, job);
@@ -721,9 +721,12 @@ public sealed class Cell
     // the silo is done. Each step after the one before, this is always the steps done.
     private static int RunStepOf(int playerId, Dictionary<int, WorkLook> looks, SiloJob job)
     {
-        var step = job.StepFor(playerId, [.. looks.Where(l => l.Value.Holds).Select(l => l.Key)]);
-        return step >= 0 ? step : job.Steps.First(s => job.Available(s.Index)).Index;
+        return RunStepAt(job.StepFor(playerId, [.. looks.Where(l => l.Value.Holds).Select(l => l.Key)]), job);
     }
+
+    // The run's step when the silo would give the player this step (-1 for none): that step, else the lowest step waited for.
+    private static int RunStepAt(int step, SiloJob job) =>
+        step >= 0 ? step : job.Steps.First(s => job.Available(s.Index)).Index;
 
     // What Work sees of a member: heard and wishing to work, at the silo for a safe run (heard, within reach, not downed),
     // within reach, still, swapping tools, holding the silo, and able to work.
