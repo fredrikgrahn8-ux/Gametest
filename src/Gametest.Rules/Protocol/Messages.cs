@@ -477,8 +477,8 @@ public sealed record PlaceThing(
 /// <paramref name="OneAnchor"/> whether the lift lies on one anchor point, false from an older sender.
 /// <paramref name="Job"/> a <c>Gametest.Logic.Work.JobKind</c> as a byte, 0 (breaching) from an older sender; with 1
 /// (the lock's repair) <paramref name="StepsDone"/> and the steps are the repair's three, <paramref name="LockNow"/>
-/// and <paramref name="LockMax"/> the silo lock's durability (null and 0 from an older sender, or while the job is
-/// breaching), <paramref name="LockLowered"/> what the repair's fast steps have lowered its maximum so far, 0 from an
+/// and <paramref name="LockMax"/> the silo lock's durability (null and 0 from an older sender or from a cell without the
+/// repair), <paramref name="LockLowered"/> what the repair's fast steps have lowered its maximum so far, 0 from an
 /// older sender.
 /// </summary>
 [MessagePackObject]

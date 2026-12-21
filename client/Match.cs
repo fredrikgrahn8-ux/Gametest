@@ -2087,6 +2087,7 @@ public partial class Match : Node3D
         var lockNow = LockOf(job);
         if (repair)
         {
+            // The repair is one hand and in order: every member is shown the one step being worked, so DisturbanceElsewhere (always false here) is not read.
             ahead = DisturbanceText.RepairAhead(
                 step, wayWanted, (DisturbanceKind)(job?.Disturbance ?? 0), (DisturbancePhase)(job?.DisturbancePhase ?? 0));
             stepsPanel.Text = string.Join('\n', JobText.RepairSteps(step, JobText.DoneOf(job!), job!.OthersOn, working, wayWanted, lockNow, job.LockLowered, job.Carried, job.OneAnchor).Concat(ahead));

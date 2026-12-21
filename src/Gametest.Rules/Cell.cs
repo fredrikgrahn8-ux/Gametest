@@ -229,7 +229,7 @@ public sealed class Cell
 
     private JobKind JobKindOf(SiloJob job) => repairJob is not null && ReferenceEquals(job, repairJob) ? JobKind.Repair : JobKind.Breaching;
 
-    /// <summary>The silo's lock: worn at the start, broken by the fast lock step, then mended by the repair (<see cref="Repairs"/>). Without <see cref="Repairs"/> it still reads (70, 100), and <see cref="JobNow"/> carries no lock.</summary>
+    /// <summary>The silo's lock: worn at the start, broken by the fast lock step, then mended by the repair (<see cref="Repairs"/>). Without <see cref="Repairs"/> it still reads (70, 100), and <see cref="JobNow"/> carries no lock. It starts from the fixed <c>Silo.Numbers</c>, while the countdown reads the cell's own <see cref="SiloNumbers"/>.</summary>
     public Durability SiloLock { get; private set; } = LockRepair.Whole;
 
     /// <summary>What the repair's fast steps have lowered the lock's maximum by so far (<see cref="JobStep.MaxLost"/>).</summary>
