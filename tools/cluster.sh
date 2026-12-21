@@ -74,6 +74,17 @@ if [[ ! -f "$dir/$compose_file" ]]; then
     exit 1
 fi
 
+if [[ -z "$preset" ]] || [[ "$preset" == */* ]] || [[ "$preset" == *..* ]] || [[ ! -f "$dir/presets/$preset.json" ]]; then
+    names=""
+    for f in "$dir"/presets/*.json; do
+        [[ -f "$f" ]] || continue
+        f="${f##*/}"
+        names+="${names:+, }${f%.json}"
+    done
+    echo "there is no preset '$preset'; the presets are: $names" >&2
+    exit 1
+fi
+
 address="$(hostname -I | awk '{print $1}')"
 echo "cluster of pull request #$pr, commit ${sha:0:7}, on $address:7777"
 echo "shadows travel through $shadows"

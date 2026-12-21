@@ -276,5 +276,19 @@ pkill -f "sleep 40" 2>/dev/null
 rm -f "$work/flood"
 export CLUSTER_HEARTBEAT_SECONDS=60
 
+# An unknown preset: cluster.sh refuses it, so the client sees the message, "not ready", exit 1, and the lock is free.
+cat >"$work/cluster-refuse.sh" <<STUB
+#!/usr/bin/env bash
+echo "there is no preset '\$2'; the presets are: across-the-border, silo-kill"
+exit 1
+STUB
+chmod +x "$work/cluster-refuse.sh"
+out="$(CLUSTER_SH="$work/cluster-refuse.sh" "$script" "cluster 41 small silo-kil" </dev/null 2>&1)"
+rc=$?
+[[ $rc -eq 1 && "$out" == *"there is no preset 'silo-kil'; the presets are: across-the-border, silo-kill"* ]]
+check "an unknown preset ends in exit 1 with the cluster's message" $?
+flock -n "$work/run/gametest-remote/lock" true
+check "the lock is free after an unknown preset" $?
+
 echo "ok $passed of $total"
 [[ $passed -eq $total ]]
