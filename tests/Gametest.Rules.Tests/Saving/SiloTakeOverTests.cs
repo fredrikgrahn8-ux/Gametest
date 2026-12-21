@@ -175,4 +175,117 @@ public class SiloTakeOverTests
         Assert.Equal(Silo.Ore, b.SiloOre);
         Assert.False(b.SiloSave()!.LockBroke);
     }
+
+    // A live move back: server 1, started again under fencing number 3, gets the silo's place back from server 2, which
+    // held it under 2 since the takeover. The map has no moves (Registry.Manage).
+    private static SavingModule ModuleWithBothLive()
+    {
+        var module = new SavingModule(new MemorySaveStore());
+        module.Fences.Take(new PartitionMap(3, [], 1, [new ServerFence(1, 3, 3, false), new ServerFence(2, 2, 2, false)]));
+        return module;
+    }
+
+    private static Task<LoadThingReply?> LoadThingAsync(SavingModule module) =>
+        AskAsync<LoadThingReply>(module, Subjects.SavingLoadThing, Codec.EncodeInternal(new LoadThingRequest(Silo.ThingId)));
+
+    // The loser's one last send, as the host makes it in the turn it takes the new map: against the old partition, as
+    // a changed turn, alone in its request.
+    private static SaveRequest LastSend(Cell loser, uint turn)
+    {
+        var silo = Saves.SiloFor(loser, AfterTakeOver, 2, turn, changedThisTurn: true, loadPending: false);
+        Assert.NotNull(silo);
+        return Saves.Request(2, 2, turn, [], Border, silo);
+    }
+
+    [Fact]
+    public async Task TheSiloFollowsItsPlaceBetweenLiveServers()
+    {
+        var module = ModuleWithBothLive();
+        var b = LockBroken();
+        await SaveAsync(module, Saves.Request(2, 2, 750, [Hand(2)], AfterTakeOver, Saves.SiloFor(b, AfterTakeOver, 2, 750, true)));
+
+        Assert.Equal(1, Saves.SiloLost(AfterTakeOver, Border, 2));
+        Assert.False((await SaveAsync(module, LastSend(b, 751)))!.Fenced);
+        b.ForgetSilo();
+        Assert.False(b.SiloWorthSaving);
+        Assert.Equal(2, Saves.SiloGained(AfterTakeOver, Border, 1, []));
+        var reply = await LoadThingAsync(module);
+
+        Assert.Equal(2, reply!.Server);
+        var a = Build();
+        Assert.Equal(SiloTake.Taken, a.TryTakeSiloSave(reply.Silo!));
+        Assert.Equal(new byte[] { 0, 1 }, a.SiloSave()!.Done);
+        Assert.Equal(0, a.SiloLock.Now);
+        Assert.Equal(100, a.SiloLock.Max);
+        Assert.True(a.SiloSave()!.LockBroke);
+    }
+
+    [Fact]
+    public async Task TheLoserSendsItsSiloOnceWhenItLosesThePlace()
+    {
+        var module = ModuleWithBothLive();
+        var b = Build();
+        Run(b, 1, 400, WorkWay.Fast, WorkWay.Fast);
+        await SaveAsync(module, Saves.Request(2, 2, 400, [Hand(2)], AfterTakeOver, Saves.SiloFor(b, AfterTakeOver, 2, 400, true)));
+        Assert.Equal(new byte[] { 0 }, (await LoadThingAsync(module))!.Silo!.Done);
+        Run(b, 401, 700, WorkWay.Fast, null);
+        var turn = 701u;
+        for (; b.SiloSave()!.Done.Length < 2; turn++)
+        {
+            Run(b, turn, turn, null, WorkWay.Fast);
+        }
+
+        // The step finished in the turn of the move: under the new map server 2 no longer sends the silo.
+        var moved = turn - 1;
+        Assert.Null(Saves.SiloFor(b, Border, 2, moved, true));
+        await SaveAsync(module, LastSend(b, moved));
+        b.ForgetSilo();
+        var reply = await LoadThingAsync(module);
+
+        Assert.Equal(2, reply!.Server);
+        Assert.Equal(new byte[] { 0, 1 }, reply.Silo!.Done);
+        Assert.True(reply.Silo.LockBroke);
+    }
+
+    [Fact]
+    public async Task TheGainerSendsNoSiloWhileItsMoveAnswerIsAwaited()
+    {
+        var module = ModuleWithBothLive();
+        await SaveAsync(module, LastSend(LockBroken(), 751));
+        var a = Build();
+        Run(a, 752, 1200, WorkWay.Fast, WorkWay.Fast);
+        Assert.NotNull(Saves.SiloFor(a, Border, 1, 1200, true));
+
+        var silo = Saves.SiloFor(a, Border, 1, 1200, true, loadPending: true);
+        await SaveAsync(module, Saves.Request(1, 3, 1200, [Hand(1)], Border, silo));
+
+        Assert.Null(silo);
+        var reply = await LoadThingAsync(module);
+        Assert.Equal(2, reply!.Server);
+        Assert.Equal(new byte[] { 0, 1 }, reply.Silo!.Done);
+    }
+
+    [Fact]
+    public async Task AMoveAnswerAfterTheWaitIsTakenOnlyWithoutWorkHere()
+    {
+        var module = ModuleWithBothLive();
+        await SaveAsync(module, LastSend(LockBroken(), 751));
+        var late = (await LoadThingAsync(module))!.Silo!;
+
+        // No step finished here: nothing worth sending after the wait, and the late answer is taken.
+        var idle = Build();
+        Run(idle, 752, 780, null, null);
+        Assert.Null(Saves.SiloFor(idle, Border, 1, 775, true));
+        Assert.Equal(SiloTake.Taken, idle.TryTakeSiloSave(late));
+        Assert.Equal(new byte[] { 0, 1 }, idle.SiloSave()!.Done);
+
+        // A step finished here: its own silo is sent once the wait is over, and the late answer is not taken.
+        var worked = Build();
+        Run(worked, 752, 1200, WorkWay.Fast, WorkWay.Fast);
+        var own = Saves.SiloFor(worked, Border, 1, 1200, true);
+        Assert.NotNull(own);
+        await SaveAsync(module, Saves.Request(1, 3, 1200, [Hand(1)], Border, own));
+        Assert.Equal(SiloTake.WorkedHere, worked.TryTakeSiloSave(late));
+        Assert.Equal(1, (await LoadThingAsync(module))!.Server);
+    }
 }

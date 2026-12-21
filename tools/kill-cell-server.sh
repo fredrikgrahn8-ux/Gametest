@@ -82,8 +82,9 @@ sleep "$seconds"
 docker compose start "$service"
 killed=0
 docker update --restart on-failure "$id" >/dev/null
-echo "$service started again; waiting 5 s"
-sleep 5
+# Long enough for its cells to drift back and the silo to follow them (asked for 0.5 s after the move).
+echo "$service started again; waiting 20 s"
+sleep 20
 
 docker compose logs --no-color --since "$since" servicehost gateway cellserver-1 cellserver-2 \
-    | grep -E 'silent|asks for the save|loads the save|loads the silo|loads the lock|load the silo|took up|registered' || true
+    | grep -E 'silent|asks for the save|loads the save|loads the silo|loads the lock|load the silo|took up|registered|drifts back|forgets the silo|asks for the silo|moved here' || true

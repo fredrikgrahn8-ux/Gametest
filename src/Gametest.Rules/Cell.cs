@@ -433,7 +433,10 @@ public sealed class Cell
     /// <summary>
     /// Forgets the silo and the lock's repair: every piece of their state goes back to a new cell's (the jobs, the ore,
     /// the lock, the ore the hands hold, a saved silo taken, the safe run, the watches and the alarms). The members
-    /// stay, but those working the silo lose their hands. The booked ore ledgers are not touched.
+    /// stay, but those working the silo lose their hands. The booked ore ledgers are not touched. What each member was
+    /// last sent is kept, so the next counting <see cref="Work"/> tells a member still here the fresh silo. The lists of
+    /// the last <see cref="Work"/> (<see cref="Finished"/>, <see cref="Disturbed"/>, <see cref="Taken"/> and the rest)
+    /// are left as they are on purpose: the host has logged and booked them before it forgets.
     /// </summary>
     public void ForgetSilo()
     {
@@ -455,7 +458,6 @@ public sealed class Cell
             member.SafelyWhy = default;
             member.WorkingStep = null;
             member.JobState = default;
-            member.JobSent = new(0, 0, false, (byte)JobPause.None, (byte)WorkWay.Safe, Gametest.Logic.Work.Silo.Ore);
         }
     }
 

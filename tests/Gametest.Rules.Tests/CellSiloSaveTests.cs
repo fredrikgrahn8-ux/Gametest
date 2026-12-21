@@ -355,8 +355,12 @@ public class CellSiloSaveTests
     [Fact]
     public void AForgottenSiloIsANewCellsSilo()
     {
-        var cell = Worked(500);
+        var cell = Worked(400);
+        Run(cell, 401, 700, WorkWay.Fast, null);
+        Run(cell, 701, 750, null, WorkWay.Fast);
         Assert.True(cell.SiloWorthSaving);
+        Assert.True(cell.SiloSave()!.LockBroke);
+        Assert.True(cell.SiloSave()!.Done.Length >= 2);
 
         cell.ForgetSilo();
 
@@ -403,5 +407,23 @@ public class CellSiloSaveTests
         cell.ForgetSilo();
 
         Assert.Equal(SiloTake.Taken, cell.TryTakeSiloSave(row));
+    }
+
+    // A member still on the cell is told the fresh silo at the next counting turn, though it no longer works it.
+    [Fact]
+    public void AMemberStillThereIsToldTheForgottenSilo()
+    {
+        var cell = Build(repairs: false);
+        Run(cell, 1, 500, WorkWay.Fast, WorkWay.Fast);
+        Assert.True(cell.SiloWorthSaving);
+
+        cell.ForgetSilo();
+        cell.Update(1, PlayerState.Of(501, new State(Places[0].X, Places[0].Z, 0), false, false, (byte)WorkWay.Safe));
+        cell.Update(2, PlayerState.Of(501, new State(Places[1].X, Places[1].Z, 0), false, false, (byte)WorkWay.Safe));
+        var sent = cell.Work(501);
+
+        Assert.Contains(sent, s => s.PlayerId == 1);
+        Assert.Contains(sent, s => s.PlayerId == 2);
+        Assert.Equal(Codec.Encode(Build(repairs: false).JobOf(1)! with { Way = 0 }), Codec.Encode(sent.First(s => s.PlayerId == 1).Message with { Way = 0 }));
     }
 }
