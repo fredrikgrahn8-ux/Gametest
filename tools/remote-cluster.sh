@@ -111,7 +111,7 @@ stop_cluster() {
     done
     find_dir
     if [[ -n "$cdir" ]]; then
-        (cd "$cdir" && timeout 120 docker compose -f "$compose_file" down -v) >>"$log" 2>&1
+        (cd "$cdir" && timeout 120 docker compose -f "$compose_file" down -v --remove-orphans) >>"$log" 2>&1
     fi
     if [[ -n "$pgid" ]]; then kill -KILL -- "-$pgid" 2>/dev/null; fi
     show_new

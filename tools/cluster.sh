@@ -101,7 +101,7 @@ cd "$dir"
 status=0
 # Without --abort-on-container-exit: a replaced cell server exits by design, and Compose brings it back.
 # Ctrl+C still stops everything.
-SHADOWS="$shadows" PRESET="$preset" docker compose -f "$compose_file" up || status=$?
+SHADOWS="$shadows" PRESET="$preset" docker compose -f "$compose_file" up --remove-orphans || status=$?
 again="tools/cluster.sh $pr $preset"
 if [[ "$shadows" = "direct" ]]; then
     again="SHADOWS=direct $again"
