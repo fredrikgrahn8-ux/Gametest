@@ -340,7 +340,7 @@ public class JobTextTests
         Assert.Equal("worked by hand", JobText.SafelyWhy(SafelyReason.ByHand, 0));
         Assert.Equal("the job is done", JobText.SafelyWhy(SafelyReason.Done, 4));
         Assert.Throws<ArgumentOutOfRangeException>(() => JobText.SafelyWhy(SafelyReason.None, 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => JobText.SafelyWhy((SafelyReason)9, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => JobText.SafelyWhy((SafelyReason)10, 0));
         Assert.Throws<ArgumentOutOfRangeException>(() => JobText.SafelyWhy(SafelyReason.Heard, 4));
     }
 
@@ -386,6 +386,38 @@ public class JobTextTests
         Assert.Equal(
             JobText.Work(4, 0, false, JobPause.None, false, WorkWay.Fast, 900),
             JobText.Work(4, 0, false, JobPause.None, false, WorkWay.Fast, 900, false, true, SafelyReason.Done));
+
+    [Fact]
+    public void TheSecondHandWords()
+    {
+        var waits = JobText.Work(3, 0, false, JobPause.SecondHand, true, WorkWay.Fast, 900);
+        Assert.Equal("a second hand is needed to lift aboard: the work waits", waits);
+        Assert.NotEqual(waits, JobText.Work(3, 0, false, JobPause.SecondHand, false, WorkWay.Fast, 900));
+        Assert.Equal("too far from the silo to work", JobText.Work(3, 0, false, JobPause.OutOfReach, true, WorkWay.Fast, 900));
+
+        var joins = JobText.HandLine(new HandChange(1, 2, 4, 0, Beside: true), 10);
+        Assert.Equal("work: player 2 joins player 1 at step 4 of the silo", joins);
+
+        var why = JobText.Work(3, 0, false, JobPause.None, false, WorkWay.Safe, 900, false, false, SafelyReason.NeedsTwo);
+        Assert.Equal("not doing it all safely: a second hand is needed to lift aboard", why);
+        Assert.Equal("a second hand is needed to break the casing", JobText.SafelyWhy(SafelyReason.NeedsTwo, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => JobText.SafelyWhy(SafelyReason.NeedsTwo, 4));
+
+        const string Two = " · working, two hands";
+        const string Needs = " · another hand, needs two";
+        var both = JobText.Steps(3, 0b0111, 0b1000, true, WorkWay.Safe, 900);
+        Assert.Equal("4. lift aboard · 60 s · heard to 30 m, felt to 50 m" + Two, both[4]);
+        Assert.EndsWith(" · working", JobText.Steps(3, 0b0111, 0, true, WorkWay.Safe, 900)[4], StringComparison.Ordinal);
+        Assert.EndsWith(" · working", JobText.Steps(2, 0b0001, 0b0100, true, WorkWay.Safe, 900)[3], StringComparison.Ordinal);
+        var waiting = JobText.Steps(1, 0b0001, 0b1000, true, WorkWay.Safe, 900);
+        Assert.Equal("4. lift aboard · 60 s · heard to 30 m, felt to 50 m" + Needs, waiting[4]);
+        Assert.EndsWith(" · another hand", JobText.Steps(1, 0b0001, 0b0100, true, WorkWay.Safe, 900)[3], StringComparison.Ordinal);
+
+        foreach (var line in new[] { waits, joins, why, Two, Needs })
+        {
+            Assert.True(line.Length <= 72, $"{line.Length}: {line}");
+        }
+    }
 
     [Fact]
     public void KAsksOnlyWithoutF()

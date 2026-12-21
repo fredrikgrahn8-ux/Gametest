@@ -117,7 +117,11 @@ public static class JobText
     /// <param name="working">Whether the player is working; a waiting player's own step that another hand keeps is marked " · another hand".</param>
     /// <param name="way">The chosen way.</param>
     /// <param name="ore">The ore in the silo, clamped to 0 to <see cref="Silo.Ore"/>.</param>
-    /// <returns>The lines: " · done", " · working", " · next", " · another hand", " · open" or nothing for each step.</returns>
+    /// <returns>
+    /// The lines: " · done", " · working", " · working, two hands" (the player's step that needs two hands, another hand on it too),
+    /// " · next", " · another hand", " · another hand, needs two" (a step that needs two hands, another hand on it),
+    /// " · open" or nothing for each step.
+    /// </returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="step"/> is not 0 to 4.</exception>
     public static IReadOnlyList<string> Steps(int step, int doneSteps, int othersOn, bool working, WorkWay way, int ore) =>
         StepsCore(step, doneSteps, othersOn, working, true, way, ore);
@@ -142,11 +146,14 @@ public static class JobText
             }
             else if (i == step)
             {
-                line += working ? " · working" : Has(othersOn, i) ? " · another hand" : " · next";
+                line += working && Has(othersOn, i) && steps[i].Hands == 2 ? " · working, two hands"
+                    : working ? " · working"
+                    : Has(othersOn, i) ? " · another hand"
+                    : " · next";
             }
             else if (Has(othersOn, i))
             {
-                line += " · another hand";
+                line += steps[i].Hands == 2 ? " · another hand, needs two" : " · another hand";
             }
             else if (marksOpen && Silo.Before[i].All(before => Has(doneSteps, before)))
             {
@@ -224,6 +231,11 @@ public static class JobText
             return "another hand is on the silo: the work waits";
         }
 
+        if (held && pause == JobPause.SecondHand)
+        {
+            return $"a second hand is needed to {step.Name}: the work waits";
+        }
+
         if (safely)
         {
             var safe = steps[stepsDone].Safe;
@@ -252,9 +264,9 @@ public static class JobText
 
     /// <summary>Why a safe run was refused or stopped, in words.</summary>
     /// <param name="reason">The reason.</param>
-    /// <param name="stepsDone">How many steps are done; for <see cref="SafelyReason.Heard"/> 0 to 3.</param>
+    /// <param name="stepsDone">The run's step, as the steps done; for <see cref="SafelyReason.Heard"/> and <see cref="SafelyReason.NeedsTwo"/> 0 to 3.</param>
     /// <returns>The words.</returns>
-    /// <exception cref="ArgumentOutOfRangeException">The reason is none or unknown, or Heard with <paramref name="stepsDone"/> not 0 to 3.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The reason is none or unknown, or Heard or NeedsTwo with <paramref name="stepsDone"/> not 0 to 3.</exception>
     public static string SafelyWhy(SafelyReason reason, int stepsDone) => reason switch
     {
         SafelyReason.NotAtSilo => "not at the silo",
@@ -262,11 +274,12 @@ public static class JobText
         SafelyReason.Clock => "a clock is running",
         SafelyReason.Heard => string.Create(
             CultureInfo.InvariantCulture,
-            $"someone within {Safely.HearingCm(HeardStep(stepsDone)) / CentimetresPerMetre} m can hear"),
+            $"someone within {Safely.HearingCm(StepAt(stepsDone)) / CentimetresPerMetre} m can hear"),
         SafelyReason.Disturbance => "a disturbance counts",
         SafelyReason.Pressed => "K pressed",
         SafelyReason.ByHand => "worked by hand",
         SafelyReason.Done => "the job is done",
+        SafelyReason.NeedsTwo => $"a second hand is needed to {StepAt(stepsDone).Name}",
         _ => throw new ArgumentOutOfRangeException(nameof(reason), reason, "not a reason that is told"),
     };
 
@@ -294,14 +307,14 @@ public static class JobText
 
     private static bool Has(int mask, int step) => (mask & (1 << step)) != 0;
 
-    private static JobStep HeardStep(int stepsDone)
+    private static JobStep StepAt(int stepsDone)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(stepsDone);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(stepsDone, Silo.Steps.Count);
         return Silo.Steps[stepsDone];
     }
 
-    /// <summary>The words for a change of the silo's hand.</summary>
+    /// <summary>The words for a change of the silo's hand: a takeover, a hand going on after another, or one joining another beside it.</summary>
     /// <param name="change">The change.</param>
     /// <param name="turnsPerSecond">The server's turns per second, at least 1.</param>
     /// <returns>The line.</returns>
@@ -312,6 +325,8 @@ public static class JobText
         ArgumentOutOfRangeException.ThrowIfLessThan(turnsPerSecond, 1);
         return change.TurnsDoneOver > 0
             ? string.Create(CultureInfo.InvariantCulture, $"work: player {change.To} takes over step {change.Step} of the silo from player {change.From}: {change.TurnsDoneOver / turnsPerSecond} s done over")
+            : change.Beside
+            ? string.Create(CultureInfo.InvariantCulture, $"work: player {change.To} joins player {change.From} at step {change.Step} of the silo")
             : string.Create(CultureInfo.InvariantCulture, $"work: player {change.To} goes on with step {change.Step} of the silo after player {change.From}");
     }
 

@@ -157,6 +157,14 @@ public sealed class Cell
     /// </summary>
     public bool SideBySide { get; init; }
 
+    /// <summary>
+    /// Whether a step of the silo needs the hands it names (<see cref="JobStep.Hands"/>: the lift aboard two), so that
+    /// it counts only in a turn when two keepers both could work and a lone keeper waits for a second hand
+    /// (<see cref="JobPause.SecondHand"/>); false by default, so a cell that is not told works every step with one hand,
+    /// as before. The cell server sets it with <see cref="Silo"/>.
+    /// </summary>
+    public bool TwoHands { get; init; }
+
     /// <summary>The silo's figures the disturbances follow from: the silo's own (<see cref="Gametest.Logic.Work.Silo.Numbers"/>) unless set.</summary>
     public SiloNumbers SiloNumbers { get; init; } = Gametest.Logic.Work.Silo.Numbers;
 
@@ -183,11 +191,12 @@ public sealed class Cell
     /// </summary>
     public IReadOnlyList<(int PlayerId, int Step, WorkWay Way, DisturbanceKind Kind, DisturbanceChange Change)> Disturbed { get; private set; } = [];
 
-    // The silo's job, step by step: each step's progress, way, watch, hand and keeper; side by side in the silo's order
-    // (SideBySide), else each step after the one before. Made on first use, after the init properties are set.
+    // The silo's job, step by step: each step's progress, way, watch, hands and keepers; side by side in the silo's order
+    // (SideBySide), else each step after the one before; the lift with two hands (TwoHands), else one. Made on first
+    // use, after the init properties are set.
     private SiloJob? siloJob;
 
-    private SiloJob silo => siloJob ??= new SiloJob(Gametest.Logic.Work.Silo.Steps, SideBySide ? Gametest.Logic.Work.Silo.Before : null);
+    private SiloJob silo => siloJob ??= new SiloJob(Gametest.Logic.Work.Silo.Steps, SideBySide ? Gametest.Logic.Work.Silo.Before : null, TwoHands);
 
     /// <summary>The player id of the silo's hand: the one last given a step of the silo; 0 until the first.</summary>
     public int SiloHand => silo.Hand;
@@ -250,7 +259,8 @@ public sealed class Cell
     /// The work of <paramref name="turn"/>, counted once however often the turn comes; without <see cref="Silo"/>
     /// nothing. The cell holds the silo's job step by step (<see cref="SiloJob"/>), with <see cref="SideBySide"/> in the
     /// silo's order (<see cref="Gametest.Logic.Work.Silo.Before"/>: the lock and the vessel side by side after the casing,
-    /// the lift after both), else each step after the one before; each step worked by one hand at a time.
+    /// the lift after both), else each step after the one before; each step worked by one hand at a time, but with
+    /// <see cref="TwoHands"/> a step that needs two (<see cref="SiloStep.Needs"/>: the lift) by two together.
     /// First each member is looked at: it is heard when its last state was taken within <see cref="WorkHeardTurns"/> of
     /// <see cref="Turn"/>; it wishes to work when it is heard and its last taken state wanted to work; it holds the silo
     /// when it wishes, stands within the silo's reach (<see cref="Gametest.Logic.Work.Silo.InReach"/>) and is not
@@ -261,7 +271,9 @@ public sealed class Cell
     /// within reach and not downed; holding F when it wishes; another hand keeps the silo when another member runs it,
     /// or no step has room for it; a clock runs when any step's disturbance is counting or any member's alarm sounds;
     /// someone hears when another member stands within the hearing of its step (<see cref="Safely.Hears"/>; with no
-    /// step of its own, the lowest available; no one once the job is done); and the job done, the whole silo. A run
+    /// step of its own, the lowest available; no one once the job is done); the job done, the whole silo; and a second
+    /// hand is needed when that step needs two and no other member that could work would keep it beside the member,
+    /// were the member holding too (<see cref="SafelyReason.NeedsTwo"/>). A run
     /// goes on unless <see cref="Safely.Stop"/> gives a reason, pressed when the hand's last ask was to stop; a hand
     /// that is no longer a member stops it as not at the silo. A stop ends the run, the reason becomes the hand's
     /// <see cref="JobNow.SafelyWhy"/>, and it is listed in <see cref="SafelyChanged"/>, with the run's step (the one the
@@ -276,7 +288,11 @@ public sealed class Cell
     /// has no step takes the lowest available step with room, in ascending id.
     /// Each kept step, in ascending order, whose keeper could work (the member that runs it all safely always could) is
     /// worked by its keeper: the keeper takes the step's hand (<see cref="SiloJob.TakeHand"/>: another hand's half step
-    /// is done over); a change from an earlier hand goes in <see cref="HandsChanged"/>. The step takes the keeper's
+    /// is done over); a change from an earlier hand goes in <see cref="HandsChanged"/>. A step that needs two is worked
+    /// only when two of its keepers could work: the pair takes its hands (<see cref="SiloJob.TakeHands"/>: done over only
+    /// when neither was one of them), every change from an earlier hand listed, and both work it, the first (the lower
+    /// id) as its keeper below; a lone keeper that could work takes the step's hand only when it has none
+    /// (<see cref="SiloJob.TakeHands"/>), and the step counts nothing. The step takes the keeper's
     /// wanted way, the safe way for the member that runs it all safely, when that is a way and differs
     /// (<see cref="JobProgress.ChooseWay"/>, the share of the step kept; a byte that is not a way is ignored), and one
     /// turn of it is counted, which is what the keeper gives off until the next call. A keeper that does not run it all
@@ -292,7 +308,8 @@ public sealed class Cell
     /// (<see cref="JobProgress.StartStepOver"/>), with no alarm, no ore and no booking. Every change goes in
     /// <see cref="Disturbed"/>.
     /// Each member is told why held work pauses: out of reach before not still before hands busy before another hand
-    /// (<see cref="JobPause.OtherHand"/>, one that could work but keeps no step). A <see cref="JobNow"/>
+    /// (<see cref="JobPause.OtherHand"/>, one that could work but keeps no step) before a second hand
+    /// (<see cref="JobPause.SecondHand"/>, the lone keeper of a step that needs two, able to work). A <see cref="JobNow"/>
     /// (<see cref="JobOf(int)"/>) goes to each member whose message differs from the one last sent it in anything but the
     /// turns (none sent counts as nothing done, not working, no pause, safe, the full silo), which a step's end always
     /// does. The working it is told is whether it worked a step, and false once the last step is done.
@@ -345,22 +362,39 @@ public sealed class Cell
             member.WorkingStep = null;
         }
 
-        // Each step worked this turn and its worker.
+        // Each step worked this turn and its worker (a step of two hands, its first); the members that worked a step;
+        // and the lone keepers of a step that needs two, which wait for a second hand.
         Dictionary<int, int> workers = [];
-        foreach (var (keeperId, index) in kept)
+        HashSet<int> working = [];
+        HashSet<int> waitingForTwo = [];
+        foreach (var step in silo.Steps)
         {
-            if (keeperId != safelyHand && !looks[keeperId].Could)
+            var index = step.Index;
+            List<int> able = [.. step.Keepers.Where(id => id == safelyHand || looks[id].Could)];
+            if (able.Count == 0)
             {
                 continue;
             }
 
-            var member = members[keeperId];
-            var step = silo.Steps[index];
-            if (silo.TakeHand(index, keeperId) is { From: >= 1 } change)
+            if (step.Needs == 2)
+            {
+                if (able.Count == 1)
+                {
+                    // A lone keeper takes the step's hand only when it has none, and counts nothing.
+                    hands.AddRange(silo.TakeHands(index, able[0]).Where(c => c.From >= 1));
+                    waitingForTwo.Add(able[0]);
+                    continue;
+                }
+
+                hands.AddRange(silo.TakeHands(index, able[0], able[1]).Where(c => c.From >= 1));
+            }
+            else if (silo.TakeHand(index, able[0]) is { From: >= 1 } change)
             {
                 hands.Add(change);
             }
 
+            var keeperId = able[0];
+            var member = members[keeperId];
             var job = step.Progress;
             if (keeperId == safelyHand)
             {
@@ -369,17 +403,23 @@ public sealed class Cell
                     job.ChooseWay(WorkWay.Safe, ServerTurnsPerSecond);
                 }
             }
-            else
+            else if (WorkWays.IsWay(member.WantedWay) && (WorkWay)member.WantedWay != job.Way)
             {
-                // A turn worked by hand clears the reason of a refused or stopped run.
-                member.SafelyWhy = SafelyReason.None;
-                if (WorkWays.IsWay(member.WantedWay) && (WorkWay)member.WantedWay != job.Way)
-                {
-                    job.ChooseWay((WorkWay)member.WantedWay, ServerTurnsPerSecond);
-                }
+                job.ChooseWay((WorkWay)member.WantedWay, ServerTurnsPerSecond);
             }
 
-            member.WorkingStep = job.Current;
+            foreach (var workerId in able)
+            {
+                // A turn worked by hand clears the reason of a refused or stopped run.
+                if (workerId != safelyHand)
+                {
+                    members[workerId].SafelyWhy = SafelyReason.None;
+                }
+
+                members[workerId].WorkingStep = job.Current;
+                working.Add(workerId);
+            }
+
             workers[index] = keeperId;
             if (job.WorkOneTurn(ServerTurnsPerSecond) is not null)
             {
@@ -452,8 +492,9 @@ public sealed class Cell
                 : !look.Still ? JobPause.NotStill
                 : look.Swapping ? JobPause.HandsBusy
                 : look.Could && !keepers.Contains(playerId) ? JobPause.OtherHand
+                : look.Could && waitingForTwo.Contains(playerId) ? JobPause.SecondHand
                 : JobPause.None;
-            member.JobState = (workers.ContainsValue(playerId) && !silo.Done, pause);
+            member.JobState = (working.Contains(playerId) && !silo.Done, pause);
             var now = JobOf(playerId, member);
             if (now with { TurnsIntoStep = 0 } != member.JobSent with { TurnsIntoStep = 0 })
             {
@@ -530,7 +571,15 @@ public sealed class Cell
         var heard = RunStepOf(playerId, looks);
         var someoneHears = !silo.Done && members.Any(m => m.Key != playerId
             && Safely.Hears(Gametest.Logic.Work.Silo.Steps[heard], m.Value.State.XCm, m.Value.State.ZCm));
-        return new(look.AtSilo, look.Wishes, otherHandKeeps, clock, someoneHears, silo.Done);
+        var needsTwo = !silo.Done && silo.Steps[heard].Needs == 2 && !SecondKeeper(playerId, heard, looks);
+        return new(look.AtSilo, look.Wishes, otherHandKeeps, clock, someoneHears, silo.Done, needsTwo);
+    }
+
+    // Whether another member that could work would keep the step beside the player, were the player holding too.
+    private bool SecondKeeper(int playerId, int step, Dictionary<int, WorkLook> looks)
+    {
+        List<int> holding = [.. looks.Where(l => l.Value.Holds).Select(l => l.Key).Append(playerId).Distinct()];
+        return looks.Any(l => l.Key != playerId && l.Value.Could && silo.StepFor(l.Key, holding) == step);
     }
 
     // The step a safe run of the player is on, as an index: the one the silo would give it (SiloJob.StepFor, the members

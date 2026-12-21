@@ -168,8 +168,9 @@ public sealed class SiloJob
     /// becomes the step's hand only when it has none, as in <see cref="TakeHand"/>; else nothing changes. A pair becomes
     /// the step's <see cref="SiloStep.Hand"/> and <see cref="SiloStep.SecondHand"/>; the step is done over only when
     /// neither of the two was one of its hands and it has turns. Each of the two that was not a hand is listed: from an
-    /// old hand that is not in the pair; else, joining an old hand that stays, beside it; else from the hand of the
-    /// step's highest-numbered before-step (0 for a step with none), not listed when that is itself.
+    /// old hand that is not in the pair; else, joining an old hand that stays, beside it; else from the step's own hand,
+    /// or, for a step with no hand yet, the hand of its highest-numbered before-step (0 for a step with none), not listed
+    /// when that is itself.
     /// </summary>
     /// <param name="step">The step's index.</param>
     /// <param name="first">The first keeper's id, at least 1.</param>
@@ -201,7 +202,7 @@ public sealed class SiloJob
         int[] old = [.. new[] { s.Hand, s.SecondHand }.Where(h => h != 0)];
         var leaving = new Queue<int>(old.Where(h => !pair.Contains(h)));
         var staying = old.FirstOrDefault(pair.Contains);
-        var beforeHand = before[step].Count == 0 ? 0 : Steps[before[step].Max()].Hand;
+        var ownHand = HandOf(step);
         var turns = s.Progress.TurnsIntoStep;
         var over = turns > 0 && !old.Any(pair.Contains);
         if (over)
@@ -218,7 +219,7 @@ public sealed class SiloJob
         {
             HandChange? change = leaving.Count > 0 ? new HandChange(leaving.Dequeue(), id, step + 1, 0)
                 : staying != 0 ? new HandChange(staying, id, step + 1, 0, Beside: true)
-                : beforeHand != id ? new HandChange(beforeHand, id, step + 1, 0)
+                : ownHand != id ? new HandChange(ownHand, id, step + 1, 0)
                 : null;
             if (change is { } c)
             {
@@ -229,14 +230,14 @@ public sealed class SiloJob
         return changes;
     }
 
-    /// <summary>Whether a step has turns worked by a hand other than the player's.</summary>
+    /// <summary>Whether a step has turns worked by a hand other than the player's; its second hand is the player's own.</summary>
     /// <param name="step">The step's index.</param>
     /// <param name="playerId">The player's id.</param>
     /// <returns>True when working it would start it over.</returns>
     public bool InOtherHands(int step, int playerId)
     {
         var s = Steps[step];
-        return !s.Done && s.Progress.TurnsIntoStep > 0 && s.Hand != playerId;
+        return !s.Done && s.Progress.TurnsIntoStep > 0 && s.Hand != playerId && !(s.SecondHand != 0 && s.SecondHand == playerId);
     }
 
     /// <summary>
@@ -347,7 +348,7 @@ public sealed class SiloJob
 
     // The lowest available step with room that belongs to the player (its hand or second hand), kept for it; −1 for none.
     private int KeepOwn(int playerId, List<int>[] keepers) =>
-        Place(playerId, keepers, s => HandOf(s.Index) == playerId || s.SecondHand == playerId);
+        Place(playerId, keepers, s => HandOf(s.Index) == playerId || (s.SecondHand != 0 && s.SecondHand == playerId));
 
     // The lowest available step with room, taken by the player; −1 for none.
     private int TakeFree(int playerId, List<int>[] keepers) => Place(playerId, keepers, _ => true);

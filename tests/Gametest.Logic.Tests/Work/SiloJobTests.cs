@@ -603,8 +603,23 @@ public class SiloJobTests
     {
         var job = LiftNext(vesselHand: 5);
         job.TakeHands(3, 1);
-        Assert.Equal([new HandChange(1, 3, 4, 0), new HandChange(5, 4, 4, 0)], job.TakeHands(3, 3, 4));
+        Assert.Equal([new HandChange(1, 3, 4, 0), new HandChange(1, 4, 4, 0)], job.TakeHands(3, 3, 4));
         Assert.Equal([new HandChange(4, 5, 4, 0)], job.TakeHands(3, 3, 5));
+
+        // A step with no hand yet: both newcomers follow its before-step's hand.
+        var fresh = LiftNext(vesselHand: 5);
+        Assert.Equal([new HandChange(5, 3, 4, 0), new HandChange(5, 4, 4, 0)], fresh.TakeHands(3, 3, 4));
+    }
+
+    [Fact]
+    public void TheSecondHandIsNoOtherHand()
+    {
+        var job = LiftNext();
+        job.TakeHands(3, 1, 2);
+        Work(job, 3, 50);
+        Assert.False(job.InOtherHands(3, 1));
+        Assert.False(job.InOtherHands(3, 2));
+        Assert.True(job.InOtherHands(3, 3));
     }
 
     [Fact]

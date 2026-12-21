@@ -5,7 +5,7 @@ namespace Gametest.Rules.Protocol;
 /// <summary>Constants both sides of the wire agree on.</summary>
 public static class Protocol
 {
-    public const int Version = 23;
+    public const int Version = 24;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
 
@@ -535,6 +535,9 @@ public enum JobPause : byte
 
     /// <summary>Another player holds the silo.</summary>
     OtherHand = 4,
+
+    /// <summary>The player keeps a step that needs two hands, and no second hand works it with the player.</summary>
+    SecondHand = 5,
 }
 
 /// <summary>Why the server refused a <see cref="PickUp"/>, <see cref="PutDown"/>, <see cref="GiveThing"/>, <see cref="PlaceThing"/> or <see cref="UseAbility"/>, as a byte in <see cref="BackpackNow"/>.</summary>
