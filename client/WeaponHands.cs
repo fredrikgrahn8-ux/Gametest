@@ -26,7 +26,7 @@ internal readonly record struct WeaponHeld(HandHold Right, HandHold Left, float 
 /// The first (<see cref="lead"/> null) runs on the animated pose with the feet on the ground: it turns the spine, the
 /// shoulders, the neck and the head as the pose asks, puts the carbine where the pose has it against the chest, and each
 /// arm's target at the wrist of a hand whose palm lies on the frozen point. The IK bends the arms. The second turns the
-/// hands to the carbine, takes half of a hand's twist up in the forearm, and bends the fingers, which have been closed on
+/// hands to the carbine, shares the arm's twist over its joints (<see cref="ArmTwist"/>), and bends the fingers, which have been closed on
 /// the form itself once for each carbine.
 /// </para>
 /// <para>
@@ -38,9 +38,6 @@ public partial class WeaponHands : SkeletonModifier3D
 {
     // How long it takes to go from one pose to another.
     private const double ChangeSeconds = 0.45;
-
-    // How much of its movement the upper body keeps from the animation while it holds the carbine.
-    private const float Liveliness = 0.45f;
 
     // How far the carbine may move in the shoulder for the sight to come to the eye.
     private const float SettleMetres = 0.025f;
@@ -242,18 +239,21 @@ public partial class WeaponHands : SkeletonModifier3D
     {
         // From the aim's directions to the skeleton's, whose feet stand turned.
         var aim = new Quaternion(Vector3.Up, FeetTurnNow);
-        var wanted = aim * now.Chest;
+        var wanted = (aim * now.Chest).Normalized();
+        var leans = aim * now.Lean * aim.Inverse();
+        var turned = (aim * now.Turned).Normalized();
         var chest = Quaternion.Identity;
         for (var i = 0; i < spine.Length; i++)
         {
-            // The spine's bones are not turned at rest. Each turns a part more than the one under it.
+            // The spine's bones are not turned at rest. The lowest, at the hip, takes all of the lean, so that the back is straight; each turns a
+            // part more to the side than the one under it.
             var animated = skeleton.GetBoneGlobalPose(spine[i]).Basis.GetRotationQuaternion();
-            chest = Quaternion.Identity.Slerp(wanted, (i + 1f) / spine.Length) * Quaternion.Identity.Slerp(animated, Liveliness);
+            chest = leans * Quaternion.Identity.Slerp(turned, (i + 1f) / spine.Length) * Quaternion.Identity.Slerp(animated.Normalized(), now.Lively);
             Turn(skeleton, spine[i], chest);
         }
 
         var chestAt = skeleton.GetBoneGlobalPose(spine[^1]).Origin;
-        var follows = Quaternion.Identity.Slerp(chest * wanted.Inverse(), now.Hangs);
+        var follows = Quaternion.Identity.Slerp((chest * wanted.Inverse()).Normalized(), now.Hangs);
         weaponNow = new Transform3D(new Basis(follows * aim * now.Weapon), chestAt + (chest * now.WeaponAt));
         PlaceHead(skeleton, aim);
         weapon.GlobalTransform = skeleton.GlobalTransform * weaponNow;
@@ -356,22 +356,32 @@ public partial class WeaponHands : SkeletonModifier3D
     {
         var wanted = (weaponNow.Basis * new Basis(HandShape.ToGodot(wrist.X), HandShape.ToGodot(wrist.Y), HandShape.ToGodot(wrist.Z)))
             .Orthonormalized().GetRotationQuaternion();
-        var forearm = skeleton.GetBoneGlobalPose(arm.LowerArm).Basis.Orthonormalized().GetRotationQuaternion();
         var at = skeleton.GetBoneGlobalPose(arm.Hand).Origin;
+        var (shoulder, upper, forearm) = (Global(skeleton, arm.Shoulder), Global(skeleton, arm.UpperArm), Global(skeleton, arm.LowerArm));
 
-        // The part of the hand's turn that is about the forearm's own length: an arm twists between the elbow and the wrist.
-        var turned = forearm.Inverse() * wanted * skeleton.GetBoneRest(arm.Hand).Basis.GetRotationQuaternion().Inverse();
-        var twist = 2 * MathF.Atan2(turned.Y, turned.W);
-        Turn(skeleton, arm.LowerArm, forearm * new Quaternion(Vector3.Up, Mathf.Wrap(twist, -Mathf.Pi, Mathf.Pi) / 2));
+        // The IK has bent the arm and left the upper arm all the twist that its elbow asks for, which wrings the shoulder.
+        var (rolled, carried) = ArmTwist.Share(
+            Twist(skeleton, arm.UpperArm, shoulder, upper), Twist(skeleton, arm.LowerArm, upper, forearm), Twist(skeleton, arm.Hand, forearm, wanted));
+        Turn(skeleton, arm.UpperArm, upper * new Quaternion(Vector3.Up, rolled));
+        Turn(skeleton, arm.LowerArm, forearm * new Quaternion(Vector3.Up, carried));
         Turn(skeleton, arm.Hand, wanted);
         // The wrist is a little beside the forearm's axis, and stays where the IK put it.
         skeleton.SetBonePosePosition(arm.Hand, skeleton.GetBoneGlobalPose(arm.LowerArm).AffineInverse() * at);
     }
 
+    /// <summary>How far a bone that stands like this is turned about its own length from its rest on the bone before it.</summary>
+    private static float Twist(Skeleton3D skeleton, int bone, Quaternion before, Quaternion stands)
+    {
+        var turned = skeleton.GetBoneRest(bone).Basis.GetRotationQuaternion().Inverse() * before.Inverse() * stands;
+        return ArmTwist.Of(new Num.Quaternion(turned.X, turned.Y, turned.Z, turned.W));
+    }
+
+    private static Quaternion Global(Skeleton3D skeleton, int bone) => skeleton.GetBoneGlobalPose(bone).Basis.Orthonormalized().GetRotationQuaternion();
+
     /// <summary>Turns a bone so that it stands like this in the skeleton's space.</summary>
     private static void Turn(Skeleton3D skeleton, int bone, Quaternion turned)
     {
-        var parent = skeleton.GetBoneGlobalPose(skeleton.GetBoneParent(bone)).Basis.Orthonormalized().GetRotationQuaternion();
+        var parent = Global(skeleton, skeleton.GetBoneParent(bone));
         skeleton.SetBonePoseRotation(bone, (parent.Inverse() * turned).Normalized());
     }
 

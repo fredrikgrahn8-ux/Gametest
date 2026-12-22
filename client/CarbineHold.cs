@@ -53,7 +53,7 @@ internal sealed class CarbineHold
     private static readonly Vector3 HeadAside = new Vector3(0.87f, 0.5f, 0).Normalized();
 
     /// <summary>How much longer than it is the neck may be drawn to bring the eye to the sight.</summary>
-    public const float NeckStretch = 1.3f;
+    public const float NeckStretch = 1.5f;
 
     // How far the outer joints of a thumb that is laid on something may be bent.
     private static readonly float[] ThumbBends = [0.05f, 0.3f, 0.6f];
@@ -269,7 +269,8 @@ internal sealed class CarbineHold
             Left: new Basis(Vector3.Up, -Mathf.DegToRad(wish.ShouldersForward.Left)) * new Basis(Vector3.Back, Mathf.DegToRad(wish.ShouldersUp.Left)),
             Right: new Basis(Vector3.Up, Mathf.DegToRad(wish.ShouldersForward.Right)) * new Basis(Vector3.Back, -Mathf.DegToRad(wish.ShouldersUp.Right)));
 
-        Basis ChestAt(double turn) => WeaponStance.Turn(0, -wish.Lean, 0) * new Basis(Vector3.Up, (float)-turn);
+        var leans = WeaponStance.Turn(0, -wish.Lean, 0);
+        Basis ChestAt(double turn) => leans * new Basis(Vector3.Up, (float)-turn);
 
         // The carbine's origin from the chest's joint, in the aim's directions.
         Vector3 WeaponAt(Basis turned)
@@ -320,7 +321,9 @@ internal sealed class CarbineHold
 
         return new WeaponStance
         {
-            Chest = standing.GetRotationQuaternion(),
+            Lean = leans.GetRotationQuaternion(),
+            Turned = new Quaternion(Vector3.Up, (float)-least),
+            Lively = wish.Lively,
             FeetTurn = (float)least * wish.FeetTurn,
             Weapon = aimed.GetRotationQuaternion(),
             WeaponAt = standing.Inverse() * at,

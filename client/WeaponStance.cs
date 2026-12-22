@@ -32,6 +32,9 @@ internal sealed record PoseWish
     /// <summary>How much of the chest's turn the feet take when the figure stands.</summary>
     public float FeetTurn { get; init; }
 
+    /// <summary>How much of its own small movements the upper body keeps from the animation: who aims stands still.</summary>
+    public float Lively { get; init; }
+
     /// <summary>How far each shoulder is drawn forward.</summary>
     public (float Left, float Right) ShouldersForward { get; init; }
 
@@ -66,21 +69,21 @@ internal sealed record PoseWish
     {
         HoldPose.AtRest => new()
         {
-            ChestTurn = (4, 30), Lean = 1, FeetTurn = 0,
-            ShouldersForward = (12, 6), ShouldersUp = (-2, -2),
+            ChestTurn = (4, 30), Lean = 1, FeetTurn = 0, Lively = 0.45f,
+            ShouldersForward = (12, 6), ShouldersUp = (-6, -6),
             Weapon = (68, -38, 10), Place = new(-0.08f, 1.16f, 0.21f),
             Elbows = (new(0.6f, -1f, -0.3f), new(-0.8f, -0.8f, -0.6f)),
             Head = (0, -2, 0),
         },
         HoldPose.Ready => Shoulder with
         {
-            Lean = 3, Weapon = (0, -26, 0), Head = (0, -6, 3),
-            Elbows = (Shoulder.Elbows.Left, new(-0.25f, -0.7f, -1.2f)),
+            Lean = 5, Lively = 0.3f, Place = new(-0.13f, 1.46f, 0.08f), Weapon = (0, -26, 0), Head = (0, -6, 3),
+            Elbows = (Shoulder.Elbows.Left, new(-0.6f, -0.7f, -0.9f)),
         },
         _ => Shoulder with
         {
-            Weapon = (0, 0, 0), Head = (-14, -9, 16), HeadForward = 0.035f, Sighted = 1, Trigger = 1,
-            Elbows = (Shoulder.Elbows.Left, new(-0.75f, -0.8f, -0.1f)),
+            Weapon = (0, 0, 0), Head = (-14, -9, 16), HeadForward = 0.075f, Sighted = 1, Trigger = 1,
+            Elbows = (Shoulder.Elbows.Left, new(-0.65f, -0.9f, -0.5f)),
         },
     };
 
@@ -89,19 +92,15 @@ internal sealed record PoseWish
     {
         Lean = Lean + (Shouldered ? handling.LeansMore : 0),
         Weapon = Weapon with { Up = Weapon.Up + (Shouldered ? 0 : handling.MuzzleRaised) },
-        Place = Place + ButtMoved(handling) * Vector3.Right,
+        Place = Place + ((Shouldered ? handling.ButtIn : 0) * Vector3.Right),
         Head = Head with { Up = Head.Up - (Sighted * handling.HeadFurther.Down), Roll = Head.Roll + (Sighted * handling.HeadFurther.Over) },
     };
 
-    /// <summary>How far to the left the butt is moved, in metres.</summary>
-    private float ButtMoved(WeaponHandling handling) =>
-        Shouldered ? Mathf.Lerp(-handling.ButtMoved.OutReady, handling.ButtMoved.InAiming, Sighted) : 0;
-
     private static PoseWish Shoulder => new()
     {
-        ChestTurn = (8, 65), Lean = 2, FeetTurn = 0.45f,
-        ShouldersForward = (20, 14), ShouldersUp = (0, 18),
-        Place = new(-0.085f, 1.5f, 0.06f), Shouldered = true,
+        ChestTurn = (8, 65), Lean = 6, FeetTurn = 0.6f, Lively = 0.12f,
+        ShouldersForward = (32, 9), ShouldersUp = (0, 10),
+        Place = new(-0.13f, 1.5f, 0.06f), Shouldered = true,
         Elbows = (new(0.25f, -1f, -0.1f), new(-0.75f, -0.8f, -0.1f)),
     };
 }
@@ -112,10 +111,19 @@ internal sealed record PoseWish
 /// </summary>
 internal readonly record struct WeaponStance
 {
-    /// <summary>The chest's turn from straight ahead and upright, and the part of it that the feet take.</summary>
-    public Quaternion Chest { get; init; }
+    /// <summary>How far the back leans, all of it from the hip; and then its turn from straight ahead, which it takes bone by bone.</summary>
+    public Quaternion Lean { get; init; }
 
+    public Quaternion Turned { get; init; }
+
+    /// <summary>The chest's turn from straight ahead and upright.</summary>
+    public Quaternion Chest => Lean * Turned;
+
+    /// <summary>The part of the chest's turn that the feet take.</summary>
     public float FeetTurn { get; init; }
+
+    /// <summary>How much of its own small movements the upper body keeps, 0 to 1.</summary>
+    public float Lively { get; init; }
 
     /// <summary>The carbine's own directions, and its origin from the chest.</summary>
     public Quaternion Weapon { get; init; }
@@ -142,8 +150,10 @@ internal readonly record struct WeaponStance
     /// <summary>Between two stances.</summary>
     public static WeaponStance Between(in WeaponStance from, in WeaponStance to, float part) => new()
     {
-        Chest = from.Chest.Slerp(to.Chest, part),
+        Lean = from.Lean.Slerp(to.Lean, part),
+        Turned = from.Turned.Slerp(to.Turned, part),
         FeetTurn = Mathf.Lerp(from.FeetTurn, to.FeetTurn, part),
+        Lively = Mathf.Lerp(from.Lively, to.Lively, part),
         Weapon = from.Weapon.Slerp(to.Weapon, part),
         WeaponAt = from.WeaponAt.Lerp(to.WeaponAt, part),
         Hangs = Mathf.Lerp(from.Hangs, to.Hangs, part),
