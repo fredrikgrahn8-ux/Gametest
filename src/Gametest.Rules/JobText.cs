@@ -99,6 +99,11 @@ public static class JobText
         return Math.Clamp(job.Step ?? job.StepsDone, 0, CountOf(job));
     }
 
+    /// <summary>Whether the job has no step left to work.</summary>
+    /// <param name="job">The job; null before the server has told one, which is not done.</param>
+    /// <returns>True when all of its steps are done.</returns>
+    public static bool Done(JobNow? job) => job is not null && StepOf(job) >= CountOf(job);
+
     /// <summary>The steps done, a bit per step: <see cref="JobNow.DoneSteps"/>, else the first steps done.</summary>
     /// <param name="job">The job.</param>
     /// <returns>The mask, bit 0 the first step.</returns>

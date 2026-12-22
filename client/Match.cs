@@ -123,6 +123,7 @@ public partial class Match : Node3D
     private Label stepsPanel = null!;
     private int oreTold = Silo.Ore;
     private Label workLine = null!;
+    private Label holdsOnLine = null!;
     private ulong refusalAtMs;
     private bool pickUpWasDown;
     private bool putDownWasDown;
@@ -141,6 +142,7 @@ public partial class Match : Node3D
     private CrateRecipe? movingOutRecipe;
     private List<(ThingKind Kind, GearPlace Place)> carriedKinds = [];
     private bool lampWanted;
+    private readonly WorkHold workHold = new();
     private bool workHeld;
     private WorkWay wayWanted = WorkWay.Safe;
     private bool wayWasDown;
@@ -519,6 +521,21 @@ public partial class Match : Node3D
         };
         workLine.AddThemeFontSizeOverride("font_size", 24);
         hud.AddChild(workLine);
+        // Below the work line: this window holds the work key for the player who went to the other one.
+        holdsOnLine = new Label
+        {
+            Text = WorkHold.Words,
+            Visible = false,
+            AnchorLeft = 0.5f,
+            AnchorRight = 0.5f,
+            OffsetLeft = -300,
+            OffsetRight = 300,
+            OffsetTop = 228,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Modulate = Colors.Orange,
+        };
+        holdsOnLine.AddThemeFontSizeOverride("font_size", 24);
+        hud.AddChild(holdsOnLine);
         channelsPanel = new Label
         {
             Visible = false,
@@ -684,15 +701,7 @@ public partial class Match : Node3D
             return;
         }
 
-        // The work key held stands the player still and holds the camera (Ruling 6); letting go gives both back. It
-        // holds only where the steps are shown, beside the silo: elsewhere it neither stops the player nor works.
-        var workDown = !smoke && hasControls && Input.IsActionPressed("work")
-            && JobText.Shows(welcome.Silo, (int)Math.Round(x * 100f), (int)Math.Round(z * 100f));
-        if (workDown != workHeld)
-        {
-            workHeld = workDown;
-            GD.Print(workHeld ? "match: work held" : "match: work let go");
-        }
+        LookAtWork(now);
 
         // Q, or on the pad the run stick pressed while work is held, changes the way of the next step (Ruling 6). The
         // edge is kept here, as for mark: a timeline's press comes from a child processed after this node.
@@ -845,6 +854,36 @@ public partial class Match : Node3D
             }
 
             node.ShownSpeed = gait.Shown((long)now);
+        }
+    }
+
+    /// <summary>
+    /// Whether work is held, asked every frame. Held, it stands the player still and holds the camera (Ruling 6); letting
+    /// go gives both back. It holds only where the steps are shown, beside the silo: elsewhere it neither stops the player
+    /// nor works. A window of a test match left with the key held goes on holding it, and says so (<see cref="WorkHold"/>).
+    /// </summary>
+    private void LookAtWork(ulong now)
+    {
+        workHold.Look(
+            new WorkSeen(
+                Partner: slot is not null,
+                Controls: !smoke && hasControls,
+                KeyDown: Input.IsActionPressed("work"),
+                Beside: JobText.Shows(welcome!.Silo, (int)Math.Round(x * 100f), (int)Math.Round(z * 100f)),
+                Downed: downed,
+                Connected: connection?.IsUp ?? false,
+                Job: job),
+            (long)now);
+        if (workHold.Held != workHeld)
+        {
+            workHeld = workHold.Held;
+            GD.Print(workHeld ? "match: work held" : "match: work let go");
+        }
+
+        if (workHold.HoldsOn != holdsOnLine.Visible)
+        {
+            holdsOnLine.Visible = workHold.HoldsOn;
+            GD.Print(workHold.HoldsOn ? $"match: {WorkHold.Words}" : "match: no longer holding F for you");
         }
     }
 

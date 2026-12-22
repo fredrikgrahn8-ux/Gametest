@@ -479,6 +479,16 @@ public class JobTextTests
     }
 
     [Fact]
+    public void AJobIsDoneWithItsLastStep()
+    {
+        Assert.False(JobText.Done(null));
+        Assert.False(JobText.Done(new JobNow(3, 0, false, 0)));
+        Assert.True(JobText.Done(new JobNow(4, 0, false, 0)));
+        Assert.False(JobText.Done(new JobNow(2, 0, false, 0, Job: (byte)JobKind.Repair)));
+        Assert.True(JobText.Done(new JobNow(3, 0, false, 0, Job: (byte)JobKind.Repair)));
+    }
+
+    [Fact]
     public void KAsksOnlyWithoutF()
     {
         Assert.True(JobText.AsksSafely(true, false));
