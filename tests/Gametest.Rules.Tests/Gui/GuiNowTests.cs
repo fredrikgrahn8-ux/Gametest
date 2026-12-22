@@ -224,8 +224,8 @@ public class GuiNowTests
             [GuiKind.Card, GuiKind.Notice, GuiKind.Target, GuiKind.Dots],
             Shown(Everything with { Countdown = null }).Select(i => i.Kind));
         Assert.Equal(
-            [GuiKind.Countdown, GuiKind.Target, GuiKind.Ability, GuiKind.Ability],
-            Shown(Everything with { Notice = null }).Select(i => i.Kind));
+            [GuiKind.Card, GuiKind.Target, GuiKind.Ability, GuiKind.Ability],
+            Shown(Everything with { Countdown = null, Notice = null }).Select(i => i.Kind));
     }
 
     // The limit of three is the quiet screen's; Alt has its own, in the share of the screen, and the bench measures it.
@@ -272,6 +272,9 @@ public class GuiNowTests
                 Assert.Equal(places.Distinct().Count(), places.Count);
                 Assert.Equal(state.InHand.Count > 0 && (more || !state.BagOpen), items.Any(i => i.Kind is GuiKind.Dots or GuiKind.Ability));
                 Assert.False(more && items.Any(i => i.Kind == GuiKind.Dots), $"mix {mix}");
+                Assert.True(items.Count(i => i.Now) <= 1, $"mix {mix}");
+                Assert.DoesNotContain(items, i => i.Now && i.Key.Length == 0);
+                Assert.False(!more && Has(3) && items.Any(i => i.Kind != GuiKind.Countdown && (i.Why is not null || i.Kind == GuiKind.Ability)), $"mix {mix}");
             }
         }
     }
@@ -380,15 +383,78 @@ public class GuiNowTests
     }
 
     [Fact]
-    public void TheDotsBecomeTheRowWhileThereIsATargetACountdownOrAChange()
+    public void TheDotsBecomeTheRowWhileThereIsATargetOrAChange()
     {
         bool Row(GuiState s, bool more = false) => Shown(s, more).Any(i => i.Kind == GuiKind.Ability);
         Assert.False(Row(ToolInHand));
         Assert.True(Row(ToolInHand with { Target = new(2, 10) }));
-        Assert.True(Row(ToolInHand with { Countdown = LockCounts }));
         Assert.True(Row(ToolInHand with { InHandChanged = true }));
         Assert.True(Row(ToolInHand, more: true));
         Assert.DoesNotContain(Shown(ToolInHand, more: true), i => i.Kind == GuiKind.Dots);
+    }
+
+    // The countdown names its key itself: the row would say the same words again, or those of the wrong tool.
+    [Fact]
+    public void ACountdownKeepsTheDotsAndAltStillUnfoldsTheRow()
+    {
+        var counts = ToolInHand with { Countdown = LockCounts };
+        Assert.Equal([GuiKind.Countdown, GuiKind.Dots], Shown(counts).Select(i => i.Kind));
+        Assert.Equal([GuiKind.Countdown, GuiKind.Dots], Shown(counts with { InHandChanged = true }).Select(i => i.Kind));
+        Assert.Equal(
+            [GuiKind.Countdown, GuiKind.Target, GuiKind.Dots],
+            Shown(counts with { Target = new(2, 72) }).Select(i => i.Kind));
+        Assert.Equal([GuiKind.Countdown, GuiKind.Ability], Shown(counts, more: true).Select(i => i.Kind).Distinct());
+    }
+
+    [Fact]
+    public void WhileACountdownIsShownOnlyItSaysWhy()
+    {
+        foreach (var state in new[] { Everything, Everything with { BagOpen = true } })
+        {
+            var all = Shown(state);
+            Assert.Equal([GuiKind.Countdown], all.Where(i => i.Why is not null).Select(i => i.Kind));
+
+            // What was not said is not learned, and Alt brings it out.
+            var others = all.Where(i => i.Kind is GuiKind.Notice or GuiKind.Target || i.Key == "B").ToList();
+            Assert.Equal(2, others.Count);
+            Assert.All(others, i => Assert.Equal((string.Empty, true), (i.Learns, i.HasMore)));
+            Assert.All(Shown(state, more: true).Where(i => i.Kind is GuiKind.Notice or GuiKind.Target || i.Key == "B"), i => Assert.NotNull(i.Why));
+        }
+    }
+
+    [Fact]
+    public void AnEmptyPlaceIsOneShortLine()
+    {
+        var empty = Shown(ToolInHand, more: true).Where(i => i.Key is "3" or "5").ToList();
+        Assert.Equal(["3 and 4: suit modules, none yet", "5 to 8: skill chips, none yet"], empty.Select(i => i.Title));
+        Assert.All(empty, i => Assert.True(i is { Why: null, Facts.Count: 0, HasMore: false, Ready: false }));
+    }
+
+    [Fact]
+    public void OneKeyAtMostIsToBePressedNow()
+    {
+        string Now(GuiState state) => string.Join(' ', Shown(state).Where(i => i.Now).Select(i => $"{i.Kind} {i.Key}"));
+        var carbine = new GuiState { InHand = GuiWords.Carbine(0, 0) };
+        var bag = new GuiState { BagOpen = true, Carried = [Tool with { Place = GearPlace.Tool }, Torch with { Chosen = true }] };
+        Assert.Equal("Countdown 1", Now(Everything));
+        Assert.Equal("Card E", Now(Everything with { Countdown = null }));
+        Assert.Equal("Bag E", Now(bag));
+        Assert.Equal("Countdown 1", Now(bag with { Countdown = LockCounts }));
+        Assert.Equal("Bag E", Now(bag with { Countdown = LockCounts, Carried = [Torch with { Chosen = true }] }));
+        Assert.Equal("Ability 1", Now(carbine with { Target = new(2, 72) }));
+        Assert.Equal("Ability 2", Now(new GuiState { InHand = GuiWords.Carbine(6, 0), Target = new(2, 72) }));
+        Assert.Empty(Now(new GuiState { InHand = GuiWords.Carbine(6, 6), Target = new(2, 72) }));
+        Assert.Empty(Now(carbine with { InHandChanged = true }));
+        Assert.Empty(Now(carbine with { Notice = BuoyHears }));
+        Assert.Equal("Ability 1", Now(carbine with { Target = new(2, 72), Silo = AtTheLock with { Pause = JobPause.OtherHand } }));
+    }
+
+    [Fact]
+    public void AnAbilitySaysWhetherItIsReady()
+    {
+        var state = new GuiState { InHand = GuiWords.Carbine(0, 6), Target = new(2, 72) };
+        Assert.Equal([true, false], Shown(state).Where(i => i.Kind == GuiKind.Ability).Select(i => i.Ready));
+        Assert.Equal([true, false, false, false], Shown(state, more: true).Where(i => i.Kind == GuiKind.Ability).Select(i => i.Ready));
     }
 
     [Fact]
@@ -409,7 +475,7 @@ public class GuiNowTests
         var open = GuiNow.Of(state, Known(state), true).Where(i => i.Kind == GuiKind.Ability).ToList();
         Assert.Equal(["1", "2", "3", "5"], open.Select(i => i.Key));
         Assert.Equal(["ready"], open[0].Facts);
-        Assert.All(open, i => Assert.False(string.IsNullOrEmpty(i.Why)));
+        Assert.All(open.Take(2), i => Assert.False(string.IsNullOrEmpty(i.Why)));
     }
 
     [Fact]

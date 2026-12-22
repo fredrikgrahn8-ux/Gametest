@@ -68,12 +68,9 @@ public static class GuiWords
     private const int GramsPerTenthKilogram = 100;
     private const int MillilitresPerLitre = 1000;
 
-    /// <summary>The places nothing fills yet: the first one's key, what they are, and what would fill them.</summary>
-    public static IReadOnlyList<(string Key, string Title, string Why)> EmptyPlaces { get; } =
-    [
-        ("3", "3 and 4 are empty", "Modules are extra gear for your suit. You have none yet."),
-        ("5", "5 to 8 are empty", "Chips are skills that you plug in. You have none yet."),
-    ];
+    /// <summary>The places nothing fills yet: the first one's key, and what would fill them.</summary>
+    public static IReadOnlyList<(string Key, string Title)> EmptyPlaces { get; } =
+        [("3", "3 and 4: suit modules, none yet"), ("5", "5 to 8: skill chips, none yet")];
 
     /// <summary>The abilities of a tool in hand, always ready.</summary>
     /// <param name="tool">The kind.</param>

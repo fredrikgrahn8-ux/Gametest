@@ -7,8 +7,8 @@ new: Dots BottomRight {0} [Alt] 1, 2 (more)
 known: Dots BottomRight {0} [Alt] 1, 2 (more)
 Alt: Ability BottomRight {12} [1] Controlled Burst, ready // Hits hardest when your aim is at 100 %.
 Alt: Ability BottomRight {10} [2] Covering Fire, ready // Keeps them down and spoils their aim.
-Alt: Ability BottomRight {16} [3] 3 and 4 are empty // Modules are extra gear for your suit. You have none yet.
-Alt: Ability BottomRight {16} [5] 5 to 8 are empty // Chips are skills that you plug in. You have none yet.
+Alt: Ability BottomRight {7} [3] 3 and 4: suit modules, none yet
+Alt: Ability BottomRight {7} [5] 5 to 8: skill chips, none yet
 == 3. heard by the buoy
 new: Notice RightEdge {16} The valley buoy hears you // Slow down, or put a hill between you and the buoy.
 new: Dots BottomRight {0} [Alt] 1, 2 (more)
@@ -17,8 +17,8 @@ known: Dots BottomRight {0} [Alt] 1, 2 (more)
 Alt: Notice RightEdge {16} The valley buoy hears you // Slow down, or put a hill between you and the buoy.
 Alt: Ability BottomRight {12} [1] Controlled Burst, ready // Hits hardest when your aim is at 100 %.
 Alt: Ability BottomRight {10} [2] Covering Fire, ready // Keeps them down and spoils their aim.
-Alt: Ability BottomRight {16} [3] 3 and 4 are empty // Modules are extra gear for your suit. You have none yet.
-Alt: Ability BottomRight {16} [5] 5 to 8 are empty // Chips are skills that you plug in. You have none yet.
+Alt: Ability BottomRight {7} [3] 3 and 4: suit modules, none yet
+Alt: Ability BottomRight {7} [5] 5 to 8: skill chips, none yet
 == 4. a thing to pick up
 new: Card BottomMiddle {24} [E] Pick up the cutting torch, 3.4 kg // It frees your cut when a silo's shell jams. It goes in your backpack, which B opens.
 known: Card BottomMiddle {7} [E] Pick up the cutting torch, 3.4 kg (more)
@@ -31,8 +31,8 @@ known: Dots BottomRight {0} [Alt] 1, 2 (more)
 Alt: Card BottomMiddle {26} [E] Take out the breaching tool, takes 4 s // The lock's alarm can start, and this tool stops it. Quiet work needs no tool: roll the wheel.
 Alt: Ability BottomRight {12} [1] Cool the Cut, ready // Frees your torch when the casing jams it.
 Alt: Ability BottomRight {6} [2] Brace, ready // Has no use yet.
-Alt: Ability BottomRight {16} [3] 3 and 4 are empty // Modules are extra gear for your suit. You have none yet.
-Alt: Ability BottomRight {16} [5] 5 to 8 are empty // Chips are skills that you plug in. You have none yet.
+Alt: Ability BottomRight {7} [3] 3 and 4: suit modules, none yet
+Alt: Ability BottomRight {7} [5] 5 to 8: skill chips, none yet
 == 6. the silo's lock
 new: Card BottomMiddle {29} [E] Bypass the lock, fast, 30 s, others can hear you 20 m away, breaks the lock // An alarm can start. Hold to work. Roll the wheel: slower is quieter.
 new: Dots BottomRight {0} [Alt] 1, 2 (more)
@@ -41,8 +41,8 @@ known: Dots BottomRight {0} [Alt] 1, 2 (more)
 Alt: Card BottomMiddle {29} [E] Bypass the lock, fast, 30 s, others can hear you 20 m away, breaks the lock // An alarm can start. Hold to work. Roll the wheel: slower is quieter.
 Alt: Ability BottomRight {11} [1] Freeze the Counter, ready // Stops the lock's clock before its alarm.
 Alt: Ability BottomRight {8} [2] Read the Lock, ready // Has no use yet.
-Alt: Ability BottomRight {16} [3] 3 and 4 are empty // Modules are extra gear for your suit. You have none yet.
-Alt: Ability BottomRight {16} [5] 5 to 8 are empty // Chips are skills that you plug in. You have none yet.
+Alt: Ability BottomRight {7} [3] 3 and 4: suit modules, none yet
+Alt: Ability BottomRight {7} [5] 5 to 8: skill chips, none yet
 == 7. working
 new: Card BottomMiddle {26} [E] Bypass the lock, fast, 21 s, others can hear you 20 m away, breaks the lock (line 30) // Keep holding. Let go to look around: the work waits.
 new: Dots BottomRight {0} [Alt] 1, 2 (more)
@@ -51,20 +51,18 @@ known: Dots BottomRight {0} [Alt] 1, 2 (more)
 Alt: Card BottomMiddle {26} [E] Bypass the lock, fast, 21 s, others can hear you 20 m away, breaks the lock (line 30) // Keep holding. Let go to look around: the work waits.
 Alt: Ability BottomRight {11} [1] Freeze the Counter, ready // Stops the lock's clock before its alarm.
 Alt: Ability BottomRight {8} [2] Read the Lock, ready // Has no use yet.
-Alt: Ability BottomRight {16} [3] 3 and 4 are empty // Modules are extra gear for your suit. You have none yet.
-Alt: Ability BottomRight {16} [5] 5 to 8 are empty // Chips are skills that you plug in. You have none yet.
+Alt: Ability BottomRight {7} [3] 3 and 4: suit modules, none yet
+Alt: Ability BottomRight {7} [5] 5 to 8: skill chips, none yet
 == 8. the lock counts
 new: Countdown BottomMiddle {26} [1] Freeze the Counter, 8 s (line 57) // Press 1 now to stop the lock's clock. Too late, and an alarm is heard 1000 m away for 60 s.
-new: Ability BottomRight {3} [1] Freeze the Counter (more)
-new: Ability BottomRight {3} [2] Read the Lock (more)
+new: Dots BottomRight {0} [Alt] 1, 2 (more)
 known: Countdown BottomMiddle {5} [1] Freeze the Counter, 8 s (line 57) (more)
-known: Ability BottomRight {0} [1]  (more)
-known: Ability BottomRight {0} [2]  (more)
+known: Dots BottomRight {0} [Alt] 1, 2 (more)
 Alt: Countdown BottomMiddle {26} [1] Freeze the Counter, 8 s (line 57) // Press 1 now to stop the lock's clock. Too late, and an alarm is heard 1000 m away for 60 s.
 Alt: Ability BottomRight {11} [1] Freeze the Counter, ready // Stops the lock's clock before its alarm.
 Alt: Ability BottomRight {8} [2] Read the Lock, ready // Has no use yet.
-Alt: Ability BottomRight {16} [3] 3 and 4 are empty // Modules are extra gear for your suit. You have none yet.
-Alt: Ability BottomRight {16} [5] 5 to 8 are empty // Chips are skills that you plug in. You have none yet.
+Alt: Ability BottomRight {7} [3] 3 and 4: suit modules, none yet
+Alt: Ability BottomRight {7} [5] 5 to 8: skill chips, none yet
 == 9. the lift needs a second hand
 new: Card BottomMiddle {29} [E] Lift aboard, fast, 20 s, heard 60 m away, shakes the ground 120 m, needs two people // Hold it together with a comrade. Roll the wheel: slower is quieter.
 new: Dots BottomRight {0} [Alt] 1, 2 (more)
@@ -73,8 +71,8 @@ known: Dots BottomRight {0} [Alt] 1, 2 (more)
 Alt: Card BottomMiddle {29} [E] Lift aboard, fast, 20 s, heard 60 m away, shakes the ground 120 m, needs two people // Hold it together with a comrade. Roll the wheel: slower is quieter.
 Alt: Ability BottomRight {11} [1] Freeze the Counter, ready // Stops the lock's clock before its alarm.
 Alt: Ability BottomRight {8} [2] Read the Lock, ready // Has no use yet.
-Alt: Ability BottomRight {16} [3] 3 and 4 are empty // Modules are extra gear for your suit. You have none yet.
-Alt: Ability BottomRight {16} [5] 5 to 8 are empty // Chips are skills that you plug in. You have none yet.
+Alt: Ability BottomRight {7} [3] 3 and 4: suit modules, none yet
+Alt: Ability BottomRight {7} [5] 5 to 8: skill chips, none yet
 == 10. combat
 new: Target AtTarget {20} 72 % (line 72) // Your lock: how well you aim at Player 2. Higher hits harder. It grows faster when they move.
 new: Ability BottomRight {2} [1] Controlled Burst (more)
@@ -85,8 +83,8 @@ known: Ability BottomRight {2} [2] 6 s (more)
 Alt: Target AtTarget {20} 72 % (line 72) // Your lock: how well you aim at Player 2. Higher hits harder. It grows faster when they move.
 Alt: Ability BottomRight {12} [1] Controlled Burst, ready // Hits hardest when your aim is at 100 %.
 Alt: Ability BottomRight {11} [2] Covering Fire, 6 s // Keeps them down and spoils their aim.
-Alt: Ability BottomRight {16} [3] 3 and 4 are empty // Modules are extra gear for your suit. You have none yet.
-Alt: Ability BottomRight {16} [5] 5 to 8 are empty // Chips are skills that you plug in. You have none yet.
+Alt: Ability BottomRight {7} [3] 3 and 4: suit modules, none yet
+Alt: Ability BottomRight {7} [5] 5 to 8: skill chips, none yet
 == 11. the bag
 new: Bag Bag {22} [B] Backpack, 14.7 of 30 kg, 39 of 65 l // Pack the tools you will need. You can only use what you carry.
 new: Bag Bag {7} [E] Cutting torch, take in hand, 4 s
@@ -107,8 +105,8 @@ known: Ability BottomRight {2} [2] 6 s (more)
 Alt: Target AtTarget {20} 72 % (line 72) // Your lock: how well you aim at Player 2. Higher hits harder. It grows faster when they move.
 Alt: Ability BottomRight {12} [1] Controlled Burst, ready // Hits hardest when your aim is at 100 %.
 Alt: Ability BottomRight {11} [2] Covering Fire, 6 s // Keeps them down and spoils their aim.
-Alt: Ability BottomRight {16} [3] 3 and 4 are empty // Modules are extra gear for your suit. You have none yet.
-Alt: Ability BottomRight {16} [5] 5 to 8 are empty // Chips are skills that you plug in. You have none yet.
+Alt: Ability BottomRight {7} [3] 3 and 4: suit modules, none yet
+Alt: Ability BottomRight {7} [5] 5 to 8: skill chips, none yet
 == break the casing, fast, the right tool in hand
 new: Card BottomMiddle {30} [E] Break the casing, fast, 40 s, others can hear you 150 m away // This shell hides the ore, and can jam. Hold to work. Roll the wheel: slower is quieter.
 known: Card BottomMiddle {9} [E] Break the casing, fast, 40 s, heard 150 m (more)
@@ -438,8 +436,8 @@ new: Dots BottomRight {0} [Alt] 1, 2 (more)
 known: Dots BottomRight {0} [Alt] 1, 2 (more)
 Alt: Ability BottomRight {11} [1] Freeze the Counter, ready // Stops the lock's clock before its alarm.
 Alt: Ability BottomRight {8} [2] Read the Lock, ready // Has no use yet.
-Alt: Ability BottomRight {16} [3] 3 and 4 are empty // Modules are extra gear for your suit. You have none yet.
-Alt: Ability BottomRight {16} [5] 5 to 8 are empty // Chips are skills that you plug in. You have none yet.
+Alt: Ability BottomRight {7} [3] 3 and 4: suit modules, none yet
+Alt: Ability BottomRight {7} [5] 5 to 8: skill chips, none yet
 == the breaching tool just taken out
 new: Ability BottomRight {3} [1] Freeze the Counter (more)
 new: Ability BottomRight {3} [2] Read the Lock (more)
@@ -447,15 +445,15 @@ known: Ability BottomRight {0} [1]  (more)
 known: Ability BottomRight {0} [2]  (more)
 Alt: Ability BottomRight {11} [1] Freeze the Counter, ready // Stops the lock's clock before its alarm.
 Alt: Ability BottomRight {8} [2] Read the Lock, ready // Has no use yet.
-Alt: Ability BottomRight {16} [3] 3 and 4 are empty // Modules are extra gear for your suit. You have none yet.
-Alt: Ability BottomRight {16} [5] 5 to 8 are empty // Chips are skills that you plug in. You have none yet.
+Alt: Ability BottomRight {7} [3] 3 and 4: suit modules, none yet
+Alt: Ability BottomRight {7} [5] 5 to 8: skill chips, none yet
 == the cutting torch at rest
 new: Dots BottomRight {0} [Alt] 1, 2 (more)
 known: Dots BottomRight {0} [Alt] 1, 2 (more)
 Alt: Ability BottomRight {12} [1] Cool the Cut, ready // Frees your torch when the casing jams it.
 Alt: Ability BottomRight {6} [2] Brace, ready // Has no use yet.
-Alt: Ability BottomRight {16} [3] 3 and 4 are empty // Modules are extra gear for your suit. You have none yet.
-Alt: Ability BottomRight {16} [5] 5 to 8 are empty // Chips are skills that you plug in. You have none yet.
+Alt: Ability BottomRight {7} [3] 3 and 4: suit modules, none yet
+Alt: Ability BottomRight {7} [5] 5 to 8: skill chips, none yet
 == the bag, empty
 new: Bag Bag {15} [B] Backpack, empty // Pack the tools you will need. You can only use what you carry.
 known: Bag Bag {2} [B] Backpack, empty (more)
@@ -513,8 +511,8 @@ Alt: Bag Bag {6} Breaching tool, done in 2 s
 Alt: Bag Bag {5} Cutting torch, hands are busy
 == everything at once
 new: Countdown BottomMiddle {26} [1] Freeze the Counter, 8 s (line 57) // Press 1 now to stop the lock's clock. Too late, and an alarm is heard 1000 m away for 60 s.
-new: Notice RightEdge {15} The valley buoy hears you // It is your work. Roll the wheel: slower is quieter.
-new: Target AtTarget {20} 72 % (line 72) // Your lock: how well you aim at Player 2. Higher hits harder. It grows faster when they move.
+new: Notice RightEdge {5} The valley buoy hears you (more)
+new: Target AtTarget {2} 72 % (line 72) (more)
 new: Dots BottomRight {0} [Alt] 1, 2 (more)
 known: Countdown BottomMiddle {5} [1] Freeze the Counter, 8 s (line 57) (more)
 known: Notice RightEdge {5} The valley buoy hears you (more)
@@ -525,13 +523,13 @@ Alt: Notice RightEdge {15} The valley buoy hears you // It is your work. Roll th
 Alt: Target AtTarget {20} 72 % (line 72) // Your lock: how well you aim at Player 2. Higher hits harder. It grows faster when they move.
 Alt: Ability BottomRight {11} [1] Freeze the Counter, ready // Stops the lock's clock before its alarm.
 Alt: Ability BottomRight {8} [2] Read the Lock, ready // Has no use yet.
-Alt: Ability BottomRight {16} [3] 3 and 4 are empty // Modules are extra gear for your suit. You have none yet.
-Alt: Ability BottomRight {16} [5] 5 to 8 are empty // Chips are skills that you plug in. You have none yet.
+Alt: Ability BottomRight {7} [3] 3 and 4: suit modules, none yet
+Alt: Ability BottomRight {7} [5] 5 to 8: skill chips, none yet
 == everything at once, the bag open
 new: Countdown BottomMiddle {26} [1] Freeze the Counter, 8 s (line 57) // Press 1 now to stop the lock's clock. Too late, and an alarm is heard 1000 m away for 60 s.
-new: Bag Bag {22} [B] Backpack, 3.4 of 30 kg, 15 of 65 l // Pack the tools you will need. You can only use what you carry.
+new: Bag Bag {9} [B] Backpack, 3.4 of 30 kg, 15 of 65 l (more)
 new: Bag Bag {7} [E] Cutting torch, take in hand, 4 s
-new: Notice RightEdge {15} The valley buoy hears you // It is your work. Roll the wheel: slower is quieter.
+new: Notice RightEdge {5} The valley buoy hears you (more)
 known: Countdown BottomMiddle {5} [1] Freeze the Counter, 8 s (line 57) (more)
 known: Bag Bag {9} [B] Backpack, 3.4 of 30 kg, 15 of 65 l (more)
 known: Bag Bag {7} [E] Cutting torch, take in hand, 4 s
@@ -542,14 +540,14 @@ Alt: Bag Bag {7} [E] Cutting torch, take in hand, 4 s
 Alt: Notice RightEdge {15} The valley buoy hears you // It is your work. Roll the wheel: slower is quieter.
 Alt: Ability BottomRight {11} [1] Freeze the Counter, ready // Stops the lock's clock before its alarm.
 Alt: Ability BottomRight {8} [2] Read the Lock, ready // Has no use yet.
-Alt: Ability BottomRight {16} [3] 3 and 4 are empty // Modules are extra gear for your suit. You have none yet.
-Alt: Ability BottomRight {16} [5] 5 to 8 are empty // Chips are skills that you plug in. You have none yet.
+Alt: Ability BottomRight {7} [3] 3 and 4: suit modules, none yet
+Alt: Ability BottomRight {7} [5] 5 to 8: skill chips, none yet
 == everything at once, the bag open and the tool in it
 new: Countdown BottomMiddle {28} [E] Take out the breaching tool, 8 s, takes 4 s (line 57) // Press E now, then 1. Too late, and an alarm is heard 1000 m away for 60 s.
-new: Bag Bag {22} [B] Backpack, 5.9 of 30 kg, 27 of 65 l // Pack the tools you will need. You can only use what you carry.
+new: Bag Bag {9} [B] Backpack, 5.9 of 30 kg, 27 of 65 l (more)
 new: Bag Bag {2} Breaching tool
 new: Bag Bag {2} Cutting torch
-new: Notice RightEdge {15} The valley buoy hears you // It is your work. Roll the wheel: slower is quieter.
+new: Notice RightEdge {5} The valley buoy hears you (more)
 known: Countdown BottomMiddle {10} [E] Take out the breaching tool, 8 s, takes 4 s (line 57) (more)
 known: Bag Bag {9} [B] Backpack, 5.9 of 30 kg, 27 of 65 l (more)
 known: Bag Bag {2} Breaching tool
@@ -562,5 +560,5 @@ Alt: Bag Bag {2} Cutting torch
 Alt: Notice RightEdge {15} The valley buoy hears you // It is your work. Roll the wheel: slower is quieter.
 Alt: Ability BottomRight {11} [1] Freeze the Counter, ready // Stops the lock's clock before its alarm.
 Alt: Ability BottomRight {8} [2] Read the Lock, ready // Has no use yet.
-Alt: Ability BottomRight {16} [3] 3 and 4 are empty // Modules are extra gear for your suit. You have none yet.
-Alt: Ability BottomRight {16} [5] 5 to 8 are empty // Chips are skills that you plug in. You have none yet.
+Alt: Ability BottomRight {7} [3] 3 and 4: suit modules, none yet
+Alt: Ability BottomRight {7} [5] 5 to 8: skill chips, none yet

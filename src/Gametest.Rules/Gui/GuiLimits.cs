@@ -3,7 +3,10 @@ using System.Text.Json.Serialization;
 
 namespace Gametest.Rules.Gui;
 
-/// <summary>The owner's numbers for the screen, as they stand in <c>thresholds/gui.json</c>.</summary>
+/// <summary>
+/// The owner's numbers for the screen, as they stand in <c>thresholds/gui.json</c>. The open bag has none for how much it
+/// covers, since the player opened it; what lies beside it keeps the same numbers as without it.
+/// </summary>
 public sealed record GuiLimits
 {
     private static readonly JsonSerializerOptions Options = new()

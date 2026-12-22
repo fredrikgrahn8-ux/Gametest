@@ -75,6 +75,12 @@ public sealed record GuiItem(
     /// <summary>Whether words are kept back that Alt brings out.</summary>
     public bool HasMore { get; init; }
 
+    /// <summary>Whether its key is the one to press now. At most one item on the screen says so.</summary>
+    public bool Now { get; init; }
+
+    /// <summary>Whether it is an ability that can be used at once.</summary>
+    public bool Ready { get; init; }
+
     /// <summary>How many words are read, a number and its unit as two. The dots have none.</summary>
     public int Words => Kind == GuiKind.Dots
         ? 0

@@ -22,8 +22,8 @@ public static partial class GuiNow
     /// <summary>
     /// The items, the most important first. When more is true than there is room for, the last wait: a countdown, the
     /// card, a notice, the target, the row of abilities. The row rests as dots, which are not counted. An open bag takes
-    /// the place of all but a countdown and a notice. Alt unfolds the row beside all of this: it has its own limit, in
-    /// how much it covers.
+    /// the place of all but a countdown and a notice. While a countdown is shown only it says why, and the row rests.
+    /// Alt unfolds the row beside all of this, with every reason: it has its own limit, in how much it covers.
     /// </summary>
     /// <param name="state">What the client knows.</param>
     /// <param name="learned">What the player has been shown.</param>
@@ -59,11 +59,19 @@ public static partial class GuiNow
             drafts.Add(OfTarget(target));
         }
 
-        var shown = drafts.Select(d => Told(d, learned, more)).ToList();
+        var shown = drafts.Select(d => Told(d, learned, more, waits: countdown is not null && d.Item.Kind != GuiKind.Countdown)).ToList();
         if (state.InHand.Count > 0 && (more || !state.BagOpen))
         {
-            var wanted = state.InHandChanged || state.Target is not null || countdown is not null;
+            var wanted = countdown is null && (state.InHandChanged || state.Target is not null);
             shown.AddRange(more || (wanted && Things(shown) < ThingsAtMost) ? OfRow(state.InHand, learned, more) : [OfDots(state.InHand)]);
+        }
+
+        // Orange is for one key: what is done here comes first, and an ability only against a target.
+        var now = shown.FindIndex(i => i is { Kind: GuiKind.Countdown or GuiKind.Card, Key.Length: > 0 } or { Kind: GuiKind.Bag, Key: DoKey });
+        now = now < 0 && state.Target is not null ? shown.FindIndex(i => i.Ready) : now;
+        if (now >= 0)
+        {
+            shown[now] = shown[now] with { Now = true };
         }
 
         return shown;
@@ -76,12 +84,17 @@ public static partial class GuiNow
         items.Select(i => i.Kind).Where(k => k != GuiKind.Dots).Distinct().Count();
 
     // The words for one who is new, or the item without them and a mark that there is more. What is learned is the
-    // sentence itself, whatever its numbers, so that words never read are always shown.
-    private static GuiItem Told(Draft draft, Learned learned, bool more)
+    // sentence itself, whatever its numbers, so that words never read are always shown; what waits is not learned.
+    private static GuiItem Told(Draft draft, Learned learned, bool more, bool waits)
     {
         if (draft.Item.Why is not { } why)
         {
             return draft.Item;
+        }
+
+        if (waits && !more)
+        {
+            return draft.Item with { Why = null, HasMore = true };
         }
 
         var item = draft.Item with { Learns = Numbers().Replace(why, "#") };
@@ -259,14 +272,15 @@ public static partial class GuiNow
             {
                 Learns = learns,
                 HasMore = !more,
+                Ready = ability.ReadyInSeconds <= 0,
             };
         }
 
         if (more)
         {
-            foreach (var (key, title, why) in GuiWords.EmptyPlaces)
+            foreach (var (key, title) in GuiWords.EmptyPlaces)
             {
-                yield return Ability(key, title, [], why);
+                yield return Ability(key, title, [], null);
             }
         }
     }
