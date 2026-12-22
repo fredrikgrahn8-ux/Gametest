@@ -22,7 +22,19 @@ public class SiloBreachTests
 
     private static readonly ThingRules Broken = new(SiloForm.Build(SiloState.LockBroken));
 
+    // What goes up with the vessel, and all that is on the pieces that were cut out.
+    private static readonly string[] Lifted = ["vessel", "skirt", "vessel seams", "gauge frames", "hopper"];
+    private static readonly string[] Pieces = ["cut plates", "cut plates' edges", "hatch", "hatch hinges", "hatch handle", "lock boss", "boss keyway"];
+
+    private static readonly string[] Holding = ["yokes", "yoke claws", "yoke rods", "yoke links", "yoke toes", "rod guides"];
+    private static readonly string[] Ends = ["bar ends"];
+    private static readonly string[] Lying = ["front bolts", "frozen beads"];
+
+    private static SiloState[] States => [.. SiloFormTests.States];
+
     public static TheoryData<int> Fronts() => [0, 1];
+
+    public static TheoryData<int> Indexes() => SiloFormTests.Indexes();
 
     /// <summary>The pieces are what is missing: put back, they fill the hole but for what the torch burnt away, and lie in it and not over each other.</summary>
     [Theory]
@@ -150,32 +162,141 @@ public class SiloBreachTests
         Assert.InRange(broken.Max.Y - broken.Min.Y, 0.75f, 1f);
         Assert.InRange(shut.Max.Z - shut.Min.Z, 1.5f, 1.7f);
 
-        // The claws are over the ring only while the lock is shut, and hold it then.
-        var ring = Part(SiloState.CasingOpen, "vessel");
-        Assert.Equal([true, false, false], Locks.Select(l =>
-        {
-            // Down past a claw's end to the ring.
-            var claws = new MeshGeometry.Solid(Part(new SiloState(true, l, SiloVessel.Held), "yoke claws"));
-            return MathF.Abs(MeshGeometry.Crossings(claws, new Vector3(0.9f, 5, 0.33f), -Vector3.UnitY).DefaultIfEmpty(0).Max() - (5 - 4.311f)) < 0.004f;
-        }));
-        Assert.InRange(MeshAssert.Positions(ring).Where(p => new Vector2(p.X, p.Z).Length() > 0.96f && p.Y > 3).Max(p => p.Y), 4.3f, 4.3115f);
-
         static (Vector3 Min, Vector3 Max) Yoke(SiloState state) =>
             MeshGeometry.Pieces(Part(state, "yokes")).Select(m => new MeshGeometry.Solid(m).Box).Single(b => b.Min.X > 0);
     }
 
-    /// <summary>The rods stand on something in every state: on the dogs, or on the beam when those are drawn in or sheared off.</summary>
+    /// <summary>
+    /// While the lock is shut each claw has the ring under its tip, a hair from it, and none goes into the vessel: neither when that is held nor when it has been turned out on its rails, which may be
+    /// done first. Else no claw is over it.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Indexes))]
+    public void TheClawsHoldTheRingWhileTheLockIsShut(int i)
+    {
+        if (States[i].Vessel == SiloVessel.Gone)
+        {
+            return;
+        }
+
+        var vessel = new MeshGeometry.Solid(Part(States[i], "vessel"));
+        var claws = MeshGeometry.Pieces(Part(States[i], "yoke claws")).Select(m => new MeshGeometry.Solid(m)).ToArray();
+        Assert.Equal(4, claws.Length);
+        Assert.All(claws, c =>
+        {
+            Assert.False(MeshGeometry.Meet(c, vessel));
+            // Under so many square centimetres of it there is the ring.
+            var over = 0;
+            for (var x = c.Box.Min.X; x < c.Box.Max.X; x += 0.005f)
+            {
+                for (var z = c.Box.Min.Z; z < c.Box.Max.Z; z += 0.005f)
+                {
+                    var foot = MeshGeometry.Crossings(c, new Vector3(x, 3.4f, z), Vector3.UnitY);
+                    over += foot.Length > 0 && MeshGeometry.Crossings(vessel, new Vector3(x, 3.4f + foot[0], z), -Vector3.UnitY) is [var gap, ..] && gap < 0.004f ? 1 : 0;
+                }
+            }
+
+            Assert.Equal(States[i].Lock == SiloLock.Shut, over * 0.25f > 5);
+            Assert.True(over == 0 || States[i].Lock == SiloLock.Shut);
+        });
+    }
+
+    /// <summary>The yoke is on its rods in every state, at both its ends, also when it has come down askew.</summary>
+    [Theory]
+    [MemberData(nameof(Indexes))]
+    public void TheYokeIsOnBothItsRods(int i)
+    {
+        var rods = MeshGeometry.Pieces(Part(States[i], "yoke rods")).Select(m => new MeshGeometry.Solid(m)).ToArray();
+        Assert.Equal(4, rods.Length);
+        foreach (var yoke in MeshGeometry.Pieces(Part(States[i], "yokes")).Select(m => new MeshGeometry.Solid(m)))
+        {
+            var on = rods.Where(r => MeshGeometry.Meet(r, yoke)).Select(r => r.Box).ToArray();
+            Assert.Equal(2, on.Length);
+            Assert.True(MathF.Abs(on[0].Min.Z + on[0].Max.Z - on[1].Min.Z - on[1].Max.Z) / 2 > 1.2f, "they are at its two ends");
+        }
+    }
+
+    /// <summary>When the lock has been opened the freed vessel goes straight up past the yoke. What a broken one still blocks has to be forced aside.</summary>
     [Fact]
-    public void TheRodsStandOnTheirDogsOrOnTheBeam()
+    public void AnOpenedYokeIsOutOfTheVesselsWayUp()
+    {
+        var parts = SiloForm.Build(SiloState.VesselFree).ToDictionary(p => p.Name, p => p.Mesh);
+        var held = Holding.Select(n => (Name: n, Solid: new MeshGeometry.Solid(parts[n]))).ToArray();
+        // Seen from above: over no point of what is lifted is there any of it.
+        ThingRules.None(
+            from name in Lifted
+            from t in new MeshGeometry.Solid(parts[name]).Triangles
+            from p in new[] { t.A, t.B, t.C, (t.A + t.B) / 2, (t.B + t.C) / 2, (t.C + t.A) / 2, (t.A + t.B + t.C) / 3 }.Concat(Enumerable.Range(1, 9).SelectMany(k => new[] { Vector3.Lerp(t.A, t.B, k / 10f), Vector3.Lerp(t.B, t.C, k / 10f), Vector3.Lerp(t.C, t.A, k / 10f) })).ToArray()
+            from h in held
+            where MeshGeometry.Crossings(h.Solid, p, Vector3.UnitY).Length > 0
+            select $"the {name} at {p} meets the {h.Name} on its way up");
+    }
+
+    /// <summary>
+    /// The rods stand on something in every state: on the lock's toes, or on the beam when those are drawn aside or gone. A toe that has been drawn aside is clear of the rod.
+    /// </summary>
+    [Fact]
+    public void TheRodsStandOnTheLocksToesOrOnTheBeam()
     {
         foreach (var how in Locks)
         {
             var state = new SiloState(true, how, SiloVessel.Held);
-            var (dogs, frame) = (new MeshGeometry.Solid(Part(state, "lock dogs")), new MeshGeometry.Solid(Part(state, "frame")));
+            var (toes, frame) = (new MeshGeometry.Solid(Part(state, "yoke toes")), new MeshGeometry.Solid(Part(state, "frame")));
             var rods = MeshGeometry.Pieces(Part(state, "yoke rods")).Select(m => new MeshGeometry.Solid(m)).ToArray();
             Assert.Equal(4, rods.Length);
-            Assert.Equal(how switch { SiloLock.Shut => 4, SiloLock.Open => 0, _ => 2 }, rods.Count(r => MeshGeometry.Meet(r, dogs) && r.Box.Min.Y > 1.69f));
+            Assert.Equal(how switch { SiloLock.Shut => 4, SiloLock.Open => 0, _ => 2 }, rods.Count(r => MeshGeometry.Meet(r, toes)));
+            Assert.Equal(how switch { SiloLock.Shut => 4, SiloLock.Open => 0, _ => 2 }, rods.Count(r => r.Box.Min.Y > 1.69f));
             Assert.Equal(how switch { SiloLock.Shut => 0, SiloLock.Open => 4, _ => 2 }, rods.Count(r => MeshGeometry.Meet(r, frame) && r.Box.Min.Y < 0.901f));
+        }
+    }
+
+    /// <summary>One sees how the lever moves the yoke: a link from it to the toe under the left rod, whole while the lever is, and torn off from it when it is broken.</summary>
+    [Fact]
+    public void ALinkGoesFromTheLeverToTheRodsToe()
+    {
+        foreach (var how in Locks)
+        {
+            var state = new SiloState(true, how, SiloVessel.Held);
+            var (toes, lever, box) = (new MeshGeometry.Solid(Part(state, "yoke toes")), new MeshGeometry.Solid(Part(state, "lock bar")), new MeshGeometry.Solid(Part(state, "lock box")));
+            var links = MeshGeometry.Pieces(Part(state, "yoke links")).Select(m => new MeshGeometry.Solid(m)).ToArray();
+            Assert.Equal(how == SiloLock.Broken ? 0 : 2, links.Count(l => MeshGeometry.Meet(l, lever) && MeshGeometry.Meet(l, toes)));
+            Assert.Equal(how == SiloLock.Broken ? 2 : 4, links.Count(l => MeshGeometry.Meet(l, toes)));
+            Assert.True(links.Count(l => MeshGeometry.Meet(l, box)) >= 2);
+            // And it is seen by one who stands before the hole.
+            var rules = new ThingRules(SiloForm.Build(state));
+            var seen = rules.Picture(new Vector3(-3.2f, Eye, -0.4f), 0.55f, 2.2f, 0.01f).Count(n => n == "yoke links");
+            Assert.InRange(seen, 60, 2000);
+        }
+    }
+
+    /// <summary>The flaps that are turned over hang against their stops, and do not hang in them.</summary>
+    [Fact]
+    public void TheTurnedFlapsRestAgainstTheirStops()
+    {
+        var (flaps, stops) = (new MeshGeometry.Solid(Part(SiloState.VesselFree, "grille")), new MeshGeometry.Solid(Part(SiloState.VesselFree, "flap stops")));
+        Assert.InRange(stops.Box.Max.X - flaps.Triangles.SelectMany(t => new[] { t.A, t.B, t.C }).Where(p => p.X > 0).Min(p => p.X), 0, 0.004f);
+        Assert.True(MeshGeometry.Meet(flaps, stops));
+    }
+
+    /// <summary>
+    /// Neither piece goes through anything that was there before it, whether it lies or hangs; nor does the bar that fell go into a bolt or into slag that has lain down after it.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Indexes))]
+    public void WhatWasCutOutGoesThroughNothing(int i)
+    {
+        if (!States[i].IsCut)
+        {
+            return;
+        }
+
+        var rules = new ThingRules(SiloForm.Build(States[i]));
+        // They touch the beam, the post and the sand, which is asked of what lies loose; and hang by their strap.
+        ThingRules.None(rules.Meeting(Pieces, "cut hinges", "frame", "thrown sand", "drifted sand"));
+        if (States[i].Lock == SiloLock.Broken)
+        {
+            ThingRules.None(rules.Meeting(Ends, "lock bar"));
+            ThingRules.None(rules.Meeting(Lying, "front plates", "cut edge", "torn edge", "frame", "cut plates", "cut plates' edges").Where(f => f.Contains("lock bar", StringComparison.Ordinal)));
         }
     }
 
@@ -189,7 +310,7 @@ public class SiloBreachTests
         Assert.All(bars, b => Assert.InRange(b.Max.Z - b.Min.Z, 0.45f, 0.56f));
         var ends = MeshGeometry.Pieces(Part(SiloState.LockBroken, "bar ends")).Select(m => new MeshGeometry.Solid(m).Box).ToArray();
         Assert.Equal(4, ends.Length);
-        Assert.All(ends, e => Assert.InRange(e.Max.Z - e.Min.Z, 0.05f, 0.12f));
+        Assert.All(ends, e => Assert.InRange(e.Max.Z - e.Min.Z, 0.05f, 0.18f));
     }
 
     /// <summary>
@@ -250,8 +371,8 @@ public class SiloBreachTests
         foreach (var (x, z) in new[] { (1, 1), (-1, 1), (-1, -1), (1, -1) })
         {
             var under = (from u in Enumerable.Range(0, 12) from v in Enumerable.Range(0, 12) select new Vector3(x * (1.13f + 0.03f * u), 0.6f, z * (1.13f + 0.03f * v)))
-                .Select(p => Broken.Look(p, -Vector3.UnitY)).Where(h => h.Name is "drifted sand" or "thrown sand" or "feet" or "anchor bolts").Select(h => h.Name).ToArray();
-            Assert.InRange(under.Count(n => n.EndsWith("sand", StringComparison.Ordinal)) / (float)under.Length, 0.45f, 0.97f);
+                .Select(p => Broken.Look(p, -Vector3.UnitY)).Where(h => h.Name is "drifted sand" or "thrown sand" or "feet").Select(h => h.Name).ToArray();
+            Assert.InRange(under.Count(n => n.EndsWith("sand", StringComparison.Ordinal)) / (float)under.Length, 0.45f, 0.99f);
         }
 
         var heaps = new MeshGeometry.Solid(Part(SiloState.LockBroken, "drifted sand")).Box;

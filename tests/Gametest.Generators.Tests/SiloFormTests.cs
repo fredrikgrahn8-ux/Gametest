@@ -20,12 +20,12 @@ public class SiloFormTests
     private static readonly string[] Near = ["cut edge", "torn edge", "lock keepers"];
     private static readonly string[] WithThem = ["cut plates", "cut hinges", "hatch", "hatch hinges", "hatch handle", "bar ends", "lock boss", "boss keyway"];
     private static readonly string[] Bare = ["lock keepers", "lock box", "lock hub", "lock cover", "lock bar", "bar ends", "lock tumblers"];
-    private static readonly string[] Untouched = ["feet", "frame", "anchor bolts", "casing", "shoulder", "casing ribs", "casing bolts", "ladder", "rungs", "feed pipe", "hose cap", "rod guides", "drifted sand", "casing's inside"];
+    private static readonly string[] Untouched = ["feet", "frame", "casing", "shoulder", "casing ribs", "casing bolts", "ladder", "rungs", "feed pipe", "hose cap", "rod guides", "drifted sand", "casing's inside"];
 
     private static readonly Dictionary<SiloState, ThingRules> Built = [];
 
     /// <summary>Every state that the job can be in, those with names first.</summary>
-    private static SiloState[] States =>
+    internal static SiloState[] States =>
         [.. SiloState.Named.Select(n => n.State).Concat(
             from how in Enum.GetValues<SiloLock>()
             from vessel in Enum.GetValues<SiloVessel>()
@@ -296,8 +296,9 @@ public class SiloFormTests
         var parts = SiloForm.Build(States[i]).ToDictionary(p => p.Name, p => p.Mesh);
         var plates = MeshGeometry.Pieces(parts[States[i].IsCut ? "cut plates" : "front plates"]).Select(m => new MeshGeometry.Solid(m)).ToArray();
         var bosses = MeshGeometry.Pieces(parts["lock boss"]).Select(m => new MeshGeometry.Solid(m)).ToArray();
-        Assert.Equal(4, bosses.Length);
-        Assert.Equal(2, bosses.Count(b => plates.Any(p => MeshGeometry.Meet(b, p))));
+        // On a piece that is out one sees the lock's inner half too.
+        Assert.Equal(States[i].IsCut ? 6 : 4, bosses.Length);
+        Assert.Equal(2, bosses.Count(b => b.Box.Max.Y - b.Box.Min.Y > 0.21f && plates.Any(p => MeshGeometry.Meet(b, p))));
         Assert.Equal(2, MeshGeometry.Pieces(parts["boss keyway"]).Length);
     }
 

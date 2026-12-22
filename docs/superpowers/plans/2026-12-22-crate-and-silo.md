@@ -70,3 +70,6 @@ What disturbs most: …
 The hole in the front was what disturbed most, and how the lock is could hardly be told at ten metres. So the front is now cut by a hand in a hurry: the piece with the hatch has fallen and
 stands on a corner in the sand, the piece with the outer lock hangs by what was not cut. And the lock has something to hold: a yoke across the vessel on each worked side, on two rods outside
 the casing. It is up while the lock is shut, down at the casing when it is opened, and askew when it is broken.
+
+After the third: the lever is seen to move the yoke, by a link to the toe that the left rod stands on, and all of that has a dull yellow of its own. An opened yoke is outside the way that the
+vessel is lifted; what a broken one still blocks has to be forced aside.
