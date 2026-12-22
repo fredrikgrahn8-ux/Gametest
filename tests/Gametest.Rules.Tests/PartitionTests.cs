@@ -324,4 +324,12 @@ public class PartitionTests
         Assert.Equal(4, loads.Sum(l => l.Players));
         Assert.DoesNotContain(loads, l => l is { Level: 0, X: 1 });
     }
+
+    [Fact]
+    public void LeafOfAPointInALeafIsThatLeafAndNullOnASingleServer()
+    {
+        Assert.Equal(new CellKey(0, -1, 0), Split().LeafOf(-15_000, 0));
+        Assert.Equal(new CellKey(0, 0, 0), Split().LeafOf(0, 0));
+        Assert.Null(Partition.SingleServer().LeafOf(-15_000, 0));
+    }
 }

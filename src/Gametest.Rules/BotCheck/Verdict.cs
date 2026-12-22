@@ -5,9 +5,10 @@ namespace Gametest.Rules.BotCheck;
 
 /// <summary>
 /// The owner's floors for the bot check's figures, from <c>thresholds/bot-check.json</c>. The ledger floor
-/// (<c>ledgerTransfersAtLeast</c>) is optional: a file without it has no ledger floor (0).
+/// (<c>ledgerTransfersAtLeast</c>) is optional: a file without it has no ledger floor (0). So is <c>secondsLostAtMost</c>
+/// (measurement 6): without it no time lost is red.
 /// </summary>
-public sealed record Floors(int HandOversAtLeast, int CellMovesAtLeast, int LedgerTransfersAtLeast = 0);
+public sealed record Floors(int HandOversAtLeast, int CellMovesAtLeast, int LedgerTransfersAtLeast = 0, int? SecondsLostAtMost = null);
 
 /// <summary>
 /// The figures of one bot-check run besides the three counts: the hand-overs the bots saw, the cell moves in the
@@ -19,7 +20,7 @@ public sealed record Floors(int HandOversAtLeast, int CellMovesAtLeast, int Ledg
 /// </summary>
 public sealed record Figures(
     int HandOvers, int CellMoves, int BotsConnected, int BotsStarted, int HistoryRows,
-    int Cheaters = 0, int CheaterPutBacks = 0, int HonestPutBacks = 0, int CheaterSeconds = 0, int ThingsAstray = 0)
+    int Cheaters = 0, int CheaterPutBacks = 0, int HonestPutBacks = 0, int CheaterSeconds = 0, int ThingsAstray = 0, int HandOversCarrying = 0)
 {
     /// <summary>The cheating bots' time from <c>Welcome</c> to leaving, together, in whole seconds.</summary>
     public static int CheaterSecondsOf(IEnumerable<BotRecord> records)
@@ -78,7 +79,8 @@ public static class Verdict
             return new Floors(
                 Floor(root, "handOversAtLeast"),
                 Floor(root, "cellMovesAtLeast"),
-                root.TryGetProperty("ledgerTransfersAtLeast", out _) ? Floor(root, "ledgerTransfersAtLeast") : 0);
+                root.TryGetProperty("ledgerTransfersAtLeast", out _) ? Floor(root, "ledgerTransfersAtLeast") : 0,
+                root.TryGetProperty("secondsLostAtMost", out _) ? Floor(root, "secondsLostAtMost", 1) : null);
         }
         catch (JsonException e)
         {
@@ -88,14 +90,14 @@ public static class Verdict
 
     /// <summary>
     /// The lines the bot check prints: the three counts, the figures (with <c>no floors yet</c> when there are none),
-    /// the two ledger lines, the things line, the cells line, the burned line, and <c>bot check: green</c> or <c>bot check: red: </c> with the reasons, joined by semicolons.
+    /// the two ledger lines, the things line, the cells line, the burned line, the saved line (when the saves were read), and <c>bot check: green</c> or <c>bot check: red: </c> with the reasons, joined by semicolons.
     /// </summary>
-    public static IReadOnlyList<string> Lines(Counts counts, Figures figures, Floors? floors, LedgerCounts ledger)
+    public static IReadOnlyList<string> Lines(Counts counts, Figures figures, Floors? floors, LedgerCounts ledger, SavedCounts? saved = null, MeasurementSix? six = null, MeasurementFive? five = null)
     {
         ArgumentNullException.ThrowIfNull(counts);
         ArgumentNullException.ThrowIfNull(figures);
         ArgumentNullException.ThrowIfNull(ledger);
-        var reasons = Reasons(counts, figures, floors, ledger);
+        var reasons = Reasons(counts, figures, floors, ledger, saved, six, five);
         var lines = new List<string>
         {
             Invariant($"bot check: twice {counts.Twice}, nowhere {counts.Nowhere}, stale writes {counts.StaleWrites}"),
@@ -112,6 +114,23 @@ public static class Verdict
             lines.Add(Invariant(
                 $"bot check: burned: {ledger.BurnedWh} Wh in {ledger.BurnLumps} lumps from {ledger.ThingsBurned} things, {ledger.ThingsRunDown} run down; charged {ledger.ChargedWh} - burned {ledger.BurnedWh} = held {ledger.HeldWh} Wh, ")
                 + (ledger.BurnHolds ? "holds" : "off"));
+            if (saved is not null)
+            {
+                lines.Add(Invariant($"bot check: saved: {saved.Players} of {figures.BotsConnected} players, by {saved.Servers} cell servers"));
+            }
+
+            if (six is not null)
+            {
+                lines.Add(SixLine(six, floors));
+            }
+
+            lines.Add(Invariant($"bot check: measurement 4: {figures.HandOversCarrying} of {figures.HandOvers} hand-overs carried crates"));
+            if (five is not null)
+            {
+                lines.Add(StoppedFirst(five)
+                    ? Invariant($"bot check: measurement 5: cell server {five.Server} frozen; woken after it was replaced, it stopped on the world's verdict before it sent a booking; {five.Booked} booked; {five.SavesTaken} saves taken")
+                    : Invariant($"bot check: measurement 5: cell server {five.Server} frozen; woken after it was replaced, it sent {five.Sent} bookings, {five.Booked} booked; {five.SavesTaken} saves taken"));
+            }
         }
 
         lines.Add(reasons.Count == 0 ? "bot check: green" : "bot check: red: " + string.Join("; ", reasons));
@@ -119,15 +138,15 @@ public static class Verdict
     }
 
     /// <summary>Whether the run is green: no reason to be red.</summary>
-    public static bool IsGreen(Counts counts, Figures figures, Floors? floors, LedgerCounts ledger)
+    public static bool IsGreen(Counts counts, Figures figures, Floors? floors, LedgerCounts ledger, SavedCounts? saved = null, MeasurementSix? six = null, MeasurementFive? five = null)
     {
         ArgumentNullException.ThrowIfNull(counts);
         ArgumentNullException.ThrowIfNull(figures);
         ArgumentNullException.ThrowIfNull(ledger);
-        return Reasons(counts, figures, floors, ledger).Count == 0;
+        return Reasons(counts, figures, floors, ledger, saved, six, five).Count == 0;
     }
 
-    private static List<string> Reasons(Counts counts, Figures figures, Floors? floors, LedgerCounts ledger)
+    private static List<string> Reasons(Counts counts, Figures figures, Floors? floors, LedgerCounts ledger, SavedCounts? saved, MeasurementSix? six, MeasurementFive? five)
     {
         var reasons = new List<string>();
         if (counts.Twice != 0)
@@ -254,6 +273,34 @@ public static class Verdict
             reasons.Add("nothing burned");
         }
 
+        if (saved is not null && saved.Players < figures.BotsConnected)
+        {
+            reasons.Add(Invariant($"saved {saved.Players} of {figures.BotsConnected} players"));
+        }
+
+        if (six is not null && six.Fault.Length > 0)
+        {
+            if (six.BotsOnIt == 0)
+            {
+                reasons.Add("measurement 6: no bot on the killed cell server");
+            }
+
+            if (floors?.SecondsLostAtMost is { } most && six.LongestMs > most * 1000)
+            {
+                reasons.Add(Invariant($"measurement 6: {MeasurementSix.Tenths(six.LongestMs)} s lost, over the floor secondsLostAtMost {most}"));
+            }
+
+            if (six.ThingsLost > 0)
+            {
+                reasons.Add(Invariant($"measurement 6: {six.ThingsLost} carried things lost"));
+            }
+
+            if (six.NotTold > 0)
+            {
+                reasons.Add(Invariant($"measurement 6: {six.NotTold} of {six.BotsOnIt} bots not told what they carry"));
+            }
+        }
+
         // The bot check always runs a crate preset, so a ledger with bookings but no crate made or none picked up is
         // red; a ledger with nothing booked at all stays the one reason "ledger empty", as in batch 19.
         var nothingBooked = ledger.Sum.Transfers == 0 && ledger.ThingsMade == 0 && ledger.ThingsPickedUp == 0;
@@ -267,13 +314,57 @@ public static class Verdict
             reasons.Add("no crate picked up");
         }
 
+        if (figures.HandOvers > 0 && ledger.ThingsPickedUp > 0 && figures.HandOversCarrying == 0)
+        {
+            reasons.Add("no hand-over carried a crate");
+        }
+
+        if (five is not null)
+        {
+            if (five.Booked > 0)
+            {
+                reasons.Add(Invariant($"stale bookings {five.Booked}"));
+            }
+
+            if (five.SavesTaken > 0)
+            {
+                reasons.Add(Invariant($"stale saves {five.SavesTaken}"));
+            }
+
+            // A server that stopped on the world module's verdict before it booked anything is the fence's other way of
+            // holding; a server that neither booked nor stopped left the fence untested.
+            if (five.Sent == 0 && !StoppedFirst(five))
+            {
+                reasons.Add("measurement 5: the woken server sent nothing, so the fence was not put to the test");
+            }
+        }
+
         return reasons;
     }
 
-    private static int Floor(JsonElement root, string name) =>
-        root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var floor) && floor >= 0
+    private static bool StoppedFirst(MeasurementFive five) => five.StoppedFirst && five.Sent == 0;
+
+    private static string SixLine(MeasurementSix six, Floors? floors)
+    {
+        if (six.Fault.Length == 0)
+        {
+            return "bot check: measurement 6: no cell server was killed";
+        }
+
+        if (six.BotsOnIt == 0)
+        {
+            return Invariant($"bot check: measurement 6: cell server {six.Server} {six.Fault}; no bot was on it");
+        }
+
+        var most = floors?.SecondsLostAtMost is { } f ? Invariant($" (at most {f} s)") : string.Empty;
+        return Invariant(
+            $"bot check: measurement 6: cell server {six.Server} {six.Fault}; {six.BotsOnIt} bots on it lost median {MeasurementSix.Tenths(six.MedianMs)} s, longest {MeasurementSix.Tenths(six.LongestMs)} s{most}; carried {six.CarriedBefore} things before, {six.CarriedAfter} after, {six.ThingsLost} lost");
+    }
+
+    private static int Floor(JsonElement root, string name, int least = 0) =>
+        root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var floor) && floor >= least
             ? floor
-            : throw new InvalidDataException($"The floors have no {name} that is a whole number of at least 0.");
+            : throw new InvalidDataException($"The floors have no {name} that is a whole number of at least {least}.");
 
     private static string Invariant(FormattableString text) => text.ToString(CultureInfo.InvariantCulture);
 }

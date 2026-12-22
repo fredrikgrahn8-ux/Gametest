@@ -21,8 +21,17 @@ public static class Subjects
     /// <summary>The economy service answers who holds each thing here.</summary>
     public const string EconomyThings = "service.economy.things";
 
+    /// <summary>A cell server saves its players here.</summary>
+    public const string SavingSave = "service.saving.save";
+
+    /// <summary>A cell server asks here for the players it last saved.</summary>
+    public const string SavingLoad = "service.saving.load";
+
     /// <summary>Outside <c>world.&gt;</c>, so the world module does not hear its own news.</summary>
     public const string PartitionChanged = "partition.changed";
+
+    /// <summary>The registry publishes the partition map here, so a service learns each server's fencing number.</summary>
+    public const string WorldMap = "world.map";
 
     /// <summary>
     /// The root the economy's answers to the things requests come back under. It must not be under <c>_INBOX</c>:

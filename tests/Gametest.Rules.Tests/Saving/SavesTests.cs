@@ -1,0 +1,51 @@
+using Gametest.Logic;
+using Gametest.Rules.Protocol;
+using Gametest.Rules.Saving;
+
+namespace Gametest.Rules.Tests.Saving;
+
+public class SavesTests
+{
+    private static HandOver Player(int id, int xCm, int zCm) =>
+        new(id, new State(xCm, zCm, 0), 40, Place: 2, Helmet: 1, Carried: [3, 18]);
+
+    [Fact]
+    public void APlayerIsSavedWithTheLeafItStandsIn()
+    {
+        var partition = Partition.SplitAtX(0, 1, 2);
+        var player = Player(1, -15_000, 0);
+
+        var saved = Saves.Of(player, partition);
+
+        var leaf = partition.LeafOf(-15_000, 0)!.Value;
+        Assert.Equal((leaf.Level, leaf.X, leaf.Z), (saved.CellLevel, saved.CellX, saved.CellZ));
+        Assert.Equal(new CellKey(0, -1, 0), leaf);
+        Assert.Equal(player, saved.Player);
+        Assert.Equal((0u, 0L), (saved.Turn, saved.Fence));
+        Assert.True(saved.IsValid());
+    }
+
+    [Fact]
+    public void APlayerInTheDefaultAreaIsSavedWithLevelMinusOne()
+    {
+        var saved = Saves.Of(Player(1, -15_000, 0), Partition.SingleServer());
+
+        Assert.Equal((-1, 0, 0), (saved.CellLevel, saved.CellX, saved.CellZ));
+        Assert.True(saved.IsValid());
+    }
+
+    [Fact]
+    public void ARequestHoldsEveryPlayerInOrder()
+    {
+        var partition = Partition.SplitAtX(0, 1, 2);
+        var p1 = Player(1, -15_000, 0);
+        var p2 = Player(2, 15_000, 0);
+
+        var request = Saves.Request(1, 7, 1025, [p1, p2], partition);
+
+        Assert.True(request.IsValid());
+        Assert.Equal((1, 7L, 1025u), (request.Server, request.Fence, request.Turn));
+        Assert.Equal([p1, p2], request.Players.Select(p => p.Player));
+        Assert.Equal(new CellKey(0, 0, 0), new CellKey(request.Players[1].CellLevel, request.Players[1].CellX, request.Players[1].CellZ));
+    }
+}

@@ -6,7 +6,7 @@ public class VerdictTests
 {
     private static readonly LedgerCounts Holding = LedgerOf(40, 50, 10, 7);
     private static readonly Counts Zero = new(0, 0, 0);
-    private static readonly Figures Good = new(HandOvers: 40, CellMoves: 3, BotsConnected: 30, BotsStarted: 30, HistoryRows: 500, Cheaters: 1, CheaterPutBacks: 130, HonestPutBacks: 0, CheaterSeconds: 60);
+    private static readonly Figures Good = new(HandOvers: 40, CellMoves: 3, BotsConnected: 30, BotsStarted: 30, HistoryRows: 500, Cheaters: 1, CheaterPutBacks: 130, HonestPutBacks: 0, CheaterSeconds: 60, HandOversCarrying: 10);
 
     [Fact]
     public void ZeroCountsAndNoFloorsIsGreenWithNoFloorsYet()
@@ -104,7 +104,7 @@ public class VerdictTests
     {
         var lines = Verdict.Lines(new Counts(1, 2, 3), Good, new Floors(1, 1), Holding);
 
-        Assert.Equal(9, lines.Count);
+        Assert.Equal(10, lines.Count);
         Assert.Equal("bot check: twice 1, nowhere 2, stale writes 3", lines[0]);
         Assert.Equal("bot check: hand-overs 40, cell moves 3, bots 30/30", lines[1]);
         Assert.Equal("bot check: hand-overs 40, cell moves 3, bots 30/30, no floors yet", Verdict.Lines(Zero, Good, null, Holding)[1]);
@@ -287,10 +287,10 @@ public class VerdictTests
         var lines = Verdict.Lines(Zero, Good, null, ledger);
 
         Assert.True(Verdict.IsGreen(Zero, Good, null, ledger));
-        Assert.Equal(9, lines.Count);
+        Assert.Equal(10, lines.Count);
         Assert.Equal("bot check: ledger: transfers 7, duplicates refused 2, refused 3", lines[3]);
         Assert.Equal("bot check: ledger: exists 40 = sourced 50 - sunk 10, holds", lines[4]);
-        Assert.Equal("bot check: green", lines[8]);
+        Assert.Equal("bot check: green", lines[9]);
     }
 
     [Fact]
@@ -302,7 +302,7 @@ public class VerdictTests
 
         Assert.False(Verdict.IsGreen(Zero, Good, null, ledger));
         Assert.Equal("bot check: ledger: exists 41 = sourced 50 - sunk 10, off", lines[4]);
-        Assert.Equal("bot check: red: ledger sum off", lines[8]);
+        Assert.Equal("bot check: red: ledger sum off", lines[9]);
     }
 
     [Fact]
@@ -421,7 +421,7 @@ public class VerdictTests
 
         Assert.Equal("bot check: things: crates 15, picked up 8, given 4, put down 6", lines[5]);
         Assert.Equal("bot check: cells: things charged 2, holding 11000 Wh, in things never made 0", lines[6]);
-        Assert.Equal("bot check: green", lines[8]);
+        Assert.Equal("bot check: green", lines[9]);
     }
 
     [Fact]
@@ -442,7 +442,7 @@ public class VerdictTests
 
         Assert.StartsWith("bot check: cells: ", lines[6], StringComparison.Ordinal);
         Assert.Equal("bot check: burned: 30 Wh in 3 lumps from 2 things, 1 run down; charged 1020 - burned 30 = held 990 Wh, holds", lines[7]);
-        Assert.Equal("bot check: green", lines[8]);
+        Assert.Equal("bot check: green", lines[9]);
         Assert.True(Verdict.IsGreen(Zero, Good, null, Burning));
     }
 
@@ -454,7 +454,7 @@ public class VerdictTests
         var lines = Verdict.Lines(Zero, Good, null, ledger);
 
         Assert.EndsWith("= held 995 Wh, off", lines[7], StringComparison.Ordinal);
-        Assert.Equal("bot check: red: burned off", lines[8]);
+        Assert.Equal("bot check: red: burned off", lines[9]);
         Assert.False(Verdict.IsGreen(Zero, Good, null, ledger));
     }
 
@@ -466,7 +466,7 @@ public class VerdictTests
         var lines = Verdict.Lines(Zero, Good, null, ledger);
 
         Assert.Equal("bot check: burned: 0 Wh in 0 lumps from 0 things, 0 run down; charged 1020 - burned 0 = held 1020 Wh, holds", lines[7]);
-        Assert.Equal("bot check: red: nothing burned", lines[8]);
+        Assert.Equal("bot check: red: nothing burned", lines[9]);
     }
 
     [Fact]
@@ -475,6 +475,280 @@ public class VerdictTests
         var lines = Verdict.Lines(Zero, Good, null, Holding);
 
         Assert.Equal("bot check: burned: 0 Wh in 0 lumps from 0 things, 0 run down; charged 0 - burned 0 = held 0 Wh, holds", lines[7]);
-        Assert.Equal("bot check: green", lines[8]);
+        Assert.Equal("bot check: green", lines[9]);
+    }
+
+    [Fact]
+    public void TheSavedLineFollowsTheBurnedLine()
+    {
+        var lines = Verdict.Lines(Zero, Good, null, Burning, new SavedCounts(30, 2));
+
+        Assert.StartsWith("bot check: burned: ", lines[7], StringComparison.Ordinal);
+        Assert.Equal("bot check: saved: 30 of 30 players, by 2 cell servers", lines[8]);
+        Assert.Equal("bot check: measurement 4: 10 of 40 hand-overs carried crates", lines[9]);
+        Assert.Equal("bot check: green", lines[10]);
+        Assert.True(Verdict.IsGreen(Zero, Good, null, Burning, new SavedCounts(30, 2)));
+    }
+
+    [Fact]
+    public void FewerSavedThanConnectedIsRed()
+    {
+        var saved = new SavedCounts(28, 2);
+
+        var lines = Verdict.Lines(Zero, Good, null, Burning, saved);
+
+        Assert.Equal("bot check: saved: 28 of 30 players, by 2 cell servers", lines[8]);
+        Assert.Equal("bot check: measurement 4: 10 of 40 hand-overs carried crates", lines[9]);
+        Assert.Equal("bot check: red: saved 28 of 30 players", lines[10]);
+        Assert.False(Verdict.IsGreen(Zero, Good, null, Burning, saved));
+    }
+
+    [Fact]
+    public void MoreSavedThanConnectedIsNotRed()
+    {
+        var saved = new SavedCounts(31, 3);
+
+        Assert.True(Verdict.IsGreen(Zero, Good, null, Burning, saved));
+        Assert.Equal("bot check: green", Verdict.Lines(Zero, Good, null, Burning, saved)[^1]);
+    }
+
+    [Fact]
+    public void WithoutSavedCountsThereIsNoSavedLine()
+    {
+        var lines = Verdict.Lines(Zero, Good, null, Burning);
+
+        Assert.DoesNotContain(lines, l => l.Contains("saved", StringComparison.Ordinal));
+        Assert.Equal(10, lines.Count);
+    }
+
+    private static MeasurementSix SixOf(int[] lostMs, int before = 1, int after = 1, int lost = 0, int notTold = 0) =>
+        new("killed", 2, lostMs.Length, lostMs, before, after, lost, notTold);
+
+    private static readonly MeasurementSix Slow = SixOf([3080, 3400]);
+
+    [Fact]
+    public void TheMeasurementSixLineFollowsTheSavedLine()
+    {
+        var lines = Verdict.Lines(Zero, Good, null, Burning, new SavedCounts(30, 2), Slow);
+
+        var at = lines.ToList().FindIndex(l => l.StartsWith("bot check: saved:", StringComparison.Ordinal));
+        Assert.Equal(
+            "bot check: measurement 6: cell server 2 killed; 2 bots on it lost median 3.1 s, longest 3.4 s; carried 1 things before, 1 after, 0 lost",
+            lines[at + 1]);
+        Assert.Equal("bot check: green", lines[^1]);
+    }
+
+    [Fact]
+    public void TheMeasurementSixLineShowsTheFloor()
+    {
+        var floors = new Floors(1, 1, 0, 5);
+
+        var lines = Verdict.Lines(Zero, Good, floors, Burning, new SavedCounts(30, 2), Slow);
+
+        Assert.Contains(
+            "bot check: measurement 6: cell server 2 killed; 2 bots on it lost median 3.1 s, longest 3.4 s (at most 5 s); carried 1 things before, 1 after, 0 lost",
+            lines);
+    }
+
+    [Fact]
+    public void TheMeasurementSixLineFollowsTheBurnedLineWithoutSaved()
+    {
+        var lines = Verdict.Lines(Zero, Good, null, Burning, null, Slow);
+
+        var at = lines.ToList().FindIndex(l => l.StartsWith("bot check: burned:", StringComparison.Ordinal));
+        Assert.StartsWith("bot check: measurement 6:", lines[at + 1], StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(5000, true)]
+    [InlineData(5001, false)]
+    public void TheFloorOnSecondsLostIsInclusive(int longest, bool green)
+    {
+        var floors = new Floors(1, 1, 0, 5);
+        var six = SixOf([longest]);
+
+        Assert.Equal(green, Verdict.IsGreen(Zero, Good, floors, Burning, null, six));
+        if (!green)
+        {
+            Assert.Contains("measurement 6: 5.1 s lost, over the floor secondsLostAtMost 5", Verdict.Lines(Zero, Good, floors, Burning, null, six)[^1], StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void WithoutAFloorNoLossOfTimeIsGreen()
+    {
+        Assert.True(Verdict.IsGreen(Zero, Good, new Floors(1, 1), Burning, null, SixOf([6200])));
+        Assert.True(Verdict.IsGreen(Zero, Good, null, Burning, null, SixOf([6200])));
+    }
+
+    [Fact]
+    public void ThingsLostIsRed()
+    {
+        Assert.Equal(
+            "bot check: red: measurement 6: 2 carried things lost",
+            Verdict.Lines(Zero, Good, null, Burning, null, SixOf([3000], lost: 2))[^1]);
+    }
+
+    [Fact]
+    public void BotsNotToldIsRed()
+    {
+        Assert.Equal(
+            "bot check: red: measurement 6: 1 of 2 bots not told what they carry",
+            Verdict.Lines(Zero, Good, null, Burning, null, SixOf([3000, 3100], notTold: 1))[^1]);
+    }
+
+    [Fact]
+    public void NoBotOnTheKilledServerIsRed()
+    {
+        var six = SixOf([]);
+
+        var lines = Verdict.Lines(Zero, Good, null, Burning, null, six);
+
+        Assert.Contains("bot check: measurement 6: cell server 2 killed; no bot was on it", lines);
+        Assert.Equal("bot check: red: measurement 6: no bot on the killed cell server", lines[^1]);
+    }
+
+    [Fact]
+    public void NoFaultPrintsItsLineAndIsNeverRed()
+    {
+        var lines = Verdict.Lines(Zero, Good, new Floors(1, 1, 0, 5), Burning, null, MeasurementSix.None);
+
+        Assert.Contains("bot check: measurement 6: no cell server was killed", lines);
+        Assert.Equal("bot check: green", lines[^1]);
+    }
+
+    [Fact]
+    public void WithoutMeasurementSixThereIsNoLine()
+    {
+        Assert.DoesNotContain(Verdict.Lines(Zero, Good, null, Burning), l => l.Contains("measurement 6", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void FloorsFileReadsSecondsLostAtMost()
+    {
+        var floors = Verdict.ParseFloors("""{ "handOversAtLeast": 12, "cellMovesAtLeast": 2, "ledgerTransfersAtLeast": 200, "secondsLostAtMost": 5 }""");
+
+        Assert.Equal(new Floors(12, 2, 200, 5), floors);
+        Assert.Null(Verdict.ParseFloors("""{ "handOversAtLeast": 12, "cellMovesAtLeast": 2 }""")!.SecondsLostAtMost);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("-1")]
+    [InlineData("4.5")]
+    [InlineData("\"5\"")]
+    public void FloorsFileWithABadSecondsLostThrows(string value)
+    {
+        var e = Assert.Throws<InvalidDataException>(() => Verdict.ParseFloors("{ \"handOversAtLeast\": 1, \"cellMovesAtLeast\": 1, \"secondsLostAtMost\": " + value + " }"));
+
+        Assert.Equal("The floors have no secondsLostAtMost that is a whole number of at least 1.", e.Message);
+    }
+
+    private static readonly Figures Carrying = Good with { HandOvers = 20, HandOversCarrying = 6 };
+
+    [Fact]
+    public void MeasurementFiveIsGreenWhenEverythingWasRefused()
+    {
+        var lines = Verdict.Lines(Zero, Carrying, null, Holding, null, null, new MeasurementFive(1, 3, 0, 0));
+
+        Assert.Contains(
+            "bot check: measurement 5: cell server 1 frozen; woken after it was replaced, it sent 3 bookings, 0 booked; 0 saves taken",
+            lines);
+        Assert.Equal("bot check: green", lines[^1]);
+        Assert.True(Verdict.IsGreen(Zero, Carrying, null, Holding, null, null, new MeasurementFive(1, 3, 0, 0)));
+    }
+
+    [Theory]
+    [InlineData(1, 3, 1, 0, "stale bookings 1")]
+    [InlineData(1, 3, 0, 1, "stale saves 1")]
+    [InlineData(1, 0, 0, 0, "measurement 5: the woken server sent nothing, so the fence was not put to the test")]
+    public void AWokenServerThatBookedSavedOrSentNothingIsRed(int server, int sent, int booked, int saves, string reason)
+    {
+        var five = new MeasurementFive(server, sent, booked, saves);
+
+        Assert.False(Verdict.IsGreen(Zero, Carrying, null, Holding, null, null, five));
+        Assert.Equal("bot check: red: " + reason, Verdict.Lines(Zero, Carrying, null, Holding, null, null, five)[^1]);
+    }
+
+    [Fact]
+    public void AServerThatStoppedFirstAndSentNothingIsGreen()
+    {
+        var five = new MeasurementFive(1, 0, 0, 0) { StoppedFirst = true };
+
+        var lines = Verdict.Lines(Zero, Carrying, null, Holding, null, null, five);
+
+        Assert.Contains(
+            "bot check: measurement 5: cell server 1 frozen; woken after it was replaced, it stopped on the world's verdict before it sent a booking; 0 booked; 0 saves taken",
+            lines);
+        Assert.DoesNotContain(lines, l => l.Contains("sent nothing", StringComparison.Ordinal));
+        Assert.Equal("bot check: green", lines[^1]);
+        Assert.True(Verdict.IsGreen(Zero, Carrying, null, Holding, null, null, five));
+    }
+
+    [Fact]
+    public void AServerThatSentNothingAndDidNotStopIsRed()
+    {
+        var five = new MeasurementFive(1, 0, 0, 0) { StoppedFirst = false };
+
+        var lines = Verdict.Lines(Zero, Carrying, null, Holding, null, null, five);
+
+        Assert.Contains(
+            "bot check: measurement 5: cell server 1 frozen; woken after it was replaced, it sent 0 bookings, 0 booked; 0 saves taken",
+            lines);
+        Assert.Equal("bot check: red: measurement 5: the woken server sent nothing, so the fence was not put to the test", lines[^1]);
+        Assert.False(Verdict.IsGreen(Zero, Carrying, null, Holding, null, null, five));
+    }
+
+    [Fact]
+    public void StoppedFirstNeedsNothingSent()
+    {
+        FencedRow[] refused = [new(1, 7, new DateTimeOffset(2026, 12, 20, 20, 0, 28, TimeSpan.Zero))];
+        var five = MeasurementFive.Of(1, new DateTimeOffset(2026, 12, 20, 20, 0, 20, TimeSpan.Zero), 40, [], refused, [], stopped: true);
+
+        var lines = Verdict.Lines(Zero, Carrying, null, Holding, null, null, five);
+
+        Assert.False(five.StoppedFirst);
+        Assert.Contains(
+            "bot check: measurement 5: cell server 1 frozen; woken after it was replaced, it sent 1 bookings, 0 booked; 0 saves taken",
+            lines);
+        Assert.Equal("bot check: green", lines[^1]);
+    }
+
+    [Fact]
+    public void AStaleBookingIsRedEvenWhenItStopped()
+    {
+        FencedRow[] booked = [new(1, 7, new DateTimeOffset(2026, 12, 20, 20, 0, 28, TimeSpan.Zero))];
+        var five = MeasurementFive.Of(1, new DateTimeOffset(2026, 12, 20, 20, 0, 20, TimeSpan.Zero), 40, booked, [], [], stopped: true);
+
+        Assert.False(five.StoppedFirst);
+        Assert.False(Verdict.IsGreen(Zero, Carrying, null, Holding, null, null, five));
+        Assert.Equal("bot check: red: stale bookings 1", Verdict.Lines(Zero, Carrying, null, Holding, null, null, five)[^1]);
+    }
+
+    [Fact]
+    public void WithoutMeasurementFiveThereIsNoLineAndNoReason()
+    {
+        var lines = Verdict.Lines(Zero, Carrying, null, Holding);
+
+        Assert.DoesNotContain(lines, l => l.Contains("measurement 5", StringComparison.Ordinal));
+        Assert.Equal("bot check: green", lines[^1]);
+    }
+
+    [Fact]
+    public void MeasurementFourCountsTheHandOversWithCrates()
+    {
+        var lines = Verdict.Lines(Zero, Carrying, null, Burning);
+
+        Assert.Contains("bot check: measurement 4: 6 of 20 hand-overs carried crates", lines);
+        Assert.Equal("bot check: green", lines[^1]);
+    }
+
+    [Fact]
+    public void NoHandOverCarryingACrateIsRedOnlyWhenCratesWerePickedUp()
+    {
+        var none = Carrying with { HandOversCarrying = 0 };
+
+        Assert.Equal("bot check: red: no hand-over carried a crate", Verdict.Lines(Zero, none, null, Holding)[^1]);
+        Assert.DoesNotContain("no hand-over carried a crate", Verdict.Lines(Zero, none, null, Holding with { ThingsPickedUp = 0 })[^1], StringComparison.Ordinal);
     }
 }

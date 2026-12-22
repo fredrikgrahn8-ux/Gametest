@@ -222,9 +222,16 @@ public sealed class Cell
     /// Whether a member that is to leave at <paramref name="turn"/> waits instead, because a booking of its things is on
     /// its way (<see cref="HasPendingThings"/>): so the hand-over carries what the ledger booked. It waits at most
     /// <see cref="ThingsWaitTurns"/> turns from the first turn it was kept; then, or once nothing is pending, it leaves.
+    /// A member taken up from a save carrying something also waits until it has been told its backpack with a things
+    /// answer (Ruling 11), for at most <see cref="TellWaitTurns"/> turns from its take-up.
     /// </summary>
     public bool WaitsForThings(int playerId, uint turn)
     {
+        if (WaitsToBeTold(playerId, turn))
+        {
+            return true;
+        }
+
         if (!HasPendingThings(playerId))
         {
             waitingForThings.Remove(playerId);
@@ -239,6 +246,14 @@ public sealed class Cell
 
         return turn - since < ThingsWaitTurns;
     }
+
+    // Whether a member taken up carrying something, which only a save gives (from it, or added to a bridge), has not
+    // yet been told its backpack, and was taken up less than TellWaitTurns turns before the turn.
+    private bool WaitsToBeTold(int playerId, uint turn) =>
+        toldWithNextAnswer.TryGetValue(playerId, out var takenUpAt)
+        && members.TryGetValue(playerId, out var member)
+        && member.Carried.Count > 0
+        && (turn <= takenUpAt || turn - takenUpAt < TellWaitTurns);
 
     /// <summary>Whether the booking with this key is one of this cell's things on its way.</summary>
     public bool IsPendingKey(string key) => pending.Values.Any(p => p.Key == key);
@@ -290,6 +305,120 @@ public sealed class Cell
     /// The AI's first figure of 20 December 2026; the owner changes it by playing.
     /// </summary>
     public const uint LumpEveryTurns = 50;
+
+    /// <summary>
+    /// The members are saved every this many turns: every five seconds. The AI's first figure of 20 December 2026; the
+    /// owner changes it by playing.
+    /// </summary>
+    public const uint SaveEveryTurns = 50;
+
+    /// <summary>
+    /// The turn within <see cref="SaveEveryTurns"/> on which the members are saved: half way between the lumps of
+    /// <see cref="LumpEveryTurns"/>. The AI's first figure of 20 December 2026.
+    /// </summary>
+    public const uint SaveAtTurn = 25;
+
+    /// <summary>Whether the members are saved in <paramref name="turn"/>.</summary>
+    public static bool SavesAt(uint turn) => turn % SaveEveryTurns == SaveAtTurn;
+
+    /// <summary>
+    /// A cell given a fallen server's cells holds the take-up of its expected players for at most this many turns, a
+    /// second, for the load answer (<see cref="AwaitSave"/>). The AI's first figure of 20 December 2026.
+    /// </summary>
+    public const uint SaveWaitTurns = 10;
+
+    /// <summary>
+    /// A loaded save lasts this many turns, ten seconds, after it was taken (<see cref="TakeSave"/>); a player not taken
+    /// up by then is taken up as if there were none. The AI's first figure of 20 December 2026.
+    /// </summary>
+    public const uint SavedLifetimeTurns = 100;
+
+    // The saves taken for players that are not members, by id, each with the turn it was taken in.
+    private readonly Dictionary<int, (SavedPlayer Saved, uint TakenAt)> savedPlayers = [];
+
+    // The members taken up from a save, by id, with the server turns from the save to the take-up.
+    private readonly Dictionary<int, uint> savedAges = [];
+
+    // The take-up of expected players waits for a save until the tick passes this turn; null when it does not wait.
+    private uint? awaitSaveUntil;
+
+    /// <summary>
+    /// A member taken up from a save that carries something and has not yet been told its backpack with a things answer
+    /// is not handed on for at most this many turns, three seconds, from its take-up (<see cref="WaitsForThings"/>);
+    /// then it is handed on all the same, and the telling is dropped. The AI's first figure of 20 December 2026.
+    /// </summary>
+    public const uint TellWaitTurns = 30;
+
+    // The members taken up that are told their backpack with the next things answer (Ruling 11), each with the turn it
+    // was taken up in.
+    private readonly Dictionary<int, uint> toldWithNextAnswer = [];
+
+    // The backpacks of members taken up in a cell that knows no thing, told at once (TakeUpBackpacks).
+    private readonly List<(int PlayerId, BackpackNow Message)> takeUpBackpacks = [];
+
+    /// <summary>
+    /// Holds the take-up of expected players until the tick passes <paramref name="untilTurn"/>, or until
+    /// <see cref="TakeSave"/>: meanwhile an expected player's state is <see cref="UpdateResult.Ignored"/>, unless a save
+    /// is kept for it.
+    /// </summary>
+    public void AwaitSave(uint untilTurn) => awaitSaveUntil = untilTurn;
+
+    /// <summary>
+    /// Takes the saves a load answered, and ends the wait of <see cref="AwaitSave"/>. Each saved player that is not a
+    /// member here is kept, with the turn it was taken in, for <see cref="SavedLifetimeTurns"/> turns or until it
+    /// becomes a member; a later save of the same player replaces an earlier one only when its turn is at least the
+    /// earlier's. Returns how many were kept.
+    /// </summary>
+    public int TakeSave(IReadOnlyList<SavedPlayer> saved)
+    {
+        ArgumentNullException.ThrowIfNull(saved);
+        awaitSaveUntil = null;
+        var kept = 0;
+        foreach (var player in saved)
+        {
+            var id = player.Player.PlayerId;
+            if (members.ContainsKey(id)
+                || (savedPlayers.TryGetValue(id, out var earlier) && earlier.Saved.Turn > player.Turn))
+            {
+                continue;
+            }
+
+            savedPlayers[id] = (player, Turn);
+            kept++;
+        }
+
+        return kept;
+    }
+
+    /// <summary>
+    /// For a member taken up from its save, the server turns from the save to the take-up; null for any other player.
+    /// </summary>
+    public uint? SavedAgeOf(int playerId) => savedAges.TryGetValue(playerId, out var age) ? age : null;
+
+    /// <summary>
+    /// The backpacks of the members taken up in a cell that knows no thing, which has no things answer to tell them
+    /// with; each is returned once.
+    /// </summary>
+    public IReadOnlyList<(int PlayerId, BackpackNow Message)> TakeUpBackpacks()
+    {
+        List<(int PlayerId, BackpackNow Message)> told = [.. takeUpBackpacks];
+        takeUpBackpacks.Clear();
+        return told;
+    }
+
+    // Forgets a member's take-up: its save's age and its telling.
+    private void Forget(int playerId)
+    {
+        savedAges.Remove(playerId);
+        toldWithNextAnswer.Remove(playerId);
+        takeUpBackpacks.RemoveAll(t => t.PlayerId == playerId);
+    }
+
+    // The save kept for a player, while it lasts.
+    private SavedPlayer? KeptSaveOf(int playerId) =>
+        savedPlayers.TryGetValue(playerId, out var kept) && (Turn <= kept.TakenAt || Turn - kept.TakenAt <= SavedLifetimeTurns)
+            ? kept.Saved
+            : null;
 
     /// <summary>
     /// A lamp draws only for a member whose last state was taken within this many turns of the turn: a server woken
@@ -627,7 +756,7 @@ public sealed class Cell
     /// a player who is not a member here holds is neither on this ground nor carried here. A thing this cell changed in
     /// or after that turn, or has pending, keeps this cell's state, as does a thing the ledger does not list (not yet
     /// placed); one without a known recipe is skipped. Returns a <see cref="BackpackNow"/> for each member whose
-    /// carried crates changed.
+    /// carried crates or charges changed, and for each member taken up since the last answer, changed or not (Ruling 11).
     /// </summary>
     public IReadOnlyList<(int PlayerId, BackpackNow Message)> TakeThings(ThingsReply reply, uint askedTurn)
     {
@@ -676,7 +805,8 @@ public sealed class Cell
             }
 
             var backpack = BackpackOf(playerId)!;
-            if (carriedChanged || !backpack.ChargesWh!.SequenceEqual(chargesBefore[playerId]))
+            var toldNow = toldWithNextAnswer.Remove(playerId);
+            if (toldNow || carriedChanged || !backpack.ChargesWh!.SequenceEqual(chargesBefore[playerId]))
             {
                 sent.Add((playerId, backpack));
             }
@@ -887,7 +1017,9 @@ public sealed class Cell
     /// <summary>
     /// Takes a player's state; older turns are ignored. An unknown player that is expected is taken up: it becomes
     /// a member with this state and turn, and no one is welcomed; it keeps the place number, the helmet, the condition
-    /// and the last shot its bridge had, if any (else 0, simple, fresh and none).
+    /// and the last shot its bridge had, if any, else its save's (<see cref="TakeSave"/>), and else 0, simple, fresh
+    /// and none. While the cell waits for a save (<see cref="AwaitSave"/>) and none is kept for it, its states are
+    /// ignored.
     /// Other unknown players, and a downed member's states, are ignored: a downed player stays where it fell.
     /// </summary>
     public UpdateResult Update(int playerId, PlayerState message) => Update(playerId, message, out _);
@@ -910,36 +1042,7 @@ public sealed class Cell
         refusal = null;
         if (!members.TryGetValue(playerId, out var member))
         {
-            if (!expected.Contains(playerId))
-            {
-                return UpdateResult.Ignored;
-            }
-
-            // A bridge here is the only state the saving gave: the first state is a step from it. Without one there is
-            // nothing to judge it against, and it is taken as it is, if it stands on ground a body can stand on; else
-            // it is refused, with no state to put the player back to, and the next one is waited for.
-            var hasBridge = bridges.TryGetValue(playerId, out var bridge);
-            if (hasBridge && bridge.LastTurn is { } bridgeTurn && message.Turn < bridgeTurn)
-            {
-                return UpdateResult.Ignored;
-            }
-
-            var verdict = hasBridge ? Judge(bridge.State, bridge.LastTurn, message, bridge.Credit, 0) : Stands(message.State);
-            if (verdict is { } refused)
-            {
-                refusal = hasBridge
-                    ? Refusals(playerId).Refuse(refused, Turn, playerId, new PutBack(bridge.LastTurn ?? 0, bridge.State))
-                    : Refusals(playerId).Refuse(refused, Turn, playerId, null);
-                return UpdateResult.Refused;
-            }
-
-            expected.Remove(playerId);
-            var takenUp = hasBridge
-                ? new Member(message.State, message.Turn, bridge.Place, bridge.Helmet, bridge.Condition, bridge.ShotTurn, bridge.Credit)
-                : new Member(message.State, message.Turn, 0, HelmetKind.Simple, Condition.Fresh, 0, new TurnCredit(Turn));
-            takenUp.Hear(message.Lamp, Turn);
-            Add(playerId, takenUp);
-            return UpdateResult.TakenUp;
+            return expected.Contains(playerId) ? TakeUp(playerId, message, out refusal) : UpdateResult.Ignored;
         }
 
         if ((member.LastTurn is { } last && message.Turn < last) || member.Condition.Body == BodyState.Downed)
@@ -956,6 +1059,127 @@ public sealed class Cell
         member.Take(message.State, message.Turn);
         member.Hear(message.Lamp, Turn);
         return UpdateResult.Updated;
+    }
+
+    // The take-up of an expected player from its first state. While the cell waits for a save and none is kept for the
+    // player, the state is ignored. A bridge from the fallen server's shadows is newer than any save, so the state is a
+    // step from it, and a save kept for the player adds what it carries (Ruling 10). Else a save kept for it is judged
+    // from (TakeUpFromSave). Else there is nothing to judge it against, and it is taken as it is, if it stands on ground
+    // a body can stand on; else it is refused, with no state to put the player back to, and the next one is waited for.
+    private UpdateResult TakeUp(int playerId, PlayerState message, out StepRefusal? refusal)
+    {
+        refusal = null;
+        var save = KeptSaveOf(playerId);
+        if (save is null && awaitSaveUntil is { } until && Turn <= until)
+        {
+            return UpdateResult.Ignored;
+        }
+
+        var hasBridge = bridges.TryGetValue(playerId, out var bridge);
+        if (!hasBridge && save is not null)
+        {
+            return TakeUpFromSave(playerId, message, save, out refusal);
+        }
+
+        if (hasBridge && bridge.LastTurn is { } bridgeTurn && message.Turn < bridgeTurn)
+        {
+            return UpdateResult.Ignored;
+        }
+
+        var verdict = hasBridge ? Judge(bridge.State, bridge.LastTurn, message, bridge.Credit, 0) : Stands(message.State);
+        if (verdict is { } refused)
+        {
+            refusal = hasBridge
+                ? Refusals(playerId).Refuse(refused, Turn, playerId, new PutBack(bridge.LastTurn ?? 0, bridge.State))
+                : Refusals(playerId).Refuse(refused, Turn, playerId, null);
+            return UpdateResult.Refused;
+        }
+
+        var takenUp = hasBridge
+            ? new Member(message.State, message.Turn, bridge.Place, bridge.Helmet, bridge.Condition, bridge.ShotTurn, bridge.Credit)
+            : new Member(message.State, message.Turn, 0, HelmetKind.Simple, Condition.Fresh, 0, new TurnCredit(Turn));
+        takenUp.Hear(message.Lamp, Turn);
+        AddTakenUp(playerId, takenUp, save?.Player.Carried ?? []);
+        return UpdateResult.TakenUp;
+    }
+
+    // The take-up from a save. A state no newer than the saved last turn is ignored. A downed player is taken up where
+    // it fell, at the saved state and last turn. Else the state is a step from the saved state, with the load of the
+    // saved carried things, credited with the client turns since the saved last turn, no more than the server's clock
+    // gave since the save (with the slack of ClockSlackClientTurns), and at most StepCheck.LongestTakeUpClientTurns
+    // (Ruling 8). A refused one puts the player back to the saved state.
+    private UpdateResult TakeUpFromSave(int playerId, PlayerState message, SavedPlayer save, out StepRefusal? refusal)
+    {
+        refusal = null;
+        var saved = save.Player;
+        if (saved.LastTurn is { } savedTurn && message.Turn <= savedTurn)
+        {
+            return UpdateResult.Ignored;
+        }
+
+        var downed = (BodyState)saved.Body == BodyState.Downed;
+        var carried = Known(saved.Carried);
+        if (!downed && ground is not null)
+        {
+            var elapsed = saved.LastTurn is { } t ? message.Turn - t : StepCheck.MaxStepClientTurns;
+            var sinceSave = Turn > save.Turn ? (ulong)(Turn - save.Turn) : 0;
+            var byClock = (sinceSave * Protocol.Protocol.ClientTurnsPerSecond / ServerTurnsPerSecond) + ClockSlackClientTurns;
+            var credited = (uint)Math.Min(Math.Min(elapsed, byClock), StepCheck.LongestTakeUpClientTurns);
+            var carriedG = Backpack.WeightG([.. carried.Select(id => CrateMeasures.Of(recipes[id]))]);
+            var verdict = StepCheck.Check(
+                ground,
+                saved.State.XCm,
+                saved.State.ZCm,
+                message.State.XCm,
+                message.State.ZCm,
+                credited,
+                Protocol.Protocol.ClientTurnsPerSecond,
+                CarriedLoad.SpeedCmPerSecond(FootSpeeds.RunCmPerSecond, carriedG),
+                [],
+                StepCheck.LongestTakeUpClientTurns);
+            if (verdict != StepVerdict.Taken)
+            {
+                refusal = Refusals(playerId).Refuse(verdict, Turn, playerId, new PutBack(saved.LastTurn ?? 0, saved.State));
+                return UpdateResult.Refused;
+            }
+        }
+
+        var takenUp = new Member(
+            downed ? saved.State : message.State,
+            downed ? saved.LastTurn : message.Turn,
+            saved.Place,
+            (HelmetKind)saved.Helmet,
+            new Condition(saved.Suit, (BodyState)saved.Body),
+            saved.ShotTurn,
+            new TurnCredit(Turn));
+        takenUp.Hear(!downed && message.Lamp, Turn);
+        var age = Turn > save.Turn ? Turn - save.Turn : 0;
+        AddTakenUp(playerId, takenUp, carried);
+        savedAges[playerId] = age;
+        return UpdateResult.TakenUp;
+    }
+
+    // The distinct ids among these whose recipe this cell knows.
+    private List<int> Known(IEnumerable<int> ids) => [.. ids.Distinct().Where(recipes.ContainsKey)];
+
+    // Makes a taken-up player a member carrying the saved copy of its things, taken off this ground but not marked as
+    // changed here, so the ledger's next things answer corrects them; it is told its backpack with that answer, or at
+    // once in a cell that knows no thing (Ruling 11).
+    private void AddTakenUp(int playerId, Member member, IEnumerable<int> carried)
+    {
+        member.Carried.AddRange(Known(carried));
+        Add(playerId, member);
+        var before = groundThings.Count;
+        groundThings = [.. groundThings.Where(t => !member.Carried.Contains(t.Id))];
+        groundChanged |= groundThings.Count != before;
+        if (recipes.Count == 0)
+        {
+            takeUpBackpacks.Add((playerId, BackpackOf(playerId)!));
+        }
+        else
+        {
+            toldWithNextAnswer[playerId] = Turn;
+        }
     }
 
     // The verdict on a state as a step from the last good one, or null when it is taken. A state at the last turn and the
@@ -1026,6 +1250,7 @@ public sealed class Cell
         expected.Remove(playerId);
         locks.Remove(playerId);
         waitingForThings.Remove(playerId);
+        Forget(playerId);
         if (!members.Remove(playerId))
         {
             return [];
@@ -1092,6 +1317,7 @@ public sealed class Cell
 
         locks.Remove(playerId);
         waitingForThings.Remove(playerId);
+        Forget(playerId);
         bridgeRefusals[playerId] = member.Refusals;
 
         bridges[playerId] = (member.State, Turn, member.LastTurn, member.State, member.Place, HowMoves(member), member.Helmet, member.Condition, member.ShotTurn, member.Credit);
@@ -1111,6 +1337,28 @@ public sealed class Cell
             ChargesWh: [.. released.Select(r => r.ChargeWh)],
             DrawnWh: [.. released.Select(r => r.DrawnWh)]);
     }
+
+    /// <summary>
+    /// Every member, in id order, as <see cref="Release"/> would hand it over, but changing nothing: no charge is released
+    /// and no bridge is made. The carried ids are a copy; <see cref="HandOver.ChargesWh"/> and
+    /// <see cref="HandOver.DrawnWh"/> are empty, for the charge is the ledger's.
+    /// </summary>
+    public IReadOnlyList<HandOver> Saves() => [.. members.Select(m => SaveOf(m.Key, m.Value))];
+
+    /// <summary>One member as <see cref="Saves"/> has it; null for a player that is not a member.</summary>
+    public HandOver? SaveOf(int playerId) => members.TryGetValue(playerId, out var member) ? SaveOf(playerId, member) : null;
+
+    private static HandOver SaveOf(int playerId, Member member) =>
+        new(
+            playerId,
+            member.State,
+            member.LastTurn,
+            Place: member.Place,
+            Helmet: (byte)member.Helmet,
+            Suit: (byte)member.Condition.Suit,
+            Body: (byte)member.Condition.Body,
+            ShotTurn: member.ShotTurn,
+            Carried: [.. member.Carried]);
 
     /// <summary>
     /// Moves a released player's bridge to a state its client sent after the release, which the cell server also
@@ -1323,6 +1571,11 @@ public sealed class Cell
         foreach (var server in shadows.Where(s => turn > s.Value.Turn && turn - s.Value.Turn > ShadowLifetimeTurns).Select(s => s.Key).ToList())
         {
             shadows.Remove(server);
+        }
+
+        foreach (var id in savedPlayers.Where(s => turn > s.Value.TakenAt && turn - s.Value.TakenAt > SavedLifetimeTurns).Select(s => s.Key).ToList())
+        {
+            savedPlayers.Remove(id);
         }
 
         foreach (var id in bridges.Where(b => turn > b.Value.Turn && turn - b.Value.Turn > BridgeLifetimeTurns).Select(b => b.Key).ToList())
@@ -1777,6 +2030,7 @@ public sealed class Cell
         bridges.Remove(playerId);
         bridgeRefusals.Remove(playerId);
         expected.Remove(playerId);
+        savedPlayers.Remove(playerId);
         DecidePerceiving();
     }
 

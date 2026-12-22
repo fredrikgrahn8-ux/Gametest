@@ -509,6 +509,34 @@ public class CodecTests
     }
 
     [Fact]
+    public void ReportAndReplyKeepThePlayersInTransit()
+    {
+        var report = Codec.DecodeInternal<OwnedReport>(Codec.EncodeInternal(new OwnedReport(2, 9, [4], null, 17, [new InTransit(7, 2)])));
+        Assert.Equal([new InTransit(7, 2)], report.Transit);
+        var reply = Codec.DecodeInternal<OwnedReply>(Codec.EncodeInternal(new OwnedReply(Verdict.Accepted, 9, SampleMap(), 17, [7])));
+        Assert.Equal([7], reply.Taken);
+    }
+
+    [Fact]
+    public void AReportAndAReplyFromBeforeTheTransitDecodeWithNone()
+    {
+        int[] players = [4];
+        var report = Codec.DecodeInternal<OwnedReport>(MessagePackSerializer.Serialize(new object[] { 2, 9L, players, Array.Empty<CellLoad>(), 17L }));
+        Assert.Empty(report.Transit);
+        var reply = Codec.DecodeInternal<OwnedReply>(MessagePackSerializer.Serialize(new object[] { (int)Verdict.Accepted, 9L, SampleMap(), 17L }));
+        Assert.Empty(reply.Taken);
+    }
+
+    [Fact]
+    public void AReportWithAPlayerBothOwnedAndInTransitIsRefused()
+    {
+        Assert.False(new OwnedReport(2, 9, [7], null, 17, [new InTransit(7, 3)]).IsValid());
+        Assert.Null(Codec.TryDecodeInternal<OwnedReport>(Codec.EncodeInternal(new OwnedReport(2, 9, [7], null, 17, [new InTransit(7, 3)]))));
+        Assert.Null(Codec.TryDecodeInternal<OwnedReport>(Codec.EncodeInternal(new OwnedReport(2, 9, [4], null, 17, [new InTransit(7, 0)]))));
+        Assert.Null(Codec.TryDecodeInternal<OwnedReport>(Codec.EncodeInternal(new OwnedReport(2, 9, [4], null, 17, [new InTransit(0, 3)]))));
+    }
+
+    [Fact]
     public void AReportWithABadLoadIsRefused()
     {
         Assert.Null(Codec.TryDecodeInternal<OwnedReport>(Codec.EncodeInternal(new OwnedReport(2, 9, [4], [new CellLoad(4, 0, 0, 1)]))));
@@ -882,7 +910,8 @@ public class CodecTests
         Assert.False(new BookRequest("", "player:1", "player:2", 1, "").IsValid());
         Assert.True(new BookRequest("k", "player:1", "player:2", 1, "").IsValid());
         Assert.False(new BookReply("", 0).IsValid());
-        Assert.False(new BookReply("k", 5).IsValid());
+        Assert.True(new BookReply("k", 5).IsValid());
+        Assert.False(new BookReply("k", 6).IsValid());
         Assert.True(new BookReply("k", 4).IsValid());
         Assert.True(new LedgerSumReply(-1, 0, 0, 0).IsValid());
         Assert.False(new LedgerSumReply(0, -1, 0, 0).IsValid());
@@ -912,6 +941,30 @@ public class CodecTests
 
         Assert.Equal(book, decoded);
         Assert.Equal(("cells", 0, 0), (decoded.Asset, decoded.XCm, decoded.ZCm));
+    }
+
+    [Fact]
+    public void ABookRequestCarriesItsSenderAndFence()
+    {
+        var book = new BookRequest("k", "player:1", "player:2", 1, "", Server: 2, Fence: 17);
+        var back = Codec.DecodeInternal<BookRequest>(Codec.EncodeInternal(book));
+        Assert.Equal((2, 17L), (back.Server, back.Fence));
+        Assert.Equal(book, back);
+    }
+
+    [Fact]
+    public void ABookRequestFromBeforeDecodesWithNoSender()
+    {
+        var old = MessagePackSerializer.Serialize(new object[] { "k", "a", "b", 1L, "r", "cells", 0, 0 });
+        var back = Codec.DecodeInternal<BookRequest>(old);
+        Assert.Equal((0, 0L), (back.Server, back.Fence));
+    }
+
+    [Fact]
+    public void ABookRequestWithANegativeServerIsNotValid()
+    {
+        Assert.False(new BookRequest("k", "a", "b", 1, "", Server: -1).IsValid());
+        Assert.True(new BookRequest("k", "a", "b", 1, "", Server: 0).IsValid());
     }
 
     [Fact]

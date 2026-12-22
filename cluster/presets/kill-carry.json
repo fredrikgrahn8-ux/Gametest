@@ -1,0 +1,12 @@
+{
+  "name": "kill-carry",
+  "clock": { "startAt": "10:00", "fixed": true },
+  "weather": { "is": "clear", "turns": false },
+  "border": { "xCm": 0, "west": 1, "east": 2 },
+  "showBorder": true,
+  "places": [ { "xCm": -15000, "zCm": 0, "headingCentiDegrees": -9000 }, { "xCm": -15000, "zCm": 200, "headingCentiDegrees": -9000 } ],
+  "crates": [ { "xCm": -15100, "zCm": 0 } ],
+  "checkpoints": [
+    { "frame": 120, "name": "kill-carry" }
+  ]
+}

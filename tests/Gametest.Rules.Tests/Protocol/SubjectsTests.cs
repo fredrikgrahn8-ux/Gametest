@@ -14,6 +14,9 @@ public class SubjectsTests
         Assert.Equal(expected, Subjects.Cell(server, kind));
 
     [Fact]
+    public void TheWorldMapSubjectIsNamed() => Assert.Equal("world.map", Subjects.WorldMap);
+
+    [Fact]
     public void TheThingsAnswersListenOutsideTheInboxPrefix()
     {
         var wildcard = Subjects.ThingsAnswers("abc123");
