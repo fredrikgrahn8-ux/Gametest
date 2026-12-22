@@ -30,7 +30,6 @@ public partial class SheetDrawer : Node
     private const float CameraDistanceMetres = 10f;
     private const string MaterialRecipe = "barrel-long";
     private const int FramesBeforeCapture = 3;
-    private const int ShutdownGraceSeconds = 5;
 
     // A candidate's page: carbines 2, 6, 10 and 14 of the list (0-based 1, 5, 9, 13): barrel-, receiver-, stock- and
     // magazine-long.
@@ -699,24 +698,5 @@ public partial class SheetDrawer : Node
         Finish(1);
     }
 
-    /// <summary>
-    /// Quits with the code. Under Wayland on the GPU the engine's own shutdown was seen to stall after every file was
-    /// written (once in about fifteen draws), so a watchdog ends the process with the same code after a few seconds.
-    /// </summary>
-    private void Finish(int code)
-    {
-        GetTree().Quit(code);
-        if (OperatingSystem.IsLinux())
-        {
-            _ = Task.Run(async () =>
-            {
-                await Task.Delay(TimeSpan.FromSeconds(ShutdownGraceSeconds));
-                GD.PrintErr($"sheet: the engine did not shut down within {ShutdownGraceSeconds} seconds; ending the process with {code}");
-                ExitNow(code);
-            });
-        }
-    }
-
-    [System.Runtime.InteropServices.LibraryImport("libc", EntryPoint = "_exit")]
-    private static partial void ExitNow(int code);
+    private void Finish(int code) => EngineExit.Quit(GetTree(), code, "sheet");
 }

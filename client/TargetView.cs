@@ -9,17 +9,19 @@ namespace Gametest.Client;
 /// <summary>
 /// The bench's view of the detailed carbine (<see cref="CarbineTarget"/>), a trial and not approved: a line of switches
 /// and figures over a 3D view with a perspective camera. The carbine is turned as if held in the hand: the camera and
-/// the light stand still, so what is seen is always lit from the viewer's upper left. The left mouse button turns it, the wheel zooms, the right or the middle
-/// button moves it, and a double click goes back to the start view, obliquely from the front right. One switch changes
-/// between today's carbine (<see cref="CarbineForm"/>) and the target in the same place, another between the sheet's flat
-/// light and daylight; neither moves the camera.
+/// the light stand still, so what is seen is always lit from the viewer's upper left. The left mouse button turns it,
+/// the wheel zooms, the right or the middle button moves it, and a double click goes back to the start view, obliquely
+/// from the front right. One switch changes between today's carbine (<see cref="CarbineForm"/>) and the target in the
+/// same place, another between the sheet's flat light and daylight; neither moves the camera. Until it is zoomed or
+/// moved by hand the whole carbine is kept in the picture, as large as it can be in the start view.
 /// </summary>
 /// <remarks>
 /// Opened by the bench's button Target, or by <c>--bench=target</c>, which also prints
 /// <c>bench: target, &lt;parts&gt; parts, &lt;triangles&gt; triangles, built in &lt;ms&gt; ms</c>. With it can be given:
 /// <list type="bullet">
-/// <item><c>--target-picture=&lt;path&gt;</c>: saves the 3D view, seen from the start view, as a PNG and quits; the exit code is 1
-/// when it could not be saved. A relative path is taken from the client's folder.</item>
+/// <item><c>--target-picture=&lt;path&gt;</c>: saves the 3D view, seen from the start view, as a PNG and quits; the
+/// exit code is 1, and a line says why, when it could not be saved. A relative path is taken from the client's
+/// folder.</item>
 /// <item><c>--target-today</c>: starts on today's carbine.</item>
 /// <item><c>--target-sheet-light</c>: starts in the sheet's light.</item>
 /// </list>
@@ -52,7 +54,6 @@ public partial class TargetView : VBoxContainer
     // How far outside the carbine's bounds the pivot can be moved.
     private const float PanMetres = 0.12f;
 
-    private static readonly Basis SideTurn = TargetScene.Turn(TargetScene.StartPitch, 0);
     private static readonly Basis StartTurn = TargetScene.Turn(TargetScene.StartPitch, TargetScene.StartYaw);
 
     private readonly TargetScene scene = new();
@@ -81,7 +82,10 @@ public partial class TargetView : VBoxContainer
     private float pitch;
     private float distance;
     private float startDistance;
-    private bool atStart = true;
+
+    // Whether the distance is the program's: near enough to fill the picture in the start view, and stepping back when
+    // the carbine is turned and needs more room. No longer once it has been zoomed or moved by hand.
+    private bool fitted = true;
 
     // Whether the whole carbine is kept in the middle; no longer once it has been moved by hand.
     private bool centred = true;
@@ -104,8 +108,20 @@ public partial class TargetView : VBoxContainer
         }
     }
 
+    /// <summary>The switch between today's carbine and the target was changed.</summary>
+    public event Action? FormSwitched;
+
+    /// <summary>Whether the target is shown, and not today's carbine.</summary>
+    public bool ShowsTarget => showsTarget;
+
     public override void _Ready()
     {
+        if (scripted && OS.GetCmdlineUserArgs().LastOrDefault(a => a.StartsWith(PictureOption, StringComparison.Ordinal)) is { } asked)
+        {
+            // First, so that whatever goes wrong after this the run ends, and says so.
+            _ = SavePicture(GetTree(), asked[PictureOption.Length..]);
+        }
+
         SizeFlagsHorizontal = SizeFlags.ExpandFill;
         SizeFlagsVertical = SizeFlags.ExpandFill;
         AddChild(BuildLine());
@@ -123,8 +139,8 @@ public partial class TargetView : VBoxContainer
     }
 
     /// <summary>
-    /// Shows the recipe's two carbines, today's in <paramref name="style"/>, in place of those shown. The camera stays,
-    /// but steps back when it still is in the start view and the new ones would not fit.
+    /// Shows the recipe's two carbines, today's in <paramref name="style"/>, in place of those shown. The camera
+    /// follows their size, in or out, unless it has been zoomed or moved by hand.
     /// </summary>
     public void ShowCarbines(CarbineRecipe recipe, CarbineStyle style)
     {
@@ -148,12 +164,7 @@ public partial class TargetView : VBoxContainer
         else
         {
             pivot = Reachable(pivot);
-        }
-
-        if (atStart)
-        {
-            startDistance = Math.Max(startDistance, FittingDistance());
-            distance = startDistance;
+            Refit();
         }
 
         Place();
@@ -167,10 +178,6 @@ public partial class TargetView : VBoxContainer
         {
             GD.Print(string.Create(
                 CultureInfo.InvariantCulture, $"bench: target, {parts.Count} parts, {triangles} triangles, built in {ms:F0} ms"));
-            if (OS.GetCmdlineUserArgs().LastOrDefault(a => a.StartsWith(PictureOption, StringComparison.Ordinal)) is { } asked)
-            {
-                _ = SavePicture(asked[PictureOption.Length..]);
-            }
         }
     }
 
@@ -200,6 +207,7 @@ public partial class TargetView : VBoxContainer
         {
             showsTarget = on;
             ApplyForm();
+            FormSwitched?.Invoke();
         }));
         switches.AddChild(NewSwitch("sheet light", "daylight", daylight, on =>
         {
@@ -303,7 +311,6 @@ public partial class TargetView : VBoxContainer
             case InputEventMouseMotion motion when (motion.ButtonMask & MouseButtonMask.Left) != 0:
                 yaw = Mathf.Wrap(yaw + motion.Relative.X * RadiansPerPixel, -Mathf.Pi, Mathf.Pi);
                 pitch = Math.Clamp(pitch + motion.Relative.Y * RadiansPerPixel, -SteepestPitch, SteepestPitch);
-                atStart = false;
                 break;
             case InputEventMouseMotion motion when (motion.ButtonMask & (MouseButtonMask.Right | MouseButtonMask.Middle)) != 0:
                 Pan(motion.Relative);
@@ -324,7 +331,7 @@ public partial class TargetView : VBoxContainer
         // From what is seen: the wish may be nearer than the carbine lets the camera come.
         distance = Math.Clamp(
             ShownDistance() * MathF.Pow(ZoomPerNotch, notches), ClosestMetres, FurthestOfStart * startDistance);
-        atStart = false;
+        fitted = false;
     }
 
     /// <summary>Moves the carbine with the pointer; the camera always looks at a point in or near its bounds.</summary>
@@ -334,20 +341,21 @@ public partial class TargetView : VBoxContainer
         {
             // The same picture, but with the pivot where the camera looks.
             pivot += TargetScene.Turn(pitch, yaw).Inverse() * new Vector3(AsideNow().X, AsideNow().Y, 0);
+            distance = ShownDistance();
+            fitted = false;
             centred = false;
         }
 
         var perPixel = 2 * ShownDistance() * Mathf.Tan(Mathf.DegToRad(TargetScene.FieldOfViewDegrees) / 2) / Math.Max(view.Size.Y, 1f);
         var moved = camera.Basis * new Vector3(-pixels.X * perPixel, pixels.Y * perPixel, 0);
         pivot = Reachable(pivot + held.Basis.Inverse() * moved);
-        atStart = false;
     }
 
     private void OnResized()
     {
-        if (atStart && target is not null)
+        if (target is not null)
         {
-            GoToStart();
+            Refit();
             Place();
         }
     }
@@ -356,11 +364,20 @@ public partial class TargetView : VBoxContainer
     {
         yaw = TargetScene.StartYaw;
         pitch = TargetScene.StartPitch;
-        pivot = bounds.GetCenter();
-        startDistance = FittingDistance();
-        distance = startDistance;
-        atStart = true;
+        fitted = true;
         centred = true;
+        Refit();
+    }
+
+    /// <summary>Works out the start view's distance for this carbine and this window, and goes there if the distance is the program's.</summary>
+    private void Refit()
+    {
+        startDistance = FittingDistance(StartTurn);
+        if (fitted)
+        {
+            pivot = bounds.GetCenter();
+            distance = startDistance;
+        }
     }
 
     private Vector3 Reachable(Vector3 point)
@@ -382,15 +399,15 @@ public partial class TargetView : VBoxContainer
             * TargetScene.Aside(points, TargetScene.Turn(pitch, yaw), pivot, shown);
     }
 
-    /// <summary>The distance at which both carbines are all in the picture in the start view, and stay so when turned to a side.</summary>
-    private float FittingDistance() => Math.Max(
-        TargetScene.FittingDistance(points, StartTurn, pivot, view.Size, StartMargin),
-        TargetScene.FittingDistance(points, SideTurn, pivot, view.Size, StartMargin));
+    /// <summary>The distance from the middle at which both carbines just are in the picture, turned like this.</summary>
+    private float FittingDistance(Basis turn) =>
+        TargetScene.FittingDistance(points, turn, bounds.GetCenter(), view.Size, StartMargin);
 
     /// <summary>The camera's distance now: the one asked for, or as near as the carbine lets it from this side.</summary>
     private float ShownDistance()
     {
-        var towards = TargetScene.Turn(pitch, yaw).Inverse() * Vector3.Back;
+        var turn = TargetScene.Turn(pitch, yaw);
+        var towards = turn.Inverse() * Vector3.Back;
         var outOfBounds = float.PositiveInfinity;
         for (var axis = 0; axis < 3; axis++)
         {
@@ -401,7 +418,8 @@ public partial class TargetView : VBoxContainer
             }
         }
 
-        return Math.Max(distance, outOfBounds + ClosestMetres);
+        var asked = fitted ? Math.Max(distance, FittingDistance(turn)) : distance;
+        return Math.Max(asked, outOfBounds + ClosestMetres);
     }
 
     /// <summary>Turns the carbine and puts the camera at the distance. The shadow map covers the carbine and no more.</summary>
@@ -410,28 +428,42 @@ public partial class TargetView : VBoxContainer
         if (target is not null)
         {
             TargetScene.Pose(
-                held, camera, sun, TargetScene.Turn(pitch, yaw), pivot, AsideNow(), ShownDistance(), bounds.Size.Length());
+                held, camera, sun, TargetScene.Turn(pitch, yaw), pivot, AsideNow(), ShownDistance(), Reach());
         }
     }
 
-    private async Task SavePicture(string path)
+    /// <summary>How far the carbine reaches from the pivot.</summary>
+    private float Reach() => points.Max(p => p.DistanceTo(pivot));
+
+    /// <summary>Saves the picture and quits. The tree waits and not the view, which can be closed meanwhile and would then never go on.</summary>
+    private async Task SavePicture(SceneTree tree, string path)
     {
-        for (var i = 0; i < TargetScene.FramesToSettle; i++)
+        try
         {
-            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        }
+            for (var i = 0; i < TargetScene.FramesToSettle; i++)
+            {
+                await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+            }
 
-        using var image = viewport.GetTexture().GetImage();
-        var error = image is null || image.IsEmpty() ? Error.Unavailable : image.SavePng(path);
-        if (error == Error.Ok)
-        {
+            if (!IsInstanceValid(this) || target is null)
+            {
+                throw new InvalidOperationException("there is no carbine to see; was the view closed?");
+            }
+
+            using var image = viewport.GetTexture().GetImage();
+            var error = image is null || image.IsEmpty() ? Error.Unavailable : image.SavePng(path);
+            if (error != Error.Ok)
+            {
+                throw new IOException(error.ToString());
+            }
+
             GD.Print($"bench: picture {path}");
+            EngineExit.Quit(tree, 0, "bench");
         }
-        else
+        catch (Exception e)
         {
-            GD.PrintErr($"bench: the picture {path} could not be saved ({error})");
+            GD.PrintErr($"bench: the picture {path} could not be saved: {e.GetType().Name}: {e.Message}");
+            EngineExit.Quit(tree, 1, "bench");
         }
-
-        GetTree().Quit(error == Error.Ok ? 0 : 1);
     }
 }

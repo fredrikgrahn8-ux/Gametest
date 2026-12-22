@@ -33,16 +33,24 @@ internal sealed class TargetScene : IDisposable
 
     private static readonly Dictionary<TargetSurface, Surface> Surfaces = new()
     {
-        [TargetSurface.Steel] = new("#5c5e61", 0.75f, 0.47f, 1f, 0f),
+        [TargetSurface.Steel] = new("#787b7f", 0.75f, 0.47f, 1f, 0f),
         [TargetSurface.Painted] = new("#4d5247", 0f, 0.8f, 1f, 0f),
         [TargetSurface.Polymer] = new("#1f2123", 0f, 0.55f, 1f, 0f),
         [TargetSurface.Rubber] = new("#070708", 0f, 1f, 1f, 0f),
         [TargetSurface.Glass] = new("#1a2a3a", 0.6f, 0.05f, 1f, 0f),
     };
 
+    // The spine carries everything else. In a darker coat of the receiver's paint it is told apart from straight at the side.
+    private const string SpinePart = "spine";
+    private static readonly Surface Spine = new("#363b32", 0f, 0.8f, 1f, 0f);
+
     // The background as given to Forward+, which maps its tones, and as it is then seen.
     private static readonly (Color Given, Color Seen) Background = (new("#7d8894"), new("#9fabb7"));
     private static readonly (Color Given, Color Seen) PaleBackground = (new("#a8b1ba"), new("#cad1d8"));
+
+    // The engine's one setting for how smooth the edges of shadows are. The project's is so coarse that the shadow along
+    // the bare barrel looks like a thread cut in it; it is finer while a scene lives, and then the project's again.
+    private const string ShadowQualitySetting = "rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality";
 
     private readonly SurfaceSet todaysSurfaces = SurfaceSets.Named("m0")!;
     private readonly List<Godot.Mesh> meshes = [];
@@ -52,6 +60,7 @@ internal sealed class TargetScene : IDisposable
     public TargetScene(bool pale = false)
     {
         Daylight = NewDaylight(pale ? PaleBackground : Background);
+        RenderingServer.DirectionalSoftShadowFilterSetQuality(RenderingServer.ShadowQuality.SoftHigh);
     }
 
     /// <summary>
@@ -72,7 +81,7 @@ internal sealed class TargetScene : IDisposable
             LightEnergy = 1.7f,
             SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly,
             ShadowEnabled = true,
-            ShadowBlur = 1f,
+            ShadowBlur = 2f,
             ShadowBias = 0.03f,
             ShadowNormalBias = 1f,
             DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal,
@@ -95,7 +104,7 @@ internal sealed class TargetScene : IDisposable
             {
                 Name = part.Name,
                 Mesh = MeshAdapter.ToArrayMesh(part.Mesh),
-                MaterialOverride = MaterialOf(Surfaces[part.Surface]),
+                MaterialOverride = MaterialOf(part.Name == SpinePart ? Spine : Surfaces[part.Surface]),
             };
             form.AddChild(instance);
             meshes.Add(instance.Mesh);
@@ -205,6 +214,8 @@ internal sealed class TargetScene : IDisposable
 
     public void Dispose()
     {
+        RenderingServer.DirectionalSoftShadowFilterSetQuality(
+            (RenderingServer.ShadowQuality)ProjectSettings.GetSettingWithOverride(ShadowQualitySetting).AsInt32());
         DropMeshes();
         foreach (var material in materials.Values)
         {

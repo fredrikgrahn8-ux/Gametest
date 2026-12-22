@@ -229,6 +229,8 @@ public partial class Bench : Control
         targetButton.SetPressedNoSignal(true);
         target = new TargetView(scripted);
         view.GetParent().AddChild(target);
+        target.FormSwitched += OfferForms;
+        OfferForms();
         ShowSingle();
     }
 
@@ -238,6 +240,14 @@ public partial class Bench : Control
         target = null;
         view.Visible = true;
         targetButton.SetPressedNoSignal(false);
+        OfferForms();
+    }
+
+    /// <summary>The list of forms is today's carbine's, and can be used when that one is shown.</summary>
+    private void OfferForms()
+    {
+        forms.Disabled = target is { ShowsTarget: true };
+        forms.TooltipText = forms.Disabled ? "today's forms only" : "";
     }
 
     /// <summary>Frees what is shown (meshes and all) and gives an empty node for what comes next.</summary>

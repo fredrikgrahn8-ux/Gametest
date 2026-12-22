@@ -112,7 +112,7 @@ internal static class TargetPages
             var distance = TargetScene.FittingDistance(points, turn, Vector3.Zero, size, TurnedMargin);
             TargetScene.Pose(
                 scene.AddTarget(viewport, parts), camera, TargetScene.AddSun(viewport), turn, Vector3.Zero,
-                TargetScene.Aside(points, turn, Vector3.Zero, distance), distance, TargetScene.Bounds(points).Size.Length());
+                TargetScene.Aside(points, turn, Vector3.Zero, distance), distance, points.Max(p => p.Length()));
             using var view = await Capture(viewport);
             page.BlitRect(view, new Rect2I(0, 0, PhoneLayout.Width, ViewHeight), new Vector2I(0, i * ViewHeight));
         }
