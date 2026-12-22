@@ -191,10 +191,12 @@ internal sealed partial class FamilyView : Control
         var cell = TargetScene.Cell(seats.Count, columns, Size);
         foreach (var (place, seat) in seats.Index())
         {
-            seat.View.Position = new Vector2(place % columns, place / columns) * cell;
-            seat.View.Size = cell;
+            // On whole pixels: a third of a window's height would leave a line between two rows.
+            var at = new Vector2(place % columns, place / columns);
+            seat.View.Position = (at * cell).Round();
+            seat.View.Size = ((at + Vector2.One) * cell).Round() - seat.View.Position;
             // Under the stock, where nothing is in its way however small the view is.
-            seat.Name.Position = new Vector2(12, cell.Y - seat.Name.Size.Y - 4);
+            seat.Name.Position = new Vector2(12, seat.View.Size.Y - seat.Name.Size.Y - 4);
         }
 
         Place();
