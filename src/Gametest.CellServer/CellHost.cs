@@ -321,49 +321,7 @@ public sealed class CellHost
             toPlayers.Add((playerId, true, message));
         }
 
-        var repair = cell.WorkedJob == JobKind.Repair;
-        foreach (var (playerId, step, way, oreLost) in cell.Finished)
-        {
-            log.WriteLine(repair
-                ? JobText.RepairDoneLine(playerId, step, way)
-                : oreLost >= 1
-                ? string.Create(CultureInfo.InvariantCulture, $"work: player {playerId} done step {step} of the silo, {WorkWays.Name(way)}; {oreLost} ore lost")
-                : string.Create(CultureInfo.InvariantCulture, $"work: player {playerId} done step {step} of the silo, {WorkWays.Name(way)}"));
-        }
-
-        // The ore the lifting hands took at the lift's finish, after the steps done.
-        foreach (var (playerId, ore, oneAnchor) in cell.Taken)
-        {
-            log.WriteLine(JobText.TakeLine(playerId, ore, oneAnchor));
-        }
-
-        // A change of the silo's hand, after the steps done: the first hand the silo ever has gets no line.
-        foreach (var change in cell.HandsChanged)
-        {
-            log.WriteLine(JobText.HandLine(change, ServerTurnsPerSecond, cell.WorkedJob));
-        }
-
-        // A change of a safe run, after the changes of hands: a stop first, then the asks in ascending player id.
-        foreach (var change in cell.SafelyChanged)
-        {
-            log.WriteLine(JobText.SafelyLine(change, cell.WorkedJob));
-        }
-
-        // A countdown that came is the row of its step and way, so the comes line tells that row's own seconds.
-        foreach (var (playerId, step, way, kind, change) in cell.Disturbed)
-        {
-            log.WriteLine(DisturbanceLine(repair, playerId, step, way, kind, change));
-        }
-
-        if (cell.LockBrokenBy >= 1)
-        {
-            log.WriteLine(JobText.LockBrokeLine(cell.LockBrokenBy));
-        }
-
-        if (cell.LockMended is { } mended)
-        {
-            log.WriteLine(JobText.LockMendedLine(mended));
-        }
+        LogWork();
 
         SendWorld(turn, toPlayers);
 
@@ -630,6 +588,57 @@ public sealed class CellHost
         }
 
         loadsToAsk.Clear();
+    }
+
+    /// <summary>
+    /// Says in the log what this turn's work did to the silo: steps done, ore taken, hands and safe runs changed,
+    /// disturbances, and the lock broken or mended, in that order.
+    /// </summary>
+    private void LogWork()
+    {
+        var repair = cell.WorkedJob == JobKind.Repair;
+        foreach (var (playerId, step, way, oreLost) in cell.Finished)
+        {
+            log.WriteLine(repair
+                ? JobText.RepairDoneLine(playerId, step, way)
+                : oreLost >= 1
+                ? string.Create(CultureInfo.InvariantCulture, $"work: player {playerId} done step {step} of the silo, {WorkWays.Name(way)}; {oreLost} ore lost")
+                : string.Create(CultureInfo.InvariantCulture, $"work: player {playerId} done step {step} of the silo, {WorkWays.Name(way)}"));
+        }
+
+        // The ore the lifting hands took at the lift's finish, after the steps done.
+        foreach (var (playerId, ore, oneAnchor) in cell.Taken)
+        {
+            log.WriteLine(JobText.TakeLine(playerId, ore, oneAnchor));
+        }
+
+        // A change of the silo's hand, after the steps done: the first hand the silo ever has gets no line.
+        foreach (var change in cell.HandsChanged)
+        {
+            log.WriteLine(JobText.HandLine(change, ServerTurnsPerSecond, cell.WorkedJob));
+        }
+
+        // A change of a safe run, after the changes of hands: a stop first, then the asks in ascending player id.
+        foreach (var change in cell.SafelyChanged)
+        {
+            log.WriteLine(JobText.SafelyLine(change, cell.WorkedJob));
+        }
+
+        // A countdown that came is the row of its step and way, so the comes line tells that row's own seconds.
+        foreach (var (playerId, step, way, kind, change) in cell.Disturbed)
+        {
+            log.WriteLine(DisturbanceLine(repair, playerId, step, way, kind, change));
+        }
+
+        if (cell.LockBrokenBy >= 1)
+        {
+            log.WriteLine(JobText.LockBrokeLine(cell.LockBrokenBy));
+        }
+
+        if (cell.LockMended is { } mended)
+        {
+            log.WriteLine(JobText.LockMendedLine(mended));
+        }
     }
 
     // The log line of a disturbance change: the repair's own, except for a countdown that was answered or let go.
