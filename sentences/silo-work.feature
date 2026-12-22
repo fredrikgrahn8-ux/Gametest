@@ -67,7 +67,7 @@ Feature: The silo's work
 
   Scenario: Fast loses a tenth of the ore, and I was told
     Given fast chosen
-    When I do all four steps
+    When the vessel is done
     Then 900 of 1000 ore are left, and the loss is booked once
 
   Scenario: The price is that of the way the step is finished in
