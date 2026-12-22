@@ -1,4 +1,5 @@
 using Gametest.Logic.Things;
+using static Gametest.Logic.Tests.ThrowAssert;
 using Xunit;
 
 namespace Gametest.Logic.Tests.Things;
@@ -52,12 +53,5 @@ public class DurabilityTests
         Named("max", Assert.Throws<ArgumentOutOfRangeException>(() => new Durability(0, 101)));
         Named("now", Assert.Throws<ArgumentOutOfRangeException>(() => new Durability(-1, 5)));
         Named("now", Assert.Throws<ArgumentOutOfRangeException>(() => new Durability(6, 5)));
-    }
-
-    private static void Named(string parameter, ArgumentException thrown)
-    {
-        Assert.Equal(parameter, thrown.ParamName);
-        string reason = thrown.Message.Split(" (Parameter", StringSplitOptions.None)[0].Trim();
-        Assert.NotEmpty(reason);
     }
 }

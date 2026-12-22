@@ -77,11 +77,17 @@ public static class JobText
     public static string WayLine(WorkWay way, WorkStep step, int ore, bool chosen, bool oneAnchor = false, bool breaks = false)
     {
         ArgumentNullException.ThrowIfNull(step);
+        return Way(way, step, Price(ore) + (oneAnchor ? ", one anchor point" : string.Empty) + (breaks ? ", breaks the lock" : string.Empty), chosen);
+    }
+
+    // A way's line from its price text: the way, seconds, how far it is heard and felt, the price, and whether it is chosen.
+    private static string Way(WorkWay way, WorkStep step, string price, bool chosen)
+    {
         var heard = Sensing.ReachCm(step.Sound, 100) / CentimetresPerMetre;
         var felt = Sensing.ReachCm(step.Vibration, 100) / CentimetresPerMetre;
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"{WorkWays.Name(way)} · {step.Seconds} s · heard to {heard} m, felt to {felt} m · {Price(ore)}{(oneAnchor ? ", one anchor point" : string.Empty)}{(breaks ? ", breaks the lock" : string.Empty)}{(chosen ? " · chosen" : string.Empty)}");
+            $"{WorkWays.Name(way)} · {step.Seconds} s · heard to {heard} m, felt to {felt} m · {price}{(chosen ? " · chosen" : string.Empty)}");
     }
 
     /// <summary>The step the player is on: <see cref="JobNow.Step"/>, else the steps done.</summary>
@@ -92,6 +98,11 @@ public static class JobText
         ArgumentNullException.ThrowIfNull(job);
         return Math.Clamp(job.Step ?? job.StepsDone, 0, CountOf(job));
     }
+
+    /// <summary>Whether the job has no step left to work.</summary>
+    /// <param name="job">The job; null before the server has told one, which is not done.</param>
+    /// <returns>True when all of its steps are done.</returns>
+    public static bool Done(JobNow? job) => job is not null && StepOf(job) >= CountOf(job);
 
     /// <summary>The steps done, a bit per step: <see cref="JobNow.DoneSteps"/>, else the first steps done.</summary>
     /// <param name="job">The job.</param>
@@ -106,8 +117,8 @@ public static class JobText
     /// <param name="stepsDone">How many steps are done, 0 to 4.</param>
     /// <param name="way">The chosen way.</param>
     /// <param name="ore">The ore in the silo, clamped to 0 to <see cref="Silo.Ore"/>.</param>
-    /// <returns>The lines.</returns>
     /// <param name="lockBreaks">Whether to say which steps break the lock.</param>
+    /// <returns>The lines.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="stepsDone"/> is not 0 to 4.</exception>
     public static IReadOnlyList<string> Steps(int stepsDone, WorkWay way, int ore, bool lockBreaks = false)
     {
@@ -235,12 +246,7 @@ public static class JobText
             {
                 var lost = steps[step].MaxLost(shown);
                 var price = lost >= 1 ? string.Create(CultureInfo.InvariantCulture, $"lowers its maximum {lost} more") : "spares the lock";
-                var wayStep = steps[step].In(shown);
-                var heard = Sensing.ReachCm(wayStep.Sound, 100) / CentimetresPerMetre;
-                var felt = Sensing.ReachCm(wayStep.Vibration, 100) / CentimetresPerMetre;
-                lines.Add(string.Create(
-                    CultureInfo.InvariantCulture,
-                    $"{WorkWays.Name(shown)} · {wayStep.Seconds} s · heard to {heard} m, felt to {felt} m · {price}{(shown == way ? " · chosen" : string.Empty)}"));
+                lines.Add(Way(shown, steps[step].In(shown), price, shown == way));
             }
         }
 

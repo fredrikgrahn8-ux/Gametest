@@ -1023,7 +1023,6 @@ public class CodecTests
         var sent = new JobNow(3, 0, false, (byte)JobPause.SecondHand, 2, 900, SafelyWhy: 9);
         var back = Assert.IsType<JobNow>(MessagePackSerializer.Deserialize<IMessage>(MessagePackSerializer.Serialize<IMessage>(sent)));
         Assert.Equal(5, back.Pause);
-        Assert.Equal((byte)JobPause.SecondHand, back.Pause);
         Assert.Equal(9, back.SafelyWhy);
     }
 

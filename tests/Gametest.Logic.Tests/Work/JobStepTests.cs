@@ -1,4 +1,5 @@
 using Gametest.Logic.Work;
+using static Gametest.Logic.Tests.ThrowAssert;
 using Xunit;
 
 namespace Gametest.Logic.Tests.Work;
@@ -137,12 +138,5 @@ public class JobStepTests
         Named("Safe", Assert.Throws<ArgumentNullException>(() => new JobStep(Make("x", 1), Make("x", 1), null!)));
         Named("Fast", Assert.Throws<ArgumentNullException>(() => new JobStep(null!, Make("x", 1), Make("x", 1))));
         Named("Quiet", Assert.Throws<ArgumentNullException>(() => new JobStep(Make("x", 1), null!, Make("x", 1))));
-    }
-
-    private static void Named(string parameter, ArgumentException thrown)
-    {
-        Assert.Equal(parameter, thrown.ParamName);
-        string reason = thrown.Message.Split(" (Parameter", StringSplitOptions.None)[0].Trim();
-        Assert.NotEmpty(reason);
     }
 }

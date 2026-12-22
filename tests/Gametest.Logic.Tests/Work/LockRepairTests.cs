@@ -1,5 +1,6 @@
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
+using static Gametest.Logic.Tests.ThrowAssert;
 using Xunit;
 
 namespace Gametest.Logic.Tests.Work;
@@ -70,8 +71,6 @@ public class LockRepairTests
         Assert.Equal(new Durability(70, 80), LockRepair.Mended(0));
         Assert.Equal(new Durability(70, 70), LockRepair.Mended(10));
         Assert.Equal(new Durability(50, 50), LockRepair.Mended(30));
-        var ex = Assert.Throws<ArgumentOutOfRangeException>(() => LockRepair.Mended(-1));
-        Assert.Equal("lowered", ex.ParamName);
-        Assert.False(string.IsNullOrEmpty(ex.Message));
+        Named("lowered", Assert.Throws<ArgumentOutOfRangeException>(() => LockRepair.Mended(-1)));
     }
 }

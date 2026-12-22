@@ -102,6 +102,17 @@ public class CellTakeOreTests
     }
 
     [Fact]
+    public void AThirdMemberHoldingTheLiftTooTakesNoShare()
+    {
+        var cell = LiftNext(count: 3);
+        var taken = Steps(cell, 701, 900, Holds(1), Holds(2), Holds(3));
+
+        Assert.Equal(4, cell.JobOf(1)!.StepsDone);
+        Assert.Equal([(900u, (1, 450, true)), (900u, (2, 450, true))], taken);
+        Assert.Equal(0, cell.OreCarried(3));
+    }
+
+    [Fact]
     public void TheOreIsTakenOnce()
     {
         var (cell, _) = Lifted();

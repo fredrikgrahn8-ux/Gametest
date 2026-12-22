@@ -247,6 +247,33 @@ public class CellTwoHandsTests
     }
 
     [Fact]
+    public void AThirdArrivingWhileBothLiftSlotsAreTakenIsToldOfAnotherHand()
+    {
+        var (cell, log) = LiftNext(count: 3);
+        Steps(cell, 701, 800, log, Holds(1), LetGo(2), LetGo(3));
+        Steps(cell, 801, 830, log, Holds(1), Holds(2), Holds(3));
+
+        Assert.Equal((byte)JobPause.None, cell.JobOf(1)!.Pause);
+        Assert.Equal((byte)JobPause.None, cell.JobOf(2)!.Pause);
+        Assert.Equal((byte)JobPause.OtherHand, cell.JobOf(3)!.Pause);
+    }
+
+    [Fact]
+    public void AThirdIsToldOfAnotherHandWhenOneKeeperIsNotStandingStill()
+    {
+        var (cell, log) = LiftNext(count: 3);
+        Steps(cell, 701, 800, log, Holds(1), LetGo(2), LetGo(3));
+        for (var turn = 801u; turn <= 830; turn++)
+        {
+            // Member 1 walks to and fro within reach, 30 cm a turn, with F held.
+            var walking = Holds(1) with { X = AtX + (turn % 2 == 1 ? 30 : 0) };
+            Steps(cell, turn, turn, log, walking, Holds(2), Holds(3));
+            Assert.Equal((byte)JobPause.NotStill, cell.JobOf(1)!.Pause);
+            Assert.Equal((byte)JobPause.OtherHand, cell.JobOf(3)!.Pause);
+        }
+    }
+
+    [Fact]
     public void TwoCellsLiftAlike()
     {
         var runs = new[] { LiftNext(count: 3), LiftNext(count: 3, reversed: true) };

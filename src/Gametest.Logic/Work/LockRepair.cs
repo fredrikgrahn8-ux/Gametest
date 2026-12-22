@@ -22,10 +22,18 @@ public static class LockRepair
     /// <summary>The three steps, in order.</summary>
     public static IReadOnlyList<JobStep> Steps { get; } =
     [
-        new(new WorkStep("open the cover", 20, 60, 20), new WorkStep("open the cover", 90, 5, 2), new WorkStep("open the cover", 50, 20, 5), FastMaxLoss: 10),
-        new(new WorkStep("mend the springs", 30, 40, 10), new WorkStep("mend the springs", 150, 5, 1), new WorkStep("mend the springs", 90, 15, 3), FastMaxLoss: 10),
-        new(new WorkStep("set and test it", 25, 30, 5), new WorkStep("set and test it", 75, 5, 1), new WorkStep("set and test it", 40, 10, 2), FastMaxLoss: 10),
+        Row("open the cover", fast: (20, 60, 20), quiet: (90, 5, 2), safe: (50, 20, 5)),
+        Row("mend the springs", fast: (30, 40, 10), quiet: (150, 5, 1), safe: (90, 15, 3)),
+        Row("set and test it", fast: (25, 30, 5), quiet: (75, 5, 1), safe: (40, 10, 2)),
     ];
+
+    // A step in its three ways, each as seconds, sound and vibration; fast lowers the lock's maximum by 10.
+    private static JobStep Row(string name, (int Seconds, int Sound, int Vibration) fast, (int Seconds, int Sound, int Vibration) quiet, (int Seconds, int Sound, int Vibration) safe) =>
+        new(
+            new WorkStep(name, fast.Seconds, fast.Sound, fast.Vibration),
+            new WorkStep(name, quiet.Seconds, quiet.Sound, quiet.Vibration),
+            new WorkStep(name, safe.Seconds, safe.Sound, safe.Vibration),
+            FastMaxLoss: 10);
 
     /// <summary>The lock before it is mended: worn as the silo's lock is, of a hundred.</summary>
     public static Durability Whole => new(100 - Silo.Numbers.LockWearPercent, 100);
