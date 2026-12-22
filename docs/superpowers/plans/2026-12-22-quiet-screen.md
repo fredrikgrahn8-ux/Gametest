@@ -39,8 +39,8 @@
 
 **Interfaces — produces:** `GuiItem(GuiKind Kind, GuiPlace Place, string Key, string Title, IReadOnlyList<string> Facts, string? Why, float? Progress)`; `GuiNow.Of(GuiState state, Learned learned, bool more) : IReadOnlyList<GuiItem>`; `Learned.Times(string kind)`, `Learned.With(string kind)`, read and written as text; `GuiLimits.Read(string json)`.
 
-- [ ] Failing tests: empty hands and nothing near give no item; something in hand gives the resting dots and nothing else; a silo in reach gives one card; a countdown takes the card's place and names the key that answers; never more than three things, whatever is true at once, and the least important one waits; the fourth time a kind is shown it has no *why*, and it has it again with `more`; every state in the list of states keeps the word limits; a broken file of what is learned reads as nothing learned.
-- [ ] Implement. Commit.
+- [x] Failing tests: empty hands and nothing near give no item; something in hand gives the resting dots and nothing else; a silo in reach gives one card; a countdown takes the card's place and names the key that answers; never more than three things, whatever is true at once, and the least important one waits; the fourth time a kind is shown it has no *why*, and it has it again with `more`; every state in the list of states keeps the word limits; a broken file of what is learned reads as nothing learned.
+- [x] Implement. Commit.
 
 ### Task 2: One style, one view
 
@@ -48,16 +48,16 @@
 
 **Interfaces — consumes:** `GuiItem`. **Produces:** `GuiView.Show(IReadOnlyList<GuiItem>)`.
 
-- [ ] Failing test: no file under `client/Gui/` but `GuiStyle.cs` holds a colour, a font size or a typeface. (Today's lines in `Match.cs` are listed as exceptions, and the list may only get shorter.)
-- [ ] The view: card, line of progress, edge notice, target and lock, dots, unfolded row, bag. The darkening is a soft gradient. Coming and going take 0.2 s. Commit.
+- [x] Failing test: no file under `client/Gui/` but `GuiStyle.cs` holds a colour, a font size or a typeface. (Today's lines in `Match.cs` are listed as exceptions, and the list may only get shorter.)
+- [x] The view: card, line of progress, edge notice, target and lock, dots, unfolded row, bag. The darkening is a soft gradient. Coming and going take 0.2 s. Commit.
 
 ### Task 3: The bench's page and the measuring
 
 **Files:** Create `client/Gui/GuiBench.cs`; modify `client/Bench.cs`.
 
-- [ ] A button **Interface**: twelve states over three backdrops (sand at noon, sky, dusk), a switch *first times / known*, and Alt. The list of states: empty hands; carbine at rest; heard by the buoy; a thing to pick up; the wrong tool in hand; the silo's lock; working; the lock counts; the lift needs a second hand; combat; the bag; Alt held in combat.
-- [ ] `--gui-check` prints for each state: things, words, covered share, smallest text, least contrast, and *ok* or what breaks which number; exit 1 when one is broken. Covered is what darkens or hides a pixel by a quarter or more. Contrast is measured in the drawn picture.
-- [ ] Looked at, at three window sizes, at least three times; a fresh eye says of six states what one can do and why. Commit. Draft.
+- [x] A button **Interface**: twelve states over three backdrops (sand at noon, sky, dusk), a switch *first times / known*, and Alt. The list of states: empty hands; carbine at rest; heard by the buoy; a thing to pick up; the wrong tool in hand; the silo's lock; working; the lock counts; the lift needs a second hand; combat; the bag; Alt held in combat.
+- [x] `--gui-check` prints for each state: things, words, covered share, smallest text, least contrast, and *ok* or what breaks which number; exit 1 when one is broken. Covered is what darkens or hides a pixel by a quarter or more. Contrast is measured in the drawn picture.
+- [x] Looked at, at three window sizes, at least three times; a fresh eye says of six states what one can do and why. Commit. Draft.
 
 **The owner then:** looks on their own machine; writes `look/gui.md` and `thresholds/gui.json` from the drafts below; and approves the stills. The step in `.github/` that draws and compares the stills is given as text, since the AI may not change that folder.
 
