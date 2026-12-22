@@ -20,20 +20,7 @@ public static class ShapeChecks
             return false;
         }
 
-        var points = new Dictionary<(long, long, long), int>();
-        var welded = new int[vertexCount];
-        for (var i = 0; i < vertexCount; i++)
-        {
-            var key = (Snap(mesh.Positions[i * 3]), Snap(mesh.Positions[i * 3 + 1]), Snap(mesh.Positions[i * 3 + 2]));
-            if (!points.TryGetValue(key, out var id))
-            {
-                id = points.Count;
-                points.Add(key, id);
-            }
-
-            welded[i] = id;
-        }
-
+        var welded = Weld(mesh);
         var edges = new HashSet<(int From, int To)>();
         for (var t = 0; t < mesh.Indices.Length; t += 3)
         {
@@ -47,6 +34,26 @@ public static class ShapeChecks
         }
 
         return edges.All(e => edges.Contains((e.To, e.From)));
+    }
+
+    /// <summary>Which point each vertex is at: vertices at the same position have the same number.</summary>
+    internal static int[] Weld(Mesh mesh)
+    {
+        var points = new Dictionary<(long, long, long), int>();
+        var welded = new int[mesh.Positions.Length / 3];
+        for (var i = 0; i < welded.Length; i++)
+        {
+            var key = (Snap(mesh.Positions[i * 3]), Snap(mesh.Positions[i * 3 + 1]), Snap(mesh.Positions[i * 3 + 2]));
+            if (!points.TryGetValue(key, out var id))
+            {
+                id = points.Count;
+                points.Add(key, id);
+            }
+
+            welded[i] = id;
+        }
+
+        return welded;
     }
 
     /// <summary>The signed volume enclosed, in cubic metres; positive when the triangles wind outward.</summary>
@@ -120,5 +127,6 @@ public static class ShapeChecks
         return (min, max);
     }
 
-    private static long Snap(float value) => (long)Math.Round(value / WeldMetres);
+    /// <summary>The coordinate in whole steps of the distance under which two positions are one.</summary>
+    internal static long Snap(float value) => (long)Math.Round(value / WeldMetres);
 }
