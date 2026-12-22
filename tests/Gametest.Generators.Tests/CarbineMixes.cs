@@ -24,12 +24,12 @@ internal static class CarbineMixes
     public static readonly CarbineRecipe[] Every = [.. Ends, .. Listed, .. Inner];
 
     /// <summary>
-    /// The recipes for what costs too much to ask for every one. A sight is shaped by its height and by nothing else, and is asked at
-    /// every height there is. The others are asked inside the ranges, where nobody has looked, and at sixteen of the ends: every
+    /// The recipes for what costs too much to ask for every one. A sight is shaped by its height most of all, and is asked at
+    /// every height there is, and for a telescope, which is as long as the receiver lets it be, at the lengths inside the ranges too. The others are asked inside the ranges, where nobody has looked, and at sixteen of the ends: every
     /// combination of what shapes a handguard, and of the stock's length with the receiver's height.
     /// </summary>
     public static CarbineRecipe[] ShapesOf(CarbineSlot slot) => slot == CarbineSlot.Sight
-        ? [.. Enumerable.Range(30, 41).Select(height => new CarbineRecipe(360, 210, 260, 65, 240, 175, 180, height, seed: 1))]
+        ? [.. Enumerable.Range(30, 41).Select(height => new CarbineRecipe(360, 210, 260, 65, 240, 175, 180, height, seed: 1)), .. Inner]
         : [.. Inner, .. Enumerable.Range(0, 16).Select(bits => Ends[bits | (int.PopCount(bits & 11) & 1) << 4])];
 
     /// <summary>The library's parts for a slot, the retired too, and last the one that only the tests know of.</summary>

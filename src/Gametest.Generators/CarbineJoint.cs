@@ -50,7 +50,8 @@ public sealed record CarbinePoint(string Name, double X, double Y, double Within
 /// out, and is bare for a stretch.</item>
 /// <item><b>Sight.</b> Stands on the rail: its foot reaches under the teeth's tops, H / 2 + 5.5, and covers all of the
 /// rail that it asks to have bare, which is 16 wide; the teeth are 21.2. Frozen: the sight line. Looking forward along it the eye
-/// meets glass, whose middle is within 1 of the line, or a post at most 8 wide, whose tip is.</item>
+/// meets glass, whose middle is within 1 of the line, or a post at most 8 wide, whose tip is. The room goes to the axis + <see cref="OverTheSight"/>, but over the axis + <see cref="SightBody"/>
+/// there is only what folds up out of the way, as a cap over a lens does: seen along the bore no more than <see cref="ThinOverTheSight"/> of it is in a line, so that it is never a wall beside what is looked at.</item>
 /// <item><b>Muzzle.</b> Goes round the barrel, of radius e, behind where the part says that it ends. Frozen: the muzzle. The part's foremost
 /// point is at x = M.</item>
 /// </list>
@@ -67,6 +68,15 @@ public sealed record CarbineJoint(CarbineSlot Slot, CarbineBox Socket, CarbineBo
 {
     /// <summary>The most triangles of the carbine's own bodies.</summary>
     public const int CommonTriangles = 1950;
+
+    /// <summary>How far over its axis the body of a sight may reach: a wide lens and its tube.</summary>
+    public const double SightBody = 34;
+
+    /// <summary>How far over its axis anything of a sight may reach: a cap as wide as the widest lens, standing on its tube, has room.</summary>
+    public const double OverTheSight = 80;
+
+    /// <summary>How much of what stands over a sight's body may be behind each other along the bore: two folded caps, leaning.</summary>
+    public const double ThinOverTheSight = 24;
 
     /// <summary>How much further down than what the hand lies against something else may reach, such as ribs between the fingers.</summary>
     public const double BelowTheHand = 3;
@@ -96,7 +106,7 @@ public sealed record CarbineJoint(CarbineSlot Slot, CarbineBox Socket, CarbineBo
             CarbineSlot.Sight => new(
                 slot,
                 new(13, r - 8, top - 1.5, m.RailTop, 10.6),
-                new(14, r - 9, top, axis + 80, 34),
+                new(14, r - 9, top, axis + OverTheSight, 34),
                 new("sight line", sight.X, sight.Y, 1),
                 800),
             CarbineSlot.Muzzle => new(

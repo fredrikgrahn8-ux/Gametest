@@ -269,6 +269,11 @@ internal sealed class CarbineRules
             yield return $"does not honour the frozen point {joint.Frozen.Name}";
         }
 
+        if (part.Slot == CarbineSlot.Sight && StandsLikeAWall(own))
+        {
+            yield return "stands like a wall over its body";
+        }
+
         if (part.Slot == CarbineSlot.Sight && !CoversTheRail(part.BareRail, own))
         {
             yield return "leaves the rail bare where its foot is not";
@@ -490,6 +495,28 @@ internal sealed class CarbineRules
 
     /// <summary>Whether a point is inside any of a body's pieces, which may be inside each other.</summary>
     private bool Holds(Body body, Vector3 point) => body.Pieces.Any(k => MeshGeometry.Inside(pieces[k].Solid, point));
+
+    /// <summary>Whether more is behind each other along the bore, over a sight's body, than what folds up may be: see <see cref="CarbineJoint"/>.</summary>
+    private bool StandsLikeAWall(Body[] own)
+    {
+        var over = (float)(layout.SightAxis + CarbineJoint.SightBody);
+        var high = own.Where(b => b.Solid.Box.Max.Y > over * Millimetre).ToArray();
+        for (var up = 0.7f; high.Length > 0 && up < CarbineJoint.OverTheSight - CarbineJoint.SightBody; up += 5)
+        {
+            for (var z = -33.3f; z < 34; z += 4)
+            {
+                var from = new Vector3(-1, (over + up) * Millimetre, z * Millimetre);
+                // In at one crossing and out at the next.
+                var solid = high.Sum(b => MeshGeometry.Crossings(b.Solid, from, Vector3.UnitX).Chunk(2).Sum(way => way.Length == 2 ? way[1] - way[0] : 0));
+                if (solid > CarbineJoint.ThinOverTheSight * Millimetre)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>Whether the sight's foot is over all of the rail that has no teeth for it, down past where their tops were.</summary>
     private bool CoversTheRail(double bare, Body[] own)
