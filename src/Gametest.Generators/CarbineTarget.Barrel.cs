@@ -13,9 +13,12 @@ public static partial class CarbineTarget
     /// not seen, and so it goes straight there from the one depth to the other. A stock may lengthen it rearward and a
     /// handguard forward, and it is then one piece with no joint; else it stops inside the bands.
     /// </summary>
-    private static TargetPart Spine(CarbineLayout m, CarbineParts parts)
+    private static TargetPart Spine(CarbineLayout m, CarbineParts parts) =>
+        Spine(m, parts, new(SpineBack, m.Top - 25, m.Top), new(m.Receiver, m.BarrelClear, m.Top));
+
+    /// <summary>A spine that passes these sections on the receiver, and goes on where the parts lengthen it.</summary>
+    internal static TargetPart Spine(CarbineLayout m, CarbineParts parts, params SpineSection[] own)
     {
-        SpineSection[] own = [new(SpineBack, m.Top - 25, m.Top), new(m.Receiver, m.BarrelClear, m.Top)];
         var sections = own.Concat(parts.All.SelectMany(p => p.Spine(m))).OrderBy(s => s.X).Select(s => new Section(
             s.X, s.Bottom, s.Top, HalfBottom: 15.5, HalfTop: 13, RadiusTop: 5, RadiusBottom: 0));
         return new("spine", Along(3, 0, [.. sections]), Treatment.PaintedDark);
@@ -29,7 +32,7 @@ public static partial class CarbineTarget
     }
 
     /// <summary>The bands round the receiver's two ends. A stock and a handguard begin inside them.</summary>
-    private static IEnumerable<TargetPart> Bands(CarbineLayout m, Treatment treatment)
+    internal static IEnumerable<TargetPart> Bands(CarbineLayout m, Treatment treatment)
     {
         Section Clamp(double x, double less) => new(
             x, -0.37 * m.Height - CarbineLayout.BandProud + less, m.Top + CarbineLayout.BandProud - 1 - less,
@@ -48,7 +51,7 @@ public static partial class CarbineTarget
         return Along(2, 2, Edge(from, 2), Edge(from + 2, 0), Edge(to - 2, 0), Edge(to, 2));
     }
 
-    private static TargetPart Rail(CarbineLayout m, CarbineParts parts)
+    internal static TargetPart Rail(CarbineLayout m, CarbineParts parts)
     {
         const int places = 12;
         const double length = 7;

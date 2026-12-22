@@ -84,7 +84,7 @@ public static partial class CarbineTarget
     }
 
     /// <summary>A grip's section: between an oval and a box with round ends, 16 points.</summary>
-    private static (float U, float V)[] Oval(double width, double length)
+    internal static (float U, float V)[] Oval(double width, double length)
     {
         const int points = 16;
         return [.. Enumerable.Range(0, points).Select(i =>

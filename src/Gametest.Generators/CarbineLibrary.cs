@@ -44,7 +44,7 @@ public static class CarbineLibrary
     ];
 
     /// <summary>Every frame, the retired included, in the order in which they are offered. Their keys are for ever, as the parts'.</summary>
-    public static IReadOnlyList<WeaponFrame> AllFrames { get; } = [CarbineTarget.Frame];
+    public static IReadOnlyList<WeaponFrame> AllFrames { get; } = [CarbineTarget.Frame, RifleFrame.Frame];
 
     /// <summary>The frames that are offered, in order: not the retired.</summary>
     public static IReadOnlyList<WeaponFrame> Frames => [.. AllFrames.Where(f => !f.IsRetired)];

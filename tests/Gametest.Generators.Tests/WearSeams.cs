@@ -26,6 +26,19 @@ internal readonly record struct WearSeams(float Widest, int Apart, int Points)
     // The angle from which the client has an edge sharp.
     private const float Crease = 35f;
 
+    /// <summary>What is wrong with the seams of some bodies together, of which so many may be apart; empty when nothing is.</summary>
+    public static string Fault(IEnumerable<TargetPart> bodies, float most)
+    {
+        var seams = bodies.Select(b => (b.Name, Seams: Of(b.Mesh))).ToArray();
+        var (widest, busiest) = (seams.MaxBy(s => s.Seams.Widest), seams.MaxBy(s => s.Seams.Apart));
+        var share = seams.Sum(s => s.Seams.Apart) / (float)Math.Max(seams.Sum(s => s.Seams.Points), 1);
+        return string.Join("; ", new[]
+        {
+            widest.Seams.Widest > MostApart ? $"{widest.Name} has its wear {widest.Seams.Widest * 1000:F2} mm apart in a seam" : "",
+            share > most ? $"{share * 1000:F1} of a thousand points are apart and not {most * 1000:F0}, most of them on {busiest.Name}" : "",
+        }.Where(fault => fault.Length > 0));
+    }
+
     /// <summary>Looks along every edge that is not sharp.</summary>
     public static WearSeams Of(Mesh mesh)
     {

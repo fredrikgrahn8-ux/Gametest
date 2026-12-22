@@ -39,19 +39,37 @@ public class WeaponFrameTests
         Assert.Equal(hash, Convert.ToHexString(SHA256.HashData(Encoding.ASCII.GetBytes(text))));
     }
 
-    /// <summary>Broad for the frame that no other test asks of, and for the carbine see <see cref="CarbinePartsTests"/>.</summary>
+    /// <summary>Of the carbine, whose sizes are the recipe's, this and more is asked in <see cref="CarbinePartsTests"/>.</summary>
     [Fact]
-    public void AFrameThatOnlyATestKnowsTakesEveryPart()
+    public void EveryPartFitsEveryFrame()
     {
         Assert.DoesNotContain(CarbineLibrary.AllFrames, f => f.Key == PlainFrame.Frame.Key || f.Name == PlainFrame.Frame.Name);
-        AssertEveryPartFits(PlainFrame.Frame);
+        // Every part in the standard's place in some sizes, and every two parts together in the usual one.
+        var asked = Frames.Where(f => f != CarbineTarget.Frame)
+            .SelectMany(f => WeaponSizes.Some(f).Select(size => (Frame: f, Size: size, IsUsual: size == f.Range.Usual))).ToArray();
+        string[] wrong = [.. asked.AsParallel().SelectMany(a =>
+        {
+            var rules = new CarbineRules(a.Frame, a.Size);
+            var choices = Enum.GetValues<CarbineSlot>().SelectMany(CarbineMixes.In).Select(CarbineLibrary.Standard.With);
+            return (a.IsUsual ? choices.Concat(CarbineMixes.EveryPair()) : choices).Select(rules.Report).Where(r => r.Length > 0).Concat(rules.FrameFaults()).ToArray();
+        })];
+        Assert.True(wrong.Length == 0, $"{wrong.Length} weapons break a rule:\n{string.Join("\n", wrong.Take(12))}");
     }
+
+    /// <summary>As narrow and as few as a part's: see <see cref="WearSeams"/>.</summary>
+    [Fact]
+    public void TheSeamsInTheWearOfAFramesOwnBodiesAreNarrowAndFew() => Assert.All(
+        from frame in CarbineLibrary.AllFrames from size in WeaponSizes.Inner(frame).Take(6) select (frame, size), asked =>
+        {
+            var bodies = asked.frame.Build(asked.frame.Layout(asked.size), CarbineLibrary.Standard, CarbineLibrary.AllFinishes[0]);
+            Assert.Equal("", WearSeams.Fault(bodies, WearSeams.MostOfAPart));
+        });
 
     /// <summary>Every key that has ever been released: see the parts' list in <see cref="CarbinePartsTests"/>.</summary>
     [Fact]
     public void EveryFrameEverReleasedIsStillThere()
     {
-        string[] released = ["frame-carbine"];
+        string[] released = ["frame-carbine", "frame-rifle"];
         Assert.All(released, key => Assert.Equal(key, CarbineLibrary.FindFrame(key).Key));
         Assert.Equal(CarbineLibrary.AllFrames.Select(f => f.Key).Order(StringComparer.Ordinal), released.Order(StringComparer.Ordinal));
         Assert.Equal(CarbineLibrary.AllFrames.Count, CarbineLibrary.AllFrames.Select(f => f.Name).Distinct().Count());
@@ -109,18 +127,5 @@ public class WeaponFrameTests
         Assert.Throws<ArgumentNullException>(() => PlainFrame.Frame.WornPlaces(size, null!));
         Assert.Throws<ArgumentNullException>(() => WeaponSize.Of((CarbineRecipe)null!));
         Assert.Throws<ArgumentException>(() => WeaponSize.Of([1, 2, 3]));
-    }
-
-    /// <summary>Every part in the standard's place in some sizes, and every two parts together in the usual one.</summary>
-    private static void AssertEveryPartFits(WeaponFrame frame)
-    {
-        var alone = WeaponSizes.Some(frame).AsParallel().SelectMany(size =>
-        {
-            var rules = new CarbineRules(frame, size);
-            return Enum.GetValues<CarbineSlot>().SelectMany(CarbineMixes.In).Select(part => rules.Report(CarbineLibrary.Standard.With(part))).ToArray();
-        }).ToArray();
-        var usual = new CarbineRules(frame, frame.Range.Usual);
-        string[] wrong = [.. alone.Concat(CarbineMixes.EveryPair().Select(usual.Report)).Where(r => r.Length > 0)];
-        Assert.True(wrong.Length == 0, $"{wrong.Length} weapons break a rule:\n{string.Join("\n", wrong.Take(12))}");
     }
 }

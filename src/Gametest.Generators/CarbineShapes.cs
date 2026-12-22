@@ -398,6 +398,81 @@ internal static class CarbineShapes
         }), Treatment.CastSteel);
     }
 
+    /// <summary>
+    /// An opening in the side of a <see cref="Drum"/>: from one of its rings to another, from one of its sides to another, and so deep.
+    /// </summary>
+    internal readonly record struct Pocket(int FromRing, int ToRing, int FromSide, int ToSide, double Depth);
+
+    /// <summary>
+    /// A round solid about the bore through rings of (x, radius) from back to front, with openings sunk into its side: their floors are round
+    /// about the bore too, and their walls straight in towards it. The sides are counted from the right, where the first begins at the bore's height, and upwards.
+    /// No opening may reach an end or touch another.
+    /// </summary>
+    internal static Mesh Drum(int sides, (double X, double Radius)[] rings, params Pocket[] pockets)
+    {
+        var mesh = new MeshBuilder();
+        double Depth(int ring, int side) => pockets
+            .Where(p => ring >= p.FromRing && ring < p.ToRing && ((side - p.FromSide) % sides + sides) % sides < p.ToSide - p.FromSide).Select(p => p.Depth).FirstOrDefault();
+        Vec Out(double corner)
+        {
+            var (sin, cos) = Math.SinCos(2 * Math.PI * corner / sides);
+            return new(0, sin, cos);
+        }
+
+        Vec At(int ring, int corner, double depth) => new Vec(rings[ring].X, 0, 0) + Out(corner) * (rings[ring].Radius - depth);
+        int Point(Vec p, Vec n) => mesh.Vertex(M(p.X), M(p.Y), M(p.Z), (float)n.X, (float)n.Y, (float)n.Z);
+
+        // Four corners round a face that looks the way of the first corner's normal, whichever way round they are told.
+        void Face(params (Vec Place, Vec Normal)[] corners)
+        {
+            if ((corners[1].Place - corners[0].Place).Cross(corners[2].Place - corners[0].Place).Dot(corners[0].Normal) < 0)
+            {
+                Array.Reverse(corners);
+            }
+
+            var points = corners.Select(c => Point(c.Place, c.Normal)).ToArray();
+            for (var i = 2; i < points.Length; i++)
+            {
+                mesh.Triangle(points[0], points[i - 1], points[i]);
+            }
+        }
+
+        for (var ring = 0; ring < rings.Length - 1; ring++)
+        {
+            for (var side = 0; side < sides; side++)
+            {
+                var (here, before) = (Depth(ring, side), Depth(ring, side - 1));
+                var slope = (rings[ring].Radius - rings[ring + 1].Radius) / (rings[ring + 1].X - rings[ring].X);
+                Vec Outwards(int corner) => (Out(corner) + new Vec(slope, 0, 0)).Unit();
+                Face(
+                    (At(ring, side, here), Outwards(side)), (At(ring + 1, side, here), Outwards(side)),
+                    (At(ring + 1, side + 1, here), Outwards(side + 1)), (At(ring, side + 1, here), Outwards(side + 1)));
+                if (Math.Abs(here - before) > 0)
+                {
+                    var up = Out(side + sides / 4.0) * Math.Sign(here - before);
+                    Face((At(ring, side, here), up), (At(ring + 1, side, here), up), (At(ring + 1, side, before), up), (At(ring, side, before), up));
+                }
+
+                if (ring > 0 && Depth(ring - 1, side) is var behind && Math.Abs(here - behind) > 0)
+                {
+                    var along = new Vec(Math.Sign(here - behind), 0, 0);
+                    Face((At(ring, side, here), along), (At(ring, side + 1, here), along), (At(ring, side + 1, behind), along), (At(ring, side, behind), along));
+                }
+            }
+        }
+
+        foreach (var (ring, way) in new[] { (0, -1), (rings.Length - 1, 1) })
+        {
+            for (var side = 0; side < sides; side++)
+            {
+                var n = new Vec(way, 0, 0);
+                Face((new Vec(rings[ring].X, 0, 0), n), (At(ring, side, 0), n), (At(ring, side + 1, 0), n));
+            }
+        }
+
+        return mesh.Build();
+    }
+
     /// <summary>The meshes as one, their indices offset to follow each other.</summary>
     internal static Mesh Join(IEnumerable<Mesh> meshes)
     {

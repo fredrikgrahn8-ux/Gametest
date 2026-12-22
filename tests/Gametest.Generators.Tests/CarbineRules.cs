@@ -29,7 +29,6 @@ internal sealed class CarbineRules
     private readonly Dictionary<CarbinePart, Body[]> owns = [];
     private readonly Dictionary<CarbinePart, string[]> judged = [];
     private readonly MeshGeometry.Solid[] still;
-    private string[]? framed;
 
     /// <summary>The rules for the carbine of a recipe.</summary>
     public CarbineRules(CarbineRecipe recipe)
@@ -53,7 +52,6 @@ internal sealed class CarbineRules
         return
         [
             .. parts.All.SelectMany(Judged),
-            .. Framed,
             .. common.SelectMany(b => b.Faults),
             .. Whole(all),
             .. Measures(all, common.Single(b => b.Name == "spine")),
@@ -91,8 +89,11 @@ internal sealed class CarbineRules
         return common;
     }
 
-    /// <summary>What is wrong with the frame itself, with the standard's parts: with what it costs and where it wears.</summary>
-    private string[] Framed => framed ??= [.. JudgeFrame().Select(f => $"{frame.Name}: {f}")];
+    /// <summary>
+    /// What is wrong with the frame itself, with the standard's parts: with what it costs and where it wears. It is asked once for a size, and not with
+    /// every choice of parts.
+    /// </summary>
+    public string[] FrameFaults() => [.. JudgeFrame().Select(f => $"{frame.Name}: {f}: {size}")];
 
     private IEnumerable<string> JudgeFrame()
     {

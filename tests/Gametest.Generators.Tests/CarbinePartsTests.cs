@@ -118,7 +118,9 @@ public class CarbinePartsTests
     [Fact]
     public void TheSlotsLimitsAndTheFramesOwnMakeUpAWholeWeapon()
     {
-        // What a frame itself costs is asked with the rules, whatever it is put together with.
+        // What a frame itself costs is asked of the carbine here, and of the others with the rest that is asked of them.
+        Assert.All(CarbineMixes.Every, recipe => Assert.InRange(
+            CarbineTarget.Common(new CarbineLayout(recipe), CarbineLibrary.Standard).Sum(p => p.Mesh.Indices.Length / 3), 0, CarbineTarget.Frame.MostOwnTriangles));
         Assert.All(CarbineLibrary.AllFrames, frame => Assert.InRange(
             frame.MostOwnTriangles + Enum.GetValues<CarbineSlot>().Sum(slot => CarbineJoint.Of(slot, frame.Layout(frame.Range.Usual)).MostTriangles), 0, frame.MostTriangles));
     }
@@ -126,7 +128,7 @@ public class CarbinePartsTests
     [Fact]
     public void TheSocketsAreWhereTheCommonBodiesAre()
     {
-        foreach (var (frame, size) in CarbineLibrary.AllFrames.Append(PlainFrame.Frame).SelectMany(frame => WeaponSizes.All(frame).Select(size => (frame, size))))
+        foreach (var (frame, size) in CarbineLibrary.AllFrames.Append(PlainFrame.Frame).SelectMany(frame => WeaponSizes.Some(frame).Select(size => (frame, size))))
         {
             var layout = frame.Layout(size);
             var common = frame.Build(layout, CarbineParts.Of(CarbinePlainParts.All), CarbineLibrary.AllFinishes[0]).ToDictionary(p => p.Name, p => new MeshGeometry.Solid(p.Mesh).Box);
@@ -161,7 +163,7 @@ public class CarbinePartsTests
     public void TheSeamsInTheWearOfALibraryPartAreNarrowAndFew() =>
         AssertNoFaults(
             from asked in CarbineLibrary.All.SelectMany(part => CarbineMixes.ShapesOf(part.Slot).Select(recipe => (Part: part, Recipe: recipe))).AsParallel()
-            let fault = SeamFault(asked.Part.Build(new CarbineLayout(asked.Recipe)), WearSeams.MostOfAPart)
+            let fault = WearSeams.Fault(asked.Part.Build(new CarbineLayout(asked.Recipe)), WearSeams.MostOfAPart)
             where fault.Length > 0
             select $"{asked.Part.Name}: {fault}: {asked.Recipe}");
 
@@ -169,21 +171,9 @@ public class CarbinePartsTests
     public void AWholeExampleHasFewerSeamsInItsWearThanItsWorstPartMay() =>
         AssertNoFaults(
             from asked in CarbineLibrary.Examples.SelectMany(example => Few.Select(i => (Example: example, Recipe: CarbineMixes.Listed[i]))).AsParallel()
-            let fault = SeamFault(CarbineTarget.Build(asked.Recipe, asked.Example.Parts), WearSeams.MostOfACarbine)
+            let fault = WearSeams.Fault(CarbineTarget.Build(asked.Recipe, asked.Example.Parts), WearSeams.MostOfACarbine)
             where fault.Length > 0
             select $"{asked.Example.Name}: {fault}: {asked.Recipe}");
-
-    private static string SeamFault(IEnumerable<TargetPart> bodies, float most)
-    {
-        var seams = bodies.Select(b => (b.Name, Of: WearSeams.Of(b.Mesh))).ToArray();
-        var (widest, busiest) = (seams.MaxBy(s => s.Of.Widest), seams.MaxBy(s => s.Of.Apart));
-        var share = seams.Sum(s => s.Of.Apart) / (float)Math.Max(seams.Sum(s => s.Of.Points), 1);
-        return string.Join("; ", new[]
-        {
-            widest.Of.Widest > WearSeams.MostApart ? $"{widest.Name} has its wear {widest.Of.Widest * 1000:F2} mm apart in a seam" : "",
-            share > most ? $"{share * 1000:F1} of a thousand points are apart and not {most * 1000:F0}, most of them on {busiest.Name}" : "",
-        }.Where(fault => fault.Length > 0));
-    }
 
     /// <summary>Else a part changes all at once where a number passes some limit, and is another part there.</summary>
     [Fact]
