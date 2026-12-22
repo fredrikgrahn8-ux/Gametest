@@ -279,6 +279,8 @@ public partial class ThingsView : VBoxContainer
         var ahead = thing.Stand - thing.Figure;
         (figure.Position, figure.Rotation) = (thing.Figure, new Vector3(0, Mathf.Atan2(-ahead.X, -ahead.Z), 0));
         place!.Shade(thing.Half, thing.Shade, thing.Forms.Length > 0 && !thing.HasStates);
+        // Under the hole, before the beam that catches most of it.
+        place.Spatter(thing.HasStates && state.IsCut ? new Vector3(1.42f, 0.4f, 0.8f) : null);
     }
 
     /// <summary>Shows it as used as this. Nothing is built again.</summary>

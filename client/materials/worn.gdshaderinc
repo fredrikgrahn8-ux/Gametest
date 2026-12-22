@@ -323,36 +323,22 @@ void fragment() {
 		float along_cut = up_along ? at.y : at.z;
 		float across_cut = abs(out_of.x) > 0.6 ? (up_along ? at.z : at.y) : at.x;
 		float through_it = 1.0 - ramp(0.35, 0.65, abs(out_of.x));
-		// The lines lag behind the flame, and so bend.
-		vec4 groove = calm_noise(vec3(along_cut + 0.006 * across_cut * across_cut, across_cut * 0.05 + 3.0 * cloud.y, 7.0), 2.9, pixel);
+		// The lines go through the plate, wherever that is, and lag a little behind the flame.
+		vec4 groove = calm_noise(vec3(along_cut + 0.22 * across_cut, across_cut * 0.05 + 3.0 * cloud.y, 7.0), 2.9, pixel);
 		vec4 slag = calm_noise(TURNED_A * at, 17.0, pixel);
 		vec4 ripple = calm_noise(TURNED_B * at, 6.0, pixel);
 		float drop = ramp(0.56, 0.72, slag.x);
 		float seen = 1.0 - ramp(0.8, 2.4, pixel);
 		vec3 lip_tone = mix(vec3(0.02, 0.021, 0.024), vec3(0.05, 0.052, 0.058), 0.4 * through_it * ramp(0.3, 0.8, groove.x) + 0.45 * drop + 0.3 * ripple.x) * (0.75 + 0.5 * cloud.x);
 		// Behind, the plate is as it came from the mill: bare, dark and quite even. It was never painted there, for nobody was to see it.
-		float mill = is_sheet * ramp(12.0, 34.0, from_border + 14.0 * (slag.y - 0.5));
-		tone = mix(lip_tone, mix(vec3(0.05, 0.056, 0.058), vec3(0.082, 0.087, 0.083), ramp(0.3, 0.75, 0.6 * blot.y + 0.25 * slag.z + 0.15 * ripple.y)) * (0.7 + 0.6 * cloud.y), mill);
+		float mill = is_sheet * ramp(0.6, 0.8, abs(out_of.x));
+		tone = mix(lip_tone, mix(vec3(0.044, 0.05, 0.053), vec3(0.092, 0.097, 0.094), ramp(0.3, 0.7, 0.5 * blot.y + 0.3 * slag.z + 0.2 * ripple.y)) * (0.6 + 0.8 * cloud.y), mill);
 		metal = mix(0.45, 0.2, mill);
 		rough = mix(0.5 + 0.2 * slag.y - 0.16 * drop, 0.62 + 0.14 * (blot.x - 0.5), mill);
 		// The lip is melted round, and no edge of it is left sharp.
 		rounded *= 1.8;
 		vec3 grooves = (groove.y - 0.5) * (up_along ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0)) * 0.8 * through_it * (1.0 - 0.7 * drop);
 		bumps += seen * (1.0 - mill) * (grooves + (slag.xyz - 0.5) * 0.8 * drop + (ripple.xyz - 0.5) * 0.45);
-	}
-	if (ore > 0.0) {
-		// Grains as big as a thumb's nail, each with its own faces: most are dull stone, and what the harvester was after shines between them.
-		vec3 spread = TURNED_A * at + 17.0 * (calm_noise(TURNED_B * at, 13.0, pixel).xyz - 0.5);
-		vec3 grain_at = spread / 11.0;
-		vec3 cell = floor(grain_at);
-		vec4 a = texelFetch(chance, ivec3(cell) & ivec3(31), 0);
-		vec3 in_grain = abs(grain_at - cell - 0.5);
-		float gap = ramp(0.33, 0.5, max(in_grain.x, max(in_grain.y, in_grain.z)));
-		float rich = step(0.44, a.w);
-		tone = mix(vec3(0.075, 0.062, 0.05), mix(vec3(0.62, 0.3, 0.09), vec3(0.78, 0.5, 0.18), a.x), rich) * (1.0 - 0.75 * gap) * (0.6 + 0.8 * a.y);
-		metal = 0.9 * rich;
-		rough = mix(0.8, 0.24 + 0.2 * a.z, rich);
-		bumps += (a.xyz - 0.5) * 1.3 + (calm_noise(TURNED_B * at, 4.0, pixel).xyz - 0.5) * 0.7;
 	}
 #endif
 #endif
@@ -705,16 +691,18 @@ void fragment() {
 			float below = texture(worn_places, in_grid + vec3(0.045 * sign(place.x), -0.085, 0.0) / crevice_size).w;
 			float tongue = ramp(0.36, 0.68, 0.6 * band_down.x + 0.4 * thread_down.y);
 			tongue = mix(0.55 + 0.5 * (cloud.y - 0.5) + 0.3 * (broad.y - 0.5), tongue, stands);
-			float sooted = ramp(0.08, 0.75, max(0.75 * near.w * (0.55 + 0.9 * vast.w), 1.35 * below * tongue)) * (1.0 - burnt);
-			float bared_by_heat = (1.0 - ramp(21.0, 27.0, away)) * reached * (1.0 - burnt);
+			// Behind a plate the steel is bare, and the heat has gone further in it.
+			float on_back = burnt * is_sheet * ramp(0.6, 0.8, abs(out_of.x));
+			float sooted = ramp(0.08, 0.75, max(0.75 * near.w * (0.55 + 0.9 * vast.w), 1.35 * below * tongue)) * (1.0 - burnt * (1.0 - 0.8 * on_back));
+			float bared_by_heat = max((1.0 - ramp(21.0, 27.0, away)) * reached * (1.0 - burnt), on_back * reached * (1.0 - ramp(46.0, 62.0, away)));
 			float line_seen = min(1.0, 7.0 / pixel);
 			// The steel is dark at the cut, and beside that a thin line of blue and one of straw. On the lip they lie at its outer border, and on
 			// a piece that was cut out just inside its own.
-			float lip = burnt * ramp(9.0, 15.0, 110.0 * sqrt(1.0 - sqrt(near.w))) * step(0.6, abs(out_of.x));
-			float from_line = burnt > 0.5 ? 27.0 - 2.2 * from_border - 2.0 * (broad.y - 0.5) : away;
+			float lip = burnt * (1.0 - on_back) * ramp(9.0, 15.0, 110.0 * sqrt(1.0 - sqrt(near.w))) * step(0.6, abs(out_of.x));
+			float from_line = on_back > 0.5 ? 0.47 * away : (burnt > 0.5 ? 27.0 - 2.2 * from_border - 2.0 * (broad.y - 0.5) : away);
 			float heated = max(bared_by_heat, lip);
-			vec3 tinted = mix(burnt > 0.5 ? tone : vec3(0.035, 0.032, 0.03), vec3(0.06, 0.088, 0.155), 0.8 * ramp(11.0, 15.0, from_line) * (1.0 - ramp(17.0, 21.0, from_line)));
-			tinted = mix(tinted, vec3(0.19, 0.135, 0.06), 0.8 * ramp(18.0, 22.0, from_line));
+			vec3 tinted = mix(burnt > 0.5 ? tone * (1.0 - 0.55 * on_back) : vec3(0.035, 0.032, 0.03), vec3(0.06, 0.088, 0.155), (0.8 - 0.45 * on_back) * ramp(11.0, 15.0, from_line) * (1.0 - ramp(17.0, 21.0, from_line)));
+			tinted = mix(tinted, vec3(0.19, 0.135, 0.06), (0.8 - 0.55 * on_back * (0.5 + cloud.z)) * ramp(18.0, 22.0, from_line));
 			float blistered = (1.0 - burnt) * (1.0 - ramp(26.0, 80.0, away)) * reached;
 			tone = mix(tone, tone * vec3(0.42, 0.33, 0.24), blistered);
 			bumps += (mid.xyz - 0.5) * 0.9 * blistered * (1.0 - bared_by_heat) * (1.0 - ramp(0.8, 2.0, pixel));
