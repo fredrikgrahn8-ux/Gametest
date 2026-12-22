@@ -1,0 +1,566 @@
+== 1. empty hands
+new: nothing
+known: nothing
+Alt: nothing
+== 2. carbine at rest
+new: Dots BottomRight {0} [Alt] 1, 2 (more)
+known: Dots BottomRight {0} [Alt] 1, 2 (more)
+Alt: Ability BottomRight {12} [1] Controlled Burst, ready // Hits hardest when your aim is at 100 %.
+Alt: Ability BottomRight {10} [2] Covering Fire, ready // Keeps them down and spoils their aim.
+Alt: Ability BottomRight {16} [3] 3 and 4 are empty // Modules are extra gear for your suit. You have none yet.
+Alt: Ability BottomRight {16} [5] 5 to 8 are empty // Chips are skills that you plug in. You have none yet.
+== 3. heard by the buoy
+new: Notice RightEdge {16} The valley buoy hears you // Slow down, or put a hill between you and the buoy.
+new: Dots BottomRight {0} [Alt] 1, 2 (more)
+known: Notice RightEdge {5} The valley buoy hears you (more)
+known: Dots BottomRight {0} [Alt] 1, 2 (more)
+Alt: Notice RightEdge {16} The valley buoy hears you // Slow down, or put a hill between you and the buoy.
+Alt: Ability BottomRight {12} [1] Controlled Burst, ready // Hits hardest when your aim is at 100 %.
+Alt: Ability BottomRight {10} [2] Covering Fire, ready // Keeps them down and spoils their aim.
+Alt: Ability BottomRight {16} [3] 3 and 4 are empty // Modules are extra gear for your suit. You have none yet.
+Alt: Ability BottomRight {16} [5] 5 to 8 are empty // Chips are skills that you plug in. You have none yet.
+== 4. a thing to pick up
+new: Card BottomMiddle {24} [E] Pick up the cutting torch, 3.4 kg // It frees your cut when a silo's shell jams. It goes in your backpack, which B opens.
+known: Card BottomMiddle {7} [E] Pick up the cutting torch, 3.4 kg (more)
+Alt: Card BottomMiddle {24} [E] Pick up the cutting torch, 3.4 kg // It frees your cut when a silo's shell jams. It goes in your backpack, which B opens.
+== 5. the wrong tool in hand
+new: Card BottomMiddle {26} [E] Take out the breaching tool, takes 4 s // The lock's alarm can start, and this tool stops it. Quiet work needs no tool: roll the wheel.
+new: Dots BottomRight {0} [Alt] 1, 2 (more)
+known: Card BottomMiddle {8} [E] Take out the breaching tool, takes 4 s (more)
+known: Dots BottomRight {0} [Alt] 1, 2 (more)
+Alt: Card BottomMiddle {26} [E] Take out the breaching tool, takes 4 s // The lock's alarm can start, and this tool stops it. Quiet work needs no tool: roll the wheel.
+Alt: Ability BottomRight {12} [1] Cool the Cut, ready // Frees your torch when the casing jams it.
+Alt: Ability BottomRight {6} [2] Brace, ready // Has no use yet.
+Alt: Ability BottomRight {16} [3] 3 and 4 are empty // Modules are extra gear for your suit. You have none yet.
+Alt: Ability BottomRight {16} [5] 5 to 8 are empty // Chips are skills that you plug in. You have none yet.
+== 6. the silo's lock
+new: Card BottomMiddle {29} [E] Bypass the lock, fast, 30 s, others can hear you 20 m away, breaks the lock // An alarm can start. Hold to work. Roll the wheel: slower is quieter.
+new: Dots BottomRight {0} [Alt] 1, 2 (more)
+known: Card BottomMiddle {12} [E] Bypass the lock, fast, 30 s, heard 20 m, breaks the lock (more)
+known: Dots BottomRight {0} [Alt] 1, 2 (more)
+Alt: Card BottomMiddle {29} [E] Bypass the lock, fast, 30 s, others can hear you 20 m away, breaks the lock // An alarm can start. Hold to work. Roll the wheel: slower is quieter.
+Alt: Ability BottomRight {11} [1] Freeze the Counter, ready // Stops the lock's clock before its alarm.
+Alt: Ability BottomRight {8} [2] Read the Lock, ready // Has no use yet.
+Alt: Ability BottomRight {16} [3] 3 and 4 are empty // Modules are extra gear for your suit. You have none yet.
+Alt: Ability BottomRight {16} [5] 5 to 8 are empty // Chips are skills that you plug in. You have none yet.
+== 7. working
+new: Card BottomMiddle {26} [E] Bypass the lock, fast, 21 s, others can hear you 20 m away, breaks the lock (line 30) // Keep holding. Let go to look around: the work waits.
+new: Dots BottomRight {0} [Alt] 1, 2 (more)
+known: Card BottomMiddle {12} [E] Bypass the lock, fast, 21 s, heard 20 m, breaks the lock (line 30) (more)
+known: Dots BottomRight {0} [Alt] 1, 2 (more)
+Alt: Card BottomMiddle {26} [E] Bypass the lock, fast, 21 s, others can hear you 20 m away, breaks the lock (line 30) // Keep holding. Let go to look around: the work waits.
+Alt: Ability BottomRight {11} [1] Freeze the Counter, ready // Stops the lock's clock before its alarm.
+Alt: Ability BottomRight {8} [2] Read the Lock, ready // Has no use yet.
+Alt: Ability BottomRight {16} [3] 3 and 4 are empty // Modules are extra gear for your suit. You have none yet.
+Alt: Ability BottomRight {16} [5] 5 to 8 are empty // Chips are skills that you plug in. You have none yet.
+== 8. the lock counts
+new: Countdown BottomMiddle {26} [1] Freeze the Counter, 8 s (line 57) // Press 1 now to stop the lock's clock. Too late, and an alarm is heard 1000 m away for 60 s.
+new: Ability BottomRight {3} [1] Freeze the Counter (more)
+new: Ability BottomRight {3} [2] Read the Lock (more)
+known: Countdown BottomMiddle {5} [1] Freeze the Counter, 8 s (line 57) (more)
+known: Ability BottomRight {0} [1]  (more)
+known: Ability BottomRight {0} [2]  (more)
+Alt: Countdown BottomMiddle {26} [1] Freeze the Counter, 8 s (line 57) // Press 1 now to stop the lock's clock. Too late, and an alarm is heard 1000 m away for 60 s.
+Alt: Ability BottomRight {11} [1] Freeze the Counter, ready // Stops the lock's clock before its alarm.
+Alt: Ability BottomRight {8} [2] Read the Lock, ready // Has no use yet.
+Alt: Ability BottomRight {16} [3] 3 and 4 are empty // Modules are extra gear for your suit. You have none yet.
+Alt: Ability BottomRight {16} [5] 5 to 8 are empty // Chips are skills that you plug in. You have none yet.
+== 9. the lift needs a second hand
+new: Card BottomMiddle {29} [E] Lift aboard, fast, 20 s, heard 60 m away, shakes the ground 120 m, needs two people // Hold it together with a comrade. Roll the wheel: slower is quieter.
+new: Dots BottomRight {0} [Alt] 1, 2 (more)
+known: Card BottomMiddle {11} [E] Lift aboard, fast, 20 s, heard 60 m, needs two people (more)
+known: Dots BottomRight {0} [Alt] 1, 2 (more)
+Alt: Card BottomMiddle {29} [E] Lift aboard, fast, 20 s, heard 60 m away, shakes the ground 120 m, needs two people // Hold it together with a comrade. Roll the wheel: slower is quieter.
+Alt: Ability BottomRight {11} [1] Freeze the Counter, ready // Stops the lock's clock before its alarm.
+Alt: Ability BottomRight {8} [2] Read the Lock, ready // Has no use yet.
+Alt: Ability BottomRight {16} [3] 3 and 4 are empty // Modules are extra gear for your suit. You have none yet.
+Alt: Ability BottomRight {16} [5] 5 to 8 are empty // Chips are skills that you plug in. You have none yet.
+== 10. combat
+new: Target AtTarget {20} 72 % (line 72) // Your lock: how well you aim at Player 2. Higher hits harder. It grows faster when they move.
+new: Ability BottomRight {2} [1] Controlled Burst (more)
+new: Ability BottomRight {4} [2] Covering Fire, 6 s (more)
+known: Target AtTarget {2} 72 % (line 72) (more)
+known: Ability BottomRight {0} [1]  (more)
+known: Ability BottomRight {2} [2] 6 s (more)
+Alt: Target AtTarget {20} 72 % (line 72) // Your lock: how well you aim at Player 2. Higher hits harder. It grows faster when they move.
+Alt: Ability BottomRight {12} [1] Controlled Burst, ready // Hits hardest when your aim is at 100 %.
+Alt: Ability BottomRight {11} [2] Covering Fire, 6 s // Keeps them down and spoils their aim.
+Alt: Ability BottomRight {16} [3] 3 and 4 are empty // Modules are extra gear for your suit. You have none yet.
+Alt: Ability BottomRight {16} [5] 5 to 8 are empty // Chips are skills that you plug in. You have none yet.
+== 11. the bag
+new: Bag Bag {22} [B] Backpack, 14.7 of 30 kg, 39 of 65 l // Pack the tools you will need. You can only use what you carry.
+new: Bag Bag {7} [E] Cutting torch, take in hand, 4 s
+new: Bag Bag {5} Cassette, 7.00 of 10 kWh
+known: Bag Bag {9} [B] Backpack, 14.7 of 30 kg, 39 of 65 l (more)
+known: Bag Bag {7} [E] Cutting torch, take in hand, 4 s
+known: Bag Bag {5} Cassette, 7.00 of 10 kWh
+Alt: Bag Bag {22} [B] Backpack, 14.7 of 30 kg, 39 of 65 l // Pack the tools you will need. You can only use what you carry.
+Alt: Bag Bag {7} [E] Cutting torch, take in hand, 4 s
+Alt: Bag Bag {5} Cassette, 7.00 of 10 kWh
+== 12. Alt held in combat
+new: Target AtTarget {20} 72 % (line 72) // Your lock: how well you aim at Player 2. Higher hits harder. It grows faster when they move.
+new: Ability BottomRight {2} [1] Controlled Burst (more)
+new: Ability BottomRight {4} [2] Covering Fire, 6 s (more)
+known: Target AtTarget {2} 72 % (line 72) (more)
+known: Ability BottomRight {0} [1]  (more)
+known: Ability BottomRight {2} [2] 6 s (more)
+Alt: Target AtTarget {20} 72 % (line 72) // Your lock: how well you aim at Player 2. Higher hits harder. It grows faster when they move.
+Alt: Ability BottomRight {12} [1] Controlled Burst, ready // Hits hardest when your aim is at 100 %.
+Alt: Ability BottomRight {11} [2] Covering Fire, 6 s // Keeps them down and spoils their aim.
+Alt: Ability BottomRight {16} [3] 3 and 4 are empty // Modules are extra gear for your suit. You have none yet.
+Alt: Ability BottomRight {16} [5] 5 to 8 are empty // Chips are skills that you plug in. You have none yet.
+== break the casing, fast, the right tool in hand
+new: Card BottomMiddle {30} [E] Break the casing, fast, 40 s, others can hear you 150 m away // This shell hides the ore, and can jam. Hold to work. Roll the wheel: slower is quieter.
+known: Card BottomMiddle {9} [E] Break the casing, fast, 40 s, heard 150 m (more)
+Alt: Card BottomMiddle {30} [E] Break the casing, fast, 40 s, others can hear you 150 m away // This shell hides the ore, and can jam. Hold to work. Roll the wheel: slower is quieter.
+== break the casing, quiet, the right tool in hand
+new: Card BottomMiddle {27} [E] Break the casing, quiet, 220 s, others can hear you 20 m away // This shell hides the ore. Hold to work. Roll the wheel: faster is louder.
+known: Card BottomMiddle {9} [E] Break the casing, quiet, 220 s, heard 20 m (more)
+Alt: Card BottomMiddle {27} [E] Break the casing, quiet, 220 s, others can hear you 20 m away // This shell hides the ore. Hold to work. Roll the wheel: faster is louder.
+== break the casing, safe, the right tool in hand
+new: Card BottomMiddle {30} [E] Break the casing, safe, 120 s, others can hear you 60 m away // This shell hides the ore, and can jam. Hold to work. Roll the wheel: slower is quieter.
+known: Card BottomMiddle {9} [E] Break the casing, safe, 120 s, heard 60 m (more)
+Alt: Card BottomMiddle {30} [E] Break the casing, safe, 120 s, others can hear you 60 m away // This shell hides the ore, and can jam. Hold to work. Roll the wheel: slower is quieter.
+== bypass the lock, fast, the right tool in hand
+new: Card BottomMiddle {26} [E] Bypass the lock, fast, 30 s, others can hear you 20 m away // An alarm can start. Hold to work. Roll the wheel: slower is quieter.
+known: Card BottomMiddle {9} [E] Bypass the lock, fast, 30 s, heard 20 m (more)
+Alt: Card BottomMiddle {26} [E] Bypass the lock, fast, 30 s, others can hear you 20 m away // An alarm can start. Hold to work. Roll the wheel: slower is quieter.
+== bypass the lock, quiet, the right tool in hand
+new: Card BottomMiddle {26} [E] Bypass the lock, quiet, 165 s, others can hear you 5 m away // It guards the ore. Hold to work. Roll the wheel: faster is louder.
+known: Card BottomMiddle {9} [E] Bypass the lock, quiet, 165 s, heard 5 m (more)
+Alt: Card BottomMiddle {26} [E] Bypass the lock, quiet, 165 s, others can hear you 5 m away // It guards the ore. Hold to work. Roll the wheel: faster is louder.
+== bypass the lock, safe, the right tool in hand
+new: Card BottomMiddle {26} [E] Bypass the lock, safe, 90 s, others can hear you 10 m away // An alarm can start. Hold to work. Roll the wheel: slower is quieter.
+known: Card BottomMiddle {9} [E] Bypass the lock, safe, 90 s, heard 10 m (more)
+Alt: Card BottomMiddle {26} [E] Bypass the lock, safe, 90 s, others can hear you 10 m away // An alarm can start. Hold to work. Roll the wheel: slower is quieter.
+== release the vessel, fast, the right tool in hand
+new: Card BottomMiddle {30} [E] Release the vessel, fast, 30 s, others can hear you 120 m away, loses 100 ore // It is the ore tank. Hold to work. Roll the wheel: slower is quieter.
+known: Card BottomMiddle {12} [E] Release the vessel, fast, 30 s, heard 120 m, loses 100 ore (more)
+Alt: Card BottomMiddle {30} [E] Release the vessel, fast, 30 s, others can hear you 120 m away, loses 100 ore // It is the ore tank. Hold to work. Roll the wheel: slower is quieter.
+== release the vessel, quiet, the right tool in hand
+new: Card BottomMiddle {27} [E] Release the vessel, quiet, 165 s, others can hear you 15 m away // It is the ore tank. Hold to work. Roll the wheel: faster is louder.
+known: Card BottomMiddle {9} [E] Release the vessel, quiet, 165 s, heard 15 m (more)
+Alt: Card BottomMiddle {27} [E] Release the vessel, quiet, 165 s, others can hear you 15 m away // It is the ore tank. Hold to work. Roll the wheel: faster is louder.
+== release the vessel, safe, the right tool in hand
+new: Card BottomMiddle {27} [E] Release the vessel, safe, 90 s, others can hear you 50 m away // It is the ore tank. Hold to work. Roll the wheel: slower is quieter.
+known: Card BottomMiddle {9} [E] Release the vessel, safe, 90 s, heard 50 m (more)
+Alt: Card BottomMiddle {27} [E] Release the vessel, safe, 90 s, others can hear you 50 m away // It is the ore tank. Hold to work. Roll the wheel: slower is quieter.
+== lift aboard, fast, the right tool in hand
+new: Card BottomMiddle {29} [E] Lift aboard, fast, 20 s, heard 60 m away, shakes the ground 120 m // This lifts out the ore tank. Hold to work. Roll the wheel: slower is quieter.
+known: Card BottomMiddle {11} [E] Lift aboard, fast, 20 s, heard 60 m, felt 120 m (more)
+Alt: Card BottomMiddle {29} [E] Lift aboard, fast, 20 s, heard 60 m away, shakes the ground 120 m // This lifts out the ore tank. Hold to work. Roll the wheel: slower is quieter.
+== lift aboard, quiet, the right tool in hand
+new: Card BottomMiddle {29} [E] Lift aboard, quiet, 110 s, heard 10 m away, shakes the ground 15 m // This lifts out the ore tank. Hold to work. Roll the wheel: faster is louder.
+known: Card BottomMiddle {11} [E] Lift aboard, quiet, 110 s, heard 10 m, felt 15 m (more)
+Alt: Card BottomMiddle {29} [E] Lift aboard, quiet, 110 s, heard 10 m away, shakes the ground 15 m // This lifts out the ore tank. Hold to work. Roll the wheel: faster is louder.
+== lift aboard, safe, the right tool in hand
+new: Card BottomMiddle {29} [E] Lift aboard, safe, 60 s, heard 30 m away, shakes the ground 50 m // This lifts out the ore tank. Hold to work. Roll the wheel: slower is quieter.
+known: Card BottomMiddle {11} [E] Lift aboard, safe, 60 s, heard 30 m, felt 50 m (more)
+Alt: Card BottomMiddle {29} [E] Lift aboard, safe, 60 s, heard 30 m away, shakes the ground 50 m // This lifts out the ore tank. Hold to work. Roll the wheel: slower is quieter.
+== the casing, its tool not packed
+new: Card BottomMiddle {30} [E] Break the casing, fast, 40 s, heard 150 m away, no cutting torch // This shell hides the ore, and can jam. Hold to work. Roll the wheel: slower is quieter.
+known: Card BottomMiddle {12} [E] Break the casing, fast, 40 s, heard 150 m, no cutting torch (more)
+Alt: Card BottomMiddle {30} [E] Break the casing, fast, 40 s, heard 150 m away, no cutting torch // This shell hides the ore, and can jam. Hold to work. Roll the wheel: slower is quieter.
+== the casing, its tool in the bag and empty hands
+new: Card BottomMiddle {25} [E] Take out the cutting torch, takes 3 s // The casing can jam, and this tool frees it. Quiet work needs no tool: roll the wheel.
+known: Card BottomMiddle {8} [E] Take out the cutting torch, takes 3 s (more)
+Alt: Card BottomMiddle {25} [E] Take out the cutting torch, takes 3 s // The casing can jam, and this tool frees it. Quiet work needs no tool: roll the wheel.
+== the casing, its tool in the bag and the other in hand
+new: Card BottomMiddle {25} [E] Take out the cutting torch, takes 4 s // The casing can jam, and this tool frees it. Quiet work needs no tool: roll the wheel.
+known: Card BottomMiddle {8} [E] Take out the cutting torch, takes 4 s (more)
+Alt: Card BottomMiddle {25} [E] Take out the cutting torch, takes 4 s // The casing can jam, and this tool frees it. Quiet work needs no tool: roll the wheel.
+== the casing, its disturbance answered
+new: Card BottomMiddle {27} [E] Break the casing, fast, 40 s, others can hear you 150 m away // This shell hides the ore. Hold to work. Roll the wheel: slower is quieter.
+known: Card BottomMiddle {9} [E] Break the casing, fast, 40 s, heard 150 m (more)
+Alt: Card BottomMiddle {27} [E] Break the casing, fast, 40 s, others can hear you 150 m away // This shell hides the ore. Hold to work. Roll the wheel: slower is quieter.
+== the casing, its disturbance gone off
+new: Card BottomMiddle {27} [E] Break the casing, fast, 40 s, others can hear you 150 m away // This shell hides the ore. Hold to work. Roll the wheel: slower is quieter.
+known: Card BottomMiddle {9} [E] Break the casing, fast, 40 s, heard 150 m (more)
+Alt: Card BottomMiddle {27} [E] Break the casing, fast, 40 s, others can hear you 150 m away // This shell hides the ore. Hold to work. Roll the wheel: slower is quieter.
+== the lock, its tool not packed
+new: Card BottomMiddle {26} [E] Bypass the lock, fast, 30 s, heard 20 m away, no breaching tool // An alarm can start. Hold to work. Roll the wheel: slower is quieter.
+known: Card BottomMiddle {12} [E] Bypass the lock, fast, 30 s, heard 20 m, no breaching tool (more)
+Alt: Card BottomMiddle {26} [E] Bypass the lock, fast, 30 s, heard 20 m away, no breaching tool // An alarm can start. Hold to work. Roll the wheel: slower is quieter.
+== the lock, its tool in the bag and empty hands
+new: Card BottomMiddle {26} [E] Take out the breaching tool, takes 3 s // The lock's alarm can start, and this tool stops it. Quiet work needs no tool: roll the wheel.
+known: Card BottomMiddle {8} [E] Take out the breaching tool, takes 3 s (more)
+Alt: Card BottomMiddle {26} [E] Take out the breaching tool, takes 3 s // The lock's alarm can start, and this tool stops it. Quiet work needs no tool: roll the wheel.
+== the lock, its tool in the bag and the other in hand
+new: Card BottomMiddle {26} [E] Take out the breaching tool, takes 4 s // The lock's alarm can start, and this tool stops it. Quiet work needs no tool: roll the wheel.
+known: Card BottomMiddle {8} [E] Take out the breaching tool, takes 4 s (more)
+Alt: Card BottomMiddle {26} [E] Take out the breaching tool, takes 4 s // The lock's alarm can start, and this tool stops it. Quiet work needs no tool: roll the wheel.
+== the lock, its disturbance answered
+new: Card BottomMiddle {26} [E] Bypass the lock, fast, 30 s, others can hear you 20 m away // It guards the ore. Hold to work. Roll the wheel: slower is quieter.
+known: Card BottomMiddle {9} [E] Bypass the lock, fast, 30 s, heard 20 m (more)
+Alt: Card BottomMiddle {26} [E] Bypass the lock, fast, 30 s, others can hear you 20 m away // It guards the ore. Hold to work. Roll the wheel: slower is quieter.
+== the lock, its disturbance gone off
+new: Card BottomMiddle {26} [E] Bypass the lock, fast, 30 s, others can hear you 20 m away // It guards the ore. Hold to work. Roll the wheel: slower is quieter.
+known: Card BottomMiddle {9} [E] Bypass the lock, fast, 30 s, heard 20 m (more)
+Alt: Card BottomMiddle {26} [E] Bypass the lock, fast, 30 s, others can hear you 20 m away // It guards the ore. Hold to work. Roll the wheel: slower is quieter.
+== the lock, its tool in a bag too full for a swap
+new: Card BottomMiddle {26} [E] Bypass the lock, fast, 30 s, heard 20 m away, cannot swap tools // An alarm can start. Hold to work. Roll the wheel: slower is quieter.
+known: Card BottomMiddle {12} [E] Bypass the lock, fast, 30 s, heard 20 m, cannot swap tools (more)
+Alt: Card BottomMiddle {26} [E] Bypass the lock, fast, 30 s, heard 20 m away, cannot swap tools // An alarm can start. Hold to work. Roll the wheel: slower is quieter.
+== the lock counts: tool in a bag too full for a swap
+new: Countdown BottomMiddle {25} Take out the breaching tool, 8 s, cannot swap tools // The lock counts down to an alarm. Roll the wheel to quiet, and it stops.
+known: Countdown BottomMiddle {10} Take out the breaching tool, 8 s, cannot swap tools (more)
+Alt: Countdown BottomMiddle {25} Take out the breaching tool, 8 s, cannot swap tools // The lock counts down to an alarm. Roll the wheel to quiet, and it stops.
+== the lock that breaks (#120), its tool in hand
+new: Card BottomMiddle {29} [E] Bypass the lock, fast, 30 s, others can hear you 20 m away, breaks the lock // An alarm can start. Hold to work. Roll the wheel: slower is quieter.
+known: Card BottomMiddle {12} [E] Bypass the lock, fast, 30 s, heard 20 m, breaks the lock (more)
+Alt: Card BottomMiddle {29} [E] Bypass the lock, fast, 30 s, others can hear you 20 m away, breaks the lock // An alarm can start. Hold to work. Roll the wheel: slower is quieter.
+== the lock that breaks (#120), its tool not packed
+new: Card BottomMiddle {29} [E] Bypass the lock, fast, 30 s, heard 20 m away, breaks the lock // No breaching tool. An alarm can start. Hold to work. Roll the wheel: slower is quieter.
+known: Card BottomMiddle {12} [E] Bypass the lock, fast, 30 s, heard 20 m, breaks the lock (more)
+Alt: Card BottomMiddle {29} [E] Bypass the lock, fast, 30 s, heard 20 m away, breaks the lock // No breaching tool. An alarm can start. Hold to work. Roll the wheel: slower is quieter.
+== the lock that breaks (#120), its tool not packed, working
+new: Card BottomMiddle {26} [E] Bypass the lock, fast, 21 s, heard 20 m away, breaks the lock (line 30) // No breaching tool. Keep holding. Let go to look around: the work waits.
+known: Card BottomMiddle {12} [E] Bypass the lock, fast, 21 s, heard 20 m, breaks the lock (line 30) (more)
+Alt: Card BottomMiddle {26} [E] Bypass the lock, fast, 21 s, heard 20 m away, breaks the lock (line 30) // No breaching tool. Keep holding. Let go to look around: the work waits.
+== the lock that breaks (#120), its tool not packed, begun by someone else
+new: Card BottomMiddle {30} [E] Bypass the lock, restarts, 30 s, heard 20 m away, breaks the lock // No breaching tool. Someone else has begun it. If you take over, it restarts. Hold to work.
+known: Card BottomMiddle {12} [E] Bypass the lock, restarts, 30 s, heard 20 m, breaks the lock (more)
+Alt: Card BottomMiddle {30} [E] Bypass the lock, restarts, 30 s, heard 20 m away, breaks the lock // No breaching tool. Someone else has begun it. If you take over, it restarts. Hold to work.
+== the lift for two (#120), fast
+new: Card BottomMiddle {29} [E] Lift aboard, fast, 20 s, heard 60 m away, shakes the ground 120 m, needs two people // Hold it together with a comrade. Roll the wheel: slower is quieter.
+known: Card BottomMiddle {11} [E] Lift aboard, fast, 20 s, heard 60 m, needs two people (more)
+Alt: Card BottomMiddle {29} [E] Lift aboard, fast, 20 s, heard 60 m away, shakes the ground 120 m, needs two people // Hold it together with a comrade. Roll the wheel: slower is quieter.
+== the lift for two (#120), quiet
+new: Card BottomMiddle {29} [E] Lift aboard, quiet, 110 s, heard 10 m away, shakes the ground 15 m, needs two people // Hold it together with a comrade. Roll the wheel: faster is louder.
+known: Card BottomMiddle {11} [E] Lift aboard, quiet, 110 s, heard 10 m, needs two people (more)
+Alt: Card BottomMiddle {29} [E] Lift aboard, quiet, 110 s, heard 10 m away, shakes the ground 15 m, needs two people // Hold it together with a comrade. Roll the wheel: faster is louder.
+== the lift for two (#120), safe
+new: Card BottomMiddle {29} [E] Lift aboard, safe, 60 s, heard 30 m away, shakes the ground 50 m, needs two people // Hold it together with a comrade. Roll the wheel: slower is quieter.
+known: Card BottomMiddle {11} [E] Lift aboard, safe, 60 s, heard 30 m, needs two people (more)
+Alt: Card BottomMiddle {29} [E] Lift aboard, safe, 60 s, heard 30 m away, shakes the ground 50 m, needs two people // Hold it together with a comrade. Roll the wheel: slower is quieter.
+== the lift, working
+new: Card BottomMiddle {24} [E] Lift aboard, fast, 15 s, heard 60 m away, shakes the ground 120 m (line 25) // Keep holding. Let go to look around: the work waits.
+known: Card BottomMiddle {11} [E] Lift aboard, fast, 15 s, heard 60 m, felt 120 m (line 25) (more)
+Alt: Card BottomMiddle {24} [E] Lift aboard, fast, 15 s, heard 60 m away, shakes the ground 120 m (line 25) // Keep holding. Let go to look around: the work waits.
+== let go half way
+new: Card BottomMiddle {30} [E] Release the vessel, fast, 21 s, others can hear you 120 m away, loses 100 ore (line 30) // It is the ore tank. Hold to work. Roll the wheel: slower is quieter.
+known: Card BottomMiddle {12} [E] Release the vessel, fast, 21 s, heard 120 m, loses 100 ore (line 30) (more)
+Alt: Card BottomMiddle {30} [E] Release the vessel, fast, 21 s, others can hear you 120 m away, loses 100 ore (line 30) // It is the ore tank. Hold to work. Roll the wheel: slower is quieter.
+== begun by someone else
+new: Card BottomMiddle {30} [E] Release the vessel, restarts, 30 s, others can hear you 120 m away, loses 100 ore // Someone else has begun it. If you take over, it restarts. Hold to work.
+known: Card BottomMiddle {12} [E] Release the vessel, restarts, 30 s, heard 120 m, loses 100 ore (more)
+Alt: Card BottomMiddle {30} [E] Release the vessel, restarts, 30 s, others can hear you 120 m away, loses 100 ore // Someone else has begun it. If you take over, it restarts. Hold to work.
+== someone else is working
+new: Card BottomMiddle {17} Bypass the lock, someone else is working // Only one can work at a time. Keep watch meanwhile.
+known: Card BottomMiddle {7} Bypass the lock, someone else is working (more)
+Alt: Card BottomMiddle {17} Bypass the lock, someone else is working // Only one can work at a time. Keep watch meanwhile.
+== walking with E held
+new: Card BottomMiddle {10} Release the vessel, stand still // Work waits while you move.
+known: Card BottomMiddle {5} Release the vessel, stand still (more)
+Alt: Card BottomMiddle {10} Release the vessel, stand still // Work waits while you move.
+== too far away with E held
+new: Card BottomMiddle {11} Release the vessel, step closer // You cannot reach it from here.
+known: Card BottomMiddle {5} Release the vessel, step closer (more)
+Alt: Card BottomMiddle {11} Release the vessel, step closer // You cannot reach it from here.
+== busy hands with E held
+new: Card BottomMiddle {10} Release the vessel, hands are busy // Work waits until then.
+known: Card BottomMiddle {6} Release the vessel, hands are busy (more)
+Alt: Card BottomMiddle {10} Release the vessel, hands are busy // Work waits until then.
+== the silo is open
+new: Card BottomMiddle {7} The silo is open, 900 ore inside
+known: Card BottomMiddle {7} The silo is open, 900 ore inside
+Alt: Card BottomMiddle {7} The silo is open, 900 ore inside
+== the casing jams: tool in hand
+new: Countdown BottomMiddle {24} [1] Cool the Cut, 8 s (line 38) // Press 1 now to free your torch. The casing has jammed it. Too late, and the step starts over.
+known: Countdown BottomMiddle {5} [1] Cool the Cut, 8 s (line 38) (more)
+Alt: Countdown BottomMiddle {24} [1] Cool the Cut, 8 s (line 38) // Press 1 now to free your torch. The casing has jammed it. Too late, and the step starts over.
+== the casing jams: tool in the bag, empty hands
+new: Countdown BottomMiddle {26} [E] Take out the cutting torch, 8 s, takes 3 s (line 38) // Press E now, then 1. The casing has jammed. Too late, and the step starts over.
+known: Countdown BottomMiddle {10} [E] Take out the cutting torch, 8 s, takes 3 s (line 38) (more)
+Alt: Countdown BottomMiddle {26} [E] Take out the cutting torch, 8 s, takes 3 s (line 38) // Press E now, then 1. The casing has jammed. Too late, and the step starts over.
+== the casing jams: tool in the bag, the other in hand
+new: Countdown BottomMiddle {26} [E] Take out the cutting torch, 8 s, takes 4 s (line 38) // Press E now, then 1. The casing has jammed. Too late, and the step starts over.
+known: Countdown BottomMiddle {10} [E] Take out the cutting torch, 8 s, takes 4 s (line 38) (more)
+Alt: Countdown BottomMiddle {26} [E] Take out the cutting torch, 8 s, takes 4 s (line 38) // Press E now, then 1. The casing has jammed. Too late, and the step starts over.
+== the casing jams: tool on its way, a swap
+new: Countdown BottomMiddle {23} Taking out the cutting torch, 8 s, done in 3 s (line 38) // The casing has jammed, but waits while you swap. Then press 1.
+known: Countdown BottomMiddle {11} Taking out the cutting torch, 8 s, done in 3 s (line 38) (more)
+Alt: Countdown BottomMiddle {23} Taking out the cutting torch, 8 s, done in 3 s (line 38) // The casing has jammed, but waits while you swap. Then press 1.
+== the casing jams: tool on its way to an empty hand
+new: Countdown BottomMiddle {22} Taking out the cutting torch, 8 s, done in 2 s (line 38) // The casing has jammed, and does not wait. Then press 1.
+known: Countdown BottomMiddle {11} Taking out the cutting torch, 8 s, done in 2 s (line 38) (more)
+Alt: Countdown BottomMiddle {22} Taking out the cutting torch, 8 s, done in 2 s (line 38) // The casing has jammed, and does not wait. Then press 1.
+== the casing jams: a suit on its way, tool in the bag
+new: Countdown BottomMiddle {19} Putting on the test suit, 8 s, done in 7 s (line 38) // The casing has jammed, and does not wait.
+known: Countdown BottomMiddle {11} Putting on the test suit, 8 s, done in 7 s (line 38) (more)
+Alt: Countdown BottomMiddle {19} Putting on the test suit, 8 s, done in 7 s (line 38) // The casing has jammed, and does not wait.
+== the casing jams: tool not packed
+new: Countdown BottomMiddle {21} The cutting torch is not packed, 8 s (line 38) // The casing has jammed. Roll the wheel to quiet, and it comes loose.
+known: Countdown BottomMiddle {8} The cutting torch is not packed, 8 s (line 38) (more)
+Alt: Countdown BottomMiddle {21} The cutting torch is not packed, 8 s (line 38) // The casing has jammed. Roll the wheel to quiet, and it comes loose.
+== the casing jams: tool not packed, someone else works
+new: Countdown BottomMiddle {17} The cutting torch is not packed, 8 s // The casing has jammed. Warn the one who works.
+known: Countdown BottomMiddle {8} The cutting torch is not packed, 8 s (more)
+Alt: Countdown BottomMiddle {17} The cutting torch is not packed, 8 s // The casing has jammed. Warn the one who works.
+== the lock counts: tool in hand
+new: Countdown BottomMiddle {26} [1] Freeze the Counter, 8 s (line 50) // Press 1 now to stop the lock's clock. Too late, and an alarm is heard 1000 m away for 60 s.
+known: Countdown BottomMiddle {5} [1] Freeze the Counter, 8 s (line 50) (more)
+Alt: Countdown BottomMiddle {26} [1] Freeze the Counter, 8 s (line 50) // Press 1 now to stop the lock's clock. Too late, and an alarm is heard 1000 m away for 60 s.
+== the lock counts: tool in the bag, empty hands
+new: Countdown BottomMiddle {28} [E] Take out the breaching tool, 8 s, takes 3 s (line 50) // Press E now, then 1. Too late, and an alarm is heard 1000 m away for 60 s.
+known: Countdown BottomMiddle {10} [E] Take out the breaching tool, 8 s, takes 3 s (line 50) (more)
+Alt: Countdown BottomMiddle {28} [E] Take out the breaching tool, 8 s, takes 3 s (line 50) // Press E now, then 1. Too late, and an alarm is heard 1000 m away for 60 s.
+== the lock counts: tool in the bag, the other in hand
+new: Countdown BottomMiddle {28} [E] Take out the breaching tool, 8 s, takes 4 s (line 50) // Press E now, then 1. Too late, and an alarm is heard 1000 m away for 60 s.
+known: Countdown BottomMiddle {10} [E] Take out the breaching tool, 8 s, takes 4 s (line 50) (more)
+Alt: Countdown BottomMiddle {28} [E] Take out the breaching tool, 8 s, takes 4 s (line 50) // Press E now, then 1. Too late, and an alarm is heard 1000 m away for 60 s.
+== the lock counts: tool on its way, a swap
+new: Countdown BottomMiddle {26} Taking out the breaching tool, 8 s, done in 3 s (line 50) // The lock counts down to an alarm, but waits while you swap. Then press 1.
+known: Countdown BottomMiddle {11} Taking out the breaching tool, 8 s, done in 3 s (line 50) (more)
+Alt: Countdown BottomMiddle {26} Taking out the breaching tool, 8 s, done in 3 s (line 50) // The lock counts down to an alarm, but waits while you swap. Then press 1.
+== the lock counts: tool on its way to an empty hand
+new: Countdown BottomMiddle {25} Taking out the breaching tool, 8 s, done in 2 s (line 50) // The lock counts down to an alarm, and does not wait. Then press 1.
+known: Countdown BottomMiddle {11} Taking out the breaching tool, 8 s, done in 2 s (line 50) (more)
+Alt: Countdown BottomMiddle {25} Taking out the breaching tool, 8 s, done in 2 s (line 50) // The lock counts down to an alarm, and does not wait. Then press 1.
+== the lock counts: a suit on its way, tool in the bag
+new: Countdown BottomMiddle {22} Putting on the test suit, 8 s, done in 7 s (line 50) // The lock counts down to an alarm, and does not wait.
+known: Countdown BottomMiddle {11} Putting on the test suit, 8 s, done in 7 s (line 50) (more)
+Alt: Countdown BottomMiddle {22} Putting on the test suit, 8 s, done in 7 s (line 50) // The lock counts down to an alarm, and does not wait.
+== the lock counts: tool not packed
+new: Countdown BottomMiddle {23} The breaching tool is not packed, 8 s (line 50) // The lock counts down to an alarm. Roll the wheel to quiet, and it stops.
+known: Countdown BottomMiddle {8} The breaching tool is not packed, 8 s (line 50) (more)
+Alt: Countdown BottomMiddle {23} The breaching tool is not packed, 8 s (line 50) // The lock counts down to an alarm. Roll the wheel to quiet, and it stops.
+== the lock counts: tool not packed, someone else works
+new: Countdown BottomMiddle {20} The breaching tool is not packed, 8 s // The lock counts down to an alarm. Warn the one who works.
+known: Countdown BottomMiddle {8} The breaching tool is not packed, 8 s (more)
+Alt: Countdown BottomMiddle {20} The breaching tool is not packed, 8 s // The lock counts down to an alarm. Warn the one who works.
+== a swap
+new: Card BottomMiddle {11} Taking out the breaching tool, 3 s // Work waits until then.
+known: Card BottomMiddle {7} Taking out the breaching tool, 3 s (more)
+Alt: Card BottomMiddle {11} Taking out the breaching tool, 3 s // Work waits until then.
+== a tool to an empty hand
+new: Card BottomMiddle {12} Taking out the breaching tool, 3 s // You can go on meanwhile.
+known: Card BottomMiddle {7} Taking out the breaching tool, 3 s (more)
+Alt: Card BottomMiddle {12} Taking out the breaching tool, 3 s // You can go on meanwhile.
+== a tool into the bag
+new: Card BottomMiddle {12} Putting away the breaching tool, 3 s // You can go on meanwhile.
+known: Card BottomMiddle {7} Putting away the breaching tool, 3 s (more)
+Alt: Card BottomMiddle {12} Putting away the breaching tool, 3 s // You can go on meanwhile.
+== a suit on
+new: Card BottomMiddle {12} Putting on the test suit, 9 s // You can go on meanwhile.
+known: Card BottomMiddle {7} Putting on the test suit, 9 s (more)
+Alt: Card BottomMiddle {12} Putting on the test suit, 9 s // You can go on meanwhile.
+== a crate on the ground
+new: Card BottomMiddle {14} [E] Pick up the crate, 5.8 kg // It goes in your backpack, which B opens.
+known: Card BottomMiddle {6} [E] Pick up the crate, 5.8 kg (more)
+Alt: Card BottomMiddle {14} [E] Pick up the crate, 5.8 kg // It goes in your backpack, which B opens.
+== a cell pack on the ground
+new: Card BottomMiddle {21} [E] Pick up the cell pack, 3.8 kg // It holds power for your lamp. It goes in your backpack, which B opens.
+known: Card BottomMiddle {7} [E] Pick up the cell pack, 3.8 kg (more)
+Alt: Card BottomMiddle {21} [E] Pick up the cell pack, 3.8 kg // It holds power for your lamp. It goes in your backpack, which B opens.
+== a cassette on the ground
+new: Card BottomMiddle {20} [E] Pick up the cassette, 11.3 kg // It holds power for your lamp. It goes in your backpack, which B opens.
+known: Card BottomMiddle {6} [E] Pick up the cassette, 11.3 kg (more)
+Alt: Card BottomMiddle {20} [E] Pick up the cassette, 11.3 kg // It holds power for your lamp. It goes in your backpack, which B opens.
+== a breaching tool on the ground
+new: Card BottomMiddle {23} [E] Pick up the breaching tool, 2.5 kg // It stops the alarm in a silo's lock. It goes in your backpack, which B opens.
+known: Card BottomMiddle {7} [E] Pick up the breaching tool, 2.5 kg (more)
+Alt: Card BottomMiddle {23} [E] Pick up the breaching tool, 2.5 kg // It stops the alarm in a silo's lock. It goes in your backpack, which B opens.
+== a cutting torch on the ground
+new: Card BottomMiddle {24} [E] Pick up the cutting torch, 3.4 kg // It frees your cut when a silo's shell jams. It goes in your backpack, which B opens.
+known: Card BottomMiddle {7} [E] Pick up the cutting torch, 3.4 kg (more)
+Alt: Card BottomMiddle {24} [E] Pick up the cutting torch, 3.4 kg // It frees your cut when a silo's shell jams. It goes in your backpack, which B opens.
+== a test suit on the ground
+new: Card BottomMiddle {19} [E] Pick up the test suit, 8.3 kg // You can wear it. It goes in your backpack, which B opens.
+known: Card BottomMiddle {7} [E] Pick up the test suit, 8.3 kg (more)
+Alt: Card BottomMiddle {19} [E] Pick up the test suit, 8.3 kg // You can wear it. It goes in your backpack, which B opens.
+== a thing too big for the bag
+new: Card BottomMiddle {20} The cassette does not fit, 19 l too big // It needs more room in your backpack. Put something down first.
+known: Card BottomMiddle {9} The cassette does not fit, 19 l too big (more)
+Alt: Card BottomMiddle {20} The cassette does not fit, 19 l too big // It needs more room in your backpack. Put something down first.
+== a thing too heavy for the bag
+new: Card BottomMiddle {20} The crate does not fit, 0.9 kg too heavy // It needs more room in your backpack. Put something down first.
+known: Card BottomMiddle {9} The crate does not fit, 0.9 kg too heavy (more)
+Alt: Card BottomMiddle {20} The crate does not fit, 0.9 kg too heavy // It needs more room in your backpack. Put something down first.
+== a thing too big for an empty bag
+new: Card BottomMiddle {17} The crate does not fit, 935 l too big // It is more than your backpack can hold.
+known: Card BottomMiddle {9} The crate does not fit, 935 l too big (more)
+Alt: Card BottomMiddle {17} The crate does not fit, 935 l too big // It is more than your backpack can hold.
+== a comrade
+new: Card BottomMiddle {12} [E] Give the cassette to Player 2 // Then they carry it, not you.
+known: Card BottomMiddle {6} [E] Give the cassette to Player 2 (more)
+Alt: Card BottomMiddle {12} [E] Give the cassette to Player 2 // Then they carry it, not you.
+== a buoy sees you
+new: Notice LeftEdge {13} The valley buoy sees you // Put a hill between you and the buoy.
+known: Notice LeftEdge {5} The valley buoy sees you (more)
+Alt: Notice LeftEdge {13} The valley buoy sees you // Put a hill between you and the buoy.
+== a buoy sees you at work
+new: Card BottomMiddle {26} [E] Release the vessel, fast, 30 s, others can hear you 120 m away, loses 100 ore (line 0) // Keep holding. Let go to look around: the work waits.
+new: Notice LeftEdge {13} The valley buoy sees you // Put a hill between you and the buoy.
+known: Card BottomMiddle {12} [E] Release the vessel, fast, 30 s, heard 120 m, loses 100 ore (line 0) (more)
+known: Notice LeftEdge {5} The valley buoy sees you (more)
+Alt: Card BottomMiddle {26} [E] Release the vessel, fast, 30 s, others can hear you 120 m away, loses 100 ore (line 0) // Keep holding. Let go to look around: the work waits.
+Alt: Notice LeftEdge {13} The valley buoy sees you // Put a hill between you and the buoy.
+== a buoy hears you
+new: Notice LeftEdge {16} The valley buoy hears you // Slow down, or put a hill between you and the buoy.
+known: Notice LeftEdge {5} The valley buoy hears you (more)
+Alt: Notice LeftEdge {16} The valley buoy hears you // Slow down, or put a hill between you and the buoy.
+== a buoy hears you at work
+new: Card BottomMiddle {26} [E] Release the vessel, fast, 30 s, others can hear you 120 m away, loses 100 ore (line 0) // Keep holding. Let go to look around: the work waits.
+new: Notice LeftEdge {15} The valley buoy hears you // It is your work. Roll the wheel: slower is quieter.
+known: Card BottomMiddle {12} [E] Release the vessel, fast, 30 s, heard 120 m, loses 100 ore (line 0) (more)
+known: Notice LeftEdge {5} The valley buoy hears you (more)
+Alt: Card BottomMiddle {26} [E] Release the vessel, fast, 30 s, others can hear you 120 m away, loses 100 ore (line 0) // Keep holding. Let go to look around: the work waits.
+Alt: Notice LeftEdge {15} The valley buoy hears you // It is your work. Roll the wheel: slower is quieter.
+== a buoy feels you
+new: Notice LeftEdge {16} The valley buoy feels you // Slow down, or put a hill between you and the buoy.
+known: Notice LeftEdge {5} The valley buoy feels you (more)
+Alt: Notice LeftEdge {16} The valley buoy feels you // Slow down, or put a hill between you and the buoy.
+== a buoy feels you at work
+new: Card BottomMiddle {26} [E] Release the vessel, fast, 30 s, others can hear you 120 m away, loses 100 ore (line 0) // Keep holding. Let go to look around: the work waits.
+new: Notice LeftEdge {15} The valley buoy feels you // It is your work. Roll the wheel: slower is quieter.
+known: Card BottomMiddle {12} [E] Release the vessel, fast, 30 s, heard 120 m, loses 100 ore (line 0) (more)
+known: Notice LeftEdge {5} The valley buoy feels you (more)
+Alt: Card BottomMiddle {26} [E] Release the vessel, fast, 30 s, others can hear you 120 m away, loses 100 ore (line 0) // Keep holding. Let go to look around: the work waits.
+Alt: Notice LeftEdge {15} The valley buoy feels you // It is your work. Roll the wheel: slower is quieter.
+== a buoy hears you at quiet work
+new: Card BottomMiddle {23} [E] Release the vessel, quiet, 165 s, others can hear you 15 m away (line 0) // Keep holding. Let go to look around: the work waits.
+new: Notice BottomEdge {15} The ridge buoy hears you // It is your work. Let go, and it goes silent.
+known: Card BottomMiddle {9} [E] Release the vessel, quiet, 165 s, heard 15 m (line 0) (more)
+known: Notice BottomEdge {5} The ridge buoy hears you (more)
+Alt: Card BottomMiddle {23} [E] Release the vessel, quiet, 165 s, others can hear you 15 m away (line 0) // Keep holding. Let go to look around: the work waits.
+Alt: Notice BottomEdge {15} The ridge buoy hears you // It is your work. Let go, and it goes silent.
+== a player sees you
+new: Notice TopEdge {16} Player 2 sees you // Move away. Beyond 10 m you go unnoticed if you stand still.
+known: Notice TopEdge {4} Player 2 sees you (more)
+Alt: Notice TopEdge {16} Player 2 sees you // Move away. Beyond 10 m you go unnoticed if you stand still.
+== a player hears you
+new: Notice RightEdge {17} Player 2 hears you // Stand still. They notice walking 25 m away and running 80 m away.
+known: Notice RightEdge {4} Player 2 hears you (more)
+Alt: Notice RightEdge {17} Player 2 hears you // Stand still. They notice walking 25 m away and running 80 m away.
+== the breaching tool at rest
+new: Dots BottomRight {0} [Alt] 1, 2 (more)
+known: Dots BottomRight {0} [Alt] 1, 2 (more)
+Alt: Ability BottomRight {11} [1] Freeze the Counter, ready // Stops the lock's clock before its alarm.
+Alt: Ability BottomRight {8} [2] Read the Lock, ready // Has no use yet.
+Alt: Ability BottomRight {16} [3] 3 and 4 are empty // Modules are extra gear for your suit. You have none yet.
+Alt: Ability BottomRight {16} [5] 5 to 8 are empty // Chips are skills that you plug in. You have none yet.
+== the breaching tool just taken out
+new: Ability BottomRight {3} [1] Freeze the Counter (more)
+new: Ability BottomRight {3} [2] Read the Lock (more)
+known: Ability BottomRight {0} [1]  (more)
+known: Ability BottomRight {0} [2]  (more)
+Alt: Ability BottomRight {11} [1] Freeze the Counter, ready // Stops the lock's clock before its alarm.
+Alt: Ability BottomRight {8} [2] Read the Lock, ready // Has no use yet.
+Alt: Ability BottomRight {16} [3] 3 and 4 are empty // Modules are extra gear for your suit. You have none yet.
+Alt: Ability BottomRight {16} [5] 5 to 8 are empty // Chips are skills that you plug in. You have none yet.
+== the cutting torch at rest
+new: Dots BottomRight {0} [Alt] 1, 2 (more)
+known: Dots BottomRight {0} [Alt] 1, 2 (more)
+Alt: Ability BottomRight {12} [1] Cool the Cut, ready // Frees your torch when the casing jams it.
+Alt: Ability BottomRight {6} [2] Brace, ready // Has no use yet.
+Alt: Ability BottomRight {16} [3] 3 and 4 are empty // Modules are extra gear for your suit. You have none yet.
+Alt: Ability BottomRight {16} [5] 5 to 8 are empty // Chips are skills that you plug in. You have none yet.
+== the bag, empty
+new: Bag Bag {15} [B] Backpack, empty // Pack the tools you will need. You can only use what you carry.
+known: Bag Bag {2} [B] Backpack, empty (more)
+Alt: Bag Bag {15} [B] Backpack, empty // Pack the tools you will need. You can only use what you carry.
+== the bag, a cell pack chosen
+new: Bag Bag {22} [B] Backpack, 3.8 of 30 kg, 6 of 65 l // Pack the tools you will need. You can only use what you carry.
+new: Bag Bag {8} [E] Cell pack, 0.50 of 1 kWh, put down
+known: Bag Bag {9} [B] Backpack, 3.8 of 30 kg, 6 of 65 l (more)
+known: Bag Bag {8} [E] Cell pack, 0.50 of 1 kWh, put down
+Alt: Bag Bag {22} [B] Backpack, 3.8 of 30 kg, 6 of 65 l // Pack the tools you will need. You can only use what you carry.
+Alt: Bag Bag {8} [E] Cell pack, 0.50 of 1 kWh, put down
+== the bag, a suit chosen
+new: Bag Bag {22} [B] Backpack, 8.3 of 30 kg, 45 of 65 l // Pack the tools you will need. You can only use what you carry.
+new: Bag Bag {6} [E] Test suit, put on, 10 s
+known: Bag Bag {9} [B] Backpack, 8.3 of 30 kg, 45 of 65 l (more)
+known: Bag Bag {6} [E] Test suit, put on, 10 s
+Alt: Bag Bag {22} [B] Backpack, 8.3 of 30 kg, 45 of 65 l // Pack the tools you will need. You can only use what you carry.
+Alt: Bag Bag {6} [E] Test suit, put on, 10 s
+== the bag, a suit chosen and one worn
+new: Bag Bag {22} [B] Backpack, 8.3 of 30 kg, 45 of 65 l // Pack the tools you will need. You can only use what you carry.
+new: Bag Bag {6} Test suit, you wear one already
+known: Bag Bag {9} [B] Backpack, 8.3 of 30 kg, 45 of 65 l (more)
+known: Bag Bag {6} Test suit, you wear one already
+Alt: Bag Bag {22} [B] Backpack, 8.3 of 30 kg, 45 of 65 l // Pack the tools you will need. You can only use what you carry.
+Alt: Bag Bag {6} Test suit, you wear one already
+== the bag, a tool chosen and empty hands
+new: Bag Bag {22} [B] Backpack, 2.5 of 30 kg, 12 of 65 l // Pack the tools you will need. You can only use what you carry.
+new: Bag Bag {7} [E] Breaching tool, take in hand, 3 s
+known: Bag Bag {9} [B] Backpack, 2.5 of 30 kg, 12 of 65 l (more)
+known: Bag Bag {7} [E] Breaching tool, take in hand, 3 s
+Alt: Bag Bag {22} [B] Backpack, 2.5 of 30 kg, 12 of 65 l // Pack the tools you will need. You can only use what you carry.
+Alt: Bag Bag {7} [E] Breaching tool, take in hand, 3 s
+== the bag, too full for a swap
+new: Bag Bag {22} [B] Backpack, 14.6 of 30 kg, 63 of 65 l // Pack the tools you will need. You can only use what you carry.
+new: Bag Bag {5} Breaching tool, cannot swap tools
+new: Bag Bag {2} Test suit
+new: Bag Bag {6} Cell pack, 0.50 of 1 kWh
+known: Bag Bag {9} [B] Backpack, 14.6 of 30 kg, 63 of 65 l (more)
+known: Bag Bag {5} Breaching tool, cannot swap tools
+known: Bag Bag {2} Test suit
+known: Bag Bag {6} Cell pack, 0.50 of 1 kWh
+Alt: Bag Bag {22} [B] Backpack, 14.6 of 30 kg, 63 of 65 l // Pack the tools you will need. You can only use what you carry.
+Alt: Bag Bag {5} Breaching tool, cannot swap tools
+Alt: Bag Bag {2} Test suit
+Alt: Bag Bag {6} Cell pack, 0.50 of 1 kWh
+== the bag, a tool on its way
+new: Bag Bag {22} [B] Backpack, 5.9 of 30 kg, 27 of 65 l // Pack the tools you will need. You can only use what you carry.
+new: Bag Bag {6} Breaching tool, done in 2 s
+new: Bag Bag {5} Cutting torch, hands are busy
+known: Bag Bag {9} [B] Backpack, 5.9 of 30 kg, 27 of 65 l (more)
+known: Bag Bag {6} Breaching tool, done in 2 s
+known: Bag Bag {5} Cutting torch, hands are busy
+Alt: Bag Bag {22} [B] Backpack, 5.9 of 30 kg, 27 of 65 l // Pack the tools you will need. You can only use what you carry.
+Alt: Bag Bag {6} Breaching tool, done in 2 s
+Alt: Bag Bag {5} Cutting torch, hands are busy
+== everything at once
+new: Countdown BottomMiddle {26} [1] Freeze the Counter, 8 s (line 57) // Press 1 now to stop the lock's clock. Too late, and an alarm is heard 1000 m away for 60 s.
+new: Notice RightEdge {15} The valley buoy hears you // It is your work. Roll the wheel: slower is quieter.
+new: Target AtTarget {20} 72 % (line 72) // Your lock: how well you aim at Player 2. Higher hits harder. It grows faster when they move.
+new: Dots BottomRight {0} [Alt] 1, 2 (more)
+known: Countdown BottomMiddle {5} [1] Freeze the Counter, 8 s (line 57) (more)
+known: Notice RightEdge {5} The valley buoy hears you (more)
+known: Target AtTarget {2} 72 % (line 72) (more)
+known: Dots BottomRight {0} [Alt] 1, 2 (more)
+Alt: Countdown BottomMiddle {26} [1] Freeze the Counter, 8 s (line 57) // Press 1 now to stop the lock's clock. Too late, and an alarm is heard 1000 m away for 60 s.
+Alt: Notice RightEdge {15} The valley buoy hears you // It is your work. Roll the wheel: slower is quieter.
+Alt: Target AtTarget {20} 72 % (line 72) // Your lock: how well you aim at Player 2. Higher hits harder. It grows faster when they move.
+Alt: Ability BottomRight {11} [1] Freeze the Counter, ready // Stops the lock's clock before its alarm.
+Alt: Ability BottomRight {8} [2] Read the Lock, ready // Has no use yet.
+Alt: Ability BottomRight {16} [3] 3 and 4 are empty // Modules are extra gear for your suit. You have none yet.
+Alt: Ability BottomRight {16} [5] 5 to 8 are empty // Chips are skills that you plug in. You have none yet.
+== everything at once, the bag open
+new: Countdown BottomMiddle {26} [1] Freeze the Counter, 8 s (line 57) // Press 1 now to stop the lock's clock. Too late, and an alarm is heard 1000 m away for 60 s.
+new: Bag Bag {22} [B] Backpack, 3.4 of 30 kg, 15 of 65 l // Pack the tools you will need. You can only use what you carry.
+new: Bag Bag {7} [E] Cutting torch, take in hand, 4 s
+new: Notice RightEdge {15} The valley buoy hears you // It is your work. Roll the wheel: slower is quieter.
+known: Countdown BottomMiddle {5} [1] Freeze the Counter, 8 s (line 57) (more)
+known: Bag Bag {9} [B] Backpack, 3.4 of 30 kg, 15 of 65 l (more)
+known: Bag Bag {7} [E] Cutting torch, take in hand, 4 s
+known: Notice RightEdge {5} The valley buoy hears you (more)
+Alt: Countdown BottomMiddle {26} [1] Freeze the Counter, 8 s (line 57) // Press 1 now to stop the lock's clock. Too late, and an alarm is heard 1000 m away for 60 s.
+Alt: Bag Bag {22} [B] Backpack, 3.4 of 30 kg, 15 of 65 l // Pack the tools you will need. You can only use what you carry.
+Alt: Bag Bag {7} [E] Cutting torch, take in hand, 4 s
+Alt: Notice RightEdge {15} The valley buoy hears you // It is your work. Roll the wheel: slower is quieter.
+Alt: Ability BottomRight {11} [1] Freeze the Counter, ready // Stops the lock's clock before its alarm.
+Alt: Ability BottomRight {8} [2] Read the Lock, ready // Has no use yet.
+Alt: Ability BottomRight {16} [3] 3 and 4 are empty // Modules are extra gear for your suit. You have none yet.
+Alt: Ability BottomRight {16} [5] 5 to 8 are empty // Chips are skills that you plug in. You have none yet.
+== everything at once, the bag open and the tool in it
+new: Countdown BottomMiddle {28} [E] Take out the breaching tool, 8 s, takes 4 s (line 57) // Press E now, then 1. Too late, and an alarm is heard 1000 m away for 60 s.
+new: Bag Bag {22} [B] Backpack, 5.9 of 30 kg, 27 of 65 l // Pack the tools you will need. You can only use what you carry.
+new: Bag Bag {2} Breaching tool
+new: Bag Bag {2} Cutting torch
+new: Notice RightEdge {15} The valley buoy hears you // It is your work. Roll the wheel: slower is quieter.
+known: Countdown BottomMiddle {10} [E] Take out the breaching tool, 8 s, takes 4 s (line 57) (more)
+known: Bag Bag {9} [B] Backpack, 5.9 of 30 kg, 27 of 65 l (more)
+known: Bag Bag {2} Breaching tool
+known: Bag Bag {2} Cutting torch
+known: Notice RightEdge {5} The valley buoy hears you (more)
+Alt: Countdown BottomMiddle {28} [E] Take out the breaching tool, 8 s, takes 4 s (line 57) // Press E now, then 1. Too late, and an alarm is heard 1000 m away for 60 s.
+Alt: Bag Bag {22} [B] Backpack, 5.9 of 30 kg, 27 of 65 l // Pack the tools you will need. You can only use what you carry.
+Alt: Bag Bag {2} Breaching tool
+Alt: Bag Bag {2} Cutting torch
+Alt: Notice RightEdge {15} The valley buoy hears you // It is your work. Roll the wheel: slower is quieter.
+Alt: Ability BottomRight {11} [1] Freeze the Counter, ready // Stops the lock's clock before its alarm.
+Alt: Ability BottomRight {8} [2] Read the Lock, ready // Has no use yet.
+Alt: Ability BottomRight {16} [3] 3 and 4 are empty // Modules are extra gear for your suit. You have none yet.
+Alt: Ability BottomRight {16} [5] 5 to 8 are empty // Chips are skills that you plug in. You have none yet.

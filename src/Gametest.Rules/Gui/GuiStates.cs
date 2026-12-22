@@ -25,7 +25,7 @@ public static class GuiStates
     {
         InHand = GuiWords.AbilitiesOf(ThingKind.Tool),
         Carried = [ToolInHand, TorchInHand with { Place = GearPlace.None }],
-        Silo = new SiloHere(1, WorkWay.Fast, Silo.Ore) { ToolNeeded = ThingKind.Tool, BreaksLock = true },
+        Silo = new SiloHere(1, WorkWay.Fast, Silo.Ore) { BreaksLock = true },
     };
 
     private static readonly GuiState Combat = new() { InHand = GuiWords.Carbine(0, 6), Target = new(2, 72) };

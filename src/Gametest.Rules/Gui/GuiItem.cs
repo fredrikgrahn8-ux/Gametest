@@ -66,7 +66,10 @@ public sealed record GuiItem(
 {
     private static readonly char[] Spaces = [' ', '\n'];
 
-    /// <summary>What is learned by being shown this, as <see cref="Learned"/> counts it; empty for nothing.</summary>
+    /// <summary>
+    /// What is learned by being shown this, as <see cref="Learned"/> counts it: the sentence that explains, with "#" for
+    /// its numbers, or the name of an ability; empty for nothing.
+    /// </summary>
     public string Learns { get; init; } = string.Empty;
 
     /// <summary>Whether words are kept back that Alt brings out.</summary>
