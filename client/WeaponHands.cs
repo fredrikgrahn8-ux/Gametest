@@ -152,8 +152,7 @@ public partial class WeaponHands : SkeletonModifier3D
     /// </summary>
     internal async Task Take(HeldForm taken)
     {
-        closing?.Cancel();
-        // Not disposed of: what is given up may still look at it, and it holds nothing.
+        GiveUp();
         closing = new CancellationTokenSource();
         var unwanted = closing.Token;
         carbine = taken;
@@ -187,8 +186,15 @@ public partial class WeaponHands : SkeletonModifier3D
         }
     }
 
-    /// <summary>What is still worked out is no longer wanted.</summary>
-    public override void _ExitTree() => closing?.Cancel();
+    public override void _ExitTree() => GiveUp();
+
+    /// <summary>What is still worked out is no longer wanted. It goes on asking its token, which says so also when the source is gone.</summary>
+    private void GiveUp()
+    {
+        closing?.Cancel();
+        closing?.Dispose();
+        closing = null;
+    }
 
     /// <summary>Shows the pose at once, without the way there.</summary>
     internal void Hurry() => changed = 1;
