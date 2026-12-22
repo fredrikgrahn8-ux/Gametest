@@ -19,6 +19,7 @@ public partial class FrameTime : Label
     private double workMs;
     private int workFrames;
     private double workSeconds;
+    private double shortest = double.PositiveInfinity;
 
     /// <summary>For Godot, which wants every node to have a constructor without parameters.</summary>
     public FrameTime()
@@ -36,6 +37,9 @@ public partial class FrameTime : Label
     /// <summary>The last average, in milliseconds; 0 before the first.</summary>
     public double Milliseconds { get; private set; }
 
+    /// <summary>The shortest frame of that second, in milliseconds: what it takes when nothing else is using the machine.</summary>
+    public double Shortest { get; private set; }
+
     public override void _Ready() => Measure(true);
 
     public override void _ExitTree() => Measure(false);
@@ -51,14 +55,17 @@ public partial class FrameTime : Label
         var graphics = RenderingServer.ViewportGetMeasuredRenderTimeGpu(own) + RenderingServer.ViewportGetMeasuredRenderTimeGpu(window);
         var processor = RenderingServer.GetFrameSetupTimeCpu()
             + RenderingServer.ViewportGetMeasuredRenderTimeCpu(own) + RenderingServer.ViewportGetMeasuredRenderTimeCpu(window);
-        workMs += Math.Max(graphics, processor);
+        var work = Math.Max(graphics, processor);
+        workMs += work;
+        shortest = Math.Min(shortest, work);
         workFrames++;
         workSeconds += delta;
         if (workSeconds >= CalmSeconds)
         {
             Milliseconds = workMs / workFrames;
             Text = string.Create(CultureInfo.InvariantCulture, $"a frame: {Milliseconds:F1} ms (30 a second needs {EnoughMs})");
-            (workMs, workFrames, workSeconds) = (0, 0, 0);
+            Shortest = shortest;
+            (workMs, workFrames, workSeconds, shortest) = (0, 0, 0, double.PositiveInfinity);
         }
     }
 

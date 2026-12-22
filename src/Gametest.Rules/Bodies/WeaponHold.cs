@@ -51,6 +51,45 @@ public static class WeaponHold
     }
 
     /// <summary>
+    /// Where the elbow points, from the line between the shoulder and the wrist, a unit vector: as near
+    /// <paramref name="wish"/> as the wrist bears. The elbow goes round toward where the forearm runs on into the hand, for
+    /// a hand bends only so far, but leaves the wish more unwillingly the farther it goes.
+    /// </summary>
+    /// <param name="shoulder">The upper arm's joint.</param>
+    /// <param name="wrist">The wrist.</param>
+    /// <param name="upper">The upper arm's length.</param>
+    /// <param name="fore">The forearm's length.</param>
+    /// <param name="wish">Where the elbow would point if the hand did not matter.</param>
+    /// <param name="fingers">Where the hand points, a unit vector.</param>
+    public static Vector3 Elbow(Vector3 shoulder, Vector3 wrist, float upper, float fore, Vector3 wish, Vector3 fingers)
+    {
+        const int steps = 24;
+        const float farthest = 1.1f;
+        const float unwilling = 1f;
+        var line = Vector3.Normalize(wrist - shoulder);
+        var straight = wish - (Vector3.Dot(wish, line) * line);
+        var first = Vector3.Normalize(straight);
+        var apart = Math.Min(Vector3.Distance(shoulder, wrist), upper + fore);
+        var along = ((apart * apart) + (upper * upper) - (fore * fore)) / (2 * apart);
+        var aside = MathF.Sqrt(Math.Max((upper * upper) - (along * along), 0));
+        var (best, least) = (first, float.PositiveInfinity);
+        for (var i = -steps; i <= steps; i++)
+        {
+            var gone = farthest * i / steps;
+            var points = Vector3.Transform(first, Quaternion.CreateFromAxisAngle(line, gone));
+            var forearm = Vector3.Normalize(wrist - (shoulder + (along * line) + (aside * points)));
+            var bent = MathF.Acos(Math.Clamp(Vector3.Dot(forearm, fingers), -1, 1));
+            var cost = (bent * bent) + (unwilling * unwilling * gone * gone);
+            if (cost < least)
+            {
+                (best, least) = (points, cost);
+            }
+        }
+
+        return best;
+    }
+
+    /// <summary>
     /// Where the head's joint goes for the eye to be on the sight's line. The neck bends as it must round
     /// <paramref name="neck"/> and is between <paramref name="shortest"/> and <paramref name="longest"/>; where the line
     /// allows it the head is as far forward as that lets it, but the eye never nearer the sight than

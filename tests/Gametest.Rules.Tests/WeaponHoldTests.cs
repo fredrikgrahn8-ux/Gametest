@@ -36,6 +36,24 @@ public class WeaponHoldTests
         Assert.InRange(WeaponHold.LeastTurn(turn => 1 + Math.Abs(turn - 0.7), 0.5, 0.2, 1.2), 0.68, 0.72);
 
     [Fact]
+    public void TheElbowPointsWhereItIsWishedWhenTheHandAgrees()
+    {
+        // The elbow is under the line, and the hand goes on as the forearm comes.
+        var elbow = WeaponHold.Elbow(Vector3.Zero, new Vector3(0, 0, 0.36f), 0.255f, 0.255f, -Vector3.UnitY, Vector3.Normalize(new Vector3(0, 1, 1)));
+        Assert.InRange(Vector3.Distance(-Vector3.UnitY, elbow), 0, 0.05f);
+    }
+
+    [Fact]
+    public void TheElbowGoesRoundTowardWhereTheWristIsStraighter()
+    {
+        var elbow = WeaponHold.Elbow(Vector3.Zero, new Vector3(0, 0, 0.36f), 0.255f, 0.255f, -Vector3.UnitY, Vector3.UnitX);
+        Assert.InRange(elbow.X, -0.95f, -0.3f);
+        Assert.InRange(elbow.Y, -0.95f, -0.3f);
+        Assert.InRange(elbow.Length(), 1 - Near, 1 + Near);
+        Assert.InRange(elbow.Z, -Near, Near);
+    }
+
+    [Fact]
     public void TheEyeIsOnTheSightsLineWhenTheNeckReaches()
     {
         var neck = new Vector3(0, 1.5f, 0);

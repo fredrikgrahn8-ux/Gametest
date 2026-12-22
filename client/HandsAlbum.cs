@@ -9,7 +9,7 @@ namespace Gametest.Client;
 /// A round through the view of the carbine in hands that nobody has to sit at: a picture of each pose, by day and at dusk,
 /// from the player's place, from in front and close on both hands; how well the carbine is held in each pose, also with
 /// the recipes at the ends of the sliders. The figures are printed, one line each:
-/// <c>hands: &lt;recipe&gt; &lt;pose&gt; right &lt;mm&gt; left &lt;mm&gt; ...</c>. Or how long a frame takes.
+/// <c>hands: &lt;recipe&gt; &lt;pose&gt;: right &lt;n&gt; mm from its point, ...</c>. Or how long a frame takes.
 /// </summary>
 internal static class HandsAlbum
 {
@@ -49,7 +49,7 @@ internal static class HandsAlbum
         async Task WaitSeconds(double seconds) => await tree.ToSignal(tree.CreateTimer(seconds), SceneTreeTimer.SignalName.Timeout);
 
         await Wait(FramesToSettle);
-        foreach (var (hour, named) in new[] { ("14:00", "day"), ("17:40", "dusk") })
+        foreach (var (hour, named) in new[] { ("14:00", "day"), ("17:05", "dusk") })
         {
             view.ShowTime(hour);
             foreach (var pose in Enum.GetValues<HoldPose>())
@@ -105,7 +105,7 @@ internal static class HandsAlbum
         foreach (var (what, hour, walks, distance) in new[]
                  {
                      ("day, standing", "14:00", false, double.NaN), ("day, walking", "14:00", true, double.NaN),
-                     ("dusk, standing", "17:40", false, double.NaN), ("day, close", "14:00", false, 0.55),
+                     ("dusk, standing", "17:05", false, double.NaN), ("day, close", "14:00", false, 0.55),
                  })
         {
             view.LookAsPlayer();
@@ -118,16 +118,17 @@ internal static class HandsAlbum
             view.Walk(walks);
             await tree.ToSignal(tree.CreateTimer(MeasureSeconds), SceneTreeTimer.SignalName.Timeout);
             GD.Print(string.Create(
-                CultureInfo.InvariantCulture, $"hands: frame {view.PictureSize.X} x {view.PictureSize.Y}, {what}: {view.FrameMilliseconds:F1} ms"));
+                CultureInfo.InvariantCulture, $"hands: frame {view.PictureSize.X} x {view.PictureSize.Y}, {what}: {view.FrameMilliseconds.Average:F1} ms, the shortest {view.FrameMilliseconds.Shortest:F1} ms"));
         }
     }
 
     private static void Print(string what, HoldPose pose, HandsView view)
     {
-        var miss = view.Hands.Miss;
-        GD.Print(string.Create(
-            CultureInfo.InvariantCulture,
-            $"hands: {what} {pose} right {miss.RightMm:F0} left {miss.LeftMm:F0} mm from its point; arms used {miss.RightArm:P0} {miss.LeftArm:P0}; eye {miss.EyeMm:F0} mm from the sight's line"));
+        var (right, left, eye) = view.Hands.Held;
+        static string Hand(HandHold h) => string.Create(
+            CultureInfo.InvariantCulture, $"{h.FromPointMm:F0} mm from its point, arm {h.ArmUsed:P0}, wrist {h.WristDegrees:F0} degrees");
+        var sight = pose == HoldPose.Aiming ? string.Create(CultureInfo.InvariantCulture, $"; eye {eye:F0} mm from the sight's line") : "";
+        GD.Print($"hands: {what} {pose}: right {Hand(right)}; left {Hand(left)}{sight}");
     }
 
     /// <summary>The middle of every slider, and the ends that a hold feels: the shortest and the longest of each measure, and all at once.</summary>

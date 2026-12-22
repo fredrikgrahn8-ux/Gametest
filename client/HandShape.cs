@@ -22,7 +22,7 @@ internal sealed class HandShape
 
     // The palm's skin under the middle of the hand, and round it, from the wrist, measured on the placeholder's body. The
     // first number is toward the thumb.
-    private static readonly Num.Vector3 Palm = new(0.002f, 0.085f, 0.022f);
+    private static readonly Num.Vector3 Palm = new(0.002f, 0.098f, 0.022f);
     private static readonly Num.Vector3[] Skin =
     [
         new(-0.02f, 0.105f, 0.02f), new(0.02f, 0.105f, 0.019f), Palm, new(-0.02f, 0.07f, 0.026f), new(0.015f, 0.065f, 0.031f),
@@ -82,11 +82,13 @@ internal sealed class HandShape
     public Limb Settle(Num.Vector3 point, Num.Vector3 fingersTo, Num.Vector3 palmTo, IReadOnlyList<Num.Vector3> triangles)
     {
         const float back = 0.06f;
-        const float give = 0.001f;
+        // Near enough to touch; and then the hand is pressed on, for its flesh gives way.
+        const float gap = 0.0005f;
+        const float pressed = 0.005f;
         var hand = WeaponHold.Wrist(point - (back * Num.Vector3.Normalize(palmTo)), fingersTo, palmTo, PalmMiddle);
         var gone = triangles.Count == 0
             ? back
-            : HandClosing.Approach([.. Skin.Select(p => hand.Point(Sided(p)))], hand.Z, 2 * back, give, triangles);
+            : HandClosing.Approach([.. Skin.Select(p => hand.Point(Sided(p)))], hand.Z, 2 * back, gap, triangles) + pressed;
         return hand with { At = hand.At + (gone * hand.Z) };
     }
 

@@ -38,7 +38,7 @@ public partial class HandsView : VBoxContainer
 
     // The hours that have a button, and the slider's ends.
     private const string Day = "14:00";
-    private const string Dusk = "17:40";
+    private const string Dusk = "17:05";
     private const int FirstMinute = 5 * 60;
     private const int LastMinute = 20 * 60;
     private const int MinutesADay = 24 * 60;
@@ -108,7 +108,7 @@ public partial class HandsView : VBoxContainer
     internal WeaponHands Hands => hands;
 
     /// <summary>The time of a frame, for the album.</summary>
-    internal double FrameMilliseconds => frameTime.Milliseconds;
+    internal (double Average, double Shortest) FrameMilliseconds => (frameTime.Milliseconds, frameTime.Shortest);
 
     /// <summary>How large the 3D view's picture is.</summary>
     internal Vector2I PictureSize => viewport.Size;

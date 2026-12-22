@@ -4,8 +4,14 @@ using Num = System.Numerics;
 
 namespace Gametest.Client;
 
-/// <summary>How far each palm is from the point it holds, in millimetres, how much of each arm is used, and how far the eye is from the sight's line.</summary>
-internal readonly record struct HoldMiss(float RightMm, float LeftMm, float RightArm, float LeftArm, float EyeMm);
+/// <summary>How well one hand holds.</summary>
+/// <param name="FromPointMm">From the palm's skin to the frozen point, in millimetres.</param>
+/// <param name="ArmUsed">How much of the arm's length is used; 1 is a straight arm.</param>
+/// <param name="WristDegrees">How far the hand is bent from the forearm.</param>
+internal readonly record struct HandHold(float FromPointMm, float ArmUsed, float WristDegrees);
+
+/// <summary>How well both hands hold the carbine, and, aiming, how far the eye is from the sight's line in millimetres.</summary>
+internal readonly record struct WeaponHeld(HandHold Right, HandHold Left, float EyeMm);
 
 /// <summary>
 /// Puts a carbine in the hands of the placeholder's body, as two skeleton modifiers round Godot's <see cref="TwoBoneIK3D"/>,
@@ -81,7 +87,8 @@ public partial class WeaponHands : SkeletonModifier3D
     private float[][] rightFingers = [];
     private float[][] leftFingers = [];
     private float[] fingerAlong = [];
-    private Quaternion fingerSpread = Quaternion.Identity;
+    private Quaternion alongTurn = Quaternion.Identity;
+    private Quaternion triggerTurn = Quaternion.Identity;
     private float[] fingerOnTrigger = [];
     private HandsCarbine? held;
 
@@ -177,7 +184,7 @@ public partial class WeaponHands : SkeletonModifier3D
     internal void Hurry() => changed = 1;
 
     /// <summary>How well the carbine is held, as last drawn. The skeleton itself has its animated pose back by then.</summary>
-    internal HoldMiss Miss { get; private set; }
+    internal WeaponHeld Held { get; private set; }
 
     public override void _ProcessModificationWithDelta(double delta)
     {
@@ -210,11 +217,13 @@ public partial class WeaponHands : SkeletonModifier3D
         var near = carbine.Near(carbine.Grip, NearHandMetres);
         rightWrist = right.Settle(carbine.Grip, fingers, palm, carbine.Near(carbine.Grip, NearHandMetres, "grip"));
         rightFingers = right.Close(rightWrist, near, RightThumb);
-        // The hand leans with the grip; a finger along the side does not, but points along the barrel.
-        fingerSpread = new Quaternion(Vector3.Forward, MathF.Atan2(-down.X, -down.Y) + 0.15f);
-        fingerAlong = right.CloseOne(HandShape.Forefinger, rightWrist, near, fingerSpread, [-0.05f, 0, 0], [0.12f, 0.12f, 0.1f]);
+        // The hand leans with the grip; the forefinger does not: along the side it points a little up, out of the guard.
+        var lean = MathF.Atan2(-down.X, -down.Y);
+        alongTurn = new Quaternion(Vector3.Forward, lean + 0.32f);
+        triggerTurn = new Quaternion(Vector3.Forward, lean);
+        fingerAlong = right.CloseOne(HandShape.Forefinger, rightWrist, near, alongTurn, [-0.05f, 0, 0], [0.12f, 0.12f, 0.1f]);
         fingerOnTrigger = right.CloseOne(
-            HandShape.Forefinger, rightWrist, carbine.Near(carbine.Grip, NearHandMetres, "trigger"), Quaternion.Identity, [0.05f, 0.25f, 0.1f], [0.8f, 1.5f, 0.9f]);
+            HandShape.Forefinger, rightWrist, carbine.Near(carbine.Grip, NearHandMetres, "trigger"), triggerTurn, [0.05f, 0.25f, 0.85f], [0.3f, 0.65f, 1.5f]);
     }
 
     /// <summary>The left hand under the handguard, from its left: the fingers up its right side and the thumb up its left.</summary>
@@ -278,17 +287,22 @@ public partial class WeaponHands : SkeletonModifier3D
         var turned = WeaponHold.LeastTurn(
             Stretch, ArmUsed * left.ArmLength, Mathf.DegToRad(wish.ChestTurn.Least), Mathf.DegToRad(wish.ChestTurn.Most));
         var standing = ChestAt(turned);
+        var at = WeaponAt(standing);
+        Vector3 Elbow(HandShape arm, Limb wrist, Basis drawn, Vector3 asked) => HandShape.ToGodot(WeaponHold.Elbow(
+            HandShape.ToNum(ShoulderAt(standing, drawn, arm)), HandShape.ToNum(at + (aimed * HandShape.ToGodot(wrist.At))),
+            skeleton.GetBoneRest(arm.LowerArm).Origin.Length(), skeleton.GetBoneRest(arm.Hand).Origin.Length(),
+            HandShape.ToNum(asked), HandShape.ToNum(aimed * HandShape.ToGodot(wrist.Y))));
         return new WeaponStance
         {
             Chest = standing.GetRotationQuaternion(),
             FeetTurn = (float)turned * wish.FeetTurn,
             Weapon = aimed.GetRotationQuaternion(),
-            WeaponAt = standing.Inverse() * WeaponAt(standing),
+            WeaponAt = standing.Inverse() * at,
             Hangs = wish.Shouldered ? 0.1f : 1,
             LeftShoulder = shoulders.Left.GetRotationQuaternion(),
             RightShoulder = shoulders.Right.GetRotationQuaternion(),
-            LeftElbow = wish.Elbows.Left,
-            RightElbow = wish.Elbows.Right,
+            LeftElbow = Elbow(left, leftWrist, shoulders.Left, wish.Elbows.Left),
+            RightElbow = Elbow(right, rightWrist, shoulders.Right, wish.Elbows.Right),
             Head = headTurn.GetRotationQuaternion(),
             Sighted = wish.Sighted,
             Trigger = wish.Trigger,
@@ -383,20 +397,20 @@ public partial class WeaponHands : SkeletonModifier3D
         TurnHand(skeleton, left, leftWrist);
         var fingers = rightFingers.ToArray();
         fingers[HandShape.Forefinger] = [.. fingerAlong.Zip(fingerOnTrigger, (along, on) => Mathf.Lerp(along, on, now.Trigger))];
-        right.Bend(skeleton, fingers, RightThumb, fingerSpread.Slerp(Quaternion.Identity, now.Trigger));
+        right.Bend(skeleton, fingers, RightThumb, alongTurn.Slerp(triggerTurn, now.Trigger));
         left.Bend(skeleton, leftFingers, LeftThumb, Quaternion.Identity);
-        Miss = new HoldMiss(
-            Palm(skeleton, right, held!.Grip), Palm(skeleton, left, held.Support), Used(skeleton, right), Used(skeleton, left), eyeMiss * 1000);
+        Held = new WeaponHeld(HowHeld(skeleton, right, held!.Grip), HowHeld(skeleton, left, held.Support), eyeMiss * 1000);
     }
 
-    private float Palm(Skeleton3D skeleton, HandShape hand, Num.Vector3 point)
+    private HandHold HowHeld(Skeleton3D skeleton, HandShape arm, Num.Vector3 point)
     {
-        var palm = weaponNow.AffineInverse() * (skeleton.GetBoneGlobalPose(hand.Hand) * HandShape.ToGodot(hand.PalmMiddle));
-        return palm.DistanceTo(HandShape.ToGodot(point)) * 1000;
+        var hand = skeleton.GetBoneGlobalPose(arm.Hand);
+        var palm = weaponNow.AffineInverse() * (hand * HandShape.ToGodot(arm.PalmMiddle));
+        return new HandHold(
+            palm.DistanceTo(HandShape.ToGodot(point)) * 1000,
+            skeleton.GetBoneGlobalPose(arm.UpperArm).Origin.DistanceTo(hand.Origin) / arm.ArmLength,
+            Mathf.RadToDeg(skeleton.GetBoneGlobalPose(arm.LowerArm).Basis.Y.AngleTo(hand.Basis.Y)));
     }
-
-    private static float Used(Skeleton3D skeleton, HandShape arm) =>
-        skeleton.GetBoneGlobalPose(arm.UpperArm).Origin.DistanceTo(skeleton.GetBoneGlobalPose(arm.Hand).Origin) / arm.ArmLength;
 
     private void TurnHand(Skeleton3D skeleton, HandShape arm, Limb wrist)
     {
