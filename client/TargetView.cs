@@ -44,12 +44,6 @@ public partial class TargetView : VBoxContainer
     // The bench starts on this of the marks: carried.
     private const int StartMark = 1;
 
-    // How long the time for a frame is averaged over, so that the figure can be read.
-    private const double CalmSeconds = 1;
-
-    // What a frame may take for 30 a second, in milliseconds.
-    private const int EnoughMs = 33;
-
     // The start view's picture is this many times as wide as the carbine in it.
     private const float StartMargin = 1.05f;
 
@@ -74,11 +68,7 @@ public partial class TargetView : VBoxContainer
     private Label figures = null!;
     private string targetFigures = "";
     private Label? warning;
-    private Label frameTime = null!;
-    private WearRow wearRow = null!;
-    private double workMs;
-    private int workFrames;
-    private double workSeconds;
+    private WearSlider wearSlider = null!;
     private HBoxContainer formSwitch = null!;
     private MixPickers pickers = null!;
     private Button familyButton = null!;
@@ -181,35 +171,12 @@ public partial class TargetView : VBoxContainer
         BuildView();
         ApplyLight();
         Offer();
-        RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
-    }
-
-    /// <summary>
-    /// The time a frame takes, averaged: the longer of the processor's drawing and the graphics card's, which go on side by side.
-    /// Waiting for the screen is not in it, so that it can be under a screen's 16.7 ms.
-    /// </summary>
-    public override void _Process(double delta)
-    {
-        var window = GetViewport().GetViewportRid();
-        var (graphics, processor) = showsFamily ? family.FrameMs : stage.FrameMs;
-        graphics += RenderingServer.ViewportGetMeasuredRenderTimeGpu(window);
-        processor += RenderingServer.GetFrameSetupTimeCpu() + RenderingServer.ViewportGetMeasuredRenderTimeCpu(window);
-        workMs += Math.Max(graphics, processor);
-        workFrames++;
-        workSeconds += delta;
-        if (workSeconds >= CalmSeconds)
-        {
-            frameTime.Text = string.Create(
-                CultureInfo.InvariantCulture, $"a frame: {workMs / workFrames:F1} ms (30 a second needs {EnoughMs})");
-            (workMs, workFrames, workSeconds) = (0, 0, 0);
-        }
     }
 
     /// <summary>Everything made for the view goes with it.</summary>
     public override void _ExitTree()
     {
         DropCarbines();
-        RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), false);
         stage.Dispose();
         scene.Dispose();
     }
@@ -343,13 +310,7 @@ public partial class TargetView : VBoxContainer
     /// <summary>Any parts and any finish, but not what is shown already, and another copy.</summary>
     private void Surprise()
     {
-        // Not for ever: the library may have no other.
-        var other = mix;
-        for (var tries = 0; tries < 100 && other.Finish == mix.Finish && other.Parts.All.SequenceEqual(mix.Parts.All); tries++)
-        {
-            other = CarbineMix.Random(count => GD.RandRange(0, count - 1)) with { Frame = mix.Frame };
-        }
-
+        var other = MixPickers.Another(mix);
         wear = wear with { Seed = (wear.Seed + 1) & 0xffff };
         Use(other);
         Use(wear);
@@ -442,9 +403,9 @@ public partial class TargetView : VBoxContainer
             daylight = on;
             ApplyLight();
         }));
-        wearRow = new WearRow(wear);
-        wearRow.Used += Use;
-        switches.AddChild(wearRow);
+        wearSlider = new WearSlider(wear);
+        wearSlider.Changed += Use;
+        switches.AddChild(wearSlider);
         lines.AddChild(switches);
 
         var told = new HFlowContainer();
@@ -452,8 +413,7 @@ public partial class TargetView : VBoxContainer
         told.AddThemeConstantOverride("v_separation", 0);
         figures = new Label();
         told.AddChild(figures);
-        frameTime = new Label { Text = "a frame: ..." };
-        told.AddChild(frameTime);
+        told.AddChild(new FrameTime(() => showsFamily ? family.FrameMs : stage.FrameMs));
         told.AddChild(new Label
         {
             Text = "Drag turns, the wheel zooms, right-drag moves, a double click goes back.",
@@ -474,7 +434,7 @@ public partial class TargetView : VBoxContainer
     private void Use(Wear asked)
     {
         wear = asked;
-        wearRow.Show(wear);
+        wearSlider.Show(wear);
         SayMix();
         if (showsFamily)
         {
@@ -493,7 +453,7 @@ public partial class TargetView : VBoxContainer
     private void Offer()
     {
         var reason = showsTarget ? "" : "the target only";
-        wearRow.Offer(showsTarget, reason);
+        wearSlider.Offer(showsTarget, reason);
         pickers.Offer(showsTarget, reason);
         familyButton.Disabled = !showsTarget;
         familyButton.TooltipText = reason;
