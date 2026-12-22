@@ -2137,8 +2137,8 @@ public partial class Match : Node3D
         }
 
         int? left = null;
-        if (phase == DisturbancePhase.Counting && stepSeconds > 0 && !(job?.DisturbanceElsewhere ?? false)
-            && (job?.Job == 1 ? Disturbances.ForLockRepair(step, serverWay) : Disturbances.ForSilo(step, serverWay))?.EndTurn(stepSeconds, 10) is { } end)
+        if (job is { DisturbanceElsewhere: false } current && phase == DisturbancePhase.Counting && stepSeconds > 0
+            && (current.Job == 1 ? Disturbances.ForLockRepair(step, serverWay) : Disturbances.ForSilo(step, serverWay))?.EndTurn(stepSeconds, 10) is { } end)
         {
             left = DisturbanceText.SecondsLeft(end, turns, working, msSince);
         }
