@@ -142,7 +142,7 @@ public partial class Match : Node3D
     private CrateRecipe? movingOutRecipe;
     private List<(ThingKind Kind, GearPlace Place)> carriedKinds = [];
     private bool lampWanted;
-    private readonly WorkHold workHold = new();
+    private WorkHold workHold = new();
     private bool workHeld;
     private WorkWay wayWanted = WorkWay.Safe;
     private bool wayWasDown;
@@ -2297,6 +2297,7 @@ public partial class Match : Node3D
         movingKey = "";
         job = null;
         jobAtMs = 0;
+        workHold = new WorkHold();
         workKey = "";
         disturbanceKey = "";
         foreach (var line in new[] { inBackpackLine, handsLine, wornLine, abilityBar, disturbanceLine, movingLine, stepsPanel, workLine })

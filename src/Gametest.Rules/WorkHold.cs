@@ -17,34 +17,36 @@ public readonly record struct WorkSeen(
 /// <summary>
 /// Whether work is held in this window. With the controls the work key decides. A window of a test match that loses
 /// the controls while work is held holds on for the player who left, until it has the controls again or the work can
-/// no longer be held: the player is downed or not beside the silo, the connection is gone, or the job that was held is
-/// done or another has opened, so the silo's lift never runs on into the lock's repair. Ended, it stays ended.
+/// no longer be held: the player is downed or not beside the silo, the connection is gone, another hand keeps the step,
+/// or the job that was held is done or another has opened, so the silo's lift never runs on into the lock's repair.
+/// Ended, it stays ended. A window that waits for a second hand holds on: the lift needs it to.
 /// <para>
 /// It exists because docs/ai-handover.md, section 7, says that if playing a sentence alone at one machine is a chore,
 /// that is mended before any feature: some sentences need both players to hold F, and only the window with the controls
 /// takes keys, so one person could not play them.
 /// </para>
 /// <para>
-/// The engine lets go of every key when a window loses the focus, and where in that it does so differs: it may report
-/// the key up before or after the controls are gone. So a key let go less than <see cref="JustLetGoMs"/> before they
-/// left counts as held, and without the controls the key is not read at all. Not thread-safe.
+/// The engine lets go of every key when a window loses the focus: on Windows just before it says so, on X11 a while
+/// after, and in neither with a frame between in which the key is up and the controls still here. So what the frame
+/// before held is what was held, and without the controls the key is not read at all. Not thread-safe.
 /// </para>
 /// </summary>
 public sealed class WorkHold
 {
-    /// <summary>A key let go less than this many milliseconds before the controls left counts as held when they did.</summary>
-    public const long JustLetGoMs = 100;
+    /// <summary>
+    /// Back in the window with the key up, work is let go after this many milliseconds. The two windows tell the server
+    /// each in its own time, up to a turn or two apart: let go at once, the other window, just left while it waited for
+    /// this hand, could still count as holding, and would take the step and do it over.
+    /// </summary>
+    public const long BackForMs = 250;
 
     /// <summary>What the window says while it holds on.</summary>
     public const string Words = "holding F for you: come back to this window to let go";
 
-    // Whether the last look had the controls: only the first look without them may begin to hold on.
-    private bool hadControls;
+    // When the controls came back to a window that held on; null once the key has decided.
+    private long? backAtMs;
 
-    // When the key was last seen let go; null while it is held, or before it ever was.
-    private long? letGoAtMs;
-
-    // The job that was worked when work was last held.
+    // The job that was worked when work was last held by the key.
     private byte heldJob;
 
     /// <summary>Whether work is held: by the key, or for the player who left the window.</summary>
@@ -58,40 +60,38 @@ public sealed class WorkHold
     /// <param name="nowMs">The time, in milliseconds; never less than at the look before.</param>
     public void Look(in WorkSeen seen, long nowMs)
     {
-        if (seen.Controls)
+        if (!seen.Controls)
         {
-            LookAtKey(seen, nowMs);
-        }
-        else
-        {
-            var held = hadControls ? Held || (letGoAtMs is { } at && nowMs - at < JustLetGoMs) : HoldsOn;
-            HoldsOn = held && CanGoOn(seen);
-            Held = HoldsOn;
-            letGoAtMs = null;
+            Held = Held && CanGoOn(seen);
+            HoldsOn = Held;
+            backAtMs = null;
+            return;
         }
 
-        hadControls = seen.Controls;
-    }
-
-    private void LookAtKey(in WorkSeen seen, long nowMs)
-    {
-        var held = seen.KeyDown && seen.Beside;
-        if (held)
+        if (HoldsOn)
         {
-            heldJob = JobOf(seen);
-            letGoAtMs = null;
-        }
-        else if (Held)
-        {
-            letGoAtMs = nowMs;
+            backAtMs = nowMs;
         }
 
-        Held = held;
         HoldsOn = false;
+        if (seen.KeyDown && seen.Beside)
+        {
+            Held = true;
+            heldJob = JobOf(seen);
+            backAtMs = null;
+            return;
+        }
+
+        Held = backAtMs is { } back && nowMs - back < BackForMs && CanGoOn(seen);
+        if (!Held)
+        {
+            backAtMs = null;
+        }
     }
 
     private bool CanGoOn(in WorkSeen seen) =>
-        seen.Partner && seen.Beside && !seen.Downed && seen.Connected && JobOf(seen) == heldJob && !JobText.Done(seen.Job);
+        seen.Partner && seen.Beside && !seen.Downed && seen.Connected
+        && JobOf(seen) == heldJob && !JobText.Done(seen.Job) && seen.Job?.Pause != (byte)JobPause.OtherHand;
 
     // Before the server has told a job it is the silo's.
     private static byte JobOf(in WorkSeen seen) => seen.Job?.Job ?? (byte)JobKind.Breaching;
