@@ -1,0 +1,13 @@
+{
+  "thingsAtMost": 3,
+  "cardWordsFirstTimesAtMost": 30,
+  "cardWordsKnownAtMost": 12,
+  "coveredFirstTimesAtMostPercent": 8,
+  "coveredKnownAtMostPercent": 4,
+  "restingMarksAtMostPercent": 0.3,
+  "coveredWithAltAtMostPercent": 15,
+  "textAtLeastPixels": 22,
+  "contrastAtLeast": 4.5,
+  "comeAndGoAtMostSeconds": 0.2,
+  "firstTimes": 3
+}
