@@ -91,7 +91,7 @@ internal static class GuiStyle
     /// The lightest the world is left behind words, in relative luminance: blurred, so that it keeps its pattern, and in
     /// any one pixel. Dimmed white is 4.5 to 1 against 0.139.
     /// </summary>
-    public static readonly Vector2 LightestBehindWords = new(0.112f, 0.12f);
+    public static readonly Vector2 LightestBehindWords = new(0.11f, 0.116f);
 
     /// <summary>The darkening of the quiet screen, long and soft.</summary>
     public static readonly GuiShade ShadeQuiet = new(30, 16, 16);
@@ -246,7 +246,7 @@ internal readonly record struct GuiSizes(Vector2 Window)
     public float AbilitiesWidth => Px(504);
 
     /// <summary>The widest the words of a notice or of a target are.</summary>
-    public float NarrowWidth => Px(430);
+    public float NarrowWidth => Math.Max(Px(430), MathF.Round(Of(GuiText.Small) * 16.5f));
 
     /// <summary>Where a notice at the side stands.</summary>
     public float NoticeTop => MathF.Round(Window.Y * 0.44f);
