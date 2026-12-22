@@ -4,9 +4,9 @@ namespace Gametest.Client;
 
 /// <summary>
 /// A plain padded work suit on the placeholder's body, for the bench alone: the game's figure stays as it is. The cloth is
-/// the body's own surface, moved out along its normals and drawn smooth as cloth is over what it covers, never nearer the
-/// skin than cloth lies. It has no triangle more than the body, keeps its bones and weights, and so follows every
-/// movement. Boots, gloves, belt, cap and seams are drawn where they are on the body at rest, by
+/// the body's own surface, moved out along its normals and drawn smooth as cloth is over what it covers, and nearer the
+/// skin than cloth lies only where a body's own form would look wrong in it. It has no triangle more than the body, keeps its
+/// bones, and follows every movement: over the shoulder more softly than skin does. Boots, gloves, belt, cap and seams are drawn where they are on the body at rest, by
 /// <c>materials/work_suit.gdshader</c>, which the places below must agree with.
 /// </summary>
 /// <remarks>To dress a figure: <c>WorkSuit.Dress(body)</c>, once the body is in the tree.</remarks>
@@ -21,6 +21,7 @@ internal static class WorkSuit
     private const float ArmsOver = 1.25f;
     private const float CollarTop = 1.57f;
     private const float HeadHalf = 0.13f;
+    private const float EarsFrom = 0.077f;
     private const float BootTop = 0.3f;
     private const float FootTop = 0.1f;
     private const float SoleBottom = -0.012f;
@@ -101,8 +102,8 @@ internal static class WorkSuit
 
         if (p.Y > CollarTop && aside < HeadHalf)
         {
-            // The face as it is, and a cap over the rest.
-            return p.Y > CapEdge(p.Z) ? (0.009f, 0.8f, 0.005f) : (0, 0, 0);
+            // The face as it is, and a cap over the rest, which presses the ears flat.
+            return p.Y > CapEdge(p.Z) ? (0.009f, 0.8f, aside > EarsFrom ? -0.03f : 0.005f) : (0, 0, 0);
         }
 
         if (p.Y < BootTop)
@@ -116,7 +117,9 @@ internal static class WorkSuit
         var legs = Mathf.SmoothStep(0.98f, 0.8f, p.Y);
         var neck = Mathf.SmoothStep(CollarTop - 0.09f, CollarTop - 0.03f, p.Y) * Mathf.SmoothStep(HeadHalf + 0.03f, HeadHalf - 0.03f, aside);
         var shoulder = (float)Mathf.SmoothStep(0.12f, 0.2f, aside) * (float)Mathf.SmoothStep(1.3f, 1.4f, p.Y);
-        var hang = 0.012f - (0.005f * shoulder) + (0.034f * (float)waist) + (0.014f * (float)legs) + Ridge(p);
+        // The jacket falls straight from the shoulder blades, over the hollow of the back.
+        var back = (float)Mathf.SmoothStep(0.18f, 0.04f, Math.Abs(p.Y - 1.17f)) * (float)Mathf.SmoothStep(-0.02f, -0.09f, p.Z);
+        var hang = 0.012f - (0.005f * shoulder) + Math.Max(0.034f * (float)waist, 0.026f * back) + (0.014f * (float)legs) + Ridge(p);
         return (Mathf.Lerp(1.5f * hang, 0.012f, (float)neck), 1, Mathf.Lerp(hang, 0.004f, (float)neck));
     }
 
