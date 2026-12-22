@@ -29,8 +29,17 @@ public sealed class HighlandGround
 
     // The red edge: a step in the ground, along a line that is this far north-east of the silo.
     private const double EdgeMetres = 36;
-    private const double EdgeHigh = 8.5;
-    private const double EdgeHalfLength = 40;
+
+    // Its two ledges: the lower one's share of the height, how far behind the foot its top is, and where the upper one begins and ends.
+    private const double LowerShare = 0.62;
+    private const double LowerMetres = 1.9;
+    private const double UpperMetres = 3.2;
+    private const double TopMetres = 4.8;
+    internal const double EdgeHigh = 8.5;
+    internal const double EdgeHalfLength = 40;
+
+    // Half of the square root of two: the edge runs across the compass's quarters.
+    private const double Half = 0.70710678118654757;
 
     private readonly FastNoiseLite broad;
     private readonly FastNoiseLite small;
@@ -107,19 +116,35 @@ public sealed class HighlandGround
         ground += (CrestHigh - 2) * rise * (1 - Smooth(0.35, 1, Math.Abs(across) / CrestHalfLength));
         var (line, share) = Edge(x, z);
         // Two ledges, the lower one the higher.
-        ground += EdgeHigh * share * ((0.62 * Smooth(0, 1.9, line)) + (0.38 * Smooth(3.2, 4.8, line)));
+        ground += EdgeHigh * share * ((LowerShare * Smooth(0, LowerMetres, line)) + ((1 - LowerShare) * Smooth(UpperMetres, TopMetres, line)));
         return ground + (1.3 * broad.GetNoise((float)x, (float)z)) + (0.07 * small.GetNoise((float)x, (float)z));
     }
 
     /// <summary>The red edge at a point: how far behind its foot that is, in metres, and how much of an edge there is at all.</summary>
     private (double Line, double Share) Edge(double x, double z)
     {
-        const double half = 0.70710678118654757;
-        var along = (x - z) * half;
-        // It bends round the hollow, and wanders in and out.
-        var line = ((x + z) * half) - EdgeMetres + (along * along / 190) + (4.2 * edge.GetNoise((float)along, 0)) + (0.8 * edge.GetNoise((float)(4 * along), 50));
-        return (line, 1 - Smooth(0.55, 1, Math.Abs(along + 4) / EdgeHalfLength));
+        var along = (x - z) * Half;
+        return (((x + z) * Half) - Foot(along), EdgeShare(along));
     }
+
+    /// <summary>How far out the edge's foot is at a place along it: it bends round the hollow, and wanders in and out.</summary>
+    private double Foot(double along) =>
+        EdgeMetres - (along * along / 190) - (4.2 * edge.GetNoise((float)along, 0)) - (0.8 * edge.GetNoise((float)(4 * along), 50));
+
+    /// <summary>How much of its height the edge has at a place along it.</summary>
+    internal static double EdgeShare(double along) => 1 - Smooth(0.55, 1, Math.Abs(along + 4) / EdgeHalfLength);
+
+    /// <summary>The point so far along the edge and so far behind its foot.</summary>
+    internal (double X, double Z) OnEdge(double along, double line)
+    {
+        var far = Foot(along) + line;
+        return ((far + along) * Half, (far - along) * Half);
+    }
+
+    /// <summary>How far behind its foot the edge has come to this share of its height, near enough.</summary>
+    internal static double EdgeLine(double share) => share < LowerShare
+        ? LowerMetres * Math.Clamp(share / LowerShare, 0, 1)
+        : UpperMetres + ((TopMetres - UpperMetres) * Math.Clamp((share - LowerShare) / (1 - LowerShare), 0, 1));
 
     /// <summary>What is far away: the steppe, that rolls, and ridges behind it, lower where one looks from the rise over the silo.</summary>
     private double Far(double x, double z, double far)

@@ -27,6 +27,7 @@ public sealed class HighlandMesh
     private readonly double[] radii;
     private readonly int[] cells;
     private readonly float[][] heights;
+    private readonly Point[][] points;
     private readonly HighlandGround ground;
 
     /// <summary>Works out the ground; it takes about a second of one processor, and any thread can do it.</summary>
@@ -43,6 +44,8 @@ public sealed class HighlandMesh
             var (x, z) = At(i, k);
             return (float)ground.Height(x, z);
         })]);
+        points = new Point[radii.Length][];
+        Parallel.For(0, radii.Length, options, i => points[i] = [.. Enumerable.Range(0, cells[i]).Select(k => PointAt(i, k))]);
         var patches = new HighlandPatch[1 + (2 * Sectors)];
         var near = Array.FindIndex(radii, r => r >= NearMetres - 1e-9);
         var far = Array.FindIndex(radii, r => r >= FarMetres - 1e-9);
@@ -61,6 +64,27 @@ public sealed class HighlandMesh
         const double step = 0.12;
         var here = DrawnHeight(x, z);
         return (here, (float)((DrawnHeight(x + step, z) - DrawnHeight(x - step, z)) / (2 * step)), (float)((DrawnHeight(x, z + step) - DrawnHeight(x, z - step)) / (2 * step)));
+    }
+
+    /// <summary>What the ground's shader knows of a point, as it reads it between the vertices: how much of a hollow it is, -1 to 1; how steep, 0 on the level and 1 on an upright side; and how much of the red rock is bare.</summary>
+    public (float Hollow, float Steep, float Red) Lie(double x, double z)
+    {
+        var (ring, across, turn) = Between(x, z);
+        var (inner, outer) = (Along(ring, turn), Along(ring + 1, turn));
+        var at = (float)across;
+        return (inner.Hollow + ((outer.Hollow - inner.Hollow) * at), inner.Steep + ((outer.Steep - inner.Steep) * at), inner.Red + ((outer.Red - inner.Red) * at));
+
+        (float Hollow, float Steep, float Red) Along(int of, double turned)
+        {
+            var place = turned * cells[of];
+            var cell = (int)place;
+            var share = (float)(place - cell);
+            var (a, b) = (points[of][cell % cells[of]], points[of][(cell + 1) % cells[of]]);
+            return (
+                (2 * (a.Hollow + ((b.Hollow - a.Hollow) * share)) / 255) - 1,
+                1 - (a.Y + ((b.Y - a.Y) * share)),
+                (a.Red + ((b.Red - a.Red) * share)) / 255);
+        }
     }
 
     /// <summary>The rings' distances from the middle, the first of them the middle itself.</summary>
@@ -93,20 +117,26 @@ public sealed class HighlandMesh
 
     private float DrawnHeight(double x, double z)
     {
-        var r = Math.Sqrt((x * x) + (z * z));
-        var ring = Math.Clamp(Array.BinarySearch(radii, r) is var i && i < 0 ? ~i - 1 : i, 0, radii.Length - 2);
         // As the triangles lie: first along both rings, then between them. The two differ by less than a cell's own twist.
-        var turn = Math.Atan2(x, z) / (2 * Math.PI);
-        var across = Math.Clamp((r - radii[ring]) / (radii[ring + 1] - radii[ring]), 0, 1);
+        var (ring, across, turn) = Between(x, z);
         return (float)((Along(ring) * (1 - across)) + (Along(ring + 1) * across));
 
         double Along(int of)
         {
-            var at = (turn - Math.Floor(turn)) * cells[of];
+            var at = turn * cells[of];
             var cell = (int)at;
             var row = heights[of];
             return (row[cell % row.Length] * (1 - (at - cell))) + (row[(cell + 1) % row.Length] * (at - cell));
         }
+    }
+
+    /// <summary>The ring inside a point, how far it is from there to the next, 0 to 1, and how far round it is, 0 to 1.</summary>
+    private (int Ring, double Across, double Turn) Between(double x, double z)
+    {
+        var r = Math.Sqrt((x * x) + (z * z));
+        var ring = Math.Clamp(Array.BinarySearch(radii, r) is var i && i < 0 ? ~i - 1 : i, 0, radii.Length - 2);
+        var turn = Math.Atan2(x, z) / (2 * Math.PI);
+        return (ring, Math.Clamp((r - radii[ring]) / (radii[ring + 1] - radii[ring]), 0, 1), turn - Math.Floor(turn));
     }
 
     /// <summary>The rings from one to another, in some of the sectors.</summary>
@@ -157,14 +187,20 @@ public sealed class HighlandMesh
     private void Vertex(int ring, int cell, MeshBuilder builder, List<byte> traits)
     {
         var (x, z) = At(ring, cell);
+        var p = points[ring][cell];
+        builder.Vertex((float)x, heights[ring][cell], (float)z, p.X, p.Y, p.Z);
+        traits.AddRange([p.Hollow, p.Open, p.Red, 0]);
+    }
+
+    private Point PointAt(int ring, int cell)
+    {
+        var (x, z) = At(ring, cell);
         var here = heights[ring][cell];
         // As far to the sides as the cells are, so that no more is shaded than there is form for.
         var side = Math.Max(0.35, 0.5 * 2 * Math.PI * radii[ring] / cells[ring]);
         var riseX = (ground.Height(x + side, z) - ground.Height(x - side, z)) / (2 * side);
         var riseZ = (ground.Height(x, z + side) - ground.Height(x, z - side)) / (2 * side);
         var length = Math.Sqrt(1 + (riseX * riseX) + (riseZ * riseZ));
-        builder.Vertex((float)x, here, (float)z, (float)(-riseX / length), (float)(1 / length), (float)(-riseZ / length));
-
         var reach = Math.Max(2.5, 2 * side);
         var (round, open) = (0.0, 0.0);
         const int ways = 8;
@@ -182,8 +218,11 @@ public sealed class HighlandMesh
             open += 1 - (steepest / Math.Sqrt(1 + (steepest * steepest)));
         }
 
-        traits.AddRange([Byte(0.5 + (2 * round)), Byte(open / ways), Byte(ground.RedRock(x, z)), 0]);
+        return new Point((float)(-riseX / length), (float)(1 / length), (float)(-riseZ / length), Byte(0.5 + (2 * round)), Byte(open / ways), Byte(ground.RedRock(x, z)));
     }
 
     private static byte Byte(double share) => (byte)Math.Round(Math.Clamp(share, 0, 1) * 255);
+
+    /// <summary>A vertex: its normal, and what the shader is told of it.</summary>
+    private readonly record struct Point(float X, float Y, float Z, byte Hollow, byte Open, byte Red);
 }
