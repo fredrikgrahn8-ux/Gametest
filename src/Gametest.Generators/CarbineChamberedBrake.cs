@@ -13,39 +13,46 @@ internal static class CarbineChamberedBrake
     private const double Bore = 4.2;
     private const int Sides = 16;
 
+    // Ahead of the muzzle's end: where the barrel ends in the collar, where that ends, where each wall begins beside the bore, and how thick the front is.
+    private const double BarrelEnd = 46;
+    private const double Collar = 43;
+    private const double RearWall = 27.5;
+    private const double FrontWall = 15;
+    private const double Front = 7.5;
+
     // Where a strap's outer corners are, in degrees round the bore.
-    private static readonly int[] Around = [45, 72, 108, 135];
+    private static readonly int[] Around = [58, 80, 100, 122];
 
     /// <summary>The library's entry.</summary>
-    public static CarbinePart Part { get; } = CarbinePart.Muzzle("muzzle-chambers", "chambered brake", Build, Wears, Length - 13);
+    public static CarbinePart Part { get; } = CarbinePart.Muzzle("muzzle-chambers", "chambered brake", Build, Wears, BarrelEnd);
 
-    private static double Radius(CarbineLayout m) => Math.Max(m.MuzzleRadius + 4.5, 13);
+    private static double Radius(CarbineLayout m) => Math.Max(m.MuzzleRadius + 6, 14.5);
 
     private static IEnumerable<TargetPart> Build(CarbineLayout m)
     {
         var (front, r) = (m.Muzzle, Radius(m));
-        var (back, collar) = (front - Length, front - 43);
+        var (back, collar) = (front - Length, front - Collar);
 
-        // The strap follows the round body, a hair inside it.
-        (double, double)[] Strap(int side) => [(0.7 * r, side * 0.5 * r), .. Around.Select(degrees =>
+        // The strap follows the round body, a hair inside it. It is so narrow that the walls are seen beside it, also from above.
+        (double, double)[] Strap(int side) => [(0.52 * r, side * 0.5 * r), .. Around.Select(degrees =>
         {
             var (sin, cos) = Math.SinCos(degrees * Math.PI / 180);
             return ((r - HairsBreadth) * cos, side * (r - HairsBreadth) * sin);
-        }), (-0.7 * r, side * 0.5 * r)];
+        }), (-0.52 * r, side * 0.5 * r)];
 
         // A wall on one side: from beside the bore out to the body's side, and back as it goes.
         Mesh Wall(double x, int side)
         {
-            const double thick = 3.4;
-            var (inner, outer, slant) = (Bore + 0.8, 0.8 * r, 0.62 * (0.8 * r - Bore));
+            const double thick = 2.8;
+            var (inner, outer, slant) = (Bore + 0.8, 0.8 * r, 0.95 * (0.8 * r - Bore - 0.8));
             (float, float)[] seen =
                 [.. new[] { (x, inner), (x + thick, inner), (x + thick - slant, outer), (x - slant, outer) }.Select(p => (M(p.Item1), M(side * p.Item2)))];
             return Loft.Between([.. new[] { -0.58 * r, 0.58 * r }.Select(y => new Frame(At(0, y), Vector3.UnitX, Vector3.UnitZ, seen))], Crease);
         }
 
         yield return new("muzzle brake", Join([
-            Tube(Sides, Bore, (back, r - 3), (back + 3, r), (collar, r)), Tube(Sides, Bore, (front - 7.5, r), (front - 1.8, r), (front, r - 1.8)),
-            .. new[] { front - 29, front - 16.5 }.SelectMany(x => new[] { Wall(x, 1), Wall(x, -1) }),
+            Tube(Sides, Bore, (back, r - 3), (back + 3, r), (collar, r)), Tube(Sides, Bore, (front - Front, r), (front - 1.8, r), (front, r - 1.8)),
+            .. new[] { front - RearWall, front - FrontWall }.SelectMany(x => new[] { Wall(x, 1), Wall(x, -1) }),
             Bar((collar - 2, Strap(1)), (front - 5, Strap(1))), Bar((collar - 2, Strap(-1)), (front - 5, Strap(-1))),
         ]), Treatment.HeatedSteel);
     }

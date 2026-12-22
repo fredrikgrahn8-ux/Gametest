@@ -493,6 +493,44 @@ internal static class CarbineShapes
         ]);
     }
 
+    /// <summary>
+    /// A shallow cup, as a cap for a tube's end: round about its middle, square to a way outwards on which its open side is, with a rim that slopes in to its floor.
+    /// </summary>
+    internal static Mesh Cup(Vec middle, Vec up, Vec outwards, double radius, int sides)
+    {
+        const double deep = 7;
+        const double rim = 3.2;
+        const double floor = 2.2;
+        var right = up.Cross(outwards).Unit();
+        var mesh = new MeshBuilder();
+        Vec Out(int side)
+        {
+            var (sin, cos) = Math.SinCos(2 * Math.PI * (side + 0.5) / sides);
+            return up * cos + right * sin;
+        }
+
+        for (var side = 0; side < sides; side++)
+        {
+            var (one, other) = (Out(side), Out(side + 1));
+            (Vec, Vec) Corner(Vec way, double distance, double height, Vec normal) => (middle + way * distance + outwards * height, normal);
+            var back = outwards * -1;
+            if (side is > 0 && side < sides - 1)
+            {
+                // The two flat faces, each from its first corner.
+                AddFace(mesh, Corner(Out(0), radius, 0, back), Corner(one, radius, 0, back), Corner(other, radius, 0, back));
+                AddFace(mesh, Corner(Out(0), radius - rim, floor, outwards), Corner(one, radius - rim, floor, outwards), Corner(other, radius - rim, floor, outwards));
+            }
+
+            AddFace(mesh, Corner(one, radius, 0, one), Corner(one, radius, deep, one), Corner(other, radius, deep, other), Corner(other, radius, 0, other));
+            // From the rim's edge in to the floor.
+            Vec Slope(Vec way) => (outwards * rim + way * (floor - deep)).Unit();
+            AddFace(
+                mesh, Corner(one, radius, deep, Slope(one)), Corner(one, radius - rim, floor, Slope(one)), Corner(other, radius - rim, floor, Slope(other)), Corner(other, radius, deep, Slope(other)));
+        }
+
+        return mesh.Build();
+    }
+
     /// <summary>A round rod from one point to another, in millimetres.</summary>
     internal static Mesh Rod((double X, double Y, double Z) from, (double X, double Y, double Z) to, double radius) =>
         Sweep.Along([At(from.X, from.Y, from.Z), At(to.X, to.Y, to.Z)], Profiles.Ellipse(M(2 * radius), M(2 * radius), 8), 50f, Vector3.UnitY);
