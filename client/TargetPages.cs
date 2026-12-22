@@ -58,8 +58,8 @@ internal static class TargetPages
             using var scene = new TargetScene(pale: true);
             var parts = CarbineTarget.Build(recipe);
             var letters = PhoneLayout.TrialLetters(Directory.GetFiles(phoneDir, "*.png").Length, 2);
-            await Save(await DrawSide(host, scene, CarbineForm.Build(recipe, CarbineStyle.Chosen), parts), letters[0], "side");
-            await Save(await DrawTurned(host, scene, parts), letters[1], "turned");
+            await Save(await DrawSide(host, scene, recipe, CarbineForm.Build(recipe, CarbineStyle.Chosen), parts), letters[0], "side");
+            await Save(await DrawTurned(host, scene, recipe, parts), letters[1], "turned");
             return null;
 
             async Task Save(Image page, char letter, string name)
@@ -86,7 +86,7 @@ internal static class TargetPages
 
     /// <summary>Today's carbine over the target, seen straight from the right, butt under butt and muzzle under muzzle.</summary>
     private static async Task<Image> DrawSide(
-        Node host, TargetScene scene, IReadOnlyList<Part> todays, IReadOnlyList<TargetPart> parts)
+        Node host, TargetScene scene, CarbineRecipe recipe, IReadOnlyList<Part> todays, IReadOnlyList<TargetPart> parts)
     {
         var (upper, lower) = (Bounds(todays.Select(p => p.Mesh)), Bounds(parts.Select(p => p.Mesh)));
         var both = upper.Merge(lower);
@@ -97,12 +97,12 @@ internal static class TargetPages
 
         var quarter = PhoneLayout.Height / 4f * metresPerPixel;
         scene.AddToday(viewport, todays).Position = new Vector3(-both.GetCenter().X, quarter - upper.GetCenter().Y, 0);
-        scene.AddTarget(viewport, parts).Position = new Vector3(-both.GetCenter().X, -quarter - lower.GetCenter().Y, 0);
+        scene.AddTarget(viewport, recipe, parts, Wear.None).Position = new Vector3(-both.GetCenter().X, -quarter - lower.GetCenter().Y, 0);
         return await Capture(viewport);
     }
 
     /// <summary>The target in the bench's start view, over the same turned half a turn more, so that its left side shows.</summary>
-    private static async Task<Image> DrawTurned(Node host, TargetScene scene, IReadOnlyList<TargetPart> parts)
+    private static async Task<Image> DrawTurned(Node host, TargetScene scene, CarbineRecipe recipe, IReadOnlyList<TargetPart> parts)
     {
         var page = Image.CreateEmpty(PhoneLayout.Width, PhoneLayout.Height, false, Image.Format.Rgb8);
         var points = TargetScene.Corners(parts.Select(p => p.Mesh));
@@ -115,7 +115,7 @@ internal static class TargetPages
             var turn = TargetScene.Turn(TargetScene.StartPitch, TargetScene.StartYaw + i * Mathf.Pi);
             var distance = TargetScene.FittingDistance(points, turn, Vector3.Zero, size, TurnedMargin);
             TargetScene.Pose(
-                scene.AddTarget(viewport, parts), camera, TargetScene.AddSun(viewport), turn, Vector3.Zero,
+                scene.AddTarget(viewport, recipe, parts, Wear.None), camera, TargetScene.AddSun(viewport), turn, Vector3.Zero,
                 TargetScene.Aside(points, turn, Vector3.Zero, distance), distance, points.Max(p => p.Length()));
             using var view = await Capture(viewport);
             page.BlitRect(view, new Rect2I(0, 0, PhoneLayout.Width, ViewHeight), new Vector2I(0, i * ViewHeight));

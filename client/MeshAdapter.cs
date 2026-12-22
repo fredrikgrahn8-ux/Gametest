@@ -1,3 +1,4 @@
+using Gametest.Generators;
 using Godot;
 using GenMesh = Gametest.Generators.Mesh;
 
@@ -13,15 +14,7 @@ public static class MeshAdapter
     public static ArrayMesh ToArrayMesh(GenMesh mesh)
     {
         ArgumentNullException.ThrowIfNull(mesh);
-        var count = mesh.Positions.Length / 3;
-        var vertices = new Vector3[count];
-        var normals = new Vector3[count];
-        for (var i = 0; i < count; i++)
-        {
-            vertices[i] = new Vector3(mesh.Positions[i * 3], mesh.Positions[i * 3 + 1], mesh.Positions[i * 3 + 2]);
-            normals[i] = new Vector3(mesh.Normals[i * 3], mesh.Normals[i * 3 + 1], mesh.Normals[i * 3 + 2]);
-        }
-
+        var (vertices, normals) = Vectors(mesh.Positions, mesh.Normals);
         var indices = new int[mesh.Indices.Length];
         for (var t = 0; t + 2 < mesh.Indices.Length; t += 3)
         {
@@ -38,5 +31,50 @@ public static class MeshAdapter
         var result = new ArrayMesh();
         result.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arrays);
         return result;
+    }
+
+    /// <summary>
+    /// The same of a mesh whose points know their edges, for <c>materials/worn.gdshader</c>: CUSTOM0 and CUSTOM1 hold
+    /// the edges one to four, CUSTOM2 their half lengths and CUSTOM3 what is beyond them, as whole floats.
+    /// </summary>
+    public static ArrayMesh ToArrayMesh(EdgedMesh mesh)
+    {
+        ArgumentNullException.ThrowIfNull(mesh);
+        var (vertices, normals) = Vectors(mesh.Positions, mesh.Normals);
+        var indices = new int[vertices.Length];
+        for (var t = 0; t + 2 < indices.Length; t += 3)
+        {
+            (indices[t], indices[t + 1], indices[t + 2]) = (t, t + 2, t + 1);
+        }
+
+        var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Godot.Mesh.ArrayType.Max);
+        arrays[(int)Godot.Mesh.ArrayType.Vertex] = vertices;
+        arrays[(int)Godot.Mesh.ArrayType.Normal] = normals;
+        arrays[(int)Godot.Mesh.ArrayType.Index] = indices;
+        arrays[(int)Godot.Mesh.ArrayType.Custom0] = mesh.EdgesOneAndTwo;
+        arrays[(int)Godot.Mesh.ArrayType.Custom1] = mesh.EdgesThreeAndFour;
+        arrays[(int)Godot.Mesh.ArrayType.Custom2] = mesh.HalfLengths;
+        arrays[(int)Godot.Mesh.ArrayType.Custom3] = mesh.FacesBeyond;
+        const long floats = (long)Godot.Mesh.ArrayCustomFormat.RgbaFloat;
+        const long formats = (floats << (int)Godot.Mesh.ArrayFormat.FormatCustom0Shift)
+            | (floats << (int)Godot.Mesh.ArrayFormat.FormatCustom1Shift)
+            | (floats << (int)Godot.Mesh.ArrayFormat.FormatCustom2Shift)
+            | (floats << (int)Godot.Mesh.ArrayFormat.FormatCustom3Shift);
+        var result = new ArrayMesh();
+        result.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arrays, flags: (Godot.Mesh.ArrayFormat)formats);
+        return result;
+    }
+
+    private static (Vector3[] Positions, Vector3[] Normals) Vectors(float[] positions, float[] normals)
+    {
+        var (points, directions) = (new Vector3[positions.Length / 3], new Vector3[positions.Length / 3]);
+        for (var i = 0; i < points.Length; i++)
+        {
+            points[i] = new Vector3(positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]);
+            directions[i] = new Vector3(normals[i * 3], normals[i * 3 + 1], normals[i * 3 + 2]);
+        }
+
+        return (points, directions);
     }
 }

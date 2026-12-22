@@ -1,11 +1,12 @@
 using Gametest.Generators;
+using Gametest.Logic;
 using Godot;
 using GenMesh = Gametest.Generators.Mesh;
 
 namespace Gametest.Client;
 
 /// <summary>
-/// What the bench's view of the detailed carbine and its telephone pages share: the daylight, the five surfaces, the
+/// What the bench's view of the detailed carbine and its telephone pages share: the daylight, the surfaces, the
 /// two carbines as mesh instances, and how a view is fitted to them. It owns the resources it makes, and gives them
 /// back at once when disposed, not when .NET next collects its garbage; the nodes belong to who asked for them.
 /// </summary>
@@ -31,19 +32,6 @@ internal sealed class TargetScene : IDisposable
 
     private static readonly Vector3 SunDirection = new(0.55f, -1f, -0.7f);
 
-    private static readonly Dictionary<TargetSurface, Surface> Surfaces = new()
-    {
-        [TargetSurface.Steel] = new("#787b7f", 0.75f, 0.47f, 1f, 0f),
-        [TargetSurface.Painted] = new("#4d5247", 0f, 0.8f, 1f, 0f),
-        [TargetSurface.Polymer] = new("#1f2123", 0f, 0.55f, 1f, 0f),
-        [TargetSurface.Rubber] = new("#070708", 0f, 1f, 1f, 0f),
-        [TargetSurface.Glass] = new("#1a2a3a", 0.6f, 0.05f, 1f, 0f),
-    };
-
-    // The spine carries everything else. In a darker coat of the receiver's paint it is told apart from straight at the side.
-    private const string SpinePart = "spine";
-    private static readonly Surface Spine = new("#363b32", 0f, 0.8f, 1f, 0f);
-
     // The background as given to Forward+, which maps its tones, and as it is then seen.
     private static readonly (Color Given, Color Seen) Background = (new("#7d8894"), new("#9fabb7"));
     private static readonly (Color Given, Color Seen) PaleBackground = (new("#a8b1ba"), new("#cad1d8"));
@@ -55,6 +43,8 @@ internal sealed class TargetScene : IDisposable
     private readonly SurfaceSet todaysSurfaces = SurfaceSets.Named("m0")!;
     private readonly List<Godot.Mesh> meshes = [];
     private readonly Dictionary<Surface, ShaderMaterial> materials = [];
+    private readonly List<WornSurfaces> worn = [];
+    private ImageTexture3D? chance;
 
     /// <summary>A scene; its background is grey-blue, or paler, so that today's light steel stands out from it.</summary>
     public TargetScene(bool pale = false)
@@ -93,24 +83,35 @@ internal sealed class TargetScene : IDisposable
         return sun;
     }
 
-    /// <summary>The detailed carbine's parts under a node of their own, each in its surface.</summary>
-    public Node3D AddTarget(Node parent, IReadOnlyList<TargetPart> parts)
+    /// <summary>
+    /// The detailed carbine's parts under a node of their own, each in its surface, as used as asked. What the wear
+    /// needs to know of the form, its edges and its crevices, is worked out here.
+    /// </summary>
+    public Node3D AddTarget(Node parent, CarbineRecipe recipe, IReadOnlyList<TargetPart> parts, Wear wear)
     {
+        chance ??= WornSurfaces.NewChance();
+        var surfaces = new WornSurfaces(recipe, parts, chance);
+        worn.Add(surfaces);
         var form = new Node3D();
         parent.AddChild(form);
         foreach (var part in parts)
         {
-            var instance = new MeshInstance3D
-            {
-                Name = part.Name,
-                Mesh = MeshAdapter.ToArrayMesh(part.Mesh),
-                MaterialOverride = MaterialOf(part.Name == SpinePart ? Spine : Surfaces[part.Surface]),
-            };
+            var instance = surfaces.NewInstance(part);
             form.AddChild(instance);
             meshes.Add(instance.Mesh);
         }
 
+        ShowWear(form, wear);
         return form;
+    }
+
+    /// <summary>Shows a carbine from <see cref="AddTarget"/> as used as this. Nothing is built again.</summary>
+    public static void ShowWear(Node3D target, Wear wear)
+    {
+        foreach (var instance in target.GetChildren().OfType<GeometryInstance3D>())
+        {
+            WornSurfaces.Show(instance, wear);
+        }
     }
 
     /// <summary>Today's carbine under a node of its own, in today's surfaces, casting shadows as the target does.</summary>
@@ -201,7 +202,7 @@ internal sealed class TargetScene : IDisposable
         }
     }
 
-    /// <summary>Gives back the meshes of the carbines added so far; their nodes must be freed or go now.</summary>
+    /// <summary>Gives back the meshes and the worn surfaces of the carbines added so far; their nodes must be freed or go now.</summary>
     public void DropMeshes()
     {
         foreach (var mesh in meshes)
@@ -210,6 +211,12 @@ internal sealed class TargetScene : IDisposable
         }
 
         meshes.Clear();
+        foreach (var surfaces in worn)
+        {
+            surfaces.Dispose();
+        }
+
+        worn.Clear();
     }
 
     public void Dispose()
@@ -217,6 +224,7 @@ internal sealed class TargetScene : IDisposable
         RenderingServer.DirectionalSoftShadowFilterSetQuality(
             (RenderingServer.ShadowQuality)ProjectSettings.GetSettingWithOverride(ShadowQualitySetting).AsInt32());
         DropMeshes();
+        chance?.Dispose();
         foreach (var material in materials.Values)
         {
             material.Dispose();

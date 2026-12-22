@@ -24,6 +24,11 @@ namespace Gametest.Client;
 /// folder.</item>
 /// <item><c>--target-today</c>: starts on today's carbine.</item>
 /// <item><c>--target-sheet-light</c>: starts in the sheet's light.</item>
+/// <item><c>--target-condition=&lt;0 to 1&gt;</c> and <c>--target-seed=&lt;0 to 65535&gt;</c>: how used the target is, and which
+/// copy it is; a used one from seed 1 without them.</item>
+/// <item><c>--target-cause=&lt;name&gt;</c>: only this <see cref="WearCause"/> is shown, for checking.</item>
+/// <item><c>--target-view=&lt;yaw,pitch,x,y,z,distance&gt;</c>: starts turned so many degrees and looking at that point of
+/// the carbine from that distance, in millimetres.</item>
 /// </list>
 /// The build time is that of <see cref="CarbineTarget.Build"/> alone, the first of a run included, which is slower.
 /// </remarks>
@@ -32,6 +37,14 @@ public partial class TargetView : VBoxContainer
     private const string PictureOption = "--target-picture=";
     private const string TodayOption = "--target-today";
     private const string SheetLightOption = "--target-sheet-light";
+
+    private const string ConditionOption = "--target-condition=";
+    private const string SeedOption = "--target-seed=";
+    private const string CauseOption = "--target-cause=";
+    private const string ViewOption = "--target-view=";
+
+    // How used the target is until there is a slider: carried, not hard used.
+    private const float StartCondition = 0.35f;
 
     private const float NearMetres = 0.02f;
     private const float FarMetres = 10f;
@@ -75,6 +88,8 @@ public partial class TargetView : VBoxContainer
     private List<Vector3> points = [];
     private bool showsTarget = true;
     private bool daylight = true;
+    private Wear wear = new(StartCondition, 1);
+    private float[]? startView;
 
     // Where the camera looks, in the carbine's own coordinates, and from where.
     private Vector3 pivot;
@@ -105,7 +120,39 @@ public partial class TargetView : VBoxContainer
             var args = OS.GetCmdlineUserArgs();
             showsTarget = !args.Contains(TodayOption);
             daylight = !args.Contains(SheetLightOption);
+            try
+            {
+                ReadWear(args);
+            }
+            catch (Exception e) when (e is FormatException or ArgumentException or OverflowException)
+            {
+                GD.PrintErr($"bench: the target's wear or view could not be read, and is the usual one: {e.Message}");
+            }
         }
+    }
+
+    /// <summary>The options for checking the wear; see the class's remarks.</summary>
+    private void ReadWear(string[] args)
+    {
+        string? Given(string option) => args.LastOrDefault(a => a.StartsWith(option, StringComparison.Ordinal))?[option.Length..];
+        static float Number(string text) => float.Parse(text, CultureInfo.InvariantCulture);
+        var condition = Given(ConditionOption) is { } used ? Number(used) : wear.Condition;
+        if (!(condition is >= 0 and <= 1))
+        {
+            throw new FormatException($"a condition is from 0 to 1, not {condition}");
+        }
+
+        var view = Given(ViewOption)?.Split(',').Select(Number).ToArray();
+        if (view is { Length: not 6 })
+        {
+            throw new FormatException($"a view is six numbers, not {view.Length}");
+        }
+
+        wear = new Wear(
+            condition,
+            Given(SeedOption) is { } seed ? int.Parse(seed, CultureInfo.InvariantCulture) : wear.Seed,
+            Given(CauseOption) is { } cause ? Enum.Parse<WearCause>(cause, ignoreCase: true) : null);
+        startView = view;
     }
 
     /// <summary>The switch between today's carbine and the target was changed.</summary>
@@ -152,7 +199,7 @@ public partial class TargetView : VBoxContainer
         clock.Stop();
 
         var todays = CarbineForm.Build(recipe, style);
-        target = scene.AddTarget(held, parts);
+        target = scene.AddTarget(held, recipe, parts, wear);
         today = scene.AddToday(held, todays);
         points = TargetScene.Corners(parts.Select(p => p.Mesh).Concat(todays.Select(p => p.Mesh)));
         bounds = TargetScene.Bounds(points);
@@ -160,6 +207,12 @@ public partial class TargetView : VBoxContainer
         if (first)
         {
             GoToStart();
+            if (startView is [var turned, var tilted, var x, var y, var z, var from])
+            {
+                (yaw, pitch) = (Mathf.DegToRad(turned), Mathf.DegToRad(tilted));
+                (pivot, distance) = (new Vector3(x, y, z) / 1000, from / 1000);
+                fitted = centred = false;
+            }
         }
         else
         {
