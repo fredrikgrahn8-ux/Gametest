@@ -41,6 +41,9 @@ public static partial class SiloForm
     // On the worked sides the lower beam is further in, so that there is a place before it for what falls down there.
     private const double LedgeOut = 1350;
 
+    // The plates that the legs stand on.
+    private const double FootHigh = 22;
+
     // The lower beams carry the casing, the upper ones the grille.
     private const double BaseLow = 760;
     private const double BaseHigh = 900;
@@ -107,15 +110,15 @@ public static partial class SiloForm
         {
             var at = new Vec(x * Post, 0, z * Post);
             var foot = Side.Level(new Vec(x * (Half - 190), 0, z * (Half - 190)), East);
-            feet.Add(Plate(foot, 0, 35, 8, Rectangle(-190, 190, -190, 190)));
+            feet.Add(Plate(foot, 0, FootHigh, 6, Rectangle(-190, 190, -190, 190)));
             frame.Add(Bar(at + Up * 30, at + Up * (TopHigh + 20), North, PostWidth, PostWidth));
             // A gusset along each side of the leg, on the side towards the silo's middle.
             foreach (var side in new[] { new Side(at, East * -x, Up), new Side(at, North * -z, Up) })
             {
-                feet.Add(Plate(side, -9, 9, 0, (70, 190), (70, 33), (235, 33)));
+                feet.Add(Plate(side, -9, 9, 0, (70, 190), (70, FootHigh - 2), (235, FootHigh - 2)));
             }
 
-            bolts.Add(Bolt(foot.Moved(0, 0, 33), 130 * x, -130 * z, 24, 15));
+            bolts.Add(Bolt(foot.Moved(0, 0, FootHigh - 2), 130 * x, -130 * z, 24, 15));
         }
 
         foreach (var way in Around)

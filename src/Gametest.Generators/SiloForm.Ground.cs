@@ -35,16 +35,17 @@ public static partial class SiloForm
     private static Mesh Heap(Vec top, Vec middle, double alongX, double alongZ, double high, int seed)
     {
         const int sides = 7;
-        (double U, double V)[] Ring(Vec about, double share, double uneven, double least) =>
+        (double X, double Z)[] Ring(Vec about, double share, double uneven, double most, double less) =>
         [
             .. Enumerable.Range(0, sides).Select(i =>
             {
                 var (sin, cos) = Math.SinCos(-2 * Math.PI * i / sides);
                 var wide = share * (1 + uneven * (Chance(1100 + 20 * seed + i, 1) - 0.5));
-                return (Math.Clamp(about.X + alongX * wide * cos, -least, least), -Math.Clamp(about.Z + alongZ * wide * sin, -least, least));
-            }).Reverse(),
+                // Here it reaches the end of the box, and there it leaves a foot's edge bare.
+                var least = most - less * Chance(1100 + 20 * seed + i, 2);
+                return (Math.Clamp(about.X + alongX * wide * cos, -least, least), Math.Clamp(about.Z + alongZ * wide * sin, -least, least));
+            }),
         ];
-        var ground = Side.Level(default, East);
-        return Stack(ground, (0, Ring(middle, 1, 0.3, Half - 1)), (0.6 * high, Ring((middle + top) * 0.5, 0.52, 0.2, Half - 40)), (high, Ring(top, 0.19, 0, Half - 50)));
+        return Mound((0, Ring(middle, 1, 0.3, Half - 1, 60)), (0.6 * high, Ring((middle + top) * 0.5, 0.52, 0.2, Half - 26, 50)), (high, Ring(top, 0.19, 0, Half - 50, 6)));
     }
 }

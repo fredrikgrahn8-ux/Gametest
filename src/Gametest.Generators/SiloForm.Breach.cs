@@ -58,7 +58,7 @@ public static partial class SiloForm
     private const int SeamFoot = 38;
 
     // Where a cut has run on past the corner: from that point of the hole, and how far to the right and up.
-    private static readonly (int From, double Right, double Up)[] RunOns = [(9, 26, 62), (10, -5, 58), (31, -34, -19)];
+    private static readonly (int From, double Right, double Up)[] RunOns = [(9, 26, 62), (10, -5, 58)];
 
     // The bigger piece's corner that the crowbar was under: its fold is between these of the hole's points, and the corner is bent so far out.
     private const int FoldFrom = 16;
@@ -374,20 +374,25 @@ public static partial class SiloForm
     private static IEnumerable<Mesh> Beads(int breach, Side side)
     {
         var hole = Cuts.Both[breach].Hole;
-        // Straight down from the lip, clear of the front's slope under it.
-        foreach (var (i, down, thick) in new[] { (32, 54, 8), (33, 82, 10), (36, 30, 7), (37, 66, 10), (39, 44, 9), (40, 22, 8) })
+        // Each: the point of the cut, how far on towards the next, how long and how thick. Most hang where the torch stood still, by its spurs and corners. They go straight down from the
+        // lip, clear of the front's slope under it.
+        foreach (var (i, on, down, thick) in new[] { (32, 0.1, 40, 8), (32, 0.42, 21, 6), (34, 0.05, 30, 7), (35, 0.2, 86, 11), (36, 0.12, 24, 7), (38, 0.7, 58, 9), (39, 0.86, 24, 7) })
         {
-            var at = hole[i];
-            var length = down * (0.8 + 0.5 * Chance(800 + i, breach));
-            var foot = at.V - length;
+            var (at, foot, across) = Run(i, on, down, 800);
             var under = Math.Max(0, FaceLow - foot);
-            yield return Drop(side.At(at.U - 3, at.V + 5, FrontOut + 1), side.At(at.U + 6 * (Chance(820 + i, breach) - 0.5), foot, FrontOut + 5 - 0.3 * under), thick);
+            yield return Drop(side.At(at.U, at.V + 5, FrontOut + 1), side.At(across, foot, FrontOut + 5 - 0.3 * under), thick);
         }
 
-        foreach (var (i, down, thick) in new[] { (12, 46, 8), (14, 20, 7), (15, 62, 9), (29, 30, 8) })
+        foreach (var (i, on, down, thick) in new[] { (12, 0.75, 22, 6), (13, 0.5, 52, 9), (15, 0.3, 26, 7), (28, 0.5, 30, 8) })
         {
-            var at = hole[i];
-            yield return Drop(side.At(at.U, at.V + 6, FrontOut - CutThick + 8), side.At(at.U + 2, at.V - down * (0.7 + 0.6 * Chance(840 + i, breach)), FrontOut - CutThick + 4), thick);
+            var (at, foot, across) = Run(i, on, down, 840);
+            yield return Drop(side.At(at.U, at.V + 6, FrontOut - CutThick + 8), side.At(across, foot, FrontOut - CutThick + 4), thick);
+        }
+
+        ((double U, double V) At, double Foot, double Across) Run(int i, double on, double down, int number)
+        {
+            var at = Between(hole[i], hole[(i + 1) % hole.Length], on);
+            return (at, at.V - down * (0.8 + 0.5 * Chance(number + i, breach)), at.U + 5 * (Chance(number + 20 + i, breach) - 0.5));
         }
 
         for (var i = 0; i < 2; i++)
@@ -397,6 +402,8 @@ public static partial class SiloForm
             yield return Drop(at + side.Right * -size, at + side.Right * (1.6 * size), 0.8 * size);
         }
     }
+
+    private static (double U, double V) Between((double U, double V) a, (double U, double V) b, double way) => (a.U + (b.U - a.U) * way, a.V + (b.V - a.V) * way);
 
     /// <summary>An outline with every point moved so far in, where a spur lets it.</summary>
     private static (double U, double V)[] Narrower((double U, double V)[] outline, double by) =>

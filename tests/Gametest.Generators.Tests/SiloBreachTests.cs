@@ -113,7 +113,9 @@ public class SiloBreachTests
         Assert.InRange(lying.Length, 2, 12);
         Assert.InRange(beads.Length - lying.Length, 12, 40);
         Assert.All(beads.Except(lying), b => Assert.True(b.Max.Y - b.Min.Y > 1.2f * (b.Max.Z - b.Min.Z), "what has run is longer than it is wide"));
-        Assert.All(beads.Except(lying), b => Assert.Contains(SiloForm.CutHoles.SelectMany(h => h), p => MathF.Abs(p.Z - (b.Min.Z + b.Max.Z) / 2) < 0.03f && p.Y > b.Min.Y && p.Y - b.Max.Y < 0.01f));
+        // Points of the cut, a centimetre or two apart.
+        var cut = SiloForm.CutHoles.SelectMany(h => Enumerable.Range(0, 20 * h.Length).Select(i => Vector3.Lerp(h[i / 20], h[(i / 20 + 1) % h.Length], i % 20 / 20f))).ToArray();
+        Assert.All(beads.Except(lying), b => Assert.Contains(cut, p => MathF.Abs(p.Z - (b.Min.Z + b.Max.Z) / 2) < 0.03f && p.Y > b.Min.Y && p.Y - b.Max.Y < 0.01f));
     }
 
     /// <summary>On each side one piece has a corner in the sand, and the other is off the ground and holds to the front by what was not cut.</summary>

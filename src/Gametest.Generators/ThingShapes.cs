@@ -350,6 +350,50 @@ internal static class ThingShapes
         return mesh.Build();
     }
 
+    /// <summary>
+    /// A heap on the ground, round all over: rings round it, by their height and their points along x and z in millimetres, from its foot up, each going from x towards minus z.
+    /// </summary>
+    internal static Mesh Mound(params (double Up, (double X, double Z)[] Points)[] rings)
+    {
+        var count = rings[0].Points.Length;
+        Vec[] points = [.. rings.SelectMany(r => r.Points.Select(p => new Vec(p.X, r.Up, p.Z)))];
+        points = [.. points, points.TakeLast(count).Aggregate(default(Vec), (sum, p) => sum + p) * (1.0 / count)];
+        var faces = new List<(int A, int B, int C)>();
+        for (var j = 0; j < count; j++)
+        {
+            var next = (j + 1) % count;
+            for (var i = 0; i + 1 < rings.Length; i++)
+            {
+                faces.AddRange([(i * count + j, i * count + next, (i + 1) * count + next), (i * count + j, (i + 1) * count + next, (i + 1) * count + j)]);
+            }
+
+            faces.Add(((rings.Length - 1) * count + j, (rings.Length - 1) * count + next, points.Length - 1));
+        }
+
+        var normals = new Vec[points.Length];
+        foreach (var (a, b, c) in faces)
+        {
+            var n = (points[b] - points[a]).Cross(points[c] - points[a]);
+            (normals[a], normals[b], normals[c]) = (normals[a] + n, normals[b] + n, normals[c] + n);
+        }
+
+        var mesh = new MeshBuilder();
+        int Point(Vec p, Vec n) => mesh.Vertex(M(p.X), M(p.Y), M(p.Z), (float)n.X, (float)n.Y, (float)n.Z);
+        int[] over = [.. points.Select((p, i) => Point(p, normals[i].Unit()))];
+        foreach (var (a, b, c) in faces)
+        {
+            mesh.Triangle(over[a], over[b], over[c]);
+        }
+
+        int[] under = [.. points.Take(count).Select(p => Point(p, Up * -1))];
+        for (var j = 1; j + 1 < count; j++)
+        {
+            mesh.Triangle(under[0], under[j + 1], under[j]);
+        }
+
+        return mesh.Build();
+    }
+
     /// <summary>A closed body of flat faces, turned the right way out.</summary>
     private static Mesh Flat(List<(Vec A, Vec B, Vec C)> faces)
     {

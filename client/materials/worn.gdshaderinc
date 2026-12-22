@@ -332,8 +332,8 @@ void fragment() {
 		vec3 lip_tone = mix(vec3(0.02, 0.021, 0.024), vec3(0.05, 0.052, 0.058), 0.4 * through_it * ramp(0.3, 0.8, groove.x) + 0.45 * drop + 0.3 * ripple.x) * (0.75 + 0.5 * cloud.x);
 		// Behind, the plate is as it came from the mill: bare, dark and quite even. It was never painted there, for nobody was to see it.
 		float mill = is_sheet * ramp(12.0, 34.0, from_border + 14.0 * (slag.y - 0.5));
-		tone = mix(lip_tone, mix(vec3(0.058, 0.061, 0.067), vec3(0.09, 0.088, 0.086), ramp(0.3, 0.75, 0.6 * blot.y + 0.25 * slag.z + 0.15 * ripple.y)) * (0.7 + 0.6 * cloud.y), mill);
-		metal = mix(0.45, 0.35, mill);
+		tone = mix(lip_tone, mix(vec3(0.05, 0.056, 0.058), vec3(0.082, 0.087, 0.083), ramp(0.3, 0.75, 0.6 * blot.y + 0.25 * slag.z + 0.15 * ripple.y)) * (0.7 + 0.6 * cloud.y), mill);
+		metal = mix(0.45, 0.2, mill);
 		rough = mix(0.5 + 0.2 * slag.y - 0.16 * drop, 0.62 + 0.14 * (blot.x - 0.5), mill);
 		// The lip is melted round, and no edge of it is left sharp.
 		rounded *= 1.8;
@@ -673,7 +673,7 @@ void fragment() {
 		if (rained * stands > 0.0) {
 			// From a seam above it runs a metre or so and thins out; where the form says that something drips, it is darkest.
 			float down = 0.5 + 0.8 * (band_down.x - 0.5) + 0.6 * (thread_down.x - 0.5);
-			float fed = 0.3 + 0.7 * (1.0 - ramp(80.0, 500.0 + 900.0 * fract(lot * 7.3), borders.x + 700.0 * (band_down.z - 0.5)));
+			float fed = 0.12 + 0.88 * (1.0 - ramp(60.0, 420.0 + 800.0 * fract(lot * 7.3), borders.x + 700.0 * (band_down.z - 0.5)));
 			float drips = around.b * (1.0 - soil);
 			run = ramp(0.47, 0.66, down) * fed * rained;
 			run = max(run, ramp(0.2, 0.75, drips + 0.9 * (0.6 * thread_down.y + 0.4 * band_down.y - 0.5)) * ramp(0.02, 0.2, drips));
