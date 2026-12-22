@@ -373,15 +373,27 @@ internal sealed class CarbineRules
         const float beside = 0.0002f;
         const float widestPost = 8 * Millimetre;
         var back = own.Min(b => b.Solid.Box.Min.X) - 1;
-        Body? Met(float up, float right)
+        // It is looked at up and down in the middle, and to the sides at the line or a little under it, and only what is there is asked.
+        var near = own.Select(b => (b.Treatment, Triangles: b.Solid.Triangles
+                .Where(t => (t.Box.Min.Z <= beside && t.Box.Max.Z >= beside) || (t.Box.Min.Y <= height && t.Box.Max.Y >= height - within)).ToArray()))
+            .Where(b => b.Triangles.Length > 0).Select(b => (b.Treatment, Solid: new MeshGeometry.Solid(b.Triangles))).ToArray();
+        Treatment? Met(float up, float right)
         {
             var from = new Vector3(back, height + up, beside + right);
-            return own.Select(b => (Body: b, Way: MeshGeometry.Crossings(b.Solid, from, Vector3.UnitX).DefaultIfEmpty(9).Min())).Where(m => m.Way < 9)
-                .OrderBy(m => m.Way).FirstOrDefault().Body;
+            var (first, met) = (9f, default(Treatment?));
+            foreach (var (treatment, solid) in near)
+            {
+                if (MeshGeometry.Crossings(solid, from, Vector3.UnitX) is [var way, ..] && way < first)
+                {
+                    (first, met) = (way, treatment);
+                }
+            }
+
+            return met;
         }
 
-        bool Glass(float up, float right) => Met(up, right) is { Treatment: Treatment.Glass };
-        bool Metal(float up, float right) => Met(up, right) is { Treatment: not Treatment.Glass };
+        bool Glass(float up, float right) => Met(up, right) is Treatment.Glass;
+        bool Metal(float up, float right) => Met(up, right) is { } met and not Treatment.Glass;
 
         // How far what is asked for goes on from the line: in whole millimetres first, and then closer.
         static float Reach(Func<float, bool> holds)

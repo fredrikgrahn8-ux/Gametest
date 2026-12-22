@@ -45,10 +45,26 @@ internal static class MeshGeometry
     }
 
     /// <summary>The distances from a point along a direction, of length one, at which the surface is crossed, nearest first.</summary>
-    public static float[] Crossings(Solid solid, Vector3 from, Vector3 direction) =>
-        !solid.MayBeMet(from, direction)
-            ? []
-            : [.. solid.Triangles.Select(t => Hit(t, from, direction)).Where(d => d > 0).Select(d => d!.Value).Order()];
+    public static float[] Crossings(Solid solid, Vector3 from, Vector3 direction)
+    {
+        if (!solid.MayBeMet(from, direction))
+        {
+            return [];
+        }
+
+        // It is asked some million times: hence no query.
+        var ways = new List<float>();
+        foreach (var t in solid.Triangles)
+        {
+            if (Hit(t, from, direction) is { } way && way > 0)
+            {
+                ways.Add(way);
+            }
+        }
+
+        ways.Sort();
+        return [.. ways];
+    }
 
     /// <summary>Whether the surfaces cross, or one mesh is inside the other.</summary>
     public static bool Meet(Solid a, Solid b)
