@@ -16,6 +16,12 @@ internal sealed record Surface(string Colour, float Metallic, float Roughness, f
     public ShaderMaterial ToMaterial()
     {
         var shader = GD.Load<Shader>(ShaderPath) ?? throw new InvalidOperationException($"the shader {ShaderPath} could not be loaded");
+        if (shader.GetShaderUniformList().Count == 0)
+        {
+            // Godot only logs a shader that does not compile, and draws it white. One that does has the values below.
+            throw new InvalidOperationException($"the shader {ShaderPath} does not compile");
+        }
+
         var material = new ShaderMaterial { Shader = shader };
         material.SetShaderParameter("colour", new Color(Colour));
         material.SetShaderParameter("metallic", Metallic);
@@ -31,7 +37,7 @@ internal sealed record Surface(string Colour, float Metallic, float Roughness, f
 /// <param name="Receiver">The receiver's surface.</param>
 /// <param name="Steel">The surface of the barrel, the sight and the sight post.</param>
 /// <param name="Polymer">The surface of the stock, the grip and the magazine.</param>
-/// <param name="RimMetres">The rim to build the carbine with, in metres.</param>
+/// <param name="RimMetres">The rim to build the carbine with, in metres; 0 is none.</param>
 internal sealed record SurfaceSet(string Name, Surface Receiver, Surface Steel, Surface Polymer, float RimMetres)
 {
     /// <summary>The surface of the part of that name.</summary>
@@ -45,8 +51,8 @@ internal sealed record SurfaceSet(string Name, Surface Receiver, Surface Steel, 
 }
 
 /// <summary>
-/// The material sets on trial, used only where one is asked for by name. None is approved: without a name the carbine
-/// is drawn as before.
+/// The material sets on trial, used only where one is asked for by name. The first, <c>m0</c>, is the carbine as it is
+/// today, to compare with; none of the others is approved. Without a name the carbine is drawn as before.
 /// </summary>
 internal static class SurfaceSets
 {
@@ -64,6 +70,7 @@ internal static class SurfaceSets
     /// <summary>The sets, in order.</summary>
     public static IReadOnlyList<SurfaceSet> All { get; } =
     [
+        new("m0", TodaysSteel, TodaysSteel, TodaysPolymer, 0f),
         new("m1", TodaysSteel, TodaysSteel, TodaysPolymer, RimMetres),
         new("m2", MattSteel, MattSteel, GrainedPolymer, RimMetres),
         new("m3", Paint, MattSteel, GrainedPolymer, RimMetres),

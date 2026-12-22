@@ -14,6 +14,7 @@
 # PAGE_ONLY=1 the drawer writes only <out-dir>/candidate-<STYLE>.png (one 800 x 1200 page of four carbines).
 # When <repo>/trial/<kind>/materials.tsv exists it is given to the drawer in the same way, which then appends one close
 # page of the recipe barrel-long for each listed material set, after the candidates' pages. The sheets do not change.
+# With that file a list given in RECIPES must hold the recipe barrel-long.
 # DRAWER_DISPLAY=wayland draws on the real GPU: the script starts its own headless Weston (stopped on exit, by its pid),
 # runs Godot on Wayland without xvfb, and prints the line of Godot's log that names the Vulkan device. It fails when
 # that device does not name DRAWER_GPU_MATCH (a fixed string; default "Intel(R) UHD Graphics 630"). Without it the drawer runs under xvfb-run when there is no DISPLAY (llvmpipe).

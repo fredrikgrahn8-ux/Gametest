@@ -14,7 +14,7 @@ namespace Gametest.Client;
 /// it writes only <c>candidate-&lt;name&gt;.png</c>, one page of carbines 2, 6, 10 and 14; <c>--trial=&lt;file&gt;</c> (a TSV
 /// with the header <c>style</c>) appends each listed candidate's page to <c>phone/</c>, lettered after the sheet's own pages;
 /// <c>--materials=&lt;file&gt;</c> (a TSV with the header <c>set</c>) appends one closer page of the recipe barrel-long for each
-/// listed material set after those. It needs a real display (xvfb will do), not <c>--headless</c>.
+/// listed material set, of which there must be one, after those. It needs a real display (xvfb will do), not <c>--headless</c>.
 /// </summary>
 public partial class SheetDrawer : Node
 {
@@ -127,8 +127,12 @@ public partial class SheetDrawer : Node
         List<SurfaceSet> materials;
         try
         {
-            trial = ReadTrial(Value(args, TrialPrefix), "style", CarbineStyle.Candidates, style => style.Name);
-            materials = ReadTrial(Value(args, MaterialsPrefix), "set", SurfaceSets.All, set => set.Name);
+            trial = ReadTrial(Value(args, TrialPrefix), "style", CarbineStyle.Named, CarbineStyle.Candidates.Select(c => c.Name));
+            materials = ReadTrial(Value(args, MaterialsPrefix), "set", SurfaceSets.Named, SurfaceSets.All.Select(s => s.Name));
+            if (Value(args, MaterialsPrefix) is { } materialsPath && materials.Count == 0)
+            {
+                throw new FormatException($"{materialsPath}: no set is listed after the header");
+            }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or FormatException)
         {
@@ -261,7 +265,7 @@ public partial class SheetDrawer : Node
     /// What a trial file lists, in order (a TSV with the given header, one name a line), or nothing without a file. A
     /// name that is not among the known ones, or is there twice, is refused.
     /// </summary>
-    private static List<T> ReadTrial<T>(string? path, string header, IReadOnlyList<T> known, Func<T, string> nameOf)
+    private static List<T> ReadTrial<T>(string? path, string header, Func<string, T?> named, IEnumerable<string> names)
         where T : class
     {
         var list = new List<T>();
@@ -278,11 +282,11 @@ public partial class SheetDrawer : Node
 
         foreach (var line in lines.Skip(1))
         {
-            var item = known.FirstOrDefault(k => nameOf(k) == line.Trim())
-                ?? throw new FormatException($"{path}: unknown {header} '{line}' (the {header}s are {string.Join(", ", known.Select(nameOf))})");
+            var item = named(line.Trim())
+                ?? throw new FormatException($"{path}: unknown {header} '{line}' (the {header}s are {string.Join(", ", names)})");
             if (list.Contains(item))
             {
-                throw new FormatException($"{path}: the {header} {nameOf(item)} is listed twice");
+                throw new FormatException($"{path}: the {header} {line.Trim()} is listed twice");
             }
 
             list.Add(item);

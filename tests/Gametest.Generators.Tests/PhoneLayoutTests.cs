@@ -142,7 +142,7 @@ public class PhoneLayoutTests
         var parts = CarbineForm.Build(new CarbineRecipe(440, 210, 260, 65, 240, 175, 180, 50, 2), CarbineStyle.Chosen);
         foreach (var area in PhoneLayout.MaterialAreas)
         {
-            var shown = area.View == MaterialView.Close ? parts.Where(p => p.Name is "receiver" or "grip").ToList() : parts;
+            var shown = area.View == MaterialView.Close ? parts.Where(p => p.Name is "receiver" or "grip" or "sight").ToList() : parts;
             var positions = CarbineForm.Combined(shown).Positions;
             var xs = positions.Where((_, i) => i % 3 == 0).ToList();
             var ys = positions.Where((_, i) => i % 3 == 1).ToList();
