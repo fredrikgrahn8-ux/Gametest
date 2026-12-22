@@ -365,6 +365,7 @@ public partial class HandsView : VBoxContainer
         hands.Walking = speed / WalkSpeed;
         camera.Place(
             feet, heading, weapon.ToGlobal(HandShape.ToGodot((held.Grip + held.Support) / 2)), GroundAt, hands.RoomRound, delta);
+        place.DrawFinest(camera.Node.Position.DistanceTo(feet));
         if (viewport.Disable3D)
         {
             // Not in the first frame: the body is posed after this, and only then is the weapon where the camera is to look.

@@ -20,13 +20,15 @@ internal sealed class HandsPlace : IDisposable
     private const int StartZCm = -65_000;
 
     // The match shares its shadow map evenly over 500 m, so that a figure's shadow is a blot that begins half a step from
-    // its feet, and it seems to float. The reach is the same here, but the first of two parts covers this fraction of it:
-    // as far as the camera goes from the figure.
-    private const float NearShadowPart = 0.026f;
+    // its feet, and it seems to float. The reach is the same here, but the first of four parts covers only as far as the figure and what
+    // is just behind it, wherever the camera is: so its shadow is as sharp near by as the map can draw it. The next covers what a long
+    // shadow falls on, and the third the ground round about.
+    private const float BehindFigureMetres = 1.6f;
+    private const float NextPartMetres = 14f;
+    private const float ThirdPartMetres = 60f;
 
-    // The soft edge of a shadow is made of a few points, which close up are seen as a net of dots. Half as soft it is too narrow
-    // for that.
-    private const float NearShadowBlur = 0.45f;
+    // The soft edge of a shadow is made of a few points, which close up are seen as a net of dots. Less soft it is too narrow for that.
+    private const float NearShadowBlur = 0.6f;
 
     // Beyond the world's edge the match lets Terrain3D draw a flat ground without end. That costs a fifth of a frame on
     // integrated graphics, since it is asked for at every point of the picture; four flat pieces look the same.
@@ -44,8 +46,9 @@ internal sealed class HandsPlace : IDisposable
     public HandsPlace(Node parent)
     {
         light = new MatchLight(parent);
-        light.Sun.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits;
-        light.Sun.DirectionalShadowSplit1 = NearShadowPart;
+        light.Sun.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits;
+        light.Sun.DirectionalShadowSplit2 = NextPartMetres / light.Sun.DirectionalShadowMaxDistance;
+        light.Sun.DirectionalShadowSplit3 = ThirdPartMetres / light.Sun.DirectionalShadowMaxDistance;
         light.Sun.ShadowBlur = NearShadowBlur;
         ground = new GroundView { Name = "Ground" };
         parent.AddChild(ground);
@@ -114,6 +117,16 @@ internal sealed class HandsPlace : IDisposable
                 MaterialOverride = new StandardMaterial3D { AlbedoColor = Earth, Roughness = 0.5f },
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             });
+        }
+    }
+
+    /// <summary>Lets the finest shadows reach as far as the figure, that the camera is so far from.</summary>
+    public void DrawFinest(float metres)
+    {
+        var part = Math.Min(metres + BehindFigureMetres, NextPartMetres - 1) / light.Sun.DirectionalShadowMaxDistance;
+        if (!Mathf.IsEqualApprox(part, light.Sun.DirectionalShadowSplit1))
+        {
+            light.Sun.DirectionalShadowSplit1 = part;
         }
     }
 
