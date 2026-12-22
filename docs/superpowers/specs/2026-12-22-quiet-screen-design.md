@@ -11,8 +11,8 @@ Every new thing has got a key and a line of text of its own. The owner: "as easy
 1. **One card at a time on E.** The card says what can be done with what one stands at, how long it takes, who hears it and what it costs. E does it, held for work. The wheel changes the way. X is no, or back. B is the bag.
 2. **1 to 8 are the abilities**, as in the concept (3.7): 1 and 2 belong to what is in hand, *weapon or tool*; 3 and 4 to the suit's modules; 5 to 8 to the chips. 3 to 8 are not shown until something fills them.
 3. **The screen says more the first three times** for each kind of thing, and then goes quiet.
-4. **One key shows more again: hold Alt.** The card gets its words back, and the row of abilities unfolds with names, what they do and whether they are ready. [Proposed; awaits a yes.]
-5. **Nothing is hidden without a trace.** With something in hand, eight small dots rest at the bottom right: filled for an ability one has, a ring for a place to fill. They become the row by themselves for two seconds when their content changes, and stay as the row while there is a lock, a target or a countdown. [Proposed; awaits a yes.]
+4. **One key shows more again: hold Alt.** The card gets its words back, and the row of abilities unfolds with names, what they do and whether they are ready.
+5. **Nothing is hidden without a trace.** With something in hand, eight small dots rest at the bottom right: filled for an ability one has, a ring for a place to fill. They become the row by themselves for two seconds when their content changes, and stay as the row while there is a lock, a target or a countdown.
 6. **The style is locked** in four ways, below.
 
 ## The eight rules (to be the owner's own words in `look/gui.md`)
