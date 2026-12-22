@@ -73,7 +73,14 @@ public partial class HandsView : VBoxContainer
     private float speed;
     private Vector3 feet;
     private double heading = HandsPlace.StartHeading;
+
+    // The ground is there; the first weapon is held on it; and the figure has been posed there once. And why the place or the weapon that was last
+    // asked for could not be shown.
+    private bool grounded;
     private bool ready;
+    private bool posed;
+    private string? placeWrong;
+    private string? weaponWrong;
 
     // Whether another carbine is asked for than the one that is worked out or shown, whether one is being worked out, and when the hands
     // have closed on the last.
@@ -132,7 +139,8 @@ public partial class HandsView : VBoxContainer
     {
         SizeFlagsHorizontal = SizeFlags.ExpandFill;
         SizeFlagsVertical = SizeFlags.ExpandFill;
-        viewport = new SubViewport { OwnWorld3D = true };
+        // Without its world until there is something to see in it.
+        viewport = new SubViewport { OwnWorld3D = true, Disable3D = true };
         var line = BuildLine();
         AddChild(line);
         BuildView();
@@ -144,7 +152,7 @@ public partial class HandsView : VBoxContainer
         {
             // Another body than the one that this is made for. The view then says so, and has nothing that can be used.
             line.Visible = false;
-            Fail(e);
+            Fail(e, GetTree());
             return;
         }
 
@@ -224,10 +232,32 @@ public partial class HandsView : VBoxContainer
     }
 
     /// <summary>
-    /// Works out the carbine that is asked for, shows it and lets the hands close on it, and again for as long as another has been asked for
-    /// meanwhile. One at a time: each is seen, however fast a slider is drawn, and none that is overtaken waits in a row.
+    /// Shows the carbine that is asked for and lets the hands close on it. One that cannot be shown is told of, and the next is tried as if it
+    /// were the first.
     /// </summary>
     private async Task Work()
+    {
+        try
+        {
+            // The task within the task is the hands', and meanwhile another carbine can be asked for.
+            var closing = await Make();
+            await closing;
+        }
+        catch (Exception e)
+        {
+            weaponWrong = Reason(e);
+            Tell();
+            throw;
+        }
+
+        Begun();
+    }
+
+    /// <summary>
+    /// Works out the carbine and puts it in the hands, and again for as long as another has been asked for meanwhile. One at a time: each is
+    /// seen, however fast a slider is drawn, and none that is overtaken waits in a row. What it gives is done when the hands have closed.
+    /// </summary>
+    private async Task<Task> Make()
     {
         working = true;
         var closing = Task.CompletedTask;
@@ -240,26 +270,36 @@ public partial class HandsView : VBoxContainer
                 var made = await Task.Run(() => HandsCarbine.WorkOut(measures, parts));
                 if (!IsInstanceValid(this) || !IsInsideTree())
                 {
-                    return;
+                    return Task.CompletedTask;
                 }
 
                 carbine.Put(weapon, made, wear);
                 figures.Text = $"{carbine.Triangles.ToString("#,0", CultureInfo.InvariantCulture).Replace(',', ' ')} triangles";
-                waiting.Visible = !ready;
+                weaponWrong = null;
+                Tell();
                 closing = hands!.Take(made.Held);
             }
-        }
-        catch (Exception e) when (ready)
-        {
-            Say(e);
-            throw;
         }
         finally
         {
             working = false;
         }
 
-        await closing;
+        return closing;
+    }
+
+    /// <summary>Lets the figure stand there when there is a ground for it and something in its hands, whichever comes last.</summary>
+    private void Begun()
+    {
+        if (ready || !grounded || !IsInstanceValid(this) || !IsInsideTree() || hands?.Hold is null)
+        {
+            return;
+        }
+
+        feet = place!.Start;
+        figure.Visible = true;
+        body.Ground = place.Ground;
+        ready = true;
     }
 
     /// <summary>Another pose, at once when the way there is not to be seen.</summary>
@@ -325,6 +365,13 @@ public partial class HandsView : VBoxContainer
         hands.Walking = speed / WalkSpeed;
         camera.Place(
             feet, heading, weapon.ToGlobal(HandShape.ToGodot((held.Grip + held.Support) / 2)), GroundAt, hands.RoomRound, delta);
+        if (viewport.Disable3D)
+        {
+            // Not in the first frame: the body is posed after this, and only then is the weapon where the camera is to look.
+            viewport.Disable3D = !posed;
+            posed = true;
+            Tell();
+        }
     }
 
     private double GroundAt(double x, double z) =>
@@ -351,17 +398,19 @@ public partial class HandsView : VBoxContainer
                 return;
             }
 
-            await settled;
-            if (!IsInstanceValid(this) || !IsInsideTree())
+            grounded = true;
+            Tell();
+            Begun();
+            while (options.Ends && viewport.Disable3D)
             {
-                return;
+                if (settled.IsFaulted)
+                {
+                    await settled;
+                }
+
+                await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
             }
 
-            feet = place.Start;
-            figure.Visible = true;
-            body.Ground = place.Ground;
-            waiting.Visible = false;
-            ready = true;
             if (options.Picture is { } picture)
             {
                 for (var i = 0; i < HandsAlbum.FramesToSettle; i++)
@@ -396,22 +445,29 @@ public partial class HandsView : VBoxContainer
     }
 
     /// <summary>Says why nothing is shown, and ends the run when nobody sits at the bench.</summary>
-    private void Fail(Exception e, SceneTree? tree = null)
+    private void Fail(Exception e, SceneTree tree)
     {
-        Say(e);
+        placeWrong = weaponWrong is null ? Reason(e) : null;
+        Tell();
         if (options.Ends)
         {
-            EngineExit.Quit(tree ?? GetTree(), 1, "bench");
+            EngineExit.Quit(tree, 1, "bench");
         }
     }
 
-    private void Say(Exception e)
+    private static string Reason(Exception e)
     {
         GD.PrintErr($"bench: the carbine in hands could not be shown: {e.GetType().Name}: {e.Message}");
+        return $"It could not be shown: {e.Message}";
+    }
+
+    /// <summary>Tells over the picture what went wrong, or what is waited for; and nothing when the figure is seen.</summary>
+    private void Tell()
+    {
         if (IsInstanceValid(this))
         {
-            waiting.Text = $"It could not be shown: {e.Message}";
-            waiting.Visible = true;
+            waiting.Text = placeWrong ?? weaponWrong ?? (!viewport.Disable3D ? "" : grounded ? "Making the weapon…" : "Baking the ground…");
+            waiting.Visible = waiting.Text.Length > 0;
         }
     }
 
@@ -535,9 +591,10 @@ public partial class HandsView : VBoxContainer
         frameTime = new FrameTime(viewport);
         PictureNotes.Write(view, "Drag goes round, the wheel comes nearer, a double click goes back.", figures, frameTime);
 
-        waiting = new Label { Text = "Baking the ground…", HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        waiting = new Label { HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
         waiting.SetAnchorsAndOffsetsPreset(LayoutPreset.HcenterWide, LayoutPresetMode.Minsize, 12);
         viewport.AddChild(waiting);
+        Tell();
     }
 
     /// <summary>The place, and the figure in its suit with hands that can hold.</summary>
