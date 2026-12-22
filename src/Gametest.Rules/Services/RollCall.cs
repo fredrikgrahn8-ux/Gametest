@@ -24,23 +24,26 @@ public static class RollCall
     /// <see cref="InvalidOperationException"/> after <paramref name="limit"/>; a failing ask fails it at once.
     /// </summary>
     /// <param name="ask">Sends a request to a subject: the reply, or null when none came.</param>
+    /// <param name="time">The clock the limit and the waits run on; the system clock when null.</param>
     public static async Task CallAsync(
         IReadOnlyList<IServiceModule> modules,
         Func<string, byte[], CancellationToken, Task<byte[]?>> ask,
         TimeSpan every,
         TimeSpan limit,
-        CancellationToken cancellation)
+        CancellationToken cancellation,
+        TimeProvider? time = null)
     {
         ArgumentNullException.ThrowIfNull(modules);
         ArgumentNullException.ThrowIfNull(ask);
 
+        time ??= TimeProvider.System;
         var hello = Codec.EncodeInternal(new HelloRequest("service-host"));
         var unanswered = modules.ToList();
-        var started = TimeProvider.System.GetTimestamp();
+        var started = time.GetTimestamp();
 
         while (true)
         {
-            var tickStarted = TimeProvider.System.GetTimestamp();
+            var tickStarted = time.GetTimestamp();
             var asked = unanswered.ToList();
             var replies = await Task.WhenAll(asked.Select(m => ask(m.Subject, hello, cancellation))).ConfigureAwait(false);
             for (var i = 0; i < asked.Count; i++)
@@ -56,16 +59,16 @@ public static class RollCall
                 return;
             }
 
-            if (TimeProvider.System.GetElapsedTime(started) >= limit)
+            if (time.GetElapsedTime(started) >= limit)
             {
                 var seconds = ((int)limit.TotalSeconds).ToString(CultureInfo.InvariantCulture);
                 throw new InvalidOperationException($"no answer within {seconds} s from {Names(unanswered)}");
             }
 
-            var rest = every - TimeProvider.System.GetElapsedTime(tickStarted);
+            var rest = every - time.GetElapsedTime(tickStarted);
             if (rest > TimeSpan.Zero)
             {
-                await Task.Delay(rest, cancellation).ConfigureAwait(false);
+                await Task.Delay(rest, time, cancellation).ConfigureAwait(false);
             }
         }
     }
