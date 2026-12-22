@@ -18,7 +18,7 @@ public sealed record CarbineExample(string Name, CarbineParts Parts, CarbineFini
 /// </remarks>
 public static class CarbineLibrary
 {
-    /// <summary>Every part, the retired included. Within a slot the order is that in which they are offered, the default first.</summary>
+    /// <summary>Every part, the retired included. Within a slot the order is that in which they are offered.</summary>
     public static IReadOnlyList<CarbinePart> All { get; } =
     [
         CarbineHookStock.Part,
@@ -46,18 +46,18 @@ public static class CarbineLibrary
         new("finish-dark-grey", "dark grey")
         {
             // Over raw steel, which the bands and the magazine show.
-            Paint = new("#36393c", 0.8f), Spine = new("#282a2d", 0.8f), Steel = SteelTone.Raw, Polymer = "#1e1d1c",
+            Paint = new("#36393c", 0.8f) { Primer = "#3f241b" }, Spine = new("#282a2d", 0.8f) { Primer = "#3f241b" }, Bare = "#7b7c7b", Steel = SteelTone.Raw, Polymer = "#1e1d1c",
             Bands = Treatment.CastSteel, Magazine = Treatment.PhosphatedSteel,
         },
         new("finish-pale-grey", "pale grey")
         {
             // The bands go on in the shells' own paint.
-            Paint = new("#666a6d", 0.42f), Spine = new("#5a5e61", 0.42f), Polymer = "#33363a", Wood = WoodTone.Ash,
+            Paint = new("#666a6d", 0.42f) { Primer = "#3a3b36" }, Spine = new("#5a5e61", 0.42f) { Primer = "#3a3b36" }, Polymer = "#33363a", Wood = WoodTone.Ash,
             Bands = Treatment.Painted,
         },
         new("finish-sand", "sand")
         {
-            Paint = new("#6d6148", 0.8f), Spine = new("#5e533c", 0.8f), Polymer = "#2a2520",
+            Paint = new("#6d6148", 0.8f) { Primer = "#3a2219" }, Spine = new("#5e533c", 0.8f) { Primer = "#3a2219" }, Polymer = "#2a2520",
             Bands = Treatment.BluedSteel, Grip = Treatment.Wood, Magazine = Treatment.PhosphatedSteel,
         },
     ];
@@ -80,8 +80,19 @@ public static class CarbineLibrary
     /// <summary>The parts that are offered for a slot, in order: not the retired.</summary>
     public static IReadOnlyList<CarbinePart> In(CarbineSlot slot) => [.. All.Where(p => p.Slot == slot && !p.IsRetired)];
 
-    /// <summary>The part that a slot has when nothing is said of it: the first that is offered.</summary>
-    public static CarbinePart Default(CarbineSlot slot) => In(slot)[0];
+    /// <summary>
+    /// The part that a slot has when nothing is said of it, by its key and not by its place in the list: a carbine that was stored
+    /// before the slot was there has this one for ever, also when it is retired.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The slot is none.</exception>
+    public static CarbinePart Default(CarbineSlot slot) => Find(slot switch
+    {
+        CarbineSlot.Stock => "stock-hook",
+        CarbineSlot.Handguard => "handguard-open",
+        CarbineSlot.Sight => "sight-tube",
+        CarbineSlot.Muzzle => "muzzle-rings",
+        _ => throw new ArgumentOutOfRangeException(nameof(slot), slot, "No default part is given for the slot."),
+    });
 
     /// <summary>The part with that key, retired or not.</summary>
     /// <exception cref="ArgumentException">There is none.</exception>

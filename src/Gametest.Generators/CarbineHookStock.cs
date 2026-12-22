@@ -46,16 +46,14 @@ internal static class CarbineHookStock
 
     private static IEnumerable<WearPlace> Wears(CarbineLayout m)
     {
-        var (toe, heel, butt) = (-m.Top - 43, m.Top + 2, m.Butt);
+        var butt = m.Butt;
         return
         [
             CarbineWear.Touch("cheek", At(butt + 30, m.Top - 4), At(butt + 0.52 * m.Stock - 30, m.Top - 4), 30, 0.9),
-            CarbineWear.Knock("butt toe", At(3 - m.Stock, toe), At(3 - m.Stock, toe), 45, 1),
-            CarbineWear.Knock("butt heel", At(3 - m.Stock, heel), At(3 - m.Stock, heel), 35, 0.8),
+            .. CarbineWear.Butt(m, toe: -m.Top - 43, heel: m.Top + 2),
             CarbineWear.Knock("stock tube", At(butt + 0.52 * m.Stock, m.Top - 12), At(-18, m.Top - 12), 30, 0.6),
             CarbineWear.Rub("left stock", At(butt + 0.5 * m.Stock, m.Top - 10, -18), At(-14, m.Top - 10, -18), 26, 0.9),
             CarbineWear.Rub("butt", At(butt + 4, m.Top - 10), At(butt + 4, -m.Top - 30), 34, 0.6),
-            CarbineWear.Dirt("butt plate", At(-m.Stock, m.Top - 10), At(-m.Stock, -m.Top - 40), 26, 0.55),
         ];
     }
 }

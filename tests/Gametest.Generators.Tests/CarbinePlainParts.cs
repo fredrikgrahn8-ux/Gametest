@@ -41,16 +41,15 @@ internal static class CarbinePlainParts
             [
                 new("test sight foot", Box(new(middle - 20, middle + 20, m.Top + 2, axis - 14, 12)), Treatment.TreatedSteel),
                 new("test sight frame", CarbineForm.Combined([
-                    new("left", Box(new(middle - 15, middle + 15, axis - 16, axis + 17, -20, -16))),
-                    new("right", Box(new(middle - 15, middle + 15, axis - 16, axis + 17, 16, 20))),
-                    new("roof", Box(new(middle - 14, middle + 14, axis + 14, axis + 16, 17))),
+                    new("left", Box(new(middle - 15, middle + 15, axis - 16, axis + 16, -20, -16))),
+                    new("right", Box(new(middle - 15, middle + 15, axis - 16, axis + 16, 16, 20))),
+                    new("roof", Box(new(middle - 14, middle + 14, axis + 12, axis + 15, 17))),
                     new("floor", Box(new(middle - 14, middle + 14, axis - 15, axis - 12, 17))),
                 ]), Treatment.Moulded),
-                new("test sight glass", Box(new(middle - 3, middle + 3, axis - 13, axis + 15, 17)), Treatment.Glass),
+                new("test sight glass", Box(new(middle - 3, middle + 3, axis - 13, axis + 13, 17)), Treatment.Glass),
             ];
         },
-        m => [Place("test sight", WearCause.Edges, (m.Receiver / 2 + 15, m.SightAxis + 16, -18), (m.Receiver / 2 + 15, m.SightAxis + 16, 18), 12)],
-        m => (m.Receiver / 2, m.SightAxis),
+        m => [Place("test sight", WearCause.Edges, (m.Receiver / 2 + 15, m.SightAxis + 15, -18), (m.Receiver / 2 + 15, m.SightAxis + 15, 18), 12)],
         bareRail: 0);
 
     public static readonly CarbinePart Muzzle = CarbinePart.Muzzle(

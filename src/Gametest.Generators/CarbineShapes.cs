@@ -62,6 +62,16 @@ internal static class CarbineShapes
     }
 
     /// <summary>
+    /// A bow from 0 to 1: level at first, and then steeper and steeper, as a quarter of an ellipse is. It stops so far along
+    /// the quarter, short of its end, where it would be upright.
+    /// </summary>
+    internal static double Bow(double t, double most)
+    {
+        var x = most * Math.Clamp(t, 0, 1);
+        return (1 - Math.Sqrt(1 - x * x)) / (1 - Math.Sqrt(1 - most * most));
+    }
+
+    /// <summary>
     /// A solid along the bore through the sections. The upper corners and the lower each have so many steps; one step is
     /// a chamfer, and none leaves the corner square.
     /// </summary>
@@ -71,12 +81,34 @@ internal static class CarbineShapes
             topSteps == 2 || bottomSteps == 2 ? CoarseCrease : Crease,
             capsFromMiddle: topSteps > 3 || bottomSteps > 3);
 
+    /// <summary>
+    /// A solid along the bore whose lower half is as one section and whose upper half is as another: the two meet where the lower ends
+    /// and the upper begins, at one height and as wide. The rounded corners have three steps.
+    /// </summary>
+    internal static Mesh AlongHalves(params (Section Lower, Section Upper)[] sections) =>
+        Loft.Between(
+            [.. sections.Select(s =>
+            {
+                var right = new List<(double Z, double Y)>();
+                Corner(right, s.Lower, 3, up: false);
+                right.Add((s.Lower.HalfTop, s.Lower.Top));
+                Corner(right, s.Upper, 3, up: true);
+                return FrameAcross(s.Lower, right);
+            })],
+            Crease,
+            capsFromMiddle: true);
+
     private static Frame FrameAcross(Section s, int topSteps, int bottomSteps)
     {
-        // The right half from the bottom up; the left is its mirror image, so that the two are exactly alike.
         var right = new List<(double Z, double Y)>();
         Corner(right, s, bottomSteps, up: false);
         Corner(right, s, topSteps, up: true);
+        return FrameAcross(s, right);
+    }
+
+    /// <summary>The frame whose right half goes through these points from the bottom up; the left is its mirror image, so that the two are exactly alike.</summary>
+    private static Frame FrameAcross(Section s, List<(double Z, double Y)> right)
+    {
         var points = right.Select(p => (s.Z + p.Z, p.Y))
             .Concat(right.AsEnumerable().Reverse().Select(p => (s.Z - p.Z, p.Y)));
         return new Frame(new Vector3(M(s.X), 0, 0), Vector3.UnitZ, Vector3.UnitY, [.. points.Select(p => (M(p.Item1), M(p.Item2)))]);
@@ -117,9 +149,10 @@ internal static class CarbineShapes
     /// <summary>
     /// A section across the bore at x of something carved for the hand: rounded all the way from its lowest to its highest, and
     /// widest at one height, there with its own half width to the right and to the left. How full it is says what it is between:
-    /// 2 is an ellipse, and more fills the corners out. When it is widest at its very top or its very bottom, it is flat there.
+    /// 2 is an ellipse, and more fills the corners out. When it is widest at its very top or its very bottom, it is flat there, and may have
+    /// its two edges broken by so much: then the wood is seen to have a thickness.
     /// </summary>
-    internal readonly record struct Hewn(double X, double Bottom, double Top, double Widest, double Right, double Left, double Full);
+    internal readonly record struct Hewn(double X, double Bottom, double Top, double Widest, double Right, double Left, double Full, double Broken = 0);
 
     /// <summary>A solid along the bore through carved sections, with so many steps in each quarter.</summary>
     internal static Mesh Carved(int steps, params Hewn[] sections)
@@ -133,8 +166,10 @@ internal static class CarbineShapes
                 return ((cos < 0 ? -s.Left : s.Right) * Math.Pow(Math.Abs(cos), 2 / s.Full), s.Widest + height * Math.Pow(Math.Max(sin, 0), 2 / s.Full));
             }
 
-            var over = s.Top > s.Widest ? Enumerable.Range(1, 2 * steps - 1).Select(k => Round(k, s.Top - s.Widest)) : [];
-            var under = s.Bottom < s.Widest ? Enumerable.Range(1, 2 * steps - 1).Select(k => Round(2 * steps - k, s.Bottom - s.Widest)) : [];
+            // The flat side, if there is one, goes so far out beyond where it is widest.
+            IEnumerable<(double Z, double Y)> Flat(int up) => s.Broken > 0 ? [(s.Right - s.Broken, s.Widest + up * s.Broken), (s.Broken - s.Left, s.Widest + up * s.Broken)] : [];
+            var over = s.Top > s.Widest ? Enumerable.Range(1, 2 * steps - 1).Select(k => Round(k, s.Top - s.Widest)) : Flat(1);
+            var under = s.Bottom < s.Widest ? Enumerable.Range(1, 2 * steps - 1).Select(k => Round(2 * steps - k, s.Bottom - s.Widest)) : Flat(-1).Reverse();
             return [.. over.Prepend((s.Right, s.Widest)).Append((-s.Left, s.Widest)).Concat(under).Select(p => (M(p.Item1), M(p.Item2)))];
         }
 
@@ -157,7 +192,7 @@ internal static class CarbineShapes
     }
 
     /// <summary>A convex outline, counter-clockwise, with every side moved so far in.</summary>
-    private static (double X, double Y)[] Inside((double X, double Y)[] outline, double by) =>
+    internal static (double X, double Y)[] Inside((double X, double Y)[] outline, double by) =>
         [.. outline.Select((p, i) =>
         {
             var (before, after) = (outline[(i + outline.Length - 1) % outline.Length], outline[(i + 1) % outline.Length]);
@@ -177,7 +212,10 @@ internal static class CarbineShapes
     /// A square block along the bore with chamfered corners and a round hole from end to end. Each section is so far
     /// along the bore, half so high and wide, and has its corners cut by so much. From back to front.
     /// </summary>
-    internal static Mesh Bored(double bore, params (double X, double Half, double Chamfer)[] sections)
+    internal static Mesh Bored(double bore, params (double X, double Half, double Chamfer)[] sections) => Bored(bore, bore, sections);
+
+    /// <summary>The same with a hole that widens evenly forward, from one radius to another, as a crown does.</summary>
+    internal static Mesh Bored(double bore, double mouth, params (double X, double Half, double Chamfer)[] sections)
     {
         const int corners = 8;
         const int round = 16;
@@ -194,7 +232,13 @@ internal static class CarbineShapes
             return new Vec(s.X, y, z);
         }).ToArray()).ToArray();
         var around = Enumerable.Range(0, round).Select(k => Math.SinCos(2 * Math.PI * (k + 0.5) / round)).ToArray();
-        Vec Hole(double x, int k) => new(x, bore * around[k % round].Cos, bore * around[k % round].Sin);
+        var widens = (mouth - bore) / (sections[^1].X - sections[0].X);
+        Vec Hole(double x, int k)
+        {
+            var radius = bore + widens * (x - sections[0].X);
+            return new(x, radius * around[k % round].Cos, radius * around[k % round].Sin);
+        }
+
         static int Inside(int corner) => corner / 2 * 4 + 1 + corner % 2;
 
         var mesh = new MeshBuilder();
@@ -217,7 +261,7 @@ internal static class CarbineShapes
         var (first, last) = (sections[0].X, sections[^1].X);
         for (var k = 0; k < round; k++)
         {
-            Vec Inwards(int point) => new(0, -around[point % round].Cos, -around[point % round].Sin);
+            Vec Inwards(int point) => new Vec(widens, -around[point % round].Cos, -around[point % round].Sin).Unit();
             var (a, b) = (Point(Hole(first, k), Inwards(k)), Point(Hole(first, k + 1), Inwards(k + 1)));
             var (c, d) = (Point(Hole(last, k), Inwards(k)), Point(Hole(last, k + 1), Inwards(k + 1)));
             mesh.Triangle(a, c, b);
@@ -258,13 +302,14 @@ internal static class CarbineShapes
     /// A weld bead: a thin round string along a path, in the corner where two plates meet. Its ends run into something.
     /// </summary>
     internal static Mesh Bead(double radius, params Vector3[] path) =>
-        Sweep.Along(path, Profiles.Ellipse(M(2 * radius), M(2 * radius), 6), 65f, Vector3.One);
+        Sweep.Along(path, Profiles.Ellipse(M(2 * radius), M(2 * radius), 8), 65f, Vector3.One);
 
     /// <summary>A bolt with six flat sides, square to the bore, from one distance to the right to another.</summary>
-    internal static Mesh Bolt((double X, double Y) point, double radius, double from, double to) => Loft.Between(
-        [.. new[] { from, to }.Select(z => new Frame(
-            At(point.X, point.Y, z), Vector3.UnitX, Vector3.UnitY, Profiles.Ellipse(M(2 * radius), M(2 * radius), 6)))],
-        Crease);
+    internal static Mesh Bolt((double X, double Y) point, double radius, double from, double to) => Bolt(Axis.Z, (point.X, point.Y, 0), radius, from, to);
+
+    /// <summary>A bolt with six flat sides, along an axis through a point, from one distance along it to another.</summary>
+    internal static Mesh Bolt(Axis axis, (double X, double Y, double Z) point, double radius, double from, double to) => Loft.Between(
+        [.. new[] { from, to }.Select(along => FrameRound(axis, point, along, radius, 6))], Crease);
 
     /// <summary>
     /// A level section at y: a rounded box round x, half its length fore and aft and half its width to each side.
@@ -300,7 +345,11 @@ internal static class CarbineShapes
     /// edges are sharp where the profile turns by more than the crease.
     /// </summary>
     internal static Mesh Round(
-        Axis axis, (double X, double Y, double Z) point, int sides, params (double Along, double Radius)[] profile)
+        Axis axis, (double X, double Y, double Z) point, int sides, params (double Along, double Radius)[] profile) =>
+        Loft.Between(
+            [.. profile.Select(p => FrameRound(axis, point, p.Along, p.Radius, sides))], 360f / sides + 5, capsFromMiddle: sides > 8);
+
+    private static Frame FrameRound(Axis axis, (double X, double Y, double Z) point, double along, double radius, int sides)
     {
         var (right, up) = axis switch
         {
@@ -308,17 +357,45 @@ internal static class CarbineShapes
             Axis.Y => (Vector3.UnitZ, Vector3.UnitX),
             _ => (Vector3.UnitX, Vector3.UnitY),
         };
-        return Loft.Between(
-            [.. profile.Select(p => new Frame(
-                new Vector3(
-                    M(point.X + (axis == Axis.X ? p.Along : 0)),
-                    M(point.Y + (axis == Axis.Y ? p.Along : 0)),
-                    M(point.Z + (axis == Axis.Z ? p.Along : 0))),
-                right,
-                up,
-                Profiles.Ellipse(M(2 * p.Radius), M(2 * p.Radius), sides)))],
-            360f / sides + 5,
-            capsFromMiddle: sides > 8);
+        return new Frame(
+            new Vector3(
+                M(point.X + (axis == Axis.X ? along : 0)),
+                M(point.Y + (axis == Axis.Y ? along : 0)),
+                M(point.Z + (axis == Axis.Z ? along : 0))),
+            right,
+            up,
+            Profiles.Ellipse(M(2 * radius), M(2 * radius), sides));
+    }
+
+    /// <summary>A knob, or a round screw's head: a pin whose outer edge is broken, from one distance along its axis to another.</summary>
+    internal static Mesh Knob(Axis axis, (double X, double Y, double Z) point, double radius, double from, double to, double chamfer = 1) =>
+        Round(axis, point, 10, (from, radius), (to - chamfer, radius), (to, radius - chamfer));
+
+    /// <summary>
+    /// The glass in a round hole along the bore, from one distance to another from a point on its axis. Its edge is not round, but is
+    /// inside the wall round the hole. Between its ends it may have other radii.
+    /// </summary>
+    internal static Mesh Lens((double X, double Y, double Z) point, double hole, double from, double to, params (double Along, double Radius)[] between)
+    {
+        var edge = (hole + 0.2) / Math.Cos(Math.PI / 8);
+        return Round(Axis.X, point, 8, [(from, edge), .. between, (to, edge)]);
+    }
+
+    /// <summary>A round tube along the bore with a hole from end to end, and a radius outside at each x.</summary>
+    internal static Mesh Tube(int sides, double hole, params IEnumerable<(double X, double Radius)> profile) =>
+        Lathe.Turn([.. profile.Select(p => (M(p.X), M(p.Radius)))], sides, M(hole));
+
+    /// <summary>
+    /// The gas block on the barrel ahead of a handguard: so long from its section behind, and so much smaller to its sides, below and above
+    /// over its last few millimetres.
+    /// </summary>
+    internal static TargetPart GasBlock(int steps, Section back, double length, double nose, double less, double lower)
+    {
+        var front = back.X + length;
+        return new("gas block", Along(steps, steps, back, back with { X = front - nose }, back with
+        {
+            X = front, Bottom = back.Bottom + less, Top = back.Top - lower, HalfBottom = back.HalfBottom - less, HalfTop = back.HalfTop - less,
+        }), Treatment.CastSteel);
     }
 
     /// <summary>The meshes as one, their indices offset to follow each other.</summary>

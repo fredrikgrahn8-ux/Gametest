@@ -18,7 +18,7 @@ internal static class CarbineTrestleSight
 
     /// <summary>The library's entry.</summary>
     public static CarbinePart Part { get; } = CarbinePart.Sight(
-        "sight-trestle", "trestle sight", Build, Wears, m => (m.Receiver / 2 + 5, m.SightAxis), FootHalfLength - 1);
+        "sight-trestle", "trestle sight", Build, Wears, FootHalfLength - 1);
 
     private static IEnumerable<TargetPart> Build(CarbineLayout m)
     {
@@ -32,23 +32,29 @@ internal static class CarbineTrestleSight
             Bolt((middle - 25, m.Top + 4.4), 3, -14.5, 14.5), Bolt((middle + 25, m.Top + 4.4), 3, -14.5, 14.5),
         ]), Treatment.PhosphatedSteel);
 
-        // They bow a little, as something drawn out under a hammer does, and run into each other under the tube.
+        // They bow a little, as something drawn out under a hammer does, and run into each other under the tube. Each spreads into a flat foot of its
+        // own, which is welded down.
         var (low, high) = (foot - 1.5, axis - Outside + 1.5);
-        Mesh Leg(int way) => Sweep.Along(
-            [.. new[] { (27, 0), (19.5, 0.28), (13.5, 0.55), (9, 0.8), (6.5, 1.0) }.Select(p => At(middle + way * p.Item1, low + p.Item2 * (high - low)))],
-            Profiles.RoundedRectangle(M(12), M(5.5), M(1.4), 1), CoarseCrease, way * System.Numerics.Vector3.UnitX);
+        (double Aside, double Up, double Half)[] legs = [(26, 0, 7.6), (22, 0.12, 5.6), (17, 0.35, 4.6), (11.5, 0.66, 4.8), (6.5, 1, 6)];
+        Mesh Leg(int way) => Upright(1, [.. legs.Select((p, i) =>
+        {
+            // As thick square to its way everywhere, however steep it is.
+            var (before, after) = (legs[Math.Max(i - 1, 0)], legs[Math.Min(i + 1, legs.Length - 1)]);
+            var flat = (before.Aside - after.Aside) / ((after.Up - before.Up) * (high - low));
+            return new Level(low + p.Up * (high - low), middle + way * p.Aside, 2.6 * Math.Sqrt(1 + flat * flat), p.Half, 1.4);
+        })]);
         yield return new("sight legs", Join([Leg(1), Leg(-1)]), Treatment.Painted);
+        Mesh Sole(int way) => Upright(1,
+            new(foot - 1, middle + way * 23.5, 8, 9.8, 2), new(foot + 1.8, middle + way * 23.5, 7.4, 9.2, 2));
+        yield return new("sight soles", Join([Sole(1), Sole(-1)]), Treatment.Painted);
 
         (double Along, double Radius)[] outside =
             [(-Half, Outside - 0.6), (0.8 - Half, Outside), (Half - 7, Outside), (Half - 5, Outside + 1.4), (Half - 1, Outside + 1.4), (Half, Outside + 0.4)];
-        yield return new("sight tube", Raised(
-            Lathe.Turn([.. outside.Select(p => (M(middle + p.Along), M(p.Radius)))], Sides, M(Hole)), axis), Treatment.Painted);
-        // The lens is set in, away from rain and knocks. Its edge is inside the tube's wall.
-        var edge = (Hole + 0.2) / Math.Cos(Math.PI / 8);
-        yield return new("lens", Round(Axis.X, (middle, axis, 0), 8, (2.5, edge), (7, edge)), Treatment.Glass);
+        yield return new("sight tube", Raised(Tube(Sides, Hole, outside.Select(p => (middle + p.Along, p.Radius))), axis), Treatment.Painted);
+        // The lens is set in, away from rain and knocks.
+        yield return new("lens", Lens((middle, axis, 0), Hole, 2.5, 7), Treatment.Glass);
         yield return new("sight knobs", Join([
-            Round(Axis.Y, (middle - 4, axis, 0), 10, (Hole + 0.8, 4.2), (18.5, 4.2), (19.5, 3.2)),
-            Round(Axis.Z, (middle - 4, axis, 0), 10, (Hole + 0.8, 4.2), (18.5, 4.2), (19.5, 3.2)),
+            Knob(Axis.Y, (middle - 4, axis, 0), 4.2, Hole + 0.8, 19.5), Knob(Axis.Z, (middle - 4, axis, 0), 4.2, Hole + 0.8, 19.5),
         ]), Treatment.TurnedSteel);
     }
 

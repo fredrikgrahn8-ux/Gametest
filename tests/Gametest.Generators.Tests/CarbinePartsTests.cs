@@ -105,7 +105,10 @@ public class CarbinePartsTests
             Assert.Equal(example.Parts.All, CarbineParts.Stored(example.Parts.Keys.Reverse()).All);
         }
 
+        // By key: a carbine that was stored without one of them must not change when the library is put in another order.
+        Assert.Equal(["stock-hook", "handguard-open", "sight-tube", "muzzle-rings"], CarbineParts.Stored().Keys);
         Assert.Equal(Enum.GetValues<CarbineSlot>().Select(CarbineLibrary.Default), CarbineParts.Stored().All);
+        Assert.Throws<ArgumentOutOfRangeException>(() => CarbineLibrary.Default((CarbineSlot)99));
         Assert.Equal(CarbineLibrary.Default(CarbineSlot.Stock), CarbineParts.Stored(CarbineLibrary.In(CarbineSlot.Muzzle)[^1].Key)[CarbineSlot.Stock]);
         Assert.Throws<ArgumentException>(() => CarbineParts.Stored("no-such-key"));
         Assert.Throws<ArgumentException>(() => CarbineParts.Stored(Released[0], Released[0]));
@@ -153,19 +156,43 @@ public class CarbinePartsTests
         }
     }
 
+    /// <summary>
+    /// The edges that wear are told to each triangle, which has room for four, so that some seams stay: see EdgedMeshTests. None may be
+    /// wide, and those that are small may not be many: see <see cref="WearSeams"/> for both limits.
+    /// </summary>
     [Fact]
-    public void EverySeamInTheWearOfALibraryPartIsClosed()
-    {
-        // The edges that wear are told to each triangle, which has room for four: see EdgedMeshTests.
-        CarbineRecipe[] recipes = [CarbineMixes.Listed[0], CarbineMixes.Listed[6], CarbineMixes.Listed[17], CarbineMixes.Ends[0], CarbineMixes.Ends[^1]];
+    public void TheSeamsInTheWearOfALibraryPartAreNarrowAndFew() =>
         AssertNoFaults(
-            from recipe in recipes.AsParallel()
-            from part in CarbineLibrary.All
-            let seams = part.Build(new CarbineLayout(recipe)).Select(b => (b.Name, Of: WearSeams.Of(b.Mesh))).ToArray()
-            let worst = seams.MaxBy(s => s.Of.Widest)
-            where worst.Of.Widest > WearSeams.MostApart || seams.Sum(s => s.Of.Apart) > seams.Sum(s => s.Of.Points) / 100
-            select $"{part.Name}: {worst.Name} has its wear {worst.Of.Widest * 1000:F2} mm apart in a seam, and {seams.Sum(s => s.Of.Apart)} of all {seams.Sum(s => s.Of.Points)} points: {recipe}");
+            from asked in CarbineLibrary.All.SelectMany(part => CarbineMixes.ShapesOf(part.Slot).Select(recipe => (Part: part, Recipe: recipe))).AsParallel()
+            let fault = SeamFault(asked.Part.Build(new CarbineLayout(asked.Recipe)), WearSeams.MostOfAPart)
+            where fault.Length > 0
+            select $"{asked.Part.Name}: {fault}: {asked.Recipe}");
+
+    [Fact]
+    public void AWholeExampleHasFewerSeamsInItsWearThanItsWorstPartMay() =>
+        AssertNoFaults(
+            from asked in CarbineLibrary.Examples.SelectMany(example => Few.Select(i => (Example: example, Recipe: CarbineMixes.Listed[i]))).AsParallel()
+            let fault = SeamFault(CarbineTarget.Build(asked.Recipe, asked.Example.Parts), WearSeams.MostOfACarbine)
+            where fault.Length > 0
+            select $"{asked.Example.Name}: {fault}: {asked.Recipe}");
+
+    private static string SeamFault(IEnumerable<TargetPart> bodies, float most)
+    {
+        var seams = bodies.Select(b => (b.Name, Of: WearSeams.Of(b.Mesh))).ToArray();
+        var (widest, busiest) = (seams.MaxBy(s => s.Of.Widest), seams.MaxBy(s => s.Of.Apart));
+        var share = seams.Sum(s => s.Of.Apart) / (float)Math.Max(seams.Sum(s => s.Of.Points), 1);
+        return string.Join("; ", new[]
+        {
+            widest.Of.Widest > WearSeams.MostApart ? $"{widest.Name} has its wear {widest.Of.Widest * 1000:F2} mm apart in a seam" : "",
+            share > most ? $"{share * 1000:F1} of a thousand points are apart and not {most * 1000:F0}, most of them on {busiest.Name}" : "",
+        }.Where(fault => fault.Length > 0));
     }
+
+    /// <summary>Else a part changes all at once where a number passes some limit, and is another part there.</summary>
+    [Fact]
+    public void APartIsMadeOfAsManyTrianglesWhateverTheRecipe() =>
+        Assert.All(CarbineLibrary.All, part => Assert.Single(CarbineMixes.ShapesOf(part.Slot)
+            .Select(recipe => string.Join(", ", part.Build(new CarbineLayout(recipe)).Select(b => $"{b.Name} {b.Mesh.Indices.Length / 3}"))).Distinct()));
 
     [Theory]
     [MemberData(nameof(Slots))]
@@ -290,7 +317,6 @@ public class CarbinePartsTests
         Assert.All(Enum.GetValues<CarbineSlot>(), slot =>
         {
             Assert.All(CarbineLibrary.In(slot), p => Assert.Equal(slot, p.Slot));
-            Assert.Same(CarbineLibrary.In(slot)[0], CarbineLibrary.Default(slot));
         });
         Assert.Throws<ArgumentException>(() => CarbineLibrary.Find("no-such-key"));
     }
@@ -299,10 +325,8 @@ public class CarbinePartsTests
     public void APartIsMadeWithWhatItsSlotNeedsAndNothingElse()
     {
         Assert.All(CarbineMixes.In(CarbineSlot.Muzzle), p => Assert.True(p.BarrelBehindMuzzle > 0));
-        Assert.All(CarbineMixes.In(CarbineSlot.Sight), p => Assert.NotNull(p.Aim));
         var (build, wears) = (CarbinePlainParts.Sight.Build, CarbinePlainParts.Sight.Wears);
-        Assert.Throws<ArgumentNullException>(() => CarbinePart.Sight("x", "x", build, wears, null!, 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => CarbinePart.Sight("x", "x", build, wears, m => (0, 0), -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => CarbinePart.Sight("x", "x", build, wears, -1));
         Assert.Throws<ArgumentOutOfRangeException>(() => CarbinePart.Muzzle("x", "x", build, wears, 0));
         Assert.Throws<ArgumentException>(() => CarbinePart.Stock(" ", "x", build, wears));
         Assert.Throws<ArgumentException>(() => CarbinePart.Stock("x", "", build, wears));
@@ -311,13 +335,54 @@ public class CarbinePartsTests
     }
 
     [Fact]
-    public void ASightWhoseFootIsShorterThanTheBareRailOrThatAimsBesideTheLineIsTold()
+    public void ASightWhoseFootIsShorterThanTheBareRailIsTold()
     {
         var plain = CarbinePlainParts.Sight;
-        var bare = CarbinePart.Sight("x", "short foot", plain.Build, plain.Wears, plain.Aim!, bareRail: 30);
+        var bare = CarbinePart.Sight("x", "short foot", plain.Build, plain.Wears, bareRail: 30);
         Assert.Contains("leaves the rail bare", new CarbineRules(CarbineMixes.Listed[0]).Report(CarbineLibrary.Standard.With(bare)), StringComparison.Ordinal);
-        var low = CarbinePart.Sight("x", "low aim", plain.Build, plain.Wears, m => (m.Receiver / 2, m.SightAxis - 1.5), bareRail: 0);
-        Assert.Contains("frozen point sight line", new CarbineRules(CarbineMixes.Listed[0]).Report(CarbineLibrary.Standard.With(low)), StringComparison.Ordinal);
+    }
+
+    /// <summary>What the eye aims by is found in the form itself, and a part cannot say that it is somewhere else.</summary>
+    [Fact]
+    public void ASightWhoseGlassIsBesideTheSightLineIsTold()
+    {
+        foreach (var recipe in new[] { CarbineMixes.Listed[0], CarbineMixes.Ends[0], CarbineMixes.Ends[^1] })
+        {
+            var rules = new CarbineRules(recipe);
+            var foot = (float)new CarbineLayout(recipe).RailTop * Millimetre + 6 * Millimetre;
+            foreach (var part in CarbineMixes.In(CarbineSlot.Sight))
+            {
+                // All of it that is over the foot, so that the sight still stands on the rail.
+                string Moved(float up, float right) => rules.Report(CarbineLibrary.Standard.With(part with
+                {
+                    Build = m => part.Build(m).Select(b => b with { Mesh = Turned(b.Mesh, p => p.Y > foot ? p + new Vector3(0, up, right) * Millimetre : p) }),
+                }));
+                Assert.Equal("", Moved(0, 0));
+                Assert.All(new[] { (2f, 0f), (-2f, 0f), (4f, 0f), (6f, 0f), (0f, 2f), (0f, -2f) }, by =>
+                    Assert.Contains("does not honour the frozen point sight line", Moved(by.Item1, by.Item2), StringComparison.Ordinal));
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(0, 0, 3, true)]
+    [InlineData(0.8, 0, 3, true)]
+    [InlineData(2, 0, 3, false)]
+    [InlineData(-2, 0, 3, false)]
+    [InlineData(0, 2, 3, false)]
+    // As wide as this it is no post, but a roof that hides what is aimed at.
+    [InlineData(0, 0, 14, false)]
+    public void ASightMayHaveAPostWhoseTipIsOnTheSightLine(double up, double right, double wide, bool honours)
+    {
+        var plain = CarbinePlainParts.Sight;
+        var post = CarbinePart.Sight(
+            "x",
+            "post sight",
+            m => [new("post", CarbinePlainParts.Box(new(m.Receiver / 2 - 3, m.Receiver / 2 + 3, m.Top + 2, m.SightAxis + up, right - wide / 2, right + wide / 2)), Treatment.TreatedSteel)],
+            plain.Wears,
+            bareRail: 0);
+        var report = new CarbineRules(CarbineMixes.Listed[0]).Report(CarbineLibrary.Standard.With(post));
+        Assert.Equal(!honours, report.Contains("frozen point sight line", StringComparison.Ordinal));
     }
 
     [Fact]

@@ -39,9 +39,11 @@ public partial class CarbineFinishTests
     [Fact]
     public void ItsColoursAndRoughnessesCanBeShown() => Assert.All(CarbineLibrary.AllFinishes, f =>
     {
-        Assert.All(new[] { f.Paint.Colour, f.Spine.Colour, f.Steel.Colour, f.Polymer, f.Wood.Colour, f.Wood.Ring, f.Wood.Fresh }, c => Assert.Matches(Colour(), c));
+        Assert.All(new[] { f.Paint.Colour, f.Spine.Colour, f.Paint.Primer, f.Spine.Primer, f.Bare, f.Steel.Colour, f.Polymer, f.Wood.Colour, f.Wood.Ring, f.Wood.Fresh }, c => Assert.Matches(Colour(), c));
         Assert.All(new[] { f.Paint.Roughness, f.Spine.Roughness, f.Steel.Roughness }, r => Assert.InRange(r, 0.05f, 1f));
         Assert.InRange(f.Steel.Share, 0f, 1f);
+        // Hands polish a paint, and never make it duller.
+        Assert.All(new[] { f.Paint, f.Spine }, coat => Assert.InRange(coat.Polish, 0.05f, 0.95f * coat.Roughness));
         // The spine is told apart from the receiver straight from the side.
         Assert.True(Brightness(f.Spine.Colour) < 0.95f * Brightness(f.Paint.Colour), f.Name);
         Assert.True(Brightness(f.Wood.Ring) < Brightness(f.Wood.Colour) && Brightness(f.Wood.Colour) < Brightness(f.Wood.Fresh), f.Name);

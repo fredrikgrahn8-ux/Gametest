@@ -62,8 +62,10 @@ public partial class Bench : Control
     private TargetView? target;
     private ThingsView? things;
 
-    // How used the target was when its view was last closed, and which copy; null before that.
-    private Wear? lastWear;
+    // What the target was made of when its view was last closed, how used it was, and which copy; null before that.
+    private (CarbineMix Mix, Wear Wear)? left;
+
+    // The same of the things.
     private Wear? lastThingsWear;
     private Button targetButton = null!;
     private Button thingsButton = null!;
@@ -242,10 +244,11 @@ public partial class Bench : Control
         Clear(SingleFrame);
         view.Visible = false;
         targetButton.SetPressedNoSignal(true);
-        target = new TargetView(scripted, lastWear);
+        target = new TargetView(scripted, left);
         view.GetParent().AddChild(target);
         target.FormSwitched += OfferForms;
         OfferForms();
+        StandOn(target.AskedRecipe ?? recipe);
         ShowSingle();
     }
 
@@ -291,7 +294,7 @@ public partial class Bench : Control
         CloseThings();
         if (target is not null)
         {
-            lastWear = target.Worn with { Only = null };
+            left = target.Left with { Wear = target.Left.Wear with { Only = null } };
             target.Free();
         }
 
@@ -351,13 +354,18 @@ public partial class Bench : Control
     private void OnMiddlePressed()
     {
         CloseTarget();
-        recipe = CarbineBench.Middle();
+        StandOn(CarbineBench.Middle());
+        ShowSingle();
+    }
+
+    /// <summary>Puts the sliders on a recipe's measures.</summary>
+    private void StandOn(CarbineRecipe asked)
+    {
+        recipe = asked;
         for (var i = 0; i < sliders.Count; i++)
         {
             sliders[i].SetValueNoSignal(CarbineBench.ValueOf(recipe, CarbineBench.Sliders[i].Key));
         }
-
-        ShowSingle();
     }
 
     /// <summary>The twenty recipes of the embedded list, in file order, in the sheet's cells, in the chosen form.</summary>

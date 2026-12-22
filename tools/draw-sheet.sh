@@ -16,7 +16,7 @@
 # page of the recipe barrel-long for each listed material set, after the candidates' pages. The sheets do not change.
 # With that file a list given in RECIPES must hold the recipe barrel-long.
 # When <repo>/trial/<kind>/target.tsv exists (the header recipe, then the name of one recipe in the list) it is given to
-# the drawer too, which then appends two pages of the detailed carbine, last before the ground picture.
+# the drawer too, which then appends four pages of the detailed carbine, last before the ground picture.
 # With that file a list given in RECIPES must hold the recipe that it names.
 # DRAWER_DISPLAY=wayland draws on the real GPU: the script starts its own headless Weston (stopped on exit, by its pid),
 # runs Godot on Wayland without xvfb, and prints the line of Godot's log that names the Vulkan device. It fails when

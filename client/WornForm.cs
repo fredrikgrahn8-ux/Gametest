@@ -20,7 +20,7 @@ internal sealed class WornForm
 
     private WornForm(CarbineRecipe recipe, CarbineMix mix)
     {
-        (Recipe, Mix) = (recipe, mix);
+        Mix = mix;
         var clock = System.Diagnostics.Stopwatch.StartNew();
         Parts = CarbineTarget.Build(recipe, mix.Parts, mix.Finish);
         BuildMs = clock.Elapsed.TotalMilliseconds;
@@ -44,8 +44,7 @@ internal sealed class WornForm
         SelectorArc = CarbineTarget.SelectorArc(recipe);
     }
 
-    public CarbineRecipe Recipe { get; }
-
+    /// <summary>What it is made of.</summary>
     public CarbineMix Mix { get; }
 
     /// <summary>The bodies, in the mix's finish.</summary>
@@ -57,6 +56,7 @@ internal sealed class WornForm
     /// <summary>For each body the way that something slides on it, or null.</summary>
     public IReadOnlyList<Vector3?> SlidesAlong { get; }
 
+    /// <summary>The cells that both fields below are in.</summary>
     public CavityVolume Grid { get; }
 
     /// <summary>In the grid's cells: how filled it is, what is carried against the body, and where dirt gathers.</summary>
@@ -71,5 +71,6 @@ internal sealed class WornForm
     /// <summary>How long <see cref="CarbineTarget.Build(CarbineRecipe, CarbineParts, CarbineFinish)"/> took of it, in milliseconds.</summary>
     public double BuildMs { get; }
 
+    /// <summary>Works out the carbine of a recipe and a mix.</summary>
     public static WornForm Of(CarbineRecipe recipe, CarbineMix mix) => new(recipe, mix);
 }

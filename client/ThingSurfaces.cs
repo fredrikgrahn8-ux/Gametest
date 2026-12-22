@@ -138,7 +138,7 @@ internal sealed class ThingSurfaces : IDisposable
     }
 
     private static WornSurface Painted(string colour, float roughness, Shade? under = null) =>
-        new(new(colour, 0f, roughness), under ?? BareSteel, 0.42f) { Coat = true, Grain = 0.09f };
+        new(new(colour, 0f, roughness), under ?? BareSteel, 0.42f) { Coat = true, Grain = 0.09f, Primer = "#454647" };
 
     private ShaderMaterial NewMaterial(ThingSurface surface, System.Numerics.Vector3? slides, ImageTexture3D chance)
     {

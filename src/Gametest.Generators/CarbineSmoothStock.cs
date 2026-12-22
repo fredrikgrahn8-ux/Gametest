@@ -42,6 +42,19 @@ internal static class CarbineSmoothStock
         Section Core(double x) => new(x, m.Seam - 3, m.Seam + 3, half: Widest - 2, radiusTop: 0, radiusBottom: 0);
         yield return new("stock core", Along(0, 0, Core(-10), Core(end + 1)), Treatment.Moulded);
 
+        // A soft cover for the cheek lies over the comb, a little proud of it. Its lower edge comes down from the comb in front and then follows
+        // the seam, so that the side is not one large plain face. Behind it goes on to the shells' end.
+        Section Cover(double t, double down, double proud = 1.1)
+        {
+            var (x, shell) = (-t * s, Upper(-t * s));
+            var low = shell.Top - down;
+            double Aside(double y) => Widest + (shell.HalfTop - Widest) * (y - shell.Bottom) / (shell.Top - shell.Bottom) + proud;
+            return new(x, low, shell.Top + proud, HalfBottom: Aside(low), HalfTop: Aside(shell.Top + proud), RadiusTop: 9, RadiusBottom: 0);
+        }
+
+        yield return new("cheek cover", Along(3, 0,
+            Cover((s - Pad - 1) / s, 25), Cover(0.7, 25), Cover(0.5, 25), Cover(0.45, 22.5), Cover(0.4, 17), Cover(0.37, 11.5, 0.6)), Treatment.Moulded);
+
         // The pad is set into the shells' end, so that they frame it.
         Section Rear(double x, double less) => new(
             x, Keel(m, end) + 2.5 + less, Comb(m, end) - 2.5 - less, HalfBottom: 13 - less, HalfTop: 16 - less, RadiusTop: 8, RadiusBottom: 8);
@@ -64,11 +77,8 @@ internal static class CarbineSmoothStock
     /// </summary>
     private static double Keel(CarbineLayout m, double x)
     {
-        // A quarter of an ellipse, but for its last part, where it would be upright.
-        const double most = 0.94;
         var (waist, toe) = (-0.37 * m.Height + 1, -m.Top - 40);
-        var t = most * Math.Clamp((x - Level(m)) / (Toe(m) - Level(m)), 0, 1);
-        return waist + (toe - waist) * (1 - Math.Sqrt(1 - t * t)) / (1 - Math.Sqrt(1 - most * most));
+        return waist + (toe - waist) * Bow((x - Level(m)) / (Toe(m) - Level(m)), 0.94);
     }
 
     private static IEnumerable<WearPlace> Wears(CarbineLayout m)
@@ -77,13 +87,10 @@ internal static class CarbineSmoothStock
         return
         [
             CarbineWear.Touch("cheek", At(-0.85 * s, m.Top + 2), At(-0.55 * s, m.Top + 2), 30, 0.9),
-            CarbineWear.Knock("butt toe", At(end, Keel(m, end) + 1), At(end, Keel(m, end) + 1), 40, 0.9),
-            CarbineWear.Knock("butt heel", At(end, m.Top + 4), At(end, m.Top + 4), 32, 0.7),
+            .. CarbineWear.Butt(m, Keel(m, end) + 1, m.Top + 4),
             CarbineWear.Knock("stock keel", At(-0.5 * s, Keel(m, -0.5 * s)), At(end, Keel(m, end)), 20, 0.5),
             CarbineWear.Rub("left stock", At(-0.75 * s, 6, -20), At(-0.2 * s, 6, -20), 30, 0.7),
-            CarbineWear.Dirt("stock seam", At(end + 6, m.Seam, 21), At(-20, m.Seam, 21), 7, 0.5),
-            CarbineWear.Dirt("stock seam", At(end + 6, m.Seam, -21), At(-20, m.Seam, -21), 7, 0.5),
-            CarbineWear.Dirt("butt plate", At(-s, m.Top - 6), At(-s, Keel(m, end) + 8), 24, 0.55),
+            .. CarbineWear.BothSides(CarbineWear.Dirt("stock seam", At(end + 6, m.Seam, 21), At(-20, m.Seam, 21), 7, 0.5)),
         ];
     }
 }

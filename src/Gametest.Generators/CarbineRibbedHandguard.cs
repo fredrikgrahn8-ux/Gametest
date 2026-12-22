@@ -3,13 +3,12 @@ using static Gametest.Generators.CarbineShapes;
 namespace Gametest.Generators;
 
 /// <summary>
-/// A closed handguard: a steel jacket round the barrel with upright cooling ribs, a plastic tray under it for the hand, and
+/// A closed handguard: a steel jacket round the barrel with upright cooling ribs on a sill, a plastic tray under it for the hand, and
 /// a thick plate in front that holds it all together and stops the hand.
 /// </summary>
 internal static class CarbineRibbedHandguard
 {
     private const double PlateThick = 13;
-    private const double GasBlock = 22;
 
     // Between tray and jacket: a little under the bore.
     private const double Parting = -3;
@@ -36,6 +35,10 @@ internal static class CarbineRibbedHandguard
             .. Enumerable.Range(0, ribs).Select(i => first + i * pitch).Select(x => Along(1, 0, Rib(x - thick / 2, x), Rib(x + thick / 2, x))),
         ]), Treatment.Painted);
 
+        // The ribs stand on a sill, which is folded out from the jacket's foot over the tray and takes hold of it.
+        Section Sill(double x) => new(x, Parting - 3, Parting + 3, half: 24.2, radiusTop: 1.5, radiusBottom: 1.5);
+        yield return new("handguard sill", Along(1, 1, Sill(back), Sill(inside + 3)), Treatment.Painted);
+
         // The bead goes up over the jacket where it meets the plate.
         var seam = Jacket(inside);
         var (foot, shoulder, head) = (seam.HalfBottom, seam.HalfTop, seam.Top);
@@ -50,17 +53,10 @@ internal static class CarbineRibbedHandguard
         // Four bolts draw the plate back against the jacket.
         var (low, high) = (m.GuardUnderside(front) + 4, m.SpineTop(front) - 7);
         yield return new("handguard bolts", Join(
-            [.. new[] { (17.5, low), (17.5, high), (-17.5, low), (-17.5, high) }.Select(p => Bar(
-                (front - 3, Hexagon(p)), (front + 4, Hexagon(p))))]), Treatment.TreatedSteel);
+            [.. new[] { (17.5, low), (17.5, high), (-17.5, low), (-17.5, high) }.Select(p => Bolt(Axis.X, (front, p.Item2, p.Item1), 4, -3, 4))]), Treatment.TreatedSteel);
 
-        Section Block(double x, double less) => new(
-            x, -d - 4 + less, d + 5 - less, half: d + 3.5 - less, radiusTop: 4, radiusBottom: 4);
-        yield return new("gas block", Along(1, 1,
-            Block(front - 1, 0), Block(front + GasBlock - 2, 0), Block(front + GasBlock, 2)), Treatment.CastSteel);
+        yield return GasBlock(1, new(front - 1, -d - 4, d + 5, half: d + 3.5, radiusTop: 4, radiusBottom: 4), 23, nose: 2, less: 2, lower: 2);
     }
-
-    private static (double, double)[] Hexagon((double Z, double Y) middle) =>
-        [.. Profiles.Ellipse(8, 8, 6).Select(p => (middle.Z + p.U, middle.Y + p.V))];
 
     private static IEnumerable<WearPlace> Wears(CarbineLayout m)
     {
@@ -70,11 +66,9 @@ internal static class CarbineRibbedHandguard
         [
             .. CarbineWear.SupportHand(m, 20),
             CarbineWear.Knock("handguard plate", At(front - 6, m.GuardUnderside(front)), At(front - 6, m.SpineFront), 42, 1),
-            CarbineWear.Knock("ribs", At(back, Edge(back), 20), At(front - 20, Edge(front), 20), 15, 0.8),
-            CarbineWear.Knock("ribs", At(back, Edge(back), -20), At(front - 20, Edge(front), -20), 15, 0.8),
+            .. CarbineWear.BothSides(CarbineWear.Knock("ribs", At(back, Edge(back), 20), At(front - 20, Edge(front), 20), 15, 0.8)),
             CarbineWear.Rub("left handguard", At(m.GuardBack, m.Top - 12, -23), At(front, m.SpineFront - 10, -23), 24, 0.8),
-            CarbineWear.Dirt("between the ribs", At(back, 6, 18), At(front - 16, 6, 18), 20, 0.9),
-            CarbineWear.Dirt("between the ribs", At(back, 6, -18), At(front - 16, 6, -18), 20, 0.9),
+            .. CarbineWear.BothSides(CarbineWear.Dirt("between the ribs", At(back, 6, 18), At(front - 16, 6, 18), 20, 0.9)),
             CarbineWear.Gas("gas block", At(front + 4, 0), At(front + 18, 0), 40, 0.6),
         ];
     }

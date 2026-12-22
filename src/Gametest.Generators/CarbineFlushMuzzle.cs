@@ -3,8 +3,8 @@ using static Gametest.Generators.CarbineShapes;
 namespace Gametest.Generators;
 
 /// <summary>
-/// A muzzle that grows out of the barrel without a step: a smooth sleeve, one fine groove, and a crown in which the bore lies
-/// deep and is guarded.
+/// A smooth muzzle: a sleeve in the shells' own coat round the barrel's end, one fine groove, and a dark crown of steel in which the bore
+/// lies deep and is guarded.
 /// </summary>
 internal static class CarbineFlushMuzzle
 {
@@ -19,12 +19,10 @@ internal static class CarbineFlushMuzzle
     private static IEnumerable<TargetPart> Build(CarbineLayout m)
     {
         var (back, front, radius) = (m.Muzzle - Length, m.Muzzle, Radius(m));
-        Mesh Tube(double bore, params (double X, double Radius)[] profile) =>
-            Lathe.Turn([.. profile.Select(p => (M(p.X), M(p.Radius)))], Sides, M(bore));
-        yield return new("muzzle sleeve", Join([
-            Tube(4.5, (back, m.BarrelRadius + 0.5), (back + 33, radius - 0.5), (back + 39, radius), (front - 9, radius)),
-            Tube(8.5, (front - 11, radius - 2), (front - 7.6, radius - 2), (front - 7.5, radius), (front - 1.6, radius), (front, radius - 1.6)),
-        ]), Treatment.TreatedSteel);
+        yield return new("muzzle sleeve", Tube(Sides, 4.5,
+            (back, m.BarrelRadius + 0.6), (back + 1.6, m.BarrelRadius + 2.2), (back + 34, radius), (front - 12.5, radius)), Treatment.Painted);
+        yield return new("muzzle crown", Tube(Sides, 8.5,
+            (front - 14, radius - 2), (front - 11.1, radius - 2), (front - 11, radius), (front - 1.6, radius), (front, radius - 1.6)), Treatment.TreatedSteel);
     }
 
     private static IEnumerable<WearPlace> Wears(CarbineLayout m) =>

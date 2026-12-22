@@ -14,6 +14,15 @@ internal readonly record struct WearSeams(float Widest, int Apart, int Points)
     /// <summary>From this on a seam is seen, in metres.</summary>
     public const float MostApart = 0.0007f;
 
+    /// <summary>
+    /// The most points of a part, all its bodies together, that may be apart by more than 0.05 mm: so small a seam is hardly seen
+    /// by itself, but many are.
+    /// </summary>
+    public const float MostOfAPart = 0.01f;
+
+    /// <summary>The same for a whole carbine, which has to be better than its worst part.</summary>
+    public const float MostOfACarbine = 0.003f;
+
     // The angle from which the client has an edge sharp.
     private const float Crease = 35f;
 
@@ -22,8 +31,15 @@ internal readonly record struct WearSeams(float Widest, int Apart, int Points)
     {
         var edged = EdgedMesh.Of(mesh, Crease);
         var (widest, apart, points) = (0f, 0, 0);
+        bool KnowsNone(int triangle) => edged.FacesBeyond.AsSpan(12 * triangle, EdgedMesh.EdgesPerTriangle).IndexOfAnyExcept(0f) < 0;
         foreach (var (one, other) in SoftEdges(edged))
         {
+            if (KnowsNone(one / 3) && KnowsNone(other / 3))
+            {
+                // Both are beyond the reach everywhere, and agree.
+                continue;
+            }
+
             for (var step = 0; step <= 40; step++)
             {
                 foreach (var outward in new[] { true, false })

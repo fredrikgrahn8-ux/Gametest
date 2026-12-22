@@ -8,9 +8,6 @@ namespace Gametest.Generators;
 /// </summary>
 internal static class CarbineOpenHandguard
 {
-    // How far the gas block reaches ahead of the handguard.
-    private const double GasBlock = 24;
-
     /// <summary>The library's entry. The spine is the handguard's upper side, and ends inside the front block.</summary>
     public static CarbinePart Part { get; } = CarbinePart.Handguard(
         "handguard-open", "open handguard", Build, Wears, m => [new(m.GuardFront - 5, m.BarrelClear, m.SpineFront)]);
@@ -18,10 +15,7 @@ internal static class CarbineOpenHandguard
     private static IEnumerable<TargetPart> Build(CarbineLayout m)
     {
         var (d, front) = (m.BarrelRadius, m.GuardFront);
-        Section Block(double x, double less) => new(
-            x, -d - 5 + less, d + 9 - 2 * less, half: d + 4 - less, radiusTop: 5, radiusBottom: 5);
-        yield return new("gas block", Along(2, 2,
-            Block(front - 1, 0), Block(front + GasBlock - 8, 0), Block(front + GasBlock, 2.5)), Treatment.CastSteel);
+        yield return GasBlock(2, new(front - 1, -d - 5, d + 9, half: d + 4, radiusTop: 5, radiusBottom: 5), 25, nose: 8, less: 2.5, lower: 5);
 
         Section Shell(double x) => new(
             x, m.GuardUnderside(x), -m.BarrelClear, HalfBottom: 17, HalfTop: m.GuardHalf(x), RadiusTop: 0, RadiusBottom: 9);

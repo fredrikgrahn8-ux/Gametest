@@ -52,11 +52,16 @@ internal static class CarbineSolidStock
             Seam(side, Web + 0.6, (-10, under - 0.4), (butt, under - 0.4)),
         })]), Treatment.RawSteel);
 
-        // The cheek lies on a pad over the cold steel, high in front and falling off to the butt.
-        Section Cheek(double x, double lift) => new(
-            x, top - 15, top + lift, HalfBottom: 19.5, HalfTop: 17, RadiusTop: 5, RadiusBottom: 0);
-        yield return new("cheek piece", Along(2, 0,
-            Cheek(butt + 14, 2.5), Cheek(butt + 0.42 * m.Stock, 8), Cheek(butt + 0.46 * m.Stock, 4)), Treatment.Rubber);
+        // The cheek lies on a rubber pad, which is let into a holder of bent plate over the cold spine. It rises softly from it at both ends.
+        var (behind, ahead) = (butt + 11, butt + 0.47 * m.Stock);
+        Section Holder(double x, double less) => new(
+            x, top - 17 + less, top - 3 - less, half: 21 - less, radiusTop: 2, radiusBottom: 2);
+        yield return new("cheek holder", Along(1, 1,
+            Holder(behind - 2.5, 0), Holder(ahead + 1.5, 0), Holder(ahead + 3, 1.5)), Treatment.Painted);
+        Section Cheek(double x, double lift, double less) => new(
+            x, top - 12, top + lift, HalfBottom: 19.5 - less, HalfTop: 17.5 - less, RadiusTop: 7, RadiusBottom: 0);
+        yield return new("cheek piece", Along(3, 0,
+            Cheek(behind, 1, 1.5), Cheek(behind + 5, 4, 0), Cheek(ahead - 26, 7.5, 0), Cheek(ahead - 11, 6, 0), Cheek(ahead, 0.8, 2)), Treatment.Rubber);
 
         Section Rear(double x, double less) => new(
             x, toe - 6 + less, top + 2 - less, half: 21.5 - less, radiusTop: 5, radiusBottom: 5);
@@ -76,21 +81,17 @@ internal static class CarbineSolidStock
     private static IEnumerable<WearPlace> Wears(CarbineLayout m)
     {
         var (waist, knee, heel, toe) = Line(m);
-        var (low, high, butt) = (toe - 5, m.Top + 1, m.Butt);
+        var butt = m.Butt;
         return
         [
             CarbineWear.Touch("cheek", At(butt + 30, m.Top - 2), At(butt + 0.42 * m.Stock - 10, m.Top), 30, 0.9),
-            CarbineWear.Knock("butt toe", At(butt, low), At(butt, low), 45, 1),
-            CarbineWear.Knock("butt heel", At(butt, high), At(butt, high), 35, 0.8),
+            .. CarbineWear.Butt(m, toe - 5, m.Top + 1),
             CarbineWear.Knock("stock foot", At(knee, waist - 3), At(heel, toe - 3), 30, 0.8),
             CarbineWear.Knock("stock foot", At(heel, toe - 3), At(butt + 10, toe - 3), 30, 1),
             CarbineWear.Rub("left stock", At(butt + 0.5 * m.Stock, m.Top - 10, -18), At(-14, m.Top - 10, -18), 26, 0.9),
             CarbineWear.Rub("stock cover", At(butt + 25, -8, -16), At(heel + 10, -8, -16), 34, 0.7),
-            CarbineWear.Dirt("stock foot", At(-20, waist + 4, 14), At(knee, waist + 4, 14), 12, 0.8),
-            CarbineWear.Dirt("stock foot", At(-20, waist + 4, -14), At(knee, waist + 4, -14), 12, 0.8),
-            CarbineWear.Dirt("stock foot", At(heel, toe + 4, 14), At(butt + 8, toe + 4, 14), 14, 0.9),
-            CarbineWear.Dirt("stock foot", At(heel, toe + 4, -14), At(butt + 8, toe + 4, -14), 14, 0.9),
-            CarbineWear.Dirt("butt plate", At(-m.Stock, m.Top - 10), At(-m.Stock, toe), 26, 0.55),
+            .. CarbineWear.BothSides(CarbineWear.Dirt("stock foot", At(-20, waist + 4, 14), At(knee, waist + 4, 14), 12, 0.8)),
+            .. CarbineWear.BothSides(CarbineWear.Dirt("stock foot", At(heel, toe + 4, 14), At(butt + 8, toe + 4, 14), 14, 0.9)),
         ];
     }
 }

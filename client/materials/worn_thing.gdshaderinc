@@ -25,4 +25,3 @@ varying flat float is_sheet; // 1 on the broad side of a flat sheet
 // The ground's own earth, dry, and what the rain leaves.
 const vec3 SOIL = vec3(0.178, 0.124, 0.066);
 const vec3 RUN = vec3(0.03, 0.027, 0.022);
-const vec3 GREY_PRIMER = vec3(0.06, 0.062, 0.064);

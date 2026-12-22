@@ -29,7 +29,8 @@ internal static class CarbineSquareBrake
         yield return new("muzzle brake", Join([
             Bored(bore, (back, half - 3, chamfer), (back + 3, half, chamfer), (back + 20, half, chamfer)),
             Bored(bore, (back + 31, half - 1, chamfer), (back + 36.5, half - 1, chamfer)),
-            Bored(bore, (front - 11.5, half, chamfer), (front - 1.8, half, chamfer), (front, half - 1.8, chamfer)),
+            // The bore's mouth is wide, so that nothing the front is knocked against reaches its edge.
+            Bored(bore, 11, (front - 12, half, chamfer), (front - 3.5, half, chamfer), (front, half - 3.5, chamfer - 1.2)),
             Over(1), Over(-1),
         ]), Treatment.HeatedSteel);
 
@@ -49,9 +50,10 @@ internal static class CarbineSquareBrake
         var half = Half(m);
         return
         [
-            CarbineWear.Knock("muzzle", At(m.Muzzle - 4, 0), At(m.Muzzle, 0), 38, 1),
-            CarbineWear.Knock("brake edges", At(m.Muzzle - 56, half - 2, half - 2), At(m.Muzzle, half - 2, half - 2), 12, 0.7),
-            CarbineWear.Knock("brake edges", At(m.Muzzle - 56, half - 2, 2 - half), At(m.Muzzle, half - 2, 2 - half), 12, 0.7),
+            // It is put down and knocked on its lower edge in front, and carried with its left side against the body.
+            CarbineWear.Knock("muzzle", At(m.Muzzle - 3, 1 - half, 3 - half), At(m.Muzzle - 3, 1 - half, half - 3), 20, 1),
+            CarbineWear.Knock("brake edges", At(m.Muzzle - 40, half - 2, 2 - half), At(m.Muzzle, half - 2, 2 - half), 13, 0.7),
+            CarbineWear.Knock("brake edges", At(m.Muzzle - 14, half - 2, half - 2), At(m.Muzzle, half - 2, half - 2), 12, 0.5),
             CarbineWear.Gas("muzzle", At(m.Muzzle - 34, 0), At(m.Muzzle, 0), 84, 1),
         ];
     }

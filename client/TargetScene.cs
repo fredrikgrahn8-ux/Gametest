@@ -41,10 +41,11 @@ internal sealed class TargetScene : IDisposable
     private const string ShadowQualitySetting = "rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality";
 
     private readonly SurfaceSet todaysSurfaces = SurfaceSets.Named("m0")!;
-    private readonly List<Godot.Mesh> todaysMeshes = [];
+    private readonly Dictionary<Node3D, List<Godot.Mesh>> todays = [];
     private readonly Dictionary<Surface, ShaderMaterial> materials = [];
     private readonly Dictionary<Node3D, WornSurfaces> worn = [];
     private ImageTexture3D? chance;
+    private IReadOnlyList<Shader> shaders = [];
 
     /// <summary>A scene; its background is grey-blue, or paler, so that today's light steel stands out from it.</summary>
     public TargetScene(bool pale = false)
@@ -86,7 +87,12 @@ internal sealed class TargetScene : IDisposable
     /// <summary>The detailed carbine under a node of its own, each body in its surface, as used as asked.</summary>
     public Node3D AddTarget(Node parent, WornForm form, Wear wear)
     {
-        chance ??= WornSurfaces.NewChance();
+        if (chance is null)
+        {
+            chance = WornSurfaces.NewChance();
+            shaders = WornSurfaces.Shaders();
+        }
+
         var surfaces = new WornSurfaces(form, chance);
         var node = new Node3D();
         worn.Add(node, surfaces);
@@ -118,8 +124,9 @@ internal sealed class TargetScene : IDisposable
         {
             instance.CastShadow = GeometryInstance3D.ShadowCastingSetting.On;
             instance.MaterialOverride = MaterialOf(todaysSurfaces.Of(instance.Name));
-            todaysMeshes.Add(instance.Mesh);
         }
+
+        todays.Add(form, [.. instances.Select(i => i.Instance.Mesh)]);
 
         return form;
     }
@@ -197,29 +204,74 @@ internal sealed class TargetScene : IDisposable
         }
     }
 
-    /// <summary>Gives back the meshes and the worn surfaces of the carbines added so far; their nodes must be freed or go now.</summary>
-    public void DropMeshes()
+    /// <summary>The camera comes no nearer than this to a carbine's bounds, however it is turned, so that it never goes into it.</summary>
+    public const float ClosestMetres = 0.1f;
+
+    /// <summary>
+    /// How near a point in or by a carbine the camera may be that looks straight at it, for a carbine turned like this: outside
+    /// the bounds, on the way that it looks.
+    /// </summary>
+    public static float NearestDistance(Aabb bounds, Vector3 pivot, Basis turn)
     {
-        foreach (var mesh in todaysMeshes)
+        var towards = turn.Inverse() * Vector3.Back;
+        var outOfBounds = float.PositiveInfinity;
+        for (var axis = 0; axis < 3; axis++)
+        {
+            if (Math.Abs(towards[axis]) > 1e-4f)
+            {
+                var side = towards[axis] > 0 ? bounds.End[axis] : bounds.Position[axis];
+                outOfBounds = Math.Min(outOfBounds, (side - pivot[axis]) / towards[axis]);
+            }
+        }
+
+        return outOfBounds + ClosestMetres;
+    }
+
+    /// <summary>One view's size when so many share an area in this many columns.</summary>
+    public static Vector2 Cell(int count, int columns, Vector2 area) => area / new Vector2(columns, (count + columns - 1) / columns);
+
+    /// <summary>In how many columns so many views of carbines, turned like this, are largest.</summary>
+    public static int Columns(int count, IReadOnlyList<List<Vector3>> forms, Basis turn, Vector2 area, float margin) =>
+        // What a carbine measures in pixels goes with its view's height, and against how far away it is.
+        Enumerable.Range(1, count).MinBy(columns => forms.Max(
+            points => FittingDistance(points, turn, Bounds(points).GetCenter(), Cell(count, columns, area), margin)) / Cell(count, columns, area).Y);
+
+    /// <summary>Takes away one carbine, today's or the target, with all that it was made of.</summary>
+    public void Remove(Node3D carbine)
+    {
+        carbine.Free();
+        if (worn.Remove(carbine, out var surfaces))
+        {
+            surfaces.Dispose();
+        }
+
+        if (todays.Remove(carbine, out var meshes))
+        {
+            foreach (var mesh in meshes)
+            {
+                mesh.Dispose();
+            }
+        }
+    }
+    public void Dispose()
+    {
+        RenderingServer.DirectionalSoftShadowFilterSetQuality(
+            (RenderingServer.ShadowQuality)ProjectSettings.GetSettingWithOverride(ShadowQualitySetting).AsInt32());
+        // The carbines' nodes are freed here or have been already.
+        foreach (var mesh in todays.Values.SelectMany(m => m))
         {
             mesh.Dispose();
         }
 
-        todaysMeshes.Clear();
+        todays.Clear();
         foreach (var surfaces in worn.Values)
         {
             surfaces.Dispose();
         }
 
         worn.Clear();
-    }
-
-    public void Dispose()
-    {
-        RenderingServer.DirectionalSoftShadowFilterSetQuality(
-            (RenderingServer.ShadowQuality)ProjectSettings.GetSettingWithOverride(ShadowQualitySetting).AsInt32());
-        DropMeshes();
         chance?.Dispose();
+        shaders = [];
         foreach (var material in materials.Values)
         {
             material.Dispose();
