@@ -40,4 +40,11 @@ public class LampTests
     [Fact]
     public void ANullListIsRefused() =>
         Assert.Throws<ArgumentNullException>(() => Lamp.DrawFrom(null!));
+
+    [Fact]
+    public void ALampNeverDrawsFromAToolOrASuit()
+    {
+        Assert.Equal(3, Lamp.DrawFrom([(1, ThingKind.Tool, 5), (2, ThingKind.Suit, 5), (3, ThingKind.Pack, 30)]));
+        Assert.Equal(0, Lamp.DrawFrom([(1, ThingKind.Tool, 5)]));
+    }
 }

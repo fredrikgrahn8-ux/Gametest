@@ -309,7 +309,7 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
             var dz = (long)thing.ZCm - w.Place.ZCm;
             var squared = (dx * dx) + (dz * dz);
             if (squared <= (long)CrateSchedule.CellAtPlaceCm * CrateSchedule.CellAtPlaceCm && squared < bestSquared
-                && Gametest.Logic.Things.CellThings.KindOf(thing.Recipe.ToRecipe()) != Gametest.Logic.Things.ThingKind.Crate)
+                && Gametest.Logic.Things.CellThings.IsCell(Gametest.Logic.Things.CellThings.KindOf(thing.Recipe.ToRecipe())))
             {
                 best = thing.Id;
                 bestSquared = squared;

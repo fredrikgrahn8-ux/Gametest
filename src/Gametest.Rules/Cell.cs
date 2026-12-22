@@ -552,23 +552,138 @@ public sealed class Cell
     /// null for a player that is not a member.
     /// </summary>
     public BackpackNow? BackpackOf(int playerId, ThingRefusal refusal = ThingRefusal.None) =>
-        members.TryGetValue(playerId, out var member) ? BackpackWith(member.Carried, refusal, LampOf(member)) : null;
+        members.TryGetValue(playerId, out var member) ? BackpackWith(member.Carried, refusal, LampOf(member), member.Gear) : null;
 
     /// <summary>
     /// A <see cref="BackpackNow"/> of these crate ids, such as a held hand-over's, with no lamp; an id without a known
     /// recipe is left out.
     /// </summary>
-    public BackpackNow BackpackWith(IEnumerable<int> carried, ThingRefusal refusal) => BackpackWith(carried, refusal, 0);
+    public BackpackNow BackpackWith(IEnumerable<int> carried, ThingRefusal refusal) => BackpackWith(carried, refusal, 0, null);
 
-    private BackpackNow BackpackWith(IEnumerable<int> carried, ThingRefusal refusal, int lampThingId)
+    // With a member's gear, each known id's place and the move under way, its turns left counted from Turn.
+    private BackpackNow BackpackWith(IEnumerable<int> carried, ThingRefusal refusal, int lampThingId, Gear? gear)
     {
         ArgumentNullException.ThrowIfNull(carried);
         var known = carried.Where(recipes.ContainsKey).ToList();
+        var moving = gear?.Moving;
         return new BackpackNow(
             [.. known.Select(id => new ThingSeen(id, 0, 0, CrateRecipeWire.Of(recipes[id])))],
             (byte)refusal,
             [.. known.Select(ChargeOf)],
-            lampThingId);
+            lampThingId,
+            gear is null ? null : [.. known.Select(id => (byte)PlaceIn(gear, id))],
+            moving?.Thing ?? 0,
+            (byte)(moving?.To ?? GearPlace.None),
+            moving is { } move ? TurnsLeft(move) : 0);
+    }
+
+    // A move's turns left counted from Turn, never more than the whole move: on the live server a request is handled
+    // before its turn's tick, so Turn is still one behind the turn the move started in.
+    private int TurnsLeft(GearMove move) =>
+        move.DoneAt > Turn
+            ? (int)Math.Min(move.DoneAt - Turn, (uint)(GearPlaces.MoveSeconds(move.From, move.To) * ServerTurnsPerSecond))
+            : 0;
+
+    // A carried thing's place in a gear; none for an id below 1.
+    private static GearPlace PlaceIn(Gear gear, int thingId) => thingId >= 1 ? gear.PlaceOf(thingId) : GearPlace.None;
+
+    /// <summary>The place a member has a thing in; none for a thing in no place, and for a player that is not a member.</summary>
+    public GearPlace PlaceOf(int playerId, int thingId) =>
+        members.TryGetValue(playerId, out var member) ? PlaceIn(member.Gear, thingId) : GearPlace.None;
+
+    /// <summary>
+    /// A member asks to put the thing <paramref name="thingId"/> it carries in <paramref name="place"/> (0: back into
+    /// the backpack); with thing 0, the first carried thing in no place, not pending and not moving, whose kind goes
+    /// there. Returns <see cref="ThingRefusal.None"/> when the move started, or the thing is already there; else the
+    /// refusal, in this order: a place above 17 does not go there; thing 0 while a move is under way is busy; thing 0
+    /// with place 0, or with nothing that goes there, is nothing goes there; a thing not carried is not yours; a pending one is not free; into a backpack it does not
+    /// fit is too heavy or too big; then the move's own refusals (<see cref="Gear.Start"/>). Null for a player that is
+    /// not a member (ignored). Never throws on a client's values.
+    /// </summary>
+    public ThingRefusal? TryPlace(int playerId, int thingId, byte place, uint turn)
+    {
+        if (!members.TryGetValue(playerId, out var member))
+        {
+            return null;
+        }
+
+        if (place > GearPlaces.Count)
+        {
+            return ThingRefusal.DoesNotGoThere;
+        }
+
+        var to = (GearPlace)place;
+        if (thingId == 0)
+        {
+            if (member.Gear.Moving is not null)
+            {
+                return ThingRefusal.Busy;
+            }
+
+            var first = to == GearPlace.None
+                ? 0
+                : member.Carried.FirstOrDefault(id => id >= 1
+                    && member.Gear.PlaceOf(id) == GearPlace.None
+                    && !pending.ContainsKey(id)
+                    && member.Gear.Moving?.Thing != id
+                    && GearPlaces.Goes(KindOf(id), to));
+            if (first == 0)
+            {
+                return ThingRefusal.NothingGoesThere;
+            }
+
+            thingId = first;
+        }
+
+        if (thingId < 1 || !member.Carried.Contains(thingId))
+        {
+            return ThingRefusal.NotYours;
+        }
+
+        if (pending.ContainsKey(thingId))
+        {
+            return ThingRefusal.NotFree;
+        }
+
+        if (to == GearPlace.None
+            && member.Gear.PlaceOf(thingId) != GearPlace.None
+            && recipes.TryGetValue(thingId, out var recipe)
+            && FitFor(playerId, recipe, thingId) is { } full)
+        {
+            return full;
+        }
+
+        return member.Gear.Start(thingId, KindOf(thingId), to, turn, ServerTurnsPerSecond) switch
+        {
+            GearRefusal.DoesNotGoThere => ThingRefusal.DoesNotGoThere,
+            GearRefusal.PlaceTaken => ThingRefusal.PlaceTaken,
+            GearRefusal.Busy => ThingRefusal.Busy,
+            _ => ThingRefusal.None,
+        };
+    }
+
+    /// <summary>The moves that end in <paramref name="turn"/>, as <see cref="FinishMoves(uint, out IReadOnlyList{ValueTuple{int, GearMove}})"/>.</summary>
+    public IReadOnlyList<(int PlayerId, BackpackNow Message)> FinishMoves(uint turn) => FinishMoves(turn, out _);
+
+    /// <summary>
+    /// Ends each member's move whose turn has come (<see cref="Gear.Finish"/>): the thing is in its new place. Returns
+    /// each such member's <see cref="BackpackNow"/>, and in <paramref name="ended"/> each ended move.
+    /// </summary>
+    public IReadOnlyList<(int PlayerId, BackpackNow Message)> FinishMoves(uint turn, out IReadOnlyList<(int PlayerId, GearMove Move)> ended)
+    {
+        List<(int PlayerId, BackpackNow Message)> sent = [];
+        List<(int PlayerId, GearMove Move)> moves = [];
+        foreach (var (playerId, member) in members)
+        {
+            if (member.Gear.Finish(turn) is { } move)
+            {
+                moves.Add((playerId, move));
+                sent.Add((playerId, BackpackOf(playerId)!));
+            }
+        }
+
+        ended = moves;
+        return sent;
     }
 
     /// <summary>
@@ -724,6 +839,10 @@ public sealed class Cell
         if (move.Move != ThingMove.PickUp && members.TryGetValue(move.Actor, out var giver))
         {
             giver.Carried.Remove(thing);
+            if (thing >= 1)
+            {
+                giver.Gear.Forget(thing);
+            }
         }
 
         if (move.Move != ThingMove.PutDown && members.TryGetValue(move.Receiver, out var taker) && !taker.Carried.Contains(thing))
@@ -778,7 +897,7 @@ public sealed class Cell
         // A cell's charge is the ledger's only while this cell has nothing drawn and nothing in flight (Ruling 6).
         foreach (var (id, owner) in ledger)
         {
-            if (owner.ChargeWh is { } chargeWh && KindOf(id) != ThingKind.Crate && !cellCharges.IsBusy(id))
+            if (owner.ChargeWh is { } chargeWh && CellThings.IsCell(KindOf(id)) && !cellCharges.IsBusy(id))
             {
                 cellCharges.Set(id, (int)Math.Clamp(chargeWh, 0, int.MaxValue));
             }
@@ -800,6 +919,11 @@ public sealed class Cell
             var carriedChanged = !now.SequenceEqual(member.Carried);
             if (carriedChanged)
             {
+                foreach (var gone in member.Carried.Where(id => id >= 1 && !now.Contains(id)))
+                {
+                    member.Gear.Forget(gone);
+                }
+
                 member.Carried.Clear();
                 member.Carried.AddRange(now);
             }
@@ -831,11 +955,16 @@ public sealed class Cell
             : null;
     }
 
-    // Too heavy or too big when the crate is added to what the player carries and has on its way to it; null when it fits.
-    private ThingRefusal? FitFor(int playerId, CrateRecipe recipe)
+    // Too heavy or too big when the crate is added to what the player's backpack holds and has on its way to it; null
+    // when it fits. The backpack holds the carried things in no place, and the one moving into it (Ruling 6), but not
+    // the thing that is to go in (except).
+    private ThingRefusal? FitFor(int playerId, CrateRecipe recipe, int except = 0)
     {
         var incoming = pending.Where(p => p.Value.Move != ThingMove.PutDown && p.Value.Receiver == playerId).Select(p => p.Key);
-        CrateMeasures[] carried = [.. CarriedBy(playerId).Concat(incoming).Distinct().Where(recipes.ContainsKey).Select(id => CrateMeasures.Of(recipes[id]))];
+        var inBackpack = members.TryGetValue(playerId, out var member)
+            ? member.Carried.Where(id => PlaceIn(member.Gear, id) == GearPlace.None || member.Gear.Moving is { To: GearPlace.None } m && m.Thing == id)
+            : [];
+        CrateMeasures[] carried = [.. inBackpack.Concat(incoming).Distinct().Where(id => id != except && recipes.ContainsKey(id)).Select(id => CrateMeasures.Of(recipes[id]))];
         return Backpack.Fits(carried, CrateMeasures.Of(recipe)) switch
         {
             BackpackFit.TooHeavy => ThingRefusal.TooHeavy,
@@ -1099,7 +1228,7 @@ public sealed class Cell
             ? new Member(message.State, message.Turn, bridge.Place, bridge.Helmet, bridge.Condition, bridge.ShotTurn, bridge.Credit)
             : new Member(message.State, message.Turn, 0, HelmetKind.Simple, Condition.Fresh, 0, new TurnCredit(Turn));
         takenUp.Hear(message.Lamp, Turn);
-        AddTakenUp(playerId, takenUp, save?.Player.Carried ?? []);
+        AddTakenUp(playerId, takenUp, save?.Player);
         return UpdateResult.TakenUp;
     }
 
@@ -1154,7 +1283,7 @@ public sealed class Cell
             new TurnCredit(Turn));
         takenUp.Hear(!downed && message.Lamp, Turn);
         var age = Turn > save.Turn ? Turn - save.Turn : 0;
-        AddTakenUp(playerId, takenUp, carried);
+        AddTakenUp(playerId, takenUp, saved);
         savedAges[playerId] = age;
         return UpdateResult.TakenUp;
     }
@@ -1162,12 +1291,17 @@ public sealed class Cell
     // The distinct ids among these whose recipe this cell knows.
     private List<int> Known(IEnumerable<int> ids) => [.. ids.Distinct().Where(recipes.ContainsKey)];
 
-    // Makes a taken-up player a member carrying the saved copy of its things, taken off this ground but not marked as
-    // changed here, so the ledger's next things answer corrects them; it is told its backpack with that answer, or at
+    // Makes a taken-up player a member carrying the saved copy of its things, in their saved places with no move under
+    // way (Ruling 8), taken off this ground but not marked as changed here, so the ledger's next things answer corrects them; it is told its backpack with that answer, or at
     // once in a cell that knows no thing (Ruling 11).
-    private void AddTakenUp(int playerId, Member member, IEnumerable<int> carried)
+    private void AddTakenUp(int playerId, Member member, HandOver? saved)
     {
-        member.Carried.AddRange(Known(carried));
+        if (saved is not null)
+        {
+            member.Carried.AddRange(Known(saved.Carried));
+            SetPlaces(member, saved);
+        }
+
         Add(playerId, member);
         var before = groundThings.Count;
         groundThings = [.. groundThings.Where(t => !member.Carried.Contains(t.Id))];
@@ -1323,7 +1457,7 @@ public sealed class Cell
         bridges[playerId] = (member.State, Turn, member.LastTurn, member.State, member.Place, HowMoves(member), member.Helmet, member.Condition, member.ShotTurn, member.Credit);
 
         // Each carried cell's charge and its unsent draw go with it; its lumps already sent stay here until answered.
-        var released = member.Carried.Select(id => KindOf(id) != ThingKind.Crate ? cellCharges.Release(id) : (ChargeWh: 0, DrawnWh: 0)).ToList();
+        var released = member.Carried.Select(id => CellThings.IsCell(KindOf(id)) ? cellCharges.Release(id) : (ChargeWh: 0, DrawnWh: 0)).ToList();
         return new HandOver(
             playerId,
             member.State,
@@ -1335,7 +1469,32 @@ public sealed class Cell
             ShotTurn: member.ShotTurn,
             Carried: [.. member.Carried],
             ChargesWh: [.. released.Select(r => r.ChargeWh)],
-            DrawnWh: [.. released.Select(r => r.DrawnWh)]);
+            DrawnWh: [.. released.Select(r => r.DrawnWh)],
+            Places: PlacesOf(member));
+    }
+
+    // Each carried thing's place, in carried order; a move under way is not carried, so the thing is where it was (Ruling 8).
+    private static byte[] PlacesOf(Member member) => [.. member.Carried.Select(id => (byte)PlaceIn(member.Gear, id))];
+
+    // Puts each carried thing of a hand-over or a save in its place, the kind told from the recipe (Ruling 13); a thing
+    // whose place does not fit, or is taken, stays in no place. A place list of another length than the carried is none.
+    private void SetPlaces(Member member, HandOver from)
+    {
+        member.Gear.Cancel();
+        if (from.Places.Length != from.Carried.Length)
+        {
+            return;
+        }
+
+        for (var i = 0; i < from.Carried.Length; i++)
+        {
+            var id = from.Carried[i];
+            var place = from.Places[i];
+            if (id >= 1 && GearPlaces.IsPlace(place) && member.Carried.Contains(id))
+            {
+                member.Gear.Set(id, KindOf(id), (GearPlace)place);
+            }
+        }
     }
 
     /// <summary>
@@ -1358,7 +1517,8 @@ public sealed class Cell
             Suit: (byte)member.Condition.Suit,
             Body: (byte)member.Condition.Body,
             ShotTurn: member.ShotTurn,
-            Carried: [.. member.Carried]);
+            Carried: [.. member.Carried],
+            Places: PlacesOf(member));
 
     /// <summary>
     /// Moves a released player's bridge to a state its client sent after the release, which the cell server also
@@ -1443,6 +1603,7 @@ public sealed class Cell
 
         // The crates it carries are its own here at once, and off this ground: an older things answer does not undo it.
         member.Carried.AddRange(handOver.Carried.Distinct());
+        SetPlaces(member, handOver);
 
         // Each carried cell's charge, and its draw not yet booked, which this server books (none from an older sender).
         if (handOver.ChargesWh.Length == handOver.Carried.Length && handOver.DrawnWh.Length == handOver.Carried.Length)
@@ -1451,7 +1612,7 @@ public sealed class Cell
             for (var i = 0; i < handOver.Carried.Length; i++)
             {
                 var id = handOver.Carried[i];
-                if (id >= 1 && KindOf(id) != ThingKind.Crate && adopted.Add(id))
+                if (id >= 1 && CellThings.IsCell(KindOf(id)) && adopted.Add(id))
                 {
                     cellCharges.Adopt(id, handOver.ChargesWh[i], handOver.DrawnWh[i]);
                 }
@@ -2221,6 +2382,9 @@ public sealed class Cell
 
         /// <summary>The ids of the crates it carries, in the order it took them.</summary>
         public List<int> Carried { get; } = [];
+
+        /// <summary>What it has in the seventeen places, and its one move under way.</summary>
+        public Gear Gear { get; } = new();
 
         /// <summary>Whether its last taken state wanted the lamp on.</summary>
         public bool Lamp { get; private set; }

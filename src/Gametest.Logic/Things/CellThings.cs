@@ -39,13 +39,26 @@ public static class CellThings
             return ThingKind.Pack;
         }
 
-        return recipe == Cassette ? ThingKind.Cassette : ThingKind.Crate;
+        if (recipe == Cassette)
+        {
+            return ThingKind.Cassette;
+        }
+
+        if (recipe == GearThings.TestTool)
+        {
+            return ThingKind.Tool;
+        }
+
+        return recipe == GearThings.TestSuit ? ThingKind.Suit : ThingKind.Crate;
     }
+
+    /// <summary>Whether a kind is a cell: a pack or a cassette.</summary>
+    public static bool IsCell(ThingKind kind) => kind is ThingKind.Pack or ThingKind.Cassette;
 
     /// <summary>The charge a kind holds when full, in watt-hours; a crate holds none.</summary>
     public static int CapacityWh(ThingKind kind) => kind switch
     {
-        ThingKind.Crate => 0,
+        ThingKind.Crate or ThingKind.Tool or ThingKind.Suit => 0,
         ThingKind.Pack => PackCells * WhPerCell,
         ThingKind.Cassette => CassetteCells * WhPerCell,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "kind is not a thing kind."),

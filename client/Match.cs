@@ -102,11 +102,25 @@ public partial class Match : Node3D
     private Label chargeLine = null!;
     private Label lampLine = null!;
     private Label refusalLine = null!;
+    private Label inBackpackLine = null!;
+    private Label handsLine = null!;
+    private Label wornLine = null!;
+    private Label movingLine = null!;
     private ulong refusalAtMs;
     private bool pickUpWasDown;
     private bool putDownWasDown;
     private bool giveWasDown;
     private bool lampWasDown;
+    private bool handWasDown;
+    private bool wearWasDown;
+    private byte[]? places;
+    private int movingThingId;
+    private byte movingTo;
+    private int movingTurnsLeft;
+    private ulong movingAtMs;
+    private string movingKey = "";
+    private CrateRecipe? movingRecipe;
+    private byte movingFrom;
     private bool lampWanted;
     private int lampThingId;
     private List<(int Id, CrateRecipe Recipe)> lampCarried = [];
@@ -394,6 +408,21 @@ public partial class Match : Node3D
         };
         refusalLine.AddThemeFontSizeOverride("font_size", 24);
         hud.AddChild(refusalLine);
+        inBackpackLine = GearLine(hud, -192, -156);
+        handsLine = GearLine(hud, -228, -192);
+        wornLine = GearLine(hud, -264, -228);
+        movingLine = new Label
+        {
+            Visible = false,
+            AnchorLeft = 0.5f,
+            AnchorRight = 0.5f,
+            OffsetLeft = -300,
+            OffsetRight = 300,
+            OffsetTop = 156,
+            HorizontalAlignment = HorizontalAlignment.Center,
+        };
+        movingLine.AddThemeFontSizeOverride("font_size", 24);
+        hud.AddChild(movingLine);
         channelsPanel = new Label
         {
             Visible = false,
@@ -547,6 +576,7 @@ public partial class Match : Node3D
             refusalLine.Visible = false;
         }
 
+        ShowMoving(now);
         if (hitLine.Visible && now - hitLineAtMs >= HitShownMs)
         {
             hitLine.Visible = false;
@@ -1502,7 +1532,7 @@ public partial class Match : Node3D
     }
 
     /// <summary>
-    /// The press edges of E, G and R: pick up the nearest crate the client sees within reach (0 when it sees none, the
+    /// The press edges of E, G, R, L, H and U: pick up the nearest crate the client sees within reach (0 when it sees none, the
     /// server may know better), put down the first carried crate, give it to the nearest player within reach.
     /// </summary>
     private void BackpackKeys()
@@ -1539,6 +1569,24 @@ public partial class Match : Node3D
         }
 
         lampWasDown = lampDown;
+        var handDown = Input.IsActionPressed("hand");
+        if (handDown && !handWasDown)
+        {
+            var (thingId, place) = ThingPick.ForHand([.. carried.Select(c => c.Id)], places);
+            connection?.SendReliable(new PlaceThing(thingId, place));
+            GD.Print("match: hand");
+        }
+
+        handWasDown = handDown;
+        var wearDown = Input.IsActionPressed("wear");
+        if (wearDown && !wearWasDown)
+        {
+            var (thingId, place) = ThingPick.ForWear([.. carried.Select(c => c.Id)], places);
+            connection?.SendReliable(new PlaceThing(thingId, place));
+            GD.Print("match: wear");
+        }
+
+        wearWasDown = wearDown;
     }
 
     /// <summary>Sets the lamp line from the wish and the newest backpack, and prints it when the cell named or the state changes.</summary>
@@ -1579,8 +1627,11 @@ public partial class Match : Node3D
     private void ShowBackpack(BackpackNow now)
     {
         carried = now.Carried ?? [];
+        places = now.Places;
         var measures = new List<CrateMeasures>();
+        var looseMeasures = new List<CrateMeasures>();
         var recipes = new List<CrateRecipe>();
+        var recipePlaces = new List<byte>();
         var charges = new List<int>();
         var lampList = new List<(int Id, CrateRecipe Recipe)>();
         var lampWhs = new List<int>();
@@ -1589,8 +1640,15 @@ public partial class Match : Node3D
             try
             {
                 var recipe = carried[i].Recipe.ToRecipe();
+                var place = now.Places is { } p && i < p.Length ? p[i] : (byte)0;
                 measures.Add(CrateMeasures.Of(recipe));
+                if (place == 0)
+                {
+                    looseMeasures.Add(CrateMeasures.Of(recipe));
+                }
+
                 recipes.Add(recipe);
+                recipePlaces.Add(place);
                 lampList.Add((carried[i].Id, recipe));
                 lampWhs.Add(now.ChargesWh is { } w && i < w.Length ? w[i] : 0);
                 charges.Add(now.ChargesWh is { } whs && i < whs.Length ? whs[i] : 0);
@@ -1601,8 +1659,9 @@ public partial class Match : Node3D
             }
         }
 
+        // The speed counts everything carried, as the server's CarriedG does; the backpack line only what is in it.
         carriedG = Backpack.WeightG(measures);
-        var text = BackpackText.Line(measures);
+        var text = BackpackText.Line(looseMeasures);
         backpackLine.Text = text;
         backpackLine.Visible = text.Length > 0;
         var chargeText = BackpackText.Charges(recipes, now.ChargesWh is null ? null : charges);
@@ -1617,11 +1676,94 @@ public partial class Match : Node3D
         lampCharges = now.ChargesWh is null ? null : [.. lampWhs];
         lampThingId = now.LampThingId;
         ShowLamp();
+        ShowGear(inBackpackLine, GearText.InBackpack(recipes, recipePlaces));
+        ShowGear(handsLine, GearText.Hands(recipes, recipePlaces));
+        ShowGear(wornLine, GearText.Worn(recipes, recipePlaces));
+        var movingIndex = Array.FindIndex(carried, c => c.Id == now.MovingThingId);
+        movingThingId = now.MovingThingId;
+        movingTo = now.MovingTo;
+        movingTurnsLeft = now.MovingTurnsLeft;
+        movingAtMs = Time.GetTicksMsec();
+        movingRecipe = null;
+        movingFrom = 0;
+        if (movingThingId != 0 && movingIndex >= 0)
+        {
+            try
+            {
+                movingRecipe = carried[movingIndex].Recipe.ToRecipe();
+                movingFrom = now.Places is { } mp && movingIndex < mp.Length ? mp[movingIndex] : (byte)0;
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                // A recipe out of range has no words.
+            }
+        }
+
+        ShowMoving(movingAtMs);
         GD.Print($"match: backpack carries {carried.Length}: {text}");
         if (now.Refusal != 0)
         {
             ShowRefusal(now.Refusal);
         }
+    }
+
+    /// <summary>Sets one of the hands, worn and backpack lines, hidden while empty, and prints it when it changes.</summary>
+    private static void ShowGear(Label line, string text)
+    {
+        var changed = text != line.Text;
+        line.Text = text;
+        line.Visible = text.Length > 0;
+        if (changed && text.Length > 0)
+        {
+            GD.Print($"match: {text}");
+        }
+    }
+
+    /// <summary>
+    /// Sets the line of a move under way, its seconds counted down from the newest backpack's turns and never below 1; prints the move's
+    /// words without the seconds once when it starts.
+    /// </summary>
+    private void ShowMoving(ulong now)
+    {
+        if (movingThingId == 0 || movingRecipe is null || !KnownPlace(movingFrom) || !KnownPlace(movingTo))
+        {
+            movingLine.Visible = false;
+            movingKey = "";
+            return;
+        }
+
+        // At least 1 s while the line shows: the countdown can reach 0 a moment before the move's last backpack comes.
+        var seconds = Math.Max(1, GearText.SecondsLeft(movingTurnsLeft, (long)(now - Math.Min(now, movingAtMs))));
+        var text = GearText.Moving(movingRecipe, (GearPlace)movingFrom, (GearPlace)movingTo, seconds);
+        movingLine.Text = text;
+        movingLine.Visible = true;
+        var words = text[..text.LastIndexOf(": ", StringComparison.Ordinal)];
+        var key = string.Create(CultureInfo.InvariantCulture, $"{movingThingId} {movingTo} {words}");
+        if (key != movingKey)
+        {
+            movingKey = key;
+            GD.Print($"match: {words}");
+        }
+    }
+
+    private static bool KnownPlace(byte place) => place == 0 || GearPlaces.IsPlace(place);
+
+    /// <summary>A line of the bottom-left stack, hidden until it has words.</summary>
+    private static Label GearLine(Node hud, int top, int bottom)
+    {
+        var line = new Label
+        {
+            Visible = false,
+            AnchorTop = 1,
+            AnchorBottom = 1,
+            OffsetLeft = 16,
+            OffsetRight = 516,
+            OffsetTop = top,
+            OffsetBottom = bottom,
+        };
+        line.AddThemeFontSizeOverride("font_size", 24);
+        hud.AddChild(line);
+        return line;
     }
 
     private void ShowRefusal(byte refusal)
@@ -1675,6 +1817,18 @@ public partial class Match : Node3D
         lampCharges = null;
         lampKey = "";
         refusalLine.Visible = false;
+        places = null;
+        movingThingId = 0;
+        movingTo = 0;
+        movingTurnsLeft = 0;
+        movingRecipe = null;
+        movingFrom = 0;
+        movingKey = "";
+        foreach (var line in new[] { inBackpackLine, handsLine, wornLine, movingLine })
+        {
+            line.Text = "";
+            line.Visible = false;
+        }
         workSites.Visible = w.WorkSites;
         dayClock.Sample(w.DayMs, w.DayFixed, (long)Time.GetTicksMsec());
         weather = w.Weather;

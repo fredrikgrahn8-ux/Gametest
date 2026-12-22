@@ -36,7 +36,11 @@ public class BackpackTextTests
     [InlineData(4, "not yours")]
     [InlineData(5, "someone else has it")]
     [InlineData(6, "no one to give to")]
-    [InlineData(7, "")]
+    [InlineData(7, "it does not go there")]
+    [InlineData(8, "that place is taken")]
+    [InlineData(9, "busy with another")]
+    [InlineData(10, "nothing to put there")]
+    [InlineData(11, "")]
     public void EachRefusalHasItsWords(byte code, string expected) =>
         Assert.Equal(expected, BackpackText.Refusal(code));
 
@@ -121,4 +125,11 @@ public class BackpackTextTests
     [Fact]
     public void ANullRecipeInTheLampListIsRefused() =>
         Assert.Throws<ArgumentException>(() => BackpackText.Lamp(true, 0, [(1, null!)], [0]));
+
+    [Fact]
+    public void AToolIsNotACellOnTheChargeLine()
+    {
+        Assert.Equal("cells: cell pack 0.50 of 1 kWh", BackpackText.Charges([GearThings.TestTool, CellThings.Pack], [0, 500]));
+        Assert.Equal("lamp: out, no cell carried", BackpackText.Lamp(true, 0, [(1, GearThings.TestTool)], [0]));
+    }
 }

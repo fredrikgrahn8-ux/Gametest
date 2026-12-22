@@ -59,7 +59,7 @@ public static class BackpackText
         {
             var recipe = carried[i] ?? throw new ArgumentException("a carried recipe is null.", nameof(carried));
             var kind = CellThings.KindOf(recipe);
-            if (kind == ThingKind.Crate)
+            if (!CellThings.IsCell(kind))
             {
                 continue;
             }
@@ -101,7 +101,7 @@ public static class BackpackText
             var recipe = carried[i].Recipe ?? throw new ArgumentException("a carried recipe is null.", nameof(carried));
             var kind = CellThings.KindOf(recipe);
             var wh = chargesWh is not null && i < chargesWh.Count ? Math.Max(0, chargesWh[i]) : 0;
-            if (kind == ThingKind.Crate)
+            if (!CellThings.IsCell(kind))
             {
                 continue;
             }
@@ -133,6 +133,10 @@ public static class BackpackText
         ThingRefusal.NotYours => "not yours",
         ThingRefusal.NotFree => "someone else has it",
         ThingRefusal.NoOneToGive => "no one to give to",
+        ThingRefusal.DoesNotGoThere => "it does not go there",
+        ThingRefusal.PlaceTaken => "that place is taken",
+        ThingRefusal.Busy => "busy with another",
+        ThingRefusal.NothingGoesThere => "nothing to put there",
         _ => "",
     };
 }

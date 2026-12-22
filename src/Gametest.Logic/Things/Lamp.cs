@@ -26,7 +26,7 @@ public static class Lamp
         ArgumentNullException.ThrowIfNull(carried);
         foreach (var (id, kind, chargeWh) in carried)
         {
-            if (kind != ThingKind.Crate && chargeWh >= 1)
+            if (CellThings.IsCell(kind) && chargeWh >= 1)
             {
                 return id;
             }
