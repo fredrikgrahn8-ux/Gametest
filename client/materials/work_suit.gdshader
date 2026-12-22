@@ -12,6 +12,7 @@ uniform vec3 glove : source_color = vec3(0.204, 0.192, 0.176);
 uniform vec3 knit : source_color = vec3(0.216, 0.224, 0.212);
 
 const float GLOVE_FROM = 0.69;
+const float SLEEVE_FROM = 0.215;
 const float COLLAR_TOP = 1.57;
 const float BOOT_TOP = 0.30;
 
@@ -69,7 +70,7 @@ vec3 bumped(vec3 n, vec3 at, float height) {
 
 void fragment() {
 	float out_x = abs(rest.x);
-	bool arm = rest.y > 1.25 && out_x > 0.24;
+	bool arm = rest.y > 1.25 && out_x > SLEEVE_FROM;
 	bool head = rest.y > COLLAR_TOP && out_x < 0.13;
 	// Along the limb, for the quilting's seams across it.
 	float along = arm ? out_x : rest.y;
@@ -118,11 +119,15 @@ void fragment() {
 		float seam = (fract(along / every + 0.5) - 0.5) * every;
 		float knee = smoothstep(0.012, 0.0, abs(rest.y - 0.53) - 0.085) * smoothstep(-0.03, 0.0, rest.z);
 		float elbow = arm ? smoothstep(0.012, 0.0, abs(out_x - 0.463) - 0.065) * smoothstep(-0.055, -0.085, rest.z) : 0.0;
-		float yoke = !arm || out_x < 0.3 ? smoothstep(1.385, 1.392, rest.y) : 0.0;
-		float quilted = arm ? smoothstep(0.40, 0.39, out_x) : smoothstep(1.04, 1.05, rest.y);
+		float yoke = !arm ? smoothstep(1.385, 1.392, rest.y) : 0.0;
+		float quilted = arm ? smoothstep(0.40, 0.39, out_x) * smoothstep(0.29, 0.30, out_x) : smoothstep(1.04, 1.05, rest.y);
 		float patched = clamp(knee + elbow + yoke, 0.0, 1.0);
 		height = -0.005 * square(1.0 - clamp(abs(seam) / 0.018, 0.0, 1.0)) * (1.0 - patched) * quilted + 0.0015 * max(knee, elbow);
 		colour = mix(cloth, patch_cloth, patched) * (1.0 - 0.28 * line(seam, 0.003) * seen * (1.0 - patched) * quilted);
+		// The seam that the sleeve is set in with.
+		float set_in = rest.y > 1.25 ? out_x - SLEEVE_FROM : 1.0;
+		colour *= 1.0 - 0.3 * line(set_in, 0.003) * seen;
+		height -= 0.003 * square(1.0 - clamp(abs(set_in) / 0.012, 0.0, 1.0));
 		// A seam down the outside of each leg.
 		float side = line(rest.z + 0.03, 0.003) * step(0.13, out_x) * (arm ? 0.0 : 1.0 - step(0.97, rest.y));
 		colour *= 1.0 - 0.3 * side * seen;

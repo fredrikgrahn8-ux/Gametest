@@ -29,6 +29,10 @@ internal static class WorkSuit
     private const int Smoothings = 110;
     private const float Pull = 0.5f;
 
+    // Round the shoulder, from this height up, how many times the bones' hold on the cloth is drawn smooth.
+    private const float ShoulderFrom = 1.25f;
+    private const int ShoulderSoftenings = 14;
+
     // What faces less than this out from the limb, as a cosine, is in a fold of the body.
     private const float Fold = 0.7f;
 
@@ -88,7 +92,11 @@ internal static class WorkSuit
         {
             // Down the sleeve, tight at the cuff, and then the glove, which is as thick as the hold reckons with.
             var cuff = Mathf.SmoothStep(GloveFrom, GloveFrom - 0.05f, aside);
-            return aside > GloveFrom ? (HandShape.GloveMetres, 0, 0) : ((float)Mathf.Lerp(0.006, 0.02, cuff), 1, (float)Mathf.Lerp(0.004, 0.012, cuff));
+            // Over the shoulder's ball, which is broad enough and stands in a corner when the arm hangs, it is drawn so tight that it comes in under it.
+            var ball = Mathf.SmoothStep(0.36f, 0.29f, aside) * Mathf.SmoothStep(1.43f, 1.49f, p.Y);
+            var sleeve = Mathf.Lerp(0.018, 0.004, ball);
+            return aside > GloveFrom ? (HandShape.GloveMetres, 0, 0)
+                : ((float)Mathf.Lerp(0.006, sleeve, cuff) + Ridge(p), 1, (float)Mathf.Lerp(0.004, Mathf.Lerp(0.011, -0.014, ball), cuff) + Ridge(p));
         }
 
         if (p.Y > CollarTop && aside < HeadHalf)
@@ -107,8 +115,21 @@ internal static class WorkSuit
         var waist = Mathf.SmoothStep(0.24f, 0.03f, Math.Abs(p.Y - 1.05f));
         var legs = Mathf.SmoothStep(0.98f, 0.8f, p.Y);
         var neck = Mathf.SmoothStep(CollarTop - 0.09f, CollarTop - 0.03f, p.Y) * Mathf.SmoothStep(HeadHalf + 0.03f, HeadHalf - 0.03f, aside);
-        var hang = 0.012f + (0.022f * (float)waist) + (0.014f * (float)legs);
+        var shoulder = (float)Mathf.SmoothStep(0.12f, 0.2f, aside) * (float)Mathf.SmoothStep(1.3f, 1.4f, p.Y);
+        var hang = 0.012f - (0.005f * shoulder) + (0.034f * (float)waist) + (0.014f * (float)legs) + Ridge(p);
         return (Mathf.Lerp(1.5f * hang, 0.012f, (float)neck), 1, Mathf.Lerp(hang, 0.004f, (float)neck));
+    }
+
+    /// <summary>
+    /// The padding over the shoulder's joint. Half way over from the shoulder's bone to the arm's the surface is drawn in when the arm hangs, as an arm
+    /// nearly always does, and then stands in two corners with a flat between them. So much more there makes it round.
+    /// </summary>
+    private static float Ridge(Vector3 p)
+    {
+        const float high = 0.018f;
+        const float middle = 0.21f;
+        const float half = 0.05f;
+        return p.Y < ShoulderFrom ? 0 : high * (float)(Mathf.SmoothStep(half, 0, Math.Abs(Math.Abs(p.X) - middle)) * Mathf.SmoothStep(1.44f, 1.5f, p.Y));
     }
 
     /// <summary>
@@ -224,19 +245,21 @@ internal static class WorkSuit
             var skin = arrays[(int)Godot.Mesh.ArrayType.Vertex].AsVector3Array();
             var normals = arrays[(int)Godot.Mesh.ArrayType.Normal].AsVector3Array();
             var indices = arrays[(int)Godot.Mesh.ArrayType.Index].AsInt32Array();
-            var (cloths, turned) = Smooth(skin, normals, indices);
+            var sewing = new Sewing(skin, indices);
+            var (cloths, turned) = Smooth(sewing, skin, normals, indices);
+            var (bones, weights) = Soften(sewing, skin, arrays[(int)Godot.Mesh.ArrayType.Bones].AsInt32Array(), arrays[(int)Godot.Mesh.ArrayType.Weights].AsFloat32Array());
 
             using var made = new Godot.Collections.Array();
             made.Resize((int)Godot.Mesh.ArrayType.Max);
             made[(int)Godot.Mesh.ArrayType.Vertex] = cloths;
             made[(int)Godot.Mesh.ArrayType.Normal] = turned;
             made[(int)Godot.Mesh.ArrayType.Index] = indices;
-            made[(int)Godot.Mesh.ArrayType.Bones] = arrays[(int)Godot.Mesh.ArrayType.Bones];
-            made[(int)Godot.Mesh.ArrayType.Weights] = arrays[(int)Godot.Mesh.ArrayType.Weights];
+            made[(int)Godot.Mesh.ArrayType.Bones] = bones;
+            made[(int)Godot.Mesh.ArrayType.Weights] = weights;
             // Where each point is at rest, for the shader.
             made[(int)Godot.Mesh.ArrayType.Custom0] = cloths.SelectMany(p => new[] { p.X, p.Y, p.Z }).ToArray();
             var flags = (long)Godot.Mesh.ArrayCustomFormat.RgbFloat << (int)Godot.Mesh.ArrayFormat.FormatCustom0Shift;
-            if (arrays[(int)Godot.Mesh.ArrayType.Bones].AsInt32Array().Length == skin.Length * 8)
+            if (bones.Length == skin.Length * 8)
             {
                 flags |= (long)Godot.Mesh.ArrayFormat.FlagUse8BoneWeights;
             }
@@ -247,33 +270,103 @@ internal static class WorkSuit
         return sewn;
     }
 
-    /// <summary>The cloth's points, and which way it faces there.</summary>
-    private static (Vector3[] Points, Vector3[] Normals) Smooth(Vector3[] skin, Vector3[] normals, int[] indices)
+    /// <summary>The body's surface as one piece: points that lie in the same place are one, for the body is cut along its texture's seams.</summary>
+    private sealed class Sewing
     {
-        // Points that lie in the same place are one: the body is cut along its texture's seams.
-        var places = new Dictionary<Vector3, int>();
-        var of = new int[skin.Length];
-        var at = new List<Vector3>();
-        var outward = new List<Vector3>();
-        for (var i = 0; i < skin.Length; i++)
+        public Sewing(Vector3[] skin, int[] indices)
         {
-            if (!places.TryGetValue(skin[i], out of[i]))
+            var places = new Dictionary<Vector3, int>();
+            Of = new int[skin.Length];
+            for (var i = 0; i < skin.Length; i++)
             {
-                places.Add(skin[i], of[i] = at.Count);
-                at.Add(skin[i]);
-                outward.Add(Vector3.Zero);
+                if (!places.TryGetValue(skin[i], out Of[i]))
+                {
+                    places.Add(skin[i], Of[i] = At.Count);
+                    At.Add(skin[i]);
+                }
             }
 
-            outward[of[i]] += normals[i];
+            Beside = [.. At.Select(_ => new HashSet<int>())];
+            for (var i = 0; i < indices.Length; i++)
+            {
+                var (one, other) = (Of[indices[i]], Of[indices[(i % 3 == 2) ? i - 2 : i + 1]]);
+                Beside[one].Add(other);
+                Beside[other].Add(one);
+            }
         }
 
-        var count = at.Count;
-        var beside = Enumerable.Range(0, count).Select(_ => new HashSet<int>()).ToArray();
-        for (var i = 0; i < indices.Length; i++)
+        /// <summary>Which point each of the body's is.</summary>
+        public int[] Of { get; }
+
+        /// <summary>Where the points are on the body at rest.</summary>
+        public List<Vector3> At { get; } = [];
+
+        /// <summary>The points that each has a line to.</summary>
+        public HashSet<int>[] Beside { get; }
+    }
+
+    /// <summary>
+    /// The bones that the cloth follows, and how much. Skin goes over from the shoulder's bone to the arm's on a few centimetres, and stands in a corner
+    /// there when the arm is far from its rest; a padded jacket does not bend so sharply, so round the shoulder it goes over on a longer way.
+    /// </summary>
+    private static (int[] Bones, float[] Weights) Soften(Sewing sewing, Vector3[] skin, int[] bones, float[] weights)
+    {
+        var each = bones.Length / skin.Length;
+        var count = sewing.At.Count;
+        var follows = new Dictionary<int, float>[count];
+        for (var i = 0; i < skin.Length; i++)
         {
-            var (one, other) = (of[indices[i]], of[indices[(i % 3 == 2) ? i - 2 : i + 1]]);
-            beside[one].Add(other);
-            beside[other].Add(one);
+            follows[sewing.Of[i]] = Enumerable.Range(i * each, each).Where(k => weights[k] > 0).GroupBy(k => bones[k]).ToDictionary(g => g.Key, g => g.Sum(k => weights[k]));
+        }
+
+        var soft = sewing.At.Select(p => p.Y < ShoulderFrom ? 0 : (float)(Mathf.SmoothStep(0.1f, 0.15f, Math.Abs(p.X)) * Mathf.SmoothStep(0.42f, 0.34f, Math.Abs(p.X)))).ToArray();
+        for (var time = 0; time < ShoulderSoftenings; time++)
+        {
+            var next = (Dictionary<int, float>[])follows.Clone();
+            for (var i = 0; i < count; i++)
+            {
+                if (soft[i] <= 0)
+                {
+                    continue;
+                }
+
+                var part = Pull * soft[i];
+                var mixed = follows[i].ToDictionary(f => f.Key, f => f.Value * (1 - part));
+                foreach (var (bone, much) in sewing.Beside[i].SelectMany(other => follows[other]))
+                {
+                    mixed[bone] = mixed.GetValueOrDefault(bone) + (much * part / sewing.Beside[i].Count);
+                }
+
+                next[i] = mixed;
+            }
+
+            follows = next;
+        }
+
+        // The most of them that a point can have, which together are one again.
+        var (newBones, newWeights) = (new int[bones.Length], new float[weights.Length]);
+        for (var i = 0; i < skin.Length; i++)
+        {
+            var most = follows[sewing.Of[i]].OrderByDescending(f => f.Value).ThenBy(f => f.Key).Take(each).ToList();
+            var all = most.Sum(f => f.Value);
+            for (var k = 0; k < most.Count; k++)
+            {
+                (newBones[(i * each) + k], newWeights[(i * each) + k]) = (most[k].Key, most[k].Value / all);
+            }
+        }
+
+        return (newBones, newWeights);
+    }
+
+    /// <summary>The cloth's points, and which way it faces there.</summary>
+    private static (Vector3[] Points, Vector3[] Normals) Smooth(Sewing sewing, Vector3[] skin, Vector3[] normals, int[] indices)
+    {
+        var (of, at, beside) = (sewing.Of, sewing.At, sewing.Beside);
+        var count = at.Count;
+        var outward = new Vector3[count];
+        for (var i = 0; i < skin.Length; i++)
+        {
+            outward[of[i]] += normals[i];
         }
 
         var facing = outward.Select(n => n.Normalized()).ToArray();
