@@ -2,25 +2,25 @@ using System.Numerics;
 
 namespace Gametest.Generators;
 
-/// <content>How the parts' shapes are made: in millimetres here, in metres in the meshes.</content>
-public static partial class CarbineTarget
+/// <summary>How the carbine's parts are shaped: in millimetres here, in metres in the meshes. Also points for their wear.</summary>
+internal static class CarbineShapes
 {
     private const double MmToM = 0.001;
 
     // How far a face lies beside another that would else be in its plane, so that the two do not fight to be seen.
-    private const double HairsBreadth = 0.25;
+    internal const double HairsBreadth = 0.25;
 
     // An edge at this angle or more is sharp. Corners in three steps of 30 degrees are round under it.
-    private const float Crease = 38f;
+    internal const float Crease = 38f;
 
     // The same for a part with corners in two steps of 45 degrees.
-    private const float CoarseCrease = 50f;
+    internal const float CoarseCrease = 50f;
 
     /// <summary>
     /// A section across the bore at x, from bottom to top: half its width to each side of z at its foot and at its head,
     /// with straight sides between, and its upper and lower corners rounded.
     /// </summary>
-    private readonly record struct Section(
+    internal readonly record struct Section(
         double X, double Bottom, double Top, double HalfBottom, double HalfTop, double RadiusTop, double RadiusBottom, double Z = 0)
     {
         /// <summary>A section with upright sides.</summary>
@@ -34,7 +34,7 @@ public static partial class CarbineTarget
     /// A solid along the bore through the sections. The upper corners and the lower each have so many steps; one step is
     /// a chamfer, and none leaves the corner square.
     /// </summary>
-    private static Mesh Along(int topSteps, int bottomSteps, params Section[] sections) =>
+    internal static Mesh Along(int topSteps, int bottomSteps, params Section[] sections) =>
         Loft.Between(
             [.. sections.Select(s => FrameAcross(s, topSteps, bottomSteps))],
             topSteps == 2 || bottomSteps == 2 ? CoarseCrease : Crease);
@@ -76,7 +76,7 @@ public static partial class CarbineTarget
     }
 
     /// <summary>A solid through sections that are all square to the bore, each a polygon of (z, y).</summary>
-    private static Mesh Bar(params (double X, (double Z, double Y)[] Outline)[] sections) =>
+    internal static Mesh Bar(params (double X, (double Z, double Y)[] Outline)[] sections) =>
         Loft.Between(
             [.. sections.Select(s => new Frame(
                 new Vector3(M(s.X), 0, 0), Vector3.UnitZ, Vector3.UnitY, [.. s.Outline.Select(p => (M(p.Z), M(p.Y)))]))],
@@ -85,10 +85,10 @@ public static partial class CarbineTarget
     /// <summary>
     /// A level section at y: a rounded box round x, half its length fore and aft and half its width to each side.
     /// </summary>
-    private readonly record struct Level(double Y, double X, double HalfLength, double Half, double Radius);
+    internal readonly record struct Level(double Y, double X, double HalfLength, double Half, double Radius);
 
     /// <summary>A solid through level sections, from one height to the next.</summary>
-    private static Mesh Upright(int cornerSteps, params Level[] levels) =>
+    internal static Mesh Upright(int cornerSteps, params Level[] levels) =>
         Loft.Between(
             [.. levels.Select(l => new Frame(
                 new Vector3(M(l.X), M(l.Y), 0),
@@ -98,7 +98,7 @@ public static partial class CarbineTarget
             cornerSteps == 2 ? CoarseCrease : Crease);
 
     /// <summary>The way a round part points.</summary>
-    private enum Axis
+    internal enum Axis
     {
         /// <summary>Along the bore.</summary>
         X,
@@ -114,7 +114,7 @@ public static partial class CarbineTarget
     /// A round solid about an axis through a point: at each distance along the axis from the point, a radius. Unlike a lathe's its
     /// edges are sharp where the profile turns by more than the crease.
     /// </summary>
-    private static Mesh Round(
+    internal static Mesh Round(
         Axis axis, (double X, double Y, double Z) point, int sides, params (double Along, double Radius)[] profile)
     {
         var (right, up) = axis switch
@@ -136,7 +136,7 @@ public static partial class CarbineTarget
     }
 
     /// <summary>The meshes as one, their indices offset to follow each other.</summary>
-    private static Mesh Join(IEnumerable<Mesh> meshes)
+    internal static Mesh Join(IEnumerable<Mesh> meshes)
     {
         var positions = new List<float>();
         var normals = new List<float>();
@@ -152,7 +152,8 @@ public static partial class CarbineTarget
         return new Mesh([.. positions], [.. normals], [.. indices]);
     }
 
-    private static Mesh Raised(Mesh mesh, double up)
+    /// <summary>The mesh moved upwards.</summary>
+    internal static Mesh Raised(Mesh mesh, double up)
     {
         var moved = (float[])mesh.Positions.Clone();
         for (var i = 1; i < moved.Length; i += 3)
@@ -163,5 +164,12 @@ public static partial class CarbineTarget
         return mesh with { Positions = moved };
     }
 
-    private static float M(double millimetres) => (float)(millimetres * MmToM);
+    /// <summary>A rectangle for a frame, with sharp corners.</summary>
+    internal static (float U, float V)[] Rectangle(double width, double height) =>
+        Profiles.RoundedRectangle(M(width), M(height), 0, 1);
+
+    /// <summary>A point, in metres, from millimetres.</summary>
+    internal static Vector3 At(double x, double y, double z = 0) => new(M(x), M(y), M(z));
+
+    internal static float M(double millimetres) => (float)(millimetres * MmToM);
 }

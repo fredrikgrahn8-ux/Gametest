@@ -119,6 +119,27 @@ internal static class MeshGeometry
         });
     }
 
+    /// <summary>How far a place's line is from a part's surface, measured from points spread along the line.</summary>
+    public static float Nearest(WearPlace place, Solid part)
+    {
+        const int steps = 24;
+        var nearest = float.PositiveInfinity;
+        for (var i = 0; i <= (place.From == place.To ? 0 : steps); i++)
+        {
+            var point = Vector3.Lerp(place.From, place.To, i / (float)steps);
+            foreach (var t in part.Triangles)
+            {
+                // A triangle whose box is no nearer than what has been found need not be looked at.
+                if (Vector3.Distance(point, Vector3.Clamp(point, t.Box.Min, t.Box.Max)) < nearest)
+                {
+                    nearest = MathF.Min(nearest, Vector3.Distance(point, OnTriangle(point, t)));
+                }
+            }
+        }
+
+        return nearest;
+    }
+
     private static bool Inside(Solid solid, Vector3 point) =>
         // In a direction along no face or edge of a carbine.
         Crossings(solid, point, Vector3.Normalize(new Vector3(0.3713f, 0.7391f, 0.5627f))).Length % 2 == 1;
@@ -183,6 +204,21 @@ internal static class MeshGeometry
         return left.Count < 3
             ? default
             : (MathF.Abs(Enumerable.Range(1, left.Count - 2).Sum(i => Vector3.Dot(normal, Vector3.Cross(left[i] - left[0], left[i + 1] - left[0])))) / 2, left.Aggregate((p, q) => p + q) / left.Count);
+    }
+
+    /// <summary>The triangle's point nearest another: straight in on its plane, or on one of its sides.</summary>
+    private static Vector3 OnTriangle(Vector3 point, Triangle t)
+    {
+        var onPlane = point - Vector3.Dot(point - t.A, t.Normal) * t.Normal;
+        bool Within(Vector3 from, Vector3 to) => Vector3.Dot(Vector3.Cross(to - from, onPlane - from), t.Normal) >= 0;
+        if (Within(t.A, t.B) && Within(t.B, t.C) && Within(t.C, t.A))
+        {
+            return onPlane;
+        }
+
+        Vector3 OnSide(Vector3 from, Vector3 to) =>
+            from + Math.Clamp(Vector3.Dot(point - from, to - from) / (to - from).LengthSquared(), 0f, 1f) * (to - from);
+        return new[] { OnSide(t.A, t.B), OnSide(t.B, t.C), OnSide(t.C, t.A) }.MinBy(p => Vector3.DistanceSquared(p, point));
     }
 
     private static (Vector3 Min, Vector3 Max)? Common((Vector3 Min, Vector3 Max) a, (Vector3 Min, Vector3 Max) b, float slack)

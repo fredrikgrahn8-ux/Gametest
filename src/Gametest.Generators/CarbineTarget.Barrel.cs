@@ -1,71 +1,68 @@
+using static Gametest.Generators.CarbineShapes;
+
 namespace Gametest.Generators;
 
-/// <content>The barrel, the gas block, the muzzle brake, and the handguard round them.</content>
+/// <content>What the parts in the slots are fastened to: the spine, the barrel, the rail and the receiver's two bands.</content>
 public static partial class CarbineTarget
 {
-    // How far the gas block reaches ahead of the handguard, and the brake's length.
-    private const double GasBlock = 24;
-    private const double Brake = 54;
-
-    // How far the bands that hold the carbine's halves together stand out from them.
-    private const double BandProud = 2.4;
-
-    private static IEnumerable<TargetPart> Barrel(Layout m)
-    {
-        var (r, d, front) = (m.Receiver, m.BarrelRadius, m.GuardFront);
-        var end = m.Muzzle - Brake;
-        yield return new("barrel", Round(Axis.X, default, 14,
-            (r - 6, d + 2.2), (r + 40, d + 3), (r + 48, d), (end + 10, d)), TargetSurface.Steel);
-
-        Section Block(double x, double less) => new(
-            x, -d - 5 + less, d + 9 - 2 * less, half: d + 4 - less, radiusTop: 5, radiusBottom: 5);
-        yield return new("gas block", Along(1, 1,
-            Block(front - 1, 0), Block(front + GasBlock - 8, 0), Block(front + GasBlock, 2.5)), TargetSurface.Steel);
-
-        yield return new("muzzle brake", MuzzleBrake(m, end), TargetSurface.Steel);
-        yield return new("handguard", Handguard(m), TargetSurface.Polymer);
-    }
+    // Where the spine stops, inside the bands on the receiver, when no part lengthens it.
+    private const double SpineBack = -8;
 
     /// <summary>
-    /// A collar on the barrel, a baffle and a front ring, held together above and below. The bore goes through them all,
-    /// back to the barrel's end in the collar.
+    /// The spine carries everything. On the receiver it is raised over the shoulders. What it does inside the receiver is
+    /// not seen, and so it goes straight there from the one depth to the other. A stock may lengthen it rearward and a
+    /// handguard forward, and it is then one piece with no joint; else it stops inside the bands.
     /// </summary>
-    private static Mesh MuzzleBrake(Layout m, double back)
+    private static TargetPart Spine(CarbineLayout m, CarbineParts parts)
     {
-        const double strap = 5.5;
-        var radius = Math.Max(m.BarrelRadius + 3.2, 13);
-        Mesh Tube(int sides, params (double X, double Radius)[] profile) =>
-            Lathe.Turn([.. profile.Select(p => (M(p.X), M(p.Radius)))], sides, M(4.5));
-        // The straps' corners lie just inside the round body.
-        var outside = Math.Sqrt(radius * radius - strap * strap) - HairsBreadth;
-        Mesh Strap(int side)
-        {
-            (double, double)[] outline =
-                [(strap - 0.5, side * (radius - 5)), (strap, side * outside), (-strap, side * outside), (0.5 - strap, side * (radius - 5))];
-            return Bar((back + 12, outline), (m.Muzzle - 3, outline));
-        }
-
-        return Join([
-            Tube(12, (back, radius - 2.5), (back + 16, radius)), Tube(8, (back + 28, radius - 0.4), (back + 34, radius - 0.4)),
-            Tube(12, (m.Muzzle - 8, radius), (m.Muzzle - 1.5, radius), (m.Muzzle, radius - 1.5)), Strap(1), Strap(-1),
-        ]);
+        SpineSection[] own = [new(SpineBack, m.Top - 25, m.Top), new(m.Receiver, m.BarrelClear, m.Top)];
+        var sections = own.Concat(parts.All.SelectMany(p => p.Spine(m))).OrderBy(s => s.X).Select(s => new Section(
+            s.X, s.Bottom, s.Top, HalfBottom: 15.5, HalfTop: 13, RadiusTop: 5, RadiusBottom: 0));
+        return new("spine", Along(3, 0, [.. sections]), TargetSurface.Painted);
     }
 
-    /// <summary>
-    /// A shell under the barrel, held to the spine over it by a band on the receiver's front and a block at the far end.
-    /// Between shell and spine the barrel is seen all the way. The underside passes the support hand's point.
-    /// </summary>
-    private static Mesh Handguard(Layout m)
+    private static TargetPart Barrel(CarbineLayout m, CarbineParts parts)
     {
-        var (back, front) = (m.GuardBack, m.GuardFront);
-        double Wide(double x) => 23.5 - 3 * (x - back) / (front - back);
-        double Over(double x) => m.Top + (m.SpineFront - m.Top) * (x - back) / (front - back);
-        Section Shell(double x) => new(
-            x, m.GuardUnderside(x), -m.Slot, HalfBottom: 17, HalfTop: Wide(x), RadiusTop: 0, RadiusBottom: 9);
+        var (r, d) = (m.Receiver, m.BarrelRadius);
+        return new("barrel", Round(Axis.X, default, 14,
+            (r - 6, d + 2.2), (r + 40, d + 3), (r + 48, d), (m.Muzzle - parts[CarbineSlot.Muzzle].BarrelBehindMuzzle, d)), TargetSurface.Steel);
+    }
+
+    /// <summary>The bands round the receiver's two ends. A stock and a handguard begin inside them.</summary>
+    private static IEnumerable<TargetPart> Bands(CarbineLayout m)
+    {
+        Section Clamp(double x, double less) => new(
+            x, -0.37 * m.Height - CarbineLayout.BandProud + less, m.Top + CarbineLayout.BandProud - 1 - less,
+            half: CarbineLayout.ReceiverHalf + CarbineLayout.BandProud - less, radiusTop: 9, radiusBottom: 8);
+        yield return new("stock band", Along(2, 2,
+            Clamp(-16, 2), Clamp(-14, 0), Clamp(0.5, 0), Clamp(2.5, 2)), TargetSurface.Polymer);
+        yield return new("handguard band", GuardBand(m, m.GuardBack, m.GuardBack + 18), TargetSurface.Polymer);
+    }
+
+    /// <summary>A band round barrel and spine, from one x to another: the one on the receiver's front, and any like it further on.</summary>
+    internal static Mesh GuardBand(CarbineLayout m, double from, double to)
+    {
         Section Edge(double x, double less) => new(
-            x, m.GuardUnderside(x) - BandProud + less, Over(x) + BandProud - 1 - less, half: Wide(x) + BandProud - less,
-            radiusTop: 10, radiusBottom: 10);
-        Mesh Band(double from, double to) => Along(2, 2, Edge(from, 2), Edge(from + 2, 0), Edge(to - 2, 0), Edge(to, 2));
-        return Join([Along(0, 2, Shell(back + 5), Shell(front - 5)), Band(back, back + 18), Band(front - 26, front)]);
+            x, m.GuardUnderside(x) - CarbineLayout.BandProud + less, m.SpineTop(x) + CarbineLayout.BandProud - 1 - less,
+            half: m.GuardHalf(x) + CarbineLayout.BandProud - less, radiusTop: 10, radiusBottom: 10);
+        return Along(2, 2, Edge(from, 2), Edge(from + 2, 0), Edge(to - 2, 0), Edge(to, 2));
+    }
+
+    private static TargetPart Rail(CarbineLayout m, CarbineParts parts)
+    {
+        const int places = 12;
+        const double length = 7;
+        var (top, back, front) = (m.Top, 14.0, m.Receiver - 9);
+        // The last tooth ends with the rail.
+        var pitch = (front - back - length) / (places - 1);
+        Section Base(double x) => new(x, top - 1.5, top + 2.6, half: 8, radiusTop: 0, radiusBottom: 0);
+        (double, double)[] tooth = [(10.6, top + 1.6), (9.2, m.RailTop), (-9.2, m.RailTop), (-10.6, top + 1.6)];
+        // The teeth are left out under the sight's mount, where they would not be seen.
+        var (middle, bare) = (m.Receiver / 2, parts[CarbineSlot.Sight].BareRail);
+        var teeth = Enumerable.Range(0, places)
+            .Select(i => back + i * pitch)
+            .Where(x => bare <= 0 || x + length < middle - bare || x > middle + bare)
+            .Select(x => Bar((x, tooth), (x + length, tooth)));
+        return new("rail", Join([Along(0, 0, Base(back - 1), Base(front + 1)), .. teeth]), TargetSurface.Steel);
     }
 }

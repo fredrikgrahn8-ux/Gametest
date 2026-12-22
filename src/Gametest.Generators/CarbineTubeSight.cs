@@ -1,11 +1,16 @@
+using static Gametest.Generators.CarbineShapes;
+
 namespace Gametest.Generators;
 
-/// <content>The sight: a tube with wider ends, a lens in each, two rings and the waisted mount that takes them down to the rail.</content>
-public static partial class CarbineTarget
+/// <summary>A sight in a tube with wider ends, a lens in each, two rings and the waisted mount that takes them down to the rail.</summary>
+internal static class CarbineTubeSight
 {
     private const double MountHalfLength = 33;
 
-    private static IEnumerable<TargetPart> Sight(Layout m)
+    /// <summary>The library's entry.</summary>
+    public static CarbinePart Part { get; } = new("tube sight", CarbineSlot.Sight, Build, Wears) { BareRail = MountHalfLength };
+
+    private static IEnumerable<TargetPart> Build(CarbineLayout m)
     {
         const double half = 52;
         const double glass = 15.4;
@@ -40,5 +45,23 @@ public static partial class CarbineTarget
                 new((low + head) / 2, middle, waist, 8.5, 3), new(head, middle, 25, 10, 3)),
             Ring(middle - 19), Ring(middle + 19),
         ]), TargetSurface.Steel);
+    }
+
+    private static IEnumerable<WearPlace> Wears(CarbineLayout m)
+    {
+        // Round the rims of the tube, which are wider in front.
+        IEnumerable<WearPlace> Rim(string name, double x, double radius, double strength) => Enumerable.Range(0, 6).Select(i =>
+        {
+            var (sin, cos) = Math.SinCos(Math.PI / 3 * i);
+            var point = At(x, m.SightAxis + radius * cos, radius * sin);
+            return CarbineWear.Knock(name, point, point, 16, strength);
+        });
+        return
+        [
+            .. Rim("sight front", m.Receiver / 2 + 51, 18, 0.7),
+            .. Rim("sight rear", m.Receiver / 2 - 51, 17.5, 0.5),
+            CarbineWear.Dirt("sight rings", At(m.Receiver / 2 - 26, m.SightAxis - 6), At(m.Receiver / 2 - 12, m.SightAxis - 6), 23, 0.7),
+            CarbineWear.Dirt("sight rings", At(m.Receiver / 2 + 12, m.SightAxis - 6), At(m.Receiver / 2 + 26, m.SightAxis - 6), 23, 0.7),
+        ];
     }
 }

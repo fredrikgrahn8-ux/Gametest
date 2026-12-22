@@ -270,7 +270,7 @@ public class EdgedMeshTests
             .. parts.SelectMany(p => p.EdgesOneAndTwo.Concat(p.EdgesThreeAndFour).Concat(p.HalfLengths).Concat(p.FacesBeyond))
                 .SelectMany(v => BitConverter.GetBytes(Snapped(v))),
         ];
-        Assert.Equal("FD127F1C4144D8C5795D4B97A85B272DEF2F37CBBB0CDA10342FCEFB1C1B1A9D", Convert.ToHexString(SHA256.HashData(bytes)));
+        Assert.Equal("B53AEC8EF6F0976FA7A2DD3C91A864B76FC429A576AB22D6982B34946788404C", Convert.ToHexString(SHA256.HashData(bytes)));
     }
 
     [Fact]

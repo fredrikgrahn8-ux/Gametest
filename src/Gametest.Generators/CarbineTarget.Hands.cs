@@ -1,18 +1,15 @@
 using System.Numerics;
+using static Gametest.Generators.CarbineShapes;
 
 namespace Gametest.Generators;
 
 /// <content>What the right hand holds: grip, trigger and its guard; and the magazine.</content>
 public static partial class CarbineTarget
 {
-    // The magazine's lean at the receiver, and how much more it leans at its foot, whatever its length.
-    private const double MagazineLean = 3 * Math.PI / 180;
-    private const double MagazineBend = 5 * Math.PI / 180;
-
     // Round all the way: the oval's twelve sides turn by up to 45 degrees at its corners.
     private const float GripCrease = 60f;
 
-    private static IEnumerable<TargetPart> GripAndMagazine(Layout m)
+    private static IEnumerable<TargetPart> GripAndMagazine(CarbineLayout m)
     {
         yield return new("grip", Grip(m), TargetSurface.Polymer);
         var top = m.Top;
@@ -23,7 +20,7 @@ public static partial class CarbineTarget
             [At(x - 2, -top + 4), At(x - 2.5, -top - 7), At(x - 0.5, -top - 17), At(x + 5, -top - 26)],
             Rectangle(9, 6.5), Crease, Vector3.UnitX), TargetSurface.Steel);
 
-        var back = m.MagazineX - Layout.WellHalfLength + 2.7;
+        var back = m.MagazineX - CarbineLayout.WellHalfLength + 2.7;
         var under = -top - 37;
         var start = m.GripX - 32 * m.Lean.Sin + 14;
         yield return new("trigger guard", Sweep.Along(
@@ -39,7 +36,7 @@ public static partial class CarbineTarget
         }
     }
 
-    private static Mesh Grip(Layout m)
+    private static Mesh Grip(CarbineLayout m)
     {
         var (sin, cos) = m.Lean;
         // Down the axis from the receiver's underside: the length fore and aft, the width, and how far ahead of the axis.
@@ -60,20 +57,15 @@ public static partial class CarbineTarget
             GripCrease);
     }
 
-    private static IEnumerable<TargetPart> Magazine(Layout m)
+    private static IEnumerable<TargetPart> Magazine(CarbineLayout m)
     {
         const double plate = 11;
         const double length = 62;
         const double spine = 19;
         Frame At(double down, (float U, float V)[] outline)
         {
-            // The middle line is an arc: its lean grows evenly with the way down.
-            var bend = MagazineBend / m.Magazine;
-            var (sin, cos) = Math.SinCos(MagazineLean + bend * down);
-            var (sin0, cos0) = Math.SinCos(MagazineLean);
-            return new Frame(
-                CarbineTarget.At(m.MagazineX + (cos0 - cos) / bend, -m.Top - (sin - sin0) / bend),
-                Vector3.UnitZ, new Vector3((float)cos, (float)sin, 0), outline);
+            var (x, y, sin, cos) = m.MagazineMiddle(down);
+            return new Frame(CarbineShapes.At(x, y), Vector3.UnitZ, new Vector3((float)cos, (float)sin, 0), outline);
         }
 
         // A thin body between a round spine in front and one behind: a broad groove down each side.
@@ -102,9 +94,4 @@ public static partial class CarbineTarget
             return (M(width / 2 * cos * swell), M(length / 2 * sin * swell));
         })];
     }
-
-    private static (float U, float V)[] Rectangle(double width, double height) =>
-        Profiles.RoundedRectangle(M(width), M(height), 0, 1);
-
-    private static Vector3 At(double x, double y) => new(M(x), M(y), 0);
 }
