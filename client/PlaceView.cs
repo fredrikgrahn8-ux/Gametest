@@ -8,7 +8,7 @@ namespace Gametest.Client;
 /// <summary>
 /// The bench's view of one place in the Fjord World's windy highlands, where the silo, two crates and the figure with the hunter's rifle stand as they
 /// would in the game. A trial and not approved: nothing of it is in the match. What it is made of lies in four layers, each with a switch and
-/// its own milliseconds; two of them are not made yet. One starts where a player comes over the rise.
+/// its own milliseconds. One starts where a player comes over the rise.
 /// </summary>
 /// <remarks>
 /// Opened by the bench's button Place, or by <c>--bench=place</c>. With it can be given:
@@ -31,7 +31,9 @@ public partial class PlaceView : VBoxContainer
     private readonly PlaceCamera camera = new();
     private readonly CancellationTokenSource closed = new();
     private readonly Dictionary<string, Button> choices = [];
-    private ImageTexture fields = null!;
+    private HighlandField field = null!;
+    private PlaceMaps maps = null!;
+    private PlaceGrowth? growth;
     private SubViewportContainer view = null!;
     private SubViewport viewport = null!;
     private PlaceLight light = null!;
@@ -82,15 +84,11 @@ public partial class PlaceView : VBoxContainer
         SizeFlagsVertical = SizeFlags.ExpandFill;
         options = scripted ? PlaceOptions.Read(OS.GetCmdlineUserArgs()) : options;
         state = options.State;
-        using (var image = Image.CreateFromData(HighlandNoise.Size, HighlandNoise.Size, false, Image.Format.Rgba8, HighlandNoise.Texture(options.Seed)))
-        {
-            image.GenerateMipmaps();
-            fields = ImageTexture.CreateFromImage(image);
-        }
-
+        field = new HighlandField(options.Seed);
+        maps = new PlaceMaps(field);
         // Without its world until there is something to see in it.
         viewport = new SubViewport { OwnWorld3D = true, Disable3D = true };
-        light = new PlaceLight(viewport, fields);
+        light = new PlaceLight(viewport, maps);
         AddChild(BuildLine());
         BuildView();
         ShowAir(options.Air);
@@ -104,9 +102,10 @@ public partial class PlaceView : VBoxContainer
         closed.Cancel();
         figure?.Dispose();
         things?.Dispose();
+        growth?.Dispose();
         ground?.Dispose();
         light.Dispose();
-        fields.Dispose();
+        maps.Dispose();
         chance.Dispose();
         closed.Dispose();
     }
@@ -122,6 +121,8 @@ public partial class PlaceView : VBoxContainer
         ground.ShadeLast(new StandsOn(figure.Node.Position, 0.42f, 0.55f));
         camera.Place(ground);
         light.DrawFinest(camera.Distance);
+        // The picture may be worked out smaller than it is shown.
+        growth!.LookFrom(camera.Node.Position, 2 * Mathf.Tan(Mathf.DegToRad(camera.Node.Fov) / 2) / (viewport.Size.Y * viewport.Scaling3DScale));
     }
 
     /// <summary>The light of an hour written HH:MM.</summary>
@@ -190,13 +191,15 @@ public partial class PlaceView : VBoxContainer
         try
         {
             var clock = System.Diagnostics.Stopwatch.StartNew();
-            var form = await Task.Run(() => new HighlandMesh(new HighlandGround(options.Seed), unwanted), unwanted);
+            var work = await Task.Run(() => PlaceWork.Of(options.Seed, field, unwanted), unwanted);
             if (unwanted.IsCancellationRequested)
             {
                 return;
             }
 
-            ground = new PlaceGround(viewport, form, fields, chance);
+            maps.Take(work.Marks, work.Hills);
+            ground = new PlaceGround(viewport, work.Form, maps, chance);
+            growth = new PlaceGrowth(viewport, work.Tufts, work.Rocks.Patches, maps);
             ground.Shade(PlaceThings.SiloTurn, 1, [.. PlaceThings.Shades]);
             things = new PlaceThings(viewport, ground, chance);
             figure = new PlaceFigure(viewport, ground);
@@ -219,7 +222,7 @@ public partial class PlaceView : VBoxContainer
 
             viewport.Disable3D = false;
             waiting.Visible = false;
-            figures.Text = string.Create(CultureInfo.InvariantCulture, $"the ground: {ground.Triangles} triangles; all of it ready in {clock.Elapsed.TotalSeconds:F1} s");
+            figures.Text = string.Create(CultureInfo.InvariantCulture, $"{(ground.Triangles + growth.Size.Triangles) / 1000} 000 triangles and {growth.Size.Tufts / 1000} 000 tufts, ready in {clock.Elapsed.TotalSeconds:F1} s");
             if (options.Album is { } folder)
             {
                 await PlaceAlbum.Draw(this, folder, tree);
@@ -264,12 +267,17 @@ public partial class PlaceView : VBoxContainer
                 ground?.Show(on);
                 things?.FollowGround();
                 break;
+            case PlaceLayer.Growth:
+                growth?.Show(on);
+                break;
+            case PlaceLayer.Marks:
+                maps.ShowMarks(on);
+                break;
             case PlaceLayer.Air:
                 light.Show(on);
                 break;
             default:
-                // Not made yet: their switches cannot be used.
-                break;
+                throw new ArgumentOutOfRangeException(nameof(layer), layer, "no such layer");
         }
     }
 

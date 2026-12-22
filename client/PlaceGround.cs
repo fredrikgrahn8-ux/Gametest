@@ -17,8 +17,8 @@ internal sealed class PlaceGround : IDrawnGround, IDisposable
 {
     private const string ShaderPath = "res://materials/highland_ground.gdshader";
     private const string SandPath = "res://materials/bench_ground.gdshader";
-    private const string ColoursPath = "res://surfaces/ground_colour_height.webp";
-    private const string FormsPath = "res://surfaces/ground_normal_rough_ao.webp";
+    internal const string ColoursPath = "res://surfaces/ground_colour_height.webp";
+    internal const string FormsPath = "res://surfaces/ground_normal_rough_ao.webp";
 
     // The shader has room for so many; the last is the figure's.
     private const int MostStanding = 4;
@@ -33,17 +33,18 @@ internal sealed class PlaceGround : IDrawnGround, IDisposable
     /// <summary>The ground of this form in a 3D view.</summary>
     /// <param name="parent">The view.</param>
     /// <param name="form">The form, worked out.</param>
-    /// <param name="fields">HighlandNoise's four fields of chance; it is the caller's.</param>
+    /// <param name="maps">What all of the place's shaders read; it is the caller's.</param>
     /// <param name="chance">The noise of worn things, for the plain sand; it is the caller's.</param>
-    public PlaceGround(Node parent, HighlandMesh form, Texture2D fields, ImageTexture3D chance)
+    public PlaceGround(Node parent, HighlandMesh form, PlaceMaps maps, ImageTexture3D chance)
     {
         this.form = form;
         surface = new ShaderMaterial { Shader = WornSurfaces.ShaderAt(ShaderPath) };
         surface.SetShaderParameter("colours", Loaded(ColoursPath));
         surface.SetShaderParameter("forms", Loaded(FormsPath));
-        surface.SetShaderParameter("chance", fields);
         gathered = (ShaderMaterial)surface.Duplicate();
         gathered.SetShaderParameter("only_earth", 1f);
+        maps.GiveTo(surface);
+        maps.GiveTo(gathered);
         sand = new ShaderMaterial { Shader = WornSurfaces.ShaderAt(SandPath) };
         sand.SetShaderParameter("chance", chance);
         foreach (var patch in form.Patches)
@@ -137,6 +138,6 @@ internal sealed class PlaceGround : IDrawnGround, IDisposable
 
     private static Vector4 Numbers(StandsOn one) => new(one.At.X, one.At.Z, one.Metres, one.Share);
 
-    private static CompressedTexture2DArray Loaded(string path) =>
+    internal static CompressedTexture2DArray Loaded(string path) =>
         GD.Load<CompressedTexture2DArray>(path) ?? throw new InvalidOperationException($"the surfaces {path} could not be loaded");
 }

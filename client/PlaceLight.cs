@@ -53,6 +53,7 @@ internal sealed class PlaceLight : IDisposable
     private const float ThirdPartMetres = 45;
 
     private readonly SubViewport view;
+    private readonly PlaceMaps maps;
     private readonly MatchLight light;
     private readonly Godot.Environment todays;
     private readonly Godot.Environment air;
@@ -63,15 +64,16 @@ internal sealed class PlaceLight : IDisposable
 
     /// <summary>The light in this view.</summary>
     /// <param name="view">The view.</param>
-    /// <param name="fields">HighlandNoise's four fields of chance; it is the caller's.</param>
-    public PlaceLight(SubViewport view, Texture2D fields)
+    /// <param name="maps">What the place's shaders read; it is the caller's.</param>
+    public PlaceLight(SubViewport view, PlaceMaps maps)
     {
+        this.maps = maps;
         this.view = view;
         light = new MatchLight(view);
         todays = light.Air.Environment;
         todaysReach = light.Sun.DirectionalShadowMaxDistance;
         sky = new ShaderMaterial { Shader = WornSurfaces.ShaderAt(SkyShader) };
-        sky.SetShaderParameter("chance", fields);
+        sky.SetShaderParameter("chance", maps.Chance);
         sky.SetShaderParameter("giant", new Vector3(-0.5f, 0.27f, 0.82f).Normalized());
         sky.SetShaderParameter("axis", new Vector3(0.45f, 0.8f, 0.36f).Normalized());
         dome = new Sky { SkyMaterial = sky, RadianceSize = Sky.RadianceSizeEnum.Size128 };
@@ -102,6 +104,7 @@ internal sealed class PlaceLight : IDisposable
         isOn = on;
         light.Air.Environment = on ? air : todays;
         Set(Setting);
+        FollowSun();
     }
 
     /// <summary>Another of the three. Without the place's own light only how the picture's edges are drawn is left of it.</summary>
@@ -141,6 +144,7 @@ internal sealed class PlaceLight : IDisposable
     public void ShowTime(uint dayMs)
     {
         light.ShowTime(dayMs);
+        FollowSun();
         var hour = DayLight.At(dayMs);
         var low = Math.Clamp((LowFrom - hour.ElevationDegrees) / (LowFrom - LowTo), 0, 1);
         sky.SetShaderParameter("low", low);
@@ -149,6 +153,9 @@ internal sealed class PlaceLight : IDisposable
         air.FogLightEnergy = hour.FogEnergy * (1 - (0.24f * low));
         air.FogLightColor = new Color(0.6f, 0.69f, 0.8f).Lerp(new Color(0.78f, 0.66f, 0.58f), low * 0.7f);
     }
+
+    /// <summary>Lets the ground's own hills stand in this sun's way, in the place's own light alone.</summary>
+    private void FollowSun() => maps.Follow(light.Sun.Basis.Z.Normalized(), isOn);
 
     /// <summary>All of the engine's settings that it has changed are the project's again.</summary>
     public void Dispose()

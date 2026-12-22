@@ -2,13 +2,13 @@ shader_type spatial;
 // The highland place's ground (client/PlaceGround.cs gives the values): six measured surfaces, that follow the slope, the hollows and chance, each
 // laid over the next by its own height, so that stones stick up out of earth and grass creeps in between gravel. At each point the two that
 // weigh the most are drawn and no more, for each asks for the graphics card twice. Lengths are in metres, and all follows the world and not the form.
-render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_lambert, specular_schlick_ggx;
+render_mode blend_mix, depth_draw_opaque, cull_back;
+
+#include "highland.gdshaderinc"
 
 // One picture a surface, in the order below: colour with height, and normal's x and y with roughness and how open it is.
 uniform sampler2DArray colours : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray forms : filter_linear_mipmap_anisotropic, repeat_enable;
-// HighlandNoise's four fields of chance.
-uniform sampler2D chance : filter_linear_mipmap, repeat_enable;
 // 1 where the form itself says nothing of the ground it lies on, as the earth that has gathered on a thing's feet: then it is earth.
 uniform float only_earth = 0.0;
 // What stands on the ground and keeps the light of the sky away: the place along x and z, how far out it stands, and how much. And the silo:
@@ -26,17 +26,13 @@ varying vec3 at;
 varying vec3 up;
 varying vec3 traits; // how much of a hollow it is, how open to the sky, and how much of the red rock is bare
 varying vec4 broad; // chance in lumps of a hundred metres
+varying float sun_seen; // how much of the sun comes past the ground's own hills
 
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	up = normalize(mat3(MODEL_MATRIX) * NORMAL);
 	traits = mix(COLOR.rgb, vec3(0.5, 1.0, 0.0), only_earth);
 	broad = textureLod(chance, at.xz / 211.0, 0.0);
-}
-
-// From 0 at one value to 1 at the other.
-float ramp(float from, float to, float x) {
-	return clamp((x - from) / (to - from), 0.0, 1.0);
 }
 
 // Puts a surface in its place among the two that weigh the most: its weight, its number, its repeats in a metre, and how much its bumps turn the light.
@@ -53,10 +49,16 @@ void consider(vec4 one, inout vec4 first, inout vec4 second) {
 // The rows of a picture's repeats are bent a little, so that none runs straight.
 vec3 laid(vec4 one, vec3 facing) {
 	vec2 flat_ = at.xz + 7.0 * broad.wz;
-	if (one.y >= GRANITE && facing.y < 0.8) {
+	if ((one.y >= GRANITE || only_earth > 0.5) && facing.y < 0.8) {
 		flat_ = abs(facing.x) > abs(facing.z) ? vec2(at.z, -at.y) : vec2(at.x, -at.y);
 	}
 	return vec3(flat_ * one.z, one.y);
+}
+
+void light() {
+	// As the engine's own, without gloss: nothing here shines. And the sun stands behind the ground's own hills at last.
+	float falls = max(dot(NORMAL, LIGHT), 0.0) * ATTENUATION;
+	DIFFUSE_LIGHT += falls * LIGHT_COLOR / PI * (LIGHT_IS_DIRECTIONAL ? sun_seen : 1.0);
 }
 
 void fragment() {
@@ -64,14 +66,28 @@ void fragment() {
 	vec4 lump = texture(chance, (mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * at.xz) / 23.0) - 0.5;
 	float hollow = traits.r * 2.0 - 1.0;
 	float steep = 1.0 - facing.y;
+	// What has happened here. The wheels have pressed the ground down: its border leans, by how fast that changes over a pixel.
+	vec4 mark = vec4(0.0);
+	vec3 pressed = vec3(0.0);
+	if (max(abs(at.x), abs(at.z)) < MARKS_METRES - 1.0) {
+		mark = texture(marks, at.xz / (2.0 * MARKS_METRES) + 0.5) * marked;
+		if (mark.r > 0.01 && only_earth < 0.5) {
+			vec3 right = dFdx(at);
+			vec3 down = dFdy(at);
+			vec2 slopes = vec2(dFdx(mark.r), dFdy(mark.r));
+			float area = right.x * down.z - right.z * down.x;
+			pressed = 0.075 * clamp(vec3(slopes.x * down.z - slopes.y * right.z, 0.0, slopes.y * right.x - slopes.x * down.x) / (abs(area) + 1e-6) * sign(area), vec3(-5.0), vec3(5.0));
+		}
+	}
+	float worn = mark.r + 0.35 * lump.z * step(0.02, mark.r);
 	// What the wind takes hold of loses its grass, and wet gathers in the hollows.
 	float bare = lump.x + 0.7 * (broad.x - 0.5) - 1.1 * hollow;
 	vec4 first = vec4(0.62 - 1.7 * steep, 0.0, 0.42, 1.1);
 	vec4 second = vec4(-1.0, 0.0, 0.42, 1.0);
-	consider(vec4(0.36 + 1.6 * min(hollow, 0.3) + 1.0 * lump.y + 0.7 * lump.z + 0.8 * (broad.y - 0.5) - 4.5 * steep - 1.5 * traits.b, 1.0, 0.45, 1.1), first, second);
-	consider(vec4(0.27 + 1.15 * bare + 1.2 * ramp(0.04, 0.16, steep) - 0.5 * ramp(0.16, 0.3, steep), 2.0, 0.62, 0.9), first, second);
-	consider(vec4(0.11 + 1.5 * bare + 0.5 * lump.z + 0.8 * ramp(0.06, 0.18, steep), 3.0, 0.47, 0.95), first, second);
-	consider(vec4(-0.1 + 3.4 * ramp(0.16, 0.42, steep) + 1.1 * ramp(0.27, 0.42, lump.w) + 0.4 * bare - 4.0 * traits.b, 4.0, 0.27, 1.5), first, second);
+	consider(vec4(0.36 + 1.6 * min(hollow, 0.3) + 1.0 * lump.y + 0.7 * lump.z + 0.8 * (broad.y - 0.5) - 4.5 * steep - 1.5 * traits.b - 1.2 * worn + 0.3 * mark.b, 1.0, 0.45, 1.1), first, second);
+	consider(vec4(0.27 + 1.15 * bare + 1.15 * worn + 1.5 * mark.g + 1.2 * ramp(0.04, 0.16, steep) - 0.5 * ramp(0.16, 0.3, steep), 2.0, 0.62, 0.9), first, second);
+	consider(vec4(0.11 + 1.5 * bare + 0.25 * worn - 0.5 * mark.b + 0.5 * lump.z + 0.8 * ramp(0.06, 0.18, steep), 3.0, 0.47, 0.95), first, second);
+	consider(vec4(-0.1 + 3.4 * ramp(0.16, 0.42, steep) + 1.1 * ramp(0.27, 0.42, lump.w) + 0.4 * bare - 4.0 * traits.b - 2.0 * worn, 4.0, 0.27, 1.5), first, second);
 	consider(vec4((traits.b - 0.22) * 6.0 + lump.x, 5.0, 0.26, 1.2), first, second);
 	if (only_earth > 0.5) {
 		first = vec4(3.0, 2.0, 0.62, 0.9);
@@ -106,11 +122,23 @@ void fragment() {
 	}
 
 	ALBEDO = colour.rgb * (0.7 + 0.6 * broad.z) * (1.0 + 0.45 * lump.w);
+	// Trodden earth is packed: darker, and its lumps are pressed flat. Where a torch has been it is black, with grains of slag that shine a little.
+	ALBEDO *= 1.0 - 0.3 * clamp(worn, 0.0, 1.0);
+	bumps *= 1.0 - 0.45 * clamp(worn, 0.0, 1.0);
+	if (mark.g > 0.01) {
+		vec4 grain = texture(chance, at.xz * 1.9);
+		float black = ramp(0.15, 0.75, mark.g + 0.8 * (grain.x - 0.5) + 0.5 * lump.y);
+		float slag = ramp(0.7, 0.78, grain.y + 0.2 * mark.g) * step(0.12, mark.g);
+		ALBEDO = mix(ALBEDO, mix(vec3(0.016, 0.014, 0.012), vec3(0.07, 0.066, 0.064), slag), max(0.88 * black, slag));
+	}
 	vec2 turned = (form.rg * 2.0 - 1.0) * bumps;
-	NORMAL = normalize((VIEW_MATRIX * vec4(facing + vec3(turned.x, 0.0, -turned.y), 0.0)).xyz);
-	ROUGHNESS = 0.45 + 0.55 * form.b;
-	SPECULAR = 0.2;
-	float shade = form.a * mix(0.55, 1.0, traits.g);
+	NORMAL = normalize((VIEW_MATRIX * vec4(facing + vec3(turned.x, 0.0, -turned.y) + pressed, 0.0)).xyz);
+	ROUGHNESS = 1.0;
+	SPECULAR = 0.15;
+	sun_seen = sun_past_the_ground(at.xz);
+	float shade = form.a * mix(0.55, 1.0, traits.g) * (1.0 - mark.a);
+	// Where the turf ends at bare rock or gravel its edge is a little step, with shade in it.
+	shade *= 1.0 - 0.35 * (1.0 - ramp(0.0, 0.16, abs(ahead))) * (1.0 - ramp(8.0, 40.0, from_here));
 	if (from_here < 90.0) {
 		// Under the silo little is seen of the sky, and least where a foot stands on the ground; and so for the rest.
 		vec2 from_silo = at.xz - silo.xy;

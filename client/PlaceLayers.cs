@@ -9,10 +9,10 @@ internal enum PlaceLayer
     /// <summary>The ground's measured surfaces; without them it is the bench's plain sand.</summary>
     Surface,
 
-    /// <summary>What grows and lies on it. Not made yet.</summary>
+    /// <summary>What grows and lies on it: grass that stands up, stones, and the red edge.</summary>
     Growth,
 
-    /// <summary>What has happened there. Not made yet.</summary>
+    /// <summary>What has happened there: wheel tracks, trodden and burnt earth.</summary>
     Marks,
 
     /// <summary>The place's own light and air; without them it is the match's light as it is today.</summary>
@@ -31,7 +31,7 @@ internal sealed partial class PlaceLayers : HFlowContainer
 
     private static readonly (PlaceLayer Layer, string Word, bool IsMade)[] All =
     [
-        (PlaceLayer.Surface, "1 surface", true), (PlaceLayer.Growth, "2 grass and stones", false), (PlaceLayer.Marks, "3 tracks", false), (PlaceLayer.Air, "4 light and air", true),
+        (PlaceLayer.Surface, "1 surface", true), (PlaceLayer.Growth, "2 grass and stones", true), (PlaceLayer.Marks, "3 tracks", true), (PlaceLayer.Air, "4 light and air", true),
     ];
 
     private readonly Action<PlaceLayer, bool> change;

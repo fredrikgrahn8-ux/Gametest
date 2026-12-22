@@ -9,12 +9,8 @@ namespace Gametest.Client;
 /// </summary>
 internal sealed class PlaceThings : IDisposable
 {
-    /// <summary>The silo is turned so that one hatch is to the south-south-west: the sun is on it from noon till dusk, and it is seen from the rise.</summary>
-    public const float SiloTurn = -70 * MathF.PI / 180;
-
-    // Before the hatch and to its right, one a step from the silo and one where it was put down for the next hand.
-    private static readonly (Vector3 At, float Turn, int Copy)[] Crates = [(new(1.55f, 0, -3.05f), 0.52f, 101), (new(2.35f, 0, -4.35f), -0.42f, 202)];
-    private const float CrateMetres = 0.52f;
+    /// <summary>How far the silo is turned, in radians: see <see cref="HighlandStead.SiloTurn"/>.</summary>
+    public const float SiloTurn = (float)HighlandStead.SiloTurn * MathF.PI / 180;
 
     private readonly Node parent;
     private readonly PlaceGround ground;
@@ -31,7 +27,7 @@ internal sealed class PlaceThings : IDisposable
     public PlaceThings(Node parent, PlaceGround ground, ImageTexture3D chance) => (this.parent, this.ground, this.chance) = (parent, ground, chance);
 
     /// <summary>What shades the ground, but for the silo.</summary>
-    public static IEnumerable<StandsOn> Shades => Crates.Select(c => new StandsOn(c.At, CrateMetres, 0.6f));
+    public static IEnumerable<StandsOn> Shades => HighlandStead.Crates.Select(c => new StandsOn(new Vector3((float)c.X, 0, (float)c.Z), (float)c.Reach, 0.6f));
 
     /// <summary>Shows the silo in a state, and the crates the first time.</summary>
     /// <returns>False when another was asked for meanwhile, which is then shown instead.</returns>
@@ -101,7 +97,7 @@ internal sealed class PlaceThings : IDisposable
     private void Put(ThingForm form, Wear wear)
     {
         var surfaces = new ThingSurfaces(form, chance);
-        var node = new Node3D { Name = "Silo", Rotation = new Vector3(0, SiloTurn, 0) };
+        var node = new Node3D { Name = "Silo", Position = (float)HighlandStead.SunkMetres * Vector3.Down, Rotation = new Vector3(0, SiloTurn, 0) };
         surfaces.AddTo(node, wear, ground.Gathered);
         Drop();
         parent.AddChild(node);
@@ -112,10 +108,10 @@ internal sealed class PlaceThings : IDisposable
     private void Put(ThingForm form, Wear wear, List<Node3D> nodes)
     {
         crate = new ThingSurfaces(form, chance);
-        foreach (var (at, turn, copy) in Crates)
+        foreach (var (at, i) in HighlandStead.Crates.Select((c, i) => (c, i)))
         {
-            var node = new Node3D { Transform = ground.Standing(at, turn) };
-            crate.AddTo(node, wear with { Seed = (wear.Seed + copy) & 0xffff }, ground.Gathered);
+            var node = new Node3D { Transform = ground.Standing(new Vector3((float)at.X, 0, (float)at.Z), (float)at.Turn) };
+            crate.AddTo(node, wear with { Seed = (wear.Seed + (101 * (i + 1))) & 0xffff }, ground.Gathered);
             parent.AddChild(node);
             nodes.Add(node);
         }
