@@ -42,6 +42,41 @@ internal static class MeshAssert
         return count;
     }
 
+    /// <summary>The normals of the vertices at a point: one for each smooth surface that meets there.</summary>
+    public static Vector3[] NormalsAt(Mesh m, Vector3 point) =>
+        [.. Positions(m).Zip(Normals(m)).Where(v => Vector3.Distance(v.First, point) < 1e-6f).Select(v => v.Second)];
+
+    /// <summary>
+    /// Every edge, by the angle in degrees between its two triangles, and at how many of its two ends the triangles
+    /// share a vertex. The mesh must be closed.
+    /// </summary>
+    public static IEnumerable<(double Degrees, int Shared)> Edges(Mesh m)
+    {
+        var p = Positions(m).ToArray();
+        var first = new Dictionary<(Vector3, Vector3), (Vector3 Normal, int From, int To)>();
+        for (var t = 0; t < m.Indices.Length; t += 3)
+        {
+            var normal = Vector3.Normalize(Vector3.Cross(
+                1000 * (p[m.Indices[t + 1]] - p[m.Indices[t]]), 1000 * (p[m.Indices[t + 2]] - p[m.Indices[t]])));
+            for (var k = 0; k < 3; k++)
+            {
+                var (from, to) = (m.Indices[t + k], m.Indices[t + (k + 1) % 3]);
+                if (first.Remove((p[to], p[from]), out var other))
+                {
+                    var sine = Vector3.Cross(normal, other.Normal).Length();
+                    var degrees = Math.Atan2(sine, Vector3.Dot(normal, other.Normal)) * 180 / Math.PI;
+                    yield return (degrees, (other.From == to ? 1 : 0) + (other.To == from ? 1 : 0));
+                }
+                else
+                {
+                    first.Add((p[from], p[to]), (normal, from, to));
+                }
+            }
+        }
+
+        Assert.Empty(first);
+    }
+
     private static IEnumerable<Vector3> Triples(float[] values)
     {
         for (var i = 0; i < values.Length; i += 3)
