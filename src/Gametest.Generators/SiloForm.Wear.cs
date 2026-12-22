@@ -9,13 +9,16 @@ namespace Gametest.Generators;
 /// </content>
 public static partial class SiloForm
 {
+    // How far from its cut a torch has burnt the paint. The client's shader works distances out from it: see worn.gdshaderinc.
+    private const double ScorchedMm = 110;
+
     /// <summary>All the places in a state. Each is named for the body it is on.</summary>
     public static IReadOnlyList<WearPlace> WearPlaces(SiloState state)
     {
         ArgumentNullException.ThrowIfNull(state);
         return
         [
-            .. Splashed(), .. Streaked(state), .. Climbed(), .. Hatched(state),
+            .. Splashed(), .. Bolted(), .. Streaked(state), .. Climbed(), .. Hatched(state),
             .. state.IsCut ? Bared(state) : [],
             .. state.Vessel == SiloVessel.Gone ? [] : OnVessel(state),
         ];
@@ -34,7 +37,7 @@ public static partial class SiloForm
             : [];
 
         static IEnumerable<WearPlace> Burnt(string name, Vec[] outline) =>
-            outline.Select((p, i) => ThingWear.Scorch(name, p, outline[(i + 1) % outline.Length], 75, 1));
+            outline.Select((p, i) => ThingWear.Scorch(name, p, outline[(i + 1) % outline.Length], ScorchedMm, 1));
     }
 
     /// <summary>Dry dirt on the feet and up the legs, and on the casing's lower edge; and the feet's and beams' edges, that everything knocks against.</summary>
@@ -61,6 +64,23 @@ public static partial class SiloForm
             var ledge = Facing(way);
             yield return ThingWear.Scuff("frame", ledge.At(-700, BaseHigh, BeamOut - 40), ledge.At(700, BaseHigh, BeamOut - 40), 110, 1);
             yield return ThingWear.Knock("frame", ledge.At(-800, BaseHigh, BeamOut), ledge.At(800, BaseHigh, BeamOut), 60, 0.9);
+        }
+    }
+
+    /// <summary>A spanner has slipped at every bolt that is in reach, and chipped the paint round it.</summary>
+    private static IEnumerable<WearPlace> Bolted()
+    {
+        foreach (var side in Fronts())
+        {
+            foreach (var (u, v) in BoltsAcross.SelectMany(u => new[] { (u, FrontLow + 28), (u, FrontHigh - 28) }).Concat(BoltsUp.SelectMany(v => new[] { (28 - FrontHalf, v), (FrontHalf - 28, v) })))
+            {
+                yield return ThingWear.Knock("front plates", side.At(u, v, 16), side.At(u + 14, v - 6, 16), 62, 0.8);
+            }
+
+            foreach (var u in PlateBolts)
+            {
+                yield return ThingWear.Knock("casing", side.At(u, Seam + 80), side.At(u - 12, Seam + 74), 58, 0.7);
+            }
         }
     }
 

@@ -291,7 +291,7 @@ void fragment() {
 	float age = wear_two.x;
 	vec4 cloud = noise(TURNED_B * moved / 310.0);
 	vec4 blot = calm_noise(TURNED_A * moved, 120.0, pixel);
-	float varied = uneven * (0.35 + 0.65 * age);
+	float varied = uneven * (0.45 + 0.55 * age);
 	tone *= 1.0 + varied * (0.36 * (own - 0.5) + 0.55 * (cloud.x - 0.5) + 0.25 * (blot.x - 0.5));
 	rough = clamp(rough + varied * (0.3 * (cloud.y - 0.5) + 0.2 * (own - 0.5)), 0.05, 1.0);
 	float narrowest = min(borders.x + borders.y, borders.z + borders.w);
@@ -317,12 +317,21 @@ void fragment() {
 	}
 #ifdef PLAIN
 	if (burnt > 0.0) {
-		// Scale from the flame: black, with blue where it was hottest, and beads that ran and froze.
-		vec4 scale = calm_noise(TURNED_B * at, 9.0, pixel);
-		vec4 drops = calm_noise(TURNED_A * at, 4.5, pixel);
-		tone = mix(tone, mix(vec3(0.012, 0.012, 0.013), vec3(0.075, 0.085, 0.125), ramp(0.4, 0.7, scale.x)), burnt);
-		rough = mix(rough, 0.45 + 0.4 * scale.y, burnt);
-		bumps += burnt * (drops.xyz - 0.5) * 1.1 * (1.0 - ramp(1.0, 3.0, pixel));
+		// The torch has left a rough dark lip: fine grooves through the plate and out over its edge, where the jet went, and slag that ran
+		// and froze. Both sorts of plate look along x, or nearly, so that the cut's own way is up or along z.
+		bool up_along = abs(out_of.x) > 0.6 ? min(borders.x, borders.y) > min(borders.z, borders.w) : abs(out_of.y) < abs(out_of.z);
+		float along_cut = up_along ? at.y : at.z;
+		float across_cut = abs(out_of.x) > 0.6 ? (up_along ? at.z : at.y) : at.x;
+		vec4 groove = calm_noise(vec3(along_cut, across_cut * 0.07 + 3.0 * cloud.y, 7.0), 2.4, pixel);
+		vec4 slag = calm_noise(TURNED_A * at, 13.0, pixel);
+		float drop = ramp(0.6, 0.74, slag.x);
+		float seen = 1.0 - ramp(0.8, 2.4, pixel);
+		tone = mix(vec3(0.0145, 0.0155, 0.018), vec3(0.029, 0.031, 0.036), 0.5 * ramp(0.25, 0.85, groove.x) + 0.35 * drop) * (0.8 + 0.4 * cloud.x);
+		metal = 0.3;
+		rough = 0.58 + 0.25 * slag.y - 0.12 * drop;
+		// The lip is melted round, and no edge of it is left sharp.
+		rounded *= 1.8;
+		bumps += seen * ((groove.y - 0.5) * (up_along ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0)) * 0.65 * (1.0 - 0.7 * drop) + (slag.xyz - 0.5) * 0.9 * drop);
 	}
 #endif
 #endif
@@ -439,7 +448,9 @@ void fragment() {
 		float rubbed = 2.0 * wear_one.x * wears.x;
 #ifdef THING
 		// Out of reach nothing knocks it, and the weather alone takes a little.
-		float knocked = 0.2 + 1.5 * near.x + 0.5 * around.g + 0.22 * (1.0 - handled) * (1.0 - ramp(700.0, 1900.0, at.y));
+		// What is carried is knocked where it is set down, and only here and there along the rest.
+		float struck_here = mix(1.0, ramp(0.44, 0.6, 0.5 * blot.x + 0.3 * vast.w + 0.2 * broad.w + 0.1 * near.x), 0.9 * step(0.5, handled));
+		float knocked = 0.2 * (1.0 - handled) + 1.5 * near.x * struck_here + 0.4 * around.g * struck_here + 0.22 * (1.0 - handled) * (1.0 - ramp(700.0, 1900.0, at.y));
 #else
 		// With hard use some places have been much luckier than others beside them.
 		float luck = mix(1.0, 0.25 + 1.4 * ramp(0.36, 0.64, 0.5 * vast.w + 0.5 * broad.w), ramp(1.1, 1.9, rubbed));
@@ -476,10 +487,14 @@ void fragment() {
 #endif
 
 #ifdef THING
-		// --- Weather gets in under the coat where two plates meet, and lifts it in flakes, from the border and inwards. ---
-		float flaking = rained * coat * wear_one.x * wear_one.x * step(150.0, narrowest) * (1.0 - ramp(0.0, 170.0, from_border)) * (0.45 + 1.3 * ramp(0.35, 0.65, cloud.z));
+		// --- Weather gets in under the coat where something has opened it: at some stretches of a plate's border, most of them low
+		// down where it stays wet, and lifts it in flakes that thin out from there. ---
+		float opened = ramp(0.46, 0.6, 0.55 * cloud.z + 0.45 * blot.w + 0.16 * (1.0 - ramp(900.0, 2300.0, at.y)));
+		float flaking = rained * coat * wear_one.x * wear_one.x * step(150.0, narrowest) * opened * (1.0 - ramp(0.0, 50.0 + 150.0 * blot.x, from_border));
+		// And round what has been knocked, such as a bolt.
+		flaking = max(flaking, rained * coat * wear_one.x * wear_one.x * ramp(0.05, 0.7, near.x) * (0.55 + 0.7 * blot.z));
 		if (flaking > 0.05) {
-			through = max(through, (0.6 * min(flaking, 1.1) - (0.3 * blot.y + 0.25 * vast.x + 0.27 * broad.y + 0.18 * mid.x) + 0.04) * 26.0);
+			through = max(through, (0.66 * flaking - (0.2 * blot.y + 0.2 * vast.x + 0.28 * broad.y + 0.24 * mid.x + 0.08 * fine.y) + 0.01) * 17.0);
 		}
 		// --- Scuffs: what is dragged along a side or set down on it takes the coat in long patches, and scrapes it round about. ---
 		float scraped = max(near.x * wear_one.x * wears.x, around.g * wear_one.w * wears.w);
@@ -626,7 +641,7 @@ void fragment() {
 		float settled = ramp(0.56, 0.74, filled + 0.07 * (vast.z - 0.5) + 0.05 * (broad.z - 0.5) + 0.05 * (mid.z - 0.5));
 		settled = max(settled, 0.8 * (1.0 - ramp(0.3, 4.0, corner)));
 		settled = max(settled, seam_dirt * (0.4 + 0.6 * broad.w));
-		settled = max(settled, 0.75 * step(110.0, narrowest) * (1.0 - ramp(1.0, 5.0 + 16.0 * broad.w * vast.w, from_border)));
+		settled = max(settled, 0.75 * (1.0 - 0.6 * handled) * step(110.0, narrowest) * (1.0 - ramp(1.0, 5.0 + 16.0 * broad.w * vast.w, from_border)));
 		float splashed = 0.85 * ramp(0.25, 0.85, around.b + 0.7 * (vast.x - 0.5) + 0.5 * (broad.z - 0.5) + 0.3 * (mid.z - 0.5)) * soil;
 		float open_to = ramp(0.3, 0.75, sky);
 		float dusty = ramp(0.35, 0.9, out_of.y) * open_to * (0.25 + 0.75 * ramp(0.32, 0.68, 0.4 * cloud.y + 0.35 * vast.z + 0.25 * broad.z));
@@ -641,12 +656,14 @@ void fragment() {
 			float drips = around.b * (1.0 - soil);
 			run = ramp(0.47, 0.66, down) * fed * rained;
 			run = max(run, ramp(0.2, 0.75, drips + 0.9 * (0.6 * thread_down.y + 0.4 * band_down.y - 0.5)) * ramp(0.02, 0.2, drips));
+			// Dirt comes loose with the flakes, and runs from them.
+			run = max(run, 0.9 * ramp(0.05, 0.5, flaking) * ramp(0.48, 0.66, thread_down.w));
 			run *= stands * open_to;
 			splashed = max(splashed, 0.8 * rained * (1.0 - ramp(700.0, 2100.0, at.y + 1300.0 * (cloud.x - 0.5) + 500.0 * (vast.y - 0.5))));
 			// Clean pale lines beside the dark ones, where the rain has washed the dust away.
 			tone *= 1.0 + 0.14 * age * rained * stands * ramp(0.52, 0.7, 0.5 * thread_down.z + 0.5 * band_down.w);
 		}
-		float kept = age * (1.0 - 0.88 * cleaned);
+		float kept = age * (1.0 - 0.88 * cleaned) * (1.0 - 0.8 * burnt);
 		float dirt = kept * max(max(0.9 * settled, splashed), max(0.6 * dusty, 0.8 * run));
 		vec3 earth = mix(mix(RUN, GRIME, 0.4), SOIL, max(soil * (1.0 - 0.5 * settled), dusty));
 		earth *= 0.85 + 0.3 * cloud.w;
@@ -655,14 +672,37 @@ void fragment() {
 		metal *= 1.0 - dirt;
 		rough = mix(rough, 0.95, dirt);
 
-		// --- The torch: soot and blistered paint along what it has cut, whatever the condition. ---
-		if (near.w > 0.0) {
-			float hot = near.w + 0.35 * (broad.x - 0.5) + 0.3 * (vast.z - 0.5);
-			float charred = ramp(0.3, 0.75, hot) * (1.0 - burnt);
-			tone = mix(tone * mix(vec3(1.0), vec3(0.72, 0.62, 0.5), ramp(0.02, 0.3, hot) * (1.0 - burnt)), SOOT * 1.6, 0.93 * charred);
-			metal *= 1.0 - charred;
-			rough = mix(rough, 0.94, charred);
-			bumps += (mid.xyz - 0.5) * 0.7 * charred * (1.0 - ramp(0.8, 2.0, pixel));
+		// --- The torch, whatever the condition: beside the cut the paint is gone and the steel has run through straw and blue, then
+		// the coat is blistered and brown, and soot has gone up from the flame. ---
+		if (wear_two.y > 0.0) {
+			// How far from the cut, in millimetres, from how strong the place is there: see WearField, and SiloForm.Scorched for the
+			// reach. The flame did not go quite evenly.
+			float wander = 12.0 * (vast.z - 0.5) + 8.0 * (broad.x - 0.5);
+			float away = 110.0 * sqrt(1.0 - sqrt(near.w)) + wander;
+			float reached = step(0.001, near.w);
+			// Soot goes up: a place is black from what was cut under it, and a little outside it where the front leans back, in tongues.
+			float below = texture(worn_places, in_grid + vec3(0.045 * sign(place.x), -0.085, 0.0) / crevice_size).w;
+			float tongue = ramp(0.36, 0.68, 0.6 * band_down.x + 0.4 * thread_down.y);
+			tongue = mix(0.55 + 0.5 * (cloud.y - 0.5) + 0.3 * (broad.y - 0.5), tongue, stands);
+			float sooted = ramp(0.08, 0.75, max(0.75 * near.w * (0.55 + 0.9 * vast.w), 1.35 * below * tongue)) * (1.0 - burnt);
+			float bared_by_heat = (1.0 - ramp(21.0, 27.0, away)) * reached * (1.0 - burnt);
+			float line_seen = min(1.0, 7.0 / pixel);
+			// The steel is dark at the cut, and beside that a thin line of blue and one of straw. On the lip they lie at its outer border, and on
+			// a piece that was cut out just inside its own.
+			float lip = burnt * ramp(9.0, 15.0, 110.0 * sqrt(1.0 - sqrt(near.w))) * step(0.6, abs(out_of.x));
+			float from_line = burnt > 0.5 ? 27.0 - 2.2 * from_border - 2.0 * (broad.y - 0.5) : away;
+			float heated = max(bared_by_heat, lip);
+			vec3 tinted = mix(burnt > 0.5 ? tone : vec3(0.035, 0.032, 0.03), vec3(0.06, 0.088, 0.155), 0.8 * ramp(11.0, 15.0, from_line) * (1.0 - ramp(17.0, 21.0, from_line)));
+			tinted = mix(tinted, vec3(0.19, 0.135, 0.06), 0.8 * ramp(18.0, 22.0, from_line));
+			float blistered = (1.0 - burnt) * (1.0 - ramp(26.0, 80.0, away)) * reached;
+			tone = mix(tone, tone * vec3(0.42, 0.33, 0.24), blistered);
+			bumps += (mid.xyz - 0.5) * 0.9 * blistered * (1.0 - bared_by_heat) * (1.0 - ramp(0.8, 2.0, pixel));
+			tone = mix(tone, SOOT * 2.2, 0.88 * sooted);
+			rough = mix(rough, 0.95, max(sooted, blistered));
+			metal *= 1.0 - sooted;
+			tone = mix(tone, tinted, heated * line_seen * (1.0 - 0.6 * sooted));
+			metal = mix(metal, 0.6, bared_by_heat * line_seen * (1.0 - sooted));
+			rough = mix(rough, 0.45, bared_by_heat * line_seen);
 		}
 #else
 		// --- Dirt: in crevices and inward corners, round what stands on a flat side, and dust on what faces up; not where

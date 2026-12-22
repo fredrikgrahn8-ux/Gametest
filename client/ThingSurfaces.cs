@@ -38,7 +38,7 @@ internal sealed class ThingSurfaces : IDisposable
 
     // What is under the coat: the silo's plate, dulled by the weather, and the crate's light metal, which stays bright.
     private static readonly Shade BareSteel = new("#676964", 0.55f, 0.55f);
-    private static readonly Shade Aluminium = new("#a6a9aa", 0.75f, 0.42f);
+    private static readonly Shade Aluminium = new("#8f9394", 0.7f, 0.48f);
 
     // Up to this, from corner to corner, light that one side throws back reaches the next.
     private const float SmallMetres = 2.5f;
@@ -46,7 +46,7 @@ internal sealed class ThingSurfaces : IDisposable
     // One for each treatment: see Lacking. Orange is for what a hand works or a hook takes, and for nothing else.
     private static readonly Dictionary<ThingTreatment, ThingSurface> Surfaces = new()
     {
-        [ThingTreatment.PaintedCrate] = new(Painted("#43606f", 0.6f, Aluminium)) { Handled = 0.75f, Fades = 0.7f, Uneven = 0.45f },
+        [ThingTreatment.PaintedCrate] = new(Painted("#3f525d", 0.6f, Aluminium)) { Handled = 0.75f, Fades = 0.7f, Uneven = 0.45f },
         [ThingTreatment.PaintedCasing] = new(Painted("#8d9486", 0.66f)) { Rained = 1f, Fades = 0.8f, Uneven = 0.9f, Welded = true },
         [ThingTreatment.PaintedFrame] = new(Painted("#454d50", 0.66f)) { Rained = 0.7f, Fades = 0.6f, Uneven = 0.5f },
         [ThingTreatment.PaintedForHands] = new(Painted("#bd5216", 0.6f) with { Wears = new(1f, 0.55f, 0.65f, 1f) }) { Rained = 0.4f, Fades = 0.12f, Uneven = 0.3f },
