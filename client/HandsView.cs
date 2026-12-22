@@ -353,7 +353,7 @@ public partial class HandsView : VBoxContainer
         time.AddThemeConstantOverride("separation", 12);
         foreach (var (word, face) in new[] { ("day", Day), ("dusk", Dusk) })
         {
-            var button = new Button { Text = word };
+            var button = new Button { Text = word, SizeFlagsVertical = SizeFlags.ShrinkCenter };
             button.Pressed += () => ShowTime(face);
             time.AddChild(button);
         }
