@@ -21,10 +21,17 @@ public static class CarbineForm
     public static IReadOnlyList<Part> Build(CarbineRecipe r) => Build(r, CarbineStyle.Chosen);
 
     /// <summary>Builds the parts in a shape option; the form without one is <see cref="CarbineStyle.Chosen"/>.</summary>
-    public static IReadOnlyList<Part> Build(CarbineRecipe r, CarbineStyle style)
+    /// <param name="r">The recipe.</param>
+    /// <param name="style">The shape option.</param>
+    /// <param name="rim">
+    /// How wide a band along the edges of each extruded part is shaded as softened, in metres; 0 is none. It moves no
+    /// point, and a part too thin for it goes without.
+    /// </param>
+    public static IReadOnlyList<Part> Build(CarbineRecipe r, CarbineStyle style, float rim = 0f)
     {
         ArgumentNullException.ThrowIfNull(r);
         ArgumentNullException.ThrowIfNull(style);
+        ArgumentOutOfRangeException.ThrowIfNegative(rim);
         float rec = r.ReceiverMm;
         float h = r.ReceiverHeightMm;
         float s = r.StockMm;
@@ -34,14 +41,14 @@ public static class CarbineForm
         var top = h / 2;
         var underside = top + sightHeight - 30;
 
-        var receiver = Prism(ReceiverOutline(style.Receiver, rec, top), 15);
+        var receiver = Prism(ReceiverOutline(style.Receiver, rec, top), 15, rim);
 
         var barrel = Lathe.Turn(
             [(rec * MmToM, d / 2 * MmToM), ((rec + r.BarrelMm) * MmToM, d / 2 * MmToM)],
             BarrelSegments,
             0.4f * d / 2 * MmToM);
 
-        var stock = Prism(StockOutline(style.Stock, s, top), 20);
+        var stock = Prism(StockOutline(style.Stock, s, top), 20, rim);
 
         // The grip hangs from y = -H/2, its top edge 30 mm wide centred on x = 0.25 R; it is 100 mm long, leaning back.
         var gripX = 0.25f * rec;
@@ -49,13 +56,15 @@ public static class CarbineForm
         var drop = 100 * MathF.Cos(theta);
         var grip = Prism(
             [(gripX - 15, -top), (gripX + 15, -top), (gripX + 15 - lean, -top - drop), (gripX - 15 - lean, -top - drop)],
-            14);
+            14,
+            rim);
 
         var front = 0.85f * rec;
         var shift = style.MagazineRake * r.MagazineMm;
         var magazine = Prism(
             [(front - 70, -top), (front, -top), (front + shift, -top - r.MagazineMm), (front - 70 + shift, -top - r.MagazineMm)],
-            12);
+            12,
+            rim);
 
         // The sight: a cylinder along the bore, 15 mm in radius, its underside 30 mm below the sight height.
         var sight = Translate(
@@ -65,7 +74,8 @@ public static class CarbineForm
         var post = Prism(
             [(0.5f * rec - 10, top - PostOverlapMm), (0.5f * rec + 10, top - PostOverlapMm),
              (0.5f * rec + 10, underside + PostOverlapMm), (0.5f * rec - 10, underside + PostOverlapMm)],
-            6);
+            6,
+            rim);
 
         return
         [
@@ -113,9 +123,18 @@ public static class CarbineForm
         return new Mesh([.. positions], [.. normals], [.. indices]);
     }
 
-    /// <summary>A prism from an outline in millimetres and a half-width in millimetres, as a mesh in metres.</summary>
-    private static Mesh Prism(IReadOnlyList<(float X, float Y)> outlineMm, float halfWidthMm) =>
-        Extrude.Prism(outlineMm.Select(p => (p.X * MmToM, p.Y * MmToM)).ToArray(), halfWidthMm * MmToM);
+    /// <summary>
+    /// A prism from an outline in millimetres and a half-width in millimetres, as a mesh in metres; with a rim (in
+    /// metres) where there is one and the part has room for it.
+    /// </summary>
+    private static Mesh Prism(IReadOnlyList<(float X, float Y)> outlineMm, float halfWidthMm, float rim)
+    {
+        var outline = outlineMm.Select(p => (p.X * MmToM, p.Y * MmToM)).ToArray();
+        var halfWidth = halfWidthMm * MmToM;
+        return rim > 0 && Extrude.RimFits(outline, halfWidth, rim)
+            ? Extrude.RimmedPrism(outline, halfWidth, rim)
+            : Extrude.Prism(outline, halfWidth);
+    }
 
     private static Mesh Translate(Mesh mesh, float dy)
     {
