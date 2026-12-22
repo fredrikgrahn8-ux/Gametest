@@ -11,8 +11,11 @@ internal sealed class HandsPlace : IDisposable
 {
     private const string MatchScene = "res://Match.tscn";
 
-    /// <summary>Which way the figure faces, by the match's heading: toward the valley's side, where it rises highest.</summary>
-    public const double StartHeading = 120;
+    /// <summary>
+    /// Which way the figure faces, by the match's heading: so that by day the sun shines on the front of it and on the carbine's right side,
+    /// where the camera begins, with the valley's side behind.
+    /// </summary>
+    public const double StartHeading = 230;
 
     // On the valley's floor, in the world's centimetres. The great ridge itself lies two kilometres off and rises so
     // slowly that nothing is seen of it from here but the horizon.

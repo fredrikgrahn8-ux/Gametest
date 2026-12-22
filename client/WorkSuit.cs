@@ -38,28 +38,42 @@ internal static class WorkSuit
     private static readonly Color Skin = new("#a87a58");
     private static readonly Color Dark = new("#2b221c");
 
-    private static ArrayMesh? cloth;
+    private static (Godot.Mesh Skin, ArrayMesh Sewn)? cloth;
     private static ShaderMaterial? suit;
     private static StandardMaterial3D? eyes;
 
-    /// <summary>Puts the suit on the body, in place of its skin. The suit is made once and shared.</summary>
+    /// <summary>Puts the suit on the body, in place of its skin. The suit is made once and shared by all who have the same body.</summary>
+    /// <exception cref="InvalidOperationException">
+    /// The body is not in the tree yet, or is not the one that the suit is cut for; it is then left as it was.
+    /// </exception>
     public static void Dress(PlaceholderBody body)
     {
         ArgumentNullException.ThrowIfNull(body);
+        var parts = body.FindChildren("*", nameof(MeshInstance3D), true, false).OfType<MeshInstance3D>().ToList();
+        if (parts.FirstOrDefault(part => part.Name == BodyMesh) is not { Mesh: { } skin } whole)
+        {
+            throw new InvalidOperationException(
+                parts.Count == 0 ? "a figure cannot be dressed before it is in the tree" : $"the work suit is cut for a body whose mesh is called {BodyMesh}, and this has none");
+        }
+
+        if (skin == cloth?.Sewn)
+        {
+            return;
+        }
+
+        if (skin != cloth?.Skin)
+        {
+            cloth = (skin, Sew(skin));
+        }
+
         suit ??= new ShaderMaterial { Shader = GD.Load<Shader>(ShaderPath) };
         suit.SetShaderParameter("skin", Skin);
         eyes ??= new StandardMaterial3D { AlbedoColor = Dark, Roughness = 0.5f };
-        foreach (var part in body.FindChildren("*", nameof(MeshInstance3D), true, false).OfType<MeshInstance3D>())
+        whole.Mesh = cloth.Value.Sewn;
+        whole.MaterialOverride = suit;
+        foreach (var part in parts.Where(part => part != whole))
         {
-            if (part.Name == BodyMesh)
-            {
-                part.Mesh = cloth ??= Sew(part.Mesh);
-                part.MaterialOverride = suit;
-            }
-            else
-            {
-                part.MaterialOverride = eyes;
-            }
+            part.MaterialOverride = eyes;
         }
     }
 
@@ -156,6 +170,11 @@ internal static class WorkSuit
         foreach (var side in new[] { -1, 1 })
         {
             var foot = Enumerable.Range(0, skin.Count).Where(i => skin[i].Y < FootTop && skin[i].Z > from - 0.02f && skin[i].X * side > 0).ToList();
+            if (foot.Count == 0)
+            {
+                continue;
+            }
+
             var tip = foot.Max(i => skin[i].Z);
             foreach (var i in foot)
             {

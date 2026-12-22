@@ -86,4 +86,4 @@ Time a frame, as a player sees it: … ms
 - The match itself: which pose a player is in, and the others seen with it. It needs the state sent, which is a task of its own.
 - Recoil, reloading, changing hands, running with the weapon.
 - MPFB2's body in place of the placeholder. The holds are bound to the humanoid profile's bones, not to this body, but its measures are read from this one.
-- Makers' parts: another grip or handguard is held by the same code, and is looked at when the library comes.
+- Makers' parts: every stock, handguard, sight and muzzle of the library is held by the same code. A grip of another form is met when there is one.

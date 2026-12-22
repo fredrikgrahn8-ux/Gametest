@@ -6,7 +6,7 @@ namespace Gametest.Client;
 /// <summary>
 /// The camera of the view of the carbine in hands. It goes round the figure at an angle and a distance, in one of two ways:
 /// as the match's own rig has it, behind the figure, and from there nearer until it goes round the carbine itself; or over
-/// the right shoulder, looking where the figure looks. It is never within the figure.
+/// the right shoulder, looking where the figure looks. It is never within the figure or what it holds.
 /// </summary>
 internal sealed class HandsCamera
 {
@@ -27,6 +27,11 @@ internal sealed class HandsCamera
     private const double ShoulderPitchDegrees = 7;
     private const double ShoulderDistanceMetres = 1.35;
 
+    // Where it starts: before the figure and to its right, so near that both the figure and what it holds are well seen.
+    private const double FrontRoundDegrees = -128;
+    private const double FrontUpDegrees = 6;
+    private const double FrontDistanceMetres = 1.65;
+
     // It keeps so far from the figure's skin, looks for room in such steps, and comes back in so fast when there is room.
     private const float SkinMetres = 0.09f;
     private const float StepMetres = 0.02f;
@@ -37,22 +42,42 @@ internal sealed class HandsCamera
     private double up;
     private double distance;
     private float pushed;
+    private Action start;
 
-    public HandsCamera() => AsPlayer();
+    public HandsCamera()
+    {
+        start = Front;
+        Front();
+    }
 
     public Camera3D Node { get; } = new() { Near = NearClipMetres };
 
     /// <summary>Whether it is over the shoulder.</summary>
     public bool OverShoulder { get; private set; }
 
+    /// <summary>From before the figure and a little to its right.</summary>
+    public void Front()
+    {
+        Look(FrontRoundDegrees, FrontUpDegrees, FrontDistanceMetres);
+        start = Front;
+    }
+
     /// <summary>Where the match's camera is.</summary>
-    public void AsPlayer() => Look(0, CameraRig.DefaultPitchDegrees, CameraRig.DefaultDistanceMetres);
+    public void AsPlayer()
+    {
+        Look(0, CameraRig.DefaultPitchDegrees, CameraRig.DefaultDistanceMetres);
+        start = AsPlayer;
+    }
+
+    /// <summary>To the last of the three places that was gone to.</summary>
+    public void Back() => start();
 
     /// <summary>A little over the right shoulder.</summary>
     public void Shoulder()
     {
         Look(0, ShoulderPitchDegrees, ShoulderDistanceMetres);
         OverShoulder = true;
+        start = Shoulder;
     }
 
     /// <summary>Round the figure: degrees from behind it, degrees up from level, and metres away.</summary>
@@ -79,7 +104,7 @@ internal sealed class HandsCamera
     /// <param name="heading">Which way it faces, by the match's heading.</param>
     /// <param name="hands">The middle between the hands.</param>
     /// <param name="ground">The ground's height at x and z.</param>
-    /// <param name="room">How far a point is from the figure's skin; less than nothing within it.</param>
+    /// <param name="room">How far a point is from the figure's skin and what it holds; less than nothing within them.</param>
     /// <param name="delta">The time since the last frame.</param>
     public void Place(Vector3 feet, double heading, Vector3 hands, Func<double, double, double> ground, Func<Vector3, float> room, double delta)
     {

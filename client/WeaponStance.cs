@@ -50,8 +50,8 @@ internal sealed record PoseWish
     /// <summary>How far to the side of the elbows, down and back they point: right and left.</summary>
     public (Vector3 Left, Vector3 Right) Elbows { get; init; }
 
-    /// <summary>The head: up, and its roll, the top to the right.</summary>
-    public (float Up, float Roll) Head { get; init; }
+    /// <summary>The head: to the left and up, and its roll, the top to the right.</summary>
+    public (float Left, float Up, float Roll) Head { get; init; }
 
     /// <summary>How far forward the neck is pushed, in metres, where the eye is to come to the sight.</summary>
     public float HeadForward { get; init; }
@@ -70,16 +70,16 @@ internal sealed record PoseWish
             ShouldersForward = (12, 6), ShouldersUp = (-2, -2),
             Weapon = (68, -38, 10), Place = new(-0.08f, 1.16f, 0.21f),
             Elbows = (new(0.6f, -1f, -0.3f), new(-0.8f, -0.8f, -0.6f)),
-            Head = (-2, 0),
+            Head = (0, -2, 0),
         },
         HoldPose.Ready => Shoulder with
         {
-            Lean = 3, Weapon = (0, -26, 0), Head = (-6, 3),
+            Lean = 3, Weapon = (0, -26, 0), Head = (0, -6, 3),
             Elbows = (Shoulder.Elbows.Left, new(-0.25f, -0.7f, -1.2f)),
         },
         _ => Shoulder with
         {
-            Weapon = (0, 0, 0), Head = (0, 14), HeadForward = 0.035f, Sighted = 1, Trigger = 1,
+            Weapon = (0, 0, 0), Head = (-14, -9, 16), HeadForward = 0.035f, Sighted = 1, Trigger = 1,
             Elbows = (Shoulder.Elbows.Left, new(-0.75f, -0.8f, -0.1f)),
         },
     };

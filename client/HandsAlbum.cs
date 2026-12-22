@@ -32,7 +32,7 @@ internal static class HandsAlbum
     [
         ("player", c => c.AsPlayer()),
         ("shoulder", c => c.Shoulder()),
-        ("front", c => c.Look(150, 8, 2.1)),
+        ("front", c => c.Front()),
         ("right", c => c.Look(-90, 8, 1.9)),
         ("left", c => c.Look(85, 8, 1.9)),
         ("right-hand", c => c.Look(-75, 5, 0.55)),
@@ -68,20 +68,10 @@ internal static class HandsAlbum
         }
 
         view.ShowTime(Day);
-        view.Walk(true);
-        foreach (var pose in Enum.GetValues<HoldPose>())
-        {
-            view.Hold(pose, atOnce: true);
-            view.Camera.Look(110, 8, 2.6);
-            await WaitSeconds(view, WalkSeconds);
-            await Save($"{Word(pose)}-walk");
-        }
-
-        view.Walk(false);
-        await WaitSeconds(view, 1);
         foreach (var example in CarbineLibrary.Examples)
         {
             view.Use(CarbineMix.Of(example));
+            await view.Settled;
             foreach (var pose in Enum.GetValues<HoldPose>())
             {
                 view.Hold(pose, atOnce: true);
@@ -91,6 +81,16 @@ internal static class HandsAlbum
                     await Save($"example-{example.Name}-{Word(pose)}-{name}");
                 }
             }
+        }
+
+        // Last, for it turns the figure from the sun.
+        view.Walk(true);
+        foreach (var pose in Enum.GetValues<HoldPose>())
+        {
+            view.Hold(pose, atOnce: true);
+            view.Camera.Look(110, 8, 2.6);
+            await WaitSeconds(view, WalkSeconds);
+            await Save($"{Word(pose)}-walk");
         }
     }
 
@@ -114,13 +114,16 @@ internal static class HandsAlbum
         foreach (var example in CarbineLibrary.Examples)
         {
             view.Use(CarbineMix.Of(example));
+            await view.Settled;
             await All(example.Name);
         }
 
         view.Use(mix);
+        await view.Settled;
         foreach (var (name, recipe) in Recipes())
         {
             view.ShowCarbine(recipe);
+            await view.Settled;
             await All(name);
         }
     }
