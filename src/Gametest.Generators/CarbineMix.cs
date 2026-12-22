@@ -1,4 +1,5 @@
 using System.Globalization;
+using Gametest.Logic;
 
 namespace Gametest.Generators;
 
@@ -9,8 +10,6 @@ public sealed record CarbineMix(CarbineParts Parts, CarbineFinish Finish)
 {
     /// <summary>What a mix is called that is not one of the examples.</summary>
     public const string OwnName = "own mix";
-
-    private const string CopyWord = "copy ";
 
     /// <summary>The example that it is, or null when it is a mix of one's own.</summary>
     public CarbineExample? Example =>
@@ -31,59 +30,168 @@ public sealed record CarbineMix(CarbineParts Parts, CarbineFinish Finish)
         T One<T>(IReadOnlyList<T> of) => of[pick(of.Count)];
         return new(CarbineParts.Of(Enum.GetValues<CarbineSlot>().Select(slot => One(CarbineLibrary.In(slot)))), One(CarbineLibrary.Finishes));
     }
+}
+
+/// <summary>
+/// One short line of text that says how to make what the bench shows again, to write down or to paste in a comment: a name, the
+/// parts' and the finish's keys, how used it is, which copy when that is not the first, and those of the bench's sliders that do not stand in the
+/// middle, in their own units. Such as <c>heavy: stock-solid, handguard-ribbed, sight-guarded, muzzle-square, finish-dark-grey, 0.35, barrel 440</c>. For
+/// the whole family it is <c>family: </c> and the examples' names, and then the same.
+/// </summary>
+/// <param name="Mix">What the carbine is made of; for the family the standard.</param>
+/// <param name="Recipe">Its measures.</param>
+/// <param name="Condition">How used it is, or null if nothing is said of it.</param>
+/// <param name="Copy">Which copy, or null if nothing is said of it: the first.</param>
+/// <param name="IsFamily">Whether all the library's examples are meant, side by side.</param>
+public sealed record CarbineLine(CarbineMix Mix, CarbineRecipe Recipe, float? Condition, int? Copy, bool IsFamily = false)
+{
+    private const string FamilyName = "family";
+    private const string CopyWord = "copy";
+
+    /// <summary>The line. <see cref="Read"/> gives the same back.</summary>
+    public string Write()
+    {
+        var middle = CarbineBench.Middle();
+        IEnumerable<string> made = IsFamily ? CarbineLibrary.Examples.Select(e => e.Name) : [.. Mix.Parts.Keys, Mix.Finish.Key];
+        var words = made
+            .Append(Condition is { } used ? string.Create(CultureInfo.InvariantCulture, $"{used:F2}") : "")
+            .Append(Copy is null or 1 ? "" : string.Create(CultureInfo.InvariantCulture, $"{CopyWord} {Copy}"))
+            .Concat(CarbineBench.Sliders.Where(s => CarbineBench.ValueOf(Recipe, s.Key) != CarbineBench.ValueOf(middle, s.Key)).Select(Length));
+        return $"{(IsFamily ? FamilyName : Mix.Example?.Name ?? CarbineMix.OwnName)}: {string.Join(", ", words.Where(w => w.Length > 0))}";
+        string Length(BenchSlider slider) => string.Create(
+            CultureInfo.InvariantCulture, $"{slider.Key} {CarbineBench.ValueOf(Recipe, slider.Key) / (decimal)slider.Scale:0.#}");
+    }
 
     /// <summary>
-    /// One short line that says how to make it again, to write down or to paste: its name, its parts' keys, its finish and how
-    /// used it is, such as <c>heavy: stock-solid, handguard-ribbed, sight-guarded, muzzle-square, dark grey, 0.35</c>; and which
-    /// copy, when it is not the first. <see cref="Read"/> understands it.
+    /// Reads a line. After the name the words may come in any order, and a finish may be told by its name too, as lines once were
+    /// written. An example's name is that example, and what follows changes it. Without an example the parts that are not
+    /// told are the library's default, but at least one must be told, and all of them after a name that is not known.
     /// </summary>
-    public string Line(float condition, int copy) => string.Create(
-        CultureInfo.InvariantCulture,
-        $"{Example?.Name ?? OwnName}: {string.Join(", ", Parts.Keys)}, {Finish.Name}, {condition:F2}{(copy == 1 ? "" : $", {CopyWord}{copy}")}");
-
-    /// <summary>
-    /// Reads such a line. The name before the colon is not looked at. The rest may come in any order, a finish by its name or its key,
-    /// and what is not said is the library's default; an example's name alone is that example.
-    /// </summary>
-    /// <returns>The mix, and the condition and the copy if they were said.</returns>
-    /// <exception cref="FormatException">Something in it is neither, or is said twice.</exception>
-    public static (CarbineMix Mix, float? Condition, int? Copy) Read(string line)
+    /// <exception cref="FormatException">It does not say which carbine it is, or something in it cannot be understood.</exception>
+    public static CarbineLine Read(string line)
     {
         ArgumentNullException.ThrowIfNull(line);
-        if (CarbineLibrary.Examples.FirstOrDefault(e => e.Name == line.Trim()) is { } example)
+        var text = line.Trim(' ', '\t', '\r', '\n', '`', '"', '\'');
+        var colon = text.IndexOf(':', StringComparison.Ordinal);
+        var words = text[(colon + 1)..].Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ToList();
+        var name = colon >= 0 ? text[..colon].Trim() : "";
+        if (colon < 0 && words.Count > 0 && (words[0] == FamilyName || Named(words[0]) is not null))
         {
-            return (Of(example), null, null);
+            name = words[0];
+            words.RemoveAt(0);
         }
 
-        var parts = new List<CarbinePart>();
-        CarbineFinish? finish = null;
-        float? condition = null;
-        int? copy = null;
-        foreach (var word in line[(line.IndexOf(':', StringComparison.Ordinal) + 1)..].Split(',', StringSplitOptions.TrimEntries))
+        var read = new Words(line);
+        var isFamily = name == FamilyName;
+        foreach (var word in words)
         {
-            if (CarbineLibrary.All.FirstOrDefault(p => p.Key == word) is { } part && parts.All(p => p.Slot != part.Slot))
+            if (!isFamily)
             {
-                parts.Add(part);
+                read.Take(word);
             }
-            else if (finish is null && CarbineLibrary.AllFinishes.FirstOrDefault(f => f.Key == word || f.Name == word) is { } known)
+            else if (Named(word) is null)
             {
-                finish = known;
+                read.TakeUse(word);
             }
-            else if (copy is null && word.StartsWith(CopyWord, StringComparison.Ordinal)
-                && ushort.TryParse(word[CopyWord.Length..], NumberStyles.None, CultureInfo.InvariantCulture, out var number))
+        }
+
+        if (isFamily)
+        {
+            return new(CarbineMix.Of(CarbineLibrary.Examples[0]), read.Recipe, read.Condition, read.Copy, IsFamily: true);
+        }
+
+        var example = Named(name);
+        if (example is null && read.Parts.Count < (name.Length > 0 ? Enum.GetValues<CarbineSlot>().Length : 1))
+        {
+            throw new FormatException(name.Length > 0
+                ? $"'{name}' is no example, and '{line}' does not tell all its parts"
+                : $"'{line}' names no example and no part");
+        }
+
+        // The example's own parts, but for those that are told; without one, the default ones.
+        var parts = read.Parts.Aggregate(example?.Parts ?? CarbineParts.Stored(), (all, part) => all.With(part));
+        return new(new(parts, read.Finish ?? example?.Finish ?? CarbineLibrary.Finishes[0]), read.Recipe, read.Condition, read.Copy);
+    }
+
+    private static CarbineExample? Named(string name) => CarbineLibrary.Examples.FirstOrDefault(e => e.Name == name);
+
+    /// <summary>What the words of a line have told so far, each thing once.</summary>
+    private sealed class Words(string line)
+    {
+        private readonly HashSet<string> lengths = [];
+
+        public List<CarbinePart> Parts { get; } = [];
+
+        public CarbineFinish? Finish { get; private set; }
+
+        public CarbineRecipe Recipe { get; private set; } = CarbineBench.Middle();
+
+        public float? Condition { get; private set; }
+
+        public int? Copy { get; private set; }
+
+        /// <summary>A part, a finish, or what <see cref="TakeUse"/> takes.</summary>
+        public void Take(string word)
+        {
+            if (CarbineLibrary.All.FirstOrDefault(p => p.Key == word) is { } part)
             {
-                copy = number;
+                Once(Parts.All(p => p.Slot != part.Slot), word);
+                Parts.Add(part);
             }
-            else if (condition is null && float.TryParse(word, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var used) && used is >= 0 and <= 1)
+            else if (CarbineLibrary.AllFinishes.FirstOrDefault(f => f.Key == word || f.Name == word) is { } known)
             {
-                condition = used;
+                Once(Finish is null, word);
+                Finish = known;
             }
             else
             {
-                throw new FormatException($"'{word}' is no part, finish, condition or copy that can be used in '{line}'");
+                TakeUse(word);
             }
         }
 
-        return (new(CarbineParts.Stored(parts.Select(p => p.Key)), finish ?? CarbineLibrary.Finishes[0]), condition, copy);
+        /// <summary>How used it is, which copy, or a length.</summary>
+        public void TakeUse(string word)
+        {
+            var (first, rest) = word.Split(' ', 2, StringSplitOptions.TrimEntries) is [var a, var b] ? (a, b) : (word, "");
+            if (rest.Length > 0 && first == CopyWord && ushort.TryParse(rest, NumberStyles.None, CultureInfo.InvariantCulture, out var number))
+            {
+                Once(Copy is null, word);
+                Copy = number;
+            }
+            else if (rest.Length > 0 && CarbineBench.Sliders.FirstOrDefault(s => s.Key == first) is { } slider)
+            {
+                Once(lengths.Add(first), word);
+                Recipe = CarbineBench.With(Recipe, first, Value(slider, rest));
+            }
+            else if (rest.Length == 0 && decimal.TryParse(word, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var used) && used is >= 0 and <= 1)
+            {
+                if (Condition is not null)
+                {
+                    throw new FormatException($"'{line}' has two numbers for how used it is; is it a decimal comma? It is written with a point, such as 0.65");
+                }
+
+                Condition = (float)used;
+            }
+            else
+            {
+                throw new FormatException($"'{word}' in '{line}' is no part, finish, copy, length or condition from 0 to 1. A decimal has a point, such as 0.65");
+            }
+        }
+
+        private int Value(BenchSlider slider, string text) =>
+            decimal.TryParse(text, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value)
+            && value * slider.Scale is var asked && asked == decimal.Truncate(asked) && asked >= slider.Min && asked <= slider.Max
+                ? (int)asked
+                : throw new FormatException(string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"{slider.Label} in '{line}' is from {slider.Min / (decimal)slider.Scale:0.#} to {slider.Max / (decimal)slider.Scale:0.#} {slider.Unit}, not {text}"));
+
+        private void Once(bool isFirst, string word)
+        {
+            if (!isFirst)
+            {
+                throw new FormatException($"'{word}' in '{line}' tells again what was told before it");
+            }
+        }
     }
 }

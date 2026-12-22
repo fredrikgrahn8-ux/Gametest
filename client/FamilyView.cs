@@ -95,6 +95,8 @@ internal sealed partial class FamilyView : Control
         var form = WornForm.Of(recipe!, CarbineMix.Of(next.Example));
         if (next.Form is { } old)
         {
+            // Not to be left there if the new one cannot be added.
+            next.Form = null;
             scene.Remove(old);
         }
 
@@ -114,6 +116,20 @@ internal sealed partial class FamilyView : Control
         }
 
         seats.Clear();
+    }
+
+    /// <summary>All the views as one picture, as they stand.</summary>
+    public Image Picture()
+    {
+        var picture = Image.CreateEmpty((int)Size.X, (int)Size.Y, false, Image.Format.Rgb8);
+        foreach (var seat in seats)
+        {
+            using var view = seat.Stage.Viewport.GetTexture().GetImage();
+            view.Convert(Image.Format.Rgb8);
+            picture.BlitRect(view, new Rect2I(Vector2I.Zero, view.GetSize()), (Vector2I)seat.View.Position);
+        }
+
+        return picture;
     }
 
     private static Vector3 Middle(Seat seat) => TargetScene.Bounds(seat.Points).GetCenter();
@@ -190,17 +206,24 @@ internal sealed partial class FamilyView : Control
             return;
         }
 
-        // One distance for all, so that what is longer looks longer.
+        // One distance for all, so that what is longer looks longer; and as in the view of one carbine, never inside any of them.
         var turn = TargetScene.Turn(pitch, yaw);
         var cell = TargetScene.Cell(seats.Count, columns, Size);
-        var distance = zoom * built.Max(s => TargetScene.FittingDistance(s.Points, turn, Middle(s), cell, Margin));
-        var across = 2 * distance * Mathf.Tan(Mathf.DegToRad(TargetScene.FieldOfViewDegrees) / 2);
+        var wished = zoom * built.Max(s => TargetScene.FittingDistance(s.Points, turn, Middle(s), cell, Margin));
+        var distance = Math.Max(wished, built.Max(s =>
+        {
+            var step = Step(s, wished);
+            return TargetScene.NearestDistance(TargetScene.Bounds(s.Points), Middle(s) + turn.Inverse() * new Vector3(step.X, step.Y, 0), turn);
+        }));
         foreach (var seat in built)
         {
-            var middle = Middle(seat);
-            var step = Mathf.SmoothStep(TargetView.AsideEnds, 1f, zoom) * TargetScene.Aside(seat.Points, turn, middle, distance);
-            seat.Stage.Pose(turn, middle, step + new Vector2(-aside.X, aside.Y) * across, distance, seat.Points.Max(p => p.DistanceTo(middle)));
+            seat.Stage.Pose(turn, Middle(seat), Step(seat, wished), distance, seat.Points.Max(p => p.DistanceTo(Middle(seat))));
         }
+
+        // The camera's step aside. It goes by the wished distance, so that it is where the nearest one was asked for.
+        Vector2 Step(Seat seat, float from) =>
+            Mathf.SmoothStep(TargetView.AsideEnds, 1f, zoom) * TargetScene.Aside(seat.Points, turn, Middle(seat), from)
+            + new Vector2(-aside.X, aside.Y) * 2 * from * Mathf.Tan(Mathf.DegToRad(TargetScene.FieldOfViewDegrees) / 2);
     }
 
     /// <summary>One example's view; its carbine and what recipe that was built for come later.</summary>

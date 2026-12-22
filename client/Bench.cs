@@ -234,6 +234,7 @@ public partial class Bench : Control
         view.GetParent().AddChild(target);
         target.FormSwitched += OfferForms;
         OfferForms();
+        StandOn(target.AskedRecipe ?? recipe);
         ShowSingle();
     }
 
@@ -301,13 +302,18 @@ public partial class Bench : Control
     private void OnMiddlePressed()
     {
         CloseTarget();
-        recipe = CarbineBench.Middle();
+        StandOn(CarbineBench.Middle());
+        ShowSingle();
+    }
+
+    /// <summary>Puts the sliders on a recipe's measures.</summary>
+    private void StandOn(CarbineRecipe asked)
+    {
+        recipe = asked;
         for (var i = 0; i < sliders.Count; i++)
         {
             sliders[i].SetValueNoSignal(CarbineBench.ValueOf(recipe, CarbineBench.Sliders[i].Key));
         }
-
-        ShowSingle();
     }
 
     /// <summary>The twenty recipes of the embedded list, in file order, in the sheet's cells, in the chosen form.</summary>
