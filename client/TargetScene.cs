@@ -41,9 +41,9 @@ internal sealed class TargetScene : IDisposable
     private const string ShadowQualitySetting = "rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality";
 
     private readonly SurfaceSet todaysSurfaces = SurfaceSets.Named("m0")!;
-    private readonly List<Godot.Mesh> meshes = [];
+    private readonly List<Godot.Mesh> todaysMeshes = [];
     private readonly Dictionary<Surface, ShaderMaterial> materials = [];
-    private readonly List<WornSurfaces> worn = [];
+    private readonly Dictionary<Node3D, WornSurfaces> worn = [];
     private ImageTexture3D? chance;
 
     /// <summary>A scene; its background is grey-blue, or paler, so that today's light steel stands out from it.</summary>
@@ -83,27 +83,22 @@ internal sealed class TargetScene : IDisposable
         return sun;
     }
 
-    /// <summary>
-    /// The detailed carbine's parts under a node of their own, each in its surface, as used as asked. What the wear
-    /// needs to know of the form, its edges and its crevices, is worked out here.
-    /// </summary>
-    public Node3D AddTarget(Node parent, CarbineRecipe recipe, CarbineParts choice, IReadOnlyList<TargetPart> parts, Wear wear)
+    /// <summary>The detailed carbine under a node of its own, each body in its surface, as used as asked.</summary>
+    public Node3D AddTarget(Node parent, WornForm form, Wear wear)
     {
         chance ??= WornSurfaces.NewChance();
-        var surfaces = new WornSurfaces(recipe, choice, parts, chance);
-        worn.Add(surfaces);
-        var form = new Node3D();
-        parent.AddChild(form);
-        foreach (var part in parts)
-        {
-            var instance = surfaces.NewInstance(part);
-            form.AddChild(instance);
-            meshes.Add(instance.Mesh);
-        }
-
-        ShowWear(form, wear);
-        return form;
+        var surfaces = new WornSurfaces(form, chance);
+        var node = new Node3D();
+        worn.Add(node, surfaces);
+        parent.AddChild(node);
+        surfaces.AddTo(node);
+        ShowWear(node, wear);
+        return node;
     }
+
+    /// <summary>Shows a carbine from <see cref="AddTarget"/> in another finish. Nothing is built again but which body is made of what.</summary>
+    public void Paint(Node3D target, CarbineRecipe recipe, CarbineMix mix) =>
+        worn[target].Paint(mix.Finish, CarbineTarget.Build(recipe, mix.Parts, mix.Finish));
 
     /// <summary>Shows a carbine from <see cref="AddTarget"/> as used as this. Nothing is built again.</summary>
     public static void ShowWear(Node3D target, Wear wear)
@@ -123,7 +118,7 @@ internal sealed class TargetScene : IDisposable
         {
             instance.CastShadow = GeometryInstance3D.ShadowCastingSetting.On;
             instance.MaterialOverride = MaterialOf(todaysSurfaces.Of(instance.Name));
-            meshes.Add(instance.Mesh);
+            todaysMeshes.Add(instance.Mesh);
         }
 
         return form;
@@ -205,13 +200,13 @@ internal sealed class TargetScene : IDisposable
     /// <summary>Gives back the meshes and the worn surfaces of the carbines added so far; their nodes must be freed or go now.</summary>
     public void DropMeshes()
     {
-        foreach (var mesh in meshes)
+        foreach (var mesh in todaysMeshes)
         {
             mesh.Dispose();
         }
 
-        meshes.Clear();
-        foreach (var surfaces in worn)
+        todaysMeshes.Clear();
+        foreach (var surfaces in worn.Values)
         {
             surfaces.Dispose();
         }

@@ -24,6 +24,12 @@ uniform float coat : hint_range(0.0, 1.0) = 0.0;
 // coarser one too, where the hand is.
 uniform float grain : hint_range(0.0, 1.0) = 0.0;
 uniform float stipple : hint_range(0.0, 1.0) = 0.0;
+// Wood: colour is what grows in spring, this the dark line that ends each year, and the grain runs
+// along grown_along. The tree's middle goes through pith, in millimetres, so that a cut end shows rings and a side their lines.
+uniform bool wood = false;
+uniform vec4 ring_colour : source_color = vec4(0.0, 0.0, 0.0, 1.0);
+uniform vec3 grown_along = vec3(1.0, 0.0, 0.0);
+uniform vec3 pith = vec3(0.0);
 // 1 where the two halves of a mould have left a low line along the middle.
 uniform float parting : hint_range(0.0, 1.0) = 0.0;
 uniform float shine : hint_range(0.0, 1.0) = 0.5;
@@ -188,6 +194,33 @@ void fragment() {
 	vec3 tone = colour.rgb;
 	float metal = metallic;
 	float rough = roughness + 0.12 * grain * grain_gone;
+	float pores = 0.0;
+	if (wood) {
+		// Each copy is from a tree of its own. No tree is quite straight nor quite round.
+		vec3 tree = at - pith - 26.0 * (fract(seed * vec3(0.7549, 0.5698, 0.6180)) - 0.5);
+		float far_along = dot(tree, grown_along);
+		vec3 drawn_out = moved - grown_along * dot(moved, grown_along) * 0.86;
+		vec4 bent = noise(TURNED_B * drawn_out / 19.0);
+		vec4 wavy = noise(TURNED_A * drawn_out / 5.5);
+		// Fibres: long thin streaks along the grain, and dots at a cut end.
+		vec3 fibre = drawn_out - grown_along * dot(drawn_out, grown_along) * 0.72 + 3.0 * bent.zxy;
+		vec4 streak = fading_noise(TURNED_A * fibre, 1.3, pixel);
+		vec4 thread = fading_noise(TURNED_B * fibre, 0.4, pixel);
+		vec3 across = tree - grown_along * far_along + 7.0 * (bent.xyz - 0.5);
+		float years = (length(across) + 1.6 * (bent.w - 0.5) + 2.2 * (wavy.x - 0.5) + 0.7 * (streak.w - 0.5)) / 3.1;
+		float year = floor(years);
+		float grown = years - year;
+		// Slowly darker through the summer, and then at once pale again; some years more than others.
+		vec4 that_year = texelFetch(chance, ivec3(int(year) & 31, 3, 21), 0);
+		float line_gone = ramp(0.25, 0.7, pixel / 3.1);
+		float line = ramp(0.3, 0.94, grown);
+		line = mix(line * line * (1.0 - ramp(0.95, 1.0, grown)), 0.2, line_gone) * (0.45 + 0.75 * that_year.x);
+		pores = ramp(0.56, 0.74, thread.x + 0.25 * (streak.y - 0.5)) * (1.0 - 0.5 * grown);
+		tone *= 0.8 + 0.2 * bent.x + 0.2 * wavy.y + 0.4 * (streak.x - 0.5) + 0.3 * (thread.y - 0.5) + 0.16 * (that_year.y - 0.5);
+		tone = mix(tone, ring_colour.rgb, clamp(0.6 * line + 0.6 * pores, 0.0, 0.9));
+		rough += 0.12 * pores - 0.08 * line + 0.1 * (streak.z - 0.5);
+		bumps += (thread.yzw - 0.5) * 0.22 * (1.0 - ramp(0.1, 0.3, pixel)) - 0.05 * pores;
+	}
 	if (worn > 0.0) {
 		float sheltered = ramp(0.54, 0.66, filled);
 		float bare_metal = metallic * (1.0 - coat);
@@ -209,6 +242,10 @@ void fragment() {
 		float pressed = touched * ramp(0.12, 0.75, near.y) * bare_metal;
 		tone *= 1.0 - tarnish * max(max(wear_one.x, wear_one.w), wear_one.y) * (0.75 + 0.4 * (vast.z - 0.5));
 		tone *= 1.0 - 0.16 * film - 0.12 * leant - 0.3 * held * (1.0 - bare_metal);
+		if (wood) {
+			// Oil and sweat darken it, all over the hand's place, and most in its pores.
+			tone *= 1.0 - 0.4 * touched * ramp(0.05, 0.6, near.y);
+		}
 		rough = mix(rough, polished_roughness + 0.12, max(0.75 * film, leant));
 		rough = mix(rough, polished_roughness, held);
 		rough = clamp(rough + carried * 0.16 * (broad.x - 0.5), 0.05, 1.0);
@@ -229,6 +266,10 @@ void fragment() {
 		// Chips grow out of the worn line, and few stand free.
 		float chipped = coat * rubbed * min(proud * 1.5, 1.0) * knocked * (1.0 - ramp(0.5, 3.2, from_edge));
 		through = max(through, (0.55 * mid.y + 0.25 * fine.y + 0.2 * broad.y - 1.12 + 0.12 * min(3.0 * chipped, 1.0) + 0.42 * min(chipped, 1.0)) * 2.8 - idle * (1.0 - ramp(0.0, 0.3, rubbed)));
+		if (wood) {
+			// A round piece has no edge to rub: where it is knocked the fresh wood shows, in splinters along the grain.
+			through = max(through, (0.9 * rubbed * ramp(0.2, 0.9, near.x) * min(1.0, 2.0 * proud) + 0.9 * pores + 0.7 * patches - 1.75) * 1.6 - idle * (1.0 - ramp(0.0, 0.3, rubbed)));
+		}
 		// Hands take a coat too, last of all.
 		through = max(through, (coat * held * (0.8 + 0.4 * proud) - 1.2 + 0.4 * mid.x + 0.35 * broad.x + 0.2 * fine.z) * 2.2 - idle * (1.0 - ramp(0.0, 0.3, wear_one.y)));
 
@@ -298,6 +339,9 @@ void fragment() {
 		float lying = max(ramp(0.3, 0.9, out_of.y), clings) * ramp(0.2, 0.42, filled) * (0.3 + 0.7 * ramp(0.3, 0.7, 0.45 * vast.z + 0.35 * broad.z + 0.2 * mid.z));
 		float cleaned = max(bared, max(held, max(0.7 * leant, min(2.5 * wear_one.y, 1.0) * ramp(0.05, 0.35, near.y))));
 		float dirt = wear_two.x * max(gathered * 0.95, lying * 0.62) * (1.0 - 0.88 * cleaned);
+		if (wood) {
+			dirt = max(dirt, 0.8 * wear_two.x * pores * (1.0 - 0.6 * bared));
+		}
 		// Metal that is part covered must darken first: its colour is far too light for something that is no metal.
 		tone *= 1.0 - 0.6 * metal * dirt * (1.0 - dirt);
 		tone = mix(tone, mix(DUST, GRIME, ramp(0.05, 0.6, gathered) * 0.8), dirt);

@@ -58,10 +58,10 @@ internal static class TargetPages
         try
         {
             using var scene = new TargetScene(pale: true);
-            var parts = CarbineTarget.Build(recipe, CarbineLibrary.Standard);
+            var form = WornForm.Of(recipe, CarbineMix.Of(CarbineLibrary.Examples[0]));
             var letters = PhoneLayout.TrialLetters(Directory.GetFiles(phoneDir, "*.png").Length, 2);
-            await Save(await DrawSide(host, scene, recipe, CarbineForm.Build(recipe, CarbineStyle.Chosen), parts), letters[0], "side");
-            await Save(await DrawWorn(host, scene, recipe, parts), letters[1], "new, worn, hard used");
+            await Save(await DrawSide(host, scene, CarbineForm.Build(recipe, CarbineStyle.Chosen), form), letters[0], "side");
+            await Save(await DrawWorn(host, scene, form), letters[1], "new, worn, hard used");
             return null;
 
             async Task Save(Image page, char letter, string name)
@@ -88,9 +88,9 @@ internal static class TargetPages
 
     /// <summary>Today's carbine over the target, seen straight from the right, butt under butt and muzzle under muzzle.</summary>
     private static async Task<Image> DrawSide(
-        Node host, TargetScene scene, CarbineRecipe recipe, IReadOnlyList<Part> todays, IReadOnlyList<TargetPart> parts)
+        Node host, TargetScene scene, IReadOnlyList<Part> todays, WornForm form)
     {
-        var (upper, lower) = (Bounds(todays.Select(p => p.Mesh)), Bounds(parts.Select(p => p.Mesh)));
+        var (upper, lower) = (Bounds(todays.Select(p => p.Mesh)), Bounds(form.Parts.Select(p => p.Mesh)));
         var both = upper.Merge(lower);
         var metresPerPixel = both.Size.X / (PhoneLayout.Width - 2 * SideMarginPixels);
         var viewport = NewViewport(host, scene, PhoneLayout.Height);
@@ -99,15 +99,15 @@ internal static class TargetPages
 
         var quarter = PhoneLayout.Height / 4f * metresPerPixel;
         scene.AddToday(viewport, todays).Position = new Vector3(-both.GetCenter().X, quarter - upper.GetCenter().Y, 0);
-        scene.AddTarget(viewport, recipe, CarbineLibrary.Standard, parts, Wear.None).Position = new Vector3(-both.GetCenter().X, -quarter - lower.GetCenter().Y, 0);
+        scene.AddTarget(viewport, form, Wear.None).Position = new Vector3(-both.GetCenter().X, -quarter - lower.GetCenter().Y, 0);
         return await Capture(viewport);
     }
 
     /// <summary>The target in the bench's start view, obliquely from the front right: new over worn over hard used.</summary>
-    private static async Task<Image> DrawWorn(Node host, TargetScene scene, CarbineRecipe recipe, IReadOnlyList<TargetPart> parts)
+    private static async Task<Image> DrawWorn(Node host, TargetScene scene, WornForm form)
     {
         var page = Image.CreateEmpty(PhoneLayout.Width, PhoneLayout.Height, false, Image.Format.Rgb8);
-        var points = TargetScene.Corners(parts.Select(p => p.Mesh));
+        var points = TargetScene.Corners(form.Parts.Select(p => p.Mesh));
         var height = PhoneLayout.Height / WornMarks.Length;
         var turn = TargetScene.Turn(TargetScene.StartPitch, TargetScene.StartYaw);
         var distance = TargetScene.FittingDistance(points, turn, Vector3.Zero, new Vector2(PhoneLayout.Width, height), TurnedMargin);
@@ -119,7 +119,7 @@ internal static class TargetPages
             viewport.AddChild(camera);
             var wear = new Wear(Wear.Marks[WornMarks[i]].Condition, 1);
             TargetScene.Pose(
-                scene.AddTarget(viewport, recipe, CarbineLibrary.Standard, parts, wear), camera, TargetScene.AddSun(viewport), turn, Vector3.Zero,
+                scene.AddTarget(viewport, form, wear), camera, TargetScene.AddSun(viewport), turn, Vector3.Zero,
                 aside, distance, points.Max(p => p.Length()));
             using var view = await Capture(viewport);
             page.BlitRect(view, new Rect2I(0, 0, PhoneLayout.Width, height), new Vector2I(0, i * height));

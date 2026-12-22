@@ -21,7 +21,7 @@ internal readonly record struct Wear(float Condition, int Seed, WearCause? Only 
 /// <param name="Clean">The surface when new.</param>
 /// <param name="Under">What is seen where it is rubbed through, or what it turns into where it is rubbed.</param>
 /// <param name="PolishedRoughness">How rough it is where hands have polished it.</param>
-internal sealed record WornSurface(Finish Clean, Finish Under, float PolishedRoughness)
+internal sealed record WornSurface(Shade Clean, Shade Under, float PolishedRoughness)
 {
     /// <summary>Whether it is a coat over something else, which breaks with a crisp border.</summary>
     public bool Coat { get; init; }
@@ -44,32 +44,29 @@ internal sealed record WornSurface(Finish Clean, Finish Under, float PolishedRou
     /// <summary>How much darker it is, when hard used, where nothing rubs it, as a fraction.</summary>
     public float Tarnish { get; init; }
 
+    /// <summary>The wood it is, or null: its rings and its pores are then drawn in it.</summary>
+    public WoodTone? Wood { get; init; }
+
     /// <summary>How fast edges, hands, moving parts and handling wear it; 1 is as fast as paint.</summary>
     public Vector4 Wears { get; init; } = Vector4.One;
 }
 
 /// <summary>A colour, as written in sRGB, and how metallic and how rough it is, 0 to 1.</summary>
-internal readonly record struct Finish(string Colour, float Metallic, float Roughness);
+internal readonly record struct Shade(string Colour, float Metallic, float Roughness);
 
 /// <summary>
-/// The surfaces of one detailed carbine: a material for each part, and two grids round the whole carbine, of its
-/// crevices and of the places that are touched, rubbed and sooted. What differs from copy to copy, how far each cause has
-/// come and the seed, is given to the instances and not to the materials: seven numbers, and there is room for one more.
+/// The surfaces of one detailed carbine: a mesh and a material for each body, in a finish, and the form's two grids as
+/// textures. What differs from copy to copy, how far each cause has come and the seed, is given to the instances and not to
+/// the materials: seven numbers, and there is room for one more.
 /// </summary>
 internal sealed class WornSurfaces : IDisposable
 {
     private const string ShaderPath = "res://materials/worn.gdshader";
 
-    // From this angle an edge is sharp, in degrees; and the crevices' grid: its cells and how far it looks, in metres. The
-    // cells are just so big that the longest carbine has no more of them than every graphics card takes.
-    private const float CreaseDegrees = 35f;
-    private const float CreviceCell = 0.0041f;
-    private const float CreviceRadius = 0.012f;
-
-    private static readonly Finish BareSteel = new("#70706e", 0.7f, 0.6f);
+    private static readonly Shade BareSteel = new("#70706e", 0.7f, 0.6f);
     private static readonly WornSurface Polymer = new(new("#222325", 0f, 0.6f), new("#2f3032", 0f, 0.36f), 0.27f) { Grain = 0.2f };
 
-    // One for each treatment: see Lacking.
+    // One for each treatment: see Lacking. The finish then changes some of them: see In.
     private static readonly Dictionary<Treatment, WornSurface> Surfaces = new()
     {
         [Treatment.TreatedSteel] = Steel("#5b5d60", 0.5f),
@@ -95,24 +92,23 @@ internal sealed class WornSurfaces : IDisposable
         },
         [Treatment.Glass] = new(new("#1a2a3a", 0.6f, 0.05f), new("#1a2a3a", 0.6f, 0.05f), 0.05f) { Wears = Vector4.Zero },
         [Treatment.RawSteel] = Steel("#726f69", 0.62f),
-        // Plain for now. Where it is handled it is not worn through, but gets darker and smoother.
-        [Treatment.Wood] = new(new("#4f3720", 0f, 0.72f), new("#3b2516", 0f, 0.5f), 0.42f) { Grain = 0.08f, Shine = 0.4f, Wears = new(0.8f, 0.8f, 0f, 0.7f) },
+        // Oiled. Where it is handled it gets darker and smoother, and where it is knocked the fresh wood is seen.
+        [Treatment.Wood] = new(new("", 0f, 0.6f), new("", 0f, 0.78f), 0.44f)
+        {
+            Grain = 0.04f, Shine = 0.4f, Wears = new(0.7f, 1f, 0f, 0.8f), Wood = WoodTone.Walnut,
+        },
     };
 
+    private readonly WornForm form;
     private readonly ImageTexture3D surroundings;
     private readonly ImageTexture3D wornPlaces;
-    private readonly CavityVolume grid;
-    private readonly (System.Numerics.Vector3 Middle, float Radius) arc;
-    private readonly IReadOnlyList<WearPlace> places;
     private readonly ImageTexture3D chance;
-    private readonly List<ShaderMaterial> materials = [];
+    private readonly List<(MeshInstance3D Instance, Godot.Mesh Mesh, ShaderMaterial Material)> bodies = [];
 
-    /// <summary>The surfaces for the bodies that the recipe and the choice of parts give.</summary>
-    /// <param name="recipe">The recipe, which with the choice says where the carbine is touched, rubbed and fired.</param>
-    /// <param name="choice">The parts in its slots.</param>
-    /// <param name="parts">Its bodies.</param>
+    /// <summary>The surfaces for a form, in its mix's finish.</summary>
+    /// <param name="form">The form.</param>
     /// <param name="chance">The noise, from <see cref="NewChance"/>; it is the caller's.</param>
-    public WornSurfaces(CarbineRecipe recipe, CarbineParts choice, IReadOnlyList<TargetPart> parts, ImageTexture3D chance)
+    public WornSurfaces(WornForm form, ImageTexture3D chance)
     {
         if (Lacking.Count > 0)
         {
@@ -120,16 +116,39 @@ internal sealed class WornSurfaces : IDisposable
             throw new InvalidOperationException($"no surface is given for {string.Join(", ", Lacking)}");
         }
 
-        this.chance = chance;
-        places = CarbineTarget.WearPlaces(recipe, choice);
-        grid = CavityVolume.Of([.. parts.Select(p => p.Mesh)], CreviceCell, CreviceRadius);
-        surroundings = Texture(
-            // The fourth channel is only there because graphics cards want four.
-            WearField.Of(places, grid, null, WearCause.Handling, WearCause.Dirt, null), Image.Format.Rgba8, 4, grid.CountX, grid.CountY, grid.CountZ);
-        wornPlaces = Texture(
-            WearField.Of(places, grid, WearCause.Edges, WearCause.Hands, WearCause.MovingParts, WearCause.PowderGas),
-            Image.Format.Rgba8, 4, grid.CountX, grid.CountY, grid.CountZ);
-        arc = CarbineTarget.SelectorArc(recipe);
+        (this.form, this.chance) = (form, chance);
+        var grid = form.Grid;
+        surroundings = Texture(form.Surroundings, Image.Format.Rgba8, 4, grid.CountX, grid.CountY, grid.CountZ);
+        wornPlaces = Texture(form.WornPlaces, Image.Format.Rgba8, 4, grid.CountX, grid.CountY, grid.CountZ);
+    }
+
+    /// <summary>The surface of a treatment in a finish.</summary>
+    private static WornSurface In(CarbineFinish finish, Treatment treatment)
+    {
+        var usual = Surfaces[treatment];
+        return treatment switch
+        {
+            Treatment.Painted => usual with { Clean = Of(finish.Paint) },
+            Treatment.PaintedDark => usual with { Clean = Of(finish.Spine) },
+            Treatment.Moulded or Treatment.MouldedInHalves or Treatment.MouldedForTheHand =>
+                usual with { Clean = usual.Clean with { Colour = finish.Polymer }, Under = usual.Under with { Colour = Lighter(finish.Polymer) } },
+            Treatment.TreatedSteel or Treatment.BluedSteel or Treatment.PhosphatedSteel or Treatment.CastSteel or Treatment.HeatedSteel
+                or Treatment.HardenedSteel => usual with { Clean = Drawn(usual.Clean, finish.Steel) },
+            Treatment.Wood => usual with
+            {
+                Clean = usual.Clean with { Colour = finish.Wood.Colour }, Under = usual.Under with { Colour = finish.Wood.Fresh }, Wood = finish.Wood,
+            },
+            _ => usual,
+        };
+
+        static Shade Of(Coat coat) => new(coat.Colour, 0f, coat.Roughness);
+        // Plastic is a little paler where it is rubbed.
+        static string Lighter(string colour) => "#" + new Color(colour).Lerp(Colors.White, 0.06f).ToHtml(false);
+        static Shade Drawn(Shade steel, SteelTone to) => steel with
+        {
+            Colour = "#" + new Color(steel.Colour).Lerp(new Color(to.Colour), to.Share).ToHtml(false),
+            Roughness = Mathf.Lerp(steel.Roughness, to.Roughness, to.Share),
+        };
     }
 
     /// <summary>The treatments that have no surface here: none, or no carbine is drawn.</summary>
@@ -139,20 +158,32 @@ internal sealed class WornSurfaces : IDisposable
     public static ImageTexture3D NewChance() =>
         Texture(WearNoise.Volume(), Image.Format.Rgba8, 4, WearNoise.Size, WearNoise.Size, WearNoise.Size);
 
-    /// <summary>The part as a node, in its surface and as good as new.</summary>
-    public MeshInstance3D NewInstance(TargetPart part)
+    /// <summary>Puts the bodies under a node, each in its surface and as good as new.</summary>
+    public void AddTo(Node3D parent)
     {
-        var material = NewMaterial(part);
-        materials.Add(material);
-        var mesh = MeshAdapter.ToArrayMesh(EdgedMesh.Of(part.Mesh, CreaseDegrees));
-        var instance = new MeshInstance3D
+        for (var i = 0; i < form.Parts.Count; i++)
         {
-            Name = part.Name,
-            Mesh = mesh,
-            MaterialOverride = material,
-        };
-        Show(instance, Wear.None);
-        return instance;
+            var material = NewMaterial(i);
+            var mesh = MeshAdapter.ToArrayMesh(form.Edged[i]);
+            var instance = new MeshInstance3D { Name = form.Parts[i].Name, Mesh = mesh, MaterialOverride = material };
+            bodies.Add((instance, mesh, material));
+            Show(instance, Wear.None);
+            parent.AddChild(instance);
+        }
+
+        Paint(form.Mix.Finish, form.Parts);
+    }
+
+    /// <summary>
+    /// Shows the bodies in another finish. Nothing is built again: <paramref name="parts"/> are the form's own, made for that finish, and
+    /// only what they are made of is looked at.
+    /// </summary>
+    public void Paint(CarbineFinish finish, IReadOnlyList<TargetPart> parts)
+    {
+        foreach (var ((_, _, material), part) in bodies.Zip(parts))
+        {
+            Paint(material, In(finish, part.Treatment), part);
+        }
     }
 
     /// <summary>Shows a part as used as this. Nothing is built again.</summary>
@@ -168,12 +199,13 @@ internal sealed class WornSurfaces : IDisposable
 
     public void Dispose()
     {
-        foreach (var material in materials)
+        foreach (var (_, mesh, material) in bodies)
         {
+            mesh.Dispose();
             material.Dispose();
         }
 
-        materials.Clear();
+        bodies.Clear();
         surroundings.Dispose();
         wornPlaces.Dispose();
     }
@@ -206,7 +238,10 @@ internal sealed class WornSurfaces : IDisposable
         return error == Error.Ok ? texture : throw new InvalidOperationException($"a texture of {x} x {y} x {z} could not be made: {error}");
     }
 
-    private ShaderMaterial NewMaterial(TargetPart part)
+    private static Vector3 Vector(System.Numerics.Vector3 v) => new(v.X, v.Y, v.Z);
+
+    /// <summary>A body's material with all that comes from the form.</summary>
+    private ShaderMaterial NewMaterial(int body)
     {
         var shader = GD.Load<Shader>(ShaderPath) ?? throw new InvalidOperationException($"the shader {ShaderPath} could not be loaded");
         if (shader.GetShaderUniformList().Count == 0)
@@ -215,8 +250,30 @@ internal sealed class WornSurfaces : IDisposable
             throw new InvalidOperationException($"the shader {ShaderPath} does not compile");
         }
 
-        var surface = Surfaces[part.Treatment];
         var material = new ShaderMaterial { Shader = shader };
+        var grid = form.Grid;
+        material.SetShaderParameter("surroundings", surroundings);
+        material.SetShaderParameter("crevice_origin", Vector(grid.Origin));
+        material.SetShaderParameter("crevice_size", new Vector3(grid.CountX, grid.CountY, grid.CountZ) * grid.Cell);
+        material.SetShaderParameter("chance", chance);
+        material.SetShaderParameter("worn_places", wornPlaces);
+        if (form.SlidesAlong[body] is { } way)
+        {
+            material.SetShaderParameter("slides_along", Vector(way));
+        }
+
+        if (form.Parts[body].Name == "lower receiver")
+        {
+            var (middle, radius) = form.SelectorArc;
+            material.SetShaderParameter("lever", new Vector4(middle.X, middle.Y, middle.Z, radius));
+        }
+
+        return material;
+    }
+
+    /// <summary>Gives a body's material all that comes from its surface.</summary>
+    private static void Paint(ShaderMaterial material, WornSurface surface, TargetPart part)
+    {
         material.SetShaderParameter("colour", new Color(surface.Clean.Colour));
         material.SetShaderParameter("metallic", surface.Clean.Metallic);
         material.SetShaderParameter("roughness", surface.Clean.Roughness);
@@ -232,23 +289,26 @@ internal sealed class WornSurfaces : IDisposable
         material.SetShaderParameter("shine", surface.Shine);
         material.SetShaderParameter("clings", surface.Clings);
         material.SetShaderParameter("wears", surface.Wears);
-
-        material.SetShaderParameter("surroundings", surroundings);
-        material.SetShaderParameter("crevice_origin", new Vector3(grid.Origin.X, grid.Origin.Y, grid.Origin.Z));
-        material.SetShaderParameter("crevice_size", new Vector3(grid.CountX, grid.CountY, grid.CountZ) * grid.Cell);
-        material.SetShaderParameter("chance", chance);
-
-        material.SetShaderParameter("worn_places", wornPlaces);
-        if (places.FirstOrDefault(p => p.Along != default && p.MayReach(part.Mesh)) is { } slide)
+        material.SetShaderParameter("wood", surface.Wood is not null);
+        if (surface.Wood is { } wood)
         {
-            material.SetShaderParameter("slides_along", new Vector3(slide.Along.X, slide.Along.Y, slide.Along.Z));
+            material.SetShaderParameter("ring_colour", new Color(wood.Ring));
+            material.SetShaderParameter("grown_along", Vector(part.Along));
+            material.SetShaderParameter("pith", Pith(part));
         }
+    }
 
-        if (part.Name == "lower receiver")
-        {
-            material.SetShaderParameter("lever", new Vector4(arc.Middle.X, arc.Middle.Y, arc.Middle.Z, arc.Radius));
-        }
-
-        return material;
+    /// <summary>
+    /// Where the middle of the tree was that a piece of wood is from, in millimetres: well outside it, so that its sides show long
+    /// lines, and in another direction for each piece, by its name.
+    /// </summary>
+    private static Vector3 Pith(TargetPart part)
+    {
+        // The same on every machine and in every run, which .NET's own is not.
+        var hash = part.Name.Aggregate(17u, (h, letter) => h * 31 + letter);
+        var box = TargetScene.Bounds(TargetScene.Corners([part.Mesh]));
+        var along = Vector(part.Along);
+        var aside = along.Cross(Vector3.Back).Normalized().Rotated(along, hash % 628 / 100f);
+        return 1000 * (box.GetCenter() + aside * (0.045f + hash / 628 % 25 / 1000f));
     }
 }

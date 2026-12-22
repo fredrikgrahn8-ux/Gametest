@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Globalization;
 using Gametest.Generators;
 using Gametest.Logic;
@@ -28,6 +27,8 @@ namespace Gametest.Client;
 /// <item><c>--target-sheet-light</c>: starts in the sheet's light.</item>
 /// <item><c>--target-condition=&lt;0 to 1&gt;</c> and <c>--target-seed=&lt;0 to 65535&gt;</c>: where the slider starts, and the
 /// copy; carried, and copy 1, without them.</item>
+/// <item><c>--target-mix=&lt;a carbine's line&gt;</c>: starts on that mix, as <see cref="CarbineMix.Read"/> takes it, such as
+/// <c>heavy</c> or <c>stock-solid, sand, 0.65, copy 3</c>.</item>
 /// <item><c>--target-cause=&lt;name&gt;</c>: only this <see cref="WearCause"/> is shown, for checking.</item>
 /// <item><c>--target-view=&lt;yaw,pitch,x,y,z,distance&gt;</c>: starts turned so many degrees and looking at that point of
 /// the carbine from that distance, in millimetres.</item>
@@ -44,6 +45,7 @@ public partial class TargetView : VBoxContainer
     private const string SeedOption = "--target-seed=";
     private const string CauseOption = "--target-cause=";
     private const string ViewOption = "--target-view=";
+    private const string MixOption = "--target-mix=";
 
     // The bench starts on this of the marks: carried.
     private const int StartMark = 1;
@@ -108,6 +110,7 @@ public partial class TargetView : VBoxContainer
     private bool showsTarget = true;
     private bool daylight = true;
     private Wear wear = new(Wear.Marks[StartMark].Condition, 1);
+    private CarbineMix mix = CarbineMix.Of(CarbineLibrary.Examples[0]);
     private float[]? startView;
 
     // Where the camera looks, in the carbine's own coordinates, and from where.
@@ -148,7 +151,7 @@ public partial class TargetView : VBoxContainer
             }
             catch (Exception e) when (e is FormatException or ArgumentException or OverflowException)
             {
-                GD.PrintErr($"bench: the target's wear or view could not be read, and is the usual one: {e.Message}");
+                GD.PrintErr($"bench: the target's mix, wear or view could not be read, and is the usual one: {e.Message}");
             }
         }
     }
@@ -158,7 +161,8 @@ public partial class TargetView : VBoxContainer
     {
         string? Given(string option) => args.LastOrDefault(a => a.StartsWith(option, StringComparison.Ordinal))?[option.Length..];
         static float Number(string text) => float.Parse(text, CultureInfo.InvariantCulture);
-        var asked = Given(ConditionOption) is { } used ? Number(used) : wear.Condition;
+        var (given, usedInLine, copyInLine) = Given(MixOption) is { } line ? CarbineMix.Read(line) : (mix, null, null);
+        var asked = Given(ConditionOption) is { } used ? Number(used) : usedInLine ?? wear.Condition;
         if (!(asked is >= 0 and <= 1))
         {
             throw new FormatException($"a condition is from 0 to 1, not {asked}");
@@ -170,9 +174,10 @@ public partial class TargetView : VBoxContainer
             throw new FormatException($"a view is six numbers, not {view.Length}");
         }
 
+        mix = given;
         wear = new Wear(
             asked,
-            Given(SeedOption) is { } seed ? int.Parse(seed, CultureInfo.InvariantCulture) : wear.Seed,
+            Given(SeedOption) is { } seed ? int.Parse(seed, CultureInfo.InvariantCulture) : copyInLine ?? wear.Seed,
             Given(CauseOption) is { } cause ? Enum.Parse<WearCause>(cause, ignoreCase: true) : null);
         startView = view;
     }
@@ -244,14 +249,13 @@ public partial class TargetView : VBoxContainer
         var first = !everShown;
         DropCarbines();
 
-        var clock = Stopwatch.StartNew();
-        var parts = CarbineTarget.Build(recipe, CarbineLibrary.Standard);
-        clock.Stop();
+        var form = WornForm.Of(recipe, mix);
+        var parts = form.Parts;
 
         var todays = CarbineForm.Build(recipe, style);
         try
         {
-            target = scene.AddTarget(held, recipe, CarbineLibrary.Standard, parts, wear);
+            target = scene.AddTarget(held, form, wear);
             today = scene.AddToday(held, todays);
         }
         catch
@@ -284,7 +288,7 @@ public partial class TargetView : VBoxContainer
         Place();
 
         var triangles = parts.Sum(p => p.Mesh.Indices.Length / 3);
-        var ms = Math.Ceiling(clock.Elapsed.TotalMilliseconds);
+        var ms = Math.Ceiling(form.BuildMs);
         var shown = triangles.ToString("#,0", CultureInfo.InvariantCulture).Replace(',', ' ');
         figures.Text = string.Create(
             CultureInfo.InvariantCulture, $"target: {parts.Count} parts, {shown} triangles, built in {ms:F0} ms");
