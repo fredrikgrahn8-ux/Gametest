@@ -5,8 +5,6 @@ namespace Gametest.Rules.Tests.Gui;
 // What a player has been shown, and how often.
 public class LearnedTests
 {
-    private static readonly GuiState AtACrate = new() { Thing = Gametest.Logic.Things.CellThings.Pack };
-
     [Fact]
     public void NothingIsLearnedAtFirst() => Assert.Equal(0, Learned.Nothing.Times("silo step 1"));
 
@@ -59,32 +57,5 @@ public class LearnedTests
     {
         Assert.Throws<ArgumentException>(() => Learned.Nothing.With(" "));
         Assert.Throws<ArgumentException>(() => Learned.Nothing.With("a\nb"));
-    }
-
-    [Fact]
-    public void AShowingIsCountedWhenTheThingHasGoneAwayAndNotEachTurn()
-    {
-        var learned = Learned.Nothing;
-        var shown = GuiNow.Of(AtACrate, learned, false);
-        var kind = shown[0].Learns;
-        for (var turn = 0; turn < 50; turn++)
-        {
-            var next = GuiNow.Of(AtACrate, learned, false);
-            learned = learned.After(shown, next);
-            shown = next;
-        }
-
-        Assert.Equal(0, learned.Times(kind));
-        learned = learned.After(shown, GuiNow.Of(new GuiState(), learned, false));
-        Assert.Equal(1, learned.Times(kind));
-        learned = learned.After([], []);
-        Assert.Equal(1, learned.Times(kind));
-    }
-
-    [Fact]
-    public void RestingMarksTeachNothing()
-    {
-        var resting = GuiNow.Of(new GuiState { InHand = GuiWords.Carbine(0, 0) }, Learned.Nothing, false);
-        Assert.Equal(string.Empty, Learned.Nothing.After(resting, []).ToText());
     }
 }

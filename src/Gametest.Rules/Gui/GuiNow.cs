@@ -21,7 +21,7 @@ public static class GuiNow
     /// <summary>
     /// The items, the most important first. When more is true than there is room for, the last wait: a countdown, the
     /// card, a notice, the target, the row of abilities. The row rests as dots, which are not counted. An open bag is
-    /// alone, save for a countdown.
+    /// alone, save for a countdown. Alt unfolds the row beside all of this: it has its own limit, in how much it covers.
     /// </summary>
     /// <param name="state">What the client knows.</param>
     /// <param name="learned">What the player has been shown.</param>
@@ -60,10 +60,10 @@ public static class GuiNow
         }
 
         var shown = items.Select(i => Told(i, learned, more)).ToList();
-        if (!state.BagOpen && state.InHand.Count > 0)
+        if (state.InHand.Count > 0 && (more || !state.BagOpen))
         {
-            var wanted = more || state.InHandChanged || state.Target is not null || state.Countdown is not null;
-            shown.AddRange(wanted && Things(shown) < ThingsAtMost ? OfRow(state.InHand, learned, more) : [OfDots(state.InHand)]);
+            var wanted = state.InHandChanged || state.Target is not null || state.Countdown is not null;
+            shown.AddRange(more || (wanted && Things(shown) < ThingsAtMost) ? OfRow(state.InHand, learned, more) : [OfDots(state.InHand)]);
         }
 
         return shown;
@@ -152,11 +152,6 @@ public static class GuiNow
             return Card("silo someone else", string.Empty, title, [GuiWords.SomeoneElse], GuiWords.SomeoneElseWhy);
         }
 
-        if (silo.NeedsTwo)
-        {
-            return Card("silo needs two", string.Empty, title, [GuiWords.NeedsTwo], GuiWords.NeedsTwoWhy);
-        }
-
         var where = silo.ToolNeeded is { } needed ? WhereIs(state, needed) : ToolWhere.InHand;
         if (silo is { Working: false, ToolNeeded: { } tool } && where == ToolWhere.Packed)
         {
@@ -169,25 +164,28 @@ public static class GuiNow
             return Card("silo stand still", string.Empty, title, [GuiWords.StandStill], GuiWords.StandStillWhy);
         }
 
-        // There is no room in the known card for the way as well as "again", so the way gives place.
+        // The known card has room for twelve words, so three facts give place to others: the way to "again", how far the
+        // step is felt to "needs two people", and a missing tool to a price. The last two stand among the words of Alt.
         var work = step.In(silo.Way);
-        List<string> facts = [silo.BegunByOther ? GuiWords.Again : WorkWays.Name(silo.Way)];
-        facts.Add(GuiWords.Seconds(silo.BegunByOther ? work.Seconds : Math.Max(0, work.Seconds - silo.SecondsDone)));
-        facts.AddRange(GuiWords.Reach(work));
-        if (step.OreLost(silo.Way) is > 0 and var ore)
-        {
-            facts.Add(GuiWords.Price(ore));
-        }
-
-        if (silo.ToolNeeded is { } missing && where == ToolWhere.NotPacked)
-        {
-            facts.Add(GuiWords.No(missing));
-        }
-
-        var why = silo.Working ? GuiWords.WorkingWhy
-            : silo.BegunByOther ? GuiWords.AgainWhy
-            : GuiWords.StepWhy(silo.StepsDone, happens);
-        return Card($"silo step {silo.StepsDone + 1}", DoKey, title, facts, why, ProgressOf(silo));
+        var waitsForTwo = silo is { NeedsTwo: true, Working: false };
+        var price = step.OreLost(silo.Way) is > 0 and var ore ? GuiWords.Price(ore) : silo.BreaksLock ? GuiWords.BreaksLock : null;
+        var missing = where == ToolWhere.NotPacked && silo.ToolNeeded is { } absent ? GuiWords.No(absent) : null;
+        var unsaid = price is null ? null : missing;
+        string?[] facts =
+        [
+            silo.BegunByOther ? GuiWords.Again : WorkWays.Name(silo.Way),
+            GuiWords.Seconds(silo.BegunByOther ? work.Seconds : Math.Max(0, work.Seconds - silo.SecondsDone)),
+            GuiWords.Heard(work),
+            waitsForTwo ? GuiWords.NeedsTwo : GuiWords.Felt(work),
+            price,
+            unsaid is null ? missing : null,
+        ];
+        var why = silo.Working ? GuiWords.WorkingWhy(unsaid)
+            : waitsForTwo ? GuiWords.NeedsTwoWhy(work)
+            : silo.BegunByOther ? GuiWords.AgainWhy(unsaid)
+            : GuiWords.StepWhy(silo.StepsDone, happens, unsaid);
+        return Card(
+            $"silo step {silo.StepsDone + 1}{(waitsForTwo ? " for two" : string.Empty)}", DoKey, title, [.. facts.OfType<string>()], why, ProgressOf(silo));
     }
 
     private static GuiItem OfNotice(GuiState state, Notice notice) => new(

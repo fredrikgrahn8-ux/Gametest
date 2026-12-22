@@ -10,7 +10,10 @@ namespace Gametest.Rules.Gui;
 /// <param name="More">Whether Alt is held in it.</param>
 public sealed record GuiScene(string Name, GuiState State, bool More = false);
 
-/// <summary>The twelve moments that the tests and the bench measure.</summary>
+/// <summary>
+/// The twelve moments that the tests and the bench measure. That the fast way breaks the lock and that the lift takes two
+/// are as in #120.
+/// </summary>
 public static class GuiStates
 {
     private static readonly Carried TorchInHand = new(GearThings.CuttingTorch, GearPlace.Tool);
@@ -22,7 +25,7 @@ public static class GuiStates
     {
         InHand = GuiWords.AbilitiesOf(ThingKind.Tool),
         Carried = [ToolInHand, TorchInHand with { Place = GearPlace.None }],
-        Silo = new SiloHere(1, WorkWay.Fast, Silo.Ore) { ToolNeeded = ThingKind.Tool },
+        Silo = new SiloHere(1, WorkWay.Fast, Silo.Ore) { ToolNeeded = ThingKind.Tool, BreaksLock = true },
     };
 
     private static readonly GuiState Combat = new() { InHand = GuiWords.Carbine(0, 6), Target = new(2, 72) };

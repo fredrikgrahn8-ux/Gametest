@@ -74,14 +74,4 @@ public sealed class Learned
 
         return new Learned(times.SetItem(kind, Math.Min(Times(kind) + 1, MostTimes)));
     }
-
-    /// <summary>With one more showing of each kind that was on the screen and has gone.</summary>
-    /// <param name="before">The items shown last.</param>
-    /// <param name="now">The items shown now.</param>
-    /// <returns>What is learned then; the same when nothing went away.</returns>
-    public Learned After(IReadOnlyList<GuiItem> before, IReadOnlyList<GuiItem> now)
-    {
-        var gone = before.Select(i => i.Learns).Where(k => k.Length > 0).Except(now.Select(i => i.Learns));
-        return gone.Aggregate(this, (learned, kind) => learned.With(kind));
-    }
 }

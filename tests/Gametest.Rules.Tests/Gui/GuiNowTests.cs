@@ -105,16 +105,47 @@ public class GuiNowTests
         [
             AtTheLock with { Pause = JobPause.OtherHand },
             AtTheLock with { Pause = JobPause.NotStill },
-            new SiloHere(3, WorkWay.Safe, Silo.Ore) { NeedsTwo = true },
             new SiloHere(Silo.Steps.Count, WorkWay.Safe, 900),
         ];
-        string[] says = ["someone else is working", "stand still", "needs two people", "900 ore inside"];
+        string[] says = ["someone else is working", "stand still", "900 ore inside"];
         for (var i = 0; i < waiting.Length; i++)
         {
             var card = Assert.Single(Shown(new GuiState { Silo = waiting[i], Carried = [Tool with { Place = GearPlace.Tool }] }));
             Assert.Equal((GuiKind.Card, string.Empty), (card.Kind, card.Key));
             Assert.Equal([says[i]], card.Facts);
         }
+    }
+
+    // Both hold E at the lift, so E is offered to the one who comes first, with all that the choice costs.
+    [Fact]
+    public void AStepThatWaitsForASecondPersonSaysSoAndStillOffersE()
+    {
+        var lift = new SiloHere(3, WorkWay.Fast, Silo.Ore) { NeedsTwo = true };
+        var card = Shown(new GuiState { Silo = lift })[0];
+        Assert.Equal(("E", "Lift aboard"), (card.Key, card.Title));
+        Assert.Equal(["fast", "20 s", "heard 60 m", "needs two people"], card.Facts);
+        Assert.Contains("120 m", card.Why, StringComparison.Ordinal);
+        Assert.Contains("comrade", card.Why, StringComparison.Ordinal);
+        Assert.Equal(
+            ["fast", "20 s", "heard 60 m", "felt 120 m"],
+            Shown(new GuiState { Silo = lift with { Working = true } })[0].Facts);
+    }
+
+    [Fact]
+    public void AWayThatBreaksTheLockSaysSo()
+    {
+        var breaks = AtTheLock with { BreaksLock = true };
+        var card = Shown(ToolInHand with { Silo = breaks })[0];
+        Assert.Equal(["fast", "30 s", "heard 20 m", "breaks the lock"], card.Facts);
+
+        // The price and the missing tool have no room together on the known card: the tool is among the words of Alt.
+        var state = new GuiState { Silo = breaks };
+        var noTool = Shown(state)[0];
+        Assert.Equal(card.Facts, noTool.Facts);
+        Assert.StartsWith("No breaching tool.", noTool.Why, StringComparison.Ordinal);
+        Assert.True(GuiNow.Of(state, Known(state), false)[0].HasMore);
+        Assert.StartsWith("No breaching tool.", Shown(new GuiState { Silo = breaks with { Working = true } })[0].Why, StringComparison.Ordinal);
+        Assert.StartsWith("No breaching tool.", Shown(new GuiState { Silo = breaks with { BegunByOther = true } })[0].Why, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -195,6 +226,18 @@ public class GuiNowTests
             Shown(Everything with { Notice = null }).Select(i => i.Kind));
     }
 
+    // The limit of three is the quiet screen's; Alt has its own, in the share of the screen, and the bench measures it.
+    [Fact]
+    public void AltUnfoldsTheRowWhateverElseIsShown()
+    {
+        Assert.Equal(
+            [GuiKind.Countdown, GuiKind.Notice, GuiKind.Target, GuiKind.Ability],
+            Shown(Everything, more: true).Select(i => i.Kind).Distinct());
+        Assert.Equal(
+            [GuiKind.Countdown, GuiKind.Bag, GuiKind.Ability],
+            Shown(Everything with { BagOpen = true }, more: true).Select(i => i.Kind).Distinct());
+    }
+
     // Every mix of what can be true, first times, known and with Alt.
     [Fact]
     public void WhateverIsTrueAtOnceTheScreenKeepsItsRules()
@@ -218,11 +261,12 @@ public class GuiNowTests
             foreach (var (learned, more) in new[] { (Learned.Nothing, false), (Known(state), false), (Known(state), true) })
             {
                 var items = GuiNow.Of(state, learned, more);
-                Assert.True(GuiNow.Things(items) <= Limits.ThingsAtMost, $"mix {mix}");
+                Assert.True(more || GuiNow.Things(items) <= Limits.ThingsAtMost, $"mix {mix}");
                 Assert.True(items.Count(i => i.Kind is GuiKind.Card or GuiKind.Countdown) <= 1, $"mix {mix}");
                 var places = items.Select(i => (i.Kind, i.Place)).Distinct().Select(p => p.Place).ToList();
                 Assert.Equal(places.Distinct().Count(), places.Count);
-                Assert.Equal(state.InHand.Count > 0 && !state.BagOpen, items.Any(i => i.Kind is GuiKind.Dots or GuiKind.Ability));
+                Assert.Equal(state.InHand.Count > 0 && (more || !state.BagOpen), items.Any(i => i.Kind is GuiKind.Dots or GuiKind.Ability));
+                Assert.False(more && items.Any(i => i.Kind == GuiKind.Dots), $"mix {mix}");
             }
         }
     }
@@ -232,9 +276,6 @@ public class GuiNowTests
     {
         Assert.Equal([GuiKind.Bag], Shown(Everything with { BagOpen = true, Countdown = null }).Select(i => i.Kind).Distinct());
         Assert.Equal([GuiKind.Countdown, GuiKind.Bag], Shown(Everything with { BagOpen = true }).Select(i => i.Kind).Distinct());
-        Assert.Equal(
-            [GuiKind.Bag],
-            Shown(Everything with { BagOpen = true, Countdown = null }, more: true).Select(i => i.Kind).Distinct());
     }
 
     // A countdown asks for E while the bag is open: E may not mean two things.
@@ -370,13 +411,14 @@ public class GuiNowTests
     public void TheFourthTimeThereIsNoWhyAndAltBringsItBack()
     {
         var state = new GuiState { Silo = new SiloHere(0, WorkWay.Fast, Silo.Ore) };
-        var learned = Learned.Nothing;
+        var (showings, learned) = (Showings.None, Learned.Nothing);
         for (var time = 0; time < Limits.FirstTimes; time++)
         {
             var shown = GuiNow.Of(state, learned, false);
             Assert.NotNull(shown[0].Why);
             Assert.False(shown[0].HasMore);
-            learned = learned.After(shown, []);
+            (showings, learned) = showings.Next(shown, time * 10_000, learned);
+            (showings, learned) = showings.Next([], (time * 10_000) + 5000, learned);
         }
 
         var fourth = GuiNow.Of(state, learned, false)[0];
@@ -404,7 +446,7 @@ public class GuiNowTests
         foreach (var scene in GuiStates.All)
         {
             Keeps(scene.Name, scene.State);
-            Assert.True(GuiNow.Things(GuiNow.Of(scene.State, Learned.Nothing, scene.More)) <= Limits.ThingsAtMost);
+            Assert.True(GuiNow.Things(GuiNow.Of(scene.State, Learned.Nothing, false)) <= Limits.ThingsAtMost);
         }
     }
 
@@ -420,10 +462,13 @@ public class GuiNowTests
             SiloHere[] silos =
             [
                 silo, silo with { Working = true, SecondsDone = 1 }, silo with { SecondsDone = 1 }, silo with { BegunByOther = true, SecondsDone = 1 },
-                silo with { Pause = JobPause.OtherHand }, silo with { Pause = JobPause.NotStill }, silo with { NeedsTwo = true },
+                silo with { Pause = JobPause.OtherHand }, silo with { Pause = JobPause.NotStill }, silo with { NeedsTwo = step == 3 },
+                silo with { NeedsTwo = step == 3, BegunByOther = true, SecondsDone = 1 },
                 silo with { StepsDone = Silo.Steps.Count },
             ];
-            foreach (var here in silos)
+
+            // What the lock's fast way costs with #120.
+            foreach (var here in step == 1 && way == WorkWay.Fast ? silos.Concat(silos.Select(s => s with { BreaksLock = true })) : silos)
             {
                 foreach (var state in ToolPlaces(tool ?? ThingKind.Torch))
                 {
@@ -487,7 +532,7 @@ public class GuiNowTests
         var learned = Learned.Nothing;
         for (var time = 0; time < Limits.FirstTimes; time++)
         {
-            learned = learned.After(GuiNow.Of(state, learned, true), []);
+            learned = GuiNow.Of(state, learned, true).Select(i => i.Learns).Where(k => k.Length > 0).Aggregate(learned, (l, k) => l.With(k));
         }
 
         return learned;

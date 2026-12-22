@@ -61,7 +61,7 @@ public sealed record Carried(CrateRecipe Recipe, GearPlace Place, int ChargeWh =
 public sealed record Coming(ThingKind Tool, int SecondsLeft);
 
 /// <summary>The silo as one stands at it.</summary>
-/// <param name="StepsDone">The steps done.</param>
+/// <param name="StepsDone">The step one is at, counted from 0; the number of steps when the silo is open.</param>
 /// <param name="Way">The chosen way.</param>
 /// <param name="Ore">The ore in it.</param>
 public sealed record SiloHere(int StepsDone, WorkWay Way, int Ore)
@@ -78,7 +78,10 @@ public sealed record SiloHere(int StepsDone, WorkWay Way, int Ore)
     /// <summary>Whether someone else left the step half done, so that it starts again.</summary>
     public bool BegunByOther { get; init; }
 
-    /// <summary>Whether the step waits for a second person.</summary>
+    /// <summary>Whether the way chosen breaks the lock.</summary>
+    public bool BreaksLock { get; init; }
+
+    /// <summary>Whether the step takes two and the second person is not at it yet. Both hold E.</summary>
     public bool NeedsTwo { get; init; }
 
     /// <summary>The tool that answers what can happen in the step in this way, or null when none is needed.</summary>

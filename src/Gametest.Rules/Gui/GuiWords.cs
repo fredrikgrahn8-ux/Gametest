@@ -12,6 +12,7 @@ namespace Gametest.Rules.Gui;
 public static class GuiWords
 {
     private const int CentimetresPerMetre = 100;
+    private const string HoldAndWheel = "Hold to work. Roll the wheel for another way.";
 
     /// <summary>What someone holds the work up with.</summary>
     public const string SomeoneElse = "someone else is working";
@@ -28,8 +29,8 @@ public static class GuiWords
     /// <summary>The step takes two.</summary>
     public const string NeedsTwo = "needs two people";
 
-    /// <summary>Why it takes two.</summary>
-    public const string NeedsTwoWhy = "It is too heavy for one. Ask a comrade to take the other side.";
+    /// <summary>What the lock's fast way costs.</summary>
+    public const string BreaksLock = "breaks the lock";
 
     /// <summary>The silo's job is done.</summary>
     public const string SiloOpen = "The silo is open";
@@ -84,12 +85,18 @@ public static class GuiWords
     /// <summary>"72 %".</summary>
     public static string Percent(int percent) => Text($"{percent} %");
 
-    /// <summary>"heard 150 m", and "felt 120 m" too when the ground carries the step farther than the air.</summary>
-    public static IReadOnlyList<string> Reach(WorkStep step)
+    /// <summary>"heard 150 m".</summary>
+    public static string Heard(WorkStep step)
     {
         ArgumentNullException.ThrowIfNull(step);
-        var heard = Text($"heard {Metres(step.Sound)} m");
-        return step.Vibration > step.Sound ? [heard, Text($"felt {Metres(step.Vibration)} m")] : [heard];
+        return Text($"heard {Metres(step.Sound)} m");
+    }
+
+    /// <summary>"felt 120 m" when the ground carries the step farther than the air, else null.</summary>
+    public static string? Felt(WorkStep step)
+    {
+        ArgumentNullException.ThrowIfNull(step);
+        return step.Vibration > step.Sound ? Text($"felt {Metres(step.Vibration)} m") : null;
     }
 
     /// <summary>"loses 100 ore": the start of the game's own price, without its share.</summary>
@@ -107,8 +114,14 @@ public static class GuiWords
     /// <summary>What a new player is told at a step.</summary>
     /// <param name="stepIndex">The step's index.</param>
     /// <param name="happens">What can happen in it in the chosen way.</param>
-    public static string StepWhy(int stepIndex, DisturbanceKind happens)
+    /// <param name="noTool">"no breaching tool" when the card has no room for it, else null; it takes the place of what the step is for.</param>
+    public static string StepWhy(int stepIndex, DisturbanceKind happens, string? noTool)
     {
+        if (noTool is not null)
+        {
+            return Join(Sentence(noTool), CanHappen(happens, "The lock's"), HoldAndWheel);
+        }
+
         var why = stepIndex switch
         {
             0 => "The ore is inside.",
@@ -116,14 +129,23 @@ public static class GuiWords
             2 => "The ore is in it.",
             _ => "This is the last step.",
         };
-        return Join(why, CanHappen(happens, "Its"), "Hold to work. Roll the wheel for another way.");
+        return Join(why, CanHappen(happens, "Its"), HoldAndWheel);
+    }
+
+    /// <summary>What a new player is told at a step for two; how far it is felt has its room here and not on the card.</summary>
+    public static string NeedsTwoWhy(WorkStep step)
+    {
+        ArgumentNullException.ThrowIfNull(step);
+        return Join(
+            step.Vibration > step.Sound ? Text($"Felt {Metres(step.Vibration)} m away.") : string.Empty,
+            "Hold while a comrade holds the other side. Roll the wheel for another way.");
     }
 
     /// <summary>What a new player is told while working.</summary>
-    public const string WorkingWhy = "Keep holding. Let go to look around: nothing is lost.";
+    public static string WorkingWhy(string? noTool) => Join(Sentence(noTool), "Keep holding. Let go to look around: nothing is lost.");
 
     /// <summary>What a new player is told about a step someone else left half done.</summary>
-    public const string AgainWhy = "Someone else left it half done, so it starts over. Hold to work.";
+    public static string AgainWhy(string? noTool) => Join(Sentence(noTool), "Someone else left it half done, so it starts over. Hold to work.");
 
     /// <summary>"Take out the cutting torch".</summary>
     public static string TakeOut(ThingKind tool) => "Take out the " + CrateLook.Name(tool);
@@ -246,6 +268,8 @@ public static class GuiWords
     private static long Metres(int strength) => Sensing.ReachCm(strength, 100) / CentimetresPerMetre;
 
     private static string Capital(string text) => char.ToUpperInvariant(text[0]) + text[1..];
+
+    private static string Sentence(string? words) => words is null ? string.Empty : Capital(words) + ".";
 
     private static string Join(params string[] sentences) => string.Join(' ', sentences.Where(s => s.Length > 0));
 
