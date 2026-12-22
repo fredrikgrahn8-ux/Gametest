@@ -77,7 +77,7 @@ void fragment() {
 	float run = red * ramp(0.02, 0.3, texture(chance, vec2((at.x - at.z) * 0.21, at.y * 0.025)).y - 0.5) * (1.0 - ramp(0.5, 0.8, n.y));
 	tone *= 1.0 - 0.45 * run;
 	float moss = ramp(0.0, 0.2, 0.5 * lump.z + 0.4 * fine.w - 0.22 * weather + 0.16 * n.y - 0.5 * high) * (1.0 - 0.75 * red);
-	tone = mix(tone, vec3(0.085, 0.085, 0.035) * (1.0 + 0.9 * fine.x), 0.75 * moss);
+	tone = mix(tone, vec3(0.125, 0.12, 0.055) * (1.0 + 0.9 * fine.x), 0.62 * moss);
 	// On the ledges of the edge there is turf where earth has come to lie.
 	float turf = red * ramp(0.8, 0.95, n.y + 0.35 * lump.y) * ramp(0.35, 0.6, high) * ramp(-0.1, 0.1, lump.x + 0.3 * fine.y);
 	tone = mix(tone, vec3(0.15, 0.125, 0.06) * (1.0 + 0.8 * fine.z), turf);

@@ -26,7 +26,7 @@ public class HighlandRocksTests
         var granite = Rocks.All.Where(r => !r.IsRed).ToArray();
         Assert.InRange(granite.Count(r => r.High > 1), 3, 30);
         Assert.True(granite.Count(r => r.High < 0.35) > 0.7 * granite.Length);
-        Assert.InRange(Rocks.All.Count(r => r.IsRed), 60, 220);
+        Assert.InRange(Rocks.All.Count(r => r.IsRed), 100, 300);
     }
 
     [Fact]

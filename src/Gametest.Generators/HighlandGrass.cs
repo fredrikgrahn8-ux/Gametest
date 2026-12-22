@@ -6,7 +6,7 @@ namespace Gametest.Generators;
 /// <param name="Z">The cell's middle.</param>
 /// <param name="IsTall">Whether they are the tall dry sort, that stands by itself, or the short that covers the ground.</param>
 /// <param name="Numbers">
-/// Twenty numbers a tuft: its turning, size and place as three rows of four; its colour as the light sees it, and one; and its number in the order from 0 to 1, how it leans in the wind, and two that nothing uses yet.
+/// Twenty numbers a tuft: its turning, size and place as three rows of four; its colour as the light sees it, and one; and its number in the order from 0 to 1, how it leans in the wind, how much darker the ground under it is, and one that nothing uses yet.
 /// </param>
 public sealed record HighlandTufts(double X, double Y, double Z, bool IsTall, float[] Numbers)
 {
@@ -30,7 +30,7 @@ public static class HighlandGrass
     public static readonly (double X, double Z, double Reach) Grown = (4, -16, 56);
 
     /// <summary>Half of how broad a blade of the short sort is at its root, before the tuft's own size.</summary>
-    public const double ShortHalfBlade = 0.042;
+    public const double ShortHalfBlade = 0.025;
 
     /// <summary>The same of the tall sort.</summary>
     public const double TallHalfBlade = 0.017;
@@ -47,10 +47,10 @@ public static class HighlandGrass
     private static readonly (double R, double G, double B) Dry = (0.30, 0.235, 0.125);
 
     /// <summary>One tuft of the short sort: blades of one triangle each, a metre high and a metre out, to be drawn smaller. The place along a blade is its height.</summary>
-    public static Mesh ShortTuft() => Tuft(11, 1, ShortHalfBlade, 0.45, 3);
+    public static Mesh ShortTuft() => Tuft(12, 1, ShortHalfBlade, 0.45, 3);
 
     /// <summary>One of the tall sort: thinner blades that hang over at their ends.</summary>
-    public static Mesh TallTuft() => Tuft(12, 2, TallHalfBlade, 0.5, 4);
+    public static Mesh TallTuft() => Tuft(8, 3, TallHalfBlade, 0.5, 4, isBlunt: true);
 
     /// <summary>All of them, cell by cell.</summary>
     public static IReadOnlyList<HighlandTufts> Sow(HighlandMesh ground, HighlandCover cover, HighlandField chance, int seed, CancellationToken given = default)
@@ -106,7 +106,8 @@ public static class HighlandGrass
             high *= 1 + (0.7 * seen.Mark.Lush);
             var wide = tall ? 0.2 + (0.12 * Chance(4)) : 0.15 + (0.08 * Chance(4));
             var (sin, cos) = Math.SinCos(2 * Math.PI * Chance(5));
-            var (r, g, b) = Mixed(Mixed(Straw, Moss, seen.Green), Dry, tall ? 0.75 : 0.12 * Chance(6));
+            var under = Mixed(Straw, Moss, seen.Green);
+            var (r, g, b) = Mixed(under, Dry, tall ? 0.75 : 0.12 * Chance(6));
             var bright = seen.Bright * (0.9 + (0.25 * Chance(6)));
             // The first are spread evenly, for the order is chance's own.
             var order = Chance(7);
@@ -116,7 +117,7 @@ public static class HighlandGrass
                 0, (float)high, 0, height - 0.008f,
                 (float)(-wide * sin), 0, (float)(wide * cos), (float)z,
                 (float)(r * bright), (float)(g * bright), (float)(b * bright), 1,
-                (float)order, (float)(0.6 + (0.8 * Chance(3))), 0, 0,
+                (float)order, (float)(0.6 + (0.8 * Chance(3))), (float)((under.R + under.G + under.B) / (r + g + b)), 0,
             ]));
         }
 
@@ -126,8 +127,8 @@ public static class HighlandGrass
     private static (double R, double G, double B) Mixed((double R, double G, double B) a, (double R, double G, double B) b, double share) =>
         (a.R + ((b.R - a.R) * share), a.G + ((b.G - a.G) * share), a.B + ((b.B - a.B) * share));
 
-    /// <summary>Blades round a middle, each leaning its own way. Its normal's x and z tell the way across a blade, which it is made broader along, and its y how high up the blade the point is.</summary>
-    private static Mesh Tuft(int blades, int joints, double halfWide, double lean, int shape)
+    /// <summary>Blades round a middle, each leaning its own way; blunt ones can be drawn a pixel broad to the very end. Its normal's x and z tell the way across a blade, which it is made broader along, and its y how high up the blade the point is.</summary>
+    private static Mesh Tuft(int blades, int joints, double halfWide, double lean, int shape, bool isBlunt = false)
     {
         var builder = new MeshBuilder();
         for (var i = 0; i < blades; i++)
@@ -146,10 +147,10 @@ public static class HighlandGrass
                 var up = joint / (double)joints;
                 var bent = Math.Pow(up, 1.6) * tipOut;
                 var (x, z) = (rootX + (bent * cos), rootZ + (bent * sin));
-                var y = tall * (up - (0.18 * up * up * (joints - 1)));
-                var wide = halfWide * (1 - up);
+                var y = tall * (up - (joints > 1 ? 0.16 * up * up : 0));
+                var wide = halfWide * (isBlunt ? 1 - (0.8 * up) : 1 - up);
                 int Point(double side) => builder.Vertex((float)(x + (side * wide * acrossCos)), (float)y, (float)(z + (side * wide * acrossSin)), (float)(side * acrossCos), (float)up, (float)(side * acrossSin));
-                if (joint == joints)
+                if (joint == joints && !isBlunt)
                 {
                     builder.Triangle(before.Item1, before.Item2, Point(0));
                 }

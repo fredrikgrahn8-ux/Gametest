@@ -158,7 +158,7 @@ public sealed class HighlandMarks
         Raise(at + 2, spared);
 
         // Under the hole on either side, where most of what the torch threw came down on the beam and ran off it.
-        var fell = Math.Sqrt(Math.Pow((Math.Abs(forth) - 1.62) / 0.55, 2) + Math.Pow(across / 0.95, 2));
+        var fell = Math.Sqrt(Math.Pow((Math.Abs(forth) - 1.75) / 0.75, 2) + Math.Pow(across / 1.1, 2));
         Raise(at + 1, 1 - HighlandGround.Smooth(0.25, 1.15, fell + (0.8 * uneven)));
     });
 }

@@ -128,8 +128,9 @@ void fragment() {
 	if (mark.g > 0.01) {
 		vec4 grain = texture(chance, at.xz * 1.9);
 		float black = ramp(0.15, 0.75, mark.g + 0.8 * (grain.x - 0.5) + 0.5 * lump.y);
-		float slag = ramp(0.7, 0.78, grain.y + 0.2 * mark.g) * step(0.12, mark.g);
-		ALBEDO = mix(ALBEDO, mix(vec3(0.016, 0.014, 0.012), vec3(0.07, 0.066, 0.064), slag), max(0.88 * black, slag));
+		// Drops and crusts in the form of small stones, and thickest in the middle.
+		float slag = ramp(0.62, 0.74, texture(colours, vec3(at.zx * 1.55, 3.0)).a + 0.25 * mark.g - 0.12) * ramp(0.1, 0.3, mark.g);
+		ALBEDO = mix(ALBEDO, mix(vec3(0.014, 0.0125, 0.011), vec3(0.05, 0.047, 0.046), slag), max(0.92 * black, slag));
 	}
 	vec2 turned = (form.rg * 2.0 - 1.0) * bumps;
 	NORMAL = normalize((VIEW_MATRIX * vec4(facing + vec3(turned.x, 0.0, -turned.y) + pressed, 0.0)).xyz);

@@ -26,7 +26,7 @@ internal sealed record PlaceAir(string Word)
     public static IReadOnlyList<PlaceAir> All { get; } =
     [
         new("cheap") { Scale = 0.75f, ShadowPoints = 2048 },
-        new("middle") { Scale = 0.9f },
+        new("middle") { Scale = 0.85f },
         new("rich") { Contacts = true, Shadows = RenderingServer.ShadowQuality.SoftHigh, ShadowPoints = 6144, Edges = Viewport.Msaa.Msaa4X },
     ];
 }
@@ -38,6 +38,7 @@ internal sealed record PlaceAir(string Word)
 /// </summary>
 internal sealed class PlaceLight : IDisposable
 {
+    private const string CloudShader = "res://materials/highland_cloud.gdshader";
     private const string SkyShader = "res://materials/highland_sky.gdshader";
     private const string ShadowSettings = "rendering/lights_and_shadows/directional_shadow/";
     private const string ContactSettings = "rendering/environment/ssao/";
@@ -45,6 +46,14 @@ internal sealed class PlaceLight : IDisposable
     // From here down the sun is said to be low, in degrees over the horizon, and here all the way.
     private const float LowFrom = 26;
     private const float LowTo = 3;
+    private const float DayExposure = 1.12f;
+    private const float NightExposure = 1.9f;
+
+    // And so far under the horizon it is night.
+    private const float NightAt = -9;
+
+    // The cloud's dome is behind the farthest ridge, and before the camera's own end.
+    private const float CloudMetres = 8_300;
 
     // The sun's shadow map is shared out in four: the first covers what the camera is near, the last all of the hollow.
     private const float ShadowMetres = 130;
@@ -59,6 +68,9 @@ internal sealed class PlaceLight : IDisposable
     private readonly Godot.Environment air;
     private readonly ShaderMaterial sky;
     private readonly Sky dome;
+    private readonly ShaderMaterial cloud;
+    private readonly SphereMesh cloudForm;
+    private readonly MeshInstance3D clouds;
     private readonly float todaysReach;
     private bool isOn = true;
 
@@ -77,11 +89,16 @@ internal sealed class PlaceLight : IDisposable
         sky.SetShaderParameter("giant", new Vector3(-0.5f, 0.27f, 0.82f).Normalized());
         sky.SetShaderParameter("axis", new Vector3(0.45f, 0.8f, 0.36f).Normalized());
         dome = new Sky { SkyMaterial = sky, RadianceSize = Sky.RadianceSizeEnum.Size128 };
+        cloud = new ShaderMaterial { Shader = WornSurfaces.ShaderAt(CloudShader) };
+        cloud.SetShaderParameter("chance", maps.Chance);
+        cloudForm = new SphereMesh { Radius = CloudMetres, Height = 2 * CloudMetres, RadialSegments = 32, Rings = 16 };
+        clouds = new MeshInstance3D { Name = "Clouds", Mesh = cloudForm, MaterialOverride = cloud, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        view.AddChild(clouds);
         air = new Godot.Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Sky, Sky = dome,
             AmbientLightSource = Godot.Environment.AmbientSource.Sky,
-            TonemapMode = Godot.Environment.ToneMapper.Aces, TonemapWhite = 2, TonemapExposure = 1.12f,
+            TonemapMode = Godot.Environment.ToneMapper.Aces, TonemapWhite = 2, TonemapExposure = DayExposure,
             FogEnabled = true, FogMode = Godot.Environment.FogModeEnum.Exponential, FogDensity = 0.00022f, FogSkyAffect = 0,
             FogAerialPerspective = 0.7f, FogSunScatter = 0.12f, FogLightColor = new Color(0.62f, 0.7f, 0.8f),
             SsaoRadius = 0.9f, SsaoIntensity = 1.7f, SsaoPower = 1.4f, SsaoDetail = 0.4f, SsaoLightAffect = 0.1f,
@@ -103,6 +120,7 @@ internal sealed class PlaceLight : IDisposable
     {
         isOn = on;
         light.Air.Environment = on ? air : todays;
+        clouds.Visible = on;
         Set(Setting);
         FollowSun();
     }
@@ -130,9 +148,12 @@ internal sealed class PlaceLight : IDisposable
         (sun.ShadowBias, sun.ShadowNormalBias, sun.ShadowBlur) = (0.05f, 1.6f, 1f);
     }
 
-    /// <summary>Lets the finest shadows reach as far as what the camera looks at, which is this far away.</summary>
-    public void DrawFinest(float metres)
+    /// <summary>Lets the finest shadows reach as far as what the camera looks at, and takes the cloud along.</summary>
+    /// <param name="camera">Where the camera is.</param>
+    /// <param name="metres">How far away that is what it looks at.</param>
+    public void LookFrom(Vector3 camera, float metres)
     {
+        clouds.Position = camera;
         var part = Math.Clamp(metres + BehindMetres, 2, NextPartMetres - 1) / light.Sun.DirectionalShadowMaxDistance;
         if (!Mathf.IsEqualApprox(part, light.Sun.DirectionalShadowSplit1))
         {
@@ -147,11 +168,21 @@ internal sealed class PlaceLight : IDisposable
         FollowSun();
         var hour = DayLight.At(dayMs);
         var low = Math.Clamp((LowFrom - hour.ElevationDegrees) / (LowFrom - LowTo), 0, 1);
-        sky.SetShaderParameter("low", low);
-        sky.SetShaderParameter("bright", hour.BackgroundEnergy);
+        var night = Math.Clamp(hour.ElevationDegrees / NightAt, 0, 1);
+        foreach (var material in new[] { sky, cloud })
+        {
+            material.SetShaderParameter("low", low);
+            material.SetShaderParameter("night", night);
+            material.SetShaderParameter("bright", hour.BackgroundEnergy);
+        }
+
+        cloud.SetShaderParameter("to_sun", light.Sun.Basis.Z.Normalized());
+        cloud.SetShaderParameter("sun_light", hour.SunEnergy * new Vector3(hour.Sun.Red, hour.Sun.Green, hour.Sun.Blue));
+        // The eye opens in the dark, or nothing would be seen of what the match lets one see.
+        air.TonemapExposure = Mathf.Lerp(DayExposure, NightExposure, night);
         (air.AmbientLightEnergy, air.AmbientLightSkyContribution, air.AmbientLightColor) = (hour.AmbientEnergy, hour.SkyShare, todays.AmbientLightColor);
         air.FogLightEnergy = hour.FogEnergy * (1 - (0.24f * low));
-        air.FogLightColor = new Color(0.6f, 0.69f, 0.8f).Lerp(new Color(0.78f, 0.66f, 0.58f), low * 0.7f);
+        air.FogLightColor = new Color(0.6f, 0.69f, 0.8f).Lerp(new Color(0.78f, 0.66f, 0.58f), low * 0.7f).Lerp(new Color(0.3f, 0.38f, 0.55f), Math.Min(2.5f * night, 1));
     }
 
     /// <summary>Lets the ground's own hills stand in this sun's way, in the place's own light alone.</summary>
@@ -165,6 +196,8 @@ internal sealed class PlaceLight : IDisposable
         RenderingServer.EnvironmentSetSsaoQuality((RenderingServer.EnvironmentSsaoQuality)Number(ContactSettings + "quality"), ProjectSettings.GetSettingWithOverride(ContactSettings + "half_size").AsBool(),
             Share(ContactSettings + "adaptive_target"), Number(ContactSettings + "blur_passes"), Share(ContactSettings + "fadeout_from"), Share(ContactSettings + "fadeout_to"));
         air.Dispose();
+        cloud.Dispose();
+        cloudForm.Dispose();
         dome.Dispose();
         sky.Dispose();
         light.Dispose();

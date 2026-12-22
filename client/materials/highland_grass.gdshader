@@ -32,24 +32,27 @@ void vertex() {
 	vec3 world = (MODEL_MATRIX * vec4(place, 1.0)).xyz;
 	// Never thinner than a pixel, all but the very end.
 	if (dot(UV, UV) > 0.0) {
-		float broad = 0.62 * pixel * away * (1.0 - 0.35 * up_blade) - half_blade * wide * (1.0 - up_blade);
+		float broad = 0.62 * pixel * away * (1.0 - 0.35 * up_blade) - half_blade * wide * (1.0 - 0.8 * up_blade);
 		world += normalize(mat3(MODEL_MATRIX) * along) * max(broad, 0.0);
 	}
 	// The gusts are seen as they go over the grass, and in them each blade shakes by itself.
 	float high = (world.y - root.y);
 	vec2 gone_by = root.xz - WIND * TIME * 4.2;
 	float gust = textureLod(chance, gone_by / 71.0, 1.0).x * 0.7 + textureLod(chance, gone_by.yx / 23.0, 1.0).y * 0.5;
-	float bend = (0.16 + 1.25 * smoothstep(0.35, 0.85, gust)) * INSTANCE_CUSTOM.y;
+	float bend = (0.2 + 0.95 * smoothstep(0.35, 0.85, gust)) * INSTANCE_CUSTOM.y;
 	float shake = sin(TIME * 9.0 + root.x * 7.0 + root.z * 5.0 + INSTANCE_CUSTOM.x * 40.0) * 0.12 * bend;
-	world.xz += WIND * high * (bend + shake) * up_blade * 0.75;
-	world.y -= high * 0.28 * bend * bend * up_blade;
+	// More and more towards the end, as a blade bends and not as a stick breaks.
+	world.xz += WIND * high * (bend + shake) * up_blade * up_blade * 0.62;
+	world.y -= high * 0.1 * bend * bend * up_blade * up_blade;
 	VERTEX = (VIEW_MATRIX * vec4(world, 1.0)).xyz;
 	upright = normalize((VIEW_MATRIX * vec4(0.35 * along.x, 1.0, 0.35 * along.z, 0.0)).xyz);
 	NORMAL = upright;
 	sun_seen = sun_past_the_ground(root.xz);
-	// Dark at the root and a little paler at the end; farther off they are one with the ground.
-	float close = 1.0 - ramp(0.25 * gone_metres, 0.75 * gone_metres, away);
-	tone = COLOR.rgb * mix(1.0, mix(0.5, 1.4, up_blade), close) * (1.0 + 0.25 * bend * up_blade * close);
+	// Dark at the root and pale at the end, as long as a blade is as broad as a pixel. When it is less, its end is seen as a row of dots: then it has the
+	// ground's own colour, all of it, and nothing is seen to sparkle.
+	float seen = clamp(1.5 * half_blade * wide / (pixel * away) - 0.35, 0.0, 1.0);
+	float close = seen * (1.0 - ramp(0.25 * gone_metres, 0.75 * gone_metres, away));
+	tone = COLOR.rgb * mix(INSTANCE_CUSTOM.z, 1.0, close) * mix(1.0, mix(0.5, 1.35, up_blade), close) * (1.0 + 0.25 * bend * up_blade * close);
 }
 
 void light() {

@@ -93,7 +93,7 @@ public sealed class HighlandRocks
             return;
         }
 
-        Lay(x, z, new Vector3((float)size, (float)(size * (0.62 + (0.3 * Chance(n + 2, 1)))), (float)(size * (0.7 + (0.35 * Chance(n + 3, 1))))), 0.36, n);
+        Lay(x, z, new Vector3((float)size, (float)(size * (0.62 + (0.3 * Chance(n + 2, 1)))), (float)(size * (0.7 + (0.35 * Chance(n + 3, 1))))), 0.42, n);
         var beside = 2 + (int)(5 * Chance(n + 4, 1));
         for (var i = 0; i < beside; i++)
         {
@@ -117,7 +117,7 @@ public sealed class HighlandRocks
         if (IsFree(x, z, size))
         {
             // They lean as the bedrock does under all of the place, and stand up on the side that the ice came from.
-            Lay(x, z, new Vector3((float)size, (float)(size * (0.26 + (0.2 * Chance(n + 1, 2)))), (float)(size * 0.8)), 0.3, n, lean: 0.16);
+            Lay(x, z, new Vector3((float)size, (float)(size * (0.26 + (0.2 * Chance(n + 1, 2)))), (float)(size * 0.8)), 0.42, n, lean: 0.16);
         }
     });
 
@@ -134,7 +134,7 @@ public sealed class HighlandRocks
         Each(0.72, SmallReachMetres, 4, (x, z, n) =>
         {
             var seen = cover.At(x, z);
-            if (Chance(n, 4) < 0.2 * (1 - seen.Grown) * (1 - (0.8 * seen.Mark.Bare)))
+            if (Chance(n, 4) < 0.18 * (1 - seen.Grown) * (1 - (0.8 * seen.Mark.Bare)))
             {
                 LayRound(x, z, 0.035 + (0.075 * Chance(n + 1, 4)), 0.3, n);
             }
@@ -243,13 +243,13 @@ public sealed class HighlandRocks
     /// <summary>What has come down: in heaps under where the edge is most broken, the largest farthest out.</summary>
     private void LayFallen()
     {
-        for (var i = 0; i < 210; i++)
+        for (var i = 0; i < 300; i++)
         {
             var n = 16 * i;
             var heap = (int)(6 * Chance(n, 11));
-            var along = ((heap + 0.5 + (0.5 * (Chance(heap, 12) - 0.5))) * 12.4) - 38 + (3.4 * (Chance(n + 1, 11) - Chance(n + 2, 11)) * 1.6);
+            var along = ((heap + 0.5 + (0.5 * (Chance(heap, 12) - 0.5))) * 12.4) - 38 + (4.6 * (Chance(n + 1, 11) - Chance(n + 2, 11)));
             var share = HighlandGround.EdgeShare(along);
-            var size = (0.1 + (1.05 * Math.Pow(Chance(n + 3, 11), 2.6))) * (0.4 + (0.6 * share));
+            var size = (0.1 + (1.3 * Math.Pow(Chance(n + 3, 11), 2.3))) * (0.4 + (0.6 * share));
             var line = -0.3 - (4.6 * Math.Pow(Chance(n + 4, 11), 1.5) * (0.55 + (0.6 * size)));
             var (x, z) = ground.OnEdge(along, line);
             if (share < 0.1 || !IsFree(x, z, size))

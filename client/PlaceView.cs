@@ -120,7 +120,7 @@ public partial class PlaceView : VBoxContainer
         visit!.Move(delta);
         ground.ShadeLast(new StandsOn(figure.Node.Position, 0.42f, 0.55f));
         camera.Place(ground);
-        light.DrawFinest(camera.Distance);
+        light.LookFrom(camera.Node.Position, camera.Distance);
         // The picture may be worked out smaller than it is shown.
         growth!.LookFrom(camera.Node.Position, 2 * Mathf.Tan(Mathf.DegToRad(camera.Node.Fov) / 2) / (viewport.Size.Y * viewport.Scaling3DScale));
     }
