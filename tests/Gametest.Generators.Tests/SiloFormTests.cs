@@ -292,6 +292,15 @@ public class SiloFormTests
             select $"the {one.Name} goes through the {other.Name}");
     }
 
+    [Theory]
+    [MemberData(nameof(Indexes))]
+    public void TheClampsAreClearOfTheLocksPosts(int i)
+    {
+        var parts = SiloForm.Build(States[i]).ToDictionary(p => p.Name, p => new MeshGeometry.Solid(p.Mesh));
+        Assert.Equal(States[i].IsCut, parts.ContainsKey("clamps"));
+        Assert.False(States[i].IsCut && MeshGeometry.Meet(parts["clamps"], parts["lock posts"]));
+    }
+
     [Fact]
     public void ALadderReachesFromTheGroundToTheGrille()
     {

@@ -35,12 +35,12 @@ public static partial class SiloForm
     // How far past the keeper's middle the bar goes.
     private const double BarPast = 40;
     private const double BarOut = 82;
-    private const double BarDrawn = 185;
+    private const double BarDrawn = 215;
     private const double BarHigh = 200;
     private const double BarThick = 70;
 
-    // The clamps along the rail, to the left of the bar when it is up.
-    private static readonly double[] ClampsAt = [-330, 30];
+    // The clamps along the rail, to the left of the bar when it is up, and clear of the keeper's post.
+    private static readonly double[] ClampsAt = [-300, 30];
 
     private static (double U, double V)[] FrontRim => CutRectangle(-FrontHalf, FrontHalf, FrontLow, FrontHigh, 100);
 
@@ -200,7 +200,7 @@ public static partial class SiloForm
 
         // The bar: in the keeper; or drawn out and up, a little past upright; or a stub, with the rest fallen out over the edge.
         const double whole = HubAt - KeeperAt + BarPast;
-        const double stub = 150;
+        const double stub = 120;
         const double rest = whole - stub - 20;
         yield return new("lock bar", CarbineShapes.Join(sides.SelectMany(s =>
         {
