@@ -58,6 +58,9 @@ public partial class Bench : Control
     private Node3D? shown;
     private int shownCount;
     private TargetView? target;
+
+    // How used the target was when its view was last closed, and which copy; null before that.
+    private Wear? lastWear;
     private Button targetButton = null!;
     private OptionButton forms = null!;
     private Label overall = null!;
@@ -227,7 +230,7 @@ public partial class Bench : Control
         Clear(SingleFrame);
         view.Visible = false;
         targetButton.SetPressedNoSignal(true);
-        target = new TargetView(scripted);
+        target = new TargetView(scripted, lastWear);
         view.GetParent().AddChild(target);
         target.FormSwitched += OfferForms;
         OfferForms();
@@ -236,7 +239,12 @@ public partial class Bench : Control
 
     private void CloseTarget()
     {
-        target?.Free();
+        if (target is not null)
+        {
+            lastWear = target.Worn with { Only = null };
+            target.Free();
+        }
+
         target = null;
         view.Visible = true;
         targetButton.SetPressedNoSignal(false);

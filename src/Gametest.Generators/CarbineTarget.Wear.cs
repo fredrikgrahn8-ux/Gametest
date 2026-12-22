@@ -32,7 +32,10 @@ public static partial class CarbineTarget
         return
         [
             Touch("grip hand", At(grip.X + 46 * sin, grip.Y + 46 * cos), At(grip.X - 28 * sin, grip.Y - 28 * cos), 34, 1),
-            Touch("support hand", At(support.X - 40, support.Y + 6), At(support.X + 40, support.Y + 6), 40, 1),
+            // Under the handguard and along both its sides, from outside: the barrel within it is touched by nobody.
+            Touch("support hand", At(support.X - 40, support.Y - 6), At(support.X + 40, support.Y - 6), 21, 1),
+            Touch("support hand", At(support.X - 40, support.Y + 9, 26), At(support.X + 40, support.Y + 9, 26), 18, 1),
+            Touch("support hand", At(support.X - 40, support.Y + 9, -26), At(support.X + 40, support.Y + 9, -26), 18, 1),
             Touch("cheek", At(m.Butt + 30, m.Top - 4), At(m.Butt + 0.52 * m.Stock - 30, m.Top - 4), 30, 0.9),
             Touch("trigger", At(m.TriggerX - 1, -m.Top - 8), At(m.TriggerX + 2, -m.Top - 24), 14, 1),
             Touch("fire selector", At(selectorX - 10, selectorY, -21), At(selectorX + 6, selectorY, -21), 17, 1),
@@ -76,7 +79,13 @@ public static partial class CarbineTarget
         WearPlace Knock(string name, Vector3 from, Vector3 to, double radius, double strength) =>
             new(name, WearCause.Edges, from, to, M(radius), (float)strength);
         var (toe, heel, foot) = (-m.Top - 43, m.Top + 2, MagazineMiddle(m, m.Magazine));
-        const double tube = 52;
+        // Round the rims of the sight's tube, which are wider in front, as in Sight.
+        IEnumerable<WearPlace> Rim(string name, double x, double radius, double strength) => Enumerable.Range(0, 6).Select(i =>
+        {
+            var (sin, cos) = Math.SinCos(Math.PI / 3 * i);
+            var point = At(x, m.SightAxis + radius * cos, radius * sin);
+            return Knock(name, point, point, 16, strength);
+        });
         return
         [
             Knock("butt toe", At(3 - m.Stock, toe), At(3 - m.Stock, toe), 45, 1),
@@ -90,8 +99,8 @@ public static partial class CarbineTarget
             Knock("receiver ridge", At(6, m.Shoulder - 3, 18), At(m.Receiver - 4, m.Shoulder - 3, 18), 11, 0.35),
             Knock("side plate", At(m.PortBack, (m.PortTop + m.PortBottom) / 2, -23), At(m.PortFront, (m.PortTop + m.PortBottom) / 2, -23), 15, 0.6),
             Knock("stock tube", At(m.Butt + 0.52 * m.Stock, m.Top - 12), At(-18, m.Top - 12), 30, 0.6),
-            Knock("sight front", At(m.Receiver / 2 + tube, m.SightAxis), At(m.Receiver / 2 + tube, m.SightAxis), 27, 0.7),
-            Knock("sight rear", At(m.Receiver / 2 - tube, m.SightAxis), At(m.Receiver / 2 - tube, m.SightAxis), 26, 0.5),
+            .. Rim("sight front", m.Receiver / 2 + 51, 18, 0.7),
+            .. Rim("sight rear", m.Receiver / 2 - 51, 17.5, 0.5),
         ];
     }
 

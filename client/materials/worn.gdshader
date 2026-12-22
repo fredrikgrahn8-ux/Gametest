@@ -223,12 +223,14 @@ void fragment() {
 		float knocked = 0.55 + 1.2 * near.x + 0.35 * around.g;
 		float patches = 0.55 * broad.x + 0.45 * mid.x;
 		float wide = rubbed * proud * ramp(0.1, 0.35, proud) * knocked * (2.4 + 1.6 * coat) * ramp(0.65 - 0.2 * rubbed, 0.73 - 0.15 * rubbed, patches + 0.08 * near.x) * (0.1 + 1.8 * mid.z);
-		float through = wide - from_edge * (0.5 + mix(0.5, fine.x, 0.35 + 0.65 * coat)) - 0.5 + 0.3 * ramp(0.0, 0.3, wide);
+		// So far under nought it is without a cause that neither the soft border below nor a pixel from afar reaches it.
+		float idle = max(0.9, crisp + 0.2);
+		float through = wide - from_edge * (0.5 + mix(0.5, fine.x, 0.35 + 0.65 * coat)) - mix(idle, 0.5, ramp(0.0, 0.3, rubbed)) + 0.3 * ramp(0.0, 0.3, wide);
 		// Chips grow out of the worn line, and few stand free.
 		float chipped = coat * rubbed * min(proud * 1.5, 1.0) * knocked * (1.0 - ramp(0.5, 3.2, from_edge));
-		through = max(through, (0.55 * mid.y + 0.25 * fine.y + 0.2 * broad.y - 1.12 + 0.12 * min(3.0 * chipped, 1.0) + 0.42 * min(chipped, 1.0)) * 2.8);
+		through = max(through, (0.55 * mid.y + 0.25 * fine.y + 0.2 * broad.y - 1.12 + 0.12 * min(3.0 * chipped, 1.0) + 0.42 * min(chipped, 1.0)) * 2.8 - idle * (1.0 - ramp(0.0, 0.3, rubbed)));
 		// Hands take a coat too, last of all.
-		through = max(through, (coat * held * (0.8 + 0.4 * proud) - 1.2 + 0.4 * mid.x + 0.35 * broad.x + 0.2 * fine.z) * 2.2);
+		through = max(through, (coat * held * (0.8 + 0.4 * proud) - 1.2 + 0.4 * mid.x + 0.35 * broad.x + 0.2 * fine.z) * 2.2 - idle * (1.0 - ramp(0.0, 0.3, wear_one.y)));
 
 		// A coat is thinned and polished before it breaks.
 		float thinned = coat * ramp(-2.2, 0.0, through) * ramp(0.0, 0.3, rubbed);
@@ -321,6 +323,6 @@ void fragment() {
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * MODEL_MATRIX * vec4(rounded + bumps, 0.0)).xyz);
 	ALBEDO = tone;
 	METALLIC = metal;
-	ROUGHNESS = rough;
+	ROUGHNESS = min(rough, 1.0);
 	SPECULAR = shine;
 }

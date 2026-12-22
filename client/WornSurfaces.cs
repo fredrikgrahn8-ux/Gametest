@@ -53,8 +53,8 @@ internal readonly record struct Finish(string Colour, float Metallic, float Roug
 
 /// <summary>
 /// The surfaces of one detailed carbine: a material for each part, and two grids round the whole carbine, of its
-/// crevices and of the places that are touched, rubbed and sooted. What differs from copy to copy, how far each cause has come and
-/// the seed, is given to the instances and not to the materials: seven numbers, and there is room for one more.
+/// crevices and of the places that are touched, rubbed and sooted. What differs from copy to copy, how far each cause has
+/// come and the seed, is given to the instances and not to the materials: seven numbers, and there is room for one more.
 /// </summary>
 internal sealed class WornSurfaces : IDisposable
 {
@@ -136,10 +136,11 @@ internal sealed class WornSurfaces : IDisposable
     {
         var material = NewMaterial(part);
         materials.Add(material);
+        var mesh = MeshAdapter.ToArrayMesh(EdgedMesh.Of(part.Mesh, CreaseDegrees));
         var instance = new MeshInstance3D
         {
             Name = part.Name,
-            Mesh = MeshAdapter.ToArrayMesh(EdgedMesh.Of(part.Mesh, CreaseDegrees)),
+            Mesh = mesh,
             MaterialOverride = material,
         };
         Show(instance, Wear.None);

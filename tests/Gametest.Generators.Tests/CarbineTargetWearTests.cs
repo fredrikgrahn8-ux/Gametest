@@ -72,14 +72,25 @@ public class CarbineTargetWearTests
         var touches = CarbineTarget.Touches(recipe);
         void On(string name, Point2 frozen, float most)
         {
-            var place = touches.Single(t => t.Name == name);
+            var place = touches.Where(t => t.Name == name).MinBy(t => t.Distance(new Vector3(frozen.X, frozen.Y, 0) * Millimetre))!;
             Assert.InRange(place.Distance(new Vector3(frozen.X, frozen.Y, 0) * Millimetre), 0, most * Millimetre);
             Assert.Equal(1f, place.Strength, 1e-6f);
         }
 
-        // The support hand is a little above its point, which is on the handguard's underside.
+        // The support hand is a little under its point, which is on the handguard's underside.
         On("grip hand", measures.GripHand, 0.1f);
         On("support hand", measures.SupportHand, 6.1f);
+    }
+
+    [Fact]
+    public void NoHandReachesTheBarrelInsideTheHandguard()
+    {
+        foreach (var recipe in Ends.Concat(Enumerable.Range(0, 20).Select(CarbineFormTests.Recipe)))
+        {
+            var barrel = new MeshGeometry.Solid(CarbineTarget.Build(recipe).Single(p => p.Name == "barrel").Mesh);
+            Assert.All(CarbineTarget.Touches(recipe), p =>
+                Assert.True(Nearest(p, barrel) >= p.Radius, $"{p.Name} reaches the barrel: {recipe}"));
+        }
     }
 
     [Fact]
@@ -144,20 +155,44 @@ public class CarbineTargetWearTests
         Assert.Throws<ArgumentNullException>(() => CarbineTarget.Touches(CarbineFormTests.Recipe(0))[0].MayReach(null!));
     }
 
-    /// <summary>A good part of the place's radius must be left where its line passes the nearest surface of its part.</summary>
+    /// <summary>Where a place is nearest its part, there must be at least 0.6 left of its strength.</summary>
     private static void AssertOnTheirParts(CarbineRecipe recipe)
     {
         var parts = CarbineTarget.Build(recipe).ToDictionary(p => p.Name, p => new MeshGeometry.Solid(p.Mesh));
         foreach (var place in CarbineTarget.WearPlaces(recipe))
         {
-            // Points spread over every triangle, close enough together for the smallest radius.
-            var nearest = parts[PartOf[place.Name]].Triangles
-                .SelectMany(t => Enumerable.Range(0, 12 * 12)
-                    .Select(k => (U: k % 12 / 11f, V: k / 12 / 11f))
-                    .Where(w => w.U + w.V <= 1.001f)
-                    .Select(w => t.A + w.U * (t.B - t.A) + w.V * (t.C - t.A)))
-                .Min(place.Distance);
-            Assert.True(nearest < 0.75f * place.Radius, $"{place.Name} is {nearest * 1000:F1} mm from its part: {recipe}");
+            var part = Math.Min(Nearest(place, parts[PartOf[place.Name]]) / place.Radius, 1);
+            var left = (1 - part * part) * (1 - part * part);
+            Assert.True(left >= 0.6f, $"{place.Name} has {left:F2} of its strength left at its part: {recipe}");
         }
+    }
+
+    /// <summary>How far a place's line is from a part's surface, measured from points spread along the line.</summary>
+    private static float Nearest(WearPlace place, MeshGeometry.Solid part)
+    {
+        const int steps = 24;
+        var nearest = float.PositiveInfinity;
+        for (var i = 0; i <= (place.From == place.To ? 0 : steps); i++)
+        {
+            var point = Vector3.Lerp(place.From, place.To, i / (float)steps);
+            nearest = part.Triangles.Aggregate(nearest, (least, t) => MathF.Min(least, Vector3.Distance(point, OnTriangle(point, t))));
+        }
+
+        return nearest;
+    }
+
+    /// <summary>The triangle's point nearest another: straight in on its plane, or on one of its sides.</summary>
+    private static Vector3 OnTriangle(Vector3 point, MeshGeometry.Triangle t)
+    {
+        var onPlane = point - Vector3.Dot(point - t.A, t.Normal) * t.Normal;
+        bool Within(Vector3 from, Vector3 to) => Vector3.Dot(Vector3.Cross(to - from, onPlane - from), t.Normal) >= 0;
+        if (Within(t.A, t.B) && Within(t.B, t.C) && Within(t.C, t.A))
+        {
+            return onPlane;
+        }
+
+        Vector3 OnSide(Vector3 from, Vector3 to) =>
+            from + Math.Clamp(Vector3.Dot(point - from, to - from) / (to - from).LengthSquared(), 0f, 1f) * (to - from);
+        return new[] { OnSide(t.A, t.B), OnSide(t.B, t.C), OnSide(t.C, t.A) }.MinBy(p => Vector3.DistanceSquared(p, point));
     }
 }

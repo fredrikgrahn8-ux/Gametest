@@ -12,9 +12,10 @@ namespace Gametest.Client;
 /// the light stand still, so what is seen is always lit from the viewer's upper left. The left mouse button turns it,
 /// the wheel zooms, the right or the middle button moves it, and a double click goes back to the start view, obliquely
 /// from the front right. A slider wears the target, from new to hard used, and a button takes another copy, which has
-/// been used as much but not in the very same spots; today's carbine does not wear. One switch changes between today's carbine (<see cref="CarbineForm"/>) and the target in the
-/// same place, another between the sheet's flat light and daylight; neither moves the camera. Until it is zoomed or
-/// moved by hand the whole carbine is kept in the picture, as large as it can be in the start view.
+/// been used as much but not in the very same spots; today's carbine does not wear. One switch changes between today's
+/// carbine (<see cref="CarbineForm"/>) and the target in the same place, another between the sheet's flat light and
+/// daylight; neither moves the camera. Until it is zoomed or moved by hand the whole carbine is kept in the picture, as
+/// large as it can be in the start view.
 /// </summary>
 /// <remarks>
 /// Opened by the bench's button Target, or by <c>--bench=target</c>, which also prints
@@ -98,6 +99,8 @@ public partial class TargetView : VBoxContainer
     private Camera3D camera = null!;
     private Node3D held = null!;
 
+    // Whether a build has come through, so that the camera has been placed.
+    private bool everShown;
     private Node3D? today;
     private Node3D? target;
     private Aabb bounds;
@@ -123,14 +126,17 @@ public partial class TargetView : VBoxContainer
 
     /// <summary>For Godot, which wants every node to have a constructor without parameters.</summary>
     public TargetView()
-        : this(false)
+        : this(false, null)
     {
     }
 
-    /// <summary>A view; <paramref name="scripted"/> when the command line opened it, whose options are then followed.</summary>
-    public TargetView(bool scripted)
+    /// <summary>A view of the target, as used as <paramref name="worn"/>, or carried without it.</summary>
+    /// <param name="scripted">Whether the command line opened it, whose options are then followed.</param>
+    /// <param name="worn">How used the target was when a view was last closed.</param>
+    internal TargetView(bool scripted, Wear? worn)
     {
         this.scripted = scripted;
+        wear = worn ?? wear;
         if (scripted)
         {
             var args = OS.GetCmdlineUserArgs();
@@ -174,6 +180,9 @@ public partial class TargetView : VBoxContainer
     /// <summary>The switch between today's carbine and the target was changed.</summary>
     public event Action? FormSwitched;
 
+    /// <summary>How used the target is, and which copy.</summary>
+    internal Wear Worn => wear;
+
     /// <summary>Whether the target is shown, and not today's carbine.</summary>
     public bool ShowsTarget => showsTarget;
 
@@ -203,7 +212,8 @@ public partial class TargetView : VBoxContainer
     {
         var (own, window) = (viewport.GetViewportRid(), GetViewport().GetViewportRid());
         var graphics = RenderingServer.ViewportGetMeasuredRenderTimeGpu(own) + RenderingServer.ViewportGetMeasuredRenderTimeGpu(window);
-        var processor = RenderingServer.GetFrameSetupTimeCpu() + RenderingServer.ViewportGetMeasuredRenderTimeCpu(own) + RenderingServer.ViewportGetMeasuredRenderTimeCpu(window);
+        var processor = RenderingServer.GetFrameSetupTimeCpu()
+            + RenderingServer.ViewportGetMeasuredRenderTimeCpu(own) + RenderingServer.ViewportGetMeasuredRenderTimeCpu(window);
         workMs += Math.Max(graphics, processor);
         workFrames++;
         workSeconds += delta;
@@ -231,7 +241,7 @@ public partial class TargetView : VBoxContainer
     /// </summary>
     public void ShowCarbines(CarbineRecipe recipe, CarbineStyle style)
     {
-        var first = target is null;
+        var first = !everShown;
         DropCarbines();
 
         var clock = Stopwatch.StartNew();
@@ -239,8 +249,19 @@ public partial class TargetView : VBoxContainer
         clock.Stop();
 
         var todays = CarbineForm.Build(recipe, style);
-        target = scene.AddTarget(held, recipe, parts, wear);
-        today = scene.AddToday(held, todays);
+        try
+        {
+            target = scene.AddTarget(held, recipe, parts, wear);
+            today = scene.AddToday(held, todays);
+        }
+        catch
+        {
+            // Nothing half made is left behind: neither its nodes nor what they were made of.
+            DropCarbines();
+            throw;
+        }
+
+        everShown = true;
         points = TargetScene.Corners(parts.Select(p => p.Mesh).Concat(todays.Select(p => p.Mesh)));
         bounds = TargetScene.Bounds(points);
         ApplyForm();
@@ -276,8 +297,12 @@ public partial class TargetView : VBoxContainer
 
     private void DropCarbines()
     {
-        target?.Free();
-        today?.Free();
+        // All that is held, also what an unfinished build has put there.
+        foreach (var form in held.GetChildren())
+        {
+            form.Free();
+        }
+
         target = null;
         today = null;
         scene.DropMeshes();
