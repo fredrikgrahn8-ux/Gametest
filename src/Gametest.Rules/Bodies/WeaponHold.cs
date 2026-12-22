@@ -66,10 +66,9 @@ public static class WeaponHold
         const int steps = 24;
         const float farthest = 1.1f;
         const float unwilling = 1f;
-        var line = Vector3.Normalize(wrist - shoulder);
-        var straight = wish - (Vector3.Dot(wish, line) * line);
-        var first = Vector3.Normalize(straight);
-        var apart = Math.Min(Vector3.Distance(shoulder, wrist), upper + fore);
+        var line = Limb.Direction(wrist - shoulder, Vector3.UnitZ);
+        var first = Limb.Across(wish, line);
+        var apart = Math.Clamp(Vector3.Distance(shoulder, wrist), 1e-3f, upper + fore);
         var along = ((apart * apart) + (upper * upper) - (fore * fore)) / (2 * apart);
         var aside = MathF.Sqrt(Math.Max((upper * upper) - (along * along), 0));
         var (best, least) = (first, float.PositiveInfinity);
@@ -77,7 +76,7 @@ public static class WeaponHold
         {
             var gone = farthest * i / steps;
             var points = Vector3.Transform(first, Quaternion.CreateFromAxisAngle(line, gone));
-            var forearm = Vector3.Normalize(wrist - (shoulder + (along * line) + (aside * points)));
+            var forearm = Limb.Direction(wrist - (shoulder + (along * line) + (aside * points)), line);
             var bent = MathF.Acos(Math.Clamp(Vector3.Dot(forearm, fingers), -1, 1));
             var cost = (bent * bent) + (unwilling * unwilling * gone * gone);
             if (cost < least)
@@ -103,19 +102,22 @@ public static class WeaponHold
     /// <param name="eye">The eye from the head's joint, with the head turned as it will be.</param>
     public static Vector3 HeadBehindSight(Vector3 neck, float shortest, float longest, Vector3 sight, Vector3 aim, Vector3 eye)
     {
-        // The line that the head's joint is on when the eye is on the sight's.
+        // The line that the head's joint is on when the eye is on the sight's, and how far along it is nearest the neck.
         var foremost = sight - eye;
-        var nearest = foremost + (Math.Min(Vector3.Dot(neck - foremost, aim), 0) * aim);
-        var apart = Vector3.Distance(neck, nearest);
-        if (apart >= longest)
+        var beside = Vector3.Dot(neck - foremost, aim);
+        var apart = Vector3.Distance(neck, foremost + (beside * aim));
+        var along = Math.Min(beside + Reach(longest, apart), 0);
+        var head = foremost + (along * aim);
+        var away = Vector3.Distance(neck, head);
+        if (away > longest)
         {
-            return neck + (longest / apart * (nearest - neck));
+            return neck + (longest / away * (head - neck));
         }
 
-        var forward = Math.Min(MathF.Sqrt((longest * longest) - (apart * apart)), Vector3.Dot(foremost - nearest, aim));
         // Nearer the neck than the neck is long, the head goes back along the line instead.
-        return (forward * forward) + (apart * apart) >= shortest * shortest
-            ? nearest + (forward * aim)
-            : nearest - (MathF.Sqrt((shortest * shortest) - (apart * apart)) * aim);
+        return away >= shortest ? head : foremost + ((beside - Reach(shortest, apart)) * aim);
+
+        // How far along the line a neck so long comes to either side.
+        static float Reach(float length, float apart) => MathF.Sqrt(Math.Max((length * length) - (apart * apart), 0));
     }
 }

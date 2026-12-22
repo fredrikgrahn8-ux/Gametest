@@ -1,28 +1,85 @@
+using System.Numerics;
 using Gametest.Logic;
 
 namespace Gametest.Generators;
 
-/// <summary>What a part of the detailed carbine is made of, as it looks.</summary>
-public enum TargetSurface
+/// <summary>
+/// What a body of the detailed carbine is made of and how that has been treated, which with the <see cref="CarbineFinish"/>
+/// is all that says how it looks and wears. The client has one surface for each, and refuses to start without. A new look is one more name here, last, and
+/// one more surface there; it is not a rule about a body's name.
+/// </summary>
+public enum Treatment
 {
-    /// <summary>Bare or blued steel.</summary>
-    Steel,
+    /// <summary>Treated steel, mid-grey: small controls.</summary>
+    TreatedSteel,
 
-    /// <summary>Metal with a coat of matt paint.</summary>
+    /// <summary>Steel blued dark, as a barrel.</summary>
+    BluedSteel,
+
+    /// <summary>Steel with a dark, dull phosphate coat, as a rail.</summary>
+    PhosphatedSteel,
+
+    /// <summary>Cast steel, dark and a little coarse.</summary>
+    CastSteel,
+
+    /// <summary>Steel that has been hot many times.</summary>
+    HeatedSteel,
+
+    /// <summary>Bright polished steel that other parts slide on.</summary>
+    PolishedSteel,
+
+    /// <summary>Turned steel with a fine finish, as a handle.</summary>
+    TurnedSteel,
+
+    /// <summary>Plated steel, a little brown: pins.</summary>
+    PlatedSteel,
+
+    /// <summary>Hardened steel, dark and smooth, as a trigger.</summary>
+    HardenedSteel,
+
+    /// <summary>Anodised light metal, bluish grey.</summary>
+    AnodisedMetal,
+
+    /// <summary>The same, near black.</summary>
+    BlackAnodisedMetal,
+
+    /// <summary>Metal with a coat of matt paint, in the carbine's colour.</summary>
     Painted,
 
-    /// <summary>Hard plastic.</summary>
-    Polymer,
+    /// <summary>The same in a darker shade, for what carries the rest.</summary>
+    PaintedDark,
+
+    /// <summary>Moulded hard plastic.</summary>
+    Moulded,
+
+    /// <summary>The same with a line along the middle, where the mould's halves met.</summary>
+    MouldedInHalves,
+
+    /// <summary>The same with a stippled side for the hand.</summary>
+    MouldedForTheHand,
 
     /// <summary>Soft rubber.</summary>
     Rubber,
 
-    /// <summary>A lens.</summary>
+    /// <summary>A lens or a pane.</summary>
     Glass,
+
+    /// <summary>Bare steel as the torch and the grinder left it: weld beads, plates that nobody has painted.</summary>
+    RawSteel,
+
+    /// <summary>Wood worked to the hand and oiled. Its grain runs along the bore.</summary>
+    Wood,
 }
 
-/// <summary>One part of the detailed carbine: closed, but possibly of several closed pieces, such as a rail and its teeth.</summary>
-public sealed record TargetPart(string Name, Mesh Mesh, TargetSurface Surface);
+/// <summary>One body of the detailed carbine: closed, but possibly of several closed pieces, such as a rail and its teeth.</summary>
+/// <param name="Name">What it is. No two on one carbine are the same, but the name says nothing of how it looks.</param>
+/// <param name="Mesh">Its form, in metres.</param>
+/// <param name="Treatment">What it is made of.</param>
+public sealed record TargetPart(string Name, Mesh Mesh, Treatment Treatment)
+{
+    /// <summary>The way it was worked, of length 1: a wood's grain. It is along the bore if nothing else is said.</summary>
+    public Vector3 Along { get; init; } = Vector3.UnitX;
+}
 
 /// <summary>
 /// The detailed carbine: the trial of how far the generators reach. It is built from the same recipe and the same
@@ -31,114 +88,45 @@ public sealed record TargetPart(string Name, Mesh Mesh, TargetSurface Surface);
 /// where they meet.
 /// </summary>
 /// <remarks>
-/// The form is worked out in doubles and in millimetres, and rounded to metres in floats only when a mesh is made. The
-/// parts are in one file for each of the blueprint's slots.
+/// The form is worked out in doubles and in millimetres, and rounded to metres in floats only when a mesh is made. What is
+/// common to all carbines is here, in one file for each of the blueprint's slots; what can be chosen is in
+/// <see cref="CarbineLibrary"/>, and how the two meet in <see cref="CarbineJoint"/>.
 /// </remarks>
 public static partial class CarbineTarget
 {
-    /// <summary>Builds the parts, slot by slot: receiver, mechanism, barrel, stock, grip and magazine, sight.</summary>
-    public static IReadOnlyList<TargetPart> Build(CarbineRecipe r)
+    /// <summary>Builds the standard carbine.</summary>
+    public static IReadOnlyList<TargetPart> Build(CarbineRecipe r) => Build(r, CarbineLibrary.Standard);
+
+    /// <summary>
+    /// Builds the bodies: those of <see cref="Common"/>, and then those of the chosen parts slot by slot. The finish says what
+    /// some of the common ones are made of, and nothing of the form; without one it is the standard's.
+    /// </summary>
+    public static IReadOnlyList<TargetPart> Build(CarbineRecipe r, CarbineParts parts, CarbineFinish? finish = null)
     {
         ArgumentNullException.ThrowIfNull(r);
-        var m = new Layout(r);
-        return
-        [
-            .. Receiver(m),
-            .. Mechanism(m),
-            .. Barrel(m),
-            .. Stock(m),
-            .. GripAndMagazine(m),
-            .. Sight(m),
-        ];
+        ArgumentNullException.ThrowIfNull(parts);
+        var m = new CarbineLayout(r);
+        return [.. Common(m, parts, finish), .. parts.All.SelectMany(p => p.Build(m))];
     }
 
-    /// <summary>The recipe's numbers and the places the slots share, in millimetres.</summary>
-    private sealed class Layout(CarbineRecipe r)
+    /// <summary>
+    /// What every carbine has: spine, receiver, mechanism, rail, bands, barrel, grip and magazine. The parts only say how far
+    /// the spine and the barrel go, and where the rail is bare.
+    /// </summary>
+    public static IReadOnlyList<TargetPart> Common(CarbineLayout m, CarbineParts parts, CarbineFinish? finish = null)
     {
-        /// <summary>The receiver's length: its front face is here.</summary>
-        public double Receiver { get; } = r.ReceiverMm;
-
-        /// <summary>The barrel's length, and the muzzle at the end of it.</summary>
-        public double Barrel { get; } = r.BarrelMm;
-
-        public double Muzzle => Receiver + Barrel;
-
-        public double BarrelRadius { get; } = r.BarrelDiameterTenthMm / 20.0;
-
-        public double Height { get; } = r.ReceiverHeightMm;
-
-        /// <summary>The receiver's top; its underside is as far below the bore.</summary>
-        public double Top => Height / 2;
-
-        public double Stock { get; } = r.StockMm;
-
-        /// <summary>The front of the butt pad, where what the stock is made of ends.</summary>
-        public double Butt => -Stock + 16;
-
-        public double Magazine { get; } = r.MagazineMm;
-
-        /// <summary>The height of the sight's axis: the sight line's.</summary>
-        public double SightAxis => Top + r.SightHeightMm;
-
-        /// <summary>The seam between the receiver's halves.</summary>
-        public double Seam => -0.2 * Height;
-
-        /// <summary>The receiver's shoulders, over which the spine is raised.</summary>
-        public double Shoulder => Top - 11;
-
-        /// <summary>The upper and lower edge of the ejection port, and of the tier of the receiver that it is in.</summary>
-        public double PortTop => 0.14 * Height;
-
-        public double PortBottom => -0.11 * Height;
-
-        /// <summary>The top of the rail on the receiver.</summary>
-        public double RailTop => Top + 5.5;
-
-        /// <summary>Where the grip's axis meets the receiver's underside, as in the frozen measures.</summary>
-        public double GripX => 0.25 * Receiver;
-
-        /// <summary>The grip's lean as the sine and cosine of its angle.</summary>
-        public (double Sin, double Cos) Lean { get; } = Math.SinCos(r.GripAngleTenthDeg / 10.0 * Math.PI / 180);
-
-        /// <summary>The middle of the magazine where it leaves the receiver.</summary>
-        public double MagazineX => 0.7 * Receiver + 10;
-
-        /// <summary>Half the magazine well's length, fore and aft of the magazine's middle.</summary>
-        public const double WellHalfLength = 38.7;
-
-        /// <summary>Half the width of the receiver's lower half.</summary>
-        public const double LowerHalf = 18.5;
-
-        /// <summary>The trigger's place: a finger's breadth ahead of the grip.</summary>
-        public double TriggerX => GripX + 45;
-
-        /// <summary>The ends of the ejection port, over the magazine.</summary>
-        public double PortBack => MagazineX - 30;
-
-        public double PortFront => MagazineX + 28;
-
-        /// <summary>The handguard's ends. It reaches back over the receiver's front, so that no barrel shows between them.</summary>
-        public double GuardBack => Receiver - 3;
-
-        public double GuardFront => Receiver + 0.58 * Barrel;
-
-        /// <summary>From the bore to the inside of the handguard, under and over the barrel.</summary>
-        public double Slot => BarrelRadius + 3;
-
-        /// <summary>The spine's top at the handguard's front: lower than on the receiver, but thick enough over the barrel.</summary>
-        public double SpineFront => Math.Max(Top - 5, Slot + 8);
-
-        /// <summary>
-        /// The handguard's underside at x. It passes the support hand's point, and rises to the front just so much that
-        /// the handguard is an eighth less high there than at the receiver.
-        /// </summary>
-        public double GuardUnderside(double x)
-        {
-            const double narrowing = 7 / 8.0;
-            var hold = Receiver + 0.3 * Barrel;
-            var deep = BarrelRadius + 20;
-            var rise = (SpineFront + deep - narrowing * (Top + deep)) / (GuardFront - hold + narrowing * (hold - GuardBack));
-            return rise * (x - hold) - deep;
-        }
+        ArgumentNullException.ThrowIfNull(m);
+        ArgumentNullException.ThrowIfNull(parts);
+        finish ??= CarbineLibrary.AllFinishes[0];
+        return
+        [
+            Spine(m, parts),
+            .. Receiver(m),
+            Rail(m, parts),
+            .. Mechanism(m),
+            .. Bands(m, finish.Bands),
+            Barrel(m, parts),
+            .. GripAndMagazine(m, finish),
+        ];
     }
 }

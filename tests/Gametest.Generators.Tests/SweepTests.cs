@@ -237,4 +237,16 @@ public class SweepTests
         Assert.Throws<ArgumentNullException>(() => Sweep.Along(path, null!, 40));
         Assert.Throws<ArgumentOutOfRangeException>(() => Sweep.Along(path, Flat, 181));
     }
+
+    [Fact]
+    public void TheEndsCanBeDividedFromTheirMiddle()
+    {
+        Vector3[] path = [Vector3.Zero, new(0.1f, 0, 0), new(0.15f, 0.05f, 0)];
+        var outline = Profiles.Ellipse(0.02f, 0.02f, 12);
+        var corner = Sweep.Along(path, outline, 40);
+        var middle = Sweep.Along(path, outline, 40, capsFromMiddle: true);
+        Assert.True(ShapeChecks.IsClosed(middle));
+        Assert.Equal(corner.Indices.Length + 3 * 2 * 2, middle.Indices.Length);
+        Assert.Equal(ShapeChecks.SignedVolume(corner), ShapeChecks.SignedVolume(middle), 1e-9);
+    }
 }

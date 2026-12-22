@@ -37,6 +37,7 @@ internal static class HandsAlbum
     public static async Task Draw(HandsView view, string folder)
     {
         Directory.CreateDirectory(folder);
+        view.Hands.Watched = true;
         var tree = view.GetTree();
         async Task Wait(int frames)
         {
@@ -57,10 +58,10 @@ internal static class HandsAlbum
                 view.Hold(pose, atOnce: true);
                 foreach (var (name, round, up, distance) in Views)
                 {
-                    view.LookAsPlayer();
+                    view.Camera.AsPlayer();
                     if (!double.IsNaN(up))
                     {
-                        view.Look(round, up, distance);
+                        view.Camera.Look(round, up, distance);
                     }
 
                     await Wait(FramesToChange);
@@ -69,7 +70,7 @@ internal static class HandsAlbum
             }
         }
 
-        view.LookAsPlayer();
+        view.Camera.AsPlayer();
         view.ShowTime("14:00");
         view.Walk(true);
         foreach (var pose in Enum.GetValues<HoldPose>())
@@ -77,11 +78,11 @@ internal static class HandsAlbum
             view.Hold(pose, atOnce: true);
             await WaitSeconds(WalkSeconds);
             view.Save(Path.Combine(folder, $"{pose.ToString().ToLowerInvariant()}-walk-player.png"));
-            view.Look(110, 8, 2.6);
+            view.Camera.Look(110, 8, 2.6);
             await Wait(3);
             view.Save(Path.Combine(folder, $"{pose.ToString().ToLowerInvariant()}-walk-side.png"));
             Print("walking", pose, view);
-            view.LookAsPlayer();
+            view.Camera.AsPlayer();
         }
 
         view.Walk(false);
@@ -108,10 +109,10 @@ internal static class HandsAlbum
                      ("dusk, standing", "17:05", false, double.NaN), ("day, close", "14:00", false, 0.55),
                  })
         {
-            view.LookAsPlayer();
+            view.Camera.AsPlayer();
             if (!double.IsNaN(distance))
             {
-                view.Look(-75, 5, distance);
+                view.Camera.Look(-75, 5, distance);
             }
 
             view.ShowTime(hour);
@@ -124,10 +125,22 @@ internal static class HandsAlbum
 
     private static void Print(string what, HoldPose pose, HandsView view)
     {
-        var (right, left, eye) = view.Hands.Held;
+        var (right, left, eye, settled, tilt) = view.Hands.Held;
         static string Hand(HandHold h) => string.Create(
             CultureInfo.InvariantCulture, $"{h.FromPointMm:F0} mm from its point, arm {h.ArmUsed:P0}, wrist {h.WristDegrees:F0} degrees");
-        var sight = pose == HoldPose.Aiming ? string.Create(CultureInfo.InvariantCulture, $"; eye {eye:F0} mm from the sight's line") : "";
+        var sight = pose == HoldPose.Aiming ? string.Create(CultureInfo.InvariantCulture, $"; eye {eye:F0} mm from the sight's line, the carbine moved {settled:F0} mm for it, head {tilt:F0} degrees over") : "";
+        if (pose == HoldPose.AtRest && view.Hands.Hold is { } hold)
+        {
+            var (atGrip, atGuard) = hold.Fit();
+            foreach (var (hand, fits) in new[] { ("right", atGrip), ("left", atGuard) })
+            {
+                GD.Print($"hands: {what} {hand} fingers, bent and from the form: {string.Join("; ", fits.Select(One))}");
+            }
+        }
+
+        static string One(FingerFit f) => string.Create(
+            CultureInfo.InvariantCulture,
+            $"{f.Name} {string.Join('/', f.Bends.Select(b => $"{b:F0}"))} degrees {string.Join('/', f.FromForm.Select(m => $"{m:F0}"))} mm");
         GD.Print($"hands: {what} {pose}: right {Hand(right)}; left {Hand(left)}{sight}");
     }
 

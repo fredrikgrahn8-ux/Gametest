@@ -20,6 +20,9 @@ public enum WearCause
 
     /// <summary>Soot from the powder's gas.</summary>
     PowderGas,
+
+    /// <summary>Something hard has struck it, where edges are knocked: a few shallow dents and gouges.</summary>
+    Blows,
 }
 
 /// <summary>
@@ -33,7 +36,7 @@ public sealed record WearCurve(WearCause Cause, float Start, float Power)
 {
     /// <summary>
     /// The curves, one for each cause in the causes' order. The first signs are to be seen at 0.15; the
-    /// soot comes last, and is the least until the thing is worn.
+    /// soot comes last, and is the least until the thing is worn. Blows belong to hard use alone.
     /// </summary>
     public static IReadOnlyList<WearCurve> All { get; } =
     [
@@ -43,6 +46,7 @@ public sealed record WearCurve(WearCause Cause, float Start, float Power)
         new(WearCause.Handling, 0.03f, 0.65f),
         new(WearCause.Dirt, 0.05f, 0.6f),
         new(WearCause.PowderGas, 0.08f, 1f),
+        new(WearCause.Blows, 0.4f, 1f),
     ];
 
     /// <summary>How far the cause has come, 0 to 1. A condition outside 0 to 1 counts as the nearer end.</summary>

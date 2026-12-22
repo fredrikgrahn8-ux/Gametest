@@ -7,6 +7,7 @@ namespace Gametest.Rules.Tests;
 public class HandClosingTests
 {
     private const float FingerRadius = 0.008f;
+    private const float Tiny = 1e-4f;
     private static readonly float[] Open = [-0.3f, 0f, 0f];
     private static readonly float[] Limits = [1.5f, 1.8f, 1.2f];
 
@@ -63,6 +64,53 @@ public class HandClosingTests
         }
     }
 
+    /// <summary>A square of two triangles across z, its middle at the point.</summary>
+    private static List<Vector3> Plate(Vector3 middle, float half)
+    {
+        Vector3 At(float x, float y) => middle + new Vector3(half * x, half * y, 0);
+        return [At(-1, -1), At(1, -1), At(1, 1), At(-1, -1), At(1, 1), At(-1, 1)];
+    }
+
+    [Fact]
+    public void AFirstBoneThatTouchesWhenOpenStopsOnlyItsOwnJoint()
+    {
+        // Under the first bone alone; the others have nothing to meet but their limits.
+        var angles = HandClosing.Close(Along(), [0f, 0f, 0f], Limits, Plate(new Vector3(0.012f, 0, FingerRadius - 0.001f), 0.006f));
+        Assert.InRange(angles[0], -Tiny, Tiny);
+        Assert.InRange(angles[1], Limits[1] - 0.03f, Limits[1] + Tiny);
+        Assert.InRange(angles[2], Limits[2] - 0.03f, Limits[2] + Tiny);
+    }
+
+    [Fact]
+    public void AFingerDoesNotStepThroughSomethingThin()
+    {
+        // A leaf stands on edge in the way of the fingertip, far enough off for the first step to be a long one.
+        for (var away = 0.03f; away < 0.075f; away += 0.0025f)
+        {
+            Vector3[] leaf = [new(0.05f, -0.03f, away), new(0.12f, -0.03f, away), new(0.05f, 0.03f, away), new(0.12f, -0.03f, away), new(0.12f, 0.03f, away), new(0.05f, 0.03f, away)];
+            var finger = Along(0.002f);
+            var joints = HandClosing.Joints(finger, HandClosing.Close(finger, [0f, 0f, 0f], [1.4f, 0f, 0f], leaf));
+            Assert.InRange(joints[^1].Z, 0, away - 0.0015f);
+        }
+    }
+
+    [Fact]
+    public void TheFirstJointLeads()
+    {
+        // A flat side: the finger lies down along it before its tip gets there bent.
+        var side = Plate(new Vector3(0, 0, 0.045f), 0.2f);
+        var angles = HandClosing.Close(Along(), [0f, 0f, 0f], Limits, side);
+        Assert.True(angles[0] > angles[1], $"{angles[0]} {angles[1]}");
+    }
+
+    [Fact]
+    public void ATriangleWithTwoCornersInOnePlaceIsALine()
+    {
+        Assert.Equal(1, HandClosing.Distance(new Vector3(0.5f, 1, 0), [Vector3.Zero, Vector3.Zero, Vector3.UnitX]), 5);
+        Assert.Equal(1, HandClosing.Distance(new Vector3(0.5f, 1, 0), [Vector3.Zero, Vector3.UnitX, Vector3.UnitX]), 5);
+        Assert.Equal(2, HandClosing.Distance(new Vector3(0, 2, 0), [Vector3.Zero, Vector3.Zero, Vector3.Zero]), 5);
+    }
+
     [Fact]
     public void AFingerThatTouchesWhenOpenDoesNotBendIntoTheForm()
     {
@@ -94,6 +142,8 @@ public class HandClosingTests
     [InlineData(-3f, 0f, 0f, 3f)] // before a corner
     [InlineData(0.5f, -2f, 0f, 2f)] // beside a side
     [InlineData(1f, 1f, 0f, 0.70710677f)] // outside the long side
+    [InlineData(0.75f, 1.05f, 0f, 0.56568545f)] // the same, away from its middle
+    [InlineData(1.05f, 0.75f, 0f, 0.56568545f)]
     public void TheDistanceIsToTheNearestPointOfTheTriangle(float x, float y, float z, float distance) =>
         Assert.Equal(distance, HandClosing.Distance(new Vector3(x, y, z), [Vector3.Zero, Vector3.UnitX, Vector3.UnitY]), 5);
 }

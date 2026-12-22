@@ -217,6 +217,23 @@ public class LoftTests
     }
 
     [Fact]
+    public void ACapFromTheMiddleHasATriangleForEachSideAndIsElseTheSame()
+    {
+        var outline = Profiles.Ellipse(2, 2, 24);
+        var fan = Loft.Between([At(0, outline), At(1, outline)], 30);
+        var spokes = Loft.Between([At(0, outline), At(1, outline)], 30, capsFromMiddle: true);
+
+        Assert.True(ShapeChecks.IsClosed(spokes));
+        Assert.Equal(0, MeshAssert.ZeroAreaTriangles(spokes));
+        Assert.Equal(ShapeChecks.SignedVolume(fan), ShapeChecks.SignedVolume(spokes), 1e-5);
+        Assert.Equal(3 * ((2 * 24) + (2 * 22)), fan.Indices.Length);
+        Assert.Equal(3 * ((2 * 24) + (2 * 24)), spokes.Indices.Length);
+        // Each of the two middles is a point of its own cap alone.
+        Assert.Single(MeshAssert.NormalsAt(spokes, Vector3.Zero));
+        Assert.Single(MeshAssert.NormalsAt(spokes, Vector3.UnitX));
+    }
+
+    [Fact]
     public void TheCapsAreFlatWithVerticesOfTheirOwn()
     {
         var outline = Profiles.Ellipse(2, 2, 12);

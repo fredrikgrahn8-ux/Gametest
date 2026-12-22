@@ -1,79 +1,29 @@
 using System.Numerics;
+using System.Security.Cryptography;
+using System.Text;
 using Gametest.Logic;
 
 namespace Gametest.Generators.Tests;
 
 public class CarbineTargetTests
 {
-    private const int MostTriangles = 3000;
     private const float Millimetre = 0.001f;
 
-    /// <summary>Every number of the recipe at one end of its range or the other, in every combination: 256 carbines.</summary>
-    private static readonly CarbineRecipe[] Ends = [.. Enumerable.Range(0, 256).Select(bits =>
-    {
-        int End(int bit, int low, int high) => (bits >> bit & 1) == 0 ? low : high;
-        return new CarbineRecipe(
-            End(0, 280, 440), End(1, 160, 260), End(2, 220, 300), End(3, 50, 80),
-            End(4, 200, 280), End(5, 100, 250), End(6, 120, 240), End(7, 30, 70), seed: 1);
-    })];
-
-    /// <summary>
-    /// Recipes from inside the ranges, by a seed: neither the owner's list nor the ends. The step is Knuth's, so that
-    /// they are the same everywhere.
-    /// </summary>
-    private static readonly CarbineRecipe[] Inner = MakeInner(32);
+    private static readonly CarbineRecipe[] Many = [.. CarbineMixes.Ends, .. CarbineMixes.Listed];
 
     public static TheoryData<int> Indexes() => CarbineFormTests.Indexes();
-
-    public static TheoryData<int> EndGroups() => [.. Enumerable.Range(0, 16)];
-
-    [Theory]
-    [MemberData(nameof(Indexes))]
-    public void EveryRoadmapRecipeBuildsSoundParts(int i) => AssertSound(CarbineFormTests.Recipe(i));
-
-    [Theory]
-    [MemberData(nameof(EndGroups))]
-    public void TheRecipesEndsBuildSoundParts(int group)
-    {
-        foreach (var recipe in Ends.Skip(16 * group).Take(16))
-        {
-            AssertSound(recipe);
-        }
-    }
-
-    [Theory]
-    [MemberData(nameof(Indexes))]
-    public void NothingFloatsAndNoFacesFight(int i) => AssertJoined(CarbineFormTests.Recipe(i));
-
-    [Theory]
-    [MemberData(nameof(EndGroups))]
-    public void NothingFloatsAndNoFacesFightAtTheRecipesEnds(int group)
-    {
-        foreach (var recipe in Ends.Skip(16 * group).Take(16))
-        {
-            AssertJoined(recipe);
-        }
-    }
-
-    [Fact]
-    public void AnInnerRecipeIsAsGood() => Assert.All(Inner, recipe =>
-    {
-        AssertSound(recipe);
-        AssertJoined(recipe);
-        AssertMeasures(recipe);
-    });
 
     [Theory]
     [MemberData(nameof(Indexes))]
     public void TheFrozenMeasuresHold(int i) => AssertMeasures(CarbineFormTests.Recipe(i));
 
     [Fact]
-    public void TheFrozenMeasuresHoldAtTheRecipesEnds() => Assert.All(Ends, AssertMeasures);
+    public void TheFrozenMeasuresHoldAtTheRecipesEndsAndInside() => Assert.All(CarbineMixes.Ends.Concat(CarbineMixes.Inner), AssertMeasures);
 
     [Fact]
     public void TheMagazineClearsTheTriggerGuardAndTheSightClearsTheRail()
     {
-        foreach (var recipe in Ends.Concat(Enumerable.Range(0, 20).Select(CarbineFormTests.Recipe)))
+        foreach (var recipe in Many)
         {
             var parts = ByName(recipe);
             Assert.False(MeshGeometry.Meet(parts["magazine"], parts["trigger guard"]), $"the magazine meets the trigger guard: {recipe}");
@@ -88,7 +38,7 @@ public class CarbineTargetTests
     [Fact]
     public void TheTriggerGuardsRearEndIsInsideTheGrip()
     {
-        foreach (var recipe in Ends.Concat(Enumerable.Range(0, 20).Select(CarbineFormTests.Recipe)))
+        foreach (var recipe in Many)
         {
             var guard = CarbineTarget.Build(recipe).Single(p => p.Name == "trigger guard").Mesh;
             var faces = new MeshGeometry.Solid(guard).Triangles;
@@ -106,43 +56,25 @@ public class CarbineTargetTests
     {
         var recipe = CarbineFormTests.Recipe(i);
         var parts = ByName(recipe);
-        var (handguard, spine) = (parts["handguard"], parts["spine"]);
-        // Looking straight at the bore axis from the side, at every millimetre of the handguard's length.
-        var (min, max) = handguard.Box;
+        // Looking straight at the bore axis from the side, at every millimetre of the length from the band to the front block.
+        MeshGeometry.Solid[] around = [parts["handguard band"], parts["handguard"], parts["spine"]];
+        var (min, max) = (parts["handguard band"].Box.Min, parts["handguard"].Box.Max);
         var from = (int)MathF.Ceiling(min.X * 1000);
         var length = (int)MathF.Floor(max.X * 1000) - from;
         var open = Enumerable.Range(from, length)
             .Select(x => new Vector3((x + 0.37f) * Millimetre, 0.0003f, 0))
-            .Count(p => MeshGeometry.Crossings(handguard, p, Vector3.UnitZ).Length + MeshGeometry.Crossings(spine, p, Vector3.UnitZ).Length == 0);
+            .Count(p => around.All(a => MeshGeometry.Crossings(a, p, Vector3.UnitZ).Length == 0));
         Assert.InRange(open / (double)length, 0.6, 0.95);
         Assert.InRange((max.X - min.X) * 1000 / recipe.BarrelMm, 0.5f, 0.6f);
     }
 
     [Fact]
-    public void NothingComesOutThroughTheHandguardAboveOrBelow()
-    {
-        foreach (var recipe in Ends.Concat(Enumerable.Range(0, 20).Select(CarbineFormTests.Recipe)))
-        {
-            var parts = ByName(recipe);
-            var (min, max) = parts["handguard"].Box;
-            foreach (var up in new[] { 1, -1 })
-            {
-                for (var x = min.X + 5 * Millimetre; x < max.X - 5 * Millimetre; x += 20 * Millimetre)
-                {
-                    var from = new Vector3(x, up, 0.0003f);
-                    float First(string name) => MeshGeometry.Crossings(parts[name], from, -up * Vector3.UnitY).DefaultIfEmpty(2).Min();
-                    Assert.True(MathF.Min(First("handguard"), First("spine")) < First("barrel") - Millimetre, $"the barrel shows at {x}: {recipe}");
-                }
-            }
-        }
-    }
-
-    [Fact]
     public void NoLightComesThroughTheReceiversSeam()
     {
-        foreach (var recipe in Ends.Concat(Enumerable.Range(0, 20).Select(CarbineFormTests.Recipe)))
+        foreach (var recipe in Many)
         {
-            var parts = CarbineTarget.Build(recipe).Select(p => new MeshGeometry.Solid(p.Mesh)).ToArray();
+            // Without the parts in the slots, which can only cover more; the test's own leave the most to the common ones.
+            var parts = CarbineTarget.Common(new CarbineLayout(recipe), CarbineParts.Of(CarbinePlainParts.All)).Select(p => new MeshGeometry.Solid(p.Mesh)).ToArray();
             // Seen straight from the side, from end to end of the seam where the halves meet and of the port's tier, and closest at the ends.
             for (var x = 0.2f; x < recipe.ReceiverMm; x += x is < 10 || x > recipe.ReceiverMm - 10 ? 0.5f : 5f)
             {
@@ -158,9 +90,10 @@ public class CarbineTargetTests
     [Fact]
     public void NoBarrelShowsBetweenTheReceiverAndTheHandguard()
     {
-        foreach (var recipe in Ends.Concat(Enumerable.Range(0, 20).Select(CarbineFormTests.Recipe)))
+        foreach (var recipe in Many)
         {
-            var parts = ByName(recipe);
+            var parts = CarbineTarget.Common(new CarbineLayout(recipe), CarbineParts.Of(CarbinePlainParts.All))
+                .ToDictionary(p => p.Name, p => new MeshGeometry.Solid(p.Mesh));
             var barrel = parts["barrel"];
             var others = parts.Where(p => p.Key != "barrel").Select(p => p.Value).ToArray();
             for (var x = recipe.ReceiverMm - 8f; x < recipe.ReceiverMm + 12; x += 1.9f)
@@ -181,7 +114,7 @@ public class CarbineTargetTests
     [Fact]
     public void TheHandguardIsLowerInFrontThanAtTheReceiver()
     {
-        foreach (var recipe in Ends.Concat(Enumerable.Range(0, 20).Select(CarbineFormTests.Recipe)))
+        foreach (var recipe in Many)
         {
             var parts = ByName(recipe);
             float Height(float x)
@@ -248,11 +181,11 @@ public class CarbineTargetTests
     }
 
     [Fact]
-    public void EveryPartHasItsOwnNameAndEverySurfaceIsUsed()
+    public void EveryBodyHasItsOwnName()
     {
         var parts = CarbineTarget.Build(CarbineFormTests.Recipe(0));
         Assert.Equal(parts.Count, parts.Select(p => p.Name).Distinct().Count());
-        Assert.Equal(Enum.GetValues<TargetSurface>().Length, parts.Select(p => p.Surface).Distinct().Count());
+        Assert.InRange(parts.Sum(p => p.Mesh.Indices.Length / 3), 1500, CarbineRules.MostTriangles);
     }
 
     [Fact]
@@ -263,7 +196,7 @@ public class CarbineTargetTests
         Assert.Equal(a.Count, b.Count);
         foreach (var (first, second) in a.Zip(b))
         {
-            Assert.Equal((first.Name, first.Surface), (second.Name, second.Surface));
+            Assert.Equal((first.Name, first.Treatment), (second.Name, second.Treatment));
             Assert.True(first.Mesh.Positions.SequenceEqual(second.Mesh.Positions));
             Assert.True(first.Mesh.Normals.SequenceEqual(second.Mesh.Normals));
             Assert.True(first.Mesh.Indices.SequenceEqual(second.Mesh.Indices));
@@ -271,99 +204,35 @@ public class CarbineTargetTests
     }
 
     /// <summary>
-    /// The very bits of three carbines, so that no change of the form comes unseen; a meant one changes them. They have
-    /// only been worked out on Linux x64: whether another kind of machine gives the same bits is not known.
+    /// The very bits of three standard carbines, so that no change of the form comes unseen; a meant one changes them. They
+    /// have only been worked out on Linux x64: whether another kind of machine gives the same bits is not known. It is the
+    /// triangles that count, with their points and normals, and neither their order nor how they are shared out on bodies.
     /// </summary>
     [Theory]
-    [InlineData(2, "B0DE6B0E1F7D757E2635FAD1CD10BBCF23D2FE2A10C6CE4760612749AFFA1157")]
-    [InlineData(6, "186E1BFD80D76F8C6EBAC6D8B071DFA697A17F4554F2317FA858BF2CAB18FFFA")]
-    [InlineData(17, "E0F64E02435A8B1C7480729242C1596785052178B6DF997235FF69FF9ED2A448")]
-    public void TheCarbineIsTheSameToTheBit(int i, string hash)
+    [InlineData(2, "5C326CD100B345FB09DF2536C674F634212C5033B06B9BB6F1FECC74CB67FCE8")]
+    [InlineData(6, "F365AF6FC2912CBE4317D0D77C68B4396A01877F6B2A8D5ED84E2F3836854DEE")]
+    [InlineData(17, "56816E79606A41B03E2109B7A2295FC43454C829537F378546F0469417BE0C01")]
+    public void TheStandardIsTheSameToTheBit(int i, string hash)
     {
         // A number that is nothing but rounding may have either sign, or be nought: it counts as nought.
         static float Snapped(float value) => MathF.Abs(value) < 1e-9f ? 0f : value;
-        var parts = CarbineTarget.Build(CarbineFormTests.Recipe(i)).Select(p => p.Mesh).ToArray();
-        Assert.Equal(hash, MeshAssert.Hash(new Mesh(
-            [.. parts.SelectMany(m => m.Positions).Select(Snapped)],
-            [.. parts.SelectMany(m => m.Normals).Select(Snapped)],
-            [.. parts.SelectMany(m => m.Indices)])));
+        static IEnumerable<float> Corner(Mesh mesh, int k) => mesh.Positions.Skip(3 * k).Take(3).Concat(mesh.Normals.Skip(3 * k).Take(3));
+        var triangles = CarbineTarget.Build(CarbineFormTests.Recipe(i))
+            .SelectMany(p => p.Mesh.Indices.Chunk(3).Select(t => Convert.ToHexString(
+                [.. t.SelectMany(k => Corner(p.Mesh, k)).SelectMany(v => BitConverter.GetBytes(Snapped(v)))])))
+            .Order(StringComparer.Ordinal);
+        Assert.Equal(hash, Convert.ToHexString(SHA256.HashData(Encoding.ASCII.GetBytes(string.Concat(triangles)))));
     }
 
     [Fact]
-    public void ANullIsRefused() => Assert.Throws<ArgumentNullException>(() => CarbineTarget.Build(null!));
-
-    private static CarbineRecipe[] MakeInner(int count)
+    public void ANullIsRefused()
     {
-        var state = 20261222u;
-        int Next(int low, int high)
-        {
-            state = state * 1664525 + 1013904223;
-            return low + (int)((ulong)(state >> 8) * (ulong)(high - low + 1) >> 24);
-        }
-
-        return [.. Enumerable.Range(0, count).Select(i => new CarbineRecipe(
-            Next(280, 440), Next(160, 260), Next(220, 300), Next(50, 80), Next(200, 280), Next(100, 250), Next(120, 240), Next(30, 70), i))];
+        Assert.Throws<ArgumentNullException>(() => CarbineTarget.Build(null!));
+        Assert.Throws<ArgumentNullException>(() => CarbineTarget.Build(CarbineMixes.Listed[0], null!));
     }
 
     private static Dictionary<string, MeshGeometry.Solid> ByName(CarbineRecipe recipe) =>
         CarbineTarget.Build(recipe).ToDictionary(p => p.Name, p => new MeshGeometry.Solid(p.Mesh));
-
-    private static void AssertSound(CarbineRecipe recipe)
-    {
-        var parts = CarbineTarget.Build(recipe);
-        foreach (var part in parts)
-        {
-            Assert.True(ShapeChecks.IsClosed(part.Mesh), $"{part.Name} is not closed: {recipe}");
-            Assert.All(MeshGeometry.Pieces(part.Mesh), piece => Assert.True(ShapeChecks.SignedVolume(piece) > 0, $"{part.Name} has no volume: {recipe}"));
-            Assert.Equal(0, MeshAssert.ZeroAreaTriangles(part.Mesh));
-            Assert.All(MeshAssert.Normals(part.Mesh), n => Assert.Equal(1f, n.Length(), 1e-4f));
-        }
-
-        Assert.InRange(parts.Sum(p => p.Mesh.Indices.Length / 3), 1500, MostTriangles);
-    }
-
-    /// <summary>
-    /// Every closed piece of every part can be reached from the first through pieces whose surfaces really cross or
-    /// that lie inside each other; and no two pieces show a face in the same plane at the same
-    /// place where it can be seen from outside.
-    /// </summary>
-    private static void AssertJoined(CarbineRecipe recipe)
-    {
-        var pieces = CarbineTarget.Build(recipe)
-            .SelectMany(p => MeshGeometry.Pieces(p.Mesh).Select(m => (p.Name, Solid: new MeshGeometry.Solid(m))))
-            .ToArray();
-        var reached = new HashSet<int> { 0 };
-        var next = new Queue<int>([0]);
-        while (next.TryDequeue(out var a))
-        {
-            for (var b = 0; b < pieces.Length; b++)
-            {
-                if (!reached.Contains(b) && MeshGeometry.Meet(pieces[a].Solid, pieces[b].Solid))
-                {
-                    reached.Add(b);
-                    next.Enqueue(b);
-                }
-            }
-        }
-
-        var floating = Enumerable.Range(0, pieces.Length).Where(k => !reached.Contains(k)).Select(k => pieces[k].Name);
-        Assert.True(reached.Count == pieces.Length, $"floating: {string.Join(", ", floating)}: {recipe}");
-
-        var solids = pieces.Select(p => p.Solid).ToArray();
-        var fights = new List<string>();
-        for (var a = 0; a < pieces.Length; a++)
-        {
-            for (var b = a + 1; b < pieces.Length; b++)
-            {
-                if (MeshGeometry.Fights(solids[a], solids[b]).Any(f => MeshGeometry.Seen(f.Point, f.Normal, solids)))
-                {
-                    fights.Add($"{pieces[a].Name}/{pieces[b].Name}");
-                }
-            }
-        }
-
-        Assert.True(fights.Count == 0, $"faces in one plane: {string.Join(", ", fights.Distinct())}: {recipe}");
-    }
 
     private static void AssertMeasures(CarbineRecipe recipe)
     {
@@ -407,11 +276,6 @@ public class CarbineTargetTests
         // The magazine's foot is its length below the receiver, but for what its lean takes and its corner gives.
         var foot = -recipe.ReceiverHeightMm / 2f - parts["base plate"].Box.Min.Y * 1000;
         Assert.InRange(foot, recipe.MagazineMm * 0.97f, recipe.MagazineMm + 9f);
-
-        // The barrel has the recipe's radius where it is bare, ahead of the handguard.
-        var bare = parts["barrel"].Triangles.SelectMany(t => new[] { t.A, t.B, t.C }).Where(p => p.X > parts["handguard"].Box.Max.X).ToArray();
-        Assert.NotEmpty(bare);
-        Assert.All(bare, p => Assert.Equal(recipe.BarrelDiameterTenthMm / 20000f, MathF.Sqrt(p.Y * p.Y + p.Z * p.Z), 1e-6f));
 
         // The charging handle reaches out where a hand gets hold of it, and no further than 40 mm from the middle.
         var handle = parts["charging handle"].Box;

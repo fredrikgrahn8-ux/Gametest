@@ -29,6 +29,9 @@ internal sealed class HandShape
         new(0f, 0.045f, 0.03f),
     ];
 
+    /// <summary>How thick the figure's gloves are; see <see cref="WorkSuit"/>.</summary>
+    public const float GloveMetres = 0.0025f;
+
     // From the bone to the skin of the finger's inside.
     private static readonly float[] Radii = [0.0105f, 0.009f, 0.009f, 0.0085f, 0.008f];
 
@@ -36,6 +39,7 @@ internal sealed class HandShape
     private static readonly float[] Limits = [1.55f, 1.75f, 1.1f];
 
     private readonly int[][] fingers = new int[Names.Length][];
+    private readonly Quaternion[][] rests = new Quaternion[Names.Length][];
     private readonly Transform3D[] knuckles = new Transform3D[Names.Length];
     private readonly float[][] lengths = new float[Names.Length][];
     private readonly Num.Vector3[] along = new Num.Vector3[Names.Length];
@@ -53,6 +57,7 @@ internal sealed class HandShape
         {
             string[] joints = i == Thumb ? ["Metacarpal", "Proximal", "Distal"] : ["Proximal", "Intermediate", "Distal"];
             fingers[i] = [.. joints.Select(joint => Bone(skeleton, $"{side}{Names[i]}{joint}"))];
+            rests[i] = [.. fingers[i].Select(bone => skeleton.GetBoneRest(bone).Basis.GetRotationQuaternion())];
             knuckles[i] = skeleton.GetBoneRest(fingers[i][0]);
             // The last bone ends at the leaf, which the profile has no name for.
             int[] ends = [fingers[i][1], fingers[i][2], skeleton.GetBoneChildren(fingers[i][2])[0]];
@@ -84,11 +89,11 @@ internal sealed class HandShape
         const float back = 0.06f;
         // Near enough to touch; and then the hand is pressed on, for its flesh gives way.
         const float gap = 0.0005f;
-        const float pressed = 0.005f;
+        const float pressed = 0.006f;
         var hand = WeaponHold.Wrist(point - (back * Num.Vector3.Normalize(palmTo)), fingersTo, palmTo, PalmMiddle);
         var gone = triangles.Count == 0
             ? back
-            : HandClosing.Approach([.. Skin.Select(p => hand.Point(Sided(p)))], hand.Z, 2 * back, gap, triangles) + pressed;
+            : HandClosing.Approach([.. Skin.Select(p => hand.Point(Sided(p + (GloveMetres * Num.Vector3.UnitZ))))], hand.Z, 2 * back, gap, triangles) + pressed;
         return hand with { At = hand.At + (gone * hand.Z) };
     }
 
@@ -103,13 +108,27 @@ internal sealed class HandShape
     /// <summary>The same of one finger alone, turned at its root, from and to other angles.</summary>
     public float[] CloseOne(int finger, Limb wrist, IReadOnlyList<Num.Vector3> triangles, Quaternion turned, float[] open, float[] limits)
     {
+        return HandClosing.Close(FingerOn(finger, wrist, turned), open, limits, triangles);
+    }
+
+    /// <summary>How far the skin of each of the finger's bones is from the form at its nearest, when it is bent like this; less than nothing within it.</summary>
+    public float[] FromForm(int finger, Limb wrist, IReadOnlyList<Num.Vector3> triangles, Quaternion turned, float[] angles)
+    {
+        const int samples = 8;
+        var on = FingerOn(finger, wrist, turned);
+        var joints = HandClosing.Joints(on, angles);
+        return [.. Enumerable.Range(0, angles.Length).Select(bone => Enumerable.Range(1, samples).Min(i =>
+            HandClosing.Distance(Num.Vector3.Lerp(joints[bone], joints[bone + 1], i / (float)samples), triangles)) - on.Radius)];
+    }
+
+    private Finger FingerOn(int finger, Limb wrist, Quaternion turned)
+    {
         var root = Mirrored(turned);
         // A finger's joints turn about their own X, which is the hand's for all but the thumb.
         var axis = ToNum(root * knuckles[finger].Basis.X);
         var straight = ToNum(root * ToGodot(along[finger]));
-        return HandClosing.Close(
-            new Finger(wrist.Point(ToNum(knuckles[finger].Origin)), wrist.Turned(straight), wrist.Turned(axis), lengths[finger], Radii[finger]),
-            open, limits, triangles);
+        return new Finger(
+            wrist.Point(ToNum(knuckles[finger].Origin)), wrist.Turned(straight), wrist.Turned(axis), lengths[finger], Radii[finger] + GloveMetres);
     }
 
     /// <summary>Bends the skeleton's fingers, the thumb and the forefinger turned at their roots.</summary>
@@ -117,12 +136,17 @@ internal sealed class HandShape
     {
         for (var i = 0; i < Names.Length; i++)
         {
-            var root = i switch { Thumb => Mirrored(thumb), Forefinger => Mirrored(forefinger), _ => Quaternion.Identity };
-            for (var joint = 0; joint < fingers[i].Length; joint++)
-            {
-                var turned = skeleton.GetBoneRest(fingers[i][joint]).Basis.GetRotationQuaternion() * new Quaternion(Vector3.Right, angles[i][joint]);
-                skeleton.SetBonePoseRotation(fingers[i][joint], joint == 0 ? root * turned : turned);
-            }
+            BendOne(skeleton, i, angles[i], i switch { Thumb => thumb, Forefinger => forefinger, _ => Quaternion.Identity });
+        }
+    }
+
+    /// <summary>Bends one of the skeleton's fingers, turned at its root.</summary>
+    public void BendOne(Skeleton3D skeleton, int finger, ReadOnlySpan<float> angles, Quaternion root)
+    {
+        for (var joint = 0; joint < fingers[finger].Length; joint++)
+        {
+            var turned = rests[finger][joint] * new Quaternion(Vector3.Right, angles[joint]);
+            skeleton.SetBonePoseRotation(fingers[finger][joint], joint == 0 ? Mirrored(root) * turned : turned);
         }
     }
 

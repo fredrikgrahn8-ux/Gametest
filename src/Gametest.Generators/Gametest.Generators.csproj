@@ -4,6 +4,8 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <!-- Also in Debug, which is how Godot runs the client: a carbine on the test bench is built in 50 ms and not in 300. -->
+    <Optimize>true</Optimize>
   </PropertyGroup>
 
   <ItemGroup>

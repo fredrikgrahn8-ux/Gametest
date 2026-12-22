@@ -19,6 +19,9 @@ public static class HandClosing
     // The least that each joint bends in one step, in radians: a fingertip then moves less than two millimetres.
     private const float Step = 0.0175f;
 
+    // When each joint begins to turn and when it is done, where the whole way is one.
+    private static readonly (float Begins, float Done)[] Turns = [(0f, 0.6f), (0.25f, 0.9f), (0.4f, 1f)];
+
     // How many points of a bone are held against the form, evenly from its near end to its far end.
     private const int Samples = 4;
 
@@ -82,9 +85,9 @@ public static class HandClosing
     }
 
     /// <summary>
-    /// The angles of the finger's three joints, in radians, when it has closed: all bend together from
-    /// <paramref name="open"/>, and when a bone touches, its joint and those before it stop while those after go on, up to
-    /// <paramref name="limits"/>. A finger that touches already when open stays so.
+    /// The angles of the finger's three joints, in radians, when it has closed. They bend from <paramref name="open"/>
+    /// toward <paramref name="limits"/>, the first joint ahead of the others, as a hand closes. When a bone touches, its joint and
+    /// those before it stop, and those after it go on: a bone that touches already when open stops its own joint alone.
     /// </summary>
     public static float[] Close(Finger finger, IReadOnlyList<float> open, IReadOnlyList<float> limits, IReadOnlyList<Vector3> triangles)
     {
@@ -92,34 +95,38 @@ public static class HandClosing
         ArgumentNullException.ThrowIfNull(open);
         ArgumentNullException.ThrowIfNull(limits);
         var angles = open.ToArray();
-        var most = Enumerable.Range(0, angles.Length).Max(i => limits[i] - open[i]);
         // Only what the finger can come to, however it bends.
         var length = finger.Lengths.Sum();
         var within = Within(triangles, finger.Knuckle, length + finger.Radius);
-        var (touching, free) = Touching(finger, angles, within);
-        var stopped = touching + 1;
-        var bent = 0f;
-        while (stopped < angles.Length && bent < most)
+        // How fast the joints turn, each and together, where the whole way is one.
+        var paces = Enumerable.Range(0, angles.Length).Select(i => (limits[i] - open[i]) / (Turns[i].Done - Turns[i].Begins)).ToList();
+        var least = Step / Math.Max(paces.Max(), Step);
+        var before = open.ToArray();
+        var stopped = 0;
+        var way = 0f;
+        while (true)
         {
-            // Bent so little, no point of the finger comes nearer the form than it has room to.
-            bent = Math.Min(bent + Math.Max(Step, free / (length * angles.Length)), most);
-            var before = angles.ToArray();
-            for (var i = stopped; i < angles.Length; i++)
-            {
-                // Each comes to its limit at the same moment as the others.
-                angles[i] = open[i] + ((limits[i] - open[i]) * bent / most);
-            }
-
-            (touching, free) = Touching(finger, angles, within);
+            var (touching, free) = Touching(finger, angles, stopped, within);
             if (touching >= 0)
             {
                 before.CopyTo(angles, 0);
-                stopped = Math.Max(stopped, touching) + 1;
-                free = 0;
+                stopped = touching + 1;
+                continue;
+            }
+
+            if (stopped >= angles.Length || way >= 1)
+            {
+                return angles;
+            }
+
+            angles.CopyTo(before, 0);
+            // Turned so little, no point of the finger comes nearer the form than it has room to.
+            way = Math.Min(way + Math.Max(least, free / (length * paces.Sum())), 1);
+            for (var i = stopped; i < angles.Length; i++)
+            {
+                angles[i] = open[i] + ((limits[i] - open[i]) * Math.Clamp((way - Turns[i].Begins) / (Turns[i].Done - Turns[i].Begins), 0, 1));
             }
         }
-
-        return angles;
     }
 
     /// <summary>The finger's knuckle, its joints and its tip when bent like this.</summary>
@@ -156,14 +163,14 @@ public static class HandClosing
     }
 
     /// <summary>
-    /// The last of the finger's bones that is within its radius of the form, -1 when none is; and then how much room
-    /// there is between the finger and the form.
+    /// The last of the finger's bones from this one out that is within its radius of the form, -1 when none is; and then how
+    /// much room there is between them and the form.
     /// </summary>
-    private static (int Bone, float Free) Touching(Finger finger, float[] angles, List<Vector3> triangles)
+    private static (int Bone, float Free) Touching(Finger finger, float[] angles, int first, List<Vector3> triangles)
     {
         var joints = Joints(finger, angles);
         var free = float.PositiveInfinity;
-        for (var bone = angles.Length - 1; bone >= 0; bone--)
+        for (var bone = angles.Length - 1; bone >= first; bone--)
         {
             for (var i = 1; i <= Samples; i++)
             {
@@ -184,6 +191,13 @@ public static class HandClosing
     private static Vector3 Closest(Vector3 p, Vector3 a, Vector3 b, Vector3 c)
     {
         var (ab, ac, ap) = (b - a, c - a, p - a);
+        if (Vector3.Cross(ab, ac).LengthSquared() < 1e-20f)
+        {
+            // No face, but a line or a point.
+            Vector3[] on = [OnLine(p, a, b), OnLine(p, b, c), OnLine(p, a, c)];
+            return on.MinBy(q => Vector3.DistanceSquared(q, p));
+        }
+
         var (d1, d2) = (Vector3.Dot(ab, ap), Vector3.Dot(ac, ap));
         if (d1 <= 0 && d2 <= 0)
         {
@@ -224,5 +238,12 @@ public static class HandClosing
 
         var whole = 1 / (va + vb + vc);
         return a + (vb * whole * ab) + (vc * whole * ac);
+    }
+
+    private static Vector3 OnLine(Vector3 p, Vector3 a, Vector3 b)
+    {
+        var way = b - a;
+        var square = way.LengthSquared();
+        return square > 0 ? a + (Math.Clamp(Vector3.Dot(p - a, way) / square, 0, 1) * way) : a;
     }
 }

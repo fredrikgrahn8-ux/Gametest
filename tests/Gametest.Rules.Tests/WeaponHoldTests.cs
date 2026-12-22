@@ -47,8 +47,8 @@ public class WeaponHoldTests
     public void TheElbowGoesRoundTowardWhereTheWristIsStraighter()
     {
         var elbow = WeaponHold.Elbow(Vector3.Zero, new Vector3(0, 0, 0.36f), 0.255f, 0.255f, -Vector3.UnitY, Vector3.UnitX);
-        Assert.InRange(elbow.X, -0.95f, -0.3f);
-        Assert.InRange(elbow.Y, -0.95f, -0.3f);
+        // Some 40 degrees round: a wrist that could have its way alone would take it as far as it goes, past 60.
+        Assert.InRange(MathF.Atan2(-elbow.X, -elbow.Y), 0.5f, 0.9f);
         Assert.InRange(elbow.Length(), 1 - Near, 1 + Near);
         Assert.InRange(elbow.Z, -Near, Near);
     }
@@ -86,6 +86,26 @@ public class WeaponHoldTests
         Assert.InRange(Vector3.Distance(neck, head), 0.08f - Near, 0.08f + Near);
         Assert.InRange(head.Y, 1.53f - Near, 1.53f + Near);
         Assert.True(head.Z < neck.Z);
+    }
+
+    [Fact]
+    public void ANeckAheadOfTheSightIsNotDrawnOutPastItsLength()
+    {
+        var neck = new Vector3(0, 1.5f, 0.07f);
+        var head = WeaponHold.HeadBehindSight(neck, 0.08f, 0.1f, new Vector3(0, 1.51f, 0), Vector3.UnitZ, Vector3.Zero);
+        Assert.InRange(Vector3.Distance(neck, head), 0.08f - Near, 0.1f + Near);
+    }
+
+    [Fact]
+    public void WhatHasNoDirectionStillGivesOne()
+    {
+        static void IsTurned(Vector3 v) => Assert.InRange(v.Length(), 1 - Near, 1 + Near);
+        IsTurned(WeaponHold.Elbow(Vector3.Zero, Vector3.UnitZ * 0.3f, 0.25f, 0.25f, Vector3.UnitZ, Vector3.UnitX));
+        IsTurned(WeaponHold.Elbow(Vector3.Zero, Vector3.Zero, 0.25f, 0.25f, -Vector3.UnitY, Vector3.UnitX));
+        var wrist = WeaponHold.Wrist(Vector3.Zero, Vector3.UnitZ, Vector3.UnitZ, Vector3.UnitY);
+        IsTurned(wrist.X);
+        IsTurned(wrist.Y);
+        IsTurned(wrist.At);
     }
 
     [Fact]

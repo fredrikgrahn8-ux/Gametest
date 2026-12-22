@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using Gametest.Generators;
 
@@ -83,9 +84,9 @@ internal static class MeshAssert
     {
         byte[] bytes =
         [
-            .. m.Positions.SelectMany(BitConverter.GetBytes),
-            .. m.Normals.SelectMany(BitConverter.GetBytes),
-            .. m.Indices.SelectMany(BitConverter.GetBytes),
+            .. MemoryMarshal.AsBytes(m.Positions.AsSpan()),
+            .. MemoryMarshal.AsBytes(m.Normals.AsSpan()),
+            .. MemoryMarshal.AsBytes(m.Indices.AsSpan()),
         ];
         return Convert.ToHexString(SHA256.HashData(bytes));
     }

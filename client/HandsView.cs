@@ -1,16 +1,17 @@
 using System.Globalization;
+using Gametest.Generators;
 using Gametest.Logic;
 using Gametest.Rules;
-using Gametest.Rules.Camera;
 using Godot;
 
 namespace Gametest.Client;
 
 /// <summary>
 /// The bench's view of the detailed carbine in the hands of the game's figure, on the game's own ground, a trial and not
-/// approved. The camera begins where the match's is, behind the figure; the left mouse button goes round it, the wheel
-/// comes nearer, down to the hands, and a button goes back. The figure holds the carbine at rest, ready or aiming, stands
-/// or walks in a circle, by day, at dusk or at any hour between, with the carbine as used as the slider says.
+/// approved. The carbine is mixed with the same lists as in the target's own view (<see cref="MixPickers"/>). The camera begins where
+/// the match's is, behind the figure, or a little over its right shoulder; the left mouse button goes round it, and the wheel comes
+/// nearer, down to the hands (<see cref="HandsCamera"/>). The figure holds the carbine at rest, ready or aiming, stands or walks in a
+/// circle, by day, at dusk or at any hour between, with the carbine as used as the slider says.
 /// </summary>
 /// <remarks>
 /// Opened by the bench's button In hands, or by <c>--bench=hands</c>. With it can be given:
@@ -19,23 +20,16 @@ namespace Gametest.Client;
 /// why, when it could not be saved.</item>
 /// <item><c>--hands-pose=&lt;AtRest, Ready or Aiming&gt;</c>, <c>--hands-time=&lt;HH:MM&gt;</c>, <c>--hands-walk</c>, and
 /// <c>--hands-condition=&lt;0 to 1&gt;</c>: what it starts with.</item>
+/// <item><c>--hands-mix=&lt;a line&gt;</c>: the carbine, as <see cref="Gametest.Generators.CarbineLine.Read"/> takes it, such as <c>heavy</c>.</item>
 /// <item><c>--hands-view=&lt;round,up,distance&gt;</c>: where the camera starts, in degrees from behind the figure and
 /// from level, and in metres.</item>
 /// <item><c>--hands-album=&lt;folder&gt;</c> and <c>--hands-measure</c>: pictures and figures without anybody at the
 /// bench; see <see cref="HandsAlbum"/>.</item>
 /// </list>
+/// What cannot be read is told in the log, and the usual is shown; but then no picture is saved, and the exit code is 1.
 /// </remarks>
 public partial class HandsView : VBoxContainer
 {
-    private const string PictureOption = "--hands-picture=";
-    private const string AlbumOption = "--hands-album=";
-    private const string MeasureOption = "--hands-measure";
-    private const string PoseOption = "--hands-pose=";
-    private const string TimeOption = "--hands-time=";
-    private const string WalkOption = "--hands-walk";
-    private const string ConditionOption = "--hands-condition=";
-    private const string ViewOption = "--hands-view=";
-
     // The hours that have a button, and the slider's ends.
     private const string Day = "14:00";
     private const string Dusk = "17:05";
@@ -48,28 +42,23 @@ public partial class HandsView : VBoxContainer
     private const float CircleMetres = 4f;
     private const float SpeedingUp = 2.5f;
 
-    // The camera: from here and nearer it looks at the carbine, and at the match's distance as the match's does.
-    private const float NearestMetres = 0.35f;
-    private const float LooksAtCarbineMetres = 1.6f;
-    private const float ZoomPerNotch = 1.12f;
-    private const float SteepestDegrees = 85f;
-    private const float LowestDegrees = -30f;
-    private const float NearClipMetres = 0.05f;
-
     private static readonly (HoldPose Pose, string Word)[] Poses =
         [(HoldPose.AtRest, "at rest"), (HoldPose.Ready, "ready"), (HoldPose.Aiming, "aiming")];
 
-    private readonly bool scripted;
+    private readonly HandsOptions options = new();
     private readonly HandsCarbine carbine = new();
+    private readonly HandsCamera camera = new();
+    private readonly List<Button> poseButtons = [];
+    private Button standButton = null!;
+    private Button walkButton = null!;
+    private MixPickers pickers = null!;
     private SubViewportContainer view = null!;
     private SubViewport viewport = null!;
-    private Camera3D camera = null!;
     private HandsPlace? place;
     private Node3D figure = null!;
     private Node3D weapon = null!;
     private PlaceholderBody body = null!;
     private WeaponHands hands = null!;
-    private WearSlider wearSlider = null!;
     private HSlider hour = null!;
     private Label hourShown = null!;
     private Label figures = null!;
@@ -82,9 +71,9 @@ public partial class HandsView : VBoxContainer
     private double heading = HandsPlace.StartHeading;
     private bool ready;
 
-    private double cameraRound;
-    private double cameraUp = CameraRig.DefaultPitchDegrees;
-    private double cameraDistance = CameraRig.DefaultDistanceMetres;
+    private CarbineRecipe recipe = CarbineBench.Middle();
+    private CarbineMix mix = CarbineMix.Of(CarbineLibrary.Examples[0]);
+    private Wear wear = new(Wear.Marks[1].Condition, 1);
 
     /// <summary>For Godot, which wants every node to have a constructor without parameters.</summary>
     public HandsView()
@@ -92,17 +81,24 @@ public partial class HandsView : VBoxContainer
     {
     }
 
-    /// <summary>A view of the carbine as used as <paramref name="worn"/>, or carried without it.</summary>
+    /// <summary>A view of the carbine as it was left, or of the standard, carried.</summary>
     /// <param name="scripted">Whether the command line opened it, whose options are then followed.</param>
-    /// <param name="worn">How used the carbine was when a view was last closed.</param>
-    internal HandsView(bool scripted, Wear? worn)
+    /// <param name="left">What the carbine was made of and how used it was when a view was last closed.</param>
+    internal HandsView(bool scripted, (CarbineMix Mix, Wear Wear)? left)
     {
-        this.scripted = scripted;
-        Worn = worn ?? new Wear(Wear.Marks[1].Condition, 1);
+        (mix, wear) = left ?? (mix, wear);
+        if (scripted)
+        {
+            options = HandsOptions.Read(OS.GetCmdlineUserArgs(), wear);
+            (mix, wear) = (options.Line?.Mix ?? mix, options.Wear);
+        }
     }
 
-    /// <summary>How used the carbine is, and which copy.</summary>
-    internal Wear Worn { get; private set; }
+    /// <summary>What the carbine is made of, how used it is, and which copy.</summary>
+    internal (CarbineMix Mix, Wear Wear) Left => (mix, wear);
+
+    /// <summary>The measures that the command line asks for, or null: the bench's sliders are to stand on them.</summary>
+    internal CarbineRecipe? AskedRecipe => options.Line?.Recipe;
 
     /// <summary>The figure's hold, for the album.</summary>
     internal WeaponHands Hands => hands;
@@ -120,10 +116,12 @@ public partial class HandsView : VBoxContainer
         viewport = new SubViewport { OwnWorld3D = true };
         AddChild(BuildLine());
         BuildView();
-        ShowTime(Day);
-        if (scripted)
+        ShowTime(options.Time ?? Day);
+        Hold(options.Pose, atOnce: true);
+        Walk(options.Walks);
+        if (options.View is [var round, var up, var distance])
         {
-            FollowOptions(OS.GetCmdlineUserArgs());
+            Camera.Look(round, up, distance);
         }
 
         _ = Begin();
@@ -136,12 +134,30 @@ public partial class HandsView : VBoxContainer
         place?.Dispose();
     }
 
-    /// <summary>Puts the recipe's carbine in the hands, in place of the one before.</summary>
+    /// <summary>Puts the carbine in these measures in the hands, in place of the one before.</summary>
     internal void ShowCarbine(CarbineRecipe asked)
     {
-        carbine.Build(weapon, asked, Worn);
+        recipe = asked;
+        carbine.Build(weapon, recipe, mix, wear);
         hands.Take(carbine);
-        figures.Text = $"carbine: {carbine.Triangles.ToString("#,0", CultureInfo.InvariantCulture).Replace(',', ' ')} triangles";
+        Say();
+    }
+
+    /// <summary>Another mix. A new finish alone is only painted on.</summary>
+    internal void Use(CarbineMix asked)
+    {
+        var sameParts = asked.Parts.All.SequenceEqual(mix.Parts.All);
+        mix = asked;
+        pickers.Show(mix);
+        if (sameParts)
+        {
+            carbine.Paint(recipe, mix);
+            Say();
+        }
+        else
+        {
+            ShowCarbine(recipe);
+        }
     }
 
     /// <summary>Another pose, at once when the way there is not to be seen.</summary>
@@ -175,11 +191,8 @@ public partial class HandsView : VBoxContainer
         ShowHour(hour.Value);
     }
 
-    /// <summary>Puts the camera round the figure: degrees from behind it, degrees up from level, and metres away.</summary>
-    internal void Look(double round, double up, double distance) => (cameraRound, cameraUp, cameraDistance) = (round, up, distance);
-
-    /// <summary>The camera where the match has it.</summary>
-    internal void LookAsPlayer() => Look(0, CameraRig.DefaultPitchDegrees, CameraRig.DefaultDistanceMetres);
+    /// <summary>The camera, for the album.</summary>
+    internal HandsCamera Camera => camera;
 
     /// <summary>Saves the 3D view as it is now.</summary>
     internal void Save(string path)
@@ -208,41 +221,29 @@ public partial class HandsView : VBoxContainer
         figure.Rotation = new Vector3(0, (float)-Mathf.DegToRad(heading), 0);
         body.ShownSpeed = speed;
         hands.Walking = speed / WalkSpeed;
-        PlaceCamera(place);
+        camera.Place(
+            feet, heading, weapon.ToGlobal(HandShape.ToGodot((carbine.Grip + carbine.Support) / 2)), GroundAt, hands.RoomRound, delta);
     }
 
-    /// <summary>
-    /// The camera by the match's own rig from the match's distance; nearer it comes to go round the carbine, so that the
-    /// hands stay in the middle.
-    /// </summary>
-    private void PlaceCamera(HandsPlace on)
-    {
-        double GroundAt(double x, double z) => on.OnGround(new Vector3((float)x, 0, (float)z)).Y is var y && float.IsNaN(y) ? double.NegativeInfinity : y;
-        var pose = CameraRig.Pose(
-            feet.X, feet.Y, feet.Z, heading, cameraRound, cameraUp, cameraDistance, GroundAt, CameraSettings.GroundClearanceMetres);
-        var from = new Vector3((float)pose.X, (float)pose.Y, (float)pose.Z);
-        var at = new Vector3((float)pose.LookX, (float)pose.LookY, (float)pose.LookZ);
-        var near = 1 - (float)Mathf.SmoothStep(LooksAtCarbineMetres, CameraRig.DefaultDistanceMetres, cameraDistance);
-        if (near > 0)
-        {
-            var middle = weapon.ToGlobal(HandShape.ToGodot((carbine.Grip + carbine.Support) / 2));
-            from += near * (middle - feet);
-            from.Y = Math.Max(from.Y, (float)(GroundAt(from.X, from.Z) + NearClipMetres * 2));
-            at = at.Lerp(middle, near);
-        }
-
-        camera.LookAtFromPosition(from, at, Vector3.Up);
-    }
+    private double GroundAt(double x, double z) =>
+        place!.OnGround(new Vector3((float)x, 0, (float)z)).Y is var y && float.IsNaN(y) ? double.NegativeInfinity : y;
 
     /// <summary>The ground first, and then the figure on it.</summary>
     private async Task Begin()
     {
         var tree = GetTree();
-        var picture = Given(PictureOption);
-        var album = Given(AlbumOption);
-        var measures = Given(MeasureOption) is not null;
         try
         {
+            if (options.Wrong is { } wrong)
+            {
+                GD.PrintErr($"bench: what the command line asks to see could not be read, and is the usual: {wrong}");
+                if (options.Ends)
+                {
+                    EngineExit.Quit(tree, 1, "bench");
+                    return;
+                }
+            }
+
             if (!await place!.Prepare(figure, () => IsInstanceValid(this) && IsInsideTree()))
             {
                 return;
@@ -253,7 +254,7 @@ public partial class HandsView : VBoxContainer
             body.Ground = place.Ground;
             waiting.Visible = false;
             ready = true;
-            if (picture is not null)
+            if (options.Picture is { } picture)
             {
                 for (var i = 0; i < HandsAlbum.FramesToSettle; i++)
                 {
@@ -264,12 +265,12 @@ public partial class HandsView : VBoxContainer
                 GD.Print($"bench: picture {picture}");
                 EngineExit.Quit(tree, 0, "bench");
             }
-            else if (album is not null)
+            else if (options.Album is { } album)
             {
                 await HandsAlbum.Draw(this, album);
                 EngineExit.Quit(tree, 0, "bench");
             }
-            else if (measures)
+            else if (options.Measures)
             {
                 await HandsAlbum.Measure(this);
                 EngineExit.Quit(tree, 0, "bench");
@@ -283,48 +284,17 @@ public partial class HandsView : VBoxContainer
                 waiting.Text = $"It could not be shown: {e.Message}";
             }
 
-            if (picture is not null || album is not null || measures)
+            if (options.Ends)
             {
                 EngineExit.Quit(tree, 1, "bench");
             }
         }
     }
 
-    private string? Given(string option) => scripted
-        ? OS.GetCmdlineUserArgs().LastOrDefault(a => a.StartsWith(option, StringComparison.Ordinal))?[option.Length..]
-        : null;
-
-    private void FollowOptions(string[] args)
-    {
-        try
-        {
-            if (Given(PoseOption) is { } pose)
-            {
-                Hold(Enum.Parse<HoldPose>(pose, ignoreCase: true), atOnce: true);
-            }
-
-            if (Given(TimeOption) is { } time)
-            {
-                ShowTime(time);
-            }
-
-            if (Given(ConditionOption) is { } used)
-            {
-                Worn = Worn with { Condition = Math.Clamp(float.Parse(used, CultureInfo.InvariantCulture), 0, 1) };
-            }
-
-            if (Given(ViewOption)?.Split(',').Select(n => double.Parse(n, CultureInfo.InvariantCulture)).ToArray() is [var round, var up, var distance])
-            {
-                Look(round, up, distance);
-            }
-
-            Walk(args.Contains(WalkOption));
-        }
-        catch (Exception e) when (e is FormatException or ArgumentException or OverflowException or IndexOutOfRangeException)
-        {
-            GD.PrintErr($"bench: an option of the carbine in hands could not be read, and is the usual one: {e.Message}");
-        }
-    }
+    /// <summary>The line to write down, of what is shown, and how many triangles it has.</summary>
+    private void Say() => figures.Text = string.Create(
+        CultureInfo.InvariantCulture,
+        $"{new CarbineLine(mix, recipe, wear.Condition, wear.Seed).Write()} ({carbine.Triangles.ToString("#,0", CultureInfo.InvariantCulture).Replace(',', ' ')} triangles)");
 
     private MarginContainer BuildLine()
     {
@@ -335,8 +305,12 @@ public partial class HandsView : VBoxContainer
         }
 
         var lines = new VBoxContainer();
-        lines.AddThemeConstantOverride("separation", 8);
+        lines.AddThemeConstantOverride("separation", 6);
         margin.AddChild(lines);
+        pickers = new MixPickers(mix);
+        pickers.Picked += Use;
+        pickers.Surprised += () => Use(MixPickers.Another(mix));
+        lines.AddChild(pickers);
 
         var choices = new HBoxContainer();
         choices.AddThemeConstantOverride("separation", 8);
@@ -357,9 +331,13 @@ public partial class HandsView : VBoxContainer
         choices.AddChild(standButton);
         choices.AddChild(walkButton);
         choices.AddChild(new VSeparator());
-        var back = new Button { Text = "as a player sees it" };
-        back.Pressed += LookAsPlayer;
-        choices.AddChild(back);
+        foreach (var (word, look) in new (string, Action)[] { ("as a player sees it", camera.AsPlayer), ("over the shoulder", camera.Shoulder) })
+        {
+            var place = new Button { Text = word };
+            place.Pressed += look;
+            choices.AddChild(place);
+        }
+
         lines.AddChild(choices);
 
         var time = new HBoxContainer();
@@ -373,30 +351,36 @@ public partial class HandsView : VBoxContainer
 
         hour = new HSlider
         {
-            MinValue = FirstMinute, MaxValue = LastMinute, Step = 5, CustomMinimumSize = new Vector2(360, 0), SizeFlagsVertical = SizeFlags.ShrinkCenter,
+            MinValue = FirstMinute, MaxValue = LastMinute, Step = 5, CustomMinimumSize = new Vector2(220, 0), SizeFlagsVertical = SizeFlags.ShrinkCenter,
         };
         hour.ValueChanged += ShowHour;
         time.AddChild(hour);
         hourShown = new Label();
         time.AddChild(hourShown);
-        lines.AddChild(time);
-
-        wearSlider = new WearSlider(Worn);
+        time.AddChild(new VSeparator());
+        var wearSlider = new WearSlider(wear);
         wearSlider.Changed += worn =>
         {
-            Worn = worn;
-            carbine.Show(worn);
+            wear = worn;
+            carbine.Show(wear);
+            Say();
         };
-        lines.AddChild(wearSlider);
+        time.AddChild(wearSlider);
+        lines.AddChild(time);
+
+        var told = new HFlowContainer();
+        told.AddThemeConstantOverride("h_separation", 28);
+        told.AddThemeConstantOverride("v_separation", 0);
         figures = new Label();
-        lines.AddChild(figures);
+        told.AddChild(figures);
         frameTime = new FrameTime(viewport);
-        lines.AddChild(frameTime);
-        lines.AddChild(new Label
+        told.AddChild(frameTime);
+        told.AddChild(new Label
         {
-            Text = "Drag goes round, the wheel comes nearer, a double click goes back to the player's place.",
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            Text = "Drag goes round, the wheel comes nearer, a double click goes back.",
+            Modulate = new Color(1, 1, 1, 0.7f),
         });
+        lines.AddChild(told);
         return margin;
     }
 
@@ -413,10 +397,6 @@ public partial class HandsView : VBoxContainer
         return button;
     }
 
-    private readonly List<Button> poseButtons = [];
-    private Button standButton = null!;
-    private Button walkButton = null!;
-
     private void BuildView()
     {
         view = new SubViewportContainer
@@ -430,8 +410,7 @@ public partial class HandsView : VBoxContainer
         view.AddChild(viewport);
 
         place = new HandsPlace(viewport);
-        camera = new Camera3D { Near = NearClipMetres };
-        viewport.AddChild(camera);
+        viewport.AddChild(camera.Node);
         figure = new Node3D { Visible = false };
         viewport.AddChild(figure);
         body = new PlaceholderBody();
@@ -457,17 +436,16 @@ public partial class HandsView : VBoxContainer
         switch (e)
         {
             case InputEventMouseButton { Pressed: true, DoubleClick: true, ButtonIndex: MouseButton.Left }:
-                LookAsPlayer();
+                camera.AsPlayer();
                 break;
             case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp } wheel:
-                Zoom(-Notches(wheel));
+                camera.Zoom(-Notches(wheel));
                 break;
             case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelDown } wheel:
-                Zoom(Notches(wheel));
+                camera.Zoom(Notches(wheel));
                 break;
             case InputEventMouseMotion motion when (motion.ButtonMask & MouseButtonMask.Left) != 0:
-                cameraRound = Mathf.Wrap(cameraRound + (motion.Relative.X * CameraSettings.MouseDegreesPerPixel), -180, 180);
-                cameraUp = Math.Clamp(cameraUp + (motion.Relative.Y * CameraSettings.MouseDegreesPerPixel), LowestDegrees, SteepestDegrees);
+                camera.Drag(motion.Relative);
                 break;
             default:
                 return;
@@ -478,7 +456,4 @@ public partial class HandsView : VBoxContainer
 
     /// <summary>A wheel's step in notches; a fine wheel gives parts of one.</summary>
     private static float Notches(InputEventMouseButton wheel) => wheel.Factor > 0 ? wheel.Factor : 1f;
-
-    private void Zoom(float notches) => cameraDistance = Math.Clamp(
-        cameraDistance * MathF.Pow(ZoomPerNotch, notches), NearestMetres, CameraSettings.MaxDistanceMetres);
 }

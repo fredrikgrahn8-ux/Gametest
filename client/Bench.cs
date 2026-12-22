@@ -62,8 +62,8 @@ public partial class Bench : Control
     private TargetView? target;
     private HandsView? hands;
 
-    // How used the detailed carbine was when a view of it was last closed, and which copy; null before that.
-    private Wear? lastWear;
+    // What the detailed carbine was made of when a view of it was last closed, how used it was, and which copy; null before that.
+    private (CarbineMix Mix, Wear Wear)? left;
     private Button targetButton = null!;
     private Button handsButton = null!;
     private OptionButton forms = null!;
@@ -241,10 +241,11 @@ public partial class Bench : Control
         Clear(SingleFrame);
         view.Visible = false;
         targetButton.SetPressedNoSignal(true);
-        target = new TargetView(scripted, lastWear);
+        target = new TargetView(scripted, left);
         view.GetParent().AddChild(target);
         target.FormSwitched += OfferForms;
         OfferForms();
+        StandOn(target.AskedRecipe ?? recipe);
         ShowSingle();
     }
 
@@ -267,9 +268,10 @@ public partial class Bench : Control
         Clear(SingleFrame);
         view.Visible = false;
         handsButton.SetPressedNoSignal(true);
-        hands = new HandsView(scripted, lastWear);
+        hands = new HandsView(scripted, left);
         view.GetParent().AddChild(hands);
         OfferForms();
+        StandOn(hands.AskedRecipe ?? recipe);
         ShowSingle();
     }
 
@@ -278,13 +280,13 @@ public partial class Bench : Control
     {
         if (target is not null)
         {
-            lastWear = target.Worn with { Only = null };
+            left = target.Left with { Wear = target.Left.Wear with { Only = null } };
             target.Free();
         }
 
         if (hands is not null)
         {
-            lastWear = hands.Worn;
+            left = hands.Left;
             hands.Free();
         }
 
@@ -350,13 +352,18 @@ public partial class Bench : Control
     private void OnMiddlePressed()
     {
         CloseTarget();
-        recipe = CarbineBench.Middle();
+        StandOn(CarbineBench.Middle());
+        ShowSingle();
+    }
+
+    /// <summary>Puts the sliders on a recipe's measures.</summary>
+    private void StandOn(CarbineRecipe asked)
+    {
+        recipe = asked;
         for (var i = 0; i < sliders.Count; i++)
         {
             sliders[i].SetValueNoSignal(CarbineBench.ValueOf(recipe, CarbineBench.Sliders[i].Key));
         }
-
-        ShowSingle();
     }
 
     /// <summary>The twenty recipes of the embedded list, in file order, in the sheet's cells, in the chosen form.</summary>

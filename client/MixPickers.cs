@@ -1,0 +1,125 @@
+using Gametest.Generators;
+using Godot;
+
+namespace Gametest.Client;
+
+/// <summary>
+/// The lists that a carbine is mixed with: an example, a part for each slot and a finish, all filled from
+/// <see cref="CarbineLibrary"/>, whatever it has. An example sets the others; what is no example is shown as a mix of one's
+/// own. They stand in a row, and in more where it is narrow.
+/// </summary>
+internal sealed partial class MixPickers : HFlowContainer
+{
+    private readonly OptionButton example = new();
+    private readonly OptionButton finish = new();
+    private readonly List<OptionButton> parts = [];
+    private readonly Button surprise = new() { Text = "surprise me", SizeFlagsVertical = SizeFlags.ShrinkEnd };
+    private CarbineMix mix;
+
+    /// <summary>For Godot, which wants every node to have a constructor without parameters.</summary>
+    public MixPickers()
+        : this(CarbineMix.Of(CarbineLibrary.Examples[0]))
+    {
+    }
+
+    public MixPickers(CarbineMix mix)
+    {
+        this.mix = mix;
+        AddThemeConstantOverride("h_separation", 12);
+        AddThemeConstantOverride("v_separation", 6);
+        Add("example", example, CarbineLibrary.Examples.Select(e => e.Name).Append(CarbineMix.OwnName), place =>
+        {
+            // The last says only what is shown, and cannot be chosen.
+            if (place < CarbineLibrary.Examples.Count)
+            {
+                Choose(CarbineMix.Of(CarbineLibrary.Examples[place]));
+            }
+        });
+        example.SetItemDisabled(CarbineLibrary.Examples.Count, true);
+        foreach (var slot in Enum.GetValues<CarbineSlot>())
+        {
+            var offered = CarbineLibrary.In(slot);
+            var picker = new OptionButton();
+            parts.Add(picker);
+            Add(Words(slot), picker, offered.Select(p => p.Name), place => Choose(this.mix with { Parts = this.mix.Parts.With(offered[place]) }));
+        }
+
+        Add("finish", finish, CarbineLibrary.Finishes.Select(f => f.Name), place => Choose(this.mix with { Finish = CarbineLibrary.Finishes[place] }));
+        surprise.Pressed += () => Surprised?.Invoke();
+        AddChild(surprise);
+        Show(mix);
+    }
+
+    /// <summary>Another mix was picked in the lists.</summary>
+    public event Action<CarbineMix>? Picked;
+
+    /// <summary>A mix at random was asked for.</summary>
+    public event Action? Surprised;
+
+    /// <summary>Shows what a mix is made of.</summary>
+    public void Show(CarbineMix shown)
+    {
+        mix = shown;
+        example.Selected = mix.Example is { } known ? Place(CarbineLibrary.Examples, known) : CarbineLibrary.Examples.Count;
+        foreach (var (slot, picker) in Enum.GetValues<CarbineSlot>().Zip(parts))
+        {
+            picker.Selected = Place(CarbineLibrary.In(slot), mix.Parts[slot]);
+        }
+
+        finish.Selected = Place(CarbineLibrary.Finishes, mix.Finish);
+    }
+
+    /// <summary>Any parts and any finish, but not what is there already.</summary>
+    public static CarbineMix Another(CarbineMix than)
+    {
+        // Not for ever: the library may have no other.
+        var other = than;
+        for (var tries = 0; tries < 100 && other.Finish == than.Finish && other.Parts.All.SequenceEqual(than.Parts.All); tries++)
+        {
+            other = CarbineMix.Random(count => GD.RandRange(0, count - 1));
+        }
+
+        return other;
+    }
+
+    /// <summary>Whether something can be picked, and if not, the reason that is told where it is pointed at.</summary>
+    public void Offer(bool offered, string reason)
+    {
+        foreach (var button in parts.Append(example).Append(finish).Append<Button>(surprise))
+        {
+            button.Disabled = !offered;
+            button.TooltipText = offered ? "" : reason;
+        }
+    }
+
+    // What is retired is in no list, and then nothing is chosen in it: -1.
+    private static int Place<T>(IReadOnlyList<T> list, T one)
+        where T : class => list.TakeWhile(x => x != one).Count() is var place && place < list.Count ? place : -1;
+
+    private static string Words(CarbineSlot slot) => slot.ToString().ToLowerInvariant();
+
+    private void Choose(CarbineMix chosen)
+    {
+        Show(chosen);
+        Picked?.Invoke(chosen);
+    }
+
+    private void Add(string label, OptionButton picker, IEnumerable<string> names, Action<int> chosen)
+    {
+        foreach (var name in names)
+        {
+            picker.AddItem(name);
+        }
+
+        // What it shows can be chosen again: from the family that leads back to the one carbine.
+        picker.AllowReselect = true;
+        picker.ItemSelected += place => chosen((int)place);
+        var column = new VBoxContainer();
+        column.AddThemeConstantOverride("separation", 0);
+        var over = new Label { Text = label, Modulate = new Color(1, 1, 1, 0.7f) };
+        over.AddThemeFontSizeOverride("font_size", 13);
+        column.AddChild(over);
+        column.AddChild(picker);
+        AddChild(column);
+    }
+}

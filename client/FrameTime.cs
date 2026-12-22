@@ -16,6 +16,7 @@ public partial class FrameTime : Label
     private const int EnoughMs = 33;
 
     private readonly SubViewport? view;
+    private readonly Func<(double Graphics, double Processor)>? views;
     private double workMs;
     private int workFrames;
     private double workSeconds;
@@ -23,7 +24,7 @@ public partial class FrameTime : Label
 
     /// <summary>For Godot, which wants every node to have a constructor without parameters.</summary>
     public FrameTime()
-        : this(null)
+        : this((SubViewport?)null)
     {
     }
 
@@ -31,6 +32,15 @@ public partial class FrameTime : Label
     public FrameTime(SubViewport? view)
     {
         this.view = view;
+        views = view is null ? null : () => (
+            RenderingServer.ViewportGetMeasuredRenderTimeGpu(view.GetViewportRid()), RenderingServer.ViewportGetMeasuredRenderTimeCpu(view.GetViewportRid()));
+        Text = "a frame: ...";
+    }
+
+    /// <summary>The same of the views that are shown at the time, which measure themselves and say what the last frame took.</summary>
+    public FrameTime(Func<(double Graphics, double Processor)> views)
+    {
+        this.views = views;
         Text = "a frame: ...";
     }
 
@@ -46,15 +56,15 @@ public partial class FrameTime : Label
 
     public override void _Process(double delta)
     {
-        if (view is null)
+        if (views is null)
         {
             return;
         }
 
-        var (own, window) = (view.GetViewportRid(), GetViewport().GetViewportRid());
-        var graphics = RenderingServer.ViewportGetMeasuredRenderTimeGpu(own) + RenderingServer.ViewportGetMeasuredRenderTimeGpu(window);
-        var processor = RenderingServer.GetFrameSetupTimeCpu()
-            + RenderingServer.ViewportGetMeasuredRenderTimeCpu(own) + RenderingServer.ViewportGetMeasuredRenderTimeCpu(window);
+        var window = GetViewport().GetViewportRid();
+        var (graphics, processor) = views();
+        graphics += RenderingServer.ViewportGetMeasuredRenderTimeGpu(window);
+        processor += RenderingServer.GetFrameSetupTimeCpu() + RenderingServer.ViewportGetMeasuredRenderTimeCpu(window);
         var work = Math.Max(graphics, processor);
         workMs += work;
         shortest = Math.Min(shortest, work);
@@ -74,6 +84,10 @@ public partial class FrameTime : Label
         if (view is not null)
         {
             RenderingServer.ViewportSetMeasureRenderTime(view.GetViewportRid(), on);
+        }
+
+        if (views is not null)
+        {
             RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), on);
         }
     }

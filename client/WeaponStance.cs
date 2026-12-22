@@ -53,6 +53,9 @@ internal sealed record PoseWish
     /// <summary>The head: up, and its roll, the top to the right.</summary>
     public (float Up, float Roll) Head { get; init; }
 
+    /// <summary>How far forward the neck is pushed, in metres, where the eye is to come to the sight.</summary>
+    public float HeadForward { get; init; }
+
     /// <summary>How much the eye is behind the sight, 0 or 1.</summary>
     public float Sighted { get; init; }
 
@@ -73,12 +76,12 @@ internal sealed record PoseWish
         {
             Lean = 6, Weapon = (0, -32, 0), Head = (-6, 3), Elbows = (Shoulder.Elbows.Left, new(-1f, -0.45f, -0.2f)),
         },
-        _ => Shoulder with { Weapon = (0, 0, 0), Head = (0, 21), Sighted = 1, Trigger = 1 },
+        _ => Shoulder with { Weapon = (0, 0, 0), Head = (0, 11), HeadForward = 0.06f, Sighted = 1, Trigger = 1 },
     };
 
     private static PoseWish Shoulder => new()
     {
-        ChestTurn = (24, 65), Lean = 13, FeetTurn = 0.45f,
+        ChestTurn = (12, 65), Lean = 8, FeetTurn = 0.45f,
         ShouldersForward = (20, 14), ShouldersUp = (0, 14),
         Place = new(-0.118f, 1.468f, 0.05f), Shouldered = true,
         Elbows = (new(0.25f, -1f, -0.1f), new(-0.75f, -0.8f, -0.1f)),

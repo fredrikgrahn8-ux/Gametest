@@ -34,7 +34,7 @@ public static class MeshAdapter
     }
 
     /// <summary>
-    /// The same of a mesh whose points know their edges, for <c>materials/worn.gdshader</c>: CUSTOM0 and CUSTOM1 hold
+    /// The same of a mesh whose points know their edges, for <c>materials/worn.gdshaderinc</c>: CUSTOM0 and CUSTOM1 hold
     /// the edges one to four, CUSTOM2 their half lengths and CUSTOM3 what is beyond them, as whole floats.
     /// </summary>
     public static ArrayMesh ToArrayMesh(EdgedMesh mesh)

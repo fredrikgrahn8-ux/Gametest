@@ -45,10 +45,26 @@ internal static class MeshGeometry
     }
 
     /// <summary>The distances from a point along a direction, of length one, at which the surface is crossed, nearest first.</summary>
-    public static float[] Crossings(Solid solid, Vector3 from, Vector3 direction) =>
-        !solid.MayBeMet(from, direction)
-            ? []
-            : [.. solid.Triangles.Select(t => Hit(t, from, direction)).Where(d => d > 0).Select(d => d!.Value).Order()];
+    public static float[] Crossings(Solid solid, Vector3 from, Vector3 direction)
+    {
+        if (!solid.MayBeMet(from, direction))
+        {
+            return [];
+        }
+
+        // It is asked some million times: hence no query.
+        var ways = new List<float>();
+        foreach (var t in solid.Triangles)
+        {
+            if (Hit(t, from, direction) is { } way && way > 0)
+            {
+                ways.Add(way);
+            }
+        }
+
+        ways.Sort();
+        return [.. ways];
+    }
 
     /// <summary>Whether the surfaces cross, or one mesh is inside the other.</summary>
     public static bool Meet(Solid a, Solid b)
@@ -119,7 +135,29 @@ internal static class MeshGeometry
         });
     }
 
-    private static bool Inside(Solid solid, Vector3 point) =>
+    /// <summary>How far a place's line is from a part's surface, measured from points spread along the line.</summary>
+    public static float Nearest(WearPlace place, Solid part)
+    {
+        const int steps = 24;
+        var nearest = float.PositiveInfinity;
+        for (var i = 0; i <= (place.From == place.To ? 0 : steps); i++)
+        {
+            var point = Vector3.Lerp(place.From, place.To, i / (float)steps);
+            foreach (var t in part.Triangles)
+            {
+                // A triangle whose box is no nearer than what has been found need not be looked at.
+                if (Vector3.Distance(point, Vector3.Clamp(point, t.Box.Min, t.Box.Max)) < nearest)
+                {
+                    nearest = MathF.Min(nearest, Vector3.Distance(point, OnTriangle(point, t)));
+                }
+            }
+        }
+
+        return nearest;
+    }
+
+    /// <summary>Whether a point is inside a closed mesh.</summary>
+    public static bool Inside(Solid solid, Vector3 point) =>
         // In a direction along no face or edge of a carbine.
         Crossings(solid, point, Vector3.Normalize(new Vector3(0.3713f, 0.7391f, 0.5627f))).Length % 2 == 1;
 
@@ -185,6 +223,21 @@ internal static class MeshGeometry
             : (MathF.Abs(Enumerable.Range(1, left.Count - 2).Sum(i => Vector3.Dot(normal, Vector3.Cross(left[i] - left[0], left[i + 1] - left[0])))) / 2, left.Aggregate((p, q) => p + q) / left.Count);
     }
 
+    /// <summary>The triangle's point nearest another: straight in on its plane, or on one of its sides.</summary>
+    private static Vector3 OnTriangle(Vector3 point, Triangle t)
+    {
+        var onPlane = point - Vector3.Dot(point - t.A, t.Normal) * t.Normal;
+        bool Within(Vector3 from, Vector3 to) => Vector3.Dot(Vector3.Cross(to - from, onPlane - from), t.Normal) >= 0;
+        if (Within(t.A, t.B) && Within(t.B, t.C) && Within(t.C, t.A))
+        {
+            return onPlane;
+        }
+
+        Vector3 OnSide(Vector3 from, Vector3 to) =>
+            from + Math.Clamp(Vector3.Dot(point - from, to - from) / (to - from).LengthSquared(), 0f, 1f) * (to - from);
+        return new[] { OnSide(t.A, t.B), OnSide(t.B, t.C), OnSide(t.C, t.A) }.MinBy(p => Vector3.DistanceSquared(p, point));
+    }
+
     private static (Vector3 Min, Vector3 Max)? Common((Vector3 Min, Vector3 Max) a, (Vector3 Min, Vector3 Max) b, float slack)
     {
         var min = Vector3.Max(a.Min, b.Min) - new Vector3(slack);
@@ -204,10 +257,20 @@ internal static class MeshGeometry
     internal sealed class Solid
     {
         public Solid(Mesh mesh)
+            : this(Of(mesh))
+        {
+        }
+
+        public Solid(IEnumerable<Triangle> triangles)
+        {
+            Triangles = [.. triangles];
+            Box = (Triangles.Select(t => t.Box.Min).Aggregate(Vector3.Min), Triangles.Select(t => t.Box.Max).Aggregate(Vector3.Max));
+        }
+
+        private static IEnumerable<Triangle> Of(Mesh mesh)
         {
             var p = MeshAssert.Positions(mesh).ToArray();
-            Triangles = [.. mesh.Indices.Chunk(3).Select(t => new Triangle(p[t[0]], p[t[1]], p[t[2]]))];
-            Box = (Triangles.Select(t => t.Box.Min).Aggregate(Vector3.Min), Triangles.Select(t => t.Box.Max).Aggregate(Vector3.Max));
+            return mesh.Indices.Chunk(3).Select(t => new Triangle(p[t[0]], p[t[1]], p[t[2]]));
         }
 
         public Triangle[] Triangles { get; }

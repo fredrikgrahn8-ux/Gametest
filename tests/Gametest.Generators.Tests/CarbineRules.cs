@@ -1,0 +1,514 @@
+using System.Numerics;
+using Gametest.Logic;
+
+namespace Gametest.Generators.Tests;
+
+/// <summary>
+/// The rules of the carbine's form, asked of any choice of parts for one recipe. They know of no part by name.
+/// </summary>
+/// <remarks>
+/// What has been worked out for one choice is kept for the next: a part is judged by itself once for each recipe, and two
+/// bodies are held against each other once. So a further choice of parts that are known costs little, some milliseconds, and
+/// a further part costs what it takes to judge it and to hold it against what it is put with. But the choices are too
+/// many to ask them all, twenty parts in each of four slots are 160,000: <see cref="CarbineMixes"/> says which are asked.
+/// </remarks>
+internal sealed class CarbineRules
+{
+    /// <summary>What the slots' limits and that of the common bodies may come to at the most.</summary>
+    public const int MostTriangles = 4500;
+
+    private const float Millimetre = 0.001f;
+
+    // From this body the others are reached. It is in every carbine.
+    private const string First = "upper receiver";
+
+    private readonly CarbineRecipe recipe;
+    private readonly CarbineLayout layout;
+    private readonly List<Piece> pieces = [];
+    private readonly Dictionary<string, Body> bodies = [];
+    private readonly Dictionary<(int, int), Pair> pairs = [];
+    private readonly Dictionary<string, Body[]> commons = [];
+    private readonly Dictionary<CarbinePart, Body[]> owns = [];
+    private readonly Dictionary<CarbinePart, string[]> judged = [];
+    private readonly MeshGeometry.Solid[] still;
+
+    public CarbineRules(CarbineRecipe recipe)
+    {
+        this.recipe = recipe;
+        layout = new CarbineLayout(recipe);
+        still = [.. Common(CarbineLibrary.Standard).Where(b => b.Name is not ("spine" or "barrel" or "rail")).Select(b => b.Solid)];
+    }
+
+    /// <summary>What is wrong with the carbine of these parts: nothing, if it is as it should be.</summary>
+    public string[] Faults(CarbineParts parts)
+    {
+        var common = Common(parts);
+        var own = parts.All.SelectMany(Own).ToArray();
+        Body[] all = [.. common, .. own];
+        return
+        [
+            .. parts.All.SelectMany(Judged),
+            .. common.SelectMany(b => b.Faults),
+            .. Whole(all),
+            .. Measures(all, common.Single(b => b.Name == "spine")),
+            .. Joined([.. all.SelectMany(b => b.Pieces)]),
+        ];
+    }
+
+    /// <summary>The same as one text, with the recipe and the parts; empty when there is nothing wrong.</summary>
+    public string Report(CarbineParts parts)
+    {
+        var faults = Faults(parts);
+        return faults.Length == 0 ? "" : $"{parts}: {string.Join("; ", faults.Distinct())}: {recipe}";
+    }
+
+    private Body[] Own(CarbinePart part)
+    {
+        if (!owns.TryGetValue(part, out var own))
+        {
+            owns[part] = own = [.. part.Build(layout).Select(Known)];
+        }
+
+        return own;
+    }
+
+    /// <summary>The common bodies, built once for each way that parts can change them: see <see cref="CarbineTarget.Common"/>.</summary>
+    private Body[] Common(CarbineParts parts)
+    {
+        var key = string.Join(' ', parts.All.SelectMany(p => p.Spine(layout)))
+            + $" {parts[CarbineSlot.Sight].BareRail:R} {parts[CarbineSlot.Muzzle].BarrelBehindMuzzle:R}";
+        if (!commons.TryGetValue(key, out var common))
+        {
+            commons[key] = common = [.. CarbineTarget.Common(layout, parts).Select(Known)];
+        }
+
+        return common;
+    }
+
+    private static int Triangles(IEnumerable<Body> of) => of.Sum(b => b.Solid.Triangles.Length);
+
+    private static IEnumerable<string> Whole(Body[] all)
+    {
+        foreach (var name in all.CountBy(b => b.Name).Where(n => n.Value > 1))
+        {
+            yield return $"{name.Value} bodies are called {name.Key}";
+        }
+
+        var triangles = Triangles(all);
+        if (triangles > MostTriangles)
+        {
+            yield return $"{triangles} triangles";
+        }
+    }
+
+    private IEnumerable<string> Measures(Body[] all, Body spine)
+    {
+        var measures = CarbineMeasures.Of(recipe);
+        var (min, max) = (all.Min(b => b.Solid.Box.Min.X), all.Max(b => b.Solid.Box.Max.X));
+        if (MathF.Abs(max - min - measures.OverallLengthMm * Millimetre) > 2e-6f)
+        {
+            yield return $"it is {(max - min) * 1000} mm long and not {measures.OverallLengthMm}";
+        }
+
+        if (MathF.Abs(spine.Solid.Box.Max.Y - recipe.ReceiverHeightMm / 2f * Millimetre) > 1e-6f)
+        {
+            yield return "the spine's top is not the receiver's";
+        }
+    }
+
+    /// <summary>
+    /// Every closed piece can be reached from the first through pieces whose surfaces really cross or that lie inside
+    /// each other; and no two show a face in the same plane at the same place where it can be seen from outside.
+    /// </summary>
+    private IEnumerable<string> Joined(int[] all)
+    {
+        var reached = new HashSet<int> { all.First(k => pieces[k].Name == First) };
+        var next = new Queue<int>(reached);
+        while (next.TryDequeue(out var a))
+        {
+            foreach (var b in all.Where(b => !reached.Contains(b) && Between(a, b).Meet))
+            {
+                reached.Add(b);
+                next.Enqueue(b);
+            }
+        }
+
+        foreach (var floating in all.Where(k => !reached.Contains(k)))
+        {
+            yield return $"{pieces[floating].Name} floats";
+        }
+
+        MeshGeometry.Solid[]? solids = null;
+        for (var a = 0; a < all.Length; a++)
+        {
+            for (var b = a + 1; b < all.Length; b++)
+            {
+                var fights = Between(all[a], all[b]).Fights;
+                if (fights.Length > 0
+                    && fights.Any(f => MeshGeometry.Seen(f.Point, f.Normal, solids ??= [.. all.Select(k => pieces[k].Solid)])))
+                {
+                    yield return $"{pieces[all[a]].Name} and {pieces[all[b]].Name} have faces in one plane";
+                }
+            }
+        }
+    }
+
+    private Pair Between(int a, int b)
+    {
+        var key = (Math.Min(a, b), Math.Max(a, b));
+        if (!pairs.TryGetValue(key, out var pair))
+        {
+            var (one, other) = (pieces[key.Item1].Solid, pieces[key.Item2].Solid);
+            // What is hidden already by the bodies that never change is hidden in every carbine, and is not asked about again.
+            pairs[key] = pair = new Pair(
+                MeshGeometry.Meet(one, other),
+                [.. MeshGeometry.Fights(one, other).Where(f => MeshGeometry.Seen(f.Point, f.Normal, [.. still, one, other]))]);
+        }
+
+        return pair;
+    }
+
+    /// <summary>What is wrong with a part whatever it is put together with: with its joint, its surfaces and its wear.</summary>
+    private string[] Judged(CarbinePart part)
+    {
+        if (!judged.TryGetValue(part, out var faults))
+        {
+            faults = [.. Judge(part).Select(f => $"{part.Name}: {f}")];
+            judged[part] = faults;
+        }
+
+        return faults;
+    }
+
+    private IEnumerable<string> Judge(CarbinePart part)
+    {
+        var joint = CarbineJoint.Of(part.Slot, layout);
+        var own = Own(part);
+        var around = Common(CarbineLibrary.Standard.With(part));
+        // Those that a part may lengthen, and which it then answers for.
+        var common = around.Where(b => b.Name is "spine" or "barrel").ToArray();
+        var cost = Triangles(own) + Math.Max(0, Triangles(around) - Triangles(Common(CarbineLibrary.Standard)));
+        if (cost > joint.MostTriangles)
+        {
+            yield return $"costs {cost} triangles of {joint.MostTriangles}";
+        }
+
+        var socket = new MeshGeometry.Solid(CarbinePlainParts.Box(joint.Socket));
+        if (!part.Spine(layout).Any() && !own.Any(b => MeshGeometry.Meet(b.Solid, socket)))
+        {
+            yield return "does not reach its joint";
+        }
+
+        foreach (var body in own)
+        {
+            foreach (var fault in body.Faults)
+            {
+                yield return fault;
+            }
+
+            if (!Within(body.Solid.Box, joint.Room))
+            {
+                yield return $"{body.Name} is outside the slot's room";
+            }
+        }
+
+        if (part.Spine(layout).Any(s => s.X * Millimetre is var x && (x < joint.Room.Back * Millimetre || x > joint.Room.Front * Millimetre)))
+        {
+            yield return "leads the spine out of the slot's room";
+        }
+
+        foreach (var space in CarbineJoint.KeptFree(layout))
+        {
+            var room = new MeshGeometry.Solid(CarbinePlainParts.Box(space.Box));
+            Body[] near = [.. own.Concat(common).Where(b => MeshGeometry.Meet(b.Solid, room))];
+            foreach (var body in space.IsLookedThrough ? InTheView(near, space.Box) : near)
+            {
+                yield return $"{body.Name} is in the way of {space.Name}";
+            }
+        }
+
+        if (!Honours(part, joint.Frozen, own))
+        {
+            yield return $"does not honour the frozen point {joint.Frozen.Name}";
+        }
+
+        if (part.Slot == CarbineSlot.Sight && !CoversTheRail(part.BareRail, own))
+        {
+            yield return "leaves the rail bare where its foot is not";
+        }
+
+        var wears = part.Wears(layout).ToArray();
+        if (wears.Length == 0)
+        {
+            yield return "wears nowhere";
+        }
+
+        // The spine is a part's own as far as the part has lengthened it.
+        MeshGeometry.Solid[] on = [.. own.Select(b => b.Solid)];
+        if (part.Spine(layout).Any())
+        {
+            on = [.. on, new MeshGeometry.Solid(common.Single(b => b.Name == "spine").Solid.Triangles
+                .Where(t => t.Box.Min.X > joint.Room.Back * Millimetre - 1e-6f && t.Box.Max.X < joint.Room.Front * Millimetre + 1e-6f))];
+        }
+
+        foreach (var place in wears)
+        {
+            if (WearFault(place, on, common.Single(b => b.Name == "barrel").Solid) is { } fault)
+            {
+                yield return $"the place {place.Name} {fault}";
+            }
+        }
+
+        if (part.Slot == CarbineSlot.Handguard)
+        {
+            foreach (var fault in Covered(own, around))
+            {
+                yield return fault;
+            }
+        }
+
+        // A handguard is held and a stock has a cheek on top of it.
+        var hand = new Vector3((float)joint.Frozen.X, (float)joint.Frozen.Y, 0) * Millimetre;
+        var cheek = new Vector3((float)layout.CheekX, (float)layout.Top, 0) * Millimetre;
+        var hands = wears.Where(w => w.Cause == WearCause.Hands).ToArray();
+        if ((part.Slot == CarbineSlot.Handguard && !hands.Any(w => w.Strength > 0.99f && w.Distance(hand) < 6.1f * Millimetre))
+            || (part.Slot == CarbineSlot.Stock && !hands.Any(w => w.Strength > 0.5f && w.Distance(cheek) < 12 * Millimetre)))
+        {
+            yield return "is not worn where it is held";
+        }
+    }
+
+    /// <summary>
+    /// The barrel is seen from neither above nor below, from the receiver to the handguard's front end, and is bare for a
+    /// stretch ahead of that, with the recipe's radius.
+    /// </summary>
+    private IEnumerable<string> Covered(Body[] handguard, Body[] common)
+    {
+        var barrel = common.Single(b => b.Name == "barrel").Solid;
+        MeshGeometry.Solid[] others = [.. handguard.Concat(common).Select(b => b.Solid).Where(b => b != barrel)];
+        var front = handguard.Max(b => b.Solid.Box.Max.X);
+        foreach (var up in new[] { 1f, -1f })
+        {
+            for (var x = (recipe.ReceiverMm + 0.7f) * Millimetre; x < front - Millimetre; x += 5 * Millimetre)
+            {
+                var from = new Vector3(x, up, 0.0003f);
+                float Nearest(MeshGeometry.Solid solid) => MeshGeometry.Crossings(solid, from, -up * Vector3.UnitY).DefaultIfEmpty(9).Min();
+                if (others.Min(Nearest) > Nearest(barrel) - Millimetre)
+                {
+                    yield return $"the barrel shows from {(up > 0 ? "above" : "below")}";
+                    break;
+                }
+            }
+        }
+
+        // All its points but the one in the middle of its end.
+        var bare = barrel.Triangles.SelectMany(t => new[] { t.A, t.B, t.C }).Where(p => p.X > front)
+            .Select(p => MathF.Sqrt(p.Y * p.Y + p.Z * p.Z)).Where(radius => radius > 1e-6f).ToArray();
+        if (bare.Length == 0 || bare.Any(radius => MathF.Abs(radius - recipe.BarrelDiameterTenthMm / 20000f) > 1e-6f))
+        {
+            yield return "the barrel is not bare and round ahead of the handguard";
+        }
+    }
+
+    /// <summary>
+    /// What is met first by looking along a space, from either end, and is not glass. What is inside the glass, or between
+    /// two lenses that are one body, is not seen.
+    /// </summary>
+    private static IEnumerable<Body> InTheView(Body[] near, CarbineBox box)
+    {
+        for (var i = 0; near.Length > 0 && i < 25; i++)
+        {
+            var y = (float)(box.Low + (box.High - box.Low) * (i / 5 + 0.13) / 4.3);
+            var z = (float)(box.Left + (box.Right - box.Left) * (i % 5 + 0.17) / 4.3);
+            foreach (var (from, way) in new[] { (box.Back - 1, Vector3.UnitX), (box.Front + 1, -Vector3.UnitX) })
+            {
+                float Way(Body body) => MeshGeometry.Crossings(body.Solid, new Vector3((float)from, y, z) * Millimetre, way).DefaultIfEmpty(9).Min();
+                if (near.MinBy(Way) is { } first && Way(first) < 9 && first.Treatment != Treatment.Glass)
+                {
+                    yield return first;
+                }
+            }
+        }
+    }
+
+    private static bool Within((Vector3 Min, Vector3 Max) box, CarbineBox room)
+    {
+        const float slack = 1e-6f;
+        return box.Min.X > room.Back * Millimetre - slack && box.Max.X < room.Front * Millimetre + slack
+            && box.Min.Y > room.Low * Millimetre - slack && box.Max.Y < room.High * Millimetre + slack
+            && box.Min.Z > room.Left * Millimetre - slack && box.Max.Z < room.Right * Millimetre + slack;
+    }
+
+    /// <summary>Whether the part is where its frozen point says, along the way that <see cref="CarbineJoint"/> tells for the slot.</summary>
+    private static bool Honours(CarbinePart part, CarbinePoint frozen, Body[] own)
+    {
+        var (x, y, within) = ((float)frozen.X * Millimetre, (float)frozen.Y * Millimetre, (float)frozen.Within * Millimetre);
+        var (min, max) = (own.Select(b => b.Solid.Box.Min).Aggregate(Vector3.Min), own.Select(b => b.Solid.Box.Max).Aggregate(Vector3.Max));
+        static float Way(IEnumerable<Body> of, Vector3 from, Vector3 way) =>
+            of.Min(b => MeshGeometry.Crossings(b.Solid, from, way).DefaultIfEmpty(9).Min());
+        var under = new Vector3(x, y - 1, 0.0002f);
+        return part.Slot switch
+        {
+            CarbineSlot.Stock => MathF.Abs(min.X - x) < within && MathF.Abs(Way(own, new Vector3(x - 1, y + 0.0003f, 0.0002f), Vector3.UnitX) - 1) < within,
+            CarbineSlot.Handguard => own.Where(b => part.HeldBy is null || b.Name == part.HeldBy).ToArray() is { Length: > 0 } held
+                && MathF.Abs(Way(held, under, Vector3.UnitY) - 1) < within
+                && Lowest(own, x) > y - within - (float)CarbineJoint.BelowTheHand * Millimetre - 1e-6f,
+            CarbineSlot.Sight => AimsAlong(y, within, own),
+            CarbineSlot.Muzzle => MathF.Abs(max.X - x) < within,
+            _ => throw new ArgumentOutOfRangeException(nameof(part), part.Slot, "No rule says how the slot's frozen point is honoured."),
+        };
+    }
+
+    /// <summary>The lowest that a handguard reaches within a hand's breadth of the point.</summary>
+    private static float Lowest(Body[] own, float x) => own.SelectMany(b => b.Solid.Triangles)
+        .SelectMany(t => new[] { t.A, t.B, t.C }).Where(p => MathF.Abs(p.X - x) < 45 * Millimetre).Select(p => p.Y).DefaultIfEmpty(0).Min();
+
+    /// <summary>
+    /// Whether what the eye aims by is on the sight line, as the form itself shows it and not as the part says. Looking forward along
+    /// the line the eye meets either glass, and then its middle is meant, or a post, and then the middle of its tip.
+    /// </summary>
+    private static bool AimsAlong(float height, float within, Body[] own)
+    {
+        // Just beside the middle, where there may be an edge.
+        const float beside = 0.0002f;
+        const float widestPost = 8 * Millimetre;
+        var back = own.Min(b => b.Solid.Box.Min.X) - 1;
+        // It is looked at up and down in the middle, and to the sides at the line or a little under it, and only what is there is asked.
+        var near = own.Select(b => (b.Treatment, Triangles: b.Solid.Triangles
+                .Where(t => (t.Box.Min.Z <= beside && t.Box.Max.Z >= beside) || (t.Box.Min.Y <= height && t.Box.Max.Y >= height - within)).ToArray()))
+            .Where(b => b.Triangles.Length > 0).Select(b => (b.Treatment, Solid: new MeshGeometry.Solid(b.Triangles))).ToArray();
+        Treatment? Met(float up, float right)
+        {
+            var from = new Vector3(back, height + up, beside + right);
+            var (first, met) = (9f, default(Treatment?));
+            foreach (var (treatment, solid) in near)
+            {
+                if (MeshGeometry.Crossings(solid, from, Vector3.UnitX) is [var way, ..] && way < first)
+                {
+                    (first, met) = (way, treatment);
+                }
+            }
+
+            return met;
+        }
+
+        bool Glass(float up, float right) => Met(up, right) is Treatment.Glass;
+        bool Metal(float up, float right) => Met(up, right) is { } met and not Treatment.Glass;
+
+        // How far what is asked for goes on from the line: in whole millimetres first, and then closer.
+        static float Reach(Func<float, bool> holds)
+        {
+            var step = 1;
+            while (step < 60 && holds(step * Millimetre))
+            {
+                step++;
+            }
+
+            var (low, high) = ((step - 1) * Millimetre, step * Millimetre);
+            for (var i = 0; i < 5; i++)
+            {
+                var middle = (low + high) / 2;
+                (low, high) = holds(middle) ? (middle, high) : (low, middle);
+            }
+
+            return (low + high) / 2;
+        }
+
+        static bool Even(float one, float other, float within) => MathF.Abs(one - other) / 2 <= within;
+
+        if (Glass(0, 0))
+        {
+            return Even(Reach(d => Glass(d, 0)), Reach(d => Glass(-d, 0)), within) && Even(Reach(d => Glass(0, d)), Reach(d => Glass(0, -d)), within);
+        }
+
+        var (right, left) = (Reach(d => Metal(-within, d)), Reach(d => Metal(-within, -d)));
+        return Metal(-within, 0) && !Metal(within, 0) && right + left <= widestPost && Even(right, left, within);
+    }
+
+    /// <summary>Whether a point is inside any of a body's pieces, which may be inside each other.</summary>
+    private bool Holds(Body body, Vector3 point) => body.Pieces.Any(k => MeshGeometry.Inside(pieces[k].Solid, point));
+
+    /// <summary>Whether the sight's foot is over all of the rail that has no teeth for it, down past where their tops were.</summary>
+    private bool CoversTheRail(double bare, Body[] own)
+    {
+        for (var x = 1 - bare; x < bare; x += 4)
+        {
+            foreach (var z in new[] { -9f, 0.1f, 9f })
+            {
+                var point = new Vector3((float)(layout.Receiver / 2 + x), (float)layout.RailTop - 0.5f, z) * Millimetre;
+                if (!own.Any(b => Holds(b, point)))
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Where a place is nearest what it is on there must be at least 0.6 left of its strength; and no hand reaches the
+    /// barrel, which is hot and inside the handguard.
+    /// </summary>
+    private static string? WearFault(WearPlace place, MeshGeometry.Solid[] on, MeshGeometry.Solid barrel)
+    {
+        if (!(place.Radius is >= 0.003f and <= 0.09f && place.Strength is >= 0.1f and <= 1f
+            && MathF.Abs(place.Along.Length() - (place.Cause == WearCause.MovingParts ? 1 : 0)) < 1e-6f))
+        {
+            return "has a radius, a strength or a way that is not as it should be";
+        }
+
+        if (place.Cause == WearCause.Hands && MeshGeometry.Nearest(place, barrel) < place.Radius)
+        {
+            return "reaches the barrel";
+        }
+
+        var near = Math.Min(on.Min(s => MeshGeometry.Nearest(place, s)) / place.Radius, 1);
+        return (1 - near * near) * (1 - near * near) >= 0.6f ? null : "is not on the part";
+    }
+
+    private Body Known(TargetPart part)
+    {
+        // By the form itself: what is common to two choices is built twice and is the same.
+        var key = $"{part.Name} {part.Treatment} {MeshAssert.Hash(part.Mesh)}";
+        if (!bodies.TryGetValue(key, out var body))
+        {
+            var first = pieces.Count;
+            var closed = MeshGeometry.Pieces(part.Mesh);
+            pieces.AddRange(closed.Select(m => new Piece(part.Name, new MeshGeometry.Solid(m))));
+            bodies[key] = body = new Body(
+                part.Name, part.Treatment, new MeshGeometry.Solid(part.Mesh), [.. Enumerable.Range(first, closed.Length)], [.. Unsound(part, closed)]);
+        }
+
+        return body;
+    }
+
+    private static IEnumerable<string> Unsound(TargetPart part, Mesh[] closed)
+    {
+        if (!ShapeChecks.IsClosed(part.Mesh))
+        {
+            yield return $"{part.Name} is not closed";
+        }
+
+        if (closed.Any(m => !(ShapeChecks.SignedVolume(m) > 0)))
+        {
+            yield return $"{part.Name} has no volume";
+        }
+
+        if (MeshAssert.ZeroAreaTriangles(part.Mesh) > 0)
+        {
+            yield return $"{part.Name} has triangles without area";
+        }
+
+        if (MeshAssert.Normals(part.Mesh).Any(n => !(MathF.Abs(n.Length() - 1) < 1e-4f)))
+        {
+            yield return $"{part.Name} has normals that are not of length one";
+        }
+    }
+
+    private sealed record Body(string Name, Treatment Treatment, MeshGeometry.Solid Solid, int[] Pieces, string[] Faults);
+
+    private sealed record Piece(string Name, MeshGeometry.Solid Solid);
+
+    private sealed record Pair(bool Meet, (Vector3 Point, Vector3 Normal)[] Fights);
+}

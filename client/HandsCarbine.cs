@@ -6,8 +6,8 @@ using Num = System.Numerics;
 namespace Gametest.Client;
 
 /// <summary>
-/// The one place where the view of the carbine in hands gets its carbine: the parts built from the recipe, in their worn
-/// surfaces, and what hands need to know of it. All in the carbine's own coordinates, in metres: x runs forward along the
+/// The one place where the view of the carbine in hands gets its carbine: any mix of the library's parts in the recipe's
+/// measures, in its worn surfaces, and what hands need to know of it. All in the carbine's own coordinates, in metres: x runs forward along the
 /// bore, y up and z to the right.
 /// </summary>
 internal sealed class HandsCarbine : IDisposable
@@ -42,12 +42,19 @@ internal sealed class HandsCarbine : IDisposable
     /// <summary>How many triangles it has.</summary>
     public int Triangles => parts.Sum(p => p.Mesh.Indices.Length / 3);
 
-    /// <summary>Builds the recipe's carbine under the parent, in place of the one before, as used as asked.</summary>
-    public void Build(Node parent, CarbineRecipe recipe, Wear wear)
+    /// <summary>The lower and the upper end of what lies against the shoulder, over the bore.</summary>
+    public (float Lower, float Upper) ButtEnds { get; private set; }
+
+    /// <summary>The rear end of the sight: how far forward it is.</summary>
+    public float SightRear { get; private set; }
+
+    /// <summary>Builds the mix's carbine under the parent, in place of the one before, as used as asked.</summary>
+    public void Build(Node parent, CarbineRecipe recipe, CarbineMix mix, Wear wear)
     {
+        var form = WornForm.Of(recipe, mix);
         Drop();
-        parts = CarbineTarget.Build(recipe);
-        Form = scene.AddTarget(parent, recipe, parts, wear);
+        Form = scene.AddTarget(parent, form, wear);
+        parts = form.Parts;
 
         var frozen = CarbineMeasures.Of(recipe);
         static Num.Vector3 At(Point2 p) => new(p.X / 1000f, p.Y / 1000f, 0);
@@ -55,6 +62,23 @@ internal sealed class HandsCarbine : IDisposable
         (Butt, SightLine) = (At(frozen.Butt), At(frozen.SightLine));
         var (sin, cos) = MathF.SinCos(Mathf.DegToRad(recipe.GripAngleTenthDeg / 10f));
         GripDown = new Num.Vector3(-sin, -cos, 0);
+
+        // Read off the form, so that a stock or a sight that nobody has thought of yet is met where it is.
+        const float plate = 0.012f;
+        const float beside = 0.012f;
+        var points = parts.SelectMany(p => p.Mesh.Positions.Chunk(3).Select(at => new Num.Vector3(at[0], at[1], at[2]))).ToList();
+        var butt = points.Where(p => p.X < Butt.X + plate).Select(p => p.Y).DefaultIfEmpty(0).ToList();
+        ButtEnds = (butt.Min(), butt.Max());
+        SightRear = points.Where(p => p.Y > SightLine.Y - beside).Select(p => p.X).DefaultIfEmpty(SightLine.X).Min();
+    }
+
+    /// <summary>Shows the carbine in the mix's finish. Nothing is built again.</summary>
+    public void Paint(CarbineRecipe recipe, CarbineMix mix)
+    {
+        if (Form is not null)
+        {
+            scene.Paint(Form, recipe, mix);
+        }
     }
 
     /// <summary>Shows the carbine as used as this. Nothing is built again.</summary>
@@ -68,21 +92,24 @@ internal sealed class HandsCarbine : IDisposable
 
     /// <summary>
     /// The parts near a point, as triangles for a hand to close on; of the part called <paramref name="only"/> alone when
-    /// it is given and there is one.
+    /// it is given and there is one, and never of the one called <paramref name="but"/>.
     /// </summary>
-    public IReadOnlyList<Num.Vector3> Near(Num.Vector3 middle, float reach, string? only = null)
+    public IReadOnlyList<Num.Vector3> Near(Num.Vector3 middle, float reach, string? only = null, string? but = null)
     {
-        var asked = parts.Where(p => p.Name == only).ToList();
+        var asked = parts.Where(p => p.Name == only || (but is not null && p.Name != but)).ToList();
         return [.. (asked.Count > 0 ? asked : parts).SelectMany(p => Rules.Bodies.HandClosing.Near(p.Mesh.Positions, p.Mesh.Indices, middle, reach))];
     }
 
     /// <summary>Frees the carbine and what it was made of.</summary>
     public void Drop()
     {
-        Form?.Free();
+        if (Form is not null)
+        {
+            scene.Remove(Form);
+        }
+
         Form = null;
         parts = [];
-        scene.DropMeshes();
     }
 
     public void Dispose()

@@ -25,9 +25,10 @@ public partial class WearSlider : HBoxContainer
     internal WearSlider(Wear worn)
     {
         Worn = worn;
+        SizeFlagsHorizontal = SizeFlags.ExpandFill;
         AddThemeConstantOverride("separation", 12);
         AddChild(new Label { Text = "condition", SizeFlagsVertical = SizeFlags.ShrinkBegin });
-        condition = new HSlider { MinValue = 0, MaxValue = 1, Step = 0.01, Value = worn.Condition, CustomMinimumSize = new Vector2(420, 0) };
+        condition = new HSlider { MinValue = 0, MaxValue = 1, Step = 0.01, Value = worn.Condition, CustomMinimumSize = new Vector2(300, 0) };
         condition.ValueChanged += value => Use(Worn with { Condition = (float)value });
         var under = new Control { CustomMinimumSize = new Vector2(0, 30) };
         foreach (var (word, at) in Wear.Marks)
@@ -49,7 +50,7 @@ public partial class WearSlider : HBoxContainer
         }
 
         under.Resized += PlaceMarks;
-        var scale = new VBoxContainer();
+        var scale = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         scale.AddThemeConstantOverride("separation", 0);
         scale.AddChild(condition);
         scale.AddChild(under);
@@ -61,7 +62,7 @@ public partial class WearSlider : HBoxContainer
         AddChild(another);
         copyShown = new Label { SizeFlagsVertical = SizeFlags.ShrinkBegin };
         AddChild(copyShown);
-        Use(worn);
+        Show(worn);
     }
 
     /// <summary>The slider was moved, or another copy was asked for.</summary>
@@ -83,11 +84,18 @@ public partial class WearSlider : HBoxContainer
         }
     }
 
+    /// <summary>Stands on this without telling anybody.</summary>
+    internal void Show(Wear shown)
+    {
+        Worn = shown;
+        condition.SetValueNoSignal(shown.Condition);
+        conditionShown.Text = shown.Condition.ToString("F2", CultureInfo.InvariantCulture);
+        copyShown.Text = $"copy {shown.Seed}";
+    }
+
     private void Use(Wear asked)
     {
-        Worn = asked;
-        conditionShown.Text = asked.Condition.ToString("F2", CultureInfo.InvariantCulture);
-        copyShown.Text = $"copy {asked.Seed}";
+        Show(asked);
         Changed?.Invoke(asked);
     }
 }

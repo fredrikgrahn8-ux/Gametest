@@ -12,7 +12,7 @@ public class WearFieldTests
     [Fact]
     public void EveryCellHasTheStrongestPlaceOfEachCauseAskedFor()
     {
-        var places = CarbineTarget.WearPlaces(CarbineFormTests.Recipe(6));
+        var places = CarbineTarget.WearPlaces(CarbineFormTests.Recipe(6), CarbineLibrary.Standard);
         var grid = Grid(6);
         var field = WearField.Of(places, grid, Channels);
         Assert.Equal(grid.Filled.Length * Channels.Length, field.Length);
