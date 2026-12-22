@@ -10,7 +10,7 @@ internal static class PictureNotes
 {
     private const int Margin = 10;
 
-    /// <summary>Writes these lines in the picture's upper left corner, and how the mouse is used in the lower.</summary>
+    /// <summary>Writes these lines in the picture's upper right corner, where there mostly is sky, and how the mouse is used in the lower left.</summary>
     public static void Write(SubViewportContainer view, string mouse, params Label[] told)
     {
         var help = new Label { Text = mouse, VerticalAlignment = VerticalAlignment.Bottom };
@@ -26,6 +26,7 @@ internal static class PictureNotes
 
         foreach (var label in told)
         {
+            label.HorizontalAlignment = HorizontalAlignment.Right;
             lines.AddChild(label);
         }
 

@@ -188,7 +188,7 @@ public partial class ThingsView : VBoxContainer
             figures.Text = forms.Length == 0
                 ? "as the match draws them today"
                 : string.Create(CultureInfo.InvariantCulture,
-                    $"{thing.Places.Sum(p => forms[p.Form].Triangles)} triangles, cells of {1000 * forms[0].Grid.Cell:F0} mm, {forms.Sum(f => f.Megabytes):F1} MB, worked out in {workedOut:F0} ms beside and {clock.Elapsed.TotalMilliseconds:F0} ms here");
+                    $"{thing.Places.Sum(p => forms[p.Form].Triangles)} triangles, {1000 * forms[0].Grid.Cell:F0} mm cells, {forms.Sum(f => f.Megabytes):F1} MB, ready in {workedOut:F0} + {clock.Elapsed.TotalMilliseconds:F0} ms");
             return null;
         }
         catch (OperationCanceledException)

@@ -24,7 +24,7 @@ internal static class ThingsAlbum
 
     // Close at hand: for each thing one place to look from.
     private static readonly (string Thing, string From)[] Near =
-        [("crate", "155,32,0,0.17,0,0.6"), ("stack", "305,22,-0.1,0.3,0,0.8"), ("heavy", "155,30,0,0.1,0,0.75"), ("silo", "250,8,-1.2,1.6,-0.1,1.5")];
+        [("crate", "140,32,0,0.17,0,0.6"), ("stack", "305,22,-0.1,0.3,0,0.8"), ("heavy", "140,30,0,0.1,0,0.75"), ("silo", "250,8,-1.2,1.6,-0.1,1.5")];
 
     private static readonly (string Word, string Condition)[] Conditions = [("new", "0"), ("worn", "0.65"), ("hard", "1")];
     private static readonly string[] Hours = ["day", "low"];
