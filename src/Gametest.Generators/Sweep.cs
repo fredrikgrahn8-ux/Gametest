@@ -9,17 +9,24 @@ public static class Sweep
     // outline's turn would be rounding's.
     private const double LeastAcross = 1e-3;
 
+    // The cosine of 135 degrees, and a hair for the rounding of a path that bends just that much.
+    private const double LeastBendCosine = -0.70710678118654752 - 1e-6;
+
     /// <summary>
     /// The solid that the outline leaves when it is drawn along the path, closed by a flat cap at each end. It is
     /// carried without twist: at each inner point it turns with the path and not about it. The bend there is mitred, so
     /// that the solid is as thick on both sides of it as on the straight. The creases are those of <see cref="Loft.Between"/>.
     /// </summary>
-    /// <param name="path">At least two points, in metres. Only legs that follow each other are kept from crossing.</param>
+    /// <param name="path">
+    /// At least two points, in metres, with bends of at most 135 degrees. Only legs that follow each other are kept from
+    /// crossing. On the outside of a bend the mitre reaches past the path's point by half the thickness times the tangent
+    /// of half the bend: half the thickness at a right angle, and 2.4 times that at 135 degrees.
+    /// </param>
     /// <param name="outline">A convex polygon in either winding, in metres, with u to the right of the path and v up.</param>
     /// <param name="creaseDegrees">The angle from which an edge is sharp.</param>
     /// <param name="up">The direction of v on the first leg, y when left out. Only its part across the leg counts.</param>
     /// <exception cref="ArgumentException">
-    /// The path repeats a point, turns straight back or bends so tightly that the outline would fold over itself; the
+    /// The path repeats a point, bends over 135 degrees or so tightly that the outline would fold over itself; the
     /// outline is not a convex polygon; or up is along the first leg.
     /// </exception>
     public static Mesh Along(
@@ -69,10 +76,10 @@ public static class Sweep
             }
 
             legs[i] = leg.Unit();
-            // At a point where the path turns straight back there is no mitre.
-            if (i > 0 && !((legs[i - 1] + legs[i]).Length() > 1e-6))
+            if (i > 0 && legs[i - 1].Dot(legs[i]) < LeastBendCosine)
             {
-                throw new ArgumentException("A path may not turn straight back.", nameof(path));
+                throw new ArgumentException(
+                    "A path may bend at most 135 degrees at a point: over that its mitre is a spike.", nameof(path));
             }
         }
 

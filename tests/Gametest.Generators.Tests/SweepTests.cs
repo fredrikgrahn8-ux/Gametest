@@ -139,6 +139,44 @@ public class SweepTests
         }
     }
 
+    [Theory]
+    [InlineData(134.0, false)]
+    [InlineData(135.0, false)]
+    [InlineData(136.0, true)]
+    [InlineData(179.0, true)]
+    public void ABendOver135DegreesIsRefusedHoweverLongItsLegs(double degrees, bool refused)
+    {
+        var (sin, cos) = Math.SinCos(degrees * Math.PI / 180);
+        Vector3[] path = [Vector3.Zero, new(500, 0, 0), new((float)(500 + 500 * cos), (float)(500 * sin), 0)];
+
+        if (refused)
+        {
+            var e = Assert.Throws<ArgumentException>(() => Sweep.Along(path, Flat, 40));
+            Assert.Equal("path", e.ParamName);
+            Assert.Contains("135 degrees", e.Message, StringComparison.Ordinal);
+        }
+        else
+        {
+            var bent = Sweep.Along(path, Flat, 40);
+
+            Assert.True(ShapeChecks.IsClosed(bent));
+            // The mitre reaches half the thickness times the tangent of half the bend beyond the path's point.
+            Assert.Equal(500 + 0.5 * Math.Tan(degrees * Math.PI / 360), Reach(bent, p => p.X), 1e-3);
+        }
+    }
+
+    // The hash is of the mesh as it was first built: a change of it is a change of every form that uses a sweep.
+    [Fact]
+    public void ASweepIsTheSameBitForBit()
+    {
+        var mesh = Sweep.Along(
+            [Vector3.Zero, new(0.04f, 0.01f, 0), new(0.06f, 0.04f, 0.03f), new(0.05f, 0.08f, 0.07f)],
+            Profiles.RoundedRectangle(0.01f, 0.004f, 0.001f, 2),
+            50);
+
+        Assert.Equal("73836A29C0DEA445236942E0634F4DEA19745659F4DC645E4E8B885BFB665DA9", MeshAssert.Hash(mesh));
+    }
+
     [Fact]
     public void ALegShorterThanItsMitreAtAnEndIsRefused()
     {

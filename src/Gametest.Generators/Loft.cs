@@ -29,6 +29,7 @@ public static class Loft
     /// <summary>
     /// The solid through the frames in their order, which may run either way along up × right, closed by a flat cap at
     /// each end. The frames' outlines have the same number of points in the same winding, and are joined point by point.
+    /// Each frame is checked against the one before it only: whether frames further apart cross is the caller's to see to.
     /// <para>
     /// Two sides that meet at less than <paramref name="creaseDegrees"/>, round the outline or from frame to frame,
     /// share their vertices and look round; others each have their own. An edge at or over the crease is split at both
@@ -38,12 +39,19 @@ public static class Loft
     /// <para>
     /// A shared normal is the sides' mean weighted by their area, so that a flat side next to a fine corner looks flat.
     /// Weighted by angle they would count alike, for every side has about a right angle at each of its corners, and the
-    /// flat one would be shaded as if it bulged.
+    /// flat one would be shaded as if it bulged. On a small part with coarse corners it still leans: on a square of
+    /// 10 mm with a radius of 3 mm in two segments, by 8 degrees where the corner begins.
     /// </para>
     /// </summary>
+    /// <param name="frames">At least two, each wholly ahead of the one before.</param>
+    /// <param name="creaseDegrees">
+    /// The angle from which an edge is sharp, 0 to 180. One large enough to round off a big bend made in a single step
+    /// shades it badly, as a smear over both sides: give the bend more steps instead.
+    /// </param>
     /// <exception cref="ArgumentException">
-    /// There are fewer than two frames; an outline is not a convex polygon, or an edge of it is turned a right angle or more from its own in the one before;
-    /// the axes are not perpendicular unit vectors; or a frame does not lie wholly ahead of the one before.
+    /// There are fewer than two frames; an outline is not a convex polygon, or an edge of it is turned a right angle or
+    /// more from its own in the one before; the axes are not perpendicular unit vectors; or a frame does not lie wholly
+    /// ahead of the one before.
     /// </exception>
     /// <exception cref="ArgumentOutOfRangeException">The crease is not from 0 to 180 degrees.</exception>
     public static Mesh Between(IReadOnlyList<Frame> frames, float creaseDegrees)
@@ -147,7 +155,10 @@ public static class Loft
             }
         }
 
-        var direction = (Vec.From(frames[1].Centre) - Vec.From(frames[0].Centre)).Dot(Forward(frames[0])) > 0 ? 1 : -1;
+        // From the outline and not from the centre, which may stand still while the outline swings about it. One point
+        // is enough: if any other is on the other side of the plane, the frame does not advance.
+        var second = At(frames[1], frames[1].Outline[0]);
+        var direction = (second - Vec.From(frames[0].Centre)).Dot(Forward(frames[0])) > 0 ? 1 : -1;
         for (var i = 1; i < frames.Count; i++)
         {
             if (!Advances(frames[i - 1], frames[i], direction))

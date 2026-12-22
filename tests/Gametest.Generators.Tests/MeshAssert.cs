@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Security.Cryptography;
 using Gametest.Generators;
 
 namespace Gametest.Generators.Tests;
@@ -48,9 +49,9 @@ internal static class MeshAssert
 
     /// <summary>
     /// Every edge, by the angle in degrees between its two triangles, and at how many of its two ends the triangles
-    /// share a vertex. The mesh must be closed.
+    /// share a vertex, with the two ends. The mesh must be closed.
     /// </summary>
-    public static IEnumerable<(double Degrees, int Shared)> Edges(Mesh m)
+    public static IEnumerable<(double Degrees, int Shared, Vector3 From, Vector3 To)> Edges(Mesh m)
     {
         var p = Positions(m).ToArray();
         var first = new Dictionary<(Vector3, Vector3), (Vector3 Normal, int From, int To)>();
@@ -65,7 +66,7 @@ internal static class MeshAssert
                 {
                     var sine = Vector3.Cross(normal, other.Normal).Length();
                     var degrees = Math.Atan2(sine, Vector3.Dot(normal, other.Normal)) * 180 / Math.PI;
-                    yield return (degrees, (other.From == to ? 1 : 0) + (other.To == from ? 1 : 0));
+                    yield return (degrees, (other.From == to ? 1 : 0) + (other.To == from ? 1 : 0), p[from], p[to]);
                 }
                 else
                 {
@@ -75,6 +76,18 @@ internal static class MeshAssert
         }
 
         Assert.Empty(first);
+    }
+
+    /// <summary>SHA-256 of the positions, the normals and the indices in turn: the same only for the same mesh, bit for bit.</summary>
+    public static string Hash(Mesh m)
+    {
+        byte[] bytes =
+        [
+            .. m.Positions.SelectMany(BitConverter.GetBytes),
+            .. m.Normals.SelectMany(BitConverter.GetBytes),
+            .. m.Indices.SelectMany(BitConverter.GetBytes),
+        ];
+        return Convert.ToHexString(SHA256.HashData(bytes));
     }
 
     private static IEnumerable<Vector3> Triples(float[] values)

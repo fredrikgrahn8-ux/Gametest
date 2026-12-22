@@ -72,6 +72,47 @@ public class LoftTests
     }
 
     [Fact]
+    public void AnOutlineOffItsCentreMaySwingEitherWay()
+    {
+        // Both frames turn about the same centre, which says nothing of which way the outline goes.
+        (float U, float V)[] outline = [(5, 0), (6, 0), (6, 1), (5, 1)];
+        Mesh Swung(double degrees)
+        {
+            var (sin, cos) = Math.SinCos(degrees * Math.PI / 180);
+            return Loft.Between(
+                [
+                    new Frame(Vector3.Zero, Vector3.UnitZ, Vector3.UnitY, outline),
+                    new Frame(Vector3.Zero, new Vector3((float)sin, 0, (float)cos), Vector3.UnitY, outline),
+                ],
+                30);
+        }
+
+        // A wedge between two planes at 20 degrees, 1 high, whose base is two triangles' difference.
+        var volume = (36 - 25) * Math.Sin(Math.PI / 9) / 2;
+        foreach (var mesh in new[] { Swung(20), Swung(-20) })
+        {
+            Assert.True(ShapeChecks.IsClosed(mesh));
+            Assert.Equal(volume, ShapeChecks.SignedVolume(mesh), 0.001 * volume);
+            MeshAssert.NormalsAreUnitAndOutward(mesh);
+        }
+    }
+
+    // The hash is of the mesh as it was first built: a change of it is a change of every form that uses a loft.
+    [Fact]
+    public void ALoftIsTheSameBitForBit()
+    {
+        var mesh = Loft.Between(
+            [
+                At(0, Profiles.RoundedRectangle(0.04f, 0.06f, 0.01f, 3)),
+                At(0.1f, Profiles.RoundedRectangle(0.03f, 0.05f, 0.004f, 3)),
+                At(0.25f, Profiles.Ellipse(0.03f, 0.04f, 16)),
+            ],
+            40);
+
+        Assert.Equal("B9E4528AF341BF6FFA985F2062F4BEFED12D8E608BC6C60F8BE91D4CA1384A2C", MeshAssert.Hash(mesh));
+    }
+
+    [Fact]
     public void SeveralFramesMakeOneClosedSolid()
     {
         var outline = Profiles.RoundedRectangle(2, 3, 0.5f, 4);
@@ -138,7 +179,7 @@ public class LoftTests
         var mesh = Loft.Between([At(0, outline), At(1, outline), At(2, outline)], crease);
 
         // The caps' borders, at 90 degrees, are split at any crease.
-        foreach (var (degrees, shared) in MeshAssert.Edges(mesh).Where(e => e.Degrees < 89))
+        foreach (var (degrees, shared, _, _) in MeshAssert.Edges(mesh).Where(e => e.Degrees < 89))
         {
             Assert.Equal(degrees < crease ? 2 : 0, shared);
         }
@@ -159,7 +200,9 @@ public class LoftTests
         // The tapered corners share their vertices but where the crease runs into them.
         Assert.Equal([1, 1, 1, 1], edges.Where(e => e.Degrees > 59 && e.Degrees < 61).Select(e => e.Shared));
         // The bend from straight to tapered is round.
-        Assert.Equal([2, 2, 2, 2], edges.Where(e => e.Degrees > 44 && e.Degrees < 46).Select(e => e.Shared).Take(4));
+        var bend = edges.Where(e => Math.Abs(e.From.X - 2) < 1e-6f && Math.Abs(e.To.X - 2) < 1e-6f).ToArray();
+        Assert.Equal([2, 2, 2, 2], bend.Select(e => e.Shared));
+        Assert.All(bend, e => Assert.Equal(45.0, e.Degrees, 0.01));
     }
 
     [Fact]
