@@ -64,7 +64,7 @@ internal static class GuiStyle
     /// The smallest a text may be on any screen, in its pixels. In a low window the small sizes stop here, and take a
     /// larger share of the picture instead.
     /// </summary>
-    public const int ReadablePixels = 15;
+    public const int ReadablePixels = 17;
 
     /// <summary>The time to come and to go.</summary>
     public const float ComeAndGoSeconds = 0.18f;
@@ -76,7 +76,7 @@ internal static class GuiStyle
     public const float ShadeWords = 1f;
 
     /// <summary>How much of the world the inside of a key's outline hides, so that its name is read on any ground.</summary>
-    public const float KeyDark = 0.45f;
+    public const float KeyDark = 0.55f;
 
     /// <summary>How strong the outline of a dimmed key is; its name is as strong as other dimmed words.</summary>
     public const float DimmedOutline = 0.6f;
@@ -88,30 +88,52 @@ internal static class GuiStyle
     public const int ShadesMost = 24;
 
     /// <summary>
-    /// The darkening of the quiet screen. It has two parts: one close to the words, which carries their contrast, and a
-    /// wide faint one round it, which takes away the edge.
+    /// The lightest the world is left behind words, in relative luminance: blurred, so that it keeps its pattern, and in
+    /// any one pixel. Dimmed white is 4.5 to 1 against 0.139.
     /// </summary>
-    public static readonly GuiShade ShadeQuiet = new(new Vector2(0.46f, 0.22f), new Vector2(14, 46), new Vector2(11, 20), 16);
+    public static readonly Vector2 LightestBehindWords = new(0.112f, 0.12f);
+
+    /// <summary>The darkening of the quiet screen, long and soft.</summary>
+    public static readonly GuiShade ShadeQuiet = new(30, 16, 16);
 
     /// <summary>The darkening when there is more to read at once: with Alt held, or two things. It keeps closer to the words.</summary>
-    public static readonly GuiShade ShadeFull = new(new Vector2(0.56f, 0.15f), new Vector2(7, 44), new Vector2(7, 17), 9);
+    public static readonly GuiShade ShadeFull = new(16, 7, 9);
 
     /// <summary>
-    /// The shape of the darkening, worked out for each pixel from the distance to the nearest lines of text: lines that
-    /// lie close melt together, the strongest decides, and it fades out without an edge.
+    /// The darkening. It looks at the world behind it and takes away no more light than the words need: nothing
+    /// from sand at dusk, some from sand at noon, most from the sun. Its shape is worked out for each pixel from the
+    /// distance to the nearest lines of text: lines that lie close melt together, the strongest decides, and it fades out
+    /// without an edge.
     /// </summary>
     public const string ShadeShader = """
         shader_type canvas_item;
         const int MOST = 24;
+        uniform sampler2D world : hint_screen_texture, repeat_disable, filter_linear;
         uniform vec4 tone;
         uniform vec2 extent;
         uniform vec4 boxes[MOST];
         uniform float strengths[MOST];
         uniform int count;
         uniform float melt;
-        uniform vec2 most;
-        uniform vec2 half_way;
-        uniform vec2 softness;
+        uniform float half_way;
+        uniform float softness;
+        uniform vec2 lightest;
+        uniform float blur;
+
+        float brightness(vec2 at) {
+            return dot(pow(textureLod(world, at, 0.0).rgb, vec3(2.2)), vec3(0.2126, 0.7152, 0.0722));
+        }
+
+        // The mean of two rings of four; the outer one is turned to stand between the inner one's.
+        float brightness_around(vec2 at, vec2 pixel) {
+            float sum = 0.0;
+            for (int i = 0; i < 8; i++) {
+                float turn = float(i) * PI / 4.0;
+                sum += brightness(at + vec2(cos(turn), sin(turn)) * pixel * blur * (i % 2 == 0 ? 0.45 : 1.0));
+            }
+
+            return sum / 8.0;
+        }
 
         void fragment() {
             vec2 at = UV * extent;
@@ -123,14 +145,21 @@ internal static class GuiStyle
                 float away = length(max(off, vec2(0.0))) + min(max(off.x, off.y), 0.0);
                 float share = exp(-away / melt);
                 near += share;
-                float weight = share * pow(strengths[i], 4.0);
+                float strong = strengths[i] * strengths[i];
+                float weight = share * strong * strong;
                 heavy += weight;
                 strength += weight * strengths[i];
             }
 
             float away = -melt * log(max(near, 1e-20));
-            vec2 hides = most * strength / max(heavy, 1e-20) / (1.0 + exp((vec2(away) - half_way) / softness));
-            COLOR = vec4(tone.rgb, 1.0 - (1.0 - hides.x) * (1.0 - hides.y));
+            float shape = strength / max(heavy, 1e-20) * min(1.12 / (1.0 + exp((away - half_way) / softness)), 1.0);
+            if (shape < 0.005) {
+                discard;
+            }
+
+            vec2 behind = vec2(brightness_around(SCREEN_UV, SCREEN_PIXEL_SIZE), brightness(SCREEN_UV));
+            vec2 needed = 1.0 - pow(min(lightest / max(behind, vec2(1e-4)), vec2(1.0)), vec2(1.0 / 2.2));
+            COLOR = vec4(tone.rgb, max(needed.x, needed.y) * shape);
         }
         """;
 
@@ -186,16 +215,15 @@ internal static class GuiStyle
     };
 }
 
-/// <summary>The shape of the darkening; distances are in pixels at the design's height.</summary>
-/// <param name="Most">How much of the world each part hides at its most.</param>
-/// <param name="HalfWay">How far from the words each part is half of its most.</param>
-/// <param name="Softness">How softly each part goes from most to nothing.</param>
+/// <summary>The shape of the darkening, in pixels at the design's height.</summary>
+/// <param name="HalfWay">How far from the words it is half of its most.</param>
+/// <param name="Softness">How softly it goes from most to nothing.</param>
 /// <param name="Melt">How close lines of text melt into one darkening.</param>
-internal readonly record struct GuiShade(Vector2 Most, Vector2 HalfWay, Vector2 Softness, float Melt)
+internal readonly record struct GuiShade(float HalfWay, float Softness, float Melt)
 {
     /// <summary>A shape between this and another.</summary>
     public GuiShade Towards(GuiShade other, float share) => new(
-        Most.Lerp(other.Most, share), HalfWay.Lerp(other.HalfWay, share), Softness.Lerp(other.Softness, share), Mathf.Lerp(Melt, other.Melt, share));
+        Mathf.Lerp(HalfWay, other.HalfWay, share), Mathf.Lerp(Softness, other.Softness, share), Mathf.Lerp(Melt, other.Melt, share));
 }
 
 /// <summary>The style's sizes and distances in a window, in its pixels. All follow the window's height.</summary>
@@ -256,8 +284,11 @@ internal readonly record struct GuiSizes(Vector2 Window)
     /// <summary>Between two dots.</summary>
     public float DotGap => Px(12);
 
+    /// <summary>How far round a pixel the darkening looks at the world.</summary>
+    public float ShadeBlur => 30 * Scale;
+
     /// <summary>How far outside the words the darkening is drawn; it is nothing by then.</summary>
-    public float ShadeReach => 150 * Scale;
+    public float ShadeReach => 120 * Scale;
 
     /// <summary>How much larger than at the design's height everything is.</summary>
     public float Scale => Window.Y / GuiStyle.DesignHeight;

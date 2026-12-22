@@ -17,6 +17,9 @@ internal enum GuiBehind
 
     /// <summary>Nothing but sand at dusk.</summary>
     Dusk,
+
+    /// <summary>Nothing but white: the sun's disc at its lightest, larger than it ever is.</summary>
+    Sun,
 }
 
 /// <summary>
@@ -68,7 +71,7 @@ public partial class GuiBackdrop : Control
             GuiBehind.Dusk => ("readydusk", DuskPart),
             _ => (Stills[moment], new Rect2(Vector2.Zero, StillSize)),
         };
-        still = GD.Load<Texture2D>($"{Folder}{name}.jpg");
+        still = behind == GuiBehind.Sun ? null : GD.Load<Texture2D>($"{Folder}{name}.jpg");
         part = plain;
         target = GuiStates.All[moment].State.Target is null ? null : GD.Load<Texture2D>(Folder + "target.png");
         QueueRedraw();
@@ -78,6 +81,7 @@ public partial class GuiBackdrop : Control
     {
         if (still is null)
         {
+            DrawRect(new Rect2(Vector2.Zero, Size), GuiStyle.Plain(light: true));
             return;
         }
 

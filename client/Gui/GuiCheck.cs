@@ -10,16 +10,18 @@ namespace Gametest.Client.Gui;
 /// <summary>
 /// Measures the interface in the drawn picture against the owner's numbers, started by <c>--gui-check</c>. Each of the
 /// twelve moments is drawn as one who is new sees it, as one who knows it does, and with Alt held, in three window
-/// sizes; and so are some crowded moments that the twelve leave out, with the longest words. One line is printed for each, with <c>ok</c> or
-/// what breaks which number; it quits with 1 when anything does. <c>--gui-size=1920x1080</c> measures one size only and
+/// sizes; and so are some crowded moments that the twelve leave out, with the longest words. One line is printed for
+/// each, with <c>ok</c> or what breaks which number; it quits with 1 when anything does. <c>--gui-size=1920x1080</c> measures one size only and
 /// <c>--gui-out=&lt;folder&gt;</c> keeps the pictures. The numbers are <c>thresholds/gui.json</c>, or the tests' copy until
 /// that file is there; so it runs from the repository, and it needs a display.
 /// </summary>
 /// <remarks>
-/// Covered is a pixel that hides a quarter or more of the world: the interface is drawn once on black and once on white,
-/// and what is left of the difference is what still shows. The bag may take over the screen, and is left out of it; so
-/// is its veil. Contrast is that of the words as drawn against the lightest pixel behind them (the darkest, for dark
-/// words), found by drawing the same picture without the words.
+/// Covered is a pixel of which a quarter or more is hidden: by the words, keys and lines, found by drawing them alone on
+/// black and on white, or by the darkening, found by drawing the world with it and without. It is asked over the
+/// moment's still, sand, sky and dusk, and the most of them counts. The open bag has no limit, since the player opened
+/// it: what is measured is what lies beside it. Contrast is that of the words as drawn against the lightest pixel behind
+/// them, found by drawing the same picture without the words; it is asked over the same grounds, and over white, which
+/// is as light as the sun's disc can be.
 /// </remarks>
 public partial class GuiCheck : Node
 {
@@ -130,9 +132,9 @@ public partial class GuiCheck : Node
         view.Show(items);
 
         view.LeaveOut(GuiPart.Bag);
-        var covered = await Covered();
+        var covered = await Covered(moment);
         view.LeaveOut([.. Enum.GetValues<GuiPart>().Where(p => p != GuiPart.Abilities)]);
-        double? resting = items.Any(i => i.Kind == GuiKind.Dots) ? await Covered() : null;
+        double? resting = items.Any(i => i.Kind == GuiKind.Dots) ? await Covered(moment) : null;
         view.LeaveOut();
 
         var words = view.Marks.OfType<WordsMark>().ToList();
@@ -167,7 +169,7 @@ public partial class GuiCheck : Node
         var coveredAtMost = alt ? limits.CoveredWithAltAtMostPercent
             : told == Told.Known ? limits.CoveredKnownAtMostPercent : limits.CoveredFirstTimesAtMostPercent;
         var line = Text(
-            $"gui: {size.X}x{size.Y} {told.ToString().ToLowerInvariant(),-5} {name,-34} things {things}  words {most,2}  covered {covered,4:0.0} %{(resting is null ? string.Empty : $" (at rest {resting:0.00} %)")}  text {smallest} px  contrast {(words.Count == 0 ? "-" : $"{least.Contrast:0.0} ({least.Behind}: {least.Words})")}: ");
+            $"gui: {size.X}x{size.Y} {told.ToString().ToLowerInvariant(),-5} {name,-34} things {things}  words {most,2}  covered {covered,4:0.0} %{(items.Any(i => i.Kind == GuiKind.Bag) ? " beside the bag" : string.Empty)}{(resting is null ? string.Empty : $" (at rest {resting:0.00} %)")}  text {smallest} px  contrast {(words.Count == 0 ? "-" : $"{least.Contrast:0.00} ({least.Behind}: {least.Words})")}: ");
         var textAtLeast = (int)Math.Floor(limits.TextAtLeastPixels * size.Y / GuiStyle.DesignHeight);
         Ask(
             [
@@ -192,24 +194,41 @@ public partial class GuiCheck : Node
         GD.Print(line + (breaks.Count == 0 ? "ok" : "BREAKS " + string.Join(", ", breaks)));
     }
 
-    // The share of the picture, in per cent, where a quarter or more of the world is hidden.
-    private async Task<double> Covered()
+    // The share of the picture, in per cent, where a quarter or more of the world is hidden, over the ground where it is most.
+    private async Task<double> Covered(int moment)
     {
+        view.WithoutShade = true;
         plain.Visible = true;
         plain.Color = GuiStyle.Plain(light: false);
         var black = (await Picture()).GetData();
         plain.Color = GuiStyle.Plain(light: true);
         var white = (await Picture()).GetData();
         plain.Visible = false;
-        var hidden = 0;
-        for (var i = 0; i < black.Length; i += 3)
+
+        var most = 0;
+        foreach (var behind in Enum.GetValues<GuiBehind>().Where(b => b != GuiBehind.Sun))
         {
-            var shows = (white[i] - black[i] + white[i + 1] - black[i + 1] + white[i + 2] - black[i + 2]) / (3f * 255f);
-            hidden += 1 - shows >= CoveredFrom ? 1 : 0;
+            backdrop.Show(moment, behind);
+            view.WithoutInk = true;
+            view.WithoutShade = true;
+            var bare = (await Picture()).GetData();
+            view.WithoutShade = false;
+            var dark = (await Picture()).GetData();
+            view.WithoutInk = false;
+            var hidden = 0;
+            for (var i = 0; i < black.Length; i += 3)
+            {
+                var shows = (Sum(white, i) - Sum(black, i)) / (3f * 255f);
+                hidden += 1 - shows >= CoveredFrom || Sum(dark, i) <= Sum(bare, i) * (1 - CoveredFrom) ? 1 : 0;
+            }
+
+            most = Math.Max(most, hidden);
         }
 
-        return 100.0 * hidden / (black.Length / 3);
+        return 100.0 * most / (black.Length / 3);
     }
+
+    private static int Sum(byte[] picture, int at) => picture[at] + picture[at + 1] + picture[at + 2];
 
     private async Task<Image> Picture()
     {

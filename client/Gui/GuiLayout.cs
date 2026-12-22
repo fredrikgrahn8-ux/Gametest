@@ -56,15 +56,13 @@ internal sealed class GuiLayout
         }
         else if (row.Count > 0)
         {
-            // Orange is for one thing: the first ability that is ready against a target, when nothing else asks.
-            var now = doing is null && marked is not null ? row.FirstOrDefault(IsReady) : null;
             if (row.Any(i => i.Why is not null))
             {
-                abilitiesFrom = Unfolded(row, now);
+                abilitiesFrom = Unfolded(row);
             }
             else
             {
-                Row(row, now);
+                Row(row);
             }
         }
 
@@ -101,19 +99,22 @@ internal sealed class GuiLayout
         var left = counts && item.Facts.Count > 0 ? item.Facts[0] : null;
         var facts = counts ? [.. item.Facts.Skip(1)] : item.Facts;
         var titleWidth = Width(item.Title, GuiText.Title);
-        var needed = indent + Math.Max(
-            titleWidth + (left is null ? 0 : sizes.ThingGap + Width(left, GuiText.Title)), FactsWidth(facts));
-        var width = Math.Min(Math.Max(sizes.CardWidth, needed), sizes.Window.X - (2 * sizes.EdgeX));
+        var titleNeeds = titleWidth + (left is null ? 0 : sizes.ThingGap + Width(left, GuiText.Title));
 
         // A card of the usual width stands in the middle, and a longer one begins in the same place, so that the key is
-        // always found there. Only the unfolded abilities and the window's edge can move it.
+        // always found there, with Alt held too: facts that would reach the unfolded abilities take another line. Only a
+        // title that is too long, or a narrow window, can move it.
+        var end = Math.Min(abilitiesFrom - sizes.ThingGap, sizes.Window.X - sizes.EdgeX);
         var x = MathF.Round((sizes.Window.X - sizes.CardWidth) / 2);
-        x = Math.Max(sizes.EdgeX, Math.Min(x, Math.Min(abilitiesFrom - sizes.ThingGap, sizes.Window.X - sizes.EdgeX) - width));
+        x = Math.Max(sizes.EdgeX, Math.Min(x, end - Math.Max(sizes.CardWidth, indent + titleNeeds)));
+        var rows = InRows(facts, end - x - indent);
+        var factsWidth = rows.Select(FactsWidth).DefaultIfEmpty(0).Max();
+        var width = Math.Max(sizes.CardWidth, indent + Math.Max(titleNeeds, factsWidth));
         var y = sizes.CardTop;
         var middle = y + (keyHeight / 2);
         if (item.Key.Length > 0)
         {
-            Key(Part, "key", item.Key, new Vector2(x, y), GuiText.Key, GuiTone.Now);
+            Key(Part, "key", item.Key, new Vector2(x, y), GuiText.Key, item.Now ? GuiTone.Now : GuiTone.White);
         }
 
         Words(Part, "title", item.Title, x + indent, middle, GuiText.Title);
@@ -124,13 +125,13 @@ internal sealed class GuiLayout
 
         if (alt)
         {
-            RestingAlt(Part, sizes.ThingGap + (left is null ? x + indent + Math.Max(titleWidth, FactsWidth(facts)) : x + width), middle);
+            RestingAlt(Part, sizes.ThingGap + (left is null ? x + indent + Math.Max(titleWidth, factsWidth) : x + width), middle);
         }
 
         y += keyHeight;
-        if (facts.Count > 0)
+        for (var i = 0; i < rows.Count; i++)
         {
-            Facts(Part, facts, x + indent, y + (sizes.LineOf(GuiText.Small) / 2));
+            Facts(Part, rows[i], x + indent, y + (sizes.LineOf(GuiText.Small) / 2), i == 0 ? string.Empty : "more ");
             y += sizes.LineOf(GuiText.Small);
         }
 
@@ -284,7 +285,7 @@ internal sealed class GuiLayout
     }
 
     // The row by itself, in one line from the right.
-    private void Row(List<GuiItem> row, GuiItem? now)
+    private void Row(List<GuiItem> row)
     {
         const GuiPart Part = GuiPart.Abilities;
         var middle = AbilitiesMiddle;
@@ -299,24 +300,23 @@ internal sealed class GuiLayout
         for (var i = row.Count - 1; i >= 0; i--)
         {
             var item = row[i];
-            var ready = IsReady(item);
-            var tone = item == now ? GuiTone.Now : ready ? GuiTone.White : GuiTone.Dimmed;
+            var tone = item.Ready ? GuiTone.White : GuiTone.Dimmed;
             string[] words = [.. new[] { item.Title }.Concat(item.Facts).Where(w => w.Length > 0)];
             if (words.Length > 0)
             {
                 x -= FactsWidth(words);
-                Facts(Part, words, x, middle, item.Key + " ", ready ? GuiTone.White : GuiTone.Dimmed);
+                Facts(Part, words, x, middle, item.Key + " ", tone);
                 x -= sizes.PartGap;
             }
 
             x -= KeyWidth(item.Key, GuiText.Key);
-            Key(Part, "key " + item.Key, item.Key, new Vector2(x, middle - (sizes.KeyHeight(GuiText.Key) / 2)), GuiText.Key, tone);
+            Key(Part, "key " + item.Key, item.Key, new Vector2(x, middle - (sizes.KeyHeight(GuiText.Key) / 2)), GuiText.Key, item.Now ? GuiTone.Now : tone);
             x -= i > 0 ? sizes.ThingGap : 0;
         }
     }
 
     // The row with Alt held: one below the other, with what each does; gives its left edge.
-    private float Unfolded(List<GuiItem> row, GuiItem? now)
+    private float Unfolded(List<GuiItem> row)
     {
         const GuiPart Part = GuiPart.Abilities;
         var keyHeight = sizes.KeyHeight(GuiText.Key);
@@ -325,19 +325,20 @@ internal sealed class GuiLayout
         var small = sizes.LineOf(GuiText.Small);
         var width = Math.Max(sizes.AbilitiesWidth, indent + row.Max(i => Math.Max(
             Width(i.Title, GuiText.Name) + (i.Facts.Count == 0 ? 0 : sizes.FactGap + FactsWidth(i.Facts)), Width(i.Why ?? string.Empty, GuiText.Small))));
-        var step = name + small + sizes.PartGap;
+        float Height(GuiItem item) => item.Why is null ? keyHeight : name + small;
         var x = sizes.Window.X - sizes.EdgeX - width;
-        var y = sizes.Window.Y - sizes.EdgeY - (step * row.Count) + sizes.PartGap;
+        var y = sizes.Window.Y - sizes.EdgeY - row.Sum(Height) - (sizes.PartGap * (row.Count - 1));
         foreach (var item in row)
         {
-            // An empty place says nothing about when it is ready.
-            var tone = item.Facts.Count > 0 && IsReady(item) ? GuiTone.White : GuiTone.Dimmed;
-            Key(Part, "key " + item.Key, item.Key, new Vector2(x, MathF.Round(y + ((name + small - keyHeight) / 2))), GuiText.Key, item == now ? GuiTone.Now : tone);
-            Words(
-                Part, item.Key + " name", item.Title, x + indent, y + (name / 2), tone == GuiTone.White ? GuiText.Name : GuiText.QuietName, tone);
+            // An empty place has one line, in the middle of its key.
+            var tone = item.Ready ? GuiTone.White : GuiTone.Dimmed;
+            var middle = y + (Height(item) / 2);
+            Key(Part, "key " + item.Key, item.Key, new Vector2(x, MathF.Round(middle - (keyHeight / 2))), GuiText.Key, item.Now ? GuiTone.Now : tone);
+            var line = item.Why is null ? middle : y + (name / 2);
+            Words(Part, item.Key + " name", item.Title, x + indent, line, item.Ready ? GuiText.Name : GuiText.QuietName, tone);
             if (item.Facts.Count > 0)
             {
-                Facts(Part, item.Facts, x + indent + Width(item.Title, GuiText.Name) + sizes.FactGap, y + (name / 2), item.Key + " ");
+                Facts(Part, item.Facts, x + indent + Width(item.Title, GuiText.Name) + sizes.FactGap, line, item.Key + " ");
             }
 
             if (item.Why is { } why)
@@ -345,7 +346,7 @@ internal sealed class GuiLayout
                 Words(Part, item.Key + " why", why, x + indent, y + name + (small / 2), GuiText.Small);
             }
 
-            y += step;
+            y += Height(item) + sizes.PartGap;
         }
 
         return x;
@@ -382,7 +383,7 @@ internal sealed class GuiLayout
             var middle = y + (step / 2);
             if (thing.Key.Length > 0)
             {
-                Key(Part, "key", thing.Key, new Vector2(at.X, middle - (keyHeight / 2)), GuiText.Key, GuiTone.Now);
+                Key(Part, "key", thing.Key, new Vector2(at.X, middle - (keyHeight / 2)), GuiText.Key, thing.Now ? GuiTone.Now : GuiTone.White);
             }
 
             Words(Part, "thing " + i, thing.Title, at.X + indent, middle, thing.Key.Length > 0 ? GuiText.Title : GuiText.QuietTitle);
@@ -422,8 +423,6 @@ internal sealed class GuiLayout
     private void FactsToTheRight(IReadOnlyList<string> facts, string name, float right, float middle) =>
         Facts(GuiPart.Bag, facts, right - FactsWidth(facts), middle, name);
 
-    private static bool IsReady(GuiItem ability) => ability.Facts.Count == 0 || ability.Facts[0] == GuiWords.Ready;
-
     private static string Why(int line) => "why " + line.ToString(CultureInfo.InvariantCulture);
 
     private void Progress(GuiPart part, Rect2 box, float share)
@@ -441,6 +440,24 @@ internal sealed class GuiLayout
         {
             Words(part, Why(i), text, x, y + (line * (i + 0.5f)), GuiText.Small);
         }
+    }
+
+    private List<List<string>> InRows(IReadOnlyList<string> facts, float width)
+    {
+        var rows = new List<List<string>>();
+        foreach (var fact in facts)
+        {
+            if (rows.Count > 0 && FactsWidth([.. rows[^1], fact]) <= width)
+            {
+                rows[^1].Add(fact);
+            }
+            else
+            {
+                rows.Add([fact]);
+            }
+        }
+
+        return rows;
     }
 
     private float FactsWidth(IReadOnlyList<string> facts) =>

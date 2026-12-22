@@ -10,7 +10,7 @@ namespace Gametest.Client.Gui;
 public partial class GuiView : Control
 {
     private readonly Dictionary<(GuiPart Part, string Name), Shown> shown = [];
-    private readonly Dictionary<GuiPart, ColorRect> shades = [];
+    private readonly Dictionary<GuiPart, (BackBufferCopy World, ColorRect Shade)> shades = [];
     private readonly HashSet<GuiPart> hidden = [];
 
     private IReadOnlyList<GuiItem> items = [];
@@ -57,6 +57,24 @@ public partial class GuiView : Control
         }
     }
 
+    /// <summary>Whether only the darkening is drawn, for the measuring.</summary>
+    internal bool WithoutInk
+    {
+        get => !ink.Visible;
+        set => ink.Visible = !value;
+    }
+
+    /// <summary>Whether the darkening is left out, for the measuring.</summary>
+    internal bool WithoutShade
+    {
+        get;
+        set
+        {
+            field = value;
+            Redraw();
+        }
+    }
+
     /// <summary>The marks that are on the screen or on their way there.</summary>
     internal IEnumerable<GuiMark> Marks => shown.Values.Where(s => s.Wanted && !hidden.Contains(s.Mark.Part)).Select(s => s.Mark);
 
@@ -71,7 +89,9 @@ public partial class GuiView : Control
         foreach (var part in Enum.GetValues<GuiPart>())
         {
             var shade = new ColorRect { MouseFilter = MouseFilterEnum.Ignore, Visible = false, Material = new ShaderMaterial { Shader = shader } };
-            shades.Add(part, shade);
+            var world = new BackBufferCopy { CopyMode = BackBufferCopy.CopyModeEnum.Rect, Visible = false };
+            shades.Add(part, (world, shade));
+            AddChild(world);
             AddChild(shade);
         }
 
@@ -180,10 +200,10 @@ public partial class GuiView : Control
         veil.Visible = bag > 0;
         veil.Color = GuiStyle.Dark(GuiStyle.BagVeil * Eased(bag));
         var shape = GuiStyle.ShadeQuiet.Towards(GuiStyle.ShadeFull, Eased(MoreToRead()));
-        foreach (var (part, shade) in shades)
+        foreach (var (part, (world, shade)) in shades)
         {
             // The veil is the bag's darkening.
-            Darken(shade, shape, part == GuiPart.Bag || hidden.Contains(part)
+            Darken(world, shade, shape, WithoutShade || part == GuiPart.Bag || hidden.Contains(part)
                 ? []
                 : [.. shown.Values.Where(s => s.Mark.Part == part && s.Mark.Shade > 0 && s.Alpha > 0).Take(GuiStyle.ShadesMost)]);
         }
@@ -204,9 +224,9 @@ public partial class GuiView : Control
         return unfolded.Concat(second.Take(1)).DefaultIfEmpty(0).Max();
     }
 
-    private void Darken(ColorRect shade, GuiShade shape, List<Shown> marks)
+    private void Darken(BackBufferCopy world, ColorRect shade, GuiShade shape, List<Shown> marks)
     {
-        shade.Visible = marks.Count > 0;
+        shade.Visible = world.Visible = marks.Count > 0;
         if (marks.Count == 0)
         {
             return;
@@ -216,6 +236,9 @@ public partial class GuiView : Control
         var around = marks.Select(m => m.Mark.Box).Aggregate((a, b) => a.Merge(b)).Grow(sizes.ShadeReach);
         shade.Position = around.Position;
         shade.Size = around.Size;
+
+        // Only what the darkening looks at is copied for it.
+        world.Rect = around.Grow(sizes.ShadeBlur);
         shade.Color = GuiStyle.Dark(1);
         var material = (ShaderMaterial)shade.Material;
         material.SetShaderParameter("tone", GuiStyle.Dark(1));
@@ -223,10 +246,11 @@ public partial class GuiView : Control
         material.SetShaderParameter("boxes", marks.Select(m => Centred(m.Mark.Box, around.Position)).ToArray());
         material.SetShaderParameter("strengths", marks.Select(m => m.Mark.Shade * Eased(m.Alpha)).ToArray());
         material.SetShaderParameter("count", marks.Count);
-        material.SetShaderParameter("most", shape.Most);
         material.SetShaderParameter("half_way", shape.HalfWay * sizes.Scale);
         material.SetShaderParameter("softness", shape.Softness * sizes.Scale);
         material.SetShaderParameter("melt", shape.Melt * sizes.Scale);
+        material.SetShaderParameter("lightest", GuiStyle.LightestBehindWords);
+        material.SetShaderParameter("blur", sizes.ShadeBlur);
     }
 
     private static Vector4 Centred(Rect2 box, Vector2 origin)

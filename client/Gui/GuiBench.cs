@@ -86,7 +86,7 @@ public partial class GuiBench : Control
         }
 
         behind = new OptionButton { FocusMode = FocusModeEnum.None };
-        foreach (var name in new[] { "its own picture", "sand at noon", "sky", "dusk" })
+        foreach (var name in new[] { "its own picture", "sand at noon", "sky", "dusk", "white as the sun" })
         {
             behind.AddItem(name);
         }
