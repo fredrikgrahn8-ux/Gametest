@@ -125,4 +125,13 @@ public class FootSignatureTests
     [Fact]
     public void AHeavyLoadMakesTheRunOnSoftGroundLouder() =>
         Assert.Equal(111, FootSignature.Of(Pace.Run, GroundKind.Soft, 27).Sound);
+
+    [Fact]
+    public void OfRefusesASetOfChannelsByName()
+    {
+        var thrown = Assert.Throws<ArgumentOutOfRangeException>(
+            () => new ChannelStrengths(1, 2, 3, 4).Of(Channels.Heat | Channels.Sound));
+        Assert.Equal("channel", thrown.ParamName);
+        Assert.StartsWith("not exactly one channel", thrown.Message, StringComparison.Ordinal);
+    }
 }

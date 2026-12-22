@@ -41,6 +41,13 @@ if grep -q -F "$HOME/.cache/gametest/cluster/" <<<"$running"; then
     echo "busy: a cluster is already running on this machine"
     exit 1
 fi
+# Any running cluster, from any project, is just as busy (the cached-folder check above is kept as it is).
+projects="$(timeout 10 docker ps --filter label=com.docker.compose.service=gateway \
+    --format '{{.Label "com.docker.compose.project"}}' 2>/dev/null | sort -u | paste -sd, - | sed 's/,/, /g' || true)"
+if [[ -n "$projects" ]]; then
+    echo "busy: a cluster is already running on this machine (project $projects); wait until it has stopped, then start again"
+    exit 1
+fi
 
 since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 log="$state/cluster.log"
@@ -104,7 +111,7 @@ stop_cluster() {
     done
     find_dir
     if [[ -n "$cdir" ]]; then
-        (cd "$cdir" && timeout 120 docker compose -f "$compose_file" down) >>"$log" 2>&1
+        (cd "$cdir" && timeout 120 docker compose -f "$compose_file" down -v --remove-orphans) >>"$log" 2>&1
     fi
     if [[ -n "$pgid" ]]; then kill -KILL -- "-$pgid" 2>/dev/null; fi
     show_new
