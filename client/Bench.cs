@@ -8,20 +8,22 @@ namespace Gametest.Client;
 
 /// <summary>
 /// The carbine's test bench, built in code: on the left the form, the eight sliders, the live overall length and
-/// weight, and the buttons Middle, Sheet, Random, Target, Things and Back; on the right a 3D view from the carbine's right side,
+/// weight, and the buttons Middle, Sheet, Random, Target, In hands, Things and Back; on the right a 3D view from the carbine's right side,
 /// orthographic, lit as the sheet is. It shows one carbine (the sliders' recipe), the twenty recipes of
 /// <c>recipes/carbine.tsv</c> in the sheet's 5 × 4 order, or a hundred random carbines in a 10 × 10 grid. Opened from the
 /// start menu, or by the start option <c>--bench</c>; <c>--bench=random</c> also presses Random once at start and
 /// prints <c>bench: 100 carbines in &lt;ms&gt; ms, &lt;n&gt; floating</c>. Target opens the detailed carbine of the
 /// sliders' recipe in a view of its own (<see cref="TargetView"/>), as <c>--bench=target</c> does; pressed again, or when
-/// another button is pressed, that view is closed and freed. Things does the same with what is no weapon, the crates and the
-/// silo (<see cref="ThingsView"/>), as <c>--bench=things</c> does.
+/// another button is pressed, that view is closed and freed. In hands does the same with the detailed carbine in the
+/// hands of the game's figure (<see cref="HandsView"/>), as <c>--bench=hands</c> does, and Things with what is no weapon, the crates and
+/// the silo (<see cref="ThingsView"/>), as <c>--bench=things</c> does.
 /// </summary>
 public partial class Bench : Control
 {
     private const string Option = "--bench";
     private const string RandomOption = "--bench=random";
     private const string TargetOption = "--bench=target";
+    private const string HandsOption = "--bench=hands";
     private const string ThingsOption = "--bench=things";
     private const float CameraDistanceMetres = 20f;
     private const double SlowSeconds = 5.0;
@@ -60,14 +62,16 @@ public partial class Bench : Control
     private Node3D? shown;
     private int shownCount;
     private TargetView? target;
+    private HandsView? hands;
     private ThingsView? things;
 
-    // What the target was made of when its view was last closed, how used it was, and which copy; null before that.
+    // What the detailed carbine was made of when a view of it was last closed, how used it was, and which copy; null before that.
     private (CarbineMix Mix, Wear Wear)? left;
 
     // The same of the things.
     private Wear? lastThingsWear;
     private Button targetButton = null!;
+    private Button handsButton = null!;
     private Button thingsButton = null!;
     private OptionButton forms = null!;
     private Label overall = null!;
@@ -98,14 +102,18 @@ public partial class Bench : Control
         {
             Callable.From(() => OpenTarget(scripted: true)).CallDeferred();
         }
+        else if (given == HandsOption)
+        {
+            Callable.From(() => OpenHands(scripted: true)).CallDeferred();
+        }
         else if (given == ThingsOption)
         {
             Callable.From(() => OpenThings(scripted: true)).CallDeferred();
         }
         else if (given is not null)
         {
-            GD.PrintErr($"bench: unknown option '{given}' (the bench is started with --bench, --bench=random, --bench=target or --bench=things)");
-            status.Text = $"Unknown option {given}: only --bench, --bench=random, --bench=target and --bench=things.";
+            GD.PrintErr($"bench: unknown option '{given}' (the bench is started with --bench, --bench=random, --bench=target, --bench=hands or --bench=things)");
+            status.Text = $"Unknown option {given}: only --bench, --bench=random, --bench=target, --bench=hands and --bench=things.";
             status.AddThemeColorOverride("font_color", Colors.Red);
         }
     }
@@ -172,14 +180,19 @@ public partial class Bench : Control
         lines.AddChild(overall);
         lines.AddChild(weight);
 
-        var buttons = new HBoxContainer();
-        buttons.AddThemeConstantOverride("separation", 8);
+        // In two rows: the panel is as narrow as it was.
+        var buttons = new HFlowContainer();
+        buttons.AddThemeConstantOverride("h_separation", 8);
+        buttons.AddThemeConstantOverride("v_separation", 8);
         buttons.AddChild(NewButton("Middle", OnMiddlePressed));
         buttons.AddChild(NewButton("Sheet", ShowSheet));
         buttons.AddChild(NewButton("Random", () => _ = PressRandom(print: false)));
         targetButton = new Button { Text = "Target", ToggleMode = true };
         targetButton.Toggled += OnTargetToggled;
         buttons.AddChild(targetButton);
+        handsButton = new Button { Text = "In hands", ToggleMode = true };
+        handsButton.Toggled += OnHandsToggled;
+        buttons.AddChild(handsButton);
         thingsButton = new Button { Text = "Things", ToggleMode = true };
         thingsButton.Toggled += OnThingsToggled;
         buttons.AddChild(thingsButton);
@@ -252,6 +265,19 @@ public partial class Bench : Control
         ShowSingle();
     }
 
+    private void OnHandsToggled(bool on)
+    {
+        if (on)
+        {
+            OpenHands(scripted: false);
+        }
+        else
+        {
+            CloseTarget();
+            ShowSingle();
+        }
+    }
+
     private void OnThingsToggled(bool on)
     {
         if (on)
@@ -260,9 +286,22 @@ public partial class Bench : Control
         }
         else
         {
-            CloseThings();
+            CloseTarget();
             ShowSingle();
         }
+    }
+
+    /// <summary>The detailed carbine in the figure's hands, in place of the bench's own view.</summary>
+    private void OpenHands(bool scripted)
+    {
+        Clear(SingleFrame);
+        view.Visible = false;
+        handsButton.SetPressedNoSignal(true);
+        hands = new HandsView(scripted, left);
+        view.GetParent().AddChild(hands);
+        OfferForms();
+        StandOn(hands.AskedRecipe ?? recipe);
+        ShowSingle();
     }
 
     /// <summary>The crates and the silo, in place of the bench's own view. The sliders are the carbine's: to move one goes back to it.</summary>
@@ -275,39 +314,41 @@ public partial class Bench : Control
         view.GetParent().AddChild(things);
     }
 
-    private void CloseThings()
-    {
-        if (things is null)
-        {
-            return;
-        }
-
-        lastThingsWear = things.Worn;
-        things.Free();
-        things = null;
-        view.Visible = true;
-        thingsButton.SetPressedNoSignal(false);
-    }
-
+    /// <summary>Closes the view that is open in place of the bench's own: the detailed carbine's, on its own or in hands, or the things'.</summary>
     private void CloseTarget()
     {
-        CloseThings();
         if (target is not null)
         {
             left = target.Left with { Wear = target.Left.Wear with { Only = null } };
             target.Free();
         }
 
+        if (hands is not null)
+        {
+            left = hands.Left;
+            hands.Free();
+        }
+
+        if (things is not null)
+        {
+            lastThingsWear = things.Worn;
+            things.Free();
+        }
+
         target = null;
+        hands = null;
+        things = null;
         view.Visible = true;
         targetButton.SetPressedNoSignal(false);
+        handsButton.SetPressedNoSignal(false);
+        thingsButton.SetPressedNoSignal(false);
         OfferForms();
     }
 
     /// <summary>The list of forms is today's carbine's, and can be used when that one is shown.</summary>
     private void OfferForms()
     {
-        forms.Disabled = target is { ShowsTarget: true };
+        forms.Disabled = target is { ShowsTarget: true } || hands is not null;
         forms.TooltipText = forms.Disabled ? "today's forms only" : "";
     }
 
@@ -333,6 +374,10 @@ public partial class Bench : Control
         if (target is not null)
         {
             target.ShowCarbines(recipe, style);
+        }
+        else if (hands is not null)
+        {
+            hands.ShowCarbine(recipe);
         }
         else
         {

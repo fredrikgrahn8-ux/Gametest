@@ -4,7 +4,7 @@ using Godot;
 namespace Gametest.Client;
 
 /// <summary>
-/// How used the detailed carbine is, on the bench: the slider for the condition with its marks under it, its number, and
+/// How used what is shown on the bench is, the detailed carbine or a thing: the slider for the condition with its marks under it, its number, and
 /// the button for another copy.
 /// </summary>
 public partial class WearSlider : HBoxContainer
@@ -25,9 +25,10 @@ public partial class WearSlider : HBoxContainer
     internal WearSlider(Wear worn)
     {
         Worn = worn;
+        SizeFlagsHorizontal = SizeFlags.ExpandFill;
         AddThemeConstantOverride("separation", 12);
         AddChild(new Label { Text = "condition", SizeFlagsVertical = SizeFlags.ShrinkBegin });
-        condition = new HSlider { MinValue = 0, MaxValue = 1, Step = 0.01, Value = worn.Condition, CustomMinimumSize = new Vector2(420, 0) };
+        condition = new HSlider { MinValue = 0, MaxValue = 1, Step = 0.01, Value = worn.Condition, CustomMinimumSize = new Vector2(300, 0) };
         condition.ValueChanged += value => Use(Worn with { Condition = (float)value });
         var under = new Control { CustomMinimumSize = new Vector2(0, 30) };
         foreach (var (word, at) in Wear.Marks)
@@ -49,7 +50,7 @@ public partial class WearSlider : HBoxContainer
         }
 
         under.Resized += PlaceMarks;
-        var scale = new VBoxContainer();
+        var scale = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         scale.AddThemeConstantOverride("separation", 0);
         scale.AddChild(condition);
         scale.AddChild(under);
@@ -61,13 +62,13 @@ public partial class WearSlider : HBoxContainer
         AddChild(another);
         copyShown = new Label { SizeFlagsVertical = SizeFlags.ShrinkBegin };
         AddChild(copyShown);
-        Use(worn);
+        Show(worn);
     }
 
     /// <summary>The slider was moved, or another copy was asked for.</summary>
     internal event Action<Wear>? Changed;
 
-    /// <summary>How used the carbine is, and which copy.</summary>
+    /// <summary>How used it is, and which copy.</summary>
     internal Wear Worn { get; private set; }
 
     /// <summary>Whether it can be moved; where not, why.</summary>
@@ -83,11 +84,18 @@ public partial class WearSlider : HBoxContainer
         }
     }
 
+    /// <summary>Stands on this without telling anybody.</summary>
+    internal void Show(Wear shown)
+    {
+        Worn = shown;
+        condition.SetValueNoSignal(shown.Condition);
+        conditionShown.Text = shown.Condition.ToString("F2", CultureInfo.InvariantCulture);
+        copyShown.Text = $"copy {shown.Seed}";
+    }
+
     private void Use(Wear asked)
     {
-        Worn = asked;
-        conditionShown.Text = asked.Condition.ToString("F2", CultureInfo.InvariantCulture);
-        copyShown.Text = $"copy {asked.Seed}";
+        Show(asked);
         Changed?.Invoke(asked);
     }
 }

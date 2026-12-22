@@ -69,6 +69,19 @@ internal sealed partial class MixPickers : HFlowContainer
         finish.Selected = Place(CarbineLibrary.Finishes, mix.Finish);
     }
 
+    /// <summary>Any parts and any finish, but not what is there already.</summary>
+    public static CarbineMix Another(CarbineMix than)
+    {
+        // Not for ever: the library may have no other.
+        var other = than;
+        for (var tries = 0; tries < 100 && other.Finish == than.Finish && other.Parts.All.SequenceEqual(than.Parts.All); tries++)
+        {
+            other = CarbineMix.Random(count => GD.RandRange(0, count - 1));
+        }
+
+        return other;
+    }
+
     /// <summary>Whether something can be picked, and if not, the reason that is told where it is pointed at.</summary>
     public void Offer(bool offered, string reason)
     {
