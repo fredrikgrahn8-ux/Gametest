@@ -1,0 +1,138 @@
+using Gametest.Rules.Bodies;
+using Godot;
+using Num = System.Numerics;
+
+namespace Gametest.Client;
+
+/// <summary>
+/// One hand of the placeholder's skeleton, as its bones are at rest: where the palm is and where each finger begins, and
+/// how it closes on a form. By Godot's humanoid profile a hand's Y runs to the fingers and its Z out of the palm; its X
+/// is at the thumb's side on the right hand and at the little finger's on the left.
+/// </summary>
+internal sealed class HandShape
+{
+    /// <summary>The fingers, in the order in which their angles are given.</summary>
+    public static readonly string[] Names = ["Thumb", "Index", "Middle", "Ring", "Little"];
+
+    /// <summary>The thumb's place in <see cref="Names"/>.</summary>
+    public const int Thumb = 0;
+
+    /// <summary>The forefinger's.</summary>
+    public const int Forefinger = 1;
+
+    // The palm's skin under the middle of the hand, and round it, from the wrist, measured on the placeholder's body. The
+    // first number is toward the thumb.
+    private static readonly Num.Vector3 Palm = new(0.002f, 0.085f, 0.022f);
+    private static readonly Num.Vector3[] Skin =
+    [
+        new(-0.02f, 0.105f, 0.02f), new(0.02f, 0.105f, 0.019f), Palm, new(-0.02f, 0.07f, 0.026f), new(0.015f, 0.065f, 0.031f),
+        new(0f, 0.045f, 0.03f),
+    ];
+
+    // From the bone to the skin of the finger's inside.
+    private static readonly float[] Radii = [0.0105f, 0.009f, 0.009f, 0.0085f, 0.008f];
+
+    private static readonly float[] Open = [-0.15f, 0f, 0f];
+    private static readonly float[] Limits = [1.55f, 1.75f, 1.1f];
+
+    private readonly int[][] fingers = new int[Names.Length][];
+    private readonly Transform3D[] knuckles = new Transform3D[Names.Length];
+    private readonly float[][] lengths = new float[Names.Length][];
+    private readonly Num.Vector3[] along = new Num.Vector3[Names.Length];
+    private readonly float thumbSide;
+
+    public HandShape(Skeleton3D skeleton, string side)
+    {
+        thumbSide = side == "Left" ? -1 : 1;
+        Shoulder = Bone(skeleton, $"{side}Shoulder");
+        UpperArm = Bone(skeleton, $"{side}UpperArm");
+        LowerArm = Bone(skeleton, $"{side}LowerArm");
+        Hand = Bone(skeleton, $"{side}Hand");
+        ArmLength = skeleton.GetBoneRest(LowerArm).Origin.Length() + skeleton.GetBoneRest(Hand).Origin.Length();
+        for (var i = 0; i < Names.Length; i++)
+        {
+            string[] joints = i == Thumb ? ["Metacarpal", "Proximal", "Distal"] : ["Proximal", "Intermediate", "Distal"];
+            fingers[i] = [.. joints.Select(joint => Bone(skeleton, $"{side}{Names[i]}{joint}"))];
+            knuckles[i] = skeleton.GetBoneRest(fingers[i][0]);
+            // The last bone ends at the leaf, which the profile has no name for.
+            int[] ends = [fingers[i][1], fingers[i][2], skeleton.GetBoneChildren(fingers[i][2])[0]];
+            lengths[i] = [.. ends.Select(end => skeleton.GetBoneRest(end).Origin.Length())];
+            along[i] = Num.Vector3.Normalize(ToNum(knuckles[i].Basis * skeleton.GetBoneRest(ends[0]).Origin));
+        }
+    }
+
+    public int Shoulder { get; }
+
+    public int UpperArm { get; }
+
+    public int LowerArm { get; }
+
+    public int Hand { get; }
+
+    /// <summary>From the shoulder's joint to the wrist with the arm straight.</summary>
+    public float ArmLength { get; }
+
+    /// <summary>The palm's middle, from the wrist in the hand's own directions.</summary>
+    public Num.Vector3 PalmMiddle => Sided(Palm);
+
+    /// <summary>
+    /// The palm brought up to the form, with its middle on the line through the point: where the wrist then is. A form
+    /// that is not there leaves the palm on the point itself.
+    /// </summary>
+    public Limb Settle(Num.Vector3 point, Num.Vector3 fingersTo, Num.Vector3 palmTo, IReadOnlyList<Num.Vector3> triangles)
+    {
+        const float back = 0.06f;
+        const float give = 0.001f;
+        var hand = WeaponHold.Wrist(point - (back * Num.Vector3.Normalize(palmTo)), fingersTo, palmTo, PalmMiddle);
+        var gone = triangles.Count == 0
+            ? back
+            : HandClosing.Approach([.. Skin.Select(p => hand.Point(Sided(p)))], hand.Z, 2 * back, give, triangles);
+        return hand with { At = hand.At + (gone * hand.Z) };
+    }
+
+    /// <summary>How each finger's joints are bent when the hand has closed on the triangles.</summary>
+    /// <param name="wrist">Where the hand is, in the form's coordinates.</param>
+    /// <param name="triangles">What it closes on.</param>
+    /// <param name="thumb">How the thumb is turned at its root first, in the hand's own directions for a right hand.</param>
+    public float[][] Close(Limb wrist, IReadOnlyList<Num.Vector3> triangles, Quaternion thumb) =>
+        [.. Enumerable.Range(0, Names.Length).Select(i =>
+            CloseOne(i, wrist, triangles, i == Thumb ? thumb : Quaternion.Identity, Open, Limits))];
+
+    /// <summary>The same of one finger alone, turned at its root, from and to other angles.</summary>
+    public float[] CloseOne(int finger, Limb wrist, IReadOnlyList<Num.Vector3> triangles, Quaternion turned, float[] open, float[] limits)
+    {
+        var root = Mirrored(turned);
+        // A finger's joints turn about their own X, which is the hand's for all but the thumb.
+        var axis = ToNum(root * knuckles[finger].Basis.X);
+        var straight = ToNum(root * ToGodot(along[finger]));
+        return HandClosing.Close(
+            new Finger(wrist.Point(ToNum(knuckles[finger].Origin)), wrist.Turned(straight), wrist.Turned(axis), lengths[finger], Radii[finger]),
+            open, limits, triangles);
+    }
+
+    /// <summary>Bends the skeleton's fingers, the thumb and the forefinger turned at their roots.</summary>
+    public void Bend(Skeleton3D skeleton, IReadOnlyList<float[]> angles, Quaternion thumb, Quaternion forefinger)
+    {
+        for (var i = 0; i < Names.Length; i++)
+        {
+            var root = i switch { Thumb => Mirrored(thumb), Forefinger => Mirrored(forefinger), _ => Quaternion.Identity };
+            for (var joint = 0; joint < fingers[i].Length; joint++)
+            {
+                var turned = skeleton.GetBoneRest(fingers[i][joint]).Basis.GetRotationQuaternion() * new Quaternion(Vector3.Right, angles[i][joint]);
+                skeleton.SetBonePoseRotation(fingers[i][joint], joint == 0 ? root * turned : turned);
+            }
+        }
+    }
+
+    public static Num.Vector3 ToNum(Vector3 v) => new(v.X, v.Y, v.Z);
+
+    public static Vector3 ToGodot(Num.Vector3 v) => new(v.X, v.Y, v.Z);
+
+    private Num.Vector3 Sided(Num.Vector3 p) => p with { X = thumbSide * p.X };
+
+    /// <summary>A turn of the right hand as the left does it, in a mirror across X.</summary>
+    private Quaternion Mirrored(Quaternion q) => thumbSide > 0 ? q : new Quaternion(q.X, -q.Y, -q.Z, q.W);
+
+    private static int Bone(Skeleton3D skeleton, string name) =>
+        skeleton.FindBone(name) is >= 0 and var bone ? bone : throw new InvalidOperationException($"the skeleton has no bone {name}");
+}

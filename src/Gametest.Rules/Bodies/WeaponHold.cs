@@ -75,7 +75,7 @@ public static class WeaponHold
 
         var forward = Math.Min(MathF.Sqrt((longest * longest) - (apart * apart)), Vector3.Dot(foremost - nearest, aim));
         // Nearer the neck than the neck is long, the head goes back along the line instead.
-        return forward * forward + (apart * apart) >= shortest * shortest || apart >= shortest
+        return (forward * forward) + (apart * apart) >= shortest * shortest
             ? nearest + (forward * aim)
             : nearest - (MathF.Sqrt((shortest * shortest) - (apart * apart)) * aim);
     }

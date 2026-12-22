@@ -1,0 +1,138 @@
+using Gametest.Rules.Bodies;
+using Godot;
+using Num = System.Numerics;
+
+namespace Gametest.Client;
+
+/// <summary>How the figure holds the carbine.</summary>
+internal enum HoldPose
+{
+    /// <summary>Across the body, the muzzle down to the left.</summary>
+    AtRest,
+
+    /// <summary>The butt in the shoulder, the muzzle down in front.</summary>
+    Ready,
+
+    /// <summary>Level, the eye behind the sight.</summary>
+    Aiming,
+}
+
+/// <summary>
+/// What a pose asks for, whatever the carbine. Angles are in degrees. Directions and turns are seen from above, with the
+/// aim straight ahead (+z), the figure's left at +x and up at +y.
+/// </summary>
+internal sealed record PoseWish
+{
+    /// <summary>The least and the most that the chest turns to the right, so that the left shoulder comes forward.</summary>
+    public (float Least, float Most) ChestTurn { get; init; }
+
+    /// <summary>How far the upper body leans forward.</summary>
+    public float Lean { get; init; }
+
+    /// <summary>How much of the chest's turn the feet take when the figure stands.</summary>
+    public float FeetTurn { get; init; }
+
+    /// <summary>How far each shoulder is drawn forward.</summary>
+    public (float Left, float Right) ShouldersForward { get; init; }
+
+    /// <summary>How far each shoulder is drawn up.</summary>
+    public (float Left, float Right) ShouldersUp { get; init; }
+
+    /// <summary>The carbine's direction: to the left and up; and its roll, the top to the right.</summary>
+    public (float Left, float Up, float Roll) Weapon { get; init; }
+
+    /// <summary>Where the butt is on the chest, or, where the carbine is not in the shoulder, the grip; at rest, in metres.</summary>
+    public Vector3 Place { get; init; }
+
+    /// <summary>Whether the butt is in the shoulder; otherwise the carbine hangs in the hands and goes with the chest.</summary>
+    public bool Shouldered { get; init; }
+
+    /// <summary>How far to the side of the elbows, down and back they point: right and left.</summary>
+    public (Vector3 Left, Vector3 Right) Elbows { get; init; }
+
+    /// <summary>The head: up, and its roll, the top to the right.</summary>
+    public (float Up, float Roll) Head { get; init; }
+
+    /// <summary>How much the eye is behind the sight, 0 or 1.</summary>
+    public float Sighted { get; init; }
+
+    /// <summary>How much the finger is on the trigger, 0 or 1.</summary>
+    public float Trigger { get; init; }
+
+    public static PoseWish Of(HoldPose pose) => pose switch
+    {
+        HoldPose.AtRest => new()
+        {
+            ChestTurn = (4, 30), Lean = 1, FeetTurn = 0,
+            ShouldersForward = (12, 6), ShouldersUp = (-2, -2),
+            Weapon = (68, -38, 10), Place = new(-0.08f, 1.16f, 0.21f),
+            Elbows = (new(0.6f, -1f, -0.3f), new(-0.8f, -0.8f, -0.6f)),
+            Head = (-2, 0),
+        },
+        HoldPose.Ready => Shoulder with { Lean = 6, Weapon = (0, -32, 0), Head = (-6, 3) },
+        _ => Shoulder with { Weapon = (0, 0, 0), Head = (0, 21), Sighted = 1, Trigger = 1 },
+    };
+
+    private static PoseWish Shoulder => new()
+    {
+        ChestTurn = (24, 65), Lean = 13, FeetTurn = 0.45f,
+        ShouldersForward = (20, 14), ShouldersUp = (0, 14),
+        Place = new(-0.118f, 1.468f, 0.05f), Shouldered = true,
+        Elbows = (new(0.25f, -1f, -0.1f), new(-0.75f, -0.8f, -0.1f)),
+    };
+}
+
+/// <summary>
+/// A pose worked out for one carbine. The turns are in the aim's own directions; places are from the upper chest's joint,
+/// in the chest's own directions.
+/// </summary>
+internal readonly record struct WeaponStance
+{
+    /// <summary>The chest's turn from straight ahead and upright, and the part of it that the feet take.</summary>
+    public Quaternion Chest { get; init; }
+
+    public float FeetTurn { get; init; }
+
+    /// <summary>The carbine's own directions, and its origin from the chest.</summary>
+    public Quaternion Weapon { get; init; }
+
+    public Vector3 WeaponAt { get; init; }
+
+    /// <summary>How much the carbine follows the chest's small movements, 0 to 1.</summary>
+    public float Hangs { get; init; }
+
+    public Quaternion LeftShoulder { get; init; }
+
+    public Quaternion RightShoulder { get; init; }
+
+    public Vector3 LeftElbow { get; init; }
+
+    public Vector3 RightElbow { get; init; }
+
+    public Quaternion Head { get; init; }
+
+    public float Sighted { get; init; }
+
+    public float Trigger { get; init; }
+
+    /// <summary>Between two stances.</summary>
+    public static WeaponStance Between(in WeaponStance from, in WeaponStance to, float part) => new()
+    {
+        Chest = from.Chest.Slerp(to.Chest, part),
+        FeetTurn = Mathf.Lerp(from.FeetTurn, to.FeetTurn, part),
+        Weapon = from.Weapon.Slerp(to.Weapon, part),
+        WeaponAt = from.WeaponAt.Lerp(to.WeaponAt, part),
+        Hangs = Mathf.Lerp(from.Hangs, to.Hangs, part),
+        LeftShoulder = from.LeftShoulder.Slerp(to.LeftShoulder, part),
+        RightShoulder = from.RightShoulder.Slerp(to.RightShoulder, part),
+        LeftElbow = from.LeftElbow.Lerp(to.LeftElbow, part),
+        RightElbow = from.RightElbow.Lerp(to.RightElbow, part),
+        Head = from.Head.Slerp(to.Head, part),
+        Sighted = Mathf.Lerp(from.Sighted, to.Sighted, part),
+        Trigger = Mathf.Lerp(from.Trigger, to.Trigger, part),
+    };
+
+    /// <summary>A turn: to the left, then up, then rolled with the top to the right; in degrees.</summary>
+    public static Basis Turn(float left, float up, float roll) =>
+        new Basis(Vector3.Up, Mathf.DegToRad(left)) * new Basis(Vector3.Right, -Mathf.DegToRad(up)) * new Basis(Vector3.Back, Mathf.DegToRad(roll));
+}

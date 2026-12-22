@@ -48,12 +48,6 @@ public partial class TargetView : VBoxContainer
     // The bench starts on this of the marks: carried.
     private const int StartMark = 1;
 
-    // How long the time for a frame is averaged over, so that the figure can be read.
-    private const double CalmSeconds = 1;
-
-    // What a frame may take for 30 a second, in milliseconds.
-    private const int EnoughMs = 33;
-
     private const float NearMetres = 0.02f;
     private const float FarMetres = 10f;
 
@@ -81,15 +75,7 @@ public partial class TargetView : VBoxContainer
     private readonly bool scripted;
 
     private Label figures = null!;
-    private Label frameTime = null!;
-    private HSlider condition = null!;
-    private Label conditionShown = null!;
-    private Label copyShown = null!;
-    private Button another = null!;
-    private readonly List<Button> marks = [];
-    private double workMs;
-    private int workFrames;
-    private double workSeconds;
+    private WearSlider wearSlider = null!;
     private SubViewportContainer view = null!;
     private SubViewport viewport = null!;
     private WorldEnvironment world = null!;
@@ -196,40 +182,17 @@ public partial class TargetView : VBoxContainer
 
         SizeFlagsHorizontal = SizeFlags.ExpandFill;
         SizeFlagsVertical = SizeFlags.ExpandFill;
+        viewport = new SubViewport { OwnWorld3D = true, Msaa3D = TargetScene.Smoothing };
         AddChild(BuildLine());
         BuildView();
         ApplyLight();
         OfferWear();
-        RenderingServer.ViewportSetMeasureRenderTime(viewport.GetViewportRid(), true);
-        RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
-    }
-
-    /// <summary>
-    /// The time a frame takes, averaged: the longer of the processor's drawing and the graphics card's, which go on side by side.
-    /// Waiting for the screen is not in it, so that it can be under a screen's 16.7 ms.
-    /// </summary>
-    public override void _Process(double delta)
-    {
-        var (own, window) = (viewport.GetViewportRid(), GetViewport().GetViewportRid());
-        var graphics = RenderingServer.ViewportGetMeasuredRenderTimeGpu(own) + RenderingServer.ViewportGetMeasuredRenderTimeGpu(window);
-        var processor = RenderingServer.GetFrameSetupTimeCpu()
-            + RenderingServer.ViewportGetMeasuredRenderTimeCpu(own) + RenderingServer.ViewportGetMeasuredRenderTimeCpu(window);
-        workMs += Math.Max(graphics, processor);
-        workFrames++;
-        workSeconds += delta;
-        if (workSeconds >= CalmSeconds)
-        {
-            frameTime.Text = string.Create(
-                CultureInfo.InvariantCulture, $"a frame: {workMs / workFrames:F1} ms (30 a second needs {EnoughMs})");
-            (workMs, workFrames, workSeconds) = (0, 0, 0);
-        }
     }
 
     /// <summary>Everything made for the view goes with it.</summary>
     public override void _ExitTree()
     {
         DropCarbines();
-        RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), false);
         world.Environment = null;
         sheetLook.Dispose();
         scene.Dispose();
@@ -334,11 +297,12 @@ public partial class TargetView : VBoxContainer
             ApplyLight();
         }));
         lines.AddChild(switches);
-        lines.AddChild(BuildWear());
+        wearSlider = new WearSlider(wear);
+        wearSlider.Changed += Use;
+        lines.AddChild(wearSlider);
         figures = new Label();
         lines.AddChild(figures);
-        frameTime = new Label { Text = "a frame: ..." };
-        lines.AddChild(frameTime);
+        lines.AddChild(new FrameTime(viewport));
         lines.AddChild(new Label
         {
             Text = "Drag turns, the wheel zooms, right-drag moves, a double click goes back to the start.",
@@ -347,56 +311,10 @@ public partial class TargetView : VBoxContainer
         return margin;
     }
 
-    /// <summary>The slider for the condition with its marks under it, its number, and the button for another copy.</summary>
-    private HBoxContainer BuildWear()
-    {
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 12);
-        row.AddChild(new Label { Text = "condition", SizeFlagsVertical = SizeFlags.ShrinkBegin });
-        condition = new HSlider { MinValue = 0, MaxValue = 1, Step = 0.01, Value = wear.Condition, CustomMinimumSize = new Vector2(420, 0) };
-        condition.ValueChanged += value => Use(wear with { Condition = (float)value });
-        var under = new Control { CustomMinimumSize = new Vector2(0, 30) };
-        foreach (var (word, at) in Wear.Marks)
-        {
-            var mark = new Button { Text = word, Flat = true };
-            mark.Pressed += () => condition.Value = at;
-            under.AddChild(mark);
-            marks.Add(mark);
-        }
-
-        // Each word is under its place on the slider, as far as it goes without passing the slider's ends.
-        void PlaceMarks()
-        {
-            foreach (var (mark, (_, at)) in marks.Zip(Wear.Marks))
-            {
-                var width = mark.GetCombinedMinimumSize().X;
-                mark.Position = new Vector2(Math.Clamp(at * under.Size.X - width / 2, 0, Math.Max(under.Size.X - width, 0)), 0);
-            }
-        }
-
-        under.Resized += PlaceMarks;
-        var scale = new VBoxContainer();
-        scale.AddThemeConstantOverride("separation", 0);
-        scale.AddChild(condition);
-        scale.AddChild(under);
-        row.AddChild(scale);
-        conditionShown = new Label { CustomMinimumSize = new Vector2(44, 0), SizeFlagsVertical = SizeFlags.ShrinkBegin };
-        row.AddChild(conditionShown);
-        another = new Button { Text = "another one", SizeFlagsVertical = SizeFlags.ShrinkBegin };
-        another.Pressed += () => Use(wear with { Seed = (wear.Seed + 1) & 0xffff });
-        row.AddChild(another);
-        copyShown = new Label { SizeFlagsVertical = SizeFlags.ShrinkBegin };
-        row.AddChild(copyShown);
-        Use(wear);
-        return row;
-    }
-
-    /// <summary>Shows the target as used as this, and says so. Nothing is built again.</summary>
+    /// <summary>Shows the target as used as this. Nothing is built again.</summary>
     private void Use(Wear asked)
     {
         wear = asked;
-        conditionShown.Text = wear.Condition.ToString("F2", CultureInfo.InvariantCulture);
-        copyShown.Text = $"copy {wear.Seed}";
         if (target is not null)
         {
             TargetScene.ShowWear(target, wear);
@@ -404,18 +322,7 @@ public partial class TargetView : VBoxContainer
     }
 
     /// <summary>The wear is the target's, and can be changed when that one is shown.</summary>
-    private void OfferWear()
-    {
-        var reason = showsTarget ? "" : "the target only";
-        condition.Editable = showsTarget;
-        foreach (var button in marks.Append(another))
-        {
-            button.Disabled = !showsTarget;
-            button.TooltipText = reason;
-        }
-
-        condition.TooltipText = reason;
-    }
+    private void OfferWear() => wearSlider.Offer(showsTarget, "the target only");
 
     /// <summary>A switch between two words; the word that holds is lit and the other dimmed.</summary>
     private static HBoxContainer NewSwitch(string off, string on, bool isOn, Action<bool> changed)
@@ -455,7 +362,6 @@ public partial class TargetView : VBoxContainer
         view.GuiInput += OnInput;
         view.Resized += OnResized;
 
-        viewport = new SubViewport { OwnWorld3D = true, Msaa3D = TargetScene.Smoothing };
         view.AddChild(viewport);
 
         world = new WorldEnvironment { Environment = new Godot.Environment() };
