@@ -46,18 +46,18 @@ public static class CarbineLibrary
         new("finish-dark-grey", "dark grey")
         {
             // Over raw steel, which the bands and the magazine show.
-            Paint = new("#36393c", 0.8f), Spine = new("#282a2d", 0.8f), Steel = SteelTone.Raw, Polymer = "#1e1d1c",
+            Paint = new("#36393c", 0.8f) { Primer = "#3f241b" }, Spine = new("#282a2d", 0.8f) { Primer = "#3f241b" }, Bare = "#7b7c7b", Steel = SteelTone.Raw, Polymer = "#1e1d1c",
             Bands = Treatment.CastSteel, Magazine = Treatment.PhosphatedSteel,
         },
         new("finish-pale-grey", "pale grey")
         {
             // The bands go on in the shells' own paint.
-            Paint = new("#666a6d", 0.42f), Spine = new("#5a5e61", 0.42f), Polymer = "#33363a", Wood = WoodTone.Ash,
+            Paint = new("#666a6d", 0.42f) { Primer = "#3a3b36" }, Spine = new("#5a5e61", 0.42f) { Primer = "#3a3b36" }, Polymer = "#33363a", Wood = WoodTone.Ash,
             Bands = Treatment.Painted,
         },
         new("finish-sand", "sand")
         {
-            Paint = new("#6d6148", 0.8f), Spine = new("#5e533c", 0.8f), Polymer = "#2a2520",
+            Paint = new("#6d6148", 0.8f) { Primer = "#3a2219" }, Spine = new("#5e533c", 0.8f) { Primer = "#3a2219" }, Polymer = "#2a2520",
             Bands = Treatment.BluedSteel, Grip = Treatment.Wood, Magazine = Treatment.PhosphatedSteel,
         },
     ];
