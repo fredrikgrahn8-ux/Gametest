@@ -22,7 +22,7 @@ Feature: Packing, sharing and leaving the silo's work
 
   Scenario: My friend finishes the job I began
     Given that
-    When my friend works to the end
+    When my friend works on, and we lift together
     Then both windows show all four steps done
 
   Scenario: My own half step waits for me
@@ -40,7 +40,7 @@ Feature: Packing, sharing and leaving the silo's work
     When a disturbance counts, or someone comes near enough to hear
     Then it stops and says why, and goes on only when I press K again
 
-  Scenario: It takes the job to the end
+  Scenario: It takes the job to the lift
     Given the job doing itself safely
     When I answer what disturbs it
-    Then all four steps are done, and no ore is lost
+    Then it goes on to the lift, where a second hand is needed, and no ore is lost
