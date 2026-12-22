@@ -142,6 +142,9 @@ internal sealed class HandShape
         }))];
     }
 
+    /// <summary>Where the finger's knuckle, joints and tip are when it is bent like this.</summary>
+    public Num.Vector3[] Joints(int finger, Limb wrist, Quaternion turned, float[] angles) => HandClosing.Joints(FingerOn(finger, wrist, turned), angles);
+
     private Finger FingerOn(int finger, Limb wrist, Quaternion turned)
     {
         var root = Mirrored(turned);

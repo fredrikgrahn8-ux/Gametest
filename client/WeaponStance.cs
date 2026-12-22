@@ -77,7 +77,7 @@ internal sealed record PoseWish
         },
         HoldPose.Ready => Shoulder with
         {
-            Lean = 5, Lively = 0.3f, Place = new(-0.13f, 1.475f, 0.07f), Weapon = (0, -26, 0), Head = (0, -6, 3),
+            Lean = 4, Lively = 0.3f, ShouldersUp = (0, -1), Place = new(-0.13f, 1.445f, 0.076f), Weapon = (0, -26, 0), Head = (0, -6, 3),
             Elbows = (Shoulder.Elbows.Left, new(-0.5f, -0.8f, -1f)),
         },
         _ => Shoulder with

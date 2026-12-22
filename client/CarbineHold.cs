@@ -225,12 +225,13 @@ internal sealed class CarbineHold
         const float rough = 0.3f;
         const float fine = 0.1f;
         const float stiff = 0.02f;
+        const float standing = 0.8f;
         const float relaxed = 0.8f;
         var steps = new[] { -1, 0, 1 };
         var best = Best(
             from inward in Enumerable.Range(-1, 5)
             from over in Enumerable.Range(-2, 5)
-            from rolled in Enumerable.Range(-2, 5)
+            from rolled in Enumerable.Range(-3, 7)
             from bend in Enumerable.Range(1, 3)
             select new ThumbWay(rough * inward, rough * over, rough * rolled, 0.2f * bend));
         best = Best(
@@ -246,7 +247,9 @@ internal sealed class CarbineHold
         Quaternion Turn(ThumbWay way) => new Quaternion(Vector3.Back, way.Inward) * new Quaternion(Vector3.Up, way.Over) * new Quaternion(hand.ThumbAlong, way.Rolled);
         float[] Bends(ThumbWay way) => [0, way.Bend, 1.3f * way.Bend];
         float Cost(ThumbWay way) => LaidCost(hand, wrist, form, Turn(way), Bends(way), Math.Abs(way.Inward) + Math.Abs(way.Over) + (0.5f * Math.Abs(way.Rolled)))
-            + (stiff * Math.Max(relaxed - (2.3f * way.Bend), 0));
+            + (stiff * Math.Max(relaxed - (2.3f * way.Bend), 0)) + (standing * Stands(way));
+        // How far the thumb's tip stands up from its last joint: it lies along the handguard and does not point in the air.
+        float Stands(ThumbWay way) => hand.Joints(HandShape.Thumb, wrist, Turn(way), Bends(way)) is [.., var last, var tip] ? Math.Max(tip.Y - last.Y - 0.006f, 0) : 0;
     }
 
     /// <summary>A way for a thumb to lie: how far it is turned at its root, in toward the palm, over, and about its own length; and how far it is bent.</summary>

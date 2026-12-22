@@ -94,10 +94,10 @@ internal static class WorkSuit
             // Down the sleeve, tight at the cuff, and then the glove, which is as thick as the hold reckons with.
             var cuff = Mathf.SmoothStep(GloveFrom, GloveFrom - 0.05f, aside);
             // Over the shoulder's ball, which is broad enough and stands in a corner when the arm hangs, it is drawn so tight that it comes in under it.
-            var ball = Mathf.SmoothStep(0.36f, 0.29f, aside) * Mathf.SmoothStep(1.43f, 1.49f, p.Y);
-            var sleeve = Mathf.Lerp(0.018, 0.004, ball);
+            var ball = Mathf.SmoothStep(0.36f, 0.3f, aside) * Mathf.SmoothStep(0.215f, 0.25f, aside) * Mathf.SmoothStep(1.43f, 1.49f, p.Y);
+            var sleeve = Mathf.Lerp(0.018, -0.004, ball);
             return aside > GloveFrom ? (HandShape.GloveMetres, 0, 0)
-                : ((float)Mathf.Lerp(0.006, sleeve, cuff) + Ridge(p), 1, (float)Mathf.Lerp(0.004, Mathf.Lerp(0.011, -0.014, ball), cuff) + Ridge(p));
+                : ((float)Mathf.Lerp(0.006, sleeve, cuff) + Ridge(p), 1, (float)Mathf.Lerp(0.004, Mathf.Lerp(0.011, -0.03, ball), cuff) + Ridge(p));
         }
 
         if (p.Y > CollarTop && aside < HeadHalf)
