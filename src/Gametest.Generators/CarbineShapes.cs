@@ -31,6 +31,37 @@ internal static class CarbineShapes
     }
 
     /// <summary>
+    /// A soft line through points in the order of their x, for an outline that is calm: it is level where it turns, and is
+    /// never beyond two points that it runs between. Before the first and after the last it goes on level.
+    /// </summary>
+    internal static double Follow(double x, params (double X, double Y)[] points)
+    {
+        double Slope(int i) => (points[i + 1].Y - points[i].Y) / (points[i + 1].X - points[i].X);
+        double Lean(int i)
+        {
+            if (i == 0 || i == points.Length - 1)
+            {
+                return Slope(Math.Min(i, points.Length - 2));
+            }
+
+            // Between two slopes the less steep has the most to say, and where they go opposite ways there is a top or a bottom.
+            var (before, after) = (Slope(i - 1), Slope(i));
+            return before * after > 0 ? 2 * before * after / (before + after) : 0;
+        }
+
+        if (x <= points[0].X || x >= points[^1].X)
+        {
+            return x <= points[0].X ? points[0].Y : points[^1].Y;
+        }
+
+        var k = Array.FindLastIndex(points, p => p.X <= x);
+        var length = points[k + 1].X - points[k].X;
+        var t = (x - points[k].X) / length;
+        var (one, other) = (points[k].Y + Lean(k) * length * t, points[k + 1].Y - Lean(k + 1) * length * (1 - t));
+        return one + (other - one) * t * t * (3 - 2 * t);
+    }
+
+    /// <summary>
     /// A solid along the bore through the sections. The upper corners and the lower each have so many steps; one step is
     /// a chamfer, and none leaves the corner square.
     /// </summary>

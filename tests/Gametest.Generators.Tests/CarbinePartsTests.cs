@@ -71,6 +71,10 @@ public class CarbinePartsTests
         "handguard-ribbed",
         "sight-guarded",
         "muzzle-square",
+        "stock-smooth",
+        "handguard-smooth",
+        "sight-visor",
+        "muzzle-flush",
     ];
 
     [Fact]
