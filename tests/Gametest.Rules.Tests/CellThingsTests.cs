@@ -373,6 +373,8 @@ public class CellThingsTests
 
         var handOver = from.Release(1)!;
         Assert.Equal([1], handOver.Carried);
+        Assert.Equal([0], handOver.ChargesWh);
+        Assert.Equal([0], handOver.DrawnWh);
         to.Adopt(handOver);
 
         Assert.Equal([1], to.CarriedBy(1));
@@ -418,6 +420,18 @@ public class CellThingsTests
 
         Assert.Equal([1], cell.GroundThings.Select(t => t.Id));
         Assert.Empty(cell.CarriedBy(1));
+    }
+
+    [Fact]
+    public void AChargeInTheAnswerForACrateSetsNothing()
+    {
+        var cell = Near((1, 100, 0));
+
+        var sent = cell.TakeThings(new ThingsReply([new ThingOwner(LedgerAssets.Crate(1), "player:1", 0, 0, 40)]), 20);
+
+        Assert.Equal([1], cell.CarriedBy(1));
+        Assert.Equal(0, cell.ChargeOf(1));
+        Assert.Equal([0], sent.Single(s => s.PlayerId == 1).Message.ChargesWh!);
     }
 
     [Fact]

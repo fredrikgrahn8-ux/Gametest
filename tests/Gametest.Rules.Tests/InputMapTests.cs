@@ -86,6 +86,7 @@ public partial class InputMapTests
     [InlineData("pick_up", 69, "button 2")]
     [InlineData("put_down", 71, "button 13")]
     [InlineData("give", 82, "button 14")]
+    [InlineData("lamp", 76, "button 9")]
     public void TheBackpackActionsAreEGAndRWithTheirPadButtons(string action, int key, string button)
     {
         var actions = ClientProject.InputActions();

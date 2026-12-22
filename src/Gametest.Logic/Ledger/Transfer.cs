@@ -2,11 +2,11 @@ namespace Gametest.Logic.Ledger;
 
 /// <summary>A request to move cells, or one thing, from one account to another, once per key.</summary>
 /// <param name="Key">1 to 96 characters of a-z, 0-9, '-', ':' and '.'.</param>
-/// <param name="From">A holder or a source.</param>
-/// <param name="To">A holder or a sink.</param>
-/// <param name="Amount">1 to 1 000 000 whole cells; exactly 1 of a thing.</param>
+/// <param name="From">A holder, a thing's account or a source.</param>
+/// <param name="To">A holder, a thing's account or a sink.</param>
+/// <param name="Amount">1 to 1 000 000 whole cells, each of a thing's cells one Wh; exactly 1 of a thing.</param>
 /// <param name="Reason">Up to 64 characters.</param>
-/// <param name="Asset">What moves: <see cref="LedgerAssets.Cells"/> or a thing; the ground takes and gives only things.</param>
+/// <param name="Asset">What moves: <see cref="LedgerAssets.Cells"/> or a thing; the ground takes and gives only things, and a thing's account only cells.</param>
 public sealed record Transfer(string Key, string From, string To, long Amount, string Reason, string Asset = LedgerAssets.Cells)
 {
     /// <summary>The longest key.</summary>
@@ -38,7 +38,8 @@ public sealed record Transfer(string Key, string From, string To, long Amount, s
         }
 
         if (from == to || from.Kind == AccountKind.Sink || to.Kind == AccountKind.Source
-            || (!thing && (from.Kind == AccountKind.Ground || to.Kind == AccountKind.Ground)))
+            || (!thing && (from.Kind == AccountKind.Ground || to.Kind == AccountKind.Ground))
+            || (thing && (from.Kind == AccountKind.Thing || to.Kind == AccountKind.Thing)))
         {
             return BookOutcome.Invalid;
         }

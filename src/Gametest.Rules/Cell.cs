@@ -206,8 +206,17 @@ public sealed class Cell
     /// <summary>The ids of the crates a member carries, in the order it took them; none for a player that is not a member.</summary>
     public IReadOnlyList<int> CarriedBy(int playerId) => members.TryGetValue(playerId, out var member) ? [.. member.Carried] : [];
 
-    /// <summary>Whether the player acts in, or receives by, a booking on its way to the ledger.</summary>
-    public bool HasPendingThings(int playerId) => pending.Values.Any(p => p.Actor == playerId || p.Receiver == playerId);
+    /// <summary>The weight, in grams, of the crates a member carries whose recipe is known; 0 for a player that is not a member.</summary>
+    public int CarriedG(int playerId) =>
+        Backpack.WeightG([.. CarriedBy(playerId).Where(recipes.ContainsKey).Select(id => CrateMeasures.Of(recipes[id]))]);
+
+    /// <summary>
+    /// Whether the player acts in, or receives by, a booking on its way to the ledger, or carries a cell with a lump on
+    /// its way (<see cref="Lumps"/>).
+    /// </summary>
+    public bool HasPendingThings(int playerId) =>
+        pending.Values.Any(p => p.Actor == playerId || p.Receiver == playerId)
+        || (members.TryGetValue(playerId, out var member) && member.Carried.Any(id => id >= 1 && cellCharges.InFlightOf(id) > 0));
 
     /// <summary>
     /// Whether a member that is to leave at <paramref name="turn"/> waits instead, because a booking of its things is on
@@ -238,19 +247,199 @@ public sealed class Cell
     public bool IsPending(int thingId) => pending.ContainsKey(thingId);
 
     /// <summary>
+    /// The charge in Wh of each cell thing, by id, as the preset lists it; the cell server sets the preset's, and every
+    /// cell server has the same. Setting it seeds this cell's own copy of each charge (<see cref="ChargeOf"/>).
+    /// </summary>
+    public IReadOnlyList<(int Id, int ChargeWh)> Charges
+    {
+        get => charges;
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            charges = value;
+            foreach (var (id, chargeWh) in value)
+            {
+                cellCharges.Set(id, chargeWh);
+            }
+        }
+    }
+
+    private readonly IReadOnlyList<(int Id, int ChargeWh)> charges = [];
+
+    // This cell's own copy of each cell's charge: booked, less drawn, less in flight to the ledger.
+    private readonly CellCharges cellCharges = new();
+
+    // The lumps on their way to the ledger, by key: the cell and its watt-hours.
+    private readonly Dictionary<string, (int Thing, int Wh)> lumps = [];
+
+    // The last turn the lamps drew in, and the last turn lumps were taken in, so a turn that comes twice does neither twice.
+    private uint? drewAt;
+    private uint? lumpedAt;
+
+    /// <summary>The charge of a thing in Wh as this cell sees it now (booked, less drawn, less in flight); 0 for a crate or an unknown id.</summary>
+    public int ChargeOf(int thingId) => thingId >= 1 ? cellCharges.ChargeOf(thingId) : 0;
+
+    /// <summary>
+    /// A lit lamp draws <see cref="Lamp.WhPerSecond"/> on every turn divisible by this: once a second. The AI's first
+    /// figure of 20 December 2026; the owner changes it by playing.
+    /// </summary>
+    public const uint LampDrawEveryTurns = 10;
+
+    /// <summary>
+    /// What the lamps drew is booked as burned on every turn divisible by this, one lump per cell: every five seconds.
+    /// The AI's first figure of 20 December 2026; the owner changes it by playing.
+    /// </summary>
+    public const uint LumpEveryTurns = 50;
+
+    /// <summary>
+    /// A lamp draws only for a member whose last state was taken within this many turns of the turn: a server woken
+    /// after a freeze does not draw for the players it has lost. The AI's first figure of 20 December 2026.
+    /// </summary>
+    public const uint LampHeardTurns = 10;
+
+    /// <summary>Lumps settled as booked (a resent Duplicate counts as booked).</summary>
+    public int LumpsBooked { get; private set; }
+
+    /// <summary>The watt-hours of the lumps settled as booked.</summary>
+    public long BurnedWh { get; private set; }
+
+    /// <summary>Lumps settled with a refusal.</summary>
+    public int LumpsRefused { get; private set; }
+
+    /// <summary>
+    /// The carried cell a member's lamp draws from now (<see cref="Lamp.DrawFrom"/>): when its last taken state wanted
+    /// the lamp, it was heard within <see cref="LampHeardTurns"/> of <see cref="Turn"/>, and it is not downed. 0 when
+    /// the lamp is off or out, and for a player that is not a member.
+    /// </summary>
+    public int LampOf(int playerId) => members.TryGetValue(playerId, out var member) ? LampOf(member) : 0;
+
+    private int LampOf(Member member)
+    {
+        if (!member.Lamp
+            || member.Condition.Body == BodyState.Downed
+            || (Turn > member.HeardAt && Turn - member.HeardAt > LampHeardTurns))
+        {
+            return 0;
+        }
+
+        return Lamp.DrawFrom([.. member.Carried.Select(id => (id, KindOf(id), ChargeOf(id)))]);
+    }
+
+    // A thing's kind by its recipe; a crate when the recipe is not known.
+    private ThingKind KindOf(int thingId) =>
+        recipes.TryGetValue(thingId, out var recipe) ? CellThings.KindOf(recipe) : ThingKind.Crate;
+
+    /// <summary>
+    /// The lamps of <paramref name="turn"/>: on a turn divisible by <see cref="LampDrawEveryTurns"/>, each member whose
+    /// lamp draws (<see cref="LampOf(int)"/>) takes <see cref="Lamp.WhPerSecond"/> from that cell, once however often the
+    /// turn comes. On every turn, a <see cref="BackpackNow"/> goes to each member whose lamp or carried charges differ
+    /// from what this method last sent it; a member's first call differs only when its lamp draws.
+    /// </summary>
+    public IReadOnlyList<(int PlayerId, BackpackNow Message)> DrawLamps(uint turn)
+    {
+        if (turn % LampDrawEveryTurns == 0 && drewAt != turn)
+        {
+            drewAt = turn;
+            foreach (var member in members.Values)
+            {
+                if (LampOf(member) is var from and not 0)
+                {
+                    cellCharges.Draw(from, Lamp.WhPerSecond);
+                }
+            }
+        }
+
+        List<(int PlayerId, BackpackNow Message)> sent = [];
+        foreach (var (playerId, member) in members)
+        {
+            var now = BackpackOf(playerId)!;
+            var differs = member.LampSent is { } last
+                ? last.Lamp != now.LampThingId || !last.ChargesWh.SequenceEqual(now.ChargesWh!)
+                : now.LampThingId != 0;
+            if (differs)
+            {
+                member.LampSent = (now.LampThingId, now.ChargesWh!);
+                sent.Add((playerId, now));
+            }
+        }
+
+        return sent;
+    }
+
+    /// <summary>
+    /// The burn bookings of <paramref name="turn"/>: on a turn divisible by <see cref="LumpEveryTurns"/>, one
+    /// <see cref="ThingBookings.Burn"/> for each cell that drew 1 Wh or more, lowest id first, at most
+    /// <paramref name="room"/>; the rest stay drawn for the next lump turn. Each is on its way until
+    /// <see cref="SettleLump"/>. None on other turns, nor twice in one turn.
+    /// </summary>
+    public IReadOnlyList<BookRequest> Lumps(uint turn, int server, long fence, int room)
+    {
+        if (turn % LumpEveryTurns != 0 || lumpedAt == turn)
+        {
+            return [];
+        }
+
+        lumpedAt = turn;
+        List<BookRequest> booked = [];
+        foreach (var (thing, wh) in cellCharges.TakeLumps(Math.Max(room, 0)))
+        {
+            var booking = ThingBookings.Burn(thing, wh, server, fence, turn);
+            lumps[booking.Key] = (thing, wh);
+            booked.Add(booking);
+        }
+
+        return booked;
+    }
+
+    /// <summary>
+    /// The ledger's answer to a lump: true when <paramref name="key"/> is a lump on its way, which then leaves flight
+    /// (the charge shown does not move, whatever the answer); false otherwise, also for a lump already settled. A
+    /// Booked answer, or a Duplicate of a <paramref name="resent"/> key, counts as booked; any other as refused.
+    /// </summary>
+    public bool SettleLump(string key, BookOutcome outcome, bool resent = false)
+    {
+        if (key is null || !lumps.Remove(key, out var lump))
+        {
+            return false;
+        }
+
+        cellCharges.Settle(lump.Thing, lump.Wh);
+        changedAt[lump.Thing] = Turn;
+        if (outcome == BookOutcome.Booked || (outcome == BookOutcome.Duplicate && resent))
+        {
+            LumpsBooked++;
+            BurnedWh += lump.Wh;
+        }
+        else
+        {
+            LumpsRefused++;
+        }
+
+        return true;
+    }
+
+    /// <summary>
     /// What a member carries, each crate with its recipe (an id without a known recipe is left out), and a refusal;
     /// null for a player that is not a member.
     /// </summary>
     public BackpackNow? BackpackOf(int playerId, ThingRefusal refusal = ThingRefusal.None) =>
-        members.TryGetValue(playerId, out var member) ? BackpackWith(member.Carried, refusal) : null;
+        members.TryGetValue(playerId, out var member) ? BackpackWith(member.Carried, refusal, LampOf(member)) : null;
 
-    /// <summary>A <see cref="BackpackNow"/> of these crate ids, such as a held hand-over's; an id without a known recipe is left out.</summary>
-    public BackpackNow BackpackWith(IEnumerable<int> carried, ThingRefusal refusal)
+    /// <summary>
+    /// A <see cref="BackpackNow"/> of these crate ids, such as a held hand-over's, with no lamp; an id without a known
+    /// recipe is left out.
+    /// </summary>
+    public BackpackNow BackpackWith(IEnumerable<int> carried, ThingRefusal refusal) => BackpackWith(carried, refusal, 0);
+
+    private BackpackNow BackpackWith(IEnumerable<int> carried, ThingRefusal refusal, int lampThingId)
     {
         ArgumentNullException.ThrowIfNull(carried);
+        var known = carried.Where(recipes.ContainsKey).ToList();
         return new BackpackNow(
-            [.. carried.Where(recipes.ContainsKey).Select(id => new ThingSeen(id, 0, 0, CrateRecipeWire.Of(recipes[id])))],
-            (byte)refusal);
+            [.. known.Select(id => new ThingSeen(id, 0, 0, CrateRecipeWire.Of(recipes[id])))],
+            (byte)refusal,
+            [.. known.Select(ChargeOf)],
+            lampThingId);
     }
 
     /// <summary>
@@ -454,6 +643,18 @@ public sealed class Cell
             }
         }
 
+        // The charges as each member was last shown them, so a member whose charges change is told.
+        var chargesBefore = members.ToDictionary(m => m.Key, m => BackpackOf(m.Key)!.ChargesWh!);
+
+        // A cell's charge is the ledger's only while this cell has nothing drawn and nothing in flight (Ruling 6).
+        foreach (var (id, owner) in ledger)
+        {
+            if (owner.ChargeWh is { } chargeWh && KindOf(id) != ThingKind.Crate && !cellCharges.IsBusy(id))
+            {
+                cellCharges.Set(id, (int)Math.Clamp(chargeWh, 0, int.MaxValue));
+            }
+        }
+
         var ground = groundThings.Where(t => !ledger.ContainsKey(t.Id)).ToList();
         ground.AddRange(ledger.Where(l => l.Value.Owner == LedgerAccount.Ground).Select(l => (l.Key, l.Value.XCm, l.Value.ZCm, recipes[l.Key])));
         IReadOnlyList<(int Id, int XCm, int ZCm, CrateRecipe Recipe)> taken = [.. ground.OrderBy(t => t.Id)];
@@ -467,11 +668,17 @@ public sealed class Cell
             var account = LedgerAccount.Player(playerId);
             List<int> now = [.. member.Carried.Where(id => !ledger.TryGetValue(id, out var owner) || owner.Owner == account)];
             now.AddRange(ledger.Where(l => l.Value.Owner == account && !now.Contains(l.Key)).Select(l => l.Key));
-            if (!now.SequenceEqual(member.Carried))
+            var carriedChanged = !now.SequenceEqual(member.Carried);
+            if (carriedChanged)
             {
                 member.Carried.Clear();
                 member.Carried.AddRange(now);
-                sent.Add((playerId, BackpackOf(playerId)!));
+            }
+
+            var backpack = BackpackOf(playerId)!;
+            if (carriedChanged || !backpack.ChargesWh!.SequenceEqual(chargesBefore[playerId]))
+            {
+                sent.Add((playerId, backpack));
             }
         }
 
@@ -717,7 +924,7 @@ public sealed class Cell
                 return UpdateResult.Ignored;
             }
 
-            var verdict = hasBridge ? Judge(bridge.State, bridge.LastTurn, message, bridge.Credit) : Stands(message.State);
+            var verdict = hasBridge ? Judge(bridge.State, bridge.LastTurn, message, bridge.Credit, 0) : Stands(message.State);
             if (verdict is { } refused)
             {
                 refusal = hasBridge
@@ -730,6 +937,7 @@ public sealed class Cell
             var takenUp = hasBridge
                 ? new Member(message.State, message.Turn, bridge.Place, bridge.Helmet, bridge.Condition, bridge.ShotTurn, bridge.Credit)
                 : new Member(message.State, message.Turn, 0, HelmetKind.Simple, Condition.Fresh, 0, new TurnCredit(Turn));
+            takenUp.Hear(message.Lamp, Turn);
             Add(playerId, takenUp);
             return UpdateResult.TakenUp;
         }
@@ -739,21 +947,23 @@ public sealed class Cell
             return UpdateResult.Ignored;
         }
 
-        if (Judge(member.State, member.LastTurn, message, member.Credit) is { } refusedStep)
+        if (Judge(member.State, member.LastTurn, message, member.Credit, CarriedG(playerId)) is { } refusedStep)
         {
             refusal = member.Refusals.Refuse(refusedStep, Turn, playerId, new PutBack(member.LastTurn ?? 0, member.State));
             return UpdateResult.Refused;
         }
 
         member.Take(message.State, message.Turn);
+        member.Hear(message.Lamp, Turn);
         return UpdateResult.Updated;
     }
 
     // The verdict on a state as a step from the last good one, or null when it is taken. A state at the last turn and the
     // last place is a duplicate, or a turn of heading only, and is taken. Without a ground every state is taken. A step
     // from a last good state with a turn is credited with no more client turns than the credit holds, and a taken one
-    // spends them; the first step from a place, with no turn, is credited the most a step may take and spends none.
-    private StepVerdict? Judge(State from, uint? fromTurn, PlayerState message, TurnCredit credit)
+    // spends them; the first step from a place, with no turn, is credited the most a step may take and spends none. The
+    // top speed is the run, slowed by what the mover carries (a released bridge carries nothing).
+    private StepVerdict? Judge(State from, uint? fromTurn, PlayerState message, TurnCredit credit, int carriedG)
     {
         if (ground is null)
         {
@@ -770,6 +980,7 @@ public sealed class Cell
             message.State.ZCm,
             credited,
             Protocol.Protocol.ClientTurnsPerSecond,
+            CarriedLoad.SpeedCmPerSecond(FootSpeeds.RunCmPerSecond, carriedG),
             []);
         if (verdict == StepVerdict.Stale && message.State.XCm == from.XCm && message.State.ZCm == from.ZCm)
         {
@@ -884,6 +1095,9 @@ public sealed class Cell
         bridgeRefusals[playerId] = member.Refusals;
 
         bridges[playerId] = (member.State, Turn, member.LastTurn, member.State, member.Place, HowMoves(member), member.Helmet, member.Condition, member.ShotTurn, member.Credit);
+
+        // Each carried cell's charge and its unsent draw go with it; its lumps already sent stay here until answered.
+        var released = member.Carried.Select(id => KindOf(id) != ThingKind.Crate ? cellCharges.Release(id) : (ChargeWh: 0, DrawnWh: 0)).ToList();
         return new HandOver(
             playerId,
             member.State,
@@ -893,7 +1107,9 @@ public sealed class Cell
             Suit: (byte)member.Condition.Suit,
             Body: (byte)member.Condition.Body,
             ShotTurn: member.ShotTurn,
-            Carried: [.. member.Carried]);
+            Carried: [.. member.Carried],
+            ChargesWh: [.. released.Select(r => r.ChargeWh)],
+            DrawnWh: [.. released.Select(r => r.DrawnWh)]);
     }
 
     /// <summary>
@@ -922,7 +1138,7 @@ public sealed class Cell
             return UpdateResult.Ignored;
         }
 
-        if (Judge(bridge.State, bridge.LastTurn, message, bridge.Credit) is { } verdict)
+        if (Judge(bridge.State, bridge.LastTurn, message, bridge.Credit, 0) is { } verdict)
         {
             refusal = Refusals(playerId).Refuse(verdict, Turn, playerId, new PutBack(bridge.LastTurn ?? 0, bridge.State));
             return UpdateResult.Refused;
@@ -979,6 +1195,21 @@ public sealed class Cell
 
         // The crates it carries are its own here at once, and off this ground: an older things answer does not undo it.
         member.Carried.AddRange(handOver.Carried.Distinct());
+
+        // Each carried cell's charge, and its draw not yet booked, which this server books (none from an older sender).
+        if (handOver.ChargesWh.Length == handOver.Carried.Length && handOver.DrawnWh.Length == handOver.Carried.Length)
+        {
+            HashSet<int> adopted = [];
+            for (var i = 0; i < handOver.Carried.Length; i++)
+            {
+                var id = handOver.Carried[i];
+                if (id >= 1 && KindOf(id) != ThingKind.Crate && adopted.Add(id))
+                {
+                    cellCharges.Adopt(id, handOver.ChargesWh[i], handOver.DrawnWh[i]);
+                }
+            }
+        }
+
         var before = groundThings.Count;
         groundThings = [.. groundThings.Where(t => !member.Carried.Contains(t.Id))];
         groundChanged |= groundThings.Count != before;
@@ -986,6 +1217,9 @@ public sealed class Cell
         {
             changedAt[id] = Turn;
         }
+
+        // Its signature now has the load it arrived with.
+        Decide(handOver.PlayerId, member);
     }
 
     /// <summary>
@@ -1107,9 +1341,9 @@ public sealed class Cell
 
         if (turn % Buoy.DecideEveryTurns == 0)
         {
-            foreach (var member in members.Values)
+            foreach (var (playerId, member) in members)
             {
-                Decide(member);
+                Decide(playerId, member);
             }
 
             DecidePerceiving();
@@ -1239,14 +1473,14 @@ public sealed class Cell
     }
 
     // What each sensor of the world notices of a member, as it stands now: the pace from the measured speed, the ground
-    // under the member (firm when the cell has no ground), no load until batch 20, and the distance on the ground
+    // under the member (firm when the cell has no ground), the load it carries, and the distance on the ground
     // plane. Every sensor is listed, noticed or not, so the client can tell "not noticed" from "no news".
     // The pace, ground and strengths behind them are kept as the member's own signature, which it is told.
-    private void Decide(Member member)
+    private void Decide(int playerId, Member member)
     {
         var pace = PaceOf(member);
         var kind = ground?.KindAt(member.State.XCm, member.State.ZCm) ?? GroundKind.Firm;
-        var strengths = FootSignature.Of(pace, kind, 0);
+        var strengths = FootSignature.Of(pace, kind, CarriedLoad.Kilograms(CarriedG(playerId)));
         member.Signature = new OwnSignature((byte)pace, (byte)kind, strengths.Heat, strengths.Sound, strengths.Vibration, strengths.Light);
         member.Sensors = [.. Buoy.InWorld.Select(s => new SensorNotice(s.Id, (byte)member.MemoryOf(s.Id).Decide(Turn, Notices(s, strengths, member))))];
     }
@@ -1379,6 +1613,7 @@ public sealed class Cell
                 ShotDamage = 0,
                 Pace = 0,
                 Ground = 0,
+                LoadKg = 0,
             };
             if (shown.Marked || shown.WarnPercent > 0 || distanceCm <= Perceiving.NearCm || receiver.Perceives(o.PlayerId))
             {
@@ -1434,8 +1669,8 @@ public sealed class Cell
         return Perceiving.Perceives(strengths, distanceCm, clear, CurrentConditions());
     }
 
-    // An other's strengths, with no load: an own member and a shadow by the pace and ground they carry (an own member's
-    // from its signature, see Copy); a bridge, a player on its way between two cells, still on the ground at its place
+    // An other's strengths, with the load it carries (other.LoadKg): an own member and a shadow by the pace and ground
+    // they carry (an own member's from its signature, see Copy); a bridge, a player on its way between two cells, still on the ground at its place
     // (firm outside the small world). Within AimedShot.ShowsForTurns turns of its last shot any of them runs, so a
     // shooter is never hidden by its pace.
     private ChannelStrengths StrengthsOf(Other other)
@@ -1447,7 +1682,7 @@ public sealed class Cell
         var pace = TurnsSince(other.ShotTurn, Turn) < AimedShot.ShowsForTurns ? Pace.Run
             : bridge ? Pace.Still
             : (Pace)other.Pace;
-        return FootSignature.Of(pace, kind, 0);
+        return FootSignature.Of(pace, kind, other.LoadKg);
     }
 
     // Whether a place lies within the small world, where the ground can be asked about it.
@@ -1470,7 +1705,8 @@ public sealed class Cell
             ShotTarget: member.Outgoing?.Target ?? 0,
             ShotDamage: member.Outgoing?.Damage ?? 0,
             Pace: member.Signature?.Pace ?? 0,
-            Ground: member.Signature?.Ground ?? 0);
+            Ground: member.Signature?.Ground ?? 0,
+            LoadKg: (byte)Math.Clamp(CarriedLoad.Kilograms(CarriedG(playerId)), 0, byte.MaxValue));
     }
 
     // The other own players, the bridges and the shadows, each id once: an own player before a bridge, a bridge
@@ -1537,7 +1773,7 @@ public sealed class Cell
             throw new InvalidOperationException($"Player {playerId} is already in the cell.");
         }
 
-        Decide(member);
+        Decide(playerId, member);
         bridges.Remove(playerId);
         bridgeRefusals.Remove(playerId);
         expected.Remove(playerId);
@@ -1731,6 +1967,22 @@ public sealed class Cell
 
         /// <summary>The ids of the crates it carries, in the order it took them.</summary>
         public List<int> Carried { get; } = [];
+
+        /// <summary>Whether its last taken state wanted the lamp on.</summary>
+        public bool Lamp { get; private set; }
+
+        /// <summary>The server turn its last state was taken in.</summary>
+        public uint HeardAt { get; private set; }
+
+        /// <summary>The lamp and the charges <see cref="DrawLamps"/> last sent it; null before the first.</summary>
+        public (int Lamp, int[] ChargesWh)? LampSent { get; set; }
+
+        /// <summary>Takes the lamp of a state taken in a server turn.</summary>
+        public void Hear(bool lamp, uint turn)
+        {
+            Lamp = lamp;
+            HeardAt = turn;
+        }
 
         /// <summary>The refusals of this member's steps.</summary>
         public RefusalLog Refusals { get; } = new();

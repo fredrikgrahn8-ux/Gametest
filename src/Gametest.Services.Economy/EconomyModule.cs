@@ -36,7 +36,7 @@ public sealed class EconomyModule(ILedgerStore ledger) : ServiceModule("economy"
         if (subject == Subjects.EconomyThings && Codec.TryDecodeInternal<ThingsRequest>(payload) is not null)
         {
             var things = await ledger.ThingsAsync(cancellationToken).ConfigureAwait(false);
-            return Codec.EncodeInternal(new ThingsReply([.. things.Select(t => new ThingOwner(t.Asset, t.Owner, t.XCm, t.ZCm))]));
+            return Codec.EncodeInternal(new ThingsReply([.. things.Select(t => new ThingOwner(t.Asset, t.Owner, t.XCm, t.ZCm, t.ChargeWh))]));
         }
 
         return null;

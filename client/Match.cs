@@ -28,13 +28,11 @@ namespace Gametest.Client;
 /// <c>mark</c>) marks the nearest other, or lets go of the mark; the line under it shows the lock and the marked
 /// player's suit, and an orange ring lies at the marked player's feet. 1 (the action <c>fire</c>) fires an aimed shot
 /// at the marked player. The own suit is at the bottom left, a hit on the own player flashes in red for a second, and
-/// a downed player no longer moves.
+/// a downed player no longer moves. A carried load slows the pace speeds above (CarriedLoad.SpeedCmPerSecond),
+/// the cheat climb excepted.
 /// </summary>
 public partial class Match : Node3D
 {
-    private const float WalkSpeed = 5f;
-    private const float RunSpeed = 8f;
-    private const float CreepSpeed = 1.5f;
     private const float CheatSpeedFactor = 3f;
     private const int BorderHalfMetres = 50;
     private const float LiftMetres = 0.5f;
@@ -101,12 +99,21 @@ public partial class Match : Node3D
     private Label suitLine = null!;
     private Label hitLine = null!;
     private Label backpackLine = null!;
+    private Label chargeLine = null!;
+    private Label lampLine = null!;
     private Label refusalLine = null!;
     private ulong refusalAtMs;
     private bool pickUpWasDown;
     private bool putDownWasDown;
     private bool giveWasDown;
+    private bool lampWasDown;
+    private bool lampWanted;
+    private int lampThingId;
+    private List<(int Id, CrateRecipe Recipe)> lampCarried = [];
+    private int[]? lampCharges;
+    private string lampKey = "";
     private ThingSeen[] carried = [];
+    private int carriedG;
     private ulong hitLineAtMs;
     private bool downed;
     private int? childPid;
@@ -350,6 +357,30 @@ public partial class Match : Node3D
         };
         backpackLine.AddThemeFontSizeOverride("font_size", 24);
         hud.AddChild(backpackLine);
+        chargeLine = new Label
+        {
+            Visible = false,
+            AnchorTop = 1,
+            AnchorBottom = 1,
+            OffsetLeft = 16,
+            OffsetRight = 516,
+            OffsetTop = -120,
+            OffsetBottom = -84,
+        };
+        chargeLine.AddThemeFontSizeOverride("font_size", 24);
+        hud.AddChild(chargeLine);
+        lampLine = new Label
+        {
+            Visible = false,
+            AnchorTop = 1,
+            AnchorBottom = 1,
+            OffsetLeft = 16,
+            OffsetRight = 516,
+            OffsetTop = -156,
+            OffsetBottom = -120,
+        };
+        lampLine.AddThemeFontSizeOverride("font_size", 24);
+        hud.AddChild(lampLine);
         refusalLine = new Label
         {
             Visible = false,
@@ -644,7 +675,7 @@ public partial class Match : Node3D
         if (clientTurns.Tick(heldNow) is { } at)
         {
             lastSent = OwnState();
-            connection?.Send(new PlayerState(at, lastSent));
+            connection?.Send(new PlayerState(at, lastSent, lampWanted));
         }
     }
 
@@ -1097,7 +1128,7 @@ public partial class Match : Node3D
         {
             // Straight ahead at run speed, with no keys; heading h faces (sin h, -cos h) on the ground.
             var facing = Mathf.DegToRad(headingDegrees);
-            return new Vector2((float)Math.Sin(facing), (float)-Math.Cos(facing)) * RunSpeed * (cheatSpeed ? CheatSpeedFactor : 1f);
+            return new Vector2((float)Math.Sin(facing), (float)-Math.Cos(facing)) * (FootSpeeds.RunCmPerSecond / 100f) * (cheatSpeed ? CheatSpeedFactor : 1f);
         }
 
         // At the keys, movement waits for the mouse to be captured or the gamepad to play; a timeline presses without either.
@@ -1112,7 +1143,8 @@ public partial class Match : Node3D
             return Vector2.Zero;
         }
 
-        var speed = Input.IsActionPressed("creep") ? CreepSpeed : Input.IsActionPressed("run") ? RunSpeed : WalkSpeed;
+        var emptyCmPerSecond = Input.IsActionPressed("creep") ? FootSpeeds.CreepCmPerSecond : Input.IsActionPressed("run") ? FootSpeeds.RunCmPerSecond : FootSpeeds.WalkCmPerSecond;
+        var speed = CarriedLoad.SpeedCmPerSecond(emptyCmPerSecond, carriedG) / 100f;
         input = input.Normalized() * speed * (cheatSpeed ? CheatSpeedFactor : 1f);
         // Heading h faces (sin h, -cos h) on the ground; its right is (cos h, sin h).
         var h = Mathf.DegToRad(headingDegrees);
@@ -1498,6 +1530,32 @@ public partial class Match : Node3D
         }
 
         giveWasDown = giveDown;
+        var lampDown = Input.IsActionPressed("lamp");
+        if (lampDown && !lampWasDown)
+        {
+            lampWanted = !lampWanted;
+            GD.Print(lampWanted ? "match: lamp on" : "match: lamp off");
+            ShowLamp();
+        }
+
+        lampWasDown = lampDown;
+    }
+
+    /// <summary>Sets the lamp line from the wish and the newest backpack, and prints it when the cell named or the state changes.</summary>
+    private void ShowLamp()
+    {
+        var text = BackpackText.Lamp(lampWanted, lampThingId, lampCarried, lampCharges);
+        lampLine.Text = text;
+        lampLine.Visible = text.Length > 0;
+        var key = string.Join(',', text.Split(',').Take(2));
+        if (key != lampKey)
+        {
+            lampKey = key;
+            if (text.Length > 0)
+            {
+                GD.Print($"match: {text}");
+            }
+        }
     }
 
     private void Give()
@@ -1522,11 +1580,20 @@ public partial class Match : Node3D
     {
         carried = now.Carried ?? [];
         var measures = new List<CrateMeasures>();
-        foreach (var thing in carried)
+        var recipes = new List<CrateRecipe>();
+        var charges = new List<int>();
+        var lampList = new List<(int Id, CrateRecipe Recipe)>();
+        var lampWhs = new List<int>();
+        for (var i = 0; i < carried.Length; i++)
         {
             try
             {
-                measures.Add(CrateMeasures.Of(thing.Recipe.ToRecipe()));
+                var recipe = carried[i].Recipe.ToRecipe();
+                measures.Add(CrateMeasures.Of(recipe));
+                recipes.Add(recipe);
+                lampList.Add((carried[i].Id, recipe));
+                lampWhs.Add(now.ChargesWh is { } w && i < w.Length ? w[i] : 0);
+                charges.Add(now.ChargesWh is { } whs && i < whs.Length ? whs[i] : 0);
             }
             catch (ArgumentOutOfRangeException)
             {
@@ -1534,9 +1601,22 @@ public partial class Match : Node3D
             }
         }
 
+        carriedG = Backpack.WeightG(measures);
         var text = BackpackText.Line(measures);
         backpackLine.Text = text;
         backpackLine.Visible = text.Length > 0;
+        var chargeText = BackpackText.Charges(recipes, now.ChargesWh is null ? null : charges);
+        chargeLine.Text = chargeText;
+        chargeLine.Visible = chargeText.Length > 0;
+        if (chargeText.Length > 0)
+        {
+            GD.Print($"match: {chargeText}");
+        }
+
+        lampCarried = lampList;
+        lampCharges = now.ChargesWh is null ? null : [.. lampWhs];
+        lampThingId = now.LampThingId;
+        ShowLamp();
         GD.Print($"match: backpack carries {carried.Length}: {text}");
         if (now.Refusal != 0)
         {
@@ -1585,7 +1665,15 @@ public partial class Match : Node3D
     {
         welcome = w;
         carried = [];
+        carriedG = 0;
         backpackLine.Visible = false;
+        chargeLine.Visible = false;
+        lampLine.Visible = false;
+        lampWanted = false;
+        lampThingId = 0;
+        lampCarried = [];
+        lampCharges = null;
+        lampKey = "";
         refusalLine.Visible = false;
         workSites.Visible = w.WorkSites;
         dayClock.Sample(w.DayMs, w.DayFixed, (long)Time.GetTicksMsec());

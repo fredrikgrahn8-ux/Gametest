@@ -104,6 +104,7 @@ public sealed class CellHost
     private readonly BookingOutbox bookings = new();
     private readonly Stopwatch bookingClock = Stopwatch.StartNew();
     private long bookingsLoggedAtMs;
+    private long burnLoggedAtMs;
     private uint? lastBookedTurn;
 
     // Whether the preset's crates have been put in the booking outbox; done in the first turn.
@@ -276,6 +277,12 @@ public sealed class CellHost
             Direct?.Send(neighbour, data);
         }
 
+        // The lamps draw, and each member whose lamp or charges changed is told.
+        foreach (var (playerId, message) in cell.DrawLamps(turn))
+        {
+            toPlayers.Add((playerId, true, message));
+        }
+
         await BookAsync(turn, cancellation).ConfigureAwait(false);
         await AskThingsAsync(turn, cancellation).ConfigureAwait(false);
 
@@ -291,7 +298,7 @@ public sealed class CellHost
 
     /// <summary>
     /// The ledger's answers that came since the last turn: each booking reply settles its booking, and the cell applies
-    /// the ones for its things (<see cref="Cell.Settle"/>); each things answer is taken with the turn it was asked in
+    /// the ones for its things (<see cref="Cell.Settle"/>) and its lumps (<see cref="Cell.SettleLump"/>); each things answer is taken with the turn it was asked in
     /// (<see cref="Cell.TakeThings"/>). Every member whose backpack changed, or whose action was refused, is told.
     /// </summary>
     private void TakeLedgerReplies(uint turn, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
@@ -310,6 +317,8 @@ public sealed class CellHost
                     toPlayers.Add((playerId, true, message));
                 }
 
+                // A lump of burned charge is settled in the cell, which counts it.
+                thing |= cell.SettleLump(reply.Key, outcome, resent);
                 if (thing && outcome != BookOutcome.Booked && !(outcome == BookOutcome.Duplicate && resent))
                 {
                     log.WriteLine($"the ledger refused {reply.Key}: {outcome}");
@@ -364,8 +373,10 @@ public sealed class CellHost
 
     /// <summary>
     /// The bookings: in the first turn the preset's crates are placed (each cell server sends them, the first is booked,
-    /// the rest are Duplicate); with the ledger trial, this turn's trial bookings for the members; then what is due is
-    /// sent, the unanswered ones again with their key. A failed send is not a failure: the booking is due again in a second.
+    /// the rest are Duplicate); with the ledger trial, this turn's trial bookings for the members; the lumps the lamps
+    /// burned (<see cref="Cell.Lumps"/>), within the outbox's room; then what is due is sent, the unanswered ones again
+    /// with their key. A failed send is not a failure: the booking is due again in a second. Every 10 s, once a lump has
+    /// been settled, the burn is logged.
     /// </summary>
     private async Task BookAsync(uint turn, CancellationToken cancellation)
     {
@@ -382,6 +393,23 @@ public sealed class CellHost
             {
                 await log.WriteLineAsync($"places {preset.Crates.Count.ToString(CultureInfo.InvariantCulture)} crates in the ledger").ConfigureAwait(false);
             }
+
+            var charged = 0;
+            var chargedWh = 0L;
+            foreach (var (id, chargeWh) in preset.Charges)
+            {
+                if (chargeWh >= 1)
+                {
+                    bookings.Add(ThingBookings.Charge(id, chargeWh), now);
+                    charged++;
+                    chargedWh += chargeWh;
+                }
+            }
+
+            if (charged > 0)
+            {
+                await log.WriteLineAsync($"charges {charged.ToString(CultureInfo.InvariantCulture)} cells with {chargedWh.ToString(CultureInfo.InvariantCulture)} Wh in the ledger").ConfigureAwait(false);
+            }
         }
 
         if (LedgerTrial)
@@ -389,7 +417,21 @@ public sealed class CellHost
             AddTrialBookings(turn, now);
         }
 
+        // What the lamps drew goes to the ledger as burned, in lumps, as long as the outbox has room.
+        foreach (var lump in cell.Lumps(turn, server, fence, BookingOutbox.MaxWaiting - bookings.Waiting))
+        {
+            bookings.Add(lump, now);
+        }
+
         await SendBookingsAsync(now, cancellation).ConfigureAwait(false);
+
+        if (cell.LumpsBooked + cell.LumpsRefused > 0 && now - burnLoggedAtMs >= 10_000)
+        {
+            burnLoggedAtMs = now;
+            await log.WriteLineAsync(string.Create(
+                CultureInfo.InvariantCulture,
+                $"burn: booked {cell.LumpsBooked} lumps, {cell.BurnedWh} Wh, refused {cell.LumpsRefused}")).ConfigureAwait(false);
+        }
     }
 
     /// <summary>Adds this turn's trial bookings for the members, catching up on the turns since the last.</summary>

@@ -35,6 +35,7 @@ public class CodecTests
         new GiveThing(4, 9),
         new BackpackNow([new ThingSeen(1, 0, 0, CrateRecipeWire.Of(CrateRecipe.First))], 0),
         new BackpackNow([], 6),
+        new BackpackNow([new ThingSeen(2, 0, 0, CrateRecipeWire.Of(CrateRecipe.First)), new ThingSeen(1, 0, 0, CrateRecipeWire.Of(CrateRecipe.First))], 0, [10_000, 0]),
     ];
 
     public static TheoryData<int> Messages => [.. Enumerable.Range(0, AllMessages.Length)];
@@ -72,6 +73,7 @@ public class CodecTests
             var actual = Assert.IsType<BackpackNow>(decoded);
             Assert.Equal(backpack.Carried, actual.Carried);
             Assert.Equal(backpack.Refusal, actual.Refusal);
+            Assert.Equal(backpack.ChargesWh, actual.ChargesWh);
         }
         else if (message is TracesNear marks)
         {
@@ -123,7 +125,7 @@ public class CodecTests
 
         Assert.Equal(other, decoded.Others.Single());
         var fields = (object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(other))!;
-        Assert.Equal(17, fields.Length);
+        Assert.Equal(18, fields.Length);
         Assert.Equal(2, Convert.ToInt32(fields[2], CultureInfo.InvariantCulture));
         Assert.Equal(4, Convert.ToInt32(fields[3], CultureInfo.InvariantCulture));
         Assert.Equal(0, Convert.ToInt32(fields[4], CultureInfo.InvariantCulture));
@@ -662,13 +664,27 @@ public class CodecTests
         var fields = (object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(other))!;
         Assert.Equal(
             [3, 2],
-            fields[15..].Select(f => Convert.ToInt32(f, CultureInfo.InvariantCulture)).ToArray());
+            fields[15..17].Select(f => Convert.ToInt32(f, CultureInfo.InvariantCulture)).ToArray());
         Assert.Equal(other, Codec.DecodeInternal<ShadowCopies>(Codec.EncodeInternal(new ShadowCopies(1, [other]))).Players.Single());
 
         // From before the signature: still, on firm ground.
         var old = MessagePackSerializer.Serialize(new object[] { 5, new State(1, 2, 3), 0, 0, 0, false, 0, 0, 0, 0, 100, 0, 0u, 0, 0 });
         var decoded = MessagePackSerializer.Deserialize<Other>(old);
         Assert.Equal((0, 0), (decoded.Pace, decoded.Ground));
+    }
+
+    [Fact]
+    public void AnOtherKeepsTheLoadUnderKeySeventeenAndAnOldOneCarriesNothing()
+    {
+        var other = new Other(5, new State(1, 2, 3), Pace: 3, Ground: 2, LoadKg: 27);
+
+        var fields = (object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(other))!;
+        Assert.Equal(27, Convert.ToInt32(fields[17], CultureInfo.InvariantCulture));
+        Assert.Equal(other, MessagePackSerializer.Deserialize<Other>(MessagePackSerializer.Serialize(other)));
+        Assert.Equal(other, Codec.DecodeInternal<ShadowCopies>(Codec.EncodeInternal(new ShadowCopies(1, [other]))).Players.Single());
+
+        var old = MessagePackSerializer.Serialize(new object[] { 5, new State(1, 2, 3), 0, 0, 0, false, 0, 0, 0, 0, 100, 0, 0u, 0, 0, 3, 2 });
+        Assert.Equal(0, MessagePackSerializer.Deserialize<Other>(old).LoadKg);
     }
 
     [Fact]
@@ -722,7 +738,75 @@ public class CodecTests
     }
 
     [Fact]
-    public void ProtocolVersionIsEleven() => Assert.Equal(11, Gametest.Rules.Protocol.Protocol.Version);
+    public void AnOlderBackpackNowWithoutKeyTwoDecodesWithNullCharges()
+    {
+        var old = MessagePack.MessagePackSerializer.Serialize(new object[] { Array.Empty<object>(), (byte)0 });
+
+        var back = MessagePack.MessagePackSerializer.Deserialize<BackpackNow>(old);
+
+        Assert.Null(back.ChargesWh);
+    }
+
+    [Fact]
+    public void ProtocolVersionIsFourteen() => Assert.Equal(14, Gametest.Rules.Protocol.Protocol.Version);
+
+    [Fact]
+    public void APlayerStateKeepsTheLampsWishAndAnOlderOneWantsItOff()
+    {
+        var on = new PlayerState(5, new State(1, 2, 3), true);
+        var back = MessagePack.MessagePackSerializer.Deserialize<PlayerState>(MessagePack.MessagePackSerializer.Serialize(on));
+        Assert.True(back.Lamp);
+
+        var old = MessagePack.MessagePackSerializer.Serialize(new object[] { 5u, new State(1, 2, 3) });
+        Assert.False(MessagePack.MessagePackSerializer.Deserialize<PlayerState>(old).Lamp);
+    }
+
+    [Fact]
+    public void ABackpackNowKeepsTheLampsCellAndAnOlderOneHasNone()
+    {
+        var backpack = new BackpackNow([], 0, [23], 18);
+        var back = MessagePack.MessagePackSerializer.Deserialize<BackpackNow>(MessagePack.MessagePackSerializer.Serialize(backpack));
+        Assert.Equal(18, back.LampThingId);
+
+        var old = MessagePack.MessagePackSerializer.Serialize(new object?[] { Array.Empty<object>(), (byte)0, null });
+        Assert.Equal(0, MessagePack.MessagePackSerializer.Deserialize<BackpackNow>(old).LampThingId);
+    }
+
+    [Fact]
+    public void AHandOverKeepsTheChargeAndTheUnsentDrawAndEqualsItsCopy()
+    {
+        var handOver = new HandOver(3, new State(1, 2, 3), 4, Carried: [18, 1], ChargesWh: [23, 0], DrawnWh: [2, 0]);
+        var back = Codec.DecodeInternal<HandOver>(Codec.EncodeInternal(handOver));
+
+        Assert.Equal([23, 0], back.ChargesWh);
+        Assert.Equal([2, 0], back.DrawnWh);
+        Assert.Equal(handOver, back);
+        Assert.True(back.IsValid());
+        Assert.NotEqual(handOver, handOver with { DrawnWh = [3, 0] });
+        Assert.NotEqual(handOver, handOver with { ChargesWh = [24, 0] });
+    }
+
+    [Fact]
+    public void AnOlderHandOverWithoutKeysTenAndElevenIsValidWithBothEmpty()
+    {
+        int[] ids = [18, 1];
+        var old = MessagePack.MessagePackSerializer.Serialize(new object?[] { 3, new State(1, 2, 3), null, 0L, (byte)0, (byte)0, (byte)100, (byte)0, 0u, ids });
+        var back = MessagePack.MessagePackSerializer.Deserialize<HandOver>(old);
+
+        Assert.Empty(back.ChargesWh);
+        Assert.Empty(back.DrawnWh);
+        Assert.True(back.IsValid());
+    }
+
+    [Fact]
+    public void AHandOverWithChargesOfTheWrongLengthOrANegativeDrawIsNotValid()
+    {
+        var ok = new HandOver(3, new State(1, 2, 3), 4, Carried: [18, 1], ChargesWh: [23, 0], DrawnWh: [2, 0]);
+        Assert.False((ok with { ChargesWh = [23] }).IsValid());
+        Assert.False((ok with { DrawnWh = [-1, 0] }).IsValid());
+        Assert.False((ok with { ChargesWh = [23, -1] }).IsValid());
+        Assert.Null(Codec.TryDecodeInternal<HandOver>(Codec.EncodeInternal(ok with { DrawnWh = [-1, 0] })));
+    }
 
     [Fact]
     public void AFullThingsNearWithTheWidestValuesFitsAPacket()

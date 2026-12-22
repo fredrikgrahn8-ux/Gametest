@@ -20,4 +20,26 @@ public static class CrateLook
         var decimalPart = tenths % TenthsPerKilogram;
         return string.Create(CultureInfo.InvariantCulture, $"crate, {whole}.{decimalPart} kg");
     }
+
+    /// <summary>The name of a kind of thing: "crate", "cell pack" or "cassette".</summary>
+    /// <param name="kind">The kind.</param>
+    /// <returns>The name.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The kind is not a thing kind.</exception>
+    public static string Name(ThingKind kind) => kind switch
+    {
+        ThingKind.Crate => "crate",
+        ThingKind.Pack => "cell pack",
+        ThingKind.Cassette => "cassette",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "kind is not a thing kind."),
+    };
+
+    /// <summary>The label of a thing from its recipe: its name and its weight, as <see cref="Label(CrateMeasures)"/>.</summary>
+    /// <param name="recipe">The thing's recipe.</param>
+    /// <returns>The label, such as "cassette, 11.3 kg".</returns>
+    public static string Label(CrateRecipe recipe)
+    {
+        ArgumentNullException.ThrowIfNull(recipe);
+        var crate = Label(CrateMeasures.Of(recipe));
+        return string.Concat(Name(CellThings.KindOf(recipe)), crate.AsSpan("crate".Length));
+    }
 }

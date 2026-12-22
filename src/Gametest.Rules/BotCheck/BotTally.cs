@@ -37,6 +37,9 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
     private int[] carried = [];
     private State? lastSent;
     private Dictionary<int, State> othersSeen = [];
+    private ThingSeen[] lastThings = [];
+    private bool thingsSeen;
+    private bool lampBot;
     private bool pickUpDecided;
     private bool giveDecided;
     private bool putDownDecided;
@@ -131,8 +134,10 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
             case TracesNear:
                 // The footsteps near the bot are for a player's eyes; the bot check has no use for them.
                 break;
-            case ThingsNear:
-                // The crates near the bot are for a player's eyes; the bot check has no use for them yet.
+            case ThingsNear near:
+                // The last picture of the things near the bot: a bot that finds a cell at its place is a lamp bot.
+                lastThings = near.Things;
+                thingsSeen = true;
                 break;
             case BackpackNow backpack:
                 // What the bot carries now, as its cell server says; a refusal comes with the same list.
@@ -201,7 +206,8 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
         // A crate bot stands at its place until its walk starts; a put-back after that walks on from the put-back.
         var walkStart = crates && welcomedAt + CrateSchedule.WalkFrom > walkFromAt ? welcomedAt + CrateSchedule.WalkFrom : walkFromAt;
         var walked = now > walkStart ? now - walkStart : TimeSpan.Zero;
-        var next = new PlayerState(turn, BotWalk.At(pattern, index, walkFrom, walked * (cheats ? CheatSpeedFactor : 1)));
+        var lamp = lampBot && now - welcomedAt >= CrateSchedule.LampFrom;
+        var next = new PlayerState(turn, BotWalk.At(pattern, index, walkFrom, walked * (cheats ? CheatSpeedFactor : 1)), lamp);
         lastSent = next.State;
         measures?.Sent(w.PlayerId, next.State, now);
         return next;
@@ -209,7 +215,7 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
 
     /// <summary>
     /// The crate actions due at <paramref name="now"/> by <see cref="CrateSchedule"/>, from the bot's first
-    /// <c>Welcome</c>, each decided once and in schedule order: at 2 s an even bot picks up the nearest crate; at 6 s a
+    /// <c>Welcome</c>, each decided once and in schedule order: at 2 s (or when its first things picture comes, if later, but by 3 s) an even bot picks up the nearest crate; at 6 s a
     /// bot carrying one gives it to <paramref name="next"/>, the next bot's player id (0 for none: no give), unless it
     /// last saw that bot further than <see cref="Cell.GiveReachCm"/> from its own last sent place (a bot it has not seen
     /// is given to anyway, and the server refuses if it is not near); at 45 s a bot carrying one puts it down. None
@@ -224,10 +230,16 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
 
         var since = now - welcomedAt;
         var due = new List<IMessage>();
-        if (!pickUpDecided && since >= CrateSchedule.PickUpAt)
+        if (!pickUpDecided && since >= CrateSchedule.PickUpAt && (thingsSeen || since >= CrateSchedule.WalkFrom))
         {
             pickUpDecided = true;
-            if (CrateSchedule.PicksUp(index))
+            if (CellAtPlace() is { } cell)
+            {
+                lampBot = true;
+                due.Add(new PickUp(cell));
+                PickUps++;
+            }
+            else if (CrateSchedule.PicksUp(index))
             {
                 due.Add(new PickUp(0));
                 PickUps++;
@@ -237,7 +249,7 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
         if (!giveDecided && since >= CrateSchedule.GiveAt)
         {
             giveDecided = true;
-            if (carried.Length > 0 && next != 0 && Sees(next))
+            if (!lampBot && carried.Length > 0 && next != 0 && Sees(next))
             {
                 due.Add(new GiveThing(0, next));
                 Gives++;
@@ -247,7 +259,7 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
         if (!putDownDecided && since >= CrateSchedule.PutDownAt)
         {
             putDownDecided = true;
-            if (carried.Length > 0)
+            if (!lampBot && carried.Length > 0)
             {
                 due.Add(new PutDown(0));
                 PutDowns++;
@@ -255,6 +267,32 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
         }
 
         return due;
+    }
+
+    // The id of the nearest pack or cassette within CrateSchedule.CellAtPlaceCm of the Welcome place in the last things picture, if any.
+    private int? CellAtPlace()
+    {
+        if (welcome is not { } w)
+        {
+            return null;
+        }
+
+        var best = 0;
+        var bestSquared = long.MaxValue;
+        foreach (var thing in lastThings)
+        {
+            var dx = (long)thing.XCm - w.Place.XCm;
+            var dz = (long)thing.ZCm - w.Place.ZCm;
+            var squared = (dx * dx) + (dz * dz);
+            if (squared <= (long)CrateSchedule.CellAtPlaceCm * CrateSchedule.CellAtPlaceCm && squared < bestSquared
+                && Gametest.Logic.Things.CellThings.KindOf(thing.Recipe.ToRecipe()) != Gametest.Logic.Things.ThingKind.Crate)
+            {
+                best = thing.Id;
+                bestSquared = squared;
+            }
+        }
+
+        return best == 0 ? null : best;
     }
 
     // Whether the bot may give to the player: not seen, or seen within the give reach of its own last sent place.

@@ -31,6 +31,11 @@ public static class StepCheck
     /// <summary>The fastest speed accepted: the top speed with its margin, in centimetres a second.</summary>
     public const int LimitCmPerSecond = TopSpeedCmPerSecond * (100 + SpeedMarginPercent) / 100;
 
+    /// <summary>The fastest speed accepted from a mover with a given top speed: the top with its margin, floored.</summary>
+    /// <param name="topSpeedCmPerSecond">The mover's top speed in centimetres a second.</param>
+    /// <returns>The limit in centimetres a second.</returns>
+    public static int LimitFor(int topSpeedCmPerSecond) => topSpeedCmPerSecond * (100 + SpeedMarginPercent) / 100;
+
     /// <summary>The distance between two samples along the line, in centimetres.</summary>
     public const int SampleEveryCm = 100;
 
@@ -45,6 +50,7 @@ public static class StepCheck
     /// <param name="toZCm">The end z, which is sampled.</param>
     /// <param name="elapsedClientTurns">The client turns the step took.</param>
     /// <param name="clientTurnsPerSecond">How many client turns make a second.</param>
+    /// <param name="topSpeedCmPerSecond">The mover's top speed, from 1 to <see cref="TopSpeedCmPerSecond"/>; a load lowers it.</param>
     /// <param name="obstacles">The volumes in the way.</param>
     /// <returns>The verdict, from the first check that fails.</returns>
     public static StepVerdict Check(
@@ -55,11 +61,14 @@ public static class StepCheck
         int toZCm,
         uint elapsedClientTurns,
         int clientTurnsPerSecond,
+        int topSpeedCmPerSecond,
         IReadOnlyList<Obstacle> obstacles)
     {
         ArgumentNullException.ThrowIfNull(ground);
         ArgumentNullException.ThrowIfNull(obstacles);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(clientTurnsPerSecond);
+        ArgumentOutOfRangeException.ThrowIfLessThan(topSpeedCmPerSecond, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(topSpeedCmPerSecond, TopSpeedCmPerSecond);
         if (elapsedClientTurns == 0)
         {
             return StepVerdict.Stale;
@@ -80,7 +89,7 @@ public static class StepCheck
 
         // distance / (credited turns / turnsPerSecond) <= limit, squared to stay in integers.
         var credited = Math.Min(elapsedClientTurns, MaxStepClientTurns);
-        var allowed = (Int128)LimitCmPerSecond * credited;
+        var allowed = (Int128)LimitFor(topSpeedCmPerSecond) * credited;
         var moved = (Int128)distanceSquared * clientTurnsPerSecond * clientTurnsPerSecond;
         if (moved > allowed * allowed)
         {
