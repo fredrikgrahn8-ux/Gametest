@@ -53,7 +53,7 @@ internal sealed class CarbineHold
     private static readonly Vector3 HeadAside = new Vector3(0.87f, 0.5f, 0).Normalized();
 
     /// <summary>How much longer than it is the neck may be drawn to bring the eye to the sight.</summary>
-    public const float NeckStretch = 1.5f;
+    public const float NeckStretch = 1.6f;
 
     // How far the outer joints of a thumb that is laid on something may be bent.
     private static readonly float[] ThumbBends = [0.05f, 0.3f, 0.6f];
@@ -211,34 +211,72 @@ internal sealed class CarbineHold
         var guard = carbine.Near(carbine.Support, NearHandMetres);
         var wrist = left.Settle(carbine.Support, new Num.Vector3(cos, 0, sin), new Num.Vector3(0, MathF.Cos(tipped), MathF.Sin(tipped)), guard);
         var fingers = left.Close(wrist, guard);
-        (var thumb, fingers[HandShape.Thumb]) = LayThumb(left, wrist, guard);
+        (var thumb, fingers[HandShape.Thumb]) = FoldThumb(left, wrist, guard);
         return new LeftHand(wrist, fingers, thumb);
     }
 
     /// <summary>
-    /// The thumb laid on the form. It is not closed as the fingers are: it comes from the side, and what it does at its root says
+    /// The left thumb laid over the handguard. A thumb that is only laid where it touches lies straight, for bent as it is it goes into the
+    /// handguard; so it is also rolled about its own length, as a thumb is that meets the fingers, and then it bends round what it lies on. It is
+    /// looked for roughly first, and then more finely round the best.
+    /// </summary>
+    private (Quaternion Turn, float[] Bends) FoldThumb(HandShape hand, Limb wrist, FeltForm form)
+    {
+        const float rough = 0.3f;
+        const float fine = 0.1f;
+        const float stiff = 0.02f;
+        const float relaxed = 0.8f;
+        var steps = new[] { -1, 0, 1 };
+        var best = Best(
+            from inward in Enumerable.Range(-1, 5)
+            from over in Enumerable.Range(-2, 5)
+            from rolled in Enumerable.Range(-2, 5)
+            from bend in Enumerable.Range(1, 3)
+            select new ThumbWay(rough * inward, rough * over, rough * rolled, 0.2f * bend));
+        best = Best(
+            from inward in steps
+            from over in steps
+            from rolled in steps
+            from bend in steps
+            select new ThumbWay(best.Inward + (fine * inward), best.Over + (fine * over), best.Rolled + (fine * rolled), best.Bend + (0.5f * fine * bend)));
+        return (Turn(best), Bends(best));
+
+        ThumbWay Best(IEnumerable<ThumbWay> ways) =>
+            ways.AsParallel().AsOrdered().WithCancellation(unwanted).Select(way => (Way: way, Cost: Cost(way))).ToList().MinBy(tried => tried.Cost).Way;
+        Quaternion Turn(ThumbWay way) => new Quaternion(Vector3.Back, way.Inward) * new Quaternion(Vector3.Up, way.Over) * new Quaternion(hand.ThumbAlong, way.Rolled);
+        float[] Bends(ThumbWay way) => [0, way.Bend, 1.3f * way.Bend];
+        float Cost(ThumbWay way) => LaidCost(hand, wrist, form, Turn(way), Bends(way), Math.Abs(way.Inward) + Math.Abs(way.Over) + (0.5f * Math.Abs(way.Rolled)))
+            + (stiff * Math.Max(relaxed - (2.3f * way.Bend), 0));
+    }
+
+    /// <summary>A way for a thumb to lie: how far it is turned at its root, in toward the palm, over, and about its own length; and how far it is bent.</summary>
+    private readonly record struct ThumbWay(float Inward, float Over, float Rolled, float Bend);
+
+    /// <summary>
+    /// The right thumb laid on the form. It is not closed as the fingers are: it comes from the side, and what it does at its root says
     /// most. Of the ways that it can lie the one is taken where its two outer bones are nearest the form without going into it,
     /// and among those as good the one that bends it least.
     /// </summary>
     private (Quaternion Turn, float[] Bends) LayThumb(HandShape hand, Limb wrist, FeltForm form)
     {
-        const float unwilling = 0.004f;
-        const float into = 12f;
         var ways =
             from inward in Enumerable.Range(-3, 9).Select(i => 0.15f * i)
             from over in Enumerable.Range(-4, 9).Select(i => 0.15f * i)
             from bend in ThumbBends
             select (Turn: new Quaternion(Vector3.Back, inward) * new Quaternion(Vector3.Up, over), Bends: new[] { 0f, bend, bend }, Moved: Math.Abs(inward) + Math.Abs(over) + bend);
         // On as many processors as there are; the answer is the same as one after the other.
-        var best = ways.AsParallel().AsOrdered().WithCancellation(unwanted).Select(way => (Way: way, Cost: Cost(way))).ToList().MinBy(tried => tried.Cost).Way;
+        var best = ways.AsParallel().AsOrdered().WithCancellation(unwanted).Select(way => (Way: way, Cost: LaidCost(hand, wrist, form, way.Turn, way.Bends, way.Moved))).ToList().MinBy(tried => tried.Cost).Way;
         return (best.Turn, best.Bends);
+    }
 
-        float Cost((Quaternion Turn, float[] Bends, float Moved) way)
-        {
-            var from = hand.FromForm(HandShape.Thumb, wrist, form, carbine.IsWithin, way.Turn, way.Bends, samples: 3);
-            // The first bone is the ball of the thumb, whose flesh gives way.
-            return (into * Math.Max(-from[0] - 0.006f, 0)) + from.Skip(1).Sum(m => m < 0 ? -into * m : m) + (unwilling * way.Moved);
-        }
+    /// <summary>How badly a thumb lies on the form: how far its two outer bones are from it or, much worse, in it, and how far it is moved for it.</summary>
+    private float LaidCost(HandShape hand, Limb wrist, FeltForm form, Quaternion turn, float[] bends, float moved)
+    {
+        const float unwilling = 0.004f;
+        const float into = 12f;
+        var from = hand.FromForm(HandShape.Thumb, wrist, form, carbine.IsWithin, turn, bends, samples: 3);
+        // The first bone is the ball of the thumb, whose flesh gives way.
+        return (into * Math.Max(-from[0] - 0.006f, 0)) + from.Skip(1).Sum(m => m < 0 ? -into * m : m) + (unwilling * moved);
     }
 
     /// <summary>

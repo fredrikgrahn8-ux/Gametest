@@ -96,6 +96,9 @@ internal sealed class HandShape
     /// <summary>The palm's middle, from the wrist in the hand's own directions.</summary>
     public Num.Vector3 PalmMiddle => Sided(thumbSide > 0 ? Palm + (RightHolds * Num.Vector3.UnitX) : Palm);
 
+    /// <summary>Which way the thumb points when it is straight, in the hand's own directions for a right hand.</summary>
+    public Vector3 ThumbAlong => ToGodot(Sided(along[Thumb]));
+
     /// <summary>
     /// The palm brought up to the form, with its middle on the line through the point: where the wrist then is. A form
     /// that is not there leaves the palm on the point itself.

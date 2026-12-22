@@ -53,7 +53,7 @@ internal static class RifleFrame
         MostOwnTriangles = 2460,
         MostTriangles = 5000,
         // The grip stands more upright, and the finger waits between the chassis and the bolt's knob. The long stock is met by leaning in to it with the butt well in, and aiming with the head down.
-        Handling = WeaponHandling.Usual with { GripLower = 0.002f, ForefingerIn = (0.08f, 0.35f), LeansMore = 5, ButtIn = 0.02f, MuzzleRaised = 8, HeadFurther = (8, 4) },
+        Handling = WeaponHandling.Usual with { GripLower = 0.002f, ForefingerIn = (0.08f, 0.35f), LeansMore = 7, ButtIn = 0.012f, MuzzleRaised = 8, HeadFurther = (8, 4) },
         LeverArc = m => ("chassis", At(SafetyX, SafetyY(m)), M(SafetyReach + 1)),
     };
 
