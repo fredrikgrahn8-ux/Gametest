@@ -1,4 +1,4 @@
-using Gametest.Rules.Bodies;
+using Gametest.Generators;
 using Godot;
 using Num = System.Numerics;
 
@@ -82,6 +82,14 @@ internal sealed record PoseWish
             Weapon = (0, 0, 0), Head = (0, 14), HeadForward = 0.035f, Sighted = 1, Trigger = 1,
             Elbows = (Shoulder.Elbows.Left, new(-0.75f, -0.8f, -0.1f)),
         },
+    };
+
+    /// <summary>The same for a weapon that asks for more of the body.</summary>
+    public PoseWish With(WeaponHandling handling) => this with
+    {
+        Lean = Lean + (Shouldered ? handling.LeansMore : 0),
+        Place = Place + (Shouldered ? handling.ButtFurtherIn * Vector3.Right : Vector3.Zero),
+        Head = Head with { Up = Head.Up - (Sighted * handling.HeadFurther.Down), Roll = Head.Roll + (Sighted * handling.HeadFurther.Over) },
     };
 
     private static PoseWish Shoulder => new()

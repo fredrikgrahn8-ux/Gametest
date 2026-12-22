@@ -94,7 +94,7 @@ internal static class HandsAlbum
         }
     }
 
-    /// <summary>Prints how the figure holds the examples, and the shown carbine in the recipes at the sliders' ends.</summary>
+    /// <summary>Prints how the figure holds the examples, and the shown weapon and the others in the recipes at the sliders' ends.</summary>
     public static async Task Check(HandsView view)
     {
         view.Hands.Watched = true;
@@ -117,11 +117,17 @@ internal static class HandsAlbum
             await All(example.Name);
         }
 
-        view.Use(mix);
-        foreach (var (name, recipe) in Recipes())
+        // The shown weapon, and then every other one that there is, each in its own shortest and longest.
+        foreach (var weapon in CarbineLibrary.Frames.Where(f => f != mix.Frame).Select(CarbineMix.FirstOf).Prepend(mix))
         {
-            view.ShowCarbine(recipe);
-            await All(name);
+            view.Use(weapon);
+            foreach (var (name, recipe) in Recipes())
+            {
+                view.ShowCarbine(recipe);
+                await All(weapon == mix ? name : $"{weapon.Frame.Name}, {name}");
+            }
+
+            view.ShowCarbine(CarbineBench.Middle());
         }
     }
 
@@ -165,7 +171,7 @@ internal static class HandsAlbum
         var sight = pose == HoldPose.Aiming
             ? string.Create(
                 CultureInfo.InvariantCulture,
-                $"; eye {held.EyeMm:F0} mm from the sight's line, the carbine moved {held.SettledMm:F0} mm for it, head {held.HeadDegrees:F0} degrees over")
+                $"; eye {held.EyeMm:F0} mm from the sight's line, the carbine moved {held.SettledMm:F0} mm for it, head {held.HeadDegrees:F0} degrees over; the eye {held.BehindSightMm:F0} mm behind the sight")
             : "";
         GD.Print($"hands: {what} {pose}: right {Hand(held.Right)}; left {Hand(held.Left)}{sight}");
     }

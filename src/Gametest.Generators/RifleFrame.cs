@@ -52,6 +52,8 @@ internal static class RifleFrame
         KeptFree = KeptFree,
         MostOwnTriangles = 2460,
         MostTriangles = 5000,
+        // The grip stands more upright, and the finger waits between the chassis and the bolt's knob. The long stock is met by leaning in to it, the butt well in and the head down.
+        Handling = WeaponHandling.Usual with { GripLower = 0.002f, ForefingerIn = (0.08f, 0.35f), LeansMore = 5, ButtFurtherIn = 0.025f, HeadFurther = (8, 4) },
         LeverArc = m => ("chassis", At(SafetyX, SafetyY(m)), M(SafetyReach + 1)),
     };
 
@@ -131,7 +133,8 @@ internal static class RifleFrame
         var (from, to, under) = (GripX - 36 * m.Lean.Sin + 12, MagazineX - MagazineHalf - 9.5, -top - Guard);
         yield return new("trigger guard", Sweep.Along(
             [
-                At(from, under + 7), At(from + 10, under + 2), At(from + 20, under), At(to - 14, under), At(to - 7, under + 2.5),
+                // Drawn up at the rear, where the middle finger is.
+                At(from, under + 11), At(from + 12, under + 8), At(from + 27, under + 3), At(from + 38, under), At(to - 14, under), At(to - 7, under + 2.5),
                 At(to - 2.5, under + 8), At(to - 0.5, under + 14), At(to, -top + 4),
             ],
             Rectangle(15, 4.5), Crease), finish.Bands);

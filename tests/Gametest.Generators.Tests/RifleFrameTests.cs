@@ -65,6 +65,35 @@ public class RifleFrameTests
         }
     }
 
+    /// <summary>
+    /// The hand is as broad as on the carbine, and the guard deeper: so it is drawn up over the middle finger, and between its rear and the grip's foot there is
+    /// room for the three fingers that hold.
+    /// </summary>
+    [Fact]
+    public void ThreeFingersHoldBetweenTheGuardAndTheGripsFoot()
+    {
+        foreach (var size in WeaponSizes.Some(Rifle))
+        {
+            var bodies = Bodies(size, CarbineLibrary.Standard);
+            // Where the middle finger goes round the front of the grip, close under the guard.
+            var front = 500 - MeshGeometry.Crossings(bodies["grip"], new Vector3(500, bodies["trigger guard"].Box.Min.Y * 1000, 0.2f) * Millimetre, -Vector3.UnitX).Min() * 1000;
+            var guard = Enumerable.Range(1, 3).Min(step =>
+                MeshGeometry.Crossings(bodies["trigger guard"], new Vector3(front + 4 * step, -500, 0.2f) * Millimetre, Vector3.UnitY).DefaultIfEmpty(9).Min() * 1000 - 500);
+            var room = guard - bodies["grip"].Box.Min.Y * 1000;
+            Assert.True(room >= 67, $"{room} mm for three fingers: {size}");
+        }
+    }
+
+    /// <summary>What a body needs to know of the weapon is told by the weapon: only the rifle asks for more than the carbine, and into a telescope one looks from further off.</summary>
+    [Fact]
+    public void TheWeaponTellsHowItIsHeld()
+    {
+        Assert.Equal(WeaponHandling.Usual, CarbineTarget.Frame.Handling);
+        Assert.NotEqual(WeaponHandling.Usual, Rifle.Handling);
+        var telescope = CarbineLibrary.Find("sight-telescope");
+        Assert.All(CarbineLibrary.In(CarbineSlot.Sight), sight => Assert.InRange(sight.EyeRelief, 50, sight == telescope ? 100 : telescope.EyeRelief - 10));
+    }
+
     /// <summary>From below, over all the chassis' length and breadth, it is the chassis or what hangs under it that is seen, and never the round receiver.</summary>
     [Fact]
     public void TheReceiverDoesNotComeOutThroughTheChassis()

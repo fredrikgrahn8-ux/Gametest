@@ -49,6 +49,12 @@ internal sealed class HandsCarbine : IDisposable
     /// <summary>The rear end of the sight: how far forward it is.</summary>
     public float SightRear { get; private set; }
 
+    /// <summary>How near that the eye comes at the nearest.</summary>
+    public float EyeRelief { get; private set; }
+
+    /// <summary>How a body takes hold of a weapon of this frame.</summary>
+    public WeaponHandling Handling { get; private set; } = WeaponHandling.Usual;
+
     /// <summary>Builds the mix's carbine under the parent, in place of the one before, as used as asked.</summary>
     public void Build(Node parent, CarbineRecipe recipe, CarbineMix mix, Wear wear)
     {
@@ -64,6 +70,9 @@ internal sealed class HandsCarbine : IDisposable
         (Butt, SightLine) = (At(frozen.Butt), At(frozen.SightLine));
         var (sin, cos) = MathF.SinCos(Mathf.DegToRad(size.GripAngleTenthDeg / 10f));
         GripDown = new Num.Vector3(-sin, -cos, 0);
+
+        EyeRelief = (float)mix.Parts[CarbineSlot.Sight].EyeRelief / 1000;
+        Handling = mix.Frame.Handling;
 
         // Read off the form, so that a stock or a sight that nobody has thought of yet is met where it is.
         const float plate = 0.012f;

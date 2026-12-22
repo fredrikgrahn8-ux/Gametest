@@ -85,6 +85,9 @@ public sealed record CarbinePart
     /// </summary>
     public double BareRail { get; private init; }
 
+    /// <summary>How near the rear end of a sight the eye comes at the nearest, in millimetres.</summary>
+    public double EyeRelief { get; private init; }
+
     /// <summary>How far behind the muzzle the barrel itself ends, in millimetres, inside the muzzle's part.</summary>
     public double BarrelBehindMuzzle { get; private init; }
 
@@ -107,16 +110,18 @@ public sealed record CarbinePart
         string? heldBy = null) =>
         new(CarbineSlot.Handguard, key, name, build, wears) { Spine = spine ?? (_ => []), HeldBy = heldBy };
 
-    /// <summary>A sight, with how much of the rail its foot covers.</summary>
+    /// <summary>A sight, with how much of the rail its foot covers, and how near the eye may come: the more it magnifies, the further off.</summary>
     public static CarbinePart Sight(
         string key,
         string name,
         Func<CarbineLayout, IEnumerable<TargetPart>> build,
         Func<CarbineLayout, IEnumerable<WearPlace>> wears,
-        double bareRail)
+        double bareRail,
+        double eyeRelief = 60)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(bareRail);
-        return new(CarbineSlot.Sight, key, name, build, wears) { BareRail = bareRail };
+        ArgumentOutOfRangeException.ThrowIfNegative(eyeRelief);
+        return new(CarbineSlot.Sight, key, name, build, wears) { BareRail = bareRail, EyeRelief = eyeRelief };
     }
 
     /// <summary>A muzzle, with how far into it the barrel goes.</summary>

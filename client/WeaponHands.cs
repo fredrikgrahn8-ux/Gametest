@@ -16,7 +16,8 @@ internal readonly record struct HandHold(float FromPointMm, float ArmUsed, float
 /// <param name="EyeMm">Aiming, how far the eye is from the sight's line, in millimetres.</param>
 /// <param name="SettledMm">How far the carbine was moved in the shoulder for that.</param>
 /// <param name="HeadDegrees">How far the head is from upright and straight ahead.</param>
-internal readonly record struct WeaponHeld(HandHold Right, HandHold Left, float EyeMm, float SettledMm, float HeadDegrees);
+/// <param name="BehindSightMm">How far behind the sight's rear end the eye is.</param>
+internal readonly record struct WeaponHeld(HandHold Right, HandHold Left, float EyeMm, float SettledMm, float HeadDegrees, float BehindSightMm);
 
 /// <summary>
 /// Puts a carbine in the hands of the placeholder's body, as two skeleton modifiers round Godot's <see cref="TwoBoneIK3D"/>,
@@ -81,6 +82,7 @@ public partial class WeaponHands : SkeletonModifier3D
     private Transform3D weaponNow = Transform3D.Identity;
     private float eyeMiss;
     private float settled;
+    private float behindSight;
 
     /// <summary>How the figure holds the carbine; another is gone to over a moment.</summary>
     internal HoldPose Pose
@@ -258,6 +260,7 @@ public partial class WeaponHands : SkeletonModifier3D
             weaponNow.Origin += moved;
             eyeMiss = (beside - moved).Length();
             settled = moved.Length();
+            behindSight = hold.EyeRelief - off.Dot(ahead);
         }
 
         // The neck is turned the shortest way onto the head's place, and drawn out to it.
@@ -286,7 +289,7 @@ public partial class WeaponHands : SkeletonModifier3D
         if (Watched)
         {
             Held = new WeaponHeld(
-                HowHeld(skeleton, right, hold.Points.Right), HowHeld(skeleton, left, hold.Points.Left), eyeMiss * 1000, settled * 1000, Mathf.RadToDeg(now.Head.AngleTo(Quaternion.Identity)));
+                HowHeld(skeleton, right, hold.Points.Right), HowHeld(skeleton, left, hold.Points.Left), eyeMiss * 1000, settled * 1000, Mathf.RadToDeg(now.Head.AngleTo(Quaternion.Identity)), behindSight * 1000);
         }
     }
 

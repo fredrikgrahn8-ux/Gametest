@@ -49,6 +49,9 @@ public sealed record WeaponFrame(string Key, string Name)
     /// </summary>
     public Func<CarbineLayout, (string Body, Vector3 Middle, float Radius)>? LeverArc { get; init; }
 
+    /// <summary>How a body takes hold of it.</summary>
+    public WeaponHandling Handling { get; init; } = WeaponHandling.Usual;
+
     /// <summary>Whether it is no longer offered. It can still be built, for the weapons that have it.</summary>
     public bool IsRetired { get; init; }
 

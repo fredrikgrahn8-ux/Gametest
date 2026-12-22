@@ -30,7 +30,7 @@ internal static class CarbineTelescope
     private const double Bare = 34;
 
     /// <summary>The library's entry.</summary>
-    public static CarbinePart Part { get; } = CarbinePart.Sight("sight-telescope", "telescope", Build, Wears, bareRail: Bare);
+    public static CarbinePart Part { get; } = CarbinePart.Sight("sight-telescope", "telescope", Build, Wears, bareRail: Bare, eyeRelief: 85);
 
     /// <summary>From its rear end to its front, all the room that the joint gives.</summary>
     private static (double Back, double Length) Reach(CarbineLayout m) => (15, m.Receiver - 24.5);

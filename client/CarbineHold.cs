@@ -26,9 +26,8 @@ internal sealed class CarbineHold
     // the lower end.
     private static readonly Vector3 ShoulderSlope = new Vector3(0, 0.57f, 0.82f).Normalized();
 
-    // The right eye from the head's joint, as measured on the placeholder; and how near the rear end of the sight it comes.
+    // The right eye from the head's joint, as measured on the placeholder.
     public static readonly Vector3 RightEye = new(-0.034f, 0.1f, 0.095f);
-    private const float EyeReliefMetres = 0.06f;
 
     /// <summary>How much longer than it is the neck may be drawn to bring the eye to the sight.</summary>
     public const float NeckStretch = 1.3f;
@@ -70,23 +69,24 @@ internal sealed class CarbineHold
         // to the right of the wrist, so that the web of the thumb is behind the grip, and a little up from square to the
         // grip, which spares the wrist.
         const float turned = 0.1f;
-        const float raised = 0.37f;
+        var raised = carbine.Handling.FingersUp;
         var down = carbine.GripDown;
         var forward = Num.Vector3.Normalize(Num.Vector3.Cross(Num.Vector3.UnitZ, down));
         var (sin, cos) = MathF.SinCos(turned);
         var fingers = (cos * forward) + (sin * Num.Vector3.UnitZ) - (raised * down);
         var palm = (sin * forward) - (cos * Num.Vector3.UnitZ);
         var grip = carbine.Near(carbine.Grip, NearHandMetres, "grip");
-        RightWrist = right.Settle(carbine.Grip, fingers, palm, grip);
+        RightWrist = right.Settle(carbine.Grip + (carbine.Handling.GripLower * down), fingers, palm, grip);
         // On the grip alone: the magazine and the guard are near enough to stop a finger that would go past them.
         rightFingers = right.Close(RightWrist, grip);
         (rightThumb, rightFingers[HandShape.Thumb]) = LayThumb(right, RightWrist, carbine.Near(carbine.Grip, NearHandMetres));
 
         // The hand leans with the grip; the forefinger does not: along the side it points a little up, out of the guard.
         var lean = MathF.Atan2(-down.X, -down.Y) - raised;
-        alongTurn = new Quaternion(Vector3.Forward, lean + 0.32f);
+        alongTurn = new Quaternion(Vector3.Forward, lean + carbine.Handling.ForefingerUp);
+        var (least, most) = carbine.Handling.ForefingerIn;
         rightFingers[HandShape.Forefinger] = right.CloseOne(
-            HandShape.Forefinger, RightWrist, carbine.Near(carbine.Grip, NearHandMetres), alongTurn, [-0.05f, 0, 0], [0.12f, 0.12f, 0.1f]);
+            HandShape.Forefinger, RightWrist, carbine.Near(carbine.Grip, NearHandMetres), alongTurn, [least, 0, 0], [most, 0.12f, 0.1f]);
         (triggerTurn, onTrigger) = OnTrigger(lean);
 
         // The left hand under the handguard, from its left: the fingers up its right side and the thumb up its left.
@@ -99,7 +99,7 @@ internal sealed class CarbineHold
         leftFingers = left.Close(LeftWrist, guard);
         (leftThumb, leftFingers[HandShape.Thumb]) = LayThumb(left, LeftWrist, guard);
 
-        stances = [.. Enum.GetValues<HoldPose>().Select(pose => WorkOut(PoseWish.Of(pose)))];
+        stances = [.. Enum.GetValues<HoldPose>().Select(pose => WorkOut(PoseWish.Of(pose).With(carbine.Handling)))];
     }
 
     /// <summary>The right hand on the carbine, in its coordinates.</summary>
@@ -109,7 +109,10 @@ internal sealed class CarbineHold
     public Limb LeftWrist { get; }
 
     /// <summary>The foremost point of the sight's line for the eye.</summary>
-    public Vector3 EyeBehindSight => new(carbine.SightRear - EyeReliefMetres, carbine.SightLine.Y, 0);
+    public Vector3 EyeBehindSight => new(carbine.SightRear - carbine.EyeRelief, carbine.SightLine.Y, 0);
+
+    /// <summary>How near the sight that is, in metres.</summary>
+    public float EyeRelief => carbine.EyeRelief;
 
     /// <summary>The frozen points that the palms hold.</summary>
     public (Num.Vector3 Right, Num.Vector3 Left) Points => (carbine.Grip, carbine.Support);
