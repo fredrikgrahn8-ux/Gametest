@@ -47,10 +47,17 @@ public static class HandClosing
         }
     }
 
-    /// <summary>The distance from the point to the nearest triangle; infinite when there is none.</summary>
+    /// <summary>
+    /// The distance from the point to the nearest triangle; infinite when there is none. A <see cref="FeltForm"/> tells it much sooner.
+    /// </summary>
     public static float Distance(Vector3 point, IReadOnlyList<Vector3> triangles)
     {
         ArgumentNullException.ThrowIfNull(triangles);
+        if (triangles is FeltForm felt)
+        {
+            return felt.Distance(point);
+        }
+
         var least = float.PositiveInfinity;
         for (var i = 0; i + 2 < triangles.Count; i += 3)
         {
@@ -120,6 +127,37 @@ public static class HandClosing
     }
 
     /// <summary>
+    /// How far something soft, made of balls, goes along <paramref name="toward"/> until it lies on what it began in or over: until no
+    /// ball is more than <paramref name="pressed"/> into it. The whole <paramref name="way"/> when that is not enough.
+    /// </summary>
+    /// <param name="balls">The balls.</param>
+    /// <param name="toward">The way that it gives, a unit vector.</param>
+    /// <param name="way">How far it can go.</param>
+    /// <param name="pressed">How much it gives where it lies.</param>
+    /// <param name="room">How far a point is from what it is to lie on, less than nothing within that.</param>
+    public static float GiveWay(
+        IReadOnlyList<(Vector3 Middle, float Radius)> balls, Vector3 toward, float way, float pressed, Func<Vector3, float> room)
+    {
+        ArgumentNullException.ThrowIfNull(balls);
+        ArgumentNullException.ThrowIfNull(room);
+        const float step = 0.0005f;
+        var gone = 0f;
+        while (gone < way)
+        {
+            var into = balls.Max(ball => ball.Radius - room(ball.Middle + (gone * toward))) - pressed;
+            if (into <= 0)
+            {
+                return gone;
+            }
+
+            // It cannot be free sooner than this, however it goes.
+            gone += Math.Max(into, step);
+        }
+
+        return way;
+    }
+
+    /// <summary>
     /// The angles of the finger's three joints, in radians, when it has closed. They bend from <paramref name="open"/>
     /// toward <paramref name="limits"/>, the first joint ahead of the others, as a hand closes. When a bone touches, its joint and
     /// those before it stop, and those after it go on: a bone that touches already when open stops its own joint alone.
@@ -182,7 +220,7 @@ public static class HandClosing
         return joints;
     }
 
-    private static List<Vector3> Within(IReadOnlyList<Vector3> triangles, Vector3 middle, float reach)
+    private static FeltForm Within(IReadOnlyList<Vector3> triangles, Vector3 middle, float reach)
     {
         var within = new List<Vector3>();
         for (var i = 0; i + 2 < triangles.Count; i += 3)
@@ -194,14 +232,14 @@ public static class HandClosing
             }
         }
 
-        return within;
+        return new FeltForm(within);
     }
 
     /// <summary>
     /// The last of the finger's bones from this one out that is within its radius of the form, -1 when none is; and then how
     /// much room there is between them and the form.
     /// </summary>
-    private static (int Bone, float Free) Touching(Finger finger, float[] angles, int first, List<Vector3> triangles)
+    private static (int Bone, float Free) Touching(Finger finger, float[] angles, int first, FeltForm triangles)
     {
         var joints = Joints(finger, angles);
         var free = float.PositiveInfinity;
@@ -223,7 +261,7 @@ public static class HandClosing
     }
 
     /// <summary>The point of the triangle that is nearest: a corner, on a side, or within it.</summary>
-    private static Vector3 Closest(Vector3 p, Vector3 a, Vector3 b, Vector3 c)
+    internal static Vector3 Closest(Vector3 p, Vector3 a, Vector3 b, Vector3 c)
     {
         var (ab, ac, ap) = (b - a, c - a, p - a);
         if (Vector3.Cross(ab, ac).LengthSquared() < 1e-20f)
