@@ -490,6 +490,7 @@ public partial class ThingsView : VBoxContainer
         try
         {
             WorkSuit.Dress(body);
+            RelaxedHands.AddTo(body);
         }
         catch (InvalidOperationException e)
         {
