@@ -17,7 +17,7 @@ internal readonly record struct Wear(float Condition, int Seed, WearCause? Only 
     public static Wear None => new(0f, 0);
 }
 
-/// <summary>One surface that wears: the values given to <c>materials/worn.gdshader</c>.</summary>
+/// <summary>One surface that wears: the values given to <c>materials/worn.gdshaderinc</c>.</summary>
 /// <param name="Clean">The surface when new.</param>
 /// <param name="Under">What is seen where it is rubbed through, or what it turns into where it is rubbed.</param>
 /// <param name="PolishedRoughness">How rough it is where hands have polished it.</param>
@@ -57,11 +57,14 @@ internal readonly record struct Shade(string Colour, float Metallic, float Rough
 /// <summary>
 /// The surfaces of one detailed carbine: a mesh and a material for each body, in a finish, and the form's two grids as
 /// textures. What differs from copy to copy, how far each cause has come and the seed, is given to the instances and not to
-/// the materials: seven numbers, and there is room for one more.
+/// the materials: eight numbers. A further cause takes a third set of four, and there is room for two more sets.
 /// </summary>
 internal sealed class WornSurfaces : IDisposable
 {
-    private const string ShaderPath = "res://materials/worn.gdshader";
+    // One for each sort of material: they are one text, in worn.gdshaderinc.
+    private const string PlainShader = "res://materials/worn.gdshader";
+    private const string PaintShader = "res://materials/worn_paint.gdshader";
+    private const string WoodShader = "res://materials/worn_wood.gdshader";
 
     private static readonly Shade BareSteel = new("#70706e", 0.7f, 0.6f);
     private static readonly WornSurface Polymer = new(new("#222325", 0f, 0.6f), new("#2f3032", 0f, 0.36f), 0.27f) { Grain = 0.2f };
@@ -194,7 +197,7 @@ internal sealed class WornSurfaces : IDisposable
         instance.SetInstanceShaderParameter("wear_one", new Vector4(
             Amount(WearCause.Edges), Amount(WearCause.Hands), Amount(WearCause.MovingParts), Amount(WearCause.Handling)));
         instance.SetInstanceShaderParameter("wear_two", new Vector4(
-            Amount(WearCause.Dirt), Amount(WearCause.PowderGas), 0f, wear.Seed & 0xffff));
+            Amount(WearCause.Dirt), Amount(WearCause.PowderGas), Amount(WearCause.Blows), wear.Seed & 0xffff));
     }
 
     public void Dispose()
@@ -243,14 +246,7 @@ internal sealed class WornSurfaces : IDisposable
     /// <summary>A body's material with all that comes from the form.</summary>
     private ShaderMaterial NewMaterial(int body)
     {
-        var shader = GD.Load<Shader>(ShaderPath) ?? throw new InvalidOperationException($"the shader {ShaderPath} could not be loaded");
-        if (shader.GetShaderUniformList().Count == 0)
-        {
-            // Godot only logs a shader that does not compile, and draws it white. One that does has the values below.
-            throw new InvalidOperationException($"the shader {ShaderPath} does not compile");
-        }
-
-        var material = new ShaderMaterial { Shader = shader };
+        var material = new ShaderMaterial();
         var grid = form.Grid;
         material.SetShaderParameter("surroundings", surroundings);
         material.SetShaderParameter("crevice_origin", Vector(grid.Origin));
@@ -271,16 +267,24 @@ internal sealed class WornSurfaces : IDisposable
         return material;
     }
 
+    private static Shader ShaderAt(string path)
+    {
+        var shader = GD.Load<Shader>(path) ?? throw new InvalidOperationException($"the shader {path} could not be loaded");
+        // Godot only logs a shader that does not compile, and draws it white. One that does has the values below.
+        return shader.GetShaderUniformList().Count > 0 ? shader : throw new InvalidOperationException($"the shader {path} does not compile");
+    }
+
     /// <summary>Gives a body's material all that comes from its surface.</summary>
     private static void Paint(ShaderMaterial material, WornSurface surface, TargetPart part)
     {
+        // What has been given for one shader is kept for the next.
+        material.Shader = ShaderAt(surface.Coat ? PaintShader : surface.Wood is null ? PlainShader : WoodShader);
         material.SetShaderParameter("colour", new Color(surface.Clean.Colour));
         material.SetShaderParameter("metallic", surface.Clean.Metallic);
         material.SetShaderParameter("roughness", surface.Clean.Roughness);
         material.SetShaderParameter("under_colour", new Color(surface.Under.Colour));
         material.SetShaderParameter("under_metallic", surface.Under.Metallic);
         material.SetShaderParameter("under_roughness", surface.Under.Roughness);
-        material.SetShaderParameter("coat", surface.Coat ? 1f : 0f);
         material.SetShaderParameter("polished_roughness", surface.PolishedRoughness);
         material.SetShaderParameter("tarnish", surface.Tarnish);
         material.SetShaderParameter("grain", surface.Grain);
@@ -289,7 +293,6 @@ internal sealed class WornSurfaces : IDisposable
         material.SetShaderParameter("shine", surface.Shine);
         material.SetShaderParameter("clings", surface.Clings);
         material.SetShaderParameter("wears", surface.Wears);
-        material.SetShaderParameter("wood", surface.Wood is not null);
         if (surface.Wood is { } wood)
         {
             material.SetShaderParameter("ring_colour", new Color(wood.Ring));

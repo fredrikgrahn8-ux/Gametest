@@ -29,7 +29,7 @@ public sealed record SteelTone(string Colour, float Roughness, float Share)
 public sealed record WoodTone(string Name, string Colour, string Ring, string Fresh)
 {
     /// <summary>A dark brown wood.</summary>
-    public static WoodTone Walnut { get; } = new("walnut", "#4d3521", "#2a1b10", "#80603f");
+    public static WoodTone Walnut { get; } = new("walnut", "#4d3521", "#2a1b10", "#8c6840");
 
     /// <summary>A pale one, like honey.</summary>
     public static WoodTone Ash { get; } = new("ash", "#735538", "#4f3720", "#a08462");

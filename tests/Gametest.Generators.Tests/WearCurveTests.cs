@@ -32,12 +32,16 @@ public class WearCurveTests
     }
 
     [Fact]
-    public void TheFirstSignsComeAtFifteenHundredthsAndTheSootLast()
+    public void TheFirstSignsComeAtFifteenHundredthsThenTheSootAndTheBlowsWithHardUse()
     {
+        // A carbine that is only carried has no dents.
+        var blows = WearCurve.All[(int)WearCause.Blows];
+        Assert.InRange(blows.Amount(0.35f), 0f, 0f);
+        Assert.InRange(blows.Amount(0.65f), 0.2f, 0.7f);
         var soot = WearCurve.All[(int)WearCause.PowderGas];
         Assert.InRange(soot.Amount(0.15f), 0.01f, 0.1f);
         Assert.True(WearCurve.All[(int)WearCause.Edges].Amount(0.15f) > 0.2f);
-        Assert.All(WearCurve.All.Where(c => c != soot), c =>
+        Assert.All(WearCurve.All.Where(c => c != soot && c != blows), c =>
         {
             Assert.True(c.Start < soot.Start);
             Assert.True(c.Amount(0.15f) > 2 * soot.Amount(0.15f));
