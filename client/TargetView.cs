@@ -11,7 +11,8 @@ namespace Gametest.Client;
 /// and figures over a 3D view with a perspective camera. The carbine is turned as if held in the hand: the camera and
 /// the light stand still, so what is seen is always lit from the viewer's upper left. The left mouse button turns it,
 /// the wheel zooms, the right or the middle button moves it, and a double click goes back to the start view, obliquely
-/// from the front right. One switch changes between today's carbine (<see cref="CarbineForm"/>) and the target in the
+/// from the front right. A slider wears the target, from new to hard used, and a button takes another copy, which has
+/// been used as much but not in the very same spots; today's carbine does not wear. One switch changes between today's carbine (<see cref="CarbineForm"/>) and the target in the
 /// same place, another between the sheet's flat light and daylight; neither moves the camera. Until it is zoomed or
 /// moved by hand the whole carbine is kept in the picture, as large as it can be in the start view.
 /// </summary>
@@ -24,8 +25,8 @@ namespace Gametest.Client;
 /// folder.</item>
 /// <item><c>--target-today</c>: starts on today's carbine.</item>
 /// <item><c>--target-sheet-light</c>: starts in the sheet's light.</item>
-/// <item><c>--target-condition=&lt;0 to 1&gt;</c> and <c>--target-seed=&lt;0 to 65535&gt;</c>: how used the target is, and which
-/// copy it is; a used one from seed 1 without them.</item>
+/// <item><c>--target-condition=&lt;0 to 1&gt;</c> and <c>--target-seed=&lt;0 to 65535&gt;</c>: where the slider starts, and the
+/// copy; carried, and copy 1, without them.</item>
 /// <item><c>--target-cause=&lt;name&gt;</c>: only this <see cref="WearCause"/> is shown, for checking.</item>
 /// <item><c>--target-view=&lt;yaw,pitch,x,y,z,distance&gt;</c>: starts turned so many degrees and looking at that point of
 /// the carbine from that distance, in millimetres.</item>
@@ -43,8 +44,14 @@ public partial class TargetView : VBoxContainer
     private const string CauseOption = "--target-cause=";
     private const string ViewOption = "--target-view=";
 
-    // How used the target is until there is a slider: carried, not hard used.
-    private const float StartCondition = 0.35f;
+    // The bench starts on this of the marks: carried.
+    private const int StartMark = 1;
+
+    // How long the time for a frame is averaged over, so that the figure can be read.
+    private const double CalmSeconds = 1;
+
+    // What a frame may take for 30 a second, in milliseconds.
+    private const int EnoughMs = 33;
 
     private const float NearMetres = 0.02f;
     private const float FarMetres = 10f;
@@ -73,6 +80,15 @@ public partial class TargetView : VBoxContainer
     private readonly bool scripted;
 
     private Label figures = null!;
+    private Label frameTime = null!;
+    private HSlider condition = null!;
+    private Label conditionShown = null!;
+    private Label copyShown = null!;
+    private Button another = null!;
+    private readonly List<Button> marks = [];
+    private double workMs;
+    private int workFrames;
+    private double workSeconds;
     private SubViewportContainer view = null!;
     private SubViewport viewport = null!;
     private WorldEnvironment world = null!;
@@ -88,7 +104,7 @@ public partial class TargetView : VBoxContainer
     private List<Vector3> points = [];
     private bool showsTarget = true;
     private bool daylight = true;
-    private Wear wear = new(StartCondition, 1);
+    private Wear wear = new(Wear.Marks[StartMark].Condition, 1);
     private float[]? startView;
 
     // Where the camera looks, in the carbine's own coordinates, and from where.
@@ -136,10 +152,10 @@ public partial class TargetView : VBoxContainer
     {
         string? Given(string option) => args.LastOrDefault(a => a.StartsWith(option, StringComparison.Ordinal))?[option.Length..];
         static float Number(string text) => float.Parse(text, CultureInfo.InvariantCulture);
-        var condition = Given(ConditionOption) is { } used ? Number(used) : wear.Condition;
-        if (!(condition is >= 0 and <= 1))
+        var asked = Given(ConditionOption) is { } used ? Number(used) : wear.Condition;
+        if (!(asked is >= 0 and <= 1))
         {
-            throw new FormatException($"a condition is from 0 to 1, not {condition}");
+            throw new FormatException($"a condition is from 0 to 1, not {asked}");
         }
 
         var view = Given(ViewOption)?.Split(',').Select(Number).ToArray();
@@ -149,7 +165,7 @@ public partial class TargetView : VBoxContainer
         }
 
         wear = new Wear(
-            condition,
+            asked,
             Given(SeedOption) is { } seed ? int.Parse(seed, CultureInfo.InvariantCulture) : wear.Seed,
             Given(CauseOption) is { } cause ? Enum.Parse<WearCause>(cause, ignoreCase: true) : null);
         startView = view;
@@ -174,12 +190,36 @@ public partial class TargetView : VBoxContainer
         AddChild(BuildLine());
         BuildView();
         ApplyLight();
+        OfferWear();
+        RenderingServer.ViewportSetMeasureRenderTime(viewport.GetViewportRid(), true);
+        RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
+    }
+
+    /// <summary>
+    /// The time a frame takes, averaged: the longer of the processor's drawing and the graphics card's, which go on side by side.
+    /// Waiting for the screen is not in it, so that it can be under a screen's 16.7 ms.
+    /// </summary>
+    public override void _Process(double delta)
+    {
+        var (own, window) = (viewport.GetViewportRid(), GetViewport().GetViewportRid());
+        var graphics = RenderingServer.ViewportGetMeasuredRenderTimeGpu(own) + RenderingServer.ViewportGetMeasuredRenderTimeGpu(window);
+        var processor = RenderingServer.GetFrameSetupTimeCpu() + RenderingServer.ViewportGetMeasuredRenderTimeCpu(own) + RenderingServer.ViewportGetMeasuredRenderTimeCpu(window);
+        workMs += Math.Max(graphics, processor);
+        workFrames++;
+        workSeconds += delta;
+        if (workSeconds >= CalmSeconds)
+        {
+            frameTime.Text = string.Create(
+                CultureInfo.InvariantCulture, $"a frame: {workMs / workFrames:F1} ms (30 a second needs {EnoughMs})");
+            (workMs, workFrames, workSeconds) = (0, 0, 0);
+        }
     }
 
     /// <summary>Everything made for the view goes with it.</summary>
     public override void _ExitTree()
     {
         DropCarbines();
+        RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), false);
         world.Environment = null;
         sheetLook.Dispose();
         scene.Dispose();
@@ -260,6 +300,7 @@ public partial class TargetView : VBoxContainer
         {
             showsTarget = on;
             ApplyForm();
+            OfferWear();
             FormSwitched?.Invoke();
         }));
         switches.AddChild(NewSwitch("sheet light", "daylight", daylight, on =>
@@ -268,14 +309,87 @@ public partial class TargetView : VBoxContainer
             ApplyLight();
         }));
         lines.AddChild(switches);
+        lines.AddChild(BuildWear());
         figures = new Label();
         lines.AddChild(figures);
+        frameTime = new Label { Text = "a frame: ..." };
+        lines.AddChild(frameTime);
         lines.AddChild(new Label
         {
             Text = "Drag turns, the wheel zooms, right-drag moves, a double click goes back to the start.",
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
         });
         return margin;
+    }
+
+    /// <summary>The slider for the condition with its marks under it, its number, and the button for another copy.</summary>
+    private HBoxContainer BuildWear()
+    {
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 12);
+        row.AddChild(new Label { Text = "condition", SizeFlagsVertical = SizeFlags.ShrinkBegin });
+        condition = new HSlider { MinValue = 0, MaxValue = 1, Step = 0.01, Value = wear.Condition, CustomMinimumSize = new Vector2(420, 0) };
+        condition.ValueChanged += value => Use(wear with { Condition = (float)value });
+        var under = new Control { CustomMinimumSize = new Vector2(0, 30) };
+        foreach (var (word, at) in Wear.Marks)
+        {
+            var mark = new Button { Text = word, Flat = true };
+            mark.Pressed += () => condition.Value = at;
+            under.AddChild(mark);
+            marks.Add(mark);
+        }
+
+        // Each word is under its place on the slider, as far as it goes without passing the slider's ends.
+        void PlaceMarks()
+        {
+            foreach (var (mark, (_, at)) in marks.Zip(Wear.Marks))
+            {
+                var width = mark.GetCombinedMinimumSize().X;
+                mark.Position = new Vector2(Math.Clamp(at * under.Size.X - width / 2, 0, Math.Max(under.Size.X - width, 0)), 0);
+            }
+        }
+
+        under.Resized += PlaceMarks;
+        var scale = new VBoxContainer();
+        scale.AddThemeConstantOverride("separation", 0);
+        scale.AddChild(condition);
+        scale.AddChild(under);
+        row.AddChild(scale);
+        conditionShown = new Label { CustomMinimumSize = new Vector2(44, 0), SizeFlagsVertical = SizeFlags.ShrinkBegin };
+        row.AddChild(conditionShown);
+        another = new Button { Text = "another one", SizeFlagsVertical = SizeFlags.ShrinkBegin };
+        another.Pressed += () => Use(wear with { Seed = (wear.Seed + 1) & 0xffff });
+        row.AddChild(another);
+        copyShown = new Label { SizeFlagsVertical = SizeFlags.ShrinkBegin };
+        row.AddChild(copyShown);
+        Use(wear);
+        return row;
+    }
+
+    /// <summary>Shows the target as used as this, and says so. Nothing is built again.</summary>
+    private void Use(Wear asked)
+    {
+        wear = asked;
+        conditionShown.Text = wear.Condition.ToString("F2", CultureInfo.InvariantCulture);
+        copyShown.Text = $"copy {wear.Seed}";
+        if (target is not null)
+        {
+            TargetScene.ShowWear(target, wear);
+        }
+    }
+
+    /// <summary>The wear is the target's, and can be changed when that one is shown.</summary>
+    private void OfferWear()
+    {
+        var reason = showsTarget ? "" : "the target only";
+        condition.Editable = showsTarget;
+        foreach (var button in marks.Append(another))
+        {
+            button.Disabled = !showsTarget;
+            button.TooltipText = reason;
+        }
+
+        condition.TooltipText = reason;
     }
 
     /// <summary>A switch between two words; the word that holds is lit and the other dimmed.</summary>

@@ -10,6 +10,9 @@ namespace Gametest.Client;
 /// <param name="Only">The one cause to show alone, for checking; null for all of them.</param>
 internal readonly record struct Wear(float Condition, int Seed, WearCause? Only = null)
 {
+    /// <summary>The conditions that have a word.</summary>
+    public static readonly (string Word, float Condition)[] Marks = [("new", 0f), ("carried", 0.35f), ("worn", 0.65f), ("hard used", 1f)];
+
     /// <summary>The copy as it left the workshop.</summary>
     public static Wear None => new(0f, 0);
 }

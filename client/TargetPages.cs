@@ -8,14 +8,16 @@ namespace Gametest.Client;
 /// Two telephone pages of the detailed carbine (<see cref="CarbineTarget"/>), a trial and not approved, drawn by the
 /// sheet drawer when it is given <c>--target=&lt;file&gt;</c>: a TSV with the header <c>recipe</c> and one line, the name of a recipe
 /// in the list. In daylight, as on the bench (<see cref="TargetScene"/>): first today's carbine over the target, from
-/// the right and at the same scale; then the target obliquely from the front right over the same from behind left.
+/// the right and at the same scale; then the target obliquely from the front right, new over worn over hard used.
 /// </summary>
 internal static class TargetPages
 {
     /// <summary>The option that asks for the pages.</summary>
     public const string Prefix = "--target=";
 
-    private const int ViewHeight = PhoneLayout.Height / 2;
+    // Which of the marks the second page shows, from above: new, worn and hard used.
+    private static readonly int[] WornMarks = [0, 2, 3];
+
     private const int SideMarginPixels = 20;
     private const float SideCameraMetres = 2f;
     private const float TurnedMargin = 1.06f;
@@ -59,7 +61,7 @@ internal static class TargetPages
             var parts = CarbineTarget.Build(recipe);
             var letters = PhoneLayout.TrialLetters(Directory.GetFiles(phoneDir, "*.png").Length, 2);
             await Save(await DrawSide(host, scene, recipe, CarbineForm.Build(recipe, CarbineStyle.Chosen), parts), letters[0], "side");
-            await Save(await DrawTurned(host, scene, recipe, parts), letters[1], "turned");
+            await Save(await DrawWorn(host, scene, recipe, parts), letters[1], "new, worn, hard used");
             return null;
 
             async Task Save(Image page, char letter, string name)
@@ -101,24 +103,26 @@ internal static class TargetPages
         return await Capture(viewport);
     }
 
-    /// <summary>The target in the bench's start view, over the same turned half a turn more, so that its left side shows.</summary>
-    private static async Task<Image> DrawTurned(Node host, TargetScene scene, CarbineRecipe recipe, IReadOnlyList<TargetPart> parts)
+    /// <summary>The target in the bench's start view, obliquely from the front right: new over worn over hard used.</summary>
+    private static async Task<Image> DrawWorn(Node host, TargetScene scene, CarbineRecipe recipe, IReadOnlyList<TargetPart> parts)
     {
         var page = Image.CreateEmpty(PhoneLayout.Width, PhoneLayout.Height, false, Image.Format.Rgb8);
         var points = TargetScene.Corners(parts.Select(p => p.Mesh));
-        var size = new Vector2(PhoneLayout.Width, ViewHeight);
-        for (var i = 0; i < 2; i++)
+        var height = PhoneLayout.Height / WornMarks.Length;
+        var turn = TargetScene.Turn(TargetScene.StartPitch, TargetScene.StartYaw);
+        var distance = TargetScene.FittingDistance(points, turn, Vector3.Zero, new Vector2(PhoneLayout.Width, height), TurnedMargin);
+        var aside = TargetScene.Aside(points, turn, Vector3.Zero, distance);
+        for (var i = 0; i < WornMarks.Length; i++)
         {
-            var viewport = NewViewport(host, scene, ViewHeight);
+            var viewport = NewViewport(host, scene, height);
             var camera = new Camera3D { Fov = TargetScene.FieldOfViewDegrees };
             viewport.AddChild(camera);
-            var turn = TargetScene.Turn(TargetScene.StartPitch, TargetScene.StartYaw + i * Mathf.Pi);
-            var distance = TargetScene.FittingDistance(points, turn, Vector3.Zero, size, TurnedMargin);
+            var wear = new Wear(Wear.Marks[WornMarks[i]].Condition, 1);
             TargetScene.Pose(
-                scene.AddTarget(viewport, recipe, parts, Wear.None), camera, TargetScene.AddSun(viewport), turn, Vector3.Zero,
-                TargetScene.Aside(points, turn, Vector3.Zero, distance), distance, points.Max(p => p.Length()));
+                scene.AddTarget(viewport, recipe, parts, wear), camera, TargetScene.AddSun(viewport), turn, Vector3.Zero,
+                aside, distance, points.Max(p => p.Length()));
             using var view = await Capture(viewport);
-            page.BlitRect(view, new Rect2I(0, 0, PhoneLayout.Width, ViewHeight), new Vector2I(0, i * ViewHeight));
+            page.BlitRect(view, new Rect2I(0, 0, PhoneLayout.Width, height), new Vector2I(0, i * height));
         }
 
         return page;
