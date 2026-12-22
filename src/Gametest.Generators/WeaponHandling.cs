@@ -25,8 +25,11 @@ public sealed record WeaponHandling
     /// <summary>With the butt in the shoulder, how many degrees further the upper body leans forward, against the weight.</summary>
     public float LeansMore { get; init; }
 
-    /// <summary>With the butt in the shoulder, how much nearer the neck it is, in metres.</summary>
-    public float ButtFurtherIn { get; init; }
+    /// <summary>Aiming, how much nearer the neck the butt is, in metres; and ready, before the eye has to come to the sight, how much farther out in the shoulder.</summary>
+    public (float InAiming, float OutReady) ButtMoved { get; init; }
+
+    /// <summary>At rest, how many degrees less the muzzle points down: a long barrel is kept off the knee of who walks.</summary>
+    public float MuzzleRaised { get; init; }
 
     /// <summary>
     /// Aiming, how many degrees further the head is bent down, and over toward the stock: a long stock takes the sight away from the eye, and so the eye goes to meet it.

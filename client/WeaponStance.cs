@@ -88,9 +88,14 @@ internal sealed record PoseWish
     public PoseWish With(WeaponHandling handling) => this with
     {
         Lean = Lean + (Shouldered ? handling.LeansMore : 0),
-        Place = Place + (Shouldered ? handling.ButtFurtherIn * Vector3.Right : Vector3.Zero),
+        Weapon = Weapon with { Up = Weapon.Up + (Shouldered ? 0 : handling.MuzzleRaised) },
+        Place = Place + ButtMoved(handling) * Vector3.Right,
         Head = Head with { Up = Head.Up - (Sighted * handling.HeadFurther.Down), Roll = Head.Roll + (Sighted * handling.HeadFurther.Over) },
     };
+
+    /// <summary>How far to the left the butt is moved, in metres.</summary>
+    private float ButtMoved(WeaponHandling handling) =>
+        Shouldered ? Mathf.Lerp(-handling.ButtMoved.OutReady, handling.ButtMoved.InAiming, Sighted) : 0;
 
     private static PoseWish Shoulder => new()
     {
