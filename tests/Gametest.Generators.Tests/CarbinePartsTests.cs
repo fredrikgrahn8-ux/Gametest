@@ -79,6 +79,10 @@ public class CarbinePartsTests
         "handguard-wooden",
         "sight-trestle",
         "muzzle-slim",
+        "stock-precise",
+        "handguard-free",
+        "sight-telescope",
+        "muzzle-chambers",
     ];
 
     [Fact]
@@ -171,10 +175,10 @@ public class CarbinePartsTests
     [Fact]
     public void AWholeExampleHasFewerSeamsInItsWearThanItsWorstPartMay() =>
         AssertNoFaults(
-            from asked in CarbineLibrary.Examples.SelectMany(example => Few.Select(i => (Example: example, Recipe: CarbineMixes.Listed[i]))).AsParallel()
-            let fault = WearSeams.Fault(CarbineTarget.Build(asked.Recipe, asked.Example.Parts), WearSeams.MostOfACarbine)
+            from asked in CarbineLibrary.Examples.SelectMany(example => Few.Select(i => (Example: example, Size: example.Frame.Range.As(CarbineMixes.Listed[i])))).AsParallel()
+            let fault = WearSeams.Fault(asked.Example.Frame.Assemble(asked.Size, asked.Example.Parts), WearSeams.MostOfACarbine)
             where fault.Length > 0
-            select $"{asked.Example.Name}: {fault}: {asked.Recipe}");
+            select $"{asked.Example.Name}: {fault}: {asked.Size}");
 
     /// <summary>Else a part changes all at once where a number passes some limit, and is another part there.</summary>
     [Fact]

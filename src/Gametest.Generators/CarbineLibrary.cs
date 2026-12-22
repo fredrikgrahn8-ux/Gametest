@@ -29,18 +29,22 @@ public static class CarbineLibrary
         CarbineSolidStock.Part,
         CarbineSmoothStock.Part,
         CarbineWoodenStock.Part,
+        CarbinePreciseStock.Part,
         CarbineOpenHandguard.Part,
         CarbineRibbedHandguard.Part,
         CarbineSmoothHandguard.Part,
         CarbineWoodenHandguard.Part,
+        CarbineFreeHandguard.Part,
         CarbineTubeSight.Part,
         CarbineGuardedSight.Part,
         CarbineVisorSight.Part,
         CarbineTrestleSight.Part,
+        CarbineTelescope.Part,
         CarbineRingedBrake.Part,
         CarbineSquareBrake.Part,
         CarbineFlushMuzzle.Part,
         CarbineSlimMuzzle.Part,
+        CarbineChamberedBrake.Part,
     ];
 
     /// <summary>Every frame, the retired included, in the order in which they are offered. Their keys are for ever, as the parts'.</summary>
@@ -82,6 +86,8 @@ public static class CarbineLibrary
         new("heavy", CarbineParts.Stored("stock-solid", "handguard-ribbed", "sight-guarded", "muzzle-square"), FindFinish("finish-dark-grey")),
         new("smooth", CarbineParts.Stored("stock-smooth", "handguard-smooth", "sight-visor", "muzzle-flush"), FindFinish("finish-pale-grey")),
         new("light", CarbineParts.Stored("stock-wooden", "handguard-wooden", "sight-trestle", "muzzle-slim"), FindFinish("finish-sand")),
+        new("precise", CarbineParts.Stored("stock-precise", "handguard-free", "sight-telescope", "muzzle-chambers"), FindFinish("finish-dark-grey")) { Frame = RifleFrame.Frame },
+        new("hunter's", CarbineParts.Stored("stock-wooden", "handguard-wooden", "sight-telescope", "muzzle-slim"), FindFinish("finish-sand")) { Frame = RifleFrame.Frame },
     ];
 
     /// <summary>The standard carbine's parts.</summary>

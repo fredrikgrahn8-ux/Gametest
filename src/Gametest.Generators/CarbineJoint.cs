@@ -96,7 +96,7 @@ public sealed record CarbineJoint(CarbineSlot Slot, CarbineBox Socket, CarbineBo
             CarbineSlot.Sight => new(
                 slot,
                 new(13, r - 8, top - 1.5, m.RailTop, 10.6),
-                new(14, r - 9, top, axis + 34, 34),
+                new(14, r - 9, top, axis + 80, 34),
                 new("sight line", sight.X, sight.Y, 1),
                 800),
             CarbineSlot.Muzzle => new(

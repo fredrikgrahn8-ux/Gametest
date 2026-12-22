@@ -398,6 +398,105 @@ internal static class CarbineShapes
         }), Treatment.CastSteel);
     }
 
+    /// <summary>A convex face through its corners, that looks the way of the first corner's normal, whichever way round they are told.</summary>
+    private static void AddFace(MeshBuilder mesh, params (Vec Place, Vec Normal)[] corners)
+    {
+        if ((corners[1].Place - corners[0].Place).Cross(corners[2].Place - corners[0].Place).Dot(corners[0].Normal) < 0)
+        {
+            Array.Reverse(corners);
+        }
+
+        var points = corners.Select(c => mesh.Vertex(
+            M(c.Place.X), M(c.Place.Y), M(c.Place.Z), (float)c.Normal.X, (float)c.Normal.Y, (float)c.Normal.Z)).ToArray();
+        for (var i = 2; i < points.Length; i++)
+        {
+            mesh.Triangle(points[0], points[i - 1], points[i]);
+        }
+    }
+
+    /// <summary>
+    /// What is left between an outer and an inner outline turned about a line along the bore at a height: the outline is one closed ring of (x, radius), in
+    /// either direction, and none of it is on the axis. Unlike a <see cref="Tube"/> it may be as wide inside as it likes at each place, as a telescope's tube.
+    /// </summary>
+    internal static Mesh Hollow(double height, int sides, params (double X, double Radius)[] ring)
+    {
+        var count = ring.Length;
+        var area = Enumerable.Range(0, count).Sum(i => ring[i].X * ring[(i + 1) % count].Radius - ring[(i + 1) % count].X * ring[i].Radius);
+        // Of each side of the ring its way out, in x and in radius.
+        var outs = Enumerable.Range(0, count).Select(i =>
+        {
+            var (from, to) = (ring[i], ring[(i + 1) % count]);
+            return (new Vec(to.Radius - from.Radius, from.X - to.X, 0) * Math.Sign(area)).Unit();
+        }).ToArray();
+        var smooth = Math.Cos(Crease * Math.PI / 180);
+        var mesh = new MeshBuilder();
+        for (var i = 0; i < count; i++)
+        {
+            var (before, after) = (outs[(i + count - 1) % count], outs[(i + 1) % count]);
+            var first = before.Dot(outs[i]) > smooth ? (before + outs[i]).Unit() : outs[i];
+            var last = after.Dot(outs[i]) > smooth ? (after + outs[i]).Unit() : outs[i];
+            for (var side = 0; side < sides; side++)
+            {
+                (Vec, Vec) Corner(int at, Vec way, int turn)
+                {
+                    var (sin, cos) = Math.SinCos(2 * Math.PI * turn / sides);
+                    var (x, radius) = ring[at % count];
+                    return (new Vec(x, height + radius * sin, radius * cos), new Vec(way.X, way.Y * sin, way.Y * cos));
+                }
+
+                AddFace(mesh, Corner(i, first, side), Corner(i + 1, last, side), Corner(i + 1, last, side + 1), Corner(i, first, side + 1));
+            }
+        }
+
+        return mesh.Build();
+    }
+
+    /// <summary>
+    /// A lens in a round hole along the bore: its rim is in the wall round the hole, and it bulges so far from there, forward or, with a number under nought, back. It
+    /// is shaded as the round glass it is, so that light and sky move over it.
+    /// </summary>
+    internal static Mesh Bulging((double X, double Y, double Z) rim, double hole, double bulge)
+    {
+        const int sides = 8;
+        var edge = (hole + 0.3) / Math.Cos(Math.PI / sides);
+        var way = Math.Sign(bulge);
+        var (lean, level) = Math.SinCos(0.55);
+        var mesh = new MeshBuilder();
+        var middle = new Vec(rim.X, rim.Y, rim.Z);
+        for (var side = 0; side < sides; side++)
+        {
+            (Vec Place, Vec Out) Rim(int turn)
+            {
+                var (sin, cos) = Math.SinCos(2 * Math.PI * turn / sides);
+                return (middle + new Vec(0, sin, cos) * edge, new Vec(0, sin, cos));
+            }
+
+            var (one, other) = (Rim(side), Rim(side + 1));
+            AddFace(
+                mesh, (middle + new Vec(bulge, 0, 0), new Vec(way, 0, 0)), (one.Place, one.Out * lean + new Vec(way * level, 0, 0)), (other.Place, other.Out * lean + new Vec(way * level, 0, 0)));
+            var back = new Vec(-way, 0, 0);
+            AddFace(mesh, (middle, back), (one.Place, back), (other.Place, back));
+        }
+
+        return mesh.Build();
+    }
+
+    /// <summary>
+    /// A wheel that is set by hand and clicks: a plain drum, which has the scale, and on it a wider one with ten flats to take hold of, from one distance along its axis to another.
+    /// </summary>
+    internal static Mesh Wheel(Axis axis, (double X, double Y, double Z) point, double radius, double from, double to)
+    {
+        var step = from + 0.42 * (to - from);
+        Frame Flats(double along) => FrameRound(axis, point, along, radius, 10);
+        return Join([
+            Round(axis, point, 8, (from, 0.8 * radius), (step + 0.5, 0.8 * radius)), Loft.Between([Flats(step), Flats(to)], 10f),
+        ]);
+    }
+
+    /// <summary>A round rod from one point to another, in millimetres.</summary>
+    internal static Mesh Rod((double X, double Y, double Z) from, (double X, double Y, double Z) to, double radius) =>
+        Sweep.Along([At(from.X, from.Y, from.Z), At(to.X, to.Y, to.Z)], Profiles.Ellipse(M(2 * radius), M(2 * radius), 8), 50f, Vector3.UnitY);
+
     /// <summary>
     /// An opening in the side of a <see cref="Drum"/>: from one of its rings to another, from one of its sides to another, and so deep.
     /// </summary>
@@ -420,22 +519,7 @@ internal static class CarbineShapes
         }
 
         Vec At(int ring, int corner, double depth) => new Vec(rings[ring].X, 0, 0) + Out(corner) * (rings[ring].Radius - depth);
-        int Point(Vec p, Vec n) => mesh.Vertex(M(p.X), M(p.Y), M(p.Z), (float)n.X, (float)n.Y, (float)n.Z);
-
-        // Four corners round a face that looks the way of the first corner's normal, whichever way round they are told.
-        void Face(params (Vec Place, Vec Normal)[] corners)
-        {
-            if ((corners[1].Place - corners[0].Place).Cross(corners[2].Place - corners[0].Place).Dot(corners[0].Normal) < 0)
-            {
-                Array.Reverse(corners);
-            }
-
-            var points = corners.Select(c => Point(c.Place, c.Normal)).ToArray();
-            for (var i = 2; i < points.Length; i++)
-            {
-                mesh.Triangle(points[0], points[i - 1], points[i]);
-            }
-        }
+        void Face(params (Vec Place, Vec Normal)[] corners) => AddFace(mesh, corners);
 
         for (var ring = 0; ring < rings.Length - 1; ring++)
         {

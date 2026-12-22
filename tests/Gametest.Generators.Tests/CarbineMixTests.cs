@@ -150,8 +150,7 @@ public class CarbineMixTests
         // The highest and the lowest that may be drawn, and each place in turn.
         Assert.Equal(CarbineLibrary.Finishes[^1], CarbineMix.Random(n => n - 1).Finish);
         Assert.Equal(CarbineLibrary.Standard.Keys, CarbineMix.Random(_ => 0).Parts.Keys);
-        var turn = 0;
-        var mixes = Enumerable.Range(0, 200).Select(_ => CarbineMix.Random(n => turn++ / 3 % n)).ToArray();
+        var mixes = Enumerable.Range(0, 200).Select(turn => CarbineMix.Random(n => turn % n)).ToArray();
         Assert.All(CarbineLibrary.All.Where(p => !p.IsRetired), p => Assert.Contains(mixes, m => m.Parts.All.Contains(p)));
         Assert.All(CarbineLibrary.Finishes, f => Assert.Contains(mixes, m => m.Finish == f));
         Assert.Throws<ArgumentNullException>(() => CarbineMix.Random(null!));
