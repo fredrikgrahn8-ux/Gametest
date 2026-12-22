@@ -1,0 +1,183 @@
+using System.Numerics;
+
+namespace Gametest.Generators.Tests;
+
+/// <summary>Whether closed meshes meet, for forms that are lists of parts which overlap instead of being welded.</summary>
+internal static class MeshGeometry
+{
+    // Faces closer than this, in metres, are the same to a depth buffer seen from some way off.
+    private const float FightingDistance = 0.00015f;
+
+    // Less common area than this, in square metres, is a touching edge. It is a tenth of a square millimetre.
+    private const float FightingArea = 1e-7f;
+
+    /// <summary>The closed surfaces that a mesh is made of, each by itself. Vertices at one position are one point.</summary>
+    public static Mesh[] Pieces(Mesh mesh)
+    {
+        var positions = MeshAssert.Positions(mesh).ToArray();
+        var first = new Dictionary<Vector3, int>();
+        var parent = Enumerable.Range(0, positions.Length).ToArray();
+        int Root(int i)
+        {
+            while (parent[i] != i)
+            {
+                i = parent[i] = parent[parent[i]];
+            }
+
+            return i;
+        }
+
+        for (var i = 0; i < positions.Length; i++)
+        {
+            if (!first.TryAdd(positions[i], i))
+            {
+                parent[Root(i)] = Root(first[positions[i]]);
+            }
+        }
+
+        for (var t = 0; t < mesh.Indices.Length; t += 3)
+        {
+            parent[Root(mesh.Indices[t + 1])] = Root(mesh.Indices[t]);
+            parent[Root(mesh.Indices[t + 2])] = Root(mesh.Indices[t]);
+        }
+
+        return [.. mesh.Indices.Chunk(3).GroupBy(t => Root(t[0])).Select(g => mesh with { Indices = [.. g.SelectMany(t => t)] })];
+    }
+
+    /// <summary>The distances from a point along a direction, of length one, at which the surface is crossed, nearest first.</summary>
+    public static float[] Crossings(Solid solid, Vector3 from, Vector3 direction) =>
+        [.. solid.Triangles.Select(t => Hit(t, from, direction)).Where(d => d > 0).Select(d => d!.Value).Order()];
+
+    /// <summary>Whether the surfaces cross, or one mesh is inside the other.</summary>
+    public static bool Meet(Solid a, Solid b)
+    {
+        var common = Common(a.Box, b.Box, 0);
+        if (common is null)
+        {
+            return false;
+        }
+
+        return EdgesCross(a, b, common.Value)
+            || EdgesCross(b, a, common.Value)
+            || Inside(b, a.Triangles[0].A)
+            || Inside(a, b.Triangles[0].A);
+    }
+
+    /// <summary>
+    /// Whether two faces that look the same way lie in the same plane over some common area. Those that look opposite
+    /// ways are the two sides of a joint, and are not seen.
+    /// </summary>
+    public static bool FacesFight(Solid a, Solid b)
+    {
+        var common = Common(a.Box, b.Box, FightingDistance);
+        if (common is null)
+        {
+            return false;
+        }
+
+        var near = b.Within(common.Value, FightingDistance);
+        return a.Within(common.Value, FightingDistance).Any(s => near.Any(t =>
+            Vector3.Dot(s.Normal, t.Normal) > 0.9999f
+            && MathF.Abs(Vector3.Dot(s.Normal, (t.A + t.B + t.C - s.A - s.B - s.C) / 3)) < FightingDistance
+            && CommonArea(s, t, s.Normal) > FightingArea));
+    }
+
+    private static bool Inside(Solid solid, Vector3 point) =>
+        // In a direction along no face or edge of a carbine.
+        Crossings(solid, point, Vector3.Normalize(new Vector3(0.3713f, 0.7391f, 0.5627f))).Length % 2 == 1;
+
+    private static bool EdgesCross(Solid edges, Solid faces, (Vector3 Min, Vector3 Max) within)
+    {
+        var near = faces.Within(within, 0);
+        return edges.Within(within, 0).Any(t =>
+            Crosses(t.A, t.B, near) || Crosses(t.B, t.C, near) || Crosses(t.C, t.A, near));
+    }
+
+    private static bool Crosses(Vector3 from, Vector3 to, Triangle[] faces)
+    {
+        var length = Vector3.Distance(from, to);
+        var direction = (to - from) / length;
+        return faces.Any(f => Hit(f, from, direction) is { } d && d > 0 && d < length);
+    }
+
+    private static float? Hit(Triangle t, Vector3 from, Vector3 direction)
+    {
+        var (ab, ac) = (t.B - t.A, t.C - t.A);
+        var p = Vector3.Cross(direction, ac);
+        var determinant = Vector3.Dot(ab, p);
+        if (MathF.Abs(determinant) < 1e-14f)
+        {
+            return null;
+        }
+
+        var offset = from - t.A;
+        var u = Vector3.Dot(offset, p) / determinant;
+        var q = Vector3.Cross(offset, ab);
+        var v = Vector3.Dot(direction, q) / determinant;
+        return u >= 0 && v >= 0 && u + v <= 1 ? Vector3.Dot(ac, q) / determinant : null;
+    }
+
+    /// <summary>The area that two triangles have in common, seen along the normal: one is cut by the other's three sides.</summary>
+    private static float CommonArea(Triangle s, Triangle t, Vector3 normal)
+    {
+        List<Vector3> left = [t.A, t.B, t.C];
+        foreach (var (a, b) in new[] { (s.A, s.B), (s.B, s.C), (s.C, s.A) })
+        {
+            var inwards = Vector3.Cross(normal, b - a);
+            var cut = new List<Vector3>();
+            for (var i = 0; i < left.Count; i++)
+            {
+                var (p, q) = (left[i], left[(i + 1) % left.Count]);
+                var (dp, dq) = (Vector3.Dot(p - a, inwards), Vector3.Dot(q - a, inwards));
+                if (dp >= 0)
+                {
+                    cut.Add(p);
+                }
+
+                if ((dp > 0 && dq < 0) || (dp < 0 && dq > 0))
+                {
+                    cut.Add(p + (q - p) * (dp / (dp - dq)));
+                }
+            }
+
+            left = cut;
+        }
+
+        return left.Count < 3
+            ? 0
+            : MathF.Abs(Enumerable.Range(1, left.Count - 2).Sum(i => Vector3.Dot(normal, Vector3.Cross(left[i] - left[0], left[i + 1] - left[0])))) / 2;
+    }
+
+    private static (Vector3 Min, Vector3 Max)? Common((Vector3 Min, Vector3 Max) a, (Vector3 Min, Vector3 Max) b, float slack)
+    {
+        var min = Vector3.Max(a.Min, b.Min) - new Vector3(slack);
+        var max = Vector3.Min(a.Max, b.Max) + new Vector3(slack);
+        return min.X <= max.X && min.Y <= max.Y && min.Z <= max.Z ? (min, max) : null;
+    }
+
+    /// <summary>A triangle with its box and its normal, of length one.</summary>
+    internal readonly record struct Triangle(Vector3 A, Vector3 B, Vector3 C)
+    {
+        public (Vector3 Min, Vector3 Max) Box { get; } = (Vector3.Min(A, Vector3.Min(B, C)), Vector3.Max(A, Vector3.Max(B, C)));
+
+        public Vector3 Normal { get; } = Vector3.Normalize(Vector3.Cross(1000 * (B - A), 1000 * (C - A)));
+    }
+
+    /// <summary>A mesh's triangles and their box, worked out once.</summary>
+    internal sealed class Solid
+    {
+        public Solid(Mesh mesh)
+        {
+            var p = MeshAssert.Positions(mesh).ToArray();
+            Triangles = [.. mesh.Indices.Chunk(3).Select(t => new Triangle(p[t[0]], p[t[1]], p[t[2]]))];
+            Box = (Triangles.Select(t => t.Box.Min).Aggregate(Vector3.Min), Triangles.Select(t => t.Box.Max).Aggregate(Vector3.Max));
+        }
+
+        public Triangle[] Triangles { get; }
+
+        public (Vector3 Min, Vector3 Max) Box { get; }
+
+        public Triangle[] Within((Vector3 Min, Vector3 Max) box, float slack) =>
+            [.. Triangles.Where(t => Common(t.Box, box, slack) is not null)];
+    }
+}
