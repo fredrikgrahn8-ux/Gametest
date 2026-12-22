@@ -190,8 +190,6 @@ public class CellGearTests
 
         var next = Place(cell, 5, GearPlace.Tool, 3);
         PickUp(cell, 1, 7, next);
-        Assert.Equal(ThingRefusal.PlaceTaken, cell.TryPlace(1, 7, 17, next));
-        Assert.Equal(ThingRefusal.PlaceTaken, cell.TryPlace(1, 0, 17, next));
         Assert.Equal(ThingRefusal.None, cell.TryPlace(1, 6, 3, next));
         Assert.Equal(ThingRefusal.Busy, cell.TryPlace(1, 7, 17, next));
         Assert.Equal(ThingRefusal.Busy, cell.TryPlace(1, 7, 0, next));
@@ -209,6 +207,38 @@ public class CellGearTests
         Assert.Equal(ThingRefusal.DoesNotGoThere, onlyACrate.TryPlace(1, 2, 17, 2));
         Assert.Equal(ThingRefusal.None, onlyACrate.TryPlace(1, 2, 0, 2));
         Assert.Equal(0, onlyACrate.BackpackOf(1)!.MovingThingId);
+    }
+
+    [Fact]
+    public void ASecondSuitIntoAWornChestPlateIsRefusedAsTaken()
+    {
+        var cell = Carrying((7, GearThings.TestSuit));
+        var next = Place(cell, 6, GearPlace.ChestPlate, 3);
+        cell.Tick(next);
+        PickUp(cell, 1, 7, next);
+        next++;
+        cell.Tick(next);
+
+        Assert.Equal(ThingRefusal.PlaceTaken, cell.TryPlace(1, 7, (byte)GearPlace.ChestPlate, next));
+    }
+
+    [Fact]
+    public void ATakenPlaceThatIsNoHandNeverStartsASwap()
+    {
+        var cell = Carrying((7, GearThings.TestSuit));
+        var next = Place(cell, 6, GearPlace.ChestPlate, 3);
+        cell.Tick(next);
+        PickUp(cell, 1, 7, next);
+        next++;
+        cell.Tick(next);
+
+        Assert.Equal(ThingRefusal.PlaceTaken, cell.TryPlace(1, 7, (byte)GearPlace.ChestPlate, next));
+        Assert.Equal(0, cell.BackpackOf(1)!.MovingThingId);
+        Assert.Equal(GearPlace.None, cell.PlaceOf(1, 7));
+        Assert.Equal(GearPlace.ChestPlate, cell.PlaceOf(1, 6));
+        Run(cell, next + 1, next + 100);
+        Assert.Equal(GearPlace.None, cell.PlaceOf(1, 7));
+        Assert.Equal(GearPlace.ChestPlate, cell.PlaceOf(1, 6));
     }
 
     [Fact]

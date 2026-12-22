@@ -57,7 +57,9 @@ public static class ThingPick
     }
 
     /// <summary>
-    /// What a hand key asks for: the thing in the tool hand goes to the backpack (it, 0); with none there, the next tool
+    /// What a hand key asks for: with a tool in the tool hand, the next carried thing in no place whose kind goes in the
+    /// tool hand, searching from just after the one in hand and wrapping, is asked for (it, 17) so the tools swap; with
+    /// none, the one in hand goes to the backpack (it, 0). With none in hand, the next tool
     /// in the backpack is taken in hand (it, 17): the first carried thing in no place whose kind goes in the tool hand,
     /// searching from just after <paramref name="lastHeld"/> in carried order and wrapping (from the start when it is 0
     /// or not carried). With no tool, (0, 17), so the server answers as it does. A missing or short places list reads 0.
@@ -77,10 +79,30 @@ public static class ThingPick
             throw new ArgumentException("recipes must have one for each carried thing.", nameof(recipes));
         }
 
-        var inHand = FirstIn(carried, places, 17, 17);
-        if (inHand != 0)
+        var handIndex = -1;
+        for (var i = 0; i < carried.Count && places is not null && i < places.Count; i++)
         {
-            return (inHand, 0);
+            if (places[i] == 17)
+            {
+                handIndex = i;
+                break;
+            }
+        }
+
+        if (handIndex >= 0)
+        {
+            // A second tool in the backpack is swapped in; with none the one in hand goes back.
+            for (var n = 1; n < carried.Count; n++)
+            {
+                var i = (handIndex + n) % carried.Count;
+                var place = i < places!.Count ? places[i] : 0;
+                if (place == 0 && GearPlaces.Goes(CellThings.KindOf(recipes[i]), GearPlace.Tool))
+                {
+                    return (carried[i], 17);
+                }
+            }
+
+            return (carried[handIndex], 0);
         }
 
         var start = 0;

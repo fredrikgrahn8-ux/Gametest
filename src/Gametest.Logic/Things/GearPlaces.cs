@@ -15,6 +15,9 @@ public static class GearPlaces
     /// <summary>Seconds to move a thing into or out of any other place.</summary>
     public const int WornSeconds = 10;
 
+    /// <summary>Seconds to swap a thing in the backpack with the one in a hand place (the figures table).</summary>
+    public const int SwapSeconds = 4;
+
     /// <summary>The seventeen places, in value order.</summary>
     public static IReadOnlyList<GearPlace> All { get; } = Enumerable.Range(1, Count).Select(v => (GearPlace)v).ToArray();
 
@@ -59,6 +62,9 @@ public static class GearPlaces
 
         return IsHand(from) || IsHand(to) ? HandSeconds : WornSeconds;
     }
+
+    /// <summary>The seconds a move takes: <see cref="SwapSeconds"/> for a swap, else <see cref="MoveSeconds"/>.</summary>
+    public static int SecondsOf(GearMove move) => move.IsSwap ? SwapSeconds : MoveSeconds(move.From, move.To);
 
     private static bool IsHand(GearPlace place) => place != GearPlace.None && GroupOf(place) == GearGroup.Hands;
 }

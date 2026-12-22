@@ -133,6 +133,13 @@ public class JobTextTests
     }
 
     [Fact]
+    public void ASwapMakesTheWorkWait()
+    {
+        Assert.Equal("swapping tools: the work waits", JobText.Work(0, 3, false, JobPause.HandsBusy, true, WorkWay.Safe, 1000));
+        Assert.Equal("let go: break the casing, quiet, stays at 12 of 220 s", JobText.Work(0, 12, false, JobPause.HandsBusy, false, WorkWay.Quiet, 1000));
+    }
+
+    [Fact]
     public void TheWayChangesOnQOrTheStickWhileWorking()
     {
         Assert.True(JobText.ChangesWay(true, false, false));
@@ -148,5 +155,143 @@ public class JobTextTests
         Assert.True(JobText.Shows(true, -110000, 700));
         Assert.False(JobText.Shows(true, -110000, 701));
         Assert.False(JobText.Shows(false, -110000, 0));
+    }
+
+    [Fact]
+    public void AnotherHandMakesTheWorkWait()
+    {
+        Assert.Equal("another hand is on the silo: the work waits", JobText.Work(1, 0, false, JobPause.OtherHand, true, WorkWay.Fast, 1000));
+        Assert.NotEqual("another hand is on the silo: the work waits", JobText.Work(1, 0, false, JobPause.OtherHand, false, WorkWay.Fast, 1000));
+    }
+
+    [Fact]
+    public void AStepBegunByAnotherSaysItStartsOver()
+    {
+        Assert.Equal("hold F to bypass the lock, fast: begun by another hand, it starts over", JobText.Work(1, 0, false, JobPause.None, false, WorkWay.Fast, 1000, true));
+        Assert.Equal("hold F to bypass the lock, fast: begun by another hand, it starts over", JobText.Work(1, 12, false, JobPause.None, false, WorkWay.Fast, 1000, true));
+        Assert.Equal("working: bypass the lock, fast, 12 of 30 s", JobText.Work(1, 12, true, JobPause.None, true, WorkWay.Fast, 1000, true));
+    }
+
+    [Fact]
+    public void ADoneSiloIgnoresAnotherHand() =>
+        Assert.Equal(JobText.Work(4, 0, false, JobPause.None, false, WorkWay.Fast, 900), JobText.Work(4, 0, false, JobPause.None, false, WorkWay.Fast, 900, true));
+
+    [Fact]
+    public void EveryNewWorkLineFits()
+    {
+        for (var done = 0; done < Silo.Steps.Count; done++)
+        {
+            foreach (var way in WorkWays.Shown)
+            {
+                Assert.True(JobText.Work(done, 0, false, JobPause.None, false, way, 1000, true).Length <= 74);
+                Assert.True(JobText.Work(done, 0, false, JobPause.OtherHand, true, way, 1000).Length <= 74);
+            }
+        }
+
+        Assert.Equal(
+            "hold F to release the vessel, quiet: begun by another hand, it starts over",
+            JobText.Work(2, 0, false, JobPause.None, false, WorkWay.Quiet, 1000, true));
+    }
+
+    [Fact]
+    public void HandLineSaysWhatWasDoneOver()
+    {
+        Assert.Equal("work: player 2 takes over step 2 of the silo from player 1: 10 s done over", JobText.HandLine(new HandChange(1, 2, 2, 105), 10));
+        Assert.Equal("work: player 2 goes on with step 2 of the silo after player 1", JobText.HandLine(new HandChange(1, 2, 2, 0), 10));
+        Assert.Throws<ArgumentOutOfRangeException>(() => JobText.HandLine(new HandChange(0, 2, 1, 0), 10));
+        Assert.Throws<ArgumentOutOfRangeException>(() => JobText.HandLine(new HandChange(1, 2, 1, 0), 0));
+    }
+
+    [Fact]
+    public void ARunSaysSoWithItsSeconds() =>
+        Assert.Equal(
+            "doing it all safely, K stops: break the casing, 12 of 120 s",
+            JobText.Work(0, 12, true, JobPause.None, false, WorkWay.Safe, 1000, false, true));
+
+    [Fact]
+    public void AStopOrRefusalSaysWhy()
+    {
+        Assert.Equal(
+            "not doing it all safely: someone within 180 m can hear",
+            JobText.Work(0, 0, false, JobPause.None, false, WorkWay.Fast, 1000, false, false, SafelyReason.Heard));
+        Assert.Equal(
+            "not doing it all safely: a disturbance counts",
+            JobText.Work(0, 0, false, JobPause.None, false, WorkWay.Fast, 1000, false, false, SafelyReason.Disturbance));
+        Assert.Equal(
+            "working: break the casing, fast, 12 of 40 s",
+            JobText.Work(0, 12, true, JobPause.None, true, WorkWay.Fast, 1000, false, false, SafelyReason.Heard));
+        Assert.Equal(
+            "too far from the silo to work",
+            JobText.Work(0, 0, false, JobPause.OutOfReach, true, WorkWay.Fast, 1000, false, false, SafelyReason.Heard));
+    }
+
+    [Fact]
+    public void SafelyWhyNamesEachReason()
+    {
+        Assert.Equal("not at the silo", JobText.SafelyWhy(SafelyReason.NotAtSilo, 0));
+        Assert.Equal("another hand is on the silo", JobText.SafelyWhy(SafelyReason.OtherHand, 0));
+        Assert.Equal("a clock is running", JobText.SafelyWhy(SafelyReason.Clock, 0));
+        Assert.Equal("someone within 180 m can hear", JobText.SafelyWhy(SafelyReason.Heard, 0));
+        Assert.Equal("someone within 30 m can hear", JobText.SafelyWhy(SafelyReason.Heard, 1));
+        Assert.Equal("someone within 150 m can hear", JobText.SafelyWhy(SafelyReason.Heard, 2));
+        Assert.Equal("someone within 90 m can hear", JobText.SafelyWhy(SafelyReason.Heard, 3));
+        Assert.Equal("a disturbance counts", JobText.SafelyWhy(SafelyReason.Disturbance, 0));
+        Assert.Equal("K pressed", JobText.SafelyWhy(SafelyReason.Pressed, 0));
+        Assert.Equal("worked by hand", JobText.SafelyWhy(SafelyReason.ByHand, 0));
+        Assert.Equal("the job is done", JobText.SafelyWhy(SafelyReason.Done, 4));
+        Assert.Throws<ArgumentOutOfRangeException>(() => JobText.SafelyWhy(SafelyReason.None, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => JobText.SafelyWhy((SafelyReason)9, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => JobText.SafelyWhy(SafelyReason.Heard, 4));
+    }
+
+    [Fact]
+    public void SafelyLineSaysEachChange()
+    {
+        Assert.Equal("work: player 1 does it all safely from step 1", JobText.SafelyLine(new SafelyChange(1, SafelyChangeKind.Started, 1, SafelyReason.None)));
+        Assert.Equal(
+            "work: player 1 stopped doing it all safely: someone within 30 m can hear",
+            JobText.SafelyLine(new SafelyChange(1, SafelyChangeKind.Stopped, 2, SafelyReason.Heard)));
+        Assert.Equal(
+            "work: player 2 may not do it all safely: a clock is running",
+            JobText.SafelyLine(new SafelyChange(2, SafelyChangeKind.Refused, 1, SafelyReason.Clock)));
+        Assert.Equal(
+            "work: player 1 stopped doing it all safely: the job is done",
+            JobText.SafelyLine(new SafelyChange(1, SafelyChangeKind.Stopped, 5, SafelyReason.Done)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => JobText.SafelyLine(new SafelyChange(0, SafelyChangeKind.Started, 1, SafelyReason.None)));
+    }
+
+    [Fact]
+    public void EveryNewSafelyLineFits()
+    {
+        for (var done = 0; done < Silo.Steps.Count; done++)
+        {
+            var seconds = Silo.Steps[done].Safe.Seconds;
+            Assert.True(JobText.Work(done, seconds, true, JobPause.None, false, WorkWay.Safe, 1000, false, true).Length <= 72);
+            foreach (var why in new[] { SafelyReason.NotAtSilo, SafelyReason.OtherHand, SafelyReason.Clock, SafelyReason.Heard, SafelyReason.Disturbance, SafelyReason.Pressed, SafelyReason.ByHand, SafelyReason.Done })
+            {
+                Assert.True(JobText.Work(done, 0, false, JobPause.None, false, WorkWay.Safe, 1000, false, false, why).Length <= 72);
+            }
+        }
+
+        Assert.Equal(
+            "doing it all safely, K stops: break the casing, 120 of 120 s",
+            JobText.Work(0, 120, true, JobPause.None, false, WorkWay.Safe, 1000, false, true));
+        Assert.Equal(
+            "doing it all safely, K stops: release the vessel, 90 of 90 s",
+            JobText.Work(2, 90, true, JobPause.None, false, WorkWay.Safe, 1000, false, true));
+    }
+
+    [Fact]
+    public void ADoneSiloIgnoresARun() =>
+        Assert.Equal(
+            JobText.Work(4, 0, false, JobPause.None, false, WorkWay.Fast, 900),
+            JobText.Work(4, 0, false, JobPause.None, false, WorkWay.Fast, 900, false, true, SafelyReason.Done));
+
+    [Fact]
+    public void KAsksOnlyWithoutF()
+    {
+        Assert.True(JobText.AsksSafely(true, false));
+        Assert.False(JobText.AsksSafely(true, true));
+        Assert.False(JobText.AsksSafely(false, false));
     }
 }

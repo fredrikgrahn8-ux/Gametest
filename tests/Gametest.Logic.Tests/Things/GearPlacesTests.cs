@@ -99,4 +99,13 @@ public class GearPlacesTests
             Assert.False(GearPlaces.Goes(ThingKind.Torch, place));
         }
     }
+
+    [Fact]
+    public void ASwapTakesFourSeconds()
+    {
+        Assert.Equal(4, GearPlaces.SwapSeconds);
+        Assert.Equal(4, GearPlaces.SecondsOf(new GearMove(8, GearPlace.None, GearPlace.Tool, 140, 7)));
+        Assert.Equal(3, GearPlaces.SecondsOf(new GearMove(8, GearPlace.None, GearPlace.Tool, 140)));
+        Assert.Equal(10, GearPlaces.SecondsOf(new GearMove(6, GearPlace.None, GearPlace.ChestPlate, 140)));
+    }
 }

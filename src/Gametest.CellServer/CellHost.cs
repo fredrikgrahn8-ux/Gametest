@@ -46,6 +46,8 @@ public sealed class CellHost
     /// </summary>
     public const uint KeptTurns = 100;
 
+    private const int ServerTurnsPerSecond = 1000 / TurnClock.TurnMilliseconds;
+
     private static readonly TimeSpan TurnLength = TimeSpan.FromMilliseconds(TurnClock.TurnMilliseconds);
     private static readonly TimeSpan ReportEvery = TimeSpan.FromSeconds(1);
 
@@ -306,6 +308,18 @@ public sealed class CellHost
                 : string.Create(CultureInfo.InvariantCulture, $"work: player {playerId} done step {step} of the silo, {WorkWays.Name(way)}"));
         }
 
+        // A change of the silo's hand, after the steps done: the first hand the silo ever has gets no line.
+        foreach (var change in cell.HandsChanged)
+        {
+            log.WriteLine(JobText.HandLine(change, ServerTurnsPerSecond));
+        }
+
+        // A change of a safe run, after the changes of hands: a stop first, then the asks in ascending player id.
+        foreach (var change in cell.SafelyChanged)
+        {
+            log.WriteLine(JobText.SafelyLine(change));
+        }
+
         // A countdown that came is the row of its step and way, so the comes line tells that row's own seconds.
         foreach (var (playerId, step, way, kind, change) in cell.Disturbed)
         {
@@ -317,7 +331,7 @@ public sealed class CellHost
                 DisturbanceChange.Gone => string.Create(
                     CultureInfo.InvariantCulture,
                     $"disturbance: player {playerId}, step {step} of the silo, {WorkWays.Name(way)}: {DisturbanceText.Name(kind)} is gone"),
-                _ => string.Create(CultureInfo.InvariantCulture, $"disturbance: player {playerId} did not answer {DisturbanceText.Name(kind)}: {DisturbanceText.Consequence(kind, step)}"),
+                _ => string.Create(CultureInfo.InvariantCulture, $"disturbance: player {playerId} did not answer {DisturbanceText.Name(kind)}: {DisturbanceText.Consequence(kind, step)}{Missing(playerId, kind)}"),
             });
         }
 
@@ -369,7 +383,9 @@ public sealed class CellHost
 
         foreach (var (playerId, move) in ended)
         {
-            log.WriteLine(string.Create(CultureInfo.InvariantCulture, $"gear: player {playerId} put thing {move.Thing} in place {(byte)move.To}"));
+            log.WriteLine(move.IsSwap
+                ? string.Create(CultureInfo.InvariantCulture, $"gear: player {playerId} swapped thing {move.Out} for thing {move.Thing} in place {(byte)move.To}")
+                : string.Create(CultureInfo.InvariantCulture, $"gear: player {playerId} put thing {move.Thing} in place {(byte)move.To}"));
         }
 
         await BookAsync(turn, cancellation).ConfigureAwait(false);
@@ -504,6 +520,14 @@ public sealed class CellHost
         }
 
         loadsToAsk.Clear();
+    }
+
+    // What the unanswered line adds about the answering tool, read in the same turn: not packed, in the backpack, still
+    // coming to hand, or nothing when it was in hand.
+    private string Missing(int playerId, DisturbanceKind kind)
+    {
+        var tool = Gametest.Logic.Things.ToolAbilities.ToolOf(DisturbanceText.Answer(kind, cell.SiloNumbers));
+        return DisturbanceText.Missing(cell.ToolWhereOf(playerId, tool), tool);
     }
 
     /// <summary>
@@ -1043,7 +1067,7 @@ public sealed class CellHost
 
                 break;
             case IncomingKind.State:
-                // Everything a client sends comes on this subject: its states, and Mark, ClearMark, Fire, PickUp, PutDown, GiveThing, PlaceThing and UseAbility.
+                // Everything a client sends comes on this subject: its states, and Mark, ClearMark, Fire, PickUp, PutDown, GiveThing, PlaceThing, UseAbility and DoSafely.
                 if (TryDecodeEnvelope(item.Data) is { } envelope && TryDecodeFromClient(envelope.Payload) is { } fromClient)
                 {
                     // The route still leads here: a hand-over kept for the player is not yet known to be adopted.
@@ -1143,6 +1167,11 @@ public sealed class CellHost
                                 }
                             }
                         }
+                    }
+                    else if (fromClient is DoSafely ask)
+                    {
+                        // Only noted: the next counting Work decides it, and the next JobNow answers.
+                        cell.AskSafely(envelope.PlayerId, ask.On);
                     }
                     else if (fromClient is Fire)
                     {
@@ -1314,7 +1343,8 @@ public sealed class CellHost
         AddJob(handOver.PlayerId, toPlayers);
     }
 
-    // The fresh job of a member adopted or taken up here (Ruling 4), so the client stops showing the old cell's work.
+    // The silo's job as this cell holds it, for a member welcomed, adopted or taken up here, so the client stops showing
+    // the old cell's work.
     private void AddJob(int playerId, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
     {
         if (cell.Silo && cell.JobOf(playerId) is { } job)

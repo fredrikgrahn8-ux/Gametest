@@ -145,8 +145,11 @@ public static class JobText
     /// <param name="held">Whether the work key is held.</param>
     /// <param name="way">The chosen way.</param>
     /// <param name="ore">The ore in the silo.</param>
+    /// <param name="otherHand">Whether the step in progress was begun by another hand, so that working it starts it over.</param>
+    /// <param name="safely">Whether the player is doing it all safely.</param>
+    /// <param name="why">Why a safe run was refused or stopped.</param>
     /// <returns>The line.</returns>
-    public static string Work(int stepsDone, int secondsDone, bool working, JobPause pause, bool held, WorkWay way, int ore)
+    public static string Work(int stepsDone, int secondsDone, bool working, JobPause pause, bool held, WorkWay way, int ore, bool otherHand = false, bool safely = false, SafelyReason why = SafelyReason.None)
     {
         var steps = Silo.Steps;
         if (stepsDone >= steps.Count)
@@ -166,14 +169,103 @@ public static class JobText
             return "stand still to work";
         }
 
+        if (held && pause == JobPause.HandsBusy)
+        {
+            return "swapping tools: the work waits";
+        }
+
+        if (held && pause == JobPause.OtherHand)
+        {
+            return "another hand is on the silo: the work waits";
+        }
+
+        if (safely)
+        {
+            var safe = steps[stepsDone].Safe;
+            return string.Create(CultureInfo.InvariantCulture, $"doing it all safely, K stops: {safe.Name}, {secondsDone} of {safe.Seconds} s");
+        }
+
         if (working)
         {
             return string.Create(CultureInfo.InvariantCulture, $"working: {step.Name}, {wayName}, {secondsDone} of {step.Seconds} s");
         }
 
+        if (why != SafelyReason.None)
+        {
+            return $"not doing it all safely: {SafelyWhy(why, stepsDone)}";
+        }
+
+        if (otherHand)
+        {
+            return $"hold F to {step.Name}, {wayName}: begun by another hand, it starts over";
+        }
+
         return secondsDone > 0
             ? string.Create(CultureInfo.InvariantCulture, $"let go: {step.Name}, {wayName}, stays at {secondsDone} of {step.Seconds} s")
             : $"hold F to {step.Name}, {wayName}";
+    }
+
+    /// <summary>Why a safe run was refused or stopped, in words.</summary>
+    /// <param name="reason">The reason.</param>
+    /// <param name="stepsDone">How many steps are done; for <see cref="SafelyReason.Heard"/> 0 to 3.</param>
+    /// <returns>The words.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The reason is none or unknown, or Heard with <paramref name="stepsDone"/> not 0 to 3.</exception>
+    public static string SafelyWhy(SafelyReason reason, int stepsDone) => reason switch
+    {
+        SafelyReason.NotAtSilo => "not at the silo",
+        SafelyReason.OtherHand => "another hand is on the silo",
+        SafelyReason.Clock => "a clock is running",
+        SafelyReason.Heard => string.Create(
+            CultureInfo.InvariantCulture,
+            $"someone within {Safely.HearingCm(HeardStep(stepsDone)) / CentimetresPerMetre} m can hear"),
+        SafelyReason.Disturbance => "a disturbance counts",
+        SafelyReason.Pressed => "K pressed",
+        SafelyReason.ByHand => "worked by hand",
+        SafelyReason.Done => "the job is done",
+        _ => throw new ArgumentOutOfRangeException(nameof(reason), reason, "not a reason that is told"),
+    };
+
+    /// <summary>The words for a change of a safe run.</summary>
+    /// <param name="change">The change.</param>
+    /// <returns>The line.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><see cref="SafelyChange.PlayerId"/> is below 1.</exception>
+    public static string SafelyLine(SafelyChange change)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(change.PlayerId, 1);
+        return change.Kind switch
+        {
+            SafelyChangeKind.Started => string.Create(CultureInfo.InvariantCulture, $"work: player {change.PlayerId} does it all safely from step {change.Step}"),
+            SafelyChangeKind.Stopped => string.Create(CultureInfo.InvariantCulture, $"work: player {change.PlayerId} stopped doing it all safely: {SafelyWhy(change.Reason, change.Step - 1)}"),
+            SafelyChangeKind.Refused => string.Create(CultureInfo.InvariantCulture, $"work: player {change.PlayerId} may not do it all safely: {SafelyWhy(change.Reason, change.Step - 1)}"),
+            _ => throw new ArgumentOutOfRangeException(nameof(change), change.Kind, "not a kind of change"),
+        };
+    }
+
+    /// <summary>Whether the safe key asks this frame: K pressed while the work key is not held.</summary>
+    /// <param name="keyPressed">Whether K was pressed.</param>
+    /// <param name="workHeld">Whether the work key is held.</param>
+    /// <returns>True when it asks.</returns>
+    public static bool AsksSafely(bool keyPressed, bool workHeld) => keyPressed && !workHeld;
+
+    private static JobStep HeardStep(int stepsDone)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(stepsDone);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(stepsDone, Silo.Steps.Count);
+        return Silo.Steps[stepsDone];
+    }
+
+    /// <summary>The words for a change of the silo's hand.</summary>
+    /// <param name="change">The change.</param>
+    /// <param name="turnsPerSecond">The server's turns per second, at least 1.</param>
+    /// <returns>The line.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><see cref="HandChange.From"/> or <paramref name="turnsPerSecond"/> is below 1.</exception>
+    public static string HandLine(HandChange change, int turnsPerSecond)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(change.From, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(turnsPerSecond, 1);
+        return change.TurnsDoneOver > 0
+            ? string.Create(CultureInfo.InvariantCulture, $"work: player {change.To} takes over step {change.Step} of the silo from player {change.From}: {change.TurnsDoneOver / turnsPerSecond} s done over")
+            : string.Create(CultureInfo.InvariantCulture, $"work: player {change.To} goes on with step {change.Step} of the silo after player {change.From}");
     }
 
     /// <summary>Whether the way changes this frame: Q, or the stick pressed while the work key is held.</summary>

@@ -48,12 +48,23 @@ public class ThingPickTests
     private static readonly CrateRecipe Torch = GearThings.CuttingTorch;
 
     [Fact]
-    public void HandPutsBackTheToolInHand()
+    public void HandWithNoToolInTheToolHandAsksTheServer()
     {
-        Assert.Equal((5, (byte)0), ThingPick.ForHand([5, 6], [Tool, Torch], [17, 0], 0));
         Assert.Equal((0, (byte)17), ThingPick.ForHand([5, 6], [Crate, Crate], [0, 3], 0));
         Assert.Equal((0, (byte)17), ThingPick.ForHand([5, 6], [Crate, Crate], null, 0));
     }
+
+    [Fact]
+    public void HandWithTwoToolsSwaps()
+    {
+        Assert.Equal((6, (byte)17), ThingPick.ForHand([5, 6], [Tool, Torch], [17, 0], 0));
+        Assert.Equal((4, (byte)17), ThingPick.ForHand([5, 6, 4], [Tool, Torch, Tool], [0, 17, 0], 0));
+        Assert.Equal((6, (byte)17), ThingPick.ForHand([5, 6, 4], [Tool, Torch, Tool], [17, 0, 0], 0));
+    }
+
+    [Fact]
+    public void HandWithOneToolPutsItBack() =>
+        Assert.Equal((5, (byte)0), ThingPick.ForHand([5, 4], [Tool, Crate], [17, 0], 0));
 
     [Fact]
     public void HandTakesTheNextToolAfterTheLastHeld()
