@@ -59,8 +59,8 @@ public partial class Bench : Control
     private int shownCount;
     private TargetView? target;
 
-    // How used the target was when its view was last closed, and which copy; null before that.
-    private Wear? lastWear;
+    // What the target was made of when its view was last closed, how used it was, and which copy; null before that.
+    private (CarbineMix Mix, Wear Wear)? left;
     private Button targetButton = null!;
     private OptionButton forms = null!;
     private Label overall = null!;
@@ -230,7 +230,7 @@ public partial class Bench : Control
         Clear(SingleFrame);
         view.Visible = false;
         targetButton.SetPressedNoSignal(true);
-        target = new TargetView(scripted, lastWear);
+        target = new TargetView(scripted, left);
         view.GetParent().AddChild(target);
         target.FormSwitched += OfferForms;
         OfferForms();
@@ -241,7 +241,7 @@ public partial class Bench : Control
     {
         if (target is not null)
         {
-            lastWear = target.Worn with { Only = null };
+            left = target.Left with { Wear = target.Left.Wear with { Only = null } };
             target.Free();
         }
 

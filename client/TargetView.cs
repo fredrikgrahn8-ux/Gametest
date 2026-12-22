@@ -6,8 +6,10 @@ using Godot;
 namespace Gametest.Client;
 
 /// <summary>
-/// The bench's view of the detailed carbine (<see cref="CarbineTarget"/>), a trial and not approved: a line of switches
-/// and figures over a 3D view with a perspective camera. The carbine is turned as if held in the hand: the camera and
+/// The bench's view of the detailed carbine (<see cref="CarbineTarget"/>), a trial and not approved: lists, switches
+/// and figures over a 3D view with a perspective camera. In the lists it is mixed from the library's examples, parts and
+/// finishes, or at random (<see cref="MixPickers"/>), and a line of text says what it is made of; the button family shows all the
+/// examples side by side (<see cref="FamilyView"/>). The carbine is turned as if held in the hand: the camera and
 /// the light stand still, so what is seen is always lit from the viewer's upper left. The left mouse button turns it,
 /// the wheel zooms, the right or the middle button moves it, and a double click goes back to the start view, obliquely
 /// from the front right. A slider wears the target, from new to hard used, and a button takes another copy, which has
@@ -56,9 +58,6 @@ public partial class TargetView : VBoxContainer
     // What a frame may take for 30 a second, in milliseconds.
     private const int EnoughMs = 33;
 
-    private const float NearMetres = 0.02f;
-    private const float FarMetres = 10f;
-
     // The start view's picture is this many times as wide as the carbine in it.
     private const float StartMargin = 1.05f;
 
@@ -72,7 +71,7 @@ public partial class TargetView : VBoxContainer
 
     // From this part of the start distance and nearer the camera looks straight at the pivot; at the start distance it
     // has stepped aside so that the whole carbine is in the middle.
-    private const float AsideEnds = 0.4f;
+    internal const float AsideEnds = 0.4f;
 
     // How far outside the carbine's bounds the pivot can be moved.
     private const float PanMetres = 0.12f;
@@ -92,14 +91,20 @@ public partial class TargetView : VBoxContainer
     private double workMs;
     private int workFrames;
     private double workSeconds;
+    private HBoxContainer formSwitch = null!;
+    private MixPickers pickers = null!;
+    private Button familyButton = null!;
+    private LineEdit mixLine = null!;
+    private Button copyLine = null!;
     private SubViewportContainer view = null!;
-    private SubViewport viewport = null!;
-    private WorldEnvironment world = null!;
-    private Godot.Environment sheetLook = null!;
-    private DirectionalLight3D sheetLight = null!;
-    private DirectionalLight3D sun = null!;
-    private Camera3D camera = null!;
-    private Node3D held = null!;
+    private TargetStage stage = null!;
+    private FamilyView family = null!;
+    private CarbineRecipe recipe = CarbineBench.Middle();
+    private CarbineStyle style = CarbineStyle.Chosen;
+
+    // Whether the family is shown and not one carbine; what changed meanwhile is then built when that one is shown again.
+    private bool showsFamily;
+    private bool stale;
 
     // Whether a build has come through, so that the camera has been placed.
     private bool everShown;
@@ -107,6 +112,7 @@ public partial class TargetView : VBoxContainer
     private Node3D? target;
     private Aabb bounds;
     private List<Vector3> points = [];
+    private List<Vector3> todaysPoints = [];
     private bool showsTarget = true;
     private bool daylight = true;
     private Wear wear = new(Wear.Marks[StartMark].Condition, 1);
@@ -133,13 +139,13 @@ public partial class TargetView : VBoxContainer
     {
     }
 
-    /// <summary>A view of the target, as used as <paramref name="worn"/>, or carried without it.</summary>
+    /// <summary>A view of the target as it was left, or of the standard, carried.</summary>
     /// <param name="scripted">Whether the command line opened it, whose options are then followed.</param>
-    /// <param name="worn">How used the target was when a view was last closed.</param>
-    internal TargetView(bool scripted, Wear? worn)
+    /// <param name="left">What the target was made of and how used it was when a view was last closed.</param>
+    internal TargetView(bool scripted, (CarbineMix Mix, Wear Wear)? left)
     {
         this.scripted = scripted;
-        wear = worn ?? wear;
+        (mix, wear) = left ?? (mix, wear);
         if (scripted)
         {
             var args = OS.GetCmdlineUserArgs();
@@ -185,8 +191,8 @@ public partial class TargetView : VBoxContainer
     /// <summary>The switch between today's carbine and the target was changed.</summary>
     public event Action? FormSwitched;
 
-    /// <summary>How used the target is, and which copy.</summary>
-    internal Wear Worn => wear;
+    /// <summary>What the target is made of, how used it is, and which copy.</summary>
+    internal (CarbineMix Mix, Wear Wear) Left => (mix, wear);
 
     /// <summary>Whether the target is shown, and not today's carbine.</summary>
     public bool ShowsTarget => showsTarget;
@@ -204,8 +210,7 @@ public partial class TargetView : VBoxContainer
         AddChild(BuildLine());
         BuildView();
         ApplyLight();
-        OfferWear();
-        RenderingServer.ViewportSetMeasureRenderTime(viewport.GetViewportRid(), true);
+        Offer();
         RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
     }
 
@@ -215,10 +220,10 @@ public partial class TargetView : VBoxContainer
     /// </summary>
     public override void _Process(double delta)
     {
-        var (own, window) = (viewport.GetViewportRid(), GetViewport().GetViewportRid());
-        var graphics = RenderingServer.ViewportGetMeasuredRenderTimeGpu(own) + RenderingServer.ViewportGetMeasuredRenderTimeGpu(window);
-        var processor = RenderingServer.GetFrameSetupTimeCpu()
-            + RenderingServer.ViewportGetMeasuredRenderTimeCpu(own) + RenderingServer.ViewportGetMeasuredRenderTimeCpu(window);
+        var window = GetViewport().GetViewportRid();
+        var (graphics, processor) = showsFamily ? family.FrameMs : stage.FrameMs;
+        graphics += RenderingServer.ViewportGetMeasuredRenderTimeGpu(window);
+        processor += RenderingServer.GetFrameSetupTimeCpu() + RenderingServer.ViewportGetMeasuredRenderTimeCpu(window);
         workMs += Math.Max(graphics, processor);
         workFrames++;
         workSeconds += delta;
@@ -235,28 +240,57 @@ public partial class TargetView : VBoxContainer
     {
         DropCarbines();
         RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), false);
-        world.Environment = null;
-        sheetLook.Dispose();
+        stage.Dispose();
         scene.Dispose();
     }
 
     /// <summary>
     /// Shows the recipe's two carbines, today's in <paramref name="style"/>, in place of those shown. The camera
-    /// follows their size, in or out, unless it has been zoomed or moved by hand.
+    /// follows their size, in or out, unless it has been zoomed or moved by hand. While the family is shown it is that
+    /// one that follows the recipe.
     /// </summary>
     public void ShowCarbines(CarbineRecipe recipe, CarbineStyle style)
     {
-        var first = !everShown;
+        (this.recipe, this.style) = (recipe, style);
+        if (showsFamily)
+        {
+            stale = true;
+            family.Show(recipe, wear, daylight);
+            return;
+        }
+
         DropCarbines();
-
-        var form = WornForm.Of(recipe, mix);
-        var parts = form.Parts;
-
         var todays = CarbineForm.Build(recipe, style);
         try
         {
-            target = scene.AddTarget(held, form, wear);
-            today = scene.AddToday(held, todays);
+            today = scene.AddToday(stage.Held, todays);
+        }
+        catch
+        {
+            DropCarbines();
+            throw;
+        }
+
+        todaysPoints = TargetScene.Corners(todays.Select(p => p.Mesh));
+        ShowMix();
+    }
+
+    /// <summary>Builds the target of this mix, in place of the one that is shown; today's carbine stays.</summary>
+    private void ShowMix()
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var first = !everShown;
+        var form = WornForm.Of(recipe, mix);
+        var old = target;
+        target = null;
+        if (old is not null)
+        {
+            scene.Remove(old);
+        }
+
+        try
+        {
+            target = scene.AddTarget(stage.Held, form, wear);
         }
         catch
         {
@@ -266,7 +300,8 @@ public partial class TargetView : VBoxContainer
         }
 
         everShown = true;
-        points = TargetScene.Corners(parts.Select(p => p.Mesh).Concat(todays.Select(p => p.Mesh)));
+        stale = false;
+        points = [.. TargetScene.Corners(form.Parts.Select(p => p.Mesh)), .. todaysPoints];
         bounds = TargetScene.Bounds(points);
         ApplyForm();
         if (first)
@@ -287,29 +322,105 @@ public partial class TargetView : VBoxContainer
 
         Place();
 
-        var triangles = parts.Sum(p => p.Mesh.Indices.Length / 3);
-        var ms = Math.Ceiling(form.BuildMs);
+        var triangles = form.Parts.Sum(p => p.Mesh.Indices.Length / 3);
         var shown = triangles.ToString("#,0", CultureInfo.InvariantCulture).Replace(',', ' ');
+        var ready = clock.Elapsed.TotalMilliseconds;
         figures.Text = string.Create(
-            CultureInfo.InvariantCulture, $"target: {parts.Count} parts, {shown} triangles, built in {ms:F0} ms");
+            CultureInfo.InvariantCulture, $"target: {form.Parts.Count} parts, {shown} triangles, ready in {ready:F0} ms");
         if (scripted && first)
         {
             GD.Print(string.Create(
-                CultureInfo.InvariantCulture, $"bench: target, {parts.Count} parts, {triangles} triangles, built in {ms:F0} ms"));
+                CultureInfo.InvariantCulture,
+                $"bench: target, {form.Parts.Count} parts, {triangles} triangles, built in {Math.Ceiling(form.BuildMs):F0} ms"));
+        }
+
+        if (first)
+        {
+            // .NET translates the code of a part the first time that it is built, which takes longer than to build it. Done
+            // beside, while the first carbine is looked at, no click has to wait for it. What is built is let go.
+            var layout = new CarbineLayout(recipe);
+            _ = Task.Run(() => CarbineLibrary.All.Sum(part => part.Build(layout).Count() + part.Wears(layout).Count()));
+        }
+    }
+
+    /// <summary>Shows another mix. A new finish alone is only painted on; and from the family it goes back to the one carbine.</summary>
+    private void Use(CarbineMix asked)
+    {
+        var sameParts = asked.Parts.All.SequenceEqual(mix.Parts.All);
+        mix = asked;
+        pickers.Show(mix);
+        SayMix();
+        if (showsFamily)
+        {
+            stale |= !sameParts;
+            // Paints or builds it.
+            familyButton.ButtonPressed = false;
+        }
+        else if (!sameParts || target is null)
+        {
+            ShowMix();
+        }
+        else
+        {
+            scene.Paint(target, recipe, mix);
+        }
+    }
+
+    /// <summary>Any parts and any finish, but not what is shown already, and another copy.</summary>
+    private void Surprise()
+    {
+        var other = mix;
+        while (other.Parts.All.SequenceEqual(mix.Parts.All) && other.Finish == mix.Finish)
+        {
+            other = CarbineMix.Random(count => GD.RandRange(0, count - 1));
+        }
+
+        wear = wear with { Seed = (wear.Seed + 1) & 0xffff };
+        Use(other);
+        Use(wear);
+    }
+
+    /// <summary>The line to write down, of what is shown.</summary>
+    private void SayMix() => mixLine.Text = showsFamily
+        ? string.Create(CultureInfo.InvariantCulture, $"family: {string.Join(", ", CarbineLibrary.Examples.Select(e => e.Name))}, {wear.Condition:F2}")
+        : mix.Line(wear.Condition, wear.Seed);
+
+    /// <summary>Changes between the one carbine and the whole family.</summary>
+    private void ShowFamily(bool on)
+    {
+        showsFamily = on;
+        family.Visible = on;
+        view.Visible = !on;
+        Offer();
+        SayMix();
+        if (on)
+        {
+            family.Show(recipe, wear, daylight);
+            figures.Text = $"family: {CarbineLibrary.Examples.Count} examples";
+        }
+        else if (stale || target is null)
+        {
+            ShowCarbines(recipe, style);
+        }
+        else
+        {
+            scene.Paint(target, recipe, mix);
+            TargetScene.ShowWear(target, wear);
+            Refit();
+            Place();
         }
     }
 
     private void DropCarbines()
     {
-        // All that is held, also what an unfinished build has put there.
-        foreach (var form in held.GetChildren())
+        // All that is held, also what an unfinished build has put there; the family's go on.
+        foreach (var form in stage.Held.GetChildren().OfType<Node3D>())
         {
-            form.Free();
+            scene.Remove(form);
         }
 
         target = null;
         today = null;
-        scene.DropMeshes();
     }
 
     private MarginContainer BuildLine()
@@ -321,43 +432,69 @@ public partial class TargetView : VBoxContainer
         }
 
         var lines = new VBoxContainer();
-        lines.AddThemeConstantOverride("separation", 8);
+        lines.AddThemeConstantOverride("separation", 6);
         margin.AddChild(lines);
-        var switches = new HBoxContainer();
-        switches.AddThemeConstantOverride("separation", 28);
-        switches.AddChild(NewSwitch("today", "target", showsTarget, on =>
+
+        pickers = new MixPickers(mix);
+        pickers.Picked += Use;
+        pickers.Surprised += Surprise;
+        familyButton = new Button { Text = "family", ToggleMode = true, SizeFlagsVertical = SizeFlags.ShrinkEnd };
+        familyButton.Toggled += ShowFamily;
+        pickers.AddChild(familyButton);
+        lines.AddChild(pickers);
+
+        var said = new HBoxContainer();
+        said.AddThemeConstantOverride("separation", 12);
+        mixLine = new LineEdit { Editable = false, SelectAllOnFocus = true, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        mixLine.AddThemeColorOverride("font_uneditable_color", new Color(1, 1, 1, 0.9f));
+        said.AddChild(mixLine);
+        copyLine = new Button { Text = "copy line" };
+        copyLine.Pressed += () => DisplayServer.ClipboardSet(mixLine.Text);
+        said.AddChild(copyLine);
+        lines.AddChild(said);
+
+        var switches = new HFlowContainer();
+        switches.AddThemeConstantOverride("h_separation", 28);
+        switches.AddThemeConstantOverride("v_separation", 0);
+        formSwitch = NewSwitch("today", "target", showsTarget, on =>
         {
             showsTarget = on;
             ApplyForm();
-            OfferWear();
+            Offer();
             FormSwitched?.Invoke();
-        }));
+        });
+        switches.AddChild(formSwitch);
         switches.AddChild(NewSwitch("sheet light", "daylight", daylight, on =>
         {
             daylight = on;
             ApplyLight();
         }));
+        switches.AddChild(BuildWear());
         lines.AddChild(switches);
-        lines.AddChild(BuildWear());
+
+        var told = new HFlowContainer();
+        told.AddThemeConstantOverride("h_separation", 28);
+        told.AddThemeConstantOverride("v_separation", 0);
         figures = new Label();
-        lines.AddChild(figures);
+        told.AddChild(figures);
         frameTime = new Label { Text = "a frame: ..." };
-        lines.AddChild(frameTime);
-        lines.AddChild(new Label
+        told.AddChild(frameTime);
+        told.AddChild(new Label
         {
-            Text = "Drag turns, the wheel zooms, right-drag moves, a double click goes back to the start.",
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            Text = "Drag turns, the wheel zooms, right-drag moves, a double click goes back.",
+            Modulate = new Color(1, 1, 1, 0.7f),
         });
+        lines.AddChild(told);
         return margin;
     }
 
     /// <summary>The slider for the condition with its marks under it, its number, and the button for another copy.</summary>
     private HBoxContainer BuildWear()
     {
-        var row = new HBoxContainer();
+        var row = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         row.AddThemeConstantOverride("separation", 12);
         row.AddChild(new Label { Text = "condition", SizeFlagsVertical = SizeFlags.ShrinkBegin });
-        condition = new HSlider { MinValue = 0, MaxValue = 1, Step = 0.01, Value = wear.Condition, CustomMinimumSize = new Vector2(420, 0) };
+        condition = new HSlider { MinValue = 0, MaxValue = 1, Step = 0.01, Value = wear.Condition, CustomMinimumSize = new Vector2(300, 0) };
         condition.ValueChanged += value => Use(wear with { Condition = (float)value });
         var under = new Control { CustomMinimumSize = new Vector2(0, 30) };
         foreach (var (word, at) in Wear.Marks)
@@ -379,7 +516,7 @@ public partial class TargetView : VBoxContainer
         }
 
         under.Resized += PlaceMarks;
-        var scale = new VBoxContainer();
+        var scale = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         scale.AddThemeConstantOverride("separation", 0);
         scale.AddChild(condition);
         scale.AddChild(under);
@@ -401,14 +538,22 @@ public partial class TargetView : VBoxContainer
         wear = asked;
         conditionShown.Text = wear.Condition.ToString("F2", CultureInfo.InvariantCulture);
         copyShown.Text = $"copy {wear.Seed}";
-        if (target is not null)
+        SayMix();
+        if (showsFamily)
+        {
+            family.Use(wear);
+        }
+        else if (target is not null)
         {
             TargetScene.ShowWear(target, wear);
         }
     }
 
-    /// <summary>The wear is the target's, and can be changed when that one is shown.</summary>
-    private void OfferWear()
+    /// <summary>
+    /// The parts, the finish and the wear are the target's, and can be changed when that one is shown. The family has only
+    /// targets.
+    /// </summary>
+    private void Offer()
     {
         var reason = showsTarget ? "" : "the target only";
         condition.Editable = showsTarget;
@@ -419,12 +564,21 @@ public partial class TargetView : VBoxContainer
         }
 
         condition.TooltipText = reason;
+        pickers.Offer(showsTarget, reason);
+        familyButton.Disabled = !showsTarget;
+        familyButton.TooltipText = reason;
+        mixLine.Modulate = new Color(1, 1, 1, showsTarget ? 1f : 0.45f);
+        copyLine.Disabled = !showsTarget;
+        copyLine.TooltipText = reason;
+        var toggle = formSwitch.GetChildren().OfType<CheckButton>().Single();
+        toggle.Disabled = showsFamily;
+        toggle.TooltipText = showsFamily ? "not in the family" : "";
     }
 
     /// <summary>A switch between two words; the word that holds is lit and the other dimmed.</summary>
     private static HBoxContainer NewSwitch(string off, string on, bool isOn, Action<bool> changed)
     {
-        var row = new HBoxContainer();
+        var row = new HBoxContainer { SizeFlagsVertical = SizeFlags.ShrinkBegin };
         var offWord = new Label { Text = off };
         var onWord = new Label { Text = on };
         var button = new CheckButton { ButtonPressed = isOn };
@@ -446,7 +600,7 @@ public partial class TargetView : VBoxContainer
         return row;
     }
 
-    /// <summary>The 3D view with its own world: both lights and both looks, of which one of each is used at a time.</summary>
+    /// <summary>The 3D view of one carbine, and in the same place, hidden, that of the family.</summary>
     private void BuildView()
     {
         view = new SubViewportContainer
@@ -459,20 +613,9 @@ public partial class TargetView : VBoxContainer
         view.GuiInput += OnInput;
         view.Resized += OnResized;
 
-        viewport = new SubViewport { OwnWorld3D = true, Msaa3D = TargetScene.Smoothing };
-        view.AddChild(viewport);
-
-        world = new WorldEnvironment { Environment = new Godot.Environment() };
-        viewport.AddChild(world);
-        sheetLight = CarbineScene.AddLight(viewport);
-        CarbineScene.ShowLit(world, sheetLight, []);
-        sheetLook = world.Environment;
-
-        sun = TargetScene.AddSun(viewport);
-        camera = new Camera3D { Fov = TargetScene.FieldOfViewDegrees, Near = NearMetres, Far = FarMetres };
-        viewport.AddChild(camera);
-        held = new Node3D();
-        viewport.AddChild(held);
+        stage = new TargetStage(scene, view);
+        family = new FamilyView(scene) { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill, Visible = false };
+        AddChild(family);
     }
 
     private void ApplyForm()
@@ -486,9 +629,8 @@ public partial class TargetView : VBoxContainer
 
     private void ApplyLight()
     {
-        world.Environment = daylight ? scene.Daylight : sheetLook;
-        sun.Visible = daylight;
-        sheetLight.Visible = !daylight;
+        stage.Light(daylight);
+        family.Light(daylight);
     }
 
     private void OnInput(InputEvent e)
@@ -498,15 +640,11 @@ public partial class TargetView : VBoxContainer
             case InputEventMouseButton { Pressed: true, DoubleClick: true, ButtonIndex: MouseButton.Left }:
                 GoToStart();
                 break;
-            case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp } wheel:
-                Zoom(-Notches(wheel));
-                break;
-            case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelDown } wheel:
-                Zoom(Notches(wheel));
+            case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown } wheel:
+                Zoom(ZoomBy(wheel));
                 break;
             case InputEventMouseMotion motion when (motion.ButtonMask & MouseButtonMask.Left) != 0:
-                yaw = Mathf.Wrap(yaw + motion.Relative.X * RadiansPerPixel, -Mathf.Pi, Mathf.Pi);
-                pitch = Math.Clamp(pitch + motion.Relative.Y * RadiansPerPixel, -SteepestPitch, SteepestPitch);
+                (yaw, pitch) = Turned(yaw, pitch, motion.Relative);
                 break;
             case InputEventMouseMotion motion when (motion.ButtonMask & (MouseButtonMask.Right | MouseButtonMask.Middle)) != 0:
                 Pan(motion.Relative);
@@ -519,14 +657,20 @@ public partial class TargetView : VBoxContainer
         Place();
     }
 
-    /// <summary>A wheel's step in notches; a fine wheel gives parts of one.</summary>
-    private static float Notches(InputEventMouseButton wheel) => wheel.Factor > 0 ? wheel.Factor : 1f;
+    /// <summary>How many times as far away a turn of the wheel takes one; a fine wheel gives parts of a notch.</summary>
+    internal static float ZoomBy(InputEventMouseButton wheel) =>
+        MathF.Pow(ZoomPerNotch, (wheel.ButtonIndex == MouseButton.WheelUp ? -1 : 1) * (wheel.Factor > 0 ? wheel.Factor : 1f));
 
-    private void Zoom(float notches)
+    /// <summary>The angles after the pointer has been dragged so far.</summary>
+    internal static (float Yaw, float Pitch) Turned(float yaw, float pitch, Vector2 dragged) => (
+        Mathf.Wrap(yaw + dragged.X * RadiansPerPixel, -Mathf.Pi, Mathf.Pi),
+        Math.Clamp(pitch + dragged.Y * RadiansPerPixel, -SteepestPitch, SteepestPitch));
+
+    private void Zoom(float times)
     {
         // From what is seen: the wish may be nearer than the carbine lets the camera come.
         distance = Math.Clamp(
-            ShownDistance() * MathF.Pow(ZoomPerNotch, notches), ClosestMetres, FurthestOfStart * startDistance);
+            ShownDistance() * times, ClosestMetres, FurthestOfStart * startDistance);
         fitted = false;
     }
 
@@ -543,8 +687,8 @@ public partial class TargetView : VBoxContainer
         }
 
         var perPixel = 2 * ShownDistance() * Mathf.Tan(Mathf.DegToRad(TargetScene.FieldOfViewDegrees) / 2) / Math.Max(view.Size.Y, 1f);
-        var moved = camera.Basis * new Vector3(-pixels.X * perPixel, pixels.Y * perPixel, 0);
-        pivot = Reachable(pivot + held.Basis.Inverse() * moved);
+        var moved = stage.Camera.Basis * new Vector3(-pixels.X * perPixel, pixels.Y * perPixel, 0);
+        pivot = Reachable(pivot + stage.Held.Basis.Inverse() * moved);
     }
 
     private void OnResized()
@@ -623,8 +767,7 @@ public partial class TargetView : VBoxContainer
     {
         if (target is not null)
         {
-            TargetScene.Pose(
-                held, camera, sun, TargetScene.Turn(pitch, yaw), pivot, AsideNow(), ShownDistance(), Reach());
+            stage.Pose(TargetScene.Turn(pitch, yaw), pivot, AsideNow(), ShownDistance(), Reach());
         }
     }
 
@@ -646,7 +789,7 @@ public partial class TargetView : VBoxContainer
                 throw new InvalidOperationException("there is no carbine to see; was the view closed?");
             }
 
-            using var image = viewport.GetTexture().GetImage();
+            using var image = stage.Viewport.GetTexture().GetImage();
             var error = image is null || image.IsEmpty() ? Error.Unavailable : image.SavePng(path);
             if (error != Error.Ok)
             {

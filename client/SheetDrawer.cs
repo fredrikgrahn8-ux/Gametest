@@ -14,7 +14,7 @@ namespace Gametest.Client;
 /// it writes only <c>candidate-&lt;name&gt;.png</c>, one page of carbines 2, 6, 10 and 14; <c>--trial=&lt;file&gt;</c> (a TSV
 /// with the header <c>style</c>) appends each listed candidate's page to <c>phone/</c>, lettered after the sheet's own pages;
 /// <c>--materials=&lt;file&gt;</c> (a TSV with the header <c>set</c>) appends one closer page of the recipe barrel-long for each
-/// listed material set, of which there must be one, after those; <c>--target=&lt;file&gt;</c> appends the detailed carbine's two
+/// listed material set, of which there must be one, after those; <c>--target=&lt;file&gt;</c> appends the detailed carbine's four
 /// pages (<see cref="TargetPages"/>). It needs a real display (xvfb will do), not <c>--headless</c>.
 /// </summary>
 public partial class SheetDrawer : Node

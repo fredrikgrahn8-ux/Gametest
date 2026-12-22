@@ -32,7 +32,7 @@ public sealed record WoodTone(string Name, string Colour, string Ring, string Fr
     public static WoodTone Walnut { get; } = new("walnut", "#4d3521", "#2a1b10", "#8c6840");
 
     /// <summary>A pale one, like honey.</summary>
-    public static WoodTone Ash { get; } = new("ash", "#735538", "#4f3720", "#a08462");
+    public static WoodTone Ash { get; } = new("ash", "#736049", "#4e3d2a", "#a08c6e");
 }
 
 /// <summary>

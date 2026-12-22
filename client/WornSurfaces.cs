@@ -157,6 +157,12 @@ internal sealed class WornSurfaces : IDisposable
     /// <summary>The treatments that have no surface here: none, or no carbine is drawn.</summary>
     private static List<Treatment> Lacking { get; } = [.. System.Enum.GetValues<Treatment>().Where(t => !Surfaces.ContainsKey(t))];
 
+    /// <summary>
+    /// The shaders of every sort of material. Godot keeps a shader only as long as somebody holds it, and compiles it anew after
+    /// that: whoever shows one carbine after another holds them all. One that does not compile is told here, whatever is shown.
+    /// </summary>
+    public static IReadOnlyList<Shader> Shaders() => [ShaderAt(PlainShader), ShaderAt(PaintShader), ShaderAt(WoodShader)];
+
     /// <summary>The noise that breaks the wear up, the same for every carbine.</summary>
     public static ImageTexture3D NewChance() =>
         Texture(WearNoise.Volume(), Image.Format.Rgba8, 4, WearNoise.Size, WearNoise.Size, WearNoise.Size);
