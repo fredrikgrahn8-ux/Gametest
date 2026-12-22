@@ -60,6 +60,41 @@ public static class HandClosing
         return MathF.Sqrt(least);
     }
 
+    /// <summary>Whether the point is within a closed form: on a way out it then goes through its surface an odd number of times.</summary>
+    /// <param name="point">The point.</param>
+    /// <param name="positions">Three numbers for each corner.</param>
+    /// <param name="indices">Three corners for each triangle.</param>
+    public static bool IsWithin(Vector3 point, float[] positions, int[] indices)
+    {
+        ArgumentNullException.ThrowIfNull(positions);
+        ArgumentNullException.ThrowIfNull(indices);
+        // Along none of the axes, so that it does not run in a flat side or through a row of corners.
+        var way = Vector3.Normalize(new Vector3(0.21f, 0.87f, 0.45f));
+        Vector3 Corner(int i) => new(positions[indices[i] * 3], positions[(indices[i] * 3) + 1], positions[(indices[i] * 3) + 2]);
+        var through = 0;
+        for (var i = 0; i < indices.Length; i += 3)
+        {
+            var a = Corner(i);
+            var (ab, ac, from) = (Corner(i + 1) - a, Corner(i + 2) - a, point - a);
+            var across = Vector3.Cross(way, ac);
+            var turn = Vector3.Dot(ab, across);
+            if (MathF.Abs(turn) < 1e-15f)
+            {
+                continue;
+            }
+
+            var u = Vector3.Dot(from, across) / turn;
+            var along = Vector3.Cross(from, ab);
+            var v = Vector3.Dot(way, along) / turn;
+            if (u >= 0 && v >= 0 && u + v <= 1 && Vector3.Dot(ac, along) / turn > 0)
+            {
+                through++;
+            }
+        }
+
+        return through % 2 == 1;
+    }
+
     /// <summary>
     /// How far a palm goes along <paramref name="toward"/> before the first of its <paramref name="points"/> is within
     /// <paramref name="gap"/> of the form; the whole <paramref name="way"/> when none is.

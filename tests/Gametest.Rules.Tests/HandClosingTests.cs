@@ -129,6 +129,19 @@ public class HandClosingTests
         Assert.Equal(0.2f, HandClosing.Approach(palm, -Vector3.UnitZ, 0.2f, 0.001f, tube), 5);
     }
 
+    [Theory]
+    [InlineData(0.3f, 0.4f, 0.5f, true)]
+    [InlineData(0.01f, 0.01f, 0.01f, true)]
+    [InlineData(0.3f, -0.2f, 0.5f, false)]
+    [InlineData(0.3f, 1.2f, 0.5f, false)]
+    [InlineData(-0.1f, 0.4f, 0.5f, false)]
+    public void APointIsWithinABoxOrNot(float x, float y, float z, bool within)
+    {
+        float[] corners = [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1];
+        int[] sides = [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 2, 3, 7, 2, 7, 6, 1, 2, 6, 1, 6, 5, 0, 3, 7, 0, 7, 4];
+        Assert.Equal(within, HandClosing.IsWithin(new Vector3(x, y, z), corners, sides));
+    }
+
     [Fact]
     public void OnlyTheTrianglesNearbyAreKept()
     {

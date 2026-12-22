@@ -24,6 +24,10 @@ internal sealed class HandsPlace : IDisposable
     // as far as the camera goes from the figure.
     private const float NearShadowPart = 0.026f;
 
+    // The soft edge of a shadow is made of a few points, which close up are seen as a net of dots. Half as soft it is too narrow
+    // for that.
+    private const float NearShadowBlur = 0.45f;
+
     // Beyond the world's edge the match lets Terrain3D draw a flat ground without end. That costs a fifth of a frame on
     // integrated graphics, since it is asked for at every point of the picture; four flat pieces look the same.
     private const float WorldEdgeMetres = 1024 * GroundView.MatchSpacingCm / 100f;
@@ -58,6 +62,7 @@ internal sealed class HandsPlace : IDisposable
 
         sun.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits;
         sun.DirectionalShadowSplit1 = NearShadowPart;
+        sun.ShadowBlur = NearShadowBlur;
         (sceneSun, sceneShadow) = (sun.Basis, sun.ShadowEnabled);
         parent.AddChild(new WorldEnvironment { Environment = sky });
         parent.AddChild(sun);

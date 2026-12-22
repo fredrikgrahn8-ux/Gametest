@@ -6,142 +6,178 @@ using Godot;
 namespace Gametest.Client;
 
 /// <summary>
-/// A round through the view of the carbine in hands that nobody has to sit at: a picture of each pose, by day and at dusk,
-/// from the player's place, from in front and close on both hands; how well the carbine is held in each pose, also with
-/// the recipes at the ends of the sliders. The figures are printed, one line each:
-/// <c>hands: &lt;recipe&gt; &lt;pose&gt;: right &lt;n&gt; mm from its point, ...</c>. Or how long a frame takes.
+/// A round through the view of the carbine in hands that nobody has to sit at. <see cref="Draw"/> saves a picture of each
+/// pose, by day and at dusk, from the player's place, over the shoulder, from in front and beside, and close on both hands, and of each of the
+/// library's examples. <see cref="Check"/> prints how well the carbine is held, also with the recipes at the ends of the
+/// sliders, one line for each pose and one for each hand's fingers: <c>hands: &lt;what&gt; &lt;pose&gt;: right &lt;n&gt; mm from its point, ...</c>.
+/// <see cref="Measure"/> prints how long a frame takes.
 /// </summary>
 internal static class HandsAlbum
 {
     /// <summary>Frames to draw before a picture is taken: the sky's light is worked out over the first few, and the ground comes.</summary>
     public const int FramesToSettle = 40;
 
-    // Between two pictures, in the same place.
+    // Between two pictures, in the same place; and before the figures are read off a pose.
     private const int FramesToChange = 6;
+    private const int FramesToStand = 2;
 
     private const double MeasureSeconds = 3.5;
     private const double WalkSeconds = 2.3;
 
-    // From where, in degrees round from behind the figure, degrees up and metres.
-    private static readonly (string Name, double Round, double Up, double Distance)[] Views =
+    private const string Day = "14:00";
+    private const string Dusk = "17:05";
+
+    // From where: the player's place and over the shoulder, or degrees round from behind the figure, degrees up and metres.
+    private static readonly (string Name, Action<HandsCamera> Look)[] Views =
     [
-        ("player", 0, double.NaN, double.NaN),
-        ("front", 150, 8, 2.1),
-        ("right", -90, 8, 1.9),
-        ("left", 85, 8, 1.9),
-        ("right-hand", -75, 5, 0.55),
-        ("left-hand", 105, -5, 0.6),
+        ("player", c => c.AsPlayer()),
+        ("shoulder", c => c.Shoulder()),
+        ("front", c => c.Look(150, 8, 2.1)),
+        ("right", c => c.Look(-90, 8, 1.9)),
+        ("left", c => c.Look(85, 8, 1.9)),
+        ("right-hand", c => c.Look(-75, 5, 0.55)),
+        ("left-hand", c => c.Look(105, -5, 0.6)),
     ];
 
-    /// <summary>Draws the pictures and prints how well the carbine is held.</summary>
+    // The examples are shown so in one pose each.
+    private static readonly string[] ExampleViews = ["front", "right", "right-hand", "left-hand"];
+
+    /// <summary>Draws the pictures.</summary>
     public static async Task Draw(HandsView view, string folder)
     {
         Directory.CreateDirectory(folder);
-        view.Hands.Watched = true;
-        var tree = view.GetTree();
-        async Task Wait(int frames)
+        async Task Save(string name)
         {
-            for (var i = 0; i < frames; i++)
-            {
-                await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
-            }
+            await Wait(view, FramesToChange);
+            view.Save(Path.Combine(folder, name + ".png"));
         }
 
-        async Task WaitSeconds(double seconds) => await tree.ToSignal(tree.CreateTimer(seconds), SceneTreeTimer.SignalName.Timeout);
-
-        await Wait(FramesToSettle);
-        foreach (var (hour, named) in new[] { ("14:00", "day"), ("17:05", "dusk") })
+        await Wait(view, FramesToSettle);
+        foreach (var (hour, named) in new[] { (Day, "day"), (Dusk, "dusk") })
         {
             view.ShowTime(hour);
             foreach (var pose in Enum.GetValues<HoldPose>())
             {
                 view.Hold(pose, atOnce: true);
-                foreach (var (name, round, up, distance) in Views)
+                foreach (var (name, look) in Views)
                 {
-                    view.Camera.AsPlayer();
-                    if (!double.IsNaN(up))
-                    {
-                        view.Camera.Look(round, up, distance);
-                    }
-
-                    await Wait(FramesToChange);
-                    view.Save(Path.Combine(folder, $"{pose.ToString().ToLowerInvariant()}-{named}-{name}.png"));
+                    look(view.Camera);
+                    await Save($"{Word(pose)}-{named}-{name}");
                 }
             }
         }
 
-        view.Camera.AsPlayer();
-        view.ShowTime("14:00");
+        view.ShowTime(Day);
         view.Walk(true);
         foreach (var pose in Enum.GetValues<HoldPose>())
         {
             view.Hold(pose, atOnce: true);
-            await WaitSeconds(WalkSeconds);
-            view.Save(Path.Combine(folder, $"{pose.ToString().ToLowerInvariant()}-walk-player.png"));
             view.Camera.Look(110, 8, 2.6);
-            await Wait(3);
-            view.Save(Path.Combine(folder, $"{pose.ToString().ToLowerInvariant()}-walk-side.png"));
-            Print("walking", pose, view);
-            view.Camera.AsPlayer();
+            await WaitSeconds(view, WalkSeconds);
+            await Save($"{Word(pose)}-walk");
         }
 
         view.Walk(false);
-        await WaitSeconds(1);
-        foreach (var (name, recipe) in Recipes())
+        await WaitSeconds(view, 1);
+        foreach (var example in CarbineLibrary.Examples)
         {
-            view.ShowCarbine(recipe);
+            view.Use(CarbineMix.Of(example));
             foreach (var pose in Enum.GetValues<HoldPose>())
             {
                 view.Hold(pose, atOnce: true);
-                await Wait(2);
-                Print(name, pose, view);
+                foreach (var (name, look) in Views.Where(v => ExampleViews.Contains(v.Name)))
+                {
+                    look(view.Camera);
+                    await Save($"example-{example.Name}-{Word(pose)}-{name}");
+                }
             }
+        }
+    }
+
+    /// <summary>Prints how the figure holds the examples, and the shown carbine in the recipes at the sliders' ends.</summary>
+    public static async Task Check(HandsView view)
+    {
+        view.Hands.Watched = true;
+        var mix = view.Left.Mix;
+        await Wait(view, FramesToSettle);
+        async Task All(string what)
+        {
+            PrintFingers(what, view.Hands.Hold!);
+            foreach (var pose in Enum.GetValues<HoldPose>())
+            {
+                view.Hold(pose, atOnce: true);
+                await Wait(view, FramesToStand);
+                Print(what, pose, view.Hands.Held);
+            }
+        }
+
+        foreach (var example in CarbineLibrary.Examples)
+        {
+            view.Use(CarbineMix.Of(example));
+            await All(example.Name);
+        }
+
+        view.Use(mix);
+        foreach (var (name, recipe) in Recipes())
+        {
+            view.ShowCarbine(recipe);
+            await All(name);
         }
     }
 
     /// <summary>Prints how long a frame takes by day and at dusk, standing and walking, as a player sees it and close.</summary>
     public static async Task Measure(HandsView view)
     {
-        var tree = view.GetTree();
-        foreach (var (what, hour, walks, distance) in new[]
+        foreach (var (what, hour, walks, look) in new (string, string, bool, Action<HandsCamera>)[]
                  {
-                     ("day, standing", "14:00", false, double.NaN), ("day, walking", "14:00", true, double.NaN),
-                     ("dusk, standing", "17:05", false, double.NaN), ("day, close", "14:00", false, 0.55),
+                     ("day, standing", Day, false, c => c.AsPlayer()), ("day, walking", Day, true, c => c.AsPlayer()),
+                     ("dusk, standing", Dusk, false, c => c.AsPlayer()), ("over the shoulder", Day, false, c => c.Shoulder()),
+                     ("day, two metres off", Day, false, c => c.Look(150, 8, 2.1)), ("day, close", Day, false, c => c.Look(-75, 5, 0.55)),
                  })
         {
-            view.Camera.AsPlayer();
-            if (!double.IsNaN(distance))
-            {
-                view.Camera.Look(-75, 5, distance);
-            }
-
+            look(view.Camera);
             view.ShowTime(hour);
             view.Walk(walks);
-            await tree.ToSignal(tree.CreateTimer(MeasureSeconds), SceneTreeTimer.SignalName.Timeout);
+            await WaitSeconds(view, MeasureSeconds);
             GD.Print(string.Create(
                 CultureInfo.InvariantCulture, $"hands: frame {view.PictureSize.X} x {view.PictureSize.Y}, {what}: {view.FrameMilliseconds.Average:F1} ms, the shortest {view.FrameMilliseconds.Shortest:F1} ms"));
         }
     }
 
-    private static void Print(string what, HoldPose pose, HandsView view)
+    private static string Word(HoldPose pose) => pose.ToString().ToLowerInvariant();
+
+    private static async Task Wait(HandsView view, int frames)
     {
-        var (right, left, eye, settled, tilt) = view.Hands.Held;
+        var tree = view.GetTree();
+        for (var i = 0; i < frames; i++)
+        {
+            await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+        }
+    }
+
+    private static async Task WaitSeconds(HandsView view, double seconds) =>
+        await view.ToSignal(view.GetTree().CreateTimer(seconds), SceneTreeTimer.SignalName.Timeout);
+
+    private static void Print(string what, HoldPose pose, WeaponHeld held)
+    {
         static string Hand(HandHold h) => string.Create(
             CultureInfo.InvariantCulture, $"{h.FromPointMm:F0} mm from its point, arm {h.ArmUsed:P0}, wrist {h.WristDegrees:F0} degrees");
-        var sight = pose == HoldPose.Aiming ? string.Create(CultureInfo.InvariantCulture, $"; eye {eye:F0} mm from the sight's line, the carbine moved {settled:F0} mm for it, head {tilt:F0} degrees over") : "";
-        if (pose == HoldPose.AtRest && view.Hands.Hold is { } hold)
-        {
-            var (atGrip, atGuard) = hold.Fit();
-            foreach (var (hand, fits) in new[] { ("right", atGrip), ("left", atGuard) })
-            {
-                GD.Print($"hands: {what} {hand} fingers, bent and from the form: {string.Join("; ", fits.Select(One))}");
-            }
-        }
+        var sight = pose == HoldPose.Aiming
+            ? string.Create(
+                CultureInfo.InvariantCulture,
+                $"; eye {held.EyeMm:F0} mm from the sight's line, the carbine moved {held.SettledMm:F0} mm for it, head {held.HeadDegrees:F0} degrees over")
+            : "";
+        GD.Print($"hands: {what} {pose}: right {Hand(held.Right)}; left {Hand(held.Left)}{sight}");
+    }
 
+    private static void PrintFingers(string what, CarbineHold hold)
+    {
         static string One(FingerFit f) => string.Create(
             CultureInfo.InvariantCulture,
             $"{f.Name} {string.Join('/', f.Bends.Select(b => $"{b:F0}"))} degrees {string.Join('/', f.FromForm.Select(m => $"{m:F0}"))} mm");
-        GD.Print($"hands: {what} {pose}: right {Hand(right)}; left {Hand(left)}{sight}");
+        var (right, left) = hold.Fit();
+        GD.Print($"hands: {what} right fingers, bent and from the form: {string.Join("; ", right.Select(One))}");
+        GD.Print($"hands: {what} left fingers, bent and from the form: {string.Join("; ", left.Select(One))}");
     }
 
     /// <summary>The middle of every slider, and the ends that a hold feels: the shortest and the longest of each measure, and all at once.</summary>

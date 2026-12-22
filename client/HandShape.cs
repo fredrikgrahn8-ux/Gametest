@@ -23,6 +23,9 @@ internal sealed class HandShape
     // The palm's skin under the middle of the hand, and round it, from the wrist, measured on the placeholder's body. The
     // first number is toward the thumb.
     private static readonly Num.Vector3 Palm = new(0.002f, 0.098f, 0.022f);
+
+    // The right palm holds a little nearer the thumb, so that the hand is lower on the grip and all three fingers under the guard.
+    private const float RightHolds = 0.01f;
     private static readonly Num.Vector3[] Skin =
     [
         new(-0.02f, 0.105f, 0.02f), new(0.02f, 0.105f, 0.019f), Palm, new(-0.02f, 0.07f, 0.026f), new(0.015f, 0.065f, 0.031f),
@@ -78,7 +81,7 @@ internal sealed class HandShape
     public float ArmLength { get; }
 
     /// <summary>The palm's middle, from the wrist in the hand's own directions.</summary>
-    public Num.Vector3 PalmMiddle => Sided(Palm);
+    public Num.Vector3 PalmMiddle => Sided(thumbSide > 0 ? Palm + (RightHolds * Num.Vector3.UnitX) : Palm);
 
     /// <summary>
     /// The palm brought up to the form, with its middle on the line through the point: where the wrist then is. A form
@@ -97,28 +100,30 @@ internal sealed class HandShape
         return hand with { At = hand.At + (gone * hand.Z) };
     }
 
-    /// <summary>How each finger's joints are bent when the hand has closed on the triangles.</summary>
+    /// <summary>How each finger's joints are bent when the hand has closed on the triangles; the thumb's not at all.</summary>
     /// <param name="wrist">Where the hand is, in the form's coordinates.</param>
     /// <param name="triangles">What it closes on.</param>
-    /// <param name="thumb">How the thumb is turned at its root first, in the hand's own directions for a right hand.</param>
-    public float[][] Close(Limb wrist, IReadOnlyList<Num.Vector3> triangles, Quaternion thumb) =>
-        [.. Enumerable.Range(0, Names.Length).Select(i =>
-            CloseOne(i, wrist, triangles, i == Thumb ? thumb : Quaternion.Identity, Open, Limits))];
+    public float[][] Close(Limb wrist, IReadOnlyList<Num.Vector3> triangles) =>
+        [.. Enumerable.Range(0, Names.Length).Select(i => i == Thumb ? [0, 0, 0] : CloseOne(i, wrist, triangles, Quaternion.Identity, Open, Limits))];
 
-    /// <summary>The same of one finger alone, turned at its root, from and to other angles.</summary>
+    /// <summary>The same of one finger alone, turned at its root in the hand's own directions for a right hand, from and to other angles.</summary>
     public float[] CloseOne(int finger, Limb wrist, IReadOnlyList<Num.Vector3> triangles, Quaternion turned, float[] open, float[] limits)
     {
         return HandClosing.Close(FingerOn(finger, wrist, turned), open, limits, triangles);
     }
 
     /// <summary>How far the skin of each of the finger's bones is from the form at its nearest, when it is bent like this; less than nothing within it.</summary>
-    public float[] FromForm(int finger, Limb wrist, IReadOnlyList<Num.Vector3> triangles, Quaternion turned, float[] angles)
+    public float[] FromForm(
+        int finger, Limb wrist, IReadOnlyList<Num.Vector3> triangles, Func<Num.Vector3, bool> within, Quaternion turned, float[] angles, int samples = 8)
     {
-        const int samples = 8;
         var on = FingerOn(finger, wrist, turned);
         var joints = HandClosing.Joints(on, angles);
         return [.. Enumerable.Range(0, angles.Length).Select(bone => Enumerable.Range(1, samples).Min(i =>
-            HandClosing.Distance(Num.Vector3.Lerp(joints[bone], joints[bone + 1], i / (float)samples), triangles)) - on.Radius)];
+        {
+            var point = Num.Vector3.Lerp(joints[bone], joints[bone + 1], i / (float)samples);
+            var away = HandClosing.Distance(point, triangles);
+            return (within(point) ? -away : away) - on.Radius;
+        }))];
     }
 
     private Finger FingerOn(int finger, Limb wrist, Quaternion turned)

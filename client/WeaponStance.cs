@@ -74,16 +74,21 @@ internal sealed record PoseWish
         },
         HoldPose.Ready => Shoulder with
         {
-            Lean = 6, Weapon = (0, -32, 0), Head = (-6, 3), Elbows = (Shoulder.Elbows.Left, new(-1f, -0.45f, -0.2f)),
+            Lean = 3, Weapon = (0, -26, 0), Head = (-6, 3),
+            Elbows = (Shoulder.Elbows.Left, new(-0.25f, -0.7f, -1.2f)),
         },
-        _ => Shoulder with { Weapon = (0, 0, 0), Head = (0, 11), HeadForward = 0.06f, Sighted = 1, Trigger = 1 },
+        _ => Shoulder with
+        {
+            Weapon = (0, 0, 0), Head = (0, 14), HeadForward = 0.035f, Sighted = 1, Trigger = 1,
+            Elbows = (Shoulder.Elbows.Left, new(-0.75f, -0.8f, -0.1f)),
+        },
     };
 
     private static PoseWish Shoulder => new()
     {
-        ChestTurn = (12, 65), Lean = 8, FeetTurn = 0.45f,
-        ShouldersForward = (20, 14), ShouldersUp = (0, 14),
-        Place = new(-0.118f, 1.468f, 0.05f), Shouldered = true,
+        ChestTurn = (8, 65), Lean = 2, FeetTurn = 0.45f,
+        ShouldersForward = (20, 14), ShouldersUp = (0, 18),
+        Place = new(-0.085f, 1.5f, 0.06f), Shouldered = true,
         Elbows = (new(0.25f, -1f, -0.1f), new(-0.75f, -0.8f, -0.1f)),
     };
 }

@@ -22,8 +22,8 @@ namespace Gametest.Client;
 /// <c>--hands-condition=&lt;0 to 1&gt;</c>: what it starts with.</item>
 /// <item><c>--hands-mix=&lt;a line&gt;</c>: the carbine, as <see cref="Gametest.Generators.CarbineLine.Read"/> takes it, such as <c>heavy</c>.</item>
 /// <item><c>--hands-view=&lt;round,up,distance&gt;</c>: where the camera starts, in degrees from behind the figure and
-/// from level, and in metres.</item>
-/// <item><c>--hands-album=&lt;folder&gt;</c> and <c>--hands-measure</c>: pictures and figures without anybody at the
+/// from level, and in metres; or <c>shoulder</c>.</item>
+/// <item><c>--hands-album=&lt;folder&gt;</c>, <c>--hands-check</c> and <c>--hands-measure</c>: pictures and figures without anybody at the
 /// bench; see <see cref="HandsAlbum"/>.</item>
 /// </list>
 /// What cannot be read is told in the log, and the usual is shown; but then no picture is saved, and the exit code is 1.
@@ -122,6 +122,10 @@ public partial class HandsView : VBoxContainer
         if (options.View is [var round, var up, var distance])
         {
             Camera.Look(round, up, distance);
+        }
+        else if (options.OverShoulder)
+        {
+            Camera.Shoulder();
         }
 
         _ = Begin();
@@ -270,6 +274,11 @@ public partial class HandsView : VBoxContainer
                 await HandsAlbum.Draw(this, album);
                 EngineExit.Quit(tree, 0, "bench");
             }
+            else if (options.Checks)
+            {
+                await HandsAlbum.Check(this);
+                EngineExit.Quit(tree, 0, "bench");
+            }
             else if (options.Measures)
             {
                 await HandsAlbum.Measure(this);
@@ -415,6 +424,7 @@ public partial class HandsView : VBoxContainer
         viewport.AddChild(figure);
         body = new PlaceholderBody();
         figure.AddChild(body);
+        WorkSuit.Dress(body);
         weapon = new Node3D { TopLevel = true };
         figure.AddChild(weapon);
         hands = WeaponHands.AddTo(body, weapon);

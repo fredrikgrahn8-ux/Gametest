@@ -21,8 +21,8 @@ internal sealed class HandsCamera
 
     // Over the shoulder: the point that it goes round is so far up from the feet and to the right of them, and it looks at
     // what is this far ahead of that point.
-    private const float ShoulderUpMetres = 1.62f;
-    private const float ShoulderAsideMetres = 0.52f;
+    private const float ShoulderUpMetres = 1.68f;
+    private const float ShoulderAsideMetres = 0.6f;
     private const float ShoulderAheadMetres = 12f;
     private const double ShoulderPitchDegrees = 7;
     private const double ShoulderDistanceMetres = 1.35;

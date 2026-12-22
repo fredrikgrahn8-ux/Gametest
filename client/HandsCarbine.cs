@@ -17,6 +17,7 @@ internal sealed class HandsCarbine : IDisposable
 
     private readonly TargetScene scene = new();
     private IReadOnlyList<TargetPart> parts = [];
+    private (Num.Vector3 Least, Num.Vector3 Most)[] boxes = [];
 
     public HandsCarbine() => RenderingServer.DirectionalSoftShadowFilterSetQuality(
         (RenderingServer.ShadowQuality)ProjectSettings.GetSettingWithOverride(ShadowQualitySetting).AsInt32());
@@ -66,7 +67,9 @@ internal sealed class HandsCarbine : IDisposable
         // Read off the form, so that a stock or a sight that nobody has thought of yet is met where it is.
         const float plate = 0.012f;
         const float beside = 0.012f;
-        var points = parts.SelectMany(p => p.Mesh.Positions.Chunk(3).Select(at => new Num.Vector3(at[0], at[1], at[2]))).ToList();
+        var each = parts.Select(p => p.Mesh.Positions.Chunk(3).Select(at => new Num.Vector3(at[0], at[1], at[2])).ToList()).ToList();
+        boxes = [.. each.Select(of => (of.Aggregate(Num.Vector3.Min), of.Aggregate(Num.Vector3.Max)))];
+        var points = each.SelectMany(p => p).ToList();
         var butt = points.Where(p => p.X < Butt.X + plate).Select(p => p.Y).DefaultIfEmpty(0).ToList();
         ButtEnds = (butt.Min(), butt.Max());
         SightRear = points.Where(p => p.Y > SightLine.Y - beside).Select(p => p.X).DefaultIfEmpty(SightLine.X).Min();
@@ -88,6 +91,21 @@ internal sealed class HandsCarbine : IDisposable
         {
             TargetScene.ShowWear(Form, wear);
         }
+    }
+
+    /// <summary>Whether a point is within one of the parts.</summary>
+    public bool IsWithin(Num.Vector3 point)
+    {
+        for (var i = 0; i < parts.Count; i++)
+        {
+            var (least, most) = boxes[i];
+            if (point == Num.Vector3.Clamp(point, least, most) && Rules.Bodies.HandClosing.IsWithin(point, parts[i].Mesh.Positions, parts[i].Mesh.Indices))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>

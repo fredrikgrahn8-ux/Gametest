@@ -20,7 +20,7 @@ internal sealed class CarbineHold
 
     // Skin and cloth give way under the butt; and at least so much of it lies against the shoulder.
     private const float ButtPressedMetres = 0.01f;
-    private const float ButtOnShoulderMetres = 0.03f;
+    private const float ButtOnShoulderMetres = 0.022f;
 
     // How the chest slopes where the butt lies, as measured on the placeholder: a carbine that points down meets it with
     // the lower end.
@@ -33,12 +33,11 @@ internal sealed class CarbineHold
     /// <summary>How much longer than it is the neck may be drawn to bring the eye to the sight.</summary>
     public const float NeckStretch = 1.3f;
 
+    // How far the outer joints of a thumb that is laid on something may be bent.
+    private static readonly float[] ThumbBends = [0.05f, 0.3f, 0.6f];
+
     // The parts of the carbine that a hand can reach are within this of its point.
     private const float NearHandMetres = 0.16f;
-
-    // The turns of the thumbs at their roots; see HandShape.Close.
-    private static readonly Quaternion RightThumb = new(Vector3.Back, 0.35f);
-    private static readonly Quaternion LeftThumb = new(Vector3.Back, 0.1f);
 
     // The carbine's own axes, as Godot's humanoid sees them when it is held level and straight ahead.
     private static readonly Basis Level = new(Vector3.Back, Vector3.Up, Vector3.Left);
@@ -57,6 +56,8 @@ internal sealed class CarbineHold
     private readonly Quaternion alongTurn;
     private readonly Quaternion triggerTurn;
     private readonly float[][] leftFingers;
+    private readonly Quaternion rightThumb;
+    private readonly Quaternion leftThumb;
     private readonly WeaponStance[] stances;
 
     /// <summary>Settles both palms on the carbine, closes the fingers, and works out each pose.</summary>
@@ -68,8 +69,8 @@ internal sealed class CarbineHold
         // The right hand round the grip: the palm at its right and rear, the fingers round the front. The knuckles are a little
         // to the right of the wrist, so that the web of the thumb is behind the grip, and a little up from square to the
         // grip, which spares the wrist.
-        const float turned = 0.3f;
-        const float raised = 0.12f;
+        const float turned = 0.1f;
+        const float raised = 0.37f;
         var down = carbine.GripDown;
         var forward = Num.Vector3.Normalize(Num.Vector3.Cross(Num.Vector3.UnitZ, down));
         var (sin, cos) = MathF.SinCos(turned);
@@ -78,7 +79,8 @@ internal sealed class CarbineHold
         var grip = carbine.Near(carbine.Grip, NearHandMetres, "grip");
         RightWrist = right.Settle(carbine.Grip, fingers, palm, grip);
         // On the grip alone: the magazine and the guard are near enough to stop a finger that would go past them.
-        rightFingers = right.Close(RightWrist, grip, RightThumb);
+        rightFingers = right.Close(RightWrist, grip);
+        (rightThumb, rightFingers[HandShape.Thumb]) = LayThumb(right, RightWrist, carbine.Near(carbine.Grip, NearHandMetres));
 
         // The hand leans with the grip; the forefinger does not: along the side it points a little up, out of the guard.
         var lean = MathF.Atan2(-down.X, -down.Y) - raised;
@@ -94,7 +96,8 @@ internal sealed class CarbineHold
         var guard = carbine.Near(carbine.Support, NearHandMetres);
         LeftWrist = left.Settle(
             carbine.Support, new Num.Vector3(cos, 0, sin), new Num.Vector3(0, MathF.Cos(tipped), MathF.Sin(tipped)), guard);
-        leftFingers = left.Close(LeftWrist, guard, LeftThumb);
+        leftFingers = left.Close(LeftWrist, guard);
+        (leftThumb, leftFingers[HandShape.Thumb]) = LayThumb(left, LeftWrist, guard);
 
         stances = [.. Enum.GetValues<HoldPose>().Select(pose => WorkOut(PoseWish.Of(pose)))];
     }
@@ -116,7 +119,7 @@ internal sealed class CarbineHold
     /// <summary>Bends the skeleton's fingers, the right forefinger so much on the trigger, from 0 to 1.</summary>
     public void Bend(float trigger)
     {
-        right.Bend(skeleton, rightFingers, RightThumb, alongTurn);
+        right.Bend(skeleton, rightFingers, rightThumb, alongTurn);
         if (trigger > 0)
         {
             var along = rightFingers[HandShape.Forefinger];
@@ -125,7 +128,7 @@ internal sealed class CarbineHold
                 alongTurn.Slerp(triggerTurn, trigger));
         }
 
-        left.Bend(skeleton, leftFingers, LeftThumb, Quaternion.Identity);
+        left.Bend(skeleton, leftFingers, leftThumb, Quaternion.Identity);
     }
 
     /// <summary>How each finger lies on the form, for the check: the right hand's, with the forefinger on the trigger last, and the left's.</summary>
@@ -134,7 +137,7 @@ internal sealed class CarbineHold
         var (atGrip, atGuard) = (carbine.Near(carbine.Grip, NearHandMetres), carbine.Near(carbine.Support, NearHandMetres));
         FingerFit Of(HandShape hand, Limb wrist, IReadOnlyList<Num.Vector3> form, int finger, float[] bends, Quaternion root) => new(
             HandShape.Names[finger], [.. bends.Select(b => Mathf.RadToDeg(b))],
-            [.. hand.FromForm(finger, wrist, form, root, bends).Select(m => m * 1000)]);
+            [.. hand.FromForm(finger, wrist, form, carbine.IsWithin, root, bends).Select(m => m * 1000)]);
         Quaternion Root(int finger, Quaternion thumb, Quaternion forefinger) => finger switch
         {
             HandShape.Thumb => thumb,
@@ -143,10 +146,35 @@ internal sealed class CarbineHold
         };
         return (
             [
-                .. rightFingers.Select((bends, i) => Of(right, RightWrist, atGrip, i, bends, Root(i, RightThumb, alongTurn))),
+                .. rightFingers.Select((bends, i) => Of(right, RightWrist, atGrip, i, bends, Root(i, rightThumb, alongTurn))),
                 Of(right, RightWrist, atGrip, HandShape.Forefinger, onTrigger, triggerTurn) with { Name = "Trigger" },
             ],
-            [.. leftFingers.Select((bends, i) => Of(left, LeftWrist, atGuard, i, bends, Root(i, LeftThumb, Quaternion.Identity)))]);
+            [.. leftFingers.Select((bends, i) => Of(left, LeftWrist, atGuard, i, bends, Root(i, leftThumb, Quaternion.Identity)))]);
+    }
+
+    /// <summary>
+    /// The thumb laid on the form. It is not closed as the fingers are: it comes from the side, and what it does at its root says
+    /// most. Of the ways that it can lie the one is taken where its two outer bones are nearest the form without going into it,
+    /// and among those as good the one that bends it least.
+    /// </summary>
+    private (Quaternion Turn, float[] Bends) LayThumb(HandShape hand, Limb wrist, IReadOnlyList<Num.Vector3> form)
+    {
+        const float unwilling = 0.004f;
+        const float into = 12f;
+        var ways =
+            from inward in Enumerable.Range(-3, 9).Select(i => 0.15f * i)
+            from over in Enumerable.Range(-4, 9).Select(i => 0.15f * i)
+            from bend in ThumbBends
+            select (Turn: new Quaternion(Vector3.Back, inward) * new Quaternion(Vector3.Up, over), Bends: new[] { 0f, bend, bend }, Moved: Math.Abs(inward) + Math.Abs(over) + bend);
+        var best = ways.MinBy(Cost);
+        return (best.Turn, best.Bends);
+
+        float Cost((Quaternion Turn, float[] Bends, float Moved) way)
+        {
+            var from = hand.FromForm(HandShape.Thumb, wrist, form, carbine.IsWithin, way.Turn, way.Bends, samples: 3);
+            // The first bone is the ball of the thumb, whose flesh gives way.
+            return (into * Math.Max(-from[0] - 0.006f, 0)) + from.Skip(1).Sum(m => m < 0 ? -into * m : m) + (unwilling * way.Moved);
+        }
     }
 
     /// <summary>
@@ -163,7 +191,7 @@ internal sealed class CarbineHold
                 var turn = new Quaternion(Vector3.Forward, lean + (0.04f * i));
                 return (turn, bends: right.CloseOne(HandShape.Forefinger, RightWrist, trigger, turn, [0.05f, 0.25f, 0.85f], [0.3f, 0.65f, 1.5f]));
             })
-            .MaxBy(t => right.FromForm(HandShape.Forefinger, RightWrist, others, t.turn, t.bends).Min());
+            .MaxBy(t => right.FromForm(HandShape.Forefinger, RightWrist, others, carbine.IsWithin, t.turn, t.bends).Min());
     }
 
     /// <summary>A pose for this carbine: the chest turned until the left hand reaches, and the carbine against it.</summary>
