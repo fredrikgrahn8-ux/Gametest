@@ -1,6 +1,5 @@
 using Gametest.Generators;
 using Gametest.Logic;
-using Gametest.Rules.Bodies;
 using Godot;
 
 namespace Gametest.Client;

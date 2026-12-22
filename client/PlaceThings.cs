@@ -67,8 +67,9 @@ internal sealed class PlaceThings : IDisposable
 
             return true;
         }
-        catch (OperationCanceledException)
+        catch (Exception) when (unwanted.IsCancellationRequested)
         {
+            // Given up, in whatever words.
             return false;
         }
     }

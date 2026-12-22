@@ -1,7 +1,6 @@
 using System.Globalization;
 using Gametest.Generators;
 using Gametest.Rules;
-using Gametest.Rules.Bodies;
 using Godot;
 
 namespace Gametest.Client;
@@ -14,7 +13,7 @@ namespace Gametest.Client;
 /// <remarks>
 /// Opened by the bench's button Place, or by <c>--bench=place</c>. With it can be given:
 /// <list type="bullet">
-/// <item><c>--place-air=&lt;cheap, middle or rich&gt;</c>, <c>--place-time=&lt;HH:MM&gt;</c>, <c>--place-state=&lt;a silo state&gt;</c>, <c>--place-seed=&lt;a whole number&gt;</c>: what it starts with.</item>
+/// <item>what it starts with: see <see cref="PlaceOptions"/>.</item>
 /// <item><c>--place-album=&lt;folder&gt;</c>, with <c>--place-list=&lt;file&gt;</c>: pictures and times without anybody at the bench; see <see cref="PlaceAlbum"/>.</item>
 /// </list>
 /// The ground, the silo and the rifle are worked out beside the frames that are drawn, and the place is seen when all three are there.
@@ -26,7 +25,6 @@ public partial class PlaceView : VBoxContainer
     private const int FirstMinute = 5 * 60;
     private const int LastMinute = 20 * 60;
     private const int MinutesADay = 24 * 60;
-    private const float ShouldersMetres = 1.55f;
 
     private readonly bool scripted;
     private readonly ImageTexture3D chance = WornSurfaces.NewChance();
@@ -40,14 +38,15 @@ public partial class PlaceView : VBoxContainer
     private PlaceGround? ground;
     private PlaceThings? things;
     private PlaceFigure? figure;
+    private PlaceVisit? visit;
     private PlaceLayers layers = null!;
     private HSlider hour = null!;
     private Label hourShown = null!;
     private Label figures = null!;
     private Label waiting = null!;
     private FrameTime frameTime = null!;
-    private SiloState state = SiloState.Named.First(n => n.Name == "lock-broken").State;
-    private bool follows;
+    private PlaceOptions options = new();
+    private SiloState state = new PlaceOptions().State;
 
     /// <summary>For Godot, which wants every node to have a constructor without parameters.</summary>
     public PlaceView()
@@ -62,21 +61,14 @@ public partial class PlaceView : VBoxContainer
     /// <summary>The time of a frame, for the album and the layers.</summary>
     internal FrameTime FrameTime => frameTime;
 
-    /// <summary>Looks from somewhere else, and stays there: see <see cref="PlaceCamera.Look"/>.</summary>
-    internal void Look(Vector3 at, float round, float up, float metres)
-    {
-        follows = false;
-        camera.Look(at, round, up, metres);
-    }
-
     /// <summary>The camera, for the album.</summary>
     internal PlaceCamera Camera => camera;
 
     /// <summary>The light, for the album.</summary>
     internal PlaceLight Light => light;
 
-    /// <summary>The figure, for the album.</summary>
-    internal PlaceFigure Figure => figure!;
+    /// <summary>Where the figure and the camera are, for the album.</summary>
+    internal PlaceVisit Visit => visit!;
 
     /// <summary>The layers' switches, for the album.</summary>
     internal PlaceLayers Layers => layers;
@@ -88,21 +80,9 @@ public partial class PlaceView : VBoxContainer
     {
         SizeFlagsHorizontal = SizeFlags.ExpandFill;
         SizeFlagsVertical = SizeFlags.ExpandFill;
-        var seed = HighlandGround.TrialSeed;
-        var (air, time) = (PlaceAir.All[1], Day);
-        try
-        {
-            seed = Given("--place-seed=") is { } asked ? int.Parse(asked, CultureInfo.InvariantCulture) : seed;
-            state = Given("--place-state=") is { } name ? ThingsView.StateOf(name) : state;
-            air = Given("--place-air=") is { } word ? PlaceAir.All.FirstOrDefault(a => a.Word == word) ?? throw new FormatException($"there is no light '{word}'") : air;
-            time = Given("--place-time=") is { } face && TimeOnly.TryParseExact(face, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out _) ? face : time;
-        }
-        catch (Exception e) when (e is FormatException or OverflowException)
-        {
-            GD.PrintErr($"bench: an option of the place could not be read, and is the usual one: {e.Message}");
-        }
-
-        using (var image = Image.CreateFromData(HighlandNoise.Size, HighlandNoise.Size, false, Image.Format.Rgba8, HighlandNoise.Texture(seed)))
+        options = scripted ? PlaceOptions.Read(OS.GetCmdlineUserArgs()) : options;
+        state = options.State;
+        using (var image = Image.CreateFromData(HighlandNoise.Size, HighlandNoise.Size, false, Image.Format.Rgba8, HighlandNoise.Texture(options.Seed)))
         {
             image.GenerateMipmaps();
             fields = ImageTexture.CreateFromImage(image);
@@ -113,9 +93,9 @@ public partial class PlaceView : VBoxContainer
         light = new PlaceLight(viewport, fields);
         AddChild(BuildLine());
         BuildView();
-        ShowAir(air);
-        ShowTime(time);
-        _ = Begin(seed);
+        ShowAir(options.Air);
+        ShowTime(options.Time);
+        _ = Begin();
     }
 
     /// <summary>Everything made for the view goes with it, also what is on its way.</summary>
@@ -138,54 +118,10 @@ public partial class PlaceView : VBoxContainer
             return;
         }
 
-        figure.Move(delta);
-        if (follows)
-        {
-            camera.Follow(Shoulders(), figure.Walks ? Behind() : null, delta);
-        }
-
+        visit!.Move(delta);
         ground.ShadeLast(new StandsOn(figure.Node.Position, 0.42f, 0.55f));
         camera.Place(ground);
         light.DrawFinest(camera.Distance);
-    }
-
-    /// <summary>On the rise, where one comes over it: behind the figure's right shoulder, with the silo in the hollow below.</summary>
-    internal void FromRise()
-    {
-        figure!.StandOnPath(HighlandPath.TopOfRise, HoldPose.AtRest);
-        follows = true;
-        camera.Look(Shoulders(), Behind() - 17, 11, 4.3f);
-    }
-
-    /// <summary>At the silo, with the figure before it and all of it in the picture.</summary>
-    internal void AtSilo()
-    {
-        figure!.Stand(new Vector3(-2.35f, 0, -3.1f), new Vector3(0.15f, 0, -1), HoldPose.AtRest);
-        follows = false;
-        camera.Look(new Vector3(-0.35f, 2.3f, -0.6f), 172, 1, 8.2f);
-    }
-
-    /// <summary>At the hatch, as near as one stands to work on it.</summary>
-    internal void AtHatch()
-    {
-        figure!.Stand(new Vector3(-1.8f, 0, -2.45f), new Vector3(1.25f, 0, 1), HoldPose.AtRest);
-        follows = false;
-        camera.Look(new Vector3(-0.62f, 1.35f, -1.4f), 172, 5, 2.9f);
-    }
-
-    /// <summary>Walks from behind the rise down to the hatch, the camera behind.</summary>
-    internal void WalkDown()
-    {
-        if (figure!.Walks)
-        {
-            figure.Walk(false);
-            return;
-        }
-
-        figure.StandOnPath(0.06, HoldPose.AtRest);
-        follows = true;
-        camera.Look(Shoulders(), Behind() - 12, 13, 4.3f);
-        figure.Walk(true);
     }
 
     /// <summary>The light of an hour written HH:MM.</summary>
@@ -246,20 +182,15 @@ public partial class PlaceView : VBoxContainer
         }
     }
 
-    private Vector3 Shoulders() => figure!.Node.Position + (ShouldersMetres * Vector3.Up);
-
-    /// <summary>The way that is behind the figure, in degrees from north towards east.</summary>
-    private float Behind() => Mathf.RadToDeg(figure!.Turn);
-
     /// <summary>Works it all out and shows it.</summary>
-    private async Task Begin(int seed)
+    private async Task Begin()
     {
         var tree = GetTree();
         var unwanted = closed.Token;
         try
         {
             var clock = System.Diagnostics.Stopwatch.StartNew();
-            var form = await Task.Run(() => new HighlandMesh(new HighlandGround(seed), unwanted), unwanted);
+            var form = await Task.Run(() => new HighlandMesh(new HighlandGround(options.Seed), unwanted), unwanted);
             if (unwanted.IsCancellationRequested)
             {
                 return;
@@ -269,6 +200,7 @@ public partial class PlaceView : VBoxContainer
             ground.Shade(PlaceThings.SiloTurn, 1, [.. PlaceThings.Shades]);
             things = new PlaceThings(viewport, ground, chance);
             figure = new PlaceFigure(viewport, ground);
+            visit = new PlaceVisit(figure, camera);
             layers.Follow();
             await Task.WhenAll(ShowState(state), figure.Prepare());
             if (unwanted.IsCancellationRequested)
@@ -276,7 +208,7 @@ public partial class PlaceView : VBoxContainer
                 return;
             }
 
-            FromRise();
+            visit.FromRise();
             // The body is posed after a frame has begun: only then is the rifle where it is to be.
             await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
             await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
@@ -288,19 +220,19 @@ public partial class PlaceView : VBoxContainer
             viewport.Disable3D = false;
             waiting.Visible = false;
             figures.Text = string.Create(CultureInfo.InvariantCulture, $"the ground: {ground.Triangles} triangles; all of it ready in {clock.Elapsed.TotalSeconds:F1} s");
-            if (Given("--place-album=") is { } folder)
+            if (options.Album is { } folder)
             {
                 await PlaceAlbum.Draw(this, folder, tree);
             }
         }
-        catch (OperationCanceledException)
+        catch (Exception) when (unwanted.IsCancellationRequested)
         {
-            // The view was closed meanwhile.
+            // The view was closed meanwhile, and what was on its way gave up, in whatever words.
         }
         catch (Exception e)
         {
             Fail(e);
-            if (Given("--place-album=") is not null)
+            if (options.Album is not null)
             {
                 EngineExit.Quit(tree, 1, "bench");
             }
@@ -316,10 +248,6 @@ public partial class PlaceView : VBoxContainer
             waiting.Visible = true;
         }
     }
-
-    private string? Given(string option) => scripted
-        ? OS.GetCmdlineUserArgs().LastOrDefault(a => a.StartsWith(option, StringComparison.Ordinal))?[option.Length..]
-        : null;
 
     private void ShowHour(double minutes)
     {
@@ -358,7 +286,10 @@ public partial class PlaceView : VBoxContainer
         margin.AddChild(lines);
         var first = PlaceControls.Row(lines);
         var places = PlaceControls.Group(first);
-        foreach (var (word, go) in new (string, Action)[] { ("from the rise", FromRise), ("at the silo", AtSilo), ("at the hatch", AtHatch), ("walk down", WalkDown) })
+        foreach (var (word, go) in new (string, Action<PlaceVisit>)[]
+                 {
+                     ("from the rise", v => v.FromRise()), ("at the silo", v => v.AtSilo()), ("at the hatch", v => v.AtHatch()), ("walk down", v => v.WalkDown()),
+                 })
         {
             var button = new Button { Text = word };
             button.Pressed += () => WhenThere(go);
@@ -396,11 +327,11 @@ public partial class PlaceView : VBoxContainer
     }
 
     /// <summary>Does what a button asks for, when there is a place to do it in.</summary>
-    private void WhenThere(Action go)
+    private void WhenThere(Action<PlaceVisit> go)
     {
-        if (!viewport.Disable3D)
+        if (visit is not null && !viewport.Disable3D)
         {
-            go();
+            go(visit);
         }
     }
 

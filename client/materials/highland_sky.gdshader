@@ -42,7 +42,7 @@ vec2 giant_light(vec3 way, vec3 sun) {
 		there = ramp(0.0, 0.012, inside);
 	}
 	float reach = dot(giant, axis) / dot(way, axis);
-	if (reach > 0.0 && reach < nearest) {
+	if (reach > 0.0) {
 		vec3 out_ = (way * reach - giant) / giant_size;
 		float r = length(out_);
 		float ring = smoothstep(1.32, 1.36, r) * (1.0 - smoothstep(2.32, 2.36, r));
@@ -53,6 +53,8 @@ vec2 giant_light(vec3 way, vec3 sun) {
 			float behind = dot(out_, sun);
 			float beside = length(out_ - behind * sun);
 			ring *= behind < 0.0 ? 0.3 + 0.7 * smoothstep(0.8, 1.12, beside) : 1.0;
+			// What is behind the giant shines through its thin upper air, and is gone a little farther in.
+			ring *= reach < nearest ? 1.0 : 0.75 * (1.0 - ramp(0.0, 0.42 * giant_size * giant_size, inside));
 			lit = mix(lit, 0.95, ring * 0.85);
 			there = max(there, ring * 0.8);
 		}

@@ -64,17 +64,16 @@ internal static class PlaceAlbum
         switch (words[4].Split(':'))
         {
             case ["rise"]:
-                view.FromRise();
+                view.Visit.FromRise();
                 break;
             case ["silo"]:
-                view.AtSilo();
+                view.Visit.AtSilo();
                 break;
             case ["hatch"]:
-                view.AtHatch();
+                view.Visit.AtHatch();
                 break;
             case ["path", var share]:
-                view.FromRise();
-                view.Figure.StandOnPath(Number(share), HoldPose.AtRest);
+                view.Visit.OnPath(Number(share));
                 break;
             default:
                 throw new FormatException($"'{words[4]}' is no place in the highlands");
@@ -87,7 +86,7 @@ internal static class PlaceAlbum
             if (name == "look")
             {
                 var n = value.Split(',').Select(Number).ToArray();
-                view.Look(view.Ground.OnGround(new Vector3(n[0], 0, n[2])) + new Vector3(0, n[1], 0), n[3], n[4], n[5]);
+                view.Visit.Look(view.Ground.OnGround(new Vector3(n[0], 0, n[2])) + new Vector3(0, n[1], 0), n[3], n[4], n[5]);
             }
             else if (name == "size")
             {
