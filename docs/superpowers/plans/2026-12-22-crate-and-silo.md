@@ -28,7 +28,7 @@ The job's steps are parts of the thing. Each state is the same form with parts m
 |---|---|
 | closed | a riveted casing of bolted plates round a drum, a hatch with a lock on the side the player works on, lugs on the vessel's top behind a grille |
 | casing open | the front plates cut away along a burnt edge and leaning beside it; the lock's box and its bar bare |
-| lock open or broken | the bar drawn aside; or the box broken open, its cover hanging |
+| lock open or broken | the lever swung up and the yellow yoke down; or the lever cut off, the box broken open and the yoke crooked |
 | vessel free, then gone | the inner vessel turned out a hand's breadth on its rails, its lugs bare: two for a careful lift, one used for a fast one; then an empty cradle |
 
 ## Review Focus

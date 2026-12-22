@@ -38,8 +38,8 @@
 - Create: `src/Gametest.Rules/Bodies/HandClosing.cs`, `src/Gametest.Rules/Bodies/WeaponHold.cs`
 - Test: `tests/Gametest.Rules.Tests/HandClosingTests.cs`, `tests/Gametest.Rules.Tests/WeaponHoldTests.cs`
 
-- [ ] **Step 1:** Failing tests: a finger closed on a tube touches it and does not go into it; with nothing to hold it closes to its limit; a palm set on a point has its middle there and its wrist behind; the chest turns just as far as the support arm needs, not farther, and never past its limit; the eye is brought to the sight's line as near as the neck reaches.
-- [ ] **Step 2:** Implement in plain arithmetic. Commit.
+- [x] **Step 1:** Failing tests: a finger closed on a tube touches it and does not go into it; with nothing to hold it closes to its limit; a palm set on a point has its middle there and its wrist behind; the chest turns just as far as the support arm needs, not farther, and never past its limit; the eye is brought to the sight's line as near as the neck reaches.
+- [x] **Step 2:** Implement in plain arithmetic. Commit.
 
 ### Task 2: The carbine in the hands
 
@@ -52,9 +52,9 @@
 | **ready** | butt in the shoulder, muzzle down in front | the left shoulder forward, looks over the sight, finger along the side |
 | **aiming** | level, butt in the shoulder | leans in, cheek at the stock, the right eye on the sight's axis, finger on the trigger |
 
-- [ ] **Step 1:** Modifiers on the placeholder's skeleton after its own: the pose, Godot's `TwoBoneIK3D` for both arms, then the hands' turn and the fingers.
-- [ ] **Step 2:** Going from one pose to another takes a moment and never lets go of the carbine.
-- [ ] **Step 3:** A check that prints, for each pose and for recipes at the sliders' ends, how far each palm is from its point. Commit.
+- [x] **Step 1:** Modifiers on the placeholder's skeleton after its own: the pose, Godot's `TwoBoneIK3D` for both arms, then the hands' turn and the fingers.
+- [x] **Step 2:** Going from one pose to another takes a moment and never lets go of the carbine.
+- [x] **Step 3:** A check that prints, for each pose and for recipes at the sliders' ends, how far each palm is from its point. Commit.
 
 ### Task 3: The view on the bench
 
@@ -62,16 +62,16 @@
 - Create: `client/HandsView.cs`, `client/HandsPlace.cs`, `client/WearSlider.cs`, `client/FrameTime.cs`
 - Modify: `client/Bench.cs`, `client/TargetView.cs` (gives the slider and the time's line to the files above, and uses them)
 
-- [ ] **Step 1:** The ground baked as the match bakes it, the figure on the valley's floor with the valley's side behind (the great ridge is two kilometres off and only a horizon), the match's sky, fog and sun. What the ground costs and nobody sees is taken away in this view alone.
-- [ ] **Step 2:** Poses, stand and walk, day and dusk with a slider for the hours between, the condition and the copy, the time for a frame.
-- [ ] **Step 3:** The camera starts as the match's stands. Dragging goes round, the wheel comes nearer, down to the hands; **as a player sees it** goes back.
-- [ ] **Step 4:** `--bench=hands`, and options for a picture. Commit.
+- [x] **Step 1:** The ground baked as the match bakes it, the figure on the valley's floor with the valley's side behind (the great ridge is two kilometres off and only a horizon), the match's sky, fog and sun. What the ground costs and nobody sees is taken away in this view alone.
+- [x] **Step 2:** Poses, stand and walk, day and dusk with a slider for the hours between, the condition and the copy, the time for a frame.
+- [x] **Step 3:** The camera starts in front of the figure, a little to its right, so that the weapon is seen. Dragging goes round, the wheel comes nearer, down to the hands; **as a player sees it** goes back.
+- [x] **Step 4:** `--bench=hands`, and options for a picture. Commit.
 
 ### Task 4: Look and mend
 
-- [ ] **Step 1:** Pictures on the Intel card: each pose, day and dusk, from a player's distance and close on both hands. At least five rounds.
-- [ ] **Step 2:** The time for a frame at 1920 x 1080, standing and walking, day and dusk.
-- [ ] **Step 3:** All tests, the strict build, the sheets drawn and compared. Hand over:
+- [x] **Step 1:** Pictures on the Intel card: each pose, day and dusk, from a player's distance and close on both hands. At least five rounds.
+- [x] **Step 2:** The time for a frame at 1920 x 1080, standing and walking, day and dusk.
+- [x] **Step 3:** All tests, the strict build, the sheets drawn and compared. Hand over:
 
 ```
 Seen <date> on <machine>.

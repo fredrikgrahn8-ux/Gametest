@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Gametest.Logic;
@@ -22,6 +23,8 @@ public class WeaponFrameTests
     [InlineData(17, "825B4D19BB5A0B7A5BD1950BE4A5D3546EFD8E6D092C2D1D9E2884D5EF062634")]
     public void TheCarbinesMixesAreTheSameToTheBit(int i, string hash)
     {
+        // The numbers in the text are written the same whatever the computer's language is. Only this test's own flow is touched.
+        CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         string[][] keys =
         [
             ["stock-hook", "stock-solid", "stock-smooth", "stock-wooden"],

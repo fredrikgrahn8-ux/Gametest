@@ -117,10 +117,10 @@ void fragment() {
 		// Quilted over the chest and the upper arms: seams across with the padding between them, but not on the patches.
 		const float every = 0.088;
 		float seam = (fract(along / every + 0.5) - 0.5) * every;
-		float knee = smoothstep(0.012, 0.0, abs(rest.y - 0.53) - 0.085) * smoothstep(-0.03, 0.0, rest.z);
-		float elbow = arm ? smoothstep(0.012, 0.0, abs(out_x - 0.463) - 0.065) * smoothstep(-0.055, -0.085, rest.z) : 0.0;
+		float knee = (1.0 - smoothstep(0.0, 0.012, abs(rest.y - 0.53) - 0.085)) * smoothstep(-0.03, 0.0, rest.z);
+		float elbow = arm ? (1.0 - smoothstep(0.0, 0.012, abs(out_x - 0.463) - 0.065)) * (1.0 - smoothstep(-0.085, -0.055, rest.z)) : 0.0;
 		float yoke = !arm ? smoothstep(1.385, 1.392, rest.y) : 0.0;
-		float quilted = arm ? smoothstep(0.40, 0.39, out_x) * smoothstep(0.29, 0.30, out_x) : smoothstep(1.04, 1.05, rest.y);
+		float quilted = arm ? (1.0 - smoothstep(0.39, 0.40, out_x)) * smoothstep(0.29, 0.30, out_x) : smoothstep(1.04, 1.05, rest.y);
 		float patched = clamp(knee + elbow + yoke, 0.0, 1.0);
 		height = -0.005 * square(1.0 - clamp(abs(seam) / 0.018, 0.0, 1.0)) * (1.0 - patched) * quilted + 0.0015 * max(knee, elbow);
 		colour = mix(cloth, patch_cloth, patched) * (1.0 - 0.28 * line(seam, 0.003) * seen * (1.0 - patched) * quilted);

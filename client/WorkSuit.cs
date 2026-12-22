@@ -17,6 +17,7 @@ internal static class WorkSuit
 
     // The places on the body at rest: it stands with its arms straight out, its feet at 0, in metres. The arms run along x.
     private const float GloveFrom = 0.69f;
+    // Where the arm begins; the sleeve's seam is drawn a little nearer the neck, at the shader's SLEEVE_FROM.
     private const float ArmFrom = 0.24f;
     private const float ArmsOver = 1.25f;
     private const float CollarTop = 1.57f;
