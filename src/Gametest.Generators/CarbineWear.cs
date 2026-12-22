@@ -34,17 +34,19 @@ internal static class CarbineWear
         new(name, WearCause.PowderGas, from, to, M(radius), (float)strength);
 
     /// <summary>
-    /// The support hand round its frozen point, for any handguard: under it and along both its sides, from outside, so
-    /// that the barrel within is touched by nobody.
+    /// The support hand round its frozen point, for a handguard that is so many millimetres wide to each side there: under
+    /// it and along both its sides, from outside, so that the barrel within is touched by nobody.
     /// </summary>
-    internal static IEnumerable<WearPlace> SupportHand(CarbineLayout m)
+    internal static IEnumerable<WearPlace> SupportHand(CarbineLayout m, double half)
     {
+        // The line that the fingers follow, a little outside the sides.
+        var side = half + 4;
         var (x, y) = (m.Measures.SupportHand.X, m.Measures.SupportHand.Y);
         return
         [
             Touch("support hand", At(x - 40, y - 6), At(x + 40, y - 6), 21, 1),
-            Touch("support hand", At(x - 40, y + 9, 26), At(x + 40, y + 9, 26), 18, 1),
-            Touch("support hand", At(x - 40, y + 9, -26), At(x + 40, y + 9, -26), 18, 1),
+            Touch("support hand", At(x - 40, y + 9, side), At(x + 40, y + 9, side), 18, 1),
+            Touch("support hand", At(x - 40, y + 9, -side), At(x + 40, y + 9, -side), 18, 1),
         ];
     }
 }

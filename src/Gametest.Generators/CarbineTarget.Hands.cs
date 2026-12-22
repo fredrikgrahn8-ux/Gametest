@@ -11,14 +11,14 @@ public static partial class CarbineTarget
 
     private static IEnumerable<TargetPart> GripAndMagazine(CarbineLayout m)
     {
-        yield return new("grip", Grip(m), TargetSurface.Polymer);
+        yield return new("grip", Grip(m), Treatment.MouldedForTheHand);
         var top = m.Top;
 
         // The trigger is curved to the front.
         var x = m.TriggerX;
         yield return new("trigger", Sweep.Along(
             [At(x - 2, -top + 4), At(x - 2.6, -top - 6), At(x - 1.8, -top - 13), At(x + 0.8, -top - 20), At(x + 5, -top - 26)],
-            Rectangle(9, 6.5), Crease, Vector3.UnitX), TargetSurface.Steel);
+            Rectangle(9, 6.5), Crease, Vector3.UnitX), Treatment.HardenedSteel);
 
         var back = m.MagazineX - CarbineLayout.WellHalfLength + 2.7;
         var under = -top - 37;
@@ -28,7 +28,7 @@ public static partial class CarbineTarget
                 At(start, under + 5), At(start + 14, under + 2), At(start + 24, under), At(back - 23, under),
                 At(back - 15.5, under + 1.3), At(back - 9, under + 5), At(back - 4, under + 10.5), At(back, under + 18),
             ],
-            Rectangle(16, 5), Crease), TargetSurface.Polymer);
+            Rectangle(16, 5), Crease), Treatment.Moulded);
 
         foreach (var part in Magazine(m))
         {
@@ -74,13 +74,13 @@ public static partial class CarbineTarget
             [At(from, outline), At((m.Magazine - plate) / 3, outline), At((m.Magazine - plate) * 2 / 3, outline), At(m.Magazine - plate + 2, outline)], CoarseCrease);
         Mesh Spine(int end) => Down(
             -4, [.. Profiles.RoundedRectangle(M(25), M(spine), M(6), 3).Select(p => (p.U, p.V + M(end * (length - spine) / 2)))]);
-        yield return new("magazine", Join([Down(-5, Rectangle(21.5, length - spine)), Spine(1), Spine(-1)]), TargetSurface.Polymer);
+        yield return new("magazine", Join([Down(-5, Rectangle(21.5, length - spine)), Spine(1), Spine(-1)]), Treatment.MouldedInHalves);
 
         (float U, float V)[] Plate(double grown, double radius) =>
             Profiles.RoundedRectangle(M(25 + 2 * grown), M(length + 2 * grown), M(radius), 3);
         yield return new("base plate", Loft.Between(
             [At(m.Magazine - plate, Plate(2, 7)), At(m.Magazine - 2.5, Plate(2, 7)), At(m.Magazine, Plate(0, 6))], CoarseCrease),
-            TargetSurface.Polymer);
+            Treatment.Moulded);
     }
 
     /// <summary>A grip's section: between an oval and a box with round ends, 16 points.</summary>

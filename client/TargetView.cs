@@ -245,13 +245,13 @@ public partial class TargetView : VBoxContainer
         DropCarbines();
 
         var clock = Stopwatch.StartNew();
-        var parts = CarbineTarget.Build(recipe);
+        var parts = CarbineTarget.Build(recipe, CarbineLibrary.Standard);
         clock.Stop();
 
         var todays = CarbineForm.Build(recipe, style);
         try
         {
-            target = scene.AddTarget(held, recipe, parts, wear);
+            target = scene.AddTarget(held, recipe, CarbineLibrary.Standard, parts, wear);
             today = scene.AddToday(held, todays);
         }
         catch

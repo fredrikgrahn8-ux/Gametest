@@ -140,7 +140,8 @@ internal static class MeshGeometry
         return nearest;
     }
 
-    private static bool Inside(Solid solid, Vector3 point) =>
+    /// <summary>Whether a point is inside a closed mesh.</summary>
+    public static bool Inside(Solid solid, Vector3 point) =>
         // In a direction along no face or edge of a carbine.
         Crossings(solid, point, Vector3.Normalize(new Vector3(0.3713f, 0.7391f, 0.5627f))).Length % 2 == 1;
 
@@ -240,10 +241,20 @@ internal static class MeshGeometry
     internal sealed class Solid
     {
         public Solid(Mesh mesh)
+            : this(Of(mesh))
+        {
+        }
+
+        public Solid(IEnumerable<Triangle> triangles)
+        {
+            Triangles = [.. triangles];
+            Box = (Triangles.Select(t => t.Box.Min).Aggregate(Vector3.Min), Triangles.Select(t => t.Box.Max).Aggregate(Vector3.Max));
+        }
+
+        private static IEnumerable<Triangle> Of(Mesh mesh)
         {
             var p = MeshAssert.Positions(mesh).ToArray();
-            Triangles = [.. mesh.Indices.Chunk(3).Select(t => new Triangle(p[t[0]], p[t[1]], p[t[2]]))];
-            Box = (Triangles.Select(t => t.Box.Min).Aggregate(Vector3.Min), Triangles.Select(t => t.Box.Max).Aggregate(Vector3.Max));
+            return mesh.Indices.Chunk(3).Select(t => new Triangle(p[t[0]], p[t[1]], p[t[2]]));
         }
 
         public Triangle[] Triangles { get; }

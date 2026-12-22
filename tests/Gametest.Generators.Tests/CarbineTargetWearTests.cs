@@ -89,7 +89,7 @@ public class CarbineTargetWearTests
     {
         foreach (var recipe in CarbineMixes.Ends)
         {
-            Assert.All(CarbineTarget.WearPlaces(recipe), p =>
+            Assert.All(CarbineTarget.WearPlaces(recipe, CarbineLibrary.Standard), p =>
             {
                 Assert.InRange(p.Radius, 3 * Millimetre, 90 * Millimetre);
                 Assert.InRange(p.Strength, 0.1f, 1f);
@@ -103,7 +103,7 @@ public class CarbineTargetWearTests
     {
         var recipe = CarbineFormTests.Recipe(6);
         var butt = CarbineTarget.Build(recipe).Single(p => p.Name == "butt pad").Mesh;
-        Assert.Equal(["butt toe", "butt heel", "butt", "butt plate"], CarbineTarget.WearPlaces(recipe).Where(p => p.MayReach(butt)).Select(p => p.Name).Distinct());
+        Assert.Equal(["butt toe", "butt heel", "butt", "butt plate"], CarbineTarget.WearPlaces(recipe, CarbineLibrary.Standard).Where(p => p.MayReach(butt)).Select(p => p.Name).Distinct());
     }
 
     [Fact]
@@ -132,20 +132,20 @@ public class CarbineTargetWearTests
     [Fact]
     public void ANullIsRefused()
     {
-        Assert.Throws<ArgumentNullException>(() => CarbineTarget.WearPlaces(null!));
+        Assert.Throws<ArgumentNullException>(() => CarbineTarget.WearPlaces(null!, CarbineLibrary.Standard));
         Assert.Throws<ArgumentNullException>(() => CarbineTarget.WearPlaces(CarbineMixes.Listed[0], null!));
         Assert.Throws<ArgumentNullException>(() => CarbineTarget.SelectorArc(null!));
-        Assert.Throws<ArgumentNullException>(() => CarbineTarget.WearPlaces(CarbineFormTests.Recipe(0))[0].MayReach(null!));
+        Assert.Throws<ArgumentNullException>(() => CarbineTarget.WearPlaces(CarbineFormTests.Recipe(0), CarbineLibrary.Standard)[0].MayReach(null!));
     }
 
     private static WearPlace[] Touches(CarbineRecipe recipe) =>
-        [.. CarbineTarget.WearPlaces(recipe).Where(p => p.Cause == WearCause.Hands)];
+        [.. CarbineTarget.WearPlaces(recipe, CarbineLibrary.Standard).Where(p => p.Cause == WearCause.Hands)];
 
     /// <summary>Where a place is nearest its part, there must be at least 0.6 left of its strength.</summary>
     private static void AssertOnTheirParts(CarbineRecipe recipe)
     {
         var parts = CarbineTarget.Build(recipe).ToDictionary(p => p.Name, p => new MeshGeometry.Solid(p.Mesh));
-        foreach (var place in CarbineTarget.WearPlaces(recipe))
+        foreach (var place in CarbineTarget.WearPlaces(recipe, CarbineLibrary.Standard))
         {
             var part = Math.Min(MeshGeometry.Nearest(place, parts[PartOf[place.Name]]) / place.Radius, 1);
             var left = (1 - part * part) * (1 - part * part);

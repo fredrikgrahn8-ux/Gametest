@@ -7,10 +7,8 @@ namespace Gametest.Generators;
 internal static class CarbineHookStock
 {
     /// <summary>The library's entry. The spine is its upper side and ends inside the butt pad.</summary>
-    public static CarbinePart Part { get; } = new("hook stock", CarbineSlot.Stock, Build, Wears)
-    {
-        Spine = m => [new(m.Butt - 1.5, m.Top - 25, m.Top)],
-    };
+    public static CarbinePart Part { get; } = CarbinePart.Stock(
+        "stock-hook", "hook stock", Build, Wears, m => [new(m.Butt - 1.5, m.Top - 25, m.Top)]);
 
     private static IEnumerable<TargetPart> Build(CarbineLayout m)
     {
@@ -23,7 +21,7 @@ internal static class CarbineHookStock
             RadiusTop: 8, RadiusBottom: 0);
         var length = 0.52 * m.Stock;
         yield return new("cheek piece", Along(3, 0,
-            Cheek(butt + 12, 4), Cheek(butt + 19, 0), Cheek(butt + length - 20, 0), Cheek(butt + length, 5.5)), TargetSurface.Polymer);
+            Cheek(butt + 12, 4), Cheek(butt + 19, 0), Cheek(butt + length - 20, 0), Cheek(butt + length, 5.5)), Treatment.Moulded);
 
         // The hook leaves the spine upright and bends softly back to the toe. The other hand holds it when the carbine rests.
         const int bends = 9;
@@ -38,12 +36,12 @@ internal static class CarbineHookStock
             [At(butt + reach + 1, top - 14), .. bend, At(butt - 1, toe + 9)],
             Profiles.RoundedRectangle(M(27), M(17), M(6), 2), CoarseCrease, Vector3.UnitX);
         Section Plate(double x) => new(x, toe + 1.5, top - 1.5, half: 17, radiusTop: 0, radiusBottom: 0);
-        yield return new("stock hook", Join([hook, Along(0, 0, Plate(butt - 1), Plate(butt + 5))]), TargetSurface.Polymer);
+        yield return new("stock hook", Join([hook, Along(0, 0, Plate(butt - 1), Plate(butt + 5))]), Treatment.Moulded);
 
         Section Pad(double x, double less) => new(
             x, toe - 3 + less, top + 2.5 - less, half: 21 - less, radiusTop: 8, radiusBottom: 8);
         yield return new("butt pad", Along(3, 3,
-            Pad(-m.Stock, 3.5), Pad(-m.Stock + 4, 0), Pad(butt, 0)), TargetSurface.Rubber);
+            Pad(-m.Stock, 3.5), Pad(-m.Stock + 4, 0), Pad(butt, 0)), Treatment.Rubber);
     }
 
     private static IEnumerable<WearPlace> Wears(CarbineLayout m)

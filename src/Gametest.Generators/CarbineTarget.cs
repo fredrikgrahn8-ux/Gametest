@@ -2,27 +2,73 @@ using Gametest.Logic;
 
 namespace Gametest.Generators;
 
-/// <summary>What a part of the detailed carbine is made of, as it looks.</summary>
-public enum TargetSurface
+/// <summary>
+/// What a body of the detailed carbine is made of and how that has been treated, which is all that says how it looks and
+/// wears. The client has one surface for each, and refuses to start without. A new look is one more name here, last, and
+/// one more surface there; it is not a rule about a body's name.
+/// </summary>
+public enum Treatment
 {
-    /// <summary>Bare or blued steel.</summary>
-    Steel,
+    /// <summary>Treated steel, mid-grey: small controls.</summary>
+    TreatedSteel,
 
-    /// <summary>Metal with a coat of matt paint.</summary>
+    /// <summary>Steel blued dark, as a barrel.</summary>
+    BluedSteel,
+
+    /// <summary>Steel with a dark, dull phosphate coat, as a rail.</summary>
+    PhosphatedSteel,
+
+    /// <summary>Cast steel, dark and a little coarse.</summary>
+    CastSteel,
+
+    /// <summary>Steel that has been hot many times.</summary>
+    HeatedSteel,
+
+    /// <summary>Bright polished steel that other parts slide on.</summary>
+    PolishedSteel,
+
+    /// <summary>Turned steel with a fine finish, as a handle.</summary>
+    TurnedSteel,
+
+    /// <summary>Plated steel, a little brown: pins.</summary>
+    PlatedSteel,
+
+    /// <summary>Hardened steel, dark and smooth, as a trigger.</summary>
+    HardenedSteel,
+
+    /// <summary>Anodised light metal, bluish grey.</summary>
+    AnodisedMetal,
+
+    /// <summary>The same, near black.</summary>
+    BlackAnodisedMetal,
+
+    /// <summary>Metal with a coat of matt paint, in the carbine's colour.</summary>
     Painted,
 
-    /// <summary>Hard plastic.</summary>
-    Polymer,
+    /// <summary>The same in a darker shade, for what carries the rest.</summary>
+    PaintedDark,
+
+    /// <summary>Moulded hard plastic.</summary>
+    Moulded,
+
+    /// <summary>The same with a line along the middle, where the mould's halves met.</summary>
+    MouldedInHalves,
+
+    /// <summary>The same with a stippled side for the hand.</summary>
+    MouldedForTheHand,
 
     /// <summary>Soft rubber.</summary>
     Rubber,
 
-    /// <summary>A lens.</summary>
+    /// <summary>A lens or a pane.</summary>
     Glass,
 }
 
-/// <summary>One part of the detailed carbine: closed, but possibly of several closed pieces, such as a rail and its teeth.</summary>
-public sealed record TargetPart(string Name, Mesh Mesh, TargetSurface Surface);
+/// <summary>One body of the detailed carbine: closed, but possibly of several closed pieces, such as a rail and its teeth.</summary>
+/// <param name="Name">What it is. No two on one carbine are the same, but the name says nothing of how it looks.</param>
+/// <param name="Mesh">Its form, in metres.</param>
+/// <param name="Treatment">What it is made of.</param>
+public sealed record TargetPart(string Name, Mesh Mesh, Treatment Treatment);
 
 /// <summary>
 /// The detailed carbine: the trial of how far the generators reach. It is built from the same recipe and the same

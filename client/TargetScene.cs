@@ -87,10 +87,10 @@ internal sealed class TargetScene : IDisposable
     /// The detailed carbine's parts under a node of their own, each in its surface, as used as asked. What the wear
     /// needs to know of the form, its edges and its crevices, is worked out here.
     /// </summary>
-    public Node3D AddTarget(Node parent, CarbineRecipe recipe, IReadOnlyList<TargetPart> parts, Wear wear)
+    public Node3D AddTarget(Node parent, CarbineRecipe recipe, CarbineParts choice, IReadOnlyList<TargetPart> parts, Wear wear)
     {
         chance ??= WornSurfaces.NewChance();
-        var surfaces = new WornSurfaces(recipe, parts, chance);
+        var surfaces = new WornSurfaces(recipe, choice, parts, chance);
         worn.Add(surfaces);
         var form = new Node3D();
         parent.AddChild(form);

@@ -7,9 +7,6 @@ namespace Gametest.Generators;
 /// <content>Where the carbine is touched, rubbed and fired. The form does not depend on it.</content>
 public static partial class CarbineTarget
 {
-    /// <summary>All the standard carbine's places.</summary>
-    public static IReadOnlyList<WearPlace> WearPlaces(CarbineRecipe r) => WearPlaces(r, CarbineLibrary.Standard);
-
     /// <summary>All the places: those on what is common to all, and then those of the chosen parts slot by slot.</summary>
     public static IReadOnlyList<WearPlace> WearPlaces(CarbineRecipe r, CarbineParts parts)
     {

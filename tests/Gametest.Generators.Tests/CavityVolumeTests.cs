@@ -179,8 +179,8 @@ public class CavityVolumeTests(ITestOutputHelper output)
     {
         var grid = CavityVolume.Of(Parts(6), Cell, Radius);
         Assert.Equal((217, 79, 18), (grid.CountX, grid.CountY, grid.CountZ));
-        Assert.Equal(22.869, grid.Filled.Average(b => b), 0.001);
-        Assert.Equal("92B9976307EE6D26F4A283AAF79DF5CC171894D3495125DA1570232A90D35E13", Convert.ToHexString(SHA256.HashData(grid.Filled)));
+        Assert.Equal(22.819, grid.Filled.Average(b => b), 0.001);
+        Assert.Equal("589CDADA4626879B01D216E3D058B13DD22A081A84B8626A9CDEACE010BB1B04", Convert.ToHexString(SHA256.HashData(grid.Filled)));
     }
 
     /// <summary>

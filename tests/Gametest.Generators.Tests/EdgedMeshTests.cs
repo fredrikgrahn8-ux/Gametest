@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Security.Cryptography;
+using static Gametest.Generators.Tests.WearSeams;
 
 namespace Gametest.Generators.Tests;
 
@@ -234,23 +235,9 @@ public class EdgedMeshTests
         var (points, apart) = (0, 0);
         foreach (var part in CarbineTarget.Build(CarbineFormTests.Recipe(i)))
         {
-            var edged = EdgedMesh.Of(part.Mesh, Crease);
-            foreach (var (one, other) in SoftEdges(edged))
-            {
-                for (var step = 0; step <= 40; step++)
-                {
-                    foreach (var outward in new[] { true, false })
-                    {
-                        // The same point, seen from each of its two triangles; beyond the reach nothing is promised.
-                        var here = MathF.Min(Distance(edged, one / 3, OnSide(one, step / 40f), outward), EdgedMesh.Reach);
-                        var there = MathF.Min(Distance(edged, other / 3, OnSide(other, 1 - step / 40f), outward), EdgedMesh.Reach);
-                        Assert.True(MathF.Abs(here - there) < 0.7f * Millimetre, $"{part.Name}: {here * 1000} mm and {there * 1000} mm at {At(edged, one / 3, OnSide(one, step / 40f))}");
-                        // Most of a seam is far from any edge and would always agree.
-                        points += MathF.Min(here, there) < EdgedMesh.Reach ? 1 : 0;
-                        apart += MathF.Abs(here - there) > 0.05f * Millimetre ? 1 : 0;
-                    }
-                }
-            }
+            var seams = WearSeams.Of(part.Mesh);
+            Assert.True(seams.Widest < WearSeams.MostApart, $"{part.Name}: {seams.Widest * 1000} mm");
+            (points, apart) = (points + seams.Points, apart + seams.Apart);
         }
 
         // It is only where many edges crowd that the two may know different ones: at the most at 0.8 points in a thousand of those near an edge.
@@ -263,14 +250,14 @@ public class EdgedMeshTests
     {
         var parts = CarbineTarget.Build(CarbineFormTests.Recipe(6)).Select(p => EdgedMesh.Of(p.Mesh, Crease)).ToArray();
         var known = parts.SelectMany(p => p.FacesBeyond.Chunk(12).Select(t => t.Take(4).Count(f => MathF.Abs(f) > 0.5f))).CountBy(n => n).OrderBy(n => n.Key);
-        Assert.Equal("0:778 2:268 3:705 4:2245", string.Join(" ", known.Select(n => $"{n.Key}:{n.Value}")));
+        Assert.Equal("0:754 2:276 3:625 4:2153", string.Join(" ", known.Select(n => $"{n.Key}:{n.Value}")));
         static float Snapped(float value) => MathF.Abs(value) < 1e-9f ? 0f : value;
         byte[] bytes =
         [
             .. parts.SelectMany(p => p.EdgesOneAndTwo.Concat(p.EdgesThreeAndFour).Concat(p.HalfLengths).Concat(p.FacesBeyond))
                 .SelectMany(v => BitConverter.GetBytes(Snapped(v))),
         ];
-        Assert.Equal("646CE03795364E6B816D97EF6AAD74D40D585EF6929F2047E06068DCEA84E028", Convert.ToHexString(SHA256.HashData(bytes)));
+        Assert.Equal("8CB4DB414C2C9595B9C2337B78273DD91A4EF5EC9EF665562203330625BC8F1D", Convert.ToHexString(SHA256.HashData(bytes)));
     }
 
     [Fact]
@@ -282,35 +269,6 @@ public class EdgedMeshTests
         Assert.Throws<ArgumentOutOfRangeException>(() => EdgedMesh.Of(cube, 0));
         Assert.Throws<ArgumentOutOfRangeException>(() => EdgedMesh.Of(cube, 181));
         Assert.Throws<ArgumentOutOfRangeException>(() => EdgedMesh.Of(cube, float.NaN));
-    }
-
-    /// <summary>
-    /// The distance to the nearest edge as a shader finds it: in and along interpolated between the corners by these
-    /// weights, and the rest taken from the first corner.
-    /// </summary>
-    private static float Distance(EdgedMesh edged, int triangle, (float A, float B, float C) weights, bool? outward = null)
-    {
-        var least = EdgedMesh.Far;
-        for (var slot = 0; slot < 4; slot++)
-        {
-            var beyond = edged.FacesBeyond[12 * triangle + slot];
-            if (MathF.Abs(beyond) < 0.5f || (outward is { } kind && kind != beyond > 0))
-            {
-                continue;
-            }
-
-            var values = slot < 2 ? edged.EdgesOneAndTwo : edged.EdgesThreeAndFour;
-            float Between(int channel)
-            {
-                var first = 12 * triangle + slot % 2 * 2 + channel;
-                return weights.A * values[first] + weights.B * values[first + 4] + weights.C * values[first + 8];
-            }
-
-            var past = MathF.Max(MathF.Abs(Between(1)) - edged.HalfLengths[12 * triangle + slot], 0);
-            least = MathF.Min(least, new Vector2(Between(0), past).Length());
-        }
-
-        return least;
     }
 
     /// <summary>The normal of the face beyond an edge, unfolded as a shader does it; null when there is no such edge.</summary>
@@ -330,12 +288,6 @@ public class EdgedMeshTests
         return Vector3.Normalize(new Vector3(x - (x < 0 ? -under : under), y - (y < 0 ? -under : under), z));
     }
 
-    private static Vector3 At(EdgedMesh edged, int triangle, (float A, float B, float C) weights)
-    {
-        Vector3 Corner(int k) => new(edged.Positions[9 * triangle + 3 * k], edged.Positions[9 * triangle + 3 * k + 1], edged.Positions[9 * triangle + 3 * k + 2]);
-        return weights.A * Corner(0) + weights.B * Corner(1) + weights.C * Corner(2);
-    }
-
     private static Vector3 Normal(EdgedMesh edged, int triangle)
     {
         var a = 1000 * At(edged, triangle, (1, 0, 0));
@@ -345,34 +297,6 @@ public class EdgedMeshTests
     /// <summary>Weights for points spread over a triangle.</summary>
     private static IEnumerable<(float A, float B, float C)> Spread() =>
         from a in Enumerable.Range(0, 21) from b in Enumerable.Range(0, 21 - a) select (a / 20f, b / 20f, (20 - a - b) / 20f);
-
-    /// <summary>The weights for a point on a side of a triangle, numbered as three to a triangle, so far from its first corner.</summary>
-    private static (float A, float B, float C) OnSide(int side, float along) => (side % 3) switch
-    {
-        0 => (1 - along, along, 0),
-        1 => (0, 1 - along, along),
-        _ => (along, 0, 1 - along),
-    };
-
-    /// <summary>The edges that neither of their two triangles knows as sharp, as a side of each.</summary>
-    private static IEnumerable<(int One, int Other)> SoftEdges(EdgedMesh edged)
-    {
-        var open = new Dictionary<((int, int, int), (int, int, int)), int>();
-        for (var side = 0; side < edged.Positions.Length / 3; side++)
-        {
-            var (from, to) = (Rounded(At(edged, side / 3, OnSide(side, 0))), Rounded(At(edged, side / 3, OnSide(side, 1))));
-            if (!open.Remove((to, from), out var other))
-            {
-                open.Add((from, to), side);
-            }
-            else if (Distance(edged, side / 3, OnSide(side, 0.5f)) > 1e-6f)
-            {
-                yield return (side, other);
-            }
-        }
-    }
-
-    private static (int, int, int) Rounded(Vector3 p) => ((int)MathF.Round(p.X * 1e6f), (int)MathF.Round(p.Y * 1e6f), (int)MathF.Round(p.Z * 1e6f));
 
     private static float ToSegment(Vector2 p, Vector2 a, Vector2 b) =>
         Vector2.Distance(p, a + Math.Clamp(Vector2.Dot(p - a, b - a) / Vector2.DistanceSquared(a, b), 0, 1) * (b - a));

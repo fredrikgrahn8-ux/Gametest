@@ -22,7 +22,7 @@ public sealed record CarbineSpace(string Name, CarbineBox Box, bool IsLookedThro
 /// <param name="Name">What is there.</param>
 /// <param name="X">How far forward.</param>
 /// <param name="Y">How far over the bore.</param>
-/// <param name="Within">How far from it the part's outside may be, along the way that is told for the slot.</param>
+/// <param name="Within">How far from it the part may be, along the way that is told for the slot.</param>
 public sealed record CarbinePoint(string Name, double X, double Y, double Within);
 
 /// <summary>
@@ -36,13 +36,15 @@ public sealed record CarbinePoint(string Name, double X, double Y, double Within
 /// <item><b>Stock.</b> Begins inside the band on the receiver's rear, whose rear face is at x = -16; the band is
 /// 46.8 wide and reaches from 0.37 H + 2.4 under the bore to 1.4 over the receiver's top. The stock's front end is inside the
 /// band, at x from -14 to 0, or it leaves the spine to pass there and hangs from it. Frozen: the butt. The stock's rearmost
-/// point is at x = -S, and seen from behind at the bore's height it is that near.</item>
+/// point is at x = -S, and seen from behind at the bore's height it is that near. A cheek lies on it at 0.7 S.</item>
 /// <item><b>Handguard.</b> Begins inside the band on the receiver's front, whose front face is at x = R + 15; the band is about 51 wide
-/// and reaches from the handguard's usual underside less 2.4 to 1.4 over the receiver's top. It covers the barrel from above and below, all the
-/// way. Frozen: the support hand. From below, the handguard is met within 3 of the point. At its front end the barrel comes
+/// and reaches from 2.4 under the handguard's usual underside to 1.4 over the receiver's top. It covers the barrel from above and below, all the
+/// way. Frozen: the support hand. From below, what the hand lies against is met within 1 of the point, and
+/// nothing beside it reaches more than <see cref="BelowTheHand"/> further down. At its front end the barrel comes
 /// out, and is bare for a stretch.</item>
-/// <item><b>Sight.</b> Stands on the rail: its foot reaches under the teeth's tops, H / 2 + 5.5, on the 21 wide teeth or, where the
-/// part says that the rail is bare, on the 16 wide base. Frozen: the sight line. The sight's box holds the point of it over the receiver's middle.</item>
+/// <item><b>Sight.</b> Stands on the rail: its foot reaches under the teeth's tops, H / 2 + 5.5, and covers all of the
+/// rail that it asks to have bare, which is 16 wide; the teeth are 21.2. Frozen: the sight line. What the eye aims by is within
+/// 1 of it, and something of the sight is there: the glass, or a post's tip.</item>
 /// <item><b>Muzzle.</b> Goes round the barrel, of radius d, behind where the part says that it ends. Frozen: the muzzle. The part's foremost
 /// point is at x = M.</item>
 /// </list>
@@ -51,8 +53,18 @@ public sealed record CarbinePoint(string Name, double X, double Y, double Within
 /// <param name="Socket">The common piece that takes hold of the part, which must run into it.</param>
 /// <param name="Room">All of the part is in here.</param>
 /// <param name="Frozen">The frozen point that the part must honour.</param>
-public sealed record CarbineJoint(CarbineSlot Slot, CarbineBox Socket, CarbineBox Room, CarbinePoint Frozen)
+/// <param name="MostTriangles">
+/// The most triangles that the part may cost: its own, and those that the common bodies grow by for it, over the standard's.
+/// With <see cref="CommonTriangles"/> the limits of all the slots make up what a whole carbine may have, whatever is mixed.
+/// </param>
+public sealed record CarbineJoint(CarbineSlot Slot, CarbineBox Socket, CarbineBox Room, CarbinePoint Frozen, int MostTriangles)
 {
+    /// <summary>The most triangles of the bodies that all carbines have.</summary>
+    public const int CommonTriangles = 1950;
+
+    /// <summary>How much further down than what the hand lies against something else may reach, such as ribs between the fingers.</summary>
+    public const double BelowTheHand = 3;
+
     /// <summary>The joint of a slot, for one recipe.</summary>
     public static CarbineJoint Of(CarbineSlot slot, CarbineLayout m)
     {
@@ -66,22 +78,26 @@ public sealed record CarbineJoint(CarbineSlot Slot, CarbineBox Socket, CarbineBo
                 slot,
                 new(-16, 2.5, -0.37 * m.Height - CarbineLayout.BandProud, top + 1.4, band),
                 new(-m.Stock, 1, -top - 60, top + 15, 30),
-                new("butt", butt.X, butt.Y, 0.01)),
+                new("butt", butt.X, butt.Y, 0.01),
+                650),
             CarbineSlot.Handguard => new(
                 slot,
-                new(r - 3, r + 15, m.GuardUnderside(r + 15) - CarbineLayout.BandProud, top + 1.4, m.GuardHalf(r) + CarbineLayout.BandProud),
+                new(r - 3, r + 15, Math.Min(m.GuardUnderside(r - 1), m.GuardUnderside(r + 13)) - CarbineLayout.BandProud, m.SpineTop(r - 1) + 1.4, m.GuardHalf(r - 1) + CarbineLayout.BandProud),
                 new(r - 5, m.Muzzle - 66, -d - 35, top + 12, 32),
-                new("support hand", hand.X, hand.Y, 3)),
+                new("support hand", hand.X, hand.Y, 1),
+                650),
             CarbineSlot.Sight => new(
                 slot,
-                new(14, r - 9, top - 1.5, m.RailTop, 10.6),
+                new(13, r - 8, top - 1.5, m.RailTop, 10.6),
                 new(14, r - 9, top, axis + 34, 34),
-                new("sight line", sight.X, sight.Y, 1)),
+                new("sight line", sight.X, sight.Y, 1),
+                800),
             CarbineSlot.Muzzle => new(
                 slot,
                 new(m.Muzzle - 60, m.Muzzle, -d, d, d),
                 new(m.Muzzle - 60, m.Muzzle, -26, 26, 26),
-                new("muzzle", m.Muzzle, 0, 0.01)),
+                new("muzzle", m.Muzzle, 0, 0.01),
+                440),
             _ => throw new ArgumentOutOfRangeException(nameof(slot), slot, "There is no joint for the slot."),
         };
     }

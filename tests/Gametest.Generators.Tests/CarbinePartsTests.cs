@@ -16,41 +16,143 @@ public class CarbinePartsTests
 
     public static TheoryData<CarbineSlot> Slots() => [.. Enum.GetValues<CarbineSlot>()];
 
+    /// <summary>
+    /// The hardest test, and it is not eased when there are more parts: each is put into the standard carbine and asked for every
+    /// recipe, all the ends, the listed and those from inside.
+    /// </summary>
     [Fact]
-    public void EveryMixKeepsTheRules()
-    {
-        CarbineRecipe[] recipes = [.. Few.Select(i => CarbineMixes.Listed[i])];
-        var mixes = CarbineMixes.All().ToArray();
-        Assert.Equal(Enum.GetValues<CarbineSlot>().Aggregate(1, (count, slot) => count * CarbineMixes.In(slot).Length), mixes.Length);
-        AssertNoFaults(recipes.AsParallel().SelectMany(recipe =>
+    public void EveryPartKeepsTheRulesInTheStandardForEveryRecipe() =>
+        AssertNoFaults(CarbineMixes.Every.AsParallel().SelectMany(recipe =>
         {
             var rules = new CarbineRules(recipe);
-            return mixes.Select(rules.Report);
+            return Enum.GetValues<CarbineSlot>().SelectMany(CarbineMixes.In).Select(part => rules.Report(CarbineLibrary.Standard.With(part))).ToArray();
+        }));
+
+    [Fact]
+    public void EveryTwoPartsKeepTheRulesTogether()
+    {
+        var mixes = CarbineMixes.EveryPair().ToArray();
+        AssertNoFaults(Few.AsParallel().SelectMany(i =>
+        {
+            var rules = new CarbineRules(CarbineMixes.Listed[i]);
+            return mixes.Select(rules.Report).ToArray();
         }));
     }
 
     [Fact]
-    public void AMixForEveryRecipeAtTheEndsKeepsTheRules()
+    public void AMixForEveryRecipeKeepsTheRules()
     {
-        // Two different mixes for each, and every part comes to as many ends as any other in its slot.
-        var mixes = CarbineMixes.Sample(2 * CarbineMixes.Ends.Length, 20261222);
-        AssertNoFaults(CarbineMixes.Ends.Zip(mixes.Chunk(2)).AsParallel().SelectMany(pair =>
-        {
-            var rules = new CarbineRules(pair.First);
-            return pair.Second.Select(rules.Report);
-        }));
+        // Every part comes to as many recipes as any other in its slot.
+        var mixes = CarbineMixes.Sample(CarbineMixes.Every.Length, 20261222);
+        AssertNoFaults(CarbineMixes.Every.Zip(mixes).AsParallel().Select(pair => new CarbineRules(pair.First).Report(pair.Second)));
     }
 
     [Fact]
-    public void TheListedRecipesAndInnerOnesKeepTheRulesInMixes()
+    public void EveryTwoPartsOfDifferentSlotsAreInSomeMixOfThePairs()
     {
-        CarbineRecipe[] recipes = [.. CarbineMixes.Listed, .. CarbineMixes.Inner];
-        var mixes = CarbineMixes.Sample(4 * recipes.Length, 7);
-        AssertNoFaults(recipes.Zip(mixes.Chunk(4)).AsParallel().SelectMany(pair =>
+        var together = CarbineMixes.EveryPair().SelectMany(m => m.All.SelectMany(a => m.All.Select(b => (a.Key, b.Key)))).ToHashSet();
+        var slots = Enum.GetValues<CarbineSlot>();
+        Assert.All(
+            from one in slots from other in slots where one != other from a in CarbineMixes.In(one) from b in CarbineMixes.In(other) select (a.Key, b.Key),
+            pair => Assert.Contains(pair, together));
+    }
+
+    /// <summary>
+    /// Every key that has ever been released, for a carbine that somebody has made is stored as its parts' keys. A key is added
+    /// here with its part, and nothing is ever taken away or changed: a part that is not wanted any more is retired.
+    /// </summary>
+    private static readonly string[] Released =
+    [
+        "stock-hook",
+        "handguard-open",
+        "sight-tube",
+        "muzzle-rings",
+    ];
+
+    [Fact]
+    public void EveryKeyEverReleasedStillGivesACarbine()
+    {
+        Assert.All(Released, key =>
         {
-            var rules = new CarbineRules(pair.First);
-            return pair.Second.Select(rules.Report);
-        }));
+            var part = CarbineLibrary.Find(key);
+            Assert.Equal(key, part.Key);
+            Assert.StartsWith($"{part.Slot}-", key, StringComparison.OrdinalIgnoreCase);
+            var stored = CarbineParts.Stored(key);
+            Assert.Same(part, stored[part.Slot]);
+            Assert.NotEmpty(CarbineTarget.Build(CarbineMixes.Listed[0], stored));
+        });
+        // And none is forgotten here.
+        Assert.Equal(CarbineLibrary.All.Select(p => p.Key).Order(StringComparer.Ordinal), Released.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void AChoiceIsStoredByKeyAndGetsTheDefaultWhereItSaysNothing()
+    {
+        foreach (var example in CarbineLibrary.Examples)
+        {
+            Assert.Equal(example.Parts.All, CarbineParts.Stored(example.Parts.Keys.Reverse()).All);
+        }
+
+        Assert.Equal(Enum.GetValues<CarbineSlot>().Select(CarbineLibrary.Default), CarbineParts.Stored().All);
+        Assert.Equal(CarbineLibrary.Default(CarbineSlot.Stock), CarbineParts.Stored(CarbineLibrary.In(CarbineSlot.Muzzle)[^1].Key)[CarbineSlot.Stock]);
+        Assert.Throws<ArgumentException>(() => CarbineParts.Stored("no-such-key"));
+        Assert.Throws<ArgumentException>(() => CarbineParts.Stored(Released[0], Released[0]));
+        Assert.Throws<ArgumentNullException>(() => CarbineParts.Stored(null!));
+    }
+
+    [Fact]
+    public void TheSlotsLimitsAndTheCommonBodiesMakeUpAWholeCarbine()
+    {
+        Assert.InRange(
+            CarbineJoint.CommonTriangles + Enum.GetValues<CarbineSlot>().Sum(slot => CarbineJoint.Of(slot, new CarbineLayout(CarbineMixes.Listed[0])).MostTriangles),
+            0,
+            CarbineRules.MostTriangles);
+        Assert.All(CarbineMixes.Every, recipe => Assert.InRange(
+            CarbineTarget.Common(new CarbineLayout(recipe), CarbineLibrary.Standard).Sum(p => p.Mesh.Indices.Length / 3), 0, CarbineJoint.CommonTriangles));
+    }
+
+    [Fact]
+    public void TheSocketsAreWhereTheCommonBodiesAre()
+    {
+        foreach (var recipe in CarbineMixes.Every)
+        {
+            var layout = new CarbineLayout(recipe);
+            var common = CarbineTarget.Common(layout, CarbineParts.Of(CarbinePlainParts.All)).ToDictionary(p => p.Name, p => new MeshGeometry.Solid(p.Mesh).Box);
+            void Same(CarbineSlot slot, string body)
+            {
+                var socket = CarbineJoint.Of(slot, layout).Socket;
+                var (min, max) = common[body];
+                Assert.Equal(socket.Back, 1000 * min.X, 0.01);
+                Assert.Equal(socket.Front, 1000 * max.X, 0.01);
+                Assert.Equal(socket.Low, 1000 * min.Y, 0.05);
+                Assert.Equal(socket.High, 1000 * max.Y, 0.05);
+                Assert.Equal(socket.Left, 1000 * min.Z, 0.05);
+                Assert.Equal(socket.Right, 1000 * max.Z, 0.05);
+            }
+
+            Same(CarbineSlot.Stock, "stock band");
+            Same(CarbineSlot.Handguard, "handguard band");
+            Same(CarbineSlot.Sight, "rail");
+            // The barrel goes on back from there, and ends where the part says; it is thicker near the receiver.
+            var (socket, barrel) = (CarbineJoint.Of(CarbineSlot.Muzzle, layout).Socket, common["barrel"]);
+            Assert.Equal(layout.Muzzle - CarbinePlainParts.Muzzle.BarrelBehindMuzzle, 1000 * barrel.Max.X, 0.01);
+            Assert.Equal(layout.BarrelRadius, socket.High, 1e-9);
+            Assert.True(1000 * barrel.Min.X < socket.Back);
+        }
+    }
+
+    [Fact]
+    public void EverySeamInTheWearOfALibraryPartIsClosed()
+    {
+        // The edges that wear are told to each triangle, which has room for four: see EdgedMeshTests.
+        CarbineRecipe[] recipes = [CarbineMixes.Listed[0], CarbineMixes.Listed[6], CarbineMixes.Listed[17], CarbineMixes.Ends[0], CarbineMixes.Ends[^1]];
+        AssertNoFaults(
+            from recipe in recipes.AsParallel()
+            from part in CarbineLibrary.All
+            from body in part.Build(new CarbineLayout(recipe))
+            let seams = WearSeams.Of(body.Mesh)
+            where seams.Widest > WearSeams.MostApart || seams.Apart > seams.Points / 100
+            select $"{part.Name}: {body.Name} has its wear {seams.Widest * 1000:F2} mm apart in a seam, and {seams.Apart} of {seams.Points} points: {recipe}");
     }
 
     [Theory]
@@ -58,7 +160,7 @@ public class CarbinePartsTests
     public void APartThatOnlyATestKnowsIsBuiltMixedAndWorn(CarbineSlot slot)
     {
         var part = CarbinePlainParts.All.Single(p => p.Slot == slot);
-        Assert.DoesNotContain(part, CarbineLibrary.All);
+        Assert.DoesNotContain(CarbineLibrary.All, p => p.Key == part.Key || p.Name == part.Name);
         var recipe = CarbineMixes.Listed[0];
         var layout = new CarbineLayout(recipe);
         foreach (var example in CarbineLibrary.Examples)
@@ -104,6 +206,10 @@ public class CarbinePartsTests
     [InlineData(CarbineSlot.Muzzle, "twice", "test muzzle and test muzzle have faces in one plane")]
     [InlineData(CarbineSlot.Muzzle, "inside out", "test muzzle has no volume")]
     [InlineData(CarbineSlot.Muzzle, "open", "test muzzle is not closed")]
+    [InlineData(CarbineSlot.Sight, "aside", "does not honour the frozen point sight line")]
+    [InlineData(CarbineSlot.Handguard, "down a little", "does not honour the frozen point support hand")]
+    [InlineData(CarbineSlot.Stock, "worn elsewhere", "is not worn where it is held")]
+    [InlineData(CarbineSlot.Stock, "a little heavy", "triangles of 650")]
     [InlineData(CarbineSlot.Muzzle, "worn elsewhere", "the place test muzzle is not on the part")]
     [InlineData(CarbineSlot.Handguard, "worn elsewhere", "is not worn where it is held")]
     [InlineData(CarbineSlot.Handguard, "worn within", "the place test hand reaches the barrel")]
@@ -119,6 +225,9 @@ public class CarbinePartsTests
         {
             "forward" => Moved(new Vector3(9, 0, 0)),
             "far forward" => Moved(new Vector3(130, 0, 0)),
+            "aside" => Moved(new Vector3(0, 0, 40)),
+            "down a little" => Moved(new Vector3(0, -1.6f, 0)),
+            "a little heavy" => part with { Build = m => part.Build(m).Append(new("more", Lathe.Turn([(1, 0.1f), (1.1f, 0.1f)], 160), Treatment.TreatedSteel)) },
             "up" => Moved(new Vector3(0, 7, 0)),
             "far down" => Moved(new Vector3(0, -25, 0)),
             "down" => Moved(new Vector3(0, -9, 0)),
@@ -130,7 +239,7 @@ public class CarbinePartsTests
             "worn within" => Worn(new Vector3(0, 12, 0)),
             "never worn" => part with { Wears = _ => [] },
             // Aside, where it is not held against anything.
-            "heavy" => part with { Build = m => part.Build(m).Append(new("more", Lathe.Turn([(1, 0.1f), (1.1f, 0.1f)], 1000), TargetSurface.Steel)) },
+            "heavy" => part with { Build = m => part.Build(m).Append(new("more", Lathe.Turn([(1, 0.1f), (1.1f, 0.1f)], 1000), Treatment.TreatedSteel)) },
             _ => throw new ArgumentOutOfRangeException(nameof(how), how, "There is no such fault."),
         };
         var recipe = CarbineMixes.Listed[0];
@@ -161,17 +270,71 @@ public class CarbinePartsTests
     }
 
     [Fact]
-    public void EveryPartOfTheLibraryIsInItsSlotsListUnderItsOwnName()
+    public void EveryPartOfTheLibraryIsOfferedInItsSlotUnlessItIsRetired()
     {
         Assert.Equal(CarbineLibrary.All.Count, CarbineLibrary.All.Select(p => p.Name).Distinct().Count());
-        Assert.Equal(CarbineLibrary.All.Count, Enum.GetValues<CarbineSlot>().Sum(slot => CarbineLibrary.In(slot).Count));
+        Assert.Equal(CarbineLibrary.All.Count, CarbineLibrary.All.Select(p => p.Key).Distinct().Count());
+        Assert.All(CarbineLibrary.All, p => Assert.Equal(!p.IsRetired, CarbineLibrary.In(p.Slot).Contains(p)));
         Assert.All(Enum.GetValues<CarbineSlot>(), slot =>
         {
-            Assert.NotEmpty(CarbineLibrary.In(slot));
             Assert.All(CarbineLibrary.In(slot), p => Assert.Equal(slot, p.Slot));
+            Assert.Same(CarbineLibrary.In(slot)[0], CarbineLibrary.Default(slot));
         });
-        Assert.All(CarbineLibrary.All, p => Assert.Same(p, CarbineLibrary.Named(p.Name)));
-        Assert.Throws<ArgumentException>(() => CarbineLibrary.Named("no such part"));
+        Assert.Throws<ArgumentException>(() => CarbineLibrary.Find("no-such-key"));
+    }
+
+    [Fact]
+    public void APartIsMadeWithWhatItsSlotNeedsAndNothingElse()
+    {
+        Assert.All(CarbineMixes.In(CarbineSlot.Muzzle), p => Assert.True(p.BarrelBehindMuzzle > 0));
+        Assert.All(CarbineMixes.In(CarbineSlot.Sight), p => Assert.NotNull(p.Aim));
+        var (build, wears) = (CarbinePlainParts.Sight.Build, CarbinePlainParts.Sight.Wears);
+        Assert.Throws<ArgumentNullException>(() => CarbinePart.Sight("x", "x", build, wears, null!, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => CarbinePart.Sight("x", "x", build, wears, m => (0, 0), -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => CarbinePart.Muzzle("x", "x", build, wears, 0));
+        Assert.Throws<ArgumentException>(() => CarbinePart.Stock(" ", "x", build, wears));
+        Assert.Throws<ArgumentException>(() => CarbinePart.Stock("x", "", build, wears));
+        Assert.Throws<ArgumentNullException>(() => CarbinePart.Handguard("x", "x", null!, wears));
+        Assert.Throws<ArgumentNullException>(() => CarbinePart.Handguard("x", "x", build, null!));
+    }
+
+    [Fact]
+    public void ASightWhoseFootIsShorterThanTheBareRailOrThatAimsBesideTheLineIsTold()
+    {
+        var plain = CarbinePlainParts.Sight;
+        var bare = CarbinePart.Sight("x", "short foot", plain.Build, plain.Wears, plain.Aim!, bareRail: 30);
+        Assert.Contains("leaves the rail bare", new CarbineRules(CarbineMixes.Listed[0]).Report(CarbineLibrary.Standard.With(bare)), StringComparison.Ordinal);
+        var low = CarbinePart.Sight("x", "low aim", plain.Build, plain.Wears, m => (m.Receiver / 2, m.SightAxis - 1.5), bareRail: 0);
+        Assert.Contains("frozen point sight line", new CarbineRules(CarbineMixes.Listed[0]).Report(CarbineLibrary.Standard.With(low)), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AHandguardMayHaveRibsALittleUnderWhatTheHandLiesAgainst()
+    {
+        var plain = CarbinePlainParts.Handguard;
+        CarbinePart Ribbed(double down, string? heldBy) => CarbinePart.Handguard(
+            "x",
+            "ribbed",
+            m =>
+            {
+                var (x, y) = (m.Measures.SupportHand.X, m.Measures.SupportHand.Y);
+                return plain.Build(m).Append(new("test rib", CarbinePlainParts.Box(new(x - 3, x + 3, y - down, y + 8, 15)), Treatment.TreatedSteel));
+            },
+            plain.Wears,
+            heldBy: heldBy);
+        string Report(CarbinePart part) => new CarbineRules(CarbineMixes.Listed[0]).Report(CarbineLibrary.Standard.With(part));
+        Assert.Equal("", Report(Ribbed(2.5, "test handguard")));
+        Assert.Contains("support hand", Report(Ribbed(2.5, null)), StringComparison.Ordinal);
+        Assert.Contains("support hand", Report(Ribbed(4.5, "test handguard")), StringComparison.Ordinal);
+        Assert.Contains("support hand", Report(Ribbed(2.5, "no such body")), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void EveryTreatmentIsUsedBySomething()
+    {
+        var used = CarbineTarget.Common(new CarbineLayout(CarbineMixes.Listed[0]), CarbineLibrary.Standard)
+            .Concat(CarbineLibrary.All.SelectMany(p => p.Build(new CarbineLayout(CarbineMixes.Listed[0])))).Select(b => b.Treatment);
+        Assert.Equal(Enum.GetValues<Treatment>(), used.Distinct().Order());
     }
 
     [Fact]
@@ -190,12 +353,12 @@ public class CarbinePartsTests
     [Fact]
     public void AChoiceHasOnePartForEachSlotInAnyOrder()
     {
-        string[] names = [.. CarbineLibrary.Standard.All.Select(p => p.Name)];
-        Assert.Equal(names, CarbineParts.Named(names.Reverse()).All.Select(p => p.Name));
-        Assert.Equal(string.Join(", ", names), CarbineLibrary.Standard.ToString());
-        Assert.Throws<ArgumentException>(() => CarbineParts.Named(names[1..]));
-        Assert.Throws<ArgumentException>(() => CarbineParts.Named([.. names, names[0]]));
-        Assert.Throws<ArgumentException>(() => CarbineParts.Named([names[1], .. names[1..]]));
+        var parts = CarbineLibrary.Standard.All;
+        Assert.Equal(parts, CarbineParts.Of(parts.Reverse()).All);
+        Assert.Equal(string.Join(", ", parts.Select(p => p.Name)), CarbineLibrary.Standard.ToString());
+        Assert.Throws<ArgumentException>(() => CarbineParts.Of(parts.Skip(1)));
+        Assert.Throws<ArgumentException>(() => CarbineParts.Of([.. parts, parts[0]]));
+        Assert.Throws<ArgumentException>(() => CarbineParts.Of([parts[1], .. parts.Skip(1)]));
         Assert.Throws<ArgumentNullException>(() => CarbineLibrary.Standard.With(null!));
         Assert.Throws<ArgumentNullException>(() => CarbineParts.Of(null!));
     }

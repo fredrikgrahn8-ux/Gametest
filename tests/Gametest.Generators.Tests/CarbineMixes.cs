@@ -20,16 +20,37 @@ internal static class CarbineMixes
     /// <summary>Recipes from inside the ranges, by a seed: neither the owner's list nor the ends.</summary>
     public static readonly CarbineRecipe[] Inner = MakeInner(32);
 
-    /// <summary>The library's parts for a slot, and last the one that only the tests know of.</summary>
-    public static CarbinePart[] In(CarbineSlot slot) =>
-        [.. CarbineLibrary.In(slot), CarbinePlainParts.All.Single(p => p.Slot == slot)];
+    /// <summary>Every recipe that a part has to stand: the ends, those of the owner's list and those from inside.</summary>
+    public static readonly CarbineRecipe[] Every = [.. Ends, .. Listed, .. Inner];
 
-    /// <summary>Every choice there is of those parts, however many they are.</summary>
-    public static IEnumerable<CarbineParts> All() => Enum.GetValues<CarbineSlot>()
-        .Aggregate(
-            (IEnumerable<CarbinePart[]>)[[]],
-            (chosen, slot) => chosen.SelectMany(_ => In(slot), (before, part) => (CarbinePart[])[.. before, part]))
-        .Select(parts => CarbineParts.Of(parts));
+    /// <summary>The library's parts for a slot, the retired too, and last the one that only the tests know of.</summary>
+    public static CarbinePart[] In(CarbineSlot slot) =>
+        [.. CarbineLibrary.All.Where(p => p.Slot == slot), CarbinePlainParts.All.Single(p => p.Slot == slot)];
+
+    /// <summary>
+    /// Choices of parts in which every two parts of different slots come together at least once: about as many as the square
+    /// of the longest list, and not one for each choice there is.
+    /// </summary>
+    /// <remarks>
+    /// With a prime p of places in every list, the choices are the points (a, b) of a square of p by p: the first slot takes
+    /// place b, and slot k after it place a + (k - 1) b, round and round. Two slots' places then tell a and b, so that each pair of places comes
+    /// just once. A list that is shorter than p starts again from its first.
+    /// </remarks>
+    public static IEnumerable<CarbineParts> EveryPair()
+    {
+        var lists = Enum.GetValues<CarbineSlot>().Select(In).ToArray();
+        var p = Math.Max(lists.Max(list => list.Length), lists.Length - 1);
+        while (Enumerable.Range(2, Math.Max(p - 2, 0)).Any(n => n * n <= p && p % n == 0))
+        {
+            p++;
+        }
+
+        return Enumerable.Range(0, p * p).Select(point =>
+        {
+            var (a, b) = (point / p, point % p);
+            return CarbineParts.Of(lists.Select((list, k) => list[(k == 0 ? b : (a + (k - 1) * b) % p) % list.Length]));
+        });
+    }
 
     /// <summary>
     /// So many choices of parts, taken by a seed. Each slot goes through its parts in turn, from a new order each time round,

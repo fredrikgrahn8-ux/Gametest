@@ -8,10 +8,11 @@ internal static class CarbineTubeSight
     private const double MountHalfLength = 33;
 
     // It is looked at from closer than anything else on the carbine.
-    private const int Sides = 24;
+    private const int Sides = 20;
 
     /// <summary>The library's entry.</summary>
-    public static CarbinePart Part { get; } = new("tube sight", CarbineSlot.Sight, Build, Wears) { BareRail = MountHalfLength };
+    public static CarbinePart Part { get; } = CarbinePart.Sight(
+        "sight-tube", "tube sight", Build, Wears, m => (m.Receiver / 2, m.SightAxis), MountHalfLength);
 
     private static IEnumerable<TargetPart> Build(CarbineLayout m)
     {
@@ -26,17 +27,19 @@ internal static class CarbineTubeSight
             (half - 27, 16), (half - 20, 19), (half - 1.6, 19), (half, 17.2),
         ];
         yield return new("sight tube", Raised(
-            Lathe.Turn([.. outside.Select(p => (M(middle + p.Along), M(p.Radius)))], Sides, M(glass)), axis), TargetSurface.Polymer);
+            Lathe.Turn([.. outside.Select(p => (M(middle + p.Along), M(p.Radius)))], Sides, M(glass)), axis), Treatment.Moulded);
 
-        // One body of glass fills the tube; its two ends, some way in from the tube's, are the lenses.
+        // One body of glass fills the tube; its two ends, some way in from the tube's, are the lenses. Its edges are not
+        // round, but are inside the tube's wider ends, and it is slimmer where the tube is.
+        var edge = (glass + 0.2) / Math.Cos(Math.PI / 8);
         yield return new("lenses", Round(
-            Axis.X, (middle, axis, 0), Sides, (4 - half, glass + 0.2), (half - 5, glass + 0.2)), TargetSurface.Glass);
+            Axis.X, (middle, axis, 0), 8, (4 - half, edge), (-10, glass - 1.4), (half - 5, edge)), Treatment.Glass);
 
         // The adjustment knobs, on top and to the right.
         yield return new("sight knobs", Join([
-            Round(Axis.Y, (middle, axis, 0), 12, (10, 7.5), (22, 7.5), (23.2, 6.3)),
-            Round(Axis.Z, (middle, axis, 0), 12, (10, 7.5), (22, 7.5), (23.2, 6.3)),
-        ]), TargetSurface.Steel);
+            Round(Axis.Y, (middle, axis, 0), 10, (10, 7.5), (22, 7.5), (23.2, 6.3)),
+            Round(Axis.Z, (middle, axis, 0), 10, (10, 7.5), (22, 7.5), (23.2, 6.3)),
+        ]), Treatment.BlackAnodisedMetal);
 
         // One body from the rail to the rings, narrow in the waist; the lower it is, the less it draws in.
         var (low, head) = (m.RailTop + 3, axis - 10);
@@ -47,7 +50,7 @@ internal static class CarbineTubeSight
                 new(m.Top + 1, middle, MountHalfLength, 13.5, 3), new(low, middle, MountHalfLength, 13.5, 3),
                 new((low + head) / 2, middle, waist, 8.5, 3), new(head, middle, 25, 10, 3)),
             Ring(middle - 19), Ring(middle + 19),
-        ]), TargetSurface.Steel);
+        ]), Treatment.AnodisedMetal);
     }
 
     private static IEnumerable<WearPlace> Wears(CarbineLayout m)

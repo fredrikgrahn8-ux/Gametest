@@ -13,14 +13,6 @@ public class CarbineTargetTests
 
     public static TheoryData<int> Indexes() => CarbineFormTests.Indexes();
 
-    [Fact]
-    public void TheStandardKeepsTheRulesForEveryRecipe()
-    {
-        string[] wrong = [.. Many.Concat(CarbineMixes.Inner).AsParallel()
-            .Select(r => new CarbineRules(r).Report(CarbineLibrary.Standard)).Where(r => r.Length > 0)];
-        Assert.True(wrong.Length == 0, string.Join("\n", wrong.Take(12)));
-    }
-
     [Theory]
     [MemberData(nameof(Indexes))]
     public void TheFrozenMeasuresHold(int i) => AssertMeasures(CarbineFormTests.Recipe(i));
@@ -189,12 +181,11 @@ public class CarbineTargetTests
     }
 
     [Fact]
-    public void EveryPartHasItsOwnNameAndEverySurfaceIsUsed()
+    public void EveryBodyHasItsOwnName()
     {
         var parts = CarbineTarget.Build(CarbineFormTests.Recipe(0));
         Assert.Equal(parts.Count, parts.Select(p => p.Name).Distinct().Count());
         Assert.InRange(parts.Sum(p => p.Mesh.Indices.Length / 3), 1500, CarbineRules.MostTriangles);
-        Assert.Equal(Enum.GetValues<TargetSurface>().Length, parts.Select(p => p.Surface).Distinct().Count());
     }
 
     [Fact]
@@ -205,7 +196,7 @@ public class CarbineTargetTests
         Assert.Equal(a.Count, b.Count);
         foreach (var (first, second) in a.Zip(b))
         {
-            Assert.Equal((first.Name, first.Surface), (second.Name, second.Surface));
+            Assert.Equal((first.Name, first.Treatment), (second.Name, second.Treatment));
             Assert.True(first.Mesh.Positions.SequenceEqual(second.Mesh.Positions));
             Assert.True(first.Mesh.Normals.SequenceEqual(second.Mesh.Normals));
             Assert.True(first.Mesh.Indices.SequenceEqual(second.Mesh.Indices));
@@ -218,9 +209,9 @@ public class CarbineTargetTests
     /// triangles that count, with their points and normals, and neither their order nor how they are shared out on bodies.
     /// </summary>
     [Theory]
-    [InlineData(2, "28C69A5F59657679ACBCB66AF60DE9C74FB4765E934F2D2944312C4C3525F545")]
-    [InlineData(6, "5E19F4533FA6827182A7C65AC8EC7907770A9E0AAB5F5F2502A6B7603D7C57CA")]
-    [InlineData(17, "7A8D731138A3910FD3A266833114183F5B7674CD834FE7C77BD658F062A12B9B")]
+    [InlineData(2, "5C326CD100B345FB09DF2536C674F634212C5033B06B9BB6F1FECC74CB67FCE8")]
+    [InlineData(6, "F365AF6FC2912CBE4317D0D77C68B4396A01877F6B2A8D5ED84E2F3836854DEE")]
+    [InlineData(17, "56816E79606A41B03E2109B7A2295FC43454C829537F378546F0469417BE0C01")]
     public void TheStandardIsTheSameToTheBit(int i, string hash)
     {
         // A number that is nothing but rounding may have either sign, or be nought: it counts as nought.

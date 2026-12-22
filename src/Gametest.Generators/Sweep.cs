@@ -25,12 +25,13 @@ public static class Sweep
     /// <param name="outline">A convex polygon in either winding, in metres, with u to the right of the path and v up.</param>
     /// <param name="creaseDegrees">The angle from which an edge is sharp.</param>
     /// <param name="up">The direction of v on the first leg, y when left out. Only its part across the leg counts.</param>
+    /// <param name="capsFromMiddle">As for <see cref="Loft.Between"/>: for a round outline of many sides whose ends are seen.</param>
     /// <exception cref="ArgumentException">
     /// The path repeats a point, bends over 135 degrees or so tightly that the outline would fold over itself; the
     /// outline is not a convex polygon; or up is along the first leg.
     /// </exception>
     public static Mesh Along(
-        IReadOnlyList<Vector3> path, (float U, float V)[] outline, float creaseDegrees, Vector3? up = null)
+        IReadOnlyList<Vector3> path, (float U, float V)[] outline, float creaseDegrees, Vector3? up = null, bool capsFromMiddle = false)
     {
         ArgumentNullException.ThrowIfNull(path);
         ArgumentNullException.ThrowIfNull(outline);
@@ -54,7 +55,7 @@ public static class Sweep
             }
         }
 
-        return Loft.Between(frames, creaseDegrees);
+        return Loft.Between(frames, creaseDegrees, capsFromMiddle);
     }
 
     /// <summary>The direction, of length one, from each point of the path to the next.</summary>

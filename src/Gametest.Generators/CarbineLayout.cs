@@ -44,6 +44,9 @@ public sealed class CarbineLayout(CarbineRecipe r)
     /// <summary>The stock's length: the butt is so far behind the receiver.</summary>
     public double Stock { get; } = r.StockMm;
 
+    /// <summary>Where the cheek lies: so far behind the receiver, on top of the stock.</summary>
+    public double CheekX => -0.7 * Stock;
+
     /// <summary>The front of a butt pad of usual thickness.</summary>
     public double Butt => -Stock + 16;
 

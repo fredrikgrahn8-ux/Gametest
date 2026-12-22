@@ -8,9 +8,9 @@ internal static class CarbineRingedBrake
     private const double Length = 54;
 
     /// <summary>The library's entry.</summary>
-    public static CarbinePart Part { get; } = new("ringed brake", CarbineSlot.Muzzle, Build, Wears) { BarrelBehindMuzzle = Length - 10 };
+    public static CarbinePart Part { get; } = CarbinePart.Muzzle("muzzle-rings", "ringed brake", Build, Wears, Length - 10);
 
-    private static IEnumerable<TargetPart> Build(CarbineLayout m) => [new("muzzle brake", MuzzleBrake(m), TargetSurface.Steel)];
+    private static IEnumerable<TargetPart> Build(CarbineLayout m) => [new("muzzle brake", MuzzleBrake(m), Treatment.HeatedSteel)];
 
     private static IEnumerable<WearPlace> Wears(CarbineLayout m) =>
     [

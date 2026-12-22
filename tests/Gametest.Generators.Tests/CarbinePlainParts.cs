@@ -5,25 +5,25 @@ namespace Gametest.Generators.Tests;
 /// <summary>
 /// A part for each slot that only the tests know of, made with what anyone outside the library has: the layout and the
 /// generators. They are as unlike the standard's as a joint allows: the stock and the handguard do without the spine,
-/// the sight stands on a rail with all its teeth, and the barrel goes almost all the way through the muzzle.
+/// the sight stands on all the rail's teeth, and the barrel goes almost all the way through the muzzle.
 /// </summary>
 internal static class CarbinePlainParts
 {
-    public static readonly CarbinePart Stock = new(
+    public static readonly CarbinePart Stock = CarbinePart.Stock(
+        "stock-test",
         "test stock",
-        CarbineSlot.Stock,
         m => [new("test stock", Bar(
-            (-6, -0.3 * m.Height, m.Top - 2, 15), (-70, -m.Top + 1, m.Top - 2, 16), (-m.Stock, -m.Top - 38, m.Top - 1, 17)), TargetSurface.Polymer)],
+            (-6, -0.3 * m.Height, m.Top - 2, 15), (-70, -m.Top + 1, m.Top - 2, 16), (-m.Stock, -m.Top - 38, m.Top - 1, 17)), Treatment.Moulded)],
         m => [Place("test cheek", WearCause.Hands, (-m.Stock + 40, m.Top - 2, 0), (-m.Stock + 90, m.Top - 2, 0), 25)]);
 
-    public static readonly CarbinePart Handguard = new(
+    public static readonly CarbinePart Handguard = CarbinePart.Handguard(
+        "handguard-test",
         "test handguard",
-        CarbineSlot.Handguard,
         m =>
         {
             var (from, to) = (m.Receiver + 4, m.Receiver + 0.5 * m.Barrel);
             var top = m.Top - 1;
-            return [new("test handguard", Bar((from, m.GuardUnderside(from), top, 22), (to, m.GuardUnderside(to), top - 2, 20)), TargetSurface.Polymer)];
+            return [new("test handguard", Bar((from, m.GuardUnderside(from), top, 22), (to, m.GuardUnderside(to), top - 2, 20)), Treatment.Moulded)];
         },
         m =>
         {
@@ -31,38 +31,38 @@ internal static class CarbinePlainParts
             return [Place("test hand", WearCause.Hands, (x - 30, y - 5, 0), (x + 30, y - 5, 0), 20)];
         });
 
-    public static readonly CarbinePart Sight = new(
+    public static readonly CarbinePart Sight = CarbinePart.Sight(
+        "sight-test",
         "test sight",
-        CarbineSlot.Sight,
         m =>
         {
             var (middle, axis) = (m.Receiver / 2, m.SightAxis);
             return
             [
-                new("test sight foot", Box(new(middle - 20, middle + 20, m.Top + 2, axis - 14, 12)), TargetSurface.Steel),
+                new("test sight foot", Box(new(middle - 20, middle + 20, m.Top + 2, axis - 14, 12)), Treatment.TreatedSteel),
                 new("test sight frame", CarbineForm.Combined([
                     new("left", Box(new(middle - 15, middle + 15, axis - 16, axis + 17, -20, -16))),
                     new("right", Box(new(middle - 15, middle + 15, axis - 16, axis + 17, 16, 20))),
                     new("roof", Box(new(middle - 14, middle + 14, axis + 14, axis + 16, 17))),
                     new("floor", Box(new(middle - 14, middle + 14, axis - 15, axis - 12, 17))),
-                ]), TargetSurface.Polymer),
-                new("test sight glass", Box(new(middle - 3, middle + 3, axis - 13, axis + 15, 17)), TargetSurface.Glass),
+                ]), Treatment.Moulded),
+                new("test sight glass", Box(new(middle - 3, middle + 3, axis - 13, axis + 15, 17)), Treatment.Glass),
             ];
         },
-        m => [Place("test sight", WearCause.Edges, (m.Receiver / 2 + 15, m.SightAxis + 16, -18), (m.Receiver / 2 + 15, m.SightAxis + 16, 18), 12)]);
+        m => [Place("test sight", WearCause.Edges, (m.Receiver / 2 + 15, m.SightAxis + 16, -18), (m.Receiver / 2 + 15, m.SightAxis + 16, 18), 12)],
+        m => (m.Receiver / 2, m.SightAxis),
+        bareRail: 0);
 
-    public static readonly CarbinePart Muzzle = new(
+    public static readonly CarbinePart Muzzle = CarbinePart.Muzzle(
+        "muzzle-test",
         "test muzzle",
-        CarbineSlot.Muzzle,
         m =>
         {
             var radius = (float)((m.BarrelRadius + 2) / 1000);
-            return [new("test muzzle", Lathe.Turn([((float)((m.Muzzle - 27) / 1000), radius), ((float)(m.Muzzle / 1000), radius)], 12, 0.0045f), TargetSurface.Steel)];
+            return [new("test muzzle", Lathe.Turn([((float)((m.Muzzle - 27) / 1000), radius), ((float)(m.Muzzle / 1000), radius)], 12, 0.0045f), Treatment.TreatedSteel)];
         },
-        m => [Place("test muzzle", WearCause.PowderGas, (m.Muzzle - 15, 0, 0), (m.Muzzle, 0, 0), 60)])
-    {
-        BarrelBehindMuzzle = 21,
-    };
+        m => [Place("test muzzle", WearCause.PowderGas, (m.Muzzle - 15, 0, 0), (m.Muzzle, 0, 0), 60)],
+        barrelBehindMuzzle: 21);
 
     public static readonly CarbinePart[] All = [Stock, Handguard, Sight, Muzzle];
 

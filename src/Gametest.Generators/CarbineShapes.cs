@@ -37,7 +37,8 @@ internal static class CarbineShapes
     internal static Mesh Along(int topSteps, int bottomSteps, params Section[] sections) =>
         Loft.Between(
             [.. sections.Select(s => FrameAcross(s, topSteps, bottomSteps))],
-            topSteps == 2 || bottomSteps == 2 ? CoarseCrease : Crease);
+            topSteps == 2 || bottomSteps == 2 ? CoarseCrease : Crease,
+            capsFromMiddle: topSteps > 3 || bottomSteps > 3);
 
     private static Frame FrameAcross(Section s, int topSteps, int bottomSteps)
     {
@@ -95,7 +96,8 @@ internal static class CarbineShapes
                 Vector3.UnitZ,
                 Vector3.UnitX,
                 Profiles.RoundedRectangle(M(2 * l.Half), M(2 * l.HalfLength), M(l.Radius), cornerSteps)))],
-            cornerSteps == 2 ? CoarseCrease : Crease);
+            cornerSteps == 2 ? CoarseCrease : Crease,
+            capsFromMiddle: cornerSteps > 2);
 
     /// <summary>The way a round part points.</summary>
     internal enum Axis

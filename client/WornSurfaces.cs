@@ -69,36 +69,31 @@ internal sealed class WornSurfaces : IDisposable
     private static readonly Finish BareSteel = new("#70706e", 0.7f, 0.6f);
     private static readonly WornSurface Polymer = new(new("#222325", 0f, 0.6f), new("#2f3032", 0f, 0.36f), 0.27f) { Grain = 0.2f };
 
-    // What the parts are made of. Steel has several treatments: see Parts.
-    private static readonly Dictionary<TargetSurface, WornSurface> Surfaces = new()
+    // One for each treatment: see Lacking.
+    private static readonly Dictionary<Treatment, WornSurface> Surfaces = new()
     {
-        [TargetSurface.Steel] = Steel("#5b5d60", 0.5f),
-        [TargetSurface.Painted] = Painted("#4d5247"),
-        [TargetSurface.Polymer] = Polymer,
-        [TargetSurface.Rubber] = new(new("#11100f", 0f, 1f), new("#2b2927", 0f, 0.96f), 0.88f)
+        [Treatment.TreatedSteel] = Steel("#5b5d60", 0.5f),
+        [Treatment.BluedSteel] = Steel("#46484b", 0.5f),
+        [Treatment.PhosphatedSteel] = Steel("#3b3d3f", 0.6f),
+        [Treatment.CastSteel] = Steel("#414345", 0.55f),
+        [Treatment.HeatedSteel] = Steel("#4a4b4d", 0.52f),
+        [Treatment.PolishedSteel] = Steel("#7c7d7e", 0.42f),
+        [Treatment.TurnedSteel] = Steel("#58595b", 0.45f),
+        [Treatment.PlatedSteel] = Steel("#7b776e", 0.45f),
+        [Treatment.HardenedSteel] = Steel("#38393b", 0.42f),
+        [Treatment.AnodisedMetal] = Steel("#4b4e53", 0.6f),
+        [Treatment.BlackAnodisedMetal] = Steel("#2f3134", 0.5f),
+        [Treatment.Painted] = Painted("#4d5247"),
+        // What carries everything else, in a darker coat of the receiver's paint, is told apart from it straight at the side.
+        [Treatment.PaintedDark] = Painted("#363b32"),
+        [Treatment.Moulded] = Polymer,
+        [Treatment.MouldedInHalves] = Polymer with { Parting = 0.3f },
+        [Treatment.MouldedForTheHand] = Polymer with { Stipple = 0.38f, Parting = 0.35f },
+        [Treatment.Rubber] = new(new("#11100f", 0f, 1f), new("#2b2927", 0f, 0.96f), 0.88f)
         {
             Grain = 0.14f, Shine = 0.15f, Clings = 0.18f, Wears = new(1f, 0.6f, 0f, 1f),
         },
-        [TargetSurface.Glass] = new(new("#1a2a3a", 0.6f, 0.05f), new("#1a2a3a", 0.6f, 0.05f), 0.05f) { Wears = Vector4.Zero },
-    };
-
-    // Parts with a finish of their own. The spine carries everything else: in a darker coat of the receiver's paint it
-    // is told apart from straight at the side.
-    private static readonly Dictionary<string, WornSurface> Parts = new()
-    {
-        ["spine"] = Painted("#363b32"),
-        ["barrel"] = Steel("#46484b", 0.5f),
-        ["rail"] = Steel("#3b3d3f", 0.6f),
-        ["gas block"] = Steel("#414345", 0.55f),
-        ["muzzle brake"] = Steel("#4a4b4d", 0.52f),
-        ["bolt"] = Steel("#7c7d7e", 0.42f),
-        ["charging handle"] = Steel("#58595b", 0.45f),
-        ["pins"] = Steel("#7b776e", 0.45f),
-        ["trigger"] = Steel("#38393b", 0.42f),
-        ["sight mount"] = Steel("#4b4e53", 0.6f),
-        ["sight knobs"] = Steel("#2f3134", 0.5f),
-        ["grip"] = Polymer with { Stipple = 0.38f, Parting = 0.35f },
-        ["magazine"] = Polymer with { Parting = 0.3f },
+        [Treatment.Glass] = new(new("#1a2a3a", 0.6f, 0.05f), new("#1a2a3a", 0.6f, 0.05f), 0.05f) { Wears = Vector4.Zero },
     };
 
     private readonly ImageTexture3D surroundings;
@@ -109,14 +104,21 @@ internal sealed class WornSurfaces : IDisposable
     private readonly ImageTexture3D chance;
     private readonly List<ShaderMaterial> materials = [];
 
-    /// <summary>The surfaces for the parts that the recipe gives.</summary>
-    /// <param name="recipe">The recipe, which says where the carbine is touched, rubbed and fired.</param>
-    /// <param name="parts">Its parts.</param>
+    /// <summary>The surfaces for the bodies that the recipe and the choice of parts give.</summary>
+    /// <param name="recipe">The recipe, which with the choice says where the carbine is touched, rubbed and fired.</param>
+    /// <param name="choice">The parts in its slots.</param>
+    /// <param name="parts">Its bodies.</param>
     /// <param name="chance">The noise, from <see cref="NewChance"/>; it is the caller's.</param>
-    public WornSurfaces(CarbineRecipe recipe, IReadOnlyList<TargetPart> parts, ImageTexture3D chance)
+    public WornSurfaces(CarbineRecipe recipe, CarbineParts choice, IReadOnlyList<TargetPart> parts, ImageTexture3D chance)
     {
+        if (Lacking.Count > 0)
+        {
+            // At the first carbine, whatever it is made of, and not when one with the new treatment is chosen.
+            throw new InvalidOperationException($"no surface is given for {string.Join(", ", Lacking)}");
+        }
+
         this.chance = chance;
-        places = CarbineTarget.WearPlaces(recipe);
+        places = CarbineTarget.WearPlaces(recipe, choice);
         grid = CavityVolume.Of([.. parts.Select(p => p.Mesh)], CreviceCell, CreviceRadius);
         surroundings = Texture(
             // The fourth channel is only there because graphics cards want four.
@@ -126,6 +128,9 @@ internal sealed class WornSurfaces : IDisposable
             Image.Format.Rgba8, 4, grid.CountX, grid.CountY, grid.CountZ);
         arc = CarbineTarget.SelectorArc(recipe);
     }
+
+    /// <summary>The treatments that have no surface here: none, or no carbine is drawn.</summary>
+    private static List<Treatment> Lacking { get; } = [.. System.Enum.GetValues<Treatment>().Where(t => !Surfaces.ContainsKey(t))];
 
     /// <summary>The noise that breaks the wear up, the same for every carbine.</summary>
     public static ImageTexture3D NewChance() =>
@@ -207,7 +212,7 @@ internal sealed class WornSurfaces : IDisposable
             throw new InvalidOperationException($"the shader {ShaderPath} does not compile");
         }
 
-        var surface = Parts.GetValueOrDefault(part.Name) ?? Surfaces[part.Surface];
+        var surface = Surfaces[part.Treatment];
         var material = new ShaderMaterial { Shader = shader };
         material.SetShaderParameter("colour", new Color(surface.Clean.Colour));
         material.SetShaderParameter("metallic", surface.Clean.Metallic);

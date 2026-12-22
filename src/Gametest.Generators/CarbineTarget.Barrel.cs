@@ -18,14 +18,14 @@ public static partial class CarbineTarget
         SpineSection[] own = [new(SpineBack, m.Top - 25, m.Top), new(m.Receiver, m.BarrelClear, m.Top)];
         var sections = own.Concat(parts.All.SelectMany(p => p.Spine(m))).OrderBy(s => s.X).Select(s => new Section(
             s.X, s.Bottom, s.Top, HalfBottom: 15.5, HalfTop: 13, RadiusTop: 5, RadiusBottom: 0));
-        return new("spine", Along(3, 0, [.. sections]), TargetSurface.Painted);
+        return new("spine", Along(3, 0, [.. sections]), Treatment.PaintedDark);
     }
 
     private static TargetPart Barrel(CarbineLayout m, CarbineParts parts)
     {
         var (r, d) = (m.Receiver, m.BarrelRadius);
         return new("barrel", Round(Axis.X, default, 18,
-            (r - 6, d + 2.2), (r + 40, d + 3), (r + 48, d), (m.Muzzle - parts[CarbineSlot.Muzzle].BarrelBehindMuzzle, d)), TargetSurface.Steel);
+            (r - 6, d + 2.2), (r + 40, d + 3), (r + 48, d), (m.Muzzle - parts[CarbineSlot.Muzzle].BarrelBehindMuzzle, d)), Treatment.BluedSteel);
     }
 
     /// <summary>The bands round the receiver's two ends. A stock and a handguard begin inside them.</summary>
@@ -35,8 +35,8 @@ public static partial class CarbineTarget
             x, -0.37 * m.Height - CarbineLayout.BandProud + less, m.Top + CarbineLayout.BandProud - 1 - less,
             half: CarbineLayout.ReceiverHalf + CarbineLayout.BandProud - less, radiusTop: 9, radiusBottom: 8);
         yield return new("stock band", Along(2, 2,
-            Clamp(-16, 2), Clamp(-14, 0), Clamp(0.5, 0), Clamp(2.5, 2)), TargetSurface.Polymer);
-        yield return new("handguard band", GuardBand(m, m.GuardBack, m.GuardBack + 18), TargetSurface.Polymer);
+            Clamp(-16, 2), Clamp(-14, 0), Clamp(0.5, 0), Clamp(2.5, 2)), Treatment.Moulded);
+        yield return new("handguard band", GuardBand(m, m.GuardBack, m.GuardBack + 18), Treatment.Moulded);
     }
 
     /// <summary>A band round barrel and spine, from one x to another: the one on the receiver's front, and any like it further on.</summary>
@@ -63,6 +63,6 @@ public static partial class CarbineTarget
             .Select(i => back + i * pitch)
             .Where(x => bare <= 0 || x + length < middle - bare || x > middle + bare)
             .Select(x => Bar((x, tooth), (x + length, tooth)));
-        return new("rail", Join([Along(0, 0, Base(back - 1), Base(front + 1)), .. teeth]), TargetSurface.Steel);
+        return new("rail", Join([Along(0, 0, Base(back - 1), Base(front + 1)), .. teeth]), Treatment.PhosphatedSteel);
     }
 }

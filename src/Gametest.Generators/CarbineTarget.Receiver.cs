@@ -27,11 +27,11 @@ public static partial class CarbineTarget
                 Tier(m.PortFront, m.PortBottom, m.PortTop), Tier(r, m.PortBottom, m.PortTop)),
             Along(3, 0, Tier(1, m.PortTop, m.Shoulder), Tier(r - 1, m.PortTop, m.Shoulder)),
         };
-        yield return new("upper receiver", Join([.. tiers, .. PortFrame(m)]), TargetSurface.Painted);
+        yield return new("upper receiver", Join([.. tiers, .. PortFrame(m)]), Treatment.Painted);
 
         // Seen in the gap between the halves. It is a hair longer than the lower half, so that no light comes through.
         Section Core(double x) => new(x, seam - 2.5, seam + 2.5, half: 16.5, radiusTop: 0, radiusBottom: 0);
-        yield return new("seam", Along(0, 0, Core(1.6), Core(r - 2.4)), TargetSurface.Polymer);
+        yield return new("seam", Along(0, 0, Core(1.6), Core(r - 2.4)), Treatment.Moulded);
 
         // The lower half is deepest from the grip to the magazine, and rises to the stock and to the handguard.
         var (grip, well) = (m.GripX, m.MagazineX);
@@ -40,19 +40,19 @@ public static partial class CarbineTarget
             x, -top + raised, seam - 0.8, HalfBottom: CarbineLayout.LowerHalf - 1.5, HalfTop: CarbineLayout.LowerHalf, RadiusTop: 0, radius);
         yield return new("lower receiver", Along(0, 2,
             Lower(2, ends, 3), Lower(grip - 32, ends - 1, 4), Lower(grip - 12, 0, 5.5), Lower(well + 30, 0, 5.5),
-            Lower(r - 2.8, ends, 3)), TargetSurface.Painted);
+            Lower(r - 2.8, ends, 3)), Treatment.Painted);
 
         const double wellHalf = CarbineLayout.LowerHalf + 0.9;
         yield return new("magazine well", Upright(2,
             new(-top + 8, well, CarbineLayout.WellHalfLength, wellHalf, 6), new(-top - 22, well + 0.9, CarbineLayout.WellHalfLength, wellHalf, 6),
-            new(-top - 25, well + 1, CarbineLayout.WellHalfLength - 2.5, wellHalf - 2.5, 4)), TargetSurface.Painted);
+            new(-top - 25, well + 1, CarbineLayout.WellHalfLength - 2.5, wellHalf - 2.5, 4)), Treatment.Painted);
 
         // Two pins hold the halves together, each right through the receiver.
         var depth = top + seam - 0.8 - ends;
         var pin = Math.Min(3.8, 0.36 * depth);
         Mesh Pin(double x) => Round(
             Axis.Z, (x, seam - 0.8 - depth / 2, 0), 10, (-CarbineLayout.LowerHalf - 0.9, pin), (CarbineLayout.LowerHalf + 0.9, pin));
-        yield return new("pins", Join([Pin(13), Pin(r - 13)]), TargetSurface.Steel);
+        yield return new("pins", Join([Pin(13), Pin(r - 13)]), Treatment.PlatedSteel);
     }
 
     /// <summary>
@@ -83,11 +83,11 @@ public static partial class CarbineTarget
         var bolt = 0.13 * m.Height;
         var middle = (m.PortBottom + m.PortTop) / 2;
         yield return new("bolt", Round(
-            Axis.X, (0, middle, 14.5 - bolt), 12, (m.PortBack - 4, bolt), (m.PortFront + 4, bolt)), TargetSurface.Steel);
+            Axis.X, (0, middle, 14.5 - bolt), 12, (m.PortBack - 4, bolt), (m.PortFront + 4, bolt)), Treatment.PolishedSteel);
 
         // The handle sits on the bolt and runs in the port.
         yield return new("charging handle", Round(
-            Axis.Z, (m.PortFront - 13, middle, 0), 12, (8, 4.6), (25, 4.6), (26, 7), (36, 7.6), (38, 5.8)), TargetSurface.Steel);
+            Axis.Z, (m.PortFront - 13, middle, 0), 12, (8, 4.6), (25, 4.6), (26, 7), (36, 7.6), (38, 5.8)), Treatment.TurnedSteel);
 
         // The fire selector goes through, with a lever on either side, over the thumb's side of the grip.
         var (x, y) = (m.GripX + 6, (seam - 0.8 - top) / 2);
@@ -96,11 +96,11 @@ public static partial class CarbineTarget
             (x + 3, [(side * 17, y - 4), (side * 17, y + 4), (side * 20.4, y + 4), (side * 20.4, y - 4)]));
         yield return new("fire selector", Join([
             Round(Axis.Z, (x, y, 0), 12, (-21, 5.6), (21, 5.6)), Lever(-1), Lever(1),
-        ]), TargetSurface.Steel);
+        ]), Treatment.TreatedSteel);
 
         // The magazine catch goes through behind the well, and is pressed from either side.
         var back = m.MagazineX - CarbineLayout.WellHalfLength;
         (double, double)[] button = [(20.4, -top + 5), (20.4, -top + 12), (-20.4, -top + 12), (-20.4, -top + 5)];
-        yield return new("magazine catch", Bar((back - 15, button), (back - 4, button)), TargetSurface.Steel);
+        yield return new("magazine catch", Bar((back - 15, button), (back - 4, button)), Treatment.TreatedSteel);
     }
 }

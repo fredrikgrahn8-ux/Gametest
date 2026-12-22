@@ -58,7 +58,7 @@ internal static class TargetPages
         try
         {
             using var scene = new TargetScene(pale: true);
-            var parts = CarbineTarget.Build(recipe);
+            var parts = CarbineTarget.Build(recipe, CarbineLibrary.Standard);
             var letters = PhoneLayout.TrialLetters(Directory.GetFiles(phoneDir, "*.png").Length, 2);
             await Save(await DrawSide(host, scene, recipe, CarbineForm.Build(recipe, CarbineStyle.Chosen), parts), letters[0], "side");
             await Save(await DrawWorn(host, scene, recipe, parts), letters[1], "new, worn, hard used");
@@ -99,7 +99,7 @@ internal static class TargetPages
 
         var quarter = PhoneLayout.Height / 4f * metresPerPixel;
         scene.AddToday(viewport, todays).Position = new Vector3(-both.GetCenter().X, quarter - upper.GetCenter().Y, 0);
-        scene.AddTarget(viewport, recipe, parts, Wear.None).Position = new Vector3(-both.GetCenter().X, -quarter - lower.GetCenter().Y, 0);
+        scene.AddTarget(viewport, recipe, CarbineLibrary.Standard, parts, Wear.None).Position = new Vector3(-both.GetCenter().X, -quarter - lower.GetCenter().Y, 0);
         return await Capture(viewport);
     }
 
@@ -119,7 +119,7 @@ internal static class TargetPages
             viewport.AddChild(camera);
             var wear = new Wear(Wear.Marks[WornMarks[i]].Condition, 1);
             TargetScene.Pose(
-                scene.AddTarget(viewport, recipe, parts, wear), camera, TargetScene.AddSun(viewport), turn, Vector3.Zero,
+                scene.AddTarget(viewport, recipe, CarbineLibrary.Standard, parts, wear), camera, TargetScene.AddSun(viewport), turn, Vector3.Zero,
                 aside, distance, points.Max(p => p.Length()));
             using var view = await Capture(viewport);
             page.BlitRect(view, new Rect2I(0, 0, PhoneLayout.Width, height), new Vector2I(0, i * height));
