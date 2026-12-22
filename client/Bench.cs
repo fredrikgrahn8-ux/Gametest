@@ -8,16 +8,19 @@ namespace Gametest.Client;
 
 /// <summary>
 /// The carbine's test bench, built in code: on the left the form, the eight sliders, the live overall length and
-/// weight, and the buttons Middle, Sheet, Random and Back; on the right a 3D view from the carbine's right side,
+/// weight, and the buttons Middle, Sheet, Random, Target and Back; on the right a 3D view from the carbine's right side,
 /// orthographic, lit as the sheet is. It shows one carbine (the sliders' recipe), the twenty recipes of
 /// <c>recipes/carbine.tsv</c> in the sheet's 5 × 4 order, or a hundred random carbines in a 10 × 10 grid. Opened from the
 /// start menu, or by the start option <c>--bench</c>; <c>--bench=random</c> also presses Random once at start and
-/// prints <c>bench: 100 carbines in &lt;ms&gt; ms, &lt;n&gt; floating</c>.
+/// prints <c>bench: 100 carbines in &lt;ms&gt; ms, &lt;n&gt; floating</c>. Target opens the detailed carbine of the
+/// sliders' recipe in a view of its own (<see cref="TargetView"/>), as <c>--bench=target</c> does; pressed again, or when
+/// another button is pressed, that view is closed and freed.
 /// </summary>
 public partial class Bench : Control
 {
     private const string Option = "--bench";
     private const string RandomOption = "--bench=random";
+    private const string TargetOption = "--bench=target";
     private const float CameraDistanceMetres = 20f;
     private const double SlowSeconds = 5.0;
 
@@ -54,6 +57,8 @@ public partial class Bench : Control
     private Camera3D camera = null!;
     private Node3D? shown;
     private int shownCount;
+    private TargetView? target;
+    private Button targetButton = null!;
     private OptionButton forms = null!;
     private Label overall = null!;
     private Label weight = null!;
@@ -79,10 +84,14 @@ public partial class Bench : Control
         {
             Callable.From(() => _ = PressRandom(print: true)).CallDeferred();
         }
+        else if (given == TargetOption)
+        {
+            Callable.From(() => OpenTarget(scripted: true)).CallDeferred();
+        }
         else if (given is not null)
         {
-            GD.PrintErr($"bench: unknown option '{given}' (the bench is started with --bench or --bench=random)");
-            status.Text = $"Unknown option {given}: only --bench and --bench=random.";
+            GD.PrintErr($"bench: unknown option '{given}' (the bench is started with --bench, --bench=random or --bench=target)");
+            status.Text = $"Unknown option {given}: only --bench, --bench=random and --bench=target.";
             status.AddThemeColorOverride("font_color", Colors.Red);
         }
     }
@@ -154,6 +163,9 @@ public partial class Bench : Control
         buttons.AddChild(NewButton("Middle", OnMiddlePressed));
         buttons.AddChild(NewButton("Sheet", ShowSheet));
         buttons.AddChild(NewButton("Random", () => _ = PressRandom(print: false)));
+        targetButton = new Button { Text = "Target", ToggleMode = true };
+        targetButton.Toggled += OnTargetToggled;
+        buttons.AddChild(targetButton);
         buttons.AddChild(NewButton("Back", () => StartMenu.ReturnFromBench(this)));
         lines.AddChild(buttons);
 
@@ -196,9 +208,42 @@ public partial class Bench : Control
         camera.Size = Math.Max(frame.Y, frame.X / Math.Max(aspect, 0.01f));
     }
 
+    private void OnTargetToggled(bool on)
+    {
+        if (on)
+        {
+            OpenTarget(scripted: false);
+        }
+        else
+        {
+            CloseTarget();
+            ShowSingle();
+        }
+    }
+
+    /// <summary>The detailed carbine's view in place of the bench's own, which is emptied.</summary>
+    private void OpenTarget(bool scripted)
+    {
+        Clear(SingleFrame);
+        view.Visible = false;
+        targetButton.SetPressedNoSignal(true);
+        target = new TargetView(scripted);
+        view.GetParent().AddChild(target);
+        ShowSingle();
+    }
+
+    private void CloseTarget()
+    {
+        target?.Free();
+        target = null;
+        view.Visible = true;
+        targetButton.SetPressedNoSignal(false);
+    }
+
     /// <summary>Frees what is shown (meshes and all) and gives an empty node for what comes next.</summary>
     private Node3D Clear(Vector2 newFrame)
     {
+        CloseTarget();
         shown?.Free();
         shownCount++;
         instances.Clear();
@@ -209,14 +254,21 @@ public partial class Bench : Control
         return shown;
     }
 
-    /// <summary>The sliders' recipe in the chosen form, with its measures beside the sliders.</summary>
+    /// <summary>The sliders' recipe in the chosen form, with its measures beside the sliders; in the target's view when it is open.</summary>
     private void ShowSingle()
     {
         status.Text = "";
         status.RemoveThemeColorOverride("font_color");
-        var holder = Clear(SingleFrame);
-        CarbineScene.AddFormAt(holder, CarbineForm.Build(recipe, style), SingleOrigin, instances);
-        CarbineScene.ShowLit(environment, light, instances);
+        if (target is not null)
+        {
+            target.ShowCarbines(recipe, style);
+        }
+        else
+        {
+            var holder = Clear(SingleFrame);
+            CarbineScene.AddFormAt(holder, CarbineForm.Build(recipe, style), SingleOrigin, instances);
+            CarbineScene.ShowLit(environment, light, instances);
+        }
 
         for (var i = 0; i < sliders.Count; i++)
         {
@@ -230,6 +282,7 @@ public partial class Bench : Control
 
     private void OnMiddlePressed()
     {
+        CloseTarget();
         recipe = CarbineBench.Middle();
         for (var i = 0; i < sliders.Count; i++)
         {
