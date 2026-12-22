@@ -204,6 +204,29 @@ internal sealed class TargetScene : IDisposable
         }
     }
 
+    /// <summary>The camera comes no nearer than this to a carbine's bounds, however it is turned, so that it never goes into it.</summary>
+    public const float ClosestMetres = 0.1f;
+
+    /// <summary>
+    /// How near a point in or by a carbine the camera may be that looks straight at it, for a carbine turned like this: outside
+    /// the bounds, on the way that it looks.
+    /// </summary>
+    public static float NearestDistance(Aabb bounds, Vector3 pivot, Basis turn)
+    {
+        var towards = turn.Inverse() * Vector3.Back;
+        var outOfBounds = float.PositiveInfinity;
+        for (var axis = 0; axis < 3; axis++)
+        {
+            if (Math.Abs(towards[axis]) > 1e-4f)
+            {
+                var side = towards[axis] > 0 ? bounds.End[axis] : bounds.Position[axis];
+                outOfBounds = Math.Min(outOfBounds, (side - pivot[axis]) / towards[axis]);
+            }
+        }
+
+        return outOfBounds + ClosestMetres;
+    }
+
     /// <summary>One view's size when so many share an area in this many columns.</summary>
     public static Vector2 Cell(int count, int columns, Vector2 area) => area / new Vector2(columns, (count + columns - 1) / columns);
 

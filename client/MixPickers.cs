@@ -98,6 +98,8 @@ internal sealed partial class MixPickers : HFlowContainer
             picker.AddItem(name);
         }
 
+        // What it shows can be chosen again: from the family that leads back to the one carbine.
+        picker.AllowReselect = true;
         picker.ItemSelected += place => chosen((int)place);
         var column = new VBoxContainer();
         column.AddThemeConstantOverride("separation", 0);

@@ -55,7 +55,7 @@ internal static class TargetPages
     }
 
     /// <summary>
-    /// Draws the pages into <c>phone/</c> under the next two letters and lists them in <c>pages.tsv</c>. Returns what went
+    /// Draws the pages into <c>phone/</c> under the next four letters and lists them in <c>pages.tsv</c>. Returns what went
     /// wrong, or null.
     /// </summary>
     /// <param name="host">A node in the tree, which the pictures' worlds are put under while they are drawn.</param>

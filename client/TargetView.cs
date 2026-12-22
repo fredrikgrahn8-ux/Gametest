@@ -29,26 +29,18 @@ namespace Gametest.Client;
 /// <item><c>--target-sheet-light</c>: starts in the sheet's light.</item>
 /// <item><c>--target-condition=&lt;0 to 1&gt;</c> and <c>--target-seed=&lt;0 to 65535&gt;</c>: where the slider starts, and the
 /// copy; carried, and copy 1, without them.</item>
-/// <item><c>--target-mix=&lt;a carbine's line&gt;</c>: starts on that mix, as <see cref="CarbineMix.Read"/> takes it, such as
-/// <c>heavy</c> or <c>stock-solid, sand, 0.65, copy 3</c>.</item>
+/// <item><c>--target-mix=&lt;a line&gt;</c>: starts on what the line says, as <see cref="CarbineLine.Read"/> takes it, such as
+/// <c>heavy</c>, <c>stock-solid, finish-sand, 0.65, barrel 440</c> or <c>family: 1.00</c>.</item>
 /// <item><c>--target-cause=&lt;name&gt;</c>: only this <see cref="WearCause"/> is shown, for checking.</item>
 /// <item><c>--target-view=&lt;yaw,pitch,x,y,z,distance&gt;</c>: starts turned so many degrees and looking at that point of
 /// the carbine from that distance, in millimetres.</item>
 /// </list>
+/// What cannot be read is told in the log and on the screen, and the usual carbine is shown; but if a picture is asked for there
+/// is none, and the exit code is 1.
 /// The build time is that of <see cref="CarbineTarget.Build"/> alone, the first of a run included, which is slower.
 /// </remarks>
 public partial class TargetView : VBoxContainer
 {
-    private const string PictureOption = "--target-picture=";
-    private const string TodayOption = "--target-today";
-    private const string SheetLightOption = "--target-sheet-light";
-
-    private const string ConditionOption = "--target-condition=";
-    private const string SeedOption = "--target-seed=";
-    private const string CauseOption = "--target-cause=";
-    private const string ViewOption = "--target-view=";
-    private const string MixOption = "--target-mix=";
-
     // The bench starts on this of the marks: carried.
     private const int StartMark = 1;
 
@@ -66,9 +58,6 @@ public partial class TargetView : VBoxContainer
     private const float ZoomPerNotch = 1.13f;
     private const float FurthestOfStart = 1.5f;
 
-    // The camera comes no nearer than this to the carbine's bounds, however it is turned, so that it never goes into it.
-    private const float ClosestMetres = 0.1f;
-
     // From this part of the start distance and nearer the camera looks straight at the pivot; at the start distance it
     // has stepped aside so that the whole carbine is in the middle.
     internal const float AsideEnds = 0.4f;
@@ -80,14 +69,13 @@ public partial class TargetView : VBoxContainer
 
     private readonly TargetScene scene = new();
     private readonly bool scripted;
+    private readonly TargetOptions options = new();
 
     private Label figures = null!;
+    private string targetFigures = "";
+    private Label? warning;
     private Label frameTime = null!;
-    private HSlider condition = null!;
-    private Label conditionShown = null!;
-    private Label copyShown = null!;
-    private Button another = null!;
-    private readonly List<Button> marks = [];
+    private WearRow wearRow = null!;
     private double workMs;
     private int workFrames;
     private double workSeconds;
@@ -117,7 +105,6 @@ public partial class TargetView : VBoxContainer
     private bool daylight = true;
     private Wear wear = new(Wear.Marks[StartMark].Condition, 1);
     private CarbineMix mix = CarbineMix.Of(CarbineLibrary.Examples[0]);
-    private float[]? startView;
 
     // Where the camera looks, in the carbine's own coordinates, and from where.
     private Vector3 pivot;
@@ -148,45 +135,16 @@ public partial class TargetView : VBoxContainer
         (mix, wear) = left ?? (mix, wear);
         if (scripted)
         {
-            var args = OS.GetCmdlineUserArgs();
-            showsTarget = !args.Contains(TodayOption);
-            daylight = !args.Contains(SheetLightOption);
-            try
-            {
-                ReadWear(args);
-            }
-            catch (Exception e) when (e is FormatException or ArgumentException or OverflowException)
-            {
-                GD.PrintErr($"bench: the target's mix, wear or view could not be read, and is the usual one: {e.Message}");
-            }
+            options = TargetOptions.Read(OS.GetCmdlineUserArgs(), wear);
+            (mix, wear) = (options.Line?.Mix ?? mix, options.Wear);
+            daylight = !options.SheetLight;
+            // The family has no carbine of today's.
+            showsTarget = !options.Today || options.Line is { IsFamily: true };
         }
     }
 
-    /// <summary>The options for checking the wear; see the class's remarks.</summary>
-    private void ReadWear(string[] args)
-    {
-        string? Given(string option) => args.LastOrDefault(a => a.StartsWith(option, StringComparison.Ordinal))?[option.Length..];
-        static float Number(string text) => float.Parse(text, CultureInfo.InvariantCulture);
-        var (given, usedInLine, copyInLine) = Given(MixOption) is { } line ? CarbineMix.Read(line) : (mix, null, null);
-        var asked = Given(ConditionOption) is { } used ? Number(used) : usedInLine ?? wear.Condition;
-        if (!(asked is >= 0 and <= 1))
-        {
-            throw new FormatException($"a condition is from 0 to 1, not {asked}");
-        }
-
-        var view = Given(ViewOption)?.Split(',').Select(Number).ToArray();
-        if (view is { Length: not 6 })
-        {
-            throw new FormatException($"a view is six numbers, not {view.Length}");
-        }
-
-        mix = given;
-        wear = new Wear(
-            asked,
-            Given(SeedOption) is { } seed ? int.Parse(seed, CultureInfo.InvariantCulture) : copyInLine ?? wear.Seed,
-            Given(CauseOption) is { } cause ? Enum.Parse<WearCause>(cause, ignoreCase: true) : null);
-        startView = view;
-    }
+    /// <summary>The measures that the command line asks for, or null: the bench's sliders are to stand on them.</summary>
+    internal CarbineRecipe? AskedRecipe => options.Line?.Recipe;
 
     /// <summary>The switch between today's carbine and the target was changed.</summary>
     public event Action? FormSwitched;
@@ -199,10 +157,22 @@ public partial class TargetView : VBoxContainer
 
     public override void _Ready()
     {
-        if (scripted && OS.GetCmdlineUserArgs().LastOrDefault(a => a.StartsWith(PictureOption, StringComparison.Ordinal)) is { } asked)
+        if (options.Wrong is { } wrong)
         {
-            // First, so that whatever goes wrong after this the run ends, and says so.
-            _ = SavePicture(GetTree(), asked[PictureOption.Length..]);
+            GD.PrintErr($"bench: what the command line asks to see could not be read: {wrong}");
+        }
+
+        if (options.Picture is { } path)
+        {
+            // First, so that whatever goes wrong after this the run ends, and says so. Never a picture of something else.
+            if (options.Wrong is null)
+            {
+                _ = SavePicture(GetTree(), path);
+            }
+            else
+            {
+                EngineExit.Quit(GetTree(), 1, "bench");
+            }
         }
 
         SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -252,6 +222,7 @@ public partial class TargetView : VBoxContainer
     public void ShowCarbines(CarbineRecipe recipe, CarbineStyle style)
     {
         (this.recipe, this.style) = (recipe, style);
+        SayMix();
         if (showsFamily)
         {
             stale = true;
@@ -307,7 +278,7 @@ public partial class TargetView : VBoxContainer
         if (first)
         {
             GoToStart();
-            if (startView is [var turned, var tilted, var x, var y, var z, var from])
+            if (options.View is [var turned, var tilted, var x, var y, var z, var from])
             {
                 (yaw, pitch) = (Mathf.DegToRad(turned), Mathf.DegToRad(tilted));
                 (pivot, distance) = (new Vector3(x, y, z) / 1000, from / 1000);
@@ -325,7 +296,7 @@ public partial class TargetView : VBoxContainer
         var triangles = form.Parts.Sum(p => p.Mesh.Indices.Length / 3);
         var shown = triangles.ToString("#,0", CultureInfo.InvariantCulture).Replace(',', ' ');
         var ready = clock.Elapsed.TotalMilliseconds;
-        figures.Text = string.Create(
+        figures.Text = targetFigures = string.Create(
             CultureInfo.InvariantCulture, $"target: {form.Parts.Count} parts, {shown} triangles, ready in {ready:F0} ms");
         if (scripted && first)
         {
@@ -340,6 +311,7 @@ public partial class TargetView : VBoxContainer
             // beside, while the first carbine is looked at, no click has to wait for it. What is built is let go.
             var layout = new CarbineLayout(recipe);
             _ = Task.Run(() => CarbineLibrary.All.Sum(part => part.Build(layout).Count() + part.Wears(layout).Count()));
+            familyButton.ButtonPressed = options.Line is { IsFamily: true };
         }
     }
 
@@ -348,6 +320,8 @@ public partial class TargetView : VBoxContainer
     {
         var sameParts = asked.Parts.All.SequenceEqual(mix.Parts.All);
         mix = asked;
+        // What was asked for on the command line is no longer waited for.
+        warning?.Hide();
         pickers.Show(mix);
         SayMix();
         if (showsFamily)
@@ -369,8 +343,9 @@ public partial class TargetView : VBoxContainer
     /// <summary>Any parts and any finish, but not what is shown already, and another copy.</summary>
     private void Surprise()
     {
+        // Not for ever: the library may have no other.
         var other = mix;
-        while (other.Parts.All.SequenceEqual(mix.Parts.All) && other.Finish == mix.Finish)
+        for (var tries = 0; tries < 100 && other.Finish == mix.Finish && other.Parts.All.SequenceEqual(mix.Parts.All); tries++)
         {
             other = CarbineMix.Random(count => GD.RandRange(0, count - 1));
         }
@@ -381,14 +356,13 @@ public partial class TargetView : VBoxContainer
     }
 
     /// <summary>The line to write down, of what is shown.</summary>
-    private void SayMix() => mixLine.Text = showsFamily
-        ? string.Create(CultureInfo.InvariantCulture, $"family: {string.Join(", ", CarbineLibrary.Examples.Select(e => e.Name))}, {wear.Condition:F2}")
-        : mix.Line(wear.Condition, wear.Seed);
+    private void SayMix() => mixLine.Text = new CarbineLine(mix, recipe, wear.Condition, wear.Seed, showsFamily).Write();
 
     /// <summary>Changes between the one carbine and the whole family.</summary>
     private void ShowFamily(bool on)
     {
         showsFamily = on;
+        figures.Text = on ? $"family: {CarbineLibrary.Examples.Count} examples" : targetFigures;
         family.Visible = on;
         view.Visible = !on;
         Offer();
@@ -396,7 +370,6 @@ public partial class TargetView : VBoxContainer
         if (on)
         {
             family.Show(recipe, wear, daylight);
-            figures.Text = $"family: {CarbineLibrary.Examples.Count} examples";
         }
         else if (stale || target is null)
         {
@@ -469,7 +442,9 @@ public partial class TargetView : VBoxContainer
             daylight = on;
             ApplyLight();
         }));
-        switches.AddChild(BuildWear());
+        wearRow = new WearRow(wear);
+        wearRow.Used += Use;
+        switches.AddChild(wearRow);
         lines.AddChild(switches);
 
         var told = new HFlowContainer();
@@ -485,59 +460,21 @@ public partial class TargetView : VBoxContainer
             Modulate = new Color(1, 1, 1, 0.7f),
         });
         lines.AddChild(told);
+        if (options.Wrong is { } wrong)
+        {
+            warning = new Label { Text = $"This is not what was asked for: {wrong}", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+            warning.AddThemeColorOverride("font_color", new Color("#ff9c8f"));
+            lines.AddChild(warning);
+        }
+
         return margin;
-    }
-
-    /// <summary>The slider for the condition with its marks under it, its number, and the button for another copy.</summary>
-    private HBoxContainer BuildWear()
-    {
-        var row = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        row.AddThemeConstantOverride("separation", 12);
-        row.AddChild(new Label { Text = "condition", SizeFlagsVertical = SizeFlags.ShrinkBegin });
-        condition = new HSlider { MinValue = 0, MaxValue = 1, Step = 0.01, Value = wear.Condition, CustomMinimumSize = new Vector2(300, 0) };
-        condition.ValueChanged += value => Use(wear with { Condition = (float)value });
-        var under = new Control { CustomMinimumSize = new Vector2(0, 30) };
-        foreach (var (word, at) in Wear.Marks)
-        {
-            var mark = new Button { Text = word, Flat = true };
-            mark.Pressed += () => condition.Value = at;
-            under.AddChild(mark);
-            marks.Add(mark);
-        }
-
-        // Each word is under its place on the slider, as far as it goes without passing the slider's ends.
-        void PlaceMarks()
-        {
-            foreach (var (mark, (_, at)) in marks.Zip(Wear.Marks))
-            {
-                var width = mark.GetCombinedMinimumSize().X;
-                mark.Position = new Vector2(Math.Clamp(at * under.Size.X - width / 2, 0, Math.Max(under.Size.X - width, 0)), 0);
-            }
-        }
-
-        under.Resized += PlaceMarks;
-        var scale = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        scale.AddThemeConstantOverride("separation", 0);
-        scale.AddChild(condition);
-        scale.AddChild(under);
-        row.AddChild(scale);
-        conditionShown = new Label { CustomMinimumSize = new Vector2(44, 0), SizeFlagsVertical = SizeFlags.ShrinkBegin };
-        row.AddChild(conditionShown);
-        another = new Button { Text = "another one", SizeFlagsVertical = SizeFlags.ShrinkBegin };
-        another.Pressed += () => Use(wear with { Seed = (wear.Seed + 1) & 0xffff });
-        row.AddChild(another);
-        copyShown = new Label { SizeFlagsVertical = SizeFlags.ShrinkBegin };
-        row.AddChild(copyShown);
-        Use(wear);
-        return row;
     }
 
     /// <summary>Shows the target as used as this, and says so. Nothing is built again.</summary>
     private void Use(Wear asked)
     {
         wear = asked;
-        conditionShown.Text = wear.Condition.ToString("F2", CultureInfo.InvariantCulture);
-        copyShown.Text = $"copy {wear.Seed}";
+        wearRow.Show(wear);
         SayMix();
         if (showsFamily)
         {
@@ -556,14 +493,7 @@ public partial class TargetView : VBoxContainer
     private void Offer()
     {
         var reason = showsTarget ? "" : "the target only";
-        condition.Editable = showsTarget;
-        foreach (var button in marks.Append(another))
-        {
-            button.Disabled = !showsTarget;
-            button.TooltipText = reason;
-        }
-
-        condition.TooltipText = reason;
+        wearRow.Offer(showsTarget, reason);
         pickers.Offer(showsTarget, reason);
         familyButton.Disabled = !showsTarget;
         familyButton.TooltipText = reason;
@@ -670,7 +600,7 @@ public partial class TargetView : VBoxContainer
     {
         // From what is seen: the wish may be nearer than the carbine lets the camera come.
         distance = Math.Clamp(
-            ShownDistance() * times, ClosestMetres, FurthestOfStart * startDistance);
+            ShownDistance() * times, TargetScene.ClosestMetres, FurthestOfStart * startDistance);
         fitted = false;
     }
 
@@ -747,19 +677,8 @@ public partial class TargetView : VBoxContainer
     private float ShownDistance()
     {
         var turn = TargetScene.Turn(pitch, yaw);
-        var towards = turn.Inverse() * Vector3.Back;
-        var outOfBounds = float.PositiveInfinity;
-        for (var axis = 0; axis < 3; axis++)
-        {
-            if (Math.Abs(towards[axis]) > 1e-4f)
-            {
-                var side = towards[axis] > 0 ? bounds.End[axis] : bounds.Position[axis];
-                outOfBounds = Math.Min(outOfBounds, (side - pivot[axis]) / towards[axis]);
-            }
-        }
-
         var asked = fitted ? Math.Max(distance, FittingDistance(turn)) : distance;
-        return Math.Max(asked, outOfBounds + ClosestMetres);
+        return Math.Max(asked, TargetScene.NearestDistance(bounds, pivot, turn));
     }
 
     /// <summary>Turns the carbine and puts the camera at the distance. The shadow map covers the carbine and no more.</summary>
@@ -779,9 +698,18 @@ public partial class TargetView : VBoxContainer
     {
         try
         {
-            for (var i = 0; i < TargetScene.FramesToSettle; i++)
+            async Task Settle()
             {
-                await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+                for (var i = 0; i < TargetScene.FramesToSettle; i++)
+                {
+                    await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+                }
+            }
+
+            await Settle();
+            while (IsInstanceValid(this) && showsFamily && !family.IsBuilt)
+            {
+                await Settle();
             }
 
             if (!IsInstanceValid(this) || target is null)
@@ -789,7 +717,7 @@ public partial class TargetView : VBoxContainer
                 throw new InvalidOperationException("there is no carbine to see; was the view closed?");
             }
 
-            using var image = stage.Viewport.GetTexture().GetImage();
+            using var image = showsFamily ? family.Picture() : stage.Viewport.GetTexture().GetImage();
             var error = image is null || image.IsEmpty() ? Error.Unavailable : image.SavePng(path);
             if (error != Error.Ok)
             {

@@ -26,6 +26,9 @@ internal sealed record WornSurface(Shade Clean, Shade Under, float PolishedRough
     /// <summary>Whether it is a coat over something else, which breaks with a crisp border.</summary>
     public bool Coat { get; init; }
 
+    /// <summary>What a coat lies on, as written in sRGB: a thin rim where it is broken.</summary>
+    public string Primer { get; init; } = "#292827";
+
     /// <summary>How much its moulded or sprayed grain turns the light.</summary>
     public float Grain { get; init; }
 
@@ -131,8 +134,8 @@ internal sealed class WornSurfaces : IDisposable
         var usual = Surfaces[treatment];
         return treatment switch
         {
-            Treatment.Painted => usual with { Clean = Of(finish.Paint) },
-            Treatment.PaintedDark => usual with { Clean = Of(finish.Spine) },
+            Treatment.Painted => Of(finish.Paint),
+            Treatment.PaintedDark => Of(finish.Spine),
             Treatment.Moulded or Treatment.MouldedInHalves or Treatment.MouldedForTheHand =>
                 usual with { Clean = usual.Clean with { Colour = finish.Polymer }, Under = usual.Under with { Colour = Lighter(finish.Polymer) } },
             Treatment.TreatedSteel or Treatment.BluedSteel or Treatment.PhosphatedSteel or Treatment.CastSteel or Treatment.HeatedSteel
@@ -144,7 +147,10 @@ internal sealed class WornSurfaces : IDisposable
             _ => usual,
         };
 
-        static Shade Of(Coat coat) => new(coat.Colour, 0f, coat.Roughness);
+        WornSurface Of(Coat coat) => usual with
+        {
+            Clean = new(coat.Colour, 0f, coat.Roughness), Under = usual.Under with { Colour = finish.Bare }, PolishedRoughness = coat.Polish, Primer = coat.Primer,
+        };
         // Plastic is a little paler where it is rubbed.
         static string Lighter(string colour) => "#" + new Color(colour).Lerp(Colors.White, 0.06f).ToHtml(false);
         static Shade Drawn(Shade steel, SteelTone to) => steel with
@@ -299,6 +305,11 @@ internal sealed class WornSurfaces : IDisposable
         material.SetShaderParameter("shine", surface.Shine);
         material.SetShaderParameter("clings", surface.Clings);
         material.SetShaderParameter("wears", surface.Wears);
+        if (surface.Coat)
+        {
+            material.SetShaderParameter("primer", new Color(surface.Primer));
+        }
+
         if (surface.Wood is { } wood)
         {
             material.SetShaderParameter("ring_colour", new Color(wood.Ring));

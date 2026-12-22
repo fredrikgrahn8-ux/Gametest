@@ -1,8 +1,14 @@
+using Gametest.Logic;
+
 namespace Gametest.Generators.Tests;
 
 public class CarbineMixTests
 {
     private static CarbineMix Standard => CarbineMix.Of(CarbineLibrary.Examples[0]);
+
+    private static CarbineRecipe Middle => CarbineBench.Middle();
+
+    private static string Written(CarbineMix mix, float condition, int copy) => new CarbineLine(mix, Middle, condition, copy).Write();
 
     [Fact]
     public void AnExampleIsKnownAgainAndOneChangeMakesItAMixOfOnesOwn()
@@ -21,13 +27,29 @@ public class CarbineMixTests
     }
 
     [Fact]
-    public void TheLineSaysWhatItIsMadeOf()
+    public void TheLineSaysWhatItIsMadeOfByKeysThatNeverChange()
     {
         var heavy = CarbineMix.Of(CarbineLibrary.Examples.Single(e => e.Name == "heavy"));
-        Assert.Equal("heavy: stock-solid, handguard-ribbed, sight-guarded, muzzle-square, dark grey, 0.35", heavy.Line(0.35f, 1));
-        Assert.Equal("heavy: stock-solid, handguard-ribbed, sight-guarded, muzzle-square, dark grey, 1.00, copy 7", heavy.Line(1, 7));
-        var own = heavy with { Finish = CarbineLibrary.FindFinish("finish-sand") };
-        Assert.Equal("own mix: stock-solid, handguard-ribbed, sight-guarded, muzzle-square, sand, 0.00", own.Line(0, 1));
+        Assert.Equal(
+            "heavy: stock-solid, handguard-ribbed, sight-guarded, muzzle-square, finish-dark-grey, 0.35", Written(heavy, 0.35f, 1));
+        Assert.Equal(
+            "heavy: stock-solid, handguard-ribbed, sight-guarded, muzzle-square, finish-dark-grey, 1.00, copy 7", Written(heavy, 1, 7));
+        Assert.Equal(
+            "own mix: stock-solid, handguard-ribbed, sight-guarded, muzzle-square, finish-sand, 0.00",
+            Written(heavy with { Finish = CarbineLibrary.FindFinish("finish-sand") }, 0, 1));
+    }
+
+    [Fact]
+    public void TheLineSaysWhichSlidersDoNotStandInTheMiddle()
+    {
+        var recipe = CarbineBench.With(CarbineBench.With(CarbineBench.With(Middle, "barrel", 440), "barrel-diameter", 215), "grip-angle", 220);
+        var line = new CarbineLine(Standard, recipe, 0.35f, 1).Write();
+        Assert.EndsWith(", finish-green, 0.35, barrel 440, barrel-diameter 21.5, grip-angle 22", line, StringComparison.Ordinal);
+        Assert.Equal(recipe, CarbineLine.Read(line).Recipe);
+        Assert.Equal(Middle, CarbineLine.Read(Written(Standard, 0.35f, 1)).Recipe);
+        Assert.All(CarbineMixes.Every, r => Assert.Equal(
+            CarbineBench.Sliders.Aggregate(Middle, (all, slider) => CarbineBench.With(all, slider.Key, CarbineBench.ValueOf(r, slider.Key))),
+            CarbineLine.Read(new CarbineLine(Standard, r, 0.1f, 3).Write()).Recipe));
     }
 
     [Fact]
@@ -38,40 +60,89 @@ public class CarbineMixTests
             foreach (var parts in CarbineMixes.EveryPair().Where(p => p.All.All(CarbineLibrary.All.Contains)))
             {
                 var mix = new CarbineMix(parts, finish);
-                var (read, condition, copy) = CarbineMix.Read(mix.Line(0.65f, 12));
-                Assert.Equal(parts.Keys, read.Parts.Keys);
-                Assert.Same(finish, read.Finish);
-                Assert.Equal(0.65f, condition!.Value, 1e-6f);
-                Assert.Equal(12, copy);
+                var read = CarbineLine.Read(Written(mix, 0.65f, 12));
+                Assert.Equal(parts.Keys, read.Mix.Parts.Keys);
+                Assert.Same(finish, read.Mix.Finish);
+                Assert.Equal(0.65f, read.Condition!.Value, 1e-6f);
+                Assert.Equal(12, read.Copy);
+                Assert.False(read.IsFamily);
             }
         }
     }
 
     [Fact]
-    public void ALineMaySayLessAndInAnyOrder()
+    public void ALineFromBeforeTheKeysWithTheFinishsNameIsStillRead() => Assert.All(CarbineLibrary.AllFinishes, finish =>
     {
-        var (mix, condition, copy) = CarbineMix.Read(" finish-sand ,  stock-wooden");
-        Assert.Equal("stock-wooden", mix.Parts[CarbineSlot.Stock].Key);
-        Assert.Equal(CarbineLibrary.Default(CarbineSlot.Sight), mix.Parts[CarbineSlot.Sight]);
-        Assert.Equal("finish-sand", mix.Finish.Key);
-        Assert.Null(condition);
-        Assert.Null(copy);
-        Assert.Same(CarbineLibrary.Finishes[0], CarbineMix.Read("muzzle-slim").Mix.Finish);
-        // An example's name alone is the example.
-        Assert.All(CarbineLibrary.Examples, e => Assert.Same(e, CarbineMix.Read(e.Name).Mix.Example));
+        // Its name may have changed since, and the parts are then all that is known of it.
+        var read = CarbineLine.Read($"weighty: stock-solid, handguard-ribbed, sight-guarded, muzzle-square, {finish.Name}, 0.35");
+        Assert.Same(finish, read.Mix.Finish);
+        Assert.Equal("stock-solid", read.Mix.Parts[CarbineSlot.Stock].Key);
+    });
+
+    [Theory]
+    [InlineData("heavy")]
+    [InlineData("heavy: 0.65")]
+    [InlineData("heavy, 0.65")]
+    [InlineData(" `heavy: 0.65, ` ")]
+    public void AnExamplesNameIsThatExample(string line) => Assert.Equal("heavy", CarbineLine.Read(line).Mix.Example?.Name);
+
+    [Fact]
+    public void WhatFollowsAnExamplesNameChangesIt()
+    {
+        var read = CarbineLine.Read("heavy: stock-wooden, 0.65, barrel 300");
+        Assert.Equal(["stock-wooden", "handguard-ribbed", "sight-guarded", "muzzle-square"], read.Mix.Parts.Keys);
+        Assert.Equal("finish-dark-grey", read.Mix.Finish.Key);
+        Assert.Equal(300, read.Recipe.BarrelMm);
+        Assert.Null(read.Copy);
+    }
+
+    [Fact]
+    public void ALineWithoutANameMaySayLessAndInAnyOrder()
+    {
+        var read = CarbineLine.Read(" finish-sand ,  stock-wooden");
+        Assert.Equal("stock-wooden", read.Mix.Parts[CarbineSlot.Stock].Key);
+        Assert.Equal(CarbineLibrary.Default(CarbineSlot.Sight), read.Mix.Parts[CarbineSlot.Sight]);
+        Assert.Equal("finish-sand", read.Mix.Finish.Key);
+        Assert.Null(read.Condition);
+        Assert.Same(CarbineLibrary.Finishes[0], CarbineLine.Read("muzzle-slim").Mix.Finish);
+    }
+
+    [Fact]
+    public void TheFamilyHasALineOfItsOwn()
+    {
+        var recipe = CarbineBench.With(Middle, "stock", 210);
+        var line = new CarbineLine(Standard, recipe, 1, 3, IsFamily: true).Write();
+        Assert.Equal($"family: {string.Join(", ", CarbineLibrary.Examples.Select(e => e.Name))}, 1.00, copy 3, stock 210", line);
+        var read = CarbineLine.Read(line);
+        Assert.True(read.IsFamily);
+        Assert.Equal(1f, read.Condition!.Value, 1e-6f);
+        Assert.Equal((3, recipe), (read.Copy, read.Recipe));
+        Assert.True(CarbineLine.Read("family").IsFamily);
     }
 
     [Theory]
-    [InlineData("stock-golden")]
-    [InlineData("stock-hook, stock-solid")]
-    [InlineData("sand, green")]
-    [InlineData("stock-hook, 1.5")]
-    [InlineData("stock-hook, NaN")]
-    [InlineData("stock-hook, 0.1, 0.2")]
-    [InlineData("stock-hook, copy many")]
-    [InlineData("stock-hook, copy 70000")]
-    [InlineData("")]
-    public void ALineThatCannotBeReadIsRefused(string line) => Assert.Throws<FormatException>(() => CarbineMix.Read(line));
+    [InlineData("", "names no example and no part")]
+    [InlineData("0.65", "names no example and no part")]
+    [InlineData("sand, 0.65", "names no example and no part")]
+    [InlineData("own mix: 0.65", "does not tell all its parts")]
+    [InlineData("weighty: stock-solid", "does not tell all its parts")]
+    [InlineData("stock-golden", "stock-golden")]
+    [InlineData("stock-hook, stock-solid", "told before")]
+    [InlineData("stock-hook, sand, green", "told before")]
+    [InlineData("stock-hook, 1.5", "from 0 to 1")]
+    [InlineData("stock-hook, NaN", "from 0 to 1")]
+    [InlineData("stock-hook, 0,65", "has a point")]
+    [InlineData("stock-hook, 0,1", "decimal comma")]
+    [InlineData("stock-hook, copy many", "copy many")]
+    [InlineData("stock-hook, copy 70000", "copy 70000")]
+    [InlineData("stock-hook, copy 2, copy 3", "told before")]
+    [InlineData("stock-hook, barrel 900", "from 280 to 440 mm")]
+    [InlineData("stock-hook, barrel 300.5", "barrel length")]
+    [InlineData("stock-hook, barrel 300, barrel 310", "told before")]
+    [InlineData("family: standard, weighty", "weighty")]
+    [InlineData("family: stock-hook", "stock-hook")]
+    public void ALineThatCannotBeUnderstoodIsRefusedAndSaysWhy(string line, string why) =>
+        Assert.Contains(why, Assert.Throws<FormatException>(() => CarbineLine.Read(line)).Message, StringComparison.Ordinal);
 
     [Fact]
     public void ARandomMixMayHaveAnyPartAndAnyFinish()
