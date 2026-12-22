@@ -15,7 +15,7 @@ own words: https://polyhaven.com/license). No name has to be given; they are giv
 | 5 | red rock | Cliff Side, https://polyhaven.com/a/cliff_side | James Ray Cock, Jenelle van Heerden, Dario Barresi | 1.8 m |
 
 **What was taken:** of each the five JPEG pictures of 1024 x 1024 points called Diffuse, nor_gl, Rough, AO and Displacement, from Poly Haven's own
-file server (`dl.polyhaven.org`), 25 MB together. Each file's length and MD5 were held against what Poly Haven's interface says.
+file server (`dl.polyhaven.org`), 23 MB together. Each file's length and MD5 were held against what Poly Haven's interface says.
 
 **What was done to them:**
 

@@ -68,7 +68,7 @@ void fragment() {
 	float bare = lump.x + 0.7 * (broad.x - 0.5) - 1.1 * hollow;
 	vec4 first = vec4(0.62 - 1.7 * steep, 0.0, 0.42, 1.1);
 	vec4 second = vec4(-1.0, 0.0, 0.42, 1.0);
-	consider(vec4(0.36 + 1.6 * hollow + 1.0 * lump.y + 0.7 * lump.z + 0.8 * (broad.y - 0.5) - 4.5 * steep - 1.5 * traits.b, 1.0, 0.45, 1.1), first, second);
+	consider(vec4(0.36 + 1.6 * min(hollow, 0.3) + 1.0 * lump.y + 0.7 * lump.z + 0.8 * (broad.y - 0.5) - 4.5 * steep - 1.5 * traits.b, 1.0, 0.45, 1.1), first, second);
 	consider(vec4(0.27 + 1.15 * bare + 1.2 * ramp(0.04, 0.16, steep) - 0.5 * ramp(0.16, 0.3, steep), 2.0, 0.62, 0.9), first, second);
 	consider(vec4(0.11 + 1.5 * bare + 0.5 * lump.z + 0.8 * ramp(0.06, 0.18, steep), 3.0, 0.47, 0.95), first, second);
 	consider(vec4(-0.1 + 3.4 * ramp(0.16, 0.42, steep) + 1.1 * ramp(0.27, 0.42, lump.w) + 0.4 * bare - 4.0 * traits.b, 4.0, 0.27, 1.5), first, second);
