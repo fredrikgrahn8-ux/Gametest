@@ -12,6 +12,8 @@
 # The trial of the candidate shapes: when <repo>/trial/<kind>/candidates.tsv exists it is given to the drawer, which then
 # appends each listed candidate's page to phone/. STYLE=<c1..c6> draws the sheets in that candidate's shape; with
 # PAGE_ONLY=1 the drawer writes only <out-dir>/candidate-<STYLE>.png (one 800 x 1200 page of four carbines).
+# When <repo>/trial/<kind>/materials.tsv exists it is given to the drawer in the same way, which then appends one close
+# page of the recipe barrel-long for each listed material set, after the candidates' pages. The sheets do not change.
 # DRAWER_DISPLAY=wayland draws on the real GPU: the script starts its own headless Weston (stopped on exit, by its pid),
 # runs Godot on Wayland without xvfb, and prints the line of Godot's log that names the Vulkan device. It fails when
 # that device does not name DRAWER_GPU_MATCH (a fixed string; default "Intel(R) UHD Graphics 630"). Without it the drawer runs under xvfb-run when there is no DISPLAY (llvmpipe).
@@ -135,8 +137,13 @@ if [[ -n "$style" ]]; then
 fi
 if [[ -n "$page_only" ]]; then
     draw+=(--page-only)
-elif [[ -f "$root/trial/$kind/candidates.tsv" ]]; then
-    draw+=(--trial="$root/trial/$kind/candidates.tsv")
+else
+    if [[ -f "$root/trial/$kind/candidates.tsv" ]]; then
+        draw+=(--trial="$root/trial/$kind/candidates.tsv")
+    fi
+    if [[ -f "$root/trial/$kind/materials.tsv" ]]; then
+        draw+=(--materials="$root/trial/$kind/materials.tsv")
+    fi
 fi
 if [[ "$display_mode" == "wayland" ]]; then
     socket="gametest-weston-$$-$RANDOM"
