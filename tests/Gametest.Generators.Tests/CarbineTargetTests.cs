@@ -85,20 +85,35 @@ public class CarbineTargetTests
         }
     }
 
+    [Fact]
+    public void TheTriggerGuardsRearEndIsInsideTheGrip()
+    {
+        foreach (var recipe in Ends.Concat(Enumerable.Range(0, 20).Select(CarbineFormTests.Recipe)))
+        {
+            var guard = CarbineTarget.Build(recipe).Single(p => p.Name == "trigger guard").Mesh;
+            var faces = new MeshGeometry.Solid(guard).Triangles;
+            // The guard runs forward all the way, so that only its rear end looks back.
+            var end = new MeshGeometry.Solid(
+                guard with { Indices = [.. guard.Indices.Chunk(3).Where((_, t) => faces[t].Normal.X < -0.9f).SelectMany(t => t)] });
+            Assert.Equal(2, end.Triangles.Length);
+            Assert.True(MeshGeometry.Holds(ByName(recipe)["grip"], end), $"the trigger guard's end is outside the grip: {recipe}");
+        }
+    }
+
     [Theory]
     [MemberData(nameof(Indexes))]
     public void TheBarrelIsSeenThroughTheHandguard(int i)
     {
         var recipe = CarbineFormTests.Recipe(i);
         var parts = ByName(recipe);
-        var (handguard, shell) = (parts["handguard"], parts["spine"]);
+        var (handguard, spine) = (parts["handguard"], parts["spine"]);
         // Looking straight at the bore axis from the side, at every millimetre of the handguard's length.
         var (min, max) = handguard.Box;
         var from = (int)MathF.Ceiling(min.X * 1000);
         var length = (int)MathF.Floor(max.X * 1000) - from;
         var open = Enumerable.Range(from, length)
             .Select(x => new Vector3((x + 0.37f) * Millimetre, 0.0003f, 0))
-            .Count(p => MeshGeometry.Crossings(handguard, p, Vector3.UnitZ).Length + MeshGeometry.Crossings(shell, p, Vector3.UnitZ).Length == 0);
+            .Count(p => MeshGeometry.Crossings(handguard, p, Vector3.UnitZ).Length + MeshGeometry.Crossings(spine, p, Vector3.UnitZ).Length == 0);
         Assert.InRange(open / (double)length, 0.6, 0.95);
         Assert.InRange((max.X - min.X) * 1000 / recipe.BarrelMm, 0.5f, 0.6f);
     }
@@ -256,8 +271,8 @@ public class CarbineTargetTests
     }
 
     /// <summary>
-    /// The very bits of three carbines, so that a difference between machines shows, and none comes unseen. A meant
-    /// change of the form changes them.
+    /// The very bits of three carbines, so that no change of the form comes unseen; a meant one changes them. They have
+    /// only been worked out on Linux x64: whether another kind of machine gives the same bits is not known.
     /// </summary>
     [Theory]
     [InlineData(2, "B0DE6B0E1F7D757E2635FAD1CD10BBCF23D2FE2A10C6CE4760612749AFFA1157")]

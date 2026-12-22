@@ -20,38 +20,42 @@ internal static class TargetPages
     private const float SideCameraMetres = 2f;
     private const float TurnedMargin = 1.06f;
 
-    /// <summary>
-    /// Draws the pages into <c>phone/</c> under the next two letters and lists them in <c>pages.tsv</c>; without the option it
-    /// does nothing. Returns what went wrong, or null.
-    /// </summary>
-    /// <param name="host">A node in the tree, which the pictures' worlds are put under while they are drawn.</param>
+    /// <summary>Where in the recipe list the file's recipe is; null without a file. Anything else in the file is refused.</summary>
     /// <param name="file">The option's value, or null.</param>
-    /// <param name="phoneDir">Where the sheet's own pages already are.</param>
     /// <param name="recipes">The recipe list.</param>
-    public static async Task<string?> Draw(
-        Node host, string? file, string phoneDir, List<(string Name, CarbineRecipe Recipe)> recipes)
+    /// <exception cref="FormatException">The file is not a header and one name, or the list lacks the name.</exception>
+    public static int? Read(string? file, List<(string Name, CarbineRecipe Recipe)> recipes)
     {
         if (file is null)
         {
             return null;
         }
 
+        var lines = File.ReadAllLines(file).Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
+        if (lines.Count != 2 || lines[0] != "recipe")
+        {
+            throw new FormatException($"{file} must hold the line 'recipe' and then the name of one recipe");
+        }
+
+        var index = recipes.FindIndex(r => r.Name == lines[1]);
+        return index >= 0
+            ? index
+            : throw new FormatException($"the recipe list has no recipe '{lines[1]}', which {file} asks for");
+    }
+
+    /// <summary>
+    /// Draws the pages into <c>phone/</c> under the next two letters and lists them in <c>pages.tsv</c>. Returns what went
+    /// wrong, or null.
+    /// </summary>
+    /// <param name="host">A node in the tree, which the pictures' worlds are put under while they are drawn.</param>
+    /// <param name="phoneDir">Where the sheet's own pages already are.</param>
+    /// <param name="recipe">The recipe to draw.</param>
+    /// <param name="number">Its number in the list, from 1.</param>
+    public static async Task<string?> Draw(Node host, string phoneDir, CarbineRecipe recipe, int number)
+    {
         try
         {
-            var lines = File.ReadAllLines(file).Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
-            if (lines.Count != 2 || lines[0] != "recipe")
-            {
-                return $"target: {file} must hold the line 'recipe' and then the name of one recipe";
-            }
-
-            var index = recipes.FindIndex(r => r.Name == lines[1]);
-            if (index < 0)
-            {
-                return $"target: the recipe list has no recipe '{lines[1]}', which {file} asks for";
-            }
-
             using var scene = new TargetScene(pale: true);
-            var recipe = recipes[index].Recipe;
             var parts = CarbineTarget.Build(recipe);
             var letters = PhoneLayout.TrialLetters(Directory.GetFiles(phoneDir, "*.png").Length, 2);
             await Save(await DrawSide(host, scene, CarbineForm.Build(recipe, CarbineStyle.Chosen), parts), letters[0], "side");
@@ -70,7 +74,7 @@ internal static class TargetPages
                     }
 
                     GD.Print($"sheet: {path}");
-                    await File.AppendAllTextAsync(Path.Combine(phoneDir, "pages.tsv"), $"{letter}\t{index + 1}\ttarget: {name}\n");
+                    await File.AppendAllTextAsync(Path.Combine(phoneDir, "pages.tsv"), $"{letter}\t{number}\ttarget: {name}\n");
                 }
             }
         }

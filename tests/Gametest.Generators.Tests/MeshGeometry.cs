@@ -65,6 +65,13 @@ internal static class MeshGeometry
             || Inside(a, b.Triangles[0].A);
     }
 
+    /// <summary>Whether all of a surface, which may be an open one, is inside a closed mesh.</summary>
+    public static bool Holds(Solid closed, Solid surface) =>
+        Common(closed.Box, surface.Box, 0) is { } common
+        && !EdgesCross(closed, surface, common)
+        && !EdgesCross(surface, closed, common)
+        && surface.Triangles.All(t => Inside(closed, t.A) && Inside(closed, t.B) && Inside(closed, t.C));
+
     /// <summary>
     /// Where two faces that look the same way lie in the same plane over some common area: a point in the middle of
     /// it and the faces' normal. Those that look opposite ways are the two sides of a joint.

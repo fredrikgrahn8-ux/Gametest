@@ -125,6 +125,7 @@ public partial class SheetDrawer : Node
 
         List<CarbineStyle> trial;
         List<SurfaceSet> materials;
+        int? targetCarbine;
         try
         {
             trial = ReadTrial(Value(args, TrialPrefix), "style", CarbineStyle.Named, CarbineStyle.Candidates.Select(c => c.Name));
@@ -133,6 +134,8 @@ public partial class SheetDrawer : Node
             {
                 throw new FormatException($"{materialsPath}: no set is listed after the header");
             }
+
+            targetCarbine = TargetPages.Read(Value(args, TargetPages.Prefix), recipes);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or FormatException)
         {
@@ -201,7 +204,8 @@ public partial class SheetDrawer : Node
             return;
         }
 
-        if (await TargetPages.Draw(this, Value(args, TargetPages.Prefix), Path.Combine(outPath, "phone"), recipes) is { } failed)
+        if (targetCarbine is { } index
+            && await TargetPages.Draw(this, Path.Combine(outPath, "phone"), recipes[index].Recipe, index + 1) is { } failed)
         {
             Fail(failed);
             return;
