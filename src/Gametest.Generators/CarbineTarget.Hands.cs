@@ -9,9 +9,9 @@ public static partial class CarbineTarget
     // Round all the way: the oval's sixteen sides turn by up to 45 degrees at its corners.
     private const float GripCrease = 60f;
 
-    private static IEnumerable<TargetPart> GripAndMagazine(CarbineLayout m)
+    private static IEnumerable<TargetPart> GripAndMagazine(CarbineLayout m, CarbineFinish finish)
     {
-        yield return new("grip", Grip(m), Treatment.MouldedForTheHand);
+        yield return new("grip", Grip(m), finish.Grip) { Along = new((float)-m.Lean.Sin, (float)-m.Lean.Cos, 0) };
         var top = m.Top;
 
         // The trigger is curved to the front.
@@ -28,9 +28,9 @@ public static partial class CarbineTarget
                 At(start, under + 5), At(start + 14, under + 2), At(start + 24, under), At(back - 23, under),
                 At(back - 15.5, under + 1.3), At(back - 9, under + 5), At(back - 4, under + 10.5), At(back, under + 18),
             ],
-            Rectangle(16, 5), Crease), Treatment.Moulded);
+            Rectangle(16, 5), Crease), finish.Bands);
 
-        foreach (var part in Magazine(m))
+        foreach (var part in Magazine(m, finish))
         {
             yield return part;
         }
@@ -58,7 +58,7 @@ public static partial class CarbineTarget
             GripCrease);
     }
 
-    private static IEnumerable<TargetPart> Magazine(CarbineLayout m)
+    private static IEnumerable<TargetPart> Magazine(CarbineLayout m, CarbineFinish finish)
     {
         const double plate = 11;
         const double length = 62;
@@ -74,13 +74,13 @@ public static partial class CarbineTarget
             [At(from, outline), At((m.Magazine - plate) / 3, outline), At((m.Magazine - plate) * 2 / 3, outline), At(m.Magazine - plate + 2, outline)], CoarseCrease);
         Mesh Spine(int end) => Down(
             -4, [.. Profiles.RoundedRectangle(M(25), M(spine), M(6), 3).Select(p => (p.U, p.V + M(end * (length - spine) / 2)))]);
-        yield return new("magazine", Join([Down(-5, Rectangle(21.5, length - spine)), Spine(1), Spine(-1)]), Treatment.MouldedInHalves);
+        yield return new("magazine", Join([Down(-5, Rectangle(21.5, length - spine)), Spine(1), Spine(-1)]), finish.Magazine);
 
         (float U, float V)[] Plate(double grown, double radius) =>
             Profiles.RoundedRectangle(M(25 + 2 * grown), M(length + 2 * grown), M(radius), 3);
         yield return new("base plate", Loft.Between(
             [At(m.Magazine - plate, Plate(2, 7)), At(m.Magazine - 2.5, Plate(2, 7)), At(m.Magazine, Plate(0, 6))], CoarseCrease),
-            Treatment.Moulded);
+            finish.MagazineBase);
     }
 
     /// <summary>A grip's section: between an oval and a box with round ends, 16 points.</summary>

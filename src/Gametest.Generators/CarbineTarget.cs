@@ -1,10 +1,11 @@
+using System.Numerics;
 using Gametest.Logic;
 
 namespace Gametest.Generators;
 
 /// <summary>
-/// What a body of the detailed carbine is made of and how that has been treated, which is all that says how it looks and
-/// wears. The client has one surface for each, and refuses to start without. A new look is one more name here, last, and
+/// What a body of the detailed carbine is made of and how that has been treated, which with the <see cref="CarbineFinish"/>
+/// is all that says how it looks and wears. The client has one surface for each, and refuses to start without. A new look is one more name here, last, and
 /// one more surface there; it is not a rule about a body's name.
 /// </summary>
 public enum Treatment
@@ -65,13 +66,20 @@ public enum Treatment
 
     /// <summary>Bare steel as the torch and the grinder left it: weld beads, plates that nobody has painted.</summary>
     RawSteel,
+
+    /// <summary>Wood worked to the hand and oiled. Its grain runs along the bore.</summary>
+    Wood,
 }
 
 /// <summary>One body of the detailed carbine: closed, but possibly of several closed pieces, such as a rail and its teeth.</summary>
 /// <param name="Name">What it is. No two on one carbine are the same, but the name says nothing of how it looks.</param>
 /// <param name="Mesh">Its form, in metres.</param>
 /// <param name="Treatment">What it is made of.</param>
-public sealed record TargetPart(string Name, Mesh Mesh, Treatment Treatment);
+public sealed record TargetPart(string Name, Mesh Mesh, Treatment Treatment)
+{
+    /// <summary>The way it was worked, of length 1: a wood's grain. It is along the bore if nothing else is said.</summary>
+    public Vector3 Along { get; init; } = Vector3.UnitX;
+}
 
 /// <summary>
 /// The detailed carbine: the trial of how far the generators reach. It is built from the same recipe and the same
@@ -89,32 +97,36 @@ public static partial class CarbineTarget
     /// <summary>Builds the standard carbine.</summary>
     public static IReadOnlyList<TargetPart> Build(CarbineRecipe r) => Build(r, CarbineLibrary.Standard);
 
-    /// <summary>Builds the bodies: those of <see cref="Common"/>, and then those of the chosen parts slot by slot.</summary>
-    public static IReadOnlyList<TargetPart> Build(CarbineRecipe r, CarbineParts parts)
+    /// <summary>
+    /// Builds the bodies: those of <see cref="Common"/>, and then those of the chosen parts slot by slot. The finish says what
+    /// some of the common ones are made of, and nothing of the form; without one it is the standard's.
+    /// </summary>
+    public static IReadOnlyList<TargetPart> Build(CarbineRecipe r, CarbineParts parts, CarbineFinish? finish = null)
     {
         ArgumentNullException.ThrowIfNull(r);
         ArgumentNullException.ThrowIfNull(parts);
         var m = new CarbineLayout(r);
-        return [.. Common(m, parts), .. parts.All.SelectMany(p => p.Build(m))];
+        return [.. Common(m, parts, finish), .. parts.All.SelectMany(p => p.Build(m))];
     }
 
     /// <summary>
     /// What every carbine has: spine, receiver, mechanism, rail, bands, barrel, grip and magazine. The parts only say how far
     /// the spine and the barrel go, and where the rail is bare.
     /// </summary>
-    public static IReadOnlyList<TargetPart> Common(CarbineLayout m, CarbineParts parts)
+    public static IReadOnlyList<TargetPart> Common(CarbineLayout m, CarbineParts parts, CarbineFinish? finish = null)
     {
         ArgumentNullException.ThrowIfNull(m);
         ArgumentNullException.ThrowIfNull(parts);
+        finish ??= CarbineLibrary.AllFinishes[0];
         return
         [
             Spine(m, parts),
             .. Receiver(m),
             Rail(m, parts),
             .. Mechanism(m),
-            .. Bands(m),
+            .. Bands(m, finish.Bands),
             Barrel(m, parts),
-            .. GripAndMagazine(m),
+            .. GripAndMagazine(m, finish),
         ];
     }
 }

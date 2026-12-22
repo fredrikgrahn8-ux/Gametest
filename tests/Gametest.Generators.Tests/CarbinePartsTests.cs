@@ -71,6 +71,14 @@ public class CarbinePartsTests
         "handguard-ribbed",
         "sight-guarded",
         "muzzle-square",
+        "stock-smooth",
+        "handguard-smooth",
+        "sight-visor",
+        "muzzle-flush",
+        "stock-wooden",
+        "handguard-wooden",
+        "sight-trestle",
+        "muzzle-slim",
     ];
 
     [Fact]
@@ -349,7 +357,7 @@ public class CarbinePartsTests
         Assert.All(CarbineLibrary.Examples, e =>
         {
             Assert.All(e.Parts.All, p => Assert.Contains(p, CarbineLibrary.All));
-            Assert.NotEmpty(e.Finish);
+            Assert.Contains(e.Finish, CarbineLibrary.AllFinishes);
         });
         Assert.Same(CarbineLibrary.Standard, CarbineLibrary.Examples.Single(e => e.Name == "standard").Parts);
     }

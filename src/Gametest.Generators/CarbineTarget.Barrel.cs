@@ -29,14 +29,14 @@ public static partial class CarbineTarget
     }
 
     /// <summary>The bands round the receiver's two ends. A stock and a handguard begin inside them.</summary>
-    private static IEnumerable<TargetPart> Bands(CarbineLayout m)
+    private static IEnumerable<TargetPart> Bands(CarbineLayout m, Treatment treatment)
     {
         Section Clamp(double x, double less) => new(
             x, -0.37 * m.Height - CarbineLayout.BandProud + less, m.Top + CarbineLayout.BandProud - 1 - less,
             half: CarbineLayout.ReceiverHalf + CarbineLayout.BandProud - less, radiusTop: 9, radiusBottom: 8);
         yield return new("stock band", Along(2, 2,
-            Clamp(-16, 2), Clamp(-14, 0), Clamp(0.5, 0), Clamp(2.5, 2)), Treatment.Moulded);
-        yield return new("handguard band", GuardBand(m, m.GuardBack, m.GuardBack + 18), Treatment.Moulded);
+            Clamp(-16, 2), Clamp(-14, 0), Clamp(0.5, 0), Clamp(2.5, 2)), treatment);
+        yield return new("handguard band", GuardBand(m, m.GuardBack, m.GuardBack + 18), treatment);
     }
 
     /// <summary>A band round barrel and spine, from one x to another: the one on the receiver's front, and any like it further on.</summary>

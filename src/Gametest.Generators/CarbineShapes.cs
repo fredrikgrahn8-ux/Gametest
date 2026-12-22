@@ -31,6 +31,37 @@ internal static class CarbineShapes
     }
 
     /// <summary>
+    /// A soft line through points in the order of their x, for an outline that is calm: it is level where it turns, and is
+    /// never beyond two points that it runs between. Before the first and after the last it goes on level.
+    /// </summary>
+    internal static double Follow(double x, params (double X, double Y)[] points)
+    {
+        double Slope(int i) => (points[i + 1].Y - points[i].Y) / (points[i + 1].X - points[i].X);
+        double Lean(int i)
+        {
+            if (i == 0 || i == points.Length - 1)
+            {
+                return Slope(Math.Min(i, points.Length - 2));
+            }
+
+            // Between two slopes the less steep has the most to say, and where they go opposite ways there is a top or a bottom.
+            var (before, after) = (Slope(i - 1), Slope(i));
+            return before * after > 0 ? 2 * before * after / (before + after) : 0;
+        }
+
+        if (x <= points[0].X || x >= points[^1].X)
+        {
+            return x <= points[0].X ? points[0].Y : points[^1].Y;
+        }
+
+        var k = Array.FindLastIndex(points, p => p.X <= x);
+        var length = points[k + 1].X - points[k].X;
+        var t = (x - points[k].X) / length;
+        var (one, other) = (points[k].Y + Lean(k) * length * t, points[k + 1].Y - Lean(k + 1) * length * (1 - t));
+        return one + (other - one) * t * t * (3 - 2 * t);
+    }
+
+    /// <summary>
     /// A solid along the bore through the sections. The upper corners and the lower each have so many steps; one step is
     /// a chamfer, and none leaves the corner square.
     /// </summary>
@@ -82,6 +113,36 @@ internal static class CarbineShapes
             [.. sections.Select(s => new Frame(
                 new Vector3(M(s.X), 0, 0), Vector3.UnitZ, Vector3.UnitY, [.. s.Outline.Select(p => (M(p.Z), M(p.Y)))]))],
             Crease);
+
+    /// <summary>
+    /// A section across the bore at x of something carved for the hand: rounded all the way from its lowest to its highest, and
+    /// widest at one height, there with its own half width to the right and to the left. How full it is says what it is between:
+    /// 2 is an ellipse, and more fills the corners out. When it is widest at its very top or its very bottom, it is flat there.
+    /// </summary>
+    internal readonly record struct Hewn(double X, double Bottom, double Top, double Widest, double Right, double Left, double Full);
+
+    /// <summary>A solid along the bore through carved sections, with so many steps in each quarter.</summary>
+    internal static Mesh Carved(int steps, params Hewn[] sections)
+    {
+        static (float, float)[] Outline(Hewn s, int steps)
+        {
+            // From where it is widest on the right over the top to the left, and back under.
+            (double Z, double Y) Round(int k, double height)
+            {
+                var (sin, cos) = Math.SinCos(Math.PI / 2 * k / steps);
+                return ((cos < 0 ? -s.Left : s.Right) * Math.Pow(Math.Abs(cos), 2 / s.Full), s.Widest + height * Math.Pow(Math.Max(sin, 0), 2 / s.Full));
+            }
+
+            var over = s.Top > s.Widest ? Enumerable.Range(1, 2 * steps - 1).Select(k => Round(k, s.Top - s.Widest)) : [];
+            var under = s.Bottom < s.Widest ? Enumerable.Range(1, 2 * steps - 1).Select(k => Round(2 * steps - k, s.Bottom - s.Widest)) : [];
+            return [.. over.Prepend((s.Right, s.Widest)).Append((-s.Left, s.Widest)).Concat(under).Select(p => (M(p.Item1), M(p.Item2)))];
+        }
+
+        return Loft.Between(
+            [.. sections.Select(s => new Frame(new Vector3(M(s.X), 0, 0), Vector3.UnitZ, Vector3.UnitY, Outline(s, steps)))],
+            CoarseCrease,
+            capsFromMiddle: true);
+    }
 
     /// <summary>
     /// A flat plate that stands along the bore, cut to a convex outline of (x, y) seen from the side, between two distances to
