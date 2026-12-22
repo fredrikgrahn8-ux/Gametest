@@ -340,7 +340,7 @@ internal sealed class CarbineRules
     }
 
     /// <summary>Whether the part is where its frozen point says, along the way that <see cref="CarbineJoint"/> tells for the slot.</summary>
-    private bool Honours(CarbinePart part, CarbinePoint frozen, Body[] own)
+    private static bool Honours(CarbinePart part, CarbinePoint frozen, Body[] own)
     {
         var (x, y, within) = ((float)frozen.X * Millimetre, (float)frozen.Y * Millimetre, (float)frozen.Within * Millimetre);
         var (min, max) = (own.Select(b => b.Solid.Box.Min).Aggregate(Vector3.Min), own.Select(b => b.Solid.Box.Max).Aggregate(Vector3.Max));
@@ -353,7 +353,7 @@ internal sealed class CarbineRules
             CarbineSlot.Handguard => own.Where(b => part.HeldBy is null || b.Name == part.HeldBy).ToArray() is { Length: > 0 } held
                 && MathF.Abs(Way(held, under, Vector3.UnitY) - 1) < within
                 && Lowest(own, x) > y - within - (float)CarbineJoint.BelowTheHand * Millimetre - 1e-6f,
-            CarbineSlot.Sight => part.Aim is not null && AimsAlong(part, y, within, own),
+            CarbineSlot.Sight => AimsAlong(y, within, own),
             CarbineSlot.Muzzle => MathF.Abs(max.X - x) < within,
             _ => throw new ArgumentOutOfRangeException(nameof(part), part.Slot, "No rule says how the slot's frozen point is honoured."),
         };
@@ -364,16 +364,53 @@ internal sealed class CarbineRules
         .SelectMany(t => new[] { t.A, t.B, t.C }).Where(p => MathF.Abs(p.X - x) < 45 * Millimetre).Select(p => p.Y).DefaultIfEmpty(0).Min();
 
     /// <summary>
-    /// Whether what the eye aims by is on the sight line, and is there: whether the point is inside a body, as in a lens, or
-    /// on one, as at a post's tip.
+    /// Whether what the eye aims by is on the sight line, as the form itself shows it and not as the part says. Looking forward along
+    /// the line the eye meets either glass, and then its middle is meant, or a post, and then the middle of its tip.
     /// </summary>
-    private bool AimsAlong(CarbinePart part, float height, float within, Body[] own)
+    private static bool AimsAlong(float height, float within, Body[] own)
     {
-        var (x, y) = part.Aim!(layout);
-        var aim = new Vector3((float)x, (float)y, 0) * Millimetre;
-        var tip = new WearPlace("aim", WearCause.Hands, aim, aim, 1, 1);
-        return MathF.Abs(aim.Y - height) <= within
-            && own.Any(b => Holds(b, aim) || MeshGeometry.Nearest(tip, b.Solid) <= within);
+        // Just beside the middle, where there may be an edge.
+        const float beside = 0.0002f;
+        const float widestPost = 8 * Millimetre;
+        var back = own.Min(b => b.Solid.Box.Min.X) - 1;
+        Body? Met(float up, float right)
+        {
+            var from = new Vector3(back, height + up, beside + right);
+            return own.Select(b => (Body: b, Way: MeshGeometry.Crossings(b.Solid, from, Vector3.UnitX).DefaultIfEmpty(9).Min())).Where(m => m.Way < 9)
+                .OrderBy(m => m.Way).FirstOrDefault().Body;
+        }
+
+        bool Glass(float up, float right) => Met(up, right) is { Treatment: Treatment.Glass };
+        bool Metal(float up, float right) => Met(up, right) is { Treatment: not Treatment.Glass };
+
+        // How far what is asked for goes on from the line: in whole millimetres first, and then closer.
+        static float Reach(Func<float, bool> holds)
+        {
+            var step = 1;
+            while (step < 60 && holds(step * Millimetre))
+            {
+                step++;
+            }
+
+            var (low, high) = ((step - 1) * Millimetre, step * Millimetre);
+            for (var i = 0; i < 5; i++)
+            {
+                var middle = (low + high) / 2;
+                (low, high) = holds(middle) ? (middle, high) : (low, middle);
+            }
+
+            return (low + high) / 2;
+        }
+
+        static bool Even(float one, float other, float within) => MathF.Abs(one - other) / 2 <= within;
+
+        if (Glass(0, 0))
+        {
+            return Even(Reach(d => Glass(d, 0)), Reach(d => Glass(-d, 0)), within) && Even(Reach(d => Glass(0, d)), Reach(d => Glass(0, -d)), within);
+        }
+
+        var (right, left) = (Reach(d => Metal(-within, d)), Reach(d => Metal(-within, -d)));
+        return Metal(-within, 0) && !Metal(within, 0) && right + left <= widestPost && Even(right, left, within);
     }
 
     /// <summary>Whether a point is inside any of a body's pieces, which may be inside each other.</summary>

@@ -80,11 +80,6 @@ public sealed record CarbinePart
     public string? HeldBy { get; private init; }
 
     /// <summary>
-    /// What the eye aims by in a sight, in millimetres: the axis of a lens, where the glass is, or the tip of a post.
-    /// </summary>
-    public Func<CarbineLayout, (double X, double Y)>? Aim { get; private init; }
-
-    /// <summary>
     /// How far fore and aft of the receiver's middle a sight's foot covers the rail, in millimetres. The rail has no
     /// teeth there.
     /// </summary>
@@ -112,18 +107,16 @@ public sealed record CarbinePart
         string? heldBy = null) =>
         new(CarbineSlot.Handguard, key, name, build, wears) { Spine = spine ?? (_ => []), HeldBy = heldBy };
 
-    /// <summary>A sight, with what the eye aims by and how much of the rail its foot covers.</summary>
+    /// <summary>A sight, with how much of the rail its foot covers.</summary>
     public static CarbinePart Sight(
         string key,
         string name,
         Func<CarbineLayout, IEnumerable<TargetPart>> build,
         Func<CarbineLayout, IEnumerable<WearPlace>> wears,
-        Func<CarbineLayout, (double X, double Y)> aim,
         double bareRail)
     {
-        ArgumentNullException.ThrowIfNull(aim);
         ArgumentOutOfRangeException.ThrowIfNegative(bareRail);
-        return new(CarbineSlot.Sight, key, name, build, wears) { Aim = aim, BareRail = bareRail };
+        return new(CarbineSlot.Sight, key, name, build, wears) { BareRail = bareRail };
     }
 
     /// <summary>A muzzle, with how far into it the barrel goes.</summary>

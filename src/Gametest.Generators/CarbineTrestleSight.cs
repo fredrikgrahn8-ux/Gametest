@@ -18,7 +18,7 @@ internal static class CarbineTrestleSight
 
     /// <summary>The library's entry.</summary>
     public static CarbinePart Part { get; } = CarbinePart.Sight(
-        "sight-trestle", "trestle sight", Build, Wears, m => (m.Receiver / 2 + 5, m.SightAxis), FootHalfLength - 1);
+        "sight-trestle", "trestle sight", Build, Wears, FootHalfLength - 1);
 
     private static IEnumerable<TargetPart> Build(CarbineLayout m)
     {

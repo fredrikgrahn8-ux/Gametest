@@ -62,6 +62,16 @@ internal static class CarbineShapes
     }
 
     /// <summary>
+    /// A bow from 0 to 1: level at first, and then steeper and steeper, as a quarter of an ellipse is. It stops so far along
+    /// the quarter, short of its end, where it would be upright.
+    /// </summary>
+    internal static double Bow(double t, double most)
+    {
+        var x = most * Math.Clamp(t, 0, 1);
+        return (1 - Math.Sqrt(1 - x * x)) / (1 - Math.Sqrt(1 - most * most));
+    }
+
+    /// <summary>
     /// A solid along the bore through the sections. The upper corners and the lower each have so many steps; one step is
     /// a chamfer, and none leaves the corner square.
     /// </summary>

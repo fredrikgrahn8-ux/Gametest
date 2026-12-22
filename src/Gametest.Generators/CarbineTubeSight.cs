@@ -12,7 +12,7 @@ internal static class CarbineTubeSight
 
     /// <summary>The library's entry.</summary>
     public static CarbinePart Part { get; } = CarbinePart.Sight(
-        "sight-tube", "tube sight", Build, Wears, m => (m.Receiver / 2, m.SightAxis), MountHalfLength);
+        "sight-tube", "tube sight", Build, Wears, MountHalfLength);
 
     private static IEnumerable<TargetPart> Build(CarbineLayout m)
     {

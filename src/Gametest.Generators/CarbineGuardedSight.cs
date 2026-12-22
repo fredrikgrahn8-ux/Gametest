@@ -13,7 +13,7 @@ internal static class CarbineGuardedSight
 
     /// <summary>The library's entry.</summary>
     public static CarbinePart Part { get; } = CarbinePart.Sight(
-        "sight-guarded", "guarded sight", Build, Wears, m => (m.Receiver / 2, m.SightAxis), FootHalfLength);
+        "sight-guarded", "guarded sight", Build, Wears, FootHalfLength);
 
     // The hoops: how far from the sight's middle, how broad and thick the bar is, and how far out and up it goes.
     private const double Hoop = 26;
@@ -53,7 +53,7 @@ internal static class CarbineGuardedSight
             ],
             Rectangle(Broad, Thick), Crease, Vector3.UnitZ);
         Mesh Between(int way) => Along(1, 1, new[] { middle - Hoop, middle + Hoop }.Select(x => new Section(
-            x, over - 7.5, over + 0.5, half: 4, radiusTop: 2, radiusBottom: 2, z: way * (side - 4))).ToArray());
+            x, over - 7.5, over + 0.5, half: 4, radiusTop: 2.4, radiusBottom: 2.4, z: way * (side - 4))).ToArray());
         yield return new("sight guard", Join([Bent(middle - Hoop), Bent(middle + Hoop), Between(1), Between(-1)]), Treatment.Painted);
 
         // Across each hoop's feet, outside.

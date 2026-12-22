@@ -43,8 +43,8 @@ public sealed record CarbinePoint(string Name, double X, double Y, double Within
 /// nothing beside it reaches more than <see cref="BelowTheHand"/> further down. At its front end the barrel comes
 /// out, and is bare for a stretch.</item>
 /// <item><b>Sight.</b> Stands on the rail: its foot reaches under the teeth's tops, H / 2 + 5.5, and covers all of the
-/// rail that it asks to have bare, which is 16 wide; the teeth are 21.2. Frozen: the sight line. What the eye aims by is within
-/// 1 of it, and something of the sight is there: the glass, or a post's tip.</item>
+/// rail that it asks to have bare, which is 16 wide; the teeth are 21.2. Frozen: the sight line. Looking forward along it the eye
+/// meets glass, whose middle is within 1 of the line, or a post at most 8 wide, whose tip is.</item>
 /// <item><b>Muzzle.</b> Goes round the barrel, of radius d, behind where the part says that it ends. Frozen: the muzzle. The part's foremost
 /// point is at x = M.</item>
 /// </list>
