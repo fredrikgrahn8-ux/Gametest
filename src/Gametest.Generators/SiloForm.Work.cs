@@ -54,7 +54,7 @@ public static partial class SiloForm
 
     /// <summary>The lock boxes' covers, by the hinge in their lower right corner. That of a broken lock is torn open and stands out from the wall, sagging.</summary>
     private static Side[] Covers(SiloLock how) => [.. Fronts().Select(s => how == SiloLock.Broken
-        ? s.Moved(452, LockUp - 120, 113).Swung(-70).Turned(8)
+        ? s.Moved(452, LockUp - 120, 113).Swung(-62).Turned(8)
         : s.Moved(462, LockUp - 125, 113))];
 
     /// <summary>The front as the harvester's owner left it.</summary>
@@ -69,7 +69,7 @@ public static partial class SiloForm
             yield return part;
         }
 
-        foreach (var part in Boss(Bosses(false)))
+        foreach (var part in Boss(Bosses(false), false))
         {
             yield return part;
         }
@@ -82,13 +82,16 @@ public static partial class SiloForm
     private static Side[] Bosses(bool isCut) => [.. Fronts().Select(s => (isCut ? StripPiece(s) : s.Moved(0, 0, FrontOut)).Moved(HatchAt + 385, FaceLow + 320))];
 
     /// <summary>The lock's outside: a boss with the keyway, whose bolt goes over the hatch's edge, and is still out when that piece has been cut loose.</summary>
-    private static IEnumerable<ThingPart> Boss(Side[] locks)
+    private static IEnumerable<ThingPart> Boss(Side[] locks, bool isCut)
     {
         yield return new("lock boss", CarbineShapes.Join(locks.SelectMany(s => new[]
         {
             Stack(s, (-1, CutRectangle(-78, 78, -120, 120, 34)), (38, CutRectangle(-78, 78, -120, 120, 34)), (52, CutRectangle(-62, 62, -104, 104, 28))),
             Plate(s, 4, 40, 0, Rectangle(-190, -60, -26, 26)),
-        })), ThingTreatment.CastMetal);
+        }.Concat(isCut
+            // Its inner half, that nobody sees until the piece is out.
+            ? [Plate(s, -CutThick - 16, -CutThick + 2, 0, (70, -104), (70, 74), (40, 104), (-70, 104), (-70, -104))]
+            : Array.Empty<Mesh>()))), ThingTreatment.CastMetal);
         yield return new("boss keyway", CarbineShapes.Join(locks.Select(s => Plate(s, 40, 53, 0, Rectangle(-9, 9, -44, 40)))), ThingTreatment.Shade);
     }
 
@@ -165,7 +168,7 @@ public static partial class SiloForm
         var covers = Covers(how);
         yield return new("lock cover", CarbineShapes.Join(covers.SelectMany(s => new[]
         {
-            Plate(s, -4, 10, 4, Rectangle(-163, 3, -4, 254)),
+            Plate(s, -4, 10, 0, Rectangle(-163, 3, -4, 254)),
         })), ThingTreatment.PaintedCasing);
         yield return new("keyway", CarbineShapes.Join(covers.Select(s => Plate(s, 2, 11.5, 0, Rectangle(-88, -72, 84, 166)))), ThingTreatment.Shade);
         if (how == SiloLock.Broken)
@@ -174,60 +177,59 @@ public static partial class SiloForm
             yield return new("lock cover's hinge", CarbineShapes.Join(sides.Select(s => Bar(s.At(453, LockUp - 114, 109), s.At(453, LockUp + 90, 109), s.Out, 10, 16))), ThingTreatment.DarkSteel);
             yield return new("lock tumblers", CarbineShapes.Join(sides.SelectMany(s => new[]
             {
-                Round(s.At(376, LockUp + 64, 38), s.Out, 6, (0, 52), (34, 52)), Plate(s, 36, 82, 0, Rectangle(342, 436, LockUp - 92, LockUp - 30)),
+                Plate(s, 36, 72, 0, (424, LockUp + 60), (380, LockUp + 112), (330, LockUp + 74), (372, LockUp + 14)), Plate(s, 36, 82, 0, Rectangle(342, 436, LockUp - 92, LockUp - 30)),
             })), ThingTreatment.PolishedSteel);
         }
 
-        // The bar: in the keeper; or drawn out and up, a little past upright; or a stub, with the rest fallen out over the edge.
-        const double whole = HubAt - KeeperAt + BarPast;
-        const double stub = 120;
-        const double rest = whole - stub - 20;
-        yield return new("lock bar", CarbineShapes.Join(sides.SelectMany(s =>
-        {
-            var hub = s.At(HubAt, LockUp, barOut);
-            return how switch
-            {
-                SiloLock.Shut => new[] { Beam(hub, s.Right * -1, s.Up, whole) },
-                SiloLock.Open => [Beam(hub, s.Turned(94).Right, s.Turned(94).Up, whole)],
-                _ => [Sheared(new Side(hub, s.Right * -1, s.Up), stub, 0, 1), Sheared(Fallen(s), rest, 5, 2)],
-            };
-        })), ThingTreatment.PaintedForHands);
+        // The lever: in the keeper; or drawn out and up; or a stub, with the rest fallen out.
+        yield return new("lock bar", CarbineShapes.Join(sides.SelectMany(s => how == SiloLock.Broken
+            ? new[] { Sheared(Lever(s, how), BarStub, 0, 1), Sheared(Fallen(s), BarRest, 6, 2) }
+            : [Channel(Lever(s, how), HubAt - KeeperAt + BarPast)])), ThingTreatment.PaintedForHands);
         if (how == SiloLock.Broken)
         {
-            yield return new("bar ends", CarbineShapes.Join(sides.SelectMany(s => new[]
-            {
-                Break(new Side(s.At(HubAt, LockUp, barOut), s.Right * -1, s.Up), stub, 0, 1), Break(Fallen(s), rest, 5, 2),
-            })), ThingTreatment.TornSteel);
+            yield return new("bar ends", CarbineShapes.Join(sides.SelectMany(s => new[] { Break(Lever(s, how), BarStub, 0, 1), Break(Fallen(s), BarRest, 6, 2) })), ThingTreatment.TornSteel);
         }
-
-        static Mesh Beam(Vec from, Vec way, Vec up, double length) => Bar(from, from + way * length, up, BarThick, BarHigh, 9);
     }
 
-    // The bar's section, from its middle.
+    // How much of a broken lever is left on the hub, and how long the rest is.
+    private const double BarStub = 146;
+    private const double BarRest = HubAt - KeeperAt + BarPast - BarStub - 20;
+
+    // The lever is a channel of thick steel, open towards one who stands before it: across it, and out.
     private static readonly (double U, double V)[] BarSection =
-        [(BarHigh / 2, BarThick / 2), (BarHigh * 0.1, BarThick / 2), (-BarHigh / 2, BarThick / 2), (-BarHigh / 2, -BarThick / 2), (-BarHigh * 0.05, -BarThick / 2), (BarHigh / 2, -BarThick / 2)];
+    [
+        (BarHigh / 2, BarThick / 2), (BarHigh / 2 - 27, BarThick / 2), (BarHigh / 2 - 27, -8), (27 - BarHigh / 2, -8), (27 - BarHigh / 2, BarThick / 2), (-BarHigh / 2, BarThick / 2),
+        (-BarHigh / 2, -BarThick / 2), (BarHigh / 2, -BarThick / 2),
+    ];
 
-    /// <summary>A loop round a bar on a side whose way to the right is along it: so far along, bent up or out by so much, drawn in by a share, and uneven by so many millimetres.</summary>
-    private static Vec[] BarLoop(Side bar, double along, double bent, double share, double uneven, int seed) =>
-        [.. BarSection.Select((p, i) => bar.At(along + uneven * (Chance(1200 + 10 * seed + i, 3) - 0.4), p.U * share, p.V * share + bent))];
+    /// <summary>A lever that is whole, on a side whose way to the right is along it.</summary>
+    private static Mesh Channel(Side bar, double length) => Tube(BarSection, BarLoop(bar, 0, 0), BarLoop(bar, length, 0));
 
-    /// <summary>What is left of the bar with its coat, from one end to where that has cracked off: straight, and bent near the break.</summary>
+    /// <summary>A loop round a lever: so far along, bent up by so much, drawn in by a share, and each of its corners further along by its own number of millimetres.</summary>
+    private static Vec[] BarLoop(Side bar, double along, double bent, double share = 1, double[]? uneven = null) =>
+        [.. BarSection.Select((p, i) => bar.At(along + (uneven?[i] ?? 0), p.U * share, p.V * share + bent))];
+
+    // How the steel went, corner by corner: one flange was drawn out long before it tore, the web cracked straight across and the other flange broke short. The stub has the other half of it.
+    private static double[] Torn(int seed) => [.. new double[] { 34, 30, 6, -8, -16, -20, -14, 26 }.Select((far, i) => (seed % 2 == 1 ? -0.5 * far : far) + 9 * (Chance(1200 + 10 * seed + i, 3) - 0.5))];
+
+    /// <summary>What is left of the lever with its coat, from one end to where that has cracked off: straight, and bent near the break.</summary>
     private static Mesh Sheared(Side bar, double length, double bent, int seed) => bent > 0
-        ? Tube(BarLoop(bar, 0, 0, 1, 0, seed), BarLoop(bar, length - 110, 0, 1, 0, seed), BarLoop(bar, length, bent, 1, 34, seed))
-        : Tube(BarLoop(bar, 0, 0, 1, 0, seed), BarLoop(bar, length, 0, 1, 34, seed));
+        ? Tube(BarSection, BarLoop(bar, 0, 0), BarLoop(bar, length - 130, 0), BarLoop(bar, length, bent, 1, Torn(seed)))
+        : Tube(BarSection, BarLoop(bar, 0, 0), BarLoop(bar, length, 0, 1, Torn(seed)));
 
-    /// <summary>The break itself: the steel has been drawn thinner before it went, and one side of it further than the other.</summary>
+    /// <summary>The break itself: the steel stands out of the coat, and has been drawn thinner before it went.</summary>
     private static Mesh Break(Side bar, double length, double bent, int seed) => Tube(
-        BarLoop(bar, length - 34, bent * 0.5, 0.96, 0, seed), BarLoop(bar, length + 14, bent * 1.3, 0.9, 26, seed + 2), BarLoop(bar, length + 26, bent * 1.6, 0.66, 40, seed + 4));
+        BarSection,
+        [
+            BarLoop(bar, length - 30, bent * 0.7 - 1.2, 0.93, Torn(seed)), BarLoop(bar, length + 9, bent * 1.1, 0.965, [.. Torn(seed + 2).Select(t => 1.15 * t)]),
+            // On the ledge one sees it from near, and how it was drawn thin.
+            .. bent > 0 ? [BarLoop(bar, length + 27, bent * 1.6 + 3, 0.86, [.. Torn(seed + 4).Select(t => 1.35 * t)])] : Array.Empty<Vec[]>(),
+        ]);
 
     /// <summary>
-    /// The bar that has been driven out of its keeper, by its own middle at the end that was in it: it lies on its broad side on the ledge, a little askew, with a corner over the edge.
+    /// The lever that has been driven out of its keeper, by its own middle at the end that was in it: it lies on its broad side on the ledge, a little askew, with a corner over the edge.
     /// </summary>
-    private static Side Fallen(Side side)
-    {
-        var level = Side.Level(side.At(-560, BaseHigh + BarThick / 2 - 0.6, 128), side.Right);
-        return level.Turned(-5.5);
-    }
+    private static Side Fallen(Side side) => Side.Level(side.At(-556, BaseHigh + BarThick / 2 - 0.6, 135), side.Right).Turned(-5.5);
 
     /// <summary>What the vessel stands on: two rails, on brackets on the casing's sides.</summary>
     private static IEnumerable<ThingPart> Cradle()

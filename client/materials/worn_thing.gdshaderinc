@@ -14,9 +14,6 @@ uniform float uneven : hint_range(0.0, 1.0) = 0.5;
 uniform float welded : hint_range(0.0, 1.0) = 0.0;
 // 1 where a torch has left the steel blue and black.
 uniform float burnt : hint_range(0.0, 1.0) = 0.0;
-// 1 for grains of ore.
-uniform float ore : hint_range(0.0, 1.0) = 0.0;
-
 // How much of the sky's light still comes in where the sky is not seen: much on a small thing, whose own lit sides are near.
 uniform float lit_within : hint_range(0.0, 1.0) = 0.45;
 

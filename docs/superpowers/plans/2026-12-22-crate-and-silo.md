@@ -41,16 +41,16 @@ The job's steps are parts of the thing. Each state is the same form with parts m
 ---
 
 ### Task 1: The crate
-- [ ] A crate from its recipe: boards or plates on a frame, corner fittings, two handles a hand fits in, a lid with a latch, feet that let another crate stand on it. Tests: fills its box exactly, closed parts, stacking, both recipes and random ones. Wear places. Commit.
+- [x] A crate from its recipe: boards or plates on a frame, corner fittings, two handles a hand fits in, a lid with a latch, feet that let another crate stand on it. Tests: fills its box exactly, closed parts, stacking, both recipes and random ones. Wear places. Commit.
 
 ### Task 2: The silo and its states
-- [ ] `SiloForm.Build(SiloState state)` with the parts of the table; tests for the box, the states, what is bare in which. Wear places: feet and lower plates dirtied from the ground, rain streaks under seams and bolts as dirt without rust, the ladder's rungs rubbed, the hatch's edge worn. Commit.
+- [x] `SiloForm.Build(SiloState state)` with the parts of the table; tests for the box, the states, what is bare in which. Wear places: feet and lower plates dirtied from the ground, rain streaks under seams and bolts as dirt without rust, the ladder's rungs rubbed, the hatch's edge worn. Commit.
 
 ### Task 3: Things on the bench
-- [ ] A button **Things** with a picker (crate, heavy crate, silo, and today's plain box for comparison), a slider for the condition, and for the silo a row for its four states. A figure of the player's height stands beside for scale. The camera starts where a player would stand. Commit.
+- [x] A button **Things** with a picker (crate, heavy crate, silo, and today's plain box for comparison), a slider for the condition, and for the silo a row for its four states. A figure of the player's height stands beside for scale. The camera starts where a player would stand. Commit.
 
 ### Task 4: Look, mend, hand over
-- [ ] At least three looks at each; a fresh eye that does not know the work is shown the silo's four states without names, says what one can do with it in each, and what looks false. At most two rounds. Whole-branch review; then the draft, with the reply form:
+- [x] At least three looks at each; a fresh eye that does not know the work is shown the silo's four states without names, says what one can do with it in each, and what looks false. At most two rounds. Whole-branch review; then the draft, with the reply form:
 
 ```
 Seen <date> on <machine>.
@@ -70,3 +70,6 @@ What disturbs most: …
 The hole in the front was what disturbed most, and how the lock is could hardly be told at ten metres. So the front is now cut by a hand in a hurry: the piece with the hatch has fallen and
 stands on a corner in the sand, the piece with the outer lock hangs by what was not cut. And the lock has something to hold: a yoke across the vessel on each worked side, on two rods outside
 the casing. It is up while the lock is shut, down at the casing when it is opened, and askew when it is broken.
+
+After the third: the lever is seen to move the yoke, by a link to the toe that the left rod stands on, and all of that has a dull yellow of its own. An opened yoke is outside the way that the
+vessel is lifted; what a broken one still blocks has to be forced aside.

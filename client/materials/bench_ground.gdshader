@@ -11,6 +11,9 @@ uniform vec3 shaded = vec3(0.0);
 // How dark the ground is right at the foot of what stands flat on it, where not even the sun gets in under.
 uniform float touched = 0.0;
 
+// What has fallen from a torch on two opposite sides: how far out along x and how wide it lies there, how far along z to either side, and how much.
+uniform vec4 spattered = vec4(0.0);
+
 varying vec2 at;
 
 vec4 noise(vec2 p, float layer, float pixel, float width) {
@@ -37,6 +40,14 @@ void fragment() {
 	vec2 away = max(abs(at) - shaded.xy, vec2(0.0));
 	AO = 1.0 - shaded.z * (1.0 - smoothstep(0.0, 0.35 * max(shaded.x, shaded.y) + 0.05, length(away)));
 	AO_LIGHT_AFFECT = 0.0;
+	if (spattered.w > 0.0) {
+		// Sand burnt dark in the middle, and single sparks round it.
+		vec2 off = vec2(abs(at.x) - spattered.x, at.y) / spattered.yz;
+		float near_it = clamp(1.0 - length(off), 0.0, 1.0);
+		float dark = smoothstep(0.15, 1.0, near_it + 0.9 * (lump.x - 0.5) + 0.6 * (patch_.z - 0.5));
+		float sparks = smoothstep(0.7, 0.76, 0.75 * grain.y + 0.25 * grit.y + 0.14 * near_it) * smoothstep(0.0, 0.3, near_it);
+		tone *= 1.0 - spattered.w * max(0.5 * dark, 0.7 * sparks);
+	}
 	ALBEDO = tone * (1.0 - touched * exp(-length(away) * 55.0));
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.2;

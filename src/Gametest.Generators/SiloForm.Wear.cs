@@ -93,17 +93,13 @@ public static partial class SiloForm
     /// <summary>What the rain has carried down from the flanges and the bolts: dirt, not rust.</summary>
     private static IEnumerable<WearPlace> Streaked(SiloState state)
     {
-        foreach (var (face, half, worked) in CasingSides().Where(s => s.Half > 500))
+        foreach (var (face, half, _) in CasingSides().Where(s => s.Half > 500))
         {
             for (var i = 0; i < PlateBolts.Length; i++)
             {
                 // Of unlike lengths, as they are.
                 var length = 260 + 90 * ((i * 5 + 2) % 4);
                 yield return ThingWear.Dirt("casing", face.At(PlateBolts[i], CasingTop - 90), face.At(PlateBolts[i] + 6, CasingTop - 90 - length), 46, 0.8);
-                if (!worked)
-                {
-                    yield return ThingWear.Dirt("casing", face.At(PlateBolts[i], Seam - 90), face.At(PlateBolts[i] - 5, Seam - 210 - length), 46, 0.8);
-                }
             }
 
             yield return ThingWear.Dirt("casing", face.At(-half, CasingTop - 30), face.At(half, CasingTop - 30), 70, 0.7);
@@ -175,9 +171,18 @@ public static partial class SiloForm
         foreach (var side in Fronts())
         {
             var open = state.Lock == SiloLock.Open;
-            var way = open ? side.Turned(94).Right : side.Right * -1;
-            var hub = side.At(HubAt, LockUp, (open ? BarDrawn : BarOut) + BarThick / 2);
-            yield return ThingWear.Touch("lock bar", hub + way * (state.Lock == SiloLock.Broken ? 100 : 180), hub + way * (state.Lock == SiloLock.Broken ? 130 : 460), 70, 0.9);
+            var lever = Lever(side, state.Lock);
+            var (hub, way) = (lever.At(0, 0, -7), lever.Right);
+            if (state.Lock == SiloLock.Broken)
+            {
+                // The coat has cracked off where the steel was drawn, and is scraped from the way out.
+                var fallen = Fallen(side);
+                yield return ThingWear.Knock("lock bar", fallen.At(BarRest - 60, -90, 25), fallen.At(BarRest - 60, 90, 25), 150, 1);
+                yield return ThingWear.Knock("lock bar", hub + way * (BarStub - 20), hub + way * (BarStub - 20), 90, 1);
+                yield return ThingWear.Scuff("lock bar", fallen.At(60, 80, 35), fallen.At(BarRest - 60, 80, 35), 70, 1);
+            }
+
+            yield return ThingWear.Touch("lock bar", hub + way * (state.Lock == SiloLock.Broken ? 118 : 250), hub + way * (state.Lock == SiloLock.Broken ? 135 : 500), 70, 0.9);
             yield return ThingWear.Slide("lock hub", side.At(HubAt, LockUp, (open ? BarDrawn : BarOut) + 40), side.At(HubAt, LockUp, (open ? BarDrawn : BarOut) + 40), 90, 0.8, side.Out);
             yield return ThingWear.Slide("lock keepers", side.At(KeeperAt, LockUp - 78, 80), side.At(KeeperAt, LockUp + 78, 80), 70, 1, side.Out);
             // Whoever worked in there has been over the lower edge with sleeves and tools.

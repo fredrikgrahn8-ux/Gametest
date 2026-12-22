@@ -105,7 +105,6 @@ public static partial class SiloForm
     {
         var feet = new List<Mesh>();
         var frame = new List<Mesh>();
-        var bolts = new List<Mesh>();
         foreach (var (x, z) in Legs)
         {
             var at = new Vec(x * Post, 0, z * Post);
@@ -117,8 +116,6 @@ public static partial class SiloForm
             {
                 feet.Add(Plate(side, -9, 9, 0, (70, 190), (70, FootHigh - 2), (235, FootHigh - 2)));
             }
-
-            bolts.Add(Bolt(foot.Moved(0, 0, FootHigh - 2), 130 * x, -130 * z, 24, 15));
         }
 
         foreach (var way in Around)
@@ -141,7 +138,6 @@ public static partial class SiloForm
 
         yield return new("feet", CarbineShapes.Join(feet), ThingTreatment.PaintedFrame);
         yield return new("frame", CarbineShapes.Join(frame), ThingTreatment.PaintedFrame);
-        yield return new("anchor bolts", CarbineShapes.Join(bolts), ThingTreatment.DarkSteel);
     }
 
     /// <summary>The ladder, a step's depth outside the casing, from the ground up past the grille.</summary>
@@ -154,7 +150,7 @@ public static partial class SiloForm
         foreach (var hand in new[] { -half, half })
         {
             stiles.Add(Bar(side.At(hand, 250, @out), side.At(hand, HeightMm, @out), North, 18, 56));
-            foreach (var (up, from) in new[] { ((BaseLow + BaseHigh) / 2, BeamOut - 20), (Seam, Flat - 10), ((TopLow + TopHigh) / 2, BeamOut - 20) })
+            foreach (var (up, from) in new[] { (Seam, Flat - 10), ((TopLow + TopHigh) / 2, BeamOut - 20) })
             {
                 stiles.Add(Bar(side.At(hand, up, from), side.At(hand, up, @out), Up, 14, 60));
             }

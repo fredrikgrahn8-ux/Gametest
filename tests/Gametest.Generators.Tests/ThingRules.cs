@@ -109,17 +109,29 @@ internal sealed class ThingRules
                 yield return $"{name} leans on nothing at {solid.Box.Min}";
             }
 
-            // From its middle nearly out to its corners there is only itself.
-            var corners = solid.Triangles.SelectMany(t => new[] { t.A, t.B, t.C }).Distinct().ToArray();
-            var middle = corners.Aggregate((a, b) => a + b) / corners.Length;
-            var through = others.Where(o => corners.Any(c => MeshGeometry.Crossings(o.Solid, middle, Vector3.Normalize(c - middle))
-                .Any(d => d < 0.9f * Vector3.Distance(c, middle)))).Select(o => o.Name).Distinct();
-            foreach (var other in through)
+            foreach (var fault in Through(name, solid, others))
             {
-                yield return $"{name} goes through the {other} at {solid.Box.Min}";
+                yield return fault;
             }
         }
     }
+
+    /// <summary>The pieces that another goes through, where from the middle of the one nearly out to its corners there should be only itself.</summary>
+    private static IEnumerable<string> Through(string name, MeshGeometry.Solid solid, (string Name, MeshGeometry.Solid Solid)[] others)
+    {
+        var corners = solid.Triangles.SelectMany(t => new[] { t.A, t.B, t.C }).Distinct().ToArray();
+        var middle = corners.Aggregate((a, b) => a + b) / corners.Length;
+        return others.Where(o => corners.Any(c => MeshGeometry.Crossings(o.Solid, middle, Vector3.Normalize(c - middle)).Any(d => d < 0.9f * Vector3.Distance(c, middle))))
+            .Select(o => o.Name).Distinct().Select(other => $"{name} goes through the {other} at {solid.Box.Min}");
+    }
+
+    /// <summary>The pairs of pieces that meet though they must not.</summary>
+    /// <param name="ones">The bodies whose pieces must be clear.</param>
+    /// <param name="with">The bodies that go with them or hold them, and may meet them.</param>
+    public IEnumerable<string> Meeting(string[] ones, params string[] with) =>
+        from one in pieces where ones.Contains(one.Name)
+        from other in pieces where !ones.Contains(other.Name) && !with.Contains(other.Name) && MeshGeometry.Meet(one.Solid, other.Solid)
+        select $"the {one.Name} goes through the {other.Name} at {Vector3.Max(one.Solid.Box.Min, other.Solid.Box.Min)}";
 
     /// <summary>Whether something lies on where it is touched: seen from above, its middle is on the line between two of those points, or nearly.</summary>
     private static bool Lies(MeshGeometry.Solid solid, Vector3[] feet)

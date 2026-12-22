@@ -192,7 +192,12 @@ internal static class ThingShapes
     /// A closed tube through loops with the same number of points, each in the same turn, with an end on the first and on the last. Unlike a loft's,
     /// its loops need not be flat nor in line, so that it may be bent, torn and uneven. Every face is flat.
     /// </summary>
-    internal static Mesh Tube(params Vec[][] loops)
+    internal static Mesh Tube(params Vec[][] loops) => Tube(null, loops);
+
+    /// <summary>The same of a section that is not convex, such as a channel's.</summary>
+    /// <param name="section">The section's outline, counter-clockwise, a point for each of a loop's; none for a convex one.</param>
+    /// <param name="loops">The loops.</param>
+    internal static Mesh Tube((double U, double V)[]? section, params Vec[][] loops)
     {
         var faces = new List<(Vec, Vec, Vec)>();
         var count = loops[0].Length;
@@ -214,6 +219,12 @@ internal static class ThingShapes
 
         void End(Vec[] loop, bool first)
         {
+            if (section is not null)
+            {
+                faces.AddRange(Triangles(section, [.. Enumerable.Range(0, count)]).Select(t => first ? (loop[t.A], loop[t.C], loop[t.B]) : (loop[t.A], loop[t.B], loop[t.C])));
+                return;
+            }
+
             if (count == 3)
             {
                 faces.Add(first ? (loop[0], loop[2], loop[1]) : (loop[0], loop[1], loop[2]));
@@ -330,21 +341,36 @@ internal static class ThingShapes
     /// <summary>
     /// A drop of metal that has run and frozen: pointed where it came from, thickest near its other end, and round all over.
     /// </summary>
-    internal static Mesh Drop(Vec from, Vec to, double radius)
+    internal static Mesh Drop(Vec from, Vec to, double radius) => Drop(5, radius, from, to);
+
+    /// <summary>The same, with so many sides, from the first of the points past the others to the last.</summary>
+    internal static Mesh Drop(int sides, double radius, params Vec[] points)
     {
-        const int sides = 5;
+        var (from, to) = (points[^2], points[^1]);
         var way = (to - from).Unit();
         var one = (Math.Abs(way.Y) > 0.8 ? new Vec(1, 0, 0.3) : Up) is var any ? (any - way * any.Dot(way)).Unit() : default;
         var other = way.Cross(one);
         var middle = to - way * Math.Min(0.62 * radius, 0.4 * (to - from).Length());
         var mesh = new MeshBuilder();
         int Point(Vec p, Vec n) => mesh.Vertex(M(p.X), M(p.Y), M(p.Z), (float)n.X, (float)n.Y, (float)n.Z);
-        var ring = Enumerable.Range(0, sides).Select(i => Math.SinCos(2 * Math.PI * i / sides)).Select(a => one * a.Cos + other * a.Sin).Select(n => Point(middle + n * radius, n)).ToArray();
-        var (first, last) = (Point(from, way * -1), Point(to, way));
+        // It is thinner where it only ran past.
+        int[][] rings =
+        [
+            .. points[1..^1].Append(middle).Select((p, k) => Enumerable.Range(0, sides).Select(i => Math.SinCos(2 * Math.PI * i / sides)).Select(a => one * a.Cos + other * a.Sin)
+                .Select(n => Point(p + n * (k + 3 > points.Length ? radius : 0.6 * radius), n)).ToArray()),
+        ];
+        var (first, last) = (Point(points[0], way * -1), Point(to, way));
         for (var i = 0; i < sides; i++)
         {
-            mesh.Triangle(first, ring[(i + 1) % sides], ring[i]);
-            mesh.Triangle(last, ring[i], ring[(i + 1) % sides]);
+            var next = (i + 1) % sides;
+            mesh.Triangle(first, rings[0][next], rings[0][i]);
+            for (var k = 0; k + 1 < rings.Length; k++)
+            {
+                mesh.Triangle(rings[k][i], rings[k][next], rings[k + 1][next]);
+                mesh.Triangle(rings[k][i], rings[k + 1][next], rings[k + 1][i]);
+            }
+
+            mesh.Triangle(last, rings[^1][i], rings[^1][next]);
         }
 
         return mesh.Build();

@@ -49,6 +49,9 @@ public enum ThingTreatment
     /// <summary>Steel that has been torn or sheared off: bright, and rough.</summary>
     TornSteel,
 
+    /// <summary>What a lock moves, from its lever to what it holds: one colour of its own, so that it can be followed. Not the hands' colour: nobody takes hold of it.</summary>
+    PaintedLinkage,
+
     /// <summary>What a machine has gathered, in grains, and is there for.</summary>
     Ore,
 

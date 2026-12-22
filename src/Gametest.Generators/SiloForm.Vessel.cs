@@ -54,7 +54,7 @@ public static partial class SiloForm
             ]), ThingTreatment.PaintedInside);
         yield return new("vessel", Round(middle, Up, 20,
             (1600, 940), (RailTop + 2, FlangeRadius), (RailTop + 38, FlangeRadius), (RailTop + 39, DrumRadius),
-            (4310, DrumRadius + 14), (RingTop, DrumRadius - 8), (5010, DrumRadius - 8),
+            (RingTop - 44, DrumRadius + 4), (RingTop - 43, RingRadius), (RingTop, RingRadius), (RingTop + 1, DrumRadius - 8), (5010, DrumRadius - 8),
             (5150, 870), (5325, 250)), ThingTreatment.VesselSteel);
         // How full it is: behind a frame on the wall, to either worked side, a glass with the ore against it.
         var gauges = new[] { Quarters[0], Quarters[2] }.Select(a => east.Swung(a + GaugeDegrees).Moved(0, 0, DrumRadius)).ToArray();
@@ -63,10 +63,10 @@ public static partial class SiloForm
             var (outer, inner) = (Rectangle(-GaugeHalf - 24, GaugeHalf + 24, GaugeLow - 24, GaugeHigh + 24), Rectangle(-GaugeHalf, GaugeHalf, GaugeLow, GaugeHigh));
             return new[]
             {
-                Band(g.On(outer, -24), g.On(outer, 30), g.On(inner, 30), g.On(inner, -24)),
+                Band(g.On(outer, -24), g.On(outer, 40), g.On(inner, 40), g.On(inner, -24)),
             };
         })), ThingTreatment.CastMetal);
-        yield return new("ore", CarbineShapes.Join(gauges.Select(g => Plate(g, -24, 6, 0, Rectangle(-GaugeHalf - 4, GaugeHalf + 4, GaugeLow - 4, GaugeHigh + 4)))), ThingTreatment.Ore);
+        yield return new("ore", CarbineShapes.Join(gauges.Select(g => Plate(g, -24, 2, 0, Rectangle(-GaugeHalf - 4, GaugeHalf + 4, GaugeLow - 4, GaugeHigh + 4)))), ThingTreatment.Ore);
         // A skirt that keeps the rain out of the casing, with the casing's own eight sides: it tells that the vessel has been turned.
         Vec[] Eight(double flat, double half, double up) => [.. Plan(flat, half, up).Select(p => east.At(-p.Z, p.Y, p.X))];
         yield return new("skirt", Band(
@@ -142,6 +142,6 @@ public static partial class SiloForm
         yield return new("grille hinges", CarbineShapes.Join(hinges), ThingTreatment.DarkSteel);
         // What the turned flaps come to rest against: two arms from the posts on each side, with a buffer.
         yield return new("flap stops", CarbineShapes.Join(Worked.SelectMany(w => new[] { -1, 1 }.Select(hand =>
-            Bar(Facing(w).At(hand * (Post - 60), 3790, hingeOut - 72), Facing(w).At(hand * 1196, 3790, hingeOut - 72), Up, 58, 70)))), ThingTreatment.PaintedFrame);
+            Bar(Facing(w).At(hand * (Post - 60), 3790, hingeOut - 26.5), Facing(w).At(hand * 1196, 3790, hingeOut - 26.5), Up, 58, 70)))), ThingTreatment.PaintedFrame);
     }
 }

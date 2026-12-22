@@ -60,21 +60,12 @@ public static partial class SiloForm
                 plates.Add(Plate(face, -Thick, 0, 0, Rectangle(-width, width, BaseHigh + gap - 4, Seam - gap)));
             }
 
-            if (!worked && half > 500)
-            {
-                Row(face, Seam - 80);
-            }
-
             // Upright stiffeners on the broad plates.
             if (half > 500)
             {
                 foreach (var u in new[] { -0.36 * half, 0.36 * half })
                 {
                     ribs.Add(Plate(face, -4, 46, 0, Rectangle(u - 7, u + 7, Seam + 150, CasingTop - 150)));
-                    if (!worked)
-                    {
-                        ribs.Add(Plate(face, -4, 46, 0, Rectangle(u - 7, u + 7, BaseHigh + 150, Seam - 150)));
-                    }
                 }
             }
 
@@ -118,7 +109,7 @@ public static partial class SiloForm
         yield return new("casing ribs", CarbineShapes.Join(ribs), ThingTreatment.PaintedFrame);
         yield return new("casing bolts", CarbineShapes.Join(bolts), ThingTreatment.DarkSteel);
 
-        void Row(Side face, double up) => bolts.AddRange(PlateBolts.Select(u => Rivet(face, u, up, 19, 14)));
+        void Row(Side face, double up) => bolts.AddRange(PlateBolts.Where(u => Math.Abs(u) > 0 || Math.Abs(face.Out.X) > 0.5).Select(u => Rivet(face, u, up, 19, 14)));
     }
 
     private static Mesh Flange(double low, double high, double proud) => Band(

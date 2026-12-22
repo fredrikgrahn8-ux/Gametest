@@ -65,6 +65,9 @@ internal sealed class ThingsPlace : IDisposable
         ground.SetShaderParameter("touched", isFlat ? 0.8f : 0f);
     }
 
+    /// <summary>Lays what has fallen from a torch on the ground: on both sides of a thing along x, so far out and so broad, and so far along z to either side, in metres; or nothing.</summary>
+    public void Spatter(Vector3? where) => ground.SetShaderParameter("spattered", where is { } w ? new Vector4(w.X, w.Y, w.Z, 1) : Vector4.Zero);
+
     /// <summary>Lays the shadow map over what a camera sees that is so far from what it looks at, and as far behind that as the thing and its shadow go; in metres.</summary>
     public void LookFrom(float distance, float behind) => light.Sun.DirectionalShadowMaxDistance = distance + behind;
 

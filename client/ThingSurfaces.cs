@@ -41,6 +41,7 @@ internal sealed class ThingSurfaces : IDisposable
 {
     private const string PlainShader = "res://materials/worn_thing.gdshader";
     private const string PaintShader = "res://materials/worn_thing_paint.gdshader";
+    private const string OreShader = "res://materials/thing_ore.gdshader";
 
     // What is under the coat: the silo's plate, dulled by the weather, and the crate's light metal, which stays bright.
     private static readonly Shade BareSteel = new("#676964", 0.55f, 0.55f);
@@ -56,6 +57,8 @@ internal sealed class ThingSurfaces : IDisposable
         [ThingTreatment.PaintedCasing] = new(Painted("#8d9486", 0.66f)) { Rained = 1f, Fades = 0.8f, Uneven = 0.9f, Welded = true },
         [ThingTreatment.PaintedFrame] = new(Painted("#454d50", 0.66f)) { Rained = 0.7f, Fades = 0.6f, Uneven = 0.5f },
         [ThingTreatment.PaintedForHands] = new(Painted("#bd5216", 0.6f) with { Wears = new(1f, 0.55f, 0.65f, 1f) }) { Rained = 0.4f, Fades = 0.12f, Uneven = 0.3f },
+        // A dull yellow, that is not taken for the hands' orange, and is seen against steel and green from afar.
+        [ThingTreatment.PaintedLinkage] = new(Painted("#8c7a42", 0.68f)) { Rained = 0.6f, Fades = 0.5f, Uneven = 0.5f },
         [ThingTreatment.Galvanised] = new(new(new("#8b9193", 0.5f, 0.56f), new("#a8abaa", 0.85f, 0.34f), 0.32f)
         {
             Grain = 0.06f, Tarnish = 0.2f, Wears = new(0.8f, 1f, 1f, 0.8f),
@@ -126,8 +129,8 @@ internal sealed class ThingSurfaces : IDisposable
     /// <summary>The treatments that have no surface here: none, or no thing is drawn.</summary>
     private static List<ThingTreatment> Lacking { get; } = [.. System.Enum.GetValues<ThingTreatment>().Where(t => !Surfaces.ContainsKey(t))];
 
-    /// <summary>Both shaders, for whoever shows one thing after another to hold: Godot else compiles them anew each time.</summary>
-    public static IReadOnlyList<Shader> Shaders() => [WornSurfaces.ShaderAt(PlainShader), WornSurfaces.ShaderAt(PaintShader)];
+    /// <summary>All the shaders, for whoever shows one thing after another to hold: Godot else compiles them anew each time.</summary>
+    public static IReadOnlyList<Shader> Shaders() => [WornSurfaces.ShaderAt(PlainShader), WornSurfaces.ShaderAt(PaintShader), WornSurfaces.ShaderAt(OreShader)];
 
     /// <summary>Puts one of the thing under a node, as used as this. More of them may be put elsewhere: they share all but the wear.</summary>
     /// <param name="parent">The node; it stands on the ground.</param>
@@ -172,7 +175,7 @@ internal sealed class ThingSurfaces : IDisposable
 
     private ShaderMaterial NewMaterial(ThingSurface surface, System.Numerics.Vector3? slides, ImageTexture3D chance)
     {
-        var material = new ShaderMaterial { Shader = WornSurfaces.ShaderAt(surface.Worn.Coat ? PaintShader : PlainShader) };
+        var material = new ShaderMaterial { Shader = WornSurfaces.ShaderAt(surface.Ore ? OreShader : surface.Worn.Coat ? PaintShader : PlainShader) };
         WornSurfaces.Give(material, surface.Worn);
         var grid = form.Grid;
         material.SetShaderParameter("surroundings", surroundings!);
@@ -187,7 +190,6 @@ internal sealed class ThingSurfaces : IDisposable
         material.SetShaderParameter("uneven", surface.Uneven);
         material.SetShaderParameter("welded", surface.Welded ? 1f : 0f);
         material.SetShaderParameter("burnt", surface.Burnt ? 1f : 0f);
-        material.SetShaderParameter("ore", surface.Ore ? 1f : 0f);
         if (slides is { } way)
         {
             material.SetShaderParameter("slides_along", WornSurfaces.Vector(way));

@@ -58,7 +58,7 @@ public static partial class SiloForm
     private const int SeamFoot = 38;
 
     // Where a cut has run on past the corner: from that point of the hole, and how far to the right and up.
-    private static readonly (int From, double Right, double Up)[] RunOns = [(9, 26, 62), (10, -5, 58)];
+    private static readonly (int From, double Right, double Up)[] RunOns = [(9, 26, 62)];
 
     // The bigger piece's corner that the crowbar was under: its fold is between these of the hole's points, and the corner is bent so far out.
     private const int FoldFrom = 16;
@@ -127,7 +127,7 @@ public static partial class SiloForm
     private static Side HatchPiece(Side front) => front.Moved(-737, 56, 281).Tipped(-3.3).Turned(13).Moved(-HatchAt, -FaceLow);
 
     // The one with the lock is bent right round on what was not cut, and hangs there with its back to one who stands before it.
-    private static Side StripPiece(Side front) => front.Moved(497, HangsAt - 6, FrontOut + 50).Swung(-153).Turned(0.8).Moved(-430, -HangsAt);
+    private static Side StripPiece(Side front) => front.Moved(508, HangsAt - 6, FrontOut + 50).Swung(-153).Turned(0.8).Moved(-430, -HangsAt);
 
     /// <summary>A point of a piece's outline, so far out from its face. What is beyond the fold is bent out.</summary>
     private static Vec OnPiece(Side now, (double U, double V)[] outline, (int From, int To)? fold, int i, double @out)
@@ -174,7 +174,7 @@ public static partial class SiloForm
         // The plate itself, bare behind and burnt round its edge.
         yield return new("cut plates' edges", CarbineShapes.Join(pieces.Select(p => Sheet(p, 0, -CutThick, -3))), ThingTreatment.BurntSteel);
         yield return new("cut hinges", CarbineShapes.Join(sides.Select(Hinge)), ThingTreatment.PaintedCasing);
-        foreach (var part in Hatch(HatchPlates(true)).Concat(Boss(Bosses(true))))
+        foreach (var part in Hatch(HatchPlates(true)).Concat(Boss(Bosses(true), true)))
         {
             yield return part;
         }
@@ -197,17 +197,16 @@ public static partial class SiloForm
         // From under the front's face out through the hole's side, round, and into the piece.
         (Vec At, Vec Out)[] way =
         [
-            (front.At(462, HangsAt + 2, FrontOut - 9), front.Out),
-            (front.At(424, HangsAt + 2, FrontOut - 1), (front.Out + front.Right * 0.4).Unit()),
+            (front.At(446, HangsAt + 2, FrontOut - 9), (front.Out + front.Right * 0.2).Unit()),
             (front.At(399, HangsAt, FrontOut + 18), front.Right),
             (front.At(404, HangsAt - 2, FrontOut + 44), (front.Right * 0.7 + front.Out * -1).Unit()),
             (piece.At(396, HangsAt, -11), piece.Out),
             (piece.At(366, HangsAt, -11), piece.Out),
         ];
         // Drawn thinner and narrower where it is bent hardest.
-        double[] wide = [1.15, 0.95, 0.8, 0.84, 1, 1.15];
+        double[] wide = [1.1, 0.8, 0.84, 1, 1.15];
         return Tube([.. way.Select((w, i) => new[] { (1, 1), (-1, 1), (-1, -1), (1, -1) }
-            .Select(c => w.At + Up * (half * wide[i] * c.Item1 + 7 * (Chance(300 + 2 * i, c.Item1 + 1) - 0.5)) + w.Out * (c.Item2 * (i is 2 or 3 ? 7 : 9))).ToArray())]);
+            .Select(c => w.At + Up * (half * wide[i] * c.Item1 + 7 * (Chance(300 + 2 * i, c.Item1 + 1) - 0.5)) + w.Out * (c.Item2 * (i is 1 or 2 ? 7 : 9))).ToArray())]);
     }
 
     /// <summary>The front's face round the hole; and its edge, burnt where it was cut and bright where it was torn; and what has run from it.</summary>
@@ -374,16 +373,23 @@ public static partial class SiloForm
     private static IEnumerable<Mesh> Beads(int breach, Side side)
     {
         var hole = Cuts.Both[breach].Hole;
-        // Each: the point of the cut, how far on towards the next, how long and how thick. Most hang where the torch stood still, by its spurs and corners. They go straight down from the
-        // lip, clear of the front's slope under it.
-        foreach (var (i, on, down, thick) in new[] { (32, 0.1, 40, 8), (32, 0.42, 21, 6), (34, 0.05, 30, 7), (35, 0.2, 86, 11), (36, 0.12, 24, 7), (38, 0.7, 58, 9), (39, 0.86, 24, 7) })
+        // Each: the point of the cut, how far on towards the next, how long and how thick. Most are where the torch stood still, by its spurs and corners.
+        foreach (var (i, on, down, thick) in new[] { (32, 0.1, 62, 9), (34, 0.05, 48, 8), (35, 0.2, 84, 12), (38, 0.7, 70, 10) })
         {
-            var (at, foot, across) = Run(i, on, down, 800);
-            var under = Math.Max(0, FaceLow - foot);
-            yield return Drop(side.At(at.U, at.V + 5, FrontOut + 1), side.At(across, foot, FrontOut + 5 - 0.3 * under), thick);
+            // They ran down the lip and on down the slope of the front, which goes in 117 mm while it goes down 68, and lie on it.
+            var (at, _, across) = Run(i, on, down, 800);
+            var foot = Math.Max(20, down * (0.8 + 0.5 * Chance(800 + i, breach)) - (at.V - FaceLow)) * 0.5;
+            yield return Drop(4, thick, side.At(at.U, at.V + 5, FrontOut + 1), side.At((at.U + across) / 2, FaceLow + 2, FrontOut + 1.5), side.At(across, FaceLow - foot, FrontOut - 1.72 * foot + 0.3 * thick));
         }
 
-        foreach (var (i, on, down, thick) in new[] { (12, 0.75, 22, 6), (13, 0.5, 52, 9), (15, 0.3, 26, 7), (28, 0.5, 30, 8) })
+        foreach (var (i, on, down, thick) in new[] { (32, 0.42, 21, 6), (36, 0.12, 24, 7), (39, 0.86, 22, 7) })
+        {
+            var (at, foot, across) = Run(i, on, down, 800);
+            yield return Drop(side.At(at.U, at.V + 5, FrontOut + 1), side.At(across, foot, FrontOut + 3), thick);
+        }
+
+        // Inside the upper edge there is nothing for it to run down on.
+        foreach (var (i, on, down, thick) in new[] { (12, 0.75, 22, 6), (13, 0.5, 52, 9) })
         {
             var (at, foot, across) = Run(i, on, down, 840);
             yield return Drop(side.At(at.U, at.V + 6, FrontOut - CutThick + 8), side.At(across, foot, FrontOut - CutThick + 4), thick);
@@ -395,11 +401,11 @@ public static partial class SiloForm
             return (at, at.V - down * (0.8 + 0.5 * Chance(number + i, breach)), at.U + 5 * (Chance(number + 20 + i, breach) - 0.5));
         }
 
-        for (var i = 0; i < 2; i++)
+        // Splashes that froze on the beam under it, to the right of where a lever may fall.
+        for (var i = 0; i < 3; i++)
         {
-            var at = side.At(-380 + 800 * Chance(860 + i, breach), BaseHigh, 40 + 140 * Chance(870 + i, breach));
-            var size = 5 + 6 * Chance(880 + i, breach);
-            yield return Drop(at + side.Right * -size, at + side.Right * (1.6 * size), 0.8 * size);
+            var at = side.At(60 + 140 * i + 60 * Chance(860 + i, breach), BaseHigh, 50 + 110 * Chance(870 + i, breach));
+            yield return Rivet(Side.Level(at, side.Right), 0, 0, 11 + 17 * Chance(880 + i, breach), 5 + 5 * Chance(890 + i, breach));
         }
     }
 
