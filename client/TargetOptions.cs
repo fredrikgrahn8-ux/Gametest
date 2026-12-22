@@ -64,6 +64,11 @@ internal sealed record TargetOptions
                 throw new FormatException($"a view is six numbers, not {view.Length}");
             }
 
+            if (plain.Today && line is { IsFamily: false } && line.Mix.Frame != CarbineTarget.Frame)
+            {
+                throw new FormatException($"there is no {line.Mix.Frame.Name} of today's, only a carbine");
+            }
+
             return plain with
             {
                 Line = line,

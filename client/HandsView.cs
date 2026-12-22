@@ -94,6 +94,12 @@ public partial class HandsView : VBoxContainer
         }
     }
 
+    /// <summary>Another weapon is shown.</summary>
+    internal event Action? WeaponSwitched;
+
+    /// <summary>The weapon that is shown.</summary>
+    internal WeaponFrame Shown => mix.Frame;
+
     /// <summary>What the carbine is made of, how used it is, and which copy.</summary>
     internal (CarbineMix Mix, Wear Wear) Left => (mix, wear);
 
@@ -150,9 +156,15 @@ public partial class HandsView : VBoxContainer
     /// <summary>Another mix. A new finish alone is only painted on.</summary>
     internal void Use(CarbineMix asked)
     {
-        var sameParts = asked.Frame == mix.Frame && asked.Parts.All.SequenceEqual(mix.Parts.All);
+        var sameWeapon = asked.Frame == mix.Frame;
+        var sameParts = sameWeapon && asked.Parts.All.SequenceEqual(mix.Parts.All);
         mix = asked;
         pickers.Show(mix);
+        if (!sameWeapon)
+        {
+            WeaponSwitched?.Invoke();
+        }
+
         if (sameParts)
         {
             carbine.Paint(recipe, mix);
@@ -321,8 +333,8 @@ public partial class HandsView : VBoxContainer
         pickers.Surprised += () => Use(MixPickers.Another(mix));
         lines.AddChild(pickers);
 
-        var choices = new HBoxContainer();
-        choices.AddThemeConstantOverride("separation", 8);
+        var choices = new HFlowContainer();
+        choices.AddThemeConstantOverride("h_separation", 8);
         var group = new ButtonGroup();
         foreach (var (pose, word) in Poses)
         {
@@ -349,8 +361,9 @@ public partial class HandsView : VBoxContainer
 
         lines.AddChild(choices);
 
-        var time = new HBoxContainer();
-        time.AddThemeConstantOverride("separation", 12);
+        // In more rows where the window is narrow, as at first.
+        var time = new HFlowContainer();
+        time.AddThemeConstantOverride("h_separation", 12);
         foreach (var (word, face) in new[] { ("day", Day), ("dusk", Dusk) })
         {
             var button = new Button { Text = word, SizeFlagsVertical = SizeFlags.ShrinkCenter };
@@ -366,7 +379,6 @@ public partial class HandsView : VBoxContainer
         time.AddChild(hour);
         hourShown = new Label();
         time.AddChild(hourShown);
-        time.AddChild(new VSeparator());
         var wearSlider = new WearSlider(wear);
         wearSlider.Changed += worn =>
         {
@@ -377,11 +389,11 @@ public partial class HandsView : VBoxContainer
         time.AddChild(wearSlider);
         lines.AddChild(time);
 
+        figures = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        lines.AddChild(figures);
         var told = new HFlowContainer();
         told.AddThemeConstantOverride("h_separation", 28);
         told.AddThemeConstantOverride("v_separation", 0);
-        figures = new Label();
-        told.AddChild(figures);
         frameTime = new FrameTime(viewport);
         told.AddChild(frameTime);
         told.AddChild(new Label

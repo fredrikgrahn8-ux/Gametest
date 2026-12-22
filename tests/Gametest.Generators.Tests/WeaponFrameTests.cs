@@ -148,6 +148,35 @@ public class WeaponFrameTests
         }
     }
 
+    /// <summary>The bench's weapons: each has examples of its own, begins with the first of them, and has sliders in its own numbers that each stand where they are put.</summary>
+    [Fact]
+    public void ThePickedWeaponBeginsWithItsFirstExampleAndHasItsOwnSliders()
+    {
+        Assert.Equal(CarbineLibrary.Examples, CarbineLibrary.AllFrames.SelectMany(CarbineLibrary.ExamplesOf));
+        Assert.All(CarbineLibrary.Frames, frame =>
+        {
+            Assert.All(CarbineLibrary.ExamplesOf(frame), e => Assert.Same(frame, e.Frame));
+            Assert.Same(CarbineLibrary.ExamplesOf(frame)[0], CarbineMix.FirstOf(frame).Example);
+            var (sliders, usual) = (CarbineBench.SlidersOf(frame.Range), frame.Range.As(CarbineBench.Middle()).Numbers());
+            Assert.Equal(CarbineBench.Sliders.Select(s => (s.Key, s.Label, s.Unit, s.Scale)), sliders.Select(s => (s.Key, s.Label, s.Unit, s.Scale)));
+            foreach (var (place, slider) in sliders.Index())
+            {
+                Assert.All(new[] { slider.Min, slider.Min + 1, slider.Max }, own =>
+                {
+                    var numbers = frame.Range.As(CarbineBench.With(CarbineBench.Middle(), frame.Range, place, own)).Numbers();
+                    Assert.Equal(usual.Select((n, i) => i == place ? own : n), numbers);
+                });
+                Assert.Throws<ArgumentOutOfRangeException>(() => CarbineBench.With(CarbineBench.Middle(), frame.Range, place, slider.Max + 1));
+            }
+        });
+        Assert.Equal(CarbineBench.Sliders, CarbineBench.SlidersOf(WeaponRange.Carbine));
+
+        // A frame may come before its examples.
+        var first = CarbineMix.FirstOf(PlainFrame.Frame);
+        Assert.Same(PlainFrame.Frame, first.Frame);
+        Assert.Equal(CarbineLibrary.Standard.All, first.Parts.All);
+    }
+
     [Fact]
     public void AFrameThatThePartsAreNotMadeForIsRefusedAndSaysWhy()
     {

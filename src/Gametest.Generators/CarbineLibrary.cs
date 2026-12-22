@@ -90,6 +90,9 @@ public static class CarbineLibrary
         new("hunter's", CarbineParts.Stored("stock-wooden", "handguard-wooden", "sight-telescope", "muzzle-slim"), FindFinish("finish-sand")) { Frame = RifleFrame.Frame },
     ];
 
+    /// <summary>The examples of one weapon, in order.</summary>
+    public static IReadOnlyList<CarbineExample> ExamplesOf(WeaponFrame frame) => [.. Examples.Where(e => e.Frame == frame)];
+
     /// <summary>The standard carbine's parts.</summary>
     public static CarbineParts Standard => Examples[0].Parts;
 

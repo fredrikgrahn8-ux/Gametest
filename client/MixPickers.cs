@@ -4,17 +4,19 @@ using Godot;
 namespace Gametest.Client;
 
 /// <summary>
-/// The lists that a carbine is mixed with: an example, a part for each slot and a finish, all filled from
-/// <see cref="CarbineLibrary"/>, whatever it has. An example sets the others; what is no example is shown as a mix of one's
+/// The lists that a weapon is mixed with: which weapon it is, an example of it, a part for each slot and a finish, all filled from
+/// <see cref="CarbineLibrary"/>, whatever it has. Another weapon begins with its first example; an example sets the others; what is no example is shown as a mix of one's
 /// own. They stand in a row, and in more where it is narrow.
 /// </summary>
 internal sealed partial class MixPickers : HFlowContainer
 {
+    private readonly OptionButton weapon = new();
     private readonly OptionButton example = new();
     private readonly OptionButton finish = new();
     private readonly List<OptionButton> parts = [];
     private readonly Button surprise = new() { Text = "surprise me", SizeFlagsVertical = SizeFlags.ShrinkEnd };
     private CarbineMix mix;
+    private IReadOnlyList<CarbineExample> examples = [];
 
     /// <summary>For Godot, which wants every node to have a constructor without parameters.</summary>
     public MixPickers()
@@ -27,15 +29,16 @@ internal sealed partial class MixPickers : HFlowContainer
         this.mix = mix;
         AddThemeConstantOverride("h_separation", 12);
         AddThemeConstantOverride("v_separation", 6);
-        Add("example", example, CarbineLibrary.Examples.Select(e => e.Name).Append(CarbineMix.OwnName), place =>
+        Add("weapon", weapon, CarbineLibrary.Frames.Select(f => f.Name), place => Choose(CarbineMix.FirstOf(CarbineLibrary.Frames[place])));
+        Add("example", example, [], place =>
         {
             // The last says only what is shown, and cannot be chosen.
-            if (place < CarbineLibrary.Examples.Count)
+            if (place < examples.Count)
             {
-                Choose(CarbineMix.Of(CarbineLibrary.Examples[place]));
+                Choose(CarbineMix.Of(examples[place]));
             }
         });
-        example.SetItemDisabled(CarbineLibrary.Examples.Count, true);
+        FillExamples();
         foreach (var slot in Enum.GetValues<CarbineSlot>())
         {
             var offered = CarbineLibrary.In(slot);
@@ -59,8 +62,15 @@ internal sealed partial class MixPickers : HFlowContainer
     /// <summary>Shows what a mix is made of.</summary>
     public void Show(CarbineMix shown)
     {
+        var another = shown.Frame != mix.Frame;
         mix = shown;
-        example.Selected = mix.Example is { } known ? Place(CarbineLibrary.Examples, known) : CarbineLibrary.Examples.Count;
+        if (another)
+        {
+            FillExamples();
+        }
+
+        weapon.Selected = Place(CarbineLibrary.Frames, mix.Frame);
+        example.Selected = mix.Example is { } known ? Place(examples, known) : examples.Count;
         foreach (var (slot, picker) in Enum.GetValues<CarbineSlot>().Zip(parts))
         {
             picker.Selected = Place(CarbineLibrary.In(slot), mix.Parts[slot]);
@@ -85,11 +95,24 @@ internal sealed partial class MixPickers : HFlowContainer
     /// <summary>Whether something can be picked, and if not, the reason that is told where it is pointed at.</summary>
     public void Offer(bool offered, string reason)
     {
-        foreach (var button in parts.Append(example).Append(finish).Append<Button>(surprise))
+        foreach (var button in parts.Append(weapon).Append(example).Append(finish).Append<Button>(surprise))
         {
             button.Disabled = !offered;
             button.TooltipText = offered ? "" : reason;
         }
+    }
+
+    /// <summary>The examples of the weapon that is shown, and last what is none of them.</summary>
+    private void FillExamples()
+    {
+        examples = CarbineLibrary.ExamplesOf(mix.Frame);
+        example.Clear();
+        foreach (var name in examples.Select(e => e.Name).Append(CarbineMix.OwnName))
+        {
+            example.AddItem(name);
+        }
+
+        example.SetItemDisabled(examples.Count, true);
     }
 
     // What is retired is in no list, and then nothing is chosen in it: -1.

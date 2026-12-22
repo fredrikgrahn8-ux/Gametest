@@ -6,7 +6,7 @@ using Godot;
 namespace Gametest.Client;
 
 /// <summary>
-/// The bench's view of the detailed carbine (<see cref="CarbineTarget"/>), a trial and not approved: lists, switches
+/// The bench's view of the detailed carbine (<see cref="CarbineTarget"/>) and the library's other weapons, a trial and not approved: lists, switches
 /// and figures over a 3D view with a perspective camera. In the lists it is mixed from the library's examples, parts and
 /// finishes, or at random (<see cref="MixPickers"/>), and a line of text says what it is made of; the button family shows all the
 /// examples side by side (<see cref="FamilyView"/>). The carbine is turned as if held in the hand: the camera and
@@ -14,7 +14,7 @@ namespace Gametest.Client;
 /// the wheel zooms, the right or the middle button moves it, and a double click goes back to the start view, obliquely
 /// from the front right. A slider wears the target, from new to hard used, and a button takes another copy, which has
 /// been used as much but not in the very same spots; today's carbine does not wear. One switch changes between today's
-/// carbine (<see cref="CarbineForm"/>) and the target in the same place, another between the sheet's flat light and
+/// carbine (<see cref="CarbineForm"/>) and the target in the same place, and is off when the target is another weapon; another between the sheet's flat light and
 /// daylight; neither moves the camera. Until it is zoomed or moved by hand the whole carbine is kept in the picture, as
 /// large as it can be in the start view.
 /// </summary>
@@ -25,7 +25,7 @@ namespace Gametest.Client;
 /// <item><c>--target-picture=&lt;path&gt;</c>: saves the 3D view, seen from the start view, as a PNG and quits; the
 /// exit code is 1, and a line says why, when it could not be saved. A relative path is taken from the client's
 /// folder.</item>
-/// <item><c>--target-today</c>: starts on today's carbine.</item>
+/// <item><c>--target-today</c>: starts on today's carbine; no other weapon has a form of today's.</item>
 /// <item><c>--target-sheet-light</c>: starts in the sheet's light.</item>
 /// <item><c>--target-condition=&lt;0 to 1&gt;</c> and <c>--target-seed=&lt;0 to 65535&gt;</c>: where the slider starts, and the
 /// copy; carried, and copy 1, without them.</item>
@@ -139,6 +139,15 @@ public partial class TargetView : VBoxContainer
     /// <summary>The switch between today's carbine and the target was changed.</summary>
     public event Action? FormSwitched;
 
+    /// <summary>Other numbers are spoken: another weapon is shown, or the family, or one weapon again.</summary>
+    internal event Action? WeaponSwitched;
+
+    /// <summary>The weapon that is shown; for the family, whose lengths are the carbine's, the carbine.</summary>
+    internal WeaponFrame Shown => showsFamily ? CarbineTarget.Frame : mix.Frame;
+
+    // Today's plain form is a carbine, made from a carbine's recipe.
+    private bool HasToday => mix.Frame == CarbineTarget.Frame;
+
     /// <summary>What the target is made of, how used it is, and which copy.</summary>
     internal (CarbineMix Mix, Wear Wear) Left => (mix, wear);
 
@@ -182,7 +191,7 @@ public partial class TargetView : VBoxContainer
     }
 
     /// <summary>
-    /// Shows the recipe's two carbines, today's in <paramref name="style"/>, in place of those shown. The camera
+    /// Shows the recipe's two carbines, today's in <paramref name="style"/>, in place of those shown; of another weapon than a carbine only the target. The camera
     /// follows their size, in or out, unless it has been zoomed or moved by hand. While the family is shown it is that
     /// one that follows the recipe.
     /// </summary>
@@ -198,10 +207,10 @@ public partial class TargetView : VBoxContainer
         }
 
         DropCarbines();
-        var todays = CarbineForm.Build(recipe, style);
+        var todays = HasToday ? CarbineForm.Build(recipe, style) : [];
         try
         {
-            today = scene.AddToday(stage.Held, todays);
+            today = HasToday ? scene.AddToday(stage.Held, todays) : null;
         }
         catch
         {
@@ -277,7 +286,8 @@ public partial class TargetView : VBoxContainer
             // .NET translates the code of a part the first time that it is built, which takes longer than to build it. Done
             // beside, while the first carbine is looked at, no click has to wait for it. What is built is let go.
             var layout = new CarbineLayout(recipe);
-            _ = Task.Run(() => CarbineLibrary.All.Sum(part => part.Build(layout).Count() + part.Wears(layout).Count()));
+            _ = Task.Run(() => CarbineLibrary.All.Sum(part => part.Build(layout).Count() + part.Wears(layout).Count())
+                + CarbineLibrary.Frames.Sum(frame => frame.Assemble(frame.Range.Usual, CarbineLibrary.Standard).Count));
             familyButton.ButtonPressed = options.Line is { IsFamily: true };
         }
     }
@@ -285,7 +295,8 @@ public partial class TargetView : VBoxContainer
     /// <summary>Shows another mix. A new finish alone is only painted on; and from the family it goes back to the one carbine.</summary>
     private void Use(CarbineMix asked)
     {
-        var sameParts = asked.Frame == mix.Frame && asked.Parts.All.SequenceEqual(mix.Parts.All);
+        var sameWeapon = asked.Frame == mix.Frame;
+        var sameParts = sameWeapon && asked.Parts.All.SequenceEqual(mix.Parts.All);
         mix = asked;
         // What was asked for on the command line is no longer waited for.
         warning?.Hide();
@@ -296,6 +307,12 @@ public partial class TargetView : VBoxContainer
             stale |= !sameParts;
             // Paints or builds it.
             familyButton.ButtonPressed = false;
+        }
+        else if (!sameWeapon)
+        {
+            Offer();
+            WeaponSwitched?.Invoke();
+            ShowCarbines(recipe, style);
         }
         else if (!sameParts || target is null)
         {
@@ -328,6 +345,7 @@ public partial class TargetView : VBoxContainer
         view.Visible = !on;
         Offer();
         SayMix();
+        WeaponSwitched?.Invoke();
         if (on)
         {
             family.Show(recipe, wear, daylight);
@@ -461,8 +479,9 @@ public partial class TargetView : VBoxContainer
         copyLine.Disabled = !showsTarget;
         copyLine.TooltipText = reason;
         var toggle = formSwitch.GetChildren().OfType<CheckButton>().Single();
-        toggle.Disabled = showsFamily;
-        toggle.TooltipText = showsFamily ? "not in the family" : "";
+        toggle.Disabled = showsFamily || !HasToday;
+        toggle.TooltipText = showsFamily ? "not in the family" : HasToday ? "" : $"there is no {mix.Frame.Name} of today's";
+        formSwitch.Modulate = new Color(1, 1, 1, toggle.Disabled ? 0.45f : 1f);
     }
 
     /// <summary>A switch between two words; the word that holds is lit and the other dimmed.</summary>

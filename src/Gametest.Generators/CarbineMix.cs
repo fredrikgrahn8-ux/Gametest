@@ -25,6 +25,13 @@ public sealed record CarbineMix(CarbineParts Parts, CarbineFinish Finish)
         return new(example.Parts, example.Finish) { Frame = example.Frame };
     }
 
+    /// <summary>What a weapon is shown as at first: its first example, or, before it has any, the standard's parts on its frame.</summary>
+    public static CarbineMix FirstOf(WeaponFrame frame)
+    {
+        ArgumentNullException.ThrowIfNull(frame);
+        return CarbineLibrary.ExamplesOf(frame) is [var first, ..] ? Of(first) : new(CarbineLibrary.Standard, CarbineLibrary.Finishes[0]) { Frame = frame };
+    }
+
     /// <summary>A mix of any parts that are offered, and any finish.</summary>
     /// <param name="pick">Draws one of so many, from 0.</param>
     public static CarbineMix Random(Func<int, int> pick)

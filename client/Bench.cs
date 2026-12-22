@@ -15,7 +15,8 @@ namespace Gametest.Client;
 /// prints <c>bench: 100 carbines in &lt;ms&gt; ms, &lt;n&gt; floating</c>. Target opens the detailed carbine of the
 /// sliders' recipe in a view of its own (<see cref="TargetView"/>), as <c>--bench=target</c> does; pressed again, or when
 /// another button is pressed, that view is closed and freed. In hands does the same with the detailed carbine in the
-/// hands of the game's figure (<see cref="HandsView"/>), as <c>--bench=hands</c> does.
+/// hands of the game's figure (<see cref="HandsView"/>), as <c>--bench=hands</c> does. When one of these shows another weapon than a
+/// carbine, the sliders, the length and the weight are that weapon's.
 /// </summary>
 public partial class Bench : Control
 {
@@ -67,6 +68,9 @@ public partial class Bench : Control
     private Button targetButton = null!;
     private Button handsButton = null!;
     private OptionButton forms = null!;
+
+    // The sliders are being put where they are to stand, and nobody has moved them.
+    private bool settling;
     private Label overall = null!;
     private Label weight = null!;
     private Label status = null!;
@@ -136,7 +140,7 @@ public partial class Bench : Control
         formRow.AddChild(forms);
         lines.AddChild(formRow);
 
-        foreach (var slider in CarbineBench.Sliders)
+        foreach (var (place, slider) in CarbineBench.Sliders.Index())
         {
             var sliderRow = new HBoxContainer();
             sliderRow.AddChild(new Label { Text = slider.Label, CustomMinimumSize = new Vector2(150, 0) });
@@ -150,11 +154,13 @@ public partial class Bench : Control
                 SizeFlagsHorizontal = SizeFlags.ExpandFill,
                 SizeFlagsVertical = SizeFlags.ShrinkCenter,
             };
-            var key = slider.Key;
             control.ValueChanged += value =>
             {
-                recipe = CarbineBench.With(recipe, key, (int)Math.Round(value));
-                ShowSingle();
+                if (!settling)
+                {
+                    recipe = CarbineBench.With(recipe, Spoken.Range, place, (int)Math.Round(value));
+                    ShowSingle();
+                }
             };
             var shownValue = new Label { CustomMinimumSize = new Vector2(80, 0), HorizontalAlignment = HorizontalAlignment.Right };
             sliderRow.AddChild(control);
@@ -244,6 +250,7 @@ public partial class Bench : Control
         target = new TargetView(scripted, left);
         view.GetParent().AddChild(target);
         target.FormSwitched += OfferForms;
+        target.WeaponSwitched += Speak;
         OfferForms();
         StandOn(target.AskedRecipe ?? recipe);
         ShowSingle();
@@ -270,6 +277,7 @@ public partial class Bench : Control
         handsButton.SetPressedNoSignal(true);
         hands = new HandsView(scripted, left);
         view.GetParent().AddChild(hands);
+        hands.WeaponSwitched += Speak;
         OfferForms();
         StandOn(hands.AskedRecipe ?? recipe);
         ShowSingle();
@@ -296,6 +304,7 @@ public partial class Bench : Control
         targetButton.SetPressedNoSignal(false);
         handsButton.SetPressedNoSignal(false);
         OfferForms();
+        Speak();
     }
 
     /// <summary>The list of forms is today's carbine's, and can be used when that one is shown.</summary>
@@ -339,13 +348,30 @@ public partial class Bench : Control
             CarbineScene.ShowLit(environment, light, instances);
         }
 
-        for (var i = 0; i < sliders.Count; i++)
+        Speak();
+    }
+
+    /// <summary>The weapon that the sliders are about: the one that is shown, and in the bench's own view, which has only carbines, a carbine.</summary>
+    private WeaponFrame Spoken => target?.Shown ?? hands?.Shown ?? CarbineTarget.Frame;
+
+    /// <summary>Puts the sliders, their ends and the measures under them on the recipe, all in the shown weapon's own numbers.</summary>
+    private void Speak()
+    {
+        var frame = Spoken;
+        var size = frame.Range.As(recipe);
+        settling = true;
+        foreach (var (place, (slider, own)) in CarbineBench.SlidersOf(frame.Range).Zip(size.Numbers()).Index())
         {
-            sliderValues[i].Text = Shown(CarbineBench.Sliders[i], CarbineBench.ValueOf(recipe, CarbineBench.Sliders[i].Key));
+            sliders[place].MinValue = slider.Min;
+            sliders[place].MaxValue = slider.Max;
+            sliders[place].SetValueNoSignal(own);
+            sliders[place].TooltipText = $"{frame.Name}: from {Shown(slider, slider.Min)} to {Shown(slider, slider.Max)}";
+            sliderValues[place].Text = Shown(slider, own);
         }
 
-        var measures = CarbineMeasures.Of(recipe);
-        overall.Text = string.Create(CultureInfo.InvariantCulture, $"overall length {measures.OverallLengthMm / 10.0:F1} cm");
+        settling = false;
+        var measures = frame.Layout(size).Measures;
+        overall.Text = string.Create(CultureInfo.InvariantCulture, $"{frame.Name}: overall length {measures.OverallLengthMm / 10.0:F1} cm");
         weight.Text = $"weight {measures.WeightG.ToString("#,0", CultureInfo.InvariantCulture).Replace(',', ' ')} g";
     }
 
@@ -360,10 +386,7 @@ public partial class Bench : Control
     private void StandOn(CarbineRecipe asked)
     {
         recipe = asked;
-        for (var i = 0; i < sliders.Count; i++)
-        {
-            sliders[i].SetValueNoSignal(CarbineBench.ValueOf(recipe, CarbineBench.Sliders[i].Key));
-        }
+        Speak();
     }
 
     /// <summary>The twenty recipes of the embedded list, in file order, in the sheet's cells, in the chosen form.</summary>
