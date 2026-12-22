@@ -60,48 +60,48 @@ Parts inspired by the Strait Guild wait: its mark is the suppressor, which chang
 - Test: `tests/Gametest.Generators.Tests/CarbinePartsTests.cs`, `CarbineTargetTests.cs`, `CarbineTargetWearTests.cs`
 
 **Interfaces:**
-- Produces: a part is an entry in a slot's open list, `CarbinePart(string Name, CarbineSlot Slot, …)`, holding how it is built and where it wears; `CarbineLibrary.In(slot)` gives the list in order; `CarbineParts` is the choice of one part for each slot, by name; `CarbineLibrary.Examples` is an open list of named choices with a finish. `CarbineTarget.Build(recipe, parts)`; `WearPlaces(recipe, parts)`; and one documented joint for each slot: where the part begins, its cross-section there, and what it may not reach.
+- Produces: a part is an entry in a slot's open list, `CarbinePart(string Name, CarbineSlot Slot, …)`, holding how it is built and where it wears; `CarbineLibrary.In(slot)` gives the list in order; `CarbineParts` is the choice of one part for each slot, by its permanent key; `CarbineLibrary.Examples` is an open list of named choices with a finish. `CarbineTarget.Build(recipe, parts)`; `WearPlaces(recipe, parts)`; and one documented joint for each slot: where the part begins, its cross-section there, and what it may not reach.
 
-- [ ] **Step 1:** Failing tests: a part added only in a test, in any slot, is built, mixed and worn without a change elsewhere; the standard choice gives the form of #133, point for point; every existing rule of the form is asked of every mix that exists, for the twenty recipes, and of a seeded sample of mixes at the recipes' ends.
-- [ ] **Step 2:** Split the form into slots without changing it. Commit.
-- [ ] **Step 3:** Rounder outlines on the standard's sight, grip, magazine and knobs, within the new limit. The hashes are pinned anew. Commit.
+- [x] **Step 1:** Failing tests: a part added only in a test, in any slot, is built, mixed and worn without a change elsewhere; the standard choice gives the form of #133, point for point; every existing rule of the form is asked of every mix that exists, for the twenty recipes, and of a seeded sample of mixes at the recipes' ends.
+- [x] **Step 2:** Split the form into slots without changing it. Commit.
+- [x] **Step 3:** Rounder outlines on the standard's sight, grip, magazine and knobs, within the new limit. The hashes are pinned anew. Commit.
 
 ### Task 2: Heavy, welded parts (inspired by the Iron Union)
 
-- [ ] **Step 1:** Stock, handguard, sight and muzzle from the table, with their wear places. The rules of Task 1 hold for all mixes with them.
-- [ ] **Step 2:** Drawn and looked at from the side, in front and behind, in one grey and in colour, at least three times. Commit.
+- [x] **Step 1:** Stock, handguard, sight and muzzle from the table, with their wear places. The rules of Task 1 hold for all mixes with them.
+- [x] **Step 2:** Drawn and looked at from the side, in front and behind, in one grey and in colour, at least three times. Commit.
 
 ### Task 3: Smooth, closed parts (inspired by Meridian)
 
-- [ ] The same two steps. Commit.
+- [x] The same two steps. Commit.
 
 ### Task 4: Light parts of worked wood (inspired by the Outland League)
 
-- [ ] The same two steps. Commit.
+- [x] The same two steps. Commit.
 
 ### Task 5: Finishes, wood, and wear with depth
 
 **Files:**
 - Modify: `client/materials/worn.gdshader`, `client/WornSurfaces.cs`, `client/TargetScene.cs`
 
-- [ ] **Step 1:** Finish is a choice of its own: four paints (green, dark grey, pale grey, sand) and two steels (treated, raw). At most sixteen numbers for each copy.
-- [ ] **Step 2:** Wood: grain along the part, oiled; it wears darker and smoother in the hands, paler and dented at the corners.
-- [ ] **Step 3:** Depth, drawn in the light and not in the form: paint has a thickness at the edge of a chip, and a few shallow dents and gouges come with hard use.
-- [ ] **Step 4:** The cost on the Intel card is given for the whole weapon and close up. Commit.
+- [x] **Step 1:** Finish is a choice of its own: four paints (green, dark grey, pale grey, sand) and two steels (treated, raw). At most sixteen numbers for each copy.
+- [x] **Step 2:** Wood: grain along the part, oiled; it wears darker and smoother in the hands, paler and dented at the corners.
+- [x] **Step 3:** Depth, drawn in the light and not in the form: paint has a thickness at the edge of a chip, and a few shallow dents and gouges come with hard use.
+- [x] **Step 4:** The cost on the Intel card is given for the whole weapon and close up. Commit.
 
 ### Task 6: The family on the bench
 
 **Files:**
 - Modify: `client/TargetView.cs`, `client/TargetPages.cs`
 
-- [ ] **Step 1:** A picker **example** and one picker for each slot, all filled from the library's lists, and a finish, so that the owner can mix; a button **surprise me** that mixes at random.
-- [ ] **Step 2:** A button **family**: the examples side by side, however many there are, each turned the same way, with the condition slider for all.
-- [ ] **Step 3:** The telephone's pages: the four from the side in one grey above and in colour below; and the four from behind. Commit.
+- [x] **Step 1:** A picker **example** and one picker for each slot, all filled from the library's lists, and a finish, so that the owner can mix; a button **surprise me** that mixes at random.
+- [x] **Step 2:** A button **family**: the examples side by side, however many there are, each turned the same way, with the condition slider for all.
+- [x] **Step 3:** The telephone's pages: the four from the side in one grey above and in colour below; and the four from behind. Commit.
 
 ### Task 7: Look, mend, hand over
 
-- [ ] **Step 1:** A fresh session gets the four in one grey, without names, and the lines from the concept that inspired them. It pairs them, and says what gave them away or misled it. Then what looks least finished on each. At most three rounds.
-- [ ] **Step 2:** Whole-branch review; then the draft with the start line and the reply form:
+- [x] **Step 1:** A fresh session gets the four in one grey, without names, and the lines from the concept that inspired them. It pairs them, and says what gave them away or misled it. Then what looks least finished on each. At most three rounds.
+- [x] **Step 2:** Whole-branch review; then the draft with the start line and the reply form:
 
 ```
 Seen <date> on <machine>.
