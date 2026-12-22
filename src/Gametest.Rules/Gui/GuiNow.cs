@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Gametest.Logic;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
@@ -7,7 +8,7 @@ using Gametest.Rules.Protocol;
 namespace Gametest.Rules.Gui;
 
 /// <summary>What is on the screen now, from what the client knows and what the player has learned.</summary>
-public static class GuiNow
+public static partial class GuiNow
 {
     /// <summary>The most things at once; the owner's <see cref="GuiLimits.ThingsAtMost"/>.</summary>
     public const int ThingsAtMost = 3;
@@ -20,8 +21,9 @@ public static class GuiNow
 
     /// <summary>
     /// The items, the most important first. When more is true than there is room for, the last wait: a countdown, the
-    /// card, a notice, the target, the row of abilities. The row rests as dots, which are not counted. An open bag is
-    /// alone, save for a countdown. Alt unfolds the row beside all of this: it has its own limit, in how much it covers.
+    /// card, a notice, the target, the row of abilities. The row rests as dots, which are not counted. An open bag takes
+    /// the place of all but a countdown and a notice. Alt unfolds the row beside all of this: it has its own limit, in
+    /// how much it covers.
     /// </summary>
     /// <param name="state">What the client knows.</param>
     /// <param name="learned">What the player has been shown.</param>
@@ -31,38 +33,36 @@ public static class GuiNow
     {
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(learned);
-        var items = new List<GuiItem>();
-        if (state.Countdown is { } countdown)
+        var countdown = state.Countdown is { Kind: DisturbanceKind.LockCountdown or DisturbanceKind.CasingBinds } known ? known : null;
+        var drafts = new List<Draft>();
+        if (countdown is not null)
         {
-            items.Add(OfCountdown(state, countdown));
+            drafts.Add(OfCountdown(state, countdown));
         }
 
         if (state.BagOpen)
         {
-            items.AddRange(OfBag(state, eIsFree: items.All(i => i.Key != DoKey)));
+            drafts.AddRange(OfBag(state, eIsFree: drafts.All(d => d.Item.Key != DoKey)));
         }
-        else
+        else if (countdown is null && OfCard(state) is { } card)
         {
-            if (state.Countdown is null && OfCard(state) is { } card)
-            {
-                items.Add(card);
-            }
-
-            if (state.Notice is { By: not Channels.None } notice)
-            {
-                items.Add(OfNotice(state, notice));
-            }
-
-            if (state.Target is { } target)
-            {
-                items.Add(OfTarget(target));
-            }
+            drafts.Add(card);
         }
 
-        var shown = items.Select(i => Told(i, learned, more)).ToList();
+        if (state.Notice is { By: not Channels.None } notice)
+        {
+            drafts.Add(OfNotice(state, notice));
+        }
+
+        if (state.Target is { } target && !state.BagOpen)
+        {
+            drafts.Add(OfTarget(target));
+        }
+
+        var shown = drafts.Select(d => Told(d, learned, more)).ToList();
         if (state.InHand.Count > 0 && (more || !state.BagOpen))
         {
-            var wanted = state.InHandChanged || state.Target is not null || state.Countdown is not null;
+            var wanted = state.InHandChanged || state.Target is not null || countdown is not null;
             shown.AddRange(more || (wanted && Things(shown) < ThingsAtMost) ? OfRow(state.InHand, learned, more) : [OfDots(state.InHand)]);
         }
 
@@ -75,120 +75,154 @@ public static class GuiNow
     public static int Things(IEnumerable<GuiItem> items) =>
         items.Select(i => i.Kind).Where(k => k != GuiKind.Dots).Distinct().Count();
 
-    // Keeps the words for one who is new, or takes them away and says that there is more.
-    private static GuiItem Told(GuiItem item, Learned learned, bool more) =>
-        item.Why is null || more || IsNew(item.Learns, learned) ? item : item with { Why = null, HasMore = true };
+    // The words for one who is new, or the item without them and a mark that there is more. What is learned is the
+    // sentence itself, whatever its numbers, so that words never read are always shown.
+    private static GuiItem Told(Draft draft, Learned learned, bool more)
+    {
+        if (draft.Item.Why is not { } why)
+        {
+            return draft.Item;
+        }
+
+        var item = draft.Item with { Learns = Numbers().Replace(why, "#") };
+        return more || IsNew(item.Learns, learned)
+            ? item with { Facts = draft.LongFacts ?? item.Facts }
+            : item with { Why = null, HasMore = true };
+    }
 
     private static bool IsNew(string kind, Learned learned) => learned.Times(kind) < Learned.FirstTimes;
 
-    private static GuiItem OfCountdown(GuiState state, Countdown countdown)
+    private static Draft OfCountdown(GuiState state, Countdown countdown)
     {
         var kind = countdown.Kind;
         var answer = DisturbanceText.Answer(kind, Silo.Numbers);
         var tool = ToolAbilities.ToolOf(answer);
-        var key = ToolAbilities.Of(tool).ToList().IndexOf(answer) + 1;
+        var key = (ToolAbilities.Of(tool).ToList().IndexOf(answer) + 1).ToString(CultureInfo.InvariantCulture);
         var left = GuiWords.Seconds(countdown.SecondsLeft);
-        var item = Card("countdown " + kind, string.Empty, string.Empty, [left], null, ProgressOf(state.Silo)) with
-        {
-            Kind = GuiKind.Countdown,
-        };
+        Draft Say(string press, string title, string why, params string[] facts) => new(new(
+            GuiKind.Countdown, GuiPlace.BottomMiddle, press, title, [left, .. facts], why, ProgressOf(state.Silo)));
+
         var where = WhereIs(state, tool);
 
-        // A tool on its way out of the hand can still be used; any other move keeps the hands busy.
-        if (state.Coming is { } coming && where != ToolWhere.InHand)
+        // A tool on its way out of the hand can still be used; any other move keeps the hands from taking one out.
+        if (where == ToolWhere.InHand)
         {
-            return item with { Title = GuiWords.TakingOut(coming.Tool), Why = GuiWords.CountdownComingWhy(kind) };
+            return Say(key, AbilityText.Name(answer), GuiWords.CountdownWhy(kind, key));
         }
 
-        return where switch
+        if (state.Coming is { } coming)
         {
-            ToolWhere.InHand => item with
-            {
-                Key = key.ToString(CultureInfo.InvariantCulture),
-                Title = AbilityText.Name(answer),
-                Why = GuiWords.CountdownWhy(kind),
-            },
-            ToolWhere.Packed => item with
-            {
-                Key = DoKey,
-                Title = GuiWords.TakeOut(tool),
-                Facts = [left, GuiWords.Takes(SecondsTo(state, GearPlace.Tool))],
-                Why = GuiWords.CountdownWhy(kind),
-            },
-            _ => item with { Title = GuiWords.NotPacked(tool), Why = GuiWords.CountdownNoToolWhy(kind) },
+            var then = where == ToolWhere.ComingToHand ? key : null;
+            return Say(
+                string.Empty, GuiWords.Moving(coming), GuiWords.CountdownMovingWhy(kind, coming.Swaps, then), GuiWords.DoneIn(coming.SecondsLeft));
+        }
+
+        if (where == ToolWhere.Packed && CanTakeOut(state, tool))
+        {
+            return Say(DoKey, GuiWords.TakeOut(tool), GuiWords.CountdownPackedWhy(kind, DoKey, key), GuiWords.Takes(SecondsTo(state, GearPlace.Tool)));
+        }
+
+        // Without the answer only the quiet way ends it, and only the one who works the step can choose the way.
+        var others = state.Silo is { Pause: JobPause.OtherHand } or { BegunByOther: true };
+        var why = GuiWords.CountdownNoAnswerWhy(kind, others);
+        return where == ToolWhere.Packed
+            ? Say(string.Empty, GuiWords.TakeOut(tool), why, GuiWords.CannotSwap)
+            : Say(string.Empty, GuiWords.NotPacked(tool), why);
+    }
+
+    // What can be done comes before what cannot, and work under way before all but a swap, which makes it wait.
+    private static Draft? OfCard(GuiState state)
+    {
+        var inBag = Loose(state);
+        var tooMuch = state.Thing is null ? null : GuiWords.TooMuch(inBag, CrateMeasures.Of(state.Thing));
+        return state switch
+        {
+            { Coming: { Swaps: true } swap } => OfMove(swap),
+            { Silo: { Working: true } silo } => OfSilo(state, silo),
+            { Coming: { } move } => OfMove(move),
+            { Thing: { } thing } when tooMuch is null => OfThing(thing),
+            { Silo: { } silo } => OfSilo(state, silo),
+            { Comrade: { } comrade } => Card(DoKey, GuiWords.Give(comrade.Gives, comrade.Place), [], GuiWords.GiveWhy),
+            { Thing: { } thing } => Card(string.Empty, GuiWords.DoesNotFit(CellThings.KindOf(thing)), [tooMuch!], GuiWords.DoesNotFitWhy(inBag.Length == 0)),
+            _ => null,
         };
     }
 
-    // Work under way comes first, then what lies here, then the silo, then a comrade.
-    private static GuiItem? OfCard(GuiState state) => state switch
-    {
-        { Coming: { } coming } => Card(
-            "taking out", string.Empty, GuiWords.TakingOut(coming.Tool), [GuiWords.Seconds(coming.SecondsLeft)], GuiWords.ComingWhy),
-        { Silo: { Working: true } silo } => OfSilo(state, silo),
-        { Thing: { } thing } => OfThing(thing),
-        { Silo: { } silo } => OfSilo(state, silo),
-        { Comrade: { } comrade } => Card("give", DoKey, GuiWords.Give(comrade.Gives, comrade.Place), [], GuiWords.GiveWhy),
-        _ => null,
-    };
+    private static Draft OfMove(Coming coming) => Card(
+        string.Empty, GuiWords.Moving(coming), [GuiWords.Seconds(coming.SecondsLeft)], coming.Swaps ? GuiWords.SwapWhy : GuiWords.MoveWhy);
 
-    private static GuiItem OfThing(CrateRecipe thing)
+    private static Draft OfThing(CrateRecipe thing)
     {
         var kind = CellThings.KindOf(thing);
-        return Card("pick up " + CrateLook.Name(kind), DoKey, GuiWords.PickUp(kind), [GuiWords.Weight(thing)], GuiWords.PickUpWhy(kind));
+        return Card(DoKey, GuiWords.PickUp(kind), [GuiWords.Weight(thing)], GuiWords.PickUpWhy(kind));
     }
 
-    private static GuiItem OfSilo(GuiState state, SiloHere silo)
+    private static Draft OfSilo(GuiState state, SiloHere silo)
     {
         if (silo.StepsDone >= Silo.Steps.Count)
         {
-            return Card("silo open", string.Empty, GuiWords.SiloOpen, [GuiWords.OreInside(silo.Ore)], null);
+            return Card(string.Empty, GuiWords.SiloOpen, silo.Ore < 0 ? [] : [GuiWords.OreInside(silo.Ore)], null);
         }
 
         var step = Silo.Steps[silo.StepsDone];
         var title = GuiWords.Step(step.Name);
-        var happens = Disturbances.ForSilo(silo.StepsDone, silo.Way)?.Kind ?? DisturbanceKind.None;
         if (silo.Pause == JobPause.OtherHand)
         {
-            return Card("silo someone else", string.Empty, title, [GuiWords.SomeoneElse], GuiWords.SomeoneElseWhy);
+            return Card(string.Empty, title, [GuiWords.SomeoneElse], GuiWords.SomeoneElseWhy);
         }
 
-        var where = silo.ToolNeeded is { } needed ? WhereIs(state, needed) : ToolWhere.InHand;
-        if (silo is { Working: false, ToolNeeded: { } tool } && where == ToolWhere.Packed)
+        // A disturbance comes once in a step: settled, it is neither told of nor needs its tool.
+        var settled = silo.Phase is DisturbancePhase.Answered or DisturbancePhase.WentOff;
+        var happens = settled ? DisturbanceKind.None : Disturbances.ForSilo(silo.StepsDone, silo.Way)?.Kind ?? DisturbanceKind.None;
+        string? lacks = null;
+        if (happens != DisturbanceKind.None)
         {
-            return Card(
-                "silo take out", DoKey, GuiWords.TakeOut(tool), [GuiWords.Takes(SecondsTo(state, GearPlace.Tool))], GuiWords.TakeOutWhy(happens));
+            var tool = ToolAbilities.ToolOf(DisturbanceText.Answer(happens, Silo.Numbers));
+            var where = WhereIs(state, tool);
+            var takesOut = where == ToolWhere.Packed && !silo.Working;
+            if (takesOut && CanTakeOut(state, tool))
+            {
+                return Card(DoKey, GuiWords.TakeOut(tool), [GuiWords.Takes(SecondsTo(state, GearPlace.Tool))], GuiWords.TakeOutWhy(happens));
+            }
+
+            lacks = takesOut ? GuiWords.CannotSwap : where == ToolWhere.NotPacked ? GuiWords.No(tool) : null;
         }
 
-        if (silo.Pause == JobPause.NotStill)
+        if (GuiWords.Hindrance(silo.Pause) is { } hindrance)
         {
-            return Card("silo stand still", string.Empty, title, [GuiWords.StandStill], GuiWords.StandStillWhy);
+            return Card(string.Empty, title, [hindrance.Fact], hindrance.Why);
         }
 
-        // The known card has room for twelve words, so three facts give place to others: the way to "again", how far the
-        // step is felt to "needs two people", and a missing tool to a price. The last two stand among the words of Alt.
+        // The known card has room for twelve words, so three facts give place to others: the way to "restarts", how far
+        // the step is felt to "needs two people", and the missing tool to a price. The last two are among the words of Alt.
         var work = step.In(silo.Way);
         var waitsForTwo = silo is { NeedsTwo: true, Working: false };
-        var price = step.OreLost(silo.Way) is > 0 and var ore ? GuiWords.Price(ore) : silo.BreaksLock ? GuiWords.BreaksLock : null;
-        var missing = where == ToolWhere.NotPacked && silo.ToolNeeded is { } absent ? GuiWords.No(absent) : null;
-        var unsaid = price is null ? null : missing;
-        string?[] facts =
-        [
-            silo.BegunByOther ? GuiWords.Again : WorkWays.Name(silo.Way),
-            GuiWords.Seconds(silo.BegunByOther ? work.Seconds : Math.Max(0, work.Seconds - silo.SecondsDone)),
-            GuiWords.Heard(work),
-            waitsForTwo ? GuiWords.NeedsTwo : GuiWords.Felt(work),
-            price,
-            unsaid is null ? missing : null,
-        ];
-        var why = silo.Working ? GuiWords.WorkingWhy(unsaid)
-            : waitsForTwo ? GuiWords.NeedsTwoWhy(work)
-            : silo.BegunByOther ? GuiWords.AgainWhy(unsaid)
-            : GuiWords.StepWhy(silo.StepsDone, happens, unsaid);
+        var price = step.OreLost(silo.Way) is > 0 and var ore ? GuiWords.LosesOre(ore) : silo.BreaksLock ? GuiWords.BreaksLock : null;
+        var lacksFact = price is null ? lacks : null;
+        var lacksWhy = price is null ? null : lacks;
+        var first = silo.BegunByOther ? GuiWords.Restarts : WorkWays.Name(silo.Way);
+        var seconds = GuiWords.Seconds(silo.BegunByOther ? work.Seconds : work.Seconds - silo.SecondsDone);
+        var felt = GuiWords.Felt(work);
+        var two = waitsForTwo ? GuiWords.NeedsTwo : null;
+
+        // The whole sentence about being heard, unless the card has more than one thing more to say.
+        var heard = lacks is null && felt is null ? GuiWords.HeardInWords(work) : GuiWords.HeardAway(work);
+        var why = silo.Working ? GuiWords.WorkingWhy(lacksWhy)
+            : waitsForTwo ? GuiWords.NeedsTwoWhy(silo.Way)
+            : silo.BegunByOther ? GuiWords.RestartsWhy(lacksWhy)
+            : GuiWords.StepWhy(silo.StepsDone, silo.Way, happens, lacksWhy);
         return Card(
-            $"silo step {silo.StepsDone + 1}{(waitsForTwo ? " for two" : string.Empty)}", DoKey, title, [.. facts.OfType<string>()], why, ProgressOf(silo));
+            DoKey,
+            title,
+            Said(first, seconds, GuiWords.Heard(work), two ?? felt, price, lacksFact),
+            why,
+            ProgressOf(silo)) with
+        {
+            LongFacts = Said(first, seconds, heard, GuiWords.FeltInWords(work), two, price, lacksFact),
+        };
     }
 
-    private static GuiItem OfNotice(GuiState state, Notice notice) => new(
+    private static Draft OfNotice(GuiState state, Notice notice) => new(new(
         GuiKind.Notice,
         notice.Side switch
         {
@@ -200,23 +234,15 @@ public static class GuiNow
         string.Empty,
         GuiWords.Notices(notice),
         [],
-        GuiWords.NoticesWhy(notice.By, state.Silo is { Working: true } silo ? silo.Way : null),
-        null)
-    {
-        Learns = "notice " + SensorText.Verb(notice.By),
-    };
+        GuiWords.NoticesWhy(notice, state.Silo is { Working: true } silo ? silo.Way : null),
+        null));
 
-    private static GuiItem OfTarget(Target target) => new(
-        GuiKind.Target,
-        GuiPlace.AtTarget,
-        string.Empty,
-        GuiWords.Percent(target.LockPercent),
-        [],
-        GuiWords.TargetWhy(target.Place),
-        Math.Clamp(target.LockPercent / 100f, 0f, 1f))
+    private static Draft OfTarget(Target target)
     {
-        Learns = "target",
-    };
+        var percent = Math.Clamp(target.LockPercent, 0, 100);
+        return new(new(
+            GuiKind.Target, GuiPlace.AtTarget, string.Empty, GuiWords.Percent(percent), [], GuiWords.TargetWhy(target.Place), percent / 100f));
+    }
 
     // The name goes once it is known; what an ability does is said only with Alt.
     private static IEnumerable<GuiItem> OfRow(IReadOnlyList<AbilityNow> abilities, Learned learned, bool more)
@@ -258,34 +284,49 @@ public static class GuiNow
     };
 
     // E does one thing at a time: while a countdown asks for it, the bag does not.
-    private static IEnumerable<GuiItem> OfBag(GuiState state, bool eIsFree)
+    private static IEnumerable<Draft> OfBag(GuiState state, bool eIsFree)
     {
-        yield return new(GuiKind.Bag, GuiPlace.Bag, "B", GuiWords.Bag, [GuiWords.Load(state.Carried)], GuiWords.BagWhy, null) { Learns = "bag" };
+        yield return new(new(GuiKind.Bag, GuiPlace.Bag, "B", GuiWords.Bag, [GuiWords.Load(Loose(state))], GuiWords.BagWhy, null));
+        var moving = state.Coming is { To: not GearPlace.None } coming ? coming : null;
         foreach (var thing in state.Carried.Where(c => c.Place == GearPlace.None))
         {
             var kind = CellThings.KindOf(thing.Recipe);
-            var goes = GearPlaces.PlacesFor(kind) is [var first, ..] ? first : GearPlace.None;
-            List<string> facts = [];
-            if (GuiWords.Charge(thing) is { } charge)
+            var (key, fact) = (string.Empty, (string?)null);
+            if (moving?.Tool == kind)
             {
-                facts.Add(charge);
+                (fact, moving) = (GuiWords.DoneIn(moving.SecondsLeft), null);
+            }
+            else if (thing.Chosen && eIsFree)
+            {
+                (key, fact) = OfChosen(state, kind);
             }
 
-            if (thing.Chosen && eIsFree)
-            {
-                facts.Add(GuiWords.BagAction(goes, goes == GearPlace.None ? 0 : SecondsTo(state, goes)));
-            }
-
-            yield return new(GuiKind.Bag, GuiPlace.Bag, thing.Chosen && eIsFree ? DoKey : string.Empty, GuiWords.Thing(kind), facts, null, null);
+            yield return new(new(GuiKind.Bag, GuiPlace.Bag, key, GuiWords.Thing(kind), Said(GuiWords.Charge(thing), fact), null, null));
         }
     }
 
-    private static GuiItem Card(
-        string learns, string key, string title, IReadOnlyList<string> facts, string? why, float? progress = null) =>
-        new(GuiKind.Card, GuiPlace.BottomMiddle, key, title, facts, why, progress) { Learns = learns };
+    // What E does with the chosen thing, or why it does nothing.
+    private static (string Key, string Fact) OfChosen(GuiState state, ThingKind kind)
+    {
+        if (GearPlaces.PlacesFor(kind) is not [var place, ..])
+        {
+            return (DoKey, GuiWords.PutDown);
+        }
+
+        var hand = GearPlaces.GroupOf(place) == GearGroup.Hands;
+        return state.Coming is not null ? (string.Empty, GuiWords.HandsBusy)
+            : !hand && state.Carried.Any(c => c.Place == place) ? (string.Empty, GuiWords.WornAlready)
+            : hand && !CanTakeOut(state, kind) ? (string.Empty, GuiWords.CannotSwap)
+            : (DoKey, hand ? GuiWords.TakeInHand(SecondsTo(state, place)) : GuiWords.PutOn(SecondsTo(state, place)));
+    }
+
+    private static Draft Card(string key, string title, IReadOnlyList<string> facts, string? why, float? progress = null) =>
+        new(new(GuiKind.Card, GuiPlace.BottomMiddle, key, title, facts, why, progress));
 
     private static GuiItem Ability(string key, string title, IReadOnlyList<string> facts, string? why) =>
         new(GuiKind.Ability, GuiPlace.BottomRight, key, title, facts, why, null);
+
+    private static IReadOnlyList<string> Said(params string?[] facts) => [.. facts.OfType<string>()];
 
     private static float? ProgressOf(SiloHere? silo) =>
         silo is null || silo.BegunByOther || silo.StepsDone >= Silo.Steps.Count || (silo.SecondsDone == 0 && !silo.Working)
@@ -293,9 +334,33 @@ public static class GuiNow
             : Math.Clamp((float)silo.SecondsDone / Silo.Steps[silo.StepsDone].In(silo.Way).Seconds, 0f, 1f);
 
     private static ToolWhere WhereIs(GuiState state, ThingKind tool) => ToolPacking.Where(
-        tool, [.. state.Carried.Select(c => (CellThings.KindOf(c.Recipe), c.Place))], state.Coming?.Tool);
+        tool,
+        [.. state.Carried.Select(c => (CellThings.KindOf(c.Recipe), c.Place))],
+        state.Coming is { To: GearPlace.Tool } coming ? coming.Tool : null);
+
+    private static CrateMeasures[] Loose(GuiState state) =>
+        [.. state.Carried.Where(c => c.Place == GearPlace.None).Select(c => CrateMeasures.Of(c.Recipe))];
+
+    // Whether the tool in hand, if there is one, has room in the bag once this one has left it, as the rules ask.
+    private static bool CanTakeOut(GuiState state, ThingKind tool)
+    {
+        if (state.Carried.FirstOrDefault(c => c.Place == GearPlace.Tool) is not { } inHand)
+        {
+            return true;
+        }
+
+        var left = Loose(state).ToList();
+        left.Remove(CrateMeasures.Of(state.Carried.First(c => c.Place == GearPlace.None && CellThings.KindOf(c.Recipe) == tool).Recipe));
+        return Backpack.Fits(left, CrateMeasures.Of(inHand.Recipe)) == BackpackFit.Fits;
+    }
 
     // A hand that holds something makes it a swap.
     private static int SecondsTo(GuiState state, GearPlace place) =>
         GearPlaces.GroupOf(place) == GearGroup.Hands && state.Carried.Any(c => c.Place == place) ? GearPlaces.SwapSeconds : GearPlaces.MoveSeconds(GearPlace.None, place);
+
+    [GeneratedRegex("[0-9]+")]
+    private static partial Regex Numbers();
+
+    // An item before it is known whether its reader is new. The long facts are for one who is.
+    private sealed record Draft(GuiItem Item, IReadOnlyList<string>? LongFacts = null);
 }

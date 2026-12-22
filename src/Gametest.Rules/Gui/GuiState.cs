@@ -8,7 +8,7 @@ namespace Gametest.Rules.Gui;
 /// <summary>What the client knows that bears on the screen. Everything left out is not there.</summary>
 public sealed record GuiState
 {
-    /// <summary>The abilities of what is in hand, keys 1 and 2; empty for empty hands.</summary>
+    /// <summary>The two abilities of what is in hand, keys 1 and 2; empty for empty hands.</summary>
     public IReadOnlyList<AbilityNow> InHand { get; init; } = [];
 
     /// <summary>Whether the abilities in hand changed in the last two seconds.</summary>
@@ -17,7 +17,7 @@ public sealed record GuiState
     /// <summary>Everything carried, in hand and worn too, with the place of each.</summary>
     public IReadOnlyList<Carried> Carried { get; init; } = [];
 
-    /// <summary>The tool on its way to the hand, or null.</summary>
+    /// <summary>The thing on its way to another place, or null.</summary>
     public Coming? Coming { get; init; }
 
     /// <summary>Whether the bag is open.</summary>
@@ -55,18 +55,25 @@ public sealed record AbilityNow(string Name, string Does, int ReadyInSeconds = 0
 /// <param name="Chosen">Whether it is the one chosen in the open bag.</param>
 public sealed record Carried(CrateRecipe Recipe, GearPlace Place, int ChargeWh = 0, bool Chosen = false);
 
-/// <summary>A tool on its way to the hand.</summary>
-/// <param name="Tool">The tool.</param>
+/// <summary>A carried thing on its way to another place, most often a tool to the hand.</summary>
+/// <param name="Tool">The thing.</param>
 /// <param name="SecondsLeft">The seconds left.</param>
-public sealed record Coming(ThingKind Tool, int SecondsLeft);
+public sealed record Coming(ThingKind Tool, int SecondsLeft)
+{
+    /// <summary>Where it goes; none for into the bag.</summary>
+    public GearPlace To { get; init; } = GearPlace.Tool;
+
+    /// <summary>Whether it changes places with what is in the hand. Only then do work and countdown wait.</summary>
+    public bool Swaps { get; init; }
+}
 
 /// <summary>The silo as one stands at it.</summary>
 /// <param name="StepsDone">The step one is at, counted from 0; the number of steps when the silo is open.</param>
 /// <param name="Way">The chosen way.</param>
-/// <param name="Ore">The ore in it.</param>
+/// <param name="Ore">The ore in it, below 0 when it is not known.</param>
 public sealed record SiloHere(int StepsDone, WorkWay Way, int Ore)
 {
-    /// <summary>The seconds worked into the step.</summary>
+    /// <summary>The seconds worked into the step, as they count in <see cref="Way"/>.</summary>
     public int SecondsDone { get; init; }
 
     /// <summary>Whether the player is working it now.</summary>
@@ -75,7 +82,10 @@ public sealed record SiloHere(int StepsDone, WorkWay Way, int Ore)
     /// <summary>What holds up the work; another hand on the silo is <see cref="JobPause.OtherHand"/>.</summary>
     public JobPause Pause { get; init; }
 
-    /// <summary>Whether someone else left the step half done, so that it starts again.</summary>
+    /// <summary>
+    /// Whether the step has work by someone else in it, so that it starts over for this player. True while the other
+    /// works as well as after.
+    /// </summary>
     public bool BegunByOther { get; init; }
 
     /// <summary>Whether the way chosen breaks the lock.</summary>
@@ -84,8 +94,8 @@ public sealed record SiloHere(int StepsDone, WorkWay Way, int Ore)
     /// <summary>Whether the step takes two and the second person is not at it yet. Both hold E.</summary>
     public bool NeedsTwo { get; init; }
 
-    /// <summary>The tool that answers what can happen in the step in this way, or null when none is needed.</summary>
-    public ThingKind? ToolNeeded { get; init; }
+    /// <summary>Where the step's disturbance stands. Once answered or gone off it does not come again in the step.</summary>
+    public DisturbancePhase Phase { get; init; }
 }
 
 /// <summary>A comrade to give to.</summary>

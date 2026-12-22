@@ -13,7 +13,7 @@ public class GuiNowTests
     private static readonly GuiLimits Limits = GuiLimitsFile.Read();
     private static readonly Carried Torch = new(GearThings.CuttingTorch, GearPlace.None);
     private static readonly Carried Tool = new(GearThings.TestTool, GearPlace.None);
-    private static readonly SiloHere AtTheLock = new(1, WorkWay.Fast, Silo.Ore) { ToolNeeded = ThingKind.Tool };
+    private static readonly SiloHere AtTheLock = new(1, WorkWay.Fast, Silo.Ore);
     private static readonly Countdown LockCounts = new(DisturbanceKind.LockCountdown, 8);
     private static readonly Notice BuoyHears = new(NoticedBy.Buoy, 1, Channels.Sound, GuiSide.Right);
 
@@ -56,9 +56,10 @@ public class GuiNowTests
     [Fact]
     public void ASiloInReachGivesOneCard()
     {
-        var card = Assert.Single(Shown(new GuiState { Silo = AtTheLock with { ToolNeeded = null } }));
+        var card = Assert.Single(Shown(ToolInHand with { InHand = [], Silo = AtTheLock }));
         Assert.Equal((GuiKind.Card, GuiPlace.BottomMiddle, "E", "Bypass the lock"), (card.Kind, card.Place, card.Key, card.Title));
-        Assert.Equal(["fast", "30 s", "heard 20 m"], card.Facts);
+        Assert.Equal(["fast", "30 s", "others can hear you 20 m away"], card.Facts);
+        Assert.Equal(["fast", "30 s", "heard 20 m"], OnceKnown(ToolInHand with { InHand = [], Silo = AtTheLock })[0].Facts);
         Assert.NotNull(card.Why);
         Assert.Null(card.Progress);
     }
@@ -69,7 +70,7 @@ public class GuiNowTests
     {
         foreach (var (step, way) in StepsAndWays())
         {
-            var card = Shown(new GuiState { Silo = new SiloHere(step, way, Silo.Ore) })[0];
+            var card = OnceKnown(new GuiState { Silo = new SiloHere(step, way, Silo.Ore) })[0];
             var work = Silo.Steps[step].In(way);
             Assert.Equal(work.Name, card.Title, ignoreCase: true);
             Assert.Contains(WorkWays.Name(way), card.Facts);
@@ -93,8 +94,8 @@ public class GuiNowTests
     [Fact]
     public void AStepBegunBySomeoneElseSaysThatItStartsAgain()
     {
-        var card = Shown(new GuiState { Silo = new SiloHere(0, WorkWay.Fast, Silo.Ore) { SecondsDone = 10, BegunByOther = true } })[0];
-        Assert.Equal(["again", "40 s", "heard 150 m"], card.Facts);
+        var card = OnceKnown(new GuiState { Silo = new SiloHere(0, WorkWay.Fast, Silo.Ore) { SecondsDone = 10, BegunByOther = true } })[0];
+        Assert.Equal(["restarts", "40 s", "heard 150 m", "no cutting torch"], card.Facts);
         Assert.Null(card.Progress);
     }
 
@@ -123,25 +124,25 @@ public class GuiNowTests
         var lift = new SiloHere(3, WorkWay.Fast, Silo.Ore) { NeedsTwo = true };
         var card = Shown(new GuiState { Silo = lift })[0];
         Assert.Equal(("E", "Lift aboard"), (card.Key, card.Title));
-        Assert.Equal(["fast", "20 s", "heard 60 m", "needs two people"], card.Facts);
-        Assert.Contains("120 m", card.Why, StringComparison.Ordinal);
+        Assert.Equal(["fast", "20 s", "heard 60 m away", "shakes the ground 120 m", "needs two people"], card.Facts);
+        Assert.Equal(["fast", "20 s", "heard 60 m", "needs two people"], OnceKnown(new GuiState { Silo = lift })[0].Facts);
         Assert.Contains("comrade", card.Why, StringComparison.Ordinal);
         Assert.Equal(
             ["fast", "20 s", "heard 60 m", "felt 120 m"],
-            Shown(new GuiState { Silo = lift with { Working = true } })[0].Facts);
+            OnceKnown(new GuiState { Silo = lift with { Working = true } })[0].Facts);
     }
 
     [Fact]
     public void AWayThatBreaksTheLockSaysSo()
     {
         var breaks = AtTheLock with { BreaksLock = true };
-        var card = Shown(ToolInHand with { Silo = breaks })[0];
+        var card = OnceKnown(ToolInHand with { Silo = breaks })[0];
         Assert.Equal(["fast", "30 s", "heard 20 m", "breaks the lock"], card.Facts);
 
         // The price and the missing tool have no room together on the known card: the tool is among the words of Alt.
         var state = new GuiState { Silo = breaks };
         var noTool = Shown(state)[0];
-        Assert.Equal(card.Facts, noTool.Facts);
+        Assert.Equal(card.Facts, OnceKnown(state)[0].Facts);
         Assert.StartsWith("No breaching tool.", noTool.Why, StringComparison.Ordinal);
         Assert.True(GuiNow.Of(state, Known(state), false)[0].HasMore);
         Assert.StartsWith("No breaching tool.", Shown(new GuiState { Silo = breaks with { Working = true } })[0].Why, StringComparison.Ordinal);
@@ -185,11 +186,12 @@ public class GuiNowTests
         var step = kind == DisturbanceKind.LockCountdown ? 1 : 0;
         var state = new GuiState
         {
-            Silo = new SiloHere(step, WorkWay.Fast, Silo.Ore) { Working = true, SecondsDone = 15, ToolNeeded = tool },
+            Silo = new SiloHere(step, WorkWay.Fast, Silo.Ore) { Working = true, SecondsDone = 15 },
             Countdown = new(kind, 8),
             Carried = [new(RecipeOf(tool), GearPlace.Tool)],
         };
         var item = Assert.Single(Shown(state));
+        Assert.StartsWith("Press 1 now to", item.Why, StringComparison.Ordinal);
         Assert.Equal((GuiKind.Countdown, GuiPlace.BottomMiddle, "1", answer), (item.Kind, item.Place, item.Key, item.Title));
         Assert.Equal(["8 s"], item.Facts);
         Assert.NotNull(item.Progress);
@@ -234,7 +236,7 @@ public class GuiNowTests
             [GuiKind.Countdown, GuiKind.Notice, GuiKind.Target, GuiKind.Ability],
             Shown(Everything, more: true).Select(i => i.Kind).Distinct());
         Assert.Equal(
-            [GuiKind.Countdown, GuiKind.Bag, GuiKind.Ability],
+            [GuiKind.Countdown, GuiKind.Bag, GuiKind.Notice, GuiKind.Ability],
             Shown(Everything with { BagOpen = true }, more: true).Select(i => i.Kind).Distinct());
     }
 
@@ -242,19 +244,21 @@ public class GuiNowTests
     [Fact]
     public void WhateverIsTrueAtOnceTheScreenKeepsItsRules()
     {
-        for (var mix = 0; mix < 512; mix++)
+        Carried[] full = [Torch with { Chosen = true }, new(GearThings.TestSuit, GearPlace.None)];
+        for (var mix = 0; mix < 4096; mix++)
         {
             bool Has(int bit) => (mix & (1 << bit)) != 0;
             var state = new GuiState
             {
-                Silo = Has(0) ? Everything.Silo : null,
+                Silo = Has(0) ? Everything.Silo! with { Working = !Has(9) } : null,
                 Thing = Has(1) ? Everything.Thing : null,
                 Comrade = Has(2) ? Everything.Comrade : null,
                 Countdown = Has(3) ? LockCounts : null,
                 Notice = Has(4) ? BuoyHears : null,
                 Target = Has(5) ? Everything.Target : null,
                 InHand = Has(6) ? ToolInHand.InHand : [],
-                Carried = Has(6) ? ToolInHand.Carried : [],
+                Carried = [.. Has(6) ? ToolInHand.Carried : [], .. Has(10) ? full : []],
+                Coming = Has(11) ? new(ThingKind.Torch, 3) { Swaps = Has(6) } : null,
                 InHandChanged = Has(7),
                 BagOpen = Has(8),
             };
@@ -262,6 +266,7 @@ public class GuiNowTests
             {
                 var items = GuiNow.Of(state, learned, more);
                 Assert.True(more || GuiNow.Things(items) <= Limits.ThingsAtMost, $"mix {mix}");
+                Assert.True(items.Count(i => i.Key == "E") <= 1, $"mix {mix}");
                 Assert.True(items.Count(i => i.Kind is GuiKind.Card or GuiKind.Countdown) <= 1, $"mix {mix}");
                 var places = items.Select(i => (i.Kind, i.Place)).Distinct().Select(p => p.Place).ToList();
                 Assert.Equal(places.Distinct().Count(), places.Count);
@@ -272,10 +277,10 @@ public class GuiNowTests
     }
 
     [Fact]
-    public void WhileTheBagIsOpenItIsTheOnlyThingSaveForACountdown()
+    public void TheOpenBagIsAloneSaveForACountdownAndANotice()
     {
-        Assert.Equal([GuiKind.Bag], Shown(Everything with { BagOpen = true, Countdown = null }).Select(i => i.Kind).Distinct());
-        Assert.Equal([GuiKind.Countdown, GuiKind.Bag], Shown(Everything with { BagOpen = true }).Select(i => i.Kind).Distinct());
+        Assert.Equal([GuiKind.Bag, GuiKind.Notice], Shown(Everything with { BagOpen = true, Countdown = null }).Select(i => i.Kind).Distinct());
+        Assert.Equal([GuiKind.Countdown, GuiKind.Bag, GuiKind.Notice], Shown(Everything with { BagOpen = true }).Select(i => i.Kind).Distinct());
     }
 
     // A countdown asks for E while the bag is open: E may not mean two things.
@@ -300,10 +305,10 @@ public class GuiNowTests
                 Tool with { Place = GearPlace.Tool },
                 Torch with { Chosen = true },
                 new(CellThings.Cassette, GearPlace.None, 7250),
-                new(GearThings.TestSuit, GearPlace.None),
+                new(CellThings.Pack, GearPlace.None, 500),
             ],
         });
-        Assert.Equal(["Backpack", "Cutting torch", "Cassette", "Test suit"], bag.Select(i => i.Title));
+        Assert.Equal(["Backpack", "Cutting torch", "Cassette", "Cell pack"], bag.Select(i => i.Title));
         Assert.Equal(["B", "E", "", ""], bag.Select(i => i.Key));
         Assert.Equal([$"take in hand, {GearPlaces.SwapSeconds} s"], bag[1].Facts);
         Assert.Equal(["7.25 of 10 kWh"], bag[2].Facts);
@@ -361,7 +366,7 @@ public class GuiNowTests
         var fast = Shown(new GuiState { Notice = BuoyHears, Silo = AtTheLock with { Working = true } })[1].Why;
         var quiet = Shown(new GuiState { Notice = BuoyHears, Silo = AtTheLock with { Working = true, Way = WorkWay.Quiet } })[1].Why;
         Assert.Contains("Slow down", walking, StringComparison.Ordinal);
-        Assert.Contains("wheel", fast, StringComparison.Ordinal);
+        Assert.Contains("slower is quieter", fast, StringComparison.Ordinal);
         Assert.Contains("Let go", quiet, StringComparison.Ordinal);
     }
 
@@ -458,11 +463,13 @@ public class GuiNowTests
         {
             var disturbance = Disturbances.ForSilo(step, way);
             ThingKind? tool = disturbance is null ? null : ToolAbilities.ToolOf(disturbance.Answer);
-            var silo = new SiloHere(step, way, Silo.Ore) { ToolNeeded = tool };
+            var silo = new SiloHere(step, way, Silo.Ore);
             SiloHere[] silos =
             [
                 silo, silo with { Working = true, SecondsDone = 1 }, silo with { SecondsDone = 1 }, silo with { BegunByOther = true, SecondsDone = 1 },
                 silo with { Pause = JobPause.OtherHand }, silo with { Pause = JobPause.NotStill }, silo with { NeedsTwo = step == 3 },
+                silo with { Phase = DisturbancePhase.Answered }, silo with { Phase = DisturbancePhase.WentOff, Working = true },
+                silo with { Pause = JobPause.OutOfReach }, silo with { Pause = JobPause.HandsBusy },
                 silo with { NeedsTwo = step == 3, BegunByOther = true, SecondsDone = 1 },
                 silo with { StepsDone = Silo.Steps.Count },
             ];
@@ -484,12 +491,14 @@ public class GuiNowTests
         foreach (var kind in Enum.GetValues<ThingKind>())
         {
             Keeps($"thing {kind}", new GuiState { Thing = RecipeOf(kind) });
+            Keeps($"full bag, thing {kind}", new GuiState { Thing = RecipeOf(kind), Carried = [new(GearThings.TestSuit, GearPlace.None), new(CellThings.Pack, GearPlace.None), new(CellThings.Pack, GearPlace.None), new(CellThings.Pack, GearPlace.None)] });
             Keeps($"give {kind}", new GuiState { Comrade = new(12, kind) });
         }
 
         foreach (var by in new[] { Channels.Heat, Channels.Sound, Channels.Vibration })
         {
             Keeps($"notice {by}", new GuiState { Notice = new(NoticedBy.Buoy, 1, by, GuiSide.Left), Target = new(12, 100) });
+            Keeps($"player's notice {by}", new GuiState { Notice = new(NoticedBy.Player, 12, by, GuiSide.Left) });
         }
     }
 
@@ -525,6 +534,8 @@ public class GuiNowTests
         }
     }
 
+    private static IReadOnlyList<GuiItem> OnceKnown(GuiState state) => GuiNow.Of(state, Known(state), false);
+
     private static IReadOnlyList<GuiItem> Shown(GuiState state, bool more = false) => GuiNow.Of(state, Learned.Nothing, more);
 
     private static Learned Known(GuiState state)
@@ -550,7 +561,10 @@ public class GuiNowTests
             new GuiState(),
             new GuiState { Carried = [new(recipe, GearPlace.Tool)], InHand = GuiWords.AbilitiesOf(tool) },
             new GuiState { Carried = [other, new(recipe, GearPlace.None)] },
-            new GuiState { Carried = [other, new(recipe, GearPlace.None)], Coming = new(tool, 4) },
+            new GuiState { Carried = [other, new(recipe, GearPlace.None)], Coming = new(tool, 4) { Swaps = true } },
+            new GuiState { Carried = [new(recipe, GearPlace.None)], Coming = new(tool, 3) },
+            new GuiState { Carried = [new(recipe, GearPlace.None)], Coming = new(ThingKind.Suit, 10) { To = GearPlace.ChestPlate } },
+            new GuiState { Carried = [other, new(recipe, GearPlace.None), new(GearThings.TestSuit, GearPlace.None), new(CellThings.Pack, GearPlace.None)] },
         ];
     }
 
