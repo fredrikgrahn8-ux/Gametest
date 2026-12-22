@@ -48,13 +48,18 @@ public static class Loft
     /// The angle from which an edge is sharp, 0 to 180. One large enough to round off a big bend made in a single step
     /// shades it badly, as a smear over both sides: give the bend more steps instead.
     /// </param>
+    /// <param name="capsFromMiddle">
+    /// Whether the flat ends are divided from a point in their middle, at two triangles more each, and not from one of their
+    /// corners. A round end of many sides gets no slivers then, and each triangle is near few edges, which
+    /// <see cref="EdgedMesh"/> needs.
+    /// </param>
     /// <exception cref="ArgumentException">
     /// There are fewer than two frames; an outline is not a convex polygon, or an edge of it is turned a right angle or
     /// more from its own in the one before; the axes are not perpendicular unit vectors; or a frame does not lie wholly
     /// ahead of the one before.
     /// </exception>
     /// <exception cref="ArgumentOutOfRangeException">The crease is not from 0 to 180 degrees.</exception>
-    public static Mesh Between(IReadOnlyList<Frame> frames, float creaseDegrees)
+    public static Mesh Between(IReadOnlyList<Frame> frames, float creaseDegrees, bool capsFromMiddle = false)
     {
         ArgumentNullException.ThrowIfNull(frames);
         if (!(creaseDegrees is >= 0 and <= 180))
@@ -106,8 +111,8 @@ public static class Loft
             }
         }
 
-        Cap(mesh, rings[0], front: false);
-        Cap(mesh, rings[^1], front: true);
+        Cap(mesh, rings[0], front: false, capsFromMiddle);
+        Cap(mesh, rings[^1], front: true, capsFromMiddle);
         return mesh.Build();
     }
 
@@ -285,15 +290,15 @@ public static class Loft
 
     /// <summary>
     /// A flat end: a fan from the first point from which no triangle is flat to a line, or from a point in the middle
-    /// when the outline goes straight on so often that there is none.
+    /// when that is asked for or the outline goes straight on so often that there is none.
     /// </summary>
-    private static void Cap(MeshBuilder mesh, Ring ring, bool front)
+    private static void Cap(MeshBuilder mesh, Ring ring, bool front, bool fromMiddle)
     {
         var normal = ring.Forward * (front ? 1 : -1);
         var points = ring.Points;
         var count = points.Length;
         var rim = points.Select(p => Vertex(mesh, p, normal)).ToArray();
-        var apex = Enumerable.Range(0, count).Where(a => Enumerable.Range(1, count - 2).All(k =>
+        var apex = Enumerable.Range(0, fromMiddle ? 0 : count).Where(a => Enumerable.Range(1, count - 2).All(k =>
         {
             var (p, q) = ((a + k) % count, (a + k + 1) % count);
             var side = points[q] - points[p];

@@ -132,7 +132,8 @@ internal static class CarbineShapes
                 right,
                 up,
                 Profiles.Ellipse(M(2 * p.Radius), M(2 * p.Radius), sides)))],
-            360f / sides + 5);
+            360f / sides + 5,
+            capsFromMiddle: sides > 8);
     }
 
     /// <summary>The meshes as one, their indices offset to follow each other.</summary>

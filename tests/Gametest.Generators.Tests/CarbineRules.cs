@@ -246,8 +246,10 @@ internal sealed class CarbineRules
             }
         }
 
-        var bare = barrel.Triangles.SelectMany(t => new[] { t.A, t.B, t.C }).Where(p => p.X > front).ToArray();
-        if (bare.Length == 0 || bare.Any(p => MathF.Abs(MathF.Sqrt(p.Y * p.Y + p.Z * p.Z) - recipe.BarrelDiameterTenthMm / 20000f) > 1e-6f))
+        // All its points but the one in the middle of its end.
+        var bare = barrel.Triangles.SelectMany(t => new[] { t.A, t.B, t.C }).Where(p => p.X > front)
+            .Select(p => MathF.Sqrt(p.Y * p.Y + p.Z * p.Z)).Where(radius => radius > 1e-6f).ToArray();
+        if (bare.Length == 0 || bare.Any(radius => MathF.Abs(radius - recipe.BarrelDiameterTenthMm / 20000f) > 1e-6f))
         {
             yield return "the barrel is not bare and round ahead of the handguard";
         }

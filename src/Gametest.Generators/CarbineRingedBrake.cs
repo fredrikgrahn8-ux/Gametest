@@ -27,8 +27,8 @@ internal static class CarbineRingedBrake
         const double strap = 5.5;
         var back = m.Muzzle - Length;
         var radius = Math.Max(m.BarrelRadius + 3.2, 13);
-        Mesh Tube(int sides, params (double X, double Radius)[] profile) =>
-            Lathe.Turn([.. profile.Select(p => (M(p.X), M(p.Radius)))], sides, M(4.5));
+        Mesh Tube(params (double X, double Radius)[] profile) =>
+            Lathe.Turn([.. profile.Select(p => (M(p.X), M(p.Radius)))], 16, M(4.5));
         // The straps' corners lie just inside the round body.
         var outside = Math.Sqrt(radius * radius - strap * strap) - HairsBreadth;
         Mesh Strap(int side)
@@ -39,8 +39,8 @@ internal static class CarbineRingedBrake
         }
 
         return Join([
-            Tube(12, (back, radius - 2.5), (back + 16, radius)), Tube(8, (back + 28, radius - 0.4), (back + 34, radius - 0.4)),
-            Tube(12, (m.Muzzle - 8, radius), (m.Muzzle - 1.5, radius), (m.Muzzle, radius - 1.5)), Strap(1), Strap(-1),
+            Tube((back, radius - 2.5), (back + 16, radius)), Tube((back + 28, radius - 0.4), (back + 34, radius - 0.4)),
+            Tube((m.Muzzle - 8, radius), (m.Muzzle - 1.5, radius), (m.Muzzle, radius - 1.5)), Strap(1), Strap(-1),
         ]);
     }
 }

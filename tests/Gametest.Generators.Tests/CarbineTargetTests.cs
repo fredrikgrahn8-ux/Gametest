@@ -215,13 +215,12 @@ public class CarbineTargetTests
     /// <summary>
     /// The very bits of three standard carbines, so that no change of the form comes unseen; a meant one changes them. They
     /// have only been worked out on Linux x64: whether another kind of machine gives the same bits is not known. It is the
-    /// triangles that count, with their points and normals, and neither their order nor how they are shared out on bodies:
-    /// these are the bits of the carbine as it was before it had slots.
+    /// triangles that count, with their points and normals, and neither their order nor how they are shared out on bodies.
     /// </summary>
     [Theory]
-    [InlineData(2, "29DEDC84890266A53EA57413C17DF15F2FFC180180BCE38E626D867368FAAC77")]
-    [InlineData(6, "1A7916E3C12D94B30CA72DCA29A6671870A182E93B2D48FA2C4C9212B04A8062")]
-    [InlineData(17, "511D43625DA32E9722BF6D40C84D42D7BB26ECA0A56C847524A959136B43F4A4")]
+    [InlineData(2, "28C69A5F59657679ACBCB66AF60DE9C74FB4765E934F2D2944312C4C3525F545")]
+    [InlineData(6, "5E19F4533FA6827182A7C65AC8EC7907770A9E0AAB5F5F2502A6B7603D7C57CA")]
+    [InlineData(17, "7A8D731138A3910FD3A266833114183F5B7674CD834FE7C77BD658F062A12B9B")]
     public void TheStandardIsTheSameToTheBit(int i, string hash)
     {
         // A number that is nothing but rounding may have either sign, or be nought: it counts as nought.
@@ -286,11 +285,6 @@ public class CarbineTargetTests
         // The magazine's foot is its length below the receiver, but for what its lean takes and its corner gives.
         var foot = -recipe.ReceiverHeightMm / 2f - parts["base plate"].Box.Min.Y * 1000;
         Assert.InRange(foot, recipe.MagazineMm * 0.97f, recipe.MagazineMm + 9f);
-
-        // The barrel has the recipe's radius where it is bare, ahead of the handguard.
-        var bare = parts["barrel"].Triangles.SelectMany(t => new[] { t.A, t.B, t.C }).Where(p => p.X > parts["handguard"].Box.Max.X).ToArray();
-        Assert.NotEmpty(bare);
-        Assert.All(bare, p => Assert.Equal(recipe.BarrelDiameterTenthMm / 20000f, MathF.Sqrt(p.Y * p.Y + p.Z * p.Z), 1e-6f));
 
         // The charging handle reaches out where a hand gets hold of it, and no further than 40 mm from the middle.
         var handle = parts["charging handle"].Box;

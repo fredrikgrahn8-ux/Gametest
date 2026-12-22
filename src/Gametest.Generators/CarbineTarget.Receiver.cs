@@ -51,7 +51,7 @@ public static partial class CarbineTarget
         var depth = top + seam - 0.8 - ends;
         var pin = Math.Min(3.8, 0.36 * depth);
         Mesh Pin(double x) => Round(
-            Axis.Z, (x, seam - 0.8 - depth / 2, 0), 8, (-CarbineLayout.LowerHalf - 0.9, pin), (CarbineLayout.LowerHalf + 0.9, pin));
+            Axis.Z, (x, seam - 0.8 - depth / 2, 0), 10, (-CarbineLayout.LowerHalf - 0.9, pin), (CarbineLayout.LowerHalf + 0.9, pin));
         yield return new("pins", Join([Pin(13), Pin(r - 13)]), TargetSurface.Steel);
     }
 
@@ -87,7 +87,7 @@ public static partial class CarbineTarget
 
         // The handle sits on the bolt and runs in the port.
         yield return new("charging handle", Round(
-            Axis.Z, (m.PortFront - 13, middle, 0), 8, (8, 4.6), (25, 4.6), (26, 7), (36, 7.6), (38, 5.8)), TargetSurface.Steel);
+            Axis.Z, (m.PortFront - 13, middle, 0), 12, (8, 4.6), (25, 4.6), (26, 7), (36, 7.6), (38, 5.8)), TargetSurface.Steel);
 
         // The fire selector goes through, with a lever on either side, over the thumb's side of the grip.
         var (x, y) = (m.GripX + 6, (seam - 0.8 - top) / 2);
@@ -95,7 +95,7 @@ public static partial class CarbineTarget
             (x - 24, [(side * 17, y - 1.8), (side * 17, y + 1.8), (side * 21.6, y + 1.8), (side * 21.6, y - 1.8)]),
             (x + 3, [(side * 17, y - 4), (side * 17, y + 4), (side * 20.4, y + 4), (side * 20.4, y - 4)]));
         yield return new("fire selector", Join([
-            Round(Axis.Z, (x, y, 0), 8, (-21, 5.6), (21, 5.6)), Lever(-1), Lever(1),
+            Round(Axis.Z, (x, y, 0), 12, (-21, 5.6), (21, 5.6)), Lever(-1), Lever(1),
         ]), TargetSurface.Steel);
 
         // The magazine catch goes through behind the well, and is pressed from either side.

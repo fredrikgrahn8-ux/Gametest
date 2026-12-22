@@ -22,7 +22,7 @@ internal static class CarbineOpenHandguard
         var (d, front) = (m.BarrelRadius, m.GuardFront);
         Section Block(double x, double less) => new(
             x, -d - 5 + less, d + 9 - 2 * less, half: d + 4 - less, radiusTop: 5, radiusBottom: 5);
-        yield return new("gas block", Along(1, 1,
+        yield return new("gas block", Along(2, 2,
             Block(front - 1, 0), Block(front + GasBlock - 8, 0), Block(front + GasBlock, 2.5)), TargetSurface.Steel);
 
         Section Shell(double x) => new(

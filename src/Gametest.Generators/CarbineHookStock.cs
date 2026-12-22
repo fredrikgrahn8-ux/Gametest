@@ -26,7 +26,7 @@ internal static class CarbineHookStock
             Cheek(butt + 12, 4), Cheek(butt + 19, 0), Cheek(butt + length - 20, 0), Cheek(butt + length, 5.5)), TargetSurface.Polymer);
 
         // The hook leaves the spine upright and bends softly back to the toe. The other hand holds it when the carbine rests.
-        const int bends = 5;
+        const int bends = 9;
         var reach = 0.37 * m.Stock;
         var (across, down) = (0.62 * reach, 48.0);
         var bend = Enumerable.Range(0, bends + 1).Select(i =>

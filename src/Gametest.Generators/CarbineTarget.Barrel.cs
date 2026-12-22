@@ -24,7 +24,7 @@ public static partial class CarbineTarget
     private static TargetPart Barrel(CarbineLayout m, CarbineParts parts)
     {
         var (r, d) = (m.Receiver, m.BarrelRadius);
-        return new("barrel", Round(Axis.X, default, 14,
+        return new("barrel", Round(Axis.X, default, 18,
             (r - 6, d + 2.2), (r + 40, d + 3), (r + 48, d), (m.Muzzle - parts[CarbineSlot.Muzzle].BarrelBehindMuzzle, d)), TargetSurface.Steel);
     }
 

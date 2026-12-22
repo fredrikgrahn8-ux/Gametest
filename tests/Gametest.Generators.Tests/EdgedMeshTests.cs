@@ -253,8 +253,8 @@ public class EdgedMeshTests
             }
         }
 
-        // It is only where many edges crowd that the two may know different ones: at the most at 1.5 points in a thousand of those near an edge.
-        Assert.InRange(apart, 0, points / 500);
+        // It is only where many edges crowd that the two may know different ones: at the most at 0.8 points in a thousand of those near an edge.
+        Assert.InRange(apart, 0, points / 1000);
     }
 
     /// <summary>The very bits for one carbine, so that no change comes unseen. As for its form, only worked out on Linux x64.</summary>
@@ -263,14 +263,14 @@ public class EdgedMeshTests
     {
         var parts = CarbineTarget.Build(CarbineFormTests.Recipe(6)).Select(p => EdgedMesh.Of(p.Mesh, Crease)).ToArray();
         var known = parts.SelectMany(p => p.FacesBeyond.Chunk(12).Select(t => t.Take(4).Count(f => MathF.Abs(f) > 0.5f))).CountBy(n => n).OrderBy(n => n.Key);
-        Assert.Equal("0:388 2:209 3:392 4:1987", string.Join(" ", known.Select(n => $"{n.Key}:{n.Value}")));
+        Assert.Equal("0:778 2:268 3:705 4:2245", string.Join(" ", known.Select(n => $"{n.Key}:{n.Value}")));
         static float Snapped(float value) => MathF.Abs(value) < 1e-9f ? 0f : value;
         byte[] bytes =
         [
             .. parts.SelectMany(p => p.EdgesOneAndTwo.Concat(p.EdgesThreeAndFour).Concat(p.HalfLengths).Concat(p.FacesBeyond))
                 .SelectMany(v => BitConverter.GetBytes(Snapped(v))),
         ];
-        Assert.Equal("B53AEC8EF6F0976FA7A2DD3C91A864B76FC429A576AB22D6982B34946788404C", Convert.ToHexString(SHA256.HashData(bytes)));
+        Assert.Equal("646CE03795364E6B816D97EF6AAD74D40D585EF6929F2047E06068DCEA84E028", Convert.ToHexString(SHA256.HashData(bytes)));
     }
 
     [Fact]
