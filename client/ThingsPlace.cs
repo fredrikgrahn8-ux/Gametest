@@ -45,6 +45,9 @@ internal sealed class ThingsPlace : IDisposable
         ShowGround(0);
     }
 
+    /// <summary>What the ground is drawn with, for the sand that has blown up on a thing: then one does not see where that begins.</summary>
+    public Material Ground => ground;
+
     /// <summary>The grounds there are.</summary>
     public static IEnumerable<string> GroundWords => Grounds.Select(g => g.Word);
 

@@ -20,6 +20,18 @@ public static partial class SiloForm
     // Where the lugs stand on its top, to the north and the south of its middle.
     private const double LugAt = 470;
 
+    // The gauge on its wall: how far round from straight ahead, half its width, and its height, where the hole in the front lets one see it.
+    private const double GaugeDegrees = 8;
+    private const double GaugeHalf = 66;
+    private const double GaugeLow = 1790;
+    private const double GaugeHigh = 2010;
+
+    // Where along its side a flap has its two hinges, from the left.
+    private static readonly double[] FlapHinges = [-880, 720];
+
+    // The hopper's ribs, in degrees round.
+    private static readonly double[] RibsRound = [-24, 21, 156, 201];
+
     private static readonly double[] Quarters = [0, 90, 180, 270];
 
     /// <summary>The middle of the ground under the vessel, and the side of it that looked east before it was turned out.</summary>
@@ -33,19 +45,36 @@ public static partial class SiloForm
     private static IEnumerable<ThingPart> Vessel(SiloState state)
     {
         var (middle, east) = VesselAt(state.Vessel);
+        // The hopper has the pale coat of what is inside the casing, so that whoever works there sees; the wall is bare.
+        yield return new("hopper", CarbineShapes.Join(
+            [
+                Round(middle, Up, 14, (600, 190), (1622, 932)),
+                // Ribs down its side, where it is seen from the holes.
+                .. RibsRound.Select(a => east.Swung(a)).Select(r => Bar(r.At(0, 700, 262), r.At(0, 1600, 916), r.Right.Cross(new Vec(0, 1, 0)), 16, 84)),
+            ]), ThingTreatment.PaintedInside);
         yield return new("vessel", Round(middle, Up, 20,
-            (600, 190), (1620, 930), (RailTop + 2, FlangeRadius), (RailTop + 38, FlangeRadius), (RailTop + 39, DrumRadius),
-            (4230, DrumRadius), (4231, DrumRadius + 14), (4310, DrumRadius + 14), (4311, DrumRadius - 8), (5010, DrumRadius - 8),
-            (5130, 890), (5245, 690), (5325, 250)), ThingTreatment.VesselSteel);
+            (1600, 940), (RailTop + 2, FlangeRadius), (RailTop + 38, FlangeRadius), (RailTop + 39, DrumRadius),
+            (4310, DrumRadius + 14), (RingTop, DrumRadius - 8), (5010, DrumRadius - 8),
+            (5150, 870), (5325, 250)), ThingTreatment.VesselSteel);
+        // How full it is: behind a frame on the wall, to either worked side, a glass with the ore against it.
+        var gauges = new[] { Quarters[0], Quarters[2] }.Select(a => east.Swung(a + GaugeDegrees).Moved(0, 0, DrumRadius)).ToArray();
+        yield return new("gauge frames", CarbineShapes.Join(gauges.SelectMany(g =>
+        {
+            var (outer, inner) = (Rectangle(-GaugeHalf - 24, GaugeHalf + 24, GaugeLow - 24, GaugeHigh + 24), Rectangle(-GaugeHalf, GaugeHalf, GaugeLow, GaugeHigh));
+            return new[]
+            {
+                Band(g.On(outer, -24), g.On(outer, 30), g.On(inner, 30), g.On(inner, -24)),
+            };
+        })), ThingTreatment.CastMetal);
+        yield return new("ore", CarbineShapes.Join(gauges.Select(g => Plate(g, -24, 6, 0, Rectangle(-GaugeHalf - 4, GaugeHalf + 4, GaugeLow - 4, GaugeHigh + 4)))), ThingTreatment.Ore);
         // A skirt that keeps the rain out of the casing, with the casing's own eight sides: it tells that the vessel has been turned.
         Vec[] Eight(double flat, double half, double up) => [.. Plan(flat, half, up).Select(p => east.At(-p.Z, p.Y, p.X))];
         yield return new("skirt", Band(
-            Eight(1112, 632, ShoulderTop + 34), Eight(1112, 632, ShoulderTop + 6), Eight(DrumRadius - 60, 370, ShoulderTop + 6), Eight(DrumRadius - 20, 400, ShoulderTop + 150)), ThingTreatment.PaintedCasing);
+            Eight(1112, 632, ShoulderTop + 34), Eight(1112, 632, ShoulderTop + 6), Eight(DrumRadius - 20, 400, ShoulderTop + 150)), ThingTreatment.PaintedCasing);
         // The way out at the bottom: a flange, a gate and its lever.
         var gate = Side.Level(middle, east.Out);
         yield return new("gate", CarbineShapes.Join([
-            Round(middle, Up, 8, (430, 235), (468, 235)),
-            Round(middle, Up, 8, (500, 235), (620, 200)),
+            Round(middle, Up, 8, (430, 235), (620, 212)),
             Plate(gate, 462, 506, 0, Rectangle(-215, 330, -150, 150)),
             Plate(gate, 470, 498, 0, Rectangle(320, 520, -22, 22))]), ThingTreatment.CastMetal);
 
@@ -55,7 +84,7 @@ public static partial class SiloForm
         // The wall's upright seams, and the shoes that steer it between the posts.
         Side Around(double degrees) => east.Swung(degrees);
         yield return new("vessel seams", CarbineShapes.Join(
-            Quarters.Select(a => Plate(Around(a + 4), DrumRadius - 30, DrumRadius + 11, 0, Rectangle(-42, 42, ShoulderTop + 40, 4232)))
+            Quarters.Select(a => Plate(Around(a + 4), DrumRadius - 30, DrumRadius + 19, 0, Rectangle(-42, 42, ShoulderTop + 40, 4232)))
                 .Concat(Quarters.Select(a => Plate(Around(a + 45), DrumRadius - 40, DrumRadius + 96, 0, Rectangle(-55, 55, 4590, 4790))))), ThingTreatment.VesselSteel);
         yield return new("lugs", CarbineShapes.Join(new[] { -LugAt, LugAt }.SelectMany(z => new[]
         {
@@ -66,13 +95,14 @@ public static partial class SiloForm
     /// <summary>A lug, of thick plate with an eye. The side's point is on the vessel under its middle.</summary>
     private static Mesh Lug(Side side)
     {
-        (double U, double V)[] outline = [(158, 40), (150, 190), (128, 330), (74, 404), (0, 428), (-74, 404), (-128, 330), (-150, 190), (-158, 40), (0, 40)];
-        (double U, double V)[] eye = [.. new[] { -45, -10, 25, 58, 90, 122, 155, 190, 225, 270 }
+        (double U, double V)[] outline = [(156, 40), (148, 210), (106, 372), (0, 428), (-106, 372), (-148, 210), (-156, 40), (0, 40)];
+        (double U, double V)[] eye = [.. new[] { -45, 0, 45, 90, 135, 180, 225, 270 }
             .Select(a => Math.SinCos(a * Math.PI / 180)).Select(a => (72 * a.Cos, 272 + 72 * a.Sin))];
         return Band(side.On(outline, 26), side.On(eye, 26), side.On(eye, -26), side.On(outline, -26));
     }
 
-    /// <summary>The grille: two flaps from the upper beams to a ridge over the lugs, which are turned over and hang outside when the vessel is free.</summary>
+    /// <summary>The grille: two flaps from the upper beams to a ridge over the lugs, which are turned over and hang outside when the vessel is free, against stops on the posts. The lower half of each is
+    /// plate, that keeps the rain off, and only its upper half is bars.</summary>
     private static IEnumerable<ThingPart> Top(SiloState state)
     {
         const double half = 1262;
@@ -82,7 +112,7 @@ public static partial class SiloForm
         var open = state.Vessel != SiloVessel.Held;
         var slope = new Vec(28 - hingeOut, ridgeUp - hingeUp, 0);
         var length = slope.Length();
-        var flaps = new List<Mesh>();
+        var (flaps, sheets, hinges) = (new List<Mesh>(), new List<Mesh>(), new List<Mesh>());
         foreach (var way in Worked)
         {
             var side = Facing(way);
@@ -92,14 +122,26 @@ public static partial class SiloForm
             [
                 Plate(flap, -42, 0, 0, Rectangle(-half, half, -14, 46)), Plate(flap, -42, 0, 0, Rectangle(-half, half, length - 60, length)),
                 Plate(flap, -40, -2, 0, Rectangle(2 - half, 54 - half, 40, length - 54)), Plate(flap, -40, -2, 0, Rectangle(half - 54, half - 2, 40, length - 54)),
-                Plate(flap, -34, -12, 0, Rectangle(-half + 50, half - 50, 0.5 * length - 22, 0.5 * length + 22)),
+                Plate(flap, -36, -8, 0, Rectangle(-half + 50, half - 50, 0.46 * length - 26, 0.46 * length + 26)),
             ]);
             flaps.AddRange(Enumerable.Range(1, 8).Select(i => -half + 2 * half * i / 9)
-                .Select(u => Plate(flap, -30, -8, 0, Rectangle(u - 11, u + 11, 40, length - 54))));
+                .Select(u => Plate(flap, -32, -10, 0, Rectangle(u - 13, u + 13, 0.46 * length, length - 54))));
+            foreach (var u in FlapHinges)
+            {
+                // A knuckle on the beam, and its strap out over the plate.
+                hinges.Add(Bar(side.At(u, hingeUp - 12, hingeOut - 6), side.At(u + 160, hingeUp - 12, hingeOut - 6), Up + side.Out, 50, 50));
+                hinges.Add(Plate(flap, -22, 6, 0, Rectangle(u + 45, u + 115, -10, 330)));
+            }
+
+            sheets.Add(Plate(flap, -28, -18, 0, Rectangle(-half + 50, half - 50, 40, 0.46 * length)));
         }
 
+        yield return new("roof plates", CarbineShapes.Join(sheets), ThingTreatment.PaintedCasing);
+
         yield return new("grille", CarbineShapes.Join(flaps), ThingTreatment.Galvanised);
-        yield return new("grille hinges", CarbineShapes.Join(Worked.SelectMany(w => new[] { -900, 700 }.Select(u =>
-            Bar(Facing(w).At(u, hingeUp - 12, hingeOut - 6), Facing(w).At(u + 200, hingeUp - 12, hingeOut - 6), Up + Facing(w).Out, 48, 48)))), ThingTreatment.DarkSteel);
+        yield return new("grille hinges", CarbineShapes.Join(hinges), ThingTreatment.DarkSteel);
+        // What the turned flaps come to rest against: two arms from the posts on each side, with a buffer.
+        yield return new("flap stops", CarbineShapes.Join(Worked.SelectMany(w => new[] { -1, 1 }.Select(hand =>
+            Bar(Facing(w).At(hand * (Post - 60), 3790, hingeOut - 72), Facing(w).At(hand * 1196, 3790, hingeOut - 72), Up, 58, 70)))), ThingTreatment.PaintedFrame);
     }
 }

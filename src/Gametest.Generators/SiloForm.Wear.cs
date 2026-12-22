@@ -33,11 +33,17 @@ public static partial class SiloForm
     {
         ArgumentNullException.ThrowIfNull(state);
         return state.IsCut
-            ? [.. Fronts().SelectMany(s => Burnt("cut edge", s.On(Cut(), FrontOut))), .. CutOutlines(Fronts()).SelectMany(o => Burnt("cut plates' edges", o.Side.On(o.Outline, -12)))]
+            ? [
+                .. Fronts().SelectMany((s, i) => Burnt("cut edge", s.On(Cuts.Both[i].Hole, FrontOut), j => TorchWay[j].Kind != CutKind.Torn && TorchWay[(j + 1) % TorchWay.Length].Kind != CutKind.Torn)),
+                .. Fronts().SelectMany((s, i) => Burnt("cut plates' edges", HatchPiece(s).On(Cuts.Both[i].Hatch, -12), j => j < Cuts.Both[i].Fold.From || j >= Cuts.Both[i].Fold.To)
+                    .Concat(Burnt("cut plates' edges", StripPiece(s).On(Cuts.Both[i].Strip, -12), _ => true))),
+            ]
             : [];
 
-        static IEnumerable<WearPlace> Burnt(string name, Vec[] outline) =>
-            outline.Select((p, i) => ThingWear.Scorch(name, p, outline[(i + 1) % outline.Length], ScorchedMm, 1));
+        // Not where it was torn, and not on the corner that stands in the sand, whose soot would be on the foot beside it too.
+        static IEnumerable<WearPlace> Burnt(string name, Vec[] outline, Func<int, bool> isCut) =>
+            Enumerable.Range(0, outline.Length).Select(i => (Number: i, From: outline[i], To: outline[(i + 1) % outline.Length]))
+                .Where(l => isCut(l.Number) && Math.Min(l.From.Y, l.To.Y) > 200).Select(l => ThingWear.Scorch(name, l.From, l.To, ScorchedMm, 1));
     }
 
     /// <summary>Dry dirt on the feet and up the legs, and on the casing's lower edge; and the feet's and beams' edges, that everything knocks against.</summary>
@@ -62,8 +68,8 @@ public static partial class SiloForm
         {
             // Boots and tools on the ledge under the hatch.
             var ledge = Facing(way);
-            yield return ThingWear.Scuff("frame", ledge.At(-700, BaseHigh, BeamOut - 40), ledge.At(700, BaseHigh, BeamOut - 40), 110, 1);
-            yield return ThingWear.Knock("frame", ledge.At(-800, BaseHigh, BeamOut), ledge.At(800, BaseHigh, BeamOut), 60, 0.9);
+            yield return ThingWear.Scuff("frame", ledge.At(-700, BaseHigh, LedgeOut - 40), ledge.At(700, BaseHigh, LedgeOut - 40), 110, 1);
+            yield return ThingWear.Knock("frame", ledge.At(-800, BaseHigh, LedgeOut), ledge.At(800, BaseHigh, LedgeOut), 60, 0.9);
         }
     }
 
@@ -174,10 +180,8 @@ public static partial class SiloForm
             yield return ThingWear.Touch("lock bar", hub + way * (state.Lock == SiloLock.Broken ? 100 : 180), hub + way * (state.Lock == SiloLock.Broken ? 130 : 460), 70, 0.9);
             yield return ThingWear.Slide("lock hub", side.At(HubAt, LockUp, (open ? BarDrawn : BarOut) + 40), side.At(HubAt, LockUp, (open ? BarDrawn : BarOut) + 40), 90, 0.8, side.Out);
             yield return ThingWear.Slide("lock keepers", side.At(KeeperAt, LockUp - 78, 80), side.At(KeeperAt, LockUp + 78, 80), 70, 1, side.Out);
-            foreach (var up in new[] { FaceLow, FaceHigh })
-            {
-                yield return ThingWear.Knock("cut edge", side.At(-FaceHalf + 80, up, FrontOut), side.At(FaceHalf - 80, up, FrontOut), 60, 0.4);
-            }
+            // Whoever worked in there has been over the lower edge with sleeves and tools.
+            yield return ThingWear.Knock("cut edge", side.At(-360, 1130, FrontOut), side.At(380, 1130, FrontOut), 60, 0.4);
 
             yield return ThingWear.Slide("rails", side.At(-830, RailTop, RailOut - Flat - 55), side.At(830, RailTop, RailOut - Flat - 55), 70, 1, side.Right);
             foreach (var u in ClampsAt)
@@ -185,6 +189,9 @@ public static partial class SiloForm
                 yield return ThingWear.Touch("clamps", side.At(u, RailTop + 80, RailOut - Flat + 40), side.At(u, RailTop + 30, RailOut - Flat + 50), 60, 0.9);
             }
 
+            // Slag and boots' dust on the floor, right inside the hole.
+            yield return ThingWear.Dirt("casing's inside", side.At(-520, BaseHigh + 14, -110), side.At(520, BaseHigh + 14, -110), 230, 1);
+            yield return ThingWear.Dirt("casing's inside", side.At(-150, BaseHigh + 14, -330), side.At(260, BaseHigh + 14, -330), 210, 0.8);
             yield return ThingWear.Dirt("lock posts", side.At(390, HoleLow + 10, -20), side.At(390, HoleLow + 90, -20), 130, 0.8);
         }
 

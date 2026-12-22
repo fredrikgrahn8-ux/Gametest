@@ -24,6 +24,12 @@ internal sealed record ThingSurface(WornSurface Worn)
 
     /// <summary>Whether a torch has left it blue and black.</summary>
     public bool Burnt { get; init; }
+
+    /// <summary>Whether it is grains of ore, behind a glass.</summary>
+    public bool Ore { get; init; }
+
+    /// <summary>How much of the light that a big thing keeps out it still gets, since pale walls round it throw it back.</summary>
+    public float LitWithin { get; init; } = 0.45f;
 }
 
 /// <summary>
@@ -75,6 +81,11 @@ internal sealed class ThingSurfaces : IDisposable
         {
             Grain = 0.14f, Shine = 0.15f, Clings = 0.18f, Wears = new(1f, 0.6f, 0f, 1f),
         }) { Handled = 0.5f },
+        [ThingTreatment.PaintedInside] = new(Painted("#8f9289", 0.72f)) { Uneven = 0.5f, Rained = 0.25f, LitWithin = 1f },
+        [ThingTreatment.TornSteel] = new(new(new("#8d8f90", 0.75f, 0.42f), new("#a5a7a7", 0.85f, 0.34f), 0.4f) { Grain = 0.5f, Wears = Vector4.Zero }) { Uneven = 0.6f },
+        [ThingTreatment.Ore] = new(new(new("#8a5f2c", 0.85f, 0.34f), new("#8a5f2c", 0.85f, 0.34f), 0.5f) { Grain = 0.2f, Shine = 0.6f, Wears = Vector4.Zero }) { Uneven = 0f, Ore = true, LitWithin = 1f },
+        // Only until the place lays its own ground over it: see ThingsPlace.
+        [ThingTreatment.Sand] = new(new(new("#6b563b", 0f, 0.95f), new("#6b563b", 0f, 0.95f), 0.2f) { Grain = 0.2f, Wears = Vector4.Zero }) { Uneven = 0f },
         [ThingTreatment.Shade] = new(new(new("#060606", 0f, 1f), new("#060606", 0f, 1f), 1f) { Shine = 0.05f, Wears = Vector4.Zero }) { Uneven = 0f },
     };
 
@@ -119,11 +130,17 @@ internal sealed class ThingSurfaces : IDisposable
     public static IReadOnlyList<Shader> Shaders() => [WornSurfaces.ShaderAt(PlainShader), WornSurfaces.ShaderAt(PaintShader)];
 
     /// <summary>Puts one of the thing under a node, as used as this. More of them may be put elsewhere: they share all but the wear.</summary>
-    public void AddTo(Node3D parent, Wear wear)
+    /// <param name="parent">The node; it stands on the ground.</param>
+    /// <param name="wear">How used it is.</param>
+    /// <param name="ground">What the ground there is drawn with, which the sand on the thing is too.</param>
+    public void AddTo(Node3D parent, Wear wear, Material ground)
     {
         for (var i = 0; i < bodies.Count; i++)
         {
-            var instance = new MeshInstance3D { Name = form.Parts[i].Name, Mesh = bodies[i].Mesh, MaterialOverride = bodies[i].Material };
+            var instance = new MeshInstance3D
+            {
+                Name = form.Parts[i].Name, Mesh = bodies[i].Mesh, MaterialOverride = form.Parts[i].Treatment == ThingTreatment.Sand ? ground : bodies[i].Material,
+            };
             Show(instance, wear);
             parent.AddChild(instance);
         }
@@ -163,13 +180,14 @@ internal sealed class ThingSurfaces : IDisposable
         material.SetShaderParameter("crevice_size", new Vector3(grid.CountX, grid.CountY, grid.CountZ) * grid.Cell);
         material.SetShaderParameter("chance", chance);
         material.SetShaderParameter("worn_places", wornPlaces!);
-        material.SetShaderParameter("lit_within", (form.Max - form.Min).Length() > SmallMetres ? 0.45f : 0.8f);
+        material.SetShaderParameter("lit_within", (form.Max - form.Min).Length() > SmallMetres ? surface.LitWithin : 0.8f);
         material.SetShaderParameter("handled", surface.Handled);
         material.SetShaderParameter("rained", surface.Rained);
         material.SetShaderParameter("fades", surface.Fades);
         material.SetShaderParameter("uneven", surface.Uneven);
         material.SetShaderParameter("welded", surface.Welded ? 1f : 0f);
         material.SetShaderParameter("burnt", surface.Burnt ? 1f : 0f);
+        material.SetShaderParameter("ore", surface.Ore ? 1f : 0f);
         if (slides is { } way)
         {
             material.SetShaderParameter("slides_along", WornSurfaces.Vector(way));

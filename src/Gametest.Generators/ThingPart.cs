@@ -42,6 +42,18 @@ public enum ThingTreatment
 
     /// <summary>What is far in and never sees light: the inside of a lock.</summary>
     Shade,
+
+    /// <summary>A pale coat inside a housing, laid there so that whoever works in it sees.</summary>
+    PaintedInside,
+
+    /// <summary>Steel that has been torn or sheared off: bright, and rough.</summary>
+    TornSteel,
+
+    /// <summary>What a machine has gathered, in grains, and is there for.</summary>
+    Ore,
+
+    /// <summary>The ground's own sand, blown up against what stands on it. It is drawn as the ground is.</summary>
+    Sand,
 }
 
 /// <summary>One body of a thing: closed, but possibly of several closed pieces, such as a row of bolts.</summary>

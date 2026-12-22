@@ -317,21 +317,42 @@ void fragment() {
 	}
 #ifdef PLAIN
 	if (burnt > 0.0) {
-		// The torch has left a rough dark lip: fine grooves through the plate and out over its edge, where the jet went, and slag that ran
-		// and froze. Both sorts of plate look along x, or nearly, so that the cut's own way is up or along z.
+		// The torch has left a rough dark lip that was melted and froze: through the plate it has drawn fine lines as it went, and slag has run over its border.
+		// Both sorts of plate look along x, or nearly, so that the cut's own way is up or along z.
 		bool up_along = abs(out_of.x) > 0.6 ? min(borders.x, borders.y) > min(borders.z, borders.w) : abs(out_of.y) < abs(out_of.z);
 		float along_cut = up_along ? at.y : at.z;
 		float across_cut = abs(out_of.x) > 0.6 ? (up_along ? at.z : at.y) : at.x;
-		vec4 groove = calm_noise(vec3(along_cut, across_cut * 0.07 + 3.0 * cloud.y, 7.0), 2.4, pixel);
-		vec4 slag = calm_noise(TURNED_A * at, 13.0, pixel);
-		float drop = ramp(0.6, 0.74, slag.x);
+		float through_it = 1.0 - ramp(0.35, 0.65, abs(out_of.x));
+		// The lines lag behind the flame, and so bend.
+		vec4 groove = calm_noise(vec3(along_cut + 0.006 * across_cut * across_cut, across_cut * 0.05 + 3.0 * cloud.y, 7.0), 2.9, pixel);
+		vec4 slag = calm_noise(TURNED_A * at, 17.0, pixel);
+		vec4 ripple = calm_noise(TURNED_B * at, 6.0, pixel);
+		float drop = ramp(0.56, 0.72, slag.x);
 		float seen = 1.0 - ramp(0.8, 2.4, pixel);
-		tone = mix(vec3(0.0145, 0.0155, 0.018), vec3(0.029, 0.031, 0.036), 0.5 * ramp(0.25, 0.85, groove.x) + 0.35 * drop) * (0.8 + 0.4 * cloud.x);
-		metal = 0.3;
-		rough = 0.58 + 0.25 * slag.y - 0.12 * drop;
+		vec3 lip_tone = mix(vec3(0.02, 0.021, 0.024), vec3(0.05, 0.052, 0.058), 0.4 * through_it * ramp(0.3, 0.8, groove.x) + 0.45 * drop + 0.3 * ripple.x) * (0.75 + 0.5 * cloud.x);
+		// Behind, the plate is as it came from the mill: bare, dark and quite even. It was never painted there, for nobody was to see it.
+		float mill = is_sheet * ramp(12.0, 34.0, from_border + 14.0 * (slag.y - 0.5));
+		tone = mix(lip_tone, mix(vec3(0.05, 0.056, 0.058), vec3(0.082, 0.087, 0.083), ramp(0.3, 0.75, 0.6 * blot.y + 0.25 * slag.z + 0.15 * ripple.y)) * (0.7 + 0.6 * cloud.y), mill);
+		metal = mix(0.45, 0.2, mill);
+		rough = mix(0.5 + 0.2 * slag.y - 0.16 * drop, 0.62 + 0.14 * (blot.x - 0.5), mill);
 		// The lip is melted round, and no edge of it is left sharp.
 		rounded *= 1.8;
-		bumps += seen * ((groove.y - 0.5) * (up_along ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0)) * 0.65 * (1.0 - 0.7 * drop) + (slag.xyz - 0.5) * 0.9 * drop);
+		vec3 grooves = (groove.y - 0.5) * (up_along ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0)) * 0.8 * through_it * (1.0 - 0.7 * drop);
+		bumps += seen * (1.0 - mill) * (grooves + (slag.xyz - 0.5) * 0.8 * drop + (ripple.xyz - 0.5) * 0.45);
+	}
+	if (ore > 0.0) {
+		// Grains as big as a thumb's nail, each with its own faces: most are dull stone, and what the harvester was after shines between them.
+		vec3 spread = TURNED_A * at + 17.0 * (calm_noise(TURNED_B * at, 13.0, pixel).xyz - 0.5);
+		vec3 grain_at = spread / 11.0;
+		vec3 cell = floor(grain_at);
+		vec4 a = texelFetch(chance, ivec3(cell) & ivec3(31), 0);
+		vec3 in_grain = abs(grain_at - cell - 0.5);
+		float gap = ramp(0.33, 0.5, max(in_grain.x, max(in_grain.y, in_grain.z)));
+		float rich = step(0.44, a.w);
+		tone = mix(vec3(0.075, 0.062, 0.05), mix(vec3(0.62, 0.3, 0.09), vec3(0.78, 0.5, 0.18), a.x), rich) * (1.0 - 0.75 * gap) * (0.6 + 0.8 * a.y);
+		metal = 0.9 * rich;
+		rough = mix(0.8, 0.24 + 0.2 * a.z, rich);
+		bumps += (a.xyz - 0.5) * 1.3 + (calm_noise(TURNED_B * at, 4.0, pixel).xyz - 0.5) * 0.7;
 	}
 #endif
 #endif
@@ -652,7 +673,7 @@ void fragment() {
 		if (rained * stands > 0.0) {
 			// From a seam above it runs a metre or so and thins out; where the form says that something drips, it is darkest.
 			float down = 0.5 + 0.8 * (band_down.x - 0.5) + 0.6 * (thread_down.x - 0.5);
-			float fed = 0.3 + 0.7 * (1.0 - ramp(80.0, 500.0 + 900.0 * fract(lot * 7.3), borders.x + 700.0 * (band_down.z - 0.5)));
+			float fed = 0.12 + 0.88 * (1.0 - ramp(60.0, 420.0 + 800.0 * fract(lot * 7.3), borders.x + 700.0 * (band_down.z - 0.5)));
 			float drips = around.b * (1.0 - soil);
 			run = ramp(0.47, 0.66, down) * fed * rained;
 			run = max(run, ramp(0.2, 0.75, drips + 0.9 * (0.6 * thread_down.y + 0.4 * band_down.y - 0.5)) * ramp(0.02, 0.2, drips));

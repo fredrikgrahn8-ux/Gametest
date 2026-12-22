@@ -16,7 +16,7 @@
 - On the bench only. `Match.cs`, `CrateView.cs` and `SiloView.cs` are not changed: putting the forms into the game is a decision and a pull request of its own, after the queue is played.
 - What carries meaning is seen from afar: a crate reads as something to lift, a silo as something to open, and its state from ten metres without a text.
 - Every part has a use. No glow, no text, no marks. Wear has a cause.
-- At most 900 triangles a crate and 6,000 the silo, built within the 100 ms of 17.10.
+- At most 900 triangles a crate and 8,000 the silo (6,000 until the second fresh eye; raised for the hole, 22 December 2026), built within the 100 ms of 17.10.
 - No texture files, no ready-made models. No locked path; today's sheets byte for byte; the weekly drills still apply.
 - A draft, stacked on the carbine family. No underscores in test names, no float `==`, 0 warnings.
 
@@ -64,3 +64,9 @@ What disturbs most: …
 - The forms in the game, in place of the boxes; the cut, the lock and the lift as movements.
 - The cell pack, the cassette, the tools and the suit, which are boxes too.
 - The rest of the abandoned harvester that the silo sits in.
+
+## Added on 22 December 2026, after the second fresh eye
+
+The hole in the front was what disturbed most, and how the lock is could hardly be told at ten metres. So the front is now cut by a hand in a hurry: the piece with the hatch has fallen and
+stands on a corner in the sand, the piece with the outer lock hangs by what was not cut. And the lock has something to hold: a yoke across the vessel on each worked side, on two rods outside
+the casing. It is up while the lock is shut, down at the casing when it is opened, and askew when it is broken.

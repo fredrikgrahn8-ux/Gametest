@@ -3,13 +3,13 @@ namespace Gametest.Generators;
 /// <summary>How the silo's lock is.</summary>
 public enum SiloLock
 {
-    /// <summary>The bar is across the vessel.</summary>
+    /// <summary>The bar is in its keeper, and the yoke across the vessel.</summary>
     Shut,
 
-    /// <summary>The lock is whole, and its bar drawn out and swung up in front of the casing.</summary>
+    /// <summary>The lock is whole, its bar drawn out and swung up in front of the casing, and the yoke let down from the vessel.</summary>
     Open,
 
-    /// <summary>The box is broken open with its cover standing out, and the bar has been sheared off and fallen out.</summary>
+    /// <summary>The box is broken open with its cover standing out, the bar has been sheared off and fallen out, and the yoke hangs askew.</summary>
     Broken,
 }
 

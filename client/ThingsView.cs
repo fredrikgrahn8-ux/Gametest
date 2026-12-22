@@ -139,7 +139,7 @@ public partial class ThingsView : VBoxContainer
     /// <summary>Everything made for the view goes with it.</summary>
     public override void _ExitTree()
     {
-        wanted?.Cancel();
+        GiveUp();
         DropShown();
         place?.Dispose();
         chance.Dispose();
@@ -156,8 +156,9 @@ public partial class ThingsView : VBoxContainer
     /// <returns>Null when it is shown or something else was asked for, and otherwise why it could not be.</returns>
     internal async Task<string?> Show(ThingChoice thing, SiloState state, bool goThere = false)
     {
-        wanted?.Cancel();
-        var mine = wanted = new CancellationTokenSource();
+        GiveUp();
+        wanted = new CancellationTokenSource();
+        var unwanted = wanted.Token;
         (asked, goesThere) = ((thing, state), goesThere || goThere);
         things.Select(ThingsShown.All.ToList().IndexOf(thing));
         states.Visible = thing.HasStates;
@@ -170,9 +171,9 @@ public partial class ThingsView : VBoxContainer
         try
         {
             var clock = System.Diagnostics.Stopwatch.StartNew();
-            var forms = await WorkedOut(thing, state, mine.Token);
+            var forms = await WorkedOut(thing, state, unwanted);
             var workedOut = clock.Elapsed.TotalMilliseconds;
-            if (mine.IsCancellationRequested)
+            if (unwanted.IsCancellationRequested)
             {
                 return null;
             }
@@ -198,7 +199,7 @@ public partial class ThingsView : VBoxContainer
         catch (Exception e)
         {
             // One that was overtaken says nothing: what is shown now is another.
-            if (mine.IsCancellationRequested)
+            if (unwanted.IsCancellationRequested)
             {
                 return null;
             }
@@ -210,13 +211,20 @@ public partial class ThingsView : VBoxContainer
         }
         finally
         {
-            if (wanted == mine)
+            // Unless it has been overtaken: then the source is another's.
+            if (!unwanted.IsCancellationRequested)
             {
-                wanted = null;
+                GiveUp();
             }
-
-            mine.Dispose();
         }
+    }
+
+    /// <summary>What is still worked out is no longer wanted. It goes on asking its token, which says so also when the source is gone.</summary>
+    private void GiveUp()
+    {
+        wanted?.Cancel();
+        wanted?.Dispose();
+        wanted = null;
     }
 
     /// <summary>The thing's forms, worked out beside the frames, after the one before has been finished or given up.</summary>
@@ -249,7 +257,7 @@ public partial class ThingsView : VBoxContainer
             {
                 var copy = new Node3D { Position = at };
                 one.AddChild(copy);
-                made[form].AddTo(copy, CopyOf(i));
+                made[form].AddTo(copy, CopyOf(i), place!.Ground);
             }
 
             if (forms.Length == 0)
