@@ -94,6 +94,7 @@ internal sealed class WornSurfaces : IDisposable
             Grain = 0.14f, Shine = 0.15f, Clings = 0.18f, Wears = new(1f, 0.6f, 0f, 1f),
         },
         [Treatment.Glass] = new(new("#1a2a3a", 0.6f, 0.05f), new("#1a2a3a", 0.6f, 0.05f), 0.05f) { Wears = Vector4.Zero },
+        [Treatment.RawSteel] = Steel("#726f69", 0.62f),
     };
 
     private readonly ImageTexture3D surroundings;

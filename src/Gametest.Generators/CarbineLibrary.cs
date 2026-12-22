@@ -22,15 +22,20 @@ public static class CarbineLibrary
     public static IReadOnlyList<CarbinePart> All { get; } =
     [
         CarbineHookStock.Part,
+        CarbineSolidStock.Part,
         CarbineOpenHandguard.Part,
+        CarbineRibbedHandguard.Part,
         CarbineTubeSight.Part,
+        CarbineGuardedSight.Part,
         CarbineRingedBrake.Part,
+        CarbineSquareBrake.Part,
     ];
 
     /// <summary>The examples; the first is the standard carbine.</summary>
     public static IReadOnlyList<CarbineExample> Examples { get; } =
     [
         new("standard", CarbineParts.Stored("stock-hook", "handguard-open", "sight-tube", "muzzle-rings"), "green"),
+        new("heavy", CarbineParts.Stored("stock-solid", "handguard-ribbed", "sight-guarded", "muzzle-square"), "dark grey over raw steel"),
     ];
 
     /// <summary>The standard carbine's parts.</summary>

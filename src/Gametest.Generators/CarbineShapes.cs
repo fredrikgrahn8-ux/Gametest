@@ -84,6 +84,128 @@ internal static class CarbineShapes
             Crease);
 
     /// <summary>
+    /// A flat plate that stands along the bore, cut to a convex outline of (x, y) seen from the side, between two distances to
+    /// the right. All round, the edges of its two sides are broken by a chamfer.
+    /// </summary>
+    internal static Mesh Plate(double from, double to, double chamfer, params (double X, double Y)[] outline)
+    {
+        var smaller = Inside(outline, chamfer);
+        Frame At(double z, (double X, double Y)[] points) => new(
+            new Vector3(0, 0, M(z)), Vector3.UnitX, Vector3.UnitY, [.. points.Select(p => (M(p.X), M(p.Y)))]);
+        return Loft.Between([At(from, smaller), At(from + chamfer, outline), At(to - chamfer, outline), At(to, smaller)], Crease);
+    }
+
+    /// <summary>A convex outline, counter-clockwise, with every side moved so far in.</summary>
+    private static (double X, double Y)[] Inside((double X, double Y)[] outline, double by) =>
+        [.. outline.Select((p, i) =>
+        {
+            var (before, after) = (outline[(i + outline.Length - 1) % outline.Length], outline[(i + 1) % outline.Length]);
+            (double X, double Y) Inwards((double X, double Y) a, (double X, double Y) b)
+            {
+                var (dx, dy) = (b.X - a.X, b.Y - a.Y);
+                var length = Math.Sqrt(dx * dx + dy * dy);
+                return (-dy / length, dx / length);
+            }
+
+            var (m, n) = (Inwards(before, p), Inwards(p, after));
+            var way = by / (1 + m.X * n.X + m.Y * n.Y);
+            return (p.X + (m.X + n.X) * way, p.Y + (m.Y + n.Y) * way);
+        })];
+
+    /// <summary>
+    /// A square block along the bore with chamfered corners and a round hole from end to end. Each section is so far
+    /// along the bore, half so high and wide, and has its corners cut by so much. From back to front.
+    /// </summary>
+    internal static Mesh Bored(double bore, params (double X, double Half, double Chamfer)[] sections)
+    {
+        const int corners = 8;
+        const int round = 16;
+        // Counter-clockwise seen from the front: two corners in each quarter, and four points of the hole, of which the
+        // two in the middle are inside the corners.
+        var outside = sections.Select(s => Enumerable.Range(0, corners).Select(k =>
+        {
+            var (y, z) = k % 2 == 0 ? (s.Half, s.Half - s.Chamfer) : (s.Half - s.Chamfer, s.Half);
+            for (var quarter = 0; quarter < k / 2; quarter++)
+            {
+                (y, z) = (-z, y);
+            }
+
+            return new Vec(s.X, y, z);
+        }).ToArray()).ToArray();
+        var around = Enumerable.Range(0, round).Select(k => Math.SinCos(2 * Math.PI * (k + 0.5) / round)).ToArray();
+        Vec Hole(double x, int k) => new(x, bore * around[k % round].Cos, bore * around[k % round].Sin);
+        static int Inside(int corner) => corner / 2 * 4 + 1 + corner % 2;
+
+        var mesh = new MeshBuilder();
+        int Point(Vec p, Vec n) => mesh.Vertex(M(p.X), M(p.Y), M(p.Z), (float)n.X, (float)n.Y, (float)n.Z);
+        void Flat(Vec n, Vec a, Vec b, Vec c) => mesh.Triangle(Point(a, n), Point(b, n), Point(c, n));
+
+        for (var i = 1; i < sections.Length; i++)
+        {
+            var (back, front) = (outside[i - 1], outside[i]);
+            for (var k = 0; k < corners; k++)
+            {
+                var next = (k + 1) % corners;
+                var normal = (back[next] - back[k]).Cross(front[k] - back[k]).Unit();
+                var (a, b, c, d) = (Point(back[k], normal), Point(back[next], normal), Point(front[k], normal), Point(front[next], normal));
+                mesh.Triangle(a, b, c);
+                mesh.Triangle(c, b, d);
+            }
+        }
+
+        var (first, last) = (sections[0].X, sections[^1].X);
+        for (var k = 0; k < round; k++)
+        {
+            Vec Inwards(int point) => new(0, -around[point % round].Cos, -around[point % round].Sin);
+            var (a, b) = (Point(Hole(first, k), Inwards(k)), Point(Hole(first, k + 1), Inwards(k + 1)));
+            var (c, d) = (Point(Hole(last, k), Inwards(k)), Point(Hole(last, k + 1), Inwards(k + 1)));
+            mesh.Triangle(a, c, b);
+            mesh.Triangle(b, c, d);
+        }
+
+        // The ends: between two corners the hole's points are shared out on both, those before the middle on the first.
+        foreach (var (x, ring, front) in new[] { (first, outside[0], false), (last, outside[^1], true) })
+        {
+            void Face(Vec a, Vec b, Vec c)
+            {
+                if (front)
+                {
+                    Flat(new Vec(1, 0, 0), a, b, c);
+                }
+                else
+                {
+                    Flat(new Vec(-1, 0, 0), a, c, b);
+                }
+            }
+
+            for (var k = 0; k < corners; k++)
+            {
+                var (from, to) = (Inside(k), Inside(k) + (k % 2 == 0 ? 1 : 3));
+                var middle = (from + to) / 2;
+                Face(ring[k], ring[(k + 1) % corners], Hole(x, middle));
+                for (var h = from; h < to; h++)
+                {
+                    Face(ring[h < middle ? k : (k + 1) % corners], Hole(x, h + 1), Hole(x, h));
+                }
+            }
+        }
+
+        return mesh.Build();
+    }
+
+    /// <summary>
+    /// A weld bead: a thin round string along a path, in the corner where two plates meet. Its ends run into something.
+    /// </summary>
+    internal static Mesh Bead(double radius, params Vector3[] path) =>
+        Sweep.Along(path, Profiles.Ellipse(M(2 * radius), M(2 * radius), 6), 65f, Vector3.One);
+
+    /// <summary>A bolt with six flat sides, square to the bore, from one distance to the right to another.</summary>
+    internal static Mesh Bolt((double X, double Y) point, double radius, double from, double to) => Loft.Between(
+        [.. new[] { from, to }.Select(z => new Frame(
+            At(point.X, point.Y, z), Vector3.UnitX, Vector3.UnitY, Profiles.Ellipse(M(2 * radius), M(2 * radius), 6)))],
+        Crease);
+
+    /// <summary>
     /// A level section at y: a rounded box round x, half its length fore and aft and half its width to each side.
     /// </summary>
     internal readonly record struct Level(double Y, double X, double HalfLength, double Half, double Radius);

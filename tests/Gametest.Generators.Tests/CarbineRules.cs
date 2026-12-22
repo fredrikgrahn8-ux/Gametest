@@ -373,8 +373,11 @@ internal sealed class CarbineRules
         var aim = new Vector3((float)x, (float)y, 0) * Millimetre;
         var tip = new WearPlace("aim", WearCause.Hands, aim, aim, 1, 1);
         return MathF.Abs(aim.Y - height) <= within
-            && own.Any(b => MeshGeometry.Inside(b.Solid, aim) || MeshGeometry.Nearest(tip, b.Solid) <= within);
+            && own.Any(b => Holds(b, aim) || MeshGeometry.Nearest(tip, b.Solid) <= within);
     }
+
+    /// <summary>Whether a point is inside any of a body's pieces, which may be inside each other.</summary>
+    private bool Holds(Body body, Vector3 point) => body.Pieces.Any(k => MeshGeometry.Inside(pieces[k].Solid, point));
 
     /// <summary>Whether the sight's foot is over all of the rail that has no teeth for it, down past where their tops were.</summary>
     private bool CoversTheRail(double bare, Body[] own)
@@ -384,7 +387,7 @@ internal sealed class CarbineRules
             foreach (var z in new[] { -9f, 0.1f, 9f })
             {
                 var point = new Vector3((float)(layout.Receiver / 2 + x), (float)layout.RailTop - 0.5f, z) * Millimetre;
-                if (!own.Any(b => MeshGeometry.Inside(b.Solid, point)))
+                if (!own.Any(b => Holds(b, point)))
                 {
                     return false;
                 }

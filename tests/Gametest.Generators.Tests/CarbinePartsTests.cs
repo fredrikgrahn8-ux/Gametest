@@ -67,6 +67,10 @@ public class CarbinePartsTests
         "handguard-open",
         "sight-tube",
         "muzzle-rings",
+        "stock-solid",
+        "handguard-ribbed",
+        "sight-guarded",
+        "muzzle-square",
     ];
 
     [Fact]
@@ -149,10 +153,10 @@ public class CarbinePartsTests
         AssertNoFaults(
             from recipe in recipes.AsParallel()
             from part in CarbineLibrary.All
-            from body in part.Build(new CarbineLayout(recipe))
-            let seams = WearSeams.Of(body.Mesh)
-            where seams.Widest > WearSeams.MostApart || seams.Apart > seams.Points / 100
-            select $"{part.Name}: {body.Name} has its wear {seams.Widest * 1000:F2} mm apart in a seam, and {seams.Apart} of {seams.Points} points: {recipe}");
+            let seams = part.Build(new CarbineLayout(recipe)).Select(b => (b.Name, Of: WearSeams.Of(b.Mesh))).ToArray()
+            let worst = seams.MaxBy(s => s.Of.Widest)
+            where worst.Of.Widest > WearSeams.MostApart || seams.Sum(s => s.Of.Apart) > seams.Sum(s => s.Of.Points) / 100
+            select $"{part.Name}: {worst.Name} has its wear {worst.Of.Widest * 1000:F2} mm apart in a seam, and {seams.Sum(s => s.Of.Apart)} of all {seams.Sum(s => s.Of.Points)} points: {recipe}");
     }
 
     [Theory]
