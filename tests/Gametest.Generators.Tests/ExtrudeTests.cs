@@ -85,6 +85,7 @@ public class ExtrudeTests
     {
         "square" => UnitSquare,
         "slanted" => Slanted,
+        "hexagon" => [.. Enumerable.Range(0, 6).Select(i => (MathF.Cos(i * MathF.PI / 3), MathF.Sin(i * MathF.PI / 3)))],
         _ => [(0, 0), (2, 0), (0, 1)],
     };
 
@@ -135,23 +136,76 @@ public class ExtrudeTests
     public void RimmedPrismBendsOnlyItsOuterNormals(string name)
     {
         var plain = Extrude.Prism(Outline(name), 0.5f);
-        var corners = MeshAssert.Positions(plain).ToHashSet();
+        var corners = MeshAssert.Positions(plain).Distinct().ToArray();
         var planes = Planes(plain);
         var rimmed = Extrude.RimmedPrism(Outline(name), 0.5f, 0.1f);
 
-        var inner = 0;
+        // How many vertices lie on one, two and three of the prism's faces.
+        var on = new int[4];
         foreach (var (p, n) in MeshAssert.Positions(rimmed).Zip(MeshAssert.Normals(rimmed)))
         {
             var faces = planes.Where(f => Math.Abs(Vector3.Dot(f.Normal, p) - f.Distance) < 1e-6f).ToArray();
-            Assert.Equal(corners.Contains(p) ? 3 : 1, faces.Length);
-            inner += faces.Length == 1 ? 1 : 0;
+            on[faces.Length]++;
+            var toCorner = corners.Min(c => Vector3.Distance(c, p));
+            Assert.Equal(faces.Length switch { 3 => 0f, 2 => 0.1f, _ => Math.Max(toCorner, 0.1f) }, toCorner, 1e-6f);
             var expected = Vector3.Normalize(faces.Aggregate(Vector3.Zero, (sum, f) => sum + f.Normal));
             Assert.True(Vector3.Distance(expected, n) < 1e-6f, $"the normal at {p} is {n}, not {expected}");
         }
 
-        // Every corner of every face has its inner point: a cap one for each side, a side four.
+        // Every corner of every face (a cap has one for each side, a side four) has itself, its inner point and the
+        // two points a rim's width along the edges from it.
         var sides = planes.Length - 2;
-        Assert.Equal(2 * sides + 4 * sides, inner);
+        var faceCorners = 2 * sides + 4 * sides;
+        Assert.Equal([0, faceCorners, 2 * faceCorners, faceCorners], on);
+    }
+
+    [Theory]
+    [MemberData(nameof(Outlines))]
+    public void AlongAnEdgeTheNormalIsConstantBetweenTheCorners(string name)
+    {
+        const float rim = 0.1f;
+        var plain = Extrude.Prism(Outline(name), 0.5f);
+        var corners = MeshAssert.Positions(plain).Distinct().ToArray();
+        var planes = Planes(plain);
+
+        var checkedPoints = 0;
+        foreach (var (p, n) in Samples(Extrude.RimmedPrism(Outline(name), 0.5f, rim)))
+        {
+            var faces = planes.Where(f => Math.Abs(Vector3.Dot(f.Normal, p) - f.Distance) < 1e-6f).ToArray();
+            if (faces.Length != 2 || corners.Any(c => Vector3.Distance(c, p) < rim - 1e-5f))
+            {
+                continue;
+            }
+
+            checkedPoints++;
+            var expected = Vector3.Normalize(faces[0].Normal + faces[1].Normal);
+            Assert.True(Vector3.Distance(expected, n) < 1e-5f, $"the normal at {p} is {n}, not {expected}");
+        }
+
+        Assert.True(checkedPoints > 0, "no point on an edge was checked");
+    }
+
+    [Fact]
+    public void TheBandFadesTheSameWayAllAlongAnEdge()
+    {
+        // On a cube, in from the front's right edge, clear of its two corners.
+        const float rim = 0.1f;
+        var bent = Vector3.Normalize(new Vector3(1, 0, 1));
+        var checkedPoints = 0;
+        foreach (var (p, n) in Samples(Extrude.RimmedPrism(UnitSquare, 0.5f, rim)))
+        {
+            var inwards = 1 - p.X;
+            if (p.Z < 0.5f - 1e-6f || inwards > rim || inwards < 1e-6f || Math.Abs(p.Y - 0.5f) > 0.5f - rim)
+            {
+                continue;
+            }
+
+            checkedPoints++;
+            var expected = Vector3.Lerp(bent, Vector3.UnitZ, inwards / rim);
+            Assert.True(Vector3.Distance(expected, n) < 1e-5f, $"the normal at {p} is {n}, not {expected}");
+        }
+
+        Assert.True(checkedPoints > 0, "no point in the band was checked");
     }
 
     [Fact]
@@ -170,6 +224,7 @@ public class ExtrudeTests
 
     [Theory]
     [InlineData("square", 1f, 0.5f)] // two bands meet in the middle of a side's length
+    [InlineData("hexagon", 1f, 0.5f)] // the same with room to spare on the cap, whose inner sides are still 0.42
     [InlineData("square", 0.1f, 0.1f)] // and of its depth
     [InlineData("triangle", 1f, 0.4f)] // the cap's inner part is gone (its inscribed circle is 0.38) with every side long enough
     [InlineData("square", 1f, 5f)]
@@ -212,6 +267,26 @@ public class ExtrudeTests
         Assert.Throws<ArgumentException>(() => Extrude.RimmedPrism([(0, 0), (1, 0)], 0.5f, 0.1f));
         Assert.Throws<ArgumentOutOfRangeException>(() => Extrude.RimmedPrism(UnitSquare, 0f, 0.1f));
         Assert.Throws<ArgumentNullException>(() => Extrude.RimmedPrism(null!, 0.5f, 0.1f));
+    }
+
+    /// <summary>Points spread over every triangle, its sides included, with the normal as it is shaded there.</summary>
+    private static IEnumerable<(Vector3 Position, Vector3 Normal)> Samples(Mesh mesh)
+    {
+        const int steps = 8;
+        var p = MeshAssert.Positions(mesh).ToArray();
+        var n = MeshAssert.Normals(mesh).ToArray();
+        for (var t = 0; t < mesh.Indices.Length; t += 3)
+        {
+            var (a, b, c) = (mesh.Indices[t], mesh.Indices[t + 1], mesh.Indices[t + 2]);
+            for (var i = 0; i <= steps; i++)
+            {
+                for (var j = 0; j <= steps - i; j++)
+                {
+                    var (u, v) = (i / (float)steps, j / (float)steps);
+                    yield return (p[a] * (1 - u - v) + p[b] * u + p[c] * v, n[a] * (1 - u - v) + n[b] * u + n[c] * v);
+                }
+            }
+        }
     }
 
     /// <summary>The planes of a convex mesh with flat normals, each once.</summary>

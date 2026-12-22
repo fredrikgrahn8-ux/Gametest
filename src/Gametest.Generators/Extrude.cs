@@ -55,8 +55,9 @@ public static class Extrude
 
     /// <summary>
     /// The same prism with edges that look softened: every cap and side has a band of width <paramref name="rim"/>
-    /// along its border, where the normals bend towards the faces it meets. Only the normals bend. Every point lies
-    /// in the plain prism's faces, so its outline from any side is the plain prism's.
+    /// along its border, where the normals bend towards the faces it meets. Along an edge the bend is the same all the
+    /// way, but for the last rim's width at each corner, where the third face comes in. Only the normals bend: every
+    /// point lies in the plain prism's faces, so its outline from any side is the plain prism's.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The rim is not positive, or so wide that a band would fold over itself.</exception>
     public static Mesh RimmedPrism(IReadOnlyList<(float X, float Y)> outline, float halfWidth, float rim)
@@ -71,46 +72,58 @@ public static class Extrude
         }
 
         var n = points.Length;
-        var normals = new (float X, float Y)[n];
+        var normals = new Vector3[n];
         for (var i = 0; i < n; i++)
         {
-            normals[i] = SideNormal(points[i], points[(i + 1) % n]);
+            var (x, y) = SideNormal(points[i], points[(i + 1) % n]);
+            normals[i] = new Vector3(x, y, 0);
         }
 
-        // Where the prism's faces meet: each corner on the front, bent between its two sides and the cap. The corner
-        // behind it differs only in the sign of z.
-        var corners = new Vector3[n];
-        var bent = new Vector3[n];
+        // The points where faces meet are made once and used by every face that has them, so that no hole can open
+        // between two faces. Those of the front come three a corner: the corner, and the two points on the edge after
+        // it that are a rim's width from the edge's ends. Behind, they differ only in the sign of z. The upright edge
+        // at each corner has its own two, of which this is the front one.
+        var innerZ = halfWidth - rim;
+        var front = new Point[3 * n];
+        var upright = new Point[n];
         var inset = new Vector3[n];
         for (var i = 0; i < n; i++)
         {
+            var next = (i + 1) % n;
             var before = normals[(i + n - 1) % n];
             var after = normals[i];
-            var (x, y) = InsetCorner(points[(i + n - 1) % n], points[i], points[(i + 1) % n], rim);
-            corners[i] = new Vector3(points[i].X, points[i].Y, halfWidth);
+            var a = new Vector3(points[i].X, points[i].Y, halfWidth);
+            var b = new Vector3(points[next].X, points[next].Y, halfWidth);
+            // Along the edge, which is the normal turned a quarter counter-clockwise.
+            var step = new Vector3(-after.Y, after.X, 0) * rim;
+            front[3 * i] = new Point(a, Vector3.Normalize(before + after + Vector3.UnitZ));
+            front[3 * i + 1] = new Point(a + step, Vector3.Normalize(after + Vector3.UnitZ));
+            front[3 * i + 2] = new Point(b - step, front[3 * i + 1].Normal);
+            upright[i] = new Point(a with { Z = innerZ }, Vector3.Normalize(before + after));
+            var (x, y) = InsetCorner(points[(i + n - 1) % n], points[i], points[next], rim);
             inset[i] = new Vector3(x, y, halfWidth);
-            bent[i] = Vector3.Normalize(new Vector3(before.X + after.X, before.Y + after.Y, 1));
         }
 
         var mesh = new MeshBuilder();
-        Face(mesh, corners, bent, inset, Vector3.UnitZ);
-        Face(mesh, Behind(corners), Behind(bent), Behind(inset), -Vector3.UnitZ);
-
-        var innerZ = halfWidth - rim;
+        Face(mesh, front, inset, Vector3.UnitZ);
+        Face(mesh, TurnedRound([.. front.Select(Mirror)]), TurnedRound([.. inset.Select(Mirror)]), -Vector3.UnitZ);
         for (var i = 0; i < n; i++)
         {
             var next = (i + 1) % n;
-            var normal = new Vector3(normals[i].X, normals[i].Y, 0);
-            // Along the edge, which is the normal turned a quarter counter-clockwise.
-            var step = new Vector3(-normal.Y, normal.X, 0) * rim;
-            var a = corners[i] + step;
-            var b = corners[next] - step;
+            var (a, start, end, b) = (front[3 * i], front[3 * i + 1], front[3 * i + 2], front[3 * next]);
             Face(
                 mesh,
-                [Mirror(corners[i]), Mirror(corners[next]), corners[next], corners[i]],
-                [Mirror(bent[i]), Mirror(bent[next]), bent[next], bent[i]],
-                [a with { Z = -innerZ }, b with { Z = -innerZ }, b with { Z = innerZ }, a with { Z = innerZ }],
-                normal);
+                [
+                    Mirror(a), Mirror(start), Mirror(end),
+                    Mirror(b), Mirror(upright[next]), upright[next],
+                    b, end, start,
+                    a, upright[i], Mirror(upright[i]),
+                ],
+                [
+                    start.Position with { Z = -innerZ }, end.Position with { Z = -innerZ },
+                    end.Position with { Z = innerZ }, start.Position with { Z = innerZ },
+                ],
+                normals[i]);
         }
 
         return mesh.Build();
@@ -175,7 +188,7 @@ public static class Extrude
 
     /// <summary>
     /// Whether every inner edge keeps its direction and a length. On a side both rims are taken off its length and its
-    /// depth. On a cap a convex outline moved inwards is still convex, with as many corners, just as long as none of
+    /// depth, which is also what is left between the two points on each edge of the prism. On a cap a convex outline moved inwards is still convex, with as many corners, just as long as none of
     /// its edges has shrunk to nothing.
     /// </summary>
     private static bool Fits((float X, float Y)[] points, float halfWidth, float rim)
@@ -229,25 +242,24 @@ public static class Extrude
     }
 
     /// <summary>
-    /// One flat face: the inner polygon with the face's own normal, and the band from it out to the border. Both
-    /// polygons are counter-clockwise seen from outside, with corner answering to corner.
+    /// One flat face: the inner polygon with the face's own normal, a straight strip along each edge, and a patch in
+    /// each corner. Both polygons are counter-clockwise seen from outside. The border has three points for each inner
+    /// one: the corner, and the two points on the edge after it.
     /// </summary>
-    private static void Face(MeshBuilder mesh, Vector3[] border, Vector3[] bent, Vector3[] inner, Vector3 normal)
+    private static void Face(MeshBuilder mesh, Point[] border, Vector3[] inner, Vector3 normal)
     {
-        var n = border.Length;
-        var outside = new int[n];
-        var inside = new int[n];
-        for (var i = 0; i < n; i++)
-        {
-            outside[i] = Vertex(mesh, border[i], bent[i]);
-            inside[i] = Vertex(mesh, inner[i], normal);
-        }
-
+        var outside = border.Select(p => Vertex(mesh, p)).ToArray();
+        var inside = inner.Select(p => Vertex(mesh, new Point(p, normal))).ToArray();
+        var n = inside.Length;
         for (var i = 0; i < n; i++)
         {
             var next = (i + 1) % n;
-            mesh.Triangle(outside[i], outside[next], inside[next]);
-            mesh.Triangle(outside[i], inside[next], inside[i]);
+            var (corner, start, end) = (outside[3 * i], outside[3 * i + 1], outside[3 * i + 2]);
+            var endBefore = outside[(3 * i + 3 * n - 1) % (3 * n)];
+            mesh.Triangle(inside[i], endBefore, corner);
+            mesh.Triangle(inside[i], corner, start);
+            mesh.Triangle(start, end, inside[next]);
+            mesh.Triangle(start, inside[next], inside[i]);
         }
 
         for (var i = 1; i < n - 1; i++)
@@ -256,10 +268,16 @@ public static class Extrude
         }
     }
 
-    private static int Vertex(MeshBuilder mesh, Vector3 p, Vector3 n) => mesh.Vertex(p.X, p.Y, p.Z, n.X, n.Y, n.Z);
+    private static int Vertex(MeshBuilder mesh, Point p) =>
+        mesh.Vertex(p.Position.X, p.Position.Y, p.Position.Z, p.Normal.X, p.Normal.Y, p.Normal.Z);
 
     private static Vector3 Mirror(Vector3 v) => v with { Z = -v.Z };
 
-    /// <summary>The front cap's points or normals on the back cap, turned round to stay counter-clockwise from outside.</summary>
-    private static Vector3[] Behind(Vector3[] front) => [.. front.Reverse().Select(Mirror)];
+    private static Point Mirror(Point p) => new(Mirror(p.Position), Mirror(p.Normal));
+
+    /// <summary>The loop the other way round from the same first point: a mirrored face stays counter-clockwise.</summary>
+    private static T[] TurnedRound<T>(T[] loop) => [loop[0], .. loop.Skip(1).Reverse()];
+
+    /// <summary>A point of the surface and the normal it is shaded with.</summary>
+    private readonly record struct Point(Vector3 Position, Vector3 Normal);
 }
