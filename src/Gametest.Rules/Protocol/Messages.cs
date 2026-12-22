@@ -5,7 +5,7 @@ namespace Gametest.Rules.Protocol;
 /// <summary>Constants both sides of the wire agree on.</summary>
 public static class Protocol
 {
-    public const int Version = 15;
+    public const int Version = 20;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
 
@@ -47,19 +47,39 @@ public readonly record struct State(
 [UnionTag(typeof(GiveThing), 19)]
 [UnionTag(typeof(BackpackNow), 20)]
 [UnionTag(typeof(PlaceThing), 21)]
+[UnionTag(typeof(JobNow), 22)]
+[UnionTag(typeof(UseAbility), 23)]
+[UnionTag(typeof(AbilityUsed), 24)]
 public interface IMessage
 {
 }
 
 /// <summary>
 /// Client to server, unreliable: the client's own state. <paramref name="Lamp"/> is whether the player wants the lamp
-/// on; false from an older sender.
+/// on; false from an older sender. <paramref name="Work"/> holds two values packed in one byte so that a player's
+/// state stays within 24 bytes: <c>way * 2 + (working ? 1 : 0)</c>, where <see cref="Working"/> is whether the work
+/// key is held and <see cref="Way"/> is the way the player wants to work, a <c>Gametest.Logic.Work.WorkWay</c> as a
+/// byte (0 safe, 1 quiet, 2 fast). 0 from an older sender: not working, safe. Build one with <see cref="Of"/>.
 /// </summary>
 [MessagePackObject]
 public sealed record PlayerState(
     [property: Key(0)] uint Turn,
     [property: Key(1)] State State,
-    [property: Key(2)] bool Lamp = false) : IMessage;
+    [property: Key(2)] bool Lamp = false,
+    [property: Key(3)] byte Work = 0) : IMessage
+{
+    /// <summary>Whether the work key is held.</summary>
+    [IgnoreMember]
+    public bool Working => (Work & 1) != 0;
+
+    /// <summary>The way the player wants to work, as a byte; a value above 2 is not a way.</summary>
+    [IgnoreMember]
+    public byte Way => (byte)(Work >> 1);
+
+    /// <summary>A state with the work key and the wanted way packed into <see cref="Work"/>.</summary>
+    public static PlayerState Of(uint turn, State state, bool lamp, bool working, byte way) =>
+        new(turn, state, lamp, (byte)((way * 2) + (working ? 1 : 0)));
+}
 
 /// <summary>
 /// Server to client, reliable: the answer to a login. <paramref name="Helmet"/> is the player's own helmet, a
@@ -77,7 +97,8 @@ public sealed record Welcome(
     [property: Key(5)] uint DayMs = 0,
     [property: Key(6)] bool DayFixed = false,
     [property: Key(7)] byte Weather = 0,
-    [property: Key(8)] bool WorkSites = false) : IMessage;
+    [property: Key(8)] bool WorkSites = false,
+    [property: Key(9)] bool Silo = false) : IMessage;
 
 /// <summary>
 /// One other player's state in a <see cref="WorldState"/>: <paramref name="NoticesYou"/> is how this other takes in
@@ -430,7 +451,64 @@ public sealed record PlaceThing(
     [property: Key(0)] int ThingId,
     [property: Key(1)] byte Place) : IMessage;
 
-/// <summary>Why the server refused a <see cref="PickUp"/>, <see cref="PutDown"/>, <see cref="GiveThing"/> or <see cref="PlaceThing"/>, as a byte in <see cref="BackpackNow"/>.</summary>
+/// <summary>
+/// Server to client, reliable: how the player's job at the silo stands, sent when the step, the working or the reason
+/// for pausing changes. <paramref name="StepsDone"/> is 0 to 4; <paramref name="TurnsIntoStep"/> the turns of the
+/// current step done, 0 when all four are done; <paramref name="Working"/> whether work counted on the last turn;
+/// <paramref name="Pause"/> a <see cref="JobPause"/> as a byte; <paramref name="Way"/> the way the server counts the
+/// work in, a <c>Gametest.Logic.Work.WorkWay</c> as a byte (0 safe, 1 quiet, 2 fast), 0 from an older sender;
+/// <paramref name="Ore"/> the silo's ore as the cell server counts it, -1 from an older sender (the client then shows
+/// the full silo); <paramref name="Disturbance"/> the disturbance of the current step that is counting, answered or
+/// went off, a <c>Gametest.Logic.Work.DisturbanceKind</c> as a byte (0 none); <paramref name="DisturbancePhase"/> where
+/// the player stands to it, a <c>Gametest.Logic.Work.DisturbancePhase</c> as a byte (0 ahead, 1 counting, 2 answered,
+/// 3 went off); <paramref name="Alarm"/> whether the player's alarm sounds. The last three are 0, 0 and false from an
+/// older sender. Also sent when the disturbance, its phase or the alarm changes.
+/// </summary>
+[MessagePackObject]
+public sealed record JobNow(
+    [property: Key(0)] byte StepsDone,
+    [property: Key(1)] int TurnsIntoStep,
+    [property: Key(2)] bool Working,
+    [property: Key(3)] byte Pause,
+    [property: Key(4)] byte Way = 0,
+    [property: Key(5)] int Ore = -1,
+    [property: Key(6)] byte Disturbance = 0,
+    [property: Key(7)] byte DisturbancePhase = 0,
+    [property: Key(8)] bool Alarm = false) : IMessage;
+
+/// <summary>
+/// Client to server, reliable: press the ability <paramref name="Slot"/> (1 or 2) of the tool <paramref name="ThingId"/>,
+/// which must be in the player's tool hand. The answer is an <see cref="AbilityUsed"/>, or a <see cref="BackpackNow"/>
+/// with a refusal.
+/// </summary>
+[MessagePackObject]
+public sealed record UseAbility(
+    [property: Key(0)] int ThingId,
+    [property: Key(1)] byte Slot) : IMessage;
+
+/// <summary>
+/// Server to client, reliable, to the presser only: the press of the ability <paramref name="Slot"/> of the tool
+/// <paramref name="ThingId"/> was heard. It changes nothing else.
+/// </summary>
+[MessagePackObject]
+public sealed record AbilityUsed(
+    [property: Key(0)] int ThingId,
+    [property: Key(1)] byte Slot) : IMessage;
+
+/// <summary>Why held work counts nothing, as a byte in <see cref="JobNow"/>.</summary>
+public enum JobPause : byte
+{
+    /// <summary>Nothing pauses the work.</summary>
+    None = 0,
+
+    /// <summary>The player is beyond the silo's reach.</summary>
+    OutOfReach = 1,
+
+    /// <summary>The player is walking.</summary>
+    NotStill = 2,
+}
+
+/// <summary>Why the server refused a <see cref="PickUp"/>, <see cref="PutDown"/>, <see cref="GiveThing"/>, <see cref="PlaceThing"/> or <see cref="UseAbility"/>, as a byte in <see cref="BackpackNow"/>.</summary>
 public enum ThingRefusal : byte
 {
     /// <summary>Nothing was refused.</summary>
@@ -465,6 +543,12 @@ public enum ThingRefusal : byte
 
     /// <summary>Thing 0 was asked for, and nothing in the backpack goes there.</summary>
     NothingGoesThere = 10,
+
+    /// <summary>The thing is not in the tool hand.</summary>
+    NotInHand = 11,
+
+    /// <summary>The tool has no ability in that slot (not 1 or 2).</summary>
+    NoSuchAbility = 12,
 }
 
 /// <summary>

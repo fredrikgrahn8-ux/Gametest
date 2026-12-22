@@ -3,13 +3,16 @@ using System.Globalization;
 namespace Gametest.Logic.Ledger;
 
 /// <summary>
-/// What a transfer moves: <see cref="Cells"/>, the money (a thing's charge is counted in cells, one cell a Wh), or one thing, written <c>crate-&lt;id&gt;</c> with a positive id
+/// What a transfer moves: <see cref="Cells"/>, the money, <see cref="Ore"/>, a count that never lies on the ground, (a thing's charge is counted in cells, one cell a Wh), or one thing, written <c>crate-&lt;id&gt;</c> with a positive id
 /// in plain digits. A thing is moved one at a time and is held by at most one account.
 /// </summary>
 public static class LedgerAssets
 {
     /// <summary>The money; every transfer that names no asset moves cells.</summary>
     public const string Cells = "cells";
+
+    /// <summary>Ore, counted whole: it lies in a thing's account or a player's, never on the ground, and is lost to a sink.</summary>
+    public const string Ore = "ore";
 
     private const string CratePrefix = "crate-";
 
@@ -22,10 +25,10 @@ public static class LedgerAssets
         return CratePrefix + id.ToString(CultureInfo.InvariantCulture);
     }
 
-    /// <summary>Whether an asset is <see cref="Cells"/> or a well-formed thing.</summary>
+    /// <summary>Whether an asset is <see cref="Cells"/>, <see cref="Ore"/> or a well-formed thing.</summary>
     /// <param name="asset">The asset text.</param>
     /// <returns>True when the ledger may book it.</returns>
-    public static bool IsValid(string? asset) => asset == Cells || IsThing(asset);
+    public static bool IsValid(string? asset) => asset == Cells || asset == Ore || IsThing(asset);
 
     /// <summary>Whether an asset is a well-formed thing: <c>crate-</c> and an id from 1 to <see cref="int.MaxValue"/> without leading zeros.</summary>
     /// <param name="asset">The asset text.</param>

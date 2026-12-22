@@ -38,4 +38,18 @@ public class GearThingsTests
 
         Assert.NotEqual(GearThings.TestTool, GearThings.TestSuit);
     }
+
+    [Fact]
+    public void TheTorchMeasuresAsItsTableSays()
+    {
+        var m = CrateMeasures.Of(GearThings.CuttingTorch);
+        Assert.Equal(new CrateMeasures(500, 200, 150, 3391, 15_000, 1000), m);
+    }
+
+    [Fact]
+    public void TheTorchIsNotTheTestToolOrTheSuit()
+    {
+        Assert.NotEqual(GearThings.TestTool, GearThings.CuttingTorch);
+        Assert.NotEqual(GearThings.TestSuit, GearThings.CuttingTorch);
+    }
 }

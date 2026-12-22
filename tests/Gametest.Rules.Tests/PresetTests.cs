@@ -53,6 +53,13 @@ public class PresetTests
     }
 
     [Fact]
+    public void ASiloFlagGivesASiloAndAPresetWithoutOneHasNone()
+    {
+        Assert.True(Preset.Parse("{ \"name\": \"x\", \"silo\": true, \"places\": [ { \"xCm\": 0, \"zCm\": 0, \"headingCentiDegrees\": 0 } ] }").Silo);
+        Assert.False(Preset.Parse("{ \"name\": \"x\", \"places\": [ { \"xCm\": 0, \"zCm\": 0, \"headingCentiDegrees\": 0 } ] }").Silo);
+    }
+
+    [Fact]
     public void AnOlderPresetHasNoWorkSites()
     {
         var json = File.ReadAllText(Path.Combine(RepoRoot(), "cluster", "presets", "two-close.json"));
@@ -428,8 +435,17 @@ public class PresetTests
     [Theory]
     [InlineData("tool")]
     [InlineData("suit")]
+    [InlineData("torch")]
     public void AChargeOnAToolOrASuitIsRefused(string recipe) =>
         Assert.Throws<InvalidDataException>(() => Preset.Parse("{" + OnePlace + $$""", "crates": [ { "xCm": 1, "zCm": 2, "recipe": "{{recipe}}", "chargeWh": 5 } ] }"""));
+
+    [Fact]
+    public void ATorchRecipeParses()
+    {
+        var preset = Preset.Parse("{" + OnePlace + """, "crates": [ { "xCm": 1, "zCm": 2, "recipe": "torch" } ] }""");
+
+        Assert.Equal(GearThings.CuttingTorch, preset.Crates[0].Recipe);
+    }
 
     [Fact]
     public void AnUnknownRecipeIsRefusedWithTheNewList()
@@ -437,6 +453,6 @@ public class PresetTests
         var refusal = Assert.Throws<InvalidDataException>(() => Preset.Parse("{" + OnePlace + """, "crates": [ { "xCm": 1, "zCm": 2, "recipe": "spade" } ] }"""));
 
         Assert.Contains("\"spade\"", refusal.Message, StringComparison.Ordinal);
-        Assert.EndsWith("it can be first, heavy, pack, cassette, tool or suit.", refusal.Message, StringComparison.Ordinal);
+        Assert.EndsWith("it can be first, heavy, pack, cassette, tool, suit or torch.", refusal.Message, StringComparison.Ordinal);
     }
 }

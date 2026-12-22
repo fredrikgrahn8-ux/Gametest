@@ -31,6 +31,9 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
     /// <summary>Whether the world has its work sites (<see cref="Gametest.Logic.WorkSite.InWorld"/>); the preset's "workSites".</summary>
     public bool WorkSites { get; init; }
 
+    /// <summary>Whether the world has the silo (<see cref="Gametest.Logic.Work.Silo"/>); the preset's "silo".</summary>
+    public bool Silo { get; init; }
+
     /// <summary>
     /// The crates lying on the ground at the start, each the recipe its "recipe" names ("first", the default, or "heavy"), ids 1, 2, ... in the order of
     /// the preset's "crates"; none when it has no such key.
@@ -88,6 +91,7 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
             CellManager = cellManager,
             Clock = clock,
             WorkSites = file.WorkSites,
+            Silo = file.Silo,
             Crates = [.. (file.Crates ?? []).Select((c, i) => (i + 1, c.XCm, c.ZCm, ParseRecipe(c.Recipe, i + 1)))],
             Charges = [.. (file.Crates ?? []).Select((c, i) => (Id: i + 1, ChargeWh: ParseCharge(c, i + 1))).Where(c => c.ChargeWh >= 0)],
         };
@@ -132,7 +136,7 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
         _ => throw new InvalidDataException($"Place {placeNumber} of the preset has the helmet \"{helmet}\"; it can be simple or sensor."),
     };
 
-    private sealed record PresetFile(string? Name, List<PlaceFile>? Places, BorderFile? Border, CornerFile? Corner, bool ShowBorder, CellManagerFile? CellManager, ClockFile? Clock, WeatherFile? Weather, bool WorkSites, List<CrateFile>? Crates);
+    private sealed record PresetFile(string? Name, List<PlaceFile>? Places, BorderFile? Border, CornerFile? Corner, bool ShowBorder, CellManagerFile? CellManager, ClockFile? Clock, WeatherFile? Weather, bool WorkSites, bool Silo, List<CrateFile>? Crates);
 
     // A crate's "recipe": "first" or "heavy", in lower case; a missing one is first, any other value is refused.
     private static CrateRecipe ParseRecipe(string? recipe, int crateNumber) => recipe switch
@@ -143,7 +147,8 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
         "cassette" => CellThings.Cassette,
         "tool" => GearThings.TestTool,
         "suit" => GearThings.TestSuit,
-        _ => throw new InvalidDataException($"Crate {crateNumber} of the preset has the recipe \"{recipe}\"; it can be first, heavy, pack, cassette, tool or suit."),
+        "torch" => GearThings.CuttingTorch,
+        _ => throw new InvalidDataException($"Crate {crateNumber} of the preset has the recipe \"{recipe}\"; it can be first, heavy, pack, cassette, tool, suit or torch."),
     };
 
     // A thing's charge in Wh: -1 when it holds none to book (a crate); a pack or cassette has its "chargeWh" or its full capacity.

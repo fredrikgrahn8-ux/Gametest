@@ -824,7 +824,140 @@ public class CodecTests
     }
 
     [Fact]
-    public void ProtocolVersionIsFifteen() => Assert.Equal(15, Gametest.Rules.Protocol.Protocol.Version);
+    public void ProtocolVersionIsTwenty() => Assert.Equal(20, Gametest.Rules.Protocol.Protocol.Version);
+
+    [Fact]
+    public void AUseAbilityRoundTripsAsAMessageWithItsFieldsAndHasUnionTagTwentyThree()
+    {
+        var back = Assert.IsType<UseAbility>(MessagePackSerializer.Deserialize<IMessage>(MessagePackSerializer.Serialize<IMessage>(new UseAbility(7, 2))));
+        Assert.Equal(7, back.ThingId);
+        Assert.Equal(2, back.Slot);
+
+        var fields = (object[])MessagePackSerializer.Deserialize<object>(Codec.Encode(new UseAbility(7, 2)))!;
+        Assert.Equal(23, Convert.ToInt32(fields[0], CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
+    public void AnAbilityUsedRoundTripsAsAMessageWithItsFieldsAndHasUnionTagTwentyFour()
+    {
+        var back = Assert.IsType<AbilityUsed>(MessagePackSerializer.Deserialize<IMessage>(MessagePackSerializer.Serialize<IMessage>(new AbilityUsed(7, 1))));
+        Assert.Equal(7, back.ThingId);
+        Assert.Equal(1, back.Slot);
+
+        var fields = (object[])MessagePackSerializer.Deserialize<object>(Codec.Encode(new AbilityUsed(7, 1)))!;
+        Assert.Equal(24, Convert.ToInt32(fields[0], CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
+    public void TheAbilityRefusalsAreElevenAndTwelve()
+    {
+        Assert.Equal(11, (byte)ThingRefusal.NotInHand);
+        Assert.Equal(12, (byte)ThingRefusal.NoSuchAbility);
+    }
+
+    [Fact]
+    public void APlayerStateKeepsWorkingAndTheWayInOneByteAndAnOlderOneIsNotWorkingAndSafe()
+    {
+        var sent = PlayerState.Of(5, new State(1, 2, 3), false, true, 2);
+        var back = MessagePackSerializer.Deserialize<PlayerState>(MessagePackSerializer.Serialize(sent));
+        Assert.True(back.Working);
+        Assert.Equal(2, back.Way);
+        Assert.Equal(5, back.Work);
+
+        var idle = MessagePackSerializer.Deserialize<PlayerState>(MessagePackSerializer.Serialize(PlayerState.Of(5, new State(1, 2, 3), true, false, 1)));
+        Assert.False(idle.Working);
+        Assert.Equal(1, idle.Way);
+
+        var old = MessagePackSerializer.Serialize(new object[] { 5u, new State(1, 2, 3), true });
+        var read = MessagePackSerializer.Deserialize<PlayerState>(old);
+        Assert.False(read.Working);
+        Assert.Equal(0, read.Way);
+    }
+
+    [Fact]
+    public void AWorkOf255DecodesAndReadsAsWayOneHundredTwentySeven()
+    {
+        var bytes = MessagePackSerializer.Serialize(new object[] { 5u, new State(1, 2, 3), false, (byte)255 });
+        var read = MessagePackSerializer.Deserialize<PlayerState>(bytes);
+        Assert.True(read.Working);
+        Assert.Equal(127, read.Way);
+    }
+
+    [Fact]
+    public void AJobNowWithAWayRoundTripsAsAMessageWithAllFiveFieldsAndAnOlderOneIsSafe()
+    {
+        var sent = new JobNow(1, 40, true, 0, 2);
+        var back = Assert.IsType<JobNow>(MessagePackSerializer.Deserialize<IMessage>(MessagePackSerializer.Serialize<IMessage>(sent)));
+        Assert.Equal(1, back.StepsDone);
+        Assert.Equal(40, back.TurnsIntoStep);
+        Assert.True(back.Working);
+        Assert.Equal(0, back.Pause);
+        Assert.Equal(2, back.Way);
+
+        var old = MessagePackSerializer.Serialize(new object[] { (byte)1, 40, true, (byte)0 });
+        Assert.Equal(0, MessagePackSerializer.Deserialize<JobNow>(old).Way);
+    }
+
+    [Fact]
+    public void AJobNowWithTheSilosOreRoundTripsAsAMessageWithAllSixFieldsAndAnOlderOneReadsMinusOne()
+    {
+        var sent = new JobNow(2, 0, false, 0, 2, 900);
+        var back = Assert.IsType<JobNow>(MessagePackSerializer.Deserialize<IMessage>(MessagePackSerializer.Serialize<IMessage>(sent)));
+        Assert.Equal(2, back.StepsDone);
+        Assert.Equal(0, back.TurnsIntoStep);
+        Assert.False(back.Working);
+        Assert.Equal(0, back.Pause);
+        Assert.Equal(2, back.Way);
+        Assert.Equal(900, back.Ore);
+
+        var old = MessagePackSerializer.Serialize(new object[] { (byte)2, 0, false, (byte)0, (byte)2 });
+        Assert.Equal(-1, MessagePackSerializer.Deserialize<JobNow>(old).Ore);
+    }
+
+    [Fact]
+    public void AJobNowWithADisturbanceRoundTripsAndAnOlderOneReadsNone()
+    {
+        var sent = new JobNow(1, 150, true, 0, 2, 1000, 1, 1, true);
+        var back = Assert.IsType<JobNow>(MessagePackSerializer.Deserialize<IMessage>(MessagePackSerializer.Serialize<IMessage>(sent)));
+        Assert.Equal(1, back.StepsDone);
+        Assert.Equal(150, back.TurnsIntoStep);
+        Assert.True(back.Working);
+        Assert.Equal(0, back.Pause);
+        Assert.Equal(2, back.Way);
+        Assert.Equal(1000, back.Ore);
+        Assert.Equal(1, back.Disturbance);
+        Assert.Equal(1, back.DisturbancePhase);
+        Assert.True(back.Alarm);
+
+        var old = MessagePackSerializer.Deserialize<JobNow>(MessagePackSerializer.Serialize(new object[] { (byte)2, 0, false, (byte)0, (byte)2, 900 }));
+        Assert.Equal(0, old.Disturbance);
+        Assert.Equal(0, old.DisturbancePhase);
+        Assert.False(old.Alarm);
+    }
+
+    [Fact]
+    public void AWelcomeKeepsTheSiloAndAnOlderOneHasNone()
+    {
+        var welcome = new Welcome(3, 42u, new State(1, 2, 3), "abc", 1, 7u, true, 2, true, true);
+        var back = MessagePackSerializer.Deserialize<Welcome>(MessagePackSerializer.Serialize(welcome));
+        Assert.True(back.Silo);
+
+        var old = MessagePackSerializer.Serialize(new object[] { 3, 42u, new State(1, 2, 3), "abc", 1, 7u, true, 2, true });
+        Assert.False(MessagePackSerializer.Deserialize<Welcome>(old).Silo);
+    }
+
+    [Fact]
+    public void AJobNowRoundTripsAsAMessageWithAllFourFields()
+    {
+        var sent = new JobNow(2, 150, true, 1);
+
+        var back = Assert.IsType<JobNow>(MessagePackSerializer.Deserialize<IMessage>(MessagePackSerializer.Serialize<IMessage>(sent)));
+
+        Assert.Equal(2, back.StepsDone);
+        Assert.Equal(150, back.TurnsIntoStep);
+        Assert.True(back.Working);
+        Assert.Equal((byte)JobPause.OutOfReach, back.Pause);
+    }
 
     [Fact]
     public void APlayerStateKeepsTheLampsWishAndAnOlderOneWantsItOff()

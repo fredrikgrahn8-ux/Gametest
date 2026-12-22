@@ -19,7 +19,7 @@ public class GearTextTests
 
     [Fact]
     public void ThePlacedToolIsNamedInItsHand() =>
-        Assert.Equal("hands: main weapon empty, sidearm empty, tool test tool", GearText.Hands([C, T], [0, 17]));
+        Assert.Equal("hands: main weapon empty, sidearm empty, tool breaching tool", GearText.Hands([C, T], [0, 17]));
 
     [Fact]
     public void WithoutPlacesTheToolIsInTheBackpack() =>
@@ -43,7 +43,7 @@ public class GearTextTests
 
     [Fact]
     public void ThingsInNoPlaceAreListedInCarriedOrder() =>
-        Assert.Equal("in the backpack: test tool, crate, cell pack", GearText.InBackpack([T, C, CellThings.Pack], [0, 0, 0]));
+        Assert.Equal("in the backpack: breaching tool, crate, cell pack", GearText.InBackpack([T, C, CellThings.Pack], [0, 0, 0]));
 
     [Fact]
     public void EverythingPlacedLeavesNothing() =>
@@ -51,15 +51,15 @@ public class GearTextTests
 
     [Fact]
     public void ANullPlacesListReadsAsAllInTheBackpack() =>
-        Assert.Equal("in the backpack: test tool", GearText.InBackpack([T], null));
+        Assert.Equal("in the backpack: breaching tool", GearText.InBackpack([T], null));
 
     [Fact]
     public void ATakeInHandReadsItsSeconds() =>
-        Assert.Equal("taking the test tool in hand: 3 s", GearText.Moving(T, GearPlace.None, GearPlace.Tool, 3));
+        Assert.Equal("taking the breaching tool in hand: 3 s", GearText.Moving(T, GearPlace.None, GearPlace.Tool, 3));
 
     [Fact]
     public void APutAwayFromAHandReadsItsSeconds() =>
-        Assert.Equal("putting the test tool in the backpack: 2 s", GearText.Moving(T, GearPlace.Tool, GearPlace.None, 2));
+        Assert.Equal("putting the breaching tool in the backpack: 2 s", GearText.Moving(T, GearPlace.Tool, GearPlace.None, 2));
 
     [Fact]
     public void PuttingOnReadsItsSeconds() =>

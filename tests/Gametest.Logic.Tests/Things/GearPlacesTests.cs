@@ -88,4 +88,15 @@ public class GearPlacesTests
         Assert.Equal(10, GearPlaces.MoveSeconds(GearPlace.ChestPlate, GearPlace.None));
         Assert.Throws<ArgumentException>(() => GearPlaces.MoveSeconds(GearPlace.None, GearPlace.None));
     }
+
+    [Fact]
+    public void TheTorchGoesOnlyInTheToolHand()
+    {
+        Assert.Equal([GearPlace.Tool], GearPlaces.PlacesFor(ThingKind.Torch));
+        Assert.True(GearPlaces.Goes(ThingKind.Torch, GearPlace.Tool));
+        foreach (var place in GearPlaces.All.Where(p => p != GearPlace.Tool))
+        {
+            Assert.False(GearPlaces.Goes(ThingKind.Torch, place));
+        }
+    }
 }

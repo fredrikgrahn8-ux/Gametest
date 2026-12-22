@@ -527,4 +527,37 @@ public class LedgerCountsTests
         Assert.Equal(1020, counts.HeldWh);
         Assert.True(counts.BurnHolds);
     }
+
+    [Fact]
+    public void OreLeavesEveryLineAsItWas()
+    {
+        var (entries, transfers, balances) = Burned(990);
+        var before = LedgerCounts.Count(entries, transfers, balances, 0, 0);
+        LedgerEntryRow[] oreEntries =
+        [
+            new("fill-silo-ore", "source:world-ore", -1000, "ore"), new("fill-silo-ore", "thing:1000000", 1000, "ore"),
+            new("lose-ore-1-3-0-7-1200", "thing:1000000", -100, "ore"), new("lose-ore-1-3-0-7-1200", "sink:lost", 100, "ore"),
+        ];
+        LedgerTransferRow[] oreTransfers =
+        [
+            new("fill-silo-ore", "source:world-ore", "thing:1000000", 1000, "ore"),
+            new("lose-ore-1-3-0-7-1200", "thing:1000000", "sink:lost", 100, "ore"),
+        ];
+        LedgerBalanceRow[] oreBalances = [B("source:world-ore", -1000, "ore"), B("thing:1000000", 900, "ore"), B("sink:lost", 100, "ore")];
+
+        var after = LedgerCounts.Count([.. entries, .. oreEntries], [.. transfers, .. oreTransfers], [.. balances, .. oreBalances], 0, 0);
+
+        Assert.Equal(before.Sum, after.Sum);
+        Assert.Equal(before.OneSided, after.OneSided);
+        Assert.Equal(before.BalancesDiffer, after.BalancesDiffer);
+        Assert.Equal(before.OutOfBounds, after.OutOfBounds);
+        Assert.Equal(before.ThingsMade, after.ThingsMade);
+        Assert.Equal(before.ThingsNowhere, after.ThingsNowhere);
+        Assert.Equal(before.ChargedWh, after.ChargedWh);
+        Assert.Equal(before.BurnedWh, after.BurnedWh);
+        Assert.Equal(before.HeldWh, after.HeldWh);
+        Assert.Equal(before.ChargeInNothing, after.ChargeInNothing);
+        Assert.Equal(0, after.BalancesDiffer);
+        Assert.Equal(0, after.OneSided);
+    }
 }

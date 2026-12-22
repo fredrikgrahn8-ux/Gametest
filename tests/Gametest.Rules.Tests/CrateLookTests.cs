@@ -45,19 +45,29 @@ public class CrateLookTests
     [InlineData(ThingKind.Crate, "crate")]
     [InlineData(ThingKind.Pack, "cell pack")]
     [InlineData(ThingKind.Cassette, "cassette")]
-    [InlineData(ThingKind.Tool, "test tool")]
+    [InlineData(ThingKind.Tool, "breaching tool")]
+    [InlineData(ThingKind.Torch, "cutting torch")]
     [InlineData(ThingKind.Suit, "test suit")]
     public void EachKindHasItsName(ThingKind kind, string expected) =>
         Assert.Equal(expected, CrateLook.Name(kind));
 
     [Fact]
     public void AnUndefinedKindHasNoName() =>
-        Assert.Throws<ArgumentOutOfRangeException>(() => CrateLook.Name((ThingKind)5));
+        Assert.Throws<ArgumentOutOfRangeException>(() => CrateLook.Name((ThingKind)6));
 
     [Fact]
     public void ATestToolAndATestSuitAreLabelledByTheirNamesAndWeights()
     {
-        Assert.Equal("test tool, 2.5 kg", CrateLook.Label(GearThings.TestTool));
+        Assert.Equal("breaching tool, 2.5 kg", CrateLook.Label(GearThings.TestTool));
         Assert.Equal("test suit, 8.3 kg", CrateLook.Label(GearThings.TestSuit));
+    }
+
+    [Fact]
+    public void TheToolsAreNamed()
+    {
+        Assert.Equal("breaching tool", CrateLook.Name(ThingKind.Tool));
+        Assert.Equal("cutting torch", CrateLook.Name(ThingKind.Torch));
+        Assert.Equal("breaching tool, 2.5 kg", CrateLook.Label(GearThings.TestTool));
+        Assert.Equal("cutting torch, 3.4 kg", CrateLook.Label(GearThings.CuttingTorch));
     }
 }

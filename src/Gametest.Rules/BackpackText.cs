@@ -137,6 +137,8 @@ public static class BackpackText
         ThingRefusal.PlaceTaken => "that place is taken",
         ThingRefusal.Busy => "busy with another",
         ThingRefusal.NothingGoesThere => "nothing to put there",
+        ThingRefusal.NotInHand => "not in hand",
+        ThingRefusal.NoSuchAbility => "no such ability",
         _ => "",
     };
 }

@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Threading.Channels;
 using Gametest.Logic;
 using Gametest.Logic.Ledger;
+using Gametest.Logic.Work;
 using Gametest.Rules;
 using Gametest.Rules.Ledger;
 using Gametest.Rules.Load;
@@ -291,6 +292,35 @@ public sealed class CellHost
 
         CastShadows(toServers, directShadows);
 
+        // The work of this turn is counted before SendWorld, which ticks the cell: the heard window and the working
+        // step it decides on are those of this turn, so this call must run before SendWorld ticks.
+        foreach (var (playerId, message) in cell.Work(turn))
+        {
+            toPlayers.Add((playerId, true, message));
+        }
+
+        foreach (var (playerId, step, way, oreLost) in cell.Finished)
+        {
+            log.WriteLine(oreLost >= 1
+                ? string.Create(CultureInfo.InvariantCulture, $"work: player {playerId} done step {step} of the silo, {WorkWays.Name(way)}; {oreLost} ore lost")
+                : string.Create(CultureInfo.InvariantCulture, $"work: player {playerId} done step {step} of the silo, {WorkWays.Name(way)}"));
+        }
+
+        // A countdown that came is the row of its step and way, so the comes line tells that row's own seconds.
+        foreach (var (playerId, step, way, kind, change) in cell.Disturbed)
+        {
+            log.WriteLine(change switch
+            {
+                DisturbanceChange.Came => string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"disturbance: player {playerId}, step {step} of the silo, {WorkWays.Name(way)}: {DisturbanceText.Came(Disturbances.In(step - 1, way, cell.SiloNumbers)!)}"),
+                DisturbanceChange.Gone => string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"disturbance: player {playerId}, step {step} of the silo, {WorkWays.Name(way)}: {DisturbanceText.Name(kind)} is gone"),
+                _ => string.Create(CultureInfo.InvariantCulture, $"disturbance: player {playerId} did not answer {DisturbanceText.Name(kind)}: {DisturbanceText.Consequence(kind, step)}"),
+            });
+        }
+
         SendWorld(turn, toPlayers);
 
         // The report goes out before the hand-overs. A hand-over is sent only after the world module has accepted (and
@@ -364,7 +394,8 @@ public sealed class CellHost
 
     /// <summary>
     /// The ledger's answers that came since the last turn: each booking reply settles its booking, and the cell applies
-    /// the ones for its things (<see cref="Cell.Settle"/>) and its lumps (<see cref="Cell.SettleLump"/>); each things answer is taken with the turn it was asked in
+    /// the ones for its things (<see cref="Cell.Settle"/>), its lumps (<see cref="Cell.SettleLump"/>) and its losses of
+    /// ore (<see cref="Cell.SettleOre"/>); each things answer is taken with the turn it was asked in
     /// (<see cref="Cell.TakeThings"/>). Every member whose backpack changed, or whose action was refused, is told. Each
     /// load answer of the saving service is given to the cell (<see cref="Cell.TakeSave"/>) and logged.
     /// </summary>
@@ -394,7 +425,19 @@ public sealed class CellHost
 
                 // A lump of burned charge is settled in the cell, which counts it.
                 thing |= cell.SettleLump(reply.Key, outcome, resent);
-                if (thing && outcome != BookOutcome.Booked && !(outcome == BookOutcome.Duplicate && resent))
+
+                // So is a loss of ore from the silo; refused, the ore is not given back (Ruling 8).
+                var oreBooked = outcome == BookOutcome.Booked || (outcome == BookOutcome.Duplicate && resent);
+                if (cell.SettleOre(reply.Key, outcome, resent) is { } ore)
+                {
+                    thing = true;
+                    if (oreBooked)
+                    {
+                        log.WriteLine(string.Create(CultureInfo.InvariantCulture, $"ore: {ore} ore lost from the silo booked"));
+                    }
+                }
+
+                if (thing && !oreBooked)
                 {
                     log.WriteLine($"the ledger refused {reply.Key}: {outcome}");
                 }
@@ -498,9 +541,10 @@ public sealed class CellHost
 
     /// <summary>
     /// The bookings: in the first turn the preset's crates are placed (each cell server sends them, the first is booked,
-    /// the rest are Duplicate); with the ledger trial, this turn's trial bookings for the members; the lumps the lamps
-    /// burned (<see cref="Cell.Lumps"/>), within the outbox's room; then what is due is sent, the unanswered ones again
-    /// with their key. A failed send is not a failure: the booking is due again in a second. Every 10 s, once a lump has
+    /// the rest are Duplicate), and a cell with the silo fills it (<see cref="ThingBookings.FillSilo"/>, likewise); with
+    /// the ledger trial, this turn's trial bookings for the members; the lumps the lamps burned (<see cref="Cell.Lumps"/>),
+    /// within the outbox's room; the ore the silo lost (<see cref="Cell.OreLosses"/>); then what is due is sent, the
+    /// unanswered ones again with their key. A failed send is not a failure: the booking is due again in a second. Every 10 s, once a lump has
     /// been settled, the burn is logged.
     /// </summary>
     private async Task BookAsync(uint turn, CancellationToken cancellation)
@@ -535,6 +579,13 @@ public sealed class CellHost
             {
                 await log.WriteLineAsync($"charges {charged.ToString(CultureInfo.InvariantCulture)} cells with {chargedWh.ToString(CultureInfo.InvariantCulture)} Wh in the ledger").ConfigureAwait(false);
             }
+
+            // The silo is filled once: every cell server with the silo sends it, the first is booked, the rest are Duplicate.
+            if (cell.Silo)
+            {
+                bookings.Add(ThingBookings.FillSilo(), now);
+                await log.WriteLineAsync($"fills the silo with {Silo.Ore.ToString(CultureInfo.InvariantCulture)} ore in the ledger").ConfigureAwait(false);
+            }
         }
 
         if (LedgerTrial)
@@ -546,6 +597,13 @@ public sealed class CellHost
         foreach (var lump in cell.Lumps(turn, server, fence, BookingOutbox.MaxWaiting - bookings.Waiting))
         {
             bookings.Add(lump, now);
+        }
+
+        // The ore the silo lost this turn, one booking at most per member; added whatever the room, as the outbox
+        // drops what passes its maximum anyway.
+        foreach (var loss in cell.OreLosses(turn, server, fence))
+        {
+            bookings.Add(loss, now);
         }
 
         await SendBookingsAsync(now, cancellation).ConfigureAwait(false);
@@ -985,7 +1043,7 @@ public sealed class CellHost
 
                 break;
             case IncomingKind.State:
-                // Everything a client sends comes on this subject: its states, and Mark, ClearMark, Fire, PickUp, PutDown, GiveThing and PlaceThing.
+                // Everything a client sends comes on this subject: its states, and Mark, ClearMark, Fire, PickUp, PutDown, GiveThing, PlaceThing and UseAbility.
                 if (TryDecodeEnvelope(item.Data) is { } envelope && TryDecodeFromClient(envelope.Payload) is { } fromClient)
                 {
                     // The route still leads here: a hand-over kept for the player is not yet known to be adopted.
@@ -1048,6 +1106,44 @@ public sealed class CellHost
                             toPlayers.Add((envelope.PlayerId, true, backpack));
                         }
                     }
+                    else if (fromClient is UseAbility use)
+                    {
+                        // A heard press is told with the ability's answer, and may answer a counting disturbance; a
+                        // refusal with its reason, as a backpack; a player not a member here, nothing.
+                        if (cell.TryUseAbility(envelope.PlayerId, use.ThingId, use.Slot) is { } press)
+                        {
+                            if (press.Refusal == ThingRefusal.None)
+                            {
+                                log.WriteLine(string.Create(
+                                    CultureInfo.InvariantCulture,
+                                    $"ability: player {envelope.PlayerId} used {AbilityText.Name(press.Ability)} of the {CrateLook.Name(press.Tool)}"));
+                                if (press.Answered)
+                                {
+                                    log.WriteLine(string.Create(
+                                        CultureInfo.InvariantCulture,
+                                        $"disturbance: player {envelope.PlayerId} answered {DisturbanceText.Name(press.Counting)} with {AbilityText.Name(press.Ability)}"));
+                                }
+                                else if (press.Counting != DisturbanceKind.None)
+                                {
+                                    log.WriteLine(string.Create(
+                                        CultureInfo.InvariantCulture,
+                                        $"disturbance: player {envelope.PlayerId}'s {AbilityText.Name(press.Ability)} does not answer {DisturbanceText.Name(press.Counting)}"));
+                                }
+
+                                toPlayers.Add((envelope.PlayerId, true, new AbilityUsed(use.ThingId, use.Slot)));
+                            }
+                            else
+                            {
+                                log.WriteLine(string.Create(
+                                    CultureInfo.InvariantCulture,
+                                    $"ability: player {envelope.PlayerId} pressed {use.Slot}, refused: {BackpackText.Refusal((byte)press.Refusal)}"));
+                                if (cell.BackpackOf(envelope.PlayerId, press.Refusal) is { } refused)
+                                {
+                                    toPlayers.Add((envelope.PlayerId, true, refused));
+                                }
+                            }
+                        }
+                    }
                     else if (fromClient is Fire)
                     {
                         if (cell.Fire(envelope.PlayerId) is { } shot)
@@ -1071,6 +1167,7 @@ public sealed class CellHost
                                 ? $"took up {envelope.PlayerId}"
                                 : $"took up {envelope.PlayerId} from the save");
                             AddTestInfo(envelope.PlayerId, toPlayers);
+                            AddJob(envelope.PlayerId, toPlayers);
                         }
                         else if (result == UpdateResult.Ignored)
                         {
@@ -1214,6 +1311,16 @@ public sealed class CellHost
         log.WriteLine($"adopted {handOver.PlayerId} from {from}");
         AddTestInfo(handOver.PlayerId, toPlayers);
         AddBackpack(handOver.PlayerId, toPlayers);
+        AddJob(handOver.PlayerId, toPlayers);
+    }
+
+    // The fresh job of a member adopted or taken up here (Ruling 4), so the client stops showing the old cell's work.
+    private void AddJob(int playerId, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
+    {
+        if (cell.Silo && cell.JobOf(playerId) is { } job)
+        {
+            toPlayers.Add((playerId, true, job));
+        }
     }
 
     // What a member carries, empty too, after its welcome or its hand-over to this server.
@@ -1321,6 +1428,7 @@ public sealed class CellHost
             log.WriteLine($"took back {playerId}: cell server {again.Fallen} fell");
             AddTestInfo(playerId, toPlayers);
             AddBackpack(playerId, toPlayers);
+            AddJob(playerId, toPlayers);
         }
     }
 

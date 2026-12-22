@@ -2,6 +2,7 @@ using System.Globalization;
 using Gametest.Logic;
 using Gametest.Logic.Ledger;
 using Gametest.Logic.Things;
+using Gametest.Logic.Work;
 using Gametest.Rules.Ledger;
 using Gametest.Rules.Protocol;
 using Gametest.Rules.Sending;
@@ -133,6 +134,229 @@ public sealed class Cell
     /// <see cref="CoarseToSend"/> sends markers only then.
     /// </summary>
     public bool WorkSites { get; init; }
+
+    /// <summary>
+    /// Whether the world has the silo (<see cref="Gametest.Logic.Work.Silo"/>); every <see cref="Welcome"/> says so,
+    /// and <see cref="Work"/> counts work only then.
+    /// </summary>
+    public bool Silo { get; init; }
+
+    /// <summary>
+    /// Whether <see cref="Work"/> watches each member's step for its disturbance (<see cref="Disturbances"/>), answers
+    /// it (<see cref="TryUseAbility"/>) and sets off the alarm; false by default, so a cell that is not told works as
+    /// before (Ruling 10). The cell server sets it with <see cref="Silo"/>.
+    /// </summary>
+    public bool Disturbs { get; init; }
+
+    /// <summary>The silo's figures the disturbances follow from: the silo's own (<see cref="Gametest.Logic.Work.Silo.Numbers"/>) unless set.</summary>
+    public SiloNumbers SiloNumbers { get; init; } = Gametest.Logic.Work.Silo.Numbers;
+
+    /// <summary>
+    /// A held wish to work counts only for a member whose last state was taken within this many turns of the turn, as
+    /// the lamp (<see cref="LampHeardTurns"/>): a frozen or lost client does not keep working. The AI's first figure of
+    /// 20 December 2026.
+    /// </summary>
+    public const uint WorkHeardTurns = 10;
+
+    // The last turn the work was counted in, so a turn that comes twice counts once.
+    private uint? workedAt;
+
+    /// <summary>
+    /// The steps the last <see cref="Work"/> call finished, for the log: each player, its step, counted from 1, the
+    /// way the step was finished in, and the ore that cost the silo; empty after a call that did not count.
+    /// </summary>
+    public IReadOnlyList<(int PlayerId, int Step, WorkWay Way, int OreLost)> Finished { get; private set; } = [];
+
+    /// <summary>
+    /// The disturbance changes of the last <see cref="Work"/> call, for the log, in member order: each player, its step,
+    /// counted from 1, the way worked, the kind and what changed (never <see cref="DisturbanceChange.None"/>); empty
+    /// after a call that did not count, as <see cref="Finished"/>.
+    /// </summary>
+    public IReadOnlyList<(int PlayerId, int Step, WorkWay Way, DisturbanceKind Kind, DisturbanceChange Change)> Disturbed { get; private set; } = [];
+
+    /// <summary>
+    /// The ore the silo holds in this cell's count: <see cref="Gametest.Logic.Work.Silo.Ore"/> at the start, less the
+    /// price of every step finished fast here (<see cref="JobStep.OreLost"/>), never below 0. A refused booking does not
+    /// give it back (Ruling 8).
+    /// </summary>
+    public int SiloOre { get; private set; } = Gametest.Logic.Work.Silo.Ore;
+
+    /// <summary>Losses of ore settled as booked (a resent Duplicate counts as booked), in ore.</summary>
+    public int OreLostBooked { get; private set; }
+
+    /// <summary>Losses of ore settled with a refusal.</summary>
+    public int OreLossesRefused { get; private set; }
+
+    // The losses of the last counting Work call and its turn, until OreLosses takes them; then the losses on their way.
+    private (uint Turn, List<(int PlayerId, int Step, int Ore)> Losses)? unbookedLosses;
+    private readonly Dictionary<string, int> oreLosses = [];
+
+    /// <summary>
+    /// The work of <paramref name="turn"/>, counted once however often the turn comes; without <see cref="Silo"/>
+    /// nothing. First each member's job takes the way its last taken state wanted, when that is a way and differs from
+    /// the job's (<see cref="JobProgress.ChooseWay"/>, the share of the step kept); a byte that is not a way is ignored.
+    /// A member works when its last taken state wanted to work, it was heard within
+    /// <see cref="WorkHeardTurns"/> of <see cref="Turn"/>, it is not downed, it stands within the silo's reach
+    /// (<see cref="Gametest.Logic.Work.Silo.InReach"/>), its pace is still and its job is not done: one turn of its
+    /// current step is counted, and that step is what it gives off until the next call. A wish that is heard but does
+    /// not count says why: out of reach before not still. A step finished takes its price in the way it was finished in
+    /// from <see cref="SiloOre"/>, at most what is left. A <see cref="JobNow"/> goes to each member whose steps done,
+    /// working, pause, way or ore differ from the one last sent it (none sent counts as nothing done, not working, no
+    /// pause, safe, the full silo), which a step's end always does; a member earlier in the loop than the one that paid
+    /// is told the ore on the next call. The working it is told is false once the last step is done.
+    /// With <see cref="Disturbs"/>, after its work turn each member's watch starts fresh when the turn finished a step,
+    /// and, while the job is not done, looks at the disturbance of its step in its way (<see cref="DisturbanceWatch.See"/>,
+    /// in the step's own turns, so whatever pauses the step pauses the countdown); the lock's countdown going off sounds
+    /// the member's alarm for <see cref="Disturbances.AlarmSeconds"/> from this turn, and the casing binding unanswered
+    /// starts the step over (<see cref="JobProgress.StartStepOver"/>), with no alarm, no ore and no booking. Every change goes in
+    /// <see cref="Disturbed"/>, and the disturbance, its phase and the alarm are part of what a <see cref="JobNow"/> is
+    /// sent for.
+    /// </summary>
+    /// <param name="turn">The server turn.</param>
+    /// <returns>Each member's message; empty on a second call in the same turn.</returns>
+    public IReadOnlyList<(int PlayerId, JobNow Message)> Work(uint turn)
+    {
+        if (!Silo || workedAt == turn)
+        {
+            Finished = [];
+            Disturbed = [];
+            return [];
+        }
+
+        workedAt = turn;
+        List<(int PlayerId, JobNow Message)> sent = [];
+        List<(int PlayerId, int Step, WorkWay Way, int OreLost)> finished = [];
+        List<(int PlayerId, int Step, WorkWay Way, DisturbanceKind Kind, DisturbanceChange Change)> disturbed = [];
+        foreach (var (playerId, member) in members)
+        {
+            if (WorkWays.IsWay(member.WantedWay) && (WorkWay)member.WantedWay != member.Job.Way)
+            {
+                member.Job.ChooseWay((WorkWay)member.WantedWay, ServerTurnsPerSecond);
+            }
+
+            var wishes = member.Working && !(Turn > member.HeardAt && Turn - member.HeardAt > WorkHeardTurns);
+            var inReach = Gametest.Logic.Work.Silo.InReach(member.State.XCm, member.State.ZCm);
+            var still = PaceOf(member) == Pace.Still;
+            var works = wishes && member.Condition.Body != BodyState.Downed && inReach && still && !member.Job.Done;
+            member.WorkingStep = works ? member.Job.Current : null;
+            if (works && member.Job.WorkOneTurn(ServerTurnsPerSecond) is not null)
+            {
+                var price = Gametest.Logic.Work.Silo.Steps[member.Job.StepsDone - 1].OreLost(member.Job.Way);
+                var lost = Math.Min(price, SiloOre);
+                SiloOre -= lost;
+                finished.Add((playerId, member.Job.StepsDone, member.Job.Way, lost));
+                member.Watch.NextStep();
+            }
+
+            if (Disturbs && !member.Job.Done)
+            {
+                var job = member.Job;
+                var seen = member.Watch.Kind;
+                var change = member.Watch.See(
+                    Disturbances.In(job.StepsDone, job.Way, SiloNumbers),
+                    job.TurnsIntoStep,
+                    Gametest.Logic.Work.Silo.Steps[job.StepsDone].In(job.Way).Seconds,
+                    ServerTurnsPerSecond);
+                if (change == DisturbanceChange.WentOff && member.Watch.Kind == DisturbanceKind.LockCountdown)
+                {
+                    member.AlarmUntil = turn + (uint)(Disturbances.AlarmSeconds * ServerTurnsPerSecond);
+                }
+                else if (change == DisturbanceChange.WentOff && member.Watch.Kind == DisturbanceKind.CasingBinds)
+                {
+                    job.StartStepOver();
+                }
+
+                if (change != DisturbanceChange.None)
+                {
+                    // A countdown that is gone has left the watch; the log names the one it was.
+                    disturbed.Add((playerId, job.StepsDone + 1, job.Way, change == DisturbanceChange.Gone ? seen : member.Watch.Kind, change));
+                }
+            }
+
+            var pause = !wishes ? JobPause.None
+                : !inReach ? JobPause.OutOfReach
+                : !still ? JobPause.NotStill
+                : JobPause.None;
+            member.JobState = (works && !member.Job.Done, pause);
+            var now = JobOf(member);
+            if (now with { TurnsIntoStep = 0 } != member.JobSent with { TurnsIntoStep = 0 })
+            {
+                member.JobSent = now;
+                sent.Add((playerId, now));
+            }
+        }
+
+        Finished = finished;
+        Disturbed = disturbed;
+        unbookedLosses = (turn, [.. finished.Where(f => f.OreLost >= 1).Select(f => (f.PlayerId, f.Step, f.OreLost))]);
+        return sent;
+    }
+
+    /// <summary>
+    /// The ore bookings of <paramref name="turn"/>: when the last counting <see cref="Work"/> call was of that turn, one
+    /// <see cref="ThingBookings.LoseOre"/> for each step it finished that cost ore, in order. Each is on its way until
+    /// <see cref="SettleOre"/>. None for another turn, nor twice for one.
+    /// </summary>
+    public IReadOnlyList<BookRequest> OreLosses(uint turn, int server, long fence)
+    {
+        if (unbookedLosses is not { } unbooked || unbooked.Turn != turn)
+        {
+            return [];
+        }
+
+        unbookedLosses = null;
+        List<BookRequest> booked = [];
+        foreach (var (playerId, step, ore) in unbooked.Losses)
+        {
+            var booking = ThingBookings.LoseOre(playerId, step, ore, server, fence, turn);
+            oreLosses[booking.Key] = ore;
+            booked.Add(booking);
+        }
+
+        return booked;
+    }
+
+    /// <summary>
+    /// The ledger's answer to a loss of ore: the ore when <paramref name="key"/> is a loss on its way, which then leaves
+    /// flight; null otherwise, also for a loss already settled. A Booked answer, or a Duplicate of a
+    /// <paramref name="resent"/> key, adds the ore to <see cref="OreLostBooked"/>; any other adds one to
+    /// <see cref="OreLossesRefused"/>. The silo's ore is not given back either way (Ruling 8).
+    /// </summary>
+    public int? SettleOre(string key, BookOutcome outcome, bool resent = false)
+    {
+        if (key is null || !oreLosses.Remove(key, out var ore))
+        {
+            return null;
+        }
+
+        if (outcome == BookOutcome.Booked || (outcome == BookOutcome.Duplicate && resent))
+        {
+            OreLostBooked += ore;
+        }
+        else
+        {
+            OreLossesRefused++;
+        }
+
+        return ore;
+    }
+
+    /// <summary>A member's job as of the last <see cref="Work"/> call; null for a player that is not a member.</summary>
+    public JobNow? JobOf(int playerId) => members.TryGetValue(playerId, out var member) ? JobOf(member) : null;
+
+    // The alarm is read against the last work turn here and against Turn in Decide; under the host's Work-then-Tick
+    // order the two are the same turn, so both agree.
+    private JobNow JobOf(Member member) =>
+        new(
+            (byte)member.Job.StepsDone,
+            member.Job.TurnsIntoStep,
+            member.JobState.Working,
+            (byte)member.JobState.Pause,
+            (byte)member.Job.Way,
+            SiloOre,
+            (byte)member.Watch.Kind,
+            (byte)member.Watch.Phase,
+            (workedAt ?? 0) < member.AlarmUntil);
 
     /// <summary>Every <see cref="ThingsEveryTurns"/>th turn each member is sent the crates near it.</summary>
     public const uint ThingsEveryTurns = 10;
@@ -662,6 +886,51 @@ public sealed class Cell
         };
     }
 
+    /// <summary>
+    /// A member presses the ability in <paramref name="slot"/> of the thing <paramref name="thingId"/>, which must be in
+    /// its tool hand. Returns the tool's kind and the ability (<see cref="ToolAbilities.InSlot"/>) with
+    /// <see cref="ThingRefusal.None"/>; else the refusal, in this order: a slot not 1 or 2 is no such ability; a thing
+    /// not carried is not yours; a pending one is not free; one not in the tool hand (as <see cref="PlaceOf"/>: a thing
+    /// moving out of the hand is still in it, one moving in is not yet) is not in hand. Null for a player that is not a
+    /// member. A heard press of a member whose disturbance is counting names its kind in
+    /// <see cref="AbilityPress.Counting"/>, and answers it (<see cref="DisturbanceWatch.Answer"/>, which then ends it) when
+    /// the member stands within the silo's reach and the ability is the one that answers it; a refused press never
+    /// answers. Never throws on a client's values.
+    /// </summary>
+    public AbilityPress? TryUseAbility(int playerId, int thingId, byte slot)
+    {
+        if (!members.TryGetValue(playerId, out var member))
+        {
+            return null;
+        }
+
+        var refusal = slot is < 1 or > ToolAbilities.PerTool ? ThingRefusal.NoSuchAbility
+            : thingId < 1 || !member.Carried.Contains(thingId) ? ThingRefusal.NotYours
+            : pending.ContainsKey(thingId) ? ThingRefusal.NotFree
+            : PlaceIn(member.Gear, thingId) != GearPlace.Tool ? ThingRefusal.NotInHand
+            : ThingRefusal.None;
+        if (refusal != ThingRefusal.None)
+        {
+            return new AbilityPress(refusal, ThingKind.Crate, ToolAbility.None);
+        }
+
+        var kind = KindOf(thingId);
+        var ability = ToolAbilities.InSlot(kind, slot);
+        if (ability == ToolAbility.None)
+        {
+            return new AbilityPress(ThingRefusal.NoSuchAbility, ThingKind.Crate, ToolAbility.None);
+        }
+
+        if (member.Watch.Phase != DisturbancePhase.Counting)
+        {
+            return new AbilityPress(ThingRefusal.None, kind, ability);
+        }
+
+        var counting = member.Watch.Kind;
+        var answered = Gametest.Logic.Work.Silo.InReach(member.State.XCm, member.State.ZCm) && member.Watch.Answer(ability);
+        return new AbilityPress(ThingRefusal.None, kind, ability, counting, answered);
+    }
+
     /// <summary>The moves that end in <paramref name="turn"/>, as <see cref="FinishMoves(uint, out IReadOnlyList{ValueTuple{int, GearMove}})"/>.</summary>
     public IReadOnlyList<(int PlayerId, BackpackNow Message)> FinishMoves(uint turn) => FinishMoves(turn, out _);
 
@@ -1128,7 +1397,7 @@ public sealed class Cell
     public Welcome Join(int playerId, State place, string serverCommit, byte placeNumber = 0, HelmetKind helmet = HelmetKind.Simple)
     {
         Add(playerId, new Member(place, null, placeNumber, helmet, Condition.Fresh, 0, new TurnCredit(Turn)));
-        return new Welcome(playerId, Turn, place, serverCommit, (byte)helmet, DayMs, DayFixed, (byte)Weather, WorkSites);
+        return new Welcome(playerId, Turn, place, serverCommit, (byte)helmet, DayMs, DayFixed, (byte)Weather, WorkSites, Silo);
     }
 
     /// <summary>
@@ -1186,7 +1455,7 @@ public sealed class Cell
         }
 
         member.Take(message.State, message.Turn);
-        member.Hear(message.Lamp, Turn);
+        member.Hear(message.Lamp, message.Working, message.Way, Turn);
         return UpdateResult.Updated;
     }
 
@@ -1227,7 +1496,7 @@ public sealed class Cell
         var takenUp = hasBridge
             ? new Member(message.State, message.Turn, bridge.Place, bridge.Helmet, bridge.Condition, bridge.ShotTurn, bridge.Credit)
             : new Member(message.State, message.Turn, 0, HelmetKind.Simple, Condition.Fresh, 0, new TurnCredit(Turn));
-        takenUp.Hear(message.Lamp, Turn);
+        takenUp.Hear(message.Lamp, message.Working, message.Way, Turn);
         AddTakenUp(playerId, takenUp, save?.Player);
         return UpdateResult.TakenUp;
     }
@@ -1281,7 +1550,7 @@ public sealed class Cell
             new Condition(saved.Suit, (BodyState)saved.Body),
             saved.ShotTurn,
             new TurnCredit(Turn));
-        takenUp.Hear(!downed && message.Lamp, Turn);
+        takenUp.Hear(!downed && message.Lamp, !downed && message.Working, message.Way, Turn);
         var age = Turn > save.Turn ? Turn - save.Turn : 0;
         AddTakenUp(playerId, takenUp, saved);
         savedAges[playerId] = age;
@@ -1894,7 +2163,10 @@ public sealed class Cell
     {
         var pace = PaceOf(member);
         var kind = ground?.KindAt(member.State.XCm, member.State.ZCm) ?? GroundKind.Firm;
-        var strengths = FootSignature.Of(pace, kind, CarriedLoad.Kilograms(CarriedG(playerId)));
+        var strengths = WorkSignature.With(
+            FootSignature.Of(pace, kind, CarriedLoad.Kilograms(CarriedG(playerId))),
+            member.WorkingStep,
+            Turn < member.AlarmUntil ? Disturbances.AlarmSound : 0); // agrees with JobOf under Work-then-Tick
         member.Signature = new OwnSignature((byte)pace, (byte)kind, strengths.Heat, strengths.Sound, strengths.Vibration, strengths.Light);
         member.Sensors = [.. Buoy.InWorld.Select(s => new SensorNotice(s.Id, (byte)member.MemoryOf(s.Id).Decide(Turn, Notices(s, strengths, member))))];
     }
@@ -2395,10 +2667,40 @@ public sealed class Cell
         /// <summary>The lamp and the charges <see cref="DrawLamps"/> last sent it; null before the first.</summary>
         public (int Lamp, int[] ChargesWh)? LampSent { get; set; }
 
-        /// <summary>Takes the lamp of a state taken in a server turn.</summary>
-        public void Hear(bool lamp, uint turn)
+        /// <summary>Whether its last taken state wanted to work.</summary>
+        public bool Working { get; private set; }
+
+        /// <summary>
+        /// Its job at the silo: its own, begun fresh and safe when it joins, is adopted or is taken up (Rulings 1 and 4).
+        /// </summary>
+        public JobProgress Job { get; } = new(Gametest.Logic.Work.Silo.Steps);
+
+        /// <summary>The way its last taken state wanted, as a byte, which may not be a way; safe (0) before the first.</summary>
+        public byte WantedWay { get; private set; }
+
+        /// <summary>The step it worked in the last counted turn; null when it did not work.</summary>
+        public WorkStep? WorkingStep { get; set; }
+
+        /// <summary>Whether it worked, and why held work paused, at the last counted turn.</summary>
+        public (bool Working, JobPause Pause) JobState { get; set; }
+
+        /// <summary>
+        /// The job <see cref="Cell.Work"/> last sent it; nothing done, not working, no pause, safe, the full silo before the first.
+        /// </summary>
+        public JobNow JobSent { get; set; } = new(0, 0, false, (byte)JobPause.None, (byte)WorkWay.Safe, Gametest.Logic.Work.Silo.Ore);
+
+        /// <summary>What it has seen of the disturbance of the step it works; fresh when it joins, is adopted or is taken up.</summary>
+        public DisturbanceWatch Watch { get; } = new();
+
+        /// <summary>The turn its alarm falls silent; it sounds while the turn is before this; 0, none, when it joins (Ruling 8).</summary>
+        public uint AlarmUntil { get; set; }
+
+        /// <summary>Takes the lamp, the wish to work and the wanted way of a state taken in a server turn.</summary>
+        public void Hear(bool lamp, bool working, byte way, uint turn)
         {
             Lamp = lamp;
+            Working = working;
+            WantedWay = way;
             HeardAt = turn;
         }
 
@@ -2431,6 +2733,19 @@ public sealed class Cell
 /// null when the target is on another cell, which applies it.
 /// </summary>
 public sealed record Shot(int Shooter, int Target, int Damage, Condition? Condition);
+
+/// <summary>
+/// What <see cref="Cell.TryUseAbility"/> made of a press: the refusal, or <see cref="ThingRefusal.None"/> with the
+/// kind of the tool in hand and the ability pressed (a refusal names a crate and no ability). A heard press names the
+/// member's disturbance that was counting as it came (<paramref name="Counting"/>, none when none was) and whether the
+/// press answered it (<paramref name="Answered"/>).
+/// </summary>
+public readonly record struct AbilityPress(
+    ThingRefusal Refusal,
+    ThingKind Tool,
+    ToolAbility Ability,
+    DisturbanceKind Counting = DisturbanceKind.None,
+    bool Answered = false);
 
 /// <summary>What <see cref="Cell.Update"/> made of a player's state.</summary>
 public enum UpdateResult

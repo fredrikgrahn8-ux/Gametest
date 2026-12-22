@@ -1,3 +1,4 @@
+using Gametest.Logic.Things;
 using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules;
@@ -56,14 +57,53 @@ public static class ThingPick
     }
 
     /// <summary>
-    /// What a hand key asks for: the thing in the tool hand goes to the backpack (it, 0); with none there, the tool
-    /// is taken in hand (0, 17), the server choosing which. A missing or short places list reads 0.
+    /// What a hand key asks for: the thing in the tool hand goes to the backpack (it, 0); with none there, the next tool
+    /// in the backpack is taken in hand (it, 17): the first carried thing in no place whose kind goes in the tool hand,
+    /// searching from just after <paramref name="lastHeld"/> in carried order and wrapping (from the start when it is 0
+    /// or not carried). With no tool, (0, 17), so the server answers as it does. A missing or short places list reads 0.
     /// </summary>
-    public static (int ThingId, byte Place) ForHand(IReadOnlyList<int> carried, IReadOnlyList<byte>? places)
+    /// <param name="carried">The ids of the carried things.</param>
+    /// <param name="recipes">The recipe of each carried thing, in carried order.</param>
+    /// <param name="places">The place of each carried thing, or null.</param>
+    /// <param name="lastHeld">The id of the tool last in hand, or 0.</param>
+    /// <returns>The thing and the place to ask for.</returns>
+    /// <exception cref="ArgumentException"><paramref name="recipes"/> is shorter than <paramref name="carried"/>.</exception>
+    public static (int ThingId, byte Place) ForHand(IReadOnlyList<int> carried, IReadOnlyList<CrateRecipe> recipes, IReadOnlyList<byte>? places, int lastHeld)
     {
         ArgumentNullException.ThrowIfNull(carried);
-        var id = FirstIn(carried, places, 17, 17);
-        return id != 0 ? (id, (byte)0) : (0, (byte)17);
+        ArgumentNullException.ThrowIfNull(recipes);
+        if (recipes.Count < carried.Count)
+        {
+            throw new ArgumentException("recipes must have one for each carried thing.", nameof(recipes));
+        }
+
+        var inHand = FirstIn(carried, places, 17, 17);
+        if (inHand != 0)
+        {
+            return (inHand, 0);
+        }
+
+        var start = 0;
+        for (var i = 0; i < carried.Count; i++)
+        {
+            if (lastHeld != 0 && carried[i] == lastHeld)
+            {
+                start = i + 1;
+                break;
+            }
+        }
+
+        for (var n = 0; n < carried.Count; n++)
+        {
+            var i = (start + n) % carried.Count;
+            var place = places is not null && i < places.Count ? places[i] : 0;
+            if (place == 0 && GearPlaces.Goes(CellThings.KindOf(recipes[i]), GearPlace.Tool))
+            {
+                return (carried[i], 17);
+            }
+        }
+
+        return (0, 17);
     }
 
     /// <summary>

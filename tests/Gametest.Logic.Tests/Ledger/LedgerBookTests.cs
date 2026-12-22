@@ -497,4 +497,39 @@ public class LedgerBookTests
         Assert.Equal(18, book.Things()[0].ChargeWh);
         Assert.Equal(2, book.Things().Count);
     }
+
+    private static LedgerBook FilledSilo()
+    {
+        var book = new LedgerBook();
+        Assert.Equal(BookOutcome.Booked, book.Book(new("fill", "source:world-ore", "thing:1000000", 1000, "fill", LedgerAssets.Ore)));
+        return book;
+    }
+
+    [Fact]
+    public void TheSiloHoldsItsOreAndLosesItToTheSink()
+    {
+        var book = FilledSilo();
+        Assert.Equal(BookOutcome.Booked, book.Book(new("lose", "thing:1000000", "sink:lost", 100, "lost", LedgerAssets.Ore)));
+        Assert.Equal(900, book.BalanceOf("thing:1000000", "ore"));
+        Assert.Equal(new LedgerSum(900, 1000, 100, 2), book.Sum("ore"));
+        Assert.Equal(new LedgerSum(0, 0, 0, 0), book.Sum());
+        Assert.Empty(book.Things());
+    }
+
+    [Fact]
+    public void TheSiloCannotLoseMoreThanItHolds()
+    {
+        var book = FilledSilo();
+        Assert.Equal(BookOutcome.Lacking, book.Book(new("lose", "thing:1000000", "sink:lost", 1001, "lost", LedgerAssets.Ore)));
+        Assert.Equal(1000, book.BalanceOf("thing:1000000", "ore"));
+        Assert.Equal(new LedgerSum(1000, 1000, 0, 1), book.Sum("ore"));
+    }
+
+    [Fact]
+    public void TheFillIsBookedOnce()
+    {
+        var book = FilledSilo();
+        Assert.Equal(BookOutcome.Duplicate, book.Book(new("fill", "source:world-ore", "thing:1000000", 1000, "fill", LedgerAssets.Ore)));
+        Assert.Equal(1000, book.BalanceOf("thing:1000000", "ore"));
+    }
 }

@@ -1,0 +1,152 @@
+using Gametest.Logic.Work;
+using Gametest.Rules.Protocol;
+
+namespace Gametest.Rules.Tests;
+
+// The words for the silo's steps, their times and hearing, and the work under way.
+public class JobTextTests
+{
+    [Fact]
+    public void TheStepsAreShownInTheChosenWay() =>
+        Assert.Equal(
+            [
+                "silo: 4 steps, safe, 360 s in all, loses no ore",
+                "1. break the casing · 120 s · heard to 60 m, felt to 20 m · next",
+                "2. bypass the lock · 90 s · heard to 10 m, felt to 3 m",
+                "3. release the vessel · 90 s · heard to 50 m, felt to 40 m",
+                "4. lift aboard · 60 s · heard to 30 m, felt to 50 m",
+                "ways of step 1 (Q changes):",
+                "fast · 40 s · heard to 150 m, felt to 40 m · loses no ore",
+                "quiet · 220 s · heard to 20 m, felt to 5 m · loses no ore",
+                "safe · 120 s · heard to 60 m, felt to 20 m · loses no ore · chosen",
+                "ore in the silo: 1000 of 1000",
+            ],
+            JobText.Steps(0, WorkWay.Safe, 1000));
+
+    [Fact]
+    public void FastAndQuietHeadTheirTimes()
+    {
+        var fast = JobText.Steps(0, WorkWay.Fast, 1000);
+        Assert.Equal("silo: 4 steps, fast, 120 s in all, loses 100 ore, a tenth", fast[0]);
+        Assert.Equal("1. break the casing · 40 s · heard to 150 m, felt to 40 m · next", fast[1]);
+        Assert.Equal("fast · 40 s · heard to 150 m, felt to 40 m · loses no ore · chosen", fast[6]);
+        Assert.Equal("silo: 4 steps, quiet, 660 s in all, loses no ore", JobText.Steps(0, WorkWay.Quiet, 1000)[0]);
+    }
+
+    [Fact]
+    public void TheWaysAreOfTheNextStep()
+    {
+        var lines = JobText.Steps(2, WorkWay.Quiet, 1000);
+        Assert.Equal("ways of step 3 (Q changes):", lines[5]);
+        Assert.Equal("quiet · 165 s · heard to 15 m, felt to 10 m · loses no ore · chosen", lines[7]);
+    }
+
+    [Fact]
+    public void DoneStepsAreMarked()
+    {
+        var two = JobText.Steps(2, WorkWay.Safe, 1000);
+        Assert.EndsWith(" · done", two[1]);
+        Assert.EndsWith(" · done", two[2]);
+        Assert.EndsWith(" · next", two[3]);
+        Assert.DoesNotContain(" · next", two[4]);
+        Assert.DoesNotContain(" · done", two[4]);
+
+        var all = JobText.Steps(4, WorkWay.Fast, 1000);
+        Assert.Equal(6, all.Count);
+        Assert.All(all.Skip(1).Take(4), l => Assert.EndsWith(" · done", l));
+        Assert.DoesNotContain(all, l => l.StartsWith("ways of", StringComparison.Ordinal));
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => JobText.Steps(5, WorkWay.Safe, 1000));
+        Assert.Throws<ArgumentOutOfRangeException>(() => JobText.Steps(-1, WorkWay.Safe, 1000));
+    }
+
+    [Fact]
+    public void FastNamesItsPriceBeforeTheChoice()
+    {
+        var fast = JobText.Steps(0, WorkWay.Fast, 1000);
+        Assert.Equal("silo: 4 steps, fast, 120 s in all, loses 100 ore, a tenth", fast[0]);
+        Assert.Equal("3. release the vessel · 30 s · heard to 120 m, felt to 100 m · loses 100 ore, a tenth", fast[3]);
+    }
+
+    [Fact]
+    public void TheVesselsWaysNameTheirPrices()
+    {
+        var lines = JobText.Steps(2, WorkWay.Safe, 1000);
+        Assert.Equal("fast · 30 s · heard to 120 m, felt to 100 m · loses 100 ore, a tenth", lines[6]);
+        Assert.Equal("quiet · 165 s · heard to 15 m, felt to 10 m · loses no ore", lines[7]);
+        Assert.Equal("safe · 90 s · heard to 50 m, felt to 40 m · loses no ore · chosen", lines[8]);
+    }
+
+    [Fact]
+    public void TheOreLineFollowsTheSilo()
+    {
+        Assert.Equal("ore in the silo: 900 of 1000", JobText.Steps(3, WorkWay.Fast, 900)[^1]);
+        Assert.Equal(6, JobText.Steps(4, WorkWay.Fast, 900).Count);
+        Assert.Equal("ore in the silo: 0 of 1000", JobText.Steps(0, WorkWay.Safe, -1)[^1]);
+        Assert.Equal("ore in the silo: 1000 of 1000", JobText.Steps(0, WorkWay.Safe, 1200)[^1]);
+    }
+
+    [Fact]
+    public void PriceWords()
+    {
+        Assert.Equal("loses no ore", JobText.Price(0));
+        Assert.Equal("loses 100 ore, a tenth", JobText.Price(100));
+        Assert.Equal("loses 50 ore", JobText.Price(50));
+        Assert.Throws<ArgumentOutOfRangeException>(() => JobText.Price(-1));
+    }
+
+    [Fact]
+    public void TheOpenSiloSaysWhatIsInside() =>
+        Assert.Equal(
+            "the silo is open: all 4 steps done, 900 ore inside",
+            JobText.Work(4, 0, false, JobPause.None, false, WorkWay.Fast, 900));
+
+    [Fact]
+    public void SecondsDoneCountTurnsAndTheTimeSince()
+    {
+        Assert.Equal(10, JobText.SecondsDone(100, true, 0, 40));
+        Assert.Equal(10, JobText.SecondsDone(100, true, 999, 40));
+        Assert.Equal(11, JobText.SecondsDone(100, true, 1000, 40));
+        Assert.Equal(0, JobText.SecondsDone(0, true, 0, 40));
+    }
+
+    [Fact]
+    public void SecondsDoNotRunWhileNotWorking() =>
+        Assert.Equal(10, JobText.SecondsDone(100, false, 5000, 40));
+
+    [Fact]
+    public void SecondsDoneNeverPassTheStep()
+    {
+        Assert.Equal(40, JobText.SecondsDone(395, true, 9000, 40));
+        Assert.Equal(220, JobText.SecondsDone(2195, true, 9000, 220));
+    }
+
+    [Fact]
+    public void TheWorkLineNamesTheWay()
+    {
+        Assert.Equal("working: break the casing, fast, 12 of 40 s", JobText.Work(0, 12, true, JobPause.None, true, WorkWay.Fast, 1000));
+        Assert.Equal("let go: break the casing, quiet, stays at 12 of 220 s", JobText.Work(0, 12, false, JobPause.None, false, WorkWay.Quiet, 1000));
+        Assert.Equal("hold F to bypass the lock, safe", JobText.Work(1, 0, false, JobPause.None, false, WorkWay.Safe, 1000));
+        Assert.Equal("too far from the silo to work", JobText.Work(0, 0, false, JobPause.OutOfReach, true, WorkWay.Safe, 1000));
+        Assert.Equal("stand still to work", JobText.Work(0, 3, false, JobPause.NotStill, true, WorkWay.Safe, 1000));
+        Assert.Equal("the silo is open: all 4 steps done, 1000 ore inside", JobText.Work(4, 0, false, JobPause.None, true, WorkWay.Safe, 1000));
+    }
+
+    [Fact]
+    public void TheWayChangesOnQOrTheStickWhileWorking()
+    {
+        Assert.True(JobText.ChangesWay(true, false, false));
+        Assert.True(JobText.ChangesWay(false, true, true));
+        Assert.False(JobText.ChangesWay(false, false, true));
+        Assert.False(JobText.ChangesWay(false, true, false));
+    }
+
+    [Fact]
+    public void ShowsWithinTenMetresOfTheSilo()
+    {
+        Assert.True(JobText.Shows(true, -110000, 0));
+        Assert.True(JobText.Shows(true, -110000, 700));
+        Assert.False(JobText.Shows(true, -110000, 701));
+        Assert.False(JobText.Shows(false, -110000, 0));
+    }
+}

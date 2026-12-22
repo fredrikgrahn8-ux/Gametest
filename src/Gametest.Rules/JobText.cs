@@ -1,0 +1,186 @@
+using System.Globalization;
+using Gametest.Logic;
+using Gametest.Logic.Work;
+using Gametest.Rules.Protocol;
+
+namespace Gametest.Rules;
+
+/// <summary>The words on screen for the silo's steps, their times and hearing, and the work under way.</summary>
+public static class JobText
+{
+    /// <summary>How near the silo's centre, in centimetres, its words are shown.</summary>
+    public const int ShowWithinCm = 1000;
+
+    private const int MillisecondsPerSecond = 1000;
+    private const int CentimetresPerMetre = 100;
+
+    /// <summary>Whether the silo's words are shown: the player is at a silo and within <see cref="ShowWithinCm"/> of its centre.</summary>
+    /// <param name="silo">Whether the world has a silo.</param>
+    /// <param name="xCm">East position in centimetres.</param>
+    /// <param name="zCm">North position in centimetres.</param>
+    /// <returns>True when the words are shown.</returns>
+    public static bool Shows(bool silo, int xCm, int zCm)
+    {
+        if (!silo)
+        {
+            return false;
+        }
+
+        long dx = (long)xCm - Silo.XCm;
+        long dz = (long)zCm - Silo.ZCm;
+        return (dx * dx) + (dz * dz) <= (long)ShowWithinCm * ShowWithinCm;
+    }
+
+    /// <summary>What a way costs in ore, in words.</summary>
+    /// <param name="ore">The ore lost, 0 or more.</param>
+    /// <returns>"loses no ore", "loses n ore, a tenth" for a tenth of the silo's ore, or "loses n ore".</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="ore"/> is negative.</exception>
+    public static string Price(int ore)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(ore);
+        if (ore == 0)
+        {
+            return "loses no ore";
+        }
+
+        return ore * 10 == Silo.Ore
+            ? string.Create(CultureInfo.InvariantCulture, $"loses {ore} ore, a tenth")
+            : string.Create(CultureInfo.InvariantCulture, $"loses {ore} ore");
+    }
+
+    /// <summary>One step's line: number, name, seconds, how far it is heard and felt, and its price when it has one.</summary>
+    /// <param name="number">The step's number, from 1.</param>
+    /// <param name="step">The step.</param>
+    /// <param name="ore">The ore the step loses; the price is shown from 1.</param>
+    /// <returns>The line.</returns>
+    public static string StepLine(int number, WorkStep step, int ore = 0)
+    {
+        ArgumentNullException.ThrowIfNull(step);
+        var heard = Sensing.ReachCm(step.Sound, 100) / CentimetresPerMetre;
+        var felt = Sensing.ReachCm(step.Vibration, 100) / CentimetresPerMetre;
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $"{number}. {step.Name} · {step.Seconds} s · heard to {heard} m, felt to {felt} m{(ore >= 1 ? " · " + Price(ore) : string.Empty)}");
+    }
+
+    /// <summary>One way's line for a step: the way, seconds, and how far it is heard and felt, chosen or not.</summary>
+    /// <param name="way">The way.</param>
+    /// <param name="step">The step in that way.</param>
+    /// <param name="ore">The ore the step loses in that way.</param>
+    /// <param name="chosen">Whether this is the way chosen.</param>
+    /// <returns>The line.</returns>
+    public static string WayLine(WorkWay way, WorkStep step, int ore, bool chosen)
+    {
+        ArgumentNullException.ThrowIfNull(step);
+        var heard = Sensing.ReachCm(step.Sound, 100) / CentimetresPerMetre;
+        var felt = Sensing.ReachCm(step.Vibration, 100) / CentimetresPerMetre;
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $"{WorkWays.Name(way)} · {step.Seconds} s · heard to {heard} m, felt to {felt} m · {Price(ore)}{(chosen ? " · chosen" : string.Empty)}");
+    }
+
+    /// <summary>The silo's heading, the four step lines in the chosen way, and the next step's three ways.</summary>
+    /// <param name="stepsDone">How many steps are done, 0 to 4.</param>
+    /// <param name="way">The chosen way.</param>
+    /// <param name="ore">The ore in the silo, clamped to 0 to <see cref="Silo.Ore"/>.</param>
+    /// <returns>The lines.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="stepsDone"/> is not 0 to 4.</exception>
+    public static IReadOnlyList<string> Steps(int stepsDone, WorkWay way, int ore)
+    {
+        var steps = Silo.Steps;
+        ArgumentOutOfRangeException.ThrowIfNegative(stepsDone);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(stepsDone, steps.Count);
+        var lines = new List<string>
+        {
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"silo: {steps.Count} steps, {WorkWays.Name(way)}, {Silo.TotalSeconds(way)} s in all, {Price(Silo.OreLost(way))}"),
+        };
+        for (var i = 0; i < steps.Count; i++)
+        {
+            var line = StepLine(i + 1, steps[i].In(way), steps[i].OreLost(way));
+            if (i < stepsDone)
+            {
+                line += " · done";
+            }
+            else if (i == stepsDone)
+            {
+                line += " · next";
+            }
+
+            lines.Add(line);
+        }
+
+        if (stepsDone < steps.Count)
+        {
+            lines.Add(string.Create(CultureInfo.InvariantCulture, $"ways of step {stepsDone + 1} (Q changes):"));
+            foreach (var shown in WorkWays.Shown)
+            {
+                lines.Add(WayLine(shown, steps[stepsDone].In(shown), steps[stepsDone].OreLost(shown), shown == way));
+            }
+        }
+
+        lines.Add(string.Create(CultureInfo.InvariantCulture, $"ore in the silo: {Math.Clamp(ore, 0, Silo.Ore)} of {Silo.Ore}"));
+        return lines;
+    }
+
+    /// <summary>The whole seconds worked into the current step.</summary>
+    /// <param name="turnsIntoStep">Turns counted into the step.</param>
+    /// <param name="working">Whether work counted on the last turn.</param>
+    /// <param name="msSince">Milliseconds since the last server message.</param>
+    /// <param name="stepSeconds">The step's seconds, the most to show.</param>
+    /// <returns>Seconds from 0 to <paramref name="stepSeconds"/>.</returns>
+    public static int SecondsDone(int turnsIntoStep, bool working, long msSince, int stepSeconds)
+    {
+        var ms = ((long)turnsIntoStep * TurnClock.TurnMilliseconds) + (working ? msSince : 0);
+        var seconds = ms / MillisecondsPerSecond;
+        return (int)Math.Clamp(seconds, 0, stepSeconds);
+    }
+
+    /// <summary>What the work line says.</summary>
+    /// <param name="stepsDone">How many steps are done, 0 to 4.</param>
+    /// <param name="secondsDone">Seconds worked into the current step.</param>
+    /// <param name="working">Whether work is counting.</param>
+    /// <param name="pause">Why held work counts nothing.</param>
+    /// <param name="held">Whether the work key is held.</param>
+    /// <param name="way">The chosen way.</param>
+    /// <param name="ore">The ore in the silo.</param>
+    /// <returns>The line.</returns>
+    public static string Work(int stepsDone, int secondsDone, bool working, JobPause pause, bool held, WorkWay way, int ore)
+    {
+        var steps = Silo.Steps;
+        if (stepsDone >= steps.Count)
+        {
+            return string.Create(CultureInfo.InvariantCulture, $"the silo is open: all {steps.Count} steps done, {ore} ore inside");
+        }
+
+        var step = steps[stepsDone].In(way);
+        var wayName = WorkWays.Name(way);
+        if (held && pause == JobPause.OutOfReach)
+        {
+            return "too far from the silo to work";
+        }
+
+        if (held && pause == JobPause.NotStill)
+        {
+            return "stand still to work";
+        }
+
+        if (working)
+        {
+            return string.Create(CultureInfo.InvariantCulture, $"working: {step.Name}, {wayName}, {secondsDone} of {step.Seconds} s");
+        }
+
+        return secondsDone > 0
+            ? string.Create(CultureInfo.InvariantCulture, $"let go: {step.Name}, {wayName}, stays at {secondsDone} of {step.Seconds} s")
+            : $"hold F to {step.Name}, {wayName}";
+    }
+
+    /// <summary>Whether the way changes this frame: Q, or the stick pressed while the work key is held.</summary>
+    /// <param name="wayKeyPressed">Whether the way key was pressed.</param>
+    /// <param name="workHeld">Whether the work key is held.</param>
+    /// <param name="padRunPressed">Whether the pad's run stick was pressed.</param>
+    /// <returns>True when the way changes.</returns>
+    public static bool ChangesWay(bool wayKeyPressed, bool workHeld, bool padRunPressed) =>
+        wayKeyPressed || (workHeld && padRunPressed);
+}

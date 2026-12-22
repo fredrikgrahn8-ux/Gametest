@@ -12,9 +12,12 @@ public enum ThingKind : byte
     /// <summary>A cassette: ten cells of 1 kWh.</summary>
     Cassette = 2,
 
-    /// <summary>A test tool: goes in the tool hand only.</summary>
+    /// <summary>The breaching tool, batch 26's test tool: goes in the tool hand only.</summary>
     Tool = 3,
 
     /// <summary>A test suit: goes in the chest plate only.</summary>
     Suit = 4,
+
+    /// <summary>A cutting torch: goes in the tool hand only.</summary>
+    Torch = 5,
 }
