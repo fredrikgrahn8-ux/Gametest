@@ -4,7 +4,7 @@ namespace Gametest.Generators;
 public static class ShapeChecks
 {
     /// <summary>Positions within this distance of each other, in metres, are one point to <see cref="IsClosed"/>.</summary>
-    private const double WeldMetres = 1e-6;
+    internal const double WeldMetres = 1e-6;
 
     /// <summary>
     /// Whether the mesh is a closed surface: every edge is used by exactly two triangles, once in each direction.

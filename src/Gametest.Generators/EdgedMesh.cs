@@ -22,7 +22,9 @@ namespace Gametest.Generators;
 /// edge's kind. 0 is no edge; it is positive where the surface bends outwards over the edge, and negative in an inward
 /// corner. The normal is folded onto a square (octahedral): with n divided by |x| + |y| + |z|, the square's point is
 /// (x, y), or where z is negative (1 - |y|, 1 - |x|) with the signs of x and y. Each of its coordinates, -1 to 1, is a
-/// step from 0 to <see cref="NormalSteps"/>, and the number is 1 + first + (<see cref="NormalSteps"/> + 1) * second.
+/// step from 0 to <see cref="NormalSteps"/>, and the number is 1 + first + (<see cref="NormalSteps"/> + 1) * second. A
+/// shader must split it with a division of whole numbers. A graphics card may divide floats by multiplying with a
+/// rounded inverse, and then floor() comes out one too high where the first step is the last: the normal's x turns round.
 /// </para>
 /// <para>
 /// A distance of <see cref="Reach"/> or more says only that no sharp edge is nearer than the reach. An edge that is not

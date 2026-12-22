@@ -228,6 +228,27 @@ public class CavityVolumeTests(ITestOutputHelper output)
         Assert.Throws<ArgumentOutOfRangeException>(() => CavityVolume.Of([box], Cell, float.NaN));
     }
 
+    [Fact]
+    public void APartWoundInwardsIsRefused()
+    {
+        var box = Box(-0.02f, 0.02f, -0.02f, 0.02f, -0.02f, 0.02f);
+        static Mesh Turned(Mesh mesh) => mesh with { Indices = [.. mesh.Indices.Chunk(3).SelectMany(t => new[] { t[0], t[2], t[1] })] };
+        Assert.Throws<ArgumentException>(() => CavityVolume.Of([Turned(box)], Cell, Radius));
+        // Also where it is wholly inside another, which would else get a hole.
+        var around = Box(-0.04f, 0.04f, -0.04f, 0.04f, -0.04f, 0.04f);
+        Assert.Throws<ArgumentException>(() => CavityVolume.Of([around, Turned(box)], Cell, Radius));
+        // And one piece of a part whose other piece is bigger.
+        var aside = Turned(Box(0.05f, 0.06f, -0.01f, 0.01f, -0.01f, 0.01f));
+        var both = new Mesh(
+            [.. around.Positions, .. aside.Positions],
+            [.. around.Normals, .. aside.Normals],
+            [.. around.Indices, .. aside.Indices.Select(i => i + around.Positions.Length / 3)]);
+        Assert.Throws<ArgumentException>(() => CavityVolume.Of([both], Cell, Radius));
+        // A hollow is a surface wound inwards within its own part, and is no fault.
+        var hollow = both with { Positions = [.. around.Positions, .. Turned(box).Positions], Normals = [.. around.Normals, .. box.Normals], Indices = [.. around.Indices, .. Turned(box).Indices.Select(i => i + around.Positions.Length / 3)] };
+        Assert.InRange(At(CavityVolume.Of([hollow], Cell, Radius), Vector3.Zero), 0f, 0.01f);
+    }
+
     private static Mesh[] Parts(int i) => [.. CarbineTarget.Build(CarbineFormTests.Recipe(i)).Select(p => p.Mesh)];
 
     /// <summary>How filled it is at a place, 0 to 1, as a graphics card reads a texture: between the middles of the eight nearest cells.</summary>

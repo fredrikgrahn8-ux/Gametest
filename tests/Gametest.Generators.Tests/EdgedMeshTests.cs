@@ -245,15 +245,16 @@ public class EdgedMeshTests
                         var here = MathF.Min(Distance(edged, one / 3, OnSide(one, step / 40f), outward), EdgedMesh.Reach);
                         var there = MathF.Min(Distance(edged, other / 3, OnSide(other, 1 - step / 40f), outward), EdgedMesh.Reach);
                         Assert.True(MathF.Abs(here - there) < 0.7f * Millimetre, $"{part.Name}: {here * 1000} mm and {there * 1000} mm at {At(edged, one / 3, OnSide(one, step / 40f))}");
-                        points++;
+                        // Most of a seam is far from any edge and would always agree.
+                        points += MathF.Min(here, there) < EdgedMesh.Reach ? 1 : 0;
                         apart += MathF.Abs(here - there) > 0.05f * Millimetre ? 1 : 0;
                     }
                 }
             }
         }
 
-        // It is only where many edges crowd that the two may know different ones.
-        Assert.InRange(apart, 0, points / 1000);
+        // It is only where many edges crowd that the two may know different ones: at the most at 1.5 points in a thousand of those near an edge.
+        Assert.InRange(apart, 0, points / 500);
     }
 
     /// <summary>The very bits for one carbine, so that no change comes unseen. As for its form, only worked out on Linux x64.</summary>

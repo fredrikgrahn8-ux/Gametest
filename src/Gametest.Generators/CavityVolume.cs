@@ -26,8 +26,9 @@ namespace Gametest.Generators;
 /// <param name="Cell">The side of a cell, in metres.</param>
 public sealed record CavityVolume(byte[] Filled, int CountX, int CountY, int CountZ, Vector3 Origin, float Cell)
 {
-    // The most cells along an axis: what every graphics card takes in a three-dimensional texture.
-    private const int MostCells = 2048;
+    // The most cells along an axis: all that Vulkan and OpenGL ES 3 promise for a three-dimensional texture, though most
+    // cards take 2,048. So few that their number, and the bytes of a texture of four channels, can be counted in an int.
+    private const int MostCells = 256;
 
     // Rays through a cell, each way. They run along x, the way a weapon is longest.
     private const int Rays = 4;
@@ -36,9 +37,11 @@ public sealed record CavityVolume(byte[] Filled, int CountX, int CountY, int Cou
     /// <param name="parts">Closed meshes, as <see cref="ShapeChecks.IsClosed"/> tells, wound outwards. They may overlap.</param>
     /// <param name="cell">The side of a cell, in metres.</param>
     /// <param name="radius">How far the surroundings reach, in metres: more than a cell.</param>
-    /// <exception cref="ArgumentException">There is no part, or a ray through one comes in but not out: it is not closed.</exception>
+    /// <exception cref="ArgumentException">
+    /// There is no part, or one is wound inwards, or a ray through one comes in but not out: it is not closed.
+    /// </exception>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// The cell is not a length, or so small that there are over 2,048 along an axis; or the radius is not over a cell.
+    /// The cell is not a length, or so small that there are over 256 along an axis; or the radius is not over a cell.
     /// </exception>
     public static CavityVolume Of(IReadOnlyList<Mesh> parts, float cell, float radius)
     {
@@ -57,6 +60,11 @@ public sealed record CavityVolume(byte[] Filled, int CountX, int CountY, int Cou
         if (!(radius > cell && float.IsFinite(radius)))
         {
             throw new ArgumentOutOfRangeException(nameof(radius), radius, "The surroundings reach further than a cell.");
+        }
+
+        if (parts.Any(p => p.Indices.Length > 0 && ShapeChecks.SignedVolume(p) <= 0))
+        {
+            throw new ArgumentException("A part is wound inwards: it would be a hole, and not filled.", nameof(parts));
         }
 
         var (x, y, z) = (Span(parts, 0, cell), Span(parts, 1, cell), Span(parts, 2, cell));
@@ -156,12 +164,14 @@ public sealed record CavityVolume(byte[] Filled, int CountX, int CountY, int Cou
     /// </para>
     /// <para>
     /// The four times four rays of a cell are set so that they are at sixteen different heights and at sixteen different
-    /// widths: a flat side along x is placed to a sixteenth of a cell, not to a fourth.
+    /// widths: a side along x that is level or upright is placed to a sixteenth of a cell, not to a fourth. One that leans
+    /// at 45 degrees across the rays meets several at once, and is placed only to about 0.22 of a cell: with cells of a
+    /// third of the radius such a flat side has from 0.47 to 0.53, and not just a half.
     /// </para>
     /// </remarks>
     private sealed class Rasteriser((double Low, int Count) x, (double Low, int Count) y, (double Low, int Count) z, double cell)
     {
-        private const double StepsPerMetre = 1e6;
+        private const double StepsPerMetre = 1 / ShapeChecks.WeldMetres;
 
         private readonly List<(int Ray, int Turn, double At)> crossings = [];
 
@@ -204,7 +214,7 @@ public sealed record CavityVolume(byte[] Filled, int CountX, int CountY, int Cou
                 var row = filled.AsSpan(x.Count * (ray / widths.GetLength(0) / Rays + y.Count * (ray % widths.GetLength(0) / Rays)), x.Count);
                 if (!Follow(sorted.AsSpan(starts[ray], starts[ray + 1] - starts[ray]), row))
                 {
-                    throw new ArgumentException("A part is not closed.", nameof(parts));
+                    throw new ArgumentException("A part is not closed, or some of it is wound inwards.", nameof(parts));
                 }
             }
 
@@ -285,14 +295,20 @@ public sealed record CavityVolume(byte[] Filled, int CountX, int CountY, int Cou
 
         /// <summary>
         /// Follows a ray through its row of cells and adds what it is inside of. Tells whether it came out of all that it
-        /// went into.
+        /// went into, and of nothing else.
         /// </summary>
         private static bool Follow(Span<(double At, int Turn)> crossings, Span<double> row)
         {
             crossings.Sort((a, b) => a.At.CompareTo(b.At));
-            var (depth, from) = (0, 0.0);
+            var (depth, from, last) = (0, 0.0, 0.0);
             foreach (var (at, turn) in crossings)
             {
+                // Where a part begins just where it ends the two may come in either order.
+                if (depth < 0 && at - last > 1e-6)
+                {
+                    return false;
+                }
+
                 if (depth <= 0 && depth + turn > 0)
                 {
                     from = at;
@@ -305,6 +321,7 @@ public sealed record CavityVolume(byte[] Filled, int CountX, int CountY, int Cou
                     }
                 }
 
+                last = at;
                 depth += turn;
             }
 
