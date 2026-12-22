@@ -34,6 +34,8 @@ jobs:
       - name: Read what the owner is to play and answer
         env:
           BODY: ${{ github.event.pull_request.body }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           printf '%s\n' "${BODY:-}" | tr -d '\r' > body.md
@@ -78,11 +80,25 @@ jobs:
               echo "Not filled in: a sentence still holds a <placeholder> from the template."
               status=1
             fi
-            if [ "$form" -lt "$sentences" ]; then
+                        if [ "$form" -lt "$sentences" ]; then
               echo "Missing: a reply form in a fenced block (\`\`\`), one \"holds / does not hold\" line per sentence."
               status=1
             fi
           fi
+            # The sentence file: a playable pull request names its file in sentences/, and the file is on main.
+            files=$(grep -E '^Sentences:' prose.md | grep -Eo 'sentences/[a-z0-9-]+\.feature' | sort -u || true)
+            if [ -z "$files" ]; then
+              echo "Missing: a line \"Sentences: sentences/<name>.feature\" naming the feature's sentence file."
+              status=1
+            fi
+            for f in $files; do
+              if gh api "repos/$REPO/contents/$f?ref=main" --silent 2>/dev/null; then
+                echo "On main: $f"
+              else
+                echo "Not on main: $f. The owner puts it there by hand before playing."
+                status=1
+              fi
+            done
           if [ "$status" -eq 0 ]; then echo "The owner can see what to play and how to answer."; fi
           echo "::$token::"
           exit "$status"
