@@ -78,13 +78,10 @@ internal static class CarbineWoodenStock
         [
             CarbineWear.Touch("cheek", At(-0.84 * s, top, -8), At(-0.55 * s, top, -8), 30, 0.9),
             CarbineWear.Touch("stock waist", At(-0.26 * s, waist.Top), At(-0.13 * s, waist.Top), 24, 0.6),
-            CarbineWear.Knock("butt toe", At(3 - s, toe.Bottom), At(3 - s, toe.Bottom), 40, 1),
-            CarbineWear.Knock("butt heel", At(3 - s, toe.Top), At(3 - s, toe.Top), 32, 0.8),
+            .. CarbineWear.Butt(m, toe.Bottom, toe.Top),
             CarbineWear.Knock("stock belly", At(-0.7 * s, Hew(m, -0.7 * s).Bottom), At(-0.93 * s, Hew(m, -0.93 * s).Bottom), 22, 0.7),
             CarbineWear.Rub("left stock", At(-0.8 * s, -4, -18), At(-0.45 * s, 2, -18), 30, 0.7),
-            CarbineWear.Dirt("stock bolts", At(-46, waist.Widest, 17), At(-28, waist.Widest, 17), 12, 0.5),
-            CarbineWear.Dirt("stock bolts", At(-46, waist.Widest, -17), At(-28, waist.Widest, -17), 12, 0.5),
-            CarbineWear.Dirt("butt plate", At(1 - s, top - 10), At(1 - s, toe.Bottom + 8), 24, 0.5),
+            .. CarbineWear.BothSides(CarbineWear.Dirt("stock bolts", At(-46, waist.Widest, 17), At(-28, waist.Widest, 17), 12, 0.5)),
         ];
     }
 }

@@ -13,11 +13,10 @@ internal static class CarbineSlimMuzzle
     private static IEnumerable<TargetPart> Build(CarbineLayout m)
     {
         var (back, front, d) = (m.Muzzle - Length, m.Muzzle, m.BarrelRadius);
-        (double X, double Radius)[] profile =
-        [
-            (back, d + 1), (back + 1, d + 2), (back + 9, d + 2), (back + 10, d + 0.4), (back + 19, d + 0.4), (front - 5, d + 2.6), (front - 1.2, d + 2.6), (front, d + 1.4),
-        ];
-        yield return new("muzzle nut", Lathe.Turn([.. profile.Select(p => (M(p.X), M(p.Radius)))], 18, M(4.5)), Treatment.HeatedSteel);
+        yield return new("muzzle nut", Tube(
+            18,
+            4.5,
+            (back, d + 1), (back + 1, d + 2), (back + 9, d + 2), (back + 10, d + 0.4), (back + 19, d + 0.4), (front - 5, d + 2.6), (front - 1.2, d + 2.6), (front, d + 1.4)), Treatment.HeatedSteel);
     }
 
     private static IEnumerable<WearPlace> Wears(CarbineLayout m) =>

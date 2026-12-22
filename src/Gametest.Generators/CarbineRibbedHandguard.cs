@@ -9,7 +9,6 @@ namespace Gametest.Generators;
 internal static class CarbineRibbedHandguard
 {
     private const double PlateThick = 13;
-    private const double GasBlock = 22;
 
     // Between tray and jacket: a little under the bore.
     private const double Parting = -3;
@@ -53,10 +52,7 @@ internal static class CarbineRibbedHandguard
             [.. new[] { (17.5, low), (17.5, high), (-17.5, low), (-17.5, high) }.Select(p => Bar(
                 (front - 3, Hexagon(p)), (front + 4, Hexagon(p))))]), Treatment.TreatedSteel);
 
-        Section Block(double x, double less) => new(
-            x, -d - 4 + less, d + 5 - less, half: d + 3.5 - less, radiusTop: 4, radiusBottom: 4);
-        yield return new("gas block", Along(1, 1,
-            Block(front - 1, 0), Block(front + GasBlock - 2, 0), Block(front + GasBlock, 2)), Treatment.CastSteel);
+        yield return GasBlock(1, new(front - 1, -d - 4, d + 5, half: d + 3.5, radiusTop: 4, radiusBottom: 4), 23, nose: 2, less: 2, lower: 2);
     }
 
     private static (double, double)[] Hexagon((double Z, double Y) middle) =>
@@ -70,11 +66,9 @@ internal static class CarbineRibbedHandguard
         [
             .. CarbineWear.SupportHand(m, 20),
             CarbineWear.Knock("handguard plate", At(front - 6, m.GuardUnderside(front)), At(front - 6, m.SpineFront), 42, 1),
-            CarbineWear.Knock("ribs", At(back, Edge(back), 20), At(front - 20, Edge(front), 20), 15, 0.8),
-            CarbineWear.Knock("ribs", At(back, Edge(back), -20), At(front - 20, Edge(front), -20), 15, 0.8),
+            .. CarbineWear.BothSides(CarbineWear.Knock("ribs", At(back, Edge(back), 20), At(front - 20, Edge(front), 20), 15, 0.8)),
             CarbineWear.Rub("left handguard", At(m.GuardBack, m.Top - 12, -23), At(front, m.SpineFront - 10, -23), 24, 0.8),
-            CarbineWear.Dirt("between the ribs", At(back, 6, 18), At(front - 16, 6, 18), 20, 0.9),
-            CarbineWear.Dirt("between the ribs", At(back, 6, -18), At(front - 16, 6, -18), 20, 0.9),
+            .. CarbineWear.BothSides(CarbineWear.Dirt("between the ribs", At(back, 6, 18), At(front - 16, 6, 18), 20, 0.9)),
             CarbineWear.Gas("gas block", At(front + 4, 0), At(front + 18, 0), 40, 0.6),
         ];
     }

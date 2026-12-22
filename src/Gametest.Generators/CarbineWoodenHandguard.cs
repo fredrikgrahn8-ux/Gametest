@@ -39,7 +39,7 @@ internal static class CarbineWoodenHandguard
         var ear = Clasp(band + 6, 1.5).Bottom;
         yield return new("handguard screw", Join([
             Along(0, 1, Ear(band + 1.5, 0), Ear(band + 10.5, 0)),
-            Round(Axis.Z, (band + 6, ear - 3, 0), 10, (-8, 3), (7, 3), (8, 2)),
+            Knob(Axis.Z, (band + 6, ear - 3, 0), 3, -8, 8),
         ]), Treatment.TurnedSteel);
         Section Ear(double x, double less) => new(x, ear - 7 + less, ear + 4, half: 5, radiusTop: 0, radiusBottom: 2.5);
     }
@@ -70,8 +70,7 @@ internal static class CarbineWoodenHandguard
             CarbineWear.Knock("handguard cap", At(front - 2, -d - 8), At(front - 2, d + 8), 30, 1),
             CarbineWear.Knock("handguard band", At(front - 28, -d - 16), At(front - 28, -d - 12), 20, 0.8),
             CarbineWear.Rub("left handguard", At(m.GuardBack + 20, 6, -20), At(front - 20, 6, -18), 22, 0.7),
-            CarbineWear.Dirt("handguard gap", At(m.GuardBack + 22, 0, 19), At(front - 40, 0, 17), 11, 0.4),
-            CarbineWear.Dirt("handguard gap", At(m.GuardBack + 22, 0, -19), At(front - 40, 0, -17), 11, 0.4),
+            .. CarbineWear.BothSides(CarbineWear.Dirt("handguard gap", At(m.GuardBack + 22, 0, 19), At(front - 40, 0, 17), 11, 0.4)),
             CarbineWear.Gas("handguard cap", At(front + 3, 0), At(front + 10, 0), 30, 0.3),
         ];
     }

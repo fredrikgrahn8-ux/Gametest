@@ -69,8 +69,7 @@ internal static class CarbineVisorSight
         return
         [
             CarbineWear.Knock("sight brow", At(front, roof, -14), At(front, roof, 14), 16, 0.6),
-            CarbineWear.Knock("sight roof", At(rear + 8, roof, 21), At(front - 10, roof, 21), 12, 0.4),
-            CarbineWear.Knock("sight roof", At(rear + 8, roof, -21), At(front - 10, roof, -21), 12, 0.4),
+            .. CarbineWear.BothSides(CarbineWear.Knock("sight roof", At(rear + 8, roof, 21), At(front - 10, roof, 21), 12, 0.4)),
             CarbineWear.Rub("left sight", At(rear + 10, axis, -Half), At(rear + 38, axis, -Half), 18, 0.5),
             CarbineWear.Touch("sight lever", At(middle - 18, m.Top + 4, -19), At(middle + 8, m.Top + 4, -19), 10, 0.8),
             CarbineWear.Dirt("sight foot", At(middle - 26, m.RailTop + 4), At(middle + 26, m.RailTop + 4), 20, 0.5),

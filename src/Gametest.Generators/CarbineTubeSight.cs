@@ -26,19 +26,15 @@ internal static class CarbineTubeSight
             (-half, 16.8), (-half + 1.6, 18.4), (-half + 13, 18.4), (-half + 19, 16),
             (half - 27, 16), (half - 20, 19), (half - 1.6, 19), (half, 17.2),
         ];
-        yield return new("sight tube", Raised(
-            Lathe.Turn([.. outside.Select(p => (M(middle + p.Along), M(p.Radius)))], Sides, M(glass)), axis), Treatment.Moulded);
+        yield return new("sight tube", Raised(Tube(Sides, glass, outside.Select(p => (middle + p.Along, p.Radius))), axis), Treatment.Moulded);
 
-        // One body of glass fills the tube; its two ends, some way in from the tube's, are the lenses. Its edges are not
-        // round, but are inside the tube's wider ends, and it is slimmer where the tube is.
-        var edge = (glass + 0.2) / Math.Cos(Math.PI / 8);
-        yield return new("lenses", Round(
-            Axis.X, (middle, axis, 0), 8, (4 - half, edge), (-10, glass - 1.4), (half - 5, edge)), Treatment.Glass);
+        // One body of glass fills the tube; its two ends, some way in from the tube's, are the lenses. Its edges are inside the
+        // tube's wider ends, and it is slimmer where the tube is.
+        yield return new("lenses", Lens((middle, axis, 0), glass, 4 - half, half - 5, (-10, glass - 1.4)), Treatment.Glass);
 
         // The adjustment knobs, on top and to the right.
         yield return new("sight knobs", Join([
-            Round(Axis.Y, (middle, axis, 0), 10, (10, 7.5), (22, 7.5), (23.2, 6.3)),
-            Round(Axis.Z, (middle, axis, 0), 10, (10, 7.5), (22, 7.5), (23.2, 6.3)),
+            Knob(Axis.Y, (middle, axis, 0), 7.5, 10, 23.2, chamfer: 1.2), Knob(Axis.Z, (middle, axis, 0), 7.5, 10, 23.2, chamfer: 1.2),
         ]), Treatment.BlackAnodisedMetal);
 
         // One body from the rail to the rings, narrow in the waist; the lower it is, the less it draws in.

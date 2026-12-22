@@ -103,7 +103,7 @@ public class CarbineTargetWearTests
     {
         var recipe = CarbineFormTests.Recipe(6);
         var butt = CarbineTarget.Build(recipe).Single(p => p.Name == "butt pad").Mesh;
-        Assert.Equal(["butt toe", "butt heel", "butt", "butt plate"], CarbineTarget.WearPlaces(recipe, CarbineLibrary.Standard).Where(p => p.MayReach(butt)).Select(p => p.Name).Distinct());
+        Assert.Equal(["butt toe", "butt heel", "butt plate", "butt"], CarbineTarget.WearPlaces(recipe, CarbineLibrary.Standard).Where(p => p.MayReach(butt)).Select(p => p.Name).Distinct());
     }
 
     [Fact]

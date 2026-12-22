@@ -50,8 +50,7 @@ internal static class CarbineSquareBrake
         return
         [
             CarbineWear.Knock("muzzle", At(m.Muzzle - 4, 0), At(m.Muzzle, 0), 38, 1),
-            CarbineWear.Knock("brake edges", At(m.Muzzle - 56, half - 2, half - 2), At(m.Muzzle, half - 2, half - 2), 12, 0.7),
-            CarbineWear.Knock("brake edges", At(m.Muzzle - 56, half - 2, 2 - half), At(m.Muzzle, half - 2, 2 - half), 12, 0.7),
+            .. CarbineWear.BothSides(CarbineWear.Knock("brake edges", At(m.Muzzle - 56, half - 2, half - 2), At(m.Muzzle, half - 2, half - 2), 12, 0.7)),
             CarbineWear.Gas("muzzle", At(m.Muzzle - 34, 0), At(m.Muzzle, 0), 84, 1),
         ];
     }

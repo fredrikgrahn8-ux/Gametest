@@ -76,21 +76,17 @@ internal static class CarbineSolidStock
     private static IEnumerable<WearPlace> Wears(CarbineLayout m)
     {
         var (waist, knee, heel, toe) = Line(m);
-        var (low, high, butt) = (toe - 5, m.Top + 1, m.Butt);
+        var butt = m.Butt;
         return
         [
             CarbineWear.Touch("cheek", At(butt + 30, m.Top - 2), At(butt + 0.42 * m.Stock - 10, m.Top), 30, 0.9),
-            CarbineWear.Knock("butt toe", At(butt, low), At(butt, low), 45, 1),
-            CarbineWear.Knock("butt heel", At(butt, high), At(butt, high), 35, 0.8),
+            .. CarbineWear.Butt(m, toe - 5, m.Top + 1),
             CarbineWear.Knock("stock foot", At(knee, waist - 3), At(heel, toe - 3), 30, 0.8),
             CarbineWear.Knock("stock foot", At(heel, toe - 3), At(butt + 10, toe - 3), 30, 1),
             CarbineWear.Rub("left stock", At(butt + 0.5 * m.Stock, m.Top - 10, -18), At(-14, m.Top - 10, -18), 26, 0.9),
             CarbineWear.Rub("stock cover", At(butt + 25, -8, -16), At(heel + 10, -8, -16), 34, 0.7),
-            CarbineWear.Dirt("stock foot", At(-20, waist + 4, 14), At(knee, waist + 4, 14), 12, 0.8),
-            CarbineWear.Dirt("stock foot", At(-20, waist + 4, -14), At(knee, waist + 4, -14), 12, 0.8),
-            CarbineWear.Dirt("stock foot", At(heel, toe + 4, 14), At(butt + 8, toe + 4, 14), 14, 0.9),
-            CarbineWear.Dirt("stock foot", At(heel, toe + 4, -14), At(butt + 8, toe + 4, -14), 14, 0.9),
-            CarbineWear.Dirt("butt plate", At(-m.Stock, m.Top - 10), At(-m.Stock, toe), 26, 0.55),
+            .. CarbineWear.BothSides(CarbineWear.Dirt("stock foot", At(-20, waist + 4, 14), At(knee, waist + 4, 14), 12, 0.8)),
+            .. CarbineWear.BothSides(CarbineWear.Dirt("stock foot", At(heel, toe + 4, 14), At(butt + 8, toe + 4, 14), 14, 0.9)),
         ];
     }
 }

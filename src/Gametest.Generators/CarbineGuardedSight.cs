@@ -38,11 +38,8 @@ internal static class CarbineGuardedSight
 
         yield return new("sight block", Raised(Bored(
             lens, (middle - 21, 12.5, 4), (middle - 19, 14, 4), (middle + 15, 14, 4), (middle + 17, 12.5, 4)), axis), Treatment.CastSteel);
-        // Its edge is not round, but is inside the block.
-        var edge = (lens + 0.2) / Math.Cos(Math.PI / 8);
-        yield return new("sight pane", Round(Axis.X, (middle, axis, 0), 8, (-16, edge), (12, edge)), Treatment.Glass);
-        yield return new("sight knobs", Round(
-            Axis.Z, (middle - 2, axis, 0), 10, (12.5, 5.5), (17.5, 5.5), (18.5, 4.5)), Treatment.TurnedSteel);
+        yield return new("sight pane", Lens((middle, axis, 0), lens, -16, 12), Treatment.Glass);
+        yield return new("sight knobs", Knob(Axis.Z, (middle - 2, axis, 0), 5.5, 12.5, 18.5), Treatment.TurnedSteel);
 
         // Each hoop is one flat bar, bent at the shoulders. The bars between them lie in the bends.
         var (side, over, bend) = (Aside - Thick / 2, axis + Over - Thick / 2, 7.0);
@@ -70,8 +67,7 @@ internal static class CarbineGuardedSight
         [
             CarbineWear.Knock("sight guard", At(middle + Hoop, top, -16), At(middle + Hoop, top, 16), 16, 0.8),
             CarbineWear.Knock("sight guard", At(middle - Hoop, top, -16), At(middle - Hoop, top, 16), 16, 0.6),
-            CarbineWear.Knock("sight guard", At(middle - Hoop, top - 5, 18), At(middle + Hoop, top - 5, 18), 12, 0.6),
-            CarbineWear.Knock("sight guard", At(middle - Hoop, top - 5, -18), At(middle + Hoop, top - 5, -18), 12, 0.6),
+            .. CarbineWear.BothSides(CarbineWear.Knock("sight guard", At(middle - Hoop, top - 5, 18), At(middle + Hoop, top - 5, 18), 12, 0.6)),
             CarbineWear.Touch("sight knob", At(middle - 2, axis, 17), At(middle - 2, axis, 19), 12, 0.7),
             CarbineWear.Rub("sight guard", At(middle - Hoop, axis, -Aside), At(middle - Hoop, axis + 12, -Aside), 16, 0.7),
             CarbineWear.Rub("sight guard", At(middle + Hoop, axis, -Aside), At(middle + Hoop, axis + 12, -Aside), 16, 0.7),

@@ -6,6 +6,8 @@ namespace Gametest.Generators;
 internal static class CarbineRingedBrake
 {
     private const double Length = 54;
+    private const double Bore = 4.5;
+    private const int Sides = 16;
 
     /// <summary>The library's entry.</summary>
     public static CarbinePart Part { get; } = CarbinePart.Muzzle("muzzle-rings", "ringed brake", Build, Wears, Length - 10);
@@ -27,8 +29,6 @@ internal static class CarbineRingedBrake
         const double strap = 5.5;
         var back = m.Muzzle - Length;
         var radius = Math.Max(m.BarrelRadius + 3.2, 13);
-        Mesh Tube(params (double X, double Radius)[] profile) =>
-            Lathe.Turn([.. profile.Select(p => (M(p.X), M(p.Radius)))], 16, M(4.5));
         // The straps' corners lie just inside the round body.
         var outside = Math.Sqrt(radius * radius - strap * strap) - HairsBreadth;
         Mesh Strap(int side)
@@ -39,8 +39,8 @@ internal static class CarbineRingedBrake
         }
 
         return Join([
-            Tube((back, radius - 2.5), (back + 16, radius)), Tube((back + 28, radius - 0.4), (back + 34, radius - 0.4)),
-            Tube((m.Muzzle - 8, radius), (m.Muzzle - 1.5, radius), (m.Muzzle, radius - 1.5)), Strap(1), Strap(-1),
+            Tube(Sides, Bore, (back, radius - 2.5), (back + 16, radius)), Tube(Sides, Bore, (back + 28, radius - 0.4), (back + 34, radius - 0.4)),
+            Tube(Sides, Bore, (m.Muzzle - 8, radius), (m.Muzzle - 1.5, radius), (m.Muzzle, radius - 1.5)), Strap(1), Strap(-1),
         ]);
     }
 }

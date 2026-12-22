@@ -51,11 +51,7 @@ internal static class CarbineSmoothHandguard
     }
 
     // How far the nose has drawn together at x, from 0 to 1: more and more, as round a ball.
-    private static double Drawn(CarbineLayout m, double x)
-    {
-        var t = Math.Clamp((x - m.GuardFront - Ahead + Nose) / Nose, 0, 1) * 0.9;
-        return (1 - Math.Sqrt(1 - t * t)) / (1 - Math.Sqrt(1 - 0.81));
-    }
+    private static double Drawn(CarbineLayout m, double x) => Bow((x - m.GuardFront - Ahead + Nose) / Nose, 0.9);
 
     private static double Deck(CarbineLayout m, double x)
     {
@@ -83,8 +79,7 @@ internal static class CarbineSmoothHandguard
             .. CarbineWear.SupportHand(m, 21.5),
             CarbineWear.Knock("handguard nose", At(front - 12, -m.BarrelRadius - 6), At(front - 12, m.BarrelRadius + 6), 32, 0.8),
             CarbineWear.Rub("left handguard", At(m.GuardBack + 20, 8, -21), At(front - 40, 8, -20), 24, 0.6),
-            CarbineWear.Dirt("handguard slit", At(m.GuardBack + 50, m.Seam + 2, 21), At(front - Nose - 8, m.Seam + 2, 20), 8, 0.35),
-            CarbineWear.Dirt("handguard slit", At(m.GuardBack + 50, m.Seam + 2, -21), At(front - Nose - 8, m.Seam + 2, -20), 8, 0.35),
+            .. CarbineWear.BothSides(CarbineWear.Dirt("handguard slit", At(m.GuardBack + 50, m.Seam + 2, 21), At(front - Nose - 8, m.Seam + 2, 20), 8, 0.35)),
             CarbineWear.Gas("handguard nose", At(front, 0), At(front + 8, 0), 30, 0.3),
         ];
     }

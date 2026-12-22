@@ -41,14 +41,11 @@ internal static class CarbineTrestleSight
 
         (double Along, double Radius)[] outside =
             [(-Half, Outside - 0.6), (0.8 - Half, Outside), (Half - 7, Outside), (Half - 5, Outside + 1.4), (Half - 1, Outside + 1.4), (Half, Outside + 0.4)];
-        yield return new("sight tube", Raised(
-            Lathe.Turn([.. outside.Select(p => (M(middle + p.Along), M(p.Radius)))], Sides, M(Hole)), axis), Treatment.Painted);
-        // The lens is set in, away from rain and knocks. Its edge is inside the tube's wall.
-        var edge = (Hole + 0.2) / Math.Cos(Math.PI / 8);
-        yield return new("lens", Round(Axis.X, (middle, axis, 0), 8, (2.5, edge), (7, edge)), Treatment.Glass);
+        yield return new("sight tube", Raised(Tube(Sides, Hole, outside.Select(p => (middle + p.Along, p.Radius))), axis), Treatment.Painted);
+        // The lens is set in, away from rain and knocks.
+        yield return new("lens", Lens((middle, axis, 0), Hole, 2.5, 7), Treatment.Glass);
         yield return new("sight knobs", Join([
-            Round(Axis.Y, (middle - 4, axis, 0), 10, (Hole + 0.8, 4.2), (18.5, 4.2), (19.5, 3.2)),
-            Round(Axis.Z, (middle - 4, axis, 0), 10, (Hole + 0.8, 4.2), (18.5, 4.2), (19.5, 3.2)),
+            Knob(Axis.Y, (middle - 4, axis, 0), 4.2, Hole + 0.8, 19.5), Knob(Axis.Z, (middle - 4, axis, 0), 4.2, Hole + 0.8, 19.5),
         ]), Treatment.TurnedSteel);
     }
 

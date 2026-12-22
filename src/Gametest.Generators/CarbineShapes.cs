@@ -167,7 +167,7 @@ internal static class CarbineShapes
     }
 
     /// <summary>A convex outline, counter-clockwise, with every side moved so far in.</summary>
-    private static (double X, double Y)[] Inside((double X, double Y)[] outline, double by) =>
+    internal static (double X, double Y)[] Inside((double X, double Y)[] outline, double by) =>
         [.. outline.Select((p, i) =>
         {
             var (before, after) = (outline[(i + outline.Length - 1) % outline.Length], outline[(i + 1) % outline.Length]);
@@ -271,10 +271,11 @@ internal static class CarbineShapes
         Sweep.Along(path, Profiles.Ellipse(M(2 * radius), M(2 * radius), 6), 65f, Vector3.One);
 
     /// <summary>A bolt with six flat sides, square to the bore, from one distance to the right to another.</summary>
-    internal static Mesh Bolt((double X, double Y) point, double radius, double from, double to) => Loft.Between(
-        [.. new[] { from, to }.Select(z => new Frame(
-            At(point.X, point.Y, z), Vector3.UnitX, Vector3.UnitY, Profiles.Ellipse(M(2 * radius), M(2 * radius), 6)))],
-        Crease);
+    internal static Mesh Bolt((double X, double Y) point, double radius, double from, double to) => Bolt(Axis.Z, (point.X, point.Y, 0), radius, from, to);
+
+    /// <summary>A bolt with six flat sides, along an axis through a point, from one distance along it to another.</summary>
+    internal static Mesh Bolt(Axis axis, (double X, double Y, double Z) point, double radius, double from, double to) => Loft.Between(
+        [.. new[] { from, to }.Select(along => FrameRound(axis, point, along, radius, 6))], Crease);
 
     /// <summary>
     /// A level section at y: a rounded box round x, half its length fore and aft and half its width to each side.
@@ -310,7 +311,11 @@ internal static class CarbineShapes
     /// edges are sharp where the profile turns by more than the crease.
     /// </summary>
     internal static Mesh Round(
-        Axis axis, (double X, double Y, double Z) point, int sides, params (double Along, double Radius)[] profile)
+        Axis axis, (double X, double Y, double Z) point, int sides, params (double Along, double Radius)[] profile) =>
+        Loft.Between(
+            [.. profile.Select(p => FrameRound(axis, point, p.Along, p.Radius, sides))], 360f / sides + 5, capsFromMiddle: sides > 8);
+
+    private static Frame FrameRound(Axis axis, (double X, double Y, double Z) point, double along, double radius, int sides)
     {
         var (right, up) = axis switch
         {
@@ -318,17 +323,45 @@ internal static class CarbineShapes
             Axis.Y => (Vector3.UnitZ, Vector3.UnitX),
             _ => (Vector3.UnitX, Vector3.UnitY),
         };
-        return Loft.Between(
-            [.. profile.Select(p => new Frame(
-                new Vector3(
-                    M(point.X + (axis == Axis.X ? p.Along : 0)),
-                    M(point.Y + (axis == Axis.Y ? p.Along : 0)),
-                    M(point.Z + (axis == Axis.Z ? p.Along : 0))),
-                right,
-                up,
-                Profiles.Ellipse(M(2 * p.Radius), M(2 * p.Radius), sides)))],
-            360f / sides + 5,
-            capsFromMiddle: sides > 8);
+        return new Frame(
+            new Vector3(
+                M(point.X + (axis == Axis.X ? along : 0)),
+                M(point.Y + (axis == Axis.Y ? along : 0)),
+                M(point.Z + (axis == Axis.Z ? along : 0))),
+            right,
+            up,
+            Profiles.Ellipse(M(2 * radius), M(2 * radius), sides));
+    }
+
+    /// <summary>A knob, or a round screw's head: a pin whose outer edge is broken, from one distance along its axis to another.</summary>
+    internal static Mesh Knob(Axis axis, (double X, double Y, double Z) point, double radius, double from, double to, double chamfer = 1) =>
+        Round(axis, point, 10, (from, radius), (to - chamfer, radius), (to, radius - chamfer));
+
+    /// <summary>
+    /// The glass in a round hole along the bore, from one distance to another from a point on its axis. Its edge is not round, but is
+    /// inside the wall round the hole. Between its ends it may have other radii.
+    /// </summary>
+    internal static Mesh Lens((double X, double Y, double Z) point, double hole, double from, double to, params (double Along, double Radius)[] between)
+    {
+        var edge = (hole + 0.2) / Math.Cos(Math.PI / 8);
+        return Round(Axis.X, point, 8, [(from, edge), .. between, (to, edge)]);
+    }
+
+    /// <summary>A round tube along the bore with a hole from end to end, and a radius outside at each x.</summary>
+    internal static Mesh Tube(int sides, double hole, params IEnumerable<(double X, double Radius)> profile) =>
+        Lathe.Turn([.. profile.Select(p => (M(p.X), M(p.Radius)))], sides, M(hole));
+
+    /// <summary>
+    /// The gas block on the barrel ahead of a handguard: so long from its section behind, and so much smaller to its sides, below and above
+    /// over its last few millimetres.
+    /// </summary>
+    internal static TargetPart GasBlock(int steps, Section back, double length, double nose, double less, double lower)
+    {
+        var front = back.X + length;
+        return new("gas block", Along(steps, steps, back, back with { X = front - nose }, back with
+        {
+            X = front, Bottom = back.Bottom + less, Top = back.Top - lower, HalfBottom = back.HalfBottom - less, HalfTop = back.HalfTop - less,
+        }), Treatment.CastSteel);
     }
 
     /// <summary>The meshes as one, their indices offset to follow each other.</summary>
