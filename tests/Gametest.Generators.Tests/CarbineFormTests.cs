@@ -1,3 +1,4 @@
+using System.Numerics;
 using Gametest.Logic;
 
 namespace Gametest.Generators.Tests;
@@ -190,19 +191,6 @@ public class CarbineFormTests
 
     [Theory]
     [MemberData(nameof(Indexes))]
-    public void NoRimIsTodaysForm(int i)
-    {
-        var today = CarbineForm.Build(Recipe(i), CarbineStyle.Chosen);
-        var unrimmed = CarbineForm.Build(Recipe(i), CarbineStyle.Chosen, rim: 0f);
-        Assert.Equal(Names, unrimmed.Select(p => p.Name).ToArray());
-        for (var part = 0; part < today.Count; part++)
-        {
-            Assert.True(Same(today[part].Mesh, unrimmed[part].Mesh), today[part].Name + " changed");
-        }
-    }
-
-    [Theory]
-    [MemberData(nameof(Indexes))]
     public void EveryListedCarbinePassesTheShapeChecksWithARim(int i)
     {
         var plain = CarbineForm.Build(Recipe(i));
@@ -215,6 +203,24 @@ public class CarbineFormTests
             Assert.Equal(0, MeshAssert.ZeroAreaTriangles(rimmed[part].Mesh));
             // At 2 mm every extruded part has room for its rim; the turned ones stay as they are.
             Assert.Equal(plain[part].Name is "barrel" or "sight", Same(plain[part].Mesh, rimmed[part].Mesh));
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Indexes))]
+    public void ARimKeepsEveryPartsBoundsAndOuterPoints(int i)
+    {
+        var plain = CarbineForm.Build(Recipe(i));
+        var rimmed = CarbineForm.Build(Recipe(i), CarbineStyle.Chosen, rim: 0.002f);
+        Assert.Equal(Names, rimmed.Select(p => p.Name).ToArray());
+        for (var part = 0; part < plain.Count; part++)
+        {
+            // The very same floats: nothing is within a tolerance here.
+            var before = MeshAssert.Positions(plain[part].Mesh).ToHashSet();
+            var after = MeshAssert.Positions(rimmed[part].Mesh).ToHashSet();
+            Assert.Equal(before.Aggregate(Vector3.Min), after.Aggregate(Vector3.Min));
+            Assert.Equal(before.Aggregate(Vector3.Max), after.Aggregate(Vector3.Max));
+            Assert.True(before.IsSubsetOf(after), plain[part].Name + " has lost a point");
         }
     }
 

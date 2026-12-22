@@ -111,6 +111,8 @@ public static class Extrude
         {
             var next = (i + 1) % n;
             var (a, start, end, b) = (front[3 * i], front[3 * i + 1], front[3 * i + 2], front[3 * next]);
+            // The border runs forward along the back edge, up the next corner's upright edge, home along the front edge
+            // and down this corner's upright edge: each time the corner, then the two points on the edge after it.
             Face(
                 mesh,
                 [
@@ -188,8 +190,8 @@ public static class Extrude
 
     /// <summary>
     /// Whether every inner edge keeps its direction and a length. On a side both rims are taken off its length and its
-    /// depth, which is also what is left between the two points on each edge of the prism. On a cap a convex outline moved inwards is still convex, with as many corners, just as long as none of
-    /// its edges has shrunk to nothing.
+    /// depth, which is also what is left between the two points on each edge of the prism. On a cap a convex outline
+    /// moved inwards is still convex, with as many corners, just as long as none of its edges has shrunk to nothing.
     /// </summary>
     private static bool Fits((float X, float Y)[] points, float halfWidth, float rim)
     {
