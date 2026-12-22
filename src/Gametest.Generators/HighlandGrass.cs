@@ -89,8 +89,8 @@ public static class HighlandGrass
             var clumps = chance.At(x / 6.3, z / 6.3);
             // Not a lawn: thin in some places and thick in others, and thinner where it gives way to what is bare.
             var likely = tall
-                ? Math.Max(HighlandGround.Smooth(0.6, 0.78, clumps.Y) * seen.Grown * 0.75, 0.85 * seen.Mark.Lush * (1 - seen.Mark.Burnt))
-                : Math.Max(seen.Grown, seen.Mark.Lush * 0.9) * (0.45 + (0.55 * HighlandGround.Smooth(0.3, 0.55, clumps.X)));
+                ? Math.Max(HighlandGround.Smooth(0.6, 0.78, clumps.Y) * seen.Grown * 0.75, 0.85 * seen.Mark.Lush * (1 - seen.Mark.Burnt) * (1 - (0.9 * seen.Mark.Bare)))
+                : Math.Max(seen.Grown, seen.Mark.Lush * 0.9 * (1 - (0.9 * seen.Mark.Bare))) * (0.45 + (0.55 * HighlandGround.Smooth(0.3, 0.55, clumps.X)));
             if (Chance(2) > likely || seen.Mark.Burnt > 0.5)
             {
                 continue;
