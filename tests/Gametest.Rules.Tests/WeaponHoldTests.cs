@@ -1,0 +1,80 @@
+using System.Numerics;
+using Gametest.Rules.Bodies;
+
+namespace Gametest.Rules.Tests;
+
+/// <summary>Wrists, the chest's turn and the head behind the sight.</summary>
+public class WeaponHoldTests
+{
+    private const float Near = 1e-5f;
+
+    [Fact]
+    public void ThePalmsMiddleIsOnThePointAndTheWristBehindIt()
+    {
+        var point = new Vector3(0.4f, -0.03f, 0.01f);
+        var middle = new Vector3(0, 0.085f, 0.02f);
+        // The fingers are not at a right angle to the palm: the palm is what holds.
+        var wrist = WeaponHold.Wrist(point, new Vector3(1, 0.3f, 0), Vector3.UnitY, middle);
+
+        Assert.InRange(Vector3.Distance(point, wrist.Point(middle)), 0, Near);
+        Assert.InRange(Vector3.Distance(Vector3.UnitY, wrist.Z), 0, Near);
+        Assert.InRange(Vector3.Distance(Vector3.UnitX, wrist.Y), 0, Near);
+        Assert.InRange(Vector3.Distance(Vector3.Cross(wrist.X, wrist.Y), wrist.Z), 0, Near);
+        Assert.True(wrist.At.X < point.X - 0.08f && wrist.At.Y < point.Y - 0.015f);
+    }
+
+    [Fact]
+    public void TheChestTurnsJustAsFarAsTheArmNeeds()
+    {
+        static double Stretch(double turn) => 0.8 - (0.4 * turn);
+        Assert.Equal(0.2, WeaponHold.LeastTurn(Stretch, 0.9, 0.2, 1.2), 9);
+        Assert.InRange(WeaponHold.LeastTurn(Stretch, 0.5, 0.2, 1.2), 0.75, 0.77);
+    }
+
+    [Fact]
+    public void WhereNoTurnIsEnoughItIsTheOneThatComesNearest() =>
+        Assert.InRange(WeaponHold.LeastTurn(turn => 1 + Math.Abs(turn - 0.7), 0.5, 0.2, 1.2), 0.68, 0.72);
+
+    [Fact]
+    public void TheEyeIsOnTheSightsLineWhenTheNeckReaches()
+    {
+        var neck = new Vector3(0, 1.5f, 0);
+        var eye = new Vector3(-0.03f, 0.1f, 0.1f);
+        var sight = new Vector3(-0.04f, 1.68f, 0.6f);
+        var head = WeaponHold.HeadBehindSight(neck, 0.08f, 0.1f, sight, Vector3.UnitZ, eye);
+        var seeing = head + eye;
+
+        Assert.InRange(Vector3.Distance(neck, head), 0.08f - Near, 0.1f + Near);
+        Assert.InRange(new Vector2(seeing.X - sight.X, seeing.Y - sight.Y).Length(), 0, Near);
+        // As far forward as the neck goes.
+        Assert.InRange(Vector3.Distance(neck, head), 0.1f - Near, 0.1f + Near);
+        Assert.True(head.Z > neck.Z);
+    }
+
+    [Fact]
+    public void TheEyeIsNeverNearerTheSightThanGiven()
+    {
+        var sight = new Vector3(0, 1.69f, 0.08f);
+        var eye = new Vector3(0, 0.1f, 0.1f);
+        var head = WeaponHold.HeadBehindSight(new Vector3(0, 1.5f, 0), 0.08f, 0.1f, sight, Vector3.UnitZ, eye);
+        Assert.InRange((head + eye).Z, 0.08f - Near, 0.08f + Near);
+    }
+
+    [Fact]
+    public void ANeckIsNeverShorterThanItIs()
+    {
+        var neck = new Vector3(0, 1.5f, 0);
+        var head = WeaponHold.HeadBehindSight(neck, 0.08f, 0.1f, new Vector3(0, 1.53f, 0.01f), Vector3.UnitZ, Vector3.Zero);
+        Assert.InRange(Vector3.Distance(neck, head), 0.08f - Near, 0.08f + Near);
+        Assert.InRange(head.Y, 1.53f - Near, 1.53f + Near);
+        Assert.True(head.Z < neck.Z);
+    }
+
+    [Fact]
+    public void OutOfReachTheHeadIsAsNearAsTheNeckLetsIt()
+    {
+        var neck = new Vector3(0, 1.5f, 0);
+        var head = WeaponHold.HeadBehindSight(neck, 0.08f, 0.1f, new Vector3(0.5f, 1.5f, 0.5f), Vector3.UnitZ, Vector3.Zero);
+        Assert.InRange(Vector3.Distance(new Vector3(0.1f, 1.5f, 0), head), 0, Near);
+    }
+}

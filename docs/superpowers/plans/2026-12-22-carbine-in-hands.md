@@ -16,7 +16,7 @@
 - No locked path. `src/Gametest.Generators` and `client/WornSurfaces.cs` are not touched: a library of parts is being built there at the same time. The view takes its carbine through one small file, `client/HandsCarbine.cs`.
 - `Bench.cs` gets the button and the option, and nothing else.
 - The hands hold the frozen points: the palm's middle within 10 mm of them for every recipe the sliders can give, in every pose. Where an arm is too short the check says so.
-- The figure, its skeleton and its movements are the placeholder's (#66). Nothing is downloaded and nothing is animated by hand.
+- The figure, its skeleton and its movements are the placeholder's. Nothing is downloaded and nothing is animated by hand.
 - 30 frames a second with everything in the picture, 1920 x 1080, on the Intel card: at most 33 ms.
 - A draft, stacked on #133. No underscores in test names, no float `==`, 0 warnings.
 
