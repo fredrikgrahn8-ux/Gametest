@@ -7,7 +7,7 @@ public static partial class CarbineTarget
 {
     // The magazine's lean at the receiver, and how much more it leans at its foot, whatever its length.
     private const double MagazineLean = 3 * Math.PI / 180;
-    private const double MagazineBend = 12 * Math.PI / 180;
+    private const double MagazineBend = 5 * Math.PI / 180;
 
     // Round all the way: the oval's twelve sides turn by up to 45 degrees at its corners.
     private const float GripCrease = 60f;
@@ -45,12 +45,12 @@ public static partial class CarbineTarget
         // Down the axis from the receiver's underside: the length fore and aft, the width, and how far ahead of the axis.
         (double Down, double Length, double Width, double Ahead)[] rings =
         [
-            (9, 51, 29.5, -2.5), (24, 44, 30, 0.5), (58, 50, 34, -0.5), (93, 49, 32, -1), (101, 53, 34, 0),
+            (17, 47, 30, 0), (40, 46.5, 32, 0), (66, 49.5, 34, 0), (90, 49, 33, 0), (98, 44, 28, 0), (102, 34, 19, 0),
         ];
         // It begins level, up in the receiver, so that no corner of it looks out under the receiver when it leans far.
         const double inside = 9;
         var first = new Frame(
-            At(m.GripX - 4 + inside * sin / cos, inside - m.Top), Vector3.UnitZ, Vector3.UnitX, Oval(31, 60));
+            At(m.GripX + inside * sin / cos, inside - m.Top), Vector3.UnitZ, Vector3.UnitX, Oval(29, 50));
         return Loft.Between(
             [first, .. rings.Select(g => new Frame(
                 At(m.GripX - g.Down * sin + g.Ahead * cos, -m.Top - g.Down * cos - g.Ahead * sin),
@@ -63,31 +63,31 @@ public static partial class CarbineTarget
     private static IEnumerable<TargetPart> Magazine(Layout m)
     {
         const double plate = 11;
-        const int steps = 4;
-        Frame At(double down, double grown, double radius)
+        const double length = 62;
+        const double spine = 19;
+        Frame At(double down, (float U, float V)[] outline)
         {
             // The middle line is an arc: its lean grows evenly with the way down.
             var bend = MagazineBend / m.Magazine;
-            var lean = MagazineLean + bend * down;
-            var (sin, cos) = Math.SinCos(lean);
+            var (sin, cos) = Math.SinCos(MagazineLean + bend * down);
             var (sin0, cos0) = Math.SinCos(MagazineLean);
-            var x = m.MagazineX + (cos0 - cos) / bend;
-            var y = -m.Top - (sin - sin0) / bend;
             return new Frame(
-                CarbineTarget.At(x, y), Vector3.UnitZ, new Vector3((float)cos, (float)sin, 0),
-                Profiles.RoundedRectangle(M(24 + 2 * grown), M(62 + 2 * grown), M(radius), 2));
+                CarbineTarget.At(m.MagazineX + (cos0 - cos) / bend, -m.Top - (sin - sin0) / bend),
+                Vector3.UnitZ, new Vector3((float)cos, (float)sin, 0), outline);
         }
 
-        var length = m.Magazine;
-        // A broad rib down each side stiffens the magazine.
-        Frame Rib(double down) => At(down, 0, 4) with { Outline = Rectangle(26.8, 26) };
-        double Down(int i) => -4 + (length - plate + 6) * i / steps;
-        yield return new("magazine", Join([
-            Loft.Between([.. Enumerable.Range(0, steps + 1).Select(i => At(Down(i), 0, 4))], CoarseCrease),
-            Loft.Between([.. Enumerable.Range(0, steps + 1).Select(i => Rib(Down(i) - 0.5))], Crease),
-        ]), TargetSurface.Polymer);
+        // A thin body between a round spine in front and one behind: a broad groove down each side.
+        Mesh Down(double from, (float U, float V)[] outline) => Loft.Between(
+            [At(from, outline), At((m.Magazine - plate) / 2, outline), At(m.Magazine - plate + 2, outline)], CoarseCrease);
+        Mesh Spine(int end) => Down(
+            -4, [.. Profiles.RoundedRectangle(M(25), M(spine), M(4), 2).Select(p => (p.U, p.V + M(end * (length - spine) / 2)))]);
+        yield return new("magazine", Join([Down(-5, Rectangle(21.5, length - spine)), Spine(1), Spine(-1)]), TargetSurface.Polymer);
+
+        (float U, float V)[] Plate(double grown, double radius) =>
+            Profiles.RoundedRectangle(M(25 + 2 * grown), M(length + 2 * grown), M(radius), 2);
         yield return new("base plate", Loft.Between(
-            [At(length - plate, 2, 5), At(length - 2.5, 2, 5), At(length, 0.2, 4)], CoarseCrease), TargetSurface.Polymer);
+            [At(m.Magazine - plate, Plate(2, 5)), At(m.Magazine - 2.5, Plate(2, 5)), At(m.Magazine, Plate(0, 4))], CoarseCrease),
+            TargetSurface.Polymer);
     }
 
     /// <summary>A grip's section: between an oval and a box with round ends, 12 points.</summary>

@@ -17,11 +17,18 @@ public static partial class CarbineTarget
     private const float CoarseCrease = 50f;
 
     /// <summary>
-    /// A section across the bore at x: a box from bottom to top and half its width to each side of z, with its upper and lower
-    /// corners rounded.
+    /// A section across the bore at x, from bottom to top: half its width to each side of z at its foot and at its head,
+    /// with straight sides between, and its upper and lower corners rounded.
     /// </summary>
     private readonly record struct Section(
-        double X, double Bottom, double Top, double Half, double RadiusTop, double RadiusBottom, double Z = 0);
+        double X, double Bottom, double Top, double HalfBottom, double HalfTop, double RadiusTop, double RadiusBottom, double Z = 0)
+    {
+        /// <summary>A section with upright sides.</summary>
+        public Section(double x, double bottom, double top, double half, double radiusTop, double radiusBottom, double z = 0)
+            : this(x, bottom, top, half, half, radiusTop, radiusBottom, z)
+        {
+        }
+    }
 
     /// <summary>
     /// A solid along the bore through the sections. The upper corners and the lower each have so many steps; one step is
@@ -36,20 +43,35 @@ public static partial class CarbineTarget
     {
         // The right half from the bottom up; the left is its mirror image, so that the two are exactly alike.
         var right = new List<(double Z, double Y)>();
-        Corner(right, s.Half, s.Bottom, bottomSteps == 0 ? 0 : s.RadiusBottom, bottomSteps, up: false);
-        Corner(right, s.Half, s.Top, topSteps == 0 ? 0 : s.RadiusTop, topSteps, up: true);
+        Corner(right, s, bottomSteps, up: false);
+        Corner(right, s, topSteps, up: true);
         var points = right.Select(p => (s.Z + p.Z, p.Y))
             .Concat(right.AsEnumerable().Reverse().Select(p => (s.Z - p.Z, p.Y)));
         return new Frame(new Vector3(M(s.X), 0, 0), Vector3.UnitZ, Vector3.UnitY, [.. points.Select(p => (M(p.Item1), M(p.Item2)))]);
     }
 
-    /// <summary>The points of a rounded corner on the right side, from below and upwards.</summary>
-    private static void Corner(List<(double Z, double Y)> points, double half, double edge, double radius, int steps, bool up)
+    /// <summary>
+    /// The points of a rounded corner on the right side, from below and upwards. The arc begins, or ends, square to the
+    /// side, which may lean.
+    /// </summary>
+    private static void Corner(List<(double Z, double Y)> points, Section s, int steps, bool up)
     {
+        if (steps == 0)
+        {
+            points.Add(up ? (s.HalfTop, s.Top) : (s.HalfBottom, s.Bottom));
+            return;
+        }
+
+        var narrows = (s.HalfBottom - s.HalfTop) / (s.Top - s.Bottom);
+        var side = Math.Atan(narrows);
+        var radius = up ? s.RadiusTop : s.RadiusBottom;
+        var y = up ? s.Top - radius : s.Bottom + radius;
+        var z = s.HalfBottom - narrows * (y - s.Bottom) - radius * Math.Sqrt(1 + narrows * narrows);
         for (var i = 0; i <= steps; i++)
         {
-            var (sin, cos) = steps == 0 ? (0.0, 1.0) : Math.SinCos(Math.PI / 2 * (up ? i : steps - i) / steps);
-            points.Add((half - radius * (1 - cos), up ? edge - radius * (1 - sin) : edge + radius * (1 - sin)));
+            var angle = up ? side + (Math.PI / 2 - side) * i / steps : (side + Math.PI / 2) * i / steps - Math.PI / 2;
+            var (sin, cos) = Math.SinCos(angle);
+            points.Add((z + radius * cos, y + radius * sin));
         }
     }
 

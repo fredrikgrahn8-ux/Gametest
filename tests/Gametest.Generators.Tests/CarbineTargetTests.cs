@@ -90,13 +90,15 @@ public class CarbineTargetTests
     public void TheBarrelIsSeenThroughTheHandguard(int i)
     {
         var recipe = CarbineFormTests.Recipe(i);
-        var handguard = ByName(recipe)["handguard"];
+        var parts = ByName(recipe);
+        var (handguard, shell) = (parts["handguard"], parts["handguard top"]);
         // Looking straight at the bore axis from the side, at every millimetre of the handguard's length.
         var (min, max) = handguard.Box;
         var from = (int)MathF.Ceiling(min.X * 1000);
         var length = (int)MathF.Floor(max.X * 1000) - from;
         var open = Enumerable.Range(from, length)
-            .Count(x => MeshGeometry.Crossings(handguard, new Vector3((x + 0.37f) * Millimetre, 0.0003f, 0), Vector3.UnitZ).Length == 0);
+            .Select(x => new Vector3((x + 0.37f) * Millimetre, 0.0003f, 0))
+            .Count(p => MeshGeometry.Crossings(handguard, p, Vector3.UnitZ).Length + MeshGeometry.Crossings(shell, p, Vector3.UnitZ).Length == 0);
         Assert.InRange(open / (double)length, 0.6, 0.95);
         Assert.InRange((max.X - min.X) * 1000 / recipe.BarrelMm, 0.5f, 0.6f);
     }
@@ -114,8 +116,7 @@ public class CarbineTargetTests
                 {
                     var from = new Vector3(x, up, 0.0003f);
                     float First(string name) => MeshGeometry.Crossings(parts[name], from, -up * Vector3.UnitY).DefaultIfEmpty(2).Min();
-                    Assert.True(First("handguard") < First("gas block") - Millimetre, $"the gas tube shows at {x}: {recipe}");
-                    Assert.True(First("handguard") < First("barrel") - Millimetre, $"the barrel shows at {x}: {recipe}");
+                    Assert.True(MathF.Min(First("handguard"), First("handguard top")) < First("barrel") - Millimetre, $"the barrel shows at {x}: {recipe}");
                 }
             }
         }
@@ -127,13 +128,56 @@ public class CarbineTargetTests
         foreach (var recipe in Ends.Concat(Enumerable.Range(0, 20).Select(CarbineFormTests.Recipe)))
         {
             var parts = CarbineTarget.Build(recipe).Select(p => new MeshGeometry.Solid(p.Mesh)).ToArray();
-            // Seen straight from the side, from end to end of the seam between the halves, half a millimetre apart.
-            for (var x = 1.4f; x < recipe.ReceiverMm - 2.2f; x += x is < 10 || x > recipe.ReceiverMm - 10 ? 0.5f : 5f)
+            // Seen straight from the side, from end to end of the channel where the halves meet, and closest at its ends.
+            for (var x = 0.2f; x < recipe.ReceiverMm; x += x is < 10 || x > recipe.ReceiverMm - 10 ? 0.5f : 5f)
             {
-                var from = new Vector3(x, -0.2f * recipe.ReceiverHeightMm + 0.03f, 1000) * Millimetre;
-                Assert.True(parts.Any(p => MeshGeometry.Crossings(p, from, -Vector3.UnitZ).Length > 0), $"light at {x} mm: {recipe}");
+                foreach (var height in new[] { -0.11f, -0.09f, 0.02f, 0.13f, 0.15f })
+                {
+                    var from = new Vector3(x, height * recipe.ReceiverHeightMm, 1000) * Millimetre;
+                    Assert.True(parts.Any(p => MeshGeometry.Crossings(p, from, -Vector3.UnitZ).Length > 0), $"light at {x} mm: {recipe}");
+                }
             }
         }
+    }
+
+    [Fact]
+    public void NoBarrelShowsBetweenTheReceiverAndTheHandguard()
+    {
+        foreach (var recipe in Ends.Concat(Enumerable.Range(0, 20).Select(CarbineFormTests.Recipe)))
+        {
+            var parts = ByName(recipe);
+            var barrel = parts["barrel"];
+            var others = parts.Where(p => p.Key != "barrel").Select(p => p.Value).ToArray();
+            for (var x = recipe.ReceiverMm - 8f; x < recipe.ReceiverMm + 12; x += 1.9f)
+            {
+                foreach (var (way, across) in new[] { (Vector3.UnitZ, Vector3.UnitY), (-Vector3.UnitZ, Vector3.UnitY), (Vector3.UnitY, Vector3.UnitZ), (-Vector3.UnitY, Vector3.UnitZ) })
+                {
+                    foreach (var aside in new[] { -0.9f, -0.4f, 0.03f, 0.4f, 0.9f })
+                    {
+                        var from = new Vector3(x * Millimetre, 0, 0) + aside * recipe.BarrelDiameterTenthMm / 20000f * across + way;
+                        float First(MeshGeometry.Solid part) => MeshGeometry.Crossings(part, from, -way).DefaultIfEmpty(9).Min();
+                        Assert.True(others.Min(First) < First(barrel) || First(barrel) > 8, $"the barrel shows at {x} mm: {recipe}");
+                    }
+                }
+            }
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Indexes))]
+    public void TheLeftHandsSideHasItsControls(int i)
+    {
+        var recipe = CarbineFormTests.Recipe(i);
+        var parts = ByName(recipe);
+        var side = MathF.Min(parts["lower receiver"].Box.Min.Z, parts["upper receiver"].Box.Min.Z);
+        foreach (var control in new[] { "charging handle", "fire selector" })
+        {
+            Assert.True(parts[control].Box.Min.Z < side - 1 * Millimetre, $"no {control} on the left: {recipe}");
+        }
+
+        // The catch is pressed from either side.
+        Assert.True(parts["magazine catch"].Box.Min.Z < parts["lower receiver"].Box.Min.Z - 1 * Millimetre);
+        Assert.True(parts["magazine catch"].Box.Max.Z > parts["lower receiver"].Box.Max.Z + 1 * Millimetre);
     }
 
     [Theory]
@@ -197,9 +241,9 @@ public class CarbineTargetTests
     /// change of the form changes them.
     /// </summary>
     [Theory]
-    [InlineData(2, "8693C4A502A023353BAFC26C8A6DAE6C76885AB0040F3CD903C3C5052E2387FB")]
-    [InlineData(6, "6935811D6C466236DE1F293992902991C96C8A403EAB2E8681AF204665F4B314")]
-    [InlineData(17, "01887D011C9A1D1E1DA2329C157BFD3FFA34AEA58FF102FF6E13B6E4129D8F0C")]
+    [InlineData(2, "7E8C16DCCF9414F07B93B63EBA32589D9F02BB2EDDDF6802D61182424F0A24D4")]
+    [InlineData(6, "55D55B0A8A7DA86CA5598C0C6CD3483E8C681BE690327E93E9197A9B594B739D")]
+    [InlineData(17, "6977D620B7BC1B641A3BBE1D62CFB37813354F666A97066C04B7AB0FC3A776B6")]
     public void TheCarbineIsTheSameToTheBit(int i, string hash)
     {
         // A number that is nothing but rounding may have either sign, or be nought: it counts as nought.
@@ -347,10 +391,10 @@ public class CarbineTargetTests
         Assert.Equal(measures.SightLine.X * Millimetre, (tube.Min.X + tube.Max.X) / 2, 1 * Millimetre);
     }
 
-    /// <summary>The grip's lean in degrees: of the line that best fits its middles, front to rear, from 30 to 90 mm down.</summary>
+    /// <summary>The grip's lean in degrees: of the line that best fits its middles, front to rear, from 30 to 70 mm down, over its rounded foot.</summary>
     private static double GripLean(MeshGeometry.Solid grip, CarbineRecipe recipe)
     {
-        var middles = Enumerable.Range(3, 7).Select(i =>
+        var middles = Enumerable.Range(3, 5).Select(i =>
         {
             var y = (-recipe.ReceiverHeightMm / 2f - 10 * i * MathF.Cos(recipe.GripAngleTenthDeg / 10f * MathF.PI / 180) + 0.31f) * Millimetre;
             var ways = MeshGeometry.Crossings(grip, new Vector3(1, y, 0.23f * Millimetre), -Vector3.UnitX);

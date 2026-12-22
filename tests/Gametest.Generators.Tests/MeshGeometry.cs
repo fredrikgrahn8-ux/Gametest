@@ -46,7 +46,9 @@ internal static class MeshGeometry
 
     /// <summary>The distances from a point along a direction, of length one, at which the surface is crossed, nearest first.</summary>
     public static float[] Crossings(Solid solid, Vector3 from, Vector3 direction) =>
-        [.. solid.Triangles.Select(t => Hit(t, from, direction)).Where(d => d > 0).Select(d => d!.Value).Order()];
+        !solid.MayBeMet(from, direction)
+            ? []
+            : [.. solid.Triangles.Select(t => Hit(t, from, direction)).Where(d => d > 0).Select(d => d!.Value).Order()];
 
     /// <summary>Whether the surfaces cross, or one mesh is inside the other.</summary>
     public static bool Meet(Solid a, Solid b)
@@ -100,13 +102,13 @@ internal static class MeshGeometry
     public static bool Seen(Vector3 point, Vector3 normal, IReadOnlyList<Solid> solids)
     {
         var from = point + 2 * FightingDistance * normal;
-        return Enumerable.Range(0, 400).Any(i =>
+        return !solids.Any(s => Inside(s, from)) && Enumerable.Range(0, 400).Any(i =>
         {
             // A spiral over the sphere, a golden angle a step.
             var up = 1 - (2 * i + 1) / 400f;
             var (sin, cos) = MathF.SinCos(2.3999632f * i);
             var way = new Vector3(cos * MathF.Sqrt(1 - up * up), up, sin * MathF.Sqrt(1 - up * up));
-            return Vector3.Dot(way, normal) > 0.02f && !solids.Any(s => s.Triangles.Any(t => Hit(t, from, way) > 0));
+            return Vector3.Dot(way, normal) > 0.02f && !solids.Any(s => s.MayBeMet(from, way) && s.Triangles.Any(t => Hit(t, from, way) > 0));
         });
     }
 
@@ -204,6 +206,30 @@ internal static class MeshGeometry
         public Triangle[] Triangles { get; }
 
         public (Vector3 Min, Vector3 Max) Box { get; }
+
+        /// <summary>Whether a ray crosses the box, or runs so near it that rounding cannot tell.</summary>
+        public bool MayBeMet(Vector3 from, Vector3 direction)
+        {
+            var (first, last) = (0f, float.PositiveInfinity);
+            for (var axis = 0; axis < 3; axis++)
+            {
+                var (low, high) = (Box.Min[axis] - 1e-5f - from[axis], Box.Max[axis] + 1e-5f - from[axis]);
+                if (MathF.Abs(direction[axis]) < 1e-9f)
+                {
+                    if (low > 0 || high < 0)
+                    {
+                        return false;
+                    }
+
+                    continue;
+                }
+
+                var (a, b) = (low / direction[axis], high / direction[axis]);
+                (first, last) = (MathF.Max(first, MathF.Min(a, b)), MathF.Min(last, MathF.Max(a, b)));
+            }
+
+            return first <= last;
+        }
 
         public Triangle[] Within((Vector3 Min, Vector3 Max) box, float slack) =>
             [.. Triangles.Where(t => Common(t.Box, box, slack) is not null)];

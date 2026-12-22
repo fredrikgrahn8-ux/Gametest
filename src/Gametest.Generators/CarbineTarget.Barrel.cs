@@ -4,27 +4,29 @@ namespace Gametest.Generators;
 public static partial class CarbineTarget
 {
     // How far the gas block reaches ahead of the handguard, and the brake's length.
-    private const double GasBlock = 27;
+    private const double GasBlock = 24;
     private const double Brake = 54;
+
+    // How far the bands that hold the carbine's halves together stand out from them.
+    private const double BandProud = 2.4;
 
     private static IEnumerable<TargetPart> Barrel(Layout m)
     {
         var (r, d, front) = (m.Receiver, m.BarrelRadius, m.GuardFront);
         var end = m.Muzzle - Brake;
         yield return new("barrel", Round(Axis.X, default, 14,
-            (r - 6, d + 4.2), (r + 34, d + 5), (r + 46, d), (end + 10, d)), TargetSurface.Steel);
+            (r - 6, d + 2.2), (r + 40, d + 3), (r + 48, d), (end + 10, d)), TargetSurface.Steel);
 
-        var tube = d + 6;
-        yield return new("gas block", Join([
-            Along(1, 1,
-                new(front + 3, Bottom: -d - 4, Top: tube + 5, Half: d + 3.5, RadiusTop: 5, RadiusBottom: 6),
-                new(front + 17, Bottom: -d - 4, Top: tube + 5, Half: d + 3.5, RadiusTop: 5, RadiusBottom: 6),
-                new(front + GasBlock, Bottom: -d - 2.5, Top: d + 2.5, Half: d + 2, RadiusTop: 4.5, RadiusBottom: 5)),
-            Round(Axis.X, (0, tube, 0), 6, (r - 4, 3), (front + 8, 3)),
-        ]), TargetSurface.Steel);
+        Section Block(double x, double less) => new(
+            x, -d - 5 + less, d + 9 - 2 * less, half: d + 4 - less, radiusTop: 5, radiusBottom: 5);
+        yield return new("gas block", Along(1, 1,
+            Block(front - 1, 0), Block(front + GasBlock - 8, 0), Block(front + GasBlock, 2.5)), TargetSurface.Steel);
 
         yield return new("muzzle brake", MuzzleBrake(m, end), TargetSurface.Steel);
-        yield return new("handguard", Handguard(m), TargetSurface.Polymer);
+        foreach (var part in Handguard(m))
+        {
+            yield return part;
+        }
     }
 
     /// <summary>
@@ -53,79 +55,35 @@ public static partial class CarbineTarget
         ]);
     }
 
-    /// <summary>The handguard's outside at x: an octagon, held as its top, bottom, half width and corner cut.</summary>
-    private readonly record struct Octagon(double Top, double Bottom, double Half, double Cut)
-    {
-        public Octagon Grown(double by) => new(Top + by, Bottom - by, Half + by, Cut + 0.59 * by);
-
-        public (double, double)[] Outline() =>
-        [
-            (Half, Bottom + Cut), (Half, Top - Cut), (Half - Cut, Top), (Cut - Half, Top),
-            (-Half, Top - Cut), (-Half, Bottom + Cut), (Cut - Half, Bottom), (Half - Cut, Bottom),
-        ];
-    }
-
     /// <summary>
-    /// A cage: rails along the barrel between two collars, with a slot along each side through which the barrel is seen.
-    /// The underside passes the support hand's point.
+    /// Two shells with the barrel in the slot between them, held together by three bands. The middle band is nearer the
+    /// receiver, so that the long opening is where the hand is; the front one is deeper, and stops the hand. The lower
+    /// shell's underside passes the support hand's point.
     /// </summary>
-    private static Mesh Handguard(Layout m)
+    private static IEnumerable<TargetPart> Handguard(Layout m)
     {
-        const double wall = 4.5;
+        const double foot = 17.5;
         var (back, front) = (m.GuardBack, m.GuardFront);
-        // It narrows to the front, but never so much that the gas tube comes out through its top.
-        var (topBack, topFront) = (m.Top - 1, Math.Max(m.Top - 7, m.BarrelRadius + 11));
-        Octagon At(double x)
-        {
-            var along = (x - back) / (front - back);
-            return new(
-                topBack + (topFront - topBack) * along,
-                m.GuardUnderside(x),
-                23.5 - 4 * along,
-                11);
-        }
+        // The air between the barrel and each shell.
+        var slot = m.BarrelRadius + 3;
+        double Forward(double x) => (x - back) / (front - back);
+        double Wide(double x) => 23.5 - 1.5 * Forward(x);
+        double Over(double x) => m.Top - 1 + (Math.Max(m.Top - 6, slot + 9) - (m.Top - 1)) * Forward(x);
+        Section Upper(double x) => new(
+            x, slot, Over(x), HalfBottom: Wide(x), HalfTop: foot, RadiusTop: Math.Min(9, 0.75 * (Over(x) - slot)), RadiusBottom: 0);
+        Section Lower(double x) => new(
+            x, m.GuardUnderside(x), -slot, HalfBottom: foot, HalfTop: Wide(x), RadiusTop: 0, RadiusBottom: 9);
+        yield return new("handguard top", Along(2, 0, Upper(back + 5), Upper(front - 5)), TargetSurface.Painted);
 
-        var pieces = new List<Mesh>();
-        void Rail(double inset, Func<Octagon, (double, double)[]> section) => pieces.Add(Bar(
-            (back + inset, section(At(back + inset))), (front - inset, section(At(front - inset)))));
-
-        // The slots' upper and lower edges.
-        static double High(Octagon o) => 0.5 * (o.Top - o.Cut);
-        static double Low(Octagon o) => 0.6 * (o.Bottom + o.Cut);
-        Rail(6, o => [(o.Half, o.Top - o.Cut), (o.Half - o.Cut, o.Top), (o.Cut - o.Half, o.Top), (-o.Half, o.Top - o.Cut)]);
-        Rail(6, o => [(-o.Half, o.Bottom + o.Cut), (o.Cut - o.Half, o.Bottom), (o.Half - o.Cut, o.Bottom), (o.Half, o.Bottom + o.Cut)]);
-        foreach (var side in new[] { 1, -1 })
-        {
-            // Their outer faces lie a hair inside the others', so that no two share an edge.
-            Rail(7, o =>
-            [
-                (side * (o.Half - HairsBreadth), High(o)), (side * (o.Half - HairsBreadth), o.Top - o.Cut + 0.2),
-                (side * (o.Half - wall), o.Top - o.Cut + 1), (side * (o.Half - wall), High(o)),
-            ]);
-            Rail(7, o =>
-            [
-                (side * (o.Half - HairsBreadth), Low(o)), (side * (o.Half - HairsBreadth), o.Bottom + o.Cut - 0.2),
-                (side * (o.Half - wall), o.Bottom + o.Cut - 1), (side * (o.Half - wall), Low(o)),
-            ]);
-        }
-
-        pieces.Add(Bar(
-            (back, At(back).Grown(-0.7).Outline()), (back + 1.7, At(back + 1.7).Grown(1).Outline()),
-            (back + 15, At(back + 15).Grown(1).Outline())));
-        pieces.Add(Bar(
-            (front - 13, At(front - 13).Grown(0.8).Outline()), (front - 3, At(front - 3).Grown(0.8).Outline()),
-            (front, At(front).Grown(-2.2).Outline())));
-
-        // Webs inside the rails part each slot.
-        for (var i = 1; i <= 2; i++)
-        {
-            var x = back + 14 + (front - back - 27) * i / 3;
-            var o = At(x);
-            Section Web(double at) => new(
-                at, Bottom: Low(o) - 5, Top: High(o) + 5, o.Half - 1.6, RadiusTop: 0, RadiusBottom: 0);
-            pieces.Add(Along(0, 0, Web(x - 4), Web(x + 4)));
-        }
-
-        return Join(pieces);
+        Section Edge(double x, double less, double deeper) => new(
+            x, m.GuardUnderside(x) - BandProud - deeper + less, Over(x) + BandProud - less, half: Wide(x) + BandProud - less,
+            radiusTop: 10, radiusBottom: 10);
+        Mesh Band(double from, double to, double deeper = 0) => Along(2, 2,
+            Edge(from, 2, 0), Edge(from + 2 + 0.6 * deeper, 0, deeper), Edge(to - 2, 0, deeper), Edge(to, 2, deeper));
+        var middle = back + 0.32 * (front - back);
+        yield return new("handguard", Join([
+            Along(0, 2, Lower(back + 5), Lower(front - 5)),
+            Band(back, back + 17), Band(middle, middle + 12), Band(front - 18, front, deeper: 7),
+        ]), TargetSurface.Polymer);
     }
 }

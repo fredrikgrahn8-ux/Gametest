@@ -77,11 +77,14 @@ public static partial class CarbineTarget
         /// <summary>The height of the sight's axis: the sight line's.</summary>
         public double SightAxis => Top + r.SightHeightMm;
 
-        /// <summary>The seam between the receiver's halves.</summary>
-        public double Seam => -0.2 * Height;
+        /// <summary>
+        /// The channel along the bore, where the carbine's upper half and its lower meet: a groove in the receiver's sides,
+        /// the slot between the handguard's shells and the gap through the stock. This is its upper edge on the receiver.
+        /// </summary>
+        public double ChannelTop => 0.14 * Height;
 
-        /// <summary>The shoulder along the upper half, where the narrower roof begins.</summary>
-        public double Shoulder => 0.18 * Height;
+        /// <summary>The channel's lower edge on the receiver.</summary>
+        public double ChannelBottom => -0.1 * Height;
 
         /// <summary>The top of the rail on the receiver.</summary>
         public double RailTop => Top + 5.5;
@@ -99,7 +102,7 @@ public static partial class CarbineTarget
         public const double WellHalfLength = 38.7;
 
         /// <summary>Half the width of the receiver's lower half.</summary>
-        public const double LowerHalf = 18;
+        public const double LowerHalf = 18.5;
 
         /// <summary>The trigger's place: a finger's breadth ahead of the grip.</summary>
         public double TriggerX => GripX + 45;
@@ -109,12 +112,12 @@ public static partial class CarbineTarget
 
         public double PortFront => MagazineX + 28;
 
-        /// <summary>The handguard's ends.</summary>
-        public double GuardBack => Receiver + 4;
+        /// <summary>The handguard's ends. It reaches back over the receiver's front, so that no barrel shows between them.</summary>
+        public double GuardBack => Receiver - 3;
 
         public double GuardFront => Receiver + 0.58 * Barrel;
 
         /// <summary>The handguard's underside at x. It passes the support hand's point, and rises a little to the front.</summary>
-        public double GuardUnderside(double x) => -BarrelRadius - 20 + 0.018 * (x - (Receiver + 0.3 * Barrel));
+        public double GuardUnderside(double x) => -BarrelRadius - 20 + 0.012 * (x - (Receiver + 0.3 * Barrel));
     }
 }
