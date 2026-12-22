@@ -113,4 +113,13 @@ public class FootSignatureTests
     [InlineData((Channels)16)]
     public void OfRefusesNoneAndCombinations(Channels notSingle) =>
         Assert.Throws<ArgumentOutOfRangeException>(() => new ChannelStrengths(1, 2, 3, 4).Of(notSingle));
+
+    [Fact]
+    public void OfRefusesASetOfChannelsByName()
+    {
+        var thrown = Assert.Throws<ArgumentOutOfRangeException>(
+            () => new ChannelStrengths(1, 2, 3, 4).Of(Channels.Heat | Channels.Sound));
+        Assert.Equal("channel", thrown.ParamName);
+        Assert.StartsWith("not exactly one channel", thrown.Message, StringComparison.Ordinal);
+    }
 }
