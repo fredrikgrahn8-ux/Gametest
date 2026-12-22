@@ -18,7 +18,7 @@ internal sealed record ThingChoice(
     /// <summary>How much it keeps the sky's light from the ground under it.</summary>
     public float Shade { get; init; } = 0.75f;
 
-    /// <summary>Where the figure stands.</summary>
+    /// <summary>Where the figure stands: to the side and not before the thing for one who stands at it. It faces that one.</summary>
     public required Vector3 Figure { get; init; }
 
     /// <summary>What the camera looks at when one stands at it.</summary>
@@ -29,6 +29,9 @@ internal sealed record ThingChoice(
 
     /// <summary>How far along the ground from its middle one stands.</summary>
     public required float Stands { get; init; }
+
+    /// <summary>The place on the ground where one stands.</summary>
+    public Vector3 Stand => Stands * new Vector3(Mathf.Sin(Mathf.DegToRad(From)), 0, Mathf.Cos(Mathf.DegToRad(From)));
 
     /// <summary>Whether it is the silo, which has states.</summary>
     public bool HasStates { get; init; }
@@ -51,15 +54,15 @@ internal static class ThingsShown
     [
         new("crate", "crate", [_ => Crate(CrateRecipe.First)], [(0, default)])
         {
-            Half = HalfOf(CrateRecipe.First), Figure = new(0.95f, 0, 0.45f), LooksAt = new(0.1f, 0.3f, 0), From = 150, Stands = 1.45f,
+            Half = HalfOf(CrateRecipe.First), Figure = new(1.2f, 0, 0.9f), LooksAt = new(0.12f, 0.44f, 0.05f), From = 150, Stands = 1.85f,
         },
         new("two crates, stacked", "stack", [_ => Crate(CrateRecipe.First)], [(0, default), (0, new(0, SizeOf(CrateRecipe.First).Y, 0))])
         {
-            Half = HalfOf(CrateRecipe.First), Figure = new(0.95f, 0, 0.45f), LooksAt = new(0.1f, 0.42f, 0), From = 150, Stands = 1.5f,
+            Half = HalfOf(CrateRecipe.First), Figure = new(1f, 0, 1.3f), LooksAt = new(0.12f, 0.5f, 0.05f), From = 150, Stands = 1.85f,
         },
         new("heavy crate", "heavy", [_ => Crate(Heavy)], [(0, default)])
         {
-            Half = HalfOf(Heavy), Figure = new(1.15f, 0, 0.45f), LooksAt = new(0.1f, 0.25f, 0), From = 150, Stands = 1.5f,
+            Half = HalfOf(Heavy), Figure = new(1.25f, 0, 0.9f), LooksAt = new(0.12f, 0.44f, 0.05f), From = 150, Stands = 1.95f,
         },
         new("silo", "silo", [s => (SiloForm.Build(s), SiloForm.WearPlaces(s), SiloForm.Scorched(s))], [(0, default)])
         {

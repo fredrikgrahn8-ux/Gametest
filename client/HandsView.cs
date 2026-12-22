@@ -33,8 +33,8 @@ namespace Gametest.Client;
 public partial class HandsView : VBoxContainer
 {
     // The hours that have a button, and the slider's ends.
-    private const string Day = "14:00";
-    private const string Dusk = "17:05";
+    internal const string Day = "14:00";
+    internal const string Dusk = "17:05";
     private const int FirstMinute = 5 * 60;
     private const int LastMinute = 20 * 60;
     private const int MinutesADay = 24 * 60;
@@ -519,24 +519,9 @@ public partial class HandsView : VBoxContainer
         view.AddChild(viewport);
         viewport.AddChild(camera.Node);
 
-        // What is only told stands on the picture, which so is as high as it can be in a low window.
-        var told = new HFlowContainer { MouseFilter = MouseFilterEnum.Ignore };
-        told.AddThemeConstantOverride("h_separation", 28);
         figures = new Label();
         frameTime = new FrameTime(viewport);
-        told.AddChild(figures);
-        told.AddChild(frameTime);
-        view.AddChild(told);
-        told.SetAnchorsAndOffsetsPreset(LayoutPreset.TopWide, LayoutPresetMode.Minsize, 10);
-        var help = new Label { Text = "Drag goes round, the wheel comes nearer, a double click goes back." };
-        view.AddChild(help);
-        help.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft, LayoutPresetMode.Minsize, 10);
-        foreach (var label in new[] { figures, frameTime, help })
-        {
-            label.MouseFilter = MouseFilterEnum.Ignore;
-            label.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.6f));
-            label.AddThemeConstantOverride("outline_size", 5);
-        }
+        PictureNotes.Write(view, "Drag goes round, the wheel comes nearer, a double click goes back.", figures, frameTime);
 
         waiting = new Label { Text = "Baking the ground…", HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
         waiting.SetAnchorsAndOffsetsPreset(LayoutPreset.HcenterWide, LayoutPresetMode.Minsize, 12);

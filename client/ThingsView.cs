@@ -9,7 +9,7 @@ namespace Gametest.Client;
 /// The bench's view of what stands on the ground: a crate, two of them stacked, a heavy crate and the harvester's silo in their
 /// finished forms (<see cref="CrateForm"/>, <see cref="SiloForm"/>), in real materials and as worn as a slider says; and today's plain
 /// boxes to hold them against. A trial and not approved: nothing of it is in the match. The game's figure stands beside for
-/// scale, in one plain colour. The camera starts at a standing player's eyes; the left mouse button goes round, the wheel comes nearer to what
+/// scale, in its work suit (<see cref="WorkSuit"/>). The camera starts at a standing player's eyes; the left mouse button goes round, the wheel comes nearer to what
 /// is under the pointer, and a double click goes back. No key is used.
 /// </summary>
 /// <remarks>
@@ -54,9 +54,6 @@ public partial class ThingsView : VBoxContainer
     private static readonly (string Word, float Metres)[] Distances = [("as one stands at it", 0), ("10 m", 10), ("30 m", 30)];
     private static readonly (string Word, uint Hour, uint Minute)[] Hours = [("day", 15, 0), ("low sun", 16, 50)];
 
-    // The figure's clothes: a plain matt colour, so that nobody takes it for a body without any.
-    private static readonly Color Suit = new("#3d454c");
-
     private readonly bool scripted;
     private readonly ImageTexture3D chance = WornSurfaces.NewChance();
     private readonly IReadOnlyList<Shader> shaders = ThingSurfaces.Shaders();
@@ -69,7 +66,7 @@ public partial class ThingsView : VBoxContainer
     private Node3D figure = null!;
     private Node3D? shown;
     private OptionButton things = null!;
-    private HBoxContainer states = null!;
+    private HFlowContainer states = null!;
     private WearSlider wearSlider = null!;
     private Label figures = null!;
     private FrameTime frameTime = null!;
@@ -191,7 +188,7 @@ public partial class ThingsView : VBoxContainer
             figures.Text = forms.Length == 0
                 ? "as the match draws them today"
                 : string.Create(CultureInfo.InvariantCulture,
-                    $"{thing.Places.Sum(p => forms[p.Form].Triangles)} triangles, cells of {1000 * forms[0].Grid.Cell:F0} mm, {forms.Sum(f => f.Megabytes):F1} MB, worked out in {workedOut:F0} ms in the background, handed over in {clock.Elapsed.TotalMilliseconds:F0} ms");
+                    $"{thing.Places.Sum(p => forms[p.Form].Triangles)} triangles, cells of {1000 * forms[0].Grid.Cell:F0} mm, {forms.Sum(f => f.Megabytes):F1} MB, worked out in {workedOut:F0} ms beside and {clock.Elapsed.TotalMilliseconds:F0} ms here");
             return null;
         }
         catch (OperationCanceledException)
@@ -271,7 +268,8 @@ public partial class ThingsView : VBoxContainer
         (shown, Thing, State) = (one, thing, state);
         surfaces.AddRange(made);
         viewport.AddChild(one);
-        figure.Position = thing.Figure;
+        var ahead = thing.Stand - thing.Figure;
+        (figure.Position, figure.Rotation) = (thing.Figure, new Vector3(0, Mathf.Atan2(-ahead.X, -ahead.Z), 0));
         place!.Shade(thing.Half, thing.Shade, thing.Forms.Length > 0 && !thing.HasStates);
     }
 
@@ -391,9 +389,10 @@ public partial class ThingsView : VBoxContainer
         }
 
         var lines = new VBoxContainer();
-        lines.AddThemeConstantOverride("separation", 8);
+        lines.AddThemeConstantOverride("separation", 6);
         margin.AddChild(lines);
 
+        // In rows as wide as the window lets them be; what belongs together stays together.
         var first = Row();
         things = new OptionButton();
         foreach (var thing in ThingsShown.All)
@@ -403,48 +402,47 @@ public partial class ThingsView : VBoxContainer
 
         things.ItemSelected += index => _ = Show(ThingsShown.All[(int)index], asked.State, goThere: true);
         first.AddChild(things);
-        first.AddChild(new VSeparator());
+        var distances = Group(first);
         foreach (var (word, metres) in Distances)
         {
             var button = new Button { Text = word };
             button.Pressed += () => LookAsOneStands(metres);
-            first.AddChild(button);
+            distances.AddChild(button);
         }
 
-        first.AddChild(new VSeparator());
-        AddChoices(first, Hours.Select(h => h.Word), ShowHour);
-        first.AddChild(new VSeparator());
-        AddChoices(first, ThingsPlace.GroundWords, ShowGround);
+        AddChoices(Group(first), Hours.Select(h => h.Word), ShowHour);
+        AddChoices(Group(first), ThingsPlace.GroundWords, ShowGround);
 
         states = Row();
+        states.AddThemeConstantOverride("h_separation", 8);
         states.AddChild(new Label { Text = "the job" });
         AddChoices(states, SiloState.Named.Select(n => n.Name), i => _ = Show(asked.Thing, SiloState.Named[i].State));
 
         wearSlider = new WearSlider(Worn);
         wearSlider.Changed += Use;
         lines.AddChild(wearSlider);
-        figures = new Label();
-        lines.AddChild(figures);
-        frameTime = new FrameTime(viewport);
-        lines.AddChild(frameTime);
-        lines.AddChild(new Label
-        {
-            Text = "Drag goes round, the wheel comes nearer to what is under the pointer, a double click goes back.",
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-        });
         return margin;
 
-        HBoxContainer Row()
+        HFlowContainer Row()
         {
-            var row = new HBoxContainer();
-            row.AddThemeConstantOverride("separation", 8);
+            var row = new HFlowContainer();
+            row.AddThemeConstantOverride("h_separation", 20);
+            row.AddThemeConstantOverride("v_separation", 6);
             lines.AddChild(row);
             return row;
+        }
+
+        static HBoxContainer Group(HFlowContainer row)
+        {
+            var group = new HBoxContainer();
+            group.AddThemeConstantOverride("separation", 8);
+            row.AddChild(group);
+            return group;
         }
     }
 
     /// <summary>Buttons of which one is down, the first to begin with.</summary>
-    private void AddChoices(HBoxContainer row, IEnumerable<string> words, Action<int> chosen)
+    private void AddChoices(Container row, IEnumerable<string> words, Action<int> chosen)
     {
         var group = new ButtonGroup();
         foreach (var (word, i) in words.Select((w, i) => (w, i)))
@@ -471,17 +469,24 @@ public partial class ThingsView : VBoxContainer
         AddChild(view);
         view.GuiInput += OnInput;
         view.AddChild(viewport);
+        figures = new Label();
+        frameTime = new FrameTime(viewport);
+        PictureNotes.Write(view, "Drag goes round, the wheel comes nearer to what is under the pointer, a double click goes back.", figures, frameTime);
         place = new ThingsPlace(viewport, chance);
         camera = new Camera3D { Fov = FieldOfViewDegrees, Near = NearClipMetres, Far = FarMetres };
         viewport.AddChild(camera);
         figure = new Node3D { Name = "Figure" };
         viewport.AddChild(figure);
-        var body = new PlaceholderBody { Rotation = new Vector3(0, Mathf.Pi, 0) };
+        var body = new PlaceholderBody();
         figure.AddChild(body);
-        var clothes = new StandardMaterial3D { AlbedoColor = Suit, Roughness = 1f, MetallicSpecular = 0.1f, DiffuseMode = BaseMaterial3D.DiffuseModeEnum.LambertWrap };
-        foreach (var mesh in body.FindChildren("*", nameof(MeshInstance3D), true, false).OfType<MeshInstance3D>())
+        try
         {
-            mesh.MaterialOverride = clothes;
+            WorkSuit.Dress(body);
+        }
+        catch (InvalidOperationException e)
+        {
+            // It stands there for its height, which it has undressed too.
+            GD.PrintErr($"bench: the figure beside the things is not dressed: {e.Message}");
         }
     }
 
