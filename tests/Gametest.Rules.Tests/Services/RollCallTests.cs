@@ -50,12 +50,16 @@ public class RollCallTests
     public async Task AServiceThatNeverAnswersFailsTheRollCallNamingIt()
     {
         var asks = new Asks([new LateModule("mute", silentFirst: int.MaxValue), new TestModule("prompt"), new LateModule("quiet", silentFirst: int.MaxValue)]);
+        var time = new SkippingTimeProvider();
 
         var failure = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => RollCall.CallAsync(asks.Modules, asks.AskAsync, Every, TimeSpan.FromSeconds(1), CancellationToken.None));
+            () => RollCall.CallAsync(asks.Modules, asks.AskAsync, Every, TimeSpan.FromSeconds(1), CancellationToken.None, time));
 
         Assert.Equal("no answer within 1 s from mute, quiet", failure.Message);
-        Assert.InRange(asks.Count("service.mute.hello"), 10, 25);
+        // On a clock that only moves when the roll call waits: asked at 0, 50, ... 1000 ms, exactly every 50 ms and no faster.
+        Assert.Equal(21, asks.Count("service.mute.hello"));
+        Assert.Equal(1, asks.Count("service.prompt.hello"));
+        Assert.Equal(TimeSpan.FromSeconds(1), time.Elapsed);
     }
 
     [Theory]
@@ -121,5 +125,39 @@ public class RollCallTests
 
         public override byte[]? Answer(byte[] request) =>
             Interlocked.Increment(ref _seen) <= silentFirst ? null : base.Answer(request);
+    }
+
+    // A clock that moves only when something waits on it: a timer jumps it forward by its delay and fires at once.
+    private sealed class SkippingTimeProvider : TimeProvider
+    {
+        private long _ticks;
+
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+
+        public TimeSpan Elapsed => TimeSpan.FromTicks(Interlocked.Read(ref _ticks));
+
+        public override long GetTimestamp() => Interlocked.Read(ref _ticks);
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            if (dueTime != Timeout.InfiniteTimeSpan)
+            {
+                Interlocked.Add(ref _ticks, dueTime.Ticks);
+                ThreadPool.QueueUserWorkItem(_ => callback(state));
+            }
+
+            return new NoTimer();
+        }
+    }
+
+    private sealed class NoTimer : ITimer
+    {
+        public bool Change(TimeSpan dueTime, TimeSpan period) => false;
+
+        public void Dispose()
+        {
+        }
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 }

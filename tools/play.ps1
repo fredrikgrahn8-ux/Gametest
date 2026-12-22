@@ -130,6 +130,8 @@ $subs = @()
 $subs += Register-ObjectEvent -InputObject $ssh -EventName OutputDataReceived -Action $onLine -MessageData $lines
 $subs += Register-ObjectEvent -InputObject $ssh -EventName ErrorDataReceived -Action $onLine -MessageData $lines
 $started = $false
+$stoppedSeen = $false
+$result = ''
 try {
     try {
         [void]$ssh.Start()
@@ -150,7 +152,10 @@ try {
         while ($lines.TryDequeue([ref]$line)) {
             Write-Host $line
             $t = $line.Trim()
-            if ($t -eq 'ready' -or $t -eq 'refused' -or $t -eq 'not ready' -or $t -like 'busy*') { $seen = $t }
+            if ($t -eq 'stopped') { $script:stoppedSeen = $true }
+            # A 'busy' line wins over anything else seen in the same batch, and nothing replaces it.
+            if ($t -like 'busy*') { $seen = $t }
+            elseif ($seen -notlike 'busy*' -and ($t -eq 'ready' -or $t -eq 'refused' -or $t -eq 'not ready')) { $seen = $t }
         }
         return $seen
     }
@@ -168,7 +173,7 @@ try {
     }
     if ($result -eq '') { $result = 'timeout' }
     if ($result -ne 'ready') {
-        if ($result -like 'busy*') { Stop-Play 'The cluster is busy: another cluster started by play is still running.' }
+        if ($result -like 'busy*') { Stop-Play 'The cluster is busy: another cluster is running on the development machine (see the line above). Wait a few minutes and start again; if it stays busy, ask the AI to stop it.' }
         if ($result -eq 'refused') { Stop-Play 'The development machine refused the command.' }
         if ($result -eq 'not ready') { Stop-Play 'The cluster did not get ready.' }
         if ($result -eq 'timeout') { Stop-Play 'The cluster was not ready within 200 seconds.' }
@@ -209,7 +214,22 @@ try {
 finally {
     if ($started) {
         try { $ssh.StandardInput.Close() } catch { }
-        if (-not $ssh.WaitForExit(60000)) {
+        # After 'ready' the cluster is up; after 'not ready' or a timeout it may be half-started. After 'busy', 'refused'
+        # or 'ended' nothing of ours is running, so the wait is short and silent.
+        $halfStarted = ($result -eq 'not ready' -or $result -eq 'timeout')
+        $quiet = ($result -ne 'ready' -and -not $halfStarted)
+        if ($result -eq 'ready') { Write-Host 'stopping the cluster on the development machine (up to a minute)...' }
+        elseif ($halfStarted) { Write-Host 'stopping the half-started cluster on the development machine...' }
+        if ($ssh.WaitForExit($(if ($quiet) { 3000 } else { 60000 }))) {
+            Start-Sleep -Milliseconds 300
+            [void](Show-Lines)
+            if (-not $quiet) {
+                if ($stoppedSeen) { Write-Host 'the cluster has stopped' }
+                else { Write-Host 'the connection has ended' }
+            }
+        }
+        else {
+            if (-not $quiet) { Write-Host 'the cluster did not say it stopped within a minute; if the next start says busy, wait a minute and try again' }
             try { $ssh.Kill() } catch { }
         }
         Start-Sleep -Milliseconds 300
