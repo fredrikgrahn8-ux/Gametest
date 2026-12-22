@@ -34,7 +34,7 @@ public static partial class SiloForm
             : [];
 
         static IEnumerable<WearPlace> Burnt(string name, Vec[] outline) =>
-            outline.Select((p, i) => ThingWear.Scorch(name, p, outline[(i + 1) % outline.Length], 85, 1));
+            outline.Select((p, i) => ThingWear.Scorch(name, p, outline[(i + 1) % outline.Length], 75, 1));
     }
 
     /// <summary>Mud on the feet and up the legs, and on the casing's lower edge; and the feet's and beams' edges, that everything knocks against.</summary>

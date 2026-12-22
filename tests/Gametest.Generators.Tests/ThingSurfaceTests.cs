@@ -19,6 +19,8 @@ public class ThingSurfaceTests
             var lies = MathF.Abs(normal.Y) > 0.8f;
             Assert.Equal(lies ? 0.02f : 1f, down + up, 1e-5f);
             Assert.Equal(MathF.Abs(normal.X) > 0.8f ? 0.02f : 0.4f, left + right, 1e-5f);
+            // The broad sides are a sheet's; its ends are not.
+            Assert.Equal(MathF.Abs(normal.Z) > 0.8f ? 1f : 0f, plates.Flat[corner], 1e-6f);
             if (!lies)
             {
                 Assert.Equal(p.Y - 0.5f, up, 1e-5f);
