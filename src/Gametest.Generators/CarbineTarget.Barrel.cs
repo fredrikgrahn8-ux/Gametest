@@ -12,14 +12,14 @@ public static partial class CarbineTarget
         var (r, d, front) = (m.Receiver, m.BarrelRadius, m.GuardFront);
         var end = m.Muzzle - Brake;
         yield return new("barrel", Round(Axis.X, default, 14,
-            (r - 6, d + 4.2), (r + 34, d + 5), (r + 46, d), (front + GasBlock - 2, d),
-            (front + GasBlock + 2, d - 1.6), (end + 6, d - 1.6)), TargetSurface.Steel);
+            (r - 6, d + 4.2), (r + 34, d + 5), (r + 46, d), (end + 10, d)), TargetSurface.Steel);
 
         var tube = d + 6;
         yield return new("gas block", Join([
             Along(1, 1,
-                new(front + 3, -d - 4, tube + 5, d + 3.5, 5, 6), new(front + 17, -d - 4, tube + 5, d + 3.5, 5, 6),
-                new(front + GasBlock, -d - 2.5, d + 2.5, d + 2, 4.5, 5)),
+                new(front + 3, Bottom: -d - 4, Top: tube + 5, Half: d + 3.5, RadiusTop: 5, RadiusBottom: 6),
+                new(front + 17, Bottom: -d - 4, Top: tube + 5, Half: d + 3.5, RadiusTop: 5, RadiusBottom: 6),
+                new(front + GasBlock, Bottom: -d - 2.5, Top: d + 2.5, Half: d + 2, RadiusTop: 4.5, RadiusBottom: 5)),
             Round(Axis.X, (0, tube, 0), 6, (r - 4, 3), (front + 8, 3)),
         ]), TargetSurface.Steel);
 
@@ -27,23 +27,29 @@ public static partial class CarbineTarget
         yield return new("handguard", Handguard(m), TargetSurface.Polymer);
     }
 
-    /// <summary>A collar on the barrel, two baffles and a front ring with the bore in it, held together above and below.</summary>
+    /// <summary>
+    /// A collar on the barrel, a baffle and a front ring, held together above and below. The bore goes through them all,
+    /// back to the barrel's end in the collar.
+    /// </summary>
     private static Mesh MuzzleBrake(Layout m, double back)
     {
+        const int sides = 12;
+        const double strap = 5.5;
         var radius = Math.Max(m.BarrelRadius + 3.2, 13);
-        var ring = Lathe.Turn(
-            [(M(m.Muzzle - 8), M(radius)), (M(m.Muzzle - 1.5), M(radius)), (M(m.Muzzle), M(radius - 1.5))], 14, M(4.5));
+        Mesh Tube(params (double X, double Radius)[] profile) =>
+            Lathe.Turn([.. profile.Select(p => (M(p.X), M(p.Radius)))], sides, M(4.5));
+        // The straps' corners lie just inside the round body.
+        var outside = Math.Sqrt(radius * radius - strap * strap) - HairsBreadth;
         Mesh Strap(int side)
         {
             (double, double)[] outline =
-                [(5, side * (radius - 4)), (5.5, side * (radius + 0.4)), (-5.5, side * (radius + 0.4)), (-5, side * (radius - 4))];
+                [(strap - 0.5, side * (radius - 5)), (strap, side * outside), (-strap, side * outside), (0.5 - strap, side * (radius - 5))];
             return Bar((back + 12, outline), (m.Muzzle - 3, outline));
         }
 
-        Mesh Baffle(double x) => Round(Axis.X, default, 12, (x, radius - 0.4), (x + 4, radius - 0.4));
         return Join([
-            Round(Axis.X, default, 12, (back, radius - 2.5), (back + 16, radius)),
-            ring, Strap(1), Strap(-1), Baffle(back + 25), Baffle(back + 36),
+            Tube((back, radius - 2.5), (back + 16, radius)), Tube((back + 28, radius - 0.4), (back + 34, radius - 0.4)),
+            Tube((m.Muzzle - 8, radius), (m.Muzzle - 1.5, radius), (m.Muzzle, radius - 1.5)), Strap(1), Strap(-1),
         ]);
     }
 
@@ -67,7 +73,6 @@ public static partial class CarbineTarget
     {
         const double wall = 4.5;
         var (back, front) = (m.GuardBack, m.GuardFront);
-        var hold = m.Receiver + 0.3 * m.Barrel;
         // It narrows to the front, but never so much that the gas tube comes out through its top.
         var (topBack, topFront) = (m.Top - 1, Math.Max(m.Top - 7, m.BarrelRadius + 11));
         Octagon At(double x)
@@ -75,7 +80,7 @@ public static partial class CarbineTarget
             var along = (x - back) / (front - back);
             return new(
                 topBack + (topFront - topBack) * along,
-                -m.BarrelRadius - 20 + 0.018 * (x - hold),
+                m.GuardUnderside(x),
                 23.5 - 4 * along,
                 11);
         }
@@ -94,12 +99,12 @@ public static partial class CarbineTarget
             // Their outer faces lie a hair inside the others', so that no two share an edge.
             Rail(7, o =>
             [
-                (side * (o.Half - 0.25), High(o)), (side * (o.Half - 0.25), o.Top - o.Cut + 0.2),
+                (side * (o.Half - HairsBreadth), High(o)), (side * (o.Half - HairsBreadth), o.Top - o.Cut + 0.2),
                 (side * (o.Half - wall), o.Top - o.Cut + 1), (side * (o.Half - wall), High(o)),
             ]);
             Rail(7, o =>
             [
-                (side * (o.Half - 0.25), Low(o)), (side * (o.Half - 0.25), o.Bottom + o.Cut - 0.2),
+                (side * (o.Half - HairsBreadth), Low(o)), (side * (o.Half - HairsBreadth), o.Bottom + o.Cut - 0.2),
                 (side * (o.Half - wall), o.Bottom + o.Cut - 1), (side * (o.Half - wall), Low(o)),
             ]);
         }
@@ -116,8 +121,9 @@ public static partial class CarbineTarget
         {
             var x = back + 14 + (front - back - 27) * i / 3;
             var o = At(x);
-            pieces.Add(Along(0, 0,
-                new(x - 4, Low(o) - 5, High(o) + 5, o.Half - 1.6, 0, 0), new(x + 4, Low(o) - 5, High(o) + 5, o.Half - 1.6, 0, 0)));
+            Section Web(double at) => new(
+                at, Bottom: Low(o) - 5, Top: High(o) + 5, o.Half - 1.6, RadiusTop: 0, RadiusBottom: 0);
+            pieces.Add(Along(0, 0, Web(x - 4), Web(x + 4)));
         }
 
         return Join(pieces);

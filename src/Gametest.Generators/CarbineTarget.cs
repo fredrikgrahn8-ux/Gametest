@@ -95,6 +95,15 @@ public static partial class CarbineTarget
         /// <summary>The middle of the magazine where it leaves the receiver.</summary>
         public double MagazineX => 0.7 * Receiver + 10;
 
+        /// <summary>Half the magazine well's length, fore and aft of the magazine's middle.</summary>
+        public const double WellHalfLength = 38.7;
+
+        /// <summary>Half the width of the receiver's lower half.</summary>
+        public const double LowerHalf = 18;
+
+        /// <summary>The trigger's place: a finger's breadth ahead of the grip.</summary>
+        public double TriggerX => GripX + 45;
+
         /// <summary>The ends of the ejection port, over the magazine.</summary>
         public double PortBack => MagazineX - 30;
 
@@ -104,5 +113,8 @@ public static partial class CarbineTarget
         public double GuardBack => Receiver + 4;
 
         public double GuardFront => Receiver + 0.58 * Barrel;
+
+        /// <summary>The handguard's underside at x. It passes the support hand's point, and rises a little to the front.</summary>
+        public double GuardUnderside(double x) => -BarrelRadius - 20 + 0.018 * (x - (Receiver + 0.3 * Barrel));
     }
 }

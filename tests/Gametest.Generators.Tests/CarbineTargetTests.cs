@@ -1,6 +1,4 @@
 using System.Numerics;
-using System.Runtime.InteropServices;
-using System.Security.Cryptography;
 using Gametest.Logic;
 
 namespace Gametest.Generators.Tests;
@@ -18,6 +16,12 @@ public class CarbineTargetTests
             End(0, 280, 440), End(1, 160, 260), End(2, 220, 300), End(3, 50, 80),
             End(4, 200, 280), End(5, 100, 250), End(6, 120, 240), End(7, 30, 70), seed: 1);
     })];
+
+    /// <summary>
+    /// Recipes from inside the ranges, by a seed: neither the owner's list nor the ends. The step is Knuth's, so that
+    /// they are the same everywhere.
+    /// </summary>
+    private static readonly CarbineRecipe[] Inner = MakeInner(32);
 
     public static TheoryData<int> Indexes() => CarbineFormTests.Indexes();
 
@@ -50,6 +54,14 @@ public class CarbineTargetTests
             AssertJoined(recipe);
         }
     }
+
+    [Fact]
+    public void AnInnerRecipeIsAsGood() => Assert.All(Inner, recipe =>
+    {
+        AssertSound(recipe);
+        AssertJoined(recipe);
+        AssertMeasures(recipe);
+    });
 
     [Theory]
     [MemberData(nameof(Indexes))]
@@ -109,6 +121,38 @@ public class CarbineTargetTests
         }
     }
 
+    [Fact]
+    public void NoLightComesThroughTheReceiversSeam()
+    {
+        foreach (var recipe in Ends.Concat(Enumerable.Range(0, 20).Select(CarbineFormTests.Recipe)))
+        {
+            var parts = CarbineTarget.Build(recipe).Select(p => new MeshGeometry.Solid(p.Mesh)).ToArray();
+            // Seen straight from the side, from end to end of the seam between the halves, half a millimetre apart.
+            for (var x = 1.4f; x < recipe.ReceiverMm - 2.2f; x += x is < 10 || x > recipe.ReceiverMm - 10 ? 0.5f : 5f)
+            {
+                var from = new Vector3(x, -0.2f * recipe.ReceiverHeightMm + 0.03f, 1000) * Millimetre;
+                Assert.True(parts.Any(p => MeshGeometry.Crossings(p, from, -Vector3.UnitZ).Length > 0), $"light at {x} mm: {recipe}");
+            }
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Indexes))]
+    public void TheMuzzleBrakesBoreGoesThroughAndNothingSticksOutOfItsRoundBody(int i)
+    {
+        var recipe = CarbineFormTests.Recipe(i);
+        var parts = ByName(recipe);
+        var brake = parts["muzzle brake"];
+        // Down the bore from the muzzle, beside its middle: the first thing met is the barrel, after 35 mm or more.
+        var muzzle = new Vector3(1, 1.1f * Millimetre, 0.7f * Millimetre);
+        Assert.Empty(MeshGeometry.Crossings(brake, muzzle, -Vector3.UnitX));
+        Assert.True(MeshGeometry.Crossings(parts["barrel"], muzzle, -Vector3.UnitX)[0] - (1 - brake.Box.Max.X) > 35 * Millimetre);
+        var radii = brake.Triangles.SelectMany(t => new[] { t.A, t.B, t.C }).Select(p => (p.X, Radius: MathF.Sqrt(p.Y * p.Y + p.Z * p.Z))).ToArray();
+        // The body is the front ring; the straps are the longest pieces, and are the only points off its rings.
+        var body = radii.Where(p => p.X > brake.Box.Max.X - 2 * Millimetre).Max(p => p.Radius);
+        Assert.All(radii, p => Assert.InRange(p.Radius, 0, body + 1e-6f));
+    }
+
     [Theory]
     [MemberData(nameof(Indexes))]
     public void TheEjectionPortIsARealRecess(int i)
@@ -153,24 +197,35 @@ public class CarbineTargetTests
     /// change of the form changes them.
     /// </summary>
     [Theory]
-    [InlineData(2, "D51451D2CDAF9D94729F968A73C95FE6E40BE52A7D277AB9B7E651DF12DA2DB0")]
-    [InlineData(6, "587E4505CB2D7B5DF5D84C74EF1775C613C31F8CACD0FA2A612D58E5AC461129")]
-    [InlineData(17, "1C0D087A6A4278170F958099618601DE7E29A8B4E1F5BFB59D130E7C78077735")]
+    [InlineData(2, "8693C4A502A023353BAFC26C8A6DAE6C76885AB0040F3CD903C3C5052E2387FB")]
+    [InlineData(6, "6935811D6C466236DE1F293992902991C96C8A403EAB2E8681AF204665F4B314")]
+    [InlineData(17, "01887D011C9A1D1E1DA2329C157BFD3FFA34AEA58FF102FF6E13B6E4129D8F0C")]
     public void TheCarbineIsTheSameToTheBit(int i, string hash)
     {
-        using var sum = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        foreach (var part in CarbineTarget.Build(CarbineFormTests.Recipe(i)))
-        {
-            sum.AppendData(MemoryMarshal.AsBytes(part.Mesh.Positions.AsSpan()));
-            sum.AppendData(MemoryMarshal.AsBytes(part.Mesh.Normals.AsSpan()));
-            sum.AppendData(MemoryMarshal.AsBytes(part.Mesh.Indices.AsSpan()));
-        }
-
-        Assert.Equal(hash, Convert.ToHexString(sum.GetHashAndReset()));
+        // A number that is nothing but rounding may have either sign, or be nought: it counts as nought.
+        static float Snapped(float value) => MathF.Abs(value) < 1e-9f ? 0f : value;
+        var parts = CarbineTarget.Build(CarbineFormTests.Recipe(i)).Select(p => p.Mesh).ToArray();
+        Assert.Equal(hash, MeshAssert.Hash(new Mesh(
+            [.. parts.SelectMany(m => m.Positions).Select(Snapped)],
+            [.. parts.SelectMany(m => m.Normals).Select(Snapped)],
+            [.. parts.SelectMany(m => m.Indices)])));
     }
 
     [Fact]
     public void ANullIsRefused() => Assert.Throws<ArgumentNullException>(() => CarbineTarget.Build(null!));
+
+    private static CarbineRecipe[] MakeInner(int count)
+    {
+        var state = 20261222u;
+        int Next(int low, int high)
+        {
+            state = state * 1664525 + 1013904223;
+            return low + (int)((ulong)(state >> 8) * (ulong)(high - low + 1) >> 24);
+        }
+
+        return [.. Enumerable.Range(0, count).Select(i => new CarbineRecipe(
+            Next(280, 440), Next(160, 260), Next(220, 300), Next(50, 80), Next(200, 280), Next(100, 250), Next(120, 240), Next(30, 70), i))];
+    }
 
     private static Dictionary<string, MeshGeometry.Solid> ByName(CarbineRecipe recipe) =>
         CarbineTarget.Build(recipe).ToDictionary(p => p.Name, p => new MeshGeometry.Solid(p.Mesh));
@@ -191,7 +246,8 @@ public class CarbineTargetTests
 
     /// <summary>
     /// Every closed piece of every part can be reached from the first through pieces whose surfaces really cross or
-    /// that lie inside each other; and no two pieces show a face in the same plane at the same place.
+    /// that lie inside each other; and no two pieces show a face in the same plane at the same
+    /// place where it can be seen from outside.
     /// </summary>
     private static void AssertJoined(CarbineRecipe recipe)
     {
@@ -215,12 +271,13 @@ public class CarbineTargetTests
         var floating = Enumerable.Range(0, pieces.Length).Where(k => !reached.Contains(k)).Select(k => pieces[k].Name);
         Assert.True(reached.Count == pieces.Length, $"floating: {string.Join(", ", floating)}: {recipe}");
 
+        var solids = pieces.Select(p => p.Solid).ToArray();
         var fights = new List<string>();
         for (var a = 0; a < pieces.Length; a++)
         {
             for (var b = a + 1; b < pieces.Length; b++)
             {
-                if (MeshGeometry.FacesFight(pieces[a].Solid, pieces[b].Solid))
+                if (MeshGeometry.Fights(solids[a], solids[b]).Any(f => MeshGeometry.Seen(f.Point, f.Normal, solids)))
                 {
                     fights.Add($"{pieces[a].Name}/{pieces[b].Name}");
                 }
@@ -260,6 +317,24 @@ public class CarbineTargetTests
             Assert.True(ways.Length == 1 && ways[0] > least * Millimetre, $"the grip hand's point is not well inside the grip: {recipe}");
         }
 
+        var ahead = MeshGeometry.Crossings(parts["grip"], hand, Vector3.UnitX)[0];
+        var behind = MeshGeometry.Crossings(parts["grip"], hand, -Vector3.UnitX)[0];
+        Assert.True(MathF.Abs(ahead - behind) / 2 < 2 * Millimetre, $"the grip hand's point is not in the middle of the grip: {recipe}");
+        Assert.Equal(recipe.GripAngleTenthDeg / 10.0, GripLean(parts["grip"], recipe), 1.0);
+
+        // The magazine's foot is its length below the receiver, but for what its lean takes and its corner gives.
+        var foot = -recipe.ReceiverHeightMm / 2f - parts["base plate"].Box.Min.Y * 1000;
+        Assert.InRange(foot, recipe.MagazineMm * 0.97f, recipe.MagazineMm + 9f);
+
+        // The barrel has the recipe's radius where it is bare, ahead of the handguard.
+        var bare = parts["barrel"].Triangles.SelectMany(t => new[] { t.A, t.B, t.C }).Where(p => p.X > parts["handguard"].Box.Max.X).ToArray();
+        Assert.NotEmpty(bare);
+        Assert.All(bare, p => Assert.Equal(recipe.BarrelDiameterTenthMm / 20000f, MathF.Sqrt(p.Y * p.Y + p.Z * p.Z), 1e-6f));
+
+        // The charging handle reaches out where a hand gets hold of it, and no further than 40 mm from the middle.
+        var handle = parts["charging handle"].Box;
+        Assert.InRange(MathF.Max(handle.Max.Z, -handle.Min.Z), 30 * Millimetre, 40 * Millimetre);
+
         // The support hand's point is on the handguard's underside: the first of it met from below.
         var below = new Vector3(measures.SupportHand.X * Millimetre, -1, 0);
         var under = MeshGeometry.Crossings(parts["handguard"], below, Vector3.UnitY).Min() - 1;
@@ -269,6 +344,21 @@ public class CarbineTargetTests
         var tube = parts["sight tube"].Box;
         Assert.Equal(measures.SightLine.Y * Millimetre, (tube.Min.Y + tube.Max.Y) / 2, 1 * Millimetre);
         Assert.Equal(0, (tube.Min.Z + tube.Max.Z) / 2, 1e-5f);
-        Assert.InRange(measures.SightLine.X * Millimetre, tube.Min.X, tube.Max.X);
+        Assert.Equal(measures.SightLine.X * Millimetre, (tube.Min.X + tube.Max.X) / 2, 1 * Millimetre);
+    }
+
+    /// <summary>The grip's lean in degrees: of the line that best fits its middles, front to rear, from 30 to 90 mm down.</summary>
+    private static double GripLean(MeshGeometry.Solid grip, CarbineRecipe recipe)
+    {
+        var middles = Enumerable.Range(3, 7).Select(i =>
+        {
+            var y = (-recipe.ReceiverHeightMm / 2f - 10 * i * MathF.Cos(recipe.GripAngleTenthDeg / 10f * MathF.PI / 180) + 0.31f) * Millimetre;
+            var ways = MeshGeometry.Crossings(grip, new Vector3(1, y, 0.23f * Millimetre), -Vector3.UnitX);
+            Assert.Equal(2, ways.Length);
+            return (X: 1 - (ways[0] + ways[1]) / 2, Y: y);
+        }).ToArray();
+        var (meanX, meanY) = (middles.Average(p => p.X), middles.Average(p => p.Y));
+        var slope = middles.Sum(p => (p.X - meanX) * (p.Y - meanY)) / middles.Sum(p => (p.Y - meanY) * (p.Y - meanY));
+        return Math.Atan(slope) * 180 / Math.PI;
     }
 }

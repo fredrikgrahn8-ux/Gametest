@@ -15,16 +15,15 @@ public static partial class CarbineTarget
     private static IEnumerable<TargetPart> GripAndMagazine(Layout m)
     {
         yield return new("grip", Grip(m), TargetSurface.Polymer);
-        var front = m.GripX + 24;
         var top = m.Top;
 
-        // The trigger hangs a finger's breadth ahead of the grip, curved to the front.
-        var x = front + 21;
+        // The trigger is curved to the front.
+        var x = m.TriggerX;
         yield return new("trigger", Sweep.Along(
             [At(x - 2, -top + 4), At(x - 2.5, -top - 6), At(x - 0.5, -top - 15), At(x + 5, -top - 23)],
             Rectangle(7, 4.5), Crease, Vector3.UnitX), TargetSurface.Steel);
 
-        var back = m.MagazineX - 36;
+        var back = m.MagazineX - Layout.WellHalfLength + 2.7;
         var under = -top - 32;
         var start = m.GripX - 26 * m.Lean.Sin + 15;
         yield return new("trigger guard", Sweep.Along(

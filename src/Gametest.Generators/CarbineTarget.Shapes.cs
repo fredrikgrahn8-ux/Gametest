@@ -7,6 +7,9 @@ public static partial class CarbineTarget
 {
     private const double MmToM = 0.001;
 
+    // How far a face lies beside another that would else be in its plane, so that the two do not fight to be seen.
+    private const double HairsBreadth = 0.25;
+
     // An edge at this angle or more is sharp. Corners in three steps of 30 degrees are round under it.
     private const float Crease = 38f;
 
