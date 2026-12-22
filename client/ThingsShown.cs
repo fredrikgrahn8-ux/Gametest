@@ -51,15 +51,15 @@ internal static class ThingsShown
     [
         new("crate", "crate", [_ => Crate(CrateRecipe.First)], [(0, default)])
         {
-            Half = HalfOf(CrateRecipe.First), Figure = new(-0.8f, 0, 0.75f), LooksAt = new(-0.1f, 0.3f, 0), From = 205, Stands = 1.45f,
+            Half = HalfOf(CrateRecipe.First), Figure = new(0.95f, 0, 0.45f), LooksAt = new(0.1f, 0.3f, 0), From = 150, Stands = 1.45f,
         },
         new("two crates, stacked", "stack", [_ => Crate(CrateRecipe.First)], [(0, default), (0, new(0, SizeOf(CrateRecipe.First).Y, 0))])
         {
-            Half = HalfOf(CrateRecipe.First), Figure = new(-0.8f, 0, 0.75f), LooksAt = new(-0.1f, 0.42f, 0), From = 205, Stands = 1.5f,
+            Half = HalfOf(CrateRecipe.First), Figure = new(0.95f, 0, 0.45f), LooksAt = new(0.1f, 0.42f, 0), From = 150, Stands = 1.5f,
         },
         new("heavy crate", "heavy", [_ => Crate(Heavy)], [(0, default)])
         {
-            Half = HalfOf(Heavy), Figure = new(-1f, 0, 0.8f), LooksAt = new(-0.1f, 0.25f, 0), From = 205, Stands = 1.5f,
+            Half = HalfOf(Heavy), Figure = new(1.15f, 0, 0.45f), LooksAt = new(0.1f, 0.25f, 0), From = 150, Stands = 1.5f,
         },
         new("silo", "silo", [s => (SiloForm.Build(s), SiloForm.WearPlaces(s), SiloForm.Scorched(s))], [(0, default)])
         {
@@ -67,7 +67,7 @@ internal static class ThingsShown
         },
         new("today's plain boxes", "today", [], [])
         {
-            Half = HalfOf(CrateRecipe.First), Shade = 0, Figure = new(-0.8f, 0, 0.75f), LooksAt = new(0.3f, 1f, 0), From = 205, Stands = 3.2f,
+            Half = HalfOf(CrateRecipe.First), Shade = 0, Figure = new(-0.8f, 0, 0.75f), LooksAt = new(0.3f, 1f, 0), From = 150, Stands = 3.2f,
         },
     ];
 

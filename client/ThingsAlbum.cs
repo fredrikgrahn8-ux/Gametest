@@ -24,7 +24,7 @@ internal static class ThingsAlbum
 
     // Close at hand: for each thing one place to look from.
     private static readonly (string Thing, string From)[] Near =
-        [("crate", "210,30,0,0.17,0,0.6"), ("stack", "290,22,-0.1,0.3,0,0.8"), ("heavy", "212,28,0,0.1,0,0.75"), ("silo", "250,8,-1.2,1.6,-0.1,1.5")];
+        [("crate", "155,32,0,0.17,0,0.6"), ("stack", "305,22,-0.1,0.3,0,0.8"), ("heavy", "155,30,0,0.1,0,0.75"), ("silo", "250,8,-1.2,1.6,-0.1,1.5")];
 
     private static readonly (string Word, string Condition)[] Conditions = [("new", "0"), ("worn", "0.65"), ("hard", "1")];
     private static readonly string[] Hours = ["day", "low"];
@@ -50,6 +50,8 @@ internal static class ThingsAlbum
         "scale-silo silo closed 1 1 0 0 262,2,-1.27,2.05,-0.28,0.24",
         "silo-open-near silo casing-open 0.65 1 0 0 258,6,-1.3,1.6,0.1,1.9",
         "silo-broken-near silo lock-broken 1 1 0 0 235,8,-1.3,1.5,0,1.5",
+        "silo-cut-near silo casing-open 0.35 1 0 0 262,4,-1.3,2.0,-0.2,0.45",
+        "silo-coupling silo vessel-gone 0.65 1 0 0 300,14,0.33,4.2,-1,1.3",
         "silo-lugs silo vessel-free 0.65 1 0 0 240,30,0,5.4,0,1.8",
         "silo-feet silo closed 1 1 0 0 225,25,-1.35,0.2,-1.35,1.1",
         "silo-ladder silo closed 1 1 1 0 330,5,0,1.6,1.47,1.2",

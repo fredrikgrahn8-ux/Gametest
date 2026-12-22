@@ -13,10 +13,9 @@ internal sealed class ThingsPlace : IDisposable
     private const string GroundShader = "res://materials/bench_ground.gdshader";
     private const float GroundMetres = 6_000f;
 
-    // The match spreads its shadow map over 500 m. Here the first of its parts covers a crate from where one stands, the second
-    // the silo, and the third what is thirty metres off.
-    private const float ShadowMetres = 90f;
-    private static readonly (float One, float Two, float Three) ShadowParts = (0.05f, 0.14f, 0.4f);
+    // Half as big again as the project's map each way, for as long as the place is there.
+    private const int ShadowMapSize = 6144;
+    private const string ShadowSettings = "rendering/lights_and_shadows/directional_shadow/";
 
     // The valley's earth, as GroundView has it, and a paler sand; and two greens of grass.
     private static readonly (string Word, Color One, Color Other)[] Grounds =
@@ -48,11 +47,12 @@ internal sealed class ThingsPlace : IDisposable
         }
 
         sceneSun = sun.Basis;
-        sun.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits;
-        (sun.DirectionalShadowSplit1, sun.DirectionalShadowSplit2, sun.DirectionalShadowSplit3) = (ShadowParts.One, ShadowParts.Two, ShadowParts.Three);
-        sun.DirectionalShadowMaxDistance = ShadowMetres;
-        sun.ShadowNormalBias = 2.5f;
-        sun.ShadowBlur = 1f;
+        // The match shares its shadow map out over 500 m, and the edges of shadows on flat sides are then striped and dotted. Here all of it
+        // covers what is looked at, and no more: see LookFrom. A finer filter would be no help: with one the Intel card draws red and
+        // black specks on bare metal.
+        sun.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal;
+        RenderingServer.DirectionalShadowAtlasSetSize(ShadowMapSize, true);
+        (sun.ShadowBias, sun.ShadowNormalBias, sun.ShadowBlur) = (0.03f, 1f, 0.7f);
         parent.AddChild(new WorldEnvironment { Environment = sky });
         parent.AddChild(sun);
         ground = new ShaderMaterial { Shader = WornSurfaces.ShaderAt(GroundShader) };
@@ -75,8 +75,15 @@ internal sealed class ThingsPlace : IDisposable
         ground.SetShaderParameter("other_colour", Grounds[which].Other);
     }
 
-    /// <summary>What stands on the ground shades it from the sky: half its sides in metres, and how much, 0 to 1.</summary>
-    public void Shade(Vector2 half, float share) => ground.SetShaderParameter("shaded", new Vector3(half.X, half.Y, share));
+    /// <summary>What stands on the ground shades it from the sky: half its sides in metres, how much, 0 to 1, and whether it stands flat on it, with a dark line along its foot.</summary>
+    public void Shade(Vector2 half, float share, bool isFlat)
+    {
+        ground.SetShaderParameter("shaded", new Vector3(half.X, half.Y, share));
+        ground.SetShaderParameter("touched", isFlat ? 0.8f : 0f);
+    }
+
+    /// <summary>Lays the shadow map over what a camera sees that is so far from what it looks at, and as far behind that as the thing and its shadow go; in metres.</summary>
+    public void LookFrom(float distance, float behind) => sun.DirectionalShadowMaxDistance = distance + behind;
 
     /// <summary>The light of a time of day, as the match sets it in clear weather.</summary>
     public void ShowTime(uint dayMs)
@@ -100,6 +107,9 @@ internal sealed class ThingsPlace : IDisposable
 
     public void Dispose()
     {
+        // The project's own again.
+        RenderingServer.DirectionalShadowAtlasSetSize(
+            ProjectSettings.GetSettingWithOverride(ShadowSettings + "size").AsInt32(), ProjectSettings.GetSettingWithOverride(ShadowSettings + "16_bits").AsBool());
         plane.Dispose();
         ground.Dispose();
         sky.Dispose();

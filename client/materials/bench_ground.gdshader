@@ -8,11 +8,13 @@ uniform vec4 other_colour : source_color = vec4(0.47, 0.39, 0.28, 1.0);
 uniform sampler3D chance : filter_linear, repeat_enable;
 // What stands on it keeps the sky's light away: half its sides along x and z, and how much.
 uniform vec3 shaded = vec3(0.0);
+// How dark the ground is right at the foot of what stands flat on it, where not even the sun gets in under.
+uniform float touched = 0.0;
 
 varying vec2 at;
 
 vec4 noise(vec2 p, float layer, float pixel, float width) {
-	float gone = clamp((pixel / width - 0.35) / 0.55, 0.0, 1.0);
+	float gone = clamp((pixel / width - 0.3) / 0.9, 0.0, 1.0);
 	return gone < 1.0 ? mix(textureLod(chance, vec3(p / width / 32.0, layer), 0.0), vec4(0.5), gone) : vec4(0.5);
 }
 
@@ -21,7 +23,8 @@ void vertex() {
 }
 
 void fragment() {
-	float pixel = max(length(dFdx(at)), length(dFdy(at)));
+	// Between a pixel's length and its breadth, or all is smeared a few steps away.
+	float pixel = sqrt(length(dFdx(at)) * length(dFdy(at)));
 	mat2 turned = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8));
 	vec4 broad = noise(at, 0.1, pixel, 7.0);
 	vec4 patch_ = noise(turned * at, 0.3, pixel, 1.3);
@@ -34,7 +37,7 @@ void fragment() {
 	vec2 away = max(abs(at) - shaded.xy, vec2(0.0));
 	AO = 1.0 - shaded.z * (1.0 - smoothstep(0.0, 0.35 * max(shaded.x, shaded.y) + 0.05, length(away)));
 	AO_LIGHT_AFFECT = 0.0;
-	ALBEDO = tone;
+	ALBEDO = tone * (1.0 - touched * exp(-length(away) * 55.0));
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.2;
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(0.3 * (lump.z - 0.5) + 0.35 * (grain.z - 0.5) + 0.3 * (grit.z - 0.5), 0.0, 0.3 * (lump.w - 0.5) + 0.35 * (grain.w - 0.5) + 0.3 * (grit.w - 0.5), 0.0)).xyz);

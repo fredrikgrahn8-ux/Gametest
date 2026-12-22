@@ -45,11 +45,14 @@ public partial class ThingsView : VBoxContainer
     private const float NearestMetres = 0.14f;
     private const float FurthestMetres = 60f;
 
+    // Nearer than this its edges are smoothed in a cheaper way.
+    private const float CloseMetres = 3f;
+
     // How near the ground the camera comes.
     private const float OverGround = 0.06f;
 
     private static readonly (string Word, float Metres)[] Distances = [("as one stands at it", 0), ("10 m", 10), ("30 m", 30)];
-    private static readonly (string Word, uint Hour, uint Minute)[] Hours = [("day", 14, 0), ("low sun", 16, 50)];
+    private static readonly (string Word, uint Hour, uint Minute)[] Hours = [("day", 15, 0), ("low sun", 16, 50)];
 
     // The figure's clothes: a plain matt colour, so that nobody takes it for a body without any.
     private static readonly Color Suit = new("#3d454c");
@@ -115,7 +118,7 @@ public partial class ThingsView : VBoxContainer
     {
         SizeFlagsHorizontal = SizeFlags.ExpandFill;
         SizeFlagsVertical = SizeFlags.ExpandFill;
-        viewport = new SubViewport { OwnWorld3D = true, Msaa3D = Viewport.Msaa.Msaa2X };
+        viewport = new SubViewport { OwnWorld3D = true };
         if (scripted)
         {
             FollowOptions();
@@ -269,7 +272,7 @@ public partial class ThingsView : VBoxContainer
         surfaces.AddRange(made);
         viewport.AddChild(one);
         figure.Position = thing.Figure;
-        place!.Shade(thing.Half, thing.Shade);
+        place!.Shade(thing.Half, thing.Shade, thing.Forms.Length > 0 && !thing.HasStates);
     }
 
     /// <summary>Shows it as used as this. Nothing is built again.</summary>
@@ -530,6 +533,12 @@ public partial class ThingsView : VBoxContainer
     {
         var turn = new Basis(Vector3.Up, yaw) * new Basis(Vector3.Right, -pitch);
         var at = pivot + (turn * new Vector3(0, 0, distance));
+        place!.LookFrom(distance, (Thing.HasStates || Thing.Forms.Length == 0 ? 4 : 1.5f) + Math.Min(0.6f * distance, 5));
+        // Two samples a pixel are for thin bars far off. Close by there are none, all of the picture is worn paint, and a filter over the
+        // finished picture does as well in a third of the time.
+        var close = distance < CloseMetres;
+        viewport.Msaa3D = close ? Viewport.Msaa.Disabled : Viewport.Msaa.Msaa2X;
+        viewport.ScreenSpaceAA = close ? Viewport.ScreenSpaceAAEnum.Fxaa : Viewport.ScreenSpaceAAEnum.Disabled;
         camera.Transform = new Transform3D(turn, at with { Y = Math.Max(at.Y, OverGround) });
     }
 }
