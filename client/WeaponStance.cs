@@ -97,7 +97,7 @@ internal sealed record PoseWish
 
     private static PoseWish Shoulder => new()
     {
-        ChestTurn = (8, 65), Lean = 6, FeetTurn = 0.6f, Lively = 0.12f,
+        ChestTurn = (8, 65), Lean = 6, FeetTurn = 0.5f, Lively = 0.12f,
         ShouldersForward = (32, 10), ShouldersUp = (0, 8),
         Place = new(-0.13f, 1.5f, 0.06f), Shouldered = true,
         Elbows = (new(0.25f, -1f, -0.1f), new(-0.6f, -0.95f, -0.6f)),
