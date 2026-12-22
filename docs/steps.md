@@ -15,6 +15,7 @@ the concept has not said, it stands under *Asked first* at its stage and is not 
 | **Step** | What exists afterwards that did not exist before. |
 | **The owner plays** | A draft of the sentence (hand-over, section 7). The owner writes the real one; a step with no sentence that can be played is not a step. |
 | **Concept** | The sections the step is read from. |
+| **Where it stands** | Stages 0, A, B and C only: `done: played <date>, #NN, sentences/<name>.feature`, `played, sentence not on main: played <date>, #NN, sentences/<name>.feature`, `does not hold: <date>, #NN`, `built, not yet played: #NN` or `—`. Only the owner's own reply on the step's pull request makes a step played; the AI's report never does. A played step is `done` only once its sentence file is in `sentences/` on `main`, put there by the owner's own hand; until then it is `played, sentence not on main`. `tools/sentences-missing.sh` lists every row that needs a change, and the status pull request after each play session runs it. |
 
 **Seven rules of the order.**
 
@@ -38,6 +39,8 @@ megacity's starting district, a valley, a ridge and the border between two cell 
 it. The world widens in stages J, N and P.
 
 ## The stages
+
+The column *Where it stands* exists only for the stages begun (0, A, B and C); stages D to Q get it when they are begun. After each of the owner's play sessions the AI proposes a pull request that updates the column from the owner's reply comments, and the owner merges it.
 
 | Stage | What it adds | Steps | The first time the owner can |
 |---|---|---|---|
@@ -70,16 +73,16 @@ played.
 These are the hand-over's own steps (section 4, *The first day, in order*), listed here so that the numbering is
 whole. Nothing of the game is in them.
 
-| # | Step | The owner plays | Hand-over |
-|---|---|---|---|
-| 0.1 | The facts read again, the machine account made, the components' licences looked up | — | 4, 11 |
-| 0.2 | An empty project with CI, the judges and the deny list; the lock set by the owner | the drill rows of the first day go red | 5, 8 |
-| 0.3 | The walking skeleton: gateway, one cell server, a client built by CI, the test-match button | two players see each other move | 4 |
-| 0.4 | The renderer chosen (measurement 11); the scene frames kept or struck | the same scene in both renderers on the target machine | 4, 7.4 |
-| 0.5 | The second cell server, the ownership registry, shadows and hand-over | a player walks across the border while the other watches, and neither sees a break | 4 |
-| 0.6 | The bot and the bot check; measurements 4, 5, 6 and 7 | the bots' figures, started from the target machine | 7.1 |
-| 0.7 | A cell server under load: 300 bots, ten turns a second (measurement 1) | the bots' figures, started from the target machine | 4 |
-| 0.8 | The weekly full form: every module a program of its own, three cell servers, the ledger's sum | the weekly line | 4 |
+| # | Step | The owner plays | Hand-over | Where it stands |
+|---|---|---|---|---|
+| 0.1 | The facts read again, the machine account made, the components' licences looked up | — | 4, 11 | — |
+| 0.2 | An empty project with CI, the judges and the deny list; the lock set by the owner | the drill rows of the first day go red | 5, 8 | built, not yet played: #1 to #12 |
+| 0.3 | The walking skeleton: gateway, one cell server, a client built by CI, the test-match button | two players see each other move | 4 | built, not yet played: #13, #14 |
+| 0.4 | The renderer chosen (measurement 11); the scene frames kept or struck | the same scene in both renderers on the target machine | 4, 7.4 | built, not yet played: #15, #16 |
+| 0.5 | The second cell server, the ownership registry, shadows and hand-over | a player walks across the border while the other watches, and neither sees a break | 4 | played, sentence not on main: played 17 December 2026, #25, sentences/the-border.feature |
+| 0.6 | The bot and the bot check; measurements 4, 5, 6 and 7 | the bots' figures, started from the target machine | 7.1 | played, sentence not on main: played 17 December 2026, #26, sentences/the-border.feature |
+| 0.7 | A cell server under load: 300 bots, ten turns a second (measurement 1) | the bots' figures, started from the target machine | 4 | done: played 19 December 2026, #54, sentences/load.feature, sentences/sending.feature |
+| 0.8 | The weekly full form: every module a program of its own, three cell servers, the ledger's sum | the weekly line | 4 | built, not yet played: #28, #30 |
 
 Step 0.7 can be run before the game exists only with bots that walk. It is run again at the end of stages F and K,
 when a turn costs what the game costs.
@@ -88,18 +91,18 @@ when a turn costs what the game costs.
 
 A character of our own on generated ground, checked by the server.
 
-| # | Step | The owner plays | Concept |
-|---|---|---|---|
-| A1 | **The pilot** of the hand-over: the signature of a walker as numbers in the rule library (speed and sound, one sensor's range), shown as one line of text; Stryker joins | the line says "the buoy hears you" when I run and "does not hear you" when I creep | 3.1; hand-over 4 |
-| A2 | **The first generator**: the carbine's trial; the sheets, the telephone, the bench and the frozen measures join | I approve or refuse the carbine's stills on the target machine | 17.1, 17.2; measurement 3 |
-| A3 | The ground's chain baked to a coarse map for the small world, and height and passability in the rule library | the same height on Windows and Linux for the test points (measurement 2) | 14.2, 16.6 |
-| A4 | Terrain3D draws that ground, at 1 m, 1.5 m and 2.3 m between its points | I walk from the ridge to the valley floor at each spacing and say whether 2.3 m holds (measurement 9) | 17.6, 18.1 risk 10 |
-| A5 | The server checks a walker against the ground: top speed, slope, corrected back | I cannot run up the cliff, and a client that claims to is put back | 16.6 |
-| A6 | The camera in third person with free rotation and zoom, on keyboard and mouse and on a gamepad | I walk and look around with both, and neither lacks a control | 2.5 |
-| A7 | The base body and one skeleton with walking, running and standing | another player is a person who walks, not a capsule that slides | 17.3 characters, movements |
-| A8 | The world clock and a day of four hours, from the world server | dusk falls at the same moment in both windows | 4.4 |
-| A9 | The filter by distance: an entity is sent when it is near and taken away when it is not | a player beyond the range is not in my client, and appears whole when near | 16.4, 16.5 |
-| A10 | The states at three rates, and others shown 150 ms behind | a distant walker moves smoothly on a line with 100 ms delay and lost packets added | 16.5, 17.10 |
+| # | Step | The owner plays | Concept | Where it stands |
+|---|---|---|---|---|
+| A1 | **The pilot** of the hand-over: the signature of a walker as numbers in the rule library (speed and sound, one sensor's range), shown as one line of text; Stryker joins | the line says "the buoy hears you" when I run and "does not hear you" when I creep | 3.1; hand-over 4 | done: played 18 December 2026, #33, sentences/signature-on-foot.feature |
+| A2 | **The first generator**: the carbine's trial; the sheets, the telephone, the bench and the frozen measures join | I approve or refuse the carbine's stills on the target machine | 17.1, 17.2; measurement 3 | done: played 19 December 2026, #43, #44, sentences/carbine-bench.feature |
+| A3 | The ground's chain baked to a coarse map for the small world, and height and passability in the rule library | the same height on Windows and Linux for the test points (measurement 2) | 14.2, 16.6 | done: played 19 December 2026, #49, sentences/ground-numbers.feature |
+| A4 | Terrain3D draws that ground, at 1 m, 1.5 m and 2.3 m between its points | I walk from the ridge to the valley floor at each spacing and say whether 2.3 m holds (measurement 9) | 17.6, 18.1 risk 10 | done: played 19 December 2026, #53, sentences/ground-drawn.feature |
+| A5 | The server checks a walker against the ground: top speed, slope, corrected back | I cannot run up the cliff, and a client that claims to is put back | 16.6 | does not hold: 19 December 2026, #58 (the sinking fixed in #63, seen fixed 19 December 2026; sentence 1 of #58 not played again) |
+| A6 | The camera in third person with free rotation and zoom, on keyboard and mouse and on a gamepad | I walk and look around with both, and neither lacks a control | 2.5 | built, not yet played: #60, #61 (keyboard and mouse hold; the gamepad not yet tried) |
+| A7 | The base body and one skeleton with walking, running and standing | another player is a person who walks, not a capsule that slides | 17.3 characters, movements | done: played 19 December 2026, #62, #63, sentences/a-person-walks.feature |
+| A8 | The world clock and a day of four hours, from the world server | dusk falls at the same moment in both windows | 4.4 | done: played 19 December 2026, #64, #65, sentences/dusk.feature |
+| A9 | The filter by distance: an entity is sent when it is near and taken away when it is not | a player beyond the range is not in my client, and appears whole when near | 16.4, 16.5 | built, not yet played: #52, #54 |
+| A10 | The states at three rates, and others shown 150 ms behind | a distant walker moves smoothly on a line with 100 ms delay and lost packets added | 16.5, 17.10 | built, not yet played: #51, #54 |
 
 *Asked first.* Whether the carbine's trial (A2) should stand before the ground or after stage E. The hand-over
 puts it first after the second milestone; rule 4 above means the game does not wait on it either way.
@@ -108,33 +111,33 @@ puts it first after the second milestone; rule 4 above means the game does not w
 
 Rule 1. Nothing else in the game works without it, and it is also what the network sends.
 
-| # | Step | The owner plays | Concept |
-|---|---|---|---|
-| B1 | The channels for a person on foot — heat, sound, vibration, light — from speed, load and ground | creeping, walking and running give three different answers from the same sensor | 3.1 |
-| B2 | A sensor as a thing in the world with senses and a range: the test buoy | I find the distance at which the buoy stops hearing me, and it is farther when I run | 3.1, 12.1 |
-| B3 | Line of sight against the coarse height map, with a couple of seconds of memory | behind the ridge the buoy loses me, and I do not blink at the crest | 16.4 |
-| B4 | The one assessment on the screen: who notices you | I read "the buoy does not see you" without opening anything | 3.1 |
-| B5 | The channels one keypress away | I open them and see which channel gave me away | 3.1 |
-| B6 | The filter by signature: the server sends a mover only to a client whose senses it reaches | a creeping player at 200 m is not in my client at all; when they run, they are | 16.4 |
-| B7 | Time of day and weather change every signature: fog, rain, a clear night | the same walk past the buoy succeeds in fog and fails on a clear night | 3.1, 4.4 |
-| B8 | Traces that fade with time and weather, read fresh by anyone | I follow a friend's track across the valley ten minutes after they ran it, and rain takes it | 3.1 |
-| B9 | A distant strong signature as a coarse marker at a low rate | I see that something is working beyond the ridge before I can see what | 16.4 |
+| # | Step | The owner plays | Concept | Where it stands |
+|---|---|---|---|---|
+| B1 | The channels for a person on foot — heat, sound, vibration, light — from speed, load and ground | creeping, walking and running give three different answers from the same sensor | 3.1 | done: played 20 December 2026, #66, sentences/creeping.feature |
+| B2 | A sensor as a thing in the world with senses and a range: the test buoy | I find the distance at which the buoy stops hearing me, and it is farther when I run | 3.1, 12.1 | done: played 20 December 2026, #67, sentences/buoy.feature |
+| B3 | Line of sight against the coarse height map, with a couple of seconds of memory | behind the ridge the buoy loses me, and I do not blink at the crest | 16.4 | done: played 20 December 2026, #68, sentences/line-of-sight.feature |
+| B4 | The one assessment on the screen: who notices you | I read "the buoy does not see you" without opening anything | 3.1 | done: played 20 December 2026, #69, sentences/notice-line.feature |
+| B5 | The channels one keypress away | I open them and see which channel gave me away | 3.1 | done: played 20 December 2026, #70, sentences/channels.feature |
+| B6 | The filter by signature: the server sends a mover only to a client whose senses it reaches | a creeping player at 200 m is not in my client at all; when they run, they are | 16.4 | done: played 20 December 2026, #71, sentences/signature-filter.feature |
+| B7 | Time of day and weather change every signature: fog, rain, a clear night | the same walk past the buoy succeeds in fog and fails on a clear night | 3.1, 4.4 | done: played 20 December 2026, #72, sentences/weather.feature |
+| B8 | Traces that fade with time and weather, read fresh by anyone | I follow a friend's track across the valley ten minutes after they ran it, and rain takes it | 3.1 | done: played 20 December 2026, #73 (rain takes the track; the ten minutes without rain not waited out), sentences/traces.feature |
+| B9 | A distant strong signature as a coarse marker at a low rate | I see that something is working beyond the ridge before I can see what | 16.4 | done: played 20 December 2026, #74 (the marker is to stay until the box is in sight), sentences/coarse-marker.feature |
 
 ## C. Things, cells and the ledger
 
 Rule 5 in code, before anything is worth anything.
 
-| # | Step | The owner plays | Concept |
-|---|---|---|---|
-| C1 | The ledger: double entry in one transaction, a key against double delivery, sources and sinks named | the weekly line shows the sum of all that exists equal to sources minus sinks | 16.2, 3.5 |
-| C2 | A thing as a recipe with frozen measures: size, weight, footprint | a crate lies on the ground with the weight its recipe gives, the same in both windows | 17.1 |
-| C3 | The backpack: weight and volume; pick up, put down, hand over, each a booked change of owner | I give a crate to a friend and it is in one backpack, never two and never none | 16.9, rule 11 |
-| C4 | Carried weight is heard: load raises the signature and lowers the speed | the buoy hears me sooner with a full backpack | 3.1, 7.3 |
-| C5 | Cells as things: the 1-cell pack and the 10-cell cassette, with a charge that is their value | I hold a cassette and read its charge | 8.2 |
-| C6 | Burning a cell is a sink: a tool that draws charge destroys money, booked in a lump every few seconds | a hand tool runs down a cell, and the ledger's sum falls by exactly that | 8.2, 16.9 |
-| C7 | The saving service; a cell server killed and replaced from the last saved state | a server is killed while I carry a crate; I lose a few seconds and nothing else (measurement 6) | 16.9, 16.10 |
-| C8 | A hand-over with things carried, and the fencing number refusing a stale server | bots cross the border with crates for an hour while servers are frozen; the sum holds | 16.3, 16.10; measurements 4, 5 |
-| C9 | The seventeen places for gear and the three in the hands, with one tool and one suit to put in them | I take a tool in hand from the backpack in a few seconds | 7.3 |
+| # | Step | The owner plays | Concept | Where it stands |
+|---|---|---|---|---|
+| C1 | The ledger: double entry in one transaction, a key against double delivery, sources and sinks named | the weekly line shows the sum of all that exists equal to sources minus sinks | 16.2, 3.5 | done: read 20 December 2026, #75, #76, sentences/ledger.feature |
+| C2 | A thing as a recipe with frozen measures: size, weight, footprint | a crate lies on the ground with the weight its recipe gives, the same in both windows | 17.1 | done: played 20 December 2026, #77, sentences/crate.feature |
+| C3 | The backpack: weight and volume; pick up, put down, hand over, each a booked change of owner | I give a crate to a friend and it is in one backpack, never two and never none | 16.9, rule 11 | done: played 21 December 2026, #78, #79 (two players reaching at the same moment cannot be played by hand; the machine tests cover it), sentences/crate-give.feature |
+| C4 | Carried weight is heard: load raises the signature and lowers the speed | the buoy hears me sooner with a full backpack | 3.1, 7.3 | done: played 22 December 2026, #89, sentences/backpack-load.feature |
+| C5 | Cells as things: the 1-cell pack and the 10-cell cassette, with a charge that is their value | I hold a cassette and read its charge | 8.2 | done: played 22 December 2026, #90, #91, sentences/cassette-charge.feature |
+| C6 | Burning a cell is a sink: a tool that draws charge destroys money, booked in a lump every few seconds | a hand tool runs down a cell, and the ledger's sum falls by exactly that | 8.2, 16.9 | done: played 22 December 2026, #92, sentences/lamp-burns-cell.feature |
+| C7 | The saving service; a cell server killed and replaced from the last saved state | a server is killed while I carry a crate; I lose a few seconds and nothing else (measurement 6) | 16.9, 16.10 | built, not yet played: #93, #94, #95 |
+| C8 | A hand-over with things carried, and the fencing number refusing a stale server | bots cross the border with crates for an hour while servers are frozen; the sum holds | 16.3, 16.10; measurements 4, 5 | built, not yet played: #96, #97, #98 |
+| C9 | The seventeen places for gear and the three in the hands, with one tool and one suit to put in them | I take a tool in hand from the backpack in a few seconds | 7.3 | built, not yet played: #99, #100 |
 
 ## D. Field work
 
@@ -162,6 +165,10 @@ and D7, with two named abilities each and the disturbances they answer. *Salvage
 ## E. The first expedition
 
 The six legs of 2.1, once, with what stages A to D built. This is the first thing that is a game.
+
+*Asked first.* **The interface.** Every new thing the player can do has so far been given a key of its own, and the
+owner finds that this will soon be more than can be learned (the replies on #78 and #92, 21 and 22 December 2026). Before
+E is begun it is settled how things are carried, chosen and used on screen: an inventory, and which few keys remain.
 
 | # | Step | The owner plays | Concept |
 |---|---|---|---|

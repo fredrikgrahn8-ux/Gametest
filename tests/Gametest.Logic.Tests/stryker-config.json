@@ -1,6 +1,7 @@
 {
   "stryker-config": {
     "project": "Gametest.Logic.csproj",
+    "concurrency": 4,
     "thresholds": {
       "high": 80,
       "low": 60,
