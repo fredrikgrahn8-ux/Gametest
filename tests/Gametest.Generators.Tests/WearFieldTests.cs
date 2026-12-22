@@ -7,48 +7,55 @@ public class WearFieldTests
     private const float Cell = 0.0041f;
     private const float Radius = 0.012f;
 
+    private static readonly WearCause?[] Channels = [WearCause.Hands, null, WearCause.PowderGas, WearCause.Dirt];
+
     [Fact]
-    public void EveryCellHasTheStrongestPlaceOfEachCause()
+    public void EveryCellHasTheStrongestPlaceOfEachCauseAskedFor()
     {
-        var recipe = CarbineFormTests.Recipe(6);
-        var places = CarbineTarget.WearPlaces(recipe);
+        var places = CarbineTarget.WearPlaces(CarbineFormTests.Recipe(6));
         var grid = Grid(6);
-        var field = WearField.Of(places, grid);
-        Assert.Equal(grid.Filled.Length * WearField.Channels, field.Length);
-        WearCause[] causes = [WearCause.Edges, WearCause.Hands, WearCause.MovingParts, WearCause.PowderGas];
-        var most = new byte[WearField.Channels];
+        var field = WearField.Of(places, grid, Channels);
+        Assert.Equal(grid.Filled.Length * Channels.Length, field.Length);
+        var most = new byte[Channels.Length];
         for (var i = 0; i < field.Length; i++)
         {
-            var cell = i / WearField.Channels;
+            var (cell, channel) = (i / Channels.Length, i % Channels.Length);
+            most[channel] = Math.Max(most[channel], field[i]);
+            if (Channels[channel] is not { } cause)
+            {
+                Assert.Equal(grid.Filled[cell], field[i]);
+                continue;
+            }
+
             var (x, y, z) = (cell % grid.CountX, cell / grid.CountX % grid.CountY, cell / grid.CountX / grid.CountY);
             var middle = grid.Origin + grid.Cell * new Vector3(x + 0.5f, y + 0.5f, z + 0.5f);
-            var expected = places.Where(p => p.Cause == causes[i % WearField.Channels]).Max(p =>
+            var expected = places.Where(p => p.Cause == cause).Max(p =>
             {
                 var part = Math.Min(p.Distance(middle) / p.Radius, 1);
                 return p.Strength * (1 - part * part) * (1 - part * part);
             });
             Assert.InRange(field[i], 255 * expected - 0.6f, 255 * expected + 0.6f);
-            most[i % WearField.Channels] = Math.Max(most[i % WearField.Channels], field[i]);
         }
 
         // Each cause is somewhere almost all it can be.
-        Assert.All(most, m => Assert.True(m > 220));
+        Assert.All(most, m => Assert.True(m > 200));
     }
 
     [Fact]
-    public void APlaceOutsideTheGridDoesNothing()
+    public void APlaceOutsideTheGridOrOfAnotherCauseDoesNothing()
     {
         var far = new WearPlace("far", WearCause.Hands, new Vector3(9), new Vector3(9), 0.05f, 1);
-        Assert.All(WearField.Of([far], Grid(6)), b => Assert.Equal(0, b));
+        var other = new WearPlace("other", WearCause.Edges, default, default, 0.05f, 1);
+        Assert.All(WearField.Of([far, other], Grid(6), WearCause.Hands), b => Assert.Equal(0, b));
     }
 
     [Fact]
-    public void WhatHasNoPlacesIsRefused()
+    public void ANullIsRefused()
     {
         var grid = Grid(6);
-        Assert.Throws<ArgumentNullException>(() => WearField.Of(null!, grid));
-        Assert.Throws<ArgumentNullException>(() => WearField.Of([], null!));
-        Assert.Throws<ArgumentException>(() => WearField.Of([new WearPlace("x", WearCause.Dirt, default, default, 1, 1)], grid));
+        Assert.Throws<ArgumentNullException>(() => WearField.Of(null!, grid, Channels));
+        Assert.Throws<ArgumentNullException>(() => WearField.Of([], null!, Channels));
+        Assert.Throws<ArgumentNullException>(() => WearField.Of([], grid, null!));
     }
 
     /// <summary>With the client's cells the longest carbine has room in what every graphics card takes.</summary>

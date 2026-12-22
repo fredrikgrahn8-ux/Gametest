@@ -32,16 +32,17 @@ public enum WearCause
 public sealed record WearCurve(WearCause Cause, float Start, float Power)
 {
     /// <summary>
-    /// The curves, one for each cause in the causes' order. The first signs are to be seen at 0.15, and the soot comes last.
+    /// The curves, one for each cause in the causes' order. The first signs are to be seen at 0.15; the
+    /// soot comes last, and is the least until the thing is worn.
     /// </summary>
     public static IReadOnlyList<WearCurve> All { get; } =
     [
-        new(WearCause.Edges, 0.04f, 0.4f),
-        new(WearCause.Hands, 0.08f, 0.5f),
-        new(WearCause.MovingParts, 0.06f, 0.5f),
-        new(WearCause.Handling, 0.06f, 0.45f),
-        new(WearCause.Dirt, 0.12f, 0.5f),
-        new(WearCause.PowderGas, 0.2f, 1f),
+        new(WearCause.Edges, 0.02f, 0.65f),
+        new(WearCause.Hands, 0.04f, 0.65f),
+        new(WearCause.MovingParts, 0.04f, 0.5f),
+        new(WearCause.Handling, 0.03f, 0.65f),
+        new(WearCause.Dirt, 0.05f, 0.6f),
+        new(WearCause.PowderGas, 0.08f, 1f),
     ];
 
     /// <summary>How far the cause has come, 0 to 1. A condition outside 0 to 1 counts as the nearer end.</summary>

@@ -35,11 +35,12 @@ public class WearCurveTests
     public void TheFirstSignsComeAtFifteenHundredthsAndTheSootLast()
     {
         var soot = WearCurve.All[(int)WearCause.PowderGas];
-        Assert.InRange(soot.Amount(0.15f), 0f, 0f);
-        Assert.True(WearCurve.All[(int)WearCause.Edges].Amount(0.15f) > 0.1f);
+        Assert.InRange(soot.Amount(0.15f), 0.01f, 0.1f);
+        Assert.True(WearCurve.All[(int)WearCause.Edges].Amount(0.15f) > 0.2f);
         Assert.All(WearCurve.All.Where(c => c != soot), c =>
         {
             Assert.True(c.Start < soot.Start);
+            Assert.True(c.Amount(0.15f) > 2 * soot.Amount(0.15f));
             Assert.True(c.Amount(0.35f) > soot.Amount(0.35f));
         });
     }

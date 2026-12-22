@@ -20,6 +20,15 @@ uniform float under_metallic : hint_range(0.0, 1.0) = 0.0;
 uniform float under_roughness : hint_range(0.0, 1.0) = 0.8;
 // 1 is a coat, which breaks with a crisp border and a thin rim of primer; 0 is one material, which only turns.
 uniform float coat : hint_range(0.0, 1.0) = 0.0;
+// Moulded or sprayed grain: how much it turns the light, sharp close up and only roughness from afar. The grip has a
+// coarser one too, where the hand is.
+uniform float grain : hint_range(0.0, 1.0) = 0.0;
+uniform float stipple : hint_range(0.0, 1.0) = 0.0;
+// 1 where the two halves of a mould have left a low line along the middle.
+uniform float parting : hint_range(0.0, 1.0) = 0.0;
+uniform float shine : hint_range(0.0, 1.0) = 0.5;
+// How well dust clings to it, on every side.
+uniform float clings : hint_range(0.0, 1.0) = 0.0;
 // How rough it is where hands have polished it.
 uniform float polished_roughness : hint_range(0.0, 1.0) = 0.4;
 // How much darker it is, when hard used, where nothing rubs it.
@@ -28,12 +37,14 @@ uniform float tarnish : hint_range(0.0, 1.0) = 0.0;
 uniform vec4 wears = vec4(1.0);
 
 // The form: how deep in a crevice each place is, and where each cause is at work.
-// 0.5 is a flat side, less sticks out, more is down in something.
-uniform sampler3D crevices : filter_linear, repeat_disable;
+// How filled the surroundings are, 0.5 on a flat side, less where it sticks out and more down in something; what is
+// carried against the body; where dirt gathers.
+uniform sampler3D surroundings : filter_linear, repeat_disable;
 uniform vec3 crevice_origin;
 uniform vec3 crevice_size = vec3(1.0);
 uniform sampler3D worn_places : filter_linear, repeat_disable; // edges, hands, moving parts, powder gas
 uniform vec3 slides_along = vec3(1.0, 0.0, 0.0);
+uniform vec4 lever = vec4(0.0); // the middle that a lever turns about, and how far out its end is; 0 is none
 
 // WearNoise: four numbers of chance in each cell, the same on every graphics card.
 uniform sampler3D chance : filter_linear, repeat_enable;
@@ -43,10 +54,10 @@ const float CHANCE_CELLS = 32.0;
 const mat3 TURNED_A = mat3(vec3(0.36, 0.48, -0.8), vec3(-0.8, 0.6, 0.0), vec3(0.48, 0.64, 0.6));
 const mat3 TURNED_B = mat3(vec3(0.6, 0.0, 0.8), vec3(0.64, 0.6, -0.48), vec3(-0.48, 0.8, 0.36));
 
-const vec3 PRIMER = vec3(0.035, 0.032, 0.03);
-const vec3 DUST = vec3(0.1, 0.083, 0.062);
-const vec3 GRIME = vec3(0.02, 0.0155, 0.0105);
-const vec3 SOOT = vec3(0.007, 0.0065, 0.006);
+const vec3 PRIMER = vec3(0.022, 0.021, 0.02);
+const vec3 DUST = vec3(0.17, 0.148, 0.115);
+const vec3 GRIME = vec3(0.024, 0.0195, 0.014);
+const vec3 SOOT = vec3(0.0065);
 
 varying vec3 place;
 varying vec3 facing;
@@ -153,122 +164,163 @@ void fragment() {
 	}
 	// An edge that another part lies level with sticks out of nothing: it is no edge to the eye, nor to what rubs.
 	vec3 in_grid = (place - crevice_origin) / crevice_size;
-	float filled = texture(crevices, in_grid).r;
+	vec3 around = texture(surroundings, in_grid).rgb; // filled, carried against the body, where dirt gathers
+	float filled = around.r;
 	float proud = clamp((0.5 - filled) * 4.0, 0.0, 1.6);
-	rounded *= 0.8 / band * smoothstep(0.1, 0.35, proud);
-	NORMAL = normalize(NORMAL + (VIEW_MATRIX * MODEL_MATRIX * vec4(rounded, 0.0)).xyz);
+	rounded *= 0.8 / band * ramp(0.1, 0.35, proud);
+
+	// --- The new material: its grain, which is gone before it is as fine as a pixel, and is roughness from there on. ---
+	float seed = wear_two.w;
+	vec3 moved = at + floor(fract(seed * vec3(0.6180, 0.7549, 0.5698)) * 61.0) * vec3(11.0, 13.0, 17.0);
+	float worn = wear_one.x + wear_one.y + wear_one.z + wear_one.w + wear_two.x + wear_two.y;
+	vec4 near = worn + stipple > 0.0 ? texture(worn_places, in_grid) : vec4(0.0); // edges, hands, moving parts, powder gas
+	float grain_gone = ramp(0.22, 0.6, pixel / 0.6);
+	vec4 fine = fading_noise(TURNED_A * moved, 0.6, pixel);
+	vec3 bumps = (fine.xyz - 0.5) * grain * (1.0 - grain_gone);
+	if (stipple > 0.0 && pixel < 0.6) {
+		vec4 coarse = noise(TURNED_B * moved / 1.2);
+		bumps += (coarse.xyz - 0.5) * stipple * ramp(0.02, 0.2, near.y) * (1.0 - ramp(0.25, 0.6, pixel));
+	}
+	if (parting > 0.0 && abs(at.z) < 0.6) {
+		bumps.z += sign(at.z) * parting * (1.0 - ramp(0.15, 0.6, abs(at.z))) * (1.0 - ramp(0.2, 0.5, pixel)) * (1.0 - ramp(0.2, 0.6, abs(out_of.z)));
+	}
 
 	vec3 tone = colour.rgb;
 	float metal = metallic;
-	float rough = roughness;
-	float worn = wear_one.x + wear_one.y + wear_one.z + wear_one.w + wear_two.x + wear_two.y;
+	float rough = roughness + 0.12 * grain * grain_gone;
 	if (worn > 0.0) {
 		float sheltered = ramp(0.54, 0.66, filled);
-
-		vec4 near = texture(worn_places, in_grid); // edges, hands, moving parts, powder gas
-
-		float seed = wear_two.w;
-		vec3 moved = at + floor(fract(seed * vec3(0.6180, 0.7549, 0.5698)) * 61.0) * vec3(11.0, 13.0, 17.0);
+		float bare_metal = metallic * (1.0 - coat);
 		vec4 broad = noise(TURNED_A * moved / 11.0);
 		vec4 mid = fading_noise(TURNED_B * moved, 2.6, pixel);
-		vec4 fine = fading_noise(TURNED_A * moved, 0.6, pixel);
 		vec4 vast = noise(TURNED_B * moved / 42.0);
+		float slid_by = dot(moved, slides_along);
+		vec4 wiped = noise(TURNED_B * (moved - slides_along * slid_by * 0.88) / 3.4);
 		float crisp = max(0.05, 0.6 * pixel);
 
-		// --- Hands: darker and above all glossier, and through the coat where they always are. ---
-		float held = wear_one.y * wears.y * ramp(0.0, 0.6, near.y) * (1.0 - sheltered);
-		held *= ramp(0.1, 0.55, 0.55 * broad.y + 0.3 * mid.y + 0.15 * fine.y + 0.35 * wear_one.y - 0.1);
-		// --- Handling: scuffed sides, and scratches the way it is carried. ---
+		// --- Handling: a film of grease, uneven, on all that is not sheltered, and polish where it is carried against the
+		// body. It is seen in the gloss, hardly in the tone. ---
 		float carried = wear_one.w * wears.w * (1.0 - sheltered);
-		float slid_by = dot(moved, slides_along);
-		vec4 wiped = noise(TURNED_B * (moved - slides_along * slid_by * 0.86) / 3.4);
-		float scuffed = carried * ramp(0.45, 0.8, 0.45 * wiped.x + 0.35 * broad.w + 0.2 * fine.w) * (0.45 + 0.55 * min(proud * 1.6, 1.0));
-		tone *= 1.0 - tarnish * max(max(wear_one.x, wear_one.w), wear_one.y) * (0.65 + 0.7 * (broad.z - 0.5) + 0.3 * (mid.z - 0.5));
-		// Some of it has faded and some has taken up grease, in stretches as long as a hand.
-		tone *= 1.0 + carried * (0.9 * (vast.x - 0.5) + 0.3 * (wiped.y - 0.5));
-		tone = mix(tone, tone * 0.62, held);
-		tone = mix(tone, tone * 1.5 + 0.01, scuffed * 0.7);
+		float film = carried * ramp(0.3, 0.7, 0.5 * vast.x + 0.3 * wiped.x + 0.2 * broad.w);
+		float leant = carried * around.g * ramp(0.25, 0.65, 0.4 * wiped.y + 0.35 * broad.w + 0.25 * vast.y);
+		// --- Hands: darker, and above all glossier. Fingers polish small steel evenly, most where they press. ---
+		float touched = wear_one.y * wears.y * (1.0 - sheltered);
+		float held = touched * ramp(0.0, 0.5, near.y) * ramp(0.05, 0.5, 0.6 * broad.y + 0.3 * mid.y + 0.4 * touched - 0.1);
+		float pressed = touched * ramp(0.12, 0.75, near.y) * bare_metal;
+		tone *= 1.0 - tarnish * max(max(wear_one.x, wear_one.w), wear_one.y) * (0.75 + 0.4 * (vast.z - 0.5));
+		tone *= 1.0 - 0.16 * film - 0.12 * leant - 0.3 * held * (1.0 - bare_metal);
+		rough = mix(rough, polished_roughness + 0.12, max(0.75 * film, leant));
 		rough = mix(rough, polished_roughness, held);
-		rough = clamp(rough + carried * ((broad.x - 0.5) * 0.25 + (fine.w - 0.5) * 0.12) - scuffed * 0.1, 0.05, 1.0);
+		rough = clamp(rough + carried * 0.16 * (broad.x - 0.5), 0.05, 1.0);
 
-		// --- Rubbed edges: how many millimetres in from the edge it has gone, in broken patches. Without a cause every one
-		// of these is under nought, whatever the noise. ---
-		float rubbed = wear_one.x * wears.x;
-		float knocked = 0.6 + 1.2 * near.x;
-		float patch_ = 0.55 * broad.x + 0.45 * mid.x;
-		float wide = rubbed * proud * ramp(0.1, 0.35, proud) * knocked * 3.6 * ramp(0.58 - 0.3 * rubbed, 0.7 - 0.12 * rubbed, patch_ + 0.1 * near.x) * (0.4 + 1.2 * mid.z);
-		float through = wide - edge * (0.5 + fine.x) - 0.5 + 0.3 * ramp(0.0, 0.3, wide);
-		// A rounded corner has no sharp edge, but sticks out all the same. A coat flakes there; the rest only pales softly.
-		through = max(through, (rubbed * min(proud, 1.0) * knocked * 0.8 + 0.8 * patch_ + 0.3 * mix(0.5, fine.x, 0.3 + 0.7 * coat) - 1.17 + 0.22 * min(3.0 * rubbed * proud, 1.0)) * mix(1.6, 5.0, coat) - 0.35 * (1.0 - coat));
-		// Chips: small, a little further in from an edge that is knocked.
-		float chipped = rubbed * min(proud, 1.0) * knocked * (1.0 - ramp(0.6, 2.9, edge));
-		through = max(through, (0.6 * mid.y + 0.4 * fine.y - 1.2 + 0.08 * coat + 0.12 * min(3.0 * chipped, 1.0) + 0.36 * min(chipped, 1.0)) * 2.5);
-		// Hands take a coat too, last of all and first where something sticks out.
-		through = max(through, (coat * held * (0.75 + 0.3 * proud) - 1.25 + 0.5 * mid.x + 0.3 * fine.z) * 2.0);
+		// --- Rubbed edges: how many millimetres in from the edge it has gone, in broken patches. Without a cause it is under
+		// nought, whatever the noise. A coat also breaks along the ridge of a rounded corner, less wide. ---
+		vec3 sizes = abs(out_of);
+		float most = max(sizes.x, max(sizes.y, sizes.z));
+		float ridge = (sizes.x + sizes.y + sizes.z - most - min(sizes.x, min(sizes.y, sizes.z))) / most;
+		float from_edge = min(edge, 0.6 + 10.0 * (1.0 - coat) + 4.0 * (1.0 - ridge));
+		float rubbed = 2.0 * wear_one.x * wears.x;
+		float knocked = 0.55 + 1.2 * near.x + 0.35 * around.g;
+		float patches = 0.55 * broad.x + 0.45 * mid.x;
+		float wide = rubbed * proud * ramp(0.1, 0.35, proud) * knocked * (2.4 + 1.6 * coat) * ramp(0.65 - 0.2 * rubbed, 0.73 - 0.15 * rubbed, patches + 0.08 * near.x) * (0.1 + 1.8 * mid.z);
+		float through = wide - from_edge * (0.5 + mix(0.5, fine.x, 0.35 + 0.65 * coat)) - 0.5 + 0.3 * ramp(0.0, 0.3, wide);
+		// Chips grow out of the worn line, and few stand free.
+		float chipped = coat * rubbed * min(proud * 1.5, 1.0) * knocked * (1.0 - ramp(0.5, 3.2, from_edge));
+		through = max(through, (0.55 * mid.y + 0.25 * fine.y + 0.2 * broad.y - 1.12 + 0.12 * min(3.0 * chipped, 1.0) + 0.42 * min(chipped, 1.0)) * 2.8);
+		// Hands take a coat too, last of all.
+		through = max(through, (coat * held * (0.8 + 0.4 * proud) - 1.2 + 0.4 * mid.x + 0.35 * broad.x + 0.2 * fine.z) * 2.2);
 
-		// --- Moving parts: tracks along the way they slide. ---
+		// A coat is thinned and polished before it breaks.
+		float thinned = coat * ramp(-2.2, 0.0, through) * ramp(0.0, 0.3, rubbed);
+		rough = mix(rough, polished_roughness, thinned * 0.7);
+		tone *= 1.0 - 0.16 * thinned;
+
+		// --- Moving parts: tracks along the way they slide, on what stands out. ---
 		float swept = 0.0;
 		if (near.z > 0.0) {
-			vec3 squeezed = moved - slides_along * slid_by * (1.0 - 1.0 / 28.0);
-			vec4 track = fading_noise(TURNED_A * squeezed, 0.7, pixel);
-			float slid = wear_one.z * wears.z * ramp(0.0, 0.5, near.z);
-			float bright = (slid * 0.98 - 0.5 * track.x - 0.2 * fine.y - 0.38 * broad.z - 0.05) * 1.6;
-			swept = ramp(-0.25, 0.35, bright);
+			vec3 squeezed = moved - slides_along * slid_by * (1.0 - 1.0 / 45.0);
+			vec4 track = fading_noise(TURNED_A * squeezed, 0.55, pixel);
+			float slid = wear_one.z * wears.z * ramp(0.0, 0.5, near.z) * (coat + bare_metal > 0.5 ? 1.0 : 0.72 + 0.28 * max(ramp(0.0, 0.3, ridge), ramp(0.0, 0.3, proud)));
+			float bright = (slid * 0.98 - 0.62 * track.x - 0.12 * fine.y - 0.34 * broad.z - 0.05) * 1.9;
+			swept = ramp(-0.2, 0.3, bright);
 			through = max(through, bright);
 		}
+		if (lever.w > 0.0 && place.x < lever.x) {
+			// The end of a lever draws an arc in the coat under it.
+			vec2 arm = at.xy - lever.xy * 1000.0;
+			float off_arc = abs(length(arm) - lever.w * 1000.0 + 1.2 * (mid.z - 0.5));
+			through = max(through, (wear_one.z * 1.5 - 0.4 - 0.5 * mid.w - 1.6 * off_arc) * (1.0 - ramp(9.0, 15.0, abs(arm.y))) - 0.02);
+		}
 
-		// --- The scratches. ---
+		// --- Scratches: gathered where it is worked and laid down, mostly in the gloss, seldom to what is under. ---
 		float deep = 0.0;
 		if (carried > 0.0) {
 			bool side = abs(out_of.z) > abs(out_of.y);
 			vec2 flat_at = (side ? at.xy : at.xz) + fract(seed * vec2(0.7549, 0.5698)) * vec2(700.0, 300.0);
 			int kind = int(seed) * 7 + (side ? (out_of.z > 0.0 ? 0 : 1) : (out_of.y > 0.0 ? 2 : 3));
 			vec2 along = vec2(0.990 * flat_at.x + 0.141 * flat_at.y, -0.141 * flat_at.x + 0.990 * flat_at.y);
-			vec2 across = vec2(0.94 * flat_at.x - 0.342 * flat_at.y, 0.342 * flat_at.x + 0.94 * flat_at.y);
-			vec2 one = scratch(along, vec2(120.0, 24.0), 0.12, 0.16, 0.55 * carried, pixel, kind);
+			vec2 one = scratch(along, vec2(96.0, 15.0), 0.16, 0.13, 0.75 * carried, pixel, kind);
 			// The hairlines cannot be seen from afar.
-			vec2 two = pixel < 0.35 ? scratch(across, vec2(34.0, 9.0), 0.3, 0.07, 0.5 * carried, pixel, kind + 13) : vec2(0.0);
-			float cut = max(one.x, two.x * 0.7) * ramp(0.25, 0.4, mid.w + 0.2);
-			cut *= (1.0 - sheltered) * step(abs(out_of.x), 0.8);
-			deep = one.x > two.x ? cut * ramp(0.35, 0.6, one.y) : 0.0;
-			tone = mix(tone, tone * 1.7 + 0.012, cut * 0.75);
-			rough = mix(rough, rough * 0.8, cut);
+			vec2 two = vec2(0.0);
+			if (pixel < 0.3) {
+				vec2 across = vec2(0.94 * flat_at.x - 0.342 * flat_at.y, 0.342 * flat_at.x + 0.94 * flat_at.y);
+				two = scratch(across, vec2(26.0, 5.0), 0.35, 0.05, 0.8 * carried, pixel, kind + 13);
+			}
+			float gathering = ramp(0.45, 0.7, 0.75 * vast.w + 0.5 * max(near.x, near.z) + 0.25 * around.g) * ramp(0.2, 0.45, mid.w + 0.15);
+			float cut = max(one.x, two.x * 0.8) * gathering * (1.0 - sheltered) * step(sizes.x, 0.8);
+			deep = one.x > two.x ? cut * ramp(0.8, 0.9, one.y) : 0.0;
+			tone = mix(tone, tone * 1.35 + 0.004, cut * 0.6);
+			rough = mix(rough, 0.35 * rough + 0.6 * polished_roughness, cut);
 		}
 
 		// --- What is under. ---
 		float bare = max(ramp(-crisp, crisp, through), deep);
-		float soft = ramp(-0.6, 0.6, through) * 0.85;
+		float soft = max(ramp(-0.9, 0.9, through) * 0.85, pressed);
+		// What slides leaves thin marks in plastic, and not a soft shine.
+		soft = max(soft, 0.9 * ramp(0.0, 0.12, swept - 0.45) * (1.0 - bare_metal));
 		float bared = mix(max(soft, deep), bare, coat);
-		vec3 under = under_colour.rgb * (0.8 + 0.4 * mid.w) * (1.0 - 0.25 * coat * broad.w);
-		tone = mix(tone, PRIMER, coat * 0.8 * ramp(-crisp, crisp, through + 0.3 * mid.z * fine.w) * (1.0 - bare));
-		tone = mix(tone, under, bared);
+		tone = mix(tone, PRIMER, coat * ramp(-crisp, crisp, through + 0.2 * mid.z) * (1.0 - bare));
+		tone = mix(tone, under_colour.rgb * (0.85 + 0.3 * mid.w), bared);
 		metal = mix(metal, under_metallic, bared);
-		rough = mix(rough, clamp(under_roughness + 0.3 * (fine.z - 0.5) + 0.2 * (mid.x - 0.5), 0.05, 1.0), bared);
+		rough = mix(rough, clamp(under_roughness + 0.22 * (fine.z - 0.5) + 0.2 * (mid.x - 0.5), 0.05, 1.0), bared);
+		// The grain is rubbed smooth where it is polished.
+		bumps *= 1.0 - 0.85 * max(max(held, bared), 0.6 * leant);
 
-		// --- Dirt: in crevices and inward corners, and a little dust on what faces up; not where something rubs. ---
+		// --- Dirt: in crevices and inward corners, round what stands on a flat side, and dust on what faces up; not where
+		// something rubs. ---
 		float gathered = ramp(0.55, 0.7, filled + 0.08 * (broad.z - 0.5) + 0.1 * (mid.z - 0.5) + 0.05 * (fine.z - 0.5));
 		// A flat side that leans may have up to 0.53.
 		gathered *= ramp(0.535, 0.58, filled);
 		gathered = max(gathered, sheltered * (1.0 - ramp(0.3, 2.4, corner)));
-		float lying = ramp(0.6, 0.95, out_of.y) * ramp(0.3, 0.5, filled) * ramp(0.35, 0.75, 0.5 * broad.y + 0.3 * mid.w + 0.2 * fine.w) * 0.35;
-		float wiped_off = max(bare, max(held, min(3.0 * wear_one.y, 1.0) * ramp(0.0, 0.3, near.y)));
-		float dirt = wear_two.x * max(gathered * 0.92, lying) * (1.0 - 0.85 * wiped_off);
+		gathered = max(gathered, 0.8 * ramp(0.3, 0.8, around.b + 0.5 * (mid.z - 0.5) + 0.5 * (broad.z - 0.5)));
+		float lying = max(ramp(0.3, 0.9, out_of.y), clings) * ramp(0.2, 0.42, filled) * (0.3 + 0.7 * ramp(0.3, 0.7, 0.45 * vast.z + 0.35 * broad.z + 0.2 * mid.z));
+		float cleaned = max(bared, max(held, max(0.7 * leant, min(2.5 * wear_one.y, 1.0) * ramp(0.05, 0.35, near.y))));
+		float dirt = wear_two.x * max(gathered * 0.95, lying * 0.62) * (1.0 - 0.88 * cleaned);
 		// Metal that is part covered must darken first: its colour is far too light for something that is no metal.
 		tone *= 1.0 - 0.6 * metal * dirt * (1.0 - dirt);
-		tone = mix(tone, mix(DUST, GRIME, ramp(0.1, 0.8, gathered) * 0.85), dirt);
+		tone = mix(tone, mix(DUST, GRIME, ramp(0.05, 0.6, gathered) * 0.8), dirt);
 		metal *= 1.0 - dirt;
 		rough = mix(rough, 0.95, dirt);
 
-		// --- Powder gas: soft, and darkest where it comes out. What slides keeps its tracks clear. ---
-		float soot = near.w * near.w * 1.6 + near.w * 0.45;
-		soot = clamp(wear_two.y * soot * (0.7 + 0.8 * (broad.y - 0.5) + 0.4 * (mid.x - 0.5)) * 1.3, 0.0, 0.94) * (1.0 - 0.25 * bared * (1.0 - near.w));
-		soot = min(soot * (0.75 + 0.6 * filled), 0.94) * (1.0 - 0.75 * swept);
-		tone = mix(SOOT, tone, pow(1.0 - soot, 2.6));
-		metal *= 1.0 - soot;
-		rough = mix(rough, 0.92, soot);
+		// --- Powder gas: heat has tinted bare steel near it, and soot lies in streaks from where it comes out: most on what
+		// looks at the bore or along it, and half as much outside. What slides, and edges that rub, stay clear. ---
+		if (near.w > 0.0) {
+			float hot = wear_two.y * bare_metal * (1.0 - coat) * ramp(0.03, 0.3, near.w);
+			tone *= mix(vec3(1.0), mix(vec3(1.12, 1.0, 0.78), vec3(0.8, 0.92, 1.15), ramp(0.15, 0.5, near.w + 0.3 * (vast.y - 0.5))), 0.6 * hot);
+			float inner = 1.0 - ramp(0.3, 0.85, dot(out_of.yz, normalize(place.yz + vec2(1e-6))));
+			float uneven = 0.6 * wiped.z + 0.4 * broad.y;
+			float level = wear_two.y * (near.w * (1.0 + 1.1 * inner) + 0.3 * near.w * (1.0 - ramp(0.0, 3.5, corner)));
+			float soot = clamp(1.5 * level * ramp(0.5 - 0.5 * level, 0.95 - 0.45 * level, uneven + 0.12 * inner) + 0.45 * level, 0.0, 0.68 + 0.26 * inner);
+			soot *= (1.0 - 0.75 * swept) * (1.0 - 0.35 * bared * (1.0 - coat)) * (1.0 - 0.6 * pressed);
+			tone = mix(SOOT, tone, pow(1.0 - soot, 2.4));
+			metal *= 1.0 - soot;
+			rough = mix(rough, 0.92, soot);
+		}
 	}
 
+	NORMAL = normalize(NORMAL + (VIEW_MATRIX * MODEL_MATRIX * vec4(rounded + bumps, 0.0)).xyz);
 	ALBEDO = tone;
 	METALLIC = metal;
 	ROUGHNESS = rough;
+	SPECULAR = shine;
 }

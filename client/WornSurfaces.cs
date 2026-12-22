@@ -15,14 +15,38 @@ internal readonly record struct Wear(float Condition, int Seed, WearCause? Only 
 }
 
 /// <summary>One surface that wears: the values given to <c>materials/worn.gdshader</c>.</summary>
-/// <param name="Clean">The surface when new. It has no grain.</param>
+/// <param name="Clean">The surface when new.</param>
 /// <param name="Under">What is seen where it is rubbed through, or what it turns into where it is rubbed.</param>
-/// <param name="Coat">Whether it is a coat over something else, which breaks with a crisp border.</param>
 /// <param name="PolishedRoughness">How rough it is where hands have polished it.</param>
-/// <param name="Tarnish">How much darker it is, when hard used, where nothing rubs it, as a fraction.</param>
-/// <param name="Wears">How fast edges, hands, moving parts and handling wear it; 1 is as fast as paint.</param>
-internal sealed record WornSurface(
-    Surface Clean, Surface Under, bool Coat, float PolishedRoughness, float Tarnish, Vector4 Wears);
+internal sealed record WornSurface(Finish Clean, Finish Under, float PolishedRoughness)
+{
+    /// <summary>Whether it is a coat over something else, which breaks with a crisp border.</summary>
+    public bool Coat { get; init; }
+
+    /// <summary>How much its moulded or sprayed grain turns the light.</summary>
+    public float Grain { get; init; }
+
+    /// <summary>The same of the coarser grain where the hand is.</summary>
+    public float Stipple { get; init; }
+
+    /// <summary>How high the line is that the mould's halves have left along the middle.</summary>
+    public float Parting { get; init; }
+
+    /// <summary>How much light it throws back straight; 0.5 is usual.</summary>
+    public float Shine { get; init; } = 0.5f;
+
+    /// <summary>How well dust clings to all its sides.</summary>
+    public float Clings { get; init; }
+
+    /// <summary>How much darker it is, when hard used, where nothing rubs it, as a fraction.</summary>
+    public float Tarnish { get; init; }
+
+    /// <summary>How fast edges, hands, moving parts and handling wear it; 1 is as fast as paint.</summary>
+    public Vector4 Wears { get; init; } = Vector4.One;
+}
+
+/// <summary>A colour, as written in sRGB, and how metallic and how rough it is, 0 to 1.</summary>
+internal readonly record struct Finish(string Colour, float Metallic, float Roughness);
 
 /// <summary>
 /// The surfaces of one detailed carbine: a material for each part, and two grids round the whole carbine, of its
@@ -39,29 +63,45 @@ internal sealed class WornSurfaces : IDisposable
     private const float CreviceCell = 0.0041f;
     private const float CreviceRadius = 0.012f;
 
-    private const string SpinePart = "spine";
+    private static readonly Finish BareSteel = new("#70706e", 0.7f, 0.6f);
+    private static readonly WornSurface Polymer = new(new("#222325", 0f, 0.6f), new("#2f3032", 0f, 0.36f), 0.27f) { Grain = 0.2f };
 
-    private static readonly Surface BareSteel = new("#8c8d8b", 0.9f, 0.42f, 1f, 0f);
-
+    // What the parts are made of. Steel has several treatments: see Parts.
     private static readonly Dictionary<TargetSurface, WornSurface> Surfaces = new()
     {
-        [TargetSurface.Steel] = new(
-            new("#787b7f", 0.75f, 0.47f, 1f, 0f), new("#c4c5c3", 0.95f, 0.3f, 1f, 0f), false, 0.3f, 0.45f, new(1f, 1f, 1f, 0.8f)),
+        [TargetSurface.Steel] = Steel("#5b5d60", 0.5f),
         [TargetSurface.Painted] = Painted("#4d5247"),
-        [TargetSurface.Polymer] = new(
-            new("#1f2123", 0f, 0.55f, 1f, 0f), new("#454749", 0f, 0.42f, 1f, 0f), false, 0.25f, 0f, new(0.9f, 1f, 0.8f, 1f)),
-        [TargetSurface.Rubber] = new(
-            new("#070708", 0f, 1f, 1f, 0f), new("#232324", 0f, 0.8f, 1f, 0f), false, 0.75f, 0f, new(1f, 1f, 0f, 1f)),
-        [TargetSurface.Glass] = new(
-            new("#1a2a3a", 0.6f, 0.05f, 1f, 0f), new("#1a2a3a", 0.6f, 0.05f, 1f, 0f), false, 0.05f, 0f, Vector4.Zero),
+        [TargetSurface.Polymer] = Polymer,
+        [TargetSurface.Rubber] = new(new("#11100f", 0f, 1f), new("#2b2927", 0f, 0.96f), 0.88f)
+        {
+            Grain = 0.14f, Shine = 0.15f, Clings = 0.18f, Wears = new(1f, 0.6f, 0f, 1f),
+        },
+        [TargetSurface.Glass] = new(new("#1a2a3a", 0.6f, 0.05f), new("#1a2a3a", 0.6f, 0.05f), 0.05f) { Wears = Vector4.Zero },
     };
 
-    // The spine carries everything else. In a darker coat of the receiver's paint it is told apart from straight at the side.
-    private static readonly WornSurface Spine = Painted("#363b32");
+    // Parts with a finish of their own. The spine carries everything else: in a darker coat of the receiver's paint it
+    // is told apart from straight at the side.
+    private static readonly Dictionary<string, WornSurface> Parts = new()
+    {
+        ["spine"] = Painted("#363b32"),
+        ["barrel"] = Steel("#46484b", 0.5f),
+        ["rail"] = Steel("#3b3d3f", 0.6f),
+        ["gas block"] = Steel("#414345", 0.55f),
+        ["muzzle brake"] = Steel("#4a4b4d", 0.52f),
+        ["bolt"] = Steel("#7c7d7e", 0.42f),
+        ["charging handle"] = Steel("#58595b", 0.45f),
+        ["pins"] = Steel("#7b776e", 0.45f),
+        ["trigger"] = Steel("#38393b", 0.42f),
+        ["sight mount"] = Steel("#4b4e53", 0.6f),
+        ["sight knobs"] = Steel("#2f3134", 0.5f),
+        ["grip"] = Polymer with { Stipple = 0.38f, Parting = 0.35f },
+        ["magazine"] = Polymer with { Parting = 0.3f },
+    };
 
-    private readonly ImageTexture3D crevices;
+    private readonly ImageTexture3D surroundings;
     private readonly ImageTexture3D wornPlaces;
     private readonly CavityVolume grid;
+    private readonly (System.Numerics.Vector3 Middle, float Radius) arc;
     private readonly IReadOnlyList<WearPlace> places;
     private readonly ImageTexture3D chance;
     private readonly List<ShaderMaterial> materials = [];
@@ -75,8 +115,13 @@ internal sealed class WornSurfaces : IDisposable
         this.chance = chance;
         places = CarbineTarget.WearPlaces(recipe);
         grid = CavityVolume.Of([.. parts.Select(p => p.Mesh)], CreviceCell, CreviceRadius);
-        wornPlaces = Texture(WearField.Of(places, grid), Image.Format.Rgba8, WearField.Channels, grid.CountX, grid.CountY, grid.CountZ);
-        crevices = Texture(grid.Filled, Image.Format.R8, 1, grid.CountX, grid.CountY, grid.CountZ);
+        surroundings = Texture(
+            // The fourth channel is only there because graphics cards want four.
+            WearField.Of(places, grid, null, WearCause.Handling, WearCause.Dirt, null), Image.Format.Rgba8, 4, grid.CountX, grid.CountY, grid.CountZ);
+        wornPlaces = Texture(
+            WearField.Of(places, grid, WearCause.Edges, WearCause.Hands, WearCause.MovingParts, WearCause.PowderGas),
+            Image.Format.Rgba8, 4, grid.CountX, grid.CountY, grid.CountZ);
+        arc = CarbineTarget.SelectorArc(recipe);
     }
 
     /// <summary>The noise that breaks the wear up, the same for every carbine.</summary>
@@ -117,12 +162,18 @@ internal sealed class WornSurfaces : IDisposable
         }
 
         materials.Clear();
-        crevices.Dispose();
+        surroundings.Dispose();
         wornPlaces.Dispose();
     }
 
     private static WornSurface Painted(string colour) =>
-        new(new(colour, 0f, 0.8f, 1f, 0f), BareSteel, true, 0.42f, 0f, Vector4.One);
+        new(new(colour, 0f, 0.8f), BareSteel, 0.42f) { Coat = true, Grain = 0.09f };
+
+    private static WornSurface Steel(string colour, float roughness) =>
+        new(new(colour, 0.75f, roughness), new("#8f9090", 0.88f, 0.36f), 0.3f)
+        {
+            Grain = 0.05f, Tarnish = 0.15f, Wears = new(1f, 1f, 1f, 0.8f),
+        };
 
     private static ImageTexture3D Texture(byte[] cells, Image.Format format, int bytes, int x, int y, int z)
     {
@@ -152,7 +203,7 @@ internal sealed class WornSurfaces : IDisposable
             throw new InvalidOperationException($"the shader {ShaderPath} does not compile");
         }
 
-        var surface = part.Name == SpinePart ? Spine : Surfaces[part.Surface];
+        var surface = Parts.GetValueOrDefault(part.Name) ?? Surfaces[part.Surface];
         var material = new ShaderMaterial { Shader = shader };
         material.SetShaderParameter("colour", new Color(surface.Clean.Colour));
         material.SetShaderParameter("metallic", surface.Clean.Metallic);
@@ -163,9 +214,14 @@ internal sealed class WornSurfaces : IDisposable
         material.SetShaderParameter("coat", surface.Coat ? 1f : 0f);
         material.SetShaderParameter("polished_roughness", surface.PolishedRoughness);
         material.SetShaderParameter("tarnish", surface.Tarnish);
+        material.SetShaderParameter("grain", surface.Grain);
+        material.SetShaderParameter("stipple", surface.Stipple);
+        material.SetShaderParameter("parting", surface.Parting);
+        material.SetShaderParameter("shine", surface.Shine);
+        material.SetShaderParameter("clings", surface.Clings);
         material.SetShaderParameter("wears", surface.Wears);
 
-        material.SetShaderParameter("crevices", crevices);
+        material.SetShaderParameter("surroundings", surroundings);
         material.SetShaderParameter("crevice_origin", new Vector3(grid.Origin.X, grid.Origin.Y, grid.Origin.Z));
         material.SetShaderParameter("crevice_size", new Vector3(grid.CountX, grid.CountY, grid.CountZ) * grid.Cell);
         material.SetShaderParameter("chance", chance);
@@ -174,6 +230,11 @@ internal sealed class WornSurfaces : IDisposable
         if (places.FirstOrDefault(p => p.Along != default && p.MayReach(part.Mesh)) is { } slide)
         {
             material.SetShaderParameter("slides_along", new Vector3(slide.Along.X, slide.Along.Y, slide.Along.Z));
+        }
+
+        if (part.Name == "lower receiver")
+        {
+            material.SetShaderParameter("lever", new Vector4(arc.Middle.X, arc.Middle.Y, arc.Middle.Z, arc.Radius));
         }
 
         return material;

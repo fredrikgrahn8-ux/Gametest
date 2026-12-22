@@ -31,6 +31,18 @@ public class CarbineTargetWearTests
         ["sight front"] = "sight tube",
         ["sight rear"] = "sight tube",
         ["port"] = "bolt",
+        ["gas block"] = "gas block",
+        ["receiver ridge"] = "upper receiver",
+        ["side plate"] = "upper receiver",
+        ["stock tube"] = "spine",
+        ["left side"] = "upper receiver",
+        ["left stock"] = "spine",
+        ["left handguard"] = "handguard",
+        ["right side"] = "lower receiver",
+        ["butt"] = "stock hook",
+        ["pins"] = "pins",
+        ["sight rings"] = "sight mount",
+        ["butt plate"] = "butt pad",
     };
 
     /// <summary>Each number of the recipe at one end of its range or the other: 256 carbines.</summary>
@@ -84,6 +96,8 @@ public class CarbineTargetWearTests
             Assert.All(CarbineTarget.Touches(recipe), p => Assert.Equal(WearCause.Hands, p.Cause));
             Assert.All(CarbineTarget.Slides(recipe), p => Assert.Equal(WearCause.MovingParts, p.Cause));
             Assert.All(CarbineTarget.Knocks(recipe), p => Assert.Equal(WearCause.Edges, p.Cause));
+            Assert.All(CarbineTarget.Carried(recipe), p => Assert.Equal(WearCause.Handling, p.Cause));
+            Assert.All(CarbineTarget.Gathers(recipe), p => Assert.Equal(WearCause.Dirt, p.Cause));
             Assert.All(CarbineTarget.Gas(recipe), p => Assert.Equal(WearCause.PowderGas, p.Cause));
         }
     }
@@ -93,7 +107,7 @@ public class CarbineTargetWearTests
     {
         var recipe = CarbineFormTests.Recipe(6);
         var butt = CarbineTarget.Build(recipe).Single(p => p.Name == "butt pad").Mesh;
-        Assert.Equal(["butt toe", "butt heel"], CarbineTarget.WearPlaces(recipe).Where(p => p.MayReach(butt)).Select(p => p.Name));
+        Assert.Equal(["butt toe", "butt heel", "butt", "butt plate"], CarbineTarget.WearPlaces(recipe).Where(p => p.MayReach(butt)).Select(p => p.Name));
     }
 
     [Fact]
@@ -107,10 +121,26 @@ public class CarbineTargetWearTests
     }
 
     [Fact]
+    public void TheSelectorsArcIsWhereItsLeverEnds()
+    {
+        foreach (var recipe in Ends)
+        {
+            var (middle, radius) = CarbineTarget.SelectorArc(recipe);
+            var selector = CarbineTarget.Build(recipe).Single(p => p.Name == "fire selector").Mesh;
+            var furthest = Enumerable.Range(0, selector.Positions.Length / 3)
+                .Max(i => new Vector2(selector.Positions[3 * i] - middle.X, selector.Positions[3 * i + 1] - middle.Y).Length());
+            Assert.InRange(radius, furthest, furthest + 2 * Millimetre);
+        }
+    }
+
+    [Fact]
     public void ANullIsRefused()
     {
         Assert.Throws<ArgumentNullException>(() => CarbineTarget.WearPlaces(null!));
         Assert.Throws<ArgumentNullException>(() => CarbineTarget.Gas(null!));
+        Assert.Throws<ArgumentNullException>(() => CarbineTarget.Carried(null!));
+        Assert.Throws<ArgumentNullException>(() => CarbineTarget.Gathers(null!));
+        Assert.Throws<ArgumentNullException>(() => CarbineTarget.SelectorArc(null!));
         Assert.Throws<ArgumentNullException>(() => CarbineTarget.Touches(CarbineFormTests.Recipe(0))[0].MayReach(null!));
     }
 
