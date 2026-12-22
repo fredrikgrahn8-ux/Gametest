@@ -20,8 +20,15 @@ internal sealed class HandsPlace : IDisposable
     private const int StartZCm = -65_000;
 
     // The match shares its shadow map evenly over 500 m, so that a figure's shadow is a blot that begins half a step from
-    // its feet, and it seems to float. The reach is the same here, but the first part of the map covers these fractions.
-    private static readonly (float First, float Second, float Third) ShadowParts = (0.016f, 0.07f, 0.3f);
+    // its feet, and it seems to float. The reach is the same here, but the first of two parts covers this fraction of it:
+    // as far as the camera goes from the figure.
+    private const float NearShadowPart = 0.026f;
+
+    // Beyond the world's edge the match lets Terrain3D draw a flat ground without end. That costs a fifth of a frame on
+    // integrated graphics, since it is asked for at every point of the picture; four flat pieces look the same.
+    private const float WorldEdgeMetres = 1024 * GroundView.MatchSpacingCm / 100f;
+    private const float FarMetres = 9_000f;
+    private static readonly Color Earth = new(0.4f, 0.32f, 0.22f);
 
     // The heights are the same every time: they are worked out once, off the main thread, and kept until the game ends.
     private static Task<byte[]>? heights;
@@ -49,7 +56,8 @@ internal sealed class HandsPlace : IDisposable
             match.Free();
         }
 
-        (sun.DirectionalShadowSplit1, sun.DirectionalShadowSplit2, sun.DirectionalShadowSplit3) = ShadowParts;
+        sun.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits;
+        sun.DirectionalShadowSplit1 = NearShadowPart;
         (sceneSun, sceneShadow) = (sun.Basis, sun.ShadowEnabled);
         parent.AddChild(new WorldEnvironment { Environment = sky });
         parent.AddChild(sun);
@@ -74,7 +82,11 @@ internal sealed class HandsPlace : IDisposable
             throw new InvalidOperationException("Terrain3D did not load, so there is no ground");
         }
 
-        heights ??= Task.Run(() => GroundView.HeightBytes(GroundView.MatchSpacingCm));
+        if (heights is null or { IsFaulted: true })
+        {
+            heights = Task.Run(() => GroundView.HeightBytes(GroundView.MatchSpacingCm));
+        }
+
         var bytes = await heights;
         if (!wanted())
         {
@@ -82,7 +94,41 @@ internal sealed class HandsPlace : IDisposable
         }
 
         ground.Import(bytes, GroundView.MatchSpacingCm, figure, vertexGrid: false);
+        Lighten();
         return true;
+    }
+
+    /// <summary>
+    /// Takes away what costs time and is not seen: the same ground in a little more than half the time. The match draws it
+    /// all; it is not touched from here.
+    /// </summary>
+    private void Lighten()
+    {
+        var terrain = ground.GetNode("Terrain");
+        // The finest ground reaches half as far, still 55 m, and the ground is that much coarser beyond.
+        terrain.Set("mesh_size", 24);
+        var material = terrain.Get("material").AsGodotObject();
+        // The earth's texture has neither bumps nor hollows of its own.
+        material.Set("output_normal_map", false);
+        material.Set("output_ambient_occlusion", false);
+        material.Set("world_background", 0);
+
+        const float middle = (WorldEdgeMetres + FarMetres) / 2;
+        const float deep = FarMetres - WorldEdgeMetres;
+        foreach (var (at, size) in new (Vector3, Vector2)[]
+                 {
+                     (new(0, 0, middle), new(2 * FarMetres, deep)), (new(0, 0, -middle), new(2 * FarMetres, deep)),
+                     (new(middle, 0, 0), new(deep, 2 * WorldEdgeMetres)), (new(-middle, 0, 0), new(deep, 2 * WorldEdgeMetres)),
+                 })
+        {
+            ground.AddChild(new MeshInstance3D
+            {
+                Mesh = new PlaneMesh { Size = size },
+                Position = at,
+                MaterialOverride = new StandardMaterial3D { AlbedoColor = Earth, Roughness = 0.5f },
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            });
+        }
     }
 
     /// <summary>The light of a time of day, as the match sets it in clear weather.</summary>

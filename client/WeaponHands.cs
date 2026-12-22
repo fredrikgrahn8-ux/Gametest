@@ -25,6 +25,7 @@ internal readonly record struct WeaponHeld(HandHold Right, HandHold Left, float 
 /// </para>
 /// <para>
 /// So the carbine is never moved to the hands: a pose places it, and the hands follow it, whatever its measures are.
+/// Only when aiming it moves a little in the shoulder, so that the sight's line meets the eye.
 /// </para>
 /// </summary>
 public partial class WeaponHands : SkeletonModifier3D
@@ -54,11 +55,10 @@ public partial class WeaponHands : SkeletonModifier3D
     // How much longer than it is the neck may be drawn to bring the eye to the sight.
     private const float NeckStretch = 1.3f;
 
-    private static readonly string[] SpineNames = ["Spine", "Chest", "UpperChest"];
-
     // How far the carbine may move in the shoulder for the sight to come to the eye.
     private const float SettleMetres = 0.025f;
 
+    // The parts of the carbine that a hand can reach are within this of its point.
     private const float NearHandMetres = 0.16f;
 
     // The turns of the thumbs at their roots; see HandShape.Close.
@@ -67,6 +67,8 @@ public partial class WeaponHands : SkeletonModifier3D
 
     // The carbine's own axes, as Godot's humanoid sees them when it is held level and straight ahead.
     private static readonly Basis Level = new(Vector3.Back, Vector3.Up, Vector3.Left);
+
+    private static readonly string[] SpineNames = ["Spine", "Chest", "UpperChest"];
 
     private readonly WeaponStance[] stances = new WeaponStance[Enum.GetValues<HoldPose>().Length];
     private WeaponHands? lead;
@@ -86,15 +88,16 @@ public partial class WeaponHands : SkeletonModifier3D
     private Limb leftWrist;
     private float[][] rightFingers = [];
     private float[][] leftFingers = [];
+    // The forefinger along the side and on the trigger: how it is bent, and how it is turned at its root.
     private float[] fingerAlong = [];
+    private float[] fingerOnTrigger = [];
     private Quaternion alongTurn = Quaternion.Identity;
     private Quaternion triggerTurn = Quaternion.Identity;
-    private float[] fingerOnTrigger = [];
     private HandsCarbine? held;
 
     private WeaponStance from;
     private WeaponStance now;
-    private HoldPose pose = HoldPose.Aiming;
+    private HoldPose pose = HoldPose.AtRest;
     private double changed = 1;
     private Transform3D weaponNow = Transform3D.Identity;
     private float eyeMiss;

@@ -12,8 +12,14 @@ namespace Gametest.Client;
 /// </summary>
 internal sealed class HandsCarbine : IDisposable
 {
+    // The project's own setting for how soft shadows are, as in the match: the target's own view asks for a finer one.
+    private const string ShadowQualitySetting = "rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality";
+
     private readonly TargetScene scene = new();
     private IReadOnlyList<TargetPart> parts = [];
+
+    public HandsCarbine() => RenderingServer.DirectionalSoftShadowFilterSetQuality(
+        (RenderingServer.ShadowQuality)ProjectSettings.GetSettingWithOverride(ShadowQualitySetting).AsInt32());
 
     /// <summary>The carbine's node; null before the first build.</summary>
     public Node3D? Form { get; private set; }

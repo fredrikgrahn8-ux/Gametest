@@ -16,7 +16,7 @@ public sealed record Finger(Vector3 Knuckle, Vector3 Along, Vector3 Axis, IReadO
 /// </summary>
 public static class HandClosing
 {
-    /// <summary>How far each joint bends in one step, in radians: a fingertip then moves less than two millimetres.</summary>
+    // The least that each joint bends in one step, in radians: a fingertip then moves less than two millimetres.
     private const float Step = 0.0175f;
 
     // How many points of a bone are held against the form, evenly from its near end to its far end.
@@ -93,9 +93,16 @@ public static class HandClosing
         ArgumentNullException.ThrowIfNull(limits);
         var angles = open.ToArray();
         var most = Enumerable.Range(0, angles.Length).Max(i => limits[i] - open[i]);
-        var stopped = Touching(finger, angles, triangles) + 1;
-        for (var bent = Step; bent <= most && stopped < angles.Length; bent += Step)
+        // Only what the finger can come to, however it bends.
+        var length = finger.Lengths.Sum();
+        var within = Within(triangles, finger.Knuckle, length + finger.Radius);
+        var (touching, free) = Touching(finger, angles, within);
+        var stopped = touching + 1;
+        var bent = 0f;
+        while (stopped < angles.Length && bent < most)
         {
+            // Bent so little, no point of the finger comes nearer the form than it has room to.
+            bent = Math.Min(bent + Math.Max(Step, free / (length * angles.Length)), most);
             var before = angles.ToArray();
             for (var i = stopped; i < angles.Length; i++)
             {
@@ -103,10 +110,12 @@ public static class HandClosing
                 angles[i] = open[i] + ((limits[i] - open[i]) * bent / most);
             }
 
-            if (Touching(finger, angles, triangles) is >= 0 and var touching)
+            (touching, free) = Touching(finger, angles, within);
+            if (touching >= 0)
             {
                 before.CopyTo(angles, 0);
                 stopped = Math.Max(stopped, touching) + 1;
+                free = 0;
             }
         }
 
@@ -131,22 +140,44 @@ public static class HandClosing
         return joints;
     }
 
-    /// <summary>The last of the finger's bones that is within its radius of the form; -1 when none is.</summary>
-    private static int Touching(Finger finger, float[] angles, IReadOnlyList<Vector3> triangles)
+    private static List<Vector3> Within(IReadOnlyList<Vector3> triangles, Vector3 middle, float reach)
+    {
+        var within = new List<Vector3>();
+        for (var i = 0; i + 2 < triangles.Count; i += 3)
+        {
+            var (a, b, c) = (triangles[i], triangles[i + 1], triangles[i + 2]);
+            if (Vector3.Distance(Closest(middle, a, b, c), middle) <= reach)
+            {
+                within.AddRange([a, b, c]);
+            }
+        }
+
+        return within;
+    }
+
+    /// <summary>
+    /// The last of the finger's bones that is within its radius of the form, -1 when none is; and then how much room
+    /// there is between the finger and the form.
+    /// </summary>
+    private static (int Bone, float Free) Touching(Finger finger, float[] angles, List<Vector3> triangles)
     {
         var joints = Joints(finger, angles);
+        var free = float.PositiveInfinity;
         for (var bone = angles.Length - 1; bone >= 0; bone--)
         {
             for (var i = 1; i <= Samples; i++)
             {
-                if (Distance(Vector3.Lerp(joints[bone], joints[bone + 1], i / (float)Samples), triangles) < finger.Radius)
+                var room = Distance(Vector3.Lerp(joints[bone], joints[bone + 1], i / (float)Samples), triangles) - finger.Radius;
+                if (room < 0)
                 {
-                    return bone;
+                    return (bone, 0);
                 }
+
+                free = Math.Min(free, room);
             }
         }
 
-        return -1;
+        return (-1, free);
     }
 
     /// <summary>The point of the triangle that is nearest: a corner, on a side, or within it.</summary>

@@ -69,7 +69,10 @@ internal sealed record PoseWish
             Elbows = (new(0.6f, -1f, -0.3f), new(-0.8f, -0.8f, -0.6f)),
             Head = (-2, 0),
         },
-        HoldPose.Ready => Shoulder with { Lean = 6, Weapon = (0, -32, 0), Head = (-6, 3) },
+        HoldPose.Ready => Shoulder with
+        {
+            Lean = 6, Weapon = (0, -32, 0), Head = (-6, 3), Elbows = (Shoulder.Elbows.Left, new(-1f, -0.45f, -0.2f)),
+        },
         _ => Shoulder with { Weapon = (0, 0, 0), Head = (0, 21), Sighted = 1, Trigger = 1 },
     };
 
