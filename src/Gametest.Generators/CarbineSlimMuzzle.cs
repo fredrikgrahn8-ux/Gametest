@@ -2,7 +2,7 @@ using static Gametest.Generators.CarbineShapes;
 
 namespace Gametest.Generators;
 
-/// <summary>A slim muzzle: a nut on the barrel's end, a neck, and a lip that flares a little and guards the bore.</summary>
+/// <summary>A slim muzzle: a nut with six flats on the barrel's end, a neck, and a lip that flares a little and guards the bore.</summary>
 internal static class CarbineSlimMuzzle
 {
     private const double Length = 34;
@@ -13,10 +13,11 @@ internal static class CarbineSlimMuzzle
     private static IEnumerable<TargetPart> Build(CarbineLayout m)
     {
         var (back, front, d) = (m.Muzzle - Length, m.Muzzle, m.BarrelRadius);
-        yield return new("muzzle nut", Tube(
-            18,
-            4.5,
-            (back, d + 1), (back + 1, d + 2), (back + 9, d + 2), (back + 10, d + 0.4), (back + 19, d + 0.4), (front - 5, d + 2.6), (front - 1.2, d + 2.6), (front, d + 1.4)), Treatment.HeatedSteel);
+        // The nut's corners are broken at both ends; between its flats it is as thick as a wrench needs.
+        var corner = (d + 2.2) / Math.Cos(Math.PI / 6);
+        yield return new("muzzle nut", Round(Axis.X, default, 6, (back, d + 1.4), (back + 1.4, corner), (back + 11.6, corner), (back + 13, d + 1.4)), Treatment.HeatedSteel);
+        yield return new("muzzle", Tube(
+            18, 4.5, (back + 10, d + 0.5), (back + 20, d + 0.5), (front - 5, d + 2.6), (front - 1.2, d + 2.6), (front, d + 1.4)), Treatment.HeatedSteel);
     }
 
     private static IEnumerable<WearPlace> Wears(CarbineLayout m) =>

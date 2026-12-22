@@ -42,6 +42,19 @@ internal static class CarbineSmoothStock
         Section Core(double x) => new(x, m.Seam - 3, m.Seam + 3, half: Widest - 2, radiusTop: 0, radiusBottom: 0);
         yield return new("stock core", Along(0, 0, Core(-10), Core(end + 1)), Treatment.Moulded);
 
+        // A soft cover for the cheek lies over the comb, a little proud of it. Its lower edge comes down from the comb in front and then follows
+        // the seam, so that the side is not one large plain face. Behind it goes on to the shells' end.
+        Section Cover(double t, double down, double proud = 1.1)
+        {
+            var (x, shell) = (-t * s, Upper(-t * s));
+            var low = shell.Top - down;
+            double Aside(double y) => Widest + (shell.HalfTop - Widest) * (y - shell.Bottom) / (shell.Top - shell.Bottom) + proud;
+            return new(x, low, shell.Top + proud, HalfBottom: Aside(low), HalfTop: Aside(shell.Top + proud), RadiusTop: 9, RadiusBottom: 0);
+        }
+
+        yield return new("cheek cover", Along(3, 0,
+            Cover((s - Pad - 1) / s, 25), Cover(0.7, 25), Cover(0.5, 25), Cover(0.45, 22.5), Cover(0.4, 17), Cover(0.37, 11.5, 0.6)), Treatment.Moulded);
+
         // The pad is set into the shells' end, so that they frame it.
         Section Rear(double x, double less) => new(
             x, Keel(m, end) + 2.5 + less, Comb(m, end) - 2.5 - less, HalfBottom: 13 - less, HalfTop: 16 - less, RadiusTop: 8, RadiusBottom: 8);

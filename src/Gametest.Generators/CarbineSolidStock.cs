@@ -52,11 +52,16 @@ internal static class CarbineSolidStock
             Seam(side, Web + 0.6, (-10, under - 0.4), (butt, under - 0.4)),
         })]), Treatment.RawSteel);
 
-        // The cheek lies on a pad over the cold steel, high in front and falling off to the butt.
-        Section Cheek(double x, double lift) => new(
-            x, top - 15, top + lift, HalfBottom: 19.5, HalfTop: 17, RadiusTop: 5, RadiusBottom: 0);
-        yield return new("cheek piece", Along(2, 0,
-            Cheek(butt + 14, 2.5), Cheek(butt + 0.42 * m.Stock, 8), Cheek(butt + 0.46 * m.Stock, 4)), Treatment.Rubber);
+        // The cheek lies on a rubber pad, which is let into a holder of bent plate over the cold spine. It rises softly from it at both ends.
+        var (behind, ahead) = (butt + 11, butt + 0.47 * m.Stock);
+        Section Holder(double x, double less) => new(
+            x, top - 17 + less, top - 3 - less, half: 21 - less, radiusTop: 2, radiusBottom: 2);
+        yield return new("cheek holder", Along(1, 1,
+            Holder(behind - 2.5, 0), Holder(ahead + 1.5, 0), Holder(ahead + 3, 1.5)), Treatment.Painted);
+        Section Cheek(double x, double lift, double less) => new(
+            x, top - 12, top + lift, HalfBottom: 19.5 - less, HalfTop: 17.5 - less, RadiusTop: 7, RadiusBottom: 0);
+        yield return new("cheek piece", Along(3, 0,
+            Cheek(behind, 1, 1.5), Cheek(behind + 5, 4, 0), Cheek(ahead - 26, 7.5, 0), Cheek(ahead - 11, 6, 0), Cheek(ahead, 0.8, 2)), Treatment.Rubber);
 
         Section Rear(double x, double less) => new(
             x, toe - 6 + less, top + 2 - less, half: 21.5 - less, radiusTop: 5, radiusBottom: 5);

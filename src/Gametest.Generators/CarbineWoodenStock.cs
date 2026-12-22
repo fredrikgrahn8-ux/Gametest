@@ -12,7 +12,7 @@ internal static class CarbineWoodenStock
     private const double Plate = 6;
 
     // Where the wood's sections are between its ends, as parts of the stock's length: closest where it turns the most.
-    private static readonly double[] Sections = [0.1, 0.19, 0.27, 0.35, 0.43, 0.52, 0.62, 0.74, 0.88];
+    private static readonly double[] Sections = [0.1, 0.155, 0.21, 0.27, 0.34, 0.41, 0.49, 0.6, 0.74, 0.88];
 
     /// <summary>The library's entry. It does without the spine.</summary>
     public static CarbinePart Part { get; } = CarbinePart.Stock("stock-wooden", "wooden stock", Build, Wears);
@@ -37,7 +37,7 @@ internal static class CarbineWoodenStock
         ]), Treatment.RawSteel);
         var (low, high) = Screws(m);
         yield return new("butt screws", Join([Screw(low), Screw(high)]), Treatment.TurnedSteel);
-        Mesh Screw(double y) => Round(Axis.X, (0, y, 0), 10, (0.4 - s, 4.2), (3 - s, 4.2));
+        Mesh Screw(double y) => Round(Axis.X, (0, y, 0), 8, (0.4 - s, 4.2), (3 - s, 4.2));
 
         // The bolts' heads stand a hair out of the wood on both sides.
         Mesh Bolt(double x)
@@ -61,8 +61,10 @@ internal static class CarbineWoodenStock
     private static Hewn Hew(CarbineLayout m, double x)
     {
         var (s, h, top, t) = (m.Stock, m.Height, m.Top, -x / m.Stock);
-        var comb = Follow(t, (12 / s, top - 0.4), (0.19, top - 0.11 * h), (0.3, top - 0.08 * h), (0.42, top + 3), (0.72, top + 5), (1, top + 1));
-        var belly = Follow(t, (12 / s, -0.37 * h + 0.2), (0.2, -0.24 * h), (0.36, -0.29 * h), (0.68, -top - 14), (0.9, -top - 34), (1, -top - 37));
+        var comb = Follow(t, (12 / s, top - 0.4), (0.19, top - 0.1 * h), (0.3, top - 0.07 * h), (0.5, top + 3.5), (0.75, top + 5), (1, top + 1));
+        // The belly turns once, in one long bend from the level waist, and is then all but straight to the toe.
+        static double Bend(double t) => (t - 0.38 + Math.Sqrt((t - 0.38) * (t - 0.38) + 0.16 * 0.16)) / 2;
+        var belly = Follow(t, (12 / s, -0.37 * h + 0.2), (0.21, -0.24 * h), (1, -0.24 * h)) - (top + 38 - 0.24 * h) * Bend(t) / Bend(1);
         var half = Follow(t, (12 / s, 20.5), (0.19, 16), (0.3, 16.5), (0.6, 18.5), (1, 19.5));
         // The cheek's swell comes and goes softly.
         var swell = 5.5 * Follow(t, (0.4, 0), (0.62, 1), (0.74, 1), (0.95, 0));

@@ -3,7 +3,7 @@ using static Gametest.Generators.CarbineShapes;
 namespace Gametest.Generators;
 
 /// <summary>
-/// A closed handguard: a steel jacket round the barrel with upright cooling ribs, a plastic tray under it for the hand, and
+/// A closed handguard: a steel jacket round the barrel with upright cooling ribs on a sill, a plastic tray under it for the hand, and
 /// a thick plate in front that holds it all together and stops the hand.
 /// </summary>
 internal static class CarbineRibbedHandguard
@@ -35,6 +35,10 @@ internal static class CarbineRibbedHandguard
             .. Enumerable.Range(0, ribs).Select(i => first + i * pitch).Select(x => Along(1, 0, Rib(x - thick / 2, x), Rib(x + thick / 2, x))),
         ]), Treatment.Painted);
 
+        // The ribs stand on a sill, which is folded out from the jacket's foot over the tray and takes hold of it.
+        Section Sill(double x) => new(x, Parting - 3, Parting + 3, half: 24.2, radiusTop: 1.5, radiusBottom: 1.5);
+        yield return new("handguard sill", Along(1, 1, Sill(back), Sill(inside + 3)), Treatment.Painted);
+
         // The bead goes up over the jacket where it meets the plate.
         var seam = Jacket(inside);
         var (foot, shoulder, head) = (seam.HalfBottom, seam.HalfTop, seam.Top);
@@ -49,14 +53,10 @@ internal static class CarbineRibbedHandguard
         // Four bolts draw the plate back against the jacket.
         var (low, high) = (m.GuardUnderside(front) + 4, m.SpineTop(front) - 7);
         yield return new("handguard bolts", Join(
-            [.. new[] { (17.5, low), (17.5, high), (-17.5, low), (-17.5, high) }.Select(p => Bar(
-                (front - 3, Hexagon(p)), (front + 4, Hexagon(p))))]), Treatment.TreatedSteel);
+            [.. new[] { (17.5, low), (17.5, high), (-17.5, low), (-17.5, high) }.Select(p => Bolt(Axis.X, (front, p.Item2, p.Item1), 4, -3, 4))]), Treatment.TreatedSteel);
 
         yield return GasBlock(1, new(front - 1, -d - 4, d + 5, half: d + 3.5, radiusTop: 4, radiusBottom: 4), 23, nose: 2, less: 2, lower: 2);
     }
-
-    private static (double, double)[] Hexagon((double Z, double Y) middle) =>
-        [.. Profiles.Ellipse(8, 8, 6).Select(p => (middle.Z + p.U, middle.Y + p.V))];
 
     private static IEnumerable<WearPlace> Wears(CarbineLayout m)
     {
