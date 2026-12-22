@@ -10,6 +10,8 @@ namespace Gametest.Generators;
 /// on the south.
 /// </summary>
 /// <remarks>
+/// The silo has two sides to be worked from, and how its lock is, is seen from those: from ten metres up to 60 degrees to either side of
+/// straight ahead. From the north and the south one sees whether the casing is cut and how the vessel is, but not the lock.
 /// The origin is the middle of the ground under it; x runs east, y up and z north, and it stays inside a box of 3 by 3 by 6 m
 /// in every state. The feet reach the box's sides and the ladder its top, so that it fills the box in every state too. The
 /// three measures are those of <c>Silo</c> in the rules, which this branch does not have yet; the first branch that has both
@@ -114,9 +116,9 @@ public static partial class SiloForm
             }
         }
 
-        yield return new("feet", Join(feet), ThingTreatment.PaintedFrame);
-        yield return new("frame", Join(frame), ThingTreatment.PaintedFrame);
-        yield return new("anchor bolts", Join(bolts), ThingTreatment.DarkSteel);
+        yield return new("feet", CarbineShapes.Join(feet), ThingTreatment.PaintedFrame);
+        yield return new("frame", CarbineShapes.Join(frame), ThingTreatment.PaintedFrame);
+        yield return new("anchor bolts", CarbineShapes.Join(bolts), ThingTreatment.DarkSteel);
     }
 
     /// <summary>The ladder, a step's depth outside the casing, from the ground up past the grille.</summary>
@@ -135,8 +137,8 @@ public static partial class SiloForm
             }
         }
 
-        yield return new("ladder", Join(stiles), ThingTreatment.Galvanised);
-        yield return new("rungs", Join(Enumerable.Range(0, Rungs).Select(i =>
+        yield return new("ladder", CarbineShapes.Join(stiles), ThingTreatment.Galvanised);
+        yield return new("rungs", CarbineShapes.Join(Enumerable.Range(0, Rungs).Select(i =>
             Bar(side.At(-half, FirstRung + RungPitch * i, @out), side.At(half, FirstRung + RungPitch * i, @out), Up + North, 24, 24))), ThingTreatment.Galvanised);
     }
 
@@ -146,12 +148,14 @@ public static partial class SiloForm
         const double at = -1290;
         const double along = 330;
         Vec P(double up, double @out) => new(along, up, @out);
-        return Join(
+        return CarbineShapes.Join(
+        [
             Sweep.Along([Metres(P(1080, at)), Metres(P(4000, at)), Metres(P(4150, at + 60)), Metres(P(4220, at + 190)), Metres(P(4220, -966))], Profiles.Ellipse(0.23f, 0.23f, 8), Crease, North.ToVector3()),
             Round(P(1040, at), Up, 8, (0, 155), (50, 155)),
             Round(P(2700, at), Up, 8, (0, 155), (60, 155)),
             Round(P(4220, -1002), North, 8, (0, 165), (40, 165)),
             Bar(P(Seam, at), P(Seam, 10 - Flat), Up, 120, 50),
-            Bar(P(3130, at), P(3130, 10 - Flat), Up, 120, 50));
+            Bar(P(3130, at), P(3130, 10 - Flat), Up, 120, 50),
+        ]);
     }
 }

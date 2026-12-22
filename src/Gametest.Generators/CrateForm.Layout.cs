@@ -21,14 +21,17 @@ public static partial class CrateForm
         /// <summary>How high all but the corners is over the ground.</summary>
         public const double Clear = 9;
 
-        /// <summary>How far the panels lie inside the box's sides.</summary>
-        public const double Sunk = 12;
+        /// <summary>How far the walls lie inside the box's sides, which only the corner pieces reach.</summary>
+        public const double WallIn = 5;
+
+        /// <summary>How far in the floor of a long side's recess is.</summary>
+        public const double Sunk = 16;
 
         /// <summary>The corners, each by its side along the crate and across it.</summary>
         public static readonly (int X, int Z)[] CornerSigns = [(1, 1), (-1, 1), (-1, -1), (1, -1)];
 
         // Half a hand with a glove.
-        private const double HandHalf = 72;
+        private const double HandHalf = 78;
 
         private readonly Vec along;
         private readonly Vec across;
@@ -42,11 +45,11 @@ public static partial class CrateForm
             HalfLength = Math.Max(recipe.WidthMm, recipe.DepthMm) / 2.0;
             HalfBreadth = Math.Min(recipe.WidthMm, recipe.DepthMm) / 2.0;
             Height = recipe.HeightMm;
-            Strapped = recipe.WallMm >= StrappedWallMm;
+            Heavy = recipe.WallMm >= HeavyWallMm;
             // As stout as the wall says, as far as a small crate has room for it beside the hand's pocket.
             Edge = Math.Min(15 + 0.8 * recipe.WallMm, Math.Min(0.16 * HalfBreadth * 2, 0.19 * Height));
             Fitting = 1.42 * Edge + 2;
-            LidDeep = Math.Min(1.15 * Edge + 6, 0.24 * Height);
+            LidDeep = Math.Min(26 + 0.3 * recipe.WallMm, 0.2 * Height);
         }
 
         public double HalfLength { get; }
@@ -55,40 +58,58 @@ public static partial class CrateForm
 
         public double Height { get; }
 
-        public bool Strapped { get; }
+        public bool Heavy { get; }
 
-        /// <summary>How wide the frame's edges are.</summary>
+        /// <summary>How stout the crate is: the walls' rims and rounded corners go by it.</summary>
         public double Edge { get; }
 
-        /// <summary>How big a corner fitting is.</summary>
+        /// <summary>How big a corner piece is.</summary>
         public double Fitting { get; }
 
-        /// <summary>How far down the lid goes.</summary>
+        /// <summary>How deep the lid is: a shallow cap.</summary>
         public double LidDeep { get; }
 
-        public double PanelLow => Clear + Edge;
+        /// <summary>Where the lid begins.</summary>
+        public double Seam => Height - LidDeep;
 
-        public double PanelHigh => Height - LidDeep - 2;
+        /// <summary>How wide the rim is round the recess in a long side.</summary>
+        public double Rim => 0.75 * Edge;
+
+        /// <summary>How much is cut off the crate's upright corners.</summary>
+        public double Cut => 0.5 * Edge;
 
         /// <summary>Half the pocket's hole: a hand, or what a narrow crate has.</summary>
-        public double HoleHalf => Math.Min(HandHalf, HalfBreadth - Fitting - 6);
+        public double HoleHalf => Math.Min(HandHalf, HalfBreadth - Fitting - 5);
 
-        public double HoleHigh => PanelHigh - 6;
+        public double HoleHigh => Seam - 9;
 
-        public double HoleLow => Math.Max(HoleHigh - 96, PanelLow + 4);
+        public double HoleLow => Math.Max(HoleHigh - 96, Clear + Rim + 3);
 
         /// <summary>The grip lies high in its pocket, so that the hand comes in under it.</summary>
         public double GripUp => HoleHigh - GripRadius - 7;
 
-        /// <summary>Where the latches are along the front, and the hinges along the back.</summary>
-        public double[] Fastened => !Strapped ? [-0.5 * HalfLength, 0.5 * HalfLength]
-            // Between the straps, where a short crate has room for only one.
-            : HalfLength < 235 ? [0] : [-0.32 * HalfLength, 0.32 * HalfLength];
+        /// <summary>Whether it is so long that one latch cannot hold the lid down.</summary>
+        public bool Long => HalfLength >= 330;
 
-        public double StrapAt => 0.58 * HalfLength;
+        /// <summary>Half a latch's width.</summary>
+        public double LatchHalf => Math.Min(52, HalfLength - Fitting - 14);
 
-        /// <summary>Half a strap's width.</summary>
-        public double StrapHalf => Math.Min(30, 0.2 * HalfLength);
+        /// <summary>Where the latches are along either long side: in its middle, and on a long crate two.</summary>
+        public double[] Latches => Long ? [-0.52 * HalfLength, 0.52 * HalfLength] : [0];
+
+        /// <summary>Where the ribs are along a recess: evenly, one for each hand's breadth or so, and none on a heavy crate.</summary>
+        public double[] Ribs
+        {
+            get
+            {
+                var half = HalfLength - Cut - 7 - Rim;
+                var count = Heavy ? 0 : Math.Clamp((int)Math.Round(2 * half / 115) - 1, 1, Long ? 2 : 3);
+                return [.. Enumerable.Range(1, count).Select(i => -half + 2 * half * i / (count + 1))];
+            }
+        }
+
+        /// <summary>Where a heavy crate's uprights are, on either side of the middle.</summary>
+        public double UprightAt => 0.24 * HalfLength;
 
         /// <summary>The ground under the crate, seen from above.</summary>
         public Side Ground => new(default, along, across * -1);
@@ -103,26 +124,21 @@ public static partial class CrateForm
         public IEnumerable<(Side Face, double Half)> Sides =>
             Fronts.Select(f => (f, HalfLength)).Concat(Ends.Select(e => (e, HalfBreadth)));
 
-        /// <summary>A square in a corner of the plan, so wide, its outer corner cut off and its outer sides so far in.</summary>
-        public (double U, double V)[] Corner(int x, int z, double size, double less)
+        /// <summary>A square in a corner of the plan, so wide, with its outer corner cut off and its outer sides so far in.</summary>
+        public (double U, double V)[] Corner(int x, int z, double size, double less, double cut)
         {
             var (u, v) = (HalfLength - less, HalfBreadth - less);
             var (inU, inV) = (HalfLength - size, HalfBreadth - size);
-            var cut = 0.24 * size;
             (double U, double V)[] first = [(u, v - cut), (u - cut, v), (inU, v), (inU, inV), (u, inV)];
             (double U, double V)[] placed = [.. first.Select(p => (x * p.U, z * p.V))];
             return x * z > 0 ? placed : [.. placed.Reverse()];
         }
 
-        /// <summary>
-        /// The beads pressed out of a side, one over the other from the lowest: long ones, as on a can, that keep the sheet from
-        /// drumming. Each is given by its lower and upper side.
-        /// </summary>
-        public IEnumerable<(double Low, double High)> Beads(double low, double high)
+        /// <summary>An outline made smaller about the middle of a corner piece.</summary>
+        public (double U, double V)[] Smaller((double U, double V)[] corner, int x, int z, double times)
         {
-            var count = Math.Clamp((int)Math.Round((high - low) / 58), 2, Strapped ? 2 : 3);
-            var pitch = (high - low) / count;
-            return Enumerable.Range(0, count).Select(i => (low + (i + 0.24) * pitch, low + (i + 0.76) * pitch));
+            var (u, v) = (x * (HalfLength - 0.52 * Fitting), z * (HalfBreadth - 0.52 * Fitting));
+            return [.. corner.Select(p => (u + (p.U - u) * times, v + (p.V - v) * times))];
         }
     }
 }

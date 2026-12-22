@@ -84,6 +84,107 @@ internal sealed class ThingRules
         return left.Select(i => $"{pieces[i].Name} floats at {pieces[i].Solid.Box.Min}");
     }
 
+    /// <summary>
+    /// What is wrong with how the loose pieces lie, those that nothing fastens. Each must rest at its foot, within four centimetres of its
+    /// lowest point, and in a second place at least so far from there; and it may touch what it rests on but not go through it.
+    /// </summary>
+    /// <param name="loose">Which pieces: by the body's name and the piece's box.</param>
+    /// <param name="with">The bodies that go with them, which are no support.</param>
+    public IEnumerable<string> Unsupported(Func<string, (Vector3 Min, Vector3 Max), bool> loose, params string[] with)
+    {
+        const float foot = 0.04f;
+        var others = pieces.Where(p => !loose(p.Name, p.Solid.Box) && !with.Contains(p.Name)).ToArray();
+        foreach (var (name, solid) in pieces.Where(p => loose(p.Name, p.Solid.Box)))
+        {
+            var low = solid.Box.Min.Y;
+            var touched = others.SelectMany(o => Contacts(solid, o.Solid)).ToArray();
+            var feet = touched.Where(t => t.Y < low + foot).ToArray();
+            if (feet.Length == 0)
+            {
+                yield return $"{name} stands on nothing at {solid.Box.Min}";
+            }
+            else if (!touched.Any(t => feet.All(f => Vector3.Distance(f, t) > 2 * foot) && t.Y > low + foot))
+            {
+                yield return $"{name} leans on nothing at {solid.Box.Min}";
+            }
+
+            // From its middle nearly out to its corners there is only itself.
+            var corners = solid.Triangles.SelectMany(t => new[] { t.A, t.B, t.C }).Distinct().ToArray();
+            var middle = corners.Aggregate((a, b) => a + b) / corners.Length;
+            var through = others.Where(o => corners.Any(c => MeshGeometry.Crossings(o.Solid, middle, Vector3.Normalize(c - middle))
+                .Any(d => d < 0.9f * Vector3.Distance(c, middle)))).Select(o => o.Name).Distinct();
+            foreach (var other in through)
+            {
+                yield return $"{name} goes through the {other} at {solid.Box.Min}";
+            }
+        }
+    }
+
+    /// <summary>Where the edges of either of two surfaces go through the other.</summary>
+    private static IEnumerable<Vector3> Contacts(MeshGeometry.Solid a, MeshGeometry.Solid b) => Through(a, b).Concat(Through(b, a));
+
+    private static IEnumerable<Vector3> Through(MeshGeometry.Solid edges, MeshGeometry.Solid faces) =>
+        from t in edges.Within(faces.Box, 0)
+        from side in new[] { (From: t.A, To: t.B), (From: t.B, To: t.C), (From: t.C, To: t.A) }
+        let way = Vector3.Normalize(side.To - side.From)
+        from d in MeshGeometry.Crossings(faces, side.From, way)
+        where d < Vector3.Distance(side.From, side.To)
+        select side.From + d * way;
+
+    /// <summary>
+    /// What is seen from a point that looks level towards the thing's middle: the name of the body at each place of a grid that stands
+    /// upright through the middle, and an empty one where there is nothing.
+    /// </summary>
+    /// <param name="eye">Where it is seen from.</param>
+    /// <param name="half">Half the grid's width.</param>
+    /// <param name="height">Its height from the ground.</param>
+    /// <param name="step">The grid's step.</param>
+    public string[] Picture(Vector3 eye, float half, float height, float step)
+    {
+        var away = Vector3.Normalize(new Vector3(eye.X, 0, eye.Z));
+        var right = Vector3.Cross(Vector3.UnitY, away);
+        var (columns, rows) = ((int)(2 * half / step), (int)(height / step));
+        var (names, nearest) = (new string[columns * rows], new float[columns * rows]);
+        Array.Fill(names, "");
+        Array.Fill(nearest, float.PositiveInfinity);
+        (float U, float Up) OnGrid(Vector3 p)
+        {
+            var on = eye + (p - eye) * (Vector3.Dot(eye, away) / Vector3.Dot(eye - p, away));
+            return ((Vector3.Dot(on, right) + half) / step, on.Y / step);
+        }
+
+        foreach (var (name, solid) in pieces)
+        {
+            foreach (var t in solid.Triangles.Where(t => Vector3.Dot(t.Normal, eye - t.A) > 0))
+            {
+                var (a, b, c) = (OnGrid(t.A), OnGrid(t.B), OnGrid(t.C));
+                for (var row = Math.Max(0, (int)MathF.Min(a.Up, MathF.Min(b.Up, c.Up))); row < rows && row <= MathF.Max(a.Up, MathF.Max(b.Up, c.Up)); row++)
+                {
+                    for (var column = Math.Max(0, (int)MathF.Min(a.U, MathF.Min(b.U, c.U))); column < columns && column <= MathF.Max(a.U, MathF.Max(b.U, c.U)); column++)
+                    {
+                        var (u, v) = (column + 0.5f, row + 0.5f);
+                        float Turn((float U, float Up) p, (float U, float Up) q) => (q.U - p.U) * (v - p.Up) - (q.Up - p.Up) * (u - p.U);
+                        var (one, two, three) = (Turn(a, b), Turn(b, c), Turn(c, a));
+                        if ((one < 0 || two < 0 || three < 0) && (one > 0 || two > 0 || three > 0))
+                        {
+                            continue;
+                        }
+
+                        var way = Vector3.Normalize((u * step - half) * right + v * step * Vector3.UnitY - eye);
+                        var distance = Vector3.Dot(t.A - eye, t.Normal) / Vector3.Dot(way, t.Normal);
+                        ref var least = ref nearest[row * columns + column];
+                        if (distance < least)
+                        {
+                            (least, names[row * columns + column]) = (distance, name);
+                        }
+                    }
+                }
+            }
+        }
+
+        return names;
+    }
+
     /// <summary>The pieces that show a face in the same plane at the same place, where it is seen from outside.</summary>
     public IEnumerable<string> Fighting()
     {

@@ -44,7 +44,7 @@ public class CrateFormTests
     });
 
     [Fact]
-    public void NothingFloatsAndNoFacesFight() => Assert.All(Listed, recipe =>
+    public void NothingFloatsAndNoFacesFight() => Assert.All(Many, recipe =>
     {
         var rules = new ThingRules(CrateForm.Build(recipe));
         ThingRules.None(rules.Floating());
@@ -60,9 +60,9 @@ public class CrateFormTests
                 .Select(p => (p.Name, (int)MathF.Round(p.At.X * 1e5f), (int)MathF.Round(p.At.Z * 1e5f))).Distinct().Order()];
         var (feet, tops) = (Level(0), Level(recipe.HeightMm));
 
-        // The same places under and on top, so that every foot is over a corner of the crate below; and one in each quarter.
-        Assert.Equal(feet, tops);
-        Assert.Equal(["corners"], feet.Select(f => f.Name).Distinct());
+        // Every point of a foot is over the same point of a corner of the crate below; and there is one in each quarter.
+        Assert.Empty(feet.Except(tops));
+        Assert.Equal(["corners"], feet.Concat(tops).Select(f => f.Name).Distinct());
         Assert.Equal(4, feet.Select(f => (f.X > 0, f.Z > 0)).Distinct().Count());
         Assert.All(feet.GroupBy(f => (f.X > 0, f.Z > 0)), foot =>
         {
@@ -107,7 +107,7 @@ public class CrateFormTests
     public void TheHeavyCrateIsOfTheSameFamilyAndStouter()
     {
         var (common, heavy) = (CrateForm.Build(Common), CrateForm.Build(Heavy));
-        Assert.Equal([.. common.Select(p => p.Name), "straps"], heavy.Select(p => p.Name));
+        Assert.Equal([.. common.Select(p => p.Name), "uprights"], heavy.Select(p => p.Name));
         Assert.Equal(common.Select(p => p.Treatment), heavy.Take(common.Count).Select(p => p.Treatment));
         float Post(IReadOnlyList<ThingPart> parts) => MeshGeometry.Pieces(parts.Single(p => p.Name == "corners").Mesh)
             .Select(m => new MeshGeometry.Solid(m).Box).Min(b => b.Max.X - b.Min.X);
@@ -138,8 +138,41 @@ public class CrateFormTests
     }
 
     [Fact]
-    public void EveryEdgeCanBeWorn() => Assert.All(CrateForm.Build(Common), p =>
-        Assert.InRange(WearSeams.Of(p.Mesh).Widest, 0, WearSeams.MostApart));
+    public void EveryEdgeCanBeWorn() => Assert.All(Listed, recipe => Assert.All(CrateForm.Build(recipe), p =>
+        Assert.InRange(WearSeams.Of(p.Mesh).Widest, 0, WearSeams.MostApart)));
+
+    [Fact]
+    public void TheLidIsAShallowCapAndTheLatchesLieFlat() => Assert.All(Many, recipe =>
+    {
+        var parts = CrateForm.Build(recipe).ToDictionary(p => p.Name, p => new MeshGeometry.Solid(p.Mesh));
+        Assert.InRange((recipe.HeightMm * Millimetre - parts["lid"].Box.Min.Y) / (recipe.HeightMm * Millimetre), 0.01f, 0.2f);
+        // No part of a latch is outside the corners, nor in one.
+        Assert.False(MeshGeometry.Meet(parts["latches"], parts["corners"]), $"a latch is in a corner: {recipe}");
+        var corners = parts["corners"].Box;
+        Assert.True(parts["latches"].Box.Min.Z > corners.Min.Z && parts["latches"].Box.Max.X < corners.Max.X, $"a latch stands out: {recipe}");
+    });
+
+    [Fact]
+    public void EachCornerOfTheLidHasASocketForTheFootAbove() => Assert.All(Many, recipe =>
+    {
+        var rules = new ThingRules(CrateForm.Build(recipe));
+        foreach (var (x, z) in new[] { (1, 1), (1, -1), (-1, 1), (-1, -1) })
+        {
+            // Somewhere within five centimetres of the corner one looks a centimetre down into it.
+            var corner = new Vector3(x * recipe.WidthMm / 2f, 0, z * recipe.DepthMm / 2f) * Millimetre;
+            var deepest = Enumerable.Range(0, 100).Max(i =>
+            {
+                var from = corner - new Vector3(x * (i / 10 * 0.004f + 0.0083f), 0, z * (i % 10 * 0.004f + 0.0083f)) + (recipe.HeightMm * Millimetre + 1) * Vector3.UnitY;
+                var (distance, name) = rules.Look(from, -Vector3.UnitY);
+                return name == "corners" ? distance - 1 : 0;
+            });
+            Assert.InRange(deepest, 0.01f, 0.02f);
+        }
+    });
+
+    [Fact]
+    public void OnTheGripsIsTheCoatOfWhatAHandWorks() =>
+        Assert.Equal(["grips"], CrateForm.Build(Common).Where(p => p.Treatment == ThingTreatment.PaintedForHands).Select(p => p.Name));
 
     [Fact]
     public void ANullIsRefused()

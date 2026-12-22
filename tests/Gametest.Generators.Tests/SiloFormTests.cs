@@ -17,6 +17,9 @@ public class SiloFormTests
     private static readonly string[] Held = ["clamps", "casing", "shoulder", "casing ribs", "frame", "grille", "ladder", "feed pipe", "rail brackets", "lock bar"];
     private static readonly string[] Shell = ["casing", "shoulder", "front plates"];
     private static readonly string[] Inside = ["rails", "clamps", "lock box", "lock hub", "lock cover", "lock works", "lock tumblers", "lock bar", "bar ends", "vessel"];
+    private static readonly string[] Near = ["cut edge", "lock keepers"];
+    private static readonly string[] WithThem = ["cut plates", "hatch", "hatch hinges", "hatch handle", "bar ends"];
+    private static readonly string[] Bare = ["lock keepers", "lock box", "lock hub", "lock cover", "lock bar", "bar ends", "lock tumblers"];
     private static readonly string[] Untouched = ["feet", "frame", "anchor bolts", "casing", "shoulder", "casing ribs", "casing bolts", "ladder", "rungs", "feed pipe"];
 
     private static readonly Dictionary<SiloState, ThingRules> Built = [];
@@ -37,6 +40,8 @@ public class SiloFormTests
         Assert.Throws<ArgumentException>(() => new SiloState(false, SiloLock.Open, SiloVessel.Held));
         Assert.Throws<ArgumentException>(() => new SiloState(false, SiloLock.Shut, SiloVessel.Free));
         Assert.Throws<ArgumentException>(() => new SiloState(true, SiloLock.Shut, SiloVessel.Gone));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new SiloState(true, (SiloLock)7, SiloVessel.Held));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new SiloState(true, SiloLock.Open, (SiloVessel)9));
         // The vessel may be freed before the lock is opened.
         Assert.Equal(SiloVessel.Free, new SiloState(true, SiloLock.Shut, SiloVessel.Free).Vessel);
         Assert.Equal(9, States.Length);
@@ -128,9 +133,9 @@ public class SiloFormTests
 
             // The bar is across the opening, from side to side of it.
             var right = Vector3.Cross(Vector3.UnitY, way);
-            foreach (var u in new[] { -0.4f, -0.2f, 0f, 0.1f })
+            foreach (var u in new[] { -0.4f, -0.2f, 0f, 0.05f })
             {
-                Assert.Equal("lock bar", Seen(SiloState.CasingOpen, 2.6f * way + Eye * Vector3.UnitY, 1.224f * way + u * right + 1.29f * Vector3.UnitY));
+                Assert.Equal("lock bar", Seen(SiloState.CasingOpen, 2.6f * way + Eye * Vector3.UnitY, 1.224f * way + u * right + 1.315f * Vector3.UnitY));
             }
         }
     }
@@ -143,15 +148,15 @@ public class SiloFormTests
             foreach (var way in Worked)
             {
                 var right = Vector3.Cross(Vector3.UnitY, way);
-                Assert.NotEqual("lock bar", Seen(state, 2.6f * way + Eye * Vector3.UnitY, 1.224f * way + 0.03f * right + 1.29f * Vector3.UnitY));
+                Assert.NotEqual("lock bar", Seen(state, 2.6f * way + Eye * Vector3.UnitY, 1.224f * way + 0.03f * right + 1.315f * Vector3.UnitY));
             }
         }
 
-        // The one stands up; of the other there are two pieces on either side, neither of which is still across.
+        // The one stands up in front of the casing, drawn out of its keeper; of the other a stub is left, and the rest has fallen out.
         Assert.Equal(2, Pieces(SiloState.LockOpen, "lock bar").Length);
-        Assert.All(Pieces(SiloState.LockOpen, "lock bar"), p => Assert.True(p.Max.Y - p.Min.Y > 4 * (p.Max.Z - p.Min.Z)));
+        Assert.All(Pieces(SiloState.LockOpen, "lock bar"), p => Assert.True(p.Max.Y > 1.9f && MathF.Min(MathF.Abs(p.Min.X), MathF.Abs(p.Max.X)) > 1.27f));
         Assert.Equal(4, Pieces(SiloState.LockBroken, "lock bar").Length);
-        Assert.All(Pieces(SiloState.LockBroken, "lock bar"), p => Assert.True(p.Max.Z - p.Min.Z < 0.5f));
+        Assert.Equal(2, Pieces(SiloState.LockBroken, "lock bar").Count(p => p.Min.Y < 0.92f));
     }
 
     [Fact]
@@ -198,49 +203,93 @@ public class SiloFormTests
     public void TheEmptyCradleIsSeenThrough()
     {
         // In through the one opening and out through the other.
-        var from = new Vector3(3, 1.9f, -0.1f);
+        var from = new Vector3(3, 2.03f, -0.1f);
         Assert.True(Rules(SiloState.VesselGone).Look(from, -Vector3.UnitX).Distance > 90);
         Assert.InRange(Rules(SiloState.LockOpen).Look(from, -Vector3.UnitX).Distance, 1.5f, 2.2f);
         Assert.DoesNotContain(SiloForm.Build(SiloState.VesselGone), p => p.Name is "vessel" or "lugs" or "gate" or "vessel seams" or "skirt");
     }
 
     /// <summary>
-    /// From ten metres and a standing man's height, each state in the job's order shows another picture than the one before: at least 1200 square
-    /// centimetres of it are of something else, which is a bar as thick as a leg and as long as an arm.
+    /// From ten metres and a standing man's height, no two of all the states show the same picture to one who is on a side that is worked on, up to 60 degrees to
+    /// the left or the right of straight ahead: at least 1200 square centimetres of it are of something else, as much as a bar as
+    /// thick as a leg and as long as an arm.
     /// </summary>
     [Theory]
-    [InlineData(1f, 0f)]
-    [InlineData(-1f, 0f)]
-    [InlineData(0.8f, 0.6f)]
-    [InlineData(-0.8f, -0.6f)]
-    public void EachStateIsToldFromTheOneBeforeAtTenMetres(float x, float z)
+    [InlineData(-60)]
+    [InlineData(-45)]
+    [InlineData(-30)]
+    [InlineData(-15)]
+    [InlineData(0)]
+    [InlineData(15)]
+    [InlineData(30)]
+    [InlineData(45)]
+    [InlineData(60)]
+    public void NoTwoStatesLookAlikeAtTenMetresFromAWorkedSide(int degrees) => Assert.All(Worked, way => ThingRules.None(
+        Alike(way.X * new Vector2(MathF.Cos(degrees * MathF.PI / 180), MathF.Sin(degrees * MathF.PI / 180)), 0.12f)));
+
+    /// <summary>
+    /// From the north and the south, which are the hatches' own blind sides, the lock is not seen: there one sees whether the casing is cut, by the plates that
+    /// lean at the sides, and how the vessel is, but has to walk round for the lock.
+    /// </summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(-1)]
+    public void FromTheOtherSidesOnlyTheLockIsHidden(int z)
     {
-        var eye = 10 * new Vector3(x, 0, z) + Eye * Vector3.UnitY;
-        var right = new Vector3(z, 0, -x);
-        const float step = 0.06f;
-        string[] Picture(SiloState state)
+        var alike = Alike(new Vector2(0, z), 0.05f).ToArray();
+        Assert.NotEmpty(alike);
+        Assert.All(alike, a => Assert.Contains(a, SameButTheLock()));
+    }
+
+    private static string[] SameButTheLock() =>
+    [
+        .. from one in States from other in States
+           where one != other && one.IsCut == other.IsCut && one.Vessel == other.Vessel
+           select Pair(one, other),
+    ];
+
+    private static string Pair(SiloState one, SiloState other) => $"{one} and {other}";
+
+    /// <summary>The pairs of states whose pictures differ in less than so many square metres, seen from ten metres that way.</summary>
+    private static IEnumerable<string> Alike(Vector2 from, float least)
+    {
+        const float step = 0.02f;
+        var eye = 10 * new Vector3(from.X, 0, from.Y) + Eye * Vector3.UnitY;
+        var pictures = States.Select(s =>
         {
-            var treatment = SiloForm.Build(state).ToDictionary(p => p.Name, p => p.Treatment.ToString());
-            treatment[""] = "";
-            var picture = new List<string>();
-            for (var up = 0.03f; up < 6; up += step)
+            var treatments = SiloForm.Build(s).ToDictionary(p => p.Name, p => p.Treatment.ToString());
+            treatments[""] = "";
+            return (State: s, Seen: Rules(s).Picture(eye, 2.2f, 6.6f, step).Select(n => treatments[n]).ToArray());
+        }).ToArray();
+        for (var a = 0; a < pictures.Length; a++)
+        {
+            for (var b = a + 1; b < pictures.Length; b++)
             {
-                for (var u = -1.95f; u < 2; u += step)
+                if (pictures[a].Seen.Zip(pictures[b].Seen).Count(p => p.First != p.Second) * step * step < least)
                 {
-                    picture.Add(treatment[Rules(state).Look(eye, Vector3.Normalize(u * right + up * Vector3.UnitY - eye)).Name]);
+                    yield return Pair(pictures[a].State, pictures[b].State);
                 }
             }
-
-            return [.. picture];
         }
+    }
 
-        var pictures = SiloState.Named.Select(n => (n.Name, Seen: Picture(n.State))).ToArray();
-        // A broken lock and an opened one are the same step in the job, and are told apart only from near.
-        foreach (var (before, after) in new[] { ("closed", "casing-open"), ("casing-open", "lock-open"), ("casing-open", "lock-broken"), ("lock-open", "vessel-free"), ("lock-broken", "vessel-free"), ("vessel-free", "vessel-gone") })
-        {
-            var differs = pictures.Single(p => p.Name == before).Seen.Zip(pictures.Single(p => p.Name == after).Seen).Count(p => p.First != p.Second) * step * step;
-            Assert.True(differs > 0.12f, $"{before} and {after} differ in {differs * 10000:F0} square centimetres only");
-        }
+    /// <summary>What the job has left loose lies as such things lie: the plates that were cut out, and a broken lock's bar.</summary>
+    [Theory]
+    [MemberData(nameof(Indexes))]
+    public void WhatIsLooseRestsInTwoPlacesAndGoesThroughNothing(int i) => ThingRules.None(Rules(States[i]).Unsupported((name, box) =>
+        name == "cut plates' edges" || (name == "lock bar" && box.Min.Y < 1.1f), WithThem));
+
+    [Theory]
+    [MemberData(nameof(Indexes))]
+    public void TheLockIsClearOfTheCutEdgeAndTheBarOfItsKeeper(int i)
+    {
+        // The bar that has fallen out rests on the cut edge: that is asked of what lies loose.
+        var pieces = SiloForm.Build(States[i]).SelectMany(p => MeshGeometry.Pieces(p.Mesh).Select(m => (p.Name, Solid: new MeshGeometry.Solid(m))))
+            .Where(p => p.Name is not ("lock bar" or "bar ends") || p.Solid.Box.Min.Y > 1.15f).ToArray();
+        ThingRules.None(
+            from one in pieces where Bare.Contains(one.Name)
+            from other in pieces where Near.Contains(other.Name) && one.Name != other.Name && MeshGeometry.Meet(one.Solid, other.Solid)
+            select $"the {one.Name} goes through the {other.Name}");
     }
 
     [Fact]
@@ -286,8 +335,9 @@ public class SiloFormTests
         Assert.Contains(SiloForm.WearPlaces(SiloState.CasingOpen), p => p.Name == "lock bar");
     }
 
-    [Fact]
-    public void EveryEdgeCanBeWorn() => Assert.All(SiloForm.Build(SiloState.LockBroken), p =>
+    [Theory]
+    [MemberData(nameof(Indexes))]
+    public void EveryEdgeCanBeWorn(int i) => Assert.All(SiloForm.Build(States[i]), p =>
         Assert.InRange(WearSeams.Of(p.Mesh).Widest, 0, WearSeams.MostApart));
 
     [Fact]

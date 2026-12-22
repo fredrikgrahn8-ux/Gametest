@@ -132,11 +132,12 @@ public static partial class SiloForm
     {
         foreach (var side in Fronts())
         {
-            var way = state.Lock == SiloLock.Open ? side.Turned(94).Right : side.Right * -1;
-            var hub = side.At(HubAt, LockUp, BarOut + BarRadius);
-            yield return ThingWear.Touch("lock bar", hub + way * (state.Lock == SiloLock.Broken ? 60 : 180), hub + way * (state.Lock == SiloLock.Broken ? 160 : 460), 70, 0.9);
-            yield return ThingWear.Slide("lock hub", side.At(HubAt, LockUp, BarOut + 30), side.At(HubAt, LockUp, BarOut + 30), 90, 0.8, side.Out);
-            yield return ThingWear.Slide("lock keepers", side.At(KeeperAt, LockUp - 50, 60), side.At(KeeperAt, LockUp + 50, 60), 70, 1, side.Out);
+            var open = state.Lock == SiloLock.Open;
+            var way = open ? side.Turned(94).Right : side.Right * -1;
+            var hub = side.At(HubAt, LockUp, (open ? BarDrawn : BarOut) + BarThick / 2);
+            yield return ThingWear.Touch("lock bar", hub + way * (state.Lock == SiloLock.Broken ? 100 : 180), hub + way * (state.Lock == SiloLock.Broken ? 130 : 460), 70, 0.9);
+            yield return ThingWear.Slide("lock hub", side.At(HubAt, LockUp, (open ? BarDrawn : BarOut) + 40), side.At(HubAt, LockUp, (open ? BarDrawn : BarOut) + 40), 90, 0.8, side.Out);
+            yield return ThingWear.Slide("lock keepers", side.At(KeeperAt, LockUp - 78, 80), side.At(KeeperAt, LockUp + 78, 80), 70, 1, side.Out);
             foreach (var up in new[] { FaceLow, FaceHigh })
             {
                 yield return ThingWear.Knock("cut edge", side.At(-FaceHalf + 80, up, FrontOut), side.At(FaceHalf - 80, up, FrontOut), 60, 0.4);
@@ -153,7 +154,7 @@ public static partial class SiloForm
 
         foreach (var cover in Covers(state.Lock))
         {
-            yield return ThingWear.Touch("lock cover", cover.At(72, 110, 10), cover.At(72, 145, 10), 70, 0.8);
+            yield return ThingWear.Touch("lock cover", cover.At(-80, 108, 10), cover.At(-80, 142, 10), 70, 0.8);
         }
     }
 

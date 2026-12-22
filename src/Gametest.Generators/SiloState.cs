@@ -6,10 +6,10 @@ public enum SiloLock
     /// <summary>The bar is across the vessel.</summary>
     Shut,
 
-    /// <summary>The lock is whole and its bar swung aside.</summary>
+    /// <summary>The lock is whole, and its bar drawn out and swung up in front of the casing.</summary>
     Open,
 
-    /// <summary>The box is broken open and the bar sheared off.</summary>
+    /// <summary>The box is broken open with its cover standing out, and the bar has been sheared off and fallen out.</summary>
     Broken,
 }
 
@@ -37,8 +37,19 @@ public sealed record SiloState
     /// <param name="lock">How the lock is.</param>
     /// <param name="vessel">How the vessel is.</param>
     /// <exception cref="ArgumentException">Something is done before what must come first.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The lock or the vessel is in no state there is.</exception>
     public SiloState(bool isCut, SiloLock @lock, SiloVessel vessel)
     {
+        if (!Enum.IsDefined(@lock))
+        {
+            throw new ArgumentOutOfRangeException(nameof(@lock), @lock, "No lock is so.");
+        }
+
+        if (!Enum.IsDefined(vessel))
+        {
+            throw new ArgumentOutOfRangeException(nameof(vessel), vessel, "No vessel is so.");
+        }
+
         if (!isCut && (@lock != SiloLock.Shut || vessel != SiloVessel.Held))
         {
             throw new ArgumentException("The lock and the vessel are behind the casing.", nameof(isCut));

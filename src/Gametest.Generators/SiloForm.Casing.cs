@@ -51,10 +51,9 @@ public static partial class SiloForm
             if (worked)
             {
                 // Round the hole behind the front of armour.
-                Vec[] On((double U, double V)[] points, double @out) => [.. points.Select(p => face.At(p.U, p.V, @out))];
                 var outer = CutRectangle(-width, width, BaseHigh + gap - 4, Seam - gap, 2);
                 var hole = CutRectangle(-HoleHalf, HoleHalf, HoleLow, HoleHigh, 50);
-                plates.Add(Band(On(outer, 0), On(hole, 0), On(hole, -Thick), On(outer, -Thick)));
+                plates.Add(Band(face.On(outer, 0), face.On(hole, 0), face.On(hole, -Thick), face.On(outer, -Thick)));
             }
             else
             {
@@ -96,10 +95,10 @@ public static partial class SiloForm
             var way = new Vec(l.X, 0, l.Z).Unit();
             return Bar(way * 1340 + Up * up, way * (Post * Math.Sqrt(2)) + Up * up, Up, 70, 70);
         })));
-        yield return new("casing", Join(plates), ThingTreatment.PaintedCasing);
+        yield return new("casing", CarbineShapes.Join(plates), ThingTreatment.PaintedCasing);
         yield return new("shoulder", Shoulder(), ThingTreatment.PaintedCasing);
-        yield return new("casing ribs", Join(ribs), ThingTreatment.PaintedFrame);
-        yield return new("casing bolts", Join(bolts), ThingTreatment.DarkSteel);
+        yield return new("casing ribs", CarbineShapes.Join(ribs), ThingTreatment.PaintedFrame);
+        yield return new("casing bolts", CarbineShapes.Join(bolts), ThingTreatment.DarkSteel);
 
         void Row(Side face, double up) => bolts.AddRange(PlateBolts.Select(u => Bolt(face, u, up, 17, 13)));
     }

@@ -43,18 +43,18 @@ public static partial class SiloForm
             Eight(1112, 632, ShoulderTop + 34), Eight(1112, 632, ShoulderTop + 6), Eight(DrumRadius - 60, 370, ShoulderTop + 6), Eight(DrumRadius - 20, 400, ShoulderTop + 150)), ThingTreatment.PaintedCasing);
         // The way out at the bottom: a flange, a gate and its lever.
         var gate = Side.Level(middle, east.Out);
-        yield return new("gate", Join(
+        yield return new("gate", CarbineShapes.Join([
             Round(middle, Up, 8, (430, 235), (468, 235)),
             Round(middle, Up, 8, (500, 235), (538, 235), (539, 195), (620, 195)),
             Plate(gate, 462, 506, 0, Rectangle(-215, 330, -150, 150)),
-            Plate(gate, 470, 498, 0, Rectangle(320, 520, -22, 22))), ThingTreatment.CastMetal);
+            Plate(gate, 470, 498, 0, Rectangle(320, 520, -22, 22))]), ThingTreatment.CastMetal);
 
         // The wall's upright seams, and the shoes that steer it between the posts.
         Side Around(double degrees) => east.Swung(degrees);
-        yield return new("vessel seams", Join(
+        yield return new("vessel seams", CarbineShapes.Join(
             Quarters.Select(a => Plate(Around(a + 4), DrumRadius - 30, DrumRadius + 11, 0, Rectangle(-42, 42, ShoulderTop + 40, 4232)))
                 .Concat(Quarters.Select(a => Plate(Around(a + 45), DrumRadius - 40, DrumRadius + 96, 0, Rectangle(-55, 55, 4590, 4790))))), ThingTreatment.VesselSteel);
-        yield return new("lugs", Join(new[] { -LugAt, LugAt }.SelectMany(z => new[]
+        yield return new("lugs", CarbineShapes.Join(new[] { -LugAt, LugAt }.SelectMany(z => new[]
         {
             Lug(east.Moved(-z, 5270)), Plate(Side.Level(middle, east.Right).Moved(-z, 0, 5270), 0, 62, 10, Rectangle(-190, 190, -95, 95)),
         })), ThingTreatment.PaintedForHands);
@@ -66,8 +66,7 @@ public static partial class SiloForm
         (double U, double V)[] outline = [(158, 40), (150, 190), (128, 330), (74, 404), (0, 428), (-74, 404), (-128, 330), (-150, 190), (-158, 40), (0, 40)];
         (double U, double V)[] eye = [.. new[] { -45, -10, 25, 58, 90, 122, 155, 190, 225, 270 }
             .Select(a => Math.SinCos(a * Math.PI / 180)).Select(a => (72 * a.Cos, 272 + 72 * a.Sin))];
-        Vec[] On((double U, double V)[] points, double @out) => [.. points.Select(p => side.At(p.U, p.V, @out))];
-        return Band(On(outline, 26), On(eye, 26), On(eye, -26), On(outline, -26));
+        return Band(side.On(outline, 26), side.On(eye, 26), side.On(eye, -26), side.On(outline, -26));
     }
 
     /// <summary>The grille: two flaps from the upper beams to a ridge over the lugs, which are turned over and hang outside when the vessel is free.</summary>
@@ -96,8 +95,8 @@ public static partial class SiloForm
                 .Select(u => Plate(flap, -30, -8, 0, Rectangle(u - 11, u + 11, 40, length - 54))));
         }
 
-        yield return new("grille", Join(flaps), ThingTreatment.Galvanised);
-        yield return new("grille hinges", Join(Worked.SelectMany(w => new[] { -900, 700 }.Select(u =>
+        yield return new("grille", CarbineShapes.Join(flaps), ThingTreatment.Galvanised);
+        yield return new("grille hinges", CarbineShapes.Join(Worked.SelectMany(w => new[] { -900, 700 }.Select(u =>
             Round(Facing(w).At(u, hingeUp - 12, hingeOut - 6), Facing(w).Right, 6, (0, 28), (200, 28))))), ThingTreatment.DarkSteel);
     }
 }

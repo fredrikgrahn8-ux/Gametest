@@ -14,6 +14,13 @@ internal readonly record struct Side(Vec Origin, Vec Right, Vec Up)
     /// <summary>The point so far to the right, up and out.</summary>
     public Vec At(double right, double up, double @out = 0) => Origin + Right * right + Up * up + Out * @out;
 
+    /// <summary>An outline's points, so far out.</summary>
+    public Vec[] On((double U, double V)[] outline, double @out)
+    {
+        var side = this;
+        return [.. outline.Select(p => side.At(p.U, p.V, @out))];
+    }
+
     /// <summary>The side moved so far to the right, up and out.</summary>
     public Side Moved(double right, double up, double @out = 0) => this with { Origin = At(right, up, @out) };
 
@@ -173,24 +180,8 @@ internal static class ThingShapes
         return sum;
     }
 
-    /// <summary>The meshes as one, their indices offset to follow each other.</summary>
-    internal static Mesh Join(params IEnumerable<Mesh> meshes)
-    {
-        var positions = new List<float>();
-        var normals = new List<float>();
-        var indices = new List<int>();
-        foreach (var mesh in meshes)
-        {
-            var offset = positions.Count / 3;
-            positions.AddRange(mesh.Positions);
-            normals.AddRange(mesh.Normals);
-            indices.AddRange(mesh.Indices.Select(i => i + offset));
-        }
-
-        return new Mesh([.. positions], [.. normals], [.. indices]);
-    }
-
     /// <summary>A convex outline with every side moved so far in.</summary>
+    /// <remarks>The same as the private <c>CarbineShapes.Inside</c>, until that is made internal: then this one goes.</remarks>
     internal static (double U, double V)[] Inside((double U, double V)[] outline, double by) =>
         [.. outline.Select((p, i) =>
         {

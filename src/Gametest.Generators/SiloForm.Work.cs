@@ -26,18 +26,21 @@ public static partial class SiloForm
     private const double HatchHalf = 300;
     private const double HatchAt = -110;
 
-    // The lock's bar turns about its hub, and reaches from there to the keeper on the left.
-    private const double HubAt = 235;
-    private const double LockUp = 1290;
-    private const double KeeperAt = -440;
+    // The lock's bar, a broad beam, turns about its hub, and reaches from there to the keeper on the left. It lies inside the
+    // front while that is whole. To be opened it is drawn out on the hub, clear of the keeper and the cut edge, and swung up.
+    private const double HubAt = 184;
+    private const double LockUp = 1315;
+    private const double KeeperAt = -415;
 
     // How far past the keeper's middle the bar goes.
     private const double BarPast = 40;
     private const double BarOut = 82;
-    private const double BarRadius = 48;
+    private const double BarDrawn = 185;
+    private const double BarHigh = 200;
+    private const double BarThick = 70;
 
     // The clamps along the rail, to the left of the bar when it is up.
-    private static readonly double[] ClampsAt = [-330, 60];
+    private static readonly double[] ClampsAt = [-330, 30];
 
     private static (double U, double V)[] FrontRim => CutRectangle(-FrontHalf, FrontHalf, FrontLow, FrontHigh, 100);
 
@@ -48,19 +51,19 @@ public static partial class SiloForm
 
     /// <summary>The plates that the hatches are on, by the middle of their lower edge: in the front, or cut out and leaning to its left.</summary>
     private static Side[] HatchPlates(bool isCut) => [.. Fronts().Select(s => isCut
-        ? s.Moved(-975, BaseHigh - 1, 258).Tipped(-9).Turned(-1.2)
+        ? s.Moved(-975, BaseHigh + 4, 258).Tipped(-12.5).Turned(-1.2)
         : s.Moved(HatchAt, FaceLow, FrontOut))];
 
-    /// <summary>The lock boxes' covers, by the bolt in their lower left corner, which the cover of a broken lock hangs by.</summary>
+    /// <summary>The lock boxes' covers, by the hinge in their lower right corner. That of a broken lock is torn open and stands out from the wall, sagging.</summary>
     private static Side[] Covers(SiloLock how) => [.. Fronts().Select(s => how == SiloLock.Broken
-        ? s.Moved(318, LockUp - 122, 144).Turned(-58).Tipped(7)
-        : s.Moved(318, LockUp - 122, 113))];
+        ? s.Moved(452, LockUp - 120, 113).Swung(-70).Turned(8)
+        : s.Moved(462, LockUp - 125, 113))];
 
     /// <summary>The front as the harvester's owner left it.</summary>
     private static IEnumerable<ThingPart> Shut()
     {
         var sides = Fronts();
-        yield return new("front plates", Join(sides.Select(s => Stack(
+        yield return new("front plates", CarbineShapes.Join(sides.Select(s => Stack(
             s, (-1, FrontRim), (14, FrontRim), (15, Inside(FrontRim, RimWide)), (FrontOut, FrontFace)))), ThingTreatment.PaintedCasing);
         yield return new("front bolts", FrontBolts(sides), ThingTreatment.DarkSteel);
         foreach (var part in Hatch(HatchPlates(false)))
@@ -70,12 +73,12 @@ public static partial class SiloForm
 
         // The lock's outside: a boss with the keyway, beside the hatch, whose bolt goes over the hatch's edge.
         var locks = sides.Select(s => s.Moved(HatchAt + 385, 1420, FrontOut)).ToArray();
-        yield return new("lock boss", Join(locks.SelectMany(s => new[]
+        yield return new("lock boss", CarbineShapes.Join(locks.SelectMany(s => new[]
         {
             Stack(s, (-1, CutRectangle(-78, 78, -120, 120, 34)), (38, CutRectangle(-78, 78, -120, 120, 34)), (52, CutRectangle(-62, 62, -104, 104, 28))),
             Plate(s, 4, 40, 0, Rectangle(-190, -60, -26, 26)),
         })), ThingTreatment.CastMetal);
-        yield return new("keyway", Join(locks.Select(s => Plate(s, 40, 53, 0, Rectangle(-9, 9, -44, 40)))), ThingTreatment.Shade);
+        yield return new("keyway", CarbineShapes.Join(locks.Select(s => Plate(s, 40, 53, 0, Rectangle(-9, 9, -44, 40)))), ThingTreatment.Shade);
     }
 
     private static readonly double[] HingesUp = [300, 750];
@@ -83,7 +86,7 @@ public static partial class SiloForm
     private static readonly double[] BoltsUp = [1200, 2045];
 
     /// <summary>The bolts round the front's rim.</summary>
-    private static Mesh FrontBolts(Side[] sides) => Join(sides.SelectMany(s =>
+    private static Mesh FrontBolts(Side[] sides) => CarbineShapes.Join(sides.SelectMany(s =>
         BoltsAcross.SelectMany(u => new[] { Bolt(s.Moved(0, 0, 14), u, FrontLow + 28, 18, 14), Bolt(s.Moved(0, 0, 14), u, FrontHigh - 28, 18, 14) })
             .Concat(BoltsUp.SelectMany(v => new[] { Bolt(s.Moved(0, 0, 14), 28 - FrontHalf, v, 18, 14), Bolt(s.Moved(0, 0, 14), FrontHalf - 28, v, 18, 14) }))));
 
@@ -91,13 +94,13 @@ public static partial class SiloForm
     private static IEnumerable<ThingPart> Hatch(Side[] plates)
     {
         var door = CutRectangle(-225, 225, 150, 900, 70);
-        yield return new("hatch", Join(plates.Select(p => Stack(p, (-1, door), (20, door), (28, Inside(door, 9))))), ThingTreatment.PaintedCasing);
-        yield return new("hatch hinges", Join(plates.SelectMany(p => HingesUp.SelectMany(up => new[]
+        yield return new("hatch", CarbineShapes.Join(plates.Select(p => Stack(p, (-1, door), (20, door), (28, Inside(door, 9))))), ThingTreatment.PaintedCasing);
+        yield return new("hatch hinges", CarbineShapes.Join(plates.SelectMany(p => HingesUp.SelectMany(up => new[]
         {
             Round(p.At(-240, up - 60, 26), p.Up, 6, (0, 22), (120, 22)),
             Plate(p, 22, 40, 0, Rectangle(-240, -60, up - 24, up + 24)),
         }))), ThingTreatment.DarkSteel);
-        yield return new("hatch handle", Join(plates.SelectMany(p => new[]
+        yield return new("hatch handle", CarbineShapes.Join(plates.SelectMany(p => new[]
         {
             Round(p.At(150, 440, 82), p.Up, 6, (0, 15), (330, 15)),
             Plate(p, 24, 84, 0, Rectangle(140, 160, 460, 480)),
@@ -109,18 +112,10 @@ public static partial class SiloForm
     private static IEnumerable<ThingPart> Opened(SiloState state)
     {
         var sides = Fronts();
-        var cut = Cut();
-        yield return new("front plates", Join(sides.Select(s =>
-        {
-            Vec[] On((double U, double V)[] points, double @out) => [.. points.Select(p => s.At(p.U, p.V, @out))];
-            return Band(On(FrontRim, -1), On(FrontRim, 14), On(Inside(FrontRim, RimWide), 15), On(FrontFace, FrontOut), On(Inside(FrontRim, RimWide + 25), -1));
-        })), ThingTreatment.PaintedCasing);
-        yield return new("cut edge", Join(sides.Select(s =>
-        {
-            Vec[] On((double U, double V)[] points, double @out) => [.. points.Select(p => s.At(p.U, p.V, @out))];
-            var whole = Twice(Inside(FrontFace, -1));
-            return Band(On(whole, FrontOut - 6), On(cut, FrontOut + 2), On(cut, FrontOut - 22));
-        })), ThingTreatment.BurntSteel);
+        var (whole, cut) = (Twice(Inside(FrontFace, -5)), Cut());
+        yield return new("front plates", CarbineShapes.Join(sides.Select(s => Band(
+            s.On(FrontRim, -1), s.On(FrontRim, 14), s.On(Inside(FrontRim, RimWide), 15), s.On(FrontFace, FrontOut), s.On(Inside(FrontRim, RimWide + 25), -1)))), ThingTreatment.PaintedCasing);
+        yield return new("cut edge", CarbineShapes.Join(sides.Select(s => Band(s.On(whole, FrontOut - 6), s.On(cut, FrontOut + 2), s.On(cut, FrontOut - 22)))), ThingTreatment.BurntSteel);
         yield return new("front bolts", FrontBolts(sides), ThingTreatment.DarkSteel);
         foreach (var part in CutOut(sides).Concat(Lock(sides, state.Lock)).Concat(Clamps(sides, state.Vessel)))
         {
@@ -137,7 +132,7 @@ public static partial class SiloForm
     /// <summary>The torch's way along the face's edge: never quite straight.</summary>
     private static (double U, double V)[] Cut()
     {
-        double[] wander = [16, 34, 14, 41, 18, 47, 20, 33, 12, 40, 25, 52];
+        double[] wander = [16, 34, 14, 41, 18, 30, 20, 33, 12, 28, 18, 26];
         return [.. Twice(FrontFace).Select((p, i) =>
         {
             var middle = (FaceLow + FaceHigh) / 2;
@@ -152,11 +147,11 @@ public static partial class SiloForm
     {
         const double tall = 1000;
         var hatches = HatchPlates(true);
-        var strips = sides.Select(s => s.Moved(985, BaseHigh - 1, 250).Tipped(-9.5).Turned(2.5)).ToArray();
+        var strips = sides.Select(s => s.Moved(985, BaseHigh + 6, 249).Tipped(-11.9).Turned(2.5)).ToArray();
         (double U, double V)[] hatch = [(292, tall - 26), (120, tall - 6), (-150, tall), (-288, tall - 10), (-300, 420), (-290, 10), (40, 0), (296, 12)];
         (double U, double V)[] strip = [(160, tall - 30), (30, tall - 8), (-168, tall), (-184, 380), (-172, 4), (20, 0), (180, 14), (186, 560)];
-        yield return new("cut plates", Join(hatches.Select(s => Plate(s, -24, 0, 0, Inside(hatch, 9))).Concat(strips.Select(s => Plate(s, -24, 0, 0, Inside(strip, 9))))), ThingTreatment.PaintedCasing);
-        yield return new("cut plates' edges", Join(hatches.Select(s => Plate(s, -21, -3, 0, hatch)).Concat(strips.Select(s => Plate(s, -21, -3, 0, strip)))), ThingTreatment.BurntSteel);
+        yield return new("cut plates", CarbineShapes.Join(hatches.Select(s => Plate(s, -24, 0, 0, Inside(hatch, 9))).Concat(strips.Select(s => Plate(s, -24, 0, 0, Inside(strip, 9))))), ThingTreatment.PaintedCasing);
+        yield return new("cut plates' edges", CarbineShapes.Join(hatches.Select(s => Plate(s, -21, -3, 0, hatch)).Concat(strips.Select(s => Plate(s, -21, -3, 0, strip)))), ThingTreatment.BurntSteel);
         foreach (var part in Hatch(hatches))
         {
             yield return part;
@@ -166,87 +161,93 @@ public static partial class SiloForm
     /// <summary>The lock: a post behind the casing's hole with a box and a hub on it, a keeper across from it, and the bar.</summary>
     private static IEnumerable<ThingPart> Lock(Side[] sides, SiloLock how)
     {
-        (double U, double V)[] box = CutRectangle(300, 480, LockUp - 140, LockUp + 140, 12);
-        yield return new("lock posts", Join(sides.SelectMany(s => new[]
+        const double half = BarHigh / 2;
+        yield return new("lock posts", CarbineShapes.Join(sides.SelectMany(s => new[]
         {
             Plate(s, -80, -Thick + 2, 0, Rectangle(340, 440, HoleLow - 40, HoleHigh + 40)),
             Plate(s, -80, -Thick + 2, 0, Rectangle(KeeperAt - 50, KeeperAt + 50, HoleLow - 40, HoleHigh + 40)),
-            Plate(s, -Thick, 20, 0, Rectangle(150, 470, LockUp - 130, LockUp + 130)),
+            Plate(s, -Thick, 20, 0, Rectangle(100, 455, LockUp - 130, LockUp + 130)),
         })), ThingTreatment.PaintedFrame);
-        yield return new("lock keepers", Join(sides.SelectMany(s => new[]
+        yield return new("lock keepers", CarbineShapes.Join(sides.SelectMany(s => new[]
         {
-            Plate(s, -Thick, BarOut + 44, 0, Rectangle(KeeperAt - 45, KeeperAt + 45, LockUp - 106, LockUp - BarRadius - 3)),
-            Plate(s, -Thick, BarOut + 44, 0, Rectangle(KeeperAt - 45, KeeperAt + 45, LockUp + BarRadius + 3, LockUp + 106)),
-            Plate(s, -Thick, BarOut - BarRadius - 3, 0, Rectangle(KeeperAt - 44, KeeperAt + 44, LockUp - 60, LockUp + 60)),
+            Plate(s, -Thick, 122, 0, Rectangle(KeeperAt - 45, KeeperAt + 45, LockUp - half - 36, LockUp - half - 5)),
+            Plate(s, -Thick, 122, 0, Rectangle(KeeperAt - 45, KeeperAt + 45, LockUp + half + 5, LockUp + half + 36)),
+            Plate(s, -Thick, BarOut - BarThick / 2 - 4, 0, Rectangle(KeeperAt - 44, KeeperAt + 44, LockUp - half - 10, LockUp + half + 10)),
         })), ThingTreatment.CastMetal);
-        yield return new("lock hub", Join(sides.Select(s => Round(s.At(HubAt, LockUp, 10), s.Out, 8, (0, 78), (BarOut + 48, 70)))), ThingTreatment.CastMetal);
+        var barOut = how == SiloLock.Open ? BarDrawn : BarOut;
+        yield return new("lock hub", CarbineShapes.Join(sides.Select(s => Round(s.At(HubAt, LockUp, 10), s.Out, 8, (0, 111), (barOut + BarThick / 2 + 5, 106)))), ThingTreatment.CastMetal);
 
         // The box is a frame with a floor, so that something is in it when its cover is off.
-        yield return new("lock box", Join(sides.Select(s =>
-        {
-            Vec[] On((double U, double V)[] points, double @out) => [.. points.Select(p => s.At(p.U, p.V, @out))];
-            return Band(On(box, 15), On(box, 112), On(Inside(box, 14), 112), On(Inside(box, 14), 15));
-        })), ThingTreatment.CastMetal);
+        var box = CutRectangle(300, 464, LockUp - 128, LockUp + 128, 12);
+        yield return new("lock box", CarbineShapes.Join(sides.Select(s =>
+            Band(s.On(box, 15), s.On(box, 112), s.On(Inside(box, 14), 112), s.On(Inside(box, 14), 15)))), ThingTreatment.CastMetal);
         var covers = Covers(how);
-        yield return new("lock cover", Join(covers.SelectMany(s => new[]
+        yield return new("lock cover", CarbineShapes.Join(covers.SelectMany(s => new[]
         {
-            Plate(s, -4, 10, 4, CutRectangle(-16, 160, -16, 260, 12)),
-            Bolt(s.Moved(0, 0, 10), 6, 6, 12, 10, square: false), Bolt(s.Moved(0, 0, 10), 138, 238, 12, 10, square: false),
-        })), ThingTreatment.CastMetal);
-        yield return new("keyway", Join(covers.Select(s => Plate(s, 2, 11.5, 0, Rectangle(64, 80, 84, 168)))), ThingTreatment.Shade);
-
+            Plate(s, -4, 10, 4, CutRectangle(-163, 3, -4, 254, 12)),
+            Bolt(s.Moved(0, 0, 10), -18, 16, 12, 10, square: false), Bolt(s.Moved(0, 0, 10), -142, 234, 12, 10, square: false),
+        })), ThingTreatment.PaintedCasing);
+        yield return new("keyway", CarbineShapes.Join(covers.Select(s => Plate(s, 2, 11.5, 0, Rectangle(-88, -72, 84, 166)))), ThingTreatment.Shade);
         if (how == SiloLock.Broken)
         {
-            yield return new("lock works", Join(sides.Select(s => Plate(s, 16, 40, 0, Rectangle(310, 470, LockUp - 130, LockUp + 130)))), ThingTreatment.Shade);
-            yield return new("lock cover's pin", Join(sides.Select(s => Bolt(s.Moved(0, 0, 100), 314, LockUp - 114, 9, 48))), ThingTreatment.DarkSteel);
-            yield return new("lock tumblers", Join(sides.SelectMany(s => new[]
+            yield return new("lock works", CarbineShapes.Join(sides.Select(s => Plate(s, 16, 40, 0, Rectangle(310, 454, LockUp - 118, LockUp + 118)))), ThingTreatment.Shade);
+            yield return new("lock cover's hinge", CarbineShapes.Join(sides.Select(s => Bar(s.At(453, LockUp - 114, 109), s.At(453, LockUp + 90, 109), s.Out, 10, 16))), ThingTreatment.DarkSteel);
+            yield return new("lock tumblers", CarbineShapes.Join(sides.SelectMany(s => new[]
             {
-                Round(s.At(386, LockUp + 64, 38), s.Out, 6, (0, 52), (34, 52)), Round(s.At(406, LockUp - 58, 38), s.Out, 6, (0, 44), (46, 44)),
+                Round(s.At(376, LockUp + 64, 38), s.Out, 6, (0, 52), (34, 52)), Round(s.At(392, LockUp - 58, 38), s.Out, 6, (0, 44), (46, 44)),
             })), ThingTreatment.PolishedSteel);
         }
 
-        // The bar, whose other end is in the keeper, or up, or broken off and dropped.
+        // The bar: in the keeper; or drawn out and up, a little past upright; or a stub, with the rest fallen out over the edge.
         const double whole = HubAt - KeeperAt + BarPast;
-        yield return new("lock bar", Join(sides.SelectMany(s =>
+        const double stub = 150;
+        const double rest = whole - stub - 20;
+        yield return new("lock bar", CarbineShapes.Join(sides.SelectMany(s =>
         {
-            var hub = s.At(HubAt, LockUp, BarOut);
-            var keeper = s.At(KeeperAt - BarPast, LockUp + 6, BarOut);
+            var hub = s.At(HubAt, LockUp, barOut);
             return how switch
             {
-                SiloLock.Shut => new[] { Beam(hub, s.Right * -1, whole) },
-                SiloLock.Open => [Beam(hub, s.Turned(94).Right, whole)],
-                _ => [Beam(hub, s.Right * -1, 190), Beam(keeper, s.Turned(-13).Right, 480)],
+                SiloLock.Shut => new[] { Beam(hub, s.Right * -1, s.Up, whole) },
+                SiloLock.Open => [Beam(hub, s.Turned(94).Right, s.Turned(94).Up, whole)],
+                _ => [Beam(hub, s.Right * -1, s.Up, stub), Beam(Fallen(s).At(0, half, -BarThick / 2), Fallen(s).Right, Fallen(s).Up, rest)],
             };
         })), ThingTreatment.PaintedForHands);
         if (how == SiloLock.Broken)
         {
-            yield return new("bar ends", Join(sides.SelectMany(s =>
+            yield return new("bar ends", CarbineShapes.Join(sides.SelectMany(s => new[]
             {
-                var turned = s.Turned(-13).Right;
-                return new[]
-                {
-                    Round(s.At(HubAt - 180, LockUp, BarOut), s.Right * -1, 8, (0, BarRadius + 2), (30, 22)),
-                    Round(s.At(KeeperAt - BarPast, LockUp + 6, BarOut) + turned * 472, turned, 8, (0, BarRadius + 2), (30, 24)),
-                };
+                Torn(s with { Right = s.Right * -1 }, s.At(HubAt - stub, LockUp, BarOut)),
+                Torn(Fallen(s), Fallen(s).At(rest, half, -BarThick / 2)),
             })), ThingTreatment.BurntSteel);
         }
 
-        static Mesh Beam(Vec from, Vec way, double length) => Round(from, way, 8, (0, BarRadius), (length, BarRadius));
+        static Mesh Beam(Vec from, Vec way, Vec up, double length) => Bar(from, from + way * length, up, BarThick, BarHigh, 9);
+
+        // An end where the bar has been sheared: a little wider than the bar, and then slanting to nothing much.
+        static Mesh Torn(Side side, Vec at) => Stack(
+            new Side(at - side.Right * 6, side.Up, side.Out),
+            (0, Rectangle(-half - 2, half + 2, -BarThick / 2 - 2, BarThick / 2 + 2)), (34, Rectangle(-half + 8, half - 60, -16, 16)));
     }
+
+    /// <summary>
+    /// The bar that has fallen out, by its lower corner to the left: that stands on the ledge, and the bar slants from there up over the opening's
+    /// lower edge, which it leans on.
+    /// </summary>
+    private static Side Fallen(Side side) => side.Moved(-450, BaseHigh + 18.5, 270).Tipped(-18.7).Turned(28);
 
     /// <summary>What the vessel stands on: two rails, on brackets on the casing's sides.</summary>
     private static IEnumerable<ThingPart> Cradle()
     {
-        yield return new("rails", Join(Fronts().Select(s =>
+        yield return new("rails", CarbineShapes.Join(Fronts().Select(s =>
             Plate(s, RailIn - Flat, RailOut - Flat, 0, Rectangle(-850, 850, 1530, RailTop)))), ThingTreatment.PolishedSteel);
-        yield return new("rail brackets", Join(Fronts().SelectMany(s => new[] { -690, 690 }.Select(u =>
+        yield return new("rail brackets", CarbineShapes.Join(Fronts().SelectMany(s => new[] { -690, 690 }.Select(u =>
             Plate(s, RailOut - Flat - 5, 4 - Thick, 0, Rectangle(u - 40, u + 40, 1540, 1680))))), ThingTreatment.PaintedFrame);
     }
 
     /// <summary>At each rail two clamps, whose claws are over the vessel's flange, or up.</summary>
     private static IEnumerable<ThingPart> Clamps(Side[] sides, SiloVessel vessel)
     {
-        yield return new("clamps", Join(sides.SelectMany(s => ClampsAt.SelectMany(u =>
+        yield return new("clamps", CarbineShapes.Join(sides.SelectMany(s => ClampsAt.SelectMany(u =>
         {
             // The claw turns about the block's head.
             var head = s.Moved(u, RailTop + 62, RailOut + 28 - Flat);
