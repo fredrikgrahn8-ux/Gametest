@@ -15,7 +15,7 @@ the concept has not said, it stands under *Asked first* at its stage and is not 
 | **Step** | What exists afterwards that did not exist before. |
 | **The owner plays** | A draft of the sentence (hand-over, section 7). The owner writes the real one; a step with no sentence that can be played is not a step. |
 | **Concept** | The sections the step is read from. |
-| **Where it stands** | Stages 0, A, B and C only: `done: played <date>, #NN, sentences/<name>.feature`, `played, sentence not on main: played <date>, #NN, sentences/<name>.feature`, `does not hold: <date>, #NN`, `built, not yet played: #NN` or `—`. Only the owner's own reply on the step's pull request makes a step played; the AI's report never does. A played step is `done` only once its sentence file is in `sentences/` on `main`, put there by the owner's own hand; until then it is `played, sentence not on main`. `tools/sentences-missing.sh` lists every row that needs a change, and the status pull request after each play session runs it. |
+| **Where it stands** | Stages 0, A, B, C and D only: `done: played <date>, #NN, sentences/<name>.feature`, `played, sentence not on main: played <date>, #NN, sentences/<name>.feature`, `does not hold: <date>, #NN`, `built, not yet played: #NN` or `—`. Only the owner's own reply on the step's pull request makes a step played; the AI's report never does. A played step is `done` only once its sentence file is in `sentences/` on `main`, put there by the owner's own hand; until then it is `played, sentence not on main`. `tools/sentences-missing.sh` lists every row that needs a change, and the status pull request after each play session runs it. |
 
 **Seven rules of the order.**
 
@@ -40,7 +40,7 @@ it. The world widens in stages J, N and P.
 
 ## The stages
 
-The column *Where it stands* exists only for the stages begun (0, A, B and C); stages D to Q get it when they are begun. After each of the owner's play sessions the AI proposes a pull request that updates the column from the owner's reply comments, and the owner merges it.
+The column *Where it stands* exists only for the stages begun (0, A, B, C and D); stages E to Q get it when they are begun. After each of the owner's play sessions the AI proposes a pull request that updates the column from the owner's reply comments, and the owner merges it.
 
 | Stage | What it adds | Steps | The first time the owner can |
 |---|---|---|---|
@@ -104,6 +104,9 @@ A character of our own on generated ground, checked by the server.
 | A9 | The filter by distance: an entity is sent when it is near and taken away when it is not | a player beyond the range is not in my client, and appears whole when near | 16.4, 16.5 | built, not yet played: #52, #54 |
 | A10 | The states at three rates, and others shown 150 ms behind | a distant walker moves smoothly on a line with 100 ms delay and lost packets added | 16.5, 17.10 | built, not yet played: #51, #54 |
 
+*Visual preparation, not a step:* a more detailed carbine is tried as drafts, #131 for its form and #129 for its surface.
+A2 stands as played on 19 December 2026; nothing here is approved or counts toward any step.
+
 *Asked first.* Whether the carbine's trial (A2) should stand before the ground or after stage E. The hand-over
 puts it first after the second milestone; rule 4 above means the game does not wait on it either way.
 
@@ -135,28 +138,28 @@ Rule 5 in code, before anything is worth anything.
 | C4 | Carried weight is heard: load raises the signature and lowers the speed | the buoy hears me sooner with a full backpack | 3.1, 7.3 | done: played 22 December 2026, #89, sentences/backpack-load.feature |
 | C5 | Cells as things: the 1-cell pack and the 10-cell cassette, with a charge that is their value | I hold a cassette and read its charge | 8.2 | done: played 22 December 2026, #90, #91, sentences/cassette-charge.feature |
 | C6 | Burning a cell is a sink: a tool that draws charge destroys money, booked in a lump every few seconds | a hand tool runs down a cell, and the ledger's sum falls by exactly that | 8.2, 16.9 | done: played 22 December 2026, #92, sentences/lamp-burns-cell.feature |
-| C7 | The saving service; a cell server killed and replaced from the last saved state | a server is killed while I carry a crate; I lose a few seconds and nothing else (measurement 6) | 16.9, 16.10 | built, not yet played: #93, #94, #95 |
-| C8 | A hand-over with things carried, and the fencing number refusing a stale server | bots cross the border with crates for an hour while servers are frozen; the sum holds | 16.3, 16.10; measurements 4, 5 | built, not yet played: #96, #97, #98 |
-| C9 | The seventeen places for gear and the three in the hands, with one tool and one suit to put in them | I take a tool in hand from the backpack in a few seconds | 7.3 | built, not yet played: #99, #100 |
+| C7 | The saving service; a cell server killed and replaced from the last saved state | a server is killed while I carry a crate; I lose a few seconds and nothing else (measurement 6) | 16.9, 16.10 | done: played 22 December 2026, #93, #94, #95 (that the economy keeps its crates when restarted is not read by the owner), sentences/cell-server-replaced.feature |
+| C8 | A hand-over with things carried, and the fencing number refusing a stale server | bots cross the border with crates for an hour while servers are frozen; the sum holds | 16.3, 16.10; measurements 4, 5 | done: played 22 December 2026, #96, #97, #98, #113, sentences/cell-server-replaced.feature |
+| C9 | The seventeen places for gear and the three in the hands, with one tool and one suit to put in them | I take a tool in hand from the backpack in a few seconds | 7.3 | done: played 22 December 2026, #99, #100, sentences/gear-hands.feature |
 
 ## D. Field work
 
 Rule 2, and the smaller of the two core mechanics: it needs no enemy.
 
-| # | Step | The owner plays | Concept |
-|---|---|---|---|
-| D1 | A job is steps that belong to the thing; the steps are shown before the work begins | I read four steps, their times and what each will be heard as, before touching the silo | 3.8 |
-| D2 | Hold to work, release to look around; the step stays where it was | I let go, turn the camera, and go on from where I was | 3.8 |
-| D3 | Three ways in every step — fast, quiet, safe — each with its time and its signature | fast is done in seconds and the buoy across the valley hears it; quiet takes minutes and it does not | 3.8, 3.2 |
-| D4 | Fast has a fixed price shown in advance, and the price is booked | the screen says a tenth of the ore is lost, I choose fast, and a tenth is lost | 3.8, rule 9 |
-| D5 | The eight places: the tool in hand gives two named abilities | two buttons change when I change tools | 3.2, 3.7 |
-| D6 | Disturbances that come from the thing's own numbers and the chosen way | the lock starts counting toward an alarm; I answer with the tool's ability, or the alarm goes off | 3.8 |
-| D7 | Tools swapped from the backpack; what is packed is the choice | I meet a disturbance my tool cannot answer and wish I had packed the other one | 3.8 |
-| D8 | The progress lies in the thing: anyone can go on, and a half step is done over | a friend finishes the job I began | 3.8 |
-| D9 | Do it all safely, until something disturbs it | with no one near I start the job and watch the ridge instead | 3.8 |
-| D10 | Several hands: steps done side by side, and one that needs two | two of us do in six minutes what takes one eleven, and the lift waits for both | 3.8 |
-| D11 | **Breaching** whole, as the first kind: the abandoned harvester's silo of the example in 3.8 | I play the example from casing to vessel | 3.8, 3.2 |
-| D12 | **Repair** as the second kind: a damaged thing brought back in steps, with its maximum lowered | I repair the silo's lock I broke, and it is not what it was | 3.8, 8.7 |
+| # | Step | The owner plays | Concept | Where it stands |
+|---|---|---|---|---|
+| D1 | A job is steps that belong to the thing; the steps are shown before the work begins | I read four steps, their times and what each will be heard as, before touching the silo | 3.8 | done: played 22 December 2026, #101, #102, sentences/silo-work.feature |
+| D2 | Hold to work, release to look around; the step stays where it was | I let go, turn the camera, and go on from where I was | 3.8 | done: played 22 December 2026, #102, sentences/silo-work.feature |
+| D3 | Three ways in every step — fast, quiet, safe — each with its time and its signature | fast is done in seconds and the buoy across the valley hears it; quiet takes minutes and it does not | 3.8, 3.2 | done: played 22 December 2026, #103 (the gamepad not yet tried), sentences/silo-work.feature |
+| D4 | Fast has a fixed price shown in advance, and the price is booked | the screen says a tenth of the ore is lost, I choose fast, and a tenth is lost | 3.8, rule 9 | done: played 22 December 2026, #104, sentences/silo-work.feature |
+| D5 | The eight places: the tool in hand gives two named abilities | two buttons change when I change tools | 3.2, 3.7 | done: played 22 December 2026, #105 (the gamepad not yet tried), sentences/silo-work.feature |
+| D6 | Disturbances that come from the thing's own numbers and the chosen way | the lock starts counting toward an alarm; I answer with the tool's ability, or the alarm goes off | 3.8 | done: played 22 December 2026, #106, #107, sentences/silo-work.feature |
+| D7 | Tools swapped from the backpack; what is packed is the choice | I meet a disturbance my tool cannot answer and wish I had packed the other one | 3.8 | built, not yet played: #109 |
+| D8 | The progress lies in the thing: anyone can go on, and a half step is done over | a friend finishes the job I began | 3.8 | built, not yet played: #110 |
+| D9 | Do it all safely, until something disturbs it | with no one near I start the job and watch the ridge instead | 3.8 | built, not yet played: #112 |
+| D10 | Several hands: steps done side by side, and one that needs two | two of us do in six minutes what takes one eleven, and the lift waits for both | 3.8 | built, not yet played: #114, #115 |
+| D11 | **Breaching** whole, as the first kind: the abandoned harvester's silo of the example in 3.8 | I play the example from casing to vessel | 3.8, 3.2 | built, not yet played: #116 |
+| D12 | **Repair** as the second kind: a damaged thing brought back in steps, with its maximum lowered | I repair the silo's lock I broke, and it is not what it was | 3.8, 8.7 | built, not yet played: #117 |
 
 *Asked first.* **The table of the tools' abilities** (3.8 says it is not written): at least the two tools of D5
 and D7, with two named abilities each and the disturbances they answer. *Salvage and loading* waits for a crane
@@ -168,7 +171,9 @@ The six legs of 2.1, once, with what stages A to D built. This is the first thin
 
 *Asked first.* **The interface.** Every new thing the player can do has so far been given a key of its own, and the
 owner finds that this will soon be more than can be learned (the replies on #78 and #92, 21 and 22 December 2026). Before
-E is begun it is settled how things are carried, chosen and used on screen: an inventory, and which few keys remain.
+E is begun it is settled how things are carried, chosen and used on screen: an inventory, and which few keys remain. The
+measure is the owner's (#107, 22 December 2026): as easy to comprehend as possible, so that a second person understands
+what to do and why.
 
 | # | Step | The owner plays | Concept |
 |---|---|---|---|
