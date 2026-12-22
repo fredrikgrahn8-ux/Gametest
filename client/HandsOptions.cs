@@ -17,6 +17,7 @@ internal sealed record HandsOptions
     private const string MixOption = "--hands-mix=";
     private const string ViewOption = "--hands-view=";
     private const string ShoulderView = "shoulder";
+    private const string PlayerView = "player";
 
     /// <summary>Where a picture is to be saved, or null.</summary>
     public string? Picture { get; private init; }
@@ -33,7 +34,7 @@ internal sealed record HandsOptions
     /// <summary>Whether nobody sits at the bench, so that it ends by itself.</summary>
     public bool Ends => Picture is not null || Album is not null || Measures || Checks;
 
-    public HoldPose Pose { get; private init; }
+    public HoldPose Pose { get; private init; } = HoldPose.Ready;
 
     public bool Walks { get; private init; }
 
@@ -47,6 +48,9 @@ internal sealed record HandsOptions
 
     /// <summary>Whether the camera starts over the shoulder.</summary>
     public bool OverShoulder { get; private init; }
+
+    /// <summary>Whether it starts where the match's is.</summary>
+    public bool AsPlayer { get; private init; }
 
     /// <summary>Degrees round and up, and metres; or null.</summary>
     public IReadOnlyList<double>? View { get; private init; }
@@ -72,7 +76,7 @@ internal sealed record HandsOptions
 
             var condition = Given(ConditionOption) is { } used ? (float)Number(used) : line?.Condition ?? usual.Condition;
             var asked = Given(ViewOption);
-            var view = asked == ShoulderView ? null : asked?.Split(',').Select(Number).ToArray();
+            var view = asked is ShoulderView or PlayerView ? null : asked?.Split(',').Select(Number).ToArray();
             if (!(condition is >= 0 and <= 1) || view is { Length: not 3 })
             {
                 throw new FormatException("a condition is from 0 to 1, and a view is three numbers");
@@ -84,11 +88,12 @@ internal sealed record HandsOptions
             {
                 Line = line,
                 Wear = usual with { Condition = condition, Seed = line?.Copy ?? usual.Seed },
-                Pose = Given(PoseOption) is { } pose ? Enum.Parse<HoldPose>(pose, ignoreCase: true) : default,
+                Pose = Given(PoseOption) is { } pose ? Enum.Parse<HoldPose>(pose, ignoreCase: true) : plain.Pose,
                 Time = time,
                 Walks = args.Contains(WalkOption),
                 View = view,
                 OverShoulder = asked == ShoulderView,
+                AsPlayer = asked == PlayerView,
             };
         }
         catch (Exception e) when (e is FormatException or InvalidDataException or ArgumentException or OverflowException)

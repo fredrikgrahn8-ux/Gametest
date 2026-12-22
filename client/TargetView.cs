@@ -72,8 +72,7 @@ public partial class TargetView : VBoxContainer
     private HBoxContainer formSwitch = null!;
     private MixPickers pickers = null!;
     private Button familyButton = null!;
-    private LineEdit mixLine = null!;
-    private Button copyLine = null!;
+    private MixLine mixLine = null!;
     private SubViewportContainer view = null!;
     private TargetStage stage = null!;
     private FamilyView family = null!;
@@ -395,15 +394,8 @@ public partial class TargetView : VBoxContainer
         pickers.AddChild(familyButton);
         lines.AddChild(pickers);
 
-        var said = new HBoxContainer();
-        said.AddThemeConstantOverride("separation", 12);
-        mixLine = new LineEdit { Editable = false, SelectAllOnFocus = true, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        mixLine.AddThemeColorOverride("font_uneditable_color", new Color(1, 1, 1, 0.9f));
-        said.AddChild(mixLine);
-        copyLine = new Button { Text = "copy line" };
-        copyLine.Pressed += () => DisplayServer.ClipboardSet(mixLine.Text);
-        said.AddChild(copyLine);
-        lines.AddChild(said);
+        mixLine = new MixLine();
+        lines.AddChild(mixLine);
 
         var switches = new HFlowContainer();
         switches.AddThemeConstantOverride("h_separation", 28);
@@ -475,9 +467,7 @@ public partial class TargetView : VBoxContainer
         pickers.Offer(showsTarget, reason);
         familyButton.Disabled = !showsTarget;
         familyButton.TooltipText = reason;
-        mixLine.Modulate = new Color(1, 1, 1, showsTarget ? 1f : 0.45f);
-        copyLine.Disabled = !showsTarget;
-        copyLine.TooltipText = reason;
+        mixLine.Offer(showsTarget, reason);
         var toggle = formSwitch.GetChildren().OfType<CheckButton>().Single();
         toggle.Disabled = showsFamily || !HasToday;
         toggle.TooltipText = showsFamily ? "not in the family" : HasToday ? "" : $"there is no {mix.Frame.Name} of today's";

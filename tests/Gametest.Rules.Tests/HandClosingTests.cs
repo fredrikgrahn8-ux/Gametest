@@ -159,4 +159,40 @@ public class HandClosingTests
     [InlineData(1.05f, 0.75f, 0f, 0.56568545f)]
     public void TheDistanceIsToTheNearestPointOfTheTriangle(float x, float y, float z, float distance) =>
         Assert.Equal(distance, HandClosing.Distance(new Vector3(x, y, z), [Vector3.Zero, Vector3.UnitX, Vector3.UnitY]), 5);
+
+    [Fact]
+    public void AFeltFormIsAsFarOffAsItsTriangles()
+    {
+        // Two tubes and a large plate: small triangles, long ones and big ones, felt for from every side and from within.
+        Vector3[] form = [.. Tube(new Vector3(0.05f, 0, 0), 0.02f), .. Tube(new Vector3(-0.04f, 0.03f, 0.06f), 0.005f), .. Plate(new Vector3(0, 0, -0.05f), 0.3f)];
+        var felt = new FeltForm(form);
+        Assert.Equal(form, felt);
+        for (var i = 0; i < 1000; i++)
+        {
+            var point = new Vector3((i % 10) - 4.5f, (i / 10 % 10) - 4.5f, (i / 100) - 4.5f) * 0.03f;
+            Assert.Equal(HandClosing.Distance(point, form), HandClosing.Distance(point, felt), 6);
+        }
+    }
+
+    [Fact]
+    public void AFeltFormOfNothingIsNowhere() => Assert.Equal(float.PositiveInfinity, new FeltForm([]).Distance(Vector3.Zero));
+
+    [Fact]
+    public void ACheekGivesWayUntilItLiesOnTheStock()
+    {
+        // The stock is everything under 0; a small ball is 10 mm in it and a large one 4 mm, and 3 mm is let be.
+        (Vector3, float)[] cheek = [(new Vector3(0, 0, 0), 0.01f), (new Vector3(0.05f, 0.016f, 0), 0.02f)];
+        Assert.Equal(0.007f, HandClosing.GiveWay(cheek, Vector3.UnitY, 0.05f, 0.003f, p => p.Y), 3);
+        // Aslant it has farther to go.
+        var aslant = Vector3.Normalize(new Vector3(1, 1, 0));
+        Assert.Equal(0.007f * MathF.Sqrt(2), HandClosing.GiveWay(cheek, aslant, 0.05f, 0.003f, p => p.Y), 3);
+    }
+
+    [Fact]
+    public void ACheekThatIsFreeStaysAndOneThatCannotComeFreeGoesAllTheWay()
+    {
+        (Vector3, float)[] cheek = [(Vector3.Zero, 0.01f)];
+        Assert.Equal(0, HandClosing.GiveWay(cheek, Vector3.UnitY, 0.05f, 0, p => p.Y + 0.02f), 6);
+        Assert.Equal(0.05f, HandClosing.GiveWay(cheek, Vector3.UnitX, 0.05f, 0, p => p.Y), 6);
+    }
 }

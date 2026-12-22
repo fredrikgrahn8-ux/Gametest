@@ -24,15 +24,12 @@ internal static class HandsAlbum
     private const double MeasureSeconds = 3.5;
     private const double WalkSeconds = 2.3;
 
-    private const string Day = "14:00";
-    private const string Dusk = "17:05";
-
     // From where: the player's place and over the shoulder, or degrees round from behind the figure, degrees up and metres.
     private static readonly (string Name, Action<HandsCamera> Look)[] Views =
     [
         ("player", c => c.AsPlayer()),
         ("shoulder", c => c.Shoulder()),
-        ("front", c => c.Look(150, 8, 2.1)),
+        ("front", c => c.Front()),
         ("right", c => c.Look(-90, 8, 1.9)),
         ("left", c => c.Look(85, 8, 1.9)),
         ("right-hand", c => c.Look(-75, 5, 0.55)),
@@ -53,7 +50,7 @@ internal static class HandsAlbum
         }
 
         await Wait(view, FramesToSettle);
-        foreach (var (hour, named) in new[] { (Day, "day"), (Dusk, "dusk") })
+        foreach (var (hour, named) in new[] { (HandsView.Day, "day"), (HandsView.Dusk, "dusk") })
         {
             view.ShowTime(hour);
             foreach (var pose in Enum.GetValues<HoldPose>())
@@ -67,21 +64,11 @@ internal static class HandsAlbum
             }
         }
 
-        view.ShowTime(Day);
-        view.Walk(true);
-        foreach (var pose in Enum.GetValues<HoldPose>())
-        {
-            view.Hold(pose, atOnce: true);
-            view.Camera.Look(110, 8, 2.6);
-            await WaitSeconds(view, WalkSeconds);
-            await Save($"{Word(pose)}-walk");
-        }
-
-        view.Walk(false);
-        await WaitSeconds(view, 1);
+        view.ShowTime(HandsView.Day);
         foreach (var example in CarbineLibrary.Examples)
         {
             view.Use(CarbineMix.Of(example));
+            await view.Settled;
             foreach (var pose in Enum.GetValues<HoldPose>())
             {
                 view.Hold(pose, atOnce: true);
@@ -91,6 +78,16 @@ internal static class HandsAlbum
                     await Save($"example-{example.Name}-{Word(pose)}-{name}");
                 }
             }
+        }
+
+        // Last, for it turns the figure from the sun.
+        view.Walk(true);
+        foreach (var pose in Enum.GetValues<HoldPose>())
+        {
+            view.Hold(pose, atOnce: true);
+            view.Camera.Look(110, 8, 2.6);
+            await WaitSeconds(view, WalkSeconds);
+            await Save($"{Word(pose)}-walk");
         }
     }
 
@@ -114,6 +111,7 @@ internal static class HandsAlbum
         foreach (var example in CarbineLibrary.Examples)
         {
             view.Use(CarbineMix.Of(example));
+            await view.Settled;
             await All(example.Name);
         }
 
@@ -121,9 +119,11 @@ internal static class HandsAlbum
         foreach (var weapon in CarbineLibrary.Frames.Where(f => f != mix.Frame).Select(CarbineMix.FirstOf).Prepend(mix))
         {
             view.Use(weapon);
+            await view.Settled;
             foreach (var (name, recipe) in Recipes())
             {
                 view.ShowCarbine(recipe);
+                await view.Settled;
                 await All(weapon == mix ? name : $"{weapon.Frame.Name}, {name}");
             }
 
@@ -136,9 +136,9 @@ internal static class HandsAlbum
     {
         foreach (var (what, hour, walks, look) in new (string, string, bool, Action<HandsCamera>)[]
                  {
-                     ("day, standing", Day, false, c => c.AsPlayer()), ("day, walking", Day, true, c => c.AsPlayer()),
-                     ("dusk, standing", Dusk, false, c => c.AsPlayer()), ("over the shoulder", Day, false, c => c.Shoulder()),
-                     ("day, two metres off", Day, false, c => c.Look(150, 8, 2.1)), ("day, close", Day, false, c => c.Look(-75, 5, 0.55)),
+                     ("day, standing", HandsView.Day, false, c => c.AsPlayer()), ("day, walking", HandsView.Day, true, c => c.AsPlayer()),
+                     ("dusk, standing", HandsView.Dusk, false, c => c.AsPlayer()), ("over the shoulder", HandsView.Day, false, c => c.Shoulder()),
+                     ("day, two metres off", HandsView.Day, false, c => c.Look(150, 8, 2.1)), ("day, close", HandsView.Day, false, c => c.Look(-75, 5, 0.55)),
                  })
         {
             look(view.Camera);

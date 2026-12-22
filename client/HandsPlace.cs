@@ -1,18 +1,18 @@
-using Gametest.Rules;
 using Godot;
 
 namespace Gametest.Client;
 
 /// <summary>
-/// Where the figure with the carbine stands: the game's small-world ground, as the match draws it, and the match's own sky,
-/// fog and sun, taken from its scene, at an hour that is chosen.
+/// Where the figure with the carbine stands: the game's small-world ground, as the match draws it, and the match's own light
+/// (<see cref="MatchLight"/>), at an hour that is chosen.
 /// </summary>
 internal sealed class HandsPlace : IDisposable
 {
-    private const string MatchScene = "res://Match.tscn";
-
-    /// <summary>Which way the figure faces, by the match's heading: toward the valley's side, where it rises highest.</summary>
-    public const double StartHeading = 120;
+    /// <summary>
+    /// Which way the figure faces, by the match's heading: so that by day the sun shines on the front of it and on the carbine's right side,
+    /// where the camera begins, with the valley's side behind.
+    /// </summary>
+    public const double StartHeading = 230;
 
     // On the valley's floor, in the world's centimetres. The great ridge itself lies two kilometres off and rises so
     // slowly that nothing is seen of it from here but the horizon.
@@ -37,35 +37,16 @@ internal sealed class HandsPlace : IDisposable
     // The heights are the same every time: they are worked out once, off the main thread, and kept until the game ends.
     private static Task<byte[]>? heights;
 
-    private readonly Godot.Environment sky;
-    private readonly DirectionalLight3D sun;
-    private readonly Basis sceneSun;
-    private readonly bool sceneShadow;
+    private readonly MatchLight light;
     private readonly GroundView ground;
 
     /// <summary>The place in a 3D view of its own; there is no ground before <see cref="Prepare"/> is done.</summary>
     public HandsPlace(Node parent)
     {
-        // The match's scene is made but never put in the tree, so that nothing of it runs: only its light is taken.
-        var match = GD.Load<PackedScene>(MatchScene).Instantiate();
-        try
-        {
-            sky = (Godot.Environment)match.GetNode<WorldEnvironment>("Environment").Environment.Duplicate();
-            sun = match.GetNode<DirectionalLight3D>("Sun");
-            match.RemoveChild(sun);
-            sun.Owner = null;
-        }
-        finally
-        {
-            match.Free();
-        }
-
-        sun.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits;
-        sun.DirectionalShadowSplit1 = NearShadowPart;
-        sun.ShadowBlur = NearShadowBlur;
-        (sceneSun, sceneShadow) = (sun.Basis, sun.ShadowEnabled);
-        parent.AddChild(new WorldEnvironment { Environment = sky });
-        parent.AddChild(sun);
+        light = new MatchLight(parent);
+        light.Sun.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits;
+        light.Sun.DirectionalShadowSplit1 = NearShadowPart;
+        light.Sun.ShadowBlur = NearShadowBlur;
         ground = new GroundView { Name = "Ground" };
         parent.AddChild(ground);
     }
@@ -137,24 +118,7 @@ internal sealed class HandsPlace : IDisposable
     }
 
     /// <summary>The light of a time of day, as the match sets it in clear weather.</summary>
-    public void ShowTime(uint dayMs)
-    {
-        var light = DayLight.At(dayMs);
-        var r = DayLight.SunTurn(light.ElevationDegrees, light.AzimuthDegrees);
-        var turn = new Basis(
-            new Vector3((float)r[0], (float)r[3], (float)r[6]),
-            new Vector3((float)r[1], (float)r[4], (float)r[7]),
-            new Vector3((float)r[2], (float)r[5], (float)r[8]));
-        sun.Basis = turn * sceneSun;
-        sun.LightColor = new Color(light.Sun.Red, light.Sun.Green, light.Sun.Blue);
-        sun.LightEnergy = light.SunEnergy;
-        sun.ShadowEnabled = light.SunShines && sceneShadow;
-        sky.AmbientLightEnergy = light.AmbientEnergy;
-        sky.BackgroundEnergyMultiplier = light.BackgroundEnergy;
-        sky.AmbientLightSkyContribution = light.SkyShare;
-        sky.AmbientLightColor = new Color(DayLight.AmbientColour.Red, DayLight.AmbientColour.Green, DayLight.AmbientColour.Blue);
-        sky.FogLightEnergy = light.FogEnergy;
-    }
+    public void ShowTime(uint dayMs) => light.ShowTime(dayMs);
 
-    public void Dispose() => sky.Dispose();
+    public void Dispose() => light.Dispose();
 }

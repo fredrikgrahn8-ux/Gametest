@@ -14,7 +14,7 @@ internal sealed class WornForm
 {
     // From this angle an edge is sharp, in degrees; and the crevices' grid: its cells and how far it looks, in metres. The
     // cells are just so big that the longest carbine has no more of them than every graphics card takes; for a longer weapon they are larger.
-    private const float CreaseDegrees = 35f;
+    internal const float CreaseDegrees = 35f;
     private const float CreviceCell = 0.0041f;
     private const float CreviceRadius = 0.012f;
     private const float MostCells = 253f;

@@ -13,8 +13,8 @@ internal readonly record struct HandHold(float FromPointMm, float ArmUsed, float
 /// <summary>How well both hands hold the carbine.</summary>
 /// <param name="Right">The right hand.</param>
 /// <param name="Left">The left hand.</param>
-/// <param name="EyeMm">Aiming, how far the eye is from the sight's line, in millimetres.</param>
-/// <param name="SettledMm">How far the carbine was moved in the shoulder for that.</param>
+/// <param name="EyeMm">Aiming, how far the eye is from the sight's line, in millimetres: what the cheek on the stock takes, and what is left.</param>
+/// <param name="SettledMm">How far the carbine was moved in the shoulder for the eye.</param>
 /// <param name="HeadDegrees">How far the head is from upright and straight ahead.</param>
 /// <param name="BehindSightMm">How far behind the sight's rear end the eye is.</param>
 internal readonly record struct WeaponHeld(HandHold Right, HandHold Left, float EyeMm, float SettledMm, float HeadDegrees, float BehindSightMm);
@@ -53,6 +53,9 @@ public partial class WeaponHands : SkeletonModifier3D
         ("RightUpperLeg", "RightLowerLeg", 0.11f), ("RightLowerLeg", "RightFoot", 0.08f), ("LeftUpperLeg", "LeftLowerLeg", 0.11f), ("LeftLowerLeg", "LeftFoot", 0.08f),
     ];
 
+    // The carbine is one more, from its butt to its muzzle.
+    private const float CarbineMetres = 0.03f;
+
     // The head is a ball, so far from its joint.
     private static readonly Vector3 HeadMiddle = new(0, 0.1f, 0.02f);
     private const float HeadMetres = 0.13f;
@@ -73,7 +76,10 @@ public partial class WeaponHands : SkeletonModifier3D
     private int neck;
     private int head;
 
+    private BodyAtRest rest;
+    private HeldForm? carbine;
     private CarbineHold? hold;
+    private CancellationTokenSource? closing;
 
     private WeaponStance from;
     private WeaponStance now;
@@ -106,18 +112,15 @@ public partial class WeaponHands : SkeletonModifier3D
     internal static WeaponHands AddTo(PlaceholderBody body, Node3D weapon)
     {
         var skeleton = body.Skeleton ?? throw new InvalidOperationException("the body is not ready");
+        // The bones first: where one is not there, no node has been made.
+        int Bone(string name) => HandShape.Bone(skeleton, name);
+        var (right, left) = (new HandShape(skeleton, "Right"), new HandShape(skeleton, "Left"));
+        var (rest, neck, head) = (BodyAtRest.Of(skeleton), Bone("Neck"), Bone("Head"));
+        int[] spine = [.. SpineNames.Select(Bone)];
+        (int, int, float)[] rodBones = [.. Rods.Select(rod => (Bone(rod.From), Bone(rod.To), rod.Metres))];
         var hands = new WeaponHands
         {
-            Name = "WeaponHands",
-            body = body,
-            weapon = weapon,
-            right = new HandShape(skeleton, "Right"),
-            left = new HandShape(skeleton, "Left"),
-            spine = [.. SpineNames.Select(name => skeleton.FindBone(name))],
-            neck = skeleton.FindBone("Neck"),
-            head = skeleton.FindBone("Head"),
-            rodBones = [.. Rods.Select(rod => (skeleton.FindBone(rod.From), skeleton.FindBone(rod.To), rod.Metres))],
-            Active = false,
+            Name = "WeaponHands", body = body, weapon = weapon, right = right, left = left, rest = rest, spine = spine, neck = neck, head = head, rodBones = rodBones, Active = false,
         };
         hands.arms = new TwoBoneIK3D { Name = "Arms", Active = false };
         skeleton.AddChild(hands);
@@ -143,20 +146,49 @@ public partial class WeaponHands : SkeletonModifier3D
         return hands;
     }
 
-    /// <summary>Takes this carbine in the hands.</summary>
-    internal void Take(HandsCarbine carbine)
+    /// <summary>
+    /// Takes this carbine in the hands. It is held at once as the one before was, and the hands have closed on it when the task is done: that is
+    /// worked out beside, so that the picture goes on, and is given up when another is taken meanwhile. The first is not held before then.
+    /// </summary>
+    internal async Task Take(HeldForm taken)
     {
-        var skeleton = GetSkeleton();
-        hold = new CarbineHold(skeleton, right, left, carbine);
+        closing?.Cancel();
+        // Not disposed of: what is given up may still look at it, and it holds nothing.
+        closing = new CancellationTokenSource();
+        var unwanted = closing.Token;
+        carbine = taken;
+        hold = hold is null ? null : new CarbineHold(hold, taken);
+        CarbineHold closed;
+        try
+        {
+            closed = await Task.Run(() => new CarbineHold(rest, right, left, taken, unwanted), unwanted);
+        }
+        catch (Exception) when (unwanted.IsCancellationRequested)
+        {
+            // Given up, in whatever words.
+            return;
+        }
 
-        // The poses have moved: what is shown goes there at once.
-        now = from = hold[pose];
-        changed = 1;
-        foreach (var modifier in skeleton.GetChildren().OfType<SkeletonModifier3D>().Where(m => m is WeaponHands || m == arms))
+        if (unwanted.IsCancellationRequested || !IsInstanceValid(this))
+        {
+            return;
+        }
+
+        if (hold is null)
+        {
+            now = from = closed[pose];
+            changed = 1;
+        }
+
+        hold = closed;
+        foreach (var modifier in GetSkeleton().GetChildren().OfType<SkeletonModifier3D>().Where(m => m is WeaponHands || m == arms))
         {
             modifier.Active = true;
         }
     }
+
+    /// <summary>What is still worked out is no longer wanted.</summary>
+    public override void _ExitTree() => closing?.Cancel();
 
     /// <summary>Shows the pose at once, without the way there.</summary>
     internal void Hurry() => changed = 1;
@@ -248,7 +280,7 @@ public partial class WeaponHands : SkeletonModifier3D
         var eye = looks * CarbineHold.RightEye;
         if (now.Sighted > 0)
         {
-            var line = weaponNow * hold!.EyeBehindSight;
+            var line = weaponNow * hold!.EyeAt;
             var ahead = weaponNow.Basis.X;
             var sighted = HandShape.ToGodot(WeaponHold.HeadBehindSight(
                 HandShape.ToNum(root), upright.Length(), upright.Length() * CarbineHold.NeckStretch, HandShape.ToNum(line), HandShape.ToNum(ahead), HandShape.ToNum(eye)));
@@ -258,9 +290,10 @@ public partial class WeaponHands : SkeletonModifier3D
             // What is left, because the figure breathes and no two carbines are alike, the carbine moves in the shoulder.
             var moved = beside.LimitLength(SettleMetres) * now.Sighted;
             weaponNow.Origin += moved;
-            eyeMiss = (beside - moved).Length();
+            var fromSight = at + eye - (weaponNow * hold.BehindSight);
+            eyeMiss = (fromSight - (fromSight.Dot(ahead) * ahead)).Length();
             settled = moved.Length();
-            behindSight = hold.EyeRelief - off.Dot(ahead);
+            behindSight = hold.EyeRelief - fromSight.Dot(ahead);
         }
 
         // The neck is turned the shortest way onto the head's place, and drawn out to it.
@@ -276,7 +309,7 @@ public partial class WeaponHands : SkeletonModifier3D
     {
         TurnHand(skeleton, right, hold!.RightWrist);
         TurnHand(skeleton, left, hold.LeftWrist);
-        hold.Bend(now.Trigger);
+        hold.Bend(skeleton, now.Trigger);
         rods.Clear();
         foreach (var (one, other, metres) in rodBones)
         {
@@ -285,6 +318,7 @@ public partial class WeaponHands : SkeletonModifier3D
 
         var middle = skeleton.GetBoneGlobalPose(head) * HeadMiddle;
         rods.Add((middle, middle, HeadMetres));
+        rods.Add((weaponNow * new Vector3(carbine!.Butt.X, 0, 0), weaponNow * new Vector3(carbine.Muzzle, 0, 0), CarbineMetres));
         // The skeleton itself has its animated pose back when the frame is drawn, so who wants to know is told here.
         if (Watched)
         {
@@ -293,7 +327,7 @@ public partial class WeaponHands : SkeletonModifier3D
         }
     }
 
-    /// <summary>How far a point in the world is from the body's skin, as last drawn and roughly; less than nothing within it.</summary>
+    /// <summary>How far a point in the world is from the body's skin and the carbine, as last drawn and roughly; less than nothing within it.</summary>
     internal float RoomRound(Vector3 point)
     {
         var at = GetSkeleton().GlobalTransform.AffineInverse() * point;

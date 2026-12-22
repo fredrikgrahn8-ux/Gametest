@@ -234,7 +234,8 @@ internal sealed class WornSurfaces : IDisposable
             Grain = 0.05f, Tarnish = 0.15f, Wears = new(1f, 1f, 1f, 0.8f),
         };
 
-    private static ImageTexture3D Texture(byte[] cells, Image.Format format, int bytes, int x, int y, int z)
+    /// <summary>A grid as a three-dimensional texture, slice by slice.</summary>
+    internal static ImageTexture3D Texture(byte[] cells, Image.Format format, int bytes, int x, int y, int z)
     {
         var slices = new Godot.Collections.Array<Image>();
         var slice = x * y * bytes;
@@ -253,7 +254,7 @@ internal sealed class WornSurfaces : IDisposable
         return error == Error.Ok ? texture : throw new InvalidOperationException($"a texture of {x} x {y} x {z} could not be made: {error}");
     }
 
-    private static Vector3 Vector(System.Numerics.Vector3 v) => new(v.X, v.Y, v.Z);
+    internal static Vector3 Vector(System.Numerics.Vector3 v) => new(v.X, v.Y, v.Z);
 
     /// <summary>A body's material with all that comes from the form.</summary>
     private ShaderMaterial NewMaterial(int body)
@@ -278,7 +279,7 @@ internal sealed class WornSurfaces : IDisposable
         return material;
     }
 
-    private static Shader ShaderAt(string path)
+    internal static Shader ShaderAt(string path)
     {
         var shader = GD.Load<Shader>(path) ?? throw new InvalidOperationException($"the shader {path} could not be loaded");
         // Godot only logs a shader that does not compile, and draws it white. One that does has the values below.
@@ -290,6 +291,18 @@ internal sealed class WornSurfaces : IDisposable
     {
         // What has been given for one shader is kept for the next.
         material.Shader = ShaderAt(surface.Coat ? PaintShader : surface.Wood is null ? PlainShader : WoodShader);
+        Give(material, surface);
+        if (surface.Wood is { } wood)
+        {
+            material.SetShaderParameter("ring_colour", new Color(wood.Ring));
+            material.SetShaderParameter("grown_along", Vector(part.Along));
+            material.SetShaderParameter("pith", Pith(part));
+        }
+    }
+
+    /// <summary>The values that every surface has, for any shader made of <c>materials/worn.gdshaderinc</c>.</summary>
+    internal static void Give(ShaderMaterial material, WornSurface surface)
+    {
         material.SetShaderParameter("colour", new Color(surface.Clean.Colour));
         material.SetShaderParameter("metallic", surface.Clean.Metallic);
         material.SetShaderParameter("roughness", surface.Clean.Roughness);
@@ -307,13 +320,6 @@ internal sealed class WornSurfaces : IDisposable
         if (surface.Coat)
         {
             material.SetShaderParameter("primer", new Color(surface.Primer));
-        }
-
-        if (surface.Wood is { } wood)
-        {
-            material.SetShaderParameter("ring_colour", new Color(wood.Ring));
-            material.SetShaderParameter("grown_along", Vector(part.Along));
-            material.SetShaderParameter("pith", Pith(part));
         }
     }
 

@@ -7,7 +7,8 @@ namespace Gametest.Client;
 /// <summary>
 /// One hand of the placeholder's skeleton, as its bones are at rest: where the palm is and where each finger begins, and
 /// how it closes on a form. By Godot's humanoid profile a hand's Y runs to the fingers and its Z out of the palm; its X
-/// is at the thumb's side on the right hand and at the little finger's on the left.
+/// is at the thumb's side on the right hand and at the little finger's on the left. All that it needs of the skeleton is read when it
+/// is made, so that how it closes can be worked out on any thread.
 /// </summary>
 internal sealed class HandShape
 {
@@ -55,7 +56,9 @@ internal sealed class HandShape
         UpperArm = Bone(skeleton, $"{side}UpperArm");
         LowerArm = Bone(skeleton, $"{side}LowerArm");
         Hand = Bone(skeleton, $"{side}Hand");
-        ArmLength = skeleton.GetBoneRest(LowerArm).Origin.Length() + skeleton.GetBoneRest(Hand).Origin.Length();
+        (UpperLength, ForeLength) = (skeleton.GetBoneRest(LowerArm).Origin.Length(), skeleton.GetBoneRest(Hand).Origin.Length());
+        ShoulderAt = skeleton.GetBoneGlobalRest(Shoulder).Origin;
+        FromShoulder = skeleton.GetBoneGlobalRest(UpperArm).Origin - ShoulderAt;
         for (var i = 0; i < Names.Length; i++)
         {
             string[] joints = i == Thumb ? ["Metacarpal", "Proximal", "Distal"] : ["Proximal", "Intermediate", "Distal"];
@@ -77,8 +80,18 @@ internal sealed class HandShape
 
     public int Hand { get; }
 
+    /// <summary>The upper arm's length, and the forearm's.</summary>
+    public float UpperLength { get; }
+
+    public float ForeLength { get; }
+
     /// <summary>From the shoulder's joint to the wrist with the arm straight.</summary>
-    public float ArmLength { get; }
+    public float ArmLength => UpperLength + ForeLength;
+
+    /// <summary>Where the shoulder's bone begins on the body at rest, and from there to the arm's joint.</summary>
+    public Vector3 ShoulderAt { get; }
+
+    public Vector3 FromShoulder { get; }
 
     /// <summary>The palm's middle, from the wrist in the hand's own directions.</summary>
     public Num.Vector3 PalmMiddle => Sided(thumbSide > 0 ? Palm + (RightHolds * Num.Vector3.UnitX) : Palm);
@@ -164,6 +177,7 @@ internal sealed class HandShape
     /// <summary>A turn of the right hand as the left does it, in a mirror across X.</summary>
     private Quaternion Mirrored(Quaternion q) => thumbSide > 0 ? q : new Quaternion(q.X, -q.Y, -q.Z, q.W);
 
-    private static int Bone(Skeleton3D skeleton, string name) =>
+    /// <summary>The number of a bone, which must be there.</summary>
+    public static int Bone(Skeleton3D skeleton, string name) =>
         skeleton.FindBone(name) is >= 0 and var bone ? bone : throw new InvalidOperationException($"the skeleton has no bone {name}");
 }

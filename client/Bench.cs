@@ -8,15 +8,16 @@ namespace Gametest.Client;
 
 /// <summary>
 /// The carbine's test bench, built in code: on the left the form, the eight sliders, the live overall length and
-/// weight, and the buttons Middle, Sheet, Random, Target, In hands and Back; on the right a 3D view from the carbine's right side,
+/// weight, and the buttons Middle, Sheet, Random, Target, In hands, Things and Back; on the right a 3D view from the carbine's right side,
 /// orthographic, lit as the sheet is. It shows one carbine (the sliders' recipe), the twenty recipes of
 /// <c>recipes/carbine.tsv</c> in the sheet's 5 × 4 order, or a hundred random carbines in a 10 × 10 grid. Opened from the
 /// start menu, or by the start option <c>--bench</c>; <c>--bench=random</c> also presses Random once at start and
 /// prints <c>bench: 100 carbines in &lt;ms&gt; ms, &lt;n&gt; floating</c>. Target opens the detailed carbine of the
 /// sliders' recipe in a view of its own (<see cref="TargetView"/>), as <c>--bench=target</c> does; pressed again, or when
 /// another button is pressed, that view is closed and freed. In hands does the same with the detailed carbine in the
-/// hands of the game's figure (<see cref="HandsView"/>), as <c>--bench=hands</c> does. When one of these shows another weapon than a
-/// carbine, the sliders, the length and the weight are that weapon's.
+/// hands of the game's figure (<see cref="HandsView"/>), as <c>--bench=hands</c> does, and Things with what is no weapon, the crates and
+/// the silo (<see cref="ThingsView"/>), as <c>--bench=things</c> does. When the first two show another weapon than a carbine, the sliders, the
+/// length and the weight are that weapon's.
 /// </summary>
 public partial class Bench : Control
 {
@@ -24,6 +25,7 @@ public partial class Bench : Control
     private const string RandomOption = "--bench=random";
     private const string TargetOption = "--bench=target";
     private const string HandsOption = "--bench=hands";
+    private const string ThingsOption = "--bench=things";
     private const float CameraDistanceMetres = 20f;
     private const double SlowSeconds = 5.0;
 
@@ -62,11 +64,16 @@ public partial class Bench : Control
     private int shownCount;
     private TargetView? target;
     private HandsView? hands;
+    private ThingsView? things;
 
     // What the detailed carbine was made of when a view of it was last closed, how used it was, and which copy; null before that.
     private (CarbineMix Mix, Wear Wear)? left;
+
+    // The same of the things.
+    private Wear? lastThingsWear;
     private Button targetButton = null!;
     private Button handsButton = null!;
+    private Button thingsButton = null!;
     private OptionButton forms = null!;
 
     // The sliders are being put where they are to stand, and nobody has moved them.
@@ -103,10 +110,14 @@ public partial class Bench : Control
         {
             Callable.From(() => OpenHands(scripted: true)).CallDeferred();
         }
+        else if (given == ThingsOption)
+        {
+            Callable.From(() => OpenThings(scripted: true)).CallDeferred();
+        }
         else if (given is not null)
         {
-            GD.PrintErr($"bench: unknown option '{given}' (the bench is started with --bench, --bench=random, --bench=target or --bench=hands)");
-            status.Text = $"Unknown option {given}: only --bench, --bench=random, --bench=target and --bench=hands.";
+            GD.PrintErr($"bench: unknown option '{given}' (the bench is started with --bench, --bench=random, --bench=target, --bench=hands or --bench=things)");
+            status.Text = $"Unknown option {given}: only --bench, --bench=random, --bench=target, --bench=hands and --bench=things.";
             status.AddThemeColorOverride("font_color", Colors.Red);
         }
     }
@@ -175,8 +186,10 @@ public partial class Bench : Control
         lines.AddChild(overall);
         lines.AddChild(weight);
 
-        var buttons = new HBoxContainer();
-        buttons.AddThemeConstantOverride("separation", 8);
+        // In two rows: the panel is as narrow as it was.
+        var buttons = new HFlowContainer();
+        buttons.AddThemeConstantOverride("h_separation", 8);
+        buttons.AddThemeConstantOverride("v_separation", 8);
         buttons.AddChild(NewButton("Middle", OnMiddlePressed));
         buttons.AddChild(NewButton("Sheet", ShowSheet));
         buttons.AddChild(NewButton("Random", () => _ = PressRandom(print: false)));
@@ -186,6 +199,9 @@ public partial class Bench : Control
         handsButton = new Button { Text = "In hands", ToggleMode = true };
         handsButton.Toggled += OnHandsToggled;
         buttons.AddChild(handsButton);
+        thingsButton = new Button { Text = "Things", ToggleMode = true };
+        thingsButton.Toggled += OnThingsToggled;
+        buttons.AddChild(thingsButton);
         buttons.AddChild(NewButton("Back", () => StartMenu.ReturnFromBench(this)));
         lines.AddChild(buttons);
 
@@ -269,6 +285,19 @@ public partial class Bench : Control
         }
     }
 
+    private void OnThingsToggled(bool on)
+    {
+        if (on)
+        {
+            OpenThings(scripted: false);
+        }
+        else
+        {
+            CloseTarget();
+            ShowSingle();
+        }
+    }
+
     /// <summary>The detailed carbine in the figure's hands, in place of the bench's own view.</summary>
     private void OpenHands(bool scripted)
     {
@@ -283,7 +312,17 @@ public partial class Bench : Control
         ShowSingle();
     }
 
-    /// <summary>Closes the view of the detailed carbine that is open, on its own or in hands.</summary>
+    /// <summary>The crates and the silo, in place of the bench's own view. The sliders are the carbine's: to move one goes back to it.</summary>
+    private void OpenThings(bool scripted)
+    {
+        Clear(SingleFrame);
+        view.Visible = false;
+        thingsButton.SetPressedNoSignal(true);
+        things = new ThingsView(scripted, lastThingsWear);
+        view.GetParent().AddChild(things);
+    }
+
+    /// <summary>Closes the view that is open in place of the bench's own: the detailed carbine's, on its own or in hands, or the things'.</summary>
     private void CloseTarget()
     {
         if (target is not null)
@@ -298,11 +337,19 @@ public partial class Bench : Control
             hands.Free();
         }
 
+        if (things is not null)
+        {
+            lastThingsWear = things.Worn;
+            things.Free();
+        }
+
         target = null;
         hands = null;
+        things = null;
         view.Visible = true;
         targetButton.SetPressedNoSignal(false);
         handsButton.SetPressedNoSignal(false);
+        thingsButton.SetPressedNoSignal(false);
         OfferForms();
         Speak();
     }

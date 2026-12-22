@@ -35,9 +35,10 @@ public static class MeshAdapter
 
     /// <summary>
     /// The same of a mesh whose points know their edges, for <c>materials/worn.gdshaderinc</c>: CUSTOM0 and CUSTOM1 hold
-    /// the edges one to four, CUSTOM2 their half lengths and CUSTOM3 what is beyond them, as whole floats.
+    /// the edges one to four, CUSTOM2 their half lengths and CUSTOM3 what is beyond them, as whole floats. With
+    /// <paramref name="plates"/>, of the same mesh, UV and UV2 hold how far a point is from its plate's borders, and COLOR's red its number of chance and green whether it is a flat sheet.
     /// </summary>
-    public static ArrayMesh ToArrayMesh(EdgedMesh mesh)
+    public static ArrayMesh ToArrayMesh(EdgedMesh mesh, ThingPlates? plates = null)
     {
         ArgumentNullException.ThrowIfNull(mesh);
         var (vertices, normals) = Vectors(mesh.Positions, mesh.Normals);
@@ -56,6 +57,21 @@ public static class MeshAdapter
         arrays[(int)Godot.Mesh.ArrayType.Custom1] = mesh.EdgesThreeAndFour;
         arrays[(int)Godot.Mesh.ArrayType.Custom2] = mesh.HalfLengths;
         arrays[(int)Godot.Mesh.ArrayType.Custom3] = mesh.FacesBeyond;
+        if (plates is not null)
+        {
+            var (down, across, lots) = (new Vector2[vertices.Length], new Vector2[vertices.Length], new Color[vertices.Length]);
+            for (var i = 0; i < vertices.Length; i++)
+            {
+                down[i] = new Vector2(plates.Borders[i * 4], plates.Borders[i * 4 + 1]);
+                across[i] = new Vector2(plates.Borders[i * 4 + 2], plates.Borders[i * 4 + 3]);
+                lots[i] = new Color(plates.Lots[i], plates.Flat[i], 0);
+            }
+
+            arrays[(int)Godot.Mesh.ArrayType.TexUV] = down;
+            arrays[(int)Godot.Mesh.ArrayType.TexUV2] = across;
+            arrays[(int)Godot.Mesh.ArrayType.Color] = lots;
+        }
+
         const long floats = (long)Godot.Mesh.ArrayCustomFormat.RgbaFloat;
         const long formats = (floats << (int)Godot.Mesh.ArrayFormat.FormatCustom0Shift)
             | (floats << (int)Godot.Mesh.ArrayFormat.FormatCustom1Shift)

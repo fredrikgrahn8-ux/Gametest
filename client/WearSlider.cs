@@ -4,7 +4,7 @@ using Godot;
 namespace Gametest.Client;
 
 /// <summary>
-/// How used the detailed carbine is, on the bench: the slider for the condition with its marks under it, its number, and
+/// How used what is shown on the bench is, the detailed carbine or a thing: the slider for the condition with its marks under it, its number, and
 /// the button for another copy.
 /// </summary>
 public partial class WearSlider : HBoxContainer
@@ -68,7 +68,7 @@ public partial class WearSlider : HBoxContainer
     /// <summary>The slider was moved, or another copy was asked for.</summary>
     internal event Action<Wear>? Changed;
 
-    /// <summary>How used the carbine is, and which copy.</summary>
+    /// <summary>How used it is, and which copy.</summary>
     internal Wear Worn { get; private set; }
 
     /// <summary>Whether it can be moved; where not, why.</summary>
