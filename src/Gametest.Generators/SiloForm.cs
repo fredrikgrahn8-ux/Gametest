@@ -49,6 +49,11 @@ public static partial class SiloForm
     private const double FirstRung = 340;
     private const double RungPitch = 290;
 
+    // The pipe on the south side: where it is along the side, the middle of its upper end, and how far north that comes.
+    private const double PipeAt = 330;
+    private const double PipeTop = 4220;
+    private const double PipeEnd = -985;
+
     private static readonly Vec East = new(1, 0, 0);
     private static readonly Vec North = new(0, 0, 1);
 
@@ -72,6 +77,7 @@ public static partial class SiloForm
             .. Top(state),
             .. Ladder(),
             new("feed pipe", FeedPipe(), ThingTreatment.PaintedFrame),
+            new("feed pipe's bore", Round(new Vec(PipeAt, PipeTop, PipeEnd - 20), North, 6, (0, 84), (21, 84)), ThingTreatment.Shade),
         ];
     }
 
@@ -142,18 +148,19 @@ public static partial class SiloForm
             Bar(side.At(-half, FirstRung + RungPitch * i, @out), side.At(half, FirstRung + RungPitch * i, @out), Up + North, 24, 24))), ThingTreatment.Galvanised);
     }
 
-    /// <summary>The pipe that the harvester filled it through, from a blind flange at the height of a hand to the vessel's shoulder.</summary>
+    /// <summary>The pipe that the harvester filled it through, from a blind flange at the height of a hand to a coupling on the vessel's side.</summary>
     private static Mesh FeedPipe()
     {
         const double at = -1290;
-        const double along = 330;
-        Vec P(double up, double @out) => new(along, up, @out);
+        Vec P(double up, double @out) => new(PipeAt, up, @out);
         return CarbineShapes.Join(
         [
-            Sweep.Along([Metres(P(1080, at)), Metres(P(4000, at)), Metres(P(4150, at + 60)), Metres(P(4220, at + 190)), Metres(P(4220, -966))], Profiles.Ellipse(0.23f, 0.23f, 8), Crease, North.ToVector3()),
+            Sweep.Along([Metres(P(1080, at)), Metres(P(3985, at)), Metres(P(4098, at + 22)), Metres(P(4186, at + 97)), Metres(P(PipeTop, at + 215)), Metres(P(PipeTop, PipeEnd - 4))], Profiles.Ellipse(0.23f, 0.23f, 8), Crease, North.ToVector3()),
             Round(P(1040, at), Up, 8, (0, 155), (50, 155)),
             Round(P(2700, at), Up, 8, (0, 155), (60, 155)),
-            Round(P(4220, -1002), North, 8, (0, 165), (40, 165)),
+            // Its half of the coupling, which stays when the vessel is lifted from it, and what it hangs in then.
+            Round(P(PipeTop, PipeEnd - 32), North, 8, (0, 168), (32, 168)),
+            Bar(P(4060, at - 20), P(TopLow + 40, at - 20), North, 40, 14),
             Bar(P(Seam, at), P(Seam, 10 - Flat), Up, 120, 50),
             Bar(P(3130, at), P(3130, 10 - Flat), Up, 120, 50),
         ]);

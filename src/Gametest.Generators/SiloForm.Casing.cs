@@ -16,7 +16,7 @@ public static partial class SiloForm
     private const double ShoulderTop = 3262;
 
     // Where the bolts are along the broad plates.
-    private static readonly double[] PlateBolts = [-690, -230, 230, 690];
+    private static readonly double[] PlateBolts = [-690, 0, 690];
 
     /// <summary>The eight sides, each with half its width, and whether it is one of the two that are worked on.</summary>
     private static IEnumerable<(Side Face, double Half, bool Worked)> CasingSides()

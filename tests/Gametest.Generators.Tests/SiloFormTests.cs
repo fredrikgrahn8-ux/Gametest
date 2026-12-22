@@ -13,12 +13,12 @@ public class SiloFormTests
     private static readonly Vector3[] Worked = [Vector3.UnitX, -Vector3.UnitX];
 
     // What a closed front shows, what a freed vessel must be clear of, and what no job touches.
-    private static readonly string[] Front = ["front plates", "hatch", "hatch handle", "lock boss", "keyway"];
+    private static readonly string[] Front = ["front plates", "hatch", "hatch handle", "lock boss", "boss keyway"];
     private static readonly string[] Held = ["clamps", "casing", "shoulder", "casing ribs", "frame", "grille", "ladder", "feed pipe", "rail brackets", "lock bar"];
     private static readonly string[] Shell = ["casing", "shoulder", "front plates"];
     private static readonly string[] Inside = ["rails", "clamps", "lock box", "lock hub", "lock cover", "lock works", "lock tumblers", "lock bar", "bar ends", "vessel"];
     private static readonly string[] Near = ["cut edge", "lock keepers"];
-    private static readonly string[] WithThem = ["cut plates", "hatch", "hatch hinges", "hatch handle", "bar ends"];
+    private static readonly string[] WithThem = ["cut plates", "hatch", "hatch hinges", "hatch handle", "bar ends", "lock boss", "boss keyway"];
     private static readonly string[] Bare = ["lock keepers", "lock box", "lock hub", "lock cover", "lock bar", "bar ends", "lock tumblers"];
     private static readonly string[] Untouched = ["feet", "frame", "anchor bolts", "casing", "shoulder", "casing ribs", "casing bolts", "ladder", "rungs", "feed pipe"];
 
@@ -87,7 +87,7 @@ public class SiloFormTests
                 Assert.InRange(at.Y, 0.9f, 1.75f);
                 // An arm's length from one who stands within reach, half a metre from the box, and nothing is in the way.
                 Assert.InRange(Vector3.Distance(at, 2 * way + 1.4f * Vector3.UnitY), 0, 0.95f);
-                Assert.Contains(Seen(SiloState.Closed, 2.6f * way + Eye * Vector3.UnitY, at), new[] { name, "keyway" });
+                Assert.Contains(Seen(SiloState.Closed, 2.6f * way + Eye * Vector3.UnitY, at), new[] { name, "boss keyway" });
             }
         }
 
@@ -299,6 +299,34 @@ public class SiloFormTests
         var parts = SiloForm.Build(States[i]).ToDictionary(p => p.Name, p => new MeshGeometry.Solid(p.Mesh));
         Assert.Equal(States[i].IsCut, parts.ContainsKey("clamps"));
         Assert.False(States[i].IsCut && MeshGeometry.Meet(parts["clamps"], parts["lock posts"]));
+    }
+
+    /// <summary>What has been cut out carries all that was on the front: the hatch on the one piece, the outer lock on the other, with its bolt still out.</summary>
+    [Theory]
+    [MemberData(nameof(Indexes))]
+    public void TheOuterLockIsOnTheFrontOrOnThePieceThatWasCutOutOfIt(int i)
+    {
+        var parts = SiloForm.Build(States[i]).ToDictionary(p => p.Name, p => p.Mesh);
+        var plates = MeshGeometry.Pieces(parts[States[i].IsCut ? "cut plates" : "front plates"]).Select(m => new MeshGeometry.Solid(m)).ToArray();
+        var bosses = MeshGeometry.Pieces(parts["lock boss"]).Select(m => new MeshGeometry.Solid(m)).ToArray();
+        Assert.Equal(4, bosses.Length);
+        Assert.Equal(2, bosses.Count(b => plates.Any(p => MeshGeometry.Meet(b, p))));
+        Assert.Equal(2, MeshGeometry.Pieces(parts["boss keyway"]).Length);
+    }
+
+    /// <summary>The pipe ends in its half of a coupling, and the vessel has the other half: they part when it is moved.</summary>
+    [Theory]
+    [MemberData(nameof(Indexes))]
+    public void ThePipeEndsInACoupling(int i)
+    {
+        var end = Pieces(States[i], "feed pipe").Where(b => b.Min.Y > 4 && b.Max.Y < 4.5f && b.Max.X - b.Min.X > 0.3f).MaxBy(b => b.Max.Z);
+        Assert.InRange(end.Max.X - end.Min.X, 0.32f, 0.35f);
+        var parts = SiloForm.Build(States[i]).ToDictionary(p => p.Name, p => p.Mesh);
+        Assert.Equal(States[i].Vessel != SiloVessel.Gone, parts.TryGetValue("coupling", out var other));
+        if (other is not null && States[i].Vessel == SiloVessel.Held)
+        {
+            Assert.InRange(new MeshGeometry.Solid(other).Box.Min.Z - end.Max.Z, 0.0001f, 0.02f);
+        }
     }
 
     [Fact]

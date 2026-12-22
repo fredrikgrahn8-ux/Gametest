@@ -133,13 +133,13 @@ public static partial class SiloForm
                 yield return ThingWear.Dirt("hatch", plate.At(-150, up - 30, 28), plate.At(-150, up - 140, 28), 40, 0.8);
             }
 
-            if (!state.IsCut)
-            {
-                var boss = plate.Moved(385, 320);
-                yield return ThingWear.Touch("lock boss", boss.At(0, 20, 50), boss.At(0, -20, 50), 70, 0.9);
-                yield return ThingWear.Slide("lock boss", boss.At(-180, 0, 40), boss.At(-80, 0, 40), 40, 1, boss.Right);
-                yield return ThingWear.Dirt("front plates", boss.At(0, -130), boss.At(4, -300), 60, 0.9);
-            }
+        }
+
+        foreach (var boss in Bosses(state.IsCut))
+        {
+            yield return ThingWear.Touch("lock boss", boss.At(0, 20, 50), boss.At(0, -20, 50), 70, 0.9);
+            yield return ThingWear.Slide("lock boss", boss.At(-180, 0, 40), boss.At(-80, 0, 40), 40, 1, boss.Right);
+            yield return ThingWear.Dirt(state.IsCut ? "cut plates" : "front plates", boss.At(0, -130), boss.At(4, -300), 60, 0.9);
         }
     }
 

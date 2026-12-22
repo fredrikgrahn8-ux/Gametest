@@ -34,9 +34,9 @@ public static partial class SiloForm
     {
         var (middle, east) = VesselAt(state.Vessel);
         yield return new("vessel", Round(middle, Up, 20,
-            (600, 190), (1620, 930), (RailTop + 1, DrumRadius), (RailTop + 2, FlangeRadius), (RailTop + 38, FlangeRadius), (RailTop + 39, DrumRadius),
+            (600, 190), (1620, 930), (RailTop + 2, FlangeRadius), (RailTop + 38, FlangeRadius), (RailTop + 39, DrumRadius),
             (4230, DrumRadius), (4231, DrumRadius + 14), (4310, DrumRadius + 14), (4311, DrumRadius - 8), (5010, DrumRadius - 8),
-            (5130, 890), (5230, 740), (5300, 500), (5325, 250)), ThingTreatment.VesselSteel);
+            (5130, 890), (5245, 690), (5325, 250)), ThingTreatment.VesselSteel);
         // A skirt that keeps the rain out of the casing, with the casing's own eight sides: it tells that the vessel has been turned.
         Vec[] Eight(double flat, double half, double up) => [.. Plan(flat, half, up).Select(p => east.At(-p.Z, p.Y, p.X))];
         yield return new("skirt", Band(
@@ -45,9 +45,12 @@ public static partial class SiloForm
         var gate = Side.Level(middle, east.Out);
         yield return new("gate", CarbineShapes.Join([
             Round(middle, Up, 8, (430, 235), (468, 235)),
-            Round(middle, Up, 8, (500, 235), (538, 235), (539, 195), (620, 195)),
+            Round(middle, Up, 8, (500, 235), (620, 200)),
             Plate(gate, 462, 506, 0, Rectangle(-215, 330, -150, 150)),
             Plate(gate, 470, 498, 0, Rectangle(320, 520, -22, 22))]), ThingTreatment.CastMetal);
+
+        // Its half of the pipe's coupling, on a short neck, a hair from the pipe's own.
+        yield return new("coupling", Round(east.At(-PipeEnd - 7, PipeTop, PipeAt), east.Right * -1, 8, (0, 168), (28, 168), (110, 112)), ThingTreatment.CastMetal);
 
         // The wall's upright seams, and the shoes that steer it between the posts.
         Side Around(double degrees) => east.Swung(degrees);
@@ -97,6 +100,6 @@ public static partial class SiloForm
 
         yield return new("grille", CarbineShapes.Join(flaps), ThingTreatment.Galvanised);
         yield return new("grille hinges", CarbineShapes.Join(Worked.SelectMany(w => new[] { -900, 700 }.Select(u =>
-            Round(Facing(w).At(u, hingeUp - 12, hingeOut - 6), Facing(w).Right, 6, (0, 28), (200, 28))))), ThingTreatment.DarkSteel);
+            Bar(Facing(w).At(u, hingeUp - 12, hingeOut - 6), Facing(w).At(u + 200, hingeUp - 12, hingeOut - 6), Up + Facing(w).Out, 48, 48)))), ThingTreatment.DarkSteel);
     }
 }
