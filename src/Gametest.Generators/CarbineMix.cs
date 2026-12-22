@@ -38,7 +38,7 @@ public sealed record CarbineMix(CarbineParts Parts, CarbineFinish Finish)
 /// <summary>
 /// One short line of text that says how to make what the bench shows again, to write down or to paste in a comment: a name, the
 /// frame's key when it is not the carbine's, the parts' and the finish's keys, how used it is, which copy when that is not the first, and those of the bench's sliders that do not stand in the
-/// middle, in their own units. Such as <c>heavy: stock-solid, handguard-ribbed, sight-guarded, muzzle-square, finish-dark-grey, 0.35, barrel 440</c>. For
+/// middle, in the shown weapon's own millimetres. Such as <c>heavy: stock-solid, handguard-ribbed, sight-guarded, muzzle-square, finish-dark-grey, 0.35, barrel 440</c>. For
 /// the whole family it is <c>family: </c> and the examples' names, and then the same.
 /// </summary>
 /// <param name="Mix">What the carbine is made of; for the family the standard.</param>
@@ -54,15 +54,16 @@ public sealed record CarbineLine(CarbineMix Mix, CarbineRecipe Recipe, float? Co
     /// <summary>The line. <see cref="Read"/> gives the same back.</summary>
     public string Write()
     {
-        var middle = CarbineBench.Middle();
+        // A family's lengths are the carbine's, since they are asked of all its weapons; else they are the shown weapon's own.
+        var range = IsFamily ? WeaponRange.Carbine : Mix.Frame.Range;
+        var (own, usual) = (range.As(Recipe).Numbers(), range.Usual.Numbers());
         IEnumerable<string> made = IsFamily ? CarbineLibrary.Examples.Select(e => e.Name) : [.. Mix.Frame == CarbineTarget.Frame ? [] : new[] { Mix.Frame.Key }, .. Mix.Parts.Keys, Mix.Finish.Key];
         var words = made
             .Append(Condition is { } used ? string.Create(CultureInfo.InvariantCulture, $"{used:F2}") : "")
             .Append(Copy is null or 1 ? "" : string.Create(CultureInfo.InvariantCulture, $"{CopyWord} {Copy}"))
-            .Concat(CarbineBench.Sliders.Where(s => CarbineBench.ValueOf(Recipe, s.Key) != CarbineBench.ValueOf(middle, s.Key)).Select(Length));
+            .Concat(CarbineBench.Sliders.Select((slider, i) => own[i] == usual[i] ? "" : Length(slider, own[i])));
         return $"{(IsFamily ? FamilyName : Mix.Example?.Name ?? CarbineMix.OwnName)}: {string.Join(", ", words.Where(w => w.Length > 0))}";
-        string Length(BenchSlider slider) => string.Create(
-            CultureInfo.InvariantCulture, $"{slider.Key} {CarbineBench.ValueOf(Recipe, slider.Key) / (decimal)slider.Scale:0.#}");
+        static string Length(BenchSlider slider, int value) => string.Create(CultureInfo.InvariantCulture, $"{slider.Key} {value / (decimal)slider.Scale:0.#}");
     }
 
     /// <summary>
@@ -100,7 +101,7 @@ public sealed record CarbineLine(CarbineMix Mix, CarbineRecipe Recipe, float? Co
 
         if (isFamily)
         {
-            return new(CarbineMix.Of(CarbineLibrary.Examples[0]), read.Recipe, read.Condition, read.Copy, IsFamily: true);
+            return new(CarbineMix.Of(CarbineLibrary.Examples[0]), read.RecipeFor(WeaponRange.Carbine), read.Condition, read.Copy, IsFamily: true);
         }
 
         var example = Named(name);
@@ -114,7 +115,7 @@ public sealed record CarbineLine(CarbineMix Mix, CarbineRecipe Recipe, float? Co
         // The example's own parts, but for those that are told; without one, the default ones.
         var parts = read.Parts.Aggregate(example?.Parts ?? CarbineParts.Stored(), (all, part) => all.With(part));
         var mix = new CarbineMix(parts, read.Finish ?? example?.Finish ?? CarbineLibrary.Finishes[0]) { Frame = read.Frame ?? example?.Frame ?? CarbineTarget.Frame };
-        return new(mix, read.Recipe, read.Condition, read.Copy);
+        return new(mix, read.RecipeFor(mix.Frame.Range), read.Condition, read.Copy);
     }
 
     private static CarbineExample? Named(string name) => CarbineLibrary.Examples.FirstOrDefault(e => e.Name == name);
@@ -122,15 +123,13 @@ public sealed record CarbineLine(CarbineMix Mix, CarbineRecipe Recipe, float? Co
     /// <summary>What the words of a line have told so far, each thing once.</summary>
     private sealed class Words(string line)
     {
-        private readonly HashSet<string> lengths = [];
+        private readonly Dictionary<string, string> lengths = [];
 
         public List<CarbinePart> Parts { get; } = [];
 
         public CarbineFinish? Finish { get; private set; }
 
         public WeaponFrame? Frame { get; private set; }
-
-        public CarbineRecipe Recipe { get; private set; } = CarbineBench.Middle();
 
         public float? Condition { get; private set; }
 
@@ -171,8 +170,7 @@ public sealed record CarbineLine(CarbineMix Mix, CarbineRecipe Recipe, float? Co
             }
             else if (rest.Length > 0 && CarbineBench.Sliders.FirstOrDefault(s => s.Key == first) is { } slider)
             {
-                Once(lengths.Add(first), word);
-                Recipe = CarbineBench.With(Recipe, first, Value(slider, rest));
+                Once(lengths.TryAdd(slider.Key, rest), word);
             }
             else if (rest.Length == 0 && decimal.TryParse(word, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var used) && used is >= 0 and <= 1)
             {
@@ -185,17 +183,29 @@ public sealed record CarbineLine(CarbineMix Mix, CarbineRecipe Recipe, float? Co
             }
             else
             {
-                throw new FormatException($"'{word}' in '{line}' is no part, finish, copy, length or condition from 0 to 1. A decimal has a point, such as 0.65");
+                throw new FormatException($"'{word}' in '{line}' is no frame, part, finish, copy, length or condition from 0 to 1. A decimal has a point, such as 0.65");
             }
         }
 
-        private int Value(BenchSlider slider, string text) =>
+        /// <summary>The recipe that asks these lengths of a frame of this range; what is not told is as usual. It is known only when the whole line is read which frame it is.</summary>
+        public CarbineRecipe RecipeFor(WeaponRange range)
+        {
+            var recipe = CarbineBench.Middle();
+            foreach (var (place, slider) in CarbineBench.Sliders.Index().Where(s => lengths.ContainsKey(s.Item.Key)))
+            {
+                recipe = CarbineBench.With(recipe, slider.Key, Value(range, place, slider, lengths[slider.Key]));
+            }
+
+            return recipe;
+        }
+
+        private int Value(WeaponRange range, int place, BenchSlider slider, string text) =>
             decimal.TryParse(text, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value)
-            && value * slider.Scale is var asked && asked == decimal.Truncate(asked) && asked >= slider.Min && asked <= slider.Max
-                ? (int)asked
+            && value * slider.Scale is var asked && asked == decimal.Truncate(asked) && Math.Abs(asked) < int.MaxValue && range.AsOnTheCarbine(place, (int)asked) is { } known
+                ? known
                 : throw new FormatException(string.Create(
                     CultureInfo.InvariantCulture,
-                    $"{slider.Label} in '{line}' is from {slider.Min / (decimal)slider.Scale:0.#} to {slider.Max / (decimal)slider.Scale:0.#} {slider.Unit}, not {text}"));
+                    $"{slider.Label} in '{line}' is from {range.Least.Numbers()[place] / (decimal)slider.Scale:0.#} to {range.Most.Numbers()[place] / (decimal)slider.Scale:0.#} {slider.Unit}, not {text}"));
 
         private void Once(bool isFirst, string word)
         {

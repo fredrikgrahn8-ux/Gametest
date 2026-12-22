@@ -13,13 +13,13 @@ public class WeaponFrameTests
     private static IEnumerable<WeaponFrame> Frames => CarbineLibrary.AllFrames.Append(PlainFrame.Frame);
 
     /// <summary>
-    /// The very bits of the carbine's four first examples and of sixteen mixes in which every two of their parts meet, so that no frame that is added changes it unseen. As
+    /// The very bits, the grain and the wear of the carbine's four first examples and of sixteen mixes in which every two of their parts meet, so that no frame that is added changes it unseen. As
     /// for the standard, they have only been worked out on Linux x64.
     /// </summary>
     [Theory]
-    [InlineData(0, "A125937CD452300AF6797A82D6F7EF7725C84FB56335EE151A350DAFF6ECE26C")]
-    [InlineData(2, "C7C29D64C0478611D999E466EE1A2CB45824A89CCACBB62CAB90D91B5E93CFC6")]
-    [InlineData(17, "836BBEE919744A1207031C85EC8132EBE327C37E345F6FCED1969F44AFE04985")]
+    [InlineData(0, "A71BF286DC090B04AAE3D7EA57BD70F086DECD890EE191E1607E4524F5E2B14A")]
+    [InlineData(2, "18EA17432649EDDC8F03A252186637040E26A058E91C4214E78FEE627FF627DD")]
+    [InlineData(17, "825B4D19BB5A0B7A5BD1950BE4A5D3546EFD8E6D092C2D1D9E2884D5EF062634")]
     public void TheCarbinesMixesAreTheSameToTheBit(int i, string hash)
     {
         string[][] keys =
@@ -35,7 +35,8 @@ public class WeaponFrameTests
         var mixes = Enumerable.Range(0, 16).Select(k => (A: k / 4, B: k % 4))
             .Select(k => CarbineParts.Stored(keys[0][k.A], keys[1][k.B], keys[2][k.A ^ k.B], keys[3][k.A ^ twice[k.B]]));
         var text = string.Join('\n', examples.Concat(mixes)
-            .SelectMany(parts => CarbineTarget.Build(CarbineMixes.Listed[i], parts)).Select(b => $"{b.Name} {b.Treatment} {MeshAssert.Hash(b.Mesh)}"));
+            .SelectMany(parts => CarbineTarget.Build(CarbineMixes.Listed[i], parts).Select(b => $"{b.Name} {b.Treatment} {b.Along} {MeshAssert.Hash(b.Mesh)}")
+                .Concat(CarbineTarget.WearPlaces(CarbineMixes.Listed[i], parts).Select(w => w.ToString()))));
         Assert.Equal(hash, Convert.ToHexString(SHA256.HashData(Encoding.ASCII.GetBytes(text))));
     }
 
@@ -86,7 +87,7 @@ public class WeaponFrameTests
             Assert.Equal(f.Range.Usual, f.Range.As(CarbineBench.Middle()));
             Assert.Equal(f.Range.Least, f.Range.As(CarbineMixes.Ends[0]));
             Assert.Equal(f.Range.Most, f.Range.As(CarbineMixes.Ends[^1]));
-            Assert.All(f.Range.Least.Numbers.Zip(f.Range.Usual.Numbers, f.Range.Most.Numbers), n => Assert.True(n.First < n.Second && n.Second < n.Third));
+            Assert.All(f.Range.Least.Numbers().Zip(f.Range.Usual.Numbers(), f.Range.Most.Numbers()), n => Assert.True(n.First < n.Second && n.Second < n.Third));
         });
     }
 
@@ -116,6 +117,49 @@ public class WeaponFrameTests
         var m = f.Layout(f.Range.Usual);
         Assert.Contains(f.Build(m, CarbineLibrary.Standard, CarbineLibrary.AllFinishes[0]), b => b.Name == f.LeverArc!(m).Body);
     });
+
+    /// <summary>A line on a rifle tells the rifle's own millimetres, in whatever order the words come, and a carbine's line is what it was.</summary>
+    [Fact]
+    public void ALineTellsTheShownWeaponsOwnLengths()
+    {
+        var rifle = CarbineLibrary.FindFrame("frame-rifle");
+        var read = CarbineLine.Read("barrel 650, magazine 100, stock-solid, frame-rifle, grip-angle 9.5, 0.35");
+        var size = rifle.Range.As(read.Recipe);
+        Assert.Equal((650, 100, 95, 270), (size.BarrelMm, size.MagazineMm, size.GripAngleTenthDeg, size.ReceiverMm));
+        Assert.EndsWith(", 0.35, barrel 650, grip-angle 9.5, magazine 100", read.Write(), StringComparison.Ordinal);
+        Assert.Equal(440, CarbineLine.Read("stock-solid, barrel 440").Recipe.BarrelMm);
+        var wrong = Assert.Throws<FormatException>(() => CarbineLine.Read("frame-rifle, barrel 440"));
+        Assert.Contains("is from 540 to 700 mm, not 440", wrong.Message, StringComparison.Ordinal);
+        Assert.Contains("no frame, part", Assert.Throws<FormatException>(() => CarbineLine.Read("frame-gun, stock-solid")).Message, StringComparison.Ordinal);
+
+        // Every length there is on any frame comes back, though the recipe that carries it may be another one that gives the same.
+        foreach (var frame in CarbineLibrary.AllFrames)
+        {
+            foreach (var (place, slider) in CarbineBench.Sliders.Index())
+            {
+                for (var length = frame.Range.Least.Numbers()[place]; length <= frame.Range.Most.Numbers()[place]; length++)
+                {
+                    var asked = CarbineBench.With(CarbineBench.Middle(), slider.Key, frame.Range.AsOnTheCarbine(place, length)!.Value);
+                    Assert.Equal(length, frame.Range.As(asked).Numbers()[place]);
+                    var line = new CarbineLine(CarbineMix.Of(CarbineLibrary.Examples[0]) with { Frame = frame }, asked, null, null).Write();
+                    Assert.Equal(frame.Range.As(asked), frame.Range.As(CarbineLine.Read(line).Recipe));
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void AFrameThatThePartsAreNotMadeForIsRefusedAndSaysWhy()
+    {
+        var usual = PlainFrame.Frame.Range.Usual;
+        Assert.All(Frames, f => Assert.All(WeaponSizes.Ends(f), size => Assert.NotNull(f.Layout(size))));
+        string Refused(WeaponSize size, WeaponReach reach) =>
+            Assert.Throws<ArgumentOutOfRangeException>(() => new CarbineLayout(size, CarbineMeasures.Of(CarbineBench.Middle()), reach)).Message;
+        Assert.Contains("made for long weapons: a frame's barrel is from 280 to 700, not 120", Refused(usual with { BarrelMm = 120 }, WeaponReach.Carbine), StringComparison.Ordinal);
+        Assert.Contains("a frame's stock is from 200", Refused(usual with { StockMm = 80 }, WeaponReach.Carbine), StringComparison.Ordinal);
+        Assert.Contains("mm of the barrel bare", Refused(usual with { BarrelMm = 300 }, new WeaponReach(0.3, 0.7, 0)), StringComparison.Ordinal);
+        Assert.Contains("radius of at least 8 mm", Refused(usual, new WeaponReach(0.3, 0.5, 4)), StringComparison.Ordinal);
+    }
 
     [Fact]
     public void ANullIsRefused()

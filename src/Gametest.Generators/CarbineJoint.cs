@@ -1,3 +1,5 @@
+using Gametest.Generators.OwnToTheCarbine;
+
 namespace Gametest.Generators;
 
 /// <summary>A box in the carbine's coordinates, in millimetres.</summary>
@@ -16,7 +18,11 @@ public readonly record struct CarbineBox(double Back, double Front, double Low, 
 /// <param name="IsLookedThrough">
 /// Whether it is only looked through, along the bore: then glass may be in it, and what is inside the glass is not seen.
 /// </param>
-public sealed record CarbineSpace(string Name, CarbineBox Box, bool IsLookedThrough = false);
+public sealed record CarbineSpace(string Name, CarbineBox Box, bool IsLookedThrough = false)
+{
+    /// <summary>The frame's own bodies that belong there, such as the grip in the hand's room. All its others must leave it free as every part must.</summary>
+    public IReadOnlyList<string> Holds { get; init; } = [];
+}
 
 /// <summary>A point of the frozen measures that a part must honour, in millimetres.</summary>
 /// <param name="Name">What is there.</param>
@@ -111,13 +117,17 @@ public sealed record CarbineJoint(CarbineSlot Slot, CarbineBox Socket, CarbineBo
         return
         [
             // The web of the thumb is behind the grip, close under the receiver, and the forefinger ahead of it.
-            new("the trigger hand", new(m.GripX - 105 * m.Lean.Sin - 50, m.TriggerX + 30, under - 105, under - 1, 45)),
-            // Straight down out of its well.
-            new("the magazine and its way out", new(m.MagazineX - 42, foot.X + 38, foot.Y - 30, under - 30, 16)),
+            new("the trigger hand", new(m.GripX - 105 * m.Lean.Sin - 50, m.TriggerX + 30, under - 105, under - 1, 45))
+            {
+                // The shortest receiver has its magazine well close ahead of the guard.
+                Holds = ["grip", "trigger", "trigger guard", "magazine well"],
+            },
+            // Straight down out of its well. The guard's end is close behind it, and a test of its own sees to that it clears it.
+            new("the magazine and its way out", new(m.MagazineX - 42, foot.X + 38, foot.Y - 30, under - 30, 16)) { Holds = ["magazine", "base plate", "trigger guard"] },
             // From the butt on, over the line itself, so that a post may reach up to it.
             new("the sight line", new(-m.Stock, m.Muzzle, m.SightAxis + 0.5, m.SightAxis + 8, 4), IsLookedThrough: true),
             // The empty cases fly out to the right, and the charging handle runs there.
-            new("the ejection port", new(m.PortBack - 18, m.PortFront + 6, m.PortBottom - 6, m.Shoulder, CarbineLayout.ReceiverHalf, 100)),
+            new("the ejection port", new(m.PortBack - 18, m.PortFront + 6, m.PortBottom - 6, m.Shoulder, CarbineLayout.ReceiverHalf, 100)) { Holds = ["charging handle", "upper receiver"] },
             new("the bore", new(m.Muzzle - 20, m.Muzzle + 50, -2.8, 2.8, 2.8)),
         ];
     }

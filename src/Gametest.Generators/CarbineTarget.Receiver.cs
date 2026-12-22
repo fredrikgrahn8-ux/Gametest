@@ -1,3 +1,4 @@
+using Gametest.Generators.OwnToTheCarbine;
 using static Gametest.Generators.CarbineShapes;
 
 namespace Gametest.Generators;
@@ -37,21 +38,21 @@ public static partial class CarbineTarget
         var (grip, well) = (m.GripX, m.MagazineX);
         var ends = 0.13 * m.Height;
         Section Lower(double x, double raised, double radius) => new(
-            x, -top + raised, seam - 0.8, HalfBottom: CarbineLayout.LowerHalf - 1.5, HalfTop: CarbineLayout.LowerHalf, RadiusTop: 0, radius);
+            x, -top + raised, seam - 0.8, HalfBottom: CarbinePlaces.LowerHalf - 1.5, HalfTop: CarbinePlaces.LowerHalf, RadiusTop: 0, radius);
         yield return new("lower receiver", Along(0, 2,
             Lower(2, ends, 3), Lower(grip - 32, ends - 1, 4), Lower(grip - 12, 0, 5.5), Lower(well + 30, 0, 5.5),
             Lower(r - 2.8, ends, 3)), Treatment.Painted);
 
-        const double wellHalf = CarbineLayout.LowerHalf + 0.9;
+        const double wellHalf = CarbinePlaces.LowerHalf + 0.9;
         yield return new("magazine well", Upright(2,
-            new(-top + 8, well, CarbineLayout.WellHalfLength, wellHalf, 6), new(-top - 22, well + 0.9, CarbineLayout.WellHalfLength, wellHalf, 6),
-            new(-top - 25, well + 1, CarbineLayout.WellHalfLength - 2.5, wellHalf - 2.5, 4)), Treatment.Painted);
+            new(-top + 8, well, CarbinePlaces.WellHalfLength, wellHalf, 6), new(-top - 22, well + 0.9, CarbinePlaces.WellHalfLength, wellHalf, 6),
+            new(-top - 25, well + 1, CarbinePlaces.WellHalfLength - 2.5, wellHalf - 2.5, 4)), Treatment.Painted);
 
         // Two pins hold the halves together, each right through the receiver.
         var depth = top + seam - 0.8 - ends;
         var pin = Math.Min(3.8, 0.36 * depth);
         Mesh Pin(double x) => Round(
-            Axis.Z, (x, seam - 0.8 - depth / 2, 0), 10, (-CarbineLayout.LowerHalf - 0.9, pin), (CarbineLayout.LowerHalf + 0.9, pin));
+            Axis.Z, (x, seam - 0.8 - depth / 2, 0), 10, (-CarbinePlaces.LowerHalf - 0.9, pin), (CarbinePlaces.LowerHalf + 0.9, pin));
         yield return new("pins", Join([Pin(13), Pin(r - 13)]), Treatment.PlatedSteel);
     }
 
@@ -99,7 +100,7 @@ public static partial class CarbineTarget
         ]), Treatment.TreatedSteel);
 
         // The magazine catch goes through behind the well, and is pressed from either side.
-        var back = m.MagazineX - CarbineLayout.WellHalfLength;
+        var back = m.MagazineX - CarbinePlaces.WellHalfLength;
         (double, double)[] button = [(20.4, -top + 5), (20.4, -top + 12), (-20.4, -top + 12), (-20.4, -top + 5)];
         yield return new("magazine catch", Bar((back - 15, button), (back - 4, button)), Treatment.TreatedSteel);
     }

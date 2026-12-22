@@ -13,24 +13,29 @@ namespace Gametest.Generators;
 internal static class RifleFrame
 {
     // What a hand works does not grow with the receiver: from its rear face, the grip, the trigger, the bolt's handle, the port and the magazine's middle.
-    private const double GripX = 44;
-    private const double TriggerX = 86;
-    private const double HandleX = 108;
-    private const double PortBack = 122;
-    private const double PortFront = 200;
-    private const double MagazineX = 161;
+    private const double GripX = 40;
+    private const double TriggerX = 82;
+    private const double HandleX = 124;
+    private const double PortBack = 140;
+    private const double PortFront = 218;
+    private const double MagazineX = 179;
 
-    // How far the bolt is pulled back, and half the magazine's length.
+    // How far the bolt is pulled back, where it ends behind its handle, and half the magazine's length.
     private const double Pull = 84;
+    private const double BoltBack = HandleX - 12;
     private const double MagazineHalf = 39.5;
+    private const double Cut = 14;
 
     // The receiver's radius, and the bolt's in it.
     private const double Round = 21.5;
     private const double Bolt = 14.6;
+    private const double Rod = 13.2;
+    private const double Recess = 2.2;
     private const double ChassisHalf = 16.5;
 
-    // The guard under the trigger, and the safety's lever: so far under the receiver, and where it turns.
+    // The guard under the trigger, with how much room there is ahead of that; and the safety's lever: so far under the receiver, and where it turns.
     private const double Guard = 42;
+    private const double Finger = 38;
     private const double SafetyX = 64;
     private const double SafetyReach = 17;
 
@@ -76,16 +81,26 @@ internal static class RifleFrame
         const double feet = 15.8;
         yield return CarbineTarget.Spine(m, parts, new(-8, top - 25, top), new(1.5, feet, top), new(end - 1.5, feet, top), new(end, m.BarrelClear, top));
 
-        // The slot for the handle, a port in line with it that is higher to both sides, and the bolt that is seen in both.
+        // The slot for the handle, a port in line with it that is higher to both sides, and the bolt that is seen in both. On the left two shallow
+        // fields lie as they do; in the rear one is the lever that lets the bolt out.
         (double, double)[] rings = [(0, Round), (HandleX - Pull - 5, Round), (HandleX + 5, Round), (PortBack, Round), (PortFront, Round), (end, Round)];
-        yield return new("receiver", Drum(Sides, rings, new(1, 2, 0, 2, 8.5), new(3, 4, -1, 3, 8.5)), Treatment.TreatedSteel);
-        yield return new("bolt", CarbineShapes.Round(Axis.X, default, 20, (HandleX - Pull - 8, Bolt), (PortFront + 3, Bolt)), Treatment.PolishedSteel);
-        yield return new("bolt handle", Handle(), Treatment.TurnedSteel);
+        yield return new("receiver", Drum(Sides, rings, new(1, 2, 0, 2, 8.5), new(3, 4, -1, 3, 8.5), new(1, 2, 11, 13, Recess), new(3, 4, 11, 13, Recess)), Treatment.TreatedSteel);
+        // It ends just behind its handle, and slides back over a fixed rod that is seen in the slot; and it has a claw that pulls the cases out.
+        (double, double)[] claw = [.. new[] { (22.0, 13.5), (22.0, 15.6), (44.0, 15.6), (44.0, 13.5) }.Select(p => (p.Item2 * Math.Cos(p.Item1 * Math.PI / 180), p.Item2 * Math.Sin(p.Item1 * Math.PI / 180)))];
+        yield return new("bolt", CarbineShapes.Round(Axis.X, default, 20, (BoltBack, Bolt - 1.6), (BoltBack + 1.6, Bolt), (PortFront + 3, Bolt)), Treatment.PolishedSteel);
+        yield return new("bolt claw", Bar((PortBack + 22, claw), (PortFront + 2, claw)), Treatment.HardenedSteel);
+        yield return new("bolt rod", CarbineShapes.Round(Axis.X, default, 16, (HandleX - Pull - 8, Rod), (BoltBack + 4, Rod)), Treatment.BlackAnodisedMetal);
+        yield return new("bolt handle", Handle(), Treatment.BluedSteel);
+        (double, double)[] Field(double half, double proud) => [(-16, -half), (-16, half), (-proud, half), (-proud, -half)];
+        yield return new("bolt stop", Join([
+            Bar((HandleX - Pull + 12, Field(3.6, Round - 0.4)), (HandleX - 8, Field(2.8, Round - 0.4))), Bar((HandleX - Pull + 15, Field(3.2, Round + 1.6)), (HandleX - Pull + 27, Field(3, Round + 0.8))),
+        ]), Treatment.TreatedSteel);
 
-        // The chassis is level all the way under the receiver, and rises a little to the stock.
+        // The chassis is level all the way under the receiver, and rises a little to the stock. Its upper side is just under the bolt.
         Section Under(double x, double raised, double radius) => new(
-            x, -top + raised, -7, HalfBottom: ChassisHalf - 2, HalfTop: ChassisHalf, RadiusTop: 0, radius);
-        var rise = 0.13 * m.Height;
+            x, -top + raised, -Bolt - 0.3, HalfBottom: ChassisHalf - 2, HalfTop: ChassisHalf, RadiusTop: 0, radius);
+        // Never so much that the round receiver comes out under it, which it would where it is low.
+        var rise = Math.Min(0.13 * m.Height, top - Round - 0.6);
         yield return new("chassis", Along(0, 3,
             Under(1, rise, 5), Under(12, 0.8 * rise, 5), Under(24, 0.2 * rise, 6), Under(34, 0, 6), Under(end - 1, 0, 6)), Treatment.Painted);
         yield return new("chassis bolts", Join(
@@ -94,10 +109,13 @@ internal static class RifleFrame
         Mesh Lever(int side) => Bar(
             (SafetyX - SafetyReach, [(side * 13, safety - 2.2), (side * 13, safety + 2.2), (side * 20, safety + 2.2), (side * 20, safety - 2.2)]),
             (SafetyX + 3, [(side * 13, safety - 4), (side * 13, safety + 4), (side * 18.6, safety + 4), (side * 18.6, safety - 4)]));
-        yield return new("safety", Join([CarbineShapes.Round(Axis.Z, (SafetyX, safety, 0), 12, (-19.2, 5.2), (19.2, 5.2)), Lever(-1), Lever(1)]), Treatment.TreatedSteel);
+        yield return new("safety", Join([
+            // One on each side, and not one right through: between them the bolt goes back.
+            CarbineShapes.Round(Axis.Z, (SafetyX, safety, 0), 10, (-19.2, 5.2), (-13, 5.2)), CarbineShapes.Round(Axis.Z, (SafetyX, safety, 0), 10, (13, 5.2), (19.2, 5.2)), Lever(-1), Lever(1),
+        ]), Treatment.TreatedSteel);
 
         yield return CarbineTarget.Rail(m, parts);
-        foreach (var band in CarbineTarget.Bands(m, finish.Bands))
+        foreach (var band in CarbineTarget.Bands(m, finish.Bands, (4.5, 6.5)))
         {
             yield return band;
         }
@@ -110,11 +128,11 @@ internal static class RifleFrame
         yield return new("trigger", Sweep.Along(
             [At(TriggerX - 1, -top + 4), At(TriggerX - 2, -top - 7), At(TriggerX - 1, -top - 15), At(TriggerX + 2, -top - 22), At(TriggerX + 6.5, -top - 28)],
             Rectangle(10, 6), Crease, Vector3.UnitX), Treatment.HardenedSteel);
-        var (from, to, under) = (GripX - 36 * m.Lean.Sin + 12, MagazineX - MagazineHalf - 9, -top - Guard);
+        var (from, to, under) = (GripX - 36 * m.Lean.Sin + 12, MagazineX - MagazineHalf - 9.5, -top - Guard);
         yield return new("trigger guard", Sweep.Along(
             [
-                At(from, under + 7), At(from + 10, under + 2), At(from + 20, under), At(to - 19, under), At(to - 10, under + 2.5),
-                At(to - 4, under + 8.5), At(to - 1, under + 17), At(to, -top + 4),
+                At(from, under + 7), At(from + 10, under + 2), At(from + 20, under), At(to - 14, under), At(to - 7, under + 2.5),
+                At(to - 2.5, under + 8), At(to - 0.5, under + 14), At(to, -top + 4),
             ],
             Rectangle(15, 4.5), Crease), finish.Bands);
         foreach (var part in Magazine(m, finish))
@@ -163,19 +181,20 @@ internal static class RifleFrame
             60f);
     }
 
-    /// <summary>The magazine is a plain straight box: a well round its upper end, a stiffening field on each side and a plate under it. The catch is a paddle behind it.</summary>
+    /// <summary>The magazine is a straight box: a well round its upper end, a stiffening field on each side, and a sole that is bent up over the cut corner in front. The catch is a paddle behind it.</summary>
     private static IEnumerable<TargetPart> Magazine(CarbineLayout m, CarbineFinish finish)
     {
         var (top, foot) = (-m.Top, -m.Top - m.Magazine);
         yield return new("magazine well", Upright(2,
             new(top + 8, MagazineX, MagazineHalf + 4, ChassisHalf + 1.2, 6), new(top - 9, MagazineX, MagazineHalf + 4, ChassisHalf + 1.2, 6),
             new(top - 11.5, MagazineX, MagazineHalf + 1.8, ChassisHalf - 1, 4.5)), Treatment.Painted);
-        (double, double)[] field = [(MagazineX - 28, foot + 17), (MagazineX + 28, foot + 17), (MagazineX + 28, top - 4), (MagazineX - 28, top - 4)];
-        yield return new("magazine", Join([
-            Upright(2, new(foot + 6, MagazineX, MagazineHalf, 12, 4), new(top + 4, MagazineX, MagazineHalf, 12, 4)), Plate(-13.3, 13.3, 1.3, field),
-        ]), finish.Magazine);
-        yield return new("base plate", Upright(2,
-            new(foot, MagazineX + 1, MagazineHalf + 1, 12.5, 4), new(foot + 2.5, MagazineX + 1, MagazineHalf + 3, 14.5, 5), new(foot + 9, MagazineX + 1, MagazineHalf + 3, 14.5, 5)),
+        // Seen from the side its lower corner in front is cut, so that it finds the well; the sole goes up over the cut.
+        var (rear, front) = (MagazineX - MagazineHalf, MagazineX + MagazineHalf);
+        (double, double)[] Side(double less, double under, double over) =>
+            [(rear + less, foot + under), (front - Cut - 0.4 * less, foot + under), (front - less, foot + under + Cut - 0.6 * less), (front - less, over), (rear + less, over)];
+        yield return new("magazine", Join([Plate(-12.2, 12.2, 3, Side(0, 5, top + 4)), Plate(-13.4, 13.4, 1.3, Side(10.5, 15, top - 17))]), finish.Magazine);
+        yield return new("base plate", Sweep.Along(
+            [At(rear - 2.5, foot + 3.5), At(front - Cut + 1, foot + 3.5), At(front + 2.2, foot + 3.5 + Cut + 1.2)], Profiles.RoundedRectangle(M(29), M(7), M(2), 1), Crease),
             finish.MagazineBase);
         var behind = MagazineX - MagazineHalf - 6;
         yield return new("magazine catch", Bar(
@@ -187,12 +206,17 @@ internal static class RifleFrame
         var under = -m.Top;
         return
         [
-            new("the trigger hand", new(GripX - 105 * m.Lean.Sin - 50, TriggerX + 24, under - 108, under - 1, 45)),
+            new("the trigger hand", new(GripX - 105 * m.Lean.Sin - 50, TriggerX + 42, under - 108, under - 1, 45))
+            {
+                Holds = ["grip", "trigger", "trigger guard"],
+            },
+            // As much ahead of the trigger as on the carbine, for a glove is thick.
+            new("the finger in the guard", new(TriggerX + 9, TriggerX + 4.5 + Finger, under - 26, under - 1, 9)),
             // Straight down out of its well.
-            new("the magazine and its way out", new(MagazineX - 46, MagazineX + 47, under - m.Magazine - 60, under - 13, 16)),
+            new("the magazine and its way out", new(MagazineX - 43, MagazineX + 47, under - m.Magazine - 60, under - 13, 16)) { Holds = ["magazine", "base plate"] },
             new("the sight line", new(-m.Stock, m.Muzzle, m.SightAxis + 0.5, m.SightAxis + 8, 4), IsLookedThrough: true),
-            new("the ejection port", new(PortBack - 8, PortFront + 6, -9, 18, Round, 100)),
-            new("the bolt's handle and its way back", new(HandleX - Pull - 18, HandleX + 6, -40, 16, 26, 68)),
+            new("the ejection port", new(PortBack + 1, PortFront + 6, -9, 18, Round + 0.5, 100)),
+            new("the bolt's handle and its way back", new(HandleX - Pull - 18, HandleX + 14, -48, 16, 26, 74)) { Holds = ["bolt handle"] },
             new("the bore", new(m.Muzzle - 20, m.Muzzle + 50, -2.8, 2.8, 2.8)),
         ];
     }
@@ -209,13 +233,18 @@ internal static class RifleFrame
             CarbineWear.Touch("trigger", At(TriggerX - 1, -top - 9), At(TriggerX + 3, -top - 25), 14, 1),
             // The palm takes the knob at every shot.
             CarbineWear.Touch("bolt handle", At(HandleX - 9, -16, 51), At(HandleX - 15, -33, 57), 15, 1),
-            CarbineWear.Knock("bolt handle", At(HandleX - 13, -27, 55), At(HandleX - 15, -33, 57), 14, 0.7),
+            CarbineWear.Knock("bolt handle", At(HandleX - 9, -16, 51), At(HandleX - 15, -33, 57), 17, 1),
             CarbineWear.Touch("magazine catch", At(MagazineX - MagazineHalf - 8, -top - 12), At(MagazineX - MagazineHalf - 8, -top - 19), 10, 0.9),
             .. CarbineWear.BothSides(CarbineWear.Touch("safety", At(SafetyX - 14, safety, 20), At(SafetyX - 2, safety, 20), 13, 0.7)),
+            CarbineWear.Touch("bolt stop", At(HandleX - Pull + 18, 0, -22), At(HandleX - Pull + 25, 0, -22), 11, 0.8),
             CarbineWear.Touch("magazine hand", At(MagazineX, foot + 16), At(MagazineX, foot + 16), 40, 0.6),
 
-            CarbineWear.Slide("bolt", At(HandleX - Pull, 5, 14), At(PortFront, 5, 14), 15, 1, Vector3.UnitX),
+            // Close round the bolt, so that it does not reach the receiver's outside, on which nothing slides.
+            CarbineWear.Slide("bolt", At(BoltBack + 4, 3.5, 10), At(PortFront - 2, 3.5, 10), 11, 1, Vector3.UnitX),
+            CarbineWear.Slide("bolt rod", At(HandleX - Pull, 3.5, 9), At(BoltBack, 3.5, 9), 11, 0.6, Vector3.UnitX),
             CarbineWear.Slide("slot", At(HandleX - Pull, 0, Round), At(HandleX, 0, Round), 5, 0.9, Vector3.UnitX),
+            // Hand and glove go over the knob the same way every time, and wear the blueing off it.
+            CarbineWear.Slide("bolt handle", At(HandleX - 9, -15, 51), At(HandleX - 15, -33, 57), 18, 1, Vector3.UnitX),
             CarbineWear.Slide("port edge", At(PortBack + 6, -5, Round), At(PortFront - 6, -5, Round), 5, 0.8, Vector3.UnitX),
             CarbineWear.Slide("magazine well", At(MagazineX - 34, -top - 11), At(MagazineX + 34, -top - 11), 20, 0.7, Vector3.UnitY),
 

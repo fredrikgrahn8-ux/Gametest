@@ -121,6 +121,7 @@ public class CarbinePartsTests
         // What a frame itself costs is asked of the carbine here, and of the others with the rest that is asked of them.
         Assert.All(CarbineMixes.Every, recipe => Assert.InRange(
             CarbineTarget.Common(new CarbineLayout(recipe), CarbineLibrary.Standard).Sum(p => p.Mesh.Indices.Length / 3), 0, CarbineTarget.Frame.MostOwnTriangles));
+        AssertNoFaults(CarbineMixes.Listed.SelectMany(recipe => new CarbineRules(recipe).FrameFaults()));
         Assert.All(CarbineLibrary.AllFrames, frame => Assert.InRange(
             frame.MostOwnTriangles + Enum.GetValues<CarbineSlot>().Sum(slot => CarbineJoint.Of(slot, frame.Layout(frame.Range.Usual)).MostTriangles), 0, frame.MostTriangles));
     }

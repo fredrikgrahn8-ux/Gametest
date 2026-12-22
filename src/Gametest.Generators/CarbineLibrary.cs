@@ -18,7 +18,7 @@ public sealed record CarbineExample(string Name, CarbineParts Parts, CarbineFini
 /// <b>A key is for ever.</b> A carbine that a player has made is stored as the keys of its parts, so a part that has once
 /// been released is never removed, its key is never changed, and the key is never given to another part. A part that is no
 /// longer wanted is retired (<see cref="CarbinePart.IsRetired"/>): it is not offered any more, and can still be built. The
-/// tests hold a list of every key ever released, which is only added to. A name may be changed at any time. The same goes for a finish.
+/// tests hold a list of every key ever released, which is only added to. A name may be changed at any time. The same goes for a finish and for a frame.
 /// </remarks>
 public static class CarbineLibrary
 {

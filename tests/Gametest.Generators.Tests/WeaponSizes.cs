@@ -6,7 +6,7 @@ internal static class WeaponSizes
     /// <summary>Every number at one end of the frame's range or the other, in every combination: 256 sizes.</summary>
     public static WeaponSize[] Ends(WeaponFrame frame)
     {
-        var (least, most) = (frame.Range.Least.Numbers, frame.Range.Most.Numbers);
+        var (least, most) = (frame.Range.Least.Numbers(), frame.Range.Most.Numbers());
         return [.. Enumerable.Range(0, 1 << least.Count).Select(bits => WeaponSize.Of([.. least.Select((low, i) => (bits >> i & 1) == 0 ? low : most[i])]))];
     }
 

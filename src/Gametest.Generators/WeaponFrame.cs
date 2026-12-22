@@ -12,6 +12,11 @@ namespace Gametest.Generators;
 /// Three of the bodies are known by name, since the parts change them or stand on them: the <c>spine</c>, whose top is the receiver's and
 /// which parts may lengthen, the <c>barrel</c>, which ends where the muzzle's part says, and the <c>rail</c>. The two that the parts begin
 /// inside are the <c>stock band</c> and the <c>handguard band</c>. All five fill the joints' sockets.
+/// <para>
+/// <b>Where it ends.</b> The parts are made for long weapons, that are held by a stock and a handguard. A frame has all four slots and takes every part; its sizes are
+/// within what <see cref="WeaponSize.Checked"/> tells, from the carbine's least to the rifle's most, and its <see cref="WeaponReach"/> leaves 117 mm of the barrel bare. Outside that
+/// the layout refuses it, and says why. A pistol is another matter for another day: it has no stock and no handguard, and a frame cannot say that a slot is not there.
+/// </para>
 /// </remarks>
 /// <param name="Key">What it is called where a weapon is stored, such as <c>frame-carbine</c>. Like a part's key it is for ever.</param>
 /// <param name="Name">What it is, as it is shown. It may be changed.</param>

@@ -164,15 +164,30 @@ internal static class MeshGeometry
     private static bool EdgesCross(Solid edges, Solid faces, (Vector3 Min, Vector3 Max) within)
     {
         var near = faces.Within(within, 0);
-        return edges.Within(within, 0).Any(t =>
-            Crosses(t.A, t.B, near) || Crosses(t.B, t.C, near) || Crosses(t.C, t.A, near));
+        foreach (var t in near.Length == 0 ? [] : edges.Within(within, 0))
+        {
+            if (Crosses(t.A, t.B, near) || Crosses(t.B, t.C, near) || Crosses(t.C, t.A, near))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static bool Crosses(Vector3 from, Vector3 to, Triangle[] faces)
     {
         var length = Vector3.Distance(from, to);
         var direction = (to - from) / length;
-        return faces.Any(f => Hit(f, from, direction) is { } d && d > 0 && d < length);
+        foreach (var f in faces)
+        {
+            if (Hit(f, from, direction) is { } d && d > 0 && d < length)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static float? Hit(Triangle t, Vector3 from, Vector3 direction)
@@ -301,7 +316,18 @@ internal static class MeshGeometry
             return first <= last;
         }
 
-        public Triangle[] Within((Vector3 Min, Vector3 Max) box, float slack) =>
-            [.. Triangles.Where(t => Common(t.Box, box, slack) is not null)];
+        public Triangle[] Within((Vector3 Min, Vector3 Max) box, float slack)
+        {
+            var near = new List<Triangle>();
+            foreach (var t in Triangles)
+            {
+                if (Common(t.Box, box, slack) is not null)
+                {
+                    near.Add(t);
+                }
+            }
+
+            return [.. near];
+        }
     }
 }

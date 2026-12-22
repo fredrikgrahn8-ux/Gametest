@@ -32,23 +32,30 @@ public static partial class CarbineTarget
     }
 
     /// <summary>The bands round the receiver's two ends. A stock and a handguard begin inside them.</summary>
-    internal static IEnumerable<TargetPart> Bands(CarbineLayout m, Treatment treatment)
+    /// <param name="m">The layout.</param>
+    /// <param name="treatment">What they are made of.</param>
+    /// <param name="broken">How much lower they are at their ends than in their middle, and how long the slope is; the handguard's band only ahead of the receiver.</param>
+    internal static IEnumerable<TargetPart> Bands(CarbineLayout m, Treatment treatment, (double Less, double Long)? broken = null)
     {
+        var (less, slope) = broken ?? (2, 2);
         Section Clamp(double x, double less) => new(
             x, -0.37 * m.Height - CarbineLayout.BandProud + less, m.Top + CarbineLayout.BandProud - 1 - less,
             half: CarbineLayout.ReceiverHalf + CarbineLayout.BandProud - less, radiusTop: 9, radiusBottom: 8);
         yield return new("stock band", Along(2, 2,
-            Clamp(-16, 2), Clamp(-14, 0), Clamp(0.5, 0), Clamp(2.5, 2)), treatment);
-        yield return new("handguard band", GuardBand(m, m.GuardBack, m.GuardBack + 18), treatment);
+            Clamp(-16, less), Clamp(-16 + slope, 0), Clamp(2.5 - slope, 0), Clamp(2.5, less)), treatment);
+        yield return new("handguard band", GuardBand(m, m.GuardBack, m.GuardBack + 18, less, slope), treatment);
     }
 
-    /// <summary>A band round barrel and spine, from one x to another: the one on the receiver's front, and any like it further on.</summary>
-    internal static Mesh GuardBand(CarbineLayout m, double from, double to)
+    /// <summary>
+    /// A band round barrel and spine, from one x to another: the one on the receiver's front, and any like it further on. In front it may slope more than a
+    /// broken edge does.
+    /// </summary>
+    internal static Mesh GuardBand(CarbineLayout m, double from, double to, double broken = 2, double slope = 2)
     {
         Section Edge(double x, double less) => new(
             x, m.GuardUnderside(x) - CarbineLayout.BandProud + less, m.SpineTop(x) + CarbineLayout.BandProud - 1 - less,
             half: m.GuardHalf(x) + CarbineLayout.BandProud - less, radiusTop: 10, radiusBottom: 10);
-        return Along(2, 2, Edge(from, 2), Edge(from + 2, 0), Edge(to - 2, 0), Edge(to, 2));
+        return Along(2, 2, Edge(from, 2), Edge(from + 2, 0), Edge(to - slope, 0), Edge(to, broken));
     }
 
     internal static TargetPart Rail(CarbineLayout m, CarbineParts parts)

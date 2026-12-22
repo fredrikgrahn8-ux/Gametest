@@ -1,4 +1,5 @@
 using System.Numerics;
+using Gametest.Generators.OwnToTheCarbine;
 using static Gametest.Generators.CarbineShapes;
 
 namespace Gametest.Generators;
@@ -20,7 +21,7 @@ public static partial class CarbineTarget
             [At(x - 2, -top + 4), At(x - 2.6, -top - 6), At(x - 1.8, -top - 13), At(x + 0.8, -top - 20), At(x + 5, -top - 26)],
             Rectangle(9, 6.5), Crease, Vector3.UnitX), Treatment.HardenedSteel);
 
-        var back = m.MagazineX - CarbineLayout.WellHalfLength + 2.7;
+        var back = m.MagazineX - CarbinePlaces.WellHalfLength + 2.7;
         var under = -top - 37;
         var start = m.GripX - 32 * m.Lean.Sin + 14;
         yield return new("trigger guard", Sweep.Along(

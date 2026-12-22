@@ -103,6 +103,15 @@ internal sealed class CarbineRules
             yield return $"costs {Triangles(own)} triangles of {frame.MostOwnTriangles}";
         }
 
+        foreach (var space in frame.KeptFree(layout).Where(s => !s.IsLookedThrough))
+        {
+            var room = new MeshGeometry.Solid(CarbinePlainParts.Box(space.Box));
+            foreach (var body in own.Where(b => !space.Holds.Contains(b.Name) && MeshGeometry.Meet(b.Solid, room)))
+            {
+                yield return $"{body.Name} is in the way of {space.Name}";
+            }
+        }
+
         MeshGeometry.Solid[] on = [.. own.Select(b => b.Solid)];
         foreach (var place in frame.Wears(layout))
         {
@@ -265,6 +274,11 @@ internal sealed class CarbineRules
             yield return "leaves the rail bare where its foot is not";
         }
 
+        if (Bands.TryGetValue(part.Slot, out var name) && PokesOut(around.Single(b => b.Name == name).Solid, [.. own.Concat(common).Select(b => b.Solid)]))
+        {
+            yield return $"pokes out through the {name}";
+        }
+
         var wears = part.Wears(layout).ToArray();
         if (wears.Length == 0)
         {
@@ -304,6 +318,27 @@ internal sealed class CarbineRules
         {
             yield return "is not worn where it is held";
         }
+    }
+
+    // What the parts of these slots begin inside.
+    private static readonly Dictionary<CarbineSlot, string> Bands = new() { [CarbineSlot.Stock] = "stock band", [CarbineSlot.Handguard] = "handguard band" };
+
+    /// <summary>
+    /// Whether something comes out through the side of what it is to be inside: looking in from all round at the middle of its length, one of the others is met first.
+    /// </summary>
+    public static bool PokesOut(MeshGeometry.Solid outer, MeshGeometry.Solid[] inner)
+    {
+        const int ways = 20;
+        var (min, max) = outer.Box;
+        var middle = (min + max) / 2;
+        return Enumerable.Range(0, ways).Any(i =>
+        {
+            var (sin, cos) = MathF.SinCos(2 * MathF.PI * (i + 0.37f) / ways);
+            var way = new Vector3(0, sin, cos);
+            float First(MeshGeometry.Solid solid) => MeshGeometry.Crossings(solid, middle + way, -way) is [var first, ..] ? first : 9;
+            var surface = First(outer);
+            return inner.Any(solid => First(solid) < surface - 1e-5f);
+        });
     }
 
     /// <summary>

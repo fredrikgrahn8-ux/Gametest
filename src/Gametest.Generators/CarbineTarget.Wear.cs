@@ -1,4 +1,5 @@
 using System.Numerics;
+using Gametest.Generators.OwnToTheCarbine;
 using Gametest.Logic;
 using static Gametest.Generators.CarbineShapes;
 
@@ -25,7 +26,7 @@ public static partial class CarbineTarget
         var (sin, cos) = m.Lean;
 
         // The catch and the selector as in Mechanism; the handle's knob, and the trigger's bow.
-        var catchX = m.MagazineX - CarbineLayout.WellHalfLength - 9.5;
+        var catchX = m.MagazineX - CarbinePlaces.WellHalfLength - 9.5;
         var (selectorX, selectorY) = (m.GripX - 8, (m.Seam - 0.8 - m.Top) / 2);
         var middle = (m.PortBottom + m.PortTop) / 2;
         var foot = MagazineMiddle(m, m.Magazine - 25);
@@ -90,7 +91,7 @@ public static partial class CarbineTarget
         // The pins as in Receiver, the lever and the catch as in Mechanism.
         var pinY = (m.Seam - 0.8 - m.Top + 0.13 * m.Height) / 2;
         var leverY = (m.Seam - 0.8 - m.Top) / 2;
-        var (leverX, catchX) = (m.GripX + 6, m.MagazineX - CarbineLayout.WellHalfLength - 9.5);
+        var (leverX, catchX) = (m.GripX + 6, m.MagazineX - CarbinePlaces.WellHalfLength - 9.5);
         var foot = MagazineMiddle(m, m.Magazine - 4);
         return
         [
