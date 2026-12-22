@@ -142,17 +142,26 @@ public static partial class SiloForm
         })];
     }
 
-    /// <summary>The two pieces cut out of the face. Both stand on the lower beam and lean on the casing: the one with the hatch to the left.</summary>
-    private static IEnumerable<ThingPart> CutOut(Side[] sides)
+    /// <summary>The two pieces cut out of each face, by their side and their outline. Both stand on the lower beam and lean on the casing: first those with the hatches, to the left.</summary>
+    private static (Side Side, (double U, double V)[] Outline)[] CutOutlines(Side[] sides)
     {
         const double tall = 1000;
-        var hatches = HatchPlates(true);
-        var strips = sides.Select(s => s.Moved(985, BaseHigh + 6, 249).Tipped(-11.9).Turned(2.5)).ToArray();
         (double U, double V)[] hatch = [(292, tall - 26), (120, tall - 6), (-150, tall), (-288, tall - 10), (-300, 420), (-290, 10), (40, 0), (296, 12)];
         (double U, double V)[] strip = [(160, tall - 30), (30, tall - 8), (-168, tall), (-184, 380), (-172, 4), (20, 0), (180, 14), (186, 560)];
-        yield return new("cut plates", CarbineShapes.Join(hatches.Select(s => Plate(s, -24, 0, 0, Inside(hatch, 9))).Concat(strips.Select(s => Plate(s, -24, 0, 0, Inside(strip, 9))))), ThingTreatment.PaintedCasing);
-        yield return new("cut plates' edges", CarbineShapes.Join(hatches.Select(s => Plate(s, -21, -3, 0, hatch)).Concat(strips.Select(s => Plate(s, -21, -3, 0, strip)))), ThingTreatment.BurntSteel);
-        foreach (var part in Hatch(hatches))
+        return
+        [
+            .. HatchPlates(true).Select(s => (s, hatch)),
+            .. sides.Select(s => (s.Moved(985, BaseHigh + 6, 249).Tipped(-11.9).Turned(2.5), strip)),
+        ];
+    }
+
+    /// <summary>Those pieces, with their burnt edges and the hatches that are still on them.</summary>
+    private static IEnumerable<ThingPart> CutOut(Side[] sides)
+    {
+        var plates = CutOutlines(sides);
+        yield return new("cut plates", CarbineShapes.Join(plates.Select(p => Plate(p.Side, -24, 0, 0, Inside(p.Outline, 9)))), ThingTreatment.PaintedCasing);
+        yield return new("cut plates' edges", CarbineShapes.Join(plates.Select(p => Plate(p.Side, -21, -3, 0, p.Outline))), ThingTreatment.BurntSteel);
+        foreach (var part in Hatch(HatchPlates(true)))
         {
             yield return part;
         }

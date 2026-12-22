@@ -26,6 +26,10 @@ internal static class ThingWear
     internal static WearPlace Dirt(string name, Vec from, Vec to, double radius, double strength) =>
         Place(name, WearCause.Dirt, from, to, radius, strength);
 
+    /// <summary>A torch has burnt it there.</summary>
+    internal static WearPlace Scorch(string name, Vec from, Vec to, double radius, double strength) =>
+        Place(name, WearCause.PowderGas, from, to, radius, strength);
+
     private static WearPlace Place(string name, WearCause cause, Vec from, Vec to, double radius, double strength) =>
         new(name, cause, Metres(from), Metres(to), M(radius), (float)strength, Vector3.Zero);
 }

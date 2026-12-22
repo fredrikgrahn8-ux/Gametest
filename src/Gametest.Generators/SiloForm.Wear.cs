@@ -21,6 +21,22 @@ public static partial class SiloForm
         ];
     }
 
+    /// <summary>
+    /// Where the torch has burnt the paint, along the cut in the front and round the plates that were cut out of it. That comes of
+    /// the job and not of use: it is there on a silo as good as new too, and not among <see cref="WearPlaces"/>. The cause is given
+    /// as <see cref="WearCause.PowderGas"/>, since it is soot of another fire.
+    /// </summary>
+    public static IReadOnlyList<WearPlace> Scorched(SiloState state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        return state.IsCut
+            ? [.. Fronts().SelectMany(s => Burnt("cut edge", s.On(Cut(), FrontOut))), .. CutOutlines(Fronts()).SelectMany(o => Burnt("cut plates' edges", o.Side.On(o.Outline, -12)))]
+            : [];
+
+        static IEnumerable<WearPlace> Burnt(string name, Vec[] outline) =>
+            outline.Select((p, i) => ThingWear.Scorch(name, p, outline[(i + 1) % outline.Length], 85, 1));
+    }
+
     /// <summary>Mud on the feet and up the legs, and on the casing's lower edge; and the feet's and beams' edges, that everything knocks against.</summary>
     private static IEnumerable<WearPlace> Splashed()
     {
