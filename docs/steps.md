@@ -131,13 +131,13 @@ Rule 5 in code, before anything is worth anything.
 |---|---|---|---|---|
 | C1 | The ledger: double entry in one transaction, a key against double delivery, sources and sinks named | the weekly line shows the sum of all that exists equal to sources minus sinks | 16.2, 3.5 | done: read 20 December 2026, #75, #76, sentences/ledger.feature |
 | C2 | A thing as a recipe with frozen measures: size, weight, footprint | a crate lies on the ground with the weight its recipe gives, the same in both windows | 17.1 | done: played 20 December 2026, #77, sentences/crate.feature |
-| C3 | The backpack: weight and volume; pick up, put down, hand over, each a booked change of owner | I give a crate to a friend and it is in one backpack, never two and never none | 16.9, rule 11 | built, not yet played: #78, #79 |
-| C4 | Carried weight is heard: load raises the signature and lowers the speed | the buoy hears me sooner with a full backpack | 3.1, 7.3 | — |
-| C5 | Cells as things: the 1-cell pack and the 10-cell cassette, with a charge that is their value | I hold a cassette and read its charge | 8.2 | — |
-| C6 | Burning a cell is a sink: a tool that draws charge destroys money, booked in a lump every few seconds | a hand tool runs down a cell, and the ledger's sum falls by exactly that | 8.2, 16.9 | — |
-| C7 | The saving service; a cell server killed and replaced from the last saved state | a server is killed while I carry a crate; I lose a few seconds and nothing else (measurement 6) | 16.9, 16.10 | — |
-| C8 | A hand-over with things carried, and the fencing number refusing a stale server | bots cross the border with crates for an hour while servers are frozen; the sum holds | 16.3, 16.10; measurements 4, 5 | — |
-| C9 | The seventeen places for gear and the three in the hands, with one tool and one suit to put in them | I take a tool in hand from the backpack in a few seconds | 7.3 | — |
+| C3 | The backpack: weight and volume; pick up, put down, hand over, each a booked change of owner | I give a crate to a friend and it is in one backpack, never two and never none | 16.9, rule 11 | done: played 21 December 2026, #78, #79 (two players reaching at the same moment cannot be played by hand; the machine tests cover it), sentences/crate-give.feature |
+| C4 | Carried weight is heard: load raises the signature and lowers the speed | the buoy hears me sooner with a full backpack | 3.1, 7.3 | done: played 22 December 2026, #89, sentences/backpack-load.feature |
+| C5 | Cells as things: the 1-cell pack and the 10-cell cassette, with a charge that is their value | I hold a cassette and read its charge | 8.2 | done: played 22 December 2026, #90, #91, sentences/cassette-charge.feature |
+| C6 | Burning a cell is a sink: a tool that draws charge destroys money, booked in a lump every few seconds | a hand tool runs down a cell, and the ledger's sum falls by exactly that | 8.2, 16.9 | done: played 22 December 2026, #92, sentences/lamp-burns-cell.feature |
+| C7 | The saving service; a cell server killed and replaced from the last saved state | a server is killed while I carry a crate; I lose a few seconds and nothing else (measurement 6) | 16.9, 16.10 | built, not yet played: #93, #94, #95 |
+| C8 | A hand-over with things carried, and the fencing number refusing a stale server | bots cross the border with crates for an hour while servers are frozen; the sum holds | 16.3, 16.10; measurements 4, 5 | built, not yet played: #96, #97, #98 |
+| C9 | The seventeen places for gear and the three in the hands, with one tool and one suit to put in them | I take a tool in hand from the backpack in a few seconds | 7.3 | built, not yet played: #99, #100 |
 
 ## D. Field work
 
@@ -165,6 +165,10 @@ and D7, with two named abilities each and the disturbances they answer. *Salvage
 ## E. The first expedition
 
 The six legs of 2.1, once, with what stages A to D built. This is the first thing that is a game.
+
+*Asked first.* **The interface.** Every new thing the player can do has so far been given a key of its own, and the
+owner finds that this will soon be more than can be learned (the replies on #78 and #92, 21 and 22 December 2026). Before
+E is begun it is settled how things are carried, chosen and used on screen: an inventory, and which few keys remain.
 
 | # | Step | The owner plays | Concept |
 |---|---|---|---|
