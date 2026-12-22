@@ -2,6 +2,8 @@
 // use has done. One of three words says what sort it is: COAT, a paint over steel; WOOD; or PLAIN, steel, plastic and all
 // else. Each is a shader of its own, for a graphics card pays for all that a shader can do, also where it does not do it. Each cause of wear has an amount, 0 to 1, of its own, and does nothing at 0. Lengths are in millimetres
 // from fragment() on, and all noise is fixed to the thing's own coordinates.
+// A second word, THING, is for what stands on the ground: a crate, a silo. What only that has is in worn_thing.gdshaderinc and
+// between #ifdef THING and #endif here; without the word this text is what it was before there was any.
 
 // How much each cause has done to this copy, in WearCause's order, and the copy's seed. A further cause takes a third set of
 // four, and its own section in fragment(); a copy may have sixteen numbers.
@@ -60,6 +62,7 @@ uniform sampler3D surroundings : filter_linear, repeat_disable;
 uniform vec3 crevice_origin;
 uniform vec3 crevice_size = vec3(1.0);
 uniform sampler3D worn_places : filter_linear, repeat_disable; // edges, hands, moving parts, powder gas
+// Of a thing the first has a fourth: how open each place is to the sky; and the fourth of the second is not gas but a torch.
 uniform vec3 slides_along = vec3(1.0, 0.0, 0.0);
 uniform vec4 lever = vec4(0.0); // the middle that a lever turns about, and how far out its end is; 0 is none
 
@@ -92,7 +95,16 @@ varying vec4 edges_three_and_four;
 varying flat vec4 half_lengths;
 varying flat vec4 faces_beyond;
 
+#ifdef THING
+#include "worn_thing.gdshaderinc"
+#endif
+
 void vertex() {
+#ifdef THING
+	borders = vec4(UV, UV2) * 1000.0;
+	lot = COLOR.r;
+	is_sheet = COLOR.g;
+#endif
 	place = VERTEX;
 	facing = NORMAL;
 	edges_one_and_two = CUSTOM0;
@@ -132,6 +144,21 @@ vec4 fading_noise(vec3 at, float width, float pixel) {
 	float gone = ramp(0.4, 0.95, pixel / width);
 	return gone < 1.0 ? mix(textureLod(chance, at / (width * CHANCE_CELLS), 0.0), vec4(0.5), gone) : vec4(0.5);
 }
+
+#ifdef THING
+// A smooth noise that is gone before its lumps are as small as a pixel.
+vec4 calm_noise(vec3 at, float width, float pixel) {
+	float gone = ramp(0.35, 0.9, pixel / width);
+	return gone < 1.0 ? mix(noise(at / width), vec4(0.5), gone) : vec4(0.5);
+}
+
+// A bead of weld along a line: how much of the pixel it covers, and how its side leans, -1 to 1 across it.
+vec2 bead(float off, float pixel) {
+	const float half_width = 5.5;
+	float covered = (1.0 - smoothstep(half_width, half_width + max(pixel, 0.8), abs(off))) * min(1.0, 2.0 * half_width / pixel);
+	return vec2(covered, clamp(off / half_width, -1.0, 1.0));
+}
+#endif
 
 // At most one scratch in each cell of a side, along the cell and wholly in it. How much of the pixel it covers, and how
 // deep it is, 0 to 1. The cells are far bigger than the scratches are wide, so that they do not show.
@@ -193,7 +220,11 @@ void fragment() {
 
 	// The nearest outward and the nearest inward edge; and near an outward one the light's angle turns towards the face
 	// beyond it, half way at the edge itself, as if it were rounded. The band is at least a pixel, and then turns less.
+#ifdef THING
+	float edge = 60.0;
+#else
 	float edge = 10.0;
+#endif
 	float corner = 10.0;
 	float band = clamp(pixel, 0.8, 2.8);
 	vec3 rounded = vec3(0.0);
@@ -240,6 +271,51 @@ void fragment() {
 	vec3 tone = colour.rgb;
 	float metal = metallic;
 	float rough = roughness + 0.12 * grain * grain_gone;
+#ifdef THING
+	// --- The plates: each from a batch of its own, none quite even, and the big ones welded of two. ---
+	float stands = 1.0 - ramp(0.55, 0.85, abs(out_of.y));
+	vec3 level = abs(out_of.y) < 0.95 ? normalize(vec3(out_of.z, 0.0, -out_of.x)) : vec3(1.0, 0.0, 0.0);
+	vec3 nearly_out = out_of * 1.4 * (crevice_size.y / float(textureSize(surroundings, 0).y)) / crevice_size;
+	float sky = texture(surroundings, in_grid + nearly_out).a / (0.7 + 0.3 * max(out_of.y, 0.0));
+	float own = fract(lot + 0.618 * seed);
+	float age = wear_two.x;
+	vec4 cloud = noise(TURNED_B * moved / 310.0);
+	vec4 blot = calm_noise(TURNED_A * moved, 120.0, pixel);
+	float varied = uneven * (0.35 + 0.65 * age);
+	tone *= 1.0 + varied * (0.36 * (own - 0.5) + 0.55 * (cloud.x - 0.5) + 0.25 * (blot.x - 0.5));
+	rough = clamp(rough + varied * (0.3 * (cloud.y - 0.5) + 0.2 * (own - 0.5)), 0.05, 1.0);
+	float narrowest = min(borders.x + borders.y, borders.z + borders.w);
+	float from_border = min(min(borders.x, borders.y), min(borders.z, borders.w));
+	float seam_dirt = 0.0;
+	if (welded * is_sheet > 0.5 && stands > 0.5 && narrowest > 600.0) {
+		// Upright on a plate that is broader than high, else level.
+		bool upright = borders.z + borders.w > 1.6 * (borders.x + borders.y);
+		float across = upright ? borders.z - mix(0.42, 0.58, lot) * (borders.z + borders.w) : borders.y - mix(0.4, 0.6, lot) * (borders.x + borders.y);
+		if (abs(across) < 80.0) {
+			float along = upright ? borders.y : borders.z;
+			// No welder draws a ruler's line.
+			across += 1.6 * (noise(vec3(along / 60.0, lot * 31.0, 3.0)).x - 0.5);
+			vec2 w = bead(across, pixel);
+			vec3 way = upright ? level : vec3(0.0, 1.0, 0.0);
+			vec3 on = upright ? vec3(0.0, 1.0, 0.0) : level;
+			float seen = 1.0 - ramp(1.5, 4.0, pixel);
+			bumps += w.x * seen * (0.55 * w.y * way * step(0.2, abs(w.y)) + 0.07 * sin(along * 1.3 + 2.2 * w.y * w.y + 5.0 * blot.z + 3.0 * cloud.w) * (1.0 - ramp(0.5, 1.2, pixel)) * on);
+			// The heat has been in the plate beside it.
+			tone *= 1.0 - 0.1 * (1.0 - ramp(8.0, 70.0, abs(across))) - 0.05 * w.x;
+			seam_dirt = 0.7 * (1.0 - ramp(5.0, 13.0, abs(across)));
+		}
+	}
+#ifdef PLAIN
+	if (burnt > 0.0) {
+		// Scale from the flame: black, with blue where it was hottest, and beads that ran and froze.
+		vec4 scale = calm_noise(TURNED_B * at, 9.0, pixel);
+		vec4 drops = calm_noise(TURNED_A * at, 4.5, pixel);
+		tone = mix(tone, mix(vec3(0.012, 0.012, 0.013), vec3(0.075, 0.085, 0.125), ramp(0.4, 0.7, scale.x)), burnt);
+		rough = mix(rough, 0.45 + 0.4 * scale.y, burnt);
+		bumps += burnt * (drops.xyz - 0.5) * 1.1 * (1.0 - ramp(1.0, 3.0, pixel));
+	}
+#endif
+#endif
 #ifdef WOOD
 	float pores;
 	{
@@ -272,21 +348,52 @@ void fragment() {
 	if (worn > 0.0) {
 		float sheltered = ramp(0.54, 0.66, filled);
 		float bare_metal = metallic * (1.0 - coat);
+#ifdef THING
+		vec4 broad = calm_noise(TURNED_A * moved, 11.0, pixel);
+#else
 		vec4 broad = noise(TURNED_A * moved / 11.0);
+#endif
 		vec4 mid = fading_noise(TURNED_B * moved, 2.6, pixel);
+#ifdef THING
+		vec4 vast = calm_noise(TURNED_B * moved, 42.0, pixel);
+#else
 		vec4 vast = noise(TURNED_B * moved / 42.0);
+#endif
 		float slid_by = dot(moved, slides_along);
+#ifdef THING
+		// What runs down is drawn out down the side, in lines as broad as a finger and as a hand.
+		vec3 falling = moved * vec3(1.0, 0.045, 1.0);
+		vec4 thread_down = vec4(0.5);
+		vec4 band_down = vec4(0.5);
+		if (rained * stands > 0.0) {
+			thread_down = calm_noise(TURNED_B * falling, 15.0, pixel);
+			band_down = calm_noise(TURNED_A * falling, 70.0, pixel);
+		}
+		vec4 wiped = thread_down;
+#else
 		vec4 wiped = noise(TURNED_B * (moved - slides_along * slid_by * 0.88) / 3.4);
+#endif
 		float crisp = max(0.05, 0.6 * pixel);
 
 		// --- Handling: a film of grease, uneven, on all that is not sheltered, and polish where it is carried against the
 		// body. It is seen in the gloss, hardly in the tone. ---
 		float carried = wear_one.w * wears.w * (1.0 - sheltered);
+#ifdef THING
+		carried *= max(handled, ramp(0.08, 0.5, around.g));
+		// The sun takes the colour out of what it reaches, and leaves it like chalk.
+		float bleached = fades * age * ramp(0.35, 0.95, sky) * (0.45 + 0.55 * ramp(-0.1, 0.8, out_of.y)) * (0.7 + 0.6 * (cloud.z - 0.5));
+		tone = mix(tone, vec3(dot(tone, vec3(0.3, 0.55, 0.15))) * 1.12 + 0.02, 0.5 * bleached);
+		rough = min(rough + 0.12 * bleached, 1.0);
+#endif
 		float film = carried * ramp(0.3, 0.7, 0.5 * vast.x + 0.3 * wiped.x + 0.2 * broad.w);
 		float leant = carried * around.g * ramp(0.25, 0.65, 0.4 * wiped.y + 0.35 * broad.w + 0.25 * vast.y);
 		// --- Hands: darker, and above all glossier. Fingers polish small steel evenly, most where they press. ---
 		float touched = wear_one.y * wears.y * (1.0 - sheltered);
 		float held = touched * ramp(0.0, 0.5, near.y) * ramp(0.05, 0.5, 0.6 * broad.y + 0.3 * mid.y + 0.4 * touched - 0.1);
+#ifdef THING
+		// Hands go where they like about a handle: no two marks are in one place.
+		held *= ramp(0.35, 0.75, near.y + 0.9 * (vast.y - 0.5) + 0.5 * (broad.z - 0.5)) * (0.55 + 0.45 * coat);
+#endif
 		float pressed = touched * ramp(0.12, 0.75, near.y) * bare_metal;
 		tone *= 1.0 - tarnish * max(max(wear_one.x, wear_one.w), wear_one.y) * (0.75 + 0.4 * (vast.z - 0.5));
 		tone *= 1.0 - 0.16 * film - 0.12 * leant - 0.3 * held * (1.0 - bare_metal);
@@ -303,14 +410,29 @@ void fragment() {
 		vec3 sizes = abs(out_of);
 		float most = max(sizes.x, max(sizes.y, sizes.z));
 		float ridge = (sizes.x + sizes.y + sizes.z - most - min(sizes.x, min(sizes.y, sizes.z))) / most;
+#ifdef THING
+		// Only an edge is an edge here: a plate that stands askew is no ridge.
+		float from_edge = edge;
+#else
 		float from_edge = min(edge, 0.6 + 10.0 * (1.0 - coat) + 4.0 * (1.0 - ridge));
+#endif
 		float rubbed = 2.0 * wear_one.x * wears.x;
+#ifdef THING
+		// Out of reach nothing knocks it, and the weather alone takes a little.
+		float knocked = 0.2 + 1.5 * near.x + 0.5 * around.g + 0.22 * (1.0 - handled) * (1.0 - ramp(700.0, 1900.0, at.y));
+#else
 		float knocked = 0.55 + 1.2 * near.x + 0.35 * around.g;
+#endif
 		float patches = 0.55 * broad.x + 0.45 * mid.x;
 		float wide = rubbed * proud * ramp(0.1, 0.35, proud) * knocked * (2.4 + 1.6 * coat) * ramp(0.65 - 0.2 * rubbed, 0.73 - 0.15 * rubbed, patches + 0.08 * near.x) * (0.1 + 1.8 * mid.z);
 		// So far under nought it is without a cause that neither the soft border below nor a pixel from afar reaches it.
 		float idle = max(0.9, crisp + 0.2);
 		float through = wide - from_edge * (0.5 + mix(0.5, fine.x, 0.35 + 0.65 * coat)) - mix(idle, 0.5, ramp(0.0, 0.3, rubbed)) + 0.3 * ramp(0.0, 0.3, wide);
+#ifdef THING
+		// This is in millimetres; what comes on top of it below is not, and must not be blurred over as many of them as a pixel is
+		// wide, or all of a side is a little bare from afar.
+		float along_edges = through;
+#endif
 		// Chips grow out of the worn line, and few stand free.
 		float chipped = coat * rubbed * min(proud * 1.5, 1.0) * knocked * (1.0 - ramp(0.5, 3.2, from_edge));
 		through = max(through, (0.55 * mid.y + 0.25 * fine.y + 0.2 * broad.y - 1.12 + 0.12 * min(3.0 * chipped, 1.0) + 0.42 * min(chipped, 1.0)) * 2.8 - idle * (1.0 - ramp(0.0, 0.3, rubbed)));
@@ -321,9 +443,32 @@ void fragment() {
 		// Hands take a coat too, last of all.
 		through = max(through, (coat * held * (0.8 + 0.4 * proud) - 1.2 + 0.4 * mid.x + 0.35 * broad.x + 0.2 * fine.z) * 2.2 - idle * (1.0 - ramp(0.0, 0.3, wear_one.y)));
 
+#ifdef THING
+		// --- Scuffs: what is dragged along a side or set down on it takes the coat in long patches, and scrapes it round about. ---
+		// --- Weather gets in under the coat where two plates meet, and lifts it in flakes, from the border and inwards. ---
+		float flaking = rained * coat * wear_one.x * wear_one.x * step(150.0, narrowest) * (1.0 - ramp(0.0, 170.0, from_border)) * (0.45 + 1.3 * ramp(0.35, 0.65, cloud.z));
+		if (flaking > 0.05) {
+			through = max(through, (0.6 * min(flaking, 1.1) - (0.3 * blot.y + 0.25 * vast.x + 0.27 * broad.y + 0.18 * mid.x) + 0.04) * 26.0);
+		}
+		float scraped = max(near.x * wear_one.x * wears.x, around.g * wear_one.w * wears.w);
+		if (scraped > 0.02) {
+			vec3 drawn = moved - level * dot(moved, level) * 0.86;
+			vec4 drag = calm_noise(TURNED_A * drawn, 9.0, pixel);
+			float torn = 0.45 * drag.x + 0.3 * broad.y + 0.25 * vast.y;
+			float hard = 0.44 * ramp(0.1, 1.0, scraped);
+			through = max(through, (hard - torn + 0.06 * (fine.y - 0.5)) * 14.0);
+			float grazed = ramp(0.5, 0.66, 0.3 * drag.z + 0.3 * vast.z + 0.4 * ramp(0.0, 0.7, scraped) + 0.12);
+			tone = mix(tone, tone * 1.14 + 0.012, 0.6 * grazed * coat);
+			rough = mix(rough, mix(polished_roughness, rough, 0.5), 0.5 * grazed);
+		}
+#endif
+
 		// A coat is thinned and polished before it breaks.
 		float thinned = coat * ramp(-2.2, 0.0, through) * ramp(0.0, 0.3, rubbed);
 		rough = mix(rough, polished_roughness, thinned * 0.7);
+#ifdef THING
+		thinned *= max(1.0 - ramp(4.0, 14.0, edge), max(ramp(0.05, 0.4, scraped), ramp(0.1, 0.4, flaking)));
+#endif
 		tone *= 1.0 - 0.16 * thinned;
 
 		// --- Moving parts: tracks along the way they slide, on what stands out. ---
@@ -346,8 +491,14 @@ void fragment() {
 		// --- Scratches: gathered where it is worked and laid down, mostly in the gloss, seldom to what is under. ---
 		float deep = 0.0;
 		if (carried > 0.0) {
+#ifdef THING
+			// Along the ground on what stands, whichever way it looks.
+			bool side = abs(out_of.y) < 0.7;
+			vec2 flat_at = (side ? vec2(dot(at, level), at.y) : at.xz) + fract((seed + lot) * vec2(0.7549, 0.5698)) * vec2(700.0, 300.0);
+#else
 			bool side = abs(out_of.z) > abs(out_of.y);
 			vec2 flat_at = (side ? at.xy : at.xz) + fract(seed * vec2(0.7549, 0.5698)) * vec2(700.0, 300.0);
+#endif
 			int kind = int(seed) * 7 + (side ? (out_of.z > 0.0 ? 0 : 1) : (out_of.y > 0.0 ? 2 : 3));
 			vec2 along = vec2(0.990 * flat_at.x + 0.141 * flat_at.y, -0.141 * flat_at.x + 0.990 * flat_at.y);
 			vec2 one = scratch(along, vec2(96.0, 15.0), 0.16, 0.13, 0.75 * carried, pixel, kind);
@@ -358,7 +509,11 @@ void fragment() {
 				two = scratch(across, vec2(26.0, 5.0), 0.35, 0.05, 0.8 * carried, pixel, kind + 13);
 			}
 			float gathering = ramp(0.45, 0.7, 0.75 * vast.w + 0.5 * max(near.x, near.z) + 0.25 * around.g) * ramp(0.2, 0.45, mid.w + 0.15);
+#ifdef THING
+			float cut = max(one.x, two.x * 0.8) * gathering * (1.0 - sheltered);
+#else
 			float cut = max(one.x, two.x * 0.8) * gathering * (1.0 - sheltered) * step(sizes.x, 0.8);
+#endif
 			deep = one.x > two.x ? cut * ramp(0.8, 0.9, one.y) : 0.0;
 			tone = mix(tone, tone * 1.35 + 0.004, cut * 0.6);
 			rough = mix(rough, 0.35 * rough + 0.6 * polished_roughness, cut);
@@ -406,18 +561,75 @@ void fragment() {
 #endif
 
 		// --- What is under. ---
+#ifdef THING
+		float sharp = min(crisp, 0.6);
+		float bare = max(max(ramp(-crisp, crisp, along_edges) * min(1.0, 5.0 / pixel), ramp(-sharp, sharp, through)), deep);
+		crisp = sharp;
+#else
 		float bare = max(ramp(-crisp, crisp, through), deep);
+#endif
 		float soft = max(ramp(-0.9, 0.9, through) * 0.85, pressed);
 		// What slides leaves thin marks in plastic, and not a soft shine.
 		soft = max(soft, 0.9 * ramp(0.0, 0.12, swept - 0.45) * (1.0 - bare_metal));
 		float bared = mix(max(soft, deep), bare, coat);
+#ifdef THING
+		tone = mix(tone, GREY_PRIMER, coat * ramp(-crisp, crisp, through + 0.25 * mid.z) * (1.0 - bare));
+#else
 		tone = mix(tone, PRIMER, coat * ramp(-crisp, crisp, through + 0.2 * mid.z) * (1.0 - bare));
+#endif
 		tone = mix(tone, under_colour.rgb * (0.85 + 0.3 * mid.w), bared);
 		metal = mix(metal, under_metallic, bared);
 		rough = mix(rough, clamp(under_roughness + 0.22 * (fine.z - 0.5) + 0.2 * (mid.x - 0.5), 0.05, 1.0), bared);
 		// The grain is rubbed smooth where it is polished.
 		bumps = bumps * (1.0 - 0.85 * max(max(held, bared), 0.6 * leant)) + depth;
 
+#ifdef THING
+		// --- Weather: soil splashed up from the ground, dust on what lies open, what the rain has washed down from every seam and
+		// bolt, and dirt that has stayed in the corners and along the plates' borders. ---
+		float soil = 1.0 - ramp(350.0, 1500.0, at.y + 500.0 * (cloud.w - 0.5));
+		float cleaned = max(bared, max(held, min(2.0 * wear_one.y, 1.0) * ramp(0.1, 0.5, near.y)));
+		float settled = ramp(0.56, 0.74, filled + 0.07 * (vast.z - 0.5) + 0.05 * (broad.z - 0.5) + 0.05 * (mid.z - 0.5));
+		settled = max(settled, 0.8 * (1.0 - ramp(0.3, 4.0, corner)));
+		settled = max(settled, seam_dirt * (0.4 + 0.6 * broad.w));
+		settled = max(settled, 0.75 * step(110.0, narrowest) * (1.0 - ramp(1.0, 5.0 + 16.0 * broad.w * vast.w, from_border)));
+		float splashed = 0.85 * ramp(0.25, 0.85, around.b + 0.7 * (vast.x - 0.5) + 0.5 * (broad.z - 0.5) + 0.3 * (mid.z - 0.5)) * soil;
+		float open_to = ramp(0.3, 0.75, sky);
+		float dusty = ramp(0.35, 0.9, out_of.y) * open_to * (0.25 + 0.75 * ramp(0.32, 0.68, 0.4 * cloud.y + 0.35 * vast.z + 0.25 * broad.z));
+		// What is carried is rubbed clean of the most of it.
+		dusty *= 1.0 - 0.5 * handled;
+		dusty = max(dusty, clings * (0.4 + 0.6 * vast.z));
+		float run = 0.0;
+		if (rained * stands > 0.0) {
+			// From a seam above it runs a metre or so and thins out; where the form says that something drips, it is darkest.
+			float down = 0.5 + 0.8 * (band_down.x - 0.5) + 0.6 * (thread_down.x - 0.5);
+			float fed = 0.3 + 0.7 * (1.0 - ramp(80.0, 500.0 + 900.0 * fract(lot * 7.3), borders.x + 700.0 * (band_down.z - 0.5)));
+			float drips = around.b * (1.0 - soil);
+			run = ramp(0.47, 0.66, down) * fed * rained;
+			run = max(run, ramp(0.2, 0.75, drips + 0.9 * (0.6 * thread_down.y + 0.4 * band_down.y - 0.5)) * ramp(0.02, 0.2, drips));
+			run *= stands * open_to;
+			splashed = max(splashed, 0.8 * rained * (1.0 - ramp(700.0, 2100.0, at.y + 1300.0 * (cloud.x - 0.5) + 500.0 * (vast.y - 0.5))));
+			// Clean pale lines beside the dark ones, where the rain has washed the dust away.
+			tone *= 1.0 + 0.14 * age * rained * stands * ramp(0.52, 0.7, 0.5 * thread_down.z + 0.5 * band_down.w);
+		}
+		float kept = age * (1.0 - 0.88 * cleaned);
+		float dirt = kept * max(max(0.9 * settled, splashed), max(0.6 * dusty, 0.8 * run));
+		vec3 earth = mix(mix(RUN, GRIME, 0.4), SOIL, max(soil * (1.0 - 0.5 * settled), dusty));
+		earth *= 0.85 + 0.3 * cloud.w;
+		tone *= 1.0 - 0.6 * metal * dirt * (1.0 - dirt);
+		tone = mix(tone, earth, dirt);
+		metal *= 1.0 - dirt;
+		rough = mix(rough, 0.95, dirt);
+
+		// --- The torch: soot and blistered paint along what it has cut, whatever the condition. ---
+		if (near.w > 0.0) {
+			float hot = near.w + 0.35 * (broad.x - 0.5) + 0.3 * (vast.z - 0.5);
+			float charred = ramp(0.3, 0.75, hot) * (1.0 - burnt);
+			tone = mix(tone * mix(vec3(1.0), vec3(0.72, 0.62, 0.5), ramp(0.02, 0.3, hot) * (1.0 - burnt)), SOOT * 1.6, 0.93 * charred);
+			metal *= 1.0 - charred;
+			rough = mix(rough, 0.94, charred);
+			bumps += (mid.xyz - 0.5) * 0.7 * charred * (1.0 - ramp(0.8, 2.0, pixel));
+		}
+#else
 		// --- Dirt: in crevices and inward corners, round what stands on a flat side, and dust on what faces up; not where
 		// something rubs. ---
 		float gathered = ramp(0.55, 0.7, filled + 0.08 * (broad.z - 0.5) + 0.1 * (mid.z - 0.5) + 0.05 * (fine.z - 0.5));
@@ -451,8 +663,14 @@ void fragment() {
 			metal *= 1.0 - soot;
 			rough = mix(rough, 0.92, soot);
 		}
+	#endif
 	}
 
+#ifdef THING
+	// What the sky's light does not reach. The shadow of the sun is the engine's.
+	AO = mix(lit_within, 1.0, ramp(0.0, 0.92, sky));
+	AO_LIGHT_AFFECT = 0.15;
+#endif
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * MODEL_MATRIX * vec4(rounded + bumps, 0.0)).xyz);
 	ALBEDO = tone;
 	METALLIC = metal;
