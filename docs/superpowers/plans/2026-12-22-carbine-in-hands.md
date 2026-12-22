@@ -15,7 +15,7 @@
 - Nothing of the game changes: `Match.cs`, `CarbineForm.cs`, `CarbineScene.cs` and `PlaceholderBody.cs` are read only. Today's sheets stay byte for byte and the weekly drills still apply.
 - No locked path. `src/Gametest.Generators` and `client/WornSurfaces.cs` are not touched: a library of parts is being built there at the same time. The view takes its carbine through one small file, `client/HandsCarbine.cs`.
 - `Bench.cs` gets the button and the option, and nothing else.
-- The hands hold the frozen points: the palm's middle within 10 mm of them for every recipe the sliders can give, in every pose. Where an arm is too short the check says so.
+- The hands hold the frozen points, for every recipe the sliders can give and in every pose: the left palm within 5 mm of its point on the handguard's underside, the right palm on the grip's side with its point, which is inside the grip, straight under it. Where an arm is too short the check says so.
 - The figure, its skeleton and its movements are the placeholder's. Nothing is downloaded and nothing is animated by hand.
 - 30 frames a second with everything in the picture, 1920 x 1080, on the Intel card: at most 33 ms.
 - A draft, stacked on #133. No underscores in test names, no float `==`, 0 warnings.
@@ -62,7 +62,7 @@
 - Create: `client/HandsView.cs`, `client/HandsPlace.cs`, `client/WearSlider.cs`, `client/FrameTime.cs`
 - Modify: `client/Bench.cs`, `client/TargetView.cs` (gives the slider and the time's line to the files above, and uses them)
 
-- [ ] **Step 1:** The ground baked as the match bakes it, the figure in the valley with the ridge behind, the match's sky, fog and sun.
+- [ ] **Step 1:** The ground baked as the match bakes it, the figure on the valley's floor with the valley's side behind (the great ridge is two kilometres off and only a horizon), the match's sky, fog and sun. What the ground costs and nobody sees is taken away in this view alone.
 - [ ] **Step 2:** Poses, stand and walk, day and dusk with a slider for the hours between, the condition and the copy, the time for a frame.
 - [ ] **Step 3:** The camera starts as the match's stands. Dragging goes round, the wheel comes nearer, down to the hands; **as a player sees it** goes back.
 - [ ] **Step 4:** `--bench=hands`, and options for a picture. Commit.
