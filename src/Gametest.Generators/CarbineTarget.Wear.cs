@@ -7,18 +7,13 @@ namespace Gametest.Generators;
 /// <content>Where the carbine is touched, rubbed and fired. The form does not depend on it.</content>
 public static partial class CarbineTarget
 {
+    private static readonly float SelectorReach = M(25.5);
+
     /// <summary>All the places: those on what is common to all, and then those of the chosen parts slot by slot.</summary>
-    public static IReadOnlyList<WearPlace> WearPlaces(CarbineRecipe r, CarbineParts parts)
-    {
-        ArgumentNullException.ThrowIfNull(r);
-        ArgumentNullException.ThrowIfNull(parts);
-        var m = new CarbineLayout(r);
-        return
-        [
-            .. Touches(m), .. Slides(m), .. Knocks(m), .. Carried(m), .. Gathers(m), .. Gas(m),
-            .. parts.All.SelectMany(p => p.Wears(m)),
-        ];
-    }
+    public static IReadOnlyList<WearPlace> WearPlaces(CarbineRecipe r, CarbineParts parts) => Frame.WornPlaces(WeaponSize.Of(r), parts);
+
+    private static IEnumerable<WearPlace> OwnWearPlaces(CarbineLayout m) =>
+        [.. Touches(m), .. Slides(m), .. Knocks(m), .. Carried(m), .. Gathers(m), .. Gas(m)];
 
     /// <summary>
     /// What hands touch: the grip round its frozen point, and each thing that a finger works. The right hand holds the
@@ -116,9 +111,10 @@ public static partial class CarbineTarget
     public static (Vector3 Middle, float Radius) SelectorArc(CarbineRecipe r)
     {
         ArgumentNullException.ThrowIfNull(r);
-        var m = new CarbineLayout(r);
-        return (At(m.GripX + 6, (m.Seam - 0.8 - m.Top) / 2), M(25.5));
+        return (SelectorMiddle(new CarbineLayout(r)), SelectorReach);
     }
+
+    private static Vector3 SelectorMiddle(CarbineLayout m) => At(m.GripX + 6, (m.Seam - 0.8 - m.Top) / 2);
 
     /// <summary>The powder's gas in the port, from where it is drawn rearward and upward.</summary>
     private static WearPlace[] Gas(CarbineLayout m)

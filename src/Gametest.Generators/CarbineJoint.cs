@@ -26,12 +26,12 @@ public sealed record CarbineSpace(string Name, CarbineBox Box, bool IsLookedThro
 public sealed record CarbinePoint(string Name, double X, double Y, double Within);
 
 /// <summary>
-/// How a slot's part meets the rest of the carbine. A part that keeps to its joint fits every other part of the other slots:
-/// the rooms of two slots do not overlap, and what is between them is common to all.
+/// How a slot's part meets the rest of the weapon, whatever its frame. A part that keeps to its joint fits every other part of the other slots:
+/// the rooms of two slots do not overlap, and what is between them is the frame's, which fills the sockets.
 /// </summary>
 /// <remarks>
 /// <para>In millimetres; R, H, S, B and d are the receiver's length and height, the stock's and the barrel's length and the
-/// barrel's radius, and M = R + B is the muzzle.</para>
+/// barrel's radius, e its radius at the muzzle, and M = R + B is the muzzle.</para>
 /// <list type="bullet">
 /// <item><b>Stock.</b> Begins inside the band on the receiver's rear, whose rear face is at x = -16; the band is
 /// 46.8 wide and reaches from 0.37 H + 2.4 under the bore to 1.4 over the receiver's top. The stock's front end is inside the
@@ -45,7 +45,7 @@ public sealed record CarbinePoint(string Name, double X, double Y, double Within
 /// <item><b>Sight.</b> Stands on the rail: its foot reaches under the teeth's tops, H / 2 + 5.5, and covers all of the
 /// rail that it asks to have bare, which is 16 wide; the teeth are 21.2. Frozen: the sight line. Looking forward along it the eye
 /// meets glass, whose middle is within 1 of the line, or a post at most 8 wide, whose tip is.</item>
-/// <item><b>Muzzle.</b> Goes round the barrel, of radius d, behind where the part says that it ends. Frozen: the muzzle. The part's foremost
+/// <item><b>Muzzle.</b> Goes round the barrel, of radius e, behind where the part says that it ends. Frozen: the muzzle. The part's foremost
 /// point is at x = M.</item>
 /// </list>
 /// </remarks>
@@ -55,11 +55,11 @@ public sealed record CarbinePoint(string Name, double X, double Y, double Within
 /// <param name="Frozen">The frozen point that the part must honour.</param>
 /// <param name="MostTriangles">
 /// The most triangles that the part may cost: its own, and those that the common bodies grow by for it, over the standard's.
-/// With <see cref="CommonTriangles"/> the limits of all the slots make up what a whole carbine may have, whatever is mixed.
+/// With <see cref="WeaponFrame.MostOwnTriangles"/> the limits of all the slots make up what a whole weapon may have, whatever is mixed.
 /// </param>
 public sealed record CarbineJoint(CarbineSlot Slot, CarbineBox Socket, CarbineBox Room, CarbinePoint Frozen, int MostTriangles)
 {
-    /// <summary>The most triangles of the bodies that all carbines have.</summary>
+    /// <summary>The most triangles of the carbine's own bodies.</summary>
     public const int CommonTriangles = 1950;
 
     /// <summary>How much further down than what the hand lies against something else may reach, such as ribs between the fingers.</summary>
@@ -70,6 +70,7 @@ public sealed record CarbineJoint(CarbineSlot Slot, CarbineBox Socket, CarbineBo
     {
         ArgumentNullException.ThrowIfNull(m);
         var (r, top, axis, d) = (m.Receiver, m.Top, m.SightAxis, m.BarrelRadius);
+        var end = m.MuzzleRadius;
         var (butt, hand, sight) = (m.Measures.Butt, m.Measures.SupportHand, m.Measures.SightLine);
         const double band = CarbineLayout.ReceiverHalf + CarbineLayout.BandProud;
         return slot switch
@@ -94,7 +95,7 @@ public sealed record CarbineJoint(CarbineSlot Slot, CarbineBox Socket, CarbineBo
                 800),
             CarbineSlot.Muzzle => new(
                 slot,
-                new(m.Muzzle - 60, m.Muzzle, -d, d, d),
+                new(m.Muzzle - 60, m.Muzzle, -end, end, end),
                 new(m.Muzzle - 60, m.Muzzle, -26, 26, 26),
                 new("muzzle", m.Muzzle, 0, 0.01),
                 440),
@@ -102,7 +103,7 @@ public sealed record CarbineJoint(CarbineSlot Slot, CarbineBox Socket, CarbineBo
         };
     }
 
-    /// <summary>What every part must leave free, whatever its slot.</summary>
+    /// <summary>What every part must leave free on the carbine, whatever its slot.</summary>
     public static IReadOnlyList<CarbineSpace> KeptFree(CarbineLayout m)
     {
         ArgumentNullException.ThrowIfNull(m);

@@ -318,7 +318,7 @@ public partial class TargetView : VBoxContainer
     /// <summary>Shows another mix. A new finish alone is only painted on; and from the family it goes back to the one carbine.</summary>
     private void Use(CarbineMix asked)
     {
-        var sameParts = asked.Parts.All.SequenceEqual(mix.Parts.All);
+        var sameParts = asked.Frame == mix.Frame && asked.Parts.All.SequenceEqual(mix.Parts.All);
         mix = asked;
         // What was asked for on the command line is no longer waited for.
         warning?.Hide();
@@ -347,7 +347,7 @@ public partial class TargetView : VBoxContainer
         var other = mix;
         for (var tries = 0; tries < 100 && other.Finish == mix.Finish && other.Parts.All.SequenceEqual(mix.Parts.All); tries++)
         {
-            other = CarbineMix.Random(count => GD.RandRange(0, count - 1));
+            other = CarbineMix.Random(count => GD.RandRange(0, count - 1)) with { Frame = mix.Frame };
         }
 
         wear = wear with { Seed = (wear.Seed + 1) & 0xffff };

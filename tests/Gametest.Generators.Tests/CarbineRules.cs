@@ -4,25 +4,23 @@ using Gametest.Logic;
 namespace Gametest.Generators.Tests;
 
 /// <summary>
-/// The rules of the carbine's form, asked of any choice of parts for one recipe. They know of no part by name.
+/// The rules of a weapon's form, asked of any choice of parts on one frame in one size. They know of no part and of no frame by name.
 /// </summary>
 /// <remarks>
-/// What has been worked out for one choice is kept for the next: a part is judged by itself once for each recipe, and two
+/// What has been worked out for one choice is kept for the next: a part is judged by itself once for each size, and two
 /// bodies are held against each other once. So a further choice of parts that are known costs little, some milliseconds, and
 /// a further part costs what it takes to judge it and to hold it against what it is put with. But the choices are too
 /// many to ask them all, twenty parts in each of four slots are 160,000: <see cref="CarbineMixes"/> says which are asked.
 /// </remarks>
 internal sealed class CarbineRules
 {
-    /// <summary>What the slots' limits and that of the common bodies may come to at the most.</summary>
-    public const int MostTriangles = 4500;
-
     private const float Millimetre = 0.001f;
 
-    // From this body the others are reached. It is in every carbine.
-    private const string First = "upper receiver";
+    // From this body the others are reached. It is in every weapon.
+    private const string First = "spine";
 
-    private readonly CarbineRecipe recipe;
+    private readonly WeaponFrame frame;
+    private readonly WeaponSize size;
     private readonly CarbineLayout layout;
     private readonly List<Piece> pieces = [];
     private readonly Dictionary<string, Body> bodies = [];
@@ -31,11 +29,18 @@ internal sealed class CarbineRules
     private readonly Dictionary<CarbinePart, Body[]> owns = [];
     private readonly Dictionary<CarbinePart, string[]> judged = [];
     private readonly MeshGeometry.Solid[] still;
+    private string[]? framed;
 
+    /// <summary>The rules for the carbine of a recipe.</summary>
     public CarbineRules(CarbineRecipe recipe)
+        : this(CarbineTarget.Frame, WeaponSize.Of(recipe))
     {
-        this.recipe = recipe;
-        layout = new CarbineLayout(recipe);
+    }
+
+    public CarbineRules(WeaponFrame frame, WeaponSize size)
+    {
+        (this.frame, this.size) = (frame, size);
+        layout = frame.Layout(size);
         still = [.. Common(CarbineLibrary.Standard).Where(b => b.Name is not ("spine" or "barrel" or "rail")).Select(b => b.Solid)];
     }
 
@@ -48,6 +53,7 @@ internal sealed class CarbineRules
         return
         [
             .. parts.All.SelectMany(Judged),
+            .. Framed,
             .. common.SelectMany(b => b.Faults),
             .. Whole(all),
             .. Measures(all, common.Single(b => b.Name == "spine")),
@@ -55,11 +61,11 @@ internal sealed class CarbineRules
         ];
     }
 
-    /// <summary>The same as one text, with the recipe and the parts; empty when there is nothing wrong.</summary>
+    /// <summary>The same as one text, with the size and the parts; empty when there is nothing wrong.</summary>
     public string Report(CarbineParts parts)
     {
         var faults = Faults(parts);
-        return faults.Length == 0 ? "" : $"{parts}: {string.Join("; ", faults.Distinct())}: {recipe}";
+        return faults.Length == 0 ? "" : $"{frame.Name} of {parts}: {string.Join("; ", faults.Distinct())}: {size}";
     }
 
     private Body[] Own(CarbinePart part)
@@ -72,22 +78,43 @@ internal sealed class CarbineRules
         return own;
     }
 
-    /// <summary>The common bodies, built once for each way that parts can change them: see <see cref="CarbineTarget.Common"/>.</summary>
+    /// <summary>The common bodies, built once for each way that parts can change them: see <see cref="WeaponFrame.Build"/>.</summary>
     private Body[] Common(CarbineParts parts)
     {
         var key = string.Join(' ', parts.All.SelectMany(p => p.Spine(layout)))
             + $" {parts[CarbineSlot.Sight].BareRail:R} {parts[CarbineSlot.Muzzle].BarrelBehindMuzzle:R}";
         if (!commons.TryGetValue(key, out var common))
         {
-            commons[key] = common = [.. CarbineTarget.Common(layout, parts).Select(Known)];
+            commons[key] = common = [.. frame.Build(layout, parts, CarbineLibrary.AllFinishes[0]).Select(Known)];
         }
 
         return common;
     }
 
+    /// <summary>What is wrong with the frame itself, with the standard's parts: with what it costs and where it wears.</summary>
+    private string[] Framed => framed ??= [.. JudgeFrame().Select(f => $"{frame.Name}: {f}")];
+
+    private IEnumerable<string> JudgeFrame()
+    {
+        var own = Common(CarbineLibrary.Standard);
+        if (Triangles(own) > frame.MostOwnTriangles)
+        {
+            yield return $"costs {Triangles(own)} triangles of {frame.MostOwnTriangles}";
+        }
+
+        MeshGeometry.Solid[] on = [.. own.Select(b => b.Solid)];
+        foreach (var place in frame.Wears(layout))
+        {
+            if (WearFault(place, on, own.Single(b => b.Name == "barrel").Solid) is { } fault)
+            {
+                yield return $"the place {place.Name} {fault}";
+            }
+        }
+    }
+
     private static int Triangles(IEnumerable<Body> of) => of.Sum(b => b.Solid.Triangles.Length);
 
-    private static IEnumerable<string> Whole(Body[] all)
+    private IEnumerable<string> Whole(Body[] all)
     {
         foreach (var name in all.CountBy(b => b.Name).Where(n => n.Value > 1))
         {
@@ -95,7 +122,7 @@ internal sealed class CarbineRules
         }
 
         var triangles = Triangles(all);
-        if (triangles > MostTriangles)
+        if (triangles > frame.MostTriangles)
         {
             yield return $"{triangles} triangles";
         }
@@ -103,14 +130,14 @@ internal sealed class CarbineRules
 
     private IEnumerable<string> Measures(Body[] all, Body spine)
     {
-        var measures = CarbineMeasures.Of(recipe);
+        var measures = layout.Measures;
         var (min, max) = (all.Min(b => b.Solid.Box.Min.X), all.Max(b => b.Solid.Box.Max.X));
         if (MathF.Abs(max - min - measures.OverallLengthMm * Millimetre) > 2e-6f)
         {
             yield return $"it is {(max - min) * 1000} mm long and not {measures.OverallLengthMm}";
         }
 
-        if (MathF.Abs(spine.Solid.Box.Max.Y - recipe.ReceiverHeightMm / 2f * Millimetre) > 1e-6f)
+        if (MathF.Abs(spine.Solid.Box.Max.Y - size.ReceiverHeightMm / 2f * Millimetre) > 1e-6f)
         {
             yield return "the spine's top is not the receiver's";
         }
@@ -217,7 +244,7 @@ internal sealed class CarbineRules
             yield return "leads the spine out of the slot's room";
         }
 
-        foreach (var space in CarbineJoint.KeptFree(layout))
+        foreach (var space in frame.KeptFree(layout))
         {
             var room = new MeshGeometry.Solid(CarbinePlainParts.Box(space.Box));
             Body[] near = [.. own.Concat(common).Where(b => MeshGeometry.Meet(b.Solid, room))];
@@ -280,7 +307,7 @@ internal sealed class CarbineRules
 
     /// <summary>
     /// The barrel is seen from neither above nor below, from the receiver to the handguard's front end, and is bare for a
-    /// stretch ahead of that, with the recipe's radius.
+    /// stretch ahead of that, with the radius that the layout tells.
     /// </summary>
     private IEnumerable<string> Covered(Body[] handguard, Body[] common)
     {
@@ -289,7 +316,7 @@ internal sealed class CarbineRules
         var front = handguard.Max(b => b.Solid.Box.Max.X);
         foreach (var up in new[] { 1f, -1f })
         {
-            for (var x = (recipe.ReceiverMm + 0.7f) * Millimetre; x < front - Millimetre; x += 5 * Millimetre)
+            for (var x = (size.ReceiverMm + 0.7f) * Millimetre; x < front - Millimetre; x += 5 * Millimetre)
             {
                 var from = new Vector3(x, up, 0.0003f);
                 float Nearest(MeshGeometry.Solid solid) => MeshGeometry.Crossings(solid, from, -up * Vector3.UnitY).DefaultIfEmpty(9).Min();
@@ -303,8 +330,8 @@ internal sealed class CarbineRules
 
         // All its points but the one in the middle of its end.
         var bare = barrel.Triangles.SelectMany(t => new[] { t.A, t.B, t.C }).Where(p => p.X > front)
-            .Select(p => MathF.Sqrt(p.Y * p.Y + p.Z * p.Z)).Where(radius => radius > 1e-6f).ToArray();
-        if (bare.Length == 0 || bare.Any(radius => MathF.Abs(radius - recipe.BarrelDiameterTenthMm / 20000f) > 1e-6f))
+            .Select(p => (Radius: MathF.Sqrt(p.Y * p.Y + p.Z * p.Z), Asked: (float)layout.BarrelRadiusAt(p.X * 1000.0) * Millimetre)).Where(p => p.Radius > 1e-6f).ToArray();
+        if (bare.Length == 0 || bare.Any(p => MathF.Abs(p.Radius - p.Asked) > 1e-6f))
         {
             yield return "the barrel is not bare and round ahead of the handguard";
         }

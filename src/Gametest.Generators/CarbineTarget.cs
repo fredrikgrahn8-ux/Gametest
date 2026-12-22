@@ -101,13 +101,23 @@ public static partial class CarbineTarget
     /// Builds the bodies: those of <see cref="Common"/>, and then those of the chosen parts slot by slot. The finish says what
     /// some of the common ones are made of, and nothing of the form; without one it is the standard's.
     /// </summary>
-    public static IReadOnlyList<TargetPart> Build(CarbineRecipe r, CarbineParts parts, CarbineFinish? finish = null)
+    public static IReadOnlyList<TargetPart> Build(CarbineRecipe r, CarbineParts parts, CarbineFinish? finish = null) =>
+        Frame.Assemble(WeaponSize.Of(r), parts, finish);
+
+    /// <summary>The carbine's frame.</summary>
+    public static WeaponFrame Frame { get; } = new("frame-carbine", "carbine")
     {
-        ArgumentNullException.ThrowIfNull(r);
-        ArgumentNullException.ThrowIfNull(parts);
-        var m = new CarbineLayout(r);
-        return [.. Common(m, parts, finish), .. parts.All.SelectMany(p => p.Build(m))];
-    }
+        Range = WeaponRange.Carbine,
+        // Within the recipe's limits, which it keeps by itself.
+        Layout = size => new CarbineLayout(new CarbineRecipe(
+            size.BarrelMm, size.BarrelDiameterTenthMm, size.ReceiverMm, size.ReceiverHeightMm, size.StockMm, size.GripAngleTenthDeg, size.MagazineMm, size.SightHeightMm, seed: 0)),
+        Build = Common,
+        Wears = OwnWearPlaces,
+        KeptFree = CarbineJoint.KeptFree,
+        MostOwnTriangles = CarbineJoint.CommonTriangles,
+        MostTriangles = 4500,
+        LeverArc = m => ("lower receiver", SelectorMiddle(m), SelectorReach),
+    };
 
     /// <summary>
     /// What every carbine has: spine, receiver, mechanism, rail, bands, barrel, grip and magazine. The parts only say how far

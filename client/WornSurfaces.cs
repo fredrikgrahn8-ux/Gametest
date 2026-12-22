@@ -270,9 +270,8 @@ internal sealed class WornSurfaces : IDisposable
             material.SetShaderParameter("slides_along", Vector(way));
         }
 
-        if (form.Parts[body].Name == "lower receiver")
+        if (form.LeverArc is var (on, middle, radius) && on == form.Parts[body].Name)
         {
-            var (middle, radius) = form.SelectorArc;
             material.SetShaderParameter("lever", new Vector4(middle.X, middle.Y, middle.Z, radius));
         }
 

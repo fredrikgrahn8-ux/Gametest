@@ -12,7 +12,7 @@ internal static class CarbineSlimMuzzle
 
     private static IEnumerable<TargetPart> Build(CarbineLayout m)
     {
-        var (back, front, d) = (m.Muzzle - Length, m.Muzzle, m.BarrelRadius);
+        var (back, front, d) = (m.Muzzle - Length, m.Muzzle, m.MuzzleRadius);
         // The nut's corners are broken at both ends; between its flats it is as thick as a wrench needs.
         var corner = (d + 2.2) / Math.Cos(Math.PI / 6);
         yield return new("muzzle nut", Round(Axis.X, default, 6, (back, d + 1.4), (back + 1.4, corner), (back + 11.6, corner), (back + 13, d + 1.4)), Treatment.HeatedSteel);

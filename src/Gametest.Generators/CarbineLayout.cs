@@ -3,11 +3,30 @@ using Gametest.Logic;
 namespace Gametest.Generators;
 
 /// <summary>
-/// The recipe's numbers and the places that the parts share, in millimetres, in the coordinates of <see cref="CarbineTarget"/>.
-/// It is all that a part is built from. What a part must fit is in <see cref="CarbineJoint"/>.
+/// How a frame's front is shared out, as parts of the barrel's length ahead of the receiver.
 /// </summary>
-public sealed class CarbineLayout(CarbineRecipe r)
+/// <param name="Hold">Where the support hand holds.</param>
+/// <param name="Guard">How long a handguard of usual length is.</param>
+/// <param name="Narrows">How much smaller the barrel's radius is at the muzzle than where the handguard ends, in millimetres.</param>
+public readonly record struct WeaponReach(double Hold, double Guard, double Narrows)
 {
+    /// <summary>The carbine's.</summary>
+    public static WeaponReach Carbine { get; } = new(0.3, 0.58, 0);
+}
+
+/// <summary>
+/// A weapon's numbers and the places that the parts share, in millimetres, in the coordinates of <see cref="CarbineTarget"/>.
+/// It is all that a part is built from. What a part must fit is in <see cref="CarbineJoint"/>. It is made for a carbine's recipe, or by any
+/// other <see cref="WeaponFrame"/> for a size.
+/// </summary>
+public sealed class CarbineLayout(WeaponSize r, CarbineMeasures measures, WeaponReach reach)
+{
+    /// <summary>The carbine's layout for a recipe.</summary>
+    public CarbineLayout(CarbineRecipe recipe)
+        : this(WeaponSize.Of(recipe), CarbineMeasures.Of(recipe), WeaponReach.Carbine)
+    {
+    }
+
     /// <summary>Half the receiver's width at its widest, the upper half's sides.</summary>
     public const double ReceiverHalf = 21;
 
@@ -20,8 +39,8 @@ public sealed class CarbineLayout(CarbineRecipe r)
     /// <summary>Half the width of the receiver's lower half.</summary>
     public const double LowerHalf = 18.5;
 
-    /// <summary>The frozen measures: where the hands, the butt and the sight line are.</summary>
-    public CarbineMeasures Measures { get; } = CarbineMeasures.Of(r);
+    /// <summary>Where the hands, the butt and the sight line are; for the carbine these are its frozen measures.</summary>
+    public CarbineMeasures Measures { get; } = measures;
 
     /// <summary>The receiver's length: its front face is here.</summary>
     public double Receiver { get; } = r.ReceiverMm;
@@ -32,8 +51,20 @@ public sealed class CarbineLayout(CarbineRecipe r)
     /// <summary>The muzzle, the carbine's foremost point: the end of the device on the barrel, not of the barrel itself.</summary>
     public double Muzzle => Receiver + Barrel;
 
-    /// <summary>The barrel's outer radius where it is bare.</summary>
+    /// <summary>The barrel's outer radius where it comes out of the handguard.</summary>
     public double BarrelRadius { get; } = r.BarrelDiameterTenthMm / 20.0;
+
+    /// <summary>Its outer radius where the muzzle's part goes round it: the same, unless it narrows to the front.</summary>
+    public double MuzzleRadius => BarrelRadius - reach.Narrows;
+
+    /// <summary>Its outer radius at x, from the handguard's end on. It narrows evenly between the longest handguard and the longest muzzle.</summary>
+    public double BarrelRadiusAt(double x) => BarrelRadius - reach.Narrows * Math.Clamp((x - NarrowsFrom) / (NarrowsTo - NarrowsFrom), 0, 1);
+
+    /// <summary>Where the barrel begins to narrow, if it does.</summary>
+    public double NarrowsFrom => GuardFront + 45;
+
+    /// <summary>Where it has narrowed.</summary>
+    public double NarrowsTo => Muzzle - 64;
 
     /// <summary>The receiver's height.</summary>
     public double Height { get; } = r.ReceiverHeightMm;
@@ -93,7 +124,7 @@ public sealed class CarbineLayout(CarbineRecipe r)
     public double GuardBack => Receiver - 3;
 
     /// <summary>The front of a handguard of usual length.</summary>
-    public double GuardFront => Receiver + 0.58 * Barrel;
+    public double GuardFront => Receiver + reach.Guard * Barrel;
 
     /// <summary>From the bore to the inside of what is under and over the barrel.</summary>
     public double BarrelClear => BarrelRadius + 3;
@@ -108,7 +139,7 @@ public sealed class CarbineLayout(CarbineRecipe r)
     public double GuardUnderside(double x)
     {
         const double narrowing = 7 / 8.0;
-        var hold = Receiver + 0.3 * Barrel;
+        var hold = Receiver + reach.Hold * Barrel;
         var deep = BarrelRadius + 20;
         var rise = (SpineFront + deep - narrowing * (Top + deep)) / (GuardFront - hold + narrowing * (hold - GuardBack));
         return rise * (x - hold) - deep;

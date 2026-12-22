@@ -185,7 +185,7 @@ public class CarbineTargetTests
     {
         var parts = CarbineTarget.Build(CarbineFormTests.Recipe(0));
         Assert.Equal(parts.Count, parts.Select(p => p.Name).Distinct().Count());
-        Assert.InRange(parts.Sum(p => p.Mesh.Indices.Length / 3), 1500, CarbineRules.MostTriangles);
+        Assert.InRange(parts.Sum(p => p.Mesh.Indices.Length / 3), 1500, CarbineTarget.Frame.MostTriangles);
     }
 
     [Fact]

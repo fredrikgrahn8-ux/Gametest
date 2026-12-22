@@ -104,7 +104,7 @@ internal sealed class TargetScene : IDisposable
 
     /// <summary>Shows a carbine from <see cref="AddTarget"/> in another finish. Nothing is built again but which body is made of what.</summary>
     public void Paint(Node3D target, CarbineRecipe recipe, CarbineMix mix) =>
-        worn[target].Paint(mix.Finish, CarbineTarget.Build(recipe, mix.Parts, mix.Finish));
+        worn[target].Paint(mix.Finish, mix.Frame.Assemble(mix.Frame.Range.As(recipe), mix.Parts, mix.Finish));
 
     /// <summary>Shows a carbine from <see cref="AddTarget"/> as used as this. Nothing is built again.</summary>
     public static void ShowWear(Node3D target, Wear wear)

@@ -116,23 +116,20 @@ public class CarbinePartsTests
     }
 
     [Fact]
-    public void TheSlotsLimitsAndTheCommonBodiesMakeUpAWholeCarbine()
+    public void TheSlotsLimitsAndTheFramesOwnMakeUpAWholeWeapon()
     {
-        Assert.InRange(
-            CarbineJoint.CommonTriangles + Enum.GetValues<CarbineSlot>().Sum(slot => CarbineJoint.Of(slot, new CarbineLayout(CarbineMixes.Listed[0])).MostTriangles),
-            0,
-            CarbineRules.MostTriangles);
-        Assert.All(CarbineMixes.Every, recipe => Assert.InRange(
-            CarbineTarget.Common(new CarbineLayout(recipe), CarbineLibrary.Standard).Sum(p => p.Mesh.Indices.Length / 3), 0, CarbineJoint.CommonTriangles));
+        // What a frame itself costs is asked with the rules, whatever it is put together with.
+        Assert.All(CarbineLibrary.AllFrames, frame => Assert.InRange(
+            frame.MostOwnTriangles + Enum.GetValues<CarbineSlot>().Sum(slot => CarbineJoint.Of(slot, frame.Layout(frame.Range.Usual)).MostTriangles), 0, frame.MostTriangles));
     }
 
     [Fact]
     public void TheSocketsAreWhereTheCommonBodiesAre()
     {
-        foreach (var recipe in CarbineMixes.Every)
+        foreach (var (frame, size) in CarbineLibrary.AllFrames.Append(PlainFrame.Frame).SelectMany(frame => WeaponSizes.All(frame).Select(size => (frame, size))))
         {
-            var layout = new CarbineLayout(recipe);
-            var common = CarbineTarget.Common(layout, CarbineParts.Of(CarbinePlainParts.All)).ToDictionary(p => p.Name, p => new MeshGeometry.Solid(p.Mesh).Box);
+            var layout = frame.Layout(size);
+            var common = frame.Build(layout, CarbineParts.Of(CarbinePlainParts.All), CarbineLibrary.AllFinishes[0]).ToDictionary(p => p.Name, p => new MeshGeometry.Solid(p.Mesh).Box);
             void Same(CarbineSlot slot, string body)
             {
                 var socket = CarbineJoint.Of(slot, layout).Socket;
@@ -151,7 +148,7 @@ public class CarbinePartsTests
             // The barrel goes on back from there, and ends where the part says; it is thicker near the receiver.
             var (socket, barrel) = (CarbineJoint.Of(CarbineSlot.Muzzle, layout).Socket, common["barrel"]);
             Assert.Equal(layout.Muzzle - CarbinePlainParts.Muzzle.BarrelBehindMuzzle, 1000 * barrel.Max.X, 0.01);
-            Assert.Equal(layout.BarrelRadius, socket.High, 1e-9);
+            Assert.Equal(layout.MuzzleRadius, socket.High, 1e-9);
             Assert.True(1000 * barrel.Min.X < socket.Back);
         }
     }

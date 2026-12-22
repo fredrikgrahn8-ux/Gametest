@@ -57,7 +57,7 @@ internal static class CarbinePlainParts
         "test muzzle",
         m =>
         {
-            var radius = (float)((m.BarrelRadius + 2) / 1000);
+            var radius = (float)((m.MuzzleRadius + 2) / 1000);
             return [new("test muzzle", Lathe.Turn([((float)((m.Muzzle - 27) / 1000), radius), ((float)(m.Muzzle / 1000), radius)], 12, 0.0045f), Treatment.TreatedSteel)];
         },
         m => [Place("test muzzle", WearCause.PowderGas, (m.Muzzle - 15, 0, 0), (m.Muzzle, 0, 0), 60)],
@@ -72,7 +72,8 @@ internal static class CarbinePlainParts
         string name, WearCause cause, (double X, double Y, double Z) from, (double X, double Y, double Z) to, double radius) =>
         new(name, cause, Metres(from), Metres(to), (float)(radius / 1000), 1f);
 
-    private static Mesh Bar(params (double X, double Low, double High, double Half)[] sections) =>
+    /// <summary>A bar along the bore through upright sections, each so wide to both sides.</summary>
+    public static Mesh Bar(params (double X, double Low, double High, double Half)[] sections) =>
         Loft.Between([.. sections.Select(s => Frame(s.X, s.Low, s.High, -s.Half, s.Half))], 30f);
 
     private static Mesh Bar(double left, double right, params (double X, double Low, double High)[] sections) =>

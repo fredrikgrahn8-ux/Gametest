@@ -13,25 +13,29 @@ namespace Gametest.Client;
 internal sealed class WornForm
 {
     // From this angle an edge is sharp, in degrees; and the crevices' grid: its cells and how far it looks, in metres. The
-    // cells are just so big that the longest carbine has no more of them than every graphics card takes.
+    // cells are just so big that the longest carbine has no more of them than every graphics card takes; for a longer weapon they are larger.
     private const float CreaseDegrees = 35f;
     private const float CreviceCell = 0.0041f;
     private const float CreviceRadius = 0.012f;
+    private const float MostCells = 253f;
 
     private WornForm(CarbineRecipe recipe, CarbineMix mix)
     {
         Mix = mix;
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        Parts = CarbineTarget.Build(recipe, mix.Parts, mix.Finish);
+        var size = mix.Frame.Range.As(recipe);
+        Parts = mix.Frame.Assemble(size, mix.Parts, mix.Finish);
         BuildMs = clock.Elapsed.TotalMilliseconds;
 
-        var places = CarbineTarget.WearPlaces(recipe, mix.Parts);
+        var places = mix.Frame.WornPlaces(size, mix.Parts);
+        var along = Parts.SelectMany(p => Enumerable.Range(0, p.Mesh.Positions.Length / 3).Select(i => p.Mesh.Positions[3 * i])).ToArray();
+        var cell = Math.Max(CreviceCell, (along.Max() - along.Min()) / MostCells);
         var slides = places.Where(p => p.Along != default).ToArray();
         var edged = new EdgedMesh[Parts.Count];
         var ways = new Vector3?[Parts.Count];
         CavityVolume? grid = null;
         Parallel.Invoke(
-            () => grid = CavityVolume.Of([.. Parts.Select(p => p.Mesh)], CreviceCell, CreviceRadius),
+            () => grid = CavityVolume.Of([.. Parts.Select(p => p.Mesh)], cell, CreviceRadius),
             () => Parallel.For(0, Parts.Count, i =>
             {
                 edged[i] = EdgedMesh.Of(Parts[i].Mesh, CreaseDegrees);
@@ -41,7 +45,7 @@ internal sealed class WornForm
         // A fourth channel is only there because graphics cards want four.
         Surroundings = WearField.Of(places, Grid, null, WearCause.Handling, WearCause.Dirt, null);
         WornPlaces = WearField.Of(places, Grid, WearCause.Edges, WearCause.Hands, WearCause.MovingParts, WearCause.PowderGas);
-        SelectorArc = CarbineTarget.SelectorArc(recipe);
+        LeverArc = mix.Frame.LeverArc?.Invoke(mix.Frame.Layout(size));
     }
 
     /// <summary>What it is made of.</summary>
@@ -65,12 +69,12 @@ internal sealed class WornForm
     /// <summary>In the grid's cells: what is knocked, touched, slid on and sooted.</summary>
     public byte[] WornPlaces { get; }
 
-    /// <summary>See <see cref="CarbineTarget.SelectorArc"/>.</summary>
-    public (Vector3 Middle, float Radius) SelectorArc { get; }
+    /// <summary>See <see cref="WeaponFrame.LeverArc"/>.</summary>
+    public (string Body, Vector3 Middle, float Radius)? LeverArc { get; }
 
-    /// <summary>How long <see cref="CarbineTarget.Build(CarbineRecipe, CarbineParts, CarbineFinish)"/> took of it, in milliseconds.</summary>
+    /// <summary>How long <see cref="WeaponFrame.Assemble"/> took of it, in milliseconds.</summary>
     public double BuildMs { get; }
 
-    /// <summary>Works out the carbine of a recipe and a mix.</summary>
+    /// <summary>Works out the weapon of a mix. A frame other than the carbine's is as large in its own range as the recipe is in the carbine's.</summary>
     public static WornForm Of(CarbineRecipe recipe, CarbineMix mix) => new(recipe, mix);
 }

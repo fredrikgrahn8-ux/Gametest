@@ -4,7 +4,11 @@ namespace Gametest.Generators;
 /// <param name="Name">The example's name.</param>
 /// <param name="Parts">A part for each slot.</param>
 /// <param name="Finish">Its finish.</param>
-public sealed record CarbineExample(string Name, CarbineParts Parts, CarbineFinish Finish);
+public sealed record CarbineExample(string Name, CarbineParts Parts, CarbineFinish Finish)
+{
+    /// <summary>What the parts hang on: the carbine's, unless another is named.</summary>
+    public WeaponFrame Frame { get; init; } = CarbineTarget.Frame;
+}
 
 /// <summary>
 /// All the parts and the finishes there are, and the examples made of them. The lists are open, and nothing counts on how
@@ -38,6 +42,12 @@ public static class CarbineLibrary
         CarbineFlushMuzzle.Part,
         CarbineSlimMuzzle.Part,
     ];
+
+    /// <summary>Every frame, the retired included, in the order in which they are offered. Their keys are for ever, as the parts'.</summary>
+    public static IReadOnlyList<WeaponFrame> AllFrames { get; } = [CarbineTarget.Frame];
+
+    /// <summary>The frames that are offered, in order: not the retired.</summary>
+    public static IReadOnlyList<WeaponFrame> Frames => [.. AllFrames.Where(f => !f.IsRetired)];
 
     /// <summary>Every finish, the retired included, in the order in which they are offered; the first is the standard's.</summary>
     public static IReadOnlyList<CarbineFinish> AllFinishes { get; } =
@@ -98,6 +108,11 @@ public static class CarbineLibrary
     /// <exception cref="ArgumentException">There is none.</exception>
     public static CarbinePart Find(string key) =>
         All.FirstOrDefault(p => p.Key == key) ?? throw new ArgumentException($"There is no part '{key}'.", nameof(key));
+
+    /// <summary>The frame with that key, retired or not.</summary>
+    /// <exception cref="ArgumentException">There is none.</exception>
+    public static WeaponFrame FindFrame(string key) =>
+        AllFrames.FirstOrDefault(f => f.Key == key) ?? throw new ArgumentException($"There is no frame '{key}'.", nameof(key));
 
     /// <summary>The finish with that key, retired or not.</summary>
     /// <exception cref="ArgumentException">There is none.</exception>

@@ -8,18 +8,21 @@ namespace Gametest.Generators;
 /// <param name="Finish">The finish.</param>
 public sealed record CarbineMix(CarbineParts Parts, CarbineFinish Finish)
 {
+    /// <summary>What the parts hang on: the carbine's, unless another is named.</summary>
+    public WeaponFrame Frame { get; init; } = CarbineTarget.Frame;
+
     /// <summary>What a mix is called that is not one of the examples.</summary>
     public const string OwnName = "own mix";
 
     /// <summary>The example that it is, or null when it is a mix of one's own.</summary>
     public CarbineExample? Example =>
-        CarbineLibrary.Examples.FirstOrDefault(e => e.Finish == Finish && e.Parts.All.SequenceEqual(Parts.All));
+        CarbineLibrary.Examples.FirstOrDefault(e => e.Frame == Frame && e.Finish == Finish && e.Parts.All.SequenceEqual(Parts.All));
 
     /// <summary>What the example is made of.</summary>
     public static CarbineMix Of(CarbineExample example)
     {
         ArgumentNullException.ThrowIfNull(example);
-        return new(example.Parts, example.Finish);
+        return new(example.Parts, example.Finish) { Frame = example.Frame };
     }
 
     /// <summary>A mix of any parts that are offered, and any finish.</summary>
@@ -34,7 +37,7 @@ public sealed record CarbineMix(CarbineParts Parts, CarbineFinish Finish)
 
 /// <summary>
 /// One short line of text that says how to make what the bench shows again, to write down or to paste in a comment: a name, the
-/// parts' and the finish's keys, how used it is, which copy when that is not the first, and those of the bench's sliders that do not stand in the
+/// frame's key when it is not the carbine's, the parts' and the finish's keys, how used it is, which copy when that is not the first, and those of the bench's sliders that do not stand in the
 /// middle, in their own units. Such as <c>heavy: stock-solid, handguard-ribbed, sight-guarded, muzzle-square, finish-dark-grey, 0.35, barrel 440</c>. For
 /// the whole family it is <c>family: </c> and the examples' names, and then the same.
 /// </summary>
@@ -52,7 +55,7 @@ public sealed record CarbineLine(CarbineMix Mix, CarbineRecipe Recipe, float? Co
     public string Write()
     {
         var middle = CarbineBench.Middle();
-        IEnumerable<string> made = IsFamily ? CarbineLibrary.Examples.Select(e => e.Name) : [.. Mix.Parts.Keys, Mix.Finish.Key];
+        IEnumerable<string> made = IsFamily ? CarbineLibrary.Examples.Select(e => e.Name) : [.. Mix.Frame == CarbineTarget.Frame ? [] : new[] { Mix.Frame.Key }, .. Mix.Parts.Keys, Mix.Finish.Key];
         var words = made
             .Append(Condition is { } used ? string.Create(CultureInfo.InvariantCulture, $"{used:F2}") : "")
             .Append(Copy is null or 1 ? "" : string.Create(CultureInfo.InvariantCulture, $"{CopyWord} {Copy}"))
@@ -65,7 +68,7 @@ public sealed record CarbineLine(CarbineMix Mix, CarbineRecipe Recipe, float? Co
     /// <summary>
     /// Reads a line. After the name the words may come in any order, and a finish may be told by its name too, as lines once were
     /// written. An example's name is that example, and what follows changes it. Without an example the parts that are not
-    /// told are the library's default, but at least one must be told, and all of them after a name that is not known.
+    /// told are the library's default, but at least one must be told, or the frame, and all of them after a name that is not known.
     /// </summary>
     /// <exception cref="FormatException">It does not say which carbine it is, or something in it cannot be understood.</exception>
     public static CarbineLine Read(string line)
@@ -101,7 +104,7 @@ public sealed record CarbineLine(CarbineMix Mix, CarbineRecipe Recipe, float? Co
         }
 
         var example = Named(name);
-        if (example is null && read.Parts.Count < (name.Length > 0 ? Enum.GetValues<CarbineSlot>().Length : 1))
+        if (example is null && read.Parts.Count < (name.Length > 0 ? Enum.GetValues<CarbineSlot>().Length : read.Frame is null ? 1 : 0))
         {
             throw new FormatException(name.Length > 0
                 ? $"'{name}' is no example, and '{line}' does not tell all its parts"
@@ -110,7 +113,8 @@ public sealed record CarbineLine(CarbineMix Mix, CarbineRecipe Recipe, float? Co
 
         // The example's own parts, but for those that are told; without one, the default ones.
         var parts = read.Parts.Aggregate(example?.Parts ?? CarbineParts.Stored(), (all, part) => all.With(part));
-        return new(new(parts, read.Finish ?? example?.Finish ?? CarbineLibrary.Finishes[0]), read.Recipe, read.Condition, read.Copy);
+        var mix = new CarbineMix(parts, read.Finish ?? example?.Finish ?? CarbineLibrary.Finishes[0]) { Frame = read.Frame ?? example?.Frame ?? CarbineTarget.Frame };
+        return new(mix, read.Recipe, read.Condition, read.Copy);
     }
 
     private static CarbineExample? Named(string name) => CarbineLibrary.Examples.FirstOrDefault(e => e.Name == name);
@@ -124,19 +128,26 @@ public sealed record CarbineLine(CarbineMix Mix, CarbineRecipe Recipe, float? Co
 
         public CarbineFinish? Finish { get; private set; }
 
+        public WeaponFrame? Frame { get; private set; }
+
         public CarbineRecipe Recipe { get; private set; } = CarbineBench.Middle();
 
         public float? Condition { get; private set; }
 
         public int? Copy { get; private set; }
 
-        /// <summary>A part, a finish, or what <see cref="TakeUse"/> takes.</summary>
+        /// <summary>A part, a frame, a finish, or what <see cref="TakeUse"/> takes.</summary>
         public void Take(string word)
         {
             if (CarbineLibrary.All.FirstOrDefault(p => p.Key == word) is { } part)
             {
                 Once(Parts.All(p => p.Slot != part.Slot), word);
                 Parts.Add(part);
+            }
+            else if (CarbineLibrary.AllFrames.FirstOrDefault(f => f.Key == word) is { } frame)
+            {
+                Once(Frame is null, word);
+                Frame = frame;
             }
             else if (CarbineLibrary.AllFinishes.FirstOrDefault(f => f.Key == word || f.Name == word) is { } known)
             {

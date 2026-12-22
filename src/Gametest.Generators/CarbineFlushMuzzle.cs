@@ -14,13 +14,13 @@ internal static class CarbineFlushMuzzle
     /// <summary>The library's entry.</summary>
     public static CarbinePart Part { get; } = CarbinePart.Muzzle("muzzle-flush", "flush muzzle", Build, Wears, Length - 14);
 
-    private static double Radius(CarbineLayout m) => Math.Max(m.BarrelRadius + 3.5, 13.5);
+    private static double Radius(CarbineLayout m) => Math.Max(m.MuzzleRadius + 3.5, 13.5);
 
     private static IEnumerable<TargetPart> Build(CarbineLayout m)
     {
         var (back, front, radius) = (m.Muzzle - Length, m.Muzzle, Radius(m));
         yield return new("muzzle sleeve", Tube(Sides, 4.5,
-            (back, m.BarrelRadius + 0.6), (back + 1.6, m.BarrelRadius + 2.2), (back + 34, radius), (front - 12.5, radius)), Treatment.Painted);
+            (back, m.MuzzleRadius + 0.6), (back + 1.6, m.MuzzleRadius + 2.2), (back + 34, radius), (front - 12.5, radius)), Treatment.Painted);
         yield return new("muzzle crown", Tube(Sides, 8.5,
             (front - 14, radius - 2), (front - 11.1, radius - 2), (front - 11, radius), (front - 1.6, radius), (front, radius - 1.6)), Treatment.TreatedSteel);
     }

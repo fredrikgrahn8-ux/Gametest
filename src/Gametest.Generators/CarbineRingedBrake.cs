@@ -28,7 +28,7 @@ internal static class CarbineRingedBrake
     {
         const double strap = 5.5;
         var back = m.Muzzle - Length;
-        var radius = Math.Max(m.BarrelRadius + 3.2, 13);
+        var radius = Math.Max(m.MuzzleRadius + 3.2, 13);
         // The straps' corners lie just inside the round body.
         var outside = Math.Sqrt(radius * radius - strap * strap) - HairsBreadth;
         Mesh Strap(int side)

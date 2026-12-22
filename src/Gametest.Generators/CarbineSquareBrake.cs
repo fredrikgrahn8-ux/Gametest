@@ -35,13 +35,13 @@ internal static class CarbineSquareBrake
         ]), Treatment.HeatedSteel);
 
         // Across, under the barrel.
-        var low = -m.BarrelRadius - 1;
+        var low = -m.MuzzleRadius - 1;
         yield return new("brake bolts", Join([
             Bolt((back + 7, low), 3.4, -half - 2.5, half + 2.5), Bolt((back + 15.5, low), 3.4, -half - 2.5, half + 2.5),
         ]), Treatment.TreatedSteel);
     }
 
-    private static double Half(CarbineLayout m) => Math.Max(m.BarrelRadius + 6.5, 17.5);
+    private static double Half(CarbineLayout m) => Math.Max(m.MuzzleRadius + 6.5, 17.5);
 
     private static (double, double)[] Turned((double Z, double Y)[] outline, int side) => [.. outline.Select(p => (p.Z, side * p.Y))];
 
