@@ -154,9 +154,9 @@ Rule 2, and the smaller of the two core mechanics: it needs no enemy.
 | D4 | Fast has a fixed price shown in advance, and the price is booked | the screen says a tenth of the ore is lost, I choose fast, and a tenth is lost | 3.8, rule 9 | done: played 22 December 2026, #104, sentences/silo-work.feature |
 | D5 | The eight places: the tool in hand gives two named abilities | two buttons change when I change tools | 3.2, 3.7 | done: played 22 December 2026, #105 (the gamepad not yet tried), sentences/silo-work.feature |
 | D6 | Disturbances that come from the thing's own numbers and the chosen way | the lock starts counting toward an alarm; I answer with the tool's ability, or the alarm goes off | 3.8 | done: played 22 December 2026, #106, #107, sentences/silo-work.feature |
-| D7 | Tools swapped from the backpack; what is packed is the choice | I meet a disturbance my tool cannot answer and wish I had packed the other one | 3.8 | built, not yet played: #109 |
-| D8 | The progress lies in the thing: anyone can go on, and a half step is done over | a friend finishes the job I began | 3.8 | built, not yet played: #110 |
-| D9 | Do it all safely, until something disturbs it | with no one near I start the job and watch the ridge instead | 3.8 | built, not yet played: #112 |
+| D7 | Tools swapped from the backpack; what is packed is the choice | I meet a disturbance my tool cannot answer and wish I had packed the other one | 3.8 | done: played 22 December 2026, #109, sentences/silo-choices.feature |
+| D8 | The progress lies in the thing: anyone can go on, and a half step is done over | a friend finishes the job I began | 3.8 | done: played 22 December 2026, #110, sentences/silo-choices.feature |
+| D9 | Do it all safely, until something disturbs it | with no one near I start the job and watch the ridge instead | 3.8 | done: played 22 December 2026, #112, sentences/silo-choices.feature |
 | D10 | Several hands: steps done side by side, and one that needs two | two of us do in six minutes what takes one eleven, and the lift waits for both | 3.8 | built, not yet played: #114, #115 |
 | D11 | **Breaching** whole, as the first kind: the abandoned harvester's silo of the example in 3.8 | I play the example from casing to vessel | 3.8, 3.2 | built, not yet played: #116 |
 | D12 | **Repair** as the second kind: a damaged thing brought back in steps, with its maximum lowered | I repair the silo's lock I broke, and it is not what it was | 3.8, 8.7 | built, not yet played: #117 |
