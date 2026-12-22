@@ -24,15 +24,19 @@ public static class CarbineLibrary
         CarbineHookStock.Part,
         CarbineSolidStock.Part,
         CarbineSmoothStock.Part,
+        CarbineWoodenStock.Part,
         CarbineOpenHandguard.Part,
         CarbineRibbedHandguard.Part,
         CarbineSmoothHandguard.Part,
+        CarbineWoodenHandguard.Part,
         CarbineTubeSight.Part,
         CarbineGuardedSight.Part,
         CarbineVisorSight.Part,
+        CarbineTrestleSight.Part,
         CarbineRingedBrake.Part,
         CarbineSquareBrake.Part,
         CarbineFlushMuzzle.Part,
+        CarbineSlimMuzzle.Part,
     ];
 
     /// <summary>The examples; the first is the standard carbine.</summary>
@@ -41,6 +45,7 @@ public static class CarbineLibrary
         new("standard", CarbineParts.Stored("stock-hook", "handguard-open", "sight-tube", "muzzle-rings"), "green"),
         new("heavy", CarbineParts.Stored("stock-solid", "handguard-ribbed", "sight-guarded", "muzzle-square"), "dark grey over raw steel"),
         new("smooth", CarbineParts.Stored("stock-smooth", "handguard-smooth", "sight-visor", "muzzle-flush"), "pale grey, satin"),
+        new("light", CarbineParts.Stored("stock-wooden", "handguard-wooden", "sight-trestle", "muzzle-slim"), "sand, and oiled wood"),
     ];
 
     /// <summary>The standard carbine's parts.</summary>

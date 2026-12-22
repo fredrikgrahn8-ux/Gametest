@@ -95,6 +95,8 @@ internal sealed class WornSurfaces : IDisposable
         },
         [Treatment.Glass] = new(new("#1a2a3a", 0.6f, 0.05f), new("#1a2a3a", 0.6f, 0.05f), 0.05f) { Wears = Vector4.Zero },
         [Treatment.RawSteel] = Steel("#726f69", 0.62f),
+        // Plain for now. Where it is handled it is not worn through, but gets darker and smoother.
+        [Treatment.Wood] = new(new("#4f3720", 0f, 0.72f), new("#3b2516", 0f, 0.5f), 0.42f) { Grain = 0.08f, Shine = 0.4f, Wears = new(0.8f, 0.8f, 0f, 0.7f) },
     };
 
     private readonly ImageTexture3D surroundings;

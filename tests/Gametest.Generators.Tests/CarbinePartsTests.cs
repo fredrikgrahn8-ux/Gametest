@@ -75,6 +75,10 @@ public class CarbinePartsTests
         "handguard-smooth",
         "sight-visor",
         "muzzle-flush",
+        "stock-wooden",
+        "handguard-wooden",
+        "sight-trestle",
+        "muzzle-slim",
     ];
 
     [Fact]

@@ -65,6 +65,9 @@ public enum Treatment
 
     /// <summary>Bare steel as the torch and the grinder left it: weld beads, plates that nobody has painted.</summary>
     RawSteel,
+
+    /// <summary>Wood worked to the hand and oiled. Its grain runs along the bore.</summary>
+    Wood,
 }
 
 /// <summary>One body of the detailed carbine: closed, but possibly of several closed pieces, such as a rail and its teeth.</summary>

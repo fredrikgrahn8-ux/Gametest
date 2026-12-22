@@ -115,6 +115,36 @@ internal static class CarbineShapes
             Crease);
 
     /// <summary>
+    /// A section across the bore at x of something carved for the hand: rounded all the way from its lowest to its highest, and
+    /// widest at one height, there with its own half width to the right and to the left. How full it is says what it is between:
+    /// 2 is an ellipse, and more fills the corners out. When it is widest at its very top or its very bottom, it is flat there.
+    /// </summary>
+    internal readonly record struct Hewn(double X, double Bottom, double Top, double Widest, double Right, double Left, double Full);
+
+    /// <summary>A solid along the bore through carved sections, with so many steps in each quarter.</summary>
+    internal static Mesh Carved(int steps, params Hewn[] sections)
+    {
+        static (float, float)[] Outline(Hewn s, int steps)
+        {
+            // From where it is widest on the right over the top to the left, and back under.
+            (double Z, double Y) Round(int k, double height)
+            {
+                var (sin, cos) = Math.SinCos(Math.PI / 2 * k / steps);
+                return ((cos < 0 ? -s.Left : s.Right) * Math.Pow(Math.Abs(cos), 2 / s.Full), s.Widest + height * Math.Pow(Math.Max(sin, 0), 2 / s.Full));
+            }
+
+            var over = s.Top > s.Widest ? Enumerable.Range(1, 2 * steps - 1).Select(k => Round(k, s.Top - s.Widest)) : [];
+            var under = s.Bottom < s.Widest ? Enumerable.Range(1, 2 * steps - 1).Select(k => Round(2 * steps - k, s.Bottom - s.Widest)) : [];
+            return [.. over.Prepend((s.Right, s.Widest)).Append((-s.Left, s.Widest)).Concat(under).Select(p => (M(p.Item1), M(p.Item2)))];
+        }
+
+        return Loft.Between(
+            [.. sections.Select(s => new Frame(new Vector3(M(s.X), 0, 0), Vector3.UnitZ, Vector3.UnitY, Outline(s, steps)))],
+            CoarseCrease,
+            capsFromMiddle: true);
+    }
+
+    /// <summary>
     /// A flat plate that stands along the bore, cut to a convex outline of (x, y) seen from the side, between two distances to
     /// the right. All round, the edges of its two sides are broken by a chamfer.
     /// </summary>
