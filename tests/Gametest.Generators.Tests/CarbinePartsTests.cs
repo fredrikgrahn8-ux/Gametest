@@ -246,6 +246,7 @@ public class CarbinePartsTests
     [InlineData(CarbineSlot.Handguard, "worn within", "the place test hand reaches the barrel")]
     [InlineData(CarbineSlot.Sight, "never worn", "test sight: wears nowhere")]
     [InlineData(CarbineSlot.Stock, "heavy", "triangles")]
+    [InlineData(CarbineSlot.Sight, "walled", "stands like a wall over its body")]
     public void ThePartThatBreaksARuleIsTold(CarbineSlot slot, string how, string fault)
     {
         var part = CarbinePlainParts.All.Single(p => p.Slot == slot);
@@ -268,6 +269,10 @@ public class CarbinePartsTests
             "open" => Remade(b => b with { Indices = b.Indices[3..] }),
             "worn elsewhere" => Worn(new Vector3(0, 0, 70)),
             "worn within" => Worn(new Vector3(0, 12, 0)),
+            "walled" => part with
+            {
+                Build = m => part.Build(m).Append(new("wall", CarbinePlainParts.Box(new(m.Receiver / 2 - 60, m.Receiver / 2 + 60, m.SightAxis + 9, m.SightAxis + 79, 5, 31)), Treatment.Moulded)),
+            },
             "never worn" => part with { Wears = _ => [] },
             // Aside, where it is not held against anything.
             "heavy" => part with { Build = m => part.Build(m).Append(new("more", Lathe.Turn([(1, 0.1f), (1.1f, 0.1f)], 1000), Treatment.TreatedSteel)) },
@@ -282,9 +287,9 @@ public class CarbinePartsTests
     public void TwoSlotsHaveNoRoomInCommon()
     {
         // This is why a part that keeps to its own room fits every part of the other slots.
-        foreach (var recipe in CarbineMixes.Ends.Concat(CarbineMixes.Listed))
+        foreach (var (frame, size) in CarbineLibrary.AllFrames.SelectMany(frame => WeaponSizes.All(frame).Select(size => (frame, size))))
         {
-            var layout = new CarbineLayout(recipe);
+            var layout = frame.Layout(size);
             var rooms = Enum.GetValues<CarbineSlot>().Select(slot => CarbineJoint.Of(slot, layout).Room).ToArray();
             for (var a = 0; a < rooms.Length; a++)
             {
@@ -294,7 +299,7 @@ public class CarbinePartsTests
                     var apart = Math.Max(one.Back, other.Back) > Math.Min(one.Front, other.Front)
                         || Math.Max(one.Low, other.Low) > Math.Min(one.High, other.High)
                         || Math.Max(one.Left, other.Left) > Math.Min(one.Right, other.Right);
-                    Assert.True(apart, $"slots {a} and {b} share room: {recipe}");
+                    Assert.True(apart, $"slots {a} and {b} share room: {size}");
                 }
             }
         }

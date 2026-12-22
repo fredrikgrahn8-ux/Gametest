@@ -4,7 +4,8 @@ namespace Gametest.Generators;
 
 /// <summary>
 /// The eight numbers that a weapon of any frame is built from: in millimetres, but for the barrel's diameter in tenths of a millimetre
-/// and the grip's rake in tenths of a degree, as in <see cref="CarbineRecipe"/>. Unlike a recipe it has no limits of its own: those are the frame's.
+/// and the grip's rake in tenths of a degree, as in <see cref="CarbineRecipe"/>. Unlike a recipe it can be made
+/// outside all limits; <see cref="Checked"/> asks whether the parts are made for it, and the frame has its own range within that.
 /// </summary>
 public sealed record WeaponSize(
     int BarrelMm,
