@@ -56,6 +56,7 @@ public partial class ThingsView : VBoxContainer
 
     private readonly bool scripted;
     private readonly ImageTexture3D chance = WornSurfaces.NewChance();
+    private readonly IReadOnlyList<Shader> shaders = ThingSurfaces.Shaders();
     private readonly List<ThingSurfaces> surfaces = [];
     private readonly Dictionary<string, Button> choices = [];
     private SubViewportContainer view = null!;
@@ -69,7 +70,11 @@ public partial class ThingsView : VBoxContainer
     private WearSlider wearSlider = null!;
     private Label figures = null!;
     private FrameTime frameTime = null!;
-    private int asked;
+    // What was asked for last, which may be on its way; its giving up; whether the camera goes to it; and whose turn it is to work.
+    private (ThingChoice Thing, SiloState State) asked = (ThingsShown.All[0], SiloState.Closed);
+    private CancellationTokenSource? wanted;
+    private bool goesThere;
+    private readonly SemaphoreSlim working = new(1);
 
     private Vector3 pivot;
     private float yaw;
@@ -94,7 +99,7 @@ public partial class ThingsView : VBoxContainer
     /// <summary>How used the thing is, and which copy.</summary>
     internal Wear Worn { get; private set; }
 
-    /// <summary>What is shown.</summary>
+    /// <summary>What is shown, once it is there.</summary>
     internal ThingChoice Thing { get; private set; } = ThingsShown.All[0];
 
     /// <summary>How far the job on the silo has come.</summary>
@@ -119,24 +124,41 @@ public partial class ThingsView : VBoxContainer
         AddChild(BuildLine());
         BuildView();
         ShowHour(0);
-        _ = scripted && Given(AlbumOption) is { } folder ? ThingsAlbum.Draw(this, folder, GetTree()) : Show(Thing, State);
+        if (scripted && Given(AlbumOption) is { } folder)
+        {
+            _ = ThingsAlbum.Draw(this, folder, GetTree());
+        }
+        else
+        {
+            _ = Show(asked.Thing, asked.State, goThere: true);
+        }
+
         LookAsOneStands();
     }
 
     /// <summary>Everything made for the view goes with it.</summary>
     public override void _ExitTree()
     {
-        asked++;
+        wanted?.Cancel();
         DropShown();
         place?.Dispose();
         chance.Dispose();
+        GC.KeepAlive(shaders);
     }
 
-    /// <summary>Shows a thing, and the silo in a state, in place of the one before. It is there when the task is done.</summary>
-    internal async Task Show(ThingChoice thing, SiloState state)
+    /// <summary>
+    /// Shows a thing, and the silo in a state, in place of the one before, which stands until this is worked out. Whatever is asked for
+    /// meanwhile is shown instead: then this is given up as soon as it can be, and only one is ever worked on at a time.
+    /// </summary>
+    /// <param name="thing">What to show.</param>
+    /// <param name="state">The silo's state.</param>
+    /// <param name="goThere">Whether the camera then goes to where one stands at it; not before, or it would stand in the one before.</param>
+    /// <returns>Null when it is shown or something else was asked for, and otherwise why it could not be.</returns>
+    internal async Task<string?> Show(ThingChoice thing, SiloState state, bool goThere = false)
     {
-        var turn = ++asked;
-        (Thing, State) = (thing, state);
+        wanted?.Cancel();
+        var mine = wanted = new CancellationTokenSource();
+        (asked, goesThere) = ((thing, state), goesThere || goThere);
         things.Select(ThingsShown.All.ToList().IndexOf(thing));
         states.Visible = thing.HasStates;
         foreach (var (name, one) in SiloState.Named)
@@ -148,57 +170,114 @@ public partial class ThingsView : VBoxContainer
         try
         {
             var clock = System.Diagnostics.Stopwatch.StartNew();
-            var forms = await Task.Run(() => thing.Forms.Select(f => f(state)).Select(f => new ThingForm(f.Parts, f.Worn, f.Scorched)).ToArray());
+            var forms = await WorkedOut(thing, state, mine.Token);
             var workedOut = clock.Elapsed.TotalMilliseconds;
-            if (turn != asked || !IsInstanceValid(this) || !IsInsideTree())
+            if (mine.IsCancellationRequested)
             {
-                return;
+                return null;
             }
 
             clock.Restart();
-            DropShown();
-            shown = new Node3D { Name = "Thing" };
-            viewport.AddChild(shown);
-            foreach (var form in forms)
+            Put(thing, state, forms);
+            if (goesThere)
             {
-                surfaces.Add(new ThingSurfaces(form, chance));
+                goesThere = false;
+                LookAsOneStands();
             }
 
-            for (var i = 0; i < thing.Places.Length; i++)
-            {
-                var (form, at) = thing.Places[i];
-                var one = new Node3D { Position = at };
-                shown.AddChild(one);
-                surfaces[form].AddTo(one, CopyOf(i));
-            }
-
-            if (forms.Length == 0)
-            {
-                ThingsShown.AddToday(shown);
-            }
-
-            figure.Position = thing.Figure;
-            place!.Shade(thing.Half, thing.Shade);
             figures.Text = forms.Length == 0
                 ? "as the match draws them today"
                 : string.Create(CultureInfo.InvariantCulture,
                     $"{thing.Places.Sum(p => forms[p.Form].Triangles)} triangles, cells of {1000 * forms[0].Grid.Cell:F0} mm, {forms.Sum(f => f.Megabytes):F1} MB, worked out in {workedOut:F0} ms in the background, handed over in {clock.Elapsed.TotalMilliseconds:F0} ms");
+            return null;
+        }
+        catch (OperationCanceledException)
+        {
+            return null;
         }
         catch (Exception e)
         {
-            GD.PrintErr($"bench: the {thing.Word} could not be shown: {e.GetType().Name}: {e.Message}");
-            if (IsInstanceValid(this))
+            // One that was overtaken says nothing: what is shown now is another.
+            if (mine.IsCancellationRequested)
             {
-                figures.Text = $"It could not be shown: {e.Message}";
+                return null;
+            }
+
+            var why = $"the {thing.Word} could not be shown: {e.GetType().Name}: {e.Message}";
+            GD.PrintErr($"bench: {why}");
+            figures.Text = $"It could not be shown: {e.Message}";
+            return why;
+        }
+        finally
+        {
+            if (wanted == mine)
+            {
+                wanted = null;
+            }
+
+            mine.Dispose();
+        }
+    }
+
+    /// <summary>The thing's forms, worked out beside the frames, after the one before has been finished or given up.</summary>
+    private async Task<ThingForm[]> WorkedOut(ThingChoice thing, SiloState state, CancellationToken given)
+    {
+        await working.WaitAsync(given);
+        try
+        {
+            return await Task.Run(() => thing.Forms.Select(f => f(state)).Select(f => new ThingForm(f.Parts, f.Worn, f.Scorched, given)).ToArray(), given);
+        }
+        finally
+        {
+            working.Release();
+        }
+    }
+
+    /// <summary>Puts the forms on the ground in place of what stands there; if they cannot be made, that stays.</summary>
+    private void Put(ThingChoice thing, SiloState state, ThingForm[] forms)
+    {
+        var made = new List<ThingSurfaces>();
+        var one = new Node3D { Name = "Thing" };
+        try
+        {
+            foreach (var form in forms)
+            {
+                made.Add(new ThingSurfaces(form, chance));
+            }
+
+            foreach (var ((form, at), i) in thing.Places.Select((p, i) => (p, i)))
+            {
+                var copy = new Node3D { Position = at };
+                one.AddChild(copy);
+                made[form].AddTo(copy, CopyOf(i));
+            }
+
+            if (forms.Length == 0)
+            {
+                ThingsShown.AddToday(one);
             }
         }
+        catch
+        {
+            one.Free();
+            made.ForEach(m => m.Dispose());
+            throw;
+        }
+
+        DropShown();
+        (shown, Thing, State) = (one, thing, state);
+        surfaces.AddRange(made);
+        viewport.AddChild(one);
+        figure.Position = thing.Figure;
+        place!.Shade(thing.Half, thing.Shade);
     }
 
     /// <summary>Shows it as used as this. Nothing is built again.</summary>
     internal void Use(Wear worn)
     {
         Worn = worn;
-        if (shown is null || Thing.Forms.Length == 0)
+        // What is shown, and not what may be on its way: that gets this wear when it comes.
+        if (shown is null || surfaces.Count == 0)
         {
             return;
         }
@@ -284,7 +363,7 @@ public partial class ThingsView : VBoxContainer
             }
 
             var seed = Given(SeedOption) is { } copy ? int.Parse(copy, CultureInfo.InvariantCulture) & 0xffff : Worn.Seed;
-            (Worn, Thing, State) = (new Wear(used, seed), ThingOf(Given(ThingOption) ?? Thing.Key), StateOf(Given(StateOption) ?? SiloState.Named[0].Name));
+            (Worn, asked) = (new Wear(used, seed), (ThingOf(Given(ThingOption) ?? Thing.Key), StateOf(Given(StateOption) ?? SiloState.Named[0].Name)));
         }
         catch (Exception e) when (e is FormatException or OverflowException)
         {
@@ -319,11 +398,7 @@ public partial class ThingsView : VBoxContainer
             things.AddItem(thing.Word);
         }
 
-        things.ItemSelected += index =>
-        {
-            _ = Show(ThingsShown.All[(int)index], State);
-            LookAsOneStands();
-        };
+        things.ItemSelected += index => _ = Show(ThingsShown.All[(int)index], asked.State, goThere: true);
         first.AddChild(things);
         first.AddChild(new VSeparator());
         foreach (var (word, metres) in Distances)
@@ -340,7 +415,7 @@ public partial class ThingsView : VBoxContainer
 
         states = Row();
         states.AddChild(new Label { Text = "the job" });
-        AddChoices(states, SiloState.Named.Select(n => n.Name), i => _ = Show(Thing, SiloState.Named[i].State));
+        AddChoices(states, SiloState.Named.Select(n => n.Name), i => _ = Show(asked.Thing, SiloState.Named[i].State));
 
         wearSlider = new WearSlider(Worn);
         wearSlider.Changed += Use;

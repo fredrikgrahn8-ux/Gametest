@@ -2,7 +2,7 @@ using Gametest.Logic.Things;
 
 namespace Gametest.Generators;
 
-/// <content>Where a crate is carried, dropped, stacked and stood in the mud. The form does not depend on it.</content>
+/// <content>Where a crate is carried, dropped, stacked and stood on bare ground. The form does not depend on it.</content>
 public static partial class CrateForm
 {
     /// <summary>All the places. Each is named for the body it is on.</summary>
@@ -64,7 +64,7 @@ public static partial class CrateForm
         yield return ThingWear.Scuff("lid", m.Ground.At(-0.6 * m.HalfLength, 0, m.Height - 4), m.Ground.At(0.6 * m.HalfLength, 0, m.Height - 4), 0.9 * m.HalfBreadth, 1);
     }
 
-    /// <summary>Mud along the foot of every side, and what stays on the recesses' and the pockets' lower edges and round the lid's field.</summary>
+    /// <summary>Dry dirt along the foot of every side, and what stays on the recesses' and the pockets' lower edges and round the lid's field.</summary>
     private static IEnumerable<WearPlace> Dirtied(Layout m)
     {
         foreach (var (face, half) in m.Sides)

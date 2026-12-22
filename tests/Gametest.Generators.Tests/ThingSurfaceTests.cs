@@ -35,7 +35,7 @@ public class ThingSurfaceTests
     }
 
     [Fact]
-    public void NoTwoNeighboursOfTheSilosPlatesAreAlike()
+    public void EachOfTheSilosPlatesHasANumberOfItsOwn()
     {
         var casing = SiloForm.Build(SiloState.Closed).Single(p => p.Name == "casing");
         var lots = ThingPlates.Of(casing.Mesh, 1).Lots.Distinct().ToArray();
@@ -90,12 +90,36 @@ public class ThingSurfaceTests
     {
         Assert.Empty(SiloForm.Scorched(SiloState.Closed));
         Assert.Throws<ArgumentNullException>(() => SiloForm.Scorched(null!));
-        foreach (var state in new[] { SiloState.CasingOpen, SiloState.VesselGone })
+        foreach (var state in SiloState.Named.Select(n => n.State).Where(st => st.IsCut))
         {
             var places = SiloForm.Scorched(state);
+            var parts = SiloForm.Build(state);
             Assert.Equal(["cut edge", "cut plates' edges"], places.Select(p => p.Name).Distinct());
-            ThingRules.None(new ThingRules(SiloForm.Build(state)).Misplaced(places));
+            ThingRules.None(new ThingRules(parts).Misplaced(places));
+            // A torch that went along the cut has not been at what hangs over it, behind it or beside it.
+            foreach (var part in parts.Where(p => p.Name is "shoulder" or "ladder" or "rungs" or "feed pipe" or "vessel" or "rails" or "lugs" or "grille" or "feet"))
+            {
+                Assert.DoesNotContain(places, p => p.MayReach(part.Mesh));
+            }
+
+            // Every place is as near the cut as it is broad.
+            var cut = parts.Where(p => p.Name is "cut edge" or "cut plates' edges").Select(p => new MeshGeometry.Solid(p.Mesh)).ToArray();
+            Assert.All(places, p => Assert.InRange(cut.Min(c => MeshGeometry.Nearest(p, c)), 0, 0.4f * p.Radius));
         }
+    }
+
+    /// <summary>The client's list cannot be reached from here, since it needs the engine; its text can. A treatment without a surface is else found when a thing is shown.</summary>
+    [Fact]
+    public void TheClientHasASurfaceForEveryTreatment()
+    {
+        var folder = new DirectoryInfo(AppContext.BaseDirectory);
+        while (folder is not null && !File.Exists(Path.Combine(folder.FullName, "Gametest.slnx")))
+        {
+            folder = folder.Parent;
+        }
+
+        var text = File.ReadAllText(Path.Combine(folder!.FullName, "client", "ThingSurfaces.cs"));
+        Assert.All(Enum.GetNames<ThingTreatment>(), t => Assert.Contains($"[ThingTreatment.{t}] = new(", text, StringComparison.Ordinal));
     }
 
     private static Mesh Joined(Mesh[] meshes) => new(

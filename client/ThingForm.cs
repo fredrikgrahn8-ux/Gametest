@@ -10,15 +10,14 @@ namespace Gametest.Client;
 /// </summary>
 internal sealed class ThingForm
 {
-    // From this angle an edge is sharp, in degrees: the carbine's.
-    private const float CreaseDegrees = 35f;
-
     /// <summary>Works it out.</summary>
     /// <param name="parts">The bodies.</param>
     /// <param name="places">Where use and weather wear it.</param>
     /// <param name="scorched">Where a torch has burnt it, as <see cref="WearCause.PowderGas"/>.</param>
-    public ThingForm(IReadOnlyList<ThingPart> parts, IReadOnlyList<WearPlace> places, IReadOnlyList<WearPlace> scorched)
+    /// <param name="given">Gives it up between two steps: a step takes up to a fourth of a second.</param>
+    public ThingForm(IReadOnlyList<ThingPart> parts, IReadOnlyList<WearPlace> places, IReadOnlyList<WearPlace> scorched, CancellationToken given = default)
     {
+        given.ThrowIfCancellationRequested();
         var clock = System.Diagnostics.Stopwatch.StartNew();
         (Parts, IsScorched) = (parts, scorched.Count > 0);
         Mesh[] meshes = [.. parts.Select(p => p.Mesh)];
@@ -31,13 +30,19 @@ internal sealed class ThingForm
         Parallel.Invoke(
             () => grid = CavityVolume.Of(meshes, cell, ThingGrid.RadiusInCells * cell),
             // The same cells, but each almost by itself: a plate is thinner than a cell and must still keep the light out.
-            () => sky = SkyShare.Of(CavityVolume.Of(meshes, cell, 1.01f * cell)),
+            () =>
+            {
+                var alone = CavityVolume.Of(meshes, cell, 1.01f * cell);
+                given.ThrowIfCancellationRequested();
+                sky = SkyShare.Of(alone);
+            },
             () => Parallel.For(0, parts.Count, i =>
             {
-                edged[i] = EdgedMesh.Of(meshes[i], CreaseDegrees);
+                edged[i] = EdgedMesh.Of(meshes[i], WornForm.CreaseDegrees);
                 plates[i] = ThingPlates.Of(meshes[i], i);
                 ways[i] = slides.FirstOrDefault(p => p.Name == parts[i].Name)?.Along;
             }));
+        given.ThrowIfCancellationRequested();
         (Edged, Plates, SlidesAlong, Grid) = (edged, plates, ways, grid!);
         Surroundings = WearField.Of(places, Grid, null, WearCause.Handling, WearCause.Dirt, null);
         for (var i = 0; i < sky!.Length; i++)

@@ -476,12 +476,12 @@ void fragment() {
 #endif
 
 #ifdef THING
-		// --- Scuffs: what is dragged along a side or set down on it takes the coat in long patches, and scrapes it round about. ---
 		// --- Weather gets in under the coat where two plates meet, and lifts it in flakes, from the border and inwards. ---
 		float flaking = rained * coat * wear_one.x * wear_one.x * step(150.0, narrowest) * (1.0 - ramp(0.0, 170.0, from_border)) * (0.45 + 1.3 * ramp(0.35, 0.65, cloud.z));
 		if (flaking > 0.05) {
 			through = max(through, (0.6 * min(flaking, 1.1) - (0.3 * blot.y + 0.25 * vast.x + 0.27 * broad.y + 0.18 * mid.x) + 0.04) * 26.0);
 		}
+		// --- Scuffs: what is dragged along a side or set down on it takes the coat in long patches, and scrapes it round about. ---
 		float scraped = max(near.x * wear_one.x * wears.x, around.g * wear_one.w * wears.w);
 		if (scraped > 0.02) {
 			vec3 drawn = moved - level * dot(moved, level) * 0.86;

@@ -71,7 +71,12 @@ internal static class ThingsAlbum
             {
                 var (thing, state) = (ThingsView.ThingOf(words[1]), ThingsView.StateOf(words[2]));
                 view.Use(new Wear(Number(words[3]), int.Parse(words[4], CultureInfo.InvariantCulture)));
-                await view.Show(thing, state);
+                if (await view.Show(thing, state) is { } why)
+                {
+                    // Else the picture would be of the thing before, under this one's name.
+                    throw new InvalidOperationException(why);
+                }
+
                 view.ShowHour(int.Parse(words[5], CultureInfo.InvariantCulture));
                 view.ShowGround(int.Parse(words[6], CultureInfo.InvariantCulture));
                 switch (words[7].Split(','))

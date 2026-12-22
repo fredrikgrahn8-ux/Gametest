@@ -79,9 +79,9 @@ internal sealed class ThingSurfaces : IDisposable
     };
 
     private readonly ThingForm form;
-    private readonly ImageTexture3D surroundings;
-    private readonly ImageTexture3D wornPlaces;
-    private readonly (Godot.Mesh Mesh, ShaderMaterial Material)[] bodies;
+    private readonly ImageTexture3D? surroundings;
+    private readonly ImageTexture3D? wornPlaces;
+    private readonly List<(Godot.Mesh Mesh, ShaderMaterial Material)> bodies = [];
 
     /// <summary>The surfaces for a form.</summary>
     /// <param name="form">The form.</param>
@@ -96,19 +96,32 @@ internal sealed class ThingSurfaces : IDisposable
 
         this.form = form;
         var grid = form.Grid;
-        surroundings = WornSurfaces.Texture(form.Surroundings, Image.Format.Rgba8, 4, grid.CountX, grid.CountY, grid.CountZ);
-        wornPlaces = WornSurfaces.Texture(form.WornPlaces, Image.Format.Rgba8, 4, grid.CountX, grid.CountY, grid.CountZ);
-        bodies = [.. form.Parts.Select((p, i) => (
-            (Godot.Mesh)MeshAdapter.ToArrayMesh(form.Edged[i], form.Plates[i]), NewMaterial(Surfaces[p.Treatment], form.SlidesAlong[i], chance)))];
+        try
+        {
+            surroundings = WornSurfaces.Texture(form.Surroundings, Image.Format.Rgba8, 4, grid.CountX, grid.CountY, grid.CountZ);
+            wornPlaces = WornSurfaces.Texture(form.WornPlaces, Image.Format.Rgba8, 4, grid.CountX, grid.CountY, grid.CountZ);
+            for (var i = 0; i < form.Parts.Count; i++)
+            {
+                bodies.Add((MeshAdapter.ToArrayMesh(form.Edged[i], form.Plates[i]), NewMaterial(Surfaces[form.Parts[i].Treatment], form.SlidesAlong[i], chance)));
+            }
+        }
+        catch
+        {
+            Dispose();
+            throw;
+        }
     }
 
     /// <summary>The treatments that have no surface here: none, or no thing is drawn.</summary>
     private static List<ThingTreatment> Lacking { get; } = [.. System.Enum.GetValues<ThingTreatment>().Where(t => !Surfaces.ContainsKey(t))];
 
+    /// <summary>Both shaders, for whoever shows one thing after another to hold: Godot else compiles them anew each time.</summary>
+    public static IReadOnlyList<Shader> Shaders() => [WornSurfaces.ShaderAt(PlainShader), WornSurfaces.ShaderAt(PaintShader)];
+
     /// <summary>Puts one of the thing under a node, as used as this. More of them may be put elsewhere: they share all but the wear.</summary>
     public void AddTo(Node3D parent, Wear wear)
     {
-        for (var i = 0; i < bodies.Length; i++)
+        for (var i = 0; i < bodies.Count; i++)
         {
             var instance = new MeshInstance3D { Name = form.Parts[i].Name, Mesh = bodies[i].Mesh, MaterialOverride = bodies[i].Material };
             Show(instance, wear);
@@ -133,8 +146,8 @@ internal sealed class ThingSurfaces : IDisposable
             material.Dispose();
         }
 
-        surroundings.Dispose();
-        wornPlaces.Dispose();
+        surroundings?.Dispose();
+        wornPlaces?.Dispose();
     }
 
     private static WornSurface Painted(string colour, float roughness, Shade? under = null) =>
@@ -145,11 +158,11 @@ internal sealed class ThingSurfaces : IDisposable
         var material = new ShaderMaterial { Shader = WornSurfaces.ShaderAt(surface.Worn.Coat ? PaintShader : PlainShader) };
         WornSurfaces.Give(material, surface.Worn);
         var grid = form.Grid;
-        material.SetShaderParameter("surroundings", surroundings);
+        material.SetShaderParameter("surroundings", surroundings!);
         material.SetShaderParameter("crevice_origin", WornSurfaces.Vector(grid.Origin));
         material.SetShaderParameter("crevice_size", new Vector3(grid.CountX, grid.CountY, grid.CountZ) * grid.Cell);
         material.SetShaderParameter("chance", chance);
-        material.SetShaderParameter("worn_places", wornPlaces);
+        material.SetShaderParameter("worn_places", wornPlaces!);
         material.SetShaderParameter("lit_within", (form.Max - form.Min).Length() > SmallMetres ? 0.45f : 0.8f);
         material.SetShaderParameter("handled", surface.Handled);
         material.SetShaderParameter("rained", surface.Rained);

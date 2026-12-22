@@ -4,7 +4,7 @@ namespace Gametest.Generators;
 
 /// <content>
 /// Where the silo is climbed, worked, splashed and rained on. A cause is where it would be on a thing that has stood out of doors
-/// for years: mud from the ground up, streaks of dirt down from every flange, and bare metal only where hands, boots
+/// for years: dry dirt from the ground up, streaks of dirt down from every flange, and bare metal only where hands, boots
 /// and sliding parts keep it so. The lengths are a hand's and a boot's, however big the silo is.
 /// </content>
 public static partial class SiloForm
@@ -37,7 +37,7 @@ public static partial class SiloForm
             outline.Select((p, i) => ThingWear.Scorch(name, p, outline[(i + 1) % outline.Length], 75, 1));
     }
 
-    /// <summary>Mud on the feet and up the legs, and on the casing's lower edge; and the feet's and beams' edges, that everything knocks against.</summary>
+    /// <summary>Dry dirt on the feet and up the legs, and on the casing's lower edge; and the feet's and beams' edges, that everything knocks against.</summary>
     private static IEnumerable<WearPlace> Splashed()
     {
         foreach (var (x, z) in Legs)
