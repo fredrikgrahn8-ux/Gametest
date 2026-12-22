@@ -67,11 +67,11 @@ internal sealed class ThingRules
         }
     }
 
-    /// <summary>The pieces that cannot be reached from the first through pieces that really run into each other.</summary>
+    /// <summary>The pieces that cannot be reached from those that stand or lie on the ground, through pieces that really run into each other.</summary>
     public IEnumerable<string> Floating()
     {
-        var left = new HashSet<int>(Enumerable.Range(1, pieces.Length - 1));
-        var next = new Queue<int>([0]);
+        var next = new Queue<int>(Enumerable.Range(0, pieces.Length).Where(i => pieces[i].Solid.Box.Min.Y < 0.0005f));
+        var left = Enumerable.Range(0, pieces.Length).Except(next).ToHashSet();
         while (next.TryDequeue(out var a))
         {
             foreach (var b in left.Where(b => MeshGeometry.Meet(pieces[a].Solid, pieces[b].Solid)).ToArray())
@@ -86,7 +86,8 @@ internal sealed class ThingRules
 
     /// <summary>
     /// What is wrong with how the loose pieces lie, those that nothing fastens. Each must rest at its foot, within four centimetres of its
-    /// lowest point, and in a second place at least so far from there; and it may touch what it rests on but not go through it.
+    /// lowest point, and in a second place at least so far from there; or it lies, and then rests on either side of its middle. It may touch what it rests on
+    /// but not go through it.
     /// </summary>
     /// <param name="loose">Which pieces: by the body's name and the piece's box.</param>
     /// <param name="with">The bodies that go with them, which are no support.</param>
@@ -103,7 +104,7 @@ internal sealed class ThingRules
             {
                 yield return $"{name} stands on nothing at {solid.Box.Min}";
             }
-            else if (!touched.Any(t => feet.All(f => Vector3.Distance(f, t) > 2 * foot) && t.Y > low + foot))
+            else if (!touched.Any(t => feet.All(f => Vector3.Distance(f, t) > 2 * foot) && t.Y > low + foot) && !Lies(solid, feet))
             {
                 yield return $"{name} leans on nothing at {solid.Box.Min}";
             }
@@ -118,6 +119,14 @@ internal sealed class ThingRules
                 yield return $"{name} goes through the {other} at {solid.Box.Min}";
             }
         }
+    }
+
+    /// <summary>Whether something lies on where it is touched: seen from above, its middle is on the line between two of those points, or nearly.</summary>
+    private static bool Lies(MeshGeometry.Solid solid, Vector3[] feet)
+    {
+        static Vector2 Above(Vector3 p) => new(p.X, p.Z);
+        var middle = Above((solid.Box.Min + solid.Box.Max) / 2);
+        return feet.Any(f => feet.Any(g => Vector2.Dot(Vector2.Normalize(Above(f) - middle), Vector2.Normalize(Above(g) - middle)) < -0.9f));
     }
 
     /// <summary>Where the edges of either of two surfaces go through the other.</summary>
@@ -193,13 +202,15 @@ internal sealed class ThingRules
         {
             for (var b = a + 1; b < all.Length; b++)
             {
-                foreach (var (point, normal) in MeshGeometry.Fights(all[a], all[b]).Where(f => MeshGeometry.Seen(f.Point, f.Normal, all)).Take(1))
+                foreach (var (point, normal) in MeshGeometry.Fights(all[a], all[b]).Where(f => !LooksIntoTheGround(f) && MeshGeometry.Seen(f.Point, f.Normal, all)).Take(1))
                 {
                     yield return $"{pieces[a].Name} and {pieces[b].Name} have faces in one plane at {point} looking {normal}";
                 }
             }
         }
     }
+
+    private static bool LooksIntoTheGround((Vector3 Point, Vector3 Normal) face) => face.Point.Y < 0.0005f && face.Normal.Y < -0.99f;
 
     /// <summary>
     /// What is wrong with the places where it is worn: each must be named for a body and have at least 0.6 of its strength left
