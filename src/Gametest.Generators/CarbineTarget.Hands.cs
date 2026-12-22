@@ -20,18 +20,18 @@ public static partial class CarbineTarget
         // The trigger is curved to the front.
         var x = m.TriggerX;
         yield return new("trigger", Sweep.Along(
-            [At(x - 2, -top + 4), At(x - 2.5, -top - 6), At(x - 0.5, -top - 15), At(x + 5, -top - 23)],
-            Rectangle(7, 4.5), Crease, Vector3.UnitX), TargetSurface.Steel);
+            [At(x - 2, -top + 4), At(x - 2.5, -top - 7), At(x - 0.5, -top - 17), At(x + 5, -top - 26)],
+            Rectangle(9, 6.5), Crease, Vector3.UnitX), TargetSurface.Steel);
 
         var back = m.MagazineX - Layout.WellHalfLength + 2.7;
-        var under = -top - 32;
-        var start = m.GripX - 26 * m.Lean.Sin + 15;
+        var under = -top - 37;
+        var start = m.GripX - 32 * m.Lean.Sin + 14;
         yield return new("trigger guard", Sweep.Along(
             [
                 At(start, under + 5), At(start + 14, under + 2), At(start + 24, under), At(back - 20, under),
                 At(back - 12, under + 2.5), At(back - 6, under + 8), At(back, under + 18),
             ],
-            Rectangle(12, 3.4), Crease), TargetSurface.Polymer);
+            Rectangle(16, 5), Crease), TargetSurface.Polymer);
 
         foreach (var part in Magazine(m))
         {

@@ -91,7 +91,7 @@ public class CarbineTargetTests
     {
         var recipe = CarbineFormTests.Recipe(i);
         var parts = ByName(recipe);
-        var (handguard, shell) = (parts["handguard"], parts["handguard top"]);
+        var (handguard, shell) = (parts["handguard"], parts["spine"]);
         // Looking straight at the bore axis from the side, at every millimetre of the handguard's length.
         var (min, max) = handguard.Box;
         var from = (int)MathF.Ceiling(min.X * 1000);
@@ -116,7 +116,7 @@ public class CarbineTargetTests
                 {
                     var from = new Vector3(x, up, 0.0003f);
                     float First(string name) => MeshGeometry.Crossings(parts[name], from, -up * Vector3.UnitY).DefaultIfEmpty(2).Min();
-                    Assert.True(MathF.Min(First("handguard"), First("handguard top")) < First("barrel") - Millimetre, $"the barrel shows at {x}: {recipe}");
+                    Assert.True(MathF.Min(First("handguard"), First("spine")) < First("barrel") - Millimetre, $"the barrel shows at {x}: {recipe}");
                 }
             }
         }
@@ -128,10 +128,10 @@ public class CarbineTargetTests
         foreach (var recipe in Ends.Concat(Enumerable.Range(0, 20).Select(CarbineFormTests.Recipe)))
         {
             var parts = CarbineTarget.Build(recipe).Select(p => new MeshGeometry.Solid(p.Mesh)).ToArray();
-            // Seen straight from the side, from end to end of the channel where the halves meet, and closest at its ends.
+            // Seen straight from the side, from end to end of the seam where the halves meet and of the port's tier, and closest at the ends.
             for (var x = 0.2f; x < recipe.ReceiverMm; x += x is < 10 || x > recipe.ReceiverMm - 10 ? 0.5f : 5f)
             {
-                foreach (var height in new[] { -0.11f, -0.09f, 0.02f, 0.13f, 0.15f })
+                foreach (var height in new[] { -0.21f, -0.199f, -0.19f, -0.11f, 0.02f, 0.14f })
                 {
                     var from = new Vector3(x, height * recipe.ReceiverHeightMm, 1000) * Millimetre;
                     Assert.True(parts.Any(p => MeshGeometry.Crossings(p, from, -Vector3.UnitZ).Length > 0), $"light at {x} mm: {recipe}");
@@ -163,17 +163,36 @@ public class CarbineTargetTests
         }
     }
 
+    [Fact]
+    public void TheHandguardIsLowerInFrontThanAtTheReceiver()
+    {
+        foreach (var recipe in Ends.Concat(Enumerable.Range(0, 20).Select(CarbineFormTests.Recipe)))
+        {
+            var parts = ByName(recipe);
+            float Height(float x)
+            {
+                Vector3 From(int up) => new(x * Millimetre, up, 0.23f * Millimetre);
+                return 2 - MeshGeometry.Crossings(parts["spine"], From(1), -Vector3.UnitY).Min()
+                    - MeshGeometry.Crossings(parts["handguard"], From(-1), Vector3.UnitY).Min();
+            }
+
+            // Behind the front block, and just ahead of the band on the receiver.
+            var ratio = Height((parts["handguard"].Box.Max.X * 1000) - 28) / Height(recipe.ReceiverMm + 17);
+            Assert.InRange(ratio, 0.85f, 0.93f);
+        }
+    }
+
     [Theory]
     [MemberData(nameof(Indexes))]
     public void TheLeftHandsSideHasItsControls(int i)
     {
         var recipe = CarbineFormTests.Recipe(i);
         var parts = ByName(recipe);
-        var side = MathF.Min(parts["lower receiver"].Box.Min.Z, parts["upper receiver"].Box.Min.Z);
-        foreach (var control in new[] { "charging handle", "fire selector" })
-        {
-            Assert.True(parts[control].Box.Min.Z < side - 1 * Millimetre, $"no {control} on the left: {recipe}");
-        }
+        var side = parts["lower receiver"].Box.Min.Z;
+        // The selector's lever is on the left, not only the end of its axle: it reaches back from it, over the grip.
+        var selector = parts["fire selector"].Triangles.SelectMany(t => new[] { t.A, t.B, t.C }).Where(p => p.Z < side - 0.5f * Millimetre).ToArray();
+        Assert.NotEmpty(selector);
+        Assert.True(selector.Max(p => p.X) - selector.Min(p => p.X) > 20 * Millimetre, $"no lever on the left: {recipe}");
 
         // The catch is pressed from either side.
         Assert.True(parts["magazine catch"].Box.Min.Z < parts["lower receiver"].Box.Min.Z - 1 * Millimetre);
@@ -241,9 +260,9 @@ public class CarbineTargetTests
     /// change of the form changes them.
     /// </summary>
     [Theory]
-    [InlineData(2, "7E8C16DCCF9414F07B93B63EBA32589D9F02BB2EDDDF6802D61182424F0A24D4")]
-    [InlineData(6, "55D55B0A8A7DA86CA5598C0C6CD3483E8C681BE690327E93E9197A9B594B739D")]
-    [InlineData(17, "6977D620B7BC1B641A3BBE1D62CFB37813354F666A97066C04B7AB0FC3A776B6")]
+    [InlineData(2, "B0DE6B0E1F7D757E2635FAD1CD10BBCF23D2FE2A10C6CE4760612749AFFA1157")]
+    [InlineData(6, "186E1BFD80D76F8C6EBAC6D8B071DFA697A17F4554F2317FA858BF2CAB18FFFA")]
+    [InlineData(17, "E0F64E02435A8B1C7480729242C1596785052178B6DF997235FF69FF9ED2A448")]
     public void TheCarbineIsTheSameToTheBit(int i, string hash)
     {
         // A number that is nothing but rounding may have either sign, or be nought: it counts as nought.
@@ -349,7 +368,11 @@ public class CarbineTargetTests
         var lower = parts["lower receiver"].Box;
         Assert.Equal(0, upper.Min.X, 1e-6f);
         Assert.Equal(recipe.ReceiverMm * Millimetre, upper.Max.X, 1e-6f);
-        Assert.Equal(recipe.ReceiverHeightMm * Millimetre / 2, upper.Max.Y, 1e-6f);
+        // Its top is the spine's, which is raised over the upper half's shoulders and runs from the stock to the handguard.
+        var spine = parts["spine"].Box;
+        Assert.Equal(recipe.ReceiverHeightMm * Millimetre / 2, spine.Max.Y, 1e-6f);
+        Assert.InRange(spine.Max.Y - upper.Max.Y, 6 * Millimetre, 14 * Millimetre);
+        Assert.True(spine.Min.X < -0.85f * recipe.StockMm * Millimetre && spine.Max.X > parts["handguard"].Box.Max.X - 10 * Millimetre);
         Assert.Equal(-recipe.ReceiverHeightMm * Millimetre / 2, lower.Min.Y, 1e-6f);
 
         // The grip hand's point is inside the grip, with at least 14 mm of it to each side and 18 mm before and behind.

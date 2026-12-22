@@ -72,19 +72,24 @@ public static partial class CarbineTarget
 
         public double Stock { get; } = r.StockMm;
 
+        /// <summary>The front of the butt pad, where what the stock is made of ends.</summary>
+        public double Butt => -Stock + 16;
+
         public double Magazine { get; } = r.MagazineMm;
 
         /// <summary>The height of the sight's axis: the sight line's.</summary>
         public double SightAxis => Top + r.SightHeightMm;
 
-        /// <summary>
-        /// The channel along the bore, where the carbine's upper half and its lower meet: a groove in the receiver's sides,
-        /// the slot between the handguard's shells and the gap through the stock. This is its upper edge on the receiver.
-        /// </summary>
-        public double ChannelTop => 0.14 * Height;
+        /// <summary>The seam between the receiver's halves.</summary>
+        public double Seam => -0.2 * Height;
 
-        /// <summary>The channel's lower edge on the receiver.</summary>
-        public double ChannelBottom => -0.1 * Height;
+        /// <summary>The receiver's shoulders, over which the spine is raised.</summary>
+        public double Shoulder => Top - 11;
+
+        /// <summary>The upper and lower edge of the ejection port, and of the tier of the receiver that it is in.</summary>
+        public double PortTop => 0.14 * Height;
+
+        public double PortBottom => -0.11 * Height;
 
         /// <summary>The top of the rail on the receiver.</summary>
         public double RailTop => Top + 5.5;
@@ -117,7 +122,23 @@ public static partial class CarbineTarget
 
         public double GuardFront => Receiver + 0.58 * Barrel;
 
-        /// <summary>The handguard's underside at x. It passes the support hand's point, and rises a little to the front.</summary>
-        public double GuardUnderside(double x) => -BarrelRadius - 20 + 0.012 * (x - (Receiver + 0.3 * Barrel));
+        /// <summary>From the bore to the inside of the handguard, under and over the barrel.</summary>
+        public double Slot => BarrelRadius + 3;
+
+        /// <summary>The spine's top at the handguard's front: lower than on the receiver, but thick enough over the barrel.</summary>
+        public double SpineFront => Math.Max(Top - 5, Slot + 8);
+
+        /// <summary>
+        /// The handguard's underside at x. It passes the support hand's point, and rises to the front just so much that
+        /// the handguard is an eighth less high there than at the receiver.
+        /// </summary>
+        public double GuardUnderside(double x)
+        {
+            const double narrowing = 7 / 8.0;
+            var hold = Receiver + 0.3 * Barrel;
+            var deep = BarrelRadius + 20;
+            var rise = (SpineFront + deep - narrowing * (Top + deep)) / (GuardFront - hold + narrowing * (hold - GuardBack));
+            return rise * (x - hold) - deep;
+        }
     }
 }
