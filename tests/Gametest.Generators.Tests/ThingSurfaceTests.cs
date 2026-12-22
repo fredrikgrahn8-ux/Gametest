@@ -99,7 +99,7 @@ public class ThingSurfaceTests
             // A torch that went along the cut has not been at what hangs over it, behind it or beside it.
             foreach (var part in parts.Where(p => p.Name is "shoulder" or "ladder" or "rungs" or "feed pipe" or "vessel" or "rails" or "lugs" or "grille" or "feet"))
             {
-                Assert.DoesNotContain(places, p => p.MayReach(part.Mesh));
+                Assert.True(!places.Any(p => p.MayReach(part.Mesh)), $"the torch has been at the {part.Name}");
             }
 
             // Every place is as near the cut as it is broad.

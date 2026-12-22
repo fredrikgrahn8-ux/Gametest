@@ -257,7 +257,7 @@ public partial class ThingsView : VBoxContainer
             {
                 var copy = new Node3D { Position = at };
                 one.AddChild(copy);
-                made[form].AddTo(copy, CopyOf(i));
+                made[form].AddTo(copy, CopyOf(i), place!.Ground);
             }
 
             if (forms.Length == 0)

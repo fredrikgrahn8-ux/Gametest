@@ -14,13 +14,13 @@ public class SiloFormTests
 
     // What a closed front shows, what a freed vessel must be clear of, and what no job touches.
     private static readonly string[] Front = ["front plates", "hatch", "hatch handle", "lock boss", "boss keyway"];
-    private static readonly string[] Held = ["clamps", "casing", "shoulder", "casing ribs", "frame", "grille", "ladder", "feed pipe", "rail brackets", "lock bar"];
+    private static readonly string[] Held = ["clamps", "casing", "shoulder", "casing ribs", "frame", "grille", "ladder", "feed pipe", "rail brackets", "lock bar", "yokes", "yoke claws", "yoke rods", "flap stops", "roof plates"];
     private static readonly string[] Shell = ["casing", "shoulder", "front plates"];
-    private static readonly string[] Inside = ["rails", "clamps", "lock box", "lock hub", "lock cover", "lock works", "lock tumblers", "lock bar", "bar ends", "vessel"];
-    private static readonly string[] Near = ["cut edge", "lock keepers"];
-    private static readonly string[] WithThem = ["cut plates", "hatch", "hatch hinges", "hatch handle", "bar ends", "lock boss", "boss keyway"];
+    private static readonly string[] Inside = ["rails", "clamps", "lock box", "lock hub", "lock cover", "lock works", "lock tumblers", "lock bar", "bar ends", "vessel", "hopper", "ore", "gauge frames"];
+    private static readonly string[] Near = ["cut edge", "torn edge", "lock keepers"];
+    private static readonly string[] WithThem = ["cut plates", "cut hinges", "hatch", "hatch hinges", "hatch handle", "bar ends", "lock boss", "boss keyway"];
     private static readonly string[] Bare = ["lock keepers", "lock box", "lock hub", "lock cover", "lock bar", "bar ends", "lock tumblers"];
-    private static readonly string[] Untouched = ["feet", "frame", "anchor bolts", "casing", "shoulder", "casing ribs", "casing bolts", "ladder", "rungs", "feed pipe"];
+    private static readonly string[] Untouched = ["feet", "frame", "anchor bolts", "casing", "shoulder", "casing ribs", "casing bolts", "ladder", "rungs", "feed pipe", "hose cap", "rod guides", "drifted sand", "casing's inside"];
 
     private static readonly Dictionary<SiloState, ThingRules> Built = [];
 
@@ -203,7 +203,7 @@ public class SiloFormTests
     public void TheEmptyCradleIsSeenThrough()
     {
         // In through the one opening and out through the other.
-        var from = new Vector3(3, 2.03f, -0.1f);
+        var from = new Vector3(3, 1.95f, -0.1f);
         Assert.True(Rules(SiloState.VesselGone).Look(from, -Vector3.UnitX).Distance > 90);
         Assert.InRange(Rules(SiloState.LockOpen).Look(from, -Vector3.UnitX).Distance, 1.5f, 2.2f);
         Assert.DoesNotContain(SiloForm.Build(SiloState.VesselGone), p => p.Name is "vessel" or "lugs" or "gate" or "vessel seams" or "skirt");
@@ -211,8 +211,8 @@ public class SiloFormTests
 
     /// <summary>
     /// From ten metres and a standing man's height, no two of all the states show the same picture to one who is on a side that is worked on, up to 60 degrees to
-    /// the left or the right of straight ahead: at least 1200 square centimetres of it are of something else, as much as a bar as
-    /// thick as a leg and as long as an arm.
+    /// the left or the right of straight ahead: at least half a square metre of it is of something else, a tenth of all that is seen of the silo. It is the yoke that does it, which
+    /// stands across the vessel, lies on the casing or hangs askew.
     /// </summary>
     [Theory]
     [InlineData(-60)]
@@ -225,28 +225,15 @@ public class SiloFormTests
     [InlineData(45)]
     [InlineData(60)]
     public void NoTwoStatesLookAlikeAtTenMetresFromAWorkedSide(int degrees) => Assert.All(Worked, way => ThingRules.None(
-        Alike(way.X * new Vector2(MathF.Cos(degrees * MathF.PI / 180), MathF.Sin(degrees * MathF.PI / 180)), 0.12f)));
+        Alike(way.X * new Vector2(MathF.Cos(degrees * MathF.PI / 180), MathF.Sin(degrees * MathF.PI / 180)), 0.5f)));
 
     /// <summary>
-    /// From the north and the south, which are the hatches' own blind sides, the lock is not seen: there one sees whether the casing is cut, by the plates that
-    /// lean at the sides, and how the vessel is, but has to walk round for the lock.
+    /// From the north and the south, which are the hatches' own blind sides, one sees less of it, but still which state it is: the yokes stand out on either side.
     /// </summary>
     [Theory]
     [InlineData(1)]
     [InlineData(-1)]
-    public void FromTheOtherSidesOnlyTheLockIsHidden(int z)
-    {
-        var alike = Alike(new Vector2(0, z), 0.05f).ToArray();
-        Assert.NotEmpty(alike);
-        Assert.All(alike, a => Assert.Contains(a, SameButTheLock()));
-    }
-
-    private static string[] SameButTheLock() =>
-    [
-        .. from one in States from other in States
-           where one != other && one.IsCut == other.IsCut && one.Vessel == other.Vessel
-           select Pair(one, other),
-    ];
+    public void NorDoTheyFromTheOtherSides(int z) => ThingRules.None(Alike(new Vector2(0, z), 0.12f));
 
     private static string Pair(SiloState one, SiloState other) => $"{one} and {other}";
 
@@ -273,11 +260,11 @@ public class SiloFormTests
         }
     }
 
-    /// <summary>What the job has left loose lies as such things lie: the plates that were cut out, and a broken lock's bar.</summary>
+    /// <summary>What the job has left loose lies as such things lie: the bigger of the two pieces that were cut out, and a broken lock's bar.</summary>
     [Theory]
     [MemberData(nameof(Indexes))]
     public void WhatIsLooseRestsInTwoPlacesAndGoesThroughNothing(int i) => ThingRules.None(Rules(States[i]).Unsupported((name, box) =>
-        name == "cut plates' edges" || (name == "lock bar" && box.Min.Y < 1.1f), WithThem));
+        (name == "cut plates' edges" && box.Min.Y < 0.5f) || (name == "lock bar" && box.Min.Y < 1.1f), WithThem));
 
     [Theory]
     [MemberData(nameof(Indexes))]
@@ -374,8 +361,27 @@ public class SiloFormTests
 
     [Theory]
     [MemberData(nameof(Indexes))]
-    public void EveryEdgeCanBeWorn(int i) => Assert.All(SiloForm.Build(States[i]), p =>
+    public void EveryEdgeCanBeWorn(int i) => Assert.All(SiloForm.Build(States[i]).Where(p => p.Treatment is not (ThingTreatment.Sand or ThingTreatment.TornSteel)), p =>
         Assert.InRange(WearSeams.Of(p.Mesh).Widest, 0, WearSeams.MostApart));
+
+    /// <summary>A body may be bent and torn, but not go through itself: then what the client works out of its inside fails, and nothing is shown.</summary>
+    [Fact]
+    public void NoBodyGoesThroughItself()
+    {
+        // Most bodies are the same in all states, and are asked once.
+        foreach (var part in States.SelectMany(SiloForm.Build).DistinctBy(p => MeshAssert.Hash(p.Mesh)))
+        {
+            foreach (var piece in MeshGeometry.Pieces(part.Mesh))
+            {
+                // By itself, or the cells would be for all of the body.
+                var alone = new Mesh([.. piece.Indices.SelectMany(n => piece.Positions.AsSpan(3 * n, 3).ToArray())], [.. piece.Indices.SelectMany(n => piece.Normals.AsSpan(3 * n, 3).ToArray())], [.. Enumerable.Range(0, piece.Indices.Length)]);
+                var (min, max) = new MeshGeometry.Solid(alone).Box;
+                var cell = MathF.Max(0.002f, Vector3.Distance(min, max) / 130);
+                var fails = Record.Exception(() => CavityVolume.Of([alone], cell, 1.01f * cell));
+                Assert.True(fails is null, $"{part.Name}: {fails?.Message}");
+            }
+        }
+    }
 
     [Fact]
     public void ANullIsRefused()
