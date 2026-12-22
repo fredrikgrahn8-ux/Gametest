@@ -14,6 +14,13 @@ internal sealed class ThingRules
         pieces = [.. parts.SelectMany(p => MeshGeometry.Pieces(p.Mesh).Select(m => (p.Name, new MeshGeometry.Solid(m))))];
     }
 
+    /// <summary>Fails with all the faults, each on a line, if there are any.</summary>
+    public static void None(IEnumerable<string> faults)
+    {
+        var all = string.Join("\n", faults);
+        Assert.True(all.Length == 0, all);
+    }
+
     public int Triangles => parts.Sum(p => p.Mesh.Indices.Length / 3);
 
     /// <summary>The smallest box round all of it.</summary>

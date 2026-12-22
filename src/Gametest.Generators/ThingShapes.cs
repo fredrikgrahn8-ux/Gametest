@@ -49,7 +49,7 @@ internal readonly record struct Side(Vec Origin, Vec Right, Vec Up)
 internal static class ThingShapes
 {
     // An edge at this angle or more is sharp.
-    private const float Crease = 38f;
+    internal const float Crease = 38f;
 
     /// <summary>The way up.</summary>
     internal static readonly Vec Up = new(0, 1, 0);
@@ -110,11 +110,17 @@ internal static class ThingShapes
             capsFromMiddle: sides > 8);
     }
 
-    /// <summary>A bolt's head with six sides on a side, a little narrower at its top. It goes a little into what it holds.</summary>
-    internal static Mesh Bolt(Side side, double u, double v, double radius, double height) => Loft.Between(
-        [.. new[] { (-2.0, radius), (height, 0.86 * radius) }.Select(l => new Frame(
-            Metres(side.At(u, v, l.Item1)), side.Right.ToVector3(), side.Up.ToVector3(), Profiles.Ellipse(M(2 * l.Item2), M(2 * l.Item2), 6)))],
-        Crease);
+    /// <summary>
+    /// A bolt's head on a side, a little narrower at its top, going a little into what it holds: square, as on heavy plate, or
+    /// with six sides where one stands close to it. <paramref name="radius"/> is half its width over the flats.
+    /// </summary>
+    internal static Mesh Bolt(Side side, double u, double v, double radius, double height, bool square = true)
+    {
+        (double U, double V)[] Head(double r) => square
+            ? Rectangle(u - r, u + r, v - r, v + r)
+            : [.. Enumerable.Range(0, 6).Select(i => Math.SinCos(Math.PI / 3 * i)).Select(a => (u + 1.155 * r * a.Cos, v + 1.155 * r * a.Sin))];
+        return Stack(side, (-2, Head(radius)), (height, Head(0.86 * radius)));
+    }
 
     /// <summary>
     /// A closed band round a hole: loops with the same number of points, each in the same turn, joined to the next and the last to the first.

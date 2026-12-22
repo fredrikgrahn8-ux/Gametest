@@ -39,7 +39,7 @@ public class CrateFormTests
     public void EveryBodyIsSoundAndThereAreNotTooManyTriangles() => Assert.All(Many, recipe =>
     {
         var rules = new ThingRules(CrateForm.Build(recipe));
-        Assert.Empty(rules.Unsound());
+        ThingRules.None(rules.Unsound());
         Assert.InRange(rules.Triangles, 1, CrateForm.MostTriangles);
     });
 
@@ -47,8 +47,8 @@ public class CrateFormTests
     public void NothingFloatsAndNoFacesFight() => Assert.All(Listed, recipe =>
     {
         var rules = new ThingRules(CrateForm.Build(recipe));
-        Assert.Empty(rules.Floating());
-        Assert.Empty(rules.Fighting());
+        ThingRules.None(rules.Floating());
+        ThingRules.None(rules.Fighting());
     });
 
     [Fact]
@@ -123,7 +123,7 @@ public class CrateFormTests
 
     [Fact]
     public void ACrateIsWornWhereItIs() => Assert.All(Many, recipe =>
-        Assert.Empty(new ThingRules(CrateForm.Build(recipe)).Misplaced(CrateForm.WearPlaces(recipe))));
+        ThingRules.None(new ThingRules(CrateForm.Build(recipe)).Misplaced(CrateForm.WearPlaces(recipe))));
 
     [Fact]
     public void HandsWearTheGripsAndTheGroundTheFeet()
