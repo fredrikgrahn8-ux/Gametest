@@ -31,16 +31,10 @@ public partial class TargetView : VBoxContainer
     private const string TodayOption = "--target-today";
     private const string SheetLightOption = "--target-sheet-light";
 
-    // Frames drawn before a picture is saved: the sky's light is worked out over the first few.
-    private const int PictureFrames = 12;
-
-    private const float FieldOfViewDegrees = 35f;
     private const float NearMetres = 0.02f;
     private const float FarMetres = 10f;
 
-    // The start view: how far the carbine is turned from its right side, muzzle towards the viewer, and how far from above.
-    private const float StartYaw = -0.6f;
-    private const float StartPitch = 0.3f;
+    // The start view's picture is this many times as wide as the carbine in it.
     private const float StartMargin = 1.05f;
 
     private const float RadiansPerPixel = 0.008f;
@@ -51,23 +45,17 @@ public partial class TargetView : VBoxContainer
     // The camera comes no nearer than this to the carbine's bounds, however it is turned, so that it never goes into it.
     private const float ClosestMetres = 0.1f;
 
-    // From the world's directions to the camera's: the camera looks down on a carbine that in the start view lies level.
-    private static readonly Basis Tilt = new(Vector3.Right, StartPitch);
-    private static readonly Vector3 SunDirection = new(0.55f, -1f, -0.7f);
+    // From this part of the start distance and nearer the camera looks straight at the pivot; at the start distance it
+    // has stepped aside so that the whole carbine is in the middle.
+    private const float AsideEnds = 0.4f;
 
-    private static readonly Dictionary<TargetSurface, Surface> Surfaces = new()
-    {
-        [TargetSurface.Steel] = new("#5c5e61", 0.75f, 0.47f, 1f, 0f),
-        [TargetSurface.Painted] = new("#4d5247", 0f, 0.8f, 1f, 0f),
-        [TargetSurface.Polymer] = new("#1f2123", 0f, 0.55f, 1f, 0f),
-        [TargetSurface.Rubber] = new("#070708", 0f, 1f, 1f, 0f),
-        [TargetSurface.Glass] = new("#1a2a3a", 0.6f, 0.05f, 1f, 0f),
-    };
+    // How far outside the carbine's bounds the pivot can be moved.
+    private const float PanMetres = 0.12f;
 
-    // What is made here and handed to Godot: given back at once, not when .NET next collects its garbage.
-    private readonly List<Resource> meshes = [];
-    private readonly Dictionary<Surface, ShaderMaterial> materials = [];
-    private readonly SurfaceSet todaysSurfaces = SurfaceSets.Named("m0")!;
+    private static readonly Basis SideTurn = TargetScene.Turn(TargetScene.StartPitch, 0);
+    private static readonly Basis StartTurn = TargetScene.Turn(TargetScene.StartPitch, TargetScene.StartYaw);
+
+    private readonly TargetScene scene = new();
     private readonly bool scripted;
 
     private Label figures = null!;
@@ -75,7 +63,6 @@ public partial class TargetView : VBoxContainer
     private SubViewport viewport = null!;
     private WorldEnvironment world = null!;
     private Godot.Environment sheetLook = null!;
-    private Godot.Environment dayLook = null!;
     private DirectionalLight3D sheetLight = null!;
     private DirectionalLight3D sun = null!;
     private Camera3D camera = null!;
@@ -84,6 +71,7 @@ public partial class TargetView : VBoxContainer
     private Node3D? today;
     private Node3D? target;
     private Aabb bounds;
+    private List<Vector3> points = [];
     private bool showsTarget = true;
     private bool daylight = true;
 
@@ -94,6 +82,9 @@ public partial class TargetView : VBoxContainer
     private float distance;
     private float startDistance;
     private bool atStart = true;
+
+    // Whether the whole carbine is kept in the middle; no longer once it has been moved by hand.
+    private bool centred = true;
 
     /// <summary>For Godot, which wants every node to have a constructor without parameters.</summary>
     public TargetView()
@@ -126,17 +117,9 @@ public partial class TargetView : VBoxContainer
     public override void _ExitTree()
     {
         DropCarbines();
-        foreach (var material in materials.Values)
-        {
-            material.Dispose();
-        }
-
-        materials.Clear();
         world.Environment = null;
-        dayLook.Sky.SkyMaterial.Dispose();
-        dayLook.Sky.Dispose();
-        dayLook.Dispose();
         sheetLook.Dispose();
+        scene.Dispose();
     }
 
     /// <summary>
@@ -152,29 +135,11 @@ public partial class TargetView : VBoxContainer
         var parts = CarbineTarget.Build(recipe);
         clock.Stop();
 
-        target = new Node3D();
-        held.AddChild(target);
-        foreach (var part in parts)
-        {
-            Add(target, new MeshInstance3D
-            {
-                Name = part.Name,
-                Mesh = MeshAdapter.ToArrayMesh(part.Mesh),
-                MaterialOverride = MaterialOf(Surfaces[part.Surface]),
-            });
-        }
-
-        var instances = new List<(MeshInstance3D Instance, bool Steel)>();
-        today = CarbineScene.AddFormAt(held, CarbineForm.Build(recipe, style), Vector3.Zero, instances);
-        foreach (var (instance, _) in instances)
-        {
-            instance.CastShadow = GeometryInstance3D.ShadowCastingSetting.On;
-            instance.MaterialOverride = MaterialOf(todaysSurfaces.Of(instance.Name));
-            meshes.Add(instance.Mesh);
-        }
-
-        bounds = instances.Select(i => i.Instance).Concat(target.GetChildren().Cast<MeshInstance3D>())
-            .Select(i => i.GetAabb()).Aggregate((a, b) => a.Merge(b));
+        var todays = CarbineForm.Build(recipe, style);
+        target = scene.AddTarget(held, parts);
+        today = scene.AddToday(held, todays);
+        points = TargetScene.Corners(parts.Select(p => p.Mesh).Concat(todays.Select(p => p.Mesh)));
+        bounds = TargetScene.Bounds(points);
         ApplyForm();
         if (first)
         {
@@ -182,7 +147,7 @@ public partial class TargetView : VBoxContainer
         }
         else
         {
-            pivot = pivot.Clamp(bounds.Position, bounds.End);
+            pivot = Reachable(pivot);
         }
 
         if (atStart)
@@ -209,35 +174,13 @@ public partial class TargetView : VBoxContainer
         }
     }
 
-    private void Add(Node3D form, MeshInstance3D instance)
-    {
-        form.AddChild(instance);
-        meshes.Add(instance.Mesh);
-    }
-
     private void DropCarbines()
     {
         target?.Free();
         today?.Free();
         target = null;
         today = null;
-        foreach (var mesh in meshes)
-        {
-            mesh.Dispose();
-        }
-
-        meshes.Clear();
-    }
-
-    private ShaderMaterial MaterialOf(Surface surface)
-    {
-        if (!materials.TryGetValue(surface, out var material))
-        {
-            material = surface.ToMaterial();
-            materials.Add(surface, material);
-        }
-
-        return material;
+        scene.DropMeshes();
     }
 
     private MarginContainer BuildLine()
@@ -312,8 +255,7 @@ public partial class TargetView : VBoxContainer
         view.GuiInput += OnInput;
         view.Resized += OnResized;
 
-        // Four samples: thin parts far away do not crawl when the carbine turns. This view only, not the project.
-        viewport = new SubViewport { OwnWorld3D = true, Msaa3D = Viewport.Msaa.Msaa4X };
+        viewport = new SubViewport { OwnWorld3D = true, Msaa3D = TargetScene.Smoothing };
         view.AddChild(viewport);
 
         world = new WorldEnvironment { Environment = new Godot.Environment() };
@@ -322,42 +264,8 @@ public partial class TargetView : VBoxContainer
         CarbineScene.ShowLit(world, sheetLight, []);
         sheetLook = world.Environment;
 
-        // The sky is not seen, but gives the ambient light and what the steel and the glass mirror. The tone mapping is the match's.
-        dayLook = new Godot.Environment
-        {
-            BackgroundMode = Godot.Environment.BGMode.Color,
-            BackgroundColor = new Color("#7d8894"),
-            Sky = new Sky
-            {
-                SkyMaterial = new ProceduralSkyMaterial
-                {
-                    SkyTopColor = new Color("#6f8fb0"),
-                    SkyHorizonColor = new Color("#dfe5ea"),
-                    GroundHorizonColor = new Color("#a8a59c"),
-                    GroundBottomColor = new Color("#3f3c36"),
-                },
-            },
-            AmbientLightSource = Godot.Environment.AmbientSource.Sky,
-            ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
-            TonemapMode = Godot.Environment.ToneMapper.Filmic,
-        };
-        sun = new DirectionalLight3D
-        {
-            LightColor = new Color("#fff9f0"),
-            LightEnergy = 1.7f,
-            SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly,
-            ShadowEnabled = true,
-            ShadowBlur = 1f,
-            ShadowBias = 0.03f,
-            ShadowNormalBias = 1f,
-            DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal,
-            DirectionalShadowFadeStart = 1f,
-            DirectionalShadowPancakeSize = 1f,
-        };
-        viewport.AddChild(sun);
-        sun.LookAtFromPosition(Vector3.Zero, SunDirection, Vector3.Up);
-
-        camera = new Camera3D { Fov = FieldOfViewDegrees, Near = NearMetres, Far = FarMetres };
+        sun = TargetScene.AddSun(viewport);
+        camera = new Camera3D { Fov = TargetScene.FieldOfViewDegrees, Near = NearMetres, Far = FarMetres };
         viewport.AddChild(camera);
         held = new Node3D();
         viewport.AddChild(held);
@@ -374,7 +282,7 @@ public partial class TargetView : VBoxContainer
 
     private void ApplyLight()
     {
-        world.Environment = daylight ? dayLook : sheetLook;
+        world.Environment = daylight ? scene.Daylight : sheetLook;
         sun.Visible = daylight;
         sheetLight.Visible = !daylight;
     }
@@ -419,12 +327,19 @@ public partial class TargetView : VBoxContainer
         atStart = false;
     }
 
-    /// <summary>Moves the carbine with the pointer; the camera always looks at a point inside its bounds.</summary>
+    /// <summary>Moves the carbine with the pointer; the camera always looks at a point in or near its bounds.</summary>
     private void Pan(Vector2 pixels)
     {
-        var perPixel = 2 * ShownDistance() * Mathf.Tan(Mathf.DegToRad(FieldOfViewDegrees) / 2) / Math.Max(view.Size.Y, 1f);
+        if (centred)
+        {
+            // The same picture, but with the pivot where the camera looks.
+            pivot += TargetScene.Turn(pitch, yaw).Inverse() * new Vector3(AsideNow().X, AsideNow().Y, 0);
+            centred = false;
+        }
+
+        var perPixel = 2 * ShownDistance() * Mathf.Tan(Mathf.DegToRad(TargetScene.FieldOfViewDegrees) / 2) / Math.Max(view.Size.Y, 1f);
         var moved = camera.Basis * new Vector3(-pixels.X * perPixel, pixels.Y * perPixel, 0);
-        pivot = (pivot + held.Basis.Inverse() * moved).Clamp(bounds.Position, bounds.End);
+        pivot = Reachable(pivot + held.Basis.Inverse() * moved);
         atStart = false;
     }
 
@@ -439,34 +354,43 @@ public partial class TargetView : VBoxContainer
 
     private void GoToStart()
     {
+        yaw = TargetScene.StartYaw;
+        pitch = TargetScene.StartPitch;
         pivot = bounds.GetCenter();
-        yaw = StartYaw;
-        pitch = StartPitch;
         startDistance = FittingDistance();
         distance = startDistance;
         atStart = true;
+        centred = true;
     }
 
-    /// <summary>The distance at which the corners of the carbine's bounds are all inside the start view.</summary>
-    private float FittingDistance()
+    private Vector3 Reachable(Vector3 point)
     {
-        var up = Mathf.Tan(Mathf.DegToRad(FieldOfViewDegrees) / 2);
-        var across = up * Math.Max(view.Size.X, 1f) / Math.Max(view.Size.Y, 1f);
-        var seen = Turn(StartPitch, StartYaw);
-        var needed = 0f;
-        for (var i = 0; i < 8; i++)
+        var box = bounds.Grow(PanMetres);
+        return point.Clamp(box.Position, box.End);
+    }
+
+    /// <summary>The camera's step aside now.</summary>
+    private Vector2 AsideNow()
+    {
+        if (!centred)
         {
-            var corner = seen * (bounds.GetEndpoint(i) - pivot);
-            needed = Math.Max(needed, corner.Z + StartMargin * Math.Max(Math.Abs(corner.X) / across, Math.Abs(corner.Y) / up));
+            return Vector2.Zero;
         }
 
-        return needed;
+        var shown = ShownDistance();
+        return Mathf.SmoothStep(AsideEnds, 1f, shown / startDistance)
+            * TargetScene.Aside(points, TargetScene.Turn(pitch, yaw), pivot, shown);
     }
+
+    /// <summary>The distance at which both carbines are all in the picture in the start view, and stay so when turned to a side.</summary>
+    private float FittingDistance() => Math.Max(
+        TargetScene.FittingDistance(points, StartTurn, pivot, view.Size, StartMargin),
+        TargetScene.FittingDistance(points, SideTurn, pivot, view.Size, StartMargin));
 
     /// <summary>The camera's distance now: the one asked for, or as near as the carbine lets it from this side.</summary>
     private float ShownDistance()
     {
-        var towards = Turn(pitch, yaw).Inverse() * Vector3.Back;
+        var towards = TargetScene.Turn(pitch, yaw).Inverse() * Vector3.Back;
         var outOfBounds = float.PositiveInfinity;
         for (var axis = 0; axis < 3; axis++)
         {
@@ -480,30 +404,19 @@ public partial class TargetView : VBoxContainer
         return Math.Max(distance, outOfBounds + ClosestMetres);
     }
 
-    /// <summary>From the carbine's own directions to the camera's.</summary>
-    private static Basis Turn(float pitch, float yaw) => new Basis(Vector3.Right, pitch) * new Basis(Vector3.Up, yaw);
-
-    /// <summary>Turns the carbine and puts the camera at the distance.</summary>
+    /// <summary>Turns the carbine and puts the camera at the distance. The shadow map covers the carbine and no more.</summary>
     private void Place()
     {
-        if (target is null || today is null)
+        if (target is not null)
         {
-            return;
+            TargetScene.Pose(
+                held, camera, sun, TargetScene.Turn(pitch, yaw), pivot, AsideNow(), ShownDistance(), bounds.Size.Length());
         }
-
-        held.Basis = Tilt.Inverse() * Turn(pitch, yaw);
-        target.Position = -pivot;
-        today.Position = -pivot;
-        var shown = ShownDistance();
-        camera.Transform = new Transform3D(Tilt.Inverse(), Tilt.Inverse() * new Vector3(0, 0, shown));
-
-        // The shadow map covers the carbine and no more, so that its shadows are as fine as they can be.
-        sun.DirectionalShadowMaxDistance = shown + bounds.Size.Length();
     }
 
     private async Task SavePicture(string path)
     {
-        for (var i = 0; i < PictureFrames; i++)
+        for (var i = 0; i < TargetScene.FramesToSettle; i++)
         {
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         }

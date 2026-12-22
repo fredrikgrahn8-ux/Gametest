@@ -15,6 +15,8 @@
 # When <repo>/trial/<kind>/materials.tsv exists it is given to the drawer in the same way, which then appends one close
 # page of the recipe barrel-long for each listed material set, after the candidates' pages. The sheets do not change.
 # With that file a list given in RECIPES must hold the recipe barrel-long.
+# When <repo>/trial/<kind>/target.tsv exists (the header recipe, then the name of one recipe in the list) it is given to
+# the drawer too, which then appends two pages of the detailed carbine, last before the ground picture.
 # DRAWER_DISPLAY=wayland draws on the real GPU: the script starts its own headless Weston (stopped on exit, by its pid),
 # runs Godot on Wayland without xvfb, and prints the line of Godot's log that names the Vulkan device. It fails when
 # that device does not name DRAWER_GPU_MATCH (a fixed string; default "Intel(R) UHD Graphics 630"). Without it the drawer runs under xvfb-run when there is no DISPLAY (llvmpipe).
@@ -144,6 +146,9 @@ else
     fi
     if [[ -f "$root/trial/$kind/materials.tsv" ]]; then
         draw+=(--materials="$root/trial/$kind/materials.tsv")
+    fi
+    if [[ -f "$root/trial/$kind/target.tsv" ]]; then
+        draw+=(--target="$root/trial/$kind/target.tsv")
     fi
 fi
 if [[ "$display_mode" == "wayland" ]]; then

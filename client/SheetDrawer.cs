@@ -14,7 +14,8 @@ namespace Gametest.Client;
 /// it writes only <c>candidate-&lt;name&gt;.png</c>, one page of carbines 2, 6, 10 and 14; <c>--trial=&lt;file&gt;</c> (a TSV
 /// with the header <c>style</c>) appends each listed candidate's page to <c>phone/</c>, lettered after the sheet's own pages;
 /// <c>--materials=&lt;file&gt;</c> (a TSV with the header <c>set</c>) appends one closer page of the recipe barrel-long for each
-/// listed material set, of which there must be one, after those. It needs a real display (xvfb will do), not <c>--headless</c>.
+/// listed material set, of which there must be one, after those; <c>--target=&lt;file&gt;</c> appends the detailed carbine's two
+/// pages (<see cref="TargetPages"/>). It needs a real display (xvfb will do), not <c>--headless</c>.
 /// </summary>
 public partial class SheetDrawer : Node
 {
@@ -198,6 +199,12 @@ public partial class SheetDrawer : Node
 
         if (materials.Count > 0 && !await DrawMaterialPages(outPath, recipes[materialCarbine].Recipe, materialCarbine + 1, materials))
         {
+            return;
+        }
+
+        if (await TargetPages.Draw(this, Value(args, TargetPages.Prefix), Path.Combine(outPath, "phone"), recipes) is { } failed)
+        {
+            Fail(failed);
             return;
         }
 
@@ -555,7 +562,7 @@ public partial class SheetDrawer : Node
                 return $"sheet: {PageOnlyFlag} is a flag and takes no value (got '{arg}')";
             }
 
-            foreach (var prefix in new[] { SheetPrefix, RecipesPrefix, OutPrefix, ApprovedPrefix, StylePrefix, TrialPrefix, MaterialsPrefix })
+            foreach (var prefix in new[] { SheetPrefix, RecipesPrefix, OutPrefix, ApprovedPrefix, StylePrefix, TrialPrefix, MaterialsPrefix, TargetPages.Prefix })
             {
                 var name = prefix.TrimEnd('=');
                 if (arg == name)
