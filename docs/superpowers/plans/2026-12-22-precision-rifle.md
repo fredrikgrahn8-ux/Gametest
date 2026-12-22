@@ -57,23 +57,23 @@ Two examples: **precise** (all four new parts, dark grey over treated steel) and
 
 **Files:** Create `CarbineFrame.cs`; modify `CarbineTarget*.cs`, `CarbineLayout.cs`, `CarbineJoint.cs` as little as can be; tests beside the family's.
 
-- [ ] **Step 1:** Failing tests: the carbine's mixes give the same meshes as before, hashed; a frame made only in a test is built with any parts.
-- [ ] **Step 2:** `WeaponFrame(string Key, string Name, …)` holds the common bodies, their wear places, what must be kept free, and the triangle limit. The layout takes its numbers from a frame's own measures and no longer straight from `CarbineRecipe`. An example names its frame. Commit.
+- [x] **Step 1:** Failing tests: the carbine's mixes give the same meshes as before, hashed; a frame made only in a test is built with any parts.
+- [x] **Step 2:** `WeaponFrame(string Key, string Name, …)` holds the common bodies, their wear places, what must be kept free, and the triangle limit. The layout takes its numbers from a frame's own measures and no longer straight from `CarbineRecipe`. An example names its frame. Commit.
 
 ### Task 2: The rifle's frame
 
-- [ ] **Step 1:** The frame from the tables, with wear places by cause: the bolt handle rubbed bright, the port's edge, the magazine's edges. Room to open the bolt is a kept-free space. The rules of the family hold for the rifle with **every existing part**, over its ranges.
-- [ ] **Step 2:** Drawn beside the carbine in one grey, from the side, in front and behind, at least three times. Commit.
+- [x] **Step 1:** The frame from the tables, with wear places by cause: the bolt handle rubbed bright, the port's edge, the magazine's edges. Room to open the bolt is a kept-free space. The rules of the family hold for the rifle with **every existing part**, over its ranges.
+- [x] **Step 2:** Drawn beside the carbine in one grey, from the side, in front and behind, at least three times. Commit.
 
 ### Task 3: The four new parts
 
-- [ ] **Step 1:** Each a file of its own with a permanent key. They keep the rules on the rifle and on the carbine. Where a part cannot fit a frame at some measure (a telescope longer than a short rail), it is made to fit by its own length, and never refused.
-- [ ] **Step 2:** Looked at in grey and in colour, at least three times. Commit.
+- [x] **Step 1:** Each a file of its own with a permanent key. They keep the rules on the rifle and on the carbine. Where a part cannot fit a frame at some measure (a telescope longer than a short rail), it is made to fit by its own length, and never refused.
+- [x] **Step 2:** Looked at in grey and in colour, at least three times. Commit.
 
 ### Task 4: On the bench, and handed over
 
-- [ ] **Step 1:** The bench's picker **weapon** ahead of the examples; the family view shows all examples of all weapons to one scale. Commit.
-- [ ] **Step 2:** A fresh eye gets the outlines of both weapons at 30 m's size, in one grey, and says what each is for. At most two rounds. Whole-branch review; then the draft, with the reply form:
+- [x] **Step 1:** The bench's picker **weapon** ahead of the examples; the family view shows all examples of all weapons to one scale. Commit.
+- [x] **Step 2:** A fresh eye gets the outlines of both weapons at 30 m's size, in one grey, and says what each is for. At most two rounds. Whole-branch review; then the draft, with the reply form:
 
 ```
 Seen <date> on <machine>.
