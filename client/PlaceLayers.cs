@@ -29,9 +29,9 @@ internal sealed partial class PlaceLayers : HFlowContainer
     // The first of the averages after a change may still hold frames from before it.
     private const int AveragesHeld = 3;
 
-    private static readonly (PlaceLayer Layer, string Word, bool IsMade)[] All =
+    private static readonly (PlaceLayer Layer, string Word)[] All =
     [
-        (PlaceLayer.Surface, "1 surface", true), (PlaceLayer.Growth, "2 grass and stones", true), (PlaceLayer.Marks, "3 tracks", true), (PlaceLayer.Air, "4 light and air", true),
+        (PlaceLayer.Surface, "1 surface"), (PlaceLayer.Growth, "2 grass and stones"), (PlaceLayer.Marks, "3 tracks"), (PlaceLayer.Air, "4 light and air"),
     ];
 
     private readonly Action<PlaceLayer, bool> change;
@@ -47,7 +47,7 @@ internal sealed partial class PlaceLayers : HFlowContainer
     {
     }
 
-    /// <summary>Switches that all stand on, where there is something to switch.</summary>
+    /// <summary>Switches that all stand on.</summary>
     /// <param name="change">Shows a layer, or takes it away.</param>
     /// <param name="time">The view's time for a frame.</param>
     /// <param name="closed">Told when the view is closed.</param>
@@ -56,9 +56,9 @@ internal sealed partial class PlaceLayers : HFlowContainer
         (this.change, this.time, this.closed) = (change, time, closed);
         AddThemeConstantOverride("h_separation", 14);
         AddThemeConstantOverride("v_separation", 6);
-        foreach (var (layer, word, isMade) in All)
+        foreach (var (layer, word) in All)
         {
-            var one = new CheckButton { Text = word, ButtonPressed = isMade, Disabled = !isMade, TooltipText = isMade ? "" : "not made yet" };
+            var one = new CheckButton { Text = word, ButtonPressed = true };
             one.Toggled += on =>
             {
                 this.change(layer, on);
@@ -76,23 +76,16 @@ internal sealed partial class PlaceLayers : HFlowContainer
         AddChild(measure);
     }
 
-    /// <summary>The layers that are made.</summary>
-    public static IEnumerable<PlaceLayer> Made => All.Where(a => a.IsMade).Select(a => a.Layer);
+    /// <summary>The four, in order.</summary>
+    public static IEnumerable<PlaceLayer> Each => All.Select(a => a.Layer);
 
-    /// <summary>Shows or takes away one of those that are made, as its switch does.</summary>
-    public void Set(PlaceLayer layer, bool on)
-    {
-        var one = switches[layer].Switch;
-        if (!one.Disabled)
-        {
-            one.ButtonPressed = on;
-        }
-    }
+    /// <summary>Shows one of them or takes it away, as its switch does.</summary>
+    public void Set(PlaceLayer layer, bool on) => switches[layer].Switch.ButtonPressed = on;
 
     /// <summary>Lets what is drawn follow the switches, when there first is something to draw.</summary>
     public void Follow()
     {
-        foreach (var layer in Made)
+        foreach (var layer in Each)
         {
             change(layer, switches[layer].Switch.ButtonPressed);
         }
@@ -121,7 +114,7 @@ internal sealed partial class PlaceLayers : HFlowContainer
         (measuring, measure.Disabled) = (true, true);
         try
         {
-            var on = Made.Where(l => switches[l].Switch.ButtonPressed).ToArray();
+            var on = Each.Where(l => switches[l].Switch.ButtonPressed).ToArray();
             var with = await Average();
             foreach (var layer in on)
             {

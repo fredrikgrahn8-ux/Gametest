@@ -47,6 +47,7 @@ internal sealed class PlaceLight : IDisposable
     private const float LowFrom = 26;
     private const float LowTo = 3;
     private const float DayExposure = 1.12f;
+    private const float DuskExposure = 1.42f;
     private const float NightExposure = 1.9f;
 
     // And so far under the horizon it is night.
@@ -179,7 +180,7 @@ internal sealed class PlaceLight : IDisposable
         cloud.SetShaderParameter("to_sun", light.Sun.Basis.Z.Normalized());
         cloud.SetShaderParameter("sun_light", hour.SunEnergy * new Vector3(hour.Sun.Red, hour.Sun.Green, hour.Sun.Blue));
         // The eye opens in the dark, or nothing would be seen of what the match lets one see.
-        air.TonemapExposure = Mathf.Lerp(DayExposure, NightExposure, night);
+        air.TonemapExposure = Mathf.Lerp(Mathf.Lerp(DayExposure, DuskExposure, low), NightExposure, night);
         (air.AmbientLightEnergy, air.AmbientLightSkyContribution, air.AmbientLightColor) = (hour.AmbientEnergy, hour.SkyShare, todays.AmbientLightColor);
         air.FogLightEnergy = hour.FogEnergy * (1 - (0.24f * low));
         air.FogLightColor = new Color(0.6f, 0.69f, 0.8f).Lerp(new Color(0.78f, 0.66f, 0.58f), low * 0.7f).Lerp(new Color(0.3f, 0.38f, 0.55f), Math.Min(2.5f * night, 1));
