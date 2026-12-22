@@ -47,6 +47,9 @@ public partial class FrameTime : Label
     /// <summary>The last average, in milliseconds; 0 before the first.</summary>
     public double Milliseconds { get; private set; }
 
+    /// <summary>How many averages there have been.</summary>
+    public int Averages { get; private set; }
+
     /// <summary>The shortest frame of that second, in milliseconds: what it takes when nothing else is using the machine.</summary>
     public double Shortest { get; private set; }
 
@@ -75,6 +78,7 @@ public partial class FrameTime : Label
             Milliseconds = workMs / workFrames;
             Text = string.Create(CultureInfo.InvariantCulture, $"a frame: {Milliseconds:F1} ms (30 a second needs {EnoughMs})");
             Shortest = shortest;
+            Averages++;
             (workMs, workFrames, workSeconds, shortest) = (0, 0, 0, double.PositiveInfinity);
         }
     }

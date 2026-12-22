@@ -11,7 +11,9 @@ public static class MeshAdapter
     /// One surface of triangles with the mesh's positions and normals. The library winds each triangle
     /// counter-clockwise seen from outside and Godot's front face is clockwise, so each triangle is reversed.
     /// </summary>
-    public static ArrayMesh ToArrayMesh(GenMesh mesh)
+    /// <param name="mesh">The mesh.</param>
+    /// <param name="colours">Four bytes a point that a shader reads as COLOR, or none.</param>
+    public static ArrayMesh ToArrayMesh(GenMesh mesh, byte[]? colours = null)
     {
         ArgumentNullException.ThrowIfNull(mesh);
         var (vertices, normals) = Vectors(mesh.Positions, mesh.Normals);
@@ -28,6 +30,17 @@ public static class MeshAdapter
         arrays[(int)Godot.Mesh.ArrayType.Vertex] = vertices;
         arrays[(int)Godot.Mesh.ArrayType.Normal] = normals;
         arrays[(int)Godot.Mesh.ArrayType.Index] = indices;
+        if (colours is not null)
+        {
+            var each = new Color[vertices.Length];
+            for (var i = 0; i < each.Length; i++)
+            {
+                each[i] = Color.Color8(colours[4 * i], colours[(4 * i) + 1], colours[(4 * i) + 2], colours[(4 * i) + 3]);
+            }
+
+            arrays[(int)Godot.Mesh.ArrayType.Color] = each;
+        }
+
         var result = new ArrayMesh();
         result.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arrays);
         return result;

@@ -33,9 +33,13 @@ internal sealed class MatchLight : IDisposable
         }
 
         (sceneSun, sceneShadow) = (Sun.Basis, Sun.ShadowEnabled);
-        parent.AddChild(new WorldEnvironment { Environment = sky });
+        Air = new WorldEnvironment { Environment = sky };
+        parent.AddChild(Air);
         parent.AddChild(Sun);
     }
+
+    /// <summary>What shows the match's own sky and fog, until a view gives it others.</summary>
+    public WorldEnvironment Air { get; }
 
     /// <summary>The sun; it is the view's.</summary>
     public DirectionalLight3D Sun { get; }

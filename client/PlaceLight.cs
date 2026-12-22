@@ -1,0 +1,168 @@
+using Gametest.Rules;
+using Godot;
+
+namespace Gametest.Client;
+
+/// <summary>How much of the picture's light is worked out, and how fine; see <see cref="PlaceAir.All"/>.</summary>
+/// <param name="Word">Its name on the bench and on the command line.</param>
+internal sealed record PlaceAir(string Word)
+{
+    /// <summary>Whether what lies close to something is darker, over all of the picture and not only where the ground's shader knows what stands there.</summary>
+    public bool Contacts { get; init; }
+
+    /// <summary>How smooth the shadows' edges are.</summary>
+    public RenderingServer.ShadowQuality Shadows { get; init; } = RenderingServer.ShadowQuality.SoftMedium;
+
+    /// <summary>How many points along each side the sun's shadow map has.</summary>
+    public int ShadowPoints { get; init; } = 4096;
+
+    /// <summary>How many samples a pixel's edges are smoothed with.</summary>
+    public Viewport.Msaa Edges { get; init; } = Viewport.Msaa.Msaa2X;
+
+    /// <summary>How large the picture is worked out, before it is enlarged to the view's.</summary>
+    public float Scale { get; init; } = 1;
+
+    /// <summary>The three to choose between.</summary>
+    public static IReadOnlyList<PlaceAir> All { get; } =
+    [
+        new("cheap") { Scale = 0.75f, ShadowPoints = 2048 },
+        new("middle") { Scale = 0.9f },
+        new("rich") { Contacts = true, Shadows = RenderingServer.ShadowQuality.SoftHigh, ShadowPoints = 6144, Edges = Viewport.Msaa.Msaa4X },
+    ];
+}
+
+/// <summary>
+/// The highland place's light and air: the match's own sun and hours (<see cref="DayLight"/>), under a sky that is high and cold, with thin cloud and
+/// the gas giant's ring; the light that the ground throws back; and haze that lies between one ridge and the next. Or, switched off, the
+/// match's own light as it is today.
+/// </summary>
+internal sealed class PlaceLight : IDisposable
+{
+    private const string SkyShader = "res://materials/highland_sky.gdshader";
+    private const string ShadowSettings = "rendering/lights_and_shadows/directional_shadow/";
+    private const string ContactSettings = "rendering/environment/ssao/";
+
+    // From here down the sun is said to be low, in degrees over the horizon, and here all the way.
+    private const float LowFrom = 26;
+    private const float LowTo = 3;
+
+    // The sun's shadow map is shared out in four: the first covers what the camera is near, the last all of the hollow.
+    private const float ShadowMetres = 130;
+    private const float BehindMetres = 1.6f;
+    private const float NextPartMetres = 15;
+    private const float ThirdPartMetres = 45;
+
+    private readonly SubViewport view;
+    private readonly MatchLight light;
+    private readonly Godot.Environment todays;
+    private readonly Godot.Environment air;
+    private readonly ShaderMaterial sky;
+    private readonly Sky dome;
+    private readonly float todaysReach;
+    private bool isOn = true;
+
+    /// <summary>The light in this view.</summary>
+    /// <param name="view">The view.</param>
+    /// <param name="fields">HighlandNoise's four fields of chance; it is the caller's.</param>
+    public PlaceLight(SubViewport view, Texture2D fields)
+    {
+        this.view = view;
+        light = new MatchLight(view);
+        todays = light.Air.Environment;
+        todaysReach = light.Sun.DirectionalShadowMaxDistance;
+        sky = new ShaderMaterial { Shader = WornSurfaces.ShaderAt(SkyShader) };
+        sky.SetShaderParameter("chance", fields);
+        sky.SetShaderParameter("giant", new Vector3(-0.5f, 0.27f, 0.82f).Normalized());
+        sky.SetShaderParameter("axis", new Vector3(0.45f, 0.8f, 0.36f).Normalized());
+        dome = new Sky { SkyMaterial = sky, RadianceSize = Sky.RadianceSizeEnum.Size128 };
+        air = new Godot.Environment
+        {
+            BackgroundMode = Godot.Environment.BGMode.Sky, Sky = dome,
+            AmbientLightSource = Godot.Environment.AmbientSource.Sky,
+            TonemapMode = Godot.Environment.ToneMapper.Aces, TonemapWhite = 2, TonemapExposure = 1.12f,
+            FogEnabled = true, FogMode = Godot.Environment.FogModeEnum.Exponential, FogDensity = 0.00022f, FogSkyAffect = 0,
+            FogAerialPerspective = 0.7f, FogSunScatter = 0.12f, FogLightColor = new Color(0.62f, 0.7f, 0.8f),
+            SsaoRadius = 0.9f, SsaoIntensity = 1.7f, SsaoPower = 1.4f, SsaoDetail = 0.4f, SsaoLightAffect = 0.1f,
+        };
+        Set(PlaceAir.All[1]);
+    }
+
+    /// <summary>Which of the three it is.</summary>
+    public PlaceAir Setting { get; private set; } = PlaceAir.All[1];
+
+    /// <summary>The place's own air, for trials.</summary>
+    internal Godot.Environment Air => air;
+
+    /// <summary>The sun, for trials.</summary>
+    internal DirectionalLight3D Sun => light.Sun;
+
+    /// <summary>The place's own light and air, or the match's as they are today.</summary>
+    public void Show(bool on)
+    {
+        isOn = on;
+        light.Air.Environment = on ? air : todays;
+        Set(Setting);
+    }
+
+    /// <summary>Another of the three. Without the place's own light only how the picture's edges are drawn is left of it.</summary>
+    public void Set(PlaceAir setting)
+    {
+        Setting = setting;
+        air.SsaoEnabled = setting.Contacts;
+        // Half the picture's size, and few samples: it is soft all the same. The other means that the engine has for light between things were tried
+        // and left out: they cost from a half to more than all of the rest of the frame here, and out of doors the sky's own underside does as well.
+        RenderingServer.EnvironmentSetSsaoQuality(RenderingServer.EnvironmentSsaoQuality.Low, true, 0.5f, 2, 40, 90);
+        RenderingServer.DirectionalShadowAtlasSetSize(setting.ShadowPoints, true);
+        RenderingServer.DirectionalSoftShadowFilterSetQuality(setting.Shadows);
+        view.Msaa3D = setting.Edges;
+        view.ScreenSpaceAA = setting.Edges == Viewport.Msaa.Disabled ? Viewport.ScreenSpaceAAEnum.Fxaa : Viewport.ScreenSpaceAAEnum.Disabled;
+        view.Scaling3DScale = setting.Scale;
+        var sun = light.Sun;
+        sun.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits;
+        sun.DirectionalShadowMaxDistance = isOn ? ShadowMetres : todaysReach;
+        sun.DirectionalShadowSplit2 = NextPartMetres / sun.DirectionalShadowMaxDistance;
+        sun.DirectionalShadowSplit3 = ThirdPartMetres / sun.DirectionalShadowMaxDistance;
+        sun.DirectionalShadowBlendSplits = false;
+        sun.DirectionalShadowFadeStart = 0.85f;
+        (sun.ShadowBias, sun.ShadowNormalBias, sun.ShadowBlur) = (0.05f, 1.6f, 1f);
+    }
+
+    /// <summary>Lets the finest shadows reach as far as what the camera looks at, which is this far away.</summary>
+    public void DrawFinest(float metres)
+    {
+        var part = Math.Clamp(metres + BehindMetres, 2, NextPartMetres - 1) / light.Sun.DirectionalShadowMaxDistance;
+        if (!Mathf.IsEqualApprox(part, light.Sun.DirectionalShadowSplit1))
+        {
+            light.Sun.DirectionalShadowSplit1 = part;
+        }
+    }
+
+    /// <summary>The light of a time of day, the sun as the match sets it in clear weather.</summary>
+    public void ShowTime(uint dayMs)
+    {
+        light.ShowTime(dayMs);
+        var hour = DayLight.At(dayMs);
+        var low = Math.Clamp((LowFrom - hour.ElevationDegrees) / (LowFrom - LowTo), 0, 1);
+        sky.SetShaderParameter("low", low);
+        sky.SetShaderParameter("bright", hour.BackgroundEnergy);
+        (air.AmbientLightEnergy, air.AmbientLightSkyContribution, air.AmbientLightColor) = (hour.AmbientEnergy, hour.SkyShare, todays.AmbientLightColor);
+        air.FogLightEnergy = hour.FogEnergy * (1 - (0.24f * low));
+        air.FogLightColor = new Color(0.6f, 0.69f, 0.8f).Lerp(new Color(0.78f, 0.66f, 0.58f), low * 0.7f);
+    }
+
+    /// <summary>All of the engine's settings that it has changed are the project's again.</summary>
+    public void Dispose()
+    {
+        RenderingServer.DirectionalShadowAtlasSetSize(Number(ShadowSettings + "size"), ProjectSettings.GetSettingWithOverride(ShadowSettings + "16_bits").AsBool());
+        RenderingServer.DirectionalSoftShadowFilterSetQuality((RenderingServer.ShadowQuality)Number(ShadowSettings + "soft_shadow_filter_quality"));
+        RenderingServer.EnvironmentSetSsaoQuality((RenderingServer.EnvironmentSsaoQuality)Number(ContactSettings + "quality"), ProjectSettings.GetSettingWithOverride(ContactSettings + "half_size").AsBool(),
+            Share(ContactSettings + "adaptive_target"), Number(ContactSettings + "blur_passes"), Share(ContactSettings + "fadeout_from"), Share(ContactSettings + "fadeout_to"));
+        air.Dispose();
+        dome.Dispose();
+        sky.Dispose();
+        light.Dispose();
+
+        static int Number(string setting) => ProjectSettings.GetSettingWithOverride(setting).AsInt32();
+        static float Share(string setting) => ProjectSettings.GetSettingWithOverride(setting).AsSingle();
+    }
+}
