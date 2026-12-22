@@ -46,6 +46,11 @@ public partial class WeaponHands : SkeletonModifier3D
     private const float ButtMiddle = -0.02f;
     private const float ButtSlide = 0.04f;
 
+    // The plate's lower and upper end under and over the bore, and how the chest slopes where it lies, as measured on the
+    // placeholder: a carbine that points down meets it with the lower end.
+    private static readonly float[] ButtEnds = [-0.075f, 0.034f];
+    private static readonly Vector3 ShoulderSlope = new Vector3(0, 0.57f, 0.82f).Normalized();
+
     // The right eye from the head's joint, as measured on the placeholder; and how near the rear end of the sight's tube
     // it comes, which is this far behind the frozen point over the middle of the receiver.
     private static readonly Vector3 RightEye = new(-0.034f, 0.1f, 0.095f);
@@ -271,7 +276,10 @@ public partial class WeaponHands : SkeletonModifier3D
             var aside = Math.Min(Math.Abs(place.X - eye.X - neckAt.X), 0.9f * reach);
             var rise = 0.95f * MathF.Sqrt((reach * reach) - (aside * aside));
             var plate = Math.Clamp(place.Y - (neckAt.Y + rise + eye.Y - carbine.SightLine.Y), ButtMiddle - ButtSlide, ButtMiddle + ButtSlide);
-            return place - (aimed * new Vector3(carbine.Butt.X + ButtPressedMetres, plate, 0));
+            var at = place - (aimed * new Vector3(carbine.Butt.X, plate, 0));
+            var slope = chest * ShoulderSlope;
+            var into = ButtEnds.Max(end => (place - (at + (aimed * new Vector3(carbine.Butt.X, end, 0)))).Dot(slope));
+            return at + ((into - ButtPressedMetres) * slope);
         }
 
         Vector3 ShoulderAt(Basis chest, Basis drawn, HandShape arm)
