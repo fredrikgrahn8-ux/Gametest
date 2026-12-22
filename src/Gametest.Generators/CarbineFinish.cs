@@ -3,7 +3,17 @@ namespace Gametest.Generators;
 /// <summary>A coat of paint.</summary>
 /// <param name="Colour">Its colour in sRGB, as <c>#rrggbb</c>. A strong daylight makes it look a good deal paler.</param>
 /// <param name="Roughness">0 is a mirror, 0.4 satin, and 0.8 matt.</param>
-public sealed record Coat(string Colour, float Roughness);
+public sealed record Coat(string Colour, float Roughness)
+{
+    /// <summary>
+    /// How rough it is where hands and cloth have polished it: less than when new. If nothing is said, satin for a matt paint,
+    /// and for one that is satin already two thirds of its own.
+    /// </summary>
+    public float Polish { get; init; } = Math.Min(0.42f, 0.67f * Roughness);
+
+    /// <summary>What it lies on, in sRGB as <c>#rrggbb</c>: a thin rim round each chip.</summary>
+    public string Primer { get; init; } = "#292827";
+}
 
 /// <summary>
 /// How the steel is treated: each of the treated steels, from the barrel to the catch, is drawn towards one look, so that
@@ -29,10 +39,10 @@ public sealed record SteelTone(string Colour, float Roughness, float Share)
 public sealed record WoodTone(string Name, string Colour, string Ring, string Fresh)
 {
     /// <summary>A dark brown wood.</summary>
-    public static WoodTone Walnut { get; } = new("walnut", "#4d3521", "#2a1b10", "#8c6840");
+    public static WoodTone Walnut { get; } = new("walnut", "#4d3521", "#2a1b10", "#7f6a51");
 
     /// <summary>A pale one, like honey.</summary>
-    public static WoodTone Ash { get; } = new("ash", "#736049", "#4e3d2a", "#a08c6e");
+    public static WoodTone Ash { get; } = new("ash", "#736049", "#4e3d2a", "#9a8b74");
 }
 
 /// <summary>
@@ -57,6 +67,9 @@ public sealed record CarbineFinish(string Key, string Name)
 
     /// <summary>How the steel is treated.</summary>
     public SteelTone Steel { get; init; } = SteelTone.Treated;
+
+    /// <summary>The bare steel under the paint, in sRGB as <c>#rrggbb</c>, seen where the paint is off.</summary>
+    public string Bare { get; init; } = "#70706e";
 
     /// <summary>The colour of all moulded plastic, in sRGB as <c>#rrggbb</c>.</summary>
     public string Polymer { get; init; } = "#222325";
