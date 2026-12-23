@@ -75,7 +75,7 @@ internal static class CarbinePair
         Vec Rocked(double aside, double up) => new(front + 5, top - 9 + up * cos + aside * sin, aside * cos - up * sin);
         yield return new("pair rocker", Join([
             Boxed(fore, new Vec(0, cos, -sin), 1, new(Rocked(-27, 0), 5, 5, 0), new(Rocked(-8, 0), 5, 6.5, 0), new(Rocked(8, 0), 5, 6.5, 0), new(Rocked(27, 0), 5, 5, 0)),
-            .. both.Select(side => Boxed(fore, new Vec(0, cos, -sin), 1, new(Rocked(side * 24, 0) + fore * 1.8, 8, 11, 2), new(Rocked(side * 33, 0) + fore * 1.8, 8, 11, 2)))
+            .. both.Select(side => Boxed(fore, new Vec(0, cos, -sin), 1, new(Rocked(side * 22, 0) + fore * 1.8, 8, 11, 2), new(Rocked(side * 30.5, 0) + fore * 1.8, 8, 11, 2)))
         ]), Treatment.TreatedSteel);
         yield return new("pair pin", Round(Axis.X, (0, top - 9, 0), 10, (front - 3, 4.4), (front + 9.6, 3.6), (front + 10.6, 2.6)), Treatment.PolishedSteel);
 
