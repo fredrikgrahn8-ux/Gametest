@@ -29,14 +29,11 @@ public partial class ComradeHud : Node
         line = new Label
         {
             Visible = false,
-            AnchorTop = 1,
-            AnchorBottom = 1,
             AnchorLeft = 0.5f,
             AnchorRight = 0.5f,
             OffsetLeft = -300,
             OffsetRight = 300,
-            OffsetTop = -44,
-            OffsetBottom = -12,
+            OffsetTop = 300,
             HorizontalAlignment = HorizontalAlignment.Center,
             Modulate = new Color(1, 1, 1, 0.8f),
         };
