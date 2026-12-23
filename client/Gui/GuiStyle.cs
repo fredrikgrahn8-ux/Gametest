@@ -66,6 +66,9 @@ internal static class GuiStyle
     /// <summary>The height that the sizes below are given for; they follow the window's.</summary>
     public const float DesignHeight = 1080f;
 
+    /// <summary>The narrowest shape of a window, width to height, whose height decides the sizes.</summary>
+    public const float NarrowestShape = 1.6f;
+
     /// <summary>
     /// The smallest a text may be on any screen, in its pixels. In a low window the small sizes stop here, and take a
     /// larger share of the picture instead.
@@ -303,6 +306,9 @@ internal readonly record struct GuiSizes(Vector2 Window)
     /// <summary>The bag's width.</summary>
     public float BagWidth => Px(690);
 
+    /// <summary>The length of the line that shows how much of the suit is left.</summary>
+    public float SelfLine => Px(180);
+
     /// <summary>Between a key and its words.</summary>
     public float KeyGap => Px(19);
 
@@ -357,8 +363,11 @@ internal readonly record struct GuiSizes(Vector2 Window)
     /// </summary>
     public Vector2 Shadow => new(GuiStyle.Shadow.X * Math.Max(1, Scale), GuiStyle.Shadow.Y * Scale);
 
-    /// <summary>How much larger than at the design's height everything is.</summary>
-    public float Scale => Window.Y / GuiStyle.DesignHeight;
+    /// <summary>
+    /// How much larger than at the design's height everything is. It follows the height; in a window narrower than 16 to
+    /// 10, as each of two side by side, it follows the window's area instead, so that the same share of it is covered.
+    /// </summary>
+    public float Scale => MathF.Min(Window.Y, MathF.Sqrt(Window.X * Window.Y / GuiStyle.NarrowestShape)) / GuiStyle.DesignHeight;
 
     /// <summary>A text's size, in whole pixels and never rounded up, so that a low window is not fuller than a high one.</summary>
     public int Of(GuiText text) => Math.Max(GuiStyle.ReadablePixels, (int)(Scale * text switch

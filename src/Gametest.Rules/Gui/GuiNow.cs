@@ -65,7 +65,7 @@ public static partial class GuiNow
         if (!state.BagOpen)
         {
             Add(Tell(state.Target is { } target ? [OfTarget(target)] : []));
-            Add(state.Silo is { } silo ? OfSteps(silo, learned, more, waits) : []);
+            Add(state.Silo is { } silo ? OfSteps(silo, learned, more, waits || state.KeysElsewhere || state.Word is not null) : []);
         }
 
         AddAbilities(shown, state, learned, more, waits);

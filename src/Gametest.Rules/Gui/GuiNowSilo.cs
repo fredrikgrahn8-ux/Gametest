@@ -222,7 +222,7 @@ public static partial class GuiNow
             return ComradesLine(silo, party) is { } line ? [Line(line) with { HasMore = true }] : [];
         }
 
-        var lines = silo.Steps.Select((_, i) => Line(GuiWords.StepShort(silo.Job, i), MarkOf(silo, party, i))).ToList();
+        var lines = silo.Steps.Select((_, i) => Line(GuiWords.StepShort(silo.Job, i), MarkOf(silo, party, i)) with { Progress = Has(party.DoneSteps, i) ? 1 : null }).ToList();
         lines[0] = lines[0] with { Why = why, Learns = why };
         if (more && silo.ByItself == silo.Working && silo.Steps[silo.StepsDone].Hands == 1 && silo.Pause != JobPause.OutOfReach && !silo.ComradeIsHere)
         {

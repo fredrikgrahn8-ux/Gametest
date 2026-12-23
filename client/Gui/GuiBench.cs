@@ -4,13 +4,15 @@ using Godot;
 namespace Gametest.Client.Gui;
 
 /// <summary>
-/// The bench's page for the interface: the twelve moments of <see cref="GuiStates"/> over the world, as one who is new
+/// The bench's page for the interface: the moments of <see cref="GuiStates"/>, the twelve and then those that the match brings, over the world, as one who is new
 /// sees them and as one who knows them does. Alt is held on the keyboard, or with the button for the mouse. The arrow
 /// keys change the moment, and Tab takes the page's own buttons away. The buttons are the bench's and not the
 /// interface's.
 /// </summary>
 public partial class GuiBench : Control
 {
+    private static readonly IReadOnlyList<GuiScene> Moments = [.. GuiStates.All, .. GuiStates.InTheMatch];
+
     private readonly GuiBackdrop backdrop = new();
     private readonly GuiView view = new();
     private PanelContainer bar = null!;
@@ -80,7 +82,7 @@ public partial class GuiBench : Control
         bar.AddChild(row);
 
         moments = new OptionButton { FocusMode = FocusModeEnum.None, TooltipText = "Left and right arrow" };
-        foreach (var scene in GuiStates.All)
+        foreach (var scene in Moments)
         {
             moments.AddItem($"{moments.ItemCount + 1}. {scene.Name}");
         }
@@ -108,8 +110,8 @@ public partial class GuiBench : Control
 
     private void ShowMoment()
     {
-        var scene = GuiStates.All[moments.Selected];
-        backdrop.Show(moments.Selected, (GuiBehind)behind.Selected);
+        var scene = Moments[moments.Selected];
+        backdrop.Show(moments.Selected < GuiStates.All.Count ? moments.Selected : scene.Still, (GuiBehind)behind.Selected);
         view.Show(
             GuiNow.Of(scene.State, known.ButtonPressed ? Knows(scene.State) : Learned.Nothing, scene.More || altIsDown || holdAlt.ButtonPressed),
             backdrop.TargetAt);

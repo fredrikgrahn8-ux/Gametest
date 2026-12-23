@@ -47,8 +47,8 @@ public class GuiMatchTests
         two.Hold(2, true);
         two.Run(3);
         Assert.Equal(("Bypass the lock", "Release the vessel"), (two.Card(1).Title, two.Card(2).Title));
-        Assert.Equal(["The casing: done", "The lock: you", "The ore tank: your comrade", "The lift: takes you both"], two.Steps(1));
-        Assert.Equal(["The casing: done", "The lock: your comrade", "The ore tank: you", "The lift: takes you both"], two.Steps(2));
+        Assert.Equal(["The casing: done", "The lock: you", "The ore tank: your comrade", "The lift: takes both"], two.Steps(1));
+        Assert.Equal(["The casing: done", "The lock: your comrade", "The ore tank: you", "The lift: takes both"], two.Steps(2));
 
         // The lock counts in the first's step. The second answers it, with their own work going on.
         two.UntilCounts(1);

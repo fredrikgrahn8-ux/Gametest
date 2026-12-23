@@ -43,11 +43,12 @@ internal sealed partial class GuiLayout
         var row = items.Where(i => i.Kind == GuiKind.Ability).ToList();
         var dots = items.FirstOrDefault(i => i.Kind == GuiKind.Dots);
         var bag = items.Where(i => i.Kind == GuiKind.Bag).ToList();
+        var word = items.FirstOrDefault(i => i.Kind == GuiKind.Word);
 
         // One mark says that Alt brings out more, however many items keep words back: at the abilities as soon as there
         // are any, so that it is always found in the same place, else at the first item.
         var atAbilities = dots is not null || row.Any(i => i.HasMore);
-        var alone = atAbilities ? null : items.FirstOrDefault(i => i.HasMore);
+        var alone = atAbilities ? null : items.FirstOrDefault(i => i.HasMore && i.Kind != GuiKind.Self);
 
         // The unfolded abilities keep everything else to their left or over them.
         var free = sizes.Window.X;
@@ -81,13 +82,21 @@ internal sealed partial class GuiLayout
             Bag(bag, notice?.Place == GuiPlace.LeftEdge ? bottom - Height(notice) - sizes.ThingGap : bottom, bag[0] == alone);
         }
 
+        Self([.. items.Where(i => i.Kind == GuiKind.Self)]);
+        Steps([.. items.Where(i => i.Kind == GuiKind.Steps)], alone);
+        var top = sizes.EdgeY;
+        if (word is not null)
+        {
+            top = Word(word, word == alone);
+        }
+
         if (notice is { Place: GuiPlace.LeftEdge or GuiPlace.RightEdge })
         {
             NoticeAtSide(notice, notice == alone);
         }
         else if (notice is not null)
         {
-            NoticeInMiddle(notice, free, notice == alone);
+            NoticeInMiddle(notice, free, top, notice == alone);
         }
     }
 
@@ -99,8 +108,10 @@ internal sealed partial class GuiLayout
         var (keyText, titleText) = urgent ? (GuiText.UrgentKey, GuiText.Heading) : (GuiText.Key, GuiText.Title);
         var keyHeight = sizes.KeyHeight(keyText);
         var indent = keyHeight + sizes.KeyGap;
-        var left = urgent && item.Facts.Count > 0 ? item.Facts[0] : null;
-        var facts = urgent ? [.. item.Facts.Skip(1)] : item.Facts;
+
+        // A countdown whose time is not known has only facts.
+        var left = urgent && item is { Progress: not null, Facts.Count: > 0 } ? item.Facts[0] : null;
+        var facts = left is null ? item.Facts : [.. item.Facts.Skip(1)];
         var titleWidth = Width(item.Title, titleText);
         var titleNeeds = titleWidth + (left is null ? 0 : sizes.ThingGap + Width(left, titleText));
 
@@ -170,8 +181,8 @@ internal sealed partial class GuiLayout
         var title = sizes.LineOf(GuiText.Title);
         var height = Height(item);
 
-        // Over the unfolded abilities, and under the bag when that is on its side.
-        var others = marks.Where(m => m.Part is GuiPart.Abilities && m is KeyMark { Name: not "alt" }).Select(m => m.Box.Position.Y).ToList();
+        // Over the unfolded abilities or the steps, and under the bag when that is on its side.
+        var others = marks.Where(m => right ? m.Part is GuiPart.Abilities && m is KeyMark { Name: not "alt" } : m.Part is GuiPart.Steps).Select(m => m.Box.Position.Y).ToList();
         var y = others.Count == 0 ? sizes.NoticeTop : Math.Min(sizes.NoticeTop, others.Min() - sizes.ThingGap - height);
         y = right ? y : marks.Where(m => m.Part is GuiPart.Bag).Select(m => m.Box.End.Y + sizes.ThingGap).Append(y).Max();
 
@@ -220,19 +231,23 @@ internal sealed partial class GuiLayout
         item.Facts.Count == 0 ? 0 : Width(item.Facts[0], GuiText.Name) + sizes.PartGap + sizes.Arrow.X;
 
     // From ahead at the top, from behind at the bottom, and about the player at the top without an arrow.
-    private void NoticeInMiddle(GuiItem item, float free, bool alt)
+    private void NoticeInMiddle(GuiItem item, float free, float top, bool alt)
     {
         const GuiPart Part = GuiPart.Notice;
         var behind = item.Place == GuiPlace.BottomEdge;
         var height = Height(item);
-        var y = behind ? sizes.Window.Y - (sizes.EdgeY / 2) - height : sizes.EdgeY;
+        var y = behind ? sizes.Window.Y - (sizes.EdgeY / 2) - height : top;
         var titleWidth = Width(item.Title, GuiText.Title);
         var lines = Lines(item.Why).ToList();
         var width = lines.Select(l => LineWidth(l.Line)).Append(titleWidth).Append(FromWidth(item)).Max();
         var centre = MathF.Round(Math.Min(sizes.Window.X / 2, behind ? free - sizes.ThingGap - (width / 2) : sizes.Window.X));
         if (behind)
         {
-            Lift(GuiPart.Doing, y - sizes.PartGap);
+            var over = Lift(GuiPart.Doing, y - sizes.PartGap);
+            if (!StepsBesideCard)
+            {
+                Lift(GuiPart.Steps, sizes.CardTop - sizes.ThingGap - over);
+            }
         }
 
         var title = sizes.LineOf(GuiText.Title);
@@ -249,10 +264,10 @@ internal sealed partial class GuiLayout
         }
     }
 
-    // Moves a part up until it ends above the given height.
-    private void Lift(GuiPart part, float above)
+    // Moves a part up until it ends above the given height, and gives how far.
+    private float Lift(GuiPart part, float above)
     {
-        var over = marks.Where(m => m.Part == part).Select(m => m.Box.End.Y - above).DefaultIfEmpty(0).Max();
+        var over = Math.Max(0, marks.Where(m => m.Part == part).Select(m => m.Box.End.Y - above).DefaultIfEmpty(0).Max());
         for (var i = 0; i < marks.Count && over > 0; i++)
         {
             if (marks[i].Part == part)
@@ -260,6 +275,8 @@ internal sealed partial class GuiLayout
                 marks[i] = marks[i] with { Box = marks[i].Box with { Position = marks[i].Box.Position - new Vector2(0, MathF.Ceiling(over)) } };
             }
         }
+
+        return over;
     }
 
     // Four corners round the target: they reach for each other as the lock fills, and meet when it is full.

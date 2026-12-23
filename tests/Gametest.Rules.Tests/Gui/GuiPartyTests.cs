@@ -48,14 +48,14 @@ public class GuiPartyTests
     public void TheStepsSayWhoDoesWhich()
     {
         var steps = Steps(new(2, WorkWay.Safe, Silo.Ore) { Working = true, Party = new(0b001, 0b010, true) });
-        Assert.Equal(["The casing: done", "The lock: your comrade", "The ore tank: you", "The lift: takes you both"], Told(steps));
-        Assert.Equal("One person does a step. The ore tank can be freed while the lock is opened. Only the lift takes you both.", steps[0].Why);
+        Assert.Equal(["The casing: done", "The lock: your comrade", "The ore tank: you", "The lift: takes both"], Told(steps));
+        Assert.Equal("The ore tank can be freed while the lock is opened: one person each.", steps[0].Why);
         Assert.All(steps, s => Assert.Equal((GuiPlace.Left, string.Empty), (s.Place, s.Key)));
         Assert.Equal(
-            ["The casing: you", "The lock: later", "The ore tank: later", "The lift: takes you both"],
+            ["The casing: you", "The lock: later", "The ore tank: later", "The lift: takes both"],
             Told(Steps(new(0, WorkWay.Safe, Silo.Ore) { Party = new(0, 0, true) })));
         Assert.Equal(
-            ["The casing: done", "The lock: you", "The ore tank: free for your comrade", "The lift: takes you both"],
+            ["The casing: done", "The lock: you", "The ore tank: your comrade can", "The lift: takes both"],
             Told(Steps(new(1, WorkWay.Safe, Silo.Ore) { Party = new(0b001, 0, true) })));
         Assert.Equal("The ore tank: free for a comrade", Told(Steps(new(1, WorkWay.Safe, Silo.Ore) { Party = new(0b001, 0, false) }))[2]);
     }
@@ -229,9 +229,9 @@ public class GuiPartyTests
         Assert.Equal(("The keys are in the other window", "Click here, or press [F1] there."), (items[1].Title, items[1].Why));
         Assert.DoesNotContain(items, i => i.Now);
 
-        // It waits for everything else.
-        var full = state with { Silo = new(0, WorkWay.Fast, Silo.Ore) { Party = new(0, 0, true) }, Notice = new(NoticedBy.Buoy, 1, Channels.Sound, GuiSide.Left), Thing = null };
-        Assert.DoesNotContain(Shown(full), i => i.Kind == GuiKind.Word);
+        // It waits for everything else, and the lesson of the steps is for the window with the keys.
+        var full = state with { Target = new(2, 50), Silo = new(0, WorkWay.Fast, Silo.Ore) { Party = new(0, 0, true) }, Notice = new(NoticedBy.Buoy, 1, Channels.Sound, GuiSide.Left), Thing = null };
+        Assert.DoesNotContain(Shown(full), i => i.Kind is GuiKind.Word or GuiKind.Steps);
     }
 
     [Fact]

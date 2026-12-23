@@ -19,6 +19,15 @@ internal enum GuiPart
 
     /// <summary>The open bag.</summary>
     Bag,
+
+    /// <summary>What the game says for a moment.</summary>
+    Word,
+
+    /// <summary>The job's steps and who does which.</summary>
+    Steps,
+
+    /// <summary>The player's own state.</summary>
+    Self,
 }
 
 /// <summary>

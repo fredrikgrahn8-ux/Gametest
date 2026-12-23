@@ -10,7 +10,8 @@ namespace Gametest.Client.Gui;
 /// <summary>
 /// Measures the interface in the drawn picture against the owner's numbers, started by <c>--gui-check</c>. Each of the
 /// twelve moments is drawn as one who is new sees it, as one who knows it does, and with Alt held, in the window sizes of
-/// the numbers' file; and so are some crowded moments that the twelve leave out, with the longest words. One line is
+/// the numbers' file and in one of two windows side by side; and so are some crowded moments that the twelve leave out,
+/// with the longest words, and in some of the windows those that the match brings (<see cref="GuiStates.InTheMatch"/>). One line is
 /// printed for each, with <c>ok</c> or what breaks which number; it quits with 1 when anything does.
 /// <c>--gui-size=1920x1080</c> measures one size only and <c>--gui-out=&lt;folder&gt;</c> keeps the pictures. The numbers are
 /// <c>thresholds/gui.json</c>, or the tests' copy until that file is there; so it runs from the repository, and it needs
@@ -30,6 +31,9 @@ public partial class GuiCheck : Node
     private const string SizePrefix = "--gui-size=";
     private const string OutPrefix = "--gui-out=";
     private const string TheBag = "the open bag";
+
+    // Half of a screen at 1920 x 1080, as each of a test match's two windows has it: narrow, and the hardest to fit.
+    private const string SideBySide = "960x1040";
 
     // How far from a letter its ground is asked for, in the picture's own pixels, in every window.
     private const int CloseToLetters = 2;
@@ -122,7 +126,8 @@ public partial class GuiCheck : Node
         Ask(
             [(GuiStyle.ComeAndGoSeconds <= limits.ComeAndGoAtMostSeconds, Text($"at most {limits.ComeAndGoAtMostSeconds} s"))],
             Text($"gui: comes and goes in {GuiStyle.ComeAndGoSeconds} s: "));
-        foreach (var size in (asked is null ? limits.Windows : [asked]).Select(ReadSize))
+        IReadOnlyList<string> windows = asked is null ? [.. limits.Windows, SideBySide] : [asked];
+        foreach (var size in windows.Select(ReadSize))
         {
             viewport.Size = size;
             foreach (var i in limits.Moments.Select(MomentOf))
@@ -142,12 +147,27 @@ public partial class GuiCheck : Node
                 }
             }
         }
+
+        // The largest, the smallest and the narrowest say enough of these: what lies between them is between them.
+        IReadOnlyList<string> some = asked is null ? [limits.Windows[0], limits.Windows[^1], SideBySide] : [asked];
+        foreach (var size in some.Select(ReadSize))
+        {
+            viewport.Size = size;
+            for (var i = 0; i < GuiStates.InTheMatch.Count; i++)
+            {
+                var scene = GuiStates.InTheMatch[i];
+                foreach (var told in Enum.GetValues<Told>())
+                {
+                    await MeasureOne(size, $"{GuiStates.All.Count + Crowded.Length + i + 1:00} {scene.Name}", scene.Still, scene.State, told);
+                }
+            }
+        }
     }
 
     private async Task MeasureOne(Vector2I size, string name, int moment, GuiState state, Told told)
     {
-        var items = GuiNow.Of(state, told == Told.Known ? GuiBench.Knows(state) : Learned.Nothing, told == Told.Alt || GuiStates.All[moment].More);
         var alt = told == Told.Alt || GuiStates.All[moment].More;
+        var items = GuiNow.Of(state, told == Told.Known ? GuiBench.Knows(state) : Learned.Nothing, alt);
         backdrop.Show(moment, GuiBehind.Moment);
         view.Show(items, backdrop.TargetAt);
 
@@ -191,7 +211,7 @@ public partial class GuiCheck : Node
             : told == Told.Known ? limits.CoveredKnownAtMostPercent : limits.CoveredFirstTimesAtMostPercent;
         var line = Text(
             $"gui: {size.X}x{size.Y} {told.ToString().ToLowerInvariant(),-5} {name,-34} things {things}  words {most,2}  covered {covered,4:0.0} %{(items.Any(i => i.Kind == GuiKind.Bag) ? " beside the bag" : string.Empty)}{(resting is null ? string.Empty : $" (at rest {resting:0.00} %)")}  text {smallest} px  contrast {(words.Count == 0 ? "-" : $"{least.Contrast:0.00} ({least.Behind}: {least.Words})")}: ");
-        var textAtLeast = (int)Math.Floor(limits.TextAtLeastPixels * size.Y / GuiStyle.DesignHeight);
+        var textAtLeast = (int)Math.Floor(limits.TextAtLeastPixels * new GuiSizes(size).Scale);
         Ask(
             [
                 (alt || things <= limits.ThingsAtMost, $"at most {limits.ThingsAtMost} things"),

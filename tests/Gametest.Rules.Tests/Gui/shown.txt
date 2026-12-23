@@ -464,167 +464,167 @@ known: Countdown BottomMiddle {10} [E] Take out the breaching tool, 8 s, takes 3
 Alt: Countdown BottomMiddle {30} [E] Take out the breaching tool, 8 s, takes 3 s (line 80) // It pauses until you work again. Press [E], then [1] to stop it. At 0 an alarm sounds, heard 1000 m away.
 == two, the casing first
 new: Card BottomMiddle {27} hold [E] Break the casing, 120 s, heard 180 m away, safe way // This shell hides the ore. It can jam your cut. Mouse wheel: faster or quieter.
-new: Steps Left {25} The casing, you // One person does a step. The ore tank can be freed while the lock is opened. Only the lift takes you both.
+new: Steps Left {17} The casing, you // The ore tank can be freed while the lock is opened: one person each.
 new: Steps Left {3} The lock, later
 new: Steps Left {4} The ore tank, later
-new: Steps Left {5} The lift, takes you both
+new: Steps Left {4} The lift, takes both
 known: Card BottomMiddle {10} hold [E] Break the casing, 120 s, heard 180 m, safe (more)
 Alt: Card BottomMiddle {27} hold [E] Break the casing, 120 s, heard 180 m away, safe way // This shell hides the ore. It can jam your cut. Mouse wheel: faster or quieter.
-Alt: Steps Left {25} The casing, you // One person does a step. The ore tank can be freed while the lock is opened. Only the lift takes you both.
+Alt: Steps Left {17} The casing, you // The ore tank can be freed while the lock is opened: one person each.
 Alt: Steps Left {3} The lock, later
 Alt: Steps Left {4} The ore tank, later
-Alt: Steps Left {5} The lift, takes you both
+Alt: Steps Left {4} The lift, takes both
 Alt: Steps Left {6} [K] Do it all safely, by itself
 == two, your comrade is at the casing
 new: Card BottomMiddle {26} Break the casing, your comrade is at it // One person does this. Then you do different steps at once: one the lock, one the ore tank.
-new: Steps Left {26} The casing, your comrade // One person does a step. The ore tank can be freed while the lock is opened. Only the lift takes you both.
+new: Steps Left {18} The casing, your comrade // The ore tank can be freed while the lock is opened: one person each.
 new: Steps Left {3} The lock, later
 new: Steps Left {4} The ore tank, later
-new: Steps Left {5} The lift, takes you both
+new: Steps Left {4} The lift, takes both
 known: Card BottomMiddle {8} Break the casing, your comrade is at it (more)
 Alt: Card BottomMiddle {26} Break the casing, your comrade is at it // One person does this. Then you do different steps at once: one the lock, one the ore tank.
-Alt: Steps Left {26} The casing, your comrade // One person does a step. The ore tank can be freed while the lock is opened. Only the lift takes you both.
+Alt: Steps Left {18} The casing, your comrade // The ore tank can be freed while the lock is opened: one person each.
 Alt: Steps Left {3} The lock, later
 Alt: Steps Left {4} The ore tank, later
-Alt: Steps Left {5} The lift, takes you both
+Alt: Steps Left {4} The lift, takes both
 == two, your comrade at the lock and the ore tank free for you
 new: Card BottomMiddle {24} hold [E] Release the vessel, 90 s, heard 150 m away, safe way // It is the tank with the ore. Mouse wheel: faster or quieter.
-new: Steps Left {25} The casing, done // One person does a step. The ore tank can be freed while the lock is opened. Only the lift takes you both.
+new: Steps Left {17} The casing, done (line 100) // The ore tank can be freed while the lock is opened: one person each.
 new: Steps Left {4} The lock, your comrade
 new: Steps Left {4} The ore tank, you
-new: Steps Left {5} The lift, takes you both
+new: Steps Left {4} The lift, takes both
 known: Card BottomMiddle {10} hold [E] Release the vessel, 90 s, heard 150 m, safe (more)
 known: Steps Left {4} Your comrade: the lock (more)
 Alt: Card BottomMiddle {24} hold [E] Release the vessel, 90 s, heard 150 m away, safe way // It is the tank with the ore. Mouse wheel: faster or quieter.
-Alt: Steps Left {25} The casing, done // One person does a step. The ore tank can be freed while the lock is opened. Only the lift takes you both.
+Alt: Steps Left {17} The casing, done (line 100) // The ore tank can be freed while the lock is opened: one person each.
 Alt: Steps Left {4} The lock, your comrade
 Alt: Steps Left {4} The ore tank, you
-Alt: Steps Left {5} The lift, takes you both
+Alt: Steps Left {4} The lift, takes both
 Alt: Steps Left {6} [K] Do it all safely, by itself
 == two, both at work
 new: Card BottomMiddle {19} hold [E] Release the vessel, 81 s, heard 150 m away, safe way (line 10) // You can let go: the work waits.
-new: Steps Left {25} The casing, done // One person does a step. The ore tank can be freed while the lock is opened. Only the lift takes you both.
+new: Steps Left {17} The casing, done (line 100) // The ore tank can be freed while the lock is opened: one person each.
 new: Steps Left {4} The lock, your comrade
 new: Steps Left {4} The ore tank, you
-new: Steps Left {5} The lift, takes you both
+new: Steps Left {4} The lift, takes both
 known: Card BottomMiddle {10} hold [E] Release the vessel, 81 s, heard 150 m, safe (line 10) (more)
 known: Steps Left {4} Your comrade: the lock (more)
 Alt: Card BottomMiddle {19} hold [E] Release the vessel, 81 s, heard 150 m away, safe way (line 10) // You can let go: the work waits.
-Alt: Steps Left {25} The casing, done // One person does a step. The ore tank can be freed while the lock is opened. Only the lift takes you both.
+Alt: Steps Left {17} The casing, done (line 100) // The ore tank can be freed while the lock is opened: one person each.
 Alt: Steps Left {4} The lock, your comrade
 Alt: Steps Left {4} The ore tank, you
-Alt: Steps Left {5} The lift, takes you both
+Alt: Steps Left {4} The lift, takes both
 == two, nobody at work after the casing
 new: Card BottomMiddle {23} hold [E] Bypass the lock, 90 s, heard 30 m away, safe way // Halfway, you start its alarm countdown. Mouse wheel: faster or quieter.
-new: Steps Left {25} The casing, done // One person does a step. The ore tank can be freed while the lock is opened. Only the lift takes you both.
+new: Steps Left {17} The casing, done (line 100) // The ore tank can be freed while the lock is opened: one person each.
 new: Steps Left {3} The lock, you
-new: Steps Left {7} The ore tank, free for your comrade
-new: Steps Left {5} The lift, takes you both
+new: Steps Left {6} The ore tank, your comrade can
+new: Steps Left {4} The lift, takes both
 known: Card BottomMiddle {10} hold [E] Bypass the lock, 90 s, heard 30 m, safe (more)
 known: Steps Left {7} Your comrade can do the ore tank (more)
 Alt: Card BottomMiddle {23} hold [E] Bypass the lock, 90 s, heard 30 m away, safe way // Halfway, you start its alarm countdown. Mouse wheel: faster or quieter.
-Alt: Steps Left {25} The casing, done // One person does a step. The ore tank can be freed while the lock is opened. Only the lift takes you both.
+Alt: Steps Left {17} The casing, done (line 100) // The ore tank can be freed while the lock is opened: one person each.
 Alt: Steps Left {3} The lock, you
-Alt: Steps Left {7} The ore tank, free for your comrade
-Alt: Steps Left {5} The lift, takes you both
+Alt: Steps Left {6} The ore tank, your comrade can
+Alt: Steps Left {4} The lift, takes both
 Alt: Steps Left {6} [K] Do it all safely, by itself
 == two, your comrade is at the last step before the lift
 new: Card BottomMiddle {16} Release the vessel, your comrade is at it // One person does this. Then you lift together.
-new: Steps Left {25} The casing, done // One person does a step. The ore tank can be freed while the lock is opened. Only the lift takes you both.
-new: Steps Left {3} The lock, done
+new: Steps Left {17} The casing, done (line 100) // The ore tank can be freed while the lock is opened: one person each.
+new: Steps Left {3} The lock, done (line 100)
 new: Steps Left {5} The ore tank, your comrade
-new: Steps Left {5} The lift, takes you both
+new: Steps Left {4} The lift, takes both
 known: Card BottomMiddle {8} Release the vessel, your comrade is at it (more)
 Alt: Card BottomMiddle {16} Release the vessel, your comrade is at it // One person does this. Then you lift together.
-Alt: Steps Left {25} The casing, done // One person does a step. The ore tank can be freed while the lock is opened. Only the lift takes you both.
-Alt: Steps Left {3} The lock, done
+Alt: Steps Left {17} The casing, done (line 100) // The ore tank can be freed while the lock is opened: one person each.
+Alt: Steps Left {3} The lock, done (line 100)
 Alt: Steps Left {5} The ore tank, your comrade
-Alt: Steps Left {5} The lift, takes you both
+Alt: Steps Left {4} The lift, takes both
 == two, your comrade's lock counts: tool in hand
 new: Countdown BottomMiddle {26} [1] Freeze the Counter, in your comrade's step // Your comrade's lock counts down. You can stop it: press [1]. At 0 an alarm sounds, heard 1000 m away.
 new: Steps Left {4} Your comrade: the lock (more)
 known: Countdown BottomMiddle {7} [1] Freeze the Counter, in your comrade's step (more)
 known: Steps Left {4} Your comrade: the lock (more)
 Alt: Countdown BottomMiddle {26} [1] Freeze the Counter, in your comrade's step // Your comrade's lock counts down. You can stop it: press [1]. At 0 an alarm sounds, heard 1000 m away.
-Alt: Steps Left {25} The casing, done // One person does a step. The ore tank can be freed while the lock is opened. Only the lift takes you both.
+Alt: Steps Left {17} The casing, done (line 100) // The ore tank can be freed while the lock is opened: one person each.
 Alt: Steps Left {4} The lock, your comrade
 Alt: Steps Left {4} The ore tank, you
-Alt: Steps Left {5} The lift, takes you both
+Alt: Steps Left {4} The lift, takes both
 == two, your comrade's lock counts: tool in the bag
 new: Countdown BottomMiddle {29} [E] Take out the breaching tool, in your comrade's step, takes 3 s // Let go of [E]. Press [E], then [1] to stop it. At 0 an alarm sounds, heard 1000 m away.
 new: Steps Left {4} Your comrade: the lock (more)
 known: Countdown BottomMiddle {12} [E] Take out the breaching tool, in your comrade's step, takes 3 s (more)
 known: Steps Left {4} Your comrade: the lock (more)
 Alt: Countdown BottomMiddle {29} [E] Take out the breaching tool, in your comrade's step, takes 3 s // Let go of [E]. Press [E], then [1] to stop it. At 0 an alarm sounds, heard 1000 m away.
-Alt: Steps Left {25} The casing, done // One person does a step. The ore tank can be freed while the lock is opened. Only the lift takes you both.
+Alt: Steps Left {17} The casing, done (line 100) // The ore tank can be freed while the lock is opened: one person each.
 Alt: Steps Left {4} The lock, your comrade
 Alt: Steps Left {4} The ore tank, you
-Alt: Steps Left {5} The lift, takes you both
+Alt: Steps Left {4} The lift, takes both
 == two, your comrade's lock counts: tool not packed
 new: Countdown BottomMiddle {22} The breaching tool is not packed, in your comrade's step // The lock counts down to an alarm. Warn the one who works.
 new: Steps Left {4} Your comrade: the lock (more)
 known: Countdown BottomMiddle {10} The breaching tool is not packed, in your comrade's step (more)
 known: Steps Left {4} Your comrade: the lock (more)
 Alt: Countdown BottomMiddle {22} The breaching tool is not packed, in your comrade's step // The lock counts down to an alarm. Warn the one who works.
-Alt: Steps Left {25} The casing, done // One person does a step. The ore tank can be freed while the lock is opened. Only the lift takes you both.
+Alt: Steps Left {17} The casing, done (line 100) // The ore tank can be freed while the lock is opened: one person each.
 Alt: Steps Left {4} The lock, your comrade
 Alt: Steps Left {4} The ore tank, you
-Alt: Steps Left {5} The lift, takes you both
+Alt: Steps Left {4} The lift, takes both
 == two, your comrade's cut is jammed: tool in hand
 new: Countdown BottomMiddle {25} [1] Cool the Cut, in your comrade's step // The shell has jammed your comrade's cut. You can free it: press [1]. At 0 the step starts over.
 known: Countdown BottomMiddle {7} [1] Cool the Cut, in your comrade's step (more)
 Alt: Countdown BottomMiddle {25} [1] Cool the Cut, in your comrade's step // The shell has jammed your comrade's cut. You can free it: press [1]. At 0 the step starts over.
-Alt: Steps Left {26} The casing, your comrade // One person does a step. The ore tank can be freed while the lock is opened. Only the lift takes you both.
+Alt: Steps Left {18} The casing, your comrade // The ore tank can be freed while the lock is opened: one person each.
 Alt: Steps Left {3} The lock, later
 Alt: Steps Left {4} The ore tank, later
-Alt: Steps Left {5} The lift, takes you both
+Alt: Steps Left {4} The lift, takes both
 == the lift, nobody at it
 new: Card BottomMiddle {28} hold [E] Lift aboard, 20 s, heard 180 m away, needs two people, fast way // Lifts out the ore tank. You must both hold [E]. Mouse wheel: slower and quieter.
-new: Steps Left {25} The casing, done // One person does a step. The ore tank can be freed while the lock is opened. Only the lift takes you both.
-new: Steps Left {3} The lock, done
-new: Steps Left {4} The ore tank, done
-new: Steps Left {5} The lift, takes you both
+new: Steps Left {17} The casing, done (line 100) // The ore tank can be freed while the lock is opened: one person each.
+new: Steps Left {3} The lock, done (line 100)
+new: Steps Left {4} The ore tank, done (line 100)
+new: Steps Left {4} The lift, takes both
 known: Card BottomMiddle {12} hold [E] Lift aboard, 20 s, heard 180 m, needs two people, fast (more)
 Alt: Card BottomMiddle {28} hold [E] Lift aboard, 20 s, heard 180 m away, needs two people, fast way // Lifts out the ore tank. You must both hold [E]. Mouse wheel: slower and quieter.
-Alt: Steps Left {25} The casing, done // One person does a step. The ore tank can be freed while the lock is opened. Only the lift takes you both.
-Alt: Steps Left {3} The lock, done
-Alt: Steps Left {4} The ore tank, done
-Alt: Steps Left {5} The lift, takes you both
+Alt: Steps Left {17} The casing, done (line 100) // The ore tank can be freed while the lock is opened: one person each.
+Alt: Steps Left {3} The lock, done (line 100)
+Alt: Steps Left {4} The ore tank, done (line 100)
+Alt: Steps Left {4} The lift, takes both
 == the lift, you hold and wait
 new: Card BottomMiddle {21} hold [E] Lift aboard, 20 s, waits for your comrade // Only the lift takes two: you both hold [E] here at the silo.
-new: Steps Left {25} The casing, done // One person does a step. The ore tank can be freed while the lock is opened. Only the lift takes you both.
-new: Steps Left {3} The lock, done
-new: Steps Left {4} The ore tank, done
-new: Steps Left {5} The lift, takes you both
+new: Steps Left {17} The casing, done (line 100) // The ore tank can be freed while the lock is opened: one person each.
+new: Steps Left {3} The lock, done (line 100)
+new: Steps Left {4} The ore tank, done (line 100)
+new: Steps Left {4} The lift, takes both
 known: Card BottomMiddle {9} hold [E] Lift aboard, 20 s, waits for your comrade (more)
 Alt: Card BottomMiddle {21} hold [E] Lift aboard, 20 s, waits for your comrade // Only the lift takes two: you both hold [E] here at the silo.
-Alt: Steps Left {25} The casing, done // One person does a step. The ore tank can be freed while the lock is opened. Only the lift takes you both.
-Alt: Steps Left {3} The lock, done
-Alt: Steps Left {4} The ore tank, done
-Alt: Steps Left {5} The lift, takes you both
+Alt: Steps Left {17} The casing, done (line 100) // The ore tank can be freed while the lock is opened: one person each.
+Alt: Steps Left {3} The lock, done (line 100)
+Alt: Steps Left {4} The ore tank, done (line 100)
+Alt: Steps Left {4} The lift, takes both
 == the lift, your comrade holds and waits
 new: Card BottomMiddle {28} hold [E] Lift aboard, 20 s, heard 180 m away, your comrade waits, fast way // Lifts out the ore tank. You must both hold [E]. Mouse wheel: slower and quieter.
-new: Steps Left {25} The casing, done // One person does a step. The ore tank can be freed while the lock is opened. Only the lift takes you both.
-new: Steps Left {3} The lock, done
-new: Steps Left {4} The ore tank, done
+new: Steps Left {17} The casing, done (line 100) // The ore tank can be freed while the lock is opened: one person each.
+new: Steps Left {3} The lock, done (line 100)
+new: Steps Left {4} The ore tank, done (line 100)
 new: Steps Left {5} The lift, your comrade waits
 known: Card BottomMiddle {12} hold [E] Lift aboard, 20 s, heard 180 m, your comrade waits, fast (more)
 Alt: Card BottomMiddle {28} hold [E] Lift aboard, 20 s, heard 180 m away, your comrade waits, fast way // Lifts out the ore tank. You must both hold [E]. Mouse wheel: slower and quieter.
-Alt: Steps Left {25} The casing, done // One person does a step. The ore tank can be freed while the lock is opened. Only the lift takes you both.
-Alt: Steps Left {3} The lock, done
-Alt: Steps Left {4} The ore tank, done
+Alt: Steps Left {17} The casing, done (line 100) // The ore tank can be freed while the lock is opened: one person each.
+Alt: Steps Left {3} The lock, done (line 100)
+Alt: Steps Left {4} The ore tank, done (line 100)
 Alt: Steps Left {5} The lift, your comrade waits
 == the lift, both of you
 new: Card BottomMiddle {23} hold [E] Lift aboard, 15 s, heard 180 m away, together, fast way (line 25) // Both hold [E] to the end. If one lets go, it waits.
-new: Steps Left {25} The casing, done // One person does a step. The ore tank can be freed while the lock is opened. Only the lift takes you both.
-new: Steps Left {3} The lock, done
-new: Steps Left {4} The ore tank, done
+new: Steps Left {17} The casing, done (line 100) // The ore tank can be freed while the lock is opened: one person each.
+new: Steps Left {3} The lock, done (line 100)
+new: Steps Left {4} The ore tank, done (line 100)
 new: Steps Left {5} The lift, both of you
 known: Card BottomMiddle {10} hold [E] Lift aboard, 15 s, heard 180 m, together, fast (line 25) (more)
 Alt: Card BottomMiddle {23} hold [E] Lift aboard, 15 s, heard 180 m away, together, fast way (line 25) // Both hold [E] to the end. If one lets go, it waits.
-Alt: Steps Left {25} The casing, done // One person does a step. The ore tank can be freed while the lock is opened. Only the lift takes you both.
-Alt: Steps Left {3} The lock, done
-Alt: Steps Left {4} The ore tank, done
+Alt: Steps Left {17} The casing, done (line 100) // The ore tank can be freed while the lock is opened: one person each.
+Alt: Steps Left {3} The lock, done (line 100)
+Alt: Steps Left {4} The ore tank, done (line 100)
 Alt: Steps Left {5} The lift, both of you
 == the lift is done, half the ore each
 new: Card BottomMiddle {8} The silo is open, you hold 450 ore
@@ -639,57 +639,46 @@ known: Card BottomMiddle {9} The silo is open, your comrade holds the ore
 Alt: Card BottomMiddle {9} The silo is open, your comrade holds the ore
 == this window holds for you
 new: Card BottomMiddle {20} Bypass the lock, 70 s, held for you (line 22) // This window holds [E] for you. Come back to it to let go.
-new: Steps Left {25} The casing, done // One person does a step. The ore tank can be freed while the lock is opened. Only the lift takes you both.
-new: Steps Left {3} The lock, you
-new: Steps Left {7} The ore tank, free for your comrade
-new: Steps Left {5} The lift, takes you both
+new: Steps Left {7} Your comrade can do the ore tank (more)
 known: Card BottomMiddle {8} Bypass the lock, 70 s, held for you (line 22) (more)
 known: Steps Left {7} Your comrade can do the ore tank (more)
 Alt: Card BottomMiddle {20} Bypass the lock, 70 s, held for you (line 22) // This window holds [E] for you. Come back to it to let go.
-Alt: Steps Left {25} The casing, done // One person does a step. The ore tank can be freed while the lock is opened. Only the lift takes you both.
+Alt: Steps Left {17} The casing, done (line 100) // The ore tank can be freed while the lock is opened: one person each.
 Alt: Steps Left {3} The lock, you
-Alt: Steps Left {7} The ore tank, free for your comrade
-Alt: Steps Left {5} The lift, takes you both
+Alt: Steps Left {6} The ore tank, your comrade can
+Alt: Steps Left {4} The lift, takes both
 == this window holds the lift for you
 new: Card BottomMiddle {21} Lift aboard, waits for your comrade, held for you // This window holds [E] for you. Come back to it to let go.
-new: Steps Left {25} The casing, done // One person does a step. The ore tank can be freed while the lock is opened. Only the lift takes you both.
-new: Steps Left {3} The lock, done
-new: Steps Left {4} The ore tank, done
-new: Steps Left {5} The lift, takes you both
 known: Card BottomMiddle {9} Lift aboard, waits for your comrade, held for you (more)
 Alt: Card BottomMiddle {21} Lift aboard, waits for your comrade, held for you // This window holds [E] for you. Come back to it to let go.
-Alt: Steps Left {25} The casing, done // One person does a step. The ore tank can be freed while the lock is opened. Only the lift takes you both.
-Alt: Steps Left {3} The lock, done
-Alt: Steps Left {4} The ore tank, done
-Alt: Steps Left {5} The lift, takes you both
+Alt: Steps Left {17} The casing, done (line 100) // The ore tank can be freed while the lock is opened: one person each.
+Alt: Steps Left {3} The lock, done (line 100)
+Alt: Steps Left {4} The ore tank, done (line 100)
+Alt: Steps Left {4} The lift, takes both
 == the other window has the keys
 new: Card BottomMiddle {27} hold [E] Break the casing, 120 s, heard 180 m away, safe way // This shell hides the ore. It can jam your cut. Mouse wheel: faster or quieter.
-new: Steps Left {25} The casing, you // One person does a step. The ore tank can be freed while the lock is opened. Only the lift takes you both.
-new: Steps Left {3} The lock, later
-new: Steps Left {4} The ore tank, later
-new: Steps Left {5} The lift, takes you both
 new: Word Top {12} The keys are in the other window // Click here, or press [F1] there.
 known: Card BottomMiddle {10} hold [E] Break the casing, 120 s, heard 180 m, safe (more)
 known: Word Top {7} The keys are in the other window (more)
 Alt: Card BottomMiddle {27} hold [E] Break the casing, 120 s, heard 180 m away, safe way // This shell hides the ore. It can jam your cut. Mouse wheel: faster or quieter.
-Alt: Steps Left {25} The casing, you // One person does a step. The ore tank can be freed while the lock is opened. Only the lift takes you both.
+Alt: Steps Left {17} The casing, you // The ore tank can be freed while the lock is opened: one person each.
 Alt: Steps Left {3} The lock, later
 Alt: Steps Left {4} The ore tank, later
-Alt: Steps Left {5} The lift, takes you both
+Alt: Steps Left {4} The lift, takes both
 Alt: Steps Left {6} [K] Do it all safely, by itself
 Alt: Word Top {12} The keys are in the other window // Click here, or press [F1] there.
 == it goes by itself
 new: Card BottomMiddle {28} Break the casing, 100 s, heard 180 m away, no cutting torch, by itself (line 17) // Look around: it goes on alone, the safe way, until something happens. [K] stops it.
-new: Steps Left {25} The casing, you // One person does a step. The ore tank can be freed while the lock is opened. Only the lift takes you both.
+new: Steps Left {17} The casing, you // The ore tank can be freed while the lock is opened: one person each.
 new: Steps Left {3} The lock, later
 new: Steps Left {4} The ore tank, later
-new: Steps Left {5} The lift, takes you both
+new: Steps Left {4} The lift, takes both
 known: Card BottomMiddle {12} Break the casing, 100 s, heard 180 m, no torch, by itself (line 17) (more)
 Alt: Card BottomMiddle {28} Break the casing, 100 s, heard 180 m away, no cutting torch, by itself (line 17) // Look around: it goes on alone, the safe way, until something happens. [K] stops it.
-Alt: Steps Left {25} The casing, you // One person does a step. The ore tank can be freed while the lock is opened. Only the lift takes you both.
+Alt: Steps Left {17} The casing, you // The ore tank can be freed while the lock is opened: one person each.
 Alt: Steps Left {3} The lock, later
 Alt: Steps Left {4} The ore tank, later
-Alt: Steps Left {5} The lift, takes you both
+Alt: Steps Left {4} The lift, takes both
 Alt: Steps Left {2} [K] Stop it
 == a lock worn to half has no alarm left
 new: Card BottomMiddle {21} hold [E] Bypass the lock, 30 s, heard 60 m away, fast way // It guards the ore. Mouse wheel: slower and quieter.
@@ -730,120 +719,120 @@ Alt: Steps Left {3} The test, later
 Alt: Steps Left {6} [K] Do it all safely, by itself
 == repair: mend the springs, fast
 new: Card BottomMiddle {28} hold [E] Mend the springs, 30 s, heard 120 m away, lock 10 weaker, fast way // Mended, it is never as good as new. Mouse wheel: slower and quieter.
-new: Steps Left {16} The cover, done // One person mends it, a step at a time. The other keeps watch.
+new: Steps Left {16} The cover, done (line 100) // One person mends it, a step at a time. The other keeps watch.
 new: Steps Left {3} The springs, you
 new: Steps Left {3} The test, later
 known: Card BottomMiddle {11} hold [E] Mend the springs, 30 s, heard 120 m, weaker, fast (more)
 Alt: Card BottomMiddle {28} hold [E] Mend the springs, 30 s, heard 120 m away, lock 10 weaker, fast way // Mended, it is never as good as new. Mouse wheel: slower and quieter.
-Alt: Steps Left {16} The cover, done // One person mends it, a step at a time. The other keeps watch.
+Alt: Steps Left {16} The cover, done (line 100) // One person mends it, a step at a time. The other keeps watch.
 Alt: Steps Left {3} The springs, you
 Alt: Steps Left {3} The test, later
 Alt: Steps Left {6} [K] Do it all safely, by itself
 == repair: mend the springs, quiet
 new: Card BottomMiddle {25} hold [E] Mend the springs, 150 s, heard 15 m away, quiet way // Mended, it is never as good as new. Mouse wheel: faster and louder.
-new: Steps Left {16} The cover, done // One person mends it, a step at a time. The other keeps watch.
+new: Steps Left {16} The cover, done (line 100) // One person mends it, a step at a time. The other keeps watch.
 new: Steps Left {3} The springs, you
 new: Steps Left {3} The test, later
 known: Card BottomMiddle {10} hold [E] Mend the springs, 150 s, heard 15 m, quiet (more)
 Alt: Card BottomMiddle {25} hold [E] Mend the springs, 150 s, heard 15 m away, quiet way // Mended, it is never as good as new. Mouse wheel: faster and louder.
-Alt: Steps Left {16} The cover, done // One person mends it, a step at a time. The other keeps watch.
+Alt: Steps Left {16} The cover, done (line 100) // One person mends it, a step at a time. The other keeps watch.
 Alt: Steps Left {3} The springs, you
 Alt: Steps Left {3} The test, later
 Alt: Steps Left {6} [K] Do it all safely, by itself
 == repair: mend the springs, safe
 new: Card BottomMiddle {25} hold [E] Mend the springs, 90 s, heard 45 m away, safe way // Mended, it is never as good as new. Mouse wheel: faster or quieter.
-new: Steps Left {16} The cover, done // One person mends it, a step at a time. The other keeps watch.
+new: Steps Left {16} The cover, done (line 100) // One person mends it, a step at a time. The other keeps watch.
 new: Steps Left {3} The springs, you
 new: Steps Left {3} The test, later
 known: Card BottomMiddle {10} hold [E] Mend the springs, 90 s, heard 45 m, safe (more)
 Alt: Card BottomMiddle {25} hold [E] Mend the springs, 90 s, heard 45 m away, safe way // Mended, it is never as good as new. Mouse wheel: faster or quieter.
-Alt: Steps Left {16} The cover, done // One person mends it, a step at a time. The other keeps watch.
+Alt: Steps Left {16} The cover, done (line 100) // One person mends it, a step at a time. The other keeps watch.
 Alt: Steps Left {3} The springs, you
 Alt: Steps Left {3} The test, later
 Alt: Steps Left {6} [K] Do it all safely, by itself
 == repair: set and test it, fast
 new: Card BottomMiddle {26} hold [E] Set and test it, 25 s, heard 90 m away, lock 10 weaker, fast way // Halfway, its alarm countdown starts. Mouse wheel: slower and quieter.
-new: Steps Left {16} The cover, done // One person mends it, a step at a time. The other keeps watch.
-new: Steps Left {3} The springs, done
+new: Steps Left {16} The cover, done (line 100) // One person mends it, a step at a time. The other keeps watch.
+new: Steps Left {3} The springs, done (line 100)
 new: Steps Left {3} The test, you
 known: Card BottomMiddle {12} hold [E] Set and test it, 25 s, heard 90 m, weaker, fast (more)
 Alt: Card BottomMiddle {26} hold [E] Set and test it, 25 s, heard 90 m away, lock 10 weaker, fast way // Halfway, its alarm countdown starts. Mouse wheel: slower and quieter.
-Alt: Steps Left {16} The cover, done // One person mends it, a step at a time. The other keeps watch.
-Alt: Steps Left {3} The springs, done
+Alt: Steps Left {16} The cover, done (line 100) // One person mends it, a step at a time. The other keeps watch.
+Alt: Steps Left {3} The springs, done (line 100)
 Alt: Steps Left {3} The test, you
 Alt: Steps Left {6} [K] Do it all safely, by itself
 == repair: set and test it, quiet
 new: Card BottomMiddle {21} hold [E] Set and test it, 75 s, heard 15 m away, quiet way // The last step. Mouse wheel: faster and louder.
-new: Steps Left {16} The cover, done // One person mends it, a step at a time. The other keeps watch.
-new: Steps Left {3} The springs, done
+new: Steps Left {16} The cover, done (line 100) // One person mends it, a step at a time. The other keeps watch.
+new: Steps Left {3} The springs, done (line 100)
 new: Steps Left {3} The test, you
 known: Card BottomMiddle {11} hold [E] Set and test it, 75 s, heard 15 m, quiet (more)
 Alt: Card BottomMiddle {21} hold [E] Set and test it, 75 s, heard 15 m away, quiet way // The last step. Mouse wheel: faster and louder.
-Alt: Steps Left {16} The cover, done // One person mends it, a step at a time. The other keeps watch.
-Alt: Steps Left {3} The springs, done
+Alt: Steps Left {16} The cover, done (line 100) // One person mends it, a step at a time. The other keeps watch.
+Alt: Steps Left {3} The springs, done (line 100)
 Alt: Steps Left {3} The test, you
 Alt: Steps Left {6} [K] Do it all safely, by itself
 == repair: set and test it, safe
 new: Card BottomMiddle {23} hold [E] Set and test it, 40 s, heard 30 m away, safe way // Halfway, its alarm countdown starts. Mouse wheel: faster or quieter.
-new: Steps Left {16} The cover, done // One person mends it, a step at a time. The other keeps watch.
-new: Steps Left {3} The springs, done
+new: Steps Left {16} The cover, done (line 100) // One person mends it, a step at a time. The other keeps watch.
+new: Steps Left {3} The springs, done (line 100)
 new: Steps Left {3} The test, you
 known: Card BottomMiddle {11} hold [E] Set and test it, 40 s, heard 30 m, safe (more)
 Alt: Card BottomMiddle {23} hold [E] Set and test it, 40 s, heard 30 m away, safe way // Halfway, its alarm countdown starts. Mouse wheel: faster or quieter.
-Alt: Steps Left {16} The cover, done // One person mends it, a step at a time. The other keeps watch.
-Alt: Steps Left {3} The springs, done
+Alt: Steps Left {16} The cover, done (line 100) // One person mends it, a step at a time. The other keeps watch.
+Alt: Steps Left {3} The springs, done (line 100)
 Alt: Steps Left {3} The test, you
 Alt: Steps Left {6} [K] Do it all safely, by itself
 == repair: the last step, its tool in the bag
 new: Card BottomMiddle {25} [E] Take out the breaching tool, takes 3 s // Halfway, the lock's alarm countdown starts. This tool stops it. Quiet work needs no tool: mouse wheel.
-new: Steps Left {16} The cover, done // One person mends it, a step at a time. The other keeps watch.
-new: Steps Left {3} The springs, done
+new: Steps Left {16} The cover, done (line 100) // One person mends it, a step at a time. The other keeps watch.
+new: Steps Left {3} The springs, done (line 100)
 new: Steps Left {3} The test, you
 known: Card BottomMiddle {8} [E] Take out the breaching tool, takes 3 s (more)
 Alt: Card BottomMiddle {25} [E] Take out the breaching tool, takes 3 s // Halfway, the lock's alarm countdown starts. This tool stops it. Quiet work needs no tool: mouse wheel.
-Alt: Steps Left {16} The cover, done // One person mends it, a step at a time. The other keeps watch.
-Alt: Steps Left {3} The springs, done
+Alt: Steps Left {16} The cover, done (line 100) // One person mends it, a step at a time. The other keeps watch.
+Alt: Steps Left {3} The springs, done (line 100)
 Alt: Steps Left {3} The test, you
 Alt: Steps Left {6} [K] Do it all safely, by itself
 == repair: the last step, its tool not packed
 new: Card BottomMiddle {30} hold [E] Set and test it, 25 s, heard 90 m away, lock 10 weaker, fast way // Halfway, its alarm countdown starts. No breaching tool packed. Mouse wheel: slower and quieter.
-new: Steps Left {16} The cover, done // One person mends it, a step at a time. The other keeps watch.
-new: Steps Left {3} The springs, done
+new: Steps Left {16} The cover, done (line 100) // One person mends it, a step at a time. The other keeps watch.
+new: Steps Left {3} The springs, done (line 100)
 new: Steps Left {3} The test, you
 known: Card BottomMiddle {12} hold [E] Set and test it, 25 s, heard 90 m, weaker, fast (more)
 Alt: Card BottomMiddle {30} hold [E] Set and test it, 25 s, heard 90 m away, lock 10 weaker, fast way // Halfway, its alarm countdown starts. No breaching tool packed. Mouse wheel: slower and quieter.
-Alt: Steps Left {16} The cover, done // One person mends it, a step at a time. The other keeps watch.
-Alt: Steps Left {3} The springs, done
+Alt: Steps Left {16} The cover, done (line 100) // One person mends it, a step at a time. The other keeps watch.
+Alt: Steps Left {3} The springs, done (line 100)
 Alt: Steps Left {3} The test, you
 Alt: Steps Left {6} [K] Do it all safely, by itself
 == repair: at work
 new: Card BottomMiddle {19} hold [E] Mend the springs, 60 s, heard 45 m away, safe way (line 33) // You can let go: the work waits.
-new: Steps Left {16} The cover, done // One person mends it, a step at a time. The other keeps watch.
+new: Steps Left {16} The cover, done (line 100) // One person mends it, a step at a time. The other keeps watch.
 new: Steps Left {3} The springs, you
 new: Steps Left {3} The test, later
 known: Card BottomMiddle {10} hold [E] Mend the springs, 60 s, heard 45 m, safe (line 33) (more)
 Alt: Card BottomMiddle {19} hold [E] Mend the springs, 60 s, heard 45 m away, safe way (line 33) // You can let go: the work waits.
-Alt: Steps Left {16} The cover, done // One person mends it, a step at a time. The other keeps watch.
+Alt: Steps Left {16} The cover, done (line 100) // One person mends it, a step at a time. The other keeps watch.
 Alt: Steps Left {3} The springs, you
 Alt: Steps Left {3} The test, later
 == repair: your comrade is at it
 new: Card BottomMiddle {17} Mend the springs, your comrade is at it // One person mends at a time. Keep watch meanwhile.
-new: Steps Left {16} The cover, done // One person mends it, a step at a time. The other keeps watch.
+new: Steps Left {16} The cover, done (line 100) // One person mends it, a step at a time. The other keeps watch.
 new: Steps Left {4} The springs, your comrade
 new: Steps Left {3} The test, later
 known: Card BottomMiddle {8} Mend the springs, your comrade is at it (more)
 Alt: Card BottomMiddle {17} Mend the springs, your comrade is at it // One person mends at a time. Keep watch meanwhile.
-Alt: Steps Left {16} The cover, done // One person mends it, a step at a time. The other keeps watch.
+Alt: Steps Left {16} The cover, done (line 100) // One person mends it, a step at a time. The other keeps watch.
 Alt: Steps Left {4} The springs, your comrade
 Alt: Steps Left {3} The test, later
 == repair: begun by your comrade
 new: Card BottomMiddle {25} hold [E] Mend the springs, restarts, 30 s, heard 120 m away, lock 10 weaker // Someone else has begun it. If you take over, it restarts.
-new: Steps Left {16} The cover, done // One person mends it, a step at a time. The other keeps watch.
+new: Steps Left {16} The cover, done (line 100) // One person mends it, a step at a time. The other keeps watch.
 new: Steps Left {3} The springs, you
 new: Steps Left {3} The test, later
 known: Card BottomMiddle {11} hold [E] Mend the springs, restarts, 30 s, heard 120 m, weaker (more)
 Alt: Card BottomMiddle {25} hold [E] Mend the springs, restarts, 30 s, heard 120 m away, lock 10 weaker // Someone else has begun it. If you take over, it restarts.
-Alt: Steps Left {16} The cover, done // One person mends it, a step at a time. The other keeps watch.
+Alt: Steps Left {16} The cover, done (line 100) // One person mends it, a step at a time. The other keeps watch.
 Alt: Steps Left {3} The springs, you
 Alt: Steps Left {3} The test, later
 Alt: Steps Left {6} [K] Do it all safely, by itself
@@ -900,35 +889,35 @@ new: Word Top {4} It cannot do that
 known: Word Top {4} It cannot do that
 Alt: Word Top {4} It cannot do that
 == not by itself: NotAtSilo
-new: Word Top {16} It does not go by itself, step closer // Hold [E] to work. Press [K] to try again later.
+new: Word Top {13} It does not go by itself, step closer // Press [K] to try again later.
 known: Word Top {8} It does not go by itself, step closer (more)
-Alt: Word Top {16} It does not go by itself, step closer // Hold [E] to work. Press [K] to try again later.
+Alt: Word Top {13} It does not go by itself, step closer // Press [K] to try again later.
 == not by itself: OtherHand
-new: Word Top {19} It does not go by itself, your comrade is at it // Hold [E] to work. Press [K] to try again later.
+new: Word Top {16} It does not go by itself, your comrade is at it // Press [K] to try again later.
 known: Word Top {11} It does not go by itself, your comrade is at it (more)
-Alt: Word Top {19} It does not go by itself, your comrade is at it // Hold [E] to work. Press [K] to try again later.
+Alt: Word Top {16} It does not go by itself, your comrade is at it // Press [K] to try again later.
 == not by itself: Clock
-new: Word Top {20} It does not go by itself, an alarm or a countdown runs // Hold [E] to work. Press [K] to try again later.
+new: Word Top {17} It does not go by itself, an alarm or a countdown runs // Press [K] to try again later.
 known: Word Top {12} It does not go by itself, an alarm or a countdown runs (more)
-Alt: Word Top {20} It does not go by itself, an alarm or a countdown runs // Hold [E] to work. Press [K] to try again later.
+Alt: Word Top {17} It does not go by itself, an alarm or a countdown runs // Press [K] to try again later.
 == not by itself: Heard
-new: Word Top {20} It does not go by itself, someone can hear, within 180 m // Hold [E] to work. Press [K] to try again later.
+new: Word Top {17} It does not go by itself, someone can hear, within 180 m // Press [K] to try again later.
 known: Word Top {12} It does not go by itself, someone can hear, within 180 m (more)
-Alt: Word Top {20} It does not go by itself, someone can hear, within 180 m // Hold [E] to work. Press [K] to try again later.
+Alt: Word Top {17} It does not go by itself, someone can hear, within 180 m // Press [K] to try again later.
 == not by itself: Disturbance
-new: Word Top {17} It does not go by itself, a countdown began // Hold [E] to work. Press [K] to try again later.
+new: Word Top {14} It does not go by itself, a countdown began // Press [K] to try again later.
 known: Word Top {9} It does not go by itself, a countdown began (more)
-Alt: Word Top {17} It does not go by itself, a countdown began // Hold [E] to work. Press [K] to try again later.
+Alt: Word Top {14} It does not go by itself, a countdown began // Press [K] to try again later.
 == not by itself: NeedsTwo
-new: Word Top {18} It does not go by itself, the lift takes two // Hold [E] to work. Press [K] to try again later.
+new: Word Top {15} It does not go by itself, the lift takes two // Press [K] to try again later.
 known: Word Top {10} It does not go by itself, the lift takes two (more)
-Alt: Word Top {18} It does not go by itself, the lift takes two // Hold [E] to work. Press [K] to try again later.
+Alt: Word Top {15} It does not go by itself, the lift takes two // Press [K] to try again later.
 == a hit
-new: Word Top {14} You are hit, −26 % // No shot reaches farther than 100 m: get away.
+new: Word Top {15} You are hit, suit −26 % // No shot reaches farther than 100 m: get away.
 new: Self BottomLeft {16} Suit 74 % (line 74) // It takes the hits. When it is spent, two more take you down.
-known: Word Top {5} You are hit, −26 % (more)
+known: Word Top {6} You are hit, suit −26 % (more)
 known: Self BottomLeft {3} Suit 74 % (line 74) (more)
-Alt: Word Top {14} You are hit, −26 % // No shot reaches farther than 100 m: get away.
+Alt: Word Top {15} You are hit, suit −26 % // No shot reaches farther than 100 m: get away.
 Alt: Self BottomLeft {16} Suit 74 % (line 74) // It takes the hits. When it is spent, two more take you down.
 == hurt
 new: Self BottomLeft {13} Suit 0 %, you are hurt (line 0) // One more hit and you are down.

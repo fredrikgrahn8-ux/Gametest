@@ -63,13 +63,13 @@ public static partial class GuiWords
     public const string StepBoth = "both of you";
 
     /// <summary>A step that a comrade at the silo can begin now.</summary>
-    public const string StepForComrade = "free for your comrade";
+    public const string StepForComrade = "your comrade can";
 
     /// <summary>A step that can be begun now, with no one there for it.</summary>
     public const string StepFree = "free for a comrade";
 
     /// <summary>A step for two.</summary>
-    public const string StepTakesTwo = "takes you both";
+    public const string StepTakesTwo = "takes both";
 
     /// <summary>A step that waits for others.</summary>
     public const string StepLater = "later";
@@ -132,7 +132,7 @@ public static partial class GuiWords
     /// <summary>How two share the job.</summary>
     public static string StepsWhy(JobKind job) => job == JobKind.Repair
         ? "One person mends it, a step at a time. The other keeps watch."
-        : "One person does a step. The ore tank can be freed while the lock is opened. Only the lift takes you both.";
+        : "The ore tank can be freed while the lock is opened: one person each.";
 
     /// <summary>What to do while a comrade is at the only step there is.</summary>
     public static string ComradeIsAtItWhy(SiloHere silo) => (silo.Job, silo.StepsDone) switch
@@ -191,9 +191,9 @@ public static partial class GuiWords
     public static (string Title, IReadOnlyList<string> Facts, string? Why)? Said(Word word) => word.Kind switch
     {
         WordKind.Refused => Refusal((ThingRefusal)word.Number) is { } no ? (no, [], null) : null,
-        WordKind.NotByItself => WhyNotByItself(word) is { } reason ? ("It does not go by itself", [reason], "Hold [E] to work. Press [K] to try again later.") : null,
+        WordKind.NotByItself => WhyNotByItself(word) is { } reason ? ("It does not go by itself", [reason], "Press [K] to try again later.") : null,
         WordKind.OreTaken => (Capital(YouHold(word.Number)), [word.OneAnchor ? "on one anchor point" : "on two anchor points"], "Those who lift share the ore."),
-        WordKind.Hit => ("You are hit", [Text($"−{word.Number} %")], Text($"No shot reaches farther than {Gametest.Logic.AimedShot.RangeCm / CentimetresPerMetre} m: get away.")),
+        WordKind.Hit => ("You are hit", [Text($"suit −{word.Number} %")], Text($"No shot reaches farther than {Gametest.Logic.AimedShot.RangeCm / CentimetresPerMetre} m: get away.")),
         WordKind.Down => ("You are down", [], "You cannot move or work. Start the game again."),
         WordKind.Fault => ("Something is wrong", [], "Press [F3] to read what."),
         WordKind.MakingGround => ("Making the ground", [], null),
