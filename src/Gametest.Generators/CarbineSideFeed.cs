@@ -1,0 +1,107 @@
+using static Gametest.Generators.CarbineShapes;
+
+namespace Gametest.Generators;
+
+/// <summary>
+/// A magazine that goes in from the left, tipped up so that the arm that holds the handguard goes free under it. A collar, screwed to the receiver's side, carries it;
+/// behind the collar a lever holds it, which the left thumb presses while the hand draws it out by its flange. The empty case leaves on the right, as it always did, and under the weapon there is nothing.
+/// </summary>
+internal static class CarbineSideFeed
+{
+    private const double Tipped = 24 * Math.PI / 180;
+
+    // From the receiver's side, along the way out: where the collar ends, and the magazine.
+    private const double Collar = 28;
+    private const double End = 121;
+    private const double Wide = 22.5;
+
+    // It begins a little out from the side, for its upper edge is nearer than its middle.
+    private const double Inner = 8;
+
+    // The cartridges are thicker behind than in front, and so the row bends forward: so much at its end.
+    private const double Bends = 7;
+
+    /// <summary>The library's entry.</summary>
+    public static CarbinePart Part { get; } = CarbinePart.Feed("feed-side", "side magazine", Build, Wears, new CarbineFeed(FeedWay.Left)
+    {
+        Well = FeedWell.Covered,
+        Moves = ["side magazine", "side magazine flange"],
+        Removal = m => new(Out(m, End - 20, Bends).ToVector3(), [new(0, 44 * Math.Sin(Tipped), -44 * Math.Cos(Tipped))]),
+    });
+
+    private static Vec High { get; } = new(0, Math.Cos(Tipped), Math.Sin(Tipped));
+
+    /// <summary>A point so far out along the magazine's way, so far forward and so far over its middle, in millimetres.</summary>
+    private static Vec Out(CarbineLayout m, double far, double ahead = 0, double over = 0) =>
+        new Vec(m.Places.FeedX + ahead, far * Math.Sin(Tipped), -m.Places.SideHalf - far * Math.Cos(Tipped)) + High * over;
+
+    private static double Forward(double far) => Bends * Math.Pow(Math.Max(far - Collar, 0) / (End - Collar), 2);
+
+    private static IEnumerable<TargetPart> Build(CarbineLayout m)
+    {
+        var (fore, x, side, half) = (new Vec(1, 0, 0), m.Places.FeedX, m.Places.SideHalf, m.Places.Well.Long / 2);
+        var up = new Vec(0, 1, 0);
+
+        // The foot stands upright on the side, whatever that is like, and out of it comes the collar.
+        Ring Foot(double z, double less) => new(new(x, 0, -z), 2 * (half + 10.2 - less), 41.5 - 2 * less, 6);
+        yield return new("side well", Join([
+            Boxed(fore, up, 2, Foot(4, 0), Foot(side + 7.5, 0), Foot(side + 9, 1.5)),
+            Boxed(fore, High, 2,
+                new(Out(m, -8), 2 * half + 11, 32.4, 7), new(Out(m, Collar - 9), 2 * half + 11, 32.4, 7), new(Out(m, Collar - 7.8), 2 * half + 13.6, 35, 8.3), new(Out(m, Collar - 1.4), 2 * half + 13.6, 35, 8.3),
+                new(Out(m, Collar), 2 * half + 11, 32.4, 7)),
+        ]), Treatment.Painted);
+        yield return new("side well screws", Join(
+            [.. from way in new[] { -1, 1 } from high in new[] { -1, 1 } select Bolt((x + way * (half + 6), high * 15), 3.3, -side - 11.5, -side - 4)]), Treatment.PlatedSteel);
+
+        // Two rows in a bent box, with a rib along each broad side where they lie against each other.
+        const int steps = 5;
+        Ring Along(int i, double from, double to, double length, double wide, double radius) =>
+            (from + (to - from) * i / steps) is var far ? new(Out(m, far, Forward(far)), length, wide, radius) : default;
+        (Vec, Vec) Ways(double from, double to, int i)
+        {
+            var far = from + (to - from) * i / steps;
+            var lean = 2 * Bends * Math.Max(far - Collar, 0) / ((End - Collar) * (End - Collar));
+            return ((fore - (Out(m, 1) - Out(m, 0)) * lean).Unit(), High);
+        }
+
+        Mesh Bent(double from, double to, double length, double wide, double radius, int corners) =>
+            Boxed(i => Ways(from, to, i), corners, [.. Enumerable.Range(0, steps + 1).Select(i => Along(i, from, to, length, wide, radius))]);
+        yield return new("side magazine", Join([
+            Bent(Inner, End - 4, 2 * half, Wide, 5, 3),
+            Bent(Collar + 9, End - 13, 0.62 * half, Wide + 2.8, 1.2, 1),
+        ]), Treatment.MouldedInHalves) { Finished = FinishedAs.Magazine };
+        var (outer, _) = Ways(Inner, End, steps);
+        yield return new("side magazine flange", Boxed(outer, High, 2,
+            new(Out(m, End - 9, Forward(End - 9)), 2 * half + 2, Wide + 2, 6), new(Out(m, End - 7.5, Forward(End - 7.5)), 2 * half + 9, Wide + 9, 8),
+            new(Out(m, End - 1.5, Forward(End)), 2 * half + 9, Wide + 9, 8), new(Out(m, End, Forward(End)), 2 * half + 6, Wide + 6, 6.5)),
+            Treatment.Moulded) { Finished = FinishedAs.MagazineBase };
+
+        // The lever: a block with a pin, and a broad pad for the thumb that stands off from the magazine.
+        var behind = -half - 6.5;
+        yield return new("side latch", Join([
+            Boxed(fore, High, 1, new(Out(m, 0, behind - 6, 2), 11, 11, 1.5), new(Out(m, Collar - 4, behind - 6, 2), 11, 11, 1.5)),
+            Boxed(fore, High, 1, new(Out(m, Collar - 14, behind - 9, 2), 5, 9, 1.2), new(Out(m, Collar + 6, behind - 11, 2), 4.5, 18, 1.5), new(Out(m, Collar + 24, behind - 14, 2), 4, 18, 1.5)),
+            Boxed(fore, High, 1, new(Out(m, Collar - 3, behind - 1, 2), 13, 8, 1.2), new(Out(m, Collar + 5, behind - 2, 2), 14, 8, 1.2)),
+        ]), Treatment.TreatedSteel);
+    }
+
+    private static IEnumerable<WearPlace> Wears(CarbineLayout m)
+    {
+        var half = m.Places.Well.Long / 2;
+        System.Numerics.Vector3 At(double far, double ahead, double over) => Out(m, far, ahead, over).ToVector3() / 1000;
+        var way = (Out(m, 1) - Out(m, 0)).ToVector3();
+        return
+        [
+            CarbineWear.Touch("side magazine", At(End - 26, Bends - half, 0), At(End - 26, Bends + half, 0), 26, 0.8),
+            CarbineWear.Touch("side latch", At(Collar + 14, -half - 19, -4), At(Collar + 14, -half - 19, 8), 15, 1),
+            CarbineWear.Slide("side collar", At(Collar + 1, -half, 11), At(Collar + 1, half, 11), 14, 0.8, way),
+            CarbineWear.Slide("side collar", At(Collar + 1, -half, -11), At(Collar + 1, half, -11), 14, 0.8, way),
+            // It stands furthest out of all, and meets every door.
+            CarbineWear.Knock("side magazine end", At(End, Bends - half, 0), At(End, Bends + half, 0), 26, 1),
+            CarbineWear.Knock("side well", At(Collar - 4, -half - 6, 14), At(Collar - 4, half + 6, 14), 16, 0.7),
+            CarbineWear.Rub("side well", At(Collar - 6, -half, -18), At(Collar - 6, half, -18), 20, 0.7),
+            CarbineWear.Dirt("side well screws", At(4, -half - 7, -14), At(4, half + 7, -14), 13, 0.8),
+            CarbineWear.Dirt("side well screws", At(-4, -half - 7, 14), At(-4, half + 7, 14), 13, 0.7),
+        ];
+    }
+}

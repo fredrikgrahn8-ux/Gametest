@@ -1,0 +1,97 @@
+using static Gametest.Generators.CarbineShapes;
+
+namespace Gametest.Generators;
+
+/// <summary>
+/// Two short magazines in one well, spread so that a hand gets round each. One feeds while the other waits: a rocker across the front of the well is pressed down on the side that is to feed.
+/// Each has its own catch on the outside, and is drawn out along its own way.
+/// </summary>
+internal static class CarbinePair
+{
+    private const double Spread = 23 * Math.PI / 180;
+    private const double Wide = 22.5;
+
+    // How far apart they are where they come out of the receiver, from the middle of each to the middle.
+    private const double Apart = 13;
+
+    /// <summary>The library's entry.</summary>
+    public static CarbinePart Part { get; } = CarbinePart.Feed("feed-pair", "split pair", Build, Wears, new CarbineFeed(FeedWay.Below)
+    {
+        Well = FeedWell.Feeds,
+        Moves = ["pair magazines", "pair soles"],
+        // Both here; each by itself goes along its own way, which its test asks.
+        Removal = m => new(On(m, 1, Long(m) - 16).ToVector3(), [new(0, -44, 0)]),
+    });
+
+    /// <summary>How long each is from the receiver: something more than half of the weapon's own magazine.</summary>
+    private static double Long(CarbineLayout m) => Math.Clamp(0.6 * m.Magazine, 88, 112);
+
+    /// <summary>The way out of the one on this side.</summary>
+    internal static Vec Way(int side) => new(0, -Math.Cos(Spread), side * Math.Sin(Spread));
+
+    private static Vec Across(int side) => new(0, side * Math.Sin(Spread), Math.Cos(Spread));
+
+    private static Vec On(CarbineLayout m, int side, double down, double ahead = 0, double aside = 0) =>
+        new Vec(m.Places.FeedX + ahead, -m.Top, side * Apart) + Way(side) * down + Across(side) * (side * aside);
+
+    private static IEnumerable<TargetPart> Build(CarbineLayout m)
+    {
+        var (x, top, half, end) = (m.Places.FeedX, -m.Top, m.Places.Well.Long / 2, Long(m));
+        var fore = new Vec(1, 0, 0);
+        int[] both = [-1, 1];
+        // The body of the well is one block, and out of it come two mouths.
+        const double deep = 27;
+        // Its rear wall is thin, for behind it the rifle's handle comes down.
+        const double ahead = 3.7;
+        x += ahead;
+        yield return new("magazine well", Join([
+            Upright(2, new(top + 7, x, half + 5, m.Places.UnderHalf, 5), new(top - 3, x, half + 5, m.Places.UnderHalf + 1.5, 6), new(top - 14, x, half + 5, 32, 9), new(top - 17, x, half + 3, 30, 8)),
+            .. both.Select(side => Boxed(fore, Across(side), 2,
+                new(On(m, side, 4, ahead), 2 * half + 7.6, 27.6, 6), new(On(m, side, deep - 7, ahead), 2 * half + 7.6, 27.6, 6), new(On(m, side, deep - 5.8, ahead), 2 * half + 10, 30, 7.2), new(On(m, side, deep - 1.2, ahead), 2 * half + 10, 30, 7.2), new(On(m, side, deep, ahead), 2 * half + 7.6, 27.6, 6))),
+        ]), Treatment.Painted);
+
+        yield return new("pair magazines", Join(both.SelectMany(side => new[]
+        {
+            Boxed(fore, Across(side), 3, new(On(m, side, 8), 2 * half - 1.4, Wide, 5), new(On(m, side, end - 5), 2 * half - 1.4, Wide, 5)),
+            Boxed(fore, Across(side), 1, new(On(m, side, deep + 9), 0.95 * half, Wide + 2.6, 1.2), new(On(m, side, end - 14), 0.95 * half, Wide + 2.6, 1.2)),
+        })), Treatment.MouldedInHalves) { Finished = FinishedAs.Magazine };
+        yield return new("pair soles", Join(both.Select(side => Boxed(fore, Across(side), 2,
+            new(On(m, side, end - 8), 2 * half + 4, Wide + 4, 6), new(On(m, side, end - 1.5), 2 * half + 4, Wide + 4, 6), new(On(m, side, end), 2 * half + 1, Wide + 1, 5)))), Treatment.Moulded) { Finished = FinishedAs.MagazineBase };
+
+        // The rocker on its pin: down on the right.
+        var front = x + half + 5;
+        var (sin, cos) = Math.SinCos(-0.16);
+        Vec Rocked(double aside, double up) => new(front + 5, top - 9 + up * cos + aside * sin, aside * cos - up * sin);
+        yield return new("pair rocker", Join([
+            Boxed(fore, new Vec(0, cos, -sin), 1, new(Rocked(-27, 0), 5, 9, 1.4), new(Rocked(-8, 0), 5, 11, 1.4), new(Rocked(8, 0), 5, 11, 1.4), new(Rocked(27, 0), 5, 9, 1.4)),
+            .. both.Select(side => Boxed(fore, new Vec(0, cos, -sin), 1, new(Rocked(side * 20, 0) + fore * 1.8, 8, 13, 2), new(Rocked(side * 31, 0) + fore * 1.8, 8, 13, 2)))
+        ]), Treatment.TreatedSteel);
+        yield return new("pair pin", Round(Axis.X, (0, top - 9, 0), 10, (front - 3, 4.4), (front + 8.6, 4.4), (front + 9.6, 3.2)), Treatment.PolishedSteel);
+
+        // A catch on the outside of each mouth: pressed in at its upper end, it lets go with its lower.
+        yield return new("pair catches", Join(both.SelectMany(side => new[]
+        {
+            Boxed(fore, Across(side), 1, new(On(m, side, 9, 0, 17), 16, 7, 2), new(On(m, side, deep + 7, 0, 16.5), 13, 5, 1.6)),
+            Boxed(fore, Across(side), 1, new(On(m, side, 14, 0, 17), 7, 11, 1.6), new(On(m, side, 19, 0, 17), 7, 11, 1.6)),
+        })), Treatment.TreatedSteel);
+    }
+
+    private static IEnumerable<WearPlace> Wears(CarbineLayout m)
+    {
+        var (half, end, front) = (m.Places.Well.Long / 2, Long(m), m.Places.FeedX + m.Places.Well.Long / 2 + 11);
+        System.Numerics.Vector3 At(int side, double down, double ahead, double aside = 0) => On(m, side, down, ahead, aside).ToVector3() / 1000;
+        var rocker = -m.Top - 9;
+        int[] both = [1, -1];
+        return
+        [
+            .. both.Select(side => CarbineWear.Touch("pair rocker", CarbineShapes.At(front, rocker, side * 22), CarbineShapes.At(front + 4, rocker, side * 28), 13, 1)),
+            .. both.Select(side => CarbineWear.Touch("pair catch", At(side, 12, -4, 20), At(side, 12, 4, 20), 13, 0.9)),
+            .. both.Select(side => CarbineWear.Touch("pair magazine", At(side, end - 20, -half), At(side, end - 20, half), 24, 0.6)),
+            .. both.Select(side => CarbineWear.Slide("pair mouth", At(side, 28, -half), At(side, 28, half), 17, 0.8, Way(side).ToVector3())),
+            .. both.Select(side => CarbineWear.Knock("pair sole", At(side, end, -half), At(side, end, half), 24, 1)),
+            CarbineWear.Rub("pair left", At(-1, 40, -half + 8, 12), At(-1, end - 20, half - 8, 12), 24, 0.9),
+            CarbineWear.Dirt("pair fork", CarbineShapes.At(m.Places.FeedX - half, -m.Top - 28), CarbineShapes.At(m.Places.FeedX + half, -m.Top - 28), 22, 0.9),
+            CarbineWear.Dirt("pair rocker", CarbineShapes.At(front, rocker - 5, -20), CarbineShapes.At(front, rocker - 5, 20), 12, 0.7),
+        ];
+    }
+}

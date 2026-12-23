@@ -85,6 +85,14 @@ public class CarbinePartsTests
         "muzzle-chambers",
         "feed-box",
         "grip-plain",
+        "feed-short",
+        "feed-side",
+        "feed-drum",
+        "feed-rack",
+        "feed-pair",
+        "grip-upright",
+        "grip-cord",
+        "grip-guarded",
     ];
 
     [Fact]

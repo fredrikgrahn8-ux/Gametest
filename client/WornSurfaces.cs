@@ -103,6 +103,11 @@ internal sealed class WornSurfaces : IDisposable
         {
             Grain = 0.04f, Shine = 0.4f, Wears = new(0.7f, 1f, 0f, 0.8f), Wood = WoodTone.Walnut,
         },
+        // The hand's own grease makes it darker and smoother, and dust stays in it.
+        [Treatment.Cord] = new(new("#5d5140", 0f, 0.92f), new("#3d3428", 0f, 0.7f), 0.5f)
+        {
+            Grain = 0.3f, Shine = 0.25f, Clings = 0.12f, Wears = new(0.5f, 1f, 0f, 0.8f),
+        },
     };
 
     private readonly WornForm form;

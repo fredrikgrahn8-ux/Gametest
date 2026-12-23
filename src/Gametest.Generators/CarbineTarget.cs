@@ -69,6 +69,9 @@ public enum Treatment
 
     /// <summary>Wood worked to the hand and oiled. Its grain runs along the bore.</summary>
     Wood,
+
+    /// <summary>Cord of hemp, waxed and wound tight.</summary>
+    Cord,
 }
 
 /// <summary>What of a weapon the <see cref="CarbineFinish"/> says the making of, whoever has made the form.</summary>

@@ -145,6 +145,8 @@ public class CarbineMixTests
     [InlineData("stock-hook, barrel 300, barrel 310", "told before")]
     [InlineData("family: standard, weighty", "weighty")]
     [InlineData("family: stock-hook", "stock-hook")]
+    // Each word is known, but on so short a carbine the arm is where the magazine is.
+    [InlineData("feed-side, barrel 280, receiver 220", "cannot be made: the left forearm, at rest, is in the way of the side magazine")]
     public void ALineThatCannotBeUnderstoodIsRefusedAndSaysWhy(string line, string why) =>
         Assert.Contains(why, Assert.Throws<FormatException>(() => CarbineLine.Read(line)).Message, StringComparison.Ordinal);
 
