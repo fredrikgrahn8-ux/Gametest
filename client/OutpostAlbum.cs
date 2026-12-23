@@ -6,7 +6,7 @@ namespace Gametest.Client;
 /// <summary>
 /// Pictures and times of the outpost without anybody at the bench: <c>--bench=outpost --outpost-album=&lt;folder&gt;</c>. A line makes a picture: <c>name air time place</c>, where the place is one of
 /// <see cref="OutpostVisit.Spots"/> or <c>way:&lt;0 to 1&gt;</c>. After that can come: <c>look=x,height,z,round,up,metres</c>, from where the camera looks, the height over the ground; <c>size=1920x1080</c>; <c>alone</c>, without the
-/// figure; <c>rain</c>; and <c>measure</c>, which prints what a frame takes and the memory. <c>--outpost-list=&lt;file&gt;</c> gives other lines.
+/// figure; <c>rain</c>; <c>hide=name</c>, which takes away all nodes whose names begin so, to see what they cost; and <c>measure</c>, which prints what a frame takes and the memory. <c>--outpost-list=&lt;file&gt;</c> gives other lines.
 /// </summary>
 internal static class OutpostAlbum
 {
@@ -61,9 +61,16 @@ internal static class OutpostAlbum
         }
 
         page.Figure.Node.Visible = !words.Contains("alone");
+        var hidden = new List<Node3D>();
         foreach (var word in words.Skip(4).Where(w => w.Contains('=', StringComparison.Ordinal)))
         {
             var (name, value) = (word[..word.IndexOf('=', StringComparison.Ordinal)], word[(word.IndexOf('=', StringComparison.Ordinal) + 1)..]);
+            if (name == "hide")
+            {
+                hidden.AddRange(Hide(page, value));
+                continue;
+            }
+
             var n = value.Split(name == "size" ? 'x' : ',').Select(Number).ToArray();
             if (name == "look")
             {
@@ -86,6 +93,16 @@ internal static class OutpostAlbum
         {
             await Time(page.FrameTime, tree, words[0]);
         }
+
+        hidden.ForEach(h => h.Visible = true);
+    }
+
+    /// <summary>Hides what is shown of the nodes whose names begin so.</summary>
+    private static List<Node3D> Hide(OutpostPage page, string name)
+    {
+        List<Node3D> found = [.. page.Camera.GetViewport().FindChildren(name + "*", nameof(Node3D), true, false).OfType<Node3D>().Where(n => n.Visible)];
+        found.ForEach(n => n.Visible = false);
+        return found;
     }
 
     private static float Number(string text) => float.Parse(text, CultureInfo.InvariantCulture);

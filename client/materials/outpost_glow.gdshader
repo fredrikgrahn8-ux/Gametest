@@ -5,7 +5,7 @@ render_mode unshaded, blend_add, depth_draw_never, cull_disabled, fog_disabled, 
 
 uniform float lit = 0.0;
 uniform float misty = 0.0;
-uniform vec3 lamp_light = vec3(1.0, 0.63, 0.31);
+uniform vec3 lamp_light = vec3(1.0, 0.69, 0.39);
 
 varying float seen;
 
@@ -21,7 +21,7 @@ void vertex() {
 	float pixel = away * 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
 	float size = max(UV2.x * (1.0 + 1.6 * misty), UV2.y * pixel);
 	seen *= exp(-away * (0.0004 + 0.0022 * misty)) * mix(1.0, 0.8, step(UV2.x, UV2.y * pixel));
-	at += here * min(0.3, 0.3 * away);
+	at += here * min(0.14, 0.3 * away);
 	at.xy += UV * size;
 	VERTEX = at;
 	NORMAL = vec3(0.0, 0.0, 1.0);

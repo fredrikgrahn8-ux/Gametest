@@ -6,8 +6,11 @@ namespace Gametest.Client;
 /// <summary>All of the outpost that is worked out before it is seen: any thread can do it, without the engine.</summary>
 /// <param name="Levels">Its form in each level of detail, the finest first.</param>
 /// <param name="Sky">How open each place there is to the sky, and how much of the lamps' light it has.</param>
-internal sealed record OutpostWork(IReadOnlyList<OutpostForm> Levels, OutpostSky Sky)
+/// <param name="Crates">The crates' forms, by the names that they have among the outpost's things.</param>
+internal sealed record OutpostWork(IReadOnlyList<OutpostForm> Levels, OutpostSky Sky, IReadOnlyDictionary<string, ThingForm> Crates)
 {
+    private static readonly string[] CrateForms = ["crate", "heavy"];
+
     /// <summary>Works it out for a ground.</summary>
     /// <param name="ground">The ground, from the town's middle.</param>
     /// <param name="given">Gives it up.</param>
@@ -16,7 +19,14 @@ internal sealed record OutpostWork(IReadOnlyList<OutpostForm> Levels, OutpostSky
         double Height(double x, double z) => ground.Drawn(x, z).Height;
         var levels = new OutpostForm[OutpostForm.Levels];
         Parallel.For(0, levels.Length, new ParallelOptions { CancellationToken = given }, i => levels[i] = OutpostForm.Build(Height, i));
-        return new OutpostWork(levels, OutpostSky.Of(levels[^1], Height, given));
+        var crates = Task.Run(() => CrateForms.ToDictionary(k => k, k => FormOf(k, given)), given);
+        return new OutpostWork(levels, OutpostSky.Of(levels[^1], Height, given), crates.Result);
+    }
+
+    private static ThingForm FormOf(string key, CancellationToken given)
+    {
+        var (parts, worn, scorched) = ThingsShown.All.First(t => t.Key == key).Forms[0](SiloState.Named[0].State);
+        return new ThingForm(parts, worn, scorched, given);
     }
 }
 

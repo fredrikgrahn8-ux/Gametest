@@ -71,6 +71,9 @@ public partial class OutpostPage : VBoxContainer
     /// <summary>The figure, for the album.</summary>
     internal PlaceFigure Figure => figure!;
 
+    /// <summary>The camera, for the album.</summary>
+    internal Camera3D Camera => camera.Node;
+
     /// <summary>The ground, for the album.</summary>
     internal PlaceGround Ground => ground!;
 
@@ -104,6 +107,7 @@ public partial class OutpostPage : VBoxContainer
         growth?.Dispose();
         ground?.Dispose();
         light.Dispose();
+        weather.Dispose();
         maps.Dispose();
         chance.Dispose();
         closed.Dispose();

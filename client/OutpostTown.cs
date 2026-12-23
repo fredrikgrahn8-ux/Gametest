@@ -9,13 +9,14 @@ namespace Gametest.Client;
 /// </summary>
 internal sealed class OutpostTown : IDisposable
 {
-    private const string Shader = "res://materials/outpost.gdshader";
+    private const string PlainShader = "res://materials/outpost.gdshader";
+    private const string FineShader = "res://materials/outpost_fine.gdshader";
     private const string ColoursPath = "res://outpost/surfaces_colour_height.webp";
     private const string FormsPath = "res://outpost/surfaces_normal_rough_ao.webp";
 
-    // From here on a piece is drawn in the next level of detail, in metres from its middle; and so much farther off before it is drawn finely again.
-    private static readonly float[] From = [0, 38, 150];
-    private const float Holds = 3;
+    // From here on a piece is drawn in the next level of detail, in metres from its middle. The two meet at one distance: with the engine's margins neither is drawn between them until one has come near or gone far.
+    private static readonly float[] From = [0, 40, 150];
+    private static readonly float[] FromSoon = [0, 22, 85];
 
     // The lamps are lit from when the sun is so low, 0 by day and 1 at the horizon, until it is there; and the light that goes out does so when it is so far into the night.
     private const float LitFrom = 0.62f;
@@ -23,11 +24,16 @@ internal sealed class OutpostTown : IDisposable
     private const float LateUntil = 0.75f;
 
     private readonly List<ArrayMesh> meshes = [];
+    private readonly List<(MeshInstance3D Instance, int Level)> drawn = [];
+    private readonly List<MeshInstance3D> shades = [];
+    private readonly Shader plain = WornSurfaces.ShaderAt(PlainShader);
+    private readonly Shader fine = WornSurfaces.ShaderAt(FineShader);
     private readonly ShaderMaterial surface;
     private readonly ImageTexture3D around;
     private readonly ImageTexture chance;
     private readonly OutpostLights lights;
     private readonly OutpostAir air;
+    private readonly OutpostThings things;
 
     /// <summary>The outpost under a node.</summary>
     /// <param name="parent">The view.</param>
@@ -42,7 +48,7 @@ internal sealed class OutpostTown : IDisposable
         }
 
         around = AroundOf(work.Sky);
-        surface = new ShaderMaterial { Shader = WornSurfaces.ShaderAt(Shader) };
+        surface = new ShaderMaterial { Shader = WornSurfaces.ShaderAt(PlainShader) };
         surface.SetShaderParameter("colours", PlaceGround.Loaded(ColoursPath));
         surface.SetShaderParameter("forms", PlaceGround.Loaded(FormsPath));
         surface.SetShaderParameter("chance", chance);
@@ -57,15 +63,40 @@ internal sealed class OutpostTown : IDisposable
 
         lights = new OutpostLights(Node, work.Levels[0].Lamps);
         air = new OutpostAir(Node, work.Levels[0].Smokes, chance, GiveAround);
+        things = new OutpostThings(Node, work.Levels[0].Put, work.Crates, GiveAround);
         parent.AddChild(Node);
+        Set(PlaceAir.All[1]);
         Tell(0, 0, 0, 0, 1);
     }
 
     /// <summary>The node that all of it is under.</summary>
     public Node3D Node { get; } = new() { Name = "Outpost" };
 
+    /// <summary>Puts the town's middle at a point; all of it stands there, and the forms have been worked out for the ground there.</summary>
+    public void Stand(Vector3 at)
+    {
+        Node.Position = at;
+        things.Tell("town_at", at);
+    }
+
     /// <summary>How much of the light is worked out: see <see cref="PlaceAir"/>.</summary>
-    public void Set(PlaceAir setting) => lights.Set(setting);
+    public void Set(PlaceAir setting)
+    {
+        lights.Set(setting);
+        // Both have the same values, and what has been given for one is kept for the other.
+        surface.Shader = setting.Contacts ? fine : plain;
+        foreach (var (instance, level) in drawn)
+        {
+            var from = setting.Contacts ? From : FromSoon;
+            instance.VisibilityRangeBegin = level > 0 ? from[level] : 0;
+            instance.VisibilityRangeEnd = level + 1 < from.Length ? from[level + 1] : 0;
+        }
+
+        foreach (var shade in shades)
+        {
+            shade.VisibilityRangeEnd = (setting.Contacts ? From : FromSoon)[1];
+        }
+    }
 
     /// <summary>The hour and the weather, whosever they are.</summary>
     /// <param name="low">How low the sun is: 0 by day, 1 when it touches the horizon.</param>
@@ -78,6 +109,8 @@ internal sealed class OutpostTown : IDisposable
     {
         var lit = Math.Max(Mathf.SmoothStep(LitFrom, LitAll, low), 0.75f * dim);
         surface.SetShaderParameter("lit", lit);
+        things.Tell("lit", lit);
+        things.Tell("wet", wet);
         surface.SetShaderParameter("lit_late", lit * (1 - Mathf.SmoothStep(LateUntil, LateUntil + 0.02f, night)));
         surface.SetShaderParameter("wet", wet);
         surface.SetShaderParameter("raining", raining);
@@ -91,6 +124,7 @@ internal sealed class OutpostTown : IDisposable
     {
         lights.Dispose();
         air.Dispose();
+        things.Dispose();
         Node.Free();
         meshes.ForEach(m => m.Dispose());
         surface.Dispose();
@@ -144,14 +178,24 @@ internal sealed class OutpostTown : IDisposable
     {
         var mesh = ToArrayMesh(piece.Mesh);
         meshes.Add(mesh);
-        // Slabs throw no shadow that is seen, and the ground wall under a house none at all.
-        Node.AddChild(new MeshInstance3D
+        // The finest throws no shadow of its own: the next one's is thrown for it, and looks the same. Slabs throw none that is seen.
+        var isYard = piece.Key == "yard";
+        var instance = new MeshInstance3D
         {
             Name = $"{piece.Key}{level}", Mesh = mesh, MaterialOverride = surface,
-            CastShadow = piece.Key == "yard" ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On,
-            VisibilityRangeBegin = From[level], VisibilityRangeEnd = level + 1 < From.Length ? From[level + 1] : 0,
-            VisibilityRangeBeginMargin = level > 0 ? Holds : 0, VisibilityRangeEndMargin = level + 1 < From.Length ? Holds : 0,
-        });
+            CastShadow = isYard || level == 0 ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On,
+        };
+        Node.AddChild(instance);
+        drawn.Add((instance, level));
+        if (level == 1 && !isYard)
+        {
+            var shade = new MeshInstance3D
+            {
+                Name = $"{piece.Key}-shade", Mesh = mesh, MaterialOverride = surface, CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly,
+            };
+            Node.AddChild(shade);
+            shades.Add(shade);
+        }
     }
 
     /// <summary>A piece for the engine: U's way as its tangent, the surface's own metres as UV, the weather as UV2 and the traits as colour.</summary>

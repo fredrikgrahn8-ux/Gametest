@@ -53,9 +53,12 @@ internal sealed class OutpostLights : IDisposable
     public void Set(PlaceAir air)
     {
         var isLittle = air.Scale < 0.8f;
+        RenderingServer.PositionalSoftShadowFilterSetQuality(air.Shadows);
         foreach (var (light, lamp) in lights)
         {
-            light.SetMeta("wanted", lamp.IsFirst || !isLittle);
+            light.SetMeta("wanted", lamp.IsFirst || (!isLittle && (air.Contacts || lamp.Sort != OutpostLampSort.Flood)));
+            // Where little is drawn their light ends sooner: from the gate one sees the lamps in the yard, and not what each of them lights.
+            light.DistanceFadeBegin = air.Contacts ? FadesFrom : 0.35f * FadesFrom;
             light.ShadowEnabled = air.Contacts && (lamp.IsFirst || lamp.Sort == OutpostLampSort.Room);
         }
     }
@@ -75,13 +78,15 @@ internal sealed class OutpostLights : IDisposable
 
     public void Dispose()
     {
+        // The engine's setting is the project's again.
+        RenderingServer.PositionalSoftShadowFilterSetQuality((RenderingServer.ShadowQuality)ProjectSettings.GetSettingWithOverride("rendering/lights_and_shadows/positional_shadow/soft_shadow_filter_quality").AsInt32());
         glowForm.Dispose();
         shine.Dispose();
     }
 
     private static Light3D NewLight(OutpostLamp lamp)
     {
-        var colour = lamp.Sort == OutpostLampSort.Flood ? new Color(1, 0.8f, 0.56f) : new Color(1, 0.7f, 0.4f);
+        var colour = lamp.Sort == OutpostLampSort.Flood ? new Color(1, 0.84f, 0.64f) : new Color(1, 0.77f, 0.51f);
         Light3D light = lamp.Sort == OutpostLampSort.Room
             ? new OmniLight3D { OmniRange = lamp.Reach, OmniAttenuation = 1.1f }
             : new SpotLight3D
@@ -93,7 +98,8 @@ internal sealed class OutpostLights : IDisposable
         light.LightSpecular = 0.8f;
         (light.ShadowBias, light.ShadowNormalBias, light.ShadowBlur) = (0.05f, 1.2f, 1.4f);
         (light.DistanceFadeEnabled, light.DistanceFadeBegin, light.DistanceFadeLength, light.DistanceFadeShadow) = (true, FadesFrom, FadesOver, 45);
-        light.Position = new Vector3(lamp.At.X, lamp.At.Y, lamp.At.Z);
+        // In a room it hangs a little under its own dish, or that would keep all of the ceiling dark.
+        light.Position = new Vector3(lamp.At.X, lamp.At.Y - (lamp.Sort == OutpostLampSort.Room ? 0.3f : 0), lamp.At.Z);
         var way = new Vector3(lamp.Way.X, lamp.Way.Y, lamp.Way.Z);
         light.Basis = Basis.LookingAt(way, Math.Abs(way.Y) > 0.95f ? Vector3.Right : Vector3.Up);
         return light;
@@ -107,7 +113,7 @@ internal sealed class OutpostLights : IDisposable
         {
             var size = lamp.Sort switch
             {
-                OutpostLampSort.Beacon => new Vector2(1.5f, 7), OutpostLampSort.Flood => new Vector2(1.9f, 5), OutpostLampSort.Room => new Vector2(0.7f, 1), _ => new Vector2(1.05f, 2.2f),
+                OutpostLampSort.Beacon => new Vector2(1.5f, 17), OutpostLampSort.Flood => new Vector2(1.7f, 11), OutpostLampSort.Room => new Vector2(0.6f, 1), _ => new Vector2(0.9f, 4),
             };
             var first = points.Count;
             foreach (var corner in new Vector2[] { new(-1, -1), new(1, -1), new(1, 1), new(-1, 1) })
