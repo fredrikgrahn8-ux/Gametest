@@ -72,4 +72,33 @@ public class OutpostFormTests
         Assert.True(triangles[2] < triangles[1] / 2, $"{triangles[2]} of {triangles[1]}");
         Assert.All(Levels, l => Assert.Equal(Levels[0].Pieces.Select(p => p.Key), l.Pieces.Select(p => p.Key)));
     }
+
+    // The match's ground is not as flat as a drawing board, and what came up through the plates looked like broken glass.
+    [Fact]
+    public void TheGroundComesUpThroughNoPlateInTheGate()
+    {
+        static double Uneven(double x, double z) => (0.1 * Math.Cos((z + 23.7) * 0.6)) + (0.04 * Math.Sin(2 * x));
+        var mesh = OutpostForm.Build(Uneven, 0).Pieces.Single(p => p.Key == "gate").Mesh;
+        var (p, t) = (mesh.Mesh.Positions, mesh.Mesh.Indices);
+        Vector3 At(int k) => new(p.AsSpan(3 * t[k], 3));
+        var seen = 0;
+        for (var i = 0; i < t.Length; i += 3)
+        {
+            var (a, b, c) = (At(i), At(i + 1), At(i + 2));
+            var across = Vector3.Cross(b - a, c - a);
+            var middle = (a + b + c) / 3;
+            if (mesh.Traits[4 * t[i]] != (byte)OutpostStuff.Bright || across.Length() < 0.05f || Vector3.Normalize(across).Y < 0.8f || Math.Abs(middle.X - 54) > 1.7f || middle.Y > 1)
+            {
+                continue;
+            }
+
+            seen++;
+            foreach (var at in new[] { middle, (a + b) / 2, (b + c) / 2, (c + a) / 2 })
+            {
+                Assert.True(at.Y > Uneven(at.X, at.Z), $"the ground is {Uneven(at.X, at.Z) - at.Y:0.000} m over the plate at {at}");
+            }
+        }
+
+        Assert.True(seen >= 8, $"only {seen} plates were seen");
+    }
 }
