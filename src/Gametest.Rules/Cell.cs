@@ -1378,7 +1378,7 @@ public sealed partial class Cell
             return 0;
         }
 
-        return Lamp.DrawFrom([.. member.Carried.Select(id => (id, KindOf(id), ChargeOf(id)))]);
+        return Lamp.DrawFrom([.. member.Carried.Where(id => !IsAtDesk(id)).Select(id => (id, KindOf(id), ChargeOf(id)))]);
     }
 
     // A thing's kind by its recipe; a crate when the recipe is not known.
@@ -1703,7 +1703,8 @@ public sealed partial class Cell
     /// <summary>
     /// A member asks to pick up the crate <paramref name="thingId"/>, or with 0 the nearest free crate, lying within
     /// <see cref="PickUpReachCm"/> of its feet. Returns the booking to send, and the crate is pending until
-    /// <see cref="Settle"/>; or the refusal: out of reach, not free (pending, or carried by a member), too heavy or too
+    /// <see cref="Settle"/>; or the refusal: out of reach, not free (pending, or carried by a member), too many
+    /// already (<see cref="Gametest.Logic.Outposts.Locker.MostAlong"/>), too heavy or too
     /// big for what it carries and has on its way. A player that is not a member is ignored (no booking, no refusal).
     /// </summary>
     public ThingAction TryPickUp(int playerId, int thingId, uint turn)

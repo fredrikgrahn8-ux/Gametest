@@ -16,7 +16,7 @@ public sealed partial class Cell
     /// <summary>
     /// A member asks something of the bank (<see cref="BankAsk"/>). Returns the booking to send, and the thing is pending
     /// until <see cref="Settle"/>; or the refusal: the desk is out of reach; a deal of this member is on its way (busy); on
-    /// a deposit, no carried pack or cassette has its full charge; on a withdrawal, the account has fewer cells than it
+    /// a deposit, no carried pack or cassette has its full charge (one in a lit lamp has not); on a withdrawal, the account has fewer cells than it
     /// holds, the vault has no such casing, or it is too heavy or too big. Ignored for a player that is not a member, one
     /// that is downed, a byte that asks nothing, and a world without the outpost.
     /// </summary>
@@ -48,7 +48,7 @@ public sealed partial class Cell
 
     private ThingAction Deposit(int playerId, Member member, uint turn)
     {
-        var sealedCell = member.Carried.FirstOrDefault(IsSealed);
+        var sealedCell = member.Carried.FirstOrDefault(id => IsSealed(member, id));
         if (sealedCell == 0)
         {
             return ThingAction.Refused(ThingRefusal.NothingSealed);
@@ -82,10 +82,14 @@ public sealed partial class Cell
         return new ThingAction(booking, ThingRefusal.None);
     }
 
-    // A pack or a cassette with its full charge, nothing drawn from it and nothing on its way: its seal is whole.
-    private bool IsSealed(int thingId) =>
+    // A pack or a cassette with its full charge, not on its way and in no lit lamp: its seal is whole. What is drawn from a
+    // cell is off its charge at once, booked or not.
+    private bool IsSealed(Member member, int thingId) =>
         thingId >= 1 && !pending.ContainsKey(thingId) && CellThings.IsCell(KindOf(thingId))
-        && !cellCharges.IsBusy(thingId) && ChargeOf(thingId) == CellThings.CapacityWh(KindOf(thingId));
+        && ChargeOf(thingId) == CellThings.CapacityWh(KindOf(thingId)) && LampOf(member) != thingId;
+
+    // Whether a thing is on its way over the bank's desk: no lamp draws from it then.
+    private bool IsAtDesk(int thingId) => pending.TryGetValue(thingId, out var move) && move.AtBank;
 
     // The ledger's answer to where the things are: each it names lies in the vault or does not.
     private void TakeVault(SortedDictionary<int, ThingOwner> ledger)

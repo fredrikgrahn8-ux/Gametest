@@ -56,7 +56,7 @@ public class CellOreWeightTests
 
         // An answer while the takes are on their way does not take it from the hands.
         var takes = cell.OreTakes(cell.Turn + 1);
-        world.Tell(cell, cell.Turn + 1);
+        world.Tell(cell, cell.Turn + 5);
         Assert.Equal(500, cell.OreOf(1));
 
         foreach (var take in takes)
@@ -127,5 +127,48 @@ public class CellOreWeightTests
         }
 
         return (cell, [1, 2]);
+    }
+
+    [Fact]
+    public void OreASaveSaysWasLiftedStaysInTheHandsUntilItsTakeIsBookedAgain()
+    {
+        var (fallen, _) = Lifted();
+        var silo = fallen.SiloSave()!;
+        var players = fallen.Saves();
+        var taker = world.Cell(5_000);
+        taker.TakeSave([.. players.Select(p => new SavedPlayer(p, 0, -1, 0, 4_990))]);
+        taker.TryTakeSiloSave(silo);
+        foreach (var player in players)
+        {
+            taker.Expect(player.PlayerId);
+            taker.Update(player.PlayerId, new PlayerState(1_000_000, player.State));
+        }
+
+        // The ledger, which has heard of neither take, answers before this server has sent them again.
+        world.Tell(taker, 5_050);
+        Assert.Equal((500, 500), (taker.OreOf(1), taker.OreOf(2)));
+    }
+
+    [Theory]
+    [InlineData(0, UpdateResult.TakenUp)]
+    [InlineData(1_000, UpdateResult.Refused)]
+    public void TheOreSlowsTheFirstStepAfterATakeUpToo(int ore, UpdateResult result)
+    {
+        var fallen = new Cell(Ground.SmallWorld) { Outpost = true };
+        fallen.Tick(100);
+        world.Join(fallen, 1, ore);
+        fallen.Update(1, new PlayerState(50, OutpostWorld.AtCounter));
+        var save = fallen.SaveOf(1)!;
+
+        // A second later, further on than anyone with forty kilograms is let, and not than one with none: a step may be a
+        // quarter longer than the run.
+        var loaded = CarriedLoad.SpeedCmPerSecond(FootSpeeds.RunCmPerSecond, 40_000);
+        var step = 5 * (loaded + FootSpeeds.RunCmPerSecond) / 8;
+        var taker = new Cell(Ground.SmallWorld) { Outpost = true };
+        taker.Tick(200);
+        taker.TakeSave([new SavedPlayer(save, 0, -1, 0, 190)]);
+        taker.Expect(1);
+
+        Assert.Equal(result, taker.Update(1, new PlayerState(65, OutpostWorld.AtCounter with { XCm = OutpostWorld.AtCounter.XCm + step })));
     }
 }

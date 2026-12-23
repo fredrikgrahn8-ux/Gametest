@@ -146,11 +146,84 @@ public class CellBankTests
     [Fact]
     public void TheDeskHasItsWords()
     {
-        Assert.Equal(["THE BANK: on your account 32.0 cells", "each is a sealed cell in the vault: it weighs nothing here, and is yours to take out", "E: open"], OutpostText.BankCard(32_000, false));
+        Assert.Equal(["THE BANK: on your account 32.0 cells", "a full cell handed in: its charge is on your account, and weighs nothing; its casing lies in the vault", "it comes out again only as whole cells, sealed anew", "E: open"], OutpostText.BankCard(32_000, false));
         Assert.Equal("1: hand in a sealed cell", OutpostText.BankCard(0, true)[1]);
         Assert.Equal(new AtBank(2), OutpostText.BankPress(2));
         Assert.Null(OutpostText.BankPress(0));
         Assert.Null(OutpostText.BankPress(4));
         Assert.Equal(new AtBank(3), Codec.Decode(Codec.Encode(new AtBank(3))));
+    }
+
+    [Fact]
+    public void TwoWhoTakeAPackOutAtOnceGetOneEach()
+    {
+        var cell = WithCells();
+        world.Join(cell, 2, 0, AtDesk);
+        foreach (var player in new[] { 1, 2 })
+        {
+            world.Book.Book(new Transfer($"grant-{player}", "source:trial-grant", $"player:{player}", 1_000, "for the test"));
+        }
+
+        world.Tell(cell, cell.Turn);
+        var first = cell.TryBank(1, (byte)BankAsk.Pack, 101).Booking!;
+        var second = cell.TryBank(2, (byte)BankAsk.Pack, 101).Booking!;
+
+        Assert.NotEqual(first.Asset, second.Asset);
+        Assert.Equal((BookOutcome.Booked, BookOutcome.Booked), (world.Book.Book(OutpostWorld.ToTransfer(first)), world.Book.Book(OutpostWorld.ToTransfer(second))));
+    }
+
+    [Fact]
+    public void ACellThatDoesNotFitStaysOnTheAccount()
+    {
+        var cell = WithCells();
+        world.Book.Book(new Transfer("grant", "source:trial-grant", "player:1", 30_000, "for the test"));
+        world.Tell(cell, cell.Turn);
+
+        Assert.Equal(ThingRefusal.None, Ask(cell, BankAsk.Cassette, 101));
+        Assert.Equal(ThingRefusal.TooHeavy, Ask(cell, BankAsk.Cassette, 102));
+        Assert.Equal((20_000L, 20_000L), (cell.BackpackOf(1)!.CellsWh, world.Book.BalanceOf("player:1")));
+        Assert.Equal(23_000, cell.CarriedG(1));
+    }
+
+    [Fact]
+    public void ACellInALitLampIsNotSealed()
+    {
+        var cell = WithFullPack(lamp: true);
+
+        Assert.Equal(ThingRefusal.NothingSealed, Ask(cell, BankAsk.Deposit, 102));
+
+        cell.Update(1, new PlayerState(2, AtDesk));
+        Assert.Equal(ThingRefusal.None, Ask(cell, BankAsk.Deposit, 103));
+    }
+
+    [Fact]
+    public void ALampLitWhileItsPackGoesOverTheDeskDrawsNothingFromIt()
+    {
+        var cell = WithFullPack(lamp: false);
+        var booking = cell.TryBank(1, (byte)BankAsk.Deposit, 105).Booking!;
+        cell.Update(1, new PlayerState(2, AtDesk, true));
+        cell.Tick(110);
+        cell.DrawLamps(110);
+
+        cell.Settle(booking.Key, world.Book.Book(OutpostWorld.ToTransfer(booking)), 111);
+
+        Assert.Equal(0, cell.ChargeOf(FullPack));
+        Assert.Empty(cell.Lumps(150, 1, 10, 50));
+        world.Holds();
+    }
+
+    private const int FullPack = 3;
+
+    // A player at the desk with nothing but a full pack, its lamp lit or not.
+    private Cell WithFullPack(bool lamp)
+    {
+        world.Book.Book(OutpostWorld.ToTransfer(ThingBookings.Charge(FullPack, 1_000)));
+        world.Book.Book(new Transfer("given-3", ThingBookings.WorldPlaced, "player:1", 1, "x", LedgerAssets.Crate(FullPack)));
+        var cell = new Cell { Outpost = true, GroundThings = [(FullPack, 0, 0, CellThings.Pack)], Charges = [(FullPack, 1_000)] };
+        cell.Tick(100);
+        world.Join(cell, 1, 0, AtDesk);
+        cell.Update(1, new PlayerState(1, AtDesk, lamp));
+        Assert.Equal(lamp ? FullPack : 0, cell.LampOf(1));
+        return cell;
     }
 }
