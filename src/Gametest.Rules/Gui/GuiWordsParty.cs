@@ -23,17 +23,14 @@ public static partial class GuiWords
     /// <summary>Why it waits.</summary>
     public const string WaitsForComradeWhy = "Only the lift takes two: you both hold [E] here at the silo.";
 
-    /// <summary>Both hold the lift.</summary>
-    public const string Together = "together";
-
     /// <summary>What holding together asks.</summary>
     public const string TogetherWhy = "Both hold [E] to the end. If one lets go, it waits.";
 
     /// <summary>The window holds on for the player who left it.</summary>
-    public const string HeldForYou = "held for you";
+    public const string HeldForYou = "goes on for you";
 
     /// <summary>How it is let go.</summary>
-    public const string HeldForYouWhy = "This window holds [E] for you. Come back to it to let go.";
+    public const string HeldForYouWhy = "You go on working here while you play in the other window. Click here to stop.";
 
     /// <summary>The way of a safe run.</summary>
     public const string ByItself = "by itself";
@@ -46,9 +43,6 @@ public static partial class GuiWords
 
     /// <summary>What K does during one.</summary>
     public const string StopByItself = "Stop it";
-
-    /// <summary>A comrade's countdown, whose time no one is told.</summary>
-    public const string InComradesStep = "in your comrade's step";
 
     /// <summary>A step that is done.</summary>
     public const string StepDone = "done";
@@ -69,13 +63,19 @@ public static partial class GuiWords
     public const string StepFree = "free for a comrade";
 
     /// <summary>A step for two.</summary>
-    public const string StepTakesTwo = "takes both";
+    public const string StepTakesTwo = "needs you both";
 
     /// <summary>A step that waits for others.</summary>
     public const string StepLater = "later";
 
     /// <summary>What the lock's repair costs it in the fast way, once it is known.</summary>
     public const string WeakensLock = "weaker";
+
+    /// <summary>The ore lies on one anchor point after the lift's fast way, once it is known.</summary>
+    public const string OneAnchor = "one anchor";
+
+    /// <summary>The same in whole words.</summary>
+    public const string OneAnchorFull = "ore on one anchor point";
 
     /// <summary>The lock is mended.</summary>
     public const string LockMended = "The lock is mended";
@@ -93,11 +93,15 @@ public static partial class GuiWords
     public static string AimsAtYouWhy { get; } =
         Text($"The better their aim, the more a hit hurts. Get more than {Gametest.Logic.AimedShot.RangeCm / CentimetresPerMetre} m away.");
 
-    /// <summary>The other window has the keys.</summary>
-    public const string KeysElsewhere = "The keys are in the other window";
+    /// <summary>The keys go elsewhere: to the other window, or to another program.</summary>
+    public const string KeysElsewhere = "This window does not have the keys";
 
     /// <summary>How they come here.</summary>
-    public const string KeysElsewhereWhy = "Click here, or press [F1] there.";
+    /// <param name="handsOver">Whether the windows can hand them over with a key.</param>
+    public static string KeysElsewhereWhy(bool handsOver) => handsOver ? "Click here, or press [F1] in the other window." : "Click here.";
+
+    /// <summary>The number of a <see cref="WordKind.Lost"/> when there never was a connection.</summary>
+    public const int NeverAnswered = 1;
 
     /// <summary>From how many seconds of silence a server's fall takes longer than it should.</summary>
     public const int LongSilenceSeconds = 30;
@@ -202,16 +206,17 @@ public static partial class GuiWords
         WordKind.Silent => ("The server is silent", [Seconds(word.Number)], word.Number < LongSilenceSeconds
             ? Text($"Stay: another takes over, most often within {LongSilenceSeconds} s. You keep what you carry.")
             : "This is long. It can take ten minutes: wait, or start again."),
-        _ => ("The connection is lost", [], "Press [F3] to read why, and start again."),
+        _ when word.Number == NeverAnswered => ("No server answers", [], "The game has stopped trying. See that the server is on, then start the game again."),
+        _ => ("The connection is lost", [], "The game does not try again. Press [F3] to read why, then start it again."),
     };
 
     private static string? Refusal(ThingRefusal refusal) => refusal switch
     {
         ThingRefusal.OutOfReach => "Nothing within reach",
-        ThingRefusal.TooHeavy => "Too heavy for your backpack",
-        ThingRefusal.TooBig => "Too big for your backpack",
+        ThingRefusal.TooHeavy => "Too heavy for the backpack",
+        ThingRefusal.TooBig => "Too big for the backpack",
         ThingRefusal.NotYours => "You do not carry that",
-        ThingRefusal.NotFree => "Someone else has it",
+        ThingRefusal.NotFree => "It is not free now",
         ThingRefusal.NoOneToGive => "No one near to give it to",
         ThingRefusal.DoesNotGoThere => "It does not go there",
         ThingRefusal.PlaceTaken => "That place is taken",

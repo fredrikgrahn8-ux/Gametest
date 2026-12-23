@@ -30,6 +30,15 @@ public sealed record ClientSees
     /// <summary>The time now, in milliseconds, on the clock of the other times here.</summary>
     public long NowMs { get; init; }
 
+    /// <summary>
+    /// When the server last told of the world, or null when that is not known. Nothing is counted further than that: how
+    /// work and countdowns go on in a server that is silent, no one knows.
+    /// </summary>
+    public long? WorldAtMs { get; init; }
+
+    /// <summary>The time to count the server's own things to.</summary>
+    public long KnownToMs => Math.Min(NowMs, WorldAtMs ?? NowMs);
+
     /// <summary>The own east position in centimetres.</summary>
     public int XCm { get; init; }
 
@@ -53,6 +62,9 @@ public sealed record ClientSees
 
     /// <summary>Whether the window holds the work for the player who went to the other one.</summary>
     public bool HoldsOn { get; init; }
+
+    /// <summary>Whether a key hands the keys over between the two windows.</summary>
+    public bool CanHandOver { get; init; } = true;
 
     /// <summary>Whether another window has the keys.</summary>
     public bool KeysElsewhere { get; init; }

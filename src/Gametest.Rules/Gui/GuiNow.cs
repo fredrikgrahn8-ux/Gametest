@@ -67,7 +67,7 @@ public static partial class GuiNow
 
         if (state.BagOpen)
         {
-            foreach (var line in OfBag(state, eIsFree: countdown is null || OfCountdown(state, countdown).Item.Key != DoKey))
+            foreach (var line in OfBag(state))
             {
                 yield return line;
             }
@@ -83,7 +83,7 @@ public static partial class GuiNow
     {
         { AimedAt: { } aimed } => [OfAimedAt(aimed)],
         { Notice: { By: not Channels.None } notice } => [OfNotice(state, notice)],
-        { AlarmSounds: true } => [new(new(GuiKind.Notice, GuiPlace.Top, string.Empty, GuiWords.AlarmSounds, [], GuiWords.AlarmWhy(state.Conditions), null))],
+        { AlarmSounds: true } => [new(new(GuiKind.Notice, GuiPlace.Danger, string.Empty, GuiWords.AlarmSounds, [], GuiWords.AlarmWhy(state.Conditions), null))],
         _ => [],
     };
 
@@ -104,11 +104,19 @@ public static partial class GuiNow
         }
     }
 
-    /// <summary>What E does with the items: what the one that names the key says, else what the first does without naming it.</summary>
+    /// <summary>
+    /// What E does with the items: what the one that names the key says, else what the first does without naming it. With
+    /// the bag open only what is named counts, so that a press meant for the bag does not begin to work.
+    /// </summary>
     /// <param name="items">The items.</param>
     /// <returns>What it does; none when nothing on the screen is for E.</returns>
     public static GuiDo EDoes(IReadOnlyList<GuiItem> items) =>
-        (items.FirstOrDefault(i => i.Key == DoKey) ?? items.FirstOrDefault(i => i.Does != GuiDo.None))?.Does ?? GuiDo.None;
+        (items.FirstOrDefault(i => i.Key == DoKey) ?? (items.Any(i => i.Kind == GuiKind.Bag) ? null : items.FirstOrDefault(i => i.Does != GuiDo.None)))?.Does
+        ?? GuiDo.None;
+
+    /// <summary>What the first ability's key does instead of using it: takes out the tool that has it, or nothing.</summary>
+    /// <param name="items">The items.</param>
+    public static GuiDo OneDoes(IReadOnlyList<GuiItem> items) => items.FirstOrDefault(i => i.KeyDoes != GuiDo.None)?.KeyDoes ?? GuiDo.None;
 
     /// <summary>How many things the items are: each kind is one, and the resting dots are none.</summary>
     /// <param name="items">The items.</param>
@@ -132,7 +140,7 @@ public static partial class GuiNow
 
         var item = draft.Item with { Learns = Numbers().Replace(why, "#") };
         return more || IsNew(item.Learns, learned)
-            ? item with { Facts = draft.LongFacts ?? item.Facts }
+            ? (draft.Whole ?? item) with { Learns = item.Learns }
             : item with { Why = null, HasMore = true };
     }
 
@@ -168,20 +176,15 @@ public static partial class GuiNow
 
     private static Draft OfNotice(GuiState state, Notice notice) => new(new(
         GuiKind.Notice,
-        EdgeOf(notice.Side),
+        GuiPlace.Danger,
         string.Empty,
         GuiWords.Notices(notice),
         [GuiWords.Where(notice.Side)],
         GuiWords.NoticesWhy(notice, state.Silo is { Working: true } silo ? silo.Way : null, state.AlarmSounds, state.Conditions),
-        null));
-
-    private static GuiPlace EdgeOf(GuiSide side) => side switch
+        null)
     {
-        GuiSide.Left => GuiPlace.LeftEdge,
-        GuiSide.Right => GuiPlace.RightEdge,
-        GuiSide.Ahead => GuiPlace.TopEdge,
-        _ => GuiPlace.BottomEdge,
-    };
+        Side = notice.Side,
+    });
 
     private static Draft[] OfTarget(GuiState state)
     {
@@ -235,8 +238,8 @@ public static partial class GuiNow
         HasMore = true,
     };
 
-    // E does one thing at a time: while a countdown asks for it, the bag does not.
-    private static IEnumerable<Draft> OfBag(GuiState state, bool eIsFree)
+    // A countdown never names E, so the chosen thing has it.
+    private static IEnumerable<Draft> OfBag(GuiState state)
     {
         yield return new(new(GuiKind.Bag, GuiPlace.Bag, "B", GuiWords.Bag, [GuiWords.Load(Loose(state))], GuiWords.BagWhy, null));
         var moving = state.Coming is { To: not GearPlace.None } coming ? coming : null;
@@ -248,7 +251,7 @@ public static partial class GuiNow
             {
                 (fact, moving) = (GuiWords.DoneIn(moving.SecondsLeft), null);
             }
-            else if (thing.Chosen && eIsFree)
+            else if (thing.Chosen)
             {
                 (key, fact, does) = OfChosen(state, kind);
             }
@@ -348,6 +351,6 @@ public static partial class GuiNow
         private bool HasRoom(GuiItem item) => more || Shown.Any(s => s.Kind == item.Kind) || Things(Shown) < ThingsAtMost;
     }
 
-    // An item before it is known whether its reader is new. The long facts are for one who is.
-    private sealed record Draft(GuiItem Item, IReadOnlyList<string>? LongFacts = null);
+    // An item before it is known whether its reader is new. The whole one, in more words, is for one who is.
+    private sealed record Draft(GuiItem Item, GuiItem? Whole = null);
 }

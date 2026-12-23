@@ -22,7 +22,7 @@ public static class GuiMatch
     public const int BesideCm = 2 * Perceiving.NearCm;
 
     /// <summary>The keys that no card names.</summary>
-    public static IReadOnlyList<(string Key, string Does)> OtherKeys { get; } = [("B", "Backpack"), ("L", "Lamp on or off"), ("Tab", "Aim at the nearest"), ("F3", "The old screen")];
+    public static IReadOnlyList<(string Key, string Does)> OtherKeys { get; } = [("B", "Backpack"), ("L", "Lamp on or off"), ("Tab", "Aim at the nearest"), ("R", "Give the next thing"), ("H", "Take out the next tool"), ("F3", "The old screen")];
 
     /// <summary>What the screen needs, from what the client knows.</summary>
     /// <param name="sees">What the client knows.</param>
@@ -36,26 +36,31 @@ public static class GuiMatch
             return new GuiState { Word = waits };
         }
 
-        var target = TargetOf(sees);
+        // A server that is silent tells of no one: who saw or aimed a while ago may not any longer. One who is down can do
+        // nothing here.
+        var (silent, downed) = (sees.Word?.Kind == WordKind.Silent, sees.Suit?.Body == BodyState.Downed);
+        var target = silent ? null : TargetOf(sees);
+        var countdown = downed ? null : CountdownOf(sees);
         var chosen = ChosenIn(sees)?.Id;
         return new GuiState
         {
-            InHand = InHandOf(sees, target),
+            InHand = InHandOf(sees, countdown is null ? target : null),
             InHandChanged = sees.NowMs - sees.InHandChangedAtMs < ChangedForMs,
             Carried = [.. sees.Carried.Select(c => new Carried(c.Recipe, c.Place, c.ChargeWh, sees.BagOpen && c.Id == chosen))],
             Coming = ComingOf(sees),
             BagOpen = sees.BagOpen,
-            Thing = ThingNear(sees)?.Recipe,
-            Silo = SiloOf(sees),
-            Comrade = ToGive(sees) is { } gives ? new(gives.To.Place, CellThings.KindOf(gives.Thing.Recipe)) : null,
-            Countdown = CountdownOf(sees),
+            Thing = downed ? null : ThingNear(sees)?.Recipe,
+            Silo = downed ? null : SiloOf(sees),
+            Comrade = !downed && ToGive(sees) is { } gives ? new(gives.To.Place, CellThings.KindOf(gives.Thing.Recipe)) : null,
+            Countdown = countdown,
             AlarmSounds = sees.Job?.Alarm ?? false,
             Conditions = Conditions.Of(sees.Night, sees.Weather),
-            Notice = NoticeOf(sees),
-            AimedAt = AimedAtOf(sees),
+            Notice = silent ? null : NoticeOf(sees),
+            AimedAt = silent ? null : AimedAtOf(sees),
             Target = target,
-            Word = sees.Word ?? (sees.Suit?.Body == BodyState.Downed ? new Word(WordKind.Down) : null),
+            Word = sees.Word ?? (downed ? new Word(WordKind.Down) : null),
             KeysElsewhere = sees.KeysElsewhere,
+            CanHandOver = sees.CanHandOver,
             Suit = sees.Suit,
             Lamp = LampOf(sees),
             OtherKeys = OtherKeys,
@@ -143,7 +148,7 @@ public static class GuiMatch
         return Math.Abs(ahead) >= Math.Abs(right) ? (ahead >= 0 ? GuiSide.Ahead : GuiSide.Behind) : right > 0 ? GuiSide.Right : GuiSide.Left;
     }
 
-    // The tool's two, or the aimed shot while someone is marked: today it needs no weapon.
+    // The tool's two, or the aimed shot while someone is marked and nothing counts: today it needs no weapon.
     private static IReadOnlyList<AbilityNow> InHandOf(ClientSees sees, Target? target)
     {
         if (target is not null)
@@ -166,7 +171,7 @@ public static class GuiMatch
         }
 
         // At least 1 s while it is under way: the count can reach 0 a moment before the server's last word on it.
-        var left = Math.Max(1, GearText.SecondsLeft(sees.MovingTurnsLeft, Math.Max(0, sees.NowMs - sees.MovingAtMs)));
+        var left = Math.Max(1, GearText.SecondsLeft(sees.MovingTurnsLeft, Math.Max(0, sees.KnownToMs - sees.MovingAtMs)));
         return new Coming(CellThings.KindOf(moving.Recipe), left)
         {
             To = sees.MovingTo,
@@ -189,24 +194,30 @@ public static class GuiMatch
         // At work it is the server's way that counts; before it, the one the player has chosen.
         var way = job.Working && WorkWays.IsWay(job.Way) ? (WorkWay)job.Way : sees.WayWanted;
         var step = at < steps.Count ? steps[at] : null;
-        return new SiloHere(at, way, job.Ore)
+        return WithWork(sees, job, new SiloHere(at, way, job.Ore)
         {
             Job = kind,
             Numbers = NumbersOf(job, kind),
             SecondsDone = step is null ? 0 : SecondsDone(sees, job, step, way),
-            Working = job.Working,
-            Pause = !Silo.InReach(sees.XCm, sees.ZCm) ? JobPause.OutOfReach : (JobPause)job.Pause,
-            BegunByOther = job.OtherHand,
             BreaksLock = kind == JobKind.Breaching && job.LockNow is not null && (step?.Breaks(way) ?? false),
             NeedsTwo = job.Step is not null && step is { Hands: > 1 } && !job.Working,
-            Phase = job.DisturbanceElsewhere ? DisturbancePhase.Ahead : (DisturbancePhase)job.DisturbancePhase,
             Party = job.Step is null ? null : new Party(JobText.DoneOf(job), job.OthersOn, sees.Others.Any(o => JobText.Shows(true, o.XCm, o.ZCm))),
-            ByItself = job.Safely,
-            HeldForYou = sees.HoldsOn,
-            Holds = job.Carried,
-            Lock = job.LockNow is { } now && job.LockMax >= 1 ? new Durability(Math.Clamp(now, 0, job.LockMax), job.LockMax) : null,
-        };
+            SomeoneHears = step is not null && sees.Others.Any(o => Safely.Hears(step, o.XCm, o.ZCm)),
+        });
     }
+
+    // How the work stands: who holds it, what holds it up, and what it has brought.
+    private static SiloHere WithWork(ClientSees sees, JobNow job, SiloHere silo) => silo with
+    {
+        Working = job.Working,
+        Pause = Silo.InReach(sees.XCm, sees.ZCm) ? (JobPause)job.Pause : JobPause.OutOfReach,
+        BegunByOther = job.OtherHand,
+        Phase = job.DisturbanceElsewhere ? DisturbancePhase.Ahead : (DisturbancePhase)job.DisturbancePhase,
+        ByItself = job.Safely,
+        HeldForYou = sees.HoldsOn,
+        Holds = job.Carried,
+        Lock = job.LockNow is { } now && job.LockMax >= 1 ? new Durability(Math.Clamp(now, 0, job.LockMax), job.LockMax) : null,
+    };
 
     // While the silo is opened its lock is as worn as the server says; the repair's countdown follows the silo's own
     // figure, however broken the lock is.
@@ -219,7 +230,7 @@ public static class GuiMatch
     {
         var told = WorkWays.IsWay(job.Way) ? (WorkWay)job.Way : way;
         var (seconds, wanted) = (step.In(told).Seconds, step.In(way).Seconds);
-        return JobText.SecondsDone(job.TurnsIntoStep, job.Working, Math.Max(0, sees.NowMs - sees.JobAtMs), seconds) * wanted / seconds;
+        return JobText.SecondsDone(job.TurnsIntoStep, job.Working, Math.Max(0, sees.KnownToMs - sees.JobAtMs), seconds) * wanted / seconds;
     }
 
     // A step that someone else has begun counts in their way, which no one else is told, and so does any other step.
@@ -240,7 +251,7 @@ public static class GuiMatch
         var steps = job.Job == (byte)JobKind.Repair ? LockRepair.Steps : Silo.Steps;
         var comes = job.Job == (byte)JobKind.Repair ? Disturbances.ForLockRepair(step, way) : Disturbances.ForSilo(step, way);
         return comes is null ? null : new Countdown(kind, DisturbanceText.SecondsLeft(
-            comes.EndTurn(steps[step].In(way).Seconds, 10), job.TurnsIntoStep, job.Working, Math.Max(0, sees.NowMs - sees.JobAtMs)));
+            comes.EndTurn(steps[step].In(way).Seconds, 10), job.TurnsIntoStep, job.Working, Math.Max(0, sees.KnownToMs - sees.JobAtMs)));
     }
 
     // A player comes before a buoy, but not one who stands beside: that they see one is seen on them.

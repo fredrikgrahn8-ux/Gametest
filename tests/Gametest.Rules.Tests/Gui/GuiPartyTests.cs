@@ -24,8 +24,10 @@ public class GuiPartyTests
         Assert.Equal(["your comrade is at it"], card.Facts);
         Assert.Equal("One person does this. Then you do different steps at once: one the lock, one the ore tank.", card.Why);
 
-        // Held all the same, it waits, and goes on with the next step by itself.
-        Assert.Equal(GuiDo.Work, card.Does);
+        // E does nothing here, and a hold ends here: held on, the server would give the comrade's step to it when they let
+        // go, and start it over. Begun by the comrade and let go, it takes a press of its own.
+        Assert.Equal(GuiDo.Wait, card.Does);
+        Assert.Equal(GuiDo.TakeOver, Card(new(0, WorkWay.Safe, Silo.Ore) { BegunByOther = true, Party = new(0, 0, true) }).Does);
         Assert.False(card.HasWays);
         Assert.Equal("One person does this. Then you lift together.", Card(new(2, WorkWay.Safe, Silo.Ore) { Party = new(0b011, 0b100, true) }).Why);
     }
@@ -48,14 +50,14 @@ public class GuiPartyTests
     public void TheStepsSayWhoDoesWhich()
     {
         var steps = Steps(new(2, WorkWay.Safe, Silo.Ore) { Working = true, Party = new(0b001, 0b010, true) });
-        Assert.Equal(["The casing: done", "The lock: your comrade", "The ore tank: you", "The lift: takes both"], Told(steps));
+        Assert.Equal(["The casing: done", "The lock: your comrade", "The ore tank: you", "The lift: needs you both"], Told(steps));
         Assert.Equal("The ore tank can be freed while the lock is opened: one person each.", steps[0].Why);
         Assert.All(steps, s => Assert.Equal((GuiPlace.Left, string.Empty), (s.Place, s.Key)));
         Assert.Equal(
-            ["The casing: you", "The lock: later", "The ore tank: later", "The lift: takes both"],
+            ["The casing: you", "The lock: later", "The ore tank: later", "The lift: needs you both"],
             Told(Steps(new(0, WorkWay.Safe, Silo.Ore) { Party = new(0, 0, true) })));
         Assert.Equal(
-            ["The casing: done", "The lock: you", "The ore tank: your comrade can", "The lift: takes both"],
+            ["The casing: done", "The lock: you", "The ore tank: your comrade can", "The lift: needs you both"],
             Told(Steps(new(1, WorkWay.Safe, Silo.Ore) { Party = new(0b001, 0, true) })));
         Assert.Equal("The ore tank: free for a comrade", Told(Steps(new(1, WorkWay.Safe, Silo.Ore) { Party = new(0b001, 0, false) }))[2]);
     }
@@ -82,19 +84,20 @@ public class GuiPartyTests
     public void TheLiftSaysThatItWaitsForBoth()
     {
         var lift = new SiloHere(3, WorkWay.Fast, 900) { NeedsTwo = true, Party = new(0b111, 0, true) };
-        Assert.Equal(["20 s", "heard 180 m", "needs two people", "fast"], Known(lift).Facts);
-        Assert.Equal("Lifts out the ore tank. You must both hold [E]. Mouse wheel: slower and quieter.", Card(lift).Why);
+        Assert.Equal(["20 s", "heard 180 m"], Known(lift).Facts);
+        Assert.Equal(("Lift aboard together", "fast, one anchor"), (Known(lift).Title, Known(lift).Aside));
+        Assert.Equal("Lifts the ore tank. You both hold [E]. Mouse wheel: slower and quieter.", Card(lift).Why);
 
         var alone = Card(lift with { Pause = JobPause.SecondHand });
         Assert.Equal(("E", true, GuiDo.Work), (alone.Key, alone.Hold, alone.Does));
-        Assert.Equal(["20 s", "waits for your comrade"], alone.Facts);
+        Assert.Equal(["waits for your comrade"], alone.Facts);
         Assert.Equal("Only the lift takes two: you both hold [E] here at the silo.", alone.Why);
 
         var there = lift with { Party = new(0b111, 0b1000, true) };
-        Assert.Equal(["20 s", "heard 180 m", "your comrade waits", "fast"], Known(there).Facts);
+        Assert.Equal(["your comrade waits", "heard 180 m"], Known(there).Facts);
         Assert.Equal("The lift: your comrade waits", Told(Steps(there))[3]);
         var both = there with { Working = true, NeedsTwo = false, SecondsDone = 5 };
-        Assert.Equal(["15 s", "heard 180 m", "together", "fast"], Known(both).Facts);
+        Assert.Equal(["15 s", "heard 180 m"], Known(both).Facts);
         Assert.Equal("Both hold [E] to the end. If one lets go, it waits.", Card(both).Why);
         Assert.Equal("The lift: both of you", Told(Steps(both))[3]);
     }
@@ -120,12 +123,18 @@ public class GuiPartyTests
             Carried = [ToolInHand],
         };
         var item = Shown(state)[0];
-        Assert.Equal((GuiKind.Countdown, "1", "Freeze the Counter"), (item.Kind, item.Key, item.Title));
-        Assert.Equal(["in your comrade's step"], item.Facts);
+        Assert.Equal((GuiKind.Countdown, "1", "Alarm soon", "Stop the countdown"), (item.Kind, item.Key, item.Title, item.Action));
+        Assert.Equal(["your comrade's lock"], item.Facts);
         Assert.Null(item.Progress);
-        Assert.Equal("Your comrade's lock counts down. You can stop it: press [1]. At 0 an alarm sounds, heard 1000 m away.", item.Why);
-        Assert.StartsWith("Let go of [E]. Press [E], then [1] to stop it.", Shown(state with { Carried = [ToolInBag] })[0].Why, StringComparison.Ordinal);
-        Assert.Equal("The lock counts down to an alarm. Warn the one who works.", Shown(state with { Carried = [] })[0].Why);
+        Assert.Equal("You can do it from here.", item.Why);
+        var packed = Shown(state with { Carried = [ToolInBag] })[0];
+        Assert.Equal(("1", GuiDo.TakeOut, GuiDo.Work), (packed.Key, packed.KeyDoes, packed.Does));
+        var without = Shown(state with { Carried = [] })[0];
+        Assert.Equal((string.Empty, string.Empty, "You cannot stop it. Warn your comrade."), (without.Key, without.Action, without.Why));
+
+        // I3: the wheel is for one's own step, and here nothing would show what it did to it.
+        Assert.All([item, packed, without], i => Assert.False(i.HasWays));
+        Assert.DoesNotContain("safe way", item.Facts);
         Assert.Equal("Your comrade: the lock: ", Assert.Single(Told(Shown(state).Where(i => i.Kind == GuiKind.Steps))));
     }
 
@@ -133,9 +142,10 @@ public class GuiPartyTests
     public void OneWithoutTheToolIsToldThatAComradeWithItCanAnswer()
     {
         var alone = new GuiState { Silo = new(1, WorkWay.Fast, Silo.Ore) { Working = true, SecondsDone = 17, Party = new(1, 0, false) }, Countdown = new(DisturbanceKind.LockCountdown, 8) };
-        Assert.Equal("The lock counts down to an alarm. Mouse wheel to quiet, and it stops. Let go of [E], and it pauses.", Shown(alone)[0].Why);
+        Assert.Equal(("Wheel", "Roll down to quiet: it stops", "Quiet work sets off no alarm."), (Shown(alone)[0].Key, Shown(alone)[0].Action, Shown(alone)[0].Why));
+        Assert.All([0, 1], i => Assert.Null(Disturbances.ForSilo(i, WorkWay.Quiet)));
         Assert.Equal(
-            "The lock counts down to an alarm. A comrade with the tool can stop it. Mouse wheel to quiet, and it stops.",
+            "A comrade with the tool can stop it.",
             Shown(alone with { Silo = alone.Silo with { Party = new(1, 0, true) } })[0].Why);
         Keeps("no tool", alone with { Silo = alone.Silo with { Party = new(1, 0, true) }, Carried = [new(GearThings.CuttingTorch, GearPlace.Tool), ToolInBag, new(GearThings.TestSuit, GearPlace.None), new(CellThings.Pack, GearPlace.None)] });
     }
@@ -162,7 +172,7 @@ public class GuiPartyTests
         var worn = new SiloHere(1, WorkWay.Fast, Silo.Ore) { Numbers = numbers };
         var bare = Card(worn);
         Assert.Equal(comes, bare.Why!.Contains("alarm", StringComparison.Ordinal));
-        Assert.Equal(comes, bare.Facts.Contains("no breaching tool"));
+        Assert.Equal(comes ? "fast way, no breaching tool" : "fast way", bare.Aside);
         Assert.Equal(comes ? "Take out the breaching tool" : "Bypass the lock", Shown(new() { Silo = worn, Carried = [ToolInBag] })[0].Title);
         var last = new SiloHere(2, WorkWay.Fast, 0) { Job = JobKind.Repair, Numbers = numbers };
         Assert.Equal(comes, Card(last).Why!.Contains("alarm", StringComparison.Ordinal));
@@ -179,8 +189,8 @@ public class GuiPartyTests
                 var card = Card(silo);
                 Assert.Equal(LockRepair.Steps[i].Name, card.Title, ignoreCase: true);
                 Assert.Contains($"{LockRepair.Steps[i].In(way).Seconds} s", card.Facts);
-                Assert.Equal(way == WorkWay.Fast, card.Facts.Contains("lock 10 weaker"));
-                Assert.Equal(way == WorkWay.Fast, Known(silo).Facts.Contains("weaker"));
+                Assert.Equal(way == WorkWay.Fast, card.Aside.EndsWith("lock 10 weaker", StringComparison.Ordinal));
+                Assert.Equal(way == WorkWay.Fast, Known(silo).Aside.EndsWith("weaker", StringComparison.Ordinal));
                 Assert.Equal(3, Steps(silo).Count);
             }
         }
@@ -196,14 +206,20 @@ public class GuiPartyTests
     {
         var card = Card(new(0, WorkWay.Safe, Silo.Ore) { Phase = DisturbancePhase.Answered, Working = true, ByItself = true, SecondsDone = 20, Party = new(0, 0, false) });
         Assert.Equal((string.Empty, false, false), (card.Key, card.HasWays, card.Hold));
-        Assert.Equal(["100 s", "heard 180 m away", "by itself"], card.Facts);
+        Assert.Equal(["100 s", "heard 180 m away"], card.Facts);
+        Assert.Equal((string.Empty, "by itself"), (card.AsideKey, card.Aside));
         Assert.Equal(0, Shown(new() { Silo = new(0, WorkWay.Safe, Silo.Ore) { Working = true, ByItself = true } }).Count(i => i.Now));
 
-        // K is named with Alt, except where it does nothing: at the lift, at a comrade's step and too far away.
-        string? K(SiloHere silo) => GuiNow.Of(new() { Silo = silo }, Learned.Nothing, true).SingleOrDefault(i => i.Key == "K")?.Title;
+        // K is named with Alt, except where it does nothing: at the lift, at a comrade's step and too far away, where someone
+        // would hear it and while something sounds or counts, as the server refuses. A run is always stopped.
+        string? K(SiloHere silo, bool alarm = false, Countdown? counts = null) => GuiNow.Of(new() { Silo = silo, AlarmSounds = alarm, Countdown = counts }, Learned.Nothing, true).SingleOrDefault(i => i.Key == "K")?.Title;
         var at = new SiloHere(0, WorkWay.Safe, Silo.Ore) { Party = new(0, 0, true) };
         Assert.Equal("Do it all safely, by itself", K(at));
         Assert.Equal("Stop it", K(at with { ByItself = true, Working = true }));
+        Assert.Null(K(at with { SomeoneHears = true }));
+        Assert.Equal("Stop it", K(at with { SomeoneHears = true, ByItself = true, Working = true }));
+        Assert.Null(K(at, alarm: true));
+        Assert.Null(K(at, counts: new(DisturbanceKind.CasingBinds, 8)));
         Assert.Null(K(at with { Working = true }));
         Assert.Null(K(at with { StepsDone = 3 }));
         Assert.Null(K(at with { Party = new(0, 1, true) }));
@@ -227,11 +243,11 @@ public class GuiPartyTests
         var silo = new SiloHere(1, WorkWay.Safe, Silo.Ore) { Working = true, SecondsDone = 10, HeldForYou = true, Party = new(1, 0, true) };
         var card = Card(silo);
         Assert.Equal((string.Empty, "Bypass the lock"), (card.Key, card.Title));
-        Assert.Equal(["80 s", "held for you"], card.Facts);
-        Assert.Equal("This window holds [E] for you. Come back to it to let go.", card.Why);
+        Assert.Equal(["80 s", "goes on for you"], card.Facts);
+        Assert.Equal("You go on working here while you play in the other window. Click here to stop.", card.Why);
         Assert.NotNull(card.Progress);
         Assert.DoesNotContain(Shown(new() { Silo = silo, KeysElsewhere = true }), i => i.Kind == GuiKind.Word);
-        Assert.Equal(["waits for your comrade", "held for you"], Card(silo with { StepsDone = 3, Working = false, Pause = JobPause.SecondHand }).Facts);
+        Assert.Equal(["waits for your comrade", "goes on for you"], Card(silo with { StepsDone = 3, Working = false, Pause = JobPause.SecondHand }).Facts);
     }
 
     [Fact]
@@ -240,7 +256,10 @@ public class GuiPartyTests
         var state = new GuiState { KeysElsewhere = true, Thing = CellThings.Pack };
         var items = Shown(state);
         Assert.Equal([GuiKind.Card, GuiKind.Word], items.Select(i => i.Kind));
-        Assert.Equal(("The keys are in the other window", "Click here, or press [F1] there."), (items[1].Title, items[1].Why));
+
+        // Neither window has them while the player reads a page beside the game, so the other is not said to.
+        Assert.Equal(("This window does not have the keys", "Click here, or press [F1] in the other window."), (items[1].Title, items[1].Why));
+        Assert.Equal("Click here.", Shown(state with { CanHandOver = false })[1].Why);
         Assert.DoesNotContain(items, i => i.Now);
 
         // Nor has one whom no server hears, or who is down.
@@ -290,13 +309,13 @@ public class GuiPartyTests
     }
 
     [Fact]
-    public void WhoAimsComesFromTheirSideWhenTheHelmetKnows()
+    public void WhoAimsIsSaidInOnePlaceAndFromWhichSideWhenTheHelmetKnows()
     {
         var simple = Assert.Single(Shown(new() { AimedAt = new(50, null), Notice = new(NoticedBy.Buoy, 1, Channels.Sound, GuiSide.Left) }));
-        Assert.Equal((GuiPlace.Top, "Someone aims at you"), (simple.Place, simple.Title));
+        Assert.Equal((GuiPlace.Danger, "Someone aims at you", (GuiSide?)null), (simple.Place, simple.Title, simple.Side));
         Assert.Empty(simple.Facts);
         var sensor = Assert.Single(Shown(new() { AimedAt = new(34, (GuiSide.Left, 60)) }));
-        Assert.Equal((GuiPlace.LeftEdge, "on your left, 60 m"), (sensor.Place, sensor.Facts[0]));
+        Assert.Equal((GuiPlace.Danger, "on your left, 60 m", (GuiSide?)GuiSide.Left), (sensor.Place, sensor.Facts[0], sensor.Side));
         Assert.True(SensorLock.InMarkRange(AimedShot.RangeCm) && !SensorLock.InMarkRange(AimedShot.RangeCm + 1));
     }
 

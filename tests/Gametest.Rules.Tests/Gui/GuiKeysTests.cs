@@ -58,6 +58,84 @@ public class GuiKeysTests
         }
     }
 
+    // C1: the hold ends at a step that the comrade has or has begun, and stays ended when it is let go again.
+    [Theory]
+    [InlineData(GuiDo.Wait)]
+    [InlineData(GuiDo.TakeOver)]
+    public void AHoldEndsAtTheComradesStep(GuiDo theirs)
+    {
+        var e = new EKey();
+        e.Look(true, GuiDo.Work);
+        e.Look(true, theirs);
+        Assert.False(e.Works);
+        e.Look(true, GuiDo.Work);
+        Assert.False(e.Works);
+
+        // Nor does the hold that took the tool out begin with theirs.
+        e.Look(false, GuiDo.TakeOut);
+        e.Look(true, GuiDo.TakeOut);
+        e.Look(true, theirs);
+        Assert.False(e.Works);
+    }
+
+    [Fact]
+    public void ANewPressTakesTheStepOverAndHoldsItOnce()
+    {
+        var e = new EKey();
+        Assert.Equal(GuiDo.None, e.Look(true, GuiDo.TakeOver));
+        Assert.True(e.Works);
+
+        // Until the server has said whose it is, the screen still says that the comrade has begun it.
+        e.Look(true, GuiDo.TakeOver);
+        Assert.True(e.Works);
+        e.Look(true, GuiDo.Work);
+        Assert.True(e.Works);
+
+        // The next step is another: that the comrade has begun it too is not what this press was made for.
+        e.Look(true, GuiDo.TakeOver);
+        Assert.False(e.Works);
+    }
+
+    [Fact]
+    public void APressWhileTheComradeWorksDoesNothingEvenWhenTheyLetGo()
+    {
+        var e = new EKey();
+        Assert.Equal(GuiDo.None, e.Look(true, GuiDo.Wait));
+        e.Look(true, GuiDo.TakeOver);
+        e.Look(true, GuiDo.Work);
+        Assert.False(e.Works);
+    }
+
+    // I1: with two seconds left and the work let go, the hold that takes the tool out would start the countdown again.
+    [Fact]
+    public void HeldOverTheToolWhileSomethingCountsItNeverWorks()
+    {
+        var e = new EKey();
+        Assert.Equal(GuiDo.TakeOut, e.Look(true, GuiDo.TakeOut, counts: true));
+        e.Look(true, GuiDo.Work, counts: true);
+        Assert.False(e.Works);
+        e.Look(true, GuiDo.Work);
+        Assert.False(e.Works);
+        e.Look(false, GuiDo.Work, counts: true);
+        e.Look(true, GuiDo.Work, counts: true);
+        Assert.True(e.Works);
+    }
+
+    [Theory]
+    [InlineData("1", true)]
+    [InlineData("2", true)]
+    [InlineData("3", false)]
+    public void WhereTheScreenSaysSoOneTakesTheToolOut(string key, bool takesOut)
+    {
+        foreach (var tool in new[] { false, true })
+        {
+            NumbersPressed Pressed(bool oldScreen) => NumbersPressed.Of(key == "1", key == "2", key == "3", oldScreen, tool, Shows(marked: true, counts: true), takesOut: true);
+            Assert.Equal(takesOut, Pressed(oldScreen: false).TakesOut);
+            Assert.False(Pressed(oldScreen: false).Fires);
+            Assert.False(Pressed(oldScreen: true).TakesOut);
+        }
+    }
+
     // With the bag open while something counts, E is the one that the screen names it for.
     [Fact]
     public void EDoesWhatTheScreenNamesItFor()
@@ -108,7 +186,9 @@ public class GuiKeysTests
     public void WithEmptyHandsOnlyOneDoesAnything()
     {
         Assert.Equal(new NumbersPressed(0, true), Press("1", false, false, true, false));
-        Assert.Equal(new NumbersPressed(0, true), Press("1", false, false, false, true));
+
+        // While something counts the screen shows no shot, so 1 fires none.
+        Assert.Equal(default, Press("1", false, false, true, true));
         Assert.Equal(default, Press("2", false, false, true, true));
         Assert.Equal(default, Press("", false, true, true, true));
     }
@@ -144,5 +224,11 @@ public class GuiKeysTests
     }
 
     private static NumbersPressed Press(string key, bool oldScreen, bool tool, bool marked, bool counts) =>
-        NumbersPressed.Of(key == "1", key == "2", key == "3", oldScreen, tool, marked, counts);
+        NumbersPressed.Of(key == "1", key == "2", key == "3", oldScreen, tool, Shows(marked, counts), takesOut: false);
+
+    private static GuiState Shows(bool marked, bool counts) => new()
+    {
+        Target = marked ? new(2, 50) : null,
+        Countdown = counts ? new(DisturbanceKind.LockCountdown, 8) : null,
+    };
 }

@@ -14,11 +14,8 @@ namespace Gametest.Rules.Gui;
 /// </summary>
 public static partial class GuiWords
 {
-    /// <summary>The step takes two.</summary>
-    public const string NeedsTwo = "needs two people";
-
     /// <summary>How two do it.</summary>
-    public static string NeedsTwoWhy(WorkWay way) => "Lifts out the ore tank. You must both hold [E]. " + Wheel(way);
+    public static string NeedsTwoWhy(WorkWay way) => "Lifts the ore tank. You both hold [E]. " + Wheel(way);
 
     /// <summary>What the lock's fast way costs, of the lock that the card names.</summary>
     public const string BreaksLock = "breaks it";
@@ -30,7 +27,7 @@ public static partial class GuiWords
     public const string SiloOpen = "The silo is open";
 
     /// <summary>The step starts from its beginning, since someone else has work in it.</summary>
-    public const string Restarts = "restarts";
+    public const string StartsOver = "starts over";
 
     /// <summary>The tool in hand has no room in the bag.</summary>
     public const string CannotSwap = "cannot swap";
@@ -78,7 +75,7 @@ public static partial class GuiWords
     /// <param name="tool">The kind.</param>
     /// <returns>Its abilities in key order; none for a kind without.</returns>
     public static IReadOnlyList<AbilityNow> AbilitiesOf(ThingKind tool) =>
-        [.. ToolAbilities.Of(tool).Select(a => new AbilityNow(AbilityText.Name(a), Does(a)))];
+        [.. ToolAbilities.Of(tool).Select(a => new AbilityNow(AbilityName(a), Does(a)))];
 
     /// <summary>The carbine's two abilities, named in the concept (7.3) and not yet in the game.</summary>
     /// <param name="burstReadyIn">The seconds until the first is ready.</param>
@@ -155,8 +152,26 @@ public static partial class GuiWords
     /// <summary>"no cutting torch".</summary>
     public static string No(ThingKind tool) => "no " + CrateLook.Name(tool);
 
-    /// <summary>A step's name with a capital: "Bypass the lock".</summary>
-    public static string Step(string name) => Capital(name);
+    /// <summary>
+    /// A step's name with a capital: "Bypass the lock". What the rules call the vessel is the ore tank in every place on
+    /// this screen, since two names were taken for two things.
+    /// </summary>
+    public static string Step(JobKind job, int step, string name) => (job, step) == (JobKind.Breaching, 2) ? "Free the ore tank" : Capital(name);
+
+    /// <summary>"Lift aboard together".</summary>
+    public static string StepTogether(string title) => title + " together";
+
+    /// <summary>
+    /// An ability in plain words: "Stop the countdown". The names in the rules, "Freeze the Counter", were taken for a
+    /// thing one does not know.
+    /// </summary>
+    public static string AbilityName(ToolAbility ability) => ability switch
+    {
+        ToolAbility.FreezeTheCounter => "Stop the countdown",
+        ToolAbility.CoolTheCut => "Free the cut",
+        ToolAbility.ReadTheLock => "Read the lock",
+        _ => AbilityText.Name(ability),
+    };
 
     /// <summary>What holds up work with the key held, and why; null when nothing does.</summary>
     public static (string Fact, string Why)? Hindrance(JobPause pause) => pause switch
@@ -181,17 +196,23 @@ public static partial class GuiWords
             (1, DisturbanceKind.LockCountdown) => Join("Halfway, you start its alarm countdown.", lacks is null ? string.Empty : Capital(lacks) + " packed."),
             (1, _) => "It guards the ore.",
             (2, _) => "It is the tank with the ore.",
-            _ => "Lifts out the ore tank.",
+            _ => "Lifts the ore tank.",
         },
         breaks && lacks is null ? "Broken locks need repair." : string.Empty,
         Wheel(way));
 
-    /// <summary>What letting go does.</summary>
-    public static string WorkingWhy(string? lacks) => Join(Sentence(lacks), "You can let go: the work waits.");
+    /// <summary>What letting go does. With a comrade at the silo the server gives them the step if they hold for it.</summary>
+    /// <param name="lacks">What is missing, or null.</param>
+    /// <param name="near">Whether a comrade is there who could take it.</param>
+    public static string WorkingWhy(string? lacks, bool near) => Join(
+        Sentence(lacks), near ? "If you let go, your comrade can start it over." : "You can let go: the work waits.");
 
     /// <summary>What taking over costs. True while the other works as well as after.</summary>
     public static string RestartsWhy(string? lacks) =>
-        Join(Sentence(lacks), "Someone else has begun it. If you take over, it restarts.");
+        Join("Someone else has begun it. If you take over, it starts over.", Sentence(lacks));
+
+    /// <summary>"Take out the torch".</summary>
+    public static string TakeOutShort(ThingKind tool) => tool == ThingKind.Torch ? "Take out the torch" : "Take out the tool";
 
     /// <summary>"Take out the cutting torch".</summary>
     public static string TakeOut(ThingKind tool) => "Take out the " + CrateLook.Name(tool);
@@ -213,57 +234,8 @@ public static partial class GuiWords
         return $"{how} the {CrateLook.Name(coming.Tool)}";
     }
 
-    /// <summary>"The cutting torch is not packed".</summary>
-    public static string NotPacked(ThingKind tool) => $"The {CrateLook.Name(tool)} is not packed";
-
-    /// <summary>
-    /// What to do now, what letting go does that the answer does not, and what it costs unanswered. The countdown runs in
-    /// the work's own time: letting go pauses both, and only the answer keeps it from coming again.
-    /// </summary>
-    /// <param name="kind">The kind.</param>
-    /// <param name="key">The key that answers.</param>
-    /// <param name="run">Whether it runs now, and who works.</param>
-    public static string CountdownWhy(DisturbanceKind kind, string key, CountdownRun run) => Join(
-        kind == DisturbanceKind.CasingBinds ? $"Press [{key}] to free your cut." : $"Press [{key}] to stop it for good.",
-        run != CountdownRun.YouWork ? Pauses(run)
-            : (kind == DisturbanceKind.CasingBinds ? "The countdown" : "It") + " runs while you hold [E]. Let go, and it pauses.",
-        AtZero(kind));
-
-    /// <summary>
-    /// The same with the tool in the bag: first out with it. The key that works must be let go for it, also when it is
-    /// a comrade's step that counts and one's own that is worked.
-    /// </summary>
-    public static string CountdownPackedWhy(DisturbanceKind kind, string takeOut, string key, CountdownRun run, bool holdsAnother = false) =>
-        Join(holdsAnother ? $"Let go of [{takeOut}]." : Pauses(run), $"Press [{takeOut}], then [{key}] to stop it.", AtZero(kind));
-
-    /// <summary>What to do about a countdown in a comrade's step: anyone at the silo can answer it.</summary>
-    public static string ComradesCountdownWhy(DisturbanceKind kind, string key) => Join(
-        kind == DisturbanceKind.CasingBinds
-            ? $"The shell has jammed your comrade's cut. You can free it: press [{key}]."
-            : $"Your comrade's lock counts down. You can stop it: press [{key}].",
-        AtZero(kind));
-
-    /// <summary>What a countdown does while something is moved: a swap pauses it, and so does letting go.</summary>
-    /// <param name="kind">The kind.</param>
-    /// <param name="swaps">Whether it is a swap.</param>
-    /// <param name="key">The key that answers once the move is done, or null when the move does not bring the answer.</param>
-    /// <param name="run">Whether it runs now, and who works.</param>
-    public static string CountdownMovingWhy(DisturbanceKind kind, bool swaps, string? key, CountdownRun run) => Join(
-        Counts(kind) + ".",
-        swaps ? "It pauses while you swap." : Pauses(run),
-        key is null ? string.Empty : $"Then press [{key}].");
-
-    /// <summary>What helps when the answer is not to be had: the quiet way has no disturbance.</summary>
-    /// <param name="kind">The kind.</param>
-    /// <param name="run">Whether it runs now, and who works; only the one who works chooses the way.</param>
-    /// <param name="comradeNear">Whether a comrade is at the silo, who can answer if they have the tool.</param>
-    public static string CountdownNoAnswerWhy(DisturbanceKind kind, CountdownRun run, bool comradeNear = false) => Join(
-        Counts(kind) + ".",
-        comradeNear && run != CountdownRun.OtherWorks ? "A comrade with the tool can stop it." : string.Empty,
-        run == CountdownRun.OtherWorks ? "Warn the one who works."
-            : kind == DisturbanceKind.CasingBinds ? "Mouse wheel to quiet, and it comes loose."
-            : "Mouse wheel to quiet, and it stops.",
-        run == CountdownRun.OtherWorks || comradeNear ? string.Empty : Pauses(run));
+    /// <summary>"the cutting torch is not packed".</summary>
+    public static string NotPacked(ThingKind tool) => $"the {CrateLook.Name(tool)} is not packed";
 
     /// <summary>"Pick up the cell pack".</summary>
     public static string PickUp(ThingKind kind) => "Pick up the " + CrateLook.Name(kind);
@@ -352,13 +324,13 @@ public static partial class GuiWords
         var sees = (notice.By & (Channels.Heat | Channels.Light)) != 0;
         if (alarm && !sees)
         {
-            return Text($"It is your alarm, for up to {Disturbances.AlarmSeconds} s. ") + AlarmHides(conditions);
+            return Text($"Your alarm gives you away, for up to {Disturbances.AlarmSeconds} s. ") + AlarmHides(conditions);
         }
 
         // One who works stands still, and is heard by the work.
         if (working is { } way && !sees)
         {
-            return "It is your work. " + (way == WorkWay.Quiet ? "Let go, and it goes silent." : Wheel(way));
+            return "Your work gives you away. " + (way == WorkWay.Quiet ? "Let go, and it goes silent." : Wheel(way));
         }
 
         if (notice.Who == NoticedBy.Player)
@@ -412,21 +384,6 @@ public static partial class GuiWords
         ToolAbility.FreezeTheCounter => "Stops the lock's countdown to its alarm.",
         ToolAbility.CoolTheCut => "Frees your cut when the shell jams it.",
         _ => "Has no use yet.",
-    };
-
-    private static string Counts(DisturbanceKind kind) =>
-        kind == DisturbanceKind.CasingBinds ? "The shell has jammed your cut" : "The lock counts down to an alarm";
-
-    private static string AtZero(DisturbanceKind kind) => kind == DisturbanceKind.CasingBinds
-        ? "At 0 the step starts over."
-        : Text($"At 0 an alarm sounds, heard {AlarmMetres(ChannelPercents.Neutral)} m away.");
-
-    // Whatever holds up the step holds up its countdown.
-    private static string Pauses(CountdownRun run) => run switch
-    {
-        CountdownRun.YouWork => "Let go of [E], and it pauses.",
-        CountdownRun.OtherWorks => string.Empty,
-        _ => "It pauses until you work again.",
     };
 
     private static long AlarmMetres(ChannelPercents conditions) => Metres(Disturbances.AlarmSound, Channels.Sound, conditions);

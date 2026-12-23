@@ -49,6 +49,12 @@ public enum GuiDo
     /// <summary>Works, for as long as it is held.</summary>
     Work,
 
+    /// <summary>Works on a step that someone else has begun, from its start: only a press made for it does.</summary>
+    TakeOver,
+
+    /// <summary>Nothing, while a comrade is at the step: a hold ends here, so that it never takes their step.</summary>
+    Wait,
+
     /// <summary>Gives the comrade the first thing in the bag.</summary>
     Give,
 
@@ -68,19 +74,10 @@ public enum GuiPlace
     /// <summary>Abilities: the bottom right.</summary>
     BottomRight,
 
-    /// <summary>Danger from the left.</summary>
-    LeftEdge,
+    /// <summary>Who notices the player: the top, in the middle, whichever side it comes from. An arrow says the side.</summary>
+    Danger,
 
-    /// <summary>Danger from the right.</summary>
-    RightEdge,
-
-    /// <summary>Danger from ahead.</summary>
-    TopEdge,
-
-    /// <summary>Danger from behind.</summary>
-    BottomEdge,
-
-    /// <summary>About the player and from no side: the top, in the middle.</summary>
+    /// <summary>What the game says for a moment: under the danger, or in its place when there is none.</summary>
     Top,
 
     /// <summary>Beside the target.</summary>
@@ -111,6 +108,24 @@ public sealed record GuiItem(
 {
     private static readonly char[] Spaces = [' ', '\n'];
 
+    /// <summary>What stands over the facts at the far end: how far off the danger of a countdown is heard; empty for nothing.</summary>
+    public string Reach { get; init; } = string.Empty;
+
+    /// <summary>What <see cref="Key"/> does, on a countdown: its title is the danger and not the way out. Empty for others.</summary>
+    public string Action { get; init; } = string.Empty;
+
+    /// <summary>What the key of <see cref="Action"/> does when it takes the tool out first; none when it answers.</summary>
+    public GuiDo KeyDoes { get; init; }
+
+    /// <summary>A line of its own under the facts: the way chosen and what it costs, or that the work goes by itself.</summary>
+    public string Aside { get; init; } = string.Empty;
+
+    /// <summary>The key that changes it, or empty.</summary>
+    public string AsideKey { get; init; } = string.Empty;
+
+    /// <summary>The side that it comes from, for the arrow; null for none.</summary>
+    public GuiSide? Side { get; init; }
+
     /// <summary>Whether the key is held and not tapped; it is said beside the key, and counts as a word.</summary>
     public bool Hold { get; init; }
 
@@ -136,7 +151,8 @@ public sealed record GuiItem(
     public bool Ready { get; init; }
 
     /// <summary>How many words are read, a number and its unit as two. A key is a mark and not a word, and so is a dot.</summary>
-    public int Words => (Hold ? 1 : 0) + Count(Title) + (Kind == GuiKind.Dots ? 0 : Facts.Sum(Count)) + Count(Why ?? string.Empty);
+    public int Words => (Hold ? 1 : 0) + Count(Title) + (Kind == GuiKind.Dots ? 0 : Facts.Sum(Count)) + Count(Why ?? string.Empty)
+        + Count(Reach) + Count(Action) + Count(Aside);
 
     private static int Count(string text) =>
         text.Split(Spaces, StringSplitOptions.RemoveEmptyEntries).Count(w => !w.StartsWith('['));

@@ -12,7 +12,7 @@ public static partial class GuiNow
     // The least of all, and not where the card says that the window holds on.
     private static Draft[] OfKeysElsewhere(GuiState state) =>
         state is { BagOpen: false, Word: null, KeysElsewhere: true, Silo: not { HeldForYou: true } }
-            ? [new(new(GuiKind.Word, GuiPlace.Top, string.Empty, GuiWords.KeysElsewhere, [], GuiWords.KeysElsewhereWhy, null))]
+            ? [new(new(GuiKind.Word, GuiPlace.Top, string.Empty, GuiWords.KeysElsewhere, [], GuiWords.KeysElsewhereWhy(state.CanHandOver), null))]
             : [];
 
     // A whole suit is worth a word only while someone is marked, and with Alt.
@@ -40,10 +40,13 @@ public static partial class GuiNow
 
     private static Draft OfAimedAt(AimedAt aimed) => new(new(
         GuiKind.Notice,
-        aimed.From is { } from ? EdgeOf(from.Side) : GuiPlace.Top,
+        GuiPlace.Danger,
         string.Empty,
         GuiWords.AimsAtYou,
         aimed.From is { } at ? [GuiWords.WhereAndHowFar(at.Side, at.Metres)] : [],
         GuiWords.AimsAtYouWhy,
-        null));
+        null)
+    {
+        Side = aimed.From?.Side,
+    });
 }

@@ -25,6 +25,8 @@ internal sealed class TwoAtACell
     private readonly long[] bagAtMs = new long[3];
     private readonly BackpackNow?[] bags = new BackpackNow?[3];
     private readonly bool[] holds = new bool[3];
+    private readonly EKey?[] keys = new EKey?[3];
+    private readonly bool[] keyIsDown = new bool[3];
     private uint turn;
 
     public TwoAtACell(SiloNumbers numbers)
@@ -59,10 +61,21 @@ internal sealed class TwoAtACell
 
     public void Hold(int player, bool held) => holds[player] = held;
 
+    /// <summary>
+    /// The key E of a player, down or up from now on, read as a client reads it: once a turn, against what that player's
+    /// own screen says. It decides whether work is held, and takes the tool out when the screen says that it does.
+    /// </summary>
+    public void Key(int player, bool down)
+    {
+        keys[player] ??= new EKey();
+        keyIsDown[player] = down;
+    }
+
     public void Run(int turns)
     {
         for (var i = 0; i < turns; i++)
         {
+            ReadKeys();
             turn++;
             foreach (var player in (int[])[1, 2])
             {
@@ -101,7 +114,25 @@ internal sealed class TwoAtACell
         (bags[player], bagAtMs[player]) = (cell.BackpackOf(player), turn * TurnMs);
     }
 
-    public SiloHere SiloOf(int player) => GuiMatch.StateOf(Sees(player)).Silo!;
+    /// <summary>The key 1 of a player, as a client reads it: it answers, or it takes the tool out first.</summary>
+    public void One(int player)
+    {
+        var state = StateOf(player);
+        var takesOut = GuiNow.OneDoes(Screen(player)) == GuiDo.TakeOut;
+        var pressed = NumbersPressed.Of(true, false, false, false, state.Carried.Any(c => c.Place == GearPlace.Tool), state, takesOut);
+        if (pressed.TakesOut)
+        {
+            Swap(player);
+        }
+        else if (pressed.Slot > 0)
+        {
+            var inHand = bags[player]!.Carried[Array.IndexOf(bags[player]!.Places!, (byte)GearPlace.Tool)].Id;
+            Assert.True(cell.TryUseAbility(player, inHand, (byte)pressed.Slot)!.Value.Answered);
+            Run(1);
+        }
+    }
+
+    public SiloHere SiloOf(int player) => StateOf(player).Silo!;
 
     /// <summary>The card or the countdown on a player's screen.</summary>
     public GuiItem Doing(int player) => Screen(player).Single(i => i.Kind is GuiKind.Card or GuiKind.Countdown);
@@ -110,9 +141,29 @@ internal sealed class TwoAtACell
 
     public string[] Steps(int player) => [.. Screen(player).Where(i => i.Kind == GuiKind.Steps).Select(i => $"{i.Title}: {string.Join(", ", i.Facts)}")];
 
+    private void ReadKeys()
+    {
+        foreach (var player in (int[])[1, 2])
+        {
+            if (keys[player] is not { } key)
+            {
+                continue;
+            }
+
+            var does = key.Look(keyIsDown[player], GuiNow.EDoes(Screen(player)), StateOf(player).Countdown is not null);
+            holds[player] = key.Works;
+            if (does == GuiDo.TakeOut)
+            {
+                Swap(player);
+            }
+        }
+    }
+
     private static int At(int player) => Silo.XCm + (player == 1 ? -200 : 200);
 
-    private IReadOnlyList<GuiItem> Screen(int player) => GuiNow.Of(GuiMatch.StateOf(Sees(player)), Learned.Nothing, false);
+    private IReadOnlyList<GuiItem> Screen(int player) => GuiNow.Of(StateOf(player), Learned.Nothing, false);
+
+    private GuiState StateOf(int player) => GuiMatch.StateOf(Sees(player));
 
     private ClientSees Sees(int player)
     {

@@ -53,6 +53,9 @@ public sealed record GuiState
     /// <summary>What the game says for a moment, or null.</summary>
     public Word? Word { get; init; }
 
+    /// <summary>Whether that window can hand them over with a key; else a click here is what is left.</summary>
+    public bool CanHandOver { get; init; } = true;
+
     /// <summary>Whether another window has the keys: then nothing on this screen is to be pressed now.</summary>
     public bool KeysElsewhere { get; init; }
 
@@ -132,6 +135,9 @@ public sealed record SiloHere(int StepsDone, WorkWay Way, int Ore)
 
     /// <summary>Whether the work goes on by itself, safely (K).</summary>
     public bool ByItself { get; init; }
+
+    /// <summary>Whether someone is seen so near that they would hear the step's safe way: no safe run begins then.</summary>
+    public bool SomeoneHears { get; init; }
 
     /// <summary>Whether the window goes on holding for the player who went to the other one.</summary>
     public bool HeldForYou { get; init; }
@@ -279,7 +285,7 @@ public enum WordKind
     /// <summary>The server has said nothing for a while; the number is the seconds.</summary>
     Silent,
 
-    /// <summary>The connection is lost.</summary>
+    /// <summary>There is no connection, and nothing tries for one; the number is 1 when there never was one.</summary>
     Lost,
 }
 

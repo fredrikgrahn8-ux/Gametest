@@ -105,6 +105,20 @@ public class GuiTableTests
             yield return ($"{name}: tool not packed, someone else works", counts with { Silo = At(i, WorkWay.Fast) with { Pause = JobPause.OtherHand } });
         }
 
+        // With a comrade at the silo no words promise that it waits for one who lets go.
+        var near = new GuiState { Countdown = new(DisturbanceKind.LockCountdown, 8), Silo = At(1, WorkWay.Fast) with { Working = true, SecondsDone = 17, Party = new(0b001, 0b100, true) } };
+        var letGo = near with { Silo = near.Silo! with { Working = false } };
+        yield return ("the lock counts, a comrade near: tool in hand", near with { Carried = [ToolInHand] });
+        yield return ("the lock counts, a comrade near: tool in the bag, empty hands", near with { Carried = [Tool] });
+        yield return ("the lock counts, a comrade near: tool in the bag, the other in hand", near with { Carried = [TorchInHand, Tool] });
+        yield return ("the lock counts, a comrade near: tool on its way, a swap", near with { Carried = [TorchInHand, Tool], Coming = new(ThingKind.Tool, 3) { Swaps = true } });
+        yield return ("the lock counts, a comrade near: tool on its way to an empty hand", near with { Carried = [Tool], Coming = new(ThingKind.Tool, 2) });
+        yield return ("the lock counts, a comrade near: E let go, tool in hand", letGo with { Carried = [ToolInHand] });
+        yield return ("the lock counts, a comrade near: E let go, tool in the bag", letGo with { Carried = [Tool] });
+        yield return ("the lock counts: no time to take the tool out", near with { Countdown = new(DisturbanceKind.LockCountdown, 2), Carried = [Tool] });
+        yield return ("the lock is worked with a comrade near", new() { Silo = near.Silo! with { SecondsDone = 9 }, Carried = [ToolInHand] });
+        yield return ("the other window has the keys, and no key hands them over", new() { KeysElsewhere = true, CanHandOver = false });
+
         yield return ("a swap", new() { Carried = [TorchInHand, Tool], Coming = new(ThingKind.Tool, 3) { Swaps = true } });
         yield return ("a tool to an empty hand", new() { Carried = [Tool], Coming = new(ThingKind.Tool, 3) });
         yield return ("a tool into the bag", new() { Carried = [ToolInHand], Coming = new(ThingKind.Tool, 3) { To = GearPlace.None } });
@@ -243,6 +257,7 @@ public class GuiTableTests
             yield return ($"{kind}", new() { Word = new(kind) });
         }
 
+        yield return ("no server ever answered", new() { Word = new(WordKind.Lost, GuiWords.NeverAnswered) });
         yield return ("the server is silent", new() { Word = new(WordKind.Silent, 12) });
         yield return ("the server is silent for long", new() { Word = new(WordKind.Silent, 95) });
     }
@@ -267,9 +282,12 @@ public class GuiTableTests
     private static string Line(GuiItem item)
     {
         var key = item.Key.Length > 0 ? $"{(item.Hold ? "hold " : string.Empty)}[{item.Key}] " : string.Empty;
-        var says = string.Join(", ", ((string[])[item.Title, .. item.Facts]).Where(s => s.Length > 0));
+        var says = item.Action.Length > 0 || item.Kind == GuiKind.Countdown ? Said() + (item.Action.Length > 0 ? $" -> {key}{item.Action}" : string.Empty) : key + Said();
+        says += item.Aside.Length > 0 ? $" / {(item.AsideKey.Length > 0 ? $"[{item.AsideKey}] " : string.Empty)}{item.Aside}" : string.Empty;
         var line = item.Progress is { } p ? string.Create(CultureInfo.InvariantCulture, $" (line {Math.Round(p * 100)})") : string.Empty;
-        return $"{item.Kind} {item.Place} {{{item.Words}}} {key}{says}{line}{(item.Why is null ? string.Empty : " // " + item.Why)}{(item.HasMore ? " (more)" : string.Empty)}";
+        return $"{item.Kind} {item.Place} {{{item.Words}}} {says}{line}{(item.Side is { } side ? $" <{side}>" : string.Empty)}{(item.Why is null ? string.Empty : " // " + item.Why)}{(item.HasMore ? " (more)" : string.Empty)}";
+
+        string Said() => string.Join(", ", ((string[])[item.Title, item.Reach, .. item.Facts]).Where(s => s.Length > 0));
     }
 
     private static Learned Known(GuiState state) => Enumerable.Range(0, Learned.FirstTimes).Aggregate(
