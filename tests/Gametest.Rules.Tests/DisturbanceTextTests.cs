@@ -330,4 +330,39 @@ public class DisturbanceTextTests
 
         Assert.Equal(78, longest);
     }
+
+    [Fact]
+    public void TheRepairsCountdownIsAheadInItsLastStep()
+    {
+        Assert.Equal(
+            [
+                "repair step 3, safe: the lock counts toward an alarm at 20 s (the lock is worn 30 %)",
+                "10 s to answer: Freeze the Counter (breaching tool), or the alarm goes off",
+            ],
+            DisturbanceText.RepairAhead(2, WorkWay.Safe));
+        Assert.Equal(["repair step 3, quiet: nothing disturbs it"], DisturbanceText.RepairAhead(2, WorkWay.Quiet));
+        Assert.Equal(["repair step 1, fast: nothing disturbs it"], DisturbanceText.RepairAhead(0, WorkWay.Fast));
+        Assert.Empty(DisturbanceText.RepairAhead(3, WorkWay.Safe));
+        Assert.Equal(
+            ["repair step 3: the lock's countdown was answered"],
+            DisturbanceText.RepairAhead(2, WorkWay.Safe, DisturbanceKind.LockCountdown, DisturbancePhase.Answered));
+        Assert.Equal(
+            ["repair step 3: the alarm went off; nothing more counts"],
+            DisturbanceText.RepairAhead(2, WorkWay.Safe, DisturbanceKind.LockCountdown, DisturbancePhase.WentOff));
+        Assert.Equal(
+            DisturbanceText.RepairAhead(2, WorkWay.Safe),
+            DisturbanceText.RepairAhead(2, WorkWay.Safe, DisturbanceKind.LockCountdown, DisturbancePhase.Counting));
+    }
+
+    [Fact]
+    public void TheRepairsDisturbanceLinesFit()
+    {
+        var came = DisturbanceText.RepairLine(99, 3, WorkWay.Fast, DisturbanceKind.LockCountdown, DisturbanceChange.Came);
+        Assert.Equal("disturbance: player 99, repair 3, fast: the lock counts toward an alarm", came);
+        Assert.Equal(71, came.Length);
+        var gone = DisturbanceText.RepairLine(99, 3, WorkWay.Safe, DisturbanceKind.LockCountdown, DisturbanceChange.Gone);
+        Assert.Equal("disturbance: player 99, repair 3, safe: the lock's countdown is gone", gone);
+        Assert.True(came.Length <= 72 && gone.Length <= 72);
+        Assert.Throws<ArgumentOutOfRangeException>(() => DisturbanceText.RepairLine(99, 3, WorkWay.Fast, DisturbanceKind.LockCountdown, DisturbanceChange.WentOff));
+    }
 }

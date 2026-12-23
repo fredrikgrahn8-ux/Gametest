@@ -301,39 +301,7 @@ public sealed class CellHost
             toPlayers.Add((playerId, true, message));
         }
 
-        foreach (var (playerId, step, way, oreLost) in cell.Finished)
-        {
-            log.WriteLine(oreLost >= 1
-                ? string.Create(CultureInfo.InvariantCulture, $"work: player {playerId} done step {step} of the silo, {WorkWays.Name(way)}; {oreLost} ore lost")
-                : string.Create(CultureInfo.InvariantCulture, $"work: player {playerId} done step {step} of the silo, {WorkWays.Name(way)}"));
-        }
-
-        // A change of the silo's hand, after the steps done: the first hand the silo ever has gets no line.
-        foreach (var change in cell.HandsChanged)
-        {
-            log.WriteLine(JobText.HandLine(change, ServerTurnsPerSecond));
-        }
-
-        // A change of a safe run, after the changes of hands: a stop first, then the asks in ascending player id.
-        foreach (var change in cell.SafelyChanged)
-        {
-            log.WriteLine(JobText.SafelyLine(change));
-        }
-
-        // A countdown that came is the row of its step and way, so the comes line tells that row's own seconds.
-        foreach (var (playerId, step, way, kind, change) in cell.Disturbed)
-        {
-            log.WriteLine(change switch
-            {
-                DisturbanceChange.Came => string.Create(
-                    CultureInfo.InvariantCulture,
-                    $"disturbance: player {playerId}, step {step} of the silo, {WorkWays.Name(way)}: {DisturbanceText.Came(Disturbances.In(step - 1, way, cell.SiloNumbers)!)}"),
-                DisturbanceChange.Gone => string.Create(
-                    CultureInfo.InvariantCulture,
-                    $"disturbance: player {playerId}, step {step} of the silo, {WorkWays.Name(way)}: {DisturbanceText.Name(kind)} is gone"),
-                _ => string.Create(CultureInfo.InvariantCulture, $"disturbance: player {playerId} did not answer {DisturbanceText.Name(kind)}: {DisturbanceText.Consequence(kind, step)}{Missing(playerId, kind)}"),
-            });
-        }
+        LogWork();
 
         SendWorld(turn, toPlayers);
 
@@ -410,10 +378,11 @@ public sealed class CellHost
 
     /// <summary>
     /// The ledger's answers that came since the last turn: each booking reply settles its booking, and the cell applies
-    /// the ones for its things (<see cref="Cell.Settle"/>), its lumps (<see cref="Cell.SettleLump"/>) and its losses of
-    /// ore (<see cref="Cell.SettleOre"/>); each things answer is taken with the turn it was asked in
-    /// (<see cref="Cell.TakeThings"/>). Every member whose backpack changed, or whose action was refused, is told. Each
-    /// load answer of the saving service is given to the cell (<see cref="Cell.TakeSave"/>) and logged.
+    /// the ones for its things (<see cref="Cell.Settle"/>), its lumps (<see cref="Cell.SettleLump"/>), its losses of
+    /// ore (<see cref="Cell.SettleOre"/>) and its takes of ore (<see cref="Cell.SettleTake"/>); each things answer is
+    /// taken with the turn it was asked in (<see cref="Cell.TakeThings"/>). Every member whose backpack changed, or whose
+    /// action was refused, is told. Each load answer of the saving service is given to the cell
+    /// (<see cref="Cell.TakeSave"/>) and logged.
     /// </summary>
     private void TakeLedgerReplies(uint turn, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
     {
@@ -450,6 +419,16 @@ public sealed class CellHost
                     if (oreBooked)
                     {
                         log.WriteLine(string.Create(CultureInfo.InvariantCulture, $"ore: {ore} ore lost from the silo booked"));
+                    }
+                }
+
+                // And a take of ore by the hands that lifted it; refused, what they hold is not taken back (Ruling 4).
+                if (cell.SettleTake(reply.Key, outcome, resent) is { } taken)
+                {
+                    thing = true;
+                    if (oreBooked)
+                    {
+                        log.WriteLine(JobText.TakeBookedLine(taken));
                     }
                 }
 
@@ -522,6 +501,77 @@ public sealed class CellHost
         loadsToAsk.Clear();
     }
 
+    /// <summary>
+    /// Says in the log what this turn's work did to the silo: steps done, ore taken, hands and safe runs changed,
+    /// disturbances, and the lock broken or mended, in that order.
+    /// </summary>
+    private void LogWork()
+    {
+        var repair = cell.WorkedJob == JobKind.Repair;
+        foreach (var (playerId, step, way, oreLost) in cell.Finished)
+        {
+            log.WriteLine(repair
+                ? JobText.RepairDoneLine(playerId, step, way)
+                : oreLost >= 1
+                ? string.Create(CultureInfo.InvariantCulture, $"work: player {playerId} done step {step} of the silo, {WorkWays.Name(way)}; {oreLost} ore lost")
+                : string.Create(CultureInfo.InvariantCulture, $"work: player {playerId} done step {step} of the silo, {WorkWays.Name(way)}"));
+        }
+
+        // The ore the lifting hands took at the lift's finish, after the steps done.
+        foreach (var (playerId, ore, oneAnchor) in cell.Taken)
+        {
+            log.WriteLine(JobText.TakeLine(playerId, ore, oneAnchor));
+        }
+
+        // A change of the silo's hand, after the steps done: the first hand the silo ever has gets no line.
+        foreach (var change in cell.HandsChanged)
+        {
+            log.WriteLine(JobText.HandLine(change, ServerTurnsPerSecond, cell.WorkedJob));
+        }
+
+        // A change of a safe run, after the changes of hands: a stop first, then the asks in ascending player id.
+        foreach (var change in cell.SafelyChanged)
+        {
+            log.WriteLine(JobText.SafelyLine(change, cell.WorkedJob));
+        }
+
+        // A countdown that came is the row of its step and way, so the comes line tells that row's own seconds.
+        foreach (var (playerId, step, way, kind, change) in cell.Disturbed)
+        {
+            log.WriteLine(DisturbanceLine(repair, playerId, step, way, kind, change));
+        }
+
+        if (cell.LockBrokenBy >= 1)
+        {
+            log.WriteLine(JobText.LockBrokeLine(cell.LockBrokenBy));
+        }
+
+        if (cell.LockMended is { } mended)
+        {
+            log.WriteLine(JobText.LockMendedLine(mended));
+        }
+    }
+
+    // The log line of a disturbance change: the repair's own, except for a countdown that was answered or let go.
+    private string DisturbanceLine(bool repair, int playerId, int step, WorkWay way, DisturbanceKind kind, DisturbanceChange change)
+    {
+        if (repair && change != DisturbanceChange.WentOff)
+        {
+            return DisturbanceText.RepairLine(playerId, step, way, kind, change);
+        }
+
+        return change switch
+        {
+            DisturbanceChange.Came => string.Create(
+                CultureInfo.InvariantCulture,
+                $"disturbance: player {playerId}, step {step} of the silo, {WorkWays.Name(way)}: {DisturbanceText.Came(Disturbances.In(step - 1, way, cell.SiloNumbers)!)}"),
+            DisturbanceChange.Gone => string.Create(
+                CultureInfo.InvariantCulture,
+                $"disturbance: player {playerId}, step {step} of the silo, {WorkWays.Name(way)}: {DisturbanceText.Name(kind)} is gone"),
+            _ => string.Create(CultureInfo.InvariantCulture, $"disturbance: player {playerId} did not answer {DisturbanceText.Name(kind)}: {DisturbanceText.Consequence(kind, step)}{Missing(playerId, kind)}"),
+        };
+    }
+
     // What the unanswered line adds about the answering tool, read in the same turn: not packed, in the backpack, still
     // coming to hand, or nothing when it was in hand.
     private string Missing(int playerId, DisturbanceKind kind)
@@ -567,9 +617,10 @@ public sealed class CellHost
     /// The bookings: in the first turn the preset's crates are placed (each cell server sends them, the first is booked,
     /// the rest are Duplicate), and a cell with the silo fills it (<see cref="ThingBookings.FillSilo"/>, likewise); with
     /// the ledger trial, this turn's trial bookings for the members; the lumps the lamps burned (<see cref="Cell.Lumps"/>),
-    /// within the outbox's room; the ore the silo lost (<see cref="Cell.OreLosses"/>); then what is due is sent, the
-    /// unanswered ones again with their key. A failed send is not a failure: the booking is due again in a second. Every 10 s, once a lump has
-    /// been settled, the burn is logged.
+    /// within the outbox's room; the ore the silo lost (<see cref="Cell.OreLosses"/>) and the ore taken from it
+    /// (<see cref="Cell.OreTakes"/>); then what is due is sent, the unanswered ones again with their key. A failed
+    /// send is not a failure: the booking is due again in a second. Every 10 s, once a lump has been settled, the
+    /// burn is logged.
     /// </summary>
     private async Task BookAsync(uint turn, CancellationToken cancellation)
     {
@@ -628,6 +679,12 @@ public sealed class CellHost
         foreach (var loss in cell.OreLosses(turn, server, fence))
         {
             bookings.Add(loss, now);
+        }
+
+        // The ore the lifting hands took this turn, after the losses, one booking each.
+        foreach (var take in cell.OreTakes(turn, server, fence))
+        {
+            bookings.Add(take, now);
         }
 
         await SendBookingsAsync(now, cancellation).ConfigureAwait(false);

@@ -188,4 +188,36 @@ public class DisturbancesTests
         Assert.Equal(1, new SiloNumbers(30, 1).CasingWallMm);
         Assert.Equal(12, new SiloNumbers(30, 12).CasingWallMm);
     }
+
+    [Fact]
+    public void TheRepairsCountdownIsInItsLastStep()
+    {
+        var rows = Disturbances.OfLockRepair(Silo.Numbers);
+        var row = Assert.Single(rows);
+        Assert.Equal(DisturbanceKind.LockCountdown, row.Kind);
+        Assert.Equal(2, row.Step);
+        Assert.Equal([WorkWay.Fast, WorkWay.Safe], row.Ways);
+        Assert.Equal(50, row.StartPercent);
+        Assert.Equal(Disturbances.CountdownSeconds, row.CountdownSeconds);
+        Assert.Equal(ToolAbility.FreezeTheCounter, row.Answer);
+
+        Assert.Equal(row, Disturbances.InLockRepair(2, WorkWay.Fast, Silo.Numbers));
+        Assert.Equal(row, Disturbances.InLockRepair(2, WorkWay.Safe, Silo.Numbers));
+        Assert.Null(Disturbances.InLockRepair(2, WorkWay.Quiet, Silo.Numbers));
+        Assert.Null(Disturbances.InLockRepair(0, WorkWay.Fast, Silo.Numbers));
+        Assert.Null(Disturbances.InLockRepair(1, WorkWay.Safe, Silo.Numbers));
+        Assert.Empty(Disturbances.OfLockRepair(new SiloNumbers(50, 12)));
+        Assert.Single(Disturbances.OfLockRepair(new SiloNumbers(49, 12)));
+        Assert.Throws<ArgumentNullException>(() => Disturbances.OfLockRepair(null!));
+
+        var safe = Disturbances.ForLockRepair(2, WorkWay.Safe);
+        Assert.Equal(row, safe);
+        Assert.Equal(200, safe!.StartTurn(40, 10));
+        Assert.Equal(300, safe.EndTurn(40, 10));
+        var fast = Disturbances.ForLockRepair(2, WorkWay.Fast);
+        Assert.Equal(125, fast!.StartTurn(25, 10));
+        Assert.Equal(225, fast.EndTurn(25, 10));
+        Assert.True(fast.EndTurn(25, 10) < LockRepair.Steps[2].Fast.Turns(10));
+        Assert.True(safe.EndTurn(40, 10) < LockRepair.Steps[2].Safe.Turns(10));
+    }
 }

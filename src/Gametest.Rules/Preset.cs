@@ -34,6 +34,9 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
     /// <summary>Whether the world has the silo (<see cref="Gametest.Logic.Work.Silo"/>); the preset's "silo".</summary>
     public bool Silo { get; init; }
 
+    /// <summary>Whether the silo's lock can break and be repaired (<see cref="Cell.Repairs"/>); the preset's "repair". Needs the silo.</summary>
+    public bool Repair { get; init; }
+
     /// <summary>
     /// The crates lying on the ground at the start, each the recipe its "recipe" names ("first", the default, or "heavy"), ids 1, 2, ... in the order of
     /// the preset's "crates"; none when it has no such key.
@@ -70,6 +73,11 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
             throw new InvalidDataException("The preset has both a border and a corner; it can have only one.");
         }
 
+        if (file.Repair && !file.Silo)
+        {
+            throw new InvalidDataException("The preset has the repair but no silo; the repair needs the silo.");
+        }
+
         var cellManager = file.CellManager is { } c ? c.ToSettings() : new CellManagerSettings();
         cellManager.Check();
         var clock = file.Clock is { } k ? k.ToClock() : PresetClock.Default;
@@ -92,6 +100,7 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
             Clock = clock,
             WorkSites = file.WorkSites,
             Silo = file.Silo,
+            Repair = file.Repair,
             Crates = [.. (file.Crates ?? []).Select((c, i) => (i + 1, c.XCm, c.ZCm, ParseRecipe(c.Recipe, i + 1)))],
             Charges = [.. (file.Crates ?? []).Select((c, i) => (Id: i + 1, ChargeWh: ParseCharge(c, i + 1))).Where(c => c.ChargeWh >= 0)],
         };
@@ -136,7 +145,7 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
         _ => throw new InvalidDataException($"Place {placeNumber} of the preset has the helmet \"{helmet}\"; it can be simple or sensor."),
     };
 
-    private sealed record PresetFile(string? Name, List<PlaceFile>? Places, BorderFile? Border, CornerFile? Corner, bool ShowBorder, CellManagerFile? CellManager, ClockFile? Clock, WeatherFile? Weather, bool WorkSites, bool Silo, List<CrateFile>? Crates);
+    private sealed record PresetFile(string? Name, List<PlaceFile>? Places, BorderFile? Border, CornerFile? Corner, bool ShowBorder, CellManagerFile? CellManager, ClockFile? Clock, WeatherFile? Weather, bool WorkSites, bool Silo, List<CrateFile>? Crates, bool Repair);
 
     // A crate's "recipe": "first" or "heavy", in lower case; a missing one is first, any other value is refused.
     private static CrateRecipe ParseRecipe(string? recipe, int crateNumber) => recipe switch

@@ -330,6 +330,51 @@ public class CellSiloHandTests
     }
 
     [Fact]
+    public void TheHandThatFinishedAStepGoesOnWithTheNext()
+    {
+        // Member 2 works the casing alone, member 1 holds F from turn 300: when the casing ends, 2 goes on with the
+        // lock and 1 waits, although its id is lower.
+        var cell = Pair();
+        var log = Steps(cell, 1, 299, One(false), Two());
+        Steps(cell, 300, 450, One(), Two(), log);
+
+        Assert.Equal([(400u, (2, 1, WorkWay.Fast, 0))], log.Finished);
+        Assert.Empty(log.Hands);
+        Assert.Equal(2, cell.SiloHand);
+        Assert.True(cell.JobOf(2)!.Working);
+        Assert.Equal(50, cell.JobOf(2)!.TurnsIntoStep);
+        Assert.False(cell.JobOf(1)!.Working);
+        Assert.Equal((byte)JobPause.OtherHand, cell.JobOf(1)!.Pause);
+        Assert.True(cell.JobOf(1)!.OtherHand);
+    }
+
+    [Fact]
+    public void AHandThatFinishedAStepKeepsTheNextWhileItCannotWork()
+    {
+        // Member 1 finishes the casing at 400; from 401 it walks to and fro within reach with F held while member 2
+        // holds F: the lock waits for 1, and 2 does not take it.
+        var cell = Pair();
+        var log = Steps(cell, 1, 400, One(), Two(false));
+        for (var turn = 401u; turn <= 420; turn++)
+        {
+            Step(cell, turn, One(x: AtX + (turn % 2 == 1 ? 30 : 0)), Two(), log);
+            Assert.Equal((byte)JobPause.NotStill, cell.JobOf(1)!.Pause);
+            Assert.Equal((byte)JobPause.OtherHand, cell.JobOf(2)!.Pause);
+            Assert.False(cell.JobOf(2)!.Working);
+        }
+
+        Assert.Equal([(400u, (1, 1, WorkWay.Fast, 0))], log.Finished);
+        Assert.Empty(log.Hands);
+        Assert.Equal(1, cell.SiloHand);
+        Assert.Equal(0, cell.JobOf(1)!.TurnsIntoStep);
+
+        // Member 1 stands still again and goes on with the lock.
+        Step(cell, 421, One(), Two(), log);
+        Assert.Empty(log.Hands);
+        Assert.Equal(1, cell.JobOf(1)!.TurnsIntoStep);
+    }
+
+    [Fact]
     public void TheSameHandGoesOnAfterAnyPause()
     {
         var cell = Pair();

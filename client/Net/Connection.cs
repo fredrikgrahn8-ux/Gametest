@@ -37,6 +37,9 @@ public sealed class Connection : IDisposable
 
     public event Action<IMessage>? Received;
 
+    /// <summary>Whether there is a gateway to send to: not before <see cref="Connect"/>, nor once refused or lost.</summary>
+    public bool IsUp => peer is not null;
+
     /// <summary>The payload bytes received so far, every message's encoded length; transport headers are not counted.</summary>
     public long BytesReceived { get; private set; }
 
