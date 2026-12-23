@@ -35,6 +35,11 @@ public static class Locker
         return player > LastPlayer ? [] : [.. Recipes.Select((recipe, i) => (FirstId + (player * IdsPerPlayer) + i + 1, recipe))];
     }
 
+    /// <summary>The player whose locker a thing lay in at the start, told from its id alone; 0 for any other id.</summary>
+    /// <param name="thingId">The thing's id.</param>
+    /// <returns>The player, or 0.</returns>
+    public static int PlayerOf(int thingId) => RecipeOf(thingId) is null ? 0 : (thingId - FirstId) / IdsPerPlayer;
+
     /// <summary>The recipe of a thing from a locker, told from its id alone; null for any other id.</summary>
     /// <param name="thingId">The thing's id.</param>
     /// <returns>The recipe, or null.</returns>

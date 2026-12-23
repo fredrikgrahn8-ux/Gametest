@@ -1749,7 +1749,7 @@ public sealed partial class Cell
         }
 
         var thing = inReach[index];
-        if (FitFor(playerId, thing.Recipe) is { } full)
+        if ((TooManyAlong(playerId, thing.Id) ?? FitFor(playerId, thing.Recipe)) is { } full)
         {
             return ThingAction.Refused(full);
         }
@@ -1805,7 +1805,7 @@ public sealed partial class Cell
         }
 
         var id = thingId > 0 ? thingId : member.Carried.First(c => !pending.ContainsKey(c));
-        if (recipes.TryGetValue(id, out var recipe) && FitFor(toPlayer, recipe) is { } full)
+        if ((TooManyAlong(toPlayer, id) ?? (recipes.TryGetValue(id, out var recipe) ? FitFor(toPlayer, recipe) : null)) is { } full)
         {
             return ThingAction.Refused(full);
         }

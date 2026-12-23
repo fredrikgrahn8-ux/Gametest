@@ -41,7 +41,7 @@ public sealed partial class Cell
             return ThingAction.Refused(ThingRefusal.NotFree);
         }
 
-        var refusal = takeOut ? RefusesOut(playerId, member, thingId) : thingId < 1 ? ThingRefusal.NotYours : CarriedOne(member, thingId);
+        var refusal = takeOut ? RefusesOut(playerId, thingId) : thingId < 1 ? ThingRefusal.NotYours : CarriedOne(member, thingId);
         if (refusal is { } refused)
         {
             return ThingAction.Refused(refused);
@@ -80,15 +80,14 @@ public sealed partial class Cell
     }
 
     // Why a thing does not come out of a member's locker; null when it may.
-    private ThingRefusal? RefusesOut(int playerId, Member member, int thingId)
+    private ThingRefusal? RefusesOut(int playerId, int thingId)
     {
         if (!inLockers.TryGetValue(thingId, out var whose) || whose != playerId)
         {
             return ThingRefusal.NotYours;
         }
 
-        var coming = pending.Values.Count(p => p.Gains && p.Receiver == playerId);
-        return member.Carried.Count + coming >= Locker.MostAlong ? ThingRefusal.EnoughAlong : FitFor(playerId, recipes[thingId]);
+        return TooManyAlong(playerId, thingId) ?? FitFor(playerId, recipes[thingId]);
     }
 
     // A thing whose recipe this cell knows: one of the preset's, or in a world with the outpost one from a locker or the vault, whose
