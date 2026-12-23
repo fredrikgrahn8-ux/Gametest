@@ -295,7 +295,6 @@ internal sealed partial class LandAlbum : Node3D
         }
 
         people.ForEach(p => p.GetNode<Label3D>("Id").Visible = !words.Contains("unnamed"));
-        outpost.ShowWords(!words.Contains("unnamed"));
         // The rules' heading is from the drawn north that is the other way round: a compass is easier to write.
         var pose = Gametest.Rules.Camera.CameraRig.Pose(
             feet.X, feet.Y, feet.Z, 180 - heading, Number(Given(words, "aside") ?? "0"), Given(words, "pitch") is { } pitch ? Number(pitch) : Gametest.Rules.Camera.CameraRig.DefaultPitchDegrees, Given(words, "distance") is { } distance ? Number(distance) : Gametest.Rules.Camera.CameraRig.DefaultDistanceMetres,

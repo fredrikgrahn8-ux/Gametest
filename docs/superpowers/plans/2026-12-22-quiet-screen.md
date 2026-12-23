@@ -64,8 +64,9 @@
 ## Part 2: the card at the silo (after the queue)
 
 ### Task 4: E at the silo
-- [ ] The match gives `GuiState` from what it knows; the card, the countdown and the dots take the place of the silo's panel, the work line, the disturbance line, the ability bar and the hands' line. E works, held; the wheel chooses the way near the silo; abilities move from 2 and 3 to 1 and 2. The old lines and the old keys stay behind the preset setting `oldLines`, on in the presets whose sentences quote them.
-- [ ] Rehearsed with two real clients, one person and one keyboard. Sentences drafted, each playable by one person.
+- [x] The match gives `GuiState` from what it knows (`GuiMatch`, from `ClientSees`); the card, the countdown, the steps, the words of the moment and the dots take the place of the old lines, which F3 brings back whole. E works, held; the wheel chooses the way at the silo; 1 and 2 are the abilities. The old keys go on working beside them (ruled 23 December 2026, instead of a preset's `oldLines`).
+- [x] Rehearsed with two real clients, one person and one keyboard: with E, the wheel and 1 alone, and with the old keys and F3.
+- [ ] Sentences drafted, each playable by one person.
 
 ### Task 5: The test that counts
 - [ ] A preset where a new person starts 30 m from the silo with both tools in the bag. The owner watches and helps with nothing, and writes down where it stops, in the form below. What stopped is mended, and a second new person tries.

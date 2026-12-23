@@ -59,7 +59,7 @@ public partial class GuiBackdrop : Control
         }
     }
 
-    /// <summary>Shows what is behind one of the twelve moments.</summary>
+    /// <summary>Shows what is behind one of the twelve moments, or behind one that stands on its still.</summary>
     /// <param name="moment">The moment's place in <see cref="GuiStates.All"/>.</param>
     /// <param name="behind">What to draw.</param>
     internal void Show(int moment, GuiBehind behind)

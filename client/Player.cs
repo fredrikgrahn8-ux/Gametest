@@ -86,6 +86,12 @@ public partial class Player : Node3D
         }
     }
 
+    /// <summary>Whether the name stands over the head: the own one says nothing with the quiet screen.</summary>
+    public bool ShowsName
+    {
+        set => GetNode<Label3D>("Id").Visible = value;
+    }
+
     /// <summary>The speed the body is shown at, in metres per second: its movement and pace follow it.</summary>
     public double ShownSpeed
     {

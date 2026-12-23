@@ -6,12 +6,11 @@ using Godot;
 namespace Gametest.Client;
 
 /// <summary>
-/// The outpost drawn as plainly as can be: one labelled box for each of its places and a thin white line on the
+/// The outpost drawn as plainly as can be: one box for each of its places and a thin white line on the
 /// ground round the town. Place-holders until the outpost is built; the rules know nothing of them.
 /// </summary>
 public partial class OutpostView : Node3D
 {
-    private const float LabelAboveTopMetres = 0.4f;
     private const float WorldHalfMetres = 2_000f;
     private const float LiftMetres = 0.04f;
     private const int RingPieces = 96;
@@ -31,7 +30,7 @@ public partial class OutpostView : Node3D
     private float seenOver;
     private float lineLit = 1;
 
-    /// <summary>Builds the boxes, their labels and the line; the boxes are hidden until they stand on the ground.</summary>
+    /// <summary>Builds the boxes and the line; the boxes are hidden until they stand on the ground.</summary>
     public override void _Ready()
     {
         foreach (var spot in Outpost.Spots)
@@ -44,19 +43,6 @@ public partial class OutpostView : Node3D
                 MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.55f, 0.52f, 0.48f) },
                 Visible = false,
             };
-            box.AddChild(new Label3D
-            {
-                Name = "Label",
-                Text = OutpostText.Name(spot.Place),
-                Position = Vector3.Up * ((size.Y / 2) + LabelAboveTopMetres),
-                Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
-                FixedSize = true,
-                PixelSize = 0.0008f,
-                FontSize = 32,
-                OutlineSize = 8,
-                Modulate = Colors.White,
-                NoDepthTest = true,
-            });
             AddChild(box);
             boxes[spot.Place] = box;
         }
@@ -66,7 +52,7 @@ public partial class OutpostView : Node3D
     }
 
     /// <summary>
-    /// The places have their forms and the boxes are not seen, but their words are; and the line round the town is seen past grass that is so high and lit by so much.
+    /// The places have their forms and the boxes are not seen; and the line round the town is seen past grass that is so high and lit by so much.
     /// </summary>
     internal void ShowForms(bool have, float grassMetres, float lit)
     {
@@ -85,15 +71,6 @@ public partial class OutpostView : Node3D
         {
             lineLit = lit;
             line.Light(lit);
-        }
-    }
-
-    /// <summary>The words over the places are seen or not: for pictures.</summary>
-    internal void ShowWords(bool on)
-    {
-        foreach (var box in boxes.Values)
-        {
-            box.GetNode<Label3D>("Label").Visible = on;
         }
     }
 

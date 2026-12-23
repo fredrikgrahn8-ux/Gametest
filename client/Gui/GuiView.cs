@@ -66,6 +66,9 @@ public partial class GuiView : Control
     /// <summary>The marks that are on the screen or on their way there.</summary>
     internal IEnumerable<GuiMark> Marks => shown.Values.Where(s => s.Wanted && !hidden.Contains(s.Mark.Part)).Select(s => s.Mark);
 
+    /// <summary>The marks that are on their way out.</summary>
+    internal IEnumerable<GuiMark> Going => shown.Values.Where(s => !s.Wanted).Select(s => s.Mark);
+
     public override void _Ready()
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -157,12 +160,7 @@ public partial class GuiView : Control
         }
 
         var marks = GuiLayout.Of(items, Size, target);
-        var names = marks.Select(m => (m.Part, m.Name)).ToHashSet();
-        foreach (var (key, mark) in shown)
-        {
-            mark.Wanted &= names.Contains(key);
-        }
-
+        Leave(marks);
         foreach (var mark in marks)
         {
             if (shown.TryGetValue((mark.Part, mark.Name), out var there))
@@ -184,6 +182,21 @@ public partial class GuiView : Control
         else
         {
             Redraw();
+        }
+    }
+
+    // What is gone fades, but never through what comes in its place: then it is away before that is seen.
+    private void Leave(IReadOnlyList<GuiMark> marks)
+    {
+        var names = marks.Select(m => (m.Part, m.Name)).ToHashSet();
+        var parts = marks.Select(m => m.Part).ToHashSet();
+        foreach (var (key, mark) in shown.Where(s => !names.Contains(s.Key)).ToList())
+        {
+            mark.Wanted = false;
+            if (parts.Contains(key.Part) || marks.Any(m => m.Box.Intersects(mark.Mark.Box)))
+            {
+                shown.Remove(key);
+            }
         }
     }
 

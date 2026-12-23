@@ -6,19 +6,15 @@ using Godot;
 namespace Gametest.Client;
 
 /// <summary>
-/// All of the outpost in the match, in the plain way of the old panels: its boxes and its line on the ground, and its
-/// lines of words. The match hands it what comes and asks nothing back but whether a key was its own; every word is
-/// <see cref="OutpostText"/>'s. It shows nothing in a world without the outpost.
+/// The outpost in the match: its boxes and its line on the ground, its keys, and what is known of it. The match hands it
+/// what comes. What it says on the screen is the quiet screen's (<see cref="Rules.Gui.TownHere"/>); in the log it says the
+/// same at more length, in <see cref="OutpostText"/>'s words. It does nothing in a world without the outpost.
 /// </summary>
 public partial class OutpostHud : Node
 {
-    private const ulong ToldShownMs = 5_000;
+    private const int RowsWithKeys = 8;
 
     private OutpostView view = null!;
-    private Label zoneLine = null!;
-    private Label toldLine = null!;
-    private Label cardLines = null!;
-    private Label purseLine = null!;
     private OutpostNow? now;
     private int ore;
     private int playerId;
@@ -27,9 +23,9 @@ public partial class OutpostHud : Node
     private EveningLog evening = new();
     private long cellsWh;
     private ThingSeen[] carried = [];
-    private readonly bool[] numberWasDown = new bool[8];
-    private string cardShown = "";
-    private ulong toldAtMs;
+    private string cardSaid = "";
+    private string purseSaid = "";
+    private string zoneSaid = "";
     private bool there;
     private byte? zone;
 
@@ -39,63 +35,41 @@ public partial class OutpostHud : Node
     /// <summary>Whether the player has its locker or the bank's desk open: then the number keys are theirs and nothing else's.</summary>
     public bool RowsOpen { get; private set; }
 
-    /// <summary>Builds the drawing and the lines, hidden.</summary>
-    /// <param name="hud">Where the lines go.</param>
-    public void Build(Node hud)
+    /// <summary>The newest that was told of the buyer and the order, or null.</summary>
+    internal OutpostNow? Newest => now;
+
+    /// <summary>What lies in the player's locker, and what goes with the player.</summary>
+    internal IReadOnlyList<LockerRow> Rows => OutpostText.LockerRows(locker, carried);
+
+    /// <summary>What the evening has given so far, or null.</summary>
+    internal Rules.Gui.EveningSum? Evening => evening.Sum;
+
+    /// <summary>The zone the player is in, or null.</summary>
+    internal byte? ZoneNow => zone;
+
+    /// <summary>The name that a number key's press is told by (<see cref="KeyTaps"/>).</summary>
+    /// <param name="key">The key.</param>
+    internal static string RowKeyName(Key key) => "row " + key;
+
+    /// <summary>Closes the locker or the bank, if it is open.</summary>
+    /// <returns>Whether it was.</returns>
+    public bool CloseRows()
     {
-        ArgumentNullException.ThrowIfNull(hud);
+        var was = RowsOpen;
+        RowsOpen = false;
+        if (was)
+        {
+            GD.Print($"match: {OutpostText.Name(rowsAt)} closed");
+        }
+
+        return was;
+    }
+
+    /// <summary>Builds the drawing, hidden.</summary>
+    public override void _Ready()
+    {
         view = new OutpostView { Name = "OutpostView", Visible = false };
         AddChild(view);
-        zoneLine = new Label
-        {
-            Visible = false,
-            AnchorLeft = 1,
-            AnchorRight = 1,
-            OffsetLeft = -416,
-            OffsetRight = -16,
-            OffsetTop = 72,
-            HorizontalAlignment = HorizontalAlignment.Right,
-        };
-        zoneLine.AddThemeFontSizeOverride("font_size", 24);
-        hud.AddChild(zoneLine);
-        toldLine = new Label
-        {
-            Visible = false,
-            AnchorLeft = 0.5f,
-            AnchorRight = 0.5f,
-            OffsetLeft = -400,
-            OffsetRight = 400,
-            OffsetTop = 264,
-            HorizontalAlignment = HorizontalAlignment.Center,
-        };
-        toldLine.AddThemeFontSizeOverride("font_size", 24);
-        hud.AddChild(toldLine);
-
-        // What stands at the place in reach: on the left, clear of the figure in the middle of a window half a screen wide.
-        cardLines = new Label
-        {
-            Visible = false,
-            OffsetLeft = 16,
-            OffsetRight = 366,
-            OffsetTop = 170,
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-        };
-        cardLines.AddThemeConstantOverride("outline_size", 6);
-        cardLines.AddThemeColorOverride("font_outline_color", Colors.Black);
-        cardLines.AddThemeFontSizeOverride("font_size", 20);
-        hud.AddChild(cardLines);
-        purseLine = new Label
-        {
-            Visible = false,
-            AnchorTop = 1,
-            AnchorBottom = 1,
-            OffsetLeft = 16,
-            OffsetRight = 516,
-            OffsetTop = -300,
-            OffsetBottom = -264,
-        };
-        purseLine.AddThemeFontSizeOverride("font_size", 24);
-        hud.AddChild(purseLine);
     }
 
     /// <summary>A new world: shown only when it has the outpost.</summary>
@@ -105,12 +79,7 @@ public partial class OutpostHud : Node
         there = welcome.Outpost;
         playerId = welcome.PlayerId;
         view.Visible = there;
-        zoneLine.Text = "";
-        zoneLine.Visible = false;
-        toldLine.Visible = false;
-        cardLines.Visible = false;
-        cardShown = "";
-        purseLine.Visible = false;
+        (cardSaid, purseSaid, zoneSaid) = ("", "", "");
         now = null;
         zone = null;
         ore = 0;
@@ -121,22 +90,19 @@ public partial class OutpostHud : Node
         cellsWh = 0;
     }
 
-    /// <summary>What the player has of ore and cells, from the newest backpack; shown in every world where it has any.</summary>
-    public void ShowBackpack(BackpackNow backpack)
+    /// <summary>What the player has of ore and cells, from the newest backpack.</summary>
+    public void TakeBackpack(BackpackNow backpack)
     {
         ArgumentNullException.ThrowIfNull(backpack);
         ore = backpack.Ore;
         cellsWh = backpack.CellsWh;
         carried = backpack.Carried ?? [];
         var text = OutpostText.PurseLine(backpack.Ore, backpack.CellsWh);
-        if (text == purseLine.Text)
+        if (text != purseSaid)
         {
-            return;
+            purseSaid = text;
+            GD.Print($"match: has {(text.Length > 0 ? text : "no ore and no cells")}");
         }
-
-        purseLine.Text = text;
-        purseLine.Visible = text.Length > 0;
-        GD.Print($"match: has {(text.Length > 0 ? text : "no ore and no cells")}");
     }
 
     /// <summary>
@@ -168,20 +134,18 @@ public partial class OutpostHud : Node
     }
 
     /// <summary>The number keys while the locker or the bank is open: the first newly pressed one's message, or null.</summary>
-    public IMessage? RowKeys()
+    /// <param name="taps">What was pressed since the last frame.</param>
+    public IMessage? RowKeys(KeyTaps taps)
     {
+        ArgumentNullException.ThrowIfNull(taps);
         IMessage? asked = null;
-        for (var i = 0; i < numberWasDown.Length; i++)
+        for (var i = 0; i < RowsWithKeys; i++)
         {
-            var down = Input.IsPhysicalKeyPressed(Key.Key1 + i);
-            if (RowsOpen && down && !numberWasDown[i] && asked is null)
+            var key = Key.Key1 + i;
+            if (taps.Pressed(RowKeyName(key), Input.IsPhysicalKeyPressed(key)) && RowsOpen && asked is null)
             {
-                asked = rowsAt == OutpostPlace.Bank
-                    ? OutpostText.BankPress(i + 1)
-                    : OutpostText.LockerPress(OutpostText.LockerRows(locker, carried), i + 1);
+                asked = rowsAt == OutpostPlace.Bank ? OutpostText.BankPress(i + 1) : OutpostText.LockerPress(Rows, i + 1);
             }
-
-            numberWasDown[i] = down;
         }
 
         if (asked is not null)
@@ -193,31 +157,26 @@ public partial class OutpostHud : Node
     }
 
     /// <summary>
-    /// The own state of the newest turn: the zone, always shown, and a buoy that begins to notice the player, shown for a
-    /// while and kept for the evening's lines.
+    /// The own state of the newest turn: the zone, and a buoy that begins to notice the player, kept for the evening's sum.
     /// </summary>
-    public void ShowYou(You you, State at, uint dayMs)
+    public void TakeYou(You you, State at, uint dayMs)
     {
         ArgumentNullException.ThrowIfNull(you);
         if (there && evening.Take(you, at, ore, dayMs, (long)Time.GetTicksMsec()) is { } began)
         {
-            Tell(began);
+            Say(began);
         }
 
         zone = you.Zone;
         var text = OutpostText.ZoneLine(you.Zone);
-        if (text == zoneLine.Text)
+        if (text != zoneSaid)
         {
-            return;
+            zoneSaid = text;
+            GD.Print($"match: zone {OutpostText.ZoneName(you.Zone)}");
         }
-
-        zoneLine.Text = text;
-        zoneLine.Visible = text.Length > 0;
-        zoneLine.Modulate = you.Zone == (byte)Zone.Town ? Colors.LightGreen : Colors.White;
-        GD.Print($"match: zone {OutpostText.ZoneName(you.Zone)}");
     }
 
-    /// <summary>Whether town keeps the player from shooting, which is then told here and not asked of the server.</summary>
+    /// <summary>Whether town keeps the player from shooting, which is then not asked of the server.</summary>
     /// <param name="marked">Where the marked player stands, or null for none.</param>
     /// <returns>True when nothing is to be sent.</returns>
     public bool RefusesShot(State? marked)
@@ -227,7 +186,7 @@ public partial class OutpostHud : Node
             return false;
         }
 
-        Tell(OutpostText.Line(new Told((byte)ToldWhat.NoShotsInTown)));
+        Say(OutpostText.Line(new Told((byte)ToldWhat.NoShotsInTown)));
         return true;
     }
 
@@ -251,7 +210,7 @@ public partial class OutpostHud : Node
 
         if (message is BuoyCalls call)
         {
-            Tell(OutpostText.Line(call));
+            Say(OutpostText.Line(call));
             return true;
         }
 
@@ -261,34 +220,23 @@ public partial class OutpostHud : Node
         }
 
         evening.Take(told);
-        Tell(OutpostText.Line(told));
+        Say(OutpostText.Line(told));
         return true;
     }
 
-    private void Tell(string text)
-    {
-        toldLine.Text = text;
-        toldLine.Visible = text.Length > 0;
-        toldAtMs = Time.GetTicksMsec();
-        GD.Print($"match: told: {text}");
-    }
+    private static void Say(string text) => GD.Print($"match: told: {text}");
 
-    /// <summary>Every frame: the drawing on the ground, the card of the place in reach, and the words that have been shown long enough.</summary>
+    /// <summary>Every frame: the drawing on the ground, and whether the place in reach is still the one that was opened.</summary>
     public void Refresh(Func<int, int, Vector3> onGround, bool groundReady, int xCm, int zCm)
     {
-        if (toldLine.Visible && Time.GetTicksMsec() - toldAtMs >= ToldShownMs)
-        {
-            toldLine.Visible = false;
-        }
-
         if (there)
         {
             view.Place(onGround, groundReady);
             var place = Outpost.Nearest(xCm, zCm);
             RowsOpen &= place == rowsAt;
-            ShowCard(string.Join('\n', place switch
+            SayCard(string.Join('\n', place switch
             {
-                OutpostPlace.Locker => OutpostText.LockerCard(OutpostText.LockerRows(locker, carried), RowsOpen),
+                OutpostPlace.Locker => OutpostText.LockerCard(Rows, RowsOpen),
                 OutpostPlace.Bank => OutpostText.BankCard(cellsWh, RowsOpen),
 
                 // Between the places in town, once something was sold or delivered: what the evening gave.
@@ -298,16 +246,14 @@ public partial class OutpostHud : Node
         }
     }
 
-    private void ShowCard(string text)
+    private void SayCard(string text)
     {
-        if (text == cardShown)
+        if (text == cardSaid)
         {
             return;
         }
 
-        cardShown = text;
-        cardLines.Text = text;
-        cardLines.Visible = text.Length > 0;
+        cardSaid = text;
         if (text.Length > 0)
         {
             GD.Print($"match: card: {text.Replace("\n", " | ", StringComparison.Ordinal)}");

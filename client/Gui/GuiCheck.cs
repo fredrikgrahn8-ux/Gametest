@@ -10,7 +10,8 @@ namespace Gametest.Client.Gui;
 /// <summary>
 /// Measures the interface in the drawn picture against the owner's numbers, started by <c>--gui-check</c>. Each of the
 /// twelve moments is drawn as one who is new sees it, as one who knows it does, and with Alt held, in the window sizes of
-/// the numbers' file; and so are some crowded moments that the twelve leave out, with the longest words. One line is
+/// the numbers' file and in one of two windows side by side; and so are some crowded moments that the twelve leave out,
+/// with the longest words, and in some of the windows those that the match brings (<see cref="GuiStates.InTheMatch"/>). One line is
 /// printed for each, with <c>ok</c> or what breaks which number; it quits with 1 when anything does.
 /// <c>--gui-size=1920x1080</c> measures one size only and <c>--gui-out=&lt;folder&gt;</c> keeps the pictures. The numbers are
 /// <c>thresholds/gui.json</c>, or the tests' copy until that file is there; so it runs from the repository, and it needs
@@ -31,6 +32,9 @@ public partial class GuiCheck : Node
     private const string OutPrefix = "--gui-out=";
     private const string TheBag = "the open bag";
 
+    // Half of a screen at 1920 x 1080, as each of a test match's two windows has it: narrow, and the hardest to fit.
+    private const string SideBySide = "960x1040";
+
     // How far from a letter its ground is asked for, in the picture's own pixels, in every window.
     private const int CloseToLetters = 2;
 
@@ -50,6 +54,12 @@ public partial class GuiCheck : Node
         Silo = GuiStates.All[6].State.Silo! with { Phase = DisturbancePhase.WentOff },
     };
 
+    private static readonly GuiState PackedTool = GuiStates.All[7].State with
+    {
+        InHand = [],
+        Carried = [GuiStates.All[7].State.Carried[0] with { Place = GearPlace.None }],
+    };
+
     // What can meet on the screen beside the twelve, and the longest words there are; each on the still of a moment.
     private static readonly (string Name, int Moment, GuiState State)[] Crowded =
     [
@@ -58,7 +68,8 @@ public partial class GuiCheck : Node
         ("at work, heard from behind", 7, GuiStates.All[6].State with { Notice = From(GuiSide.Behind) }),
         ("seen from ahead", 1, GuiStates.All[1].State with { Notice = new(NoticedBy.Player, 2, Channels.Light, GuiSide.Ahead) }),
         ("the longest facts, and the left", 5, new GuiState { Silo = new(0, WorkWay.Fast, Silo.Ore), Notice = From(GuiSide.Left) }),
-        ("the longest countdown", 7, GuiStates.All[7].State with { InHand = [], Carried = [GuiStates.All[7].State.Carried[0] with { Place = GearPlace.None }] }),
+        ("the tool is packed", 7, PackedTool),
+        ("the tool is packed, beside a comrade", 7, PackedTool with { Silo = PackedTool.Silo! with { Party = new(0b001, 0, true) }, Notice = From(GuiSide.Right) }),
         ("the bag, heard from its side", 10, GuiStates.All[10].State with { Notice = From(GuiSide.Left) }),
         ("the alarm, with a buoy", 7, AfterTheAlarm with { Notice = From(GuiSide.Right) }),
         ("the alarm alone", 7, AfterTheAlarm),
@@ -107,10 +118,9 @@ public partial class GuiCheck : Node
             throw new InvalidOperationException("--headless draws nothing; run with a display");
         }
 
-        var args = OS.GetCmdlineUserArgs();
         limits = ReadLimits();
-        outFolder = args.LastOrDefault(a => a.StartsWith(OutPrefix, StringComparison.Ordinal))?[OutPrefix.Length..];
-        var asked = args.LastOrDefault(a => a.StartsWith(SizePrefix, StringComparison.Ordinal))?[SizePrefix.Length..];
+        outFolder = Argument(OutPrefix);
+        var asked = Argument(SizePrefix);
         viewport = new SubViewport { RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled };
         AddChild(viewport);
         foreach (var control in new Control[] { backdrop, plain, view })
@@ -122,32 +132,71 @@ public partial class GuiCheck : Node
         Ask(
             [(GuiStyle.ComeAndGoSeconds <= limits.ComeAndGoAtMostSeconds, Text($"at most {limits.ComeAndGoAtMostSeconds} s"))],
             Text($"gui: comes and goes in {GuiStyle.ComeAndGoSeconds} s: "));
-        foreach (var size in (asked is null ? limits.Windows : [asked]).Select(ReadSize))
+        await NoGhosts();
+        IReadOnlyList<string> windows = asked is null ? [.. limits.Windows, SideBySide] : [asked];
+        foreach (var size in windows.Select(ReadSize))
         {
-            viewport.Size = size;
             foreach (var i in limits.Moments.Select(MomentOf))
             {
-                // A moment with Alt held is the same for everybody.
-                foreach (var told in Enum.GetValues<Told>().Where(t => t == Told.Alt || !GuiStates.All[i].More))
-                {
-                    await MeasureOne(size, $"{i + 1:00} {GuiStates.All[i].Name}", i, GuiStates.All[i].State, told);
-                }
+                await MeasureAll(size, $"{i + 1:00} {GuiStates.All[i].Name}", i, GuiStates.All[i].State);
             }
 
             for (var i = 0; i < Crowded.Length; i++)
             {
-                foreach (var told in Enum.GetValues<Told>())
-                {
-                    await MeasureOne(size, $"{GuiStates.All.Count + i + 1:00} {Crowded[i].Name}", Crowded[i].Moment, Crowded[i].State, told);
-                }
+                await MeasureAll(size, $"{GuiStates.All.Count + i + 1:00} {Crowded[i].Name}", Crowded[i].Moment, Crowded[i].State);
             }
+        }
+
+        // The largest, the smallest and the narrowest say enough of these: what lies between them is between them.
+        IReadOnlyList<string> some = asked is null ? [limits.Windows[0], limits.Windows[^1], SideBySide] : [asked];
+        foreach (var size in some.Select(ReadSize))
+        {
+            for (var i = 0; i < GuiStates.InTheMatch.Count; i++)
+            {
+                var scene = GuiStates.InTheMatch[i];
+                await MeasureAll(size, $"{GuiStates.All.Count + Crowded.Length + i + 1:00} {scene.Name}", scene.Still, scene.State);
+            }
+        }
+    }
+
+    private static string? Argument(string prefix) =>
+        OS.GetCmdlineUserArgs().LastOrDefault(a => a.StartsWith(prefix, StringComparison.Ordinal))?[prefix.Length..];
+
+    // From one moment straight to the next, as the match does it: what is gone may fade, but not through what has come.
+    private async Task NoGhosts()
+    {
+        viewport.Size = ReadSize(limits.Windows[0]);
+        await Picture();
+        view.Still = false;
+        var states = GuiStates.All.Concat(GuiStates.InTheMatch).Select(s => s.State).ToList();
+        var ghosts = new List<string>();
+        foreach (var (from, to) in from a in states from b in states select (a, b))
+        {
+            view.Show([]);
+            view.Show(GuiNow.Of(from, Learned.Nothing, false), backdrop.TargetAt);
+            view.Show(GuiNow.Of(to, Learned.Nothing, false), backdrop.TargetAt);
+            ghosts.AddRange(view.Going.Where(g => view.Marks.Any(m => m.Box.Intersects(g.Box))).Select(g => g is WordsMark w ? w.Words : g.Name));
+        }
+
+        view.Still = true;
+        view.Show([]);
+        Ask([(ghosts.Count == 0, $"nothing old through what is new: {string.Join(" | ", ghosts.Distinct().Take(4))}")], Text($"gui: {states.Count * states.Count} changes from one moment to another: "));
+    }
+
+    private async Task MeasureAll(Vector2I size, string name, int moment, GuiState state)
+    {
+        // A moment with Alt held is the same for everybody.
+        viewport.Size = size;
+        foreach (var told in Enum.GetValues<Told>().Where(t => t == Told.Alt || !GuiStates.All[moment].More))
+        {
+            await MeasureOne(size, name, moment, state, told);
         }
     }
 
     private async Task MeasureOne(Vector2I size, string name, int moment, GuiState state, Told told)
     {
-        var items = GuiNow.Of(state, told == Told.Known ? GuiBench.Knows(state) : Learned.Nothing, told == Told.Alt || GuiStates.All[moment].More);
         var alt = told == Told.Alt || GuiStates.All[moment].More;
+        var items = GuiNow.Of(state, told == Told.Known ? GuiNow.LearnedOf(state) : Learned.Nothing, alt);
         backdrop.Show(moment, GuiBehind.Moment);
         view.Show(items, backdrop.TargetAt);
 
@@ -159,7 +208,13 @@ public partial class GuiCheck : Node
 
         // A lone stop or comma is no word: it is too small to be drawn in its full colour.
         var words = view.Marks.OfType<WordsMark>().Where(w => w.Words.Any(char.IsLetterOrDigit)).ToList();
-        var smallest = words.Select(w => w.Pixels).DefaultIfEmpty(0).Min();
+        var least = await LeastContrast(size, moment, words, $"{told.ToString().ToLowerInvariant()}-{name}");
+        Judge(size, $"{told.ToString().ToLowerInvariant(),-5} {name,-34}", (told, alt), items, (covered, resting), words, least);
+    }
+
+    // The words that stand out least from what is behind them, over all the grounds. The first picture is kept.
+    private async Task<(double Contrast, string Words, GuiBehind Behind)> LeastContrast(Vector2I size, int moment, List<WordsMark> words, string name)
+    {
         var least = (Contrast: double.PositiveInfinity, Words: string.Empty, Behind: GuiBehind.Moment);
         plain.Visible = false;
         foreach (var behind in limits.ContrastIsMeasuredOver.Select(GroundOf))
@@ -169,7 +224,7 @@ public partial class GuiCheck : Node
             if (behind == GuiBehind.Moment && outFolder is not null)
             {
                 DirAccess.MakeDirRecursiveAbsolute(outFolder);
-                whole.SavePng($"{outFolder}/{size.X}x{size.Y}-{told.ToString().ToLowerInvariant()}-{name.Replace(' ', '-').Replace("'", string.Empty, StringComparison.Ordinal).Replace(",", string.Empty, StringComparison.Ordinal)}.png");
+                whole.SavePng($"{outFolder}/{size.X}x{size.Y}-{name.Replace(' ', '-').Replace("'", string.Empty, StringComparison.Ordinal).Replace(",", string.Empty, StringComparison.Ordinal)}.png");
             }
 
             view.WithoutWords = true;
@@ -185,13 +240,28 @@ public partial class GuiCheck : Node
             }
         }
 
+        return least;
+    }
+
+    private void Judge(
+        Vector2I size,
+        string name,
+        (Told Told, bool Alt) seen,
+        IReadOnlyList<GuiItem> items,
+        (double Covered, double? Resting) share,
+        List<WordsMark> words,
+        (double Contrast, string Words, GuiBehind Behind) least)
+    {
+        var (told, alt) = seen;
+        var (covered, resting) = share;
+        var smallest = words.Select(w => w.Pixels).DefaultIfEmpty(0).Min();
         var things = GuiNow.Things(items);
         var most = items.Select(i => i.Words).DefaultIfEmpty(0).Max();
         var coveredAtMost = alt ? limits.CoveredWithAltAtMostPercent
             : told == Told.Known ? limits.CoveredKnownAtMostPercent : limits.CoveredFirstTimesAtMostPercent;
         var line = Text(
-            $"gui: {size.X}x{size.Y} {told.ToString().ToLowerInvariant(),-5} {name,-34} things {things}  words {most,2}  covered {covered,4:0.0} %{(items.Any(i => i.Kind == GuiKind.Bag) ? " beside the bag" : string.Empty)}{(resting is null ? string.Empty : $" (at rest {resting:0.00} %)")}  text {smallest} px  contrast {(words.Count == 0 ? "-" : $"{least.Contrast:0.00} ({least.Behind}: {least.Words})")}: ");
-        var textAtLeast = (int)Math.Floor(limits.TextAtLeastPixels * size.Y / GuiStyle.DesignHeight);
+            $"gui: {size.X}x{size.Y} {name} things {things}  words {most,2}  covered {covered,4:0.0} %{(items.Any(i => i.Kind == GuiKind.Bag) ? " beside the bag" : string.Empty)}{(resting is null ? string.Empty : $" (at rest {resting:0.00} %)")}  text {smallest} px  contrast {(words.Count == 0 ? "-" : $"{least.Contrast:0.00} ({least.Behind}: {least.Words})")}: ");
+        var textAtLeast = (int)Math.Floor(limits.TextAtLeastPixels * new GuiSizes(size).Scale);
         Ask(
             [
                 (alt || things <= limits.ThingsAtMost, $"at most {limits.ThingsAtMost} things"),

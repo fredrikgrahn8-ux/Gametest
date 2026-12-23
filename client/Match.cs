@@ -10,6 +10,7 @@ using Gametest.Logic.Work;
 using Gametest.Rules;
 using Gametest.Rules.Bodies;
 using Gametest.Rules.Camera;
+using Gametest.Rules.Gui;
 using Gametest.Rules.Protocol;
 using Gametest.Rules.Sending;
 using Godot;
@@ -31,7 +32,8 @@ namespace Gametest.Client;
 /// player's suit, and an orange ring lies at the marked player's feet. 1 (the action <c>fire</c>) fires an aimed shot
 /// at the marked player. The own suit is at the bottom left, a hit on the own player flashes in red for a second, and
 /// a downed player no longer moves. A carried load slows the pace speeds above (CarriedLoad.SpeedCmPerSecond),
-/// the cheat climb excepted.
+/// the cheat climb excepted. The lines named here are the old screen's, which F3 brings back; the quiet screen and its
+/// keys are in <c>MatchGui.cs</c>.
 /// </summary>
 public partial class Match : Node3D
 {
@@ -104,9 +106,6 @@ public partial class Match : Node3D
     private bool? sensorNotices;
     private MeshInstance3D lockRing = null!;
     private readonly MarkHeld markHeld = new();
-    private bool markWasDown;
-    private bool fireWasDown;
-    private bool channelsWasDown;
     private You? lastYou;
     private Label channelsPanel = null!;
     private Label suitLine = null!;
@@ -127,8 +126,6 @@ public partial class Match : Node3D
     private int lastHeld;
     private int usedSlot;
     private ulong usedAtMs;
-    private bool ability1WasDown;
-    private bool ability2WasDown;
     private bool padAbility1Pressed;
     private bool padAbility2Pressed;
     private Label stepsPanel = null!;
@@ -136,12 +133,6 @@ public partial class Match : Node3D
     private Label workLine = null!;
     private Label holdsOnLine = null!;
     private ulong refusalAtMs;
-    private bool pickUpWasDown;
-    private bool putDownWasDown;
-    private bool giveWasDown;
-    private bool lampWasDown;
-    private bool handWasDown;
-    private bool wearWasDown;
     private byte[]? places;
     private int movingThingId;
     private byte movingTo;
@@ -156,12 +147,17 @@ public partial class Match : Node3D
     private WorkHold workHold = new();
     private bool workHeld;
     private WorkWay wayWanted = WorkWay.Safe;
-    private bool wayWasDown;
-    private bool safelyWasDown;
     private bool padRunPressed;
     private JobNow? job;
     private ulong jobAtMs;
     private readonly StoopsForThings stoops = new();
+    private static readonly string[] TapActions =
+    [
+        "way", "safely", "mark", "channels", "pick_up", "put_down", "give", "lamp", "hand", "wear", "old_screen", "bag", "fire", "ability_1", "ability_2",
+        "come_along",
+    ];
+
+    private readonly KeyTaps taps = new();
     private string workKey = "";
     private int lampThingId;
     private List<(int Id, CrateRecipe Recipe)> lampCarried = [];
@@ -321,7 +317,6 @@ public partial class Match : Node3D
 
         outpost = new OutpostHud { Name = "Outpost" };
         AddChild(outpost);
-        outpost.Build(GetNode("Hud"));
         controlsLine = new Label
         {
             Text = "A click or F1 in the other window, or Back on the gamepad there, gives the controls here",
@@ -339,7 +334,7 @@ public partial class Match : Node3D
             OffsetTop = 12,
             HorizontalAlignment = HorizontalAlignment.Right,
         };
-        var hud = GetNode("Hud");
+        var hud = MakeScreen(GetNode("Hud"));
         hud.AddChild(cellServerLine);
         hud.AddChild(controlsLine);
         hud.AddChild(handoffLine);
@@ -564,7 +559,6 @@ public partial class Match : Node3D
         hud.AddChild(holdsOnLine);
         comrade = new ComradeHud { Name = "Comrade" };
         AddChild(comrade);
-        comrade.Build(hud);
         channelsPanel = new Label
         {
             Visible = false,
@@ -633,6 +627,7 @@ public partial class Match : Node3D
             GD.PrintErr("match: the Terrain3D class is not registered, the extension did not load");
             status.Text = "Terrain3D did not load: the ground cannot be drawn.";
             status.Modulate = Colors.Red;
+            faulty = true;
             QuitTimeline("Terrain3D did not load");
         }
 
@@ -647,6 +642,7 @@ public partial class Match : Node3D
             {
                 handoffLine.Text = $"F1 hand-over unavailable: port {HandoffPorts.Of(s, HandoffPort)} is in use (is another test match running?)";
                 handoffLine.Visible = true;
+                says.Trouble();
             }
         }
 
@@ -713,6 +709,7 @@ public partial class Match : Node3D
 
     public override void _Process(double delta)
     {
+        taps.NextFrame();
         connection?.Poll();
         if (handoff?.PollTake() == true)
         {
@@ -755,6 +752,7 @@ public partial class Match : Node3D
             GD.Print("match: no hit line");
         }
 
+        LookAtScreen(now);
         if (welcome is null || own is null)
         {
             return;
@@ -762,61 +760,37 @@ public partial class Match : Node3D
 
         LookAtWork(now);
 
-        // Q, or on the pad the run stick pressed while work is held, changes the way of the next step (Ruling 6). The
-        // edge is kept here, as for mark: a timeline's press comes from a child processed after this node.
-        var wayDown = Input.IsActionPressed("way");
+        // Q, or on the pad the run stick pressed while work is held, changes the way of the next step (Ruling 6).
+        var wayPressed = Tapped("way");
         if (!smoke && hasControls
             && !(job?.Safely ?? false)
-            && JobText.ChangesWay(wayDown && !wayWasDown, workHeld, padRunPressed)
+            && JobText.ChangesWay(wayPressed, workHeld, padRunPressed)
             && JobText.Shows(welcome.Silo, (int)Math.Round(x * 100f), (int)Math.Round(z * 100f)))
         {
             wayWanted = WorkWays.Next(wayWanted);
             GD.Print($"match: way {WorkWays.Name(wayWanted)}");
         }
 
-        wayWasDown = wayDown;
         padRunPressed = false;
 
-        // K asks to do it all safely, or to stop; it has its own edge, as the way key has. Doing it all safely is always
-        // the safe way, so the way wanted follows it.
-        var safelyDown = Input.IsActionPressed("safely");
+        // K asks to do it all safely, or to stop. Doing it all safely is always the safe way, so the way wanted follows it.
+        var safelyPressed = Tapped("safely");
         if (!smoke && hasControls
-            && JobText.AsksSafely(safelyDown && !safelyWasDown, workHeld)
+            && JobText.AsksSafely(safelyPressed, workHeld)
             && JobText.Shows(welcome.Silo, (int)Math.Round(x * 100f), (int)Math.Round(z * 100f)))
         {
             var on = !(job?.Safely ?? false);
             if (on)
             {
                 wayWanted = WorkWay.Safe;
+                says.AskedSafely((long)now);
             }
 
             connection?.SendReliable(new DoSafely(on));
             GD.Print(on ? "match: asks to do it all safely" : "match: asks to stop doing it all safely");
         }
 
-        safelyWasDown = safelyDown;
-
-        // 2 and 3, or on the pad the D-pad left and right while work is held, press the two abilities of the tool in
-        // hand (Ruling 7); with no tool in hand nothing is sent. The edges are kept here, as for the way.
-        var ability1Down = Input.IsActionPressed("ability_1");
-        var ability2Down = Input.IsActionPressed("ability_2");
-        if (!smoke && hasControls && toolInHand != 0 && !outpost.RowsOpen)
-        {
-            if (AbilityText.Pressed(ability1Down && !ability1WasDown, workHeld, padAbility1Pressed))
-            {
-                PressAbility(1);
-            }
-
-            if (AbilityText.Pressed(ability2Down && !ability2WasDown, workHeld, padAbility2Pressed))
-            {
-                PressAbility(2);
-            }
-        }
-
-        ability1WasDown = ability1Down;
-        ability2WasDown = ability2Down;
-        padAbility1Pressed = false;
-        padAbility2Pressed = false;
+        NumberKeys(now);
         if (usedSlot != 0 && now >= usedAtMs + (ulong)AbilityText.UsedMs)
         {
             usedSlot = 0;
@@ -834,30 +808,17 @@ public partial class Match : Node3D
 
         if (!smoke && hasControls)
         {
-            // The edge is kept here: a timeline's press comes from a child, processed after this node, so
-            // IsActionJustPressed would already be over when this node next looks.
-            var markDown = Input.IsActionPressed("mark");
-            if (markDown && !markWasDown)
+            if (Tapped("mark"))
             {
                 connection?.SendReliable(markHeld.Press((long)now));
             }
 
-            markWasDown = markDown;
-            var fireDown = Input.IsActionPressed("fire");
-            if (outpost.RowKeys() is { } moved)
+            if (outpost.RowKeys(taps) is { } moved)
             {
                 connection?.SendReliable(moved);
             }
 
-            if (fireDown && !fireWasDown && !outpost.RowsOpen && !outpost.RefusesShot(markHeld.Target?.State))
-            {
-                connection?.SendReliable(new Fire());
-                GD.Print("match: fire");
-            }
-
-            fireWasDown = fireDown;
-            var channelsDown = Input.IsActionPressed("channels");
-            if (channelsDown && !channelsWasDown)
+            if (Tapped("channels"))
             {
                 channelsPanel.Visible = !channelsPanel.Visible;
                 GD.Print(channelsPanel.Visible ? "match: channels open" : "match: channels closed");
@@ -867,7 +828,6 @@ public partial class Match : Node3D
                 }
             }
 
-            channelsWasDown = channelsDown;
             BackpackKeys();
         }
 
@@ -940,7 +900,7 @@ public partial class Match : Node3D
             Ready: standing && (connection?.IsUp ?? false),
             Works: workHeld || (job?.Safely ?? false),
             Downed: downed);
-        return comrade.Look(handoff, seen, ref headingDegrees, delta);
+        return comrade.Look(handoff, seen, Tapped("come_along"), ref headingDegrees, delta);
     }
 
     /// <summary>
@@ -987,7 +947,7 @@ public partial class Match : Node3D
             new WorkSeen(
                 Partner: slot is not null,
                 Controls: !smoke && hasControls,
-                KeyDown: Input.IsActionPressed("work"),
+                KeyDown: WorkKeyDown,
                 Beside: JobText.Shows(welcome!.Silo, (int)Math.Round(x * 100f), (int)Math.Round(z * 100f)),
                 Downed: downed,
                 Connected: connection?.IsUp ?? false,
@@ -1191,6 +1151,7 @@ public partial class Match : Node3D
             {
                 status.Text = $"The ground could not be made: {e.Message}";
                 status.Modulate = Colors.Red;
+                faulty = true;
                 QuitTimeline("the ground could not be made");
             }
         }
@@ -1260,6 +1221,7 @@ public partial class Match : Node3D
             GD.PrintErr($"match: the ground did not hold the body: it fell through {FallsBeforeWarning} times");
             status.Text = "The ground did not hold the body.";
             status.Modulate = Colors.Red;
+            faulty = true;
         }
     }
 
@@ -1338,13 +1300,14 @@ public partial class Match : Node3D
         // A gamepad button, or a stick beyond the dead zone, takes the controls as a click does. Only the focused
         // window hears the gamepad (project.godot), and only the window holding the controls gets this far.
         var fromGamepad = GamepadTakes(@event);
+        TakeTaps(@event);
         switch (@event)
         {
             case not null when handoff is not null && @event.IsActionPressed("hand_over"):
                 Input.MouseMode = Input.MouseModeEnum.Visible;
                 gamepadPlays = false;
                 var pressedAt = Time.GetTicksMsec();
-                if (Input.IsActionPressed("work"))
+                if (WorkKeyDown)
                 {
                     workHold.HandOver((long)pressedAt);
                 }
@@ -1363,7 +1326,7 @@ public partial class Match : Node3D
                 break;
             case InputEventMouseButton when @event.IsActionPressed("zoom_in") || @event.IsActionPressed("zoom_out"):
                 // The wheel zooms only while the mouse is captured, and never captures it: a scroll is not a click.
-                if (Input.MouseMode == Input.MouseModeEnum.Captured)
+                if (Input.MouseMode == Input.MouseModeEnum.Captured && !WheelChooses(@event.IsActionPressed("zoom_in")))
                 {
                     Zoom(@event.IsActionPressed("zoom_in"));
                 }
@@ -1394,6 +1357,32 @@ public partial class Match : Node3D
                 break;
         }
     }
+
+    // Each press is taken from its event, so that a touch between two long frames counts. A held key repeats, and that is no press.
+    private void TakeTaps(InputEvent @event)
+    {
+        if (@event is not (InputEventKey or InputEventJoypadButton or InputEventMouseButton))
+        {
+            return;
+        }
+
+        foreach (var action in TapActions)
+        {
+            if (@event.IsActionPressed(action))
+            {
+                taps.WentDown(action);
+            }
+        }
+
+        if (@event is InputEventKey { Pressed: true, Echo: false } key)
+        {
+            taps.WentDown(OutpostHud.RowKeyName(key.PhysicalKeycode));
+        }
+    }
+
+    // Whether an action's key was pressed since the last frame. A timeline's press comes from a child, processed after this
+    // node, so the engine's own just-pressed would already be over when this node next looks.
+    private bool Tapped(string action) => taps.Pressed(action, Input.IsActionPressed(action));
 
     /// <summary>Whether this window is being played: by a timeline, a captured mouse or the gamepad.</summary>
     private bool Playing => timeline is not null || Input.MouseMode == Input.MouseModeEnum.Captured || gamepadPlays;
@@ -1492,7 +1481,7 @@ public partial class Match : Node3D
         if (target is not null && others.TryGetValue(target.PlayerId, out var entry))
         {
             lockRing.Position = entry.Node.Position + new Vector3(0, 0.05f, 0);
-            lockRing.Visible = true;
+            lockRing.Visible = oldScreen;
         }
         else
         {
@@ -1612,6 +1601,12 @@ public partial class Match : Node3D
         childShown = line.Text;
         childLine.Text = line.Text;
         childLine.Modulate = line.IsProblem ? Colors.Red : Colors.White;
+        if (line.IsProblem && !running)
+        {
+            // One that has only not been seen yet may be too far away to be.
+            says.Trouble();
+        }
+
         GD.Print($"test match: {line.Text}");
     }
 
@@ -1671,6 +1666,7 @@ public partial class Match : Node3D
                 {
                     // Every chunk carries the turn's time of day, so a lost one costs nothing; pinned stays pinned.
                     dayClock.Sample(positions.DayMs, welcome!.DayFixed, (long)Time.GetTicksMsec());
+                    lastWorldAtMs = Time.GetTicksMsec();
                     weather = positions.Weather;
                 }
 
@@ -1726,6 +1722,7 @@ public partial class Match : Node3D
                     GD.Print(string.Create(CultureInfo.InvariantCulture, $"match: on step {stepNow + 1}"));
                 }
 
+                says.Told(jobNow, (long)Time.GetTicksMsec());
                 job = jobNow;
                 land?.ShowSilo(SiloState.Of(jobNow.Job == 1 ? AllStepsDone : JobText.DoneOf(jobNow), jobNow.LockNow));
                 jobAtMs = Time.GetTicksMsec();
@@ -1735,6 +1732,7 @@ public partial class Match : Node3D
                 break;
             case Told or OutpostNow or LockerNow or BuoyCalls when welcome is not null:
                 outpost.Take(message);
+                says.Take(message, OwnId, (long)Time.GetTicksMsec());
                 if (message is BuoyCalls call)
                 {
                     buoys.Call(call.SensorId);
@@ -1799,6 +1797,7 @@ public partial class Match : Node3D
 
             ShowPerception(PerceptionText.Line(shown, change.Show));
             markHeld.Take(change.Show, now);
+            seenOthers = change.Show;
             ShowWarning(PerceptionText.Warning(welcome!.Helmet, OwnState(), change.Show));
             if (world.You is { } you)
             {
@@ -1910,7 +1909,7 @@ public partial class Match : Node3D
         }
 
         buoys.Show(you);
-        outpost.ShowYou(you, OwnState(), dayClock.Now((long)Time.GetTicksMsec()));
+        outpost.TakeYou(you, OwnState(), dayClock.Now((long)Time.GetTicksMsec()));
         ShowSensorLine(you);
         var text = PerceptionText.SuitLine(you.Suit, you.Body);
         if (text != suitLine.Text || !suitLine.Visible)
@@ -1926,6 +1925,7 @@ public partial class Match : Node3D
             hitLine.Visible = true;
             hitLineAtMs = Time.GetTicksMsec();
             own?.Does(PersonAct.Flinch);
+            says.Say(new Word(WordKind.Hit, you.HitDamage), (long)hitLineAtMs);
             GD.Print($"match: {hit}");
         }
     }
@@ -1937,73 +1937,49 @@ public partial class Match : Node3D
     /// </summary>
     private void BackpackKeys()
     {
-        var pickUpDown = Input.IsActionPressed("pick_up");
-        if (pickUpDown && !pickUpWasDown)
+        // With the quiet screen E does what the card says (LookAtScreen).
+        if (Tapped("pick_up") && oldScreen)
         {
-            var (ownX, ownZ) = ((int)Math.Round(x * 100f), (int)Math.Round(z * 100f));
-            if (outpost.Press(ownX, ownZ, out var asked))
-            {
-                // The nearest thing is a place at the outpost: the key is its.
-                if (asked is not null)
-                {
-                    connection?.SendReliable(asked);
-                }
-            }
-            else
-            {
-                connection?.SendReliable(new PickUp(ThingPick.NearestCrate(crates.Seen, ownX, ownZ, PickUpReachCm, [.. carried.Select(c => c.Id)])));
-                stoops.Asked((long)Time.GetTicksMsec());
-                GD.Print("match: pick up");
-            }
+            PickUpNearest();
         }
 
-        pickUpWasDown = pickUpDown;
-        var putDownDown = Input.IsActionPressed("put_down");
+        var (putDownPressed, givePressed) = (Tapped("put_down"), Tapped("give"));
+
         // While work is held the D-pad left and right are the abilities, and put down and give do nothing (Ruling 7);
-        // the edges are still kept, so letting go of work does not fire a press made while working.
+        // the keys are still followed, so letting go of work does not fire a press made while working.
         var backpackKeysAct = AbilityText.BackpackKeysAct(workHeld);
-        if (backpackKeysAct && putDownDown && !putDownWasDown)
+        if (backpackKeysAct && putDownPressed)
         {
             connection?.SendReliable(new PutDown(carried.Length > 0 ? carried[0].Id : 0));
             stoops.Asked((long)Time.GetTicksMsec());
             GD.Print("match: put down");
         }
 
-        putDownWasDown = putDownDown;
-        var giveDown = Input.IsActionPressed("give");
-        if (backpackKeysAct && giveDown && !giveWasDown)
+        if (backpackKeysAct && givePressed)
         {
             Give();
         }
 
-        giveWasDown = giveDown;
-        var lampDown = Input.IsActionPressed("lamp");
-        if (lampDown && !lampWasDown)
+        if (Tapped("lamp"))
         {
             lampWanted = !lampWanted;
             GD.Print(lampWanted ? "match: lamp on" : "match: lamp off");
             ShowLamp();
         }
 
-        lampWasDown = lampDown;
-        var handDown = Input.IsActionPressed("hand");
-        if (handDown && !handWasDown)
+        if (Tapped("hand"))
         {
             var (thingId, place) = ThingPick.ForHand([.. carried.Select(c => c.Id)], [.. carried.Select(c => c.Recipe.ToRecipe())], places, lastHeld);
             connection?.SendReliable(new PlaceThing(thingId, place));
             GD.Print("match: hand");
         }
 
-        handWasDown = handDown;
-        var wearDown = Input.IsActionPressed("wear");
-        if (wearDown && !wearWasDown)
+        if (Tapped("wear"))
         {
             var (thingId, place) = ThingPick.ForWear([.. carried.Select(c => c.Id)], places);
             connection?.SendReliable(new PlaceThing(thingId, place));
             GD.Print("match: wear");
         }
-
-        wearWasDown = wearDown;
     }
 
     /// <summary>Sets the lamp line from the wish and the newest backpack, and prints it when the cell named or the state changes.</summary>
@@ -2049,6 +2025,7 @@ public partial class Match : Node3D
             own?.Does(PersonAct.Stoop);
         }
 
+        CarryOnScreen(now);
         places = now.Places;
         var inHandId = 0;
         ThingKind? inHandKind = null;
@@ -2093,7 +2070,7 @@ public partial class Match : Node3D
 
         // The speed counts everything carried, as the server's CarriedG does; the backpack line only what is in it.
         carriedG = Backpack.WeightG(measures) + Gametest.Logic.Outposts.Ore.WeightG(now.Ore);
-        outpost.ShowBackpack(now);
+        outpost.TakeBackpack(now);
         var text = BackpackText.Line(looseMeasures, now.Ore);
         backpackLine.Text = text;
         backpackLine.Visible = text.Length > 0;
@@ -2114,6 +2091,7 @@ public partial class Match : Node3D
         ShowGear(wornLine, GearText.Worn(recipes, recipePlaces));
         if (inHandId != toolInHand)
         {
+            inHandChangedAtMs = (long)Time.GetTicksMsec();
             usedSlot = 0;
         }
 
@@ -2403,6 +2381,7 @@ public partial class Match : Node3D
         refusalLine.Text = words;
         refusalLine.Visible = true;
         refusalAtMs = Time.GetTicksMsec();
+        says.Say(new Word(WordKind.Refused, refusal), (long)refusalAtMs);
         GD.Print($"match: refused: {words}");
     }
 
@@ -2460,6 +2439,7 @@ public partial class Match : Node3D
         carriedKinds = [];
         movingKey = "";
         job = null;
+        says.ForgetJob();
         jobAtMs = 0;
         workHold = new WorkHold();
         workKey = "";
@@ -2480,6 +2460,7 @@ public partial class Match : Node3D
         view = new View(w.PlayerId);
         highestAtWelcome = SecondWindow.HighestAtWelcome(w.PlayerId, others.Keys);
         welcomedAtMs = Time.GetTicksMsec();
+        lastWorldAtMs = welcomedAtMs;
         clientTurns = new ClientTurns(w.Turn, ClientTurns.TicksPerTurnAt(Engine.PhysicsTicksPerSecond, Protocol.ClientTurnsPerSecond));
         lastSent = w.Place;
         x = w.Place.XCm / 100f;

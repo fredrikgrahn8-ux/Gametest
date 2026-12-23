@@ -1,5 +1,6 @@
 using System.Globalization;
 using Gametest.Logic;
+using Gametest.Logic.Outposts;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
 using Gametest.Rules.Gui;
@@ -109,6 +110,20 @@ public class GuiTableTests
             yield return ($"{name}: tool not packed, someone else works", counts with { Silo = At(i, WorkWay.Fast) with { Pause = JobPause.OtherHand } });
         }
 
+        // With a comrade at the silo no words promise that it waits for one who lets go.
+        var near = new GuiState { Countdown = new(DisturbanceKind.LockCountdown, 8), Silo = At(1, WorkWay.Fast) with { Working = true, SecondsDone = 17, Party = new(0b001, 0b100, true) } };
+        var letGo = near with { Silo = near.Silo! with { Working = false } };
+        yield return ("the lock counts, a comrade near: tool in hand", near with { Carried = [ToolInHand] });
+        yield return ("the lock counts, a comrade near: tool in the bag, empty hands", near with { Carried = [Tool] });
+        yield return ("the lock counts, a comrade near: tool in the bag, the other in hand", near with { Carried = [TorchInHand, Tool] });
+        yield return ("the lock counts, a comrade near: tool on its way, a swap", near with { Carried = [TorchInHand, Tool], Coming = new(ThingKind.Tool, 3) { Swaps = true } });
+        yield return ("the lock counts, a comrade near: tool on its way to an empty hand", near with { Carried = [Tool], Coming = new(ThingKind.Tool, 2) });
+        yield return ("the lock counts, a comrade near: E let go, tool in hand", letGo with { Carried = [ToolInHand] });
+        yield return ("the lock counts, a comrade near: E let go, tool in the bag", letGo with { Carried = [Tool] });
+        yield return ("the lock counts: no time to take the tool out", near with { Countdown = new(DisturbanceKind.LockCountdown, 2), Carried = [Tool] });
+        yield return ("the lock is worked with a comrade near", new() { Silo = near.Silo! with { SecondsDone = 9 }, Carried = [ToolInHand] });
+        yield return ("the other window has the keys, and no key hands them over", new() { KeysElsewhere = true, CanHandOver = false });
+
         yield return ("a swap", new() { Carried = [TorchInHand, Tool], Coming = new(ThingKind.Tool, 3) { Swaps = true } });
         yield return ("a tool to an empty hand", new() { Carried = [Tool], Coming = new(ThingKind.Tool, 3) });
         yield return ("a tool into the bag", new() { Carried = [ToolInHand], Coming = new(ThingKind.Tool, 3) { To = GearPlace.None } });
@@ -142,6 +157,11 @@ public class GuiTableTests
         yield return ("the lock counts, with E let go", new() { Countdown = new(DisturbanceKind.LockCountdown, 8), Silo = At(1, WorkWay.Fast) with { SecondsDone = 17 }, Carried = [ToolInHand] });
         yield return ("the lock counts, with E let go and the tool in the bag", new() { Countdown = new(DisturbanceKind.LockCountdown, 8), Silo = At(1, WorkWay.Fast) with { SecondsDone = 17 }, Carried = [Tool] });
 
+        foreach (var more in TwoAtTheSilo().Concat(TheRepair()).Concat(OfTheMoment()).Concat(OfTheTown()))
+        {
+            yield return more;
+        }
+
         yield return ("the breaching tool at rest", new() { InHand = GuiWords.AbilitiesOf(ThingKind.Tool) });
         yield return ("the breaching tool just taken out", new() { InHand = GuiWords.AbilitiesOf(ThingKind.Tool), InHandChanged = true });
         yield return ("the cutting torch at rest", new() { InHand = GuiWords.AbilitiesOf(ThingKind.Torch) });
@@ -168,6 +188,121 @@ public class GuiTableTests
         yield return ("everything at once, the bag open and the tool in it", all with { BagOpen = true, Carried = [TorchInHand, Tool, Torch with { Chosen = true }] });
     }
 
+    // As the match gives them: who does which step is told there, and in what is above it is not.
+    private static IEnumerable<(string Name, GuiState State)> TwoAtTheSilo()
+    {
+        var casing = At(0, WorkWay.Safe) with { Party = new(0, 0, true) };
+        var tank = At(2, WorkWay.Safe) with { Party = new(0b001, 0b010, true) };
+        var lift = At(3, WorkWay.Fast) with { NeedsTwo = true, Party = new(0b111, 0, true) };
+        yield return ("two, the casing first", new() { Silo = casing, Carried = [TorchInHand] });
+        yield return ("two, your comrade is at the casing", new() { Silo = casing with { Party = new(0, 1, true) } });
+        yield return ("two, your comrade at the lock and the ore tank free for you", new() { Silo = tank });
+        yield return ("two, both at work", new() { Silo = tank with { Working = true, SecondsDone = 9 } });
+        yield return ("two, nobody at work after the casing", new() { Silo = At(1, WorkWay.Safe) with { Party = new(0b001, 0, true) }, Carried = [ToolInHand] });
+        yield return ("two, your comrade is at the last step before the lift", new() { Silo = tank with { Party = new(0b011, 0b100, true) } });
+        yield return ("two, your own lock counts, and only your comrade has the tool", new() { Silo = At(1, WorkWay.Fast) with { Working = true, SecondsDone = 17, Party = new(0b001, 0b100, true) }, Countdown = new(DisturbanceKind.LockCountdown, 8), Carried = [TorchInHand] });
+        yield return ("two, your comrade's lock counts: tool in hand", new() { Silo = tank with { Working = true, SecondsDone = 9 }, Countdown = new(DisturbanceKind.LockCountdown, null) { Comrades = true }, Carried = [ToolInHand] });
+        yield return ("two, your comrade's lock counts: tool in the bag", new() { Silo = tank with { Working = true, SecondsDone = 9 }, Countdown = new(DisturbanceKind.LockCountdown, null) { Comrades = true }, Carried = [Tool] });
+        yield return ("two, your comrade's lock counts: tool not packed", new() { Silo = tank with { Working = true, SecondsDone = 9 }, Countdown = new(DisturbanceKind.LockCountdown, null) { Comrades = true } });
+        yield return ("two, your comrade's cut is jammed: tool in hand", new() { Silo = casing with { Party = new(0, 1, true) }, Countdown = new(DisturbanceKind.CasingBinds, null) { Comrades = true }, Carried = [TorchInHand] });
+        yield return ("the lift, nobody at it", new() { Silo = lift });
+        yield return ("the lift, you hold and wait", new() { Silo = lift with { Pause = JobPause.SecondHand } });
+        yield return ("the lift, your comrade holds and waits", new() { Silo = lift with { Party = new(0b111, 0b1000, true) } });
+        yield return ("the lift, both of you", new() { Silo = lift with { Working = true, NeedsTwo = false, SecondsDone = 5, Party = new(0b111, 0b1000, true) } });
+        yield return ("the lift is done, half the ore each", new() { Silo = At(4, WorkWay.Fast) with { Holds = 450 }, Word = new(WordKind.OreTaken, 450) { OneAnchor = true } });
+        yield return ("the lift is done, by others", new() { Silo = At(4, WorkWay.Fast) with { Holds = 0 } });
+        yield return ("this window holds for you", new() { Silo = At(1, WorkWay.Safe) with { Working = true, SecondsDone = 20, HeldForYou = true, Party = new(0b001, 0, true) }, KeysElsewhere = true });
+        yield return ("this window holds the lift for you", new() { Silo = lift with { Pause = JobPause.SecondHand, HeldForYou = true }, KeysElsewhere = true });
+        yield return ("the other window has the keys", new() { Silo = casing, Carried = [TorchInHand], KeysElsewhere = true });
+        yield return ("it goes by itself", new() { Silo = casing with { Working = true, SecondsDone = 20, ByItself = true } });
+        yield return ("a lock worn to half has no alarm left", new() { Silo = At(1, WorkWay.Fast) with { Numbers = new(50, 12) } });
+    }
+
+    private static IEnumerable<(string Name, GuiState State)> TheRepair()
+    {
+        foreach (var (step, i) in LockRepair.Steps.Select((s, i) => (s, i)))
+        {
+            foreach (var way in WorkWays.Shown)
+            {
+                yield return ($"repair: {step.Name}, {WorkWays.Name(way)}", new() { Silo = Mend(i, way), Carried = [ToolInHand] });
+            }
+        }
+
+        yield return ("repair: the last step, its tool in the bag", new() { Silo = Mend(2, WorkWay.Safe), Carried = [Tool] });
+        yield return ("repair: the last step, its tool not packed", new() { Silo = Mend(2, WorkWay.Fast) });
+        yield return ("repair: at work", new() { Silo = Mend(1, WorkWay.Safe) with { Working = true, SecondsDone = 30 } });
+        yield return ("repair: your comrade is at it", new() { Silo = Mend(1, WorkWay.Safe) with { Party = new(0b001, 0b010, true) } });
+        yield return ("repair: begun by your comrade", new() { Silo = Mend(1, WorkWay.Fast) with { BegunByOther = true, SecondsDone = 9 } });
+        yield return ("repair: done", new() { Silo = Mend(3, WorkWay.Safe) with { Lock = LockRepair.Mended(0) } });
+    }
+
+    private static IEnumerable<(string Name, GuiState State)> OfTheMoment()
+    {
+        foreach (var refusal in Enum.GetValues<ThingRefusal>().Where(r => r != ThingRefusal.None))
+        {
+            yield return ($"refused: {refusal}", new() { Word = new(WordKind.Refused, (int)refusal) });
+        }
+
+        foreach (var reason in new[] { SafelyReason.NotAtSilo, SafelyReason.OtherHand, SafelyReason.Clock, SafelyReason.Heard, SafelyReason.Disturbance, SafelyReason.NeedsTwo })
+        {
+            yield return ($"not by itself: {reason}", new() { Word = new(WordKind.NotByItself, (int)reason, Silo.Steps[0]) });
+        }
+
+        yield return ("a hit", new() { Word = new(WordKind.Hit, 26), Suit = new(74, BodyState.Healthy) });
+        yield return ("hurt", new() { Suit = new(0, BodyState.Damaged) });
+        yield return ("down", new() { Suit = new(0, BodyState.Downed), Word = new(WordKind.Down) });
+        yield return ("aimed at, a simple helmet", new() { AimedAt = new(50, null) });
+        yield return ("aimed at, a sensor helmet", new() { AimedAt = new(34, (GuiSide.Left, 60)) });
+        yield return ("the lamp shines", new() { Lamp = new(LampIs.On, 28) });
+        yield return ("the lamp is empty", new() { Lamp = new(LampIs.Empty) });
+        yield return ("the lamp has no cell", new() { Lamp = new(LampIs.NoCell) });
+        yield return ("nothing at all, and Alt", new() { Suit = new(100, BodyState.Healthy), OtherKeys = [("B", "Backpack"), ("L", "Lamp on or off")] });
+        foreach (var kind in new[] { WordKind.Connecting, WordKind.MakingGround, WordKind.Trouble, WordKind.Fault, WordKind.Lost })
+        {
+            yield return ($"{kind}", new() { Word = new(kind) });
+        }
+
+        yield return ("no server ever answered", new() { Word = new(WordKind.Lost, GuiWords.NeverAnswered) });
+        yield return ("the server is silent", new() { Word = new(WordKind.Silent, 12) });
+        yield return ("the server is silent for long", new() { Word = new(WordKind.Silent, 95) });
+    }
+
+    private static IEnumerable<(string Name, GuiState State)> OfTheTown()
+    {
+        foreach (var scene in GuiStates.InTown)
+        {
+            yield return ($"outpost: {scene.Name}", scene.State);
+        }
+
+        OutpostNow told = new(Buyer.LowestPriceWh, 200_000, 9_000, new(OrderNow.NoOne, 350, 350), 0);
+        GuiState At(OutpostPlace place, OrderIs order, OutpostNow? now = null) => new() { Town = new(place) { Now = now ?? told, Order = order } };
+        yield return ("outpost: the board, the silo emptied", At(OutpostPlace.Board, OrderIs.Free));
+        yield return ("outpost: the board, the order yours and no ore", At(OutpostPlace.Board, OrderIs.Yours));
+        yield return ("outpost: the board, the order yours and more ore than is wanted", At(OutpostPlace.Board, OrderIs.Yours) with { Ore = 100 });
+        yield return ("outpost: the board, the order another's who is not seen", At(OutpostPlace.Board, OrderIs.Anothers));
+        yield return ("outpost: the board, the order filled", At(OutpostPlace.Board, OrderIs.Filled));
+        yield return ("outpost: the counter without ore", At(OutpostPlace.Counter, OrderIs.Free));
+        yield return ("outpost: the counter, the buyer has no cells", At(OutpostPlace.Counter, OrderIs.Free, told with { TreasuryWh = 0 }) with { Ore = 100 });
+        yield return ("outpost: nothing told yet", new() { Town = new(OutpostPlace.Counter) });
+        foreach (var goal in Enum.GetValues<GoalIs>())
+        {
+            yield return ($"next: {goal}", new() { Goal = new(goal, GuiSide.Right, 120) });
+        }
+
+        foreach (var what in Enum.GetValues<ToldWhat>().Where(w => w != ToldWhat.None))
+        {
+            yield return ($"outpost tells: {what}", new() { Word = new(WordKind.Deal) { Told = new((byte)what, 100, 6_000, what == ToldWhat.Delivered ? 250 : 0) } });
+        }
+
+        yield return ("outpost tells: the last of the order", new() { Word = new(WordKind.Deal) { Told = new((byte)ToldWhat.Delivered, 50, 4_000) } });
+        yield return ("a comrade to ask along", new() { ComradeSays = GuiWords.AskAlong });
+        yield return ("your comrade does not come", new() { ComradeSays = new("Your comrade cannot get to you", "", true) });
+        yield return ("your comrade is near, and Alt", new() { ComradeSays = new("Your comrade comes along", "4 m behind", false) });
+    }
+
+    private static SiloHere Mend(int step, WorkWay way) =>
+        new(step, way, 0) { Job = JobKind.Repair, Lock = new(0, 100), Party = new((1 << step) - 1, 0, true), Holds = 450 };
+
     private static SiloHere At(int step, WorkWay way) => new(step, way, 900);
 
     private static Carried RightTool(int step) => step == 0 ? TorchInHand : ToolInHand;
@@ -185,12 +320,13 @@ public class GuiTableTests
     private static string Line(GuiItem item)
     {
         var key = item.Key.Length > 0 ? $"{(item.Hold ? "hold " : string.Empty)}[{item.Key}] " : string.Empty;
-        var says = string.Join(", ", ((string[])[item.Title, .. item.Facts]).Where(s => s.Length > 0));
+        var says = item.Action.Length > 0 || item.Kind == GuiKind.Countdown ? Said() + (item.Action.Length > 0 ? $" -> {key}{item.Action}" : string.Empty) : key + Said();
+        says += item.Aside.Length > 0 ? $" / {(item.AsideKey.Length > 0 ? $"[{item.AsideKey}] " : string.Empty)}{item.Aside}" : string.Empty;
         var line = item.Progress is { } p ? string.Create(CultureInfo.InvariantCulture, $" (line {Math.Round(p * 100)})") : string.Empty;
-        return $"{item.Kind} {item.Place} {{{item.Words}}} {key}{says}{line}{(item.Why is null ? string.Empty : " // " + item.Why)}{(item.HasMore ? " (more)" : string.Empty)}";
+        return $"{item.Kind} {item.Place} {{{item.Words}}} {says}{line}{(item.Side is { } side ? $" <{side}>" : string.Empty)}{(item.Why is null ? string.Empty : " // " + item.Why)}{(item.HasMore ? " (more)" : string.Empty)}";
+
+        string Said() => string.Join(", ", ((string[])[item.Title, item.Reach, .. item.Facts]).Where(s => s.Length > 0));
     }
 
-    private static Learned Known(GuiState state) => Enumerable.Range(0, Learned.FirstTimes).Aggregate(
-        Learned.Nothing,
-        (learned, _) => GuiNow.Of(state, learned, true).Concat(GuiNow.Of(state, learned, false)).DistinctBy(i => i.Learns).Where(i => i.Learns.Length > 0).Aggregate(learned, (l, i) => l.With(i.Learns)));
+    private static Learned Known(GuiState state) => GuiNow.LearnedOf(state);
 }

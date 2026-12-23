@@ -73,7 +73,6 @@ internal sealed partial class LandFilm : Node3D
         land.Meet(ground, camera, light.Air, light.Sun, silo, crates, buoys);
         land.Meet(traces, border);
         land.Know(outpost);
-        outpost.ShowWords(false);
         silo.Box.GetNode<Label3D>("Label").Visible = false;
         var over = new CanvasLayer { Name = "Over" };
         dark.SetAnchorsPreset(Control.LayoutPreset.FullRect);

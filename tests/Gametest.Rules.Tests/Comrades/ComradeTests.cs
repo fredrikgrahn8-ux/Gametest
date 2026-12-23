@@ -72,6 +72,10 @@ public class ComradeTests
         Assert.Equal("you come along with the other player", comrade.Words);
         Assert.StartsWith("your comrade comes along, 6 m behind", asker.Words, StringComparison.Ordinal);
 
+        // The quiet screen says none of it while it goes well.
+        Assert.Equal(new Rules.Gui.ComradeSays("Your comrade comes along", "6 m behind", false), asker.Says());
+        Assert.Equal(new Rules.Gui.ComradeSays("You come along with the other player", "", false), comrade.Says());
+
         Walk(0, 0, 3);
         Assert.InRange(Apart(), 3.5, 4.2);
         Assert.True(speeds[^1] < 0.01);
@@ -168,6 +172,7 @@ public class ComradeTests
 
         Assert.False(comrade.Comes);
         Assert.Equal("your comrade cannot get to you", asker.Words);
+        Assert.Equal(new Rules.Gui.ComradeSays("Your comrade cannot get to you", "", true), asker.Says());
         Assert.Equal("you cannot get to the other player", comrade.Words);
         Walk(0, 0, 10);
         Assert.Equal(("", ""), (asker.Words, comrade.Words));
@@ -243,6 +248,7 @@ public class ComradeTests
         Walk(0, -5, 1);
         Assert.Equal((0, 50), other);
         Assert.Equal(("", ""), (asker.Words, comrade.Words));
+        Assert.Null(asker.Says());
     }
 
     [Fact]

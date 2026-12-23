@@ -1,6 +1,7 @@
 using Gametest.Logic;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
+using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules.Gui;
 
@@ -8,13 +9,17 @@ namespace Gametest.Rules.Gui;
 /// <param name="Name">Its name.</param>
 /// <param name="State">What the client would know.</param>
 /// <param name="More">Whether Alt is held in it.</param>
-public sealed record GuiScene(string Name, GuiState State, bool More = false);
+public sealed record GuiScene(string Name, GuiState State, bool More = false)
+{
+    /// <summary>For a moment beside the twelve: which of them it stands on the still of, by its index.</summary>
+    public int Still { get; init; }
+}
 
 /// <summary>
 /// The twelve moments that the tests and the bench measure. That the fast way breaks the lock and that the lift takes two
 /// are as in #120.
 /// </summary>
-public static class GuiStates
+public static partial class GuiStates
 {
     private static readonly Carried TorchInHand = new(GearThings.CuttingTorch, GearPlace.Tool);
     private static readonly Carried ToolInBag = new(GearThings.TestTool, GearPlace.None);
@@ -46,4 +51,44 @@ public static class GuiStates
         new("the bag", new GuiState { BagOpen = true, Carried = [ToolInHand, TorchInHand with { Place = GearPlace.None, Chosen = true }, Cassette] }),
         new("Alt held in combat", Combat, true),
     ];
+
+    /// <summary>
+    /// The moments that the match brings beside the twelve: two at the silo, the lock's repair, what the game says for a
+    /// moment, and the player's own state. They keep the same numbers, and the owner's list of twelve is not theirs.
+    /// </summary>
+    public static IReadOnlyList<GuiScene> InTheMatch { get; } =
+    [
+        new("your comrade is at the casing", new GuiState { Silo = Two(0, 0, 1) }) { Still = 4 },
+        new("two steps at once", new GuiState { Silo = Two(2, 0b001, 0b010) with { Working = true, SecondsDone = 9 } }) { Still = 4 },
+        new("a step is free for your comrade", AtTheLock with { Silo = Two(1, 0b001, 0) }) { Still = 5 },
+        new("your comrade's lock counts", AtTheLock with { Silo = Two(2, 0b001, 0b010) with { Working = true, SecondsDone = 9 }, Countdown = TheirLock }) { Still = 7 },
+        new("your comrade's lock counts, tool in the bag", new GuiState { Carried = [ToolInBag], Silo = Two(2, 0b001, 0b010) with { Working = true, SecondsDone = 9 }, Countdown = TheirLock }) { Still = 7 },
+        new("the lift, you wait", new GuiState { Silo = Lift(0) with { Pause = JobPause.SecondHand } }) { Still = 8 },
+        new("the lift, your comrade waits", new GuiState { Silo = Lift(0b1000) }) { Still = 8 },
+        new("the lift, together", new GuiState { Silo = Lift(0b1000) with { NeedsTwo = false, Working = true, SecondsDone = 5 } }) { Still = 8 },
+        new("the ore is yours", new GuiState { Silo = Two(4, 0b1111, 0) with { Holds = 450 }, Word = new(WordKind.OreTaken, 450) { OneAnchor = true } }) { Still = 8 },
+        new("held for you", new GuiState { Silo = Two(1, 0b001, 0) with { Working = true, SecondsDone = 9, HeldForYou = true }, KeysElsewhere = true }) { Still = 6 },
+        new("the other window has the keys", new GuiState { Silo = Two(0, 0, 0), KeysElsewhere = true, Carried = [TorchInHand] }) { Still = 5 },
+        new("the lock is broken", new GuiState { Silo = Mend(0, WorkWay.Fast), Carried = [ToolInHand] }) { Still = 5 },
+        new("the repair's last step without its tool", new GuiState { Silo = Mend(2, WorkWay.Fast) }) { Still = 5 },
+        new("the lock is mended", new GuiState { Silo = Mend(3, WorkWay.Safe) with { Lock = LockRepair.Mended(0) } }) { Still = 5 },
+        new("it goes by itself", new GuiState { Silo = Two(0, 0, 0) with { Way = WorkWay.Safe, Working = true, SecondsDone = 20, ByItself = true } }) { Still = 4 },
+        new("it does not go by itself", new GuiState { Silo = Two(3, 0b111, 0) with { NeedsTwo = true }, Word = new(WordKind.NotByItself, (int)SafelyReason.NeedsTwo, Silo.Steps[3]) }) { Still = 8 },
+        new("refused", new GuiState { Word = new(WordKind.Refused, (int)ThingRefusal.NothingGoesThere) }) { Still = 0 },
+        new("hit in combat", Combat with { Word = new(WordKind.Hit, 26), Suit = new(34, BodyState.Healthy), AimedAt = new(100, (GuiSide.Left, 60)) }) { Still = 9 },
+        new("someone aims, and the suit is worn", new GuiState { AimedAt = new(50, null), Suit = new(74, BodyState.Healthy) }) { Still = 2 },
+        new("the lamp and the keys", new GuiState { InHand = GuiWords.AbilitiesOf(ThingKind.Tool), Lamp = new(LampIs.On, 28), Suit = new(100, BodyState.Healthy), OtherKeys = GuiMatch.OtherKeys }) { Still = 2 },
+        new("the server is silent", new GuiState { Word = new(WordKind.Silent, 12) }) { Still = 0 },
+        new("the server is silent for long", new GuiState { Word = new(WordKind.Silent, 95) }) { Still = 0 },
+        .. InTown,
+    ];
+
+    private static Countdown TheirLock => new(DisturbanceKind.LockCountdown, null) { Comrades = true };
+
+    private static SiloHere Two(int step, int done, int comrades) => new(step, WorkWay.Fast, Silo.Ore) { Party = new(done, comrades, true) };
+
+    private static SiloHere Lift(int comrades) => Two(3, 0b111, comrades) with { NeedsTwo = true };
+
+    private static SiloHere Mend(int step, WorkWay way) =>
+        new(step, way, 0) { Job = JobKind.Repair, Lock = new(0, 100), Party = new((1 << step) - 1, 0, true) };
 }

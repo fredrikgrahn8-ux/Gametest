@@ -1,0 +1,132 @@
+using Gametest.Logic.Work;
+using Gametest.Rules.Protocol;
+
+namespace Gametest.Rules.Gui;
+
+/// <summary>How the game stands with its server and its ground.</summary>
+/// <param name="Up">Whether there is a connection, or one is being made.</param>
+/// <param name="Welcomed">Whether a server has let the player in.</param>
+/// <param name="GroundReady">Whether the ground is made.</param>
+/// <param name="Standing">Whether the player stands in the world.</param>
+/// <param name="Faulty">Whether the game cannot go on.</param>
+/// <param name="SilentMs">How long ago the world was last heard of, in milliseconds.</param>
+public readonly record struct Link(bool Up, bool Welcomed, bool GroundReady, bool Standing, bool Faulty, long SilentMs);
+
+/// <summary>Which moments of the match are words on the quiet screen, and when. Not thread-safe.</summary>
+public sealed class GameSays
+{
+    /// <summary>From how long a silence the server is said to be silent.</summary>
+    public const long SilentFromMs = 2_000;
+
+    /// <summary>
+    /// How long the server has to begin a safe run that is asked for again before the reason it gave last is said again:
+    /// it tells a job only when something in it changes, and a second refusal for the same reason changes nothing.
+    /// </summary>
+    public const long AnswersWithinMs = 500;
+
+    private readonly WordNow words = new();
+    private bool troubled;
+    private long? askedAtMs;
+    private JobNow? job;
+
+    /// <summary>The word that stands now, or null.</summary>
+    /// <param name="nowMs">The time.</param>
+    public Word? Now(long nowMs) => words.Now(nowMs);
+
+    /// <summary>Says a word that passes.</summary>
+    /// <param name="word">The word.</param>
+    /// <param name="nowMs">The time.</param>
+    public void Say(Word word, long nowMs) => words.Say(word, nowMs);
+
+    /// <summary>What the outpost tells: what came of a press, and a buoy's call. The player's own noticing stands in its own place.</summary>
+    /// <param name="message">The message.</param>
+    /// <param name="playerId">The player.</param>
+    /// <param name="nowMs">The time.</param>
+    public void Take(IMessage message, int playerId, long nowMs)
+    {
+        if (message is Protocol.Told told)
+        {
+            Say(new Word(WordKind.Deal) { Told = told }, nowMs);
+        }
+        else if (message is BuoyCalls call && call.PlayerId != playerId)
+        {
+            Say(new Word(WordKind.BuoyCalls) { Calls = call }, nowMs);
+        }
+    }
+
+    /// <summary>Something beside the game went wrong. It is said once the ground is there, since that word would hide it.</summary>
+    public void Trouble() => troubled = true;
+
+    /// <summary>Once a frame: what is so for as long as it is so, and what has waited to be said.</summary>
+    /// <param name="link">How the game stands.</param>
+    /// <param name="nowMs">The time.</param>
+    public void Look(in Link link, long nowMs)
+    {
+        // Nothing connects again by itself, so without a connection the game does not look for a server.
+        var silent = link is { Up: true, Welcomed: true, Standing: true } && link.SilentMs >= SilentFromMs;
+        Lasts(WordKind.Lost, link is { Up: false, Faulty: false }, link.Welcomed ? 0 : GuiWords.NeverAnswered);
+        Lasts(WordKind.Connecting, link is { Up: true, Welcomed: false });
+        Lasts(WordKind.MakingGround, link is { Welcomed: true, GroundReady: false, Faulty: false });
+        Lasts(WordKind.Silent, silent, (int)(link.SilentMs / 1_000));
+        Lasts(WordKind.Fault, link.Faulty);
+        if (troubled && link.GroundReady)
+        {
+            troubled = false;
+            Say(new Word(WordKind.Trouble), nowMs);
+        }
+
+        if (askedAtMs is { } asked && nowMs - asked >= AnswersWithinMs)
+        {
+            askedAtMs = null;
+            SayWhyNot(nowMs);
+        }
+
+        void Lasts(WordKind kind, bool so, int number = 0)
+        {
+            if (so)
+            {
+                words.Say(new Word(kind, number), nowMs);
+            }
+            else
+            {
+                words.TakeBack(kind);
+            }
+        }
+    }
+
+    /// <summary>The player asks to have it all done safely.</summary>
+    /// <param name="nowMs">The time.</param>
+    public void AskedSafely(long nowMs) => askedAtMs = job is { Safely: false, SafelyWhy: not 0 } ? nowMs : null;
+
+    /// <summary>The server tells of the job: that a safe run was refused or stopped, and that the ore is the player's.</summary>
+    /// <param name="told">What it tells.</param>
+    /// <param name="nowMs">The time.</param>
+    public void Told(JobNow told, long nowMs)
+    {
+        ArgumentNullException.ThrowIfNull(told);
+        var before = job;
+        job = told;
+        if (told.Safely || told.SafelyWhy != (before?.SafelyWhy ?? 0))
+        {
+            askedAtMs = null;
+            SayWhyNot(nowMs);
+        }
+
+        if (told.Carried is > 0 && told.Carried != before?.Carried)
+        {
+            Say(new Word(WordKind.OreTaken, told.Carried.Value) { OneAnchor = told.OneAnchor }, nowMs);
+        }
+    }
+
+    /// <summary>Another cell tells of the job from here on, from its beginning.</summary>
+    public void ForgetJob() => (job, askedAtMs) = (null, null);
+
+    private void SayWhyNot(long nowMs)
+    {
+        if (job is { Safely: false, SafelyWhy: not 0 } refused)
+        {
+            var steps = refused.Job == (byte)JobKind.Repair ? LockRepair.Steps : Silo.Steps;
+            Say(new Word(WordKind.NotByItself, refused.SafelyWhy, steps[Math.Min(JobText.StepOf(refused), steps.Count - 1)]), nowMs);
+        }
+    }
+}

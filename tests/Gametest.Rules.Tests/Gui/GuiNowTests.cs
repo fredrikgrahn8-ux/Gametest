@@ -54,6 +54,27 @@ public class GuiNowTests
         Assert.Equal((null, true, 0), (known.Why, known.HasMore, known.Words));
         Assert.Equal(0, GuiNow.Things([dots]));
         Assert.Equal(8, GuiNow.AbilityPlaces);
+
+        // One lesson at a time: beside a card that explains itself they rest without a word.
+        var beside = Shown(ToolInHand with { Silo = AtTheLock });
+        Assert.Equal([(GuiKind.Card, true), (GuiKind.Dots, false)], beside.Select(i => (i.Kind, i.Why is not null)));
+    }
+
+    // A press meant for the bag never begins to work, whatever counts beside it.
+    [Fact]
+    public void InTheBagETakesOnlyWhatIsNamed()
+    {
+        var worn = new Carried(GearThings.TestSuit, GearPlace.ChestPlate);
+        var counting = ToolInHand with
+        {
+            Silo = AtTheLock with { Working = true, SecondsDone = 17 },
+            Countdown = new(DisturbanceKind.LockCountdown, 8),
+            BagOpen = true,
+            Carried = [worn, worn with { Place = GearPlace.None, Chosen = true }],
+        };
+        Assert.Equal(GuiDo.None, GuiNow.EDoes(Shown(counting)));
+        Assert.Equal(GuiDo.PutOn, GuiNow.EDoes(Shown(counting with { Carried = [counting.Carried[1]] })));
+        Assert.Equal(GuiDo.Work, GuiNow.EDoes(Shown(counting with { BagOpen = false })));
     }
 
     [Fact]
@@ -61,8 +82,11 @@ public class GuiNowTests
     {
         var card = Assert.Single(Shown(ToolInHand with { InHand = [], Silo = AtTheLock }));
         Assert.Equal((GuiKind.Card, GuiPlace.BottomMiddle, "E", "Bypass the lock"), (card.Kind, card.Place, card.Key, card.Title));
-        Assert.Equal(["30 s", "heard 60 m away", "fast way"], card.Facts);
-        Assert.Equal(["30 s", "heard 60 m", "fast"], OnceKnown(ToolInHand with { InHand = [], Silo = AtTheLock })[0].Facts);
+        Assert.Equal(["30 s", "heard 60 m away"], card.Facts);
+        Assert.Equal(("Wheel", "fast way"), (card.AsideKey, card.Aside));
+        var known = OnceKnown(ToolInHand with { InHand = [], Silo = AtTheLock })[0];
+        Assert.Equal(["30 s", "heard 60 m"], known.Facts);
+        Assert.Equal("fast", known.Aside);
         Assert.NotNull(card.Why);
         Assert.Null(card.Progress);
     }
@@ -75,12 +99,17 @@ public class GuiNowTests
         {
             var card = OnceKnown(new GuiState { Silo = new SiloHere(step, way, Silo.Ore) })[0];
             var work = Silo.Steps[step].In(way);
-            Assert.Equal(work.Name, card.Title, ignoreCase: true);
-            Assert.Contains(WorkWays.Name(way), card.Facts);
+
+            // The rules' vessel is the ore tank in every place on this screen.
+            Assert.Equal(step == 2 ? "Free the ore tank" : work.Name, card.Title, ignoreCase: true);
             Assert.Contains($"{work.Seconds} s", card.Facts);
             Assert.Contains($"heard {Sensing.ReachCm(work.Sound, 300) / 100} m", card.Facts);
             var ore = Silo.Steps[step].OreLost(way);
-            Assert.Equal(ore > 0, card.Facts.Contains($"−{ore} ore"));
+            Assert.Equal(ore > 0, card.Aside.EndsWith($"−{ore} ore", StringComparison.Ordinal));
+            Assert.Equal(Silo.Steps[step].OneAnchor(way), card.Aside.EndsWith("one anchor", StringComparison.Ordinal));
+
+            // The longest title leaves no room for the way beside its price.
+            Assert.True(ore > 0 || card.Aside.StartsWith(WorkWays.Name(way), StringComparison.Ordinal));
         }
     }
 
@@ -97,7 +126,8 @@ public class GuiNowTests
     public void AStepBegunBySomeoneElseSaysThatItStartsAgain()
     {
         var card = OnceKnown(new GuiState { Silo = new SiloHere(0, WorkWay.Fast, Silo.Ore) { SecondsDone = 10, BegunByOther = true } })[0];
-        Assert.Equal(["restarts", "40 s", "heard 450 m", "no torch"], card.Facts);
+        Assert.Equal(["40 s", "heard 450 m"], card.Facts);
+        Assert.Equal((string.Empty, "starts over", GuiDo.TakeOver), (card.AsideKey, card.Aside, card.Does));
         Assert.Null(card.Progress);
     }
 
@@ -110,7 +140,7 @@ public class GuiNowTests
             AtTheLock with { Pause = JobPause.NotStill },
             new SiloHere(Silo.Steps.Count, WorkWay.Safe, 900),
         ];
-        string[] says = ["someone else is working", "stand still", "900 ore inside"];
+        string[] says = ["your comrade is at it", "stand still", "900 ore inside"];
         for (var i = 0; i < waiting.Length; i++)
         {
             var card = Assert.Single(Shown(new GuiState { Silo = waiting[i], Carried = [Tool with { Place = GearPlace.Tool }] }));
@@ -125,12 +155,12 @@ public class GuiNowTests
     {
         var lift = new SiloHere(3, WorkWay.Fast, Silo.Ore) { NeedsTwo = true };
         var card = Shown(new GuiState { Silo = lift })[0];
-        Assert.Equal(("E", "Lift aboard"), (card.Key, card.Title));
-        Assert.Equal(["20 s", "heard 180 m away", "needs two people", "fast way"], card.Facts);
-        Assert.Equal(["20 s", "heard 180 m", "needs two people", "fast"], OnceKnown(new GuiState { Silo = lift })[0].Facts);
-        Assert.Contains("comrade", card.Why, StringComparison.Ordinal);
+        Assert.Equal(("E", "Lift aboard together", "fast way, ore on one anchor point"), (card.Key, card.Title, card.Aside));
+        Assert.Equal(["20 s", "heard 180 m away"], card.Facts);
+        Assert.Equal("fast, one anchor", OnceKnown(new GuiState { Silo = lift })[0].Aside);
+        Assert.Contains("You both hold [E].", card.Why, StringComparison.Ordinal);
         Assert.Equal(
-            ["20 s", "heard 180 m", "fast"],
+            ["20 s", "heard 180 m"],
             OnceKnown(new GuiState { Silo = lift with { Working = true } })[0].Facts);
     }
 
@@ -139,16 +169,16 @@ public class GuiNowTests
     {
         var breaks = AtTheLock with { BreaksLock = true };
         var card = OnceKnown(ToolInHand with { Silo = breaks })[0];
-        Assert.Equal(["30 s", "heard 60 m", "breaks it", "fast"], card.Facts);
+        Assert.Equal("fast, breaks it", card.Aside);
 
         // The price and the missing tool have no room together on the known card: the tool is among the words of Alt.
         var state = new GuiState { Silo = breaks };
         var noTool = Shown(state)[0];
-        Assert.Equal(card.Facts, OnceKnown(state)[0].Facts);
+        Assert.Equal((card.Aside, "fast way, breaks the lock"), (OnceKnown(state)[0].Aside, noTool.Aside));
         Assert.StartsWith("Halfway, you start its alarm countdown. No breaching tool packed.", noTool.Why, StringComparison.Ordinal);
         Assert.True(GuiNow.Of(state, Known(state), false)[0].HasMore);
         Assert.StartsWith("No breaching tool.", Shown(new GuiState { Silo = breaks with { Working = true } })[0].Why, StringComparison.Ordinal);
-        Assert.StartsWith("No breaching tool.", Shown(new GuiState { Silo = breaks with { BegunByOther = true } })[0].Why, StringComparison.Ordinal);
+        Assert.EndsWith("No breaching tool.", Shown(new GuiState { Silo = breaks with { BegunByOther = true } })[0].Why, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -157,8 +187,10 @@ public class GuiNowTests
         var other = Shown(new GuiState { Silo = AtTheLock, Carried = [Torch with { Place = GearPlace.Tool }, Tool] })[0];
         Assert.Equal(("E", "Take out the breaching tool"), (other.Key, other.Title));
         Assert.Equal([$"takes {GearPlaces.SwapSeconds} s"], other.Facts);
+        Assert.Equal(("Wheel", "fast way"), (other.AsideKey, other.Aside));
+        Assert.True(other.HasWays);
         var empty = Shown(new GuiState { Silo = AtTheLock, Carried = [Tool] })[0];
-        Assert.Equal([$"takes {GearPlaces.HandSeconds} s"], empty.Facts);
+        Assert.Equal($"takes {GearPlaces.HandSeconds} s", empty.Facts[0]);
         var busy = Shown(new GuiState { Silo = AtTheLock with { Working = true }, Carried = [Tool] })[0];
         Assert.Equal("Bypass the lock", busy.Title);
     }
@@ -168,7 +200,7 @@ public class GuiNowTests
     {
         var card = Shown(new GuiState { Silo = AtTheLock })[0];
         Assert.Equal(("E", "Bypass the lock"), (card.Key, card.Title));
-        Assert.Contains("no breaching tool", card.Facts);
+        Assert.Equal("fast way, no breaching tool", card.Aside);
     }
 
     [Fact]
@@ -180,9 +212,9 @@ public class GuiNowTests
     }
 
     [Theory]
-    [InlineData(DisturbanceKind.LockCountdown, "Freeze the Counter")]
-    [InlineData(DisturbanceKind.CasingBinds, "Cool the Cut")]
-    public void ACountdownTakesTheCardsPlaceAndNamesTheKey(DisturbanceKind kind, string answer)
+    [InlineData(DisturbanceKind.LockCountdown, "Alarm in 8 s", "heard 1000 m away", "Stop the countdown")]
+    [InlineData(DisturbanceKind.CasingBinds, "Cut lost in 8 s", "", "Free the cut")]
+    public void ACountdownTakesTheCardsPlaceWithTheDangerFirstAndNamesTheKey(DisturbanceKind kind, string danger, string reach, string answer)
     {
         var tool = ToolAbilities.ToolOf(DisturbanceText.Answer(kind, Silo.Numbers));
         var step = kind == DisturbanceKind.LockCountdown ? 1 : 0;
@@ -193,9 +225,13 @@ public class GuiNowTests
             Carried = [new(RecipeOf(tool), GearPlace.Tool)],
         };
         var item = Assert.Single(Shown(state));
-        Assert.StartsWith("Press [1] to", item.Why, StringComparison.Ordinal);
-        Assert.Equal((GuiKind.Countdown, GuiPlace.BottomMiddle, "1", answer), (item.Kind, item.Place, item.Key, item.Title));
-        Assert.Equal(["8 s"], item.Facts);
+        Assert.EndsWith("It runs while you hold [E]. Let go, and it waits.", item.Why, StringComparison.Ordinal);
+        Assert.Equal((GuiKind.Countdown, GuiPlace.BottomMiddle, "1", true), (item.Kind, item.Place, item.Key, item.Now));
+        Assert.Equal((danger, reach, answer, GuiDo.None), (item.Title, item.Reach, item.Action, item.KeyDoes));
+
+        // The way ends it too, so it is shown while the wheel can change it.
+        Assert.Equal(["fast way"], item.Facts);
+        Assert.True(item.HasWays);
 
         // The line is the time that is left, and so it empties.
         Assert.NotNull(item.Progress);
@@ -203,22 +239,47 @@ public class GuiNowTests
         Assert.Equal(0.2, Shown(state with { Countdown = new(kind, 2) })[0].Progress!.Value, 3);
     }
 
+    // The danger is the headline wherever the tool is, the cause stands under it, and the key is what to press now.
     [Fact]
-    public void ACountdownWhoseToolIsNotInHandSaysWhereItIs()
+    public void ACountdownWhoseToolIsNotInHandSaysWhereItIsAndWhatToPress()
     {
-        var packed = Shown(new GuiState { Countdown = LockCounts, Carried = [Torch with { Place = GearPlace.Tool }, Tool] })[0];
-        Assert.Equal(("E", "Take out the breaching tool"), (packed.Key, packed.Title));
-        Assert.Equal(["8 s", $"takes {GearPlaces.SwapSeconds} s"], packed.Facts);
-        var missing = Shown(new GuiState { Countdown = LockCounts })[0];
-        Assert.Equal((string.Empty, "The breaching tool is not packed"), (missing.Key, missing.Title));
-        Assert.Equal(["8 s"], missing.Facts);
-        var coming = Shown(new GuiState { Countdown = LockCounts, Carried = [Tool], Coming = new(ThingKind.Tool, 2) })[0];
-        Assert.Equal((string.Empty, "Taking out the breaching tool"), (coming.Key, coming.Title));
-        var another = Shown(new GuiState { Countdown = LockCounts, Carried = [Torch, Tool], Coming = new(ThingKind.Torch, 2) })[0];
-        Assert.Equal((string.Empty, "Taking out the cutting torch"), (another.Key, another.Title));
-        var leaving = Shown(new GuiState { Countdown = LockCounts, Carried = [Torch, Tool with { Place = GearPlace.Tool }], Coming = new(ThingKind.Torch, 2) })[0];
-        Assert.Equal(("1", "Freeze the Counter"), (leaving.Key, leaving.Title));
-        Assert.All([packed, missing, coming, another, leaving], i => Assert.Equal(GuiKind.Countdown, i.Kind));
+        GuiItem Counts(Carried[] carried, Coming? coming = null, int left = 8) => Shown(new GuiState
+        {
+            Countdown = LockCounts with { SecondsLeft = left }, Carried = carried, Coming = coming, Silo = AtTheLock with { Working = true, SecondsDone = 17 },
+        })[0];
+        var toolInHand = Tool with { Place = GearPlace.Tool };
+        var packed = Counts([Torch with { Place = GearPlace.Tool }, Tool]);
+        Assert.Equal(("1", $"Take out the breaching tool, takes {GearPlaces.SwapSeconds} s", GuiDo.TakeOut), (packed.Key, packed.Action, packed.KeyDoes));
+        Assert.Equal(["fast way"], packed.Facts);
+        var missing = Counts([]);
+        Assert.Equal(("Wheel", "Roll down to quiet: it stops", GuiDo.None), (missing.Key, missing.Action, missing.KeyDoes));
+        Assert.Equal(["the breaching tool is not packed", "fast way"], missing.Facts);
+        var coming = Counts([Tool], new(ThingKind.Tool, 2));
+        Assert.Equal((string.Empty, string.Empty, "taking out the breaching tool, 2 s"), (coming.Key, coming.Action, coming.Facts[0]));
+        var another = Counts([Torch, Tool], new(ThingKind.Torch, 2));
+        Assert.Equal((string.Empty, "taking out the cutting torch, 2 s"), (another.Key, another.Facts[0]));
+        var leaving = Counts([Torch, toolInHand], new(ThingKind.Torch, 2));
+        Assert.Equal(("1", "Stop the countdown"), (leaving.Key, leaving.Action));
+
+        // No key is named that would come too late: an empty hand takes the tool in the work's own time, but a swap stops it.
+        var late = Counts([Tool], left: GearPlaces.HandSeconds);
+        Assert.Equal(("Wheel", "no time for the breaching tool"), (late.Key, late.Facts[0]));
+        Assert.Equal("Wheel", Counts([Tool], new(ThingKind.Tool, 2), left: 2).Key);
+        Assert.Equal("1", Counts([Torch with { Place = GearPlace.Tool }, Tool], left: 1).Key);
+        Assert.All([packed, missing, coming, another, leaving, late], i => Assert.Equal((GuiKind.Countdown, i == late ? "Alarm in 3 s" : "Alarm in 8 s"), (i.Kind, i.Title)));
+    }
+
+    // Two facts under a title, and no more: four were too many to read.
+    [Fact]
+    public void NoItemHasMoreThanTwoFacts()
+    {
+        foreach (var scene in GuiStates.All.Concat(GuiStates.InTheMatch))
+        {
+            foreach (var more in new[] { false, true })
+            {
+                Assert.All(GuiNow.Of(scene.State, Learned.Nothing, more).Where(i => i.Kind != GuiKind.Dots), i => Assert.True(i.Facts.Count <= 2, $"{scene.Name}: {i.Title}"));
+            }
+        }
     }
 
     [Fact]
@@ -292,13 +353,13 @@ public class GuiNowTests
         Assert.Equal([GuiKind.Countdown, GuiKind.Bag, GuiKind.Notice], Shown(Everything with { BagOpen = true }).Select(i => i.Kind).Distinct());
     }
 
-    // A countdown asks for E while the bag is open: E may not mean two things.
+    // A countdown names 1 or the wheel and never E, so that E means one thing: the bag's.
     [Fact]
-    public void WhileACountdownAsksForETheBagDoesNot()
+    public void WhileSomethingCountsEIsStillTheBags()
     {
         var state = new GuiState { BagOpen = true, Countdown = LockCounts, Carried = [Tool, Torch with { Chosen = true }] };
-        Assert.Equal(["E", "B", "", ""], Shown(state).Select(i => i.Key));
-        Assert.Empty(Shown(state).Single(i => i.Title == "Cutting torch").Facts);
+        Assert.Equal(["1", "B", "", "E"], Shown(state).Select(i => i.Key));
+        Assert.Equal(GuiDo.PutOn, GuiNow.EDoes(Shown(state)));
         var inHand = Shown(state with { Carried = [Tool with { Place = GearPlace.Tool }, Torch with { Chosen = true }] });
         Assert.Equal(["1", "B", "E"], inHand.Select(i => i.Key));
     }
@@ -357,14 +418,14 @@ public class GuiNowTests
     }
 
     [Theory]
-    [InlineData(NoticedBy.Buoy, 1, Channels.Sound, GuiSide.Right, "The valley buoy hears you", GuiPlace.RightEdge, "on your right")]
-    [InlineData(NoticedBy.Buoy, 2, Channels.Vibration, GuiSide.Left, "The ridge buoy feels you", GuiPlace.LeftEdge, "on your left")]
-    [InlineData(NoticedBy.Player, 2, Channels.Light, GuiSide.Ahead, "Player 2 sees you", GuiPlace.TopEdge, "ahead of you")]
-    [InlineData(NoticedBy.Player, 2, Channels.Sound, GuiSide.Behind, "Player 2 hears you", GuiPlace.BottomEdge, "behind you")]
-    public void ANoticeStandsAtTheEdgeItComesFrom(NoticedBy who, byte id, Channels by, GuiSide side, string line, GuiPlace place, string where)
+    [InlineData(NoticedBy.Buoy, 1, Channels.Sound, GuiSide.Right, "The valley buoy hears you", "on your right")]
+    [InlineData(NoticedBy.Buoy, 2, Channels.Vibration, GuiSide.Left, "The ridge buoy feels you", "on your left")]
+    [InlineData(NoticedBy.Player, 2, Channels.Light, GuiSide.Ahead, "Player 2 sees you", "ahead of you")]
+    [InlineData(NoticedBy.Player, 2, Channels.Sound, GuiSide.Behind, "Player 2 hears you", "behind you")]
+    public void ANoticeStandsInOnePlaceAndSaysTheSideItComesFrom(NoticedBy who, byte id, Channels by, GuiSide side, string line, string where)
     {
         var notice = Assert.Single(Shown(new GuiState { Notice = new(who, id, by, side) }));
-        Assert.Equal((GuiKind.Notice, place, line), (notice.Kind, notice.Place, notice.Title));
+        Assert.Equal((GuiKind.Notice, GuiPlace.Danger, line, (GuiSide?)side), (notice.Kind, notice.Place, notice.Title, notice.Side));
         Assert.Equal([where], notice.Facts);
     }
 
@@ -611,16 +672,7 @@ public class GuiNowTests
 
     private static IReadOnlyList<GuiItem> Shown(GuiState state, bool more = false) => GuiNow.Of(state, Learned.Nothing, more);
 
-    private static Learned Known(GuiState state)
-    {
-        var learned = Learned.Nothing;
-        for (var time = 0; time < Limits.FirstTimes; time++)
-        {
-            learned = GuiNow.Of(state, learned, true).Concat(GuiNow.Of(state, learned, false)).DistinctBy(i => i.Learns).Select(i => i.Learns).Where(k => k.Length > 0).Aggregate(learned, (l, k) => l.With(k));
-        }
-
-        return learned;
-    }
+    private static Learned Known(GuiState state) => GuiNow.LearnedOf(state);
 
     private static IEnumerable<(int Step, WorkWay Way)> StepsAndWays() =>
         Enumerable.Range(0, Silo.Steps.Count).SelectMany(step => WorkWays.Shown.Select(way => (step, way)));

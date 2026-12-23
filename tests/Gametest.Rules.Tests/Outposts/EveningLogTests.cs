@@ -51,11 +51,13 @@ public class EveningLogTests
         log.Take(new Told((byte)ToldWhat.OrderIsYours));
         Assert.False(log.HasTraded);
         Assert.Empty(log.Lines(500, 0));
+        Assert.Null(log.Sum);
 
         log.Take(new Told((byte)ToldWhat.Delivered, 100, 8_000, 300));
         log.Take(new Told((byte)ToldWhat.Delivered, 100, 8_000, 200));
         log.Take(new Told((byte)ToldWhat.Sold, 100, 6_000));
 
+        Assert.Equal(new Rules.Gui.EveningSum(300, 22_000, 0, null), log.Sum);
         Assert.Equal(
             ["THE EVENING SO FAR", "the order: 200 of 400 ore for 16.0 cells", "the buyer: 100 ore for 6.0 cells", "on your account: 22.0 cells", "still with you: 200 ore", "no buoy noticed you"],
             log.Lines(200, 22_000));

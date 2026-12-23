@@ -19,7 +19,7 @@ public partial class OneStyleTests
     {
         "Control", "SubViewport", "BackBufferCopy",
         "Vector2", "Rect2", "List", "Dictionary", "HashSet",
-        "GuiLayout", "GuiSizes", "Shown", "WordsMark", "KeyMark", "LineMark", "DotMark", "ArrowMark", "CornerMark",
+        "GuiLayout", "GuiSizes", "GuiView", "Shown", "WordsMark", "KeyMark", "LineMark", "DotMark", "ArrowMark", "CornerMark",
     };
 
     // The one exception: the bench's own tools and the measuring, with buttons and lists of the engine's. They are never on
@@ -43,11 +43,6 @@ public partial class OneStyleTests
         ["CoarseView.cs"] = 1,
         ["CrateView.cs"] = 1,
         ["SiloView.cs"] = 1,
-
-        // The outpost's plain panels, its boxes' words and the line about the comrade, from the first expedition: the quiet screen takes them over.
-        ["OutpostHud.cs"] = 15,
-        ["OutpostView.cs"] = 1,
-        ["ComradeHud.cs"] = 6,
     };
 
     // The ways that got through the two locks before this one, and some more; each in a file of its own.

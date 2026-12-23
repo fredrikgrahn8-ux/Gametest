@@ -7,7 +7,7 @@ using Godot;
 namespace Gametest.Client;
 
 /// <summary>
-/// The outpost in its form in the match, where the rules have it and on the ground as it is drawn, in the match's own hour and weather. The match's plain boxes are hidden while it is seen, with their words left, and come back with the
+/// The outpost in its form in the match, where the rules have it and on the ground as it is drawn, in the match's own hour and weather. The match's plain boxes are hidden while it is seen, and come back with the
 /// old look. It is made only where the server has said that there is an outpost, and its forms are worked out beside the frames.
 /// </summary>
 internal sealed class LandOutpost : IDisposable

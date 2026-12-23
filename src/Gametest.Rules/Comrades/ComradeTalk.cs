@@ -28,6 +28,9 @@ public sealed class ComradeTalk
     /// <summary>With nothing heard for this long the other window is taken for gone.</summary>
     public const long SilentAfterMs = 2_500;
 
+    /// <summary>From how far behind a comrade who comes along is worth a word.</summary>
+    public const int FarBehindMetres = 25;
+
     /// <summary>How long the last words stay on the screen when it is over.</summary>
     public const long ShownMs = 5_000;
 
@@ -41,6 +44,9 @@ public sealed class ComradeTalk
 
     /// <summary>Whether this window's player comes along with the other's.</summary>
     public bool Comes => walk.Comes;
+
+    /// <summary>How far behind the comrade is who comes along at this window's asking, in metres; null when none does.</summary>
+    public int? Behind { get; private set; }
 
     /// <summary>What the window says of it now; empty when there is nothing to say.</summary>
     public string Words { get; private set; } = "";
@@ -57,7 +63,7 @@ public sealed class ComradeTalk
             return;
         }
 
-        asks = true;
+        (asks, Behind) = (true, null);
         (heardAtMs, saidAtMs) = (nowMs, nowMs - SaysEveryMs);
         Say(new(ComradeWord.Come));
         Tell("your comrade is asked to come along", long.MaxValue);
@@ -94,6 +100,7 @@ public sealed class ComradeTalk
                 break;
             case ComradeWord.Coming when asks:
                 heardAtMs = nowMs;
+                Behind = said.A;
                 Tell(string.Create(CultureInfo.InvariantCulture, $"your comrade comes along, {said.A} m behind"), long.MaxValue);
                 break;
             case ComradeWord.Ended when asks:
@@ -212,4 +219,18 @@ public sealed class ComradeTalk
     private void Say(ComradeSaid said) => toSay.Enqueue(said.ToLine());
 
     private void Tell(string text, long untilMs) => (words, wordsUntilMs) = (text, untilMs);
+
+    /// <summary>What the quiet screen says of it: the words in two parts, and whether they are news. They are not while the comrade comes along near by, nor while this window's own player does.</summary>
+    /// <returns>It, or null for nothing.</returns>
+    public Gui.ComradeSays? Says()
+    {
+        if (Words.Length == 0)
+        {
+            return null;
+        }
+
+        var parts = Words.Split(", ", 2);
+        var goesWell = Comes || (asks && Behind is <= FarBehindMetres);
+        return new(char.ToUpperInvariant(parts[0][0]) + parts[0][1..], parts.Length > 1 ? parts[1] : "", !goesWell);
+    }
 }

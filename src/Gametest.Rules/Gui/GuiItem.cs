@@ -23,6 +23,49 @@ public enum GuiKind
 
     /// <summary>The open bag: its heading, then one item for each thing in it.</summary>
     Bag,
+
+    /// <summary>What the game says about the player for a moment: hit, refused, taken, or that it waits.</summary>
+    Word,
+
+    /// <summary>The steps of the job at hand and who does which: one item for each step, or only the comrade's.</summary>
+    Steps,
+
+    /// <summary>The player's own state: the suit and the lamp, and with Alt the keys that no card names.</summary>
+    Self,
+}
+
+/// <summary>What the key E does with what is on the screen. The card that names the key is the only place that says it.</summary>
+public enum GuiDo
+{
+    /// <summary>Nothing.</summary>
+    None,
+
+    /// <summary>Picks the near thing up.</summary>
+    PickUp,
+
+    /// <summary>Takes the tool that the work needs out of the bag.</summary>
+    TakeOut,
+
+    /// <summary>Works, for as long as it is held.</summary>
+    Work,
+
+    /// <summary>Works on a step that someone else has begun, from its start: only a press made for it does.</summary>
+    TakeOver,
+
+    /// <summary>Nothing, while a comrade is at the step: a hold ends here, so that it never takes their step.</summary>
+    Wait,
+
+    /// <summary>Gives the comrade the first thing in the bag.</summary>
+    Give,
+
+    /// <summary>Puts the chosen thing in its place: the tool in hand, the suit on.</summary>
+    PutOn,
+
+    /// <summary>Puts the chosen thing down.</summary>
+    PutDown,
+
+    /// <summary>What the place at the outpost is for: takes the order, delivers, sells, or opens and closes the locker and the bank.</summary>
+    Town,
 }
 
 /// <summary>Where on the screen an item stands.</summary>
@@ -34,19 +77,10 @@ public enum GuiPlace
     /// <summary>Abilities: the bottom right.</summary>
     BottomRight,
 
-    /// <summary>Danger from the left.</summary>
-    LeftEdge,
+    /// <summary>Who notices the player: the top, in the middle, whichever side it comes from. An arrow says the side.</summary>
+    Danger,
 
-    /// <summary>Danger from the right.</summary>
-    RightEdge,
-
-    /// <summary>Danger from ahead.</summary>
-    TopEdge,
-
-    /// <summary>Danger from behind.</summary>
-    BottomEdge,
-
-    /// <summary>About the player and from no side: the top, in the middle.</summary>
+    /// <summary>What the game says for a moment: under the danger, or in its place when there is none.</summary>
     Top,
 
     /// <summary>Beside the target.</summary>
@@ -54,6 +88,12 @@ public enum GuiPlace
 
     /// <summary>The bag's own list.</summary>
     Bag,
+
+    /// <summary>The job's steps: at the left, over the player's own state, or over the card in a narrow window.</summary>
+    Left,
+
+    /// <summary>The player's own state: the bottom left.</summary>
+    BottomLeft,
 }
 
 /// <summary>One item on the screen: its kind, its place and its words.</summary>
@@ -71,6 +111,24 @@ public sealed record GuiItem(
 {
     private static readonly char[] Spaces = [' ', '\n'];
 
+    /// <summary>What stands over the facts at the far end: how far off the danger of a countdown is heard; empty for nothing.</summary>
+    public string Reach { get; init; } = string.Empty;
+
+    /// <summary>What <see cref="Key"/> does, on a countdown: its title is the danger and not the way out. Empty for others.</summary>
+    public string Action { get; init; } = string.Empty;
+
+    /// <summary>What the key of <see cref="Action"/> does when it takes the tool out first; none when it answers.</summary>
+    public GuiDo KeyDoes { get; init; }
+
+    /// <summary>A line of its own under the facts: the way chosen and what it costs, or that the work goes by itself.</summary>
+    public string Aside { get; init; } = string.Empty;
+
+    /// <summary>The key that changes it, or empty.</summary>
+    public string AsideKey { get; init; } = string.Empty;
+
+    /// <summary>The side that it comes from, for the arrow; null for none.</summary>
+    public GuiSide? Side { get; init; }
+
     /// <summary>Whether the key is held and not tapped; it is said beside the key, and counts as a word.</summary>
     public bool Hold { get; init; }
 
@@ -86,11 +144,18 @@ public sealed record GuiItem(
     /// <summary>Whether its key is the one to press now. At most one item on the screen says so.</summary>
     public bool Now { get; init; }
 
+    /// <summary>What E does while this is shown. It can work without naming the key, as when a hand waits its turn.</summary>
+    public GuiDo Does { get; init; }
+
+    /// <summary>Whether the wheel chooses the way while this is shown.</summary>
+    public bool HasWays { get; init; }
+
     /// <summary>Whether it is an ability that can be used at once.</summary>
     public bool Ready { get; init; }
 
     /// <summary>How many words are read, a number and its unit as two. A key is a mark and not a word, and so is a dot.</summary>
-    public int Words => (Hold ? 1 : 0) + Count(Title) + (Kind == GuiKind.Dots ? 0 : Facts.Sum(Count)) + Count(Why ?? string.Empty);
+    public int Words => (Hold ? 1 : 0) + Count(Title) + (Kind == GuiKind.Dots ? 0 : Facts.Sum(Count)) + Count(Why ?? string.Empty)
+        + Count(Reach) + Count(Action) + Count(Aside);
 
     private static int Count(string text) =>
         text.Split(Spaces, StringSplitOptions.RemoveEmptyEntries).Count(w => !w.StartsWith('['));

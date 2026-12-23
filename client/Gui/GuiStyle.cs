@@ -24,7 +24,7 @@ internal enum GuiTone
 /// <summary>The sizes of text; there are no others.</summary>
 internal enum GuiText
 {
-    /// <summary>What it is, and the time that is left.</summary>
+    /// <summary>What it is, and what a key does.</summary>
     Title,
 
     /// <summary>The same in a list where nothing is chosen: a title in the lighter weight.</summary>
@@ -48,11 +48,14 @@ internal enum GuiText
     /// <summary>The name of a key in a sentence.</summary>
     KeyInWords,
 
-    /// <summary>The heading of the bag, and what must be answered now with the time that is left.</summary>
+    /// <summary>The heading of the bag.</summary>
     Heading,
 
-    /// <summary>The key that answers it.</summary>
-    UrgentKey,
+    /// <summary>What must be answered now, with the time that is left.</summary>
+    Danger,
+
+    /// <summary>What the key does about it: less than the danger, which is read first.</summary>
+    WayOut,
 }
 
 /// <summary>
@@ -65,6 +68,9 @@ internal static class GuiStyle
 {
     /// <summary>The height that the sizes below are given for; they follow the window's.</summary>
     public const float DesignHeight = 1080f;
+
+    /// <summary>The narrowest shape of a window, width to height, whose height decides the sizes.</summary>
+    public const float NarrowestShape = 1.6f;
 
     /// <summary>
     /// The smallest a text may be on any screen, in its pixels. In a low window the small sizes stop here, and take a
@@ -83,6 +89,12 @@ internal static class GuiStyle
 
     /// <summary>The least of a side that a corner round the target reaches, so that it is a corner without a lock too.</summary>
     public const float LeastCorner = 0.15f;
+
+    /// <summary>The parts that a countdown's line goes out in: one for each second of those the rules have.</summary>
+    public const int Blocks = 10;
+
+    /// <summary>The share of a block that must be left for it to be lit.</summary>
+    public const float LeastBlock = 0.05f;
 
     /// <summary>The time to come and to go.</summary>
     public const float ComeAndGoSeconds = 0.18f;
@@ -279,8 +291,11 @@ internal readonly record struct GuiSizes(Vector2 Window)
     /// <summary>The empty edge at the bottom.</summary>
     public float EdgeY => Px(61);
 
-    /// <summary>Where the card begins: always here, so that nothing moves when its words come and go.</summary>
-    public float CardTop => MathF.Round(Window.Y * 0.7f);
+    /// <summary>
+    /// Where the card begins: always here, so that nothing moves when its words come and go. The player's own feet end over
+    /// it, as the camera stands.
+    /// </summary>
+    public float CardTop => MathF.Round(Window.Y * 0.757f);
 
     /// <summary>The card's width, unless its words need more.</summary>
     public float CardWidth => Px(576);
@@ -289,19 +304,19 @@ internal readonly record struct GuiSizes(Vector2 Window)
     public float AbilitiesWidth => Px(504);
 
     /// <summary>The widest the reasons on a card are, when nothing stands in their way.</summary>
-    public float WhyWidth => MathF.Round(Of(GuiText.Small) * 25f);
+    public float WhyWidth => MathF.Round(Of(GuiText.Small) * 30f);
 
     /// <summary>The widest the words of a notice or of a target are.</summary>
     public float NarrowWidth => Math.Max(Px(430), MathF.Round(Of(GuiText.Small) * 16.5f));
-
-    /// <summary>Where a notice at the side stands.</summary>
-    public float NoticeTop => MathF.Round(Window.Y * 0.44f);
 
     /// <summary>The bag's left edge and top.</summary>
     public Vector2 BagAt => new(Px(173), Px(150));
 
     /// <summary>The bag's width.</summary>
     public float BagWidth => Px(690);
+
+    /// <summary>The length of the line that shows how much of the suit is left.</summary>
+    public float SelfLine => Px(180);
 
     /// <summary>Between a key and its words.</summary>
     public float KeyGap => Px(19);
@@ -322,13 +337,19 @@ internal readonly record struct GuiSizes(Vector2 Window)
     public Vector2 Arrow => new(Px(18), Px(24));
 
     /// <summary>The thickness of a countdown's line.</summary>
-    public float UrgentLine => Math.Max(3, Px(9));
+    public float UrgentLine => Math.Max(3, Px(5));
 
     /// <summary>Between things that do not belong together.</summary>
     public float ThingGap => Px(38);
 
     /// <summary>Between a title and what follows it.</summary>
     public float PartGap => Px(12);
+
+    /// <summary>Between the lines of a countdown, which are close together so that all of it is seen at once.</summary>
+    public float SmallGap => Px(7);
+
+    /// <summary>Between two blocks of a countdown's line.</summary>
+    public float BlockGap => Math.Max(3, Px(12));
 
     /// <summary>The thickness of the line of progress.</summary>
     public float Line => Math.Max(2, Px(5));
@@ -357,8 +378,11 @@ internal readonly record struct GuiSizes(Vector2 Window)
     /// </summary>
     public Vector2 Shadow => new(GuiStyle.Shadow.X * Math.Max(1, Scale), GuiStyle.Shadow.Y * Scale);
 
-    /// <summary>How much larger than at the design's height everything is.</summary>
-    public float Scale => Window.Y / GuiStyle.DesignHeight;
+    /// <summary>
+    /// How much larger than at the design's height everything is. It follows the height; in a window narrower than 16 to
+    /// 10, as each of two side by side, it follows the window's area instead, so that the same share of it is covered.
+    /// </summary>
+    public float Scale => MathF.Min(Window.Y, MathF.Sqrt(Window.X * Window.Y / GuiStyle.NarrowestShape)) / GuiStyle.DesignHeight;
 
     /// <summary>A text's size, in whole pixels and never rounded up, so that a low window is not fuller than a high one.</summary>
     public int Of(GuiText text) => Math.Max(GuiStyle.ReadablePixels, (int)(Scale * text switch
@@ -368,7 +392,8 @@ internal readonly record struct GuiSizes(Vector2 Window)
         GuiText.Small => 26,
         GuiText.Key => 31,
         GuiText.RestingKey or GuiText.KeyInWords => 22,
-        GuiText.UrgentKey => 40,
+        GuiText.Danger => 46,
+        GuiText.WayOut => 34,
         _ => 54,
     } + 0.01f));
 

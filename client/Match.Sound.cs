@@ -229,7 +229,7 @@ public partial class Match
     private sealed class SoundTally
     {
         private bool looked;
-        private bool fired;
+        private int asked;
         private double shotAt = double.NegativeInfinity;
         private ulong hitAt;
         private ulong refusedAt;
@@ -267,9 +267,8 @@ public partial class Match
 
         private void TakeShot(Match match, double seconds)
         {
-            var pressed = match.fireWasDown && !fired;
-            fired = match.fireWasDown;
-            if (!pressed)
+            // Only a press that asked for a shot: the same key is an ability with a tool in hand, and a row in the open locker.
+            if (Moved(ref asked, match.shotsAsked) == 0)
             {
                 return;
             }
