@@ -1005,7 +1005,10 @@ public partial class Match : Node3D
 
         var toXCm = ground.WorldCm(body.GlobalPosition.X);
         var toZCm = ground.WorldCm(body.GlobalPosition.Z);
-        if (StepGuard.Allows(Ground.SmallWorld, lastSent.XCm, lastSent.ZCm, toXCm, toZCm))
+        // WorldCm keeps a place inside the world, so a body past its end is looked for here: nothing carries it there.
+        var pastTheEnd = Math.Abs(body.GlobalPosition.X + ground.DrawShift) > GroundView.InsideCm / 100f
+            || Math.Abs(body.GlobalPosition.Z + ground.DrawShift) > GroundView.InsideCm / 100f;
+        if (!pastTheEnd && StepGuard.Allows(Ground.SmallWorld, lastSent.XCm, lastSent.ZCm, toXCm, toZCm))
         {
             stoppedAtEdge = false;
             return;
