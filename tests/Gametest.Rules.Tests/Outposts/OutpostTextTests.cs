@@ -81,7 +81,7 @@ public class OutpostTextTests
             [
                 "ORDER: the foundry wants 400 ore, 80 Wh for each, 32.0 cells in all",
                 "because its furnace takes 400 to be lit, and its store holds 0:",
-                "the harvester in the valley fell silent with its silo full, 790 m to the east, past the buoy",
+                "the harvester in the valley fell silent with its silo full, 790 m to the north-east, past the buoy",
                 "no one has taken it",
                 "E: take the order",
             ],

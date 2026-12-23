@@ -12,7 +12,7 @@ namespace Gametest.Client;
 /// </summary>
 public partial class OutpostHud : Node
 {
-    private const ulong ToldShownMs = 4_000;
+    private const ulong ToldShownMs = 5_000;
 
     private OutpostView view = null!;
     private Label zoneLine = null!;
@@ -23,6 +23,8 @@ public partial class OutpostHud : Node
     private int ore;
     private int playerId;
     private LockerNow? locker;
+    private EveningLog evening = new();
+    private long cellsWh;
     private ThingSeen[] carried = [];
     private readonly bool[] numberWasDown = new bool[8];
     private string cardShown = "";
@@ -109,6 +111,8 @@ public partial class OutpostHud : Node
         locker = null;
         carried = [];
         LockerOpen = false;
+        evening = new EveningLog();
+        cellsWh = 0;
     }
 
     /// <summary>What the player has of ore and cells, from the newest backpack; shown in every world where it has any.</summary>
@@ -116,6 +120,7 @@ public partial class OutpostHud : Node
     {
         ArgumentNullException.ThrowIfNull(backpack);
         ore = backpack.Ore;
+        cellsWh = backpack.CellsWh;
         carried = backpack.Carried ?? [];
         var text = OutpostText.PurseLine(backpack.Ore, backpack.CellsWh);
         if (text == purseLine.Text)
@@ -178,10 +183,18 @@ public partial class OutpostHud : Node
         return asked;
     }
 
-    /// <summary>The own state of the newest turn: the zone, always shown.</summary>
-    public void ShowYou(You you)
+    /// <summary>
+    /// The own state of the newest turn: the zone, always shown, and a buoy that begins to notice the player, shown for a
+    /// while and kept for the evening's lines.
+    /// </summary>
+    public void ShowYou(You you, State at, uint dayMs)
     {
         ArgumentNullException.ThrowIfNull(you);
+        if (there && evening.Take(you, at, ore, dayMs, (long)Time.GetTicksMsec()) is { } began)
+        {
+            Tell(began);
+        }
+
         var text = OutpostText.ZoneLine(you.Zone);
         if (text == zoneLine.Text)
         {
@@ -217,11 +230,17 @@ public partial class OutpostHud : Node
             return false;
         }
 
-        toldLine.Text = OutpostText.Line(told);
-        toldLine.Visible = toldLine.Text.Length > 0;
-        toldAtMs = Time.GetTicksMsec();
-        GD.Print($"match: told: {toldLine.Text}");
+        evening.Take(told);
+        Tell(OutpostText.Line(told));
         return true;
+    }
+
+    private void Tell(string text)
+    {
+        toldLine.Text = text;
+        toldLine.Visible = text.Length > 0;
+        toldAtMs = Time.GetTicksMsec();
+        GD.Print($"match: told: {text}");
     }
 
     /// <summary>Every frame: the drawing on the ground, the card of the place in reach, and the words that have been shown long enough.</summary>
@@ -237,9 +256,14 @@ public partial class OutpostHud : Node
             view.Place(onGround, groundReady);
             var place = Outpost.Nearest(xCm, zCm);
             LockerOpen &= place == OutpostPlace.Locker;
-            ShowCard(string.Join('\n', place == OutpostPlace.Locker
-                ? OutpostText.LockerCard(OutpostText.LockerRows(locker, carried), LockerOpen)
-                : OutpostText.Card(place, now, playerId, ore)));
+            ShowCard(string.Join('\n', place switch
+            {
+                OutpostPlace.Locker => OutpostText.LockerCard(OutpostText.LockerRows(locker, carried), LockerOpen),
+
+                // Between the places in town, once something was sold or delivered: what the evening gave.
+                OutpostPlace.None => Outpost.ZoneAt(xCm, zCm) == Zone.Town ? evening.Lines(ore, cellsWh) : [],
+                _ => OutpostText.Card(place, now, playerId, ore),
+            }));
         }
     }
 

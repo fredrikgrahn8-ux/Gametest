@@ -1817,7 +1817,7 @@ public partial class Match : Node3D
         }
 
         buoys.Show(you);
-        outpost.ShowYou(you);
+        outpost.ShowYou(you, OwnState(), dayClock.Now((long)Time.GetTicksMsec()));
         ShowSensorLine(you);
         var text = PerceptionText.SuitLine(you.Suit, you.Body);
         if (text != suitLine.Text || !suitLine.Visible)

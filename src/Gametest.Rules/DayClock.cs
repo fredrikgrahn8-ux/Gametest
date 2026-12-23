@@ -67,6 +67,15 @@ public sealed class DayClock
         return hours > 23 || minutes > 59 ? throw Refused(face) : (uint)(((hours * 60) + minutes) * (DayLengthMs / MinutesPerDay));
     }
 
+    /// <summary>A time of day on the 24-hour face, "HH:MM", the minute that has begun: what <see cref="Parse"/> reads.</summary>
+    /// <param name="dayMs">The time of day in milliseconds; whole days are left out.</param>
+    /// <returns>The face.</returns>
+    public static string Face(uint dayMs)
+    {
+        var minutes = dayMs % DayLengthMs / (DayLengthMs / MinutesPerDay);
+        return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{minutes / 60:00}:{minutes % 60:00}");
+    }
+
     /// <summary>
     /// Takes the server's time of day, as of local time <paramref name="localMs"/> (a monotonic clock). A pinned clock
     /// takes it at once, and so does a jump of two seconds or more; a smaller correction is slewed by <see cref="Now"/>.

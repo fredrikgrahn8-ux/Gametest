@@ -213,16 +213,14 @@ public static class OutpostText
     }
 
     // Why the store is empty, and where the ore is: both true of the world as it starts, worked out from the places.
-    private static string Because { get; } = Said($"the harvester in the valley fell silent with its silo full, {MetresToSilo} m to the east, past the buoy");
+    private static string Because { get; } = WhyAndWhere();
 
-    private static int MetresToSilo
+    private static string WhyAndWhere()
     {
-        get
-        {
-            var board = Gametest.Logic.Outposts.Outpost.Of(OutpostPlace.Board);
-            var metres = Cell.DistanceCm(new State(board.XCm, board.ZCm, 0), new State(Gametest.Logic.Work.Silo.XCm, Gametest.Logic.Work.Silo.ZCm, 0)) / 100;
-            return (metres + 5) / 10 * 10;
-        }
+        var board = Gametest.Logic.Outposts.Outpost.Of(OutpostPlace.Board);
+        var (east, south) = (Gametest.Logic.Work.Silo.XCm - board.XCm, Gametest.Logic.Work.Silo.ZCm - board.ZCm);
+        var metres = Cell.DistanceCm(new State(0, 0, 0), new State(east, south, 0)) / 100;
+        return Said($"the harvester in the valley fell silent with its silo full, {(metres + 5) / 10 * 10} m to the {Gametest.Logic.Helmet.Compass(east, south)}, past the buoy");
     }
 
     private static string Deliver(int ore, int delivered)

@@ -6,7 +6,7 @@ namespace Gametest.Logic.Outposts;
 /// <list type="table">
 /// <listheader><term>Figure</term><description>Value</description></listheader>
 /// <item><term>The town</term><description>a circle of 60 m round -1850 m, 330 m; its edge is town</description></item>
-/// <item><term>The board, the counter, the locker, the gate</term><description>-1820, 315 / -1855, 345 / -1865, 310 / -1796, 306 m</description></item>
+/// <item><term>The board, the counter, the locker, the gate</term><description>-1820, 315 / -1855, 345 / -1865, 310 / -1796, 306 m, east and then z as everywhere (on screen -z is north)</description></item>
 /// <item><term>The reach of each</term><description>3 m from its middle to the feet</description></item>
 /// </list>
 /// The four may be moved within the town by whoever builds it, as long as none reaches another; the circle is a rule.
