@@ -1,0 +1,43 @@
+using System.Runtime.InteropServices;
+using Gametest.Generators;
+
+namespace Gametest.Client;
+
+/// <summary>All of the match's highland that is worked out before it is seen: any thread can do it, without the engine.</summary>
+/// <param name="Ground">The rules' ground, and what is seen on it.</param>
+/// <param name="Slopes">How much it rises, as the bytes of a texture.</param>
+/// <param name="Hills">Its own hills, for the shadows of a low sun.</param>
+/// <param name="Beyond">What is seen where it ends.</param>
+/// <param name="Stead">The same ground from the silo's middle.</param>
+/// <param name="Marks">What has happened round the silo, as the bytes of a texture.</param>
+/// <param name="Traces">What those have left who have opened it, as the bytes of a texture.</param>
+/// <param name="Growth">What grows and lies on the ground, a cell at a time.</param>
+/// <param name="Banks">The earth against the silo's feet.</param>
+/// <param name="Debris">What fell when it was cut open, and its colours.</param>
+/// <param name="Soot">The soot over its holes, as the bytes of a texture.</param>
+internal sealed record LandWork(
+    LandGround Ground, byte[] Slopes, HighlandShade Hills, LandBeyond Beyond, LandStead Stead, byte[] Marks, byte[] Traces, LandGrowth Growth, Mesh Banks, (Mesh Mesh, byte[] Colours) Debris, byte[] Soot)
+{
+    /// <summary>The seed of all that is ours; the ground itself has the rules' own.</summary>
+    public const int Seed = HighlandGround.TrialSeed;
+
+    /// <summary>Works it out from the heights that the engine has been given.</summary>
+    /// <param name="heights">As <see cref="GroundView.HeightBytes"/> gives them.</param>
+    /// <param name="step">From one to the next, in metres.</param>
+    /// <param name="west">Where the first is drawn.</param>
+    /// <param name="chance">The fields of chance.</param>
+    /// <param name="given">Gives it up.</param>
+    public static LandWork Of(byte[] heights, double step, double west, HighlandField chance, CancellationToken given)
+    {
+        var marks = Task.Run(() => new HighlandMarks(chance, HighlandYard.Match), given);
+        var traces = Task.Run(() => HighlandTraces.Texture(chance, Seed, HighlandYard.Match), given);
+        var soot = Task.Run(() => HighlandSoot.Texture(chance), given);
+        var ground = new LandGround(MemoryMarshal.Cast<byte, float>(heights).ToArray(), step, west, chance, given);
+        var beyond = new LandBeyond(ground, Seed, given);
+        var stead = new LandStead(ground, LandWay.Silo);
+        var cover = new HighlandCover(ground, chance, new LandHappened(marks.Result, chance), knollsRise: true);
+        return new LandWork(
+            ground, ground.Slopes(), ground.Hills(), beyond, stead, marks.Result.Bytes(), traces.Result, new LandGrowth(ground, cover, chance, Seed),
+            HighlandBanks.Build(stead, chance, HighlandYard.Match), HighlandDebris.Build(stead, Seed, HighlandYard.Match), soot.Result);
+    }
+}

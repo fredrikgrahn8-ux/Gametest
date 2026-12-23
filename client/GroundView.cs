@@ -189,6 +189,22 @@ public partial class GroundView : Node3D, IDrawnGround
     /// <summary>A world coordinate in whole centimetres kept within <see cref="InsideCm"/> of the middle.</summary>
     public static int KeptInside(int cm) => Math.Clamp(cm, -InsideCm, InsideCm);
 
+    /// <summary>
+    /// Draws the ground with a shader of ours in place of Terrain3D's own, or gives it that back with null. Nothing but the picture is changed: the heights and what one stands on are the same.
+    /// </summary>
+    /// <returns>What tells the shader a value; null when there is no ground.</returns>
+    internal Action<string, Variant>? Dress(Shader? shader)
+    {
+        if (terrain?.Get("material").AsGodotObject() is not { } material)
+        {
+            return null;
+        }
+
+        material.Set("shader_override", shader!);
+        material.Set("shader_override_enabled", shader is not null);
+        return (name, value) => material.Call("set_shader_param", name, value);
+    }
+
     /// <summary>Terrain3D's vertex grid overlay (its material's <c>show_vertex_grid</c>), on or off.</summary>
     public void ShowVertexGrid(bool on)
     {

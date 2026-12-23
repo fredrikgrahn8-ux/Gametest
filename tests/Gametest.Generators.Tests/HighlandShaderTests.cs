@@ -60,7 +60,7 @@ public partial class HighlandShaderTests
     [Fact]
     public void TheGroundIsCoveredAlikeInTheShaderAndHere()
     {
-        var (shader, here) = (Shader("highland_ground.gdshader"), Generator("HighlandCover"));
+        var (shader, here) = (Shader("highland_ground.gdshaderinc"), Generator("HighlandCover"));
         var weights = Weight.Matches(shader).Select(m => m.Groups[1].Value).Take(6).ToArray();
         string[] names = ["grass", "moss", "earth", "gravel", "granite", "rock"];
         Assert.Equal(names.Length, weights.Length);
@@ -73,9 +73,17 @@ public partial class HighlandShaderTests
     }
 
     [Fact]
+    public void TheKnollsAreTheSameInTheShaderAndHere()
+    {
+        var (shader, here) = (Shader("highland_ground.gdshaderinc"), Generator("HighlandCover"));
+        Assert.Equal(Same(From(shader, "float knolls = ")), Same(From(here, "var knolls = ")));
+        Assert.Equal(Same(From(shader, "knolls *= ")), Same(From(here, "knolls *= ")));
+    }
+
+    [Fact]
     public void TheFieldsOfChanceAreReadAtTheSamePlaces()
     {
-        var (shader, here) = (Shader("highland_ground.gdshader"), Generator("HighlandCover"));
+        var (shader, here) = (Shader("highland_ground.gdshaderinc"), Generator("HighlandCover"));
         Assert.Equal([211, 3], Numbers(From(shader, "broad_ = textureLod(chance, at.xz")));
         Assert.Equal([211, 211, 3], Numbers(From(here, "var broad = chance.At(x")));
         foreach (var name in new[] { "lump", "fine" })
@@ -89,7 +97,7 @@ public partial class HighlandShaderTests
     [Fact]
     public void TheFinestOfTheFieldsIsLaidOverTheOtherAlike()
     {
-        var (shader, here) = (Shader("highland_ground.gdshader"), Generator("HighlandCover"));
+        var (shader, here) = (Shader("highland_ground.gdshaderinc"), Generator("HighlandCover"));
         Assert.Equal([0.55, 1, 40, 60, 1.13, 0.5], Numbers(From(shader, "		fine += ")));
         Assert.Equal([0.5, 0.55, 0.5], Numbers(From(here, "double Fine(double coarse, double small) => ")));
         Assert.Contains("chance.At(z / 1.13, x / 1.13)", here, StringComparison.Ordinal);

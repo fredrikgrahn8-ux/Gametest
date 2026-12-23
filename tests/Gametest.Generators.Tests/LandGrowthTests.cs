@@ -1,0 +1,144 @@
+namespace Gametest.Generators.Tests;
+
+public class LandGrowthTests
+{
+    private static readonly HighlandField Chance = new(HighlandGround.TrialSeed);
+    private static readonly LandGround World = LandGroundTests.World;
+    private static readonly HighlandCover Cover = new(World, Chance, new LandHappened(new HighlandMarks(Chance, HighlandYard.Match), Chance), knollsRise: true);
+    private static readonly LandGrowth Growth = new(World, Cover, Chance, HighlandGround.TrialSeed);
+    private static readonly LandRichness Rich = new(0.15, 0.5);
+
+    /// <summary>Cells here and there over all of the ground, and those round the silo.</summary>
+    private static IEnumerable<(int East, int North)> Cells(double metres, int count) =>
+        Enumerable.Range(0, count).Select(i => (Whole(HighlandStone.Chance(i, 5), metres), Whole(HighlandStone.Chance(i, 6), metres)))
+            .Concat(from i in Enumerable.Range(-2, 5) from k in Enumerable.Range(-2, 5) select ((int)Math.Floor(LandWay.Silo.X / metres) + i, (int)Math.Floor(LandWay.Silo.Z / metres) + k));
+
+    private static int Whole(double chance, double metres) => (int)(((3900 * chance) - 1950) / metres);
+
+    [Fact]
+    public void NoStoneStandsHighEnoughForAnybodyToHideBehind()
+    {
+        var all = Cells(LandGrowth.StoneCellMetres, 500).SelectMany(c => Growth.Stones(c.East, c.North).All).ToArray();
+        Assert.True(all.Length > 5000, $"{all.Length}");
+        Assert.All(all, r => Assert.InRange(r.High, 0, LandGrowth.HighestMetres));
+    }
+
+    [Fact]
+    public void NoGrassStandsHigherThanTheKnee()
+    {
+        var tufts = 0;
+        foreach (var (east, north) in Cells(HighlandGrass.CellMetres, 250))
+        {
+            foreach (var isTall in new[] { false, true })
+            {
+                var cell = Growth.Grass(east, north, isTall, Rich);
+                for (var i = 0; i < (cell?.Count ?? 0); i++)
+                {
+                    tufts++;
+                    var at = i * HighlandTufts.NumbersEach;
+                    Assert.InRange(cell!.Numbers[at + 5], 0.01, LandGrowth.HighestMetres);
+                    Assert.Equal(World.Drawn(cell.Numbers[at + 3], cell.Numbers[at + 11]).Height, cell.Numbers[at + 7], 0.02);
+                }
+            }
+        }
+
+        Assert.True(tufts > 50_000, $"{tufts}");
+    }
+
+    /// <summary>A knoll of rock is seen where the ground rises to it: on even ground a patch of it a metre wide is only a grey stain.</summary>
+    [Fact]
+    public void NoRockIsBareOnEvenGround()
+    {
+        var (even, bare) = (0, 0);
+        for (var i = 0; i < 60_000; i++)
+        {
+            var (x, z) = ((3900 * HighlandStone.Chance(i, 7)) - 1950, (3900 * HighlandStone.Chance(i, 8)) - 1950);
+            var isBare = Cover.At(x, z).Granite > 0.5;
+            bare += isBare ? 1 : 0;
+            if (World.Lie(x, z).Steep < 0.02)
+            {
+                even++;
+                Assert.False(isBare, $"rock on even ground at {x:0}, {z:0}");
+            }
+        }
+
+        Assert.True(even > 5000, $"{even}");
+        Assert.True(bare > 100, $"{bare}");
+    }
+
+    [Fact]
+    public void NothingLiesInTheSiloNorInTheWheelTracks()
+    {
+        foreach (var (east, north) in Cells(LandGrowth.StoneCellMetres, 0))
+        {
+            Assert.All(Growth.Stones(east, north).All, r =>
+            {
+                Assert.True(Math.Sqrt(Math.Pow(r.X - LandWay.Silo.X, 2) + Math.Pow(r.Z - LandWay.Silo.Z, 2)) > 4.6 + r.Reach);
+                Assert.True(LandWay.Worn(r.X, r.Z) < 0.01);
+            });
+        }
+    }
+
+    [Fact]
+    public void NoGrassGrowsInTheWheelTracks()
+    {
+        var (inside, all) = (0, 0);
+        for (var east = -400; east < -300; east++)
+        {
+            var north = (int)Math.Floor(LandWay.At(east * HighlandGrass.CellMetres) / HighlandGrass.CellMetres);
+            if (Growth.Grass(east, north, false, Rich) is not { } cell)
+            {
+                continue;
+            }
+
+            for (var i = 0; i < cell.Count; i++)
+            {
+                all++;
+                inside += LandWay.Worn(cell.Numbers[(i * HighlandTufts.NumbersEach) + 3], cell.Numbers[(i * HighlandTufts.NumbersEach) + 11]) > 0.95 ? 1 : 0;
+            }
+        }
+
+        // Each wheel is some thirty centimetres broad, and the way is half grown over in places.
+        Assert.True(inside < 0.045 * all, $"{inside} of {all}");
+    }
+
+    [Fact]
+    public void PilesOfStoneStandAlongTheWay()
+    {
+        var piles = 0;
+        for (var i = -10; i < 10; i++)
+        {
+            var x = i * 137;
+            var z = LandWay.At(x) + 2.4;
+            var all = Growth.Stones((int)Math.Floor(x / LandGrowth.StoneCellMetres), (int)Math.Floor(z / LandGrowth.StoneCellMetres)).All;
+            piles += all.Count(r => Math.Abs(r.X - x) < 0.1 && Math.Abs(r.Z - z) < 0.1) >= 3 ? 1 : 0;
+        }
+
+        Assert.InRange(piles, 18, 20);
+    }
+
+    [Fact]
+    public void ACellIsTheSameEachTimeAndNotAsTheNext()
+    {
+        var once = Growth.Grass(-60, 75, false, Rich)!;
+        Assert.Equal(once.Numbers, new LandGrowth(World, Cover, Chance, HighlandGround.TrialSeed).Grass(-60, 75, false, Rich)!.Numbers);
+        Assert.NotEqual(once.Count, Growth.Grass(-59, 75, false, Rich)!.Count);
+        Assert.Equal(Growth.Stones(-46, 2).Groups.SelectMany(g => g.Numbers), Growth.Stones(-46, 2).Groups.SelectMany(g => g.Numbers));
+        Assert.Equal(Growth.Gravel(-270, 3).SelectMany(g => g.Numbers), Growth.Gravel(-270, 3).SelectMany(g => g.Numbers));
+    }
+
+    [Fact]
+    public void WhatStandsRoundTheSiloStandsOnTheGroundThere()
+    {
+        var stead = new LandStead(World, LandWay.Silo);
+        Assert.Equal(0, stead.Drawn(0, 0).Height, 0.001);
+        Assert.InRange(stead.Sunk, HighlandStead.SunkMetres, 0.3);
+        foreach (var (x, z) in new[] { (1.37, 1.37), (-1.37, 1.37), (1.37, -1.37), (-1.37, -1.37) })
+        {
+            Assert.True(stead.Drawn(x, z).Height > -stead.Sunk, $"({x}, {z}) hangs in the air");
+        }
+
+        Assert.NotEmpty(HighlandBanks.Build(stead, Chance, HighlandYard.Match).Indices);
+        Assert.NotEmpty(HighlandDebris.Build(stead, 7, HighlandYard.Match).Mesh.Indices);
+    }
+}

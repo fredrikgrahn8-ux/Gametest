@@ -232,34 +232,19 @@ public sealed class HighlandRocks
     /// <summary>Puts a stone down, so much of its height in the ground, or with its middle so high over it.</summary>
     private void Put(double x, double z, Vector3 size, double sunk, int number, int shape, double turn, double lean, double red, double? middle = null)
     {
-        var (height, riseX, riseZ) = drawn.Drawn(x, z);
-        var (forth, aside) = (lean * (Chance(number + 1, 6) - 0.5), lean * (Chance(number + 2, 6) - 0.5));
-        var turned = Quaternion.CreateFromYawPitchRoll((float)turn, (float)forth, (float)aside);
-        // Along the ground's slope, for so it has settled.
-        var up = Vector3.Normalize(new Vector3(-riseX, 1, -riseZ));
-        var tilt = Vector3.Cross(Vector3.UnitY, up);
-        turned = Quaternion.CreateFromAxisAngle(tilt.LengthSquared() > 1e-9f ? Vector3.Normalize(tilt) : Vector3.UnitX, MathF.Asin(Math.Min(tilt.Length(), 1))) * turned;
-        var half = size.Y * HighlandStone.HalfHeight(shape);
-        // The more it leans, the deeper: else its underside is seen where it is lifted.
-        var y = height + (middle ?? (half * (1 - (2 * sunk))) - (0.45 * size.X * (Math.Abs(forth) + Math.Abs(aside))));
+        var (numbers, top) = HighlandStone.Laid(
+            drawn, (x, z), size, sunk, shape, (turn, lean * (Chance(number + 1, 6) - 0.5), lean * (Chance(number + 2, 6) - 0.5)), Chance(number + 3, 6), red, middle);
         var isBig = size.X > 0.5f;
         var key = ((int)Math.Floor(x / CellMetres), (int)Math.Floor(z / CellMetres), shape, size.X > 1.4f ? 0 : size.X > 0.5f ? 1 : 2, isBig ? HighlandRockClass.Big : HighlandRockClass.Small);
-        if (!groups.TryGetValue(key, out var numbers))
+        if (!groups.TryGetValue(key, out var others))
         {
-            groups[key] = numbers = [];
+            groups[key] = others = [];
         }
 
-        var turning = Matrix4x4.CreateFromQuaternion(turned);
-        numbers.AddRange(
-        [
-            turning.M11 * size.X, turning.M21 * size.Y, turning.M31 * size.Z, (float)x,
-            turning.M12 * size.X, turning.M22 * size.Y, turning.M32 * size.Z, (float)y,
-            turning.M13 * size.X, turning.M23 * size.Y, turning.M33 * size.Z, (float)z,
-            (float)Chance(number + 3, 6), (float)red, 1, size.X,
-        ]);
+        others.AddRange(numbers);
         if (size.X > 0.12f)
         {
-            rocks.Add(new HighlandRock(x, z, 0.85 * size.X, y + half - height, red > 0.5));
+            rocks.Add(new HighlandRock(x, z, 0.85 * size.X, top, red > 0.5));
         }
     }
 }
