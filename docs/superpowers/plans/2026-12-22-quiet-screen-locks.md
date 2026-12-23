@@ -1,7 +1,38 @@
 # The quiet screen: what the owner puts in place
 
-Three texts for the locked paths, to be written by the owner's hand (plan: `2026-12-22-quiet-screen.md`). Until they are on
-`main`, two of the four locks are open: the numbers are read from a copy among the tests, and nothing compares the stills.
+Three texts for the locked paths (plan: `2026-12-22-quiet-screen.md`). Until they are on `main`, two of the four locks are
+open: the numbers are read from a copy among the tests, and nothing compares the stills.
+
+## The order, step by step
+
+The order matters: put in another way, every open pull request turns red. In this order `main` is never red, and only one
+pull request is, once, on purpose. Nobody needs to read code for it.
+
+1. **Merge #139**, the interface on the bench, as any other pull request. Nothing changes in the checks yet.
+2. **Say yes to the lock's pull request.** Write to the AI: "yes, make the pull request with gui.json and the gui check".
+   It puts section 1 in `thresholds/gui.json` and section 2 in `.github/workflows/ci.yml`, and nothing else. Both are
+   locked, so it is made only after that yes.
+3. **Wait until its first run has finished. It is red, and should be**, in three places:
+   - `locked paths`, since it touches locked files: that stays red until the end;
+   - `gui`, with the line "baselines/gui is missing": nobody has approved the twelve pictures yet;
+   - `judges`, only because `gui` is.
+
+   If anything else is red, stop here and ask the AI.
+4. **Look at the twelve pictures.** On the pull request: *Checks*, then *ci*, then at the bottom *Artifacts*, then
+   `approve-candidates-gui`. It is a zip file with the pictures.
+5. **Approve them.** First copy the run's number: it is the long number in the address of the page from step 4, after
+   `/runs/`. Then *Actions*, *approve* in the list at the left, *Run workflow*. It asks for two things: **the run's
+   number**, and **a line of why**, such as "the quiet screen as I saw it on the bench". Press the green button, and let it
+   through when GitHub asks. The pictures now lie on `main`, in `baselines/gui/`. (The same press approves that run's frames
+   and sheets of the carbine too; they were compared in the same run, and were green in step 3.)
+6. **Press *Update branch*** on the pull request. This is the step that is easy to miss: *Re-run* is not enough, since it
+   tries the old state again, without the pictures. A new run starts, and now `gui` and `judges` are green. `locked paths`
+   is still red.
+7. **Approve the pull request and merge it over the lock**, as with other locked files. From now on the check runs on every pull request.
+8. **Write `look/gui.md`** yourself: on GitHub's page for the repository, *Add file*, *Create new file*, the name
+   `look/gui.md`, and the text of section 3, changed as you like. It turns nothing red.
+
+Later, when the look is changed on purpose, `gui` is red on that pull request: then steps 4, 5 and 6 again, and merge.
 
 ## 1. The numbers: `thresholds/gui.json`
 
@@ -39,10 +70,11 @@ What the less plain ones mean:
 - **`coveredIsMeasuredOver`.** The shadow takes less from dark ground than from light, so it is measured over four grounds,
   and the most counts. White is not among them, since only the sun is so light; for contrast it is asked too.
 - **`coveredLeavesOut`.** The open bag may take the screen, since the player asked for it. What lies beside it is measured.
-- **`contrastAtLeast`: 4.5.** The words against the lightest pixel within two pixels of a letter.
+- **`contrastAtLeast`: 4.5.** The words against the lightest pixel within two pixels of a letter, in the picture's own
+  pixels, in every window.
 
 A number that would stop nothing is refused by the ordinary tests, such as a contrast under 3, more than 30 % covered,
-or text under 14 pixels. So is a list that leaves out one of the twelve moments or of the four grounds.
+or text under 14 pixels. So is a list that leaves out one of the twelve moments, of the four grounds or of the four windows.
 
 ## 2. The check: a job in `.github/workflows/ci.yml`
 
@@ -123,16 +155,33 @@ Put it before `approve-candidates:`.
           if-no-files-found: ignore
 ```
 
-Two lines that are there already change:
+Two lines that are there already change, and the list at the top of the file gets two more:
 
 - in `approve-candidates`: `needs: [frames-compare, sheets-compare, gui]`
 - in `judges`: `gui` is added at the end of its `needs`
+- in the comment at the top, after `sheets-compare`:
 
-The first run is red, since nothing is approved yet. Its stills lie among the candidates, and *approve* puts them in
-`baselines/gui/`. The run after that is green.
+```yaml
+#   gui             the interface's twelve moments measured against thresholds/gui.json, and their stills against
+#                   baselines/gui, with the tolerance in thresholds/frames.json (tools/gui-check.sh)
+```
 
 This text has not been run on GitHub. `tools/gui-check.sh` and its tests have been run here.
 
 ## 3. The look: `look/gui.md`
 
-The eight rules of the design, in the owner's own words (`docs/superpowers/specs/2026-12-22-quiet-screen-design.md`).
+The eight rules of the design as questions, in the form that `look/carbine.md` has. To paste, and to change as the owner likes:
+
+```markdown
+# Look sheet: the interface
+
+1. Is the thing first and the screen last: is anything written on the screen that can be seen on the thing itself?
+2. Is the screen empty when there is nothing to do and no danger, and does what is no longer true fade away?
+3. Does everything that rests leave a small mark where it lives, and does holding Alt show more about all that is shown?
+4. Is there at most one card, and at most three things in all?
+5. Does orange mean "do this now" and nothing else, on things and on the screen?
+6. Is everything in its fixed place: doing at the bottom in the middle, abilities at the bottom right, danger at the side it comes from?
+7. Is it only text and a line: no boxes, frames, glow or patterns, and nothing behind the text but a soft darkening?
+8. Is colour never alone: is what a colour says also said by a word, a form or a place?
+9. Would somebody who has never played know what to press, and why?
+```
