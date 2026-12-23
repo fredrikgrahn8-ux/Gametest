@@ -30,6 +30,12 @@ public static class GuiMatch
     public static GuiState StateOf(ClientSees sees)
     {
         ArgumentNullException.ThrowIfNull(sees);
+        if (sees.Word is { Kind: WordKind.Connecting or WordKind.MakingGround or WordKind.Lost } waits)
+        {
+            // The player is not in the world, and nothing there can be done.
+            return new GuiState { Word = waits };
+        }
+
         var target = TargetOf(sees);
         var chosen = ChosenIn(sees)?.Id;
         return new GuiState

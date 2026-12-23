@@ -76,6 +76,11 @@ public partial class Match
 
         ScreenKeys();
         LastingWords(now);
+        if (own is not null)
+        {
+            own.ShowsName = oldScreen;
+        }
+
         if (!oldScreen && now - screenAtMs >= ScreenEveryMs)
         {
             screenAtMs = now;
@@ -226,8 +231,7 @@ public partial class Match
         {
             var pressed = NumbersPressed.Of(
                 one && !fireWasDown, two && !ability1WasDown, three && !ability2WasDown, oldScreen, toolInHand != 0, markHeld.Holds((long)now), screenState.Countdown is not null);
-            var pad = !workHeld ? 0 : padAbility1Pressed ? 1 : padAbility2Pressed ? 2 : 0;
-            var slotPressed = pressed.Slot != 0 || toolInHand == 0 ? pressed.Slot : pad;
+            var slotPressed = pressed.Slot != 0 || toolInHand == 0 ? pressed.Slot : PadSlot;
             if (slotPressed != 0)
             {
                 PressAbility((byte)slotPressed);
@@ -242,6 +246,13 @@ public partial class Match
         (fireWasDown, ability1WasDown, ability2WasDown) = (one, two, three);
         (padAbility1Pressed, padAbility2Pressed) = (false, false);
     }
+
+    private int PadSlot => (workHeld, padAbility1Pressed, padAbility2Pressed) switch
+    {
+        (true, true, _) => 1,
+        (true, false, true) => 2,
+        _ => 0,
+    };
 
     private void Fire(ulong now)
     {

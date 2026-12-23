@@ -19,7 +19,7 @@ public static partial class GuiNow
             GuiKind.Countdown, GuiPlace.BottomMiddle, press, title, [LeftOf(countdown), .. facts], why, ShareOf(countdown))
         {
             // One who let go to look goes on with E while it counts, and the wheel to quiet ends it.
-            Does = press == DoKey ? GuiDo.TakeOut : MayWork(state.Silo) ? GuiDo.Work : GuiDo.None,
+            Does = press == DoKey ? GuiDo.TakeOut : DoesHeld(state.Silo),
             HasWays = MayWork(state.Silo),
         });
 
@@ -45,7 +45,7 @@ public static partial class GuiNow
         }
 
         // Without the answer only the quiet way ends it, and only the one who works the step can choose the way.
-        var why = GuiWords.CountdownNoAnswerWhy(kind, run);
+        var why = GuiWords.CountdownNoAnswerWhy(kind, run, where == ToolWhere.NotPacked && (state.Silo?.Party?.Near ?? false));
         return where == ToolWhere.Packed
             ? Say(string.Empty, GuiWords.TakeOut(tool), why, GuiWords.CannotSwapFull)
             : Say(string.Empty, GuiWords.NotPacked(tool), why);
@@ -66,6 +66,8 @@ public static partial class GuiNow
 
     // Whether E, held, does anything here: also for a hand that waits its turn, which goes on by itself when it comes.
     private static bool MayWork(SiloHere? silo) => silo is { Finished: false, Pause: not JobPause.OutOfReach };
+
+    private static GuiDo DoesHeld(SiloHere? silo) => MayWork(silo) ? GuiDo.Work : GuiDo.None;
 
     private static Draft OfSiloDone(SiloHere silo)
     {
@@ -94,9 +96,9 @@ public static partial class GuiNow
             return held with { Item = held.Item with { Progress = ProgressOf(silo) } };
         }
 
-        if (silo.Pause == JobPause.OtherHand || (silo is { ComradeIsHere: true, Working: false } && step.Hands == 1))
+        if (IsComrades(silo, step))
         {
-            return Card(string.Empty, title, [GuiWords.ComradeIsAtIt], GuiWords.ComradeIsAtItWhy(silo), MayWork(silo) ? GuiDo.Work : GuiDo.None);
+            return Card(string.Empty, title, [GuiWords.ComradeIsAtIt], GuiWords.ComradeIsAtItWhy(silo), DoesHeld(silo));
         }
 
         // A disturbance comes once in a step: settled, it is neither told of nor needs its tool.
@@ -105,15 +107,12 @@ public static partial class GuiNow
         ThingKind? tool = happens == DisturbanceKind.None ? null : ToolAbilities.ToolOf(DisturbanceText.Answer(happens, Silo.Numbers));
         if (tool is { } takesOut && !silo.Working && WhereIs(state, takesOut) == ToolWhere.Packed && CanTakeOut(state, takesOut))
         {
-            // The way is chosen here too, since the quiet one needs no tool.
-            var takes = GuiWords.Takes(SecondsTo(state, GearPlace.Tool));
-            var card = Card(DoKey, GuiWords.TakeOut(takesOut), [takes, WorkWays.Name(silo.Way)], GuiWords.TakeOutWhy(happens, silo.Job), GuiDo.TakeOut);
-            return card with { Item = card.Item with { HasWays = true }, LongFacts = [takes, GuiWords.WayFull(silo.Way)] };
+            return OfTakingOut(state, silo, takesOut, happens);
         }
 
         if (GuiWords.Hindrance(silo.Pause) is { } hindrance)
         {
-            return Card(string.Empty, title, [hindrance.Fact], hindrance.Why, MayWork(silo) ? GuiDo.Work : GuiDo.None);
+            return Card(string.Empty, title, [hindrance.Fact], hindrance.Why, DoesHeld(silo));
         }
 
         if (silo.Pause == JobPause.SecondHand)
@@ -123,6 +122,18 @@ public static partial class GuiNow
         }
 
         return OfWork(state, silo, step, happens, tool is { } lacking ? LacksOf(state, silo, lacking) : null);
+    }
+
+    // A step that takes one, and a comrade has it.
+    private static bool IsComrades(SiloHere silo, JobStep step) =>
+        silo.Pause == JobPause.OtherHand || (silo is { ComradeIsHere: true, Working: false } && step.Hands == 1);
+
+    // The way is chosen here too, since the quiet one needs no tool.
+    private static Draft OfTakingOut(GuiState state, SiloHere silo, ThingKind tool, DisturbanceKind happens)
+    {
+        var takes = GuiWords.Takes(SecondsTo(state, GearPlace.Tool));
+        var card = Card(DoKey, GuiWords.TakeOut(tool), [takes, WorkWays.Name(silo.Way)], GuiWords.TakeOutWhy(happens, silo.Job), GuiDo.TakeOut);
+        return card with { Item = card.Item with { HasWays = true }, LongFacts = [takes, GuiWords.WayFull(silo.Way)] };
     }
 
     private static IReadOnlyList<string> HeldFacts(SiloHere silo, JobStep step) =>
@@ -178,20 +189,25 @@ public static partial class GuiNow
         return card with { LongFacts = Said(restarts, seconds, noticedFull, costs?.Full, two, wayFull) };
     }
 
-    private static string WorkWhy(SiloHere silo, JobStep step, DisturbanceKind happens, string? lacks) =>
-        silo.ByItself ? GuiWords.ByItselfWhy
-        : silo.Working ? (step.Hands > 1 && silo.ComradeIsHere ? GuiWords.TogetherWhy : GuiWords.WorkingWhy(lacks))
-        : silo.NeedsTwo ? GuiWords.NeedsTwoWhy(silo.Way)
-        : silo.BegunByOther ? GuiWords.RestartsWhy(lacks)
-        : silo.Job == JobKind.Repair ? GuiWords.RepairWhy(silo.StepsDone, silo.Way, happens, lacks)
-        : GuiWords.StepWhy(silo.StepsDone, silo.Way, happens, silo.BreaksLock, lacks);
+    private static string WorkWhy(SiloHere silo, JobStep step, DisturbanceKind happens, string? lacks) => silo switch
+    {
+        { ByItself: true } => GuiWords.ByItselfWhy,
+        { Working: true, ComradeIsHere: true } when step.Hands > 1 => GuiWords.TogetherWhy,
+        { Working: true } => GuiWords.WorkingWhy(lacks),
+        { NeedsTwo: true } => GuiWords.NeedsTwoWhy(silo.Way),
+        { BegunByOther: true } => GuiWords.RestartsWhy(lacks),
+        { Job: JobKind.Repair } => GuiWords.RepairWhy(silo.StepsDone, silo.Way, happens, lacks),
+        _ => GuiWords.StepWhy(silo.StepsDone, silo.Way, happens, silo.BreaksLock, lacks),
+    };
 
     // What a step for two says of the other: needed, waiting there already, or at it too.
-    private static string? TwoOf(SiloHere silo, JobStep step) =>
-        silo.Working ? (step.Hands > 1 && silo.ComradeIsHere ? GuiWords.Together : null)
-        : !silo.NeedsTwo ? null
-        : silo.ComradeIsHere ? GuiWords.ComradeWaits
-        : GuiWords.NeedsTwo;
+    private static string? TwoOf(SiloHere silo, JobStep step) => silo switch
+    {
+        { Working: true, ComradeIsHere: true } when step.Hands > 1 => GuiWords.Together,
+        { Working: true } or { NeedsTwo: false } => null,
+        { ComradeIsHere: true } => GuiWords.ComradeWaits,
+        _ => GuiWords.NeedsTwo,
+    };
 
     private static Draft AsWork(Draft card, SiloHere silo) => card with
     {
@@ -211,22 +227,24 @@ public static partial class GuiNow
 
     // The whole job, a line for each step, for one who is new and for Alt; then only the comrade's step, or the one that
     // is free for them. That a comrade is at the player's own step stands on the card.
-    private static List<GuiItem> OfSteps(SiloHere silo, Learned learned, bool more, bool waits)
+    private static List<GuiItem> OfSteps(GuiState state, Screen screen)
     {
-        if (silo.Party is not { } party || silo.Finished)
+        if (state is not { BagOpen: false, Silo: { Finished: false, Party: { } party } silo })
         {
             return [];
         }
 
+        // One lesson at a time, and in the window with the keys.
         var why = GuiWords.StepsWhy(silo.Job);
-        if (!more && (waits || !IsNew(why, learned)))
+        var waits = screen.Waits || state.KeysElsewhere || state.Word is not null;
+        if (!screen.More && (waits || !IsNew(why, screen.Learned)))
         {
             return ComradesLine(silo, party) is { } line ? [Line(line) with { HasMore = true }] : [];
         }
 
         var lines = silo.Steps.Select((_, i) => Line(GuiWords.StepShort(silo.Job, i), MarkOf(silo, party, i)) with { Progress = Has(party.DoneSteps, i) ? 1 : null }).ToList();
         lines[0] = lines[0] with { Why = why, Learns = why };
-        if (more && silo.ByItself == silo.Working && silo.Steps[silo.StepsDone].Hands == 1 && silo.Pause != JobPause.OutOfReach && !silo.ComradeIsHere)
+        if (screen.More && KDoes(silo))
         {
             lines.Add(Line(silo.ByItself ? GuiWords.StopByItself : GuiWords.AllByItself) with { Key = "K" });
         }
@@ -234,12 +252,19 @@ public static partial class GuiNow
         return lines;
     }
 
+    // Not at the lift, at a comrade's step, from too far away, or while the player works by hand.
+    private static bool KDoes(SiloHere silo) =>
+        silo.ByItself == silo.Working && silo.Steps[silo.StepsDone].Hands == 1 && silo.Pause != JobPause.OutOfReach && !silo.ComradeIsHere;
+
     private static GuiItem Line(string title, params string[] facts) => new(GuiKind.Steps, GuiPlace.Left, string.Empty, title, facts, null, null);
 
-    private static string? ComradesLine(SiloHere silo, Party party) =>
-        silo.Steps.Select((_, i) => i).Where(i => Has(party.ComradesSteps, i)).ToList() is [var at, ..]
-            ? (at == silo.StepsDone ? null : GuiWords.ComradeDoes(silo.Job, at))
-            : party.Near && FreeStep(silo, party) is { } free ? GuiWords.ComradeCanDo(silo.Job, free) : null;
+    private static string? ComradesLine(SiloHere silo, Party party)
+    {
+        var at = Enumerable.Range(0, silo.Steps.Count).Where(i => Has(party.ComradesSteps, i)).Select(i => (int?)i).FirstOrDefault();
+        return at is { } step ? (step == silo.StepsDone ? null : GuiWords.ComradeDoes(silo.Job, step))
+            : party.Near && FreeStep(silo, party) is { } free ? GuiWords.ComradeCanDo(silo.Job, free)
+            : null;
+    }
 
     // A step beside the player's own that can be begun now.
     private static int? FreeStep(SiloHere silo, Party party) => silo.Steps
@@ -247,17 +272,21 @@ public static partial class GuiNow
         .FirstOrDefault(i => i != silo.StepsDone && IsOpen(silo, party, i!.Value));
 
     private static bool IsOpen(SiloHere silo, Party party, int step) =>
-        silo.Job == JobKind.Breaching && !Has(party.DoneSteps, step) && !Has(party.ComradesSteps, step) && Silo.Before[step].All(b => Has(party.DoneSteps, b));
+        silo.Job == JobKind.Breaching && silo.Steps[step].Hands == 1 && !Has(party.DoneSteps, step) && !Has(party.ComradesSteps, step) && Silo.Before[step].All(b => Has(party.DoneSteps, b));
 
     private static string MarkOf(SiloHere silo, Party party, int step)
     {
         var (mine, takesTwo) = (step == silo.StepsDone, silo.Steps[step].Hands > 1);
-        return Has(party.DoneSteps, step) ? GuiWords.StepDone
-            : Has(party.ComradesSteps, step) ? (!mine || !takesTwo ? GuiWords.StepComrades : silo.Working ? GuiWords.StepBoth : GuiWords.ComradeWaits)
-            : takesTwo ? GuiWords.StepTakesTwo
-            : mine ? GuiWords.StepYours
-            : !IsOpen(silo, party, step) ? GuiWords.StepLater
-            : party.Near ? GuiWords.StepForComrade : GuiWords.StepFree;
+        return (Done: Has(party.DoneSteps, step), Comrades: Has(party.ComradesSteps, step)) switch
+        {
+            { Done: true } => GuiWords.StepDone,
+            { Comrades: true } when mine && takesTwo => silo.Working ? GuiWords.StepBoth : GuiWords.ComradeWaits,
+            { Comrades: true } => GuiWords.StepComrades,
+            _ when takesTwo => GuiWords.StepTakesTwo,
+            _ when mine => GuiWords.StepYours,
+            _ when !IsOpen(silo, party, step) => GuiWords.StepLater,
+            _ => party.Near ? GuiWords.StepForComrade : GuiWords.StepFree,
+        };
     }
 
     private static bool Has(int steps, int step) => (steps & (1 << step)) != 0;

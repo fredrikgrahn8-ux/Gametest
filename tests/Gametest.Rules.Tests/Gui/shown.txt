@@ -540,6 +540,16 @@ Alt: Steps Left {17} The casing, done (line 100) // The ore tank can be freed wh
 Alt: Steps Left {3} The lock, done (line 100)
 Alt: Steps Left {5} The ore tank, your comrade
 Alt: Steps Left {4} The lift, takes both
+== two, your own lock counts, and only your comrade has the tool
+new: Countdown BottomMiddle {30} The breaching tool is not packed, 8 s (line 80) // The lock counts down to an alarm. A comrade with the tool can stop it. Mouse wheel to quiet, and it stops.
+new: Steps Left {5} Your comrade: the ore tank (more)
+known: Countdown BottomMiddle {8} The breaching tool is not packed, 8 s (line 80) (more)
+known: Steps Left {5} Your comrade: the ore tank (more)
+Alt: Countdown BottomMiddle {30} The breaching tool is not packed, 8 s (line 80) // The lock counts down to an alarm. A comrade with the tool can stop it. Mouse wheel to quiet, and it stops.
+Alt: Steps Left {17} The casing, done (line 100) // The ore tank can be freed while the lock is opened: one person each.
+Alt: Steps Left {3} The lock, you
+Alt: Steps Left {5} The ore tank, your comrade
+Alt: Steps Left {4} The lift, takes both
 == two, your comrade's lock counts: tool in hand
 new: Countdown BottomMiddle {26} [1] Freeze the Counter, in your comrade's step // Your comrade's lock counts down. You can stop it: press [1]. At 0 an alarm sounds, heard 1000 m away.
 new: Steps Left {4} Your comrade: the lock (more)
@@ -964,10 +974,14 @@ Alt: Word Top {4} Looking for the server
 new: Word Top {3} Making the ground
 known: Word Top {3} Making the ground
 Alt: Word Top {3} Making the ground
+== Trouble
+new: Word Top {7} Something went wrong // Press [F3] to read what.
+known: Word Top {3} Something went wrong (more)
+Alt: Word Top {7} Something went wrong // Press [F3] to read what.
 == Fault
-new: Word Top {7} Something is wrong // Press [F3] to read what.
-known: Word Top {3} Something is wrong (more)
-Alt: Word Top {7} Something is wrong // Press [F3] to read what.
+new: Word Top {9} The game cannot go on // Press [F3] to read why.
+known: Word Top {5} The game cannot go on (more)
+Alt: Word Top {9} The game cannot go on // Press [F3] to read why.
 == Lost
 new: Word Top {11} The connection is lost // Press [F3] to read why, and start again.
 known: Word Top {4} The connection is lost (more)

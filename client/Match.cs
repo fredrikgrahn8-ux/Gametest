@@ -624,7 +624,7 @@ public partial class Match : Node3D
             {
                 handoffLine.Text = $"F1 hand-over unavailable: port {ControlHandoff.PortFor(s)} is in use (is another test match running?)";
                 handoffLine.Visible = true;
-                faulty = true;
+                saying.Say(new Word(WordKind.Trouble), (long)Time.GetTicksMsec());
             }
         }
 
@@ -1496,7 +1496,12 @@ public partial class Match : Node3D
         childShown = line.Text;
         childLine.Text = line.Text;
         childLine.Modulate = line.IsProblem ? Colors.Red : Colors.White;
-        faulty |= line.IsProblem;
+        if (line.IsProblem && !running)
+        {
+            // One that has only not been seen yet may be too far away to be.
+            saying.Say(new Word(WordKind.Trouble), (long)Time.GetTicksMsec());
+        }
+
         GD.Print($"test match: {line.Text}");
     }
 

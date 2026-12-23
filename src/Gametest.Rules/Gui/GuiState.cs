@@ -249,6 +249,9 @@ public sealed record LampNow(LampIs Is, int LeftWh = 0);
 /// <summary>What the game can say for a moment, the most important last.</summary>
 public enum WordKind
 {
+    /// <summary>Something beside the game went wrong, such as the second window closing; the old screen says what.</summary>
+    Trouble,
+
     /// <summary>An action was refused; the number is the <see cref="ThingRefusal"/>.</summary>
     Refused,
 
@@ -264,7 +267,7 @@ public enum WordKind
     /// <summary>The player is down.</summary>
     Down,
 
-    /// <summary>Something is wrong that the old screen has the words for.</summary>
+    /// <summary>The game cannot go on, and the old screen says why.</summary>
     Fault,
 
     /// <summary>The ground is being made.</summary>

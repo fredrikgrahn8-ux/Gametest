@@ -9,8 +9,11 @@ public static partial class GuiNow
         ? [new(new(GuiKind.Word, GuiPlace.Top, string.Empty, said.Title, said.Facts, said.Why, null))]
         : [];
 
-    private static Draft OfKeysElsewhere() =>
-        new(new(GuiKind.Word, GuiPlace.Top, string.Empty, GuiWords.KeysElsewhere, [], GuiWords.KeysElsewhereWhy, null));
+    // The least of all, and not where the card says that the window holds on.
+    private static Draft[] OfKeysElsewhere(GuiState state) =>
+        state is { BagOpen: false, Word: null, KeysElsewhere: true, Silo: not { HeldForYou: true } }
+            ? [new(new(GuiKind.Word, GuiPlace.Top, string.Empty, GuiWords.KeysElsewhere, [], GuiWords.KeysElsewhereWhy, null))]
+            : [];
 
     // A whole suit is worth a word only while someone is marked, and with Alt.
     private static IEnumerable<Draft> OfSuit(GuiState state, bool more)

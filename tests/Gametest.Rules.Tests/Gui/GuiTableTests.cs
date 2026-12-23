@@ -181,6 +181,7 @@ public class GuiTableTests
         yield return ("two, both at work", new() { Silo = tank with { Working = true, SecondsDone = 9 } });
         yield return ("two, nobody at work after the casing", new() { Silo = At(1, WorkWay.Safe) with { Party = new(0b001, 0, true) }, Carried = [ToolInHand] });
         yield return ("two, your comrade is at the last step before the lift", new() { Silo = tank with { Party = new(0b011, 0b100, true) } });
+        yield return ("two, your own lock counts, and only your comrade has the tool", new() { Silo = At(1, WorkWay.Fast) with { Working = true, SecondsDone = 17, Party = new(0b001, 0b100, true) }, Countdown = new(DisturbanceKind.LockCountdown, 8), Carried = [TorchInHand] });
         yield return ("two, your comrade's lock counts: tool in hand", new() { Silo = tank with { Working = true, SecondsDone = 9 }, Countdown = new(DisturbanceKind.LockCountdown, null) { Comrades = true }, Carried = [ToolInHand] });
         yield return ("two, your comrade's lock counts: tool in the bag", new() { Silo = tank with { Working = true, SecondsDone = 9 }, Countdown = new(DisturbanceKind.LockCountdown, null) { Comrades = true }, Carried = [Tool] });
         yield return ("two, your comrade's lock counts: tool not packed", new() { Silo = tank with { Working = true, SecondsDone = 9 }, Countdown = new(DisturbanceKind.LockCountdown, null) { Comrades = true } });
@@ -237,7 +238,7 @@ public class GuiTableTests
         yield return ("the lamp is empty", new() { Lamp = new(LampIs.Empty) });
         yield return ("the lamp has no cell", new() { Lamp = new(LampIs.NoCell) });
         yield return ("nothing at all, and Alt", new() { Suit = new(100, BodyState.Healthy), OtherKeys = [("B", "Backpack"), ("L", "Lamp on or off")] });
-        foreach (var kind in new[] { WordKind.Connecting, WordKind.MakingGround, WordKind.Fault, WordKind.Lost })
+        foreach (var kind in new[] { WordKind.Connecting, WordKind.MakingGround, WordKind.Trouble, WordKind.Fault, WordKind.Lost })
         {
             yield return ($"{kind}", new() { Word = new(kind) });
         }

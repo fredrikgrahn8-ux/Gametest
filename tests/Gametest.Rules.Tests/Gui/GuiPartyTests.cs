@@ -70,6 +70,9 @@ public class GuiPartyTests
         Assert.Equal(["Your comrade can do the lock: "], Known(At(0)));
         Assert.Empty(Known(At(0, near: false)));
 
+        // The lift is never free for one, nor in the turn when the last step before it is done.
+        Assert.Empty(Known(new(2, WorkWay.Safe, Silo.Ore) { Party = new(0b111, 0, true) }));
+
         // At the player's own step the card says it, and nothing twice.
         Assert.Empty(Known(At(0b100)));
         Assert.Empty(Known(new(0, WorkWay.Safe, Silo.Ore) { Party = new(0, 0, true) }));
@@ -124,6 +127,17 @@ public class GuiPartyTests
         Assert.StartsWith("Let go of [E]. Press [E], then [1] to stop it.", Shown(state with { Carried = [ToolInBag] })[0].Why, StringComparison.Ordinal);
         Assert.Equal("The lock counts down to an alarm. Warn the one who works.", Shown(state with { Carried = [] })[0].Why);
         Assert.Equal("Your comrade: the lock: ", Assert.Single(Told(Shown(state).Where(i => i.Kind == GuiKind.Steps))));
+    }
+
+    [Fact]
+    public void OneWithoutTheToolIsToldThatAComradeWithItCanAnswer()
+    {
+        var alone = new GuiState { Silo = new(1, WorkWay.Fast, Silo.Ore) { Working = true, SecondsDone = 17, Party = new(1, 0, false) }, Countdown = new(DisturbanceKind.LockCountdown, 8) };
+        Assert.Equal("The lock counts down to an alarm. Mouse wheel to quiet, and it stops. Let go of [E], and it pauses.", Shown(alone)[0].Why);
+        Assert.Equal(
+            "The lock counts down to an alarm. A comrade with the tool can stop it. Mouse wheel to quiet, and it stops.",
+            Shown(alone with { Silo = alone.Silo with { Party = new(1, 0, true) } })[0].Why);
+        Keeps("no tool", alone with { Silo = alone.Silo with { Party = new(1, 0, true) }, Carried = [new(GearThings.CuttingTorch, GearPlace.Tool), ToolInBag, new(GearThings.TestSuit, GearPlace.None), new(CellThings.Pack, GearPlace.None)] });
     }
 
     // Asked of the cell: the second player stops the first one's countdown while working on their own step.

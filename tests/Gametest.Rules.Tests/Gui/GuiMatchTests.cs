@@ -268,6 +268,17 @@ public class GuiMatchTests
     }
 
     [Fact]
+    public void WhileThePlayerIsNotInTheWorldNothingElseIsShown()
+    {
+        foreach (var kind in new[] { WordKind.Connecting, WordKind.MakingGround, WordKind.Lost })
+        {
+            Assert.Equal([GuiKind.Word], GuiNow.Of(GuiMatch.StateOf(AtTheSilo with { Word = new(kind) }), Learned.Nothing, true).Select(i => i.Kind));
+        }
+
+        Assert.Contains(GuiNow.Of(GuiMatch.StateOf(AtTheSilo with { Word = new(WordKind.Silent, 9) }), Learned.Nothing, false), i => i.Kind == GuiKind.Card);
+    }
+
+    [Fact]
     public void TheToolWantedIsTheOneThatAnswers()
     {
         Assert.Equal(ThingKind.Torch, GuiMatch.ToolWanted(new() { Silo = new(0, WorkWay.Safe, 1000) }));

@@ -76,6 +76,7 @@ public sealed class WordNow
         WordKind.Refused => 3_000,
         WordKind.NotByItself => 6_000,
         WordKind.OreTaken => 8_000,
+        WordKind.Trouble => 10_000,
         _ => 0,
     };
 

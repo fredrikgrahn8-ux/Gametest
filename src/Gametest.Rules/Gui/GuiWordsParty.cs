@@ -195,7 +195,8 @@ public static partial class GuiWords
         WordKind.OreTaken => (Capital(YouHold(word.Number)), [word.OneAnchor ? "on one anchor point" : "on two anchor points"], "Those who lift share the ore."),
         WordKind.Hit => ("You are hit", [Text($"suit −{word.Number} %")], Text($"No shot reaches farther than {Gametest.Logic.AimedShot.RangeCm / CentimetresPerMetre} m: get away.")),
         WordKind.Down => ("You are down", [], "You cannot move or work. Start the game again."),
-        WordKind.Fault => ("Something is wrong", [], "Press [F3] to read what."),
+        WordKind.Trouble => ("Something went wrong", [], "Press [F3] to read what."),
+        WordKind.Fault => ("The game cannot go on", [], "Press [F3] to read why."),
         WordKind.MakingGround => ("Making the ground", [], null),
         WordKind.Connecting => ("Looking for the server", [], null),
         WordKind.Silent => ("The server is silent", [Seconds(word.Number)], word.Number < LongSilenceSeconds

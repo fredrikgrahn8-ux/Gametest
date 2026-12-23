@@ -41,38 +41,20 @@ public static partial class GuiNow
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(learned);
         var countdown = state.Countdown is { Kind: DisturbanceKind.LockCountdown or DisturbanceKind.CasingBinds } known ? known : null;
-        var waits = countdown is not null;
-        var shown = new List<GuiItem>();
-        void Add(IEnumerable<GuiItem> items)
-        {
-            foreach (var item in items)
-            {
-                if (more || shown.Any(s => s.Kind == item.Kind) || Things(shown) < ThingsAtMost)
-                {
-                    shown.Add(item);
-                }
-            }
-        }
-
-        IEnumerable<GuiItem> Tell(IEnumerable<Draft> drafts) => drafts.Select(d => Told(d, learned, more, waits && d.Item.Kind != GuiKind.Countdown));
-
-        var suit = state.BagOpen ? [] : Tell(OfSuit(state, more)).ToList();
+        var screen = new Screen(learned, more, countdown is not null);
+        var suit = state.BagOpen ? [] : OfSuit(state, more).ToList();
         var suitIsUrgent = state.Suit is { } worn && (worn.Suit < LowSuit || worn.Body != BodyState.Healthy);
-        Add(Tell(OfDoing(state, countdown)));
-        Add(Tell(OfWord(state)));
-        Add(suitIsUrgent ? suit : []);
-        Add(Tell(OfDanger(state)));
-        if (!state.BagOpen)
-        {
-            Add(Tell(state.Target is { } target ? [OfTarget(target)] : []));
-            Add(state.Silo is { } silo ? OfSteps(silo, learned, more, waits || state.KeysElsewhere || state.Word is not null) : []);
-        }
-
-        AddAbilities(shown, state, learned, more, waits);
-        Add(suitIsUrgent ? [] : suit);
-        Add(state is { BagOpen: false, Word: null, KeysElsewhere: true, Silo: not { HeldForYou: true } } ? Tell([OfKeysElsewhere()]) : []);
-        PressNow(shown, state);
-        return shown;
+        screen.Tell(OfDoing(state, countdown));
+        screen.Tell(OfWord(state));
+        screen.Tell(suit, suitIsUrgent);
+        screen.Tell(OfDanger(state));
+        screen.Tell(OfTarget(state));
+        screen.Add(OfSteps(state, screen));
+        screen.AddAbilities(state);
+        screen.Tell(suit, !suitIsUrgent);
+        screen.Tell(OfKeysElsewhere(state));
+        PressNow(screen.Shown, state);
+        return screen.Shown;
     }
 
     // The countdown or the bag, and the card when neither is there.
@@ -104,20 +86,6 @@ public static partial class GuiNow
         { AlarmSounds: true } => [new(new(GuiKind.Notice, GuiPlace.Top, string.Empty, GuiWords.AlarmSounds, [], GuiWords.AlarmWhy(state.Conditions), null))],
         _ => [],
     };
-
-    // The row while there is a target or something new in hand, and room for it; else the dots.
-    private static void AddAbilities(List<GuiItem> shown, GuiState state, Learned learned, bool more, bool waits)
-    {
-        if (state.InHand.Count == 0 || (state.BagOpen && !more))
-        {
-            return;
-        }
-
-        var wanted = !waits && (state.InHandChanged || state.Target is not null);
-        shown.AddRange(more || (wanted && Things(shown) < ThingsAtMost)
-            ? OfRow(state.InHand, learned, more)
-            : [Told(new(OfDots(state.InHand)), learned, more, waits)]);
-    }
 
     // Orange is for one key: what is done here comes first, and an ability only against a target. A window without the
     // keys has nothing to press.
@@ -211,11 +179,16 @@ public static partial class GuiNow
         _ => GuiPlace.BottomEdge,
     };
 
-    private static Draft OfTarget(Target target)
+    private static Draft[] OfTarget(GuiState state)
     {
+        if (state is not { BagOpen: false, Target: { } target })
+        {
+            return [];
+        }
+
         var percent = Math.Clamp(target.LockPercent, 0, 100);
-        return new(new(
-            GuiKind.Target, GuiPlace.AtTarget, string.Empty, GuiWords.Percent(percent), [], GuiWords.TargetWhy(target.Place), percent / 100f));
+        return [new(new(
+            GuiKind.Target, GuiPlace.AtTarget, string.Empty, GuiWords.Percent(percent), [], GuiWords.TargetWhy(target.Place), percent / 100f))];
     }
 
     // The name goes once it is known; what an ability does is said only with Alt.
@@ -330,6 +303,46 @@ public static partial class GuiNow
 
     [GeneratedRegex("[0-9]+")]
     private static partial Regex Numbers();
+
+    // What is shown so far, for one reader: what comes when there is no more room waits, except while Alt is held.
+    private sealed class Screen(Learned learned, bool more, bool waits)
+    {
+        public List<GuiItem> Shown { get; } = [];
+
+        public Learned Learned => learned;
+
+        public bool More => more;
+
+        // Whether a countdown is all that explains itself now.
+        public bool Waits => waits;
+
+        public void Tell(IEnumerable<Draft> drafts, bool when = true) =>
+            Add(when ? drafts.Select(d => Told(d, learned, more, waits && d.Item.Kind != GuiKind.Countdown)) : []);
+
+        public void Add(IEnumerable<GuiItem> items)
+        {
+            foreach (var item in items.Where(HasRoom))
+            {
+                Shown.Add(item);
+            }
+        }
+
+        // The row while there is a target or something new in hand, and room for it; else the dots.
+        public void AddAbilities(GuiState state)
+        {
+            if (state.InHand.Count == 0 || (state.BagOpen && !more))
+            {
+                return;
+            }
+
+            var wanted = !waits && (state.InHandChanged || state.Target is not null);
+            Shown.AddRange(more || (wanted && Things(Shown) < ThingsAtMost)
+                ? OfRow(state.InHand, learned, more)
+                : [Told(new(OfDots(state.InHand)), learned, more, waits)]);
+        }
+
+        private bool HasRoom(GuiItem item) => more || Shown.Any(s => s.Kind == item.Kind) || Things(Shown) < ThingsAtMost;
+    }
 
     // An item before it is known whether its reader is new. The long facts are for one who is.
     private sealed record Draft(GuiItem Item, IReadOnlyList<string>? LongFacts = null);

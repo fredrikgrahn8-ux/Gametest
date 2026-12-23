@@ -256,12 +256,14 @@ public static partial class GuiWords
     /// <summary>What helps when the answer is not to be had: the quiet way has no disturbance.</summary>
     /// <param name="kind">The kind.</param>
     /// <param name="run">Whether it runs now, and who works; only the one who works chooses the way.</param>
-    public static string CountdownNoAnswerWhy(DisturbanceKind kind, CountdownRun run) => Join(
+    /// <param name="comradeNear">Whether a comrade is at the silo, who can answer if they have the tool.</param>
+    public static string CountdownNoAnswerWhy(DisturbanceKind kind, CountdownRun run, bool comradeNear = false) => Join(
         Counts(kind) + ".",
+        comradeNear && run != CountdownRun.OtherWorks ? "A comrade with the tool can stop it." : string.Empty,
         run == CountdownRun.OtherWorks ? "Warn the one who works."
             : kind == DisturbanceKind.CasingBinds ? "Mouse wheel to quiet, and it comes loose."
             : "Mouse wheel to quiet, and it stops.",
-        run == CountdownRun.OtherWorks ? string.Empty : Pauses(run));
+        run == CountdownRun.OtherWorks || comradeNear ? string.Empty : Pauses(run));
 
     /// <summary>"Pick up the cell pack".</summary>
     public static string PickUp(ThingKind kind) => "Pick up the " + CrateLook.Name(kind);
