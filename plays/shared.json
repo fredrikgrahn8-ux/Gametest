@@ -1,0 +1,85 @@
+{
+  "menu": [
+    { "in": "powershell", "do": "klistra in raden och tryck [Enter].", "run": "$PLAY", "until": "Vänta tills spelets meny syns." },
+    {
+      "in": "first", "do": "i menyn, det enda fönstret än så länge: tryck [Enter].", "until": "Vänta tills båda fönstren står bredvid varandra.",
+      "looksWrong": "det står alltid {preset: across-the-border} i menyn. Det är en fast text."
+    }
+  ],
+  "way-in": [
+    { "use": "menu" },
+    { "use": "right-has-the-controls" },
+    { "use": "right-takes-its-tool" },
+    { "in": "second", "do": "tryck [F1]. Nu styr du @Vänster.", "to": "first" },
+    { "use": "left-takes-its-tool" }
+  ],
+  "way-in-fast": [
+    { "use": "menu" },
+    { "use": "right-has-the-controls" },
+    { "use": "right-takes-its-tool" },
+    { "in": "second", "do": "tryck [Q] två gånger, tills raden för fast säger {chosen}." },
+    { "in": "second", "do": "tryck [F1]. Nu styr du @Vänster.", "to": "first" },
+    { "use": "left-takes-its-tool" },
+    { "in": "first", "do": "tryck [Q] två gånger, tills raden för fast säger {chosen}." }
+  ],
+  "right-has-the-controls": [
+    {
+      "in": "both", "to": "second",
+      "do": "titta överst till vänster i dem. Det fönster som *saknar* raden {A click or F1 in the other window…} tar emot tangenterna. Är det @Vänster: tryck [F1]. Nu styr du @Höger."
+    }
+  ],
+  "right-takes-its-tool": [
+    {
+      "in": "second", "do": "tryck [E], sedan [H].",
+      "until": "Vänta tills det står {tool breaching tool} nere till vänster. Ligger verktyget kvar på marken: tryck [E] en gång till."
+    }
+  ],
+  "left-takes-its-tool": [
+    {
+      "in": "first", "do": "tryck [E], sedan [H].",
+      "until": "Vänta tills det står {tool cutting torch} nere till vänster. Ligger verktyget kvar på marken: tryck [E] en gång till."
+    }
+  ],
+  "hand-over-to-right": [
+    {
+      "in": "first", "do": "lämna över. Håll kvar [F], tryck kort på [F1], släpp sedan [F]. Nu styr du @Höger.",
+      "until": "I @Vänster ska det stå {holding F for you: come back to this window to let go} i orange.",
+      "holds": ["F"], "to": "second", "relies": ["hand-over"]
+    }
+  ],
+  "hand-over-to-left": [
+    {
+      "in": "second", "do": "lämna över. Håll kvar [F], tryck kort på [F1], släpp sedan [F]. Nu styr du @Vänster.",
+      "until": "I @Höger ska det stå {holding F for you: come back to this window to let go} i orange.",
+      "holds": ["F"], "to": "first", "relies": ["hand-over"]
+    }
+  ],
+  "fast-casing": [
+    {
+      "in": "first", "do": "håll [F].", "holds": ["F"],
+      "ready": {
+        "in": 10, "at": "när det visar 10 av 40 s", "sees": "answer: Cool the Cut", "press": "2",
+        "missed": "steget börjar om. Håll kvar [F] och svara när raden kommer igen."
+      },
+      "until": "Håll kvar [F] tills det står {working: bypass the lock}. Läs de två nästa stegen under tiden: de går fort."
+    }
+  ],
+  "fast-first-three": [
+    { "use": "fast-casing" },
+    { "use": "hand-over-to-right" },
+    {
+      "in": "second", "do": "håll [F] direkt.", "holds": ["F"],
+      "ready": {
+        "in": 13, "at": "när @Vänster visar 15 av 30 s", "sees": "answer: Freeze the Counter", "press": "2",
+        "missed": "ett larm ljuder i ungefär en minut. Arbetet går vidare ändå, så fortsätt."
+      },
+      "until": "Håll kvar [F] tills det står {a second hand is needed to lift aboard}. Efter det är det ingen brådska."
+    }
+  ],
+  "close": [
+    {
+      "in": "both", "do": "stäng dem. Tryck [Esc] så att musen släpps, och klicka på krysset i båda.",
+      "until": "Vänta tills PowerShell svarar igen. Använd inte Ctrl+C där: det avbryter spelen mitt i, och deras loggar blir tomma."
+    }
+  ]
+}
