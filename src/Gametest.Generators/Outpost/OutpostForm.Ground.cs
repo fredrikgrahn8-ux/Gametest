@@ -26,7 +26,7 @@ public sealed partial class OutpostForm
     ];
 
     // The duct from the pad to the bank's mouth.
-    private static readonly Vector2[] BankWay = [new(10.4f, 8.9f), new(9.6f, 14f), new(9.6f, 26.9f), new(15f, 27.5f), new(15f, 30.9f)];
+    internal static readonly Vector2[] BankWay = [new(10.4f, 8.9f), new(10f, 17.4f), new(10f, 28.9f)];
 
     /// <summary>
     /// The yard: what was poured under the first ship that came down here, and has been poured on to since, as far as anybody had use for it; it goes in under the walls, and at its edge down into the soil. Beside it there are only ways that have
@@ -120,7 +120,7 @@ public sealed partial class OutpostForm
         }
 
         DuctOver(s, new(9.2f, -9.4f), new(13.6f, 7.2f));
-        // The bank's own line goes round the bunk: one that follows it stands before the mouth.
+        // The bank's own line goes straight to it: one that follows that stands before the mouth.
         for (var i = 0; i + 1 < BankWay.Length; i++)
         {
             var (from, to) = (BankWay[i], BankWay[i + 1]);
@@ -152,7 +152,7 @@ public sealed partial class OutpostForm
         }
     }
 
-    /// <summary>Where the duct turns there is a pit under it, with a lid that is lifted by two rings.</summary>
+    /// <summary>Half-way along the duct there is a pit under it, with a lid that is lifted by two rings.</summary>
     private static void Well(OutpostShell s, Vector2 at, float turns) => OutpostKit.In(s, Matrix4x4.CreateRotationY(turns) * Leaning(s, at, 0), () =>
     {
         s.Box(V(-0.62f, -0.14f, -0.62f), V(0.62f, 0.026f, 0.62f), OutpostStuff.Zinc, 0.012f);
