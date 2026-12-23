@@ -408,6 +408,12 @@ internal sealed partial class PersonFigure : Node3D
     private void Breathe(double delta)
     {
         dress?.Feel(around.Wet, around.Wind);
+        if (body.Face is { } looks)
+        {
+            looks.Near = works > 0.5f || palms > 0.5f ? reach.Sees.At : sees > 0.5f ? seen : null;
+            looks.Feels = (Math.Max(0.75f * effort, (now.Deed is Deed.Cuts or Deed.Unlocks or Deed.Kneels && now.GoesOn ? 0.35f : 0) + (0.8f * flinch)), Math.Clamp((0.55f * (float)now.Cold) + (now.Rain ? 0.6f : 0), 0, 1));
+        }
+
         var face = reach.Drawn.Head.Basis;
         if (face == default)
         {

@@ -1,4 +1,6 @@
 shader_type spatial;
+// The inside is seen through the mouth's corners, and is dark.
+render_mode cull_disabled;
 
 // Skin. Its picture has all of its colour, and its form how it stands (red and green), how dry it is (blue) and how much of the sky a hollow
 // sees (alpha); tools/person/skin.py paints both. Blood just under it carries the light a little way: where the light grazes, the red is the last to go.
@@ -20,6 +22,12 @@ void fragment() {
 	shade = form.a;
 	AO = form.a;
 	AO_LIGHT_AFFECT = 0.0;
+	if (!FRONT_FACING) {
+		ALBEDO *= 0.06;
+		SPECULAR = 0.0;
+		AO = 0.1;
+		shade = 0.0;
+	}
 }
 
 float spread(float nh, float rough) {

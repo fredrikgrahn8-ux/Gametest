@@ -80,6 +80,20 @@ public class PeopleFilesTests
         Assert.Contains("SkeletonProfileHumanoid", import, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("woman")]
+    [InlineData("man")]
+    public void TheNearestFaceHasTheWaysThatTheClientAsksFor(string who)
+    {
+        var heads = Contents(who).GetProperty("meshes").EnumerateArray().Where(m => m.TryGetProperty("extras", out var said) && said.TryGetProperty("targetNames", out _)).ToList();
+
+        var ways = Assert.Single(heads).GetProperty("extras").GetProperty("targetNames").EnumerateArray().Select(n => n.GetString());
+        Assert.Equal(["strains", "braces", "aims"], ways);
+    }
+
+    [Fact]
+    public void TheMovementsAreThereAndSmall() => Assert.InRange(new FileInfo(Path.Combine(Folder(), "moves.res")).Length, 10_000, 200_000);
+
     [Fact]
     public void ThePicturesOfBothAreSmallAndEachHasItsOwn()
     {

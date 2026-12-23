@@ -111,6 +111,26 @@ for side in LIDS:
     a = body.data.attributes.new("shut_" + side, "FLOAT_VECTOR", "POINT")
     a.data.foreach_set("vector", shut[side].astype(np.float32).ravel())
 
+# What the face does by what happens to one, each of several of MPFB's sliders: drawn together under a load, held against the cold and the rain, and with one eye nearly shut behind a sight.
+SAYS = {
+    "strains": {"eyebrows-left-down": 0.8, "eyebrows-right-down": 0.8, "mouth-compression": 0.8, "mouth-retraction": 0.45, "nose-compression": 0.5, "eye-left-slit": 0.5, "eye-right-slit": 0.5, "nose-left-dilatation": 0.5, "nose-right-dilatation": 0.5},
+    "braces": {"eyebrows-left-down": 0.45, "eyebrows-right-down": 0.45, "eyebrows-left-inner-up": 0.2, "eyebrows-right-inner-up": 0.2, "eye-left-slit": 0.65, "eye-right-slit": 0.65, "mouth-compression": 0.35, "mouth-depression": 0.6},
+    "aims": {"eyebrows-left-down": 0.75, "eyebrows-right-down": 0.4, "eye-left-slit": 1.0, "eye-right-slit": 0.25, "mouth-compression": 0.5},
+}
+for name, units in SAYS.items():
+    made = []
+    for unit, weight in units.items():
+        TargetService.load_target(body, os.path.join(LocationService.get_mpfb_data("targets"), "expression", "units", "caucasian", unit + ".target.gz"), weight=weight)
+        made.append(body.data.shape_keys.key_blocks[-1])
+        made[-1].value = weight
+    says = (form(body) - rests) * body.matrix_world.to_scale()[0]
+    for key in made:
+        key.value = 0
+    print("PERSON", name, "moves the face by at most", round(float(np.linalg.norm(says, axis=1).max()) * 1000, 1), "mm")
+    a = body.data.attributes.new("says_" + name, "FLOAT_VECTOR", "POINT")
+    a.data.foreach_set("vector", says.astype(np.float32).ravel())
+assert np.abs(form(body) - rests).max() < 1e-6
+
 # The form is baked: one mesh without sliders, helpers or hidden parts.
 activate(body)
 if body.data.shape_keys:
@@ -868,6 +888,23 @@ def lit_as(o, source):
     me.normals_split_custom_set_from_vertices(out)
 
 
+def says(o, source):
+    """The face's ways as sliders of the form with fewer triangles, each point as the place on the first form that it is at."""
+    src = bpy.data.objects[source].data
+    o.shape_key_add(name="Basis")
+    hits = [TREES[source].find_nearest(v.co) for v in o.data.vertices]
+    for name in SAYS:
+        moves = np.empty(len(src.vertices) * 3, np.float32)
+        src.attributes["says_" + name].data.foreach_get("vector", moves)
+        moves = moves.reshape(-1, 3)
+        key = o.shape_key_add(name=name)
+        for v, (hit, _, i, _) in zip(o.data.vertices, hits):
+            corners = list(src.polygons[i].vertices)
+            w = np.array([1 / max((src.vertices[k].co - hit).length, 1e-6) for k in corners])
+            key.data[v.index].co = v.co + Vector((w @ moves[corners] / w.sum()).tolist())
+        key.value = 0
+
+
 def duplicate(o, name):
     q = o.copy()
     q.data = o.data.copy()
@@ -892,6 +929,8 @@ for level in range(3):
         for p in o.data.polygons:
             p.use_smooth = True
         lit_as(o, source)
+        if name == "Head" and level == 0:
+            says(o, source)
         if name == "Undersuit" and level < 2:
             shade_cloth(o)
         parts[name] = o
@@ -924,7 +963,7 @@ for parts in levels:
     for name, o in parts.items():
         for g in [g for g in o.vertex_groups if g.name not in bone]:
             o.vertex_groups.remove(g)
-        for a in [a.name for a in o.data.attributes if a.name.startswith("shut_")]:
+        for a in [a.name for a in o.data.attributes if a.name.startswith(("shut_", "says_"))]:
             o.data.attributes.remove(o.data.attributes[a])
         for p in o.data.polygons:
             p.use_smooth = True
