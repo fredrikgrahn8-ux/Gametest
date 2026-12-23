@@ -15,27 +15,18 @@ public static class HighlandTraces
     private const double Metres = 2 * HalfMetres / Size;
     private const double StepMetres = 0.7;
 
-    // Where they went, and came back: from and to, and how many times.
-    private static readonly ((double X, double Z) From, (double X, double Z) To, int Times)[] Ways =
-    [
-        ((-0.75, -2.3), (0.95, -2.7), 2), ((0.9, -2.9), (1.65, -4.0), 1), ((-0.9, -2.5), (-3.4, -6.9), 2), ((1.5, -4.7), (-2.4, -7.2), 1), ((-1.2, -2.3), (-3.6, -1.3), 1),
-    ];
-
-    /// <summary>The ways that they went, from and to: trodden, for the marks' larger map.</summary>
-    internal static IEnumerable<((double X, double Z) From, (double X, double Z) To)> Trails => Ways.Select(w => (w.From, w.To));
-
-    // What was dragged stood on two runners, so far apart, and went from the hatch to the wheel tracks.
-    internal static readonly (double X, double Z)[] Dragged = [(-0.62, -1.75), (-0.95, -3.4), (-1.9, -5.2), (-3.7, -7.3)];
+    // What was dragged stood on two runners, so far apart.
     internal const double HalfRunners = 0.27;
 
     /// <summary>Two bytes a point, row by row from the south-west: how deep the ground is pressed, and how black it is of soot.</summary>
-    public static byte[] Texture(HighlandField chance, int seed)
+    public static byte[] Texture(HighlandField chance, int seed, HighlandYard yard)
     {
         ArgumentNullException.ThrowIfNull(chance);
+        ArgumentNullException.ThrowIfNull(yard);
         var marks = new float[Size * Size * 2];
-        Drag(marks, chance);
-        Walk(marks, seed);
-        Blacken(marks, chance);
+        Drag(marks, chance, yard.Dragged);
+        Walk(marks, seed, yard);
+        Blacken(marks, chance, yard);
         return [.. marks.Select(m => (byte)Math.Round(Math.Clamp(m, 0, 1) * 255))];
     }
 
@@ -51,11 +42,11 @@ public static class HighlandTraces
         }
     }
 
-    private static void Walk(float[] marks, int seed)
+    private static void Walk(float[] marks, int seed, HighlandYard yard)
     {
         var number = 0;
         double Chance() => HighlandStone.Chance(number++, seed + 555);
-        foreach (var (from, to, times) in Ways)
+        foreach (var (from, to, times) in yard.Ways)
         {
             for (var time = 0; time < 2 * times; time++)
             {
@@ -88,12 +79,12 @@ public static class HighlandTraces
         }
     }
 
-    private static void Drag(float[] marks, HighlandField chance)
+    private static void Drag(float[] marks, HighlandField chance, (double X, double Z)[] dragged)
     {
         for (var i = 0; i < 900; i++)
         {
             var share = i / 900.0;
-            var ((x, z), (nextX, nextZ)) = (HighlandPath.Between(Dragged, share), HighlandPath.Between(Dragged, share + 0.002));
+            var ((x, z), (nextX, nextZ)) = (HighlandPath.Between(dragged, share), HighlandPath.Between(dragged, share + 0.002));
             var length = Math.Sqrt(Math.Pow(nextX - x, 2) + Math.Pow(nextZ - z, 2));
             var (asideX, asideZ) = (-(nextZ - z) / length, (nextX - x) / length);
             foreach (var side in new[] { -HalfRunners, HalfRunners })
@@ -112,9 +103,9 @@ public static class HighlandTraces
     }
 
     /// <summary>The torch blew what it melted out of the cut: a fan from under each hole, thick by the wall, and drops far out.</summary>
-    private static void Blacken(float[] marks, HighlandField chance) => Each(0, 0, 4.5, (x, z, at) =>
+    private static void Blacken(float[] marks, HighlandField chance, HighlandYard yard) => Each(0, 0, 4.5, (x, z, at) =>
     {
-        var (forth, across) = HighlandStead.Own(x, z);
+        var (forth, across) = yard.Own(x, z);
         var away = Math.Abs(forth) - 1.35;
         if (away < 0)
         {

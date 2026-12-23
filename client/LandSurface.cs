@@ -1,0 +1,152 @@
+using Gametest.Generators;
+using Gametest.Rules;
+using Godot;
+
+namespace Gametest.Client;
+
+/// <summary>
+/// The surfaces of the match's highland: the rules' ground, which Terrain3D goes on drawing at the heights that it holds, in a shader of ours; what is beyond it out to the mountains; and the fjord. What nothing
+/// stands on, and nobody comes to, has no collision.
+/// </summary>
+internal sealed class LandSurface : IDisposable
+{
+    private const string Folder = "res://materials/";
+    private const string GroundShader = "land_ground.gdshader";
+    private const string BeyondShader = "res://materials/land_beyond.gdshader";
+    private const string WaterShader = "res://materials/land_water.gdshader";
+
+    // The fjord comes in from the south-west; a sheet over all of that quarter, for the ground hides it where it is dry.
+    private static readonly Rect2 Sea = new(-9_000, -9_000, 8_600, 8_800);
+
+    private readonly GroundView ground;
+    private readonly PlaceMaps maps;
+    private readonly ImageTexture traits;
+    private readonly ImageTexture slopes;
+    private readonly ShaderMaterial beyond;
+    private readonly ShaderMaterial water;
+    private readonly PlaneMesh sheet;
+    private readonly Node3D node = new() { Name = "Beyond" };
+    private readonly List<ArrayMesh> meshes = [];
+
+    // Terrain3D hands the text on to the engine as it stands.
+    private readonly Shader dress = new() { Code = ShaderText.Whole(GroundShader, name => GD.Load<Resource>(Folder + name) switch { Shader s => s.Code, ShaderInclude i => i.Code, _ => throw new InvalidOperationException($"the shader {name} could not be loaded") }) };
+    private readonly Vector4[] shades = new Vector4[MostStanding];
+    private Action<string, Variant>? told;
+    private (float Share, bool IsCut)? silo;
+
+    /// <summary>The shader has room for so many that stand on the ground.</summary>
+    public const int MostStanding = 4;
+
+    /// <summary>The surfaces, not shown yet.</summary>
+    /// <param name="parent">The match.</param>
+    /// <param name="ground">Its ground, which is there.</param>
+    /// <param name="work">What has been worked out.</param>
+    /// <param name="maps">What all the shaders read; it is the caller's.</param>
+    public LandSurface(Node parent, GroundView ground, LandWork work, PlaceMaps maps)
+    {
+        (this.ground, this.maps) = (ground, maps);
+        var side = work.Ground.Points;
+        traits = Map(side, Image.Format.Rgba8, work.Ground.Traits.ToArray());
+        slopes = Map(side, Image.Format.Rgh, work.Slopes);
+        beyond = new ShaderMaterial { Shader = WornSurfaces.ShaderAt(BeyondShader) };
+        water = new ShaderMaterial { Shader = WornSurfaces.ShaderAt(WaterShader) };
+        Gathered = new ShaderMaterial { Shader = beyond.Shader };
+        maps.GiveTo(water);
+        maps.GiveTo(this, Tell);
+        foreach (var patch in work.Beyond.Patches)
+        {
+            var mesh = MeshAdapter.ToArrayMesh(patch.Mesh, patch.Traits);
+            meshes.Add(mesh);
+            node.AddChild(new MeshInstance3D { Name = $"Land{meshes.Count}", Mesh = mesh, MaterialOverride = beyond, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        }
+
+        sheet = new PlaneMesh { Size = Sea.Size };
+        node.AddChild(new MeshInstance3D
+        {
+            Name = "Fjord", Mesh = sheet, MaterialOverride = water, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Position = new Vector3(Sea.GetCenter().X, 0, Sea.GetCenter().Y),
+        });
+        parent.AddChild(node);
+        Gathered.SetShaderParameter("only_earth", 1f);
+        Show(false);
+    }
+
+    /// <summary>What the earth is drawn with that has gathered on things.</summary>
+    public ShaderMaterial Gathered { get; }
+
+    /// <summary>Puts the highland's surfaces on the ground, or takes them off so that it is as it was.</summary>
+    public void Show(bool on)
+    {
+        node.Visible = on;
+        told = null;
+        var tells = ground.Dress(on ? dress : null);
+        if (!on || tells is null)
+        {
+            return;
+        }
+
+        told = tells;
+        maps.TellAgain(Tell);
+        Tell("colours", PlaceGround.Loaded(PlaceGround.ColoursPath));
+        Tell("forms", PlaceGround.Loaded(PlaceGround.FormsPath));
+        Tell("land_traits", traits);
+        Tell("land_slopes", slopes);
+        Tell("standing", shades);
+        silo = null;
+    }
+
+    /// <summary>What stands on the ground now and keeps the sky's light from it, besides the silo.</summary>
+    /// <returns>The same as the shaders have it: where along x and z, how far out, and how much.</returns>
+    public Vector4[] Shade(IEnumerable<StandsOn> others)
+    {
+        Array.Clear(shades);
+        foreach (var (one, i) in others.Take(MostStanding).Select((o, i) => (o, i)))
+        {
+            shades[i] = new Vector4(one.At.X, one.At.Z, one.Metres, one.Share);
+        }
+
+        Tell("standing", shades);
+        return shades;
+    }
+
+    /// <summary>How much of the sky the silo keeps from the ground under it, and where it stands; and whether a torch has been at it.</summary>
+    public void ShadeSilo(Vector3 at, float share, bool isCut)
+    {
+        if (silo == (share, isCut))
+        {
+            return;
+        }
+
+        silo = (share, isCut);
+        Tell("silo", new Vector4(at.X, at.Z, 1, 0));
+        Tell("silo_shades", share);
+        maps.TellAll("stead_there", share);
+        maps.TellAll("burnt_here", isCut ? 1f : 0f);
+    }
+
+    public void Dispose()
+    {
+        ground.Dress(null);
+        told = null;
+        node.Free();
+        meshes.ForEach(m => m.Dispose());
+        foreach (var made in new IDisposable[] { dress, sheet, water, beyond, Gathered, traits, slopes })
+        {
+            made.Dispose();
+        }
+    }
+
+    private static ImageTexture Map(int side, Image.Format format, byte[] bytes)
+    {
+        using var image = Image.CreateFromData(side, side, false, format, bytes);
+        image.GenerateMipmaps();
+        return ImageTexture.CreateFromImage(image);
+    }
+
+    /// <summary>Tells the ground and what is beyond it, which are drawn by the same shader.</summary>
+    private void Tell(string name, Variant value)
+    {
+        told?.Invoke(name, value);
+        beyond.SetShaderParameter(name, value);
+        Gathered.SetShaderParameter(name, value);
+    }
+}

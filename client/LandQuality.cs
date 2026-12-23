@@ -1,0 +1,42 @@
+using Gametest.Generators;
+using Gametest.Rules;
+using Godot;
+
+namespace Gametest.Client;
+
+/// <summary>How much of the highland the match draws in one of its looks.</summary>
+/// <param name="Air">Light, shadows and edges.</param>
+internal sealed record LandQuality(PlaceAir Air)
+{
+    /// <summary>How close the grass is sown.</summary>
+    public LandRichness Grass { get; init; } = new(0.2, 0.62);
+
+    /// <summary>From where tufts are taken away, and where the last of the short and of the tall sort is gone, in metres.</summary>
+    public (float Near, float Short, float Tall) Blades { get; init; } = (5.5f, 24, 48);
+
+    /// <summary>The same of the gravel at one's feet.</summary>
+    public (float Near, float Gone) Pebbles { get; init; } = (3, 14);
+
+    /// <summary>How far off stones are laid, in metres.</summary>
+    public float Stones { get; init; } = 96;
+
+    /// <summary>How far the sun's shadows reach.</summary>
+    public float Shadows { get; init; } = 130;
+
+    /// <summary>Whether what is brighter than the eye bears, as the sun and a lamp in the dusk, spreads a little.</summary>
+    public bool Glows { get; init; }
+
+    /// <summary>How many drops are in the air round the camera when it rains.</summary>
+    public int Drops { get; init; } = 7_000;
+
+    /// <summary>What a look is drawn with; the old look is not drawn by this at all.</summary>
+    public static LandQuality Of(LandLook look) => look switch
+    {
+        LandLook.Cheap => new(PlaceAir.All[0]) { Blades = (4.5f, 18, 30), Stones = 72, Drops = 3_000, Shadows = 110 },
+        LandLook.Middle => new(PlaceAir.All[1]),
+        _ => new(new PlaceAir("rich") { Contacts = true, Shadows = RenderingServer.ShadowQuality.SoftHigh, ShadowPoints = 8192, Edges = Viewport.Msaa.Msaa4X })
+        {
+            Grass = new(0.145, 0.5), Blades = (9, 46, 100), Pebbles = (4.5f, 22), Stones = 170, Drops = 14_000, Shadows = 190, Glows = true,
+        },
+    };
+}

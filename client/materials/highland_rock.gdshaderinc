@@ -56,7 +56,7 @@ void vertex() {
 	VERTEX *= clamp((left * 1.25 - own.z) * 5.0, 0.0, 1.0);
 #endif
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	over = at.y - textureLod(ground_high, at.xz / (2.0 * SUNLIT_METRES) + 0.5, 0.0).r;
+	over = at.y - textureLod(ground_high, land_at(at.xz), 0.0).r;
 	sun_seen = sun_over(at.xz);
 }
 

@@ -25,8 +25,16 @@ public partial class BorderView : MeshInstance3D
 
         uniform vec3 colour : source_color;
 
+        // How high the grass is that is not to hide it, in metres.
+        uniform float over = 0.0;
+
         void vertex() {
-            POSITION = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+            vec4 there = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+            POSITION = PROJECTION_MATRIX * there;
+            if (over > 0.0) {
+                vec4 nearer = PROJECTION_MATRIX * vec4(there.xyz * max(1.0 - over / max(length(there.xyz), 0.01), 0.3), 1.0);
+                POSITION.z = nearer.z / nearer.w * POSITION.w;
+            }
             POSITION.z *= 1.0001;
         }
 
@@ -36,6 +44,17 @@ public partial class BorderView : MeshInstance3D
         """;
 
     private static readonly Color LineColour = new(1f, 0.15f, 0.75f);
+    private float over;
+
+    /// <summary>The line is seen past grass that is this high, in metres; 0 where nothing grows.</summary>
+    internal void SeeOver(float metres)
+    {
+        over = metres;
+        if (Mesh is ImmediateMesh line && line.GetSurfaceCount() > 0)
+        {
+            ((ShaderMaterial)line.SurfaceGetMaterial(0)).SetShaderParameter("over", over);
+        }
+    }
 
     /// <summary>
     /// Replaces whatever was drawn with the given segments (centimetres), each cut to the square of
@@ -59,6 +78,7 @@ public partial class BorderView : MeshInstance3D
 
         var material = new ShaderMaterial { Shader = new Shader { Code = ShaderCode } };
         material.SetShaderParameter("colour", LineColour);
+        material.SetShaderParameter("over", over);
         var mesh = new ImmediateMesh();
         mesh.SurfaceBegin(Mesh.PrimitiveType.Triangles, material);
         foreach (var (from, to) in lines)

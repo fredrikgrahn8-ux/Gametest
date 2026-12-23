@@ -42,6 +42,9 @@ public partial class SiloView : Node3D
         AddChild(box);
     }
 
+    /// <summary>The box: whoever draws the silo in another form does it in its place, and hides it by its layers.</summary>
+    internal MeshInstance3D Box => box;
+
     /// <summary>Stands the box on the ground at its centre, hidden where the ground is not finite.</summary>
     /// <param name="onGround">The drawn point on the ground for a place in centimetres.</param>
     public void Place(Func<int, int, Vector3> onGround)

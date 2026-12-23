@@ -12,7 +12,7 @@ public readonly record struct HighlandMark(double Bare, double Burnt, double Lus
 /// (<see cref="HighlandTracks"/>), trodden earth at the hatch, along the silo and round the crates, burnt earth under the two holes, and grass that is left in peace round
 /// the silo's feet. What lies on the ground is laid in afterwards, by <see cref="Lay"/>.
 /// </summary>
-public sealed class HighlandMarks
+public sealed class HighlandMarks : IHighlandHappened
 {
     /// <summary>Points along each side.</summary>
     public const int Size = 1024;
@@ -25,14 +25,22 @@ public sealed class HighlandMarks
 
     private readonly float[] marks = new float[Size * Size * Channels];
     private readonly HighlandField chance;
+    private readonly HighlandYard yard;
 
     /// <summary>The marks of a place with these fields of chance.</summary>
-    public HighlandMarks(HighlandField chance)
+    /// <param name="chance">The fields of chance.</param>
+    /// <param name="yard">The silo that it is round.</param>
+    public HighlandMarks(HighlandField chance, HighlandYard yard)
     {
-        this.chance = chance;
-        DrawTracks();
-        DrawWay();
-        DrawSteps();
+        ArgumentNullException.ThrowIfNull(yard);
+        (this.chance, this.yard) = (chance, yard);
+        if (yard.IsDrivenTo)
+        {
+            DrawTracks();
+            DrawWay();
+            DrawSteps();
+        }
+
         DrawStead();
         DrawTrails();
     }
@@ -160,7 +168,7 @@ public sealed class HighlandMarks
     /// <summary>Where this week's visitors have gone to and fro, beyond what was trodden before.</summary>
     private void DrawTrails()
     {
-        foreach (var (from, to) in HighlandTraces.Trails)
+        foreach (var (from, to, _) in yard.Ways)
         {
             for (var i = 0; i <= 60; i++)
             {
@@ -178,7 +186,7 @@ public sealed class HighlandMarks
 
     private void DrawStead() => Each(0, 0, 8, (x, z, at) =>
     {
-        var (forth, across) = HighlandStead.Own(x, z);
+        var (forth, across) = yard.Own(x, z);
         var small = chance.At(x / 5.7, z / 5.7);
         var uneven = (1.5 * (small.X - 0.5)) + (0.5 * (chance.At(z / 1.9, x / 1.9).Y - 0.5));
         // Most before the hatch that is to the path, less behind, and a little all round the frame.
@@ -187,7 +195,7 @@ public sealed class HighlandMarks
         var round = Math.Max(Math.Max(Math.Abs(forth), Math.Abs(across)) - 1.5, 0);
         var bare = Math.Max(Trodden(2.9, 2.7, 2.4), 0.8 * Trodden(-2.5, 1.7, 1.8));
         bare = Math.Max(bare, 0.85 * (1 - HighlandGround.Smooth(0.1, 0.9, round + (0.5 * uneven))));
-        foreach (var crate in HighlandStead.Crates)
+        foreach (var crate in yard.Crates)
         {
             var away = Math.Sqrt(((x - crate.X) * (x - crate.X)) + ((z - crate.Z) * (z - crate.Z)));
             bare = Math.Max(bare, 0.75 * (1 - HighlandGround.Smooth(0.4, 1.15, away + (0.5 * uneven))));
@@ -198,7 +206,7 @@ public sealed class HighlandMarks
         var spared = 1 - HighlandGround.Smooth(0.16, 0.5, leg + (0.2 * uneven));
         Raise(at, bare * (1 - (0.85 * spared)));
         Raise(at + 2, spared);
-        foreach (var crate in HighlandStead.Crates)
+        foreach (var crate in yard.Crates)
         {
             // And a few blades still stand against a crate's sides, where it did not come down on them.
             var away = Math.Sqrt(((x - crate.X) * (x - crate.X)) + ((z - crate.Z) * (z - crate.Z)));

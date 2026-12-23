@@ -33,6 +33,11 @@ public static partial class TestMatch
 
         var cheat = ClientOptions.Parse(OS.GetCmdlineUserArgs()).CheatSecond;
         var args = SecondWindow.Arguments(project, method, driver, log, address.ToString(), cheat);
+        if (OS.GetCmdlineUserArgs().LastOrDefault(a => a.StartsWith(LandLooks.Option, StringComparison.Ordinal)) is { } look)
+        {
+            args = [.. args, look];
+        }
+
         GD.Print($"test match: starting {OS.GetExecutablePath()} [{string.Join(", ", args)}]");
         return OS.CreateProcess(OS.GetExecutablePath(), [.. args]);
     }

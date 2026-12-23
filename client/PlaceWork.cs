@@ -25,8 +25,8 @@ internal sealed record PlaceWork(
     public static PlaceWork Of(int seed, HighlandField chance, CancellationToken given)
     {
         var ground = new HighlandGround(seed);
-        var (hills, marks) = (Task.Run(() => new HighlandShade(ground, given), given), Task.Run(() => new HighlandMarks(chance), given));
-        var traces = Task.Run(() => HighlandTraces.Texture(chance, seed), given);
+        var (hills, marks) = (Task.Run(() => new HighlandShade(ground, given), given), Task.Run(() => new HighlandMarks(chance, HighlandYard.Bench), given));
+        var traces = Task.Run(() => HighlandTraces.Texture(chance, seed, HighlandYard.Bench), given);
         var form = new HighlandMesh(ground, given);
         var cover = new HighlandCover(form, chance, marks.Result);
         var rocks = new HighlandRocks(form, cover, seed, given);
@@ -37,7 +37,7 @@ internal sealed record PlaceWork(
 
         // After the stones: grass is left in peace at their feet.
         return new PlaceWork(form, marks.Result.Bytes(), hills.Result, rocks, HighlandGravel.Lay(form, cover, seed, given), ground.TarnLevel,
-            HighlandGrass.Sow(form, cover, chance, seed, given), traces.Result, HighlandDebris.Build(form, seed),
-            HighlandBanks.Build(form, chance), HighlandSoot.Texture(chance));
+            HighlandGrass.Sow(form, cover, chance, seed, given), traces.Result, HighlandDebris.Build(form, seed, HighlandYard.Bench),
+            HighlandBanks.Build(form, chance, HighlandYard.Bench), HighlandSoot.Texture(chance));
     }
 }

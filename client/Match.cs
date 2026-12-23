@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 using Gametest.Client.Net;
+using Gametest.Generators;
 using Gametest.Logic;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
@@ -61,6 +62,7 @@ public partial class Match : Node3D
     private SiloView silo = null!;
     private TraceView traces = null!;
     private CrateView crates = null!;
+    private LandView? land;
     private Label controlsLine = null!;
     private Connection? connection;
     private IPAddress address = IPAddress.Loopback;
@@ -300,6 +302,14 @@ public partial class Match : Node3D
         AddChild(workSites);
         silo = new SiloView { Name = "Silo", Visible = false };
         AddChild(silo);
+        if (!smoke)
+        {
+            land = new LandView(LandLooks.Asked(OS.GetCmdlineUserArgs()));
+            AddChild(land);
+            land.Meet(ground, camera, GetNode<WorldEnvironment>("Environment"), sun, silo, crates, buoys);
+            land.Meet(traces, border);
+        }
+
         controlsLine = new Label
         {
             Text = "A click or F1 in the other window, or Back on the gamepad there, gives the controls here",
@@ -701,6 +711,11 @@ public partial class Match : Node3D
         }
 
         ShowDayLight();
+        if (dayClock.HasTime)
+        {
+            land?.Tell(dayClock.Now((long)Time.GetTicksMsec()), weather, delta);
+        }
+
         var now = Time.GetTicksMsec();
         if (smoke)
         {
@@ -883,6 +898,8 @@ public partial class Match : Node3D
 
             node.ShownSpeed = gait.Shown((long)now);
         }
+
+        land?.Follow([own, .. others.Values.Select(o => o.Node)], delta);
     }
 
     /// <summary>
@@ -1082,6 +1099,7 @@ public partial class Match : Node3D
             }
 
             groundReady = true;
+            _ = land?.GroundIsThere(bytes);
             status.Text = welcome is null ? $"Connecting to {address}…" : $"Player {welcome.PlayerId}";
             ShowBorders();
             if (welcome is not null)
@@ -1632,6 +1650,7 @@ public partial class Match : Node3D
                 }
 
                 job = jobNow;
+                land?.ShowSilo(SiloState.Of(jobNow.Job == 1 ? AllStepsDone : JobText.DoneOf(jobNow), jobNow.LockNow));
                 jobAtMs = Time.GetTicksMsec();
                 break;
             case AbilityUsed used when welcome is not null:
@@ -2418,14 +2437,18 @@ public partial class Match : Node3D
             shownWeather = weather;
             var look = WeatherLook.Of(weather);
             sky.FogDensity = look.FogDensity;
-            rain.Visible = look.Rain;
             rain.Emitting = look.Rain;
         }
+
+        rain.Visible = rain.Emitting && land?.IsShown != true;
 
         rain.GlobalPosition = camera.GlobalPosition + new Vector3(0f, RainHeight, 0f);
     }
 
     private const float RainHeight = 9f;
+
+    // The lock is mended when all four of the silo's own steps are done, a bit for each.
+    private const int AllStepsDone = 0b1111;
 
     /// <summary>Plain rain: thin grey streaks falling from a box over the camera. The AI's first look.</summary>
     private static CpuParticles3D MakeRain() => new()

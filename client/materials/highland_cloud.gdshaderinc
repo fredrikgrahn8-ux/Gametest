@@ -8,6 +8,9 @@ uniform float bright = 1.0;
 // How low the sun is: 0 by day, 1 when it touches the horizon; and how far into the night it is, 0 until it has set.
 uniform float low = 0.0;
 uniform float night = 0.0;
+// How much of the sky one grey layer covers, as it does in rain and fog, and its colour as the light sees it.
+uniform float overcast = 0.0;
+uniform vec3 overcast_colour = vec3(0.5);
 
 float ramp(float from, float to, float x) {
 	return clamp((x - from) / (to - from), 0.0, 1.0);
@@ -15,6 +18,13 @@ float ramp(float from, float to, float x) {
 
 float how_bright() {
 	return bright * mix(1.0, 0.76, low);
+}
+
+// The grey layer: heavier in some places than in others, and lightest low down.
+vec3 grey_along(vec3 way) {
+	vec2 where = way.xz / (max(way.y, 0.0) + 0.3);
+	float heavy = texture(chance, where * 0.05).x * 0.65 + texture(chance, where * 0.17 + 0.4).y * 0.35;
+	return overcast_colour * mix(1.0, 0.62 + 0.62 * heavy, smoothstep(0.0, 0.3, way.y));
 }
 
 // A layer far up, drawn out along the wind and frayed at its ends: its colour along a way, and how thick it is.
