@@ -42,16 +42,7 @@ public sealed partial class OutpostForm
 
         s.Beam(V(0, -0.02f, 0), V(EngineOut + 0.24f, 0.1f, 0), 0.4f, 0.26f, OutpostStuff.Hull, 0.02f, null, LanderPaint);
         s.Rod(V(0.02f, -0.42f, 0), V(EngineOut - 0.12f, -0.1f, 0), 0.055f, OutpostStuff.Steel, 12);
-        // What fed it comes along the arm's upper side.
-        foreach (var (z, radius) in new[] { (-0.1f, 0.055f), (0.06f, 0.075f) })
-        {
-            s.Tube([V(-0.05f, 0.3f, z), V(EngineOut - 0.4f, 0.34f, z), V(EngineOut - 0.24f, 0.34f, z)], radius, OutpostStuff.Zinc, 12, true);
-            for (var x = 0.12f; x < 0.4f && s.IsFine; x += 0.22f)
-            {
-                s.Box(V(x, 0.18f, z - radius - 0.025f), V(x + 0.035f, 0.32f + radius, z + radius + 0.025f), OutpostStuff.Steel, 0.006f);
-            }
-        }
-
+        ArmLines(s);
         if (isSold)
         {
             Stumps(s);
@@ -63,6 +54,19 @@ public sealed partial class OutpostForm
         foreach (var (z, radius) in new[] { (-0.1f, 0.055f), (0.06f, 0.075f) })
         {
             s.Tube([V(EngineOut - 0.24f, 0.34f, z), V(EngineOut + 0.02f, 0.34f, z * 2), V(EngineOut + 0.12f, 0.2f, z * 3.4f), V(EngineOut + 0.13f, -0.2f, z * 3.2f)], radius, OutpostStuff.Zinc, 12, true);
+        }
+    }
+
+    /// <summary>What feeds an engine, along its arm's upper side, in its clamps.</summary>
+    private static void ArmLines(OutpostShell s)
+    {
+        foreach (var (z, radius) in new[] { (-0.1f, 0.055f), (0.06f, 0.075f) })
+        {
+            s.Tube([V(-0.05f, 0.3f, z), V(EngineOut - 0.4f, 0.34f, z), V(EngineOut - 0.24f, 0.34f, z)], radius, OutpostStuff.Zinc, 12, true);
+            for (var x = 0.12f; x < 0.4f && s.IsFine; x += 0.22f)
+            {
+                s.Box(V(x, 0.18f, z - radius - 0.025f), V(x + 0.035f, 0.32f + radius, z + radius + 0.025f), OutpostStuff.Steel, 0.006f);
+            }
         }
     }
 

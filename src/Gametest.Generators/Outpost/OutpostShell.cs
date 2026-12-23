@@ -122,7 +122,18 @@ internal sealed partial class OutpostShell(int level, Func<double, double, doubl
     public void Lathed(IReadOnlyList<Vector3> line, IReadOnlyList<float> radii, OutpostStuff stuff, int sides = 8, bool isOpen = false, bool isInside = false)
     {
         sides = level == 0 ? sides : Math.Max(3, sides / (level + 1));
-        var own = Coat >= 0 ? Coat : Chance();
+        var own = Coat < 0 ? Chance() : Coat;
+        LathedSides(line, radii, stuff, sides, own, isInside);
+        if (!isOpen)
+        {
+            Cap(line[0], -Vector3.Normalize(line[1] - line[0]), radii[0], stuff, sides, own);
+            Cap(line[^1], Vector3.Normalize(line[^1] - line[^2]), radii[^1], stuff, sides, own);
+        }
+    }
+
+    /// <summary>The rings of something lathed, one at each point of its line, and what is between them.</summary>
+    private void LathedSides(IReadOnlyList<Vector3> line, IReadOnlyList<float> radii, OutpostStuff stuff, int sides, float own, bool isInside)
+    {
         bodies++;
         // What a machine has laid lies in rings, one on the other: there U goes round.
         var isLaid = stuff == OutpostStuff.Printed;
@@ -155,12 +166,6 @@ internal sealed partial class OutpostShell(int level, Func<double, double, doubl
             }
 
             before = ring;
-        }
-
-        if (!isOpen)
-        {
-            Cap(line[0], -Vector3.Normalize(line[1] - line[0]), radii[0], stuff, sides, own);
-            Cap(line[^1], Vector3.Normalize(line[^1] - line[^2]), radii[^1], stuff, sides, own);
         }
     }
 

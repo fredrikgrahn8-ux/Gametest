@@ -116,7 +116,13 @@ public sealed partial class OutpostForm
             }
         }
 
-        // The flange: a heavy edge from the mouth to the tip, with its bolts.
+        Flange(s);
+        NoseMarks(s);
+    }
+
+    /// <summary>The shell's flange: a heavy edge from the mouth to the tip, with its bolts.</summary>
+    private static void Flange(OutpostShell s)
+    {
         for (var i = 0; i + 1 < ShellSections.Length - 1; i++)
         {
             var (a, b) = (OnShell(ShellSections[i], ShellTo, 0.02f), OnShell(ShellSections[i + 1], ShellTo, 0.02f));
@@ -128,8 +134,6 @@ public sealed partial class OutpostForm
                 s.Rod(at + V(0, -0.02f, 0.13f), at + V(0, 0.01f, 0.21f), 0.032f, OutpostStuff.Steel, 6);
             }
         }
-
-        NoseMarks(s);
     }
 
     /// <summary>A piece of a hoop on the shell.</summary>

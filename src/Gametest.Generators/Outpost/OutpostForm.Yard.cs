@@ -442,6 +442,25 @@ public sealed partial class OutpostForm
             }
         }
 
+        Sorted(s, half, deep);
+        OldBell(s, V(0, 0.1f, deep - 0.56f));
+        var stack = OutpostPlan.Solids.Last(o => o.Of == "stack").On;
+        s.Frame = Matrix4x4.CreateTranslation(0, 0.06f, 0) * OnGround(s, stack, 6);
+        OutpostKit.Cradle(s, 0.62f, 0.92f);
+        // Cassettes that are to be filled at the coast; one place is empty.
+        foreach (var i in Enumerable.Range(0, 8).Where(i => i != 5))
+        {
+            OutpostKit.Cassette(s, V(-0.42f + (0.28f * (i % 4)), 0.125f, -0.62f + (0.5f * (i / 4))), 0.02f + (0.1f * (i % 3)), true);
+        }
+
+        Stand(s, "crate", V(-0.05f, 0.125f, 0.56f), 4);
+        Stand(s, "heavy", V(-0.02f, 0.425f, 0.56f), -5);
+        s.Frame = Matrix4x4.Identity;
+    }
+
+    /// <summary>The plates in the rack, on their edge.</summary>
+    private static void Sorted(OutpostShell s, float half, float deep)
+    {
         for (var (z, i) = (-deep + 0.16f, 0); z < deep - 1.2f; i++)
         {
             var chance = (float)HighlandStone.Chance(i, 821);
@@ -453,9 +472,11 @@ public sealed partial class OutpostForm
             s.Worn = 0;
             z += 0.09f + (0.1f * chance);
         }
+    }
 
-        // The bell stands on its rim, on two sleepers.
-        var bell = V(0, 0.1f, deep - 0.56f);
+    /// <summary>The bell stands on its rim, on two sleepers.</summary>
+    private static void OldBell(OutpostShell s, Vector3 bell)
+    {
         s.Lathed([bell, bell + V(0, 0.3f, 0), bell + V(0, 0.62f, 0), bell + V(0, 0.88f, 0), bell + V(0, 1.02f, 0)], [0.52f, 0.46f, 0.33f, 0.18f, 0.12f], OutpostStuff.Steel, 28);
         s.Rod(bell + V(0, 1.0f, 0), bell + V(0, 1.12f, 0), 0.2f, OutpostStuff.Hull, 20);
         foreach (var y in s.Level < 2 ? new[] { 0.03f, 0.34f, 0.66f } : [])
@@ -467,22 +488,6 @@ public sealed partial class OutpostForm
         {
             s.Box(bell + V(-0.6f, -0.14f, z - 0.07f), bell + V(0.6f, 0, z + 0.07f), OutpostStuff.Composite, 0.015f, 0);
         }
-
-        var stack = OutpostPlan.Solids.Last(o => o.Of == "stack").On;
-        s.Frame = Matrix4x4.CreateTranslation(0, 0.06f, 0) * OnGround(s, stack, 6);
-        OutpostKit.Cradle(s, 0.62f, 0.92f);
-        for (var i = 0; i < 8; i++)
-        {
-            // Cassettes that are to be filled at the coast; one place is empty.
-            if (i != 5)
-            {
-                OutpostKit.Cassette(s, V(-0.42f + (0.28f * (i % 4)), 0.125f, -0.62f + (0.5f * (i / 4))), 0.02f + (0.1f * (i % 3)), true);
-            }
-        }
-
-        Stand(s, "crate", V(-0.05f, 0.125f, 0.56f), 4);
-        Stand(s, "heavy", V(-0.02f, 0.425f, 0.56f), -5);
-        s.Frame = Matrix4x4.Identity;
     }
 
     /// <summary>What hangs in the air: the line with two lamps over the yard, and the power from where it is kept to where it is used.</summary>
