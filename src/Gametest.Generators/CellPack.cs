@@ -46,7 +46,7 @@ internal static class CellPack
         const double pitch = 8.4;
         yield return new("cell sleeve", Join([
             Upright(2, At(Ledge - 2, 3.4, 5), At(High - 13, 3.4, 5)),
-            .. Enumerable.Range(0, ribs).Select(i => top.X + (i - (ribs - 1) / 2.0) * pitch).Select(x => Upright(1, new(top.Y - Ledge + 1, x, 2, Wide / 2 - 0.9, 0.8), new(top.Y - High + 14, x, 2, Wide / 2 - 0.9, 0.8))),
+            .. Enumerable.Range(0, ribs).Select(i => top.X + (i - (ribs - 1) / 2.0) * pitch).Select(x => Upright(1, new(top.Y - Ledge + 1, x, 2, Wide / 2 - 0.9, 0), new(top.Y - High + 14, x, 2, Wide / 2 - 0.9, 0))),
         ]), Treatment.AnodisedMetal);
         yield return new("cell contacts", Join(
             from side in new[] { -1, 1 }

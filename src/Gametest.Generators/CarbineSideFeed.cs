@@ -80,7 +80,7 @@ internal static class CarbineSideFeed
         // The lever: a block with a pin, and a broad pad for the thumb that stands off from the magazine.
         var behind = -half - 6.5;
         yield return new("side latch", Join([
-            Boxed(fore, High, 1, new(Out(m, 0, behind - 6, 2), 11, 11, 1.5), new(Out(m, Collar - 4, behind - 6, 2), 11, 11, 1.5)),
+            Boxed(fore, High, 1, new(Out(m, 0, behind - 6, 2), 11, 11, 0), new(Out(m, Collar - 4, behind - 6, 2), 11, 11, 0)),
             Boxed(fore, High, 1, new(Out(m, Collar - 14, behind - 9, 2), 5, 9, 1.2), new(Out(m, Collar + 6, behind - 11, 2), 4.5, 18, 1.5), new(Out(m, Collar + 24, behind - 14, 2), 4, 18, 1.5)),
             // Its nose goes through the collar's rear wall into a notch in the magazine, and it turns on a pin that is seen at both ends.
             Boxed(fore, High, 1, new(Out(m, Collar - 3, behind + 1.5, 2), 18, 8, 1.2), new(Out(m, Collar + 5, behind + 1, 2), 20, 8, 1.2)),

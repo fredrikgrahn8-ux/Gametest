@@ -65,7 +65,7 @@ internal static class CarbineRack
             Boxed(Fore(end), side, 2, new(Middle(m, end), 2 * half, 26.4, 4), new(Middle(m, end + 5), 2 * half + 3, 28, 5), new(Middle(m, end + 8), 2 * half + 1, 26, 4)),
         ]), Treatment.PhosphatedSteel);
         yield return new("rack rails", Join([
-            Down(mouth + 2, end + 3.2, 0.42 * half, 9.1, 6, 2.4, 0.7), Down(mouth + 3, end + 3.2, 0.42 * half, -9.1, 6, 2.4, 0.7),
+            Down(mouth + 2, end + 3.2, 0.42 * half, 9.1, 6, 2.4), Down(mouth + 3, end + 3.2, 0.42 * half, -9.1, 6, 2.4),
         ]), Treatment.TreatedSteel);
 
         // As long as goes in between the channel and the front of the well.

@@ -135,8 +135,9 @@ public sealed record CarbineLine(CarbineMix Mix, CarbineRecipe Recipe, float? Co
                 : $"'{line}' names no example and no part");
         }
 
-        // The example's own parts, but for those that are told; without one, the default ones.
-        var parts = read.Parts.Aggregate(example?.Parts ?? CarbineParts.Stored(), (all, part) => all.With(part));
+        // The example's own parts, but for those that are told; without one, the default ones. The examples have got feeds and grips since, but an older line that told all there was still means what it did.
+        var isOlder = TellsAll() && !read.Parts.Any(p => p.Slot is CarbineSlot.Feed or CarbineSlot.Grip);
+        var parts = read.Parts.Aggregate(isOlder || example is null ? CarbineParts.Stored() : example.Parts, (all, part) => all.With(part));
         var mix = new CarbineMix(parts, read.Finish ?? example?.Finish ?? CarbineLibrary.Finishes[0]) { Frame = read.Frame ?? example?.Frame ?? CarbineTarget.Frame };
         var recipe = read.RecipeFor(mix.Frame.Range);
         return mix.WhyNot(recipe) is { } why

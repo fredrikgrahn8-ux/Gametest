@@ -29,7 +29,7 @@ internal static class CarbineCordGrip
             [
                 On(m, -8, 19), On(m, 40, 19), On(m, 102, 19.5), On(m, 109, 18), On(m, 115, 12.5), On(m, 117, 4), On(m, 117, -4), On(m, 115, -12.5), On(m, 109, -18), On(m, 102, -19.5), On(m, 40, -19), On(m, -8, -19),
             ],
-            Rectangle(6, 15), Crease, Vector3.UnitZ), Treatment.PhosphatedSteel);
+            Rectangle(6, 14.2), Crease, Vector3.UnitZ), Treatment.PhosphatedSteel);
 
         // Each turn is round outside and meets the next in a furrow. It lies aslant, for the cord goes on to the next.
         const double slant = 0.055;
@@ -41,9 +41,18 @@ internal static class CarbineCordGrip
             return new(On(m, down), Vector3.UnitZ, new Vector3((float)c, (float)-s, 0), CarbineTarget.Oval(30 + swell, 50 + swell, 12));
         }
 
-        yield return new("grip", Loft.Between(
-            [.. Enumerable.Range(0, Turns).SelectMany(i => new[] { Round(From + i * pitch, 2.3), Round(From + (i + 0.28) * pitch, 0), Round(From + (i + 0.72) * pitch, 0) }), Round(To, 2.3)],
-            62f), Treatment.Cord);
+        // The first turn is only a ring, laid round the bar: one sees in over it, between the bar's two legs, for there is nothing there.
+        const double rope = 4.6;
+        var ring = Sweep.Along([.. Enumerable.Range(0, 12).Select(i =>
+        {
+            // Its ends meet under the front leg.
+            var (sin1, cos1) = Math.SinCos(2 * Math.PI * i / 11);
+            var (ahead, right) = ((23.7 - rope) * cos1, (15 - rope) * sin1);
+            return On(m, From + pitch / 2 - ahead * slant, ahead, right);
+        })], Profiles.Ellipse(M(2 * rope), M(2 * rope), 6), 65f, new Vector3((float)-sin, (float)-cos, 0));
+        yield return new("grip", Join([ring, Loft.Between(
+            [.. Enumerable.Range(1, Turns - 1).SelectMany(i => new[] { Round(From + i * pitch, 2.3), Round(From + (i + 0.28) * pitch, 0), Round(From + (i + 0.72) * pitch, 0) }), Round(To, 2.3)],
+            62f)]), Treatment.Cord);
 
         // The end is taken back over the last turns on the left, under itself, and hangs out below.
         yield return new("grip knot", Join([

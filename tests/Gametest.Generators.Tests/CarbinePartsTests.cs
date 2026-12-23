@@ -454,6 +454,10 @@ public class CarbinePartsTests
             Assert.Contains(e.Finish, CarbineLibrary.AllFinishes);
         });
         Assert.Same(CarbineLibrary.Standard, CarbineLibrary.Examples.Single(e => e.Name == "standard").Parts);
+        // The first is as it was, and no two others have the same feed, or are the same stock over the same grip.
+        Assert.Equal(["feed-box", "grip-plain"], CarbineLibrary.Standard.Keys.Skip(4));
+        Assert.Distinct(CarbineLibrary.Examples.Select(e => e.Parts[CarbineSlot.Feed].Key));
+        Assert.Distinct(CarbineLibrary.Examples.Select(e => (e.Parts[CarbineSlot.Stock].Key, e.Parts[CarbineSlot.Grip].Key)));
     }
 
     [Fact]

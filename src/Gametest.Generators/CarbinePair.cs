@@ -77,9 +77,9 @@ internal static class CarbinePair
         // A catch on the outside of each mouth: pressed in at its upper end, it lets go with its lower.
         yield return new("pair catches", Join(both.SelectMany(side => new[]
         {
-            Boxed(fore, Across(side), 1, new(On(m, side, 9, 0, 17), 16, 7, 2), new(On(m, side, deep + 11, 0, 18.2), 13, 4, 1.6)),
-            Boxed(fore, Across(side), 1, new(On(m, side, deep + 7, 0, 15.6), 12, 8.2, 1.2), new(On(m, side, deep + 11.4, 0, 16.2), 12, 7, 1.2)),
-            Boxed(fore, Across(side), 1, new(On(m, side, 14, 0, 17), 7, 11, 1.6), new(On(m, side, 19, 0, 17), 7, 11, 1.6)),
+            Boxed(fore, Across(side), 1, new(On(m, side, 9, 0, 17), 16, 7, 0), new(On(m, side, deep + 11, 0, 18.2), 13, 4, 0)),
+            Boxed(fore, Across(side), 1, new(On(m, side, deep + 7, 0, 15.6), 12, 8.2, 0), new(On(m, side, deep + 11.4, 0, 16.2), 12, 7, 0)),
+            Boxed(fore, Across(side), 1, new(On(m, side, 14, 0, 17), 7, 11, 0), new(On(m, side, 19, 0, 17), 7, 11, 0)),
         })), Treatment.TreatedSteel);
     }
 
