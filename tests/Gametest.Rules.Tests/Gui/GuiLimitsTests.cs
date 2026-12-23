@@ -64,7 +64,7 @@ public class GuiLimitsTests
         Assert.Contains(senseless.Split('"')[1], told, StringComparison.Ordinal);
     }
 
-    // What is measured may grow, but none of the twelve moments, the plain grounds or the large window may be left out.
+    // What is measured may grow, but none of the twelve moments, the plain grounds or the four windows may be left out.
     [Fact]
     public void NothingIsLeftOutOfTheMeasuring()
     {
@@ -73,7 +73,7 @@ public class GuiLimitsTests
         Assert.Superset(new HashSet<string> { "the moment's own still", "sand at noon", "sky at noon", "sand at dusk" }, limits.CoveredIsMeasuredOver.ToHashSet());
         Assert.Superset(limits.CoveredIsMeasuredOver.ToHashSet(), limits.ContrastIsMeasuredOver.ToHashSet());
         Assert.Equal(["the open bag"], limits.CoveredLeavesOut);
-        Assert.Contains("1920x1080", limits.Windows);
+        Assert.Superset(new HashSet<string> { "1920x1080", "1280x800", "1280x720", "1152x648" }, limits.Windows.ToHashSet());
     }
 
     // The game has no file to read, so its two numbers stand in the code; when the owner changes the file, this is red.

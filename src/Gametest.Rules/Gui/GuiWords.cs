@@ -105,6 +105,9 @@ public static class GuiWords
     /// <summary>"done in 3 s".</summary>
     public static string DoneIn(int seconds) => "done in " + Seconds(seconds);
 
+    /// <summary>"ready in 6 s".</summary>
+    public static string ReadyIn(int seconds) => "ready in " + Seconds(seconds);
+
     /// <summary>"take in hand, 4 s".</summary>
     public static string TakeInHand(int seconds) => "take in hand, " + Seconds(seconds);
 
@@ -128,6 +131,12 @@ public static class GuiWords
 
     /// <summary>The same in whole words: "heard 450 m away".</summary>
     public static string NoticedFull(WorkStep step, ChannelPercents conditions) => Noticed(step, conditions) + " away";
+
+    /// <summary>The same while the player's alarm sounds, which drowns the work: "alarm 1000 m".</summary>
+    public static string AlarmNoticed(ChannelPercents conditions) => Text($"alarm {AlarmMetres(conditions)} m");
+
+    /// <summary>In whole words: "alarm heard 1000 m away".</summary>
+    public static string AlarmNoticedFull(ChannelPercents conditions) => Text($"alarm heard {AlarmMetres(conditions)} m away");
 
     /// <summary>"-100 ore".</summary>
     public static string LosesOre(int ore) => Text($"−{ore} ore");
@@ -170,13 +179,12 @@ public static class GuiWords
         {
             (0, DisturbanceKind.CasingBinds) => "This shell hides the ore. It can jam your cut.",
             (0, _) => "This shell hides the ore.",
-            (1, DisturbanceKind.LockCountdown) when lacks is not null => Capital(lacks) + " for its alarm.",
-            (1, DisturbanceKind.LockCountdown) => "It has an alarm.",
+            (1, DisturbanceKind.LockCountdown) => Join("Halfway, you start its alarm countdown.", lacks is null ? string.Empty : Capital(lacks) + " packed."),
             (1, _) => "It guards the ore.",
             (2, _) => "It is the tank with the ore.",
             _ => "Lifts out the ore tank.",
         },
-        breaks && lacks is null ? "Once broken, it must be repaired." : string.Empty,
+        breaks && lacks is null ? "Broken locks need repair." : string.Empty,
         Wheel(way));
 
     /// <summary>What letting go does.</summary>
@@ -193,7 +201,7 @@ public static class GuiWords
     public static string TakeOutWhy(DisturbanceKind happens) => Join(
         happens == DisturbanceKind.CasingBinds
             ? "The shell can jam your cut, and this tool frees it."
-            : "The lock has an alarm, and this tool stops its countdown.",
+            : "Halfway, you start the lock's alarm countdown. This tool stops it.",
         "Quiet work needs no tool: mouse wheel.");
 
     /// <summary>"Taking out the cutting torch", "Putting on the test suit" or "Putting away the breaching tool".</summary>
@@ -208,27 +216,31 @@ public static class GuiWords
     /// <summary>"The cutting torch is not packed".</summary>
     public static string NotPacked(ThingKind tool) => $"The {CrateLook.Name(tool)} is not packed";
 
-    /// <summary>What to do now, what it costs unanswered, and that it waits while no one works.</summary>
+    /// <summary>
+    /// What to do now, what letting go does that the answer does not, and what it costs unanswered. The countdown runs in
+    /// the work's own time: letting go pauses both, and only the answer keeps it from coming again.
+    /// </summary>
     /// <param name="kind">The kind.</param>
     /// <param name="key">The key that answers.</param>
     /// <param name="run">Whether it runs now, and who works.</param>
     public static string CountdownWhy(DisturbanceKind kind, string key, CountdownRun run) => Join(
-        kind == DisturbanceKind.CasingBinds ? $"Press [{key}] to free your cut." : $"Press [{key}] to stop the lock's countdown.",
-        AtZero(kind),
-        Waits(run));
+        kind == DisturbanceKind.CasingBinds ? $"Press [{key}] to free your cut." : $"Press [{key}] to stop it for good.",
+        run != CountdownRun.YouWork ? Pauses(run)
+            : (kind == DisturbanceKind.CasingBinds ? "The countdown" : "It") + " runs while you hold [E]. Let go, and it pauses.",
+        AtZero(kind));
 
     /// <summary>The same with the tool in the bag: first out with it. The key that works must be let go for it.</summary>
     public static string CountdownPackedWhy(DisturbanceKind kind, string takeOut, string key, CountdownRun run) =>
-        Join(Waits(run), $"Press [{takeOut}], then [{key}].", AtZero(kind));
+        Join(Pauses(run), $"Press [{takeOut}], then [{key}] to stop it.", AtZero(kind));
 
-    /// <summary>What a countdown does while something is moved: a swap makes it wait, and so does letting go.</summary>
+    /// <summary>What a countdown does while something is moved: a swap pauses it, and so does letting go.</summary>
     /// <param name="kind">The kind.</param>
     /// <param name="swaps">Whether it is a swap.</param>
     /// <param name="key">The key that answers once the move is done, or null when the move does not bring the answer.</param>
     /// <param name="run">Whether it runs now, and who works.</param>
     public static string CountdownMovingWhy(DisturbanceKind kind, bool swaps, string? key, CountdownRun run) => Join(
         Counts(kind) + ".",
-        swaps ? "It waits while you swap." : Waits(run),
+        swaps ? "It pauses while you swap." : Pauses(run),
         key is null ? string.Empty : $"Then press [{key}].");
 
     /// <summary>What helps when the answer is not to be had: the quiet way has no disturbance.</summary>
@@ -239,7 +251,7 @@ public static class GuiWords
         run == CountdownRun.OtherWorks ? "Warn the one who works."
             : kind == DisturbanceKind.CasingBinds ? "Mouse wheel to quiet, and it comes loose."
             : "Mouse wheel to quiet, and it stops.",
-        run == CountdownRun.OtherWorks ? string.Empty : Waits(run));
+        run == CountdownRun.OtherWorks ? string.Empty : Pauses(run));
 
     /// <summary>"Pick up the cell pack".</summary>
     public static string PickUp(ThingKind kind) => "Pick up the " + CrateLook.Name(kind);
@@ -284,6 +296,15 @@ public static class GuiWords
     /// <summary>"Give the cassette to Player 2".</summary>
     public static string Give(ThingKind kind, byte place) => Text($"Give the {CrateLook.Name(kind)} to Player {place}");
 
+    /// <summary>From which side, in a word: the arrow beside it is never alone.</summary>
+    public static string Where(GuiSide side) => side switch
+    {
+        GuiSide.Left => "on your left",
+        GuiSide.Right => "on your right",
+        GuiSide.Ahead => "ahead of you",
+        _ => "behind you",
+    };
+
     /// <summary>"The valley buoy hears you" or "Player 2 sees you".</summary>
     public static string Notices(Notice notice)
     {
@@ -294,9 +315,12 @@ public static class GuiWords
     /// <summary>The alarm sounds and no one is known to notice.</summary>
     public const string AlarmSounds = "The alarm sounds";
 
-    /// <summary>What helps while the alarm sounds: nothing stops it, and it drowns all that one does.</summary>
+    /// <summary>
+    /// What the alarm does. Nothing stops it, it goes with the player, and a hill halves it, which leaves it louder than
+    /// anything else: people a kilometre off still hear it, and a buoy half as far.
+    /// </summary>
     public static string AlarmWhy { get; } =
-        Text($"It gives you away, for up to {Disturbances.AlarmSeconds} s. Get far away, or behind a hill.");
+        Text($"It follows you for up to {Disturbances.AlarmSeconds} s, and a hill does not hide it.");
 
     /// <summary>
     /// What helps against being noticed. A hill between is what hides heat and light and halves sound, from people as
@@ -313,23 +337,30 @@ public static class GuiWords
             return "It is the alarm. " + AlarmWhy;
         }
 
+        // One who works stands still, and is heard by the work.
+        if (working is { } way && !sees)
+        {
+            return "It is your work. " + (way == WorkWay.Quiet ? "Let go, and it goes silent." : Wheel(way));
+        }
+
         if (notice.Who == NoticedBy.Player)
         {
             return sees ? "Get away, and put a hill between you." : "Creep with [Ctrl], and put a hill between you.";
         }
 
         return sees ? "A buoy is a guard post. Put a hill between you."
-            : working == WorkWay.Quiet ? "It is your work. Let go, and it goes silent."
-            : working is { } way ? "It is your work. " + Wheel(way)
             : "A buoy is a listening post. Creep with [Ctrl], or get behind a hill.";
     }
 
-    /// <summary>What the lock on a target is, without the word: a lock is a door's too.</summary>
+    /// <summary>
+    /// What the lock on a target is, without the word, since a lock is a door's too: the share of the damage, and no
+    /// chance, since every shot that can be fired hits.
+    /// </summary>
     public static string TargetWhy(byte place) =>
-        Text($"Your aim at Player {place}. The higher it is, the harder you hit.");
+        Text($"Your aim at Player {place}. This is the share of full damage your shot does, not the chance to hit.");
 
-    /// <summary>What Alt does, beside the resting dots.</summary>
-    public const string DotsWhy = "Hold [Alt] to see what you can do.";
+    /// <summary>What the resting dots are, and what Alt does. It ends with the key, which is the one beside the dots.</summary>
+    public const string DotsWhy = "The dots are what you can do: hold [Alt]";
 
     /// <summary>The weight and volume in the bag, as the game's own line has it: "5.8 of 30 kg, 53 of 65 l", or "empty".</summary>
     public static string Load(IReadOnlyList<CrateMeasures> inBag)
@@ -365,15 +396,17 @@ public static class GuiWords
 
     private static string AtZero(DisturbanceKind kind) => kind == DisturbanceKind.CasingBinds
         ? "At 0 the step starts over."
-        : Text($"At 0 an alarm sounds for {Disturbances.AlarmSeconds} s, heard {Metres(Disturbances.AlarmSound, Channels.Sound, ChannelPercents.Neutral)} m away.");
+        : Text($"At 0 an alarm sounds, heard {AlarmMetres(ChannelPercents.Neutral)} m away.");
 
     // Whatever holds up the step holds up its countdown.
-    private static string Waits(CountdownRun run) => run switch
+    private static string Pauses(CountdownRun run) => run switch
     {
-        CountdownRun.YouWork => "Let go of [E], and it waits.",
+        CountdownRun.YouWork => "Let go of [E], and it pauses.",
         CountdownRun.OtherWorks => string.Empty,
-        _ => "It waits until you work again.",
+        _ => "It pauses until you work again.",
     };
+
+    private static long AlarmMetres(ChannelPercents conditions) => Metres(Disturbances.AlarmSound, Channels.Sound, conditions);
 
     // How far a person notices a strength over a clear line: never nearer than where one is always noticed, and no farther
     // than the server tells anyone.

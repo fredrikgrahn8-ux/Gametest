@@ -76,7 +76,7 @@ public class ShowingsTests
         var rests = new GuiState { InHand = GuiWords.Carbine(0, 0) };
         var (showings, learned) = Showings.None.Next(Of(rests), Start, Learned.Nothing);
         (_, learned) = showings.Next([], Start + 5000, learned);
-        Assert.Equal("1 Hold [Alt] to see what you can do.\n", learned.ToText());
+        Assert.Equal("1 The dots are what you can do: hold [Alt]\n", learned.ToText());
 
         var counts = rests with { Countdown = new(DisturbanceKind.LockCountdown, 8) };
         (showings, learned) = Showings.None.Next(Of(counts).Where(i => i.Kind == GuiKind.Dots).ToList(), Start, Learned.Nothing);

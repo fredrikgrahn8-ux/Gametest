@@ -48,8 +48,8 @@ public class GuiNowTests
         var dots = Assert.Single(Shown(ToolInHand));
         Assert.Equal((GuiKind.Dots, GuiPlace.BottomRight, "Alt"), (dots.Kind, dots.Place, dots.Key));
         Assert.Equal(["1", "2"], dots.Facts);
-        Assert.Equal("Hold [Alt] to see what you can do.", dots.Why);
-        Assert.Equal(7, dots.Words);
+        Assert.Equal("The dots are what you can do: hold [Alt]", dots.Why);
+        Assert.Equal(8, dots.Words);
         var known = Assert.Single(OnceKnown(ToolInHand));
         Assert.Equal((null, true, 0), (known.Why, known.HasMore, known.Words));
         Assert.Equal(0, GuiNow.Things([dots]));
@@ -145,7 +145,7 @@ public class GuiNowTests
         var state = new GuiState { Silo = breaks };
         var noTool = Shown(state)[0];
         Assert.Equal(card.Facts, OnceKnown(state)[0].Facts);
-        Assert.StartsWith("No breaching tool for its alarm.", noTool.Why, StringComparison.Ordinal);
+        Assert.StartsWith("Halfway, you start its alarm countdown. No breaching tool packed.", noTool.Why, StringComparison.Ordinal);
         Assert.True(GuiNow.Of(state, Known(state), false)[0].HasMore);
         Assert.StartsWith("No breaching tool.", Shown(new GuiState { Silo = breaks with { Working = true } })[0].Why, StringComparison.Ordinal);
         Assert.StartsWith("No breaching tool.", Shown(new GuiState { Silo = breaks with { BegunByOther = true } })[0].Why, StringComparison.Ordinal);
@@ -357,14 +357,15 @@ public class GuiNowTests
     }
 
     [Theory]
-    [InlineData(NoticedBy.Buoy, 1, Channels.Sound, GuiSide.Right, "The valley buoy hears you", GuiPlace.RightEdge)]
-    [InlineData(NoticedBy.Buoy, 2, Channels.Vibration, GuiSide.Left, "The ridge buoy feels you", GuiPlace.LeftEdge)]
-    [InlineData(NoticedBy.Player, 2, Channels.Light, GuiSide.Ahead, "Player 2 sees you", GuiPlace.TopEdge)]
-    [InlineData(NoticedBy.Player, 2, Channels.Sound, GuiSide.Behind, "Player 2 hears you", GuiPlace.BottomEdge)]
-    public void ANoticeStandsAtTheEdgeItComesFrom(NoticedBy who, byte id, Channels by, GuiSide side, string line, GuiPlace place)
+    [InlineData(NoticedBy.Buoy, 1, Channels.Sound, GuiSide.Right, "The valley buoy hears you", GuiPlace.RightEdge, "on your right")]
+    [InlineData(NoticedBy.Buoy, 2, Channels.Vibration, GuiSide.Left, "The ridge buoy feels you", GuiPlace.LeftEdge, "on your left")]
+    [InlineData(NoticedBy.Player, 2, Channels.Light, GuiSide.Ahead, "Player 2 sees you", GuiPlace.TopEdge, "ahead of you")]
+    [InlineData(NoticedBy.Player, 2, Channels.Sound, GuiSide.Behind, "Player 2 hears you", GuiPlace.BottomEdge, "behind you")]
+    public void ANoticeStandsAtTheEdgeItComesFrom(NoticedBy who, byte id, Channels by, GuiSide side, string line, GuiPlace place, string where)
     {
         var notice = Assert.Single(Shown(new GuiState { Notice = new(who, id, by, side) }));
         Assert.Equal((GuiKind.Notice, place, line), (notice.Kind, notice.Place, notice.Title));
+        Assert.Equal([where], notice.Facts);
     }
 
     // Slowing down is no help to one who stands and works: it is the work that is heard.
@@ -471,12 +472,12 @@ public class GuiNowTests
         Assert.Equal(["1", "2"], row.Select(i => i.Key));
         Assert.Equal(["Controlled Burst", "Covering Fire"], row.Select(i => i.Title));
         Assert.Empty(row[0].Facts);
-        Assert.Equal(["6 s"], row[1].Facts);
+        Assert.Equal(["ready in 6 s"], row[1].Facts);
         Assert.All(row, i => Assert.Null(i.Why));
 
         var known = GuiNow.Of(state, Known(state), false).Where(i => i.Kind == GuiKind.Ability).ToList();
         Assert.All(known, i => Assert.Equal(string.Empty, i.Title));
-        Assert.Equal(["6 s"], known[1].Facts);
+        Assert.Equal(["ready in 6 s"], known[1].Facts);
 
         var open = GuiNow.Of(state, Known(state), true).Where(i => i.Kind == GuiKind.Ability).ToList();
         Assert.Equal(["1", "2", "3", "5"], open.Select(i => i.Key));

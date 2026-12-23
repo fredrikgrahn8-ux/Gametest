@@ -88,7 +88,7 @@ public class GuiTruthTests
         var state = new GuiState { Countdown = LockCounts, Silo = Lock with { Pause = JobPause.OtherHand } };
         Assert.Equal("The lock counts down to an alarm. Warn the one who works.", Shown(state)[0].Why);
         Assert.Equal(
-            "The lock counts down to an alarm. Mouse wheel to quiet, and it stops. Let go of [E], and it waits.",
+            "The lock counts down to an alarm. Mouse wheel to quiet, and it stops. Let go of [E], and it pauses.",
             Shown(state with { Silo = Lock with { Working = true } })[0].Why);
     }
 
@@ -97,22 +97,58 @@ public class GuiTruthTests
     public void ASwapAndLettingGoMakeTheCountdownWait()
     {
         var works = new GuiState { Countdown = LockCounts, Carried = [ToolInHand], Silo = Lock with { Working = true, SecondsDone = 17 } };
-        Assert.EndsWith("Let go of [E], and it waits.", Shown(works)[0].Why, StringComparison.Ordinal);
+        Assert.Equal("Press [1] to stop it for good. It runs while you hold [E]. Let go, and it pauses. At 0 an alarm sounds, heard 1000 m away.", Shown(works)[0].Why);
         var rests = Shown(works with { Silo = Lock with { SecondsDone = 17 } })[0];
-        Assert.EndsWith("It waits until you work again.", rests.Why, StringComparison.Ordinal);
+        Assert.StartsWith("Press [1] to stop it for good. It pauses until you work again.", rests.Why, StringComparison.Ordinal);
         Assert.Equal("Freeze the Counter", rests.Title);
         var packed = Shown(works with { Carried = [Tool] })[0];
-        Assert.StartsWith("Let go of [E], and it waits. Press [E], then [1].", packed.Why, StringComparison.Ordinal);
+        Assert.StartsWith("Let go of [E], and it pauses. Press [E], then [1] to stop it.", packed.Why, StringComparison.Ordinal);
 
         var swap = new GuiState { Countdown = LockCounts, Carried = [TorchInHand, Tool], Coming = new(ThingKind.Tool, 3) { Swaps = true } };
-        Assert.Equal("The lock counts down to an alarm. It waits while you swap. Then press [1].", Shown(swap)[0].Why);
+        Assert.Equal("The lock counts down to an alarm. It pauses while you swap. Then press [1].", Shown(swap)[0].Why);
         Assert.Equal(["8 s", "done in 3 s"], Shown(swap)[0].Facts);
         var single = new GuiState { Countdown = LockCounts, Carried = [Tool], Coming = new(ThingKind.Tool, 3) };
-        Assert.Equal("The lock counts down to an alarm. Let go of [E], and it waits. Then press [1].", Shown(single)[0].Why);
+        Assert.Equal("The lock counts down to an alarm. Let go of [E], and it pauses. Then press [1].", Shown(single)[0].Why);
         Assert.Equal("Work waits meanwhile.", Shown(swap with { Countdown = null })[0].Why);
         Assert.Equal("You can go on meanwhile.", Shown(single with { Countdown = null })[0].Why);
         Assert.Equal("Bypass the lock", Shown(single with { Countdown = null, Silo = Lock with { Working = true } })[0].Title);
         Assert.Equal("Taking out the breaching tool", Shown(swap with { Countdown = null, Silo = Lock })[0].Title);
+    }
+
+    // What [1] does that letting go does not, asked of the rules: it is the work's own turns that count, and only an
+    // answer settles the step.
+    [Fact]
+    public void TheAnswerStopsTheCountdownForGoodAndLettingGoOnlyPausesIt()
+    {
+        const int TurnsPerSecond = 10;
+        var alarm = Disturbances.ForSilo(1, WorkWay.Fast)!;
+        var seconds = Silo.Steps[1].Fast.Seconds;
+        var (starts, ends) = (alarm.StartTurn(seconds, TurnsPerSecond), alarm.EndTurn(seconds, TurnsPerSecond));
+        Assert.Equal(seconds * TurnsPerSecond / 2, starts);
+        Assert.Equal(starts, Disturbances.ForSilo(1, WorkWay.Safe)!.StartTurn(Silo.Steps[1].Safe.Seconds, TurnsPerSecond) * seconds / Silo.Steps[1].Safe.Seconds);
+        Assert.Null(Disturbances.ForSilo(1, WorkWay.Quiet));
+
+        var watch = new DisturbanceWatch();
+        DisturbanceChange See(int turns) => watch.See(alarm, turns, seconds, TurnsPerSecond);
+        Assert.Equal(DisturbanceChange.None, See(starts - 1));
+        Assert.Equal(DisturbanceChange.Came, See(starts));
+        Assert.All(Enumerable.Repeat(starts, 1000), t => Assert.Equal(DisturbanceChange.None, See(t)));
+        Assert.True(watch.Answer(ToolAbility.FreezeTheCounter));
+        Assert.Equal(DisturbanceChange.None, See(ends + 1));
+
+        var unanswered = new DisturbanceWatch();
+        Assert.Equal(DisturbanceChange.Came, unanswered.See(alarm, starts, seconds, TurnsPerSecond));
+        Assert.Equal(DisturbanceChange.WentOff, unanswered.See(alarm, ends, seconds, TurnsPerSecond));
+    }
+
+    // The percentage is a share of the damage, and every shot that can be fired hits.
+    [Fact]
+    public void TheAimIsTheShareOfTheDamage()
+    {
+        Assert.Equal(
+            "Your aim at Player 2. This is the share of full damage your shot does, not the chance to hit.",
+            Shown(new() { Target = new(2, 72) })[0].Why);
+        Assert.All(Enumerable.Range(0, 101), p => Assert.Equal(AimedShot.MaxDamage * p / 100, AimedShot.Damage(p * SensorLock.Full / 100)));
     }
 
     [Theory]
@@ -133,7 +169,7 @@ public class GuiTruthTests
     public void WhatHasBeenAnsweredOrHasGoneOffIsNotThreatenedAgain(DisturbancePhase phase)
     {
         var ahead = Shown(new() { Silo = Lock })[0];
-        Assert.Contains("It has an alarm.", ahead.Why, StringComparison.Ordinal);
+        Assert.Contains("Halfway, you start its alarm countdown.", ahead.Why, StringComparison.Ordinal);
         Assert.Contains("no breaching tool", ahead.Facts);
         var settled = Shown(new() { Silo = Lock with { Phase = phase } })[0];
         Assert.DoesNotContain("alarm", settled.Why, StringComparison.Ordinal);
@@ -159,9 +195,11 @@ public class GuiTruthTests
         Assert.Equal(
             "Get away, and put a hill between you.",
             Shown(new() { Notice = new(NoticedBy.Player, 2, Channels.Light, GuiSide.Left) })[0].Why);
-        Assert.Equal(
-            "Creep with [Ctrl], and put a hill between you.",
-            Shown(new() { Notice = new(NoticedBy.Player, 2, Channels.Sound, GuiSide.Left), Silo = Lock with { Working = true } })[1].Why);
+        var heard = new GuiState { Notice = new(NoticedBy.Player, 2, Channels.Sound, GuiSide.Left) };
+        Assert.Equal("Creep with [Ctrl], and put a hill between you.", Shown(heard)[0].Why);
+
+        // One who works stands still, and it is the work that is heard, by people as by buoys.
+        Assert.Equal("It is your work. Mouse wheel: slower and quieter.", Shown(heard with { Silo = Lock with { Working = true } })[1].Why);
         var still = FootSignature.Of(Pace.Still, GroundKind.Firm, 0);
         const int FiftyMetres = 5000;
         Assert.NotEqual(Channels.None, Perceiving.Perceives(still, FiftyMetres, clearLine: true));
@@ -208,13 +246,44 @@ public class GuiTruthTests
     [Fact]
     public void WhileTheAlarmSoundsItIsTheAlarmThatGivesOneAway()
     {
-        const string Why = "It gives you away, for up to 60 s. Get far away, or behind a hill.";
+        const string Why = "It follows you for up to 60 s, and a hill does not hide it.";
         var alone = Assert.Single(Shown(new() { AlarmSounds = true }));
         Assert.Equal((GuiKind.Notice, GuiPlace.Top, "The alarm sounds", Why), (alone.Kind, alone.Place, alone.Title, alone.Why));
         var buoy = new GuiState { AlarmSounds = true, Notice = new(NoticedBy.Buoy, 1, Channels.Sound, GuiSide.Right) };
         Assert.Equal("It is the alarm. " + Why, Assert.Single(Shown(buoy)).Why);
         Assert.Equal("It is the alarm. " + Why, Shown(buoy with { Silo = Lock with { Working = true } })[1].Why);
         Assert.Equal("Put a hill between you.", Shown(buoy with { Notice = buoy.Notice! with { By = Channels.Light } })[0].Why![24..]);
+    }
+
+    // The same asked of the rules: behind a hill the alarm is still heard by people half a kilometre away in any weather,
+    // and by the valley buoy from the silo. Its advice before, a hill, was untrue.
+    [Fact]
+    public void AHillDoesNotHideTheAlarm()
+    {
+        const int HalfAKilometre = 50_000;
+        var alarm = WorkSignature.With(FootSignature.Of(Pace.Creep, GroundKind.Firm, 0), Silo.Steps[1].Fast, Disturbances.AlarmSound);
+        var fromTheSilo = Math.Abs(Buoy.Test.XCm - Silo.XCm);
+        foreach (var night in new[] { false, true })
+        {
+            foreach (var weather in Enum.GetValues<Weather>())
+            {
+                var conditions = Conditions.Of(night, weather);
+                Assert.True((Perceiving.Perceives(alarm, HalfAKilometre, clearLine: false, conditions) & Channels.Sound) != 0);
+                Assert.True((Sensing.Notices(Buoy.Test, alarm, fromTheSilo, clearLine: false, conditions) & Channels.Sound) != 0);
+            }
+        }
+
+        Assert.True((Perceiving.Perceives(alarm, 2 * HalfAKilometre, clearLine: false) & Channels.Sound) != 0);
+    }
+
+    // While it sounds the work's own noise is not what one is heard by, and the card does not say that it is.
+    [Fact]
+    public void WhileTheAlarmSoundsTheCardSaysHowFarTheAlarmIsHeard()
+    {
+        var state = new GuiState { AlarmSounds = true, Silo = Lock with { StepsDone = 2 } };
+        Assert.Equal(["30 s", "alarm heard 1000 m away", "loses 100 ore", "fast way"], Shown(state)[0].Facts);
+        Assert.Equal(["30 s", "alarm 1000 m", "−100 ore", "fast"], GuiNow.Of(state, Known(state), false)[0].Facts);
+        Assert.All(Silo.Steps, s => Assert.True(s.Fast.Sound < Disturbances.AlarmSound));
     }
 
     [Fact]

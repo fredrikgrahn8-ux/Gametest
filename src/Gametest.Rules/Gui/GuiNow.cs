@@ -234,17 +234,20 @@ public static partial class GuiNow
             : waitsForTwo ? GuiWords.NeedsTwoWhy(silo.Way)
             : silo.BegunByOther ? GuiWords.RestartsWhy(lacksWhy)
             : GuiWords.StepWhy(silo.StepsDone, silo.Way, happens, silo.BreaksLock, lacksWhy);
+        var (noticed, noticedFull) = state.AlarmSounds
+            ? (GuiWords.AlarmNoticed(state.Conditions), GuiWords.AlarmNoticedFull(state.Conditions))
+            : (GuiWords.Noticed(work, state.Conditions), GuiWords.NoticedFull(work, state.Conditions));
         var card = Card(
             DoKey,
             title,
-            Said(restarts, seconds, GuiWords.Noticed(work, state.Conditions), costs?.Known, two, restarts is null ? WorkWays.Name(silo.Way) : null),
+            Said(restarts, seconds, noticed, costs?.Known, two, restarts is null ? WorkWays.Name(silo.Way) : null),
             why,
             ProgressOf(silo));
         return card with
         {
             Item = card.Item with { Hold = true },
             LongFacts = Said(
-                restarts, seconds, GuiWords.NoticedFull(work, state.Conditions), costs?.Full, two, restarts is null ? GuiWords.WayFull(silo.Way) : null),
+                restarts, seconds, noticedFull, costs?.Full, two, restarts is null ? GuiWords.WayFull(silo.Way) : null),
         };
     }
 
@@ -259,7 +262,7 @@ public static partial class GuiNow
         },
         string.Empty,
         GuiWords.Notices(notice),
-        [],
+        [GuiWords.Where(notice.Side)],
         GuiWords.NoticesWhy(notice, state.Silo is { Working: true } silo ? silo.Way : null, state.AlarmSounds),
         null));
 
@@ -280,7 +283,7 @@ public static partial class GuiNow
             yield return Ability(
                 (i + 1).ToString(CultureInfo.InvariantCulture),
                 more || IsNew(learns, learned) ? ability.Name : string.Empty,
-                ability.ReadyInSeconds > 0 ? [GuiWords.Seconds(ability.ReadyInSeconds)] : more ? [GuiWords.Ready] : [],
+                ability.ReadyInSeconds > 0 ? [GuiWords.ReadyIn(ability.ReadyInSeconds)] : more ? [GuiWords.Ready] : [],
                 more ? ability.Does : null) with
             {
                 Learns = learns,
