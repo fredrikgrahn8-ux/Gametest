@@ -8,7 +8,11 @@ import os
 import re
 import sys
 
+import aud
 import bpy
+import numpy
+
+LOUDEST, MOST_LOUDER = 0.9, 8.0
 
 movie, log, out = sys.argv[sys.argv.index("--") + 1:][:3]
 most = float((sys.argv[sys.argv.index("--") + 1:] + ["24"])[3])
@@ -17,9 +21,15 @@ with open(log, encoding="utf-8", errors="replace") as lines:
 if not shots:
     sys.exit("film: the log tells of no shot")
 
+# The game leaves room for a shot; a telephone has none to give away. The whole film gets one and the same gain, so that what is quiet beside what stays so.
+heard = aud.Sound(os.path.abspath(movie))
 scene = bpy.context.scene
 clip = bpy.data.movieclips.load(os.path.abspath(movie))
 rate, (wide, high), length = round(clip.fps), clip.size, clip.frame_duration
+samples, sampled = numpy.abs(heard.data()).max(axis=1), heard.specs[0]
+peak = max(float(samples[int((a - 1) / rate * sampled):int(b / rate * sampled)].max(initial=0.0)) for _, a, b in shots)
+gain = min(LOUDEST / max(peak, 1e-6), MOST_LOUDER)
+print(f"film: the sound's peak is {peak:.2f}, made {gain:.1f} times louder", flush=True)
 render = scene.render
 render.fps, render.fps_base = rate, 1.0
 render.resolution_x, render.resolution_y, render.resolution_percentage = wide, high, 100
@@ -38,6 +48,8 @@ for name, first, last in shots:
         strip.frame_offset_start = first - 1
         strip.frame_offset_end = strip.frame_duration - last
         strip.frame_start = at - (first - 1)
+        if channel == 2:
+            strip.volume = gain
     print(f"film: {name}: {(last - first + 1) / rate:.2f} s from {(at - 1) / rate:.2f} s", flush=True)
     at += last - first + 1
 

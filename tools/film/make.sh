@@ -5,7 +5,11 @@ set -euo pipefail
 script=$(realpath "$1") out=$(realpath -m "$2") size=${3:-1280x720} rate=${4:-30} look=${5:-rich}
 here=$(cd "$(dirname "$0")/../.." && pwd)
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+override="$here/client/override.cfg"
+[ ! -e "$override" ] || { echo "film: $override is there already; is another film being made?"; exit 1; }
+trap 'rm -rf "$work" "$override"' EXIT
+# The movie writer takes the project's own size and does not ask the window.
+printf '[display]\nwindow/size/viewport_width=%s\nwindow/size/viewport_height=%s\n' "${size%x*}" "${size#*x}" > "$override"
 begun=$SECONDS
 "${GODOT:-godot}" --path "$here/client" --resolution "$size" --fixed-fps "$rate" --write-movie "$work/movie.avi" -- --land-film="$script" --look="$look" > "$work/log" 2>&1 || { tail -20 "$work/log"; exit 1; }
 grep -E "^film:|ERROR|sound:" "$work/log" || true

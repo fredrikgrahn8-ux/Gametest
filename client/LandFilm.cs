@@ -216,7 +216,7 @@ internal sealed partial class LandFilm : Node3D
             Work = new SiloHeard { Place = From(Silo.XCm, Silo.ZCm), Step = of.Work ?? 0, Working = of.Work is not null, Done = of.Work is { } step ? (1 << step) - 1 : 0 },
             Walkers = of.Mate is null ? [] : [Walker(Where(1))],
             Buoys = [.. Buoy.InWorld.Where(b => From(b.XCm, b.ZCm).Metres < NearBuoyMetres).Select(b => new BuoySeen(b.Id, From(b.XCm, b.ZCm), IsHeard))],
-            Shot = new ShotSeen(shots + (gone >= of.ShotAt ? 1 : 0), ShotWeapon.Carbine, 400, ShotMuzzle.Brake),
+            Shot = Match.SoundOwnWeapon with { Id = shots + (gone >= of.ShotAt ? 1 : 0) },
         };
 
         (Vector3 At, int XCm, int ZCm) Where(int which) => (people[which].Position, ground.WorldCm(people[which].Position.X), ground.WorldCm(people[which].Position.Z));

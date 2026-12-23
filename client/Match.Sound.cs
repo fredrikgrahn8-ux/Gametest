@@ -23,7 +23,7 @@ public partial class Match
     private const double LinesLookedAtEverySeconds = 0.5;
 
     // The rules have a shot and no weapon that it comes from: it is heard as the carbine's first example, of which it is known how long the barrel is and what sits on it.
-    private static readonly ShotSeen SoundOwnWeapon = SoundOf(CarbineMix.Of(CarbineLibrary.Examples[0]));
+    internal static readonly ShotSeen SoundOwnWeapon = SoundOf(CarbineMix.Of(CarbineLibrary.Examples[0]));
 
     private readonly SoundTally soundTally = new();
     private readonly Dictionary<int, (bool Clear, double AtSeconds)> soundLines = [];
