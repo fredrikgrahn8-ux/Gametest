@@ -26,6 +26,9 @@ public enum OutpostSort
 
     /// <summary>The plate that crawlers stand on.</summary>
     Plate,
+
+    /// <summary>The bank: the head of the shaft that the cells hang in.</summary>
+    Bank,
 }
 
 /// <summary>A rectangle on the ground, in whole centimetres from the outpost's middle, east and north.</summary>
@@ -65,7 +68,7 @@ public readonly record struct OutpostDoor(string Of, int XCm, int ZCm, int WideC
 /// <summary>A roof: what it covers, how high its eaves and its ridge are over its plot's floor, and whether the ridge runs from west to east.</summary>
 public readonly record struct OutpostRoof(string Of, OutpostArea Over, int EavesCm, int RidgeCm, bool RunsEast);
 
-/// <summary>One of the outpost's four places where something is done: where the feet are to stand.</summary>
+/// <summary>One of the outpost's five places where something is done: where the feet are to stand.</summary>
 public readonly record struct OutpostStand(string Name, int XCm, int ZCm);
 
 /// <summary>
@@ -73,7 +76,7 @@ public readonly record struct OutpostStand(string Name, int XCm, int ZCm);
 /// finer, and never moves a wall. The rules need nothing but this.
 /// </summary>
 /// <remarks>
-/// In whole centimetres from the town's middle, x east and z north; the town is a circle of 60 m round it. The four places are those of the rules' own list (<c>Outpost.Spots</c>, 23 December 2026). The land
+/// In whole centimetres from the town's middle, x east and z north; the town is a circle of 60 m round it. The five places are those of the rules' own list (<c>Outpost.Spots</c>, 23 December 2026). The land
 /// falls from west to east, some four metres from the depot to the gate, and each plot has its floor at its own door. The weather comes from the west-south-west, and all backs are turned to it.
 /// </remarks>
 public static class OutpostPlan
@@ -87,10 +90,10 @@ public static class OutpostPlan
     /// <summary>How far one reaches what one stands at, as the rules have it.</summary>
     public const int ReachCm = 300;
 
-    /// <summary>The board, the counter, the locker and the gate, as the rules have them.</summary>
+    /// <summary>The board, the counter, the locker, the gate and the bank, as the rules have them.</summary>
     public static IReadOnlyList<OutpostStand> Stands { get; } =
     [
-        new("board", 3_000, -1_500), new("counter", -500, 1_500), new("locker", -1_500, -2_000), new("gate", 5_400, -2_400),
+        new("board", 3_000, -1_500), new("counter", -500, 1_500), new("locker", -1_500, -2_000), new("gate", 5_400, -2_400), new("bank", 1_500, 3_000),
     ];
 
     /// <summary>The plots.</summary>
@@ -105,6 +108,7 @@ public static class OutpostPlan
         new("board", OutpostSort.Board, new(2_800, -1_430, 3_250, -1_290), 3_000, -1_500),
         new("gate", OutpostSort.Gate, new(5_320, -2_780, 5_480, -2_020), 5_400, -2_400),
         new("plate", OutpostSort.Plate, new(2_900, 200, 4_300, 1_250), 3_600, -100),
+        new("bank", OutpostSort.Bank, new(1_230, 3_100, 1_770, 3_690), 1_500, 3_000),
     ];
 
     /// <summary>The roofs.</summary>
@@ -154,6 +158,12 @@ public static class OutpostPlan
 
     /// <summary>The posts of the depot's, along the lockers.</summary>
     internal static int[] DepotPosts { get; } = [-2_975, -2_470, -1_560, -1_025];
+
+    /// <summary>The middle of the bank's shaft.</summary>
+    internal const int BankXCm = 1_500;
+
+    /// <summary>See <see cref="BankXCm"/>.</summary>
+    internal const int BankZCm = 3_420;
 
     /// <summary>All that stops a body.</summary>
     public static IReadOnlyList<OutpostSolid> Solids { get; } = [.. Built(), .. Walls(), .. Terraces.Select(t => new OutpostSolid("terrace", t, TerraceCm + 6)), .. Things()];
@@ -212,6 +222,22 @@ public static class OutpostPlan
         yield return new("board", new(2_822, -1_350, 3_228, -1_320), 210);
         yield return new("gate", new(5_320, -2_100, 5_480, -2_020), 340);
         yield return new("gate", new(5_320, -2_780, 5_480, -2_640), 340);
+        // The bank: its mouth between two cheeks, the bell behind that, and the low ring with fins that it stands in.
+        yield return new("bank", new(BankXCm - 105, 3_100, BankXCm + 105, 3_300), 250);
+        foreach (var solid in Drum("bank", BankXCm, BankZCm, 200, 340).Concat(Drum("bank", BankXCm, BankZCm, 270, 75)))
+        {
+            yield return solid;
+        }
+    }
+
+    /// <summary>Something round, as three rectangles that lie over each other: nowhere more than a hand's breadth outside it.</summary>
+    private static IEnumerable<OutpostSolid> Drum(string of, int xCm, int zCm, int radiusCm, int highCm)
+    {
+        var (narrow, square) = ((int)Math.Round(0.38 * radiusCm), (int)Math.Round(0.71 * radiusCm));
+        foreach (var (wide, deep) in new[] { (radiusCm, narrow), (square, square), (narrow, radiusCm) })
+        {
+            yield return new(of, new(xCm - wide, zCm - deep, xCm + wide, zCm + deep), highCm);
+        }
     }
 
     private static IEnumerable<OutpostSolid> Walls()
@@ -252,6 +278,7 @@ public static class OutpostPlan
         new("cans", new(-2_050, 370, -1_980, 425), 50),
         new("block", new(1_130, 2_330, 1_200, 2_400), 60),
         new("bin", new(-1_740, -1_020, -1_600, -920), 120),
+        new("cart", new(1_790, 3_140, 1_870, 3_270), 100),
     ];
 
     private static OutpostArea Round(int xCm, int zCm, int cm) => new(xCm - cm, zCm - cm, xCm + cm, zCm + cm);

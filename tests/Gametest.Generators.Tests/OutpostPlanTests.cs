@@ -46,6 +46,7 @@ public class OutpostPlanTests
     [InlineData("board", "board", 60, 220)]
     [InlineData("counter", "counter", 60, 200)]
     [InlineData("locker", "depot", 60, 300)]
+    [InlineData("bank", "bank", 60, 160)]
     public void OneStandsBeforeWhatOneUsesAndReachesIt(string place, string solid, int least, int most)
     {
         var stand = OutpostPlan.Stands.First(s => s.Name == place);
@@ -58,10 +59,20 @@ public class OutpostPlanTests
     [InlineData("counter", OutpostPlan.BodyCm)]
     [InlineData("locker", OutpostPlan.BodyCm)]
     [InlineData("gate", 2 * OutpostPlan.BodyCm)]
+    [InlineData("bank", OutpostPlan.BodyCm)]
     public void AHeavySuitGetsFromTheLandToEachPlace(string place, int bodyCm)
     {
         var stand = OutpostPlan.Stands.First(s => s.Name == place);
         Assert.Contains((stand.XCm / Cell, stand.ZCm / Cell), Reached((6_200 / Cell, -2_500 / Cell), bodyCm));
+    }
+
+    /// <summary>Before the bank's mouth nothing stands as far as one reaches: people queue there, with cells that weigh.</summary>
+    [Fact]
+    public void ItIsOpenBeforeTheBank()
+    {
+        var stand = OutpostPlan.Stands.First(s => s.Name == "bank");
+        var before = new OutpostArea(stand.XCm - 150, stand.ZCm - OutpostPlan.ReachCm, stand.XCm + 150, stand.ZCm + 60);
+        Assert.DoesNotContain(OutpostPlan.Solids, s => s.On.WestCm < before.EastCm && s.On.EastCm > before.WestCm && s.On.SouthCm < before.NorthCm && s.On.NorthCm > before.SouthCm);
     }
 
     [Fact]

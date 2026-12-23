@@ -25,6 +25,9 @@ public sealed partial class OutpostForm
         (new(20.2f, -13.2f), new(27.4f, -15.6f), 0.8f), (new(27.4f, -15.4f), new(34f, -15.3f), 1.0f), (new(30.2f, -14f), new(30.3f, -14f), 2.1f),
     ];
 
+    // The duct from the pad to the bank's mouth.
+    private static readonly Vector2[] BankWay = [new(10.4f, 8.9f), new(9.6f, 14f), new(9.6f, 26.9f), new(15f, 27.5f), new(15f, 30.9f)];
+
     /// <summary>
     /// The yard: what was poured under the first ship that came down here, and has been poured on to since, as far as anybody had use for it; it goes in under the walls, and at its edge down into the soil. Beside it there are only ways that have
     /// been trodden, with a covered duct across, and on the way out plates where it is soft; and over it all goes what the houses feed each other with.
@@ -117,6 +120,17 @@ public sealed partial class OutpostForm
         }
 
         DuctOver(s, new(9.2f, -9.4f), new(13.6f, 7.2f));
+        // The bank's own line goes round the bunk: one that follows it stands before the mouth.
+        for (var i = 0; i + 1 < BankWay.Length; i++)
+        {
+            var (from, to) = (BankWay[i], BankWay[i + 1]);
+            var turn = 0.62f * Vector2.Normalize(to - from);
+            DuctOver(s, from + (i > 0 ? turn : default), to - (i + 2 < BankWay.Length ? turn : default));
+            if (i > 0)
+            {
+                Well(s, from, MathF.Atan2(turn.X, turn.Y));
+            }
+        }
     }
 
     /// <summary>
@@ -137,6 +151,19 @@ public sealed partial class OutpostForm
             OutpostKit.In(s, Matrix4x4.CreateRotationX(-MathF.PI / 2) * Matrix4x4.CreateRotationY(MathF.Atan2(along.X, along.Y)) * Leaning(s, at, 0), () => DuctLid(s, half, deep, number));
         }
     }
+
+    /// <summary>Where the duct turns there is a pit under it, with a lid that is lifted by two rings.</summary>
+    private static void Well(OutpostShell s, Vector2 at, float turns) => OutpostKit.In(s, Matrix4x4.CreateRotationY(turns) * Leaning(s, at, 0), () =>
+    {
+        s.Box(V(-0.62f, -0.14f, -0.62f), V(0.62f, 0.026f, 0.62f), OutpostStuff.Zinc, 0.012f);
+        s.Worn = 1;
+        s.Box(V(-0.55f, 0f, -0.55f), V(0.55f, 0.036f, 0.55f), OutpostStuff.Hull, 0.008f, chance: 0.75f);
+        s.Worn = 0;
+        foreach (var x in s.IsFine ? new[] { -0.4f, 0.4f } : [])
+        {
+            s.Box(V(x - 0.02f, 0.03f, -0.07f), V(x + 0.02f, 0.0375f, 0.07f), OutpostStuff.Black, 0.003f);
+        }
+    });
 
     /// <summary>One length of the duct: its two rims, and between them a lid with two holes to lift it by, or a grating over the dark.</summary>
     private static void DuctLid(OutpostShell s, float half, float deep, int number)

@@ -239,6 +239,31 @@ public sealed partial class OutpostForm
         OutpostKit.TieDown(s, V(-6.05f, 0.7f, 0));
         OutpostKit.TieDown(s, V(-4.7f, 0.7f, 0));
         s.Stencil("3", -4.72f, 1.62f, 0.42f, 0.95f, 0.006f);
+        OutpostKit.In(s, Matrix4x4.CreateTranslation(-2.8f, 1.5f, 0) * s.Frame, () => WayToBank(s));
+    }
+
+    /// <summary>The plate that says which way round the bunk the bank is: a cell, and where it is to go. x goes from its left end, y from its lower edge.</summary>
+    private static void WayToBank(OutpostShell s)
+    {
+        if (s.Level > 1)
+        {
+            return;
+        }
+
+        const float chance = 0.3f;
+        s.Worn = 1;
+        s.Rounded(V(0, 0, -0.02f), V(0.84f, 0.46f, 0.022f), 0.06f, OutpostStuff.Hull, 0.005f, chance);
+        s.Worn = 0;
+        // The case with its two poles, and the strip on it.
+        foreach (var (west, low, east, top) in new[] { (0.09f, 0.08f, 0.27f, 0.105f), (0.09f, 0.325f, 0.27f, 0.35f), (0.09f, 0.115f, 0.115f, 0.315f), (0.245f, 0.115f, 0.27f, 0.315f), (0.155f, 0.14f, 0.205f, 0.28f), (0.115f, 0.36f, 0.145f, 0.385f), (0.215f, 0.36f, 0.245f, 0.385f) })
+        {
+            Painted([new(west, low), new(east, low), new(east, top), new(west, top)]);
+        }
+
+        Painted([new(0.36f, 0.19f), new(0.6f, 0.19f), new(0.6f, 0.25f), new(0.36f, 0.25f)]);
+        Painted([new(0.6f, 0.09f), new(0.75f, 0.22f), new(0.6f, 0.35f)]);
+
+        void Painted(Vector2[] corners) => s.Flat([.. corners.Select(c => V(c.X, c.Y, 0.0235f))], OutpostStuff.Mark, corners[0], 0, chance);
     }
 
     /// <summary>The wall toward the gate: here is most of what keeps the house alive. x goes from its south end toward lower values.</summary>
