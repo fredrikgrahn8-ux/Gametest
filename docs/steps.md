@@ -79,8 +79,8 @@ whole. Nothing of the game is in them.
 | 0.2 | An empty project with CI, the judges and the deny list; the lock set by the owner | the drill rows of the first day go red | 5, 8 | built, not yet played: #1 to #12 |
 | 0.3 | The walking skeleton: gateway, one cell server, a client built by CI, the test-match button | two players see each other move | 4 | built, not yet played: #13, #14 |
 | 0.4 | The renderer chosen (measurement 11); the scene frames kept or struck | the same scene in both renderers on the target machine | 4, 7.4 | built, not yet played: #15, #16 |
-| 0.5 | The second cell server, the ownership registry, shadows and hand-over | a player walks across the border while the other watches, and neither sees a break | 4 | played, sentence not on main: played 17 December 2026, #25, sentences/the-border.feature |
-| 0.6 | The bot and the bot check; measurements 4, 5, 6 and 7 | the bots' figures, started from the target machine | 7.1 | played, sentence not on main: played 17 December 2026, #26, sentences/the-border.feature |
+| 0.5 | The second cell server, the ownership registry, shadows and hand-over | a player walks across the border while the other watches, and neither sees a break | 4 | done: played 17 December 2026, #25, sentences/the-border.feature |
+| 0.6 | The bot and the bot check; measurements 4, 5, 6 and 7 | the bots' figures, started from the target machine | 7.1 | done: played 17 December 2026, #26, sentences/the-border.feature |
 | 0.7 | A cell server under load: 300 bots, ten turns a second (measurement 1) | the bots' figures, started from the target machine | 4 | done: played 19 December 2026, #54, sentences/load.feature, sentences/sending.feature |
 | 0.8 | The weekly full form: every module a program of its own, three cell servers, the ledger's sum | the weekly line | 4 | built, not yet played: #28, #30 |
 
@@ -157,9 +157,9 @@ Rule 2, and the smaller of the two core mechanics: it needs no enemy.
 | D7 | Tools swapped from the backpack; what is packed is the choice | I meet a disturbance my tool cannot answer and wish I had packed the other one | 3.8 | done: played 22 December 2026, #109, sentences/silo-choices.feature |
 | D8 | The progress lies in the thing: anyone can go on, and a half step is done over | a friend finishes the job I began | 3.8 | done: played 22 December 2026, #110, sentences/silo-choices.feature |
 | D9 | Do it all safely, until something disturbs it | with no one near I start the job and watch the ridge instead | 3.8 | done: played 22 December 2026, #112, sentences/silo-choices.feature |
-| D10 | Several hands: steps done side by side, and one that needs two | two of us do in six minutes what takes one eleven, and the lift waits for both | 3.8 | built, not yet played: #114, #115 |
-| D11 | **Breaching** whole, as the first kind: the abandoned harvester's silo of the example in 3.8 | I play the example from casing to vessel | 3.8, 3.2 | built, not yet played: #116 |
-| D12 | **Repair** as the second kind: a damaged thing brought back in steps, with its maximum lowered | I repair the silo's lock I broke, and it is not what it was | 3.8, 8.7 | built, not yet played: #117 |
+| D10 | Several hands: steps done side by side, and one that needs two | two of us do in six minutes what takes one eleven, and the lift waits for both | 3.8 | done: played 23 December 2026, #114, #115, sentences/silo-together.feature |
+| D11 | **Breaching** whole, as the first kind: the abandoned harvester's silo of the example in 3.8 | I play the example from casing to vessel | 3.8, 3.2 | done: played 23 December 2026, #116, sentences/silo-together.feature |
+| D12 | **Repair** as the second kind: a damaged thing brought back in steps, with its maximum lowered | I repair the silo's lock I broke, and it is not what it was | 3.8, 8.7 | done: played 23 December 2026, #117, sentences/silo-together.feature |
 
 *Asked first.* **The table of the tools' abilities** (3.8 says it is not written): at least the two tools of D5
 and D7, with two named abilities each and the disturbances they answer. *Salvage and loading* waits for a crane
