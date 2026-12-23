@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="sv"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>@@TITLE@@</title>
+<meta name="claude:search" content="@@SEARCH@@" />
+<link rel="preconnect" href="https://fonts.googleapis.com" /><link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600&amp;family=Barlow:wght@400;600&amp;display=swap" rel="stylesheet" />
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3ddc0,#1d130c);--ink:light-dark(#1d120a,#f8e9d5);--card:light-dark(#fffaf2,#2b1d13);--line:light-dark(#c9a67c,#5a402b);--act:#ff6a2a;--dim:light-dark(#6a4a30,#cfae8d);--warm:light-dark(#ffe0c9,#432613)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:76px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Semi Condensed",Barlow,sans-serif;font-weight:600;line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(36px,7vw,52px)}h2{font-size:clamp(28px,5vw,38px)}h3{font-size:25px}
+p{margin:0;max-width:68ch}a{color:inherit;text-underline-offset:3px}
+header{background:#1d120a;color:#ffe9cf}header>div,main{max-width:900px;margin:auto;padding:clamp(26px,5vw,48px) max(4vw,16px);display:grid;gap:18px}
+main{gap:clamp(40px,7vw,64px);padding-bottom:90px}section{display:grid;gap:18px}
+nav{position:sticky;top:0;z-index:2;background:var(--act);color:#1c0d04}nav>div{max-width:900px;margin:auto;padding:8px max(4vw,16px);display:flex;gap:16px;justify-content:space-between;align-items:center;font-weight:600}
+nav a{display:inline-flex;align-items:center;min-height:44px}
+.st{background:var(--card);border-radius:7px;padding:20px clamp(14px,3vw,24px) 22px;display:grid;gap:16px}
+.cmd{display:flex;gap:10px;align-items:center;justify-content:space-between;background:#1a0e08;color:#ffe9cf;border-radius:5px;padding:8px 8px 8px 14px;margin:0 0 14px}
+code{font:15px/1.45 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+button{font:600 16px Barlow,system-ui,sans-serif;min-height:44px;padding:0 16px;border:0;border-radius:5px;background:var(--act);color:#1c0d04;cursor:pointer;flex:none}
+ol{list-style:none;margin:0;padding:0;display:grid}li{border-top:1px solid var(--line)}
+li label{display:grid;grid-template-columns:30px minmax(0,1fr);gap:12px;padding:12px 0;cursor:pointer}
+li input{width:26px;height:26px;margin:0;accent-color:var(--act)}li:has(>label>input:checked)>label>span{opacity:.5}
+kbd{font:600 15px/1 Barlow,sans-serif;display:inline-block;border:1.5px solid currentColor;border-radius:4px;padding:4px 8px;margin:0 1px;white-space:nowrap}
+q{quotes:"”" "”";font-weight:600}.v{font-weight:600;color:light-dark(#0b4f8a,#8fc6ff)}.h{font-weight:600;color:light-dark(#8a1f5c,#ff9fd2)}
+.ready{display:block;margin:8px 0;padding:8px 12px;background:var(--warm);border-radius:5px}.aside{display:block;color:var(--dim)}
+fieldset{border:0;margin:0 0 14px;padding:14px;background:var(--warm);border-radius:6px;display:grid;gap:10px}
+legend{float:left;font-weight:600;padding:0}fieldset p{clear:both}summary{cursor:pointer;color:var(--dim)}
+.r{display:flex;flex-wrap:wrap;gap:8px 20px}.r label{display:inline-flex;gap:8px;align-items:center;min-height:44px;padding:0;font-weight:600;cursor:pointer}.r input{width:22px;height:22px;accent-color:var(--act)}
+input[type=text],textarea{width:100%;height:auto;font:16px/1.45 Barlow,sans-serif;padding:10px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--ink)}
+textarea{min-height:240px;font:14px/1.5 ui-monospace,Consolas,monospace}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top;padding:8px 12px 8px 0;border-top:1px solid var(--line)}th{border:0}@media(max-width:600px){table{font-size:14px}th,td{padding-right:8px}}
+.note{color:var(--dim)}button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #3d8fe0;outline-offset:2px}
+</style></head><body>
+<header><div>
+@@HEADER@@
+</div></header>
+<nav><div><span id="pos">Inget avbockat än</span><a href="#answer" id="go">Till nästa steg</a></div></nav>
+<main id="m" data-key="@@KEY@@">
+@@MAIN@@
+</main>
+<script>{
+const $=i=>document.getElementById(i),key=$('m').dataset.key,reply=$('reply'),inputs=[...document.querySelectorAll('input')];
+const ticks=inputs.filter(e=>e.type==='checkbox'&&!e.id.startsWith('c-fails-')),asked=inputs.filter(e=>e.id.startsWith('y-')).map(e=>e.id.slice(2));
+const months=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const today=()=>{const d=new Date();return d.getDate()+' '+months[d.getMonth()]+' '+d.getFullYear()};
+let saved={};
+try{saved=JSON.parse(localStorage.getItem(key))||{}}catch{saved={}}
+inputs.forEach(e=>{if(e.id in saved){if(e.type==='text')e.value=saved[e.id];else e.checked=saved[e.id]}});
+const note=i=>$('t-'+i).value.trim();
+const answered=i=>['y-','x-','n-'].some(k=>$(k+i).checked);
+const answer=i=>{const t=note(i);
+ if($('y-'+i).checked)return 'holds'+(t?' ('+t+')':'');
+ if($('x-'+i).checked)return 'does not hold: '+(t||'…');
+ if($('n-'+i).checked)return 'not played'+(t?': '+t:'');
+ return 'not answered yet'};
+const draw=()=>{
+ const d=reply.dataset,left=asked.filter(i=>!answered(i));
+ reply.value=['Played '+(saved.day||today())+' on '+d.machine+', '+d.who+'.',...asked.map(i=>i+'. '+answer(i)),
+  ...(d.feel?['The figures feel: '+($('feel').value.trim()||'…')+' ('+d.feel+')']:[])].join('\n');
+ $('left').textContent=left.length?'Kvar att svara på: '+left.join(', ')+'.':'Alla meningar har ett svar.';
+ const done=ticks.filter(e=>e.checked).length,next=ticks.find(e=>!e.checked);
+ $('pos').textContent=done?done+' av '+ticks.length+' steg klara':'Inget avbockat än';
+ $('go').onclick=e=>{if(!next)return;e.preventDefault();next.closest('li').scrollIntoView({block:'center'});next.focus({preventScroll:true})}};
+document.addEventListener('input',()=>{
+ saved={day:today()};
+ inputs.forEach(e=>{const v=e.type==='text'?e.value:e.checked;if(v)saved[e.id]=v});
+ try{localStorage.setItem(key,JSON.stringify(saved))}catch{$('keeps').textContent='Den här webbläsaren sparar inget: stäng inte sidan förrän svaret är inklistrat.'}
+ draw()});
+document.querySelectorAll('button').forEach(b=>b.addEventListener('click',async()=>{
+ const was=b.textContent,own=b.dataset.from;
+ try{await navigator.clipboard.writeText(own?$(own).value:b.dataset.c);b.textContent='Kopierat'}
+ catch{if(own)$(own).select();b.textContent='Markera och kopiera själv'}
+ setTimeout(()=>{b.textContent=was},1600)}));
+draw();
+}</script></body></html>
