@@ -92,7 +92,7 @@ internal static class CarbineScrew
         yield return new("screw cap", Join([
             Along(3, 3, Turned(front - Cap, 0.6, 15), Turned(front - Cap + 2.5, 0.6, 15), Turned(front - Cap + 5.5, 0.6, 9.5), Turned(front - 2, 0.6, 9.5), Turned(front, 2.2, 8)),
             Round(Axis.X, (0, y, 0), 14, (front - Cap - 3, 14), (front - Cap + 1, 14)),
-        ]), Treatment.TreatedSteel);
+        ]), Treatment.PaintedDark);
 
         // The lever lies along the saddle's underside on its pin, and its nose goes up in front of that into the tube.
         var under = y - Radius - 2.4;
