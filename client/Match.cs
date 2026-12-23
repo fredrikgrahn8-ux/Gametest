@@ -9,6 +9,7 @@ using Gametest.Logic.Work;
 using Gametest.Rules;
 using Gametest.Rules.Bodies;
 using Gametest.Rules.Camera;
+using Gametest.Rules.People;
 using Gametest.Rules.Protocol;
 using Gametest.Rules.Sending;
 using Godot;
@@ -1717,6 +1718,7 @@ public partial class Match : Node3D
                 shownNow = true;
             }
 
+            entry.Node.ShowDoing(DoingText.Of(other));
             if (shownNow || moved.Contains(other.PlayerId))
             {
                 entry.Interpolator.Add(now, other.State);

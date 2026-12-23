@@ -8,7 +8,12 @@ public partial class Player : Node3D
 {
     private PlaceholderBody? body;
 
-    public void ShowId(int playerId) => GetNode<Label3D>("Id").Text = $"player {playerId}";
+    private string id = string.Empty;
+
+    public void ShowId(int playerId) => GetNode<Label3D>("Id").Text = id = $"player {playerId}";
+
+    /// <summary>Shows what the player is seen to do under its id; an empty text shows the id alone.</summary>
+    public void ShowDoing(string doing) => GetNode<Label3D>("Id").Text = doing.Length == 0 ? id : $"{id}\n{doing}";
 
     /// <summary>The speed the body is shown at, in metres per second: its movement and pace follow it.</summary>
     public double ShownSpeed

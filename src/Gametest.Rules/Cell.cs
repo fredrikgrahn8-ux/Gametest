@@ -98,8 +98,9 @@ public sealed partial class Cell
     // Movement is how it moved when it was released, which a lock on it, and its first shadow here, go on with;
     // Helmet is its helmet, which a lock on it climbs by; Condition its suit and body; ShotTurn the server turn of its
     // last shot, 0 for none, which a lock on it counts as running for a while.
-    // Credit is the client turns its steps may still be credited with (see ClockSlackClientTurns).
-    private readonly SortedDictionary<int, (State State, uint Turn, uint? LastTurn, State HandedOver, byte Place, Movement Movement, HelmetKind Helmet, Condition Condition, uint ShotTurn, TurnCredit Credit)> bridges = [];
+    // Credit is the client turns its steps may still be credited with (see ClockSlackClientTurns). Hands is what it had in
+    // them; what it worked at ends with the cell that counted it.
+    private readonly SortedDictionary<int, (State State, uint Turn, uint? LastTurn, State HandedOver, byte Place, Movement Movement, HelmetKind Helmet, Condition Condition, uint ShotTurn, TurnCredit Credit, byte Hands)> bridges = [];
 
     /// <summary>
     /// Makes a cell. With a <paramref name="ground"/> every member's state is checked as a step from its last good
@@ -2480,7 +2481,8 @@ public sealed partial class Cell
         Forget(playerId);
         bridgeRefusals[playerId] = member.Refusals;
 
-        bridges[playerId] = (member.State, Turn, member.LastTurn, member.State, member.Place, HowMoves(member), member.Helmet, member.Condition, member.ShotTurn, member.Credit);
+        var hands = Copy(playerId, member).Hands;
+        bridges[playerId] = (member.State, Turn, member.LastTurn, member.State, member.Place, HowMoves(member), member.Helmet, member.Condition, member.ShotTurn, member.Credit, hands);
 
         // Each carried cell's charge and its unsent draw go with it; its lumps already sent stay here until answered.
         var released = member.Carried.Select(id => CellThings.IsCell(KindOf(id)) ? cellCharges.Release(id) : (ChargeWh: 0, DrawnWh: 0)).ToList();
@@ -2745,7 +2747,8 @@ public sealed partial class Cell
                 (HelmetKind)player.Helmet,
                 new Condition(player.Suit, (BodyState)player.Body),
                 player.ShotTurn,
-                new TurnCredit(Turn));
+                new TurnCredit(Turn),
+                player.Hands);
         }
     }
 
@@ -3084,7 +3087,7 @@ public sealed partial class Cell
             };
             if (shown.Marked || shown.WarnPercent > 0 || IsNear(receiver.State, o.State) || receiver.Perceives(o.PlayerId))
             {
-                yield return shown;
+                yield return AsSeen(receiver, o, distanceCm, shown);
             }
         }
     }
@@ -3164,7 +3167,7 @@ public sealed partial class Cell
     private Other Copy(int playerId, Member member)
     {
         var (target, quality) = locks.TryGetValue(playerId, out var held) ? held : (0, 0);
-        return new Other(
+        var copy = new Other(
             playerId,
             member.State,
             Place: member.Place,
@@ -3180,6 +3183,7 @@ public sealed partial class Cell
             Ground: member.Signature?.Ground ?? 0,
             LoadKg: (byte)Math.Clamp(CarriedLoad.Kilograms(CarriedG(playerId)), 0, byte.MaxValue),
             HeardBy: HeardBy(member));
+        return WithDoing(copy, member);
     }
 
     // The other own players, the bridges and the shadows, each id once: an own player before a bridge, a bridge
@@ -3196,7 +3200,8 @@ public sealed partial class Cell
                 Helmet: (byte)b.Value.Helmet,
                 Suit: (byte)b.Value.Condition.Suit,
                 Body: (byte)b.Value.Condition.Body,
-                ShotTurn: b.Value.ShotTurn)),
+                ShotTurn: b.Value.ShotTurn,
+                Hands: b.Value.Hands)),
             .. shadows.Values.SelectMany(s => s.Players),
         ];
         return [.. seen.DistinctBy(o => o.PlayerId)];
