@@ -27,6 +27,9 @@ public partial class Player : Node3D
 
     private PersonAct acts;
 
+    // The benches show the plain body as it is; in the match it has an undersuit.
+    public override void _Ready() => PlainDress.PutOn(Body);
+
     public void ShowId(int playerId)
     {
         Number = playerId;
