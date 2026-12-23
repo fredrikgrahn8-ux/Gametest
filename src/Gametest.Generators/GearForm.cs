@@ -31,8 +31,8 @@ public static class GearForm
     {
         ThingKind.Torch => [ThingWear.Touch("grip", new Vec(-40, 95, 0), new Vec(-190, 70, 0), 40, 0.9), ThingWear.Knock("nozzle", new Vec(200, 60, 0), new Vec(250, 60, 0), 40, 0.8)],
         ThingKind.Tool => [ThingWear.Touch("handle", new Vec(-120, 130, 0), new Vec(60, 130, 0), 34, 0.9), ThingWear.Knock("claws", new Vec(130, 40, -40), new Vec(200, 40, 40), 50, 0.8)],
-        ThingKind.Pack => [ThingWear.Touch("handle", new Vec(-60, 140, 0), new Vec(60, 140, 0), 30, 0.9)],
-        ThingKind.Cassette => [ThingWear.Touch("handle", new Vec(-90, 190, 0), new Vec(90, 190, 0), 30, 0.9)],
+        ThingKind.Pack => [ThingWear.Touch("bow", new Vec(-20, 38, 15), new Vec(20, 38, 15), 11, 1), ThingWear.Knock("caps", new Vec(-28, 88, 0), new Vec(28, 88, 0), 14, 0.7)],
+        ThingKind.Cassette => [ThingWear.Touch("handle", new Vec(-60, 119, 0), new Vec(60, 119, 0), 20, 0.9), ThingWear.Knock("end plates", new Vec(-100, 20, 0), new Vec(100, 20, 0), 30, 0.6)],
         _ => CrateForm.WearPlaces(recipe),
     };
 
@@ -92,30 +92,68 @@ public static class GearForm
         ];
     }
 
-    /// <summary>One cell of a kilowatt hour: a block between two end plates that hold it off the ground, a handle, and its two poles under a cap each.</summary>
-    private static ThingPart[] Pack() =>
-    [
-        new("block", Plate(Side.Level(new Vec(0, 0, 0), East), 10, 112, 5, CutRectangle(-88, 88, -80, 80, 14)), ThingTreatment.PaintedCasing),
-        new("end plates", CarbineShapes.Join(new[] { -1, 1 }.Select(x => Plate(Side.Facing(new Vec(x * 84, 0, 0), East * x), 0, 16, 3, CutRectangle(-100, 100, 0, 122, 16)))), ThingTreatment.PaintedFrame),
-        new("ribs", CarbineShapes.Join(new[] { -1, 1 }.SelectMany(z => Enumerable.Range(-2, 5).Select(i => Bar(new Vec(i * 28, 22, z * 79), new Vec(i * 28, 100, z * 79), North, 9, 8)))), ThingTreatment.PaintedCasing),
-        new("handle", CarbineShapes.Join([Bar(new Vec(-60, 104, 0), new Vec(-60, 143, 0), East, 20, 10, 2), Bar(new Vec(60, 104, 0), new Vec(60, 143, 0), East, 20, 10, 2), Bar(new Vec(-68, 141, 0), new Vec(68, 141, 0), Up, 24, 18, 5)]), ThingTreatment.PaintedForHands),
-        new("poles", CarbineShapes.Join(new[] { -48, 48 }.Select(z => Round(new Vec(0, 108, z), Up, 10, (0, 17), (12, 17), (16, 12)))), ThingTreatment.CastMetal),
-    ];
+    /// <summary>
+    /// One cell of a kilowatt hour, as it sits in a weapon's socket and in a lamp (<see cref="CellPack"/>): two caps with a sleeve of ribbed metal between them, that sheds the heat, its contacts at the upper end, and the ledge that a latch
+    /// takes hold of. The bow that it is drawn out by is folded up against its side, so that it stands on its foot.
+    /// </summary>
+    private static ThingPart[] Pack()
+    {
+        var at = Side.Level(new Vec(0, 0, 0), East);
+        return
+        [
+            new("caps", CarbineShapes.Join([Stack(at, Cap(0, 15, false)), CellTop(at), Bar(new Vec(24, 7, 0), new Vec(31, 7, 0), Up, 18, 6), Bar(new Vec(24, CellPack.High - CellPack.Ledge + 4.5, 0), new Vec(31, CellPack.High - CellPack.Ledge + 4.5, 0), Up, 18, 5)]), ThingTreatment.PaintedFrame),
+            new("edges", CarbineShapes.Join(new[] { 13.6, CellPack.High - CellPack.Ledge - 2.2 }.Select(y => Stack(at, (y, Section(0.4)), (y + 3.6, Section(0.4))))), ThingTreatment.PolishedSteel),
+            new("sleeve", CellSleeve(at, 6), ThingTreatment.Galvanised),
+            new("contacts", CarbineShapes.Join(new[] { -CellPack.ContactAside, CellPack.ContactAside }.Select(x => Bar(new Vec(x, CellPack.High - CellPack.Contact, -17), new Vec(x, CellPack.High - CellPack.Contact, 17), Up, 14, 14))), ThingTreatment.Ore),
+            new("bow", CarbineShapes.Join(
+                [
+                    Bar(new Vec(-20, 6, 15.2), new Vec(-20, 40, 15.2), North, 3.6, 3.6, 1), Bar(new Vec(20, 6, 15.2), new Vec(20, 40, 15.2), North, 3.6, 3.6, 1), Bar(new Vec(-21.8, 38.4, 15.2), new Vec(21.8, 38.4, 15.2), North, 3.6, 3.6, 1),
+                ]), ThingTreatment.PaintedForHands),
+        ];
+    }
 
-    /// <summary>Ten cells side by side in a frame, to be put in a machine whole: their round ends are seen, and there are rails under it.</summary>
-    private static ThingPart[] Cassette() =>
-    [
-        new("rails", CarbineShapes.Join(new[] { -88, 88 }.Select(z => Bar(new Vec(-200, 9, z), new Vec(200, 9, z), Up, 30, 18, 3))), ThingTreatment.PolishedSteel),
-        new("frame", CarbineShapes.Join(
+    /// <summary>Ten of them in two rows in a casing, to be put in a machine whole: it is open above, where one sees them and the two bars that take their charge out, and there are rails under it.</summary>
+    private static ThingPart[] Cassette()
+    {
+        const double foot = 14;
+        const double top = foot + CellPack.High;
+        const double pitch = 35.4;
+        Side[] cells = [.. from i in Enumerable.Range(-2, 5) from k in new[] { -1, 1 } select Side.Level(new Vec(i * pitch, foot, k * 32), North * k)];
+        return
+        [
+            new("rails", CarbineShapes.Join(new[] { -62, 62 }.Select(z => Bar(new Vec(-100, 6, z), new Vec(100, 6, z), Up, 16, 12, 2))), ThingTreatment.PolishedSteel),
+            new("tray", Stack(Side.Level(new Vec(0, 0, 0), East), (8, CutRectangle(-92, 92, -72, 72, 5)), (12, CutRectangle(-94, 94, -76, 76, 6)), (52, CutRectangle(-94, 94, -76, 76, 6)), (54, CutRectangle(-92, 92, -74, 74, 6))), ThingTreatment.PaintedCasing),
+            new("ribs", CarbineShapes.Join(new[] { -1, 1 }.SelectMany(z => Enumerable.Range(-2, 5).Select(i => Bar(new Vec(i * pitch, 16, z * 76), new Vec(i * pitch, 49, z * 76), North, 10, 6)))), ThingTreatment.PaintedCasing),
+            new("end plates", CarbineShapes.Join(new[] { -1, 1 }.Select(x => Plate(Side.Facing(new Vec(x * 91, 0, 0), East * x), 0, 9, 2, CutRectangle(-80, 80, 9, 107, 12)))), ThingTreatment.PaintedFrame),
+            new("stays", CarbineShapes.Join(new[] { -1, 1 }.Select(z => Bar(new Vec(-93, 90, z * 70), new Vec(93, 90, z * 70), Up, 7, 12, 1))), ThingTreatment.PaintedFrame),
+            new("cell caps", CarbineShapes.Join(cells.Select(CellTop)), ThingTreatment.PaintedFrame),
+            new("cell sleeves", CarbineShapes.Join(cells.Select(c => CellSleeve(c, 0))), ThingTreatment.Galvanised),
+            new("bars", CarbineShapes.Join(new[] { -1, 1 }.Select(z => Bar(new Vec(-92, top + 1, z * 44), new Vec(92, top + 1, z * 44), Up, 11, 4))), ThingTreatment.Ore),
+            new("handle", CarbineShapes.Join([Bar(new Vec(-94, 98, 0), new Vec(-66, 119, 0), Up, 18, 8, 2), Bar(new Vec(94, 98, 0), new Vec(66, 119, 0), Up, 18, 8, 2), Bar(new Vec(-70, 118.5, 0), new Vec(70, 118.5, 0), Up, 22, 13, 4)]), ThingTreatment.PaintedForHands),
+        ];
+    }
+
+    /// <summary>A cell's section, so much less on each side than its caps. Its front is a little short of its length, for the ledge.</summary>
+    private static (double U, double V)[] Section(double less) => CutRectangle((-CellPack.Long / 2) + less, (CellPack.Long / 2) - 2.5 - less, (-CellPack.Wide / 2) + 0.6 + less, (CellPack.Wide / 2) - 0.6 - less, 5);
+
+    /// <summary>A cap from one height to another, whose outer end is broken.</summary>
+    private static (double Out, (double U, double V)[] Outline)[] Cap(double from, double to, bool isUpper) => isUpper
+        ? [(from, Section(1.6)), (from + 3, Section(0)), (to - 2.5, Section(0)), (to, Section(2.5))]
+        : [(from, Section(2)), (from + 2, Section(0)), (to - 2.5, Section(0)), (to, Section(1.6))];
+
+    private static Mesh CellTop(Side at) => Stack(at, Cap(CellPack.High - CellPack.Ledge, CellPack.High, true));
+
+    /// <summary>What is between the caps, with so many ribs that stand along the way that the air rises.</summary>
+    private static Mesh CellSleeve(Side at, int ribs)
+    {
+        const double low = 12;
+        const double high = CellPack.High - CellPack.Ledge + 2;
+        return CarbineShapes.Join(
             [
-                .. new[] { -1, 1 }.Select(x => Plate(Side.Facing(new Vec(x * 180, 0, 0), East * x), 0, 18, 3, CutRectangle(-150, 150, 14, 172, 20))),
-                Bar(new Vec(-182, 164, -138), new Vec(182, 164, -138), Up, 20, 16, 2), Bar(new Vec(-182, 164, 138), new Vec(182, 164, 138), Up, 20, 16, 2),
-                Bar(new Vec(-182, 26, -138), new Vec(182, 26, -138), Up, 20, 16, 2), Bar(new Vec(-182, 26, 138), new Vec(182, 26, 138), Up, 20, 16, 2),
-            ]), ThingTreatment.PaintedFrame),
-        new("cells", CarbineShapes.Join(from i in Enumerable.Range(-2, 5) from k in new[] { -1, 1 } select Round(new Vec(i * 70, 14, k * 66), Up, 12, (0, 24), (6, 32), (138, 32), (146, 22), (150, 22), (152, 12), (158, 12))), ThingTreatment.PaintedCasing),
-        new("caps", CarbineShapes.Join(from i in Enumerable.Range(-2, 5) from k in new[] { -1, 1 } select Bar(new Vec(i * 70, 171, k * 66 - 14), new Vec(i * 70, 171, k * 66 + 14), Up, 16, 4)), ThingTreatment.CastMetal),
-        new("handle", CarbineShapes.Join([Bar(new Vec(-182, 160, 0), new Vec(-90, 188, 0), Up, 22, 12, 2), Bar(new Vec(182, 160, 0), new Vec(90, 188, 0), Up, 22, 12, 2), Bar(new Vec(-98, 189, 0), new Vec(98, 189, 0), Up, 28, 22, 6)]), ThingTreatment.PaintedForHands),
-    ];
+                Stack(at, (low, Section(3)), (high, Section(3))),
+                .. Enumerable.Range(0, ribs).Select(i => ((i - ((ribs - 1) / 2.0)) * 8.4) - 1.2).Select(u => Bar(at.At(u, 0, low + 1), at.At(u, 0, high - 1), at.Up, 2, CellPack.Wide - 3)),
+            ]);
+    }
 
     /// <summary>A flat ring round a bottle that lies along x.</summary>
     private static Mesh Hoop(double x, double z, double y, double inner, double outer, double wide)
