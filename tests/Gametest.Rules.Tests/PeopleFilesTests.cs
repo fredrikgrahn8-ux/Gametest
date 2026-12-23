@@ -48,7 +48,8 @@ public class PeopleFilesTests
         var triangles = Triangles(Contents(who));
 
         Assert.InRange(triangles["Head"] + triangles["Hair"] + triangles["Eyes"] + triangles["Hands"], 3_000, NearTriangles);
-        Assert.InRange(triangles["Undersuit"], 1_000, 3_200);
+        Assert.InRange(triangles["Undersuit"], 1_000, 4_400);
+        Assert.InRange(Near.Sum(n => triangles[n]), 5_000, 12_000);
     }
 
     [Theory]

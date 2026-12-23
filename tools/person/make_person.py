@@ -20,7 +20,7 @@ SPEC = json.load(open(ARGS[0]))[ARGS[2]]
 REF = {k.lower(): Vector(v) for k, v in json.load(open(ARGS[1])).items()}
 WHO, OUT = ARGS[2], ARGS[3]
 # Triangles of the parts near by, a little farther off, and in the one form for far away. The face is worth most, then the hands.
-BUDGET = {"Head": (3650, 1150, 230), "Hands": (1650, 420, 90), "Undersuit": (3000, 950, 330), "Hair": (1050, 300, 90), "Eyes": (232, 40, 0)}
+BUDGET = {"Head": (3650, 1150, 230), "Hands": (1650, 420, 90), "Undersuit": (4200, 1050, 330), "Hair": (1050, 300, 90), "Eyes": (232, 40, 0)}
 LIDS = {"l": "left", "r": "right"}
 LID_KEYS = {}
 
@@ -319,6 +319,13 @@ def limb_of(o):
     return np.array(list(LIMBS))[np.argmax(w, 1)]
 
 
+def limb_at(o, named, w):
+    """The same, of weights that are not yet the form's own."""
+    kinds = list(LIMBS)
+    share = np.stack([w[:, [i for i, q in enumerate(named) if q in LIMBS[kind]]].sum(1) for kind in kinds], 1)
+    return np.array(kinds)[np.argmax(share, 1)]
+
+
 def put(o, p):
     for v, q in zip(o.data.vertices, p):
         v.co = q
@@ -348,6 +355,18 @@ def dress(o):
     waist = np.clip(1 - np.abs(at[:, 2] - head_of("spine_01").z - 0.03) / 0.16, 0, 1) * (limb == "torso")
     thick = 0.0045 + slack * (0.008 + 0.005 * leg + 0.004 * seat + 0.012 * waist) + 0.007 * foot + 0.005 * np.clip(3 * collar, 0, 1) + 0.0035 * np.clip(3 * cuff, 0, 1)
     p = at + normal * thick[:, None]
+    # From the seat the trousers fall straight to the middle of the thigh, and are not drawn in under it.
+    hip = head_of("thigh_l")
+    high_, low_ = hip.z - 0.06, hip.z - 0.40
+    for i in np.where(leg & (at[:, 2] < high_) & (at[:, 2] > low_) & (normal[:, 1] > 0.05))[0]:
+        same = np.abs(np.abs(at[:, 0]) - abs(at[i, 0])) < 0.02
+        seat_, thigh_ = same & (np.abs(at[:, 2] - high_) < 0.025), leg & (np.abs(at[:, 2] - low_) < 0.025)
+        if seat_.any() and thigh_.any():
+            t = (high_ - at[i, 2]) / (high_ - low_)
+            falls = at[seat_, 1].max() * (1 - t) + at[thigh_, 1].max() * t
+            fill = max(falls - at[i, 1], 0) * 0.8 * min(normal[i, 1] / 0.6, 1)
+            thick[i] += fill
+            p[i, 1] += fill
     tight = np.where(foot > 0.3, 0.7 * thick, np.where(fold, -0.06, 0.0035 + 0.55 * (thick - 0.0045)))
     uses = {}
     for q in o.data.polygons:
@@ -429,9 +448,23 @@ def dress(o):
                 if g.group in index:
                     w[i, index[g.group]] += g.weight * share
     w /= w.sum(1, keepdims=True)
-    for joints, times, wide, least in ((("upperarm_l", "upperarm_r"), 130, 0.10, 0), (("thigh_l", "thigh_r"), 22, 0.12, 0.1)):
-        joint = np.min([np.linalg.norm(p - np.array(head_of(q)[:]), axis=1) for q in joints], 0)
-        loose = np.clip(1.6 - joint / wide, least, 1)[:, None]
+    shoulders = np.min([np.linalg.norm(p - np.array(head_of(f"upperarm_{q}")[:]), axis=1) for q in "lr"], 0) / 0.10
+    # The seat stays with the hips when the thigh goes forward, down to the fold under it, and in the groin the thigh begins higher up. MPFB's bones let the thigh take
+    # half of the seat with it, which then stood in a corner.
+    hip = head_of("thigh_l")
+    legs = [named.index("thigh_l"), named.index("thigh_r"), named.index("pelvis")]
+    lower = np.isin(limb_at(o, named, w), ["torso", "leg_l", "leg_r"]) & (np.abs(p[:, 2] - hip.z) < 0.30)
+    behind = np.clip((p[:, 1] - hip.y) / 0.08, -1, 1) / 2 + 0.5
+    first, last = -0.07 + 0.05 * behind, 0.09 + 0.24 * behind
+    t = np.clip((hip.z - p[:, 2] - first) / (last - first), 0, 1)
+    t = t * t * (3 - 2 * t)
+    left = np.clip(p[:, 0] / 0.05 + 0.5, 0, 1)
+    both = w[:, legs].sum(1)
+    for k, share in zip(legs, (t * left, t * (1 - left), 1 - t)):
+        w[lower, k] = (both * share)[lower]
+    hips = np.where(np.abs(p[:, 0]) < 0.3, np.abs(p[:, 2] - hip.z + 0.05), 9) / 0.14
+    for far, times in ((shoulders, 130), (hips, 30)):
+        loose = np.clip(1.6 - far, 0, 1)[:, None]
         w = drawn(w, edges, len(p), times, hold=lambda was, moved: was + (moved - was) * loose)
     w[w < 0.02] = 0
     for g in list(o.vertex_groups):
@@ -804,7 +837,10 @@ def weigh_suit(at):
     """Most is left where the body bends, and round the seat, where a corner would be seen against the sky."""
     near = np.min([np.linalg.norm(at - np.array(head_of(f"{q}_{s}")[:]), axis=1) / wide for q, wide in (("upperarm", 0.13), ("lowerarm", 0.09), ("thigh", 0.19), ("calf", 0.12)) for s in "lr"], 0)
     collar = np.linalg.norm(at - np.array(neck.lerp(skull, 0.42)[:]), axis=1) / 0.11
-    return 0.15 + 0.35 * np.clip((np.minimum(near, collar) - 0.8) / 0.5, 0, 1)
+    seat = np.min([np.linalg.norm((at - np.array(head_of(f"thigh_{s}")[:]) - [0, 0.09, -0.09]) / [0.10, 0.07, 0.12], axis=1) for s in "lr"], 0)
+    chest = np.min([np.linalg.norm((at - np.array(head_of("spine_03")[:]) - [x, -0.11, 0.03]) / 0.09, axis=1) for x in (-0.08, 0.08)], 0)
+    seat = np.minimum(seat, chest)
+    return (0.15 + 0.35 * np.clip((np.minimum(near, collar) - 0.8) / 0.5, 0, 1)) * (0.15 + 0.85 * np.clip((seat - 0.8) / 0.4, 0, 1))
 
 
 def lit_as(o, source):
