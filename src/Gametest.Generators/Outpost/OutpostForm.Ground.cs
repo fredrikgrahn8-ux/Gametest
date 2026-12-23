@@ -6,7 +6,7 @@ public sealed partial class OutpostForm
 {
     /// <summary>A slab's side, in metres, and what is left open between two.</summary>
     private const float SlabSide = 2.4f;
-    private const float SlabGap = 0.035f;
+    private const float SlabGap = 0.022f;
 
     /// <summary>A slab leans so much of what the ground does under it: so each row is a low step to the next, down the slope, and nobody who walks on the ground is far above it or sunk in it.</summary>
     private const float SlabLeans = 0.82f;
@@ -24,7 +24,7 @@ public sealed partial class OutpostForm
                 // Out at the yard's edge more of them are gone.
                 var away = OutpostHappened.Yard(middleX, middleZ);
                 var within = Enumerable.Range(0, 4).Count(i => OutpostHappened.Yard(middleX + (i < 2 ? -SlabSide : SlabSide), middleZ + (i % 2 == 0 ? -SlabSide : SlabSide)) < 0.01);
-                if (away > 0.01 || Chance(0) < (within < 4 ? 0.2 : 0.035) || OutpostHappened.Buildings(middleX, middleZ) < 0.1)
+                if (away > 0.01 || Chance(0) < (within < 4 ? 0.13 : 0.03) || OutpostHappened.Buildings(middleX, middleZ) < 0.1)
                 {
                     continue;
                 }
@@ -50,14 +50,14 @@ public sealed partial class OutpostForm
             top = Math.Max(top, s.GroundAt(x + dx, z + dz) - (leanX * dx) - (leanZ * dz));
         }
 
-        top += 0.006f + (0.012f * (float)chance(3));
+        top += 0.002f + (0.009f * (float)chance(3));
         var before = s.Frame;
         var right = Vector3.Normalize(V(1, leanX, 0));
         var up = Vector3.Normalize(Vector3.Cross(V(0, leanZ, 1), right));
         var ahead = Vector3.Cross(right, up);
         s.Frame = new Matrix4x4(right.X, right.Y, right.Z, 0, up.X, up.Y, up.Z, 0, ahead.X, ahead.Y, ahead.Z, 0, x, top, z, 1);
         s.Worn = (float)chance(4);
-        s.Box(V(-half, -0.2f, -half), V(half, 0, half), OutpostStuff.Slab, 0.022f, 0, (float)chance(5));
+        s.Box(V(-half, -0.2f, -half), V(half, 0, half), OutpostStuff.Slab, 0.014f, 0, (float)chance(5));
         s.Worn = 0;
         s.Frame = before;
     }
@@ -71,7 +71,7 @@ public sealed partial class OutpostForm
             var (from, to) = (new Vector2(way[i].XCm, way[i].ZCm) / 100, new Vector2(way[i + 1].XCm, way[i + 1].ZCm) / 100);
             var along = Vector2.Normalize(to - from);
             var aside = new Vector2(-along.Y, along.X);
-            for (var at = i == 1 ? -2.4f : 0.3f; at < Vector2.Distance(from, to) - 4; at += 1.55f)
+            for (var at = i == 1 ? 0.4f : 0.3f; at < Vector2.Distance(from, to) - 4; at += 1.55f)
             {
                 var middle = from + (along * at);
                 var (left, right) = (middle - (aside * 1.75f), middle + (aside * 1.75f));

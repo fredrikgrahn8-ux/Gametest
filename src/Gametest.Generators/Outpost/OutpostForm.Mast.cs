@@ -10,8 +10,8 @@ public sealed partial class OutpostForm
     private void Shed() => Piece("shed", s =>
     {
         var plot = OutpostPlan.Plot("shed");
-        const float low = 2.35f;
-        const float high = 3.3f;
+        const float low = 2.6f;
+        const float high = 3.55f;
         var house = new OutpostHouse(s, plot, low, 0.3f);
         var (w, d) = (house.Wide, house.Deep);
         var door = OutpostPlan.Doors.First(o => o.Of == "shed");
@@ -26,6 +26,8 @@ public sealed partial class OutpostForm
         s.Flat([V(w, low, d), V(w, low, 0), V(w, high, 0), V(w, high, d)], OutpostStuff.Moulded, new Vector2(0, low));
         var fall = (high - low) / w;
         s.Roof(V(-0.6f, low + 0.06f - (0.6f * fall), -0.6f), V(-0.6f, low + 0.06f - (0.6f * fall), d + 0.6f), V(w + 0.9f, high + 0.06f + (0.9f * fall), d + 0.6f), V(w + 0.9f, high + 0.06f + (0.9f * fall), -0.6f), 0.1f, OutpostStuff.Zinc);
+        // A flashing over the seams' ends, along the side that one sees.
+        s.Beam(V(w + 0.89f, high + 0.09f + (0.9f * fall), -0.6f), V(w + 0.89f, high + 0.09f + (0.9f * fall), d + 0.6f), 0.09f, 0.13f, OutpostStuff.Zinc, 0.01f);
         OutpostKit.In(s, house.On(OutpostSide.South, 3.0f), () => Slats(s, 0.7f, 2.4f, 1.3f));
         OutpostKit.In(s, house.On(OutpostSide.East, 1.3f), () => Slats(s, 0.9f, 1.4f, 1.0f));
         OutpostKit.In(s, house.On(OutpostSide.East, doorAt), () => OutpostKit.Door(s, door.WideCm / 100f, door.HighCm / 100f, 0.3f, 0, OutpostStuff.Painted));
@@ -38,6 +40,10 @@ public sealed partial class OutpostForm
         s.Box(V(w - 0.02f, 0.9f, d - 1.15f), V(w + 0.24f, 2.0f, d - 0.4f), OutpostStuff.Painted, 0.02f, 1);
         s.Box(V(w - 0.02f, 1.2f, d - 1.75f), V(w + 0.16f, 1.75f, d - 1.3f), OutpostStuff.Zinc, 0.015f, 1);
         s.Tube([V(w + 0.24f, 1.35f, d - 0.55f), V(w + 0.28f, 1.35f, d - 0.55f), V(w + 0.28f, 1.47f, d - 0.55f)], 0.012f, OutpostStuff.Grip, 7);
+        StandOut(s, "can", V(w + 0.22f, 0f, 2.35f), 86);
+        StandOut(s, "can", V(w + 0.24f, 0f, 2.6f), 97);
+        StandOut(s, "can", V(w + 0.55f, 0f, 2.48f), 60);
+        StandOut(s, "compressor", V(1.0f, 0f, -0.75f), 84);
         foreach (var z in new[] { d - 1.0f, d - 0.88f, d - 0.76f })
         {
             s.Tube([V(w + 0.1f, 2.0f, z), V(w + 0.1f, high - 0.1f, z)], 0.022f, OutpostStuff.Black, 7, true);

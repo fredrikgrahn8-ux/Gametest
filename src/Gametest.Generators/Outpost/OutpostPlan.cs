@@ -110,12 +110,12 @@ public static class OutpostPlan
     /// <summary>The roofs.</summary>
     public static IReadOnlyList<OutpostRoof> Roofs { get; } =
     [
-        new("weigh", new(-1_355, 1_660, 255, 2_575), 330, 860, true),
-        new("weigh", new(-1_430, 1_130, 330, 1_660), 255, 386, true),
-        new("depot", new(-2_870, -3_010, -1_330, -990), 270, 1_000, false),
-        new("bunk-south", new(240, -3_110, 1_560, -2_290), 300, 830, true),
-        new("bunk-north", new(1_190, 1_330, 2_010, 2_570), 290, 800, false),
-        new("shed", new(-2_710, 90, -1_960, 910), 235, 330, false),
+        new("weigh", new(-1_355, 1_660, 255, 2_575), 370, 900, true),
+        new("weigh", new(-1_430, 1_130, 330, 1_660), 302, 426, true),
+        new("depot", new(-2_870, -3_010, -1_330, -990), 316, 1_045, false),
+        new("bunk-south", new(240, -3_110, 1_560, -2_290), 322, 850, true),
+        new("bunk-north", new(1_190, 1_330, 2_010, 2_570), 332, 835, false),
+        new("shed", new(-2_710, 90, -1_960, 910), 260, 355, false),
         new("board", new(2_720, -1_610, 3_330, -1_250), 236, 300, true),
     ];
 
@@ -161,13 +161,16 @@ public static class OutpostPlan
     /// <summary>The yard and the ways to it: where the ground is laid with slabs, or worn bare; as rectangles whose edges are not to be taken to the letter.</summary>
     public static IReadOnlyList<OutpostArea> Laid { get; } =
     [
-        new(-1_760, -1_450, 2_050, 1_130), new(-1_760, -2_650, 100, -1_400), new(-1_400, 1_100, 300, 1_700), new(1_200, 1_100, 2_000, 1_420), new(300, -2_360, 1_500, -1_400),
+        new(-1_760, -2_650, -930, -930), new(-930, -1_650, 2_060, -930), new(-690, -930, 270, 700), new(-1_410, 700, 270, 1_700), new(270, 700, 1_230, 940), new(1_230, 700, 1_950, 1_420), new(510, -2_370, 1_470, -1_650),
     ];
+
+    /// <summary>All of the yard: what is not laid with slabs is trodden earth and gravel.</summary>
+    public static OutpostArea Yard { get; } = new(-1_760, -2_650, 2_080, 1_700);
 
     /// <summary>The middle line of the way from the yard out through the gate, and on over the land.</summary>
     public static IReadOnlyList<(int XCm, int ZCm)> Way { get; } =
     [
-        (1_500, -900), (2_500, -1_750), (3_600, -2_050), (4_700, -2_330), (5_400, -2_400), (6_100, -2_470), (7_400, -2_800), (9_500, -3_700),
+        (2_060, -1_330), (2_700, -1_800), (3_600, -2_050), (4_700, -2_330), (5_400, -2_400), (6_100, -2_470), (7_400, -2_800), (9_500, -3_700),
     ];
 
     /// <summary>The way in to the plate, from the way to the gate.</summary>
@@ -230,14 +233,24 @@ public static class OutpostPlan
         new("stair", new(190, -3_120, 300, -2_620), 300),
         new("bench", new(3_290, -1_400, 3_460, -1_350), 46),
         new("bench-weigh", new(-1_180, 1_600, -980, 1_650), 46),
-        new("stack", new(-1_650, 180, -1_400, 420), 130),
-        new("stack", new(80, -1_800, 230, -1_560), 120),
+        new("stack", new(-1_590, 120, -1_450, 370), 95),
+        new("stack", new(80, -1_780, 220, -1_580), 65),
         new("tank", new(-2_040, 900, -1_900, 1_000), 150),
         new("peat", new(1_570, -3_000, 1_690, -2_420), 130),
         new("firewood", new(1_110, 1_500, 1_200, 2_300), 120),
         new("sled", new(3_150, 500, 3_430, 1_020), 160),
         new("hut", new(2_190, 330, 2_440, 940), 270),
-        new("drums", new(2_010, 1_480, 2_150, 1_740), 95),
+        new("drums", new(2_010, 1_470, 2_150, 1_740), 95),
+        new("weighed", new(-1_310, 1_595, -1_170, 1_660), 65),
+        new("weighed", new(80, 1_590, 230, 1_660), 140),
+        new("stored", new(-1_760, -1_530, -1_705, -1_455), 65),
+        new("stored", new(-1_760, -1_140, -1_700, -1_045), 70),
+        new("stored", new(-1_760, -2_680, -1_700, -2_520), 35),
+        new("compressor", new(-2_640, 30, -2_460, 120), 118),
+        new("flue", new(-2_515, 850, -2_465, 920), 460),
+        new("locker-door", new(-1_760, -1_985, -1_678, -1_925), 215),
+        new("cans", new(-2_050, 370, -1_980, 425), 50),
+        new("block", new(1_130, 2_330, 1_200, 2_400), 60),
         new("bin", new(-1_740, -1_020, -1_600, -920), 120),
     ];
 

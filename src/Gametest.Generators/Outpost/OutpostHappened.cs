@@ -20,7 +20,9 @@ public sealed class OutpostHappened(HighlandField chance) : IHighlandHappened
     {
         var small = chance.At(x / 5.7, z / 5.7);
         var uneven = (1.4 * (small.X - 0.5)) + (0.5 * (chance.At(z / 1.9, x / 1.9).Y - 0.5));
-        var bare = 1.1 * (1 - HighlandGround.Smooth(0.2, 2.6, Yard(x, z) + uneven));
+        var bare = 1.1 * (1 - HighlandGround.Smooth(0.1, 1.9, Yard(x, z) + uneven));
+        // Between the slabs it is trodden, but gravel shows and here and there something grows.
+        bare = Math.Max(bare, 0.66 * (1 - HighlandGround.Smooth(0.2, 2.4, (OutpostPlan.Yard.From(100 * x, 100 * z) / 100) + uneven)));
         bare = Math.Max(bare, 0.75 * (1 - HighlandGround.Smooth(1.2, 3.2, Math.Min(From(Way, x, z), From(PlateWay, x, z)) + uneven)));
         bare = Math.Max(bare, Ruts(x, z));
         // Where people stand and read, or wait, and before each door.

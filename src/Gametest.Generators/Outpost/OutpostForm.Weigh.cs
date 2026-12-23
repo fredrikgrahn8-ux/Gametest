@@ -14,8 +14,8 @@ public sealed partial class OutpostForm
     private void WeighHouse() => Piece("weigh", s =>
     {
         var plot = OutpostPlan.Plot("weigh");
-        const float eaves = 3.3f;
-        const float ridge = 8.6f;
+        const float eaves = 3.7f;
+        const float ridge = 9.0f;
         const float thick = 0.36f;
         var house = new OutpostHouse(s, plot, eaves, thick);
         var door = OutpostPlan.Doors.First(d => d.Of == "weigh");
@@ -49,9 +49,18 @@ public sealed partial class OutpostForm
         {
             OutpostKit.Coping(s, [V(x, eaves + 0.16f, 0.02f), V(x, ridge + 0.2f, middle), V(x, eaves + 0.16f - (over * rise), d + over)], 0.42f, 0.46f);
         }
+        // The front goes on up to where the two roofs meet.
+        s.Box(V(0.1f, eaves - 0.02f, 0.03f), V(w - 0.1f, eaves + 0.32f, 0.28f), OutpostStuff.Cast, 0, 0);
         DeepRoof(s, house, eaves);
         WeighRoom(s, house);
         Counter(s);
+        // Under the deep roof stands what has been weighed and not yet fetched.
+        StandOut(s, "truck", V(15.35f, 0f, -0.42f), 180, -12);
+        StandOut(s, "crate", V(14.6f, 0f, -0.36f), 3);
+        StandOut(s, "crate", V(14.58f, 0.3f, -0.34f), -5);
+        StandOut(s, "crate", V(0.8f, 0f, -0.42f), 6);
+        StandOut(s, "crate", V(1.42f, 0f, -0.4f), -3);
+        StandOut(s, "crate", V(1.08f, 0.31f, -0.41f), 12);
         foreach (var x in new[] { -0.02f, w - 0.5f })
         {
             In(OutpostSide.North, x + 0.26f, () => OutpostKit.DownPipe(s, eaves - 0.4f, -0.3f));
@@ -72,7 +81,7 @@ public sealed partial class OutpostForm
         s.Beam(V(west + 0.02f, high + 0.02f, -0.02f), V(east - 0.02f, high + 0.02f, -0.02f), 0.22f, 0.03f, OutpostStuff.Zinc, 0.006f);
         var post = -4.7f;
         var beam = Under(post) - 0.14f;
-        s.Beam(V(west + 0.3f, beam - 0.13f, post), V(east - 0.3f, beam - 0.13f, post), 0.18f, 0.26f, OutpostStuff.Beam, 0.015f);
+        s.Beam(V(west + 0.6f, beam - 0.13f, post), V(east - 0.6f, beam - 0.13f, post), 0.18f, 0.26f, OutpostStuff.Beam, 0.015f);
         for (var x = west + 0.35f; x < east && s.Level < 2; x += 0.98f)
         {
             s.Beam(V(x, Under(front + 0.05f) - 0.07f, front + 0.05f), V(x, Under(0) - 0.07f, 0), 0.075f, 0.15f, OutpostStuff.Beam, 0.008f);
@@ -88,7 +97,7 @@ public sealed partial class OutpostForm
             s.Box(V(x - 0.095f, foot + 0.17f, post - 0.095f), V(x + 0.095f, beam - 0.26f, post + 0.095f), OutpostStuff.Beam, 0.018f, 1);
             foreach (var side in new[] { -1, 1 })
             {
-                s.Beam(V(x + (side * 0.05f), beam - 1.05f, post), V(x + (side * 0.8f), beam - 0.27f, post), 0.09f, 0.11f, OutpostStuff.Beam, 0.012f);
+                s.Beam(V(x + (side * 0.05f), beam - 0.9f, post), V(x + (side * 0.58f), beam - 0.27f, post), 0.09f, 0.11f, OutpostStuff.Beam, 0.012f);
             }
         }
 
@@ -107,11 +116,11 @@ public sealed partial class OutpostForm
         const float t = 0.37f;
         var (w, d) = (house.Wide, house.Deep);
         s.Flat([V(w - t, 0.01f, t), V(t, 0.01f, t), V(t, 0.01f, d - t), V(w - t, 0.01f, d - t)], OutpostStuff.Moulded);
-        s.Flat([V(t, 3.02f, t), V(w - t, 3.02f, t), V(w - t, 3.02f, d - t), V(t, 3.02f, d - t)], OutpostStuff.Indoors);
+        s.Flat([V(t, 3.2f, t), V(w - t, 3.2f, t), V(w - t, 3.2f, d - t), V(t, 3.2f, d - t)], OutpostStuff.Indoors);
         // A wall across: the room is the eastern part.
-        s.Box(V(5.4f, 0, t), V(5.52f, 3.02f, d - t), OutpostStuff.Indoors, 0, 1);
+        s.Box(V(5.4f, 0, t), V(5.52f, 3.2f, d - t), OutpostStuff.Indoors, 0, 1);
         var lamp = V(9.6f, 2.35f, 3.2f);
-        s.Rod(lamp + V(0, 0.65f, 0), lamp, 0.008f, OutpostStuff.Black, 5, true);
+        s.Rod(lamp + V(0, 0.85f, 0), lamp, 0.008f, OutpostStuff.Black, 5, true);
         Light(3, OutpostLampSort.Room, OutpostKit.Dish(s, lamp, 3), -Vector3.UnitY, 10, 1.15f);
         if (s.Level > 1)
         {
@@ -154,11 +163,17 @@ public sealed partial class OutpostForm
 
         s.Box(V(7.9f, 0.77f, 2.2f), V(8.35f, 0.81f, 2.55f), OutpostStuff.Paper, 0.008f);
         s.Box(V(8.8f, 0.77f, 2.25f), V(9.05f, 1.02f, 2.5f), OutpostStuff.Painted, 0.02f);
-        // Sacks that have been weighed.
-        foreach (var (x, y, z, turn) in new[] { (11.7f, 0f, 5.9f, 8f), (12.5f, 0f, 5.8f, -12f), (12.1f, 0.3f, 5.85f, 4f), (13.3f, 0f, 5.2f, 80f), (13.3f, 0.3f, 5.3f, 95f) })
+        // Sacks that have been weighed, a rack with small things, and the voice of the valley on the desk.
+        foreach (var (x, y, z, turn) in new[] { (12.35f, 0f, 6.3f, 8f), (12.9f, 0f, 6.25f, -6f), (12.6f, 0.17f, 6.28f, 3f), (13.4f, 0f, 5.2f, 88f), (13.4f, 0.17f, 5.24f, 95f), (13.4f, 0.34f, 5.2f, 84f) })
         {
-            OutpostKit.In(s, OutpostShell.Standing(V(x, y, z), turn) * s.Frame, () => s.Box(V(-0.38f, 0, -0.24f), V(0.38f, 0.31f, 0.24f), OutpostStuff.Cloth, 0.11f));
+            Stand(s, "sack", V(x, y, z), turn);
         }
+
+        Stand(s, "rack", V(14.6f, 0, 7.6f), 180);
+        Stand(s, "rack", V(5.9f, 0, 4.0f), 90);
+        Stand(s, "radio", V(7.45f, 0.77f, 2.42f), 150);
+        Stand(s, "toolbox", V(9.8f, 1.05f, -0.2f), 24);
+        Stand(s, "crate", V(11.0f, 0.02f, 6.2f), 80);
     }
 
     /// <summary>The counter that people lean on, worn bright where sacks are drawn over it; and beside it the scale with its plate.</summary>

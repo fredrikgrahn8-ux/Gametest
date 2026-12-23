@@ -74,6 +74,15 @@ public sealed partial class OutpostForm
 
         OutpostKit.In(s, house.On(OutpostSide.East, lockers), () => Lockers(s));
         OutpostKit.In(s, house.On(OutpostSide.East, doorAt), () => SlidingDoor(s, door.WideCm / 100f, door.HighCm / 100f));
+        // What waits to be taken in, or out.
+        StandOut(s, "crate", V(10.72f, 0f, 14.6f), 92);
+        StandOut(s, "crate", V(10.7f, 0.3f, 14.62f), 84);
+        StandOut(s, "heavy", V(10.68f, 0f, 18.62f), 90);
+        StandOut(s, "heavy", V(10.66f, 0.18f, 18.6f), 93);
+        StandOut(s, "crate", V(10.68f, 0.36f, 18.5f), 101);
+        StandOut(s, "sack", V(10.72f, 0.0f, 3.9f), 4);
+        StandOut(s, "sack", V(10.7f, 0.17f, 3.94f), -7);
+        StandOut(s, "sack", V(10.74f, 0.0f, 3.1f), 9);
         foreach (var (number, z) in new (byte, float)[] { (4, lockers - 2.3f), (5, lockers + 2.3f) })
         {
             var hook = V(12.55f, 3.75f, z);
@@ -128,7 +137,7 @@ public sealed partial class OutpostForm
     }
 
     /// <summary>The wall of doors: ten lockers wide, a high one and a low one over it. One stands open.</summary>
-    private static void Lockers(OutpostShell s)
+    private void Lockers(OutpostShell s)
     {
         const float left = -LockerColumns * LockerWide / 2;
         // Behind them all.
@@ -199,13 +208,8 @@ public sealed partial class OutpostForm
     }
 
     /// <summary>What hangs and lies in the open one: a shelf, a coat, a pair of boots, a coil of line.</summary>
-    private static void InLocker(OutpostShell s, float x, float wide)
+    private void InLocker(OutpostShell s, float x, float wide)
     {
-        if (s.Level > 1)
-        {
-            return;
-        }
-
         s.Box(V(x, LockerFoot + 1.72f, -0.36f), V(x + wide, LockerFoot + 1.75f, -0.02f), OutpostStuff.Zinc, 0.004f);
         s.Box(V(x + 0.08f, LockerFoot + 1.75f, -0.32f), V(x + 0.44f, LockerFoot + 1.92f, -0.08f), OutpostStuff.Painted, 0.02f);
         s.Rod(V(x + 0.62f, LockerFoot + 1.75f, -0.2f), V(x + 0.62f, LockerFoot + 1.98f, -0.2f), 0.06f, OutpostStuff.Steel, 12);
@@ -213,11 +217,7 @@ public sealed partial class OutpostForm
         // A coat, hung by its neck.
         s.Lathed([V(x + 0.3f, LockerFoot + 1.6f, -0.2f), V(x + 0.3f, LockerFoot + 1.5f, -0.2f), V(x + 0.3f, LockerFoot + 1.38f, -0.2f), V(x + 0.3f, LockerFoot + 0.95f, -0.2f), V(x + 0.3f, LockerFoot + 0.55f, -0.2f)], [0.04f, 0.09f, 0.155f, 0.14f, 0.16f], OutpostStuff.Leather, 12);
         s.Tube([V(x + 0.17f, LockerFoot + 1.42f, -0.18f), V(x + 0.13f, LockerFoot + 1.15f, -0.15f), V(x + 0.15f, LockerFoot + 0.85f, -0.12f)], 0.05f, OutpostStuff.Leather, 8);
-        foreach (var at in new[] { x + 0.52f, x + 0.67f })
-        {
-            Boot(s, V(at, LockerFoot + 0.02f, -0.26f), 4);
-        }
-
+        Stand(s, "boots", V(x + 0.58f, LockerFoot + 0.01f, -0.2f), 178);
         for (var i = 0; i < 4; i++)
         {
             Coil(s, V(x + 0.66f, LockerFoot + 1.3f - (0.02f * i), -0.3f + (0.022f * i)), 0.15f);

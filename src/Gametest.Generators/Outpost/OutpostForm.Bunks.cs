@@ -12,8 +12,8 @@ public sealed partial class OutpostForm
     private void BunkSouth() => Piece("bunk-south", s =>
     {
         var plot = OutpostPlan.Plot("bunk-south");
-        const float eaves = 3.0f;
-        const float ridge = 8.3f;
+        const float eaves = 3.22f;
+        const float ridge = 8.5f;
         var house = new OutpostHouse(s, plot, eaves, 0.34f);
         var (w, d) = (house.Wide, house.Deep);
         var door = OutpostPlan.Doors.First(o => o.Of == "bunk-south");
@@ -48,6 +48,7 @@ public sealed partial class OutpostForm
         {
             OutpostKit.Door(s, door.WideCm / 100f, door.HighCm / 100f, 0.34f, 0);
             Hood(s, 9, 1.9f);
+            StandOut(s, "boots", V(-0.86f, 0f, 0.2f), 183);
         });
         OutpostKit.In(s, Matrix4x4.CreateTranslation(0, eaves, 0) * house.On(OutpostSide.West, 3.5f), () => OutpostKit.Door(s, 0.95f, 2.0f, 0.3f, 0));
         // The stair begins south of the house, and its landing is before the loft's door.
@@ -71,8 +72,8 @@ public sealed partial class OutpostForm
     private void BunkNorth() => Piece("bunk-north", s =>
     {
         var plot = OutpostPlan.Plot("bunk-north");
-        const float eaves = 2.9f;
-        const float ridge = 8.0f;
+        const float eaves = 3.32f;
+        const float ridge = 8.35f;
         var house = new OutpostHouse(s, plot, eaves, 0.34f);
         var (w, d) = (house.Wide, house.Deep);
         var door = OutpostPlan.Doors.First(o => o.Of == "bunk-north");
@@ -108,11 +109,10 @@ public sealed partial class OutpostForm
         {
             OutpostKit.Door(s, door.WideCm / 100f, door.HighCm / 100f, 0.34f, 0);
             Hood(s, 10, 2.7f);
-            // Boots stand under the hood.
-            foreach (var (x, turn, z) in new[] { (0.86f, 8f, 0.2f), (1.02f, -4f, 0.22f), (1.27f, 15f, 0.21f), (1.42f, 3f, 0.19f), (-0.86f, -20f, 0.24f), (-1.02f, -64f, 0.3f) })
-            {
-                Boot(s, V(x, 0, z), turn);
-            }
+            // Boots stand under the hood, and an axe beside them.
+            StandOut(s, "boots", V(0.98f, 0f, 0.2f), 170);
+            StandOut(s, "boots", V(1.36f, 0f, 0.22f), 196);
+            StandOut(s, "boots", V(-0.98f, 0f, 0.26f), 150);
         });
         smokes.Add(new OutpostSmoke(OutpostKit.Flue(s, V(4.9f, 5.7f, 6.8f), 3.1f, 0.12f), 0.12f, 0.55f));
     });
@@ -160,22 +160,5 @@ public sealed partial class OutpostForm
             s.Box(at - V(0.07f, 0.07f, 0), at + V(0.07f, 0.07f, 0.012f), OutpostStuff.Zinc, 0.004f);
             s.Tube([at + V(0.035f, 0, 0.01f), at + V(0.035f, -0.03f, 0.05f), at + V(-0.035f, -0.03f, 0.05f), at + V(-0.035f, 0, 0.01f)], 0.009f, OutpostStuff.Zinc, 6, true);
         }
-    }
-
-    /// <summary>A boot that stands with its heel to the wall, its toe turned so many degrees aside.</summary>
-    private static void Boot(OutpostShell s, Vector3 at, float turnDegrees)
-    {
-        if (s.Level > 1)
-        {
-            return;
-        }
-
-        OutpostKit.In(s, Matrix4x4.CreateRotationY(turnDegrees * MathF.PI / 180) * Matrix4x4.CreateTranslation(at) * s.Frame, () =>
-        {
-            s.Lathed([V(0, 0.03f, -0.02f), V(0, 0.1f, -0.01f), V(0, 0.2f, -0.01f), V(0, 0.33f, 0)], [0.052f, 0.05f, 0.052f, 0.062f], OutpostStuff.Leather, 10);
-            s.Lathed([V(0, 0.05f, -0.03f), V(0, 0.055f, 0.06f), V(0, 0.05f, 0.14f), V(0, 0.042f, 0.2f), V(0, 0.035f, 0.225f)], [0.048f, 0.05f, 0.048f, 0.04f, 0.015f], OutpostStuff.Leather, 10);
-            s.Box(V(-0.05f, 0, -0.08f), V(0.05f, 0.028f, 0.22f), OutpostStuff.Black, 0.012f);
-            s.Rod(V(0, 0.325f, 0), V(0, 0.334f, 0), 0.05f, OutpostStuff.Black, 10);
-        });
     }
 }

@@ -67,7 +67,8 @@ internal sealed class OutpostShell(int level, Func<double, double, double> groun
 
         var own = chance >= 0 ? chance : Chance();
         edge = level == 0 ? Math.Min(edge, 0.3f * Math.Min(size.X, Math.Min(size.Y, size.Z))) : 0;
-        var start = new Vector2(7 * Chance(1), 5 * Chance(2));
+        // A slab's own metres go from its corner: the shader draws its rim and its cracks by them.
+        var start = stuff == OutpostStuff.Slab ? default : new Vector2(7 * Chance(1), 5 * Chance(2));
         bodies++;
         // A corner has a point on each of the three sides that meet there.
         var points = new int[24];

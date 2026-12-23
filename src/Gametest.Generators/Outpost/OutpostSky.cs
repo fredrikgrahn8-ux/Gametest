@@ -24,6 +24,10 @@ public sealed class OutpostSky
     private static readonly (float Rises, float Counts)[] Rings = [(0.32f, 0.2f), (0.75f, 0.3f), (1.4f, 0.3f), (3.4f, 0.2f)];
     private const int Round = 8;
 
+    // Light goes on in under a roof from where it is open, back from ground and walls: so much of it is left a cell farther in, and it counts so much against the sky's own.
+    private const float Left = 0.91f;
+    private const float ComesBack = 0.42f;
+
     private readonly bool[] full = new bool[Wide * High * Deep];
 
     private OutpostSky()
@@ -67,9 +71,15 @@ public sealed class OutpostSky
                 share += open[w][i] * ways[w].Counts;
             }
 
-            sky.Bytes[2 * i] = (byte)MathF.Round(255 * Math.Clamp(share, 0, 1));
+            open[0][i] = Math.Clamp(share, 0, 1);
             sky.Bytes[(2 * i) + 1] = (byte)MathF.Round(255 * Math.Clamp(MathF.Sqrt(lit[i]), 0, 1));
         });
+        var spread = sky.Spread(open[0]);
+        for (var i = 0; i < spread.Length; i++)
+        {
+            sky.Bytes[2 * i] = (byte)MathF.Round(255 * (open[0][i] + (ComesBack * (spread[i] - open[0][i]))));
+        }
+
         return sky;
     }
 
@@ -166,6 +176,43 @@ public sealed class OutpostSky
             var at = At(i0, y + 1, k0);
             const int row = Wide * High;
             return (((open[at] * (1 - s)) + (open[at + 1] * s)) * (1 - t)) + (((open[at + row] * (1 - s)) + (open[at + row + 1] * s)) * t);
+        }
+    }
+
+    /// <summary>Lets what is open lighten what is beside it, cell by cell and only through what is not full: twice through all of the grid and back.</summary>
+    private float[] Spread(float[] open)
+    {
+        var spread = (float[])open.Clone();
+        for (var pass = 0; pass < 2; pass++)
+        {
+            for (var i = 0; i < spread.Length; i++)
+            {
+                Take(i, -1);
+            }
+
+            for (var i = spread.Length - 1; i >= 0; i--)
+            {
+                Take(i, 1);
+            }
+        }
+
+        return spread;
+
+        void Take(int i, int way)
+        {
+            if (full[i])
+            {
+                return;
+            }
+
+            foreach (var step in stackalloc[] { 1, Wide, Wide * High })
+            {
+                var beside = i + (way * step);
+                if (beside >= 0 && beside < spread.Length)
+                {
+                    spread[i] = Math.Max(spread[i], Left * spread[beside]);
+                }
+            }
         }
     }
 

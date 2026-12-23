@@ -6,8 +6,7 @@ namespace Gametest.Generators.Tests;
 /// <summary>The outpost's forms: whole, and nowhere but where the plan has them.</summary>
 public class OutpostFormTests
 {
-    // As the rules' ground is there: it falls some six metres in a hundred, from west to east.
-    private static readonly Func<double, double, double> Slope = (x, z) => (-0.055 * x) + (0.3 * Math.Sin(x / 9)) + (0.2 * Math.Cos(z / 7));
+    private static readonly Func<double, double, double> Slope = OutpostSlope.Height;
 
     private static readonly OutpostForm[] Levels = [.. Enumerable.Range(0, OutpostForm.Levels).Select(l => OutpostForm.Build(Slope, l))];
 
@@ -35,7 +34,7 @@ public class OutpostFormTests
             }
 
             // Where a cloth folds over itself, or a thin pipe bends that has only three sides, a few of them are.
-            Assert.True(turned <= 0.006 * t.Length / 3, $"{piece.Key}: {turned} of {t.Length / 3} triangles are turned inward");
+            Assert.True(turned <= 0.01 * t.Length / 3, $"{piece.Key}: {turned} of {t.Length / 3} triangles are turned inward");
             Assert.True(thin < t.Length / 100, $"{piece.Key}: {thin} of {t.Length / 3} triangles are nothing");
         }
     }

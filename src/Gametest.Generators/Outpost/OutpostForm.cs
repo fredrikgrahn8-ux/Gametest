@@ -19,8 +19,12 @@ public sealed partial class OutpostForm
     private readonly List<OutpostPiece> pieces = [];
     private readonly List<OutpostLamp> lamps = [];
     private readonly List<OutpostSmoke> smokes = [];
+    private readonly List<OutpostThing> put = [];
 
     private OutpostForm(Func<double, double, double> ground, int level) => (this.ground, this.level) = (ground, level);
+
+    /// <summary>How far a slab's top is over the ground, near enough.</summary>
+    private const float SlabOver = 0.02f;
 
     private readonly Func<double, double, double> ground;
     private readonly int level;
@@ -33,6 +37,12 @@ public sealed partial class OutpostForm
 
     /// <summary>Where smoke comes up.</summary>
     public IReadOnlyList<OutpostSmoke> Smokes => smokes;
+
+    /// <summary>The small things that stand about; the same in each level.</summary>
+    public IReadOnlyList<OutpostThing> Put => put;
+
+    /// <summary>The names that a small thing's form may have: a crate, a heavy crate, and those of <c>client/outpost/things.glb</c>.</summary>
+    public static IReadOnlyList<string> ThingForms { get; } = ["crate", "heavy", "boots", "drum", "can", "truck", "sack", "spade", "tyre", "toolbox", "axe", "rack", "radio", "compressor"];
 
     /// <summary>Builds all of it.</summary>
     /// <param name="ground">The ground's height at a point, in metres from the outpost's middle.</param>
@@ -66,6 +76,17 @@ public sealed partial class OutpostForm
         var own = new OutpostShell(level, ground);
         build(own);
         pieces.Add(new OutpostPiece(key, own.Build()));
+    }
+
+    /// <summary>Puts a small thing down in the frame that is set, turned so many degrees, and leaning so many toward its own front.</summary>
+    private void Stand(OutpostShell s, string form, Vector3 at, float turnDegrees = 0, float leansDegrees = 0) =>
+        put.Add(new OutpostThing(form, Matrix4x4.CreateRotationX(leansDegrees * MathF.PI / 180) * Matrix4x4.CreateRotationY(turnDegrees * MathF.PI / 180) * Matrix4x4.CreateTranslation(at) * s.Frame));
+
+    /// <summary>The same on the ground, or on a slab: only how high it is over that is said.</summary>
+    private void StandOut(OutpostShell s, string form, Vector3 at, float turnDegrees = 0, float leansDegrees = 0)
+    {
+        var there = Vector3.Transform(at with { Y = 0 }, s.Frame);
+        Stand(s, form, at with { Y = at.Y + s.GroundAt(there.X, there.Z) + SlabOver - there.Y }, turnDegrees, leansDegrees);
     }
 
     private void Light(byte number, OutpostLampSort sort, Vector3 at, Vector3 way, float reach, float power, bool isFirst = false) =>
