@@ -4,7 +4,8 @@ using Godot;
 namespace Gametest.Client;
 
 /// <summary>
-/// The outpost's lamps: those that light something as the engine's own lights, and round each of them the shine that is seen. They are lit one after the other as it grows dark, and by day they are nothing at all.
+/// The outpost's lamps: those that light something as the engine's own lights, each only the way that its face looks; and what is seen of them from afar, and in mist. They are lit one after the other as it grows dark, and by day they are
+/// nothing at all.
 /// </summary>
 internal sealed class OutpostLights : IDisposable
 {
@@ -16,8 +17,12 @@ internal sealed class OutpostLights : IDisposable
     private const float FadesOver = 35;
 
     // How far a lamp spreads its light, in degrees from straight down.
-    private const float DishDegrees = 74;
+    private const float DishDegrees = 62;
     private const float FloodDegrees = 34;
+
+    // In the shine's form, beside the lamps' own sorts: the light that lies over all of the yard, and a cone in mist.
+    private const byte DomeSort = 4;
+    private const byte ConeSort = 5;
 
     private static readonly Vector2[] Corners = [new(-1, -1), new(1, -1), new(1, 1), new(-1, 1)];
 
@@ -90,7 +95,7 @@ internal sealed class OutpostLights : IDisposable
     {
         var isFlood = lamp.Sort == OutpostLampSort.Flood;
         var colour = isFlood ? new Color(1, 0.84f, 0.64f) : new Color(1, 0.77f, 0.51f);
-        var (degrees, softens) = isFlood ? (FloodDegrees, 1.1f) : (DishDegrees, 0.7f);
+        var (degrees, softens) = isFlood ? (FloodDegrees, 1.1f) : (DishDegrees, 0.85f);
         Light3D light = lamp.Sort == OutpostLampSort.Room
             ? new OmniLight3D { OmniRange = lamp.Reach, OmniAttenuation = 1.1f }
             : new SpotLight3D { SpotRange = lamp.Reach, SpotAngle = degrees, SpotAttenuation = 1.05f, SpotAngleAttenuation = softens };
@@ -116,11 +121,20 @@ internal sealed class OutpostLights : IDisposable
             {
                 OutpostLampSort.Beacon => new Vector2(1.5f, 17), OutpostLampSort.Flood => new Vector2(1.7f, 11), OutpostLampSort.Room => new Vector2(0.6f, 1), _ => new Vector2(0.9f, 4),
             };
-            Square(new Vector3(lamp.At.X, lamp.At.Y, lamp.At.Z), size, Color.Color8(lamp.Number, (byte)lamp.Sort, 0, 255), new Vector3(lamp.Way.X, lamp.Way.Y, lamp.Way.Z));
+            var (at, way) = (new Vector3(lamp.At.X, lamp.At.Y, lamp.At.Z), new Vector3(lamp.Way.X, lamp.Way.Y, lamp.Way.Z));
+            // Which way its strip lies, half a turn at the most, and half of its length, two metres at the most.
+            var turn = MathF.Atan2(lamp.Half.Z, lamp.Half.X);
+            turn = turn < 0 ? turn + MathF.PI : turn;
+            var strip = new Color(lamp.Number / 255f, (byte)lamp.Sort / 255f, turn / MathF.PI, lamp.Half.Length() / 2);
+            Square(at, size, strip, way);
+            if (lamp.Sort is OutpostLampSort.Hanging or OutpostLampSort.Flood)
+            {
+                Square(at, lamp.Sort == OutpostLampSort.Flood ? new Vector2(16, 5) : new Vector2(3.4f, 2.6f), new Color(lamp.Number / 255f, ConeSort / 255f, 0, 0), way);
+            }
         }
 
         // And one more, large and faint, for the light that lies in the air over the yard.
-        Square(new Vector3(-2, 4, -3), new Vector2(34, 0), Color.Color8(0, 4, 0, 255));
+        Square(new Vector3(-2, 4, -3), new Vector2(34, 0), Color.Color8(0, DomeSort, 0, 0));
         return OutpostTown.FormOf(points, ways, corners, sizes, colours, indices);
 
         void Square(Vector3 at, Vector2 size, Color told, Vector3? way = null)

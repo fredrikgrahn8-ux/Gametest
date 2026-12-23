@@ -1,44 +1,83 @@
 shader_type spatial;
-// The shine round each of the outpost's lamps (client/OutpostLights.cs gives the values): a square that always turns to the camera, as large as the air makes it by day or in rain, and never so small far off that the lamp is lost. Its
-// normal is the way that the lamp shines, UV2 how large it is and how many pixels it has at the least, and COLOR its number and its sort.
+// What is seen of each of the outpost's lamps beside its own face (client/OutpostLights.cs gives the values): far off, where a lamp is a pixel or two, a point; near by nothing but what mist and rain show, a faint shine that follows the
+// strip and lies on the side that it shines to, and a cone down from it. Its normal is the way that the lamp shines, UV2 how large it is and how many pixels it has at the least, and COLOR its number, its sort, which way its strip lies
+// and how long that is.
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled, skip_vertex_transform;
 
 uniform float lit = 0.0;
 uniform float misty = 0.0;
 uniform vec3 lamp_light = vec3(1.0, 0.69, 0.39);
 
+const float BEACON = 3.0, DOME = 4.0, CONE = 5.0;
+
 varying float seen;
 varying float far_; // how nearly it is no more than a point
-varying float dome; // whether it is the light that lies over all of the yard
+varying flat float sort;
+varying flat vec2 strip; // half of its strip, in the square's own measure
+varying flat vec2 onward; // which way it shines there
 
 void vertex() {
 	vec3 at = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec3 way = normalize(mat3(MODELVIEW_MATRIX) * NORMAL);
 	vec3 here = normalize(-at);
-	float sort = floor(COLOR.g * 255.0 + 0.5);
+	sort = floor(COLOR.g * 255.0 + 0.5);
 	float before = dot(here, way);
-	// One sees little of a lamp from over its dish, and most when it shines into one's eyes; a beacon is seen from everywhere.
-	seen = sort > 2.5 ? 1.0 : sort > 0.5 && sort < 1.5 ? 0.12 + 1.6 * pow(max(before, 0.0), 5.0) : smoothstep(-0.25, 0.35, before);
 	float away = length(at);
 	float pixel = away * 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
-	float size = max(UV2.x * (1.0 + 1.6 * misty), UV2.y * pixel);
-	far_ = 1.0 - clamp(UV2.x / max(UV2.y * pixel, 1e-4), 0.0, 1.0);
-	dome = step(3.5, sort);
-	if (dome > 0.5) {
-		// Over the roofs one sees from afar that somebody is at home: the air itself is lit.
-		seen = smoothstep(70.0, 220.0, away) * (0.6 + 0.6 * misty);
+	float mist = smoothstep(0.05, 0.6, misty);
+	strip = vec2(0.0);
+	onward = vec2(0.0);
+	far_ = 0.0;
+	if (sort > CONE - 0.5) {
+		// It stands along the way of the light, and turns round that to the camera; in clear air it is nothing at all.
+		vec3 aside = normalize(cross(way, here) + vec3(1e-5, 0.0, 0.0));
+		float on = UV.y * 0.5 + 0.5;
+		at += way * on * UV2.x + aside * UV.x * mix(0.08, UV2.y, on);
+		seen = mist * (1.0 - 0.75 * abs(before)) * smoothstep(90.0, 40.0, away) * step(0.001, lit);
+		VERTEX = seen > 0.001 ? at : vec3(0.0);
+	} else {
+		float least = UV2.y * pixel;
+		float size = max(UV2.x * (0.35 + 1.1 * mist), least);
+		far_ = sort > DOME - 0.5 ? 0.0 : smoothstep(0.5, 3.0, least / UV2.x);
+		// Near by one sees nothing of a lamp from over its housing; far off there is always something that it lights.
+		seen = sort > BEACON - 0.5 ? 1.0 : sort > 0.5 && sort < 1.5 ? 0.1 + 1.3 * pow(max(before, 0.0), 5.0) : mix(smoothstep(-0.1, 0.4, before), smoothstep(-0.7, 0.3, before), far_);
+		if (sort > DOME - 0.5) {
+			// Over the roofs one sees from afar that somebody is at home: the air itself is lit.
+			seen = smoothstep(70.0, 220.0, away) * (0.6 + 0.6 * misty);
+		} else if (sort < BEACON - 0.5) {
+			seen *= max(mist, far_);
+		}
+		seen *= exp(-away * (0.0004 + 0.0022 * misty)) * mix(1.0, 0.8, far_);
+		float turn = COLOR.b * PI;
+		vec3 half_ = mat3(MODELVIEW_MATRIX) * vec3(cos(turn), 0.0, sin(turn)) * COLOR.a * 2.0;
+		strip = half_.xy / max(size, 1e-3) * (1.0 - far_);
+		onward = way.xy;
+		at += here * min(0.14, 0.3 * away);
+		at.xy += UV * size;
+		VERTEX = at;
+		if (seen < 0.001) {
+			VERTEX = vec3(0.0);
+		}
 	}
-	seen *= exp(-away * (0.0004 + 0.0022 * misty)) * mix(1.0, 0.8, step(UV2.x, UV2.y * pixel));
-	at += here * min(0.14, 0.3 * away);
-	at.xy += UV * size;
-	VERTEX = at;
 	NORMAL = vec3(0.0, 0.0, 1.0);
 }
 
 void fragment() {
-	float r = length(UV);
-	float core = exp(-r * r * mix(90.0, 16.0, far_)) * 1.5 * (1.0 - dome);
-	float halo = pow(max(1.0 - r, 0.0), 2.6) * (0.16 + 0.2 * misty) + 0.1 * exp(-r * r * 14.0);
-	halo = mix(halo, 0.13 * exp(-r * r * 5.0) * smoothstep(1.0, 0.6, r), dome);
-	ALBEDO = mix(lamp_light, vec3(1.0, 0.86, 0.66), clamp(core, 0.0, 1.0)) * (core + halo) * seen * lit;
+	float shine;
+	float core = 0.0;
+	if (sort > CONE - 0.5) {
+		float on = UV.y * 0.5 + 0.5;
+		shine = 0.16 * smoothstep(1.0, 0.0, abs(UV.x)) * (1.0 - on) * (1.0 - on) * smoothstep(0.0, 0.04, on);
+	} else if (sort > DOME - 0.5) {
+		float r = length(UV);
+		shine = 0.13 * exp(-r * r * 5.0) * smoothstep(1.0, 0.6, r);
+	} else {
+		// How far it is from the strip, and most of it on the side that is lit.
+		vec2 off = UV - strip * clamp(dot(UV, strip) / max(dot(strip, strip), 1e-5), -1.0, 1.0);
+		float r = length(off);
+		float side = mix(0.5 + 0.5 * smoothstep(-0.3, 0.3, dot(UV, onward)), 1.0, far_);
+		core = exp(-r * r * 16.0) * 1.5 * (sort > BEACON - 0.5 ? 1.0 : far_);
+		shine = pow(max(1.0 - r, 0.0), 2.6) * 0.17 * side * smoothstep(1.0, 0.7, length(UV));
+	}
+	ALBEDO = mix(lamp_light, vec3(1.0, 0.86, 0.66), clamp(core, 0.0, 1.0)) * (core + shine) * seen * lit;
 }

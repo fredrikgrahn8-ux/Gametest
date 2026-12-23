@@ -63,7 +63,7 @@ internal sealed class OutpostTown : IDisposable
 
         lights = new OutpostLights(Node, work.Levels[0].Lamps);
         air = new OutpostAir(Node, work.Levels[0].Smokes, chance, GiveAround);
-        things = new OutpostThings(Node, work.Levels[0].Put, work.Crates, GiveAround);
+        things = new OutpostThings(Node, work.Levels[0].Put, work.Crates, surface);
         parent.AddChild(Node);
         Set(PlaceAir.All[1]);
         Tell(0, 0, 0, 0, 1);
@@ -73,11 +73,7 @@ internal sealed class OutpostTown : IDisposable
     public Node3D Node { get; } = new() { Name = "Outpost" };
 
     /// <summary>Puts the town's middle at a point; all of it stands there, and the forms have been worked out for the ground there.</summary>
-    public void Stand(Vector3 at)
-    {
-        Node.Position = at;
-        things.Tell("town_at", at);
-    }
+    public void Stand(Vector3 at) => Node.Position = at;
 
     /// <summary>How much of the light is worked out: see <see cref="PlaceAir"/>.</summary>
     public void Set(PlaceAir setting)
@@ -109,8 +105,6 @@ internal sealed class OutpostTown : IDisposable
     {
         var lit = Math.Max(Mathf.SmoothStep(LitFrom, LitAll, low), 0.75f * dim);
         surface.SetShaderParameter("lit", lit);
-        things.Tell("lit", lit);
-        things.Tell("wet", wet);
         surface.SetShaderParameter("lit_late", lit * (1 - Mathf.SmoothStep(LateUntil, LateUntil + 0.02f, night)));
         surface.SetShaderParameter("wet", wet);
         surface.SetShaderParameter("raining", raining);
