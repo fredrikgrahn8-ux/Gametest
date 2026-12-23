@@ -5,7 +5,7 @@ namespace Gametest.Generators;
 /// <summary>
 /// The parts that the outpost's houses have in common: windows, doors, lamps, flues, stairs, pipes and cables. Each is built in the frame that is set: x along the wall as one sees it from outside, y up, z out of it.
 /// </summary>
-internal static class OutpostKit
+internal static partial class OutpostKit
 {
     /// <summary>Builds something in a frame of its own, and sets the one before again.</summary>
     public static void In(OutpostShell shell, Matrix4x4 frame, Action build)

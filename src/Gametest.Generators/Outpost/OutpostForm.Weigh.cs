@@ -8,208 +8,580 @@ public sealed partial class OutpostForm
     private const float CounterAt = 8.5f;
     private const float CounterUp = 1.02f;
     private const float CounterWide = 3.9f;
-    private const float CounterHigh = 1.55f;
+    private const float CounterHigh = 1.5f;
 
-    /// <summary>The weigh house: concrete up to its gables' tops, a steep roof between them, and before its front the deep one that people and sacks stand under.</summary>
+    // The bay that stands open in the lander's side, and how high its upper edge is.
+    private const float BayWest = 1.1f;
+    private const float BayEast = 14.9f;
+    private const float BayHigh = 3.95f;
+    private const float InfillAt = 0.12f;
+    private const float InfillThick = 0.5f;
+
+    // Which of the hull plate's colours the lander has.
+    private const float LanderPaint = 0.2f;
+
+    // The lander's section, as z and y, from the ground on its south side over its back to the ground on its north; and how far each of its ends is drawn in, and where.
+    private static readonly Vector2[] Section =
+    [
+        new(0, -1.3f), new(0, 1.5f), new(0, BayHigh), new(0.12f, 4.25f), new(1.72f, 7.25f), new(2.05f, 7.55f), new(2.45f, 7.65f), new(5.95f, 7.65f), new(6.35f, 7.55f), new(6.68f, 7.25f), new(8.28f, 4.25f), new(8.4f, BayHigh), new(8.4f, 1.5f),
+        new(8.4f, -1.3f),
+    ];
+
+    private static readonly (float X, float Side, float Up)[] Ends = [(0, 0.85f, 0.7f), (0.4f, 0.93f, 0.87f), (BayWest, 1, 1), (BayEast, 1, 1), (15.6f, 0.93f, 0.87f), (16, 0.85f, 0.7f)];
+
+    private static readonly bool[] BothSides = [false, true];
+    private static readonly float[] Hoops = [1.16f, 4.6f, 8f, 11.4f, 14.84f];
+
+    /// <summary>
+    /// The weigh house: a lander that came down here with the first cargo and never left. Its bay stands open behind the counter, walled up since with layers of concrete; its bay door, swung up, is the deep roof; its two long
+    /// legs stand out before it, and its engines sit high on its shoulders so that they should not dig a pit under it.
+    /// </summary>
     private void WeighHouse() => Piece("weigh", s =>
     {
         var plot = OutpostPlan.Plot("weigh");
-        const float eaves = 3.7f;
-        const float ridge = 9.0f;
-        const float thick = 0.36f;
-        var house = new OutpostHouse(s, plot, eaves, thick);
-        var door = OutpostPlan.Doors.First(d => d.Of == "weigh");
-        var doorAt = (door.XCm - plot.On.WestCm) / 100f;
-        house.Hole(OutpostSide.South, CounterAt, CounterUp, CounterWide, CounterHigh);
-        house.Hole(OutpostSide.South, doorAt, 0, door.WideCm / 100f, door.HighCm / 100f);
-        house.Hole(OutpostSide.South, 3.1f, 1.25f, 0.7f, 0.95f);
-        house.Hole(OutpostSide.East, 2.4f, 1.25f, 0.7f, 0.95f);
-        house.Hole(OutpostSide.East, 5.9f, 1.25f, 0.7f, 0.95f);
-        house.Hole(OutpostSide.North, 4.0f, 1.45f, 0.7f, 0.7f);
-        house.Walls(OutpostStuff.Cast, OutpostStuff.Indoors, 0.35f, 0.06f);
-        house.Gable(OutpostSide.East, ridge, OutpostStuff.Cast, hole: (4.2f, 4.4f, 0.8f, 0.9f));
-        house.Gable(OutpostSide.West, ridge, OutpostStuff.Cast);
-        In(OutpostSide.South, 3.1f, () => OutpostKit.Window(s, 1.25f, 0.7f, 0.95f, 0.26f, 0, true));
-        In(OutpostSide.East, 2.4f, () => OutpostKit.Window(s, 1.25f, 0.7f, 0.95f, 0.26f, 3));
-        In(OutpostSide.East, 5.9f, () => OutpostKit.Window(s, 1.25f, 0.7f, 0.95f, 0.26f, 3, true));
-        In(OutpostSide.East, 4.2f, () => OutpostKit.Window(s, 4.4f, 0.8f, 0.9f, 0.26f, 0));
-        In(OutpostSide.North, 4.0f, () => OutpostKit.Window(s, 1.45f, 0.7f, 0.7f, 0.26f, 0));
-        In(OutpostSide.South, doorAt, () => OutpostKit.Door(s, door.WideCm / 100f, door.HighCm / 100f, thick, 100));
-
-        // The steep roof; its south side goes down to the wall and there breaks into the deep one.
-        var (w, d) = (house.Wide, house.Deep);
-        const float over = 0.75f;
-        var middle = d / 2;
-        var rise = (ridge + 0.16f - eaves - 0.12f) / middle;
-        s.Roof(V(w, eaves + 0.16f, 0), V(0, eaves + 0.16f, 0), V(0, ridge + 0.2f, middle), V(w, ridge + 0.2f, middle), 0.13f, OutpostStuff.Timber);
-        s.Roof(V(0, eaves + 0.16f - (over * rise), d + over), V(w, eaves + 0.16f - (over * rise), d + over), V(w, ridge + 0.2f, middle), V(0, ridge + 0.2f, middle), 0.13f, OutpostStuff.Timber);
-        s.Beam(V(0.2f, ridge + 0.22f, middle), V(w - 0.2f, ridge + 0.22f, middle), 0.3f, 0.05f, OutpostStuff.Zinc, 0.01f);
-        OutpostKit.Gutter(s, V(0.2f, eaves - 0.02f - (over * rise), d + over + 0.07f), V(w - 0.2f, eaves - 0.02f - (over * rise), d + over + 0.07f));
-        foreach (var x in new[] { 0.16f, w - 0.16f })
+        var house = new OutpostHouse(s, plot, BayHigh, InfillThick);
+        Hull(s);
+        HullEnds(s, house);
+        HullBack(s);
+        Shoulders(s);
+        Marks(s);
+        BayWall(s, plot);
+        BayDoor(s, house);
+        foreach (var isEast in BothSides)
         {
-            OutpostKit.Coping(s, [V(x, eaves + 0.16f, 0.02f), V(x, ridge + 0.2f, middle), V(x, eaves + 0.16f - (over * rise), d + over)], 0.42f, 0.46f);
+            Leg(s, house, isEast);
         }
-        // The front goes on up to where the two roofs meet.
-        s.Box(V(0.1f, eaves - 0.02f, 0.03f), V(w - 0.1f, eaves + 0.32f, 0.28f), OutpostStuff.Cast, 0, 0);
-        DeepRoof(s, house, eaves);
-        WeighRoom(s, house);
+
+        BayRoom(s);
         Counter(s);
-        // Under the deep roof stands what has been weighed and not yet fetched.
-        StandOut(s, "truck", V(15.35f, 0f, -0.42f), 180, -12);
+        // Under the door stands what has been weighed and not yet fetched.
+        StandOut(s, "heavy", V(15.3f, 0f, -0.4f), 3);
+        StandOut(s, "heavy", V(15.32f, 0.18f, -0.42f), -2);
         StandOut(s, "crate", V(14.6f, 0f, -0.36f), 3);
         StandOut(s, "crate", V(14.58f, 0.3f, -0.34f), -5);
         StandOut(s, "crate", V(0.8f, 0f, -0.42f), 6);
         StandOut(s, "crate", V(1.42f, 0f, -0.4f), -3);
         StandOut(s, "crate", V(1.08f, 0.31f, -0.41f), 12);
-        foreach (var x in new[] { -0.02f, w - 0.5f })
-        {
-            In(OutpostSide.North, x + 0.26f, () => OutpostKit.DownPipe(s, eaves - 0.4f, -0.3f));
-        }
-
-        void In(OutpostSide side, float at, Action build) => OutpostKit.In(s, house.On(side, at), build);
     });
 
-    /// <summary>The deep roof before the front: posts with steel shoes, a beam along them, rafters, and the lamps that hang there.</summary>
-    private void DeepRoof(OutpostShell s, OutpostHouse house, float eaves)
+    /// <summary>The lander's skin: tiles as far up as it was hottest, plate over that, and nothing where the bay is.</summary>
+    private static void Hull(OutpostShell s)
     {
-        var over = OutpostPlan.Roofs.Last(r => r.Of == "weigh");
-        var (west, east) = ((over.Over.WestCm / 100f) - house.Corner.X, (over.Over.EastCm / 100f) - house.Corner.X);
-        var front = (over.Over.SouthCm / 100f) - house.Corner.Z;
-        var (low, high) = (over.EavesCm / 100f, eaves + 0.14f + 0.02f);
-        float Under(float z) => low + ((high - low) * (z - front) / -front) - 0.11f;
-        s.Roof(V(east, low, front), V(west, low, front), V(west, high, 0.02f), V(east, high, 0.02f), 0.09f, OutpostStuff.Timber);
-        s.Beam(V(west + 0.02f, high + 0.02f, -0.02f), V(east - 0.02f, high + 0.02f, -0.02f), 0.22f, 0.03f, OutpostStuff.Zinc, 0.006f);
-        var post = -4.7f;
-        var beam = Under(post) - 0.14f;
-        s.Beam(V(west + 0.6f, beam - 0.13f, post), V(east - 0.6f, beam - 0.13f, post), 0.18f, 0.26f, OutpostStuff.Beam, 0.015f);
-        for (var x = west + 0.35f; x < east && s.Level < 2; x += 0.98f)
+        Vector3[][] sections = [.. Ends.Select(e => Section.Select(p => V(e.X, p.Y > BayHigh ? BayHigh + ((p.Y - BayHigh) * e.Up) : p.Y, 4.2f + ((p.X - 4.2f) * e.Side))).ToArray())];
+        s.Skin(sections, V(8, 3, 4.2f), (i, k) => (i, k) switch
         {
-            s.Beam(V(x, Under(front + 0.05f) - 0.07f, front + 0.05f), V(x, Under(0) - 0.07f, 0), 0.075f, 0.15f, OutpostStuff.Beam, 0.008f);
+            (2, 0) or (2, 1) => null,
+            (_, 0 or 12) => OutpostStuff.Tile,
+            _ => OutpostStuff.Hull,
+        }, LanderPaint);
+        // Each end is one piece of plate, with tiles on its foot.
+        foreach (var points in new[] { sections[0], sections[^1] })
+        {
+            Vector3[] foot = [points[0], points[1], points[^2], points[^1]];
+            Vector3[] upper = [.. points[1..^1]];
+            s.Facet(foot, [.. foot.Select(p => new Vector2(p.Z, p.Y))], V(8, 3, 4.2f), Vector3.UnitZ, OutpostStuff.Tile, LanderPaint);
+            s.Facet(upper, [.. upper.Select(p => new Vector2(p.Z, p.Y))], V(8, 3, 4.2f), Vector3.UnitZ, OutpostStuff.Hull, LanderPaint);
         }
 
-        OutpostKit.Gutter(s, V(east, low - 0.1f, front - 0.07f), V(west, low - 0.1f, front - 0.07f));
-        foreach (var at in OutpostPlan.WeighPosts)
+        // The hoops that carry it stand out of the skin.
+        foreach (var x in Hoops)
         {
-            var x = (at / 100f) - house.Corner.X;
-            var foot = s.GroundAt(at / 100.0, house.Corner.Z + post) - house.Floor;
-            s.Box(V(x - 0.14f, foot - 0.4f, post - 0.14f), V(x + 0.14f, foot + 0.16f, post + 0.14f), OutpostStuff.Moulded, 0.02f);
-            s.Box(V(x - 0.105f, foot + 0.16f, post - 0.105f), V(x + 0.105f, foot + 0.42f, post + 0.105f), OutpostStuff.Zinc, 0.008f, 1);
-            s.Box(V(x - 0.095f, foot + 0.17f, post - 0.095f), V(x + 0.095f, beam - 0.26f, post + 0.095f), OutpostStuff.Beam, 0.018f, 1);
-            foreach (var side in new[] { -1, 1 })
+            for (var k = 2; k < 11 && s.Level < 2; k++)
             {
-                s.Beam(V(x + (side * 0.05f), beam - 0.9f, post), V(x + (side * 0.58f), beam - 0.27f, post), 0.09f, 0.11f, OutpostStuff.Beam, 0.012f);
+                var (a, b) = (Section[k], Section[k + 1]);
+                var middle = (a + b) / 2;
+                s.Beam(V(x, a.Y, a.X), V(x, b.Y, b.X), 0.2f, 0.07f, OutpostStuff.Hull, 0.012f, Vector3.Normalize(V(0, middle.Y - 3, middle.X - 4.2f)));
             }
-        }
-
-        foreach (var (number, x) in new (byte, float)[] { (1, CounterAt - 0.4f), (2, 13.4f) })
-        {
-            var hook = V(x, Under(-1.9f) - 0.1f, -1.9f);
-            s.Rod(hook, hook - V(0, 0.42f, 0), 0.008f, OutpostStuff.Black, 5, true);
-            var at = OutpostKit.Dish(s, hook - V(0, 0.45f, 0), number);
-            Light(number, OutpostLampSort.Hanging, at, -Vector3.UnitY, number == 1 ? 11 : 9, number == 1 ? 1.25f : 0.8f, number == 1);
         }
     }
 
-    /// <summary>What is seen of the room through the door and over the counter: a floor, a ceiling, shelves with sacks and boxes, a desk, and a lamp over it.</summary>
-    private void WeighRoom(OutpostShell s, OutpostHouse house)
+    /// <summary>What is on the lander's two ends: the ring that it was once joined to others by, panes, and in the west where the cables go in.</summary>
+    private static void HullEnds(OutpostShell s, OutpostHouse house)
     {
-        const float t = 0.37f;
-        var (w, d) = (house.Wide, house.Deep);
-        s.Flat([V(w - t, 0.01f, t), V(t, 0.01f, t), V(t, 0.01f, d - t), V(w - t, 0.01f, d - t)], OutpostStuff.Moulded);
-        s.Flat([V(t, 3.2f, t), V(w - t, 3.2f, t), V(w - t, 3.2f, d - t), V(t, 3.2f, d - t)], OutpostStuff.Indoors);
-        // A wall across: the room is the eastern part.
-        s.Box(V(5.4f, 0, t), V(5.52f, 3.2f, d - t), OutpostStuff.Indoors, 0, 1);
-        var lamp = V(9.6f, 2.35f, 3.2f);
-        s.Rod(lamp + V(0, 0.85f, 0), lamp, 0.008f, OutpostStuff.Black, 5, true);
-        Light(3, OutpostLampSort.Room, OutpostKit.Globe(s, lamp, 3), -Vector3.UnitY, 10, 1.15f);
+        OutpostKit.In(s, house.On(OutpostSide.East, 4.2f), () =>
+        {
+            // The ring, with the hatch in it that nobody has opened since: it is where one went in when there was no ground under it.
+            s.Lathed([V(0, 3.3f, -0.02f), V(0, 3.3f, 0.2f), V(0, 3.3f, 0.26f)], [1.12f, 1.12f, 1.04f], OutpostStuff.Painted, 36, true);
+            s.Lathed([V(0, 3.3f, 0.26f), V(0, 3.3f, 0.12f)], [0.9f, 0.86f], OutpostStuff.Painted, 36, true, true);
+            Ring(s, V(0, 3.3f, 0.26f), 0.9f, 1.04f, OutpostStuff.Painted);
+            s.Rod(V(0, 3.3f, 0.0f), V(0, 3.3f, 0.12f), 0.87f, OutpostStuff.Hull, 36, false);
+            for (var i = 0; i < 12 && s.IsFine; i++)
+            {
+                var (sin, cos) = MathF.SinCos(MathF.Tau * i / 12);
+                s.Rod(V(0.97f * cos, 3.3f + (0.97f * sin), 0.25f), V(0.97f * cos, 3.3f + (0.97f * sin), 0.3f), 0.035f, OutpostStuff.Steel, 8);
+            }
+
+            s.Tube([V(-0.4f, 3.05f, 0.12f), V(-0.4f, 3.05f, 0.2f), V(0.4f, 3.05f, 0.2f), V(0.4f, 3.05f, 0.12f)], 0.02f, OutpostStuff.Steel, 7);
+        });
+        foreach (var at in new[] { 2.1f, 6.3f })
+        {
+            OutpostKit.In(s, house.On(OutpostSide.East, at), () => OutpostKit.Pane(s, 1.75f, 0.62f, 0.62f, 0.06f, (byte)(at < 3 ? 3 : 0), 0.2f));
+        }
+
+        OutpostKit.In(s, house.On(OutpostSide.West, 4.2f), () =>
+        {
+            s.Rounded(V(-1.3f, 3.6f, -0.05f), V(1.3f, 5.3f, 0.14f), 0.2f, OutpostStuff.Hull, 0.03f, 0.62f);
+            foreach (var x in new[] { -0.9f, -0.45f, 0f, 0.45f, 0.9f })
+            {
+                s.Rod(V(x, 4.45f, 0.12f), V(x, 4.45f, 0.24f), 0.12f, OutpostStuff.Steel, 14);
+            }
+        });
+    }
+
+    /// <summary>A flat ring that faces +z.</summary>
+    private static void Ring(OutpostShell s, Vector3 at, float inner, float outer, OutpostStuff stuff)
+    {
+        var sides = s.Level switch { 0 => 36, 1 => 18, _ => 12 };
+        var own = s.Chance(4);
+        for (var i = 0; i < sides; i++)
+        {
+            var (a, b) = (On(i), On(i + 1));
+            s.Flat([at + (outer * a), at + (outer * b), at + (inner * b), at + (inner * a)], stuff, chance: own);
+        }
+
+        Vector3 On(int i) => V(MathF.Cos(MathF.Tau * i / sides), MathF.Sin(MathF.Tau * i / sides), 0);
+    }
+
+    /// <summary>What sits on the lander's back: the collar it was joined and lifted by, the exchangers that were put there since, and a hump with what once steered it.</summary>
+    private void HullBack(OutpostShell s)
+    {
+        const float deck = 7.65f;
+        s.Lathed([V(3.6f, deck - 0.05f, 4.2f), V(3.6f, deck + 0.55f, 4.2f), V(3.6f, deck + 0.66f, 4.2f)], [1.05f, 1.05f, 0.95f], OutpostStuff.Hull, 32, true);
+        s.Lathed([V(3.6f, deck + 0.66f, 4.2f), V(3.6f, deck + 0.4f, 4.2f)], [0.86f, 0.82f], OutpostStuff.Steel, 32, true, true);
+        s.Lathed([V(3.6f, deck + 0.655f, 4.2f), V(3.6f, deck + 0.66f, 4.2f)], [0.95f, 0.86f], OutpostStuff.Steel, 32, true);
+        // A cloth has been tied over it since, for the rain.
+        s.Lathed([V(3.6f, deck + 0.42f, 4.2f), V(3.6f, deck + 0.62f, 4.2f), V(3.6f, deck + 0.78f, 4.2f)], [1.1f, 1.04f, 0.05f], OutpostStuff.Cloth, 24, true);
+        s.Prism([new(3.1f, deck - 0.02f), new(5.3f, deck - 0.02f), new(5.1f, deck + 0.42f), new(4.8f, deck + 0.56f), new(3.6f, deck + 0.56f), new(3.3f, deck + 0.42f)], 11.2f, 14.4f, OutpostStuff.Hull, LanderPaint);
+        s.Rounded(V(12.0f, deck + 0.02f, 3.0f), V(13.4f, deck + 0.3f, 3.12f), 0.05f, OutpostStuff.Tile);
+        for (var i = 0; i < 2; i++)
+        {
+            var x = 6.2f + (2.35f * i);
+            var at = Vector3.Zero;
+            OutpostKit.In(s, new Matrix4x4(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, deck, 3.6f, 1) * s.Frame, () => at = OutpostKit.Exchanger(s, 2.0f, 0.95f, 0.9f));
+            // It gives off a little: warmth that nobody could take care of.
+            if (i == 0)
+            {
+                smokes.Add(new OutpostSmoke(at, 0.3f, 0.32f));
+            }
+
+            s.Tube([V(x + 0.3f, deck + 0.3f, 3.6f), V(x + 0.3f, deck + 0.3f, 3.35f), V(x + 0.3f, deck - 0.05f, 3.2f)], 0.06f, OutpostStuff.Zinc, 8, true);
+        }
+
+        // Rails along both shoulders, that one held on to where nothing weighs anything; and by its ends the small nozzles that turned it.
+        foreach (var isNorth in new[] { false, true })
+        {
+            var (z, sign) = isNorth ? (6.62f, 1) : (1.78f, -1);
+            for (var x = 4.8f; x < 11 && s.Level < 2; x += 2.15f)
+            {
+                s.Tube([V(x, 7.2f, z), V(x, 7.27f, z + (sign * 0.13f)), V(x + 1.8f, 7.27f, z + (sign * 0.13f)), V(x + 1.8f, 7.2f, z)], 0.02f, OutpostStuff.Steel, 7, true);
+            }
+
+            foreach (var x in new[] { 1.7f, 14.3f })
+            {
+                Turner(s, V(x, 7.62f, isNorth ? 6.1f : 2.3f), sign);
+            }
+        }
+    }
+
+    /// <summary>A block of small nozzles that turned the lander while it still flew.</summary>
+    private static void Turner(OutpostShell s, Vector3 at, int sign)
+    {
+        s.Box(at + V(-0.22f, -0.1f, -0.2f), at + V(0.22f, 0.26f, 0.2f), OutpostStuff.Hull, 0.05f, 0, 0.62f);
+        foreach (var way in new[] { V(-1, 0, 0), V(1, 0, 0), V(0, 0, sign), V(0, 1, 0) })
+        {
+            var from = at + V(0, 0.1f, 0) + (way * 0.17f);
+            s.Lathed([from, from + (way * 0.09f), from + (way * 0.2f)], [0.035f, 0.06f, 0.1f], OutpostStuff.Steel, 12, true);
+            s.Lathed([from + (way * 0.2f), from + (way * 0.07f)], [0.095f, 0.03f], OutpostStuff.Black, 12, false, true);
+        }
+    }
+
+    /// <summary>The four pods with the lander's engines, high on its shoulders. In the south-west there is only the pod: the engines were sold.</summary>
+    private static void Shoulders(OutpostShell s)
+    {
+        foreach (var isNorth in new[] { false, true })
+        {
+            foreach (var x in new[] { 2.75f, 13.25f })
+            {
+                var isEmpty = !isNorth && x < 8;
+                Vector2 Z(float z, float y) => new(isNorth ? 8.4f - z : z, y);
+                s.Prism([Z(1.35f, 6.95f), Z(0.35f, 6.95f), Z(-0.35f, 6.5f), Z(-0.62f, 5.9f), Z(-0.62f, 5.2f), Z(-0.2f, 4.95f), Z(0.55f, 4.95f)], x - 1.3f, x + 1.3f, OutpostStuff.Hull, isEmpty ? 0.62f : LanderPaint);
+                foreach (var side in new[] { -1.32f, 1.24f })
+                {
+                    s.Prism([Z(1.35f, 7.02f), Z(0.33f, 7.02f), Z(-0.41f, 6.54f), Z(-0.69f, 5.92f), Z(-0.69f, 5.15f), Z(-0.22f, 4.88f), Z(0.5f, 4.88f)], x + side, x + side + 0.08f, OutpostStuff.Hull, 0.62f);
+                }
+
+                foreach (var off in new[] { -0.62f, 0.62f })
+                {
+                    var from = V(x + off, 5.0f, Z(0.05f, 0).X);
+                    var way = Vector3.Normalize(V(0, -1, isNorth ? 0.3f : -0.3f));
+                    if (isEmpty)
+                    {
+                        // Where they sat: a ring with its bolts, and pipes that end in a plug.
+                        s.Rod(from, from + (way * 0.1f), 0.34f, OutpostStuff.Steel, 20);
+                        s.Tube([from + V(0.12f, 0, 0), from + V(0.12f, -0.24f, -0.02f), from + V(0.2f, -0.34f, -0.02f)], 0.035f, OutpostStuff.Zinc, 7);
+                        s.Tube([from + V(-0.14f, 0, 0), from + V(-0.14f, -0.3f, 0.03f)], 0.05f, OutpostStuff.Zinc, 7);
+                    }
+                    else
+                    {
+                        s.Lathed([from, from + (way * 0.1f), from + (way * 0.3f), from + (way * 0.52f), from + (way * 0.74f)], [0.2f, 0.17f, 0.3f, 0.4f, 0.46f], OutpostStuff.Steel, 24, true);
+                        s.Lathed([from + (way * 0.74f), from + (way * 0.5f), from + (way * 0.12f)], [0.445f, 0.38f, 0.12f], OutpostStuff.Black, 24, false, true);
+                    }
+                }
+            }
+        }
+    }
+
+    /// <summary>The number it flew under, on the shoulder over the bay: somebody painted over it when it no longer belonged to anyone, and that did not last. And the marks by the points it was lifted in.</summary>
+    private static void Marks(OutpostShell s)
+    {
+        var up = Vector3.Normalize(V(0, 3.0f, 1.6f));
+        var before = s.Frame;
+        // As one sees it from the yard: x to the right is toward the west.
+        s.Frame = new Matrix4x4(-1, 0, 0, 0, 0, up.Y, up.Z, 0, 0, up.Z, -up.Y, 0, 10.9f, 4.25f + (0.008f * up.Z), 0.12f - (0.008f * up.Y), 1) * before;
+        s.Stencil("LV-3407", 0.1f, 0.85f, 1.15f, 0.1f);
+        if (s.Level < 2)
+        {
+            foreach (var (from, to, chance) in new[] { (V(2.55f, 0.6f, 0), V(5.2f, 1.36f, 0.006f), 0.5f), (V(3.4f, 1.3f, 0), V(6.15f, 2.2f, 0.006f), 0.62f), (V(-0.3f, 1.7f, 0), V(0.5f, 2.2f, 0.006f), 0.5f) })
+            {
+                s.Rounded(from, to, 0.02f, OutpostStuff.Hull, 0, chance);
+            }
+        }
+
+        foreach (var x in new[] { -1.0f, 6.6f })
+        {
+            // A lug that a crane took it by, and a ring of paint round it.
+            s.Rod(V(x, 2.5f, -0.02f), V(x, 2.5f, 0.07f), 0.17f, OutpostStuff.Steel, 18);
+            s.Tube([V(x - 0.09f, 2.5f, 0.05f), V(x - 0.09f, 2.52f, 0.2f), V(x + 0.09f, 2.52f, 0.2f), V(x + 0.09f, 2.5f, 0.05f)], 0.03f, OutpostStuff.Steel, 8);
+            for (var i = 0; i < 4 && s.Level < 2; i++)
+            {
+                OutpostKit.In(s, Matrix4x4.CreateRotationZ(MathF.PI / 2 * i) * Matrix4x4.CreateTranslation(x, 2.5f, 0.004f) * s.Frame, () =>
+                    s.Flat([V(0.26f, -0.12f, 0), V(0.36f, -0.12f, 0), V(0.36f, 0.12f, 0), V(0.26f, 0.12f, 0)], OutpostStuff.Mark, chance: 0.1f));
+            }
+        }
+
+        s.Frame = before;
+    }
+
+    /// <summary>The wall that was laid in the open bay: thick, in layers, with round corners in its holes; and round it the bay's own rim, with its seal and what the door was held shut by.</summary>
+    private static void BayWall(OutpostShell s, OutpostPlot plot)
+    {
+        var door = OutpostPlan.Doors.First(d => d.Of == "weigh");
+        var doorAt = (door.XCm - plot.On.WestCm) / 100f;
+        var (doorWide, doorHigh) = (door.WideCm / 100f, door.HighCm / 100f);
+        // As one sees it from the yard: from the east to the west.
+        const float low = -1f;
+        OutpostHole[] holes = [Seen(doorAt, 0, doorWide, doorHigh), Seen(CounterAt, CounterUp, CounterWide, CounterHigh), Seen(3.1f, 1.45f, 0.8f, 0.6f)];
+        var foot = V(BayEast, 0, InfillAt);
+        s.Wall(foot + V(0, low, 0), -Vector3.UnitX, BayEast - BayWest, BayHigh - low, InfillThick, OutpostStuff.Printed, OutpostStuff.Lining, [.. holes.Select(h => h with { Up = h.Up - low })]);
+        foreach (var hole in holes)
+        {
+            s.Hollow(foot + V(-hole.Along, hole.Up, 0), -Vector3.UnitX, -Vector3.UnitZ, new Vector2(hole.Wide, hole.High), hole.Wide > 2 ? 0.3f : 0.22f, InfillThick, OutpostStuff.Printed);
+        }
+
+        foreach (var x in new[] { BayWest, BayEast })
+        {
+            s.Box(V(x - 0.13f, -1f, -0.09f), V(x + 0.13f, BayHigh + 0.05f, InfillAt + 0.02f), OutpostStuff.Hull, 0.02f, 1, 0.62f);
+            for (var y = 0.7f; y < BayHigh - 0.4f && s.IsFine; y += 0.85f)
+            {
+                s.Box(V(x - 0.07f, y, -0.16f), V(x + 0.07f, y + 0.24f, -0.08f), OutpostStuff.Steel, 0.02f, 1);
+            }
+        }
+
+        s.Box(V(BayWest, BayHigh - 0.2f, -0.06f), V(BayEast, BayHigh + 0.08f, InfillAt + 0.03f), OutpostStuff.Hull, 0.02f, 0, 0.62f);
+        s.Box(V(BayWest + 0.13f, BayHigh - 0.28f, -0.02f), V(BayEast - 0.13f, BayHigh - 0.2f, 0.06f), OutpostStuff.Black, 0.02f, 0);
+        OutpostKit.In(s, Seat(3.1f), () => OutpostKit.Pane(s, 1.45f, 0.8f, 0.6f, -0.34f, 0));
+        OutpostKit.In(s, Seat(doorAt), () => OutpostKit.Hatch(s, doorWide, doorHigh, InfillThick, 100));
+
+        OutpostHole Seen(float at, float up, float wide, float high) => new(BayEast - at - (wide / 2), up, wide, high);
+
+        Matrix4x4 Seat(float at) => new Matrix4x4(-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, at, 0, InfillAt, 1) * s.Frame;
+    }
+
+    /// <summary>The bay door, swung up on its hinges: tiles on what was its outer side, and under it the ribs that it was milled with. Two rams of its own hold it, and lamps have been hung in it.</summary>
+    private void BayDoor(OutpostShell s, OutpostHouse house)
+    {
+        var front = -5.3f;
+        Vector2[] line = [new(0.02f, BayHigh + 0.42f), new(-3.9f, 3.72f), new(-4.75f, 3.42f), new(front, 3.04f)];
+        const float thick = 0.17f;
+        s.Bent(line, BayWest + 0.05f, BayEast - 0.05f, thick, OutpostStuff.Tile, OutpostStuff.Hull, 0.2f);
+        float Under(float z)
+        {
+            var i = z > line[1].X ? 0 : z > line[2].X ? 1 : 2;
+            return float.Lerp(line[i].Y, line[i + 1].Y, (line[i].X - z) / (line[i].X - line[i + 1].X)) - thick - 0.01f;
+        }
+
+        // The ribs along and across, and a stronger one all round with the seal in it.
+        for (var x = BayWest + 0.15f; x < BayEast && s.Level < 2; x += 0.8375f)
+        {
+            var isEdge = x < BayWest + 0.3f || x > BayEast - 0.4f;
+            for (var i = 0; i + 1 < line.Length; i++)
+            {
+                var (from, to) = (line[i] - new Vector2(0, thick), line[i + 1] - new Vector2(0, thick));
+                s.Beam(V(x, from.Y - 0.06f, from.X), V(x, to.Y - 0.06f, to.X), isEdge ? 0.2f : 0.045f, isEdge ? 0.2f : 0.15f, OutpostStuff.Hull, 0.008f);
+            }
+        }
+
+        foreach (var z in new[] { -0.2f, -1.0f, -1.8f, -2.6f, -3.4f, -4.2f, -5.2f })
+        {
+            var isEdge = z is > -0.3f or < -5f;
+            s.Box(V(BayWest + 0.1f, Under(z) - (isEdge ? 0.14f : 0.12f), z - (isEdge ? 0.09f : 0.022f)), V(BayEast - 0.1f, Under(z) + 0.05f, z + (isEdge ? 0.09f : 0.022f)), OutpostStuff.Hull, 0.008f, 0, 0.2f);
+        }
+
+        s.Beam(V(BayWest + 0.2f, Under(-5.2f) - 0.15f, -5.2f), V(BayEast - 0.2f, Under(-5.2f) - 0.15f, -5.2f), 0.09f, 0.04f, OutpostStuff.Black, 0.01f);
+        for (var x = BayWest + 1.2f; x < BayEast && s.Level < 2; x += 2.9f)
+        {
+            // A hinge as thick as a thigh, and out at the edge what it was locked by.
+            s.Rod(V(x - 0.3f, BayHigh + 0.36f, -0.02f), V(x + 0.3f, BayHigh + 0.36f, -0.02f), 0.15f, OutpostStuff.Steel, 16);
+            s.Box(V(x - 0.4f, BayHigh + 0.1f, -0.1f), V(x - 0.3f, BayHigh + 0.62f, 0.3f), OutpostStuff.Hull, 0.02f, 1, 0.62f);
+            s.Box(V(x + 0.3f, BayHigh + 0.1f, -0.1f), V(x + 0.4f, BayHigh + 0.62f, 0.3f), OutpostStuff.Hull, 0.02f, 1, 0.62f);
+            s.Rod(V(x - 0.09f, Under(-5.1f) - 0.2f, -5.02f), V(x + 0.09f, Under(-5.1f) - 0.2f, -5.02f), 0.05f, OutpostStuff.Steel, 10);
+        }
+
+        foreach (var at in OutpostPlan.WeighPosts[1..^1])
+        {
+            Ram(s, house, (at / 100f) - house.Corner.X, Under(PostsAt) - 0.1f);
+        }
+
+        foreach (var (number, x) in new (byte, float)[] { (1, CounterAt - 0.4f), (2, 13.0f) })
+        {
+            var hook = V(x, Under(-1.9f) - 0.1f, -1.9f);
+            foreach (var side in new[] { -0.4f, 0.4f })
+            {
+                s.Rod(hook + V(side, 0.05f, 0), hook + V(side, -0.24f, 0), 0.012f, OutpostStuff.Steel, 6, true);
+            }
+
+            var at = OutpostKit.Bar(s, hook - V(0, 0.26f, 0), number, 1.3f);
+            Light(number, OutpostLampSort.Hanging, at, -Vector3.UnitY, number == 1 ? 11 : 9, number == 1 ? 1.25f : 0.8f, number == 1);
+        }
+
+        // What feeds the lamps goes along the ribs.
+        OutpostKit.Feed(s, [V(CounterAt - 0.4f, Under(-1.9f) - 0.14f, -1.95f), V(CounterAt + 1.6f, Under(-1.9f) - 0.15f, -1.95f), V(13.0f, Under(-1.9f) - 0.14f, -1.95f)], 0.016f);
+        OutpostKit.Feed(s, [V(CounterAt + 1.6f, Under(-1.9f) - 0.15f, -1.95f), V(CounterAt + 1.6f, Under(-0.4f) - 0.15f, -0.4f), V(CounterAt + 1.6f, 3.3f, 0.05f), V(CounterAt + 1.6f, 3.2f, 0.2f)], 0.016f);
+    }
+
+    // How far before the wall the posts of the plan stand.
+    private const float PostsAt = -4.7f;
+
+    /// <summary>One of the door's own two rams, that hold it as they always did: a cylinder, and the rod that comes out of it.</summary>
+    private static void Ram(OutpostShell s, OutpostHouse house, float x, float top)
+    {
+        var foot = s.GroundAt(house.Corner.X + x, house.Corner.Z + PostsAt) - house.Floor;
+        s.Lathed([V(x, foot - 0.5f, PostsAt), V(x, foot + 0.1f, PostsAt), V(x, foot + 0.17f, PostsAt)], [0.4f, 0.4f, 0.33f], OutpostStuff.Printed, 20);
+        s.Rod(V(x, foot + 0.15f, PostsAt), V(x, foot + 0.24f, PostsAt), 0.21f, OutpostStuff.Steel, 18);
+        s.Rod(V(x, foot + 0.2f, PostsAt), V(x, foot + 1.75f, PostsAt), 0.125f, OutpostStuff.Composite, 20);
+        s.Rod(V(x, foot + 1.68f, PostsAt), V(x, foot + 1.84f, PostsAt), 0.15f, OutpostStuff.Steel, 20);
+        s.Rod(V(x, foot + 1.8f, PostsAt), V(x, top - 0.1f, PostsAt), 0.075f, OutpostStuff.Bright, 18);
+        s.Box(V(x - 0.13f, top - 0.18f, PostsAt - 0.11f), V(x + 0.13f, top + 0.1f, PostsAt + 0.11f), OutpostStuff.Steel, 0.03f);
+        s.Tube([V(x + 0.13f, foot + 0.35f, PostsAt), V(x + 0.17f, foot + 0.6f, PostsAt), V(x + 0.17f, foot + 1.5f, PostsAt), V(x + 0.13f, foot + 1.62f, PostsAt)], 0.018f, OutpostStuff.Black, 7, true);
+    }
+
+    /// <summary>One of the lander's long legs: out from the shoulder on an arm, down from the arm's knee, and on a foot that was cast into the first concrete they laid.</summary>
+    private static void Leg(OutpostShell s, OutpostHouse house, bool isEast)
+    {
+        var x = (OutpostPlan.WeighPosts[isEast ? ^1 : 0] / 100f) - house.Corner.X;
+        var foot = s.GroundAt(house.Corner.X + x, house.Corner.Z + PostsAt) - house.Floor;
+        var side = isEast ? 1 : -1;
+        var knee = V(x, 4.05f, PostsAt);
+        var root = V(x - (side * 0.35f), 5.1f, 0.55f);
+        // The arm: two plates with what draws it in between them.
+        foreach (var off in new[] { -0.17f, 0.17f })
+        {
+            s.Beam(root + V(off, 0, 0), knee + V(off * 0.8f, 0, 0), 0.07f, 0.42f, OutpostStuff.Painted, 0.02f);
+        }
+
+        s.Beam(root, knee, 0.26f, 0.22f, OutpostStuff.Composite, 0.03f);
+        s.Rod(root + V(-0.32f, 0, 0), root + V(0.32f, 0, 0), 0.2f, OutpostStuff.Painted, 18);
+        s.Rod(knee + V(-0.26f, 0, 0), knee + V(0.26f, 0, 0), 0.23f, OutpostStuff.Painted, 20);
+        // The strut under it, that took the landing.
+        s.Rod(V(root.X, 4.0f, 0.4f), V(x, 3.05f, -3.6f), 0.07f, OutpostStuff.Steel, 12);
+        s.Rod(V(x, 3.05f, -3.6f), V(x, 2.8f, PostsAt + 0.1f), 0.045f, OutpostStuff.Bright, 10);
+        // The leg itself, and its foot.
+        s.Rod(knee, V(x, foot + 1.55f, PostsAt), 0.165f, OutpostStuff.Composite, 20);
+        s.Rod(V(x, foot + 1.5f, PostsAt), V(x, foot + 1.66f, PostsAt), 0.2f, OutpostStuff.Steel, 20);
+        s.Rod(V(x, foot + 1.55f, PostsAt), V(x, foot + 0.3f, PostsAt), 0.1f, OutpostStuff.Bright, 18);
+        s.Lathed([V(x, foot + 0.42f, PostsAt), V(x, foot + 0.32f, PostsAt), V(x, foot + 0.2f, PostsAt), V(x, foot + 0.05f, PostsAt)], [0.13f, 0.2f, 0.5f, 0.56f], OutpostStuff.Painted, 24);
+        s.Lathed([V(x, foot - 0.5f, PostsAt), V(x, foot + 0.07f, PostsAt), V(x, foot + 0.12f, PostsAt)], [0.64f, 0.64f, 0.5f], OutpostStuff.Printed, 24);
+        OutpostKit.Feed(s, [root + V(side * 0.1f, -0.2f, 0), Vector3.Lerp(root, knee, 0.5f) - V(0, 0.36f, 0), knee + V(0, -0.35f, 0.2f), V(x, foot + 1.75f, PostsAt + 0.19f)], 0.022f);
+    }
+
+    /// <summary>What is seen of the bay through the door and over the counter: the hoops inside, the lashing rails in its floor, the racks with the buyer's cells, cases with samples, a desk, and a lamp over it.</summary>
+    private void BayRoom(OutpostShell s)
+    {
+        const float t = InfillAt + InfillThick;
+        var (west, east, back, high) = (5.6f, 14.9f, 8.1f, 3.35f);
+        s.Flat([V(east, 0.01f, t), V(west, 0.01f, t), V(west, 0.01f, back), V(east, 0.01f, back)], OutpostStuff.Steel);
+        s.Flat([V(west, high, t), V(east, high, t), V(east, high, back), V(west, high, back)], OutpostStuff.Lining);
+        s.Flat([V(east, 0, back), V(west, 0, back), V(west, high, back), V(east, high, back)], OutpostStuff.Lining);
+        s.Flat([V(west, 0, back), V(west, 0, t), V(west, high, t), V(west, high, back)], OutpostStuff.Lining);
+        s.Flat([V(east, 0, t), V(east, 0, back), V(east, high, back), V(east, high, t)], OutpostStuff.Lining);
+        var lamp = V(9.6f, 2.75f, 3.0f);
+        foreach (var side in new[] { -0.4f, 0.4f })
+        {
+            s.Rod(lamp + V(side, 0.6f, 0), lamp + V(side, 0, 0), 0.012f, OutpostStuff.Steel, 6, true);
+        }
+
+        Light(3, OutpostLampSort.Room, OutpostKit.Bar(s, lamp, 3, 1.3f), -Vector3.UnitY, 10, 1.15f);
         if (s.Level > 1)
         {
             return;
         }
 
-        Shelves(s, d - t);
-        // The buyer's desk behind the counter, with the book, a cell charging, and the weights.
-        s.Box(V(7.1f, 0.72f, 2.0f), V(9.3f, 0.77f, 2.75f), OutpostStuff.Beam, 0.012f, 0);
-        foreach (var (x, z) in new[] { (7.15f, 2.05f), (9.2f, 2.05f), (7.15f, 2.68f), (9.2f, 2.68f) })
+        foreach (var x in new[] { 8f, 11.4f })
         {
-            s.Box(V(x, 0, z), V(x + 0.06f, 0.72f, z + 0.06f), OutpostStuff.Beam, 0.006f, 1);
+            s.Box(V(x - 0.1f, 0, back - 0.16f), V(x + 0.1f, high, back), OutpostStuff.Lining, 0.03f, 1);
+            s.Box(V(x - 0.1f, high - 0.16f, t), V(x + 0.1f, high, back), OutpostStuff.Lining, 0.03f, 2);
         }
 
-        s.Box(V(7.9f, 0.77f, 2.2f), V(8.35f, 0.81f, 2.55f), OutpostStuff.Paper, 0.008f);
-        s.Box(V(8.8f, 0.77f, 2.25f), V(9.05f, 1.02f, 2.5f), OutpostStuff.Painted, 0.02f);
-        // Sacks that have been weighed, a rack with small things, and the voice of the valley on the desk.
-        foreach (var (x, y, z, turn) in new[] { (12.35f, 0f, 6.3f, 8f), (12.9f, 0f, 6.25f, -6f), (12.6f, 0.17f, 6.28f, 3f), (13.4f, 0f, 5.2f, 88f), (13.4f, 0.17f, 5.24f, 95f), (13.4f, 0.34f, 5.2f, 84f) })
+        for (var z = 1.6f; z < back; z += 1.5f)
         {
-            Stand(s, "sack", V(x, y, z), turn);
+            s.Box(V(west, 0.01f, z), V(east, 0.03f, z + 0.12f), OutpostStuff.Bright, 0.004f, 0);
         }
 
-        Stand(s, "rack", V(14.6f, 0, 7.6f), 180);
-        Stand(s, "rack", V(5.9f, 0, 4.0f), 90);
-        Stand(s, "radio", V(7.45f, 0.77f, 2.42f), 150);
-        Stand(s, "toolbox", V(9.8f, 1.05f, -0.2f), 24);
+        // The buyer's treasury: what the ore is paid with, behind bars that are drawn before it at night.
+        foreach (var (x, columns, empty, charged) in new[] { (6.0f, 6, 0.12f, 0.8f), (8.25f, 9, 0.3f, 0.6f), (11.65f, 6, 0.6f, 0.35f) })
+        {
+            OutpostKit.In(s, new Matrix4x4(-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, x + (0.33f * columns), 0.12f, back - 0.5f, 1) * s.Frame, () => OutpostKit.Rack(s, columns, 6, empty, charged));
+        }
+
+        Desk(s);
+        for (var x = 6.1f; x < 8.2f && s.IsFine; x += 0.16f)
+        {
+            // The grating, pushed aside to the west.
+            s.Rod(V(x, 0.1f, back - 0.95f), V(x, 2.9f, back - 0.95f), 0.012f, OutpostStuff.Steel, 6, true);
+        }
+
+        s.Box(V(5.7f, 2.9f, back - 1.0f), V(east - 0.1f, 2.98f, back - 0.9f), OutpostStuff.Steel, 0.01f, 0);
+        Stand(s, "heavy", V(12.35f, 0.02f, 5.3f), 8);
+        Stand(s, "heavy", V(12.4f, 0.2f, 5.28f), 3);
+        Stand(s, "heavy", V(12.3f, 0.38f, 5.3f), -6);
+        Stand(s, "crate", V(13.3f, 0.02f, 5.2f), 88);
+        Stand(s, "crate", V(13.3f, 0.32f, 5.24f), 95);
         Stand(s, "crate", V(11.0f, 0.02f, 6.2f), 80);
+        Cask(s, V(13.9f, 0.02f, 3.4f));
+        Cask(s, V(13.9f, 0.02f, 2.5f));
     }
 
-    /// <summary>Shelves along the back wall, and what stands on them.</summary>
-    private static void Shelves(OutpostShell s, float back)
+    /// <summary>The buyer's desk behind the counter: a plate on two cases, a display, and a few cells that have just been read.</summary>
+    private static void Desk(OutpostShell s)
     {
-        for (var y = 0.45f; y < 2.6f; y += 0.62f)
+        s.Box(V(7.1f, 0.72f, 2.3f), V(9.3f, 0.78f, 3.05f), OutpostStuff.Hull, 0.012f, 0, 0.55f);
+        foreach (var x in new[] { 7.2f, 8.75f })
         {
-            s.Box(V(5.9f, y, back - 0.5f), V(13.6f, y + 0.035f, back - 0.02f), OutpostStuff.Beam, 0.004f, 0);
-            for (var x = 6.0f; x < 13.2f;)
-            {
-                x += OnShelf(s, V(x, y + 0.035f, back)) + 0.07f;
-            }
+            s.Rounded(V(x, 0, 2.4f), V(x + 0.45f, 0.72f, 2.95f), 0.05f, OutpostStuff.Composite, 0.015f, hasBack: true);
         }
 
-        foreach (var x in new[] { 5.9f, 8.45f, 11.0f, 13.55f })
+        OutpostKit.In(s, new Matrix4x4(-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1) * s.Frame, () => OutpostKit.Display(s, V(-7.75f, 0.84f, -2.65f), 0.5f, 0.32f, 14, 0.3f));
+        foreach (var (x, charge) in new[] { (8.5f, 0.9f), (8.82f, 0.45f) })
         {
-            s.Box(V(x, 0, back - 0.5f), V(x + 0.05f, 2.7f, back - 0.45f), OutpostStuff.Beam, 0.006f, 1);
+            OutpostKit.In(s, new Matrix4x4(-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, x, 0.78f, 2.7f, 1) * s.Frame, () => OutpostKit.Cassette(s, Vector3.Zero, charge, true));
         }
     }
 
-    /// <summary>One thing on a shelf, or next to nothing.</summary>
-    /// <returns>How wide its place is.</returns>
-    private static float OnShelf(OutpostShell s, Vector3 at)
+    /// <summary>A cask that isotopes travel in: thick, with ribs, and a lid with its bolts.</summary>
+    private static void Cask(OutpostShell s, Vector3 at)
     {
-        var (wide, high) = (0.22f + (0.45f * s.Chance(6)), 0.16f + (0.32f * s.Chance(7)));
-        if (s.Chance(8) <= 0.24f)
+        s.Lathed([at, at + V(0, 0.05f, 0), at + V(0, 0.8f, 0), at + V(0, 0.86f, 0)], [0.27f, 0.31f, 0.31f, 0.25f], OutpostStuff.Painted, 22);
+        for (var y = 0.12f; y < 0.78f && s.Level < 2; y += 0.105f)
         {
-            s.Box(at + V(0, 0, -0.3f), at + V(0.05f, 0.055f, -0.2f), OutpostStuff.Black, 0.01f);
-            return wide;
+            s.Lathed([at + V(0, y, 0), at + V(0, y + 0.018f, 0), at + V(0, y + 0.036f, 0)], [0.3f, 0.36f, 0.3f], OutpostStuff.Painted, 22, true);
         }
 
-        var stuff = s.Chance(9) switch { < 0.3f => OutpostStuff.Cloth, < 0.55f => OutpostStuff.Beam, < 0.8f => OutpostStuff.Painted, _ => OutpostStuff.Zinc };
-        s.Box(at + V(0, 0, -0.42f), at + V(wide, high, -0.08f), stuff, stuff == OutpostStuff.Cloth ? 0.07f : 0.012f);
-        return wide;
+        for (var i = 0; i < 6 && s.IsFine; i++)
+        {
+            var (sin, cos) = MathF.SinCos(MathF.Tau * i / 6);
+            s.Rod(at + V(0.2f * cos, 0.85f, 0.2f * sin), at + V(0.2f * cos, 0.89f, 0.2f * sin), 0.022f, OutpostStuff.Steel, 6);
+        }
+
+        s.Tube([at + V(-0.1f, 0.86f, 0), at + V(-0.1f, 0.94f, 0), at + V(0.1f, 0.94f, 0), at + V(0.1f, 0.86f, 0)], 0.014f, OutpostStuff.Grip, 7);
     }
 
-    /// <summary>The counter that people lean on, worn bright where sacks are drawn over it; and beside it the scale with its plate.</summary>
+    /// <summary>The counter: a plate worn bright where ore is drawn over it, on it the chamber that says what the ore is and the reader that says what a cell holds; beside it the load plate that says what it weighs.</summary>
     private static void Counter(OutpostShell s)
     {
         const float half = CounterWide / 2;
         // In the hole, and out over the front: from inside to where the ore is put.
-        s.Box(V(CounterAt - half - 0.04f, 0.98f, -0.62f), V(CounterAt + half + 0.04f, 1.05f, 0.62f), OutpostStuff.Bright, 0.012f, 0);
-        s.Box(V(CounterAt - 1.9f, -0.6f, -0.52f), V(CounterAt + 1.9f, 0.98f, -0.02f), OutpostStuff.Cast, 0.03f, 0);
-        s.Box(V(CounterAt - half - 0.1f, CounterUp + CounterHigh - 0.02f, -0.05f), V(CounterAt + half + 0.1f, CounterUp + CounterHigh + 0.14f, 0.1f), OutpostStuff.Steel, 0.012f, 0);
-        // The steel blind that is let down at night, rolled up over the hole.
-        s.Rod(V(CounterAt - half, CounterUp + CounterHigh - 0.1f, 0.22f), V(CounterAt + half, CounterUp + CounterHigh - 0.1f, 0.22f), 0.09f, OutpostStuff.Zinc, 14);
-        // A pan scale on the counter.
-        s.Box(V(CounterAt + 0.75f, 1.05f, -0.28f), V(CounterAt + 1.2f, 1.13f, 0.1f), OutpostStuff.Painted, 0.02f);
-        s.Rod(V(CounterAt + 0.975f, 1.13f, -0.09f), V(CounterAt + 0.975f, 1.2f, -0.09f), 0.03f, OutpostStuff.Steel, 8);
-        s.Lathed([V(CounterAt + 0.975f, 1.2f, -0.09f), V(CounterAt + 0.975f, 1.21f, -0.09f), V(CounterAt + 0.975f, 1.25f, -0.09f)], [0.1f, 0.2f, 0.24f], OutpostStuff.Bright, 18, true);
-        s.Lathed([V(CounterAt + 0.975f, 1.25f, -0.09f), V(CounterAt + 0.975f, 1.215f, -0.09f), V(CounterAt + 0.975f, 1.21f, -0.09f)], [0.235f, 0.19f, 0.01f], OutpostStuff.Bright, 18, true, true);
-        s.Rod(V(CounterAt + 0.975f, 1.28f, 0.12f), V(CounterAt + 0.975f, 1.28f, 0.17f), 0.15f, OutpostStuff.Painted, 18);
-        s.Rod(V(CounterAt + 0.975f, 1.28f, 0.112f), V(CounterAt + 0.975f, 1.28f, 0.12f), 0.13f, OutpostStuff.Paper, 18);
-        s.Box(V(CounterAt + 0.95f, 1.05f, 0.12f), V(CounterAt + 1.0f, 1.2f, 0.17f), OutpostStuff.Painted, 0.008f);
-        // The great scale: a plate at the foot of a column with a dial.
-        const float x = 10.8f;
-        const float z = -0.6f;
-        s.Box(V(x, -0.12f, z - 0.4f), V(x + 0.8f, 0.05f, z + 0.4f), OutpostStuff.Painted, 0.02f);
-        s.Box(V(x + 0.03f, 0.05f, z - 0.37f), V(x + 0.77f, 0.075f, z + 0.37f), OutpostStuff.Bright, 0.008f);
-        s.Box(V(x + 0.3f, 0.05f, z + 0.38f), V(x + 0.5f, 1.1f, z + 0.5f), OutpostStuff.Painted, 0.02f, 1);
-        s.Rod(V(x + 0.4f, 1.22f, z + 0.38f), V(x + 0.4f, 1.22f, z + 0.5f), 0.2f, OutpostStuff.Painted, 20);
-        s.Rod(V(x + 0.4f, 1.22f, z + 0.372f), V(x + 0.4f, 1.22f, z + 0.382f), 0.175f, OutpostStuff.Paper, 20);
-        s.Beam(V(x + 0.4f, 1.22f, z + 0.366f), V(x + 0.33f, 1.34f, z + 0.366f), 0.004f, 0.014f, OutpostStuff.Black, 0);
+        s.Box(V(CounterAt - half + 0.02f, 0.98f, -0.6f), V(CounterAt + half - 0.02f, 1.05f, InfillAt + 0.75f), OutpostStuff.Bright, 0.014f, 0);
+        s.Prism([new(InfillAt + 0.02f, -0.7f), new(-0.4f, -0.7f), new(-0.46f, 0.25f), new(-0.58f, 0.98f), new(InfillAt + 0.02f, 0.98f)], CounterAt - 1.85f, CounterAt + 1.85f, OutpostStuff.Printed);
+        // The shutter that is let down at night, in its case over the hole.
+        s.Prism([new(InfillAt + 0.02f, 2.5f), new(-0.12f, 2.56f), new(-0.16f, 2.8f), new(InfillAt + 0.02f, 2.88f)], CounterAt - half - 0.12f, CounterAt + half + 0.12f, OutpostStuff.Hull, 0.62f);
+        foreach (var x in new[] { CounterAt - half, CounterAt + half - 0.07f })
+        {
+            s.Box(V(x, 1.05f, InfillAt - 0.05f), V(x + 0.07f, 2.54f, InfillAt + 0.06f), OutpostStuff.Steel, 0.008f, 1);
+        }
+
+        // From here on as the one sees it who sells: x to the right.
+        var before = s.Frame;
+        s.Frame = new Matrix4x4(-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, CounterAt, 1.05f, 0, 1) * before;
+        Assay(s);
+        Reader(s);
+        s.Frame = new Matrix4x4(-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, 11.2f, 0, -0.6f, 1) * before;
+        LoadPlate(s);
+        s.Frame = before;
+    }
+
+    /// <summary>The chamber: a drum of thick steel that lies on its side, with a round door toward who sells, a lead-grey hood, fins for its warmth, and a display.</summary>
+    private static void Assay(OutpostShell s)
+    {
+        const float x = -1.0f;
+        s.Rounded(V(x - 0.36f, 0, -0.5f), V(x + 0.36f, 0.62f, 0.14f), 0.09f, OutpostStuff.Composite, 0.025f, hasBack: true);
+        s.Lathed([V(x - 0.04f, 0.32f, 0.12f), V(x - 0.04f, 0.32f, 0.2f), V(x - 0.04f, 0.32f, 0.24f)], [0.25f, 0.25f, 0.2f], OutpostStuff.Steel, 28);
+        s.Lathed([V(x - 0.04f, 0.32f, 0.238f), V(x - 0.04f, 0.32f, 0.25f)], [0.09f, 0.085f], OutpostStuff.Glass, 18);
+        for (var i = 0; i < 6 && s.Level < 2; i++)
+        {
+            var (sin, cos) = MathF.SinCos(MathF.Tau * (i + 0.5f) / 6);
+            s.Rod(V(x - 0.04f + (0.21f * cos), 0.32f + (0.21f * sin), 0.2f), V(x - 0.04f + (0.21f * cos), 0.32f + (0.21f * sin), 0.265f), 0.028f, OutpostStuff.Bright, 8);
+        }
+
+        s.Tube([V(x + 0.17f, 0.22f, 0.22f), V(x + 0.19f, 0.22f, 0.3f), V(x + 0.19f, 0.42f, 0.3f), V(x + 0.17f, 0.42f, 0.22f)], 0.014f, OutpostStuff.Grip, 8);
+        for (var at = x - 0.3f; at < x + 0.3f && s.IsFine; at += 0.04f)
+        {
+            s.Box(V(at, 0.61f, -0.44f), V(at + 0.01f, 0.72f, 0.02f), OutpostStuff.Zinc, 0, 2);
+        }
+
+        OutpostKit.Feed(s, [V(x - 0.2f, 0.5f, -0.5f), V(x - 0.2f, 0.7f, -0.62f), V(x - 0.25f, 1.6f, -0.66f), V(x - 0.25f, 2.3f, -0.7f)], 0.03f);
+        // Its display stands beside it, turned to both.
+        s.Rod(V(x + 0.68f, 0, -0.06f), V(x + 0.68f, 0.22f, -0.06f), 0.03f, OutpostStuff.Steel, 10);
+        OutpostKit.Display(s, V(x + 0.68f, 0.22f, -0.02f), 0.42f, 0.27f, 12, 0.72f);
+        // Trays with what is to be tried.
+        for (var i = 0; i < 3; i++)
+        {
+            var tray = V(x + 0.62f + (0.17f * i), 0.002f, 0.3f);
+            s.Lathed([tray, tray + V(0, 0.035f, 0)], [0.05f, 0.065f], OutpostStuff.Bright, 14, true);
+            s.Lathed([tray + V(0, 0.034f, 0), tray + V(0, 0.012f, 0)], [0.062f, 0.045f], i == 1 ? OutpostStuff.Leather : OutpostStuff.Black, 14, false, true);
+        }
+    }
+
+    /// <summary>The reader: four sockets in a slanting block, a cell in two of them.</summary>
+    private static void Reader(OutpostShell s)
+    {
+        const float x = 0.95f;
+        s.Rounded(V(x - 0.4f, 0, -0.3f), V(x + 0.4f, 0.13f, 0.2f), 0.04f, OutpostStuff.Composite, 0.02f, hasBack: true);
+        foreach (var (at, charge) in new[] { (-0.27f, 0.95f), (-0.09f, -1f), (0.09f, 0.3f), (0.27f, -1f) })
+        {
+            s.Rod(V(x + at, 0.12f, 0.0f), V(x + at, 0.15f, 0.0f), 0.062f, OutpostStuff.Steel, 16);
+            if (charge < 0)
+            {
+                s.Rod(V(x + at, 0.145f, 0.0f), V(x + at, 0.153f, 0.0f), 0.045f, OutpostStuff.Black, 14);
+                continue;
+            }
+
+            // A pack of one cell: as long as a forearm, with a cap one can turn in a glove.
+            s.Lathed([V(x + at, 0.14f, 0), V(x + at, 0.36f, 0), V(x + at, 0.38f, 0)], [0.045f, 0.045f, 0.035f], OutpostStuff.Painted, 16);
+            s.Rod(V(x + at, 0.38f, 0), V(x + at, 0.42f, 0), 0.04f, OutpostStuff.Grip, 12);
+            s.Flat([V(x + at - 0.014f, 0.19f, 0.0465f), V(x + at + 0.014f, 0.19f, 0.0465f), V(x + at + 0.014f, 0.33f, 0.0465f), V(x + at - 0.014f, 0.33f, 0.0465f)], OutpostStuff.Charge, default, 0, charge);
+        }
+
+        OutpostKit.Display(s, V(x, 0.17f, -0.2f), 0.5f, 0.14f, 20, 0.45f);
+    }
+
+    /// <summary>The plate that one sets down on what is to be weighed, with cells for the load in its corners; and its display on a post at the height of the eyes.</summary>
+    private static void LoadPlate(OutpostShell s)
+    {
+        s.Rounded(V(-0.4f, -0.2f, -0.42f), V(0.4f, 0.03f, 0.42f), 0.02f, OutpostStuff.Painted, 0);
+        s.Box(V(-0.42f, -0.14f, -0.42f), V(0.42f, 0.04f, 0.42f), OutpostStuff.Painted, 0.02f);
+        s.Box(V(-0.38f, 0.04f, -0.38f), V(0.38f, 0.065f, 0.38f), OutpostStuff.Bright, 0.008f);
+        s.Box(V(-0.06f, 0.0f, -0.52f), V(0.06f, 1.16f, -0.43f), OutpostStuff.Composite, 0.02f, 1);
+        OutpostKit.Display(s, V(0, 1.12f, -0.4f), 0.36f, 0.2f, 16, 0.9f);
+        OutpostKit.Feed(s, [V(0.03f, 0.2f, -0.52f), V(0.04f, 0.12f, -0.6f), V(0.3f, 0.02f, -0.62f), V(0.9f, 0.0f, -0.64f)], 0.018f);
     }
 }

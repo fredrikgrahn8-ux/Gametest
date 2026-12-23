@@ -26,7 +26,7 @@ const float LATE = 11.0;
 
 // OutpostStuff, by its numbers.
 const int CAST = 0, MOULDED = 1, TIMBER = 2, BEAM = 3, SHEET = 4, STEEL = 5, ZINC = 6, PAINTED = 7, GLASS = 8, LIT_GLASS = 9, LAMP = 10, CLOTH = 11, BLACK = 12, PAPER = 13, GRIP = 14, INDOORS = 15, CUT = 16,
-		FLAG = 17, BRIGHT = 18, LEATHER = 19, SLAB = 20;
+		FLAG = 17, BRIGHT = 18, LEATHER = 19, SLAB = 20, PRINTED = 21, HULL = 22, TILE = 23, COMPOSITE = 24, LINING = 25, MARK = 26, DISPLAY = 27, CHARGE = 28;
 
 // The surfaces' places in the pictures.
 const float BOARDED = 0.0, STAINED = 1.0, FLOOR = 2.0, PLANKS = 3.0, RUST = 4.0, SPOTTED = 5.0, MOSS = 6.0, PLATE = 7.0;
@@ -117,6 +117,25 @@ float ink(vec2 where, float number) {
 	float head = step(0.82, where.y) * step(where.y, 0.9) * step(0.1, where.x) * step(where.x, 0.62);
 	float stamp = number > 0.97 ? smoothstep(0.02, 0.0, abs(length((where - vec2(0.76, 0.2)) * vec2(1.0, 1.35)) - 0.1)) * 0.6 : 0.0;
 	return max(max(row * words * 0.75, head * 0.9), stamp);
+}
+
+// Which of its colours a piece of hull has: most were pale once, some grey, some never painted and blue and brown from the heat, some dark.
+vec3 hull_coat(float number) {
+	vec3 coat = mix(vec3(0.36, 0.35, 0.32), vec3(0.2, 0.215, 0.215), step(0.46, number));
+	coat = mix(coat, vec3(0.2, 0.2, 0.2), step(0.69, number));
+	return mix(coat, vec3(0.075, 0.08, 0.085), step(0.84, number));
+}
+
+// What a worn display shows: a column that says how much, and rows of short parts; some rows are dead, and some parts of them.
+float shown(vec2 where, float number) {
+	vec2 part = where / vec2(0.0125, 0.034);
+	vec2 cell = floor(part);
+	float row = cell_chance(vec2(cell.y, number * 61.0));
+	float is_on = step(0.3, cell_chance(cell + number * 37.0)) * step(0.27, row) * step(cell.x, 5.0 + 26.0 * row);
+	vec2 in_ = fract(part);
+	float bar = step(0.18, in_.x) * step(0.3, in_.y) * step(in_.y, 0.3 + 0.55 * step(0.35, cell_chance(cell.yx + number)));
+	float level = step(where.x, 0.03) * step(0.008, where.x) * step(where.y, 0.02 + 0.11 * number) * step(0.25, fract(where.y / 0.011));
+	return max(is_on * bar * step(0.045, where.x), level);
 }
 
 void fragment() {
@@ -307,13 +326,123 @@ void fragment() {
 		look = plain(mix(vec3(0.06, 0.047, 0.036) * (1.0 + fine.x), wood * (1.0 - 0.6 * ramp(0.055, 0.075, r)), end), 0.0, 0.88);
 	} else if (stuff == FLAG) {
 		look = plain(mix(vec3(0.09, 0.105, 0.12), vec3(0.42, 0.39, 0.33), step(0.5, fract(floor(at.x * 0.8) * 0.37 + own.y))) * (1.0 + 0.3 * lump.x), 0.0, 0.85);
+	} else if (stuff == PRINTED) {
+		look = measured(FLOOR, on / 2.2 + own.y * 5.0, on_right / 2.2, on_down / 2.2, 1.2);
+		float grey = dot(look.tone, vec3(0.4, 0.45, 0.15));
+		// One layer is as high as three fingers, and none is quite straight; each has set in its own time.
+		float layer = (on.y + 0.045 * (textureLod(chance, vec2(on.x * 0.05 + own.y, on.y * 0.03), 3.0).x - 0.5)) / 0.034;
+		float in_ = fract(layer) - 0.5;
+		float seen = 1.0 - ramp(0.004, 0.017, pixel);
+		float day = floor(on.y / 0.72 + 0.1 * broad.y);
+		// Some were laid wider than others: the eye finds those, and not each of them.
+		float wide = ramp(0.3, 0.7, textureLod(chance, vec2(on.x * 0.03, floor(layer) * 0.137 + own.y), 3.0).z);
+		look.tone = vec3(1.0, 0.985, 0.95) * grey * (0.95 + 0.12 * wide + 0.26 * (cell_chance(vec2(day, own.y * 17.0)) - 0.5) + 0.4 * broad.x + 0.25 * lump.y);
+		if (abs(n.y) < 0.5) {
+			look.bump.y += (0.2 + 0.4 * wide) * in_ * seen;
+			float joint = smoothstep(0.22, 0.5, abs(in_)) * seen * (0.45 + 0.55 * wide);
+			look.tone *= 1.0 - 0.45 * joint;
+			look.shade *= 1.0 - 0.5 * joint;
+		}
+		look.rough = 0.88;
+		stone = 0.85;
+	} else if (stuff == HULL || stuff == MARK) {
+		look = measured(PLATE, on / 1.7 + own.y * 7.0, on_right / 1.7, on_down / 1.7, 0.35);
+		float worn = dot(look.tone, vec3(0.4, 0.45, 0.15)) / 0.167;
+		vec3 coat = hull_coat(own.y) * (0.75 + 0.25 * worn);
+		bool is_bare = own.y > 0.69 && own.y < 0.84;
+		// Panels, some of them changed; between them a seam, and along it what holds them.
+		vec2 grid = on / vec2(1.38, 0.74);
+		grid.x += 0.5 * mod(floor(grid.y), 2.0);
+		coat *= 0.93 + 0.16 * (cell_chance(floor(grid) + floor(own.y * 9.0)) - 0.3) + 0.25 * broad.x;
+		vec2 to_seam = (0.5 - abs(fract(grid) - 0.5)) * vec2(1.38, 0.74);
+		float seam = min(to_seam.x, to_seam.y);
+		float near = (1.0 - ramp(0.008, 0.03, pixel)) * (1.0 - own.z);
+		coat *= 1.0 - 0.6 * smoothstep(0.006 + pixel, 0.002, seam) * near;
+		vec2 pin = vec2(fract((to_seam.x < to_seam.y ? on.y : on.x) / 0.075) - 0.5, (seam - 0.028) / 0.075);
+		float head = smoothstep(0.1, 0.06, length(pin)) * (1.0 - ramp(0.003, 0.009, pixel)) * (1.0 - own.z);
+		coat *= 1.0 - 0.35 * head;
+		// It was hot once: soot and ash lie in long streaks the way the air went, thickest low down and toward what met it first.
+		float streaks = texture(chance, vec2(on.x * 0.06 + own.y * 3.0, on.y * 0.22 + own.y)).x + 0.3 * texture(chance, vec2(on.x * 0.12, on.y * 0.8 + own.y)).z - 0.65;
+		float hot = ramp(-0.05, 0.3, streaks + 0.2 * (1.0 - ramp(1.0, 5.5, over)) - 0.1);
+		coat = mix(coat, vec3(0.045, 0.042, 0.04), 0.7 * hot);
+		look.metal = is_bare ? 0.75 : 0.12;
+		look.rough = is_bare ? 0.42 : 0.62;
+		if (is_bare) {
+			// Never painted: the heat has left its own colours.
+			coat *= mix(vec3(0.72, 0.84, 1.15), vec3(1.12, 0.98, 0.84), ramp(-0.25, 0.25, broad.y + 0.6 * lump.x));
+			coat *= 1.5;
+		}
+		if (stuff == MARK) {
+			float stays = ramp(-0.22, 0.02, 0.3 + 0.75 * lump.z + 0.6 * fine.y - 0.25 * hot);
+			coat = mix(coat, vec3(0.028, 0.03, 0.034), 0.9 * stays);
+		}
+		// Where the paint has let go there is primer, and in that bare metal.
+		float flakes = ramp(0.36, 0.44, 0.45 * lump.w + 0.8 * fine.x + 0.6 * broad.z + 0.1 * edge + 0.08 * head + 0.12 * smoothstep(0.06, 0.0, seam) * near) * (is_bare ? 0.0 : 1.0);
+		coat = mix(coat, vec3(0.2, 0.195, 0.18), 0.8 * flakes);
+		look.metal = mix(look.metal, 0.6, flakes);
+		look.tone = coat;
+		stone = 0.55;
+	} else if (stuff == TILE) {
+		// Six sides each, so that no joint runs on for the gas to follow; each has its own grey, chipped pale along its rim; some are gone, and what they were glued to is seen.
+		const vec2 LIES = vec2(1.0, 1.7320508);
+		vec2 where = on / 0.34;
+		vec2 first = mod(where, LIES) - 0.5 * LIES;
+		vec2 other = mod(where - 0.5 * LIES, LIES) - 0.5 * LIES;
+		vec2 in_ = dot(first, first) < dot(other, other) ? first : other;
+		vec2 cell = floor((where - in_) * 2.0 + 0.5);
+		float rim = 0.5 - max(abs(in_.x), dot(abs(in_), vec2(0.5, 0.8660254)));
+		float near = 1.0 - ramp(0.02, 0.09, pixel);
+		float tile = cell_chance(cell + own.y * 23.0);
+		float gone = step(0.965, cell_chance(cell.yx + own.y * 71.0));
+		vec3 tone = vec3(0.034, 0.034, 0.036) * (0.7 + 0.8 * tile) * (1.0 + 0.7 * lump.x + 0.4 * fine.x);
+		float ash = ramp(0.0, 0.3, texture(chance, vec2(on.x * 0.07, on.y * 0.3)).y - 0.56 + 0.3 * lump.y);
+		tone = mix(tone, vec3(0.13, 0.126, 0.12), 0.5 * ash);
+		float chip = ramp(0.0, 0.03, 0.02 - rim + 0.16 * lump.z + 0.12 * fine.z) * near;
+		tone = mix(tone, vec3(0.27, 0.265, 0.25), 0.7 * chip);
+		tone = mix(tone, vec3(0.21, 0.19, 0.155) * (0.8 + 0.6 * fine.y), gone);
+		float gap = smoothstep(0.022 + pixel * 2.0, 0.006, rim) * near;
+		tone *= 1.0 - 0.75 * gap;
+		look = plain(tone, 0.0, 0.66 - 0.22 * tile * (1.0 - gone));
+		look.bump = near * (normalize(in_ + 1e-4) * smoothstep(0.08, 0.02, rim) * mix(0.45, -0.6, gone) + 0.12 * (vec2(cell_chance(cell + 3.0), cell_chance(cell + 9.0)) - 0.5));
+		stone = 0.2;
+	} else if (stuff == COMPOSITE) {
+		look = plain(mix(vec3(0.15, 0.158, 0.15), vec3(0.24, 0.24, 0.225), own.y) * (1.0 + 0.35 * broad.x + 0.3 * lump.x), 0.0, 0.6 + 0.2 * lump.y);
+		// Its cloth shows where the skin is worn through.
+		float bare = ramp(0.1, 0.25, 0.55 * edge * (fine.x + 0.6) + lump.z + 0.4 * fine.z - 0.12);
+		look.tone = mix(look.tone, vec3(0.05, 0.052, 0.055), 0.7 * bare);
+		look.bump = 0.12 * fine.xy;
+		stone = 0.5;
+	} else if (stuff == LINING) {
+		look = plain(vec3(0.33, 0.32, 0.29) * (1.0 + 0.35 * broad.x + 0.3 * lump.x), 0.0, 0.58);
+		vec2 to_seam = (0.5 - abs(fract(on / vec2(1.15, 0.8)) - 0.5)) * vec2(1.15, 0.8);
+		float seam = min(to_seam.x, to_seam.y);
+		look.tone *= 1.0 - 0.6 * smoothstep(0.012 + pixel, 0.004, seam);
+		look.tone *= 1.0 - 0.2 * smoothstep(0.05, 0.02, seam);
+		float grime = ramp(-0.1, 0.35, lump.y + 0.6 * fine.y - 0.5 * abs(over - 1.1));
+		look.tone = mix(look.tone, vec3(0.1, 0.085, 0.065), 0.5 * grime);
+		look.tone *= 0.7 + 0.3 * ramp(0.0, 0.5, over);
+	} else if (stuff == DISPLAY) {
+		look = plain(vec3(0.022, 0.027, 0.026), 0.0, 0.22 + 0.2 * ramp(-0.1, 0.3, lump.x));
+		float sees = 1.0 - ramp(0.004, 0.02, pixel);
+		float parts = mix(0.16, shown(on, own.y), sees);
+		// A stripe down it is dead, and there it is only dark.
+		parts *= 1.0 - step(abs(on.x - 0.1 - 0.4 * fract(own.y * 7.3)), 0.012);
+		shines = vec3(0.62, 0.78, 0.66) * parts * 0.42 + vec3(0.004, 0.006, 0.005);
+	} else if (stuff == CHARGE) {
+		// Its own metres go from its foot up: ten short bars, as many lit as there is charge.
+		float up = on.y / 0.16;
+		float bar = step(0.28, fract(up * 10.0)) * step(0.008, on.x) * step(on.x, 0.062);
+		bar = mix(bar, 0.55, ramp(0.002, 0.008, pixel));
+		float has = step(floor(up * 10.0) + 0.5, own.y * 10.0);
+		look = plain(vec3(0.03, 0.033, 0.032), 0.0, 0.3);
+		shines = mix(vec3(0.95, 0.42, 0.1), vec3(0.5, 0.85, 0.6), step(0.25, own.y)) * bar * has * 0.75;
 	} else {
 		look = plain(mix(vec3(0.045, 0.031, 0.022), vec3(0.075, 0.05, 0.034), own.y) * (1.0 + 0.8 * lump.x + 0.6 * fine.x), 0.0, 0.8);
 		look.bump = 0.7 * fine.zw;
 	}
 
 	float upright = 1.0 - ramp(0.25, 0.75, abs(n.y));
-	bool is_glass = stuff == GLASS || stuff == LIT_GLASS || stuff == LAMP || stuff == PAPER;
+	bool is_glass = stuff == GLASS || stuff == LIT_GLASS || stuff == LAMP || stuff == PAPER || stuff == DISPLAY || stuff == CHARGE || stuff == LINING;
 	if (!is_glass && stuff != INDOORS) {
 		// Rain has run down from every edge and sill for years, in the same few places.
 		vec2 falls = vec2(dot(at, u) * 1.7, at.y * 0.045 + own.y);
@@ -363,7 +492,7 @@ void fragment() {
 	}
 
 	// Water: what is wet is darker and shines, and on a slab it stands where that is low.
-	if (damp > 0.01 && stuff != LIT_GLASS && stuff != LAMP) {
+	if (damp > 0.01 && stuff != LIT_GLASS && stuff != LAMP && stuff != LINING) {
 		float soaks = stuff == GLASS || look.metal > 0.5 ? 0.12 : 0.42;
 		look.tone *= 1.0 - soaks * damp;
 		look.rough = mix(look.rough, max(look.rough * 0.45, 0.16), damp * (0.55 + 0.6 * lump.y + 0.2));
@@ -395,12 +524,13 @@ void fragment() {
 	float bumps = 1.0 - ramp(18.0, 70.0, from_here);
 	vec3 leans = normalize(n + (u * look.bump.x + v * look.bump.y) * bumps);
 	ALBEDO = max(look.tone, vec3(0.0));
-	METALLIC = clamp(look.metal, 0.0, 1.0);
+	// The engine lets steel in a dark place mirror a sky that it cannot see.
+	METALLIC = clamp(look.metal, 0.0, 1.0) * mix(0.3, 1.0, ramp(0.0, 0.55, open));
 	ROUGHNESS = clamp(look.rough, 0.04, 1.0);
 	SPECULAR = specular;
 	NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(leans, 0.0)).xyz);
-	AO = clamp(look.shade * mix(0.06, 1.0, open), 0.0, 1.0);
+	AO = clamp(look.shade * mix(0.17, 1.0, open), 0.0, 1.0);
 	AO_LIGHT_AFFECT = 0.12;
 	// What of the lamps' light comes round the corners, and back from walls and ground.
-	EMISSION = shines + ALBEDO * (1.0 - 0.8 * METALLIC) * lamp_light * lies.g * lies.g * lit * 2.2 * look.shade;
+	EMISSION = shines + ALBEDO * (1.0 - 0.8 * look.metal) * lamp_light * lies.g * lies.g * lit * 2.2 * look.shade;
 }

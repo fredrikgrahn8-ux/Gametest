@@ -10,7 +10,7 @@ internal readonly record struct OutpostHole(float Along, float Up, float Wide, f
 /// </summary>
 /// <param name="level">How much is left out: 0 has everything, 1 what is seen from across the yard, 2 what is seen from the silo.</param>
 /// <param name="ground">The ground's height at a point.</param>
-internal sealed class OutpostShell(int level, Func<double, double, double> ground)
+internal sealed partial class OutpostShell(int level, Func<double, double, double> ground)
 {
     // Edges are this broad where nothing else is said.
     private const float Edge = 0.012f;
@@ -192,7 +192,7 @@ internal sealed class OutpostShell(int level, Func<double, double, double> groun
     }
 
     /// <summary>A flat piece that is seen from both sides, so thick.</summary>
-    public void Plate(ReadOnlySpan<Vector3> corners, float thick, OutpostStuff stuff, OutpostStuff? back = null)
+    public void Plate(ReadOnlySpan<Vector3> corners, float thick, OutpostStuff stuff, OutpostStuff? back = null, float chance = -1)
     {
         var normal = Vector3.Normalize(Vector3.Cross(corners[1] - corners[0], corners[^1] - corners[0]));
         var behind = new Vector3[corners.Length];
@@ -202,12 +202,12 @@ internal sealed class OutpostShell(int level, Func<double, double, double> groun
         }
 
         var way = corners[1] - corners[0];
-        Flat(corners, stuff);
-        Flat(behind, back ?? stuff, way: way);
+        Flat(corners, stuff, chance: chance);
+        Flat(behind, back ?? stuff, chance: chance, way: way);
         for (var i = 0; i < corners.Length; i++)
         {
             var (a, b) = (corners[i], corners[(i + 1) % corners.Length]);
-            Flat([b, a, a - (thick * normal), b - (thick * normal)], stuff);
+            Flat([b, a, a - (thick * normal), b - (thick * normal)], stuff, chance: chance);
         }
     }
 

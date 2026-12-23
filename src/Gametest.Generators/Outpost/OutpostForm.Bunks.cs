@@ -6,7 +6,6 @@ public sealed partial class OutpostForm
 {
     // Where the houses' windows are, from the plot's south or west end.
     private static readonly float[] BackWindows = [4, 8];
-    private static readonly float[] LongWindows = [2.5f, 5.5f, 8.5f];
 
     /// <summary>The house in the south: the Landing's own modules below, and the loft in timber that was put on it when there were more to sleep; so there is a stair outside to it.</summary>
     private void BunkSouth() => Piece("bunk-south", s =>
@@ -66,55 +65,6 @@ public sealed partial class OutpostForm
         }
 
         LiftingEyes(s, w, d, eaves);
-    });
-
-    /// <summary>The house in the north, the newest: concrete cast low down, all the rest timber. Its gable faces the yard, and in it is the window whose light goes out.</summary>
-    private void BunkNorth() => Piece("bunk-north", s =>
-    {
-        var plot = OutpostPlan.Plot("bunk-north");
-        const float eaves = 3.32f;
-        const float ridge = 8.35f;
-        var house = new OutpostHouse(s, plot, eaves, 0.34f);
-        var (w, d) = (house.Wide, house.Deep);
-        var door = OutpostPlan.Doors.First(o => o.Of == "bunk-north");
-        var doorAt = (door.XCm - plot.On.WestCm) / 100f;
-        house.Hole(OutpostSide.South, doorAt, 0, door.WideCm / 100f, door.HighCm / 100f);
-        house.Hole(OutpostSide.South, 1.25f, 1.2f, 0.62f, 0.8f);
-        house.Hole(OutpostSide.South, 5.75f, 1.2f, 0.62f, 0.8f);
-        foreach (var at in LongWindows)
-        {
-            house.Hole(OutpostSide.East, at, 1.25f, 0.62f, 0.7f);
-            house.Hole(OutpostSide.West, at, 1.55f, 0.5f, 0.5f);
-        }
-
-        house.Walls(OutpostStuff.Cast, null, 0.25f, 0.06f);
-        house.Gable(OutpostSide.South, ridge, OutpostStuff.Timber, hole: (3.5f, 4.35f, 0.75f, 0.95f));
-        house.Gable(OutpostSide.North, ridge, OutpostStuff.Timber);
-        const float over = 0.62f;
-        var rise = (ridge - eaves) / (w / 2);
-        var low = eaves + 0.2f - (over * rise);
-        s.Roof(V(w + over, low, d + over), V(w + over, low, -over), V(w / 2, ridge + 0.2f, -over), V(w / 2, ridge + 0.2f, d + over), 0.13f, OutpostStuff.Timber);
-        s.Roof(V(-over, low, -over), V(-over, low, d + over), V(w / 2, ridge + 0.2f, d + over), V(w / 2, ridge + 0.2f, -over), 0.13f, OutpostStuff.Timber);
-        s.Beam(V(w / 2, ridge + 0.23f, -over - 0.02f), V(w / 2, ridge + 0.23f, d + over + 0.02f), 0.3f, 0.05f, OutpostStuff.Zinc, 0.01f);
-        OutpostKit.In(s, house.On(OutpostSide.South, 1.25f), () => OutpostKit.Window(s, 1.2f, 0.62f, 0.8f, 0.24f, 10));
-        OutpostKit.In(s, house.On(OutpostSide.South, 5.75f), () => OutpostKit.Window(s, 1.2f, 0.62f, 0.8f, 0.24f, 0, true));
-        OutpostKit.In(s, house.On(OutpostSide.South, 3.5f), () => OutpostKit.Window(s, 4.35f, 0.75f, 0.95f, 0.24f, 11));
-        foreach (var at in LongWindows)
-        {
-            OutpostKit.In(s, house.On(OutpostSide.East, at), () => OutpostKit.Window(s, 1.25f, 0.62f, 0.7f, 0.24f, (byte)(at < 5 ? 10 : 0)));
-            OutpostKit.In(s, house.On(OutpostSide.West, at), () => OutpostKit.Window(s, 1.55f, 0.5f, 0.5f, 0.24f, 0));
-        }
-
-        OutpostKit.In(s, house.On(OutpostSide.South, doorAt), () =>
-        {
-            OutpostKit.Door(s, door.WideCm / 100f, door.HighCm / 100f, 0.34f, 0);
-            Hood(s, 10, 2.7f);
-            // Boots stand under the hood, and an axe beside them.
-            StandOut(s, "boots", V(0.98f, 0f, 0.2f), 170);
-            StandOut(s, "boots", V(1.36f, 0f, 0.22f), 196);
-            StandOut(s, "boots", V(-0.98f, 0f, 0.26f), 150);
-        });
-        smokes.Add(new OutpostSmoke(OutpostKit.Flue(s, V(4.9f, 5.7f, 6.8f), 3.1f, 0.12f), 0.12f, 0.55f));
     });
 
     /// <summary>A roof whose ridge runs from west to east over a house, as far out to all sides as it is said.</summary>

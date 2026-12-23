@@ -65,4 +65,28 @@ public enum OutpostStuff : byte
 
     /// <summary>A slab in the yard, walked on.</summary>
     Slab = 20,
+
+    /// <summary>Concrete laid by a machine in thin layers, one on the other along V.</summary>
+    Printed = 21,
+
+    /// <summary>Hull plate that has been in orbit and come down: painted once, scorched, in panels with their fasteners. Its number of chance says which of its colours it has.</summary>
+    Hull = 22,
+
+    /// <summary>The tiles of a heat shield, some of them gone.</summary>
+    Tile = 23,
+
+    /// <summary>Matt composite, moulded.</summary>
+    Composite = 24,
+
+    /// <summary>The inside of what flew: pale panels, dark where hands have been.</summary>
+    Lining = 25,
+
+    /// <summary>What has been painted on hull plate through a stencil.</summary>
+    Mark = 26,
+
+    /// <summary>A worn display, some of its parts dead.</summary>
+    Display = 27,
+
+    /// <summary>The strip on a cell that shows its charge, which is its number of chance.</summary>
+    Charge = 28,
 }

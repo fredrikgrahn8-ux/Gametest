@@ -32,12 +32,13 @@ internal sealed class OutpostHouse
     private readonly OutpostShell shell;
     private readonly float high;
     private readonly float thick;
+    private readonly float round;
     private readonly Dictionary<OutpostSide, List<OutpostHole>> holes = [];
 
-    /// <summary>A house on this plot, whose walls are so high and so thick.</summary>
-    public OutpostHouse(OutpostShell shell, OutpostPlot plot, float high, float thick)
+    /// <summary>A house on this plot, whose walls are so high and so thick, and whose corners are so round.</summary>
+    public OutpostHouse(OutpostShell shell, OutpostPlot plot, float high, float thick, float round = CornerEdge)
     {
-        (this.shell, this.high, this.thick) = (shell, high, thick);
+        (this.shell, this.high, this.thick, this.round) = (shell, high, thick, round);
         (Wide, Deep) = (plot.On.WideCm / 100f, plot.On.DeepCm / 100f);
         Floor = shell.GroundAt(plot.AtXCm / 100.0, plot.AtZCm / 100.0) + 0.06f;
         Corner = new Vector3(plot.On.WestCm / 100f, Floor, plot.On.SouthCm / 100f);
@@ -92,6 +93,29 @@ internal sealed class OutpostHouse
             var (next, nextWay, _) = At((OutpostSide)(((int)side + 3) % 4));
             Strip(next, way, nextWay, stuff);
             Foot(side, footHigh, footOut);
+        }
+    }
+
+    /// <summary>
+    /// The four walls of a house that a machine has laid in one go, from below the ground up: its corners are as round as was said when it was begun, and so are the corners of its holes.
+    /// </summary>
+    public void Printed(float holeRound = 0.16f)
+    {
+        var low = Enum.GetValues<OutpostSide>().Min(LowestAt);
+        var own = shell.Chance(5);
+        foreach (var side in Enum.GetValues<OutpostSide>())
+        {
+            var (foot, way, length) = At(side);
+            var @out = Vector3.Cross(way, Vector3.UnitY);
+            OutpostHole[] open = [.. Of(side)];
+            shell.Wall(foot + (way * round) + (Vector3.UnitY * low), way, length - (2 * round), high - low, 0, OutpostStuff.Printed, OutpostStuff.Printed, [.. open.Select(h => h with { Along = h.Along - round, Up = h.Up - low })], round);
+            foreach (var hole in open)
+            {
+                shell.Hollow(foot + (way * hole.Along) + (Vector3.UnitY * hole.Up), way, @out, new Vector2(hole.Wide, hole.High), holeRound, thick, OutpostStuff.Printed);
+            }
+
+            var (next, nextWay, _) = At((OutpostSide)(((int)side + 3) % 4));
+            shell.RoundCorner(next, way, nextWay, round, (low, high), OutpostStuff.Printed, own);
         }
     }
 
@@ -223,8 +247,8 @@ internal sealed class OutpostHouse
         shell.Four(first, first + 1, first + 2, first + 3, false);
     }
 
-    /// <summary>The ground wall under one side: down below the ground wherever that is, and no higher at a door.</summary>
-    private void Foot(OutpostSide side, float up, float @out)
+    /// <summary>How far down a side has to go to be in the ground all along.</summary>
+    private float LowestAt(OutpostSide side)
     {
         var (foot, way, length) = At(side);
         var low = -1f;
@@ -233,6 +257,15 @@ internal sealed class OutpostHouse
             var here = Corner + foot + (way * at);
             low = Math.Min(low, shell.GroundAt(here.X, here.Z) - Floor - 0.4f);
         }
+
+        return low;
+    }
+
+    /// <summary>The ground wall under one side: down below the ground wherever that is, and no higher at a door.</summary>
+    private void Foot(OutpostSide side, float up, float @out)
+    {
+        var (foot, way, length) = At(side);
+        var low = LowestAt(side);
 
         // Where a door goes down to the floor there is none of it over that.
         var doors = Of(side).Where(h => h.Up < up).OrderBy(h => h.Along).ToArray();
