@@ -38,27 +38,33 @@ public static class GuiMatch
 
         // A server that is silent tells of no one: who saw or aimed a while ago may not any longer. One who is down can do
         // nothing here.
-        var (silent, downed) = (sees.Word?.Kind == WordKind.Silent, sees.Suit?.Body == BodyState.Downed);
-        var target = silent ? null : TargetOf(sees);
-        var countdown = downed ? null : CountdownOf(sees);
+        var state = sees.Suit?.Body == BodyState.Downed ? Own(sees) with { Word = sees.Word ?? new Word(WordKind.Down) } : WithWhatToDo(sees, Own(sees));
+        state = sees.Word?.Kind == WordKind.Silent ? state : state with { Notice = NoticeOf(sees), AimedAt = AimedAtOf(sees), Target = TargetOf(sees) };
+        return state with { InHand = InHandOf(sees, state.Countdown is null ? state.Target : null) };
+    }
+
+    // What the player can do where they stand, and what counts down there.
+    private static GuiState WithWhatToDo(ClientSees sees, GuiState own) => own with
+    {
+        Thing = ThingNear(sees)?.Recipe,
+        Silo = SiloOf(sees),
+        Comrade = ToGive(sees) is { } gives ? new(gives.To.Place, CellThings.KindOf(gives.Thing.Recipe)) : null,
+        Countdown = CountdownOf(sees),
+    };
+
+    // What is the player's own wherever they are.
+    private static GuiState Own(ClientSees sees)
+    {
         var chosen = ChosenIn(sees)?.Id;
         return new GuiState
         {
-            InHand = InHandOf(sees, countdown is null ? target : null),
             InHandChanged = sees.NowMs - sees.InHandChangedAtMs < ChangedForMs,
             Carried = [.. sees.Carried.Select(c => new Carried(c.Recipe, c.Place, c.ChargeWh, sees.BagOpen && c.Id == chosen))],
             Coming = ComingOf(sees),
             BagOpen = sees.BagOpen,
-            Thing = downed ? null : ThingNear(sees)?.Recipe,
-            Silo = downed ? null : SiloOf(sees),
-            Comrade = !downed && ToGive(sees) is { } gives ? new(gives.To.Place, CellThings.KindOf(gives.Thing.Recipe)) : null,
-            Countdown = countdown,
             AlarmSounds = sees.Job?.Alarm ?? false,
             Conditions = Conditions.Of(sees.Night, sees.Weather),
-            Notice = silent ? null : NoticeOf(sees),
-            AimedAt = silent ? null : AimedAtOf(sees),
-            Target = target,
-            Word = sees.Word ?? (downed ? new Word(WordKind.Down) : null),
+            Word = sees.Word,
             KeysElsewhere = sees.KeysElsewhere,
             CanHandOver = sees.CanHandOver,
             Suit = sees.Suit,
@@ -201,10 +207,15 @@ public static class GuiMatch
             SecondsDone = step is null ? 0 : SecondsDone(sees, job, step, way),
             BreaksLock = kind == JobKind.Breaching && job.LockNow is not null && (step?.Breaks(way) ?? false),
             NeedsTwo = job.Step is not null && step is { Hands: > 1 } && !job.Working,
-            Party = job.Step is null ? null : new Party(JobText.DoneOf(job), job.OthersOn, sees.Others.Any(o => JobText.Shows(true, o.XCm, o.ZCm))),
-            SomeoneHears = step is not null && sees.Others.Any(o => Safely.Hears(step, o.XCm, o.ZCm)),
+            Party = PartyOf(sees, job),
+            SomeoneHears = SomeoneHears(sees, step),
         });
     }
+
+    private static bool SomeoneHears(ClientSees sees, JobStep? step) => step is not null && sees.Others.Any(o => Safely.Hears(step, o.XCm, o.ZCm));
+
+    private static Party? PartyOf(ClientSees sees, JobNow job) =>
+        job.Step is null ? null : new Party(JobText.DoneOf(job), job.OthersOn, sees.Others.Any(o => JobText.Shows(true, o.XCm, o.ZCm)));
 
     // How the work stands: who holds it, what holds it up, and what it has brought.
     private static SiloHere WithWork(ClientSees sees, JobNow job, SiloHere silo) => silo with

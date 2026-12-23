@@ -92,8 +92,13 @@ public partial class Match
             screen.Follow(TargetAt());
         }
 
+        KeyE();
+    }
+
+    private void KeyE()
+    {
         // The old screen has the key for itself; it is followed all the same, so that a hold of it is no press here later.
-        var offered = oldScreen ? GuiDo.Wait : screen.EDoes;
+        var offered = oldScreen ? GuiDo.Wait : screen!.EDoes;
         var does = eKey.Look(hasControls && welcome is not null && Input.IsActionPressed("pick_up"), offered, screenState.Countdown is not null);
         if (does != GuiDo.None)
         {

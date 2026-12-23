@@ -54,7 +54,13 @@ public static partial class GuiNow
                 GuiWords.CountdownPackedWhy(countdown.Kind, run, near, swaps, key));
         }
 
-        // Without the answer only the quiet way ends it, and only the one whose step it is can choose the way.
+        return OfNoAnswer(state, countdown, tool, where);
+    }
+
+    // Without the answer only the quiet way ends it, and only the one whose step it is can choose the way.
+    private static Draft OfNoAnswer(GuiState state, Countdown countdown, ThingKind tool, ToolWhere where)
+    {
+        var (run, near) = (RunOf(state, countdown), state.Silo?.Party?.Near ?? false);
         (string Known, string Full) lacks = where switch
         {
             ToolWhere.NotPacked => (GuiWords.Without(tool), GuiWords.NotPacked(tool)),
@@ -67,17 +73,13 @@ public static partial class GuiNow
 
     private static Draft Counts(GuiState state, Countdown countdown, WayOut? wayOut, (string Known, string Full)? cause, string why)
     {
-        var run = RunOf(state, countdown);
-        var others = run == CountdownRun.OtherWorks;
-        var whose = others ? GuiWords.ComradesStep(countdown.Kind) : null;
-        var paused = run == CountdownRun.Waits ? GuiWords.Paused : null;
-        var ways = !others && MayWork(state.Silo);
+        var way = RunOf(state, countdown) != CountdownRun.OtherWorks && MayWork(state.Silo) ? state.Silo!.Way : (WorkWay?)null;
         var item = new GuiItem(
             GuiKind.Countdown,
             GuiPlace.BottomMiddle,
             wayOut?.Key ?? string.Empty,
             GuiWords.Danger(countdown),
-            AtMost(whose, paused, cause?.Known, ways ? WorkWays.Name(state.Silo!.Way) : null),
+            FactsOf(state, countdown, cause?.Known, way is { } w ? WorkWays.Name(w) : null),
             why,
             ShareOf(countdown))
         {
@@ -85,19 +87,33 @@ public static partial class GuiNow
             Action = wayOut?.Known ?? string.Empty,
             KeyDoes = wayOut?.Does ?? GuiDo.None,
             Does = DoesWhileCounting(state, countdown),
-            HasWays = ways,
+            HasWays = way is not null,
         };
+        return new(InFewWords(item), item with
+        {
+            Facts = FactsOf(state, countdown, cause?.Full, way is { } full ? GuiWords.WayFull(full) : null),
+            Reach = GuiWords.DangerReachFull(countdown.Kind, state.Conditions),
+            Action = wayOut?.Full ?? item.Action,
+        });
+    }
+
+    // Whose it is, that it waits, what stands in the way of ending it, and the way chosen: the first of them.
+    private static IReadOnlyList<string> FactsOf(GuiState state, Countdown countdown, string? cause, string? way) => RunOf(state, countdown) switch
+    {
+        CountdownRun.OtherWorks => AtMost(GuiWords.ComradesStep(countdown.Kind), cause, way),
+        CountdownRun.Waits => AtMost(GuiWords.Paused, cause, way),
+        _ => AtMost(cause, way),
+    };
+
+    // The last facts go when there is no room for them on what is known.
+    private static GuiItem InFewWords(GuiItem item)
+    {
         while (item with { Why = null } is { Words: > CardWordsKnownAtMost, Facts.Count: > 0 })
         {
             item = item with { Facts = [.. item.Facts.SkipLast(1)] };
         }
 
-        return new(item, item with
-        {
-            Facts = AtMost(whose, paused, cause?.Full, ways ? GuiWords.WayFull(state.Silo!.Way) : null),
-            Reach = GuiWords.DangerReachFull(countdown.Kind, state.Conditions),
-            Action = wayOut?.Full ?? wayOut?.Known ?? string.Empty,
-        });
+        return item;
     }
 
     private static IReadOnlyList<string> AtMost(params string?[] facts) => [.. Said(facts).Take(FactsAtMost)];
