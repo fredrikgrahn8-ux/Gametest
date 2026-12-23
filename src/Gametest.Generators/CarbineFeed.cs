@@ -95,6 +95,19 @@ public sealed record FeedRemoval(Vector3 Hand, IReadOnlyList<FeedStep> Steps)
 }
 
 /// <summary>What a feed tells beside its form and its wear: where it goes in, what the frame gives way with for it, and how it comes out.</summary>
+/// <remarks>
+/// <para><b>To make a feed or a grip</b> is to make a file of its own, one entry in <see cref="CarbineLibrary.All"/> and its key in the tests' list of the released.</para>
+/// <list type="bullet">
+/// <item>It is made of <c>m.Places</c> (<see cref="WeaponPlaces"/>) and never of a frame's own numbers, for it is to fit both weapons. What rooms it has is in <see cref="CarbineJoint"/>.</item>
+/// <item>A feed's own well is a body called <c>magazine well</c>: any other name is in the hand's way on the shortest receiver. What comes in aslant begins outside the side, for inside it the bolt goes.</item>
+/// <item><see cref="Removal"/> is tried in strides of 12 mm, hand and all; at the last step what <see cref="Moves"/> must be free of what it sat in.</item>
+/// <item>A grip's body that the hand closes on is called <c>grip</c>, begins in the underside, and holds the end of the trigger's guard. One that leans otherwise than the measures say, or is held lower, tells so.</item>
+/// <item>What the finish decides is told with <see cref="FinishedAs"/>. Brass is for cartridges and contacts, and nothing shines.</item>
+/// <item>Where it cannot be, <see cref="CarbineFit"/> says so by itself, in words, and which hold the hand has. Only what the form does not show is refused by the part, as a bolt that is too short.</item>
+/// <item>At most 1,500 triangles for a feed and 1,000 for a grip; as many in every size, but for cartridges that are counted.</item>
+/// </list>
+/// <para>One of each way in plain boxes is in the tests' <c>CarbinePlainFeeds</c>, to begin from.</para>
+/// </remarks>
 /// <param name="Way">Where it goes in.</param>
 public sealed record CarbineFeed(FeedWay Way)
 {

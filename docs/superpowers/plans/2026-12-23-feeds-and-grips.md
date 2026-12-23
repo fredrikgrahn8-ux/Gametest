@@ -21,7 +21,7 @@ Length, butt, both hands' points, the sight line and the weight, all from the re
 
 ## Task 1: Outlines first, and the owner chooses
 
-- [ ] Eight feeds and five grips as simple bodies on the standard carbine, the heavy one and the rifle: the outline in one grey from the side, and in the figure's hands from the front and from the player's place. No wear, no detail; thrown away afterwards. One sheet, each with a number, a name and one line on how it works.
+- [x] Eight feeds and five grips as simple bodies on the standard carbine, the heavy one and the rifle: the outline in one grey from the side, and in the figure's hands from the front and from the player's place. No wear, no detail; thrown away afterwards. One sheet, each with a number, a name and one line on how it works.
 
 | # | Feed | How it works | What it changes |
 |---|---|---|---|
@@ -56,7 +56,7 @@ What follows from "all":
 
 ## Task 2: The two slots, without a change
 
-- [ ] Tests first: all older mixes the same to the bit; a feed and a grip made only in a test fit every mix; joints, rooms and the ways out held by rules; old lines read as before.
+- [x] Tests first: all older mixes the same to the bit; a feed and a grip made only in a test fit every mix; joints, rooms and the ways out held by rules; old lines read as before.
 
 ## Task 3: All of them, in three parts
 
@@ -65,11 +65,16 @@ What follows from "all":
 - 3c: the hand's other hold, then feeds 4 and 8 and grip 3
 
 
-- [ ] Each with wear by cause, looked at three times, in the hands too: the hands' hold must close on every grip, and the left arm be free of a feed from the side.
+- [x] Each with wear by cause, looked at three times, in the hands too: the hands' hold must close on every grip, and the left arm be free of a feed from the side.
 
 ## Task 4: Examples and hand-over
 
-- [ ] The six examples get feeds and grips of their own (the standard keeps its own); a fresh eye says whether they are now different weapons or one with kits; review; draft.
+- [x] The six examples get feeds and grips of their own (the standard keeps its own).
+- [ ] A fresh eye says whether they are now different weapons or one with kits; review; draft.
+
+**Built on 23 December 2026.** What differs from above: the rifle's most triangles went from 5,000 to 7,000 as the carbine's did. A bolt that is pulled by hand cannot fetch from behind the grip, so 4 is for the carbine only. The hand's other hold is
+chosen by itself where it frees an arm (2 on short carbines). The six examples have feeds and grips of their own, but for the standard; three new ones, *close*, *cell* and *field*, show the pair, the cell and the strips. An older
+line that told all its parts still opens what it did.
 
 ## Left for later
 How many rounds, how fast a change goes, what a side feed does to how one lies in cover: rules, and the owner's. The change itself as a movement.
