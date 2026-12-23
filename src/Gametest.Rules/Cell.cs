@@ -13,7 +13,7 @@ namespace Gametest.Rules;
 /// The authoritative world state of one cell server's players, and read copies (shadows) of its neighbours'
 /// players near the border, without a network. Not thread-safe: the cell server calls it from one loop.
 /// </summary>
-public sealed class Cell
+public sealed partial class Cell
 {
     /// <summary>
     /// A neighbour's shadows are dropped when they are more than this many turns older than the tick. A live
@@ -2119,7 +2119,7 @@ public sealed class Cell
     public Welcome Join(int playerId, State place, string serverCommit, byte placeNumber = 0, HelmetKind helmet = HelmetKind.Simple)
     {
         Add(playerId, new Member(place, null, placeNumber, helmet, Condition.Fresh, 0, new TurnCredit(Turn)));
-        return new Welcome(playerId, Turn, place, serverCommit, (byte)helmet, DayMs, DayFixed, (byte)Weather, WorkSites, Silo);
+        return new Welcome(playerId, Turn, place, serverCommit, (byte)helmet, DayMs, DayFixed, (byte)Weather, WorkSites, Silo, Outpost);
     }
 
     /// <summary>
@@ -2644,6 +2644,7 @@ public sealed class Cell
             if (player is { ShotTarget: > 0, ShotDamage: > 0, ShotTurn: > 0 }
                 && members.TryGetValue(player.ShotTarget, out var hit)
                 && (long)Turn < (long)player.ShotTurn + ShadowLifetimeTurns
+                && !InTown(hit.State)
                 && takenShots.Add((player.PlayerId, player.ShotTurn)))
             {
                 taken.Add(new Shot(player.PlayerId, player.ShotTarget, player.ShotDamage, Hit(player.ShotTarget, hit, player.PlayerId, player.ShotDamage)));
@@ -2791,9 +2792,15 @@ public sealed class Cell
     /// For <see cref="AimedShot.ShowsForTurns"/> turns from the shot's turn the shooter counts as running, to the others'
     /// perception and to locks on it.
     /// </para>
+    /// In a world with the outpost no shot is fired by, or at, anyone in town (<see cref="BarredFromShooting"/>).
     /// </summary>
     public Shot? Fire(int shooterId)
     {
+        if (BarredFromShooting(shooterId))
+        {
+            return null;
+        }
+
         if (!members.TryGetValue(shooterId, out var shooter) || !locks.TryGetValue(shooterId, out var held))
         {
             return null;
@@ -2856,8 +2863,8 @@ public sealed class Cell
         : turn <= shotTurn ? 0
         : (int)Math.Min(turn - shotTurn, int.MaxValue);
 
-    private static You YouOf(Member member) =>
-        new((byte)member.Condition.Suit, (byte)member.Condition.Body, (byte)Math.Min(member.HitDamage, byte.MaxValue), member.Sensors, member.Signature);
+    private You YouOf(Member member) =>
+        new((byte)member.Condition.Suit, (byte)member.Condition.Body, (byte)Math.Min(member.HitDamage, byte.MaxValue), member.Sensors, member.Signature, ZoneOf(member.State));
 
     // A runner's footstep: at its place and heading, with the heat and vibration of its signature as of this turn's
     // decision (a downed member is still, so it lays none).

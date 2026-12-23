@@ -35,7 +35,8 @@ public partial class BorderView : MeshInstance3D
         }
         """;
 
-    private static readonly Color LineColour = new(1f, 0.15f, 0.75f);
+    /// <summary>The line's colour; set before the first <see cref="Replace"/>.</summary>
+    public Color Colour { get; init; } = new(1f, 0.15f, 0.75f);
 
     /// <summary>
     /// Replaces whatever was drawn with the given segments (centimetres), each cut to the square of
@@ -58,7 +59,7 @@ public partial class BorderView : MeshInstance3D
         }
 
         var material = new ShaderMaterial { Shader = new Shader { Code = ShaderCode } };
-        material.SetShaderParameter("colour", LineColour);
+        material.SetShaderParameter("colour", Colour);
         var mesh = new ImmediateMesh();
         mesh.SurfaceBegin(Mesh.PrimitiveType.Triangles, material);
         foreach (var (from, to) in lines)

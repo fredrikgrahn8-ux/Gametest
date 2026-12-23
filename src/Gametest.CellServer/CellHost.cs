@@ -1404,7 +1404,12 @@ public sealed class CellHost
                     }
                     else if (fromClient is Fire)
                     {
-                        if (cell.Fire(envelope.PlayerId) is { } shot)
+                        if (cell.BarredFromShooting(envelope.PlayerId))
+                        {
+                            log.WriteLine($"{envelope.PlayerId} did not shoot: town");
+                            toPlayers.Add((envelope.PlayerId, true, new Told((byte)ToldWhat.NoShotsInTown)));
+                        }
+                        else if (cell.Fire(envelope.PlayerId) is { } shot)
                         {
                             LogShot(shot, "shot");
                         }

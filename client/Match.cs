@@ -59,6 +59,7 @@ public partial class Match : Node3D
     private CoarseView coarse = null!;
     private WorkSiteView workSites = null!;
     private SiloView silo = null!;
+    private OutpostHud outpost = null!;
     private TraceView traces = null!;
     private CrateView crates = null!;
     private Label controlsLine = null!;
@@ -300,6 +301,9 @@ public partial class Match : Node3D
         AddChild(workSites);
         silo = new SiloView { Name = "Silo", Visible = false };
         AddChild(silo);
+        outpost = new OutpostHud { Name = "Outpost" };
+        AddChild(outpost);
+        outpost.Build(GetNode("Hud"));
         controlsLine = new Label
         {
             Text = "A click or F1 in the other window, or Back on the gamepad there, gives the controls here",
@@ -869,6 +873,7 @@ public partial class Match : Node3D
         coarse.Refresh(OwnFeet());
         workSites.Place(OnGround);
         silo.Place(OnGround);
+        outpost.Refresh(OnGround, groundReady, now);
 
         Hitch(delta);
 
@@ -1637,6 +1642,9 @@ public partial class Match : Node3D
             case AbilityUsed used when welcome is not null:
                 ShowAbilityUsed(used);
                 break;
+            case Told when welcome is not null:
+                outpost.Take(message);
+                break;
             case ServerFigures:
                 // The cell server's load figures are for the bots' measurement 1; the game has no use for them.
                 break;
@@ -1804,6 +1812,7 @@ public partial class Match : Node3D
         }
 
         buoys.Show(you);
+        outpost.ShowYou(you);
         ShowSensorLine(you);
         var text = PerceptionText.SuitLine(you.Suit, you.Body);
         if (text != suitLine.Text || !suitLine.Visible)
@@ -2341,6 +2350,7 @@ public partial class Match : Node3D
         }
         workSites.Visible = w.WorkSites;
         silo.Visible = w.Silo;
+        outpost.OnWelcome(w);
         dayClock.Sample(w.DayMs, w.DayFixed, (long)Time.GetTicksMsec());
         weather = w.Weather;
         roster = new Roster(w.PlayerId);

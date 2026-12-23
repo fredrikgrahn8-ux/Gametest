@@ -5,7 +5,7 @@ namespace Gametest.Rules.Protocol;
 /// <summary>Constants both sides of the wire agree on.</summary>
 public static class Protocol
 {
-    public const int Version = 26;
+    public const int Version = 27;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
 
@@ -51,6 +51,7 @@ public readonly record struct State(
 [UnionTag(typeof(UseAbility), 23)]
 [UnionTag(typeof(AbilityUsed), 24)]
 [UnionTag(typeof(DoSafely), 25)]
+[UnionTag(typeof(Told), 26)]
 public interface IMessage
 {
 }
@@ -86,7 +87,8 @@ public sealed record PlayerState(
 /// Server to client, reliable: the answer to a login. <paramref name="Helmet"/> is the player's own helmet, a
 /// <c>Gametest.Logic.HelmetKind</c> as a byte: 0 simple, 1 sensor. <paramref name="DayMs"/> is the time of day, in
 /// milliseconds into the four-hour day (<c>Gametest.Rules.DayClock</c>), and <paramref name="DayFixed"/> whether the
-/// preset pins it, so the client does not run it on.
+/// preset pins it, so the client does not run it on. <paramref name="Outpost"/> is whether the world has the outpost and
+/// its zones.
 /// </summary>
 [MessagePackObject]
 public sealed record Welcome(
@@ -99,7 +101,8 @@ public sealed record Welcome(
     [property: Key(6)] bool DayFixed = false,
     [property: Key(7)] byte Weather = 0,
     [property: Key(8)] bool WorkSites = false,
-    [property: Key(9)] bool Silo = false) : IMessage;
+    [property: Key(9)] bool Silo = false,
+    [property: Key(10)] bool Outpost = false) : IMessage;
 
 /// <summary>
 /// One other player's state in a <see cref="WorldState"/>: <paramref name="NoticesYou"/> is how this other takes in
@@ -171,7 +174,8 @@ public sealed record WorldState(
 /// <c>Gametest.Logic.BodyState</c> as a byte: 0 healthy, 1 damaged, 2 downed), and the damage of the hits that
 /// landed on the receiver in this turn, 0 for none. The sensor notices say what each buoy noticed of the receiver, and
 /// the signature is the receiver's own pace, ground and channel strengths behind them. A lost world state only loses
-/// the flash: the next one has the suit.
+/// the flash: the next one has the suit. <paramref name="Zone"/> is the zone the receiver stands in, a
+/// <c>Gametest.Logic.Outposts.Zone</c> as a byte, every turn; null in a world without zones.
 /// </summary>
 [MessagePackObject]
 public sealed record You(
@@ -179,7 +183,8 @@ public sealed record You(
     [property: Key(1)] byte Body,
     [property: Key(2)] byte HitDamage,
     [property: Key(3)] SensorNotice[]? Sensors = null,
-    [property: Key(4)] OwnSignature? Signature = null);
+    [property: Key(4)] OwnSignature? Signature = null,
+    [property: Key(5)] byte? Zone = null);
 
 /// <summary>
 /// What one sensor of the world noticed of the receiver at its last verdict: the sensor's id, and the channels it
