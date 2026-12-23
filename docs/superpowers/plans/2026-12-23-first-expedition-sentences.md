@@ -16,7 +16,7 @@ Left starts 7 m outside the gate and Right 13 m inside it, facing each other. Th
 | 2 | Left: W past the gate, then S back out, twice | the words change at the white line, each time |
 | 3 | Left outside: Tab, wait 3 s, then 1 | `no shots in town`: Right stands in town |
 | 4 | Left inside: 1 | `no shots in town` |
-| 5 | F1, walk Right out past the gate and 10 m on; F1, walk Left out too; Tab, wait 5 s, then 1 | the shot is fired: Right loses some of its suit |
+| 5 | F1, walk Right out past the gate and 10 m on; F1, walk Left out too, wait 5 s, then 1: the mark from row 3 still holds, so no Tab | the shot is fired: Right loses some of its suit |
 
 ```gherkin
 Feature: Town and free land
@@ -95,7 +95,7 @@ Both start 7 m from the board with 450 ore.
 
 | # | Do | See |
 |---|---|---|
-| 1 | Left: W to the box `board`, read | 400 ore at 80 Wh, *because* the furnace takes 400 and the store holds 0: the harvester in the valley fell silent with its silo full, 790 m to the north-east |
+| 1 | Left: W to the box `board`, read | 400 ore at 80 Wh, *because* the furnace takes 400 and the store holds 0: the harvester in the valley fell silent, and its silo still holds 100 (the other 900 is what you two were handed), 790 m to the north-east |
 | 2 | E | `the order is yours` |
 | 3 | F1; Right: W to the board, read, E | `player 1 has taken it`, and E says `another has taken the order` |
 | 4 | F1; Left: E once | `delivered 100 ore for 8.0 cells: 300 short`; the card says 100 delivered, and the foundry's store holds 100 |
@@ -210,58 +210,64 @@ Feature: What goes with me and what stays
     Then all four things lie in it
 ```
 
-## E7: the expedition (`expedition`, half an hour)
+## E7: the expedition (`expedition`, about 20 minutes)
 
-The time is 16:40 when the server starts, and the sun sets at 18:00, thirteen minutes later. It rains until 17:10. Both
-start at the board. One person walks one window at a time; the second hand is needed only at the lift.
+The time stands at 17:10, in rain, until the first of you leaves town: read and choose for as long as you like. From then the
+rain gives over in two and a half minutes and the sun sets, at 18:00, in eight. Both start at the board. **T** asks the other window's player to come along, and T again to stay: one person walks each way once. It stops when
+you go to its window, so press T again after F1.
 
 | Leg | Do |
 |---|---|
-| 1. Read | Left: the board, read, E |
-| 2. Gear up | Left: the locker, E, 1, 2, E, H. F1. Right: the locker, E, 2, 3, E, H |
-| 3. Out | Right, then Left: out by the gate and straight for the word `silo`. Shift runs, and a runner is heard even in the rain |
-| 4. The work | as in the plays of the silo: the casing in one window, then the lock and the vessel in one each, then both hold F for the lift |
-| 5. Home | Left, then Right: back towards the gate, after sunset. Straight past the buoy, or round it; read what it says |
+| 1. Read | Left: T, then to the board, read, E |
+| 2. Gear up | Left: the locker, E, 1, 2, E, H. F1. Right: the locker, E, 2, 3, E, H. F1 |
+| 3. Out | Left: T, out by the gate and straight for the word `silo`. Right comes along |
+| 4. The work | F1 and a few steps, so that both stand at the silo. Then as in the plays of the silo: the casing in one window, the lock and the vessel in one each, then both hold F for the lift |
+| 5. Home | T in the window you are in. Half way a line of low lights lies across the valley: through a gap or round the end, at a walk (W) or a creep (Ctrl and W) |
 | 6. Value | Left: the board, E four times. Right: the counter, E until she stops |
 
 ```gherkin
 Feature: The first expedition
 
-  Scenario: Out unheard
-    Given the preset expedition and the order taken
-    When I walk straight from the gate to the silo in the rain
-    Then the valley buoy does not notice me
+  Scenario: My comrade comes along
+    Given the preset expedition and me in the left window
+    When I press T and walk to the silo
+    Then the right window's player walks some metres behind me the whole way, and stops when I stop
 
-  Scenario: The ore is heavy
-    Given the vessel lifted aboard by both
-    When I walk with 500 ore
-    Then I carry 20 kilograms more and walk slower than on the way out
+  Scenario: Out unheard
+    Given both of us with two things each, however long we stayed in town
+    When we walk out through a gap in the line of lights
+    Then it rains as we leave and has stopped when the work begins, and no light turns orange
 
   Scenario: The same way home is heard
-    Given the sun gone down and 500 ore with me
-    When I walk straight back past the buoy
-    Then it says when and where the valley buoy heard me, and with how much ore
+    Given the sun gone down and 500 ore with each of us
+    When I walk straight on past the valley buoy
+    Then it turns orange, it says when and where it heard me, and the other window says whom it calls out
 
-  Scenario: The way round is not
-    Given the other window with its 500 ore
-    When I walk home 70 metres to the side of the buoy
-    Then the buoy does not notice me
+  Scenario: Creeping through is not
+    Given the line of lights ahead and my comrade behind me
+    When I creep through the middle of a gap, from well before the lights to well after
+    Then no light turns orange, for either of us
 
   Scenario: I am paid
     Given my ore at the board
     When I press E until the order is filled
-    Then I have 32 cells, and the rest goes to the buyer for what she gives
+    Then I have 32 cells
+
+  Scenario: Not all of it can be sold
+    Given the other window with its 500 ore at the counter
+    When I press E until she stops
+    Then she has taken 377 ore for all her cells, and what is left stays with me
 
   Scenario: What the evening gave
     Given the last deal done
     When I step back from the counter
-    Then I read what I delivered, what I sold, what is on my account, and who noticed me
+    Then I read what I delivered, what I sold, what is on my account, and how many times the buoys noticed me
 
-  Scenario: Six legs in half an hour
+  Scenario: The way home was the tense part
     Given both windows home
-    When I look at the clock
-    Then about half an hour has gone, and the way home was the tense part
+    When I think back on the evening
+    Then the line of lights was where I held my breath
 ```
 
-**To feel for:** whether the way home is tense when nothing follows from being heard; whether 2 min 45 s is long enough
-to be a journey and short enough to walk twice; whether 100 ore a press is a decision or a chore.
+**To feel for:** whether the line is tense when nothing follows from being heard; whether half a minute's creep is a price or
+a formality; whether one ever goes round; whether the comrade is ever in the way.
