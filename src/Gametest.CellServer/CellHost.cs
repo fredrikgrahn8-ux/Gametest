@@ -796,7 +796,7 @@ public sealed class CellHost
                     bookings.Add(booking, now);
                 }
 
-                await log.WriteLineAsync($"the buyer starts with {OutpostText.Cells(Gametest.Logic.Outposts.Buyer.TreasuryWh)} in the ledger").ConfigureAwait(false);
+                await log.WriteLineAsync($"the buyer starts with {OutpostText.Cells(Gametest.Logic.Outposts.Buyer.TreasuryWh)} in the ledger, and {OutpostText.Cells(Gametest.Logic.Outposts.FoundryOrder.PayWh)} are set aside for the foundry's order").ConfigureAwait(false);
             }
         }
 
@@ -1344,7 +1344,7 @@ public sealed class CellHost
 
                 break;
             case IncomingKind.State:
-                // Everything a client sends comes on this subject: its states, and Mark, ClearMark, Fire, PickUp, PutDown, GiveThing, PlaceThing, UseAbility, DoSafely and SellOre.
+                // Everything a client sends comes on this subject: its states, and Mark, ClearMark, Fire, PickUp, PutDown, GiveThing, PlaceThing, UseAbility, DoSafely, SellOre, TakeOrder and DeliverOre.
                 if (TryDecodeEnvelope(item.Data) is { } envelope && TryDecodeFromClient(envelope.Payload) is { } fromClient)
                 {
                     // The route still leads here: a hand-over kept for the player is not yet known to be adopted.
@@ -1448,6 +1448,14 @@ public sealed class CellHost
                     else if (fromClient is SellOre)
                     {
                         Deal(envelope.PlayerId, cell.TrySell(envelope.PlayerId, new BookedBy(server, fence), turn), toPlayers);
+                    }
+                    else if (fromClient is TakeOrder)
+                    {
+                        Deal(envelope.PlayerId, cell.TryTakeOrder(envelope.PlayerId, new BookedBy(server, fence), turn), toPlayers);
+                    }
+                    else if (fromClient is DeliverOre)
+                    {
+                        Deal(envelope.PlayerId, cell.TryDeliver(envelope.PlayerId, new BookedBy(server, fence), turn), toPlayers);
                     }
                     else if (fromClient is DoSafely ask)
                     {

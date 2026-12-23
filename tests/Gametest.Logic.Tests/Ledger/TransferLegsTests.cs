@@ -108,4 +108,41 @@ public class TransferLegsTests
         Assert.Equal("actor:buyer", LedgerAccount.Actor("buyer"));
         Assert.Equal(BookOutcome.Invalid, Transfer.Check(new("c", "player:1", "actor:buyer", 1, "x", "crate-1")));
     }
+
+    [Fact]
+    public void AnOrdersPaperIsOneHeldByOneAndWrittenOnce()
+    {
+        var book = Book();
+        Assert.Equal(BookOutcome.Booked, book.Book(new("pay", "source:world-capital", "order:1", 800, "x")));
+        Assert.Equal(BookOutcome.Booked, book.Book(new("hang", "source:world-written", "order:1", 1, "x", "order-1")));
+        Assert.Equal(BookOutcome.Duplicate, book.Book(new("hang-again", "source:world-written", "order:1", 1, "x", "order-1")));
+
+        Assert.Equal(BookOutcome.Booked, book.Book(new("take", "order:1", "player:1", 1, "x", "order-1")));
+        Assert.Equal(BookOutcome.Lacking, book.Book(new("take-2", "order:1", "player:2", 1, "x", "order-1")));
+
+        Assert.Contains(new LedgerHolding("player:1", "order-1", 1), book.Holdings());
+        Assert.Contains(new LedgerHolding("order:1", "cells", 800), book.Holdings());
+        Assert.Empty(book.Things());
+    }
+
+    [Theory]
+    [InlineData("order:1", "player:1", 5, "ore")]
+    [InlineData("player:1", "order:1", 1, "crate-1")]
+    [InlineData("player:1", "actor:buyer", 1, "order-1")]
+    [InlineData("player:1", "ground", 1, "order-1")]
+    [InlineData("player:1", "player:2", 2, "order-1")]
+    public void AnOrderHoldsItsPayAndItsPaperOnly(string from, string to, long amount, string asset) =>
+        Assert.Equal(BookOutcome.Invalid, Transfer.Check(new("k", from, to, amount, "x", asset)));
+
+    [Fact]
+    public void AnOrdersAccountHasAnId()
+    {
+        Assert.True(LedgerAccount.TryParse("order:12", out var account));
+        Assert.Equal((AccountKind.Order, "12", "order:12"), (account.Kind, account.Name, account.ToString()));
+        Assert.False(LedgerAccount.TryParse("order:0", out _));
+        Assert.Equal("order:1", LedgerAccount.Order(1));
+        Assert.Equal("order-1", LedgerAssets.Paper(1));
+        Assert.False(LedgerAssets.IsThing("order-1"));
+        Assert.True(LedgerAssets.IsSingle("order-1") && LedgerAssets.IsSingle("crate-1") && !LedgerAssets.IsSingle("ore"));
+    }
 }

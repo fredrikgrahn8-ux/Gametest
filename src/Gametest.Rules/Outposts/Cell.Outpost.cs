@@ -6,7 +6,8 @@ using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules;
 
-// The outpost's rules in the cell: the zones, what each player holds of ore and cells, and the buyer at the counter. The
+// The outpost's rules in the cell: the zones, what each player holds of ore and cells, the buyer at the counter, and the
+// foundry's order on the board. The
 // zones are pure functions of the place, so every cell server says the same. What is held is the ledger's: the cell keeps
 // copies, corrected by every answer to the things request, and changes a copy itself only when its own booking is answered.
 public sealed partial class Cell
@@ -18,12 +19,16 @@ public sealed partial class Cell
     private (long TreasuryWh, long StoreOre)? buyer;
     private uint? buyerAt;
 
+    // The order as this cell knows the ledger, and the turn it last changed that itself; null before the ledger has told.
+    private (long PayLeftWh, OrderNow Now)? order;
+    private uint? orderAt;
+
     // Whether an answer with the holdings has been taken: from then on the ledger says what each holds.
     private bool holdingsTaken;
 
     /// <summary>
     /// Whether the world has the outpost (<see cref="Gametest.Logic.Outposts.Outpost"/>): every <see cref="Welcome"/> says
-    /// so, every <see cref="You"/> tells the zone, no shot is fired in town, and the buyer buys. The cell server sets it
+    /// so, every <see cref="You"/> tells the zone, no shot is fired in town, the buyer buys, and the foundry's order hangs on the board. The cell server sets it
     /// from the preset's <c>"outpost"</c>; false by default, so a cell that is not told has none of it, as before.
     /// </summary>
     public bool Outpost { get; init; }
@@ -77,7 +82,7 @@ public sealed partial class Cell
             return (null, Tell(ToldWhat.OutOfReach));
         }
 
-        if (HoldingsOnTheirWay(playerId) || deals.Values.Any(d => d.What == ToldWhat.Sold) || buyer is not { } now)
+        if (HoldingsOnTheirWay(playerId) || AtCounter || buyer is not { } now)
         {
             return (null, Tell(ToldWhat.OneAtATime));
         }
@@ -99,10 +104,92 @@ public sealed partial class Cell
     }
 
     /// <summary>
+    /// A member asks to take the order at the board. Returns the booking of its paper, on its way until
+    /// <see cref="SettleDeal"/>, or what to tell instead, in this order: the board is out of reach; a deal of this member or
+    /// at the board is on its way, or the ledger has not told of the order yet; the order is filled, this member's already,
+    /// or another's. Ignored as <see cref="TrySell"/>.
+    /// </summary>
+    /// <param name="playerId">The player.</param>
+    /// <param name="by">This cell server and its fencing number.</param>
+    /// <param name="turn">The turn.</param>
+    /// <returns>The booking or the answer; neither when the press is ignored.</returns>
+    public (BookRequest? Booking, Told? Told) TryTakeOrder(int playerId, BookedBy by, uint turn)
+    {
+        if (!ActsAtOutpost(playerId, out var member))
+        {
+            return default;
+        }
+
+        if (BoardRefuses(playerId, member) is { } refused)
+        {
+            return (null, Tell(refused));
+        }
+
+        if (order!.Value.Now.Taker != OrderNow.NoOne)
+        {
+            return (null, Tell(order.Value.Now.Taker == playerId ? ToldWhat.OrderIsYours : ToldWhat.OrderIsTaken));
+        }
+
+        var booking = OutpostBookings.TakeOrder(playerId, by, turn);
+        deals[booking.Key] = new Deal(playerId, ToldWhat.OrderIsYours, 0, 0);
+        return (booking, null);
+    }
+
+    /// <summary>
+    /// A member asks to deliver ore on the order at the board (<see cref="FoundryOrder.Takes"/>). Returns the booking, on its
+    /// way until <see cref="SettleDeal"/>, or what to tell instead: as <see cref="TryTakeOrder"/> up to the filled order;
+    /// then the order is another's, or no one has taken it; then no ore is carried.
+    /// </summary>
+    /// <param name="playerId">The player.</param>
+    /// <param name="by">This cell server and its fencing number.</param>
+    /// <param name="turn">The turn.</param>
+    /// <returns>The booking or the answer; neither when the press is ignored.</returns>
+    public (BookRequest? Booking, Told? Told) TryDeliver(int playerId, BookedBy by, uint turn)
+    {
+        if (!ActsAtOutpost(playerId, out var member))
+        {
+            return default;
+        }
+
+        if (BoardRefuses(playerId, member) is { } refused)
+        {
+            return (null, Tell(refused));
+        }
+
+        var now = order!.Value.Now;
+        if (now.Taker != playerId)
+        {
+            return (null, Tell(now.Taker == OrderNow.NoOne ? ToldWhat.TakeItFirst : ToldWhat.OrderIsTaken));
+        }
+
+        var (ore, wh) = FoundryOrder.Takes(member.Ore, now.Delivered);
+        if (ore < 1)
+        {
+            return (null, Tell(ToldWhat.NoOre));
+        }
+
+        var booking = OutpostBookings.Deliver(playerId, ore, now.Delivered + ore == FoundryOrder.WantsOre, by, turn);
+        deals[booking.Key] = new Deal(playerId, ToldWhat.Delivered, ore, wh);
+        return (booking, null);
+    }
+
+    // Why the board takes no press of a member now, whatever it asks; null when it may be asked. Then the order is known.
+    private ToldWhat? BoardRefuses(int playerId, Member member) =>
+        !Gametest.Logic.Outposts.Outpost.InReach(OutpostPlace.Board, member.State.XCm, member.State.ZCm) ? ToldWhat.OutOfReach
+        : HoldingsOnTheirWay(playerId) || AtBoard || order is null ? ToldWhat.OneAtATime
+        : order.Value.Now.Taker == OrderNow.Filled ? ToldWhat.OrderIsFilled
+        : null;
+
+    // Whether a deal at the counter, or at the board, is on its way to the ledger: one at a time.
+    private bool AtCounter => deals.Values.Any(d => d.What == ToldWhat.Sold);
+
+    private bool AtBoard => deals.Values.Any(d => d.What != ToldWhat.Sold);
+
+    /// <summary>
     /// The ledger's answer to a deal: who is to be told what, when <paramref name="key"/> is a deal on its way, which then
     /// leaves flight; null otherwise, also for a deal already settled. Booked, or a Duplicate of a
     /// <paramref name="resent"/> key, changes this cell's copies on both sides; anything else changes nothing and is told
-    /// as <see cref="ToldWhat.LedgerSaidNo"/>.
+    /// as <see cref="ToldWhat.LedgerSaidNo"/>, but an order's paper that was gone as <see cref="ToldWhat.OrderIsTaken"/>.
     /// </summary>
     /// <param name="key">The booking's key.</param>
     /// <param name="outcome">The ledger's answer.</param>
@@ -118,7 +205,7 @@ public sealed partial class Cell
 
         if (outcome != BookOutcome.Booked && !(outcome == BookOutcome.Duplicate && resent))
         {
-            return (deal.PlayerId, Tell(ToldWhat.LedgerSaidNo));
+            return (deal.PlayerId, Tell(deal.What == ToldWhat.OrderIsYours ? ToldWhat.OrderIsTaken : ToldWhat.LedgerSaidNo));
         }
 
         if (members.TryGetValue(deal.PlayerId, out var member))
@@ -128,13 +215,50 @@ public sealed partial class Cell
             member.HoldingsAt = turn;
         }
 
+        if (deal.What == ToldWhat.Sold)
+        {
+            SettleSale(deal, turn);
+            return (deal.PlayerId, Tell(deal.What, deal.Ore, deal.Wh));
+        }
+
+        return (deal.PlayerId, Tell(deal.What, deal.Ore, deal.Wh, SettleOrder(deal, turn)));
+    }
+
+    // The buyer's side of a sale.
+    private void SettleSale(Deal deal, uint turn)
+    {
         if (buyer is { } was)
         {
             buyer = (Math.Max(0, was.TreasuryWh - deal.Wh), was.StoreOre + deal.Ore);
             buyerAt = turn;
         }
+    }
 
-        return (deal.PlayerId, Tell(deal.What, deal.Ore, deal.Wh));
+    // The order's side of a deal at the board: its taker, or what was delivered. Returns what is short after a delivery.
+    private int SettleOrder(Deal deal, uint turn)
+    {
+        if (order is not { } was)
+        {
+            return 0;
+        }
+
+        orderAt = turn;
+        if (deal.What == ToldWhat.OrderIsYours)
+        {
+            order = (was.PayLeftWh, was.Now with { Taker = deal.PlayerId });
+            return 0;
+        }
+
+        order = OrderOf(Math.Max(0, was.PayLeftWh - deal.Wh), was.Now.Taker, was.Now.StoreOre + deal.Ore);
+        return FoundryOrder.WantsOre - order.Value.Now.Delivered;
+    }
+
+    // The order from what is set aside for it, who has its paper and what lies in the foundry's store. With nothing left to
+    // pay it is filled.
+    private static (long PayLeftWh, OrderNow Now) OrderOf(long payLeftWh, int taker, long storeOre)
+    {
+        var left = Math.Min(payLeftWh, FoundryOrder.PayWh);
+        return (left, new OrderNow(left < FoundryOrder.PriceWh ? OrderNow.Filled : taker, FoundryOrder.Delivered(left), storeOre));
     }
 
     /// <summary>
@@ -159,7 +283,7 @@ public sealed partial class Cell
 
     /// <summary>
     /// The outpost as it is to be told: to each member in town, when it came into town or something of it changed. Nothing
-    /// before the ledger has told of the buyer, nor in a world without the outpost.
+    /// before the ledger has told of the buyer (the order comes with it, or later), nor in a world without the outpost.
     /// </summary>
     /// <returns>Each such member's message.</returns>
     public IReadOnlyList<(int PlayerId, OutpostNow Message)> OutpostToTell()
@@ -180,7 +304,7 @@ public sealed partial class Cell
     }
 
     private OutpostNow? OutpostOf() =>
-        buyer is { } now ? new OutpostNow(Buyer.PriceWh(now.StoreOre), now.TreasuryWh, now.StoreOre) : null;
+        buyer is { } now ? new OutpostNow(Buyer.PriceWh(now.StoreOre), now.TreasuryWh, now.StoreOre, order?.Now) : null;
 
     // A member that may act at the outpost: one that is here and not downed, in a world that has it.
     private bool ActsAtOutpost(int playerId, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Member? member)
@@ -228,14 +352,30 @@ public sealed partial class Cell
             member.CellsWh = Of(account, LedgerAssets.Cells);
         }
 
-        if (Outpost && deals.Values.All(d => d.What != ToldWhat.Sold) && !(buyerAt >= askedTurn))
+        if (Outpost && !AtCounter && !(buyerAt >= askedTurn))
         {
             var account = LedgerAccount.Actor(Buyer.Name);
             buyer = (Of(account, LedgerAssets.Cells), Of(account, LedgerAssets.Ore));
         }
+
+        if (Outpost && !AtBoard && !(orderAt >= askedTurn))
+        {
+            var foundry = Of(LedgerAccount.Actor(FoundryOrder.Foundry), LedgerAssets.Ore);
+            var pay = Of(LedgerAccount.Order(FoundryOrder.Id), LedgerAssets.Cells);
+
+            // Neither pay nor paper and an empty store: the order is not hung up yet.
+            var paper = holdings.FirstOrDefault(h => h.Asset == LedgerAssets.Paper(FoundryOrder.Id));
+            order = paper is null && (pay > 0 || foundry == 0) ? null : OrderOf(pay, TakerOf(paper), foundry);
+        }
     }
 
-    private static Told Tell(ToldWhat what, int ore = 0, int wh = 0) => new((byte)what, ore, wh);
+    // Who has the order by its paper's holder: the player, or no one while the board has it (or nobody, once it is filled).
+    private static int TakerOf(HoldingNow? paper) =>
+        paper is not null && LedgerAccount.TryParse(paper.Account, out var holder) && holder.Kind == AccountKind.Holder
+            ? int.Parse(holder.Name, System.Globalization.CultureInfo.InvariantCulture)
+            : OrderNow.NoOne;
+
+    private static Told Tell(ToldWhat what, int ore = 0, int wh = 0, int missing = 0) => new((byte)what, ore, wh, missing);
 
     private byte? ZoneOf(State at) => Outpost ? (byte)Gametest.Logic.Outposts.Outpost.ZoneAt(at.XCm, at.ZCm) : null;
 

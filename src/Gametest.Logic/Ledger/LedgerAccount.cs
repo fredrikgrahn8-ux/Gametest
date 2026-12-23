@@ -22,11 +22,14 @@ public enum AccountKind
 
     /// <summary>Someone in the world who is not a player, with a treasury and a store of its own: a holder of cells and ore, never below 0.</summary>
     Actor,
+
+    /// <summary>An order: the pay set aside for it, and its paper while no one has taken it; a holder of cells and of its paper, never below 0.</summary>
+    Order,
 }
 
-/// <summary>An account, written as <c>player:&lt;id&gt;</c>, <c>source:&lt;name&gt;</c>, <c>sink:&lt;name&gt;</c>, <c>ground</c>, <c>thing:&lt;id&gt;</c> or <c>actor:&lt;name&gt;</c>.</summary>
+/// <summary>An account, written as <c>player:&lt;id&gt;</c>, <c>source:&lt;name&gt;</c>, <c>sink:&lt;name&gt;</c>, <c>ground</c>, <c>thing:&lt;id&gt;</c> <c>actor:&lt;name&gt;</c> or <c>order:&lt;id&gt;</c>.</summary>
 /// <param name="Kind">What kind of account it is.</param>
-/// <param name="Name">The player id in digits for a holder, the name for a source, a sink or an actor, empty for the ground, the thing id in digits for a thing.</param>
+/// <param name="Name">The player id in digits for a holder, the name for a source, a sink or an actor, empty for the ground, the thing's or the order's id in digits for one of those.</param>
 public readonly record struct LedgerAccount(AccountKind Kind, string Name)
 {
     /// <summary>The text of the ground's account.</summary>
@@ -37,6 +40,7 @@ public readonly record struct LedgerAccount(AccountKind Kind, string Name)
     private const string SinkPrefix = "sink:";
     private const string ThingPrefix = "thing:";
     private const string ActorPrefix = "actor:";
+    private const string OrderPrefix = "order:";
 
     /// <summary>The text form of a player's account.</summary>
     /// <param name="id">The player id, 0 or more.</param>
@@ -61,19 +65,29 @@ public readonly record struct LedgerAccount(AccountKind Kind, string Name)
         return ActorPrefix + name;
     }
 
+    /// <summary>The text form of an order's account.</summary>
+    /// <param name="id">The order's id, 1 or more.</param>
+    /// <returns>The account text.</returns>
+    public static string Order(int id)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(id, 1);
+        return OrderPrefix + id.ToString(CultureInfo.InvariantCulture);
+    }
+
     /// <summary>Whether the account holds what it has, and is never below 0: every kind but a source and a sink.</summary>
     public bool IsHolder => Kind is not (AccountKind.Source or AccountKind.Sink);
 
     /// <summary>
     /// Whether an account of this kind may give or take an asset: the ground only things; a thing and an actor only cells
-    /// and ore; a player, a source and a sink anything.
+    /// and ore; an order only cells and papers; a player, a source and a sink anything.
     /// </summary>
     /// <param name="asset">A valid asset.</param>
     /// <returns>True when it may.</returns>
     public bool Takes(string asset) => Kind switch
     {
         AccountKind.Ground => LedgerAssets.IsThing(asset),
-        AccountKind.Thing or AccountKind.Actor => !LedgerAssets.IsThing(asset),
+        AccountKind.Thing or AccountKind.Actor => !LedgerAssets.IsSingle(asset),
+        AccountKind.Order => asset == LedgerAssets.Cells || LedgerAssets.IsPaper(asset),
         _ => true,
     };
 
@@ -107,6 +121,12 @@ public readonly record struct LedgerAccount(AccountKind Kind, string Name)
             return true;
         }
 
+        if (TryId(text, OrderPrefix, 1, out var order))
+        {
+            account = new LedgerAccount(AccountKind.Order, order);
+            return true;
+        }
+
         if (TryName(text, ActorPrefix, out var actor))
         {
             account = new LedgerAccount(AccountKind.Actor, actor);
@@ -136,6 +156,7 @@ public readonly record struct LedgerAccount(AccountKind Kind, string Name)
         AccountKind.Ground => Ground,
         AccountKind.Thing => ThingPrefix + Name,
         AccountKind.Actor => ActorPrefix + Name,
+        AccountKind.Order => OrderPrefix + Name,
         _ => SinkPrefix + Name,
     };
 

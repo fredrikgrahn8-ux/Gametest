@@ -53,6 +53,13 @@ public static class OutpostText
             ToldWhat.NoOre => "you carry no ore",
             ToldWhat.BuyerIsOut => "the buyer has no cells left: she does not buy",
             ToldWhat.Sold => Said($"sold {told.Ore} ore for {Cells(told.Wh)}"),
+            ToldWhat.OrderIsYours => "the order is yours",
+            ToldWhat.OrderIsTaken => "another has taken the order",
+            ToldWhat.OrderIsFilled => "the order is filled",
+            ToldWhat.TakeItFirst => "take the order first",
+            ToldWhat.Delivered => told.StillShort > 0
+                ? Said($"delivered {told.Ore} ore for {Cells(told.Wh)}: {told.StillShort} short")
+                : Said($"delivered {told.Ore} ore for {Cells(told.Wh)}: the order is filled"),
             ToldWhat.LedgerSaidNo => "nothing changed hands: try again",
             _ => "",
         };
@@ -90,21 +97,26 @@ public static class OutpostText
     /// </summary>
     /// <param name="place">The place (<see cref="Gametest.Logic.Outposts.Outpost.Nearest"/>).</param>
     /// <param name="now">The newest of the outpost, or null.</param>
+    /// <param name="playerId">The player.</param>
     /// <param name="ore">The ore the player carries.</param>
     /// <returns>The lines, top to bottom.</returns>
-    public static IReadOnlyList<string> Card(OutpostPlace place, OutpostNow? now, int ore) =>
+    public static IReadOnlyList<string> Card(OutpostPlace place, OutpostNow? now, int playerId, int ore) =>
         now is null ? []
         : place switch
         {
+            OutpostPlace.Board when now.Order is { } order => Board(order, playerId, ore),
             OutpostPlace.Counter => Counter(now, ore),
             _ => [],
         };
 
     /// <summary>What a press of E asks the server for at a place.</summary>
     /// <param name="place">The place in reach.</param>
+    /// <param name="now">The newest of the outpost, or null.</param>
+    /// <param name="playerId">The player.</param>
     /// <returns>The message, or null where a press is not the outpost's.</returns>
-    public static IMessage? Press(OutpostPlace place) => place switch
+    public static IMessage? Press(OutpostPlace place, OutpostNow? now, int playerId) => place switch
     {
+        OutpostPlace.Board => now?.Order?.Taker == playerId ? new DeliverOre() : new TakeOrder(),
         OutpostPlace.Counter => new SellOre(),
         _ => null,
     };
@@ -114,6 +126,49 @@ public static class OutpostText
     /// <param name="told">What the player is told.</param>
     /// <returns>The line.</returns>
     public static string LogLine(int playerId, Told told) => Said($"outpost: player {playerId} {Line(told)}");
+
+    private static IReadOnlyList<string> Board(OrderNow order, int playerId, int ore)
+    {
+        var missing = FoundryOrder.WantsOre - order.Delivered;
+        return
+        [
+            Said($"ORDER: the foundry wants {FoundryOrder.WantsOre} ore, {FoundryOrder.PriceWh} Wh for each, {Cells(FoundryOrder.PayWh)} in all"),
+            order.Taker == OrderNow.Filled
+                ? Said($"because its furnace takes {FoundryOrder.WantsOre} to be lit: it has them now, and burns")
+                : Said($"because its furnace takes {FoundryOrder.WantsOre} to be lit, and its store holds {order.StoreOre}:"),
+            Because,
+            order.Taker switch
+            {
+                OrderNow.Filled => "the order is filled",
+                OrderNow.NoOne => "no one has taken it",
+                var taker when taker == playerId => Said($"it is yours: {order.Delivered} delivered, {missing} short"),
+                var taker => Said($"player {taker} has taken it: {order.Delivered} delivered, {missing} short"),
+            },
+            order.Taker == OrderNow.NoOne ? "E: take the order"
+                : order.Taker != playerId ? ""
+                : ore < 1 ? "you carry no ore"
+                : Deliver(ore, order.Delivered),
+        ];
+    }
+
+    // Why the store is empty, and where the ore is: both true of the world as it starts, worked out from the places.
+    private static string Because { get; } = Said($"the harvester in the valley fell silent with its silo full, {MetresToSilo} m to the east, past the buoy");
+
+    private static int MetresToSilo
+    {
+        get
+        {
+            var board = Gametest.Logic.Outposts.Outpost.Of(OutpostPlace.Board);
+            var metres = Cell.DistanceCm(new State(board.XCm, board.ZCm, 0), new State(Gametest.Logic.Work.Silo.XCm, Gametest.Logic.Work.Silo.ZCm, 0)) / 100;
+            return (metres + 5) / 10 * 10;
+        }
+    }
+
+    private static string Deliver(int ore, int delivered)
+    {
+        var (takes, wh) = FoundryOrder.Takes(ore, delivered);
+        return Said($"E: deliver {takes} ore for {Cells(wh)}");
+    }
 
     private static IReadOnlyList<string> Counter(OutpostNow now, int ore)
     {

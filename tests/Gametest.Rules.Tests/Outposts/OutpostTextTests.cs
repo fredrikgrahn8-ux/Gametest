@@ -28,25 +28,25 @@ public class OutpostTextTests
     {
         Assert.Equal(
             ["THE BUYER gives 60 Wh for one ore", "because her store is empty; she gives 5 less for each 100 she gets", "her cells: 20.0 cells", "E: sell 100 ore for 6.0 cells"],
-            OutpostText.Card(OutpostPlace.Counter, new OutpostNow(60, 20_000, 0), 450));
+            OutpostText.Card(OutpostPlace.Counter, new OutpostNow(60, 20_000, 0), 1, 450));
         Assert.Equal(
             ["THE BUYER gives 45 Wh for one ore", "because she has 300 ore lying already: 5 less for each full 100", "her cells: 3.5 cells", "E: sell 77 ore for 3.47 cells"],
-            OutpostText.Card(OutpostPlace.Counter, new OutpostNow(45, 3_500, 300), 450));
+            OutpostText.Card(OutpostPlace.Counter, new OutpostNow(45, 3_500, 300), 1, 450));
     }
 
     [Theory]
     [InlineData(35, 450, "her cells are gone: she does not buy")]
     [InlineData(3_500, 0, "you carry no ore")]
     public void TheCounterSaysWhyNothingCanBeSold(long treasury, int ore, string last) =>
-        Assert.Equal(last, OutpostText.Card(OutpostPlace.Counter, new OutpostNow(45, treasury, 300), ore)[^1]);
+        Assert.Equal(last, OutpostText.Card(OutpostPlace.Counter, new OutpostNow(45, treasury, 300), 1, ore)[^1]);
 
     [Fact]
     public void NowhereThereIsNoCard()
     {
-        Assert.Empty(OutpostText.Card(OutpostPlace.None, new OutpostNow(60, 20_000, 0), 1));
-        Assert.Empty(OutpostText.Card(OutpostPlace.Counter, null, 1));
-        Assert.Null(OutpostText.Press(OutpostPlace.None));
-        Assert.Equal(new SellOre(), OutpostText.Press(OutpostPlace.Counter));
+        Assert.Empty(OutpostText.Card(OutpostPlace.None, new OutpostNow(60, 20_000, 0), 1, 1));
+        Assert.Empty(OutpostText.Card(OutpostPlace.Counter, null, 1, 1));
+        Assert.Null(OutpostText.Press(OutpostPlace.None, null, 1));
+        Assert.Equal(new SellOre(), OutpostText.Press(OutpostPlace.Counter, null, 1));
     }
 
     [Fact]
@@ -69,5 +69,68 @@ public class OutpostTextTests
         Assert.Equal(new Told(6, 100, 5_500), Codec.Decode(Codec.Encode(new Told(6, 100, 5_500))));
         var backpack = (BackpackNow)Codec.Decode(Codec.Encode(new BackpackNow([], 0, Ore: 450, CellsWh: 6_000)));
         Assert.Equal((450, 6_000L), (backpack.Ore, backpack.CellsWh));
+    }
+
+    private static IReadOnlyList<string> Board(OrderNow order, int ore) =>
+        OutpostText.Card(OutpostPlace.Board, new OutpostNow(60, 20_000, 0, order), 1, ore);
+
+    [Fact]
+    public void TheBoardTellsWhatIsWantedWhyAndWhere() =>
+        Assert.Equal(
+            [
+                "ORDER: the foundry wants 400 ore, 80 Wh for each, 32.0 cells in all",
+                "because its furnace takes 400 to be lit, and its store holds 0:",
+                "the harvester in the valley fell silent with its silo full, 790 m to the east, past the buoy",
+                "no one has taken it",
+                "E: take the order",
+            ],
+            Board(new OrderNow(OrderNow.NoOne, 0, 0), 0));
+
+    [Theory]
+    [InlineData(1, 0, 450, "it is yours: 0 delivered, 400 short", "E: deliver 100 ore for 8.0 cells")]
+    [InlineData(1, 350, 450, "it is yours: 350 delivered, 50 short", "E: deliver 50 ore for 4.0 cells")]
+    [InlineData(1, 100, 0, "it is yours: 100 delivered, 300 short", "you carry no ore")]
+    [InlineData(2, 100, 450, "player 2 has taken it: 100 delivered, 300 short", "")]
+    [InlineData(-1, 400, 50, "the order is filled", "")]
+    public void TheBoardTellsHowTheOrderStandsAndWhatEDoes(int taker, int delivered, int ore, string stands, string press)
+    {
+        var card = Board(new OrderNow(taker, delivered, delivered), ore);
+
+        Assert.Equal((stands, press), (card[3], card[4]));
+    }
+
+    [Fact]
+    public void TheBecauseIsTrueOfTheStoreAsItFills()
+    {
+        Assert.Equal("because its furnace takes 400 to be lit, and its store holds 100:", Board(new OrderNow(1, 100, 100), 1)[1]);
+        Assert.Equal("because its furnace takes 400 to be lit: it has them now, and burns", Board(new OrderNow(-1, 400, 400), 1)[1]);
+    }
+
+    [Fact]
+    public void EAtTheBoardTakesTheOrderAndThenDelivers()
+    {
+        static OutpostNow Now(int taker) => new(60, 20_000, 0, new OrderNow(taker, 0, 0));
+
+        Assert.Equal(new TakeOrder(), OutpostText.Press(OutpostPlace.Board, Now(OrderNow.NoOne), 1));
+        Assert.Equal(new DeliverOre(), OutpostText.Press(OutpostPlace.Board, Now(1), 1));
+        Assert.Equal(new TakeOrder(), OutpostText.Press(OutpostPlace.Board, Now(2), 1));
+        Assert.Equal(new TakeOrder(), OutpostText.Press(OutpostPlace.Board, null, 1));
+        Assert.Empty(OutpostText.Card(OutpostPlace.Board, new OutpostNow(60, 20_000, 0), 1, 1));
+    }
+
+    [Fact]
+    public void AHalfDeliveryIsTold()
+    {
+        Assert.Equal("delivered 100 ore for 8.0 cells: 300 short", OutpostText.Line(new Told((byte)ToldWhat.Delivered, 100, 8_000, 300)));
+        Assert.Equal("delivered 100 ore for 8.0 cells: the order is filled", OutpostText.Line(new Told((byte)ToldWhat.Delivered, 100, 8_000)));
+    }
+
+    [Fact]
+    public void TheOrdersMessagesGoAndComeBack()
+    {
+        Assert.Equal(new TakeOrder(), Codec.Decode(Codec.Encode(new TakeOrder())));
+        Assert.Equal(new DeliverOre(), Codec.Decode(Codec.Encode(new DeliverOre())));
+        var now = new OutpostNow(45, 3_500, 300, new OrderNow(2, 100, 100));
+        Assert.Equal(now, Codec.Decode(Codec.Encode(now)));
     }
 }

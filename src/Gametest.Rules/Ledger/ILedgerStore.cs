@@ -29,7 +29,7 @@ public interface ILedgerStore
     /// <summary>Every thing a player or the ground holds now, in asset order.</summary>
     Task<IReadOnlyList<ThingHolding>> ThingsAsync(CancellationToken cancellationToken);
 
-    /// <summary>What each player and each actor holds of cells and of ore, 0 left out, as <see cref="LedgerBook.Holdings"/>.</summary>
+    /// <summary>What each player, actor and order holds of cells, of ore and of papers, 0 left out, as <see cref="LedgerBook.Holdings"/>.</summary>
     Task<IReadOnlyList<LedgerHolding>> HoldingsAsync(CancellationToken cancellationToken);
 }
 

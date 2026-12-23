@@ -17,9 +17,58 @@ public static class OutpostBookings
     public static BookRequest BuyersTreasury() =>
         new("capital-buyer", WorldCapital, LedgerAccount.Actor(Buyer.Name), Buyer.TreasuryWh, "starting capital", LedgerAssets.Cells);
 
+    /// <summary>The source of an order's paper, written once.</summary>
+    public const string WorldWritten = "source:world-written";
+
+    /// <summary>The sink a filled order's paper goes to.</summary>
+    public const string Filled = "sink:filled";
+
+    /// <summary>
+    /// The foundry's order hung up, once: its paper to the board, and with it the pay the foundry sets aside for all of it.
+    /// </summary>
+    /// <returns>The bookings <c>pay-order-1</c> and <c>hang-order-1</c>, in that order.</returns>
+    public static IReadOnlyList<BookRequest> HangUpOrder() =>
+    [
+        new(Key($"pay-order-{FoundryOrder.Id}"), WorldCapital, LedgerAccount.Order(FoundryOrder.Id), FoundryOrder.PayWh, "set aside by the foundry", LedgerAssets.Cells),
+        new(Key($"hang-order-{FoundryOrder.Id}"), WorldWritten, LedgerAccount.Order(FoundryOrder.Id), 1, "hung up on the board", LedgerAssets.Paper(FoundryOrder.Id)),
+    ];
+
     /// <summary>Every booking of the world's start at the outpost, in order.</summary>
     /// <returns>The bookings.</returns>
-    public static IReadOnlyList<BookRequest> AtStart() => [BuyersTreasury()];
+    public static IReadOnlyList<BookRequest> AtStart() => [BuyersTreasury(), .. HangUpOrder()];
+
+    /// <summary>A player takes the order: its paper from the board to the player, so that only one can.</summary>
+    /// <param name="player">The taker, 1 or more.</param>
+    /// <param name="by">The cell server and its fencing number.</param>
+    /// <param name="turn">The turn of the press.</param>
+    /// <returns>The booking <c>take-order-1-&lt;player&gt;-&lt;server&gt;-&lt;fence&gt;-&lt;turn&gt;</c>.</returns>
+    public static BookRequest TakeOrder(int player, BookedBy by, uint turn)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(player, 1);
+        return new(Key($"take-order-{FoundryOrder.Id}-{player}-{by.Server}-{by.Fence}-{turn}"), LedgerAccount.Order(FoundryOrder.Id), LedgerAccount.Player(player), 1, "taken", LedgerAssets.Paper(FoundryOrder.Id));
+    }
+
+    /// <summary>
+    /// The taker delivers on the order: ore to the foundry and its pay out of what was set aside, and with the last of it
+    /// the paper is done with; all of it or none. There is pay for the ore wanted and for no more, so nothing is paid twice.
+    /// </summary>
+    /// <param name="player">The taker, 1 or more.</param>
+    /// <param name="ore">The ore, 1 or more.</param>
+    /// <param name="last">Whether this fills the order.</param>
+    /// <param name="by">The cell server and its fencing number.</param>
+    /// <param name="turn">The turn of the press.</param>
+    /// <returns>The booking <c>deliver-1-&lt;player&gt;-&lt;server&gt;-&lt;fence&gt;-&lt;turn&gt;</c>.</returns>
+    public static BookRequest Deliver(int player, int ore, bool last, BookedBy by, uint turn)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(player, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(ore, 1);
+        var holder = LedgerAccount.Player(player);
+        BookLeg pay = new(LedgerAccount.Order(FoundryOrder.Id), holder, (long)ore * FoundryOrder.PriceWh, LedgerAssets.Cells);
+        return new(Key($"deliver-{FoundryOrder.Id}-{player}-{by.Server}-{by.Fence}-{turn}"), holder, LedgerAccount.Actor(FoundryOrder.Foundry), ore, "delivered on the order", LedgerAssets.Ore)
+        {
+            And = last ? [pay, new BookLeg(holder, Filled, 1, LedgerAssets.Paper(FoundryOrder.Id))] : [pay],
+        };
+    }
 
     /// <summary>
     /// A trial's start: a player who joins is handed ore out of the silo, once, so that a step can be played without the

@@ -37,7 +37,7 @@ public sealed class LedgerBook
             return BookOutcome.Duplicate;
         }
 
-        if (t.From.StartsWith("source:", StringComparison.Ordinal) && LedgerAssets.IsThing(t.Asset) && _totals.GetValueOrDefault(t.Asset).Sourced >= 1)
+        if (t.From.StartsWith("source:", StringComparison.Ordinal) && LedgerAssets.IsSingle(t.Asset) && _totals.GetValueOrDefault(t.Asset).Sourced >= 1)
         {
             // A thing is made once: a second making, under any key and to any account, is the same making again.
             return BookOutcome.Duplicate;
@@ -141,13 +141,13 @@ public sealed class LedgerBook
         return [.. things.OrderBy(t => t.Asset, StringComparer.Ordinal)];
     }
 
-    /// <summary>What each player and each actor holds of cells and of ore, 0 left out, in ordinal order of account and asset.</summary>
+    /// <summary>What each player, actor and order holds of cells, of ore and of papers, 0 left out, in ordinal order of account and asset.</summary>
     /// <returns>The holdings.</returns>
     public IReadOnlyList<LedgerHolding> Holdings() =>
     [
         .. _balances
             .Where(b => b.Value != 0 && !LedgerAssets.IsThing(b.Key.Asset)
-                && LedgerAccount.TryParse(b.Key.Account, out var account) && account.Kind is AccountKind.Holder or AccountKind.Actor)
+                && LedgerAccount.TryParse(b.Key.Account, out var account) && account.Kind is AccountKind.Holder or AccountKind.Actor or AccountKind.Order)
             .Select(b => new LedgerHolding(b.Key.Account, b.Key.Asset, b.Value))
             .OrderBy(h => h.Account, StringComparer.Ordinal).ThenBy(h => h.Asset, StringComparer.Ordinal),
     ];

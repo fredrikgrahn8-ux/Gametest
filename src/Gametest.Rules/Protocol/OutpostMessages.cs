@@ -10,25 +10,61 @@ namespace Gametest.Rules.Protocol;
 public sealed record SellOre : IMessage;
 
 /// <summary>
+/// Client to server, reliable: take the foundry's order on the board, which must be in reach. The answer is a
+/// <see cref="Told"/>.
+/// </summary>
+[MessagePackObject]
+public sealed record TakeOrder : IMessage;
+
+/// <summary>
+/// Client to server, reliable: deliver ore on the order at the board, which the player must have taken and have in reach.
+/// As much is delivered as one weighing takes and the order still wants. The answer is a <see cref="Told"/>.
+/// </summary>
+[MessagePackObject]
+public sealed record DeliverOre : IMessage;
+
+/// <summary>
+/// The foundry's order as the ledger has it: <paramref name="Taker"/> is the player who has it, 0 while no one has and -1
+/// once it is filled; <paramref name="Delivered"/> the ore delivered and paid; <paramref name="StoreOre"/> the ore in the
+/// foundry's store.
+/// </summary>
+[MessagePackObject]
+public sealed record OrderNow(
+    [property: Key(0)] int Taker,
+    [property: Key(1)] int Delivered,
+    [property: Key(2)] long StoreOre)
+{
+    /// <summary>The <see cref="Taker"/> of an order no one has.</summary>
+    public const int NoOne = 0;
+
+    /// <summary>The <see cref="Taker"/> of a filled order.</summary>
+    public const int Filled = -1;
+}
+
+/// <summary>
 /// Server to client, reliable, to each player in town when it changes, and when the player comes into town: the buyer's
-/// price for one ore in Wh, her cells in Wh and the ore in her store, as the ledger has them.
+/// price for one ore in Wh, her cells in Wh and the ore in her store, and the foundry's order, as the ledger has them; the
+/// order is null until the ledger has told of it.
 /// </summary>
 [MessagePackObject]
 public sealed record OutpostNow(
     [property: Key(0)] int PriceWh,
     [property: Key(1)] long TreasuryWh,
-    [property: Key(2)] long StoreOre) : IMessage;
+    [property: Key(2)] long StoreOre,
+    [property: Key(3)] OrderNow? Order = null) : IMessage;
 
 /// <summary>
 /// Server to client, reliable, to the presser only: what came of a press that the outpost has a rule for.
 /// <paramref name="What"/> is a <see cref="ToldWhat"/> as a byte; <paramref name="Ore"/> and <paramref name="Wh"/> are the
-/// ore that went and the cells that came, 0 when nothing did. <c>Gametest.Rules.OutpostText</c> has the words.
+/// ore that went and the cells that came, 0 when nothing did; <paramref name="StillShort"/> is what the order still wants after a
+/// delivery. <c>Gametest.Rules.OutpostText</c> has the words.
 /// </summary>
 [MessagePackObject]
 public sealed record Told(
     [property: Key(0)] byte What,
     [property: Key(1)] int Ore = 0,
-    [property: Key(2)] int Wh = 0) : IMessage;
+    [property: Key(2)] int Wh = 0,
+    [property: Key(3)] int StillShort = 0) : IMessage;
 
 /// <summary>What a <see cref="Told"/> tells. The values are fixed.</summary>
 public enum ToldWhat : byte
@@ -56,4 +92,19 @@ public enum ToldWhat : byte
 
     /// <summary>The ledger refused the deal: nothing changed hands.</summary>
     LedgerSaidNo = 7,
+
+    /// <summary>The order is the player's.</summary>
+    OrderIsYours = 8,
+
+    /// <summary>Another player has the order.</summary>
+    OrderIsTaken = 9,
+
+    /// <summary>The order is filled: nothing more is wanted.</summary>
+    OrderIsFilled = 10,
+
+    /// <summary>The order has not been taken by the player who would deliver on it.</summary>
+    TakeItFirst = 11,
+
+    /// <summary>The ore was delivered on the order and paid.</summary>
+    Delivered = 12,
 }

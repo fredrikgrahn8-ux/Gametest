@@ -189,10 +189,10 @@ public class CellSellTests
         world.Join(cell, 1, 100);
         world.Join(cell, 2, 0, new State(-170_000, 33_000, 0));
 
-        Assert.Equal([(1, new OutpostNow(60, 20_000, 0))], cell.OutpostToTell());
+        Assert.Equal([(1, new OutpostNow(60, 20_000, 0, new OrderNow(0, 0, 0)))], cell.OutpostToTell());
         Assert.Empty(cell.OutpostToTell());
         world.Sell(cell, 1, 101);
-        Assert.Equal([(1, new OutpostNow(55, 14_000, 100))], cell.OutpostToTell());
+        Assert.Equal([(1, new OutpostNow(55, 14_000, 100, new OrderNow(0, 0, 0)))], cell.OutpostToTell());
 
         // Out of town and in again: told anew.
         cell.Update(1, new PlayerState(1, new State(-170_000, 33_000, 0)));

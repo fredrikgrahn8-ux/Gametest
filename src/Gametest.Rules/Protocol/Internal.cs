@@ -410,7 +410,7 @@ public sealed record LedgerSumReply(
 
 /// <summary>
 /// Cell server or bot check to economy service, request: who holds each thing, and where those on the ground lie; with
-/// <paramref name="Holdings"/> also what each player and each actor holds of cells and ore.
+/// <paramref name="Holdings"/> also what each player, actor and order holds of cells, ore and papers.
 /// </summary>
 [MessagePackObject]
 public sealed record ThingsRequest([property: Key(0)] bool Holdings = false) : IInternalMessage
@@ -427,7 +427,7 @@ public sealed record ThingOwner(
     [property: Key(3)] int ZCm,
     [property: Key(4)] long? ChargeWh = null);
 
-/// <summary>What an account holds of a counted asset.</summary>
+/// <summary>What an account holds of an asset that is no thing.</summary>
 [MessagePackObject]
 public sealed record HoldingNow(
     [property: Key(0)] string Account,
@@ -436,7 +436,7 @@ public sealed record HoldingNow(
 
 /// <summary>
 /// Economy service to the asker: every thing a player or the ground holds now, in asset order, and when asked for what
-/// each player and each actor holds of cells and ore (an account not listed holds none); null when not asked for.
+/// each player, actor and order holds of cells, ore and papers (an account not listed holds none); null when not asked for.
 /// </summary>
 [MessagePackObject]
 public sealed record ThingsReply(

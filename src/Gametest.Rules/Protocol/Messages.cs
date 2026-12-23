@@ -5,7 +5,7 @@ namespace Gametest.Rules.Protocol;
 /// <summary>Constants both sides of the wire agree on.</summary>
 public static class Protocol
 {
-    public const int Version = 28;
+    public const int Version = 29;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
 
@@ -54,6 +54,8 @@ public readonly record struct State(
 [UnionTag(typeof(Told), 26)]
 [UnionTag(typeof(SellOre), 27)]
 [UnionTag(typeof(OutpostNow), 28)]
+[UnionTag(typeof(TakeOrder), 29)]
+[UnionTag(typeof(DeliverOre), 30)]
 public interface IMessage
 {
 }

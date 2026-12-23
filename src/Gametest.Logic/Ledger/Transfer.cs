@@ -58,7 +58,7 @@ public sealed record Transfer(string Key, string From, string To, long Amount, s
                 return BookOutcome.Lacking;
             }
 
-            if (to.IsHolder && LedgerAssets.IsThing(leg.Asset) && takes >= 1)
+            if (to.IsHolder && LedgerAssets.IsSingle(leg.Asset) && takes >= 1)
             {
                 return BookOutcome.Invalid;
             }
@@ -95,7 +95,7 @@ public sealed record Transfer(string Key, string From, string To, long Amount, s
 
     private static BookOutcome CheckLeg(TransferLeg leg, bool first)
     {
-        if (!LedgerAssets.IsValid(leg.Asset) || leg.Amount < 1 || leg.Amount > (LedgerAssets.IsThing(leg.Asset) ? 1 : MaxAmount))
+        if (!LedgerAssets.IsValid(leg.Asset) || leg.Amount < 1 || leg.Amount > (LedgerAssets.IsSingle(leg.Asset) ? 1 : MaxAmount))
         {
             return BookOutcome.Invalid;
         }

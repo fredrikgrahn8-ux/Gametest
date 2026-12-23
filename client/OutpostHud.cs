@@ -21,6 +21,7 @@ public partial class OutpostHud : Node
     private Label purseLine = null!;
     private OutpostNow? now;
     private int ore;
+    private int playerId;
     private string cardShown = "";
     private ulong toldAtMs;
     private bool there;
@@ -91,6 +92,7 @@ public partial class OutpostHud : Node
     {
         ArgumentNullException.ThrowIfNull(welcome);
         there = welcome.Outpost;
+        playerId = welcome.PlayerId;
         view.Visible = there;
         zoneLine.Text = "";
         zoneLine.Visible = false;
@@ -124,7 +126,7 @@ public partial class OutpostHud : Node
     /// <returns>The message to send, or null: the key is not the outpost's.</returns>
     public IMessage? Press(int xCm, int zCm)
     {
-        var asked = there ? OutpostText.Press(Outpost.Nearest(xCm, zCm)) : null;
+        var asked = there ? OutpostText.Press(Outpost.Nearest(xCm, zCm), now, playerId) : null;
         if (asked is not null)
         {
             GD.Print($"match: asks {asked.GetType().Name}");
@@ -156,7 +158,7 @@ public partial class OutpostHud : Node
         if (message is OutpostNow newest)
         {
             now = newest;
-            GD.Print(FormattableString.Invariant($"match: the buyer gives {newest.PriceWh} Wh, has {newest.TreasuryWh} Wh and {newest.StoreOre} ore"));
+            GD.Print(FormattableString.Invariant($"match: the buyer gives {newest.PriceWh} Wh, has {newest.TreasuryWh} Wh and {newest.StoreOre} ore; the order's taker {newest.Order?.Taker}, delivered {newest.Order?.Delivered}"));
             return true;
         }
 
@@ -183,7 +185,7 @@ public partial class OutpostHud : Node
         if (there)
         {
             view.Place(onGround, groundReady);
-            ShowCard(string.Join('\n', OutpostText.Card(Outpost.Nearest(xCm, zCm), now, ore)));
+            ShowCard(string.Join('\n', OutpostText.Card(Outpost.Nearest(xCm, zCm), now, playerId, ore)));
         }
     }
 
