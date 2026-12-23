@@ -80,6 +80,87 @@ public class WorkHoldTests
         Assert.False(hold.HoldsOn);
     }
 
+    // A person taps F1 and lets go of F in one movement: the key is up some frames before the focus has moved.
+    [Fact]
+    public void HandedOverTheKeyMayGoUpBeforeTheControlsLeave()
+    {
+        var hold = HeldAtFirst(Working);
+        hold.HandOver(16);
+        hold.Look(Working with { KeyDown = false }, 16);
+        Assert.True(hold.Held);
+        Assert.True(hold.HoldsOn);
+        hold.Look(Working with { KeyDown = false }, 200);
+        Assert.True(hold.HoldsOn);
+        hold.Look(Left, 216);
+        Assert.True(hold.HoldsOn);
+        hold.Look(Left, 16 + (2 * WorkHold.LeavesWithinMs));
+        Assert.True(hold.Held);
+        Assert.True(hold.HoldsOn);
+    }
+
+    [Fact]
+    public void HandedOverAndComeBackTheKeyDecidesAsBefore()
+    {
+        var hold = HeldAtFirst(Working);
+        hold.HandOver(16);
+        hold.Look(Left, 32);
+        hold.Look(Working with { KeyDown = false }, 100);
+        Assert.True(hold.Held);
+        Assert.False(hold.HoldsOn);
+        hold.Look(Working with { KeyDown = false }, 100 + WorkHold.BackForMs);
+        Assert.False(hold.Held);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WhenTheControlsDoNotLeaveTheKeyDecidesAgain(bool keyDown)
+    {
+        var hold = HeldAtFirst(Working);
+        hold.HandOver(16);
+        hold.Look(Working with { KeyDown = keyDown }, 16 + WorkHold.LeavesWithinMs - 1);
+        Assert.True(hold.Held);
+        Assert.True(hold.HoldsOn);
+        hold.Look(Working with { KeyDown = keyDown }, 16 + WorkHold.LeavesWithinMs);
+        Assert.Equal(keyDown, hold.Held);
+        Assert.False(hold.HoldsOn);
+    }
+
+    [Fact]
+    public void HandedOverWithNothingHeldHoldsNothing()
+    {
+        var hold = HeldAtFirst(Working with { KeyDown = false });
+        hold.HandOver(16);
+        hold.Look(Working with { KeyDown = false }, 16);
+        Assert.False(hold.Held);
+        hold.Look(Left, 32);
+        Assert.False(hold.Held);
+        Assert.False(hold.HoldsOn);
+    }
+
+    [Theory]
+    [MemberData(nameof(Endings))]
+    public void HandedOverTheSameEndsItBeforeTheControlsLeave(string ending)
+    {
+        var hold = HeldAtFirst(Working);
+        hold.HandOver(16);
+        hold.Look(Ended(ending) with { Controls = true }, 32);
+        Assert.False(hold.Held);
+        Assert.False(hold.HoldsOn);
+        hold.Look(Left, 48);
+        Assert.False(hold.Held);
+    }
+
+    [Fact]
+    public void ASingleClientHandsNothingOver()
+    {
+        var hold = HeldAtFirst(Working with { Partner = false });
+        hold.HandOver(16);
+        hold.Look(Working with { Partner = false, KeyDown = false }, 32);
+        Assert.False(hold.Held);
+        Assert.False(hold.HoldsOn);
+    }
+
     [Fact]
     public void AWindowLeftWithTheKeyUpHoldsNothing()
     {

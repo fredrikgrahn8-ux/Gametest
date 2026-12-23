@@ -1221,6 +1221,7 @@ public partial class Match : Node3D
                 Input.MouseMode = Input.MouseModeEnum.Visible;
                 gamepadPlays = false;
                 TestMatch.AllowOtherToTakeFront();
+                workHold.HandOver((long)Time.GetTicksMsec());
                 handoff.SendTake();
                 break;
             case InputEventMouseMotion motion when Input.MouseMode == Input.MouseModeEnum.Captured:
