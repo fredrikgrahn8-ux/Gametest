@@ -96,6 +96,9 @@ internal sealed partial class PersonFigure : Node3D
     /// <summary>Whether the weapon has come to the hands.</summary>
     public bool IsArmed => weapon.Hold is not null && reach.Hands.Right is not null;
 
+    /// <summary>For how many frames it has moved as it is told.</summary>
+    public int FramesShown { get; private set; }
+
     /// <summary>A finger on the tool or the weapon: an ability was pressed.</summary>
     public void Press() => press = 0;
 
@@ -113,6 +116,7 @@ internal sealed partial class PersonFigure : Node3D
             return;
         }
 
+        FramesShown++;
         var (step, before) = ((float)delta, now);
         (now, around) = (does, surroundings);
         body.ShownSpeed = now.Speed;
