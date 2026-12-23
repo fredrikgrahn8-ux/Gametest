@@ -31,7 +31,7 @@ public static class WearNoise
     }
 
     // PCG's step and output: near numbers give results that have nothing to do with each other.
-    private static uint Mixed(uint number)
+    internal static uint Mixed(uint number)
     {
         var state = number * 747796405u + 2891336453u;
         var word = ((state >> (int)((state >> 28) + 4)) ^ state) * 277803737u;

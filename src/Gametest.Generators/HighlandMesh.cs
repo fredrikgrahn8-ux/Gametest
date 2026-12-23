@@ -4,10 +4,9 @@ namespace Gametest.Generators;
 /// <param name="Mesh">Its form.</param>
 /// <param name="Traits">
 /// Four bytes a vertex for the ground's shader: how much of a hollow it lies in (128 is even ground), how open it is to the sky, how much of the
-/// red rock is bare, and one that is free.
+/// red rock is bare, and how much gravel and dust of it lies there.
 /// </param>
-/// <param name="IsFar">Whether it is beyond the place itself, where nothing stands.</param>
-public sealed record HighlandPatch(Mesh Mesh, byte[] Traits, bool IsFar);
+public sealed record HighlandPatch(Mesh Mesh, byte[] Traits);
 
 /// <summary>
 /// The highland place's ground as triangles: rings round the silo, each cut into cells about as broad as they are deep, small near by
@@ -50,8 +49,8 @@ public sealed class HighlandMesh
         var near = Array.FindIndex(radii, r => r >= NearMetres - 1e-9);
         var far = Array.FindIndex(radii, r => r >= FarMetres - 1e-9);
         Parallel.For(0, patches.Length, options, i => patches[i] = i == 0
-            ? Patch(0, near, 0, Sectors, false)
-            : i <= Sectors ? Patch(near, far, i - 1, 1, false) : Patch(far, radii.Length - 1, i - 1 - Sectors, 1, true));
+            ? Patch(0, near, 0, Sectors)
+            : i <= Sectors ? Patch(near, far, i - 1, 1) : Patch(far, radii.Length - 1, i - 1 - Sectors, 1));
         Patches = patches;
     }
 
@@ -66,24 +65,20 @@ public sealed class HighlandMesh
         return (here, (float)((DrawnHeight(x + step, z) - DrawnHeight(x - step, z)) / (2 * step)), (float)((DrawnHeight(x, z + step) - DrawnHeight(x, z - step)) / (2 * step)));
     }
 
-    /// <summary>What the ground's shader knows of a point, as it reads it between the vertices: how much of a hollow it is, -1 to 1; how steep, 0 on the level and 1 on an upright side; and how much of the red rock is bare.</summary>
-    public (float Hollow, float Steep, float Red) Lie(double x, double z)
+    /// <summary>What the ground's shader knows of a point, as it reads it between the vertices: how much of a hollow it is, -1 to 1; how steep, 0 on the level and 1 on an upright side; how much of the red rock is bare; and how much of its gravel lies there.</summary>
+    public (float Hollow, float Steep, float Red, float Scree) Lie(double x, double z)
     {
         var (ring, across, turn) = Between(x, z);
-        var (inner, outer) = (Along(ring, turn), Along(ring + 1, turn));
-        var at = (float)across;
-        return (inner.Hollow + ((outer.Hollow - inner.Hollow) * at), inner.Steep + ((outer.Steep - inner.Steep) * at), inner.Red + ((outer.Red - inner.Red) * at));
+        var (inner, outer) = (Along(ring), Along(ring + 1));
+        var lies = inner + ((outer - inner) * (float)across);
+        return ((2 * lies.X / 255) - 1, 1 - lies.Y, lies.Z / 255, lies.W / 255);
 
-        (float Hollow, float Steep, float Red) Along(int of, double turned)
+        System.Numerics.Vector4 Along(int of)
         {
-            var place = turned * cells[of];
+            var place = turn * cells[of];
             var cell = (int)place;
-            var share = (float)(place - cell);
             var (a, b) = (points[of][cell % cells[of]], points[of][(cell + 1) % cells[of]]);
-            return (
-                (2 * (a.Hollow + ((b.Hollow - a.Hollow) * share)) / 255) - 1,
-                1 - (a.Y + ((b.Y - a.Y) * share)),
-                (a.Red + ((b.Red - a.Red) * share)) / 255);
+            return System.Numerics.Vector4.Lerp(new(a.Hollow, a.Y, a.Red, a.Scree), new(b.Hollow, b.Y, b.Red, b.Scree), (float)(place - cell));
         }
     }
 
@@ -140,7 +135,7 @@ public sealed class HighlandMesh
     }
 
     /// <summary>The rings from one to another, in some of the sectors.</summary>
-    private HighlandPatch Patch(int first, int last, int sector, int sectors, bool isFar)
+    private HighlandPatch Patch(int first, int last, int sector, int sectors)
     {
         var builder = new MeshBuilder();
         var traits = new List<byte>();
@@ -181,7 +176,7 @@ public sealed class HighlandMesh
             }
         }
 
-        return new HighlandPatch(builder.Build(), [.. traits], isFar);
+        return new HighlandPatch(builder.Build(), [.. traits]);
     }
 
     private void Vertex(int ring, int cell, MeshBuilder builder, List<byte> traits)
@@ -189,7 +184,7 @@ public sealed class HighlandMesh
         var (x, z) = At(ring, cell);
         var p = points[ring][cell];
         builder.Vertex((float)x, heights[ring][cell], (float)z, p.X, p.Y, p.Z);
-        traits.AddRange([p.Hollow, p.Open, p.Red, 0]);
+        traits.AddRange([p.Hollow, p.Open, p.Red, p.Scree]);
     }
 
     private Point PointAt(int ring, int cell)
@@ -201,7 +196,8 @@ public sealed class HighlandMesh
         var riseX = (ground.Height(x + side, z) - ground.Height(x - side, z)) / (2 * side);
         var riseZ = (ground.Height(x, z + side) - ground.Height(x, z - side)) / (2 * side);
         var length = Math.Sqrt(1 + (riseX * riseX) + (riseZ * riseZ));
-        var reach = Math.Max(2.5, 2 * side);
+        // Farther than one cell, or the hollows are drawn in straight lines from one vertex to the next.
+        var reach = Math.Max(4.2, 2 * side);
         var (round, open) = (0.0, 0.0);
         const int ways = 8;
         for (var i = 0; i < ways; i++)
@@ -218,11 +214,11 @@ public sealed class HighlandMesh
             open += 1 - (steepest / Math.Sqrt(1 + (steepest * steepest)));
         }
 
-        return new Point((float)(-riseX / length), (float)(1 / length), (float)(-riseZ / length), Byte(0.5 + (2 * round)), Byte(open / ways), Byte(ground.RedRock(x, z)));
+        return new Point((float)(-riseX / length), (float)(1 / length), (float)(-riseZ / length), Byte(0.5 + (2 * round)), Byte(open / ways), Byte(ground.RedRock(x, z)), Byte(ground.Scree(x, z)));
     }
 
     private static byte Byte(double share) => (byte)Math.Round(Math.Clamp(share, 0, 1) * 255);
 
     /// <summary>A vertex: its normal, and what the shader is told of it.</summary>
-    private readonly record struct Point(float X, float Y, float Z, byte Hollow, byte Open, byte Red);
+    private readonly record struct Point(float X, float Y, float Z, byte Hollow, byte Open, byte Red, byte Scree);
 }

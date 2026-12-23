@@ -22,12 +22,12 @@ internal static class PlaceAlbum
 
     private static readonly string[] Lines =
     [
-        "rise-day middle 15:00 1234 rise measure",
+        "rise-day middle 16:00 1234 rise measure",
         "rise-dusk middle 17:05 1234 rise measure",
-        "silo-day middle 15:00 1234 silo measure",
+        "silo-day middle 16:00 1234 silo measure",
         "silo-dusk middle 17:05 1234 silo measure",
-        "hatch-day middle 15:00 1234 hatch measure",
-        "near-ground middle 15:00 1234 silo look=-3.4,0.1,-6.5,200,28,1.6 measure",
+        "hatch-day middle 16:00 1234 hatch measure",
+        "near-ground middle 16:00 1234 silo look=-3.4,0.1,-6.5,200,28,1.6 measure",
     ];
 
     /// <summary>Draws them all and quits: with 0, or with 1 and a line that says why.</summary>
@@ -54,6 +54,7 @@ internal static class PlaceAlbum
     private static async Task Draw(PlaceView view, SceneTree tree, string[] words, string path)
     {
         view.PictureOf(Size);
+        view.Light.IsStill = true;
         foreach (var layer in PlaceLayers.Each)
         {
             view.Layers.Set(layer, words[3].Contains((char)('1' + (int)layer), StringComparison.Ordinal));

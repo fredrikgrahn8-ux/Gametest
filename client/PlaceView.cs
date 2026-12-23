@@ -20,7 +20,8 @@ namespace Gametest.Client;
 /// </remarks>
 public partial class PlaceView : VBoxContainer
 {
-    internal const string Day = "15:00";
+    // The sun is so low by day that every tuft and stone is seen by its shade.
+    internal const string Day = "16:00";
     internal const string Dusk = "17:05";
     private const int FirstMinute = 5 * 60;
     private const int LastMinute = 20 * 60;
@@ -120,7 +121,7 @@ public partial class PlaceView : VBoxContainer
         visit!.Move(delta);
         ground.ShadeLast(new StandsOn(figure.Node.Position, 0.42f, 0.55f));
         camera.Place(ground);
-        light.LookFrom(camera.Node.Position, camera.Distance);
+        light.LookFrom(camera, delta);
         // The picture may be worked out smaller than it is shown.
         growth!.LookFrom(camera.Node.Position, 2 * Mathf.Tan(Mathf.DegToRad(camera.Node.Fov) / 2) / (viewport.Size.Y * viewport.Scaling3DScale));
     }
@@ -145,6 +146,7 @@ public partial class PlaceView : VBoxContainer
     internal async Task ShowState(SiloState asked)
     {
         state = asked;
+        layers.Forget();
         foreach (var (name, one) in SiloState.Named)
         {
             choices[name].SetPressedNoSignal(one == asked);
@@ -197,9 +199,9 @@ public partial class PlaceView : VBoxContainer
                 return;
             }
 
-            maps.Take(work.Marks, work.Hills);
+            maps.Take(work.Marks, work.Traces, work.Hills);
             ground = new PlaceGround(viewport, work.Form, maps, chance);
-            growth = new PlaceGrowth(viewport, work.Tufts, work.Rocks.Patches, maps);
+            growth = new PlaceGrowth(viewport, work.Tufts, work.Rocks.Patches, work.Debris, maps);
             ground.Shade(PlaceThings.SiloTurn, 1, [.. PlaceThings.Shades]);
             things = new PlaceThings(viewport, ground, chance);
             figure = new PlaceFigure(viewport, ground);
@@ -257,6 +259,7 @@ public partial class PlaceView : VBoxContainer
         var whole = (int)Math.Round(minutes);
         hourShown.Text = string.Create(CultureInfo.InvariantCulture, $"{whole / 60:00}:{whole % 60:00}");
         light.ShowTime((uint)(whole * (long)DayClock.DayLengthMs / MinutesADay));
+        layers.Forget();
     }
 
     private void Switch(PlaceLayer layer, bool on)
@@ -272,6 +275,7 @@ public partial class PlaceView : VBoxContainer
                 break;
             case PlaceLayer.Marks:
                 maps.ShowMarks(on);
+                growth?.ShowDebris(on);
                 break;
             case PlaceLayer.Air:
                 light.Show(on);
@@ -339,6 +343,7 @@ public partial class PlaceView : VBoxContainer
     {
         if (visit is not null && !viewport.Disable3D)
         {
+            layers.Forget();
             go(visit);
         }
     }
@@ -379,5 +384,6 @@ public partial class PlaceView : VBoxContainer
         }
 
         view.AcceptEvent();
+        layers.Forget();
     }
 }

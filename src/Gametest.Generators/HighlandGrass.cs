@@ -38,7 +38,7 @@ public static class HighlandGrass
     private static readonly bool[] Sorts = [false, true];
 
     // From one tuft to the next.
-    private const double ShortStep = 0.235;
+    private const double ShortStep = 0.2;
     private const double TallStep = 0.62;
 
     // The colours of the ground's two pictures of what grows, as in the ground's shader, and of what is dead and dry since last year.
@@ -48,6 +48,9 @@ public static class HighlandGrass
 
     /// <summary>One tuft of the short sort: blades of one triangle each, a metre high and a metre out, to be drawn smaller. The place along a blade is its height.</summary>
     public static Mesh ShortTuft() => Tuft(12, 1, ShortHalfBlade, 0.45, 3);
+
+    /// <summary>The same for those at one's feet: more blades, and each bent.</summary>
+    public static Mesh NearTuft() => Tuft(15, 2, ShortHalfBlade * 0.8, 0.62, 3);
 
     /// <summary>One of the tall sort: thinner blades that hang over at their ends.</summary>
     public static Mesh TallTuft() => Tuft(8, 3, TallHalfBlade, 0.5, 4, isBlunt: true);

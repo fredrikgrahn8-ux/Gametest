@@ -13,7 +13,7 @@ public class HighlandMeshTests
     {
         var triangles = Mesh.Patches.Sum(p => p.Mesh.Indices.Length / 3);
         Assert.InRange(triangles, 50_000, 90_000);
-        Assert.InRange(Mesh.Patches.Where(p => !p.IsFar).Sum(p => p.Mesh.Indices.Length / 3), 25_000, 60_000);
+        Assert.InRange(Mesh.Patches.Take(13).Sum(p => p.Mesh.Indices.Length / 3), 25_000, 60_000);
         Assert.All(Mesh.Patches, p => Assert.Equal(p.Mesh.Positions.Length / 3 * 4, p.Traits.Length));
     }
 

@@ -18,6 +18,21 @@ float ramp(float from, float to, float x) {
 	return clamp((x - from) / (to - from), 0.0, 1.0);
 }
 
-float sun_past_the_ground(vec2 at) {
-	return textureLod(sunlit, at / (2.0 * SUNLIT_METRES) + 0.5, 0.0).r;
+// The shadows of clouds go over the land with the wind: how far they have gone, how much of the sun they take, and how much of it the sun's own strength has already lost to
+// them where the camera is. For the silo and the figure know nothing of this, and are lit by that.
+uniform vec2 clouds_gone = vec2(0.0);
+uniform float clouds_take = 0.0;
+uniform float sun_here = 1.0;
+
+// How much of the sun a place sees, past the ground's own hills and the clouds. HighlandWeather has the same for the clouds.
+float sun_over(vec2 at) {
+	float past = textureLod(sunlit, at / (2.0 * SUNLIT_METRES) + 0.5, 0.0).r;
+	float cloud = smoothstep(0.56, 0.74, textureLod(chance, (at - clouds_gone) / 540.0, 1.0).x);
+	return past * (1.0 - clouds_take * cloud) / sun_here;
+}
+
+// How strong the wind is at a place now, 0 to 1: its gusts go over the land.
+float gust_over(vec2 at) {
+	vec2 gone_by = at - WIND * TIME * 4.2;
+	return textureLod(chance, gone_by / 71.0, 1.0).x * 0.7 + textureLod(chance, gone_by.yx / 23.0, 1.0).y * 0.5;
 }

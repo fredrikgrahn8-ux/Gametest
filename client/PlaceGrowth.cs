@@ -4,7 +4,7 @@ using Godot;
 namespace Gametest.Client;
 
 /// <summary>
-/// What grows and lies in the highland place, over the ground: the grass that stands up, the granite stones and the red edge's blocks. The grass is drawn in bulk, a cell at a time,
+/// What grows and lies in the highland place, over the ground: the grass that stands up, the granite stones and the red edge's blocks. And what was left lying when the silo was cut open. The grass is drawn in bulk, a cell at a time,
 /// and of each cell only as many tufts as can be told apart from where the camera is; the shader takes them away one by one, so that it is not seen.
 /// </summary>
 internal sealed class PlaceGrowth : IDisposable
@@ -13,9 +13,10 @@ internal sealed class PlaceGrowth : IDisposable
     private const string RockShader = "res://materials/highland_rock.gdshader";
 
     // The shader's own: from where tufts are taken away, and where the last of the short and of the tall is gone.
-    private const float NearMetres = 7;
+    private const float NearMetres = 6;
+    private const float NearFormMetres = 5;
     private const float ShortGoneMetres = 34;
-    private const float TallGoneMetres = 52;
+    private const float TallGoneMetres = 60;
 
     private const float Thins = 1.15f;
 
@@ -25,17 +26,26 @@ internal sealed class PlaceGrowth : IDisposable
     private readonly Node3D node = new() { Name = "Growth" };
     private readonly List<(MultiMeshInstance3D Instance, MultiMesh Tufts, Vector3 At, float Gone, int Count)> cells = [];
     private readonly List<ArrayMesh> meshes = [];
+    private readonly ArrayMesh near;
+    private readonly ArrayMesh far;
     private readonly ShaderMaterial shortGrass;
     private readonly ShaderMaterial tallGrass;
     private readonly ShaderMaterial rock;
+    private readonly StandardMaterial3D metal = new() { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Metallic = 0.35f, Roughness = 0.62f };
+    private readonly ArrayMesh debrisForm;
+    private readonly MeshInstance3D debris;
 
     /// <summary>All of it in a 3D view.</summary>
     /// <param name="parent">The view.</param>
     /// <param name="tufts">The grass.</param>
     /// <param name="rocks">The rocks.</param>
+    /// <param name="left">What was left lying before the hatch, and its colours.</param>
     /// <param name="maps">What the shaders read; it is the caller's.</param>
-    public PlaceGrowth(Node parent, IReadOnlyList<HighlandTufts> tufts, IReadOnlyList<HighlandRockPatch> rocks, PlaceMaps maps)
+    public PlaceGrowth(Node parent, IReadOnlyList<HighlandTufts> tufts, IReadOnlyList<HighlandRockPatch> rocks, (Generators.Mesh Mesh, byte[] Colours) left, PlaceMaps maps)
     {
+        debrisForm = MeshAdapter.ToArrayMesh(left.Mesh, left.Colours);
+        debris = new MeshInstance3D { Name = "Debris", Mesh = debrisForm, MaterialOverride = metal, VisibilityRangeEnd = SmallStonesMetres };
+        parent.AddChild(debris);
         shortGrass = NewGrass(ShortGoneMetres, (float)HighlandGrass.ShortHalfBlade, maps);
         tallGrass = NewGrass(TallGoneMetres, (float)HighlandGrass.TallHalfBlade, maps);
         rock = new ShaderMaterial { Shader = WornSurfaces.ShaderAt(RockShader) };
@@ -43,7 +53,9 @@ internal sealed class PlaceGrowth : IDisposable
         rock.SetShaderParameter("colours", PlaceGround.Loaded(PlaceGround.ColoursPath));
         rock.SetShaderParameter("forms", PlaceGround.Loaded(PlaceGround.FormsPath));
         var (low, high) = (ToArrayMesh(HighlandGrass.ShortTuft()), ToArrayMesh(HighlandGrass.TallTuft()));
-        meshes.AddRange([low, high]);
+        near = ToArrayMesh(HighlandGrass.NearTuft());
+        meshes.AddRange([low, high, near]);
+        far = low;
         foreach (var cell in tufts)
         {
             Add(cell, cell.IsTall ? high : low);
@@ -65,10 +77,13 @@ internal sealed class PlaceGrowth : IDisposable
     }
 
     /// <summary>How many tufts there are, and how many triangles the rocks have.</summary>
-    public (int Tufts, int Triangles) Size => (cells.Sum(c => c.Count), meshes.Skip(2).Sum(m => m.SurfaceGetArrayIndexLen(0) / 3));
+    public (int Tufts, int Triangles) Size => (cells.Sum(c => c.Count), meshes.Skip(3).Sum(m => m.SurfaceGetArrayIndexLen(0) / 3));
 
     /// <summary>Shows it, or takes it all away.</summary>
     public void Show(bool on) => node.Visible = on;
+
+    /// <summary>Shows what was left lying before the hatch, or not: it belongs to what has happened.</summary>
+    public void ShowDebris(bool on) => debris.Visible = on;
 
     /// <summary>Draws of each cell what is worth it from here.</summary>
     /// <param name="camera">Where the camera is.</param>
@@ -86,6 +101,13 @@ internal sealed class PlaceGrowth : IDisposable
             var left = 1.25f * MathF.Pow(NearMetres / Math.Max(away, NearMetres), Thins);
             var drawn = away > gone ? 0 : Math.Min(count, (int)(count * left) + 1);
             instance.Visible = drawn > 0;
+            // The tufts at one's feet have more blades, and bent ones.
+            var form = away < NearFormMetres ? near : far;
+            if (gone < TallGoneMetres && tufts.Mesh != form)
+            {
+                tufts.Mesh = form;
+            }
+
             if (tufts.VisibleInstanceCount != drawn)
             {
                 tufts.VisibleInstanceCount = drawn;
@@ -96,6 +118,9 @@ internal sealed class PlaceGrowth : IDisposable
     public void Dispose()
     {
         node.Free();
+        debris.Free();
+        debrisForm.Dispose();
+        metal.Dispose();
         cells.ForEach(c => c.Tufts.Dispose());
         meshes.ForEach(m => m.Dispose());
         shortGrass.Dispose();

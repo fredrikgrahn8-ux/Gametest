@@ -33,6 +33,7 @@ public sealed class HighlandMarks
         DrawTracks();
         DrawSteps();
         DrawStead();
+        DrawTrails();
     }
 
     /// <summary>Four bytes a point, row by row from the south-west: bare, burnt, lush and dark.</summary>
@@ -131,6 +132,25 @@ public sealed class HighlandMarks
                 var small = chance.At(px / 4.3, pz / 4.3);
                 Raise(at, HighlandGround.Smooth(0.35, 0.95, share) * 0.75 * (1 - HighlandGround.Smooth(0.1, 0.5, away + (0.3 * (small.X - 0.5)))));
             });
+        }
+    }
+
+    /// <summary>Where this week's visitors have gone to and fro, beyond what was trodden before.</summary>
+    private void DrawTrails()
+    {
+        foreach (var (from, to) in HighlandTraces.Trails)
+        {
+            for (var i = 0; i <= 60; i++)
+            {
+                var share = i / 60.0;
+                var (x, z) = (from.X + (share * (to.X - from.X)), from.Z + (share * (to.Z - from.Z)));
+                Each(x, z, 0.8, (px, pz, at) =>
+                {
+                    var small = chance.At(px / 3.3, pz / 3.3);
+                    var away = Math.Sqrt(((px - x) * (px - x)) + ((pz - z) * (pz - z))) + (0.5 * (small.X - 0.5));
+                    Raise(at, (0.3 + (0.45 * small.Y)) * (1 - HighlandGround.Smooth(0.08, 0.5, away)));
+                });
+            }
         }
     }
 

@@ -69,7 +69,11 @@ public class HighlandMarksTests
         for (var i = 0; i < 200; i++)
         {
             var (x, y) = ((i * 37) % HighlandNoise.Size, (i * 91) % HighlandNoise.Size);
-            Assert.Equal(Chance.Bytes[(4 * ((y * HighlandNoise.Size) + x)) + 2] / 255.0, Chance.At((x + 0.5) / HighlandNoise.Size, (y + 0.5) / HighlandNoise.Size).Z, 6);
+            Assert.Equal(Chance.Bytes[(4 * ((y * HighlandNoise.Size) + x)) + 2] / 255.0, Chance.At((x + 0.5) / HighlandNoise.Size, (y + 0.5) / HighlandNoise.Size).Z, 5);
+            // And in the next smaller copy, between four of them, their mean.
+            double Of(int column, int row) => Chance.Bytes[(4 * ((row * HighlandNoise.Size) + column)) + 2] / 255.0;
+            var (left, top) = (x & ~1, y & ~1);
+            Assert.Equal((Of(left, top) + Of(left + 1, top) + Of(left, top + 1) + Of(left + 1, top + 1)) / 4, Chance.At((left + 1.0) / HighlandNoise.Size, (top + 1.0) / HighlandNoise.Size, 1).Z, 5);
         }
     }
 

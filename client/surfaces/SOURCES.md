@@ -12,7 +12,7 @@ own words: https://polyhaven.com/license). No name has to be given; they are giv
 | 2 | worn earth | Brown Mud Dry, https://polyhaven.com/a/brown_mud_dry | Rob Tuytel | 1.3 m |
 | 3 | gravel | Rocks Ground 01, https://polyhaven.com/a/rocks_ground_01 | Rob Tuytel | 2.0 m |
 | 4 | granite | Rock Boulder Dry, https://polyhaven.com/a/rock_boulder_dry | Dimitrios Savva, Rico Cilliers | 1.8 m |
-| 5 | red rock | Cliff Side, https://polyhaven.com/a/cliff_side | James Ray Cock, Jenelle van Heerden, Dario Barresi | 1.8 m |
+| 5 | red rock | Cliff Side, https://polyhaven.com/a/cliff_side | James Ray Cock, Jenelle van Heerden, Dario Barresi | 1.83 m |
 
 **What was taken:** of each the five JPEG pictures of 1024 x 1024 points called Diffuse, nor_gl, Rough, AO and Displacement, from Poly Haven's own
 file server (`dl.polyhaven.org`), 23 MB together. Each file's length and MD5 were held against what Poly Haven's interface says.

@@ -11,23 +11,25 @@ uniform sampler2DArray forms : filter_linear_mipmap_anisotropic, repeat_enable;
 
 varying vec3 at;
 varying vec3 facing;
-varying vec4 traits; // how high over the ground in one and a half metres, the rock's own chance, whether it is red, and how open it is
+varying vec4 traits_; // how high over the ground in one and a half metres, the rock's own chance, how much of the red rock it is, and how open it is
 varying float sun_seen;
 
 void vertex() {
 	at = VERTEX;
 	facing = NORMAL;
-	traits = COLOR;
-	sun_seen = sun_past_the_ground(at.xz);
+	traits_ = COLOR;
+	sun_seen = sun_over(at.xz);
 }
 
 void light() {
 	float falls = max(dot(NORMAL, LIGHT), 0.0) * ATTENUATION;
-	DIFFUSE_LIGHT += falls * LIGHT_COLOR / PI * (LIGHT_IS_DIRECTIONAL ? sun_seen : 1.0);
+	DIFFUSE_LIGHT += falls * LIGHT_COLOR / PI * (LIGHT_IS_DIRECTIONAL ? max(sun_seen, 0.0) : 1.0);
 }
 
 void fragment() {
 	vec3 n = normalize(facing);
+	// A varying leaves its own ends a little at a form's edge, where that is smoothed.
+	vec4 traits = clamp(traits_, 0.0, 1.0);
 	float red = step(0.5, traits.b);
 	// Against the side that it faces most. How fast that changes over a pixel is taken from the place itself, so that no line shows where two sides meet.
 	vec3 lies = abs(n);
@@ -70,9 +72,9 @@ void fragment() {
 	float weather = dot(n, normalize(vec3(-WIND.x, 0.55, -WIND.y)));
 	// Pale lichen in rings and a few spots of orange where the weather comes from; dark moss low down in the lee.
 	float lichen = ramp(0.05, 0.13, 0.35 * fine.x + 0.3 * lump.y + 0.3 * weather - 0.12) * ramp(0.05, 0.3, high) * (1.0 - 0.6 * red);
-	float orange_ = ramp(0.2, 0.25, 0.7 * fine.z + 0.25 * weather - 0.05) * ramp(0.1, 0.4, high) * (1.0 - red);
+	float orange_ = ramp(0.24, 0.3, 0.7 * fine.z + 0.25 * weather - 0.05) * ramp(0.1, 0.4, high) * (1.0 - red);
 	tone = mix(tone, vec3(0.27, 0.28, 0.22) * (1.0 + 0.8 * fine.y), 0.6 * lichen);
-	tone = mix(tone, vec3(0.3, 0.17, 0.045), 0.55 * orange_);
+	tone = mix(tone, vec3(0.3, 0.17, 0.045), 0.4 * orange_);
 	// Water has run down the red edge from every ledge.
 	float run = red * ramp(0.02, 0.3, texture(chance, vec2((at.x - at.z) * 0.21, at.y * 0.025)).y - 0.5) * (1.0 - ramp(0.5, 0.8, n.y));
 	tone *= 1.0 - 0.45 * run;
@@ -84,6 +86,8 @@ void fragment() {
 	// Rain has washed earth up against its foot.
 	float earthy = (1.0 - ramp(0.0, 0.16, high + 0.1 * fine.x)) * 0.75;
 	tone = mix(tone, vec3(0.11, 0.084, 0.052), earthy);
+	// The red one is dusty and brown rather than red, some of it more than the rest: the orange that hands take hold of is the only bright colour here.
+	tone = mix(tone, dot(tone, vec3(0.4, 0.4, 0.2)) * vec3(1.36, 0.86, 0.58), red * (0.4 + 0.5 * traits.g));
 	ALBEDO = tone;
 	float soft = max(moss, turf);
 	vec2 turned = (form.rg * 2.0 - 1.0) * mix(1.6, 1.3, red) * (1.0 - 0.6 * soft);

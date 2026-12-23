@@ -12,45 +12,42 @@ public readonly record struct HighlandRock(double X, double Z, double Reach, dou
 
 /// <summary>Some of the rocks in one mesh.</summary>
 /// <param name="Mesh">Their form, in the place's own coordinates.</param>
-/// <param name="Traits">Four bytes a vertex: how high over the ground it is (255 is 1.5 m), the rock's own number of chance, whether it is red, and how open it is to the sky.</param>
-/// <param name="X">The middle of the cell that they lie in.</param>
-/// <param name="Z">The middle of the cell that they lie in.</param>
+/// <param name="Traits">Four bytes a vertex: how high over the ground it is (255 is 1.5 m), the rock's own number of chance, how much of the red rock it is, and how open it is to the sky.</param>
 /// <param name="IsBig">Whether they are so big that their shadows are seen.</param>
-public sealed record HighlandRockPatch(Mesh Mesh, byte[] Traits, double X, double Z, bool IsBig);
+public sealed record HighlandRockPatch(Mesh Mesh, byte[] Traits, bool IsBig);
 
 /// <summary>
-/// The rocks of the highland place. Granite that ice has left: a few large stones with smaller ones by them, slabs where the bedrock comes up through the turf, and
-/// single stones in the grass and on the gravel, all of them sunk. And the red edge, built of blocks that lie on each other in layers of many
-/// thicknesses, with a broken upper edge and what has fallen from it in heaps at the foot. None on the path, in the wheel tracks or near the silo.
+/// The rocks of the highland place. Granite that ice has left, in groups that each have their reason: under a slope that they have come down, in a hollow where the ice
+/// melted, beside bedrock that they were torn from. Some groups are rounded and some have just broken. Slabs where the bedrock comes up through the turf, and
+/// small ones where there is gravel. Most of them are more than half sunk. And the red edge (<see cref="HighlandCliff"/>). None on the path, in
+/// the wheel tracks or near the silo.
 /// </summary>
 public sealed class HighlandRocks
 {
-    private const double CellMetres = 24;
-
     // Within this of the place's middle there are stones, and the smallest within that.
     private const double ReachMetres = 82;
     private const double SmallReachMetres = 46;
 
-    private readonly HighlandGround ground;
     private readonly HighlandCover cover;
     private readonly HighlandMesh drawn;
+    private readonly HighlandRockCells cells;
     private readonly int seed;
     private readonly List<HighlandRock> rocks = [];
-    private readonly Dictionary<(int X, int Z, bool Big), Joined> cells = [];
-    private readonly Dictionary<(int Shape, int Finer), Mesh> rounded = [];
+    private readonly Dictionary<(bool Broken, int Shape, int Finer), Mesh> forms = [];
 
     /// <summary>Lays them out.</summary>
     public HighlandRocks(HighlandGround ground, HighlandMesh drawn, HighlandCover cover, int seed, CancellationToken given = default)
     {
-        (this.ground, this.drawn, this.cover, this.seed) = (ground, drawn, cover, seed);
-        LayBoulders();
+        (this.drawn, this.cover, this.seed, cells) = (drawn, cover, seed, new HighlandRockCells(drawn));
+        LayGroups();
         LaySlabs();
         given.ThrowIfCancellationRequested();
         LayStones();
-        BuildEdge();
-        LayFallen();
-        Patches = [.. cells.OrderBy(c => c.Key).Select(c => new HighlandRockPatch(
-            c.Value.Builder.Build(), [.. c.Value.Traits], (c.Key.X + 0.5) * CellMetres, (c.Key.Z + 0.5) * CellMetres, c.Key.Big))];
+        given.ThrowIfCancellationRequested();
+        var cliff = new HighlandCliff(ground, drawn, cells, seed);
+        cliff.Build(IsFree);
+        rocks.AddRange(cliff.Fallen);
+        Patches = cells.Patches;
     }
 
     /// <summary>Each of them, but for the smallest and the blocks that are still in the edge.</summary>
@@ -84,23 +81,35 @@ public sealed class HighlandRocks
         }
     }
 
-    /// <summary>A few so large that a person can stand behind them, with what frost has split off them close by.</summary>
-    private void LayBoulders() => Each(13.5, ReachMetres, 1, (x, z, n) =>
+    /// <summary>A large one, and others that came with it: they grow fewer and smaller the way that they were carried, or the way that the slope goes.</summary>
+    private void LayGroups() => Each(15, ReachMetres, 1, (x, z, n) =>
     {
-        var size = 0.42 + (0.95 * Math.Pow(Chance(n, 1), 1.6));
-        if (Chance(n + 1, 1) > 0.42 || !IsFree(x, z, size * 1.15) || drawn.Lie(x, z).Red > 0.02)
+        var (_, riseX, riseZ) = drawn.Drawn(x, z);
+        var (hollow, steep, red, _) = drawn.Lie(x, z);
+        var slope = Math.Sqrt((riseX * riseX) + (riseZ * riseZ));
+        // A reason to lie there: under a slope, in a hollow, or by bedrock.
+        var (up, down) = (slope > 1e-6 ? (riseX / slope, riseZ / slope) : (0, 0), 7.0);
+        var (_, upperX, upperZ) = drawn.Drawn(x + (down * up.Item1), z + (down * up.Item2));
+        var under = Math.Sqrt((upperX * upperX) + (upperZ * upperZ)) - slope;
+        var bedrock = Enumerable.Range(0, 6).Max(i => cover.At(x + (3 * Math.Cos(i)), z + (3 * Math.Sin(i))).Granite);
+        var reason = (2.2 * under) + (1.4 * hollow) + (0.5 * bedrock);
+        if (Chance(n, 1) > 0.12 + (1.7 * reason) || red > 0.02 || steep > 0.12)
         {
             return;
         }
 
-        Lay(x, z, new Vector3((float)size, (float)(size * (0.62 + (0.3 * Chance(n + 2, 1)))), (float)(size * (0.7 + (0.35 * Chance(n + 3, 1))))), 0.42, n);
-        var beside = 2 + (int)(5 * Chance(n + 4, 1));
-        for (var i = 0; i < beside; i++)
+        var isBroken = Chance(n + 1, 1) < 0.42;
+        var size = 0.6 + (1.35 * Math.Pow(Chance(n + 2, 1), 1.5));
+        // With the ice, which came with the wind, unless the ground is so steep that they rolled.
+        var way = slope > 0.16 ? Math.Atan2(-riseZ, -riseX) : 0.4 + (0.5 * (Chance(n + 3, 1) - 0.5));
+        LayOne(x, z, size, isBroken, 0.46 + (0.12 * Chance(n + 4, 1)), n);
+        var others = 4 + (int)(11 * Chance(n + 5, 1));
+        for (var i = 0; i < others; i++)
         {
-            var (sin, cos) = Math.SinCos(2 * Math.PI * Chance(n + 5, 7 + i));
-            var away = size * (1.05 + (1.1 * Chance(n + 6, 7 + i)));
-            var small = size * (0.13 + (0.25 * Chance(n + 7, 7 + i)));
-            LayRound(x + (away * sin), z + (away * cos), small, 0.4, n + (17 * i));
+            var away = size * (0.95 + (0.75 * i * (0.4 + (0.9 * Chance(n + 6, 20 + i)))));
+            var turn = way + ((1.5 - (1.1 * i / others)) * (Chance(n + 7, 20 + i) - 0.5) * 2);
+            var smaller = size * (0.12 + (0.42 * Math.Pow(Chance(n + 8, 20 + i), 2) * (1 - (0.6 * i / others))));
+            LayOne(x + (away * Math.Cos(turn)), z + (away * Math.Sin(turn)), smaller, isBroken, 0.4 + (0.25 * Chance(n + 9, 20 + i)), n + (31 * (i + 1)));
         }
     });
 
@@ -117,191 +126,69 @@ public sealed class HighlandRocks
         if (IsFree(x, z, size))
         {
             // They lean as the bedrock does under all of the place, and stand up on the side that the ice came from.
-            Lay(x, z, new Vector3((float)size, (float)(size * (0.26 + (0.2 * Chance(n + 1, 2)))), (float)(size * 0.8)), 0.42, n, lean: 0.16);
+            Lay(x, z, new Vector3((float)size, (float)(size * (0.26 + (0.2 * Chance(n + 1, 2)))), (float)(size * 0.8)), 0.44, n, isBroken: Chance(n + 2, 2) < 0.5, lean: 0.16);
         }
     });
 
+    /// <summary>Small ones, where there is gravel for them to have come out of, and hardly one alone in the grass.</summary>
     private void LayStones()
     {
         Each(1.7, ReachMetres, 3, (x, z, n) =>
         {
             var seen = cover.At(x, z);
-            if (Chance(n, 3) < 0.055 + (0.1 * (1 - seen.Grown)))
+            if (Chance(n, 3) < 0.008 + (0.11 * (1 - seen.Grown)) + Border(seen, 0.1))
             {
-                LayRound(x, z, 0.09 + (0.24 * Math.Pow(Chance(n + 1, 3), 2.2)), 0.42, n);
+                LayOne(x, z, 0.09 + (0.22 * Math.Pow(Chance(n + 1, 3), 2.4)), Chance(n + 2, 3) < 0.6, 0.5, n);
             }
         });
         Each(0.72, SmallReachMetres, 4, (x, z, n) =>
         {
             var seen = cover.At(x, z);
-            if (Chance(n, 4) < 0.18 * (1 - seen.Grown) * (1 - (0.8 * seen.Mark.Bare)))
+            if (Chance(n, 4) < ((0.17 * (1 - seen.Grown)) + Border(seen, 0.22)) * (1 - (0.8 * seen.Mark.Bare)))
             {
-                LayRound(x, z, 0.035 + (0.075 * Chance(n + 1, 4)), 0.3, n);
+                LayOne(x, z, 0.035 + (0.075 * Chance(n + 1, 4)), Chance(n + 2, 4) < 0.7, 0.36, n);
             }
         });
     }
 
-    private void LayRound(double x, double z, double size, double sunk, int number)
+    /// <summary>More of them where the turf gives way: the frost lifts them there, and no line is left between the one and the other.</summary>
+    private static double Border(HighlandCovering seen, double most) => most * 4 * seen.Grown * (1 - seen.Grown);
+
+    private void LayOne(double x, double z, double size, bool isBroken, double sunk, int number)
     {
         if (IsFree(x, z, size) && drawn.Lie(x, z).Red < 0.05)
         {
-            Lay(x, z, new Vector3((float)size, (float)(size * (0.6 + (0.3 * Chance(number, 5)))), (float)(size * (0.7 + (0.4 * Chance(number + 1, 5))))), sunk, number);
+            Lay(x, z, new Vector3((float)size, (float)(size * (0.6 + (0.3 * Chance(number, 5)))), (float)(size * (0.7 + (0.4 * Chance(number + 1, 5))))), sunk, number, isBroken);
         }
     }
 
     /// <summary>Lays a granite stone down, so much of its height in the ground.</summary>
-    private void Lay(double x, double z, Vector3 size, double sunk, int number, double lean = 0.5)
+    private void Lay(double x, double z, Vector3 size, double sunk, int number, bool isBroken, double lean = 0.5)
     {
         var (height, riseX, riseZ) = drawn.Drawn(x, z);
-        var big = size.X > 0.4;
-        var turn = big && lean < 0.3 ? 0.7f + (0.5f * (float)(Chance(number, 6) - 0.5)) : 2 * MathF.PI * (float)Chance(number, 6);
+        var isSlab = lean < 0.3;
+        var turn = isSlab ? 0.7f + (0.5f * (float)(Chance(number, 6) - 0.5)) : 2 * MathF.PI * (float)Chance(number, 6);
         var turned = Quaternion.CreateFromYawPitchRoll(turn, (float)(lean * (Chance(number + 1, 6) - 0.5)), (float)(lean * (Chance(number + 2, 6) - 0.5)));
         // Along the ground's slope, for so it has settled.
         var up = Vector3.Normalize(new Vector3(-riseX, 1, -riseZ));
         var tilt = Vector3.Cross(Vector3.UnitY, up);
         turned = Quaternion.CreateFromAxisAngle(tilt.LengthSquared() > 1e-9f ? Vector3.Normalize(tilt) : Vector3.UnitX, MathF.Asin(Math.Min(tilt.Length(), 1))) * turned;
         var at = new Vector3((float)x, height + (size.Y * 0.8f * (float)(1 - (2 * sunk))), (float)z);
-        Put(Rounded(number % HighlandStone.Shapes, size.X > 0.95f && lean > 0.3 ? 3 : size.X > 0.36f ? 2 : size.X > 0.085f ? 1 : 0), size, turned, at, Chance(number + 3, 6), false, 1, size.X > 0.3f);
+        cells.Put(FormOf(isBroken, number, size.X > 0.95f && !isSlab ? 3 : size.X > 0.36f ? 2 : size.X > 0.085f ? 1 : 0), size, turned, at, Chance(number + 3, 6), 0, 1, size.X > 0.3f);
         if (size.X > 0.12f)
         {
             rocks.Add(new HighlandRock(x, z, 0.85 * size.X, 1.6 * size.Y * (1 - sunk), false));
         }
     }
 
-    /// <summary>
-    /// The red edge: thick beds with thin ones between, from its foot to its top. It stands in buttresses and hollows, which go through all the beds, and each bed
-    /// is besides a little out or in of the one under it.
-    /// </summary>
-    private void BuildEdge()
+    private Mesh FormOf(bool isBroken, int shape, int finer)
     {
-        var beds = new List<(double Low, double High, bool IsThick)>();
-        for (var low = -0.8; low < HighlandGround.EdgeHigh; low = beds[^1].High)
+        var key = (isBroken, shape % HighlandStone.Shapes, isBroken ? 0 : finer);
+        if (!forms.TryGetValue(key, out var mesh))
         {
-            var thick = beds.Count % 2 == 0;
-            beds.Add((low, low + (thick ? 1.35 + (1.5 * Chance(beds.Count, 8)) : 0.22 + (0.42 * Chance(beds.Count, 8))), thick));
-        }
-
-        // Where the rock is cracked from top to bottom, and how far each stretch between stands out.
-        var cracks = new List<double> { -HighlandGround.EdgeHalfLength - 4 };
-        while (cracks[^1] < HighlandGround.EdgeHalfLength)
-        {
-            cracks.Add(cracks[^1] + 1.9 + (4.2 * Math.Pow(Chance(cracks.Count, 9), 1.4)));
-        }
-
-        for (var i = 0; i + 1 < cracks.Count; i++)
-        {
-            var stands = 1.5 * (Chance(i, 10) - 0.5);
-            for (var k = 0; k < beds.Count; k++)
-            {
-                var n = 16 * ((i * beds.Count) + k);
-                var (low, high, isThick) = beds[k];
-                var isTop = k + 2 >= beds.Count;
-                if (isTop && Chance(n, 11) < (k + 1 == beds.Count ? 0.6 : 0.25))
-                {
-                    continue;
-                }
-
-                // A crack is seldom quite upright, and now and then a bed has another in its middle.
-                double Off(int at) => 0.55 * (Chance((at * beds.Count) + k, 12) - 0.5);
-                var (from, to) = (cracks[i] + Off(i), cracks[i + 1] + Off(i + 1));
-                var pieces = isThick && to - from > 3.4 && Chance(n + 1, 11) < 0.6 ? 2 : 1;
-                for (var piece = 0; piece < pieces; piece++)
-                {
-                    var cut = from + ((to - from) * (0.35 + (0.3 * Chance(n + 2, 11))));
-                    var (left, right) = pieces == 1 ? (from, to) : piece == 0 ? (from, cut) : (cut, to);
-                    var off = stands + (0.5 * (Chance(n + 3 + piece, 11) - 0.5)) - (isThick ? 0 : 0.28);
-                    LayBed(left, right, low, high, off, isThick, n + piece);
-                }
-            }
-        }
-    }
-
-    private void LayBed(double left, double right, double low, double high, double off, bool isThick, int number)
-    {
-        var (middle, length) = ((left + right) / 2, right - left);
-        var share = HighlandGround.EdgeShare(middle);
-        if (share < 0.06)
-        {
-            return;
-        }
-
-        // The beds dip a little along the edge, and are thinner where it runs out.
-        (low, high) = ((low + (0.03 * middle)) * share, (high + (0.03 * middle)) * share);
-        var deep = 2.3 + (0.7 * Chance(number + 5, 11));
-        var line = HighlandGround.EdgeLine((low + high) / 2 / share / HighlandGround.EdgeHigh) - 0.55 - (off * (0.25 + (0.75 * share))) + (deep / 2);
-        var (x, z) = ground.OnEdge(middle, line);
-        var foot = ground.OnEdge(middle, -0.6);
-        var ((ax, az), (bx, bz)) = (ground.OnEdge(middle - 0.8, line), ground.OnEdge(middle + 0.8, line));
-        var turn = (float)Math.Atan2(-(bz - az), bx - ax) + (0.16f * (float)(Chance(number + 6, 11) - 0.5));
-        var turned = Quaternion.CreateFromYawPitchRoll(turn, 0.07f * (float)(Chance(number + 7, 11) - 0.5), 0.03f + (0.05f * (float)(Chance(number + 8, 11) - 0.5)));
-        var size = new Vector3((float)(length * 1.12), (float)((high - low) * (isThick ? 1.16 : 1.5)), (float)deep);
-        var at = new Vector3((float)x, drawn.Drawn(foot.X, foot.Z).Height + (float)((low + high) / 2), (float)z);
-        var open = (isThick ? 0.72 : 0.5) + (0.28 * Math.Clamp((low / HighlandGround.EdgeHigh) + 0.15, 0, 1)) - (0.12 * Math.Clamp(-off, 0, 1));
-        Put(HighlandStone.Crag(number, size, isThick ? 5 : 3), Vector3.One, turned, at, Chance(number + 9, 11), true, open, true);
-    }
-
-    /// <summary>What has come down: in heaps under where the edge is most broken, the largest farthest out.</summary>
-    private void LayFallen()
-    {
-        for (var i = 0; i < 300; i++)
-        {
-            var n = 16 * i;
-            var heap = (int)(6 * Chance(n, 11));
-            var along = ((heap + 0.5 + (0.5 * (Chance(heap, 12) - 0.5))) * 12.4) - 38 + (4.6 * (Chance(n + 1, 11) - Chance(n + 2, 11)));
-            var share = HighlandGround.EdgeShare(along);
-            var size = (0.1 + (1.3 * Math.Pow(Chance(n + 3, 11), 2.3))) * (0.4 + (0.6 * share));
-            var line = -0.3 - (4.6 * Math.Pow(Chance(n + 4, 11), 1.5) * (0.55 + (0.6 * size)));
-            var (x, z) = ground.OnEdge(along, line);
-            if (share < 0.1 || !IsFree(x, z, size))
-            {
-                continue;
-            }
-
-            var height = drawn.Drawn(x, z).Height;
-            var wide = new Vector3((float)size, (float)(size * (0.45 + (0.4 * Chance(n + 5, 11)))), (float)(size * (0.6 + (0.4 * Chance(n + 6, 11)))));
-            var turned = Quaternion.CreateFromYawPitchRoll(
-                2 * MathF.PI * (float)Chance(n + 7, 11), 0.75f * (float)(Chance(n + 8, 11) - 0.5), 0.75f * (float)(Chance(n + 9, 11) - 0.5));
-            Put(HighlandStone.Block(5000 + i, new Vector3(0.07f, 0.1f, 0.09f)), wide, turned, new Vector3((float)x, height + (0.24f * wide.Y), (float)z), Chance(n + 10, 11), true, 0.85, size > 0.3);
-            rocks.Add(new HighlandRock(x, z, 0.62 * size, 0.7 * wide.Y, true));
-        }
-    }
-
-    private Mesh Rounded(int shape, int finer)
-    {
-        if (!rounded.TryGetValue((shape, finer), out var mesh))
-        {
-            rounded[(shape, finer)] = mesh = HighlandStone.Rounded(shape, finer);
+            forms[key] = mesh = isBroken ? HighlandStone.Broken(shape) : HighlandStone.Rounded(shape, finer);
         }
 
         return mesh;
     }
-
-    /// <summary>Puts a form in the mesh of the cell that it lies in.</summary>
-    private void Put(Mesh form, Vector3 size, Quaternion turned, Vector3 at, double tone, bool isRed, double open, bool isBig)
-    {
-        var key = ((int)Math.Floor(at.X / CellMetres), (int)Math.Floor(at.Z / CellMetres), isBig);
-        if (!cells.TryGetValue(key, out var cell))
-        {
-            cells[key] = cell = new Joined(new MeshBuilder(), []);
-        }
-
-        var first = cell.Traits.Count / 4;
-        for (var i = 0; i < form.Positions.Length; i += 3)
-        {
-            var place = Vector3.Transform(new Vector3(form.Positions[i], form.Positions[i + 1], form.Positions[i + 2]) * size, turned) + at;
-            var normal = Vector3.Normalize(Vector3.Transform(new Vector3(form.Normals[i], form.Normals[i + 1], form.Normals[i + 2]) / size, turned));
-            cell.Builder.Vertex(place.X, place.Y, place.Z, normal.X, normal.Y, normal.Z);
-            var over = place.Y - drawn.Drawn(place.X, place.Z).Height;
-            cell.Traits.AddRange([Byte(over / 1.5), Byte(tone), isRed ? (byte)255 : (byte)0, Byte(open)]);
-        }
-
-        for (var t = 0; t < form.Indices.Length; t += 3)
-        {
-            cell.Builder.Triangle(first + form.Indices[t], first + form.Indices[t + 1], first + form.Indices[t + 2]);
-        }
-    }
-
-    private static byte Byte(double share) => (byte)Math.Round(Math.Clamp(share, 0, 1) * 255);
-
-    private sealed record Joined(MeshBuilder Builder, List<byte> Traits);
 }

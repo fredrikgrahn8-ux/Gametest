@@ -20,20 +20,23 @@ public sealed class HighlandCover(HighlandMesh mesh, HighlandField chance, Highl
     /// <summary>What is seen at a point.</summary>
     public HighlandCovering At(double x, double z)
     {
-        var (hollow, steep, red) = mesh.Lie(x, z);
-        var broad = chance.At(x / 211, z / 211);
+        var (hollow, steep, red, scree) = mesh.Lie(x, z);
+        var broad = chance.At(x / 211, z / 211, 3);
         // The shader's mat2 has its columns first.
         var lump = chance.At(((0.8 * x) - (0.6 * z)) / 23, ((0.6 * x) + (0.8 * z)) / 23);
+        var fine = chance.At(((0.28 * x) - (0.96 * z)) / 4.7, ((0.96 * x) + (0.28 * z)) / 4.7);
         var (lx, ly, lz, lw) = (lump.X - 0.5, lump.Y - 0.5, lump.Z - 0.5, lump.W - 0.5);
+        var (fx, fy, fz, fw) = (fine.X - 0.5, fine.Y - 0.5, fine.Z - 0.5, fine.W - 0.5);
         var mark = marks.At(x, z);
         var worn = mark.Bare + (mark.Bare > 0.02 ? 0.35 * lz : 0);
-        var bare = lx + (0.7 * (broad.X - 0.5)) - (1.1 * hollow);
-        var grass = 0.62 - (1.7 * steep);
-        var moss = 0.36 + (1.6 * Math.Min(hollow, 0.3)) + ly + (0.7 * lz) + (0.8 * (broad.Y - 0.5)) - (4.5 * steep) - (1.5 * red) - (1.2 * worn) + (0.3 * mark.Lush);
-        var earth = 0.27 + (1.15 * bare) + (1.15 * worn) + (1.5 * mark.Burnt) + (1.2 * Ramp(0.04, 0.16, steep)) - (0.5 * Ramp(0.16, 0.3, steep));
-        var gravel = 0.11 + (1.5 * bare) + (0.25 * worn) - (0.5 * mark.Lush) + (0.5 * lz) + (0.8 * Ramp(0.06, 0.18, steep));
-        var granite = -0.1 + (3.4 * Ramp(0.16, 0.42, steep)) + (1.1 * Ramp(0.27, 0.42, lw)) + (0.4 * bare) - (4 * red) - (2 * worn);
-        var rock = ((red - 0.22) * 6) + lx;
+        // From here to the surfaces' weights a test holds each number to the shader's own: the terms stand in the same order there.
+        var bare = lx + (0.75 * fx) + (0.9 * (broad.X - 0.5)) - (0.9 * hollow);
+        var grass = 0.62 - (1.7 * steep) + (0.4 * fw) - (0.7 * scree);
+        var moss = 0.36 + (1.6 * Math.Min(hollow, 0.3)) + ly + (0.7 * lz) + (0.7 * fy) + (1.0 * (broad.Y - 0.5)) - (4.5 * steep) - (1.5 * red) - (1.2 * worn) + (0.3 * mark.Lush) - (1.1 * scree);
+        var earth = 0.2 + (1.15 * bare) + (1.15 * worn) + (1.5 * mark.Burnt) + (1.2 * Ramp(0.04, 0.16, steep)) - (0.5 * Ramp(0.16, 0.3, steep)) + (0.35 * scree);
+        var gravel = 0.0 + (1.5 * bare) + (0.25 * worn) - (0.5 * mark.Lush) + (0.5 * lz) + (0.7 * fz) + (0.8 * Ramp(0.06, 0.18, steep)) + (0.9 * scree);
+        var granite = -0.1 + (3.4 * Ramp(0.16, 0.42, steep)) + (1.1 * Ramp(0.27, 0.42, lw)) + (0.4 * bare) - (4.0 * red) - (2.0 * worn);
+        var rock = ((red - 0.22) * 6.0) + lx;
         var most = Math.Max(Math.Max(earth, gravel), Math.Max(granite, rock));
         var grown = Math.Max(grass, moss);
         return new HighlandCovering(

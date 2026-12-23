@@ -38,8 +38,7 @@ void vertex() {
 	}
 	// The gusts are seen as they go over the grass, and in them each blade shakes by itself.
 	float high = (world.y - root.y);
-	vec2 gone_by = root.xz - WIND * TIME * 4.2;
-	float gust = textureLod(chance, gone_by / 71.0, 1.0).x * 0.7 + textureLod(chance, gone_by.yx / 23.0, 1.0).y * 0.5;
+	float gust = gust_over(root.xz);
 	float bend = (0.2 + 0.95 * smoothstep(0.35, 0.85, gust)) * INSTANCE_CUSTOM.y;
 	float shake = sin(TIME * 9.0 + root.x * 7.0 + root.z * 5.0 + INSTANCE_CUSTOM.x * 40.0) * 0.12 * bend;
 	// More and more towards the end, as a blade bends and not as a stick breaks.
@@ -48,7 +47,7 @@ void vertex() {
 	VERTEX = (VIEW_MATRIX * vec4(world, 1.0)).xyz;
 	upright = normalize((VIEW_MATRIX * vec4(0.35 * along.x, 1.0, 0.35 * along.z, 0.0)).xyz);
 	NORMAL = upright;
-	sun_seen = sun_past_the_ground(root.xz);
+	sun_seen = sun_over(root.xz);
 	// Dark at the root and pale at the end, as long as a blade is as broad as a pixel. When it is less, its end is seen as a row of dots: then it has the
 	// ground's own colour, all of it, and nothing is seen to sparkle.
 	float seen = clamp(1.5 * half_blade * wide / (pixel * away) - 0.35, 0.0, 1.0);
@@ -60,14 +59,14 @@ void light() {
 	// A blade lets some of the light through, and so it is lighter than the ground when the sun is low; but not where it is to be one with it.
 	float level = max(dot(NORMAL, LIGHT), 0.0);
 	float through = (0.225 + 0.675 * level) * smoothstep(-0.02, 0.12, dot(NORMAL, LIGHT));
-	DIFFUSE_LIGHT += mix(level, max(level, through), close_by) * ATTENUATION * LIGHT_COLOR / PI * (LIGHT_IS_DIRECTIONAL ? sun_seen : 1.0);
+	DIFFUSE_LIGHT += mix(level, max(level, through), close_by) * ATTENUATION * LIGHT_COLOR / PI * (LIGHT_IS_DIRECTIONAL ? max(sun_seen, 0.0) : 1.0);
 }
 
 void fragment() {
 	// Both sides of a blade take the light as the ground does.
 	NORMAL = upright;
-	ALBEDO = tone;
+	ALBEDO = max(tone, vec3(0.0));
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
-	AO = mix(1.0, mix(0.5, 1.0, up_blade), close_by);
+	AO = clamp(mix(1.0, mix(0.5, 1.0, up_blade), close_by), 0.0, 1.0);
 }

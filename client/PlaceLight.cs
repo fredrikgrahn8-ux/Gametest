@@ -1,3 +1,4 @@
+using Gametest.Generators;
 using Gametest.Rules;
 using Godot;
 
@@ -46,9 +47,13 @@ internal sealed class PlaceLight : IDisposable
     // From here down the sun is said to be low, in degrees over the horizon, and here all the way.
     private const float LowFrom = 26;
     private const float LowTo = 3;
-    private const float DayExposure = 1.12f;
-    private const float DuskExposure = 1.42f;
+    private const float DayExposure = 1.3f;
+    private const float DuskExposure = 1.5f;
     private const float NightExposure = 1.9f;
+
+    // The clouds' shadows begin so that the silo and the rise are in the sun, with one of them over the plain behind.
+    private static readonly (double X, double Z) CloudsAtFirst = (300, 60);
+    private const float CloudsTake = 0.55f;
 
     // And so far under the horizon it is night.
     private const float NightAt = -9;
@@ -73,7 +78,13 @@ internal sealed class PlaceLight : IDisposable
     private readonly SphereMesh cloudForm;
     private readonly MeshInstance3D clouds;
     private readonly float todaysReach;
+    private readonly DirectionalLight3D.SkyModeEnum todaysSkyMode;
     private bool isOn = true;
+
+    // How far the clouds' shadows have gone, how much of the sun they take at this hour, and how strong it is without them.
+    private (double X, double Z) gone = CloudsAtFirst;
+    private float take;
+    private float energy;
 
     /// <summary>The light in this view.</summary>
     /// <param name="view">The view.</param>
@@ -85,6 +96,7 @@ internal sealed class PlaceLight : IDisposable
         light = new MatchLight(view);
         todays = light.Air.Environment;
         todaysReach = light.Sun.DirectionalShadowMaxDistance;
+        todaysSkyMode = light.Sun.SkyMode;
         sky = new ShaderMaterial { Shader = WornSurfaces.ShaderAt(SkyShader) };
         sky.SetShaderParameter("chance", maps.Chance);
         sky.SetShaderParameter("giant", new Vector3(-0.5f, 0.27f, 0.82f).Normalized());
@@ -140,6 +152,8 @@ internal sealed class PlaceLight : IDisposable
         view.ScreenSpaceAA = setting.Edges == Viewport.Msaa.Disabled ? Viewport.ScreenSpaceAAEnum.Fxaa : Viewport.ScreenSpaceAAEnum.Disabled;
         view.Scaling3DScale = setting.Scale;
         var sun = light.Sun;
+        // The sky has the sun's place and light of its own: read from the engine's, all of its light would be worked out anew whenever a cloud dims that.
+        sun.SkyMode = isOn ? DirectionalLight3D.SkyModeEnum.LightOnly : todaysSkyMode;
         sun.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits;
         sun.DirectionalShadowMaxDistance = isOn ? ShadowMetres : todaysReach;
         sun.DirectionalShadowSplit2 = NextPartMetres / sun.DirectionalShadowMaxDistance;
@@ -149,12 +163,23 @@ internal sealed class PlaceLight : IDisposable
         (sun.ShadowBias, sun.ShadowNormalBias, sun.ShadowBlur) = (0.05f, 1.6f, 1f);
     }
 
-    /// <summary>Lets the finest shadows reach as far as what the camera looks at, and takes the cloud along.</summary>
-    /// <param name="camera">Where the camera is.</param>
-    /// <param name="metres">How far away that is what it looks at.</param>
-    public void LookFrom(Vector3 camera, float metres)
+    /// <summary>Holds the clouds' shadows where they are, for pictures that are to be alike.</summary>
+    public bool IsStill { get; set; }
+
+    /// <summary>One frame more: the finest shadows reach as far as what the camera looks at, the cloud's dome goes with it, and the clouds' shadows go on.</summary>
+    public void LookFrom(PlaceCamera camera, double delta)
     {
-        clouds.Position = camera;
+        clouds.Position = camera.Node.Position;
+        if (!IsStill)
+        {
+            (gone.X, gone.Z) = (gone.X + (HighlandWeather.Speed.X * delta), gone.Z + (HighlandWeather.Speed.Z * delta));
+        }
+
+        // The silo and the figure are lit by the sun itself: it is as strong as where one looks, and the ground's shaders reckon from there.
+        var left = isOn ? HighlandWeather.Left(maps.Field, camera.LooksAt.X, camera.LooksAt.Z, gone, take) : 1;
+        light.Sun.LightEnergy = (float)(energy * left);
+        maps.Cloud(new Vector2((float)gone.X, (float)gone.Z), isOn ? take : 0, (float)left);
+        var metres = camera.Distance;
         var part = Math.Clamp(metres + BehindMetres, 2, NextPartMetres - 1) / light.Sun.DirectionalShadowMaxDistance;
         if (!Mathf.IsEqualApprox(part, light.Sun.DirectionalShadowSplit1))
         {
@@ -177,8 +202,12 @@ internal sealed class PlaceLight : IDisposable
             material.SetShaderParameter("bright", hour.BackgroundEnergy);
         }
 
-        cloud.SetShaderParameter("to_sun", light.Sun.Basis.Z.Normalized());
-        cloud.SetShaderParameter("sun_light", hour.SunEnergy * new Vector3(hour.Sun.Red, hour.Sun.Green, hour.Sun.Blue));
+        var (toSun, shines) = (light.Sun.Basis.Z.Normalized(), hour.SunEnergy * new Vector3(hour.Sun.Red, hour.Sun.Green, hour.Sun.Blue));
+        sky.SetShaderParameter("to_the_sun", toSun);
+        sky.SetShaderParameter("sun_light", shines);
+        cloud.SetShaderParameter("to_sun", toSun);
+        cloud.SetShaderParameter("sun_light", shines);
+        (energy, take) = (hour.SunEnergy, CloudsTake * (1 - night));
         // The eye opens in the dark, or nothing would be seen of what the match lets one see.
         air.TonemapExposure = Mathf.Lerp(Mathf.Lerp(DayExposure, DuskExposure, low), NightExposure, night);
         (air.AmbientLightEnergy, air.AmbientLightSkyContribution, air.AmbientLightColor) = (hour.AmbientEnergy, hour.SkyShare, todays.AmbientLightColor);

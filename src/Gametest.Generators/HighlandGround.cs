@@ -86,6 +86,13 @@ public sealed class HighlandGround
         return along * Smooth(-1.4, -0.2, line) * (1 - Smooth(4.6, 7.5, line));
     }
 
+    /// <summary>How much of what has come down from the red edge lies at a point, 0 to 1: gravel and dust of the red rock, thinning out into the grass.</summary>
+    public double Scree(double x, double z)
+    {
+        var (line, along) = Edge(x, z);
+        return along * Smooth(-7 - (3 * edge.GetNoise((float)(2 * (x - z)), 90)), -0.5, line) * (1 - Smooth(5, 8, line));
+    }
+
     /// <summary>From 0 at one value to 1 at the other, without a corner at either.</summary>
     internal static double Smooth(double from, double to, double value)
     {
@@ -140,11 +147,6 @@ public sealed class HighlandGround
         var far = Foot(along) + line;
         return ((far + along) * Half, (far - along) * Half);
     }
-
-    /// <summary>How far behind its foot the edge has come to this share of its height, near enough.</summary>
-    internal static double EdgeLine(double share) => share < LowerShare
-        ? LowerMetres * Math.Clamp(share / LowerShare, 0, 1)
-        : UpperMetres + ((TopMetres - UpperMetres) * Math.Clamp((share - LowerShare) / (1 - LowerShare), 0, 1));
 
     /// <summary>What is far away: the steppe, that rolls, and ridges behind it, lower where one looks from the rise over the silo.</summary>
     private double Far(double x, double z, double far)

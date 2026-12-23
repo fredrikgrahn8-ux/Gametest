@@ -55,6 +55,11 @@ public class HighlandGrassTests
         Assert.InRange(low[At(5, -17)], 0, 90);
         Assert.InRange(low[At(15, -42)], 200, 255);
         Assert.InRange(low[At(300, 300)], 250, 255);
+        // And from the other three sides it is the other sides that are dark: what lies behind the red edge in the north-east when the sun is in the south-west.
+        var evening = shade.Towards(-0.7071 * 0.996, 0.087, -0.7071 * 0.996);
+        var morning = shade.Towards(0.7071 * 0.996, 0.087, 0.7071 * 0.996);
+        Assert.InRange(morning[At(20, 20)], 0, 60);
+        Assert.InRange(evening[At(20, 20)], 200, 255);
         Assert.All(shade.Towards(0.1, 0.99, 0.1), b => Assert.Equal(255, b));
         Assert.Equal(low, new HighlandShade(Ground).Towards(0.34 * 0.996, 0.087, -0.94 * 0.996));
     }

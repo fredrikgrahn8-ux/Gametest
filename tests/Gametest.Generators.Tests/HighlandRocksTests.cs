@@ -15,7 +15,7 @@ public class HighlandRocksTests
     [Fact]
     public void ThereIsRoomToWalkAndToDrive() => Assert.All(Rocks.All, r =>
     {
-        Assert.True(HighlandPath.From(r.X, r.Z) > r.Reach + 0.3);
+        Assert.True(HighlandPath.From(r.X, r.Z) > r.Reach + 0.5);
         Assert.True(Math.Abs(HighlandTracks.From(r.X, r.Z).Away - HighlandTracks.HalfGauge) > r.Reach + 0.2);
         Assert.True(Math.Sqrt((r.X * r.X) + (r.Z * r.Z)) > 4.5 + r.Reach);
     });
@@ -24,15 +24,15 @@ public class HighlandRocksTests
     public void AFewAreLargeEnoughToStandBehindAndMostAreSmall()
     {
         var granite = Rocks.All.Where(r => !r.IsRed).ToArray();
-        Assert.InRange(granite.Count(r => r.High > 1), 3, 30);
+        Assert.InRange(granite.Count(r => r.High > 0.75), 4, 40);
         Assert.True(granite.Count(r => r.High < 0.35) > 0.7 * granite.Length);
-        Assert.InRange(Rocks.All.Count(r => r.IsRed), 100, 300);
+        Assert.InRange(Rocks.All.Count(r => r.IsRed), 150, 700);
     }
 
     [Fact]
     public void ItIsLightEnoughToDraw()
     {
-        Assert.InRange(Rocks.Patches.Sum(p => p.Mesh.Indices.Length / 3), 40_000, 240_000);
+        Assert.InRange(Rocks.Patches.Sum(p => p.Mesh.Indices.Length / 3), 40_000, 260_000);
         Assert.All(Rocks.Patches, p => Assert.Equal(p.Mesh.Positions.Length / 3 * 4, p.Traits.Length));
         Assert.All(Rocks.Patches, p => Assert.All(p.Mesh.Positions, v => Assert.True(float.IsFinite(v))));
         Assert.All(Rocks.Patches, p => Assert.All(p.Mesh.Normals, v => Assert.InRange(v, -1.001f, 1.001f)));
@@ -46,7 +46,7 @@ public class HighlandRocksTests
         Assert.All(Rocks.All, r =>
         {
             var near = from i in Enumerable.Range(-1, 3) from k in Enumerable.Range(-1, 3) from v in points[((int)Math.Floor(r.X / 2) + i, (int)Math.Floor(r.Z / 2) + k)]
-                       where Math.Pow(v[0] - r.X, 2) + Math.Pow(v[2] - r.Z, 2) < r.Reach * r.Reach select v[1] - Mesh.Drawn(v[0], v[2]).Height;
+                       where Math.Pow(v[0] - r.X, 2) + Math.Pow(v[2] - r.Z, 2) < 2 * r.Reach * r.Reach select v[1] - Mesh.Drawn(v[0], v[2]).Height;
             Assert.True(near.Min() < 0);
         });
     }

@@ -30,6 +30,9 @@ internal sealed class PlaceCamera
     /// <summary>The camera; it is the view's.</summary>
     public Camera3D Node { get; } = new() { Fov = FieldOfViewDegrees, Near = NearClipMetres, Far = FarMetres };
 
+    /// <summary>What it looks at.</summary>
+    public Vector3 LooksAt => pivot;
+
     /// <summary>How far it is from what it looks at.</summary>
     public float Distance => distance;
 

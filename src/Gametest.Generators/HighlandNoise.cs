@@ -52,15 +52,7 @@ public static class HighlandNoise
         var wide = Size / cells;
         var (column, row) = (x / wide, y / wide);
         var (s, t) = (HighlandGround.Smooth(0, wide, x % wide), HighlandGround.Smooth(0, wide, y % wide));
-        double Of(int i, int j) => Mixed((uint)((i % cells) + ((j % cells) * cells)), (uint)seed) / (double)uint.MaxValue;
+        double Of(int i, int j) => HighlandStone.Chance((i % cells) + ((j % cells) * cells), seed);
         return (((Of(column, row) * (1 - s)) + (Of(column + 1, row) * s)) * (1 - t)) + (((Of(column, row + 1) * (1 - s)) + (Of(column + 1, row + 1) * s)) * t);
-    }
-
-    // PCG's step and output, as in WearNoise, over the cell's number and the seed.
-    private static uint Mixed(uint cell, uint seed)
-    {
-        var state = (cell + (seed * 0x9E3779B9u)) * 747796405u + 2891336453u;
-        var word = ((state >> (int)((state >> 28) + 4)) ^ state) * 277803737u;
-        return (word >> 22) ^ word;
     }
 }

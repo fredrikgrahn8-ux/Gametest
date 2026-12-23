@@ -40,6 +40,7 @@ internal sealed partial class PlaceLayers : HFlowContainer
     private readonly Dictionary<PlaceLayer, (CheckButton Switch, Label Cost)> switches = [];
     private readonly Button measure = new() { Text = "measure each" };
     private bool measuring;
+    private bool disturbed;
 
     /// <summary>For Godot, which wants every node to have a constructor without parameters.</summary>
     public PlaceLayers()
@@ -91,19 +92,20 @@ internal sealed partial class PlaceLayers : HFlowContainer
         }
     }
 
-    /// <summary>What was measured holds no longer.</summary>
+    /// <summary>What was measured holds no longer, for something else is seen now; and what is being measured is given up.</summary>
     public void Forget()
     {
-        if (!measuring)
+        disturbed = true;
+        foreach (var (_, cost) in switches.Values)
         {
-            foreach (var (_, cost) in switches.Values)
-            {
-                cost.Text = "";
-            }
+            cost.Text = "";
         }
     }
 
-    /// <summary>Measures every layer that is on: what a frame takes with all of them, less what it takes without that one.</summary>
+    /// <summary>
+    /// Measures every layer that is on: what a frame takes with all of them, less what it takes without that one. The switches cannot be used meanwhile, and are
+    /// what is drawn afterwards; if anything else is changed the measuring stops and says nothing.
+    /// </summary>
     public async Task Measure()
     {
         if (measuring)
@@ -111,29 +113,56 @@ internal sealed partial class PlaceLayers : HFlowContainer
             return;
         }
 
-        (measuring, measure.Disabled) = (true, true);
+        Hold(true);
+        Forget();
+        disturbed = false;
         try
         {
-            var on = Each.Where(l => switches[l].Switch.ButtonPressed).ToArray();
             var with = await Average();
-            foreach (var layer in on)
+            foreach (var layer in Each.Where(l => switches[l].Switch.ButtonPressed))
             {
                 change(layer, false);
-                var without = await Average();
-                change(layer, true);
-                switches[layer].Cost.Text = string.Create(CultureInfo.InvariantCulture, $"{with - without:+0.0;-0.0} ms");
+                double without;
+                try
+                {
+                    without = await Average();
+                }
+                finally
+                {
+                    if (!closed.IsCancellationRequested)
+                    {
+                        change(layer, true);
+                    }
+                }
+
+                // Rounded first, or a cost of next to nothing is written with two signs.
+                var tenths = (int)Math.Round((with - without) * 10);
+                switches[layer].Cost.Text = tenths == 0 ? "0.0 ms" : string.Create(CultureInfo.InvariantCulture, $"{tenths / 10.0:+0.0;-0.0} ms");
             }
         }
         catch (OperationCanceledException)
         {
-            // The view was closed meanwhile.
+            // The view was closed or something in it changed meanwhile.
+            if (!closed.IsCancellationRequested)
+            {
+                Forget();
+            }
         }
         finally
         {
             if (!closed.IsCancellationRequested)
             {
-                (measuring, measure.Disabled) = (false, false);
+                Hold(false);
             }
+        }
+    }
+
+    private void Hold(bool on)
+    {
+        (measuring, measure.Disabled) = (on, on);
+        foreach (var (one, _) in switches.Values)
+        {
+            one.Disabled = on;
         }
     }
 
@@ -148,6 +177,10 @@ internal sealed partial class PlaceLayers : HFlowContainer
             {
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 closed.ThrowIfCancellationRequested();
+                if (disturbed)
+                {
+                    throw new OperationCanceledException();
+                }
             }
 
             // The least of them: whatever else the machine does only adds to it.

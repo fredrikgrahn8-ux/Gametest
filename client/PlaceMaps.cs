@@ -4,7 +4,7 @@ using Godot;
 namespace Gametest.Client;
 
 /// <summary>
-/// The maps that all of the highland place's shaders read (<c>materials/highland.gdshaderinc</c>): the fields of chance, what has happened there, and where the ground's own hills stand
+/// The maps that all of the highland place's shaders read (<c>materials/highland.gdshaderinc</c>): the fields of chance, what has happened there, how far the clouds have gone, and where the ground's own hills stand
 /// in the sun's way. The last is worked out anew for each hour, beside the frames: one hour at a time, and the one before is seen until it is done.
 /// </summary>
 internal sealed class PlaceMaps : IDisposable
@@ -14,6 +14,8 @@ internal sealed class PlaceMaps : IDisposable
     private readonly ImageTexture sunlit;
     private readonly byte[] inTheSun = new byte[HighlandShade.Size * HighlandShade.Size];
     private ImageTexture? marks;
+    private ImageTexture? traces;
+    private (Vector2 Gone, float Take, float Here) clouds = (Vector2.Zero, 0, 1);
     private HighlandShade? hills;
     private (Vector3 Sun, bool IsWanted) asked;
     private float marked = 1;
@@ -23,6 +25,7 @@ internal sealed class PlaceMaps : IDisposable
     /// <summary>The maps with these fields of chance; the others come when they are worked out.</summary>
     public PlaceMaps(HighlandField field)
     {
+        Field = field;
         using (var image = Image.CreateFromData(HighlandNoise.Size, HighlandNoise.Size, false, Image.Format.Rgba8, field.Bytes))
         {
             image.GenerateMipmaps();
@@ -34,15 +37,25 @@ internal sealed class PlaceMaps : IDisposable
         sunlit = ImageTexture.CreateFromImage(light);
     }
 
-    /// <summary>The fields of chance.</summary>
+    /// <summary>The fields of chance, for a shader.</summary>
     public Texture2D Chance => chance;
 
+    /// <summary>The same for what is reckoned here.</summary>
+    public HighlandField Field { get; }
+
     /// <summary>The rest of them, worked out.</summary>
-    public void Take(byte[] happened, HighlandShade ground)
+    public void Take(byte[] happened, byte[] left, HighlandShade ground)
     {
+        using var close = Image.CreateFromData(HighlandTraces.Size, HighlandTraces.Size, false, Image.Format.Rg8, left);
+        traces = ImageTexture.CreateFromImage(close);
         using var image = Image.CreateFromData(HighlandMarks.Size, HighlandMarks.Size, false, Image.Format.Rgba8, happened);
         marks = ImageTexture.CreateFromImage(image);
-        readers.ForEach(r => r.SetShaderParameter("marks", marks));
+        foreach (var reader in readers)
+        {
+            reader.SetShaderParameter("marks", marks);
+            reader.SetShaderParameter("traces", traces);
+        }
+
         hills = ground;
         _ = Follow();
     }
@@ -57,7 +70,10 @@ internal sealed class PlaceMaps : IDisposable
         if (marks is not null)
         {
             material.SetShaderParameter("marks", marks);
+            material.SetShaderParameter("traces", traces!);
         }
+
+        Tell(material);
     }
 
     /// <summary>Shows what has happened there, or not.</summary>
@@ -65,6 +81,13 @@ internal sealed class PlaceMaps : IDisposable
     {
         marked = on ? 1 : 0;
         readers.ForEach(r => r.SetShaderParameter("marked", marked));
+    }
+
+    /// <summary>The shadows of clouds have gone so far, and take so much of the sun; and so much of it is left where one looks, which the sun itself has lost already.</summary>
+    public void Cloud(Vector2 gone, float take, float here)
+    {
+        clouds = (gone, take, here);
+        readers.ForEach(Tell);
     }
 
     /// <summary>The sun is now this way, or the ground is not to stand in its way at all.</summary>
@@ -80,6 +103,14 @@ internal sealed class PlaceMaps : IDisposable
         chance.Dispose();
         sunlit.Dispose();
         marks?.Dispose();
+        traces?.Dispose();
+    }
+
+    private void Tell(ShaderMaterial material)
+    {
+        material.SetShaderParameter("clouds_gone", clouds.Gone);
+        material.SetShaderParameter("clouds_take", clouds.Take);
+        material.SetShaderParameter("sun_here", clouds.Here);
     }
 
     private async Task Follow()

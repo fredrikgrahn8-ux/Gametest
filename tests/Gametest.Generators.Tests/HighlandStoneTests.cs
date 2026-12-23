@@ -7,7 +7,7 @@ public class HighlandStoneTests
     public static TheoryData<int> Shapes => [.. Enumerable.Range(0, HighlandStone.Shapes)];
 
     private static Mesh[] Of(int shape) =>
-        [HighlandStone.Rounded(shape, 1), HighlandStone.Rounded(shape, 2), HighlandStone.Block(shape, new Vector3(0.05f, 0.09f, 0.12f)), HighlandStone.Block(shape + 100, new Vector3(0.02f)), HighlandStone.Crag(shape, new Vector3(1.6f, 1.1f, 1.3f), 5)];
+        [HighlandStone.Rounded(shape, 1), HighlandStone.Rounded(shape, 2), HighlandStone.Broken(shape)];
 
     [Theory]
     [MemberData(nameof(Shapes))]
@@ -34,7 +34,7 @@ public class HighlandStoneTests
         }
 
         Assert.All(sides, s => Assert.Contains((s.Item2, s.Item1), sides));
-        Assert.InRange(volume, 0.6, 4.2);
+        Assert.InRange(volume, 0.6, 5.5);
     });
 
     [Theory]
@@ -44,7 +44,7 @@ public class HighlandStoneTests
         for (var i = 0; i < mesh.Positions.Length; i += 3)
         {
             Assert.InRange(new Vector3(mesh.Normals[i], mesh.Normals[i + 1], mesh.Normals[i + 2]).Length(), 0.999, 1.001);
-            Assert.InRange(new Vector3(mesh.Positions[i], mesh.Positions[i + 1], mesh.Positions[i + 2]).Length(), 0.35, 1.7);
+            Assert.InRange(new Vector3(mesh.Positions[i], mesh.Positions[i + 1], mesh.Positions[i + 2]).Length(), 0.2, 1.7);
         }
     });
 

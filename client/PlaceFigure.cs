@@ -49,9 +49,6 @@ internal sealed class PlaceFigure : IDisposable
     /// <summary>Whether it walks down the path.</summary>
     public bool Walks { get; private set; }
 
-    /// <summary>Where on the path it is, 0 to 1.</summary>
-    public double Share => share;
-
     /// <summary>Which way it faces: a turn round the upright, as a node has it.</summary>
     public float Turn => turn;
 

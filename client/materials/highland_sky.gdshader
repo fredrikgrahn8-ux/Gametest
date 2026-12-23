@@ -15,7 +15,9 @@ uniform vec3 ground : source_color = vec3(0.42, 0.38, 0.3);
 uniform vec3 giant = vec3(-0.6, 0.4, 0.68);
 uniform float giant_size = 0.2;
 uniform vec3 axis = vec3(0.3, 0.86, 0.4);
-uniform float giant_seen = 1.0;
+// The way to the sun and its light: not read from the engine's sun, for all of the sky's light is worked out anew each time that changes, and clouds dim it.
+uniform vec3 to_the_sun = vec3(0.0, 1.0, 0.0);
+uniform vec3 sun_light = vec3(0.0);
 
 // How bright the giant and its ring are along a way, before the air in between.
 vec2 giant_light(vec3 way, vec3 sun) {
@@ -29,17 +31,18 @@ vec2 giant_light(vec3 way, vec3 sun) {
 		vec3 out_ = (way * nearest - giant) / giant_size;
 		float belt = dot(out_, axis);
 		float bands = texture(chance, vec2(0.13, belt * 0.55 + 0.03 * sin(9.0 * out_.x))).x;
-		lit = max(dot(out_, sun) + 0.06, 0.0) * mix(0.62, 1.0, bands);
+		// The side that the sun does not reach has a little of the ring's light: its edge is just seen.
+		lit = (max(dot(out_, sun) + 0.06, 0.0) + 0.1 + 0.16 * ramp(0.55, 0.0, inside / (giant_size * giant_size))) * mix(0.62, 1.0, bands);
 		there = ramp(0.0, 0.012, inside);
 	}
 	float reach = dot(giant, axis) / dot(way, axis);
 	if (reach > 0.0) {
 		vec3 out_ = (way * reach - giant) / giant_size;
 		float r = length(out_);
-		float ring = smoothstep(1.32, 1.36, r) * (1.0 - smoothstep(2.32, 2.36, r));
+		float ring = smoothstep(1.3, 1.42, r) * (1.0 - smoothstep(2.2, 2.4, r));
 		if (ring > 0.0) {
-			float grain = texture(chance, vec2(r * 0.9, 0.37)).y * 0.7 + texture(chance, vec2(r * 3.7, 0.71)).z * 0.5;
-			ring *= ramp(0.28, 0.85, grain) * (1.0 - 0.9 * smoothstep(1.93, 1.96, r) * (1.0 - smoothstep(2.02, 2.05, r)));
+			float grain = textureLod(chance, vec2(r * 0.9, 0.37), 1.5).y * 0.8 + textureLod(chance, vec2(r * 2.3, 0.71), 2.5).z * 0.4;
+			ring *= smoothstep(0.25, 0.95, grain) * (1.0 - 0.9 * smoothstep(1.9, 1.96, r) * (1.0 - smoothstep(2.01, 2.08, r)));
 			// The giant's own shadow lies across it.
 			float behind = dot(out_, sun);
 			float beside = length(out_ - behind * sun);
@@ -55,8 +58,8 @@ vec2 giant_light(vec3 way, vec3 sun) {
 
 void sky() {
 	float shines = how_bright();
-	vec3 sun = LIGHT0_ENABLED ? LIGHT0_DIRECTION : vec3(0.0, -1.0, 0.0);
-	vec3 light = LIGHT0_ENABLED ? LIGHT0_COLOR * LIGHT0_ENERGY : vec3(0.0);
+	vec3 sun = to_the_sun;
+	vec3 light = sun_light;
 	float high = EYEDIR.y;
 	float to_sun = max(dot(EYEDIR, sun), 0.0);
 	// On the side where the sun is low all is warm, and on the other cold.
@@ -76,14 +79,14 @@ void sky() {
 	if (high > 0.0) {
 		vec2 seen = giant_light(EYEDIR, sun);
 		// By day it is a pale disc: the air's own light lies over it.
-		colour += seen.x * seen.y * giant_seen * vec3(0.19, 0.18, 0.165) * mix(1.0, 0.8, low) * smoothstep(0.0, 0.16, high);
+		colour += seen.x * seen.y * mix(vec3(0.115, 0.135, 0.165), vec3(0.17, 0.17, 0.175), night) * mix(1.0, 0.85, low) * smoothstep(-0.02, 0.3, high);
 		if (AT_CUBEMAP_PASS) {
 			// What is seen of it is drawn on a dome of its own, and drifts.
 			vec4 cloud = cloud_along(EYEDIR, 0.0, sun, light);
 			colour = mix(colour, cloud.rgb, cloud.a);
 		}
-		if (LIGHT0_ENABLED && !AT_CUBEMAP_PASS) {
-			colour += light * 12.0 * smoothstep(cos(LIGHT0_SIZE * 0.5 + 0.006), cos(LIGHT0_SIZE * 0.5 + 0.0045), dot(EYEDIR, sun));
+		if (!AT_CUBEMAP_PASS) {
+			colour += light * 12.0 * smoothstep(0.999982, 0.99999, dot(EYEDIR, sun));
 		}
 	} else {
 		vec3 falls = light * max(sun.y, 0.0) + mix(top, rim, 0.45) * shines;
