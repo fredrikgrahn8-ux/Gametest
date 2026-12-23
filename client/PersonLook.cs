@@ -12,9 +12,6 @@ internal static class PersonLook
     public const float NearMetres = 4.5f;
     public const float MiddleMetres = 17f;
 
-    // So much farther away than where it comes a level goes, so that one who sways at the border does not blink.
-    private const float Margin = 0.4f;
-
     private const string Far = "Far";
     private static readonly Dictionary<string, ShaderMaterial> made = [];
 
@@ -32,8 +29,8 @@ internal static class PersonLook
                 part.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
             }
 
+            // One level begins just where the other ends. A margin would leave a figure that is first seen there with neither.
             (part.VisibilityRangeBegin, part.VisibilityRangeEnd) = kind == Far ? (MiddleMetres, 0) : second ? (NearMetres, MiddleMetres) : (0, NearMetres);
-            (part.VisibilityRangeBeginMargin, part.VisibilityRangeEndMargin) = (kind == Far || second ? Margin : 0, kind == Far ? 0 : Margin);
         }
     }
 
