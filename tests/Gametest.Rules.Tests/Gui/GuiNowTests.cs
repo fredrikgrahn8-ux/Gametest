@@ -54,6 +54,27 @@ public class GuiNowTests
         Assert.Equal((null, true, 0), (known.Why, known.HasMore, known.Words));
         Assert.Equal(0, GuiNow.Things([dots]));
         Assert.Equal(8, GuiNow.AbilityPlaces);
+
+        // One lesson at a time: beside a card that explains itself they rest without a word.
+        var beside = Shown(ToolInHand with { Silo = AtTheLock });
+        Assert.Equal([(GuiKind.Card, true), (GuiKind.Dots, false)], beside.Select(i => (i.Kind, i.Why is not null)));
+    }
+
+    // A press meant for the bag never begins to work, whatever counts beside it.
+    [Fact]
+    public void InTheBagETakesOnlyWhatIsNamed()
+    {
+        var worn = new Carried(GearThings.TestSuit, GearPlace.ChestPlate);
+        var counting = ToolInHand with
+        {
+            Silo = AtTheLock with { Working = true, SecondsDone = 17 },
+            Countdown = new(DisturbanceKind.LockCountdown, 8),
+            BagOpen = true,
+            Carried = [worn, worn with { Place = GearPlace.None, Chosen = true }],
+        };
+        Assert.Equal(GuiDo.None, GuiNow.EDoes(Shown(counting)));
+        Assert.Equal(GuiDo.PutOn, GuiNow.EDoes(Shown(counting with { Carried = [counting.Carried[1]] })));
+        Assert.Equal(GuiDo.Work, GuiNow.EDoes(Shown(counting with { BagOpen = false })));
     }
 
     [Fact]
@@ -228,8 +249,8 @@ public class GuiNowTests
         })[0];
         var toolInHand = Tool with { Place = GearPlace.Tool };
         var packed = Counts([Torch with { Place = GearPlace.Tool }, Tool]);
-        Assert.Equal(("1", "Take out the breaching tool", GuiDo.TakeOut), (packed.Key, packed.Action, packed.KeyDoes));
-        Assert.Equal([$"takes {GearPlaces.SwapSeconds} s", "fast way"], packed.Facts);
+        Assert.Equal(("1", $"Take out the breaching tool, takes {GearPlaces.SwapSeconds} s", GuiDo.TakeOut), (packed.Key, packed.Action, packed.KeyDoes));
+        Assert.Equal(["fast way"], packed.Facts);
         var missing = Counts([]);
         Assert.Equal(("Wheel", "Roll down to quiet: it stops", GuiDo.None), (missing.Key, missing.Action, missing.KeyDoes));
         Assert.Equal(["the breaching tool is not packed", "fast way"], missing.Facts);
@@ -651,16 +672,7 @@ public class GuiNowTests
 
     private static IReadOnlyList<GuiItem> Shown(GuiState state, bool more = false) => GuiNow.Of(state, Learned.Nothing, more);
 
-    private static Learned Known(GuiState state)
-    {
-        var learned = Learned.Nothing;
-        for (var time = 0; time < Limits.FirstTimes; time++)
-        {
-            learned = GuiNow.Of(state, learned, true).Concat(GuiNow.Of(state, learned, false)).DistinctBy(i => i.Learns).Select(i => i.Learns).Where(k => k.Length > 0).Aggregate(learned, (l, k) => l.With(k));
-        }
-
-        return learned;
-    }
+    private static Learned Known(GuiState state) => GuiNow.LearnedOf(state);
 
     private static IEnumerable<(int Step, WorkWay Way)> StepsAndWays() =>
         Enumerable.Range(0, Silo.Steps.Count).SelectMany(step => WorkWays.Shown.Select(way => (step, way)));

@@ -95,11 +95,15 @@ public class GuiPartyTests
 
         var there = lift with { Party = new(0b111, 0b1000, true) };
         Assert.Equal(["your comrade waits", "heard 180 m"], Known(there).Facts);
-        Assert.Equal("The lift: your comrade waits", Told(Steps(there))[3]);
+        Assert.Equal("The lift: your comrade waits", Told(WithAlt(there))[3]);
         var both = there with { Working = true, NeedsTwo = false, SecondsDone = 5 };
         Assert.Equal(["15 s", "heard 180 m"], Known(both).Facts);
         Assert.Equal("Both hold [E] to the end. If one lets go, it waits.", Card(both).Why);
-        Assert.Equal("The lift: both of you", Told(Steps(both))[3]);
+        Assert.Equal("The lift: both of you", Told(WithAlt(both))[3]);
+
+        // What can be done at once is over, so the list waits for Alt, and explains nothing then either.
+        Assert.Empty(Steps(lift));
+        Assert.All(WithAlt(lift), s => Assert.Null(s.Why));
     }
 
     [Fact]
@@ -135,7 +139,10 @@ public class GuiPartyTests
         // I3: the wheel is for one's own step, and here nothing would show what it did to it.
         Assert.All([item, packed, without], i => Assert.False(i.HasWays));
         Assert.DoesNotContain("safe way", item.Facts);
-        Assert.Equal("Your comrade: the lock: ", Assert.Single(Told(Shown(state).Where(i => i.Kind == GuiKind.Steps))));
+
+        // Danger is alone on the screen: whose it is stands in it, and the steps come with Alt.
+        Assert.DoesNotContain(Shown(state), i => i.Kind == GuiKind.Steps);
+        Assert.Equal("The lock: your comrade", Told(GuiNow.Of(state, Learned.Nothing, true).Where(i => i.Kind == GuiKind.Steps))[1]);
     }
 
     [Fact]
@@ -434,9 +441,9 @@ public class GuiPartyTests
 
     private static List<GuiItem> Steps(SiloHere silo) => [.. Shown(new() { Silo = silo }).Where(i => i.Kind == GuiKind.Steps)];
 
+    private static List<GuiItem> WithAlt(SiloHere silo) => [.. GuiNow.Of(new() { Silo = silo }, Learned.Nothing, true).Where(i => i.Kind == GuiKind.Steps)];
+
     private static GuiItem Word(Word word) => Assert.Single(Shown(new() { Word = word }));
 
-    private static Learned KnownOf(GuiState state) => Enumerable.Range(0, Learned.FirstTimes).Aggregate(
-        Learned.Nothing,
-        (learned, _) => GuiNow.Of(state, learned, true).Concat(GuiNow.Of(state, learned, false)).DistinctBy(i => i.Learns).Where(i => i.Learns.Length > 0).Aggregate(learned, (l, i) => l.With(i.Learns)));
+    private static Learned KnownOf(GuiState state) => GuiNow.LearnedOf(state);
 }

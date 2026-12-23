@@ -132,6 +132,10 @@ internal sealed partial class GuiLayout
         var y = Math.Clamp(box.Position.Y, sizes.EdgeY, sizes.CardTop);
         float At(float wide) => toTheRight ? after : box.Position.X - sizes.KeyGap - wide;
         var title = sizes.LineOf(GuiText.Title);
+
+        // One who is seen high up in a narrow window has the words under what is said at the top.
+        var words = new Rect2(At(width), y, width, title + (sizes.LineOf(GuiText.Small) * lines.Count));
+        y = marks.Where(m => m.Part is GuiPart.Notice or GuiPart.Word && m.Box.Intersects(words)).Select(m => m.Box.End.Y + sizes.PartGap).Append(y).Max();
         Words(Part, "title", item.Title, At(Width(item.Title, GuiText.Title)), y + (title / 2), GuiText.Title);
         foreach (var (line, i) in lines)
         {

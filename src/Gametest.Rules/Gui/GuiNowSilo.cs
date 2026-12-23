@@ -170,21 +170,22 @@ public static partial class GuiNow
     // is free for them. That a comrade is at the player's own step stands on the card.
     private static List<GuiItem> OfSteps(GuiState state, Screen screen)
     {
-        if (state is not { BagOpen: false, Silo: { Finished: false, Party: { } party } silo })
+        if (state is not { BagOpen: false, Silo: { Finished: false, Party: { } party } silo } || (screen.Waits && !screen.More))
         {
             return [];
         }
 
-        // One lesson at a time, and in the window with the keys.
+        // One lesson at a time, and in the window with the keys. At the lift there is no longer anything to do at once,
+        // and the card says that it takes both.
         var why = GuiWords.StepsWhy(silo.Job);
-        var waits = screen.Waits || state.KeysElsewhere || state.Word is not null;
-        if (!screen.More && (waits || !IsNew(why, screen.Learned)))
+        var atOnce = silo.Steps[silo.StepsDone].Hands == 1;
+        if (!screen.More && (!atOnce || state.KeysElsewhere || state.Word is not null || !IsNew(why, screen.Learned)))
         {
             return ComradesLine(silo, party) is { } line ? [Line(line)] : [];
         }
 
         var lines = silo.Steps.Select((_, i) => Line(GuiWords.StepShort(silo.Job, i), MarkOf(silo, party, i)) with { Progress = Has(party.DoneSteps, i) ? 1 : null }).ToList();
-        lines[0] = lines[0] with { Why = why, Learns = why };
+        lines[0] = atOnce ? lines[0] with { Why = why, Learns = why } : lines[0];
         if (screen.More && KDoes(state, silo))
         {
             lines.Add(Line(silo.ByItself ? GuiWords.StopByItself : GuiWords.AllByItself) with { Key = "K" });

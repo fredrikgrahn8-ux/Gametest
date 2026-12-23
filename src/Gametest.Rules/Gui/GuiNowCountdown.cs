@@ -49,8 +49,8 @@ public static partial class GuiNow
             return Counts(
                 state,
                 countdown,
-                new(key, GuiWords.TakeOutShort(tool), GuiWords.TakeOut(tool), GuiDo.TakeOut),
-                (GuiWords.Seconds(takes), GuiWords.Takes(takes)),
+                new(key, GuiWords.TakeOutIn(tool, run == CountdownRun.YouWork ? takes : null), $"{GuiWords.TakeOut(tool)}, {GuiWords.Takes(takes)}", GuiDo.TakeOut),
+                null,
                 GuiWords.CountdownPackedWhy(countdown.Kind, run, near, swaps, key));
         }
 

@@ -29,7 +29,8 @@ public static partial class GuiNow
     /// The items, the most important first. When more is true than there is room for, the last wait: a countdown, the
     /// card, what the game says for a moment, a suit that is nearly spent, a notice, the target, the job's steps, the row
     /// of abilities, the suit, and that another window has the keys. The row rests as dots, which are not counted. An open
-    /// bag takes the place of all but a countdown, a word and a notice. While a countdown is shown only it says why, and the row rests.
+    /// bag takes the place of all but a countdown, a word and a notice. While a countdown is shown only
+    /// it says why, the row rests, and who does which step waits.
     /// Alt unfolds the row beside all of this, with every reason: it has its own limit, in how much it covers.
     /// </summary>
     /// <param name="state">What the client knows.</param>
@@ -55,6 +56,19 @@ public static partial class GuiNow
         screen.Tell(OfKeysElsewhere(state));
         PressNow(screen.Shown, state);
         return screen.Shown;
+    }
+
+    /// <summary>What one has learned who has been shown all that there is to say of a state, enough times.</summary>
+    /// <param name="state">What the client knows.</param>
+    public static Learned LearnedOf(GuiState state)
+    {
+        var learned = Learned.Nothing;
+        while (Of(state, learned, true).Concat(Of(state, learned, false)).FirstOrDefault(i => i.Learns.Length > 0 && IsNew(i.Learns, learned)) is { } item)
+        {
+            learned = learned.With(item.Learns);
+        }
+
+        return learned;
     }
 
     // The countdown or the bag, and the card when neither is there.
@@ -334,7 +348,8 @@ public static partial class GuiNow
             }
         }
 
-        // The row while there is a target or something new in hand, and room for it; else the dots.
+        // The row while there is a target or something new in hand, and room for it; else the dots, which explain
+        // themselves when nothing else does: one lesson at a time.
         public void AddAbilities(GuiState state)
         {
             if (state.InHand.Count == 0 || (state.BagOpen && !more))
@@ -345,7 +360,7 @@ public static partial class GuiNow
             var wanted = !waits && (state.InHandChanged || state.Target is not null);
             Shown.AddRange(more || (wanted && Things(Shown) < ThingsAtMost)
                 ? OfRow(state.InHand, learned, more)
-                : [Told(new(OfDots(state.InHand)), learned, more, waits)]);
+                : [Told(new(OfDots(state.InHand)), learned, more, waits || Shown.Any(i => i.Why is not null))]);
         }
 
         private bool HasRoom(GuiItem item) => more || Shown.Any(s => s.Kind == item.Kind) || Things(Shown) < ThingsAtMost;

@@ -425,7 +425,5 @@ public class GuiTruthTests
 
     private static IReadOnlyList<GuiItem> Shown(GuiState state) => GuiNow.Of(state, Learned.Nothing, false);
 
-    private static Learned Known(GuiState state) => Enumerable.Range(0, Learned.FirstTimes).Aggregate(
-        Learned.Nothing,
-        (learned, _) => GuiNow.Of(state, learned, true).Concat(GuiNow.Of(state, learned, false)).DistinctBy(i => i.Learns).Where(i => i.Learns.Length > 0).Aggregate(learned, (l, i) => l.With(i.Learns)));
+    private static Learned Known(GuiState state) => GuiNow.LearnedOf(state);
 }

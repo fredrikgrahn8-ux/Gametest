@@ -11,7 +11,7 @@ Alt: Ability BottomRight {7} [3] 3 and 4: suit modules, none yet
 Alt: Ability BottomRight {7} [5] 5 to 8: skill chips, none yet
 == 3. heard by the buoy
 new: Notice Danger {21} The valley buoy hears you, on your right <Right> // A buoy is a listening post. Creep with [Ctrl], or get behind a hill.
-new: Dots BottomRight {8} [Alt] 1, 2 // The dots are what you can do: hold [Alt] (more)
+new: Dots BottomRight {0} [Alt] 1, 2 (more)
 known: Notice Danger {8} The valley buoy hears you, on your right <Right> (more)
 known: Dots BottomRight {0} [Alt] 1, 2 (more)
 Alt: Notice Danger {21} The valley buoy hears you, on your right <Right> // A buoy is a listening post. Creep with [Ctrl], or get behind a hill.
@@ -25,7 +25,7 @@ known: Card BottomMiddle {7} [E] Pick up the cutting torch, 3.4 kg (more)
 Alt: Card BottomMiddle {19} [E] Pick up the cutting torch, 3.4 kg // It helps you cut open a silo. It goes in your backpack: [B].
 == 5. the wrong tool in hand
 new: Card BottomMiddle {28} [E] Take out the breaching tool, takes 4 s / [Wheel] fast way // Halfway, you start the lock's alarm countdown. This tool stops it. Quiet work needs no tool: mouse wheel.
-new: Dots BottomRight {8} [Alt] 1, 2 // The dots are what you can do: hold [Alt] (more)
+new: Dots BottomRight {0} [Alt] 1, 2 (more)
 known: Card BottomMiddle {9} [E] Take out the breaching tool, takes 4 s / [Wheel] fast (more)
 known: Dots BottomRight {0} [Alt] 1, 2 (more)
 Alt: Card BottomMiddle {28} [E] Take out the breaching tool, takes 4 s / [Wheel] fast way // Halfway, you start the lock's alarm countdown. This tool stops it. Quiet work needs no tool: mouse wheel.
@@ -35,7 +35,7 @@ Alt: Ability BottomRight {7} [3] 3 and 4: suit modules, none yet
 Alt: Ability BottomRight {7} [5] 5 to 8: skill chips, none yet
 == 6. the silo's lock
 new: Card BottomMiddle {30} hold [E] Bypass the lock, 30 s, heard 60 m away / [Wheel] fast way, breaks the lock // Halfway, you start its alarm countdown. Broken locks need repair. Mouse wheel: slower and quieter.
-new: Dots BottomRight {8} [Alt] 1, 2 // The dots are what you can do: hold [Alt] (more)
+new: Dots BottomRight {0} [Alt] 1, 2 (more)
 known: Card BottomMiddle {12} hold [E] Bypass the lock, 30 s, heard 60 m / [Wheel] fast, breaks it (more)
 known: Dots BottomRight {0} [Alt] 1, 2 (more)
 Alt: Card BottomMiddle {30} hold [E] Bypass the lock, 30 s, heard 60 m away / [Wheel] fast way, breaks the lock // Halfway, you start its alarm countdown. Broken locks need repair. Mouse wheel: slower and quieter.
@@ -45,7 +45,7 @@ Alt: Ability BottomRight {7} [3] 3 and 4: suit modules, none yet
 Alt: Ability BottomRight {7} [5] 5 to 8: skill chips, none yet
 == 7. working
 new: Card BottomMiddle {22} hold [E] Bypass the lock, 21 s, heard 60 m away / [Wheel] fast way, breaks the lock (line 30) // You can let go: the work waits.
-new: Dots BottomRight {8} [Alt] 1, 2 // The dots are what you can do: hold [Alt] (more)
+new: Dots BottomRight {0} [Alt] 1, 2 (more)
 known: Card BottomMiddle {12} hold [E] Bypass the lock, 21 s, heard 60 m / [Wheel] fast, breaks it (line 30) (more)
 known: Dots BottomRight {0} [Alt] 1, 2 (more)
 Alt: Card BottomMiddle {22} hold [E] Bypass the lock, 21 s, heard 60 m away / [Wheel] fast way, breaks the lock (line 30) // You can let go: the work waits.
@@ -65,7 +65,7 @@ Alt: Ability BottomRight {7} [3] 3 and 4: suit modules, none yet
 Alt: Ability BottomRight {7} [5] 5 to 8: skill chips, none yet
 == 9. the lift needs a second hand
 new: Card BottomMiddle {29} hold [E] Lift aboard together, 20 s, heard 180 m away / [Wheel] fast way, ore on one anchor point // Lifts the ore tank. You both hold [E]. Mouse wheel: slower and quieter.
-new: Dots BottomRight {8} [Alt] 1, 2 // The dots are what you can do: hold [Alt] (more)
+new: Dots BottomRight {0} [Alt] 1, 2 (more)
 known: Card BottomMiddle {12} hold [E] Lift aboard together, 20 s, heard 180 m / [Wheel] fast, one anchor (more)
 known: Dots BottomRight {0} [Alt] 1, 2 (more)
 Alt: Card BottomMiddle {29} hold [E] Lift aboard together, 20 s, heard 180 m away / [Wheel] fast way, ore on one anchor point // Lifts the ore tank. You both hold [E]. Mouse wheel: slower and quieter.
@@ -268,13 +268,13 @@ new: Countdown BottomMiddle {29} Cut lost in 8 s, fast way -> [1] Free the cut (
 known: Countdown BottomMiddle {9} Cut lost in 8 s, fast -> [1] Free the cut (line 80) (more)
 Alt: Countdown BottomMiddle {29} Cut lost in 8 s, fast way -> [1] Free the cut (line 80) // It is jammed: at 0 the step starts over. It runs while you hold [E]. Let go, and it waits.
 == the casing jams: tool in the bag, empty hands
-new: Countdown BottomMiddle {23} Cut lost in 8 s, takes 3 s, fast way -> [1] Take out the cutting torch (line 80) // It is jammed. Keep holding [E]. Then press [1] again.
-known: Countdown BottomMiddle {12} Cut lost in 8 s, 3 s, fast -> [1] Take out the torch (line 80) (more)
-Alt: Countdown BottomMiddle {23} Cut lost in 8 s, takes 3 s, fast way -> [1] Take out the cutting torch (line 80) // It is jammed. Keep holding [E]. Then press [1] again.
+new: Countdown BottomMiddle {23} Cut lost in 8 s, fast way -> [1] Take out the cutting torch, takes 3 s (line 80) // It is jammed. Keep holding [E]. Then press [1] again.
+known: Countdown BottomMiddle {12} Cut lost in 8 s, fast -> [1] Take out the torch, 3 s (line 80) (more)
+Alt: Countdown BottomMiddle {23} Cut lost in 8 s, fast way -> [1] Take out the cutting torch, takes 3 s (line 80) // It is jammed. Keep holding [E]. Then press [1] again.
 == the casing jams: tool in the bag, the other in hand
-new: Countdown BottomMiddle {28} Cut lost in 8 s, takes 4 s, fast way -> [1] Take out the cutting torch (line 80) // It is jammed. Keep holding [E]. It waits while you swap. Then press [1] again.
-known: Countdown BottomMiddle {12} Cut lost in 8 s, 4 s, fast -> [1] Take out the torch (line 80) (more)
-Alt: Countdown BottomMiddle {28} Cut lost in 8 s, takes 4 s, fast way -> [1] Take out the cutting torch (line 80) // It is jammed. Keep holding [E]. It waits while you swap. Then press [1] again.
+new: Countdown BottomMiddle {28} Cut lost in 8 s, fast way -> [1] Take out the cutting torch, takes 4 s (line 80) // It is jammed. Keep holding [E]. It waits while you swap. Then press [1] again.
+known: Countdown BottomMiddle {12} Cut lost in 8 s, fast -> [1] Take out the torch, 4 s (line 80) (more)
+Alt: Countdown BottomMiddle {28} Cut lost in 8 s, fast way -> [1] Take out the cutting torch, takes 4 s (line 80) // It is jammed. Keep holding [E]. It waits while you swap. Then press [1] again.
 == the casing jams: tool on its way, a swap
 new: Countdown BottomMiddle {26} Cut lost in 8 s, taking out the cutting torch, 3 s, fast way (line 80) // It is jammed. Keep holding [E]. It waits while you swap. Then press [1].
 known: Countdown BottomMiddle {10} Cut lost in 8 s, torch in 3 s, fast (line 80) (more)
@@ -300,13 +300,13 @@ new: Countdown BottomMiddle {23} Alarm in 8 s, heard 1000 m away, fast way -> [1
 known: Countdown BottomMiddle {10} Alarm in 8 s, 1000 m, fast -> [1] Stop the countdown (line 80) (more)
 Alt: Countdown BottomMiddle {23} Alarm in 8 s, heard 1000 m away, fast way -> [1] Stop the countdown (line 80) // It runs while you hold [E]. Let go, and it waits.
 == the lock counts: tool in the bag, empty hands
-new: Countdown BottomMiddle {23} Alarm in 8 s, heard 1000 m away, takes 3 s, fast way -> [1] Take out the breaching tool (line 80) // Keep holding [E]. Then press [1] again.
-known: Countdown BottomMiddle {12} Alarm in 8 s, 1000 m, 3 s -> [1] Take out the tool (line 80) (more)
-Alt: Countdown BottomMiddle {23} Alarm in 8 s, heard 1000 m away, takes 3 s, fast way -> [1] Take out the breaching tool (line 80) // Keep holding [E]. Then press [1] again.
+new: Countdown BottomMiddle {23} Alarm in 8 s, heard 1000 m away, fast way -> [1] Take out the breaching tool, takes 3 s (line 80) // Keep holding [E]. Then press [1] again.
+known: Countdown BottomMiddle {12} Alarm in 8 s, 1000 m -> [1] Take out the tool, 3 s (line 80) (more)
+Alt: Countdown BottomMiddle {23} Alarm in 8 s, heard 1000 m away, fast way -> [1] Take out the breaching tool, takes 3 s (line 80) // Keep holding [E]. Then press [1] again.
 == the lock counts: tool in the bag, the other in hand
-new: Countdown BottomMiddle {28} Alarm in 8 s, heard 1000 m away, takes 4 s, fast way -> [1] Take out the breaching tool (line 80) // Keep holding [E]. It waits while you swap. Then press [1] again.
-known: Countdown BottomMiddle {12} Alarm in 8 s, 1000 m, 4 s -> [1] Take out the tool (line 80) (more)
-Alt: Countdown BottomMiddle {28} Alarm in 8 s, heard 1000 m away, takes 4 s, fast way -> [1] Take out the breaching tool (line 80) // Keep holding [E]. It waits while you swap. Then press [1] again.
+new: Countdown BottomMiddle {28} Alarm in 8 s, heard 1000 m away, fast way -> [1] Take out the breaching tool, takes 4 s (line 80) // Keep holding [E]. It waits while you swap. Then press [1] again.
+known: Countdown BottomMiddle {12} Alarm in 8 s, 1000 m -> [1] Take out the tool, 4 s (line 80) (more)
+Alt: Countdown BottomMiddle {28} Alarm in 8 s, heard 1000 m away, fast way -> [1] Take out the breaching tool, takes 4 s (line 80) // Keep holding [E]. It waits while you swap. Then press [1] again.
 == the lock counts: tool on its way, a swap
 new: Countdown BottomMiddle {26} Alarm in 8 s, heard 1000 m away, taking out the breaching tool, 3 s, fast way (line 80) // Keep holding [E]. It waits while you swap. Then press [1].
 known: Countdown BottomMiddle {11} Alarm in 8 s, 1000 m, tool in 3 s, fast (line 80) (more)
@@ -329,39 +329,31 @@ known: Countdown BottomMiddle {11} Alarm in 8 s, 1000 m, your comrade's lock, no
 Alt: Countdown BottomMiddle {24} Alarm in 8 s, heard 1000 m away, your comrade's lock, the breaching tool is not packed (line 80) // You cannot stop it. Warn your comrade.
 == the lock counts, a comrade near: tool in hand
 new: Countdown BottomMiddle {21} Alarm in 8 s, heard 1000 m away, fast way -> [1] Stop the countdown (line 80) // Keep holding [E], or you can lose the step.
-new: Steps Left {5} Your comrade: the ore tank
 known: Countdown BottomMiddle {10} Alarm in 8 s, 1000 m, fast -> [1] Stop the countdown (line 80) (more)
-known: Steps Left {5} Your comrade: the ore tank
 Alt: Countdown BottomMiddle {21} Alarm in 8 s, heard 1000 m away, fast way -> [1] Stop the countdown (line 80) // Keep holding [E], or you can lose the step.
 Alt: Steps Left {17} The casing, done (line 100) // The ore tank can be freed while the lock is opened: one person each.
 Alt: Steps Left {3} The lock, you
 Alt: Steps Left {5} The ore tank, your comrade
 Alt: Steps Left {5} The lift, needs you both
 == the lock counts, a comrade near: tool in the bag, empty hands
-new: Countdown BottomMiddle {29} Alarm in 8 s, heard 1000 m away, takes 3 s, fast way -> [1] Take out the breaching tool (line 80) // Keep holding [E], or you can lose the step. Then press [1] again.
-new: Steps Left {5} Your comrade: the ore tank
-known: Countdown BottomMiddle {12} Alarm in 8 s, 1000 m, 3 s -> [1] Take out the tool (line 80) (more)
-known: Steps Left {5} Your comrade: the ore tank
-Alt: Countdown BottomMiddle {29} Alarm in 8 s, heard 1000 m away, takes 3 s, fast way -> [1] Take out the breaching tool (line 80) // Keep holding [E], or you can lose the step. Then press [1] again.
+new: Countdown BottomMiddle {29} Alarm in 8 s, heard 1000 m away, fast way -> [1] Take out the breaching tool, takes 3 s (line 80) // Keep holding [E], or you can lose the step. Then press [1] again.
+known: Countdown BottomMiddle {12} Alarm in 8 s, 1000 m -> [1] Take out the tool, 3 s (line 80) (more)
+Alt: Countdown BottomMiddle {29} Alarm in 8 s, heard 1000 m away, fast way -> [1] Take out the breaching tool, takes 3 s (line 80) // Keep holding [E], or you can lose the step. Then press [1] again.
 Alt: Steps Left {17} The casing, done (line 100) // The ore tank can be freed while the lock is opened: one person each.
 Alt: Steps Left {3} The lock, you
 Alt: Steps Left {5} The ore tank, your comrade
 Alt: Steps Left {5} The lift, needs you both
 == the lock counts, a comrade near: tool in the bag, the other in hand
-new: Countdown BottomMiddle {29} Alarm in 8 s, heard 1000 m away, takes 4 s, fast way -> [1] Take out the breaching tool (line 80) // Keep holding [E], or you can lose the step. Then press [1] again.
-new: Steps Left {5} Your comrade: the ore tank
-known: Countdown BottomMiddle {12} Alarm in 8 s, 1000 m, 4 s -> [1] Take out the tool (line 80) (more)
-known: Steps Left {5} Your comrade: the ore tank
-Alt: Countdown BottomMiddle {29} Alarm in 8 s, heard 1000 m away, takes 4 s, fast way -> [1] Take out the breaching tool (line 80) // Keep holding [E], or you can lose the step. Then press [1] again.
+new: Countdown BottomMiddle {29} Alarm in 8 s, heard 1000 m away, fast way -> [1] Take out the breaching tool, takes 4 s (line 80) // Keep holding [E], or you can lose the step. Then press [1] again.
+known: Countdown BottomMiddle {12} Alarm in 8 s, 1000 m -> [1] Take out the tool, 4 s (line 80) (more)
+Alt: Countdown BottomMiddle {29} Alarm in 8 s, heard 1000 m away, fast way -> [1] Take out the breaching tool, takes 4 s (line 80) // Keep holding [E], or you can lose the step. Then press [1] again.
 Alt: Steps Left {17} The casing, done (line 100) // The ore tank can be freed while the lock is opened: one person each.
 Alt: Steps Left {3} The lock, you
 Alt: Steps Left {5} The ore tank, your comrade
 Alt: Steps Left {5} The lift, needs you both
 == the lock counts, a comrade near: tool on its way, a swap
 new: Countdown BottomMiddle {27} Alarm in 8 s, heard 1000 m away, taking out the breaching tool, 3 s, fast way (line 80) // Keep holding [E], or you can lose the step. Then press [1].
-new: Steps Left {5} Your comrade: the ore tank
 known: Countdown BottomMiddle {11} Alarm in 8 s, 1000 m, tool in 3 s, fast (line 80) (more)
-known: Steps Left {5} Your comrade: the ore tank
 Alt: Countdown BottomMiddle {27} Alarm in 8 s, heard 1000 m away, taking out the breaching tool, 3 s, fast way (line 80) // Keep holding [E], or you can lose the step. Then press [1].
 Alt: Steps Left {17} The casing, done (line 100) // The ore tank can be freed while the lock is opened: one person each.
 Alt: Steps Left {3} The lock, you
@@ -369,9 +361,7 @@ Alt: Steps Left {5} The ore tank, your comrade
 Alt: Steps Left {5} The lift, needs you both
 == the lock counts, a comrade near: tool on its way to an empty hand
 new: Countdown BottomMiddle {27} Alarm in 8 s, heard 1000 m away, taking out the breaching tool, 2 s, fast way (line 80) // Keep holding [E], or you can lose the step. Then press [1].
-new: Steps Left {5} Your comrade: the ore tank
 known: Countdown BottomMiddle {11} Alarm in 8 s, 1000 m, tool in 2 s, fast (line 80) (more)
-known: Steps Left {5} Your comrade: the ore tank
 Alt: Countdown BottomMiddle {27} Alarm in 8 s, heard 1000 m away, taking out the breaching tool, 2 s, fast way (line 80) // Keep holding [E], or you can lose the step. Then press [1].
 Alt: Steps Left {17} The casing, done (line 100) // The ore tank can be freed while the lock is opened: one person each.
 Alt: Steps Left {3} The lock, you
@@ -379,29 +369,23 @@ Alt: Steps Left {5} The ore tank, your comrade
 Alt: Steps Left {5} The lift, needs you both
 == the lock counts, a comrade near: E let go, tool in hand
 new: Countdown BottomMiddle {22} Alarm in 8 s, heard 1000 m away, paused, fast way -> [1] Stop the countdown (line 80) // It waits, unless your comrade takes your step.
-new: Steps Left {5} Your comrade: the ore tank
 known: Countdown BottomMiddle {11} Alarm in 8 s, 1000 m, paused, fast -> [1] Stop the countdown (line 80) (more)
-known: Steps Left {5} Your comrade: the ore tank
 Alt: Countdown BottomMiddle {22} Alarm in 8 s, heard 1000 m away, paused, fast way -> [1] Stop the countdown (line 80) // It waits, unless your comrade takes your step.
 Alt: Steps Left {17} The casing, done (line 100) // The ore tank can be freed while the lock is opened: one person each.
 Alt: Steps Left {3} The lock, you
 Alt: Steps Left {5} The ore tank, your comrade
 Alt: Steps Left {5} The lift, needs you both
 == the lock counts, a comrade near: E let go, tool in the bag
-new: Countdown BottomMiddle {28} Alarm in 8 s, heard 1000 m away, paused, takes 3 s -> [1] Take out the breaching tool (line 80) // It waits, unless your comrade takes your step. Then press [1] again.
-new: Steps Left {5} Your comrade: the ore tank
-known: Countdown BottomMiddle {11} Alarm in 8 s, 1000 m, paused -> [1] Take out the tool (line 80) (more)
-known: Steps Left {5} Your comrade: the ore tank
-Alt: Countdown BottomMiddle {28} Alarm in 8 s, heard 1000 m away, paused, takes 3 s -> [1] Take out the breaching tool (line 80) // It waits, unless your comrade takes your step. Then press [1] again.
+new: Countdown BottomMiddle {30} Alarm in 8 s, heard 1000 m away, paused, fast way -> [1] Take out the breaching tool, takes 3 s (line 80) // It waits, unless your comrade takes your step. Then press [1] again.
+known: Countdown BottomMiddle {12} Alarm in 8 s, 1000 m, paused, fast -> [1] Take out the tool (line 80) (more)
+Alt: Countdown BottomMiddle {30} Alarm in 8 s, heard 1000 m away, paused, fast way -> [1] Take out the breaching tool, takes 3 s (line 80) // It waits, unless your comrade takes your step. Then press [1] again.
 Alt: Steps Left {17} The casing, done (line 100) // The ore tank can be freed while the lock is opened: one person each.
 Alt: Steps Left {3} The lock, you
 Alt: Steps Left {5} The ore tank, your comrade
 Alt: Steps Left {5} The lift, needs you both
 == the lock counts: no time to take the tool out
 new: Countdown BottomMiddle {30} Alarm in 2 s, heard 1000 m away, no time for the breaching tool, fast way -> [Wheel] Roll down to quiet: it stops (line 20) // A comrade with the tool can stop it.
-new: Steps Left {5} Your comrade: the ore tank
 known: Countdown BottomMiddle {12} Alarm in 2 s, 1000 m, too late, fast -> [Wheel] Quiet stops it (line 20) (more)
-known: Steps Left {5} Your comrade: the ore tank
 Alt: Countdown BottomMiddle {30} Alarm in 2 s, heard 1000 m away, no time for the breaching tool, fast way -> [Wheel] Roll down to quiet: it stops (line 20) // A comrade with the tool can stop it.
 Alt: Steps Left {17} The casing, done (line 100) // The ore tank can be freed while the lock is opened: one person each.
 Alt: Steps Left {3} The lock, you
@@ -556,9 +540,9 @@ new: Countdown BottomMiddle {20} Alarm in 8 s, heard 1000 m away, paused, fast w
 known: Countdown BottomMiddle {11} Alarm in 8 s, 1000 m, paused, fast -> [1] Stop the countdown (line 80) (more)
 Alt: Countdown BottomMiddle {20} Alarm in 8 s, heard 1000 m away, paused, fast way -> [1] Stop the countdown (line 80) // It waits until you work again.
 == the lock counts, with E let go and the tool in the bag
-new: Countdown BottomMiddle {26} Alarm in 8 s, heard 1000 m away, paused, takes 3 s -> [1] Take out the breaching tool (line 80) // It waits until you work again. Then press [1] again.
-known: Countdown BottomMiddle {11} Alarm in 8 s, 1000 m, paused -> [1] Take out the tool (line 80) (more)
-Alt: Countdown BottomMiddle {26} Alarm in 8 s, heard 1000 m away, paused, takes 3 s -> [1] Take out the breaching tool (line 80) // It waits until you work again. Then press [1] again.
+new: Countdown BottomMiddle {28} Alarm in 8 s, heard 1000 m away, paused, fast way -> [1] Take out the breaching tool, takes 3 s (line 80) // It waits until you work again. Then press [1] again.
+known: Countdown BottomMiddle {12} Alarm in 8 s, 1000 m, paused, fast -> [1] Take out the tool (line 80) (more)
+Alt: Countdown BottomMiddle {28} Alarm in 8 s, heard 1000 m away, paused, fast way -> [1] Take out the breaching tool, takes 3 s (line 80) // It waits until you work again. Then press [1] again.
 == two, the casing first
 new: Card BottomMiddle {27} hold [E] Break the casing, 120 s, heard 180 m away / [Wheel] safe way // This shell hides the ore. It can jam your cut. Mouse wheel: faster or quieter.
 new: Steps Left {17} The casing, you // The ore tank can be freed while the lock is opened: one person each.
@@ -639,9 +623,7 @@ Alt: Steps Left {5} The ore tank, your comrade
 Alt: Steps Left {5} The lift, needs you both
 == two, your own lock counts, and only your comrade has the tool
 new: Countdown BottomMiddle {30} Alarm in 8 s, heard 1000 m away, the breaching tool is not packed, fast way -> [Wheel] Roll down to quiet: it stops (line 80) // A comrade with the tool can stop it.
-new: Steps Left {5} Your comrade: the ore tank
 known: Countdown BottomMiddle {12} Alarm in 8 s, 1000 m, no tool, fast -> [Wheel] Quiet stops it (line 80) (more)
-known: Steps Left {5} Your comrade: the ore tank
 Alt: Countdown BottomMiddle {30} Alarm in 8 s, heard 1000 m away, the breaching tool is not packed, fast way -> [Wheel] Roll down to quiet: it stops (line 80) // A comrade with the tool can stop it.
 Alt: Steps Left {17} The casing, done (line 100) // The ore tank can be freed while the lock is opened: one person each.
 Alt: Steps Left {3} The lock, you
@@ -649,29 +631,23 @@ Alt: Steps Left {5} The ore tank, your comrade
 Alt: Steps Left {5} The lift, needs you both
 == two, your comrade's lock counts: tool in hand
 new: Countdown BottomMiddle {18} Alarm soon, heard 1000 m away, your comrade's lock -> [1] Stop the countdown // You can do it from here.
-new: Steps Left {4} Your comrade: the lock
 known: Countdown BottomMiddle {10} Alarm soon, 1000 m, your comrade's lock -> [1] Stop the countdown (more)
-known: Steps Left {4} Your comrade: the lock
 Alt: Countdown BottomMiddle {18} Alarm soon, heard 1000 m away, your comrade's lock -> [1] Stop the countdown // You can do it from here.
 Alt: Steps Left {17} The casing, done (line 100) // The ore tank can be freed while the lock is opened: one person each.
 Alt: Steps Left {4} The lock, your comrade
 Alt: Steps Left {4} The ore tank, you
 Alt: Steps Left {5} The lift, needs you both
 == two, your comrade's lock counts: tool in the bag
-new: Countdown BottomMiddle {20} Alarm soon, heard 1000 m away, your comrade's lock, takes 3 s -> [1] Take out the breaching tool // Then press [1] again.
-new: Steps Left {4} Your comrade: the lock
+new: Countdown BottomMiddle {20} Alarm soon, heard 1000 m away, your comrade's lock -> [1] Take out the breaching tool, takes 3 s // Then press [1] again.
 known: Countdown BottomMiddle {11} Alarm soon, 1000 m, your comrade's lock -> [1] Take out the tool (more)
-known: Steps Left {4} Your comrade: the lock
-Alt: Countdown BottomMiddle {20} Alarm soon, heard 1000 m away, your comrade's lock, takes 3 s -> [1] Take out the breaching tool // Then press [1] again.
+Alt: Countdown BottomMiddle {20} Alarm soon, heard 1000 m away, your comrade's lock -> [1] Take out the breaching tool, takes 3 s // Then press [1] again.
 Alt: Steps Left {17} The casing, done (line 100) // The ore tank can be freed while the lock is opened: one person each.
 Alt: Steps Left {4} The lock, your comrade
 Alt: Steps Left {4} The ore tank, you
 Alt: Steps Left {5} The lift, needs you both
 == two, your comrade's lock counts: tool not packed
 new: Countdown BottomMiddle {22} Alarm soon, heard 1000 m away, your comrade's lock, the breaching tool is not packed // You cannot stop it. Warn your comrade.
-new: Steps Left {4} Your comrade: the lock
 known: Countdown BottomMiddle {9} Alarm soon, 1000 m, your comrade's lock, no tool (more)
-known: Steps Left {4} Your comrade: the lock
 Alt: Countdown BottomMiddle {22} Alarm soon, heard 1000 m away, your comrade's lock, the breaching tool is not packed // You cannot stop it. Warn your comrade.
 Alt: Steps Left {17} The casing, done (line 100) // The ore tank can be freed while the lock is opened: one person each.
 Alt: Steps Left {4} The lock, your comrade
@@ -687,49 +663,33 @@ Alt: Steps Left {4} The ore tank, later
 Alt: Steps Left {5} The lift, needs you both
 == the lift, nobody at it
 new: Card BottomMiddle {29} hold [E] Lift aboard together, 20 s, heard 180 m away / [Wheel] fast way, ore on one anchor point // Lifts the ore tank. You both hold [E]. Mouse wheel: slower and quieter.
-new: Steps Left {17} The casing, done (line 100) // The ore tank can be freed while the lock is opened: one person each.
-new: Steps Left {3} The lock, done (line 100)
-new: Steps Left {4} The ore tank, done (line 100)
-new: Steps Left {5} The lift, needs you both
 known: Card BottomMiddle {12} hold [E] Lift aboard together, 20 s, heard 180 m / [Wheel] fast, one anchor (more)
 Alt: Card BottomMiddle {29} hold [E] Lift aboard together, 20 s, heard 180 m away / [Wheel] fast way, ore on one anchor point // Lifts the ore tank. You both hold [E]. Mouse wheel: slower and quieter.
-Alt: Steps Left {17} The casing, done (line 100) // The ore tank can be freed while the lock is opened: one person each.
+Alt: Steps Left {3} The casing, done (line 100)
 Alt: Steps Left {3} The lock, done (line 100)
 Alt: Steps Left {4} The ore tank, done (line 100)
 Alt: Steps Left {5} The lift, needs you both
 == the lift, you hold and wait
 new: Card BottomMiddle {22} hold [E] Lift aboard together, waits for your comrade / [Wheel] fast way // Only the lift takes two: you both hold [E] here at the silo.
-new: Steps Left {17} The casing, done (line 100) // The ore tank can be freed while the lock is opened: one person each.
-new: Steps Left {3} The lock, done (line 100)
-new: Steps Left {4} The ore tank, done (line 100)
-new: Steps Left {5} The lift, needs you both
 known: Card BottomMiddle {9} hold [E] Lift aboard together, waits for your comrade / [Wheel] fast (more)
 Alt: Card BottomMiddle {22} hold [E] Lift aboard together, waits for your comrade / [Wheel] fast way // Only the lift takes two: you both hold [E] here at the silo.
-Alt: Steps Left {17} The casing, done (line 100) // The ore tank can be freed while the lock is opened: one person each.
+Alt: Steps Left {3} The casing, done (line 100)
 Alt: Steps Left {3} The lock, done (line 100)
 Alt: Steps Left {4} The ore tank, done (line 100)
 Alt: Steps Left {5} The lift, needs you both
 == the lift, your comrade holds and waits
 new: Card BottomMiddle {30} hold [E] Lift aboard together, your comrade waits, heard 180 m away / [Wheel] fast way, ore on one anchor point // Lifts the ore tank. You both hold [E]. Mouse wheel: slower and quieter.
-new: Steps Left {17} The casing, done (line 100) // The ore tank can be freed while the lock is opened: one person each.
-new: Steps Left {3} The lock, done (line 100)
-new: Steps Left {4} The ore tank, done (line 100)
-new: Steps Left {5} The lift, your comrade waits
 known: Card BottomMiddle {12} hold [E] Lift aboard together, your comrade waits, heard 180 m / [Wheel] one anchor (more)
 Alt: Card BottomMiddle {30} hold [E] Lift aboard together, your comrade waits, heard 180 m away / [Wheel] fast way, ore on one anchor point // Lifts the ore tank. You both hold [E]. Mouse wheel: slower and quieter.
-Alt: Steps Left {17} The casing, done (line 100) // The ore tank can be freed while the lock is opened: one person each.
+Alt: Steps Left {3} The casing, done (line 100)
 Alt: Steps Left {3} The lock, done (line 100)
 Alt: Steps Left {4} The ore tank, done (line 100)
 Alt: Steps Left {5} The lift, your comrade waits
 == the lift, both of you
 new: Card BottomMiddle {28} hold [E] Lift aboard together, 15 s, heard 180 m away / [Wheel] fast way, ore on one anchor point (line 25) // Both hold [E] to the end. If one lets go, it waits.
-new: Steps Left {17} The casing, done (line 100) // The ore tank can be freed while the lock is opened: one person each.
-new: Steps Left {3} The lock, done (line 100)
-new: Steps Left {4} The ore tank, done (line 100)
-new: Steps Left {5} The lift, both of you
 known: Card BottomMiddle {12} hold [E] Lift aboard together, 15 s, heard 180 m / [Wheel] fast, one anchor (line 25) (more)
 Alt: Card BottomMiddle {28} hold [E] Lift aboard together, 15 s, heard 180 m away / [Wheel] fast way, ore on one anchor point (line 25) // Both hold [E] to the end. If one lets go, it waits.
-Alt: Steps Left {17} The casing, done (line 100) // The ore tank can be freed while the lock is opened: one person each.
+Alt: Steps Left {3} The casing, done (line 100)
 Alt: Steps Left {3} The lock, done (line 100)
 Alt: Steps Left {4} The ore tank, done (line 100)
 Alt: Steps Left {5} The lift, both of you
@@ -758,7 +718,7 @@ Alt: Steps Left {5} The lift, needs you both
 new: Card BottomMiddle {27} Lift aboard together, waits for your comrade, goes on for you // You go on working here while you play in the other window. Click here to stop.
 known: Card BottomMiddle {11} Lift aboard together, waits for your comrade, goes on for you (more)
 Alt: Card BottomMiddle {27} Lift aboard together, waits for your comrade, goes on for you // You go on working here while you play in the other window. Click here to stop.
-Alt: Steps Left {17} The casing, done (line 100) // The ore tank can be freed while the lock is opened: one person each.
+Alt: Steps Left {3} The casing, done (line 100)
 Alt: Steps Left {3} The lock, done (line 100)
 Alt: Steps Left {4} The ore tank, done (line 100)
 Alt: Steps Left {5} The lift, needs you both
@@ -1207,17 +1167,17 @@ Alt: Ability BottomRight {8} [2] Read the lock, ready // Has no use yet.
 Alt: Ability BottomRight {7} [3] 3 and 4: suit modules, none yet
 Alt: Ability BottomRight {7} [5] 5 to 8: skill chips, none yet
 == everything at once, the bag open and the tool in it
-new: Countdown BottomMiddle {28} Alarm in 8 s, heard 1000 m away, takes 4 s, fast way -> [1] Take out the breaching tool (line 80) // Keep holding [E]. It waits while you swap. Then press [1] again.
+new: Countdown BottomMiddle {28} Alarm in 8 s, heard 1000 m away, fast way -> [1] Take out the breaching tool, takes 4 s (line 80) // Keep holding [E]. It waits while you swap. Then press [1] again.
 new: Bag Bag {9} [B] Backpack, 5.9 of 30 kg, 27 of 65 l (more)
 new: Bag Bag {2} Breaching tool
 new: Bag Bag {7} [E] Cutting torch, take in hand, 4 s
 new: Notice Danger {8} The valley buoy hears you, on your right <Right> (more)
-known: Countdown BottomMiddle {12} Alarm in 8 s, 1000 m, 4 s -> [1] Take out the tool (line 80) (more)
+known: Countdown BottomMiddle {12} Alarm in 8 s, 1000 m -> [1] Take out the tool, 4 s (line 80) (more)
 known: Bag Bag {9} [B] Backpack, 5.9 of 30 kg, 27 of 65 l (more)
 known: Bag Bag {2} Breaching tool
 known: Bag Bag {7} [E] Cutting torch, take in hand, 4 s
 known: Notice Danger {8} The valley buoy hears you, on your right <Right> (more)
-Alt: Countdown BottomMiddle {28} Alarm in 8 s, heard 1000 m away, takes 4 s, fast way -> [1] Take out the breaching tool (line 80) // Keep holding [E]. It waits while you swap. Then press [1] again.
+Alt: Countdown BottomMiddle {28} Alarm in 8 s, heard 1000 m away, fast way -> [1] Take out the breaching tool, takes 4 s (line 80) // Keep holding [E]. It waits while you swap. Then press [1] again.
 Alt: Bag Bag {19} [B] Backpack, 5.9 of 30 kg, 27 of 65 l // Mouse wheel: choose. You can only use what you carry.
 Alt: Bag Bag {2} Breaching tool
 Alt: Bag Bag {7} [E] Cutting torch, take in hand, 4 s

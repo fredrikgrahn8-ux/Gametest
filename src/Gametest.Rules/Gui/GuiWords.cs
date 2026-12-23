@@ -211,8 +211,9 @@ public static partial class GuiWords
     public static string RestartsWhy(string? lacks) =>
         Join("Someone else has begun it. If you take over, it starts over.", Sentence(lacks));
 
-    /// <summary>"Take out the torch".</summary>
-    public static string TakeOutShort(ThingKind tool) => tool == ThingKind.Torch ? "Take out the torch" : "Take out the tool";
+    /// <summary>"Take out the torch, 3 s", in few words.</summary>
+    public static string TakeOutIn(ThingKind tool, int? seconds) =>
+        (tool == ThingKind.Torch ? "Take out the torch" : "Take out the tool") + (seconds is { } s ? ", " + Seconds(s) : string.Empty);
 
     /// <summary>"Take out the cutting torch".</summary>
     public static string TakeOut(ThingKind tool) => "Take out the " + CrateLook.Name(tool);

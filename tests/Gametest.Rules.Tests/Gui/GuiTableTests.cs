@@ -290,7 +290,5 @@ public class GuiTableTests
         string Said() => string.Join(", ", ((string[])[item.Title, item.Reach, .. item.Facts]).Where(s => s.Length > 0));
     }
 
-    private static Learned Known(GuiState state) => Enumerable.Range(0, Learned.FirstTimes).Aggregate(
-        Learned.Nothing,
-        (learned, _) => GuiNow.Of(state, learned, true).Concat(GuiNow.Of(state, learned, false)).DistinctBy(i => i.Learns).Where(i => i.Learns.Length > 0).Aggregate(learned, (l, i) => l.With(i.Learns)));
+    private static Learned Known(GuiState state) => GuiNow.LearnedOf(state);
 }

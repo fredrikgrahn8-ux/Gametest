@@ -52,9 +52,9 @@ public readonly record struct NumbersPressed(int Slot, bool Fires, bool TakesOut
 {
     /// <summary>
     /// With the old screen, as before: 2 and 3 are the tool's two abilities and 1 fires. With the quiet one 1 and 2 are
-    /// the two abilities, as it shows them, and 1 fires while it shows someone marked and nothing counts, never otherwise with a tool in hand. While something
-    /// counts, 1 takes the tool out when the screen says so, and 2 is as 1, since it was the key for it. 3 is the second
-    /// ability always.
+    /// the two abilities, as it shows them, and 3 is the second always. 1 fires instead while the screen shows someone
+    /// marked and nothing counts; with a tool in hand it never fires otherwise. While something counts, 1 takes the tool
+    /// out when the screen says so, and 2 is as 1, since it was the key for it.
     /// </summary>
     /// <param name="one">Whether 1 was pressed.</param>
     /// <param name="two">Whether 2 was pressed.</param>

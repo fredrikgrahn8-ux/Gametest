@@ -114,7 +114,7 @@ public class GuiMatchTests
         two.UntilCounts(1);
 
         // The first keeps holding and presses 1: the torch goes, the tool comes, and the lock is theirs all the way.
-        Assert.Equal("Take out the breaching tool", two.Doing(1).Action);
+        Assert.Equal($"Take out the breaching tool, takes {GearPlaces.SwapSeconds} s", two.Doing(1).Action);
         two.One(1);
         two.Run((GearPlaces.SwapSeconds * 10) + 1);
         Assert.Equal(("1", "Stop the countdown"), (two.Doing(1).Key, two.Doing(1).Action));

@@ -196,7 +196,7 @@ public partial class GuiCheck : Node
     private async Task MeasureOne(Vector2I size, string name, int moment, GuiState state, Told told)
     {
         var alt = told == Told.Alt || GuiStates.All[moment].More;
-        var items = GuiNow.Of(state, told == Told.Known ? GuiBench.Knows(state) : Learned.Nothing, alt);
+        var items = GuiNow.Of(state, told == Told.Known ? GuiNow.LearnedOf(state) : Learned.Nothing, alt);
         backdrop.Show(moment, GuiBehind.Moment);
         view.Show(items, backdrop.TargetAt);
 

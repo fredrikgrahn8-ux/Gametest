@@ -26,13 +26,6 @@ public partial class GuiBench : Control
     [Signal]
     public delegate void LeftEventHandler();
 
-    /// <summary>One who has been shown all of a state enough times.</summary>
-    internal static Learned Knows(GuiState state)
-    {
-        var kinds = GuiNow.Of(state, Learned.Nothing, more: false).Select(i => i.Learns).Where(k => k.Length > 0).Distinct(StringComparer.Ordinal);
-        return Enumerable.Repeat(kinds, Learned.FirstTimes).SelectMany(k => k).Aggregate(Learned.Nothing, (l, k) => l.With(k));
-    }
-
     public override void _Ready()
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -113,7 +106,7 @@ public partial class GuiBench : Control
         var scene = Moments[moments.Selected];
         backdrop.Show(moments.Selected < GuiStates.All.Count ? moments.Selected : scene.Still, (GuiBehind)behind.Selected);
         view.Show(
-            GuiNow.Of(scene.State, known.ButtonPressed ? Knows(scene.State) : Learned.Nothing, scene.More || altIsDown || holdAlt.ButtonPressed),
+            GuiNow.Of(scene.State, known.ButtonPressed ? GuiNow.LearnedOf(scene.State) : Learned.Nothing, scene.More || altIsDown || holdAlt.ButtonPressed),
             backdrop.TargetAt);
     }
 }
