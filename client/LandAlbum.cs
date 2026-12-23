@@ -12,7 +12,7 @@ namespace Gametest.Client;
 /// Pictures and times of the match's highland without a match: <c>--land-album=&lt;folder&gt; --land-list=&lt;file&gt;</c>. A line makes a picture: <c>name look time weather x,z heading</c>, the place in metres as the
 /// rules have it, and the heading in degrees from north towards east, as a compass has it. After that can come <c>pitch=</c>, <c>distance=</c> and <c>aside=</c> for the match's own camera behind the player;
 /// <c>person=metres,metres</c> for another so far ahead and to the right; <c>silo=closed</c> or another state; <c>size=1920x1080</c>; <c>nobody</c>; and <c>measure</c>, which prints what a frame takes.
-/// What the people do is said with <c>does=Cuts,0.4,1</c> (what, how much of it is done, and whether it goes on), <c>other=</c> the same for the other, <c>act=Stoop</c>, <c>speed=</c>, <c>turn=</c> in degrees a second, <c>load=</c>, <c>tool=Torch</c>, <c>creeps</c>, <c>ready</c>
+/// What the people do is said with <c>does=Cuts,0.4,1</c> (what, how much of it is done, and whether it goes on), <c>other=</c> the same for the other, <c>act=Stoop</c>, <c>speed=</c> and <c>then=</c> for the speed when the picture is taken, <c>turn=</c> in degrees a second, <c>load=</c>, <c>tool=Torch</c>, <c>creeps</c>, <c>ready</c>
 /// and <c>aims</c>; <c>crowd=12</c> stands so many round the place; <c>view=round,metres,height,at</c> looks at the own player from so many degrees round its front, so far off and so high up, at a point so high, with so wide a lens if a fifth number says it, and at the other with <c>other</c>; and <c>strip=seconds</c> makes eight
 /// pictures of so long a time, after <c>wait=</c> seconds.
 /// </summary>
@@ -153,6 +153,11 @@ internal sealed partial class LandAlbum : Node3D
         }
 
         await Wait(Number(Given(words, "wait") ?? "0"));
+        if (Given(words, "then") is { } then)
+        {
+            Go(Number(then));
+        }
+
         var pictures = Given(words, "strip") is { } seconds ? (Count: 8, Each: Number(seconds) / 7) : (Count: 1, Each: 0);
         for (var i = 0; i < pictures.Count; i++)
         {
@@ -180,22 +185,31 @@ internal sealed partial class LandAlbum : Node3D
     /// <summary>What the own player and the other do, by the words.</summary>
     private void Do(string[] words)
     {
-        walks.Clear();
         sees = words.Contains("other") ? 1 : 0;
         view = Given(words, "view")?.Split(',').Select(n => (float)Number(n)).ToArray();
         camera.Fov = view?.Length > 4 ? view[4] : 75;
-        var speed = Number(Given(words, "speed") ?? "0");
         turns = Mathf.DegToRad((float)Number(Given(words, "turn") ?? "0"));
         for (var i = 0; i < people.Count; i++)
         {
             var one = people[i];
             var does = Given(words, i == 0 ? "does" : "other")?.Split(',');
-            one.ShownSpeed = speed;
             one.Seen = new PersonSeen
             {
                 Deed = does is null ? Deed.None : Enum.Parse<Deed>(does[0]), Share = does is null ? 0 : Number(does[1]), GoesOn = does is null || does[2] == "1", Creeps = words.Contains("creeps"), Ready = words.Contains("ready"),
                 Aims = words.Contains("aims"), Load = Number(Given(words, "load") ?? "0"), Hand = Given(words, "tool") is { } tool ? Enum.Parse<InHand>(tool) : InHand.Weapon,
             };
+        }
+
+        Go(Number(Given(words, "speed") ?? "0"));
+    }
+
+    /// <summary>All walk ahead at this speed from now on.</summary>
+    private void Go(double speed)
+    {
+        walks.Clear();
+        foreach (var one in people)
+        {
+            one.ShownSpeed = speed;
             if (speed > 0 || turns != 0)
             {
                 walks[one] = -(float)speed * one.GlobalBasis.Z;
@@ -312,18 +326,19 @@ internal sealed partial class LandAlbum : Node3D
     {
         var view = GetViewport().GetViewportRid();
         RenderingServer.ViewportSetMeasureRenderTime(view, true);
-        var (all, least) = (new List<double>(), double.PositiveInfinity);
+        var (all, own, least) = (new List<double>(), new List<double>(), double.PositiveInfinity);
         var clock = System.Diagnostics.Stopwatch.StartNew();
         while (clock.Elapsed.TotalSeconds < AveragesHeld)
         {
             await ToSignal(tree, SceneTree.SignalName.ProcessFrame);
             var took = Math.Max(RenderingServer.ViewportGetMeasuredRenderTimeGpu(view), RenderingServer.GetFrameSetupTimeCpu() + RenderingServer.ViewportGetMeasuredRenderTimeCpu(view));
             all.Add(took);
+            own.Add(1000 * Performance.GetMonitor(Performance.Monitor.TimeProcess));
             least = Math.Min(least, took);
         }
 
         var megabytes = RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.VideoMemUsed) / 1e6;
-        GD.Print(string.Create(CultureInfo.InvariantCulture, $"land: time {name} {all.Skip(3).DefaultIfEmpty(0).Average():0.0} ms on average, {least:0.0} ms at the least, {megabytes:0} MB on the card"));
+        GD.Print(string.Create(CultureInfo.InvariantCulture, $"land: time {name} {all.Skip(3).DefaultIfEmpty(0).Average():0.0} ms on average, {least:0.0} ms at the least, the game's own work {own.Skip(3).DefaultIfEmpty(0).Average():0.0} ms, {megabytes:0} MB on the card"));
         RenderingServer.ViewportSetMeasureRenderTime(view, false);
     }
 }
