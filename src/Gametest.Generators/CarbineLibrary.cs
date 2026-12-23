@@ -54,10 +54,13 @@ public static class CarbineLibrary
         CarbineTray.Part,
         CarbineScrew.Part,
         CarbineStrips.Part,
+        CarbineRearFeed.Part,
+        CarbineCell.Part,
         CarbineOwnParts.Grip,
         CarbineUprightGrip.Part,
         CarbineCordGrip.Part,
         CarbineGuardedGrip.Part,
+        CarbineThumbGrip.Part,
     ];
 
     /// <summary>Every frame, the retired included, in the order in which they are offered. Their keys are for ever, as the parts'.</summary>

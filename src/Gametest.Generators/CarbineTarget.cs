@@ -94,6 +94,9 @@ public enum FinishedAs
 
     /// <summary>As the receiver's bands and the trigger guard are: <see cref="CarbineFinish.Bands"/>.</summary>
     Bands,
+
+    /// <summary>As the stock is, whatever stock it is: for what is one piece with that. The weapon says it, see <see cref="WeaponFrame.Assemble"/>.</summary>
+    Stock,
 }
 
 /// <summary>One body of the detailed carbine: closed, but possibly of several closed pieces, such as a rail and its teeth.</summary>

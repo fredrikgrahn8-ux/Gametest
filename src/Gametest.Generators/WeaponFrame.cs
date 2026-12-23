@@ -68,7 +68,8 @@ public sealed record WeaponFrame(string Key, string Name)
         ArgumentNullException.ThrowIfNull(size);
         ArgumentNullException.ThrowIfNull(parts);
         var (m, made) = (Layout(size), finish ?? CarbineLibrary.AllFinishes[0]);
-        return [.. Build(m, parts, made), .. parts.All.SelectMany(p => p.Build(m)).Select(made.On)];
+        var stock = parts[CarbineSlot.Stock].Build(m).Select(b => b.Treatment).First();
+        return [.. Build(m, parts, made), .. parts.All.SelectMany(p => p.Build(m)).Select(made.On).Select(b => b.Finished == FinishedAs.Stock ? b with { Treatment = stock } : b)];
     }
 
     /// <summary>All the places where a weapon is worn, in the same order.</summary>

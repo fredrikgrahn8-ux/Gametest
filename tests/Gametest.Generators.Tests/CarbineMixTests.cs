@@ -161,8 +161,9 @@ public class CarbineMixTests
         // Among all the weapons: a part may be refused on one of them.
         var mixes = CarbineLibrary.Frames.SelectMany(frame =>
         {
-            var turn = 0;
-            return Enumerable.Range(0, 200).Select(_ => CarbineMix.Random(n => (turn += 7) % n, frame, Middle));
+            // Knuth's step, so that no two slots go in time with each other.
+            var state = 20261223u;
+            return Enumerable.Range(0, 200).Select(_ => CarbineMix.Random(n => (int)((ulong)(state = state * 1664525 + 1013904223) * (ulong)n >> 32), frame, Middle));
         }).ToArray();
         Assert.All(CarbineLibrary.All.Where(p => !p.IsRetired), p => Assert.Contains(mixes, m => m.Parts.All.Contains(p)));
         Assert.All(CarbineLibrary.Finishes, f => Assert.Contains(mixes, m => m.Finish == f));

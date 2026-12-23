@@ -27,10 +27,23 @@ public class FeedAndGripPartsTests
             var fit = new CarbineFit(frame, frame.Range.Usual);
             foreach (var part in CarbineLibrary.All.Where(p => p.Slot is CarbineSlot.Feed or CarbineSlot.Grip))
             {
-                Assert.All(CarbineLibrary.All.Where(p => p.Slot != part.Slot), other => Assert.Equal(
-                    part.Key == "feed-tray" && other.Key == "sight-telescope" ? "the telescope is in the way of the top tray" : null, fit.WhyNot(CarbineLibrary.Standard.With(part).With(other))));
+                Assert.All(CarbineLibrary.All.Where(p => p.Slot != part.Slot), other => Assert.Equal(Told(frame, part, other), fit.WhyNot(other.Slot == CarbineSlot.Grip ? CarbineMixes.With(other).With(part) : CarbineMixes.With(part).With(other))));
             }
         }
+    }
+
+    /// <summary>What the bench says of a feed or a grip with another part where they cannot be together, or null.</summary>
+    private static string? Told(WeaponFrame frame, CarbinePart part, CarbinePart other)
+    {
+        var (keys, rear) = (new[] { part.Key, other.Key }, "feed-rear");
+        return keys switch
+        {
+            _ when keys.Contains(rear) && frame != CarbineTarget.Frame => "the bolt is pulled back by hand, and goes only 84 mm: too short to fetch a cartridge from behind the grip",
+            _ when keys.Contains(rear) && keys.Contains("grip-thumb") => "the thumb-hole grip is in the way of the rear magazine",
+            ["feed-tray", "sight-telescope"] => "the telescope is in the way of the top tray",
+            ["grip-thumb", "stock-hook" or "stock-solid" or "stock-precise"] => $"the thumb-hole grip is one piece with the stock, and the {other.Name} has nothing for it to run into",
+            _ => null,
+        };
     }
 
     /// <summary>The guard round the trigger has no end that is seen, whatever grip it ends in and however far that leans.</summary>
@@ -197,6 +210,62 @@ public class FeedAndGripPartsTests
             // The empty ones have no bullet, and most of them are out from under the weapon.
             Assert.Equal(5, Pieces("strip cartridges").Count(c => c.Box.Max.Z < Pieces("strip bullets").Min(b => b.Box.Min.Z)));
             Assert.True(Solid(bodies["spent strip"]).Box.Min.Z < -60 * Millimetre && Solid(bodies["strip pusher"]).Box.Max.Z > 100 * Millimetre);
+        }
+    }
+
+    /// <summary>
+    /// The slits of the rear magazine are in its lower end, under where the forearm goes past, so that it is seen to be a magazine; and it reaches further down than the grip.
+    /// </summary>
+    [Fact]
+    public void TheRearMagazineIsSeenUnderTheArm()
+    {
+        foreach (var size in Asked.Where(a => a.Frame == CarbineTarget.Frame).Select(a => a.Size))
+        {
+            var (bodies, m) = (Bodies(CarbineTarget.Frame, size, "feed-rear"), CarbineTarget.Frame.Layout(size));
+            var (foot, slits, grip) = (Solid(bodies["rear magazine foot"]).Box, Solid(bodies["rear magazine slits"]).Box, Solid(bodies["grip"]).Box);
+            Assert.True(foot.Min.Y < grip.Min.Y - 5 * Millimetre, $"it ends over the grip's foot: {size}");
+            Assert.True(slits.Max.Y * 1000 < m.Measures.GripHand.Y + 20, $"the slits are up behind the hand: {size}");
+            Assert.True(foot.Max.X * 1000 < m.Places.GripX - 40, $"it is where the hand is: {size}");
+        }
+    }
+
+    /// <summary>With the cell there is nothing left that a cartridge needs: no port, no handle, no brass but the contacts, and nothing that shines.</summary>
+    [Fact]
+    public void TheCellIsThePackAndItsContactsTouchTheSockets()
+    {
+        foreach (var (frame, size) in Asked)
+        {
+            var bodies = Bodies(frame, size, "feed-cell");
+            var pack = CellPack.Build(default).ToDictionary(b => b.Name);
+            Assert.Equal(CellPack.Bodies.Order(), pack.Keys.Order());
+            // The same thing wherever it is.
+            Assert.All(CellPack.Bodies, name => Assert.Equal(pack[name].Mesh.Indices, bodies[name].Mesh.Indices));
+            Assert.Equal(["cell contacts", "socket contacts"], bodies.Values.Where(b => b.Treatment == Treatment.Brass).Select(b => b.Name).Order());
+            var plates = MeshGeometry.Pieces(bodies["cell contacts"].Mesh).Select(p => new MeshGeometry.Solid(p)).ToArray();
+            var springs = MeshGeometry.Pieces(bodies["socket contacts"].Mesh).Select(p => new MeshGeometry.Solid(p)).ToArray();
+            Assert.Equal((4, 4), (plates.Length, springs.Length));
+            Assert.All(plates, plate => Assert.Single(springs, spring => MeshGeometry.Meet(plate, spring)));
+        }
+    }
+
+    /// <summary>One piece with the stock: of the same stuff whatever that is, and round a hole that a gloved thumb and the web of the hand go through.</summary>
+    [Fact]
+    public void TheThumbsHoleGoesThroughAndIsOfTheStocksOwnStuff()
+    {
+        foreach (var (frame, size) in Asked)
+        {
+            var m = frame.Layout(size);
+            foreach (var (key, made) in new[] { ("stock-wooden", Treatment.Wood), ("stock-smooth", Treatment.Painted) })
+            {
+                var parts = CarbineParts.Stored(key, "grip-thumb");
+                var bodies = frame.Assemble(size, parts, CarbineLibrary.FindFinish("finish-green"));
+                Assert.All(bodies.Where(b => b.Name is "grip" or "grip bow"), b => Assert.Equal(made, b.Treatment));
+                // A rod as thick as a glove, straight through behind the grip.
+                var y = -m.Top - 35;
+                var x = 1000 * MeshAssert.Positions(bodies.Single(b => b.Name == "grip").Mesh).Where(p => p.Y * 1000 > y - 34).Min(p => p.X) - 17;
+                var thumb = new MeshGeometry.Solid(CarbinePlainParts.Box(new(x - 16, x + 16, y - 15, y + 15, 60)));
+                Assert.Equal("", string.Join(", ", bodies.Where(b => MeshGeometry.Pieces(b.Mesh).Any(p => MeshGeometry.Meet(new(p), thumb))).Select(b => $"{b.Name}: {size}")));
+            }
         }
     }
 }

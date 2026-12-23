@@ -93,9 +93,12 @@ public class CarbinePartsTests
         "feed-tray",
         "feed-screw",
         "feed-strips",
+        "feed-rear",
+        "feed-cell",
         "grip-upright",
         "grip-cord",
         "grip-guarded",
+        "grip-thumb",
     ];
 
     [Fact]
