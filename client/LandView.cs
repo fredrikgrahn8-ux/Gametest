@@ -16,6 +16,9 @@ internal sealed partial class LandView : Node3D
     // Nothing of the game is waited for longer than this: then what grows comes in while one looks.
     private const double WaitsForPlantsSeconds = 6;
 
+    // For so long from when it begins to come it is looked at how long the picture stands still.
+    private const double WatchedSeconds = 12;
+
     // So high over a player's feet the camera looks.
     private const float LooksAtMetres = 1.2f;
 
@@ -46,6 +49,8 @@ internal sealed partial class LandView : Node3D
     private uint dayMs;
     private byte weather;
     private double waited;
+    private double watched;
+    private double longest;
 
     /// <summary>For Godot, which wants every node to have a constructor without parameters.</summary>
     public LandView()
@@ -172,6 +177,7 @@ internal sealed partial class LandView : Node3D
 
         var view = GetViewport();
         var pixel = 2 * Mathf.Tan(Mathf.DegToRad(camera.Fov) / 2) / (view.GetVisibleRect().Size.Y * view.Scaling3DScale);
+        TellOfStops(delta);
         plants.LookFrom(camera.GlobalPosition, pixel, hurries: !IsShown);
         if (!IsShown)
         {
@@ -245,12 +251,29 @@ internal sealed partial class LandView : Node3D
         }
     }
 
+    /// <summary>Says once in the log how long the picture stood still at the most when the highland came.</summary>
+    private void TellOfStops(double delta)
+    {
+        if (watched >= WatchedSeconds)
+        {
+            return;
+        }
+
+        watched += delta;
+        longest = Math.Max(longest, delta);
+        if (watched >= WatchedSeconds)
+        {
+            GD.Print(string.Create(CultureInfo.InvariantCulture, $"match: the highland has been there for some seconds; the longest frame was {longest * 1000:0} ms"));
+        }
+    }
+
     /// <summary>What grows, as much as this look has of it. When the old look is what is seen, that stays until enough of it is there (<see cref="Follow"/>).</summary>
     private void Renew()
     {
         plants?.Dispose();
         air?.Dispose();
         (plants, air) = Look == LandLook.Old ? (null, null) : (new LandPlants(this, work!.Growth, maps!, LandQuality.Of(Look)), new LandAir(this, maps!, LandQuality.Of(Look).Drops));
+        plants?.Show(IsShown);
         waited = 0;
     }
 
@@ -278,6 +301,7 @@ internal sealed partial class LandView : Node3D
     private void PutOn(LandLight light, LandSurface surface)
     {
         IsShown = Look != LandLook.Old;
+        plants?.Show(IsShown);
         surface.Show(IsShown);
         light.Show(IsShown ? LandQuality.Of(Look) : null);
         if (lying.Traces is not null)

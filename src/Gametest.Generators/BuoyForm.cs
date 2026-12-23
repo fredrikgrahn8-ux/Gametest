@@ -33,7 +33,7 @@ public static class BuoyForm
                 Bar((w * 30) + (Up * 300), (w * 330) + (Up * 14), Up, 34, 26, 4), Plate(Side.Level(w * 330, w), -30, 16, 3, CutRectangle(-62, 62, -46, 46, 14)),
             })), ThingTreatment.PaintedFrame),
             new("battery", Stack(Side.Level(ways[0] * 74, ways[0]), (330, CutRectangle(-54, 46, -66, 66, 12)), (344, CutRectangle(-62, 54, -74, 74, 14)), (640, CutRectangle(-62, 54, -74, 74, 14)), (656, CutRectangle(-52, 44, -64, 64, 12))), ThingTreatment.PaintedFrame),
-            new("battery's lid", Plate(Side.Facing(ways[0] * 126, ways[0]), 0, 7, 2, CutRectangle(-52, 52, 372, 612, 8)), ThingTreatment.PaintedForHands),
+            new("battery's lid", Plate(Side.Facing(ways[0] * 126, ways[0]), 0, 7, 2, CutRectangle(-52, 52, 372, 612, 8)), ThingTreatment.Galvanised),
             // What it hears through: rings with gaps between them, round a dark inside.
             new("ear's inside", Round(Up * 1330, Up, 12, (0, 74), (330, 74)), ThingTreatment.Shade),
             new("ear", CarbineShapes.Join(Enumerable.Range(0, 9).Select(i => Round(Up * (1312 + (40 * i)), Up, 16, (0, 104), (5, 112), (21, 112), (26, 104)))), ThingTreatment.Galvanised),

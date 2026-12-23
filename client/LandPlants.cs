@@ -79,6 +79,9 @@ internal sealed class LandPlants : IDisposable
     /// <summary>How many tufts, pebbles and stones there are.</summary>
     public int Count => there.Values.Sum(b => b.Sum(o => o.Count));
 
+    /// <summary>Shows it all, or keeps it from sight while the look before is still what is seen.</summary>
+    public void Show(bool on) => node.Visible = on;
+
     /// <summary>The sun is so low, 0 to 1.</summary>
     public void ShowLow(float low)
     {
