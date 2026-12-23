@@ -88,12 +88,16 @@ public static partial class GuiNow
     };
 
     // Orange is for one key: what is done here comes first, and an ability only against a target. A window without the
-    // keys has nothing to press.
+    // keys has nothing to press, and neither has one whom no server hears or who is down.
     private static void PressNow(List<GuiItem> shown, GuiState state)
     {
-        var now = state.KeysElsewhere ? -1
-            : shown.FindIndex(i => i is { Kind: GuiKind.Countdown or GuiKind.Card, Key.Length: > 0 } or { Kind: GuiKind.Bag, Key: DoKey });
-        now = now < 0 && !state.KeysElsewhere && state.Target is not null ? shown.FindIndex(i => i.Ready) : now;
+        if (state.KeysElsewhere || state.Word is { Kind: WordKind.Silent or WordKind.Down or WordKind.Fault })
+        {
+            return;
+        }
+
+        var now = shown.FindIndex(i => i is { Kind: GuiKind.Countdown or GuiKind.Card, Key.Length: > 0 } or { Kind: GuiKind.Bag, Key: DoKey });
+        now = now < 0 && state.Target is not null ? shown.FindIndex(i => i.Ready) : now;
         if (now >= 0)
         {
             shown[now] = shown[now] with { Now = true };

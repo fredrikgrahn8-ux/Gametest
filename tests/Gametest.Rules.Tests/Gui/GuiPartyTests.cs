@@ -243,6 +243,13 @@ public class GuiPartyTests
         Assert.Equal(("The keys are in the other window", "Click here, or press [F1] there."), (items[1].Title, items[1].Why));
         Assert.DoesNotContain(items, i => i.Now);
 
+        // Nor has one whom no server hears, or who is down.
+        foreach (var kind in Enum.GetValues<WordKind>())
+        {
+            var orange = Shown(new() { Thing = CellThings.Pack, Word = new(kind, 1) }).Any(i => i.Now);
+            Assert.Equal(kind is not (WordKind.Silent or WordKind.Down or WordKind.Fault), orange);
+        }
+
         // It waits for everything else, and the lesson of the steps is for the window with the keys.
         var full = state with { Target = new(2, 50), Silo = new(0, WorkWay.Fast, Silo.Ore) { Party = new(0, 0, true) }, Notice = new(NoticedBy.Buoy, 1, Channels.Sound, GuiSide.Left), Thing = null };
         Assert.DoesNotContain(Shown(full), i => i.Kind is GuiKind.Word or GuiKind.Steps);
