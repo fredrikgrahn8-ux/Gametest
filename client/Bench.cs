@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using Gametest.Client.Audio;
 using Gametest.Client.Gui;
 using Gametest.Generators;
 using Gametest.Logic;
@@ -9,7 +10,7 @@ namespace Gametest.Client;
 
 /// <summary>
 /// The carbine's test bench, built in code: on the left the form, the eight sliders, the live overall length and
-/// weight, and the buttons Middle, Sheet, Random, Target, In hands, Things, Place, Interface and Back; on the right a 3D view from the carbine's right side,
+/// weight, and the buttons Middle, Sheet, Random, Target, In hands, Things, Place, Interface, Sound and Back; on the right a 3D view from the carbine's right side,
 /// orthographic, lit as the sheet is. It shows one carbine (the sliders' recipe), the twenty recipes of
 /// <c>recipes/carbine.tsv</c> in the sheet's 5 × 4 order, or a hundred random carbines in a 10 × 10 grid. Opened from the
 /// start menu, or by the start option <c>--bench</c>; <c>--bench=random</c> also presses Random once at start and
@@ -20,7 +21,8 @@ namespace Gametest.Client;
 /// the silo (<see cref="ThingsView"/>), as <c>--bench=things</c> does, and Place the highland place where they stand (<see cref="PlaceView"/>), as
 /// <c>--bench=place</c> does. When the first two show another weapon than a carbine, the sliders, the
 /// length and the weight are that weapon's. Interface opens the interface's page over the whole window, as
-/// <c>--bench=interface</c> does, and <c>--gui-check</c> measures the interface and quits.
+/// <c>--bench=interface</c> does, and <c>--gui-check</c> measures the interface and quits. Sound opens the page with every sound (<see cref="SoundBench"/>), as
+/// <c>--bench=sound</c> does.
 /// </summary>
 public partial class Bench : Control
 {
@@ -32,6 +34,7 @@ public partial class Bench : Control
     private const string PlaceOption = "--bench=place";
     private const string MagazineSlider = "magazine";
     private const string InterfaceOption = "--bench=interface";
+    private const string SoundOption = "--bench=sound";
     private const float CameraDistanceMetres = 20f;
     private const double SlowSeconds = 5.0;
 
@@ -138,10 +141,14 @@ public partial class Bench : Control
         {
             ShowInterface();
         }
+        else if (given == SoundOption)
+        {
+            ShowSound();
+        }
         else if (given is not null)
         {
-            GD.PrintErr($"bench: unknown option '{given}' (the bench is started with --bench, --bench=random, --bench=target, --bench=hands, --bench=things, --bench=place or --bench=interface)");
-            status.Text = $"Unknown option {given}: only --bench, --bench=random, --bench=target, --bench=hands, --bench=things, --bench=place and --bench=interface.";
+            GD.PrintErr($"bench: unknown option '{given}' (the bench is started with --bench, --bench=random, --bench=target, --bench=hands, --bench=things, --bench=place, --bench=interface or --bench=sound)");
+            status.Text = $"Unknown option {given}: only --bench, --bench=random, --bench=target, --bench=hands, --bench=things, --bench=place, --bench=interface and --bench=sound.";
             status.AddThemeColorOverride("font_color", Colors.Red);
         }
     }
@@ -230,6 +237,7 @@ public partial class Bench : Control
         placeButton.Toggled += OnPlaceToggled;
         buttons.AddChild(placeButton);
         buttons.AddChild(NewButton("Interface", ShowInterface));
+        buttons.AddChild(NewButton("Sound", ShowSound));
         buttons.AddChild(NewButton("Back", () => StartMenu.ReturnFromBench(this)));
         lines.AddChild(buttons);
 
@@ -241,6 +249,21 @@ public partial class Bench : Control
     /// <summary>The interface's page over the whole window, until it is left.</summary>
     private void ShowInterface()
     {
+        var page = new GuiBench();
+        page.Left += () => LeavePage(page);
+        ShowPage(page);
+    }
+
+    /// <summary>The sounds' page over the whole window, until it is left.</summary>
+    private void ShowSound()
+    {
+        var page = new SoundBench();
+        page.Left += () => LeavePage(page);
+        ShowPage(page);
+    }
+
+    private void ShowPage(Control page)
+    {
         // A view that is open would go on being drawn behind the page.
         if (target is not null || hands is not null || things is not null || place is not null)
         {
@@ -248,14 +271,14 @@ public partial class Bench : Control
             ShowSingle();
         }
 
-        var page = new GuiBench();
-        page.Left += () =>
-        {
-            page.QueueFree();
-            carbinePage.Visible = true;
-        };
         carbinePage.Visible = false;
         AddChild(page);
+    }
+
+    private void LeavePage(Control page)
+    {
+        page.QueueFree();
+        carbinePage.Visible = true;
     }
 
     private static Button NewButton(string text, Action pressed)
