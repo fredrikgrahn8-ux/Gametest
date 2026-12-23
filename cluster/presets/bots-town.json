@@ -11,20 +11,24 @@
     { "xCm": -185550, "zCm": 34350, "headingCentiDegrees": 18000 },
     { "xCm": -185450, "zCm": 34350, "headingCentiDegrees": 18000 },
     { "xCm": -185350, "zCm": 34350, "headingCentiDegrees": 18000 },
-    { "xCm": -185250, "zCm": 34350, "headingCentiDegrees": 18000 },
     { "xCm": -183750, "zCm": 35850, "headingCentiDegrees": 18000 },
     { "xCm": -183650, "zCm": 35850, "headingCentiDegrees": 18000 },
     { "xCm": -183550, "zCm": 35850, "headingCentiDegrees": 18000 },
     { "xCm": -183450, "zCm": 35850, "headingCentiDegrees": 18000 },
     { "xCm": -183350, "zCm": 35850, "headingCentiDegrees": 18000 },
-    { "xCm": -183250, "zCm": 35850, "headingCentiDegrees": 18000 }
+    { "xCm": -183250, "zCm": 35850, "headingCentiDegrees": 18000 },
+    { "xCm": -184500, "zCm": 34900, "headingCentiDegrees": 18000 }
   ],
   "crates": [
     { "xCm": -185750, "zCm": 34350 },
     { "xCm": -185550, "zCm": 34350 },
-    { "xCm": -185350, "zCm": 34350, "recipe": "pack", "chargeWh": 1000 },
+    { "xCm": -185350, "zCm": 34350 },
     { "xCm": -183750, "zCm": 35780, "recipe": "pack", "chargeWh": 1000 },
+    { "xCm": -183650, "zCm": 35780, "recipe": "pack", "chargeWh": 1000 },
     { "xCm": -183550, "zCm": 35780, "recipe": "pack", "chargeWh": 1000 },
-    { "xCm": -183350, "zCm": 35780, "recipe": "pack", "chargeWh": 1000 }
+    { "xCm": -183450, "zCm": 35780, "recipe": "pack", "chargeWh": 1000 },
+    { "xCm": -183350, "zCm": 35780, "recipe": "pack", "chargeWh": 1000 },
+    { "xCm": -183250, "zCm": 35780, "recipe": "pack", "chargeWh": 1000 },
+    { "xCm": -184500, "zCm": 34900, "recipe": "pack", "chargeWh": 1000 }
   ]
 }

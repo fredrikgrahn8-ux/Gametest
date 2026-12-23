@@ -260,7 +260,7 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
                 due.Add(new PickUp(cell));
                 PickUps++;
             }
-            else if (CrateSchedule.PicksUp(index))
+            else if (CrateSchedule.PicksUp(index) || town.PicksUp)
             {
                 due.Add(new PickUp(0));
                 PickUps++;

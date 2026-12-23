@@ -16,8 +16,8 @@
 # FORM=full runs the full form instead (compose.full.yml: three cell servers meeting at a corner, every module a program
 # of its own, the bots walking round the corner); the verdict is the same code. The cluster runs the preset bots-crates
 # (bots-crates-corner in the full form): a crate at each even bot's place, which the bots pick up, give and put down.
-# FORM=town runs the small cluster with the preset bots-town instead: 12 bots in the outpost, half at the counter and half
-# at the bank, which sell ore, hand cells in and take them out before they walk over the border beside it. It is red with
+# FORM=town runs the small cluster with the preset bots-town instead: 12 bots in the outpost, most at the counter or the
+# bank, which sell ore, hand cells in and take them out before they walk over the border beside it. It is red with
 # fewer than 6 deals booked, and has none of the floors in thresholds/.
 # The gateway's address and the registry's connection string are the published cluster's, unless
 # BOT_CHECK_GATEWAY and BOT_CHECK_REGISTRY say otherwise. The floors are read from thresholds/bot-check.json, if there.

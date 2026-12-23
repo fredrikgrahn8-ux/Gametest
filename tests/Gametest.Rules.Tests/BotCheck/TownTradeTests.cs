@@ -82,33 +82,46 @@ public class TownTradeTests
     }
 
     [Fact]
-    public void ThePresetPutsHalfTheBotsAtTheCounterAndHalfAtTheBank()
+    public void ABotAtTheBankPicksUpItsCellWhateverItsNumber()
+    {
+        var bank = Outpost.Of(OutpostPlace.Bank);
+        var tally = Welcomed(new State(bank.XCm, bank.ZCm, 0), index: 1);
+
+        Assert.Equal([new PickUp(0)], tally.Actions(T + TimeSpan.FromSeconds(3), 0));
+        Assert.Equal([new AtBank((byte)BankAsk.Deposit)], tally.Actions(T + TimeSpan.FromSeconds(4), 0));
+    }
+
+    [Fact]
+    public void ThePresetPutsFiveAtTheCounterSixAtTheBankAndOneWithALampByItself()
     {
         var preset = OutpostPresetTests.Load("bots-town");
 
         Assert.True(preset.Outpost);
         Assert.True(preset.StartOre > 0);
         Assert.Equal(Bots, preset.Places.Count);
-        for (var bot = 0; bot < Bots; bot++)
-        {
-            var at = preset.PlaceFor(bot);
-            Assert.Equal(bot < Bots / 2 ? OutpostPlace.Counter : OutpostPlace.Bank, Outpost.Nearest(at.XCm, at.ZCm));
-            Assert.Equal(1, preset.Partition.OwnerOf(at.XCm, at.ZCm));
-        }
+        Assert.All(preset.Places, p => Assert.Equal(1, preset.Partition.OwnerOf(p.XCm, p.ZCm)));
+        Assert.Equal(5, preset.Places.Count(p => Outpost.Nearest(p.XCm, p.ZCm) == OutpostPlace.Counter));
+        Assert.Equal(6, preset.Places.Count(p => Outpost.Nearest(p.XCm, p.ZCm) == OutpostPlace.Bank));
+
+        // Whichever bot is given this place lights the pack that lies there, and no other reaches it.
+        var lamp = Assert.Single(preset.Places, p => Outpost.Nearest(p.XCm, p.ZCm) == OutpostPlace.None);
+        var pack = preset.Crates.MinBy(c => Squared(lamp, c.XCm, c.ZCm))!;
+        Assert.Equal(CellThings.Pack, pack.Recipe);
+        Assert.Equal(0, Squared(lamp, pack.XCm, pack.ZCm));
+        Assert.All(preset.Places.Where(p => p != lamp), p => Assert.True(Squared(p, pack.XCm, pack.ZCm) > Cell.PickUpReachCm * Cell.PickUpReachCm));
     }
 
     [Fact]
-    public void EveryEvenBotAtTheBankHasASealedCellInReachThatIsNotItsLamp()
+    public void EveryPlaceAtTheBankHasASealedCellOfItsOwnThatIsNotALamp()
     {
         var preset = OutpostPresetTests.Load("bots-town");
 
-        for (var bot = Bots / 2; bot < Bots; bot += 2)
-        {
-            var at = preset.PlaceFor(bot);
-            var nearest = preset.Crates.MinBy(c => Squared(at, c.XCm, c.ZCm))!;
-            Assert.Equal(CellThings.Pack, nearest.Recipe);
-            Assert.InRange(Squared(at, nearest.XCm, nearest.ZCm), (CrateSchedule.CellAtPlaceCm + 1) * (CrateSchedule.CellAtPlaceCm + 1), Cell.PickUpReachCm * Cell.PickUpReachCm);
-        }
+        var nearest = preset.Places.Where(p => Outpost.Nearest(p.XCm, p.ZCm) == OutpostPlace.Bank).Select(p => (At: p, Cell: preset.Crates.MinBy(c => Squared(p, c.XCm, c.ZCm))!)).ToList();
+
+        Assert.Equal(6, nearest.Select(n => n.Cell.Id).Distinct().Count());
+        Assert.All(nearest, n => Assert.Equal(CellThings.Pack, n.Cell.Recipe));
+        Assert.All(nearest, n => Assert.InRange(
+            Squared(n.At, n.Cell.XCm, n.Cell.ZCm), (CrateSchedule.CellAtPlaceCm + 1) * (CrateSchedule.CellAtPlaceCm + 1), Cell.PickUpReachCm * Cell.PickUpReachCm));
     }
 
     [Fact]

@@ -28,6 +28,9 @@ public sealed class TownTrade(OutpostPlace place)
     /// <summary>Whether the bot trades here: it was welcomed at the counter or at the bank's desk.</summary>
     public bool Trades { get; } = place is OutpostPlace.Counter or OutpostPlace.Bank;
 
+    /// <summary>Whether it picks up what is nearest whatever its number: at the bank, where that is the cell it hands in.</summary>
+    public bool PicksUp => place == OutpostPlace.Bank;
+
     /// <summary>What the bot asks at <paramref name="since"/> after its <c>Welcome</c>, or null for nothing; each once.</summary>
     /// <param name="since">The time since the bot's first <c>Welcome</c>.</param>
     /// <returns>The message to send reliably.</returns>
