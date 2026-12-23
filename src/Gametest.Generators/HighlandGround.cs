@@ -144,7 +144,7 @@ public sealed class HighlandGround
     public double Scree(double x, double z)
     {
         var (along, front, behind) = Edge(x, z);
-        return EdgeShare(along) * (1 - Smooth(-0.5, 6 + (4 * edge.GetNoise((float)(2 * along), 90)), front)) * (1 - Smooth(3, 7, behind));
+        return EdgeShare(along) * (1 - Smooth(-0.5, 6 + (4 * edge.GetNoise((float)(2 * along), 90)), front + (2.6 * edge.GetNoise((float)(1.6 * x), (float)(1.6 * z))))) * (1 - Smooth(3, 7, behind));
     }
 
     /// <summary>From 0 at one value to 1 at the other, without a corner at either.</summary>
@@ -185,11 +185,11 @@ public sealed class HighlandGround
         return step + ((ground + noise) * (1 - share)) + ((FootHigh + (0.3 * noise)) * share);
     }
 
-    /// <summary>The cliff at a point: how far along it that is, how far before its foot, and how far behind its face.</summary>
+    /// <summary>The cliff at a point: how far along it that is, how far before its foot, taken broadly, and how far behind its face.</summary>
     internal static (double Along, double Front, double Behind) Edge(double x, double z)
     {
         var (along, out_) = (((z - x) * Half) - EdgeMoved, EdgeMetres - ((x + z) * Half));
-        return (along, out_ - Line(Foot, along), Line(Core, along) - out_);
+        return (along, out_ - Broad(Foot, along), Line(Core, along) - out_);
     }
 
     /// <summary>The point so far along the cliff and so far out of its middle line, towards the silo.</summary>
@@ -221,6 +221,19 @@ public sealed class HighlandGround
 
     /// <summary>How much higher the ground is behind the cliff than before it.</summary>
     internal static double EdgeHigh(double along) => Math.Max(Line(Top, along) - SunkMetres - 0.1, 0);
+
+    /// <summary>The same for what lies before it: a fallen block ends all at once, and the ground is not to be seen doing so.</summary>
+    private static double Broad(double[] line, double along)
+    {
+        var (sum, weights) = (0.0, 0.0);
+        for (var off = -9; off <= 9; off += 3)
+        {
+            var weight = 1 - (Math.Abs(off) / 12.0);
+            (sum, weights) = (sum + (weight * Line(line, along + off)), weights + weight);
+        }
+
+        return sum / weights;
+    }
 
     private static double Line(double[] line, double along)
     {

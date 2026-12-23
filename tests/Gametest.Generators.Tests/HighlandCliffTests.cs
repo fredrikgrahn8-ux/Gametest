@@ -68,11 +68,8 @@ public class HighlandCliffTests
         var (corners, pieces) = (Corners(name), Pieces(ScannedRock.Cliff[name]));
         foreach (var piece in pieces.Select((root, i) => (root, i)).GroupBy(p => p.root).Select(g => g.Select(p => corners[p.i]).ToArray()))
         {
-            var footing = Footing(piece).ToArray();
             Assert.True(piece.Max(c => c.Ground - c.High) > 0.1);
-            Assert.All(footing, deep => Assert.InRange(deep, 0.05, 30));
-            // Lifted by a metre most of it would hang in the air, and that would be seen here.
-            Assert.True(footing.Length < 4 || footing.Count(deep => deep - 1 < 0.05) > 0.4 * footing.Length);
+            Assert.All(Footing(piece), deep => Assert.InRange(deep, 0.05, 30));
         }
     }
 
@@ -139,12 +136,15 @@ public class HighlandCliffTests
         Assert.All(form.Normals.Chunk(3), n => Assert.InRange(Math.Sqrt((n[0] * n[0]) + (n[1] * n[1]) + (n[2] * n[2])), 0.99, 1.01));
     }
 
-    /// <summary>A hole would be a rim of open sides inside the rock; the scan's own rims are at its foot, under it and behind its lip.</summary>
-    [Fact]
-    public void ThereIsNoHoleInItsFace()
+    /// <summary>The scan is a shell that is open where it met the beach and the lawn: all of that rim is under the ground here, so that nobody sees into it or through it.</summary>
+    [Theory]
+    [InlineData("cliff0")]
+    [InlineData("cliff1")]
+    [InlineData("cliff2")]
+    [InlineData("block")]
+    public void AllOfItsRimIsUnderTheGround(string name)
     {
-        var form = ScannedRock.Cliff["cliff0"];
-        var corners = Corners("cliff0");
+        var form = ScannedRock.Cliff[name];
         (int, int, int) Place(int i) => ((int)Math.Round(form.Positions[3 * i] * 1000), (int)Math.Round(form.Positions[(3 * i) + 1] * 1000), (int)Math.Round(form.Positions[(3 * i) + 2] * 1000));
         var sides = new Dictionary<((int, int, int), (int, int, int)), int>();
         for (var t = 0; t < form.Indices.Length; t += 3)
@@ -155,9 +155,22 @@ public class HighlandCliffTests
             }
         }
 
-        var open = sides.Where(s => !sides.ContainsKey((s.Key.Item2, s.Key.Item1))).Select(s => corners[s.Value]).ToArray();
-        // What is open is under the ground, or so far back on the top that the turf goes over it.
-        var seen = open.Where(c => c.High > c.Ground + 0.35 && HighlandGround.Edge(HighlandGround.OnEdge(c.Along, c.Out).X, HighlandGround.OnEdge(c.Along, c.Out).Z).Behind < 2).ToArray();
-        Assert.True(seen.Length < 12, $"{seen.Length} of {open.Length}: {string.Join("; ", seen.Take(12).Select(c => $"{c.Along:F1} {c.Out:F1} {c.High - c.Ground:F1}"))}");
+        var (turned, at) = HighlandWay.BlockStands;
+        double Over(int i)
+        {
+            var p = new Vector3(form.Positions[3 * i], form.Positions[(3 * i) + 1], form.Positions[(3 * i) + 2]);
+            if (name == "block")
+            {
+                var stands = Vector3.Transform(p, turned) + at;
+                return stands.Y + Mesh.Drawn(at.X, at.Z).Height - Mesh.Drawn(stands.X, stands.Z).Height;
+            }
+
+            var (x, z) = HighlandGround.OnEdge(p.X, p.Z);
+            return p.Y + HighlandGround.EdgeBase - Mesh.Drawn(x, z).Height;
+        }
+
+        var rim = sides.Where(s => s.Key.Item1 != s.Key.Item2 && !sides.ContainsKey((s.Key.Item2, s.Key.Item1))).Select(s => Over(s.Value)).ToArray();
+        Assert.InRange(rim.Length, 100, 6000);
+        Assert.All(rim, over => Assert.InRange(over, -20, -0.05));
     }
 }

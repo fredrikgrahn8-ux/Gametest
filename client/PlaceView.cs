@@ -124,14 +124,9 @@ public partial class PlaceView : VBoxContainer
         }
 
         visit!.Move(delta);
-        if (figure.Walks)
-        {
-            // What it costs is asked of one place and not of a walk.
-            layers.Forget();
-        }
-
+        layers.Walk(figure.Walks);
         ground.ShadeLast(new StandsOn(figure.Node.Position, 0.42f, 0.55f));
-        camera.Place(ground);
+        camera.Place(rocks!.Room);
         light.LookFrom(camera, delta);
         // The picture may be worked out smaller than it is shown.
         rocks!.LookFrom(camera.Node.Position);
@@ -216,7 +211,7 @@ public partial class PlaceView : VBoxContainer
             maps.Take(work.Marks, work.Traces, work.Hills);
             ground = new PlaceGround(viewport, work.Form, maps, chance);
             growth = new PlaceGrowth(viewport, work.Tufts, work.Debris, maps);
-            rocks = new PlaceRocks(viewport, work, ground, maps);
+            rocks = new PlaceRocks(viewport, work, maps);
             rocks.ShowLow(light.Low);
             tarn = new PlaceTarn(viewport, work.TarnLevel, maps);
             ground.Shade(PlaceThings.SiloTurn, 1, [.. PlaceThings.Shades]);

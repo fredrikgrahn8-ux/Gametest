@@ -32,9 +32,10 @@ internal sealed class PlaceRocks : IDisposable
     private static readonly float[] CliffFrom = [0, 15, 80];
 
     private readonly Node3D node = new() { Name = "Rocks" };
-    private readonly List<(MultiMeshInstance3D Instance, MultiMesh Stones, Vector3 At, HighlandPebbles Cell)> gravel = [];
+    private readonly List<(MultiMeshInstance3D Instance, MultiMesh Stones, Vector3 At, int Count, Godot.Mesh Near, Godot.Mesh Far)> gravel = [];
     private readonly List<MultiMesh> stones = [];
     private readonly Dictionary<string, Godot.Mesh> forms;
+    private readonly Godot.Mesh[] edgeForms;
     private readonly ShaderMaterial cliff;
     private readonly ShaderMaterial loose;
     private readonly ShaderMaterial pebbles;
@@ -65,11 +66,12 @@ internal sealed class PlaceRocks : IDisposable
     /// <summary>All of it in a 3D view.</summary>
     /// <param name="parent">The view.</param>
     /// <param name="work">Where the stones lie.</param>
-    /// <param name="ground">The ground, drawn.</param>
     /// <param name="maps">What the shaders read; it is the caller's.</param>
-    public PlaceRocks(Node parent, PlaceWork work, PlaceGround ground, PlaceMaps maps)
+    public PlaceRocks(Node parent, PlaceWork work, PlaceMaps maps)
     {
         forms = Files.SelectMany(FormsIn).ToDictionary(f => f.Name, f => f.Form);
+        edgeForms = [.. CliffFrom.Select((_, i) => forms[$"cliff{i}"])];
+        Room = new HighlandRoom(Bare(edgeForms[0]), Bare(forms["block"]), work.Form);
         cliff = NewRock("cliff", "cliff", maps);
         cliff.SetShaderParameter("fine_colours", PlaceGround.Loaded(PlaceGround.ColoursPath));
         cliff.SetShaderParameter("fine_forms", PlaceGround.Loaded(PlaceGround.FormsPath));
@@ -77,7 +79,7 @@ internal sealed class PlaceRocks : IDisposable
         pebbles = NewRock("gravel", "stones", maps);
         pebbles.SetShaderParameter("near_metres", NearMetres);
         pebbles.SetShaderParameter("gone_metres", GoneMetres);
-        AddCliff(ground);
+        AddCliff(work.Form);
         foreach (var group in work.Rocks.Groups)
         {
             var (instance, bulk) = InBulk(FormOf(group.Shape, group.Level), group.Numbers, loose, group.Class.ToString());
@@ -90,11 +92,14 @@ internal sealed class PlaceRocks : IDisposable
         {
             var (instance, bulk) = InBulk(FormOf(cell.Shape, HighlandStone.Coarsest), cell.Numbers, pebbles, "Pebbles");
             instance.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-            gravel.Add((instance, bulk, new Vector3((float)cell.X, (float)cell.Y, (float)cell.Z), cell));
+            gravel.Add((instance, bulk, new Vector3((float)cell.X, (float)cell.Y, (float)cell.Z), cell.Count, FormOf(cell.Shape, HighlandStone.Coarse), FormOf(cell.Shape, HighlandStone.Coarsest)));
         }
 
         parent.AddChild(node);
     }
+
+    /// <summary>Where there is room for the camera before the rock.</summary>
+    public HighlandRoom Room { get; }
 
     /// <summary>Shows it, or takes it all away.</summary>
     public void Show(bool on) => node.Visible = on;
@@ -113,21 +118,21 @@ internal sealed class PlaceRocks : IDisposable
     {
         var from = HighlandGround.FromCliff(camera.X, camera.Z);
         var level = Array.FindLastIndex(CliffFrom, f => from >= f);
-        if (edge.Mesh != forms[$"cliff{level}"])
+        if (edge.Mesh != edgeForms[level])
         {
-            edge.Mesh = forms[$"cliff{level}"];
+            edge.Mesh = edgeForms[level];
         }
 
         const float half = (float)HighlandGravel.CellMetres / 2;
-        foreach (var (instance, bulk, at, cell) in gravel)
+        foreach (var (instance, bulk, at, count, near, distant) in gravel)
         {
             var off = (camera - at).Abs() - new Vector3(half, 1, half);
             var away = new Vector3(Math.Max(off.X, 0), Math.Max(off.Y, 0), Math.Max(off.Z, 0)).Length();
             // As in the shader, for the nearest of them: one more is there, too small to be seen, when it is about to grow.
             var left = 1.25f * MathF.Pow(NearMetres / Math.Max(away, NearMetres), Thins);
-            var drawn = away > GoneMetres ? 0 : Math.Min(cell.Count, (int)(cell.Count * left) + 1);
+            var drawn = away > GoneMetres ? 0 : Math.Min(count, (int)(count * left) + 1);
             instance.Visible = drawn > 0;
-            var form = FormOf(cell.Shape, away < NearFormMetres ? HighlandStone.Coarse : HighlandStone.Coarsest);
+            var form = away < NearFormMetres ? near : distant;
             if (bulk.Mesh != form)
             {
                 bulk.Mesh = form;
@@ -176,6 +181,13 @@ internal sealed class PlaceRocks : IDisposable
         }
     }
 
+    /// <summary>A form's points and triangles for the library, which reckons with nothing else.</summary>
+    private static Generators.Mesh Bare(Godot.Mesh form)
+    {
+        using var arrays = form.SurfaceGetArrays(0);
+        return new Generators.Mesh([.. arrays[(int)Godot.Mesh.ArrayType.Vertex].AsVector3Array().SelectMany(p => new[] { p.X, p.Y, p.Z })], [], arrays[(int)Godot.Mesh.ArrayType.Index].AsInt32Array());
+    }
+
     /// <summary>A stone's form: its shape is a letter, from a, and its level a number.</summary>
     private Godot.Mesh FormOf(int shape, int level) => forms[$"{(char)('a' + shape)}{level}"];
 
@@ -191,14 +203,14 @@ internal sealed class PlaceRocks : IDisposable
         return (instance, bulk);
     }
 
-    private void AddCliff(PlaceGround ground)
+    private void AddCliff(HighlandMesh ground)
     {
         // Its own x runs along the edge and its z out of the face, towards the silo.
         var half = 0.5f * MathF.Sqrt(2);
         var turned = new Basis(new Vector3(-half, 0, half), Vector3.Up, new Vector3(-half, 0, -half));
         edge = new MeshInstance3D
         {
-            Name = "Cliff", Mesh = forms["cliff1"], MaterialOverride = cliff,
+            Name = "Cliff", Mesh = edgeForms[1], MaterialOverride = cliff,
             Transform = new Transform3D(turned, new Vector3((float)HighlandGround.EdgeMiddle.X, (float)HighlandGround.EdgeBase, (float)HighlandGround.EdgeMiddle.Z)),
         };
         node.AddChild(edge);
@@ -208,7 +220,7 @@ internal sealed class PlaceRocks : IDisposable
             Name = "Block", LodBias = Detail, Mesh = forms["block"], MaterialOverride = cliff, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             Transform = new Transform3D(
                 new Basis(new Vector3(block.M11, block.M12, block.M13), new Vector3(block.M21, block.M22, block.M23), new Vector3(block.M31, block.M32, block.M33)),
-                new Vector3(middle.X, middle.Y + ground.OnGround(new Vector3(middle.X, 0, middle.Z)).Y, middle.Z)),
+                new Vector3(middle.X, middle.Y + ground.Drawn(middle.X, middle.Z).Height, middle.Z)),
         });
     }
 }

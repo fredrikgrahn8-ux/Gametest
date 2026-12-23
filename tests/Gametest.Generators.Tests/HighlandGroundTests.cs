@@ -25,7 +25,7 @@ public class HighlandGroundTests
             BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(4 * i), height);
         }
 
-        Assert.Equal("F2B678B3AEB948E0", Convert.ToHexString(SHA256.HashData(bytes))[..16]);
+        Assert.Equal("7FCA450AB9F9F902", Convert.ToHexString(SHA256.HashData(bytes))[..16]);
     }
 
     [Fact]
@@ -133,6 +133,24 @@ public class HighlandGroundTests
         Assert.True(steep.Max(p => Rise(p.x, p.z)) > 1);
 
         static double Rise(int x, int z) => Math.Max(Math.Abs(Ground.Height(x + 1, z) - Ground.Height(x, z)), Math.Abs(Ground.Height(x, z + 1) - Ground.Height(x, z)));
+    }
+
+    [Fact]
+    public void TheTarnFillsItsHollowAndNoMore()
+    {
+        var (tarnX, tarnZ, halfLong, halfBroad) = HighlandWay.Tarn;
+        // From its middle outwards, all round: under water first, then the shore, and from there on dry ground.
+        for (var turn = 0; turn < 36; turn++)
+        {
+            var (sin, cos) = Math.SinCos(turn * Math.PI / 18);
+            double Deep(double share) => Ground.TarnLevel - Ground.Height(tarnX + (share * halfBroad * sin), tarnZ + (share * halfLong * cos));
+            Assert.InRange(Deep(0), 0.35, 1);
+            Assert.True(Deep(0.6) > 0.1);
+            // As far out as the sheet of water goes, its corners too.
+            var end = 1.6 / Math.Max(Math.Abs(sin), Math.Abs(cos));
+            Assert.All(Enumerable.Range(29, 17).Select(i => i * 0.05).Where(s => s < end), s => Assert.True(Deep(s) < -0.15, $"no shore at {10 * turn} degrees"));
+            Assert.InRange(Deep(1), -0.3, 0.3);
+        }
     }
 
     [Fact]

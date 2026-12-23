@@ -24,8 +24,9 @@ own words: https://polyhaven.com/license). No name has to be given; they are giv
   have a fourth level of some twenty. With meshoptimizer, as Godot has it. Godot makes further levels when it imports them.
 - **The light of the whole scan.** Which way each point faced in the full scan, with its own normal picture over that, is drawn into one picture (`_form.webp`), as the model stands
   and not as its surface turns. So a form of a few hundred triangles is lit as the scan was, and nothing changes in the light when a level gives way to another.
-- **The cliff** is cut free of the lawn on its top and of what lies under the ground here. Its left half is raised by up to 30 %, its top is no longer level, both ends are let down into
-  the ground over some twenty metres, and its back rim is bent down under the turf. The lines that the ground is laid after (`HighlandGround`) are measured on it. The block is one of its fallen pieces.
+- **The cliff** is cut free of the lawn on its top and of what lies under the ground here. Its left half is raised by up to 30 %, its top is no longer level, and both ends are let down into
+  the ground over some twenty metres. A scan is a shell that is open behind and below: all of that rim is drawn down until it is under the turf. The lines that the ground is laid after
+  (`HighlandGround`) are measured on it. The block is one of its fallen pieces, whole, and its rim is under the ground of the plain in the same way.
 - **The stones** are moved to their own middle and made one metre from there to their farthest side.
 - **Colour** (`_colour.webp`, with how open a place is to the sky as the fourth channel): large blotches are taken down, and what was green grass is dry turf. The cliff's mean is moved to our
   own red, with a little under half of its own differences in hue left. The stones are grey with one mean, 0.34, and get their colour, granite or red, in the shader.

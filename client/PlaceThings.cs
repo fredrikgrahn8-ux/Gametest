@@ -155,7 +155,8 @@ internal sealed class PlaceThings : IDisposable
 
         parent.AddChild(other);
         silo = (node, other, surfaces);
-        earthed.AddRange(node.GetChildren().OfType<GeometryInstance3D>().Take(form.Parts.Count).Zip(form.Parts).Where(p => p.Second.Treatment == ThingTreatment.Sand).Select(p => p.First));
+        // Each of the two has the form's parts first, in their order.
+        earthed.AddRange(new[] { node, other }.SelectMany(n => n.GetChildren().OfType<GeometryInstance3D>().Take(form.Parts.Count).Zip(form.Parts)).Where(p => p.Second.Treatment == ThingTreatment.Sand).Select(p => p.First));
     }
 
     private void Put(ThingForm form, Wear wear, List<Node3D> nodes)

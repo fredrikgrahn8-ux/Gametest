@@ -40,6 +40,7 @@ internal sealed partial class PlaceLayers : HFlowContainer
     private readonly Dictionary<PlaceLayer, (CheckButton Switch, Label Cost)> switches = [];
     private readonly Button measure = new() { Text = "measure each" };
     private bool measuring;
+    private bool walks;
     private bool disturbed;
 
     /// <summary>For Godot, which wants every node to have a constructor without parameters.</summary>
@@ -102,6 +103,27 @@ internal sealed partial class PlaceLayers : HFlowContainer
         }
     }
 
+    /// <summary>What it costs is asked of one place and not of a walk: while the figure walks there is nothing to measure, and the button says why.</summary>
+    public void Walk(bool on)
+    {
+        if (on)
+        {
+            Forget();
+        }
+
+        if (on != walks)
+        {
+            walks = on;
+            ShowMeasure();
+        }
+    }
+
+    private void ShowMeasure()
+    {
+        measure.Disabled = measuring || walks;
+        measure.Text = walks ? "measure each: when it stands" : "measure each";
+    }
+
     /// <summary>
     /// Measures every layer that is on: what a frame takes with all of them, less what it takes without that one. The switches cannot be used meanwhile, and are
     /// what is drawn afterwards; if anything else is changed the measuring stops and says nothing.
@@ -159,7 +181,8 @@ internal sealed partial class PlaceLayers : HFlowContainer
 
     private void Hold(bool on)
     {
-        (measuring, measure.Disabled) = (on, on);
+        measuring = on;
+        ShowMeasure();
         foreach (var (one, _) in switches.Values)
         {
             one.Disabled = on;
