@@ -1,0 +1,67 @@
+namespace Gametest.Rules;
+
+/// <summary>How the match's ground, sky and things are drawn. The rules are the same in all of them.</summary>
+public enum LandLook
+{
+    /// <summary>The highland with everything in it: the usual one.</summary>
+    Rich,
+
+    /// <summary>The highland for a machine that is not so fast.</summary>
+    Middle,
+
+    /// <summary>The highland with as little as it can do with.</summary>
+    Cheap,
+
+    /// <summary>The plain sand, the boxes and the light that the match had before, to the letter.</summary>
+    Old,
+}
+
+/// <summary>Which look a start asks for.</summary>
+public static class LandLooks
+{
+    /// <summary>The option that asks for one, as in <c>--look=old</c>.</summary>
+    public const string Option = "--look=";
+
+    private const string TimelineOption = "--timeline=";
+
+    /// <summary>
+    /// The look that a window begins with. What a person starts is <see cref="LandLook.Rich"/>. A match that is played by a timeline is drawn to be held against approved pictures, and keeps the old look
+    /// (<c>tools/draw-frames.sh</c>, the frames job). Either gives way to the option.
+    /// </summary>
+    /// <param name="args">The client's own arguments.</param>
+    /// <returns>The look; a word that is none of the four is as if it were not there.</returns>
+    public static LandLook Asked(IReadOnlyList<string> args)
+    {
+        ArgumentNullException.ThrowIfNull(args);
+        var given = args.LastOrDefault(a => a.StartsWith(Option, StringComparison.Ordinal))?[Option.Length..];
+        return Of(given) ?? (args.Any(a => a.StartsWith(TimelineOption, StringComparison.Ordinal)) ? LandLook.Old : LandLook.Rich);
+    }
+
+    /// <summary>The look with this name, in small letters; null for any other word.</summary>
+    public static LandLook? Of(string? word) => word switch
+    {
+        "rich" => LandLook.Rich,
+        "middle" => LandLook.Middle,
+        "cheap" => LandLook.Cheap,
+        "old" => LandLook.Old,
+        _ => null,
+    };
+
+    /// <summary>The next one, for a key that goes round among them.</summary>
+    public static LandLook Next(LandLook look) => look switch
+    {
+        LandLook.Rich => LandLook.Middle,
+        LandLook.Middle => LandLook.Cheap,
+        LandLook.Cheap => LandLook.Old,
+        _ => LandLook.Rich,
+    };
+
+    /// <summary>Its name, as the option takes it.</summary>
+    public static string Word(LandLook look) => look switch
+    {
+        LandLook.Rich => "rich",
+        LandLook.Middle => "middle",
+        LandLook.Cheap => "cheap",
+        _ => "old",
+    };
+}
