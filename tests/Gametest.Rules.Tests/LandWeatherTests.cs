@@ -12,14 +12,14 @@ public class LandWeatherTests
     [InlineData(1)]
     [InlineData(2)]
     [InlineData(200)]
-    public void APersonIsLostInTheHazeAsFarOffAsBefore(byte weather)
+    public void NobodyIsLostInTheHazeNearerByThanBefore(byte weather)
     {
         var before = WeatherLook.Of(weather).FogDensity;
-        Assert.InRange(LandWeather.Of(weather).FogDensity, before - Tolerance, before + Tolerance);
+        Assert.InRange(LandWeather.Of(weather).FogDensity, 0.5f * before, before + Tolerance);
     }
 
     [Theory]
-    [InlineData(1, 0.25)]
+    [InlineData(1, 0.45)]
     [InlineData(2, 0.8)]
     [InlineData(0, 0.95)]
     public void WhomTheRulesLetOneSeeIsToBeSeenThroughTheHaze(byte weather, double atLeast)

@@ -10,7 +10,7 @@ namespace Gametest.Client;
 /// <summary>
 /// Pictures and times of the match's highland without a match: <c>--land-album=&lt;folder&gt; --land-list=&lt;file&gt;</c>. A line makes a picture: <c>name look time weather x,z heading</c>, the place in metres as the
 /// rules have it, and the heading in degrees from north towards east, as a compass has it. After that can come <c>pitch=</c>, <c>distance=</c> and <c>aside=</c> for the match's own camera behind the player;
-/// <c>person=metres,metres</c> for another so far ahead and to the right; <c>silo=closed</c> or another state; <c>size=1920x1080</c>; <c>nobody</c>; and <c>measure</c>, which prints what a frame takes.
+/// <c>person=metres,metres</c> for another so far ahead and to the right; <c>silo=closed</c> or another state; <c>size=1920x1080</c>; <c>nobody</c>; <c>unnamed</c>, without the names over people; and <c>measure</c>, which prints what a frame takes.
 /// </summary>
 internal sealed partial class LandAlbum : Node3D
 {
@@ -162,6 +162,7 @@ internal sealed partial class LandAlbum : Node3D
             people[1].Visible = false;
         }
 
+        people.ForEach(p => p.GetNode<Label3D>("Id").Visible = !words.Contains("unnamed"));
         // The rules' heading is from the drawn north that is the other way round: a compass is easier to write.
         var pose = Gametest.Rules.Camera.CameraRig.Pose(
             feet.X, feet.Y, feet.Z, 180 - heading, Number(Given(words, "aside") ?? "0"), Given(words, "pitch") is { } pitch ? Number(pitch) : Gametest.Rules.Camera.CameraRig.DefaultPitchDegrees, Given(words, "distance") is { } distance ? Number(distance) : Gametest.Rules.Camera.CameraRig.DefaultDistanceMetres,

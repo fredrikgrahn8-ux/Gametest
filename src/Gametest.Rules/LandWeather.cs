@@ -1,8 +1,9 @@
 namespace Gametest.Rules;
 
 /// <summary>
-/// How the rules' weather looks on the highland: what is worked out here is drawn by the client. The haze that lies between the eye and another player is <see cref="WeatherLook"/>'s to the letter, so that nobody
-/// is seen farther off, or lost nearer by, than before; everything else is seen on the ground and in the air over it.
+/// How the rules' weather looks on the highland: what is worked out here is drawn by the client. The haze that lies between the eye and another player is never
+/// thicker than <see cref="WeatherLook"/>'s, and thinner in fog: people wear dark clothes here, on ground that is dark too, and whoever the rules let one see is to be seen. Nobody is shown by that whom the rules hide,
+/// for the server does not send them. Everything else is seen on the ground and in the air over it.
 /// </summary>
 /// <param name="FogDensity">How much of what is seen is lost in each metre of the way, as an exponent.</param>
 /// <param name="Sun">How much of the sun's own light comes through.</param>
@@ -21,6 +22,9 @@ public readonly record struct LandWeather(float FogDensity, float Sun, float Ove
     /// </summary>
     public const float VeilMetres = 320;
 
+    // So much of the plain look's fog is between the eye and what it sees.
+    private const float FogThins = 0.6f;
+
     // How long it takes for one weather to become another, in seconds; and for all to be dry again after rain.
     private const float TurnsIn = 9;
     private const float DriesIn = 90;
@@ -31,7 +35,7 @@ public readonly record struct LandWeather(float FogDensity, float Sun, float Ove
         var (density, light, rains) = WeatherLook.Of(weather);
         return weather switch
         {
-            1 => new(density, 0.35f * light, 1, 0, 0.35f, 1, 0.35f),
+            1 => new(FogThins * density, 0.35f * light, 1, 0, 0.35f, 1, 0.35f),
             2 => new(density, 0.4f * light, 1, rains ? 1 : 0, 1, 0.3f, 1.7f),
             _ => new(density, light, 0, 0, 0, 0, 1),
         };

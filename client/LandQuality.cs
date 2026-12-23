@@ -34,9 +34,9 @@ internal sealed record LandQuality(PlaceAir Air)
     {
         LandLook.Cheap => new(PlaceAir.All[0]) { Blades = (4.5f, 18, 30), Stones = 72, Drops = 3_000, Shadows = 110 },
         LandLook.Middle => new(PlaceAir.All[1]),
-        _ => new(new PlaceAir("rich") { Contacts = true, Shadows = RenderingServer.ShadowQuality.SoftHigh, ShadowPoints = 8192, Edges = Viewport.Msaa.Msaa4X })
+        _ => new(new PlaceAir("rich") { Contacts = true, Shadows = RenderingServer.ShadowQuality.SoftHigh, ShadowPoints = 6144, Edges = Viewport.Msaa.Msaa4X })
         {
-            Grass = new(0.145, 0.5), Blades = (9, 46, 100), Pebbles = (4.5f, 22), Stones = 170, Drops = 14_000, Shadows = 190, Glows = true,
+            Grass = new(0.145, 0.5), Blades = (8, 44, 92), Pebbles = (4.5f, 22), Stones = 170, Drops = 14_000, Shadows = 190, Glows = true,
         },
     };
 }

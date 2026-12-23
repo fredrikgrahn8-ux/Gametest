@@ -191,8 +191,8 @@ internal sealed class LandLight : IDisposable
         air.FogAerialPerspective = 0.7f * (1 - now.Overcast);
         sky.Tell("overcast", now.Overcast);
         // Rain's cloud is so thick that less light comes down through it.
-        air.FogLightEnergy *= 1 - (0.42f * now.Rain);
-        air.AmbientLightEnergy *= 1 - (0.12f * now.Rain);
+        air.FogLightEnergy *= 1 - (0.42f * now.Rain * (1 - sky.Night));
+        air.AmbientLightEnergy *= 1 + (((0.5f * sky.Night) - 0.12f) * now.Rain);
         var haze = air.FogLightColor.SrgbToLinear() * air.FogLightEnergy;
         sky.Tell("overcast_colour", new Vector3(haze.R, haze.G, haze.B));
         maps.TellAll("wet", now.Wet);
