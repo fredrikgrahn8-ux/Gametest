@@ -95,11 +95,13 @@ internal sealed class LandSurface : IDisposable
     }
 
     /// <summary>What stands on the ground now and keeps the sky's light from it, besides the silo.</summary>
+    /// <param name="others">Those who stand there; when they are more than the shader has room for it is told of the nearest.</param>
+    /// <param name="eye">Where one looks from.</param>
     /// <returns>The same as the shaders have it: where along x and z, how far out, and how much.</returns>
-    public Vector4[] Shade(IEnumerable<StandsOn> others)
+    public Vector4[] Shade(IEnumerable<StandsOn> others, Vector3 eye)
     {
         Array.Clear(shades);
-        foreach (var (one, i) in others.Take(MostStanding).Select((o, i) => (o, i)))
+        foreach (var (one, i) in others.OrderBy(o => o.At.DistanceSquaredTo(eye)).Take(MostStanding).Select((o, i) => (o, i)))
         {
             shades[i] = new Vector4(one.At.X, one.At.Z, one.Metres, one.Share);
         }

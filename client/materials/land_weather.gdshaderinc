@@ -13,7 +13,7 @@ vec2 rings(vec2 where) {
 		vec2 middle = 0.3 + 0.4 * vec2(cell_chance(cell + floor(clock)), cell_chance(cell.yx + floor(clock) + 3.0));
 		vec2 off = fract(place) - middle;
 		float away = length(off);
-		float ring = sin(48.0 * (away - 0.42 * age)) * smoothstep(0.09, 0.0, abs(away - 0.42 * age)) * (1.0 - age);
+		float ring = sin(48.0 * (away - 0.42 * age)) * (1.0 - smoothstep(0.0, 0.09, abs(away - 0.42 * age))) * (1.0 - age);
 		turned += off / max(away, 0.02) * ring;
 	}
 	return turned;

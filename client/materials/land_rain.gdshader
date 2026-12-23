@@ -8,6 +8,8 @@ const vec3 BOX = vec3(16.0, 11.0, 16.0);
 
 uniform float raining = 0.0;
 uniform float windy = 1.0;
+// So far the wind has carried them, along x and z: added up a frame at a time, for the wind changes.
+uniform vec2 carried = vec2(0.0);
 // The sky's light in the air, that a drop shines with.
 uniform vec3 light_in = vec3(0.5);
 // How broad a pixel is at one metre.
@@ -22,7 +24,7 @@ void vertex() {
 	vec3 chance_ = VERTEX;
 	float fast = mix(8.5, 11.5, UV2.x);
 	vec3 falls = vec3(0.92 * 1.5 * windy, -fast, 0.39 * 1.5 * windy);
-	vec3 place = chance_ * BOX + falls * TIME;
+	vec3 place = chance_ * BOX + vec3(carried.x, -fast * TIME, carried.y);
 	vec3 middle = CAMERA_POSITION_WORLD + vec3(0.0, 1.0, 0.0);
 	place = middle + (fract((place - middle) / BOX) - 0.5) * BOX;
 	float away = distance(place, CAMERA_POSITION_WORLD);
@@ -39,5 +41,5 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = light_in * seen * (1.0 - across * across) * smoothstep(0.0, 0.25, along) * smoothstep(1.0, 0.6, along) * 0.95;
+	ALBEDO = light_in * seen * (1.0 - across * across) * smoothstep(0.0, 0.25, along) * (1.0 - smoothstep(0.6, 1.0, along)) * 0.95;
 }

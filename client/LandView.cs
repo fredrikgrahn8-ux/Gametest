@@ -26,7 +26,6 @@ internal sealed partial class LandView : Node3D
     private const float HalfWorldMetres = 2_000;
 
     private readonly CancellationTokenSource closed = new();
-    private readonly LandLook asked;
     private GroundView ground = null!;
     private Camera3D camera = null!;
     private WorldEnvironment world = null!;
@@ -51,6 +50,7 @@ internal sealed partial class LandView : Node3D
     private double waited;
     private double watched;
     private double longest;
+    private bool prepares;
 
     /// <summary>For Godot, which wants every node to have a constructor without parameters.</summary>
     public LandView()
@@ -59,7 +59,7 @@ internal sealed partial class LandView : Node3D
     }
 
     /// <summary>The highland in this look, once the ground is there.</summary>
-    public LandView(LandLook look) => (asked, Look, Name) = (look, look, "Land");
+    public LandView(LandLook look) => (Look, Name) = (look, "Land");
 
     /// <summary>The look that is wanted; it is what is seen when <see cref="IsShown"/> says so.</summary>
     public LandLook Look { get; private set; }
@@ -114,7 +114,8 @@ internal sealed partial class LandView : Node3D
     public async Task GroundIsThere(byte[] heights)
     {
         this.heights = heights;
-        if (asked != LandLook.Old)
+        // F4 may have been pressed already.
+        if (Look != LandLook.Old)
         {
             await Prepare();
         }
@@ -196,19 +197,20 @@ internal sealed partial class LandView : Node3D
 
         // The camera goes round the own player.
         light!.Follow(people[0].Position + (LooksAtMetres * Vector3.Up), delta);
-        plants.Part(surface!.Shade(people.Where(p => p.Visible).Select(p => new StandsOn(p.Position, 0.42f, 0.55f))));
+        plants.Part(surface!.Shade(people.Where(p => p.Visible).Select(p => new StandsOn(p.Position, 0.42f, 0.55f)), camera.GlobalPosition));
         things!.Follow();
-        air!.Follow(camera.GlobalPosition, pixel);
+        air!.Follow(camera.GlobalPosition, pixel, light.IsStill ? 0 : delta);
         clothes.Dress(people);
     }
 
     private async Task Prepare()
     {
-        if (heights is null || work is not null)
+        if (heights is null || work is not null || prepares)
         {
             return;
         }
 
+        prepares = true;
         var given = closed.Token;
         try
         {
@@ -248,6 +250,10 @@ internal sealed partial class LandView : Node3D
             // The old look stays, and the game with it.
             GD.PrintErr($"match: the highland could not be made: {e.GetType().Name}: {e.Message}");
             Look = LandLook.Old;
+        }
+        finally
+        {
+            prepares = false;
         }
     }
 

@@ -162,20 +162,30 @@ internal sealed class PlaceMaps : IDisposable
         }
 
         working = true;
-        (Vector3 Sun, bool IsWanted)? done = null;
-        while (done != asked && !isGone)
+        try
         {
-            done = asked;
-            var (sun, isWanted) = asked;
-            var way = isWanted ? sun : Vector3.Up;
-            var lit = await Task.Run(() => hills.Towards(way.X, way.Y, way.Z));
-            if (!isGone)
+            (Vector3 Sun, bool IsWanted)? done = null;
+            while (done != asked && !isGone)
             {
-                using var image = Image.CreateFromData(hills.Points, hills.Points, false, Image.Format.R8, lit);
-                sunlit.Update(image);
+                done = asked;
+                var (sun, isWanted) = asked;
+                var way = isWanted ? sun : Vector3.Up;
+                var lit = await Task.Run(() => hills.Towards(way.X, way.Y, way.Z));
+                if (!isGone)
+                {
+                    using var image = Image.CreateFromData(hills.Points, hills.Points, false, Image.Format.R8, lit);
+                    sunlit.Update(image);
+                }
             }
         }
-
-        working = false;
+        catch (Exception e)
+        {
+            // The hour before is what is seen, until the next is asked for.
+            GD.PrintErr($"highland: the hills' shadows could not be worked out: {e.GetType().Name}: {e.Message}");
+        }
+        finally
+        {
+            working = false;
+        }
     }
 }
