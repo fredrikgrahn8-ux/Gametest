@@ -40,9 +40,14 @@ public class HighlandGrassTests
     [Fact]
     public void ATuftIsAFewTriangles()
     {
-        Assert.InRange(HighlandGrass.ShortTuft().Indices.Length / 3, 5, 12);
-        Assert.InRange(HighlandGrass.TallTuft().Indices.Length / 3, 15, 50);
-        Assert.InRange(HighlandGrass.TallTuft().Positions.Where((_, i) => i % 3 == 1).Max(), 0.6f, 1f);
+        Assert.InRange(HighlandGrass.ShortTuft().Mesh.Indices.Length / 3, 5, 12);
+        Assert.InRange(HighlandGrass.TallTuft().Mesh.Indices.Length / 3, 15, 72);
+        Assert.All(new[] { HighlandGrass.ShortTuft(), HighlandGrass.NearTuft(), HighlandGrass.TallTuft() }, t =>
+        {
+            Assert.Equal(t.Mesh.Positions.Length, t.Ways.Length);
+            Assert.All(t.Ways.Chunk(3), w => Assert.InRange(Math.Sqrt((w[0] * w[0]) + (w[1] * w[1]) + (w[2] * w[2])), 0.999, 1.001));
+        });
+        Assert.InRange(HighlandGrass.TallTuft().Mesh.Positions.Where((_, i) => i % 3 == 1).Max(), 0.6f, 1f);
     }
 
     [Fact]

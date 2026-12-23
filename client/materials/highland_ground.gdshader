@@ -51,14 +51,25 @@ void consider(vec4 one, inout vec4 first, inout vec4 second) {
 	}
 }
 
-// Where on its picture a surface is read. Rock on a steep side is laid against that side, everything else on the ground.
-// The rows of a picture's repeats are bent a little, so that none runs straight.
-vec3 laid(vec4 one, vec3 facing) {
-	vec2 flat_ = at.xz + 3.0 * broad_.wz;
+// Where on its picture a surface is read, and how far that goes over a pixel to the right and down. Rock on a steep side is laid against that side, everything else on
+// the ground. How far it goes is reckoned from the place and not asked of what is read: the next pixel may read another surface, and black points would stand in rows
+// where they change places.
+struct Laid {
+	vec3 where;
+	vec2 right;
+	vec2 down;
+};
+
+Laid laid(vec4 one, vec3 facing, vec2 bent, vec4 bent_by, vec3 right, vec3 down) {
+	Laid here = Laid(vec3(bent * one.z, one.y), bent_by.xy * one.z, bent_by.zw * one.z);
 	if ((one.y >= GRANITE || only_earth > 0.5) && facing.y < 0.8) {
-		flat_ = abs(facing.x) > abs(facing.z) ? vec2(at.z, -at.y) : vec2(at.x, -at.y);
+		if (abs(facing.x) > abs(facing.z)) {
+			here = Laid(vec3(vec2(at.z, -at.y) * one.z, one.y), vec2(right.z, -right.y) * one.z, vec2(down.z, -down.y) * one.z);
+		} else {
+			here = Laid(vec3(vec2(at.x, -at.y) * one.z, one.y), vec2(right.x, -right.y) * one.z, vec2(down.x, -down.y) * one.z);
+		}
 	}
-	return vec3(flat_ * one.z, one.y);
+	return here;
 }
 
 void light() {
@@ -114,21 +125,21 @@ void fragment() {
 		first = vec4(3.0, 2.0, 0.62, 0.9);
 	}
 
-	// Where they are read is worked out for every pixel, also where only one is drawn: the picture's size is taken from the neighbours.
-	vec3 where = laid(first, facing);
-	vec3 where_other = laid(second, facing);
-	vec2 other_right = dFdx(where_other.xy);
-	vec2 other_down = dFdy(where_other.xy);
-	vec4 colour = texture(colours, where);
-	vec4 form = texture(forms, where);
+	// The rows of a picture's repeats are bent a little, so that none runs straight.
+	vec2 bent = at.xz + 3.0 * broad_.wz;
+	vec4 bent_by = vec4(dFdx(bent), dFdy(bent));
+	Laid here = laid(first, facing, bent, bent_by, right, down);
+	vec4 colour = textureGrad(colours, here.where, here.right, here.down);
+	vec4 form = textureGrad(forms, here.where, here.right, here.down);
 	float bumps = first.w;
 	float ahead = first.x - second.x;
 	float share = 0.0;
 	if (ahead < 0.35) {
-		vec4 other = textureGrad(colours, where_other, other_right, other_down);
+		Laid there = laid(second, facing, bent, bent_by, right, down);
+		vec4 other = textureGrad(colours, there.where, there.right, there.down);
 		// Where they weigh the same both are seen, each as high as it is; so that nothing jumps where they change places.
 		share = ramp(-0.12, 0.12, (other.a - colour.a) * 0.5 - ahead);
-		form = mix(form, textureGrad(forms, where_other, other_right, other_down), share);
+		form = mix(form, textureGrad(forms, there.where, there.right, there.down), share);
 		colour = mix(colour, other, share);
 		bumps = mix(bumps, second.w, share);
 	}

@@ -17,6 +17,11 @@ public sealed record HighlandTufts(double X, double Y, double Z, bool IsTall, fl
     public int Count => Numbers.Length / NumbersEach;
 }
 
+/// <summary>The form of one tuft.</summary>
+/// <param name="Mesh">Its blades. Its normals tell something else: x and z the way across a blade, which it is made broader along, and y how high up the blade the point is.</param>
+/// <param name="Ways">Three numbers a point: the way that the blade goes on there, of length one. Seen from the edge it is made broader across that instead.</param>
+public sealed record HighlandTuft(Mesh Mesh, float[] Ways);
+
 /// <summary>
 /// The grass of the highland place that stands up: short on the open steppe, higher in the lee, in hollows and where nobody treads, and here and there a tall dry
 /// tuft; none where the ground is seen as gravel, earth or rock. Each has the colour of the ground under it.
@@ -47,13 +52,13 @@ public static class HighlandGrass
     private static readonly (double R, double G, double B) Dry = (0.30, 0.235, 0.125);
 
     /// <summary>One tuft of the short sort: blades of one triangle each, a metre high and a metre out, to be drawn smaller. The place along a blade is its height.</summary>
-    public static Mesh ShortTuft() => Tuft(8, 1, ShortHalfBlade * 1.15, 0.45, 3);
+    public static HighlandTuft ShortTuft() => Tuft(8, 1, ShortHalfBlade * 1.15, 0.45, 3);
 
     /// <summary>The same for those at one's feet: more blades, and each bent.</summary>
-    public static Mesh NearTuft() => Tuft(13, 2, ShortHalfBlade * 0.8, 0.62, 3);
+    public static HighlandTuft NearTuft() => Tuft(13, 2, ShortHalfBlade * 0.8, 0.62, 3);
 
     /// <summary>One of the tall sort: thinner blades that hang over at their ends.</summary>
-    public static Mesh TallTuft() => Tuft(8, 3, TallHalfBlade, 0.5, 4, isBlunt: true);
+    public static HighlandTuft TallTuft() => Tuft(7, 5, TallHalfBlade, 0.5, 4, isBlunt: true);
 
     /// <summary>All of them, cell by cell.</summary>
     public static IReadOnlyList<HighlandTufts> Sow(HighlandMesh ground, HighlandCover cover, HighlandField chance, int seed, CancellationToken given = default)
@@ -130,10 +135,10 @@ public static class HighlandGrass
     private static (double R, double G, double B) Mixed((double R, double G, double B) a, (double R, double G, double B) b, double share) =>
         (a.R + ((b.R - a.R) * share), a.G + ((b.G - a.G) * share), a.B + ((b.B - a.B) * share));
 
-    /// <summary>Blades round a middle, each leaning its own way; blunt ones can be drawn a pixel broad to the very end. Its normal's x and z tell the way across a blade, which it is made broader along, and its y how high up the blade the point is.</summary>
-    private static Mesh Tuft(int blades, int joints, double halfWide, double lean, int shape, bool isBlunt = false)
+    /// <summary>Blades round a middle, each leaning its own way; blunt ones can be drawn a pixel broad to the very end.</summary>
+    private static HighlandTuft Tuft(int blades, int joints, double halfWide, double lean, int shape, bool isBlunt = false)
     {
-        var builder = new MeshBuilder();
+        var (builder, ways) = (new MeshBuilder(), new List<float>());
         for (var i = 0; i < blades; i++)
         {
             double Chance(int row) => HighlandStone.Chance((i * 8) + row, shape);
@@ -151,8 +156,16 @@ public static class HighlandGrass
                 var bent = Math.Pow(up, 1.6) * tipOut;
                 var (x, z) = (rootX + (bent * cos), rootZ + (bent * sin));
                 var y = tall * (up - (joints > 1 ? 0.16 * up * up : 0));
+                // As the two above change with the height.
+                var (goesOut, goesUp) = (1.6 * Math.Pow(Math.Max(up, 0.05), 0.6) * tipOut, tall * (1 - (joints > 1 ? 0.32 * up : 0)));
+                var goes = new Vec(goesOut * cos, goesUp, goesOut * sin).Unit();
                 var wide = halfWide * (isBlunt ? 1 - (0.8 * up) : 1 - up);
-                int Point(double side) => builder.Vertex((float)(x + (side * wide * acrossCos)), (float)y, (float)(z + (side * wide * acrossSin)), (float)(side * acrossCos), (float)up, (float)(side * acrossSin));
+                int Point(double side)
+                {
+                    ways.AddRange([(float)goes.X, (float)goes.Y, (float)goes.Z]);
+                    return builder.Vertex((float)(x + (side * wide * acrossCos)), (float)y, (float)(z + (side * wide * acrossSin)), (float)(side * acrossCos), (float)up, (float)(side * acrossSin));
+                }
+
                 if (joint == joints && !isBlunt)
                 {
                     builder.Triangle(before.Item1, before.Item2, Point(0));
@@ -171,6 +184,6 @@ public static class HighlandGrass
             }
         }
 
-        return builder.Build();
+        return new HighlandTuft(builder.Build(), [.. ways]);
     }
 }

@@ -138,24 +138,27 @@ internal sealed class PlaceGrowth : IDisposable
         return material;
     }
 
-    /// <summary>A tuft: what the generator calls its normals tells where on a blade a point is, and goes as UV (across) and UV2 (how high up).</summary>
-    private static ArrayMesh ToArrayMesh(Generators.Mesh tuft)
+    /// <summary>A tuft: as UV the way across a blade, as UV2 how high up it the point is, and as normal the way that the blade goes on there.</summary>
+    private static ArrayMesh ToArrayMesh(HighlandTuft tuft)
     {
-        var count = tuft.Positions.Length / 3;
-        var (points, across, up) = (new Vector3[count], new Vector2[count], new Vector2[count]);
+        var (positions, tells) = (tuft.Mesh.Positions, tuft.Mesh.Normals);
+        var count = positions.Length / 3;
+        var (points, ways, across, up) = (new Vector3[count], new Vector3[count], new Vector2[count], new Vector2[count]);
         for (var i = 0; i < count; i++)
         {
-            points[i] = new Vector3(tuft.Positions[3 * i], tuft.Positions[(3 * i) + 1], tuft.Positions[(3 * i) + 2]);
-            across[i] = new Vector2(tuft.Normals[3 * i], tuft.Normals[(3 * i) + 2]);
-            up[i] = new Vector2(tuft.Normals[(3 * i) + 1], 0);
+            points[i] = new Vector3(positions[3 * i], positions[(3 * i) + 1], positions[(3 * i) + 2]);
+            ways[i] = new Vector3(tuft.Ways[3 * i], tuft.Ways[(3 * i) + 1], tuft.Ways[(3 * i) + 2]);
+            across[i] = new Vector2(tells[3 * i], tells[(3 * i) + 2]);
+            up[i] = new Vector2(tells[(3 * i) + 1], 0);
         }
 
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Godot.Mesh.ArrayType.Max);
         arrays[(int)Godot.Mesh.ArrayType.Vertex] = points;
+        arrays[(int)Godot.Mesh.ArrayType.Normal] = ways;
         arrays[(int)Godot.Mesh.ArrayType.TexUV] = across;
         arrays[(int)Godot.Mesh.ArrayType.TexUV2] = up;
-        arrays[(int)Godot.Mesh.ArrayType.Index] = tuft.Indices;
+        arrays[(int)Godot.Mesh.ArrayType.Index] = tuft.Mesh.Indices;
         var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arrays);
         return mesh;

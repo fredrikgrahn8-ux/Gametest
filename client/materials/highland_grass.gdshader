@@ -29,13 +29,9 @@ void vertex() {
 	vec3 along = vec3(UV.x, 0.0, UV.y);
 	float wide = length(MODEL_MATRIX[0].xyz);
 	vec3 place = VERTEX;
-	place.y *= stands;
+	// What has sunk is drawn together to a point, or it would lie on the ground and be seen in rows of dots.
+	place *= vec3(step(0.03, stands), stands, step(0.03, stands));
 	vec3 world = (MODEL_MATRIX * vec4(place, 1.0)).xyz;
-	// Never thinner than a pixel, all but the very end.
-	if (dot(UV, UV) > 0.0) {
-		float broad = 0.62 * pixel * away * (1.0 - 0.35 * up_blade) - half_blade * wide * (1.0 - 0.8 * up_blade);
-		world += normalize(mat3(MODEL_MATRIX) * along) * max(broad, 0.0);
-	}
 	// The gusts are seen as they go over the grass, and in them each blade shakes by itself.
 	float high = (world.y - root.y);
 	float gust = gust_over(root.xz);
@@ -44,6 +40,16 @@ void vertex() {
 	// More and more towards the end, as a blade bends and not as a stick breaks.
 	world.xz += WIND * high * (bend + shake) * up_blade * up_blade * 0.62;
 	world.y -= high * 0.1 * bend * bend * up_blade * up_blade;
+	// Never thinner than a pixel as it is seen: what is lacking is added square to the blade and to the way to the eye, also when it is seen from its edge.
+	if (dot(UV, UV) > 0.0 && stands > 0.03) {
+		vec3 goes = normalize(mat3(MODEL_MATRIX) * NORMAL * vec3(1.0, stands, 1.0) + vec3(WIND.x, 0.0, WIND.y) * bend * up_blade * 0.12);
+		vec3 to_eye = normalize(CAMERA_POSITION_WORLD - world);
+		vec3 side = normalize(cross(goes, to_eye) + vec3(1e-5));
+		vec3 flat_way = normalize(mat3(MODEL_MATRIX) * along);
+		float leans = dot(flat_way, side);
+		float broad = 0.47 * pixel * away * (1.0 - 0.3 * up_blade) - half_blade * wide * (1.0 - 0.8 * up_blade) * abs(leans);
+		world += side * (leans < 0.0 ? -1.0 : 1.0) * max(broad, 0.0);
+	}
 	VERTEX = (VIEW_MATRIX * vec4(world, 1.0)).xyz;
 	upright = normalize((VIEW_MATRIX * vec4(0.35 * along.x, 1.0, 0.35 * along.z, 0.0)).xyz);
 	NORMAL = upright;
