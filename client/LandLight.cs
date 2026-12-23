@@ -138,7 +138,7 @@ internal sealed class LandLight : IDisposable
         sun.ShadowEnabled = hour.SunShines && now.Sun > 0.05f;
         // Under a closed sky the light comes from all of it: what stands there has a faint, soft shade under it and no outline on the ground, and what is wet shines of the sky and not of a sun.
         (sun.ShadowOpacity, sun.ShadowBlur) = (1 - (0.75f * now.Overcast), 1 + (4 * now.Overcast));
-        sun.LightSpecular = before.Shine * (1 - (0.85f * now.Overcast));
+        sun.LightSpecular = before.Shine * (1 - now.Overcast);
     }
 
     /// <summary>One frame more: the finest shadows reach as far as what the camera looks at, and clouds and gusts go on with the wind.</summary>
