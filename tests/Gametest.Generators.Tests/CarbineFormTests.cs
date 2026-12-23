@@ -1,3 +1,4 @@
+using System.Numerics;
 using Gametest.Logic;
 
 namespace Gametest.Generators.Tests;
@@ -187,6 +188,57 @@ public class CarbineFormTests
             Assert.True(Same(a[i].Mesh, b[i].Mesh));
         }
     }
+
+    [Theory]
+    [MemberData(nameof(Indexes))]
+    public void EveryListedCarbinePassesTheShapeChecksWithARim(int i)
+    {
+        var plain = CarbineForm.Build(Recipe(i));
+        var rimmed = CarbineForm.Build(Recipe(i), CarbineStyle.Chosen, rim: 0.002f);
+
+        Assert.Null(CarbineChecks.FirstFailure(rimmed));
+        for (var part = 0; part < plain.Count; part++)
+        {
+            Assert.Equal(plain[part].Name, rimmed[part].Name);
+            Assert.Equal(0, MeshAssert.ZeroAreaTriangles(rimmed[part].Mesh));
+            // At 2 mm every extruded part has room for its rim; the turned ones stay as they are.
+            Assert.Equal(plain[part].Name is "barrel" or "sight", Same(plain[part].Mesh, rimmed[part].Mesh));
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Indexes))]
+    public void ARimKeepsEveryPartsBoundsAndOuterPoints(int i)
+    {
+        var plain = CarbineForm.Build(Recipe(i));
+        var rimmed = CarbineForm.Build(Recipe(i), CarbineStyle.Chosen, rim: 0.002f);
+        Assert.Equal(Names, rimmed.Select(p => p.Name).ToArray());
+        for (var part = 0; part < plain.Count; part++)
+        {
+            // The very same floats: nothing is within a tolerance here.
+            var before = MeshAssert.Positions(plain[part].Mesh).ToHashSet();
+            var after = MeshAssert.Positions(rimmed[part].Mesh).ToHashSet();
+            Assert.Equal(before.Aggregate(Vector3.Min), after.Aggregate(Vector3.Min));
+            Assert.Equal(before.Aggregate(Vector3.Max), after.Aggregate(Vector3.Max));
+            Assert.True(before.IsSubsetOf(after), plain[part].Name + " has lost a point");
+        }
+    }
+
+    [Fact]
+    public void APartTooThinForTheRimKeepsItsPrism()
+    {
+        // With the sight 30 mm up its post is 10 mm high, too low for two rims of 5.5 mm.
+        var r = With(Recipe(2), sight: 30);
+        var plain = CarbineForm.Build(r).ToDictionary(p => p.Name, p => p.Mesh);
+        var rimmed = CarbineForm.Build(r, CarbineStyle.Chosen, rim: 0.0055f).ToDictionary(p => p.Name, p => p.Mesh);
+
+        Assert.True(Same(plain["sight post"], rimmed["sight post"]));
+        Assert.False(Same(plain["stock"], rimmed["stock"]));
+    }
+
+    [Fact]
+    public void ANegativeRimIsRefused() =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => CarbineForm.Build(Recipe(0), CarbineStyle.Chosen, rim: -0.001f));
 
     [Fact]
     public void NullsAreRefused()

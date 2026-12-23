@@ -130,6 +130,14 @@ public class CarbineStyleTests
     public void PlainMatchesTheFormOfTheBaseCommit(int i, string hash) =>
         Assert.Equal(hash, Hash(CarbineForm.Build(Recipe(i), CarbineStyle.Plain)));
 
+    // The hashes are of the form as it was built at bd2f05f, before a part could have a rim.
+    [Theory]
+    [InlineData(2, "D95FA6E85F936818D5C5B978A633470FC523AE9D2A83D0F81C97AFAF88E7CD4E")]
+    [InlineData(6, "A9D0FA809AAD49B0A77DDA8B9510A461375C8F7C3E5899294967ED6AE39090A6")]
+    [InlineData(17, "AD1EDC50CF850AE9A4D178A32CF2D424169FE0E64CA90E6F646C85C42EE75AFE")]
+    public void WithoutARimTheChosenFormIsTheApprovedOne(int i, string hash) =>
+        Assert.Equal(hash, Hash(CarbineForm.Build(Recipe(i), CarbineStyle.Chosen, rim: 0f)));
+
     private static bool Has(IEnumerable<(float X, float Y)> v, float x, float y) =>
         v.Any(p => Math.Abs(p.X - x) < 0.01f && Math.Abs(p.Y - y) < 0.01f);
 

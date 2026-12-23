@@ -1,0 +1,4 @@
+pair	winner	loser	line	label
+m1-m2	m1	m2	8	stable
+m1-m3	m1	m3	8	stable
+m2-m3	m3	m2	8	stable

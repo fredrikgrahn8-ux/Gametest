@@ -33,6 +33,28 @@ public static class CarbineBench
         new("sight-height", "sight height", 30, 70, 1, "mm"),
     ];
 
+    /// <summary>The sliders of any frame's weapon: the same eight, in its own range.</summary>
+    public static IReadOnlyList<BenchSlider> SlidersOf(WeaponRange range)
+    {
+        ArgumentNullException.ThrowIfNull(range);
+        var (least, most) = (range.Least.Numbers(), range.Most.Numbers());
+        return [.. Sliders.Select((slider, place) => slider with { Min = least[place], Max = most[place] })];
+    }
+
+    /// <summary>
+    /// The recipe with one number set to what it is to be on a weapon of this range: <see cref="WeaponRange.As"/> gives the asked number back.
+    /// </summary>
+    /// <param name="r">The recipe.</param>
+    /// <param name="range">The weapon's range.</param>
+    /// <param name="place">Which of <see cref="Sliders"/>.</param>
+    /// <param name="own">The weapon's own number.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The weapon has no such number.</exception>
+    public static CarbineRecipe With(CarbineRecipe r, WeaponRange range, int place, int own)
+    {
+        ArgumentNullException.ThrowIfNull(range);
+        return With(r, Sliders[place].Key, range.AsOnTheCarbine(place, own) ?? throw new ArgumentOutOfRangeException(nameof(own), own, $"There is no {Sliders[place].Label} of {own}."));
+    }
+
     /// <summary>The four go-on forms with the trial letters the owner answered with, c1 first.</summary>
     public static IReadOnlyList<(string Label, CarbineStyle Style)> Styles { get; } =
     [

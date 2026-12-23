@@ -12,7 +12,10 @@ namespace Gametest.Client;
 /// sheets beside the new ones when <c>--approved</c> holds usable ones. It prints <c>sheet: &lt;file&gt;</c> for each and quits with 0, or prints
 /// what went wrong and quits with 1. <c>--style=&lt;c1..c6&gt;</c> draws the sheets in a candidate's shape; with <c>--page-only</c>
 /// it writes only <c>candidate-&lt;name&gt;.png</c>, one page of carbines 2, 6, 10 and 14; <c>--trial=&lt;file&gt;</c> (a TSV
-/// with the header <c>style</c>) appends each listed candidate's page to <c>phone/</c>, lettered after the sheet's own pages. It needs a real display (xvfb will do), not <c>--headless</c>.
+/// with the header <c>style</c>) appends each listed candidate's page to <c>phone/</c>, lettered after the sheet's own pages;
+/// <c>--materials=&lt;file&gt;</c> (a TSV with the header <c>set</c>) appends one closer page of the recipe barrel-long for each
+/// listed material set, of which there must be one, after those; <c>--target=&lt;file&gt;</c> appends the detailed carbine's four
+/// pages (<see cref="TargetPages"/>). It needs a real display (xvfb will do), not <c>--headless</c>.
 /// </summary>
 public partial class SheetDrawer : Node
 {
@@ -22,10 +25,11 @@ public partial class SheetDrawer : Node
     private const string ApprovedPrefix = "--approved=";
     private const string StylePrefix = "--style=";
     private const string TrialPrefix = "--trial=";
+    private const string MaterialsPrefix = "--materials=";
     private const string PageOnlyFlag = "--page-only";
     private const float CameraDistanceMetres = 10f;
+    private const string MaterialRecipe = "barrel-long";
     private const int FramesBeforeCapture = 3;
-    private const int ShutdownGraceSeconds = 5;
 
     // A candidate's page: carbines 2, 6, 10 and 14 of the list (0-based 1, 5, 9, 13): barrel-, receiver-, stock- and
     // magazine-long.
@@ -120,13 +124,29 @@ public partial class SheetDrawer : Node
         }
 
         List<CarbineStyle> trial;
+        List<SurfaceSet> materials;
+        int? targetCarbine;
         try
         {
-            trial = ReadTrial(Value(args, TrialPrefix));
+            trial = ReadTrial(Value(args, TrialPrefix), "style", CarbineStyle.Named, CarbineStyle.Candidates.Select(c => c.Name));
+            materials = ReadTrial(Value(args, MaterialsPrefix), "set", SurfaceSets.Named, SurfaceSets.All.Select(s => s.Name));
+            if (Value(args, MaterialsPrefix) is { } materialsPath && materials.Count == 0)
+            {
+                throw new FormatException($"{materialsPath}: no set is listed after the header");
+            }
+
+            targetCarbine = TargetPages.Read(Value(args, TargetPages.Prefix), recipes);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or FormatException)
         {
             Fail($"sheet: the trial file could not be used: {e.Message}");
+            return;
+        }
+
+        var materialCarbine = recipes.FindIndex(r => r.Name == MaterialRecipe);
+        if (materials.Count > 0 && materialCarbine < 0)
+        {
+            Fail($"sheet: a material set's page needs the recipe '{MaterialRecipe}', which the recipe list does not have");
             return;
         }
 
@@ -179,6 +199,18 @@ public partial class SheetDrawer : Node
             return;
         }
 
+        if (materials.Count > 0 && !await DrawMaterialPages(outPath, recipes[materialCarbine].Recipe, materialCarbine + 1, materials))
+        {
+            return;
+        }
+
+        if (targetCarbine is { } index
+            && await TargetPages.Draw(this, Path.Combine(outPath, "phone"), recipes[index].Recipe, index + 1) is { } failed)
+        {
+            Fail(failed);
+            return;
+        }
+
         if (!DrawGround(outPath))
         {
             return;
@@ -200,18 +232,7 @@ public partial class SheetDrawer : Node
         }
 
         GD.Print($"sheet: {path}");
-        var tsv = Path.Combine(phoneDir, "pages.tsv");
-        try
-        {
-            File.AppendAllText(tsv, "ground\t-\tsmall-world\n");
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            Fail($"phone: {tsv} could not be written: {e.Message}");
-            return false;
-        }
-
-        return true;
+        return AppendPages(phoneDir, "ground\t-\tsmall-world\n");
     }
 
     /// <summary>Builds and draws the recipes in a style; the sheets are saved when paths are given. Null after a failure.</summary>
@@ -231,14 +252,7 @@ public partial class SheetDrawer : Node
             forms.Add(parts);
         }
 
-        if (viewport is not null)
-        {
-            viewport.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled;
-            viewport.QueueFree();
-            instances.Clear();
-        }
-
-        BuildScene(forms);
+        BuildSheet(forms);
 
         ShowSilhouette();
         var silhouetteImage = await Capture(silhouettePath);
@@ -257,31 +271,35 @@ public partial class SheetDrawer : Node
         return (litImage, silhouetteImage);
     }
 
-    /// <summary>The trial file's styles in order (a TSV with the header <c>style</c>, one style a line), or none without a file.</summary>
-    private static List<CarbineStyle> ReadTrial(string? path)
+    /// <summary>
+    /// What a trial file lists, in order (a TSV with the given header, one name a line), or nothing without a file. A
+    /// name that is not among the known ones, or is there twice, is refused.
+    /// </summary>
+    private static List<T> ReadTrial<T>(string? path, string header, Func<string, T?> named, IEnumerable<string> names)
+        where T : class
     {
-        var list = new List<CarbineStyle>();
+        var list = new List<T>();
         if (path is null)
         {
             return list;
         }
 
         var lines = File.ReadAllLines(path).Select(l => l.TrimEnd('\r')).Where(l => l.Trim().Length > 0).ToList();
-        if (lines.Count == 0 || lines[0] != "style")
+        if (lines.Count == 0 || lines[0] != header)
         {
-            throw new FormatException($"{path}: the first line must be 'style', then one style a line");
+            throw new FormatException($"{path}: the first line must be '{header}', then one {header} a line");
         }
 
         foreach (var line in lines.Skip(1))
         {
-            var style = CarbineStyle.Named(line.Trim())
-                ?? throw new FormatException($"{path}: unknown style '{line}' (the styles are {string.Join(", ", CarbineStyle.Candidates.Select(c => c.Name))})");
-            if (list.Contains(style))
+            var item = named(line.Trim())
+                ?? throw new FormatException($"{path}: unknown {header} '{line}' (the {header}s are {string.Join(", ", names)})");
+            if (list.Contains(item))
             {
-                throw new FormatException($"{path}: the style {style.Name} is listed twice");
+                throw new FormatException($"{path}: the {header} {line.Trim()} is listed twice");
             }
 
-            list.Add(style);
+            list.Add(item);
         }
 
         return list;
@@ -316,10 +334,81 @@ public partial class SheetDrawer : Node
             }
         }
 
+        return AppendPages(phoneDir, lines.ToString());
+    }
+
+    /// <summary>Draws each listed material set's page of the approved form into <c>phone/</c> under its letter and lists it in pages.tsv.</summary>
+    private async Task<bool> DrawMaterialPages(string outPath, CarbineRecipe recipe, int number, List<SurfaceSet> materials)
+    {
+        var phoneDir = Path.Combine(outPath, "phone");
+        var letters = PhoneLayout.TrialLetters(Directory.GetFiles(phoneDir, "*.png").Length, materials.Count);
+        var lines = new System.Text.StringBuilder();
+        for (var m = 0; m < materials.Count; m++)
+        {
+            var (letter, set) = (letters[m], materials[m]);
+            var parts = CarbineForm.Build(recipe, CarbineStyle.Chosen, set.RimMetres);
+            if (CarbineChecks.FirstFailure(parts) is { } failed)
+            {
+                Fail($"sheet: the material set {set.Name} fails the shape check: {failed}");
+                return false;
+            }
+
+            var page = Image.CreateEmpty(PhoneLayout.Width, PhoneLayout.Height, false, Image.Format.Rgb8);
+            foreach (var area in PhoneLayout.MaterialAreas)
+            {
+                if (await DrawMaterialArea(parts, set, area) is not { } image)
+                {
+                    return false;
+                }
+
+                page.BlitRect(image, new Rect2I(0, 0, area.Width, area.Height), new Vector2I(area.X, area.Y));
+            }
+
+            var path = Path.Combine(phoneDir, $"{letter}.png");
+            var error = page.SavePng(path);
+            if (error != Error.Ok)
+            {
+                Fail($"sheet: {path} could not be saved: {error}");
+                return false;
+            }
+
+            GD.Print($"sheet: {path}");
+            lines.Append(letter).Append('\t').Append(number).Append('\t').Append(set.Name).Append(": ").Append(MaterialRecipe).Append('\n');
+        }
+
+        return AppendPages(phoneDir, lines.ToString());
+    }
+
+    /// <summary>One area of a material page, drawn in a world of its own at the area's size and scale. Null after a failure.</summary>
+    private async Task<Image?> DrawMaterialArea(IReadOnlyList<Part> parts, SurfaceSet set, MaterialArea area)
+    {
+        BuildScene(area.Width, area.Height, area.PixelsPerMetre);
+
+        // The close view is centred on the receiver with what sits on it and under it; the stock, the barrel and the
+        // magazine run out of the picture.
+        var centred = area.View == MaterialView.Close
+            ? parts.Where(p => p.Name is "receiver" or "grip" or "sight").ToList()
+            : parts;
+        CarbineScene.AddFormAt(viewport!, parts, -CarbineScene.Middle(centred), instances);
+        if (area.View == MaterialView.Silhouette)
+        {
+            ShowSilhouette();
+        }
+        else
+        {
+            CarbineScene.ShowLit(environment, light, instances, set);
+        }
+
+        return await Capture(null);
+    }
+
+    /// <summary>Adds lines to the list of the telephone pages.</summary>
+    private bool AppendPages(string phoneDir, string lines)
+    {
         var tsv = Path.Combine(phoneDir, "pages.tsv");
         try
         {
-            File.AppendAllText(tsv, lines.ToString());
+            File.AppendAllText(tsv, lines);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -476,7 +565,7 @@ public partial class SheetDrawer : Node
                 return $"sheet: {PageOnlyFlag} is a flag and takes no value (got '{arg}')";
             }
 
-            foreach (var prefix in new[] { SheetPrefix, RecipesPrefix, OutPrefix, ApprovedPrefix, StylePrefix, TrialPrefix })
+            foreach (var prefix in new[] { SheetPrefix, RecipesPrefix, OutPrefix, ApprovedPrefix, StylePrefix, TrialPrefix, MaterialsPrefix, TargetPages.Prefix })
             {
                 var name = prefix.TrimEnd('=');
                 if (arg == name)
@@ -508,12 +597,34 @@ public partial class SheetDrawer : Node
             .Select(CarbineRecipeLine.Parse)
             .ToList();
 
-    /// <summary>The sheet's own world: an orthographic camera looking along -z, and each form centred in its cell.</summary>
-    private void BuildScene(List<IReadOnlyList<Part>> forms)
+    /// <summary>The sheet's world, with each form centred in its cell.</summary>
+    private void BuildSheet(List<IReadOnlyList<Part>> forms)
     {
+        BuildScene(SheetLayout.Width, SheetLayout.Height, SheetLayout.PixelsPerMetre);
+        for (var i = 0; i < forms.Count; i++)
+        {
+            var (px, py) = SheetLayout.CellCentre(i);
+            var cell = new Vector3(
+                (px - SheetLayout.Width / 2f) / SheetLayout.PixelsPerMetre,
+                (SheetLayout.Height / 2f - py) / SheetLayout.PixelsPerMetre,
+                0);
+            CarbineScene.AddForm(viewport!, forms[i], cell, instances);
+        }
+    }
+
+    /// <summary>An empty world of its own, in place of the last one: the light, and an orthographic camera looking along -z.</summary>
+    private void BuildScene(int width, int height, float pixelsPerMetre)
+    {
+        if (viewport is not null)
+        {
+            viewport.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled;
+            viewport.QueueFree();
+            instances.Clear();
+        }
+
         viewport = new SubViewport
         {
-            Size = new Vector2I(SheetLayout.Width, SheetLayout.Height),
+            Size = new Vector2I(width, height),
             OwnWorld3D = true,
             RenderTargetUpdateMode = SubViewport.UpdateMode.Always,
             TransparentBg = false,
@@ -524,17 +635,7 @@ public partial class SheetDrawer : Node
         viewport.AddChild(environment);
 
         light = CarbineScene.AddLight(viewport);
-        CarbineScene.AddCamera(viewport, SheetLayout.Height / SheetLayout.PixelsPerMetre, CameraDistanceMetres);
-
-        for (var i = 0; i < forms.Count; i++)
-        {
-            var (px, py) = SheetLayout.CellCentre(i);
-            var cell = new Vector3(
-                (px - SheetLayout.Width / 2f) / SheetLayout.PixelsPerMetre,
-                (SheetLayout.Height / 2f - py) / SheetLayout.PixelsPerMetre,
-                0);
-            CarbineScene.AddForm(viewport, forms[i], cell, instances);
-        }
+        CarbineScene.AddCamera(viewport, height / pixelsPerMetre, CameraDistanceMetres);
     }
 
     /// <summary>Black and unshaded on white, with no light.</summary>
@@ -558,7 +659,7 @@ public partial class SheetDrawer : Node
     /// <summary>One directional light and a grey ambient; steel and polymer on a flat light grey.</summary>
     private void ShowLit() => CarbineScene.ShowLit(environment, light, instances);
 
-    /// <summary>Lets a few frames be drawn, then saves the sheet's viewport as a PNG.</summary>
+    /// <summary>Lets a few frames be drawn, then gives the viewport's picture, saved as a PNG when a path is given.</summary>
     private async Task<Image?> Capture(string? path)
     {
         for (var i = 0; i < FramesBeforeCapture; i++)
@@ -573,9 +674,9 @@ public partial class SheetDrawer : Node
             return null;
         }
 
-        if (image.GetWidth() != SheetLayout.Width || image.GetHeight() != SheetLayout.Height)
+        if (image.GetSize() != viewport.Size)
         {
-            Fail($"sheet: the image is {image.GetWidth()} × {image.GetHeight()}, not {SheetLayout.Width} × {SheetLayout.Height}");
+            Fail($"sheet: the image is {image.GetWidth()} × {image.GetHeight()}, not {viewport.Size.X} × {viewport.Size.Y}");
             return null;
         }
 
@@ -601,24 +702,5 @@ public partial class SheetDrawer : Node
         Finish(1);
     }
 
-    /// <summary>
-    /// Quits with the code. Under Wayland on the GPU the engine's own shutdown was seen to stall after every file was
-    /// written (once in about fifteen draws), so a watchdog ends the process with the same code after a few seconds.
-    /// </summary>
-    private void Finish(int code)
-    {
-        GetTree().Quit(code);
-        if (OperatingSystem.IsLinux())
-        {
-            _ = Task.Run(async () =>
-            {
-                await Task.Delay(TimeSpan.FromSeconds(ShutdownGraceSeconds));
-                GD.PrintErr($"sheet: the engine did not shut down within {ShutdownGraceSeconds} seconds; ending the process with {code}");
-                ExitNow(code);
-            });
-        }
-    }
-
-    [System.Runtime.InteropServices.LibraryImport("libc", EntryPoint = "_exit")]
-    private static partial void ExitNow(int code);
+    private void Finish(int code) => EngineExit.Quit(GetTree(), code, "sheet");
 }

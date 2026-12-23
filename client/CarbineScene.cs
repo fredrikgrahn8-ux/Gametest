@@ -48,13 +48,20 @@ internal static class CarbineScene
 
     /// <summary>
     /// Adds a carbine's parts to <paramref name="parent"/> under one node that puts the middle of its bounds at
-    /// <paramref name="centre"/>, and lists each instance with whether it is steel. Returns the carbine's node.
+    /// <paramref name="centre"/>, and lists each instance, named as its part, with whether it is steel. Returns the
+    /// carbine's node.
     /// </summary>
     public static Node3D AddForm(
         Node parent, IReadOnlyList<Part> parts, Vector3 centre, List<(MeshInstance3D Instance, bool Steel)> instances)
     {
+        return AddFormAt(parent, parts, centre - Middle(parts), instances);
+    }
+
+    /// <summary>The middle of the parts' bounds, in the carbine's own coordinates.</summary>
+    public static Vector3 Middle(IReadOnlyList<Part> parts)
+    {
         var (min, max) = Bounds(CarbineForm.Combined(parts));
-        return AddFormAt(parent, parts, centre - (min + max) / 2, instances);
+        return (min + max) / 2;
     }
 
     /// <summary>
@@ -70,6 +77,7 @@ internal static class CarbineScene
         {
             var instance = new MeshInstance3D
             {
+                Name = part.Name,
                 Mesh = MeshAdapter.ToArrayMesh(part.Mesh),
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             };
@@ -95,6 +103,26 @@ internal static class CarbineScene
         foreach (var (instance, isSteel) in instances)
         {
             instance.MaterialOverride = isSteel ? steel : polymer;
+        }
+    }
+
+    /// <summary>The same light and background, with each part in the surface that a material set on trial gives it.</summary>
+    public static void ShowLit(
+        WorldEnvironment environment, DirectionalLight3D light, IEnumerable<(MeshInstance3D Instance, bool Steel)> instances,
+        SurfaceSet set)
+    {
+        ShowLit(environment, light, []);
+        var materials = new Dictionary<Surface, ShaderMaterial>();
+        foreach (var (instance, _) in instances)
+        {
+            var surface = set.Of(instance.Name);
+            if (!materials.TryGetValue(surface, out var material))
+            {
+                material = surface.ToMaterial();
+                materials.Add(surface, material);
+            }
+
+            instance.MaterialOverride = material;
         }
     }
 

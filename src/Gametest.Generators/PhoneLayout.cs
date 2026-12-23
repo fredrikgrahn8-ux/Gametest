@@ -16,6 +16,22 @@ public sealed record PhonePlacement(
 /// <summary>One phone page: its letter and the cells on it.</summary>
 public sealed record PhonePage(char Letter, IReadOnlyList<PhonePlacement> Placements);
 
+/// <summary>What an area of a material page shows.</summary>
+public enum MaterialView
+{
+    /// <summary>The whole carbine, lit.</summary>
+    Whole,
+
+    /// <summary>The receiver and the grip, lit and close.</summary>
+    Close,
+
+    /// <summary>The whole carbine in black.</summary>
+    Silhouette,
+}
+
+/// <summary>One area of a material page, in pixels, and the scale the carbine is drawn at in it.</summary>
+public sealed record MaterialArea(MaterialView View, int X, int Y, int Width, int Height, float PixelsPerMetre);
+
 /// <summary>
 /// Which sheet cell goes where on each 800 × 1200 phone page. Without the approved sheet a page holds four carbines
 /// in a 2 × 2 block of lit-over-silhouette pairs; with it, two carbines, new on the left and approved on the right.
@@ -26,6 +42,22 @@ public static class PhoneLayout
     public const int Height = 1200;
 
     private const int MaxCarbines = SheetLayout.Columns * SheetLayout.Rows;
+
+    // The whole carbine at a scale where the longest recipe, 940 mm, fills the page's width but for a margin.
+    private const float WholePixelsPerMetre = 800f;
+    private const float ClosePixelsPerMetre = 2500f;
+
+    /// <summary>
+    /// The areas of a material page, from the top: the whole carbine lit, the receiver and the grip at 2.5 pixels a
+    /// millimetre, and the silhouette. They are drawn for the page and not cut from a sheet, where a millimetre is less
+    /// than half a pixel.
+    /// </summary>
+    public static IReadOnlyList<MaterialArea> MaterialAreas { get; } =
+    [
+        new(MaterialView.Whole, 0, 0, Width, 300, WholePixelsPerMetre),
+        new(MaterialView.Close, 0, 300, Width, 600, ClosePixelsPerMetre),
+        new(MaterialView.Silhouette, 0, 900, Width, 300, WholePixelsPerMetre),
+    ];
 
     public static IReadOnlyList<PhonePage> Pages(int carbines, bool withApproved)
     {
