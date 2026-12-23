@@ -48,6 +48,12 @@ public sealed record BodyMeasures
     /// <summary>How far the outer joints of a thumb that is laid on something may be bent.</summary>
     public required IReadOnlyList<float> ThumbBends { get; init; }
 
+    /// <summary>
+    /// What is otherwise when the right hand is laid with its wrist further out, for a feed behind the grip or a stock round the thumb; null where all of it is the same. Whether a weapon can be made at
+    /// all does not ask this: its arms are today's figure's for everybody, for how one is built decides nothing in the game.
+    /// </summary>
+    public OtherHold? Turned { get; init; }
+
     /// <summary>Where the places on the front of today's figure are on this one; null for that figure itself.</summary>
     public ChestPlace? Chest { get; init; }
 
@@ -92,6 +98,9 @@ public sealed record BodyMeasures
             TriggerFrom = Row(said.TriggerFrom, Joints, "triggerFrom"),
             TriggerTo = Row(said.TriggerTo, Joints, "triggerTo"),
             ThumbBends = Row(said.ThumbBends, 1, "thumbBends"),
+            Turned = said.Turned is { } turned
+                ? new OtherHold(At(turned.RightHolds, "turned.rightHolds"), Row(turned.TriggerFrom, Joints, "turned.triggerFrom"), Row(turned.TriggerTo, Joints, "turned.triggerTo"))
+                : null,
             Chest = said.Chest is { } chest
                 ? new ChestPlace(chest.Aside, chest.Up, [.. Rows(chest.Forward, 2, "chest").Select(f => f.Length == 2 ? new Vector2(f[0], f[1]) : throw Missing("chest"))])
                 : null,
@@ -112,10 +121,18 @@ public sealed record BodyMeasures
 
     private sealed record Said(
         float[][]? Palm, float[]? RightHolds, float[]? Fingers, float? Glove, float[]? RightEye, float[]? ShoulderSlope, float[][]? Cheek, float[]? TriggerFrom, float[]? TriggerTo, float[]? ThumbBends,
-        SaidChest? Chest, double ArmMetres = 0.495, double LegRatio = 1, double SprintStride = 1, float LidTurn = 0);
+        SaidTurned? Turned, SaidChest? Chest, double ArmMetres = 0.495, double LegRatio = 1, double SprintStride = 1, float LidTurn = 0);
+
+    private sealed record SaidTurned(float[]? RightHolds, float[]? TriggerFrom, float[]? TriggerTo);
 
     private sealed record SaidChest(float Aside, float Up, float[][]? Forward);
 }
+
+/// <summary>What of a body's hold is otherwise with the wrist further out; see <see cref="BodyMeasures"/> for each.</summary>
+/// <param name="RightHolds">Where on the palm the grip lies.</param>
+/// <param name="TriggerFrom">How far the forefinger is bent on the trigger, at the least.</param>
+/// <param name="TriggerTo">And at the most.</param>
+public sealed record OtherHold(Vector3 RightHolds, IReadOnlyList<float> TriggerFrom, IReadOnlyList<float> TriggerTo);
 
 /// <summary>Where the front of today's figure is on another body.</summary>
 /// <param name="Aside">How much nearer the middle.</param>

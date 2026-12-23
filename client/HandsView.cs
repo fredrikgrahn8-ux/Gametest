@@ -120,6 +120,9 @@ public partial class HandsView : VBoxContainer
     /// <summary>The weapon that is shown.</summary>
     internal WeaponFrame Shown => mix.Frame;
 
+    /// <summary>The feed of the weapon that is shown.</summary>
+    internal CarbinePart ShownFeed => mix.Parts[CarbineSlot.Feed];
+
     /// <summary>What the carbine is made of, how used it is, and which copy.</summary>
     internal (CarbineMix Mix, Wear Wear) Left => (mix, wear);
 
@@ -257,14 +260,16 @@ public partial class HandsView : VBoxContainer
     {
         var sameWeapon = asked.Frame == mix.Frame;
         var sameParts = sameWeapon && asked.Parts.All.SequenceEqual(mix.Parts.All);
+        var sameSliders = sameWeapon && asked.Parts.Feeding.KeepsItsLength == mix.Parts.Feeding.KeepsItsLength;
         mix = asked;
         pickers.Show(mix);
-        if (!sameWeapon)
+        if (!sameSliders)
         {
             WeaponSwitched?.Invoke();
         }
 
-        if (sameParts && !working && carbine.Form is not null)
+        // What is shown may be older than what was asked for last, if that could not be made.
+        if (sameParts && !working && weaponWrong is null && carbine.Form is not null)
         {
             carbine.Paint(recipe, mix);
             SayMix();
@@ -298,7 +303,8 @@ public partial class HandsView : VBoxContainer
         }
         catch (Exception e)
         {
-            weaponWrong = Reason(e);
+            // That parts cannot be together is no fault of the program's.
+            weaponWrong = e is CannotBeMadeException ? $"This cannot be made: {e.Message}." : Reason(e);
             Tell();
             throw;
         }
@@ -320,7 +326,17 @@ public partial class HandsView : VBoxContainer
             {
                 stale = false;
                 var (measures, parts) = (recipe, mix);
-                var made = await Task.Run(() => HandsCarbine.WorkOut(measures, parts));
+                (WornForm Form, HeldForm Held) made;
+                try
+                {
+                    made = await Task.Run(() => HandsCarbine.WorkOut(measures, parts));
+                }
+                catch (Exception) when (IsOvertaken())
+                {
+                    // It is overtaken already, and what was asked for since may do.
+                    continue;
+                }
+
                 if (!IsInstanceValid(this) || !IsInsideTree())
                 {
                     return Task.CompletedTask;
@@ -340,6 +356,9 @@ public partial class HandsView : VBoxContainer
 
         return closing;
     }
+
+    /// <summary>Whether another has been asked for since the one that is worked on. It is asked between two waits, and so it is not what it was a line before.</summary>
+    private bool IsOvertaken() => stale;
 
     /// <summary>Lets the figure stand there when there is a ground for it and something in its hands, whichever comes last.</summary>
     private void Begun()
@@ -524,6 +543,8 @@ public partial class HandsView : VBoxContainer
         {
             waiting.Text = placeWrong ?? weaponWrong ?? (!viewport.Disable3D ? "" : grounded ? "Making the weapon…" : "Baking the ground…");
             waiting.Visible = waiting.Text.Length > 0;
+            // The line is of what was asked for, and not of what is still shown.
+            mixLine.Offer(weaponWrong is null, weaponWrong ?? "");
         }
     }
 
@@ -541,13 +562,13 @@ public partial class HandsView : VBoxContainer
         var lines = new VBoxContainer();
         lines.AddThemeConstantOverride("separation", 6);
         margin.AddChild(lines);
-        pickers = new MixPickers(mix);
+        pickers = new MixPickers(mix, () => recipe);
         pickers.Picked += Use;
         pickers.Surprised += () =>
         {
             // As in the target's own view: another copy too.
             Use(wear with { Seed = (wear.Seed + 1) & 0xffff });
-            Use(MixPickers.Another(mix));
+            Use(MixPickers.Another(mix, recipe));
         };
         lines.AddChild(pickers);
         mixLine = new MixLine();

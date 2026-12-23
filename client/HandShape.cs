@@ -32,7 +32,7 @@ internal sealed class HandShape
     private readonly float thumbSide;
 
     // Where this body's skin is: the palm's, the third under the middle of the hand, and the fingers', from their bones.
-    private readonly BodyMeasures measures;
+    private BodyMeasures measures;
 
     public HandShape(Skeleton3D skeleton, string side, BodyMeasures measures)
     {
@@ -56,6 +56,22 @@ internal sealed class HandShape
             lengths[i] = [.. ends.Select(end => skeleton.GetBoneRest(end).Origin.Length())];
             along[i] = Num.Vector3.Normalize(ToNum(knuckles[i].Basis * skeleton.GetBoneRest(ends[0]).Origin));
         }
+    }
+
+    /// <summary>Where this body's skin is, for this way to hold.</summary>
+    public BodyMeasures Measures => measures;
+
+    /// <summary>The same hand laid on a weapon in the usual way, or with the wrist further out.</summary>
+    public HandShape In(bool turned)
+    {
+        if (!turned || measures.Turned is not { } other)
+        {
+            return this;
+        }
+
+        var hand = (HandShape)MemberwiseClone();
+        hand.measures = measures with { RightHolds = other.RightHolds, TriggerFrom = other.TriggerFrom, TriggerTo = other.TriggerTo };
+        return hand;
     }
 
     public int Shoulder { get; }

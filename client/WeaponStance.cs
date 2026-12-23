@@ -86,8 +86,18 @@ internal sealed record PoseWish
         },
     };
 
-    /// <summary>The same for a weapon that asks for more of the body.</summary>
-    public PoseWish With(WeaponHandling handling) => this with
+    /// <summary>
+    /// The same for a weapon that asks for more of the body. Where the shooting hand is laid further out, the forearm comes to the weapon from its right side also at rest; across the body it would then have to go
+    /// through the stock. So there the butt stays in the shoulder, and the muzzle is let down.
+    /// </summary>
+    public PoseWish With(WeaponHandling handling) => (handling.IsTurned && !Shouldered
+        ? Shoulder with
+        {
+            Lean = 2, Lively = 0.4f, ShouldersUp = (0, -1), Place = new(-0.145f, 1.465f, 0.115f), Weapon = (4, -37, 25), Head = Head, Elbows = (Shoulder.Elbows.Left, new(-0.6f, -0.8f, -0.8f)),
+        }
+        : this).Leaning(handling);
+
+    private PoseWish Leaning(WeaponHandling handling) => this with
     {
         Lean = Lean + (Shouldered ? handling.LeansMore : 0),
         Weapon = Weapon with { Up = Weapon.Up + (Shouldered ? 0 : handling.MuzzleRaised) },

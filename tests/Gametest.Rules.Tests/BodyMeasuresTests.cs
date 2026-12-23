@@ -30,6 +30,7 @@ public class BodyMeasuresTests
         Assert.Equal([0.3f, 0.65f, 1.5f], today.TriggerTo);
         Assert.Equal([0.05f, 0.3f, 0.6f], today.ThumbBends);
         Assert.Null(today.Chest);
+        Assert.Null(today.Turned);
     }
 
     [Fact]

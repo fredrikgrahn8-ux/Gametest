@@ -120,6 +120,7 @@ m = made["measures"]
 out = {
     "palm": palm, "rightHolds": tried.get("rightHolds", [0.01, 0, 0]), "fingers": fingers, "glove": 0, "rightEye": eye.round(4).tolist(), "shoulderSlope": [0, round(n.z, 4), round(-n.y, 4)], "cheek": cheek,
     "triggerFrom": tried.get("triggerFrom", [0.05, 0.25, 0.85]), "triggerTo": tried.get("triggerTo", [0.3, 0.65, 1.5]), "thumbBends": tried.get("thumbBends", [0.05, 0.3, 0.6]),
+    **({"turned": tried["turned"]} if "turned" in tried else {}),
     "chest": {"aside": round(aside, 4), "up": round(shoulder.z - t_shoulder.z, 4), "forward": [[y, round(a - b, 4)] for (y, a), (_, b) in zip(front, t_front)]},
     "armMetres": round(m["upper arm"] + m["forearm"], 4), "legRatio": round((m["thigh"] + m["shin"]) / 0.8876, 4), "sprintStride": tried.get("sprintStride", 1), "lidTurn": round(made["lid"]["r"], 3),
 }
