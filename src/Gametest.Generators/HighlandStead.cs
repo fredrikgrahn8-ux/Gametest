@@ -26,7 +26,4 @@ public static class HighlandStead
 
     /// <summary>See <see cref="CrateSunkMetres"/>.</summary>
     public const double CrateLeans = 0.03;
-
-    /// <summary>A point in the silo's own two ways: out of the hatch, and across.</summary>
-    internal static (double Out, double Across) Own(double x, double z) => ((x * HatchEast) + (z * HatchNorth), (x * HatchNorth) - (z * HatchEast));
 }

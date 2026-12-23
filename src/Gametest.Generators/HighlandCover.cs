@@ -16,7 +16,7 @@ public readonly record struct HighlandCovering(double Grown, double Green, doubl
 /// <param name="mesh">The ground as it is drawn.</param>
 /// <param name="chance">The fields of chance that the shader has too.</param>
 /// <param name="marks">What has happened there.</param>
-public sealed class HighlandCover(HighlandMesh mesh, HighlandField chance, HighlandMarks marks)
+public sealed class HighlandCover(IHighlandLie mesh, HighlandField chance, IHighlandHappened marks)
 {
     /// <summary>What is seen at a point.</summary>
     public HighlandCovering At(double x, double z)

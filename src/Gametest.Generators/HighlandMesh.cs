@@ -12,7 +12,7 @@ public sealed record HighlandPatch(Mesh Mesh, byte[] Traits);
 /// The highland place's ground as triangles: rings round the silo, each cut into cells about as broad as they are deep, small near by
 /// and larger the farther away. It is in pieces, so that what is behind the camera is not drawn.
 /// </summary>
-public sealed class HighlandMesh
+public sealed class HighlandMesh : IHighlandLie
 {
     private const int Sectors = 12;
 
@@ -57,7 +57,8 @@ public sealed class HighlandMesh
     /// <summary>The pieces.</summary>
     public IReadOnlyList<HighlandPatch> Patches { get; }
 
-    /// <summary>The drawn ground at a point: its height, which between the vertices is a little off the ground's own, and its slope along x and z.</summary>
+    /// <inheritdoc/>
+    /// <remarks>Between the vertices it is a little off the ground's own height.</remarks>
     public (float Height, float RiseX, float RiseZ) Drawn(double x, double z)
     {
         const double step = 0.12;
@@ -65,7 +66,8 @@ public sealed class HighlandMesh
         return (here, (float)((DrawnHeight(x + step, z) - DrawnHeight(x - step, z)) / (2 * step)), (float)((DrawnHeight(x, z + step) - DrawnHeight(x, z - step)) / (2 * step)));
     }
 
-    /// <summary>What the ground's shader knows of a point, as it reads it between the vertices: how much of a hollow it is, -1 to 1; how steep, 0 on the level and 1 on an upright side; how much of the red rock is bare; and how much of its gravel lies there.</summary>
+    /// <inheritdoc/>
+    /// <remarks>As the shader reads it between the vertices.</remarks>
     public (float Hollow, float Steep, float Red, float Scree) Lie(double x, double z)
     {
         var (ring, across, turn) = Between(x, z);
