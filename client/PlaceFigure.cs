@@ -20,6 +20,7 @@ internal sealed class PlaceFigure : IDisposable
     private const double PathShareToLook = 0.02;
 
     private readonly PlaceGround ground;
+    private readonly Func<double, (double X, double Z)> path;
     private readonly HandsCarbine carbine = new();
     private readonly Node3D weapon = new() { TopLevel = true };
     private readonly PlaceholderBody body = new();
@@ -30,10 +31,13 @@ internal sealed class PlaceFigure : IDisposable
     private bool isGone;
 
     /// <summary>The figure in a 3D view; it is not seen before <see cref="Prepare"/> is done.</summary>
+    /// <param name="parent">The view.</param>
+    /// <param name="ground">What it stands on.</param>
+    /// <param name="path">Another path than the highland place's own, some 60 m long.</param>
     /// <exception cref="InvalidOperationException">The body is another than this is made for.</exception>
-    public PlaceFigure(Node parent, PlaceGround ground)
+    public PlaceFigure(Node parent, PlaceGround ground, Func<double, (double X, double Z)>? path = null)
     {
-        this.ground = ground;
+        (this.ground, this.path) = (ground, path ?? HighlandPath.At);
         Node = new Node3D { Name = "Figure", Visible = false };
         parent.AddChild(Node);
         Node.AddChild(body);
@@ -131,9 +135,9 @@ internal sealed class PlaceFigure : IDisposable
 
     private void Hold(HoldPose pose) => hands.Pose = pose;
 
-    private static Vector3 OnPath(double share)
+    private Vector3 OnPath(double share)
     {
-        var (x, z) = HighlandPath.At(share);
+        var (x, z) = path(share);
         return new Vector3((float)x, 0, (float)z);
     }
 }

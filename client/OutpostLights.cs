@@ -1,0 +1,127 @@
+using Gametest.Generators;
+using Godot;
+
+namespace Gametest.Client;
+
+/// <summary>
+/// The outpost's lamps: those that light something as the engine's own lights, and round each of them the shine that is seen. They are lit one after the other as it grows dark, and by day they are nothing at all.
+/// </summary>
+internal sealed class OutpostLights : IDisposable
+{
+    private const string GlowShader = "res://materials/outpost_glow.gdshader";
+    private const string Lit = "lit";
+
+    // From so far off a lamp's light on the ground is no longer worked out: only its shine is left.
+    private const float FadesFrom = 95;
+    private const float FadesOver = 35;
+
+    // How far a lamp spreads its light, in degrees from straight down.
+    private const float DishDegrees = 74;
+    private const float FloodDegrees = 34;
+
+    private readonly List<(Light3D Light, OutpostLamp Lamp)> lights = [];
+    private readonly ArrayMesh glowForm;
+    private readonly MeshInstance3D glow;
+    private readonly ShaderMaterial shine;
+
+    /// <summary>The lamps under the outpost's node.</summary>
+    public OutpostLights(Node3D parent, IReadOnlyList<OutpostLamp> lamps)
+    {
+        foreach (var lamp in lamps.Where(l => l.Reach > 0))
+        {
+            var light = NewLight(lamp);
+            parent.AddChild(light);
+            lights.Add((light, lamp));
+        }
+
+        shine = new ShaderMaterial { Shader = WornSurfaces.ShaderAt(GlowShader) };
+        glowForm = Glows(lamps);
+        glow = new MeshInstance3D
+        {
+            Name = "Glow", Mesh = glowForm, MaterialOverride = shine, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            CustomAabb = new Aabb(new Vector3(-60, -12, -60), new Vector3(140, 48, 120)),
+        };
+        parent.AddChild(glow);
+        Show(0, 0);
+        Set(PlaceAir.All[1]);
+    }
+
+    /// <summary>How many of them light something.</summary>
+    public int Count => lights.Count;
+
+    /// <summary>Only the most important are lit where little is drawn; and those throw shadows where there is room for it.</summary>
+    public void Set(PlaceAir air)
+    {
+        var isLittle = air.Scale < 0.8f;
+        foreach (var (light, lamp) in lights)
+        {
+            light.SetMeta("wanted", lamp.IsFirst || !isLittle);
+            light.ShadowEnabled = air.Contacts && (lamp.IsFirst || lamp.Sort == OutpostLampSort.Room);
+        }
+    }
+
+    /// <summary>They give so much of their light, 0 to 1, in air so thick with rain or mist.</summary>
+    public void Show(float share, float misty)
+    {
+        shine.SetShaderParameter(Lit, share);
+        shine.SetShaderParameter("misty", misty);
+        glow.Visible = share > 0;
+        foreach (var (light, lamp) in lights)
+        {
+            light.Visible = share > 0 && light.GetMeta("wanted", true).AsBool();
+            light.LightEnergy = share * lamp.Power * (lamp.Sort switch { OutpostLampSort.Flood => 7f, OutpostLampSort.Room => 1.9f, _ => 5.2f });
+        }
+    }
+
+    public void Dispose()
+    {
+        glowForm.Dispose();
+        shine.Dispose();
+    }
+
+    private static Light3D NewLight(OutpostLamp lamp)
+    {
+        var colour = lamp.Sort == OutpostLampSort.Flood ? new Color(1, 0.8f, 0.56f) : new Color(1, 0.7f, 0.4f);
+        Light3D light = lamp.Sort == OutpostLampSort.Room
+            ? new OmniLight3D { OmniRange = lamp.Reach, OmniAttenuation = 1.1f }
+            : new SpotLight3D
+            {
+                SpotRange = lamp.Reach, SpotAngle = lamp.Sort == OutpostLampSort.Flood ? FloodDegrees : DishDegrees, SpotAttenuation = 1.05f, SpotAngleAttenuation = lamp.Sort == OutpostLampSort.Flood ? 1.1f : 0.7f,
+            };
+        light.Name = $"Lamp{lamp.Number}";
+        light.LightColor = colour;
+        light.LightSpecular = 0.8f;
+        (light.ShadowBias, light.ShadowNormalBias, light.ShadowBlur) = (0.05f, 1.2f, 1.4f);
+        (light.DistanceFadeEnabled, light.DistanceFadeBegin, light.DistanceFadeLength, light.DistanceFadeShadow) = (true, FadesFrom, FadesOver, 45);
+        light.Position = new Vector3(lamp.At.X, lamp.At.Y, lamp.At.Z);
+        var way = new Vector3(lamp.Way.X, lamp.Way.Y, lamp.Way.Z);
+        light.Basis = Basis.LookingAt(way, Math.Abs(way.Y) > 0.95f ? Vector3.Right : Vector3.Up);
+        return light;
+    }
+
+    /// <summary>A square for each lamp, all in one form.</summary>
+    private static ArrayMesh Glows(IReadOnlyList<OutpostLamp> lamps)
+    {
+        var (points, ways, corners, sizes, colours, indices) = (new List<Vector3>(), new List<Vector3>(), new List<Vector2>(), new List<Vector2>(), new List<Color>(), new List<int>());
+        foreach (var lamp in lamps)
+        {
+            var size = lamp.Sort switch
+            {
+                OutpostLampSort.Beacon => new Vector2(1.5f, 7), OutpostLampSort.Flood => new Vector2(1.9f, 5), OutpostLampSort.Room => new Vector2(0.7f, 1), _ => new Vector2(1.05f, 2.2f),
+            };
+            var first = points.Count;
+            foreach (var corner in new Vector2[] { new(-1, -1), new(1, -1), new(1, 1), new(-1, 1) })
+            {
+                points.Add(new Vector3(lamp.At.X, lamp.At.Y, lamp.At.Z));
+                ways.Add(new Vector3(lamp.Way.X, lamp.Way.Y, lamp.Way.Z));
+                corners.Add(corner);
+                sizes.Add(size);
+                colours.Add(Color.Color8(lamp.Number, (byte)lamp.Sort, 0, 255));
+            }
+
+            indices.AddRange([first, first + 1, first + 2, first, first + 2, first + 3]);
+        }
+
+        return OutpostTown.FormOf(points, ways, corners, sizes, colours, indices);
+    }
+}

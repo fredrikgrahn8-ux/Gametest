@@ -9,7 +9,7 @@ namespace Gametest.Client;
 
 /// <summary>
 /// The carbine's test bench, built in code: on the left the form, the eight sliders, the live overall length and
-/// weight, and the buttons Middle, Sheet, Random, Target, In hands, Things, Place, Interface and Back; on the right a 3D view from the carbine's right side,
+/// weight, and the buttons Middle, Sheet, Random, Target, In hands, Things, Place, Outpost, Interface and Back; on the right a 3D view from the carbine's right side,
 /// orthographic, lit as the sheet is. It shows one carbine (the sliders' recipe), the twenty recipes of
 /// <c>recipes/carbine.tsv</c> in the sheet's 5 × 4 order, or a hundred random carbines in a 10 × 10 grid. Opened from the
 /// start menu, or by the start option <c>--bench</c>; <c>--bench=random</c> also presses Random once at start and
@@ -18,7 +18,7 @@ namespace Gametest.Client;
 /// another button is pressed, that view is closed and freed. In hands does the same with the detailed carbine in the
 /// hands of the game's figure (<see cref="HandsView"/>), as <c>--bench=hands</c> does, and Things with what is no weapon, the crates and
 /// the silo (<see cref="ThingsView"/>), as <c>--bench=things</c> does, and Place the highland place where they stand (<see cref="PlaceView"/>), as
-/// <c>--bench=place</c> does. When the first two show another weapon than a carbine, the sliders, the
+/// <c>--bench=place</c> does, and Outpost the corner of town where an expedition begins (<see cref="OutpostPage"/>), as <c>--bench=outpost</c> does. When the first two show another weapon than a carbine, the sliders, the
 /// length and the weight are that weapon's. Interface opens the interface's page over the whole window, as
 /// <c>--bench=interface</c> does, and <c>--gui-check</c> measures the interface and quits.
 /// </summary>
@@ -30,6 +30,7 @@ public partial class Bench : Control
     private const string HandsOption = "--bench=hands";
     private const string ThingsOption = "--bench=things";
     private const string PlaceOption = "--bench=place";
+    private const string OutpostOption = "--bench=outpost";
     private const string InterfaceOption = "--bench=interface";
     private const float CameraDistanceMetres = 20f;
     private const double SlowSeconds = 5.0;
@@ -72,6 +73,7 @@ public partial class Bench : Control
     private HandsView? hands;
     private ThingsView? things;
     private PlaceView? place;
+    private OutpostPage? outpost;
 
     // What the detailed carbine was made of when a view of it was last closed, how used it was, and which copy; null before that.
     private (CarbineMix Mix, Wear Wear)? left;
@@ -82,6 +84,7 @@ public partial class Bench : Control
     private Button handsButton = null!;
     private Button thingsButton = null!;
     private Button placeButton = null!;
+    private Button outpostButton = null!;
     private OptionButton forms = null!;
 
     // The sliders are being put where they are to stand, and nobody has moved them.
@@ -133,14 +136,18 @@ public partial class Bench : Control
         {
             Callable.From(() => OpenPlace(scripted: true)).CallDeferred();
         }
+        else if (given == OutpostOption)
+        {
+            Callable.From(() => OpenOutpost(scripted: true)).CallDeferred();
+        }
         else if (given == InterfaceOption)
         {
             ShowInterface();
         }
         else if (given is not null)
         {
-            GD.PrintErr($"bench: unknown option '{given}' (the bench is started with --bench, --bench=random, --bench=target, --bench=hands, --bench=things, --bench=place or --bench=interface)");
-            status.Text = $"Unknown option {given}: only --bench, --bench=random, --bench=target, --bench=hands, --bench=things, --bench=place and --bench=interface.";
+            GD.PrintErr($"bench: unknown option '{given}' (the bench is started with --bench, --bench=random, --bench=target, --bench=hands, --bench=things, --bench=place, --bench=outpost or --bench=interface)");
+            status.Text = $"Unknown option {given}: only --bench, --bench=random, --bench=target, --bench=hands, --bench=things, --bench=place, --bench=outpost and --bench=interface.";
             status.AddThemeColorOverride("font_color", Colors.Red);
         }
     }
@@ -228,6 +235,9 @@ public partial class Bench : Control
         placeButton = new Button { Text = "Place", ToggleMode = true };
         placeButton.Toggled += OnPlaceToggled;
         buttons.AddChild(placeButton);
+        outpostButton = new Button { Text = "Outpost", ToggleMode = true };
+        outpostButton.Toggled += OnOutpostToggled;
+        buttons.AddChild(outpostButton);
         buttons.AddChild(NewButton("Interface", ShowInterface));
         buttons.AddChild(NewButton("Back", () => StartMenu.ReturnFromBench(this)));
         lines.AddChild(buttons);
@@ -241,7 +251,7 @@ public partial class Bench : Control
     private void ShowInterface()
     {
         // A view that is open would go on being drawn behind the page.
-        if (target is not null || hands is not null || things is not null || place is not null)
+        if (target is not null || hands is not null || things is not null || place is not null || outpost is not null)
         {
             CloseTarget();
             ShowSingle();
@@ -358,6 +368,19 @@ public partial class Bench : Control
         }
     }
 
+    private void OnOutpostToggled(bool on)
+    {
+        if (on)
+        {
+            OpenOutpost(scripted: false);
+        }
+        else
+        {
+            CloseTarget();
+            ShowSingle();
+        }
+    }
+
     /// <summary>The detailed carbine in the figure's hands, in place of the bench's own view.</summary>
     private void OpenHands(bool scripted)
     {
@@ -392,7 +415,17 @@ public partial class Bench : Control
         view.GetParent().AddChild(place);
     }
 
-    /// <summary>Closes the view that is open in place of the bench's own: the detailed carbine's, on its own or in hands, the things', or the place's.</summary>
+    /// <summary>The outpost, in place of the bench's own view.</summary>
+    private void OpenOutpost(bool scripted)
+    {
+        Clear(SingleFrame);
+        view.Visible = false;
+        outpostButton.SetPressedNoSignal(true);
+        outpost = new OutpostPage(scripted);
+        view.GetParent().AddChild(outpost);
+    }
+
+    /// <summary>Closes the view that is open in place of the bench's own: the detailed carbine's, on its own or in hands, the things', the place's, or the outpost's.</summary>
     private void CloseTarget()
     {
         if (target is not null)
@@ -414,15 +447,18 @@ public partial class Bench : Control
         }
 
         place?.Free();
+        outpost?.Free();
         target = null;
         hands = null;
         things = null;
         place = null;
+        outpost = null;
         view.Visible = true;
         targetButton.SetPressedNoSignal(false);
         handsButton.SetPressedNoSignal(false);
         thingsButton.SetPressedNoSignal(false);
         placeButton.SetPressedNoSignal(false);
+        outpostButton.SetPressedNoSignal(false);
         OfferForms();
         Speak();
     }
