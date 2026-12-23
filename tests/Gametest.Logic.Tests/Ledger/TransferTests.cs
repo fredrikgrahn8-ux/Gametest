@@ -172,4 +172,57 @@ public class TransferTests
         Assert.False(LedgerAssets.IsThing(null));
         Assert.Throws<ArgumentOutOfRangeException>(() => LedgerAssets.Crate(0));
     }
+
+    [Fact]
+    public void TheWorldChargesAThingAccountWithCells() =>
+        Assert.Equal(BookOutcome.Booked, Transfer.Check(Make(from: "source:world-charged", to: "thing:7", amount: 10_000)));
+
+    [Theory]
+    [InlineData("ground", "thing:7")]
+    [InlineData("thing:7", "player:1")]
+    public void ACrateNeverMovesFromOrToAThingAccount(string from, string to) =>
+        Assert.Equal(BookOutcome.Invalid, Transfer.Check(new Transfer("k1", from, to, 1, "thing", "crate-7")));
+
+    [Fact]
+    public void AMisspeltChargeSourceIsUnknown() =>
+        Assert.Equal(BookOutcome.UnknownAccount, Transfer.Check(Make(from: "source:world-chargd", to: "thing:7")));
+
+    [Fact]
+    public void AThingAccountMayGiveCellsToAPlayer() =>
+        Assert.Equal(BookOutcome.Booked, Transfer.Check(Make(from: "thing:7", to: "player:1", amount: 5)));
+
+    [Fact]
+    public void ACellsTransferFromAThingToTheBurnedSinkIsBooked() =>
+        Assert.Equal(BookOutcome.Booked, Transfer.Check(Make(from: "thing:7", to: "sink:burned", amount: 5)));
+
+    [Fact]
+    public void AMisspeltBurnedSinkIsUnknown() =>
+        Assert.Equal(BookOutcome.UnknownAccount, Transfer.Check(Make(from: "thing:7", to: "sink:burnt", amount: 5)));
+
+    [Fact]
+    public void ACrateFromAPlayerToTheBurnedSinkIsBooked() =>
+        Assert.Equal(BookOutcome.Booked, Transfer.Check(new Transfer("k1", "player:1", "sink:burned", 1, "x", "crate-7")));
+
+    [Fact]
+    public void OreGoesBetweenASourceAThingAndASink()
+    {
+        Assert.Equal(BookOutcome.Booked, Transfer.Check(new("o1", "source:world-ore", "thing:1000000", 1000, "fill", "ore")));
+        Assert.Equal(BookOutcome.Booked, Transfer.Check(new("o2", "thing:1000000", "sink:lost", 100, "lost", "ore")));
+        Assert.Equal(BookOutcome.Booked, Transfer.Check(new("o3", "thing:1000000", "player:1", 100, "take", "ore")));
+    }
+
+    [Fact]
+    public void OreNeverLiesOnTheGround()
+    {
+        Assert.Equal(BookOutcome.Invalid, Transfer.Check(new("o1", "player:1", "ground", 5, "drop", "ore")));
+        Assert.Equal(BookOutcome.Invalid, Transfer.Check(new("o2", "ground", "player:1", 5, "take", "ore")));
+    }
+
+    [Fact]
+    public void MoreThanOneOreMoves()
+    {
+        Assert.Equal(BookOutcome.Booked, Transfer.Check(new("o1", "source:world-ore", "player:1", 100, "fill", "ore")));
+        Assert.Equal(BookOutcome.Invalid, Transfer.Check(new("c1", "player:1", "player:2", 2, "crate", "crate-1")));
+        Assert.Equal(BookOutcome.Booked, Transfer.Check(new("c2", "player:1", "player:2", 1, "crate", "crate-1")));
+    }
 }

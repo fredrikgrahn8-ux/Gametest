@@ -192,6 +192,53 @@ public class MemoryRegistryStoreTests
         Assert.Equal(2, await store.NextFenceAsync(CancellationToken.None));
     }
 
+    [Fact]
+    public async Task AReleaseIsWrittenBeforeTheTakersClaim()
+    {
+        var (store, _) = await StartedAsync();
+        await store.WriteOwnedAsync(1, 1, 5, [4, 7], CancellationToken.None);
+
+        Assert.True(await store.WriteOwnedAsync(2, 2, 6, [7], [new ClaimRelease(1, [7])], CancellationToken.None));
+
+        var history = await store.HistoryAsync(CancellationToken.None);
+        var (released, taken) = (history[^2], history[^1]);
+        Assert.Equal((1, 1L, 1L, false), (released.Server, released.Fence, released.CurrentFence, released.Replaced));
+        Assert.Equal([4], released.Players);
+        Assert.Equal(2, taken.Server);
+        Assert.Equal([7], taken.Players);
+        Assert.True(released.Seq < taken.Seq);
+        Assert.Equal([(1, 4, 1L, 5L), (2, 7, 2L, 6L)], store.Owned.OrderBy(o => o.Server));
+    }
+
+    [Fact]
+    public async Task ARefusedWriteReleasesNothing()
+    {
+        var (store, _) = await StartedAsync();
+        await store.WriteOwnedAsync(1, 1, 5, [4, 7], CancellationToken.None);
+        var before = await store.HistoryAsync(CancellationToken.None);
+
+        Assert.False(await store.WriteOwnedAsync(2, 1, 6, [7], [new ClaimRelease(1, [7])], CancellationToken.None));
+
+        Assert.Equal(before, await store.HistoryAsync(CancellationToken.None));
+        Assert.Equal([(1, 4, 1L, 5L), (1, 7, 1L, 5L)], store.Owned);
+    }
+
+    [Fact]
+    public async Task AReleaseOfAReplacedServerIsSkipped()
+    {
+        var (store, map) = await StartedAsync();
+        await store.WriteOwnedAsync(1, 1, 5, [4, 7], CancellationToken.None);
+        await store.SaveMapAsync(map with { Version = 9, Servers = [.. map.Servers.Select(s => s.Server == 1 ? s with { Replaced = true } : s)] }, CancellationToken.None);
+        var before = await store.HistoryAsync(CancellationToken.None);
+
+        Assert.True(await store.WriteOwnedAsync(2, 2, 9, [7], [new ClaimRelease(1, [7])], CancellationToken.None));
+
+        var history = await store.HistoryAsync(CancellationToken.None);
+        Assert.Equal(before.Count + 1, history.Count);
+        Assert.Equal(2, history[^1].Server);
+        Assert.Equal([7], history[^1].Players);
+    }
+
     private sealed class FixedClock(DateTimeOffset now) : TimeProvider
     {
         public DateTimeOffset Now { get; } = now;

@@ -1,5 +1,6 @@
 {
-  "handOversAtLeast": 15,
+  "handOversAtLeast": 40,
   "cellMovesAtLeast": 1,
-  "ledgerTransfersAtLeast": 200
+  "ledgerTransfersAtLeast": 200,
+  "secondsLostAtMost": 5
 }

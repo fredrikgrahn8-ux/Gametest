@@ -14,6 +14,12 @@ public interface ILedgerStore
     /// <summary>Books a transfer once; a thing booked to the ground lies at the place given, in the same booking.</summary>
     Task<BookOutcome> BookAsync(Transfer transfer, int xCm, int zCm, CancellationToken cancellationToken);
 
+    /// <summary>Books a transfer once, as the overload above, and records the cell server and fencing number that sent it.</summary>
+    Task<BookOutcome> BookAsync(Transfer transfer, int xCm, int zCm, BookedBy by, CancellationToken cancellationToken);
+
+    /// <summary>Records a transfer refused before it reached the ledger's rules, such as one <see cref="BookOutcome.Fenced"/>; nothing is booked.</summary>
+    Task RefuseAsync(Transfer transfer, BookOutcome outcome, BookedBy by, CancellationToken cancellationToken);
+
     /// <summary>The totals of the cells booked; things never change them.</summary>
     Task<LedgerSum> SumAsync(CancellationToken cancellationToken);
 
@@ -22,6 +28,12 @@ public interface ILedgerStore
 
     /// <summary>Every thing a player or the ground holds now, in asset order.</summary>
     Task<IReadOnlyList<ThingHolding>> ThingsAsync(CancellationToken cancellationToken);
+}
+
+/// <summary>The cell server that sent a booking and its fencing number; <see cref="None"/> for a booking from no cell server.</summary>
+public readonly record struct BookedBy(int Server, long Fence)
+{
+    public static readonly BookedBy None = new(0, 0);
 }
 
 /// <summary>A service module that answers the ledger's subjects, which the service host serves beside <c>hello</c>.</summary>

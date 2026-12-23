@@ -5,6 +5,7 @@ namespace Gametest.Rules.Tests;
 public partial class InputMapTests
 {
     private static readonly string[] LookActions = ["look_left", "look_right", "look_up", "look_down"];
+    private static readonly string[] ComboActions = ["way", "ability_1", "ability_2", "safely"];
 
     [GeneratedRegex("""Object\(InputEventJoypadButton,.*?"button_index":(\d+)""")]
     private static partial Regex JoypadButton();
@@ -32,7 +33,7 @@ public partial class InputMapTests
     [Fact]
     public void EveryActionHasAGamepadControl()
     {
-        foreach (var (action, events) in ClientProject.InputActions())
+        foreach (var (action, events) in ClientProject.InputActions().Where(a => !ComboActions.Contains(a.Key)))
         {
             Assert.True(GamepadControls(events).Count > 0, $"{action} has no gamepad control");
         }
@@ -82,10 +83,49 @@ public partial class InputMapTests
         Assert.Equal(["button 3"], GamepadControls(actions["channels"]));
     }
 
+    [Fact]
+    public void TheWayIsQAndHasNoPadControlOfItsOwn()
+    {
+        var actions = ClientProject.InputActions();
+        Assert.True(actions.ContainsKey("way"), "way is missing");
+        Assert.Contains("\"physical_keycode\":81,", actions["way"], StringComparison.Ordinal);
+        Assert.Empty(GamepadControls(actions["way"]));
+        Assert.Equal(["button 7"], GamepadControls(actions["run"]));
+        Assert.Equal(["button 15"], GamepadControls(actions["work"]));
+    }
+
+    [Fact]
+    public void TheSafelyKeyIsKAndHasNoPadControlOfItsOwn()
+    {
+        var actions = ClientProject.InputActions();
+        Assert.True(actions.ContainsKey("safely"), "safely is missing");
+        Assert.Contains("\"physical_keycode\":75,", actions["safely"], StringComparison.Ordinal);
+        Assert.Empty(GamepadControls(actions["safely"]));
+    }
+
+    [Fact]
+    public void TheAbilitiesAreTwoAndThreeWithThePadsDPadWhileWorking()
+    {
+        var actions = ClientProject.InputActions();
+        Assert.True(actions.ContainsKey("ability_1"), "ability_1 is missing");
+        Assert.True(actions.ContainsKey("ability_2"), "ability_2 is missing");
+        Assert.Contains("\"physical_keycode\":50,", actions["ability_1"], StringComparison.Ordinal);
+        Assert.Contains("\"physical_keycode\":51,", actions["ability_2"], StringComparison.Ordinal);
+        Assert.Empty(GamepadControls(actions["ability_1"]));
+        Assert.Empty(GamepadControls(actions["ability_2"]));
+        Assert.Equal(["button 13"], GamepadControls(actions["put_down"]));
+        Assert.Equal(["button 14"], GamepadControls(actions["give"]));
+        Assert.Equal(["button 15"], GamepadControls(actions["work"]));
+    }
+
     [Theory]
     [InlineData("pick_up", 69, "button 2")]
     [InlineData("put_down", 71, "button 13")]
     [InlineData("give", 82, "button 14")]
+    [InlineData("lamp", 76, "button 9")]
+    [InlineData("hand", 72, "button 0")]
+    [InlineData("wear", 85, "button 8")]
+    [InlineData("work", 70, "button 15")]
     public void TheBackpackActionsAreEGAndRWithTheirPadButtons(string action, int key, string button)
     {
         var actions = ClientProject.InputActions();

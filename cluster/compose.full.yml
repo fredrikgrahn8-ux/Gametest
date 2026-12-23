@@ -126,9 +126,13 @@ services:
     network_mode: host
     restart: "no"
     depends_on:
-      - nats
+      nats:
+        condition: service_started
+      postgres:
+        condition: service_healthy
     environment:
       MODULES: saving
+      REGISTRY: Host=127.0.0.1;Port=55432;Username=gametest;Database=gametest;GSS Encryption Mode=Disable
     volumes:
       - ./servicehost:/app:ro
     command: ["dotnet", "/app/Gametest.ServiceHost.dll"]
