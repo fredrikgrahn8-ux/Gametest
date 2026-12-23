@@ -24,16 +24,16 @@ internal sealed record LandQuality(PlaceAir Air)
     public float Shadows { get; init; } = 130;
 
     /// <summary>How many drops are in the air round the camera when it rains.</summary>
-    public int Drops { get; init; } = 4_000;
+    public int Drops { get; init; } = 7_000;
 
     /// <summary>What a look is drawn with; the old look is not drawn by this at all.</summary>
     public static LandQuality Of(LandLook look) => look switch
     {
-        LandLook.Cheap => new(PlaceAir.All[0]) { Blades = (4.5f, 18, 30), Stones = 72, Drops = 2_000, Shadows = 110 },
+        LandLook.Cheap => new(PlaceAir.All[0]) { Blades = (4.5f, 18, 30), Stones = 72, Drops = 3_000, Shadows = 110 },
         LandLook.Middle => new(PlaceAir.All[1]),
         _ => new(new PlaceAir("rich") { Contacts = true, Shadows = RenderingServer.ShadowQuality.SoftHigh, ShadowPoints = 8192, Edges = Viewport.Msaa.Msaa4X })
         {
-            Grass = new(0.145, 0.5), Blades = (9, 46, 100), Pebbles = (4.5f, 22), Stones = 170, Drops = 9_000, Shadows = 190,
+            Grass = new(0.145, 0.5), Blades = (9, 46, 100), Pebbles = (4.5f, 22), Stones = 170, Drops = 14_000, Shadows = 190,
         },
     };
 }

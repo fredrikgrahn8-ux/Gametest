@@ -14,6 +14,7 @@ uniform float stead_there = 1.0;
 uniform float wet = 0.0;
 uniform float raining = 0.0;
 uniform float misty = 0.0;
+uniform float misty_afar = 0.0;
 uniform vec3 mist_colour = vec3(0.5);
 uniform vec2 gusts_gone = vec2(0.0);
 uniform float windy = 1.0;

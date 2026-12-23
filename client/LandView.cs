@@ -28,6 +28,8 @@ internal sealed partial class LandView : Node3D
     private Camera3D camera = null!;
     private WorldEnvironment world = null!;
     private (SiloView Silo, CrateView Crates, BuoyView Buoys) plain;
+    private (TraceView Traces, BorderView Border) lying;
+    private ShaderMaterial? prints;
     private DirectionalLight3D sun = null!;
     private HighlandField chance = null!;
     private PlaceMaps? maps;
@@ -73,6 +75,9 @@ internal sealed partial class LandView : Node3D
     public void Meet(GroundView itsGround, Camera3D itsCamera, WorldEnvironment itsWorld, DirectionalLight3D itsSun, SiloView itsSilo, CrateView itsCrates, BuoyView itsBuoys) =>
         (ground, camera, world, sun, plain) = (itsGround, itsCamera, itsWorld, itsSun, (itsSilo, itsCrates, itsBuoys));
 
+    /// <summary>And what the match draws on the ground, which is to be seen where grass grows too.</summary>
+    public void Meet(TraceView traces, BorderView border) => lying = (traces, border);
+
     /// <summary>Everything made for it goes with it, also what is on its way.</summary>
     public override void _ExitTree()
     {
@@ -85,6 +90,7 @@ internal sealed partial class LandView : Node3D
         maps?.Dispose();
         (things, air, plants, surface, light, maps) = (null, null, null, null, null, null);
         read = [];
+        prints?.Dispose();
         closed.Dispose();
     }
 
@@ -274,6 +280,13 @@ internal sealed partial class LandView : Node3D
         IsShown = Look != LandLook.Old;
         surface.Show(IsShown);
         light.Show(IsShown ? LandQuality.Of(Look) : null);
+        if (lying.Traces is not null)
+        {
+            prints ??= new ShaderMaterial { Shader = WornSurfaces.ShaderAt("res://materials/land_trace.gdshader") };
+            lying.Traces.Dress = IsShown ? prints : null;
+            lying.Border.SeeOver(IsShown ? (float)LandGrowth.HighestMetres : 0);
+        }
+
         if (!IsShown)
         {
             clothes.Undress();

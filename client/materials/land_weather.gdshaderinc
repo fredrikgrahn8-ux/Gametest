@@ -61,7 +61,7 @@ Weathered weather_on(Weathered dry, vec3 at_, float from_here, vec3 facing, vec3
 		}
 	}
 	// Mist lies in the hollows, and is seen as a veil from some way off.
-	now.mist = misty * ramp(-0.05, 0.42, of.x + 0.3 * lump.w) * ramp(10.0, 120.0, from_here) * 0.75;
+	now.mist = misty_afar * ramp(-0.05, 0.42, of.x + 0.3 * lump.w) * ramp(10.0, 120.0, from_here) * 0.75;
 	now.tone *= 1.0 - now.mist;
 	return now;
 }

@@ -16,6 +16,7 @@ const float ENDS = 230.0;
 
 varying vec3 at;
 varying float thick;
+varying flat float clear_of_eye; // 0 when the eye itself is as low as the mist: then one looks along it, and would see its edge as a line
 
 float height_at(vec2 place) {
 	return textureLod(ground_high, land_at(place), 0.0).r;
@@ -28,6 +29,7 @@ void vertex() {
 	float around = (height_at(place.xz + vec2(26.0, 0.0)) + height_at(place.xz - vec2(26.0, 0.0)) + height_at(place.xz + vec2(0.0, 26.0)) + height_at(place.xz - vec2(0.0, 26.0))) * 0.25;
 	float drifts = textureLod(chance, (place.xz - gusts_gone * 0.5) / 96.0, 0.0).y;
 	thick = clamp((around - here) * 0.55 + 0.16 + 0.5 * (drifts - 0.5), 0.0, MIST_METRES) * min(misty * 1.4, 1.0);
+	clear_of_eye = smoothstep(MIST_METRES + 0.05, MIST_METRES + 0.75, CAMERA_POSITION_WORLD.y - height_at(CAMERA_POSITION_WORLD.xz));
 	place.y = here + thick;
 	at = place;
 	VERTEX = (VIEW_MATRIX * vec4(place, 1.0)).xyz;
@@ -41,5 +43,5 @@ void fragment() {
 	float away = length(VERTEX);
 	float veil = 1.0 - exp(-reach * 0.55 * (0.35 + 1.3 * smoothstep(0.3, 0.7, torn)));
 	ALBEDO = mist_colour * (0.96 + 0.12 * torn);
-	ALPHA = min(misty * 1.4, 1.0) * 0.72 * veil * smoothstep(0.02, 0.3, thick) * smoothstep(0.6, 4.0, away) * (1.0 - smoothstep(0.7 * ENDS, 0.97 * ENDS, away));
+	ALPHA = min(misty * 1.4, 1.0) * 0.72 * veil * smoothstep(0.02, 0.3, thick) * smoothstep(0.6, 6.0, away) * clear_of_eye * (1.0 - smoothstep(0.7 * ENDS, 0.97 * ENDS, away));
 }

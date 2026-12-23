@@ -28,16 +28,16 @@ void vertex() {
 	float away = distance(place, CAMERA_POSITION_WORLD);
 	vec3 way = normalize(falls);
 	vec3 side = normalize(cross(way, normalize(CAMERA_POSITION_WORLD - place)));
-	float broad = max(0.0011, 0.6 * pixel * away);
+	float broad = max(0.0014, 0.6 * pixel * away);
 	float thread = mix(0.22, 0.5, UV2.y);
 	place += side * (UV.x - 0.5) * 2.0 * broad + way * (UV.y - 0.5) * thread;
 	across = UV.x * 2.0 - 1.0;
 	along = UV.y;
 	// Thinner than a pixel it is drawn a pixel broad and so much fainter; and none is seen at the box's end, nor before one's eyes.
-	seen = step(fract(chance_.x * 37.0 + chance_.z * 91.0), raining) * min(0.0011 / broad, 1.0) * smoothstep(0.35, 1.3, away) * (1.0 - smoothstep(5.5, 8.0, away));
+	seen = step(fract(chance_.x * 37.0 + chance_.z * 91.0), raining) * min(0.0014 / broad, 1.0) * smoothstep(0.35, 1.3, away) * (1.0 - smoothstep(5.5, 8.0, away));
 	VERTEX = (VIEW_MATRIX * vec4(place, 1.0)).xyz;
 }
 
 void fragment() {
-	ALBEDO = light_in * seen * (1.0 - across * across) * smoothstep(0.0, 0.25, along) * smoothstep(1.0, 0.6, along) * 0.75;
+	ALBEDO = light_in * seen * (1.0 - across * across) * smoothstep(0.0, 0.25, along) * smoothstep(1.0, 0.6, along) * 0.95;
 }

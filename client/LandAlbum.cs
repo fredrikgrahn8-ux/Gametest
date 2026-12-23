@@ -25,6 +25,8 @@ internal sealed partial class LandAlbum : Node3D
     private readonly SiloView silo = new() { Name = "Silo" };
     private readonly CrateView crates = new() { Name = "Crates" };
     private readonly BuoyView buoys = new() { Name = "Buoys" };
+    private readonly TraceView traces = new() { Name = "Traces" };
+    private readonly BorderView border = new() { Name = "Border" };
     private readonly LandView land;
     private readonly List<Player> people = [];
     private WorldEnvironment world = null!;
@@ -50,6 +52,9 @@ internal sealed partial class LandAlbum : Node3D
         AddChild(crates);
         AddChild(buoys);
         land.Meet(ground, camera, world, sun, silo, crates, buoys);
+        AddChild(traces);
+        AddChild(border);
+        land.Meet(traces, border);
         _ = Draw();
     }
 
@@ -116,6 +121,8 @@ internal sealed partial class LandAlbum : Node3D
         var state = Given(words, "silo");
         silo.Visible = state != "none";
         land.ShowSilo(SiloState.Named.FirstOrDefault(s => s.Name == state).State ?? SiloState.Closed);
+        traces.ShowMarks(new TracesNear(turn, words.Contains("prints") ? Prints(words) : []), OnGround);
+        border.Replace(words.Contains("border") ? [Line(words)] : [], 1990, (x, z) => ground.Drawn(x, ground.DrawnHeight((int)(x * 100), (int)(z * 100)) + 0.04f, z));
         crates.ShowThings(new ThingsNear(++turn, Given(words, "things") == "none" ? [] : Things(words)), OnGround);
         land.Hurry(now.Day, now.Weather);
         for (var frame = 0; frame < FramesToSettle || !land.IsReady; frame++)
@@ -157,13 +164,26 @@ internal sealed partial class LandAlbum : Node3D
 
         // The rules' heading is from the drawn north that is the other way round: a compass is easier to write.
         var pose = Gametest.Rules.Camera.CameraRig.Pose(
-            feet.X, feet.Y, feet.Z, 180 - heading, Number(Given(words, "aside") ?? "0"), Number(Given(words, "pitch") ?? "12"), Number(Given(words, "distance") ?? "4.2"),
+            feet.X, feet.Y, feet.Z, 180 - heading, Number(Given(words, "aside") ?? "0"), Given(words, "pitch") is { } pitch ? Number(pitch) : Gametest.Rules.Camera.CameraRig.DefaultPitchDegrees, Given(words, "distance") is { } distance ? Number(distance) : Gametest.Rules.Camera.CameraRig.DefaultDistanceMetres,
             (x, z) => ground.DrawnSurface((float)x, (float)z).Height, CameraSettings.GroundClearanceMetres);
         camera.Position = new Vector3((float)pose.X, (float)pose.Y, (float)pose.Z);
         camera.LookAt(new Vector3((float)pose.LookX, (float)pose.LookY, (float)pose.LookZ), Vector3.Up);
     }
 
     private Vector3 OnGround(int xCm, int zCm) => ground.Drawn(xCm / 100f, ground.DrawnHeight(xCm, zCm), zCm / 100f);
+
+    /// <summary>A trail ahead of the player, for a look at prints in grass.</summary>
+    private static TraceMark[] Prints(string[] words)
+    {
+        var (heading, at) = (Number(words[5]) * Math.PI / 180, words[4].Split(',').Select(Number).ToArray());
+        return [.. Enumerable.Range(1, 40).Select(i => new TraceMark((int)(100 * (at[0] + (0.75 * i * Math.Sin(heading)))), (int)(100 * (at[1] + (0.75 * i * Math.Cos(heading)) + 1.1 + (i % 2 * 0.2))), (short)(100 * (180 - Number(words[5]))), (byte)(100 - (2 * i))))];
+    }
+
+    private static BorderSegment Line(string[] words)
+    {
+        var x = (int)(100 * (Number(words[4].Split(',')[0]) - 3));
+        return new BorderSegment(x, -200_000, x, 200_000);
+    }
 
     /// <summary>What lies before the silo in the presets, or <c>things=kind,ahead,right;...</c> before the player.</summary>
     private static ThingSeen[] Things(string[] words)

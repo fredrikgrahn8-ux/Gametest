@@ -187,6 +187,9 @@ internal sealed class LandLight : IDisposable
         air.FogSkyAffect = now.FogDensity > 0.01f ? 1 : 0;
         air.FogAerialPerspective = 0.7f * (1 - now.Overcast);
         sky.Tell("overcast", now.Overcast);
+        // Rain's cloud is so thick that less light comes down through it.
+        air.FogLightEnergy *= 1 - (0.42f * now.Rain);
+        air.AmbientLightEnergy *= 1 - (0.12f * now.Rain);
         var haze = air.FogLightColor.SrgbToLinear() * air.FogLightEnergy;
         sky.Tell("overcast_colour", new Vector3(haze.R, haze.G, haze.B));
         maps.TellAll("wet", now.Wet);
@@ -195,6 +198,8 @@ internal sealed class LandLight : IDisposable
         Misty = Math.Max(now.Mist, 0.55f * Math.Clamp((2 * sky.Low) - 1, 0, 1));
         Haze = new Vector3(haze.R, haze.G, haze.B);
         maps.TellAll("misty", Misty);
+        // What the evening brings lies in the sheet alone: spread over the far ground it would shine there like water.
+        maps.TellAll("misty_afar", now.Mist);
         maps.TellAll("mist_colour", new Vector3(haze.R, haze.G, haze.B));
         maps.TellAll("windy", now.Wind);
     }

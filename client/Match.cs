@@ -307,6 +307,7 @@ public partial class Match : Node3D
             land = new LandView(LandLooks.Asked(OS.GetCmdlineUserArgs()));
             AddChild(land);
             land.Meet(ground, camera, GetNode<WorldEnvironment>("Environment"), sun, silo, crates, buoys);
+            land.Meet(traces, border);
         }
 
         controlsLine = new Label
