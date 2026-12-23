@@ -760,49 +760,7 @@ public sealed class CellHost
         if (!cratesPlaced)
         {
             cratesPlaced = true;
-            foreach (var (id, xCm, zCm, _) in preset.Crates)
-            {
-                bookings.Add(ThingBookings.Place(id, xCm, zCm), now);
-            }
-
-            if (preset.Crates.Count > 0)
-            {
-                await log.WriteLineAsync($"places {preset.Crates.Count.ToString(CultureInfo.InvariantCulture)} crates in the ledger").ConfigureAwait(false);
-            }
-
-            var charged = 0;
-            var chargedWh = 0L;
-            foreach (var (id, chargeWh) in preset.Charges)
-            {
-                if (chargeWh >= 1)
-                {
-                    bookings.Add(ThingBookings.Charge(id, chargeWh), now);
-                    charged++;
-                    chargedWh += chargeWh;
-                }
-            }
-
-            if (charged > 0)
-            {
-                await log.WriteLineAsync($"charges {charged.ToString(CultureInfo.InvariantCulture)} cells with {chargedWh.ToString(CultureInfo.InvariantCulture)} Wh in the ledger").ConfigureAwait(false);
-            }
-
-            // The silo is filled once: every cell server with the silo sends it, the first is booked, the rest are Duplicate.
-            if (cell.Silo)
-            {
-                bookings.Add(ThingBookings.FillSilo(), now);
-                await log.WriteLineAsync($"fills the silo with {Silo.Ore.ToString(CultureInfo.InvariantCulture)} ore in the ledger").ConfigureAwait(false);
-            }
-
-            if (cell.Outpost)
-            {
-                foreach (var booking in OutpostBookings.AtStart())
-                {
-                    bookings.Add(booking, now);
-                }
-
-                await log.WriteLineAsync($"the buyer starts with {OutpostText.Cells(Gametest.Logic.Outposts.Buyer.TreasuryWh)} in the ledger, and {OutpostText.Cells(Gametest.Logic.Outposts.FoundryOrder.PayWh)} are set aside for the foundry's order").ConfigureAwait(false);
-            }
+            await BookTheStartAsync(now).ConfigureAwait(false);
         }
 
         if (LedgerTrial)
@@ -837,6 +795,55 @@ public sealed class CellHost
             await log.WriteLineAsync(string.Create(
                 CultureInfo.InvariantCulture,
                 $"burn: booked {cell.LumpsBooked} lumps, {cell.BurnedWh} Wh, refused {cell.LumpsRefused}")).ConfigureAwait(false);
+        }
+    }
+
+    // What the world starts with, booked once however many cell servers send it: the crates, the charges, the silo's ore and
+    // what lies at the outpost.
+    private async Task BookTheStartAsync(long now)
+    {
+        foreach (var (id, xCm, zCm, _) in preset.Crates)
+        {
+            bookings.Add(ThingBookings.Place(id, xCm, zCm), now);
+        }
+
+        if (preset.Crates.Count > 0)
+        {
+            await log.WriteLineAsync($"places {preset.Crates.Count.ToString(CultureInfo.InvariantCulture)} crates in the ledger").ConfigureAwait(false);
+        }
+
+        var charged = 0;
+        var chargedWh = 0L;
+        foreach (var (id, chargeWh) in preset.Charges)
+        {
+            if (chargeWh >= 1)
+            {
+                bookings.Add(ThingBookings.Charge(id, chargeWh), now);
+                charged++;
+                chargedWh += chargeWh;
+            }
+        }
+
+        if (charged > 0)
+        {
+            await log.WriteLineAsync($"charges {charged.ToString(CultureInfo.InvariantCulture)} cells with {chargedWh.ToString(CultureInfo.InvariantCulture)} Wh in the ledger").ConfigureAwait(false);
+        }
+
+        // The silo is filled once: every cell server with the silo sends it, the first is booked, the rest are Duplicate.
+        if (cell.Silo)
+        {
+            bookings.Add(ThingBookings.FillSilo(), now);
+            await log.WriteLineAsync($"fills the silo with {Silo.Ore.ToString(CultureInfo.InvariantCulture)} ore in the ledger").ConfigureAwait(false);
+        }
+
+        if (cell.Outpost)
+        {
+            foreach (var booking in OutpostBookings.AtStart())
+            {
+                bookings.Add(booking, now);
+            }
+
+            await log.WriteLineAsync($"the buyer starts with {OutpostText.Cells(Gametest.Logic.Outposts.Buyer.TreasuryWh)} in the ledger, and {OutpostText.Cells(Gametest.Logic.Outposts.FoundryOrder.PayWh)} are set aside for the foundry's order").ConfigureAwait(false);
         }
     }
 
@@ -1450,25 +1457,9 @@ public sealed class CellHost
                             }
                         }
                     }
-                    else if (fromClient is SellOre)
+                    else if (TakeAtOutpost(envelope.PlayerId, fromClient, turn, toPlayers))
                     {
-                        Deal(envelope.PlayerId, cell.TrySell(envelope.PlayerId, new BookedBy(server, fence), turn), toPlayers);
-                    }
-                    else if (fromClient is MoveLocker locker)
-                    {
-                        Act(envelope.PlayerId, cell.TryMoveLocker(envelope.PlayerId, locker.ThingId, locker.Out, turn), toPlayers, turn);
-                    }
-                    else if (fromClient is AtBank bank)
-                    {
-                        Act(envelope.PlayerId, cell.TryBank(envelope.PlayerId, bank.Ask, turn), toPlayers, turn);
-                    }
-                    else if (fromClient is TakeOrder)
-                    {
-                        Deal(envelope.PlayerId, cell.TryTakeOrder(envelope.PlayerId, new BookedBy(server, fence), turn), toPlayers);
-                    }
-                    else if (fromClient is DeliverOre)
-                    {
-                        Deal(envelope.PlayerId, cell.TryDeliver(envelope.PlayerId, new BookedBy(server, fence), turn), toPlayers);
+                        // A press at one of the outpost's places, or one that did nothing there.
                     }
                     else if (fromClient is DoSafely ask)
                     {
@@ -1560,6 +1551,32 @@ public sealed class CellHost
                 }
 
                 break;
+        }
+    }
+
+    // A press at the outpost: the counter, the board, the locker or the bank. False for any other message.
+    private bool TakeAtOutpost(int playerId, IMessage fromClient, uint turn, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
+    {
+        var by = new BookedBy(server, fence);
+        switch (fromClient)
+        {
+            case SellOre:
+                Deal(playerId, cell.TrySell(playerId, by, turn), toPlayers);
+                return true;
+            case TakeOrder:
+                Deal(playerId, cell.TryTakeOrder(playerId, by, turn), toPlayers);
+                return true;
+            case DeliverOre:
+                Deal(playerId, cell.TryDeliver(playerId, by, turn), toPlayers);
+                return true;
+            case MoveLocker locker:
+                Act(playerId, cell.TryMoveLocker(playerId, locker.ThingId, locker.Out, turn), toPlayers, turn);
+                return true;
+            case AtBank bank:
+                Act(playerId, cell.TryBank(playerId, bank.Ask, turn), toPlayers, turn);
+                return true;
+            default:
+                return false;
         }
     }
 
