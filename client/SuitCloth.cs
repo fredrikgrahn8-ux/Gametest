@@ -1,3 +1,4 @@
+using Gametest.Rules.Bodies;
 using Godot;
 
 namespace Gametest.Client;
@@ -5,11 +6,11 @@ namespace Gametest.Client;
 /// <summary>
 /// Moves what hangs loose on a suit: the skirt of a coat, in strips of two bones each, and the bag. Each strip hangs down whichever way the hips lean, is pushed out by
 /// the leg that is behind it, is carried by the wind and by how fast its wearer goes, and swings a little before it is still. It is worked out and not simulated: a leg
-/// never goes through the cloth, whatever the frames do.
+/// never goes through the cloth, whatever the frames do. And where an elbow, a knee or a hip is bent it gives the cloth the shape that it lies in there.
 /// </summary>
 public partial class SuitCloth : SkeletonModifier3D
 {
-    // How stiff the swing is, and how soon it dies: a waxed coat is heavy.
+    // How stiff the swing is, and how soon it dies: a coat is heavy.
     private const float Pull = 70f;
     private const float Damping = 9f;
     private const float LongestStep = 1f / 30;
@@ -36,6 +37,7 @@ public partial class SuitCloth : SkeletonModifier3D
         [(false, 0.15f, 0.118f), (false, 0.4f, 0.116f), (false, 0.7f, 0.108f), (false, 0.97f, 0.102f), (true, 0.3f, 0.096f), (true, 0.6f, 0.084f), (true, 0.85f, 0.074f)];
 
     private readonly List<Strip> strips = [];
+    private readonly List<Joint> joints = [];
     private readonly int[] legBones = new int[6];
     private readonly Vector3[] legs = new Vector3[14];
     private Basis hipsRest;
@@ -78,9 +80,31 @@ public partial class SuitCloth : SkeletonModifier3D
         begun = false;
     }
 
+    /// <summary>Takes up the shapes that the cloth has at bent joints; to be called again when a suit is changed.</summary>
+    internal void Shape(Skeleton3D skeleton, IEnumerable<(MeshInstance3D Part, IReadOnlyList<SuitBend> Bends)> parts)
+    {
+        joints.Clear();
+        foreach (var (part, bends) in parts)
+        {
+            foreach (var bend in bends)
+            {
+                if (part.FindBlendShapeByName(bend.Shape) is var shape and >= 0)
+                {
+                    joints.Add(new Joint(skeleton, part, shape, bend));
+                }
+            }
+        }
+    }
+
     public override void _ProcessModificationWithDelta(double delta)
     {
-        if (strips.Count == 0 || GetSkeleton() is not { } skeleton)
+        if (GetSkeleton() is not { } skeleton)
+        {
+            return;
+        }
+
+        joints.ForEach(j => j.Follow(skeleton));
+        if (strips.Count == 0)
         {
             return;
         }
@@ -170,6 +194,55 @@ public partial class SuitCloth : SkeletonModifier3D
             var before = i == skirt.Count / 2 ? null : skirt[(i + skirt.Count - 1) % skirt.Count];
             var after = i == (skirt.Count / 2) - 1 ? null : skirt[(i + 1) % skirt.Count];
             skirt[i].Beside(before, after, SuitCloth.Beside);
+        }
+    }
+
+    /// <summary>A shape of one part, and the joint that it follows.</summary>
+    private sealed class Joint
+    {
+        // Less of a change than this is not seen, and is not told.
+        private const float Seen = 0.01f;
+
+        private readonly MeshInstance3D part;
+        private readonly int shape;
+        private readonly SuitBend bend;
+        private readonly int above;
+        private readonly int joint;
+        private readonly int below;
+        private readonly Vector3 hang;
+        private float told = -1;
+
+        public Joint(Skeleton3D skeleton, MeshInstance3D part, int shape, SuitBend bend)
+        {
+            (this.part, this.shape, this.bend) = (part, shape, bend);
+            var side = bend.Shape[^1] == 'l' ? "Left" : "Right";
+            var limb = bend.Shape[..^2] switch
+            {
+                "elbow" => (side + "UpperArm", side + "LowerArm", side + "Hand"),
+                "knee" => (side + "UpperLeg", side + "LowerLeg", side + "Foot"),
+                "hip" => ("Hips", side + "UpperLeg", side + "LowerLeg"),
+                _ => throw new FormatException($"there is no joint for the shape '{bend.Shape}'"),
+            };
+            (above, joint, below) = (skeleton.FindBone(limb.Item1), skeleton.FindBone(limb.Item2), skeleton.FindBone(limb.Item3));
+            // A thigh is bent from straight down, and not from the way to the middle of the hips.
+            hang = limb.Item1 == "Hips" ? skeleton.GetBoneGlobalRest(above).Basis.Inverse() * Vector3.Down : Vector3.Zero;
+        }
+
+        public void Follow(Skeleton3D skeleton)
+        {
+            if (!part.IsVisibleInTree())
+            {
+                return;
+            }
+
+            var from = skeleton.GetBoneGlobalPose(above);
+            var at = skeleton.GetBoneGlobalPose(joint).Origin;
+            var before = hang == Vector3.Zero ? at - from.Origin : from.Basis * hang;
+            var much = (float)bend.At(Mathf.RadToDeg(before.AngleTo(skeleton.GetBoneGlobalPose(below).Origin - at)));
+            if (Mathf.Abs(much - told) > Seen)
+            {
+                part.SetBlendShapeValue(shape, told = much);
+            }
         }
     }
 

@@ -12,18 +12,50 @@ public class SuitMeasuresTests
         Assert.Equal(new SuitMeasures(0.018, 0.21, 1.67, -0.05, -0.17), read);
     }
 
+    [Fact]
+    public void AShapeComesAsItsJointIsBent()
+    {
+        var bends = SuitMeasures.Read("""{"sole": 0.018, "back": 0.21, "hat": [1.67, -0.05, -0.17], "bends": {"elbow_l": [60, 100], "knee_r": [10, 100]}}""").Bends;
+
+        Assert.Equal(["elbow_l", "knee_r"], bends.Select(b => b.Shape));
+        Assert.Equal(0, bends[0].At(20), 6);
+        Assert.Equal(0.5, bends[0].At(80), 6);
+        Assert.Equal(1, bends[0].At(140), 6);
+    }
+
+    [Fact]
+    public void TheLampHasAPlaceAndAWay()
+    {
+        var read = SuitMeasures.Read("""{"sole": 0.018, "back": 0.21, "hat": [1.67, -0.05, -0.17], "lamp": [0.1, 1.3, 0.2, 0, -0.5, 0.9]}""");
+
+        Assert.Equal([0.1, 1.3, 0.2, 0, -0.5, 0.9], read.Lamp);
+    }
+
+    [Fact]
+    public void AShapeThatIsCutWhereTheJointIsStraighterComesTheOtherWay()
+    {
+        var bend = new SuitBend("elbow_r", 90, 40);
+
+        Assert.Equal(0, bend.At(120), 6);
+        Assert.Equal(0.5, bend.At(65), 6);
+        Assert.Equal(1, bend.At(20), 6);
+    }
+
     [Theory]
     [InlineData("not a file")]
     [InlineData("{}")]
     [InlineData("""{"sole": 0.018, "back": 0.21, "hat": [1.67]}""")]
     [InlineData("""{"sole": 0.4, "back": 0.21, "hat": [1.67, -0.05, -0.17]}""")]
     [InlineData("""{"sole": 0.018, "back": 0, "hat": [1.67, -0.05, -0.17]}""")]
+    [InlineData("""{"sole": 0.018, "back": 0.21, "hat": [1.67, -0.05, -0.17], "bends": {"elbow_l": [60, 61]}}""")]
+    [InlineData("""{"sole": 0.018, "back": 0.21, "hat": [1.67, -0.05, -0.17], "bends": {"elbow_l": [60]}}""")]
+    [InlineData("""{"sole": 0.018, "back": 0.21, "hat": [1.67, -0.05, -0.17], "lamp": [0.1, 1.3, 0.2]}""")]
     public void SaysNoToAnythingElse(string json) => Assert.Throws<FormatException>(() => SuitMeasures.Read(json));
 
     [Theory]
     [InlineData("woman")]
     [InlineData("man")]
-    public void TheWaxedCoatIsCutForBoth(string who)
+    public void TheCoatIsCutForBoth(string who)
     {
         var read = SuitMeasures.Read(File.ReadAllText(RepoFile($"client/suits/{who}_coat.json")));
 

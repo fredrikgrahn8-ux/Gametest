@@ -51,6 +51,10 @@ internal static class FigureChoice
         Slider(more, "wet", worn.State.Wet, v => Change(now with { State = now.State with { Wet = v } }));
         Slider(more, "mud", worn.State.Mud, v => Change(now with { State = now.State with { Mud = v } }));
         Slider(more, "wind", worn.State.Wind.Length() / 12, v => Change(now with { State = now.State with { Wind = new Vector3(0.9f, 0, 0.44f) * v * 12 } }));
+        var lamp = new CheckBox { Text = "lamp", FocusMode = Control.FocusModeEnum.None };
+        lamp.SetPressedNoSignal(worn.State.IsLampLit);
+        lamp.Toggled += on => Change(now with { State = now.State with { IsLampLit = on } });
+        more.AddChild(lamp);
         var slots = new GridContainer { Columns = 2, MouseFilter = Control.MouseFilterEnum.Ignore };
         more.AddChild(slots);
         foreach (var slot in Suit.Slots)

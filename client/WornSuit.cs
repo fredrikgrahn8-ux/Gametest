@@ -25,6 +25,7 @@ internal sealed class WornSuit : IPersonDress
     private readonly Dictionary<Suit, ShaderMaterial> materials = [];
     private readonly List<(MeshInstance3D Mesh, string Kind, Mesh Whole)> own;
     private readonly Node3D root;
+    private BoneAttachment3D? lamp;
     private SuitState state = SuitState.Usual;
 
     private WornSuit(PlaceholderBody body)
@@ -57,6 +58,7 @@ internal sealed class WornSuit : IPersonDress
 
             state = value;
             Cloth.Wind = value.Wind;
+            Light();
             foreach (var material in materials.Values)
             {
                 Show(material);
@@ -105,6 +107,10 @@ internal sealed class WornSuit : IPersonDress
             Add(suit, [.. asked.Where(a => a.Value == suit && !Slots.ContainsKey(a.Key)).Select(a => a.Key)]);
         }
 
+        Cloth.Shape(skeleton, parts.SelectMany(p => p.Value.Select(mesh => (mesh, Slots[p.Key].MeasuresFor(body.Who).Bends))));
+        lamp?.Free();
+        lamp = Slots.TryGetValue(GearSlot.Harness, out var harness) ? Lamp(harness.MeasuresFor(body.Who).Lamp) : null;
+        Light();
         Cover();
     }
 
@@ -176,6 +182,29 @@ internal sealed class WornSuit : IPersonDress
         root.Position = new Vector3(0, Slots.TryGetValue(GearSlot.Boots, out var boots) ? (float)boots.MeasuresFor(body.Who).Sole : 0, 0);
     }
 
+    /// <summary>The light of the lamp on the carrying strap: out of its pane, down and ahead, and no other way.</summary>
+    private BoneAttachment3D? Lamp(IReadOnlyList<double> told)
+    {
+        if (told.Count == 0)
+        {
+            return null;
+        }
+
+        Vector3 Told(int i) => new((float)told[i], (float)told[i + 1], (float)told[i + 2]);
+        var held = new BoneAttachment3D { Name = nameof(Lamp), BoneName = "UpperChest" };
+        skeleton.AddChild(held);
+        var light = new SpotLight3D
+        {
+            LightColor = new Color(1f, 0.90f, 0.74f), LightEnergy = 3.2f, SpotRange = 14, SpotAngle = 34, SpotAngleAttenuation = 0.8f, SpotAttenuation = 1.1f, ShadowEnabled = true,
+            DistanceFadeEnabled = true, DistanceFadeBegin = 60, DistanceFadeLength = 20, DistanceFadeShadow = 25,
+        };
+        held.AddChild(light);
+        light.Transform = skeleton.GetBoneGlobalRest(skeleton.FindBone("UpperChest")).AffineInverse() * new Transform3D(Basis.LookingAt(Told(3)), Told(0) + (0.01f * Told(3)));
+        return held;
+    }
+
+    private void Light() => lamp?.Visible = state.IsLampLit;
+
     private ShaderMaterial Of(Suit suit)
     {
         if (materials.TryGetValue(suit, out var known))
@@ -198,5 +227,6 @@ internal sealed class WornSuit : IPersonDress
         material.SetShaderParameter("wet", state.Wet);
         material.SetShaderParameter("mud", state.Mud);
         material.SetShaderParameter("wind", state.Wind);
+        material.SetShaderParameter("lamp", state.IsLampLit ? 1f : 0f);
     }
 }

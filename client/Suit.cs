@@ -11,8 +11,8 @@ internal sealed record Suit(string Word, string Shown)
 
     private readonly Dictionary<Figure, SuitMeasures> measures = [];
 
-    /// <summary>The waxed coat with a soft hat, for one who is mostly outdoors.</summary>
-    public static Suit Coat { get; } = new("coat", "waxed coat");
+    /// <summary>The long coat and half cape with a hat, for one who is mostly outdoors.</summary>
+    public static Suit Coat { get; } = new("coat", "long coat");
 
     /// <summary>All of them.</summary>
     public static IReadOnlyList<Suit> All { get; } = [Coat];
