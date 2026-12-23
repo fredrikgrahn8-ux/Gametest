@@ -291,14 +291,14 @@ public sealed partial class Cell
     /// </summary>
     public int SiloOre { get; private set; } = Gametest.Logic.Work.Silo.Ore;
 
-    /// <summary>Losses of ore settled as booked (a resent Duplicate counts as booked), in ore.</summary>
+    /// <summary>Losses of ore settled as booked (a Duplicate is the same loss booked before), in ore.</summary>
     public int OreLostBooked { get; private set; }
 
     /// <summary>Losses of ore settled with a refusal.</summary>
     public int OreLossesRefused { get; private set; }
 
     // The losses of the last counting Work call and its turn, until OreLosses takes them; then the losses on their way.
-    private (uint Turn, List<(int PlayerId, int Step, int Ore)> Losses)? unbookedLosses;
+    private (uint Turn, List<(int Step, int Ore)> Losses)? unbookedLosses;
     private readonly Dictionary<string, int> oreLosses = [];
 
     /// <summary>
@@ -788,7 +788,7 @@ public sealed partial class Cell
         Disturbed = disturbed;
         HandsChanged = hands;
         SafelyChanged = safely;
-        unbookedLosses = (turn, [.. finished.Where(f => f.OreLost >= 1).Select(f => (f.PlayerId, f.Step, f.OreLost))]);
+        unbookedLosses = (turn, [.. finished.Where(f => f.OreLost >= 1).Select(f => (f.Step, f.OreLost))]);
         Taken = taken;
         unbookedTakes = (turn, taken);
         return sent;
@@ -889,7 +889,7 @@ public sealed partial class Cell
     /// <see cref="ThingBookings.LoseOre"/> for each step it finished that cost ore, in order. Each is on its way until
     /// <see cref="SettleOre"/>. None for another turn, nor twice for one.
     /// </summary>
-    public IReadOnlyList<BookRequest> OreLosses(uint turn, int server, long fence)
+    public IReadOnlyList<BookRequest> OreLosses(uint turn)
     {
         if (unbookedLosses is not { } unbooked || unbooked.Turn != turn)
         {
@@ -898,9 +898,9 @@ public sealed partial class Cell
 
         unbookedLosses = null;
         List<BookRequest> booked = [];
-        foreach (var (playerId, step, ore) in unbooked.Losses)
+        foreach (var (step, ore) in unbooked.Losses)
         {
-            var booking = ThingBookings.LoseOre(playerId, step, ore, server, fence, turn);
+            var booking = ThingBookings.LoseOre(step, ore);
             oreLosses[booking.Key] = ore;
             booked.Add(booking);
         }
@@ -910,18 +910,18 @@ public sealed partial class Cell
 
     /// <summary>
     /// The ledger's answer to a loss of ore: the ore when <paramref name="key"/> is a loss on its way, which then leaves
-    /// flight; null otherwise, also for a loss already settled. A Booked answer, or a Duplicate of a
-    /// <paramref name="resent"/> key, adds the ore to <see cref="OreLostBooked"/>; any other adds one to
-    /// <see cref="OreLossesRefused"/>. The silo's ore is not given back either way (Ruling 8).
+    /// flight; null otherwise, also for a loss already settled. A Booked answer, or a Duplicate, which is this loss
+    /// booked before (its key names only the silo and the step), adds the ore to <see cref="OreLostBooked"/>; any other adds
+    /// one to <see cref="OreLossesRefused"/>. The silo's ore is not given back either way (Ruling 8).
     /// </summary>
-    public int? SettleOre(string key, BookOutcome outcome, bool resent = false)
+    public int? SettleOre(string key, BookOutcome outcome)
     {
         if (key is null || !oreLosses.Remove(key, out var ore))
         {
             return null;
         }
 
-        if (outcome == BookOutcome.Booked || (outcome == BookOutcome.Duplicate && resent))
+        if (outcome is BookOutcome.Booked or BookOutcome.Duplicate)
         {
             OreLostBooked += ore;
         }

@@ -536,12 +536,12 @@ public class LedgerCountsTests
         LedgerEntryRow[] oreEntries =
         [
             new("fill-silo-ore", "source:world-ore", -1000, "ore"), new("fill-silo-ore", "thing:1000000", 1000, "ore"),
-            new("lose-ore-1-3-0-7-1200", "thing:1000000", -100, "ore"), new("lose-ore-1-3-0-7-1200", "sink:lost", 100, "ore"),
+            new("lose-ore-1000000-3", "thing:1000000", -100, "ore"), new("lose-ore-1000000-3", "sink:lost", 100, "ore"),
         ];
         LedgerTransferRow[] oreTransfers =
         [
             new("fill-silo-ore", "source:world-ore", "thing:1000000", 1000, "ore"),
-            new("lose-ore-1-3-0-7-1200", "thing:1000000", "sink:lost", 100, "ore"),
+            new("lose-ore-1000000-3", "thing:1000000", "sink:lost", 100, "ore"),
         ];
         LedgerBalanceRow[] oreBalances = [B("source:world-ore", -1000, "ore"), B("thing:1000000", 900, "ore"), B("sink:lost", 100, "ore")];
 

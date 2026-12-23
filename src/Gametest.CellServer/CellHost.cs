@@ -450,9 +450,10 @@ public sealed class CellHost
 
                 // So is a loss of ore from the silo; refused, the ore is not given back (Ruling 8).
                 var oreBooked = outcome == BookOutcome.Booked || (outcome == BookOutcome.Duplicate && resent);
-                if (cell.SettleOre(reply.Key, outcome, resent) is { } ore)
+                // A Duplicate is the same loss booked before, by a server that fell after it.
+                if (cell.SettleOre(reply.Key, outcome) is { } ore)
                 {
-                    thing = true;
+                    thing = outcome != BookOutcome.Duplicate;
                     if (oreBooked)
                     {
                         log.WriteLine(string.Create(CultureInfo.InvariantCulture, $"ore: {ore} ore lost from the silo booked"));
@@ -776,7 +777,7 @@ public sealed class CellHost
 
         // The ore the silo lost this turn, one booking at most per member; added whatever the room, as the outbox
         // drops what passes its maximum anyway.
-        foreach (var loss in cell.OreLosses(turn, server, fence))
+        foreach (var loss in cell.OreLosses(turn))
         {
             bookings.Add(loss, now);
         }
