@@ -17,9 +17,8 @@ Every new thing has got a key and a line of text of its own. The owner: "as easy
 
 Made plainer on 23 December 2026, after two readers who had never played:
 
-- **Danger has an arrow and a word** ("on your right"), inside the margin. A wedge on the window's edge looked cut off, and like a button for the next page.
+- **Danger has an arrow and a word** ("on your right"). A wedge on the window's edge looked cut off, and like a button for the next page.
 - **Alt stands once.** The line over the resting dots says what they are and ends with "hold", right over the one Alt key.
-- **A countdown says what the two answers do**: the key stops it for good; it runs only while one works, and letting go of E pauses it.
 - **The percentage at a target** is said to be the share of full damage and not the chance to hit. Whether the target is a friend or an enemy is not said, since neither the rules nor the client know it.
 - **While the alarm sounds** the card says how far the alarm is heard, and not the work.
 - **The darkening is softer**: it follows the letters and has no edge of its own.
@@ -41,6 +40,25 @@ In the match, from 23 December 2026 (part 2):
 - **A player beside you is no news**: "sees you" is said of players farther than 20 m away, and of buoys.
 - **In a window narrower than 16 to 10** the sizes follow the area and not the height, so that as little is covered.
 
+After the first review and a third reader, 23 December 2026:
+
+- **The danger comes first.** A countdown's headline is what is about to happen, with its seconds and how far it is heard;
+  under it a line of blocks that go out one by one, so that it does not look like the line of how far the work has come;
+  then the cause, if there is one ("the breaching tool is not packed"); and last the way out, with the only orange key.
+- **A hold of E never carries over to a comrade's step.** The server gives a step to whoever holds when its hand lets go,
+  and starts it over. So the hold ends at a step that a comrade has or has begun, and a new press is needed, on a card
+  that says that it starts over. With a comrade at the silo no screen promises that the work waits.
+- **One lesson at a time.** The line over the dots waits while a card or a danger explains itself, and the list of steps
+  waits during a countdown and at the lift, where only the card counts. Alt has all of it.
+- **1 takes the tool out during a countdown**, with E held, since letting go of E is what can lose the step.
+- **One noun, "the ore tank"**, on the card and in the list. The rules and the old screen keep "vessel".
+- **At most two facts under a title.** The way, with what it costs, has a line of its own beside the wheel's key.
+- **Who notices the player is always at the top in the middle**, with the arrow beside the words, and what the game says
+  for a moment is under it. This changes rule 6 below, which had the danger at the edge that it comes from.
+- **Alt is shown only where it gives something**, and what is gone never fades through what has come in its place.
+- **A silent server**: nothing is counted further than it has told, and nobody is said to see or aim. A lost connection says
+  that the game must be started again, since nothing in it connects by itself.
+
 ## The eight rules (to be the owner's own words in `look/gui.md`)
 
 1. The thing first, the screen last. What can be seen on the thing is not written on the screen.
@@ -48,7 +66,7 @@ In the match, from 23 December 2026 (part 2):
 3. Nothing is hidden without a trace. What rests leaves a small mark where it lives, and one key shows more about all that is shown.
 4. One thing at a time: at most one card, and at most three things in all.
 5. Orange means "do this now", on things and on the screen. Never as an ornament.
-6. Fixed places. Doing: bottom middle. Abilities: bottom right. Danger: at the edge it comes from.
+6. Fixed places. Doing: bottom middle. Abilities: bottom right. Danger: top middle, with an arrow to where it comes from.
 7. Text and a line. No boxes, frames, glow or patterns. A soft darkening behind the text is all there is behind it.
 8. Colour is never alone. What colour says is also said by a word, a form or a place.
 
