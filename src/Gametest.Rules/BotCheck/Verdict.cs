@@ -117,8 +117,13 @@ public static class Verdict
             lines.Add(Invariant($"bot check: things: crates {ledger.ThingsMade}, picked up {ledger.ThingsPickedUp}, given {ledger.ThingsGiven}, put down {ledger.ThingsPutDown}"));
             lines.Add(Invariant($"bot check: cells: things charged {ledger.ThingsCharged}, holding {ledger.ChargeWh} Wh, in things never made {ledger.ChargeInNothing}"));
             lines.Add(Invariant(
-                $"bot check: burned: {ledger.BurnedWh} Wh in {ledger.BurnLumps} lumps from {ledger.ThingsBurned} things, {ledger.ThingsRunDown} run down; charged {ledger.ChargedWh} - burned {ledger.BurnedWh} = held {ledger.HeldWh} Wh, ")
+                $"bot check: burned: {ledger.BurnedWh} Wh in {ledger.BurnLumps} lumps from {ledger.ThingsBurned} things, {ledger.ThingsRunDown} run down; charged {ledger.ChargedWh} - burned {ledger.BurnedWh} = held {ledger.HeldWh} Wh{Accounts(ledger.Flow)}, ")
                 + (ledger.BurnHolds ? "holds" : "off"));
+            if (ledger.DealsBooked + ledger.DealsRefused > 0)
+            {
+                lines.Add(Invariant($"bot check: deals: booked {ledger.DealsBooked}, refused {ledger.DealsRefused}"));
+            }
+
             if (saved is not null)
             {
                 lines.Add(Invariant($"bot check: saved: {saved.Players} of {figures.BotsConnected} players, by {saved.Servers} cell servers"));
@@ -377,4 +382,10 @@ public static class Verdict
             : throw new InvalidDataException($"The floors have no {name} that is a whole number of at least {least}.");
 
     private static string Invariant(FormattableString text) => text.ToString(CultureInfo.InvariantCulture);
+
+    // What the accounts hold, and what was put into them, once there is any.
+    private static string Accounts(CellFlow flow) =>
+        flow.InAccountsWh == 0 && flow.HandedInWh == 0 && flow.PutInWh == 0
+            ? string.Empty
+            : Invariant($"; put in {flow.PutInWh}, taken out {flow.TakenOutWh}, handed in {flow.HandedInWh}, on accounts {flow.InAccountsWh}");
 }

@@ -81,8 +81,23 @@ public sealed record LedgerCounts(LedgerSum Sum, int OneSided, int BalancesDiffe
     /// <summary>The totals of ore, as <see cref="Sum"/> has those of cells: Exists from the stored balances, Sourced and Sunk from the entries.</summary>
     public LedgerSum Ore { get; init; }
 
-    /// <summary>Whether what was charged less what was burned is what the things hold.</summary>
-    public bool BurnHolds => ChargedWh - BurnedWh == HeldWh;
+    /// <summary>Every Wh, in things and on accounts: where it came from and where it is.</summary>
+    public CellFlow Flow { get; init; }
+
+    /// <summary>The booked deals: sales, takes of the order, deliveries, and cells handed in and out at the bank.</summary>
+    public int DealsBooked { get; init; }
+
+    /// <summary>The refused deals, but the Duplicates.</summary>
+    public long DealsRefused { get; init; }
+
+    /// <summary>What the key of a deal starts with.</summary>
+    public static IReadOnlyList<string> DealPrefixes { get; } = ["sell-", "take-order-", "deliver-", "deposit-", "withdraw-"];
+
+    /// <summary>
+    /// Whether what was charged less what was burned is what the things hold, with what was handed in at the bank, and
+    /// whether every Wh put into the world and not gone out of it is in a thing or on an account.
+    /// </summary>
+    public bool BurnHolds => ChargedWh - BurnedWh - Flow.HandedInWh == HeldWh && Flow.Holds && Flow.ThingsHold;
 
     /// <summary>
     /// Counts the ledger. Every figure is per asset: an account's cells and its things are apart. The sum is of cells only:
@@ -248,6 +263,8 @@ public sealed record LedgerCounts(LedgerSum Sum, int OneSided, int BalancesDiffe
             ThingsBurned = burns.Select(t => t.From).Where(from => from.StartsWith(ThingPrefix, StringComparison.Ordinal)).Distinct(StringComparer.Ordinal).Count(),
             ThingsRunDown = chargedAccounts.Count(account => stored.GetValueOrDefault((account, LedgerAssets.Cells)) == 0),
             HeldWh = heldWh,
+            Flow = CellFlow.Of(transfers, balances),
+            DealsBooked = transfers.Select(t => t.Key).Distinct(StringComparer.Ordinal).Count(k => DealPrefixes.Any(p => k.StartsWith(p, StringComparison.Ordinal))),
             ThingsPutDown = thingKeys.Count(k => k.StartsWith(DropPrefix, StringComparison.Ordinal)),
         };
     }

@@ -61,8 +61,18 @@ internal static class LedgerReader
             refused = reader.GetInt64(1);
         }
 
+        long dealsRefused;
+        await using (var command = new NpgsqlCommand(
+            "SELECT count(*) FROM ledger_rejected WHERE outcome <> @duplicate AND key LIKE ANY (@deals)", connection, transaction))
+        {
+            // A deal is refused under its first leg's asset, which is ore or a thing, never cells.
+            command.Parameters.AddWithValue("duplicate", DuplicateOutcome);
+            command.Parameters.AddWithValue("deals", LedgerCounts.DealPrefixes.Select(p => p + "%").ToArray());
+            dealsRefused = Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken), System.Globalization.CultureInfo.InvariantCulture);
+        }
+
         await transaction.CommitAsync(cancellationToken);
-        return LedgerCounts.Count(entries, transfers, balances, duplicates, refused);
+        return LedgerCounts.Count(entries, transfers, balances, duplicates, refused) with { DealsRefused = dealsRefused };
     }
 
     /// <summary>
