@@ -120,7 +120,7 @@ internal sealed class OutpostLights : IDisposable
         {
             var size = lamp.Sort switch
             {
-                OutpostLampSort.Beacon => new Vector2(1.5f, 17), OutpostLampSort.Flood => new Vector2(1.7f, 11), OutpostLampSort.Room => new Vector2(0.6f, 1), _ => new Vector2(0.9f, 4),
+                OutpostLampSort.Beacon => new Vector2(1.5f, 10), OutpostLampSort.Flood => new Vector2(1.7f, 5), OutpostLampSort.Room => new Vector2(0.6f, 1), _ => new Vector2(0.9f, 4),
             };
             var (at, way) = (new Vector3(lamp.At.X, lamp.At.Y, lamp.At.Z), new Vector3(lamp.Way.X, lamp.Way.Y, lamp.Way.Z));
             // Which way its strip lies, half a turn at the most, and half of its length, two metres at the most.
