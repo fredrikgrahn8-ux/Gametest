@@ -2101,7 +2101,7 @@ public sealed partial class Cell
                 continue;
             }
 
-            var clear = ground is null || Sightline.Clear(ground, at.XCm, at.ZCm, site.XCm, site.ZCm);
+            var clear = (ground is null || Sightline.Clear(ground, at.XCm, at.ZCm, site.XCm, site.ZCm)) && !Behind(at, site.XCm, site.ZCm);
             var noticed = Perceiving.Perceives(site.Strengths, distanceCm, clear, conditions);
             if (noticed != Channels.None)
             {
@@ -2288,6 +2288,7 @@ public sealed partial class Cell
                 CarriedLoad.SpeedCmPerSecond(FootSpeeds.RunCmPerSecond, carriedG),
                 [],
                 StepCheck.LongestTakeUpClientTurns);
+            verdict = verdict == StepVerdict.Taken && EndsInSolid(saved.State, message.State) ? StepVerdict.Blocked : verdict;
             if (verdict != StepVerdict.Taken)
             {
                 refusal = Refusals(playerId).Refuse(verdict, Turn, playerId, new PutBack(saved.LastTurn ?? 0, saved.State));
@@ -2364,7 +2365,7 @@ public sealed partial class Cell
             credited,
             Protocol.Protocol.ClientTurnsPerSecond,
             CarriedLoad.SpeedCmPerSecond(FootSpeeds.RunCmPerSecond, carriedG),
-            []);
+            Solids.Obstacles);
         if (verdict == StepVerdict.Stale && message.State.XCm == from.XCm && message.State.ZCm == from.ZCm)
         {
             return null;
@@ -2840,6 +2841,7 @@ public sealed partial class Cell
     /// For <see cref="AimedShot.ShowsForTurns"/> turns from the shot's turn the shooter counts as running, to the others'
     /// perception and to locks on it.
     /// </para>
+    /// A shot at a target behind something solid is fired and hits that: its damage is 0.
     /// In a world with the outpost no shot is fired by, or at, anyone in town (<see cref="BarredFromShooting"/>).
     /// </summary>
     public Shot? Fire(int shooterId)
@@ -2865,7 +2867,7 @@ public sealed partial class Cell
         }
 
         shooter.ShotTurn = shotTurn;
-        var damage = AimedShot.Damage(held.Quality);
+        var damage = Behind(shooter.State, target.State.XCm, target.State.ZCm) ? 0 : AimedShot.Damage(held.Quality);
         if (members.TryGetValue(held.Target, out var hit))
         {
             return new Shot(shooterId, held.Target, damage, Hit(held.Target, hit, shooterId, damage));
@@ -2964,7 +2966,8 @@ public sealed partial class Cell
             return Channels.None;
         }
 
-        var clear = ground is null || Sightline.Clear(ground, sensor.XCm, sensor.ZCm, member.State.XCm, member.State.ZCm);
+        var clear = (ground is null || Sightline.Clear(ground, sensor.XCm, sensor.ZCm, member.State.XCm, member.State.ZCm))
+            && !Behind(member.State, sensor.XCm, sensor.ZCm);
         return Sensing.Notices(sensor, strengths, distanceCm, clear, CurrentConditions());
     }
 
@@ -2983,9 +2986,9 @@ public sealed partial class Cell
 
         var inRange = Seen()
             .Where(o => o.PlayerId != markerId)
-            .Select(o => (o.PlayerId, Distance: DistanceCm(marker.State, o.State)))
+            .Select(o => (o.PlayerId, o.State, Distance: DistanceCm(marker.State, o.State)))
             .Where(o => SensorLock.InMarkRange(o.Distance))
-            .Where(o => o.Distance <= Perceiving.NearCm || marker.Perceives(o.PlayerId))
+            .Where(o => IsNear(marker.State, o.State) || marker.Perceives(o.PlayerId))
             .ToList();
         if (inRange.Count == 0)
         {
@@ -3079,7 +3082,7 @@ public sealed partial class Cell
                 LoadKg = 0,
                 HeardBy = 0,
             };
-            if (shown.Marked || shown.WarnPercent > 0 || distanceCm <= Perceiving.NearCm || receiver.Perceives(o.PlayerId))
+            if (shown.Marked || shown.WarnPercent > 0 || IsNear(receiver.State, o.State) || receiver.Perceives(o.PlayerId))
             {
                 yield return shown;
             }
@@ -3124,6 +3127,11 @@ public sealed partial class Cell
         if (Perceiving.Perceives(strengths, distanceCm, true, CurrentConditions()) == Channels.None)
         {
             return Channels.None;
+        }
+
+        if (Behind(receiver.State, other.State.XCm, other.State.ZCm))
+        {
+            return Perceiving.Heard(strengths, distanceCm, CurrentConditions());
         }
 
         var clear = ground is null
@@ -3214,7 +3222,7 @@ public sealed partial class Cell
                 continue;
             }
 
-            if (locksCutByHit.Contains(markerId))
+            if (locksCutByHit.Contains(markerId) || Behind(members[markerId].State, target.State.XCm, target.State.ZCm))
             {
                 continue;
             }

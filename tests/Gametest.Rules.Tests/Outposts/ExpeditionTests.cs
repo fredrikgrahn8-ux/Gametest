@@ -5,6 +5,7 @@ using Gametest.Logic.Things;
 using Gametest.Logic.Work;
 using Gametest.Rules.Ledger;
 using Gametest.Rules.Protocol;
+using Gametest.Rules.Tests.Solids;
 
 namespace Gametest.Rules.Tests.Outposts;
 
@@ -263,15 +264,19 @@ public class ExpeditionTests
             Assert.Contains(thing, Cell(player).CarriedBy(player));
         }
 
-        // Both walk in a straight line to a place; every step of theirs is taken.
+        // Both walk the shortest way to a place, past what is solid; every step of theirs is taken.
         public void WalkBoth(State to, int cmPerSecond, State? other = null)
         {
-            var goal = new Dictionary<int, State> { [1] = to, [2] = other ?? to };
-            while (goal.Any(g => at[g.Key] != g.Value))
+            var ways = new Dictionary<int, Queue<State>> { [1] = new(FootWay.Between(at[1], to)), [2] = new(FootWay.Between(at[2], other ?? to)) };
+            while (ways.Values.Any(w => w.Count > 0))
             {
-                foreach (var (player, target) in goal)
+                foreach (var (player, way) in ways.Where(w => w.Value.Count > 0))
                 {
-                    at[player] = Step(at[player], target, cmPerSecond / 5);
+                    at[player] = Step(at[player], way.Peek(), cmPerSecond / 5);
+                    if (at[player] == way.Peek())
+                    {
+                        way.Dequeue();
+                    }
                 }
 
                 Run(2);

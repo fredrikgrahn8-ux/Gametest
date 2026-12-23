@@ -1018,7 +1018,7 @@ public partial class Match : Node3D
 
     /// <summary>
     /// The client's prediction of the server's step check: a step whose line from the last state sent crosses or ends on
-    /// ground the server would refuse (water, a slope over 45°) is undone, and the body only falls where it stood. An
+    /// ground the server would refuse (water, a slope over 45°, a solid thing) is undone, and the body only falls where it stood. An
     /// honest player so stops at the water's edge and at a cliff instead of being put back.
     /// </summary>
     private void KeepOnAllowedGround(Vector3 before, float fall)
@@ -1028,12 +1028,13 @@ public partial class Match : Node3D
             return;
         }
 
+        KeepBesideSolids(before);
         var toXCm = ground.WorldCm(body.GlobalPosition.X);
         var toZCm = ground.WorldCm(body.GlobalPosition.Z);
         // WorldCm keeps a place inside the world, so a body past its end is looked for here: nothing carries it there.
         var pastTheEnd = Math.Abs(body.GlobalPosition.X + ground.DrawShift) > GroundView.InsideCm / 100f
             || Math.Abs(body.GlobalPosition.Z + ground.DrawShift) > GroundView.InsideCm / 100f;
-        if (!pastTheEnd && StepGuard.Allows(Ground.SmallWorld, lastSent.XCm, lastSent.ZCm, toXCm, toZCm))
+        if (!pastTheEnd && StepGuard.Allows(Ground.SmallWorld, lastSent.XCm, lastSent.ZCm, toXCm, toZCm, Solids))
         {
             stoppedAtEdge = false;
             return;

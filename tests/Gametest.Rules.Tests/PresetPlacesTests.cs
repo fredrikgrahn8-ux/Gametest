@@ -35,6 +35,27 @@ public class PresetPlacesTests
         }
     }
 
+    // A place inside the silo lets one walk out, but nobody should have to begin there; a body is 30 cm wide to each side.
+    [Fact]
+    public void NoPlaceOfAPresetWithTheSiloIsInsideIt()
+    {
+        var checkedPlaces = 0;
+        foreach (var file in Directory.GetFiles(PresetsDirectory(), "*.json"))
+        {
+            var preset = Preset.Parse(File.ReadAllText(file));
+            for (var join = 0; join < 40 && preset.Silo; join++, checkedPlaces++)
+            {
+                var place = preset.PlaceFor(join);
+                var solid = Gametest.Logic.Work.Silo.Solid;
+                Assert.False(
+                    place.XCm > solid.MinXCm - 30 && place.XCm < solid.MaxXCm + 30 && place.ZCm > solid.MinZCm - 30 && place.ZCm < solid.MaxZCm + 30,
+                    $"{Path.GetFileName(file)} place {join} at ({place.XCm}, {place.ZCm}) is in the silo");
+            }
+        }
+
+        Assert.NotEqual(0, checkedPlaces);
+    }
+
     [Fact]
     public void ThePlacesBeyondAPresetsListStayPassableToo()
     {
