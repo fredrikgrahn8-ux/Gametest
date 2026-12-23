@@ -12,11 +12,6 @@ internal sealed class PlaceThings : IDisposable
     /// <summary>How far the silo is turned, in radians: see <see cref="HighlandStead.SiloTurn"/>.</summary>
     public const float SiloTurn = (float)HighlandStead.SiloTurn * MathF.PI / 180;
 
-    // How much wider than the hole the soot is, and how far out from the front it is laid: over what the flame has bent there.
-    private const float SootWide = 1.35f;
-    private const float SootOut = 0.012f;
-    private const float GloomOut = -0.05f;
-
     private readonly Node parent;
     private readonly PlaceGround ground;
     private readonly ImageTexture3D chance;
@@ -28,11 +23,7 @@ internal sealed class PlaceThings : IDisposable
     private readonly List<Node3D> crates = [];
     private readonly ArrayMesh bankForm;
     private readonly MeshInstance3D banks;
-    private readonly ImageTexture soot;
-    private readonly QuadMesh sheetForm = new() { Size = Vector2.One };
-    private readonly StandardMaterial3D sooted;
-    private readonly GradientTexture2D shade = new() { Gradient = new Gradient { Colors = [new Color(0, 0, 0, 0), Colors.Black], Offsets = [0.35f, 0.75f] }, Width = 4, Height = 64, FillFrom = Vector2.Zero, FillTo = new Vector2(0, 1) };
-    private readonly StandardMaterial3D gloomy;
+    private readonly SiloSoot soot;
     private CancellationTokenSource? wanted;
 
     /// <summary>Only the earth is there before <see cref="Show"/> is done.</summary>
@@ -42,12 +33,7 @@ internal sealed class PlaceThings : IDisposable
         bankForm = MeshAdapter.ToArrayMesh(work.Banks);
         banks = new MeshInstance3D { Name = "Banks", Mesh = bankForm, MaterialOverride = ground.Gathered, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         parent.AddChild(banks);
-        using var image = Image.CreateFromData(HighlandSoot.Wide, HighlandSoot.High, false, Image.Format.Rgba8, work.Soot);
-        image.GenerateMipmaps();
-        soot = ImageTexture.CreateFromImage(image);
-        gloomy = new StandardMaterial3D { AlbedoTexture = shade, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
-        ShowNight(0);
-        sooted = new StandardMaterial3D { AlbedoTexture = soot, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, Roughness = 1, MetallicSpecular = 0.1f };
+        soot = new SiloSoot(work.Soot);
     }
 
     /// <summary>What shades the ground, but for the silo.</summary>
@@ -112,10 +98,6 @@ internal sealed class PlaceThings : IDisposable
         crate?.Dispose();
         banks.Free();
         bankForm.Dispose();
-        sooted.Dispose();
-        gloomy.Dispose();
-        shade.Dispose();
-        sheetForm.Dispose();
         soot.Dispose();
         GC.KeepAlive(shaders);
     }
@@ -133,11 +115,7 @@ internal sealed class PlaceThings : IDisposable
         surfaces.AddTo(node, wear, ground.Gathered);
         if (isCut)
         {
-            foreach (var hole in SiloForm.CutHoles)
-            {
-                node.AddChild(SootOver(hole));
-                node.AddChild(GloomIn(hole));
-            }
+            soot.AddTo(node);
         }
 
         Drop();
@@ -174,38 +152,8 @@ internal sealed class PlaceThings : IDisposable
         }
     }
 
-    /// <summary>It is so far into the night, 0 to 1: the light plate low down in the open casing sees next to nothing of the sky, and would else shine white there.</summary>
-    public void ShowNight(float night) => gloomy.AlbedoColor = new Color(1, 1, 1, 0.84f * night);
-
-    /// <summary>
-    /// Soot on the front round one of the holes: a thin sheet a finger's breadth before it. The engine's own way of laying one picture over another cost all the picture two milliseconds.
-    /// </summary>
-    private MeshInstance3D SootOver(System.Numerics.Vector3[] hole)
-    {
-        var (_, size) = Lies(hole);
-        var (wide, high) = (SootWide * size.X, SootWide * size.X * HighlandSoot.High / HighlandSoot.Wide);
-        return Sheet("Soot", hole, sooted, new Vector2(wide, high), (size.Y / 2) + (((float)HighlandSoot.Over - 0.5f) * high), SootOut);
-    }
-
-    /// <summary>The dark in one of the holes, a little way in.</summary>
-    private MeshInstance3D GloomIn(System.Numerics.Vector3[] hole) => Sheet("Gloom", hole, gloomy, 0.98f * Lies(hole).Size, 0, GloomOut);
-
-    /// <summary>The middle of a hole, turned so that x runs along the front and z out of it; and how wide and high the hole is.</summary>
-    private static (Transform3D Middle, Vector2 Size) Lies(System.Numerics.Vector3[] hole)
-    {
-        var (least, most) = (new Vector3(hole.Min(p => p.X), hole.Min(p => p.Y), hole.Min(p => p.Z)), new Vector3(hole.Max(p => p.X), hole.Max(p => p.Y), hole.Max(p => p.Z)));
-        var middle = (least + most) / 2;
-        var isAlongX = Math.Abs(middle.Z) > Math.Abs(middle.X);
-        var way = isAlongX ? new Vector3(0, 0, Math.Sign(middle.Z)) : new Vector3(Math.Sign(middle.X), 0, 0);
-        return (new Transform3D(new Basis(Vector3.Up.Cross(way), Vector3.Up, way), middle), new Vector2(isAlongX ? most.X - least.X : most.Z - least.Z, most.Y - least.Y));
-    }
-
-    /// <summary>A sheet along the front that a hole is in, so far over the hole's middle and so far out from the front.</summary>
-    private MeshInstance3D Sheet(string name, System.Numerics.Vector3[] hole, Material material, Vector2 size, float up, float @out) => new()
-    {
-        Name = name, Mesh = sheetForm, MaterialOverride = material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-        Transform = Lies(hole).Middle * new Transform3D(Basis.FromScale(new Vector3(size.X, size.Y, 1)), new Vector3(0, up, @out)),
-    };
+    /// <summary>It is so far into the night, 0 to 1.</summary>
+    public void ShowNight(float night) => soot.ShowNight(night);
 
     private void Drop()
     {

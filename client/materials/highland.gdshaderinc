@@ -4,11 +4,39 @@
 uniform sampler2D chance : filter_linear_mipmap, repeat_enable;
 // HighlandShade's map: how much of a low sun each place on the ground sees past the ground itself. It covers a square this far out from the middle.
 uniform sampler2D sunlit : filter_linear, repeat_disable;
+#ifdef LAND
+// The rules' own ground in the match (client/LandView.cs gives the values): its middle along x and z, and how far out it goes; the silo's middle; and how much of what the torch has done there is shown.
+uniform vec3 land = vec3(0.0, 0.0, 2000.0);
+uniform vec2 stead = vec2(0.0);
+uniform float burnt_here = 1.0;
+uniform float stead_there = 1.0;
+// The weather: how wet all of it is, how hard it rains, how thick the mist lies in the hollows and its colour, and how far the wind's gusts have gone.
+uniform float wet = 0.0;
+uniform float raining = 0.0;
+uniform float misty = 0.0;
+uniform vec3 mist_colour = vec3(0.5);
+uniform vec2 gusts_gone = vec2(0.0);
+uniform float windy = 1.0;
+#else
 const float SUNLIT_METRES = 320.0;
+const vec2 stead = vec2(0.0);
+const float burnt_here = 1.0;
+const float stead_there = 1.0;
+const float windy = 1.0;
+#endif
 // HighlandMarks' map: worn bare, burnt, left in peace, and dark under what lies there; and how much of it is shown.
 uniform sampler2D marks : filter_linear, repeat_disable;
 uniform float marked = 0.0;
 const float MARKS_METRES = 64.0;
+
+// Where a place on the ground is on the maps that cover all of it.
+vec2 land_at(vec2 place) {
+#ifdef LAND
+	return (place - land.xy) / (2.0 * land.z) + 0.5;
+#else
+	return place / (2.0 * SUNLIT_METRES) + 0.5;
+#endif
+}
 
 // The way that the wind goes, over the land.
 const vec2 WIND = vec2(0.92, 0.39);
@@ -25,7 +53,7 @@ uniform float clouds_take = 0.0;
 uniform float sun_here = 1.0;
 
 float sun_past_the_ground(vec2 at) {
-	return textureLod(sunlit, at / (2.0 * SUNLIT_METRES) + 0.5, 0.0).r;
+	return textureLod(sunlit, land_at(at), 0.0).r;
 }
 
 // How much of the sun a place sees, past the ground's own hills and the clouds. HighlandWeather has the same for the clouds.
@@ -36,10 +64,16 @@ float sun_over(vec2 at) {
 
 // How strong the wind is at a place now, 0 to 1: its gusts go over the land.
 float gust_over(vec2 at) {
+#ifdef LAND
+	vec4 gusts = textureLod(chance, (at - gusts_gone) / 71.0, 0.0);
+	return (gusts.x * 0.75 + gusts.y * 0.45) * windy;
+#else
 	vec4 gusts = textureLod(chance, (at - WIND * TIME * 4.2) / 71.0, 0.0);
 	return gusts.x * 0.75 + gusts.y * 0.45;
+#endif
 }
 
+#ifndef LAND
 // The old way over the plain (HighlandWay has the same): from where it goes to where, and how far it bends to one side between. How worn it is at a place, from which way over a pixel is wide.
 const vec2 WAY_FROM = vec2(-6.0, -7.6);
 const vec2 WAY_TO = vec2(-241.0, 69.0);
@@ -55,3 +89,23 @@ float way_worn(vec2 at, float wide) {
 	float wheel = (1.0 - smoothstep(0.12, 0.36 + wide, abs(aside - 0.98))) * 0.36 / (0.36 + 0.5 * wide);
 	return step(0.0, share) * step(share, 1.0) * wheel;
 }
+#else
+// The old way across the rules' ground (LandWay has the same numbers): how far north it is at a place so far east.
+const float WAY_PAST = -7.3;
+const vec2 WAY_BENDS = vec2(9.0, 75.0);
+const vec2 WAY_LARGE = vec2(26.0, 171.0);
+const vec2 WAY_SMALL = vec2(9.0, 61.0);
+
+float way_worn(vec2 at, float wide) {
+	float from = at.x - stead.x;
+	float north = stead.y + WAY_PAST + smoothstep(WAY_BENDS.x, WAY_BENDS.y, abs(from)) * (WAY_LARGE.x * sin(from / WAY_LARGE.y) + WAY_SMALL.x * sin(from / WAY_SMALL.y));
+	float aside = abs(at.y - north);
+	// Two wheels; and where a pixel is wider than the way, as much of it as they take up.
+	return (1.0 - smoothstep(0.12, 0.36 + wide, abs(aside - 0.98))) * 0.36 / (0.36 + 0.5 * wide);
+}
+
+// A number of chance for each cell of a grid.
+float cell_chance(vec2 cell) {
+	return fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+}
+#endif

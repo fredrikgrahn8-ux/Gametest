@@ -92,5 +92,8 @@ void sky() {
 		vec3 falls = light * max(sun.y, 0.0) + mix(top, rim, 0.45) * shines;
 		colour = mix(colour, ground * falls, ramp(0.0, 0.06, -high));
 	}
+	if (overcast > 0.0) {
+		colour = mix(colour, grey_along(EYEDIR) * (high > 0.0 ? 1.0 : 0.4), overcast);
+	}
 	COLOR = colour;
 }
