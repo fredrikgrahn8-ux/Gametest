@@ -6,7 +6,7 @@ namespace Gametest.Client;
 /// <summary>
 /// Pictures and times of the outpost without anybody at the bench: <c>--bench=outpost --outpost-album=&lt;folder&gt;</c>. A line makes a picture: <c>name air time place</c>, where the place is one of
 /// <see cref="OutpostVisit.Spots"/> or <c>way:&lt;0 to 1&gt;</c>. After that can come: <c>look=x,height,z,round,up,metres</c>, from where the camera looks, the height over the ground; <c>size=1920x1080</c>; <c>alone</c>, without the
-/// figure; <c>rain</c>; <c>hide=name</c>, which takes away all nodes whose names begin so, to see what they cost; and <c>measure</c>, which prints what a frame takes and the memory. <c>--outpost-list=&lt;file&gt;</c> gives other lines.
+/// figure; <c>rain</c>; <c>spreads</c>, where what is bright spreads as it does in the match; <c>hide=name</c>, which takes away all nodes whose names begin so, to see what they cost; and <c>measure</c>, which prints what a frame takes and the memory. <c>--outpost-list=&lt;file&gt;</c> gives other lines.
 /// </summary>
 internal static class OutpostAlbum
 {
@@ -49,6 +49,7 @@ internal static class OutpostAlbum
         page.Light.IsStill = true;
         page.ShowAir(PlaceAir.All.First(a => a.Word == words[1]));
         page.ShowRain(words.Contains("rain"));
+        page.ShowSpread(words.Contains("spreads"));
         page.ShowTime(words[2]);
         if (words[3].StartsWith("way:", StringComparison.Ordinal))
         {

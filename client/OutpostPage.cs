@@ -251,6 +251,15 @@ public partial class OutpostPage : VBoxContainer
         ShowHour(hour.Value);
     }
 
+    /// <summary>Lets what is brighter than the eye bears spread as it does in the match's richest look (<c>LandLight</c>, <c>LandOutpost</c>), or not: a lamp far off is another thing there.</summary>
+    public void ShowSpread(bool on)
+    {
+        var air = light.Air;
+        (air.GlowEnabled, air.GlowIntensity, air.GlowStrength, air.GlowBloom) = (on, 0.5f, 0.9f, 0);
+        (air.GlowHdrThreshold, air.GlowHdrScale, air.GlowBlendMode) = (1.15f, 1.6f, Godot.Environment.GlowBlendModeEnum.Softlight);
+        town?.Bright(on ? 1.05f : 1.9f, on ? 0.3f : 1);
+    }
+
     /// <summary>Tells the outpost what hour and what weather it is, and lets the page's own sky follow the weather: in the match that is the rules' and not this one's.</summary>
     private void Tell()
     {

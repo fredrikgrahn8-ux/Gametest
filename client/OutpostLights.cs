@@ -16,6 +16,10 @@ internal sealed class OutpostLights : IDisposable
     private const float FadesFrom = 95;
     private const float FadesOver = 35;
 
+    // The lesser ones light so much less far, as a share of that; and so far off a lamp's shadows are no longer worked out.
+    private const float Lesser = 0.6f;
+    private const float ShadowsUntil = 32;
+
     // How far a lamp spreads its light, in degrees from straight down.
     private const float DishDegrees = 62;
     private const float FloodDegrees = 34;
@@ -66,9 +70,16 @@ internal sealed class OutpostLights : IDisposable
         {
             light.SetMeta("wanted", lamp.IsFirst || (!isLittle && (air.Contacts || lamp.Sort != OutpostLampSort.Flood)));
             // Where little is drawn their light ends sooner: from the gate one sees the lamps in the yard, and not what each of them lights.
-            light.DistanceFadeBegin = air.Contacts ? FadesFrom : 0.35f * FadesFrom;
+            light.DistanceFadeBegin = (air.Contacts ? FadesFrom : 0.35f * FadesFrom) * (lamp.IsFirst || !air.Contacts ? 1 : Lesser);
             light.ShadowEnabled = air.Contacts && (lamp.IsFirst || lamp.Sort == OutpostLampSort.Room);
         }
+    }
+
+    /// <summary>How bright the middle of a lamp is that is seen from far off, and what is left of it half a kilometre off among all the others: less where what is bright spreads by itself.</summary>
+    public void Bright(float much, float amongOthers)
+    {
+        shine.SetShaderParameter("bright", much);
+        shine.SetShaderParameter("among_others", amongOthers);
     }
 
     /// <summary>They give so much of their light, 0 to 1, in air so thick with rain or mist.</summary>
@@ -104,7 +115,7 @@ internal sealed class OutpostLights : IDisposable
         light.LightColor = colour;
         light.LightSpecular = 0.5f;
         (light.ShadowBias, light.ShadowNormalBias, light.ShadowBlur) = (0.05f, 1.2f, 1.4f);
-        (light.DistanceFadeEnabled, light.DistanceFadeBegin, light.DistanceFadeLength, light.DistanceFadeShadow) = (true, FadesFrom, FadesOver, 45);
+        (light.DistanceFadeEnabled, light.DistanceFadeBegin, light.DistanceFadeLength, light.DistanceFadeShadow) = (true, FadesFrom, FadesOver, ShadowsUntil);
         // In a room it is a little under its own globe, whose shadow would else lie over all of the ceiling.
         light.Position = new Vector3(lamp.At.X, lamp.At.Y - (lamp.Sort == OutpostLampSort.Room ? 0.5f : 0), lamp.At.Z);
         var way = new Vector3(lamp.Way.X, lamp.Way.Y, lamp.Way.Z);
