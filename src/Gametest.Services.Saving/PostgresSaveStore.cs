@@ -5,7 +5,8 @@ using Npgsql;
 namespace Gametest.Services.Saving;
 
 /// <summary>
-/// The saved players in PostgreSQL: one row per player in <c>saved_players</c>, made when missing and never dropped.
+/// The saved players in PostgreSQL: one row per player in <c>saved_players</c> and one per thing in
+/// <c>saved_things</c>, made when missing and never dropped.
 /// A save is one transaction; a row is written when its turn is at least the stored one, else it is kept.
 /// </summary>
 public sealed class PostgresSaveStore : ISaveStore
@@ -16,6 +17,8 @@ public sealed class PostgresSaveStore : ISaveStore
     private const string Schema = """
         CREATE TABLE IF NOT EXISTS saved_players (player int PRIMARY KEY, server int NOT NULL, fence bigint NOT NULL, turn bigint NOT NULL, cell_level int NOT NULL, cell_x int NOT NULL, cell_z int NOT NULL, state bytea NOT NULL, saved_at timestamptz NOT NULL);
         CREATE INDEX IF NOT EXISTS saved_players_server ON saved_players (server);
+        CREATE TABLE IF NOT EXISTS saved_things (thing int PRIMARY KEY, server int NOT NULL, fence bigint NOT NULL, turn bigint NOT NULL, state bytea NOT NULL, saved_at timestamptz NOT NULL);
+        CREATE INDEX IF NOT EXISTS saved_things_server ON saved_things (server);
         """;
 
     private const string Upsert = """
@@ -27,6 +30,19 @@ public sealed class PostgresSaveStore : ISaveStore
 
     private const string Select =
         "SELECT player, server, fence, turn, cell_level, cell_x, cell_z, state FROM saved_players WHERE server = $1 ORDER BY player";
+
+    private const string UpsertThing = """
+        INSERT INTO saved_things (thing, server, fence, turn, state, saved_at)
+        VALUES ($1, $2, $3, $4, $5, now())
+        ON CONFLICT (thing) DO UPDATE SET server = EXCLUDED.server, fence = EXCLUDED.fence, turn = EXCLUDED.turn, state = EXCLUDED.state, saved_at = now()
+        WHERE saved_things.turn <= EXCLUDED.turn
+        """;
+
+    private const string SelectThings =
+        "SELECT thing, server, fence, turn, state FROM saved_things WHERE server = $1 ORDER BY thing";
+
+    private const string SelectThing =
+        "SELECT thing, server, fence, turn, state FROM saved_things WHERE thing = $1";
 
     private const string Count = "SELECT COUNT(*) FROM saved_players";
 
@@ -81,7 +97,10 @@ public sealed class PostgresSaveStore : ISaveStore
         }
     }
 
-    public async Task<SaveCounts> SaveAsync(IReadOnlyList<SavedRow> rows, CancellationToken cancellationToken)
+    public async Task<SaveCounts> SaveAsync(IReadOnlyList<SavedRow> rows, CancellationToken cancellationToken) =>
+        (await SaveAsync(rows, null, cancellationToken).ConfigureAwait(false)).Counts;
+
+    public async Task<(SaveCounts Counts, bool ThingWritten)> SaveAsync(IReadOnlyList<SavedRow> rows, SavedThing? thing, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(rows);
         var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
@@ -121,8 +140,28 @@ public sealed class PostgresSaveStore : ISaveStore
                     }
                 }
 
+                var thingWritten = false;
+                if (thing is not null)
+                {
+                    var command = new NpgsqlCommand(UpsertThing, connection, transaction)
+                    {
+                        Parameters =
+                        {
+                            new() { Value = thing.ThingId },
+                            new() { Value = thing.Server },
+                            new() { Value = thing.Fence },
+                            new() { Value = (long)thing.Turn },
+                            new() { Value = thing.State },
+                        },
+                    };
+                    await using (command.ConfigureAwait(false))
+                    {
+                        thingWritten = await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
+                    }
+                }
+
                 await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-                return new SaveCounts(saved, kept);
+                return (new SaveCounts(saved, kept), thingWritten);
             }
         }
     }
@@ -145,6 +184,57 @@ public sealed class PostgresSaveStore : ISaveStore
                 }
 
                 return rows;
+            }
+        }
+    }
+
+    public async Task<bool> SaveThingAsync(SavedThing row, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        var command = dataSource.CreateCommand(UpsertThing);
+        await using (command.ConfigureAwait(false))
+        {
+            command.Parameters.Add(new NpgsqlParameter { Value = row.ThingId });
+            command.Parameters.Add(new NpgsqlParameter { Value = row.Server });
+            command.Parameters.Add(new NpgsqlParameter { Value = row.Fence });
+            command.Parameters.Add(new NpgsqlParameter { Value = (long)row.Turn });
+            command.Parameters.Add(new NpgsqlParameter { Value = row.State });
+            return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
+        }
+    }
+
+    public async Task<IReadOnlyList<SavedThing>> LoadThingsAsync(int server, CancellationToken cancellationToken)
+    {
+        var command = dataSource.CreateCommand(SelectThings);
+        await using (command.ConfigureAwait(false))
+        {
+            command.Parameters.Add(new NpgsqlParameter { Value = server });
+            var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                var rows = new List<SavedThing>();
+                while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    rows.Add(new SavedThing(reader.GetInt32(0), reader.GetInt32(1), reader.GetInt64(2), checked((uint)reader.GetInt64(3)), (byte[])reader.GetValue(4)));
+                }
+
+                return rows;
+            }
+        }
+    }
+
+    public async Task<SavedThing?> LoadThingAsync(int thingId, CancellationToken cancellationToken)
+    {
+        var command = dataSource.CreateCommand(SelectThing);
+        await using (command.ConfigureAwait(false))
+        {
+            command.Parameters.Add(new NpgsqlParameter { Value = thingId });
+            var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                return await reader.ReadAsync(cancellationToken).ConfigureAwait(false)
+                    ? new SavedThing(reader.GetInt32(0), reader.GetInt32(1), reader.GetInt64(2), checked((uint)reader.GetInt64(3)), (byte[])reader.GetValue(4))
+                    : null;
             }
         }
     }

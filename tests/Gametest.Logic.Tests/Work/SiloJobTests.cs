@@ -686,4 +686,100 @@ public class SiloJobTests
         Assert.Equal(DisturbancePhase.WentOff, watch.Phase);
         Assert.Equal(DisturbanceKind.CasingBinds, watch.Kind);
     }
+
+    [Fact]
+    public void ARestoredJobHasItsStepsDoneAndNoHand()
+    {
+        var job = new SiloJob(Silo.Steps, Silo.Before);
+        job.Restore([0, 2]);
+        Assert.Equal([0, 2], job.DoneIndexes);
+        Assert.Equal(2, job.StepsDone);
+        Assert.Equal(0b0101, job.DoneSteps);
+        Assert.Equal(0, job.Hand);
+        Assert.All(job.Steps, s => Assert.Equal(0, s.Hand));
+        Assert.All(job.Steps, s => Assert.Equal(0, s.SecondHand));
+        Assert.All(job.Steps, s => Assert.Empty(s.Keepers));
+        Assert.All(job.Steps, s => Assert.Equal(0, s.Progress.TurnsIntoStep));
+        Assert.True(job.Available(1));
+        Assert.False(job.Available(3));
+        Assert.False(job.Done);
+        Assert.Equal(2, job.TakeHand(1, 5)!.Value.Step);
+
+        var all = new SiloJob(Silo.Steps, Silo.Before);
+        all.Restore([0, 1, 2, 3]);
+        Assert.True(all.Done);
+        Assert.Equal([0, 1, 2, 3], all.DoneIndexes);
+        Assert.Empty(new SiloJob(Silo.Steps, Silo.Before).DoneIndexes);
+    }
+
+    [Fact]
+    public void ARestoreAcceptsAnyOrderOfTheNames()
+    {
+        var job = new SiloJob(Silo.Steps, Silo.Before);
+        job.Restore([2, 0]);
+        Assert.Equal([0, 2], job.DoneIndexes);
+    }
+
+    [Fact]
+    public void ARestoreThatDoesNotFitThrows()
+    {
+        int[][] bad = [[4], [-1], [0, 0], [1], [0, 3]];
+        foreach (var done in bad)
+        {
+            var job = new SiloJob(Silo.Steps, Silo.Before);
+            Assert.False(job.CanRestore(done));
+            ThrowAssert.Named("done", Assert.Throws<ArgumentException>(() => job.Restore(done)));
+            Assert.Equal(0, job.StepsDone);
+        }
+
+        var worked = new SiloJob(Silo.Steps, Silo.Before);
+        worked.Restore([0]);
+        Assert.False(worked.CanRestore([0]));
+        ThrowAssert.Named("done", Assert.Throws<ArgumentException>(() => worked.Restore([0, 1])));
+        Assert.Equal([0], worked.DoneIndexes);
+
+        var fresh = new SiloJob(Silo.Steps, Silo.Before);
+        Assert.All(new int[][] { [], [0], [0, 1], [0, 1, 2, 3] }, d => Assert.True(fresh.CanRestore(d)));
+        ThrowAssert.Named("done", Assert.Throws<ArgumentNullException>(() => fresh.Restore(null!)));
+        ThrowAssert.Named("done", Assert.Throws<ArgumentNullException>(() => fresh.CanRestore(null!)));
+    }
+
+    [Fact]
+    public void ARestoreClearsTheHandsAndKeepersOfAJobWithNoStepDone()
+    {
+        var job = new SiloJob(Silo.Steps, Silo.Before);
+        job.TakeHand(0, 3);
+        job.Assign([3], [3]);
+        Assert.Equal(3, job.Hand);
+        Assert.Equal([3], job.Steps[0].Keepers);
+
+        job.Restore([0]);
+
+        Assert.Equal(0, job.Hand);
+        Assert.All(job.Steps, s => Assert.Equal(0, s.Hand));
+        Assert.All(job.Steps, s => Assert.Equal(0, s.SecondHand));
+        Assert.All(job.Steps, s => Assert.Empty(s.Keepers));
+        var change = job.TakeHand(1, 5)!.Value;
+        Assert.Equal(0, change.From);
+        Assert.Equal(2, change.Step);
+    }
+
+    [Fact]
+    public void ARestoreDoesAHalfStepOver()
+    {
+        var job = Fast();
+        job.TakeHand(0, 1);
+        Work(job, 0, 5);
+        job.Steps[1].Progress.WorkOneTurn(Tps);
+        var watch = job.Steps[1].Watch;
+        watch.See(Casing, 120, 40, Tps);
+        Assert.Equal(DisturbancePhase.Counting, watch.Phase);
+
+        job.Restore([0]);
+
+        Assert.All(job.Steps, s => Assert.Equal(0, s.Progress.TurnsIntoStep));
+        Assert.Equal(DisturbancePhase.Ahead, watch.Phase);
+        Assert.Equal(DisturbanceKind.None, watch.Kind);
+        Assert.Equal([0], job.DoneIndexes);
+    }
 }
