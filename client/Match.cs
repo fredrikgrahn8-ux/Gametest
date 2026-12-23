@@ -70,6 +70,7 @@ public partial class Match : Node3D
     private Timeline? timeline;
     private int? slot;
     private ControlHandoff? handoff;
+    private ComradeHud comrade = null!;
     private bool hasControls;
 
     // Until when the other window is asked to take the controls, and when it is asked next.
@@ -244,6 +245,9 @@ public partial class Match : Node3D
     private ulong startedAtMs;
     private ulong welcomedAtMs;
     private bool finished;
+
+    /// <summary>The first of the two ports a test match's windows reach each other on; set before the node enters the tree.</summary>
+    public int HandoffPort { get; set; } = HandoffPorts.First;
 
     /// <summary>
     /// Sets where to connect, whether this is the smoke run and how long a smoke client sends before it quits;
@@ -544,6 +548,9 @@ public partial class Match : Node3D
         };
         holdsOnLine.AddThemeFontSizeOverride("font_size", 24);
         hud.AddChild(holdsOnLine);
+        comrade = new ComradeHud { Name = "Comrade" };
+        AddChild(comrade);
+        comrade.Build(hud);
         channelsPanel = new Label
         {
             Visible = false,
@@ -619,11 +626,11 @@ public partial class Match : Node3D
             TestMatch.PlaceWindow(s);
             try
             {
-                handoff = new ControlHandoff(s);
+                handoff = new ControlHandoff(s, HandoffPort);
             }
             catch (SocketException)
             {
-                handoffLine.Text = $"F1 hand-over unavailable: port {ControlHandoff.PortFor(s)} is in use (is another test match running?)";
+                handoffLine.Text = $"F1 hand-over unavailable: port {HandoffPorts.Of(s, HandoffPort)} is in use (is another test match running?)";
                 handoffLine.Visible = true;
             }
         }
@@ -798,6 +805,7 @@ public partial class Match : Node3D
 
         // A downed player reads no movement: the server holds its place, and no stale input is left to send.
         wish = !smoke && hasControls && !downed && standing && !workHeld ? Wish() : Vector2.Zero;
+        wish += ComeAlong(delta);
         if (!BodyInPlay && glide.At((long)now) is { } back)
         {
             x = (float)(back.XCm / 100.0);
@@ -893,6 +901,23 @@ public partial class Match : Node3D
 
             node.ShownSpeed = gait.Shown((long)now);
         }
+    }
+
+    /// <summary>The way the own player walks for the other window's, when it was asked to come along (<see cref="ComradeTalk"/>).</summary>
+    private Vector2 ComeAlong(double delta)
+    {
+        if (handoff is null)
+        {
+            return Vector2.Zero;
+        }
+
+        var seen = new ComradeSeen(
+            x, z, Gametest.Logic.Paces.FromSpeed((int)Math.Round(wish.Length() * 100)), carriedG,
+            Controls: hasControls,
+            Ready: standing && (connection?.IsUp ?? false),
+            Works: workHeld || (job?.Safely ?? false),
+            Downed: downed);
+        return comrade.Look(handoff, seen, ref headingDegrees, delta);
     }
 
     /// <summary>
