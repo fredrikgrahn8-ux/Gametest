@@ -20,4 +20,7 @@ public enum BookOutcome : byte
 
     /// <summary>The sender is not the running instance of its cell server; nothing changes.</summary>
     Fenced = 5,
+
+    /// <summary>An account did not hold what the sender expected (<see cref="Transfer.Expects"/>): its copy was old. Nothing changes.</summary>
+    Changed = 6,
 }

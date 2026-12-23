@@ -361,11 +361,16 @@ public sealed record BookRequest(
     [property: Key(7)] int ZCm = 0,
     [property: Key(8)] int Server = 0,
     [property: Key(9)] long Fence = 0,
-    BookLeg[]? And = null) : IInternalMessage
+    BookLeg[]? And = null,
+    BookExpect[]? Expects = null) : IInternalMessage
 {
     /// <summary>The further legs of the booking.</summary>
     [Key(10)]
     public BookLeg[] And { get; init; } = And ?? [];
+
+    /// <summary>What the sender reckoned on.</summary>
+    [Key(11)]
+    public BookExpect[] Expects { get; init; } = Expects ?? [];
 
     // The ledger's own rules (key length, amount, names, asset) answer Invalid; here only a request that cannot be read is refused.
     // Server is the sending cell server (0 for none) and Fence its number, which the ledger checks against the fence book.
@@ -380,6 +385,13 @@ public sealed record BookLeg(
     [property: Key(1)] string To,
     [property: Key(2)] long Amount,
     [property: Key(3)] string Asset);
+
+/// <summary>One account and what it must hold for a booking to be booked.</summary>
+[MessagePackObject]
+public sealed record BookExpect(
+    [property: Key(0)] string Account,
+    [property: Key(1)] string Asset,
+    [property: Key(2)] long Balance);
 
 /// <summary>Economy service to cell server: what came of the transfer with this key, a <see cref="Gametest.Logic.Ledger.BookOutcome"/> as a byte.</summary>
 [MessagePackObject]

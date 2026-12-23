@@ -98,7 +98,7 @@ public sealed partial class Cell
             return (null, Tell(ToldWhat.BuyerIsOut));
         }
 
-        var booking = OutpostBookings.Sell(playerId, ore, wh, by, turn);
+        var booking = OutpostBookings.Sell(playerId, ore, wh, now.StoreOre, by, turn);
         deals[booking.Key] = new Deal(playerId, ToldWhat.Sold, ore, wh);
         return (booking, null);
     }
@@ -168,7 +168,7 @@ public sealed partial class Cell
             return (null, Tell(ToldWhat.NoOre));
         }
 
-        var booking = OutpostBookings.Deliver(playerId, ore, now.Delivered + ore == FoundryOrder.WantsOre, by, turn);
+        var booking = OutpostBookings.Deliver(playerId, ore, order.Value.PayLeftWh, by, turn);
         deals[booking.Key] = new Deal(playerId, ToldWhat.Delivered, ore, wh);
         return (booking, null);
     }

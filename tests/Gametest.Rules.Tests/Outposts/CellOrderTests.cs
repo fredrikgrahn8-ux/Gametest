@@ -136,11 +136,11 @@ public class CellOrderTests
         }
 
         // Two deliveries of the last hundred, from a server and the one that replaced it: only one is paid.
-        var one = OutpostBookings.Deliver(1, 100, last: true, OutpostWorld.By(1), 105);
-        var two = OutpostBookings.Deliver(1, 100, last: true, OutpostWorld.By(2), 105);
+        var one = OutpostBookings.Deliver(1, 100, 8_000, OutpostWorld.By(1), 105);
+        var two = OutpostBookings.Deliver(1, 100, 8_000, OutpostWorld.By(2), 105);
 
         Assert.Equal(BookOutcome.Booked, world.Book.Book(OutpostWorld.ToTransfer(one)));
-        Assert.Equal(BookOutcome.Lacking, world.Book.Book(OutpostWorld.ToTransfer(two)));
+        Assert.Equal(BookOutcome.Changed, world.Book.Book(OutpostWorld.ToTransfer(two)));
         Assert.Equal((600L, 32_000L), (world.Ore("player:1"), world.Book.BalanceOf("player:1")));
     }
 
@@ -207,5 +207,105 @@ public class CellOrderTests
         cell.OutpostToTell();
         cell.Update(1, new PlayerState(2, AtBoard));
         return cell.OutpostToTell().Single(t => t.PlayerId == 1).Message.Order;
+    }
+
+    [Fact]
+    public void ACopyOneDeliveryOldNeverFillsTheOrderWithoutItsPaper()
+    {
+        var fallen = world.Cell();
+        world.Join(fallen, 1, 450, AtBoard);
+        Take(fallen, 1, 101);
+        Deliver(fallen, 1, 102);
+        Deliver(fallen, 1, 103);
+        var old = world.Answer();
+        Deliver(fallen, 1, 104);
+
+        // Another server, whose copy is one delivery old: 200 delivered, where the ledger has 300.
+        var taker = world.Cell(200);
+        taker.Join(1, AtBoard, "abc");
+        taker.TakeThings(old, 200);
+        Assert.Equal(Told(ToldWhat.LedgerSaidNo), Deliver(taker, 1, 201));
+        Assert.Equal((8_000L, 1L), (world.Book.BalanceOf("order:1"), world.Book.BalanceOf("player:1", "order-1")));
+
+        world.Tell(taker, 220);
+        Assert.Equal(Told(ToldWhat.Delivered, 100, 8_000), Deliver(taker, 1, 221));
+        Assert.Equal((0L, 1L), (world.Book.BalanceOf("player:1", "order-1"), world.Book.BalanceOf("sink:filled", "order-1")));
+        world.Holds();
+    }
+
+    [Fact]
+    public void AnAnswerFromBeforeTheOrderWasTakenDoesNotGiveItBack()
+    {
+        var cell = world.Cell();
+        world.Join(cell, 1, 0, AtBoard);
+        var before = world.Answer();
+        Take(cell, 1, 105);
+
+        cell.TakeThings(before, 105);
+
+        Assert.Equal(1, Order(cell).Taker);
+    }
+
+    [Fact]
+    public void AnOrderWhoseTakerIsGoneIsHungUpAgainAfterFiveMinutesWithWhatWasDelivered()
+    {
+        var cell = world.Cell();
+        world.Join(cell, 1, 200, AtBoard);
+        world.Join(cell, 2, 450, AtBoard);
+        Take(cell, 1, 101);
+        Deliver(cell, 1, 102);
+        cell.Leave(1);
+
+        Assert.Null(cell.OrderToHangUpAgain([2], OutpostWorld.By(), 200));
+        Assert.Null(cell.OrderToHangUpAgain([2], OutpostWorld.By(), 200 + Cell.OrderKeptTurns - 1));
+        var booking = cell.OrderToHangUpAgain([2], OutpostWorld.By(), 200 + Cell.OrderKeptTurns)!;
+        Assert.Null(cell.OrderToHangUpAgain([2], OutpostWorld.By(), 201 + Cell.OrderKeptTurns));
+        Assert.Equal(Told(ToldWhat.OneAtATime), cell.TryTakeOrder(2, OutpostWorld.By(), 3_300).Told);
+        Assert.Equal((1, Told(ToldWhat.OrderIsBack)), cell.SettleDeal(booking.Key, world.Book.Book(OutpostWorld.ToTransfer(booking)), 3_301));
+
+        Assert.Equal(new OrderNow(OrderNow.NoOne, 100, 100), Order(cell));
+        Assert.Equal(Told(ToldWhat.OrderIsYours), Take(cell, 2, 3_302));
+        Assert.Equal(Told(ToldWhat.Delivered, 100, 8_000, 200), Deliver(cell, 2, 3_303));
+        world.Holds();
+    }
+
+    [Fact]
+    public void ATakerWhoIsElsewhereInTheWorldOrBackInTimeKeepsTheOrder()
+    {
+        var cell = world.Cell();
+        world.Join(cell, 1, 0, AtBoard);
+        Take(cell, 1, 101);
+        Assert.Null(cell.OrderToHangUpAgain([], OutpostWorld.By(), 10_000));
+        cell.Leave(1);
+
+        // On the other cell server.
+        Assert.Null(cell.OrderToHangUpAgain([1], OutpostWorld.By(), 10_000));
+        Assert.Null(cell.OrderToHangUpAgain([1], OutpostWorld.By(), 20_000));
+
+        // Gone, back within the five minutes, and gone again: the time is counted from the last.
+        Assert.Null(cell.OrderToHangUpAgain([], OutpostWorld.By(), 20_001));
+        Assert.Null(cell.OrderToHangUpAgain([1], OutpostWorld.By(), 22_000));
+        Assert.Null(cell.OrderToHangUpAgain([], OutpostWorld.By(), 22_001));
+        Assert.Null(cell.OrderToHangUpAgain([], OutpostWorld.By(), 22_000 + Cell.OrderKeptTurns));
+        Assert.NotNull(cell.OrderToHangUpAgain([], OutpostWorld.By(), 22_001 + Cell.OrderKeptTurns));
+    }
+
+    [Fact]
+    public void AnOrderNoOneHasOrThatIsFilledIsNotHungUpAgain()
+    {
+        var cell = world.Cell();
+        Assert.Null(cell.OrderToHangUpAgain([], OutpostWorld.By(), 101));
+        Assert.Null(cell.OrderToHangUpAgain([], OutpostWorld.By(), 101 + Cell.OrderKeptTurns));
+
+        world.Join(cell, 1, 400, AtBoard);
+        Take(cell, 1, 9_000);
+        for (var turn = 9_001u; turn < 9_005; turn++)
+        {
+            Deliver(cell, 1, turn);
+        }
+
+        cell.Leave(1);
+        Assert.Null(cell.OrderToHangUpAgain([], OutpostWorld.By(), 9_010));
+        Assert.Null(cell.OrderToHangUpAgain([], OutpostWorld.By(), 9_010 + Cell.OrderKeptTurns));
     }
 }

@@ -33,6 +33,7 @@ public sealed class EconomyModule(ILedgerStore ledger, TextWriter? log = null) :
             var transfer = new Transfer(request.Key, request.From, request.To, request.Amount, request.Reason, request.Asset)
             {
                 And = [.. request.And.Select(l => new TransferLeg(l.From, l.To, l.Amount, l.Asset))],
+                Expects = [.. request.Expects.Select(x => new ExpectedBalance(x.Account, x.Asset, x.Balance))],
             };
             var by = new BookedBy(request.Server, request.Fence);
             BookOutcome outcome;

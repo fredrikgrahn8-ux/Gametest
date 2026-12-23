@@ -1182,8 +1182,8 @@ public class CodecTests
         Assert.False(new BookRequest("", "player:1", "player:2", 1, "").IsValid());
         Assert.True(new BookRequest("k", "player:1", "player:2", 1, "").IsValid());
         Assert.False(new BookReply("", 0).IsValid());
-        Assert.True(new BookReply("k", 5).IsValid());
-        Assert.False(new BookReply("k", 6).IsValid());
+        Assert.True(new BookReply("k", 6).IsValid());
+        Assert.False(new BookReply("k", 7).IsValid());
         Assert.True(new BookReply("k", 4).IsValid());
         Assert.True(new LedgerSumReply(-1, 0, 0, 0).IsValid());
         Assert.False(new LedgerSumReply(0, -1, 0, 0).IsValid());

@@ -145,4 +145,36 @@ public class TransferLegsTests
         Assert.False(LedgerAssets.IsThing("order-1"));
         Assert.True(LedgerAssets.IsSingle("order-1") && LedgerAssets.IsSingle("crate-1") && !LedgerAssets.IsSingle("ore"));
     }
+
+    [Theory]
+    [InlineData(0, BookOutcome.Booked)]
+    [InlineData(1, BookOutcome.Changed)]
+    public void ASaleIsBookedOnlyOnWhatItsPriceWasReckonedFrom(long store, BookOutcome outcome)
+    {
+        var book = Book();
+        var sale = Sale() with { Expects = [new("actor:buyer", LedgerAssets.Ore, store)] };
+
+        Assert.Equal(outcome, book.Book(sale));
+
+        Assert.Equal(outcome == BookOutcome.Booked ? 0 : 100, book.BalanceOf("player:1", LedgerAssets.Ore));
+        Assert.Equal(outcome == BookOutcome.Booked ? BookOutcome.Duplicate : BookOutcome.Booked, book.Book(sale with { Expects = [] }));
+    }
+
+    [Theory]
+    [InlineData("actor:buyer", "ore", BookOutcome.Booked)]
+    [InlineData("actor:buyer", "cells", BookOutcome.Booked)]
+    [InlineData("player:2", "ore", BookOutcome.Invalid)]
+    [InlineData("actor:buyer", "crate-1", BookOutcome.Invalid)]
+    public void OnlyWhatALegTouchesMayBeReckonedOn(string account, string asset, BookOutcome outcome) =>
+        Assert.Equal(outcome, Transfer.Check(Sale() with { Expects = [new(account, asset, 0)] }));
+
+    [Fact]
+    public void TheOreInASiloIsToldAndTheChargeInAThingIsNot()
+    {
+        var book = Book();
+        book.Book(new("silo", "source:world-ore", "thing:1000000", 1_000, "x", LedgerAssets.Ore));
+        book.Book(new("charge", "source:world-charged", "thing:7", 1_000, "x"));
+
+        Assert.Equal([new LedgerHolding("thing:1000000", "ore", 1_000)], book.Holdings().Where(h => h.Account.StartsWith("thing:", StringComparison.Ordinal)));
+    }
 }

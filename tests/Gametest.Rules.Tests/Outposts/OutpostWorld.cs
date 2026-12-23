@@ -28,7 +28,7 @@ internal sealed class OutpostWorld
     public static State At(OutpostPlace place) => new(Outpost.Of(place).XCm + 100, Outpost.Of(place).ZCm, 0);
 
     public static Transfer ToTransfer(BookRequest b) =>
-        new(b.Key, b.From, b.To, b.Amount, b.Reason, b.Asset) { And = [.. b.And.Select(l => new TransferLeg(l.From, l.To, l.Amount, l.Asset))] };
+        new(b.Key, b.From, b.To, b.Amount, b.Reason, b.Asset) { And = [.. b.And.Select(l => new TransferLeg(l.From, l.To, l.Amount, l.Asset))], Expects = [.. b.Expects.Select(x => new ExpectedBalance(x.Account, x.Asset, x.Balance))] };
 
     // A cell with the outpost, that has heard of the ledger once.
     public Cell Cell(uint turn = 100)
