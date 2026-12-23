@@ -176,7 +176,11 @@ internal sealed partial class LandAlbum : Node3D
     private static TraceMark[] Prints(string[] words)
     {
         var (heading, at) = (Number(words[5]) * Math.PI / 180, words[4].Split(',').Select(Number).ToArray());
-        return [.. Enumerable.Range(1, 40).Select(i => new TraceMark((int)(100 * (at[0] + (0.75 * i * Math.Sin(heading)))), (int)(100 * (at[1] + (0.75 * i * Math.Cos(heading)) + 1.1 + (i % 2 * 0.2))), (short)(100 * (180 - Number(words[5]))), (byte)(100 - (2 * i))))];
+        var (sin, cos) = Math.SinCos(heading);
+        // Each foot to its own side of a line a little beside the player's own.
+        return [.. Enumerable.Range(-3, 40).Select(i => (Ahead: 0.75 * i, Aside: 1.1 + (i % 2 == 0 ? 0.1 : -0.1), Fresh: (byte)(94 - (2 * i))))
+            .Select(p => new TraceMark(
+                (int)(100 * (at[0] + (p.Ahead * sin) - (p.Aside * cos))), (int)(100 * (at[1] + (p.Ahead * cos) + (p.Aside * sin))), (short)(100 * Math.IEEERemainder(180 - Number(words[5]), 360)), p.Fresh))];
     }
 
     private static BorderSegment Line(string[] words)

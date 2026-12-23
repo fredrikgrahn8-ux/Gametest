@@ -95,7 +95,8 @@ internal sealed class LandSurface : IDisposable
     }
 
     /// <summary>What stands on the ground now and keeps the sky's light from it, besides the silo.</summary>
-    public void Shade(IEnumerable<StandsOn> others)
+    /// <returns>The same as the shaders have it: where along x and z, how far out, and how much.</returns>
+    public Vector4[] Shade(IEnumerable<StandsOn> others)
     {
         Array.Clear(shades);
         foreach (var (one, i) in others.Take(MostStanding).Select((o, i) => (o, i)))
@@ -104,6 +105,7 @@ internal sealed class LandSurface : IDisposable
         }
 
         Tell("standing", shades);
+        return shades;
     }
 
     /// <summary>How much of the sky the silo keeps from the ground under it, and where it stands; and whether a torch has been at it.</summary>

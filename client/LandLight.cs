@@ -98,6 +98,8 @@ internal sealed class LandLight : IDisposable
 
         LightSettings.Use(camera.GetViewport(), sky.Air, quality.Air);
         LightSettings.Reach(sun, quality.Shadows, NextPartMetres, ThirdPartMetres);
+        (sky.Air.GlowEnabled, sky.Air.GlowIntensity, sky.Air.GlowStrength, sky.Air.GlowBloom) = (quality.Glows, 0.5f, 0.9f, 0);
+        (sky.Air.GlowHdrThreshold, sky.Air.GlowHdrScale, sky.Air.GlowBlendMode) = (1.15f, 1.6f, Godot.Environment.GlowBlendModeEnum.Softlight);
         sun.SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly;
         camera.Far = FarMetres;
     }
@@ -182,7 +184,8 @@ internal sealed class LandLight : IDisposable
         air.FogLightColor = air.FogLightColor.Lerp(grey, now.Overcast);
         // At noon the ground throws back so much that the eye closes a little.
         air.TonemapExposure *= Mathf.Lerp(1, 0.7f, Math.Clamp((hour.ElevationDegrees - 24) / 34, 0, 1) * (1 - now.Overcast));
-        air.FogSunScatter = 0.12f * (1 - now.Overcast);
+        // Towards a low sun the air itself glows; nothing more of what is in it is hidden by that.
+        air.FogSunScatter = (0.12f + (0.2f * sky.Low * (1 - sky.Night))) * (1 - now.Overcast);
         // In thick fog the sky itself is gone; in rain as much of it as is low down is the overcast's own doing.
         air.FogSkyAffect = now.FogDensity > 0.01f ? 1 : 0;
         air.FogAerialPerspective = 0.7f * (1 - now.Overcast);
@@ -195,12 +198,13 @@ internal sealed class LandLight : IDisposable
         maps.TellAll("wet", now.Wet);
         maps.TellAll("raining", now.Rain);
         // In the evening some of it comes up out of the valley by itself, and stays for the night.
-        Misty = Math.Max(now.Mist, 0.55f * Math.Clamp((2 * sky.Low) - 1, 0, 1));
+        Misty = Math.Max(now.Mist, 0.34f * Math.Clamp((2 * sky.Low) - 1, 0, 1));
         Haze = new Vector3(haze.R, haze.G, haze.B);
         maps.TellAll("misty", Misty);
         // What the evening brings lies in the sheet alone: spread over the far ground it would shine there like water.
         maps.TellAll("misty_afar", now.Mist);
-        maps.TellAll("mist_colour", new Vector3(haze.R, haze.G, haze.B));
+        // Low down the light is less than up in the air that one looks through.
+        maps.TellAll("mist_colour", Haze * (1 - (0.4f * sky.Low * (1 - now.Overcast))));
         maps.TellAll("windy", now.Wind);
     }
 }

@@ -7,20 +7,27 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabl
 instance uniform float fresh = 1.0;
 uniform float grass_metres = 0.4;
 
+// The ground is busy where the plain one is even: so round the print, which has the rules' own size, what it pressed down with it is dark too, this much farther out.
+const float WIDER = 1.9;
+
+varying vec2 at;
+
 void vertex() {
-	vec4 there = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	at = (UV - 0.5) * vec2(0.15, 0.30) * WIDER;
+	vec4 there = MODELVIEW_MATRIX * vec4(VERTEX * WIDER, 1.0);
 	POSITION = PROJECTION_MATRIX * there;
 	vec4 nearer = PROJECTION_MATRIX * vec4(there.xyz * max(1.0 - grass_metres / max(length(there.xyz), 0.01), 0.3), 1.0);
 	POSITION.z = nearer.z / nearer.w * POSITION.w;
 }
 
 void fragment() {
-	vec2 at = (UV - 0.5) * vec2(0.15, 0.30);
 	float sole = length((at + vec2(0.0, 0.045)) / vec2(0.056, 0.1));
 	float heel = length((at - vec2(0.0, 0.1)) / vec2(0.046, 0.046));
-	float pressed = 1.0 - smoothstep(0.78, 1.08, min(sole, heel));
+	float pressed = 1.0 - smoothstep(0.8, 1.1, min(sole, heel));
 	// The ridges of the sole.
-	pressed *= 0.86 + 0.14 * step(0.45, fract(at.y * 52.0));
-	ALBEDO = vec3(0.016, 0.012, 0.009);
-	ALPHA = fresh * pressed;
+	pressed *= 0.88 + 0.12 * step(0.45, fract(at.y * 52.0));
+	float round_ = 1.0 - smoothstep(0.45, 1.0, length(at / (vec2(0.075, 0.15) * WIDER)));
+	ALBEDO = vec3(0.011, 0.008, 0.006);
+	// 0.6 is the freshest that there is: see TraceLook.
+	ALPHA = min(fresh / 0.6, 1.0) * max(0.93 * pressed, 0.5 * round_);
 }

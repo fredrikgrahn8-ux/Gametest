@@ -9,6 +9,12 @@ uniform float near_metres = 6.0;
 uniform float gone_metres = 40.0;
 uniform float pixel = 0.0014;
 
+#ifdef LAND
+// Who stands in it: the place along x and z, and more that the ground's shader uses.
+const int STANDING = 4;
+uniform vec4 standing[STANDING];
+#endif
+
 varying float up_blade;
 varying float sun_seen;
 varying vec3 tone;
@@ -37,6 +43,15 @@ void vertex() {
 	// More and more towards the end, as a blade bends and not as a stick breaks.
 	world.xz += WIND * high * (bend + shake) * up_blade * up_blade * 0.62;
 	world.y -= high * 0.1 * bend * bend * up_blade * up_blade;
+#ifdef LAND
+	// Whoever stands or walks in it treads it down and parts it.
+	for (int i = 0; i < STANDING; i++) {
+		vec2 off = root.xz - standing[i].xy;
+		float near = (1.0 - smoothstep(0.12, 0.5, length(off))) * step(0.01, standing[i].w);
+		world.xz += normalize(off + vec2(1e-3)) * near * 0.16 * up_blade;
+		world.y -= high * 0.75 * near * up_blade;
+	}
+#endif
 	// Never thinner than a pixel as it is seen: what is lacking is added square to the blade and to the way to the eye, also when it is seen from its edge.
 	if (dot(UV, UV) > 0.0 && stands > 0.03) {
 		vec3 goes = normalize(mat3(MODEL_MATRIX) * NORMAL * vec3(1.0, stands, 1.0) + vec3(WIND.x, 0.0, WIND.y) * bend * up_blade * 0.12);

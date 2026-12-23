@@ -86,6 +86,13 @@ internal sealed class LandPlants : IDisposable
         pebbles.SetShaderParameter("low", low);
     }
 
+    /// <summary>Who stands in the grass: see <see cref="LandSurface.Shade"/>.</summary>
+    public void Part(Vector4[] standing)
+    {
+        shortGrass.SetShaderParameter("standing", standing);
+        tallGrass.SetShaderParameter("standing", standing);
+    }
+
     /// <summary>One frame more: asks for what has come within reach, puts in what is done, and draws of each cell what is worth it from here.</summary>
     /// <param name="camera">Where the camera is.</param>
     /// <param name="pixelMetres">How broad a pixel is at one metre.</param>

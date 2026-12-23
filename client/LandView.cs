@@ -190,7 +190,7 @@ internal sealed partial class LandView : Node3D
 
         // The camera goes round the own player.
         light!.Follow(people[0].Position + (LooksAtMetres * Vector3.Up), delta);
-        surface!.Shade(people.Where(p => p.Visible).Select(p => new StandsOn(p.Position, 0.42f, 0.55f)));
+        plants.Part(surface!.Shade(people.Where(p => p.Visible).Select(p => new StandsOn(p.Position, 0.42f, 0.55f))));
         things!.Follow();
         air!.Follow(camera.GlobalPosition, pixel);
         clothes.Dress(people);

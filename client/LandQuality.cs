@@ -23,6 +23,9 @@ internal sealed record LandQuality(PlaceAir Air)
     /// <summary>How far the sun's shadows reach.</summary>
     public float Shadows { get; init; } = 130;
 
+    /// <summary>Whether what is brighter than the eye bears, as the sun and a lamp in the dusk, spreads a little.</summary>
+    public bool Glows { get; init; }
+
     /// <summary>How many drops are in the air round the camera when it rains.</summary>
     public int Drops { get; init; } = 7_000;
 
@@ -33,7 +36,7 @@ internal sealed record LandQuality(PlaceAir Air)
         LandLook.Middle => new(PlaceAir.All[1]),
         _ => new(new PlaceAir("rich") { Contacts = true, Shadows = RenderingServer.ShadowQuality.SoftHigh, ShadowPoints = 8192, Edges = Viewport.Msaa.Msaa4X })
         {
-            Grass = new(0.145, 0.5), Blades = (9, 46, 100), Pebbles = (4.5f, 22), Stones = 170, Drops = 14_000, Shadows = 190,
+            Grass = new(0.145, 0.5), Blades = (9, 46, 100), Pebbles = (4.5f, 22), Stones = 170, Drops = 14_000, Shadows = 190, Glows = true,
         },
     };
 }
