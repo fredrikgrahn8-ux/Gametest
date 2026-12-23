@@ -56,6 +56,7 @@ public sealed partial class OutpostForm
         OutpostKit.In(s, house.On(OutpostSide.East, doorAt), () => SlidingDoor(s, door.WideCm / 100f, door.HighCm / 100f));
         OutpostKit.In(s, house.On(OutpostSide.West, 0), () => DepotBack(s));
         OutpostKit.In(s, house.On(OutpostSide.South, 0), () => DepotSouth(s));
+        OutpostKit.In(s, house.On(OutpostSide.North, house.Wide / 2), () => DepotNorth(s));
         // What waits to be taken in, or out.
         StandOut(s, "crate", V(10.72f, 0f, 14.6f), 92);
         StandOut(s, "crate", V(10.7f, 0.3f, 14.62f), 84);
@@ -182,24 +183,29 @@ public sealed partial class OutpostForm
                 Arch(s, x, radius + 0.02f, x is from or to ? 0.12f : 0.05f, 0.07f, x is from or to ? 0.62f : 0.78f);
             }
 
-            foreach (var (a, r) in new[] { (0.62f, 0.13f), (0.74f, 0.04f), (0.8f, 0.04f) })
-            {
-                // The pipe on the side toward the yard, on its saddles.
-                var on = V(0, MathF.Sin(a), -MathF.Cos(a));
-                OutpostKit.Duct(s, [(on * (radius + r + 0.06f)) + V(from - 0.6f, 0, 0), (on * (radius + r + 0.06f)) + V(from + 2.95f, 0, 0), (on * (radius + r + 0.06f)) + V(to + 0.6f, 0, 0)], r, 0.3f);
-            }
-
-            OutpostKit.RoundLidUp(s, V(from + 0.95f, radius - 0.02f, 0), 0.5f, 0.3f);
-            OutpostKit.In(s, Matrix4x4.CreateTranslation(from + 2.5f, radius - 0.12f, -0.6f) * s.Frame, () => smokes.Add(new OutpostSmoke(OutpostKit.Exchanger(s, 2.4f, 1.0f, 1.0f), 0.3f, 0.22f)));
-            foreach (var x in new[] { from + 0.2f, from + 2.0f, from + 3.9f, to - 0.2f })
-            {
-                s.Rod(V(x, radius - 0.15f, -1.1f), V(x, radius + 0.75f, -1.1f), 0.018f, OutpostStuff.Steel, 6, true);
-            }
-
-            s.Rod(V(from + 0.2f, radius + 0.73f, -1.1f), V(to - 0.2f, radius + 0.73f, -1.1f), 0.014f, OutpostStuff.Grip, 6, true);
+            OnTank(s, radius, from, to);
         });
 
         static Vector3[] At(float x, float left) => [.. Enumerable.Range(0, parts + 1).Select(i => MathF.PI * i / parts).Select(a => V(x, radius * left * MathF.Sin(a), -radius * left * MathF.Cos(a)))];
+    }
+
+    /// <summary>What is on the tank: the pipes on the side toward the yard, on their saddles, a lid, what warms the store, and a rail for whoever goes up there.</summary>
+    private void OnTank(OutpostShell s, float radius, float from, float to)
+    {
+        foreach (var (a, r) in new[] { (0.62f, 0.13f), (0.74f, 0.04f), (0.8f, 0.04f) })
+        {
+            var on = V(0, MathF.Sin(a), -MathF.Cos(a));
+            OutpostKit.Duct(s, [(on * (radius + r + 0.06f)) + V(from - 0.6f, 0, 0), (on * (radius + r + 0.06f)) + V(from + 2.95f, 0, 0), (on * (radius + r + 0.06f)) + V(to + 0.6f, 0, 0)], r, 0.3f);
+        }
+
+        OutpostKit.RoundLidUp(s, V(from + 0.95f, radius - 0.02f, 0), 0.5f, 0.3f);
+        OutpostKit.In(s, Matrix4x4.CreateTranslation(from + 2.5f, radius - 0.12f, -0.6f) * s.Frame, () => smokes.Add(new OutpostSmoke(OutpostKit.Exchanger(s, 2.4f, 1.0f, 1.0f), 0.3f, 0.22f)));
+        foreach (var x in new[] { from + 0.2f, from + 2.0f, from + 3.9f, to - 0.2f })
+        {
+            s.Rod(V(x, radius - 0.15f, -1.1f), V(x, radius + 0.75f, -1.1f), 0.018f, OutpostStuff.Steel, 6, true);
+        }
+
+        s.Rod(V(from + 0.2f, radius + 0.73f, -1.1f), V(to - 0.2f, radius + 0.73f, -1.1f), 0.014f, OutpostStuff.Grip, 6, true);
     }
 
     /// <summary>A hoop over a half of something round, that lies along x.</summary>
@@ -293,13 +299,73 @@ public sealed partial class OutpostForm
     {
         OutpostKit.Pipe(s, [V(1.0f, 2.85f, 0.1f), V(18.0f, 2.85f, 0.1f)], 0.06f, OutpostStuff.Zinc, 1.9f);
         OutpostKit.Valve(s, V(12.2f, 2.85f, 0.1f), 0.06f);
-        foreach (var (x, y) in new[] { (5.6f, 1.0f), (11.8f, 1.0f), (17.4f, 1.0f) })
+        foreach (var (x, y) in new[] { (5.6f, 1.0f), (11.9f, 1.0f) })
         {
             OutpostKit.Breather(s, V(x, y, 0), 0.8f, 0.6f);
         }
 
+        // The machine that laid the wall was moved four times: where it began again the wall was tied together with a hoop of the lander's.
+        foreach (var x in new[] { 0.6f, 4.2f, 10.4f, 14.7f, 18.4f })
+        {
+            s.Box(V(x - 0.11f, -0.4f, -0.02f), V(x + 0.11f, DepotTop - 0.05f, 0.09f), OutpostStuff.Hull, 0.02f, 1, 0.62f);
+            foreach (var y in new[] { 0.35f, 1.5f, 2.6f })
+            {
+                s.Box(V(x - 0.2f, y - 0.07f, -0.01f), V(x + 0.2f, y + 0.07f, 0.12f), OutpostStuff.Steel, 0.012f, 0);
+            }
+        }
+
+        // What it is kept cold by in there gives its warmth off to the weather side.
+        foreach (var x in new[] { 1.5f, 15.4f })
+        {
+            s.Box(V(x, 0.55f, -0.02f), V(x + 1.7f, 1.75f, 0.07f), OutpostStuff.Hull, 0.02f, 0, 0.3f);
+            for (var f = 0.1f; f < 1.6f && s.Level < 2; f += s.IsFine ? 0.075f : 0.15f)
+            {
+                s.Box(V(x + f, 0.65f, 0.05f), V(x + f + 0.014f, 1.65f, 0.24f), OutpostStuff.Composite, 0, 1, 0.8f);
+            }
+        }
+
         OutpostKit.Patch(s, V(7.4f, 0.7f, 0), V(8.7f, 1.7f, 0), 0.75f, -0.03f);
         OutpostKit.Patch(s, V(13.3f, 1.6f, 0), V(14.1f, 2.5f, 0), 0.9f, 0.05f);
+    }
+
+    /// <summary>
+    /// The short wall toward the north: before the holds came down this was the way in, and the ring that the first tent was locked on to still sits there with a lid over it, held by two bars. Beside it what gives off the cold store's warmth, and
+    /// where the snow lies against the wall longest, three plates that keep it off.
+    /// </summary>
+    private static void DepotNorth(OutpostShell s)
+    {
+        s.Worn = 1;
+        s.Frames(V(-1.75f, 0.15f, -0.02f), V(0.95f, 2.85f, 0.11f), 0.75f, 0.2f, OutpostStuff.Hull, 0.62f);
+        s.Rounded(V(-1.57f, 0.33f, -0.02f), V(0.77f, 2.67f, 0.05f), 0.6f, OutpostStuff.Hull, 0.02f, 0.86f);
+        s.Worn = 0;
+        foreach (var y in new[] { 0.95f, 2.05f })
+        {
+            s.Beam(V(-1.95f, y, 0.15f), V(1.15f, y, 0.15f), 0.16f, 0.09f, OutpostStuff.Hull, 0.012f, Vector3.UnitZ, chance: 0.2f);
+            foreach (var x in new[] { -1.85f, 1.05f })
+            {
+                s.Box(V(x - 0.1f, y - 0.13f, -0.01f), V(x + 0.1f, y + 0.13f, 0.12f), OutpostStuff.Steel, 0.012f);
+            }
+        }
+
+        s.Stencil("1", -0.62f, 1.22f, 0.55f, 0.95f, 0.056f);
+        // What the cold store gives off its warmth by.
+        s.Box(V(-4.35f, 0.85f, -0.02f), V(-2.75f, 2.35f, 0.07f), OutpostStuff.Hull, 0.02f, 0, 0.3f);
+        for (var x = -4.25f; x < -2.82f && s.Level < 2; x += s.IsFine ? 0.075f : 0.15f)
+        {
+            s.Box(V(x, 0.95f, 0.05f), V(x + 0.014f, 2.25f, 0.24f), OutpostStuff.Composite, 0, 1, 0.8f);
+        }
+
+        OutpostKit.Pipe(s, [V(-4.1f, 2.35f, 0.09f), V(-4.1f, 2.95f, 0.09f), V(4.7f, 2.95f, 0.09f)], 0.05f, OutpostStuff.Zinc, 1.7f);
+        OutpostKit.Pipe(s, [V(-3.0f, 2.35f, 0.08f), V(-3.0f, 2.78f, 0.08f), V(4.7f, 2.78f, 0.08f)], 0.032f, OutpostStuff.Black, 1.7f);
+        OutpostKit.Valve(s, V(2.1f, 2.95f, 0.09f), 0.045f);
+        OutpostKit.Breather(s, V(3.75f, 1.75f, 0), 0.8f, 0.6f);
+        OutpostKit.Patch(s, V(2.0f, 1.6f, 0), V(3.0f, 2.4f, 0), 0.75f, 0.03f);
+        foreach (var (x, wide, chance) in new[] { (1.5f, 1.05f, 0.3f), (2.6f, 1.05f, 0.75f), (3.7f, 1.05f, 0.35f) })
+        {
+            s.Worn = 1;
+            s.Beam(V(x + (wide / 2), -0.25f, 0.2f), V(x + (wide / 2), 1.15f, 0.03f), wide, 0.03f, OutpostStuff.Hull, 0.008f, Vector3.UnitZ, chance: chance);
+            s.Worn = 0;
+        }
     }
 
     /// <summary>The short wall toward the south, under the round tanks: here they are filled. x goes from its west end toward lower values.</summary>
@@ -330,7 +396,18 @@ public sealed partial class OutpostForm
         {
             // A joint is a drum that lies across, with a lid on each side.
             s.Rod(at - (side * 1.05f * radius), at + (side * 1.05f * radius), radius, OutpostStuff.Hull, 24);
-            s.Rod(at - (side * 1.2f * radius), at + (side * 1.2f * radius), 0.62f * radius, OutpostStuff.Steel, 18);
+            // The lids are of the same hull, each held by its ring of bolts, with the pin's end in the middle.
+            s.Coat = 0.8f;
+            s.Rod(at - (side * 1.16f * radius), at + (side * 1.16f * radius), 0.74f * radius, OutpostStuff.Composite, 20);
+            s.Rod(at - (side * 1.3f * radius), at + (side * 1.3f * radius), 0.17f * radius, OutpostStuff.Steel, 10);
+            for (var i = 0; i < 8 && s.IsFine; i++)
+            {
+                var (sin, cos) = MathF.SinCos(MathF.Tau * i / 8);
+                var bolt = at + (0.56f * radius * ((cos * Vector3.UnitY) + (sin * Vector3.Cross(side, Vector3.UnitY))));
+                s.Rod(bolt - (side * 1.21f * radius), bolt + (side * 1.21f * radius), 0.055f * radius, OutpostStuff.Steel, 6);
+            }
+
+            s.Coat = 0.2f;
         }
 
         s.Coat = 0.95f;
