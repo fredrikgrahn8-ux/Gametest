@@ -53,6 +53,9 @@ internal enum GuiText
 
     /// <summary>What must be answered now, with the time that is left.</summary>
     Danger,
+
+    /// <summary>What the key does about it: less than the danger, which is read first.</summary>
+    WayOut,
 }
 
 /// <summary>
@@ -334,7 +337,7 @@ internal readonly record struct GuiSizes(Vector2 Window)
     public Vector2 Arrow => new(Px(18), Px(24));
 
     /// <summary>The thickness of a countdown's line.</summary>
-    public float UrgentLine => Math.Max(3, Px(6));
+    public float UrgentLine => Math.Max(3, Px(5));
 
     /// <summary>Between things that do not belong together.</summary>
     public float ThingGap => Px(38);
@@ -346,7 +349,7 @@ internal readonly record struct GuiSizes(Vector2 Window)
     public float SmallGap => Px(7);
 
     /// <summary>Between two blocks of a countdown's line.</summary>
-    public float BlockGap => Math.Max(3, Px(8));
+    public float BlockGap => Math.Max(3, Px(12));
 
     /// <summary>The thickness of the line of progress.</summary>
     public float Line => Math.Max(2, Px(5));
@@ -389,7 +392,8 @@ internal readonly record struct GuiSizes(Vector2 Window)
         GuiText.Small => 26,
         GuiText.Key => 31,
         GuiText.RestingKey or GuiText.KeyInWords => 22,
-        GuiText.Danger => 42,
+        GuiText.Danger => 46,
+        GuiText.WayOut => 34,
         _ => 54,
     } + 0.01f));
 

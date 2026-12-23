@@ -16,7 +16,7 @@ internal sealed partial class GuiLayout
         var urgent = item.Kind == GuiKind.Countdown;
         var act = urgent ? item.Action : item.Title;
         var indent = Math.Max(sizes.KeyHeight(GuiText.Key), item.Key.Length > 0 ? KeyWidth(item.Key, GuiText.Key) : 0) + sizes.KeyGap;
-        var needs = indent + Width(act, GuiText.Title);
+        var needs = indent + Width(act, urgent ? GuiText.WayOut : GuiText.Title);
         needs = urgent ? Math.Max(needs, Width(item.Title, GuiText.Danger) + sizes.ThingGap + Width(item.Reach, GuiText.Name)) : needs;
 
         // A card of the usual width stands in the middle, and a longer one begins in the same place, so that the key is
@@ -89,7 +89,7 @@ internal sealed partial class GuiLayout
             Words(Part, "hold", Hold, at.X - sizes.PartGap - Width(Hold, GuiText.Name), middle, GuiText.Name);
         }
 
-        Words(Part, "title", act, at.X + indent, middle, GuiText.Title);
+        Words(Part, "title", act, at.X + indent, middle, item.Kind == GuiKind.Countdown ? GuiText.WayOut : GuiText.Title);
     }
 
     // What it costs, then the way chosen with the wheel that changes it, and how far it has come.
