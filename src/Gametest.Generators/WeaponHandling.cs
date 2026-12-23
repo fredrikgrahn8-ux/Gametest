@@ -18,6 +18,12 @@ public sealed record WeaponHandling
     /// <summary>How far out to the right the shooting hand's wrist is from straight behind the grip, in radians round it.</summary>
     public float WristOut { get; init; } = -0.1f;
 
+    /// <summary>Whether the hand is laid further out than usual: see <see cref="Turned"/>.</summary>
+    public bool IsTurned { get; private init; }
+
+    /// <summary>Whether it is also carried further from the body at rest.</summary>
+    public bool IsHeldOff { get; private init; }
+
     /// <summary>How far down along the grip from the measures' point the palm holds, in metres.</summary>
     public float GripLower { get; init; }
 
@@ -29,6 +35,9 @@ public sealed record WeaponHandling
 
     /// <summary>How far that finger is bent in toward the side at its root before it is laid on it, in radians, and how far at most.</summary>
     public (float Least, float Most) ForefingerIn { get; init; } = (-0.05f, 0.12f);
+
+    /// <summary>How far the forefinger that goes to the trigger is bent in at its root before it closes on that, in radians.</summary>
+    public float TriggerIn { get; init; } = 0.05f;
 
     /// <summary>With the butt in the shoulder, how many degrees further the upper body leans forward, against the weight.</summary>
     public float LeansMore { get; init; }
@@ -50,16 +59,23 @@ public sealed record WeaponHandling
     /// </summary>
     public IReadOnlyList<ForearmPose> Forearms { get; init; } =
     [
-        new("at rest", new(-134, 80, -292), new(-303, -119, -48), new(-282, -84, -24)),
-        new("ready", new(-239, -42, -240), new(-282, -168, 78), new(-277, -126, 136)),
-        new("aiming", new(-231, -110, -216), new(-286, -154, 100), new(-275, -110, 165)),
+        new("at rest", (new(-134, 80, -292), new(-303, -119, -48)), (new(-196, 2, -279), new(-307, 9, 103))) { HeldOff = (new(-199, 71, -266), new(-297, 60, 81)) },
+        new("ready", (new(-239, -42, -240), new(-282, -168, 78)), (new(-239, -42, -240), new(-277, -126, 136))),
+        new("aiming", (new(-231, -110, -216), new(-286, -154, 100)), (new(-231, -110, -216), new(-275, -110, 165))),
     ];
 
     /// <summary>
     /// The same weapon held with the wrist some 34 degrees further out, for a part that is where the forearm else goes: a feed behind the grip, or a stock that goes round the
-    /// thumb. The forearm then comes from the side; at rest it still comes near what is straight behind the grip.
+    /// thumb. The forearm then comes from the side. At rest the weapon is carried in another way for it: less across the body and nearer its middle, with the elbow out.
     /// </summary>
-    public WeaponHandling Turned() => this with { WristOut = TurnedOut, Forearms = [.. Forearms.Select(pose => pose with { RightElbow = pose.RightElbowTurned })] };
+    /// <param name="heldOff">Whether something hangs behind the grip that would be in the belly at rest: then the weapon is more level, and further from the body.</param>
+    public WeaponHandling Turned(bool heldOff = false) => this with
+    {
+        WristOut = TurnedOut, IsTurned = true, IsHeldOff = heldOff,
+        // The fingers then point in across the weapon, and the forefinger is bent out so much more; along the side it is a little lower, clear of a bolt's knob.
+        ForefingerUp = ForefingerUp - 0.14f, ForefingerIn = (ForefingerIn.Least - 1.5f * TurnedOut, ForefingerIn.Most), TriggerIn = TriggerIn - TurnedOut,
+        Forearms = [.. Forearms.Select(pose => pose with { Elbows = heldOff ? pose.HeldOff : pose.Turned })],
+    };
 
     /// <summary>The room that arms and hands take, in the weapon's own millimetres, for a feed and a grip to be clear of.</summary>
     public IEnumerable<ArmRoom> ArmRooms(CarbineLayout m)
@@ -68,24 +84,27 @@ public sealed record WeaponHandling
         // Under a sleeve, and wider than that. The wrist is so far from the point that is held, and no forearm goes further forward.
         const double sleeve = 60;
         const double fist = 45;
-        var wrist = WristOut < TurnedOut ? new Vector3(-100, -20, 30) : new Vector3(-68, -28, 76);
+        var wrist = IsTurned ? new Vector3(-68, -28, 76) : new Vector3(-100, -20, 30);
         var (grip, hand) = (m.Measures.GripHand, m.Measures.SupportHand);
         var (right, left) = (new Vector3(grip.X, grip.Y, 0), new Vector3(hand.X, hand.Y, 0));
         yield return new("the left hand", left - 10 * Vector3.UnitX, left + 10 * Vector3.UnitX, fist);
         foreach (var pose in Forearms)
         {
-            yield return new($"the left forearm, {pose.Name},", left + new Vector3(-60, 0, -81), left + pose.LeftElbow, sleeve);
-            yield return new($"the right forearm, {pose.Name},", right + wrist, right + pose.RightElbow, sleeve) { StaysAtTheGrip = true };
+            yield return new($"the left forearm, {pose.Name},", left + new Vector3(-60, 0, -81), left + pose.Elbows.Left, sleeve);
+            yield return new($"the right forearm, {pose.Name},", right + wrist, right + pose.Elbows.Right, sleeve) { StaysAtTheGrip = true };
         }
     }
 }
 
 /// <summary>Where the elbows are in one of the figure's poses, in millimetres from the points that the hands hold, in the weapon's own directions: forward, up and to the right.</summary>
 /// <param name="Name">The pose, as it is said.</param>
-/// <param name="LeftElbow">From the support hand's point.</param>
-/// <param name="RightElbow">From the grip hand's.</param>
-/// <param name="RightElbowTurned">The same when the hand is <see cref="WeaponHandling.Turned"/>.</param>
-public sealed record ForearmPose(string Name, Vector3 LeftElbow, Vector3 RightElbow, Vector3 RightElbowTurned);
+/// <param name="Elbows">The left from the support hand's point, and the right from the grip hand's.</param>
+/// <param name="Turned">The same when the hand is <see cref="WeaponHandling.Turned"/>.</param>
+public sealed record ForearmPose(string Name, (Vector3 Left, Vector3 Right) Elbows, (Vector3 Left, Vector3 Right) Turned)
+{
+    /// <summary>The same when the weapon is also held off the body, which only makes a difference at rest.</summary>
+    public (Vector3 Left, Vector3 Right) HeldOff { get; init; } = Turned;
+}
 
 /// <summary>A rod that a hand or a forearm is in, in the weapon's own millimetres.</summary>
 /// <param name="Name">What it is, as it is said.</param>

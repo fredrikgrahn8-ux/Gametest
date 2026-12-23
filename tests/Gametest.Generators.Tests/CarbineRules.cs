@@ -501,7 +501,7 @@ internal sealed class CarbineRules
         {
             var moving = ways[key.Feed];
             var beside = Own(key.Feed).Concat(Own(key.Grip).Where(b => b.Name != "grip")).ToArray();
-            held[key] = faults = [.. (parts.TurnsHand ? frame.Handling.Turned() : frame.Handling).ArmRooms(layout).SelectMany(arm =>
+            held[key] = faults = [.. new CarbineFit(frame, size).Held(parts).ArmRooms(layout).SelectMany(arm =>
             {
                 // A hair thinner than the library's own, so that two ways of reckoning do not differ about what only touches.
                 var across = (float)arm.Radius * 1.998f * Millimetre;

@@ -67,9 +67,9 @@ internal static class RifleFrame
             GripLower = 0.002f, ForefingerIn = (0.08f, 0.35f), LeansMore = 7, ButtIn = 0.012f, MuzzleRaised = 8, HeadFurther = (8, 4),
             Forearms =
             [
-                new("at rest", new(-158, 80, -284), new(-310, -84, -71), new(-280, -54, -44)),
-                new("ready", new(-258, -38, -214), new(-326, -115, 44), new(-304, -72, 72)),
-                new("aiming", new(-241, -121, -186), new(-324, -108, 74), new(-304, -68, 108)),
+                new("at rest", (new(-158, 80, -284), new(-310, -84, -71)), (new(-224, 16, -259), new(-298, 39, 75))),
+                new("ready", (new(-258, -38, -214), new(-326, -115, 44)), (new(-258, -38, -214), new(-304, -72, 72))),
+                new("aiming", (new(-241, -121, -186), new(-324, -108, 74)), (new(-241, -121, -186), new(-304, -68, 108))),
             ],
         },
         LeverArc = m => ("chassis", At(SafetyX, SafetyY(m)), M(SafetyReach + 1)),

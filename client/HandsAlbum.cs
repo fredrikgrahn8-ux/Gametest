@@ -192,7 +192,7 @@ internal static class HandsAlbum
     {
         static string One(System.Numerics.Vector3 elbow, System.Numerics.Vector3 known) => string.Create(
             CultureInfo.InvariantCulture, $"({elbow.X:F0}, {elbow.Y:F0}, {elbow.Z:F0}), {System.Numerics.Vector3.Distance(elbow, known):F0} mm from the library's");
-        GD.Print($"hands: {what} {pose}: elbows from the points: left {One(held.Left.ElbowMm, known.LeftElbow)}; right {One(held.Right.ElbowMm, known.RightElbow)}");
+        GD.Print($"hands: {what} {pose}: elbows from the points: left {One(held.Left.ElbowMm, known.Elbows.Left)}; right {One(held.Right.ElbowMm, known.Elbows.Right)}");
     }
 
     private static void PrintFingers(string what, CarbineHold hold)

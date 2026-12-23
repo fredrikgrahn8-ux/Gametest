@@ -23,7 +23,7 @@ internal sealed class HeldForm
         var layout = mix.Frame.Layout(size);
         var frozen = layout.Measures;
         EyeRelief = (float)mix.Parts[CarbineSlot.Sight].EyeRelief / 1000;
-        var held = mix.Parts.TurnsHand ? mix.Frame.Handling.Turned() : mix.Frame.Handling;
+        var held = new CarbineFit(mix.Frame, size).Held(mix.Parts);
         Handling = held with { GripLower = held.GripLower + ((float)mix.Parts[CarbineSlot.Grip].HeldLower / 1000) };
         static Num.Vector3 At(Point2 p) => new(p.X / 1000f, p.Y / 1000f, 0);
         (Grip, Support) = (At(frozen.GripHand), At(frozen.SupportHand));

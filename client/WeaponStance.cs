@@ -86,8 +86,19 @@ internal sealed record PoseWish
         },
     };
 
-    /// <summary>The same for a weapon that asks for more of the body.</summary>
-    public PoseWish With(WeaponHandling handling) => this with
+    /// <summary>
+    /// The same for a weapon that asks for more of the body. Where the shooting hand is laid further out, the weapon hangs less across the body and nearer its middle, and the elbow is out: then the forearm comes to it
+    /// from the side also at rest, and the wrist is all but straight. With something behind the grip that would be in the belly it is held more level, and off the body.
+    /// </summary>
+    public PoseWish With(WeaponHandling handling) => (handling.IsTurned && !Shouldered
+        ? this with
+        {
+            Weapon = handling.IsHeldOff ? (47, -12, -4) : (57, -26, 15), Place = handling.IsHeldOff ? new(0, 1.15f, 0.245f) : new(0.04f, 1.15f, 0.18f),
+            Elbows = (Elbows.Left, new(-1f, -0.4f, handling.IsHeldOff ? 0.3f : 0.5f)),
+        }
+        : this).Leaning(handling);
+
+    private PoseWish Leaning(WeaponHandling handling) => this with
     {
         Lean = Lean + (Shouldered ? handling.LeansMore : 0),
         Weapon = Weapon with { Up = Weapon.Up + (Shouldered ? 0 : handling.MuzzleRaised) },

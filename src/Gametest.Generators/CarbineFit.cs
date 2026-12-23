@@ -11,7 +11,8 @@ public sealed class CarbineFit
     private readonly WeaponFrame frame;
     private readonly CarbineLayout layout;
     private readonly Dictionary<CarbinePart, Piece[]> built = [];
-    private readonly Dictionary<(CarbinePart Part, bool Turned), string?> alone = [];
+    private readonly Dictionary<(CarbinePart Part, bool Turned, bool HeldOff), string?> alone = [];
+    private readonly Dictionary<(CarbinePart Part, bool Turned, bool HeldOff), string?> inTheArms = [];
 
     /// <summary>For the frame's weapons of this size.</summary>
     public CarbineFit(WeaponFrame frame, WeaponSize size)
@@ -32,13 +33,40 @@ public sealed class CarbineFit
             ?? Among(feed, parts);
     }
 
+    /// <summary>
+    /// How a body holds a weapon of these parts: with the hand turned where a part asks for it, and also where an arm is in the way of the feed or the grip as the weapon is held usually, and in the way of
+    /// neither when it is turned.
+    /// </summary>
+    public WeaponHandling Held(CarbineParts parts)
+    {
+        ArgumentNullException.ThrowIfNull(parts);
+        var turned = frame.Handling.Turned(heldOff: parts.Feeding.Way == FeedWay.BehindGrip);
+        bool Free(WeaponHandling held) => InTheArms(parts[CarbineSlot.Feed], held) is null && InTheArms(parts[CarbineSlot.Grip], held) is null;
+        return parts.TurnsHand || (!Free(frame.Handling) && Free(turned)) ? turned : frame.Handling;
+    }
+
+    private string? InTheArms(CarbinePart part, WeaponHandling held)
+    {
+        if (!inTheArms.TryGetValue((part, held.IsTurned, held.IsHeldOff), out var why))
+        {
+            // What the hand closes on is where the hand is.
+            var beside = Built(part).Where(b => part.Slot != CarbineSlot.Grip || b.Name != GripBody).ToArray();
+            var arm = Arms(held).FirstOrDefault(a => beside.Any(b => b.Form.Meets(a.Form))).Arm;
+            inTheArms[(part, held.IsTurned, held.IsHeldOff)] = why = arm is null ? null : $"{arm.Name} is in the way of the {part.Name}";
+        }
+
+        return why;
+    }
+
+    private (ArmRoom Arm, SolidForm Form)[] Arms(WeaponHandling handling) => [.. handling.ArmRooms(layout).Select(a => (a, SolidForm.Rod(a.From, a.To, a.Radius)))];
+
     /// <summary>What is wrong with a feed or a grip on this frame, whatever it is put together with but for how the hand holds.</summary>
     private string? Alone(CarbinePart part, CarbineParts parts)
     {
-        var turned = parts.TurnsHand;
-        if (!alone.TryGetValue((part, turned), out var why))
+        var held = Held(parts);
+        if (!alone.TryGetValue((part, held.IsTurned, held.IsHeldOff), out var why))
         {
-            alone[(part, turned)] = why = InTheWay(part, parts, turned ? frame.Handling.Turned() : frame.Handling);
+            alone[(part, held.IsTurned, held.IsHeldOff)] = why = InTheWay(part, parts, held);
         }
 
         return why;
@@ -57,12 +85,9 @@ public sealed class CarbineFit
             }
         }
 
-        // What the hand closes on is where the hand is.
-        var beside = own.Where(b => part.Slot != CarbineSlot.Grip || b.Name != GripBody).ToArray();
-        var arms = handling.ArmRooms(layout).Select(a => (Arm: a, Form: SolidForm.Rod(a.From, a.To, a.Radius))).ToArray();
-        foreach (var (arm, form) in arms.Where(a => beside.Any(b => b.Form.Meets(a.Form))))
+        if (InTheArms(part, handling) is { } met)
         {
-            return $"{arm.Name} is in the way of the {part.Name}";
+            return met;
         }
 
         if (part.Feeding is not { } feeding)
@@ -79,7 +104,7 @@ public sealed class CarbineFit
         var bodies = frame.Build(layout, CarbineLibrary.Standard.With(part), CarbineLibrary.AllFinishes[0]).Where(b => b.Name != SpineBody).Select(b => new Piece(b.Name, SolidForm.Of(b.Mesh))).ToArray();
         var fixedBodies = bodies.Where(b => !frame.FeedSitsIn.Contains(b.Name)).Select(b => new Obstacle($"the {b.Name}", b.Form))
             .Concat(spaces.Where(s => s.For is not null || s.IsLookedThrough).Select(s => new Obstacle(s.Name, SolidForm.Of(s.Box), s.IsLookedThrough)))
-            .Concat(arms.Where(a => a.Arm.StaysAtTheGrip).Select(a => new Obstacle(a.Arm.Name, a.Form)));
+            .Concat(Arms(handling).Where(a => a.Arm.StaysAtTheGrip).Select(a => new Obstacle(a.Arm.Name, a.Form)));
         // What it sits in it has to come out of: the frame's well, or what stays of itself.
         var seats = bodies.Where(b => frame.FeedSitsIn.Contains(b.Name)).Concat(own.Where(b => !feeding.Moves.Contains(b.Name)));
         return OnItsWay(part, own, [.. fixedBodies]) ?? Held(part, own, seats);

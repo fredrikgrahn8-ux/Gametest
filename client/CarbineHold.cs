@@ -298,7 +298,7 @@ internal sealed class CarbineHold
             {
                 unwanted.ThrowIfCancellationRequested();
                 var turn = new Quaternion(Vector3.Forward, lean + (0.04f * i));
-                return (turn, bends: right.CloseOne(HandShape.Forefinger, wrist, trigger, turn, [0.05f, 0.25f, 0.85f], [0.3f, 0.65f, 1.5f]));
+                return (turn, bends: right.CloseOne(HandShape.Forefinger, wrist, trigger, turn, [carbine.Handling.TriggerIn, 0.25f, 0.85f], [0.3f, 0.65f, 1.5f]));
             })
             .MaxBy(t => right.FromForm(HandShape.Forefinger, wrist, others, carbine.IsWithin, t.turn, t.bends).Min());
     }

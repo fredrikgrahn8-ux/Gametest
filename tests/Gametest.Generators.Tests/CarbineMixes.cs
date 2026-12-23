@@ -36,6 +36,9 @@ internal static class CarbineMixes
     public static CarbinePart[] In(CarbineSlot slot) =>
         [.. CarbineLibrary.All.Concat(CarbinePlainParts.All).Concat(CarbinePlainFeeds.Feeds).Concat(CarbinePlainFeeds.Grips).Distinct().Where(p => p.Slot == slot)];
 
+    /// <summary>The standard with a part; and a grip that is one piece with the stock on a stock that it can run on into.</summary>
+    public static CarbineParts With(CarbinePart part) => (part.Shares.Contains(CarbineSlot.Stock) && part.Slot == CarbineSlot.Grip ? CarbineParts.Stored("stock-wooden") : CarbineLibrary.Standard).With(part);
+
     /// <summary>
     /// Each part of a slot in the standard, where it can be there; where it cannot, with what it goes with best: the lowest sight and a stock that a grip can run on into.
     /// </summary>

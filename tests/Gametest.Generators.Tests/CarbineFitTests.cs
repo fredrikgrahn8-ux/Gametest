@@ -29,11 +29,11 @@ public class CarbineFitTests
         foreach (var frame in CarbineLibrary.AllFrames.Append(PlainFrame.Frame))
         {
             var fit = new CarbineFit(frame, frame.Range.Usual);
-            foreach (var other in Enum.GetValues<CarbineSlot>().Where(slot => slot != CarbineSlot.Feed).SelectMany(CarbineMixes.In).Where(p => p != CarbinePlainFeeds.Joined))
+            foreach (var other in Enum.GetValues<CarbineSlot>().Where(slot => slot != CarbineSlot.Feed).SelectMany(CarbineMixes.In))
             {
                 // The one on the top lies where the telescope is, and all the others leave it room.
                 var asked = feed == CarbinePlainFeeds.Top && other.Key == "sight-telescope" ? "the telescope is in the way of the test top feed" : null;
-                Assert.Equal(asked, fit.WhyNot(CarbineLibrary.Standard.With(feed).With(other)));
+                Assert.Equal(asked, fit.WhyNot(CarbineMixes.With(other).With(feed)));
             }
         }
     }
@@ -111,20 +111,12 @@ public class CarbineFitTests
         Assert.Equal(reason, WhyNot(Carbine, Carbine.Range.Usual, feed));
     }
 
-    /// <summary>
-    /// With the wrist further out the forearm still comes near at rest, which is the hold's to mend. Where it goes clear there is room for what is behind the grip, and for a grip that is
-    /// one with the stock; but not for both.
-    /// </summary>
+    /// <summary>With the wrist further out there is room for what is behind the grip, and for a grip that is one with the stock; but not for both.</summary>
     [Fact]
-    public void WhatIsBehindTheGripFitsWhereTheHoldGoesClear()
+    public void WhatIsBehindTheGripFitsWithTheHandTurned()
     {
-        Assert.Equal("the right forearm, at rest, is in the way of the test bow", WhyNot(Carbine, Carbine.Range.Usual, CarbinePlainFeeds.Joined, CarbineLibrary.Find("stock-wooden")));
-        var clear = Carbine with
-        {
-            Handling = WeaponHandling.Usual with { Forearms = [.. WeaponHandling.Usual.Forearms.Select(p => p with { RightElbowTurned = new(-180, -140, 220) })] },
-        };
-        var fit = new CarbineFit(clear, clear.Range.Usual);
-        var rules = new CarbineRules(clear, clear.Range.Usual);
+        var fit = new CarbineFit(Carbine, Carbine.Range.Usual);
+        var rules = new CarbineRules(Carbine, Carbine.Range.Usual);
         foreach (var parts in CarbineMixes.In(CarbineSlot.Stock).SelectMany(stock => new[] { CarbinePlainFeeds.Behind, CarbinePlainFeeds.Joined }.Select(part => CarbineLibrary.Standard.With(stock).With(part))))
         {
             var fits = parts.Feeding.Way == FeedWay.BehindGrip || parts[CarbineSlot.Stock].JoinsGrip;
@@ -133,18 +125,18 @@ public class CarbineFitTests
         }
 
         Assert.Equal(
-            "the test bow is in the way of the hand that takes out the test rear feed",
+            "the test bow is in the way of the test rear feed",
             fit.WhyNot(CarbineParts.Stored("stock-wooden").With(CarbinePlainFeeds.Behind).With(CarbinePlainFeeds.Joined)));
     }
 
-    /// <summary>What is refused for its form breaks one of the rules, which reckon in another way: nothing is refused that could have been.</summary>
+    /// <summary>What is refused for its form breaks one of the rules, which reckon in another way: nothing is refused that could have been. They know nothing of the hand that takes a feed out.</summary>
     [Fact]
     public void WhatIsRefusedReallyIsInTheWay()
     {
         var asked = CarbineMixes.Ends.Where((_, i) => i % 9 == 0).SelectMany(recipe => CarbinePlainFeeds.Feeds.Select(feed => (Size: WeaponSize.Of(recipe), Parts: CarbineLibrary.Standard.With(feed))))
             .Append((Size: Carbine.Range.Usual, Parts: CarbineLibrary.Standard.With(CarbinePlainFeeds.Top).With(CarbineLibrary.Find("sight-telescope")))).ToArray();
-        var refused = asked.AsParallel().Where(a => new CarbineFit(Carbine, a.Size).WhyNot(a.Parts) is not null).ToArray();
-        Assert.True(refused.Length > 20);
+        var refused = asked.AsParallel().Where(a => new CarbineFit(Carbine, a.Size).WhyNot(a.Parts) is { } why && !why.Contains("the hand that takes out", StringComparison.Ordinal)).ToArray();
+        Assert.True(refused.Length > 15);
         Assert.All(refused, a => Assert.NotEqual("", new CarbineRules(Carbine, a.Size).Report(a.Parts)));
     }
 
@@ -223,8 +215,31 @@ public class CarbineFitTests
         {
             var turned = usual.Turned();
             Assert.InRange((turned.WristOut - usual.WristOut) * 180 / Math.PI, 33, 36);
-            Assert.Equal(usual.Forearms.Select(p => (p.Name, p.LeftElbow, p.RightElbowTurned)), turned.Forearms.Select(p => (p.Name, p.LeftElbow, p.RightElbow)));
-            Assert.Equal(usual with { WristOut = turned.WristOut, Forearms = turned.Forearms }, turned);
+            Assert.Equal(usual.Forearms.Select(p => (p.Name, p.Turned)), turned.Forearms.Select(p => (p.Name, p.Elbows)));
+            Assert.Equal(usual.Forearms.Select(p => (p.Name, p.HeldOff)), usual.Turned(heldOff: true).Forearms.Select(p => (p.Name, p.Elbows)));
+            // How the body leans, how the palm lies on the grip and how the muzzle is kept off the knee are the weapon's own as before.
+            Assert.Equal(
+                (usual.GripLower, usual.FingersUp, usual.LeansMore, usual.ButtIn, usual.MuzzleRaised, usual.HeadFurther),
+                (turned.GripLower, turned.FingersUp, turned.LeansMore, turned.ButtIn, turned.MuzzleRaised, turned.HeadFurther));
+        }
+    }
+
+    /// <summary>Nothing asks for it here, but as the weapon is held usually the arm is where the side magazine is on a short carbine; and a weapon that is held well already is held as before.</summary>
+    [Fact]
+    public void TheHandIsTurnedAlsoWhereThatFreesAnArm()
+    {
+        var side = CarbineLibrary.Standard.With(CarbineLibrary.Find("feed-side"));
+        var (usual, shorter) = (Carbine.Range.Usual, Carbine.Range.Usual with { BarrelMm = 290 });
+        Assert.False(new CarbineFit(Carbine, usual).Held(side).IsTurned);
+        Assert.True(new CarbineFit(Carbine, shorter).Held(side).IsTurned);
+        Assert.Null(new CarbineFit(Carbine, shorter).WhyNot(side));
+        // Not where it frees none: then it is the hold that everybody knows that is told of.
+        var strips = CarbineLibrary.Standard.With(CarbineLibrary.Find("feed-strips"));
+        Assert.False(new CarbineFit(Carbine, shorter).Held(strips).IsTurned);
+        Assert.Equal("the left forearm, ready, is in the way of the strip feed", new CarbineFit(Carbine, shorter).WhyNot(strips));
+        foreach (var (frame, size) in CarbineLibrary.AllFrames.SelectMany(frame => WeaponSizes.Some(frame).Select(size => (frame, size))))
+        {
+            Assert.Same(frame.Handling, new CarbineFit(frame, size).Held(CarbineLibrary.Standard));
         }
     }
 

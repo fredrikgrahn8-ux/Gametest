@@ -120,10 +120,10 @@ internal static class CarbinePlainFeeds
         "test rear feed",
         m => [
             new("test shoe", CarbinePlainParts.Box(new(-68, -30, -m.Top - 4, m.Top - 18, 17)), Treatment.Painted),
-            new("test rear box", CarbinePlainParts.Box(new(-64, -46, -m.Top - 44, -m.Top + 4, 9)), Treatment.Moulded) { Finished = FinishedAs.Magazine },
+            new("test rear box", CarbinePlainParts.Box(new(-64, -46, -m.Top - 112, -m.Top + 4, 9)), Treatment.Moulded) { Finished = FinishedAs.Magazine },
         ],
-        m => [CarbinePlainParts.Place("test rear box", WearCause.Edges, (-55, -m.Top - 44, 0), (-55, -m.Top - 44, 0), 25)],
-        new CarbineFeed(FeedWay.BehindGrip) { Well = FeedWell.Covered, Moves = ["test rear box"], Removal = m => new(new(-75, (float)-m.Top - 50, 0), [new(-30, -14, 0)]) },
+        m => [CarbinePlainParts.Place("test rear box", WearCause.Edges, (-55, -m.Top - 112, 0), (-55, -m.Top - 112, 0), 25)],
+        new CarbineFeed(FeedWay.BehindGrip) { Well = FeedWell.Covered, Moves = ["test rear box"], Removal = m => new(new(-75, (float)-m.Top - 126, 0), [new(-30, -14, 0)]) },
         turnsHand: true,
         refuses: (m, _) => m.Places.BoltPull is { } pull ? $"the bolt is pulled back by hand, and goes only {pull:0} mm: too short to fetch a cartridge from behind the grip" : null);
 
