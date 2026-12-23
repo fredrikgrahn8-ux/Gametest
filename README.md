@@ -11,6 +11,8 @@ The game is described in [docs/game-concept.md](docs/game-concept.md); how it is
 | `tests/Gametest.Logic.Tests/` | Its tests, which Stryker judges weekly (`tools/mutation.sh`). |
 | `src/Gametest.Rules/` | The cluster's shared infrastructure: cells, the ownership registry, the protocol, presets, the command line. Judged by the bots and the smoke run, not by Stryker. |
 | `tests/Gametest.Rules.Tests/` | Its tests. |
+| `plays/` | The play tests, one file for each pull request that is played (`<number>.json`), the steps they share (`shared.json`), and the pull request's section made from each (`<number>.md`). |
+| `src/Gametest.PlayGuide/` | Makes the owner's page and the pull request's section of a play test, and holds it to its rules; the tests run the rules over every file. A new one is a copy of the nearest: `dotnet run --project src/Gametest.PlayGuide` lists the commands. |
 | `.github/workflows/ci.yml` | The checks `build` and `sonarqube`, on every pull request and every push to `main`. |
 | `.github/workflows/locked-paths.yml` | The check `locked paths`, on every pull request into `main`. |
 | `.github/workflows/approve.yml` | The *approve* button (hand-over, section 2). |
