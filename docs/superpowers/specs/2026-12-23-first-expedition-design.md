@@ -49,8 +49,8 @@ disturbances and the lamp needs the pack: a choice.
 **E4, the bank.** A full cell handed in is a credit on the account, and any credit comes out as a full cell: the charge
 moves between cell and account, the casing between hand and vault. A used cell is not taken.
 
-**E7, the whole.** `expedition`: all six legs. The lift needs two hands. The concept lets a crane or a drone take the
-other place (3.8); neither exists, so `expedition-solo` is **not built**, and one person plays both windows. After the
+**E7, the whole.** `expedition`: all six legs. The lift needs two hands. A crane or a drone may take the other
+place (3.8); neither exists, so `expedition-solo` is **not built**, and one person plays both windows. After the
 first deal the window shows what the evening gave.
 
 ## Where each thing lies
@@ -60,14 +60,13 @@ first deal the window shows what the evening gave.
   `world-capital`, `world-written`. New sink: `filled`.
 - **A booking may have several legs** under one key, all or none: ore one way and cells the other. So no sale is half
   done when a server dies.
-- **The order's paper is an asset of one**, held by the board, the taker or, when full, the sink. So the taker is as
-  safe as any thing, and no second store can disagree. The contracts service gets work when orders arise by
+- **The order's paper is an asset of one**, held by the board, the taker or, when full, the sink: as safe as any thing. The contracts service gets work when orders arise by
   themselves (stage K).
 - **The cell server** keeps copies, judges reach and price, sends one booking for each press, and changes its copy when
-  the ledger answers. It asks the ledger every two seconds, as for things. A stale copy can only get a refusal.
+  the ledger answers. It asks the ledger every two seconds. A stale copy can only get a refusal.
 - **Taking the ore** is keyed by silo and player, not by turn, so a server that takes over books it again without
   doubling. Before, a server killed between lift and booking lost it.
-- **Saved:** ore and cells with the player. The outpost itself needs no save.
+- **Saved:** ore and cells with the player. The outpost needs none.
 
 ## Messages
 
@@ -83,22 +82,19 @@ cells in `BackpackNow`; `OutpostNow` (price, treasury, order) and `LockerNow` to
   locker's rows, what E does now, what the evening gave. Nothing is worked out in the client.
 - **E** acts on the nearest: takes or delivers at the board, sells at the counter, opens the locker or
   the bank, where the numbers act. With none of them near, E picks up as before.
-- The outpost's builder may move the five within the circle; the circle itself is a rule.
+- The five may be moved within the circle; the circle is a rule.
 
 ## Figures
 
 | | |
 |---|---|
 | Ore | 40 g, 20 ml each; 1000 in the silo |
-| A weighing | 100 ore |
 | Buyer | 60 Wh, −5 for each 100 in store, floor 30; treasury 20 cells |
 | Order | 400 ore at 80 Wh: 32 cells |
-| Reach of a place | 3 m |
-| Taken from the locker | 2 things |
 | Start; the rain ends | 16:40; 17:10 |
 
-Two who open the silo without haste carry home 1000 ore: 400 to the order, 377 to the buyer before her cells are gone,
-and 223 that no one can pay for today. That is meant to be seen.
+Two who open the silo without haste carry home 1000 ore: 400 to the order, 377 to the buyer, and 223 that no one can
+pay for today. That is meant to be seen.
 
 ## Left out
 
