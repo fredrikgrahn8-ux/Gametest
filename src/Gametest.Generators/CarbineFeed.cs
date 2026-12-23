@@ -107,6 +107,9 @@ public sealed record CarbineFeed(FeedWay Way)
     /// <summary>Whether the weapon has a port, a bolt and a handle to it. Without them the receiver is smooth there.</summary>
     public bool HasPort { get; init; } = true;
 
+    /// <summary>Whether it is as long whatever the measures say of the magazine: then the bench's slider for that has nothing to move.</summary>
+    public bool KeepsItsLength { get; init; }
+
     /// <summary>The names of those of its bodies that come out; the others stay on the weapon.</summary>
     public required IReadOnlyList<string> Moves { get; init; }
 

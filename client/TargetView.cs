@@ -145,6 +145,9 @@ public partial class TargetView : VBoxContainer
     /// <summary>The weapon that is shown; for the family, whose lengths are the carbine's, the carbine.</summary>
     internal WeaponFrame Shown => showsFamily ? CarbineTarget.Frame : mix.Frame;
 
+    /// <summary>The feed of the weapon that is shown; null for the family.</summary>
+    internal CarbinePart? ShownFeed => showsFamily ? null : mix.Parts[CarbineSlot.Feed];
+
     // Today's plain form is a carbine, made from a carbine's recipe.
     private bool HasToday => mix.Frame == CarbineTarget.Frame;
 
@@ -315,6 +318,7 @@ public partial class TargetView : VBoxContainer
     {
         var sameWeapon = asked.Frame == mix.Frame;
         var sameParts = sameWeapon && asked.Parts.All.SequenceEqual(mix.Parts.All);
+        var sameSliders = asked.Parts.Feeding.KeepsItsLength == mix.Parts.Feeding.KeepsItsLength;
         mix = asked;
         // What was asked for on the command line is no longer waited for.
         warning?.Hide();
@@ -342,6 +346,11 @@ public partial class TargetView : VBoxContainer
         else
         {
             scene.Paint(target, recipe, mix);
+        }
+
+        if (!sameSliders)
+        {
+            WeaponSwitched?.Invoke();
         }
     }
 

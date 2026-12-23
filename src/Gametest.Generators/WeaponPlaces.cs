@@ -21,6 +21,9 @@ public sealed record WeaponPlaces
     /// <summary>How long what goes into the frame's own well is, fore and aft, as its cartridges are; and how far under the receiver that well goes.</summary>
     public required (double Long, double Deep) Well { get; init; }
 
+    /// <summary>How long a magazine is asked for, as a share of the frame's usual: one that is not made as the frame's own is made longer or holds more by it.</summary>
+    public required double Length { get; init; }
+
     /// <summary>Half the width at the receiver's underside.</summary>
     public required double UnderHalf { get; init; }
 

@@ -24,7 +24,7 @@ internal static class CarbinePair
     });
 
     /// <summary>How long each is from the receiver: something more than half of the weapon's own magazine.</summary>
-    private static double Long(CarbineLayout m) => Math.Clamp(0.6 * m.Magazine, 88, 112);
+    private static double Long(CarbineLayout m) => Math.Clamp(104 * m.Places.Length, 88, 124);
 
     /// <summary>The way out of the one on this side.</summary>
     internal static Vec Way(int side) => new(0, -Math.Cos(Spread), side * Math.Sin(Spread));
@@ -50,10 +50,13 @@ internal static class CarbinePair
                 new(On(m, side, 4, ahead), 2 * half + 7.6, 27.6, 6), new(On(m, side, deep - 7, ahead), 2 * half + 7.6, 27.6, 6), new(On(m, side, deep - 5.8, ahead), 2 * half + 10, 30, 7.2), new(On(m, side, deep - 1.2, ahead), 2 * half + 10, 30, 7.2), new(On(m, side, deep, ahead), 2 * half + 7.6, 27.6, 6))),
         ]), Treatment.Painted);
 
+        Mesh Rib(int side, double at) => Boxed(
+            fore, Across(side), 1, [.. new (double Down, double Less)[] { (deep + 7, 5), (deep + 12, 0), (end - 17, 0), (end - 12, 5) }.Select(p => new Ring(On(m, side, p.Down, at), 0.4 * half, Wide + 5 - p.Less - 0.4, 1.8))]);
         yield return new("pair magazines", Join(both.SelectMany(side => new[]
         {
             Boxed(fore, Across(side), 3, new(On(m, side, 8), 2 * half - 1.4, Wide, 5), new(On(m, side, end - 5), 2 * half - 1.4, Wide, 5)),
-            Boxed(fore, Across(side), 1, new(On(m, side, deep + 9), 0.95 * half, Wide + 2.6, 1.2), new(On(m, side, end - 14), 0.95 * half, Wide + 2.6, 1.2)),
+            // Two ribs down each broad side, that stand well out of it and slope in at their ends.
+            Rib(side, -0.4 * half), Rib(side, 0.4 * half),
         })), Treatment.MouldedInHalves) { Finished = FinishedAs.Magazine };
         yield return new("pair soles", Join(both.Select(side => Boxed(fore, Across(side), 2,
             new(On(m, side, end - 8), 2 * half + 4, Wide + 4, 6), new(On(m, side, end - 1.5), 2 * half + 4, Wide + 4, 6), new(On(m, side, end), 2 * half + 1, Wide + 1, 5)))), Treatment.Moulded) { Finished = FinishedAs.MagazineBase };

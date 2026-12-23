@@ -72,6 +72,9 @@ public enum Treatment
 
     /// <summary>Cord of hemp, waxed and wound tight.</summary>
     Cord,
+
+    /// <summary>Brass that has lain in a pocket: brown and dull, as cartridges are.</summary>
+    Brass,
 }
 
 /// <summary>What of a weapon the <see cref="CarbineFinish"/> says the making of, whoever has made the form.</summary>

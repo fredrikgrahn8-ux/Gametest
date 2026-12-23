@@ -18,8 +18,8 @@ internal static class CarbineShortBox
         Removal = m => new(At(m.Places.FeedX, Foot(m) + 8) * 1000, [new(0, -m.Places.Well.Deep - 14, 0)]),
     });
 
-    /// <summary>Half the magazine's length, but never so little that it cannot be taken hold of.</summary>
-    private static double Foot(CarbineLayout m) => -m.Top - Math.Max(0.5 * m.Magazine, m.Places.Well.Deep + 36);
+    /// <summary>As far under the well as a hand needs to take hold of it, and more or less by how long a magazine is asked for.</summary>
+    private static double Foot(CarbineLayout m) => -m.Top - m.Places.Well.Deep - 12 - 28 * m.Places.Length;
 
     private static IEnumerable<TargetPart> Build(CarbineLayout m)
     {

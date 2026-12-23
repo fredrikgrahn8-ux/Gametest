@@ -18,6 +18,7 @@ public static partial class CarbineTarget
         Guard = (GuardUnder, GuardRear(m), GuardFront(m)),
         FeedX = m.MagazineX,
         Well = (62, 25),
+        Length = m.Magazine / WeaponRange.Carbine.Usual.MagazineMm,
         UnderHalf = CarbinePlaces.LowerHalf,
         // With the plate on the left.
         SideHalf = ReceiverHalf + 2,

@@ -26,6 +26,9 @@ internal static class RifleFrame
     private const double MagazineHalf = 39.5;
     private const double Cut = 14;
 
+    // The magazine's usual length.
+    private const int Usual = 85;
+
     // The guard round the trigger goes up again so far ahead, a little behind the well.
     private const double GuardFront = MagazineX - MagazineHalf - 9.5;
 
@@ -50,7 +53,7 @@ internal static class RifleFrame
     public static WeaponFrame Frame { get; } = new("frame-rifle", "precision rifle")
     {
         // Barrel, its diameter in tenths, receiver, its height, stock, the grip's rake in tenths, magazine, sight.
-        Range = new(new(540, 210, 250, 54, 270, 80, 70, 38), new(620, 240, 270, 60, 300, 120, 85, 45), new(700, 270, 300, 66, 330, 180, 110, 55)),
+        Range = new(new(540, 210, 250, 54, 270, 80, 70, 38), new(620, 240, 270, 60, 300, 120, Usual, 45), new(700, 270, 300, 66, 330, 180, 110, 55)),
         Layout = size => new CarbineLayout(size, Measures(size), new WeaponReach(Hold: 0.24, Guard: 0.5, Narrows: 2.5), Places),
         Build = Build,
         Wears = Wears,
@@ -80,6 +83,7 @@ internal static class RifleFrame
         Guard = (Guard, GuardRear(m), GuardFront),
         FeedX = MagazineX,
         Well = (2 * MagazineHalf, 11.5),
+        Length = m.Magazine / Usual,
         UnderHalf = ChassisHalf,
         SideHalf = Round,
         BoltPull = Pull,

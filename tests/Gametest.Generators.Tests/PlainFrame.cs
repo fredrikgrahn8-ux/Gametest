@@ -40,6 +40,7 @@ internal static class PlainFrame
         Guard = (30, 75, 120),
         FeedX = 165,
         Well = (50, 2),
+        Length = m.Magazine / 80,
         UnderHalf = 20,
         SideHalf = 20,
         Box = new(

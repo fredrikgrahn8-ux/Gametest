@@ -62,7 +62,7 @@ public class FeedAndGripPartsTests
             {
                 bool Own(MeshGeometry.Solid piece) => side * (piece.Box.Min.Z + piece.Box.Max.Z) > 0;
                 var (mine, others) = (pieces.Where(Own).ToArray(), pieces.Where(p => !Own(p)).ToArray());
-                Assert.Equal(3, mine.Length);
+                Assert.Equal(4, mine.Length);
                 for (var far = 6; far <= 60; far += 6)
                 {
                     var drawn = mine.Select(p => Moved(p, CarbinePair.Way(side).ToVector3() * far * Millimetre)).ToArray();
@@ -137,4 +137,15 @@ public class FeedAndGripPartsTests
             Assert.True(strap - grip > 34 * Millimetre, $"{(strap - grip) * 1000} mm: {size}");
         }
     }
+
+    /// <summary>The bench's slider for the magazine does something with every feed but those that say that they keep their length.</summary>
+    [Fact]
+    public void ALongerMagazineIsAskedOfEveryFeedThatDoesNotKeepItsLength() => Assert.All(
+        from frame in CarbineLibrary.AllFrames from feed in CarbineLibrary.In(CarbineSlot.Feed) select (frame, feed), asked =>
+        {
+            string Form(int length) => string.Join(' ', asked.feed.Build(asked.frame.Layout(asked.frame.Range.Usual with { MagazineMm = length })).Select(b => MeshAssert.Hash(b.Mesh)));
+            var (least, usual, most) = (Form(asked.frame.Range.Least.MagazineMm), Form(asked.frame.Range.Usual.MagazineMm), Form(asked.frame.Range.Most.MagazineMm));
+            Assert.Equal(asked.feed.Feeding!.KeepsItsLength, least == usual);
+            Assert.Equal(asked.feed.Feeding.KeepsItsLength, least == most);
+        });
 }

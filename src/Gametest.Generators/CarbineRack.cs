@@ -8,8 +8,7 @@ namespace Gametest.Generators;
 /// </summary>
 internal static class CarbineRack
 {
-    // So many are seen below the well, each so far under the one before, in two rows that lie into each other.
-    private const int Cartridges = 10;
+    // Each is so far under the one before, in two rows that lie into each other.
     private const double Pitch = 11.7;
     private const double Aside = 2.6;
     private const double Thick = 5.3;
@@ -21,9 +20,12 @@ internal static class CarbineRack
         Removal = m => new(Middle(m, End(m) - 6).ToVector3(), [new(0, -m.Places.Well.Deep - 20, 0)]),
     });
 
+    /// <summary>How many are seen below the well: more in a longer one.</summary>
+    internal static int Cartridges(CarbineLayout m) => (int)Math.Round(4 + 6 * m.Places.Length);
+
     private static double First(CarbineLayout m) => m.Places.Well.Deep + 9;
 
-    private static double End(CarbineLayout m) => First(m) + Cartridges * Pitch;
+    private static double End(CarbineLayout m) => First(m) + Cartridges(m) * Pitch;
 
     private static double Lean(double down) => (3 + 0.1 * down) * Math.PI / 180;
 
@@ -64,18 +66,13 @@ internal static class CarbineRack
         ]), Treatment.TreatedSteel);
 
         // As long as goes in between the channel and the front of the well.
-        Mesh Turned(int i, int sides, params (double Along, double Radius)[] profile)
+        var all = Enumerable.Range(0, Cartridges(m)).Select(i =>
         {
             var down = First(m) + (i + 0.5) * Pitch;
-            var aside = i % 2 == 0 ? Aside : -Aside;
-            var up = side.Cross(Fore(down));
-            return Loft.Between([.. profile.Select(p => new Frame(At(Middle(m, down, p.Along, aside)), side.ToVector3(), up.ToVector3(), Profiles.Ellipse(M(2 * p.Radius), M(2 * p.Radius), sides)))], 50f, capsFromMiddle: true);
-        }
-
-        var all = Enumerable.Range(0, Cartridges).ToArray();
-        var (rim, neck, tip) = (-half + 2.5, 0.3 * half, half - 3);
-        yield return new("rack cartridges", Join(all.Select(i => Turned(i, 8, (rim, Thick), (neck - 5, Thick), (neck, 3.7)))), Treatment.PlatedSteel);
-        yield return new("rack bullets", Join(all.Select(i => Turned(i, 8, (neck - 0.6, 3.3), (neck + 0.45 * (tip - neck), 3), (tip, 0.9)))), Treatment.TreatedSteel);
+            return Cartridge(Middle(m, down, 2.5 - half, i % 2 == 0 ? Aside : -Aside), Fore(down), 2 * half - 5.5, Thick);
+        }).ToArray();
+        yield return new("rack cartridges", Join(all.Select(c => c.Case)), Treatment.Brass);
+        yield return new("rack bullets", Join(all.Select(c => c.Bullet)), Treatment.TreatedSteel);
 
         // Bent of one flat iron.
         System.Numerics.Vector3 On(double down, double ahead) => At(Middle(m, down, ahead));

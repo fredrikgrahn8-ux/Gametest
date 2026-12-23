@@ -190,11 +190,17 @@ public class CarbinePartsTests
             where fault.Length > 0
             select $"{asked.Example.Name}: {fault}: {asked.Size}");
 
-    /// <summary>Else a part changes all at once where a number passes some limit, and is another part there.</summary>
+    /// <summary>
+    /// Else a part changes all at once where a number passes some limit, and is another part there. Cartridges that are seen are counted: a longer magazine has more of them, and each is as the others.
+    /// </summary>
     [Fact]
-    public void APartIsMadeOfAsManyTrianglesWhateverTheRecipe() =>
-        Assert.All(CarbineLibrary.All, part => Assert.Single(CarbineMixes.ShapesOf(part.Slot)
-            .Select(recipe => string.Join(", ", part.Build(new CarbineLayout(recipe)).Select(b => $"{b.Name} {b.Mesh.Indices.Length / 3}"))).Distinct()));
+    public void APartIsMadeOfAsManyTrianglesWhateverTheRecipe()
+    {
+        string[] counted = ["rack cartridges", "rack bullets"];
+        static int Triangles(Mesh mesh) => mesh.Indices.Length / 3;
+        Assert.All(CarbineLibrary.All, part => Assert.Single(CarbineMixes.ShapesOf(part.Slot).Select(recipe => string.Join(", ", part.Build(new CarbineLayout(recipe))
+            .Select(b => $"{b.Name} {(counted.Contains(b.Name) ? string.Join('/', MeshGeometry.Pieces(b.Mesh).Select(Triangles).Distinct()) : Triangles(b.Mesh))}"))).Distinct()));
+    }
 
     [Theory]
     [MemberData(nameof(Slots))]

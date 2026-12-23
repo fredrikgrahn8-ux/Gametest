@@ -193,7 +193,7 @@ public sealed record CarbineJoint(CarbineSlot Slot, CarbineBox Socket, IReadOnly
         switch (way)
         {
             case FeedWay.Top:
-                yield return new(14, m.Muzzle - 66, top, top + 60, 35);
+                yield return new(14, m.Muzzle - 66, top - 6, top + 60, 40);
                 break;
             case FeedWay.BehindGrip:
                 yield return new(-m.Stock, m.Places.GripX, -top - 200, top - Hair, 35);

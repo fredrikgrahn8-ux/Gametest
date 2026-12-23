@@ -344,6 +344,28 @@ internal static class CarbineShapes
             cornerSteps == 2 ? CoarseCrease : Crease,
             capsFromMiddle: cornerSteps > 2);
 
+    /// <summary>
+    /// A cartridge from the middle of its rim, that way and so long in all: the case, drawn in to its neck, and the bullet. A plain one has no neck and few sides, for where many lie in rows.
+    /// </summary>
+    internal static (Mesh Case, Mesh Bullet) Cartridge(Vec rim, Vec way, double length, double radius, bool plain = false)
+    {
+        var up = Math.Abs(way.Y) < 0.9 ? new Vec(0, 1, 0) : new Vec(1, 0, 0);
+        var side = up.Cross(way).Unit();
+        up = way.Cross(side);
+        Mesh Turned(params (double Along, double Radius)[] profile) => Loft.Between(
+            [.. profile.Select(p => (Place: rim + way * p.Along, p.Radius)).Select(p => new Frame(
+                At(p.Place.X, p.Place.Y, p.Place.Z), side.ToVector3(), up.ToVector3(), Profiles.Ellipse(M(2 * p.Radius), M(2 * p.Radius), plain ? 6 : 8)))],
+            plain ? 62f : CoarseCrease);
+        var neck = (plain ? 0.7 : 0.63) * length;
+        return plain
+            ? (Turned((0, radius), (neck, 0.94 * radius)), Turned((neck - 0.6, 0.66 * radius), (length, 0.28 * radius)))
+            : (Turned((0, radius), (neck - 5, 0.97 * radius), (neck, 0.7 * radius)), Turned((neck - 0.6, 0.62 * radius), (length, 0.2 * radius)));
+    }
+
+    /// <summary>A plain box, in millimetres, for what is only seen from outside its edges.</summary>
+    internal static Mesh Block(CarbineBox box) => Bar(
+        (box.Back, [(box.Left, box.Low), (box.Right, box.Low), (box.Right, box.High), (box.Left, box.High)]), (box.Front, [(box.Left, box.Low), (box.Right, box.Low), (box.Right, box.High), (box.Left, box.High)]));
+
     /// <summary>The way a round part points.</summary>
     internal enum Axis
     {

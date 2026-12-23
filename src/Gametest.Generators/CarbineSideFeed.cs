@@ -10,9 +10,8 @@ internal static class CarbineSideFeed
 {
     private const double Tipped = 24 * Math.PI / 180;
 
-    // From the receiver's side, along the way out: where the collar ends, and the magazine.
+    // From the receiver's side, along the way out: where the collar ends.
     private const double Collar = 28;
-    private const double End = 121;
     private const double Wide = 22.5;
 
     // It begins a little out from the side, for its upper edge is nearer than its middle.
@@ -26,8 +25,11 @@ internal static class CarbineSideFeed
     {
         Well = FeedWell.Covered,
         Moves = ["side magazine", "side magazine flange"],
-        Removal = m => new(Out(m, End - 20, Bends).ToVector3(), [new(0, 44 * Math.Sin(Tipped), -44 * Math.Cos(Tipped))]),
+        Removal = m => new(Out(m, End(m) - 20, Bends).ToVector3(), [new(0, 44 * Math.Sin(Tipped), -44 * Math.Cos(Tipped))]),
     });
+
+    /// <summary>Where the magazine ends, from the receiver's side: the shorter, the more room for the arm.</summary>
+    private static double End(CarbineLayout m) => 60 + 61 * m.Places.Length;
 
     private static Vec High { get; } = new(0, Math.Cos(Tipped), Math.Sin(Tipped));
 
@@ -35,12 +37,12 @@ internal static class CarbineSideFeed
     private static Vec Out(CarbineLayout m, double far, double ahead = 0, double over = 0) =>
         new Vec(m.Places.FeedX + ahead, far * Math.Sin(Tipped), -m.Places.SideHalf - far * Math.Cos(Tipped)) + High * over;
 
-    private static double Forward(double far) => Bends * Math.Pow(Math.Max(far - Collar, 0) / (End - Collar), 2);
+    private static double Forward(CarbineLayout m, double far) => Bends * Math.Pow(Math.Max(far - Collar, 0) / (End(m) - Collar), 2);
 
     private static IEnumerable<TargetPart> Build(CarbineLayout m)
     {
         var (fore, x, side, half) = (new Vec(1, 0, 0), m.Places.FeedX, m.Places.SideHalf, m.Places.Well.Long / 2);
-        var up = new Vec(0, 1, 0);
+        var (up, end) = (new Vec(0, 1, 0), End(m));
 
         // The foot stands upright on the side, whatever that is like, and out of it comes the collar.
         Ring Foot(double z, double less) => new(new(x, 0, -z), 2 * (half + 10.2 - less), 41.5 - 2 * less, 6);
@@ -56,24 +58,24 @@ internal static class CarbineSideFeed
         // Two rows in a bent box, with a rib along each broad side where they lie against each other.
         const int steps = 5;
         Ring Along(int i, double from, double to, double length, double wide, double radius) =>
-            (from + (to - from) * i / steps) is var far ? new(Out(m, far, Forward(far)), length, wide, radius) : default;
+            (from + (to - from) * i / steps) is var far ? new(Out(m, far, Forward(m, far)), length, wide, radius) : default;
         (Vec, Vec) Ways(double from, double to, int i)
         {
             var far = from + (to - from) * i / steps;
-            var lean = 2 * Bends * Math.Max(far - Collar, 0) / ((End - Collar) * (End - Collar));
+            var lean = 2 * Bends * Math.Max(far - Collar, 0) / ((end - Collar) * (end - Collar));
             return ((fore - (Out(m, 1) - Out(m, 0)) * lean).Unit(), High);
         }
 
         Mesh Bent(double from, double to, double length, double wide, double radius, int corners) =>
             Boxed(i => Ways(from, to, i), corners, [.. Enumerable.Range(0, steps + 1).Select(i => Along(i, from, to, length, wide, radius))]);
         yield return new("side magazine", Join([
-            Bent(Inner, End - 4, 2 * half, Wide, 5, 3),
-            Bent(Collar + 9, End - 13, 0.62 * half, Wide + 2.8, 1.2, 1),
+            Bent(Inner, end - 4, 2 * half, Wide, 5, 3),
+            Bent(Collar + 9, end - 13, 0.62 * half, Wide + 2.8, 1.2, 1),
         ]), Treatment.MouldedInHalves) { Finished = FinishedAs.Magazine };
-        var (outer, _) = Ways(Inner, End, steps);
+        var (outer, _) = Ways(Inner, end, steps);
         yield return new("side magazine flange", Boxed(outer, High, 2,
-            new(Out(m, End - 9, Forward(End - 9)), 2 * half + 2, Wide + 2, 6), new(Out(m, End - 7.5, Forward(End - 7.5)), 2 * half + 9, Wide + 9, 8),
-            new(Out(m, End - 1.5, Forward(End)), 2 * half + 9, Wide + 9, 8), new(Out(m, End, Forward(End)), 2 * half + 6, Wide + 6, 6.5)),
+            new(Out(m, end - 9, Forward(m, end - 9)), 2 * half + 2, Wide + 2, 6), new(Out(m, end - 7.5, Forward(m, end - 7.5)), 2 * half + 9, Wide + 9, 8),
+            new(Out(m, end - 1.5, Forward(m, end)), 2 * half + 9, Wide + 9, 8), new(Out(m, end, Forward(m, end)), 2 * half + 6, Wide + 6, 6.5)),
             Treatment.Moulded) { Finished = FinishedAs.MagazineBase };
 
         // The lever: a block with a pin, and a broad pad for the thumb that stands off from the magazine.
@@ -87,17 +89,17 @@ internal static class CarbineSideFeed
 
     private static IEnumerable<WearPlace> Wears(CarbineLayout m)
     {
-        var half = m.Places.Well.Long / 2;
+        var (half, end) = (m.Places.Well.Long / 2, End(m));
         System.Numerics.Vector3 At(double far, double ahead, double over) => Out(m, far, ahead, over).ToVector3() / 1000;
         var way = (Out(m, 1) - Out(m, 0)).ToVector3();
         return
         [
-            CarbineWear.Touch("side magazine", At(End - 26, Bends - half, 0), At(End - 26, Bends + half, 0), 26, 0.8),
+            CarbineWear.Touch("side magazine", At(end - 26, Bends - half, 0), At(end - 26, Bends + half, 0), 26, 0.8),
             CarbineWear.Touch("side latch", At(Collar + 14, -half - 19, -4), At(Collar + 14, -half - 19, 8), 15, 1),
             CarbineWear.Slide("side collar", At(Collar + 1, -half, 11), At(Collar + 1, half, 11), 14, 0.8, way),
             CarbineWear.Slide("side collar", At(Collar + 1, -half, -11), At(Collar + 1, half, -11), 14, 0.8, way),
             // It stands furthest out of all, and meets every door.
-            CarbineWear.Knock("side magazine end", At(End, Bends - half, 0), At(End, Bends + half, 0), 26, 1),
+            CarbineWear.Knock("side magazine end", At(end, Bends - half, 0), At(end, Bends + half, 0), 26, 1),
             CarbineWear.Knock("side well", At(Collar - 4, -half - 6, 14), At(Collar - 4, half + 6, 14), 16, 0.7),
             CarbineWear.Rub("side well", At(Collar - 6, -half, -18), At(Collar - 6, half, -18), 20, 0.7),
             CarbineWear.Dirt("side well screws", At(4, -half - 7, -14), At(4, half + 7, -14), 13, 0.8),
