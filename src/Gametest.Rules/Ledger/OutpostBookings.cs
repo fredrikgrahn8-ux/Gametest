@@ -18,6 +18,9 @@ public static class OutpostBookings
     public static BookRequest BuyersTreasury() =>
         new("capital-buyer", WorldCapital, LedgerAccount.Actor(Buyer.Name), Buyer.TreasuryWh, "starting capital", LedgerAssets.Cells);
 
+    /// <summary>The source of what a new player starts with, things and charge: a source with no end until there are accounts (concept 16.12).</summary>
+    public const string StartingKit = "source:starting-kit";
+
     /// <summary>The source of an order's paper, written once.</summary>
     public const string WorldWritten = "source:world-written";
 
@@ -116,7 +119,8 @@ public static class OutpostBookings
 
     /// <summary>
     /// What lies in a player's locker when it joins, once: each thing of <see cref="Locker.StockOf"/> made in the locker,
-    /// and a cell pack charged full.
+    /// and a cell pack charged full. All of it comes from <see cref="StartingKit"/>, since a new player is anyone who
+    /// connects without a key that is known: the ledger's sum of that source is what new players have brought in.
     /// </summary>
     /// <param name="player">The player, 1 or more.</param>
     /// <returns>The bookings <c>stock-&lt;thing&gt;</c> and <c>charge-thing-&lt;thing&gt;</c>.</returns>
@@ -125,10 +129,10 @@ public static class OutpostBookings
         List<BookRequest> bookings = [];
         foreach (var (id, recipe) in Locker.StockOf(player))
         {
-            bookings.Add(new(Key($"stock-{id}"), ThingBookings.WorldPlaced, LedgerAccount.Locker(player), 1, "lies in the locker", LedgerAssets.Crate(id)));
+            bookings.Add(new(Key($"stock-{id}"), StartingKit, LedgerAccount.Locker(player), 1, "lies in the locker", LedgerAssets.Crate(id)));
             if (CellThings.CapacityWh(CellThings.KindOf(recipe)) is var wh and > 0)
             {
-                bookings.Add(ThingBookings.Charge(id, wh));
+                bookings.Add(ThingBookings.Charge(id, wh) with { From = StartingKit, Reason = "starting kit" });
             }
         }
 

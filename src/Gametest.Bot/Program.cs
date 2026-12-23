@@ -99,7 +99,7 @@ for (var i = 0; i < count; i++)
 {
     var index = i;
     var tally = new BotTally(index, BotWalk.PatternOf(index, count, options.Walk), started, measures, cheats: index >= count - options.Cheaters, crates: options.Crates);
-    var connection = new Connection(address);
+    var connection = new Connection(address, []);
     connection.Received += message => tally.Take(message, DateTimeOffset.UtcNow);
     connection.Refused += reason =>
     {

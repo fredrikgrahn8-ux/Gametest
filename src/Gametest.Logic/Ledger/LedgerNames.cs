@@ -4,7 +4,7 @@ namespace Gametest.Logic.Ledger;
 public static class LedgerNames
 {
     /// <summary>The named sources.</summary>
-    public static readonly IReadOnlyList<string> Sources = ["trial-grant", "world-placed", "world-charged", "world-ore", "world-capital", "world-written"];
+    public static readonly IReadOnlyList<string> Sources = ["trial-grant", "world-placed", "world-charged", "world-ore", "world-capital", "world-written", "starting-kit"];
 
     /// <summary>The named actors: the buyer at the outpost, and the foundry that orders ore.</summary>
     public static readonly IReadOnlyList<string> Actors = ["buyer", "foundry"];

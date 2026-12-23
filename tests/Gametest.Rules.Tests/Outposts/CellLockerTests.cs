@@ -193,4 +193,14 @@ public class CellLockerTests
         Assert.Equal(4, world.Book.Things().Count(t => t.Owner == "locker:1"));
         Assert.DoesNotContain(world.Book.Holdings(), h => h.Account.StartsWith("locker", StringComparison.Ordinal));
     }
+
+    [Fact]
+    public void WhatNewPlayersStartWithIsBookedFromASourceOfItsOwn()
+    {
+        var kit = OutpostBookings.StockLocker(7);
+
+        Assert.All(kit, b => Assert.Equal("source:starting-kit", b.From));
+        Assert.Equal(1_000, kit.Where(b => b.Asset == LedgerAssets.Cells).Sum(b => b.Amount));
+        Assert.All(kit, b => Assert.Equal(BookOutcome.Booked, Transfer.Check(OutpostWorld.ToTransfer(b))));
+    }
 }

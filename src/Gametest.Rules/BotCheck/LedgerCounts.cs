@@ -23,7 +23,6 @@ public sealed record LedgerCounts(LedgerSum Sum, int OneSided, int BalancesDiffe
     private const string PickPrefix = "pick-";
     private const string GivePrefix = "give-";
     private const string DropPrefix = "drop-";
-    private const string ChargedSource = "source:world-charged";
     private const string BurnedSink = "sink:burned";
     private const string ThingPrefix = "thing:";
 
@@ -60,7 +59,7 @@ public sealed record LedgerCounts(LedgerSum Sum, int OneSided, int BalancesDiffe
     /// <summary>How many charged things are things no booked transfer from a source made (<c>crate-&lt;id&gt;</c>).</summary>
     public int ChargeInNothing { get; init; }
 
-    /// <summary>The Wh booked from <c>source:world-charged</c> into things (cells transfers).</summary>
+    /// <summary>The Wh charged into things by the world, its own and new players' (<see cref="CellFlow.Charged"/>) (cells transfers).</summary>
     public long ChargedWh { get; init; }
 
     /// <summary>The Wh booked to <c>sink:burned</c> (cells transfers).</summary>
@@ -237,7 +236,7 @@ public sealed record LedgerCounts(LedgerSum Sum, int OneSided, int BalancesDiffe
             .Select(t => t.Asset)
             .ToHashSet(StringComparer.Ordinal);
         var cellsTransfers = transfers.Where(t => t.Asset == LedgerAssets.Cells).ToList();
-        var charges = cellsTransfers.Where(t => t.From == ChargedSource).ToList();
+        var charges = cellsTransfers.Where(t => CellFlow.Charged.Contains(t.From)).ToList();
         var burns = cellsTransfers.Where(t => t.To == BurnedSink).ToList();
         var chargedAccounts = charges.Select(t => t.To).Where(to => to.StartsWith(ThingPrefix, StringComparison.Ordinal)).ToHashSet(StringComparer.Ordinal);
         var thingKeys = thingTransfers.Select(t => t.Key).Distinct(StringComparer.Ordinal).ToList();

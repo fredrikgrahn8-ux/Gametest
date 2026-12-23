@@ -7,7 +7,7 @@ namespace Gametest.Rules.BotCheck;
 /// other. A cell handed in at the bank goes on being counted: its charge has left the things and is on an account. A Wh lost
 /// or doubled anywhere, in a thing, on an account, in a treasury or in an order's pay, breaks one of the two sums.
 /// </summary>
-/// <param name="ChargedWh">Charged into things from <c>source:world-charged</c>.</param>
+/// <param name="ChargedWh">Charged into things by the world: from <c>source:world-charged</c>, and from <c>source:starting-kit</c> for a new player's.</param>
 /// <param name="PutInWh">Put in from every other source: a treasury, an order's pay, a trial's grant.</param>
 /// <param name="BurnedWh">Burned out of things to <c>sink:burned</c>.</param>
 /// <param name="TakenOutWh">Gone to every other sink.</param>
@@ -16,7 +16,8 @@ namespace Gametest.Rules.BotCheck;
 /// <param name="InAccountsWh">The balances of every other holder: players, actors and orders.</param>
 public readonly record struct CellFlow(long ChargedWh, long PutInWh, long BurnedWh, long TakenOutWh, long HandedInWh, long InThingsWh, long InAccountsWh)
 {
-    private const string Charged = "source:world-charged";
+    /// <summary>The sources a thing's charge comes from: the world, and what a new player starts with.</summary>
+    internal static readonly string[] Charged = ["source:world-charged", "source:starting-kit"];
     private const string Burned = "sink:burned";
 
     /// <summary>Whether what came in less what went out is what the things and the accounts hold together.</summary>
@@ -54,7 +55,7 @@ public readonly record struct CellFlow(long ChargedWh, long PutInWh, long Burned
             return flow;
         }
 
-        if (leg.From == Charged && to.Kind == AccountKind.Thing)
+        if (Charged.Contains(leg.From) && to.Kind == AccountKind.Thing)
         {
             return flow with { ChargedWh = flow.ChargedWh + leg.Amount };
         }

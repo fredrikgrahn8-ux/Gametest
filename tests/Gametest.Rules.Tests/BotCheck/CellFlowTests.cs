@@ -16,8 +16,8 @@ public class CellFlowTests
     [
         new("place-7", ThingBookings.WorldPlaced, "player:1", 1, "placed", "crate-7"),
         ThingBookings.Charge(7, 1000),
-        new("place-8", ThingBookings.WorldPlaced, "player:1", 1, "placed", "crate-8"),
-        ThingBookings.Charge(8, 1000),
+        new("place-8", OutpostBookings.StartingKit, "player:1", 1, "placed", "crate-8"),
+        ThingBookings.Charge(8, 1000) with { From = OutpostBookings.StartingKit },
         new("burn-8-1", "thing:8", "sink:burned", 30, "light", "cells"),
         OutpostBookings.BuyersTreasury(),
         .. OutpostBookings.HangUpOrder(),
@@ -26,8 +26,8 @@ public class CellFlowTests
         OutpostBookings.Withdraw(7, 1000, 1, 20),
         OutpostBookings.Deposit(7, 1000, 1, 30),
         OutpostBookings.TakeOrder(1, By, 40),
-        OutpostBookings.Deliver(1, 100, last: false, By, 50),
-        OutpostBookings.Sell(1, 100, 6000, By, 60),
+        OutpostBookings.Deliver(1, 100, 32_000, By, 50),
+        OutpostBookings.Sell(1, 100, 6000, 0, By, 60),
     ];
 
     private static LedgerCounts Count(Func<LedgerTransferRow, IEnumerable<LedgerTransferRow>>? legs = null, (string Account, long By)? stored = null)
