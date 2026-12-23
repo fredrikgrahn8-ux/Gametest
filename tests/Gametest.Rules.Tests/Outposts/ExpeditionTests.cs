@@ -82,6 +82,29 @@ public class ExpeditionTests
         Assert.InRange(evening.Minutes, 12, 30);
     }
 
+    [Theory]
+    [InlineData(3)]
+    [InlineData(20)]
+    public void HoweverLongTheyStayInTownTheyWalkOutInRainThatGivesOverAndMeetTheDuskOnTheWayHome(int minutes)
+    {
+        var evening = new Evening();
+        evening.Run(minutes * 600);
+        Assert.Equal(("17:10", Weather.Rain), (evening.Face, evening.Weather));
+
+        evening.WalkBoth(OnTheWay(0.45), FootSpeeds.WalkCmPerSecond);
+        Assert.Equal(Weather.Rain, evening.Weather);
+        evening.WalkBoth(Silo1, FootSpeeds.WalkCmPerSecond, Silo2);
+        Assert.Empty(evening.Heard);
+        evening.OpenTheSilo(WorkWay.Safe);
+        Assert.Equal(Weather.Clear, evening.Weather);
+
+        var walk = CarriedLoad.SpeedCmPerSecond(FootSpeeds.WalkCmPerSecond, evening.Cell(1).CarriedG(1));
+        evening.WalkBoth(OnTheWay(0.44), walk);
+        Assert.InRange(string.CompareOrdinal(evening.Face, "18:00"), 0, int.MaxValue);
+        evening.WalkBoth(OutpostWorld.At(OutpostPlace.Board), walk);
+        Assert.NotEmpty(evening.Heard);
+    }
+
     [Fact]
     public void CreepingThroughTheLineAfterSunsetIsNotHeardAndCostsAMinuteInAll()
     {
@@ -140,7 +163,7 @@ public class ExpeditionTests
         private const long Start = 1_800_000_000_000;
 
         private readonly Preset preset = OutpostPresetTests.Load("expedition");
-        private readonly WorldClock clock;
+        private WorldClock clock;
         private readonly Dictionary<int, Cell> cells = [];
         private readonly Dictionary<int, int> serverOf = [];
         private readonly Dictionary<int, State> at = [];
@@ -182,6 +205,12 @@ public class ExpeditionTests
 
         public double Minutes => (turn - 100) / 600.0;
 
+        public string Face => DayClock.Face(clock.At(Now));
+
+        public Weather Weather => clock.WeatherAt(Now);
+
+        private long Now => Start + ((turn - 100) * 100L);
+
         public Cell Cell(int player) => cells[serverOf[player]];
 
         public int ServerOf(int player) => serverOf[player];
@@ -196,7 +225,7 @@ public class ExpeditionTests
 
         public void WaitUntil(uint dayMs)
         {
-            while (clock.At(Start + ((turn - 100) * 100L)) < dayMs)
+            while (clock.At(Now) < dayMs)
             {
                 Turn();
             }
@@ -275,7 +304,6 @@ public class ExpeditionTests
         private void Turn()
         {
             turn++;
-            var now = Start + ((turn - 100) * 100L);
 
             // A state every other turn, three client turns apart, so that the speed between two is the walker's own.
             foreach (var (player, state) in at.Where(_ => turn % 2 == 0))
@@ -297,10 +325,11 @@ public class ExpeditionTests
                 }
             }
 
+            clock = cells.Values.Any(c => c.SomeoneIsOut) ? clock.LetGo(Now) : clock;
             foreach (var (_, cell) in cells)
             {
                 cell.Work(turn);
-                cell.SetDay(clock, now);
+                cell.SetDay(clock, Now);
                 foreach (var (player, message) in cell.Tick(turn))
                 {
                     foreach (var notice in message.You!.Sensors!.Where(s => s.Channels != 0))

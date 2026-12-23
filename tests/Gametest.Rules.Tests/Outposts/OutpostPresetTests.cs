@@ -68,7 +68,7 @@ public class OutpostPresetTests
 
         Assert.Equal(0, preset.StartOre);
         Assert.Empty(preset.Crates);
-        Assert.Equal(new PresetClock(DayClock.Parse("17:05"), false, Weather.Rain, false, Weather.Clear, DayClock.Parse("17:35")), preset.Clock);
+        Assert.Equal(new PresetClock(DayClock.Parse("17:10"), false, Weather.Rain, false, Weather.Clear, DayClock.Parse("17:25"), Waits: true), preset.Clock);
         Assert.All(preset.Places, p => Assert.InRange(Outpost.Of(OutpostPlace.Board).XCm - p.XCm, 300, 1_000));
     }
 
@@ -80,4 +80,9 @@ public class OutpostPresetTests
 
     [Fact]
     public void APresetThatDoesNotSaySoHasNoOutpost() => Assert.False(Load("silo-two").Outpost);
+
+    [Theory]
+    [InlineData("""{ "clock": { "startAt": "17:10", "waits": true }, "places": [ { "xCm": 0, "zCm": 0, "headingCentiDegrees": 0 } ] }""")]
+    [InlineData("""{ "outpost": true, "clock": { "startAt": "17:10", "waits": true, "fixed": true }, "places": [ { "xCm": 0, "zCm": 0, "headingCentiDegrees": 0 } ] }""")]
+    public void AClockWaitsOnlyWhereThereIsATownToLeaveAndADayToGo(string json) => Assert.Throws<InvalidDataException>(() => Preset.Parse(json));
 }

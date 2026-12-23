@@ -62,8 +62,7 @@ public sealed record AssignmentReply(
     [property: Key(2)] PartitionMap Map,
     [property: Key(3)] WorldClock Clock = default) : IInternalMessage
 {
-    public bool IsValid() => PresetJson is not null && Map is not null && Map.IsValid() && Clock.StartAtMs < DayClock.DayLengthMs
-        && Enum.IsDefined(Clock.StartWeather) && Enum.IsDefined(Clock.ThenWeather) && (Clock.ThenAtMs ?? 0) < DayClock.DayLengthMs;
+    public bool IsValid() => PresetJson is not null && Map is not null && Map.IsValid() && Clock.IsValid;
 }
 
 /// <summary>
@@ -285,7 +284,8 @@ public sealed record InTransit(
 
 /// <summary>
 /// Cell server to world module, request: the players this server owns, under its fencing number, its load per leaf,
-/// and its players in transit; a report from before the loads or the transit decodes with none.
+/// its players in transit, and whether one of its players is out of town (<see cref="Cell.SomeoneIsOut"/>); a report from
+/// before the loads or the transit decodes with none.
 /// </summary>
 [MessagePackObject]
 public sealed record OwnedReport(
@@ -294,7 +294,8 @@ public sealed record OwnedReport(
     [property: Key(2)] int[] Players,
     CellLoad[]? Loads = null,
     long Number = 0,
-    InTransit[]? Transit = null) : IInternalMessage
+    InTransit[]? Transit = null,
+    bool Out = false) : IInternalMessage
 {
     [Key(3)]
     public CellLoad[] Loads { get; init; } = Loads ?? [];
@@ -306,6 +307,10 @@ public sealed record OwnedReport(
     /// <summary>The players handed over and not yet known to be taken, each with its target; none of them is in <see cref="Players"/>.</summary>
     [Key(5)]
     public InTransit[] Transit { get; init; } = Transit ?? [];
+
+    /// <summary>Whether one of the players has left town, in a world that has one.</summary>
+    [Key(6)]
+    public bool Out { get; init; } = Out;
 
     public bool IsValid() =>
         Server > 0
@@ -327,7 +332,8 @@ public enum Verdict
 
 /// <summary>
 /// World module to cell server: the verdict on a report, the server's current number and map, and the players of the
-/// report's transit that their targets have taken; a reply from before the transit decodes with none taken.
+/// report's transit that their targets have taken; a reply from before the transit decodes with none taken. In a world with
+/// an outpost also the world's clock as it goes now, and every player in the world (<see cref="PlayersHere"/>); else null.
 /// </summary>
 [MessagePackObject]
 public sealed record OwnedReply(
@@ -335,19 +341,30 @@ public sealed record OwnedReply(
     [property: Key(1)] long Fence,
     [property: Key(2)] PartitionMap Map,
     [property: Key(3)] long Number = 0,
-    int[]? Taken = null) : IInternalMessage
+    int[]? Taken = null,
+    WorldClock? Clock = null,
+    int[]? Here = null) : IInternalMessage
 {
     /// <summary>The players in the report's transit that their targets have claimed, in order.</summary>
     [Key(4)]
     public int[] Taken { get; init; } = Taken ?? [];
 
-    public bool IsValid() => Enum.IsDefined(Verdict) && Map is not null && Map.IsValid() && Taken is not null;
+    /// <summary>The world's clock, or null in a world whose clock never changes.</summary>
+    [Key(5)]
+    public WorldClock? Clock { get; init; } = Clock;
+
+    /// <summary>Every player in the world, or null where no one asks.</summary>
+    [Key(6)]
+    public int[]? Here { get; init; } = Here;
+
+    public bool IsValid() => Enum.IsDefined(Verdict) && Map is not null && Map.IsValid() && Taken is not null && Clock is null or { IsValid: true };
 }
 
 /// <summary>
 /// Cell server to economy service, request: book this transfer once, whatever the key has seen before. The asset is
 /// cells unless a thing is named; a thing booked to the ground lies at XCm, ZCm. <paramref name="And"/> is what else moves
-/// under the same key, all of it or none; none from an older sender.
+/// under the same key, all of it or none; none from an older sender. <paramref name="Expects"/> is what the sender reckoned on:
+/// the transfer is booked only when those accounts hold just that; none from an older sender.
 /// </summary>
 [MessagePackObject]
 public sealed record BookRequest(
@@ -375,7 +392,8 @@ public sealed record BookRequest(
     // The ledger's own rules (key length, amount, names, asset) answer Invalid; here only a request that cannot be read is refused.
     // Server is the sending cell server (0 for none) and Fence its number, which the ledger checks against the fence book.
     public bool IsValid() => !string.IsNullOrEmpty(Key) && From is not null && To is not null && Reason is not null && Asset is not null && Server >= 0
-        && And is not null && And.All(l => l is { From: not null, To: not null, Asset: not null });
+        && And is not null && And.All(l => l is { From: not null, To: not null, Asset: not null })
+        && Expects is not null && Expects.All(x => x is { Account: not null, Asset: not null });
 }
 
 /// <summary>One further movement under a booking's key.</summary>

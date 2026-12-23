@@ -97,6 +97,11 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
             throw new InvalidDataException("The preset has the line of buoys but no outpost; the line stands on the way to it.");
         }
 
+        if (file.Clock is { Waits: true } && (!file.Outpost || file.Clock.Fixed))
+        {
+            throw new InvalidDataException("The preset's clock waits for the first to leave town: that needs the outpost and a clock that is not fixed.");
+        }
+
         var cellManager = file.CellManager is { } c ? c.ToSettings() : new CellManagerSettings();
         cellManager.Check();
         var clock = file.Clock is { } k ? k.ToClock() : PresetClock.Default;
@@ -200,9 +205,9 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
 
     private sealed record CrateFile(int XCm, int ZCm, string? Recipe, int? ChargeWh);
 
-    private sealed record ClockFile(string? StartAt, bool Fixed)
+    private sealed record ClockFile(string? StartAt, bool Fixed, bool Waits)
     {
-        public PresetClock ToClock() => new(StartAt is null ? DayClock.DefaultStartAtMs : DayClock.Parse(StartAt), Fixed);
+        public PresetClock ToClock() => new(StartAt is null ? DayClock.DefaultStartAtMs : DayClock.Parse(StartAt), Fixed, Waits: Waits);
     }
 
     private sealed record WeatherFile(string? Is, bool Turns, string? Until, string? Then)
@@ -260,9 +265,9 @@ public sealed record Preset(string Name, IReadOnlyList<State> Places)
 /// <summary>
 /// A preset's "clock" and "weather": the time of day the world starts at, whether it stays there, the weather it
 /// starts with, and whether the weather turns about once an hour; or the one time of day it changes ("until") and what it
-/// changes to ("then").
+/// changes to ("then"). With "waits" the time stands at its start until the first player leaves town.
 /// </summary>
-public sealed record PresetClock(uint StartAtMs, bool Fixed, Weather StartWeather = Weather.Clear, bool WeatherTurns = false, Weather ThenWeather = Weather.Clear, uint? ThenAtMs = null)
+public sealed record PresetClock(uint StartAtMs, bool Fixed, Weather StartWeather = Weather.Clear, bool WeatherTurns = false, Weather ThenWeather = Weather.Clear, uint? ThenAtMs = null, bool Waits = false)
 {
     /// <summary>A preset with no "clock": the day starts at 10:00 and runs, clear and not turning.</summary>
     public static PresetClock Default { get; } = new(DayClock.DefaultStartAtMs, false);

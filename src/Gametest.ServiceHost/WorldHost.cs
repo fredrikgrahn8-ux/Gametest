@@ -27,14 +27,18 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
     // number handed out before it.
     private readonly Queue<long> spareFences = [];
 
+    // Every player in the world by the newest reports; touched only by the one loop.
+    private readonly PlayersHere here = new();
+
     // The players each cell server has in transit; single-threaded, so touched only by the one loop.
     private readonly ClaimsInTransit transit = new();
 
     /// <summary>
     /// The world's clock, picked once as the world module starts: the preset's start time of day now. Every cell server
-    /// that registers, again or in place of another, is given this same clock.
+    /// that registers, again or in place of another, is given this same clock. A preset's clock that waits is let go by the
+    /// first report of a player out of town (<see cref="News"/>), once.
     /// </summary>
-    public WorldClock Clock { get; } = WorldClock.Start(world.Preset.Clock, time.GetUtcNow().ToUnixTimeMilliseconds());
+    public WorldClock Clock { get; private set; } = WorldClock.Start(world.Preset.Clock, time.GetUtcNow().ToUnixTimeMilliseconds());
 
     /// <summary>
     /// Registers cell server <paramref name="server"/> under <paramref name="fence"/>: its assignment, with the preset,
@@ -44,6 +48,34 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
     {
         var change = registry.Register(server, fence, time.GetUtcNow());
         return (new AssignmentReply(presetJson, fence, change.Map, Clock), change);
+    }
+
+    /// <summary>
+    /// An answer to a report with what the world has to tell beside the verdict, in a world with an outpost: the clock, let
+    /// go now if it waited and an accepted report has a player out of town, and every player in the world.
+    /// </summary>
+    /// <param name="report">The report.</param>
+    /// <param name="reply">The answer to it.</param>
+    /// <returns>The answer to send.</returns>
+    public OwnedReply News(OwnedReport report, OwnedReply reply)
+    {
+        ArgumentNullException.ThrowIfNull(report);
+        ArgumentNullException.ThrowIfNull(reply);
+        if (!world.Preset.Outpost)
+        {
+            return reply;
+        }
+
+        if (reply.Verdict == Verdict.Accepted)
+        {
+            here.Take(report);
+            if (report.Out)
+            {
+                Clock = Clock.LetGo(time.GetUtcNow().ToUnixTimeMilliseconds());
+            }
+        }
+
+        return reply with { Clock = Clock, Here = here.Now };
     }
 
     /// <summary>The answer to a <c>world.map</c> request: the registry's map, with each server's fencing numbers.</summary>
@@ -58,9 +90,16 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
         await store.ResetAsync(cancellation).ConfigureAwait(false);
         await store.SaveMapAsync(registry.Map, cancellation).ConfigureAwait(false);
         await log.WriteLineAsync(store is MemoryRegistryStore ? "registry: in memory" : "registry: PostgreSQL").ConfigureAwait(false);
-        await log.WriteLineAsync($"world clock: origin {Clock.OriginUnixMs}, {(Clock.Fixed ? "pinned" : "running")} from {Clock.StartAtMs} ms").ConfigureAwait(false);
+        await log.WriteLineAsync($"world clock: origin {Clock.OriginUnixMs}, {Goes(Clock)} from {Clock.StartAtMs} ms").ConfigureAwait(false);
         return await Supervisor.RunAsync("the world module", log, cancellation, ListenAsync, ClockAsync, LoopAsync).ConfigureAwait(false);
     }
+
+    private static string Goes(WorldClock clock) => clock switch
+    {
+        { Fixed: true } => "pinned",
+        { Waits: true } => "waiting",
+        _ => "running",
+    };
 
     /// <summary>One subscription for the whole world module, so NATS keeps the order of a player's join and left.</summary>
     private async Task ListenAsync(CancellationToken cancellation)
@@ -171,7 +210,12 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
 
         verdict = reply.Verdict;
         var current = reply.Fence;
-        await ReplyAsync(item, Codec.EncodeInternal(reply), cancellation).ConfigureAwait(false);
+        var waited = Clock.Waits;
+        await ReplyAsync(item, Codec.EncodeInternal(News(report, reply)), cancellation).ConfigureAwait(false);
+        if (waited && !Clock.Waits)
+        {
+            await log.WriteLineAsync($"world clock: the first left town, and it goes: origin {Clock.OriginUnixMs}").ConfigureAwait(false);
+        }
 
         if (verdict == Verdict.Accepted && acceptedSaid.Add((report.Server, report.Fence)))
         {
@@ -204,6 +248,7 @@ public sealed class WorldHost(World world, Registry registry, IRegistryStore sto
         {
             // The replaced server's rows are gone with the map; its transits and completions go with them.
             transit.Forget(move.From);
+            here.Forget(move.From);
         }
 
         await nats.PublishAsync(Subjects.PartitionChanged, Codec.EncodeInternal(change), cancellationToken: cancellation).ConfigureAwait(false);

@@ -200,10 +200,10 @@ public sealed class CellHost
     public bool LedgerTrial { get; init; }
 
     /// <summary>
-    /// The world's clock, from the world module's registration reply: every welcome and every turn's state carries its
-    /// time of day.
+    /// The world's clock, from the world module's registration reply, and from its answers to the reports where the clock may
+    /// be let go: every welcome and every turn's state carries its time of day.
     /// </summary>
-    public required WorldClock Clock { get; init; }
+    public required WorldClock Clock { get; set; }
 
     /// <summary>
     /// Runs until cancelled, until a part fails, or until the world module, the ledger or the saving says this server was
@@ -1240,7 +1240,7 @@ public sealed class CellHost
         reportNumber++;
         var loads = partition.LoadsOf(server, cell.Members.Select(m => (m.State.XCm, m.State.ZCm)));
         InTransit[] transit = [.. TransitNow(players, released)];
-        var report = Codec.EncodeInternal(new OwnedReport(server, fence, players, [.. loads], reportNumber, transit));
+        var report = Codec.EncodeInternal(new OwnedReport(server, fence, players, [.. loads], reportNumber, transit, cell.SomeoneIsOut));
         try
         {
             await nats.PublishAsync(Subjects.WorldOwned, report, replyTo: inbox.VerdictSubject, cancellationToken: cancellation).ConfigureAwait(false);
@@ -1330,7 +1330,26 @@ public sealed class CellHost
         }
 
         released.AddRange(TakeVerdict(reply));
+        TakeWorldNews(reply);
         return reply;
+    }
+
+    // What the world module tells beside its verdict: the clock, let go when the first left town, and who is in the world, by
+    // which an order whose taker is gone is hung up again by the server that has the board.
+    private void TakeWorldNews(OwnedReply reply)
+    {
+        if (reply.Clock is { } clock && clock != Clock)
+        {
+            Clock = clock;
+            log.WriteLine(string.Create(CultureInfo.InvariantCulture, $"the world's clock goes from {clock.StartAtMs} ms: origin {clock.OriginUnixMs}"));
+        }
+
+        var board = Gametest.Logic.Outposts.Outpost.Of(Gametest.Logic.Outposts.OutpostPlace.Board);
+        if (reply is { Verdict: Verdict.Accepted, Here: { } here } && partition.OwnerOf(board.XCm, board.ZCm) == server
+            && cell.OrderToHangUpAgain(here, new BookedBy(server, fence), cell.Turn) is { } booking)
+        {
+            bookings.Add(booking, bookingClock.ElapsedMilliseconds);
+        }
     }
 
     private void Handle(

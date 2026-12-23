@@ -1,8 +1,8 @@
 {
   "name": "expedition",
   "seed": 1,
-  "clock": { "startAt": "17:05", "fixed": false },
-  "weather": { "is": "rain", "until": "17:35", "then": "clear" },
+  "clock": { "startAt": "17:10", "fixed": false, "waits": true },
+  "weather": { "is": "rain", "until": "17:25", "then": "clear" },
   "border": { "xCm": -150000, "west": 1, "east": 2 },
   "silo": true,
   "outpost": true,

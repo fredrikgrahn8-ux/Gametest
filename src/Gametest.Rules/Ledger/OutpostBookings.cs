@@ -78,6 +78,17 @@ public static class OutpostBookings
         return new(Key($"take-order-{FoundryOrder.Id}-{player}-{by.Server}-{by.Fence}-{turn}"), LedgerAccount.Order(FoundryOrder.Id), LedgerAccount.Player(player), 1, "taken", LedgerAssets.Paper(FoundryOrder.Id));
     }
 
+    /// <summary>The order hung up again after a taker who is gone: its paper from the player back to the board.</summary>
+    /// <param name="player">The taker, 1 or more.</param>
+    /// <param name="by">The cell server and its fencing number.</param>
+    /// <param name="turn">The turn.</param>
+    /// <returns>The booking <c>return-order-1-&lt;player&gt;-&lt;server&gt;-&lt;fence&gt;-&lt;turn&gt;</c>.</returns>
+    public static BookRequest HangUpAgain(int player, BookedBy by, uint turn)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(player, 1);
+        return new(Key($"return-order-{FoundryOrder.Id}-{player}-{by.Server}-{by.Fence}-{turn}"), LedgerAccount.Player(player), LedgerAccount.Order(FoundryOrder.Id), 1, "its taker is gone", LedgerAssets.Paper(FoundryOrder.Id));
+    }
+
     /// <summary>
     /// The taker delivers on the order: ore to the foundry and its pay out of what was set aside, and with the last of it
     /// the paper is done with; all of it or none. There is pay for the ore wanted and for no more, so nothing is paid twice.

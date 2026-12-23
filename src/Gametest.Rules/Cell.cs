@@ -120,7 +120,7 @@ public sealed partial class Cell
     /// </summary>
     public uint DayMs { get; private set; }
 
-    /// <summary>Whether the preset pins the time of day; every <see cref="Welcome"/> says so.</summary>
+    /// <summary>Whether the time of day stands still, pinned by the preset or waiting; every <see cref="Welcome"/> says so.</summary>
     public bool DayFixed { get; private set; }
 
     /// <summary>
@@ -2119,7 +2119,7 @@ public sealed partial class Cell
     public void SetDay(WorldClock clock, long nowUnixMs)
     {
         DayMs = clock.At(nowUnixMs);
-        DayFixed = clock.Fixed;
+        DayFixed = clock.Fixed || clock.Waits;
         Weather = clock.WeatherAt(nowUnixMs);
         dayIsSet = true;
     }
@@ -3450,6 +3450,9 @@ public sealed partial class Cell
 
         /// <summary>The outpost it was last told while in town; null when it is not in town, or before the first.</summary>
         public OutpostNow? OutpostTold { get; set; }
+
+        /// <summary>The turn it was last told that no shot is fired in town; null before the first.</summary>
+        public uint? BarredToldAt { get; set; }
 
         /// <summary>What it has in the seventeen places, and its one move under way.</summary>
         public Gear Gear { get; } = new();
