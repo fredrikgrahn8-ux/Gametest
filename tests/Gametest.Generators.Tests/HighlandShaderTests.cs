@@ -28,11 +28,24 @@ public partial class HighlandShaderTests
             plain = plain.Replace(theirs, here, StringComparison.Ordinal);
         }
 
-        return Regex.Replace(Regex.Replace(plain, @"[\s();]", ""), @"(\d)\.0(?!\d)", "$1");
+        return EmptyDecimals.Replace(Brackets.Replace(plain, ""), "$1");
     }
 
     [GeneratedRegex(@"(?<![\w.])\d+(\.\d+)?")]
     private static partial Regex Number { get; }
+
+    [GeneratedRegex(@"-?\d+(\.\d+)?")]
+    private static partial Regex SignedNumber { get; }
+
+    [GeneratedRegex(@"[\s();]")]
+    private static partial Regex Brackets { get; }
+
+    [GeneratedRegex(@"(\d)\.0(?!\d)")]
+    private static partial Regex EmptyDecimals { get; }
+
+    // A surface's weight in the ground's shader.
+    [GeneratedRegex(@"(?:consider\(vec4\(|vec4 first = vec4\()(.*)\)(?:, first, second\))?;")]
+    private static partial Regex Weight { get; }
 
     private static double[] Numbers(string text) => [.. Number.Matches(text).Select(m => double.Parse(m.Value, System.Globalization.CultureInfo.InvariantCulture))];
 
@@ -48,7 +61,7 @@ public partial class HighlandShaderTests
     public void TheGroundIsCoveredAlikeInTheShaderAndHere()
     {
         var (shader, here) = (Shader("highland_ground.gdshader"), Generator("HighlandCover"));
-        var weights = Regex.Matches(shader, @"(?:consider\(vec4\(|vec4 first = vec4\()(.*)\)(?:, first, second\))?;").Select(m => m.Groups[1].Value).Take(6).ToArray();
+        var weights = Weight.Matches(shader).Select(m => m.Groups[1].Value).Take(6).ToArray();
         string[] names = ["grass", "moss", "earth", "gravel", "granite", "rock"];
         Assert.Equal(names.Length, weights.Length);
         Assert.Equal(Same(From(shader, "float bare = ")), Same(From(here, "var bare = ")));
@@ -90,7 +103,7 @@ public partial class HighlandShaderTests
         Assert.Equal([HighlandWay.Silo.X, HighlandWay.Silo.Z], Signed(From(shader, "const vec2 WAY_TO = vec2(")));
         Assert.Equal([HighlandWay.Bend], Signed(From(shader, "const float WAY_BEND = ")));
 
-        static double[] Signed(string text) => [.. Regex.Matches(text, @"-?\d+(\.\d+)?").Select(m => double.Parse(m.Value, System.Globalization.CultureInfo.InvariantCulture))];
+        static double[] Signed(string text) => [.. SignedNumber.Matches(text).Select(m => double.Parse(m.Value, System.Globalization.CultureInfo.InvariantCulture))];
     }
 
     [Fact]

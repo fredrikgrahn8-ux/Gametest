@@ -16,21 +16,6 @@ internal sealed class HighlandFracture
     /// <summary>The sides, each with its corners in order, counter-clockwise seen from outside.</summary>
     public IReadOnlyList<Vec[]> Sides => sides;
 
-    /// <summary>The middle of its corners.</summary>
-    public Vec Middle
-    {
-        get
-        {
-            var (sum, count) = (new Vec(0, 0, 0), 0);
-            foreach (var corner in sides.SelectMany(s => s))
-            {
-                (sum, count) = (sum + corner, count + 1);
-            }
-
-            return sum * (1.0 / count);
-        }
-    }
-
     /// <summary>A box between two corners.</summary>
     public static HighlandFracture Box(Vec least, Vec most)
     {
@@ -115,9 +100,6 @@ internal sealed class HighlandFracture
 
         return new HighlandFracture(left);
     }
-
-    /// <summary>It moved.</summary>
-    public HighlandFracture Moved(Vec by) => new([.. sides.Select(s => s.Select(c => c + by).ToArray())]);
 
     /// <summary>Its triangles, each side for itself, so that every edge is sharp: three corners and the way that the side looks.</summary>
     public void AddTo(Action<Vec, Vec, Vec, Vec> triangle)
