@@ -45,6 +45,8 @@ public static class CarbineLibrary
         CarbineFlushMuzzle.Part,
         CarbineSlimMuzzle.Part,
         CarbineChamberedBrake.Part,
+        CarbineOwnParts.Feed,
+        CarbineOwnParts.Grip,
     ];
 
     /// <summary>Every frame, the retired included, in the order in which they are offered. Their keys are for ever, as the parts'.</summary>
@@ -110,6 +112,8 @@ public static class CarbineLibrary
         CarbineSlot.Handguard => "handguard-open",
         CarbineSlot.Sight => "sight-tube",
         CarbineSlot.Muzzle => "muzzle-rings",
+        CarbineSlot.Feed => "feed-box",
+        CarbineSlot.Grip => "grip-plain",
         _ => throw new ArgumentOutOfRangeException(nameof(slot), slot, "No default part is given for the slot."),
     });
 

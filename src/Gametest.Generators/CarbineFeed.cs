@@ -1,0 +1,112 @@
+using System.Numerics;
+
+namespace Gametest.Generators;
+
+/// <summary>Where a feed goes into a weapon. It says what room the part has: see <see cref="CarbineJoint"/>.</summary>
+public enum FeedWay
+{
+    /// <summary>Up into the receiver from below.</summary>
+    Below,
+
+    /// <summary>In from the left side.</summary>
+    Left,
+
+    /// <summary>In on the right, across under the receiver, and out on the left.</summary>
+    Through,
+
+    /// <summary>Down on the top, ahead of the sight or under it.</summary>
+    Top,
+
+    /// <summary>Up into the stock, behind the grip.</summary>
+    BehindGrip,
+
+    /// <summary>Along the barrel, under the handguard: a tube.</summary>
+    Forward,
+
+    /// <summary>Into a socket under the receiver, as a cell.</summary>
+    Socket,
+}
+
+/// <summary>What there is on the receiver's underside, where the frame's own magazine goes in.</summary>
+public enum FeedWell
+{
+    /// <summary>The frame's own well and catch.</summary>
+    Frames,
+
+    /// <summary>A flat cover that the frame puts over the hole: the feed is somewhere else.</summary>
+    Covered,
+
+    /// <summary>Nothing of the frame's: the feed brings a well of its own, whose body is called <c>magazine well</c>.</summary>
+    Feeds,
+}
+
+/// <summary>Which way the empty case leaves.</summary>
+public enum CaseWay
+{
+    /// <summary>Out of the port on the right.</summary>
+    Right,
+
+    /// <summary>None does: there is no case, or it stays in the feed.</summary>
+    None,
+}
+
+/// <summary>A place on the way of a feed that is taken out: how far it has been moved in all from where it sits, in millimetres.</summary>
+/// <param name="Ahead">Forward.</param>
+/// <param name="Up">Upward.</param>
+/// <param name="Right">To the right.</param>
+/// <param name="Tip">How many degrees it has been tipped about its hinge first, with its front end up.</param>
+public readonly record struct FeedStep(double Ahead, double Up, double Right, double Tip = 0);
+
+/// <summary>How a hand takes a feed out; put in, it goes the same way back.</summary>
+/// <param name="Hand">The middle of the hand that takes hold of it, in millimetres.</param>
+/// <param name="Steps">The places that it passes after the one where it sits. At the last it is free of the weapon.</param>
+public sealed record FeedRemoval(Vector3 Hand, IReadOnlyList<FeedStep> Steps)
+{
+    /// <summary>What it is tipped about, such as a hook at its one end, in millimetres. Only of use where a step tips it.</summary>
+    public Vector3 Hinge { get; init; }
+
+    /// <summary>All its places as movements of points in metres, close enough for nothing to be passed unseen: first the one where it sits.</summary>
+    internal IEnumerable<Func<Vector3, Vector3>> Places()
+    {
+        // Shorter than anything that may be in the way is thick.
+        const double stride = 12;
+        const double turn = 6;
+        var before = default(FeedStep);
+        yield return p => p;
+        foreach (var step in Steps)
+        {
+            var (ahead, up, right, tip) = (step.Ahead - before.Ahead, step.Up - before.Up, step.Right - before.Right, step.Tip - before.Tip);
+            var count = Math.Max(1, (int)Math.Ceiling(Math.Max(Math.Sqrt(ahead * ahead + up * up + right * right) / stride, Math.Abs(tip) / turn)));
+            for (var i = 1; i <= count; i++)
+            {
+                var part = (double)i / count;
+                var (from, hinge) = (before, Hinge / 1000);
+                var by = CarbineShapes.At(from.Ahead + part * ahead, from.Up + part * up, from.Right + part * right);
+                var turned = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, (float)((from.Tip + part * tip) * Math.PI / 180));
+                yield return p => hinge + Vector3.Transform(p - hinge, turned) + by;
+            }
+
+            before = step;
+        }
+    }
+}
+
+/// <summary>What a feed tells beside its form and its wear: where it goes in, what the frame gives way with for it, and how it comes out.</summary>
+/// <param name="Way">Where it goes in.</param>
+public sealed record CarbineFeed(FeedWay Way)
+{
+    /// <summary>What there is under the receiver.</summary>
+    public FeedWell Well { get; init; } = FeedWell.Frames;
+
+    /// <summary>Which way the empty case leaves.</summary>
+    public CaseWay Cases { get; init; } = CaseWay.Right;
+
+    /// <summary>Whether the weapon has a port, a bolt and a handle to it. Without them the receiver is smooth there.</summary>
+    public bool HasPort { get; init; } = true;
+
+    /// <summary>The names of those of its bodies that come out; the others stay on the weapon.</summary>
+    public required IReadOnlyList<string> Moves { get; init; }
+
+    /// <summary>How they come out.</summary>
+    public required Func<CarbineLayout, FeedRemoval> Removal { get; init; }
+}

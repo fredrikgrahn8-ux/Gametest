@@ -44,12 +44,13 @@ public sealed class CarbineLayout
     private readonly WeaponReach reach;
     private readonly double sightHeight;
 
-    /// <summary>The layout of a size: where it is held and aimed, and how its front is shared out.</summary>
+    /// <summary>The layout of a size: where it is held and aimed, how its front is shared out, and where the frame's bodies are that a feed and a grip meet.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The parts and the joints are not made for it: see the remarks on <see cref="WeaponFrame"/>.</exception>
-    public CarbineLayout(WeaponSize size, CarbineMeasures measures, WeaponReach reach)
+    public CarbineLayout(WeaponSize size, CarbineMeasures measures, WeaponReach reach, Func<CarbineLayout, WeaponPlaces> places)
     {
         ArgumentNullException.ThrowIfNull(size);
         ArgumentNullException.ThrowIfNull(measures);
+        ArgumentNullException.ThrowIfNull(places);
         var r = size.Checked();
         this.reach = reach.Checked(r);
         Measures = measures;
@@ -61,11 +62,13 @@ public sealed class CarbineLayout
         Magazine = r.MagazineMm;
         sightHeight = r.SightHeightMm;
         Lean = Math.SinCos(r.GripAngleTenthDeg / 10.0 * Math.PI / 180);
+        // Last, for they are told from the rest.
+        Places = places(this);
     }
 
     /// <summary>The carbine's layout for a recipe.</summary>
     public CarbineLayout(CarbineRecipe recipe)
-        : this(WeaponSize.Of(recipe), CarbineMeasures.Of(recipe), WeaponReach.Carbine)
+        : this(WeaponSize.Of(recipe), CarbineMeasures.Of(recipe), WeaponReach.Carbine, CarbineTarget.Places)
     {
     }
 
@@ -77,6 +80,9 @@ public sealed class CarbineLayout
 
     /// <summary>Where the hands, the butt and the sight line are; for the carbine these are its frozen measures.</summary>
     public CarbineMeasures Measures { get; }
+
+    /// <summary>Where the frame's own bodies are, for the feed and the grip that go on them.</summary>
+    public WeaponPlaces Places { get; }
 
     /// <summary>The receiver's length: its front face is here.</summary>
     public double Receiver { get; }

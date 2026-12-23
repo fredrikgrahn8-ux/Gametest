@@ -326,7 +326,7 @@ public partial class TargetView : VBoxContainer
     /// <summary>Any parts and any finish, but not what is shown already, and another copy.</summary>
     private void Surprise()
     {
-        var other = MixPickers.Another(mix);
+        var other = MixPickers.Another(mix, recipe);
         wear = wear with { Seed = (wear.Seed + 1) & 0xffff };
         Use(other);
         Use(wear);

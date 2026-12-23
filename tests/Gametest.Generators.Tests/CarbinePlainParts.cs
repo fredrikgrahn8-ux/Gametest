@@ -5,7 +5,7 @@ namespace Gametest.Generators.Tests;
 /// <summary>
 /// A part for each slot that only the tests know of, made with what anyone outside the library has: the layout and the
 /// generators. They are as unlike the standard's as a joint allows: the stock and the handguard do without the spine,
-/// the sight stands on all the rail's teeth, and the barrel goes almost all the way through the muzzle.
+/// the sight stands on all the rail's teeth, the barrel goes almost all the way through the muzzle, and the feed goes in from the left (<see cref="CarbinePlainFeeds"/>, where there are more).
 /// </summary>
 internal static class CarbinePlainParts
 {
@@ -63,7 +63,7 @@ internal static class CarbinePlainParts
         m => [Place("test muzzle", WearCause.PowderGas, (m.Muzzle - 15, 0, 0), (m.Muzzle, 0, 0), 60)],
         barrelBehindMuzzle: 21);
 
-    public static readonly CarbinePart[] All = [Stock, Handguard, Sight, Muzzle];
+    public static readonly CarbinePart[] All = [Stock, Handguard, Sight, Muzzle, CarbinePlainFeeds.Side, CarbinePlainFeeds.Block];
 
     /// <summary>A box as a mesh.</summary>
     public static Mesh Box(CarbineBox box) => Bar(box.Left, box.Right, (box.Back, box.Low, box.High), (box.Front, box.Low, box.High));

@@ -71,6 +71,25 @@ public enum Treatment
     Wood,
 }
 
+/// <summary>What of a weapon the <see cref="CarbineFinish"/> says the making of, whoever has made the form.</summary>
+public enum FinishedAs
+{
+    /// <summary>The body says itself what it is made of.</summary>
+    Itself,
+
+    /// <summary>As the grip is: <see cref="CarbineFinish.Grip"/>.</summary>
+    Grip,
+
+    /// <summary>As the magazine is: <see cref="CarbineFinish.Magazine"/>.</summary>
+    Magazine,
+
+    /// <summary>As what closes the magazine is: <see cref="CarbineFinish.MagazineBase"/>.</summary>
+    MagazineBase,
+
+    /// <summary>As the receiver's bands and the trigger guard are: <see cref="CarbineFinish.Bands"/>.</summary>
+    Bands,
+}
+
 /// <summary>One body of the detailed carbine: closed, but possibly of several closed pieces, such as a rail and its teeth.</summary>
 /// <param name="Name">What it is. No two on one carbine are the same, but the name says nothing of how it looks.</param>
 /// <param name="Mesh">Its form, in metres.</param>
@@ -79,6 +98,9 @@ public sealed record TargetPart(string Name, Mesh Mesh, Treatment Treatment)
 {
     /// <summary>The way it was worked, of length 1: a wood's grain. It is along the bore if nothing else is said.</summary>
     public Vector3 Along { get; init; } = Vector3.UnitX;
+
+    /// <summary>Whether the finish says what it is made of, and as what; <see cref="Treatment"/> is then what it is made of in the first finish.</summary>
+    public FinishedAs Finished { get; init; }
 }
 
 /// <summary>
@@ -115,28 +137,31 @@ public static partial class CarbineTarget
         Wears = OwnWearPlaces,
         KeptFree = CarbineJoint.KeptFree,
         MostOwnTriangles = CarbineJoint.CommonTriangles,
-        MostTriangles = 4500,
+        MostTriangles = 6500,
+        // The magazine sits in the well, whose floor is the receiver's own.
+        FeedSitsIn = ["magazine well", "lower receiver"],
         LeverArc = m => ("lower receiver", SelectorMiddle(m), SelectorReach),
     };
 
     /// <summary>
-    /// What every carbine has: spine, receiver, mechanism, rail, bands, barrel, grip and magazine. The parts only say how far
-    /// the spine and the barrel go, and where the rail is bare.
+    /// What every carbine has: spine, receiver, mechanism, rail, bands, barrel and trigger. The parts only say how far
+    /// the spine and the barrel go, where the rail is bare, and what is on the receiver where the feed goes in and the cases go out.
     /// </summary>
     public static IReadOnlyList<TargetPart> Common(CarbineLayout m, CarbineParts parts, CarbineFinish? finish = null)
     {
         ArgumentNullException.ThrowIfNull(m);
         ArgumentNullException.ThrowIfNull(parts);
         finish ??= CarbineLibrary.AllFinishes[0];
+        var feed = parts.Feeding;
         return
         [
             Spine(m, parts),
-            .. Receiver(m),
+            .. Receiver(m, feed),
             Rail(m, parts),
-            .. Mechanism(m),
+            .. Mechanism(m, feed),
             .. Bands(m, finish.Bands),
             Barrel(m, parts),
-            .. GripAndMagazine(m, finish),
+            .. Trigger(m, finish, feed),
         ];
     }
 }

@@ -32,20 +32,33 @@ public sealed record CarbineMix(CarbineParts Parts, CarbineFinish Finish)
         return CarbineLibrary.ExamplesOf(frame) is [var first, ..] ? Of(first) : new(CarbineLibrary.Standard, CarbineLibrary.Finishes[0]) { Frame = frame };
     }
 
-    /// <summary>A mix of any parts that are offered, and any finish.</summary>
+    /// <summary>Why it cannot be in these measures, in words such as a player reads, or null when it can: see <see cref="CarbineFit"/>.</summary>
+    public string? WhyNot(CarbineRecipe recipe) => new CarbineFit(Frame, Frame.Range.As(recipe)).WhyNot(Parts);
+
+    /// <summary>A mix of any parts that are offered and that can be together on a frame in these measures, and any finish.</summary>
     /// <param name="pick">Draws one of so many, from 0.</param>
-    public static CarbineMix Random(Func<int, int> pick)
+    /// <param name="frame">The frame.</param>
+    /// <param name="recipe">The measures.</param>
+    public static CarbineMix Random(Func<int, int> pick, WeaponFrame frame, CarbineRecipe recipe) => Random(pick, frame, recipe, CarbineLibrary.In);
+
+    /// <summary>The same of other parts than the library's.</summary>
+    internal static CarbineMix Random(Func<int, int> pick, WeaponFrame frame, CarbineRecipe recipe, Func<CarbineSlot, IReadOnlyList<CarbinePart>> offered)
     {
         ArgumentNullException.ThrowIfNull(pick);
+        ArgumentNullException.ThrowIfNull(frame);
+        var fit = new CarbineFit(frame, frame.Range.As(recipe));
         T One<T>(IReadOnlyList<T> of) => of[pick(of.Count)];
-        return new(CarbineParts.Of(Enum.GetValues<CarbineSlot>().Select(slot => One(CarbineLibrary.In(slot)))), One(CarbineLibrary.Finishes));
+        // Slot by slot, of those that go with what has been drawn; the feed and the grip that a slot has at first go with everything.
+        var parts = Enum.GetValues<CarbineSlot>().Aggregate(
+            CarbineParts.Stored(), (drawn, slot) => drawn.With(One([.. offered(slot).Where(p => fit.WhyNot(drawn.With(p)) is null)])));
+        return new(parts, One(CarbineLibrary.Finishes)) { Frame = frame };
     }
 }
 
 /// <summary>
 /// One short line of text that says how to make what the bench shows again, to write down or to paste in a comment: a name, the
 /// frame's key when it is not the carbine's, the parts' and the finish's keys, how used it is, which copy when that is not the first, and those of the bench's sliders that do not stand in the
-/// middle, in the shown weapon's own millimetres. Such as <c>heavy: stock-solid, handguard-ribbed, sight-guarded, muzzle-square, finish-dark-grey, 0.35, barrel 440</c>. For
+/// middle, in the shown weapon's own millimetres. Such as <c>heavy: stock-solid, handguard-ribbed, sight-guarded, muzzle-square, feed-box, grip-plain, finish-dark-grey, 0.35, barrel 440</c>. For
 /// the whole family it is <c>family: </c> and the examples' names, and then the same.
 /// </summary>
 /// <param name="Mix">What the carbine is made of; for the family the standard.</param>
@@ -76,9 +89,10 @@ public sealed record CarbineLine(CarbineMix Mix, CarbineRecipe Recipe, float? Co
     /// <summary>
     /// Reads a line. After the name the words may come in any order, and a finish may be told by its name too, as lines once were
     /// written. An example's name is that example, and what follows changes it. Without an example the parts that are not
-    /// told are the library's default, but at least one must be told, or the frame, and all of them after a name that is not known.
+    /// told are the library's default, but at least one must be told, or the frame, and all of them after a name that is not known, but for the feed and the grip: older
+    /// lines have neither.
     /// </summary>
-    /// <exception cref="FormatException">It does not say which carbine it is, or something in it cannot be understood.</exception>
+    /// <exception cref="FormatException">It does not say which carbine it is, something in it cannot be understood, or its parts cannot be together.</exception>
     public static CarbineLine Read(string line)
     {
         ArgumentNullException.ThrowIfNull(line);
@@ -112,7 +126,9 @@ public sealed record CarbineLine(CarbineMix Mix, CarbineRecipe Recipe, float? Co
         }
 
         var example = Named(name);
-        if (example is null && read.Parts.Count < (name.Length > 0 ? Enum.GetValues<CarbineSlot>().Length : read.Frame is null ? 1 : 0))
+        // A line from before there was a choice of feed and grip has neither, and tells all there was to tell.
+        bool TellsAll() => Enum.GetValues<CarbineSlot>().All(slot => slot is CarbineSlot.Feed or CarbineSlot.Grip || read.Parts.Any(p => p.Slot == slot));
+        if (example is null && (name.Length > 0 ? !TellsAll() : read.Parts.Count == 0 && read.Frame is null))
         {
             throw new FormatException(name.Length > 0
                 ? $"'{name}' is no example, and '{line}' does not tell all its parts"
@@ -122,7 +138,10 @@ public sealed record CarbineLine(CarbineMix Mix, CarbineRecipe Recipe, float? Co
         // The example's own parts, but for those that are told; without one, the default ones.
         var parts = read.Parts.Aggregate(example?.Parts ?? CarbineParts.Stored(), (all, part) => all.With(part));
         var mix = new CarbineMix(parts, read.Finish ?? example?.Finish ?? CarbineLibrary.Finishes[0]) { Frame = read.Frame ?? example?.Frame ?? CarbineTarget.Frame };
-        return new(mix, read.RecipeFor(mix.Frame.Range), read.Condition, read.Copy);
+        var recipe = read.RecipeFor(mix.Frame.Range);
+        return mix.WhyNot(recipe) is { } why
+            ? throw new FormatException($"'{line}' cannot be made: {why}")
+            : new(mix, recipe, read.Condition, read.Copy);
     }
 
     private static CarbineExample? Named(string name) => CarbineLibrary.Examples.FirstOrDefault(e => e.Name == name);

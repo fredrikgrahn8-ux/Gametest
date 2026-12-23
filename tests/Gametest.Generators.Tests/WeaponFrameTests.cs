@@ -98,9 +98,9 @@ public class WeaponFrameTests
             .SelectMany(f => WeaponSizes.Some(f).Select(size => (Frame: f, Size: size, IsUsual: size == f.Range.Usual))).ToArray();
         string[] wrong = [.. asked.AsParallel().SelectMany(a =>
         {
-            var rules = new CarbineRules(a.Frame, a.Size);
-            var choices = Enum.GetValues<CarbineSlot>().SelectMany(CarbineMixes.In).Select(CarbineLibrary.Standard.With);
-            return (a.IsUsual ? choices.Concat(CarbineMixes.EveryPair()) : choices).Select(rules.Report).Where(r => r.Length > 0).Concat(rules.FrameFaults()).ToArray();
+            var (rules, fit) = (new CarbineRules(a.Frame, a.Size), new CarbineFit(a.Frame, a.Size));
+            var choices = CarbineMixes.Each(fit);
+            return (a.IsUsual ? choices.Concat(CarbineMixes.EveryPairThatFits(fit)) : choices).Select(rules.Report).Where(r => r.Length > 0).Concat(rules.FrameFaults()).ToArray();
         })];
         Assert.True(wrong.Length == 0, $"{wrong.Length} weapons break a rule:\n{string.Join("\n", wrong.Take(12))}");
     }
@@ -231,7 +231,7 @@ public class WeaponFrameTests
         var usual = PlainFrame.Frame.Range.Usual;
         Assert.All(Frames, f => Assert.All(WeaponSizes.Ends(f), size => Assert.NotNull(f.Layout(size))));
         string Refused(WeaponSize size, WeaponReach reach) =>
-            Assert.Throws<ArgumentOutOfRangeException>(() => new CarbineLayout(size, CarbineMeasures.Of(CarbineBench.Middle()), reach)).Message;
+            Assert.Throws<ArgumentOutOfRangeException>(() => new CarbineLayout(size, CarbineMeasures.Of(CarbineBench.Middle()), reach, CarbineTarget.Places)).Message;
         Assert.Contains("made for long weapons: a frame's barrel is from 280 to 700, not 120", Refused(usual with { BarrelMm = 120 }, WeaponReach.Carbine), StringComparison.Ordinal);
         Assert.Contains("a frame's stock is from 200", Refused(usual with { StockMm = 80 }, WeaponReach.Carbine), StringComparison.Ordinal);
         Assert.Contains("mm of the barrel bare", Refused(usual with { BarrelMm = 300 }, new WeaponReach(0.3, 0.7, 0)), StringComparison.Ordinal);

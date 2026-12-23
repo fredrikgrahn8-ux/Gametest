@@ -15,14 +15,41 @@ internal static class PlainFrame
         {
             var hand = new Logic.Point2(size.ReceiverMm + size.BarrelMm / 4, -size.BarrelDiameterTenthMm / 20 - 20);
             var sight = new Logic.Point2(size.ReceiverMm / 2, size.ReceiverHeightMm / 2 + size.SightHeightMm);
+            // Sixty down along the grip's axis, as on the others.
+            var (sin, cos) = MathF.SinCos(size.GripAngleTenthDeg / 1800f * MathF.PI);
+            var grip = new Logic.Point2((int)MathF.Round(60 - 60 * sin), (int)MathF.Round(-size.ReceiverHeightMm / 2f - 60 * cos));
             return new CarbineLayout(
-                size, new(size.StockMm + size.ReceiverMm + size.BarrelMm, 4000, new(-size.StockMm, 0), new(50, -80), hand, sight), new WeaponReach(0.25, 0.5, 1.5));
+                size, new(size.StockMm + size.ReceiverMm + size.BarrelMm, 4000, new(-size.StockMm, 0), grip, hand, sight), new WeaponReach(0.25, 0.5, 1.5), Places);
         },
         Build = Bodies,
-        Wears = m => [CarbinePlainParts.Place("test receiver", WearCause.Handling, (40, 0, -20), (m.Receiver - 40, 0, -20), 30)],
-        KeptFree = m => [new("the test hand", new(-20, 90, -m.Top - 90, -m.Top - 1, 40))],
+        Wears = (m, _) => [CarbinePlainParts.Place("test receiver", WearCause.Handling, (40, 0, -20), (m.Receiver - 40, 0, -20), 30)],
+        KeptFree = (m, _) =>
+        [
+            new("the test hand", new(-20, 90, -m.Top - 90, -m.Top - 1, 40)) { For = CarbineSlot.Grip },
+            new("the sight line", new(-m.Stock, m.Muzzle, m.SightAxis + 0.5, m.SightAxis + 8, 4), IsLookedThrough: true),
+        ],
+        FeedSitsIn = ["test receiver"],
         MostOwnTriangles = 400,
-        MostTriangles = 2940,
+        MostTriangles = 5440,
+    };
+
+    private static WeaponPlaces Places(CarbineLayout m) => new()
+    {
+        GripX = 60,
+        TriggerX = 88,
+        Guard = (30, 120),
+        FeedX = 165,
+        UnderHalf = 20,
+        SideHalf = 20,
+        Box = new(
+            m =>
+            [
+                new("magazine", CarbinePlainParts.Box(new(140, 190, -m.Top - m.Magazine + 4, -m.Top + 5, 11)), Treatment.Moulded) { Finished = FinishedAs.Magazine },
+                new("base plate", CarbinePlainParts.Box(new(138, 192, -m.Top - m.Magazine, -m.Top - m.Magazine + 6, 13)), Treatment.Moulded) { Finished = FinishedAs.MagazineBase },
+            ],
+            m => [CarbinePlainParts.Place("magazine", WearCause.Edges, (165, -m.Top - m.Magazine, 0), (165, -m.Top - m.Magazine, 0), 30)]),
+        BoxRemoval = m => new(new(165, (float)(-m.Top - m.Magazine + 10), 0), [new(0, -10, 0)]),
+        Grip = new(m => CarbinePlainFeeds.Block.Build(m), m => CarbinePlainFeeds.Block.Wears(m)),
     };
 
     private static IEnumerable<TargetPart> Bodies(CarbineLayout m, CarbineParts parts, CarbineFinish finish)

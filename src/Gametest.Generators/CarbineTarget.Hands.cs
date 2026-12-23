@@ -4,15 +4,35 @@ using static Gametest.Generators.CarbineShapes;
 
 namespace Gametest.Generators;
 
-/// <content>What the right hand holds: grip, trigger and its guard; and the magazine.</content>
+/// <content>The trigger and its guard, and the carbine's own grip and magazine: the first parts of their slots.</content>
 public static partial class CarbineTarget
 {
     // Round all the way: the oval's sixteen sides turn by up to 45 degrees at its corners.
     private const float GripCrease = 60f;
 
-    private static IEnumerable<TargetPart> GripAndMagazine(CarbineLayout m, CarbineFinish finish)
+    /// <summary>Where a feed and a grip meet the carbine.</summary>
+    internal static WeaponPlaces Places(CarbineLayout m) => new()
     {
-        yield return new("grip", Grip(m), finish.Grip) { Along = new((float)-m.Lean.Sin, (float)-m.Lean.Cos, 0) };
+        GripX = m.GripX,
+        TriggerX = m.TriggerX,
+        Guard = (GuardUnder, GuardFront(m)),
+        FeedX = m.MagazineX,
+        UnderHalf = CarbinePlaces.LowerHalf,
+        // With the plate on the left.
+        SideHalf = ReceiverHalf + 2,
+        Box = new(Magazine, MagazineWears),
+        // Down until its upper end is out of the well.
+        BoxRemoval = m => new(MagazineMiddle(m, m.Magazine - 25) * 1000, [new(0, -45, 0)]),
+        Grip = new(Grip, GripWears),
+    };
+
+    // How far under the receiver the trigger's guard goes, and where it goes up again, a little inside the well's rear.
+    private const double GuardUnder = 37;
+
+    private static double GuardFront(CarbineLayout m) => m.MagazineX - CarbinePlaces.WellHalfLength + 2.7;
+
+    private static IEnumerable<TargetPart> Trigger(CarbineLayout m, CarbineFinish finish, CarbineFeed feed)
+    {
         var top = m.Top;
 
         // The trigger is curved to the front.
@@ -21,23 +41,29 @@ public static partial class CarbineTarget
             [At(x - 2, -top + 4), At(x - 2.6, -top - 6), At(x - 1.8, -top - 13), At(x + 0.8, -top - 20), At(x + 5, -top - 26)],
             Rectangle(9, 6.5), Crease, Vector3.UnitX), Treatment.HardenedSteel);
 
-        var back = m.MagazineX - CarbinePlaces.WellHalfLength + 2.7;
-        var under = -top - 37;
+        var back = GuardFront(m);
+        var under = -top - GuardUnder;
         var start = m.GripX - 32 * m.Lean.Sin + 14;
         yield return new("trigger guard", Sweep.Along(
             [
                 At(start, under + 5), At(start + 14, under + 2), At(start + 24, under), At(back - 23, under),
                 At(back - 15.5, under + 1.3), At(back - 9, under + 5), At(back - 4, under + 10.5), At(back, under + 18),
+                // It ends in the frame's own well; without that it goes all the way up.
+                .. feed.Well == FeedWell.Frames ? [] : new[] { At(back, -top + 4) },
             ],
             Rectangle(16, 5), Crease), finish.Bands);
-
-        foreach (var part in Magazine(m, finish))
-        {
-            yield return part;
-        }
     }
 
-    private static Mesh Grip(CarbineLayout m)
+    /// <summary>A flat plate over the hole where the frame's own magazine goes in, with its edges broken.</summary>
+    internal static TargetPart WellCover(CarbineLayout m)
+    {
+        // Within the flat of the underside, whose edges are round, and which rises ahead of the well.
+        var half = m.Places.UnderHalf - 6.5;
+        Level At(double down, double less) => new(-m.Top - down, m.Places.FeedX - 5, 34 - less, half - less, 3 - less);
+        return new("well cover", Upright(2, At(-2, 0), At(2, 0), At(3, 1)), Treatment.TreatedSteel);
+    }
+
+    private static IEnumerable<TargetPart> Grip(CarbineLayout m)
     {
         var (sin, cos) = m.Lean;
         // Down the axis from the receiver's underside: the length fore and aft, and the width.
@@ -50,16 +76,17 @@ public static partial class CarbineTarget
         const double inside = 9;
         var first = new Frame(
             At(m.GripX + inside * sin / cos, inside - m.Top), Vector3.UnitZ, Vector3.UnitX, Oval(29, 50));
-        return Loft.Between(
+        var form = Loft.Between(
             [first, .. rings.Select(g => new Frame(
                 At(m.GripX - g.Down * sin, -m.Top - g.Down * cos),
                 Vector3.UnitZ,
                 new Vector3((float)cos, (float)-sin, 0),
                 Oval(g.Width, g.Length)))],
             GripCrease);
+        yield return new("grip", form, Treatment.MouldedForTheHand) { Finished = FinishedAs.Grip, Along = new((float)-sin, (float)-cos, 0) };
     }
 
-    private static IEnumerable<TargetPart> Magazine(CarbineLayout m, CarbineFinish finish)
+    private static IEnumerable<TargetPart> Magazine(CarbineLayout m)
     {
         const double plate = 11;
         const double length = 62;
@@ -75,13 +102,13 @@ public static partial class CarbineTarget
             [At(from, outline), At((m.Magazine - plate) / 3, outline), At((m.Magazine - plate) * 2 / 3, outline), At(m.Magazine - plate + 2, outline)], CoarseCrease);
         Mesh Spine(int end) => Down(
             -4, [.. Profiles.RoundedRectangle(M(25), M(spine), M(6), 3).Select(p => (p.U, p.V + M(end * (length - spine) / 2)))]);
-        yield return new("magazine", Join([Down(-5, Rectangle(21.5, length - spine)), Spine(1), Spine(-1)]), finish.Magazine);
+        yield return new("magazine", Join([Down(-5, Rectangle(21.5, length - spine)), Spine(1), Spine(-1)]), Treatment.MouldedInHalves) { Finished = FinishedAs.Magazine };
 
         (float U, float V)[] Plate(double grown, double radius) =>
             Profiles.RoundedRectangle(M(25 + 2 * grown), M(length + 2 * grown), M(radius), 3);
         yield return new("base plate", Loft.Between(
             [At(m.Magazine - plate, Plate(2, 7)), At(m.Magazine - 2.5, Plate(2, 7)), At(m.Magazine, Plate(0, 6))], CoarseCrease),
-            finish.MagazineBase);
+            Treatment.Moulded) { Finished = FinishedAs.MagazineBase };
     }
 
     /// <summary>A grip's section: between an oval and a box with round ends, 16 points.</summary>

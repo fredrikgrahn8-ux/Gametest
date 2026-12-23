@@ -492,7 +492,7 @@ public partial class HandsView : VBoxContainer
         {
             // As in the target's own view: another copy too.
             Use(wear with { Seed = (wear.Seed + 1) & 0xffff });
-            Use(MixPickers.Another(mix));
+            Use(MixPickers.Another(mix, recipe));
         };
         lines.AddChild(pickers);
         mixLine = new MixLine();

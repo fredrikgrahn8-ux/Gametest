@@ -1,4 +1,5 @@
 using Gametest.Generators;
+using Gametest.Logic;
 using Godot;
 
 namespace Gametest.Client;
@@ -79,14 +80,14 @@ internal sealed partial class MixPickers : HFlowContainer
         finish.Selected = Place(CarbineLibrary.Finishes, mix.Finish);
     }
 
-    /// <summary>The same weapon with any parts and any finish, but not what is there already.</summary>
-    public static CarbineMix Another(CarbineMix than)
+    /// <summary>The same weapon with any parts that can be together in these measures and any finish, but not what is there already.</summary>
+    public static CarbineMix Another(CarbineMix than, CarbineRecipe recipe)
     {
         // Not for ever: the library may have no other.
         var other = than;
         for (var tries = 0; tries < 100 && other.Finish == than.Finish && other.Parts.All.SequenceEqual(than.Parts.All); tries++)
         {
-            other = CarbineMix.Random(count => GD.RandRange(0, count - 1)) with { Frame = than.Frame };
+            other = CarbineMix.Random(count => GD.RandRange(0, count - 1), than.Frame, recipe);
         }
 
         return other;

@@ -17,6 +17,12 @@ public enum CarbineSlot
 
     /// <summary>The device at the barrel's end.</summary>
     Muzzle,
+
+    /// <summary>What holds the cartridges and brings them in, wherever it sits: a magazine, or a cell.</summary>
+    Feed,
+
+    /// <summary>What the right hand holds.</summary>
+    Grip,
 }
 
 /// <summary>Where the spine passes, in millimetres: how far forward, and its underside and top there.</summary>
@@ -91,14 +97,33 @@ public sealed record CarbinePart
     /// <summary>How far behind the muzzle the barrel itself ends, in millimetres, inside the muzzle's part.</summary>
     public double BarrelBehindMuzzle { get; private init; }
 
+    /// <summary>Whether a stock is one whole piece, whose belly a grip can run on into.</summary>
+    public bool JoinsGrip { get; private init; }
+
+    /// <summary>What a feed tells beside its form; null for the parts of the other slots.</summary>
+    public CarbineFeed? Feeding { get; private init; }
+
+    /// <summary>The other slots whose room it goes into. What it meets there is asked by <see cref="CarbineFit"/>, and with some of their parts it does not fit.</summary>
+    public IReadOnlyList<CarbineSlot> Shares { get; private init; } = [];
+
+    /// <summary>Whether the right hand holds with its wrist further out, for the forearm to go clear of it: see <see cref="WeaponHandling.Turned"/>.</summary>
+    public bool TurnsHand { get; private init; }
+
+    /// <summary>
+    /// Why it cannot be on a weapon of this layout with these parts, in words such as a player reads, or null when it can; for what is not seen in the form. What is in the
+    /// way of what is found by <see cref="CarbineFit"/>, and need not be told here.
+    /// </summary>
+    public Func<CarbineLayout, CarbineParts, string?> Refuses { get; private init; } = (_, _) => null;
+
     /// <summary>A stock, which may lengthen the spine to carry it.</summary>
     public static CarbinePart Stock(
         string key,
         string name,
         Func<CarbineLayout, IEnumerable<TargetPart>> build,
         Func<CarbineLayout, IEnumerable<WearPlace>> wears,
-        Func<CarbineLayout, IEnumerable<SpineSection>>? spine = null) =>
-        new(CarbineSlot.Stock, key, name, build, wears) { Spine = spine ?? (_ => []) };
+        Func<CarbineLayout, IEnumerable<SpineSection>>? spine = null,
+        bool joinsGrip = false) =>
+        new(CarbineSlot.Stock, key, name, build, wears) { Spine = spine ?? (_ => []), JoinsGrip = joinsGrip };
 
     /// <summary>A handguard, which may lengthen the spine, and says what the hand lies against if that is not its lowest.</summary>
     public static CarbinePart Handguard(
@@ -135,6 +160,38 @@ public sealed record CarbinePart
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(barrelBehindMuzzle);
         return new(CarbineSlot.Muzzle, key, name, build, wears) { BarrelBehindMuzzle = barrelBehindMuzzle };
     }
+
+    /// <summary>A feed, with where it goes in and how it comes out. That also says which other slots' room it goes into.</summary>
+    public static CarbinePart Feed(
+        string key,
+        string name,
+        Func<CarbineLayout, IEnumerable<TargetPart>> build,
+        Func<CarbineLayout, IEnumerable<WearPlace>> wears,
+        CarbineFeed feeding,
+        bool turnsHand = false,
+        Func<CarbineLayout, CarbineParts, string?>? refuses = null)
+    {
+        ArgumentNullException.ThrowIfNull(feeding);
+        return new(CarbineSlot.Feed, key, name, build, wears)
+        {
+            Feeding = feeding, Shares = CarbineJoint.SharedBy(feeding.Way), TurnsHand = turnsHand, Refuses = refuses ?? ((_, _) => null),
+        };
+    }
+
+    /// <summary>A grip, whose body called <c>grip</c> is what the hand closes on. It may run on into the stock.</summary>
+    public static CarbinePart Grip(
+        string key,
+        string name,
+        Func<CarbineLayout, IEnumerable<TargetPart>> build,
+        Func<CarbineLayout, IEnumerable<WearPlace>> wears,
+        bool joinsStock = false,
+        bool turnsHand = false) =>
+        new(CarbineSlot.Grip, key, name, build, wears)
+        {
+            Shares = joinsStock ? [CarbineSlot.Stock] : [],
+            TurnsHand = turnsHand,
+            Refuses = (_, parts) => joinsStock && !parts[CarbineSlot.Stock].JoinsGrip ? $"the {name} is one piece with the stock, and the {parts[CarbineSlot.Stock].Name} has nothing for it to run into" : null,
+        };
 }
 
 /// <summary>A choice of one part for each slot. It is stored as its keys.</summary>
@@ -152,6 +209,12 @@ public sealed class CarbineParts
 
     /// <summary>The part in a slot.</summary>
     public CarbinePart this[CarbineSlot slot] => chosen[(int)slot];
+
+    /// <summary>What the feed tells of itself, which the frame gives way for.</summary>
+    public CarbineFeed Feeding => this[CarbineSlot.Feed].Feeding!;
+
+    /// <summary>Whether one of them asks for the right hand to be turned: see <see cref="WeaponHandling.Turned"/>.</summary>
+    public bool TurnsHand => chosen.Any(p => p.TurnsHand);
 
     /// <summary>The choice of these parts, in any order.</summary>
     /// <exception cref="ArgumentException">There is not just one part for each slot.</exception>
