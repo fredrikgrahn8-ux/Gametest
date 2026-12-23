@@ -71,6 +71,13 @@ internal sealed class OutpostLights : IDisposable
         }
     }
 
+    /// <summary>How bright the middle of a lamp is that is seen from far off, and what is left of it half a kilometre off among all the others: less where what is bright spreads by itself.</summary>
+    public void Bright(float much, float amongOthers)
+    {
+        shine.SetShaderParameter("bright", much);
+        shine.SetShaderParameter("among_others", amongOthers);
+    }
+
     /// <summary>They give so much of their light, 0 to 1, in air so thick with rain or mist.</summary>
     public void Show(float share, float misty)
     {

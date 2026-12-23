@@ -29,6 +29,7 @@ public partial class OutpostView : Node3D
     private BorderView line = null!;
     private bool lineLaid;
     private float seenOver;
+    private float lineLit = 1;
 
     /// <summary>Builds the boxes, their labels and the line; the boxes are hidden until they stand on the ground.</summary>
     public override void _Ready()
@@ -65,9 +66,9 @@ public partial class OutpostView : Node3D
     }
 
     /// <summary>
-    /// The places have their forms and the boxes are not seen, but their words are; and the line round the town is seen past grass that is so high. The bank has no form yet: its box is seen always.
+    /// The places have their forms and the boxes are not seen, but their words are; and the line round the town is seen past grass that is so high and lit by so much. The bank has no form yet: its box is seen always.
     /// </summary>
-    internal void ShowForms(bool have, float grassMetres)
+    internal void ShowForms(bool have, float grassMetres, float lit)
     {
         foreach (var (place, box) in boxes)
         {
@@ -78,6 +79,12 @@ public partial class OutpostView : Node3D
         {
             seenOver = grassMetres;
             line.SeeOver(grassMetres);
+        }
+
+        if (!lit.Equals(lineLit))
+        {
+            lineLit = lit;
+            line.Light(lit);
         }
     }
 

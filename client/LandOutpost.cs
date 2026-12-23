@@ -15,10 +15,24 @@ internal sealed class LandOutpost : IDisposable
     // Whoever is so near when the land comes waits for the outpost too, so that it does not come out of nothing before one's eyes.
     private const float NearMetres = 400;
 
+    // So much of a frame is given to the pieces while they come.
+    private const int FrameMs = 6;
+
+    // How bright a lamp's middle is from far off, where the picture lets what is bright spread, and where it does not.
+    private const float BrightWithGlow = 1.05f;
+    private const float AmongOthersWithGlow = 0.3f;
+    private const float Bright = 1.9f;
+
+    // The painted line round the town in low sun and at night: it is no lamp.
+    private const float LowTakes = 0.5f;
+    private const float NightTakes = 0.75f;
+
     private readonly OutpostView plain;
     private readonly Vector3 middle;
     private OutpostTown? town;
+    private OutpostTown? coming;
     private LandQuality? quality;
+    private float lit = 1;
     private bool isGone;
 
     /// <summary>The outpost of a match; the plain boxes are what is seen until its form is done.</summary>
@@ -59,6 +73,14 @@ internal sealed class LandOutpost : IDisposable
         if (town is not null && wanted is not null)
         {
             town.Set(wanted.Air);
+            if (wanted.Glows)
+            {
+                town.Bright(BrightWithGlow, AmongOthersWithGlow);
+            }
+            else
+            {
+                town.Bright(Bright, 1);
+            }
         }
 
         Follow();
@@ -69,6 +91,7 @@ internal sealed class LandOutpost : IDisposable
     {
         var weather = light.Weather;
         town?.Tell(light.Low, light.Night, weather.Wet, weather.Rain, weather.Wind, weather.Overcast);
+        lit = 1 - Math.Max(LowTakes * light.Low, NightTakes * light.Night);
     }
 
     /// <summary>One frame more: another world may have none.</summary>
@@ -80,15 +103,15 @@ internal sealed class LandOutpost : IDisposable
             town.Node.Visible = isSeen;
         }
 
-        plain.ShowForms(isSeen, quality is null ? 0 : (float)LandGrowth.HighestMetres);
+        plain.ShowForms(isSeen, quality is null ? 0 : (float)LandGrowth.HighestMetres, quality is null ? 1 : lit);
     }
 
     public void Dispose()
     {
         isGone = true;
-        plain.ShowForms(false, 0);
-        town?.Dispose();
-        town = null;
+        plain.ShowForms(false, 0, 1);
+        (town ?? coming)?.Dispose();
+        (town, coming) = (null, null);
     }
 
     private async Task Make(Node parent, Task<OutpostWork> work, HighlandField field)
@@ -102,10 +125,33 @@ internal sealed class LandOutpost : IDisposable
             }
 
             var clock = Stopwatch.StartNew();
-            town = new OutpostTown(parent, made, field, hasRain: false);
-            town.Stand(middle);
+            var whole = new OutpostTown(parent, made, field, isGradual: true, hasRain: false);
+            whole.Node.Visible = false;
+            coming = whole;
+            whole.Stand(middle);
+            var (first, longest, frames) = (clock.ElapsedMilliseconds, 0L, 1);
+            for (var from = clock.ElapsedMilliseconds; whole.AddNext();)
+            {
+                // One frame has room for some of them.
+                if (clock.ElapsedMilliseconds - from < FrameMs)
+                {
+                    continue;
+                }
+
+                longest = Math.Max(longest, clock.ElapsedMilliseconds - from);
+                frames++;
+                await parent.ToSignal(parent.GetTree(), SceneTree.SignalName.ProcessFrame);
+                if (isGone)
+                {
+                    return;
+                }
+
+                from = clock.ElapsedMilliseconds;
+            }
+
+            (town, coming) = (whole, null);
             Show(quality);
-            GD.Print(string.Create(CultureInfo.InvariantCulture, $"match: the outpost is there, handed over in {clock.ElapsedMilliseconds} ms"));
+            GD.Print(string.Create(CultureInfo.InvariantCulture, $"match: the outpost is there, handed over in {frames} frames, the first {first} ms and none of the others over {longest} ms"));
         }
         catch (Exception) when (isGone)
         {

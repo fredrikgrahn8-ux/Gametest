@@ -6,6 +6,10 @@ render_mode unshaded, blend_add, depth_draw_never, cull_disabled, fog_disabled, 
 
 uniform float lit = 0.0;
 uniform float misty = 0.0;
+// How bright the middle of a point is; where what is bright spreads over the picture of itself, it has to be less, or a lamp far off is a sun.
+uniform float bright = 1.9;
+// What is left of a lamp half a kilometre off, where all of them lie in the same few pixels and their light is added up.
+uniform float among_others = 1.0;
 uniform vec3 lamp_light = vec3(1.0, 0.69, 0.39);
 
 const float BEACON = 3.0, DOME = 4.0, CONE = 5.0;
@@ -50,7 +54,7 @@ void vertex() {
 		} else if (sort < BEACON - 0.5) {
 			seen *= max(mist, far_);
 		}
-		seen *= exp(-away * (0.0004 + 0.0022 * misty)) * mix(1.0, 0.8, far_);
+		seen *= exp(-away * (0.0004 + 0.0022 * misty)) * mix(1.0, 0.8, far_) * mix(1.0, among_others, smoothstep(100.0, 450.0, away));
 		float turn = COLOR.b * PI;
 		vec3 half_ = mat3(MODELVIEW_MATRIX) * vec3(cos(turn), 0.0, sin(turn)) * COLOR.a * 2.0;
 		strip = half_.xy / max(size, 1e-3) * (1.0 - far_);
@@ -80,7 +84,7 @@ void fragment() {
 		vec2 off = UV - strip * clamp(dot(UV, strip) / max(dot(strip, strip), 1e-5), -1.0, 1.0);
 		float r = length(off);
 		float side = mix(0.5 + 0.5 * smoothstep(-0.3, 0.3, dot(UV, onward)), 1.0, far_);
-		core = exp(-r * r * 16.0) * 1.9 * (sort > BEACON - 0.5 ? 0.8 : far_);
+		core = exp(-r * r * 16.0) * bright * (sort > BEACON - 0.5 ? 0.8 : far_);
 		shine = pow(max(1.0 - r, 0.0), 2.6) * 0.17 * side * smoothstep(1.0, 0.7, length(UV));
 	}
 	ALBEDO = mix(lamp_light, vec3(1.0, 0.86, 0.66), clamp(core, 0.0, 1.0)) * (core + shine) * seen * lit;

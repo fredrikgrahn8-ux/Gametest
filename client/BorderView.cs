@@ -25,6 +25,9 @@ public partial class BorderView : MeshInstance3D
 
         uniform vec3 colour : source_color;
 
+        // How much light there is on it, 0 to 1.
+        uniform float light = 1.0;
+
         // How high the grass is that is not to hide it, in metres.
         uniform float over = 0.0;
 
@@ -39,11 +42,12 @@ public partial class BorderView : MeshInstance3D
         }
 
         void fragment() {
-            ALBEDO = colour;
+            ALBEDO = colour * light;
         }
         """;
 
     private float over;
+    private float light = 1;
 
     /// <summary>The line's colour; set before the first <see cref="Replace"/>.</summary>
     public Color Colour { get; init; } = new(1f, 0.15f, 0.75f);
@@ -52,10 +56,14 @@ public partial class BorderView : MeshInstance3D
     internal void SeeOver(float metres)
     {
         over = metres;
-        if (Mesh is ImmediateMesh line && line.GetSurfaceCount() > 0)
-        {
-            ((ShaderMaterial)line.SurfaceGetMaterial(0)).SetShaderParameter("over", over);
-        }
+        Tell("over", over);
+    }
+
+    /// <summary>The line is lit by so much, 0 to 1: a painted line in the dusk is no lamp.</summary>
+    internal void Light(float share)
+    {
+        light = share;
+        Tell("light", light);
     }
 
     /// <summary>
@@ -81,6 +89,7 @@ public partial class BorderView : MeshInstance3D
         var material = new ShaderMaterial { Shader = new Shader { Code = ShaderCode } };
         material.SetShaderParameter("colour", Colour);
         material.SetShaderParameter("over", over);
+        material.SetShaderParameter("light", light);
         var mesh = new ImmediateMesh();
         mesh.SurfaceBegin(Mesh.PrimitiveType.Triangles, material);
         foreach (var (from, to) in lines)
@@ -107,6 +116,14 @@ public partial class BorderView : MeshInstance3D
 
         mesh.SurfaceEnd();
         Mesh = mesh;
+    }
+
+    private void Tell(string what, float value)
+    {
+        if (Mesh is ImmediateMesh line && line.GetSurfaceCount() > 0)
+        {
+            ((ShaderMaterial)line.SurfaceGetMaterial(0)).SetShaderParameter(what, value);
+        }
     }
 
     /// <summary>A flat line from <paramref name="from"/> to <paramref name="to"/> cut into pieces laid on the ground.</summary>
