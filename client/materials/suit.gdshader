@@ -52,7 +52,7 @@ void vertex() {
 	VERTEX += (NORMAL * 0.0016 * hard * shake + blows * 0.0007 * (1.0 + shake)) * COLOR.g * COLOR.g;
 }
 
-// Where something has come when there is so much of it, and the picture says how early it comes there.
+// Where something has come when there is so much of it, and the picture says how early it comes there. Water comes everywhere in the end; wear and mud do not.
 float come(float early, float much, float soft) {
 	float edge = 1.0 - much * (1.0 + soft);
 	return smoothstep(edge, edge + soft, early) * smoothstep(0.0, 0.02, much);
@@ -84,7 +84,7 @@ void fragment() {
 	bool inside = !FRONT_FACING;
 
 	float grain = weave.b - 0.5;
-	float worn = come(clamp(made.g + 0.30 * grain * made.g, 0.0, 1.0), wear, 0.45);
+	float worn = come(clamp(made.g + 0.30 * grain * made.g, 0.0, 1.0), wear * (1.0 - 0.38 * wear), 0.45);
 	vec3 colour = mix(whole[k], bared[k], worn);
 	colour = mix(colour, sewn[k], form.a);
 	colour *= tint * made.r * 2.0 * (1.0 + (k == 0 ? 0.30 : 0.55) * grain);
@@ -119,7 +119,7 @@ void fragment() {
 
 	// Mud: dry it is pale and dull, wet it is dark.
 	vec4 clod = texture(weaves, vec3(UV2 / SIZE[15], EARTHY));
-	float earth = come(clamp(made.b * (0.75 + 0.5 * clod.b), 0.0, 1.0), mud, 0.30);
+	float earth = come(clamp(made.b * (0.75 + 0.5 * clod.b), 0.0, 1.0), mud * (1.0 - 0.38 * mud), 0.30);
 	colour = mix(colour, EARTH * mix(1.15, 0.48, wet) * (0.75 + 0.5 * clod.b), earth * 0.92);
 	rough = mix(rough, mix(0.97, 0.45, wet), earth);
 	metal *= 1.0 - earth;
