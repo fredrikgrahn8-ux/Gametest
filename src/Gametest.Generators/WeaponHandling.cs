@@ -21,9 +21,6 @@ public sealed record WeaponHandling
     /// <summary>Whether the hand is laid further out than usual: see <see cref="Turned"/>.</summary>
     public bool IsTurned { get; private init; }
 
-    /// <summary>Whether it is also carried further from the body at rest.</summary>
-    public bool IsHeldOff { get; private init; }
-
     /// <summary>How far down along the grip from the measures' point the palm holds, in metres.</summary>
     public float GripLower { get; init; }
 
@@ -54,57 +51,76 @@ public sealed record WeaponHandling
     public (float Down, float Over) HeadFurther { get; init; }
 
     /// <summary>
-    /// Where the forearms are, pose by pose. They were read off the figure in the bench's hands, whose check (<c>--hands-check</c>) prints how far from here the elbows are: some 10 mm in
-    /// the usual measures, and never more than 60 in any. They are that figure's, and another body's have to be read off anew.
+    /// Where the arms are, pose by pose. They were read off the figure in the bench's hands, whose check (<c>--hands-check</c>) prints how far from here the elbows are: some 10 mm in
+    /// the usual measures, and at most 80 where every measure is at its end; the shoulder, which goes with the stock's length, as much. They are that figure's, and another body's have to be read off anew.
     /// </summary>
-    public IReadOnlyList<ForearmPose> Forearms { get; init; } =
+    public IReadOnlyList<ArmPose> Arms { get; init; } =
     [
-        new("at rest", (new(-134, 80, -292), new(-303, -119, -48)), (new(-196, 2, -279), new(-307, 9, 103))) { HeldOff = (new(-199, 71, -266), new(-297, 60, 81)) },
-        new("ready", (new(-239, -42, -240), new(-282, -168, 78)), (new(-239, -42, -240), new(-277, -126, 136))),
-        new("aiming", (new(-231, -110, -216), new(-286, -154, 100)), (new(-231, -110, -216), new(-275, -110, 165))),
+        new("at rest", new(new(-134, 80, -292), new(-303, -119, -48), new(-324, 66, -226)), new(new(-219, -95, -236), new(-275, -116, 158), new(-422, -57, -38))),
+        new("ready", new(new(-239, -42, -240), new(-282, -168, 78), new(-427, 11, -6)), new(new(-239, -42, -240), new(-277, -126, 136), new(-427, 17, -4))),
+        new("aiming", new(new(-231, -110, -216), new(-286, -154, 100), new(-417, 42, 32)), new(new(-231, -110, -216), new(-275, -110, 165), new(-416, 48, 34))),
     ];
 
     /// <summary>
     /// The same weapon held with the wrist some 34 degrees further out, for a part that is where the forearm else goes: a feed behind the grip, or a stock that goes round the
-    /// thumb. The forearm then comes from the side. At rest the weapon is carried in another way for it: less across the body and nearer its middle, with the elbow out.
+    /// thumb. The forearm then comes from the side. At rest the butt stays in the shoulder and the muzzle is low, for across the body the arm would have to go through the stock.
     /// </summary>
-    /// <param name="heldOff">Whether something hangs behind the grip that would be in the belly at rest: then the weapon is more level, and further from the body.</param>
-    public WeaponHandling Turned(bool heldOff = false) => this with
+    public WeaponHandling Turned() => this with
     {
-        WristOut = TurnedOut, IsTurned = true, IsHeldOff = heldOff,
+        WristOut = TurnedOut, IsTurned = true,
         // The fingers then point in across the weapon, and the forefinger is bent out so much more; along the side it is a little lower, clear of a bolt's knob.
         ForefingerUp = ForefingerUp - 0.14f, ForefingerIn = (ForefingerIn.Least - 1.5f * TurnedOut, ForefingerIn.Most), TriggerIn = TriggerIn - TurnedOut,
-        Forearms = [.. Forearms.Select(pose => pose with { Elbows = heldOff ? pose.HeldOff : pose.Turned })],
+        Arms = [.. Arms.Select(pose => pose with { Usual = pose.Turned })],
     };
 
     /// <summary>The room that arms and hands take, in the weapon's own millimetres, for a feed and a grip to be clear of.</summary>
     public IEnumerable<ArmRoom> ArmRooms(CarbineLayout m)
     {
         ArgumentNullException.ThrowIfNull(m);
-        // Under a sleeve, and wider than that. The wrist is so far from the point that is held, and no forearm goes further forward.
-        const double sleeve = 60;
         const double fist = 45;
-        var wrist = IsTurned ? new Vector3(-68, -28, 76) : new Vector3(-100, -20, 30);
         var (grip, hand) = (m.Measures.GripHand, m.Measures.SupportHand);
         var (right, left) = (new Vector3(grip.X, grip.Y, 0), new Vector3(hand.X, hand.Y, 0));
         yield return new("the left hand", left - 10 * Vector3.UnitX, left + 10 * Vector3.UnitX, fist);
-        foreach (var pose in Forearms)
+        foreach (var pose in Arms)
         {
-            yield return new($"the left forearm, {pose.Name},", left + new Vector3(-60, 0, -81), left + pose.Elbows.Left, sleeve);
-            yield return new($"the right forearm, {pose.Name},", right + wrist, right + pose.Elbows.Right, sleeve) { StaysAtTheGrip = true };
+            yield return new($"the left forearm, {pose.Name},", left + new Vector3(-60, 0, -81), left + pose.Usual.LeftElbow, Sleeve);
+            yield return new($"the right forearm, {pose.Name},", right + RightWrist, right + pose.Usual.RightElbow, Sleeve) { StaysAtTheGrip = true };
         }
+
+        yield return UpperArm(right);
     }
+
+    /// <summary>
+    /// The same for the stock, at rest: with the butt in the shoulder it lies against the arm and is meant to. It goes closer by the forearm than a feed may, for nothing of it is taken hold of.
+    /// </summary>
+    public IEnumerable<ArmRoom> RoomsBesideTheStock(CarbineLayout m)
+    {
+        ArgumentNullException.ThrowIfNull(m);
+        var right = new Vector3(m.Measures.GripHand.X, m.Measures.GripHand.Y, 0);
+        yield return new($"the right forearm, {Arms[0].Name},", right + RightWrist, right + Arms[0].Usual.RightElbow, 0.75 * Sleeve);
+        yield return UpperArm(right);
+    }
+
+    // An arm in its sleeve, and wider than that.
+    private const double Sleeve = 60;
+
+    // So far from the point that is held, and no forearm goes further forward.
+    private Vector3 RightWrist => IsTurned ? new Vector3(-68, -28, 76) : new Vector3(-100, -20, 30);
+
+    private ArmRoom UpperArm(Vector3 grip) => new($"the right upper arm, {Arms[0].Name},", grip + Arms[0].Usual.RightElbow, grip + Arms[0].Usual.RightShoulder, Sleeve);
 }
 
-/// <summary>Where the elbows are in one of the figure's poses, in millimetres from the points that the hands hold, in the weapon's own directions: forward, up and to the right.</summary>
+/// <summary>
+/// Where the arms' joints are, in millimetres and in the weapon's own directions, forward, up and to the right: the left elbow from the point that the left hand holds, and the right elbow and the right shoulder
+/// from the point that the right one does.
+/// </summary>
+public readonly record struct ArmJoints(Vector3 LeftElbow, Vector3 RightElbow, Vector3 RightShoulder);
+
+/// <summary>The arms in one of the figure's poses.</summary>
 /// <param name="Name">The pose, as it is said.</param>
-/// <param name="Elbows">The left from the support hand's point, and the right from the grip hand's.</param>
-/// <param name="Turned">The same when the hand is <see cref="WeaponHandling.Turned"/>.</param>
-public sealed record ForearmPose(string Name, (Vector3 Left, Vector3 Right) Elbows, (Vector3 Left, Vector3 Right) Turned)
-{
-    /// <summary>The same when the weapon is also held off the body, which only makes a difference at rest.</summary>
-    public (Vector3 Left, Vector3 Right) HeldOff { get; init; } = Turned;
-}
+/// <param name="Usual">With the hand as it is laid usually, or as it is laid when this is of a hold that is <see cref="WeaponHandling.Turned"/>.</param>
+/// <param name="Turned">With the hand further out.</param>
+public sealed record ArmPose(string Name, ArmJoints Usual, ArmJoints Turned);
 
 /// <summary>A rod that a hand or a forearm is in, in the weapon's own millimetres.</summary>
 /// <param name="Name">What it is, as it is said.</param>

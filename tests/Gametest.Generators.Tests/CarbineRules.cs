@@ -31,7 +31,7 @@ internal sealed class CarbineRules
     private readonly Dictionary<CarbinePart, string[]> judged = [];
     private readonly Dictionary<CarbinePart, (Body Body, MeshGeometry.Solid[] Places)[]> ways = [];
     private readonly Dictionary<(CarbinePart Feed, Body Other), string> passed = [];
-    private readonly Dictionary<(CarbinePart Feed, CarbinePart Grip), string[]> held = [];
+    private readonly Dictionary<(CarbinePart Stock, CarbinePart Feed, CarbinePart Grip), string[]> held = [];
     private readonly MeshGeometry.Solid[] still;
 
     /// <summary>The rules for the carbine of a recipe.</summary>
@@ -493,20 +493,24 @@ internal sealed class CarbineRules
         }
     }
 
-    /// <summary>What of a feed or a grip is where the arms and the hand at the handguard are; and of what is taken out, where the arm at the grip is.</summary>
+    /// <summary>What of a stock, a feed or a grip is where the arms and the hand at the handguard are; and of what is taken out, where the arm at the grip is.</summary>
     private string[] Held(CarbineParts parts)
     {
-        var key = (Feed: parts[CarbineSlot.Feed], Grip: parts[CarbineSlot.Grip]);
+        var key = (Stock: parts[CarbineSlot.Stock], Feed: parts[CarbineSlot.Feed], Grip: parts[CarbineSlot.Grip]);
         if (!held.TryGetValue(key, out var faults))
         {
             var moving = ways[key.Feed];
             var beside = Own(key.Feed).Concat(Own(key.Grip).Where(b => b.Name != "grip")).ToArray();
-            held[key] = faults = [.. new CarbineFit(frame, size).Held(parts).ArmRooms(layout).SelectMany(arm =>
+            var hold = new CarbineFit(frame, size).Held(parts);
+            // The stock is asked about the arm that it passes at rest, and no more.
+            (ArmRoom Arm, Body[] Beside)[] asked = [.. hold.ArmRooms(layout).Select(arm => (arm, beside)), .. hold.RoomsBesideTheStock(layout).Select(arm => (arm, Own(key.Stock)))];
+            held[key] = faults = [.. asked.SelectMany(a =>
             {
+                var arm = a.Arm;
                 // A hair thinner than the library's own, so that two ways of reckoning do not differ about what only touches.
                 var across = (float)arm.Radius * 1.998f * Millimetre;
                 var rod = new MeshGeometry.Solid(Sweep.Along([arm.From * Millimetre, arm.To * Millimetre], Profiles.Ellipse(across, across, 16), 40f));
-                return beside.Where(b => MeshGeometry.Meet(b.Solid, rod)).Select(b => $"{arm.Name} is in the way of {b.Name}")
+                return a.Beside.Where(b => MeshGeometry.Meet(b.Solid, rod)).Select(b => $"{arm.Name} is in the way of {b.Name}")
                     .Concat(arm.StaysAtTheGrip && moving.Any(m => m.Places.Any(at => MeshGeometry.Meet(at, rod))) ? [$"{arm.Name} is in the way of taking out the {key.Feed.Name}"] : []);
             })];
         }

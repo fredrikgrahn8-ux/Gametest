@@ -65,11 +65,11 @@ internal static class RifleFrame
         Handling = WeaponHandling.Usual with
         {
             GripLower = 0.002f, ForefingerIn = (0.08f, 0.35f), LeansMore = 7, ButtIn = 0.012f, MuzzleRaised = 8, HeadFurther = (8, 4),
-            Forearms =
+            Arms =
             [
-                new("at rest", (new(-158, 80, -284), new(-310, -84, -71)), (new(-224, 16, -259), new(-298, 39, 75))),
-                new("ready", (new(-258, -38, -214), new(-326, -115, 44)), (new(-258, -38, -214), new(-304, -72, 72))),
-                new("aiming", (new(-241, -121, -186), new(-324, -108, 74)), (new(-241, -121, -186), new(-304, -68, 108))),
+                new("at rest", new(new(-158, 80, -284), new(-310, -84, -71), new(-305, 110, -236)), new(new(-246, -79, -213), new(-302, -90, 76), new(-465, -32, -108))),
+                new("ready", new(new(-258, -38, -214), new(-326, -115, 44), new(-482, 56, -56)), new(new(-258, -38, -214), new(-304, -72, 72), new(-482, 56, -56))),
+                new("aiming", new(new(-241, -121, -186), new(-324, -108, 74), new(-474, 74, -16)), new(new(-241, -121, -186), new(-304, -68, 108), new(-474, 73, -16))),
             ],
         },
         LeverArc = m => ("chassis", At(SafetyX, SafetyY(m)), M(SafetyReach + 1)),

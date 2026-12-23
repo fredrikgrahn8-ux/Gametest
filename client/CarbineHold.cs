@@ -135,8 +135,8 @@ internal sealed class CarbineHold
     /// <summary>The frozen points that the palms hold.</summary>
     public (Num.Vector3 Right, Num.Vector3 Left) Points => (carbine.Grip, carbine.Support);
 
-    /// <summary>Where the library has the forearms in this hold, pose by pose.</summary>
-    public IReadOnlyList<Gametest.Generators.ForearmPose> Forearms => carbine.Handling.Forearms;
+    /// <summary>Where the library has the arms in this hold, pose by pose.</summary>
+    public IReadOnlyList<Gametest.Generators.ArmPose> Arms => carbine.Handling.Arms;
 
     public WeaponStance this[HoldPose pose] => stances[(int)pose];
 

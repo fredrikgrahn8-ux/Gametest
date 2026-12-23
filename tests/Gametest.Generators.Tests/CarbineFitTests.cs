@@ -215,13 +215,36 @@ public class CarbineFitTests
         {
             var turned = usual.Turned();
             Assert.InRange((turned.WristOut - usual.WristOut) * 180 / Math.PI, 33, 36);
-            Assert.Equal(usual.Forearms.Select(p => (p.Name, p.Turned)), turned.Forearms.Select(p => (p.Name, p.Elbows)));
-            Assert.Equal(usual.Forearms.Select(p => (p.Name, p.HeldOff)), usual.Turned(heldOff: true).Forearms.Select(p => (p.Name, p.Elbows)));
+            Assert.Equal(usual.Arms.Select(p => (p.Name, p.Turned)), turned.Arms.Select(p => (p.Name, p.Usual)));
             // How the body leans, how the palm lies on the grip and how the muzzle is kept off the knee are the weapon's own as before.
             Assert.Equal(
                 (usual.GripLower, usual.FingersUp, usual.LeansMore, usual.ButtIn, usual.MuzzleRaised, usual.HeadFurther),
                 (turned.GripLower, turned.FingersUp, turned.LeansMore, turned.ButtIn, turned.MuzzleRaised, turned.HeadFurther));
         }
+    }
+
+    /// <summary>
+    /// The arm goes past the stock and not through it, however the weapon is held at rest. With the butt out at the side of the arm, as it once was, the forearm came to the grip from the right and the upper arm went
+    /// through the stock to it: that is refused, and in words.
+    /// </summary>
+    [Fact]
+    public void TheStockIsAskedAboutTheArmThatGoesPastIt()
+    {
+        foreach (var (frame, size) in CarbineLibrary.AllFrames.SelectMany(frame => WeaponSizes.Some(frame).Select(size => (frame, size))))
+        {
+            var fit = new CarbineFit(frame, size);
+            Assert.All(CarbineLibrary.In(CarbineSlot.Stock), stock => Assert.DoesNotContain("arm", fit.WhyNot(CarbineLibrary.Standard.With(stock)) ?? "", StringComparison.Ordinal));
+            Assert.All(CarbineLibrary.In(CarbineSlot.Stock).Where(s => s.JoinsGrip), stock => Assert.DoesNotContain("arm", fit.WhyNot(CarbineParts.Stored(stock.Key, "grip-thumb")) ?? "", StringComparison.Ordinal));
+        }
+
+        var across = Carbine with
+        {
+            Handling = WeaponHandling.Usual with
+            {
+                Arms = [.. WeaponHandling.Usual.Arms.Select((pose, i) => i == 0 ? pose with { Turned = pose.Turned with { RightElbow = new(-307, 9, 103), RightShoulder = new(-280, 150, -110) } } : pose)],
+            },
+        };
+        Assert.Equal("the right upper arm, at rest, is in the way of the wooden stock", WhyNot(across, across.Range.Usual, CarbineLibrary.Find("stock-wooden"), CarbineLibrary.Find("grip-thumb")));
     }
 
     /// <summary>Nothing asks for it here, but as the weapon is held usually the arm is where the side magazine is on a short carbine; and a weapon that is held well already is held as before.</summary>
