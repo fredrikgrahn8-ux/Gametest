@@ -104,6 +104,12 @@ public partial class StartMenu : Control
             return;
         }
 
+        if (LandFilm.Asked(OS.GetCmdlineUserArgs()))
+        {
+            Swap(this, new LandFilm());
+            return;
+        }
+
         if (BodyCheck.Asked(OS.GetCmdlineUserArgs()))
         {
             Swap(this, new BodyCheck());

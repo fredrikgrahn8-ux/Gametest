@@ -1,0 +1,161 @@
+using System.Globalization;
+
+namespace Gametest.Rules;
+
+/// <summary>A number that goes from one value to another while a shot lasts, slowly at both ends.</summary>
+/// <param name="From">At the beginning.</param>
+/// <param name="To">At the end.</param>
+public readonly record struct FilmGlide(double From, double To)
+{
+    /// <summary>The value when so much of the shot has gone, 0 to 1.</summary>
+    public double At(double share)
+    {
+        var s = Math.Clamp(share, 0, 1);
+        return From + ((To - From) * s * s * (3 - (2 * s)));
+    }
+}
+
+/// <summary>
+/// One shot of a film of the evening, as a line of its script has it: <c>name seconds time weather x,z heading</c>, the place in metres and the heading in degrees as the rules have them, and then words, of which each may be
+/// left out: <c>speed=</c> in metres a second; <c>mate=ahead,aside</c> in metres, one more who walks alike, and a third number for how much more he is turned; <c>pitch=</c>, <c>distance=</c>, <c>aside=</c> and <c>lens=</c>
+/// for the camera behind the player, each a number or <c>from:to</c>; <c>then=weather@second</c>; <c>silo=</c> its state; <c>work=</c> the step that goes on; <c>shot=</c> and <c>heard=</c>, the second when a shot falls and
+/// when the buoys begin to hear; <c>nobody</c>; <c>fade=in</c>, <c>out</c> or <c>both</c>.
+/// </summary>
+public sealed record FilmShot
+{
+    /// <summary>What it is called in the log.</summary>
+    public required string Name { get; init; }
+
+    /// <summary>How long it lasts.</summary>
+    public required double Seconds { get; init; }
+
+    /// <summary>The hour when it begins.</summary>
+    public required uint DayMs { get; init; }
+
+    /// <summary>The weather when it begins: the rules' byte.</summary>
+    public required byte Weather { get; init; }
+
+    /// <summary>Where the player is when it begins.</summary>
+    public required double X { get; init; }
+
+    /// <summary>Where the player is when it begins.</summary>
+    public required double Z { get; init; }
+
+    /// <summary>Which way the player looks and walks.</summary>
+    public required double Heading { get; init; }
+
+    /// <summary>How fast the players walk.</summary>
+    public double Speed { get; init; }
+
+    /// <summary>Where the other is from the player, and how much more he is turned; null for nobody.</summary>
+    public (double Ahead, double Aside, double Turned)? Mate { get; init; }
+
+    /// <summary>How high the camera looks down from, in degrees.</summary>
+    public FilmGlide Pitch { get; init; } = Still(Camera.CameraRig.DefaultPitchDegrees);
+
+    /// <summary>How far off the camera is, in metres.</summary>
+    public FilmGlide Distance { get; init; } = Still(Camera.CameraRig.DefaultDistanceMetres);
+
+    /// <summary>How far round the player the camera has gone, in degrees.</summary>
+    public FilmGlide Aside { get; init; }
+
+    /// <summary>How wide the camera sees, in degrees from top to bottom.</summary>
+    public FilmGlide Lens { get; init; } = Still(75);
+
+    /// <summary>The weather that comes, and in which second; null when it stays.</summary>
+    public (byte Weather, double At)? Then { get; init; }
+
+    /// <summary>The name of the silo's state; null while it is closed.</summary>
+    public string? Silo { get; init; }
+
+    /// <summary>The step of the silo's job that is worked on; null for none.</summary>
+    public int? Work { get; init; }
+
+    /// <summary>The second when a shot falls; null for none.</summary>
+    public double? ShotAt { get; init; }
+
+    /// <summary>The second when the buoys that are near begin to hear the player; null for never.</summary>
+    public double? HeardAt { get; init; }
+
+    /// <summary>Whether the player is seen.</summary>
+    public bool IsSeen { get; init; } = true;
+
+    /// <summary>Whether it comes out of the dark.</summary>
+    public bool FadesIn { get; init; }
+
+    /// <summary>Whether it goes into the dark.</summary>
+    public bool FadesOut { get; init; }
+
+    /// <summary>The shots of a script: a line each, and those that begin with # are for people.</summary>
+    /// <exception cref="FormatException">Something in a line cannot be understood; the message has the line.</exception>
+    public static IReadOnlyList<FilmShot> ReadAll(IEnumerable<string> lines)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        return [.. lines.Select(l => l.Trim()).Where(l => l.Length > 0 && l[0] != '#').Select(Read)];
+    }
+
+    /// <summary>The shot of a line.</summary>
+    /// <exception cref="FormatException">Something in it cannot be understood; the message has the line.</exception>
+    public static FilmShot Read(string line)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        try
+        {
+            var words = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (words.Length < 6)
+            {
+                throw new FormatException("a shot is at least a name, seconds, a time, a weather, a place and a heading");
+            }
+
+            var place = Numbers(words[4], 2, 2);
+            var shot = new FilmShot { Name = words[0], Seconds = Number(words[1]), DayMs = DayClock.Parse(words[2]), Weather = WeatherOf(words[3]), X = place[0], Z = place[1], Heading = Number(words[5]) };
+            return words.Skip(6).Aggregate(shot, With);
+        }
+        catch (Exception e) when (e is FormatException or ArgumentException or OverflowException)
+        {
+            throw new FormatException($"'{line}' is no shot: {e.Message}", e);
+        }
+    }
+
+    private static FilmShot With(FilmShot shot, string word)
+    {
+        var (name, value) = word.Split('=', 2) is [var n, var v] ? (n, v) : (word, "");
+        return name switch
+        {
+            "speed" => shot with { Speed = Number(value) },
+            "mate" => shot with { Mate = Numbers(value, 2, 3) is var m ? (m[0], m[1], m.Length > 2 ? m[2] : 0) : null },
+            "pitch" => shot with { Pitch = Glide(value) },
+            "distance" => shot with { Distance = Glide(value) },
+            "aside" => shot with { Aside = Glide(value) },
+            "lens" => shot with { Lens = Glide(value) },
+            "then" when value.Split('@') is [var weather, var at] => shot with { Then = (WeatherOf(weather), Number(at)) },
+            "silo" => shot with { Silo = value },
+            "work" => shot with { Work = (int)Number(value) },
+            "shot" => shot with { ShotAt = Number(value) },
+            "heard" => shot with { HeardAt = Number(value) },
+            "nobody" => shot with { IsSeen = false },
+            "fade" when value is "in" or "out" or "both" => shot with { FadesIn = value != "out", FadesOut = value != "in" },
+            _ => throw new FormatException($"'{word}' is not known"),
+        };
+    }
+
+    private static FilmGlide Still(double value) => new(value, value);
+
+    private static FilmGlide Glide(string text) => text.Split(':') is [var from, var to] ? new(Number(from), Number(to)) : Still(Number(text));
+
+    private static double Number(string text) => double.Parse(text, NumberStyles.Float, CultureInfo.InvariantCulture);
+
+    private static double[] Numbers(string text, int least, int most)
+    {
+        var all = text.Split(',').Select(Number).ToArray();
+        return all.Length >= least && all.Length <= most ? all : throw new FormatException($"'{text}' has not the numbers it is to have");
+    }
+
+    private static byte WeatherOf(string word) => word switch
+    {
+        "clear" => 0,
+        "fog" => 1,
+        "rain" => 2,
+        _ => throw new FormatException($"'{word}' is no weather"),
+    };
+}
