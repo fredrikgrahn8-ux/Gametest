@@ -1,6 +1,6 @@
 # Roadmap for 23 to 26 December 2026: the first expedition, as one evening in the highlands
 
-**Status:** waits for the owner's answers (the list at the end). The owner on 23 December 2026: the backlog is played; three days without play until and including 26 December; tokens as good as unlimited; "you have already dazzled me with the visual changes, try to shock me completely by then"; pull requests can be merged from the telephone now and then.
+**Status:** approved by the owner on 23 December 2026, with yes to all the answers at the end. The owner that day: the backlog is played; three days without play until and including 26 December; tokens as good as unlimited; "you have already dazzled me with the visual changes, try to shock me completely by then"; pull requests can be merged from the telephone now and then.
 
 ## The goal, in one start
 
@@ -48,7 +48,9 @@ Beside it, small: the play guide's lock (approved), the small faults from the re
 4. **Faces and cloth near by.** The camera is seldom closer than two metres in play; near pictures may still disappoint.
 5. **Windows.** #120 showed that keys and focus differ there. What is new with keys is played first in the guide.
 
-## The answers needed
+## The answers
+
+All were answered yes on 23 December 2026. On 6 the owner added: "Not a hard limit. 1 GB and 120 MB is not much for a game. If you come over, do not stop."
 
 1. The goal: one playable evening, as above.
 2. A free hand on looks until 27 December: the AI chooses, all is drafts, the owner refuses afterwards what is wrong.
