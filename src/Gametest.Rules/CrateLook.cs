@@ -38,7 +38,7 @@ public static class CrateLook
 
     /// <summary>The label of a thing from its recipe: its name and its weight, as <see cref="Label(CrateMeasures)"/>.</summary>
     /// <param name="recipe">The thing's recipe.</param>
-    /// <returns>The label, such as "cassette, 11.3 kg".</returns>
+    /// <returns>The label, such as "cassette, 11.0 kg".</returns>
     public static string Label(CrateRecipe recipe)
     {
         ArgumentNullException.ThrowIfNull(recipe);
