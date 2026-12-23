@@ -43,6 +43,11 @@ public partial class OneStyleTests
         ["CoarseView.cs"] = 1,
         ["CrateView.cs"] = 1,
         ["SiloView.cs"] = 1,
+
+        // The outpost's plain panels, its boxes' words and the line about the comrade, from the first expedition: the quiet screen takes them over.
+        ["OutpostHud.cs"] = 15,
+        ["OutpostView.cs"] = 1,
+        ["ComradeHud.cs"] = 6,
     };
 
     // The ways that got through the two locks before this one, and some more; each in a file of its own.

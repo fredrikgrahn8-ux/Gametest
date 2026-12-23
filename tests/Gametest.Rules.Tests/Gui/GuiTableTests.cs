@@ -18,7 +18,11 @@ public class GuiTableTests
     private static readonly Carried Torch = new(GearThings.CuttingTorch, GearPlace.None);
     private static readonly Carried Suit = new(GearThings.TestSuit, GearPlace.None);
     private static readonly Carried Pack = new(CellThings.Pack, GearPlace.None, 500);
-    private static readonly Carried[] Full = [Torch with { Place = GearPlace.Tool }, Tool with { Chosen = true }, Suit, Pack];
+
+    // Six litres and twenty-four, whatever they hold: what is needed to fill a bag. The cells were once so large.
+    private static readonly Carried SmallCrate = new(new CrateRecipe(200, 200, 150, 30, 900, 3), GearPlace.None);
+    private static readonly CrateRecipe LargeCrate = new(400, 300, 200, 30, 900, 4);
+    private static readonly Carried[] Full = [Torch with { Place = GearPlace.Tool }, Tool with { Chosen = true }, Suit, SmallCrate];
     private static readonly Carried ToolInHand = Tool with { Place = GearPlace.Tool };
     private static readonly Carried TorchInHand = Torch with { Place = GearPlace.Tool };
 
@@ -115,7 +119,7 @@ public class GuiTableTests
             yield return ($"a {CrateLook.Name(CellThings.KindOf(recipe))} on the ground", new() { Thing = recipe });
         }
 
-        yield return ("a thing too big for the bag", new() { Thing = CellThings.Cassette, Carried = [Suit, Torch] });
+        yield return ("a thing too big for the bag", new() { Thing = LargeCrate, Carried = [Suit, Torch] });
         yield return ("a thing too heavy for the bag", new() { Thing = CrateRecipe.Heavy, Carried = [Torch] });
         yield return ("a thing too big for an empty bag", new() { Thing = new CrateRecipe(1000, 1000, 1000, 6, 300, 1) });
         yield return ("a comrade", new() { Comrade = new(2, ThingKind.Cassette) });

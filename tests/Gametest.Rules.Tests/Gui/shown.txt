@@ -86,13 +86,13 @@ Alt: Ability BottomRight {13} [2] Covering Fire, ready in 6 s // Keeps them down
 Alt: Ability BottomRight {7} [3] 3 and 4: suit modules, none yet
 Alt: Ability BottomRight {7} [5] 5 to 8: skill chips, none yet
 == 11. the bag
-new: Bag Bag {22} [B] Backpack, 14.7 of 30 kg, 39 of 65 l // Pack the tools you will need. You can only use what you carry.
+new: Bag Bag {22} [B] Backpack, 14.4 of 30 kg, 19 of 65 l // Pack the tools you will need. You can only use what you carry.
 new: Bag Bag {7} [E] Cutting torch, take in hand, 4 s
 new: Bag Bag {5} Cassette, 7.00 of 10 kWh
-known: Bag Bag {9} [B] Backpack, 14.7 of 30 kg, 39 of 65 l (more)
+known: Bag Bag {9} [B] Backpack, 14.4 of 30 kg, 19 of 65 l (more)
 known: Bag Bag {7} [E] Cutting torch, take in hand, 4 s
 known: Bag Bag {5} Cassette, 7.00 of 10 kWh
-Alt: Bag Bag {22} [B] Backpack, 14.7 of 30 kg, 39 of 65 l // Pack the tools you will need. You can only use what you carry.
+Alt: Bag Bag {22} [B] Backpack, 14.4 of 30 kg, 19 of 65 l // Pack the tools you will need. You can only use what you carry.
 Alt: Bag Bag {7} [E] Cutting torch, take in hand, 4 s
 Alt: Bag Bag {5} Cassette, 7.00 of 10 kWh
 == 12. Alt held in combat
@@ -348,13 +348,13 @@ new: Card BottomMiddle {11} [E] Pick up the crate, 5.8 kg // It goes in your bac
 known: Card BottomMiddle {6} [E] Pick up the crate, 5.8 kg (more)
 Alt: Card BottomMiddle {11} [E] Pick up the crate, 5.8 kg // It goes in your backpack: [B].
 == a cell pack on the ground
-new: Card BottomMiddle {18} [E] Pick up the cell pack, 3.8 kg // It holds power for your lamp. It goes in your backpack: [B].
-known: Card BottomMiddle {7} [E] Pick up the cell pack, 3.8 kg (more)
-Alt: Card BottomMiddle {18} [E] Pick up the cell pack, 3.8 kg // It holds power for your lamp. It goes in your backpack: [B].
+new: Card BottomMiddle {18} [E] Pick up the cell pack, 1.0 kg // It holds power for your lamp. It goes in your backpack: [B].
+known: Card BottomMiddle {7} [E] Pick up the cell pack, 1.0 kg (more)
+Alt: Card BottomMiddle {18} [E] Pick up the cell pack, 1.0 kg // It holds power for your lamp. It goes in your backpack: [B].
 == a cassette on the ground
-new: Card BottomMiddle {17} [E] Pick up the cassette, 11.3 kg // It holds power for your lamp. It goes in your backpack: [B].
-known: Card BottomMiddle {6} [E] Pick up the cassette, 11.3 kg (more)
-Alt: Card BottomMiddle {17} [E] Pick up the cassette, 11.3 kg // It holds power for your lamp. It goes in your backpack: [B].
+new: Card BottomMiddle {17} [E] Pick up the cassette, 11.0 kg // It holds power for your lamp. It goes in your backpack: [B].
+known: Card BottomMiddle {6} [E] Pick up the cassette, 11.0 kg (more)
+Alt: Card BottomMiddle {17} [E] Pick up the cassette, 11.0 kg // It holds power for your lamp. It goes in your backpack: [B].
 == a breaching tool on the ground
 new: Card BottomMiddle {19} [E] Pick up the breaching tool, 2.5 kg // It helps you with a silo's lock. It goes in your backpack: [B].
 known: Card BottomMiddle {7} [E] Pick up the breaching tool, 2.5 kg (more)
@@ -368,9 +368,9 @@ new: Card BottomMiddle {16} [E] Pick up the test suit, 8.3 kg // You can wear it
 known: Card BottomMiddle {7} [E] Pick up the test suit, 8.3 kg (more)
 Alt: Card BottomMiddle {16} [E] Pick up the test suit, 8.3 kg // You can wear it. It goes in your backpack: [B].
 == a thing too big for the bag
-new: Card BottomMiddle {20} The cassette does not fit, 19 l too big // It needs more room in your backpack. Put something down first.
-known: Card BottomMiddle {9} The cassette does not fit, 19 l too big (more)
-Alt: Card BottomMiddle {20} The cassette does not fit, 19 l too big // It needs more room in your backpack. Put something down first.
+new: Card BottomMiddle {20} The crate does not fit, 19 l too big // It needs more room in your backpack. Put something down first.
+known: Card BottomMiddle {9} The crate does not fit, 19 l too big (more)
+Alt: Card BottomMiddle {20} The crate does not fit, 19 l too big // It needs more room in your backpack. Put something down first.
 == a thing too heavy for the bag
 new: Card BottomMiddle {20} The crate does not fit, 0.9 kg too heavy // It needs more room in your backpack. Put something down first.
 known: Card BottomMiddle {9} The crate does not fit, 0.9 kg too heavy (more)
@@ -490,11 +490,11 @@ new: Bag Bag {15} [B] Backpack, empty // Pack the tools you will need. You can o
 known: Bag Bag {2} [B] Backpack, empty (more)
 Alt: Bag Bag {15} [B] Backpack, empty // Pack the tools you will need. You can only use what you carry.
 == the bag, a cell pack chosen
-new: Bag Bag {22} [B] Backpack, 3.8 of 30 kg, 6 of 65 l // Pack the tools you will need. You can only use what you carry.
+new: Bag Bag {22} [B] Backpack, 1.0 of 30 kg, 0 of 65 l // Pack the tools you will need. You can only use what you carry.
 new: Bag Bag {8} [E] Cell pack, 0.50 of 1 kWh, put down
-known: Bag Bag {9} [B] Backpack, 3.8 of 30 kg, 6 of 65 l (more)
+known: Bag Bag {9} [B] Backpack, 1.0 of 30 kg, 0 of 65 l (more)
 known: Bag Bag {8} [E] Cell pack, 0.50 of 1 kWh, put down
-Alt: Bag Bag {22} [B] Backpack, 3.8 of 30 kg, 6 of 65 l // Pack the tools you will need. You can only use what you carry.
+Alt: Bag Bag {22} [B] Backpack, 1.0 of 30 kg, 0 of 65 l // Pack the tools you will need. You can only use what you carry.
 Alt: Bag Bag {8} [E] Cell pack, 0.50 of 1 kWh, put down
 == the bag, a suit chosen
 new: Bag Bag {22} [B] Backpack, 8.3 of 30 kg, 45 of 65 l // Pack the tools you will need. You can only use what you carry.
@@ -521,15 +521,15 @@ Alt: Bag Bag {7} [E] Breaching tool, take in hand, 3 s
 new: Bag Bag {22} [B] Backpack, 14.6 of 30 kg, 63 of 65 l // Pack the tools you will need. You can only use what you carry.
 new: Bag Bag {5} Breaching tool, cannot swap tools
 new: Bag Bag {2} Test suit
-new: Bag Bag {6} Cell pack, 0.50 of 1 kWh
+new: Bag Bag {1} Crate
 known: Bag Bag {9} [B] Backpack, 14.6 of 30 kg, 63 of 65 l (more)
 known: Bag Bag {5} Breaching tool, cannot swap tools
 known: Bag Bag {2} Test suit
-known: Bag Bag {6} Cell pack, 0.50 of 1 kWh
+known: Bag Bag {1} Crate
 Alt: Bag Bag {22} [B] Backpack, 14.6 of 30 kg, 63 of 65 l // Pack the tools you will need. You can only use what you carry.
 Alt: Bag Bag {5} Breaching tool, cannot swap tools
 Alt: Bag Bag {2} Test suit
-Alt: Bag Bag {6} Cell pack, 0.50 of 1 kWh
+Alt: Bag Bag {1} Crate
 == the bag, a tool on its way
 new: Bag Bag {22} [B] Backpack, 5.9 of 30 kg, 27 of 65 l // Pack the tools you will need. You can only use what you carry.
 new: Bag Bag {6} Breaching tool, done in 2 s

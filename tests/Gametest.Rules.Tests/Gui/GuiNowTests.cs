@@ -342,7 +342,7 @@ public class GuiNowTests
     {
         var thing = Assert.Single(Shown(new GuiState { Thing = CellThings.Pack }));
         Assert.Equal(("E", "Pick up the cell pack"), (thing.Key, thing.Title));
-        Assert.Equal(["3.8 kg"], thing.Facts);
+        Assert.Equal(["1.0 kg"], thing.Facts);
         var comrade = Assert.Single(Shown(new GuiState { Comrade = new(2, ThingKind.Cassette) }));
         Assert.Equal(("E", "Give the cassette to Player 2"), (comrade.Key, comrade.Title));
     }
@@ -564,7 +564,7 @@ public class GuiNowTests
         foreach (var kind in Enum.GetValues<ThingKind>())
         {
             Keeps($"thing {kind}", new GuiState { Thing = RecipeOf(kind) });
-            Keeps($"full bag, thing {kind}", new GuiState { Thing = RecipeOf(kind), Carried = [new(GearThings.TestSuit, GearPlace.None), new(CellThings.Pack, GearPlace.None), new(CellThings.Pack, GearPlace.None), new(CellThings.Pack, GearPlace.None)] });
+            Keeps($"full bag, thing {kind}", new GuiState { Thing = RecipeOf(kind), Carried = [new(GearThings.TestSuit, GearPlace.None), new(SmallCrate, GearPlace.None), new(SmallCrate, GearPlace.None), new(SmallCrate, GearPlace.None)] });
             Keeps($"give {kind}", new GuiState { Comrade = new(12, kind) });
         }
 
@@ -637,9 +637,12 @@ public class GuiNowTests
             new GuiState { Carried = [other, new(recipe, GearPlace.None)], Coming = new(tool, 4) { Swaps = true } },
             new GuiState { Carried = [new(recipe, GearPlace.None)], Coming = new(tool, 3) },
             new GuiState { Carried = [new(recipe, GearPlace.None)], Coming = new(ThingKind.Suit, 10) { To = GearPlace.ChestPlate } },
-            new GuiState { Carried = [other, new(recipe, GearPlace.None), new(GearThings.TestSuit, GearPlace.None), new(CellThings.Pack, GearPlace.None)] },
+            new GuiState { Carried = [other, new(recipe, GearPlace.None), new(GearThings.TestSuit, GearPlace.None), new(SmallCrate, GearPlace.None)] },
         ];
     }
+
+    // Six litres, to fill a bag with. The cell pack was once so large.
+    private static readonly CrateRecipe SmallCrate = new(200, 200, 150, 30, 900, 3);
 
     private static CrateRecipe RecipeOf(ThingKind kind) => kind switch
     {

@@ -14,6 +14,10 @@ public class GuiTruthTests
     private static readonly Carried Tool = new(GearThings.TestTool, GearPlace.None);
     private static readonly Carried Suit = new(GearThings.TestSuit, GearPlace.None);
     private static readonly Carried Cassette = new(CellThings.Cassette, GearPlace.None);
+
+    // Six litres and twenty-four, whatever they hold: what is needed to fill a bag. The cells were once so large.
+    private static readonly CrateRecipe SmallCrate = new(200, 200, 150, 30, 900, 3);
+    private static readonly CrateRecipe LargeCrate = new(400, 300, 200, 30, 900, 4);
     private static readonly Carried ToolInHand = Tool with { Place = GearPlace.Tool };
     private static readonly Carried TorchInHand = Torch with { Place = GearPlace.Tool };
     private static readonly SiloHere Lock = new(1, WorkWay.Fast, Silo.Ore);
@@ -24,7 +28,7 @@ public class GuiTruthTests
     public void TheBagsLoadIsWhatLiesInIt()
     {
         var bag = Shown(new() { BagOpen = true, Carried = [Suit with { Place = GearPlace.ChestPlate }, ToolInHand, Cassette, Torch] })[0];
-        Assert.Equal(["14.7 of 30 kg, 39 of 65 l"], bag.Facts);
+        Assert.Equal(["14.4 of 30 kg, 19 of 65 l"], bag.Facts);
         Assert.Equal(["empty"], Shown(new() { BagOpen = true, Carried = [ToolInHand] })[0].Facts);
     }
 
@@ -32,18 +36,18 @@ public class GuiTruthTests
     [Fact]
     public void AThingThatDoesNotFitSaysSoWithoutAKey()
     {
-        var tooBig = Assert.Single(Shown(new() { Thing = CellThings.Cassette, Carried = [Suit, Torch] }));
-        Assert.Equal((string.Empty, "The cassette does not fit"), (tooBig.Key, tooBig.Title));
+        var tooBig = Assert.Single(Shown(new() { Thing = LargeCrate, Carried = [Suit, Torch] }));
+        Assert.Equal((string.Empty, "The crate does not fit"), (tooBig.Key, tooBig.Title));
         Assert.Equal(["19 l too big"], tooBig.Facts);
         var tooHeavy = Assert.Single(Shown(new() { Thing = CrateRecipe.Heavy, Carried = [Torch] }));
         Assert.Equal(["0.9 kg too heavy"], tooHeavy.Facts);
-        Assert.Equal("E", Shown(new() { Thing = CellThings.Cassette, Carried = [Suit with { Place = GearPlace.ChestPlate }, Torch] })[0].Key);
+        Assert.Equal("E", Shown(new() { Thing = LargeCrate, Carried = [Suit with { Place = GearPlace.ChestPlate }, Torch] })[0].Key);
     }
 
     [Fact]
     public void AThingThatDoesNotFitDoesNotStandInTheSilosWayOrAComrades()
     {
-        var state = new GuiState { Thing = CellThings.Cassette, Carried = [Suit, Torch], Silo = new(0, WorkWay.Quiet, Silo.Ore) };
+        var state = new GuiState { Thing = LargeCrate, Carried = [Suit, Torch], Silo = new(0, WorkWay.Quiet, Silo.Ore) };
         Assert.Equal("Break the casing", Shown(state)[0].Title);
         Assert.Equal("Give the test suit to Player 2", Shown(state with { Silo = null, Comrade = new(2, ThingKind.Suit) })[0].Title);
     }
@@ -69,7 +73,7 @@ public class GuiTruthTests
     [Fact]
     public void ASwapThatHasNoRoomIsNotOffered()
     {
-        Carried[] full = [TorchInHand, Tool with { Chosen = true }, Suit, new(CellThings.Pack, GearPlace.None)];
+        Carried[] full = [TorchInHand, Tool with { Chosen = true }, Suit, new(SmallCrate, GearPlace.None)];
         var bag = Shown(new() { BagOpen = true, Carried = full });
         Assert.Equal((string.Empty, "cannot swap tools"), (bag[1].Key, bag[1].Facts[0]));
         var silo = Shown(new() { Silo = Lock, Carried = full })[0];
