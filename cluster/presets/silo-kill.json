@@ -1,0 +1,17 @@
+{
+  "name": "silo-kill",
+  "seed": 1,
+  "clock": { "startAt": "10:00", "fixed": true },
+  "weather": { "is": "clear", "turns": false },
+  "border": { "xCm": 0, "west": 1, "east": 2 },
+  "silo": true,
+  "repair": true,
+  "places": [ { "xCm": -110200, "zCm": -300, "headingCentiDegrees": 9000 }, { "xCm": -109800, "zCm": -300, "headingCentiDegrees": -9000 } ],
+  "crates": [
+    { "xCm": -110200, "zCm": -200, "recipe": "torch" },
+    { "xCm": -109800, "zCm": -200, "recipe": "tool" }
+  ],
+  "checkpoints": [
+    { "frame": 120, "name": "silo-kill" }
+  ]
+}

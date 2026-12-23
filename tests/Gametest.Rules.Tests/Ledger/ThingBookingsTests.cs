@@ -112,6 +112,30 @@ public class ThingBookingsTests
     }
 
     [Fact]
+    public void TakingOreMovesItFromTheSiloToThePlayer()
+    {
+        var request = ThingBookings.TakeOre(1, 450, 2, 7, 1234);
+
+        Assert.Equal("take-ore-1-2-7-1234", request.Key);
+        Assert.Equal("thing:1000000", request.From);
+        Assert.Equal("player:1", request.To);
+        Assert.Equal(450, request.Amount);
+        Assert.Equal(LedgerAssets.Ore, request.Asset);
+        Assert.Equal("lifted aboard", request.Reason);
+
+        var book = new LedgerBook();
+        book.Book(ToTransfer(ThingBookings.FillSilo()));
+        Assert.Equal(BookOutcome.Booked, book.Book(ToTransfer(request)));
+        Assert.Equal(BookOutcome.Duplicate, book.Book(ToTransfer(request)));
+        Assert.Equal(550, book.BalanceOf("thing:1000000", LedgerAssets.Ore));
+        Assert.Equal(450, book.BalanceOf("player:1", LedgerAssets.Ore));
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => ThingBookings.TakeOre(0, 1, 0, 1, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ThingBookings.TakeOre(1, 0, 0, 1, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ThingBookings.TakeOre(1, 1, -1, 1, 1));
+    }
+
+    [Fact]
     public void LoseOreMovesOreFromTheSiloToTheLostSink()
     {
         var book = new LedgerBook();

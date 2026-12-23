@@ -75,6 +75,21 @@ public static class ThingBookings
         return new(Key($"lose-ore-{player}-{step}-{server}-{fence}-{turn}"), LedgerAccount.Thing(Silo.ThingId), Lost, ore, "lost working fast", LedgerAssets.Ore);
     }
 
+    /// <summary>Takes ore aboard: ore from the silo to the player who lifted. Keyed by the server, its fence and the turn, so a resend is Duplicate.</summary>
+    /// <param name="player">The player who lifted, 1 or more.</param>
+    /// <param name="ore">The ore taken, 1 or more.</param>
+    /// <param name="server">The cell server's number, 0 or more.</param>
+    /// <param name="fence">The server's fence.</param>
+    /// <param name="turn">The turn of the lift.</param>
+    /// <returns>The booking <c>take-ore-&lt;player&gt;-&lt;server&gt;-&lt;fence&gt;-&lt;turn&gt;</c>.</returns>
+    public static BookRequest TakeOre(int player, int ore, int server, long fence, uint turn)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(player, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(ore, 1);
+        ArgumentOutOfRangeException.ThrowIfNegative(server);
+        return new(Key($"take-ore-{player}-{server}-{fence}-{turn}"), LedgerAccount.Thing(Silo.ThingId), LedgerAccount.Player(player), ore, "lifted aboard", LedgerAssets.Ore);
+    }
+
     /// <summary>Places a crate on the ground, once: every cell server sends it, the first is booked, the rest are Duplicate.</summary>
     /// <param name="thing">The crate's id.</param>
     /// <param name="xCm">Where it lies.</param>

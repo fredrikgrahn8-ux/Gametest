@@ -29,6 +29,9 @@ public enum SafelyReason : byte
 
     /// <summary>The silo's job is done.</summary>
     Done = 8,
+
+    /// <summary>The step needs a second hand, and none is there.</summary>
+    NeedsTwo = 9,
 }
 
 /// <summary>What is seen of the silo, a player and the others when a safe run is asked or goes on.</summary>
@@ -38,13 +41,15 @@ public enum SafelyReason : byte
 /// <param name="Clock">Whether the disturbance clock is going.</param>
 /// <param name="SomeoneHears">Whether someone is within hearing of the step.</param>
 /// <param name="Done">Whether the silo's job is done.</param>
+/// <param name="NeedsTwo">Whether the step needs a second hand and none is there.</param>
 public readonly record struct SafelyLook(
     bool AtSilo,
     bool HeldF,
     bool OtherHandKeeps,
     bool Clock,
     bool SomeoneHears,
-    bool Done);
+    bool Done,
+    bool NeedsTwo = false);
 
 /// <summary>The kind of a change of a safe run.</summary>
 public enum SafelyChangeKind : byte
@@ -73,8 +78,8 @@ public readonly record struct SafelyChange(int PlayerId, SafelyChangeKind Kind, 
 /// <listheader><term>Figure</term><description>value; where</description></listheader>
 /// <item><term>The hearing of a step</term><description>the safe way's sound times a person's sound acuity (300 %), in centimetres; <c>Safely.HearingCm</c></description></item>
 /// <item><term>Heard</term><description>a point within the hearing, on the ground, from the silo's centre; <c>Safely.Hears</c></description></item>
-/// <item><term>A run may start</term><description>not done, at the silo, F not held, no other hand keeps it, the clock not going, no one hears; the first that fails is the reason; <c>Safely.Refusal</c></description></item>
-/// <item><term>A run stops</term><description>done, pressed, F held, away from the silo, a disturbance, heard, in that order; another hand keeping it is not read; <c>Safely.Stop</c></description></item>
+/// <item><term>A run may start</term><description>not done, at the silo, F not held, no other hand keeps it, the clock not going, no one hears, not waiting for a second hand; the first that fails is the reason; <c>Safely.Refusal</c></description></item>
+/// <item><term>A run stops</term><description>done, pressed, F held, away from the silo, a disturbance, heard, a second hand needed, in that order; another hand keeping it is not read; <c>Safely.Stop</c></description></item>
 /// </list>
 /// </summary>
 public static class Safely
@@ -112,6 +117,7 @@ public static class Safely
         : look.OtherHandKeeps ? SafelyReason.OtherHand
         : look.Clock ? SafelyReason.Clock
         : look.SomeoneHears ? SafelyReason.Heard
+        : look.NeedsTwo ? SafelyReason.NeedsTwo
         : SafelyReason.None;
 
     /// <summary>Why a safe run stops; the first that holds. Another hand keeping the silo is not read.</summary>
@@ -125,6 +131,7 @@ public static class Safely
         : !look.AtSilo ? SafelyReason.NotAtSilo
         : look.Clock ? SafelyReason.Disturbance
         : look.SomeoneHears ? SafelyReason.Heard
+        : look.NeedsTwo ? SafelyReason.NeedsTwo
         : SafelyReason.None;
 
     private static int SoundAcuityPercent() =>

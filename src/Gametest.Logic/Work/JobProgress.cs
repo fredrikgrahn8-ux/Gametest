@@ -61,6 +61,13 @@ public sealed class JobProgress
     /// <summary>Starts the current step over: its turns go back to 0; the steps done and the way are kept.</summary>
     public void StartStepOver() => TurnsIntoStep = 0;
 
+    /// <summary>Marks every step done: no turns into a step, the way kept.</summary>
+    public void Complete()
+    {
+        StepsDone = steps.Count;
+        TurnsIntoStep = 0;
+    }
+
     /// <summary>Works one turn on the current step.</summary>
     /// <param name="turnsPerSecond">Turns in one second, at least 1.</param>
     /// <returns>The step that this turn finished, or null when none did or the job was already done.</returns>

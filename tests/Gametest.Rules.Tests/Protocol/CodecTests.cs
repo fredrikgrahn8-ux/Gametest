@@ -824,7 +824,7 @@ public class CodecTests
     }
 
     [Fact]
-    public void ProtocolVersionIsTwentyTwo() => Assert.Equal(22, Gametest.Rules.Protocol.Protocol.Version);
+    public void ProtocolVersionIsTwentySix() => Assert.Equal(26, Gametest.Rules.Protocol.Protocol.Version);
 
     [Fact]
     public void AUseAbilityRoundTripsAsAMessageWithItsFieldsAndHasUnionTagTwentyThree()
@@ -968,6 +968,62 @@ public class CodecTests
         var old = MessagePackSerializer.Deserialize<JobNow>(MessagePackSerializer.Serialize(new object[] { (byte)1, 0, false, (byte)0, (byte)2, 1000, (byte)0, (byte)0, false, false }));
         Assert.False(old.Safely);
         Assert.Equal(0, old.SafelyWhy);
+    }
+
+    [Fact]
+    public void AJobNowSideBySideRoundTripsAndAnOlderOneReadsTheDefaults()
+    {
+        var sent = new JobNow(1, 0, false, 0, 2, 1000, Step: 2, DoneSteps: 0b0011, OthersOn: 0b0010, DisturbanceElsewhere: true);
+        var back = Assert.IsType<JobNow>(MessagePackSerializer.Deserialize<IMessage>(MessagePackSerializer.Serialize<IMessage>(sent)));
+        Assert.Equal((byte)2, back.Step);
+        Assert.Equal((byte)0b0011, back.DoneSteps);
+        Assert.Equal(0b0010, back.OthersOn);
+        Assert.True(back.DisturbanceElsewhere);
+
+        var old = MessagePackSerializer.Deserialize<JobNow>(MessagePackSerializer.Serialize(new object[] { (byte)1, 0, false, (byte)0, (byte)2, 1000, (byte)0, (byte)0, false, false, false, (byte)0 }));
+        Assert.Null(old.Step);
+        Assert.Null(old.DoneSteps);
+        Assert.Equal(0, old.OthersOn);
+        Assert.False(old.DisturbanceElsewhere);
+    }
+
+    [Fact]
+    public void AJobNowWithTheOreCarriedRoundTripsAndAnOlderOneReadsTheDefaults()
+    {
+        var sent = new JobNow(4, 0, false, 0, 2, 900, Carried: 450, OneAnchor: true);
+        var back = Assert.IsType<JobNow>(MessagePackSerializer.Deserialize<IMessage>(MessagePackSerializer.Serialize<IMessage>(sent)));
+        Assert.Equal(450, back.Carried);
+        Assert.True(back.OneAnchor);
+
+        var old = MessagePackSerializer.Deserialize<JobNow>(MessagePackSerializer.Serialize(new object[] { (byte)1, 0, false, (byte)0, (byte)2, 1000, (byte)0, (byte)0, false, false, false, (byte)0, (byte)2, (byte)3, (byte)0, false }));
+        Assert.Null(old.Carried);
+        Assert.False(old.OneAnchor);
+    }
+
+    [Fact]
+    public void AJobNowOfTheRepairRoundTripsAndAnOlderOneReadsTheDefaults()
+    {
+        var sent = new JobNow(0, 0, false, 0, Job: 1, LockNow: 0, LockMax: 100, LockLowered: 10);
+        var back = Assert.IsType<JobNow>(MessagePackSerializer.Deserialize<IMessage>(MessagePackSerializer.Serialize<IMessage>(sent)));
+        Assert.Equal(1, back.Job);
+        Assert.Equal(0, back.LockNow);
+        Assert.Equal(100, back.LockMax);
+        Assert.Equal(10, back.LockLowered);
+
+        var old = MessagePackSerializer.Deserialize<JobNow>(MessagePackSerializer.Serialize(new object?[] { (byte)1, 0, false, (byte)0, (byte)2, 1000, (byte)0, (byte)0, false, false, false, (byte)0, (byte)2, (byte)3, (byte)0, false, 450, true }));
+        Assert.Equal(0, old.Job);
+        Assert.Null(old.LockNow);
+        Assert.Equal(0, old.LockMax);
+        Assert.Equal(0, old.LockLowered);
+    }
+
+    [Fact]
+    public void TheSecondHandPauseTravels()
+    {
+        var sent = new JobNow(3, 0, false, (byte)JobPause.SecondHand, 2, 900, SafelyWhy: 9);
+        var back = Assert.IsType<JobNow>(MessagePackSerializer.Deserialize<IMessage>(MessagePackSerializer.Serialize<IMessage>(sent)));
+        Assert.Equal(5, back.Pause);
+        Assert.Equal(9, back.SafelyWhy);
     }
 
     [Fact]

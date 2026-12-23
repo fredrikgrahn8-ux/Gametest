@@ -27,6 +27,9 @@ public static class Subjects
     /// <summary>A cell server asks here for the players it last saved.</summary>
     public const string SavingLoad = "service.saving.load";
 
+    /// <summary>A cell server asks here for a thing's saved row by its id, whichever server wrote it.</summary>
+    public const string SavingLoadThing = "service.saving.loadthing";
+
     /// <summary>Outside <c>world.&gt;</c>, so the world module does not hear its own news.</summary>
     public const string PartitionChanged = "partition.changed";
 
@@ -45,6 +48,16 @@ public static class Subjects
     {
         ArgumentException.ThrowIfNullOrEmpty(unique);
         return $"{ThingsAnswersRoot}.{unique}.>";
+    }
+
+    /// <summary>The root the saving service's answers to the silo's thing loads come back under; outside <c>_INBOX</c>, as <see cref="ThingsAnswersRoot"/>.</summary>
+    public const string SiloAnswersRoot = "answers.silo";
+
+    /// <summary><c>answers.silo.&lt;unique&gt;.&gt;</c>: one listener's wildcard for the silo's thing load answers; the turn of the ask is the last token of a reply subject.</summary>
+    public static string SiloAnswers(string unique)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(unique);
+        return $"{SiloAnswersRoot}.{unique}.>";
     }
 
     private static readonly string[] CellKinds = ["joined", "left", "state", "handover", "shadows", "taken"];

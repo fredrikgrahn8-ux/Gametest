@@ -93,5 +93,25 @@ check "nothing more when the program is red itself" "$([[ -z "$out" ]]; echo $?)
 out="$(script_checks_verdict 1 2)"
 check "nothing more when the program could not read" "$([[ -z "$out" ]]; echo $?)"
 
+# Two runs of the whole script on a stub cluster folder, with a stub docker first on PATH that records the Compose project
+# name of its first call and exits 1 so that the script stops early (its exit trap only reaches the stub too).
+cluster="$work/cluster"
+mkdir -p "$cluster/bot" "$cluster/botcheck" "$work/bin2"
+touch "$cluster/compose.yml" "$cluster/bot/Gametest.Bot.dll" "$cluster/botcheck/Gametest.BotCheck.dll"
+cat >"$work/bin2/docker" <<STUB
+#!/usr/bin/env bash
+if [[ ! -e "\$PROJECT_OUT" ]]; then
+    echo "\${COMPOSE_PROJECT_NAME:-}" >"\$PROJECT_OUT"
+fi
+exit 1
+STUB
+chmod +x "$work/bin2/docker"
+for i in 1 2; do
+    PATH="$work/bin2:$PATH" PROJECT_OUT="$work/project$i" bash "$here/bot-check.sh" "$cluster" >/dev/null 2>&1
+done
+p1="$(cat "$work/project1" 2>/dev/null)"
+p2="$(cat "$work/project2" 2>/dev/null)"
+check "two bot checks get two projects" "$([[ "$p1" == gametest-botcheck-* && "$p2" == gametest-botcheck-* && "$p1" != "$p2" ]]; echo $?)"
+
 echo "$passed of $total passed"
 [[ "$passed" -eq "$total" ]]

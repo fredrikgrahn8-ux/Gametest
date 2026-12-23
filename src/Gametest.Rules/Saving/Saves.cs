@@ -1,3 +1,4 @@
+using Gametest.Logic.Work;
 using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules.Saving;
@@ -15,10 +16,56 @@ public static class Saves
             : new SavedPlayer(player, -1, 0, 0);
     }
 
-    /// <summary>A save of <paramref name="players"/>, in their order, by this server under its fencing number, as of this turn.</summary>
-    public static SaveRequest Request(int server, long fence, uint turn, IEnumerable<HandOver> players, Partition partition)
+    /// <summary>A save of <paramref name="players"/>, in their order, by this server under its fencing number, as of this turn; with the silo, if one is given.</summary>
+    public static SaveRequest Request(int server, long fence, uint turn, IEnumerable<HandOver> players, Partition partition, SavedSilo? silo = null)
     {
         ArgumentNullException.ThrowIfNull(players);
-        return new SaveRequest(server, fence, turn, [.. players.Select(p => Of(p, partition))]);
+        return new SaveRequest(server, fence, turn, [.. players.Select(p => Of(p, partition))], silo);
+    }
+
+    /// <summary>Whether <paramref name="server"/> owns the silo's place in <paramref name="partition"/>: only that server sends the silo.</summary>
+    public static bool OwnsSilo(Partition partition, int server)
+    {
+        ArgumentNullException.ThrowIfNull(partition);
+        return partition.OwnerOf(Silo.XCm, Silo.ZCm) == server;
+    }
+
+    /// <summary>
+    /// The silo of <paramref name="cell"/> to send this turn: its checkpoint when this server owns the silo's place and
+    /// the turn is a save turn (<see cref="Cell.SavesAt"/>) or the turn's work finished a step or took ore; else null
+    /// (also for a cell without the silo, for a silo with nothing in it worth keeping, and while a load of a fallen
+    /// server's save is still awaited: sending then could overwrite what that load would give).
+    /// </summary>
+    public static SavedSilo? SiloFor(Cell cell, Partition partition, int server, uint turn, bool changedThisTurn, bool loadPending = false)
+    {
+        ArgumentNullException.ThrowIfNull(cell);
+        return !loadPending && cell.SiloWorthSaving && OwnsSilo(partition, server) && (Cell.SavesAt(turn) || changedThisTurn)
+            ? cell.SiloSave()
+            : null;
+    }
+
+    /// <summary>
+    /// The server that owned the silo's place in <paramref name="before"/>, when the place moved to <paramref name="server"/>
+    /// in a live move: <paramref name="moves"/> is empty, <paramref name="server"/> did not own it before and owns it
+    /// after; else null (a takeover or a restart in place sends moves and loads by server).
+    /// </summary>
+    public static int? SiloGained(Partition before, Partition after, int server, IReadOnlyList<Move> moves)
+    {
+        ArgumentNullException.ThrowIfNull(before);
+        ArgumentNullException.ThrowIfNull(after);
+        ArgumentNullException.ThrowIfNull(moves);
+        return moves.Count == 0 && !OwnsSilo(before, server) && OwnsSilo(after, server)
+            ? before.OwnerOf(Silo.XCm, Silo.ZCm)
+            : null;
+    }
+
+    /// <summary>The server that owns the silo's place in <paramref name="after"/>, when <paramref name="server"/> owned it in <paramref name="before"/> and no longer does; else null.</summary>
+    public static int? SiloLost(Partition before, Partition after, int server)
+    {
+        ArgumentNullException.ThrowIfNull(before);
+        ArgumentNullException.ThrowIfNull(after);
+        return OwnsSilo(before, server) && !OwnsSilo(after, server)
+            ? after.OwnerOf(Silo.XCm, Silo.ZCm)
+            : null;
     }
 }

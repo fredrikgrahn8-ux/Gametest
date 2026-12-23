@@ -71,6 +71,10 @@ public partial class Match : Node3D
     private ControlHandoff? handoff;
     private bool hasControls;
 
+    // Until when the other window is asked to take the controls, and when it is asked next.
+    private ulong askingUntilMs;
+    private ulong askNextAtMs;
+
     /// <summary>
     /// Whether the gamepad plays this window: set by a gamepad button or a stick beyond the dead zone, as a click
     /// captures the mouse; cleared by <c>release_mouse</c>, a hand-over or the controls leaving the window.
@@ -123,6 +127,7 @@ public partial class Match : Node3D
     private Label stepsPanel = null!;
     private int oreTold = Silo.Ore;
     private Label workLine = null!;
+    private Label holdsOnLine = null!;
     private ulong refusalAtMs;
     private bool pickUpWasDown;
     private bool putDownWasDown;
@@ -141,6 +146,7 @@ public partial class Match : Node3D
     private CrateRecipe? movingOutRecipe;
     private List<(ThingKind Kind, GearPlace Place)> carriedKinds = [];
     private bool lampWanted;
+    private WorkHold workHold = new();
     private bool workHeld;
     private WorkWay wayWanted = WorkWay.Safe;
     private bool wayWasDown;
@@ -519,6 +525,21 @@ public partial class Match : Node3D
         };
         workLine.AddThemeFontSizeOverride("font_size", 24);
         hud.AddChild(workLine);
+        // Below the work line: this window holds the work key for the player who went to the other one.
+        holdsOnLine = new Label
+        {
+            Text = WorkHold.Words,
+            Visible = false,
+            AnchorLeft = 0.5f,
+            AnchorRight = 0.5f,
+            OffsetLeft = -300,
+            OffsetRight = 300,
+            OffsetTop = 228,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Modulate = Colors.Orange,
+        };
+        holdsOnLine.AddThemeFontSizeOverride("font_size", 24);
+        hud.AddChild(holdsOnLine);
         channelsPanel = new Label
         {
             Visible = false,
@@ -627,6 +648,12 @@ public partial class Match : Node3D
         {
             SetControls(true);
         }
+        else if (what == NotificationApplicationFocusOut)
+        {
+            // On Windows this comes with every key let go, a frame before the window says that it lost the focus: a click
+            // in the other window is a hand-over as F1 is.
+            workHold.HandOver((long)Time.GetTicksMsec());
+        }
         else if (what == NotificationWMWindowFocusOut)
         {
             SetControls(false);
@@ -636,9 +663,26 @@ public partial class Match : Node3D
     private void SetControls(bool value)
     {
         hasControls = value;
+        askingUntilMs = 0;
         gamepadPlays = false;
         controlsLine.Visible = !value;
         Input.MouseMode = value ? Input.MouseModeEnum.Captured : Input.MouseModeEnum.Visible;
+    }
+
+    /// <summary>
+    /// Asks the other window to take the controls, until it has. Once is not always enough: Windows takes back the leave to
+    /// come to the front at the next key, and that may be F1 itself going up.
+    /// </summary>
+    private void AskOtherToTake(ulong now)
+    {
+        if (handoff is null || now >= askingUntilMs || now < askNextAtMs)
+        {
+            return;
+        }
+
+        TestMatch.AllowOtherToTakeFront();
+        handoff.SendTake();
+        askNextAtMs = now + 100;
     }
 
     public override void _Process(double delta)
@@ -649,6 +693,7 @@ public partial class Match : Node3D
             DisplayServer.WindowMoveToForeground();
         }
 
+        AskOtherToTake(Time.GetTicksMsec());
         WatchChild();
         if (finished)
         {
@@ -684,15 +729,7 @@ public partial class Match : Node3D
             return;
         }
 
-        // The work key held stands the player still and holds the camera (Ruling 6); letting go gives both back. It
-        // holds only where the steps are shown, beside the silo: elsewhere it neither stops the player nor works.
-        var workDown = !smoke && hasControls && Input.IsActionPressed("work")
-            && JobText.Shows(welcome.Silo, (int)Math.Round(x * 100f), (int)Math.Round(z * 100f));
-        if (workDown != workHeld)
-        {
-            workHeld = workDown;
-            GD.Print(workHeld ? "match: work held" : "match: work let go");
-        }
+        LookAtWork(now);
 
         // Q, or on the pad the run stick pressed while work is held, changes the way of the next step (Ruling 6). The
         // edge is kept here, as for mark: a timeline's press comes from a child processed after this node.
@@ -845,6 +882,36 @@ public partial class Match : Node3D
             }
 
             node.ShownSpeed = gait.Shown((long)now);
+        }
+    }
+
+    /// <summary>
+    /// Whether work is held, asked every frame. Held, it stands the player still and holds the camera (Ruling 6); letting
+    /// go gives both back. It holds only where the steps are shown, beside the silo: elsewhere it neither stops the player
+    /// nor works. A window of a test match left with the key held goes on holding it, and says so (<see cref="WorkHold"/>).
+    /// </summary>
+    private void LookAtWork(ulong now)
+    {
+        workHold.Look(
+            new WorkSeen(
+                Partner: slot is not null,
+                Controls: !smoke && hasControls,
+                KeyDown: Input.IsActionPressed("work"),
+                Beside: JobText.Shows(welcome!.Silo, (int)Math.Round(x * 100f), (int)Math.Round(z * 100f)),
+                Downed: downed,
+                Connected: connection?.IsUp ?? false,
+                Job: job),
+            (long)now);
+        if (workHold.Held != workHeld)
+        {
+            workHeld = workHold.Held;
+            GD.Print(workHeld ? "match: work held" : "match: work let go");
+        }
+
+        if (workHold.HoldsOn != holdsOnLine.Visible)
+        {
+            holdsOnLine.Visible = workHold.HoldsOn;
+            GD.Print(workHold.HoldsOn ? $"match: {WorkHold.Words}" : "match: no longer holding F for you");
         }
     }
 
@@ -1181,8 +1248,14 @@ public partial class Match : Node3D
             case not null when handoff is not null && @event.IsActionPressed("hand_over"):
                 Input.MouseMode = Input.MouseModeEnum.Visible;
                 gamepadPlays = false;
-                TestMatch.AllowOtherToTakeFront();
-                handoff.SendTake();
+                var pressedAt = Time.GetTicksMsec();
+                if (Input.IsActionPressed("work"))
+                {
+                    workHold.HandOver((long)pressedAt);
+                }
+
+                (askingUntilMs, askNextAtMs) = (pressedAt + 1_000, pressedAt);
+                AskOtherToTake(pressedAt);
                 break;
             case InputEventMouseMotion motion when Input.MouseMode == Input.MouseModeEnum.Captured:
                 Look(motion.Relative.X * CameraSettings.MouseDegreesPerPixel, motion.Relative.Y * CameraSettings.MouseDegreesPerPixel);
@@ -1540,6 +1613,22 @@ public partial class Match : Node3D
                 if (jobNow.StepsDone != (job?.StepsDone ?? 0))
                 {
                     GD.Print(string.Create(CultureInfo.InvariantCulture, $"match: steps {jobNow.StepsDone} done"));
+                }
+
+                if (jobNow.Job == 1 && (job?.Job ?? 0) != 1)
+                {
+                    GD.Print("match: the lock's repair opens");
+                }
+
+                if (jobNow.LockNow is { } lockTold && (job is null || job.LockNow != lockTold || job.LockMax != jobNow.LockMax))
+                {
+                    GD.Print(string.Create(CultureInfo.InvariantCulture, $"match: the lock {lockTold} of at most {jobNow.LockMax}"));
+                }
+
+                var stepNow = JobText.StepOf(jobNow);
+                if (stepNow != (job is null ? 0 : JobText.StepOf(job)) && stepNow < (jobNow.Job == 1 ? LockRepair.Steps.Count : Silo.Steps.Count))
+                {
+                    GD.Print(string.Create(CultureInfo.InvariantCulture, $"match: on step {stepNow + 1}"));
                 }
 
                 job = jobNow;
@@ -2046,13 +2135,15 @@ public partial class Match : Node3D
             return;
         }
 
-        var stepsDone = Math.Min(job?.StepsDone ?? 0, Silo.Steps.Count);
+        var step = job is null ? 0 : JobText.StepOf(job);
         var turns = job?.TurnsIntoStep ?? 0;
         var working = job?.Working ?? false;
         var pause = (JobPause)(job?.Pause ?? 0);
         // The panel shows the way asked for; the seconds and the work line the way the server counts in (Ruling 8).
         var serverWay = job is not null && WorkWays.IsWay(job.Way) ? (WorkWay)job.Way : wayWanted;
-        var stepSeconds = stepsDone < Silo.Steps.Count ? Silo.Steps[stepsDone].In(serverWay).Seconds : 0;
+        var repair = job?.Job == 1;
+        var jobSteps = repair ? LockRepair.Steps : Silo.Steps;
+        var stepSeconds = step < jobSteps.Count ? jobSteps[step].In(serverWay).Seconds : 0;
         var seconds = JobText.SecondsDone(turns, working, (long)(now - Math.Min(now, jobAtMs)), stepSeconds);
         // The ore the server told (none from an older sender counts as the silo's full ore).
         var ore = job is { Ore: >= 0 } ? job.Ore : Silo.Ore;
@@ -2063,13 +2154,33 @@ public partial class Match : Node3D
         }
 
         // A step whose disturbance is settled says so instead of promising it ahead.
-        var ahead = DisturbanceText.Ahead(
-            stepsDone, wayWanted, (DisturbanceKind)(job?.Disturbance ?? 0), (DisturbancePhase)(job?.DisturbancePhase ?? 0));
-        stepsPanel.Text = string.Join('\n', JobText.Steps(stepsDone, wayWanted, ore).Concat(ahead));
+        // A disturbance elsewhere is another step's: the vessel's own step has only its outlook.
+        IReadOnlyList<string> ahead;
+        string text;
+        var lockNow = LockOf(job);
+        if (repair)
+        {
+            // The repair is one hand and in order: every member is shown the one step being worked, so DisturbanceElsewhere (always false here) is not read.
+            ahead = DisturbanceText.RepairAhead(
+                step, wayWanted, (DisturbanceKind)(job?.Disturbance ?? 0), (DisturbancePhase)(job?.DisturbancePhase ?? 0));
+            stepsPanel.Text = string.Join('\n', JobText.RepairSteps(step, JobText.DoneOf(job!), job!.OthersOn, working, wayWanted, lockNow, job.LockLowered, job.Carried, job.OneAnchor).Concat(ahead));
+            text = JobText.RepairWork(step, seconds, working, pause, workHeld, serverWay, lockNow, job.OtherHand,
+                job.Safely, Enum.IsDefined((SafelyReason)job.SafelyWhy) ? (SafelyReason)job.SafelyWhy : SafelyReason.None);
+        }
+        else
+        {
+            ahead = job?.DisturbanceElsewhere ?? false
+                ? DisturbanceText.Ahead(step, wayWanted)
+                : DisturbanceText.Ahead(
+                    step, wayWanted, (DisturbanceKind)(job?.Disturbance ?? 0), (DisturbancePhase)(job?.DisturbancePhase ?? 0));
+            stepsPanel.Text = string.Join('\n', JobText.Steps(step, job is null ? 0 : JobText.DoneOf(job), job?.OthersOn ?? 0, working, wayWanted, ore, job?.LockNow is not null).Concat(ahead));
+            text = JobText.Work(step, seconds, working, pause, workHeld, serverWay, ore, job?.OtherHand ?? false,
+                job?.Safely ?? false, Enum.IsDefined((SafelyReason)(job?.SafelyWhy ?? 0)) ? (SafelyReason)(job?.SafelyWhy ?? 0) : SafelyReason.None,
+                job?.Carried, job?.OneAnchor ?? false);
+        }
+
         stepsPanel.Visible = true;
-        ShowDisturbance(stepsDone, serverWay, stepSeconds, turns, working, (long)(now - Math.Min(now, jobAtMs)));
-        var text = JobText.Work(stepsDone, seconds, working, pause, workHeld, serverWay, ore, job?.OtherHand ?? false,
-            job?.Safely ?? false, Enum.IsDefined((SafelyReason)(job?.SafelyWhy ?? 0)) ? (SafelyReason)(job?.SafelyWhy ?? 0) : SafelyReason.None);
+        ShowDisturbance(step, serverWay, stepSeconds, turns, working, (long)(now - Math.Min(now, jobAtMs)));
         workLine.Text = text;
         workLine.Visible = true;
         var secondsPart = string.Create(CultureInfo.InvariantCulture, $" {seconds} of {stepSeconds} s");
@@ -2085,7 +2196,7 @@ public partial class Match : Node3D
     /// Sets the line of the step's disturbance from the newest job, its seconds counted down while it counts; prints it
     /// without the seconds when that changes.
     /// </summary>
-    private void ShowDisturbance(int stepsDone, WorkWay serverWay, int stepSeconds, int turns, bool working, long msSince)
+    private void ShowDisturbance(int step, WorkWay serverWay, int stepSeconds, int turns, bool working, long msSince)
     {
         var kind = (DisturbanceKind)(job?.Disturbance ?? 0);
         var phase = (DisturbancePhase)(job?.DisturbancePhase ?? 0);
@@ -2099,8 +2210,8 @@ public partial class Match : Node3D
         }
 
         int? left = null;
-        if (phase == DisturbancePhase.Counting && stepSeconds > 0
-            && Disturbances.ForSilo(stepsDone, serverWay)?.EndTurn(stepSeconds, 10) is { } end)
+        if (job is { DisturbanceElsewhere: false } current && phase == DisturbancePhase.Counting && stepSeconds > 0
+            && (current.Job == 1 ? Disturbances.ForLockRepair(step, serverWay) : Disturbances.ForSilo(step, serverWay))?.EndTurn(stepSeconds, 10) is { } end)
         {
             left = DisturbanceText.SecondsLeft(end, turns, working, msSince);
         }
@@ -2123,6 +2234,13 @@ public partial class Match : Node3D
             disturbanceKey = key;
             GD.Print(key.Length > 0 ? $"match: disturbance {key}" : "match: disturbance none");
         }
+    }
+
+    // The lock as the job tells it; whole when the sender told none, and kept inside what a durability allows.
+    private static Durability LockOf(JobNow? job)
+    {
+        var max = Math.Clamp(job?.LockMax ?? 0, 1, 100);
+        return new Durability(Math.Clamp(job?.LockNow ?? max, 0, max), max);
     }
 
     private static bool KnownPlace(byte place) => place == 0 || GearPlaces.IsPlace(place);
@@ -2213,6 +2331,7 @@ public partial class Match : Node3D
         movingKey = "";
         job = null;
         jobAtMs = 0;
+        workHold = new WorkHold();
         workKey = "";
         disturbanceKey = "";
         foreach (var line in new[] { inBackpackLine, handsLine, wornLine, abilityBar, disturbanceLine, movingLine, stepsPanel, workLine })
