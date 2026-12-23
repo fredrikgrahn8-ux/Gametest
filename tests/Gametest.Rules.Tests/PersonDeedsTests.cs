@@ -1,0 +1,216 @@
+using Gametest.Logic.Work;
+using Gametest.Rules.Bodies;
+using Gametest.Rules.Protocol;
+
+namespace Gametest.Rules.Tests;
+
+/// <summary>
+/// What a window draws its people doing, by what a real cell tells it. The cell has the silo side by side and with two hands: all who are at it stand within reach. Members 1, 2 and 3 hold from turn 1 where it is said; fast, the
+/// casing takes 400 turns, and the lock and the vessel 300 each.
+/// </summary>
+public class PersonDeedsTests
+{
+    private static readonly (int X, int Z)[] Places = [(Silo.XCm, 0), (Silo.XCm, -500), (Silo.XCm + 200, Silo.ZCm)];
+
+    private static Cell AtTheSilo(int players = 3)
+    {
+        var cell = new Cell { Silo = true, SideBySide = true, TwoHands = true };
+        for (var id = 1; id <= players; id++)
+        {
+            cell.Join(id, new State(Places[id - 1].X, Places[id - 1].Z, 0), "abc");
+        }
+
+        return cell;
+    }
+
+    private static uint Turns(Cell cell, uint from, int count, WorkWay way, params int[] holding)
+    {
+        for (var turn = from; turn < from + count; turn++)
+        {
+            for (var id = 1; id <= 3; id++)
+            {
+                cell.Update(id, PlayerState.Of(turn, new State(Places[id - 1].X, Places[id - 1].Z, 0), false, holding.Contains(id), (byte)way));
+            }
+
+            cell.Work(turn);
+            cell.Tick(turn);
+            cell.FinishMoves(turn);
+        }
+
+        return from + (uint)count;
+    }
+
+    private static OwnKnown First(Cell cell, bool holds = false) => First(cell.JobOf(1), holds);
+
+    private static OwnKnown First(JobNow? job, bool holds = false) =>
+        new() { Job = job, IsConnected = true, HasSilo = true, HoldsWork = holds, XCm = Places[0].X, ZCm = Places[0].Z, Way = WorkWay.Safe };
+
+    private static OtherKnown Still(int id) => new(id, Places[id - 1].X, Places[id - 1].Z, 0, false, false);
+
+    private static Deed[] DeedsOfTheOthers(in OwnKnown own) => [.. PersonDeeds.OfOthers(own, [Still(2), Still(3)]).Select(s => s.Deed)];
+
+    // Proof A of the review.
+    [Fact]
+    public void InASafeRunOneIsSeenAtWorkWithTheKeyLetGo()
+    {
+        // Alone: nobody does it all safely where another hears it.
+        var cell = AtTheSilo(1);
+        var turn = Turns(cell, 1, 2, WorkWay.Safe, 1);
+        Assert.True(cell.AskSafely(1, true));
+        Turns(cell, turn, 20, WorkWay.Safe);
+
+        var own = First(cell);
+        Assert.True(own.Job is { Safely: true, Working: true });
+        var seen = PersonDeeds.OfOwn(own);
+        Assert.Equal(Deed.Cuts, seen.Deed);
+        Assert.True(seen.GoesOn);
+        Assert.True(seen.Share > 0);
+    }
+
+    // Proof B.
+    [Fact]
+    public void WhoOnlyStandsBesideAWorkerIsNotSeenAtWork()
+    {
+        var cell = AtTheSilo();
+        Turns(cell, 1, 20, WorkWay.Fast, 3);
+
+        var own = First(cell);
+        Assert.Equal((byte)1, own.Job!.OthersOn);
+        Assert.Equal([Deed.None, Deed.None], DeedsOfTheOthers(own));
+    }
+
+    // Proof C.
+    [Fact]
+    public void TwoAtWorkAreNotTakenForEachOther()
+    {
+        var cell = AtTheSilo();
+        var turn = Turns(cell, 1, 400, WorkWay.Fast, 1);
+        // The third takes the lock, and the second then what is left.
+        turn = Turns(cell, turn, 2, WorkWay.Fast, 3);
+        Turns(cell, turn, 20, WorkWay.Fast, 2, 3);
+
+        var own = First(cell);
+        Assert.Equal((byte)0b110, own.Job!.OthersOn);
+        Assert.Equal([Deed.None, Deed.None], DeedsOfTheOthers(own));
+    }
+
+    // Proof D.
+    [Fact]
+    public void OneAloneAtTheLiftDoesNotStrain()
+    {
+        var cell = AtTheSilo();
+        var turn = Turns(cell, 1, 700, WorkWay.Fast, 1, 2);
+        Turns(cell, turn, 20, WorkWay.Fast, 3);
+
+        var own = First(cell);
+        Assert.Equal((byte)0b1000, own.Job!.OthersOn);
+        Assert.False(own.Job.Working);
+        var third = Assert.Single(PersonDeeds.OfOthers(own, [Still(3)]));
+        Assert.Equal(Deed.Lifts, third.Deed);
+        Assert.False(third.GoesOn);
+    }
+
+    [Fact]
+    public void TwoWhoLiftTogetherBothStrain()
+    {
+        var cell = AtTheSilo();
+        var turn = Turns(cell, 1, 700, WorkWay.Fast, 1, 2);
+        Turns(cell, turn, 20, WorkWay.Fast, 1, 3);
+
+        var own = First(cell, holds: true);
+        Assert.True(own.Job!.Working);
+        var third = Assert.Single(PersonDeeds.OfOthers(own, [Still(3)]));
+        Assert.Equal((Deed.Lifts, true), (third.Deed, third.GoesOn));
+        var mine = PersonDeeds.OfOwn(own);
+        Assert.Equal((Deed.Lifts, true), (mine.Deed, mine.GoesOn));
+        Assert.Equal(mine.Share, third.Share, 1e-9);
+    }
+
+    [Fact]
+    public void OneAloneBesideTheOneKeptStepIsSeenAtIt()
+    {
+        var cell = AtTheSilo();
+        Turns(cell, 1, 20, WorkWay.Fast, 3);
+
+        var third = Assert.Single(PersonDeeds.OfOthers(First(cell), [Still(3)]));
+        Assert.Equal((Deed.Cuts, true), (third.Deed, third.GoesOn));
+    }
+
+    // Who goes, who is down and who is out of reach could not be the one; the downed one lies all the same.
+    [Fact]
+    public void WhoCannotBeAtWorkIsNotCounted()
+    {
+        var own = First(new JobNow(0, 0, false, 0, OthersOn: 1));
+        OtherKnown[] others = [Still(2) with { IsDowned = true }, Still(3), new(4, Places[0].X, Places[0].Z, 1.5, false, false), new(5, Silo.XCm + 20_000, 0, 0, false, false)];
+
+        Assert.Equal([Deed.Lies, Deed.Cuts, Deed.None, Deed.None], PersonDeeds.OfOthers(own, others).Select(s => s.Deed));
+    }
+
+    [Fact]
+    public void WhenTheServerIsGoneNobodyWorksOn()
+    {
+        var own = First(new JobNow(0, 100, true, 0, OthersOn: 2), holds: true) with { IsConnected = false, SinceToldMs = 60_000 };
+
+        Assert.Equal((Deed.None, false), (PersonDeeds.OfOwn(own).Deed, PersonDeeds.OfOwn(own).GoesOn));
+        Assert.Equal(Deed.None, Assert.Single(PersonDeeds.OfOthers(own, [Still(3)])).Deed);
+        Assert.Equal(Deed.Cuts, PersonDeeds.OfOwn(own with { IsConnected = true }).Deed);
+    }
+
+    [Fact]
+    public void WorkThatIsHeldAwayFromTheSiloOrBeforeAnythingIsToldIsNoWork()
+    {
+        Assert.Equal(Deed.None, PersonDeeds.OfOwn(First((JobNow?)null, holds: true)).Deed);
+        Assert.Equal(Deed.None, PersonDeeds.OfOwn(First(new JobNow(0, 0, true, 0), holds: true) with { XCm = Silo.XCm + 400 }).Deed);
+        Assert.Equal(Deed.None, PersonDeeds.OfOwn(First(new JobNow(0, 0, true, 0), holds: true) with { HasSilo = false }).Deed);
+        Assert.Equal(Deed.None, PersonDeeds.OfOwn(First(new JobNow(4, 0, false, 0), holds: true)).Deed);
+        Assert.Equal((Deed.Lies, false), (PersonDeeds.OfOwn(First(new JobNow(0, 0, true, 0), holds: true) with { IsDowned = true }).Deed, PersonDeeds.OfOwn(First(new JobNow(0, 0, true, 0), holds: true) with { IsDowned = true }).GoesOn));
+    }
+
+    [Fact]
+    public void TheShareGoesOnBetweenTwoWordsFromTheServerAndStopsWithTheWork()
+    {
+        // The casing in the fast way takes 40 s: 100 turns of it are a quarter.
+        var own = First(new JobNow(0, 100, true, 0, (byte)WorkWay.Fast), holds: true);
+
+        Assert.Equal(0.25, PersonDeeds.OfOwn(own).Share, 1e-9);
+        Assert.Equal(0.3, PersonDeeds.OfOwn(own with { SinceToldMs = 2_000 }).Share, 1e-9);
+        Assert.Equal(1, PersonDeeds.OfOwn(own with { SinceToldMs = 900_000 }).Share, 1e-9);
+        Assert.Equal(0.25, PersonDeeds.OfOwn(own with { SinceToldMs = 2_000, Job = own.Job! with { Working = false } }).Share, 1e-9);
+    }
+
+    // By the steps' own names, so that a step that is moved or changed in the rules does not go on being drawn as another.
+    [Fact]
+    public void EachStepIsDrawnAsWhatItsNameSays()
+    {
+        static Deed Said(string name) => name.Split(' ')[0] switch { "break" => Deed.Cuts, "bypass" => Deed.Unlocks, "release" => Deed.Kneels, "lift" => Deed.Lifts, var other => throw new ArgumentException(other) };
+
+        Assert.Equal(Silo.Steps.Select(s => Said(s.Name)), Silo.Steps.Select((_, i) => PersonBearing.OfStep(false, i)));
+        Assert.All(LockRepair.Steps.Select((_, i) => PersonBearing.OfStep(true, i)), d => Assert.Equal(Deed.Unlocks, d));
+        // Two lift; at all else one hand is enough.
+        Assert.Equal(Silo.Steps.Select(s => s.Hands == 2), Silo.Steps.Select((_, i) => PersonBearing.OfStep(false, i) == Deed.Lifts));
+    }
+
+    [Fact]
+    public void WhoMarksIsReadyAndAimsOnlyWithALockAndStandingNearlyStill()
+    {
+        var own = First((JobNow?)null) with { Marks = true };
+        Assert.Equal((true, false), (PersonDeeds.OfOwn(own).Ready, PersonDeeds.OfOwn(own).Aims));
+        Assert.True(PersonDeeds.OfOwn(own with { Locks = true }).Aims);
+        Assert.False(PersonDeeds.OfOwn(own with { Locks = true, Speed = 5 }).Aims);
+        Assert.Equal((true, true), PersonDeeds.OfOthers(own, [Still(2) with { LocksOnYou = true }]).Select(s => (s.Ready, s.Aims)).Single());
+        Assert.False(PersonDeeds.OfOthers(own, [Still(2)]).Single().Ready);
+    }
+
+    [Fact]
+    public void OneStoopsForWhatOneHasAskedForAndForNothingElse()
+    {
+        var stoops = new StoopsForThings();
+        Assert.False(stoops.Carries([1, 2], 0), "what one comes into the match with");
+        stoops.Asked(1_000);
+        Assert.False(stoops.Carries([1, 2], 1_050), "nothing has changed yet");
+        Assert.True(stoops.Carries([1, 2, 3], 1_200));
+        Assert.False(stoops.Carries([1, 2], 1_300), "it was not asked for");
+        stoops.Asked(2_000);
+        Assert.False(stoops.Carries([1], 2_001 + StoopsForThings.AnsweredWithinMs), "the answer came too late to be one");
+    }
+}

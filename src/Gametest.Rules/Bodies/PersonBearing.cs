@@ -1,3 +1,5 @@
+using Gametest.Logic.Things;
+
 namespace Gametest.Rules.Bodies;
 
 /// <summary>What somebody does with hands and body beside standing and walking.</summary>
@@ -77,7 +79,7 @@ public readonly record struct PersonSeen
 public static class PersonBearing
 {
     /// <summary>The carried weight at which one is slowed the most, in kilograms.</summary>
-    public const double MostKilograms = 30;
+    public const double MostKilograms = (1000.0 - CarriedLoad.SlowestSpeedPermille) / CarriedLoad.SpeedPermillePerKilogram;
 
     /// <summary>The fastest creep, in metres a second: whoever goes slower goes low.</summary>
     public const double CreepsBelow = 2.5;
