@@ -4,6 +4,7 @@
 
 The log is the client's own: its lines "film: <name> is from picture <a> to <b>" say what is kept.
 """
+import math
 import os
 import re
 import sys
@@ -13,6 +14,8 @@ import bpy
 import numpy
 
 LOUDEST, MOST_LOUDER = 0.9, 8.0
+# Of H.264's constant rate factor: less is better.
+BEST_LOOK, WORST_LOOK = 20, 30
 
 movie, log, out = sys.argv[sys.argv.index("--") + 1:][:3]
 most = float((sys.argv[sys.argv.index("--") + 1:] + ["24"])[3])
@@ -60,14 +63,21 @@ render.image_settings.file_format = "FFMPEG"
 coded = render.ffmpeg
 coded.format, coded.codec, coded.audio_codec = "MPEG4", "H264", "AAC"
 coded.audio_bitrate, coded.audio_mixrate, coded.audio_channels = 160, 48000, "STEREO"
-# So many bits a second as keep the film under its size, and never more than a telephone has use for.
-coded.constant_rate_factor = "NONE"
-coded.video_bitrate = int(min(most * 8000 * 0.94 / seconds - 160, 8000))
-coded.minrate, coded.maxrate, coded.buffersize = 0, int(1.5 * coded.video_bitrate), 2 * coded.video_bitrate
 coded.gopsize = 2 * rate
-coded.ffmpeg_preset = "GOOD"
+coded.ffmpeg_preset = "BEST"
 render.use_file_extension = False
 render.filepath = os.path.abspath(out)
 render.use_sequencer = True
-bpy.ops.render.render(animation=True)
-print(f"film: {out}: {seconds:.1f} s, {wide} x {high}, {rate} pictures a second, {os.path.getsize(out) / 1e6:.1f} MB", flush=True)
+# The same look all through, so that rain and grass get the bits that a wall does without: as good as BEST_LOOK, and worse only as far as the size wants. Six steps of the factor halve the film.
+factor = BEST_LOOK
+while True:
+    coded.constant_rate_factor, coded.custom_constant_rate_factor = "CUSTOM", factor
+    bpy.ops.render.render(animation=True)
+    size = os.path.getsize(out) / 1e6
+    print(f"film: with factor {factor} it is {size:.1f} MB", flush=True)
+    if size <= most:
+        break
+    factor += max(1, math.ceil(6 * math.log2(size / most)))
+    if factor > WORST_LOOK:
+        sys.exit(f"film: it does not go into {most:g} MB and still look like anything; make it shorter")
+print(f"film: {out}: {seconds:.1f} s, {wide} x {high}, {rate} pictures a second, {size:.1f} MB", flush=True)
