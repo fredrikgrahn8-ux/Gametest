@@ -7,7 +7,7 @@
 
 On the rules' own ground, in the valley of the silo. Nothing of the ground is changed.
 
-| | East, north (m) | |
+| | x, z (m; −z is north) | |
 |---|---|---|
 | The outpost, a circle of 60 m | −1850, 330 | on the western rise, 65 m up, firm ground |
 | The border between the cell servers | −1500 | on the slope, 350 m from the outpost |
@@ -17,11 +17,11 @@ On the rules' own ground, in the valley of the silo. Nothing of the ground is ch
 It is 820 m from the board to the silo: 2 min 45 s at a walk, 3 min 10 s with a full share of ore. The straight way
 passes the buoy at 38 m. An empty walker is heard at 24 m and a loaded one at 36 m, so by day both get past. After
 sunset sound carries half as far again (B-stage's own table): the loaded walker is heard at 54 m. **The same path
-that was free on the way out is not on the way home.** One goes round, creeps, or is noticed. What being noticed
-costs is not decided; it is the first question after the play.
+that was free on the way out is not on the way home.** One goes round, creeps, or is noticed. The window tells when and
+where; what being noticed costs is not decided, and is the first question after the play.
 
-Presets: `expedition` starts at 16:40 on the face, so the sun sets 13 minutes in. Small presets for each step start
-closer to what is played.
+`expedition` starts at 16:40, so the sun sets 13 minutes in; it rains until 17:10. Each step has a small preset of its
+own.
 
 ## The rules
 
@@ -47,9 +47,9 @@ the order tells what is delivered and what is short, and stays the taker's until
 lamp, and a suit. At most two things go with you; the rest stays, and stays yours. The tools answer different
 disturbances and the lamp needs the pack, so two is a choice.
 
-**E7, the whole.** `expedition`: two at the outpost, four legs out and home, one ledger. The lift needs two hands. The
-concept lets a crane or a drone take the other place (3.8); neither exists, so `expedition-solo` is **not built**, and
-one person plays both windows.
+**E7, the whole.** `expedition`: all six legs. The lift needs two hands. The concept lets a crane or a drone take the
+other place (3.8); neither exists, so `expedition-solo` is **not built**, and one person plays both windows. After the
+first deal the window shows what the evening gave.
 
 ## Where each thing lies
 
@@ -63,24 +63,24 @@ one person plays both windows.
   orders arise by themselves (stage K).
 - **The cell server** keeps copies, judges reach and price, sends one booking for each press, and changes its copy when
   the ledger answers. It asks the ledger every two seconds, as for things. A stale copy can only get a refusal.
-- **Taking the ore** gets a key of the silo and the player instead of the turn, so a server that takes over can book it
-  again without doubling. Today a server killed between the lift and the booking loses it.
+- **Taking the ore** is keyed by silo and player, not by turn, so a server that takes over books it again without
+  doubling. Before, a server killed between lift and booking lost it.
 - **Saved:** ore and cells with the player. The outpost itself needs no save.
 
 ## Messages
 
 From the client: `SellOre`, `TakeOrder`, `DeliverOre`, `MoveLocker(thing, out)`. To it: the zone in `You`; ore and
-cells in `BackpackNow`; `OutpostNow` (price, treasury, order, own locker) to those in town when it changes; `Told`
-(what came of a press, with ore and pay). The protocol's number goes up with each step.
+cells in `BackpackNow`; `OutpostNow` (price, treasury, order) and `LockerNow` to those in town when they change; `Told`
+(what came of a press). The protocol's number goes up with each step.
 
 ## What is asked of the interface and the outpost
 
-- Four places, from `Outpost` in `Gametest.Logic`: board, counter, locker, gate. Each has a reach of 3 m, and no two
-  overlap. `Outpost.Nearest` says what E is about.
-- The words, from `OutpostText`: the zone, the order with its because, price and treasury, the locker's rows, and what
-  E does now. Nothing is worked out in the client.
+- Four places, from `Outpost`: board, counter, locker, gate, each with a reach of 3 m. `Outpost.Nearest` says what E is
+  about.
+- The words, from `OutpostText` and `EveningLog`: the zone, the order with its because, price and treasury, the
+  locker's rows, what E does now, what the evening gave. Nothing is worked out in the client.
 - **E** acts on the nearest: takes or delivers at the board, sells at the counter, opens the locker, where 1 to 4 move a
-  thing. A crate at the feet comes after these. Alone with none of them near, E picks up as before.
+  thing. With none of them near, E picks up as before.
 - The outpost's builder may move the four within the circle; the circle itself is a rule.
 
 ## Figures
@@ -93,10 +93,10 @@ cells in `BackpackNow`; `OutpostNow` (price, treasury, order, own locker) to tho
 | Order | 400 ore at 80 Wh: 32 cells |
 | Reach of a place | 3 m |
 | Taken from the locker | 2 things |
-| Start | 16:40 |
+| Start; the rain ends | 16:40; 17:10 |
 
-Two who open the silo without haste carry home 1000 ore: 400 to the order, about 380 to the buyer before her cells are
-gone, and some 220 that no one can pay for today. That is meant to be seen.
+Two who open the silo without haste carry home 1000 ore: 400 to the order, 377 to the buyer before her cells are gone,
+and 223 that no one can pay for today. That is meant to be seen.
 
 ## Left out
 
