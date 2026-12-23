@@ -26,13 +26,16 @@ internal sealed class LandLight : IDisposable
     // The camera sees as far as the mountains stand.
     private const float FarMetres = 9_500;
 
+    // So much of the night's colour is taken away.
+    private const float NightPales = 0.25f;
+
     private readonly WorldEnvironment world;
     private readonly DirectionalLight3D sun;
     private readonly Camera3D camera;
     private readonly PlaceMaps maps;
     private readonly HighlandSky sky;
     private readonly Godot.Environment old;
-    private readonly (float Far, float Reach, float Split1, float Split2, float Split3, float Bias, float NormalBias, float Blur, float Fade, bool Blend, DirectionalLight3D.ShadowMode Mode, DirectionalLight3D.SkyModeEnum Sky) before;
+    private readonly (float Far, float Reach, float Split1, float Split2, float Split3, float Bias, float NormalBias, float Blur, float Fade, float Dark, float Shine, bool Blend, DirectionalLight3D.ShadowMode Mode, DirectionalLight3D.SkyModeEnum Sky) before;
     private (double X, double Z) gone = (280, 500);
     private Vector2 gusts;
     private LandWeather? weather;
@@ -46,7 +49,7 @@ internal sealed class LandLight : IDisposable
     {
         (this.world, this.sun, this.camera, this.maps, old) = (world, sun, camera, maps, world.Environment);
         before = (camera.Far, sun.DirectionalShadowMaxDistance, sun.DirectionalShadowSplit1, sun.DirectionalShadowSplit2, sun.DirectionalShadowSplit3, sun.ShadowBias, sun.ShadowNormalBias, sun.ShadowBlur,
-            sun.DirectionalShadowFadeStart, sun.DirectionalShadowBlendSplits, sun.DirectionalShadowMode, sun.SkyMode);
+            sun.DirectionalShadowFadeStart, sun.ShadowOpacity, sun.LightSpecular, sun.DirectionalShadowBlendSplits, sun.DirectionalShadowMode, sun.SkyMode);
         sky = new HighlandSky(parent, maps);
         sky.ShowClouds(false);
     }
@@ -92,6 +95,7 @@ internal sealed class LandLight : IDisposable
             camera.Far = before.Far;
             (sun.DirectionalShadowMaxDistance, sun.DirectionalShadowSplit1, sun.DirectionalShadowSplit2, sun.DirectionalShadowSplit3) = (before.Reach, before.Split1, before.Split2, before.Split3);
             (sun.ShadowBias, sun.ShadowNormalBias, sun.ShadowBlur, sun.DirectionalShadowFadeStart) = (before.Bias, before.NormalBias, before.Blur, before.Fade);
+            (sun.ShadowOpacity, sun.LightSpecular) = (before.Dark, before.Shine);
             (sun.DirectionalShadowBlendSplits, sun.DirectionalShadowMode, sun.SkyMode) = (before.Blend, before.Mode, before.Sky);
             return;
         }
@@ -132,6 +136,9 @@ internal sealed class LandLight : IDisposable
         sky.Air.FogDensity = now.FogDensity;
         (energy, take) = (hour.SunEnergy * now.Sun, CloudsTake * (1 - sky.Night) * (1 - now.Overcast));
         sun.ShadowEnabled = hour.SunShines && now.Sun > 0.05f;
+        // Under a closed sky the light comes from all of it: what stands there has a faint, soft shade under it and no outline on the ground, and what is wet shines of the sky and not of a sun.
+        (sun.ShadowOpacity, sun.ShadowBlur) = (1 - (0.75f * now.Overcast), 1 + (4 * now.Overcast));
+        sun.LightSpecular = before.Shine * (1 - (0.85f * now.Overcast));
     }
 
     /// <summary>One frame more: the finest shadows reach as far as what the camera looks at, and clouds and gusts go on with the wind.</summary>
@@ -184,6 +191,10 @@ internal sealed class LandLight : IDisposable
         air.FogLightColor = air.FogLightColor.Lerp(grey, now.Overcast);
         // At noon the ground throws back so much that the eye closes a little.
         air.TonemapExposure *= Mathf.Lerp(1, 0.7f, Math.Clamp((hour.ElevationDegrees - 24) / 34, 0, 1) * (1 - now.Overcast));
+        // The night's blue is taken down some: grey stones would be violet beside the grass. Just as much light is left.
+        var ambient = air.AmbientLightColor.SrgbToLinear();
+        var pale = ambient.Luminance;
+        air.AmbientLightColor = ambient.Lerp(new Color(pale, pale, pale), NightPales * sky.Night).LinearToSrgb();
         // Towards a low sun the air itself glows; nothing more of what is in it is hidden by that.
         air.FogSunScatter = (0.12f + (0.2f * sky.Low * (1 - sky.Night))) * (1 - now.Overcast);
         // In thick fog the sky itself is gone; in rain as much of it as is low down is the overcast's own doing.

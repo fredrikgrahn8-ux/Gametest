@@ -164,12 +164,17 @@ void fragment() {
 	// What the wind takes hold of loses its grass, and wet gathers in the hollows.
 	// A test holds each number from here to the last weight to those in HighlandCover.cs.
 	float bare = lump.x + 0.75 * fine.x + 0.9 * (broad.x - 0.5) - 0.9 * hollow;
+	float knolls = ramp(0.27, 0.42, lump.w);
+#ifdef LAND
+	// On even ground a knoll's worth of rock is a grey stain a metre wide, and nothing that rises.
+	knolls *= ramp(0.02, 0.1, steep);
+#endif
 	vec4 first = vec4(0.62 - 1.7 * steep + 0.4 * fine.w - 0.7 * scree, 0.0, 0.42, 1.1);
 	vec4 second = vec4(-1.0, 0.0, 0.42, 1.0);
 	consider(vec4(0.36 + 1.6 * min(hollow, 0.3) + lump.y + 0.7 * lump.z + 0.7 * fine.y + 1.0 * (broad.y - 0.5) - 4.5 * steep - 1.5 * traits.b - 1.2 * worn + 0.3 * mark.b - 1.1 * scree, 1.0, 0.45, 1.1), first, second);
 	consider(vec4(0.2 + 1.15 * bare + 1.15 * worn + 1.5 * mark.g + 1.2 * ramp(0.04, 0.16, steep) - 0.5 * ramp(0.16, 0.3, steep) + 0.35 * scree, 2.0, 0.62, 0.9), first, second);
 	consider(vec4(0.0 + 1.5 * bare + 0.25 * worn - 0.5 * mark.b + 0.5 * lump.z + 0.7 * fine.z + 0.8 * ramp(0.06, 0.18, steep) + 0.9 * scree, 3.0, 0.74, 0.95), first, second);
-	consider(vec4(-0.1 + 3.4 * ramp(0.16, 0.42, steep) + 1.1 * ramp(0.27, 0.42, lump.w) + 0.4 * bare - 4.0 * traits.b - 2.0 * worn, 4.0, 0.27, 1.5), first, second);
+	consider(vec4(-0.1 + 3.4 * ramp(0.16, 0.42, steep) + 1.1 * knolls + 0.4 * bare - 4.0 * traits.b - 2.0 * worn, 4.0, 0.27, 1.5), first, second);
 	consider(vec4((traits.b - 0.22) * 6.0 + lump.x, 5.0, 0.26, 1.2), first, second);
 	if (only_earth > 0.5) {
 		first = vec4(3.0, 2.0, 0.62, 0.9);

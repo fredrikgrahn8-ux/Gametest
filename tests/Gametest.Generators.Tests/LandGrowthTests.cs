@@ -4,7 +4,7 @@ public class LandGrowthTests
 {
     private static readonly HighlandField Chance = new(HighlandGround.TrialSeed);
     private static readonly LandGround World = LandGroundTests.World;
-    private static readonly HighlandCover Cover = new(World, Chance, new LandHappened(new HighlandMarks(Chance, HighlandYard.Match), Chance));
+    private static readonly HighlandCover Cover = new(World, Chance, new LandHappened(new HighlandMarks(Chance, HighlandYard.Match), Chance), knollsRise: true);
     private static readonly LandGrowth Growth = new(World, Cover, Chance, HighlandGround.TrialSeed);
     private static readonly LandRichness Rich = new(0.15, 0.5);
 
@@ -43,6 +43,27 @@ public class LandGrowthTests
         }
 
         Assert.True(tufts > 50_000, $"{tufts}");
+    }
+
+    /// <summary>A knoll of rock is seen where the ground rises to it: on even ground a patch of it a metre wide is only a grey stain.</summary>
+    [Fact]
+    public void NoRockIsBareOnEvenGround()
+    {
+        var (even, bare) = (0, 0);
+        for (var i = 0; i < 60_000; i++)
+        {
+            var (x, z) = ((3900 * HighlandStone.Chance(i, 7)) - 1950, (3900 * HighlandStone.Chance(i, 8)) - 1950);
+            var isBare = Cover.At(x, z).Granite > 0.5;
+            bare += isBare ? 1 : 0;
+            if (World.Lie(x, z).Steep < 0.02)
+            {
+                even++;
+                Assert.False(isBare, $"rock on even ground at {x:0}, {z:0}");
+            }
+        }
+
+        Assert.True(even > 5000, $"{even}");
+        Assert.True(bare > 100, $"{bare}");
     }
 
     [Fact]

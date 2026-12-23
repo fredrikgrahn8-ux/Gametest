@@ -29,10 +29,10 @@ struct Weathered {
 	float mist;
 };
 
-// How much a light is mirrored by something wet: 0 where it is dry.
+// How much a light is mirrored by something wet: 0 where it is dry. shine is how much of a gloss the light itself gives: little, under a closed sky.
 float gloss(vec3 normal, vec3 half_way, float rough, float shine) {
 	float sharp = 2.0 / max(rough * rough * rough * rough, 0.0004);
-	return rough > 0.95 ? 0.0 : 0.04 * (1.0 - rough) * (sharp + 2.0) * 0.12 * pow(max(dot(normal, half_way), 0.0), sharp);
+	return rough > 0.95 ? 0.0 : 0.04 * (1.0 - rough) * (sharp + 2.0) * 0.12 * min(shine, 1.0) * pow(max(dot(normal, half_way), 0.0), sharp);
 }
 
 // of: how much of a hollow it is there, how high the surface's own picture is, and how worn by wheels and feet.

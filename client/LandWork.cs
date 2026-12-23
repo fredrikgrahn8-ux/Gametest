@@ -35,7 +35,7 @@ internal sealed record LandWork(
         var ground = new LandGround(MemoryMarshal.Cast<byte, float>(heights).ToArray(), step, west, chance, given);
         var beyond = new LandBeyond(ground, Seed, given);
         var stead = new LandStead(ground, LandWay.Silo);
-        var cover = new HighlandCover(ground, chance, new LandHappened(marks.Result, chance));
+        var cover = new HighlandCover(ground, chance, new LandHappened(marks.Result, chance), knollsRise: true);
         return new LandWork(
             ground, ground.Slopes(), ground.Hills(), beyond, stead, marks.Result.Bytes(), traces.Result, new LandGrowth(ground, cover, chance, Seed),
             HighlandBanks.Build(stead, chance, HighlandYard.Match), HighlandDebris.Build(stead, Seed, HighlandYard.Match), soot.Result);

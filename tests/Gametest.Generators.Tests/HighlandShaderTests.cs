@@ -73,6 +73,14 @@ public partial class HighlandShaderTests
     }
 
     [Fact]
+    public void TheKnollsAreTheSameInTheShaderAndHere()
+    {
+        var (shader, here) = (Shader("highland_ground.gdshaderinc"), Generator("HighlandCover"));
+        Assert.Equal(Same(From(shader, "float knolls = ")), Same(From(here, "var knolls = ")));
+        Assert.Equal(Same(From(shader, "knolls *= ")), Same(From(here, "knolls *= ")));
+    }
+
+    [Fact]
     public void TheFieldsOfChanceAreReadAtTheSamePlaces()
     {
         var (shader, here) = (Shader("highland_ground.gdshaderinc"), Generator("HighlandCover"));
