@@ -1,0 +1,215 @@
+using System.Globalization;
+using Gametest.Logic;
+
+namespace Gametest.Rules;
+
+/// <summary>What a window sees of its own player in a frame, for <see cref="ComradeTalk"/>.</summary>
+/// <param name="X">Its x, in metres.</param>
+/// <param name="Z">Its z, in metres.</param>
+/// <param name="Pace">The pace it is asked to go at.</param>
+/// <param name="CarriedG">What it carries, in grams.</param>
+/// <param name="Controls">Whether the window has the controls.</param>
+/// <param name="Ready">Whether the player stands in the world and the connection is up.</param>
+/// <param name="Works">Whether it works.</param>
+/// <param name="Downed">Whether it is downed.</param>
+public readonly record struct ComradeSeen(double X, double Z, Pace Pace, int CarriedG, bool Controls, bool Ready, bool Works, bool Downed);
+
+/// <summary>
+/// The talk between the two windows of a test match about coming along: the window that is played asks and says where its
+/// player is, the other's player walks after it (<see cref="ComradeWalk"/>) and says how far behind it is, or why it stopped.
+/// Both ends are the same class. The caller carries the lines between them and walks the player as <see cref="Look"/> says;
+/// the server is told nothing but the steps. Not thread-safe; it reads no clock.
+/// </summary>
+public sealed class ComradeTalk
+{
+    /// <summary>The asking window says where its player is this often, in milliseconds.</summary>
+    public const long SaysEveryMs = 100;
+
+    /// <summary>With nothing heard for this long the other window is taken for gone.</summary>
+    public const long SilentAfterMs = 2_500;
+
+    /// <summary>How long the last words stay on the screen when it is over.</summary>
+    public const long ShownMs = 5_000;
+
+    private readonly ComradeWalk walk = new();
+    private readonly Queue<string> toSay = new();
+    private bool asks;
+    private long heardAtMs;
+    private long saidAtMs;
+    private string words = "";
+    private long wordsUntilMs = long.MaxValue;
+
+    /// <summary>Whether this window's player comes along with the other's.</summary>
+    public bool Comes => walk.Comes;
+
+    /// <summary>What the window says of it now; empty when there is nothing to say.</summary>
+    public string Words { get; private set; } = "";
+
+    /// <summary>The key in the window with the controls: the other is asked to come along, or to stay when it does.</summary>
+    /// <param name="nowMs">The time, in milliseconds.</param>
+    public void Press(long nowMs)
+    {
+        if (asks)
+        {
+            asks = false;
+            Say(new(ComradeWord.Stay));
+            Tell("your comrade stays", nowMs + ShownMs);
+            return;
+        }
+
+        asks = true;
+        (heardAtMs, saidAtMs) = (nowMs, nowMs - SaysEveryMs);
+        Say(new(ComradeWord.Come));
+        Tell("your comrade is asked to come along", long.MaxValue);
+    }
+
+    /// <summary>Takes a line from the other window; one that is not of this talk changes nothing.</summary>
+    /// <param name="line">The line.</param>
+    /// <param name="seen">What this window sees now.</param>
+    /// <param name="nowMs">The time, in milliseconds.</param>
+    public void Hear(string line, in ComradeSeen seen, long nowMs)
+    {
+        if (ComradeSaid.Read(line) is not { } said)
+        {
+            return;
+        }
+
+        switch (said.Word)
+        {
+            case ComradeWord.Come:
+                heardAtMs = nowMs;
+                walk.Come();
+                if (WhyNot(seen) is { } not)
+                {
+                    End(not, nowMs);
+                }
+
+                break;
+            case ComradeWord.Stay when walk.Comes:
+                End(ComradeEnd.Told, nowMs);
+                break;
+            case ComradeWord.Here when walk.Comes:
+                heardAtMs = nowMs;
+                walk.Lead(said.A / 100.0, said.B / 100.0, (Pace)said.C);
+                break;
+            case ComradeWord.Coming when asks:
+                heardAtMs = nowMs;
+                Tell(string.Create(CultureInfo.InvariantCulture, $"your comrade comes along, {said.A} m behind"), long.MaxValue);
+                break;
+            case ComradeWord.Ended when asks:
+                asks = false;
+                Tell(AskersWords((ComradeEnd)said.A), nowMs + ShownMs);
+                break;
+        }
+    }
+
+    /// <summary>Every frame: says what is to be said, and which way this window's player is to walk for the other's.</summary>
+    /// <param name="seen">What this window sees.</param>
+    /// <param name="nowMs">The time, in milliseconds.</param>
+    /// <returns>The velocity on the ground, x and z in metres a second; zero unless it comes along.</returns>
+    public (double X, double Z) Look(in ComradeSeen seen, long nowMs)
+    {
+        var step = walk.Comes ? Follow(seen, nowMs) : (0, 0);
+        if (asks)
+        {
+            Ask(seen, nowMs);
+        }
+
+        Words = nowMs < wordsUntilMs ? words : "";
+        return step;
+    }
+
+    /// <summary>The next line for the other window; false when there is none.</summary>
+    /// <param name="line">The line.</param>
+    /// <returns>Whether there was one.</returns>
+    public bool TryNext(out string line)
+    {
+        if (toSay.TryDequeue(out var next))
+        {
+            line = next;
+            return true;
+        }
+
+        line = "";
+        return false;
+    }
+
+    private static ComradeEnd? WhyNot(in ComradeSeen seen) =>
+        seen.Controls ? ComradeEnd.ControlsTaken
+        : !seen.Ready ? ComradeEnd.NotReady
+        : seen.Downed ? ComradeEnd.Downed
+        : seen.Works ? ComradeEnd.Works
+        : null;
+
+    private static string AskersWords(ComradeEnd why) => why switch
+    {
+        ComradeEnd.Works => "your comrade works, and stays",
+        ComradeEnd.Downed => "your comrade is down",
+        ComradeEnd.CannotReach => "your comrade cannot get to you",
+        ComradeEnd.NotReady => "your comrade is not ready",
+        _ => "your comrade stays",
+    };
+
+    private static string OwnWords(ComradeEnd why) => why switch
+    {
+        ComradeEnd.ControlsTaken => "you no longer come along: you have the controls",
+        ComradeEnd.Works => "you work, and do not come along",
+        ComradeEnd.Downed => "you are down, and do not come along",
+        ComradeEnd.CannotReach => "you cannot get to the other player",
+        ComradeEnd.Silent => "you stay: the other window is not heard",
+        _ => "you stay",
+    };
+
+    private (double X, double Z) Follow(in ComradeSeen seen, long nowMs)
+    {
+        var why = WhyNot(seen) ?? (nowMs - heardAtMs > SilentAfterMs ? ComradeEnd.Silent : null);
+        if (why is { } ends)
+        {
+            End(ends, nowMs);
+            return (0, 0);
+        }
+
+        var step = walk.Step(seen.X, seen.Z, seen.CarriedG, nowMs);
+        if (walk.CannotReach)
+        {
+            End(ComradeEnd.CannotReach, nowMs);
+            return (0, 0);
+        }
+
+        if (nowMs - saidAtMs >= SaysEveryMs)
+        {
+            saidAtMs = nowMs;
+            Say(new(ComradeWord.Coming, (int)Math.Round(walk.MetresBehind)));
+        }
+
+        Tell("you come along with the other player", long.MaxValue);
+        return step;
+    }
+
+    private void Ask(in ComradeSeen seen, long nowMs)
+    {
+        if (nowMs - heardAtMs > SilentAfterMs)
+        {
+            asks = false;
+            Tell("the other window does not answer", nowMs + ShownMs);
+            return;
+        }
+
+        if (nowMs - saidAtMs >= SaysEveryMs)
+        {
+            saidAtMs = nowMs;
+            Say(new(ComradeWord.Here, (int)Math.Round(seen.X * 100), (int)Math.Round(seen.Z * 100), (int)seen.Pace));
+        }
+    }
+
+    private void End(ComradeEnd why, long nowMs)
+    {
+        walk.Stay();
+        Say(new(ComradeWord.Ended, (int)why));
+        Tell(OwnWords(why), nowMs + ShownMs);
+    }
+
+    private void Say(ComradeSaid said) => toSay.Enqueue(said.ToLine());
+
+    private void Tell(string text, long untilMs) => (words, wordsUntilMs) = (text, untilMs);
+}
