@@ -51,6 +51,9 @@ public partial class Match : Node3D
 
     private readonly Dictionary<int, (Player Node, Interpolator Interpolator, GaitTracker Gait)> others = [];
 
+    // What was last told of each other player.
+    private readonly Dictionary<int, Other> othersTold = [];
+
     private PackedScene playerScene = null!;
     private Camera3D camera = null!;
     private Label status = null!;
@@ -899,7 +902,73 @@ public partial class Match : Node3D
             node.ShownSpeed = gait.Shown((long)now);
         }
 
+        ShowDeeds();
         land?.Follow([own, .. others.Values.Select(o => o.Node)], delta);
+    }
+
+    /// <summary>
+    /// What this window knows that each player does, for the people of the highland's look: of the own player all of it; of another only what is told or can be seen, which is how fast he goes, whether he is down, that he
+    /// locks on this one, and that somebody works on a step of the silo who stands there.
+    /// </summary>
+    private void ShowDeeds()
+    {
+        if (land is null)
+        {
+            return;
+        }
+
+        var target = markHeld.Holds((long)Time.GetTicksMsec()) ? markHeld.Target : null;
+        var marked = target is not null && others.TryGetValue(target.PlayerId, out var one) ? one.Node : null;
+        var step = job is null ? 0 : JobText.StepOf(job);
+        var isRepair = job?.Job == 1;
+        var steps = isRepair ? LockRepair.Steps : Silo.Steps;
+        var beside = welcome!.Silo && Silo.InReach((int)Math.Round(x * 100f), (int)Math.Round(z * 100f));
+        var works = workHeld && beside && step < steps.Count;
+        own!.Marks = marked;
+        own.Seen = new PersonSeen
+        {
+            Deed = downed ? Deed.Lies : works ? PersonBearing.OfStep(isRepair, step) : Deed.None,
+            GoesOn = works && (job?.Working ?? false),
+            Share = works ? ShareDone(steps[step]) : 0,
+            Creeps = PersonBearing.SeemsToCreep(ownShownSpeed) || (!smoke && hasControls && Input.IsActionPressed("creep")),
+            Ready = marked is not null,
+            Aims = marked is not null && target!.YourLock > 0 && ownShownSpeed < PersonBearing.CreepsBelow,
+            Load = PersonBearing.Load(carriedG),
+            Hand = toolKind switch { ThingKind.Torch => InHand.Torch, ThingKind.Tool => InHand.Tool, _ => InHand.Weapon },
+        };
+
+        // A step that another hand keeps is kept by whoever stands still within reach.
+        var kept = Enumerable.Range(0, steps.Count).Where(i => ((job?.OthersOn ?? 0) >> i & 1) == 1).ToList();
+        foreach (var (id, (node, _, _)) in others)
+        {
+            var told = othersTold.GetValueOrDefault(id);
+            var stands = node.ShownSpeed < Gait.IdleBelow;
+            var at = (X: ground.WorldCm(node.Position.X), Z: ground.WorldCm(node.Position.Z));
+            var on = beside && stands && kept.Count > 0 && Silo.InReach(at.X, at.Z) ? kept[0] : -1;
+            if (on >= 0 && kept.Count > 1)
+            {
+                kept.RemoveAt(0);
+            }
+
+            var aims = told?.WarnPercent > 0;
+            node.Marks = aims ? own : null;
+            node.Seen = new PersonSeen
+            {
+                Deed = told?.Body == (byte)Gametest.Logic.BodyState.Downed ? Deed.Lies : on >= 0 ? PersonBearing.OfStep(isRepair, on) : Deed.None,
+                GoesOn = on >= 0,
+                Share = on >= 0 && on == step ? own.Seen.Share : 0.3,
+                Creeps = PersonBearing.SeemsToCreep(node.ShownSpeed),
+                Ready = aims,
+                Aims = aims && node.ShownSpeed < PersonBearing.CreepsBelow,
+            };
+        }
+
+        double ShareDone(JobStep now)
+        {
+            var way = job is not null && WorkWays.IsWay(job.Way) ? (WorkWay)job.Way : wayWanted;
+            var ms = ((double)(job?.TurnsIntoStep ?? 0) * TurnClock.TurnMilliseconds) + (job?.Working == true ? Time.GetTicksMsec() - Math.Min(Time.GetTicksMsec(), jobAtMs) : 0);
+            return Math.Clamp(ms / 1000 / Math.Max(now.In(way).Seconds, 1), 0, 1);
+        }
     }
 
     /// <summary>
@@ -1677,6 +1746,7 @@ public partial class Match : Node3D
 
         foreach (var other in change.Show)
         {
+            othersTold[other.PlayerId] = other;
             var shownNow = false;
             if (!others.TryGetValue(other.PlayerId, out var entry))
             {
@@ -1837,6 +1907,7 @@ public partial class Match : Node3D
             hitLine.Text = hit;
             hitLine.Visible = true;
             hitLineAtMs = Time.GetTicksMsec();
+            own?.Does(PersonAct.Flinch);
             GD.Print($"match: {hit}");
         }
     }
@@ -1940,7 +2011,13 @@ public partial class Match : Node3D
 
     private void ShowBackpack(BackpackNow now)
     {
+        var had = carried;
         carried = now.Carried ?? [];
+        if (lastYou is not null && !had.Select(c => c.Id).ToHashSet().SetEquals(carried.Select(c => c.Id)))
+        {
+            own?.Does(PersonAct.Stoop);
+        }
+
         places = now.Places;
         var inHandId = 0;
         ThingKind? inHandKind = null;
@@ -2079,6 +2156,7 @@ public partial class Match : Node3D
         usedSlot = used.Slot;
         usedAtMs = Time.GetTicksMsec();
         GD.Print($"match: {AbilityText.Name(ability)} used");
+        own?.Does(PersonAct.Press);
         ShowAbilities();
     }
 
@@ -2313,6 +2391,7 @@ public partial class Match : Node3D
 
     private void RemoveOther(int playerId)
     {
+        othersTold.Remove(playerId);
         if (others.Remove(playerId, out var gone))
         {
             gone.Node.QueueFree();

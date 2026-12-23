@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using Gametest.Generators;
 using Gametest.Rules;
+using Gametest.Rules.Bodies;
 using Godot;
 
 namespace Gametest.Client;
@@ -42,7 +43,7 @@ internal sealed partial class LandView : Node3D
     private LandPlants? plants;
     private LandAir? air;
     private LandThings? things;
-    private readonly LandClothes clothes = new();
+    private LandPeople? crowd;
     private SiloState silo = SiloState.Closed;
     private IReadOnlyList<Resource> read = [];
     private byte[]? heights;
@@ -68,10 +69,13 @@ internal sealed partial class LandView : Node3D
     public bool IsShown { get; private set; }
 
     /// <summary>Whether all that was asked for is there and seen.</summary>
-    public bool IsReady => Look == LandLook.Old ? !IsShown : IsShown && plants!.IsReady && things!.IsReady;
+    public bool IsReady => Look == LandLook.Old ? !IsShown : IsShown && plants!.IsReady && things!.IsReady && crowd?.IsReady != false;
 
     /// <summary>The light, for trials.</summary>
     internal LandLight? Light => light;
+
+    /// <summary>The people, for trials.</summary>
+    internal LandPeople? People => crowd;
 
     /// <summary>The ground's surfaces, for trials.</summary>
     internal LandSurface? Surface => surface;
@@ -87,13 +91,14 @@ internal sealed partial class LandView : Node3D
     public override void _ExitTree()
     {
         closed.Cancel();
+        crowd?.Dispose();
         things?.Dispose();
         air?.Dispose();
         plants?.Dispose();
         surface?.Dispose();
         light?.Dispose();
         maps?.Dispose();
-        (things, air, plants, surface, light, maps) = (null, null, null, null, null, null);
+        (crowd, things, air, plants, surface, light, maps) = (null, null, null, null, null, null, null);
         read = [];
         prints?.Dispose();
         closed.Dispose();
@@ -168,7 +173,7 @@ internal sealed partial class LandView : Node3D
     /// <summary>One frame more, after the match has placed its people and its camera.</summary>
     /// <param name="people">The people who are drawn, the own player first.</param>
     /// <param name="delta">The time since the last frame.</param>
-    public void Follow(IReadOnlyList<Node3D> people, double delta)
+    public void Follow(IReadOnlyList<Player> people, double delta)
     {
         if (plants is null || Look == LandLook.Old)
         {
@@ -199,7 +204,8 @@ internal sealed partial class LandView : Node3D
         plants.Part(surface!.Shade(people.Where(p => p.Visible).Select(p => new StandsOn(p.Position, 0.42f, 0.55f))));
         things!.Follow();
         air!.Follow(camera.GlobalPosition, pixel);
-        clothes.Dress(people);
+        crowd ??= new LandPeople(surface.Gathered);
+        crowd.Follow(people, things.Stead, light.Weather, PersonBearing.Cold(light.Night, light.Low, weather != 0), delta);
     }
 
     private async Task Prepare()
@@ -313,7 +319,8 @@ internal sealed partial class LandView : Node3D
 
         if (!IsShown)
         {
-            clothes.Undress();
+            crowd?.Dispose();
+            crowd = null;
             things?.Dispose();
             things = null;
         }

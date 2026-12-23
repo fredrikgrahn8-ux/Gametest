@@ -1,14 +1,68 @@
+using Gametest.Rules.Bodies;
 using Gametest.Rules.Protocol;
 using Godot;
 
 namespace Gametest.Client;
+
+/// <summary>What somebody does once, and is done with.</summary>
+[Flags]
+internal enum PersonAct
+{
+    None = 0,
+
+    /// <summary>Presses one of the abilities.</summary>
+    Press = 1,
+
+    /// <summary>Takes something up from the ground, or puts it there.</summary>
+    Stoop = 2,
+
+    /// <summary>Is struck.</summary>
+    Flinch = 4,
+}
 
 /// <summary>A player on the ground: a person (<see cref="PlaceholderBody"/>) with its player id above it.</summary>
 public partial class Player : Node3D
 {
     private PlaceholderBody? body;
 
-    public void ShowId(int playerId) => GetNode<Label3D>("Id").Text = $"player {playerId}";
+    private PersonAct acts;
+
+    public void ShowId(int playerId)
+    {
+        Number = playerId;
+        GetNode<Label3D>("Id").Text = $"player {playerId}";
+    }
+
+    /// <summary>The player's number.</summary>
+    internal int Number { get; private set; }
+
+    /// <summary>What the match knows that the player does. The plain body shows nothing of it: it is for the person that stands in its place in the highland's look.</summary>
+    internal PersonSeen Seen { get; set; }
+
+    /// <summary>Whom the player has marked, where this window knows it.</summary>
+    internal Player? Marks { get; set; }
+
+    /// <summary>The player does something once: it is shown at the next frame.</summary>
+    internal void Does(PersonAct act) => acts |= act;
+
+    /// <summary>Whether this was done since it was last asked.</summary>
+    internal bool Take(PersonAct act)
+    {
+        var has = acts.HasFlag(act);
+        acts &= ~act;
+        return has;
+    }
+
+    /// <summary>Whether the plain body is what is seen, and lives; it is so from the beginning.</summary>
+    internal bool IsPlain
+    {
+        get => Body.Visible;
+        set
+        {
+            Body.Visible = GetNode<Node3D>("Nose").Visible = value;
+            Body.ProcessMode = value ? ProcessModeEnum.Inherit : ProcessModeEnum.Disabled;
+        }
+    }
 
     /// <summary>The speed the body is shown at, in metres per second: its movement and pace follow it.</summary>
     public double ShownSpeed

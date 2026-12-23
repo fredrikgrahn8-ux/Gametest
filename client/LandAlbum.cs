@@ -2,6 +2,7 @@ using System.Globalization;
 using Gametest.Generators;
 using Gametest.Logic.Things;
 using Gametest.Rules;
+using Gametest.Rules.Bodies;
 using Gametest.Rules.Protocol;
 using Godot;
 
@@ -11,6 +12,9 @@ namespace Gametest.Client;
 /// Pictures and times of the match's highland without a match: <c>--land-album=&lt;folder&gt; --land-list=&lt;file&gt;</c>. A line makes a picture: <c>name look time weather x,z heading</c>, the place in metres as the
 /// rules have it, and the heading in degrees from north towards east, as a compass has it. After that can come <c>pitch=</c>, <c>distance=</c> and <c>aside=</c> for the match's own camera behind the player;
 /// <c>person=metres,metres</c> for another so far ahead and to the right; <c>silo=closed</c> or another state; <c>size=1920x1080</c>; <c>nobody</c>; and <c>measure</c>, which prints what a frame takes.
+/// What the people do is said with <c>does=Cuts,0.4,1</c> (what, how much of it is done, and whether it goes on), <c>other=</c> the same for the other, <c>act=Stoop</c>, <c>speed=</c>, <c>turn=</c> in degrees a second, <c>load=</c>, <c>tool=Torch</c>, <c>creeps</c>, <c>ready</c>
+/// and <c>aims</c>; <c>crowd=12</c> stands so many round the place; <c>view=round,metres,height,at</c> looks at the own player from so many degrees round its front, so far off and so high up, at a point so high, with so wide a lens if a fifth number says it; and <c>strip=seconds</c> makes eight
+/// pictures of so long a time, after <c>wait=</c> seconds.
 /// </summary>
 internal sealed partial class LandAlbum : Node3D
 {
@@ -29,6 +33,9 @@ internal sealed partial class LandAlbum : Node3D
     private readonly BorderView border = new() { Name = "Border" };
     private readonly LandView land;
     private readonly List<Player> people = [];
+    private readonly Dictionary<Player, Vector3> walks = [];
+    private float[]? view;
+    private float turns;
     private WorldEnvironment world = null!;
     private DirectionalLight3D sun = null!;
     private MatchLight light = null!;
@@ -71,9 +78,17 @@ internal sealed partial class LandAlbum : Node3D
             buoys.Refresh(camera.GlobalPosition, OnGround);
         }
 
+        foreach (var (player, way) in walks)
+        {
+            var at = player.Position + ((float)delta * way);
+            player.Position = at with { Y = ground.DrawnSurface(at.X, at.Z).Height };
+            player.RotateY(turns * (float)delta);
+        }
+
         if (people.Count > 0)
         {
             land.Follow(people, delta);
+            LookAtOwn();
         }
     }
 
@@ -125,15 +140,33 @@ internal sealed partial class LandAlbum : Node3D
         border.Replace(words.Contains("border") ? [Line(words)] : [], 1990, (x, z) => ground.Drawn(x, ground.DrawnHeight((int)(x * 100), (int)(z * 100)) + 0.04f, z));
         crates.ShowThings(new ThingsNear(++turn, Given(words, "things") == "none" ? [] : Things(words)), OnGround);
         land.Hurry(now.Day, now.Weather);
+        Do(words);
         for (var frame = 0; frame < FramesToSettle || !land.IsReady; frame++)
         {
             await ToSignal(tree, SceneTree.SignalName.ProcessFrame);
         }
 
-        await ToSignal(RenderingServer.Singleton, RenderingServerInstance.SignalName.FramePostDraw);
-        using (var picture = GetViewport().GetTexture().GetImage())
+        if (Given(words, "act") is { } act)
         {
-            picture.SavePng(path);
+            people[0].Does(Enum.Parse<PersonAct>(act));
+        }
+
+        await Wait(Number(Given(words, "wait") ?? "0"));
+        var pictures = Given(words, "strip") is { } seconds ? (Count: 8, Each: Number(seconds) / 7) : (Count: 1, Each: 0);
+        for (var i = 0; i < pictures.Count; i++)
+        {
+            await ToSignal(RenderingServer.Singleton, RenderingServerInstance.SignalName.FramePostDraw);
+            using var picture = GetViewport().GetTexture().GetImage();
+            picture.SavePng(pictures.Count > 1 ? path.Replace(".png", $"-{i}.png", StringComparison.Ordinal) : path);
+            await Wait(pictures.Each);
+        }
+
+        async Task Wait(double seconds)
+        {
+            for (var gone = 0.0; gone < seconds; gone += GetProcessDeltaTime())
+            {
+                await ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+            }
         }
 
         GD.Print($"land: saved {words[0]}");
@@ -141,6 +174,45 @@ internal sealed partial class LandAlbum : Node3D
         {
             await Measure(tree, words[0]);
         }
+    }
+
+    /// <summary>What the own player and the other do, by the words.</summary>
+    private void Do(string[] words)
+    {
+        walks.Clear();
+        view = Given(words, "view")?.Split(',').Select(n => (float)Number(n)).ToArray();
+        camera.Fov = view?.Length > 4 ? view[4] : 75;
+        var speed = Number(Given(words, "speed") ?? "0");
+        turns = Mathf.DegToRad((float)Number(Given(words, "turn") ?? "0"));
+        for (var i = 0; i < people.Count; i++)
+        {
+            var one = people[i];
+            var does = Given(words, i == 0 ? "does" : "other")?.Split(',');
+            one.ShownSpeed = speed;
+            one.Seen = new PersonSeen
+            {
+                Deed = does is null ? Deed.None : Enum.Parse<Deed>(does[0]), Share = does is null ? 0 : Number(does[1]), GoesOn = does is null || does[2] == "1", Creeps = words.Contains("creeps"), Ready = words.Contains("ready"),
+                Aims = words.Contains("aims"), Load = Number(Given(words, "load") ?? "0"), Hand = Given(words, "tool") is { } tool ? Enum.Parse<InHand>(tool) : InHand.Weapon,
+            };
+            if (speed > 0 || turns != 0)
+            {
+                walks[one] = -(float)speed * one.GlobalBasis.Z;
+            }
+        }
+    }
+
+    /// <summary>The camera before the own player, where <c>view=</c> has it.</summary>
+    private void LookAtOwn()
+    {
+        if (view is null)
+        {
+            return;
+        }
+
+        var (sin, cos) = MathF.SinCos(Mathf.DegToRad(view[0]));
+        var at = people[0].GlobalPosition;
+        var round = people[0].GlobalBasis * new Vector3(-sin, 0, -cos);
+        camera.LookAtFromPosition(at + (view[1] * round) + (view[2] * Vector3.Up), at + (view[3] * Vector3.Up), Vector3.Up);
     }
 
     /// <summary>The own player at a place and the match's camera behind it, and another where that is asked for.</summary>
@@ -157,9 +229,18 @@ internal sealed partial class LandAlbum : Node3D
             var (ahead, aside) = (Number(other[0]), Number(other[1]));
             Put(1, Number(at[0]) + (ahead * sin) + (aside * cos), Number(at[1]) + (ahead * cos) - (aside * sin), heading + 180 + (other.Length > 2 ? Number(other[2]) : 0), true);
         }
-        else if (people.Count > 1)
+
+        var crowd = int.Parse(Given(words, "crowd") ?? "0", CultureInfo.InvariantCulture);
+        for (var i = 2; i < crowd; i++)
         {
-            people[1].Visible = false;
+            // In an arc before the player, each looking somewhere.
+            var (out_, round) = (3.5 + (i % 4 * 2.6), (i - ((crowd + 1) / 2.0)) * 0.13);
+            Put(i, Number(at[0]) + (out_ * Math.Sin((heading * Math.PI / 180) + round)), Number(at[1]) + (out_ * Math.Cos((heading * Math.PI / 180) + round)), heading + (i * 67), true);
+        }
+
+        for (var i = other is null && crowd < 2 ? 1 : Math.Max(crowd, 2); i < people.Count; i++)
+        {
+            people[i].Visible = false;
         }
 
         // The rules' heading is from the drawn north that is the other way round: a compass is easier to write.
