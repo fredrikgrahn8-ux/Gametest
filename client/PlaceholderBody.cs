@@ -23,7 +23,13 @@ public partial class PlaceholderBody : Node3D
 {
     internal const string BodyPath = "res://placeholder/quaternius-body/body.gltf";
     internal const string LibraryPath = "res://placeholder/quaternius-body/locomotion.tres";
+    private const string Moves = "moves";
+    private const string MovesPath = "res://people/moves.res";
     private const string Transition = "Transition";
+
+    /// <summary>One knee on the ground, and the fall to the back, which one then lies on: of the two people alone.</summary>
+    internal const string Kneel = "Kneel";
+    internal const string Fall = "Death01";
 
     /// <summary>How long a change of clip cross-fades, in seconds.</summary>
     public const double FadeSeconds = 0.2;
@@ -49,6 +55,8 @@ public partial class PlaceholderBody : Node3D
     private FeetOnGround? feetOnGround;
     private IDrawnGround? ground;
     private bool feetOn;
+    private string? posed;
+    private AnimationNodeTransition? changes;
 
     // The clip, held near its switch points so a hovering speed does not cross-fade back and forth.
     private readonly GaitClipHold hold = new();
@@ -61,6 +69,29 @@ public partial class PlaceholderBody : Node3D
 
     /// <summary>The eyes and the lids of one who has them; null for today's figure.</summary>
     internal PersonFace? Face { get; private set; }
+
+    /// <summary>How one of the two people stands; null for today's figure.</summary>
+    internal Stance? Stance { get; private set; }
+
+    /// <summary>
+    /// A person who neither stands nor walks: <see cref="Kneel"/> or <see cref="Fall"/>, whatever the speed is; null for one who does. The clip then has the legs, and the ground does not.
+    /// </summary>
+    internal string? Posed
+    {
+        get => posed;
+        set
+        {
+            if (value == posed || tree is null || !Who.IsPerson)
+            {
+                return;
+            }
+
+            // It takes longer to get down on a knee than to change the pace.
+            changes!.XfadeTime = value == Fall ? 0.12 : 0.45;
+            posed = value;
+            tree.Set(TransitionRequest, value ?? Playing.Clip);
+        }
+    }
 
     /// <summary>The speed shown, in metres per second; the movement and its pace follow it from the next frame.</summary>
     public double ShownSpeed
@@ -133,11 +164,27 @@ public partial class PlaceholderBody : Node3D
             blend.ConnectNode(Transition, i, $"{clip}Rate");
         }
 
+        if (Who.IsPerson)
+        {
+            foreach (var pose in new[] { Kneel, Fall })
+            {
+                transition.AddInput(pose);
+                blend.AddNode(pose, new AnimationNodeAnimation { Animation = $"{Moves}/{pose}" }, new Vector2(0, transition.InputCount * 150));
+                blend.ConnectNode(Transition, transition.InputCount - 1, pose);
+            }
+        }
+
+        changes = transition;
         blend.ConnectNode("output", 0, Transition);
 
         // The tree is a child of the body's root, its root node (".."), so its tracks (%GeneralSkeleton:<bone>) resolve.
         tree = new AnimationTree { TreeRoot = blend };
         tree.AddAnimationLibrary("", GD.Load<AnimationLibrary>(LibraryPath));
+        if (Who.IsPerson)
+        {
+            tree.AddAnimationLibrary(Moves, GD.Load<AnimationLibrary>(MovesPath));
+        }
+
         body.AddChild(tree);
         // A transition has no input until one is asked for: without this the body stands in its rest pose.
         tree.Set(TransitionRequest, Playing.Clip);
@@ -157,7 +204,8 @@ public partial class PlaceholderBody : Node3D
     /// </summary>
     private void AddFeet(Skeleton3D skeleton)
     {
-        feetOnGround = new FeetOnGround { Name = "FeetOnGround", Ground = ground, Standing = this, Active = false };
+        Stance = Who.IsPerson ? new Stance() : null;
+        feetOnGround = new FeetOnGround { Name = "FeetOnGround", Ground = ground, Standing = this, Stance = Stance, Active = false };
         var legs = new TwoBoneIK3D { Name = "Legs", Active = false };
         var tilt = new FeetOnGround { Name = "FeetTilt", Lead = feetOnGround, Active = false };
         feetOnGround.Legs = legs;
@@ -192,7 +240,7 @@ public partial class PlaceholderBody : Node3D
     public override void _Process(double delta)
     {
         var camera = GetViewport().GetCamera3D();
-        var on = ground is not null
+        var on = ground is not null && posed is null
             && (camera is null || GlobalPosition.DistanceSquaredTo(camera.GlobalPosition) <= IkMetres * IkMetres);
         if (on != feetOn)
         {
@@ -233,6 +281,12 @@ public partial class PlaceholderBody : Node3D
         }
 
         var pick = hold.Pick(speed, LegLengthRatio, SprintStride);
+        Stance?.Stands = pick.Clip == Gait.Idle;
+        if (posed is not null)
+        {
+            return;
+        }
+
         if (pick == Playing)
         {
             return;
@@ -241,6 +295,7 @@ public partial class PlaceholderBody : Node3D
         tree.Set(Rates[pick.Clip], pick.PlayRate);
         if (pick.Clip != Playing.Clip)
         {
+            changes!.XfadeTime = FadeSeconds;
             tree.Set(TransitionRequest, pick.Clip);
         }
 

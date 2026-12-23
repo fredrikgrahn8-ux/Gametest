@@ -20,6 +20,9 @@ namespace Gametest.Client;
 /// first pass turns the <see cref="Legs"/> IK off until it is back on the ground, so its legs play as animated instead of
 /// stretching down to the ground.
 /// </para>
+/// <para>
+/// One who has a <see cref="Stance"/> also stands narrower than the clip has it, keeps each foot where it was set down (<see cref="StandingFeet"/>), and lets the hips down as far as is asked.
+/// </para>
 /// </summary>
 public partial class FeetOnGround : SkeletonModifier3D
 {
@@ -50,6 +53,9 @@ public partial class FeetOnGround : SkeletonModifier3D
     /// <summary>For the second pass: the first, whose wanted foot rotations it applies.</summary>
     public FeetOnGround? Lead { get; set; }
 
+    /// <summary>How one of the two people stands; null for today's figure, whose feet are where the clip has them.</summary>
+    internal Stance? Stance { get; set; }
+
     /// <summary>For the first pass: the IK that bends the legs, on only while the first pass places the feet.</summary>
     public SkeletonModifier3D? Legs { get; set; }
 
@@ -62,7 +68,7 @@ public partial class FeetOnGround : SkeletonModifier3D
 
         if (Lead is null)
         {
-            placed = Place(skeleton);
+            placed = Place(skeleton, delta);
             // Left on, the IK would bend the legs to where the targets were left, or down to the ground under a body in
             // the air.
             if (Legs is not null && placed != legsOn)
@@ -94,7 +100,7 @@ public partial class FeetOnGround : SkeletonModifier3D
     }
 
     /// <summary>The first pass; false if it placed nothing (no ground, no standing point, or a body in the air).</summary>
-    private bool Place(Skeleton3D skeleton)
+    private bool Place(Skeleton3D skeleton, double delta)
     {
         if (Ground is null || Standing is null || Targets[0] is null || Targets[1] is null)
         {
@@ -116,18 +122,26 @@ public partial class FeetOnGround : SkeletonModifier3D
         {
             var pose = skeleton.GetBoneGlobalPose(feet[i]);
             at[i] = toWorld * pose.Origin;
+        }
+
+        Span<float> turned = stackalloc float[2];
+        var raised = Stance?.Take(skeleton, hips, at, turned, delta) ?? 0;
+        for (var i = 0; i < 2; i++)
+        {
             (under[i], up[i]) = Ground.DrawnSurface(at[i].X, at[i].Z);
             // The foot keeps the movement's turn, tilted from flat onto the slope under it.
             var tilt = Tilt(up[i]);
-            wanted[i] = toSkeleton * tilt * toWorld.Basis * pose.Basis;
+            var basis = toWorld.Basis * skeleton.GetBoneGlobalPose(feet[i]).Basis;
+            wanted[i] = toSkeleton * tilt * (Stance is null ? basis : new Basis(Vector3.Up, turned[i]) * basis);
+            Stance?.Soles[i] = (new Vector3(at[i].X, under[i], at[i].Z), up[i], at[i].Y - standing);
         }
 
         var placement = FootPlacement.Place(standing, under[0], under[1]);
         var drop = (float)placement.HipDrop;
-        if (drop > 0)
+        if (drop > 0 || Stance is not null)
         {
             var parent = skeleton.GetBoneParent(hips);
-            var down = toSkeleton * new Vector3(0, -drop, 0);
+            var down = toSkeleton * (new Vector3(0, raised - drop, 0) + (Stance?.Aside ?? Vector3.Zero));
             if (parent >= 0)
             {
                 down = skeleton.GetBoneGlobalPose(parent).Basis.Inverse() * down;

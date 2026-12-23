@@ -59,6 +59,10 @@ public partial class BuoyView : Node3D
         }
     }
 
+    /// <summary>The posts: whoever draws them in another form does it in their places, and hides the post, but not the top, by its layers.</summary>
+    internal IEnumerable<(Node3D Root, MeshInstance3D Post, bool IsLit)> Posts =>
+        posts.Values.Select(p => (p.Root, p.Root.GetNode<MeshInstance3D>("Post"), ReferenceEquals(p.Top.MaterialOverride, LitMaterial)));
+
     /// <summary>Takes the newest own notices; a buoy missing from them does not notice.</summary>
     public void Show(You you)
     {

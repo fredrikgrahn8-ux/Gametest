@@ -264,7 +264,7 @@ public class BotTallyTests
         var record = new BotRecord(7, new DateTimeOffset(2026, 12, 17, 13, 0, 0, 500, TimeSpan.FromHours(1)), T + TimeSpan.FromSeconds(60), 4);
 
         Assert.Equal(
-            """{"player":7,"welcomedAt":"2026-12-17T12:00:00.5000000Z","leftAt":"2026-12-17T12:01:00.0000000Z","handOvers":4,"putBacks":0,"cheater":false,"carried":"-","pickUps":0,"gives":0,"putDowns":0,"refusals":0}""",
+            """{"player":7,"welcomedAt":"2026-12-17T12:00:00.5000000Z","leftAt":"2026-12-17T12:01:00.0000000Z","handOvers":4,"handOversCarrying":0,"putBacks":0,"cheater":false,"carried":"-","pickUps":0,"gives":0,"putDowns":0,"refusals":0,"falls":[]}""",
             BotTally.ToLine(record));
     }
 
@@ -482,10 +482,16 @@ public class BotTallyTests
 
     private static ThingSeen Crate(int id) => new(id, 0, 0, CrateRecipeWire.Of(Gametest.Logic.Things.CrateRecipe.First));
 
-    private static BotTally CrateBot(int index, int player = 7)
+    // With picture, the bot has had an empty things picture by 1 s; without, none ever came.
+    private static BotTally CrateBot(int index, int player = 7, bool picture = true)
     {
         var tally = new BotTally(index, WalkPattern.Crowd, T, crates: true);
         tally.Take(WelcomeAt(player, 0), T);
+        if (picture)
+        {
+            tally.Take(new ThingsNear(1, []), T + S(1));
+        }
+
         return tally;
     }
 
@@ -586,7 +592,7 @@ public class BotTallyTests
         var tally = CrateBot(0);
         tally.Actions(T + S(2), 8);
         tally.Take(new BackpackNow([Crate(3)], 0), T + S(2.2));
-        tally.Take(Chunk(150, new Moved(9, new State(0, 0, 0))), T + S(5));
+        tally.Take(Chunk(150, new Moved(9, new State(0, 0, 0))), T + S(5.5));
 
         Assert.Equal([new GiveThing(0, 8)], tally.Actions(T + S(6), 8));
     }
@@ -615,6 +621,84 @@ public class BotTallyTests
         Assert.Empty(empty.Actions(T + S(45), 0));
         empty.Take(new BackpackNow([Crate(5)], 0), T + S(46));
         Assert.Empty(empty.Actions(T + S(47), 0));
+    }
+
+    private static void WorldStateAt(BotTally tally, uint turn, double seconds) =>
+        tally.Take(Chunk(turn, new Moved(9, new State(0, 0, 0))), T + S(seconds));
+
+    [Fact]
+    public void ACarrierInAFallPutsItsCrateDownOnce()
+    {
+        var tally = CrateBot(1);
+        tally.Take(new BackpackNow([Crate(3)], 0), T + S(7));
+        WorldStateAt(tally, 100, 20.0);
+
+        Assert.Empty(tally.Actions(T + S(20.9), 0));
+        Assert.Equal([new PutDown(0)], tally.Actions(T + S(21.0), 0));
+        Assert.Empty(tally.Actions(T + S(22), 0));
+        WorldStateAt(tally, 101, 28);
+        WorldStateAt(tally, 102, 30);
+        Assert.Empty(tally.Actions(T + S(30.9), 0));
+        Assert.Equal([new PutDown(0)], tally.Actions(T + S(31), 0));
+        Assert.Equal(2, tally.PutDowns);
+    }
+
+    [Fact]
+    public void ABotCarryingNothingPutsNothingDownInAFall()
+    {
+        var tally = CrateBot(1);
+        WorldStateAt(tally, 100, 20);
+
+        Assert.Empty(tally.Actions(T + S(25), 0));
+        Assert.Equal(0, tally.PutDowns);
+    }
+
+    [Fact]
+    public void ALampBotPutsNothingDownInAFall()
+    {
+        var tally = SeeingBot(1, Seen(18, 0, Gametest.Logic.Things.CellThings.Pack));
+        tally.Actions(T + S(2), 0);
+        tally.Take(new BackpackNow([Crate(3)], 0), T + S(2.5));
+        WorldStateAt(tally, 100, 20);
+
+        Assert.Empty(tally.Actions(T + S(25), 0));
+        Assert.Equal(0, tally.PutDowns);
+    }
+
+    [Fact]
+    public void NoPutDownBeforeTheFirstWorldState()
+    {
+        var tally = CrateBot(1);
+        tally.Take(new BackpackNow([Crate(3)], 0), T + S(7));
+
+        Assert.Empty(tally.Actions(T + S(30), 0));
+        Assert.Equal(0, tally.PutDowns);
+    }
+
+    [Fact]
+    public void AHandOverWhileCarryingIsCounted()
+    {
+        var tally = new BotTally(0, WalkPattern.Cross, T);
+        tally.Take(WelcomeAt(7, 0), T);
+        tally.Take(new TestInfo(1, Line(0)), T);
+        tally.Take(new TestInfo(2, Line(0)), T);
+        tally.Take(new BackpackNow([Crate(3)], 0), T + S(1));
+        tally.Take(new TestInfo(1, Line(0)), T + S(2));
+
+        Assert.Equal(1, tally.HandOversCarrying);
+        Assert.Equal(1, tally.Record(T).HandOversCarrying);
+        Assert.Equal(2, tally.Record(T).HandOvers);
+    }
+
+    [Fact]
+    public void TheRecordLineCarriesTheHandOversCarrying()
+    {
+        var record = new BotRecord(7, T, T + S(60), 6) { HandOversCarrying = 4 };
+
+        Assert.Equal(4, BotTally.ParseLine(BotTally.ToLine(record)).HandOversCarrying);
+        Assert.Equal(record, BotTally.ParseLine(BotTally.ToLine(record)));
+        Assert.Contains("\"handOvers\":6,\"handOversCarrying\":4,", BotTally.ToLine(record));
+        Assert.Equal(0, BotTally.ParseLine("""{"player":7,"welcomedAt":"2026-12-17T12:00:00Z","leftAt":"2026-12-17T12:01:00Z","handOvers":4}""").HandOversCarrying);
     }
 
     [Fact]
@@ -702,5 +786,211 @@ public class BotTallyTests
     public void AMalformedCarriedIsRefused(string line)
     {
         Assert.Throws<FormatException>(() => BotTally.ParseLine(line));
+    }
+
+    private static ThingSeen Seen(int id, int xCm, Gametest.Logic.Things.CrateRecipe recipe) => new(id, xCm, 0, CrateRecipeWire.Of(recipe));
+
+    private static BotTally SeeingBot(int index, params ThingSeen[] things)
+    {
+        var tally = CrateBot(index);
+        tally.Take(new ThingsNear(1, things), T + S(1));
+        return tally;
+    }
+
+    [Fact]
+    public void AnyBotThatSeesAPackAtItsPlacePicksItUpAndKeepsTheLampOn()
+    {
+        foreach (var index in new[] { 0, 1, 2, 7 })
+        {
+            var tally = SeeingBot(index, Seen(4, 0, Gametest.Logic.Things.CrateRecipe.First), Seen(18, 0, Gametest.Logic.Things.CellThings.Pack));
+
+            Assert.False(tally.Next(T + S(2.9))!.Lamp);
+            Assert.Equal([new PickUp(18)], tally.Actions(T + S(2), 8));
+            tally.Take(new BackpackNow([Crate(18)], 0), T + S(2.2));
+            Assert.False(tally.Next(T + S(2.9))!.Lamp);
+            Assert.True(tally.Next(T + S(3))!.Lamp);
+            Assert.True(tally.Next(T + S(30))!.Lamp);
+            Assert.Empty(tally.Actions(T + S(6), 8));
+            Assert.Empty(tally.Actions(T + S(45), 8));
+            Assert.Equal(1, tally.PickUps);
+            Assert.Equal(0, tally.Gives);
+            Assert.Equal(0, tally.PutDowns);
+        }
+    }
+
+    [Fact]
+    public void ACassetteCountsAsACellAndTheNearestIsChosen()
+    {
+        var tally = SeeingBot(1, Seen(19, 40, Gametest.Logic.Things.CellThings.Cassette), Seen(18, 30, Gametest.Logic.Things.CellThings.Pack));
+
+        Assert.Equal([new PickUp(18)], tally.Actions(T + S(2), 8));
+    }
+
+    [Fact]
+    public void AnEvenBotThatSeesOnlyCratesPicksTheNearestAndNeverLightsTheLamp()
+    {
+        var tally = SeeingBot(2, Seen(4, 0, Gametest.Logic.Things.CrateRecipe.First));
+
+        Assert.Equal([new PickUp(0)], tally.Actions(T + S(2), 8));
+        Assert.False(tally.Next(T + S(30))!.Lamp);
+    }
+
+    [Fact]
+    public void AnOddBotThatSeesOnlyCratesSendsNothing()
+    {
+        var tally = SeeingBot(1, Seen(4, 0, Gametest.Logic.Things.CrateRecipe.First));
+
+        Assert.Empty(tally.Actions(T + S(2), 8));
+        Assert.False(tally.Next(T + S(30))!.Lamp);
+    }
+
+    [Fact]
+    public void ACellBeyondTheOwnPlaceIsIgnored()
+    {
+        var tally = SeeingBot(1, Seen(18, CrateSchedule.CellAtPlaceCm + 1, Gametest.Logic.Things.CellThings.Pack));
+        var even = SeeingBot(0, Seen(18, CrateSchedule.CellAtPlaceCm + 1, Gametest.Logic.Things.CellThings.Pack));
+
+        Assert.Empty(tally.Actions(T + S(2), 8));
+        Assert.Equal([new PickUp(0)], even.Actions(T + S(2), 8));
+        Assert.False(tally.Next(T + S(30))!.Lamp);
+    }
+
+    [Fact]
+    public void APackOnTheNeighbouringPlaceIsNotTakenForTheLamp()
+    {
+        var odd = SeeingBot(1, Seen(18, 100, Gametest.Logic.Things.CellThings.Pack));
+        var even = SeeingBot(2, Seen(18, 100, Gametest.Logic.Things.CellThings.Pack));
+
+        Assert.Empty(odd.Actions(T + S(2), 8));
+        Assert.Equal([new PickUp(0)], even.Actions(T + S(2), 8));
+        Assert.False(odd.Next(T + S(30))!.Lamp);
+        Assert.False(even.Next(T + S(30))!.Lamp);
+    }
+
+    [Fact]
+    public void WithNoThingsPictureTheOldBehaviourHolds()
+    {
+        Assert.Equal([new PickUp(0)], CrateBot(0, picture: false).Actions(T + S(3), 8));
+        Assert.Empty(CrateBot(1, picture: false).Actions(T + S(3), 8));
+        Assert.False(CrateBot(1, picture: false).Next(T + S(30))!.Lamp);
+    }
+
+    [Fact]
+    public void AThingsPictureThatComesAfterThePickUpTimeIsWaitedFor()
+    {
+        var tally = CrateBot(1, picture: false);
+
+        Assert.Empty(tally.Actions(T + S(2), 8));
+        Assert.Empty(tally.Actions(T + S(2.4), 8));
+        tally.Take(new ThingsNear(1, [Seen(18, 0, Gametest.Logic.Things.CellThings.Pack)]), T + S(2.5));
+        Assert.Equal([new PickUp(18)], tally.Actions(T + S(2.5), 8));
+        Assert.Empty(tally.Actions(T + S(2.6), 8));
+        Assert.False(tally.Next(T + S(2.9))!.Lamp);
+        Assert.True(tally.Next(T + S(3))!.Lamp);
+        Assert.Equal(1, tally.PickUps);
+    }
+
+    [Fact]
+    public void WithNoThingsPictureByTheWalkStartTheOldBehaviourHolds()
+    {
+        var even = CrateBot(0, picture: false);
+        var odd = CrateBot(1, picture: false);
+
+        Assert.Empty(even.Actions(T + S(2.9), 8));
+        Assert.Equal([new PickUp(0)], even.Actions(T + CrateSchedule.WalkFrom, 8));
+        Assert.Empty(odd.Actions(T + S(2.9), 8));
+        Assert.Empty(odd.Actions(T + CrateSchedule.WalkFrom, 8));
+        Assert.False(odd.Next(T + S(30))!.Lamp);
+    }
+
+    [Fact]
+    public void AnEvenBotWithAPictureBeforeThePickUpTimeActsAtThePickUpTimeAsBefore()
+    {
+        var tally = SeeingBot(2, Seen(4, 0, Gametest.Logic.Things.CrateRecipe.First));
+
+        Assert.Equal([new PickUp(0)], tally.Actions(T + CrateSchedule.PickUpAt, 8));
+        Assert.Empty(tally.Actions(T + S(3), 8));
+    }
+
+    [Fact]
+    public void NoBotWantsTheLampWithoutCrates()
+    {
+        var tally = new BotTally(1, WalkPattern.Crowd, T);
+        tally.Take(WelcomeAt(7, 0), T);
+        tally.Take(new ThingsNear(1, [Seen(18, 0, Gametest.Logic.Things.CellThings.Pack)]), T + S(1));
+
+        Assert.Empty(tally.Actions(T + S(2), 8));
+        Assert.False(tally.Next(T + S(30))!.Lamp);
+    }
+
+    [Fact]
+    public void AnEvenBotStillGivesAndPutsDown()
+    {
+        var tally = CrateBot(0);
+        tally.Actions(T + S(2), 8);
+        tally.Take(new BackpackNow([Crate(3)], 0), T + S(2.2));
+
+        Assert.Equal([new GiveThing(0, 8)], tally.Actions(T + S(6), 8));
+        Assert.Equal([new PutDown(0)], tally.Actions(T + S(45), 8));
+    }
+
+    private static BotTally FallenTally()
+    {
+        var tally = new BotTally(0, WalkPattern.Crowd, T);
+        tally.Take(WelcomeAt(7, 0), T);
+        tally.Take(new TestInfo(2, []), T);
+        var crate = new ThingSeen(3, 0, 0, CrateRecipeWire.Of(Gametest.Logic.Things.CrateRecipe.First));
+        tally.Take(new BackpackNow([crate], 0), T + TimeSpan.FromSeconds(1));
+        uint turn = 1;
+        for (var ms = 0; ms <= 2000; ms += 100)
+        {
+            tally.Take(new Positions(turn++, [new Moved(9, new State(2, 0, 0))]), T + TimeSpan.FromMilliseconds(ms));
+        }
+
+        for (var ms = 5100; ms <= 10000; ms += 100)
+        {
+            if (ms == 6000)
+            {
+                tally.Take(new BackpackNow([crate], 0), T + TimeSpan.FromSeconds(6));
+            }
+
+            tally.Take(new Positions(turn++, [new Moved(9, new State(2, 0, 0))]), T + TimeSpan.FromMilliseconds(ms));
+        }
+
+        return tally;
+    }
+
+    [Fact]
+    public void ATallyRecordsItsFall()
+    {
+        var record = FallenTally().Record(T + TimeSpan.FromSeconds(10));
+
+        var fall = Assert.Single(record.Falls);
+        Assert.Equal(new Fall(T + TimeSpan.FromSeconds(2), 3100, 2, [3], [3], true), fall);
+    }
+
+    [Fact]
+    public void AFallRoundTripsThroughTheRecordLine()
+    {
+        var record = FallenTally().Record(T + TimeSpan.FromSeconds(10));
+
+        var line = BotTally.ToLine(record);
+
+        Assert.Contains("\"falls\":[{\"from\":", line, StringComparison.Ordinal);
+        Assert.Equal(record, BotTally.ParseLine(line));
+        Assert.Single(BotTally.ParseLine(line).Falls);
+    }
+
+    [Fact]
+    public void AnOlderLineWithoutFallsHasNone()
+    {
+        var record = new BotRecord(7, T, T + TimeSpan.FromSeconds(5), 2, 1, false);
+        var line = BotTally.ToLine(record);
+        var older = line[..line.IndexOf(",\"falls\"", StringComparison.Ordinal)] + "}";
+
+        var parsed = BotTally.ParseLine(older);
+
+        Assert.Empty(parsed.Falls);
+        Assert.Equal(record, parsed);
     }
 }

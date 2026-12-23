@@ -5,7 +5,7 @@ public class HighlandGrassTests
     private static readonly HighlandField Chance = new(HighlandGround.TrialSeed);
     private static readonly HighlandGround Ground = new(HighlandGround.TrialSeed);
     private static readonly HighlandMesh Mesh = new(Ground);
-    private static readonly HighlandCover Cover = new(Mesh, Chance, new HighlandMarks(Chance));
+    private static readonly HighlandCover Cover = new(Mesh, Chance, new HighlandMarks(Chance, HighlandYard.Bench));
     private static readonly IReadOnlyList<HighlandTufts> Sown = HighlandGrass.Sow(Mesh, Cover, Chance, HighlandGround.TrialSeed);
 
     private static IEnumerable<(double X, double Y, double Z, double High, double Order)> Tufts(HighlandTufts cell) => Enumerable.Range(0, cell.Count)

@@ -118,4 +118,14 @@ public class HandOverHoldTests
         Assert.Equal(handOver, hold.HandOverOf(4));
         Assert.Null(hold.HandOverOf(5));
     }
+
+    [Fact]
+    public void TargetsListsEachHeldPlayerWithItsTarget()
+    {
+        var hold = new HandOverHold();
+        hold.Hold(3, For(5), 5, 100);
+        hold.Hold(2, For(4), 3, 100);
+
+        Assert.Equal([new InTransit(4, 2), new InTransit(5, 3)], hold.Targets);
+    }
 }

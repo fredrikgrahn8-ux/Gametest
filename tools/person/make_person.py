@@ -20,7 +20,7 @@ SPEC = json.load(open(ARGS[0]))[ARGS[2]]
 REF = {k.lower(): Vector(v) for k, v in json.load(open(ARGS[1])).items()}
 WHO, OUT = ARGS[2], ARGS[3]
 # Triangles of the parts near by, a little farther off, and in the one form for far away. The face is worth most, then the hands.
-BUDGET = {"Head": (3650, 1150, 230), "Hands": (1650, 420, 90), "Undersuit": (4200, 1050, 330), "Hair": (1050, 300, 90), "Eyes": (232, 40, 0)}
+BUDGET = {"Head": (3650, 1150, 230), "Hands": (1650, 420, 90), "Undersuit": (4300, 1100, 330), "Hair": (700, 260, 90), "Eyes": (232, 40, 0)}
 LIDS = {"l": "left", "r": "right"}
 LID_KEYS = {}
 
@@ -578,6 +578,15 @@ def split(o, names, first, other):
 
 
 headpart, hands = split(skin, ["head", "neck_01", "spine_03", "clavicle_l", "clavicle_r"], "Head", "Hands")
+# Under the collar and the cuffs the skin is drawn in, so that it does not come out through the wool when the neck or the wrist bends.
+for o, places_ in ((headpart, [(neck.lerp(skull, 0.42), up)]), (hands, [(head_of(f"hand_{s}"), (head_of(f"hand_{s}") - head_of(f"lowerarm_{s}")).normalized()) for s in "lr"])):
+    for v in o.data.vertices:
+        place, out_ = min(places_, key=lambda q: (q[0] - v.co).length)
+        far = (v.co - place).dot(out_)
+        deep = min(max((-far - (0.016 if o is headpart else 0.016)) / 0.012, 0), 1)
+        if deep:
+            axis = place + out_ * far
+            v.co += (axis - v.co).normalized() * (0.005 if o is headpart else 0.007) * deep
 
 
 # ---- one picture for the head and the hands, of what they need of the one for the whole body.
@@ -726,6 +735,11 @@ def follow(o, source="HeadHigh"):
                 (o.vertex_groups.get(name) or o.vertex_groups.new(name=name)).add([v.index], g.weight, "REPLACE")
 
 
+def follow_head(o):
+    follow(o)
+    return o
+
+
 def rigid(o, name):
     o.vertex_groups.new(name=name).add(range(len(o.data.vertices)), 1, "REPLACE")
     return o
@@ -782,25 +796,21 @@ def join(pieces, name):
     return pieces[0]
 
 
+EARS = np.array([v.co[:] for v in high.data.vertices if any(q.group == high.vertex_groups["ears"].index and q.weight > 0.5 for q in v.groups)])
+
+
 def hair_of(level):
-    count = BUDGET["Hair"][level]
-    made = []
-    loose = []
+    made, laid = [], []
     if level < 2:
-        loose.append(rigid(hairs.tufts(scalp, TREES["HeadHigh"], {**SPEC["hair"], "tufts": SPEC["hair"]["tufts"][::1 + 2 * level]}, bpy.context.collection, rng), "head"))
+        laid.append(follow_head(hairs.locks(scalp, TREES["HeadHigh"], EARS, SPEC["hair"], bpy.context.collection, np.random.default_rng(7), 1.0 if level == 0 else 0.16)))
     if level == 0:
-        loose.append(lashes())
+        laid.append(lashes())
     if SPEC["hair"]["kind"] == "tied":
-        k = rigid(hairs.knot(scalp, TREES["HeadHigh"], SPEC["hair"], bpy.context.collection), "head")
-        if level:
-            thin(k, 60 if level == 1 else 24)
-        loose.append(k)
-    left = count - sum(triangles(q) for q in loose)
-    kept = SPEC["hair"]["shells"] if level == 0 else [(1.0, 1.0)]
-    for q in hairs.shells(scalp, high, {**SPEC["hair"], "shells": kept}, bpy.context.collection, left):
+        made.append(rigid(hairs.coil(scalp, TREES["HeadHigh"], SPEC["hair"], bpy.context.collection, *((7, 30) if level == 0 else (4, 11) if level == 1 else (3, 6))), "head"))
+    for q in hairs.shells(scalp, high, {**SPEC["hair"], "shells": SPEC["hair"]["shells"] if level == 0 else [(1.0, 1.0)]}, bpy.context.collection, BUDGET["Hair"][level]):
         follow(q)
-        made.append(q)
-    return join(made + loose, "Hair" + str(level or ""))
+        made.insert(0, q)
+    return join(made + laid, "Hair" + str(level or ""))
 
 
 # ---- fewer triangles, and the light of the whole form on them.
@@ -839,7 +849,7 @@ def weigh_suit(at):
     collar = np.linalg.norm(at - np.array(neck.lerp(skull, 0.42)[:]), axis=1) / 0.11
     seat = np.min([np.linalg.norm((at - np.array(head_of(f"thigh_{s}")[:]) - [0, 0.09, -0.09]) / [0.10, 0.07, 0.12], axis=1) for s in "lr"], 0)
     chest = np.min([np.linalg.norm((at - np.array(head_of("spine_03")[:]) - [x, -0.11, 0.03]) / 0.09, axis=1) for x in (-0.08, 0.08)], 0)
-    seat = np.minimum(seat, chest)
+    seat = np.minimum(np.minimum(seat, chest), np.linalg.norm(at - np.array(neck.lerp(skull, 0.42)[:]), axis=1) / 0.085)
     return (0.15 + 0.35 * np.clip((np.minimum(near, collar) - 0.8) / 0.5, 0, 1)) * (0.15 + 0.85 * np.clip((seat - 0.8) / 0.4, 0, 1))
 
 

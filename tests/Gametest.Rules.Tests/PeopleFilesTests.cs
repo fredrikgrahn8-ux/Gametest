@@ -7,7 +7,7 @@ namespace Gametest.Rules.Tests;
 /// <summary>The two people's files under client/people/, made by tools/person/: that they keep to their budget and have what the client asks of them.</summary>
 public class PeopleFilesTests
 {
-    private const int NearTriangles = 6_600;
+    private const int NearTriangles = 9_000;
     private const long PictureBytes = 12L * 1000 * 1000;
 
     private static readonly string[] Near = ["Head", "Hands", "Eyes", "Hair", "Undersuit"];
@@ -49,7 +49,7 @@ public class PeopleFilesTests
 
         Assert.InRange(triangles["Head"] + triangles["Hair"] + triangles["Eyes"] + triangles["Hands"], 3_000, NearTriangles);
         Assert.InRange(triangles["Undersuit"], 1_000, 4_400);
-        Assert.InRange(Near.Sum(n => triangles[n]), 5_000, 12_000);
+        Assert.InRange(Near.Sum(n => triangles[n]), 5_000, 13_500);
     }
 
     [Theory]

@@ -1,3 +1,4 @@
+using Gametest.Generators;
 using Gametest.Rules.Bodies;
 using Godot;
 using Num = System.Numerics;
@@ -76,7 +77,7 @@ internal sealed class CarbineHold
     /// <summary>Settles both palms on the carbine, closes the fingers, and works out each pose; given up when it is no longer wanted.</summary>
     public CarbineHold(BodyAtRest body, HandShape right, HandShape left, HeldForm carbine, CancellationToken unwanted)
     {
-        (this.body, this.right, this.left, this.carbine, this.unwanted) = (body, right, left, carbine, unwanted);
+        (this.body, this.right, this.left, this.carbine, this.unwanted) = (body, right.In(carbine.Handling.IsTurned), left, carbine, unwanted);
 
         // One hand has nothing to do with the other, so they are laid side by side.
         var (rightHand, leftHand) = (default(RightHand), default(LeftHand));
@@ -101,6 +102,9 @@ internal sealed class CarbineHold
         stances = [.. Enum.GetValues<HoldPose>().Select(pose => WorkOut(PoseWish.Of(pose).With(carbine.Handling)))];
     }
 
+    /// <summary>The right hand as it is laid on this weapon.</summary>
+    public HandShape Right => right;
+
     /// <summary>The right eye from the head's joint.</summary>
     public Vector3 RightEye => HandShape.ToGodot(body.Measures.RightEye);
 
@@ -124,6 +128,9 @@ internal sealed class CarbineHold
 
     /// <summary>The frozen points that the palms hold.</summary>
     public (Num.Vector3 Right, Num.Vector3 Left) Points => (carbine.Grip, carbine.Support);
+
+    /// <summary>Where the library has the arms in this hold, pose by pose.</summary>
+    public IReadOnlyList<Gametest.Generators.ArmPose> Arms => carbine.Handling.Arms;
 
     public WeaponStance this[HoldPose pose] => stances[(int)pose];
 
@@ -169,7 +176,7 @@ internal sealed class CarbineHold
     /// </summary>
     private RightHand LayRight()
     {
-        const float turned = 0.1f;
+        var turned = -carbine.Handling.WristOut;
         var raised = carbine.Handling.FingersUp;
         var down = carbine.GripDown;
         var forward = Num.Vector3.Normalize(Num.Vector3.Cross(Num.Vector3.UnitZ, down));
@@ -195,8 +202,7 @@ internal sealed class CarbineHold
     /// <summary>The left hand under the handguard, from its left: the fingers up its right side and the thumb up its left.</summary>
     private LeftHand LayLeft()
     {
-        const float across = 0.95f;
-        const float tipped = 0.3f;
+        var (across, tipped) = (left.Measures.LeftAcross, left.Measures.LeftTipped);
         var (sin, cos) = MathF.SinCos(across);
         var guard = carbine.Near(carbine.Support, NearHandMetres);
         var wrist = left.Settle(carbine.Support, new Num.Vector3(cos, 0, sin), new Num.Vector3(0, MathF.Cos(tipped), MathF.Sin(tipped)), guard);
@@ -280,12 +286,16 @@ internal sealed class CarbineHold
     {
         var trigger = carbine.Near(carbine.Grip, NearHandMetres, "trigger");
         var others = carbine.Near(carbine.Grip, NearHandMetres, but: "trigger");
+        // The weapon says how far that finger is bent in at its root for this hold, and the body how far its own is from today's figure's there.
+        var measures = right.Measures;
+        float[] from = [carbine.Handling.TriggerIn + (measures.TriggerFrom[0] - WeaponHandling.Usual.TriggerIn), .. measures.TriggerFrom.Skip(1)];
+        float[] to = [.. measures.TriggerTo];
         return Enumerable.Range(-3, 10)
             .Select(i =>
             {
                 unwanted.ThrowIfCancellationRequested();
                 var turn = new Quaternion(Vector3.Forward, lean + (0.04f * i));
-                return (turn, bends: right.CloseOne(HandShape.Forefinger, wrist, trigger, turn, [.. body.Measures.TriggerFrom], [.. body.Measures.TriggerTo]));
+                return (turn, bends: right.CloseOne(HandShape.Forefinger, wrist, trigger, turn, from, to));
             })
             .MaxBy(t => right.FromForm(HandShape.Forefinger, wrist, others, carbine.IsWithin, t.turn, t.bends).Min());
     }

@@ -14,10 +14,11 @@ fi
 pr="$1"
 server="$2"
 seconds="${3:-10}"
-if [[ "$server" != 1 ]] && [[ "$server" != 2 ]]; then
-    echo "the server is 1 or 2, not '$server'" >&2
+if ! [[ "$server" =~ ^[0-9]+$ ]]; then
+    echo "the server is a number (1 or 2, or up to 3 in the full form), not '$server'" >&2
     exit 1
 fi
+server=$((10#$server))
 if ! [[ "$seconds" =~ ^[0-9]+$ ]]; then
     echo "the seconds are a whole number, not '$seconds'" >&2
     exit 1
@@ -37,13 +38,17 @@ if ! sha="$(gh api "repos/$repo/pulls/$pr" --jq .head.sha 2>/dev/null)" || [[ -z
     exit 1
 fi
 
-dir="$HOME/.cache/gametest/cluster/$sha"
-if [[ ! -f "$dir/compose.yml" ]]; then
-    echo "the cluster of pull request #$pr (commit ${sha:0:7}) is not here; start it first with: tools/cluster.sh $pr" >&2
-    exit 1
-fi
+# shellcheck source=cell-server-lookup.sh
+source "$(dirname "${BASH_SOURCE[0]}")/cell-server-lookup.sh"
+
+find_running_cluster "$pr"
 
 cd "$dir"
+read_form
+check_server "$server"
+service="cellserver-$server"
+container_of "$service" || exit 1
+
 # Only what the cluster says from here on is printed, not the lines of an earlier freeze.
 since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 echo "freezing cellserver-$server for $seconds s"
@@ -66,5 +71,5 @@ paused=0
 echo "cellserver-$server woke up; waiting 5 s"
 sleep 5
 
-docker compose logs --no-color --since "$since" servicehost gateway cellserver-1 cellserver-2 \
+docker compose logs --no-color --since "$since" $log_services gateway $cell_services \
     | grep -E 'fencing number|silent|moved|took up|replaced' || true

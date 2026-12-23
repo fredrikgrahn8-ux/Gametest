@@ -327,6 +327,77 @@ internal static class CarbineShapes
             cornerSteps == 2 ? CoarseCrease : Crease,
             capsFromMiddle: cornerSteps > 2);
 
+    /// <summary>
+    /// A place on a rounded box that may go any way, as a magazine does: its middle, how long it is one way and how wide the other, and how round its corners are.
+    /// </summary>
+    internal readonly record struct Ring(Vec At, double Long, double Wide, double Radius);
+
+    /// <summary>A solid through such places, whose length and width lie these ways, each of length 1.</summary>
+    internal static Mesh Boxed(Vec fore, Vec side, int cornerSteps, params IReadOnlyList<Ring> rings) => Boxed(_ => (fore, side), cornerSteps, rings);
+
+    /// <summary>The same where they turn from place to place.</summary>
+    internal static Mesh Boxed(Func<int, (Vec Fore, Vec Side)> ways, int cornerSteps, params IReadOnlyList<Ring> rings) =>
+        Loft.Between(
+            [.. rings.Select((r, i) => new Frame(
+                At(r.At.X, r.At.Y, r.At.Z), ways(i).Side.ToVector3(), ways(i).Fore.ToVector3(),
+                Profiles.RoundedRectangle(M(r.Wide), M(r.Long), M(r.Radius), r.Radius > 0 ? cornerSteps : 1)))],
+            cornerSteps == 2 ? CoarseCrease : Crease,
+            capsFromMiddle: cornerSteps > 2);
+
+    /// <summary>
+    /// Slits in the side of a magazine, one for each of so many cartridges that lie along the bore over each other: a dark field with a rim and a bar between every two, and in each slit the case behind it. A place is so
+    /// far along the row, so far ahead of its middle and so far out from the magazine's middle.
+    /// </summary>
+    internal static (IEnumerable<Mesh> Rim, IEnumerable<Mesh> Cases) Slits(Func<double, double, double, Vec> place, double first, double pitch, int count, double half, double skin)
+    {
+        // Forward, along the row and outwards.
+        Mesh Bar(double from, double to, double back, double ahead, double inner, double outer)
+        {
+            var (fore, outwards) = ((place(first, 1, 0) - place(first, 0, 0)).Unit(), (place(first, 0, 1) - place(first, 0, 0)).Unit());
+            Ring At(double along) => new(place(along, (back + ahead) / 2, (inner + outer) / 2), ahead - back, outer - inner, 0);
+            return Boxed(fore, outwards, 1, At(from), At(to));
+        }
+
+        var end = first + count * pitch;
+        return (
+            [
+                Bar(first - 1, end + 1, -half, half, skin - 4, skin + 0.3), Bar(first - 2, end + 2, -half - 2, 1 - half, skin - 3, skin + 1.9), Bar(first - 2, end + 2, half - 1, half + 2, skin - 3, skin + 1.9),
+                .. Enumerable.Range(0, count + 1).Select(i => first + i * pitch).Select(at => Bar(at - 1.2, at + 1.2, 0.4 - half, half - 0.4, skin - 3, skin + 1.6)),
+            ],
+            Enumerable.Range(0, count).Select(i => place(first + (i + 0.5) * pitch, 0, skin - 3.9)).Select(at => Round(Axis.X, (at.X, at.Y, at.Z), 8, (0.2 - half, 5), (half - 0.2, 5))));
+    }
+
+    /// <summary>
+    /// The mouth of a well, as a tube that a magazine goes into: along a way, from one distance to another, with a lip of such a height round its outer end that stands out by so much.
+    /// </summary>
+    internal static Mesh Lipped(Vec fore, Vec side, Func<double, Vec> way, double from, double to, double lip, double proud, Ring size)
+    {
+        Ring At(double far, double more) => new(way(far), size.Long + 2 * more, size.Wide + 2 * more, size.Radius + more);
+        return Boxed(fore, side, 2, At(from, 0), At(to - lip - 1.2, 0), At(to - lip, proud), At(to - 1.3, proud), At(to, 0));
+    }
+
+    /// <summary>
+    /// A cartridge from the middle of its rim, that way and so long in all: the case, drawn in to its neck, and the bullet. A plain one has no neck and few sides, for where many lie in rows.
+    /// </summary>
+    internal static (Mesh Case, Mesh Bullet) Cartridge(Vec rim, Vec way, double length, double radius, bool plain = false)
+    {
+        var up = Math.Abs(way.Y) < 0.9 ? new Vec(0, 1, 0) : new Vec(1, 0, 0);
+        var side = up.Cross(way).Unit();
+        up = way.Cross(side);
+        Mesh Turned(params (double Along, double Radius)[] profile) => Loft.Between(
+            [.. profile.Select(p => (Place: rim + way * p.Along, p.Radius)).Select(p => new Frame(
+                At(p.Place.X, p.Place.Y, p.Place.Z), side.ToVector3(), up.ToVector3(), Profiles.Ellipse(M(2 * p.Radius), M(2 * p.Radius), plain ? 6 : 8)))],
+            plain ? 62f : CoarseCrease);
+        var neck = (plain ? 0.7 : 0.63) * length;
+        return plain
+            ? (Turned((0, radius), (neck, 0.94 * radius)), Turned((neck - 0.6, 0.66 * radius), (length, 0.28 * radius)))
+            : (Turned((0, radius), (neck - 5, 0.97 * radius), (neck, 0.7 * radius)), Turned((neck - 0.6, 0.62 * radius), (length, 0.2 * radius)));
+    }
+
+    /// <summary>A plain box, in millimetres, for what is only seen from outside its edges.</summary>
+    internal static Mesh Block(CarbineBox box) => Bar(
+        (box.Back, [(box.Left, box.Low), (box.Right, box.Low), (box.Right, box.High), (box.Left, box.High)]), (box.Front, [(box.Left, box.Low), (box.Right, box.Low), (box.Right, box.High), (box.Left, box.High)]));
+
     /// <summary>The way a round part points.</summary>
     internal enum Axis
     {

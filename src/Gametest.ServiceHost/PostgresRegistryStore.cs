@@ -11,7 +11,8 @@ namespace Gametest.ServiceHost;
 /// of an earlier shape never stays; only the fencing sequence is kept, so every number stays higher than before. A write of
 /// a server's players is fenced inside one transaction, with the server's row locked. A replaced server's players are
 /// deleted with the map that replaces it, because they no longer show ownership. Every write taken, and every replacement
-/// as an empty claim, is appended to the ownership history in the same transaction.
+/// as an empty claim, is appended to the ownership history in the same transaction. A write may release players from
+/// other servers' claims; that is done in the writer's transaction, after its fence check and before its own rows.
 /// </summary>
 public sealed class PostgresRegistryStore : IRegistryStore
 {
@@ -147,9 +148,19 @@ public sealed class PostgresRegistryStore : IRegistryStore
         }
     }
 
-    public async Task<bool> WriteOwnedAsync(int server, long fence, long version, IReadOnlyList<int> players, CancellationToken cancellationToken)
+    public Task<bool> WriteOwnedAsync(int server, long fence, long version, IReadOnlyList<int> players, CancellationToken cancellationToken) =>
+        WriteOwnedAsync(server, fence, version, players, [], cancellationToken);
+
+    public async Task<bool> WriteOwnedAsync(
+        int server,
+        long fence,
+        long version,
+        IReadOnlyList<int> players,
+        IReadOnlyList<ClaimRelease> releases,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(players);
+        ArgumentNullException.ThrowIfNull(releases);
         var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using (connection.ConfigureAwait(false))
         {
@@ -163,37 +174,52 @@ public sealed class PostgresRegistryStore : IRegistryStore
                     return false;
                 }
 
-                var batch = new NpgsqlBatch(connection, transaction)
+                // Each release first: the giver's players the taker now claims leave its owned rows, and its remaining
+                // claim is appended under its current number; a replaced giver is skipped, its rows already gone.
+                var batch = new NpgsqlBatch(connection, transaction);
+                foreach (var release in releases)
                 {
-                    BatchCommands =
+                    batch.BatchCommands.Add(new NpgsqlBatchCommand(
+                        "DELETE FROM owned WHERE server = $1 AND player = ANY($2::int[]) "
+                        + "AND EXISTS (SELECT 1 FROM servers s WHERE s.server = $1 AND NOT s.replaced)")
                     {
-                        new NpgsqlBatchCommand("DELETE FROM owned WHERE server = $1") { Parameters = { new() { Value = server } } },
-                        new NpgsqlBatchCommand(
-                            "INSERT INTO owned (server, player, fence, version, written_at) SELECT $1, p, $2, $3, now() FROM unnest($4::int[]) AS p")
-                        {
-                            Parameters =
-                            {
-                                new() { Value = server },
-                                new() { Value = fence },
-                                new() { Value = version },
-                                new() { Value = players.ToArray() },
-                            },
-                        },
-                        new NpgsqlBatchCommand(
-                            "INSERT INTO owned_history (server, players, fence, current_fence, version, written_at, replaced) VALUES ($1, $2, $3, $4, $5, now(), $6)")
-                        {
-                            Parameters =
-                            {
-                                new() { Value = server },
-                                new() { Value = players.ToArray() },
-                                new() { Value = fence },
-                                new() { Value = entry.Current },
-                                new() { Value = version },
-                                new() { Value = entry.Replaced },
-                            },
-                        },
+                        Parameters = { new() { Value = release.Server }, new() { Value = release.Players.ToArray() } },
+                    });
+                    batch.BatchCommands.Add(new NpgsqlBatchCommand(
+                        "INSERT INTO owned_history (server, players, fence, current_fence, version, written_at, replaced) "
+                        + "SELECT s.server, COALESCE((SELECT array_agg(o.player ORDER BY o.player) FROM owned o WHERE o.server = s.server), '{}'), "
+                        + "s.current_fence, s.current_fence, $2, now(), false FROM servers s WHERE s.server = $1 AND NOT s.replaced")
+                    {
+                        Parameters = { new() { Value = release.Server }, new() { Value = version } },
+                    });
+                }
+
+                // The server's own rows come after the releases, so a taker's claim follows its givers' in the history.
+                batch.BatchCommands.Add(new NpgsqlBatchCommand("DELETE FROM owned WHERE server = $1") { Parameters = { new() { Value = server } } });
+                batch.BatchCommands.Add(new NpgsqlBatchCommand(
+                    "INSERT INTO owned (server, player, fence, version, written_at) SELECT $1, p, $2, $3, now() FROM unnest($4::int[]) AS p")
+                {
+                    Parameters =
+                    {
+                        new() { Value = server },
+                        new() { Value = fence },
+                        new() { Value = version },
+                        new() { Value = players.ToArray() },
                     },
-                };
+                });
+                batch.BatchCommands.Add(new NpgsqlBatchCommand(
+                    "INSERT INTO owned_history (server, players, fence, current_fence, version, written_at, replaced) VALUES ($1, $2, $3, $4, $5, now(), $6)")
+                {
+                    Parameters =
+                    {
+                        new() { Value = server },
+                        new() { Value = players.ToArray() },
+                        new() { Value = fence },
+                        new() { Value = entry.Current },
+                        new() { Value = version },
+                        new() { Value = entry.Replaced },
+                    },
+                });
                 await using (batch.ConfigureAwait(false))
                 {
                     await batch.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);

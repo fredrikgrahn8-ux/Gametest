@@ -1,4 +1,5 @@
 using Gametest.Logic.Ledger;
+using Gametest.Rules;
 using Gametest.Rules.Ledger;
 using Gametest.Rules.Protocol;
 using Gametest.Rules.Services;
@@ -8,10 +9,17 @@ namespace Gametest.Services.Economy;
 /// <summary>
 /// The economy service of concept 16.2: answers hello, books transfers into the ledger on <see cref="Subjects.EconomyBook"/>
 /// answers the ledger's totals of cells on <see cref="Subjects.EconomySum"/> and who holds each thing on
-/// <see cref="Subjects.EconomyThings"/>. The ledger itself is in the store.
+/// <see cref="Subjects.EconomyThings"/>. The ledger itself is in the store. A booking from a cell server whose fencing
+/// number is old is answered <see cref="BookOutcome.Fenced"/>, recorded as refused and not booked.
 /// </summary>
-public sealed class EconomyModule(ILedgerStore ledger) : ServiceModule("economy", "Every transfer of cells and goods, booked with source and sink"), ILedgerModule
+public sealed class EconomyModule(ILedgerStore ledger, TextWriter? log = null) : ServiceModule("economy", "Every transfer of cells and goods, booked with source and sink"), ILedgerModule, IFenceKeeper
 {
+    private readonly FenceGuard guard = new("ledger", log);
+
+    public FenceBook Fences => guard.Fences;
+
+    public string FenceName => guard.Name;
+
     public async Task<byte[]?> AnswerLedgerAsync(string subject, byte[] payload, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(payload);
@@ -22,8 +30,19 @@ public sealed class EconomyModule(ILedgerStore ledger) : ServiceModule("economy"
                 return null;
             }
 
-            var outcome = await ledger.BookAsync(
-                new Transfer(request.Key, request.From, request.To, request.Amount, request.Reason, request.Asset), request.XCm, request.ZCm, cancellationToken).ConfigureAwait(false);
+            var transfer = new Transfer(request.Key, request.From, request.To, request.Amount, request.Reason, request.Asset);
+            var by = new BookedBy(request.Server, request.Fence);
+            BookOutcome outcome;
+            if (guard.Admits(request.Server, request.Fence, "a booking"))
+            {
+                outcome = await ledger.BookAsync(transfer, request.XCm, request.ZCm, by, cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                outcome = BookOutcome.Fenced;
+                await ledger.RefuseAsync(transfer, outcome, by, cancellationToken).ConfigureAwait(false);
+            }
+
             return Codec.EncodeInternal(new BookReply(request.Key, (byte)outcome));
         }
 
@@ -36,7 +55,7 @@ public sealed class EconomyModule(ILedgerStore ledger) : ServiceModule("economy"
         if (subject == Subjects.EconomyThings && Codec.TryDecodeInternal<ThingsRequest>(payload) is not null)
         {
             var things = await ledger.ThingsAsync(cancellationToken).ConfigureAwait(false);
-            return Codec.EncodeInternal(new ThingsReply([.. things.Select(t => new ThingOwner(t.Asset, t.Owner, t.XCm, t.ZCm))]));
+            return Codec.EncodeInternal(new ThingsReply([.. things.Select(t => new ThingOwner(t.Asset, t.Owner, t.XCm, t.ZCm, t.ChargeWh))]));
         }
 
         return null;

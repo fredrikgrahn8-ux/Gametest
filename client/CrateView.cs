@@ -19,12 +19,16 @@ public partial class CrateView : Node3D
 
     private static readonly Color PlywoodColour = new(0.78f, 0.62f, 0.40f);
 
+    private readonly List<(MeshInstance3D Box, CrateRecipe Recipe, int Id)> shown = [];
     private uint lastTurn;
 
     private readonly List<(MeshInstance3D Box, BoxMesh Mesh, Label3D Label)> pool = [];
 
     /// <summary>The crates of the last message shown, for the client to choose from when it picks one up.</summary>
     public ThingSeen[] Seen { get; private set; } = [];
+
+    /// <summary>The boxes that are shown, each with what it is and its own number: whoever draws them in other forms does it in their places, and hides them by their layers.</summary>
+    internal IEnumerable<(MeshInstance3D Box, CrateRecipe Recipe, int Id)> Shown => shown;
 
     /// <summary>Shows exactly these crates: reuses the boxes it has, makes more when needed and hides the rest.</summary>
     /// <param name="things">The newest message, an empty one clearing every crate; one older than the last shown is ignored.</param>
@@ -40,6 +44,7 @@ public partial class CrateView : Node3D
         lastTurn = things.Turn;
         var seen = things.Things ?? [];
         Seen = seen;
+        shown.Clear();
         while (pool.Count < seen.Length)
         {
             pool.Add(MakeBox());
@@ -76,9 +81,10 @@ public partial class CrateView : Node3D
             var size = new Vector3(measures.WidthMm / MmPerMetre, measures.HeightMm / MmPerMetre, measures.DepthMm / MmPerMetre);
             mesh.Size = size;
             box.Position = at + (Vector3.Up * (size.Y / 2));
-            label.Text = CrateLook.Label(measures);
+            label.Text = CrateLook.Label(recipe);
             label.Position = new Vector3(0, (size.Y / 2) + LabelLiftMetres, 0);
             box.Visible = true;
+            shown.Add((box, recipe, seen[i].Id));
         }
     }
 

@@ -1,4 +1,5 @@
 shader_type spatial;
+render_mode cull_disabled;
 
 // A plain undersuit: a shirt and long trousers of soft wool in two undyed shades. Its picture coordinates are metres round the limb and along it. In the
 // form's own colour: how much of the sky a hollow sees (red), and how far it is under the shirt's hem (green, 0.5 at the hem, 20 cm for 1).
@@ -50,4 +51,9 @@ void fragment() {
 	NORMAL_MAP = vec3(clamp(0.5 - 0.5 * fold, 0.0, 1.0), 1.0);
 	ROUGHNESS = 0.96;
 	SPECULAR = 0.12;
+	if (!FRONT_FACING) {
+		// Inside a cuff or a collar, where one else would see the sky through it.
+		ALBEDO *= 0.12;
+		SPECULAR = 0.0;
+	}
 }

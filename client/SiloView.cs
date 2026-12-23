@@ -1,0 +1,56 @@
+using Gametest.Logic.Work;
+using Godot;
+
+namespace Gametest.Client;
+
+/// <summary>
+/// The silo as a plain grey box standing on the drawn ground at its place, labelled "silo". It has no collision yet.
+/// The ground and the ridge hide it as they hide anything.
+/// </summary>
+public partial class SiloView : Node3D
+{
+    private const float LabelAboveTopMetres = 0.5f;
+
+    private static readonly Vector3 Size = new(Silo.WidthCm / 100f, Silo.HeightCm / 100f, Silo.DepthCm / 100f);
+
+    private MeshInstance3D box = null!;
+
+    /// <summary>Builds the box and its label; hidden until <see cref="Place"/> places it.</summary>
+    public override void _Ready()
+    {
+        box = new MeshInstance3D
+        {
+            Name = "Silo",
+            Mesh = new BoxMesh { Size = Size },
+            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.45f, 0.45f, 0.45f) },
+            Visible = false,
+        };
+        var label = new Label3D
+        {
+            Name = "Label",
+            Text = "silo",
+            Position = Vector3.Up * ((Size.Y / 2) + LabelAboveTopMetres),
+            Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
+            FixedSize = true,
+            PixelSize = 0.0008f,
+            FontSize = 32,
+            OutlineSize = 8,
+            Modulate = Colors.White,
+            NoDepthTest = true,
+        };
+        box.AddChild(label);
+        AddChild(box);
+    }
+
+    /// <summary>The box: whoever draws the silo in another form does it in its place, and hides it by its layers.</summary>
+    internal MeshInstance3D Box => box;
+
+    /// <summary>Stands the box on the ground at its centre, hidden where the ground is not finite.</summary>
+    /// <param name="onGround">The drawn point on the ground for a place in centimetres.</param>
+    public void Place(Func<int, int, Vector3> onGround)
+    {
+        var at = onGround(Silo.XCm, Silo.ZCm);
+        box.Visible = float.IsFinite(at.Y);
+        box.Position = at + (Vector3.Up * (Size.Y / 2));
+    }
+}

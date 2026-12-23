@@ -17,6 +17,9 @@ uniform float burnt : hint_range(0.0, 1.0) = 0.0;
 // How much of the sky's light still comes in where the sky is not seen: much on a small thing, whose own lit sides are near.
 uniform float lit_within : hint_range(0.0, 1.0) = 0.45;
 
+// How wet it is just now, 0 to 1.
+uniform float rained_on : hint_range(0.0, 1.0) = 0.0;
+
 varying vec4 borders; // down from the plate's upper border, up from its lower one, and in from either side
 varying flat float lot; // the plate's own number of chance
 varying flat float is_sheet; // 1 on the broad side of a flat sheet

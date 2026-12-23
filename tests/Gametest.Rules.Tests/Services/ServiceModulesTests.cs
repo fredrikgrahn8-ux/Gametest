@@ -1,4 +1,5 @@
 using Gametest.Rules.Protocol;
+using Gametest.Rules.Saving;
 using Gametest.Rules.Services;
 using Gametest.ServiceHost;
 
@@ -26,6 +27,10 @@ public class ServiceModulesTests
 
         Assert.Equal(expected, ServiceModules.All.Select(m => (m.Name, m.Responsibility)));
     }
+
+    [Fact]
+    public void TheSavingModuleAnswersSaveAndLoad() =>
+        Assert.IsAssignableFrom<ISavingModule>(ServiceModules.All.Single(m => m.Name == "saving"));
 
     [Fact]
     public void EveryListedModuleAnswersHelloWithItsNameAndResponsibility()
@@ -76,5 +81,17 @@ public class ServiceModulesTests
         };
 
         Assert.All(ServiceModules.All, module => Assert.Null(module.Answer(request)));
+    }
+    [Fact]
+    public void TheEconomyAndTheSavingEachKeepAFenceBookOfTheirOwn()
+    {
+        var modules = ServiceModules.Create(new Gametest.Rules.Ledger.MemoryLedgerStore(), new MemorySaveStore());
+
+        var economy = Assert.IsAssignableFrom<IFenceKeeper>(modules.Single(m => m.Name == "economy"));
+        var saving = Assert.IsAssignableFrom<IFenceKeeper>(modules.Single(m => m.Name == "saving"));
+
+        Assert.Equal("ledger", economy.FenceName);
+        Assert.Equal("saving", saving.FenceName);
+        Assert.NotSame(economy.Fences, saving.Fences);
     }
 }

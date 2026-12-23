@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using Gametest.Client.Gui;
 using Gametest.Generators;
 using Gametest.Logic;
 using Godot;
@@ -8,7 +9,7 @@ namespace Gametest.Client;
 
 /// <summary>
 /// The carbine's test bench, built in code: on the left the form, the eight sliders, the live overall length and
-/// weight, and the buttons Middle, Sheet, Random, Target, In hands, Things, Place and Back; on the right a 3D view from the carbine's right side,
+/// weight, and the buttons Middle, Sheet, Random, Target, In hands, Things, Place, Interface and Back; on the right a 3D view from the carbine's right side,
 /// orthographic, lit as the sheet is. It shows one carbine (the sliders' recipe), the twenty recipes of
 /// <c>recipes/carbine.tsv</c> in the sheet's 5 × 4 order, or a hundred random carbines in a 10 × 10 grid. Opened from the
 /// start menu, or by the start option <c>--bench</c>; <c>--bench=random</c> also presses Random once at start and
@@ -18,7 +19,8 @@ namespace Gametest.Client;
 /// hands of the game's figure (<see cref="HandsView"/>), as <c>--bench=hands</c> does, and Things with what is no weapon, the crates and
 /// the silo (<see cref="ThingsView"/>), as <c>--bench=things</c> does, and Place the highland place where they stand (<see cref="PlaceView"/>), as
 /// <c>--bench=place</c> does. When the first two show another weapon than a carbine, the sliders, the
-/// length and the weight are that weapon's.
+/// length and the weight are that weapon's. Interface opens the interface's page over the whole window, as
+/// <c>--bench=interface</c> does, and <c>--gui-check</c> measures the interface and quits.
 /// </summary>
 public partial class Bench : Control
 {
@@ -28,6 +30,8 @@ public partial class Bench : Control
     private const string HandsOption = "--bench=hands";
     private const string ThingsOption = "--bench=things";
     private const string PlaceOption = "--bench=place";
+    private const string MagazineSlider = "magazine";
+    private const string InterfaceOption = "--bench=interface";
     private const float CameraDistanceMetres = 20f;
     private const double SlowSeconds = 5.0;
 
@@ -57,6 +61,7 @@ public partial class Bench : Control
     private int nextSeed = 1;
     private Vector2 frame = SingleFrame;
 
+    private Control carbinePage = null!;
     private SubViewportContainer view = null!;
     private SubViewport viewport = null!;
     private WorldEnvironment environment = null!;
@@ -86,21 +91,28 @@ public partial class Bench : Control
     private Label weight = null!;
     private Label status = null!;
 
-    /// <summary>Whether the command line asks for the bench: <c>--bench</c> or <c>--bench=&lt;anything&gt;</c>.</summary>
+    /// <summary>Whether the command line asks for the bench: <c>--bench</c>, <c>--bench=&lt;anything&gt;</c> or <c>--gui-check</c>.</summary>
     public static bool Asked(IReadOnlyList<string> args) =>
-        args.Any(a => a == Option || a.StartsWith(Option + "=", StringComparison.Ordinal));
+        args.Any(a => a == Option || a.StartsWith(Option + "=", StringComparison.Ordinal)) || GuiCheck.Asked(args);
 
     public override void _Ready()
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        var args = OS.GetCmdlineUserArgs();
+        if (GuiCheck.Asked(args))
+        {
+            AddChild(new GuiCheck());
+            return;
+        }
+
         var row = new HBoxContainer();
         row.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(row);
+        carbinePage = row;
         row.AddChild(BuildPanel());
         BuildView(row);
         ShowSingle();
 
-        var args = OS.GetCmdlineUserArgs();
         var given = args.LastOrDefault(a => a.StartsWith(Option + "=", StringComparison.Ordinal));
         if (given == RandomOption)
         {
@@ -122,10 +134,14 @@ public partial class Bench : Control
         {
             Callable.From(() => OpenPlace(scripted: true)).CallDeferred();
         }
+        else if (given == InterfaceOption)
+        {
+            ShowInterface();
+        }
         else if (given is not null)
         {
-            GD.PrintErr($"bench: unknown option '{given}' (the bench is started with --bench, --bench=random, --bench=target, --bench=hands, --bench=things or --bench=place)");
-            status.Text = $"Unknown option {given}: only --bench, --bench=random, --bench=target, --bench=hands, --bench=things and --bench=place.";
+            GD.PrintErr($"bench: unknown option '{given}' (the bench is started with --bench, --bench=random, --bench=target, --bench=hands, --bench=things, --bench=place or --bench=interface)");
+            status.Text = $"Unknown option {given}: only --bench, --bench=random, --bench=target, --bench=hands, --bench=things, --bench=place and --bench=interface.";
             status.AddThemeColorOverride("font_color", Colors.Red);
         }
     }
@@ -213,12 +229,33 @@ public partial class Bench : Control
         placeButton = new Button { Text = "Place", ToggleMode = true };
         placeButton.Toggled += OnPlaceToggled;
         buttons.AddChild(placeButton);
+        buttons.AddChild(NewButton("Interface", ShowInterface));
         buttons.AddChild(NewButton("Back", () => StartMenu.ReturnFromBench(this)));
         lines.AddChild(buttons);
 
         status = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(400, 0) };
         lines.AddChild(status);
         return margin;
+    }
+
+    /// <summary>The interface's page over the whole window, until it is left.</summary>
+    private void ShowInterface()
+    {
+        // A view that is open would go on being drawn behind the page.
+        if (target is not null || hands is not null || things is not null || place is not null)
+        {
+            CloseTarget();
+            ShowSingle();
+        }
+
+        var page = new GuiBench();
+        page.Left += () =>
+        {
+            page.QueueFree();
+            carbinePage.Visible = true;
+        };
+        carbinePage.Visible = false;
+        AddChild(page);
     }
 
     private static Button NewButton(string text, Action pressed)
@@ -438,6 +475,9 @@ public partial class Bench : Control
     /// <summary>The weapon that the sliders are about: the one that is shown, and in the bench's own view, which has only carbines, a carbine.</summary>
     private WeaponFrame Spoken => target?.Shown ?? hands?.Shown ?? CarbineTarget.Frame;
 
+    /// <summary>The name of the shown weapon's feed when that is as long whatever the slider says, or null.</summary>
+    private string? FixedFeed => (target?.ShownFeed ?? hands?.ShownFeed) is { Feeding.KeepsItsLength: true } feed ? feed.Name : null;
+
     /// <summary>Puts the sliders, their ends and the measures under them on the recipe, all in the shown weapon's own numbers.</summary>
     private void Speak()
     {
@@ -450,7 +490,15 @@ public partial class Bench : Control
             sliders[place].MaxValue = slider.Max;
             sliders[place].SetValueNoSignal(own);
             sliders[place].TooltipText = $"{frame.Name}: from {Shown(slider, slider.Min)} to {Shown(slider, slider.Max)}";
-            sliderValues[place].Text = Shown(slider, own);
+            // Some feeds are as long as they are, and then there is nothing to move and no number to read.
+            var isFixed = slider.Key == MagazineSlider && FixedFeed is not null;
+            sliderValues[place].Text = isFixed ? "one length" : Shown(slider, own);
+            sliders[place].Editable = !isFixed;
+            sliderValues[place].Modulate = new Color(1, 1, 1, isFixed ? 0.45f : 1f);
+            if (isFixed)
+            {
+                sliders[place].TooltipText = $"the {FixedFeed} has one length";
+            }
         }
 
         settling = false;

@@ -80,4 +80,16 @@ public class CrateRecipeTests
         var r = Make(w: 200, d: 200, h: 150, wall: 30);
         Assert.Equal(30, r.WallMm);
     }
+
+    [Fact]
+    public void TheHeavyCrateIsTheBriefsSixNumbers()
+    {
+        var r = CrateRecipe.Heavy;
+        Assert.Equal(900, r.WidthMm);
+        Assert.Equal(400, r.DepthMm);
+        Assert.Equal(180, r.HeightMm);
+        Assert.Equal(30, r.WallMm);
+        Assert.Equal(900, r.DensityKgM3);
+        Assert.Equal(2, r.Seed);
+    }
 }

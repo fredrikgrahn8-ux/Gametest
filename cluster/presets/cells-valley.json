@@ -1,0 +1,15 @@
+{
+  "name": "cells-valley",
+  "seed": 1,
+  "clock": { "startAt": "10:00", "fixed": true },
+  "weather": { "is": "clear", "turns": false },
+  "places": [ { "xCm": -110000, "zCm": 0, "headingCentiDegrees": -9000 }, { "xCm": -110000, "zCm": 200, "headingCentiDegrees": -9000 } ],
+  "crates": [
+    { "xCm": -110100, "zCm": 0, "recipe": "cassette" },
+    { "xCm": -110100, "zCm": 200, "recipe": "pack", "chargeWh": 500 },
+    { "xCm": -109850, "zCm": 0, "recipe": "cassette", "chargeWh": 7250 }
+  ],
+  "checkpoints": [
+    { "frame": 120, "name": "cells-valley" }
+  ]
+}

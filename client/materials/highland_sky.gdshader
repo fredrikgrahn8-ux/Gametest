@@ -56,6 +56,17 @@ vec2 giant_light(vec3 way, vec3 sun) {
 	return vec2(lit, there);
 }
 
+// Stars, each a point of its own in one of many small cells all round, most of them faint: a pixel or two wide, and still, for the air up here is clear.
+vec3 stars_along(vec3 way) {
+	vec3 place = way * 95.0;
+	vec3 cell = floor(place);
+	vec3 of = fract(sin(vec3(dot(cell, vec3(127.1, 311.7, 74.7)), dot(cell, vec3(269.5, 183.3, 246.1)), dot(cell, vec3(113.5, 271.9, 124.6)))) * 43758.5453);
+	float there = step(0.94, fract(of.x * 7.0 + of.y * 3.0));
+	float away = length(normalize(cell + 0.25 + 0.5 * of) - way);
+	float strong = 0.05 + 0.85 * pow(of.z, 9.0);
+	return there * strong * (1.0 - smoothstep(0.0004, 0.0008 + 0.0009 * strong, away)) * mix(vec3(0.75, 0.85, 1.0), vec3(1.0, 0.86, 0.7), of.y);
+}
+
 void sky() {
 	float shines = how_bright();
 	vec3 sun = to_the_sun;
@@ -80,6 +91,9 @@ void sky() {
 		vec2 seen = giant_light(EYEDIR, sun);
 		// By day it is a pale disc: the air's own light lies over it.
 		colour += seen.x * seen.y * mix(vec3(0.115, 0.135, 0.165), vec3(0.17, 0.17, 0.175), night) * mix(1.0, 0.85, low) * smoothstep(-0.02, 0.3, high);
+		if (night > 0.4 && !AT_CUBEMAP_PASS) {
+			colour += stars_along(EYEDIR) * ramp(0.4, 1.0, night) * (1.0 - min(1.6 * seen.y, 1.0)) * smoothstep(0.02, 0.3, high) * 0.85;
+		}
 		if (AT_CUBEMAP_PASS) {
 			// What is seen of it is drawn on a dome of its own, and drifts.
 			vec4 cloud = cloud_along(EYEDIR, 0.0, sun, light);
@@ -91,6 +105,9 @@ void sky() {
 	} else {
 		vec3 falls = light * max(sun.y, 0.0) + mix(top, rim, 0.45) * shines;
 		colour = mix(colour, ground * falls, ramp(0.0, 0.06, -high));
+	}
+	if (overcast > 0.0) {
+		colour = mix(colour, grey_along(EYEDIR) * (high > 0.0 ? 1.0 : 0.4), overcast);
 	}
 	COLOR = colour;
 }

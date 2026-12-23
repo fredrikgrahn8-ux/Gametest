@@ -101,6 +101,9 @@ cd "$dir"
 status=0
 # Without --abort-on-container-exit: a replaced cell server exits by design, and Compose brings it back.
 # Ctrl+C still stops everything.
+# Every start of a cluster is a new world: the last run's containers and volumes (its database, with its saves and its
+# ledger) are taken down first.
+SHADOWS="$shadows" PRESET="$preset" docker compose -f "$compose_file" down -v
 SHADOWS="$shadows" PRESET="$preset" docker compose -f "$compose_file" up --remove-orphans || status=$?
 again="tools/cluster.sh $pr $preset"
 if [[ "$shadows" = "direct" ]]; then

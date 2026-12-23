@@ -3,7 +3,7 @@ using Npgsql;
 
 namespace Gametest.BotCheck;
 
-/// <summary>Reads the registry's ownership history from PostgreSQL, in <c>seq</c> order.</summary>
+/// <summary>Reads the registry's ownership history from PostgreSQL, in <c>seq</c> order, and a cell server's registered fencing number.</summary>
 internal static class HistoryReader
 {
     public static async Task<IReadOnlyList<HistoryRow>> ReadAsync(string connectionString, CancellationToken cancellationToken)
@@ -26,5 +26,15 @@ internal static class HistoryReader
         }
 
         return rows;
+    }
+
+    /// <summary>The fencing number a cell server is registered with now (the registry's <c>servers.registered</c>), or null when it has none.</summary>
+    public static async Task<long?> RegisteredAsync(string connectionString, int server, CancellationToken cancellationToken)
+    {
+        await using var dataSource = new NpgsqlDataSourceBuilder(connectionString).Build();
+        await using var command = dataSource.CreateCommand("SELECT registered FROM servers WHERE server = $1");
+        command.Parameters.Add(new NpgsqlParameter { Value = server });
+        var value = await command.ExecuteScalarAsync(cancellationToken);
+        return value is long registered ? registered : null;
     }
 }

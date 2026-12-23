@@ -6,11 +6,19 @@ extends SceneTree
 ##   godot --headless --path client --script "$PWD/tools/quaternius/extract.gd" -- \
 ##     <animation-library-folder> <base-characters-folder> "$PWD/client/placeholder/quaternius-body"
 ##
+## or, for the movements of the bench's two people and of the match's, into client/people/moves.res:
+##   godot --headless --path client --script "$PWD/tools/quaternius/extract.gd" -- moves \
+##     <animation-library-folder> "$PWD/client/people"
+##
 ## The two folders are the unzipped Quaternius "Universal Animation Library [Standard]" and
 ## "Universal Base Characters [Standard]". The output folder must lie inside the project the script runs in.
 ## Nothing from the downloads is executed: the glTF files are read as data, by Godot's own importer.
 
 const CLIPS: Array[String] = ["Idle_Loop", "Walk_Loop", "Jog_Fwd_Loop", "Sprint_Loop"]
+## What the two people do that is not walking: they fall, whole; and they kneel, which is one moment of a clip and is kept as a pose.
+const MOVES: Array[String] = ["Death01"]
+const POSES := {"Kneel": ["Fixing_Kneeling", 2.0]}
+const MOVES_NAME := "moves.res"
 const BODY_SOURCE := "Base Characters/Godot - UE/Superhero_Male_FullBody.gltf"
 const ANIMATION_SOURCE := "Unreal-Godot/UAL1_Standard.glb"
 const ROOT_MOTION_SOURCE := "Unreal-Godot/UAL1_Standard_RM.glb"
@@ -42,6 +50,9 @@ const SIDE_BONES := {
 
 func _init() -> void:
 	var args := OS.get_cmdline_user_args()
+	if args.size() == 3 and args[0] == "moves":
+		quit(_run_moves(args[1], args[2]))
+		return
 	if args.size() != 3:
 		printerr("usage: godot --headless --path client --script extract.gd -- <animation-folder> <characters-folder> <output-folder>")
 		quit(2)
@@ -71,6 +82,25 @@ func _run(animation_folder: String, characters_folder: String, output_folder: St
 		failed = _write_library(temporary_res.path_join(ANIMATION_SOURCE.get_file()), out_res.path_join(LIBRARY_NAME))
 	if failed == OK:
 		failed = _print_natural_speeds(animation_folder.path_join(ROOT_MOTION_SOURCE))
+	_remove_temporary(temporary_res)
+	return failed
+
+
+func _run_moves(animation_folder: String, output_folder: String) -> int:
+	var out_res := ProjectSettings.localize_path(output_folder.simplify_path())
+	if not out_res.begins_with("res://"):
+		printerr("the output folder must lie inside the project: ", output_folder)
+		return 1
+	var temporary_res := out_res.get_base_dir().path_join(TEMPORARY_FOLDER)
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(temporary_res))
+	var bone_map := _bone_map()
+	if bone_map == null:
+		return 1
+	var failed := _copy_for_import(animation_folder.path_join(ANIMATION_SOURCE), temporary_res, bone_map)
+	if failed == OK:
+		failed = _import_project()
+	if failed == OK:
+		failed = _write_library(temporary_res.path_join(ANIMATION_SOURCE.get_file()), out_res.path_join(MOVES_NAME), MOVES, POSES)
 	_remove_temporary(temporary_res)
 	return failed
 
@@ -175,7 +205,7 @@ func _import_project() -> int:
 	return OK
 
 
-func _write_library(imported_res: String, library_res: String) -> int:
+func _write_library(imported_res: String, library_res: String, clips: Array[String] = CLIPS, poses := {}) -> int:
 	var packed := load(imported_res) as PackedScene
 	if packed == null:
 		printerr("cannot load the imported animation library: ", imported_res)
@@ -189,14 +219,14 @@ func _write_library(imported_res: String, library_res: String) -> int:
 	var profile := SkeletonProfileHumanoid.new()
 	var library := AnimationLibrary.new()
 	var failed := OK
-	for clip in CLIPS:
+	for clip in clips:
 		var imported := _imported_name(player, clip)
 		if imported.is_empty():
 			printerr("missing clip: ", clip, "; there are ", player.get_animation_list())
 			failed = 1
 			continue
 		var animation := player.get_animation(imported).duplicate(true) as Animation
-		if animation.loop_mode != Animation.LOOP_LINEAR:
+		if clip.ends_with("_Loop") and animation.loop_mode != Animation.LOOP_LINEAR:
 			printerr(clip, " does not loop")
 			failed = 1
 		for track in animation.get_track_count():
@@ -205,13 +235,32 @@ func _write_library(imported_res: String, library_res: String) -> int:
 				printerr("%s: track %s does not name a profile bone" % [clip, animation.track_get_path(track)])
 				failed = 1
 		library.add_animation(clip, animation)
+	for pose: String in poses:
+		var whole := player.get_animation(_imported_name(player, poses[pose][0]))
+		library.add_animation(pose, _moment(whole, poses[pose][1]))
 	scene.free()
 	if failed != OK:
 		return failed
-	failed = ResourceSaver.save(library, library_res)
+	failed = ResourceSaver.save(library, library_res, ResourceSaver.FLAG_COMPRESS)
 	if failed == OK:
-		print("wrote ", library_res, ": ", ", ".join(CLIPS))
+		print("wrote ", library_res, ": ", ", ".join(clips + poses.keys()))
 	return failed
+
+
+## One moment of a clip, as a clip in which nothing moves.
+func _moment(whole: Animation, at: float) -> Animation:
+	var still := Animation.new()
+	still.length = 1.0
+	still.loop_mode = Animation.LOOP_LINEAR
+	for track in whole.get_track_count():
+		var kind := whole.track_get_type(track)
+		var made := still.add_track(kind)
+		still.track_set_path(made, whole.track_get_path(track))
+		match kind:
+			Animation.TYPE_POSITION_3D: still.position_track_insert_key(made, 0.0, whole.position_track_interpolate(track, at))
+			Animation.TYPE_ROTATION_3D: still.rotation_track_insert_key(made, 0.0, whole.rotation_track_interpolate(track, at))
+			Animation.TYPE_SCALE_3D: still.scale_track_insert_key(made, 0.0, whole.scale_track_interpolate(track, at))
+	return still
 
 
 ## Each clip's root joint travel in the root-motion file, horizontally, over one loop, divided by the loop's length.
