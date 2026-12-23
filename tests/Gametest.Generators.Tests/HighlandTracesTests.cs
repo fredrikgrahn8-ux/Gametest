@@ -6,7 +6,7 @@ public class HighlandTracesTests
     private static readonly HighlandField Chance = new(HighlandGround.TrialSeed);
     private static readonly HighlandGround Ground = new(HighlandGround.TrialSeed);
     private static readonly HighlandMesh Mesh = new(Ground);
-    private static readonly byte[] Map = HighlandTraces.Texture(Chance, HighlandGround.TrialSeed);
+    private static readonly byte[] Map = HighlandTraces.Texture(Chance, HighlandGround.TrialSeed, HighlandYard.Bench);
 
     private static byte At(double x, double z, int channel) =>
         Map[(2 * (((int)((z + HighlandTraces.HalfMetres) / 16 * Size) * Size) + (int)((x + HighlandTraces.HalfMetres) / 16 * Size))) + channel];
@@ -14,7 +14,7 @@ public class HighlandTracesTests
     [Fact]
     public void SomebodyHasWalkedBetweenTheHatchTheCratesAndTheTracks()
     {
-        foreach (var (start, end) in HighlandTraces.Trails)
+        foreach (var (start, end, _) in HighlandYard.Bench.Ways)
         {
             // On the way there and close beside it there are prints, and between them none.
             var near = (from i in Enumerable.Range(0, 80) from k in Enumerable.Range(-20, 41)
@@ -39,7 +39,7 @@ public class HighlandTracesTests
     [Fact]
     public void WhatWasLeftLiesOnTheGroundBeforeTheHatches()
     {
-        var (mesh, colours) = HighlandDebris.Build(Mesh, HighlandGround.TrialSeed);
+        var (mesh, colours) = HighlandDebris.Build(Mesh, HighlandGround.TrialSeed, HighlandYard.Bench);
         Assert.Equal(mesh.Positions.Length / 3 * 4, colours.Length);
         Assert.InRange(mesh.Indices.Length / 3, 400, 4000);
         for (var i = 0; i < mesh.Positions.Length; i += 3)
@@ -67,7 +67,7 @@ public class HighlandTracesTests
         // Two grooves all the way, a man's foot broad, and the ground between them untouched where nobody has trodden.
         for (var share = 0.15; share < 0.95; share += 0.05)
         {
-            var ((x, z), (nextX, nextZ)) = (HighlandPath.Between(HighlandTraces.Dragged, share), HighlandPath.Between(HighlandTraces.Dragged, share + 0.01));
+            var ((x, z), (nextX, nextZ)) = (HighlandPath.Between(HighlandYard.Bench.Dragged, share), HighlandPath.Between(HighlandYard.Bench.Dragged, share + 0.01));
             var length = Math.Sqrt(Math.Pow(nextX - x, 2) + Math.Pow(nextZ - z, 2));
             var (asideX, asideZ) = (-(nextZ - z) / length, (nextX - x) / length);
             foreach (var side in new[] { -HighlandTraces.HalfRunners, HighlandTraces.HalfRunners })
@@ -99,9 +99,9 @@ public class HighlandTracesTests
     [Fact]
     public void EarthIsPushedUpAgainstWhatStandsThereAndRunsOutIntoTheGround()
     {
-        var banks = HighlandBanks.Build(Mesh, Chance);
+        var banks = HighlandBanks.Build(Mesh, Chance, HighlandYard.Bench);
         var points = banks.Positions.Chunk(3).Select(p => (X: (double)p[0], Z: (double)p[2], High: p[1] - Mesh.Drawn(p[0], p[2]).Height)).ToArray();
-        foreach (var (outline, high, _) in HighlandBanks.Footprints())
+        foreach (var (outline, high, _) in HighlandBanks.Footprints(HighlandYard.Bench))
         {
             var (x, z) = (outline.Average(p => p.X), outline.Average(p => p.Z));
             var reach = outline.Max(p => Math.Sqrt(Math.Pow(p.X - x, 2) + Math.Pow(p.Z - z, 2)));
@@ -118,7 +118,7 @@ public class HighlandTracesTests
     public void BitsOfPlateAreBentAndLieHalfInTheEarth()
     {
         // The plates are the first fifteen: each of their corners, held to the ground.
-        var (mesh, _) = HighlandDebris.Build(Mesh, HighlandGround.TrialSeed);
+        var (mesh, _) = HighlandDebris.Build(Mesh, HighlandGround.TrialSeed, HighlandYard.Bench);
         var high = mesh.Positions.Chunk(3).Select(p => p[1] - Mesh.Drawn(p[0], p[2]).Height).ToArray();
         Assert.InRange(high.Count(h => h < 0) / (double)high.Length, 0.2, 0.65);
         Assert.InRange(high.Max(), 0.03, 0.14);

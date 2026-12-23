@@ -17,6 +17,12 @@ public sealed record HighlandTufts(double X, double Y, double Z, bool IsTall, fl
     public int Count => Numbers.Length / NumbersEach;
 }
 
+/// <summary>How grass is sown.</summary>
+/// <param name="IsTall">Whether it is the tall dry sort, that stands by itself, or the short that covers the ground.</param>
+/// <param name="Step">From one tuft to the next, in metres.</param>
+/// <param name="Highest">No tuft is higher than this, in metres.</param>
+public sealed record HighlandSward(bool IsTall, double Step, double Highest = double.PositiveInfinity);
+
 /// <summary>The form of one tuft.</summary>
 /// <param name="Mesh">Its blades. Its normals tell something else: x and z the way across a blade, which it is made broader along, and y how high up the blade the point is.</param>
 /// <param name="Ways">Three numbers a point: the way that the blade goes on there, of length one. Seen from the edge it is made broader across that instead.</param>
@@ -41,11 +47,7 @@ public static class HighlandGrass
     /// <summary>The same of the tall sort.</summary>
     private const double TallHalfBlade = 0.0105;
 
-    private static readonly bool[] Sorts = [false, true];
-
-    // From one tuft to the next.
-    private const double ShortStep = 0.2;
-    private const double TallStep = 0.62;
+    private static readonly HighlandSward[] Sorts = [new(false, 0.2), new(true, 0.62)];
 
     // The colours of the ground's two pictures of what grows, as in the ground's shader, and of what is dead and dry since last year.
     private static readonly (double R, double G, double B) Straw = (0.205, 0.165, 0.082);
@@ -62,7 +64,7 @@ public static class HighlandGrass
     public static HighlandTuft TallTuft() => Tuft(12, 4, TallHalfBlade, 0.42, 4, isBlunt: true);
 
     /// <summary>All of them, cell by cell.</summary>
-    public static IReadOnlyList<HighlandTufts> Sow(HighlandMesh ground, HighlandCover cover, HighlandField chance, int seed, CancellationToken given = default)
+    public static IReadOnlyList<HighlandTufts> Sow(IHighlandLie ground, HighlandCover cover, HighlandField chance, int seed, CancellationToken given = default)
     {
         var half = (int)Math.Ceiling(Grown.Reach / CellMetres);
         var cells = (from i in Enumerable.Range(-half, 2 * half) from k in Enumerable.Range(-half, 2 * half) from tall in Sorts select (i, k, tall)).ToArray();
@@ -71,25 +73,35 @@ public static class HighlandGrass
         {
             var (i, k, tall) = cells[c];
             var (west, south) = (Grown.X + (i * CellMetres), Grown.Z + (k * CellMetres));
-            var tufts = SowCell(ground, cover, chance, west, south, tall, seed + (c * 7919));
-            if (tufts.Length > 0)
-            {
-                sown[c] = new HighlandTufts(west + (CellMetres / 2), ground.Drawn(west + (CellMetres / 2), south + (CellMetres / 2)).Height, south + (CellMetres / 2), tall, tufts);
-            }
+            sown[c] = SowCell(ground, cover, chance, west, south, tall, seed + (c * 7919), (x, z) => Math.Pow(x - Grown.X, 2) + Math.Pow(z - Grown.Z, 2) <= Grown.Reach * Grown.Reach);
         });
         return [.. sown.OfType<HighlandTufts>()];
     }
 
-    private static float[] SowCell(HighlandMesh ground, HighlandCover cover, HighlandField chance, double west, double south, bool tall, int seed)
+    /// <summary>One cell of it.</summary>
+    /// <param name="ground">The ground.</param>
+    /// <param name="cover">What is seen of it.</param>
+    /// <param name="chance">The fields of chance.</param>
+    /// <param name="west">The cell's west side.</param>
+    /// <param name="south">And its south side.</param>
+    /// <param name="sward">How it is sown.</param>
+    /// <param name="seed">The cell's own number of chance.</param>
+    /// <param name="isWithin">Where it grows at all; everywhere when null.</param>
+    /// <returns>The tufts, or null where nothing grows.</returns>
+    public static HighlandTufts? SowCell(IHighlandLie ground, HighlandCover cover, HighlandField chance, double west, double south, HighlandSward sward, int seed, Func<double, double, bool>? isWithin = null)
     {
-        var step = tall ? TallStep : ShortStep;
+        ArgumentNullException.ThrowIfNull(ground);
+        ArgumentNullException.ThrowIfNull(cover);
+        ArgumentNullException.ThrowIfNull(chance);
+        ArgumentNullException.ThrowIfNull(sward);
+        var (tall, step) = (sward.IsTall, sward.Step);
         var side = (int)(CellMetres / step);
         var tufts = new List<(double Order, float[] Numbers)>();
         for (var n = 0; n < side * side; n++)
         {
             double Chance(int row) => HighlandStone.Chance((n * 8) + row, seed);
             var (x, z) = (west + (((n % side) + Chance(0)) * step), south + (((n / side) + Chance(1)) * step));
-            if (Math.Pow(x - Grown.X, 2) + Math.Pow(z - Grown.Z, 2) > Grown.Reach * Grown.Reach)
+            if (isWithin?.Invoke(x, z) == false)
             {
                 continue;
             }
@@ -112,7 +124,7 @@ public static class HighlandGrass
             var high = tall
                 ? 0.2 + (0.15 * Chance(3)) + (0.12 * lee)
                 : (0.055 + (0.06 * Chance(3)) + (0.07 * lee) + (0.08 * hollow) + (0.02 * seen.Green)) * (0.75 + (0.5 * clumps.Z));
-            high *= 1 + ((tall ? 0.25 : 0.7) * seen.Mark.Lush);
+            high = Math.Min(high * (1 + ((tall ? 0.25 : 0.7) * seen.Mark.Lush)), sward.Highest);
             var wide = tall ? 0.2 + (0.12 * Chance(4)) : 0.15 + (0.08 * Chance(4));
             var (sin, cos) = Math.SinCos(2 * Math.PI * Chance(5));
             var under = Mixed(Straw, Moss, seen.Green);
@@ -130,7 +142,10 @@ public static class HighlandGrass
             ]));
         }
 
-        return [.. tufts.OrderBy(t => t.Order).SelectMany(t => t.Numbers)];
+        const double middle = CellMetres / 2;
+        return tufts.Count == 0
+            ? null
+            : new HighlandTufts(west + middle, ground.Drawn(west + middle, south + middle).Height, south + middle, tall, [.. tufts.OrderBy(t => t.Order).SelectMany(t => t.Numbers)]);
     }
 
     private static (double R, double G, double B) Mixed((double R, double G, double B) a, (double R, double G, double B) b, double share) =>

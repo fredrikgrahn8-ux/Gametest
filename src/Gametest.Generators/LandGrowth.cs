@@ -1,0 +1,201 @@
+namespace Gametest.Generators;
+
+/// <summary>How richly the rules' ground is grown over and strewn.</summary>
+/// <param name="ShortStep">From one short tuft to the next, in metres.</param>
+/// <param name="TallStep">The same of the tall sort.</param>
+public readonly record struct LandRichness(double ShortStep, double TallStep);
+
+/// <summary>
+/// What grows and lies on the rules' ground, a cell at a time and only where somebody comes: the ground is four kilometres across. A cell is the same each time and in both windows of a match, for all
+/// of its chance comes from its own place. Nothing here stands higher than <see cref="HighestMetres"/>: the rules know of no cover but the ground, and so there is to be none.
+/// </summary>
+public sealed class LandGrowth
+{
+    /// <summary>The highest that anything stands over the ground: up to the knee of one who stands, and lower than one who creeps.</summary>
+    public const double HighestMetres = 0.38;
+
+    /// <summary>The side of a cell of stones; of grass and gravel see <see cref="HighlandGrass.CellMetres"/>.</summary>
+    public const double StoneCellMetres = 24;
+
+    // Boulders that are nearly all in the ground, slabs of bedrock, and small stones: from one to the next in the grid that each is laid by.
+    private const double BackStep = 8;
+    private const double SlabStep = 1.35;
+    private const double SmallStep = 1.7;
+
+    // Nothing lies this near the silo's middle, nor in the wheel tracks.
+    private const double SiloMetres = 4.6;
+
+    // Along the way someone has laid stones on each other, knee-high and no higher, so often and so far to its side.
+    private const double PileEvery = 137;
+    private const double PileAside = 2.4;
+
+    private readonly IHighlandLie ground;
+    private readonly HighlandCover cover;
+    private readonly HighlandField chance;
+    private readonly int seed;
+
+    /// <summary>What grows on this ground.</summary>
+    /// <param name="ground">The ground.</param>
+    /// <param name="cover">What is seen of it.</param>
+    /// <param name="chance">The fields of chance.</param>
+    /// <param name="seed">The seed.</param>
+    public LandGrowth(IHighlandLie ground, HighlandCover cover, HighlandField chance, int seed) =>
+        (this.ground, this.cover, this.chance, this.seed) = (ground, cover, chance, seed);
+
+    /// <summary>The grass of a cell, whose number is how many cells it is east and north of the middle; null where none grows.</summary>
+    public HighlandTufts? Grass(int east, int north, bool isTall, LandRichness how) =>
+        HighlandGrass.SowCell(ground, cover, chance, east * HighlandGrass.CellMetres, north * HighlandGrass.CellMetres, new HighlandSward(isTall, isTall ? how.TallStep : how.ShortStep, HighestMetres), Number(east, north, isTall ? 1 : 0));
+
+    /// <summary>The gravel of a cell at one's feet.</summary>
+    public IEnumerable<HighlandPebbles> Gravel(int east, int north)
+    {
+        var number = Number(east, north, 2);
+        return Enumerable.Range(0, HighlandGravel.Sorts)
+            .Select(sort => HighlandGravel.LayCell(ground, cover, east * HighlandGravel.CellMetres, north * HighlandGravel.CellMetres, HighlandGravel.ShapeOf(HighlandStone.Chance(number, 31), sort), sort, number + sort))
+            .OfType<HighlandPebbles>();
+    }
+
+    /// <summary>The stones of a cell, for the graphics card, and each of them but the smallest.</summary>
+    public (IReadOnlyList<HighlandRockGroup> Groups, IReadOnlyList<HighlandRock> All) Stones(int east, int north)
+    {
+        var cell = new StoneCell(this, east, north);
+        cell.LayBacks();
+        cell.LaySlabs();
+        cell.LaySmall();
+        cell.LayPiles();
+        return (cell.Groups(), cell.All);
+    }
+
+    /// <summary>A number of its own for each cell and sort.</summary>
+    private int Number(int east, int north, int sort) => (int)WearNoise.Mixed((((uint)east * 73_856_093u) ^ ((uint)north * 19_349_663u)) + ((uint)sort * 83_492_791u) + (uint)seed);
+
+    private static bool IsFree(double x, double z, double reach)
+    {
+        var (dx, dz) = (x - LandWay.Silo.X, z - LandWay.Silo.Z);
+        return (dx * dx) + (dz * dz) > (SiloMetres + reach) * (SiloMetres + reach) && Math.Abs(LandWay.From(x, z) - HighlandTracks.HalfGauge) > reach + 0.35;
+    }
+
+    /// <summary>One cell of stones while it is laid.</summary>
+    private sealed class StoneCell(LandGrowth land, int east, int north)
+    {
+        private readonly int number = land.Number(east, north, 3);
+        private readonly SortedDictionary<(int Shape, int Level, HighlandRockClass Class), List<float>> groups = [];
+        private readonly List<HighlandRock> all = [];
+
+        public IReadOnlyList<HighlandRock> All => all;
+
+        public IReadOnlyList<HighlandRockGroup> Groups() => [.. groups.Select(g => new HighlandRockGroup(g.Key.Shape, g.Key.Level, g.Key.Class, [.. g.Value]))];
+
+        /// <summary>The backs of boulders that the ice left and the turf has grown up round: one sees that they are large, and not much of them.</summary>
+        public void LayBacks() => Each(BackStep, 100, (x, z, n) =>
+        {
+            var (hollow, steep, red, scree) = land.ground.Lie(x, z);
+            // In hollows, under slopes and on the bare ridge; and hardly any on the even plain.
+            if (Chance(n, 1) > 0.05 + (0.5 * Math.Max(hollow, 0)) + (1.6 * steep) + (0.5 * scree))
+            {
+                return;
+            }
+
+            var size = 0.45 + (1.5 * Math.Pow(Chance(n, 2), 1.7));
+            var others = (int)(5 * Chance(n, 3));
+            Lay(x, z, size, 0.6, n, Chance(n, 4) < 1.6 * red ? 1 : 0);
+            for (var i = 0; i < others; i++)
+            {
+                var (away, turn) = (size * (0.9 + (0.8 * i * Chance(n, 10 + i))), 2 * Math.PI * Chance(n, 20 + i));
+                Lay(x + (away * Math.Cos(turn)), z + (away * Math.Sin(turn)), size * (0.12 + (0.3 * Chance(n, 30 + i))), 0.42, n + i + 1, Chance(n, 4) < 1.6 * red ? 1 : 0);
+            }
+        });
+
+        /// <summary>The bedrock comes up in low slabs where the ground's shader shows it bare, all lying one way.</summary>
+        public void LaySlabs() => Each(SlabStep, 5_000, (x, z, n) =>
+        {
+            var bare = land.cover.At(x, z).Granite;
+            var size = (0.6 + (0.75 * Chance(n, 2))) * (0.55 + (0.45 * bare));
+            if (bare > 0.35 && IsFree(x, z, size))
+            {
+                Put(x, z, new((float)size, (float)(size * (0.4 + (0.3 * Chance(n, 3)))), (float)(size * 0.85)), 0.55, n, n % 2, (0.7 + (0.5 * (Chance(n, 4) - 0.5)), 0.05 * (Chance(n, 5) - 0.5), 0.05 * (Chance(n, 6) - 0.5)), 0);
+            }
+        });
+
+        /// <summary>Small ones where there is gravel for them to have come out of, and where the turf gives way.</summary>
+        public void LaySmall() => Each(SmallStep, 20_000, (x, z, n) =>
+        {
+            var seen = land.cover.At(x, z);
+            if (Chance(n, 1) < 0.006 + (0.12 * (1 - seen.Grown)) + (0.4 * seen.Grown * (1 - seen.Grown)))
+            {
+                Lay(x, z, 0.07 + (0.24 * Math.Pow(Chance(n, 2), 2.4)), 0.42, n, Chance(n, 4) < 1.4 * land.ground.Lie(x, z).Red ? 1 : 0);
+            }
+        });
+
+        /// <summary>A few flat stones on each other beside the way, so that one finds it in fog.</summary>
+        public void LayPiles()
+        {
+            var west = east * StoneCellMetres;
+            for (var i = (int)Math.Ceiling(west / PileEvery); i * PileEvery < west + StoneCellMetres; i++)
+            {
+                var (x, z) = (i * PileEvery, LandWay.At(i * PileEvery) + PileAside);
+                if ((int)Math.Floor(z / StoneCellMetres) != north || !IsFree(x, z, 0.4))
+                {
+                    continue;
+                }
+
+                var over = -0.05;
+                foreach (var (size, shape) in new[] { (0.27, HighlandStone.FirstSmall + 3), (0.22, HighlandStone.FirstSmall + 2), (0.14, HighlandStone.FirstSmall + 7) })
+                {
+                    var half = size * HighlandStone.HalfHeight(shape);
+                    Put(x + (0.05 * (Chance(i, 7) - 0.5)), z + (0.05 * (Chance(i, 8) - 0.5)), new((float)size), 0, i + shape, shape, (2.4 * (i + shape), 0, 0), 0, over + half);
+                    over += 1.7 * half;
+                }
+            }
+        }
+
+        private double Chance(int n, int row) => HighlandStone.Chance((n * 40) + row, number);
+
+        /// <summary>Goes through the cell by a grid of its own, with a place of chance in each.</summary>
+        private void Each(double step, int from, Action<double, double, int> lay)
+        {
+            var side = (int)(StoneCellMetres / step);
+            var wide = StoneCellMetres / side;
+            for (var i = 0; i < side * side; i++)
+            {
+                var n = from + (i * 8);
+                lay((east * StoneCellMetres) + (((i % side) + Chance(n, 38)) * wide), (north * StoneCellMetres) + (((i / side) + Chance(n, 39)) * wide), n);
+            }
+        }
+
+        private void Lay(double x, double z, double size, double sunk, int n, double red)
+        {
+            if (!IsFree(x, z, size))
+            {
+                return;
+            }
+
+            var pick = Chance(n, 35);
+            var shape = size > 0.3 ? (int)(pick * 2.99) : HighlandStone.FirstSmall + ((Math.Abs(number) + (int)(3 * pick)) % (HighlandStone.Shapes - HighlandStone.FirstSmall));
+            var sides = new System.Numerics.Vector3((float)size, (float)(size * (0.75 + (0.4 * Chance(n, 36)))), (float)(size * (0.75 + (0.4 * Chance(n, 37)))));
+            Put(x, z, sides, sunk, n, shape, (2 * Math.PI * Chance(n, 34), 0.3 * (Chance(n, 33) - 0.5), 0.3 * (Chance(n, 32) - 0.5)), red);
+        }
+
+        private void Put(double x, double z, System.Numerics.Vector3 size, double sunk, int n, int shape, (double Round, double Forth, double Aside) turns, double red, double? middle = null)
+        {
+            // However large it is, no more of it than this is over the ground; where it leans, one end of it is a little higher than its middle.
+            var half = size.Y * HighlandStone.HalfHeight(shape);
+            var lifts = 0.6 * Math.Max(size.X, size.Z) * (Math.Abs(turns.Forth) + Math.Abs(turns.Aside));
+            var most = HighestMetres - 0.02 - lifts;
+            var deep = middle is null ? Math.Max(sunk, 1 - (most / (2 * half))) : sunk;
+            var (numbers, top) = HighlandStone.Laid(land.ground, (x, z), size, deep, shape, turns, Chance(n, 31), red, middle);
+            var isBig = size.X > 0.5f;
+            var key = (shape, size.X > 1.4f ? 0 : isBig ? 1 : 2, isBig ? HighlandRockClass.Big : HighlandRockClass.Small);
+            if (!groups.TryGetValue(key, out var others))
+            {
+                groups[key] = others = [];
+            }
+
+            others.AddRange(numbers);
+            if (size.X > 0.12f)
+            {
+                all.Add(new HighlandRock(x, z, 0.85 * size.X, top + lifts, red > 0.5));
+            }
+        }
+    }
+}

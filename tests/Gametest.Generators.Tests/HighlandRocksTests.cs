@@ -11,7 +11,7 @@ public class HighlandRocksTests
     private static HighlandRocks Lay()
     {
         var chance = new HighlandField(HighlandGround.TrialSeed);
-        return new HighlandRocks(Mesh, new HighlandCover(Mesh, chance, new HighlandMarks(chance)), HighlandGround.TrialSeed);
+        return new HighlandRocks(Mesh, new HighlandCover(Mesh, chance, new HighlandMarks(chance, HighlandYard.Bench)), HighlandGround.TrialSeed);
     }
 
     [Fact]

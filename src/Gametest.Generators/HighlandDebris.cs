@@ -10,17 +10,19 @@ public sealed class HighlandDebris
 
     private readonly MeshBuilder builder = new();
     private readonly List<byte> colours = [];
-    private readonly HighlandMesh ground;
+    private readonly IHighlandLie ground;
     private readonly int seed;
+    private readonly HighlandYard yard;
     private int number;
 
-    private HighlandDebris(HighlandMesh ground, int seed) => (this.ground, this.seed) = (ground, seed);
+    private HighlandDebris(IHighlandLie ground, int seed, HighlandYard yard) => (this.ground, this.seed, this.yard) = (ground, seed, yard);
 
     /// <summary>All of it as one mesh in the place's own coordinates, and four bytes a vertex: its colour, and one.</summary>
-    public static (Mesh Mesh, byte[] Colours) Build(HighlandMesh ground, int seed)
+    public static (Mesh Mesh, byte[] Colours) Build(IHighlandLie ground, int seed, HighlandYard yard)
     {
         ArgumentNullException.ThrowIfNull(ground);
-        var debris = new HighlandDebris(ground, seed);
+        ArgumentNullException.ThrowIfNull(yard);
+        var debris = new HighlandDebris(ground, seed, yard);
         for (var i = 0; i < Plates; i++)
         {
             debris.LayPlate(i);
@@ -41,7 +43,7 @@ public sealed class HighlandDebris
     {
         var forth = (i % 5 == 4 ? -1 : 1) * (1.55 + (2.3 * Math.Pow(Chance(), 1.6)));
         var across = 2.4 * (Chance() - 0.5);
-        return ((forth * HighlandStead.HatchEast) + (across * HighlandStead.HatchNorth), (forth * HighlandStead.HatchNorth) - (across * HighlandStead.HatchEast));
+        return ((forth * yard.HatchEast) + (across * yard.HatchNorth), (forth * yard.HatchNorth) - (across * yard.HatchEast));
     }
 
     /// <summary>A bit of plate, ten millimetres thick, that was wrenched off and is bent.</summary>
