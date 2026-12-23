@@ -152,9 +152,12 @@ void fragment() {
 	// From afar grass is seen as the wind has laid it: in streaks, and lighter where a gust is just now.
 	float grassy = (1.0 - ramp(1.0, 1.5, mix(first.y, max(second.y, 0.0), share))) * ramp(5.0, 26.0, from_here);
 	if (grassy > 0.0) {
-		vec2 laid_by = vec2(dot(at.xz, WIND) / 83.0, dot(at.xz, vec2(-WIND.y, WIND.x)) / 9.0);
-		float streak = textureLod(chance, laid_by, clamp(log2(from_here * 0.012), 0.0, 5.0)).y - 0.5;
-		ALBEDO *= 1.0 + grassy * (0.75 * streak + 0.5 * (gust_over(at.xz) - 0.6));
+		// Two sizes of streaks, the larger for what is far: the smaller would be seen there to repeat.
+		float large = step(280.0, from_here);
+		vec2 laid_by = vec2(dot(at.xz, WIND) / 83.0, dot(at.xz, vec2(-WIND.y, WIND.x)) / 9.0) / mix(1.0, 13.0, large);
+		float seen = mix(1.0 - ramp(120.0, 280.0, from_here), ramp(280.0, 600.0, from_here) * 0.7, large);
+		float streak = textureLod(chance, laid_by, mix(clamp(log2(from_here * 0.012), 0.0, 5.0), 1.0, large)).y - 0.5;
+		ALBEDO *= 1.0 + grassy * (0.75 * seen * streak + 0.5 * (1.0 - ramp(150.0, 450.0, from_here)) * (gust_over(at.xz) - 0.6));
 	}
 	// Trodden earth is packed: darker, and its lumps are pressed flat. Where a torch has been it is black, with grains of slag that shine a little.
 	ALBEDO *= 1.0 - 0.3 * clamp(max(worn, 1.3 * trodden), 0.0, 1.0);

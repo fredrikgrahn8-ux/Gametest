@@ -52,7 +52,7 @@ internal sealed class PlaceLight : IDisposable
     private const float NightExposure = 1.9f;
 
     // The clouds' shadows begin so that the silo and the rise are in the sun, with one of them over the plain behind.
-    private static readonly (double X, double Z) CloudsAtFirst = (300, 60);
+    private static readonly (double X, double Z) CloudsAtFirst = (280, 500);
     private const float CloudsTake = 0.55f;
 
     // And so far under the horizon it is night.

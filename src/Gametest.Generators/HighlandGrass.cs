@@ -24,7 +24,7 @@ public sealed record HighlandTufts(double X, double Y, double Z, bool IsTall, fl
 public static class HighlandGrass
 {
     /// <summary>The side of a cell.</summary>
-    public const double CellMetres = 8;
+    public const double CellMetres = 4;
 
     /// <summary>The middle of all that grows, along x and z, and how far out it goes: it covers what one walks through, and more.</summary>
     public static readonly (double X, double Z, double Reach) Grown = (4, -16, 56);
@@ -47,10 +47,10 @@ public static class HighlandGrass
     private static readonly (double R, double G, double B) Dry = (0.30, 0.235, 0.125);
 
     /// <summary>One tuft of the short sort: blades of one triangle each, a metre high and a metre out, to be drawn smaller. The place along a blade is its height.</summary>
-    public static Mesh ShortTuft() => Tuft(12, 1, ShortHalfBlade, 0.45, 3);
+    public static Mesh ShortTuft() => Tuft(8, 1, ShortHalfBlade * 1.15, 0.45, 3);
 
     /// <summary>The same for those at one's feet: more blades, and each bent.</summary>
-    public static Mesh NearTuft() => Tuft(15, 2, ShortHalfBlade * 0.8, 0.62, 3);
+    public static Mesh NearTuft() => Tuft(13, 2, ShortHalfBlade * 0.8, 0.62, 3);
 
     /// <summary>One of the tall sort: thinner blades that hang over at their ends.</summary>
     public static Mesh TallTuft() => Tuft(8, 3, TallHalfBlade, 0.5, 4, isBlunt: true);

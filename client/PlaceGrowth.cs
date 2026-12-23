@@ -13,9 +13,9 @@ internal sealed class PlaceGrowth : IDisposable
     private const string RockShader = "res://materials/highland_rock.gdshader";
 
     // The shader's own: from where tufts are taken away, and where the last of the short and of the tall is gone.
-    private const float NearMetres = 6;
-    private const float NearFormMetres = 5;
-    private const float ShortGoneMetres = 34;
+    private const float NearMetres = 5.5f;
+    private const float NearFormMetres = 2.5f;
+    private const float ShortGoneMetres = 30;
     private const float TallGoneMetres = 60;
 
     private const float Thins = 1.15f;
