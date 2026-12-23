@@ -219,7 +219,7 @@ start at the board. One person walks one window at a time; the second hand is ne
 |---|---|
 | 1. Read | Left: the board, read, E |
 | 2. Gear up | Left: the locker, E, 1, 2, E, H. F1. Right: the locker, E, 2, 3, E, H |
-| 3. Out | Right, then Left: out by the gate and straight for the word `silo`. Shift runs |
+| 3. Out | Right, then Left: out by the gate and straight for the word `silo`. Shift runs, and a runner is heard even in the rain |
 | 4. The work | as in the plays of the silo: the casing in one window, then the lock and the vessel in one each, then both hold F for the lift |
 | 5. Home | Left, then Right: back towards the gate, after sunset. Straight past the buoy, or round it; read what it says |
 | 6. Value | Left: the board, E four times. Right: the counter, E until she stops |
