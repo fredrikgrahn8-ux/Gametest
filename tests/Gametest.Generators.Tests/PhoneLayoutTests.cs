@@ -1,3 +1,5 @@
+using Gametest.Logic;
+
 namespace Gametest.Generators.Tests;
 
 public class PhoneLayoutTests
@@ -104,5 +106,48 @@ public class PhoneLayoutTests
         Assert.Equal("KLMNOP", new string(PhoneLayout.TrialLetters(10, 6).ToArray()));
         Assert.Empty(PhoneLayout.TrialLetters(1, 0));
         Assert.Throws<ArgumentOutOfRangeException>(() => PhoneLayout.TrialLetters(20, 7));
+    }
+
+    [Fact]
+    public void AMaterialPageHasThreeAreasThatDoNotOverlap()
+    {
+        var areas = PhoneLayout.MaterialAreas;
+        Assert.Equal([MaterialView.Whole, MaterialView.Close, MaterialView.Silhouette], areas.Select(a => a.View));
+        Assert.All(areas, a =>
+        {
+            Assert.True(a.X >= 0 && a.Y >= 0 && a.Width > 0 && a.Height > 0);
+            Assert.True(a.X + a.Width <= PhoneLayout.Width);
+            Assert.True(a.Y + a.Height <= PhoneLayout.Height);
+        });
+        for (var i = 1; i < areas.Count; i++)
+        {
+            // Each area lies wholly below the one before it, so no two overlap.
+            Assert.True(areas[i].Y >= areas[i - 1].Y + areas[i - 1].Height);
+        }
+    }
+
+    [Fact]
+    public void TheMaterialPagesCloseAreaIsTwoAndAHalfPixelsAMillimetre()
+    {
+        var close = PhoneLayout.MaterialAreas.Single(a => a.View == MaterialView.Close);
+        Assert.Equal(2500f, close.PixelsPerMetre, 0.01f);
+        var whole = PhoneLayout.MaterialAreas.Single(a => a.View == MaterialView.Whole);
+        var silhouette = PhoneLayout.MaterialAreas.Single(a => a.View == MaterialView.Silhouette);
+        Assert.Equal(whole.PixelsPerMetre, silhouette.PixelsPerMetre, 0.01f);
+    }
+
+    [Fact]
+    public void TheMaterialPagesCarbineFitsItsAreas()
+    {
+        var parts = CarbineForm.Build(new CarbineRecipe(440, 210, 260, 65, 240, 175, 180, 50, 2), CarbineStyle.Chosen);
+        foreach (var area in PhoneLayout.MaterialAreas)
+        {
+            var shown = area.View == MaterialView.Close ? parts.Where(p => p.Name is "receiver" or "grip" or "sight").ToList() : parts;
+            var positions = CarbineForm.Combined(shown).Positions;
+            var xs = positions.Where((_, i) => i % 3 == 0).ToList();
+            var ys = positions.Where((_, i) => i % 3 == 1).ToList();
+            Assert.True((xs.Max() - xs.Min()) * area.PixelsPerMetre < area.Width);
+            Assert.True((ys.Max() - ys.Min()) * area.PixelsPerMetre < area.Height);
+        }
     }
 }

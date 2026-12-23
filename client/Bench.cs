@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using Gametest.Client.Gui;
 using Gametest.Generators;
 using Gametest.Logic;
 using Godot;
@@ -8,16 +9,28 @@ namespace Gametest.Client;
 
 /// <summary>
 /// The carbine's test bench, built in code: on the left the form, the eight sliders, the live overall length and
-/// weight, and the buttons Middle, Sheet, Random and Back; on the right a 3D view from the carbine's right side,
+/// weight, and the buttons Middle, Sheet, Random, Target, In hands, Things, Place, Interface and Back; on the right a 3D view from the carbine's right side,
 /// orthographic, lit as the sheet is. It shows one carbine (the sliders' recipe), the twenty recipes of
 /// <c>recipes/carbine.tsv</c> in the sheet's 5 × 4 order, or a hundred random carbines in a 10 × 10 grid. Opened from the
 /// start menu, or by the start option <c>--bench</c>; <c>--bench=random</c> also presses Random once at start and
-/// prints <c>bench: 100 carbines in &lt;ms&gt; ms, &lt;n&gt; floating</c>.
+/// prints <c>bench: 100 carbines in &lt;ms&gt; ms, &lt;n&gt; floating</c>. Target opens the detailed carbine of the
+/// sliders' recipe in a view of its own (<see cref="TargetView"/>), as <c>--bench=target</c> does; pressed again, or when
+/// another button is pressed, that view is closed and freed. In hands does the same with the detailed carbine in the
+/// hands of the game's figure (<see cref="HandsView"/>), as <c>--bench=hands</c> does, and Things with what is no weapon, the crates and
+/// the silo (<see cref="ThingsView"/>), as <c>--bench=things</c> does, and Place the highland place where they stand (<see cref="PlaceView"/>), as
+/// <c>--bench=place</c> does. When the first two show another weapon than a carbine, the sliders, the
+/// length and the weight are that weapon's. Interface opens the interface's page over the whole window, as
+/// <c>--bench=interface</c> does, and <c>--gui-check</c> measures the interface and quits.
 /// </summary>
 public partial class Bench : Control
 {
     private const string Option = "--bench";
     private const string RandomOption = "--bench=random";
+    private const string TargetOption = "--bench=target";
+    private const string HandsOption = "--bench=hands";
+    private const string ThingsOption = "--bench=things";
+    private const string PlaceOption = "--bench=place";
+    private const string InterfaceOption = "--bench=interface";
     private const float CameraDistanceMetres = 20f;
     private const double SlowSeconds = 5.0;
 
@@ -47,6 +60,7 @@ public partial class Bench : Control
     private int nextSeed = 1;
     private Vector2 frame = SingleFrame;
 
+    private Control carbinePage = null!;
     private SubViewportContainer view = null!;
     private SubViewport viewport = null!;
     private WorldEnvironment environment = null!;
@@ -54,35 +68,79 @@ public partial class Bench : Control
     private Camera3D camera = null!;
     private Node3D? shown;
     private int shownCount;
+    private TargetView? target;
+    private HandsView? hands;
+    private ThingsView? things;
+    private PlaceView? place;
+
+    // What the detailed carbine was made of when a view of it was last closed, how used it was, and which copy; null before that.
+    private (CarbineMix Mix, Wear Wear)? left;
+
+    // The same of the things.
+    private Wear? lastThingsWear;
+    private Button targetButton = null!;
+    private Button handsButton = null!;
+    private Button thingsButton = null!;
+    private Button placeButton = null!;
     private OptionButton forms = null!;
+
+    // The sliders are being put where they are to stand, and nobody has moved them.
+    private bool settling;
     private Label overall = null!;
     private Label weight = null!;
     private Label status = null!;
 
-    /// <summary>Whether the command line asks for the bench: <c>--bench</c> or <c>--bench=&lt;anything&gt;</c>.</summary>
+    /// <summary>Whether the command line asks for the bench: <c>--bench</c>, <c>--bench=&lt;anything&gt;</c> or <c>--gui-check</c>.</summary>
     public static bool Asked(IReadOnlyList<string> args) =>
-        args.Any(a => a == Option || a.StartsWith(Option + "=", StringComparison.Ordinal));
+        args.Any(a => a == Option || a.StartsWith(Option + "=", StringComparison.Ordinal)) || GuiCheck.Asked(args);
 
     public override void _Ready()
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        var args = OS.GetCmdlineUserArgs();
+        if (GuiCheck.Asked(args))
+        {
+            AddChild(new GuiCheck());
+            return;
+        }
+
         var row = new HBoxContainer();
         row.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(row);
+        carbinePage = row;
         row.AddChild(BuildPanel());
         BuildView(row);
         ShowSingle();
 
-        var args = OS.GetCmdlineUserArgs();
         var given = args.LastOrDefault(a => a.StartsWith(Option + "=", StringComparison.Ordinal));
         if (given == RandomOption)
         {
             Callable.From(() => _ = PressRandom(print: true)).CallDeferred();
         }
+        else if (given == TargetOption)
+        {
+            Callable.From(() => OpenTarget(scripted: true)).CallDeferred();
+        }
+        else if (given == HandsOption)
+        {
+            Callable.From(() => OpenHands(scripted: true)).CallDeferred();
+        }
+        else if (given == ThingsOption)
+        {
+            Callable.From(() => OpenThings(scripted: true)).CallDeferred();
+        }
+        else if (given == PlaceOption)
+        {
+            Callable.From(() => OpenPlace(scripted: true)).CallDeferred();
+        }
+        else if (given == InterfaceOption)
+        {
+            ShowInterface();
+        }
         else if (given is not null)
         {
-            GD.PrintErr($"bench: unknown option '{given}' (the bench is started with --bench or --bench=random)");
-            status.Text = $"Unknown option {given}: only --bench and --bench=random.";
+            GD.PrintErr($"bench: unknown option '{given}' (the bench is started with --bench, --bench=random, --bench=target, --bench=hands, --bench=things, --bench=place or --bench=interface)");
+            status.Text = $"Unknown option {given}: only --bench, --bench=random, --bench=target, --bench=hands, --bench=things, --bench=place and --bench=interface.";
             status.AddThemeColorOverride("font_color", Colors.Red);
         }
     }
@@ -116,7 +174,7 @@ public partial class Bench : Control
         formRow.AddChild(forms);
         lines.AddChild(formRow);
 
-        foreach (var slider in CarbineBench.Sliders)
+        foreach (var (place, slider) in CarbineBench.Sliders.Index())
         {
             var sliderRow = new HBoxContainer();
             sliderRow.AddChild(new Label { Text = slider.Label, CustomMinimumSize = new Vector2(150, 0) });
@@ -130,11 +188,13 @@ public partial class Bench : Control
                 SizeFlagsHorizontal = SizeFlags.ExpandFill,
                 SizeFlagsVertical = SizeFlags.ShrinkCenter,
             };
-            var key = slider.Key;
             control.ValueChanged += value =>
             {
-                recipe = CarbineBench.With(recipe, key, (int)Math.Round(value));
-                ShowSingle();
+                if (!settling)
+                {
+                    recipe = CarbineBench.With(recipe, Spoken.Range, place, (int)Math.Round(value));
+                    ShowSingle();
+                }
             };
             var shownValue = new Label { CustomMinimumSize = new Vector2(80, 0), HorizontalAlignment = HorizontalAlignment.Right };
             sliderRow.AddChild(control);
@@ -149,17 +209,52 @@ public partial class Bench : Control
         lines.AddChild(overall);
         lines.AddChild(weight);
 
-        var buttons = new HBoxContainer();
-        buttons.AddThemeConstantOverride("separation", 8);
+        // In two rows: the panel is as narrow as it was.
+        var buttons = new HFlowContainer();
+        buttons.AddThemeConstantOverride("h_separation", 8);
+        buttons.AddThemeConstantOverride("v_separation", 8);
         buttons.AddChild(NewButton("Middle", OnMiddlePressed));
         buttons.AddChild(NewButton("Sheet", ShowSheet));
         buttons.AddChild(NewButton("Random", () => _ = PressRandom(print: false)));
+        targetButton = new Button { Text = "Target", ToggleMode = true };
+        targetButton.Toggled += OnTargetToggled;
+        buttons.AddChild(targetButton);
+        handsButton = new Button { Text = "In hands", ToggleMode = true };
+        handsButton.Toggled += OnHandsToggled;
+        buttons.AddChild(handsButton);
+        thingsButton = new Button { Text = "Things", ToggleMode = true };
+        thingsButton.Toggled += OnThingsToggled;
+        buttons.AddChild(thingsButton);
+        placeButton = new Button { Text = "Place", ToggleMode = true };
+        placeButton.Toggled += OnPlaceToggled;
+        buttons.AddChild(placeButton);
+        buttons.AddChild(NewButton("Interface", ShowInterface));
         buttons.AddChild(NewButton("Back", () => StartMenu.ReturnFromBench(this)));
         lines.AddChild(buttons);
 
         status = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(400, 0) };
         lines.AddChild(status);
         return margin;
+    }
+
+    /// <summary>The interface's page over the whole window, until it is left.</summary>
+    private void ShowInterface()
+    {
+        // A view that is open would go on being drawn behind the page.
+        if (target is not null || hands is not null || things is not null || place is not null)
+        {
+            CloseTarget();
+            ShowSingle();
+        }
+
+        var page = new GuiBench();
+        page.Left += () =>
+        {
+            page.QueueFree();
+            carbinePage.Visible = true;
+        };
+        carbinePage.Visible = false;
+        AddChild(page);
     }
 
     private static Button NewButton(string text, Action pressed)
@@ -196,9 +291,153 @@ public partial class Bench : Control
         camera.Size = Math.Max(frame.Y, frame.X / Math.Max(aspect, 0.01f));
     }
 
+    private void OnTargetToggled(bool on)
+    {
+        if (on)
+        {
+            OpenTarget(scripted: false);
+        }
+        else
+        {
+            CloseTarget();
+            ShowSingle();
+        }
+    }
+
+    /// <summary>The detailed carbine's view in place of the bench's own, which is emptied.</summary>
+    private void OpenTarget(bool scripted)
+    {
+        Clear(SingleFrame);
+        view.Visible = false;
+        targetButton.SetPressedNoSignal(true);
+        target = new TargetView(scripted, left);
+        view.GetParent().AddChild(target);
+        target.FormSwitched += OfferForms;
+        target.WeaponSwitched += Speak;
+        OfferForms();
+        StandOn(target.AskedRecipe ?? recipe);
+        ShowSingle();
+    }
+
+    private void OnHandsToggled(bool on)
+    {
+        if (on)
+        {
+            OpenHands(scripted: false);
+        }
+        else
+        {
+            CloseTarget();
+            ShowSingle();
+        }
+    }
+
+    private void OnThingsToggled(bool on)
+    {
+        if (on)
+        {
+            OpenThings(scripted: false);
+        }
+        else
+        {
+            CloseTarget();
+            ShowSingle();
+        }
+    }
+
+    private void OnPlaceToggled(bool on)
+    {
+        if (on)
+        {
+            OpenPlace(scripted: false);
+        }
+        else
+        {
+            CloseTarget();
+            ShowSingle();
+        }
+    }
+
+    /// <summary>The detailed carbine in the figure's hands, in place of the bench's own view.</summary>
+    private void OpenHands(bool scripted)
+    {
+        Clear(SingleFrame);
+        view.Visible = false;
+        handsButton.SetPressedNoSignal(true);
+        hands = new HandsView(scripted, left);
+        view.GetParent().AddChild(hands);
+        hands.WeaponSwitched += Speak;
+        OfferForms();
+        StandOn(hands.AskedRecipe ?? recipe);
+        ShowSingle();
+    }
+
+    /// <summary>The crates and the silo, in place of the bench's own view. The sliders are the carbine's: to move one goes back to it.</summary>
+    private void OpenThings(bool scripted)
+    {
+        Clear(SingleFrame);
+        view.Visible = false;
+        thingsButton.SetPressedNoSignal(true);
+        things = new ThingsView(scripted, lastThingsWear);
+        view.GetParent().AddChild(things);
+    }
+
+    /// <summary>The highland place, in place of the bench's own view.</summary>
+    private void OpenPlace(bool scripted)
+    {
+        Clear(SingleFrame);
+        view.Visible = false;
+        placeButton.SetPressedNoSignal(true);
+        place = new PlaceView(scripted);
+        view.GetParent().AddChild(place);
+    }
+
+    /// <summary>Closes the view that is open in place of the bench's own: the detailed carbine's, on its own or in hands, the things', or the place's.</summary>
+    private void CloseTarget()
+    {
+        if (target is not null)
+        {
+            left = target.Left with { Wear = target.Left.Wear with { Only = null } };
+            target.Free();
+        }
+
+        if (hands is not null)
+        {
+            left = hands.Left;
+            hands.Free();
+        }
+
+        if (things is not null)
+        {
+            lastThingsWear = things.Worn;
+            things.Free();
+        }
+
+        place?.Free();
+        target = null;
+        hands = null;
+        things = null;
+        place = null;
+        view.Visible = true;
+        targetButton.SetPressedNoSignal(false);
+        handsButton.SetPressedNoSignal(false);
+        thingsButton.SetPressedNoSignal(false);
+        placeButton.SetPressedNoSignal(false);
+        OfferForms();
+        Speak();
+    }
+
+    /// <summary>The list of forms is today's carbine's, and can be used when that one is shown.</summary>
+    private void OfferForms()
+    {
+        forms.Disabled = target is { ShowsTarget: true } || hands is not null;
+        forms.TooltipText = forms.Disabled ? "today's forms only" : "";
+    }
+
     /// <summary>Frees what is shown (meshes and all) and gives an empty node for what comes next.</summary>
     private Node3D Clear(Vector2 newFrame)
     {
+        CloseTarget();
         shown?.Free();
         shownCount++;
         instances.Clear();
@@ -209,34 +448,65 @@ public partial class Bench : Control
         return shown;
     }
 
-    /// <summary>The sliders' recipe in the chosen form, with its measures beside the sliders.</summary>
+    /// <summary>The sliders' recipe in the chosen form, with its measures beside the sliders; in the target's view when it is open.</summary>
     private void ShowSingle()
     {
         status.Text = "";
         status.RemoveThemeColorOverride("font_color");
-        var holder = Clear(SingleFrame);
-        CarbineScene.AddFormAt(holder, CarbineForm.Build(recipe, style), SingleOrigin, instances);
-        CarbineScene.ShowLit(environment, light, instances);
-
-        for (var i = 0; i < sliders.Count; i++)
+        if (target is not null)
         {
-            sliderValues[i].Text = Shown(CarbineBench.Sliders[i], CarbineBench.ValueOf(recipe, CarbineBench.Sliders[i].Key));
+            target.ShowCarbines(recipe, style);
+        }
+        else if (hands is not null)
+        {
+            hands.ShowCarbine(recipe);
+        }
+        else
+        {
+            var holder = Clear(SingleFrame);
+            CarbineScene.AddFormAt(holder, CarbineForm.Build(recipe, style), SingleOrigin, instances);
+            CarbineScene.ShowLit(environment, light, instances);
         }
 
-        var measures = CarbineMeasures.Of(recipe);
-        overall.Text = string.Create(CultureInfo.InvariantCulture, $"overall length {measures.OverallLengthMm / 10.0:F1} cm");
+        Speak();
+    }
+
+    /// <summary>The weapon that the sliders are about: the one that is shown, and in the bench's own view, which has only carbines, a carbine.</summary>
+    private WeaponFrame Spoken => target?.Shown ?? hands?.Shown ?? CarbineTarget.Frame;
+
+    /// <summary>Puts the sliders, their ends and the measures under them on the recipe, all in the shown weapon's own numbers.</summary>
+    private void Speak()
+    {
+        var frame = Spoken;
+        var size = frame.Range.As(recipe);
+        settling = true;
+        foreach (var (place, (slider, own)) in CarbineBench.SlidersOf(frame.Range).Zip(size.Numbers()).Index())
+        {
+            sliders[place].MinValue = slider.Min;
+            sliders[place].MaxValue = slider.Max;
+            sliders[place].SetValueNoSignal(own);
+            sliders[place].TooltipText = $"{frame.Name}: from {Shown(slider, slider.Min)} to {Shown(slider, slider.Max)}";
+            sliderValues[place].Text = Shown(slider, own);
+        }
+
+        settling = false;
+        var measures = frame.Layout(size).Measures;
+        overall.Text = string.Create(CultureInfo.InvariantCulture, $"{frame.Name}: overall length {measures.OverallLengthMm / 10.0:F1} cm");
         weight.Text = $"weight {measures.WeightG.ToString("#,0", CultureInfo.InvariantCulture).Replace(',', ' ')} g";
     }
 
     private void OnMiddlePressed()
     {
-        recipe = CarbineBench.Middle();
-        for (var i = 0; i < sliders.Count; i++)
-        {
-            sliders[i].SetValueNoSignal(CarbineBench.ValueOf(recipe, CarbineBench.Sliders[i].Key));
-        }
-
+        CloseTarget();
+        StandOn(CarbineBench.Middle());
         ShowSingle();
+    }
+
+    /// <summary>Puts the sliders on a recipe's measures.</summary>
+    private void StandOn(CarbineRecipe asked)
+    {
+        recipe = asked;
+        Speak();
     }
 
     /// <summary>The twenty recipes of the embedded list, in file order, in the sheet's cells, in the chosen form.</summary>

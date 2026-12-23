@@ -1,0 +1,23 @@
+{
+  "thingsAtMost": 3,
+  "cardWordsFirstTimesAtMost": 30,
+  "cardWordsKnownAtMost": 12,
+  "coveredFirstTimesAtMostPercent": 8,
+  "coveredKnownAtMostPercent": 4,
+  "restingMarksAtMostPercent": 0.3,
+  "coveredWithAltAtMostPercent": 15,
+  "coveredCountsFromPercent": 25,
+  "coveredIsMeasuredOver": ["the moment's own still", "sand at noon", "sky at noon", "sand at dusk"],
+  "coveredLeavesOut": ["the open bag"],
+  "textAtLeastPixels": 22,
+  "contrastAtLeast": 4.5,
+  "contrastIsMeasuredOver": ["the moment's own still", "sand at noon", "sky at noon", "sand at dusk", "white, as the sun's disc"],
+  "comeAndGoAtMostSeconds": 0.2,
+  "firstTimes": 3,
+  "windows": ["1920x1080", "1280x800", "1280x720", "1152x648"],
+  "moments": [
+    "empty hands", "carbine at rest", "heard by the buoy", "a thing to pick up", "the wrong tool in hand",
+    "the silo's lock", "working", "the lock counts", "the lift needs a second hand", "combat", "the bag",
+    "Alt held in combat"
+  ]
+}

@@ -1,0 +1,98 @@
+using Gametest.Generators;
+using Gametest.Logic;
+using Gametest.Rules.Bodies;
+using Num = System.Numerics;
+
+namespace Gametest.Client;
+
+/// <summary>
+/// What hands need to know of one carbine: its bodies as triangles to feel for, and the points where it is held. All in the
+/// carbine's own coordinates, in metres: x runs forward along the bore, y up and z to the right. It never changes and has nothing
+/// of the engine in it, so a hold can be worked out from it on any thread.
+/// </summary>
+internal sealed class HeldForm
+{
+    private readonly IReadOnlyList<TargetPart> parts;
+    private readonly (Num.Vector3 Least, Num.Vector3 Most)[] boxes;
+
+    /// <summary>Reads the carbine of these bodies, which are the recipe's.</summary>
+    public HeldForm(IReadOnlyList<TargetPart> parts, CarbineRecipe recipe, CarbineMix mix)
+    {
+        this.parts = parts;
+        var size = mix.Frame.Range.As(recipe);
+        var frozen = mix.Frame.Layout(size).Measures;
+        EyeRelief = (float)mix.Parts[CarbineSlot.Sight].EyeRelief / 1000;
+        Handling = mix.Frame.Handling;
+        static Num.Vector3 At(Point2 p) => new(p.X / 1000f, p.Y / 1000f, 0);
+        (Grip, Support) = (At(frozen.GripHand), At(frozen.SupportHand));
+        (Butt, SightLine) = (At(frozen.Butt), At(frozen.SightLine));
+        var (sin, cos) = MathF.SinCos(Godot.Mathf.DegToRad(size.GripAngleTenthDeg / 10f));
+        GripDown = new Num.Vector3(-sin, -cos, 0);
+
+        // Read off the form, so that a stock or a sight that nobody has thought of yet is met where it is.
+        const float plate = 0.012f;
+        const float beside = 0.012f;
+        var each = parts.Select(p => p.Mesh.Positions.Chunk(3).Select(at => new Num.Vector3(at[0], at[1], at[2])).ToList()).ToList();
+        boxes = [.. each.Select(of => (of.Aggregate(Num.Vector3.Min), of.Aggregate(Num.Vector3.Max)))];
+        var points = each.SelectMany(p => p).ToList();
+        var butt = points.Where(p => p.X < Butt.X + plate).Select(p => p.Y).DefaultIfEmpty(0).ToList();
+        ButtEnds = (butt.Min(), butt.Max());
+        SightRear = points.Where(p => p.Y > SightLine.Y - beside).Select(p => p.X).DefaultIfEmpty(SightLine.X).Min();
+        Muzzle = points.Max(p => p.X);
+    }
+
+    /// <summary>How near that the eye comes at the nearest.</summary>
+    public float EyeRelief { get; }
+
+    /// <summary>How a body takes hold of a weapon of this frame.</summary>
+    public WeaponHandling Handling { get; }
+
+    /// <summary>The frozen point that the shooting hand holds: in the middle of the grip.</summary>
+    public Num.Vector3 Grip { get; }
+
+    /// <summary>The frozen point that the other hand holds: on the handguard's underside.</summary>
+    public Num.Vector3 Support { get; }
+
+    /// <summary>The frozen butt: the rear of the stock, at the height of the bore.</summary>
+    public Num.Vector3 Butt { get; }
+
+    /// <summary>The frozen point on the sight's line, over the middle of the receiver.</summary>
+    public Num.Vector3 SightLine { get; }
+
+    /// <summary>The way down along the grip, a unit vector.</summary>
+    public Num.Vector3 GripDown { get; }
+
+    /// <summary>The lower and the upper end of what lies against the shoulder, over the bore.</summary>
+    public (float Lower, float Upper) ButtEnds { get; }
+
+    /// <summary>The rear end of the sight: how far forward it is.</summary>
+    public float SightRear { get; }
+
+    /// <summary>The foremost end: how far forward it is.</summary>
+    public float Muzzle { get; }
+
+    /// <summary>Whether a point is within one of the parts.</summary>
+    public bool IsWithin(Num.Vector3 point)
+    {
+        for (var i = 0; i < parts.Count; i++)
+        {
+            var (least, most) = boxes[i];
+            if (point == Num.Vector3.Clamp(point, least, most) && HandClosing.IsWithin(point, parts[i].Mesh.Positions, parts[i].Mesh.Indices))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// The parts near a point, as triangles for a hand to close on; of the part called <paramref name="only"/> alone when
+    /// it is given and there is one, and never of the one called <paramref name="but"/>.
+    /// </summary>
+    public FeltForm Near(Num.Vector3 middle, float reach, string? only = null, string? but = null)
+    {
+        var asked = parts.Where(p => p.Name == only || (but is not null && p.Name != but)).ToList();
+        return new((asked.Count > 0 ? asked : parts).SelectMany(p => HandClosing.Near(p.Mesh.Positions, p.Mesh.Indices, middle, reach)));
+    }
+}

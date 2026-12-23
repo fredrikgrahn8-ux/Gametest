@@ -13,7 +13,7 @@ namespace Gametest.Client;
 /// ground's own coordinates; a scene draws everything shifted by it, through <see cref="Drawn"/> and
 /// <see cref="WorldCm"/>. Used by "walk the ground" and by the test match.
 /// </summary>
-public partial class GroundView : Node3D
+public partial class GroundView : Node3D, IDrawnGround
 {
     /// <summary>The spacing the test match draws at: 2.3 m, the owner's choice in #53.</summary>
     public const int MatchSpacingCm = 230;

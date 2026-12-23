@@ -47,7 +47,7 @@ public partial class PlaceholderBody : Node3D
     // The modifiers that put the feet on the ground, on or off together.
     private readonly List<SkeletonModifier3D> feetModifiers = [];
     private FeetOnGround? feetOnGround;
-    private GroundView? ground;
+    private IDrawnGround? ground;
     private bool feetOn;
 
     // The clip, held near its switch points so a hovering speed does not cross-fade back and forth.
@@ -64,7 +64,7 @@ public partial class PlaceholderBody : Node3D
     }
 
     /// <summary>The ground the feet stand on; without it they are left as the movement puts them.</summary>
-    public GroundView? Ground
+    public IDrawnGround? Ground
     {
         get => ground;
         set

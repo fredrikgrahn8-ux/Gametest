@@ -18,7 +18,7 @@ public partial class Player : Node3D
     }
 
     /// <summary>The ground the feet stand on (<see cref="PlaceholderBody.Ground"/>).</summary>
-    public GroundView? Ground
+    public IDrawnGround? Ground
     {
         get => Body.Ground;
         set => Body.Ground = value;

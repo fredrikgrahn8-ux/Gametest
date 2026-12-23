@@ -1,0 +1,34 @@
+using static Gametest.Generators.CarbineShapes;
+
+namespace Gametest.Generators;
+
+/// <summary>
+/// A handguard with open sides: a shell under the barrel, held to the spine over it by the receiver's band and by a block
+/// at the far end, and the gas block ahead of that. Between shell and spine the barrel is seen all the way.
+/// </summary>
+internal static class CarbineOpenHandguard
+{
+    /// <summary>The library's entry. The spine is the handguard's upper side, and ends inside the front block.</summary>
+    public static CarbinePart Part { get; } = CarbinePart.Handguard(
+        "handguard-open", "open handguard", Build, Wears, m => [new(m.GuardFront - 5, m.BarrelClear, m.SpineFront)]);
+
+    private static IEnumerable<TargetPart> Build(CarbineLayout m)
+    {
+        var (d, front) = (m.BarrelRadius, m.GuardFront);
+        yield return GasBlock(2, new(front - 1, -d - 5, d + 9, half: d + 4, radiusTop: 5, radiusBottom: 5), 25, nose: 8, less: 2.5, lower: 5);
+
+        Section Shell(double x) => new(
+            x, m.GuardUnderside(x), -m.BarrelClear, HalfBottom: 17, HalfTop: m.GuardHalf(x), RadiusTop: 0, RadiusBottom: 9);
+        yield return new("handguard", Join([
+            Along(0, 2, Shell(m.GuardBack + 5), Shell(front - 5)), CarbineTarget.GuardBand(m, front - 26, front),
+        ]), Treatment.Moulded);
+    }
+
+    private static IEnumerable<WearPlace> Wears(CarbineLayout m) =>
+    [
+        .. CarbineWear.SupportHand(m, 22),
+        CarbineWear.Knock("front block", At(m.GuardFront - 8, -m.BarrelClear - 12), At(m.GuardFront - 8, m.SpineFront - 4), 40, 0.9),
+        CarbineWear.Rub("left handguard", At(m.GuardBack, m.Top - 10, -22), At(m.GuardFront, m.SpineFront - 8, -22), 24, 0.6),
+        CarbineWear.Gas("gas block", At(m.GuardFront + 4, 0), At(m.GuardFront + 20, 0), 34, 0.3),
+    ];
+}

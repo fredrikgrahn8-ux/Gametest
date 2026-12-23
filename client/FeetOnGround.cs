@@ -39,7 +39,7 @@ public partial class FeetOnGround : SkeletonModifier3D
     private bool legsOn = true;
 
     /// <summary>The ground the feet stand on; nothing is placed without it.</summary>
-    public GroundView? Ground { get; set; }
+    public IDrawnGround? Ground { get; set; }
 
     /// <summary>The node drawn at the standing point; its height is the standing height.</summary>
     public Node3D? Standing { get; set; }
