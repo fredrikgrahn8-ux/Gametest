@@ -49,7 +49,7 @@ public partial class OutpostHud : Node
             AnchorRight = 1,
             OffsetLeft = -416,
             OffsetRight = -16,
-            OffsetTop = 40,
+            OffsetTop = 72,
             HorizontalAlignment = HorizontalAlignment.Right,
         };
         zoneLine.AddThemeFontSizeOverride("font_size", 24);
