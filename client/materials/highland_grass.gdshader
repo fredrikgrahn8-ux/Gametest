@@ -17,6 +17,7 @@ varying float up_blade;
 varying float sun_seen;
 varying vec3 tone;
 varying vec3 upright;
+varying float close_by; // 1 where a blade is seen as a blade, and 0 where it is to be one with the ground
 
 void vertex() {
 	vec3 root = MODEL_MATRIX[3].xyz;
@@ -51,15 +52,15 @@ void vertex() {
 	// Dark at the root and pale at the end, as long as a blade is as broad as a pixel. When it is less, its end is seen as a row of dots: then it has the
 	// ground's own colour, all of it, and nothing is seen to sparkle.
 	float seen = clamp(1.5 * half_blade * wide / (pixel * away) - 0.35, 0.0, 1.0);
-	float close = seen * (1.0 - ramp(0.25 * gone_metres, 0.75 * gone_metres, away));
-	tone = COLOR.rgb * mix(INSTANCE_CUSTOM.z, 1.0, close) * mix(1.0, mix(0.5, 1.35, up_blade), close) * (1.0 + 0.25 * bend * up_blade * close);
+	close_by = seen * (1.0 - ramp(0.25 * gone_metres, 0.75 * gone_metres, away));
+	tone = COLOR.rgb * mix(INSTANCE_CUSTOM.z, 1.0, close_by) * mix(1.0, mix(0.5, 1.35, up_blade), close_by) * (1.0 + 0.25 * bend * up_blade * close_by);
 }
 
 void light() {
-	// A blade lets some of the light through, and so it is never quite dark from behind.
-	float falls = 0.25 + 0.75 * max(dot(NORMAL, LIGHT), 0.0);
-	falls *= smoothstep(-0.02, 0.12, dot(NORMAL, LIGHT));
-	DIFFUSE_LIGHT += max(dot(NORMAL, LIGHT), falls * 0.9) * ATTENUATION * LIGHT_COLOR / PI * (LIGHT_IS_DIRECTIONAL ? sun_seen : 1.0);
+	// A blade lets some of the light through, and so it is lighter than the ground when the sun is low; but not where it is to be one with it.
+	float level = max(dot(NORMAL, LIGHT), 0.0);
+	float through = (0.225 + 0.675 * level) * smoothstep(-0.02, 0.12, dot(NORMAL, LIGHT));
+	DIFFUSE_LIGHT += mix(level, max(level, through), close_by) * ATTENUATION * LIGHT_COLOR / PI * (LIGHT_IS_DIRECTIONAL ? sun_seen : 1.0);
 }
 
 void fragment() {
@@ -68,5 +69,5 @@ void fragment() {
 	ALBEDO = tone;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
-	AO = mix(0.5, 1.0, up_blade);
+	AO = mix(1.0, mix(0.5, 1.0, up_blade), close_by);
 }

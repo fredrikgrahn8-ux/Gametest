@@ -67,17 +67,15 @@ void fragment() {
 	float hollow = traits.r * 2.0 - 1.0;
 	float steep = 1.0 - facing.y;
 	// What has happened here. The wheels have pressed the ground down: its border leans, by how fast that changes over a pixel.
-	vec4 mark = vec4(0.0);
+	// All that is asked of the neighbouring pixels is asked before any branch: within one a graphics card may answer with anything.
+	vec4 mark = textureLod(marks, at.xz / (2.0 * MARKS_METRES) + 0.5, 0.0) * marked;
+	vec3 right = dFdx(at);
+	vec3 down = dFdy(at);
+	vec2 slopes = vec2(dFdx(mark.r), dFdy(mark.r));
 	vec3 pressed = vec3(0.0);
-	if (max(abs(at.x), abs(at.z)) < MARKS_METRES - 1.0) {
-		mark = texture(marks, at.xz / (2.0 * MARKS_METRES) + 0.5) * marked;
-		if (mark.r > 0.01 && only_earth < 0.5) {
-			vec3 right = dFdx(at);
-			vec3 down = dFdy(at);
-			vec2 slopes = vec2(dFdx(mark.r), dFdy(mark.r));
-			float area = right.x * down.z - right.z * down.x;
-			pressed = 0.075 * clamp(vec3(slopes.x * down.z - slopes.y * right.z, 0.0, slopes.y * right.x - slopes.x * down.x) / (abs(area) + 1e-6) * sign(area), vec3(-5.0), vec3(5.0));
-		}
+	if (mark.r > 0.01 && only_earth < 0.5) {
+		float area = right.x * down.z - right.z * down.x;
+		pressed = 0.075 * clamp(vec3(slopes.x * down.z - slopes.y * right.z, 0.0, slopes.y * right.x - slopes.x * down.x) / (abs(area) + 1e-6) * sign(area), vec3(-5.0), vec3(5.0));
 	}
 	float worn = mark.r + 0.35 * lump.z * step(0.02, mark.r);
 	// What the wind takes hold of loses its grass, and wet gathers in the hollows.
@@ -93,18 +91,21 @@ void fragment() {
 		first = vec4(3.0, 2.0, 0.62, 0.9);
 	}
 
+	// Where they are read is worked out for every pixel, also where only one is drawn: the picture's size is taken from the neighbours.
 	vec3 where = laid(first, facing);
+	vec3 where_other = laid(second, facing);
+	vec2 where_grain = at.xz * 1.9;
+	vec3 where_slag = vec3(at.zx * 1.55, 3.0);
 	vec4 colour = texture(colours, where);
 	vec4 form = texture(forms, where);
 	float bumps = first.w;
 	float ahead = first.x - second.x;
 	float share = 0.0;
 	if (ahead < 0.35) {
-		where = laid(second, facing);
-		vec4 other = texture(colours, where);
+		vec4 other = texture(colours, where_other);
 		// Where they weigh the same both are seen, each as high as it is; so that nothing jumps where they change places.
 		share = ramp(-0.12, 0.12, (other.a - colour.a) * 0.5 - ahead);
-		form = mix(form, texture(forms, where), share);
+		form = mix(form, texture(forms, where_other), share);
 		colour = mix(colour, other, share);
 		bumps = mix(bumps, second.w, share);
 	}
@@ -126,10 +127,10 @@ void fragment() {
 	ALBEDO *= 1.0 - 0.3 * clamp(worn, 0.0, 1.0);
 	bumps *= 1.0 - 0.45 * clamp(worn, 0.0, 1.0);
 	if (mark.g > 0.01) {
-		vec4 grain = texture(chance, at.xz * 1.9);
+		vec4 grain = texture(chance, where_grain);
 		float black = ramp(0.15, 0.75, mark.g + 0.8 * (grain.x - 0.5) + 0.5 * lump.y);
 		// Drops and crusts in the form of small stones, and thickest in the middle.
-		float slag = ramp(0.62, 0.74, texture(colours, vec3(at.zx * 1.55, 3.0)).a + 0.25 * mark.g - 0.12) * ramp(0.1, 0.3, mark.g);
+		float slag = ramp(0.62, 0.74, texture(colours, where_slag).a + 0.25 * mark.g - 0.12) * ramp(0.1, 0.3, mark.g);
 		ALBEDO = mix(ALBEDO, mix(vec3(0.014, 0.0125, 0.011), vec3(0.05, 0.047, 0.046), slag), max(0.92 * black, slag));
 	}
 	vec2 turned = (form.rg * 2.0 - 1.0) * bumps;
