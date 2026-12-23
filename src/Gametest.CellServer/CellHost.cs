@@ -334,6 +334,11 @@ public sealed class CellHost
             toPlayers.Add((playerId, true, message));
         }
 
+        foreach (var (playerId, message) in cell.LockersToTell())
+        {
+            toPlayers.Add((playerId, true, message));
+        }
+
         SendWorld(turn, toPlayers);
 
         // The report goes out before the hand-overs. A hand-over is sent only after the world module has accepted (and
@@ -1344,7 +1349,7 @@ public sealed class CellHost
 
                 break;
             case IncomingKind.State:
-                // Everything a client sends comes on this subject: its states, and Mark, ClearMark, Fire, PickUp, PutDown, GiveThing, PlaceThing, UseAbility, DoSafely, SellOre, TakeOrder and DeliverOre.
+                // Everything a client sends comes on this subject: its states, and Mark, ClearMark, Fire, PickUp, PutDown, GiveThing, PlaceThing, UseAbility, DoSafely, SellOre, TakeOrder, DeliverOre and MoveLocker.
                 if (TryDecodeEnvelope(item.Data) is { } envelope && TryDecodeFromClient(envelope.Payload) is { } fromClient)
                 {
                     // The route still leads here: a hand-over kept for the player is not yet known to be adopted.
@@ -1448,6 +1453,10 @@ public sealed class CellHost
                     else if (fromClient is SellOre)
                     {
                         Deal(envelope.PlayerId, cell.TrySell(envelope.PlayerId, new BookedBy(server, fence), turn), toPlayers);
+                    }
+                    else if (fromClient is MoveLocker locker)
+                    {
+                        Act(envelope.PlayerId, cell.TryMoveLocker(envelope.PlayerId, locker.ThingId, locker.Out, turn), toPlayers, turn);
                     }
                     else if (fromClient is TakeOrder)
                     {
@@ -1608,6 +1617,14 @@ public sealed class CellHost
         toPlayers.Add((playerId, true, welcome));
         AddTestInfo(playerId, toPlayers);
         AddBackpack(playerId, toPlayers);
+        if (cell.Outpost)
+        {
+            foreach (var booking in OutpostBookings.StockLocker(playerId))
+            {
+                bookings.Add(booking, bookingClock.ElapsedMilliseconds);
+            }
+        }
+
         if (preset.StartOre > 0)
         {
             bookings.Add(OutpostBookings.StartOre(playerId, preset.StartOre), bookingClock.ElapsedMilliseconds);

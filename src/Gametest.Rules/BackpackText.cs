@@ -139,6 +139,7 @@ public static class BackpackText
         ThingRefusal.NothingGoesThere => "nothing to put there",
         ThingRefusal.NotInHand => "not in hand",
         ThingRefusal.NoSuchAbility => "no such ability",
+        ThingRefusal.EnoughAlong => "two things go with you: put one back first",
         _ => "",
     };
 }

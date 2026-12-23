@@ -23,6 +23,7 @@ public class OutpostPresetTests
     [InlineData("outpost-line")]
     [InlineData("outpost-sell")]
     [InlineData("outpost-order")]
+    [InlineData("outpost-locker")]
     public void EachHasTheOutpostOnServerOneAndTheSiloOnServerTwo(string name)
     {
         var preset = Load(name);

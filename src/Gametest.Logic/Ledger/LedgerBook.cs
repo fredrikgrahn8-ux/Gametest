@@ -124,7 +124,7 @@ public sealed class LedgerBook
         return new LedgerSum(exists, sourced, sunk, transfers);
     }
 
-    /// <summary>Every thing a player or the ground holds now, in asset order, with its place when it lies on the ground.</summary>
+    /// <summary>Every thing a player, a locker or the ground holds now, in asset order, with its place when it lies on the ground.</summary>
     /// <returns>The holdings.</returns>
     public IReadOnlyList<ThingHolding> Things()
     {

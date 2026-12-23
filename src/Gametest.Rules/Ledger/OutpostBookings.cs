@@ -1,6 +1,7 @@
 using System.Globalization;
 using Gametest.Logic.Ledger;
 using Gametest.Logic.Outposts;
+using Gametest.Logic.Things;
 using Gametest.Logic.Work;
 using Gametest.Rules.Protocol;
 
@@ -69,6 +70,43 @@ public static class OutpostBookings
             And = last ? [pay, new BookLeg(holder, Filled, 1, LedgerAssets.Paper(FoundryOrder.Id))] : [pay],
         };
     }
+
+    /// <summary>
+    /// What lies in a player's locker when it joins, once: each thing of <see cref="Locker.StockOf"/> made in the locker,
+    /// and a cell pack charged full.
+    /// </summary>
+    /// <param name="player">The player, 1 or more.</param>
+    /// <returns>The bookings <c>stock-&lt;thing&gt;</c> and <c>charge-thing-&lt;thing&gt;</c>.</returns>
+    public static IReadOnlyList<BookRequest> StockLocker(int player)
+    {
+        List<BookRequest> bookings = [];
+        foreach (var (id, recipe) in Locker.StockOf(player))
+        {
+            bookings.Add(new(Key($"stock-{id}"), ThingBookings.WorldPlaced, LedgerAccount.Locker(player), 1, "lies in the locker", LedgerAssets.Crate(id)));
+            if (CellThings.CapacityWh(CellThings.KindOf(recipe)) is var wh and > 0)
+            {
+                bookings.Add(ThingBookings.Charge(id, wh));
+            }
+        }
+
+        return bookings;
+    }
+
+    /// <summary>A player puts a thing it carries into its locker.</summary>
+    /// <param name="thing">The thing.</param>
+    /// <param name="player">The player.</param>
+    /// <param name="turn">The turn.</param>
+    /// <returns>The booking <c>lock-&lt;thing&gt;-&lt;player&gt;-&lt;turn&gt;</c>.</returns>
+    public static BookRequest PutInLocker(int thing, int player, uint turn) =>
+        new(Key($"lock-{thing}-{player}-{turn}"), LedgerAccount.Player(player), LedgerAccount.Locker(player), 1, "put in the locker", LedgerAssets.Crate(thing));
+
+    /// <summary>A player takes a thing out of its locker.</summary>
+    /// <param name="thing">The thing.</param>
+    /// <param name="player">The player.</param>
+    /// <param name="turn">The turn.</param>
+    /// <returns>The booking <c>fetch-&lt;thing&gt;-&lt;player&gt;-&lt;turn&gt;</c>.</returns>
+    public static BookRequest TakeFromLocker(int thing, int player, uint turn) =>
+        new(Key($"fetch-{thing}-{player}-{turn}"), LedgerAccount.Locker(player), LedgerAccount.Player(player), 1, "taken from the locker", LedgerAssets.Crate(thing));
 
     /// <summary>
     /// A trial's start: a player who joins is handed ore out of the silo, once, so that a step can be played without the

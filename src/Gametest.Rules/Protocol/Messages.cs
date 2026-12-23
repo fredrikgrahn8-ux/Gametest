@@ -5,7 +5,7 @@ namespace Gametest.Rules.Protocol;
 /// <summary>Constants both sides of the wire agree on.</summary>
 public static class Protocol
 {
-    public const int Version = 29;
+    public const int Version = 30;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
 
@@ -56,6 +56,8 @@ public readonly record struct State(
 [UnionTag(typeof(OutpostNow), 28)]
 [UnionTag(typeof(TakeOrder), 29)]
 [UnionTag(typeof(DeliverOre), 30)]
+[UnionTag(typeof(MoveLocker), 31)]
+[UnionTag(typeof(LockerNow), 32)]
 public interface IMessage
 {
 }
@@ -563,7 +565,7 @@ public enum JobPause : byte
     SecondHand = 5,
 }
 
-/// <summary>Why the server refused a <see cref="PickUp"/>, <see cref="PutDown"/>, <see cref="GiveThing"/>, <see cref="PlaceThing"/> or <see cref="UseAbility"/>, as a byte in <see cref="BackpackNow"/>.</summary>
+/// <summary>Why the server refused a <see cref="PickUp"/>, <see cref="PutDown"/>, <see cref="GiveThing"/>, <see cref="PlaceThing"/>, <see cref="UseAbility"/> or <see cref="MoveLocker"/>, as a byte in <see cref="BackpackNow"/>.</summary>
 public enum ThingRefusal : byte
 {
     /// <summary>Nothing was refused.</summary>
@@ -604,6 +606,9 @@ public enum ThingRefusal : byte
 
     /// <summary>The tool has no ability in that slot (not 1 or 2).</summary>
     NoSuchAbility = 12,
+
+    /// <summary>The player carries as many things as go along from the locker already.</summary>
+    EnoughAlong = 13,
 }
 
 /// <summary>

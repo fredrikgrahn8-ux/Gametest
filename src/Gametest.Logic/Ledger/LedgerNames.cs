@@ -12,12 +12,12 @@ public static class LedgerNames
     /// <summary>The named sinks.</summary>
     public static readonly IReadOnlyList<string> Sinks = ["trial-upkeep", "burned", "lost", "filled"];
 
-    /// <summary>Whether an account is allowed: a player, the ground, a thing or an order always, a source, a sink or an actor only by a listed name.</summary>
+    /// <summary>Whether an account is allowed: a player, the ground, a thing, an order or a locker always, a source, a sink or an actor only by a listed name.</summary>
     /// <param name="account">The account.</param>
     /// <returns>True when the account is known.</returns>
     public static bool IsNamed(LedgerAccount account) => account.Kind switch
     {
-        AccountKind.Holder or AccountKind.Ground or AccountKind.Thing or AccountKind.Order => true,
+        AccountKind.Holder or AccountKind.Ground or AccountKind.Thing or AccountKind.Order or AccountKind.Locker => true,
         AccountKind.Source => Sources.Contains(account.Name),
         AccountKind.Actor => Actors.Contains(account.Name),
         _ => Sinks.Contains(account.Name),

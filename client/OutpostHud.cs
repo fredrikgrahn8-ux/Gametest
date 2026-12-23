@@ -22,9 +22,15 @@ public partial class OutpostHud : Node
     private OutpostNow? now;
     private int ore;
     private int playerId;
+    private LockerNow? locker;
+    private ThingSeen[] carried = [];
+    private readonly bool[] numberWasDown = new bool[8];
     private string cardShown = "";
     private ulong toldAtMs;
     private bool there;
+
+    /// <summary>Whether the player has its locker open: then the number keys are the locker's and nothing else's.</summary>
+    public bool LockerOpen { get; private set; }
 
     /// <summary>Builds the drawing and the lines, hidden.</summary>
     /// <param name="hud">Where the lines go.</param>
@@ -58,20 +64,18 @@ public partial class OutpostHud : Node
         toldLine.AddThemeFontSizeOverride("font_size", 24);
         hud.AddChild(toldLine);
 
-        // What stands at the place in reach, a little below the middle, where the silo's lines never are at once.
+        // What stands at the place in reach: on the left, clear of the figure in the middle of a window half a screen wide.
         cardLines = new Label
         {
             Visible = false,
-            AnchorLeft = 0.5f,
-            AnchorRight = 0.5f,
-            AnchorTop = 0.5f,
-            AnchorBottom = 0.5f,
-            OffsetLeft = -450,
-            OffsetRight = 450,
-            OffsetTop = 40,
-            HorizontalAlignment = HorizontalAlignment.Center,
+            OffsetLeft = 16,
+            OffsetRight = 366,
+            OffsetTop = 170,
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
         };
-        cardLines.AddThemeFontSizeOverride("font_size", 24);
+        cardLines.AddThemeConstantOverride("outline_size", 6);
+        cardLines.AddThemeColorOverride("font_outline_color", Colors.Black);
+        cardLines.AddThemeFontSizeOverride("font_size", 20);
         hud.AddChild(cardLines);
         purseLine = new Label
         {
@@ -102,6 +106,9 @@ public partial class OutpostHud : Node
         purseLine.Visible = false;
         now = null;
         ore = 0;
+        locker = null;
+        carried = [];
+        LockerOpen = false;
     }
 
     /// <summary>What the player has of ore and cells, from the newest backpack; shown in every world where it has any.</summary>
@@ -109,6 +116,7 @@ public partial class OutpostHud : Node
     {
         ArgumentNullException.ThrowIfNull(backpack);
         ore = backpack.Ore;
+        carried = backpack.Carried ?? [];
         var text = OutpostText.PurseLine(backpack.Ore, backpack.CellsWh);
         if (text == purseLine.Text)
         {
@@ -120,16 +128,51 @@ public partial class OutpostHud : Node
         GD.Print($"match: has {(text.Length > 0 ? text : "no ore and no cells")}");
     }
 
-    /// <summary>What the E key asks for where the player stands: null when nothing of the outpost is in reach.</summary>
+    /// <summary>
+    /// The E key where the player stands: whether the outpost took it, and what is to be sent for it, if anything. At the
+    /// locker it opens or closes it, and nothing is sent.
+    /// </summary>
     /// <param name="xCm">East position of the feet in centimetres.</param>
     /// <param name="zCm">North position of the feet in centimetres.</param>
-    /// <returns>The message to send, or null: the key is not the outpost's.</returns>
-    public IMessage? Press(int xCm, int zCm)
+    /// <param name="asked">The message to send, or null.</param>
+    /// <returns>False when nothing of the outpost is in reach: the key is not the outpost's.</returns>
+    public bool Press(int xCm, int zCm, out IMessage? asked)
     {
-        var asked = there ? OutpostText.Press(Outpost.Nearest(xCm, zCm), now, playerId) : null;
+        asked = null;
+        if (there && Outpost.Nearest(xCm, zCm) == OutpostPlace.Locker)
+        {
+            LockerOpen = !LockerOpen;
+            GD.Print(LockerOpen ? "match: locker open" : "match: locker closed");
+            return true;
+        }
+
+        asked = there ? OutpostText.Press(Outpost.Nearest(xCm, zCm), now, playerId) : null;
         if (asked is not null)
         {
             GD.Print($"match: asks {asked.GetType().Name}");
+        }
+
+        return asked is not null;
+    }
+
+    /// <summary>The number keys while the locker is open: the first newly pressed one's message, or null.</summary>
+    public IMessage? LockerKeys()
+    {
+        IMessage? asked = null;
+        for (var i = 0; i < numberWasDown.Length; i++)
+        {
+            var down = Input.IsPhysicalKeyPressed(Key.Key1 + i);
+            if (LockerOpen && down && !numberWasDown[i] && asked is null)
+            {
+                asked = OutpostText.LockerPress(OutpostText.LockerRows(locker, carried), i + 1);
+            }
+
+            numberWasDown[i] = down;
+        }
+
+        if (asked is not null)
+        {
+            GD.Print($"match: asks {asked}");
         }
 
         return asked;
@@ -162,6 +205,13 @@ public partial class OutpostHud : Node
             return true;
         }
 
+        if (message is LockerNow inside)
+        {
+            locker = inside;
+            GD.Print($"match: the locker holds {inside.Things.Length}");
+            return true;
+        }
+
         if (message is not Told told)
         {
             return false;
@@ -185,7 +235,11 @@ public partial class OutpostHud : Node
         if (there)
         {
             view.Place(onGround, groundReady);
-            ShowCard(string.Join('\n', OutpostText.Card(Outpost.Nearest(xCm, zCm), now, playerId, ore)));
+            var place = Outpost.Nearest(xCm, zCm);
+            LockerOpen &= place == OutpostPlace.Locker;
+            ShowCard(string.Join('\n', place == OutpostPlace.Locker
+                ? OutpostText.LockerCard(OutpostText.LockerRows(locker, carried), LockerOpen)
+                : OutpostText.Card(place, now, playerId, ore)));
         }
     }
 

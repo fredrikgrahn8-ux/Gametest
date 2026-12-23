@@ -79,7 +79,7 @@ public sealed class PostgresLedgerStore : ILedgerStore
         SELECT b.asset, b.account, COALESCE(p.x_cm, 0), COALESCE(p.z_cm, 0), COALESCE(c.balance, 0)
         FROM ledger_balances b LEFT JOIN ledger_places p ON p.asset = b.asset AND b.account = 'ground'
         LEFT JOIN ledger_balances c ON c.asset = 'cells' AND c.account = 'thing:' || substring(b.asset from 7)
-        WHERE b.balance = 1 AND b.asset LIKE 'crate-%' AND (b.account LIKE 'player:%' OR b.account = 'ground')
+        WHERE b.balance = 1 AND b.asset LIKE 'crate-%' AND (b.account LIKE 'player:%' OR b.account LIKE 'locker:%' OR b.account = 'ground')
         ORDER BY b.asset COLLATE "C"
         """;
 

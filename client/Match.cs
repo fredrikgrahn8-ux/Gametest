@@ -773,7 +773,7 @@ public partial class Match : Node3D
         // hand (Ruling 7); with no tool in hand nothing is sent. The edges are kept here, as for the way.
         var ability1Down = Input.IsActionPressed("ability_1");
         var ability2Down = Input.IsActionPressed("ability_2");
-        if (!smoke && hasControls && toolInHand != 0)
+        if (!smoke && hasControls && toolInHand != 0 && !outpost.LockerOpen)
         {
             if (AbilityText.Pressed(ability1Down && !ability1WasDown, workHeld, padAbility1Pressed))
             {
@@ -816,7 +816,12 @@ public partial class Match : Node3D
 
             markWasDown = markDown;
             var fireDown = Input.IsActionPressed("fire");
-            if (fireDown && !fireWasDown)
+            if (outpost.LockerKeys() is { } moved)
+            {
+                connection?.SendReliable(moved);
+            }
+
+            if (fireDown && !fireWasDown && !outpost.LockerOpen)
             {
                 connection?.SendReliable(new Fire());
                 GD.Print("match: fire");
@@ -1642,7 +1647,7 @@ public partial class Match : Node3D
             case AbilityUsed used when welcome is not null:
                 ShowAbilityUsed(used);
                 break;
-            case Told or OutpostNow when welcome is not null:
+            case Told or OutpostNow or LockerNow when welcome is not null:
                 outpost.Take(message);
                 break;
             case ServerFigures:
@@ -1842,10 +1847,13 @@ public partial class Match : Node3D
         if (pickUpDown && !pickUpWasDown)
         {
             var (ownX, ownZ) = ((int)Math.Round(x * 100f), (int)Math.Round(z * 100f));
-            if (outpost.Press(ownX, ownZ) is { } asked)
+            if (outpost.Press(ownX, ownZ, out var asked))
             {
                 // The nearest thing is a place at the outpost: the key is its.
-                connection?.SendReliable(asked);
+                if (asked is not null)
+                {
+                    connection?.SendReliable(asked);
+                }
             }
             else
             {

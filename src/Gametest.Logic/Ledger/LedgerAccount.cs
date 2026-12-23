@@ -25,9 +25,12 @@ public enum AccountKind
 
     /// <summary>An order: the pay set aside for it, and its paper while no one has taken it; a holder of cells and of its paper, never below 0.</summary>
     Order,
+
+    /// <summary>A player's locker at the outpost: a holder of things only, and of as many as are put in it.</summary>
+    Locker,
 }
 
-/// <summary>An account, written as <c>player:&lt;id&gt;</c>, <c>source:&lt;name&gt;</c>, <c>sink:&lt;name&gt;</c>, <c>ground</c>, <c>thing:&lt;id&gt;</c> <c>actor:&lt;name&gt;</c> or <c>order:&lt;id&gt;</c>.</summary>
+/// <summary>An account, written as <c>player:&lt;id&gt;</c>, <c>source:&lt;name&gt;</c>, <c>sink:&lt;name&gt;</c>, <c>ground</c>, <c>thing:&lt;id&gt;</c> <c>actor:&lt;name&gt;</c>, <c>order:&lt;id&gt;</c> or <c>locker:&lt;player&gt;</c>.</summary>
 /// <param name="Kind">What kind of account it is.</param>
 /// <param name="Name">The player id in digits for a holder, the name for a source, a sink or an actor, empty for the ground, the thing's or the order's id in digits for one of those.</param>
 public readonly record struct LedgerAccount(AccountKind Kind, string Name)
@@ -41,6 +44,7 @@ public readonly record struct LedgerAccount(AccountKind Kind, string Name)
     private const string ThingPrefix = "thing:";
     private const string ActorPrefix = "actor:";
     private const string OrderPrefix = "order:";
+    private const string LockerPrefix = "locker:";
 
     /// <summary>The text form of a player's account.</summary>
     /// <param name="id">The player id, 0 or more.</param>
@@ -74,18 +78,23 @@ public readonly record struct LedgerAccount(AccountKind Kind, string Name)
         return OrderPrefix + id.ToString(CultureInfo.InvariantCulture);
     }
 
+    /// <summary>The text form of a player's locker.</summary>
+    /// <param name="player">The player id, 0 or more.</param>
+    /// <returns>The account text.</returns>
+    public static string Locker(int player) => LockerPrefix + player.ToString(CultureInfo.InvariantCulture);
+
     /// <summary>Whether the account holds what it has, and is never below 0: every kind but a source and a sink.</summary>
     public bool IsHolder => Kind is not (AccountKind.Source or AccountKind.Sink);
 
     /// <summary>
-    /// Whether an account of this kind may give or take an asset: the ground only things; a thing and an actor only cells
+    /// Whether an account of this kind may give or take an asset: the ground and a locker only things; a thing and an actor only cells
     /// and ore; an order only cells and papers; a player, a source and a sink anything.
     /// </summary>
     /// <param name="asset">A valid asset.</param>
     /// <returns>True when it may.</returns>
     public bool Takes(string asset) => Kind switch
     {
-        AccountKind.Ground => LedgerAssets.IsThing(asset),
+        AccountKind.Ground or AccountKind.Locker => LedgerAssets.IsThing(asset),
         AccountKind.Thing or AccountKind.Actor => !LedgerAssets.IsSingle(asset),
         AccountKind.Order => asset == LedgerAssets.Cells || LedgerAssets.IsPaper(asset),
         _ => true,
@@ -127,6 +136,12 @@ public readonly record struct LedgerAccount(AccountKind Kind, string Name)
             return true;
         }
 
+        if (TryId(text, LockerPrefix, 0, out var locker))
+        {
+            account = new LedgerAccount(AccountKind.Locker, locker);
+            return true;
+        }
+
         if (TryName(text, ActorPrefix, out var actor))
         {
             account = new LedgerAccount(AccountKind.Actor, actor);
@@ -157,6 +172,7 @@ public readonly record struct LedgerAccount(AccountKind Kind, string Name)
         AccountKind.Thing => ThingPrefix + Name,
         AccountKind.Actor => ActorPrefix + Name,
         AccountKind.Order => OrderPrefix + Name,
+        AccountKind.Locker => LockerPrefix + Name,
         _ => SinkPrefix + Name,
     };
 

@@ -1,5 +1,6 @@
 using System.Globalization;
 using Gametest.Logic.Outposts;
+using Gametest.Logic.Things;
 using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules;
@@ -109,6 +110,66 @@ public static class OutpostText
             _ => [],
         };
 
+    /// <summary>
+    /// The rows of the player's locker: what lies in it and what the player carries, by id, so that a thing keeps its number
+    /// when it goes in or out.
+    /// </summary>
+    /// <param name="locker">The newest of the locker, or null.</param>
+    /// <param name="carried">What the player carries.</param>
+    /// <returns>Each thing, and whether it lies in the locker; none until the server has told.</returns>
+    public static IReadOnlyList<LockerRow> LockerRows(LockerNow? locker, IReadOnlyList<ThingSeen> carried)
+    {
+        ArgumentNullException.ThrowIfNull(carried);
+        return locker is null
+            ? []
+            : [.. locker.Things.Select(t => new LockerRow(t.Id, KindOf(t), true))
+                .Concat(carried.Where(c => locker.Things.All(t => t.Id != c.Id)).Select(c => new LockerRow(c.Id, KindOf(c), false)))
+                .OrderBy(r => r.ThingId)];
+    }
+
+    /// <summary>What stands at the locker: closed, what E does; open, each row with its key.</summary>
+    /// <param name="rows">The rows (<see cref="LockerRows"/>).</param>
+    /// <param name="open">Whether the player has opened it.</param>
+    /// <returns>The lines, top to bottom.</returns>
+    public static IReadOnlyList<string> LockerCard(IReadOnlyList<LockerRow> rows, bool open)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        if (!open)
+        {
+            return ["YOUR LOCKER", "what you leave in it stays yours", "E: open"];
+        }
+
+        var along = rows.Count(r => !r.InLocker);
+        return
+        [
+            Said($"YOUR LOCKER: {along} of {Locker.MostAlong} go with you"),
+            .. rows.Select((r, i) => Said($"{i + 1}: {CrateLook.Name(r.Kind)}, {(r.InLocker ? "in the locker" : "with you")}{Use(r.Kind)}")),
+            "E: close",
+        ];
+    }
+
+    /// <summary>What the number key of a row asks for: out when it lies in the locker, else in.</summary>
+    /// <param name="rows">The rows.</param>
+    /// <param name="key">The number pressed, counted from 1.</param>
+    /// <returns>The message, or null for a number without a row.</returns>
+    public static MoveLocker? LockerPress(IReadOnlyList<LockerRow> rows, int key)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        return key >= 1 && key <= rows.Count ? new MoveLocker(rows[key - 1].ThingId, rows[key - 1].InLocker) : null;
+    }
+
+    // What each thing is good for on the way, so that two of them is a choice made knowing; true of the silo's own table.
+    private static string Use(ThingKind kind) => kind switch
+    {
+        ThingKind.Tool => " (stops the lock's countdown)",
+        ThingKind.Torch => " (cools and braces the cut)",
+        ThingKind.Pack => " (lights the lamp)",
+        ThingKind.Suit => " (worn on the chest)",
+        _ => "",
+    };
+
+    private static ThingKind KindOf(ThingSeen thing) => CellThings.KindOf(thing.Recipe.ToRecipe());
+
     /// <summary>What a press of E asks the server for at a place.</summary>
     /// <param name="place">The place in reach.</param>
     /// <param name="now">The newest of the outpost, or null.</param>
@@ -188,3 +249,6 @@ public static class OutpostText
 
     private static string Said(FormattableString words) => words.ToString(CultureInfo.InvariantCulture);
 }
+
+/// <summary>One row of a locker: a thing, its kind, and whether it lies in the locker or goes with the player.</summary>
+public readonly record struct LockerRow(int ThingId, ThingKind Kind, bool InLocker);

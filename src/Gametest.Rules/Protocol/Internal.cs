@@ -418,7 +418,7 @@ public sealed record ThingsRequest([property: Key(0)] bool Holdings = false) : I
     public bool IsValid() => true;
 }
 
-/// <summary>One thing and its holder: the ground (with its place) or a player (XCm and ZCm 0).</summary>
+/// <summary>One thing and its holder: the ground (with its place), a player or a player's locker (XCm and ZCm 0).</summary>
 [MessagePackObject]
 public sealed record ThingOwner(
     [property: Key(0)] string Asset,
@@ -435,7 +435,7 @@ public sealed record HoldingNow(
     [property: Key(2)] long Amount);
 
 /// <summary>
-/// Economy service to the asker: every thing a player or the ground holds now, in asset order, and when asked for what
+/// Economy service to the asker: every thing a player, a locker or the ground holds now, in asset order, and when asked for what
 /// each player, actor and order holds of cells, ore and papers (an account not listed holds none); null when not asked for.
 /// </summary>
 [MessagePackObject]

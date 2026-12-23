@@ -1,4 +1,5 @@
 using Gametest.Logic.Outposts;
+using Gametest.Logic.Things;
 using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules.Tests.Outposts;
@@ -132,5 +133,44 @@ public class OutpostTextTests
         Assert.Equal(new DeliverOre(), Codec.Decode(Codec.Encode(new DeliverOre())));
         var now = new OutpostNow(45, 3_500, 300, new OrderNow(2, 100, 100));
         Assert.Equal(now, Codec.Decode(Codec.Encode(now)));
+    }
+
+    private static ThingSeen Thing(int id, CrateRecipe recipe) => new(id, 0, 0, CrateRecipeWire.Of(recipe));
+
+    [Fact]
+    public void TheLockersRowsKeepTheirNumbersWhenAThingGoesOut()
+    {
+        var before = OutpostText.LockerRows(new LockerNow([Thing(11, GearThings.TestTool), Thing(12, GearThings.CuttingTorch), Thing(13, CellThings.Pack)]), []);
+        var after = OutpostText.LockerRows(new LockerNow([Thing(11, GearThings.TestTool), Thing(13, CellThings.Pack)]), [Thing(12, GearThings.CuttingTorch)]);
+
+        Assert.Equal(before.Select(r => r.ThingId), after.Select(r => r.ThingId));
+        Assert.Equal(
+            [
+                "YOUR LOCKER: 1 of 2 go with you",
+                "1: breaching tool, in the locker (stops the lock's countdown)",
+                "2: cutting torch, with you (cools and braces the cut)",
+                "3: cell pack, in the locker (lights the lamp)",
+                "E: close",
+            ],
+            OutpostText.LockerCard(after, open: true));
+        Assert.Equal(["YOUR LOCKER", "what you leave in it stays yours", "E: open"], OutpostText.LockerCard(after, open: false));
+        Assert.Equal(new MoveLocker(11, true), OutpostText.LockerPress(after, 1));
+        Assert.Equal(new MoveLocker(12, false), OutpostText.LockerPress(after, 2));
+        Assert.Null(OutpostText.LockerPress(after, 0));
+        Assert.Null(OutpostText.LockerPress(after, 4));
+        Assert.Empty(OutpostText.LockerRows(null, []));
+    }
+
+    [Fact]
+    public void ForAMomentAThingToldInBothPlacesHasOneRow() =>
+        Assert.Single(OutpostText.LockerRows(new LockerNow([Thing(11, GearThings.TestTool)]), [Thing(11, GearThings.TestTool)]));
+
+    [Fact]
+    public void TheLockersMessagesGoAndComeBack()
+    {
+        Assert.Equal(new MoveLocker(11, true), Codec.Decode(Codec.Encode(new MoveLocker(11, true))));
+        var now = (LockerNow)Codec.Decode(Codec.Encode(new LockerNow([Thing(11, GearThings.TestTool)])));
+        Assert.Equal(Thing(11, GearThings.TestTool), Assert.Single(now.Things));
+        Assert.Equal("two things go with you: put one back first", BackpackText.Refusal((byte)ThingRefusal.EnoughAlong));
     }
 }

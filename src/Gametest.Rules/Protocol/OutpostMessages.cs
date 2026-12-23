@@ -24,6 +24,23 @@ public sealed record TakeOrder : IMessage;
 public sealed record DeliverOre : IMessage;
 
 /// <summary>
+/// Client to server, reliable: move the thing <paramref name="ThingId"/> out of the player's own locker
+/// (<paramref name="Out"/>), or one it carries into it. The locker must be in reach. The answer is a
+/// <see cref="BackpackNow"/>, once the ledger has booked it or when it is refused.
+/// </summary>
+[MessagePackObject]
+public sealed record MoveLocker(
+    [property: Key(0)] int ThingId,
+    [property: Key(1)] bool Out) : IMessage;
+
+/// <summary>
+/// Server to client, reliable, to each player in town when it changes, and when the player comes into town: what lies in
+/// the player's own locker, by id; each thing's place is 0, 0.
+/// </summary>
+[MessagePackObject]
+public sealed record LockerNow([property: Key(0)] ThingSeen[] Things) : IMessage;
+
+/// <summary>
 /// The foundry's order as the ledger has it: <paramref name="Taker"/> is the player who has it, 0 while no one has and -1
 /// once it is filled; <paramref name="Delivered"/> the ore delivered and paid; <paramref name="StoreOre"/> the ore in the
 /// foundry's store.

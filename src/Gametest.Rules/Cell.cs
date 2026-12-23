@@ -1850,7 +1850,8 @@ public sealed partial class Cell
         }
 
         changedAt[thing] = turn;
-        if (move.Move != ThingMove.PickUp && members.TryGetValue(move.Actor, out var giver))
+        SettleLocker(thing, move);
+        if (move.Gives && members.TryGetValue(move.Actor, out var giver))
         {
             giver.Carried.Remove(thing);
             if (thing >= 1)
@@ -1859,7 +1860,7 @@ public sealed partial class Cell
             }
         }
 
-        if (move.Move != ThingMove.PutDown && members.TryGetValue(move.Receiver, out var taker) && !taker.Carried.Contains(thing))
+        if (move.Gains && members.TryGetValue(move.Receiver, out var taker) && !taker.Carried.Contains(thing))
         {
             taker.Carried.Add(thing);
         }
@@ -1900,11 +1901,13 @@ public sealed partial class Cell
         var ledger = new SortedDictionary<int, ThingOwner>();
         foreach (var owner in reply.Things)
         {
-            if (owner is not null && CrateIdOf(owner.Asset) is { } id && recipes.ContainsKey(id) && !Kept(id))
+            if (owner is not null && CrateIdOf(owner.Asset) is { } id && Knows(id) && !Kept(id))
             {
                 ledger[id] = owner;
             }
         }
+
+        TakeLockers(ledger);
 
         // The charges as each member was last shown them, so a member whose charges change is told.
         var chargesBefore = members.ToDictionary(m => m.Key, m => BackpackOf(m.Key)!.ChargesWh!);
@@ -1975,7 +1978,7 @@ public sealed partial class Cell
     // swap takes out of a hand (with the incoming one, still in no place), but not the thing that is to go in (except).
     private ThingRefusal? FitFor(int playerId, CrateRecipe recipe, int except = 0)
     {
-        var incoming = pending.Where(p => p.Value.Move != ThingMove.PutDown && p.Value.Receiver == playerId).Select(p => p.Key);
+        var incoming = pending.Where(p => p.Value.Gains && p.Value.Receiver == playerId).Select(p => p.Key);
         var inBackpack = members.TryGetValue(playerId, out var member)
             ? member.Carried.Where(id => PlaceIn(member.Gear, id) == GearPlace.None || member.Gear.Moving is { To: GearPlace.None } m && m.Thing == id
                 || member.Gear.Moving is { IsSwap: true } swap && swap.Out == id)
@@ -2305,7 +2308,7 @@ public sealed partial class Cell
     }
 
     // The distinct ids among these whose recipe this cell knows.
-    private List<int> Known(IEnumerable<int> ids) => [.. ids.Distinct().Where(recipes.ContainsKey)];
+    private List<int> Known(IEnumerable<int> ids) => [.. ids.Distinct().Where(Knows)];
 
     // Makes a taken-up player a member carrying the saved copy of its things, in their saved places with no move under
     // way (Ruling 8), taken off this ground but not marked as changed here, so the ledger's next things answer corrects them; it is told its backpack with that answer, or at
@@ -2631,6 +2634,11 @@ public sealed partial class Cell
 
         // The crates it carries are its own here at once, and off this ground: an older things answer does not undo it.
         member.Carried.AddRange(handOver.Carried.Distinct());
+        foreach (var id in member.Carried)
+        {
+            _ = Knows(id);
+        }
+
         SetPlaces(member, handOver);
 
         // Each carried cell's charge, and its draw not yet booked, which this server books (none from an older sender).
@@ -3433,6 +3441,9 @@ public sealed partial class Cell
         /// <summary>The ore and the cells it was last told; none before the first.</summary>
         public (int Ore, long CellsWh) HoldingsTold { get; set; }
 
+        /// <summary>The ids in its locker it was last told while in town; null when it is not in town, or before the first.</summary>
+        public int[]? LockerTold { get; set; }
+
         /// <summary>The outpost it was last told while in town; null when it is not in town, or before the first.</summary>
         public OutpostNow? OutpostTold { get; set; }
 
@@ -3563,7 +3574,15 @@ internal enum ThingMove
     PickUp,
     PutDown,
     Give,
+    ToLocker,
+    FromLocker,
 }
 
 // A booking on its way: its key, the move, who acts, who gets it (the actor for a pick-up) and where it goes down.
-internal sealed record PendingThing(string Key, ThingMove Move, int Actor, int Receiver, int XCm, int ZCm);
+internal sealed record PendingThing(string Key, ThingMove Move, int Actor, int Receiver, int XCm, int ZCm)
+{
+    // Whether the actor gives the thing away, and whether the receiver gets it into its hands.
+    public bool Gives => Move is ThingMove.PutDown or ThingMove.Give or ThingMove.ToLocker;
+
+    public bool Gains => Move is ThingMove.PickUp or ThingMove.Give or ThingMove.FromLocker;
+}
