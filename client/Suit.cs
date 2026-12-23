@@ -1,0 +1,41 @@
+using Gametest.Rules.Bodies;
+
+namespace Gametest.Client;
+
+/// <summary>A suit that hangs in the wardrobe, cut for each of the two people. Its parts are told by slot, so that one can wear some of one suit and some of another.</summary>
+/// <param name="Word">Its name on the command line, and its files'.</param>
+/// <param name="Shown">Its name on the bench.</param>
+internal sealed record Suit(string Word, string Shown)
+{
+    private const string Folder = "res://suits/";
+
+    private readonly Dictionary<Figure, SuitMeasures> measures = [];
+
+    /// <summary>The waxed coat with a soft hat, for one who is mostly outdoors.</summary>
+    public static Suit Coat { get; } = new("coat", "waxed coat");
+
+    /// <summary>All of them.</summary>
+    public static IReadOnlyList<Suit> All { get; } = [Coat];
+
+    /// <summary>The slots that a suit has a part in, in the order that they are put on.</summary>
+    public static IReadOnlyList<GearSlot> Slots { get; } =
+        [GearSlot.LegGuards, GearSlot.Boots, GearSlot.ChestPlate, GearSlot.ArmGuards, GearSlot.Gloves, GearSlot.Belt, GearSlot.Harness, GearSlot.Backpack, GearSlot.Cloak, GearSlot.Helmet];
+
+    /// <summary>The one with this name.</summary>
+    /// <exception cref="FormatException">There is none.</exception>
+    public static Suit Of(string word) => All.FirstOrDefault(s => s.Word == word) ?? throw new FormatException($"there is no suit '{word}'; there are {string.Join(", ", All.Select(s => s.Word))}");
+
+    /// <summary>What the client must know of it on one person, read once.</summary>
+    public SuitMeasures MeasuresFor(Figure who)
+    {
+        if (!measures.TryGetValue(who, out var known))
+        {
+            measures[who] = known = SuitMeasures.Read(Godot.FileAccess.GetFileAsString(File(who, ".json")));
+        }
+
+        return known;
+    }
+
+    /// <summary>One of its files for one person: the form, or a picture.</summary>
+    public string File(Figure who, string end) => $"{Folder}{who.Word}_{Word}{end}";
+}

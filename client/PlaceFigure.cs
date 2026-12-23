@@ -25,6 +25,7 @@ internal sealed class PlaceFigure : IDisposable
     private PlaceholderBody body;
     private WeaponHands hands;
     private Figure who;
+    private Outfit outfit;
     private string carried = First;
     private double share;
     private float speed;
@@ -33,9 +34,9 @@ internal sealed class PlaceFigure : IDisposable
 
     /// <summary>The figure in a 3D view; it is not seen before <see cref="Prepare"/> is done.</summary>
     /// <exception cref="InvalidOperationException">The body is another than this is made for.</exception>
-    public PlaceFigure(Node parent, PlaceGround ground, Figure who)
+    public PlaceFigure(Node parent, PlaceGround ground, Figure who, Outfit outfit)
     {
-        (this.ground, this.who) = (ground, who);
+        (this.ground, this.who, this.outfit) = (ground, who, outfit);
         Node = new Node3D { Name = "Figure", Visible = false };
         parent.AddChild(Node);
         Node.AddChild(weapon);
@@ -81,6 +82,16 @@ internal sealed class PlaceFigure : IDisposable
         }
     }
 
+    /// <summary>Something else on it. Nobody is changed for that, and it goes on with what it does.</summary>
+    public void Dress(Outfit asked)
+    {
+        outfit = asked;
+        Worn = outfit.PutOn(body, Worn);
+    }
+
+    /// <summary>What it has on, if anything over its undersuit.</summary>
+    public WornSuit? Worn { get; private set; }
+
     /// <summary>Another of the library's examples in its hands, for the album.</summary>
     public async Task Carry(string example)
     {
@@ -120,6 +131,7 @@ internal sealed class PlaceFigure : IDisposable
         var made = new PlaceholderBody { Who = who };
         Node.AddChild(made);
         WorkSuit.Dress(made);
+        Worn = outfit.PutOn(made, null);
         var holds = WeaponHands.AddTo(made, weapon);
         made.Ground = ground;
         return (made, holds);

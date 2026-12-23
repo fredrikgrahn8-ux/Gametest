@@ -220,7 +220,7 @@ public partial class PlaceView : VBoxContainer
             ground.Shade(PlaceThings.SiloTurn, 1, [.. PlaceThings.Shades]);
             things = new PlaceThings(viewport, ground, chance, work);
             things.ShowNight(light.Night);
-            figure = new PlaceFigure(viewport, ground, options.Who);
+            figure = new PlaceFigure(viewport, ground, options.Who, options.Outfit);
             visit = new PlaceVisit(figure, camera);
             layers.Follow();
             await Task.WhenAll(ShowState(state), figure.Prepare());
@@ -381,7 +381,7 @@ public partial class PlaceView : VBoxContainer
         waiting = new Label { Text = "Making the place…", HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
         waiting.SetAnchorsAndOffsetsPreset(LayoutPreset.HcenterWide, LayoutPresetMode.Minsize, 12);
         viewport.AddChild(waiting);
-        FigureChoice.Write(view, options.Who, asked => _ = ShowFigure(asked));
+        FigureChoice.Write(view, options.Who, options.Outfit, asked => _ = ShowFigure(asked), Dress);
     }
 
     /// <summary>Another figure, when there is one to change.</summary>
@@ -402,6 +402,14 @@ public partial class PlaceView : VBoxContainer
         {
             Fail(e);
         }
+    }
+
+    /// <summary>Something else on whoever stands there.</summary>
+    internal void Dress(Outfit asked)
+    {
+        options = options with { Outfit = asked };
+        layers.Forget();
+        figure?.Dress(asked);
     }
 
     private void OnInput(InputEvent e)

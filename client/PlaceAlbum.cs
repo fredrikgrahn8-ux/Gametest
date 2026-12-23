@@ -8,7 +8,7 @@ namespace Gametest.Client;
 /// <c>name air time layers place</c>, where the layers are the numbers of those that are on, or 0, and the place is <c>rise</c>, <c>silo</c>, <c>hatch</c> or
 /// <c>path:&lt;0 to 1&gt;</c>, or <c>at:x,z,degrees,pose,speed</c>, anywhere, walking or running where it stands. After that can come, in any order: <c>look=x,height,z,round,up,metres</c>, from where the camera looks, as <see cref="PlaceCamera.Look"/>
 /// takes it, the height over the ground; or <c>face=round,up,metres,height</c>, at the figure from so many degrees to its left, at its face or, where there is a height, so high over
-/// its feet; or <c>hand=Right,round,up,metres</c>, at one of its hands; <c>who=woman</c> and <c>weapon=standard</c>, who stands there with what, until another line says else; <c>size=1920x1080</c>; <c>measure</c>, which prints what a frame takes and the memory; and
+/// its feet; or <c>hand=Right,round,up,metres</c>, at one of its hands; <c>who=woman</c> and <c>weapon=standard</c>, who stands there with what, and <c>wears=coat,0.4,0,0.3</c>, in which suit, how worn, wet and muddy (see <see cref="Outfit.Of"/>), until another line says else; <c>size=1920x1080</c>; <c>measure</c>, which prints what a frame takes and the memory; and
 /// <c>shadows=2,4096</c>, how smooth their edges are and how many points the map has; and <c>air.name=value</c>, <c>sun.</c>, <c>view.</c> or the beginning of
 /// a node's name, such as <c>Ground.</c>, which try one of the engine's own settings until the next line. <c>--place-list=&lt;file&gt;</c> gives other lines.
 /// </summary>
@@ -69,6 +69,11 @@ internal static class PlaceAlbum
             await view.Figure.Become(Figure.Of(who));
         }
 
+        if (Said("wears=") is { } wears)
+        {
+            view.Dress(Outfit.Of(wears));
+        }
+
         if (Said("weapon=") is { } weapon)
         {
             await view.Figure.Carry(weapon);
@@ -124,7 +129,7 @@ internal static class PlaceAlbum
                     view.Visit.LookAtFigure(n[0], n[1], n[2], n.Length > 3 ? n[3] : 0);
                 }
             }
-            else if (name is "who" or "weapon")
+            else if (name is "who" or "weapon" or "wears")
             {
                 continue;
             }
