@@ -10,13 +10,19 @@ namespace Gametest.Client.Gui;
 public partial class GuiView : Control
 {
     private readonly Dictionary<(GuiPart Part, string Name), Shown> shown = [];
-    private readonly Dictionary<GuiPart, (BackBufferCopy World, ColorRect Shade)> shades = [];
     private readonly HashSet<GuiPart> hidden = [];
 
     private IReadOnlyList<GuiItem> items = [];
     private Rect2 target;
-    private ColorRect veil = null!;
+    private Control veil = null!;
+    private BackBufferCopy world = null!;
+    private Control shadow = null!;
+    private SubViewport shape = null!;
+    private SubViewport marksAlone = null!;
+    private Control shaped = null!;
+    private Control marksLayer = null!;
     private Control ink = null!;
+    private Rect2 shadowOver;
     private bool moving;
 
     /// <summary>A mark on its way in or out.</summary>
@@ -27,20 +33,6 @@ public partial class GuiView : Control
         public bool Wanted { get; set; } = true;
 
         public float Alpha { get; set; }
-    }
-
-    /// <summary>Where the target is seen, in the view's pixels.</summary>
-    public Rect2 TargetAt
-    {
-        get => target;
-        set
-        {
-            if (target != value)
-            {
-                target = value;
-                Place();
-            }
-        }
     }
 
     /// <summary>Whether things come and go at once: for one who has asked their system for less motion, and for stills.</summary>
@@ -57,22 +49,18 @@ public partial class GuiView : Control
         }
     }
 
-    /// <summary>Whether only the darkening is drawn, for the measuring.</summary>
+    /// <summary>Whether only the shadow is drawn, for the measuring.</summary>
     internal bool WithoutInk
     {
         get => !ink.Visible;
         set => ink.Visible = !value;
     }
 
-    /// <summary>Whether the darkening is left out, for the measuring.</summary>
-    internal bool WithoutShade
+    /// <summary>Whether the shadow is left out, for the measuring.</summary>
+    internal bool WithoutShadow
     {
-        get;
-        set
-        {
-            field = value;
-            Redraw();
-        }
+        get => !shadow.Visible;
+        set => shadow.Visible = world.Visible = !value;
     }
 
     /// <summary>The marks that are on the screen or on their way there.</summary>
@@ -82,33 +70,37 @@ public partial class GuiView : Control
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore;
-        veil = new ColorRect { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
-        veil.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        AddChild(veil);
-        var shader = new Shader { Code = GuiStyle.ShadeShader };
-        foreach (var part in Enum.GetValues<GuiPart>())
-        {
-            var shade = new ColorRect { MouseFilter = MouseFilterEnum.Ignore, Visible = false, Material = new ShaderMaterial { Shader = shader } };
-            var world = new BackBufferCopy { CopyMode = BackBufferCopy.CopyModeEnum.Rect, Visible = false };
-            shades.Add(part, (world, shade));
-            AddChild(world);
-            AddChild(shade);
-        }
 
-        ink = new Control { MouseFilter = MouseFilterEnum.Ignore };
-        ink.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        ink.Draw += DrawInk;
-        AddChild(ink);
+        // The marks alone give the shadow its shape, in two small pictures that are drawn when something changes.
+        shape = new SubViewport { TransparentBg = true, Disable3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled };
+        AddChild(shape);
+        marksAlone = new SubViewport { TransparentBg = true, Disable3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled };
+        shape.AddChild(marksAlone);
+        marksLayer = Layer(DrawMarksAlone, marksAlone);
+        shaped = Layer(() => shaped.DrawRect(new Rect2(Vector2.Zero, shaped.Size), GuiStyle.ShadowOf(1)), shape);
+
+        veil = Layer(DrawVeil);
+        world = new BackBufferCopy { CopyMode = BackBufferCopy.CopyModeEnum.Rect };
+        AddChild(world);
+        shadow = Layer(DrawShadow);
+        ink = Layer(DrawInk);
         Resized += Place;
         Place();
     }
 
-    /// <summary>Shows these items from now on.</summary>
+    /// <summary>Shows these items from now on. It may be called every frame: the same items cost nothing.</summary>
     /// <param name="now">The items, as <see cref="GuiNow.Of"/> gives them.</param>
-    public void Show(IReadOnlyList<GuiItem> now)
+    /// <param name="targetAt">Where the target is seen, in the view's pixels.</param>
+    public void Show(IReadOnlyList<GuiItem> now, Rect2 targetAt = default)
     {
         ArgumentNullException.ThrowIfNull(now);
+        if (target == targetAt && Same(items, now))
+        {
+            return;
+        }
+
         items = now;
+        target = targetAt;
         Place();
     }
 
@@ -143,6 +135,20 @@ public partial class GuiView : Control
         Redraw();
     }
 
+    // The facts are a list, which is not compared by what is in it.
+    private static bool Same(IReadOnlyList<GuiItem> before, IReadOnlyList<GuiItem> now) =>
+        before.Count == now.Count
+        && before.Zip(now).All(p => p.First.Facts.SequenceEqual(p.Second.Facts) && p.First with { Facts = p.Second.Facts } == p.Second);
+
+    private Control Layer(Action draw, Node? on = null)
+    {
+        var layer = new Control { MouseFilter = MouseFilterEnum.Ignore };
+        layer.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        layer.Draw += draw;
+        (on ?? this).AddChild(layer);
+        return layer;
+    }
+
     private void Place()
     {
         if (ink is null || Size.X < 1 || Size.Y < 1)
@@ -150,32 +156,24 @@ public partial class GuiView : Control
             return;
         }
 
-        // The same items can be shown again every frame; that costs a layout and no drawing.
         var marks = GuiLayout.Of(items, Size, target);
         var names = marks.Select(m => (m.Part, m.Name)).ToHashSet();
-        var changed = false;
         foreach (var (key, mark) in shown)
         {
-            changed |= mark.Wanted && !names.Contains(key);
             mark.Wanted &= names.Contains(key);
         }
 
         foreach (var mark in marks)
         {
-            if (!shown.TryGetValue((mark.Part, mark.Name), out var there))
+            if (shown.TryGetValue((mark.Part, mark.Name), out var there))
             {
-                there = new Shown(mark) { Wanted = false };
-                shown.Add((mark.Part, mark.Name), there);
+                there.Mark = mark;
+                there.Wanted = true;
             }
-
-            changed |= !there.Wanted || there.Mark != mark;
-            there.Mark = mark;
-            there.Wanted = true;
-        }
-
-        if (!changed)
-        {
-            return;
+            else
+            {
+                shown.Add((mark.Part, mark.Name), new Shown(mark));
+            }
         }
 
         moving = true;
@@ -196,84 +194,102 @@ public partial class GuiView : Control
             return;
         }
 
-        var bag = shown.Values.Where(s => s.Mark.Part == GuiPart.Bag && !hidden.Contains(GuiPart.Bag)).Select(s => s.Alpha).DefaultIfEmpty(0).Max();
-        veil.Visible = bag > 0;
-        veil.Color = GuiStyle.Dark(GuiStyle.BagVeil * Eased(bag));
-        var shape = GuiStyle.ShadeQuiet.Towards(GuiStyle.ShadeFull, Eased(MoreToRead()));
-        foreach (var (part, (world, shade)) in shades)
+        var sizes = new GuiSizes(Size);
+        var around = Seen().Where(HasShadow).Select(s => s.Mark.Box).ToList();
+        shadowOver = around.Count == 0
+            ? default
+            : around.Aggregate((a, b) => a.Merge(b)).Grow(sizes.ShadowReach).Intersection(new Rect2(Vector2.Zero, Size));
+
+        // Only what the shadow looks at is copied for it.
+        world.Rect = shadowOver.Grow(sizes.ShadowLooksRound);
+        if (around.Count > 0)
         {
-            // The veil is the bag's darkening.
-            Darken(world, shade, shape, WithoutShade || part == GuiPart.Bag || hidden.Contains(part)
-                ? []
-                : [.. shown.Values.Where(s => s.Mark.Part == part && s.Mark.Shade > 0 && s.Alpha > 0).Take(GuiStyle.ShadesMost)]);
+            marksAlone.Size = (Vector2I)Size.Round();
+            shape.Size = (Vector2I)(Size / 2).Ceil();
+            shaped.Material = GuiStyle.ShadowShapeMaterial(sizes, marksAlone.GetTexture());
+            marksLayer.QueueRedraw();
+            shaped.QueueRedraw();
+            marksAlone.RenderTargetUpdateMode = shape.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
         }
 
+        shadow.Material = GuiStyle.ShadowMaterial(sizes);
+        veil.QueueRedraw();
+        shadow.QueueRedraw();
         ink.QueueRedraw();
     }
 
-    // Whether the abilities are unfolded or two things have words at once; on its way there, how far.
-    private float MoreToRead()
-    {
-        var unfolded = shown.Values.Where(s => s.Mark is WordsMark { Text: GuiText.Name or GuiText.QuietName }).Select(s => s.Alpha);
-        var second = shown.Values
-            .Where(s => s.Mark is WordsMark && s.Mark.Part is GuiPart.Doing or GuiPart.Notice or GuiPart.Target)
-            .GroupBy(s => s.Mark.Part, s => s.Alpha)
-            .Select(part => part.Max())
-            .OrderDescending()
-            .Skip(1);
-        return unfolded.Concat(second.Take(1)).DefaultIfEmpty(0).Max();
-    }
+    private IEnumerable<Shown> Seen() => shown.Values.Where(s => !hidden.Contains(s.Mark.Part));
 
-    private void Darken(BackBufferCopy world, ColorRect shade, GuiShade shape, List<Shown> marks)
+    private static float Eased(float share) => Mathf.SmoothStep(0, 1, share);
+
+    // The world behind the open bag, which has no shadow of its own.
+    private void DrawVeil()
     {
-        shade.Visible = world.Visible = marks.Count > 0;
-        if (marks.Count == 0)
+        var bag = Seen().Where(s => s.Mark.Part == GuiPart.Bag).Select(s => s.Alpha).DefaultIfEmpty(0).Max();
+        if (bag > 0)
         {
-            return;
+            veil.DrawRect(new Rect2(Vector2.Zero, Size), GuiStyle.Dark(GuiStyle.BagVeil * Eased(bag)));
         }
-
-        var sizes = new GuiSizes(Size);
-        var around = marks.Select(m => m.Mark.Box).Aggregate((a, b) => a.Merge(b)).Grow(sizes.ShadeReach);
-        shade.Position = around.Position;
-        shade.Size = around.Size;
-
-        // Only what the darkening looks at is copied for it.
-        world.Rect = around.Grow(sizes.ShadeBlur);
-        shade.Color = GuiStyle.Dark(1);
-        var material = (ShaderMaterial)shade.Material;
-        material.SetShaderParameter("tone", GuiStyle.Dark(1));
-        material.SetShaderParameter("extent", around.Size);
-        material.SetShaderParameter("boxes", marks.Select(m => Centred(m.Mark.Box, around.Position)).ToArray());
-        material.SetShaderParameter("strengths", marks.Select(m => m.Mark.Shade * Eased(m.Alpha)).ToArray());
-        material.SetShaderParameter("count", marks.Count);
-        material.SetShaderParameter("half_way", shape.HalfWay * sizes.Scale);
-        material.SetShaderParameter("softness", shape.Softness * sizes.Scale);
-        material.SetShaderParameter("melt", shape.Melt * sizes.Scale);
-        material.SetShaderParameter("lightest", GuiStyle.LightestBehindWords);
-        material.SetShaderParameter("blur", sizes.ShadeBlur);
     }
 
-    private static Vector4 Centred(Rect2 box, Vector2 origin)
+    // The bag has its veil instead.
+    private static bool HasShadow(Shown it) => it.Mark.Shadow > 0 && it.Mark.Part != GuiPart.Bag;
+
+    private void DrawShadow()
     {
-        var centre = box.GetCenter() - origin;
-        return new Vector4(centre.X, centre.Y, box.Size.X / 2, box.Size.Y / 2);
+        if (shadowOver.HasArea())
+        {
+            shadow.DrawTextureRectRegion(shape.GetTexture(), shadowOver, new Rect2(shadowOver.Position / 2, shadowOver.Size / 2));
+        }
     }
 
-    private static float Eased(float share) => share * share * (3 - (2 * share));
+    // A hollow key is dark inside too, so that its name is read on any ground.
+    private void DrawMarksAlone()
+    {
+        var sizes = new GuiSizes(Size);
+        foreach (var it in Seen().Where(HasShadow))
+        {
+            var colour = GuiStyle.ShadowOf(it.Mark.Shadow * Eased(it.Alpha));
+            switch (it.Mark)
+            {
+                case WordsMark words:
+                    marksLayer.DrawString(GuiStyle.Typeface(words.Text), Foot(words), words.Words, HorizontalAlignment.Left, -1, words.Pixels, colour);
+                    break;
+                case KeyMark key:
+                    GuiStyle.DrawKeyShape(marksLayer, key.Box, colour);
+                    if (key.Tone != GuiTone.Now)
+                    {
+                        // As much smaller as the shadow makes it larger.
+                        GuiStyle.DrawKeyShape(marksLayer, key.Box.Grow(-GuiStyle.Shadow.X * sizes.Scale), GuiStyle.ShadowOf(Eased(it.Alpha)));
+                    }
+
+                    break;
+                case DotMark dot:
+                    marksLayer.DrawCircle(dot.Box.GetCenter(), dot.Box.Size.X / 2, colour, true, -1, true);
+                    break;
+                case LineMark line:
+                    marksLayer.DrawRect(line.Box, colour);
+                    break;
+                case CornerMark corner:
+                    marksLayer.DrawPolyline([corner.From, corner.Corner, corner.To], colour, sizes.Line, true);
+                    break;
+            }
+        }
+    }
 
     private void DrawInk()
     {
         var sizes = new GuiSizes(Size);
+
         // The words last: a key's name stands on the key.
-        foreach (var it in shown.Values.Where(s => !hidden.Contains(s.Mark.Part)).OrderBy(s => s.Mark is WordsMark))
+        foreach (var it in Seen().OrderBy(s => s.Mark is WordsMark))
         {
             var alpha = Eased(it.Alpha);
             var colour = GuiStyle.Of(it.Mark.Tone, alpha);
             switch (it.Mark)
             {
                 case WordsMark words when !WithoutWords:
-                    var foot = new Vector2(words.Box.Position.X, words.Box.Position.Y + MathF.Round(words.Pixels * GuiLayout.CapShare));
-                    ink.DrawString(GuiStyle.Typeface(words.Text), foot, words.Words, HorizontalAlignment.Left, -1, words.Pixels, colour);
+                    ink.DrawString(GuiStyle.Typeface(words.Text), Foot(words), words.Words, HorizontalAlignment.Left, -1, words.Pixels, colour);
                     break;
                 case KeyMark key:
                     GuiStyle.DrawKey(ink, key.Box, key.Tone, sizes.KeyLine, alpha);
@@ -289,7 +305,13 @@ public partial class GuiView : Control
                 case CornerMark corner:
                     ink.DrawPolyline([corner.From, corner.Corner, corner.To], colour, sizes.Line, true);
                     break;
+                case WedgeMark wedge:
+                    ink.DrawColoredPolygon([wedge.From, wedge.Tip, wedge.To], colour);
+                    break;
             }
         }
     }
+
+    private static Vector2 Foot(WordsMark words) =>
+        new(words.Box.Position.X, words.Box.Position.Y + MathF.Round(words.Pixels * GuiStyle.CapShare));
 }

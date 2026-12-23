@@ -2,7 +2,7 @@ using Godot;
 
 namespace Gametest.Client.Gui;
 
-/// <summary>The part of the screen a mark belongs to. Each part has its own darkening.</summary>
+/// <summary>The part of the screen a mark belongs to.</summary>
 internal enum GuiPart
 {
     /// <summary>The card or the countdown.</summary>
@@ -31,8 +31,8 @@ internal enum GuiPart
 /// <param name="Tone">Its tone.</param>
 internal abstract record GuiMark(GuiPart Part, string Name, Rect2 Box, GuiTone Tone)
 {
-    /// <summary>The share of the style's darkening that lies behind it.</summary>
-    public float Shade { get; init; }
+    /// <summary>The share of the style's shadow that lies round it.</summary>
+    public float Shadow { get; init; }
 }
 
 /// <summary>A line of words. The box holds the words from the top of the capitals to the foot of the line.</summary>
@@ -68,7 +68,18 @@ internal sealed record LineMark(GuiPart Part, string Name, Rect2 Box, GuiTone To
 /// <param name="Filled">Whether it is filled.</param>
 internal sealed record DotMark(GuiPart Part, string Name, Rect2 Box, GuiTone Tone, bool Filled) : GuiMark(Part, Name, Box, Tone);
 
-/// <summary>Two lines that meet: a corner round the target, or the arrow of a notice.</summary>
+/// <summary>A wedge on the window's edge that points out of it: the side something comes from.</summary>
+/// <param name="Part">Its part of the screen.</param>
+/// <param name="Name">Its name within the part.</param>
+/// <param name="Box">Where it is.</param>
+/// <param name="Tone">Its tone.</param>
+/// <param name="From">One end of its base.</param>
+/// <param name="Tip">Its tip, on the edge.</param>
+/// <param name="To">The other end.</param>
+internal sealed record WedgeMark(GuiPart Part, string Name, Rect2 Box, GuiTone Tone, Vector2 From, Vector2 Tip, Vector2 To)
+    : GuiMark(Part, Name, Box, Tone);
+
+/// <summary>Two lines that meet: a corner round the target.</summary>
 /// <param name="Part">Its part of the screen.</param>
 /// <param name="Name">Its name within the part.</param>
 /// <param name="Box">Where it is.</param>

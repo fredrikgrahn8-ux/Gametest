@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Gametest.Rules.Gui;
 using Godot;
 
@@ -8,11 +9,10 @@ namespace Gametest.Client.Gui;
 /// Puts the items in their places: doing at the bottom in the middle, abilities at the bottom right, danger at the edge
 /// it comes from, the lock at the target, the bag at the top left. All sizes are the style's.
 /// </summary>
-internal sealed class GuiLayout
+internal sealed partial class GuiLayout
 {
-    // A capital's height as a share of the text's size, in this typeface; the words are placed by it.
-    internal const float CapShare = 0.7f;
-    private const float FootShare = 0.22f;
+    private const string Alt = "Alt";
+    private const string Hold = "hold";
 
     private readonly List<GuiMark> marks = [];
     private readonly GuiSizes sizes;
@@ -49,26 +49,24 @@ internal sealed class GuiLayout
         var atAbilities = dots is not null || row.Any(i => i.HasMore);
         var alone = atAbilities ? null : items.FirstOrDefault(i => i.HasMore);
 
-        var abilitiesFrom = sizes.Window.X;
+        // The unfolded abilities keep everything else to their left or over them.
+        var free = sizes.Window.X;
         if (dots is not null)
         {
             Dots(dots);
         }
+        else if (row.Any(i => i.Why is not null))
+        {
+            free = Unfolded(row);
+        }
         else if (row.Count > 0)
         {
-            if (row.Any(i => i.Why is not null))
-            {
-                abilitiesFrom = Unfolded(row);
-            }
-            else
-            {
-                Row(row);
-            }
+            Row(row);
         }
 
         if (doing is not null)
         {
-            Doing(doing, abilitiesFrom, doing == alone);
+            Doing(doing, free, doing == alone);
         }
 
         if (marked is not null)
@@ -83,44 +81,55 @@ internal sealed class GuiLayout
             Bag(bag, notice?.Place == GuiPlace.LeftEdge ? bottom - Height(notice) - sizes.ThingGap : bottom, bag[0] == alone);
         }
 
-        if (notice is not null)
+        if (notice is { Place: GuiPlace.LeftEdge or GuiPlace.RightEdge })
         {
-            Notice(notice, notice == alone);
+            NoticeAtSide(notice, notice == alone);
+        }
+        else if (notice is not null)
+        {
+            NoticeInMiddle(notice, free, notice == alone);
         }
     }
 
-    // The key, what it does, and how far it has come; then what it costs; then why.
-    private void Doing(GuiItem item, float abilitiesFrom, bool alt)
+    // The key, what it does, and how far it has come; then what it costs; then why. A countdown is the same and larger.
+    private void Doing(GuiItem item, float free, bool alt)
     {
         const GuiPart Part = GuiPart.Doing;
-        var counts = item.Kind == GuiKind.Countdown;
-        var keyHeight = sizes.KeyHeight(GuiText.Key);
+        var urgent = item.Kind == GuiKind.Countdown;
+        var (keyText, titleText) = urgent ? (GuiText.UrgentKey, GuiText.Heading) : (GuiText.Key, GuiText.Title);
+        var keyHeight = sizes.KeyHeight(keyText);
         var indent = keyHeight + sizes.KeyGap;
-        var left = counts && item.Facts.Count > 0 ? item.Facts[0] : null;
-        var facts = counts ? [.. item.Facts.Skip(1)] : item.Facts;
-        var titleWidth = Width(item.Title, GuiText.Title);
-        var titleNeeds = titleWidth + (left is null ? 0 : sizes.ThingGap + Width(left, GuiText.Title));
+        var left = urgent && item.Facts.Count > 0 ? item.Facts[0] : null;
+        var facts = urgent ? [.. item.Facts.Skip(1)] : item.Facts;
+        var titleWidth = Width(item.Title, titleText);
+        var titleNeeds = titleWidth + (left is null ? 0 : sizes.ThingGap + Width(left, titleText));
 
         // A card of the usual width stands in the middle, and a longer one begins in the same place, so that the key is
         // always found there, with Alt held too: facts that would reach the unfolded abilities take another line. Only a
         // title that is too long, or a narrow window, can move it.
-        var end = Math.Min(abilitiesFrom - sizes.ThingGap, sizes.Window.X - sizes.EdgeX);
+        var end = Math.Min(free - sizes.ThingGap, sizes.Window.X - sizes.EdgeX);
         var x = MathF.Round((sizes.Window.X - sizes.CardWidth) / 2);
         x = Math.Max(sizes.EdgeX, Math.Min(x, end - Math.Max(sizes.CardWidth, indent + titleNeeds)));
         var rows = InRows(facts, end - x - indent);
-        var factsWidth = rows.Select(FactsWidth).DefaultIfEmpty(0).Max();
+        var factsWidth = rows.Select(r => FactsWidth(r)).DefaultIfEmpty(0).Max();
         var width = Math.Max(sizes.CardWidth, indent + Math.Max(titleNeeds, factsWidth));
         var y = sizes.CardTop;
         var middle = y + (keyHeight / 2);
         if (item.Key.Length > 0)
         {
-            Key(Part, "key", item.Key, new Vector2(x, y), GuiText.Key, item.Now ? GuiTone.Now : GuiTone.White);
+            Key(Part, "key", item.Key, new Vector2(x, y), keyText, item.Now ? GuiTone.Now : GuiTone.White);
         }
 
-        Words(Part, "title", item.Title, x + indent, middle, GuiText.Title);
+        if (item.Hold)
+        {
+            // Before the key, as it is read; the key itself does not move.
+            Words(Part, "hold", Hold, x - sizes.PartGap - Width(Hold, GuiText.Name), middle, GuiText.Name);
+        }
+
+        Words(Part, "title", item.Title, x + indent, middle, titleText);
         if (left is not null)
         {
-            Words(Part, "left", left, x + width - Width(left, GuiText.Title), middle, GuiText.Title);
+            Words(Part, "left", left, x + width - Width(left, titleText), middle, titleText);
         }
 
         if (alt)
@@ -131,84 +140,87 @@ internal sealed class GuiLayout
         y += keyHeight;
         for (var i = 0; i < rows.Count; i++)
         {
-            Facts(Part, rows[i], x + indent, y + (sizes.LineOf(GuiText.Small) / 2), i == 0 ? string.Empty : "more ");
-            y += sizes.LineOf(GuiText.Small);
+            Facts(Part, rows[i], x + indent, y + (sizes.LineOf(GuiText.Name) / 2), i == 0 ? string.Empty : "more ");
+            y += sizes.LineOf(GuiText.Name);
         }
 
         if (item.Progress is { } progress)
         {
             y += sizes.PartGap;
-            Progress(Part, new Rect2(x, y, width, sizes.Line), progress);
-            y += sizes.Line;
+            var line = urgent ? sizes.UrgentLine : sizes.Line;
+            Progress(Part, new Rect2(x, y, width, line), progress);
+            y += line;
         }
 
         if (item.Why is { } why)
         {
-            Paragraph(Part, why, x + indent, y + sizes.PartGap, width - indent);
+            Paragraph(Part, why, x + indent, y + sizes.PartGap, Math.Min(Math.Max(width - indent, sizes.WhyWidth), end - x - indent));
         }
     }
 
     private float Height(GuiItem notice) => sizes.LineOf(GuiText.Title)
         + (notice.Why is { } words ? sizes.LineOf(GuiText.Small) * Wrapped(words, sizes.NarrowWidth).Count : 0);
 
-    private void Notice(GuiItem item, bool alt)
+    // The wedge stands on the window's own edge, and the words inside it.
+    private void NoticeAtSide(GuiItem item, bool alt)
     {
         const GuiPart Part = GuiPart.Notice;
-        var why = item.Why is { } words ? Wrapped(words, sizes.NarrowWidth) : [];
+        var right = item.Place == GuiPlace.RightEdge;
         var title = sizes.LineOf(GuiText.Title);
-        var small = sizes.LineOf(GuiText.Small);
         var height = Height(item);
-        var titleWidth = Width(item.Title, GuiText.Title);
-        var arrow = new Vector2(sizes.Dot, sizes.Dot * 1.8f);
-        var atSide = item.Place is GuiPlace.LeftEdge or GuiPlace.RightEdge;
-        var y = item.Place switch
-        {
-            GuiPlace.TopEdge => sizes.EdgeY,
-            GuiPlace.BottomEdge => sizes.Window.Y - (sizes.EdgeY / 2) - height,
-            _ => sizes.NoticeTop,
-        };
-        if (atSide)
-        {
-            // Over the unfolded abilities, and under the bag when that is on its side.
-            var others = marks.Where(m => m.Part is GuiPart.Abilities && m is not DotMark).Select(m => m.Box.Position.Y).ToList();
-            y = others.Count == 0 ? y : Math.Min(y, others.Min() - sizes.ThingGap - height);
-            var right = item.Place == GuiPlace.RightEdge;
-            y = right ? y : marks.Where(m => m.Part is GuiPart.Bag).Select(m => m.Box.End.Y + sizes.ThingGap).Append(y).Max();
-            var tip = new Vector2(right ? sizes.Window.X - sizes.EdgeX : sizes.EdgeX, MathF.Round(y + (title / 2)));
-            var back = tip + new Vector2(right ? -arrow.X : arrow.X, 0);
-            Corner(Part, "arrow", back - new Vector2(0, arrow.Y / 2), tip, back + new Vector2(0, arrow.Y / 2), GuiStyle.ShadeMarks);
-            var edge = back.X + (right ? -sizes.KeyGap : sizes.KeyGap);
-            Words(Part, "title", item.Title, right ? edge - titleWidth : edge, tip.Y, GuiText.Title);
-            for (var i = 0; i < why.Count; i++)
-            {
-                Words(
-                    Part, Why(i), why[i], right ? edge - Width(why[i], GuiText.Small) : edge, y + title + (small * (i + 0.5f)), GuiText.Small);
-            }
 
-            if (alt)
-            {
-                var key = RestingAltWidth();
-                RestingAlt(Part, right ? edge - key : edge, y + title + (sizes.KeyHeight(GuiText.RestingKey) / 2));
-            }
+        // Over the unfolded abilities, and under the bag when that is on its side.
+        var others = marks.Where(m => m.Part is GuiPart.Abilities && m is KeyMark { Name: not "alt" }).Select(m => m.Box.Position.Y).ToList();
+        var y = others.Count == 0 ? sizes.NoticeTop : Math.Min(sizes.NoticeTop, others.Min() - sizes.ThingGap - height);
+        y = right ? y : marks.Where(m => m.Part is GuiPart.Bag).Select(m => m.Box.End.Y + sizes.ThingGap).Append(y).Max();
 
-            return;
+        var tip = new Vector2(right ? sizes.Window.X : 0, MathF.Round(y + (height / 2)));
+        var inwards = new Vector2(right ? -sizes.Wedge.X : sizes.Wedge.X, 0);
+        Wedge(Part, tip + inwards - new Vector2(0, sizes.Wedge.Y), tip, tip + inwards + new Vector2(0, sizes.Wedge.Y));
+
+        var edge = right ? sizes.Window.X - sizes.EdgeX : sizes.EdgeX;
+        float At(float wide) => right ? edge - wide : edge;
+        Words(Part, "title", item.Title, At(Width(item.Title, GuiText.Title)), y + (title / 2), GuiText.Title);
+        y += title;
+        foreach (var (line, i) in Lines(item.Why))
+        {
+            Sentence(Part, Why(i), line, At(LineWidth(line)), y + (sizes.LineOf(GuiText.Small) * (i + 0.5f)));
         }
 
-        var up = item.Place == GuiPlace.TopEdge;
-        if (!up)
+        if (alt)
+        {
+            RestingAlt(Part, At(RestingAltWidth()), y + (sizes.KeyHeight(GuiText.RestingKey) / 2));
+        }
+    }
+
+    // From ahead at the top, from behind at the bottom, and about the player at the top without a wedge.
+    private void NoticeInMiddle(GuiItem item, float free, bool alt)
+    {
+        const GuiPart Part = GuiPart.Notice;
+        var behind = item.Place == GuiPlace.BottomEdge;
+        var height = Height(item);
+        var y = behind ? sizes.Window.Y - (sizes.EdgeY / 2) - height : sizes.EdgeY;
+        var titleWidth = Width(item.Title, GuiText.Title);
+        var lines = Lines(item.Why).ToList();
+        var width = lines.Select(l => LineWidth(l.Line)).Append(titleWidth).Max();
+        var centre = MathF.Round(Math.Min(sizes.Window.X / 2, behind ? free - sizes.ThingGap - (width / 2) : sizes.Window.X));
+        if (behind)
         {
             Lift(GuiPart.Doing, y - sizes.PartGap);
         }
 
-        var centre = MathF.Round(sizes.Window.X / 2);
-        var point = new Vector2(centre, up ? y - (sizes.EdgeY / 2) : sizes.Window.Y - (sizes.EdgeY / 4));
-        var wing = new Vector2(arrow.Y / 2, up ? arrow.X : -arrow.X);
-        Corner(Part, "arrow", point + new Vector2(-wing.X, wing.Y), point, point + wing, GuiStyle.ShadeMarks);
-        Words(Part, "title", item.Title, centre - MathF.Round(titleWidth / 2), y + (title / 2), GuiText.Title);
-        for (var i = 0; i < why.Count; i++)
+        if (item.Place is GuiPlace.TopEdge or GuiPlace.BottomEdge)
         {
-            Words(
-                Part, Why(i), why[i], centre - MathF.Round(Width(why[i], GuiText.Small) / 2), y + title + (small * (i + 0.5f)), GuiText.Small);
+            var tip = new Vector2(centre, behind ? sizes.Window.Y : 0);
+            var inwards = new Vector2(0, behind ? -sizes.Wedge.X : sizes.Wedge.X);
+            Wedge(Part, tip + inwards - new Vector2(sizes.Wedge.Y, 0), tip, tip + inwards + new Vector2(sizes.Wedge.Y, 0));
+        }
+
+        var title = sizes.LineOf(GuiText.Title);
+        Words(Part, "title", item.Title, centre - MathF.Round(titleWidth / 2), y + (title / 2), GuiText.Title);
+        foreach (var (line, i) in lines)
+        {
+            Sentence(Part, Why(i), line, centre - MathF.Round(LineWidth(line) / 2), y + title + (sizes.LineOf(GuiText.Small) * (i + 0.5f)));
         }
 
         if (alt)
@@ -235,26 +247,25 @@ internal sealed class GuiLayout
     {
         const GuiPart Part = GuiPart.Target;
         var box = target;
-        var arm = box.Size * 0.5f * Math.Clamp(item.Progress ?? 0, 0.15f, 1f);
+        var arm = box.Size * 0.5f * Math.Clamp(item.Progress ?? 0, GuiStyle.LeastCorner, 1f);
         foreach (var (name, right, down) in new[] { ("a", false, false), ("b", true, false), ("c", true, true), ("d", false, true) })
         {
-            var corner = box.Position + new Vector2(right ? box.Size.X : 0, down ? box.Size.Y : 0);
-            Corner(
-                Part, "corner " + name, corner + new Vector2(right ? -arm.X : arm.X, 0), corner, corner + new Vector2(0, down ? -arm.Y : arm.Y), 0);
+            var corner = (box.Position + new Vector2(right ? box.Size.X : 0, down ? box.Size.Y : 0)).Round();
+            var (from, to) = ((corner + new Vector2(right ? -arm.X : arm.X, 0)).Round(), (corner + new Vector2(0, down ? -arm.Y : arm.Y)).Round());
+            marks.Add(new CornerMark(Part, "corner " + name, Around(from, corner, to), GuiTone.White, from, corner, to) { Shadow = GuiStyle.ShadowOfMarks });
         }
 
-        var why = item.Why is { } words ? Wrapped(words, sizes.NarrowWidth) : [];
-        var width = Math.Max(Width(item.Title, GuiText.Title), why.Select(w => Width(w, GuiText.Small)).DefaultIfEmpty(0).Max());
+        var lines = Lines(item.Why).ToList();
+        var width = lines.Select(l => LineWidth(l.Line)).Append(Width(item.Title, GuiText.Title)).Max();
         var after = box.End.X + sizes.KeyGap;
         var toTheRight = after + width <= sizes.Window.X - sizes.EdgeX;
         var y = Math.Clamp(box.Position.Y, sizes.EdgeY, sizes.CardTop);
         float At(float wide) => toTheRight ? after : box.Position.X - sizes.KeyGap - wide;
         var title = sizes.LineOf(GuiText.Title);
-        var small = sizes.LineOf(GuiText.Small);
         Words(Part, "title", item.Title, At(Width(item.Title, GuiText.Title)), y + (title / 2), GuiText.Title);
-        for (var i = 0; i < why.Count; i++)
+        foreach (var (line, i) in lines)
         {
-            Words(Part, Why(i), why[i], At(Width(why[i], GuiText.Small)), y + title + (small * (i + 0.5f)), GuiText.Small);
+            Sentence(Part, Why(i), line, At(LineWidth(line)), y + title + (sizes.LineOf(GuiText.Small) * (i + 0.5f)));
         }
 
         if (alt)
@@ -266,21 +277,25 @@ internal sealed class GuiLayout
     // The middle of the lowest line at the bottom right: the dots, the row and the Alt mark all stand on it.
     private float AbilitiesMiddle => sizes.Window.Y - sizes.EdgeY - (sizes.KeyHeight(GuiText.Key) / 2);
 
+    // The words for one who is new stand over the dots, which do not move when they go.
     private void Dots(GuiItem item)
     {
+        const GuiPart Part = GuiPart.Abilities;
         var middle = AbilitiesMiddle;
         var x = sizes.Window.X - sizes.EdgeX - RestingAltWidth();
-        RestingAlt(GuiPart.Abilities, x, middle);
+        RestingAlt(Part, x, middle);
         x -= sizes.KeyGap + (GuiNow.AbilityPlaces * sizes.Dot) + ((GuiNow.AbilityPlaces - 1) * sizes.DotGap);
         for (var i = 1; i <= GuiNow.AbilityPlaces; i++)
         {
             var name = i.ToString(CultureInfo.InvariantCulture);
-            marks.Add(new DotMark(
-                GuiPart.Abilities, "dot " + name, new Rect2(x, MathF.Round(middle - (sizes.Dot / 2)), sizes.Dot, sizes.Dot), GuiTone.Dimmed, item.Facts.Contains(name))
-            {
-                Shade = GuiStyle.ShadeMarks,
-            });
+            Dot(Part, "dot " + name, x + (sizes.Dot / 2), middle, sizes.Dot, item.Facts.Contains(name));
             x += sizes.Dot + sizes.DotGap;
+        }
+
+        if (item.Why is { } why)
+        {
+            var line = middle - (sizes.KeyHeight(GuiText.RestingKey) / 2) - sizes.PartGap - (sizes.LineOf(GuiText.Small) / 2);
+            Sentence(Part, Why(0), why, sizes.Window.X - sizes.EdgeX - LineWidth(why), line);
         }
     }
 
@@ -300,12 +315,12 @@ internal sealed class GuiLayout
         for (var i = row.Count - 1; i >= 0; i--)
         {
             var item = row[i];
-            var tone = item.Ready ? GuiTone.White : GuiTone.Dimmed;
+            var (text, tone) = item.Ready ? (GuiText.Name, GuiTone.White) : (GuiText.QuietName, GuiTone.Dimmed);
             string[] words = [.. new[] { item.Title }.Concat(item.Facts).Where(w => w.Length > 0)];
             if (words.Length > 0)
             {
-                x -= FactsWidth(words);
-                Facts(Part, words, x, middle, item.Key + " ", tone);
+                x -= FactsWidth(words, text);
+                Facts(Part, words, x, middle, item.Key + " ", text, tone);
                 x -= sizes.PartGap;
             }
 
@@ -323,8 +338,9 @@ internal sealed class GuiLayout
         var indent = keyHeight + sizes.PartGap;
         var name = sizes.LineOf(GuiText.Name);
         var small = sizes.LineOf(GuiText.Small);
+        float NameWidth(GuiItem i) => Width(i.Title, i.Ready ? GuiText.Name : GuiText.QuietName);
         var width = Math.Max(sizes.AbilitiesWidth, indent + row.Max(i => Math.Max(
-            Width(i.Title, GuiText.Name) + (i.Facts.Count == 0 ? 0 : sizes.FactGap + FactsWidth(i.Facts)), Width(i.Why ?? string.Empty, GuiText.Small))));
+            NameWidth(i) + (i.Facts.Count == 0 ? 0 : sizes.WordGap + FactsWidth(i.Facts, GuiText.Small)), LineWidth(i.Why ?? string.Empty))));
         float Height(GuiItem item) => item.Why is null ? keyHeight : name + small;
         var x = sizes.Window.X - sizes.EdgeX - width;
         var y = sizes.Window.Y - sizes.EdgeY - row.Sum(Height) - (sizes.PartGap * (row.Count - 1));
@@ -336,14 +352,10 @@ internal sealed class GuiLayout
             Key(Part, "key " + item.Key, item.Key, new Vector2(x, MathF.Round(middle - (keyHeight / 2))), GuiText.Key, item.Now ? GuiTone.Now : tone);
             var line = item.Why is null ? middle : y + (name / 2);
             Words(Part, item.Key + " name", item.Title, x + indent, line, item.Ready ? GuiText.Name : GuiText.QuietName, tone);
-            if (item.Facts.Count > 0)
-            {
-                Facts(Part, item.Facts, x + indent + Width(item.Title, GuiText.Name) + sizes.FactGap, line, item.Key + " ");
-            }
-
+            Facts(Part, item.Facts, x + indent + NameWidth(item) + sizes.WordGap, line, item.Key + " ", GuiText.Small, GuiTone.Dimmed);
             if (item.Why is { } why)
             {
-                Words(Part, item.Key + " why", why, x + indent, y + name + (small / 2), GuiText.Small);
+                Sentence(Part, item.Key + " why", why, x + indent, y + name + (small / 2));
             }
 
             y += Height(item) + sizes.PartGap;
@@ -412,8 +424,7 @@ internal sealed class GuiLayout
         var dot = MathF.Ceiling(sizes.Dot / 2);
         for (var i = -1; i <= 1; i++)
         {
-            var centre = new Vector2(MathF.Round(x + (width / 2)) + (i * 2 * dot), MathF.Round(middle));
-            marks.Add(new DotMark(GuiPart.Bag, $"{name} {i}", new Rect2(centre - new Vector2(dot / 2, dot / 2), dot, dot), GuiTone.Dimmed, true));
+            Dot(GuiPart.Bag, $"{name} {i}", MathF.Round(x + (width / 2)) + (i * 2 * dot), middle, dot, true);
         }
     }
 
@@ -421,24 +432,29 @@ internal sealed class GuiLayout
         marks.Add(new LineMark(GuiPart.Bag, name, new Rect2(x, MathF.Round(y), width, sizes.Hairline), GuiTone.Unreached));
 
     private void FactsToTheRight(IReadOnlyList<string> facts, string name, float right, float middle) =>
-        Facts(GuiPart.Bag, facts, right - FactsWidth(facts), middle, name);
+        Facts(GuiPart.Bag, facts, right - FactsWidth(facts, GuiText.Small), middle, name, GuiText.Small, GuiTone.Dimmed);
 
     private static string Why(int line) => "why " + line.ToString(CultureInfo.InvariantCulture);
 
     private void Progress(GuiPart part, Rect2 box, float share)
     {
         var reached = MathF.Round(box.Size.X * share);
-        marks.Add(new LineMark(part, "progress", box with { Size = new Vector2(reached, box.Size.Y) }, GuiTone.White));
+        marks.Add(new LineMark(part, "progress", box with { Size = new Vector2(reached, box.Size.Y) }, GuiTone.White) { Shadow = GuiStyle.ShadowOfMarks });
         marks.Add(new LineMark(
-            part, "progress left", new Rect2(box.Position.X + reached, box.Position.Y, box.Size.X - reached, box.Size.Y), GuiTone.Unreached));
+            part, "progress left", new Rect2(box.Position.X + reached, box.Position.Y, box.Size.X - reached, box.Size.Y), GuiTone.Unreached)
+        {
+            Shadow = GuiStyle.ShadowOfMarks,
+        });
     }
+
+    private IEnumerable<(string Line, int Index)> Lines(string? why) =>
+        why is null ? [] : Wrapped(why, sizes.NarrowWidth).Select((l, i) => (l, i));
 
     private void Paragraph(GuiPart part, string words, float x, float y, float width)
     {
-        var line = sizes.LineOf(GuiText.Small);
-        foreach (var (text, i) in Wrapped(words, width).Select((t, i) => (t, i)))
+        foreach (var (line, i) in Wrapped(words, width).Select((l, i) => (l, i)))
         {
-            Words(part, Why(i), text, x, y + (line * (i + 0.5f)), GuiText.Small);
+            Sentence(part, Why(i), line, x, y + (sizes.LineOf(GuiText.Small) * (i + 0.5f)));
         }
     }
 
@@ -460,37 +476,89 @@ internal sealed class GuiLayout
         return rows;
     }
 
-    private float FactsWidth(IReadOnlyList<string> facts) =>
-        facts.Sum(f => Width(f, GuiText.Small)) + (Math.Max(0, facts.Count - 1) * sizes.FactGap);
+    private float FactsWidth(IReadOnlyList<string> facts, GuiText text = GuiText.Name) =>
+        facts.Sum(f => Width(f, text)) + (Math.Max(0, facts.Count - 1) * sizes.FactGap);
 
-    private void Facts(GuiPart part, IReadOnlyList<string> facts, float x, float middle, string name = "", GuiTone tone = GuiTone.Dimmed)
+    // Facts in one line, parted by dots.
+    private void Facts(
+        GuiPart part, IReadOnlyList<string> facts, float x, float middle, string name = "", GuiText text = GuiText.Name, GuiTone tone = GuiTone.White)
     {
         for (var i = 0; i < facts.Count; i++)
         {
-            Words(part, name + "fact " + i.ToString(CultureInfo.InvariantCulture), facts[i], x, middle, GuiText.Small, tone);
-            x += Width(facts[i], GuiText.Small) + sizes.FactGap;
+            var place = i.ToString(CultureInfo.InvariantCulture);
+            if (i > 0)
+            {
+                Dot(part, $"{name}between {place}", x - (sizes.FactGap / 2), middle, sizes.FactDot, true);
+            }
+
+            Words(part, $"{name}fact {place}", facts[i], x, middle, text, tone);
+            x += Width(facts[i], text) + sizes.FactGap;
         }
     }
 
-    private float RestingAltWidth() => KeyWidth("Alt", GuiText.RestingKey);
+    private void Dot(GuiPart part, string name, float x, float middle, float size, bool filled) => marks.Add(new DotMark(
+        part, name, new Rect2(MathF.Round(x - (size / 2)), MathF.Round(middle - (size / 2)), size, size), GuiTone.Dimmed, filled)
+    {
+        Shadow = GuiStyle.ShadowOfMarks,
+    });
+
+    private float RestingAltWidth() => KeyWidth(Alt, GuiText.RestingKey);
 
     private void RestingAlt(GuiPart part, float x, float middle) => Key(
-        part, "alt", "Alt", new Vector2(x, middle - (sizes.KeyHeight(GuiText.RestingKey) / 2)), GuiText.RestingKey, GuiTone.Dimmed);
+        part, "alt", Alt, new Vector2(x, middle - (sizes.KeyHeight(GuiText.RestingKey) / 2)), GuiText.RestingKey, GuiTone.Dimmed);
+
+    private float KeyHeight(GuiText text) => text == GuiText.KeyInWords ? sizes.LineOf(GuiText.Small) - sizes.Hairline : sizes.KeyHeight(text);
 
     private float KeyWidth(string key, GuiText text) =>
-        key.Length == 1 ? sizes.KeyHeight(text) : Width(key, text) + (sizes.KeyHeight(text) * 0.7f);
+        key.Length == 1 ? KeyHeight(text) : Width(key, text) + (KeyHeight(text) * GuiStyle.KeyAirShare);
 
     private void Key(GuiPart part, string name, string key, Vector2 at, GuiText text, GuiTone tone)
     {
-        var box = new Rect2(at.Round(), new Vector2(MathF.Round(KeyWidth(key, text)), sizes.KeyHeight(text)));
-        marks.Add(new KeyMark(part, name, box, tone) { Shade = GuiStyle.ShadeMarks });
+        var box = new Rect2(at.Round(), new Vector2(MathF.Round(KeyWidth(key, text)), MathF.Round(KeyHeight(text))));
+        marks.Add(new KeyMark(part, name, box, tone) { Shadow = GuiStyle.ShadowOfMarks });
         Words(
             part, name + " letter", key, box.GetCenter().X - (Width(key, text) / 2), box.GetCenter().Y, text, tone == GuiTone.Now ? GuiTone.OnNow : tone, 0);
     }
 
+    // A line of words where a key in brackets is drawn as a key.
+    private void Sentence(GuiPart part, string name, string line, float x, float middle)
+    {
+        foreach (var (run, i) in Runs(line).Select((r, i) => (r, i)))
+        {
+            x += run.Air;
+            var runName = i == 0 ? name : $"{name} run {i.ToString(CultureInfo.InvariantCulture)}";
+            if (run.IsKey)
+            {
+                Key(part, runName, run.Text, new Vector2(x, middle - (KeyHeight(GuiText.KeyInWords) / 2)), GuiText.KeyInWords, GuiTone.Dimmed);
+            }
+            else
+            {
+                Words(part, runName, run.Text, x, middle, GuiText.Small);
+            }
+
+            x += RunWidth(run) - run.Air;
+        }
+    }
+
+    private float LineWidth(string line) => Runs(line).Sum(RunWidth);
+
+    private float RunWidth((string Text, bool IsKey, float Air) run) =>
+        run.Air + (run.IsKey ? KeyWidth(run.Text, GuiText.KeyInWords) : Width(run.Text, GuiText.Small));
+
+    // The words and the keys of a line, and the air before each: a sign does not lean on the key it follows.
+    private IEnumerable<(string Text, bool IsKey, float Air)> Runs(string line) => KeysInWords().Split(line)
+        .Select((text, i) => (Text: text, IsKey: i % 2 == 1, Air: i > 0 && i % 2 == 0 && text.Length > 0 && text[0] != ' ' ? sizes.KeyAir : 0))
+        .Where(r => r.Text.Length > 0);
+
+    // A number stays with its unit, and with what it is reached at.
+    [GeneratedRegex(@"(?<=\d) (?=(m|s|kg|l|kWh|ore)\b|%)|(?<=\bAt) (?=\d)")]
+    private static partial Regex BesideNumber();
+
+    [GeneratedRegex(@"\[(\w+)\]")]
+    private static partial Regex KeysInWords();
+
     // Words with the middle of their capitals at the given height. What is not small is white unless told otherwise.
-    private void Words(
-        GuiPart part, string name, string words, float x, float middle, GuiText text, GuiTone? tone = null, float shade = GuiStyle.ShadeWords)
+    private void Words(GuiPart part, string name, string words, float x, float middle, GuiText text, GuiTone? tone = null, float shadow = 1)
     {
         if (words.Length == 0)
         {
@@ -498,17 +566,16 @@ internal sealed class GuiLayout
         }
 
         var pixels = sizes.Of(text);
-        var foot = MathF.Round(middle + (pixels * CapShare / 2));
-        var top = foot - MathF.Round(pixels * CapShare);
-        var box = new Rect2(MathF.Round(x), top, Width(words, text), foot + MathF.Round(pixels * FootShare) - top);
-        marks.Add(new WordsMark(part, name, box, tone ?? (text == GuiText.Small ? GuiTone.Dimmed : GuiTone.White), words, text, pixels) { Shade = shade });
+        var foot = MathF.Round(middle + (pixels * GuiStyle.CapShare / 2));
+        var top = foot - MathF.Round(pixels * GuiStyle.CapShare);
+        var box = new Rect2(MathF.Round(x), top, Width(words, text), foot + MathF.Round(pixels * GuiStyle.FootShare) - top);
+        marks.Add(new WordsMark(part, name, box, tone ?? (text == GuiText.Small ? GuiTone.Dimmed : GuiTone.White), words, text, pixels) { Shadow = shadow });
     }
 
-    private void Corner(GuiPart part, string name, Vector2 from, Vector2 corner, Vector2 to, float shade)
-    {
-        var box = new Rect2(corner, Vector2.Zero).Expand(from).Expand(to);
-        marks.Add(new CornerMark(part, name, box, GuiTone.White, from.Round(), corner.Round(), to.Round()) { Shade = shade });
-    }
+    private void Wedge(GuiPart part, Vector2 from, Vector2 tip, Vector2 to) =>
+        marks.Add(new WedgeMark(part, "wedge", Around(from, tip, to), GuiTone.White, from, tip, to) { Shadow = GuiStyle.ShadowOfMarks });
+
+    private static Rect2 Around(Vector2 a, Vector2 b, Vector2 c) => new Rect2(a, Vector2.Zero).Expand(b).Expand(c);
 
     private float Width(string words, GuiText text) =>
         MathF.Ceiling(GuiStyle.Typeface(text).GetStringSize(words, HorizontalAlignment.Left, -1, sizes.Of(text)).X);
@@ -519,9 +586,10 @@ internal sealed class GuiLayout
     /// </summary>
     private List<string> Wrapped(string words, float width)
     {
+        words = BesideNumber().Replace(words, "\u00a0");
         var tight = Filled(words.Split(' '), width);
         var sentences = Filled(words.Replace(". ", ".\n", StringComparison.Ordinal).Split('\n'), width);
-        if (sentences.Count <= tight.Count && sentences.All(s => Width(s, GuiText.Small) <= width))
+        if (sentences.Count <= tight.Count && sentences.All(s => LineWidth(s) <= width))
         {
             return sentences;
         }
@@ -545,7 +613,7 @@ internal sealed class GuiLayout
         var lines = new List<string>();
         foreach (var piece in pieces)
         {
-            if (lines.Count > 0 && Width(lines[^1] + " " + piece, GuiText.Small) <= width)
+            if (lines.Count > 0 && LineWidth(lines[^1] + " " + piece) <= width)
             {
                 lines[^1] += " " + piece;
             }

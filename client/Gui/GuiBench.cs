@@ -110,8 +110,8 @@ public partial class GuiBench : Control
     {
         var scene = GuiStates.All[moments.Selected];
         backdrop.Show(moments.Selected, (GuiBehind)behind.Selected);
-        view.TargetAt = backdrop.TargetAt;
-        view.Show(GuiNow.Of(
-            scene.State, known.ButtonPressed ? Knows(scene.State) : Learned.Nothing, scene.More || altIsDown || holdAlt.ButtonPressed));
+        view.Show(
+            GuiNow.Of(scene.State, known.ButtonPressed ? Knows(scene.State) : Learned.Nothing, scene.More || altIsDown || holdAlt.ButtonPressed),
+            backdrop.TargetAt);
     }
 }

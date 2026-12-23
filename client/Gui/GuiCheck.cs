@@ -9,28 +9,46 @@ namespace Gametest.Client.Gui;
 
 /// <summary>
 /// Measures the interface in the drawn picture against the owner's numbers, started by <c>--gui-check</c>. Each of the
-/// twelve moments is drawn as one who is new sees it, as one who knows it does, and with Alt held, in three window
-/// sizes; and so are some crowded moments that the twelve leave out, with the longest words. One line is printed for
-/// each, with <c>ok</c> or what breaks which number; it quits with 1 when anything does. <c>--gui-size=1920x1080</c> measures one size only and
-/// <c>--gui-out=&lt;folder&gt;</c> keeps the pictures. The numbers are <c>thresholds/gui.json</c>, or the tests' copy until
-/// that file is there; so it runs from the repository, and it needs a display.
+/// twelve moments is drawn as one who is new sees it, as one who knows it does, and with Alt held, in the window sizes of
+/// the numbers' file; and so are some crowded moments that the twelve leave out, with the longest words. One line is
+/// printed for each, with <c>ok</c> or what breaks which number; it quits with 1 when anything does.
+/// <c>--gui-size=1920x1080</c> measures one size only and <c>--gui-out=&lt;folder&gt;</c> keeps the pictures. The numbers are
+/// <c>thresholds/gui.json</c>, or the tests' copy until that file is there; so it runs from the repository, and it needs
+/// a display.
 /// </summary>
 /// <remarks>
-/// Covered is a pixel of which a quarter or more is hidden: by the words, keys and lines, found by drawing them alone on
-/// black and on white, or by the darkening, found by drawing the world with it and without. It is asked over the
-/// moment's still, sand, sky and dusk, and the most of them counts. The open bag has no limit, since the player opened
-/// it: what is measured is what lies beside it. Contrast is that of the words as drawn against the lightest pixel behind
-/// them, found by drawing the same picture without the words; it is asked over the same grounds, and over white, which
-/// is as light as the sun's disc can be.
+/// Covered is a pixel of which the file's share is hidden: by the words, keys and lines, found by drawing them alone on
+/// black and on white, or by the shadow, which takes so much of the brightness as the eye sees it, the picture's stored
+/// value, and is found by drawing the world with it and without. It is asked over the grounds that the file names, and the most of
+/// them counts. What lies beside the open bag is measured, and not the bag. Contrast is that of the words as drawn
+/// against the lightest pixel close to the letters, found by drawing the same picture without the words; it too is asked
+/// over the grounds that the file names.
 /// </remarks>
 public partial class GuiCheck : Node
 {
     private const string Option = "--gui-check";
     private const string SizePrefix = "--gui-size=";
     private const string OutPrefix = "--gui-out=";
-    private const float CoveredFrom = 0.25f;
+    private const string TheBag = "the open bag";
 
-    private static readonly Vector2I[] Sizes = [new(1920, 1080), new(1280, 720), new(1152, 648)];
+    // How far from a letter its ground is asked for, at the design's height: less than the thickness of a stroke.
+    private const float CloseToLetters = 2;
+
+    // The grounds as the numbers' file names them.
+    private static readonly Dictionary<string, GuiBehind> Grounds = new(StringComparer.Ordinal)
+    {
+        ["the moment's own still"] = GuiBehind.Moment,
+        ["sand at noon"] = GuiBehind.Sand,
+        ["sky at noon"] = GuiBehind.Sky,
+        ["sand at dusk"] = GuiBehind.Dusk,
+        ["white, as the sun's disc"] = GuiBehind.Sun,
+    };
+
+    private static readonly GuiState AfterTheAlarm = GuiStates.All[6].State with
+    {
+        AlarmSounds = true,
+        Silo = GuiStates.All[6].State.Silo! with { Phase = DisturbancePhase.WentOff },
+    };
 
     // What can meet on the screen beside the twelve, and the longest words there are; each on the still of a moment.
     private static readonly (string Name, int Moment, GuiState State)[] Crowded =
@@ -42,6 +60,8 @@ public partial class GuiCheck : Node
         ("the longest facts, and the left", 5, new GuiState { Silo = new(0, WorkWay.Fast, Silo.Ore), Notice = From(GuiSide.Left) }),
         ("the longest countdown", 7, GuiStates.All[7].State with { InHand = [], Carried = [GuiStates.All[7].State.Carried[0] with { Place = GearPlace.None }] }),
         ("the bag, heard from its side", 10, GuiStates.All[10].State with { Notice = From(GuiSide.Left) }),
+        ("the alarm, with a buoy", 7, AfterTheAlarm with { Notice = From(GuiSide.Right) }),
+        ("the alarm alone", 7, AfterTheAlarm),
         ("a full bag, and the same", 10, new GuiState { BagOpen = true, Carried = [.. Enumerable.Range(1, 12).Select(i => GuiStates.All[10].State.Carried[2] with { Chosen = i == 9 })], Notice = From(GuiSide.Left) }),
     ];
 
@@ -102,12 +122,13 @@ public partial class GuiCheck : Node
         Ask(
             [(GuiStyle.ComeAndGoSeconds <= limits.ComeAndGoAtMostSeconds, Text($"at most {limits.ComeAndGoAtMostSeconds} s"))],
             Text($"gui: comes and goes in {GuiStyle.ComeAndGoSeconds} s: "));
-        foreach (var size in asked is null ? Sizes : [ReadSize(asked)])
+        foreach (var size in (asked is null ? limits.Windows : [asked]).Select(ReadSize))
         {
             viewport.Size = size;
-            for (var i = 0; i < GuiStates.All.Count; i++)
+            foreach (var i in limits.Moments.Select(MomentOf))
             {
-                foreach (var told in Enum.GetValues<Told>())
+                // A moment with Alt held is the same for everybody.
+                foreach (var told in Enum.GetValues<Told>().Where(t => t == Told.Alt || !GuiStates.All[i].More))
                 {
                     await MeasureOne(size, $"{i + 1:00} {GuiStates.All[i].Name}", i, GuiStates.All[i].State, told);
                 }
@@ -128,27 +149,27 @@ public partial class GuiCheck : Node
         var items = GuiNow.Of(state, told == Told.Known ? GuiBench.Knows(state) : Learned.Nothing, told == Told.Alt || GuiStates.All[moment].More);
         var alt = told == Told.Alt || GuiStates.All[moment].More;
         backdrop.Show(moment, GuiBehind.Moment);
-        view.TargetAt = backdrop.TargetAt;
-        view.Show(items);
+        view.Show(items, backdrop.TargetAt);
 
-        view.LeaveOut(GuiPart.Bag);
+        view.LeaveOut([.. limits.CoveredLeavesOut.Select(PartOf)]);
         var covered = await Covered(moment);
         view.LeaveOut([.. Enum.GetValues<GuiPart>().Where(p => p != GuiPart.Abilities)]);
-        double? resting = items.Any(i => i.Kind == GuiKind.Dots) ? await Covered(moment) : null;
+        double? resting = told == Told.Known && items.Any(i => i.Kind == GuiKind.Dots) ? await Covered(moment) : null;
         view.LeaveOut();
 
-        var words = view.Marks.OfType<WordsMark>().ToList();
+        // A lone stop or comma is no word: it is too small to be drawn in its full colour.
+        var words = view.Marks.OfType<WordsMark>().Where(w => w.Words.Any(char.IsLetterOrDigit)).ToList();
         var smallest = words.Select(w => w.Pixels).DefaultIfEmpty(0).Min();
         var least = (Contrast: double.PositiveInfinity, Words: string.Empty, Behind: GuiBehind.Moment);
         plain.Visible = false;
-        foreach (var behind in Enum.GetValues<GuiBehind>())
+        foreach (var behind in limits.ContrastIsMeasuredOver.Select(GroundOf))
         {
             backdrop.Show(moment, behind);
             var whole = await Picture();
             if (behind == GuiBehind.Moment && outFolder is not null)
             {
                 DirAccess.MakeDirRecursiveAbsolute(outFolder);
-                whole.SavePng($"{outFolder}/{size.X}-{told.ToString().ToLowerInvariant()}-{name.Replace(' ', '-').Replace("'", string.Empty, StringComparison.Ordinal).Replace(",", string.Empty, StringComparison.Ordinal)}.png");
+                whole.SavePng($"{outFolder}/{size.X}x{size.Y}-{told.ToString().ToLowerInvariant()}-{name.Replace(' ', '-').Replace("'", string.Empty, StringComparison.Ordinal).Replace(",", string.Empty, StringComparison.Ordinal)}.png");
             }
 
             view.WithoutWords = true;
@@ -178,14 +199,28 @@ public partial class GuiCheck : Node
                 (covered <= coveredAtMost, Text($"at most {coveredAtMost} % covered")),
                 (resting is null || resting <= limits.RestingMarksAtMostPercent, Text($"at most {limits.RestingMarksAtMostPercent} % at rest")),
                 (words.Count == 0 || smallest >= textAtLeast, $"text at least {textAtLeast} px"),
-                (!Collides(words, size), "words on words, or outside the window"),
+                (!Collides([.. view.Marks.Where(m => m is WordsMark or KeyMark)], size), "words on words, or outside the window"),
                 (least.Contrast >= limits.ContrastAtLeast, Text($"contrast at least {limits.ContrastAtLeast}")),
             ],
             line);
     }
 
-    private static bool Collides(List<WordsMark> words, Vector2 size) =>
-        words.Any(w => !new Rect2(Vector2.Zero, size).Encloses(w.Box) || words.Any(o => o != w && o.Box.Intersects(w.Box)));
+    // Words on words, or on a key other than their own.
+    private static bool Collides(List<GuiMark> marks, Vector2 size) => marks.Any(m =>
+        !new Rect2(Vector2.Zero, size).Encloses(m.Box)
+        || marks.Any(o => o != m && o.Box.Intersects(m.Box) && !(o.Part == m.Part && (o.Name == m.Name + " letter" || m.Name == o.Name + " letter"))));
+
+    private static GuiBehind GroundOf(string name) =>
+        Grounds.TryGetValue(name, out var ground) ? ground : throw new InvalidDataException($"no ground is called \"{name}\"");
+
+    private static GuiPart PartOf(string name) =>
+        name == TheBag ? GuiPart.Bag : throw new InvalidDataException($"\"{name}\" cannot be left out");
+
+    private static int MomentOf(string name)
+    {
+        var at = GuiStates.All.ToList().FindIndex(s => s.Name == name);
+        return at >= 0 ? at : throw new InvalidDataException($"no moment is called \"{name}\"");
+    }
 
     private void Ask((bool Holds, string Number)[] numbers, string line)
     {
@@ -194,10 +229,10 @@ public partial class GuiCheck : Node
         GD.Print(line + (breaks.Count == 0 ? "ok" : "BREAKS " + string.Join(", ", breaks)));
     }
 
-    // The share of the picture, in per cent, where a quarter or more of the world is hidden, over the ground where it is most.
+    // The share of the picture, in per cent, where the world is hidden, over the ground where it is most.
     private async Task<double> Covered(int moment)
     {
-        view.WithoutShade = true;
+        view.WithoutShadow = true;
         plain.Visible = true;
         plain.Color = GuiStyle.Plain(light: false);
         var black = (await Picture()).GetData();
@@ -206,20 +241,21 @@ public partial class GuiCheck : Node
         plain.Visible = false;
 
         var most = 0;
-        foreach (var behind in Enum.GetValues<GuiBehind>().Where(b => b != GuiBehind.Sun))
+        var from = (float)limits.CoveredCountsFromPercent / 100;
+        foreach (var behind in limits.CoveredIsMeasuredOver.Select(GroundOf))
         {
             backdrop.Show(moment, behind);
             view.WithoutInk = true;
-            view.WithoutShade = true;
+            view.WithoutShadow = true;
             var bare = (await Picture()).GetData();
-            view.WithoutShade = false;
+            view.WithoutShadow = false;
             var dark = (await Picture()).GetData();
             view.WithoutInk = false;
             var hidden = 0;
             for (var i = 0; i < black.Length; i += 3)
             {
                 var shows = (Sum(white, i) - Sum(black, i)) / (3f * 255f);
-                hidden += 1 - shows >= CoveredFrom || Sum(dark, i) <= Sum(bare, i) * (1 - CoveredFrom) ? 1 : 0;
+                hidden += 1 - shows >= from || Sum(dark, i) <= Sum(bare, i) * (1 - from) ? 1 : 0;
             }
 
             most = Math.Max(most, hidden);
@@ -240,28 +276,42 @@ public partial class GuiCheck : Node
     }
 
     // The words' own light is what the most inked twentieth of their pixels have; thin strokes never reach their colour.
+    // Their ground is the pixels under the letters and close to them.
     private static double Contrast(byte[] whole, byte[] without, Vector2I size, Rect2 box)
     {
-        var pixels = new List<(double Ink, double Light, double Behind)>();
-        for (var y = Math.Max(0, (int)box.Position.Y); y < Math.Min(size.Y, box.End.Y); y++)
-        {
-            for (var x = Math.Max(0, (int)box.Position.X); x < Math.Min(size.X, box.End.X); x++)
-            {
-                var at = ((y * size.X) + x) * 3;
-                var light = Light(whole, at);
-                var behind = Light(without, at);
-                pixels.Add((Math.Abs(light - behind), light, behind));
-            }
-        }
-
-        if (pixels.Count == 0)
+        var near = Math.Max(1, (int)MathF.Round(CloseToLetters * size.Y / GuiStyle.DesignHeight));
+        var from = new Vector2I(Math.Max(0, (int)box.Position.X), Math.Max(0, (int)box.Position.Y));
+        var to = new Vector2I(Math.Min(size.X, (int)MathF.Ceiling(box.End.X)), Math.Min(size.Y, (int)MathF.Ceiling(box.End.Y)));
+        var (wide, high) = (to.X - from.X, to.Y - from.Y);
+        if (wide <= 0 || high <= 0)
         {
             return 0;
         }
 
-        var inked = pixels.OrderByDescending(p => p.Ink).Take(Math.Max(1, pixels.Count / 20)).ToList();
-        var words = inked.Average(p => p.Light);
-        return pixels.Min(p => Ratio(words, p.Behind));
+        var (light, behind) = (new double[wide * high], new double[wide * high]);
+        for (var i = 0; i < light.Length; i++)
+        {
+            var at = (((from.Y + (i / wide)) * size.X) + from.X + (i % wide)) * 3;
+            (light[i], behind[i]) = (Light(whole, at), Light(without, at));
+        }
+
+        double Ink(int i) => Math.Abs(light[i] - behind[i]);
+        var inked = Enumerable.Range(0, light.Length).OrderByDescending(Ink).Take(Math.Max(1, light.Length / 20)).ToList();
+        var words = inked.Average(i => light[i]);
+        var letters = Enumerable.Range(0, light.Length).Where(i => Ink(i) >= Ink(inked[0]) / 4).ToList();
+        var least = double.PositiveInfinity;
+        foreach (var letter in letters)
+        {
+            for (var y = Math.Max(0, (letter / wide) - near); y <= Math.Min(high - 1, (letter / wide) + near); y++)
+            {
+                for (var x = Math.Max(0, (letter % wide) - near); x <= Math.Min(wide - 1, (letter % wide) + near); x++)
+                {
+                    least = Math.Min(least, Ratio(words, behind[(y * wide) + x]));
+                }
+            }
+        }
+
+        return least;
     }
 
     private static double Ratio(double a, double b) => (Math.Max(a, b) + 0.05) / (Math.Min(a, b) + 0.05);

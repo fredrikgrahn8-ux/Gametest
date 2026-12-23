@@ -30,7 +30,7 @@ internal enum GuiText
     /// <summary>The same in a list where nothing is chosen: a title in the lighter weight.</summary>
     QuietTitle,
 
-    /// <summary>The names in the unfolded row.</summary>
+    /// <summary>The names of abilities, and what a step costs.</summary>
     Name,
 
     /// <summary>The name of an ability that is not ready, or of an empty place: the same in the lighter weight.</summary>
@@ -45,8 +45,14 @@ internal enum GuiText
     /// <summary>The name of the key at rest.</summary>
     RestingKey,
 
-    /// <summary>The heading of the bag.</summary>
+    /// <summary>The name of a key in a sentence.</summary>
+    KeyInWords,
+
+    /// <summary>The heading of the bag, and what must be answered now with the time that is left.</summary>
     Heading,
+
+    /// <summary>The key that answers it.</summary>
+    UrgentKey,
 }
 
 /// <summary>
@@ -66,57 +72,86 @@ internal static class GuiStyle
     /// </summary>
     public const int ReadablePixels = 17;
 
+    /// <summary>A capital's height as a share of the text's size, in this typeface; the words are placed by it.</summary>
+    public const float CapShare = 0.7f;
+
+    /// <summary>How far the feet of the letters reach under the line, as a share of the text's size.</summary>
+    public const float FootShare = 0.22f;
+
+    /// <summary>The air round a key's name of several letters, as a share of the key's height.</summary>
+    public const float KeyAirShare = 0.7f;
+
+    /// <summary>The least of a side that a corner round the target reaches, so that it is a corner without a lock too.</summary>
+    public const float LeastCorner = 0.15f;
+
     /// <summary>The time to come and to go.</summary>
     public const float ComeAndGoSeconds = 0.18f;
 
     /// <summary>How much of the world the open bag takes away.</summary>
     public const float BagVeil = 0.65f;
 
-    /// <summary>The whole darkening, behind words.</summary>
-    public const float ShadeWords = 1f;
-
-    /// <summary>How much of the world the inside of a key's outline hides, so that its name is read on any ground.</summary>
-    public const float KeyDark = 0.55f;
-
     /// <summary>How strong the outline of a dimmed key is; its name is as strong as other dimmed words.</summary>
     public const float DimmedOutline = 0.6f;
 
-    /// <summary>The share of the darkening behind keys, dots and arrows.</summary>
-    public const float ShadeMarks = 0.35f;
-
-    /// <summary>The most marks with a darkening in one part of the screen.</summary>
-    public const int ShadesMost = 24;
+    /// <summary>The share of the shadow round marks that are not words.</summary>
+    public const float ShadowOfMarks = 0.3f;
 
     /// <summary>
-    /// The lightest the world is left behind words, in relative luminance: blurred, so that it keeps its pattern, and in
+    /// The lightest the world is left close to words, in relative luminance: blurred, so that it keeps its pattern, and in
     /// any one pixel. Dimmed white is 4.5 to 1 against 0.139.
     /// </summary>
-    public static readonly Vector2 LightestBehindWords = new(0.11f, 0.116f);
-
-    /// <summary>The darkening of the quiet screen, long and soft.</summary>
-    public static readonly GuiShade ShadeQuiet = new(30, 16, 16);
-
-    /// <summary>The darkening when there is more to read at once: with Alt held, or two things. It keeps closer to the words.</summary>
-    public static readonly GuiShade ShadeFull = new(16, 7, 9);
+    public static readonly Vector2 LightestBehindWords = new(0.108f, 0.112f);
 
     /// <summary>
-    /// The darkening. It looks at the world behind it and takes away no more light than the words need: nothing
-    /// from sand at dusk, some from sand at noon, most from the sun. Its shape is worked out for each pixel from the
-    /// distance to the nearest lines of text: lines that lie close melt together, the strongest decides, and it fades out
-    /// without an edge.
+    /// The shadow of the letters: whole this far from a letter, and then fading softly, in pixels at the design's height.
+    /// It follows the letters and not the lines, so that it is no cloud behind them.
     /// </summary>
-    public const string ShadeShader = """
+    public static readonly Vector2 Shadow = new(5.8f, 6);
+
+    /// <summary>
+    /// The shape of the shadow, from a picture of the marks alone: for each pixel the strongest mark near it, less the
+    /// farther away it is. It is drawn once, when the marks change.
+    /// </summary>
+    public const string ShadowShapeShader = """
         shader_type canvas_item;
-        const int MOST = 24;
+        render_mode blend_disabled;
+        uniform sampler2D marks : filter_linear, repeat_disable;
+        uniform vec2 pixel;
+        uniform vec2 shadow;
+        const int RINGS = 9;
+        const int AROUND = 16;
+
+        // How strong a mark is stands in its colour, and a thin stroke is no weaker than a thick one.
+        float mark(vec2 at) {
+            vec4 seen = texture(marks, at);
+            return min(2.5 * seen.a, 1.0) * seen.r / max(seen.a, 0.001);
+        }
+
+        void fragment() {
+            float share = mark(UV);
+            for (int ring = 1; ring <= RINGS; ring++) {
+                float away = float(ring) / float(RINGS) * (shadow.x + 1.7 * shadow.y);
+                float fades = max(away - shadow.x, 0.0) / shadow.y;
+                float left = exp(-1.6 * fades * fades);
+                for (int i = 0; i < AROUND; i++) {
+                    float turn = (float(i) + 0.5 * float(ring % 2)) * TAU / float(AROUND);
+                    share = max(share, left * mark(UV + vec2(cos(turn), sin(turn)) * away * pixel));
+                }
+            }
+
+            COLOR = vec4(1.0, 1.0, 1.0, share);
+        }
+        """;
+
+    /// <summary>
+    /// How dark the shadow is. It looks at the world behind it and takes away no more light than the words need: nothing
+    /// from sand at dusk, some from sand at noon, most from the sun. It takes the screen for sRGB; with hdr_2d on the
+    /// contrast would fall under the number.
+    /// </summary>
+    public const string ShadowShader = """
+        shader_type canvas_item;
         uniform sampler2D world : hint_screen_texture, repeat_disable, filter_linear;
         uniform vec4 tone;
-        uniform vec2 extent;
-        uniform vec4 boxes[MOST];
-        uniform float strengths[MOST];
-        uniform int count;
-        uniform float melt;
-        uniform float half_way;
-        uniform float softness;
         uniform vec2 lightest;
         uniform float blur;
 
@@ -124,42 +159,24 @@ internal static class GuiStyle
             return dot(pow(textureLod(world, at, 0.0).rgb, vec3(2.2)), vec3(0.2126, 0.7152, 0.0722));
         }
 
-        // The mean of two rings of four; the outer one is turned to stand between the inner one's.
-        float brightness_around(vec2 at, vec2 pixel) {
-            float sum = 0.0;
-            for (int i = 0; i < 8; i++) {
-                float turn = float(i) * PI / 4.0;
-                sum += brightness(at + vec2(cos(turn), sin(turn)) * pixel * blur * (i % 2 == 0 ? 0.45 : 1.0));
-            }
-
-            return sum / 8.0;
-        }
-
         void fragment() {
-            vec2 at = UV * extent;
-            float near = 0.0;
-            float heavy = 0.0;
-            float strength = 0.0;
-            for (int i = 0; i < count; i++) {
-                vec2 off = abs(at - boxes[i].xy) - boxes[i].zw;
-                float away = length(max(off, vec2(0.0))) + min(max(off.x, off.y), 0.0);
-                float share = exp(-away / melt);
-                near += share;
-                float strong = strengths[i] * strengths[i];
-                float weight = share * strong * strong;
-                heavy += weight;
-                strength += weight * strengths[i];
-            }
-
-            float away = -melt * log(max(near, 1e-20));
-            float shape = strength / max(heavy, 1e-20) * min(1.12 / (1.0 + exp((away - half_way) / softness)), 1.0);
-            if (shape < 0.005) {
+            vec2 soft = TEXTURE_PIXEL_SIZE;
+            float share = 0.2 * (texture(TEXTURE, UV).a
+                + texture(TEXTURE, UV + vec2(soft.x, 0.5 * soft.y)).a + texture(TEXTURE, UV + vec2(-0.5 * soft.x, soft.y)).a
+                + texture(TEXTURE, UV + vec2(-soft.x, -0.5 * soft.y)).a + texture(TEXTURE, UV + vec2(0.5 * soft.x, -soft.y)).a);
+            if (share < 0.004) {
                 discard;
             }
 
-            vec2 behind = vec2(brightness_around(SCREEN_UV, SCREEN_PIXEL_SIZE), brightness(SCREEN_UV));
-            vec2 needed = 1.0 - pow(min(lightest / max(behind, vec2(1e-4)), vec2(1.0)), vec2(1.0 / 2.2));
-            COLOR = vec4(tone.rgb, max(needed.x, needed.y) * shape);
+            float around = 0.0;
+            for (int i = 0; i < 6; i++) {
+                float turn = float(i) * PI / 3.0;
+                around += brightness(SCREEN_UV + vec2(cos(turn), sin(turn)) * SCREEN_PIXEL_SIZE * blur * (i % 2 == 0 ? 0.45 : 1.0));
+            }
+
+            vec2 behind = vec2(around / 6.0, brightness(SCREEN_UV));
+            vec2 left = pow(min(lightest / max(behind, vec2(1e-4)), vec2(1.0)), vec2(1.0 / 2.2));
+            COLOR = vec4(tone.rgb, 1.0 - pow(min(left.x, left.y), share));
         }
         """;
 
@@ -172,7 +189,10 @@ internal static class GuiStyle
     private static readonly Color DarkColour = Color.Color8(12, 9, 6);
 
     private static readonly StyleBoxFlat KeyBox = new() { AntiAliasing = true };
+    private static readonly StyleBoxFlat KeyShape = new() { AntiAliasing = true };
 
+    private static ShaderMaterial? shadowMaterial;
+    private static ShaderMaterial? shapeMaterial;
     private static FontVariation? medium;
     private static FontVariation? semiBold;
 
@@ -197,6 +217,38 @@ internal static class GuiStyle
         ? medium ??= Load(MediumPath)
         : semiBold ??= Load(SemiBoldPath);
 
+    /// <summary>What the marks are drawn with for their shadow: a grey as light as the shadow is strong.</summary>
+    public static Color ShadowOf(float share) => new(share, share, share);
+
+    /// <summary>The shadow's material in a window of the given sizes.</summary>
+    public static ShaderMaterial ShadowMaterial(GuiSizes sizes)
+    {
+        shadowMaterial ??= new ShaderMaterial { Shader = new Shader { Code = ShadowShader } };
+        shadowMaterial.SetShaderParameter("tone", DarkColour);
+        shadowMaterial.SetShaderParameter("lightest", LightestBehindWords);
+        shadowMaterial.SetShaderParameter("blur", sizes.ShadowLooksRound);
+        return shadowMaterial;
+    }
+
+    /// <summary>The material that shapes the shadow from a picture of the marks.</summary>
+    public static ShaderMaterial ShadowShapeMaterial(GuiSizes sizes, Texture2D marks)
+    {
+        shapeMaterial ??= new ShaderMaterial { Shader = new Shader { Code = ShadowShapeShader } };
+        shapeMaterial.SetShaderParameter("marks", marks);
+        shapeMaterial.SetShaderParameter("pixel", Vector2.One / sizes.Window);
+        shapeMaterial.SetShaderParameter("shadow", Shadow * sizes.Scale);
+        return shapeMaterial;
+    }
+
+    /// <summary>The round shape of a key, filled, for its shadow.</summary>
+    public static void DrawKeyShape(CanvasItem on, Rect2 box, Color colour)
+    {
+        ArgumentNullException.ThrowIfNull(on);
+        KeyShape.SetCornerRadiusAll((int)MathF.Round(box.Size.Y / 6f));
+        KeyShape.BgColor = colour;
+        on.DrawStyleBox(KeyShape, box);
+    }
+
     /// <summary>A key: an outline, or filled when it is the one to press now.</summary>
     public static void DrawKey(CanvasItem on, Rect2 box, GuiTone tone, float line, float alpha)
     {
@@ -204,7 +256,8 @@ internal static class GuiStyle
         KeyBox.SetCornerRadiusAll((int)MathF.Round(box.Size.Y / 6f));
         KeyBox.SetBorderWidthAll((int)line);
         KeyBox.BorderColor = Of(tone, tone == GuiTone.Dimmed ? DimmedOutline * alpha : alpha);
-        KeyBox.BgColor = tone == GuiTone.Now ? Of(tone, alpha) : Dark(KeyDark * alpha);
+        KeyBox.DrawCenter = tone == GuiTone.Now;
+        KeyBox.BgColor = Of(tone, alpha);
         on.DrawStyleBox(KeyBox, box);
     }
 
@@ -213,17 +266,6 @@ internal static class GuiStyle
         BaseFont = GD.Load<FontFile>(path),
         OpentypeFeatures = new Godot.Collections.Dictionary { [TextServerManager.GetPrimaryInterface().NameToTag("tnum")] = 1 },
     };
-}
-
-/// <summary>The shape of the darkening, in pixels at the design's height.</summary>
-/// <param name="HalfWay">How far from the words it is half of its most.</param>
-/// <param name="Softness">How softly it goes from most to nothing.</param>
-/// <param name="Melt">How close lines of text melt into one darkening.</param>
-internal readonly record struct GuiShade(float HalfWay, float Softness, float Melt)
-{
-    /// <summary>A shape between this and another.</summary>
-    public GuiShade Towards(GuiShade other, float share) => new(
-        Mathf.Lerp(HalfWay, other.HalfWay, share), Mathf.Lerp(Softness, other.Softness, share), Mathf.Lerp(Melt, other.Melt, share));
 }
 
 /// <summary>The style's sizes and distances in a window, in its pixels. All follow the window's height.</summary>
@@ -245,6 +287,9 @@ internal readonly record struct GuiSizes(Vector2 Window)
     /// <summary>The width of the unfolded abilities, unless their words need more.</summary>
     public float AbilitiesWidth => Px(504);
 
+    /// <summary>The widest the reasons on a card are, when nothing stands in their way.</summary>
+    public float WhyWidth => Px(610);
+
     /// <summary>The widest the words of a notice or of a target are.</summary>
     public float NarrowWidth => Math.Max(Px(430), MathF.Round(Of(GuiText.Small) * 16.5f));
 
@@ -260,8 +305,23 @@ internal readonly record struct GuiSizes(Vector2 Window)
     /// <summary>Between a key and its words.</summary>
     public float KeyGap => Px(19);
 
-    /// <summary>Between two facts, and between two abilities.</summary>
-    public float FactGap => Px(26);
+    /// <summary>Between two facts, with a dot in the middle.</summary>
+    public float FactGap => Px(34);
+
+    /// <summary>The air between a key in a sentence and a sign that follows it.</summary>
+    public float KeyAir => Px(5);
+
+    /// <summary>The dot between two facts.</summary>
+    public float FactDot => Math.Max(3, Px(5));
+
+    /// <summary>Between an ability's name and whether it is ready.</summary>
+    public float WordGap => Px(20);
+
+    /// <summary>How far a mark at the window's edge reaches in, and half its length along the edge.</summary>
+    public Vector2 Wedge => new(Px(20), Px(44));
+
+    /// <summary>The thickness of a countdown's line.</summary>
+    public float UrgentLine => Math.Max(3, Px(9));
 
     /// <summary>Between things that do not belong together.</summary>
     public float ThingGap => Px(38);
@@ -284,11 +344,11 @@ internal readonly record struct GuiSizes(Vector2 Window)
     /// <summary>Between two dots.</summary>
     public float DotGap => Px(12);
 
-    /// <summary>How far round a pixel the darkening looks at the world.</summary>
-    public float ShadeBlur => 30 * Scale;
+    /// <summary>How far round a pixel the shadow looks at the world.</summary>
+    public float ShadowLooksRound => 30 * Scale;
 
-    /// <summary>How far outside the words the darkening is drawn; it is nothing by then.</summary>
-    public float ShadeReach => 120 * Scale;
+    /// <summary>How far outside a mark its shadow reaches.</summary>
+    public float ShadowReach => (GuiStyle.Shadow.X + (2 * GuiStyle.Shadow.Y)) * Scale;
 
     /// <summary>How much larger than at the design's height everything is.</summary>
     public float Scale => Window.Y / GuiStyle.DesignHeight;
@@ -300,7 +360,8 @@ internal readonly record struct GuiSizes(Vector2 Window)
         GuiText.Name or GuiText.QuietName => 28,
         GuiText.Small => 26,
         GuiText.Key => 31,
-        GuiText.RestingKey => 22,
+        GuiText.RestingKey or GuiText.KeyInWords => 22,
+        GuiText.UrgentKey => 40,
         _ => 54,
     } + 0.01f));
 

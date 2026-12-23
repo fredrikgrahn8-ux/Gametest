@@ -38,7 +38,7 @@ public partial class GuiBackdrop : Control
 
     // Which still each of the twelve moments stands on, in their order.
     private static readonly string[] Stills =
-        ["walk", "hands", "readydusk", "walk", "hole", "hole", "hole", "hole", "dusk", "aim", "dusk", "aim"];
+        ["walk", "hands", "readydusk", "torch", "hole", "hole", "hole", "hole", "dusk", "aim", "dusk", "aim"];
 
     // Where the target stands in "aim": feet and height, as shares of the picture.
     private static readonly Vector2 TargetFeet = new(0.654f, 0.324f);
