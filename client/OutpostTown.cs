@@ -206,6 +206,9 @@ internal sealed class OutpostTown : IDisposable
         var instance = new MeshInstance3D
         {
             Name = $"{key}{level}", Mesh = mesh, MaterialOverride = surface,
+
+            // The slabs are ground, and get no more of the sky's light than the land beside them.
+            Layers = isYard ? LandLight.LandLayer : LandLight.ThingsLayer,
             CastShadow = isYard || level == 0 ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On,
         };
         Node.AddChild(instance);
