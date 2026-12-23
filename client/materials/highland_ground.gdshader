@@ -69,6 +69,8 @@ void fragment() {
 	// What has happened here. The wheels have pressed the ground down: its border leans, by how fast that changes over a pixel.
 	// All that is asked of the neighbouring pixels is asked before any branch: within one a graphics card may answer with anything.
 	vec4 mark = textureLod(marks, at.xz / (2.0 * MARKS_METRES) + 0.5, 0.0) * marked;
+	// Beyond the map nothing has happened: else its outermost points would be drawn out to the horizon.
+	mark *= step(max(abs(at.x), abs(at.z)), MARKS_METRES - 0.2);
 	vec3 right = dFdx(at);
 	vec3 down = dFdy(at);
 	vec2 slopes = vec2(dFdx(mark.r), dFdy(mark.r));
