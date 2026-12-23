@@ -68,6 +68,16 @@ The match, its figure, its measures and its speeds. The new person has the same 
 
 **The owner answers with numbers. Nothing is built out before that.**
 
+**Answered on 23 December 2026:** suits 1 waxed coat, 2 carrying frame, 3 wool cape, 4 roof plates, 5 shield in front, 6 yoke and 7 barrel; all seven heads, A to G; higher sights for sealed helmets. "I agree about 7. The helmet must be made anew so that it does not look like a diver; otherwise it was the best one. So we need more variations of heavy suits."
+
+What follows:
+
+- **Task 1b: heavy once more.** The barrel with new helmets, and new ideas for heavy beside it, as outlines, before any heavy is built. 8 and 9 were not chosen; what was good in them (weight low, a frame that walks) may come back in another form.
+- **The trial (task 7) is held with one suit of each class**, as the concept says: no kind is built out before its trial (17.2). First 1, 5 and the heavy that is chosen in 1b. When the trial is approved, 2, 3, 4 and 6 follow as parts of the same table.
+- **The rule for the outline at 60 m holds for all:** light has cloth that hangs below the hip, medium never has, heavy always has thick legs. 2 needs such cloth, and 4 to 6 must keep free of it.
+- **Higher sights:** the weapons' library gets a foot that raises any sight, enough for a sealed helmet's shell (3 to 5 cm). Without it, one in a sealed helmet cannot lay the cheek to the stock, and the bench says so. That it is also a rule in the match is the owner's yes in principle, and is built with the suit's rules (stage F and G), not here.
+- **Head G** is made anew with 7. C, E and G in their first form are kept only as the outlines they are.
+
 ### Task 2: The person
 
 - [ ] Two people, a woman and a man, from the sliders: natural build, weathered, not young heroes. Skin, eyes with moisture and shadow under the lids, brows, two kinds of hair, hands.
