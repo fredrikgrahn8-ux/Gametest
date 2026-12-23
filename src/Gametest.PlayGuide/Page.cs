@@ -24,6 +24,7 @@ public static class Page
         using var stream = typeof(Page).Assembly.GetManifestResourceStream("page.html")
             ?? throw new InvalidOperationException("page.html is not in the program");
         using var reader = new StreamReader(stream);
+        var body = Body(test);
         return reader.ReadToEnd().ReplaceLineEndings("\n")
             .Replace("@@TITLE@@", Markup.Escape($"Speltest #{test.Pull}: {test.Title.Sv}"), StringComparison.Ordinal)
             .Replace("@@SEARCH@@", Markup.Escape(
@@ -31,16 +32,18 @@ public static class Page
                 StringComparison.Ordinal)
             .Replace("@@KEY@@", $"speltest-{test.Pull}", StringComparison.Ordinal)
             .Replace("@@HEADER@@", Header(test), StringComparison.Ordinal)
-            .Replace("@@MAIN@@", Body(test), StringComparison.Ordinal);
+            .Replace("@@VERSION@@", Short(body), StringComparison.Ordinal)
+            .Replace("@@MAIN@@", body, StringComparison.Ordinal);
     }
 
     private static string Header(PlayTest test)
     {
-        var played = test.Answered is { } a ? $"\n<p><b>Spelad och besvarad den {Dates.Swedish(a.Date)}: {Markup.Html(a.Says)}</b> Sidan står kvar som den var då.</p>" : string.Empty;
+        var played = test.Played is { } a ? $"\n<p><b>Spelad och besvarad den {Dates.Swedish(a.Date)}: {Markup.Html(a.Says)}</b> Sidan står kvar som den var då.</p>" : string.Empty;
         return $"""
             <h1>{Markup.Escape(test.Title.Sv)}</h1>{played}
             <p>{Markup.Html(test.Intro)}</p>
-            <p id="keeps">Bockarna och svaren sparas i den här webbläsaren, så håll dig till samma enhet. Du kan sluta mellan två starter och fortsätta en annan dag.</p>
+            <p id="keeps">Bockarna och svaren sparas i den här webbläsaren, så håll dig till samma enhet. Använd inte ett privat fönster: där försvinner allt när du stänger.{(test.Starts.Count > 1 ? " Du kan sluta mellan två starter och fortsätta en annan dag." : string.Empty)}</p>
+            <p id="news" hidden="hidden"></p>
             <p>{Markup.Html(test.Unlocks)}</p>
             """;
     }
@@ -49,10 +52,14 @@ public static class Page
     {
         var page = new StringBuilder();
         var ids = new HashSet<string>(StringComparer.Ordinal);
-        page.Append(CultureInfo.InvariantCulture, $"<section><h2>Innan du börjar</h2><p>{Minutes(test.Before.Minutes)}</p>");
-        page.Append(test.Before.Note is { } note ? $"<p>{Markup.Html(note)}</p>" : string.Empty);
-        page.Append(CultureInfo.InvariantCulture, $"<div class=\"st\"><h3>Förberedelser</h3>{List(test, "before", test.Before.Steps, ids)}</div>");
-        page.Append(CultureInfo.InvariantCulture, $"<div class=\"st\"><h3>Går något fel på vägen</h3><p>{Markup.Html(test.IfStuck)}</p></div></section>\n");
+        page.Append("<section><h2>Innan du börjar</h2>");
+        if (test.Before is { } before)
+        {
+            page.Append(CultureInfo.InvariantCulture, $"<p>{Minutes(before.Minutes)}</p>{(before.Note is { } note ? $"<p>{Markup.Html(note)}</p>" : string.Empty)}");
+            page.Append(CultureInfo.InvariantCulture, $"<div class=\"st\"><h3>Förberedelser</h3>{List(test, "before", before.Steps, ids)}</div>");
+        }
+
+        page.Append(CultureInfo.InvariantCulture, $"<div class=\"st\"><h3>Går något fel på vägen</h3><p>{Markup.Html(test.IfStuck)}</p><p>Bockarna från förra försöket står kvar. Ska hela speltestet göras om från början tar knappen <a href=\"#again\">Börja om</a> bort bockar, svar och anteckningar.</p></div></section>\n");
         page.Append("<section><h2>Speltestet</h2>");
         for (var i = 0; i < test.Starts.Count; i++)
         {
@@ -65,11 +72,11 @@ public static class Page
     private static string OneStart(PlayTest test, int index, HashSet<string> ids)
     {
         var start = test.Starts[index];
-        var untried = index == 0 && test.Untried is { Count: > 0 } u
+        var untried = index == FirstPlayed(test) && test.Untried is { Count: > 0 } u
             ? $"<p><b>Det här har ingen provat på {SystemName(test.System)} än, och därför kommer det först: {string.Join(", ", u.Select(x => Markup.Html(x.What.Sv)))}.</b> Fungerar det inte är det ett viktigt svar: skriv vad du såg och sluta där.</p>"
             : string.Empty;
         return $"<div class=\"st\"><h3>Start {index + 1}: {Markup.Escape(start.Title.Sv)}, {start.Minutes} min</h3>"
-            + $"<p class=\"note\">{TriedWords(test, start)}</p>{untried}{Table(start)}"
+            + $"{(PlayRules.IsRead(start) ? string.Empty : $"<p class=\"note\">{TriedWords(test, start)}</p>")}{untried}{Table(start)}"
             + $"{List(test, $"start-{index + 1}", start.Steps, ids)}</div>\n";
     }
 
@@ -100,17 +107,18 @@ public static class Page
     private static string List(PlayTest test, string part, IReadOnlyList<PlayStep> steps, HashSet<string> ids)
     {
         // What is untried is told once, where it is met first: in the first start, by the rules.
-        var said = part == "start-1" ? [] : (test.Untried ?? []).Select(u => u.Id).ToHashSet(StringComparer.Ordinal);
-        return $"<ol>{string.Concat(steps.Select(s => s.Ask is { } n ? Question(test.Sentences[n - 1], n) : Line(test, part, s, ids, said)))}</ol>";
+        var said = part == $"start-{FirstPlayed(test) + 1}" ? [] : (test.Untried ?? []).Select(u => u.Id).ToHashSet(StringComparer.Ordinal);
+        return $"<ol>{string.Concat(steps.Select(s => s.Ask is { } n ? Question(test, n) : Line(test, part, s, ids, said)))}</ol>";
     }
 
     private static string Line(PlayTest test, string part, PlayStep step, HashSet<string> ids, HashSet<string> said)
     {
         // The warning stands before what is done: who has begun has no time to read it.
         var text = new StringBuilder($"{WindowName(step.In)}: ");
-        text.Append(step.Ready is { } ready ? Warning(ready) : string.Empty);
+        text.Append(step.Ready is { } ready ? Warning(ready, WindowName(step.In)) : string.Empty);
         text.Append(step.Click ? "klicka i fönstret. " : string.Empty);
         var words = step.Do ?? string.Empty;
+        text.Append(step.Waits ? $"skriv <b>klart</b> och vänta på mitt svar innan du går vidare. Jag uppdaterar #{test.Pull}, och kontrollerna på GitHub ska bli gröna. " : string.Empty);
         text.Append(step.File is { } file ? FileWords(file) : Markup.Html(step.Click || step.Ready is not null ? Capital(words) : words));
         text.Append(step.Until is { } until ? " " + Markup.Html(until) : string.Empty);
         foreach (var untried in (test.Untried ?? []).Where(u => step.Relies.Contains(u.Id) && said.Add(u.Id)))
@@ -123,14 +131,14 @@ public static class Page
         return $"<li><label for=\"{id}\"><input type=\"checkbox\" id=\"{id}\" /><span>{text}</span></label>{Copy(step)}</li>";
     }
 
-    private static string Warning(Ready ready) =>
-        $"läs det här först.<span class=\"ready\"><b>Var beredd: ungefär {ready.In} sekunder in i steget{(ready.At is { } at ? $", {Markup.Html(at)}," : string.Empty)} kommer en orange rad nere till höger: <q>{Markup.Escape(ready.Sees)}</q>. Tryck <kbd>{Markup.Escape(ready.Press)}</kbd> direkt.</b> Hann du inte: {Markup.Html(ready.Missed)}</span>";
+    private static string Warning(Ready ready, string window) =>
+        $"läs det här först.<span class=\"ready\"><b>Var beredd: ungefär {ready.In} sekunder in i steget{(ready.At is { } at ? $", {Markup.Html(at)}," : string.Empty)} kommer en orange rad nere till höger i {window}: <q>{Markup.Escape(ready.Sees)}</q>. Tryck <kbd>{Markup.Escape(ready.Press)}</kbd> direkt.</b> Hann du inte: {Markup.Html(ready.Missed)}</span>";
 
     private static string FileWords(NewFile file)
     {
         var name = file.Name[(file.Name.LastIndexOf('/') + 1)..];
         var link = $"{Repository}new/main/sentences?filename={Uri.EscapeDataString(name)}&value={Uri.EscapeDataString(file.Text)}";
-        return $"öppna <a href=\"{Markup.Escape(link)}\">en ny fil, {Markup.Escape(name)}</a>. Filen finns inte än, fast det ser så ut: GitHub har bara fyllt i namnet och texten åt dig. "
+        return $"öppna <a href=\"{Markup.Escape(link)}\">en ny fil, {Markup.Escape(name)}</a>. Filen finns inte än, även om det ser så ut: GitHub har bara fyllt i namnet och texten åt dig. "
             + $"Den sparas först när du har tryckt <q>Commit changes</q> <b>två gånger</b>: knappen ovanför texten, och sedan knappen i rutan som kommer upp. Efteråt heter den <b>{Markup.Escape(file.Name)}</b>. "
             + "Är textrutan tom: kopiera texten här och klistra in den.";
     }
@@ -142,14 +150,20 @@ public static class Page
             : $"<div class=\"cmd\"><code>{Markup.Escape(shown)}</code><button type=\"button\" data-c=\"{Markup.Escape(copied)}\">Kopiera</button></div>";
     }
 
-    private static string Question(Sentence sentence, int n) =>
-        $"<li><fieldset><legend>Mening {n}: {Markup.Html(sentence.Title.Sv)}</legend><p>{Sentenced(sentence.Then.Sv)}</p>"
-        + $"<details><summary>Hela meningen</summary><p>Givet {Markup.Html(sentence.Given.Sv)}</p><p>När {Markup.Html(sentence.When.Sv)}</p></details><div class=\"r\">"
-        + Radio('y', n, "Håller") + Radio('x', n, "Håller inte") + Radio('n', n, "Inte spelad")
-        + $"</div><input type=\"text\" id=\"t-{n}\" aria-label=\"Anteckning till mening {n}\" placeholder=\"Anteckning, om du vill\" /></fieldset></li>";
+    // An answer is kept by the sentence's own words, as a tick is by the step's, and not by its number.
+    private static string Question(PlayTest test, int n)
+    {
+        var sentence = test.Sentences[n - 1];
+        var key = Short(string.Join('\n', sentence.Title.Sv, sentence.Given.Sv, sentence.When.Sv, sentence.Then.Sv));
+        key = test.Sentences.Take(n - 1).Contains(sentence) ? $"{key}-{n}" : key;
+        return $"<li><fieldset data-sentence=\"{key}\" data-n=\"{n}\"><legend>Mening {n}: {Markup.Html(sentence.Title.Sv)}</legend><p>{Sentenced(sentence.Then.Sv)}</p>"
+            + $"<details><summary>Hela meningen</summary><p>Givet {Markup.Html(sentence.Given.Sv)}</p><p>När {Markup.Html(sentence.When.Sv)}</p></details><div class=\"r\">"
+            + Radio('y', key, "Håller") + Radio('x', key, "Håller inte") + Radio('n', key, "Inte spelad")
+            + $"</div><label class=\"w\" for=\"t-{key}\">Vad såg du? (behövs om du valde Håller inte)</label><input type=\"text\" id=\"t-{key}\" /></fieldset></li>";
+    }
 
-    private static string Radio(char kind, int n, string words) =>
-        $"<label for=\"{kind}-{n}\"><input type=\"radio\" name=\"r-{n}\" id=\"{kind}-{n}\" />{words}</label>";
+    private static string Radio(char kind, string key, string words) =>
+        $"<label for=\"{kind}-{key}\"><input type=\"radio\" name=\"r-{key}\" id=\"{kind}-{key}\" />{words}</label>";
 
     private static string Answer(PlayTest test, HashSet<string> ids)
     {
@@ -162,7 +176,9 @@ public static class Page
             + $"<textarea id=\"reply\" readonly=\"readonly\" {data}>{Markup.Escape(Section.ReplyForm(test, test.Machine))}</textarea>"
             + $"<button type=\"button\" data-from=\"reply\">Kopiera svaret</button><p>Klistra in det som en kommentar i <a href=\"{Repository}pull/{test.Pull}\">#{test.Pull}</a>.</p></div>"
             + $"<div class=\"st\"><h3>Om alla håller</h3>{List(test, "holds", test.WhenAllHold, ids)}</div>"
-            + $"<div class=\"st\"><h3>Om någon inte håller, eller inte är spelad</h3>{List(test, "fails", test.WhenOneDoesNot, ids)}</div></section>";
+            + $"<div class=\"st\"><h3>Om någon inte håller, eller inte är spelad</h3>{List(test, "fails", test.WhenOneDoesNot, ids)}</div>"
+            + "<div class=\"st\" id=\"again\"><h3>Börja om</h3><p>Tar bort alla bockar, svar och anteckningar på den här sidan.</p><button type=\"button\" id=\"restart\">Börja om</button>"
+            + "<p id=\"sure\" hidden=\"hidden\"><b>Är du säker?</b> Det går inte att ångra. <button type=\"button\" id=\"yes\">Ja, ta bort allt</button> <button type=\"button\" id=\"no\">Nej, behåll</button></p></div></section>";
     }
 
     private static string WindowName(Window? window) => window switch
@@ -185,10 +201,15 @@ public static class Page
 
     private static string Sentenced(string text) => Markup.Html(Capital(text)) + (text.EndsWith('.') ? string.Empty : ".");
 
+    // The start that is played first; one that is only read is not played.
+    private static int FirstPlayed(PlayTest test) => test.Starts.ToList().FindIndex(s => !PlayRules.IsRead(s));
+
+    private static string Short(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..8];
+
     // A step's id is made of its own words: when another step is added or mended, the ticks already made stay right.
     private static string Id(string part, string text, HashSet<string> ids)
     {
-        var id = $"c-{part}-{Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..8]}";
+        var id = $"c-{part}-{Short(text)}";
         var free = id;
         for (var i = 2; !ids.Add(free); i++)
         {

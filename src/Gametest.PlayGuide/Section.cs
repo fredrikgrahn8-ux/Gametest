@@ -20,7 +20,7 @@ public static class Section
         ArgumentNullException.ThrowIfNull(test);
         var text = new StringBuilder();
         text.Append(CultureInfo.InvariantCulture, $"{Heading}\n\n{Markup.Markdown(test.English)}\n\n");
-        text.Append(test.Answered is { } a ? $"**Played and answered on {Dates.English(a.Date)}.** What follows stands as it was handed over.\n\n" : string.Empty);
+        text.Append(test.Played is { } a ? $"**Played and answered on {Dates.English(a.Date)}.** What follows stands as it was handed over.\n\n" : string.Empty);
         text.Append(CultureInfo.InvariantCulture, $"Sentences: {string.Join(' ', test.SentenceFiles)}\n\n");
         text.Append(CultureInfo.InvariantCulture, $"**Played from the guide**, in Swedish, with every key press in order: {test.Link ?? "the owner has the link in the conversation"}. It is made from `plays/{test.Pull}.json`, as this section is.\n\n");
         text.Append(Untried(test));
@@ -29,7 +29,7 @@ public static class Section
             var start = test.Starts[i];
             var line = PlayFiles.PlayLine(test.Pull, start.Preset);
             text.Append(CultureInfo.InvariantCulture, $"### Start {i + 1}: {(line.Length == 0 ? string.Empty : $"`{line}`, ")}{start.Title.En}\n\n");
-            text.Append(CultureInfo.InvariantCulture, $"About {start.Minutes} min. {Tried(test, start)}\n\n");
+            text.Append(CultureInfo.InvariantCulture, $"About {start.Minutes} min.{(PlayRules.IsRead(start) ? string.Empty : $" {Tried(test, start)}")}\n\n");
             foreach (var n in start.Steps.Where(s => s.Ask is not null).Select(s => s.Ask!.Value))
             {
                 var s = test.Sentences[n - 1];

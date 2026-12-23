@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Gametest.PlayGuide;
 
 namespace Gametest.Rules.Tests.PlayGuide;
@@ -74,9 +75,15 @@ public class CliTests
     {
         Assert.Contains("introo", Refused("""{ "introo": "" }""", "{}"), StringComparison.Ordinal);
         Assert.Contains("title", Refused("{}", "{}"), StringComparison.Ordinal);
-        Assert.Contains("the shared steps \"no-such\" are not in plays/shared.json", Assert.Throws<InvalidDataException>(
-            () => PlaySample.With(t => t.Steps()[0]!["use"] = "no-such")).Message, StringComparison.Ordinal);
+        Assert.Contains("a step names one window", Changed(t => t.Steps()[1]!["in"] = new JsonArray("first", "second")), StringComparison.Ordinal);
+        Assert.Contains("line 2 of the list $.starts[0].steps is null. Take it away", Changed(t => t.Steps()[1] = null), StringComparison.Ordinal);
+        Assert.Contains("line 1 of the list $.sentences is null", Changed(t => t["sentences"]![0] = null), StringComparison.Ordinal);
+        Assert.Contains("\"starts\" and \"sentences\" need at least one line each", Changed(t => t["starts"] = new JsonArray()), StringComparison.Ordinal);
+        Assert.Contains("the shared steps \"no-such\" are not in plays/shared.json", Changed(
+            t => t.Steps()[0]!["use"] = "no-such"), StringComparison.Ordinal);
     }
+
+    private static string Changed(Action<JsonNode> change) => Assert.Throws<InvalidDataException>(() => PlaySample.With(change)).Message;
 
     private static string Refused(string json, string shared) =>
         Assert.Throws<InvalidDataException>(() => PlayFiles.Parse(7, json, shared)).Message;

@@ -1,7 +1,7 @@
 {
-  "title": { "sv": "Speltesten som en sida: prova sidan själv", "en": "The play guide: the page itself is played" },
-  "intro": "Från och med nu får varje speltest en sådan här sida. Den här provar bara sig själv: två meningar, ungefär en minut. Gör den på *telefonen*. Inget spel behöver startas.",
-  "unlocks": "Därefter byggs nästa speltest i den här formen: det första på den hela expeditionen.",
+  "title": { "sv": "Speltestet som en sida: prova själva sidan", "en": "The play guide: the page itself is played" },
+  "intro": "Från och med nu får varje speltest en sådan här sida. Den här provar bara sig själv: två meningar, ungefär en minut att spela. Med det du gör på GitHub efteråt: ungefär fem minuter. Gör den på *telefonen*. Inget spel behöver startas.",
+  "unlocks": "Därefter byggs nästa speltest i den här formen: det första av den första hela expeditionen.",
   "english": "The guide made for this pull request is what is played, on a telephone, in about a minute. Nothing of the game is started, and nothing of the game is changed.",
   "system": "telephone",
   "machine": "a telephone",
@@ -10,19 +10,6 @@
   "untried": [
     { "id": "telephone", "what": { "sv": "att bocka, svara och kopiera på en riktig telefon", "en": "ticking, answering and copying on a real telephone" } }
   ],
-  "before": {
-    "minutes": 2,
-    "steps": [
-      {
-        "in": "github",
-        "until": "Öppnar telefonen GitHubs app i stället: håll fingret på länken och välj att öppna den i webbläsaren.",
-        "file": {
-          "name": "sentences/play-guide.feature",
-          "text": "Feature: The play guide\n\n  Scenario: The page keeps what I have done\n    Given the guide open on my telephone, and a step ticked\n    When I close the page and open it again\n    Then the step is still ticked\n\n  Scenario: The reply follows my answers\n    Given a sentence answered on the page\n    When I look at the reply at the bottom\n    Then its line says what I answered\n"
-        }
-      }
-    ]
-  },
   "ifStuck": "Gör sidan inte som det står: skriv till mig i chatten vad du såg, med dina egna ord. Det är också ett svar. Inget kan gå sönder.",
   "starts": [
     {
@@ -59,8 +46,7 @@
   ],
   "whenAllHold": [
     { "in": "github", "do": "godkänn [#$PR](https://github.com/fredrikgrahn8-ux/Gametest/pull/$PR): {Files changed}, {Review changes}, {Approve}, {Submit review}. Tryck sedan {Merge pull request}." },
-    { "in": "github", "do": "gör de två första klistringarna i [listan för låsen](https://github.com/fredrikgrahn8-ux/Gametest/blob/main/docs/superpowers/plans/2026-12-23-play-guide-locks.md). Vänta med den tredje: den listan säger när." },
-    { "in": "chat", "do": "skriv *klart*." }
+    { "in": "chat", "do": "skriv *klart*. Då skickar jag listan med de korta texter som du själv klistrar in, när det passar dig." }
   ],
   "whenOneDoesNot": [
     { "in": "github", "do": "klistra in svaret som det är, och merga inte." },

@@ -60,7 +60,6 @@ internal static class PlaySample
             {
               "title": { "sv": "Läs", "en": "Read" },
               "minutes": 1,
-              "tried": [ { "system": "Windows", "date": "2026-12-23", "by": "owner" } ],
               "steps": [ { "in": "github", "do": "läs {green}.", "shows": [3] }, { "ask": 3 } ]
             }
           ],

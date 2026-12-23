@@ -18,6 +18,7 @@ public sealed partial class InputMap
 
     private readonly HashSet<int> keys = [];
     private readonly HashSet<int> abilities = [];
+    private readonly HashSet<int> held = [];
 
     /// <summary>Reads the input map.</summary>
     /// <param name="project">The text of project.godot.</param>
@@ -31,9 +32,15 @@ public sealed partial class InputMap
             var codes = PhysicalKeys().Matches(action.Groups["events"].Value)
                 .Select(m => int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture)).ToList();
             keys.UnionWith(codes);
-            if (action.Groups["name"].Value.StartsWith("ability_", StringComparison.Ordinal))
+            var name = action.Groups["name"].Value;
+            if (name.StartsWith("ability_", StringComparison.Ordinal))
             {
                 abilities.UnionWith(codes);
+            }
+
+            if (name is "work" or "run" or "creep" || name.StartsWith("move_", StringComparison.Ordinal))
+            {
+                held.UnionWith(codes);
             }
         }
     }
@@ -47,6 +54,11 @@ public sealed partial class InputMap
     /// <param name="key">Its name.</param>
     /// <returns>True when it is.</returns>
     public bool IsAbility(string key) => abilities.Contains(Code(key));
+
+    /// <summary>Whether a key acts for as long as it is held, and not when it is tapped: work, run, creep and the steps.</summary>
+    /// <param name="key">Its name.</param>
+    /// <returns>True when it does.</returns>
+    public bool IsHeld(string key) => held.Contains(Code(key));
 
     private static int Code(string key)
     {

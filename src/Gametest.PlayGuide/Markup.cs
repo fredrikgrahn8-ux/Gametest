@@ -53,7 +53,15 @@ public static partial class Markup
     /// <param name="text">The marked text.</param>
     /// <returns>Such as "15".</returns>
     public static IReadOnlyList<string> Numbers(string? text) =>
-        [.. Of(text, Kind.Plain).Concat(Of(text, Kind.Strong)).SelectMany(t => Digits().Matches(t)).Select(m => m.Value)];
+    [
+        .. Of(text, Kind.Plain).Concat(Of(text, Kind.Strong))
+            .SelectMany(t => Digits().Matches(Thousands().Replace(t, string.Empty))).Select(m => m.Value),
+    ];
+
+    /// <summary>The things typed in the text, in order.</summary>
+    /// <param name="text">The marked text.</param>
+    /// <returns>Such as "kill-cell-server.sh 126 1".</returns>
+    public static IReadOnlyList<string> Typed(string? text) => Of(text, Kind.Code);
 
     /// <summary>A mark that was opened and not closed, or closed and not opened.</summary>
     /// <param name="text">The marked text.</param>
@@ -145,6 +153,10 @@ public static partial class Markup
     // The space between a number and its unit: they stay on one line.
     [GeneratedRegex("(?<=[0-9]) (?=(s|min)\\b)")]
     private static partial Regex Seconds();
+
+    // The space in "1 000".
+    [GeneratedRegex("(?<=[0-9])[ \u00a0](?=[0-9]{3}(?![0-9]))")]
+    private static partial Regex Thousands();
 
     [GeneratedRegex("[0-9]+")]
     private static partial Regex Digits();

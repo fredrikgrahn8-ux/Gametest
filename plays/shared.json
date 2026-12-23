@@ -17,10 +17,10 @@
     { "use": "menu" },
     { "use": "right-has-the-controls" },
     { "use": "right-takes-its-tool" },
-    { "in": "second", "do": "tryck [Q] två gånger, tills raden för fast säger {chosen}." },
+    { "in": "second", "do": "tryck [Q] två gånger, tills raden som börjar med {fast} slutar med {chosen}." },
     { "in": "second", "do": "tryck [F1]. Nu styr du @Vänster.", "to": "first" },
     { "use": "left-takes-its-tool" },
-    { "in": "first", "do": "tryck [Q] två gånger, tills raden för fast säger {chosen}." }
+    { "in": "first", "do": "tryck [Q] två gånger, tills raden som börjar med {fast} slutar med {chosen}." }
   ],
   "right-has-the-controls": [
     {

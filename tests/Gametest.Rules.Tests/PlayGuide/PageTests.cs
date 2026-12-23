@@ -13,9 +13,9 @@ public class PageTests
     {
         using var browser = new StandInBrowser(Page.Html(PlaySample.With()));
 
-        browser.Choose("y-1");
-        browser.Choose("x-2");
-        browser.Write("t-2", "det stod still");
+        browser.Answer(1, 'y');
+        browser.Answer(2, 'x');
+        browser.Note(2, "det stod still");
         Assert.Equal($"""
             Played {Today} on Windows (a machine), a trial (#7).
             1. holds
@@ -24,9 +24,12 @@ public class PageTests
             The figures feel: … (10 s to answer)
             """, browser.Reply);
         Assert.Equal("Kvar att svara på: 3.", browser.Text("byId.left.textContent"));
+        browser.Note(2, string.Empty);
+        Assert.Equal("Kvar att svara på: 3. Skriv vad du såg vid mening 2.", browser.Text("byId.left.textContent"));
+        browser.Note(2, "det stod still");
 
-        browser.Choose("n-3");
-        browser.Write("t-1", "efter två försök");
+        browser.Answer(3, 'n');
+        browser.Note(1, "efter två försök");
         browser.Write("feel", "lagom");
         Assert.Equal($"""
             Played {Today} on Windows (a machine), a trial (#7).
@@ -43,7 +46,7 @@ public class PageTests
     {
         using var browser = new StandInBrowser(Page.Html(PlaySample.With()));
 
-        browser.Choose("y-1");
+        browser.Answer(1, 'y');
         browser.Press("Kopiera svaret");
 
         Assert.Equal(browser.Reply, browser.Text("copied[0]"));
@@ -56,8 +59,8 @@ public class PageTests
         using var before = new StandInBrowser(page);
         var tick = before.Text("elements.filter(e => e.type === 'checkbox')[1].id");
         before.Choose(tick);
-        before.Choose("x-1");
-        before.Write("t-1", "nej");
+        before.Answer(1, 'x');
+        before.Note(1, "nej");
 
         using var after = new StandInBrowser(page, before.Store.Replace(Today, "2 January 2026", StringComparison.Ordinal));
 
@@ -81,15 +84,74 @@ public class PageTests
     }
 
     [Fact]
+    public void AnAnswerFollowsItsSentenceAndAChangedOneIsUnanswered()
+    {
+        using var before = new StandInBrowser(Page.Html(PlaySample.With()));
+        before.Answer(1, 'y');
+        before.Answer(2, 'x');
+        before.Note(2, "nej");
+        before.Answer(3, 'y');
+
+        // A sentence is put in first, and the third is changed: 1 and 2 are now 2 and 3.
+        using var after = new StandInBrowser(Page.Html(PlaySample.With(t =>
+        {
+            var sentences = t["sentences"]!.AsArray();
+            sentences[2]!["then"]!["sv"] = "det står {green} nu";
+            var first = sentences[0]!.DeepClone();
+            first["title"]!["sv"] = "Ny";
+            sentences.Insert(0, first);
+            t.Steps()[2]!["ask"] = 2;
+            t.Steps()[5]!["ask"] = 3;
+            t.Steps().Add(new JsonObject { ["ask"] = 1 });
+            t["starts"]![1]!["steps"]![1]!["ask"] = 4;
+        })), before.Store);
+
+        Assert.Contains("1. not answered yet\n2. holds\n3. does not hold: nej\n4. not answered yet", after.Reply, StringComparison.Ordinal);
+        Assert.Equal("false", after.Text("byId.news.hidden"));
+        Assert.Contains("Sidan har ändrats sedan du var här. Nytt eller ändrat, och därför obesvarat: mening 1, 4.", after.Text("byId.news.textContent"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AnUnchangedPageSaysNothingOfChange()
+    {
+        using var before = new StandInBrowser(Page.Html(PlaySample.With()));
+        before.Answer(1, 'y');
+
+        using var after = new StandInBrowser(Page.Html(PlaySample.With()), before.Store);
+
+        Assert.Equal("true", after.Text("byId.news.hidden"));
+    }
+
+    [Fact]
+    public void StartingOverIsAskedOnceAndTakesEverythingAway()
+    {
+        using var browser = new StandInBrowser(Page.Html(PlaySample.With()));
+        browser.Answer(1, 'y');
+        browser.Note(1, "ja");
+
+        browser.Press("Börja om");
+        Assert.Equal("false", browser.Text("byId.sure.hidden"));
+        browser.Press("Nej, behåll");
+        Assert.Equal("true", browser.Text("byId.sure.hidden"));
+        Assert.Contains("1. holds (ja)", browser.Reply, StringComparison.Ordinal);
+
+        browser.Press("Börja om");
+        browser.Press("Ja, ta bort allt");
+        Assert.Contains("1. not answered yet", browser.Reply, StringComparison.Ordinal);
+        Assert.Equal("{\"speltest-7\":\"{}\"}", browser.Store);
+        Assert.Equal("true", browser.Text("byId.sure.hidden"));
+    }
+
+    [Fact]
     public void ABrowserThatKeepsNothingSaysSoAndStillGivesTheReply()
     {
         using var browser = new StandInBrowser(Page.Html(PlaySample.With()), refuses: true);
 
-        browser.Choose("y-1");
+        Assert.Contains("sparar inget", browser.Text("byId.keeps.textContent"), StringComparison.Ordinal);
+        browser.Answer(1, 'y');
         browser.Press("Kopiera svaret");
 
         Assert.Contains("1. holds", browser.Reply, StringComparison.Ordinal);
-        Assert.Contains("sparar inget", browser.Text("byId.keeps.textContent"), StringComparison.Ordinal);
         Assert.Equal("reply", browser.Text("selected"));
     }
 
@@ -110,7 +172,7 @@ public class PageTests
         var step = Assert.Single(Spans(PlaySample.With(), "ready"));
 
         Assert.Equal(
-            "Var beredd: ungefär 10 sekunder in i steget kommer en orange rad nere till höger: answer: Cool the Cut. Tryck 2 direkt. Hann du inte: steget görs om.",
+            "Var beredd: ungefär 10 sekunder in i steget kommer en orange rad nere till höger i Vänster: answer: Cool the Cut. Tryck 2 direkt. Hann du inte: steget görs om.",
             step.Value);
         Assert.StartsWith("Vänster: läs det här först.Var beredd", step.Parent!.Value, StringComparison.Ordinal);
         Assert.EndsWith("Håll F. Håll tills det står done.", step.Parent!.Value, StringComparison.Ordinal);
@@ -134,7 +196,7 @@ public class PageTests
     [Fact]
     public void WhatHasBeenAnsweredSaysSoOnThePageAndInTheSection()
     {
-        var test = PlaySample.With(t => t["answered"] = JsonNode.Parse("""{ "date": "2026-12-23", "says": "alla 3 håller." }"""));
+        var test = PlaySample.With(t => t["played"] = JsonNode.Parse("""{ "date": "2026-12-23", "says": "alla 3 håller." }"""));
         using var browser = new StandInBrowser(Page.Html(test));
 
         Assert.Contains("Spelad och besvarad den 23 december 2026: alla 3 håller.", browser.Document.Root!.Value, StringComparison.Ordinal);
@@ -160,6 +222,21 @@ public class PageTests
         Assert.Contains("två gånger", browser.Document.Root!.Value, StringComparison.Ordinal);
         browser.Press("Kopiera");
         Assert.Equal(Text, browser.Text("copied[0]"));
+
+        using var refusing = new StandInBrowser(Page.Html(test), refuses: true);
+        refusing.Press("Kopiera");
+        Assert.Equal(Text, refusing.Text("elements.find(e => e.dataset.c && e.dataset.c.startsWith('Feature')).previousElementSibling.textContent"));
+    }
+
+    [Fact]
+    public void WaitingForTheAiIsSaidInFull()
+    {
+        using var browser = new StandInBrowser(Page.Html(PlaySample.With(t =>
+            t["before"]!["steps"]!.AsArray().Add(new JsonObject { ["in"] = "chat", ["waits"] = true }))));
+
+        Assert.Contains(
+            "Chatten: skriv klart och vänta på mitt svar innan du går vidare. Jag uppdaterar #7, och kontrollerna på GitHub ska bli gröna.",
+            browser.Document.Root!.Value, StringComparison.Ordinal);
     }
 
     [Fact]

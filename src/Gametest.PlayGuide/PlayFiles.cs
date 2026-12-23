@@ -1,11 +1,13 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 
 namespace Gametest.PlayGuide;
 
 /// <summary>The files in plays/, found from the repository's root, and what the rules look up in the repository.</summary>
-public sealed class PlayFiles
+public sealed partial class PlayFiles
 {
     private const int DeepestUse = 5;
 
@@ -73,22 +75,21 @@ public sealed class PlayFiles
     public static PlayTest Parse(int pull, string json, string sharedJson)
     {
         ArgumentNullException.ThrowIfNull(json);
-        try
+        ArgumentNullException.ThrowIfNull(sharedJson);
+        var name = $"plays/{pull}.json";
+        var number = pull.ToString(CultureInfo.InvariantCulture);
+        var test = Typed<PlayTest>(name, PullMark().Replace(json, number));
+        var shared = Typed<Dictionary<string, List<PlayStep>>>("plays/shared.json", sharedJson);
+        if (test.Starts.Count == 0 || test.Sentences.Count == 0)
         {
-            var number = pull.ToString(CultureInfo.InvariantCulture);
-            var test = JsonSerializer.Deserialize<PlayTest>(json.Replace("$PR", number, StringComparison.Ordinal), Json)
-                ?? throw new JsonException("the file is empty");
-            var shared = JsonSerializer.Deserialize<Dictionary<string, List<PlayStep>>>(sharedJson, Json) ?? [];
-            return test with
-            {
-                Pull = pull,
-                Starts = [.. test.Starts.Select(s => s with { Steps = [.. Expand(s.Steps, shared, PlayLine(pull, s.Preset), 0)] })],
-            };
+            throw new InvalidDataException($"{name}: \"starts\" and \"sentences\" need at least one line each: without them there is nothing to play and nothing to answer.");
         }
-        catch (JsonException e)
+
+        return test with
         {
-            throw new InvalidDataException($"plays/{pull}.json, or plays/shared.json, is not in the form: {e.Message}", e);
-        }
+            Pull = pull,
+            Starts = [.. test.Starts.Select(s => s with { Steps = [.. Expand(name, s.Steps, shared, PlayLine(pull, s.Preset), 0)] })],
+        };
     }
 
     /// <summary>The line that starts a preset on the target machine.</summary>
@@ -108,22 +109,64 @@ public sealed class PlayFiles
     /// <returns>The text.</returns>
     public string Text(string path) => File.ReadAllText(PathOf(path)).ReplaceLineEndings("\n");
 
-    private static IEnumerable<PlayStep> Expand(IEnumerable<PlayStep> steps, Dictionary<string, List<PlayStep>> shared, string playLine, int depth)
+    private static T Typed<T>(string name, string json)
+    {
+        try
+        {
+            NoNulls(name, JsonNode.Parse(json), "$");
+            return JsonSerializer.Deserialize<T>(json, Json) ?? throw new InvalidDataException($"{name} is empty.");
+        }
+        catch (JsonException e)
+        {
+            var where = e.Path is { Length: > 1 } path ? $" at {path}" : string.Empty;
+            var line = e.LineNumber is { } n ? $", line {n + 1}" : string.Empty;
+            var what = e.Path?.EndsWith(".in", StringComparison.Ordinal) == true || e.Path?.EndsWith(".to", StringComparison.Ordinal) == true
+                ? "a step names one window. Write one of \"first\", \"second\", \"both\", \"server\", \"powershell\", \"page\", \"github\" and \"chat\", and not a list; make two steps for two windows."
+                : e.Message;
+            throw new InvalidDataException($"{name} is not in the form{where}{line}: {what}", e);
+        }
+    }
+
+    // An empty place in a list, such as the one an extra comma and the word null leave.
+    private static void NoNulls(string name, JsonNode? node, string path)
+    {
+        if (node is JsonArray list)
+        {
+            for (var i = 0; i < list.Count; i++)
+            {
+                if (list[i] is null)
+                {
+                    throw new InvalidDataException($"{name}: line {i + 1} of the list {path} is null. Take it away, or write what stands there.");
+                }
+
+                NoNulls(name, list[i], $"{path}[{i}]");
+            }
+        }
+        else if (node is JsonObject named)
+        {
+            foreach (var (key, value) in named)
+            {
+                NoNulls(name, value, $"{path}.{key}");
+            }
+        }
+    }
+
+    private static IEnumerable<PlayStep> Expand(string file, IEnumerable<PlayStep> steps, Dictionary<string, List<PlayStep>> shared, string playLine, int depth)
     {
         foreach (var step in steps)
         {
             if (step.Use is not { } name)
             {
-                yield return step.Run is { } run ? step with { Run = run.Replace("$PLAY", playLine, StringComparison.Ordinal) } : step;
+                yield return step.Run is { } run ? step with { Run = PlayMark().Replace(run, playLine) } : step;
                 continue;
             }
 
             if (depth > DeepestUse || !shared.TryGetValue(name, out var used))
             {
-                throw new JsonException($"the shared steps \"{name}\" are not in plays/shared.json, or use themselves");
+                throw new InvalidDataException($"{file}: the shared steps \"{name}\" are not in plays/shared.json, or use themselves. There are: {string.Join(", ", shared.Keys)}.");
             }
 
-            foreach (var inner in Expand(used, shared, playLine, depth + 1))
+            foreach (var inner in Expand(file, used, shared, playLine, depth + 1))
             {
                 yield return inner.Shared is null ? inner with { Shared = name } : inner;
             }
@@ -131,4 +174,10 @@ public sealed class PlayFiles
     }
 
     private string PathOf(string path) => Path.Combine([root, .. path.Split('/')]);
+
+    [GeneratedRegex(@"\$PR\b")]
+    private static partial Regex PullMark();
+
+    [GeneratedRegex(@"\$PLAY\b")]
+    private static partial Regex PlayMark();
 }

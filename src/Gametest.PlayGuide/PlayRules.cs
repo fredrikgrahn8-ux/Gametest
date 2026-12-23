@@ -16,17 +16,37 @@ public static partial class PlayRules
     {
         ArgumentNullException.ThrowIfNull(test);
         ArgumentNullException.ThrowIfNull(files);
-        var map = new InputMap(files.Text("client/project.godot"));
         return
         [
             .. Sentences(test),
-            .. SentenceFiles(test),
+            .. NewFiles(test),
             .. Tried(test),
-            .. HoldRules(test, files),
-            .. test.Starts.SelectMany((s, i) => OneStart(s, $"start {i + 1}", files, map)),
-            .. Walks(test, map),
             .. Texts(test).Where(t => Markup.Loose(t) is not null).Select(t => $"a loose {Markup.Loose(t)} in \"{t}\""),
+            .. Texts(test).Concat(test.AllSteps.Select(s => s.Run).OfType<string>()).SelectMany(t => UnknownMark().Matches(t)).Select(m => $"{m.Value} is not known: \"$PR\" is the number, and \"$PLAY\", in \"run\", the start's play line"),
+            .. test.Played is null ? AsTheGameIs(test, files) : [],
         ];
+    }
+
+    /// <summary>What may be wrong, and is not refused: the owner puts a sentence file on main in their own time.</summary>
+    /// <param name="test">The play test.</param>
+    /// <param name="files">The repository.</param>
+    /// <returns>A line each; empty when there is nothing.</returns>
+    public static IReadOnlyList<string> Warnings(PlayTest test, PlayFiles files)
+    {
+        ArgumentNullException.ThrowIfNull(test);
+        ArgumentNullException.ThrowIfNull(files);
+        var handed = test.AllSteps.Select(s => s.File?.Name).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        return [.. test.SentenceFiles.Where(f => !files.Exists(f) && !handed.Contains(f)).Select(f =>
+            $"{f} is not in the repository, and no step hands it over: is its name spelt as the owner's file?")];
+    }
+
+    /// <summary>Whether a start is only read on GitHub: it runs on no machine of the owner's, and needs no rehearsal there.</summary>
+    /// <param name="start">The start.</param>
+    /// <returns>True when every step of it is on GitHub.</returns>
+    public static bool IsRead(Start start)
+    {
+        ArgumentNullException.ThrowIfNull(start);
+        return start.Steps.All(s => s.Ask is not null || s.In == Window.GitHub);
     }
 
     /// <summary>Whether a start has been tried on the system the test is played on.</summary>
@@ -40,6 +60,18 @@ public static partial class PlayRules
         return start.Tried?.Any(t => t.System == test.System) == true;
     }
 
+    // What changes with the game. A play test that has been played is a record, and is not held to it.
+    private static IEnumerable<string> AsTheGameIs(PlayTest test, PlayFiles files)
+    {
+        var map = new InputMap(files.Text("client/project.godot"));
+        return
+        [
+            .. HoldRules(test, files),
+            .. test.Starts.SelectMany((s, i) => OneStart(s, $"start {i + 1}", files, map)),
+            .. Walks(test, map),
+        ];
+    }
+
     // Every sentence is asked once, in the start that shows what it asks about, and after it was shown. And its
     // languages say the same: the reply answers the English, and the owner reads the Swedish.
     private static IEnumerable<string> Sentences(PlayTest test)
@@ -47,6 +79,11 @@ public static partial class PlayRules
         foreach (var asked in test.Starts.SelectMany(s => s.Steps).Select(s => s.Ask).Where(n => n < 1 || n > test.Sentences.Count))
         {
             yield return $"sentence {asked} is asked, but there are {test.Sentences.Count}";
+        }
+
+        foreach (var shown in test.AllSteps.SelectMany(s => s.Shows).Where(n => n < 1 || n > test.Sentences.Count))
+        {
+            yield return $"a step shows sentence {shown}, but there are {test.Sentences.Count}";
         }
 
         for (var n = 1; n <= test.Sentences.Count; n++)
@@ -86,16 +123,18 @@ public static partial class PlayRules
     {
         (string Name, Both Text)[] parts = [("title", sentence.Title), ("given", sentence.Given), ("when", sentence.When), ("then", sentence.Then)];
         (string Name, Func<string, IReadOnlyList<string>> Of)[] kinds =
-            [("keys", Markup.Keys), ("numbers", Markup.Numbers), ("quoted words", Markup.Words)];
-        return from part in parts
+            [("keys", Markup.Keys), ("numbers", Markup.Numbers), ("quoted words", Markup.Words), ("typed lines", Markup.Typed)];
+        var empty = parts.Where(p => string.IsNullOrWhiteSpace(p.Text.Sv) || string.IsNullOrWhiteSpace(p.Text.En))
+            .Select(p => $"sentence {n}, {p.Name}: a text is empty");
+        return empty.Concat(from part in parts
                from kind in kinds
                let sv = kind.Of(part.Text.Sv).Order(StringComparer.Ordinal).ToList()
                let en = kind.Of(part.Text.En).Order(StringComparer.Ordinal).ToList()
                where !sv.SequenceEqual(en, StringComparer.Ordinal)
-               select $"sentence {n}, {part.Name}: the {kind.Name} differ: \"{string.Join("\", \"", sv)}\" in Swedish, \"{string.Join("\", \"", en)}\" in English";
+               select $"sentence {n}, {part.Name}: the {kind.Name} differ: \"{string.Join("\", \"", sv)}\" in Swedish, \"{string.Join("\", \"", en)}\" in English");
     }
 
-    private static IEnumerable<string> SentenceFiles(PlayTest test)
+    private static IEnumerable<string> NewFiles(PlayTest test)
     {
         if (test.SentenceFiles.Count == 0)
         {
@@ -107,7 +146,18 @@ public static partial class PlayRules
             yield return $"\"{name}\" is not sentences/<name>.feature, with a-z, 0-9 and - in the name";
         }
 
-        foreach (var file in test.Before.Steps.Concat(test.Starts.SelectMany(s => s.Steps)).Select(s => s.File).OfType<NewFile>())
+        foreach (var steps in test.Starts.Select(s => s.Steps).Append(test.First))
+        {
+            for (var i = 0; i < steps.Count; i++)
+            {
+                if (steps[i].File is { } saved && !steps.Skip(i + 1).SkipWhile(s => s.File is not null).Take(1).Any(s => s is { In: Window.Chat, Waits: true }))
+                {
+                    yield return $"after the new file {saved.Name} the owner must write in the chat and wait: put {{ \"in\": \"chat\", \"waits\": true }} after it, or the pull request is behind main";
+                }
+            }
+        }
+
+        foreach (var file in test.AllSteps.Select(s => s.File).OfType<NewFile>())
         {
             if (!test.SentenceFiles.Contains(file.Name))
             {
@@ -128,6 +178,16 @@ public static partial class PlayRules
         var seenTried = false;
         for (var i = 0; i < test.Starts.Count; i++)
         {
+            if (IsRead(test.Starts[i]))
+            {
+                continue;
+            }
+
+            if (test.Starts[i].Tried is not { Count: > 0 })
+            {
+                yield return $"start {i + 1} has been rehearsed by nobody: go through it, and write where and when in \"tried\"";
+            }
+
             if (IsTried(test, test.Starts[i]))
             {
                 seenTried = true;
@@ -145,12 +205,12 @@ public static partial class PlayRules
             }
         }
 
-        if (untried.Count > 0 && test.Starts.All(s => IsTried(test, s)))
+        if (untried.Count > 0 && test.Starts.All(s => IsRead(s) || IsTried(test, s)))
         {
             yield return $"every start is tried on {test.System}, but \"untried\" is still there";
         }
 
-        foreach (var one in untried.Where(u => !test.Starts[0].Steps.Any(s => s.Relies.Contains(u.Id))))
+        foreach (var one in untried.Where(u => test.Starts.FirstOrDefault(s => !IsRead(s))?.Steps.Any(s => s.Relies.Contains(u.Id)) != true))
         {
             yield return $"the untried \"{one.Id}\" is not used in the first start: play it there first";
         }
@@ -205,7 +265,7 @@ public static partial class PlayRules
     {
         IEnumerable<(string Name, IReadOnlyList<PlayStep> Steps)> lists =
         [
-            ("before", test.Before.Steps),
+            ("before", test.First),
             .. test.Starts.Select((s, i) => ($"start {i + 1}", s.Steps)),
             ("whenAllHold", test.WhenAllHold),
             ("whenOneDoesNot", test.WhenOneDoesNot),
@@ -216,12 +276,11 @@ public static partial class PlayRules
 
     private static IEnumerable<string> Texts(PlayTest test)
     {
-        var steps = test.Before.Steps.Concat(test.Starts.SelectMany(s => s.Steps)).Concat(test.WhenAllHold).Concat(test.WhenOneDoesNot);
         var rows = test.Starts.SelectMany(s => s.Overview ?? []);
         IEnumerable<string?> all =
         [
-            test.Intro, test.Unlocks, test.English, test.IfStuck, test.Before.Note, test.Answered?.Says,
-            .. steps.SelectMany(s => new[] { s.Do, s.Until, s.LooksWrong, s.Ready?.At, s.Ready?.Missed }),
+            test.Intro, test.Unlocks, test.English, test.IfStuck, test.Before?.Note, test.Played?.Says,
+            .. test.AllSteps.SelectMany(s => new[] { s.Do, s.Until, s.LooksWrong, s.Ready?.At, s.Ready?.Missed }),
             .. rows.SelectMany(r => new[] { r.What, r.You, r.First, r.Second }),
             .. (test.Untried ?? []).SelectMany(u => new[] { u.What.Sv, u.What.En }),
             .. test.Sentences.SelectMany(s => new[] { s.Title, s.Given, s.When, s.Then }).SelectMany(b => new[] { b.Sv, b.En }),
@@ -231,4 +290,7 @@ public static partial class PlayRules
 
     [GeneratedRegex("^sentences/[a-z0-9-]+\\.feature$")]
     private static partial Regex SentenceFile();
+
+    [GeneratedRegex(@"\$(PR|PLAY)\w*")]
+    private static partial Regex UnknownMark();
 }

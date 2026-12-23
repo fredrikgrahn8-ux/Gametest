@@ -95,10 +95,13 @@ public class PlayRulesTests
             t.Steps().Insert(AskOne, Line("""{ "in": "server", "do": "läs." }""")));
 
     [Fact]
-    public void AKeyThatGoesDownIsLetGoInWords()
+    public void AStepSaysHowAKeyThatCanBeHeldEnds()
     {
-        Broken("holds [F] and does not let it go", t => t.Steps()[Work]!.AsObject().Remove("holds"));
-        Broken("[F] is down from the step before", t => t.Steps().Insert(AskOne, Line("""{ "in": "first", "do": "läs." }""")));
+        Broken("does not say how [F] ends", t => t.Steps()[Work]!.AsObject().Remove("holds"));
+        Broken("does not say how [F] ends", t => t.Steps()[Look]!["do"] = "släpp inte, håll in [F].");
+        Broken("does not say how [F] ends", t => t.Steps()[Work]!["up"] = new JsonArray("F"));
+        Broken("does not say how [F] ends", t => t.Steps().Insert(AskOne, Line("""{ "in": "first", "do": "läs." }""")));
+        Assert.Empty(PlayRules.Check(PlaySample.With(t => t.Steps().Insert(AskOne + 1, Line("""{ "in": "first", "do": "läs.", "holds": ["F"] }"""))), PlaySample.Files));
     }
 
     [Fact]
@@ -107,19 +110,45 @@ public class PlayRulesTests
         Broken("start 1 is not tried on Windows, and nothing says what is untried", t => t.AsObject().Remove("untried"));
         Broken("the untried \"kill\" is not used in the first start", t => t["untried"]![0]!["id"] = "kill");
         Broken("every start is tried on Windows, but \"untried\" is still there", t => t["starts"]![0]!["tried"]![0]!["system"] = "Windows");
+        Broken("start 1 has been rehearsed by nobody", t => t["starts"]![0]!.AsObject().Remove("tried"));
         Broken("start 2 is not tried on Windows, but comes after one that is", t =>
         {
+            t["starts"]![1]!["steps"]![0]!["in"] = "page";
+            t["starts"]![1]!["tried"] = t["starts"]![0]!["tried"]!.DeepClone();
             t["starts"]![0]!["tried"]![0]!["system"] = "Windows";
-            t["starts"]![1]!["tried"]![0]!["system"] = "Linux";
         });
     }
 
     [Theory]
     [InlineData("when", "I hold [E] for 10 s", "the keys")]
     [InlineData("when", "I hold [F] for 11 s", "the numbers")]
+    [InlineData("when", "I hold [F] for 10 s `now`", "the typed lines")]
     [InlineData("then", "it says {gone}", "the quoted words")]
     public void KeysNumbersAndQuotedWordsAreTheSameInBothLanguages(string part, string english, string what) =>
         Broken($"sentence 1, {part}: {what} differ", t => t["sentences"]![0]![part]!["en"] = english);
+
+    [Fact]
+    public void AStartThatIsOnlyReadNeedsNoRehearsal() =>
+        Assert.True(PlayRules.IsRead(PlaySample.With().Starts[1]) && PlaySample.With().Starts[1].Tried is null);
+
+    [Fact]
+    public void APlayedTestIsNotHeldToTodaysGame()
+    {
+        static void Old(JsonNode test)
+        {
+            test["starts"]![0]!["preset"] = "a-preset-that-is-gone";
+            test["holdsOn"]![0]!["rule"] = "src/gone.cs";
+            test.Steps()[Look]!["do"] = "tryck [Z].";
+        }
+
+        Assert.Equal(3, PlayRules.Check(PlaySample.With(Old), PlaySample.Files).Count);
+        Assert.Empty(PlayRules.Check(
+            PlaySample.With(t =>
+            {
+                Old(t);
+                t["played"] = Line("""{ "date": "2026-12-23", "says": "alla håller." }""");
+            }), PlaySample.Files));
+    }
 
     [Fact]
     public void AStartOfTheGameBeginsWithATable() =>
@@ -142,6 +171,15 @@ public class PlayRulesTests
     {
         Broken("names no window", t => t.Steps()[Look]!.AsObject().Remove("in"));
         Broken("says nothing to do", t => t.Steps()[Look]!.AsObject().Remove("do"));
+        Broken("says nothing to do", t => t.Steps()[Look]!["do"] = " ");
+    }
+
+    [Fact]
+    public void WhatIsNotThereIsSaid()
+    {
+        Broken("a step shows sentence 70, but there are 3", t => t.Steps()[Look]!["shows"] = new JsonArray(2, 70));
+        Broken("sentence 1, then: a text is empty", t => t["sentences"]![0]!["then"]!["en"] = "");
+        Broken("$PLAYY is not known", t => t.Steps().Add(Line("""{ "in": "server", "do": "kör.", "run": "$PLAYY" }""")));
     }
 
     [Fact]
@@ -156,6 +194,33 @@ public class PlayRulesTests
             t["before"]!["steps"]!.AsArray().Add(Line("""{ "in": "github", "file": { "name": "sentences/x.feature", "text": "Feature: X\n" } }""")));
         Broken("the new file sentences/silo-work.feature does not begin with \"Feature:\"", t =>
             t["before"]!["steps"]!.AsArray().Add(Line("""{ "in": "github", "file": { "name": "sentences/silo-work.feature", "text": "Hej" } }""")));
+    }
+
+    [Fact]
+    public void ANewFileIsFollowedByAWaitInTheChat()
+    {
+        static JsonNode File() => Line("""{ "in": "github", "file": { "name": "sentences/silo-work.feature", "text": "Feature: X\n" } }""");
+
+        Broken("after the new file sentences/silo-work.feature the owner must write in the chat and wait", t => t["before"]!["steps"]!.AsArray().Add(File()));
+        Broken("after the new file sentences/silo-work.feature the owner must write in the chat and wait", t =>
+        {
+            t["before"]!["steps"]!.AsArray().Add(File());
+            t["before"]!["steps"]!.AsArray().Add(Line("""{ "in": "chat", "do": "skriv *klart*." }"""));
+        });
+        Assert.Empty(PlayRules.Check(
+            PlaySample.With(t =>
+            {
+                t["before"]!["steps"]!.AsArray().Add(File());
+                t["before"]!["steps"]!.AsArray().Add(Line("""{ "in": "chat", "waits": true }"""));
+            }), PlaySample.Files));
+    }
+
+    [Fact]
+    public void ASentenceFileThatIsNotThereIsAWarning()
+    {
+        Assert.Empty(PlayRules.Warnings(PlaySample.With(), PlaySample.Files));
+        Assert.Contains("sentences/silo-wrok.feature is not in the repository", Assert.Single(
+            PlayRules.Warnings(PlaySample.With(t => t["sentenceFiles"]![0] = "sentences/silo-wrok.feature"), PlaySample.Files)), StringComparison.Ordinal);
     }
 
     private static JsonNode Line(string json) => JsonNode.Parse(json)!;

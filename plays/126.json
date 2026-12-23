@@ -3,7 +3,7 @@
   "intro": "Servern som silon ligger på slås ut mitt i arbetet, och arbetet ska finnas kvar. Det är 7 meningar i två starter och en sak att läsa, ungefär en kvart. En person räcker.",
   "unlocks": "Därefter kan nästa del börja: den första hela expeditionen, från torget ut till silon och hem igen.",
   "english": "*This pull request is played for the whole of group 7, the last of the queue: #119, #121, #122, #124 and #$PR* (the owner's yes of 22 December 2026 to go on in groups). Its build holds them all. When every sentence holds, only this one is approved and merged; the others come with it. One person plays both windows, and needs a window logged in on the development machine (the server).",
-  "answered": { "date": "2026-12-23", "says": "alla 7 meningar håller." },
+  "played": { "date": "2026-12-23", "says": "alla 7 meningar håller." },
   "system": "Windows",
   "machine": "Windows (Ryzen 5 5600G)",
   "who": "group 7 (#119, #121, #122, #124, #$PR)",
@@ -24,7 +24,7 @@
           "text": "Feature: The silo and a server that falls\n\n  Scenario: The silo survives its server started again\n    Given the casing and the lock done\n    When cell server 1 is killed and started again\n    Then the panel still marks steps 1 and 2 done, and the ore is still there\n\n  Scenario: The work goes on to the end\n    Given the silo back after the fall\n    When the vessel and the lift are done\n    Then the ore is mine to hold, and the lock's repair is shown\n\n  Scenario: The lock stayed broken\n    Given the lock broken before the server fell, and the repair shown\n    When I read the panel\n    Then the lock is still broken\n\n  Scenario: The steps done stay when another server takes over\n    Given the casing and the lock done\n    When cell server 1 is killed and stays away\n    Then the panel still marks steps 1 and 2 done\n\n  Scenario: A half step is done over by another hand\n    Given a part of the vessel done in one window, while cell server 1 is away\n    When I hold F in the other window\n    Then the vessel starts from the beginning there\n\n  Scenario: The work can be finished while the server is away\n    Given cell server 1 still away\n    When the vessel, the lift and the safe repair are done\n    Then the lock is mended, and it is not what it was\n"
         }
       },
-      { "in": "chat", "do": "skriv *klart*, och vänta på mitt svar innan du går vidare. Det tar ungefär tio minuter." },
+      { "in": "chat", "waits": true, "until": "Det tar ungefär tio minuter." },
       { "in": "powershell", "do": "öppna ett *nytt* fönster på Windows, inte det du har använt för provbänken." },
       { "in": "powershell", "do": "kör raden.", "run": "$env:GAMETEST_SERVER", "until": "Svaret ska börja med {fredrik@}. Är det tomt: säg till mig i chatten innan du går vidare." },
       { "in": "server", "do": "öppna ett andra fönster där du är inloggad på Linuxdatorn. Det kallas servern här nedanför." }
@@ -50,7 +50,7 @@
         { "use": "fast-casing" },
         { "use": "hand-over-to-right" },
         {
-          "in": "second", "do": "stanna här med [F] uppe och ett finger på [2].",
+          "in": "second", "do": "stanna här med [F] uppe och ett finger på [2].", "up": ["F"],
           "ready": {
             "in": 14, "at": "när @Vänster visar 15 av 30 s", "sees": "answer: Freeze the Counter", "press": "2",
             "missed": "ett larm ljuder i ungefär en minut. Det stör inte det här provet: gå vidare."
@@ -58,7 +58,7 @@
         },
         { "in": "second", "do": "tryck [F1]. Nu styr du @Vänster.", "to": "first" },
         {
-          "in": "first", "do": "håll [F] tills steg 2 är {done} och släpp.", "until": "Se efter att ingen orange rad syns i något fönster.", "shows": [1],
+          "in": "first", "do": "håll [F] tills steg 2 är {done} och släpp.", "up": ["F"], "until": "Se efter att ingen orange rad syns i något fönster.", "shows": [1],
           "looksWrong": "när du kommer står det {let go: bypass the lock…}. Arbetet har väntat på dig. Hinner det stå {release the vessel} gör det inget."
         },
         {
@@ -69,7 +69,7 @@
         { "in": "second", "click": true, "do": "håll [F] tills det står {a second hand is needed} (30 s), och håll kvar.", "holds": ["F"] },
         { "use": "hand-over-to-left" },
         {
-          "in": "first", "do": "håll [F] i 20 s. Släpp *direkt* när det står {open the cover}. Läs panelen.", "shows": [2, 3],
+          "in": "first", "do": "håll [F] i 20 s. Släpp *direkt* när det står {open the cover}. Läs panelen.", "up": ["F"], "shows": [2, 3],
           "looksWrong": "namnet över huvudet kan skymma de första orden på panelen."
         },
         { "ask": 2 },
@@ -95,7 +95,7 @@
         { "use": "fast-casing" },
         { "use": "hand-over-to-right" },
         {
-          "in": "second", "do": "stanna här med [F] uppe och ett finger på [2].",
+          "in": "second", "do": "stanna här med [F] uppe och ett finger på [2].", "up": ["F"],
           "ready": {
             "in": 14, "at": "när @Vänster visar 15 av 30 s", "sees": "answer: Freeze the Counter", "press": "2",
             "missed": "ett larm ljuder i ungefär en minut. Det stör inte det här provet: gå vidare."
@@ -103,7 +103,7 @@
         },
         { "in": "second", "do": "tryck [F1]. Nu styr du @Vänster.", "to": "first" },
         {
-          "in": "first", "do": "håll [F] tills steg 2 är {done} och släpp.", "until": "Se efter att ingen orange rad syns i något fönster.", "shows": [4],
+          "in": "first", "do": "håll [F] tills steg 2 är {done} och släpp.", "up": ["F"], "until": "Se efter att ingen orange rad syns i något fönster.", "shows": [4],
           "looksWrong": "när du kommer står det {let go: bypass the lock…}, som i start 1."
         },
         {
@@ -111,20 +111,20 @@
           "looksWrong": "överst försvinner {Player 2 sees you} en stund och kommer tillbaka."
         },
         { "ask": 4 },
-        { "in": "second", "click": true, "do": "håll [F] till ungefär 10 av 30 s och släpp.", "shows": [5] },
+        { "in": "second", "click": true, "do": "håll [F] till ungefär 10 av 30 s och släpp.", "up": ["F"], "shows": [5] },
         { "in": "second", "do": "tryck [F1]. Nu styr du @Vänster.", "to": "first" },
         { "in": "first", "do": "håll [F] och håll kvar. Läs vilken sekund steget börjar på.", "holds": ["F"], "shows": [5] },
         { "ask": 5 },
         { "in": "first", "do": "håll kvar [F] tills det står {a second hand is needed}.", "holds": ["F"] },
         { "use": "hand-over-to-right" },
-        { "in": "second", "do": "håll [F] i 20 s. Släpp *direkt* när det står {open the cover}." },
-        { "in": "second", "do": "tryck [Q] *en* gång, så att raden för safe säger {chosen}." },
+        { "in": "second", "do": "håll [F] i 20 s. Släpp *direkt* när det står {open the cover}.", "up": ["F"] },
+        { "in": "second", "do": "tryck [Q] *en* gång, så att raden som börjar med {safe} slutar med {chosen}." },
         {
           "in": "second", "do": "håll [F] och håll kvar: {open the cover} tar 50 s och {mend the springs} 90 s.", "holds": ["F"],
           "until": "Läs nästa steg redan nu. Det börjar när det står {set and test it}."
         },
         {
-          "in": "second", "do": "håll kvar [F] och titta bara på @Höger när det står {set and test it}.", "shows": [6],
+          "in": "second", "do": "håll kvar [F] och titta bara på @Höger när det står {set and test it}.", "up": ["F"], "shows": [6],
           "ready": {
             "in": 20, "at": "när @Höger visar 20 av 40 s", "sees": "answer: Freeze the Counter", "press": "2",
             "missed": "ett larm ljuder i ungefär en minut. Lagningen går vidare: fortsätt."
@@ -140,7 +140,6 @@
     {
       "title": { "sv": "läs, utan att spela", "en": "read, not played" },
       "minutes": 1,
-      "tried": [ { "system": "Linux", "date": "2026-12-22", "by": "AI" } ],
       "steps": [
         {
           "in": "github", "shows": [7],
@@ -155,43 +154,43 @@
       "title": { "sv": "Silon överlever att servern startas om", "en": "The silo survives its server started again." },
       "given": { "sv": "höljet och låset är klara, tanken inte, och ingen orange rad i något fönster", "en": "the casing and the lock done, the vessel not, and no orange line in either window" },
       "when": { "sv": "jag kör `kill-cell-server.sh $PR 1` på *servern* och väntar på sista raden", "en": "I run on the *server* `kill-cell-server.sh $PR 1` and wait for its last line" },
-      "then": { "sv": "den börjar med {seen:}. Bland raderna finns {forgets the silo: its place went to cell server 1} och {2 of 4 steps done, 1000 ore}. Båda panelerna märker fortfarande steg 1 och 2 {done}", "en": "it starts with {seen:}; among the lines stand {forgets the silo: its place went to cell server 1} and {2 of 4 steps done, 1000 ore}; and the panel in both windows still marks steps 1 and 2 {done}" }
+      "then": { "sv": "sista raden på servern börjar med {seen:}. Bland raderna ovanför finns {forgets the silo: its place went to cell server 1} och {2 of 4 steps done, 1000 ore}. Båda panelerna märker fortfarande steg 1 och 2 {done}", "en": "it starts with {seen:}; among the lines stand {forgets the silo: its place went to cell server 1} and {2 of 4 steps done, 1000 ore}; and the panel in both windows still marks steps 1 and 2 {done}" }
     },
     {
       "title": { "sv": "Arbetet går vidare till slutet", "en": "The work goes on to the end." },
-      "given": { "sv": "det", "en": "that" },
-      "when": { "sv": "jag gör tanken i det andra fönstret, och lyftet med båda", "en": "I do the vessel in the second window, and the lift with both" },
-      "then": { "sv": "panelen säger {you hold 450 ore, on one anchor point} och {the lock's repair: 3 steps}", "en": "the panel says {you hold 450 ore, on one anchor point} and {the lock's repair: 3 steps}" }
+      "given": { "sv": "mening 1 håller", "en": "sentence 1 holds" },
+      "when": { "sv": "jag gör tanken i @Höger, och lyftet med båda", "en": "I do the vessel in the second window, and the lift with both" },
+      "then": { "sv": "på panelen står {you hold 450 ore, on one anchor point} och {the lock's repair: 3 steps}", "en": "the panel says {you hold 450 ore, on one anchor point} and {the lock's repair: 3 steps}" }
     },
     {
       "title": { "sv": "Låset är fortfarande sönder", "en": "The lock stayed broken." },
-      "given": { "sv": "det", "en": "that" },
+      "given": { "sv": "mening 2 håller", "en": "sentence 2 holds" },
       "when": { "sv": "jag läser panelen", "en": "I read the panel" },
-      "then": { "sv": "där står {the lock: broken, 0 of at most 100}", "en": "it says {the lock: broken, 0 of at most 100}" }
+      "then": { "sv": "på panelen står {the lock: broken, 0 of at most 100}", "en": "it says {the lock: broken, 0 of at most 100}" }
     },
     {
       "title": { "sv": "De klara stegen finns kvar när en annan server tar över", "en": "The steps done stay when another server takes over." },
       "given": { "sv": "höljet och låset är klara", "en": "the casing and the lock done" },
       "when": { "sv": "jag kör `kill-cell-server.sh $PR 1 600` på *servern* och väntar ungefär tio sekunder", "en": "I run on the *server* `kill-cell-server.sh $PR 1 600`, and wait about ten seconds" },
-      "then": { "sv": "panelen märker fortfarande steg 1 och 2 {done}, fast server 1 är borta i tio minuter", "en": "the panel still marks steps 1 and 2 {done}, while cell server 1 is away for ten minutes" }
+      "then": { "sv": "panelen märker fortfarande steg 1 och 2 {done}, trots att server 1 är borta i tio minuter", "en": "the panel still marks steps 1 and 2 {done}, while cell server 1 is away for ten minutes" }
     },
     {
       "title": { "sv": "Ett halvt steg görs om", "en": "A half step is done over." },
-      "given": { "sv": "det, och ungefär tio sekunder av tanken gjorda i det andra fönstret, och [F] släppt", "en": "that, and about ten seconds done of the vessel in the second window, and [F] let go" },
-      "when": { "sv": "jag håller [F] i det *första* fönstret", "en": "I hold [F] in the *first* window" },
-      "then": { "sv": "tanken började om från 0 s där", "en": "the vessel started from 0 s there" }
+      "given": { "sv": "mening 4 håller, ungefär tio sekunder av tanken är gjorda i @Höger, och [F] är släppt", "en": "sentence 4 holds, about ten seconds done of the vessel in the second window, and [F] let go" },
+      "when": { "sv": "jag håller [F] i @Vänster", "en": "I hold [F] in the *first* window" },
+      "then": { "sv": "i @Vänster började tanken om från 0 s", "en": "the vessel started from 0 s there" }
     },
     {
       "title": { "sv": "Det går att bli klar medan servern är borta", "en": "It can be finished while the server is away." },
-      "given": { "sv": "det", "en": "that" },
-      "when": { "sv": "jag gör tanken i det första, lyftet med båda, och lagningen i det andra, i safe, med [2] när det räknar", "en": "I do the vessel in the first, the lift with both, and the repair in the second, in safe, with [2] when it counts" },
-      "then": { "sv": "det slutar med {the lock is mended: 70 of at most 80, it was at most 100}", "en": "it ends {the lock is mended: 70 of at most 80, it was at most 100}" }
+      "given": { "sv": "mening 5 håller", "en": "sentence 5 holds" },
+      "when": { "sv": "jag gör tanken i @Vänster, lyftet med båda, och lagningen i @Höger med {safe} valt, och trycker [2] när det räknar", "en": "I do the vessel in the first, the lift with both, and the repair in the second with {safe} chosen, and [2] when it counts" },
+      "then": { "sv": "i @Höger står till slut {the lock is mended: 70 of at most 80, it was at most 100}", "en": "it ends {the lock is mended: 70 of at most 80, it was at most 100}" }
     },
     {
       "title": { "sv": "Robotarna är som förut", "en": "The bots are as before." },
       "given": { "sv": "den här körningen på GitHub, jobbet {botcheck}", "en": "this pull request's run on GitHub, the job {botcheck}" },
       "when": { "sv": "jag öppnar steget {Thirty bots walk while cellserver-1 is frozen and replaced} och läser de sista raderna", "en": "I open the step {Thirty bots walk while cellserver-1 is frozen and replaced} and read its last lines" },
-      "then": { "sv": "näst sista raden är {bot check: green}. Den sista säger hur lång tid det tog", "en": "the last line but one is {bot check: green}; the last says how long it took" }
+      "then": { "sv": "på GitHub är näst sista raden {bot check: green}. Den sista säger hur lång tid det tog", "en": "the last line but one is {bot check: green}; the last says how long it took" }
     }
   ],
   "whenAllHold": [

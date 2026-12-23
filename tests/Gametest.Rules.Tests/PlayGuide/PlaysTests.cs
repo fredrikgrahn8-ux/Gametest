@@ -36,7 +36,7 @@ public class PlaysTests
         var test = PlaySample.Files.Read(pull);
         using var browser = new StandInBrowser(Page.Html(test));
 
-        var steps = test.Before.Steps.Concat(test.Starts.SelectMany(s => s.Steps)).Concat(test.WhenAllHold).Concat(test.WhenOneDoesNot).Count(s => s.Ask is null);
+        var steps = test.AllSteps.Count(s => s.Ask is null);
         Assert.Equal(steps, browser.Document.Descendants("input").Count(e => e.Attribute("type")!.Value == "checkbox"));
         var ids = browser.Document.Descendants().Select(e => e.Attribute("id")?.Value).OfType<string>().ToList();
         Assert.Equal(ids.Count, ids.Distinct().Count());
@@ -44,7 +44,7 @@ public class PlaysTests
         for (var n = 1; n <= test.Sentences.Count; n++)
         {
             Assert.Contains($"{n}. not answered yet", browser.Reply, StringComparison.Ordinal);
-            browser.Choose($"{"yxn"[n % 3]}-{n}");
+            browser.Answer(n, "yxn"[n % 3]);
         }
 
         Assert.DoesNotContain("not answered yet", browser.Reply, StringComparison.Ordinal);

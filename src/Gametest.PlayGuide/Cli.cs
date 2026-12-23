@@ -11,6 +11,8 @@ public static class Cli
           page <number>                  writes the owner's page, HTML, when no rule is broken
           section <number>               writes the pull request's section; it is kept as plays/<number>.md
           check-section <number> <file>  whether the text of a pull request, in the file, holds that section
+        A new play test is a copy of the nearest file in plays/, without its "played". What no rule can see: that the
+        words of a step speak of one window only, and that no text asks for a second reply.
         """;
 
     /// <summary>Runs a command.</summary>
@@ -70,7 +72,13 @@ public static class Cli
         var broken = 0;
         foreach (var number in numbers)
         {
-            var problems = PlayRules.Check(files.Read(number), files);
+            var test = files.Read(number);
+            foreach (var warning in PlayRules.Warnings(test, files))
+            {
+                output.WriteLine($"plays/{number}.json: warning: {warning}");
+            }
+
+            var problems = PlayRules.Check(test, files);
             foreach (var problem in problems)
             {
                 output.WriteLine($"plays/{number}.json: {problem}");

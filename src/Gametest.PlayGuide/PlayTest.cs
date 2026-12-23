@@ -91,6 +91,18 @@ public sealed record PlayStep
     /// <summary>The keys still down when the step is done, such as "F".</summary>
     public IReadOnlyList<string> Holds { get; init; } = [];
 
+    /// <summary>
+    /// The keys the step names, or found down, that are up when it is done. A step says of every key that can be held
+    /// whether it ends down or up, here or in <see cref="Holds"/>: its words are for the owner, and are not read for it.
+    /// </summary>
+    public IReadOnlyList<string> Up { get; init; } = [];
+
+    /// <summary>
+    /// In the conversation: the owner writes that it is done, and waits for the AI to bring the pull request up to date.
+    /// It follows a new file: the pull request is then behind main, and cannot be merged.
+    /// </summary>
+    public bool Waits { get; init; }
+
     /// <summary>The sentences this step shows something of. A sentence is asked after the last of them.</summary>
     public IReadOnlyList<int> Shows { get; init; } = [];
 
@@ -121,7 +133,7 @@ public sealed record Trial(string System, DateOnly Date, string By);
 /// <param name="Steps">Its lines, in order.</param>
 /// <param name="Preset">The preset in cluster/presets; null for a start without the game.</param>
 /// <param name="Overview">What happens, in which window, and when to press.</param>
-/// <param name="Tried">Where it has been tried.</param>
+/// <param name="Tried">Where it has been tried. A start that is only read on GitHub needs none.</param>
 public sealed record Start(
     Both Title, int Minutes, IReadOnlyList<PlayStep> Steps, string? Preset = null, IReadOnlyList<Row>? Overview = null,
     IReadOnlyList<Trial>? Tried = null);
@@ -149,10 +161,13 @@ public sealed record HoldsOn(string Key, string Rule);
 /// <param name="Note">Swedish: what holds for every start; null for nothing.</param>
 public sealed record Before(IReadOnlyList<PlayStep> Steps, int Minutes, string? Note = null);
 
-/// <summary>That the play test has been played and answered: the page then stands as a record.</summary>
+/// <summary>
+/// That the play test has been played and answered: it then stands as a record, and is no longer held to today's keys,
+/// presets and rules in the game. A copy of it for a new play test has this taken out.
+/// </summary>
 /// <param name="Date">The day of the reply.</param>
 /// <param name="Says">Swedish: how it went.</param>
-public sealed record Answered(DateOnly Date, string Says);
+public sealed record Played(DateOnly Date, string Says);
 
 /// <summary>
 /// A play test: a pull request's file in plays/, the only source of the owner's page and of the pull request's section
@@ -167,25 +182,33 @@ public sealed record Answered(DateOnly Date, string Says);
 /// <param name="Machine">The machine, as the reply names it.</param>
 /// <param name="Who">What is played, as the reply names it: "group 7 (#119, #$PR)".</param>
 /// <param name="SentenceFiles">The owner's sentence files.</param>
-/// <param name="Before">What is done first.</param>
 /// <param name="Starts">The starts, in order.</param>
 /// <param name="Sentences">The sentences, numbered from 1 in this order.</param>
 /// <param name="IfStuck">Swedish: what to do when something goes wrong in the middle.</param>
 /// <param name="WhenAllHold">What to do then.</param>
 /// <param name="WhenOneDoesNot">What to do then.</param>
+/// <param name="Before">What is done first; null for nothing.</param>
 /// <param name="Feel">English: the figures the reply's last line asks about; null for no such line.</param>
 /// <param name="Link">Where the page is; null until it is published.</param>
 /// <param name="Untried">What nobody has tried on the system it is played on.</param>
 /// <param name="HoldsOn">The keys a window goes on holding without the controls.</param>
-/// <param name="Answered">Set when it has been played.</param>
+/// <param name="Played">Set when it has been played.</param>
 public sealed record PlayTest(
     Both Title, string Intro, string Unlocks, string English, string System, string Machine, string Who,
-    IReadOnlyList<string> SentenceFiles, Before Before, IReadOnlyList<Start> Starts, IReadOnlyList<Sentence> Sentences,
-    string IfStuck, IReadOnlyList<PlayStep> WhenAllHold, IReadOnlyList<PlayStep> WhenOneDoesNot, string? Feel = null,
+    IReadOnlyList<string> SentenceFiles, IReadOnlyList<Start> Starts, IReadOnlyList<Sentence> Sentences, string IfStuck,
+    IReadOnlyList<PlayStep> WhenAllHold, IReadOnlyList<PlayStep> WhenOneDoesNot, Before? Before = null, string? Feel = null,
     string? Link = null, IReadOnlyList<Untried>? Untried = null, IReadOnlyList<HoldsOn>? HoldsOn = null,
-    Answered? Answered = null)
+    Played? Played = null)
 {
     /// <summary>The pull request's number; the file's name.</summary>
     [JsonIgnore]
     public int Pull { get; init; }
+
+    /// <summary>The steps before the first start.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<PlayStep> First => Before?.Steps ?? [];
+
+    /// <summary>Every step of the play test, in order, with the lines that ask.</summary>
+    [JsonIgnore]
+    public IEnumerable<PlayStep> AllSteps => First.Concat(Starts.SelectMany(s => s.Steps)).Concat(WhenAllHold).Concat(WhenOneDoesNot);
 }

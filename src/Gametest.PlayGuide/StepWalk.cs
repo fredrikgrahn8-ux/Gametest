@@ -1,5 +1,3 @@
-using System.Text.RegularExpressions;
-
 namespace Gametest.PlayGuide;
 
 /// <summary>
@@ -8,7 +6,7 @@ namespace Gametest.PlayGuide;
 /// </summary>
 /// <param name="map">The client's input map.</param>
 /// <param name="holdsOn">The keys a window goes on holding when it loses the controls, by a rule in the game.</param>
-internal sealed partial class StepWalk(InputMap map, IReadOnlySet<string> holdsOn)
+internal sealed class StepWalk(InputMap map, IReadOnlySet<string> holdsOn)
 {
     private const string HandOver = "F1";
     private const int WordsShown = 40;
@@ -43,19 +41,19 @@ internal sealed partial class StepWalk(InputMap map, IReadOnlySet<string> holdsO
     {
         if (step.In is not { } window)
         {
-            return ["names no window"];
+            return ["names no window: write where it is done in \"in\""];
         }
 
         var text = $"{step.Do} {step.Until}";
         var keys = Markup.Keys(text).Concat(step.Ready is { } r ? [r.Press] : []).Distinct(StringComparer.Ordinal).ToList();
         var problems = new List<string>();
-        if (step.Do is null && step.File is null)
+        if (string.IsNullOrWhiteSpace(step.Do) && step.File is null && !step.Waits)
         {
-            problems.Add("says nothing to do");
+            problems.Add("says nothing to do: write it in \"do\"");
         }
 
         problems.AddRange(Countdown(step, text));
-        problems.AddRange(Held(step, window, text));
+        problems.AddRange(Held(step, window, keys));
         controls = step.Click ? window : IsGame(window) ? controls : null;
         problems.AddRange(keys.Select(k => Pressed(k, window)).OfType<string>());
         problems.AddRange(HandedOver(step, window, keys));
@@ -67,7 +65,7 @@ internal sealed partial class StepWalk(InputMap map, IReadOnlySet<string> holdsO
     {
         foreach (var key in Markup.Keys(text).Where(k => map.IsAbility(k) && step.Ready?.Press != k))
         {
-            yield return $"presses [{key}], which answers a countdown, without \"ready\"";
+            yield return $"presses [{key}], which answers a countdown, without \"ready\": write there after how many seconds it comes, what the screen says, and what happens when it is missed";
         }
 
         if (step.Ready is { } ready && !map.IsAbility(ready.Press))
@@ -76,25 +74,21 @@ internal sealed partial class StepWalk(InputMap map, IReadOnlySet<string> holdsO
         }
     }
 
-    // A key that is down stays down until a step says "släpp", and nobody goes to another window with it.
-    private IEnumerable<string> Held(PlayStep step, Window window, string text)
+    // Of every key that can be held a step says whether it ends down or up, and nobody goes to another window with one down.
+    private IEnumerable<string> Held(PlayStep step, Window window, List<string> keys)
     {
-        var letsGo = text.Contains("släpp", StringComparison.OrdinalIgnoreCase);
-        foreach (var key in down)
+        foreach (var key in down.Where(_ => window != downIn))
         {
-            if (window != downIn)
-            {
-                yield return $"[{key}] is still held in {Name(downIn!.Value)} when the step is in {Name(window)}";
-            }
-            else if (!letsGo && !step.Holds.Contains(key))
-            {
-                yield return $"[{key}] is down from the step before: say \"släpp\", or put it in \"holds\"";
-            }
+            yield return $"[{key}] is still held in {Name(downIn!.Value)} when the step is in {Name(window)}: let it go in the step before, and put it in \"up\" there";
         }
 
-        foreach (var key in Hold().Matches(text).Select(m => m.Groups[1].Value).Where(k => !letsGo && !step.Holds.Contains(k)))
+        var stillDown = window == downIn ? down : [];
+        foreach (var key in keys.Where(map.IsHeld).Union(stillDown, StringComparer.Ordinal))
         {
-            yield return $"holds [{key}] and does not let it go: say \"släpp\", or put it in \"holds\"";
+            if (step.Holds.Contains(key) == step.Up.Contains(key))
+            {
+                yield return $"does not say how [{key}] ends: put it in \"holds\" when it is still down after the step, or in \"up\" when it is not";
+            }
         }
     }
 
@@ -151,7 +145,4 @@ internal sealed partial class StepWalk(InputMap map, IReadOnlySet<string> holdsO
         controls = to;
         (down, downIn) = ([], null);
     }
-
-    [GeneratedRegex(@"\bhåll(?: kvar)? \[([^\]]+)\]", RegexOptions.IgnoreCase)]
-    private static partial Regex Hold();
 }

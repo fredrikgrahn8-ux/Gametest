@@ -46,13 +46,15 @@ internal sealed partial class StandInBrowser : IDisposable
     public StandInBrowser(string html, string store = "{}", bool refuses = false)
     {
         Document = Read(html);
-        var elements = Document.Descendants().Where(e => e.Name.LocalName is "input" or "button" or "textarea" || e.Attribute("id") is not null)
+        var elements = Document.Descendants().Where(e => e.Name.LocalName is "input" or "button" or "textarea" or "fieldset" || e.Attribute("id") is not null)
             .Select(e => new Dictionary<string, object>
             {
                 ["tag"] = e.Name.LocalName,
                 ["id"] = e.Attribute("id")?.Value ?? string.Empty,
                 ["type"] = e.Attribute("type")?.Value ?? string.Empty,
                 ["textContent"] = e.Value,
+                ["hidden"] = e.Attribute("hidden") is not null,
+                ["previousElementSibling"] = new Dictionary<string, string> { ["textContent"] = string.Empty },
                 ["value"] = e.Name.LocalName == "textarea" ? e.Value : string.Empty,
                 ["dataset"] = e.Attributes().Where(a => a.Name.LocalName.StartsWith("data-", StringComparison.Ordinal))
                     .ToDictionary(a => a.Name.LocalName["data-".Length..], a => a.Value),
@@ -69,6 +71,16 @@ internal sealed partial class StandInBrowser : IDisposable
 
     /// <summary>The reply as it stands.</summary>
     public string Reply => Text("byId.reply.value");
+
+    /// <summary>Answers a sentence.</summary>
+    /// <param name="n">Its number.</param>
+    /// <param name="kind">'y' holds, 'x' does not hold, 'n' not played.</param>
+    public void Answer(int n, char kind) => Choose($"{kind}-{Key(n)}");
+
+    /// <summary>Writes a note to a sentence.</summary>
+    /// <param name="n">Its number.</param>
+    /// <param name="text">The note.</param>
+    public void Note(int n, string text) => Write($"t-{Key(n)}", text);
 
     /// <summary>Chooses a box or an answer.</summary>
     /// <param name="id">The element.</param>
@@ -94,6 +106,8 @@ internal sealed partial class StandInBrowser : IDisposable
     /// <param name="expression">JavaScript.</param>
     /// <returns>It as text.</returns>
     public string Text(string expression) => engine.Evaluate(expression).ToString();
+
+    private string Key(int n) => Text($"elements.find(e => e.tag === 'fieldset' && e.dataset.n === '{n}').dataset.sentence");
 
     private static XDocument Read(string html)
     {
