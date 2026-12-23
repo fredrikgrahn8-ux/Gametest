@@ -13,6 +13,10 @@ public sealed class PlaceSounds
     private const int GeneratorStrength = 55;
     private const int FlagStrength = 18;
 
+    // Where the shed with the generator and the mast with the flag line stand from the outpost's middle, in metres: as the outpost's plan has them (OutpostPlan, plots "shed" and "mast").
+    private static readonly (double X, double Z) Shed = (-23.5, 5);
+    private static readonly (double X, double Z) Mast = (-17.5, 11.2);
+
     private readonly Dictionary<int, double> _called = [];
 
     /// <summary>The loops of what stands in the world.</summary>
@@ -28,8 +32,8 @@ public sealed class PlaceSounds
             all = all.Concat(
             [
                 Standing(Sound.OutpostHum, at, HumStrength, seen, "outpost-hum"),
-                Standing(Sound.Generator, new SoundPlace(at.X + 12, at.Z - 8), GeneratorStrength, seen, "generator"),
-                Standing(Sound.FlagLine, new SoundPlace(at.X - 7, at.Z + 4), FlagStrength, seen, "flag-line", (14 * wind) - 8, 0.8 + (0.4 * wind)),
+                Standing(Sound.Generator, From(at, Shed), GeneratorStrength, seen, "generator"),
+                Standing(Sound.FlagLine, From(at, Mast), FlagStrength, seen, "flag-line", (14 * wind) - 8, 0.8 + (0.4 * wind)),
             ]);
         }
 
@@ -79,6 +83,8 @@ public sealed class PlaceSounds
             ? new SoundLayer(Sound.WorkFar, lufs, site.Place, 1, Air.CutoffHz(metres, seen.Weather), 0, $"site-{site.Id}")
             : null;
     }
+
+    private static SoundPlace From(SoundPlace at, (double X, double Z) there) => new(at.X + there.X, at.Z + there.Z);
 
     private static SoundLayer? Standing(Sound sound, SoundPlace place, int strength, SoundSeen seen, string key, double db = 0, double pitch = 1) =>
         Loudness.At(Loudness.ReachMetres(strength, seen.Conditions), place.Metres) is { } heard

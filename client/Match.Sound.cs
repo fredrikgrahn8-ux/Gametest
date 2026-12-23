@@ -1,4 +1,5 @@
 using Gametest.Client.Audio;
+using Gametest.Generators;
 using Gametest.Logic;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
@@ -20,7 +21,9 @@ public partial class Match
     private const double SiloHeardMetres = 4600;
     private const double LandLookedAtEverySeconds = 1;
     private const double LinesLookedAtEverySeconds = 0.5;
-    private const int CarbineBarrelMm = 400;
+
+    // The rules have a shot and no weapon that it comes from: it is heard as the carbine's first example, of which it is known how long the barrel is and what sits on it.
+    private static readonly ShotSeen SoundOwnWeapon = SoundOf(CarbineMix.Of(CarbineLibrary.Examples[0]));
 
     private readonly SoundTally soundTally = new();
     private readonly Dictionary<int, (bool Clear, double AtSeconds)> soundLines = [];
@@ -55,7 +58,7 @@ public partial class Match
             HeightMetres = Ground.SmallWorld.HeightCm(xCm, zCm) / 100.0,
             Terrain = soundTerrain,
             Ground = kind,
-            Surface = StepSounds.SurfaceOf(kind, (Weather)weather),
+            Surface = LandSteps.On(land, ground.Drawn(x, 0, z), kind, (Weather)weather),
             SpeedMetresPerSecond = ownShownSpeed,
             LoadKg = CarriedLoad.Kilograms(Math.Max(0, carriedG)),
             Things = soundTally.Things,
@@ -64,7 +67,7 @@ public partial class Match
             Walkers = [.. others.Select(o => SoundWalker(o.Key, o.Value.Node, seconds, xCm, zCm))],
             Buoys = [.. SoundBuoys(xCm, zCm)],
             Sites = [.. SoundSites(xCm, zCm)],
-            Shot = new ShotSeen(soundTally.Shots, ShotWeapon.Carbine, CarbineBarrelMm, ShotMuzzle.Plain),
+            Shot = SoundOwnWeapon with { Id = soundTally.Shots },
             Hits = soundTally.Hits,
             Refusals = soundTally.Refusals,
             Uses = soundTally.Uses,
@@ -73,6 +76,12 @@ public partial class Match
             Shares = slot is not null,
             Controls = hasControls,
         };
+    }
+
+    private static ShotSeen SoundOf(CarbineMix weapon)
+    {
+        var voice = WeaponVoice.Of(weapon, CarbineBench.Middle());
+        return new ShotSeen(0, voice.IsRifle ? ShotWeapon.Rifle : ShotWeapon.Carbine, voice.BarrelMm, voice.Muzzle == MuzzleVoice.Brake ? ShotMuzzle.Brake : ShotMuzzle.Slim);
     }
 
     private static (int XCm, int ZCm) SoundInside(double xCm, double zCm) =>
@@ -104,7 +113,7 @@ public partial class Match
         }
 
         var kind = Ground.SmallWorld.KindAt(atX, atZ);
-        return new WalkerSeen(id, SoundPlaceOf(atX, atZ, xCm, zCm), node.ShownSpeed, kind, StepSounds.SurfaceOf(kind, (Weather)weather), line.Clear);
+        return new WalkerSeen(id, SoundPlaceOf(atX, atZ, xCm, zCm), node.ShownSpeed, kind, LandSteps.On(land, node.Position, kind, (Weather)weather), line.Clear);
     }
 
     private IEnumerable<BuoySeen> SoundBuoys(int xCm, int zCm)

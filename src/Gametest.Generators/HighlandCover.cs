@@ -7,7 +7,8 @@ namespace Gametest.Generators;
 /// <param name="Bright">How bright the ground is there against its surface's own mean.</param>
 /// <param name="Stony">How much gravel there is among what is seen there, 0 to 1.</param>
 /// <param name="Mark">What has happened there.</param>
-public readonly record struct HighlandCovering(double Grown, double Green, double Granite, double Bright, double Stony, HighlandMark Mark);
+/// <param name="Red">How surely it is the red rock, 0 to 1.</param>
+public readonly record struct HighlandCovering(double Grown, double Green, double Granite, double Bright, double Stony, HighlandMark Mark, double Red = 0);
 
 /// <summary>
 /// Which of its surfaces the highland place's ground shows at a point. It is the same arithmetic as in <c>client/materials/highland_ground.gdshader</c>, with the same
@@ -55,7 +56,8 @@ public sealed class HighlandCover(IHighlandLie mesh, HighlandField chance, IHigh
             HighlandGround.Smooth(-0.05, 0.1, granite - Math.Max(grown, Math.Max(earth, Math.Max(gravel, rock)))),
             (0.7 + (0.6 * broad.Z)) * (1 + (0.45 * lw)),
             HighlandGround.Smooth(-0.42, 0.12, gravel - Math.Max(grown, Math.Max(earth, Math.Max(granite, rock)))),
-            mark);
+            mark,
+            HighlandGround.Smooth(-0.05, 0.1, rock - Math.Max(grown, Math.Max(earth, Math.Max(gravel, granite)))));
     }
 
     private static double Ramp(double from, double to, double x) => Math.Clamp((x - from) / (to - from), 0, 1);

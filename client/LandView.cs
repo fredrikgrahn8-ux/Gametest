@@ -158,6 +158,9 @@ internal sealed partial class LandView : Node3D
         light?.Hurry();
     }
 
+    /// <summary>What is under a foot at a drawn place, as it is seen there; null while the old look is what is seen, which knows no more than the rules.</summary>
+    public LandTread? TreadAt(Vector3 at) => IsShown && light is not null ? work!.Feet.At(at.X, at.Z, light.Weather.Wet) : null;
+
     /// <summary>The silo is in this state of the job, as far as this player has been told.</summary>
     public void ShowSilo(SiloState state)
     {

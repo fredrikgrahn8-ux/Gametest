@@ -15,8 +15,9 @@ namespace Gametest.Client;
 /// <param name="Banks">The earth against the silo's feet.</param>
 /// <param name="Debris">What fell when it was cut open, and its colours.</param>
 /// <param name="Soot">The soot over its holes, as the bytes of a texture.</param>
+/// <param name="Feet">What is under a foot on it, for the ear.</param>
 internal sealed record LandWork(
-    LandGround Ground, byte[] Slopes, HighlandShade Hills, LandBeyond Beyond, LandStead Stead, byte[] Marks, byte[] Traces, LandGrowth Growth, Mesh Banks, (Mesh Mesh, byte[] Colours) Debris, byte[] Soot)
+    LandGround Ground, byte[] Slopes, HighlandShade Hills, LandBeyond Beyond, LandStead Stead, byte[] Marks, byte[] Traces, LandGrowth Growth, Mesh Banks, (Mesh Mesh, byte[] Colours) Debris, byte[] Soot, LandFeet Feet)
 {
     /// <summary>The seed of all that is ours; the ground itself has the rules' own.</summary>
     public const int Seed = HighlandGround.TrialSeed;
@@ -38,6 +39,6 @@ internal sealed record LandWork(
         var cover = new HighlandCover(ground, chance, new LandHappened(marks.Result, chance), knollsRise: true);
         return new LandWork(
             ground, ground.Slopes(), ground.Hills(), beyond, stead, marks.Result.Bytes(), traces.Result, new LandGrowth(ground, cover, chance, Seed),
-            HighlandBanks.Build(stead, chance, HighlandYard.Match), HighlandDebris.Build(stead, Seed, HighlandYard.Match), soot.Result);
+            HighlandBanks.Build(stead, chance, HighlandYard.Match), HighlandDebris.Build(stead, Seed, HighlandYard.Match), soot.Result, new LandFeet(ground, cover, chance));
     }
 }
