@@ -25,7 +25,6 @@ internal sealed class PlaceCamera
     private float round;
     private float up;
     private float distance = 5;
-    private float shown = 5;
     private Action start = () => { };
 
     /// <summary>The camera; it is the view's.</summary>
@@ -35,12 +34,12 @@ internal sealed class PlaceCamera
     public Vector3 LooksAt => pivot;
 
     /// <summary>How far it is from what it looks at: nearer than was asked for where a rock would come between.</summary>
-    public float Distance => shown;
+    public float Distance { get; private set; } = 5;
 
     /// <summary>Looks at a point: the way to the camera from there, in degrees from north towards east and up from level, and metres away.</summary>
     public void Look(Vector3 at, float roundDegrees, float upDegrees, float metres)
     {
-        (pivot, round, up, distance, shown) = (at, roundDegrees, upDegrees, metres, metres);
+        (pivot, round, up, distance, Distance) = (at, roundDegrees, upDegrees, metres, metres);
         start = () => Look(at, roundDegrees, upDegrees, metres);
     }
 
@@ -69,13 +68,13 @@ internal sealed class PlaceCamera
     }
 
     /// <summary>Comes nearer, or goes away. Nearer is from where it is, also when a rock has brought it in.</summary>
-    public void Zoom(float notches) => distance = Math.Clamp((notches < 0 ? shown : distance) * MathF.Pow(ZoomPerNotch, notches), NearestMetres, FurthestMetres);
+    public void Zoom(float notches) => distance = Math.Clamp((notches < 0 ? Distance : distance) * MathF.Pow(ZoomPerNotch, notches), NearestMetres, FurthestMetres);
 
     /// <summary>Puts the camera where there is room for it.</summary>
     public void Place(HighlandRoom room)
     {
         var (at, metres) = room.Stand(new System.Numerics.Vector3(pivot.X, pivot.Y, pivot.Z), round, up, distance);
-        shown = (float)metres;
+        Distance = (float)metres;
         Node.LookAtFromPosition(new Vector3(at.X, at.Y, at.Z), pivot, Vector3.Up);
     }
 }
