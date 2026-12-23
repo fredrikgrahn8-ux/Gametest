@@ -77,31 +77,38 @@ public sealed partial class OutpostForm
         s.Worn = 1;
         OutpostKit.In(s, house.On(OutpostSide.South, w / 2), () =>
         {
-            const float low = NorthEaves + 0.3f;
-            const float course = 0.93f;
-            for (var row = 0; row < 5 && s.Level < 2; row++)
-            {
-                var (y, top) = (low + (row * course), Math.Min(low + ((row + 1) * course) - 0.012f, NorthRidge - 0.12f));
-                var (wide, wideUp) = (HalfAt(y), HalfAt(top));
-                var middle = 0.9f * ((float)HighlandStone.Chance(row, 733) - 0.5f);
-                float[] cuts = wide > 1.5f ? [-wide, middle - (0.42f * wide), middle + (0.36f * wide), wide] : [-wide, wide];
-                for (var i = 0; i + 1 < cuts.Length; i++)
-                {
-                    var (left, right) = (cuts[i] + 0.006f, cuts[i + 1] - 0.006f);
-                    var (leftUp, rightUp) = (i == 0 ? -wideUp : left, i + 2 == cuts.Length ? wideUp : right);
-                    var number = (row * 5) + i;
-                    var out_ = 0.035f + (0.03f * (float)HighlandStone.Chance(number, 734));
-                    s.Plate([V(left, y, out_), V(right, y, out_), V(rightUp, top, out_), V(leftUp, top, out_)], 0.03f, Found(number, 735), null, (float)HighlandStone.Chance(number, 736));
-                    OutpostKit.Bolts(s, V(left + 0.07f, y + 0.07f, out_), V(right - 0.07f, y + 0.07f, out_), Math.Max(2, (int)((right - left) / 0.3f)), 0.012f);
-                }
-            }
-
+            GablePlates(s, w / 2);
             OutpostKit.Pane(s, 4.35f, 0.75f, 0.72f, 0.1f, 11, 0.42f);
         });
         s.Worn = 0;
+    }
+
+    /// <summary>The gable's plates, course on course, two or three pieces in each.</summary>
+    /// <param name="s">The shell, turned to the gable's middle.</param>
+    /// <param name="half">Half of the house's width.</param>
+    private static void GablePlates(OutpostShell s, float half)
+    {
+        const float low = NorthEaves + 0.3f;
+        const float course = 0.93f;
+        for (var row = 0; row < 5 && s.Level < 2; row++)
+        {
+            var (y, top) = (low + (row * course), Math.Min(low + ((row + 1) * course) - 0.012f, NorthRidge - 0.12f));
+            var (wide, wideUp) = (HalfAt(y), HalfAt(top));
+            var middle = 0.9f * ((float)HighlandStone.Chance(row, 733) - 0.5f);
+            float[] cuts = wide > 1.5f ? [-wide, middle - (0.42f * wide), middle + (0.36f * wide), wide] : [-wide, wide];
+            for (var i = 0; i + 1 < cuts.Length; i++)
+            {
+                var (left, right) = (cuts[i] + 0.006f, cuts[i + 1] - 0.006f);
+                var (leftUp, rightUp) = (i == 0 ? -wideUp : left, i + 2 == cuts.Length ? wideUp : right);
+                var number = (row * 5) + i;
+                var out_ = 0.035f + (0.03f * (float)HighlandStone.Chance(number, 734));
+                s.Plate([V(left, y, out_), V(right, y, out_), V(rightUp, top, out_), V(leftUp, top, out_)], 0.03f, Found(number, 735), null, (float)HighlandStone.Chance(number, 736));
+                OutpostKit.Bolts(s, V(left + 0.07f, y + 0.07f, out_), V(right - 0.07f, y + 0.07f, out_), Math.Max(2, (int)((right - left) / 0.3f)), 0.012f);
+            }
+        }
 
         // Half of how wide the gable is, so high up.
-        float HalfAt(float y) => w / 2 * (NorthRidge - y) / (NorthRidge - NorthEaves);
+        float HalfAt(float y) => half * (NorthRidge - y) / (NorthRidge - NorthEaves);
     }
 
     /// <summary>What a piece from the fallout is of: most of it is hull, some of it tile, and some is sheet that was beaten out later.</summary>
