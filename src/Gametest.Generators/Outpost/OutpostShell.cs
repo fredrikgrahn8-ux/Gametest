@@ -41,6 +41,9 @@ internal sealed partial class OutpostShell(int level, Func<double, double, doubl
     /// <summary>How worn it is, 0 to 1.</summary>
     public float Worn { get; set; }
 
+    /// <summary>The number of chance that round things built now have, or less than nothing for one of their own.</summary>
+    public float Coat { get; set; } = -1;
+
     /// <summary>The ground's height at a point.</summary>
     public float GroundAt(double x, double z) => (float)ground(x, z);
 
@@ -95,7 +98,7 @@ internal sealed partial class OutpostShell(int level, Func<double, double, doubl
     }
 
     /// <summary>A beam between two points, so wide across and so high.</summary>
-    public void Beam(Vector3 from, Vector3 to, float wide, float high, OutpostStuff stuff, float edge = Edge, Vector3? up = null)
+    public void Beam(Vector3 from, Vector3 to, float wide, float high, OutpostStuff stuff, float edge = Edge, Vector3? up = null, float chance = -1)
     {
         var length = Vector3.Distance(from, to);
         if (length < 1e-4f)
@@ -105,7 +108,7 @@ internal sealed partial class OutpostShell(int level, Func<double, double, doubl
 
         var before = Frame;
         Frame = Between(from, to, up ?? Vector3.UnitY) * before;
-        Box(new Vector3(0, -high / 2, -wide / 2), new Vector3(length, high / 2, wide / 2), stuff, edge, 0);
+        Box(new Vector3(0, -high / 2, -wide / 2), new Vector3(length, high / 2, wide / 2), stuff, edge, 0, chance);
         Frame = before;
     }
 
@@ -119,8 +122,10 @@ internal sealed partial class OutpostShell(int level, Func<double, double, doubl
     public void Lathed(IReadOnlyList<Vector3> line, IReadOnlyList<float> radii, OutpostStuff stuff, int sides = 8, bool isOpen = false, bool isInside = false)
     {
         sides = level == 0 ? sides : Math.Max(3, sides / (level + 1));
-        var own = Chance();
+        var own = Coat >= 0 ? Coat : Chance();
         bodies++;
+        // What a machine has laid lies in rings, one on the other: there U goes round.
+        var isLaid = stuff == OutpostStuff.Printed;
         var way = Vector3.Normalize(line[1] - line[0]);
         var right = Vector3.Normalize(Vector3.Cross(Math.Abs(way.Y) > 0.9f ? Vector3.UnitX : Vector3.UnitY, way));
         var gone = 0f;
@@ -140,7 +145,8 @@ internal sealed partial class OutpostShell(int level, Func<double, double, doubl
             {
                 var (sin, cos) = MathF.SinCos(MathF.Tau * k / sides);
                 var outward = (cos * right) + (sin * over);
-                Point(line[i] + (radii[i] * outward), facing * Vector3.Normalize((goes * outward) - (grows * next)), next, new Vector2(gone, MathF.Tau * radii[i] * k / sides), stuff, own, 0.2f);
+                var round = MathF.Tau * radii[i] * k / sides;
+                Point(line[i] + (radii[i] * outward), facing * Vector3.Normalize((goes * outward) - (grows * next)), isLaid ? Vector3.Cross(next, outward) : next, isLaid ? new Vector2(round, gone) : new Vector2(gone, round), stuff, own, 0.2f);
             }
 
             for (var k = 0; k < sides && before >= 0; k++)

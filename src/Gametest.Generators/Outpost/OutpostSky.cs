@@ -249,8 +249,8 @@ public sealed class OutpostSky
                 return 0;
             }
 
-            // Most of it falls downward, and what is over the dish has none.
-            var (left, falls) = (1 - (away / lamp.Reach), Math.Clamp(0.35f + (way.Y * Cell / Math.Max(away, 0.1f)), 0, 1));
+            // It falls downward, and least of all to the sides: over the lamp there is only what comes back from the ground.
+            var (left, falls) = (1 - (away / lamp.Reach), Math.Clamp((1.35f * way.Y * Cell / Math.Max(away, 0.1f)) - 0.12f, 0.035f, 1));
             return lamp.Power * falls * left * left / (1 + (away * away * 0.5f));
         }
     }

@@ -222,7 +222,7 @@ internal sealed partial class OutpostShell
     }
 
     /// <summary>Signs painted through a stencil on what is in the frame's xy plane: digits, a dash. They begin at x and stand on y.</summary>
-    public void Stencil(string text, float x, float y, float high, float chance)
+    public void Stencil(string text, float x, float y, float high, float chance, float z = 0)
     {
         if (level > 1)
         {
@@ -248,7 +248,7 @@ internal sealed partial class OutpostShell
             x += (sign == '-' ? 2.2f : 3.1f) * unit;
         }
 
-        Vector3 On(Vector2 p) => new(x + p.X, y + p.Y, 0);
+        Vector3 On(Vector2 p) => new(x + p.X, y + p.Y, z);
     }
 
     // A sign's strokes on a grid two wide and four high, with the gaps that a stencil has.
@@ -271,7 +271,8 @@ internal sealed partial class OutpostShell
     private Vector3[] Outline(Vector3 from, Vector3 to, float radius, float @in)
     {
         var steps = level switch { 0 => CornerSteps, 1 => 2, _ => 0 };
-        var most = 0.5f * Math.Min(to.X - from.X, to.Y - from.Y);
+        // A little of each side is left straight: two corners that met would leave an edge with no length, and so no direction.
+        var most = 0.49f * Math.Min(to.X - from.X, to.Y - from.Y);
         var round = Math.Min(radius, most);
         var own = Math.Max(round - @in, 0.001f);
         Vector2[] middles = [new(to.X - round, from.Y + round), new(to.X - round, to.Y - round), new(from.X + round, to.Y - round), new(from.X + round, from.Y + round)];

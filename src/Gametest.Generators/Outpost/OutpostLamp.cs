@@ -26,7 +26,11 @@ public enum OutpostLampSort
 /// <param name="Reach">How far, in metres.</param>
 /// <param name="Power">How strongly, against the others.</param>
 /// <param name="IsFirst">Whether it is among the few that count the most: those throw shadows, and are lit also when little is drawn.</param>
-public sealed record OutpostLamp(byte Number, OutpostLampSort Sort, Vector3 At, Vector3 Way, float Reach, float Power, bool IsFirst);
+/// <param name="Half">Half of the strip that shines, from its middle to its end; nothing for one that is round.</param>
+public sealed record OutpostLamp(byte Number, OutpostLampSort Sort, Vector3 At, Vector3 Way, float Reach, float Power, bool IsFirst, Vector3 Half = default);
+
+/// <summary>What shines on a lamp: where its light comes from, a little before its face, and half of the strip that it is.</summary>
+internal readonly record struct OutpostFace(Vector3 At, Vector3 Half);
 
 /// <summary>Where smoke or steam comes up.</summary>
 /// <param name="At">The opening.</param>

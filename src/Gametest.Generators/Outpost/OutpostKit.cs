@@ -72,8 +72,8 @@ internal static partial class OutpostKit
     }
 
     /// <summary>A lamp in a cage under a dish, on an arm out from the wall; its frame's middle is where the arm sits.</summary>
-    /// <returns>Where its light comes from.</returns>
-    public static Vector3 WallLamp(OutpostShell shell, byte number, float out_ = 0.45f)
+    /// <returns>What shines on it.</returns>
+    public static OutpostFace WallLamp(OutpostShell shell, byte number, float out_ = 0.45f)
     {
         shell.Box(new(-0.06f, -0.1f, 0), new(0.06f, 0.1f, 0.03f), OutpostStuff.Zinc, 0.006f);
         if (shell.Level < 2)
@@ -85,27 +85,16 @@ internal static partial class OutpostKit
     }
 
     /// <summary>The dish and the glass of a lamp that hangs from a point.</summary>
-    public static Vector3 Dish(OutpostShell shell, Vector3 at, byte number)
+    public static OutpostFace Dish(OutpostShell shell, Vector3 at, byte number)
     {
         var before = shell.Lamp;
         shell.Lathed([at + new Vector3(0, 0.03f, 0), at, at - new Vector3(0, 0.03f, 0), at - new Vector3(0, 0.1f, 0)], [0.03f, 0.05f, 0.09f, 0.17f], OutpostStuff.Painted, 14, true);
         shell.Lamp = number;
         shell.Lathed([at - new Vector3(0, 0.098f, 0), at - new Vector3(0, 0.03f, 0)], [0.16f, 0.085f], OutpostStuff.Zinc, 14, true, true);
-        shell.Lathed([at - new Vector3(0, 0.03f, 0), at - new Vector3(0, 0.1f, 0), at - new Vector3(0, 0.16f, 0), at - new Vector3(0, 0.185f, 0)], [0.045f, 0.062f, 0.05f, 0.012f], OutpostStuff.Lamp, 10);
+        // What shines is a lens up in the dish: one sees it from below, and from the side only the dish.
+        shell.Lathed([at - new Vector3(0, 0.055f, 0), at - new Vector3(0, 0.056f, 0)], [0.1f, 0.004f], OutpostStuff.Lamp, 14, true);
         shell.Lamp = before;
-        return Vector3.Transform(at - new Vector3(0, 0.12f, 0), shell.Frame);
-    }
-
-    /// <summary>A bare globe that hangs in a room and lights its ceiling too.</summary>
-    /// <returns>Where its light comes from.</returns>
-    public static Vector3 Globe(OutpostShell shell, Vector3 at, byte number)
-    {
-        var before = shell.Lamp;
-        shell.Rod(at + new Vector3(0, 0.02f, 0), at - new Vector3(0, 0.04f, 0), 0.035f, OutpostStuff.Zinc, 10);
-        shell.Lamp = number;
-        shell.Lathed([at - new Vector3(0, 0.035f, 0), at - new Vector3(0, 0.055f, 0), at - new Vector3(0, 0.1f, 0), at - new Vector3(0, 0.145f, 0), at - new Vector3(0, 0.165f, 0)], [0.03f, 0.055f, 0.072f, 0.05f, 0.012f], OutpostStuff.Lamp, 12);
-        shell.Lamp = before;
-        return Vector3.Transform(at - new Vector3(0, 0.1f, 0), shell.Frame);
+        return new(Vector3.Transform(at - new Vector3(0, 0.12f, 0), shell.Frame), default);
     }
 
     /// <summary>A flue of steel with a cowl.</summary>

@@ -6,8 +6,8 @@ namespace Gametest.Generators;
 internal static partial class OutpostKit
 {
     /// <summary>A lamp under a ceiling or on an arm: a long housing with fins, that lets no light upward, and its glass on the underside.</summary>
-    /// <returns>Where its light comes from.</returns>
-    public static Vector3 Bar(OutpostShell shell, Vector3 at, byte number, float wide = 0.9f)
+    /// <returns>What shines on it.</returns>
+    public static OutpostFace Bar(OutpostShell shell, Vector3 at, byte number, float wide = 0.9f)
     {
         var (half, before) = (wide / 2, shell.Lamp);
         shell.Box(at + new Vector3(-half, -0.05f, -0.08f), at + new Vector3(half, 0.02f, 0.08f), OutpostStuff.Composite, 0.015f, 0);
@@ -23,9 +23,15 @@ internal static partial class OutpostKit
         }
 
         shell.Lamp = number;
-        shell.Box(at + new Vector3(-half + 0.05f, -0.075f, -0.04f), at + new Vector3(half - 0.05f, -0.05f, 0.04f), OutpostStuff.Lamp, 0.008f, 0);
+        // Only its underside shines, up between the sides.
+        shell.Flat([at + new Vector3(-half + 0.05f, -0.055f, -0.045f), at + new Vector3(half - 0.05f, -0.055f, -0.045f), at + new Vector3(half - 0.05f, -0.055f, 0.045f), at + new Vector3(-half + 0.05f, -0.055f, 0.045f)], OutpostStuff.Lamp, new Vector2(-half + 0.05f, 0));
+        foreach (var x in new[] { -half, half - 0.05f })
+        {
+            shell.Box(at + new Vector3(x, -0.1f, -0.07f), at + new Vector3(x + 0.05f, -0.05f, 0.07f), OutpostStuff.Composite, 0.004f, 2);
+        }
+
         shell.Lamp = before;
-        return Vector3.Transform(at - new Vector3(0, 0.12f, 0), shell.Frame);
+        return new(Vector3.Transform(at - new Vector3(0, 0.12f, 0), shell.Frame), Vector3.TransformNormal(new Vector3(half - 0.05f, 0, 0), shell.Frame));
     }
 
     /// <summary>
