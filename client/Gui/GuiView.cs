@@ -45,7 +45,7 @@ public partial class GuiView : Control
         set
         {
             field = value;
-            Redraw();
+            ink.QueueRedraw();
         }
     }
 
@@ -77,7 +77,7 @@ public partial class GuiView : Control
         marksAlone = new SubViewport { TransparentBg = true, Disable3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled };
         shape.AddChild(marksAlone);
         marksLayer = Layer(DrawMarksAlone, marksAlone);
-        shaped = Layer(() => shaped.DrawRect(new Rect2(Vector2.Zero, shaped.Size), GuiStyle.ShadowOf(1)), shape);
+        shaped = Layer(() => shaped.DrawRect(new Rect2(shadowOver.Position / 2, shadowOver.Size / 2), GuiStyle.ShadowOf(1)), shape);
 
         veil = Layer(DrawVeil);
         world = new BackBufferCopy { CopyMode = BackBufferCopy.CopyModeEnum.Rect };

@@ -128,14 +128,14 @@ internal static class GuiStyle
         }
 
         void fragment() {
-            float share = mark(UV);
+            float share = mark(SCREEN_UV);
             for (int ring = 1; ring <= RINGS; ring++) {
                 float away = float(ring) / float(RINGS) * (shadow.x + 1.7 * shadow.y);
                 float fades = max(away - shadow.x, 0.0) / shadow.y;
                 float left = exp(-1.6 * fades * fades);
                 for (int i = 0; i < AROUND; i++) {
                     float turn = (float(i) + 0.5 * float(ring % 2)) * TAU / float(AROUND);
-                    share = max(share, left * mark(UV + vec2(cos(turn), sin(turn)) * away * pixel));
+                    share = max(share, left * mark(SCREEN_UV + vec2(cos(turn), sin(turn)) * away * pixel));
                 }
             }
 
