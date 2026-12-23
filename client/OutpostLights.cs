@@ -60,7 +60,8 @@ internal sealed class OutpostLights : IDisposable
     public void Set(PlaceAir air)
     {
         var isLittle = air.Scale < 0.8f;
-        RenderingServer.PositionalSoftShadowFilterSetQuality(air.Shadows);
+        // A lamp's shadow is soft of itself: the finest filter costs as much as a lamp more, and is not seen.
+        RenderingServer.PositionalSoftShadowFilterSetQuality((RenderingServer.ShadowQuality)Math.Min((int)air.Shadows, (int)RenderingServer.ShadowQuality.SoftLow));
         foreach (var (light, lamp) in lights)
         {
             light.SetMeta("wanted", lamp.IsFirst || (!isLittle && (air.Contacts || lamp.Sort != OutpostLampSort.Flood)));
@@ -101,7 +102,7 @@ internal sealed class OutpostLights : IDisposable
             : new SpotLight3D { SpotRange = lamp.Reach, SpotAngle = degrees, SpotAttenuation = 1.05f, SpotAngleAttenuation = softens };
         light.Name = $"Lamp{lamp.Number}";
         light.LightColor = colour;
-        light.LightSpecular = 0.8f;
+        light.LightSpecular = 0.5f;
         (light.ShadowBias, light.ShadowNormalBias, light.ShadowBlur) = (0.05f, 1.2f, 1.4f);
         (light.DistanceFadeEnabled, light.DistanceFadeBegin, light.DistanceFadeLength, light.DistanceFadeShadow) = (true, FadesFrom, FadesOver, 45);
         // In a room it is a little under its own globe, whose shadow would else lie over all of the ceiling.

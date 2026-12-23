@@ -237,19 +237,36 @@ void fragment() {
 		}
 		look.tone = mix(look.tone, mix(vec3(0.075, 0.062, 0.05), vec3(0.02, 0.019, 0.019), burnt), 0.9 * smoothstep(0.0, 0.6, burnt));
 		// Earth has been carried in over its rim.
-		float dirt = ramp(0.0, 0.35, 0.95 * rim - 0.42 + 0.75 * lump.z + 0.35 * fine.z);
-		look.tone = mix(look.tone, vec3(0.092, 0.074, 0.052) * (1.0 + 0.8 * fine.y), 0.86 * dirt);
+		// At the rim itself it is all earth, of the ground's own colour, and farther in it lies in tongues.
+		float dirt = ramp(0.0, 0.16, 2.0 * rim - 1.12 + 0.9 * lump.z + 0.6 * broad.w + 0.35 * fine.z);
+		if (dirt > 0.01) {
+			// Its crumbs are those of the moss, without the green.
+			Look crumbs = measured(MOSS, at.zx / 1.3, right.zx / 1.3, down.zx / 1.3, 2.2);
+			float height = crumbs.height + 0.5 * lump.y;
+			dirt *= ramp(-0.1, 0.25, height - 0.75 + dirt);
+			look.tone = mix(look.tone, vec3(0.115, 0.08, 0.051) * (0.55 + 0.9 * height), 0.96 * dirt);
+			look.bump = mix(look.bump, crumbs.bump, dirt);
+			look.shade *= mix(1.0, crumbs.shade, dirt);
+		}
 		// Two tracks of mud from the gate to the depot's door, where the crawlers go in.
 		float track = abs(tracked(at.xz) - 1.05);
 		look.tone = mix(look.tone, vec3(0.085, 0.066, 0.045) * (1.0 + 0.8 * fine.x), 0.8 * ramp(0.0, 0.3, 0.42 - track + 0.5 * lump.x + 0.3 * lump.z));
-		float weeds = ramp(0.1, 0.3, 0.9 * rim - 0.62 + 0.8 * lump.w + 0.4 * fine.w);
-		look.tone = mix(look.tone, vec3(0.062, 0.071, 0.026) * (1.0 + fine.x), 0.85 * weeds);
+		float weeds = ramp(0.1, 0.3, 0.7 * rim - 0.7 + 0.9 * lump.w + 0.4 * fine.w);
+		look.tone = mix(look.tone, vec3(0.062, 0.071, 0.026) * (1.0 + fine.x), 0.7 * weeds * (1.0 - dirt));
 #ifdef FINE
-		// It has cracked, in long lines that nobody chose; and oil has dripped on it.
-		vec4 wide = texture(chance, at.xz / 11.0 + 0.31);
-		float crack = abs(wide.z - 0.5 + 0.02 * lump.x);
-		look.tone *= 1.0 - 0.45 * smoothstep(0.0035 + 0.12 * pixel, 0.0008, crack) * (1.0 - ramp(0.012, 0.05, pixel)) * ramp(-0.05, 0.12, broad.y + 0.7 * lump.z);
-		float oil = ramp(0.02, 0.1, wide.w - 0.72 + 0.12 * fine.x);
+		// It has cracked where it is weakest: from the joint on one side of a lane over its corner to the joint on the other, or from a cup out to the nearest joint. No crack begins or ends in the open.
+		vec4 luck = vec4(cell_chance(field + 3.1), cell_chance(field + 7.7), cell_chance(field + 13.3), cell_chance(field + 19.9));
+		vec2 within = fract(lane);
+		within = mix(within, 1.0 - within, step(0.5, vec2(luck.x, fract(luck.x * 7.0)))) * LANE;
+		vec2 goes_from = vec2(0.9 + 1.7 * luck.y, 0.0);
+		vec2 goes_to = luck.w < 0.4 ? vec2(0.0, 0.8 + 1.9 * luck.z) : vec2(0.5 * LANE);
+		vec2 goes = goes_to - goes_from;
+		float gone = dot(within - goes_from, goes) / dot(goes, goes);
+		float aside = dot(within - goes_from, normalize(vec2(-goes.y, goes.x))) + 0.16 * lump.x + 0.05 * (abs(fract(gone * 5.0 + luck.x) - 0.5) - 0.25) + 0.03 * fine.y;
+		float cracked = step(luck.w, 0.62) * step(0.0, gone) * step(gone, 1.0) * (1.0 - ramp(0.012, 0.05, pixel));
+		look.tone *= 1.0 - cracked * (0.62 * smoothstep(0.005 + 0.5 * pixel, 0.001, abs(aside)) + 0.2 * smoothstep(0.07, 0.0, abs(aside)) * ramp(-0.2, 0.2, fine.z));
+		// Oil has dripped on it.
+		float oil = ramp(0.02, 0.1, broad.w - 0.24 + 0.12 * fine.x);
 		look.tone *= 1.0 - 0.5 * oil;
 #endif
 		look.rough = 0.9 - 0.2 * smoothstep(0.55, 0.95, burnt);
@@ -291,7 +308,7 @@ void fragment() {
 		steel = 0.38;
 	} else if (stuff == STEEL || stuff == BRIGHT) {
 		float brushed = texture(chance, vec2(on.x / 2.1, on.y * 5.0)).y - 0.5;
-		look = plain(vec3(0.5, 0.5, 0.49) * (1.0 + 0.5 * brushed + 0.3 * lump.x), 0.92, 0.36 + 0.25 * lump.y + 0.12 * brushed);
+		look = plain(vec3(0.5, 0.5, 0.49) * (1.0 + 0.5 * brushed + 0.1 * lump.x), 0.92, 0.4 + 0.08 * lump.y + 0.12 * brushed);
 		if (stuff == BRIGHT) {
 			// Dark where nobody touches it, and bright where they do.
 			float touched = ramp(-0.25, 0.3, lump.x + 0.6 * lump.w + 0.15);
@@ -539,14 +556,14 @@ void fragment() {
 	if (stuff == SLAB) {
 		float low_ = broad.y * 1.7 + 0.75 * lump.x + 0.07 * fine.x - 0.12 * (look.height - 0.5);
 		// First it is only dark, then it is full, and last it stands over all but the highest.
-		float stands = low_ - 0.68 + 0.68 * damp;
+		float stands = low_ - 0.74 + 0.68 * damp;
 		look.tone *= 1.0 - 0.3 * ramp(-0.2, 0.05, stands) * ramp(0.05, 0.3, damp);
 		look.rough = mix(look.rough, 0.42, ramp(-0.12, 0.05, stands) * ramp(0.05, 0.3, damp));
 		pool = ramp(0.0, 0.16, stands) * ramp(0.05, 0.3, damp) * ramp(0.9, 0.99, n.y);
 		// It is brown from what it stands on, and a skin of dust keeps it from being a mirror.
-		look.tone = mix(look.tone, look.tone * 0.4 + vec3(0.012, 0.01, 0.007), pool);
-		look.rough = mix(look.rough, mix(0.2, 0.07, raining), pool);
-		specular = mix(specular, mix(0.2, 0.34, raining), pool);
+		look.tone = mix(look.tone, look.tone * 0.42 + vec3(0.007, 0.006, 0.004), pool);
+		look.rough = mix(look.rough, mix(0.34, 0.08, raining), pool);
+		specular = mix(specular, mix(0.1, 0.34, raining), pool);
 		look.bump *= 1.0 - pool;
 		look.shade = mix(look.shade, 1.0, pool);
 		// Rings where drops fall.

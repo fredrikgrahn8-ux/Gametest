@@ -23,7 +23,8 @@ void vertex() {
 	sort = floor(COLOR.g * 255.0 + 0.5);
 	float before = dot(here, way);
 	float away = length(at);
-	float pixel = away * 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
+	// The engine turns the picture over in this matrix, so its sign says nothing.
+	float pixel = away * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 	float mist = smoothstep(0.05, 0.6, misty);
 	strip = vec2(0.0);
 	onward = vec2(0.0);
@@ -37,8 +38,10 @@ void vertex() {
 		VERTEX = seen > 0.001 ? at : vec3(0.0);
 	} else {
 		float least = UV2.y * pixel;
+		far_ = sort > DOME - 0.5 ? 0.0 : smoothstep(0.5, 1.7, least / UV2.x);
+		// From where one comes home a lamp is less than a pixel, and what the eye makes of it is more than that.
+		least *= 1.0 + 0.7 * far_;
 		float size = max(UV2.x * (0.35 + 1.1 * mist), least);
-		far_ = sort > DOME - 0.5 ? 0.0 : smoothstep(0.5, 3.0, least / UV2.x);
 		// Near by one sees nothing of a lamp from over its housing; far off there is always something that it lights.
 		seen = sort > BEACON - 0.5 ? 1.0 : sort > 0.5 && sort < 1.5 ? 0.1 + 1.3 * pow(max(before, 0.0), 5.0) : mix(smoothstep(-0.1, 0.4, before), smoothstep(-0.7, 0.3, before), far_);
 		if (sort > DOME - 0.5) {
@@ -52,7 +55,8 @@ void vertex() {
 		vec3 half_ = mat3(MODELVIEW_MATRIX) * vec3(cos(turn), 0.0, sin(turn)) * COLOR.a * 2.0;
 		strip = half_.xy / max(size, 1e-3) * (1.0 - far_);
 		onward = way.xy;
-		at += here * min(0.14, 0.3 * away);
+		// Far off its own housing must not hide what is made larger than it is.
+		at += here * min(0.14 + 1.6 * far_, 0.3 * away);
 		at.xy += UV * size;
 		VERTEX = at;
 		if (seen < 0.001) {
@@ -76,7 +80,7 @@ void fragment() {
 		vec2 off = UV - strip * clamp(dot(UV, strip) / max(dot(strip, strip), 1e-5), -1.0, 1.0);
 		float r = length(off);
 		float side = mix(0.5 + 0.5 * smoothstep(-0.3, 0.3, dot(UV, onward)), 1.0, far_);
-		core = exp(-r * r * 16.0) * 1.5 * (sort > BEACON - 0.5 ? 1.0 : far_);
+		core = exp(-r * r * 16.0) * 1.9 * (sort > BEACON - 0.5 ? 0.8 : far_);
 		shine = pow(max(1.0 - r, 0.0), 2.6) * 0.17 * side * smoothstep(1.0, 0.7, length(UV));
 	}
 	ALBEDO = mix(lamp_light, vec3(1.0, 0.86, 0.66), clamp(core, 0.0, 1.0)) * (core + shine) * seen * lit;
