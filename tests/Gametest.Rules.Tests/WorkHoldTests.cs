@@ -80,7 +80,7 @@ public class WorkHoldTests
         Assert.False(hold.HoldsOn);
     }
 
-    // A person taps F1 and lets go of F in one movement: the key is up some frames before the focus has moved.
+    // Windows lets go of every key a frame before the window says that it lost the focus; a person may do it earlier still.
     [Fact]
     public void HandedOverTheKeyMayGoUpBeforeTheControlsLeave()
     {
@@ -133,6 +133,7 @@ public class WorkHoldTests
         hold.HandOver(16);
         hold.Look(Working with { KeyDown = false }, 16);
         Assert.False(hold.Held);
+        Assert.False(hold.HoldsOn);
         hold.Look(Left, 32);
         Assert.False(hold.Held);
         Assert.False(hold.HoldsOn);
@@ -149,6 +150,29 @@ public class WorkHoldTests
         Assert.False(hold.HoldsOn);
         hold.Look(Left, 48);
         Assert.False(hold.Held);
+    }
+
+    [Fact]
+    public void HandedOverWhileASecondHandIsNeededItHoldsOn()
+    {
+        var alone = Working with { Job = Lifting with { Working = false, Pause = (byte)JobPause.SecondHand } };
+        var hold = HeldAtFirst(alone);
+        hold.HandOver(16);
+        hold.Look(alone with { KeyDown = false }, 16);
+        Assert.True(hold.HoldsOn);
+        hold.Look(alone with { Controls = false, KeyDown = false }, 32);
+        Assert.True(hold.HoldsOn);
+    }
+
+    [Fact]
+    public void HandedOverWhileItWaitsForAnotherHandTheKeyDecides()
+    {
+        var waiting = Working with { Job = AnotherHand };
+        var hold = HeldAtFirst(waiting);
+        hold.HandOver(16);
+        hold.Look(waiting with { KeyDown = false }, 16);
+        Assert.False(hold.Held);
+        Assert.False(hold.HoldsOn);
     }
 
     [Fact]

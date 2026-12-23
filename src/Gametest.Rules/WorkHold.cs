@@ -26,11 +26,11 @@ public readonly record struct WorkSeen(
 /// takes keys, so one person could not play them.
 /// </para>
 /// <para>
-/// The engine lets go of every key when a window loses the focus: on Windows just before it says so, on X11 a while
-/// after, and in neither with a frame between in which the key is up and the controls still here. So what the frame
-/// before held is what was held, and without the controls the key is not read at all. But a person who taps F1 lets go
-/// of F at once, while the other window is still taking the focus: so what is left behind is settled when the controls
-/// are handed over (<see cref="HandOver"/>), and not when they have left. Not thread-safe.
+/// The engine lets go of every key when a window loses the focus, but not at the moment it says so: on X11 a while
+/// after, and on Windows a frame before, when the application is told that it is no longer the active one. There is then
+/// a frame in which the key is up and the controls are still here. A person may let go of the key early too. So what is
+/// left behind is settled when the controls are handed over (<see cref="HandOver"/>), and not when they have left; and
+/// without the controls the key is not read at all. Not thread-safe.
 /// </para>
 /// </summary>
 public sealed class WorkHold
@@ -67,8 +67,8 @@ public sealed class WorkHold
     public bool HoldsOn { get; private set; }
 
     /// <summary>
-    /// The player hands the controls to the other window. What is held now is what is left behind: the other window takes
-    /// the focus some frames later, and a person has often let go of the work key by then.
+    /// The player hands the controls to the other window, or the application stops being the active one. What was held at
+    /// the last look is what is left behind: the controls leave some frames later, and the key may be up before that.
     /// </summary>
     /// <param name="nowMs">The time, as for <see cref="Look"/>.</param>
     public void HandOver(long nowMs)
