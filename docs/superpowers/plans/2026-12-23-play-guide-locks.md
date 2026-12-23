@@ -11,6 +11,9 @@ read. They belong to [the plan of 23 December 2026](2026-12-23-play-guide.md), w
 
 **Nothing breaks if you stop after any of them**, and nothing waits for them. Done in this order, `main` is never red.
 
+**Do it when you are not about to merge something.** Every save on `main` puts the open pull requests behind it, and the
+AI must bring them up to date before they can be merged. That is all it does to them.
+
 **On a telephone:** open this page and the links in the browser, not in GitHub's app. Every text below has a copy button
 at its top right corner: two small squares. If the editor is awkward with your thumbs, do it at the computer another day.
 
@@ -47,6 +50,9 @@ row last in the table, and the new paragraph just above "**What this costs**".
 
 ## 2. The form of a new pull request
 
+The form itself is **not filled in by hand**, neither by you nor by the AI: a program makes that part of the pull
+request from the play test's file. The text below says so to whoever opens a pull request, and shows what it looks like.
+
 1. Open [the form for editing](https://github.com/fredrikgrahn8-ux/Gametest/edit/main/.github/pull_request_template.md).
 2. Tap in the text, choose everything ("Select all"), and delete it.
 3. Copy all of this and paste it there:
@@ -54,23 +60,30 @@ row last in the table, and the new paragraph just above "**What this costs**".
 ````
 ## What the owner plays, and answers
 
-<!-- The check "owner plays" reads this section. Keep the heading as it is. Either fill it in, or delete it
-     and write one line at the top instead: "Nothing to play: <why>". -->
+<!-- This whole section is made by a program from the play test's file, plays/<number>.json. Nothing in it is written
+     or filled in by hand: a word that differs turns the check "owner plays" red. Put here everything that
+     dotnet run --project src/Gametest.PlayGuide -- section <number>
+     gives. It looks as below. With nothing to play, delete the section and write one line at the top instead:
+     "Nothing to play: <why>". -->
 
-Play on the build of this pull request (`tools/cluster.sh <number>`, `play <number>`). Answer in a comment on
-this pull request, in the form below.
+<What is played, in a few lines.>
 
-**Played from the guide:** <the link to the page>. This whole section is made from the play test's file, and not
-written by hand: `dotnet run --project src/Gametest.PlayGuide -- section <number>`.
+Sentences: sentences/<name>.feature
 
-1. **<What happens, in one line.>**
-   - Given <where the owner starts: the match, the players, the windows>.
-   - When <exactly what the owner does, or which command runs>.
-   - Then <what the owner sees when it holds>.
+**Played from the guide**, in Swedish, with every key press in order: <the link to the page>.
+
+### Start 1: `play <number> -Preset <preset>`, <what it is about>
+
+1. <What happens, in one line.>
+   - Given <where the owner starts: the match, the players, the windows>
+   - When <exactly what the owner does, or which command runs>
+   - Then <what the owner sees when it holds>
+
+**Reply form** (one comment, here; the guide fills it in):
 
 ```
-Played <date> on <machine>.
-1. holds / does not hold / not played: <what was seen>
+Played <date> on <machine>, <what>.
+1. holds / does not hold / not played: …
 ```
 
 ## What it does
@@ -91,6 +104,9 @@ would turn red. Drafts are not judged.
 1. Open [the check for editing](https://github.com/fredrikgrahn8-ux/Gametest/edit/main/.github/workflows/owner-plays.yml).
 2. Tap in the text, choose everything, and delete it.
 3. Copy all of this and paste it there. The spaces at the beginning of the lines matter: do not tidy it.
+   **Count before you save:** it is 134 lines. Line 1 begins `# The check "owner plays"`, and the last, line 134, is
+   `exit "$status"`. If the last number is another, the old text was not all gone or the new did not all come: press
+   **Cancel changes** and begin again.
 
 ````yaml
 # The check "owner plays". It reads the pull request's description, and is green only when the description

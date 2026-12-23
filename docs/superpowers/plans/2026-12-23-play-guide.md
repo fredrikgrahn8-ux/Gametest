@@ -83,6 +83,10 @@
 - The pull request's number is the file's name and stands nowhere in the file (`$PR` in a text is that number), so a file can be renamed when the number is known.
 - "Not played" is an answer beside holds and does not hold. There is one reply on a page.
 - A step that has a countdown says so before it says what to do, and what happens when it was missed. A machine holds the table and the steps to the same number of countdowns.
+- A new sentence file saved from a page is always followed by "write klart in the chat, and wait": the save puts the pull request behind `main`.
+- A step says in the file, and not only in words, whether a key that can be held ends down (`holds`) or up (`up`).
+- A play test that has been played has `played`, with the date. It is then a record, and is not held to later keys and presets.
+- Answers are kept by the sentence's words. A changed page says so, and "Börja om" clears it.
 - The list of what is ours in the hand-over (section 1) gets a row for the play guide, by the owner's hand: stop rule 6 asks for it.
 
 ## Left out
