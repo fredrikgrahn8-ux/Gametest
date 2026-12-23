@@ -323,21 +323,26 @@ internal sealed partial class PersonFigure : Node3D
             Vector3 point;
             Transform3D tool;
             float needs;
+            float turns;
             if (inHand == InHand.Torch)
             {
-                // Down the one side of what is cut out, along the bottom and up the other.
-                var (side, high) = share < 0.4f ? (-0.2f, Mathf.Lerp(1.5f, 1.08f, share / 0.4f)) : share < 0.6f ? (Mathf.Lerp(-0.2f, 0.2f, (share - 0.4f) / 0.2f), 1.08f) : (0.2f, Mathf.Lerp(1.08f, 1.5f, (share - 0.6f) / 0.4f));
+                // Down the one side of what is cut out, along the bottom and up the other; a little to the right, where the arm that has the torch does not go across the chest.
+                const float from = 0.12f;
+                const float to = 0.34f;
+                var (side, high) = share < 0.4f ? (from, Mathf.Lerp(1.5f, 1.12f, share / 0.4f)) : share < 0.6f ? (Mathf.Lerp(from, to, (share - 0.4f) / 0.2f), 1.12f) : (to, Mathf.Lerp(1.12f, 1.5f, (share - 0.6f) / 0.4f));
                 var trembles = lives * new Vector2(0.004f * Mathf.Sin(worked * 9.1f), 0.009f * Mathf.Sin(worked * 2.3f));
                 point = feet + (wall * ahead) + ((side + trembles.X) * right) + ((high + trembles.Y) * Vector3.Up);
                 tool = Held(0.6f, 0, PersonTools.Nozzle, 0.012f + (0.012f * (1 - lives)));
                 needs = 0.36f;
+                turns = Mathf.Lerp(12, 0, (side - from) / (to - from));
                 air.Burn(Burning(), ahead, now.GoesOn && works >= 1 && reach.Tool is not null, GetProcessDeltaTime());
             }
             else
             {
-                point = feet + (wall * ahead) + (0.06f * right) + (1.36f * Vector3.Up);
+                point = feet + (wall * ahead) + (0.14f * right) + (1.36f * Vector3.Up);
                 tool = Held(0.1f, lives * 0.1f * Mathf.Sin(worked * 2.1f), PersonTools.Claws, -0.012f * lives * Mathf.Max(Mathf.Sin(worked * 2.1f), 0));
                 needs = 0.28f;
+                turns = 12;
             }
 
             reach.Works = (tool, works);
@@ -357,7 +362,7 @@ internal sealed partial class PersonFigure : Node3D
             {
                 var short_ = wall - length - 0.34f;
                 var bends = Math.Clamp(Mathf.RadToDeg(Mathf.Asin(Math.Clamp(short_ / 0.5f, -0.1f, 0.75f))), -3, 40);
-                reach.Back = (Mathf.Lerp(reach.Back.Lean, bends + 5, works), 0, reach.Back.Own);
+                reach.Back = (Mathf.Lerp(reach.Back.Lean, bends + 5, works), turns * works, reach.Back.Own);
             }
         }
         else
