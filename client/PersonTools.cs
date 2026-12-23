@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Gametest.Generators;
 using Gametest.Logic.Things;
 using Gametest.Rules.Bodies;
@@ -25,6 +26,11 @@ internal sealed class PersonTools : IDisposable
     public static readonly Vector3 Nozzle = new(0.246f, 0.022f, -0.051f);
     public static readonly Vector3 Claws = new(0.196f, 0.04f, 0);
 
+    // The tube that goes on from the nozzle where the arm does not reach: a steel pipe, burnt at its end, in a collar.
+    private const float TubeMetres = 0.0085f;
+    private const float BurntMetres = 0.07f;
+    private static readonly StringName Tube = "Tube";
+
     // Where each hand is, which way its fingers go and which way its palm faces. The torch is carried by its grip and borne up under the bottle; the breaching tool by its handle, and under its fore end.
     private static readonly Dictionary<InHand, (Num.Vector3 At, Num.Vector3 Fingers, Num.Vector3 Palm)[]> Holds = new()
     {
@@ -32,7 +38,7 @@ internal sealed class PersonTools : IDisposable
         [InHand.Tool] = [(new(-0.05f, 0.1376f, 0), new(0.4f, -0.9f, -0.15f), new(0, -0.2f, -1)), (new(0.03f, 0.013f, 0), new(0.35f, 0, 1), new(0, 1, -0.15f))],
     };
 
-    private static readonly Dictionary<InHand, IReadOnlyList<Num.Vector3>> felt = [];
+    private static readonly ConcurrentDictionary<InHand, IReadOnlyList<Num.Vector3>> felt = new();
     private static readonly Dictionary<(string, InHand), Task<ToolHold>> holds = [];
 
     private readonly ImageTexture3D chance = WornSurfaces.NewChance();
@@ -40,6 +46,9 @@ internal sealed class PersonTools : IDisposable
     private readonly Material sand;
     private readonly Dictionary<InHand, ThingSurfaces> forms = [];
     private bool isGone;
+    private float wet;
+    private StandardMaterial3D? steel;
+    private StandardMaterial3D? burnt;
 
     /// <summary>Begins to work the forms out, beside the frames.</summary>
     /// <param name="sand">What the ground is drawn with; no tool has any on it.</param>
@@ -55,11 +64,34 @@ internal sealed class PersonTools : IDisposable
     {
         if (!holds.TryGetValue((who, tool), out var known))
         {
-            var form = Felt(tool);
-            holds[(who, tool)] = known = Task.Run(() => new ToolHold(Lay(right, Holds[tool][0], form), Lay(left, Holds[tool][1], form)));
+            holds[(who, tool)] = known = WorkOut(who, tool, right, left);
         }
 
         return known;
+    }
+
+    /// <summary>Where the torch burns, or the end of its tube.</summary>
+    /// <param name="tubeMetres">How long the tube is.</param>
+    public static Vector3 TipOf(float tubeMetres) => Nozzle + (tubeMetres * Vector3.Right);
+
+    /// <summary>The tube before the torch's nozzle is so long now; at nothing there is none.</summary>
+    /// <param name="torch">The node with the torch's form.</param>
+    /// <param name="metres">How long.</param>
+    public void ShowTube(Node3D torch, float metres)
+    {
+        var tube = torch.GetNodeOrNull<Node3D>(new NodePath(Tube));
+        if (metres < 0.01f)
+        {
+            tube?.Visible = false;
+            return;
+        }
+
+        tube ??= NewTube(torch);
+        tube.Visible = true;
+        var (pipe, end) = (tube.GetChild<Node3D>(0), tube.GetChild<Node3D>(1));
+        var black = Math.Min(BurntMetres, metres / 2);
+        (pipe.Position, pipe.Scale) = (new Vector3((metres - black) / 2, 0, 0), new Vector3(1, metres - black, 1));
+        (end.Position, end.Scale) = (new Vector3(metres - (black / 2), 0, 0), new Vector3(1, black, 1));
     }
 
     /// <summary>An open hand with its palm on a point: for a wall, an edge or a thing on the ground.</summary>
@@ -86,6 +118,7 @@ internal sealed class PersonTools : IDisposable
     /// <summary>How wet they are, 0 to 1.</summary>
     public void ShowWet(float wet)
     {
+        this.wet = wet;
         foreach (var form in forms.Values)
         {
             form.ShowWet(wet);
@@ -100,6 +133,8 @@ internal sealed class PersonTools : IDisposable
             form.Dispose();
         }
 
+        steel?.Dispose();
+        burnt?.Dispose();
         chance.Dispose();
         GC.KeepAlive(shaders);
     }
@@ -114,15 +149,44 @@ internal sealed class PersonTools : IDisposable
         return new HandOn(wrist, fingers, new Quaternion(Vector3.Back, 0.35f) * new Quaternion(Vector3.Up, 0.45f));
     }
 
-    private static IReadOnlyList<Num.Vector3> Felt(InHand tool)
+    /// <summary>Beside the frames. What fails is told once and is tried again the next time that a hand takes the tool.</summary>
+    private static async Task<ToolHold> WorkOut(string who, InHand tool, HandShape right, HandShape left)
     {
-        if (!felt.TryGetValue(tool, out var known))
+        try
         {
-            var parts = GearForm.Build(tool == InHand.Torch ? GearThings.CuttingTorch : GearThings.TestTool);
-            felt[tool] = known = [.. parts.SelectMany(p => p.Mesh.Indices.Select(i => new Num.Vector3(p.Mesh.Positions[3 * i], p.Mesh.Positions[(3 * i) + 1], p.Mesh.Positions[(3 * i) + 2])))];
+            return await Task.Run(() =>
+            {
+                var form = felt.GetOrAdd(tool, Felt);
+                return new ToolHold(Lay(right, Holds[tool][0], form), Lay(left, Holds[tool][1], form));
+            });
         }
+        catch (Exception e)
+        {
+            GD.PrintErr($"match: the {who}'s hands could not be closed on a tool: {e.GetType().Name}: {e.Message}");
+            holds.Remove((who, tool));
+            throw;
+        }
+    }
 
-        return known;
+    private static IReadOnlyList<Num.Vector3> Felt(InHand tool) =>
+        [.. GearForm.Build(tool == InHand.Torch ? GearThings.CuttingTorch : GearThings.TestTool).SelectMany(p => p.Mesh.Indices.Select(i => new Num.Vector3(p.Mesh.Positions[3 * i], p.Mesh.Positions[(3 * i) + 1], p.Mesh.Positions[(3 * i) + 2])))];
+
+    private Node3D NewTube(Node3D torch)
+    {
+        steel ??= new StandardMaterial3D { AlbedoColor = new Color("#6f706e"), Metallic = 0.75f, Roughness = 0.5f };
+        burnt ??= new StandardMaterial3D { AlbedoColor = new Color("#2b2b2e"), Metallic = 0.55f, Roughness = 0.65f };
+        var tube = new Node3D { Name = Tube, Position = Nozzle };
+        tube.AddChild(Round("Pipe", TubeMetres, 1, steel));
+        tube.AddChild(Round("Burnt", TubeMetres * 0.94f, 1, burnt));
+        tube.AddChild(Round("Collar", TubeMetres * 1.7f, 0.05f, burnt));
+        torch.AddChild(tube);
+        return tube;
+
+        // A cylinder of Godot's stands up; the tube lies along x.
+        static MeshInstance3D Round(string name, float metres, float length, Material material) => new()
+        {
+            Name = name, Mesh = new CylinderMesh { TopRadius = metres, BottomRadius = metres, Height = length, RadialSegments = 10, Rings = 1 }, MaterialOverride = material, RotationDegrees = new Vector3(0, 0, -90),
+        };
     }
 
     private async Task Make(InHand tool, CrateRecipe recipe)
@@ -133,6 +197,7 @@ internal sealed class PersonTools : IDisposable
             if (!isGone)
             {
                 forms[tool] = new ThingSurfaces(form, chance);
+                forms[tool].ShowWet(wet);
             }
         }
         catch (Exception e)

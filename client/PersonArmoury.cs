@@ -30,7 +30,19 @@ internal sealed class PersonArmoury : IDisposable
             made[example] = work = Task.Run(() => HandsCarbine.WorkOut(CarbineBench.Middle(), CarbineMix.Of(CarbineLibrary.Examples.First(e => e.Name == example))));
         }
 
-        var (form, held) = await work;
+        WornForm form;
+        HeldForm held;
+        try
+        {
+            (form, held) = await work;
+        }
+        catch
+        {
+            // Not kept: the next who carries it tries again.
+            made.Remove(example);
+            throw;
+        }
+
         if (isGone || !GodotObject.IsInstanceValid(parent))
         {
             return null;

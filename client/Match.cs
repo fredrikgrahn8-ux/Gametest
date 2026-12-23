@@ -159,6 +159,7 @@ public partial class Match : Node3D
     private bool padRunPressed;
     private JobNow? job;
     private ulong jobAtMs;
+    private readonly StoopsForThings stoops = new();
     private string workKey = "";
     private int lampThingId;
     private List<(int Id, CrateRecipe Recipe)> lampCarried = [];
@@ -907,8 +908,7 @@ public partial class Match : Node3D
     }
 
     /// <summary>
-    /// What this window knows that each player does, for the people of the highland's look: of the own player all of it; of another only what is told or can be seen, which is how fast he goes, whether he is down, that he
-    /// locks on this one, and that somebody works on a step of the silo who stands there.
+    /// What each player is drawn doing in the highland's look: this window says what it knows, and <see cref="PersonDeeds"/> what that means. A mark is held on to here, for the eyes and the weapon to follow.
     /// </summary>
     private void ShowDeeds()
     {
@@ -919,55 +919,24 @@ public partial class Match : Node3D
 
         var target = markHeld.Holds((long)Time.GetTicksMsec()) ? markHeld.Target : null;
         var marked = target is not null && others.TryGetValue(target.PlayerId, out var one) ? one.Node : null;
-        var step = job is null ? 0 : JobText.StepOf(job);
-        var isRepair = job?.Job == 1;
-        var steps = isRepair ? LockRepair.Steps : Silo.Steps;
-        var beside = welcome!.Silo && Silo.InReach((int)Math.Round(x * 100f), (int)Math.Round(z * 100f));
-        var works = workHeld && beside && step < steps.Count;
-        own!.Marks = marked;
-        own.Seen = new PersonSeen
+        var known = new OwnKnown
         {
-            Deed = downed ? Deed.Lies : works ? PersonBearing.OfStep(isRepair, step) : Deed.None,
-            GoesOn = works && (job?.Working ?? false),
-            Share = works ? ShareDone(steps[step]) : 0,
-            Creeps = PersonBearing.SeemsToCreep(ownShownSpeed) || (!smoke && hasControls && Input.IsActionPressed("creep")),
-            Ready = marked is not null,
-            Aims = marked is not null && target!.YourLock > 0 && ownShownSpeed < PersonBearing.CreepsBelow,
-            Load = PersonBearing.Load(carriedG),
+            Job = job, IsConnected = connection?.IsUp ?? false, HasSilo = welcome!.Silo, HoldsWork = workHeld, IsDowned = downed,
+            XCm = (int)Math.Round(x * 100f), ZCm = (int)Math.Round(z * 100f), Way = wayWanted, SinceToldMs = (long)Time.GetTicksMsec() - (long)jobAtMs,
+            Speed = ownShownSpeed, Creeps = !smoke && hasControls && Input.IsActionPressed("creep"), CarriedG = carriedG,
             Hand = toolKind switch { ThingKind.Torch => InHand.Torch, ThingKind.Tool => InHand.Tool, _ => InHand.Weapon },
+            Marks = marked is not null, Locks = target?.YourLock > 0,
         };
+        own!.Marks = marked;
+        own.Seen = PersonDeeds.OfOwn(known);
 
-        // A step that another hand keeps is kept by whoever stands still within reach.
-        var kept = Enumerable.Range(0, steps.Count).Where(i => ((job?.OthersOn ?? 0) >> i & 1) == 1).ToList();
-        foreach (var (id, (node, _, _)) in others)
+        var nodes = others.Select(o => (Id: o.Key, o.Value.Node, Told: othersTold.GetValueOrDefault(o.Key))).ToArray();
+        var seen = PersonDeeds.OfOthers(known, [.. nodes.Select(o => new OtherKnown(
+            o.Id, ground.WorldCm(o.Node.Position.X), ground.WorldCm(o.Node.Position.Z), o.Node.ShownSpeed,
+            IsDowned: o.Told?.Body == (byte)Gametest.Logic.BodyState.Downed, LocksOnYou: o.Told?.WarnPercent > 0))]);
+        for (var i = 0; i < nodes.Length; i++)
         {
-            var told = othersTold.GetValueOrDefault(id);
-            var stands = node.ShownSpeed < Gait.IdleBelow;
-            var at = (X: ground.WorldCm(node.Position.X), Z: ground.WorldCm(node.Position.Z));
-            var on = beside && stands && kept.Count > 0 && Silo.InReach(at.X, at.Z) ? kept[0] : -1;
-            if (on >= 0 && kept.Count > 1)
-            {
-                kept.RemoveAt(0);
-            }
-
-            var aims = told?.WarnPercent > 0;
-            node.Marks = aims ? own : null;
-            node.Seen = new PersonSeen
-            {
-                Deed = told?.Body == (byte)Gametest.Logic.BodyState.Downed ? Deed.Lies : on >= 0 ? PersonBearing.OfStep(isRepair, on) : Deed.None,
-                GoesOn = on >= 0,
-                Share = on >= 0 && on == step ? own.Seen.Share : 0.3,
-                Creeps = PersonBearing.SeemsToCreep(node.ShownSpeed),
-                Ready = aims,
-                Aims = aims && node.ShownSpeed < PersonBearing.CreepsBelow,
-            };
-        }
-
-        double ShareDone(JobStep now)
-        {
-            var way = job is not null && WorkWays.IsWay(job.Way) ? (WorkWay)job.Way : wayWanted;
-            var ms = ((double)(job?.TurnsIntoStep ?? 0) * TurnClock.TurnMilliseconds) + (job?.Working == true ? Time.GetTicksMsec() - Math.Min(Time.GetTicksMsec(), jobAtMs) : 0);
-            return Math.Clamp(ms / 1000 / Math.Max(now.In(way).Seconds, 1), 0, 1);
+            (nodes[i].Node.Seen, nodes[i].Node.Marks) = (seen[i], seen[i].Ready ? own : null);
         }
     }
 
@@ -1754,6 +1723,7 @@ public partial class Match : Node3D
                 AddChild(node);
                 node.ShowId(other.PlayerId);
                 node.Ground = ground;
+                land?.Clothe(node);
                 entry = (node, new Interpolator(), new GaitTracker());
                 others[other.PlayerId] = entry;
                 shownNow = true;
@@ -1923,6 +1893,7 @@ public partial class Match : Node3D
         if (pickUpDown && !pickUpWasDown)
         {
             connection?.SendReliable(new PickUp(ThingPick.NearestCrate(crates.Seen, (int)Math.Round(x * 100f), (int)Math.Round(z * 100f), PickUpReachCm, [.. carried.Select(c => c.Id)])));
+            stoops.Asked((long)Time.GetTicksMsec());
             GD.Print("match: pick up");
         }
 
@@ -1934,6 +1905,7 @@ public partial class Match : Node3D
         if (backpackKeysAct && putDownDown && !putDownWasDown)
         {
             connection?.SendReliable(new PutDown(carried.Length > 0 ? carried[0].Id : 0));
+            stoops.Asked((long)Time.GetTicksMsec());
             GD.Print("match: put down");
         }
 
@@ -2011,9 +1983,8 @@ public partial class Match : Node3D
 
     private void ShowBackpack(BackpackNow now)
     {
-        var had = carried;
         carried = now.Carried ?? [];
-        if (lastYou is not null && !had.Select(c => c.Id).ToHashSet().SetEquals(carried.Select(c => c.Id)))
+        if (stoops.Carries(carried.Select(c => c.Id), (long)Time.GetTicksMsec()))
         {
             own?.Does(PersonAct.Stoop);
         }
@@ -2454,6 +2425,7 @@ public partial class Match : Node3D
         AddChild(own);
         own.ShowId(w.PlayerId);
         own.Ground = ground;
+        land?.Clothe(own);
         if (groundReady)
         {
             PlaceBody();

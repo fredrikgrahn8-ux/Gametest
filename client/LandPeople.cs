@@ -58,6 +58,8 @@ internal sealed class LandPeople : IDisposable
             {
                 people[player] = person = PersonFigure.StandIn(player, player.Number, player.Ground, armoury, tools);
                 person.Visible = false;
+                // What was done before there was anybody to show it is over.
+                player.Forget();
             }
 
             if (!player.Visible)
@@ -71,9 +73,7 @@ internal sealed class LandPeople : IDisposable
             WorkPlace? work = null;
             if (seen.Deed is not (Deed.None or Deed.Lies))
             {
-                var off = at - silo;
-                var near = new Vector3(Math.Clamp(off.X, -SiloHalf, SiloHalf), 0, Math.Clamp(off.Z, -SiloHalf, SiloHalf));
-                work = new WorkPlace(near.DistanceTo(off with { Y = 0 }) > 0.05f ? silo + near : at + (0.7f * (silo - at).Slide(Vector3.Up).Normalized()));
+                work = WorkPlace.For(at, silo, SiloHalf);
             }
 
             var marked = player.Marks is { } other && GodotObject.IsInstanceValid(other) ? other : null;

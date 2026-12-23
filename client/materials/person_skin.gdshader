@@ -45,12 +45,12 @@ void light() {
 	float lit = max(nl, 0.0);
 	vec3 soft = pow(vec3(lit), reach);
 	// The down that all skin has catches a light from beside.
-	float down = 0.10 * pow(1.0 - nv, 4.0) * smoothstep(0.0, 0.5, nl);
+	float down = 0.10 * pow(max(1.0 - nv, 0.0), 4.0) * smoothstep(0.0, 0.5, nl);
 	DIFFUSE_LIGHT += (soft + down) * mix(0.55, 1.0, shade) * ATTENUATION * LIGHT_COLOR / PI;
 	// Dry skin, and a thin film of oil on it.
 	float k = (ROUGHNESS + 1.0) * (ROUGHNESS + 1.0) / 8.0;
 	float seen = 0.25 / ((nv * (1.0 - k) + k) * (max(nl, 0.02) * (1.0 - k) + k));
 	float shine = mix(spread(nh, ROUGHNESS), spread(nh, ROUGHNESS * 0.62), oil);
-	float fresnel = 0.028 + 0.972 * pow(1.0 - lh, 5.0);
+	float fresnel = 0.028 + 0.972 * pow(max(1.0 - lh, 0.0), 5.0);
 	SPECULAR_LIGHT += shine * seen * fresnel * lit * mix(0.3, 1.0, shade) * ATTENUATION * LIGHT_COLOR * SPECULAR_AMOUNT;
 }

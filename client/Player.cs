@@ -26,6 +26,7 @@ public partial class Player : Node3D
     private PlaceholderBody? body;
 
     private PersonAct acts;
+    private Action? undress;
 
     public void ShowId(int playerId)
     {
@@ -51,6 +52,27 @@ public partial class Player : Node3D
         var has = acts.HasFlag(act);
         acts &= ~act;
         return has;
+    }
+
+    /// <summary>What was done and not shown is forgotten.</summary>
+    internal void Forget() => acts = PersonAct.None;
+
+    /// <summary>Whether the plain body has an undersuit on (<see cref="PlainDress"/>); from the beginning it has not. Taken off, it is as it was.</summary>
+    internal bool IsClothed
+    {
+        get => undress is not null;
+        set
+        {
+            if (value && undress is null)
+            {
+                undress = PlainDress.PutOn(Body);
+            }
+            else if (!value && undress is not null)
+            {
+                undress();
+                undress = null;
+            }
+        }
     }
 
     /// <summary>Whether the plain body is what is seen, and lives; it is so from the beginning.</summary>

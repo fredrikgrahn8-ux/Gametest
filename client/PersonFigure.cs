@@ -3,9 +3,22 @@ using Godot;
 
 namespace Gametest.Client;
 
-/// <summary>Where one works: the point nearest on the thing, and the ground there.</summary>
-/// <param name="Near">The nearest place on its wall, on the ground.</param>
-internal readonly record struct WorkPlace(Vector3 Near);
+/// <summary>Where one works: a square thing, as wide both ways.</summary>
+/// <param name="Near">The place on its wall that one turns to, on the ground (<see cref="WorkReach.Place"/>).</param>
+/// <param name="Middle">Its middle.</param>
+/// <param name="Half">Half its width.</param>
+internal readonly record struct WorkPlace(Vector3 Near, Vector3 Middle, float Half)
+{
+    /// <summary>The one that is worked at by who stands here.</summary>
+    public static WorkPlace For(Vector3 stands, Vector3 middle, float half)
+    {
+        var (x, z) = WorkReach.Place(stands.X - middle.X, stands.Z - middle.Z, half);
+        return new WorkPlace(middle + new Vector3((float)x, 0, (float)z), middle, half);
+    }
+
+    /// <summary>How far it is to its wall from here and this way, or null.</summary>
+    public float? Ahead(Vector3 from, Vector3 way) => (float?)WorkReach.Ahead((from.X - Middle.X, from.Z - Middle.Z), (way.X, way.Z), Half);
+}
 
 /// <summary>What is round all of the people: the wind, and who or what is worth a look near this one.</summary>
 internal readonly record struct PersonSurroundings(Vector3 Wind, float Wet, WorkPlace? Work, Vector3? Near);
@@ -21,9 +34,9 @@ internal sealed partial class PersonFigure : Node3D
     private const float StoopSeconds = 1.15f;
     private const float PressSeconds = 0.75f;
 
-    // How far off a wall can be for the hands to be laid on it, and how near.
-    private const float FarthestWall = 1f;
-    private const float NearestWall = 0.36f;
+    // So far from the wall the torch burns; and so far from the body a tool is held that reaches nothing.
+    private const float FlameGap = 0.012f;
+    private const float HeldMetres = 0.62f;
 
     // How far the body turns from the player's own heading toward what is aimed at.
     private const float MostTurned = 1.1f;
@@ -58,6 +71,9 @@ internal sealed partial class PersonFigure : Node3D
     private PersonSeen now;
     private Transform3D? dropFrom;
     private PersonSurroundings around;
+    private HandsFor hands;
+    private float wall;
+    private float tube;
 
     /// <summary>For Godot, which wants every node to have a constructor without parameters; it is made with <see cref="StandIn"/>.</summary>
     public PersonFigure() => (air, tools, body, weapon, reach, weaponNode) = (null!, null!, null!, null!, null!, null!);
@@ -127,6 +143,8 @@ internal sealed partial class PersonFigure : Node3D
         stoop = Mathf.MoveToward(stoop, 1, step / StoopSeconds);
         press = Mathf.MoveToward(press, 1, step / PressSeconds);
         worked += now.GoesOn ? step : 0;
+        wall = around.Work is { } place ? (place.Near - GlobalPosition).Slide(Vector3.Up).Length() : 0.75f;
+        hands = WorkReach.Hands(now, wall);
 
         Lie(step, before);
         Turn(step);
@@ -148,7 +166,11 @@ internal sealed partial class PersonFigure : Node3D
             }
 
             await weapon.Take(form, example);
-            weaponNode.Visible = true;
+            // Who has left meanwhile has no hands.
+            if (IsInstanceValid(this))
+            {
+                weaponNode.Visible = true;
+            }
         }
         catch (Exception e)
         {
@@ -164,14 +186,20 @@ internal sealed partial class PersonFigure : Node3D
         if (lies != (before.Deed == Deed.Lies))
         {
             body.Posed = lies ? PlaceholderBody.Fall : null;
-            dropFrom = lies && weapon.Taken is not null ? weapon.At : null;
         }
 
-        fell = Mathf.MoveToward(fell, lies ? 1 : 0, step / (lies ? 0.75f : 0.4f));
+        // Who lay there already when this one came to be seen has not just fallen.
+        fell = lies && FramesShown == 1 ? 1 : Mathf.MoveToward(fell, lies ? 1 : 0, step / (lies ? 0.75f : 0.4f));
+        dropFrom = !lies ? null : dropFrom ?? (weapon.Taken is null ? null : fell < 1 ? weapon.At : OnGround());
         weapon.Dropped = dropFrom is { } from && lies ? (from, OnGround(), fell * fell) : null;
         if (!lies && now.Deed == Deed.Kneels != (body.Posed == PlaceholderBody.Kneel))
         {
             body.Posed = now.Deed == Deed.Kneels ? PlaceholderBody.Kneel : null;
+        }
+
+        if (FramesShown == 1 && body.Posed is not null)
+        {
+            body.PosedLongSince();
         }
 
         // On its side at the right hand, the muzzle away.
@@ -217,54 +245,48 @@ internal sealed partial class PersonFigure : Node3D
     /// <summary>What the hands have: the weapon, a tool or nothing; and what they no longer have is put away first.</summary>
     private void Take(float step)
     {
-        var up = now.Aims || now.Ready;
-        var tool = now.Deed switch { Deed.Cuts => InHand.Torch, Deed.Unlocks => InHand.Tool, Deed.None when !up => now.Hand, _ => InHand.Weapon };
-        var bare = now.Deed is Deed.Kneels or Deed.Lifts;
-        var free = now.Deed != Deed.None || tool != InHand.Weapon;
-        holds = Mathf.MoveToward(holds, free ? 0 : 1, step / (now.Deed == Deed.Lies ? 0.2f : HandsSeconds));
+        holds = Mathf.MoveToward(holds, hands.PutsWeaponAway ? 0 : 1, step / (now.Deed == Deed.Lies ? 0.2f : HandsSeconds));
         weapon.HoldOn(Mathf.SmoothStep(0, 1, holds));
         weapon.Slung = now.Deed == Deed.Lies ? weapon.Slung : 1 - holds;
         weapon.Pose = now.Aims ? HoldPose.Aiming : now.Ready ? HoldPose.Ready : HoldPose.AtRest;
         weapon.Walking = (float)Math.Clamp(now.Speed / 1.5, 0, 1);
 
         // A tool is taken when the weapon is nearly away, and let go of before it comes back.
-        var canHave = tool != InHand.Weapon && holds < 0.35f;
-        if (canHave && tool != inHand && works <= 0)
+        var canHave = hands.Takes != InHand.Weapon && holds < 0.35f;
+        if (works <= 0 && (canHave ? hands.Takes : InHand.Weapon) is var takes && takes != inHand)
         {
-            (inHand, asked) = (tool, PersonTools.Hold(body.Who.Word, tool, reach.Hands.Right, reach.Hands.Left));
+            (inHand, asked) = (takes, takes == InHand.Weapon ? null : PersonTools.Hold(body.Who.Word, takes, reach.Hands.Right, reach.Hands.Left));
         }
 
-        var has = canHave && tool == inHand && asked is { IsCompletedSuccessfully: true };
-        foreach (var (kind, node) in held)
+        var hold = asked is { IsCompletedSuccessfully: true } done ? done.Result : null;
+        var has = canHave && hands.Takes == inHand && hold is not null;
+        reach.Tool = (has || works > 0) && hold is not null && Held() is { } node ? (node, hold) : null;
+        foreach (var (kind, one) in held)
         {
-            node.Visible = (has || works > 0) && kind == inHand;
+            one.Visible = reach.Tool is not null && kind == inHand;
         }
 
-        if ((has || works > 0) && asked is { IsCompletedSuccessfully: true })
-        {
-            if (!held.TryGetValue(inHand, out var node))
-            {
-                node = new Node3D { Name = $"{inHand}", TopLevel = true };
-                if (tools.Show(node, inHand))
-                {
-                    AddChild(held[inHand] = node);
-                }
-                else
-                {
-                    node.Free();
-                    node = null;
-                }
-            }
+        works = Mathf.MoveToward(works, has && hands.Works ? 1 : 0, step / HandsSeconds);
+        palms = Mathf.MoveToward(palms, hands.Bare && holds < 0.5f ? 1 : 0, step / HandsSeconds);
+    }
 
-            reach.Tool = node is null ? null : (node, asked.Result);
-        }
-        else
+    /// <summary>The form of what the hands have, made the first time; null while it is worked out.</summary>
+    private Node3D? Held()
+    {
+        if (held.TryGetValue(inHand, out var known))
         {
-            reach.Tool = null;
+            return known;
         }
 
-        works = Mathf.MoveToward(works, has && now.Deed is Deed.Cuts or Deed.Unlocks ? 1 : 0, step / HandsSeconds);
-        palms = Mathf.MoveToward(palms, bare && holds < 0.5f ? 1 : 0, step / HandsSeconds);
+        var node = new Node3D { Name = $"{inHand}", TopLevel = true };
+        if (!tools.Show(node, inHand))
+        {
+            node.Free();
+            return null;
+        }
+
+        AddChild(held[inHand] = node);
+        return node;
     }
 
     /// <summary>The back, the hips, the shoulders and the head.</summary>
@@ -315,103 +337,138 @@ internal sealed partial class PersonFigure : Node3D
     /// <summary>The hands on what is worked, by how much of it is done.</summary>
     private void Work()
     {
-        var frame = GlobalBasis.Orthonormalized();
-        var (ahead, right) = (-frame.Z, frame.X);
-        var feet = GlobalPosition;
-        var wall = around.Work is { } place ? Math.Clamp((place.Near - feet).Slide(Vector3.Up).Length(), NearestWall, FarthestWall) : 0.75f;
-        var lives = now.GoesOn ? 1f : 0f;
         reach.Palms[0] = reach.Palms[1] = default;
-        if (works > 0)
+        var burns = false;
+        if (works <= 0)
         {
-            var share = (float)Math.Clamp(now.Share, 0, 1);
-            Vector3 point;
-            Transform3D tool;
-            float needs;
-            float turns;
-            if (inHand == InHand.Torch)
-            {
-                // Down the one side of what is cut out, along the bottom and up the other; a little to the right, where the arm that has the torch does not go across the chest.
-                const float from = 0.12f;
-                const float to = 0.34f;
-                var (side, high) = share < 0.4f ? (from, Mathf.Lerp(1.5f, 1.12f, share / 0.4f)) : share < 0.6f ? (Mathf.Lerp(from, to, (share - 0.4f) / 0.2f), 1.12f) : (to, Mathf.Lerp(1.12f, 1.5f, (share - 0.6f) / 0.4f));
-                var trembles = lives * new Vector2(0.004f * Mathf.Sin(worked * 9.1f), 0.009f * Mathf.Sin(worked * 2.3f));
-                point = feet + (wall * ahead) + ((side + trembles.X) * right) + ((high + trembles.Y) * Vector3.Up);
-                tool = Held(0.6f, 0, PersonTools.Nozzle, 0.012f + (0.012f * (1 - lives)));
-                needs = 0.36f;
-                turns = Mathf.Lerp(12, 0, (side - from) / (to - from));
-                air.Burn(Burning(), ahead, now.GoesOn && works >= 1 && reach.Tool is not null, GetProcessDeltaTime());
-            }
-            else
-            {
-                point = feet + (wall * ahead) + (0.14f * right) + (1.36f * Vector3.Up);
-                tool = Held(0.1f, lives * 0.1f * Mathf.Sin(worked * 2.1f), PersonTools.Claws, -0.012f * lives * Mathf.Max(Mathf.Sin(worked * 2.1f), 0));
-                needs = 0.28f;
-                turns = 12;
-            }
-
-            reach.Works = (tool, works);
-            Lean(needs);
-            reach.Sees = (point, reach.Sees.Weight);
-
-            Transform3D Held(float pitch, float roll, Vector3 tip, float back)
-            {
-                var basis = new Basis(ahead, Vector3.Up, right) * new Basis(Vector3.Back, pitch) * new Basis(Vector3.Right, roll);
-                return new Transform3D(basis, point - (basis * tip) - (back * ahead));
-            }
-
-            Vector3 Burning() => reach.Tool is { } has ? has.Node.GlobalTransform * PersonTools.Nozzle : point;
-
-            // The back goes as far forward as the arms need, once the tool has its length.
-            void Lean(float length)
-            {
-                var short_ = wall - length - 0.34f;
-                var bends = Math.Clamp(Mathf.RadToDeg(Mathf.Asin(Math.Clamp(short_ / 0.5f, -0.1f, 0.75f))), -3, 40);
-                reach.Back = (Mathf.Lerp(reach.Back.Lean, bends + 5, works), turns * works, reach.Back.Own);
-            }
+            reach.Works = (reach.Works.At, 0);
+        }
+        else if (inHand == InHand.Torch)
+        {
+            Burn();
+            burns = now.GoesOn && works >= 1 && reach.Tool is not null;
         }
         else
         {
-            reach.Works = (reach.Works.At, 0);
-            air.Burn(default, default, false, 0);
+            Breach();
         }
 
+        air.Burn(burns ? reach.Tool!.Value.Node.GlobalTransform * PersonTools.TipOf(tube) : default, -GlobalBasis.Z.Normalized(), burns, GetProcessDeltaTime());
         if (palms > 0 && now.Deed == Deed.Kneels)
         {
-            // One hand holds, the other turns.
-            var turns = worked * 3.1f;
-            var goes = lives * new Vector2(0.035f * Mathf.Cos(turns), 0.045f * Mathf.Sin(turns));
-            var out_ = Math.Min(wall, 0.72f) * ahead;
-            Lay(0, new PalmAt(feet + out_ + ((0.15f + goes.X) * right) + ((0.86f + goes.Y) * Vector3.Up), (ahead + (0.25f * Vector3.Up)).Normalized(), Vector3.Down), 0.85f);
-            Lay(1, new PalmAt(feet + out_ - (0.17f * right) + (0.92f * Vector3.Up), (ahead + (0.35f * right)).Normalized(), Vector3.Down), 0.75f);
-            reach.Back = (Mathf.Lerp(reach.Back.Lean, 14, palms), 0, 0.9f * palms);
-            reach.Sees = (feet + out_ + (0.86f * Vector3.Up), palms);
+            Fasten();
         }
         else if (palms > 0)
         {
-            var share = 1 - (float)(PersonBearing.LiftDown(now.Share) / PersonBearing.LiftDown(0));
-            var shakes = lives * 0.004f * Mathf.Sin(worked * 23);
-            // Under the edge of what is lifted, which is as far off as the wall is.
-            var out_ = Math.Clamp(wall - 0.02f, 0.42f, 0.78f) * ahead;
-            var high = (Mathf.Lerp(0.74f, 1.12f, share) + shakes) * Vector3.Up;
-            Lay(0, new PalmAt(feet + out_ + (0.25f * right) + high, (ahead - (0.2f * right)).Normalized(), Vector3.Up), 0.9f);
-            Lay(1, new PalmAt(feet + out_ - (0.25f * right) + high, (ahead + (0.2f * right)).Normalized(), Vector3.Up), 0.9f);
-            reach.Sees = (feet + (1.6f * ahead) + (1.25f * Vector3.Up), palms);
+            Lift();
         }
 
         if (stoop < 1)
         {
             var part = Mathf.Sin(Mathf.Pi * stoop);
-            Lay(0, new PalmAt(feet + (0.44f * ahead) + (0.1f * right) + (0.14f * Vector3.Up), (ahead + (0.6f * Vector3.Down)).Normalized(), (Vector3.Down - (0.4f * right)).Normalized()), 0.6f, Math.Min(1.6f * part, 1));
+            var (ahead, right) = Ways();
+            Lay(0, new PalmAt(GlobalPosition + (0.44f * ahead) + (0.1f * right) + (0.14f * Vector3.Up), (ahead + (0.6f * Vector3.Down)).Normalized(), (Vector3.Down - (0.4f * right)).Normalized()), 0.6f, Math.Min(1.6f * part, 1));
         }
         else if (press < 1)
         {
             // The left forefinger on what the right hand has.
             var hand = reach.Drawn.Right;
+            var (ahead, right) = Ways();
             var at = hand.Origin + (0.05f * Vector3.Up) + (0.05f * ahead) + (0.012f * Mathf.Sin(Mathf.Pi * Math.Clamp((press - 0.45f) / 0.2f, 0, 1)) * Vector3.Down);
             Lay(1, new PalmAt(at - (0.09f * right), (right + (0.35f * ahead) - (0.35f * Vector3.Up)).Normalized(), (Vector3.Down - (0.3f * ahead)).Normalized()), 0.3f, Math.Min(2.4f * Mathf.Sin(Mathf.Pi * press), 1));
         }
+    }
 
-        void Lay(int which, PalmAt at, float bent, float? strength = null) => reach.Palms[which] = (at, strength ?? palms, bent);
+    private (Vector3 Ahead, Vector3 Right) Ways()
+    {
+        var frame = GlobalBasis.Orthonormalized();
+        return (-frame.Z, frame.X);
+    }
+
+    private void Lay(int which, PalmAt at, float bent, float? strength = null) => reach.Palms[which] = (at, strength ?? palms, bent);
+
+    /// <summary>How far it is straight ahead to the wall, from so far to the right of the middle.</summary>
+    private float WallAhead(float side)
+    {
+        var (ahead, right) = Ways();
+        return Math.Max(around.Work?.Ahead(GlobalPosition + (side * right), ahead) ?? wall, (float)WorkReach.NearestMetres);
+    }
+
+    /// <summary>The torch, down the one side of what is cut out, along the bottom and up the other; a little to the right, where the arm that has the torch does not go across the chest.</summary>
+    private void Burn()
+    {
+        const float from = 0.12f;
+        const float to = 0.34f;
+        const float top = 1.5f;
+        const float bottom = 1.12f;
+        var (ahead, right) = Ways();
+        var share = (float)Math.Clamp(now.Share, 0, 1);
+        var (side, high) = share < 0.4f ? (from, Mathf.Lerp(top, bottom, share / 0.4f)) : share < 0.6f ? (Mathf.Lerp(from, to, (share - 0.4f) / 0.2f), bottom) : (to, Mathf.Lerp(bottom, top, (share - 0.6f) / 0.4f));
+        if (now.GoesOn)
+        {
+            (side, high) = (side + (0.004f * Mathf.Sin(worked * 9.1f)), high + (0.009f * Mathf.Sin(worked * 2.3f)));
+        }
+
+        var out_ = WallAhead(side);
+        var point = GlobalPosition + (out_ * ahead) + (side * right) + (high * Vector3.Up);
+        var (back, down, up, length) = WorkReach.Torch(out_, (PersonTools.Nozzle.X, PersonTools.Nozzle.Y), now.GoesOn ? FlameGap : 2 * FlameGap);
+        tube = (float)length * Mathf.SmoothStep(0, 1, works);
+        if (reach.Tool is { } torch)
+        {
+            tools.ShowTube(torch.Node, tube);
+        }
+
+        var tool = new Transform3D(new Basis(ahead, Vector3.Up, right) * new Basis(Vector3.Back, (float)up), point - ((float)back * ahead) - ((float)down * Vector3.Up) - (PersonTools.Nozzle.Z * right));
+        Hold(tool, point, Math.Min(out_, (float)WorkReach.ArmMetres), 0.36f, Mathf.Lerp(12, 0, (side - from) / (to - from)));
+    }
+
+    /// <summary>The breaching tool against the lock; or, where the arm does not reach what is worked, held in both hands before one, turned to the place and touching nothing.</summary>
+    private void Breach()
+    {
+        var (ahead, right) = Ways();
+        var lives = now.GoesOn ? 1f : 0f;
+        var isFar = wall > WorkReach.ArmMetres;
+        var (out_, high) = isFar ? (HeldMetres, now.Deed == Deed.Kneels ? 0.92f : 1.2f) : (WallAhead(0.14f), 1.36f);
+        // What touches nothing is not pressed either.
+        var (rolls, presses) = isFar ? (0.03f, 0f) : (0.1f, 0.012f);
+        var point = GlobalPosition + (out_ * ahead) + (0.14f * right) + (high * Vector3.Up);
+        var wave = lives * Mathf.Sin(worked * 2.1f);
+        var basis = new Basis(ahead, Vector3.Up, right) * new Basis(Vector3.Back, 0.1f) * new Basis(Vector3.Right, rolls * wave);
+        Hold(new Transform3D(basis, point - (basis * PersonTools.Claws) + (presses * Math.Max(wave, 0) * ahead)), isFar ? around.Work?.Near + (high * Vector3.Up) ?? point : point, out_, 0.28f, 12);
+    }
+
+    /// <summary>Both hands hold a tool there, the eyes are on the place, and the back goes as far forward as the arms need, once the tool has its length.</summary>
+    private void Hold(Transform3D tool, Vector3 sees, float out_, float length, float turns)
+    {
+        reach.Works = (tool, works);
+        var bends = Math.Clamp(Mathf.RadToDeg(Mathf.Asin(Math.Clamp((out_ - length - 0.34f) / 0.5f, -0.1f, 0.75f))), -3, 40);
+        reach.Back = (Mathf.Lerp(reach.Back.Lean, bends + 5, works), turns * works, reach.Back.Own);
+        reach.Sees = (sees, reach.Sees.Weight);
+    }
+
+    /// <summary>On a knee: one bare hand holds, the other turns.</summary>
+    private void Fasten()
+    {
+        var (ahead, right) = Ways();
+        var turns = worked * 3.1f;
+        var goes = (now.GoesOn ? 1 : 0) * new Vector2(0.035f * Mathf.Cos(turns), 0.045f * Mathf.Sin(turns));
+        var there = GlobalPosition + (Math.Clamp(wall, (float)WorkReach.NearestMetres, 0.72f) * ahead);
+        Lay(0, new PalmAt(there + ((0.15f + goes.X) * right) + ((0.86f + goes.Y) * Vector3.Up), (ahead + (0.25f * Vector3.Up)).Normalized(), Vector3.Down), 0.85f);
+        Lay(1, new PalmAt(there - (0.17f * right) + (0.92f * Vector3.Up), (ahead + (0.35f * right)).Normalized(), Vector3.Down), 0.75f);
+        reach.Back = (Mathf.Lerp(reach.Back.Lean, 14, palms), 0, 0.9f * palms);
+        reach.Sees = (there + (0.86f * Vector3.Up), palms);
+    }
+
+    /// <summary>Bare hands under the edge of what is lifted, which is as far off as the wall is.</summary>
+    private void Lift()
+    {
+        var (ahead, right) = Ways();
+        var share = 1 - (float)(PersonBearing.LiftDown(now.Share) / PersonBearing.LiftDown(0));
+        var shakes = now.GoesOn ? 0.004f * Mathf.Sin(worked * 23) : 0;
+        var there = GlobalPosition + (Math.Clamp(wall - 0.02f, 0.42f, 0.78f) * ahead) + ((Mathf.Lerp(0.74f, 1.12f, share) + shakes) * Vector3.Up);
+        Lay(0, new PalmAt(there + (0.25f * right), (ahead - (0.2f * right)).Normalized(), Vector3.Up), 0.9f);
+        Lay(1, new PalmAt(there - (0.25f * right), (ahead + (0.2f * right)).Normalized(), Vector3.Up), 0.9f);
+        reach.Sees = (GlobalPosition + (1.6f * ahead) + (1.25f * Vector3.Up), palms);
     }
 
     private void Breathe(double delta)

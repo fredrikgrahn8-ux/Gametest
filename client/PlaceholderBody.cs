@@ -27,6 +27,9 @@ public partial class PlaceholderBody : Node3D
     private const string MovesPath = "res://people/moves.res";
     private const string Transition = "Transition";
 
+    // Longer than the fall takes.
+    private const double PosedSeconds = 10;
+
     /// <summary>One knee on the ground, and the fall to the back, which one then lies on: of the two people alone.</summary>
     internal const string Kneel = "Kneel";
     internal const string Fall = "Death01";
@@ -91,6 +94,14 @@ public partial class PlaceholderBody : Node3D
             posed = value;
             tree.Set(TransitionRequest, value ?? Playing.Clip);
         }
+    }
+
+    /// <summary>What <see cref="Posed"/> says has been so for long: the body is at the clip's end at once. For who is seen for the first time.</summary>
+    internal void PosedLongSince()
+    {
+        // The first asks for the clip, the second goes past its end, where it stays.
+        tree?.Advance(0);
+        tree?.Advance(PosedSeconds);
     }
 
     /// <summary>The speed shown, in metres per second; the movement and its pace follow it from the next frame.</summary>

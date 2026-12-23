@@ -44,6 +44,7 @@ internal sealed partial class LandView : Node3D
     private LandAir? air;
     private LandThings? things;
     private LandPeople? crowd;
+    private bool hasNoPeople;
     private SiloState silo = SiloState.Closed;
     private IReadOnlyList<Resource> read = [];
     private byte[]? heights;
@@ -170,11 +171,19 @@ internal sealed partial class LandView : Node3D
         things?.ShowSilo(state);
     }
 
+    /// <summary>Whoever is seen where the highland is to be is clothed: from the first frame, and also while it is made. In the old look nobody is dressed otherwise than ever.</summary>
+    public void Clothe(Player player) => player.IsClothed = Look != LandLook.Old;
+
     /// <summary>One frame more, after the match has placed its people and its camera.</summary>
     /// <param name="people">The people who are drawn, the own player first.</param>
     /// <param name="delta">The time since the last frame.</param>
     public void Follow(IReadOnlyList<Player> people, double delta)
     {
+        foreach (var player in people)
+        {
+            Clothe(player);
+        }
+
         if (plants is null || Look == LandLook.Old)
         {
             return;
@@ -204,8 +213,29 @@ internal sealed partial class LandView : Node3D
         plants.Part(surface!.Shade(people.Where(p => p.Visible).Select(p => new StandsOn(p.Position, 0.42f, 0.55f))));
         things!.Follow();
         air!.Follow(camera.GlobalPosition, pixel);
-        crowd ??= new LandPeople(surface.Gathered);
-        crowd.Follow(people, things.Stead, light.Weather, PersonBearing.Cold(light.Night, light.Low, weather != 0), delta);
+        ShowPeople(people, surface.Gathered, things.Stead, light, delta);
+    }
+
+    /// <summary>The people. If they cannot be drawn the plain bodies are what is left, and the game with them.</summary>
+    private void ShowPeople(IReadOnlyList<Player> people, Material ground, Vector3 stead, LandLight light, double delta)
+    {
+        if (hasNoPeople)
+        {
+            return;
+        }
+
+        try
+        {
+            crowd ??= new LandPeople(ground);
+            crowd.Follow(people, stead, light.Weather, PersonBearing.Cold(light.Night, light.Low, weather != 0), delta);
+        }
+        catch (Exception e)
+        {
+            GD.PrintErr($"match: the people could not be drawn: {e.GetType().Name}: {e.Message}");
+            hasNoPeople = true;
+            crowd?.Dispose();
+            crowd = null;
+        }
     }
 
     private async Task Prepare()

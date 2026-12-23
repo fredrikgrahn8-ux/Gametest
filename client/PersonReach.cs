@@ -58,9 +58,7 @@ public partial class PersonReach : SkeletonModifier3D
     /// <summary>The tool's node, which is put where the hands are; and how the hands hold it. Null for none.</summary>
     internal (Node3D Node, ToolHold Hold)? Tool { get; set; }
 
-    /// <summary>How much the right hand has the tool, hanging at the side; and how much both work with it, there in the world.</summary>
-    internal float Carries { get; set; }
-
+    /// <summary>Where the tool is when both hands work with it, in the world, and how much they do; else it hangs in the right hand.</summary>
     internal (Transform3D At, float Weight) Works { get; set; }
 
     /// <summary>Where the bare palms are, the right and the left, how much, and how bent their fingers are.</summary>

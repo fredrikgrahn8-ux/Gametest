@@ -1,6 +1,7 @@
 using System.Globalization;
 using Gametest.Generators;
 using Gametest.Logic.Things;
+using Gametest.Logic.Work;
 using Gametest.Rules;
 using Gametest.Rules.Bodies;
 using Gametest.Rules.Protocol;
@@ -37,6 +38,9 @@ internal sealed partial class LandAlbum : Node3D
     private float[]? view;
     private int sees;
     private float turns;
+    private OwnKnown known;
+    private bool othersLie;
+    private bool othersLock;
     private WorldEnvironment world = null!;
     private DirectionalLight3D sun = null!;
     private MatchLight light = null!;
@@ -88,6 +92,7 @@ internal sealed partial class LandAlbum : Node3D
 
         if (people.Count > 0)
         {
+            TellDeeds();
             land.Follow(people, delta);
             LookAtOwn();
         }
@@ -182,25 +187,49 @@ internal sealed partial class LandAlbum : Node3D
         }
     }
 
-    /// <summary>What the own player and the other do, by the words.</summary>
+    /// <summary>What the own player and the other do, by the words. It is told as the server would tell it, and <see cref="PersonDeeds"/> makes of it what it makes of it in a match: from too far off nobody works.</summary>
     private void Do(string[] words)
     {
         sees = words.Contains("other") ? 1 : 0;
         view = Given(words, "view")?.Split(',').Select(n => (float)Number(n)).ToArray();
         camera.Fov = view?.Length > 4 ? view[4] : 75;
         turns = Mathf.DegToRad((float)Number(Given(words, "turn") ?? "0"));
-        for (var i = 0; i < people.Count; i++)
+        var (own, other) = (Told("does"), Told("other"));
+        var step = Step(own.Deed) ?? Step(other.Deed);
+        var told = step == Step(own.Deed) ? own : other;
+        var isUp = words.Contains("ready") || words.Contains("aims");
+        known = new OwnKnown
         {
-            var one = people[i];
-            var does = Given(words, i == 0 ? "does" : "other")?.Split(',');
-            one.Seen = new PersonSeen
-            {
-                Deed = does is null ? Deed.None : Enum.Parse<Deed>(does[0]), Share = does is null ? 0 : Number(does[1]), GoesOn = does is null || does[2] == "1", Creeps = words.Contains("creeps"), Ready = words.Contains("ready"),
-                Aims = words.Contains("aims"), Load = Number(Given(words, "load") ?? "0"), Hand = Given(words, "tool") is { } tool ? Enum.Parse<InHand>(tool) : InHand.Weapon,
-            };
+            Job = step is not { } on ? null : new JobNow((byte)on, (int)(told.Share * Silo.Steps[on].In(WorkWay.Safe).Seconds * 1000 / TurnClock.TurnMilliseconds), told.GoesOn, 0, Step: (byte)on, OthersOn: (byte)(Step(other.Deed) is { } kept ? 1 << kept : 0)),
+            IsConnected = true, HasSilo = true, HoldsWork = Step(own.Deed) is not null, IsDowned = own.Deed == Deed.Lies, Creeps = words.Contains("creeps"),
+            CarriedG = (int)(Number(Given(words, "load") ?? "0") * PersonBearing.MostKilograms * 1000), Hand = Given(words, "tool") is { } tool ? Enum.Parse<InHand>(tool) : InHand.Weapon,
+            Marks = isUp, Locks = words.Contains("aims"),
+        };
+        (othersLie, othersLock) = (other.Deed == Deed.Lies, isUp);
+        Go(Number(Given(words, "speed") ?? "0"));
+        TellDeeds();
+        if (people[0].Seen.Deed != own.Deed || (people.Count > 1 && people[1].Visible && people[1].Seen.Deed != other.Deed))
+        {
+            GD.PrintErr($"land: {words[0]}: nobody could be drawn at that in a match: {people[0].Seen.Deed}, {people.ElementAtOrDefault(1)?.Seen.Deed}");
         }
 
-        Go(Number(Given(words, "speed") ?? "0"));
+        (Deed Deed, double Share, bool GoesOn) Told(string name) => Given(words, name)?.Split(',') is { } does ? (Enum.Parse<Deed>(does[0]), Number(does[1]), does[2] == "1") : default;
+
+        static int? Step(Deed deed) => deed switch { Deed.Cuts => 0, Deed.Unlocks => 1, Deed.Kneels => 2, Deed.Lifts => 3, _ => null };
+    }
+
+    /// <summary>What each is drawn doing, as in a match.</summary>
+    private void TellDeeds()
+    {
+        var own = people[0];
+        known = known with { XCm = ground.WorldCm(own.Position.X), ZCm = ground.WorldCm(own.Position.Z), Speed = own.ShownSpeed };
+        own.Seen = PersonDeeds.OfOwn(known);
+        var others = people.Skip(1).Where(p => p.Visible).ToArray();
+        var seen = PersonDeeds.OfOthers(known, [.. others.Select(p => new OtherKnown(p.Number, ground.WorldCm(p.Position.X), ground.WorldCm(p.Position.Z), p.ShownSpeed, othersLie && p == people[1], othersLock))]);
+        for (var i = 0; i < others.Length; i++)
+        {
+            others[i].Seen = seen[i];
+        }
     }
 
     /// <summary>All walk ahead at this speed from now on.</summary>
