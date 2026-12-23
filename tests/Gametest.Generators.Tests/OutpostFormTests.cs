@@ -67,7 +67,7 @@ public class OutpostFormTests
     public void EachLevelIsLessThanHalfOfTheOneBefore()
     {
         int[] triangles = [.. Levels.Select(l => l.Pieces.Sum(p => p.Mesh.Triangles))];
-        Assert.InRange(triangles[0], 20_000, 260_000);
+        Assert.InRange(triangles[0], 20_000, 520_000);
         Assert.True(triangles[1] < triangles[0] / 2, $"{triangles[1]} of {triangles[0]}");
         Assert.True(triangles[2] < triangles[1] / 2, $"{triangles[2]} of {triangles[1]}");
         Assert.All(Levels, l => Assert.Equal(Levels[0].Pieces.Select(p => p.Key), l.Pieces.Select(p => p.Key)));
