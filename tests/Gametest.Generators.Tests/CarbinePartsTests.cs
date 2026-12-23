@@ -90,6 +90,9 @@ public class CarbinePartsTests
         "feed-drum",
         "feed-rack",
         "feed-pair",
+        "feed-tray",
+        "feed-screw",
+        "feed-strips",
         "grip-upright",
         "grip-cord",
         "grip-guarded",
@@ -196,7 +199,7 @@ public class CarbinePartsTests
     [Fact]
     public void APartIsMadeOfAsManyTrianglesWhateverTheRecipe()
     {
-        string[] counted = ["rack cartridges", "rack bullets"];
+        string[] counted = ["rack cartridges", "rack bullets", "tray cartridges", "tray bullets"];
         static int Triangles(Mesh mesh) => mesh.Indices.Length / 3;
         Assert.All(CarbineLibrary.All, part => Assert.Single(CarbineMixes.ShapesOf(part.Slot).Select(recipe => string.Join(", ", part.Build(new CarbineLayout(recipe))
             .Select(b => $"{b.Name} {(counted.Contains(b.Name) ? string.Join('/', MeshGeometry.Pieces(b.Mesh).Select(Triangles).Distinct()) : Triangles(b.Mesh))}"))).Distinct()));

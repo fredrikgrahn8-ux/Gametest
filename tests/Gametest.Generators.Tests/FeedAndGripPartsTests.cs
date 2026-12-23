@@ -27,7 +27,8 @@ public class FeedAndGripPartsTests
             var fit = new CarbineFit(frame, frame.Range.Usual);
             foreach (var part in CarbineLibrary.All.Where(p => p.Slot is CarbineSlot.Feed or CarbineSlot.Grip))
             {
-                Assert.All(CarbineLibrary.All.Where(p => p.Slot != part.Slot), other => Assert.Null(fit.WhyNot(CarbineLibrary.Standard.With(part).With(other))));
+                Assert.All(CarbineLibrary.All.Where(p => p.Slot != part.Slot), other => Assert.Equal(
+                    part.Key == "feed-tray" && other.Key == "sight-telescope" ? "the telescope is in the way of the top tray" : null, fit.WhyNot(CarbineLibrary.Standard.With(part).With(other))));
             }
         }
     }
@@ -148,4 +149,52 @@ public class FeedAndGripPartsTests
             Assert.Equal(asked.feed.Feeding!.KeepsItsLength, least == usual);
             Assert.Equal(asked.feed.Feeding.KeepsItsLength, least == most);
         });
+
+    /// <summary>From above every cartridge in the tray is seen, and one lies half turned in the round end; and all of it is under the line of sight.</summary>
+    [Fact]
+    public void TheTrayIsSeenIntoFromAboveAndLiesUnderTheLineOfSight()
+    {
+        foreach (var (frame, size) in Asked)
+        {
+            var bodies = Bodies(frame, size, "feed-tray").Where(b => b.Key.StartsWith("tray", StringComparison.Ordinal)).ToDictionary(b => b.Key, b => Solid(b.Value));
+            var cases = MeshGeometry.Pieces(Bodies(frame, size, "feed-tray")["tray cartridges"].Mesh).Select(p => new MeshGeometry.Solid(p)).ToArray();
+            Assert.Single(cases, c => c.Box.Max.X - c.Box.Min.X > 25 * Millimetre && c.Box.Max.Z - c.Box.Min.Z > 25 * Millimetre);
+            Assert.All(cases, one => Assert.Contains(Enumerable.Range(1, 9), step =>
+            {
+                var at = Vector3.Lerp(one.Box.Min, one.Box.Max, step / 10f) with { Y = 1 };
+                float First(MeshGeometry.Solid solid) => MeshGeometry.Crossings(solid, at, -Vector3.UnitY).DefaultIfEmpty(9).Min();
+                return First(one) < 9 && bodies.All(b => b.Key == "tray cartridges" || First(b.Value) > First(one));
+            }));
+            Assert.True(bodies.Values.Max(b => b.Box.Max.Y) * 1000 < frame.Layout(size).Top + 30, $"it stands high: {size}");
+            Assert.True(bodies["tray hook"].Box.Max.X * 1000 < frame.Layout(size).Measures.SupportHand.X + 12, $"the hook is under the thumb: {size}");
+        }
+    }
+
+    /// <summary>The tube is closed, and ends well behind the hand at the handguard, whose point is where it was.</summary>
+    [Fact]
+    public void TheScrewIsClosedAndLeavesTheHandItsPlace()
+    {
+        foreach (var (frame, size) in Asked)
+        {
+            var (bodies, m) = (Bodies(frame, size, "feed-screw"), frame.Layout(size));
+            Assert.DoesNotContain(bodies.Values, b => b.Treatment == Treatment.Brass);
+            Assert.True(Solid(bodies["screw cap"]).Box.Max.X * 1000 < m.Measures.SupportHand.X - 50, $"the cap is at the hand: {size}");
+        }
+    }
+
+    /// <summary>Three strips wait on the right, one is on its way under the receiver, and one with empty cases has come out on the left: five in each.</summary>
+    [Fact]
+    public void ThreeStripsWaitOneGoesThroughAndOneIsSpent()
+    {
+        foreach (var (frame, size) in Asked)
+        {
+            var bodies = Bodies(frame, size, "feed-strips");
+            MeshGeometry.Solid[] Pieces(string name) => [.. MeshGeometry.Pieces(bodies[name].Mesh).Select(p => new MeshGeometry.Solid(p))];
+            Assert.Equal((15, 15, 10, 5), (Pieces("waiting cartridges").Length, Pieces("waiting bullets").Length, Pieces("strip cartridges").Length, Pieces("strip bullets").Length));
+            Assert.All(Pieces("waiting cartridges"), c => Assert.True(c.Box.Min.Z > 20 * Millimetre));
+            // The empty ones have no bullet, and most of them are out from under the weapon.
+            Assert.Equal(5, Pieces("strip cartridges").Count(c => c.Box.Max.Z < Pieces("strip bullets").Min(b => b.Box.Min.Z)));
+            Assert.True(Solid(bodies["spent strip"]).Box.Min.Z < -60 * Millimetre && Solid(bodies["strip pusher"]).Box.Max.Z > 100 * Millimetre);
+        }
+    }
 }
