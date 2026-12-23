@@ -29,6 +29,11 @@ const float windy = 1.0;
 uniform sampler2D marks : filter_linear, repeat_disable;
 uniform float marked = 0.0;
 const float MARKS_METRES = 64.0;
+#ifdef LAND
+// The same round what is built on the ground besides the silo (LandPlace): its middle, and 1 when there is such a place.
+uniform sampler2D place_marks : filter_linear, repeat_disable, hint_default_black;
+uniform vec3 place_at = vec3(0.0);
+#endif
 
 // Where a place on the ground is on the maps that cover all of it.
 vec2 land_at(vec2 place) {

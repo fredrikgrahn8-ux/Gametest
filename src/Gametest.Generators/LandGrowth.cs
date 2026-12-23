@@ -25,6 +25,9 @@ public sealed class LandGrowth
     // Nothing lies this near the silo's middle, nor in the wheel tracks.
     private const double SiloMetres = 4.6;
 
+    // How far a tuft reaches from its root.
+    private const double TuftMetres = 0.12;
+
     // Along the way someone has laid stones on each other, knee-high and no higher, so often and so far to its side.
     private const double PileEvery = 137;
     private const double PileAside = 2.4;
@@ -33,25 +36,27 @@ public sealed class LandGrowth
     private readonly HighlandCover cover;
     private readonly HighlandField chance;
     private readonly int seed;
+    private readonly IReadOnlyList<LandPlace> places;
 
     /// <summary>What grows on this ground.</summary>
     /// <param name="ground">The ground.</param>
     /// <param name="cover">What is seen of it.</param>
     /// <param name="chance">The fields of chance.</param>
     /// <param name="seed">The seed.</param>
-    public LandGrowth(IHighlandLie ground, HighlandCover cover, HighlandField chance, int seed) =>
-        (this.ground, this.cover, this.chance, this.seed) = (ground, cover, chance, seed);
+    /// <param name="places">What is built on it besides the silo; nothing grows or lies in that.</param>
+    public LandGrowth(IHighlandLie ground, HighlandCover cover, HighlandField chance, int seed, IReadOnlyList<LandPlace>? places = null) =>
+        (this.ground, this.cover, this.chance, this.seed, this.places) = (ground, cover, chance, seed, places ?? []);
 
     /// <summary>The grass of a cell, whose number is how many cells it is east and north of the middle; null where none grows.</summary>
     public HighlandTufts? Grass(int east, int north, bool isTall, LandRichness how) =>
-        HighlandGrass.SowCell(ground, cover, chance, east * HighlandGrass.CellMetres, north * HighlandGrass.CellMetres, new HighlandSward(isTall, isTall ? how.TallStep : how.ShortStep, HighestMetres), Number(east, north, isTall ? 1 : 0));
+        HighlandGrass.SowCell(ground, cover, chance, east * HighlandGrass.CellMetres, north * HighlandGrass.CellMetres, new HighlandSward(isTall, isTall ? how.TallStep : how.ShortStep, HighestMetres), Number(east, north, isTall ? 1 : 0), Room(east, north));
 
     /// <summary>The gravel of a cell at one's feet.</summary>
     public IEnumerable<HighlandPebbles> Gravel(int east, int north)
     {
         var number = Number(east, north, 2);
         return Enumerable.Range(0, HighlandGravel.Sorts)
-            .Select(sort => HighlandGravel.LayCell(ground, cover, east * HighlandGravel.CellMetres, north * HighlandGravel.CellMetres, HighlandGravel.ShapeOf(HighlandStone.Chance(number, 31), sort), sort, number + sort))
+            .Select(sort => HighlandGravel.LayCell(ground, cover, east * HighlandGravel.CellMetres, north * HighlandGravel.CellMetres, HighlandGravel.ShapeOf(HighlandStone.Chance(number, 31), sort), sort, number + sort, Room(east, north)))
             .OfType<HighlandPebbles>();
     }
 
@@ -69,10 +74,18 @@ public sealed class LandGrowth
     /// <summary>A number of its own for each cell and sort.</summary>
     private int Number(int east, int north, int sort) => (int)WearNoise.Mixed((((uint)east * 73_856_093u) ^ ((uint)north * 19_349_663u)) + ((uint)sort * 83_492_791u) + (uint)seed);
 
-    private static bool IsFree(double x, double z, double reach)
+    /// <summary>Where there is room for a tuft or a pebble in a cell of theirs; null where there is everywhere.</summary>
+    private Func<double, double, bool>? Room(int east, int north)
+    {
+        const double cell = HighlandGrass.CellMetres;
+        var near = places.Where(p => !p.HasRoom((east + 0.5) * cell, (north + 0.5) * cell, 0.75 * cell)).ToArray();
+        return near.Length == 0 ? null : (x, z) => near.All(p => p.HasRoom(x, z, TuftMetres));
+    }
+
+    private bool IsFree(double x, double z, double reach)
     {
         var (dx, dz) = (x - LandWay.Silo.X, z - LandWay.Silo.Z);
-        return (dx * dx) + (dz * dz) > (SiloMetres + reach) * (SiloMetres + reach) && Math.Abs(LandWay.From(x, z) - HighlandTracks.HalfGauge) > reach + 0.35;
+        return (dx * dx) + (dz * dz) > (SiloMetres + reach) * (SiloMetres + reach) && Math.Abs(LandWay.From(x, z) - HighlandTracks.HalfGauge) > reach + 0.35 && places.All(p => p.HasRoom(x, z, reach));
     }
 
     /// <summary>One cell of stones while it is laid.</summary>
@@ -111,7 +124,7 @@ public sealed class LandGrowth
         {
             var bare = land.cover.At(x, z).Granite;
             var size = (0.6 + (0.75 * Chance(n, 2))) * (0.55 + (0.45 * bare));
-            if (bare > 0.35 && IsFree(x, z, size))
+            if (bare > 0.35 && land.IsFree(x, z, size))
             {
                 Put(x, z, new((float)size, (float)(size * (0.4 + (0.3 * Chance(n, 3)))), (float)(size * 0.85)), 0.55, n, n % 2, (0.7 + (0.5 * (Chance(n, 4) - 0.5)), 0.05 * (Chance(n, 5) - 0.5), 0.05 * (Chance(n, 6) - 0.5)), 0);
             }
@@ -134,7 +147,7 @@ public sealed class LandGrowth
             for (var i = (int)Math.Ceiling(west / PileEvery); i * PileEvery < west + StoneCellMetres; i++)
             {
                 var (x, z) = (i * PileEvery, LandWay.At(i * PileEvery) + PileAside);
-                if ((int)Math.Floor(z / StoneCellMetres) != north || !IsFree(x, z, 0.4))
+                if ((int)Math.Floor(z / StoneCellMetres) != north || !land.IsFree(x, z, 0.4))
                 {
                     continue;
                 }
@@ -165,7 +178,7 @@ public sealed class LandGrowth
 
         private void Lay(double x, double z, double size, double sunk, int n, double red)
         {
-            if (!IsFree(x, z, size))
+            if (!land.IsFree(x, z, size))
             {
                 return;
             }

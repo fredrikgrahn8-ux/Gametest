@@ -41,6 +41,7 @@ internal sealed partial class LandView : Node3D
     private LandPlants? plants;
     private LandAir? air;
     private LandThings? things;
+    private Func<HighlandField, IReadOnlyList<LandPlace>>? built;
     private readonly LandClothes clothes = new();
     private SiloState silo = SiloState.Closed;
     private IReadOnlyList<Resource> read = [];
@@ -82,6 +83,12 @@ internal sealed partial class LandView : Node3D
 
     /// <summary>And what the match draws on the ground, which is to be seen where grass grows too.</summary>
     public void Meet(TraceView traces, BorderView border) => lying = (traces, border);
+
+    /// <summary>
+    /// And what is built on its ground besides the silo: grass, gravel and stones keep out of it, and the ground shows what has happened round it. Called once, before the ground is there.
+    /// </summary>
+    /// <param name="places">Gives the places from the land's own fields of chance; it is asked once, beside the frames.</param>
+    public void Leave(Func<HighlandField, IReadOnlyList<LandPlace>> places) => built = places;
 
     /// <summary>Everything made for it goes with it, also what is on its way.</summary>
     public override void _ExitTree()
@@ -221,7 +228,7 @@ internal sealed partial class LandView : Node3D
                 () =>
                 {
                     var field = new HighlandField(LandWork.Seed);
-                    return (field, LandWork.Of(bytes, step, west, field, given));
+                    return (field, LandWork.Of(bytes, step, west, field, built?.Invoke(field) ?? [], given));
                 }, given);
             read = await PlaceRocks.Read(GetTree(), given);
             var (made, all) = await working;
@@ -236,6 +243,11 @@ internal sealed partial class LandView : Node3D
             maps.TellAll("land", new Vector3((float)land.Middle, (float)land.Middle, (float)land.Half));
             maps.TellAll("stead", new Vector2((float)LandWay.Silo.X, (float)LandWay.Silo.Z));
             maps.Take(work.Marks, work.Traces, work.Hills, land.Heights);
+            if (work.Place is { } place)
+            {
+                maps.TakePlace(new Vector2((float)place.Middle.X, (float)place.Middle.Z), place.Marks);
+            }
+
             light = new LandLight(this, world, sun, camera, maps);
             surface = new LandSurface(this, ground, work, maps);
             GD.Print(string.Create(CultureInfo.InvariantCulture, $"match: the highland was worked out in {clock.Elapsed.TotalSeconds:0.0} s"));

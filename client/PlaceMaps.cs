@@ -15,6 +15,7 @@ internal sealed class PlaceMaps : IDisposable
     private readonly ImageTexture sunlit;
     private ImageTexture? marks;
     private ImageTexture? traces;
+    private ImageTexture? placeMarks;
     private ImageTexture? high;
     private (Vector2 Gone, float Take, float Here) clouds = (Vector2.Zero, 0, 1);
     private HighlandShade? hills;
@@ -71,6 +72,17 @@ internal sealed class PlaceMaps : IDisposable
 
         hills = ground;
         _ = Follow();
+    }
+
+    /// <summary>What has happened round something that is built on the match's ground besides the silo.</summary>
+    /// <param name="middle">Its middle.</param>
+    /// <param name="happened">As <see cref="HighlandMarks"/>' bytes.</param>
+    public void TakePlace(Vector2 middle, byte[] happened)
+    {
+        using var image = Image.CreateFromData(HighlandMarks.Size, HighlandMarks.Size, false, Image.Format.Rgba8, happened);
+        placeMarks = ImageTexture.CreateFromImage(image);
+        TellAll("place_marks", placeMarks);
+        TellAll("place_at", new Vector3(middle.X, middle.Y, 1));
     }
 
     /// <summary>Lets a material read them, now and when they change.</summary>
@@ -144,6 +156,7 @@ internal sealed class PlaceMaps : IDisposable
         sunlit.Dispose();
         marks?.Dispose();
         traces?.Dispose();
+        placeMarks?.Dispose();
         high?.Dispose();
     }
 

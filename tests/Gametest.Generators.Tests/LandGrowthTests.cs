@@ -117,6 +117,49 @@ public class LandGrowthTests
         Assert.InRange(piles, 18, 20);
     }
 
+    /// <summary>A house where the grass is at its thickest and stones lie: nothing of either is in it, and all that is outside is as it was.</summary>
+    [Fact]
+    public void WhatIsBuiltIsLeftFree()
+    {
+        const double middleX = -1850;
+        const double middleZ = 330;
+        static double Away(double x, double z) => Math.Max(Math.Abs(x - middleX) - 9, Math.Abs(z - middleZ) - 6);
+        var built = new LandGrowth(World, Cover, Chance, HighlandGround.TrialSeed, [new LandPlace((middleX, middleZ), 9, Away)]);
+        IEnumerable<(double X, double Z)> Stood(LandGrowth growth, double cell, int reach, Func<LandGrowth, int, int, IEnumerable<(double X, double Z)>> of) =>
+            from i in Enumerable.Range(-reach, (2 * reach) + 1)
+            from k in Enumerable.Range(-reach, (2 * reach) + 1)
+            from one in of(growth, (int)Math.Floor(middleX / cell) + i, (int)Math.Floor(middleZ / cell) + k)
+            select one;
+        static IEnumerable<(double X, double Z)> Placed(float[] numbers, int each) => Enumerable.Range(0, numbers.Length / each).Select(i => ((double)numbers[(i * each) + 3], (double)numbers[(i * each) + 11]));
+        foreach (var (cell, reach, of) in new (double, int, Func<LandGrowth, int, int, IEnumerable<(double X, double Z)>>)[]
+        {
+            (HighlandGrass.CellMetres, 4, (g, e, n) => g.Grass(e, n, false, Rich) is { } tufts ? Placed(tufts.Numbers, HighlandTufts.NumbersEach) : []),
+            (HighlandGrass.CellMetres, 4, (g, e, n) => g.Gravel(e, n).SelectMany(p => Placed(p.Numbers, HighlandRockGroup.NumbersEach))),
+            (LandGrowth.StoneCellMetres, 1, (g, e, n) => g.Stones(e, n).Groups.SelectMany(p => Placed(p.Numbers, HighlandRockGroup.NumbersEach))),
+        })
+        {
+            var (before, now) = (Stood(Growth, cell, reach, of).ToHashSet(), Stood(built, cell, reach, of).ToHashSet());
+            Assert.Contains(before, p => Away(p.X, p.Z) < 0);
+            Assert.DoesNotContain(now, p => Away(p.X, p.Z) < 0);
+            Assert.Equal(before.Where(p => Away(p.X, p.Z) > 2).Order(), now.Where(p => Away(p.X, p.Z) > 2).Order());
+        }
+    }
+
+    [Fact]
+    public void WhatHasHappenedRoundAPlaceIsSeenThereAndNowhereElse()
+    {
+        var place = new LandPlace((-1850, 330), 10, (_, _) => 1, new Trodden());
+        var all = place.Among(new LandHappened(new HighlandMarks(Chance, HighlandYard.Match), Chance));
+        Assert.Equal(1, all.At(-1845, 330).Bare, 0.001);
+        Assert.Equal(0, all.At(-1855, 330).Bare, 0.001);
+        Assert.Equal(0, all.At(-1835, 330).Bare, 0.001);
+        var bytes = place.Bytes()!;
+        byte Shown(double x, double z) => bytes[4 * (((int)((z + 64) * 8) * HighlandMarks.Size) + (int)((x + 64) * 8))];
+        Assert.Equal((255, 0, 0), (Shown(5, 0), Shown(-5, 0), Shown(15, 0)));
+        Assert.Null((place with { Happened = null }).Bytes());
+        Assert.Equal(all.At(LandWay.Silo.X + 3, LandWay.Silo.Z), new LandHappened(new HighlandMarks(Chance, HighlandYard.Match), Chance).At(LandWay.Silo.X + 3, LandWay.Silo.Z));
+    }
+
     [Fact]
     public void ACellIsTheSameEachTimeAndNotAsTheNext()
     {
@@ -140,5 +183,11 @@ public class LandGrowthTests
 
         Assert.NotEmpty(HighlandBanks.Build(stead, Chance, HighlandYard.Match).Indices);
         Assert.NotEmpty(HighlandDebris.Build(stead, 7, HighlandYard.Match).Mesh.Indices);
+    }
+
+    /// <summary>Bare to the east of its own middle.</summary>
+    private sealed class Trodden : IHighlandHappened
+    {
+        public HighlandMark At(double x, double z) => new(x > 0 ? 1 : 0, 0, 0, 0);
     }
 }
