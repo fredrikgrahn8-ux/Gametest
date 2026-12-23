@@ -71,6 +71,7 @@ public partial class TargetView : VBoxContainer
     private WearSlider wearSlider = null!;
     private HBoxContainer formSwitch = null!;
     private MixPickers pickers = null!;
+    private Label refusal = null!;
     private Button familyButton = null!;
     private MixLine mixLine = null!;
     private SubViewportContainer view = null!;
@@ -192,7 +193,7 @@ public partial class TargetView : VBoxContainer
     /// <summary>
     /// Shows the recipe's two carbines, today's in <paramref name="style"/>, in place of those shown; of another weapon than a carbine only the target. The camera
     /// follows their size, in or out, unless it has been zoomed or moved by hand. While the family is shown it is that
-    /// one that follows the recipe.
+    /// one that follows the recipe. A target whose parts cannot be together in these measures is not made: the last that could be stays, and the reason is told.
     /// </summary>
     public void ShowCarbines(CarbineRecipe recipe, CarbineStyle style)
     {
@@ -201,7 +202,13 @@ public partial class TargetView : VBoxContainer
         if (showsFamily)
         {
             stale = true;
+            refusal.Hide();
             family.Show(recipe, wear, daylight);
+            return;
+        }
+
+        if (IsRefused())
+        {
             return;
         }
 
@@ -219,6 +226,17 @@ public partial class TargetView : VBoxContainer
 
         todaysPoints = TargetScene.Corners(todays.Select(p => p.Mesh));
         ShowMix();
+    }
+
+    /// <summary>Whether the mix cannot be in these measures, and tells why.</summary>
+    private bool IsRefused()
+    {
+        var why = mix.WhyNot(recipe);
+        refusal.Text = $"This cannot be made: {why}.";
+        refusal.Visible = why is not null;
+        // To be built when it can be again.
+        stale |= why is not null;
+        return why is not null;
     }
 
     /// <summary>Builds the target of this mix, in place of the one that is shown; today's carbine stays.</summary>
@@ -313,9 +331,12 @@ public partial class TargetView : VBoxContainer
             WeaponSwitched?.Invoke();
             ShowCarbines(recipe, style);
         }
-        else if (!sameParts || target is null)
+        else if (!sameParts || stale || target is null)
         {
-            ShowMix();
+            if (!IsRefused())
+            {
+                ShowMix();
+            }
         }
         else
         {
@@ -386,7 +407,7 @@ public partial class TargetView : VBoxContainer
         lines.AddThemeConstantOverride("separation", 6);
         margin.AddChild(lines);
 
-        pickers = new MixPickers(mix);
+        pickers = new MixPickers(mix, () => recipe);
         pickers.Picked += Use;
         pickers.Surprised += Surprise;
         familyButton = new Button { Text = "family", ToggleMode = true, SizeFlagsVertical = SizeFlags.ShrinkEnd };
@@ -396,6 +417,10 @@ public partial class TargetView : VBoxContainer
 
         mixLine = new MixLine();
         lines.AddChild(mixLine);
+
+        refusal = new Label { Visible = false, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        refusal.AddThemeColorOverride("font_color", new Color("#ff9c8f"));
+        lines.AddChild(refusal);
 
         var switches = new HFlowContainer();
         switches.AddThemeConstantOverride("h_separation", 28);

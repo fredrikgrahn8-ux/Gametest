@@ -92,7 +92,9 @@ internal sealed partial class FamilyView : Control
         last = waiting[0];
         var next = seats[last];
 
-        var form = WornForm.Of(recipe!, CarbineMix.Of(next.Example));
+        var mix = CarbineMix.Of(next.Example);
+        var why = mix.WhyNot(recipe!);
+        var form = why is null ? WornForm.Of(recipe!, mix) : null;
         if (next.Form is { } old)
         {
             // Not to be left there if the new one cannot be added.
@@ -100,10 +102,14 @@ internal sealed partial class FamilyView : Control
             scene.Remove(old);
         }
 
-        next.Form = scene.AddTarget(next.Stage.Held, form, wear);
         next.Built = recipe;
-        next.Points = TargetScene.Corners(form.Parts.Select(p => p.Mesh));
-        next.Name.Text = next.Example.Name;
+        next.Name.Text = why is null ? next.Example.Name : $"{next.Example.Name}: {why}";
+        if (form is not null)
+        {
+            next.Form = scene.AddTarget(next.Stage.Held, form, wear);
+            next.Points = TargetScene.Corners(form.Parts.Select(p => p.Mesh));
+        }
+
         Arrange();
     }
 

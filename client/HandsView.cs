@@ -211,7 +211,8 @@ public partial class HandsView : VBoxContainer
             WeaponSwitched?.Invoke();
         }
 
-        if (sameParts && !working && carbine.Form is not null)
+        // What is shown may be older than what was asked for last, if that could not be made.
+        if (sameParts && !working && weaponWrong is null && carbine.Form is not null)
         {
             carbine.Paint(recipe, mix);
             SayMix();
@@ -486,7 +487,7 @@ public partial class HandsView : VBoxContainer
         var lines = new VBoxContainer();
         lines.AddThemeConstantOverride("separation", 6);
         margin.AddChild(lines);
-        pickers = new MixPickers(mix);
+        pickers = new MixPickers(mix, () => recipe);
         pickers.Picked += Use;
         pickers.Surprised += () =>
         {
