@@ -29,6 +29,8 @@ internal static class RifleFrame
     // The guard round the trigger goes up again so far ahead, a little behind the well.
     private const double GuardFront = MagazineX - MagazineHalf - 9.5;
 
+    private static double GuardRear(CarbineLayout m) => GripX - 36 * m.Lean.Sin + 12;
+
     // The receiver's radius, and the bolt's in it.
     private const double Round = 21.5;
     private const double Bolt = 14.6;
@@ -75,8 +77,9 @@ internal static class RifleFrame
     {
         GripX = GripX,
         TriggerX = TriggerX,
-        Guard = (Guard, GuardFront),
+        Guard = (Guard, GuardRear(m), GuardFront),
         FeedX = MagazineX,
+        Well = (2 * MagazineHalf, 11.5),
         UnderHalf = ChassisHalf,
         SideHalf = Round,
         BoltPull = Pull,
@@ -154,7 +157,7 @@ internal static class RifleFrame
         yield return new("trigger", Sweep.Along(
             [At(TriggerX - 1, -top + 4), At(TriggerX - 2, -top - 7), At(TriggerX - 1, -top - 15), At(TriggerX + 2, -top - 22), At(TriggerX + 6.5, -top - 28)],
             Rectangle(10, 6), Crease, Vector3.UnitX), Treatment.HardenedSteel);
-        var (from, to, under) = (GripX - 36 * m.Lean.Sin + 12, GuardFront, -top - Guard);
+        var (from, to, under) = (GuardRear(m), GuardFront, -top - Guard);
         yield return new("trigger guard", Sweep.Along(
             [
                 // Drawn up at the rear, where the middle finger is.

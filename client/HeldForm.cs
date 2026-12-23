@@ -20,13 +20,15 @@ internal sealed class HeldForm
     {
         this.parts = parts;
         var size = mix.Frame.Range.As(recipe);
-        var frozen = mix.Frame.Layout(size).Measures;
+        var layout = mix.Frame.Layout(size);
+        var frozen = layout.Measures;
         EyeRelief = (float)mix.Parts[CarbineSlot.Sight].EyeRelief / 1000;
-        Handling = mix.Parts.TurnsHand ? mix.Frame.Handling.Turned() : mix.Frame.Handling;
+        var held = mix.Parts.TurnsHand ? mix.Frame.Handling.Turned() : mix.Frame.Handling;
+        Handling = held with { GripLower = held.GripLower + ((float)mix.Parts[CarbineSlot.Grip].HeldLower / 1000) };
         static Num.Vector3 At(Point2 p) => new(p.X / 1000f, p.Y / 1000f, 0);
         (Grip, Support) = (At(frozen.GripHand), At(frozen.SupportHand));
         (Butt, SightLine) = (At(frozen.Butt), At(frozen.SightLine));
-        var (sin, cos) = MathF.SinCos(Godot.Mathf.DegToRad(size.GripAngleTenthDeg / 10f));
+        var (sin, cos) = MathF.SinCos(Godot.Mathf.DegToRad((float)(mix.Parts[CarbineSlot.Grip].Leans?.Invoke(layout) ?? size.GripAngleTenthDeg / 10.0)));
         GripDown = new Num.Vector3(-sin, -cos, 0);
 
         // Read off the form, so that a stock or a sight that nobody has thought of yet is met where it is.

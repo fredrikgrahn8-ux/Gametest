@@ -259,7 +259,7 @@ internal sealed class CarbineRules
             }
         }
 
-        if (part.Spine(layout).Any(s => s.X * Millimetre is var x && (x < joint.Rooms[0].Back * Millimetre || x > joint.Rooms[0].Front * Millimetre)))
+        if (part.Spine(layout).Any(s => s.X * Millimetre is var x && (x < joint.Rooms.Min(r => r.Back) * Millimetre || x > joint.Rooms.Max(r => r.Front) * Millimetre)))
         {
             yield return "leads the spine out of the slot's room";
         }
@@ -305,7 +305,7 @@ internal sealed class CarbineRules
         if (part.Spine(layout).Any())
         {
             on = [.. on, new MeshGeometry.Solid(common.Single(b => b.Name == "spine").Solid.Triangles
-                .Where(t => t.Box.Min.X > joint.Rooms[0].Back * Millimetre - 1e-6f && t.Box.Max.X < joint.Rooms[0].Front * Millimetre + 1e-6f))];
+                .Where(t => t.Box.Min.X > joint.Rooms.Min(r => r.Back) * Millimetre - 1e-6f && t.Box.Max.X < joint.Rooms.Max(r => r.Front) * Millimetre + 1e-6f))];
         }
 
         foreach (var place in wears)

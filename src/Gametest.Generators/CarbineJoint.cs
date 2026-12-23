@@ -120,7 +120,8 @@ public sealed record CarbineJoint(CarbineSlot Slot, CarbineBox Socket, IReadOnly
             CarbineSlot.Stock => new(
                 slot,
                 new(-16, 2.5, -0.37 * m.Height - CarbineLayout.BandProud, top + 1.4, band),
-                [new(-m.Stock, 1, -top - 60, top + 15, 30)],
+                // Close behind the band it goes no lower than that, for there is the hand.
+                [new(-m.Stock, StockLow, -top - 60, top + 15, 30), new(StockLow, 1, -top - 30, top + 15, 30)],
                 new("butt", butt.X, butt.Y, 0.01),
                 650),
             CarbineSlot.Handguard => new(
@@ -144,10 +145,11 @@ public sealed record CarbineJoint(CarbineSlot Slot, CarbineBox Socket, IReadOnly
             CarbineSlot.Feed => new(slot, FeedSocket(way, m), [.. FeedRooms(way, m)], null, 1500),
             CarbineSlot.Grip => new(
                 slot,
-                new(m.Places.GripX - 14, m.Places.GripX + 14, -top - 1, -top + 9, 13),
+                new(m.Places.GripX - 23, m.Places.GripX + 23, -top - 1, -top + 9, 13),
                 [
                     new(1 + Hair, m.Places.FeedX - FeedBehind - Hair, -top - 130, -top + 20, 50),
                     // Further back it is under the stock.
+                    new(StockLow + Hair, 1 + Hair, -top - 130, -top - 30 - Hair, 50),
                     new(m.Places.GripX - 115 * m.Lean.Sin - 60, 1 + Hair, -top - 130, -top - 60 - Hair, 50),
                 ],
                 new("grip hand", m.Measures.GripHand.X, m.Measures.GripHand.Y, 2),
@@ -160,6 +162,9 @@ public sealed record CarbineJoint(CarbineSlot Slot, CarbineBox Socket, IReadOnly
     private const double FeedBehind = 50;
 
     private const double Hair = 0.01;
+
+    // Ahead of this a stock is no lower than its band.
+    private const double StockLow = -20;
 
     private static CarbineBox FeedSocket(FeedWay way, CarbineLayout m)
     {
@@ -184,7 +189,7 @@ public sealed record CarbineJoint(CarbineSlot Slot, CarbineBox Socket, IReadOnly
         yield return new(x - FeedBehind, x + 110, -top - deep, under, wide);
         // On the left, over the grip's, there is room for a catch further back, and as high as a magazine that is tipped up over the arm.
         yield return new(x - FeedBehind - 25, r - 5 - Hair, -top + 20 + Hair, top - Hair, -wide, -14);
-        yield return new(x - FeedBehind, r - 5 - Hair, top - 1, top + 90, -wide, -34 - Hair);
+        yield return new(x - FeedBehind - 25, r - 5 - Hair, top - 1, top + 90, -wide, -34 - Hair);
         switch (way)
         {
             case FeedWay.Top:

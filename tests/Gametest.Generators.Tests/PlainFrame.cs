@@ -37,8 +37,9 @@ internal static class PlainFrame
     {
         GripX = 60,
         TriggerX = 88,
-        Guard = (30, 120),
+        Guard = (30, 75, 120),
         FeedX = 165,
+        Well = (50, 2),
         UnderHalf = 20,
         SideHalf = 20,
         Box = new(

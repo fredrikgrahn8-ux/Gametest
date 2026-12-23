@@ -15,8 +15,9 @@ public static partial class CarbineTarget
     {
         GripX = m.GripX,
         TriggerX = m.TriggerX,
-        Guard = (GuardUnder, GuardFront(m)),
+        Guard = (GuardUnder, GuardRear(m), GuardFront(m)),
         FeedX = m.MagazineX,
+        Well = (62, 25),
         UnderHalf = CarbinePlaces.LowerHalf,
         // With the plate on the left.
         SideHalf = ReceiverHalf + 2,
@@ -28,6 +29,8 @@ public static partial class CarbineTarget
 
     // How far under the receiver the trigger's guard goes, and where it goes up again, a little inside the well's rear.
     private const double GuardUnder = 37;
+
+    private static double GuardRear(CarbineLayout m) => m.GripX - 32 * m.Lean.Sin + 14;
 
     private static double GuardFront(CarbineLayout m) => m.MagazineX - CarbinePlaces.WellHalfLength + 2.7;
 
@@ -43,7 +46,7 @@ public static partial class CarbineTarget
 
         var back = GuardFront(m);
         var under = -top - GuardUnder;
-        var start = m.GripX - 32 * m.Lean.Sin + 14;
+        var start = GuardRear(m);
         yield return new("trigger guard", Sweep.Along(
             [
                 At(start, under + 5), At(start + 14, under + 2), At(start + 24, under), At(back - 23, under),
@@ -111,10 +114,9 @@ public static partial class CarbineTarget
             Treatment.Moulded) { Finished = FinishedAs.MagazineBase };
     }
 
-    /// <summary>A grip's section: between an oval and a box with round ends, 16 points.</summary>
-    internal static (float U, float V)[] Oval(double width, double length)
+    /// <summary>A grip's section: between an oval and a box with round ends.</summary>
+    internal static (float U, float V)[] Oval(double width, double length, int points = 16)
     {
-        const int points = 16;
         return [.. Enumerable.Range(0, points).Select(i =>
         {
             var (sin, cos) = Math.SinCos(2 * Math.PI * i / points);

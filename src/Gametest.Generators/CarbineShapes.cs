@@ -327,6 +327,23 @@ internal static class CarbineShapes
             cornerSteps == 2 ? CoarseCrease : Crease,
             capsFromMiddle: cornerSteps > 2);
 
+    /// <summary>
+    /// A place on a rounded box that may go any way, as a magazine does: its middle, how long it is one way and how wide the other, and how round its corners are.
+    /// </summary>
+    internal readonly record struct Ring(Vec At, double Long, double Wide, double Radius);
+
+    /// <summary>A solid through such places, whose length and width lie these ways, each of length 1.</summary>
+    internal static Mesh Boxed(Vec fore, Vec side, int cornerSteps, params IReadOnlyList<Ring> rings) => Boxed(_ => (fore, side), cornerSteps, rings);
+
+    /// <summary>The same where they turn from place to place.</summary>
+    internal static Mesh Boxed(Func<int, (Vec Fore, Vec Side)> ways, int cornerSteps, params IReadOnlyList<Ring> rings) =>
+        Loft.Between(
+            [.. rings.Select((r, i) => new Frame(
+                At(r.At.X, r.At.Y, r.At.Z), ways(i).Side.ToVector3(), ways(i).Fore.ToVector3(),
+                Profiles.RoundedRectangle(M(r.Wide), M(r.Long), M(r.Radius), r.Radius > 0 ? cornerSteps : 1)))],
+            cornerSteps == 2 ? CoarseCrease : Crease,
+            capsFromMiddle: cornerSteps > 2);
+
     /// <summary>The way a round part points.</summary>
     internal enum Axis
     {

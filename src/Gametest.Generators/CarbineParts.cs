@@ -109,6 +109,12 @@ public sealed record CarbinePart
     /// <summary>Whether the right hand holds with its wrist further out, for the forearm to go clear of it: see <see cref="WeaponHandling.Turned"/>.</summary>
     public bool TurnsHand { get; private init; }
 
+    /// <summary>How many degrees a grip leans, with its foot to the rear; null when it leans as the measures say. The hand that closes on it leans as much.</summary>
+    public Func<CarbineLayout, double>? Leans { get; private init; }
+
+    /// <summary>How much further down the hand holds a grip than its frame asks for, in millimetres: where it stands upright the middle finger is else in the trigger's guard.</summary>
+    public double HeldLower { get; private init; }
+
     /// <summary>
     /// Why it cannot be on a weapon of this layout with these parts, in words such as a player reads, or null when it can; for what is not seen in the form. What is in the
     /// way of what is found by <see cref="CarbineFit"/>, and need not be told here.
@@ -185,9 +191,13 @@ public sealed record CarbinePart
         Func<CarbineLayout, IEnumerable<TargetPart>> build,
         Func<CarbineLayout, IEnumerable<WearPlace>> wears,
         bool joinsStock = false,
-        bool turnsHand = false) =>
+        bool turnsHand = false,
+        Func<CarbineLayout, double>? leans = null,
+        double heldLower = 0) =>
         new(CarbineSlot.Grip, key, name, build, wears)
         {
+            Leans = leans,
+            HeldLower = heldLower,
             Shares = joinsStock ? [CarbineSlot.Stock] : [],
             TurnsHand = turnsHand,
             Refuses = (_, parts) => joinsStock && !parts[CarbineSlot.Stock].JoinsGrip ? $"the {name} is one piece with the stock, and the {parts[CarbineSlot.Stock].Name} has nothing for it to run into" : null,

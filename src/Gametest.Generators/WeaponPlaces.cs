@@ -12,11 +12,14 @@ public sealed record WeaponPlaces
     /// <summary>Where the trigger is.</summary>
     public required double TriggerX { get; init; }
 
-    /// <summary>How far under the receiver the guard round the trigger goes, and where it goes up again in front.</summary>
-    public required (double Under, double Front) Guard { get; init; }
+    /// <summary>How far under the receiver the guard round the trigger goes, where it ends behind, which is inside the grip, and where it goes up again in front.</summary>
+    public required (double Under, double Rear, double Front) Guard { get; init; }
 
     /// <summary>Under the chamber: the middle of what feeds it from below, from a side or from above, fore and aft.</summary>
     public required double FeedX { get; init; }
+
+    /// <summary>How long what goes into the frame's own well is, fore and aft, as its cartridges are; and how far under the receiver that well goes.</summary>
+    public required (double Long, double Deep) Well { get; init; }
 
     /// <summary>Half the width at the receiver's underside.</summary>
     public required double UnderHalf { get; init; }
