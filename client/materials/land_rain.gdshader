@@ -15,6 +15,13 @@ uniform vec3 light_in = vec3(0.5);
 // How broad a pixel is at one metre.
 uniform float pixel = 0.0014;
 
+// How open each place at the outpost is to the sky (OutpostSky), where that has been given: no drop falls under a roof.
+uniform bool sheltered = false;
+uniform vec3 around_middle = vec3(0.0);
+uniform sampler3D around : filter_linear, repeat_disable;
+uniform vec3 around_from = vec3(0.0);
+uniform vec3 around_size = vec3(1.0);
+
 varying float seen;
 varying float across;
 varying float along;
@@ -37,6 +44,12 @@ void vertex() {
 	along = UV.y;
 	// Thinner than a pixel it is drawn a pixel broad and so much fainter; and none is seen at the box's end, nor before one's eyes.
 	seen = step(fract(chance_.x * 37.0 + chance_.z * 91.0), raining) * min(0.0014 / broad, 1.0) * smoothstep(0.35, 1.3, away) * (1.0 - smoothstep(5.5, 8.0, away));
+	if (sheltered) {
+		vec3 there = (place - around_middle - around_from) / around_size;
+		if (all(greaterThan(there, vec3(0.0))) && all(lessThan(there, vec3(1.0)))) {
+			seen *= smoothstep(0.45, 0.7, textureLod(around, there, 0.0).r);
+		}
+	}
 	VERTEX = (VIEW_MATRIX * vec4(place, 1.0)).xyz;
 }
 

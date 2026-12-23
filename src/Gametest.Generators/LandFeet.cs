@@ -12,7 +12,7 @@ public enum LandTread
     /// <summary>Gravel, or earth with much of it.</summary>
     Gravel,
 
-    /// <summary>Bedrock: the grey or the red.</summary>
+    /// <summary>Bedrock, the grey or the red; or what people have poured, which is as hard.</summary>
     Rock,
 
     /// <summary>Rain that stands on the ground.</summary>
@@ -26,7 +26,8 @@ public enum LandTread
 /// <param name="ground">The ground as it is drawn.</param>
 /// <param name="cover">What is seen of it.</param>
 /// <param name="chance">The fields of chance that the shader has too.</param>
-public sealed class LandFeet(IHighlandLie ground, HighlandCover cover, HighlandField chance)
+/// <param name="places">What is built on it besides the silo.</param>
+public sealed class LandFeet(IHighlandLie ground, HighlandCover cover, HighlandField chance, IReadOnlyList<LandPlace>? places = null)
 {
     // How high the surfaces' own pictures are in the mean: the shader has each point's own, and a foot is broader than one.
     private const double PictureHeight = 0.5;
@@ -40,6 +41,12 @@ public sealed class LandFeet(IHighlandLie ground, HighlandCover cover, HighlandF
     /// <param name="wet">How wet all that is out of doors is, 0 to 1.</param>
     public LandTread At(double x, double z, double wet)
     {
+        // What was poured runs dry, and is as hard as rock.
+        if (places?.Any(p => p.IsLaidAt(x, z)) == true)
+        {
+            return LandTread.Rock;
+        }
+
         var seen = cover.At(x, z);
         if (Level(x, z, seen.Mark.Bare, wet) > 0)
         {

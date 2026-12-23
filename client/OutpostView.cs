@@ -28,6 +28,7 @@ public partial class OutpostView : Node3D
     private readonly Dictionary<OutpostPlace, MeshInstance3D> boxes = [];
     private BorderView line = null!;
     private bool lineLaid;
+    private float seenOver;
 
     /// <summary>Builds the boxes, their labels and the line; the boxes are hidden until they stand on the ground.</summary>
     public override void _Ready()
@@ -61,6 +62,32 @@ public partial class OutpostView : Node3D
 
         line = new BorderView { Name = "TownLine", Colour = Colors.White };
         AddChild(line);
+    }
+
+    /// <summary>
+    /// The places have their forms and the boxes are not seen, but their words are; and the line round the town is seen past grass that is so high. The bank has no form yet: its box is seen always.
+    /// </summary>
+    internal void ShowForms(bool have, float grassMetres)
+    {
+        foreach (var (place, box) in boxes)
+        {
+            box.Layers = have && place != OutpostPlace.Bank ? 0u : 1u;
+        }
+
+        if (!grassMetres.Equals(seenOver))
+        {
+            seenOver = grassMetres;
+            line.SeeOver(grassMetres);
+        }
+    }
+
+    /// <summary>The words over the places are seen or not: for pictures.</summary>
+    internal void ShowWords(bool on)
+    {
+        foreach (var box in boxes.Values)
+        {
+            box.GetNode<Label3D>("Label").Visible = on;
+        }
     }
 
     /// <summary>Stands the boxes on the ground, and lays the town's line on it once the ground is there.</summary>

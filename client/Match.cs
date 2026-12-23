@@ -2422,6 +2422,7 @@ public partial class Match : Node3D
         workSites.Visible = w.WorkSites;
         silo.Visible = w.Silo;
         outpost.OnWelcome(w);
+        land?.Know(w.Outpost ? outpost.View : null);
         buoys.Raise(w.BuoyLine);
         dayClock.Sample(w.DayMs, w.DayFixed, (long)Time.GetTicksMsec());
         weather = w.Weather;

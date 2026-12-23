@@ -33,6 +33,9 @@ public partial class OutpostHud : Node
     private bool there;
     private byte? zone;
 
+    /// <summary>What is drawn of it in the plain way; hidden in a world that has none.</summary>
+    internal OutpostView View => view;
+
     /// <summary>Whether the player has its locker or the bank's desk open: then the number keys are theirs and nothing else's.</summary>
     public bool RowsOpen { get; private set; }
 

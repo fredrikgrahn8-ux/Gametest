@@ -34,13 +34,16 @@ internal sealed class OutpostTown : IDisposable
     private readonly OutpostLights lights;
     private readonly OutpostAir air;
     private readonly OutpostThings things;
+    private readonly bool hasRain;
 
     /// <summary>The outpost under a node.</summary>
     /// <param name="parent">The view.</param>
     /// <param name="work">What has been worked out.</param>
     /// <param name="field">The fields of chance.</param>
-    public OutpostTown(Node parent, OutpostWork work, HighlandField field)
+    /// <param name="hasRain">Whether it draws the rain itself, as on the bench; in the match the drops are the land's.</param>
+    public OutpostTown(Node parent, OutpostWork work, HighlandField field, bool hasRain = true)
     {
+        this.hasRain = hasRain;
         using (var image = Image.CreateFromData(HighlandNoise.Size, HighlandNoise.Size, false, Image.Format.Rgba8, field.Bytes))
         {
             image.GenerateMipmaps();
@@ -98,7 +101,7 @@ internal sealed class OutpostTown : IDisposable
     /// <param name="low">How low the sun is: 0 by day, 1 when it touches the horizon.</param>
     /// <param name="night">How far into the night it is, 0 to 1.</param>
     /// <param name="wet">How wet all that is out of doors is, 0 to 1.</param>
-    /// <param name="raining">How hard it rains, 0 to 1; it is only drawn on the bench.</param>
+    /// <param name="raining">How hard it rains, 0 to 1.</param>
     /// <param name="wind">How strong the wind is, where 1 is a clear day's.</param>
     /// <param name="dim">How much darker than a clear day it is, 0 to 1: then too the lamps are lit.</param>
     public void Tell(float low, float night, float wet, float raining, float wind, float dim = 0)
@@ -111,7 +114,7 @@ internal sealed class OutpostTown : IDisposable
         surface.SetShaderParameter("wind", wind);
         lights.Show(lit, Math.Max(raining, 0.6f * dim));
         var tone = new Color(0.66f, 0.68f, 0.7f).Lerp(new Color(0.42f, 0.36f, 0.35f), low).Lerp(new Color(0.05f, 0.06f, 0.085f), night);
-        air.Tell(wind, raining, tone.Darkened(0.35f * dim));
+        air.Tell(wind, hasRain ? raining : 0, tone.Darkened(0.35f * dim));
     }
 
     public void Dispose()
@@ -161,7 +164,8 @@ internal sealed class OutpostTown : IDisposable
         return error == Error.Ok ? texture : throw new InvalidOperationException($"the outpost's grid could not be made: {error}");
     }
 
-    private void GiveAround(ShaderMaterial material)
+    /// <summary>Gives a shader the grid of what is open to the sky, from the town's middle.</summary>
+    internal void GiveAround(ShaderMaterial material)
     {
         material.SetShaderParameter("around", around);
         material.SetShaderParameter("around_from", new Vector3(OutpostSky.From.X, OutpostSky.From.Y, OutpostSky.From.Z));

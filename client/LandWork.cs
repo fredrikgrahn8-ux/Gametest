@@ -20,6 +20,9 @@ namespace Gametest.Client;
 internal sealed record LandWork(
     LandGround Ground, byte[] Slopes, HighlandShade Hills, LandBeyond Beyond, LandStead Stead, byte[] Marks, byte[] Traces, LandGrowth Growth, Mesh Banks, (Mesh Mesh, byte[] Colours) Debris, byte[] Soot, LandFeet Feet, ((double X, double Z) Middle, byte[] Marks)? Place)
 {
+    /// <summary>The outpost's form on this ground, on its way: the land does not wait for it. Null where there is no outpost.</summary>
+    public Task<OutpostWork>? Outpost { get; init; }
+
     /// <summary>The seed of all that is ours; the ground itself has the rules' own.</summary>
     public const int Seed = HighlandGround.TrialSeed;
 
@@ -29,8 +32,9 @@ internal sealed record LandWork(
     /// <param name="west">Where the first is drawn.</param>
     /// <param name="chance">The fields of chance.</param>
     /// <param name="places">What is built on it besides the silo.</param>
+    /// <param name="outpost">The outpost's middle, where there is one.</param>
     /// <param name="given">Gives it up.</param>
-    public static LandWork Of(byte[] heights, double step, double west, HighlandField chance, IReadOnlyList<LandPlace> places, CancellationToken given)
+    public static LandWork Of(byte[] heights, double step, double west, HighlandField chance, IReadOnlyList<LandPlace> places, (double X, double Z)? outpost, CancellationToken given)
     {
         var marks = Task.Run(() => new HighlandMarks(chance, HighlandYard.Match), given);
         var traces = Task.Run(() => HighlandTraces.Texture(chance, Seed, HighlandYard.Match), given);
@@ -38,12 +42,16 @@ internal sealed record LandWork(
         var placed = places.FirstOrDefault(p => p.Happened is not null);
         var placeMarks = Task.Run(() => placed?.Bytes(), given);
         var ground = new LandGround(MemoryMarshal.Cast<byte, float>(heights).ToArray(), step, west, chance, given);
+        var town = outpost is { } middle ? Task.Run(() => OutpostWork.Of(new LandStead(ground, middle), given), given) : null;
         var beyond = new LandBeyond(ground, Seed, given);
         var stead = new LandStead(ground, LandWay.Silo);
         var happened = places.Aggregate((IHighlandHappened)new LandHappened(marks.Result, chance), (rest, place) => place.Among(rest));
         var cover = new HighlandCover(ground, chance, happened, knollsRise: true);
         return new LandWork(
             ground, ground.Slopes(), ground.Hills(), beyond, stead, marks.Result.Bytes(), traces.Result, new LandGrowth(ground, cover, chance, Seed, places),
-            HighlandBanks.Build(stead, chance, HighlandYard.Match), HighlandDebris.Build(stead, Seed, HighlandYard.Match), soot.Result, new LandFeet(ground, cover, chance), placeMarks.Result is { } bytes ? (placed!.Middle, bytes) : null);
+            HighlandBanks.Build(stead, chance, HighlandYard.Match), HighlandDebris.Build(stead, Seed, HighlandYard.Match), soot.Result, new LandFeet(ground, cover, chance, places), placeMarks.Result is { } bytes ? (placed!.Middle, bytes) : null)
+        {
+            Outpost = town,
+        };
     }
 }

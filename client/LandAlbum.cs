@@ -27,6 +27,7 @@ internal sealed partial class LandAlbum : Node3D
     private readonly BuoyView buoys = new() { Name = "Buoys" };
     private readonly TraceView traces = new() { Name = "Traces" };
     private readonly BorderView border = new() { Name = "Border" };
+    private readonly OutpostView outpost = new() { Name = "Outpost" };
     private readonly LandView land;
     private readonly List<Player> people = [];
     private WorldEnvironment world = null!;
@@ -56,6 +57,8 @@ internal sealed partial class LandAlbum : Node3D
         AddChild(traces);
         AddChild(border);
         land.Meet(traces, border);
+        AddChild(outpost);
+        land.Know(outpost);
         _ = Draw();
     }
 
@@ -69,6 +72,7 @@ internal sealed partial class LandAlbum : Node3D
         if (ground.HasGround)
         {
             silo.Place(OnGround);
+            outpost.Place(OnGround, groundReady: true);
             buoys.Refresh(camera.GlobalPosition, OnGround);
         }
 
@@ -164,6 +168,7 @@ internal sealed partial class LandAlbum : Node3D
         }
 
         people.ForEach(p => p.GetNode<Label3D>("Id").Visible = !words.Contains("unnamed"));
+        outpost.ShowWords(!words.Contains("unnamed"));
         // The rules' heading is from the drawn north that is the other way round: a compass is easier to write.
         var pose = Gametest.Rules.Camera.CameraRig.Pose(
             feet.X, feet.Y, feet.Z, 180 - heading, Number(Given(words, "aside") ?? "0"), Given(words, "pitch") is { } pitch ? Number(pitch) : Gametest.Rules.Camera.CameraRig.DefaultPitchDegrees, Given(words, "distance") is { } distance ? Number(distance) : Gametest.Rules.Camera.CameraRig.DefaultDistanceMetres,

@@ -10,6 +10,9 @@ namespace Gametest.Generators;
 /// <param name="Happened">What has happened round it, from its own middle; null when nothing has.</param>
 public sealed record LandPlace((double X, double Z) Middle, double Reach, Func<double, double, double> Away, IHighlandHappened? Happened = null)
 {
+    /// <summary>Whether one treads on something hard there that people have laid, and not on the ground itself; null when nothing is laid. In drawn coordinates, and asked only within reach.</summary>
+    public Func<double, double, bool>? IsHard { get; init; }
+
     /// <summary>Whether something that is so large has room at a point, as far as this place goes.</summary>
     internal bool HasRoom(double x, double z, double reach) => !IsNear(x, z, reach) || Away(x, z) > reach;
 
@@ -44,6 +47,9 @@ public sealed record LandPlace((double X, double Z) Middle, double Reach, Func<d
     }
 
     private static byte Byte(double share) => (byte)Math.Round(Math.Clamp(share, 0, 1) * 255);
+
+    /// <summary>Whether a foot comes down on something hard that belongs to this place.</summary>
+    internal bool IsLaidAt(double x, double z) => IsHard is not null && IsNear(x, z, 0) && IsHard(x, z);
 
     private bool IsNear(double x, double z, double reach) => Math.Max(Math.Abs(x - Middle.X), Math.Abs(z - Middle.Z)) <= Reach + reach;
 

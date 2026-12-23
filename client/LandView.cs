@@ -16,6 +16,9 @@ internal sealed partial class LandView : Node3D
     // Nothing of the game is waited for longer than this: then what grows comes in while one looks.
     private const double WaitsForPlantsSeconds = 6;
 
+    // And no longer than this for the outpost, when one stands in it.
+    private const double WaitsForOutpostSeconds = 20;
+
     // For so long from when it begins to come it is looked at how long the picture stands still.
     private const double WatchedSeconds = 12;
 
@@ -41,7 +44,8 @@ internal sealed partial class LandView : Node3D
     private LandPlants? plants;
     private LandAir? air;
     private LandThings? things;
-    private Func<HighlandField, IReadOnlyList<LandPlace>>? built;
+    private (OutpostView? Outpost, bool IsKnown) told;
+    private LandOutpost? outpost;
     private readonly LandClothes clothes = new();
     private SiloState silo = SiloState.Closed;
     private IReadOnlyList<Resource> read = [];
@@ -69,7 +73,7 @@ internal sealed partial class LandView : Node3D
     public bool IsShown { get; private set; }
 
     /// <summary>Whether all that was asked for is there and seen.</summary>
-    public bool IsReady => Look == LandLook.Old ? !IsShown : IsShown && plants!.IsReady && things!.IsReady;
+    public bool IsReady => Look == LandLook.Old ? !IsShown : IsShown && plants!.IsReady && things!.IsReady && outpost?.IsReady != false;
 
     /// <summary>The light, for trials.</summary>
     internal LandLight? Light => light;
@@ -85,22 +89,35 @@ internal sealed partial class LandView : Node3D
     public void Meet(TraceView traces, BorderView border) => lying = (traces, border);
 
     /// <summary>
-    /// And what is built on its ground besides the silo: grass, gravel and stones keep out of it, and the ground shows what has happened round it. Called once, before the ground is there.
+    /// The server has said what is built in this world besides the silo: the outpost, or null for nothing. The land is not worked out before, for grass, gravel and stones keep out of what is built, and the ground shows what has happened
+    /// round it. What is told first is what is built, for a window stays with its server.
     /// </summary>
-    /// <param name="places">Gives the places from the land's own fields of chance; it is asked once, beside the frames.</param>
-    public void Leave(Func<HighlandField, IReadOnlyList<LandPlace>> places) => built = places;
+    public void Know(OutpostView? itsOutpost)
+    {
+        if (told.IsKnown)
+        {
+            return;
+        }
+
+        told = (itsOutpost, true);
+        if (Look != LandLook.Old)
+        {
+            _ = Prepare();
+        }
+    }
 
     /// <summary>Everything made for it goes with it, also what is on its way.</summary>
     public override void _ExitTree()
     {
         closed.Cancel();
+        outpost?.Dispose();
         things?.Dispose();
         air?.Dispose();
         plants?.Dispose();
         surface?.Dispose();
         light?.Dispose();
         maps?.Dispose();
-        (things, air, plants, surface, light, maps) = (null, null, null, null, null, null);
+        (outpost, things, air, plants, surface, light, maps) = (null, null, null, null, null, null, null);
         read = [];
         prints?.Dispose();
         closed.Dispose();
@@ -156,6 +173,7 @@ internal sealed partial class LandView : Node3D
             plants!.ShowLow(light.Low);
             things!.ShowHour(light.Weather.Wet, light.Night);
             air!.Show(light.Weather, light.Haze, light.Misty);
+            outpost?.Tell(light);
         }
     }
 
@@ -193,7 +211,7 @@ internal sealed partial class LandView : Node3D
         if (!IsShown)
         {
             waited += delta;
-            if (!plants.IsReady && waited < WaitsForPlantsSeconds)
+            if ((!plants.IsReady && waited < WaitsForPlantsSeconds) || (outpost is { IsReady: false } && outpost.IsNear(camera.GlobalPosition) && waited < WaitsForOutpostSeconds))
             {
                 return;
             }
@@ -209,13 +227,15 @@ internal sealed partial class LandView : Node3D
         light!.Follow(people[0].Position + (LooksAtMetres * Vector3.Up), delta);
         plants.Part(surface!.Shade(people.Where(p => p.Visible).Select(p => new StandsOn(p.Position, 0.42f, 0.55f)), camera.GlobalPosition));
         things!.Follow();
+        outpost?.Follow();
+        outpost?.Shelter(air!);
         air!.Follow(camera.GlobalPosition, pixel, light.IsStill ? 0 : delta);
         clothes.Dress(people);
     }
 
     private async Task Prepare()
     {
-        if (heights is null || work is not null || prepares)
+        if (heights is null || !told.IsKnown || work is not null || prepares)
         {
             return;
         }
@@ -227,11 +247,12 @@ internal sealed partial class LandView : Node3D
             var clock = Stopwatch.StartNew();
             var (step, west) = (GroundView.MatchSpacingCm / 100.0, ground.Drawn(-HalfWorldMetres, 0, 0).X);
             var bytes = heights;
+            (double X, double Z)? middle = told.Outpost is null ? null : LandOutpost.Middle;
             var working = Task.Run(
                 () =>
                 {
                     var field = new HighlandField(LandWork.Seed);
-                    return (field, LandWork.Of(bytes, step, west, field, built?.Invoke(field) ?? [], given));
+                    return (field, LandWork.Of(bytes, step, west, field, middle is { } m ? [OutpostSite.On(field, m)] : [], middle, given));
                 }, given);
             read = await PlaceRocks.Read(GetTree(), given);
             var (made, all) = await working;
@@ -253,6 +274,7 @@ internal sealed partial class LandView : Node3D
 
             light = new LandLight(this, world, sun, camera, maps);
             surface = new LandSurface(this, ground, work, maps);
+            outpost = told.Outpost is null ? null : new LandOutpost(this, work, chance, told.Outpost);
             GD.Print(string.Create(CultureInfo.InvariantCulture, $"match: the highland was worked out in {clock.Elapsed.TotalSeconds:0.0} s"));
             Renew();
         }
@@ -325,6 +347,7 @@ internal sealed partial class LandView : Node3D
         plants?.Show(IsShown);
         surface.Show(IsShown);
         light.Show(IsShown ? LandQuality.Of(Look) : null);
+        outpost?.Show(IsShown ? LandQuality.Of(Look) : null);
         if (lying.Traces is not null)
         {
             prints ??= new ShaderMaterial { Shader = WornSurfaces.ShaderAt("res://materials/land_trace.gdshader") };

@@ -68,6 +68,20 @@ internal sealed class LandAir : IDisposable
         rain.SetShaderParameter("windy", wind);
     }
 
+    /// <summary>Whether it knows of roofs that it does not rain under.</summary>
+    public bool IsSheltered { get; private set; }
+
+    /// <summary>No drop falls where a grid says that the sky is not seen.</summary>
+    /// <param name="give">Gives a shader the grid, as the outpost's own have it.</param>
+    /// <param name="middle">The point that the grid is reckoned from.</param>
+    public void Shelter(Action<ShaderMaterial> give, Vector3 middle)
+    {
+        IsSheltered = true;
+        give(rain);
+        rain.SetShaderParameter("around_middle", middle);
+        rain.SetShaderParameter("sheltered", true);
+    }
+
     /// <summary>All of it goes with the camera, and the drops with the wind.</summary>
     public void Follow(Vector3 camera, float pixelMetres, double delta)
     {

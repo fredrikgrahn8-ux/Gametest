@@ -20,7 +20,7 @@ namespace Gametest.Client;
 public partial class Match
 {
     private const double SiloHeardMetres = 4600;
-    private const double OutpostHeardMetres = 200;
+    internal const double OutpostHeardMetres = 200;
     private const double LandLookedAtEverySeconds = 1;
     private const double LinesLookedAtEverySeconds = 0.5;
 

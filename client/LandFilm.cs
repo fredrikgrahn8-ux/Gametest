@@ -2,6 +2,7 @@ using System.Globalization;
 using Gametest.Client.Audio;
 using Gametest.Generators;
 using Gametest.Logic;
+using Gametest.Logic.Outposts;
 using Gametest.Logic.Work;
 using Gametest.Rules;
 using Gametest.Rules.Bodies;
@@ -23,6 +24,11 @@ internal sealed partial class LandFilm : Node3D
     private const string LookOption = "--look=";
     private const int FramesToSettle = 24;
     private const double FadeSeconds = 0.5;
+
+    // Two who walk together do not walk in step: the other has walked for so many pictures when a shot begins, and then falls behind and catches up again, so far and so often.
+    private const int FramesAhead = 11;
+    private const double StraysMetres = 0.22;
+    private const double StraysRadiansASecond = 0.9;
     private const float NearBuoyMetres = SensorText.ShownWithinCm / 100f;
 
     private readonly GroundView ground = new() { Name = "Ground" };
@@ -32,6 +38,7 @@ internal sealed partial class LandFilm : Node3D
     private readonly BuoyView buoys = new() { Name = "Buoys" };
     private readonly TraceView traces = new() { Name = "Traces" };
     private readonly BorderView border = new() { Name = "Border" };
+    private readonly OutpostView outpost = new() { Name = "Outpost" };
     private readonly ColorRect dark = new() { Color = Colors.Black, MouseFilter = Control.MouseFilterEnum.Ignore };
     private readonly SoundPlayer player = new() { Name = "Sound" };
     private readonly Soundscape ear = new();
@@ -41,6 +48,7 @@ internal sealed partial class LandFilm : Node3D
     private FilmShot? shot;
     private (uint Day, byte Weather) now;
     private bool isOn;
+    private bool mateWalks;
     private double gone;
     private double seconds;
     private int shots;
@@ -55,7 +63,7 @@ internal sealed partial class LandFilm : Node3D
     public override void _Ready()
     {
         light = new MatchLight(this);
-        foreach (var node in new Node[] { ground, camera, land, silo, crates, buoys, traces, border, player })
+        foreach (var node in new Node[] { ground, camera, land, silo, crates, buoys, traces, border, outpost, player })
         {
             AddChild(node);
         }
@@ -64,6 +72,8 @@ internal sealed partial class LandFilm : Node3D
         buoys.Raise(withLine: true);
         land.Meet(ground, camera, light.Air, light.Sun, silo, crates, buoys);
         land.Meet(traces, border);
+        land.Know(outpost);
+        outpost.ShowWords(false);
         silo.Box.GetNode<Label3D>("Label").Visible = false;
         var over = new CanvasLayer { Name = "Over" };
         dark.SetAnchorsPreset(Control.LayoutPreset.FullRect);
@@ -95,6 +105,7 @@ internal sealed partial class LandFilm : Node3D
         Stand(shot, gone);
         buoys.Show(new You(100, 0, 0, IsHeard ? [new SensorNotice(Nearest().Id, (byte)Channels.Sound)] : []));
         silo.Place(OnGround);
+        outpost.Place(OnGround, groundReady: true);
         buoys.Refresh(camera.GlobalPosition, OnGround);
         land.Follow(people, delta);
         player.FacingDegrees = shot.Heading + shot.Aside.At(gone / shot.Seconds);
@@ -146,6 +157,12 @@ internal sealed partial class LandFilm : Node3D
             await ToSignal(tree, SceneTree.SignalName.ProcessFrame);
         }
 
+        mateWalks = true;
+        for (var i = 0; i < FramesAhead; i++)
+        {
+            await ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+        }
+
         isOn = true;
         var from = frame;
         while (gone < one.Seconds)
@@ -153,7 +170,7 @@ internal sealed partial class LandFilm : Node3D
             await ToSignal(tree, SceneTree.SignalName.ProcessFrame);
         }
 
-        isOn = false;
+        (isOn, mateWalks) = (false, false);
         shots += one.ShotAt is null ? 0 : 1;
         GD.Print(string.Create(CultureInfo.InvariantCulture, $"film: {one.Name} is from picture {from + 1} to {frame}"));
     }
@@ -163,10 +180,13 @@ internal sealed partial class LandFilm : Node3D
     {
         var (sin, cos) = Math.SinCos(of.Heading * Math.PI / 180);
         var (x, z) = (of.X + (of.Speed * at * sin), of.Z - (of.Speed * at * cos));
-        var feet = Put(0, x, z, of.Heading, of.IsSeen, of.Speed);
+        var feet = Put(0, x, z, of.Heading, of.IsSeen, isOn ? of.Speed : 0);
         if (of.Mate is { } mate)
         {
-            Put(1, x + (mate.Ahead * sin) + (mate.Aside * cos), z - (mate.Ahead * cos) + (mate.Aside * sin), of.Heading + mate.Turned, true, of.Speed);
+            var strays = of.Speed > 0 ? StraysMetres : 0;
+            var ahead = mate.Ahead + (strays * Math.Sin(StraysRadiansASecond * at));
+            var speed = of.Speed + (strays * StraysRadiansASecond * Math.Cos(StraysRadiansASecond * at));
+            Put(1, x + (ahead * sin) + (mate.Aside * cos), z - (ahead * cos) + (mate.Aside * sin), of.Heading + mate.Turned, true, mateWalks ? speed : 0);
         }
         else if (people.Count > 1)
         {
@@ -196,7 +216,7 @@ internal sealed partial class LandFilm : Node3D
         var feet = drawn with { Y = ground.DrawnSurface(drawn.X, drawn.Z).Height };
         people[which].Place(feet, heading);
         people[which].Visible = isSeen;
-        people[which].ShownSpeed = isOn ? speed : 0;
+        people[which].ShownSpeed = speed;
         return feet;
     }
 
@@ -220,6 +240,7 @@ internal sealed partial class LandFilm : Node3D
             SpeedMetresPerSecond = of.IsSeen ? of.Speed : 0,
             Work = new SiloHeard { Place = From(Silo.XCm, Silo.ZCm), Step = of.Work ?? 0, Working = of.Work is not null, Done = of.Work is { } step ? (1 << step) - 1 : 0 },
             Walkers = of.Mate is null ? [] : [Walker(Where(1))],
+            Outpost = From(Outpost.XCm, Outpost.ZCm) is { Metres: < Match.OutpostHeardMetres } town ? town : null,
             Buoys = [.. buoys.Sensors.Where(b => From(b.XCm, b.ZCm).Metres < NearBuoyMetres).Select(b => new BuoySeen(b.Id, From(b.XCm, b.ZCm), IsHeard && b.Id == Nearest().Id))],
             Shot = Match.SoundOwnWeapon with { Id = shots + (gone >= of.ShotAt ? 1 : 0) },
         };
