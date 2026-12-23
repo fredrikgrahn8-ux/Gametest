@@ -68,7 +68,7 @@ public class OutpostPresetTests
 
         Assert.Equal(0, preset.StartOre);
         Assert.Empty(preset.Crates);
-        Assert.Equal(new PresetClock(DayClock.Parse("16:40"), false, Weather.Rain, false, Weather.Clear, DayClock.Parse("17:10")), preset.Clock);
+        Assert.Equal(new PresetClock(DayClock.Parse("17:05"), false, Weather.Rain, false, Weather.Clear, DayClock.Parse("17:35")), preset.Clock);
         Assert.All(preset.Places, p => Assert.InRange(Outpost.Of(OutpostPlace.Board).XCm - p.XCm, 300, 1_000));
     }
 

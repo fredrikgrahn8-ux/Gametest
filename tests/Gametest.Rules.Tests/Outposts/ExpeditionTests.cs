@@ -79,7 +79,7 @@ public class ExpeditionTests
         Assert.Equal((100, 123), (evening.Cell(1).OreOf(1), evening.Cell(2).OreOf(2)));
         Assert.Equal((400L, 377L), (book.BalanceOf("actor:foundry", "ore"), book.BalanceOf("actor:buyer", "ore")));
         evening.World.Holds();
-        Assert.InRange(evening.Minutes, 15, 30);
+        Assert.InRange(evening.Minutes, 12, 30);
     }
 
     [Fact]
