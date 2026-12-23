@@ -100,7 +100,8 @@ internal sealed partial class MixPickers : HFlowContainer
         {
             var isOnly = button is OptionButton { ItemCount: 1 };
             button.Disabled = !offered || isOnly;
-            button.TooltipText = !offered ? reason : isOnly ? "there is no other yet" : "";
+            var alone = isOnly ? "there is no other yet" : "";
+            button.TooltipText = offered ? alone : reason;
         }
     }
 

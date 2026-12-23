@@ -278,7 +278,7 @@ public partial class HandsView : VBoxContainer
                 {
                     made = await Task.Run(() => HandsCarbine.WorkOut(measures, parts));
                 }
-                catch (Exception) when (stale)
+                catch (Exception) when (IsOvertaken())
                 {
                     // It is overtaken already, and what was asked for since may do.
                     continue;
@@ -303,6 +303,9 @@ public partial class HandsView : VBoxContainer
 
         return closing;
     }
+
+    /// <summary>Whether another has been asked for since the one that is worked on. It is asked between two waits, and so it is not what it was a line before.</summary>
+    private bool IsOvertaken() => stale;
 
     /// <summary>Lets the figure stand there when there is a ground for it and something in its hands, whichever comes last.</summary>
     private void Begun()

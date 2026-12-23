@@ -145,7 +145,7 @@ internal sealed partial class FamilyView : Control
         var view = new SubViewportContainer { Stretch = true };
         AddChild(view);
         view.GuiInput += e => OnInput(view, e);
-        var name = new Label { Text = $"{example.Name} is built ...", MouseFilter = MouseFilterEnum.Ignore };
+        var name = new Label { Text = $"{example.Name} is built ...", MouseFilter = MouseFilterEnum.Ignore, AutowrapMode = TextServer.AutowrapMode.WordSmart };
         name.AddThemeColorOverride("font_color", new Color("#1e2226"));
         // Zoomed in, a carbine may be behind it.
         name.AddThemeColorOverride("font_outline_color", new Color("#c4ccd4"));
@@ -201,7 +201,8 @@ internal sealed partial class FamilyView : Control
             var at = new Vector2(place % columns, place / columns);
             seat.View.Position = (at * cell).Round();
             seat.View.Size = ((at + Vector2.One) * cell).Round() - seat.View.Position;
-            // Under the stock, where nothing is in its way however small the view is.
+            // Under the stock, where nothing is in its way however small the view is; a reason why it cannot be takes as many lines as it needs.
+            seat.Name.Size = new Vector2(seat.View.Size.X - 24, 0);
             seat.Name.Position = new Vector2(12, seat.View.Size.Y - seat.Name.Size.Y - 4);
         }
 
