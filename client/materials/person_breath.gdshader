@@ -1,6 +1,6 @@
 shader_type spatial;
 // A breath in cold air (client/PersonAir.cs gives the values): a small cloud before the mouth that grows, thins and is gone. The square always faces the eye.
-render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+render_mode specular_disabled, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
 
 // How far gone it is, 0 to 1, and how thick it was.
 instance uniform float gone = 1.0;
@@ -34,5 +34,11 @@ void fragment() {
 	vec2 at = p * 1.7 + vec2(seed * 7.0 + 20.0, seed * 3.0 + 20.0 - gone * 0.8);
 	float torn = 0.6 * drift(at * 2.0) + 0.4 * drift(at * 5.0);
 	ALBEDO = colour;
-	ALPHA = clamp(thick * round_ * smoothstep(0.25, 0.75, torn + 0.35 * round_) * smoothstep(0.0, 0.08, gone) * pow(1.0 - gone, 1.6), 0.0, 1.0);
+	ALPHA = clamp(thick * round_ * smoothstep(0.1, 0.8, torn + 0.35 * round_) * smoothstep(0.0, 0.08, gone) * pow(1.0 - gone, 2.2), 0.0, 1.0);
+	NORMAL = normalize(mat3(VIEW_MATRIX) * vec3(0.0, 1.0, 0.0));
+}
+
+// The light goes through a cloud, and it is lit from every side.
+void light() {
+	DIFFUSE_LIGHT += 0.6 * ATTENUATION * LIGHT_COLOR / PI;
 }

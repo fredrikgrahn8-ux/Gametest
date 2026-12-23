@@ -10,10 +10,10 @@ internal sealed partial class PersonAir : Node3D
 {
     // Farther off than this nobody sees them.
     private const float SeenMetres = 26;
-    private const double BreathLasts = 1.5;
+    private const double BreathLasts = 1.2;
 
     // The breath's width when it is largest.
-    private const float BreathMetres = 0.5f;
+    private const float BreathMetres = 0.36f;
 
     private static readonly StringName Gone = "gone";
     private static readonly StringName Thick = "thick";
@@ -105,7 +105,7 @@ internal sealed partial class PersonAir : Node3D
         breath.Visible = since < BreathLasts;
         if (breath.Visible)
         {
-            moves = moves.Lerp((0.35f * wind) + new Vector3(0, 0.1f, 0), 1 - Mathf.Exp(-2.2f * (float)delta));
+            moves = moves.Lerp((0.22f * wind) + new Vector3(0, 0.1f, 0), 1 - Mathf.Exp(-1.8f * (float)delta));
             breath.GlobalPosition += (float)delta * moves;
             breath.SetInstanceShaderParameter(Gone, (float)(since / BreathLasts));
             breath.SetInstanceShaderParameter(Thick, strength);
