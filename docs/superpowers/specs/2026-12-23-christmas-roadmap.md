@@ -61,5 +61,5 @@ Beside it, small: the play guide's lock (approved), the small faults from the re
 9. The camera: over the shoulder as a choice in the draft, on a key.
 10. The small faults from the rehearsals are mended in a pull request of their own.
 11. More frames for the weapons, two, after all the rest.
-12. The AI's own old work folders are deleted (about 12 GB).
+12. The AI's own old work folders are deleted (about 8.5 GB).
 13. The AI's own test clusters may run at any hour until and including 26 December.
