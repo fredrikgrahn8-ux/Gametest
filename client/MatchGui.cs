@@ -94,7 +94,7 @@ public partial class Match
             Do(does);
             screenAtMs = 0;
         }
-        else if (eKey.Pressed && !eKey.Works)
+        else if (eKey.Pressed && !eKey.Works && !bagOpen)
         {
             // Nothing on the screen is for E: the server says why, as it always has.
             PickUpNearest();

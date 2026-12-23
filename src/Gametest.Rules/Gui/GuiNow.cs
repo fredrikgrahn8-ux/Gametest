@@ -132,6 +132,12 @@ public static partial class GuiNow
         }
     }
 
+    /// <summary>What E does with the items: what the one that names the key says, else what the first does without naming it.</summary>
+    /// <param name="items">The items.</param>
+    /// <returns>What it does; none when nothing on the screen is for E.</returns>
+    public static GuiDo EDoes(IReadOnlyList<GuiItem> items) =>
+        (items.FirstOrDefault(i => i.Key == DoKey) ?? items.FirstOrDefault(i => i.Does != GuiDo.None))?.Does ?? GuiDo.None;
+
     /// <summary>How many things the items are: each kind is one, and the resting dots are none.</summary>
     /// <param name="items">The items.</param>
     /// <returns>The count.</returns>

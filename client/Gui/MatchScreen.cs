@@ -20,7 +20,7 @@ public partial class MatchScreen : Control
     public IReadOnlyList<GuiItem> Items { get; private set; } = [];
 
     /// <summary>What E does with it.</summary>
-    public GuiDo EDoes => Items.Select(i => i.Does).FirstOrDefault(d => d != GuiDo.None);
+    public GuiDo EDoes => GuiNow.EDoes(Items);
 
     /// <summary>Whether the wheel chooses the way now.</summary>
     public bool HasWays => Items.Any(i => i.HasWays);
