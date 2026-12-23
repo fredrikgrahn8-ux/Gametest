@@ -1,17 +1,23 @@
 using Gametest.Logic;
+using Gametest.Logic.Outposts;
 using Gametest.Logic.Work;
 
 namespace Gametest.Rules.Solids;
 
 /// <summary>
-/// All that is solid in a world: the silo, when it has it. The server judges steps, sight and shots by it, and the client its
-/// own body's way (<see cref="SolidGuard"/>), both by what the welcome says the world has.
+/// All that is solid in a world: the silo and the outpost's walls (<see cref="OutpostPlan"/>), when it has them. The server judges
+/// steps, sight and shots by it, and the client its own body's way (<see cref="SolidGuard"/>), both by what the welcome says
+/// the world has.
 /// </summary>
 public sealed class SolidWorld
 {
     private static readonly SolidWorld Empty = new([]);
 
     private static readonly SolidWorld WithSilo = new([new Solid(Silo.Solid, Silo.HeightCm)]);
+
+    private static readonly SolidWorld WithOutpost = new([.. OutpostSolids.All]);
+
+    private static readonly SolidWorld WithBoth = new([.. WithSilo.solids, .. WithOutpost.solids]);
 
     private readonly Solid[] solids;
 
@@ -24,10 +30,16 @@ public sealed class SolidWorld
     /// <summary>The ground each of them takes.</summary>
     public IReadOnlyList<Obstacle> Obstacles { get; }
 
-    /// <summary>What is solid in a world with the silo and the outpost, or without them. The outpost's walls are not in it yet.</summary>
+    /// <summary>What is solid in a world with the silo and the outpost, or without them.</summary>
     /// <param name="silo">Whether the world has the silo (<see cref="Protocol.Welcome.Silo"/>).</param>
     /// <param name="outpost">Whether it has the outpost (<see cref="Protocol.Welcome.Outpost"/>).</param>
-    public static SolidWorld Of(bool silo, bool outpost) => silo ? WithSilo : Empty;
+    public static SolidWorld Of(bool silo, bool outpost) => (silo, outpost) switch
+    {
+        (true, true) => WithBoth,
+        (true, false) => WithSilo,
+        (false, true) => WithOutpost,
+        _ => Empty,
+    };
 
     /// <summary>Whether something solid stands in the straight line between two places, higher than the line.</summary>
     /// <param name="ground">The ground, or null for level ground.</param>

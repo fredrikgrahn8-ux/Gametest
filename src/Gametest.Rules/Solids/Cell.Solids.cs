@@ -12,8 +12,8 @@ public sealed partial class Cell
 {
     private SolidWorld? solidWorld;
 
-    // The world has the silo from the start, or never.
-    private SolidWorld Solids => solidWorld ??= SolidWorld.Of(Silo, false);
+    // The world has the silo and the outpost from the start, or never.
+    private SolidWorld Solids => solidWorld ??= SolidWorld.Of(Silo, Outpost);
 
     // Whether something solid stands in the straight line between a player and a place, higher than the line.
     private bool Behind(State from, int xCm, int zCm)
