@@ -1,0 +1,55 @@
+# The quiet screen: the interface's form and its locks
+
+The owner's decisions of 22 December 2026, in the conversation. Pictures: the page "Tyst skärm" (private to the owner).
+
+## Why
+
+Every new thing has got a key and a line of text of its own. The owner: "as easy to comprehend as possible; a second person would not understand why and what to do" (#107), and "I like clean GUIs and minimalism; as little as possible on the screen also helps immersion". It is settled before stage E.
+
+## Decided
+
+1. **One card at a time on E.** The card says what can be done with what one stands at, how long it takes, who hears it and what it costs. E does it, held for work. The wheel changes the way. X is no, or back. B is the bag.
+2. **1 to 8 are the abilities**, as in the concept (3.7): 1 and 2 belong to what is in hand, *weapon or tool*; 3 and 4 to the suit's modules; 5 to 8 to the chips. 3 to 8 are not shown until something fills them.
+3. **The screen says more the first three times** for each kind of thing, and then goes quiet.
+4. **One key shows more again: hold Alt.** The card gets its words back, and the row of abilities unfolds with names, what they do and whether they are ready.
+5. **Nothing is hidden without a trace.** With something in hand, eight small dots rest at the bottom right: filled for an ability one has, a ring for a place to fill. They become the row by themselves for two seconds when their content changes, and stay as the row while there is a target. During a countdown they rest, since the card already says which key to press.
+6. **The style is locked** in four ways, below.
+
+Made plainer on 23 December 2026, after two readers who had never played:
+
+- **Danger has an arrow and a word** ("on your right"), inside the margin. A wedge on the window's edge looked cut off, and like a button for the next page.
+- **Alt stands once.** The line over the resting dots says what they are and ends with "hold", right over the one Alt key.
+- **A countdown says what the two answers do**: the key stops it for good; it runs only while one works, and letting go of E pauses it.
+- **The percentage at a target** is said to be the share of full damage and not the chance to hit. Whether the target is a friend or an enemy is not said, since neither the rules nor the client know it.
+- **While the alarm sounds** the card says how far the alarm is heard, and not the work.
+- **The darkening is softer**: it follows the letters and has no edge of its own.
+
+## The eight rules (to be the owner's own words in `look/gui.md`)
+
+1. The thing first, the screen last. What can be seen on the thing is not written on the screen.
+2. Empty is normal. What is no longer true fades away.
+3. Nothing is hidden without a trace. What rests leaves a small mark where it lives, and one key shows more about all that is shown.
+4. One thing at a time: at most one card, and at most three things in all.
+5. Orange means "do this now", on things and on the screen. Never as an ornament.
+6. Fixed places. Doing: bottom middle. Abilities: bottom right. Danger: at the edge it comes from.
+7. Text and a line. No boxes, frames, glow or patterns. A soft darkening behind the text is all there is behind it.
+8. Colour is never alone. What colour says is also said by a word, a form or a place.
+
+## Four locks
+
+| Lock | Where | Who changes it | What it stops |
+|---|---|---|---|
+| The rules as questions | `look/gui.md`, a locked path | the owner | an exception by habit |
+| The numbers | `thresholds/gui.json`, a locked path | the owner | a screen that fills up, text too small or too weak |
+| One place in the code | `client/Gui/GuiStyle.cs` | a pull request | a colour or a size of somebody's own, by habit and not by intent: the test says what is allowed in the interface's folder, counts the rest of the client, and leaves the bench's own tools alone |
+| Approved stills | `baselines/gui/`, a locked path | the owner, by *approve* | a change nobody saw |
+
+## Not decided here
+
+Whether a target is a friend or an enemy, and how that is shown: the rules have no sides yet. How abilities, modules and chips work in the game. Sound. The map. The town's screens and trade. The gamepad's layout (step 7), but each part is made so that it can be done on one: one key to do, one held to show more, eight places.
+
+## Risks
+
+- **Minimal against comprehensible.** The test is a person who has never played (step 4), and not anybody's taste.
+- **The old sentences.** Sentences on `main` quote today's lines. The old lines stay behind a test switch until their sentences are rewritten by the owner.
+- **Alt on Windows** opens menus in some programs. In a Godot window it does not, but it is tried on the owner's machine before it is relied on.

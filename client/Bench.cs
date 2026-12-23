@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using Gametest.Client.Gui;
 using Gametest.Generators;
 using Gametest.Logic;
 using Godot;
@@ -12,12 +13,14 @@ namespace Gametest.Client;
 /// orthographic, lit as the sheet is. It shows one carbine (the sliders' recipe), the twenty recipes of
 /// <c>recipes/carbine.tsv</c> in the sheet's 5 × 4 order, or a hundred random carbines in a 10 × 10 grid. Opened from the
 /// start menu, or by the start option <c>--bench</c>; <c>--bench=random</c> also presses Random once at start and
-/// prints <c>bench: 100 carbines in &lt;ms&gt; ms, &lt;n&gt; floating</c>.
+/// prints <c>bench: 100 carbines in &lt;ms&gt; ms, &lt;n&gt; floating</c>; <c>--bench=interface</c> opens the interface's page,
+/// which the button Interface also does, and <c>--gui-check</c> measures the interface and quits.
 /// </summary>
 public partial class Bench : Control
 {
     private const string Option = "--bench";
     private const string RandomOption = "--bench=random";
+    private const string InterfaceOption = "--bench=interface";
     private const float CameraDistanceMetres = 20f;
     private const double SlowSeconds = 5.0;
 
@@ -47,6 +50,7 @@ public partial class Bench : Control
     private int nextSeed = 1;
     private Vector2 frame = SingleFrame;
 
+    private Control carbinePage = null!;
     private SubViewportContainer view = null!;
     private SubViewport viewport = null!;
     private WorldEnvironment environment = null!;
@@ -59,30 +63,41 @@ public partial class Bench : Control
     private Label weight = null!;
     private Label status = null!;
 
-    /// <summary>Whether the command line asks for the bench: <c>--bench</c> or <c>--bench=&lt;anything&gt;</c>.</summary>
+    /// <summary>Whether the command line asks for the bench: <c>--bench</c>, <c>--bench=&lt;anything&gt;</c> or <c>--gui-check</c>.</summary>
     public static bool Asked(IReadOnlyList<string> args) =>
-        args.Any(a => a == Option || a.StartsWith(Option + "=", StringComparison.Ordinal));
+        args.Any(a => a == Option || a.StartsWith(Option + "=", StringComparison.Ordinal)) || GuiCheck.Asked(args);
 
     public override void _Ready()
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        var args = OS.GetCmdlineUserArgs();
+        if (GuiCheck.Asked(args))
+        {
+            AddChild(new GuiCheck());
+            return;
+        }
+
         var row = new HBoxContainer();
         row.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(row);
+        carbinePage = row;
         row.AddChild(BuildPanel());
         BuildView(row);
         ShowSingle();
 
-        var args = OS.GetCmdlineUserArgs();
         var given = args.LastOrDefault(a => a.StartsWith(Option + "=", StringComparison.Ordinal));
         if (given == RandomOption)
         {
             Callable.From(() => _ = PressRandom(print: true)).CallDeferred();
         }
+        else if (given == InterfaceOption)
+        {
+            ShowInterface();
+        }
         else if (given is not null)
         {
-            GD.PrintErr($"bench: unknown option '{given}' (the bench is started with --bench or --bench=random)");
-            status.Text = $"Unknown option {given}: only --bench and --bench=random.";
+            GD.PrintErr($"bench: unknown option '{given}' (the bench is started with --bench, --bench=random or --bench=interface)");
+            status.Text = $"Unknown option {given}: only --bench, --bench=random and --bench=interface.";
             status.AddThemeColorOverride("font_color", Colors.Red);
         }
     }
@@ -154,12 +169,26 @@ public partial class Bench : Control
         buttons.AddChild(NewButton("Middle", OnMiddlePressed));
         buttons.AddChild(NewButton("Sheet", ShowSheet));
         buttons.AddChild(NewButton("Random", () => _ = PressRandom(print: false)));
+        buttons.AddChild(NewButton("Interface", ShowInterface));
         buttons.AddChild(NewButton("Back", () => StartMenu.ReturnFromBench(this)));
         lines.AddChild(buttons);
 
         status = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(400, 0) };
         lines.AddChild(status);
         return margin;
+    }
+
+    /// <summary>The interface's page over the whole window, until it is left.</summary>
+    private void ShowInterface()
+    {
+        var page = new GuiBench();
+        page.Left += () =>
+        {
+            page.QueueFree();
+            carbinePage.Visible = true;
+        };
+        carbinePage.Visible = false;
+        AddChild(page);
     }
 
     private static Button NewButton(string text, Action pressed)
