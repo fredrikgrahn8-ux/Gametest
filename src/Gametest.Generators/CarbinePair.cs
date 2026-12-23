@@ -51,6 +51,11 @@ internal static class CarbinePair
             .. both.Select(side => Lipped(fore, Across(side), down => On(m, side, down, ahead), 12, deep, 4.4, 1.2, new(default, 2 * half + 7, 26.8, 6))),
         ]), Treatment.Painted);
 
+        // The well is open in front, so that one sees how both ways go together under the chamber, and the noses of the cartridges on their way up; the rocker is before them.
+        Vec Up(int side, double down) => On(m, side, down, ahead + half + 5.2) + new Vec(side * 0.15, 0, side * -0.62 * Math.Max(16 - down, 0));
+        yield return new("pair ways", Join(both.Select(side => Boxed(fore, Across(side), 1, [.. new[] { 0.5, 8, 16, 24.5 }.Select(down => new Ring(Up(side, down), 1.2, 13, 0))]))), Treatment.BlackAnodisedMetal);
+        yield return new("pair noses", Join(from side in both from down in new[] { 9.0, 20 } select Up(side, down) into at select Round(Axis.X, (at.X, at.Y, at.Z), 8, (-1, 4), (0.8, 4), (3, 1.6))), Treatment.Brass);
+
         Mesh Rib(int side, double at) => Boxed(
             fore, Across(side), 1, [.. new (double Down, double Less)[] { (deep + 7, 5), (deep + 12, 0), (end - 17, 0), (end - 12, 5) }.Select(p => new Ring(On(m, side, p.Down, at), 0.4 * half, Wide + 5 - p.Less - 0.4, 1.8))]);
         yield return new("pair magazines", Join(both.SelectMany(side => new[]
@@ -69,10 +74,10 @@ internal static class CarbinePair
         var (sin, cos) = Math.SinCos(-0.16);
         Vec Rocked(double aside, double up) => new(front + 5, top - 9 + up * cos + aside * sin, aside * cos - up * sin);
         yield return new("pair rocker", Join([
-            Boxed(fore, new Vec(0, cos, -sin), 1, new(Rocked(-27, 0), 5, 9, 1.4), new(Rocked(-8, 0), 5, 11, 1.4), new(Rocked(8, 0), 5, 11, 1.4), new(Rocked(27, 0), 5, 9, 1.4)),
-            .. both.Select(side => Boxed(fore, new Vec(0, cos, -sin), 1, new(Rocked(side * 20, 0) + fore * 1.8, 8, 13, 2), new(Rocked(side * 31, 0) + fore * 1.8, 8, 13, 2)))
+            Boxed(fore, new Vec(0, cos, -sin), 1, new(Rocked(-27, 0), 5, 5, 0), new(Rocked(-8, 0), 5, 6.5, 0), new(Rocked(8, 0), 5, 6.5, 0), new(Rocked(27, 0), 5, 5, 0)),
+            .. both.Select(side => Boxed(fore, new Vec(0, cos, -sin), 1, new(Rocked(side * 24, 0) + fore * 1.8, 8, 11, 2), new(Rocked(side * 33, 0) + fore * 1.8, 8, 11, 2)))
         ]), Treatment.TreatedSteel);
-        yield return new("pair pin", Round(Axis.X, (0, top - 9, 0), 10, (front - 3, 4.4), (front + 8.6, 4.4), (front + 9.6, 3.2)), Treatment.PolishedSteel);
+        yield return new("pair pin", Round(Axis.X, (0, top - 9, 0), 10, (front - 3, 4.4), (front + 9.6, 3.6), (front + 10.6, 2.6)), Treatment.PolishedSteel);
 
         // A catch on the outside of each mouth: pressed in at its upper end, it lets go with its lower.
         yield return new("pair catches", Join(both.SelectMany(side => new[]

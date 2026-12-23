@@ -68,24 +68,12 @@ internal static class CarbineRearFeed
             Upright(2, new(under - 18, X(m, 18), half + 1.6, Wide / 2 + 1.6, 6), new(under - 21, X(m, 21), half + 1.6, Wide / 2 + 1.6, 6), new(under - 22, X(m, 22), half + 0.4, Wide / 2 + 0.4, 5)),
         ]), Treatment.MouldedInHalves) { Finished = FinishedAs.Magazine };
 
-        // In its lower end are slits with a rim, one for each of the last cartridges.
+        // In its lower end are slits, one for each of the last cartridges.
         const double pitch = 11.4;
         const int count = 5;
-        var (first, ahead) = (end - 14 - count * pitch, 0.28 * half);
-        Mesh Side(int right, double down, double tall, double from, double to, double inner, double outer) => Boxed(new Vec(1, 0, 0), new Vec(0, 0, 1), 1,
-            new(new(X(m, down) + (from + to) / 2, under - down, right * (inner + outer) / 2), to - from, outer - inner, 0), new(new(X(m, down + tall) + (from + to) / 2, under - down - tall, right * (inner + outer) / 2), to - from, outer - inner, 0));
-        const double skin = Wide / 2;
-        yield return new("rear magazine slits", Join(new[] { -1, 1 }.SelectMany(right => (Mesh[])
-        [
-            Side(right, first - 1, count * pitch + 2, ahead - 15, ahead + 15, skin - 4, skin + 0.3),
-            Side(right, first - 2, count * pitch + 4, ahead - 17, ahead - 14, skin - 3, skin + 1.9), Side(right, first - 2, count * pitch + 4, ahead + 14, ahead + 17, skin - 3, skin + 1.9),
-            .. Enumerable.Range(0, count + 1).Select(i => Side(right, first + i * pitch - 1.2, 2.4, ahead - 14.6, ahead + 14.6, skin - 3, skin + 1.6)),
-        ])), Treatment.PhosphatedSteel);
-        yield return new("rear cartridges", Join(
-            from right in new[] { -1, 1 }
-            from i in Enumerable.Range(0, count)
-            let down = first + (i + 0.5) * pitch
-            select Round(Axis.X, (X(m, down) + ahead, under - down, right * (skin - 3.9)), 8, (-14.8, 5), (14.8, 5))), Treatment.Brass);
+        var sides = new[] { -1, 1 }.Select(right => Slits((down, ahead, aside) => new(X(m, down) + 0.28 * half + ahead, under - down, right * aside), end - 14 - count * pitch, pitch, count, 15, Wide / 2)).ToArray();
+        yield return new("rear magazine slits", Join(sides.SelectMany(s => s.Rim)), Treatment.PhosphatedSteel);
+        yield return new("rear cartridges", Join(sides.SelectMany(s => s.Cases)), Treatment.Brass);
 
         // The foot is broad, for a hand to strike it home and to draw it by.
         yield return new("rear magazine foot", Upright(2,

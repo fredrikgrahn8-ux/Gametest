@@ -345,6 +345,29 @@ internal static class CarbineShapes
             capsFromMiddle: cornerSteps > 2);
 
     /// <summary>
+    /// Slits in the side of a magazine, one for each of so many cartridges that lie along the bore over each other: a dark field with a rim and a bar between every two, and in each slit the case behind it. A place is so
+    /// far along the row, so far ahead of its middle and so far out from the magazine's middle.
+    /// </summary>
+    internal static (IEnumerable<Mesh> Rim, IEnumerable<Mesh> Cases) Slits(Func<double, double, double, Vec> place, double first, double pitch, int count, double half, double skin)
+    {
+        // Forward, along the row and outwards.
+        Mesh Bar(double from, double to, double back, double ahead, double inner, double outer)
+        {
+            var (fore, outwards) = ((place(first, 1, 0) - place(first, 0, 0)).Unit(), (place(first, 0, 1) - place(first, 0, 0)).Unit());
+            Ring At(double along) => new(place(along, (back + ahead) / 2, (inner + outer) / 2), ahead - back, outer - inner, 0);
+            return Boxed(fore, outwards, 1, At(from), At(to));
+        }
+
+        var end = first + count * pitch;
+        return (
+            [
+                Bar(first - 1, end + 1, -half, half, skin - 4, skin + 0.3), Bar(first - 2, end + 2, -half - 2, 1 - half, skin - 3, skin + 1.9), Bar(first - 2, end + 2, half - 1, half + 2, skin - 3, skin + 1.9),
+                .. Enumerable.Range(0, count + 1).Select(i => first + i * pitch).Select(at => Bar(at - 1.2, at + 1.2, 0.4 - half, half - 0.4, skin - 3, skin + 1.6)),
+            ],
+            Enumerable.Range(0, count).Select(i => place(first + (i + 0.5) * pitch, 0, skin - 3.9)).Select(at => Round(Axis.X, (at.X, at.Y, at.Z), 8, (0.2 - half, 5), (half - 0.2, 5))));
+    }
+
+    /// <summary>
     /// The mouth of a well, as a tube that a magazine goes into: along a way, from one distance to another, with a lip of such a height round its outer end that stands out by so much.
     /// </summary>
     internal static Mesh Lipped(Vec fore, Vec side, Func<double, Vec> way, double from, double to, double lip, double proud, Ring size)

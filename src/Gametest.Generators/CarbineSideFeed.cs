@@ -24,7 +24,7 @@ internal static class CarbineSideFeed
     public static CarbinePart Part { get; } = CarbinePart.Feed("feed-side", "side magazine", Build, Wears, new CarbineFeed(FeedWay.Left)
     {
         Well = FeedWell.Covered,
-        Moves = ["side magazine", "side magazine flange"],
+        Moves = ["side magazine", "side magazine slits", "side cartridges", "side magazine flange"],
         Removal = m => new(Out(m, End(m) - 20, Bends).ToVector3(), [new(0, 44 * Math.Sin(Tipped), -44 * Math.Cos(Tipped))]),
     });
 
@@ -69,8 +69,16 @@ internal static class CarbineSideFeed
             Boxed(i => Ways(from, to, i), corners, [.. Enumerable.Range(0, steps + 1).Select(i => Along(i, from, to, length, wide, radius))]);
         yield return new("side magazine", Join([
             Bent(Inner, end - 4, 2 * half, Wide, 5, 3),
-            Bent(Collar + 9, end - 13, 0.62 * half, Wide + 2.8, 1.2, 1),
+            // A rib along the rear of each broad side.
+            Loft.Between([.. Enumerable.Range(0, steps + 1).Select(i => Collar + 9 + (end - 22 - Collar) * i / steps).Select(far => new Frame(
+                Out(m, far, Forward(m, far) - 0.52 * half).ToVector3() / 1000, High.ToVector3(), fore.ToVector3(), Rectangle(Wide + 2.8, 0.34 * half)))], CoarseCrease),
         ]), Treatment.MouldedInHalves) { Finished = FinishedAs.Magazine };
+        // Ahead of the rib are slits, above and below: one sees what is left from over the weapon and from under it.
+        const double pitch = 11.4;
+        const int count = 4;
+        var sides = new[] { -1, 1 }.Select(up => Slits((far, ahead, aside) => Out(m, far, Forward(m, far) + 0.22 * half + ahead, up * aside), end - 14 - count * pitch, pitch, count, 14, Wide / 2)).ToArray();
+        yield return new("side magazine slits", Join(sides.SelectMany(s => s.Rim)), Treatment.PhosphatedSteel);
+        yield return new("side cartridges", Join(sides.SelectMany(s => s.Cases)), Treatment.Brass);
         var (outer, _) = Ways(Inner, end, steps);
         yield return new("side magazine flange", Boxed(outer, High, 2,
             new(Out(m, end - 9, Forward(m, end - 9)), 2 * half + 2, Wide + 2, 6), new(Out(m, end - 7.5, Forward(m, end - 7.5)), 2 * half + 9, Wide + 9, 8),

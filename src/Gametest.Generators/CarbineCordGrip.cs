@@ -13,6 +13,9 @@ internal static class CarbineCordGrip
     private const double To = 101;
     private const int Turns = 9;
 
+    // How much more or less each turn is across than it should be.
+    private static readonly double[] Uneven = [0, 0.9, -0.5, 0.6, -0.9, 0.3, 1, -0.7, 0.2];
+
     /// <summary>The library's entry.</summary>
     public static CarbinePart Part { get; } = CarbinePart.Grip("grip-cord", "corded grip", Build, Wears);
 
@@ -31,13 +34,14 @@ internal static class CarbineCordGrip
             ],
             Rectangle(6, 14.2), Crease, Vector3.UnitZ), Treatment.PhosphatedSteel);
 
-        // Each turn is round outside and meets the next in a furrow. It lies aslant, for the cord goes on to the next.
+        // Each turn is pressed flat by the hand and meets the next in a furrow, and no two are quite alike: it was wound by hand. It lies aslant, for the cord goes on to the next.
         const double slant = 0.055;
         var (s, c) = Math.SinCos(Math.Atan2(sin, cos) - slant);
         var pitch = (To - From) / Turns;
         Frame Round(double down, double less)
         {
-            var swell = 2 * Swells(down) - 2 * less;
+            var turn = Math.Clamp((int)((down - From) / pitch), 0, Turns - 1);
+            var swell = 2 * Swells(down) - 2 * less + Uneven[turn];
             return new(On(m, down), Vector3.UnitZ, new Vector3((float)c, (float)-s, 0), CarbineTarget.Oval(30 + swell, 50 + swell, 12));
         }
 
@@ -49,16 +53,14 @@ internal static class CarbineCordGrip
             var (sin1, cos1) = Math.SinCos(2 * Math.PI * i / 11);
             var (ahead, right) = ((23.7 - rope) * cos1, (15 - rope) * sin1);
             return On(m, From + pitch / 2 - ahead * slant, ahead, right);
-        })], Profiles.Ellipse(M(2 * rope), M(2 * rope), 6), 65f, new Vector3((float)-sin, (float)-cos, 0));
+        })], Profiles.Ellipse(M(2 * rope - 2), M(2 * rope), 6), 65f, new Vector3((float)-sin, (float)-cos, 0));
         yield return new("grip", Join([ring, Loft.Between(
-            [.. Enumerable.Range(1, Turns - 1).SelectMany(i => new[] { Round(From + i * pitch, 2.3), Round(From + (i + 0.28) * pitch, 0), Round(From + (i + 0.72) * pitch, 0) }), Round(To, 2.3)],
+            [.. Enumerable.Range(1, Turns - 1).SelectMany(i => new[] { Round(From + i * pitch + 0.01, 1.7), Round(From + (i + 0.2) * pitch, 0), Round(From + (i + 0.8) * pitch, 0) }), Round(To - 0.01, 1.7)],
             62f)]), Treatment.Cord);
 
-        // The end is taken back over the last turns on the left, under itself, and hangs out below.
+        // The end is taken back over the last turns on the left, and tucked in under one of them.
         yield return new("grip knot", Join([
-            Sweep.Along(
-                [On(m, 77, -15, -13.5), On(m, 84, -9, -17), On(m, 92, -1, -18), On(m, 100, 6, -16.6), On(m, 106, 9, -13.5), On(m, 114, 8, -12.5)], Profiles.Ellipse(M(5), M(5), 8), 65f, Vector3.UnitX),
-            Sweep.Along([On(m, 90, 11, -14), On(m, 92, 7, -18.2), On(m, 94, 2, -20), On(m, 96, -3, -18.2), On(m, 98, -7, -14)], Profiles.Ellipse(M(5), M(5), 8), 65f, Vector3.UnitY),
+            Sweep.Along([On(m, 99, 9, -12), On(m, 95, 6, -17), On(m, 86, 1, -18.6), On(m, 77, -4, -18.4), On(m, 71, -7, -17), On(m, 67, -9, -12.5)], Profiles.Ellipse(M(6), M(3.6), 8), 65f, Vector3.UnitX),
         ]), Treatment.Cord);
     }
 

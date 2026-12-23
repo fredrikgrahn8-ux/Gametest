@@ -36,7 +36,11 @@ internal static class CarbineScrew
     // How long the cap is that winds it.
     private const double Cap = 17;
 
-    private static double Window(CarbineLayout m) => (m.Places.FeedX + Out + Front(m) - Cap) / 2 + 6;
+    // Half as long as the slit is.
+    private const double Slit = 20;
+
+    /// <summary>The slit's middle: midway on what is seen of the tube, but never so far ahead that it goes into the ring before the cap.</summary>
+    private static double Window(CarbineLayout m) => Math.Min((m.Places.FeedX + Out + Front(m) - Cap) / 2 + 6, Front(m) - Cap - 12 - Slit);
 
     private static IEnumerable<TargetPart> Build(CarbineLayout m)
     {
@@ -54,7 +58,7 @@ internal static class CarbineScrew
         var (from, to) = (x - 8, front - Cap - 3);
         const double groove = 5;
         const int turns = 5;
-        const int count = 14 * turns;
+        const int count = 12 * turns;
         var broad = ((to - from) / turns - groove) / 2;
         (float, float)[] band = [(M(-broad - 0.6), M(-Groove - 1)), (M(broad + 0.6), M(-Groove - 1)), (M(broad - 1.2), 0), (M(1.2 - broad), 0)];
         var screw = Loft.Between([.. Enumerable.Range(0, count + 1).Select(i =>
@@ -69,28 +73,33 @@ internal static class CarbineScrew
         ]), Treatment.Painted);
 
         // A slit on each side with a rim round it: in it are the nose of one cartridge and the rear of the next.
-        const double slit = 15;
-        const double high = 4;
-        const double rim = Radius + 1.6;
+        const double slit = Slit;
+        const double high = 4.6;
+        const double rim = Radius + 3.4;
         const double thick = 5.3;
         var at = Window(m);
         Mesh OnSide(int right, double back, double ahead, double low, double up, double inner, double outer) =>
             Block(new(back, ahead, y + low, y + up, Math.Min(right * inner, right * outer), Math.Max(right * inner, right * outer)));
         yield return new("screw windows", Join(new[] { -1, 1 }.SelectMany(right => new[]
         {
-            OnSide(right, at - slit - 1, at + slit + 1, -high - 1, high + 1, Radius - 8, Radius + 0.15),
+            OnSide(right, at - slit - 1, at + slit + 1, -high - 1, high + 1, Radius - 8, Radius + 0.6),
             OnSide(right, at - slit - 2, at + slit + 2, high, high + 2, Radius - 6, rim), OnSide(right, at - slit - 2, at + slit + 2, -high - 2, -high, Radius - 6, rim),
-            OnSide(right, at - slit - 2.2, at - slit, -high - 1.7, high + 1.7, Radius - 6, rim - 0.2), OnSide(right, at + slit, at + slit + 2.2, -high - 1.7, high + 1.7, Radius - 6, rim - 0.2),
+            OnSide(right, at - slit - 2.2, at - slit, -high - 1.7, high + 1.7, Radius - 6.3, rim - 0.5), OnSide(right, at + slit, at + slit + 2.2, -high - 1.7, high + 1.7, Radius - 6.3, rim - 0.5),
         })), Treatment.PhosphatedSteel);
-        var seen = new[] { -1, 1 }.Select(right => (Whole: Cartridge(new(at - slit - 1, y, right * (Radius - 4)), fore, 26, thick, plain: true),
-            Next: Round(Axis.X, (0, y, right * (Radius - 4)), 8, (at + 10.4, thick - 0.4), (at + 11, thick), (at + slit + 1, thick)))).ToArray();
-        yield return new("screw cartridges", Join(seen.SelectMany(c => new[] { c.Whole.Case, c.Next })), Treatment.Brass);
-        yield return new("screw bullets", Join(seen.Select(c => c.Whole.Bullet)), Treatment.TreatedSteel);
+        // As large as they are: so of the one only the shoulder and the bullet are seen, and of the next the rim.
+        const double deep = Radius - 2.2;
+        double[] both = [-1, 1];
+        yield return new("screw cartridges", Join(both.SelectMany(right => new[]
+        {
+            Round(Axis.X, (at, y, right * deep), 8, (-slit - 1.5, thick), (-slit + 10, thick), (-slit + 15, 0.7 * thick)),
+            Round(Axis.X, (at, y, right * deep), 8, (slit - 7.4, thick), (slit - 5.8, thick)), Round(Axis.X, (at, y, right * deep), 8, (slit - 6, 0.8 * thick), (slit + 1.5, 0.8 * thick)),
+        })), Treatment.Brass);
+        yield return new("screw bullets", Join(both.Select(right => Round(Axis.X, (at, y, right * (deep + 1.7)), 8, (-slit + 14, 0.58 * thick), (-slit + 31, 0.24 * thick)))), Treatment.TurnedSteel);
 
         // As wide as the tube, with a hollow on each side for thumb and finger.
         Section Turned(double at, double less, double flat) => new(at, y - Radius + less, y + Radius - less, HalfBottom: flat, HalfTop: flat, RadiusTop: 7, RadiusBottom: 7);
         yield return new("screw cap", Join([
-            Along(3, 3, Turned(front - Cap, 0.6, 15), Turned(front - Cap + 2.5, 0.6, 15), Turned(front - Cap + 5.5, 0.6, 9.5), Turned(front - 2, 0.6, 9.5), Turned(front, 2.2, 8)),
+            Along(2, 2, Turned(front - Cap, 0.6, 15), Turned(front - Cap + 2.5, 0.6, 15), Turned(front - Cap + 5.5, 0.6, 9.5), Turned(front - 2, 0.6, 9.5), Turned(front, 2.2, 8)),
             Round(Axis.X, (0, y, 0), 14, (front - Cap - 3, 14), (front - Cap + 1, 14)),
         ]), Treatment.PaintedDark);
 

@@ -372,4 +372,50 @@ public class FeedAndGripPartsTests
     /// <summary>Between its heel and its toe the upright grip has the palm at its middle, which is a little lower than the measures' point.</summary>
     [Fact]
     public void TheUprightGripIsHeldBetweenItsHeelAndItsToe() => Assert.InRange(CarbineLibrary.Find("grip-upright").HeldLower, 3, 6);
+
+    /// <summary>What a latch, a pusher or a bow is for it must reach: the cell's ledge, the screw's tube, the strip that is next, and the stock that the thumb's grip is one with.</summary>
+    [Fact]
+    public void WhatHoldsOrPushesReachesWhatItIsFor()
+    {
+        static bool Meet(TargetPart one, TargetPart other) => MeshGeometry.Pieces(one.Mesh).Any(a => MeshGeometry.Pieces(other.Mesh).Any(b => MeshGeometry.Meet(new(a), new(b))));
+        static TargetPart Drawn(TargetPart body, Vector3 by) => body with { Mesh = new Mesh([.. MeshAssert.Positions(body.Mesh).Select(p => p + by * Millimetre).SelectMany(p => new[] { p.X, p.Y, p.Z })], body.Mesh.Normals, body.Mesh.Indices) };
+        foreach (var (frame, size) in Asked)
+        {
+            var cell = Bodies(frame, size, "feed-cell");
+            // Drawn down a little, the pack hangs by its ledge on the latch.
+            Assert.True(Meet(Drawn(cell["cell caps"], new(0, -2, 0)), cell["socket latch"]), $"the cell hangs on nothing: {size}");
+            var screw = Bodies(frame, size, "feed-screw");
+            Assert.True(Meet(screw["screw latch"], screw["screw tube"]), $"the lever does not reach the tube: {size}");
+            var strips = Bodies(frame, size, "feed-strips");
+            // Pushed in by as much as one cartridge takes, it has shoved the strip.
+            Assert.True(Meet(Drawn(strips["strip pusher"], new(0, 0, -11.6f)), strips["strip cartridges"]), $"the pusher does not reach the strip: {size}");
+            // Let down a little, the box lies on its arms by its hooks.
+            Assert.True(Meet(Drawn(strips["strip box"], new(0, -1.5f, 0)), strips["strip arms"]), $"the box hangs on nothing: {size}");
+            foreach (var stock in CarbineLibrary.In(CarbineSlot.Stock).Where(s => s.JoinsGrip))
+            {
+                var bodies = frame.Assemble(size, CarbineParts.Stored(stock.Key, "grip-thumb"));
+                var bow = bodies.Single(b => b.Name == "grip bow");
+                Assert.True(stock.Build(frame.Layout(size)).Any(b => Meet(bow, b)) && Meet(bow, bodies.Single(b => b.Name == "grip")), $"it is not one piece with the {stock.Name}: {size}");
+            }
+        }
+    }
+
+    /// <summary>Under the round end of the tray the floor is open where a cartridge that has turned drops, down to a throat into the receiver.</summary>
+    [Fact]
+    public void TheTrayIsOpenOverTheChamber()
+    {
+        foreach (var (frame, size) in Asked)
+        {
+            var bodies = Bodies(frame, size, "feed-tray");
+            var (tray, throat) = (Solid(bodies["tray"]), Solid(bodies["tray throat mouth"]));
+            var middle = (throat.Box.Min + throat.Box.Max) / 2;
+            foreach (var along in new[] { -0.4f, 0, 0.4f })
+            {
+                var over = middle with { X = middle.X + along * (throat.Box.Max.X - throat.Box.Min.X), Y = 1, Z = 0.001f };
+                Assert.Empty(MeshGeometry.Crossings(tray, over, -Vector3.UnitY));
+            }
+
+            Assert.InRange(1000 * middle.X, frame.Layout(size).Places.FeedX - 25, frame.Layout(size).Places.FeedX + 70);
+        }
+    }
 }

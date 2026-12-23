@@ -30,7 +30,7 @@ internal static class CellPack
     public const double ContactAside = 15;
 
     /// <summary>The names of its bodies, which are all taken out with it.</summary>
-    public static IReadOnlyList<string> Bodies { get; } = ["cell caps", "cell sleeve", "cell contacts", "cell bow"];
+    public static IReadOnlyList<string> Bodies { get; } = ["cell caps", "cell sleeve", "cell edges", "cell contacts", "cell bow"];
 
     /// <summary>The pack with the middle of its upper end here, upright and with its front forward.</summary>
     public static IEnumerable<TargetPart> Build(Vec top)
@@ -41,6 +41,11 @@ internal static class CellPack
             // The ledge, and its like at the foot, where a hand feels which way it is turned.
             Block(new(top.X + Long / 2 - 3, top.X + Long / 2 + 3, top.Y - Ledge + 2, top.Y - Ledge + 7, 9)), Block(new(top.X + Long / 2 - 3, top.X + Long / 2 + 2, top.Y - High + 4, top.Y - High + 10, 9)),
         ]), Treatment.Moulded);
+        // A bright edge round each cap, for the hands and the eye to find it by.
+        yield return new("cell edges", Join([
+            Upright(2, At(Ledge - 1.4, 0.6, 6), At(Ledge + 2.2, 0.6, 6)), Upright(2, At(High - 17.2, 0.6, 6), At(High - 13.6, 0.6, 6)),
+        ]), Treatment.PlatedSteel);
+
         // Each rib stands along the way that the air rises.
         const int ribs = 6;
         const double pitch = 8.4;
@@ -51,7 +56,7 @@ internal static class CellPack
         yield return new("cell contacts", Join(
             from side in new[] { -1, 1 }
             from way in new[] { -1, 1 }
-            select Block(new(top.X + way * ContactAside - 5, top.X + way * ContactAside + 5, top.Y - Contact - 6, top.Y - Contact + 6, side < 0 ? -Wide / 2 - 0.7 : Wide / 2 - 3, side < 0 ? 3 - Wide / 2 : Wide / 2 + 0.7))),
+            select Block(new(top.X + way * ContactAside - 7, top.X + way * ContactAside + 7, top.Y - Contact - 7, top.Y - Contact + 7, side < 0 ? -Wide / 2 - 0.7 : Wide / 2 - 3, side < 0 ? 3 - Wide / 2 : Wide / 2 + 0.7))),
             Treatment.Brass);
         yield return new("cell bow", Sweep.Along(
             [.. new (double Ahead, double Down)[] { (-20, -4), (-20, 5), (-18.4, 9), (-15, 11.9), (-10, Bow - 2.2), (10, Bow - 2.2), (15, 11.9), (18.4, 9), (20, 5), (20, -4) }.Select(p => CarbineShapes.At(top.X + p.Ahead, top.Y - High - p.Down))],

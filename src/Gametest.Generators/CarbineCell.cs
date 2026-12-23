@@ -56,7 +56,7 @@ internal static class CarbineCell
             let across = x + way * CellPack.ContactAside
             select Sweep.Along(
                 [At(across, top + 1, side * (wide + 0.4)), At(across, top - 3, side * (wide + 2.6)), At(across, top - 9, side * (wide + 3.6)), At(across, top - CellPack.Contact - 2, side * (wide + 1.4)), At(across, top - CellPack.Contact - 6, side * (wide + 3))],
-                Rectangle(7, 1.4), CoarseCrease, Vector3.UnitZ)), Treatment.Brass);
+                Rectangle(10, 1.6), CoarseCrease, Vector3.UnitZ)), Treatment.Brass);
 
         // The latch lies down the front cheek on its pin: its nose is under the pack's ledge, and its lower end is pressed in.
         var front = x + half;
