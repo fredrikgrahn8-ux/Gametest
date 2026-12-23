@@ -143,4 +143,11 @@ public class BackpackTextTests
         Assert.Equal("cells: cell pack 0.50 of 1 kWh", BackpackText.Charges([GearThings.TestTool, CellThings.Pack], [0, 500]));
         Assert.Equal("lamp: out, no cell carried", BackpackText.Lamp(true, 0, [(1, GearThings.TestTool)], [0]));
     }
+
+    [Fact]
+    public void TheOreIsInTheBackpackWithTheRest()
+    {
+        Assert.Equal("backpack 20.0 of 30 kg, 10 of 65 l", BackpackText.Line([], 500));
+        Assert.Equal("backpack 23.4 of 30 kg, 25 of 65 l", BackpackText.Line([CrateMeasures.Of(GearThings.CuttingTorch)], 500));
+    }
 }

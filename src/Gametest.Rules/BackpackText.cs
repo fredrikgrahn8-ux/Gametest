@@ -18,17 +18,18 @@ public static class BackpackText
     /// volume in litres, both rounded half up, against the backpack's limits. Empty when nothing is carried.
     /// </summary>
     /// <param name="carried">What the backpack holds, from the newest <see cref="BackpackNow"/>.</param>
+    /// <param name="ore">The ore in it, which weighs and fills with the rest (<see cref="Gametest.Logic.Outposts.Ore"/>).</param>
     /// <returns>The line, or an empty string.</returns>
-    public static string Line(IReadOnlyList<CrateMeasures> carried)
+    public static string Line(IReadOnlyList<CrateMeasures> carried, int ore = 0)
     {
         ArgumentNullException.ThrowIfNull(carried);
-        if (carried.Count == 0)
+        if (carried.Count == 0 && ore == 0)
         {
             return "";
         }
 
-        long grams = 0;
-        long millilitres = 0;
+        long grams = Gametest.Logic.Outposts.Ore.WeightG(ore);
+        long millilitres = Gametest.Logic.Outposts.Ore.VolumeMl(ore);
         foreach (var c in carried)
         {
             grams += c.WeightG;

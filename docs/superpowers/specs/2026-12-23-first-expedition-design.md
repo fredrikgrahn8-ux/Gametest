@@ -5,7 +5,7 @@
 
 ## The place
 
-On the rules' own ground, in the valley of the silo. Nothing of the ground is changed.
+On the rules' own ground, unchanged, in the silo's valley.
 
 | | x, z (m; −z is north) | |
 |---|---|---|
@@ -29,23 +29,22 @@ own.
 same. The player's own state carries the zone every turn. In town no shot is fired, by or at anyone there; the
 shooter is told. A mark is not violence and stays.
 
-**Ore weighs.** Today it weighs nothing: C4 counts crates and tools only, and the ore stays with the cell that holds
-the silo. Now 1 ore is 40 g and lies in the backpack: 500 ore is 20 kg, 10 % slower and 40 % louder. It follows the
+**Ore weighs.** Until now it weighed nothing: C4 counted crates and tools only, and the ore stayed at the silo's cell. Now 1 ore is 40 g and lies in the backpack: 500 ore is 20 kg, 10 % slower and 40 % louder. It follows the
 player over the border and into the save. The lift never refuses for weight; picking up more does.
 
 **E2, the buyer.** An actor with a treasury: `actor:buyer`, 20 cells booked at the world's start. She buys at most 100
-ore at each weighing. Her price is 60 Wh an ore when her store is empty and 5 Wh less for each full 100 she has, never
+ore a weighing. Her price is 60 Wh an ore when her store is empty and 5 Wh less for each full 100 she has, never
 below 30: she sells on to the foundry, which pays 80, and gives less the more she has lying. When she cannot pay for
 one ore she does not buy. The town pays on account (8.2), so the pay weighs nothing.
 
 **E3, the order.** The foundry wants 400 ore at 80 Wh, *because* its store holds none and the harvester in the valley
 fell silent with its silo full. Both are true in the ledger. The pay is set aside when the order is hung up, so an
-order can always be paid. One player takes it. The taker delivers at most 100 at each weighing and is paid at once;
-the order tells what is delivered and what is short, and stays the taker's until it is full.
+order can always be paid. One player takes it. The taker delivers at most 100 a weighing and is paid at once; the
+order tells what is delivered and what is short.
 
 **E5, the locker.** Each player has one, with four things: the breaching tool, the cutting torch, a cell pack for the
 lamp, and a suit. At most two things go with you; the rest stays, and stays yours. The tools answer different
-disturbances and the lamp needs the pack, so two is a choice.
+disturbances and the lamp needs the pack: a choice.
 
 **E7, the whole.** `expedition`: all six legs. The lift needs two hands. The concept lets a crane or a drone take the
 other place (3.8); neither exists, so `expedition-solo` is **not built**, and one person plays both windows. After the
@@ -56,11 +55,11 @@ first deal the window shows what the evening gave.
 - **The ledger is the truth** for ore, cells, the buyer's treasury and store, the order and the lockers. New accounts:
   `actor:<name>`, `order:<id>` (the pay set aside, and the paper while no one has it), `locker:<player>`. New sources:
   `world-capital`, `world-written`. New sink: `filled`.
-- **A booking may have several legs** under one key, all or none: ore one way and cells the other. This is what keeps a
-  sale from being half done when a server dies between.
+- **A booking may have several legs** under one key, all or none: ore one way and cells the other. So no sale is half
+  done when a server dies.
 - **The order's paper is an asset of one**, held by the board, the taker or, when full, the sink. So the taker is as
-  safe as any thing, and no second store can disagree. The contracts service keeps its skeleton; it gets work when
-  orders arise by themselves (stage K).
+  safe as any thing, and no second store can disagree. The contracts service gets work when orders arise by
+  themselves (stage K).
 - **The cell server** keeps copies, judges reach and price, sends one booking for each press, and changes its copy when
   the ledger answers. It asks the ledger every two seconds, as for things. A stale copy can only get a refusal.
 - **Taking the ore** is keyed by silo and player, not by turn, so a server that takes over books it again without
@@ -102,5 +101,4 @@ and 223 that no one can pay for today. That is meant to be seen.
 
 - What the buoy does when it hears you; customs (6.5); any combat.
 - The buyer's own sale to the foundry, wages, new orders by themselves: her treasury does not fill again.
-- Handing an order back, deadlines, bonds. Handing ore to another.
-- E4, E6 and E8 follow after E7 if there is time.
+- Handing an order back, deadlines, bonds; handing ore to another; the bank (E4), logging out (E6), bots with a trade (E8).
