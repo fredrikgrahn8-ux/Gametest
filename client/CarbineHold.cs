@@ -202,8 +202,7 @@ internal sealed class CarbineHold
     /// <summary>The left hand under the handguard, from its left: the fingers up its right side and the thumb up its left.</summary>
     private LeftHand LayLeft()
     {
-        const float across = 0.95f;
-        const float tipped = 0.3f;
+        var (across, tipped) = (left.Measures.LeftAcross, left.Measures.LeftTipped);
         var (sin, cos) = MathF.SinCos(across);
         var guard = carbine.Near(carbine.Support, NearHandMetres);
         var wrist = left.Settle(carbine.Support, new Num.Vector3(cos, 0, sin), new Num.Vector3(0, MathF.Cos(tipped), MathF.Sin(tipped)), guard);

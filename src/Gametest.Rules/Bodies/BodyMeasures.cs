@@ -57,6 +57,11 @@ public sealed record BodyMeasures
     /// <summary>Where the places on the front of today's figure are on this one; null for that figure itself.</summary>
     public ChestPlace? Chest { get; init; }
 
+    /// <summary>How the left hand lies under a handguard, in radians: how far across it the fingers go, from along it at 0, and how far the palm is tipped over to its left side.</summary>
+    public float LeftAcross { get; init; } = 0.95f;
+
+    public float LeftTipped { get; init; } = 0.3f;
+
     /// <summary>The upper arm and the forearm together.</summary>
     public double ArmMetres { get; init; }
 
@@ -104,6 +109,8 @@ public sealed record BodyMeasures
             Chest = said.Chest is { } chest
                 ? new ChestPlace(chest.Aside, chest.Up, [.. Rows(chest.Forward, 2, "chest").Select(f => f.Length == 2 ? new Vector2(f[0], f[1]) : throw Missing("chest"))])
                 : null,
+            LeftAcross = said.LeftAcross,
+            LeftTipped = said.LeftTipped,
             ArmMetres = said.ArmMetres,
             LegRatio = said.LegRatio,
             SprintStride = said.SprintStride,
@@ -121,7 +128,7 @@ public sealed record BodyMeasures
 
     private sealed record Said(
         float[][]? Palm, float[]? RightHolds, float[]? Fingers, float? Glove, float[]? RightEye, float[]? ShoulderSlope, float[][]? Cheek, float[]? TriggerFrom, float[]? TriggerTo, float[]? ThumbBends,
-        SaidTurned? Turned, SaidChest? Chest, double ArmMetres = 0.495, double LegRatio = 1, double SprintStride = 1, float LidTurn = 0);
+        SaidTurned? Turned, SaidChest? Chest, double ArmMetres = 0.495, double LegRatio = 1, double SprintStride = 1, float LidTurn = 0, float LeftAcross = 0.95f, float LeftTipped = 0.3f);
 
     private sealed record SaidTurned(float[]? RightHolds, float[]? TriggerFrom, float[]? TriggerTo);
 
