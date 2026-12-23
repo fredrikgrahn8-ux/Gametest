@@ -13,6 +13,21 @@ public static class SoundTrial
     public static double? ReachMetres(Sound sound, ChannelPercents conditions) =>
         StrengthOf(sound) is { } strength ? Loudness.ReachMetres(strength, conditions) : null;
 
+    /// <summary>How far away a sound usually is when it is heard in the match.</summary>
+    /// <param name="sound">The sound.</param>
+    /// <returns>The distance in metres; 0 for what the player does itself.</returns>
+    public static double UsualMetres(Sound sound) => sound switch
+    {
+        Sound.WorkFar => 500,
+        Sound.CarbineFar or Sound.RifleFar => 100,
+        Sound.BuoyCall => 40,
+        Sound.Generator => 14,
+        Sound.OutpostHum => 10,
+        Sound.FlagLine => 8,
+        _ when StrengthOf(sound) is null || IsStep(sound) || IsShot(sound) => 0,
+        _ => 2,
+    };
+
     /// <summary>The sound as it is heard, or null where the rules say that a person hears nothing.</summary>
     /// <param name="sound">The sound.</param>
     /// <param name="metres">How far away.</param>
@@ -28,7 +43,7 @@ public static class SoundTrial
         }
 
         return Loudness.At(reach, metres) is { } heard
-            ? new SoundLayer(sound, heard + Over(sound), metres > Loudness.NearestMetres ? new SoundPlace(0, -metres) : null, 1, Air.CutoffHz(metres, weather), Air.DelayMs(metres), key)
+            ? new SoundLayer(sound, heard + Over(sound) + (IsStep(sound) && metres <= Loudness.NearestMetres ? StepSounds.OwnFeetDb : 0), metres > Loudness.NearestMetres ? new SoundPlace(0, -metres) : null, 1, Air.CutoffHz(metres, weather), Air.DelayMs(metres), key)
             : null;
     }
 
@@ -66,8 +81,13 @@ public static class SoundTrial
         Sound.CarbineNear or Sound.CarbineFar or Sound.RifleNear or Sound.RifleFar => ShotSounds.BlowDb,
         Sound.Hatch or Sound.TankLoose or Sound.SetDown or Sound.LockAnswer => 4,
         Sound.BuoyCall => -5,
+        Sound.LockTick => -2,
         _ => 0,
     };
+
+    private static bool IsStep(Sound sound) => sound is >= Sound.StepGrass and <= Sound.StepWater;
+
+    private static bool IsShot(Sound sound) => sound is Sound.CarbineNear or Sound.RifleNear or Sound.TailOpen or Sound.TailValley;
 
     private static double InTheHead(Sound sound) => sound switch
     {

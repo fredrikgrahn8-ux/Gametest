@@ -12,12 +12,14 @@ namespace Gametest.Client.Audio;
 /// the weather by itself; the alarm over the valley; a shot by barrel and muzzle; and the evening in one minute, with the name of
 /// what is heard, so that what is wrong can be said by name. All goes through the same ear and the same player as the match. With
 /// <c>--sound-evening=&lt;file.wav&gt;</c> it plays the evening once, writes what the engine gave the loudspeaker, and quits; with <c>--sound-everything=&lt;file.wav&gt;</c> it
-/// does the same with every sound at once, two metres away, again and again: the most that the voices and the limiter can be asked for.
+/// does the same with every sound at once, two metres away, again and again: the most that the voices and the limiter can be asked for. <c>--sound-each=&lt;folder&gt;</c> writes every sound by itself
+/// (<see cref="SoundTakes"/>).
 /// </summary>
 public partial class SoundBench : Control
 {
     private const string EveningOption = "--sound-evening=";
     private const string EverythingOption = "--sound-everything=";
+    private const string EachOption = "--sound-each=";
     private const double EverythingSeconds = 12;
     private const double AfterEveningSeconds = 2;
 
@@ -81,6 +83,11 @@ public partial class SoundBench : Control
         else if (OS.GetCmdlineUserArgs().LastOrDefault(a => a.StartsWith(EverythingOption, StringComparison.Ordinal)) is { } most)
         {
             Callable.From(() => Record(most[EverythingOption.Length..], () => everythingUntil = seconds + EverythingSeconds)).CallDeferred();
+        }
+        else if (OS.GetCmdlineUserArgs().LastOrDefault(a => a.StartsWith(EachOption, StringComparison.Ordinal)) is { } each)
+        {
+            SetProcess(false);
+            AddChild(new SoundTakes(player, each[EachOption.Length..]));
         }
     }
 
