@@ -65,4 +65,34 @@ public static class Disturbances
     /// <param name="way">The way.</param>
     /// <returns>The disturbance, or null.</returns>
     public static Disturbance? ForSilo(int stepIndex, WorkWay way) => In(stepIndex, way, Silo.Numbers);
+
+    /// <summary>The disturbances of the lock's repair: the lock counts down in its last step.</summary>
+    /// <param name="numbers">The silo's figures.</param>
+    /// <returns>The lock's countdown, in step 2, unless the lock is worn past its alarm; else none.</returns>
+    public static IReadOnlyList<Disturbance> OfLockRepair(SiloNumbers numbers)
+    {
+        ArgumentNullException.ThrowIfNull(numbers);
+        List<Disturbance> rows = [];
+        if (numbers.LockWearPercent < LockAlarmDeadFromWearPercent)
+        {
+            rows.Add(new Disturbance(
+                DisturbanceKind.LockCountdown, 2, FastAndSafe, 50, CountdownSeconds, ToolAbility.FreezeTheCounter));
+        }
+
+        return rows;
+    }
+
+    /// <summary>The disturbance of a step of the lock's repair in a way.</summary>
+    /// <param name="stepIndex">The step's index; any number.</param>
+    /// <param name="way">The way.</param>
+    /// <param name="numbers">The silo's figures.</param>
+    /// <returns>The disturbance, or null.</returns>
+    public static Disturbance? InLockRepair(int stepIndex, WorkWay way, SiloNumbers numbers) =>
+        OfLockRepair(numbers).FirstOrDefault(d => d.Step == stepIndex && d.Ways.Contains(way));
+
+    /// <summary>The disturbance of a step of the lock's repair of the silo in a way.</summary>
+    /// <param name="stepIndex">The step's index; any number.</param>
+    /// <param name="way">The way.</param>
+    /// <returns>The disturbance, or null.</returns>
+    public static Disturbance? ForLockRepair(int stepIndex, WorkWay way) => InLockRepair(stepIndex, way, Silo.Numbers);
 }

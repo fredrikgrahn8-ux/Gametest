@@ -60,6 +60,14 @@ public class PresetTests
     }
 
     [Fact]
+    public void TheRepairNeedsTheSilo()
+    {
+        Assert.Throws<InvalidDataException>(() => Preset.Parse("{ \"name\": \"x\", \"repair\": true, \"places\": [ { \"xCm\": 0, \"zCm\": 0, \"headingCentiDegrees\": 0 } ] }"));
+        Assert.True(Preset.Parse("{ \"name\": \"x\", \"silo\": true, \"repair\": true, \"places\": [ { \"xCm\": 0, \"zCm\": 0, \"headingCentiDegrees\": 0 } ] }").Repair);
+        Assert.False(Preset.Parse("{ \"name\": \"x\", \"silo\": true, \"places\": [ { \"xCm\": 0, \"zCm\": 0, \"headingCentiDegrees\": 0 } ] }").Repair);
+    }
+
+    [Fact]
     public void AnOlderPresetHasNoWorkSites()
     {
         var json = File.ReadAllText(Path.Combine(RepoRoot(), "cluster", "presets", "two-close.json"));

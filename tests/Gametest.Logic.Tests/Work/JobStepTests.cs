@@ -1,4 +1,5 @@
 using Gametest.Logic.Work;
+using static Gametest.Logic.Tests.ThrowAssert;
 using Xunit;
 
 namespace Gametest.Logic.Tests.Work;
@@ -73,5 +74,69 @@ public class JobStepTests
     {
         var step = new JobStep(Make("x", 1), Make("x", 1), Make("x", 1), 5);
         Assert.Throws<ArgumentOutOfRangeException>(() => step.OreLost((WorkWay)99));
+    }
+
+    [Fact]
+    public void AStepNeedsOneOrTwoHands()
+    {
+        Assert.Equal(1, new JobStep(Make("x", 1), Make("x", 1), Make("x", 1)).Hands);
+        Assert.Equal(1, new JobStep(Make("x", 1), Make("x", 1), Make("x", 1), Hands: 1).Hands);
+        Assert.Equal(2, new JobStep(Make("x", 1), Make("x", 1), Make("x", 1), 5, 2).Hands);
+        Assert.Throws<ArgumentOutOfRangeException>(() => new JobStep(Make("x", 1), Make("x", 1), Make("x", 1), Hands: 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new JobStep(Make("x", 1), Make("x", 1), Make("x", 1), Hands: 3));
+    }
+
+    [Fact]
+    public void OnlyTheFastWayOfAnAnchoredStepHasOneAnchor()
+    {
+        var anchored = new JobStep(Make("x", 1), Make("x", 1), Make("x", 1), FastOneAnchor: true);
+        Assert.True(anchored.OneAnchor(WorkWay.Fast));
+        Assert.False(anchored.OneAnchor(WorkWay.Quiet));
+        Assert.False(anchored.OneAnchor(WorkWay.Safe));
+        var plain = new JobStep(Make("x", 1), Make("x", 1), Make("x", 1));
+        Assert.False(plain.OneAnchor(WorkWay.Fast));
+        Assert.False(plain.OneAnchor(WorkWay.Quiet));
+        Assert.False(plain.OneAnchor(WorkWay.Safe));
+        Assert.Throws<ArgumentOutOfRangeException>(() => anchored.OneAnchor((WorkWay)9));
+    }
+
+    [Fact]
+    public void OnlyTheFastWayBreaksOrLowersTheMaximum()
+    {
+        var step = new JobStep(Make("x", 1), Make("x", 1), Make("x", 1), FastBreaks: true, FastMaxLoss: 10);
+        Assert.True(step.Breaks(WorkWay.Fast));
+        Assert.False(step.Breaks(WorkWay.Quiet));
+        Assert.False(step.Breaks(WorkWay.Safe));
+        Assert.Equal(10, step.MaxLost(WorkWay.Fast));
+        Assert.Equal(0, step.MaxLost(WorkWay.Quiet));
+        Assert.Equal(0, step.MaxLost(WorkWay.Safe));
+        var plain = new JobStep(Make("x", 1), Make("x", 1), Make("x", 1));
+        Assert.False(plain.Breaks(WorkWay.Fast));
+        Assert.False(plain.Breaks(WorkWay.Quiet));
+        Assert.False(plain.Breaks(WorkWay.Safe));
+        Assert.Equal(0, plain.MaxLost(WorkWay.Fast));
+        Assert.Equal(0, plain.MaxLost(WorkWay.Quiet));
+        Assert.Equal(0, plain.MaxLost(WorkWay.Safe));
+        Assert.Throws<ArgumentOutOfRangeException>(() => step.Breaks((WorkWay)9));
+        Assert.Throws<ArgumentOutOfRangeException>(() => step.MaxLost((WorkWay)9));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new JobStep(Make("x", 1), Make("x", 1), Make("x", 1), FastMaxLoss: -1));
+    }
+
+    [Fact]
+    public void TheThrowsNameTheirParameter()
+    {
+        var step = new JobStep(Make("x", 1), Make("x", 1), Make("x", 1));
+        Named("FastMaxLoss", Assert.Throws<ArgumentOutOfRangeException>(() => new JobStep(Make("x", 1), Make("x", 1), Make("x", 1), FastMaxLoss: -1)));
+        Named("FastOre", Assert.Throws<ArgumentOutOfRangeException>(() => new JobStep(Make("x", 1), Make("x", 1), Make("x", 1), FastOre: -1)));
+        Named("Hands", Assert.Throws<ArgumentOutOfRangeException>(() => new JobStep(Make("x", 1), Make("x", 1), Make("x", 1), Hands: 0)));
+        Named("way", Assert.Throws<ArgumentOutOfRangeException>(() => step.Breaks((WorkWay)9)));
+        Named("way", Assert.Throws<ArgumentOutOfRangeException>(() => step.MaxLost((WorkWay)9)));
+        Named("way", Assert.Throws<ArgumentOutOfRangeException>(() => step.OneAnchor((WorkWay)9)));
+        Named("way", Assert.Throws<ArgumentOutOfRangeException>(() => step.OreLost((WorkWay)9)));
+        Named("way", Assert.Throws<ArgumentOutOfRangeException>(() => step.In((WorkWay)9)));
+        Named("Safe", Assert.Throws<ArgumentException>(() => new JobStep(Make("x", 1), Make("x", 1), Make("y", 1))));
+        Named("Safe", Assert.Throws<ArgumentNullException>(() => new JobStep(Make("x", 1), Make("x", 1), null!)));
+        Named("Fast", Assert.Throws<ArgumentNullException>(() => new JobStep(null!, Make("x", 1), Make("x", 1))));
+        Named("Quiet", Assert.Throws<ArgumentNullException>(() => new JobStep(Make("x", 1), null!, Make("x", 1))));
     }
 }
