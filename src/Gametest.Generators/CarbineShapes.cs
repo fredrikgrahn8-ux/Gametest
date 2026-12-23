@@ -345,6 +345,15 @@ internal static class CarbineShapes
             capsFromMiddle: cornerSteps > 2);
 
     /// <summary>
+    /// The mouth of a well, as a tube that a magazine goes into: along a way, from one distance to another, with a lip of such a height round its outer end that stands out by so much.
+    /// </summary>
+    internal static Mesh Lipped(Vec fore, Vec side, Func<double, Vec> way, double from, double to, double lip, double proud, Ring size)
+    {
+        Ring At(double far, double more) => new(way(far), size.Long + 2 * more, size.Wide + 2 * more, size.Radius + more);
+        return Boxed(fore, side, 2, At(from, 0), At(to - lip - 1.2, 0), At(to - lip, proud), At(to - 1.3, proud), At(to, 0));
+    }
+
+    /// <summary>
     /// A cartridge from the middle of its rim, that way and so long in all: the case, drawn in to its neck, and the bullet. A plain one has no neck and few sides, for where many lie in rows.
     /// </summary>
     internal static (Mesh Case, Mesh Bullet) Cartridge(Vec rim, Vec way, double length, double radius, bool plain = false)

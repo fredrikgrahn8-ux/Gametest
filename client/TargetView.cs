@@ -72,6 +72,7 @@ public partial class TargetView : VBoxContainer
     private HBoxContainer formSwitch = null!;
     private MixPickers pickers = null!;
     private Label refusal = null!;
+    private string? refused;
     private Button familyButton = null!;
     private MixLine mixLine = null!;
     private SubViewportContainer view = null!;
@@ -234,10 +235,8 @@ public partial class TargetView : VBoxContainer
     private bool IsRefused()
     {
         var why = mix.WhyNot(recipe);
-        refusal.Text = $"This cannot be made: {why}.";
-        refusal.Visible = why is not null;
-        // The line is of what was asked for, and not of what is still shown.
-        mixLine.Offer(why is null && showsTarget, why ?? "the target only");
+        refused = why;
+        OfferLine();
         // To be built when it can be again.
         stale |= why is not null;
         return why is not null;
@@ -370,7 +369,7 @@ public partial class TargetView : VBoxContainer
     private void ShowFamily(bool on)
     {
         showsFamily = on;
-        refusal.Hide();
+        refused = null;
         figures.Text = on ? $"family: {CarbineLibrary.Examples.Count} examples" : targetFigures;
         family.Visible = on;
         view.Visible = !on;
@@ -503,11 +502,19 @@ public partial class TargetView : VBoxContainer
         pickers.Offer(showsTarget, reason);
         familyButton.Disabled = !showsTarget;
         familyButton.TooltipText = reason;
-        mixLine.Offer(showsTarget, reason);
+        OfferLine();
         var toggle = formSwitch.GetChildren().OfType<CheckButton>().Single();
         toggle.Disabled = showsFamily || !HasToday;
         toggle.TooltipText = showsFamily ? "not in the family" : HasToday ? "" : $"there is no {mix.Frame.Name} of today's";
         formSwitch.Modulate = new Color(1, 1, 1, toggle.Disabled ? 0.45f : 1f);
+    }
+
+    /// <summary>The line is of what was asked for, and not of what is still shown: while that cannot be made it is not to be copied, and why is told where the target is looked at.</summary>
+    private void OfferLine()
+    {
+        refusal.Text = $"This cannot be made: {refused}.";
+        refusal.Visible = refused is not null && showsTarget;
+        mixLine.Offer(refused is null && showsTarget, showsTarget ? refused ?? "" : "the target only");
     }
 
     /// <summary>A switch between two words; the word that holds is lit and the other dimmed.</summary>

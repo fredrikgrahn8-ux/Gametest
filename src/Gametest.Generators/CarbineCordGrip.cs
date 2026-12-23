@@ -16,11 +16,7 @@ internal static class CarbineCordGrip
     /// <summary>The library's entry.</summary>
     public static CarbinePart Part { get; } = CarbinePart.Grip("grip-cord", "corded grip", Build, Wears);
 
-    private static Vector3 On(CarbineLayout m, double down, double ahead = 0, double right = 0)
-    {
-        var (sin, cos) = m.Lean;
-        return At(m.Places.GripX - down * sin + ahead * cos, -m.Top - down * cos - ahead * sin, right);
-    }
+    private static Vector3 On(CarbineLayout m, double down, double ahead = 0, double right = 0) => At(m.OnGrip(down, ahead).X, m.OnGrip(down, ahead).Y, right);
 
     /// <summary>How much more it is to each side at its middle than at its ends: the cord is laid double there.</summary>
     private static double Swells(double down) => 1.6 * Math.Sin(Math.PI * Math.Clamp((down - From) / (To - From), 0, 1));

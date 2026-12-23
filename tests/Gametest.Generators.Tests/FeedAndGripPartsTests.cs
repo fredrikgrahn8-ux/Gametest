@@ -76,7 +76,7 @@ public class FeedAndGripPartsTests
             {
                 bool Own(MeshGeometry.Solid piece) => side * (piece.Box.Min.Z + piece.Box.Max.Z) > 0;
                 var (mine, others) = (pieces.Where(Own).ToArray(), pieces.Where(p => !Own(p)).ToArray());
-                Assert.Equal(4, mine.Length);
+                Assert.Equal(5, mine.Length);
                 for (var far = 6; far <= 60; far += 6)
                 {
                     var drawn = mine.Select(p => Moved(p, CarbinePair.Way(side).ToVector3() * far * Millimetre)).ToArray();
@@ -268,4 +268,108 @@ public class FeedAndGripPartsTests
             }
         }
     }
+
+    /// <summary>Where a bolt goes back and forth there is nothing of a feed or a grip, though nobody sees it there.</summary>
+    [Fact]
+    public void NothingIsInTheBoltsWay()
+    {
+        foreach (var (frame, size) in Asked)
+        {
+            foreach (var part in CarbineLibrary.All.Where(p => p.Slot is CarbineSlot.Feed or CarbineSlot.Grip && p.Key is not ("feed-box" or "feed-cell")))
+            {
+                var bolt = Solid(Bodies(frame, size, "feed-box")["bolt"]);
+                var way = new MeshGeometry.Solid(CarbinePlainParts.Box(new(1000 * bolt.Box.Min.X - 40, 1000 * bolt.Box.Max.X, 1000 * bolt.Box.Min.Y + 3, 1000 * bolt.Box.Max.Y - 3, 1000 * bolt.Box.Min.Z + 3, 1000 * bolt.Box.Max.Z - 3)));
+                Assert.All(part.Build(frame.Layout(size)), b => Assert.False(MeshGeometry.Meet(Solid(b), way), $"the {b.Name} is in the bolt's way on the {frame.Name}: {size}"));
+            }
+        }
+    }
+
+    /// <summary>What goes through a thin thing does not come out at its sides, as a rivet through a strip that is no wider than the two of them.</summary>
+    [Fact]
+    public void TheStrapsRivetsAreWithinTheTriggersGuard()
+    {
+        foreach (var (frame, size) in Asked)
+        {
+            var bodies = Bodies(frame, size, "grip-guarded");
+            var guard = Solid(bodies["trigger guard"]).Box;
+            var rivets = MeshGeometry.Pieces(bodies["knuckle strap screws"].Mesh).Select(p => new MeshGeometry.Solid(p).Box).Where(b => b.Max.X > guard.Min.X + 30 * Millimetre).ToArray();
+            Assert.Equal(2, rivets.Length);
+            Assert.All(rivets, r => Assert.True(r.Min.Z > guard.Min.Z + 0.3f * Millimetre && r.Max.Z < guard.Max.Z - 0.3f * Millimetre, $"it stands out at the guard's side on the {frame.Name}: {size}"));
+        }
+    }
+
+    /// <summary>What holds a magazine is in it or under something of it: the side magazine's latch has its nose in the magazine, and each of the pair stands with a tooth on its own catch.</summary>
+    [Fact]
+    public void TheCatchesHoldWhatTheyAreFor()
+    {
+        foreach (var (frame, size) in Asked)
+        {
+            var (side, pair) = (Bodies(frame, size, "feed-side"), Bodies(frame, size, "feed-pair"));
+            Assert.True(MeshGeometry.Pieces(side["side latch"].Mesh).Any(p => MeshGeometry.Pieces(side["side magazine"].Mesh).Any(m => MeshGeometry.Meet(new(p), new(m)))), $"the latch does not reach the side magazine: {size}");
+            var catches = Solid(pair["pair catches"]);
+            foreach (var way in new[] { -1, 1 })
+            {
+                // Drawn a little out, it is stopped.
+                var magazine = MeshGeometry.Pieces(pair["pair magazines"].Mesh).Select(p => Moved(new(p), CarbinePair.Way(way).ToVector3() * 3 * Millimetre)).Where(p => way * (p.Box.Min.Z + p.Box.Max.Z) > 0);
+                Assert.True(magazine.Any(m => MeshGeometry.Meet(m, catches)), $"nothing holds the one on side {way}: {size}");
+            }
+        }
+    }
+
+    /// <summary>The two are spread so far that a hand gets round each, and the rocker lies against the front of the well, with a pad before each mouth: the one that feeds is down.</summary>
+    [Fact]
+    public void ThePairIsSpreadAndTheRockerIsBeforeBothMouths()
+    {
+        foreach (var (frame, size) in Asked)
+        {
+            var bodies = Bodies(frame, size, "feed-pair");
+            var soles = MeshGeometry.Pieces(bodies["pair soles"].Mesh).Select(p => new MeshGeometry.Solid(p).Box).OrderBy(b => b.Min.Z).ToArray();
+            Assert.True(soles[1].Min.Z - soles[0].Max.Z > 35 * Millimetre, $"no fingers go between them: {size}");
+            var (well, rocker) = (Solid(bodies["magazine well"]).Box, MeshGeometry.Pieces(bodies["pair rocker"].Mesh).Select(p => new MeshGeometry.Solid(p).Box).ToArray());
+            var (left, right) = (rocker.MinBy(b => b.Min.Z), rocker.MaxBy(b => b.Max.Z));
+            var mouths = MeshGeometry.Pieces(bodies["pair magazines"].Mesh).Select(p => new MeshGeometry.Solid(p).Box).ToArray();
+            Assert.True(rocker.Min(b => b.Min.X) < well.Max.X + 3 * Millimetre && rocker.Min(b => b.Min.X) > well.Max.X - Millimetre, $"it is not against the well: {size}");
+            Assert.True(right.Min.Y < left.Min.Y - 4 * Millimetre, $"neither is down: {size}");
+            Assert.All(new[] { left, right }, pad => Assert.True(pad.Max.Y < (4 - (float)frame.Layout(size).Top) * Millimetre && pad.Min.Y > well.Min.Y, $"it is over or under the well: {size}"));
+            // As far out as the middle of the magazine is where it goes into its mouth, and more.
+            Assert.All(new[] { left, right }, pad => Assert.InRange(1000 * Math.Max(-pad.Min.Z, pad.Max.Z), 27, 1000 * well.Max.Z));
+        }
+    }
+
+    /// <summary>The wheel is as high as the well and the handguard let it: no neck hangs under the weapon.</summary>
+    [Fact]
+    public void TheDrumIsHeldCloseUnderTheWeapon()
+    {
+        foreach (var (frame, size) in Asked)
+        {
+            var (bodies, m) = (Bodies(frame, size, "feed-drum"), frame.Layout(size));
+            var wheel = MeshGeometry.Pieces(bodies["drum"].Mesh).Select(p => new MeshGeometry.Solid(p).Box).MaxBy(b => b.Max.Y - b.Min.Y);
+            // Drawn up by 9 it is in the well, or in the handguard's room.
+            var up = Moved(Solid(bodies["drum"]), Vector3.UnitY * 9 * Millimetre);
+            var room = new MeshGeometry.Solid(CarbinePlainParts.Box(new(m.Receiver - 5, wheel.Max.X * 1000 + 50, -m.BarrelRadius - 35, 0, 20)));
+            Assert.True(1000 * wheel.Max.Y > -m.Top - m.Places.Well.Deep - 4 || MeshGeometry.Meet(up, room), $"it hangs low: {size}");
+        }
+    }
+
+    /// <summary>A finger in a glove, 25 mm thick, goes through the rack's loop; and the last cartridge lies on the follower, whose spring stands on the floor.</summary>
+    [Fact]
+    public void AFingerGoesThroughTheRacksLoopAndTheFollowerLiftsTheLast()
+    {
+        foreach (var (frame, size) in Asked)
+        {
+            var bodies = Bodies(frame, size, "feed-rack");
+            var (loop, floor) = (Solid(bodies["rack loop"]), Solid(bodies["rack"]));
+            var middle = 1000 * (loop.Box.Min + loop.Box.Max) / 2;
+            var finger = Enumerable.Range(-8, 17).Select(up => new MeshGeometry.Solid(CarbineShapes.Round(CarbineShapes.Axis.Z, (middle.X, middle.Y + up, 0), 16, (-30, 12.5), (30, 12.5))));
+            Assert.Contains(finger, f => !MeshGeometry.Meet(f, loop) && !MeshGeometry.Meet(f, floor));
+            var follower = Solid(bodies["rack follower"]);
+            Assert.True(MeshGeometry.Meet(follower, floor), $"the spring stands on nothing: {size}");
+            var last = MeshGeometry.Pieces(bodies["rack cartridges"].Mesh).Select(p => new MeshGeometry.Solid(p)).MinBy(c => c.Box.Min.Y)!;
+            Assert.True(MeshGeometry.Meet(Moved(last, -Vector3.UnitY * 1.5f * Millimetre), follower), $"the last lies on nothing: {size}");
+        }
+    }
+
+    /// <summary>Between its heel and its toe the upright grip has the palm at its middle, which is a little lower than the measures' point.</summary>
+    [Fact]
+    public void TheUprightGripIsHeldBetweenItsHeelAndItsToe() => Assert.InRange(CarbineLibrary.Find("grip-upright").HeldLower, 3, 6);
 }

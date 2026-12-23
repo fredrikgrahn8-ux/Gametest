@@ -15,12 +15,6 @@ internal static class CarbineThumbGrip
     /// <summary>The library's entry. Only a stock with a belly has something for it to run into.</summary>
     public static CarbinePart Part { get; } = CarbinePart.Grip("grip-thumb", "thumb-hole grip", Build, Wears, joinsStock: true, turnsHand: true);
 
-    private static (double X, double Y) On(CarbineLayout m, double down, double ahead = 0)
-    {
-        var (sin, cos) = m.Lean;
-        return (m.Places.GripX - down * sin + ahead * cos, -m.Top - down * cos - ahead * sin);
-    }
-
     /// <summary>The bow's middle line, from inside the grip's foot to inside the stock: a share of the way, and how high and how wide it is there.</summary>
     private static readonly (double Share, double High, double Wide)[] Bow =
         [(0, 44, 28), (0.09, 40, 27.5), (0.18, 33, 26.5), (0.28, 27.5, 25.5), (0.39, 24.5, 25), (0.5, 23.5, 25), (0.61, 24, 25.5), (0.72, 26, 26.5), (0.83, 29.5, 28), (0.92, 33, 29.5), (1, 36, 30)];
@@ -28,7 +22,7 @@ internal static class CarbineThumbGrip
     private static (double X, double Y) Middle(CarbineLayout m, double share)
     {
         // From behind the hand all but level, and then up in one long bend to the stock's toe, whose underside it goes on into.
-        var (foot, end) = (On(m, Foot - 4, -4), (X: -0.92 * m.Stock, Y: -m.Top - 13));
+        var (foot, end) = (m.OnGrip(Foot - 4, -4), (X: -0.92 * m.Stock, Y: -m.Top - 13));
         var bend = (X: foot.X + 0.45 * (end.X - foot.X), Y: foot.Y + 0.06 * (end.Y - foot.Y));
         var (first, middle, last) = ((1 - share) * (1 - share), 2 * share * (1 - share), share * share);
         return (first * foot.X + middle * bend.X + last * end.X, first * foot.Y + middle * bend.Y + last * end.Y);
@@ -44,7 +38,7 @@ internal static class CarbineThumbGrip
         yield return new("grip", Loft.Between(
             [
                 new Frame(At(m.Places.GripX + inside * sin / cos, inside - m.Top), Vector3.UnitZ, Vector3.UnitX, CarbineTarget.Oval(27, 50)),
-                .. rings.Select(g => new Frame(At(On(m, g.Down, g.Ahead).X, On(m, g.Down, g.Ahead).Y), Vector3.UnitZ, new Vector3((float)cos, (float)-sin, 0), CarbineTarget.Oval(g.Wide, g.Long))),
+                .. rings.Select(g => new Frame(At(m.OnGrip(g.Down, g.Ahead).X, m.OnGrip(g.Down, g.Ahead).Y), Vector3.UnitZ, new Vector3((float)cos, (float)-sin, 0), CarbineTarget.Oval(g.Wide, g.Long))),
             ],
             60f), Treatment.Wood)
         {
@@ -60,7 +54,7 @@ internal static class CarbineThumbGrip
 
     private static IEnumerable<WearPlace> Wears(CarbineLayout m)
     {
-        Vector3 Down(double down, double ahead = 0, double right = 0) => At(On(m, down, ahead).X, On(m, down, ahead).Y, right);
+        Vector3 Down(double down, double ahead = 0, double right = 0) => At(m.OnGrip(down, ahead).X, m.OnGrip(down, ahead).Y, right);
         Vector3 Along(double share, double under, double right = 0) => At(Middle(m, share).X, Middle(m, share).Y - under, right);
         return
         [

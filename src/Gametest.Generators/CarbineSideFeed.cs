@@ -45,12 +45,11 @@ internal static class CarbineSideFeed
         var (up, end) = (new Vec(0, 1, 0), End(m));
 
         // The foot stands upright on the side, whatever that is like, and out of it comes the collar.
+        // All of it is in the side and outside that: within, the bolt goes past.
         Ring Foot(double z, double less) => new(new(x, 0, -z), 2 * (half + 10.2 - less), 41.5 - 2 * less, 6);
         yield return new("side well", Join([
-            Boxed(fore, up, 2, Foot(4, 0), Foot(side + 7.5, 0), Foot(side + 9, 1.5)),
-            Boxed(fore, High, 2,
-                new(Out(m, -8), 2 * half + 11, 32.4, 7), new(Out(m, Collar - 9), 2 * half + 11, 32.4, 7), new(Out(m, Collar - 7.8), 2 * half + 13.6, 35, 8.3), new(Out(m, Collar - 1.4), 2 * half + 13.6, 35, 8.3),
-                new(Out(m, Collar), 2 * half + 11, 32.4, 7)),
+            Boxed(fore, up, 2, Foot(side - 5, 0), Foot(side + 7.5, 0), Foot(side + 9, 1.5)),
+            Lipped(fore, High, far => Out(m, far), 1, Collar, 7.8, 1.3, new(default, 2 * half + 11, 32.4, 7)),
         ]), Treatment.Painted);
         yield return new("side well screws", Join(
             [.. from way in new[] { -1, 1 } from high in new[] { -1, 1 } select Bolt((x + way * (half + 6), high * 15), 3.3, -side - 11.5, -side - 4)]), Treatment.PlatedSteel);
@@ -83,7 +82,9 @@ internal static class CarbineSideFeed
         yield return new("side latch", Join([
             Boxed(fore, High, 1, new(Out(m, 0, behind - 6, 2), 11, 11, 1.5), new(Out(m, Collar - 4, behind - 6, 2), 11, 11, 1.5)),
             Boxed(fore, High, 1, new(Out(m, Collar - 14, behind - 9, 2), 5, 9, 1.2), new(Out(m, Collar + 6, behind - 11, 2), 4.5, 18, 1.5), new(Out(m, Collar + 24, behind - 14, 2), 4, 18, 1.5)),
-            Boxed(fore, High, 1, new(Out(m, Collar - 3, behind - 1, 2), 13, 8, 1.2), new(Out(m, Collar + 5, behind - 2, 2), 14, 8, 1.2)),
+            // Its nose goes through the collar's rear wall into a notch in the magazine, and it turns on a pin that is seen at both ends.
+            Boxed(fore, High, 1, new(Out(m, Collar - 3, behind + 1.5, 2), 18, 8, 1.2), new(Out(m, Collar + 5, behind + 1, 2), 20, 8, 1.2)),
+            Loft.Between([.. new[] { -8.4, 8.4 }.Select(over => new Frame(Out(m, Collar + 1, behind - 6.4, 2 + over).ToVector3() / 1000, fore.ToVector3(), (Out(m, 1) - Out(m, 0)).ToVector3(), Profiles.Ellipse(M(5.6), M(5.6), 8)))], CoarseCrease),
         ]), Treatment.TreatedSteel);
     }
 

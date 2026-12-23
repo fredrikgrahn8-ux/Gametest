@@ -39,15 +39,16 @@ internal static class CarbinePair
         var (x, top, half, end) = (m.Places.FeedX, -m.Top, m.Places.Well.Long / 2, Long(m));
         var fore = new Vec(1, 0, 0);
         int[] both = [-1, 1];
-        // The body of the well is one block, and out of it come two mouths.
+        // The body of the well is one form, and out of it come two mouths.
         const double deep = 27;
         // Its rear wall is thin, for behind it the rifle's handle comes down.
         const double ahead = 3.7;
         x += ahead;
         yield return new("magazine well", Join([
-            Upright(2, new(top + 7, x, half + 5, m.Places.UnderHalf, 5), new(top - 3, x, half + 5, m.Places.UnderHalf + 1.5, 6), new(top - 14, x, half + 5, 32, 9), new(top - 17, x, half + 3, 30, 8)),
-            .. both.Select(side => Boxed(fore, Across(side), 2,
-                new(On(m, side, 4, ahead), 2 * half + 7.6, 27.6, 6), new(On(m, side, deep - 7, ahead), 2 * half + 7.6, 27.6, 6), new(On(m, side, deep - 5.8, ahead), 2 * half + 10, 30, 7.2), new(On(m, side, deep - 1.2, ahead), 2 * half + 10, 30, 7.2), new(On(m, side, deep, ahead), 2 * half + 7.6, 27.6, 6))),
+            // It spreads from the receiver's width in a soft bow to where both are inside it.
+            Upright(3, [.. new (double Down, double Half, double Radius)[] { (-7, m.Places.UnderHalf + 0.9, 5), (1.5, m.Places.UnderHalf + 0.9, 5), (5, m.Places.UnderHalf + 3, 6), (9, 26, 7.5), (13, 31.5, 9), (17, 35, 9.5), (19.5, 35.4, 9.5), (21.5, 33.4, 8.5) }.Select(
+                p => new Level(top - p.Down, x, half + 5.2, p.Half, p.Radius))]),
+            .. both.Select(side => Lipped(fore, Across(side), down => On(m, side, down, ahead), 12, deep, 4.4, 1.2, new(default, 2 * half + 7, 26.8, 6))),
         ]), Treatment.Painted);
 
         Mesh Rib(int side, double at) => Boxed(
@@ -57,6 +58,8 @@ internal static class CarbinePair
             Boxed(fore, Across(side), 3, new(On(m, side, 8), 2 * half - 1.4, Wide, 5), new(On(m, side, end - 5), 2 * half - 1.4, Wide, 5)),
             // Two ribs down each broad side, that stand well out of it and slope in at their ends.
             Rib(side, -0.4 * half), Rib(side, 0.4 * half),
+            // And between them a tooth, that the catch is under.
+            Boxed(fore, Across(side), 1, new(On(m, side, deep + 1.5, 0, 13), 9, 5.4, 1), new(On(m, side, deep + 6, 0, 13.2), 9, 5.8, 1)),
         })), Treatment.MouldedInHalves) { Finished = FinishedAs.Magazine };
         yield return new("pair soles", Join(both.Select(side => Boxed(fore, Across(side), 2,
             new(On(m, side, end - 8), 2 * half + 4, Wide + 4, 6), new(On(m, side, end - 1.5), 2 * half + 4, Wide + 4, 6), new(On(m, side, end), 2 * half + 1, Wide + 1, 5)))), Treatment.Moulded) { Finished = FinishedAs.MagazineBase };
@@ -74,7 +77,8 @@ internal static class CarbinePair
         // A catch on the outside of each mouth: pressed in at its upper end, it lets go with its lower.
         yield return new("pair catches", Join(both.SelectMany(side => new[]
         {
-            Boxed(fore, Across(side), 1, new(On(m, side, 9, 0, 17), 16, 7, 2), new(On(m, side, deep + 7, 0, 16.5), 13, 5, 1.6)),
+            Boxed(fore, Across(side), 1, new(On(m, side, 9, 0, 17), 16, 7, 2), new(On(m, side, deep + 11, 0, 18.2), 13, 4, 1.6)),
+            Boxed(fore, Across(side), 1, new(On(m, side, deep + 7, 0, 15.6), 12, 8.2, 1.2), new(On(m, side, deep + 11.4, 0, 16.2), 12, 7, 1.2)),
             Boxed(fore, Across(side), 1, new(On(m, side, 14, 0, 17), 7, 11, 1.6), new(On(m, side, 19, 0, 17), 7, 11, 1.6)),
         })), Treatment.TreatedSteel);
     }

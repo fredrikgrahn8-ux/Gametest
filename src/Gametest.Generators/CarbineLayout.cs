@@ -138,6 +138,9 @@ public sealed class CarbineLayout
     /// <summary>The grip's lean as the sine and cosine of its angle.</summary>
     public (double Sin, double Cos) Lean { get; }
 
+    /// <summary>A point on the grip's axis so far down from the receiver's underside, and so far ahead of that axis, square to it.</summary>
+    internal (double X, double Y) OnGrip(double down, double ahead = 0) => (Places.GripX - down * Lean.Sin + ahead * Lean.Cos, -Top - down * Lean.Cos - ahead * Lean.Sin);
+
     /// <summary>The rear of the band on the receiver's front. It reaches back over the receiver, so that no barrel shows between them.</summary>
     public double GuardBack => Receiver - 3;
 

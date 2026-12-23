@@ -273,7 +273,17 @@ public partial class HandsView : VBoxContainer
             {
                 stale = false;
                 var (measures, parts) = (recipe, mix);
-                var made = await Task.Run(() => HandsCarbine.WorkOut(measures, parts));
+                (WornForm Form, HeldForm Held) made;
+                try
+                {
+                    made = await Task.Run(() => HandsCarbine.WorkOut(measures, parts));
+                }
+                catch (Exception) when (stale)
+                {
+                    // It is overtaken already, and what was asked for since may do.
+                    continue;
+                }
+
                 if (!IsInstanceValid(this) || !IsInsideTree())
                 {
                     return Task.CompletedTask;
