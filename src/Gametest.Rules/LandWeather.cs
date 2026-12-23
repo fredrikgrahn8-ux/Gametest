@@ -25,6 +25,15 @@ public readonly record struct LandWeather(float FogDensity, float Sun, float Ove
     // So much of the plain look's fog is between the eye and what it sees.
     private const float FogThins = 0.6f;
 
+    // What people and things get of light from the open land, as a light's energy: with the sun low, high, in fog and in rain; and between which heights of the sun it comes.
+    private const float LowFill = 0.24f;
+    private const float NoonFill = 0.62f;
+    private const float FogFill = 0.1f;
+    private const float RainFill = 0.4f;
+    private const float NoFillDegrees = -8;
+    private const float AllFillDegrees = 4;
+    private const float NoonDegrees = 60;
+
     // How long it takes for one weather to become another, in seconds; and for all to be dry again after rain.
     private const float TurnsIn = 9;
     private const float DriesIn = 90;
@@ -55,6 +64,19 @@ public readonly record struct LandWeather(float FogDensity, float Sun, float Ove
             Nearer(Wet, to.Wet, to.Wet > Wet ? step : (float)seconds / DriesIn),
             Nearer(Mist, to.Mist, step),
             Nearer(Wind, to.Wind, 1.4f * step));
+    }
+
+    /// <summary>
+    /// How much light people and things are given on the side that is turned from the sun, as a light's energy. The engine reckons with the sky alone; but one who stands on open land has bright ground all round him, and
+    /// the higher the sun is the brighter; and under rain's grey sky all of it gives light. Without it a back turned from the sun is black, and that is what a player sees of himself.
+    /// </summary>
+    /// <param name="sunDegrees">How high the sun stands.</param>
+    public float Fill(float sunDegrees)
+    {
+        var day = Math.Clamp((sunDegrees - NoFillDegrees) / (AllFillDegrees - NoFillDegrees), 0, 1);
+        var open = LowFill + ((NoonFill - LowFill) * Math.Clamp(sunDegrees / NoonDegrees, 0, 1));
+        var closed = FogFill + ((RainFill - FogFill) * Rain);
+        return day * (open + ((closed - open) * Overcast));
     }
 
     /// <summary>How much of a person is left to be seen so far off, 0 to 1: the rest is haze.</summary>

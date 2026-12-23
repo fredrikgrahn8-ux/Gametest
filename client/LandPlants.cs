@@ -250,7 +250,7 @@ internal sealed class LandPlants : IDisposable
         mesh.Buffer = sown.Numbers;
         var instance = new MultiMeshInstance3D
         {
-            Multimesh = mesh, MaterialOverride = kind switch { Kind.Short => shortGrass, Kind.Tall => tallGrass, Kind.Pebbles => pebbles, _ => stones },
+            Multimesh = mesh, Layers = LandLight.LandLayer, MaterialOverride = kind switch { Kind.Short => shortGrass, Kind.Tall => tallGrass, Kind.Pebbles => pebbles, _ => stones },
             CastShadow = sown.IsBig ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off,
         };
         if (kind == Kind.Stones)

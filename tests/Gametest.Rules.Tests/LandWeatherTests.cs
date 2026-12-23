@@ -64,4 +64,28 @@ public class LandWeatherTests
 
     [Fact]
     public void MistReachesNobodysChest() => Assert.InRange(LandWeather.MistMetres, 0.1f, 0.8f);
+
+    [Fact]
+    public void ABackTurnedFromTheSunIsGivenMoreLightTheHigherTheSunStands()
+    {
+        var clear = LandWeather.Of(0);
+        var given = new[] { 5f, 14, 25, 42, 60 }.Select(clear.Fill).ToArray();
+        Assert.All(given.Zip(given.Skip(1)), g => Assert.True(g.First < g.Second));
+        // It is never so much that one no longer sees where the sun is.
+        Assert.InRange(given[^1], 0.3f, 0.3f * DayLight.At(DayClock.NoonMs).SunEnergy);
+    }
+
+    [Fact]
+    public void AtNightNothingIsAddedInAnyWeather()
+    {
+        foreach (var weather in new byte[] { 0, 1, 2 })
+        {
+            Assert.Equal(0, LandWeather.Of(weather).Fill(-8), 5);
+            Assert.Equal(0, LandWeather.Of(weather).Fill(-40), 5);
+        }
+    }
+
+    /// <summary>In fog people are seen by being darker than what is behind them: more light would take them away.</summary>
+    [Fact]
+    public void InFogLessIsAddedThanInRain() => Assert.True(LandWeather.Of(1).Fill(40) < 0.5f * LandWeather.Of(2).Fill(40));
 }

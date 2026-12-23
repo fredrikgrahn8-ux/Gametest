@@ -30,6 +30,7 @@ public partial class GroundView : Node3D, IDrawnGround
     private const int CollisionDynamicGame = 1;
 
     private Node3D? terrain;
+    private uint? terrainLayers;
 
     /// <summary>Whether the Terrain3D extension loaded, so the ground can be drawn.</summary>
     public static bool Loads => ClassDB.ClassExists("Terrain3D");
@@ -70,7 +71,7 @@ public partial class GroundView : Node3D, IDrawnGround
 
         RemoveChild(terrain);
         terrain.QueueFree();
-        terrain = null;
+        (terrain, terrainLayers) = (null, null);
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
     }
 
@@ -200,6 +201,9 @@ public partial class GroundView : Node3D, IDrawnGround
             return null;
         }
 
+        // In a look of ours it is on the land's own layer, for the light that the land itself throws back.
+        var own = terrainLayers ??= terrain.Call("get_render_layers").AsUInt32();
+        terrain.Call("set_render_layers", shader is null ? own : (own & ~LandLight.ThingsLayer) | LandLight.LandLayer);
         material.Set("shader_override", shader!);
         material.Set("shader_override_enabled", shader is not null);
         return (name, value) => material.Call("set_shader_param", name, value);

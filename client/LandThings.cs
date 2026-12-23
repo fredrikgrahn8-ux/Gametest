@@ -54,7 +54,7 @@ internal sealed class LandThings : IDisposable
         soot = new SiloSoot(work.Soot);
         bankForm = MeshAdapter.ToArrayMesh(work.Banks);
         debrisForm = MeshAdapter.ToArrayMesh(work.Debris.Mesh, work.Debris.Colours);
-        stead.AddChild(new MeshInstance3D { Name = "Banks", Mesh = bankForm, MaterialOverride = surface.Gathered, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        stead.AddChild(new MeshInstance3D { Name = "Banks", Mesh = bankForm, MaterialOverride = surface.Gathered, Layers = LandLight.LandLayer, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         debris = new MeshInstance3D { Name = "Debris", Mesh = debrisForm, MaterialOverride = metal, VisibilityRangeEnd = 60, Visible = false };
         stead.AddChild(debris);
         node.AddChild(stead);

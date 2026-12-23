@@ -57,13 +57,13 @@ internal sealed class LandSurface : IDisposable
         {
             var mesh = MeshAdapter.ToArrayMesh(patch.Mesh, patch.Traits);
             meshes.Add(mesh);
-            node.AddChild(new MeshInstance3D { Name = $"Land{meshes.Count}", Mesh = mesh, MaterialOverride = beyond, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+            node.AddChild(new MeshInstance3D { Name = $"Land{meshes.Count}", Mesh = mesh, MaterialOverride = beyond, Layers = LandLight.LandLayer, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         }
 
         sheet = new PlaneMesh { Size = Sea.Size };
         node.AddChild(new MeshInstance3D
         {
-            Name = "Fjord", Mesh = sheet, MaterialOverride = water, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Position = new Vector3(Sea.GetCenter().X, 0, Sea.GetCenter().Y),
+            Name = "Fjord", Mesh = sheet, MaterialOverride = water, Layers = LandLight.LandLayer, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Position = new Vector3(Sea.GetCenter().X, 0, Sea.GetCenter().Y),
         });
         parent.AddChild(node);
         Gathered.SetShaderParameter("only_earth", 1f);
