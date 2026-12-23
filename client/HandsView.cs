@@ -246,7 +246,8 @@ public partial class HandsView : VBoxContainer
         }
         catch (Exception e)
         {
-            weaponWrong = Reason(e);
+            // That parts cannot be together is no fault of the program's.
+            weaponWrong = e is CannotBeMadeException ? $"This cannot be made: {e.Message}." : Reason(e);
             Tell();
             throw;
         }
@@ -470,6 +471,8 @@ public partial class HandsView : VBoxContainer
         {
             waiting.Text = placeWrong ?? weaponWrong ?? (!viewport.Disable3D ? "" : grounded ? "Making the weapon…" : "Baking the ground…");
             waiting.Visible = waiting.Text.Length > 0;
+            // The line is of what was asked for, and not of what is still shown.
+            mixLine.Offer(weaponWrong is null, weaponWrong ?? "");
         }
     }
 

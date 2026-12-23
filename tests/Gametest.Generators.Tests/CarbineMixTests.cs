@@ -55,13 +55,17 @@ public class CarbineMixTests
     [Fact]
     public void ALineThatWasWrittenDownGivesTheSameCarbineBack()
     {
+        // Every two parts that can be together on one of the weapons, in one finish after the other.
+        var asked = CarbineLibrary.AllFrames.SelectMany(frame => CarbineMixes.EveryPairThatFits(new CarbineFit(frame, frame.Range.Usual)).Where(p => p.All.All(CarbineLibrary.All.Contains))
+            .Select(parts => (frame, parts))).ToArray();
         foreach (var finish in CarbineLibrary.AllFinishes)
         {
-            foreach (var parts in CarbineMixes.EveryPair().Where(p => p.All.All(CarbineLibrary.All.Contains)))
+            foreach (var (frame, parts) in asked)
             {
-                var mix = new CarbineMix(parts, finish);
+                var mix = new CarbineMix(parts, finish) { Frame = frame };
                 var read = CarbineLine.Read(Written(mix, 0.65f, 12));
                 Assert.Equal(parts.Keys, read.Mix.Parts.Keys);
+                Assert.Same(frame, read.Mix.Frame);
                 Assert.Same(finish, read.Mix.Finish);
                 Assert.Equal(0.65f, read.Condition!.Value, 1e-6f);
                 Assert.Equal(12, read.Copy);
@@ -150,7 +154,12 @@ public class CarbineMixTests
         // The highest and the lowest that may be drawn, and each place in turn.
         Assert.Equal(CarbineLibrary.Finishes[^1], CarbineMix.Random(n => n - 1, CarbineTarget.Frame, Middle).Finish);
         Assert.Equal(CarbineLibrary.Standard.Keys, CarbineMix.Random(_ => 0, CarbineTarget.Frame, Middle).Parts.Keys);
-        var mixes = Enumerable.Range(0, 200).Select(turn => CarbineMix.Random(n => turn % n, CarbineTarget.Frame, Middle)).ToArray();
+        // Among all the weapons: a part may be refused on one of them.
+        var mixes = CarbineLibrary.Frames.SelectMany(frame =>
+        {
+            var turn = 0;
+            return Enumerable.Range(0, 200).Select(_ => CarbineMix.Random(n => (turn += 7) % n, frame, Middle));
+        }).ToArray();
         Assert.All(CarbineLibrary.All.Where(p => !p.IsRetired), p => Assert.Contains(mixes, m => m.Parts.All.Contains(p)));
         Assert.All(CarbineLibrary.Finishes, f => Assert.Contains(mixes, m => m.Finish == f));
         Assert.Throws<ArgumentNullException>(() => CarbineMix.Random(null!, CarbineTarget.Frame, Middle));

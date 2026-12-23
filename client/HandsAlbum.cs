@@ -124,9 +124,19 @@ internal static class HandsAlbum
             await view.Settled;
             foreach (var (name, recipe) in Recipes())
             {
+                var what = weapon == mix ? name : $"{weapon.Frame.Name}, {name}";
                 view.ShowCarbine(recipe);
-                await view.Settled;
-                await All(weapon == mix ? name : $"{weapon.Frame.Name}, {name}");
+                try
+                {
+                    await view.Settled;
+                }
+                catch (CannotBeMadeException e)
+                {
+                    GD.Print($"hands: {what}: cannot be made: {e.Message}");
+                    continue;
+                }
+
+                await All(what);
             }
 
             view.ShowCarbine(CarbineBench.Middle());

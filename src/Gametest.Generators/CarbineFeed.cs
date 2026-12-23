@@ -2,7 +2,10 @@ using System.Numerics;
 
 namespace Gametest.Generators;
 
-/// <summary>Where a feed goes into a weapon. It says what room the part has: see <see cref="CarbineJoint"/>.</summary>
+/// <summary>
+/// Where a feed goes into a weapon. It says what room the part has, and which other slots' room it goes into: see <see cref="CarbineJoint"/>. <see cref="Through"/> and
+/// <see cref="Socket"/> have the same as <see cref="Below"/>, whose place they take under the receiver; what is else about them is told by the rest of <see cref="CarbineFeed"/>.
+/// </summary>
 public enum FeedWay
 {
     /// <summary>Up into the receiver from below.</summary>
@@ -54,7 +57,7 @@ public enum CaseWay
 /// <param name="Ahead">Forward.</param>
 /// <param name="Up">Upward.</param>
 /// <param name="Right">To the right.</param>
-/// <param name="Tip">How many degrees it has been tipped about its hinge first, with its front end up.</param>
+/// <param name="Tip">How many degrees it has been tipped about its hinge first: more than nought with its front end up, less with it down.</param>
 public readonly record struct FeedStep(double Ahead, double Up, double Right, double Tip = 0);
 
 /// <summary>How a hand takes a feed out; put in, it goes the same way back.</summary>

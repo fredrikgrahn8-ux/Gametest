@@ -1,9 +1,9 @@
 namespace Gametest.Generators;
 
 /// <summary>
-/// Which parts can be on one weapon together, on a frame in one size, and why not when they cannot. It is asked of the forms themselves: of what a feed or a grip meets in the room that it
-/// shares with another slot, in the room of the arms and hands that hold the weapon, on the way that a hand takes the feed out by, and in what the frame must have free. The parts of the other slots
-/// keep each to its own room, and go with each other always: see <see cref="CarbineJoint"/>.
+/// Which parts can be on one weapon together, on a frame in one size, and why not when they cannot. It is asked of the forms themselves: of what a feed or a grip meets of the other
+/// parts, in the room of the arms and hands that hold the weapon, on the whole way that a hand takes the feed out by, until it is free, and in what the frame must have free. The parts of the
+/// other slots keep each to its own room, and go with each other always: see <see cref="CarbineJoint"/>.
 /// </summary>
 /// <remarks>What has been built for one question is kept for the next, so that a whole list of parts can be asked about while it is opened.</remarks>
 public sealed class CarbineFit
@@ -70,67 +70,82 @@ public sealed class CarbineFit
             return null;
         }
 
+        if (feeding.Moves.FirstOrDefault(name => own.All(b => b.Name != name)) is { } missing)
+        {
+            return $"the {part.Name} has no {missing} to take out";
+        }
+
         // On its way out it passes what the weapon always has: the frame, the hand at the grip and its arm, and the line of sight. How far the spine goes is up to the other parts.
-        var fixedBodies = frame.Build(layout, CarbineLibrary.Standard.With(part), CarbineLibrary.AllFinishes[0])
-            .Where(b => b.Name != SpineBody && !frame.FeedSitsIn.Contains(b.Name)).Select(b => (Name: $"the {b.Name}", Form: SolidForm.Of(b.Mesh), IsSeenThrough: false))
-            .Concat(spaces.Where(s => s.For is not null || s.IsLookedThrough).Select(s => (s.Name, Form: SolidForm.Of(s.Box), s.IsLookedThrough)))
-            .Concat(arms.Where(a => a.Arm.StaysAtTheGrip).Select(a => (a.Arm.Name, a.Form, false))).ToArray();
-        return OnItsWay(feeding, own, fixedBodies) is { } met ? $"{met} is in the way of taking out the {part.Name}" : null;
+        var bodies = frame.Build(layout, CarbineLibrary.Standard.With(part), CarbineLibrary.AllFinishes[0]).Where(b => b.Name != SpineBody).Select(b => new Piece(b.Name, SolidForm.Of(b.Mesh))).ToArray();
+        var fixedBodies = bodies.Where(b => !frame.FeedSitsIn.Contains(b.Name)).Select(b => new Obstacle($"the {b.Name}", b.Form))
+            .Concat(spaces.Where(s => s.For is not null || s.IsLookedThrough).Select(s => new Obstacle(s.Name, SolidForm.Of(s.Box), s.IsLookedThrough)))
+            .Concat(arms.Where(a => a.Arm.StaysAtTheGrip).Select(a => new Obstacle(a.Arm.Name, a.Form)));
+        // What it sits in it has to come out of: the frame's well, or what stays of itself.
+        var seats = bodies.Where(b => frame.FeedSitsIn.Contains(b.Name)).Concat(own.Where(b => !feeding.Moves.Contains(b.Name)));
+        return OnItsWay(part, own, [.. fixedBodies]) ?? Held(part, own, seats);
     }
 
-    /// <summary>What a feed meets of the grip, and of the parts whose room it shares.</summary>
+    /// <summary>What a feed meets of the other parts, whether it is made to share their room or not.</summary>
     private string? Among(CarbinePart feed, CarbineParts parts)
     {
         var own = Built(feed);
-        foreach (var (other, name, theirs) in Neighbours(feed, parts))
+        // The spine is one piece that the stock and the handguard lengthen.
+        var spine = frame.Build(layout, parts, CarbineLibrary.AllFinishes[0]).Single(b => b.Name == SpineBody);
+        var others = parts.All.Where(p => p != feed).Select(p => (p.Slot, p.Name, Bodies: Built(p))).Append((CarbineSlot.Stock, SpineBody, [new(SpineBody, SolidForm.Of(spine.Mesh))]));
+        foreach (var (slot, name, theirs) in others)
         {
-            // It is fastened to a handguard or a stock, and runs into it; what it only stands beside it must be clear of.
-            var asked = other is CarbineSlot.Sight or CarbineSlot.Grip ? own : [.. own.Where(b => feed.Feeding!.Moves.Contains(b.Name))];
-            bool Met(Piece body) => asked.Any(b => b.Form.Meets(body.Form));
-            // Behind the grip it goes up into the stock itself: what it is inside when it sits, it comes out of.
-            var sitsIn = feed.Feeding!.Way == FeedWay.BehindGrip && other == CarbineSlot.Stock;
-            if (!sitsIn && theirs.Any(Met))
+            // It is fastened to a handguard, a stock or the spine, and runs into it; what it only stands beside it must be clear of.
+            var stays = slot is CarbineSlot.Sight or CarbineSlot.Grip ? own.Where(b => !feed.Feeding!.Moves.Contains(b.Name)).ToArray() : [];
+            if (stays.Any(b => theirs.Any(t => t.Form.Meets(b.Form))))
             {
                 return $"the {name} is in the way of the {feed.Name}";
             }
 
-            if (OnItsWay(feed.Feeding!, own, [.. theirs.Where(t => !sitsIn || !Met(t)).Select(t => (name, t.Form, false))]) is not null)
+            // Behind the grip it goes up into the stock itself: what it is inside when it sits, it comes out of.
+            var sitsIn = feed.Feeding!.Way == FeedWay.BehindGrip && slot == CarbineSlot.Stock;
+            var seats = sitsIn ? theirs.Where(t => own.Any(b => feed.Feeding.Moves.Contains(b.Name) && b.Form.Meets(t.Form))).ToArray() : [];
+            if ((OnItsWay(feed, own, [.. theirs.Except(seats).Select(t => new Obstacle($"the {name}", t.Form))]) ?? Held(feed, own, seats)) is { } why)
             {
-                return $"the {name} is in the way of taking out the {feed.Name}";
+                return why;
             }
         }
 
         return null;
     }
 
-    private IEnumerable<(CarbineSlot Slot, string Name, Piece[] Bodies)> Neighbours(CarbinePart feed, CarbineParts parts)
+    /// <summary>What a feed meets where it sits, or on its way out, or that the hand that takes it has no room for; or null.</summary>
+    private string? OnItsWay(CarbinePart feed, Piece[] own, Obstacle[] others)
     {
-        foreach (var other in parts.All.Where(p => p.Slot == CarbineSlot.Grip || feed.Shares.Contains(p.Slot)))
-        {
-            yield return (other.Slot, other.Name, Built(other));
-            if (other.Spine(layout).Any())
-            {
-                // The spine is the part's own as far as it has lengthened it.
-                var spine = frame.Build(layout, parts, CarbineLibrary.AllFinishes[0]).Single(b => b.Name == SpineBody);
-                yield return (other.Slot, other.Name, [new(SpineBody, SolidForm.Of(spine.Mesh))]);
-            }
-        }
-    }
-
-    /// <summary>The name of the first that a feed meets on its way out from where it sits, or that the hand that takes it has no room for; or null.</summary>
-    private string? OnItsWay(CarbineFeed feeding, Piece[] own, (string Name, SolidForm Form, bool IsSeenThrough)[] others)
-    {
-        var removal = feeding.Removal(layout);
-        SolidForm[] moving = [.. own.Where(b => feeding.Moves.Contains(b.Name)).Select(b => b.Form)];
+        var removal = feed.Feeding!.Removal(layout);
+        var moving = Moving(feed, own);
         // The hand may be before the sight for as long as it takes.
         var hand = HandOn(removal);
-        return (from place in removal.Places()
-                let taken = moving.Select(f => f.Moved(place)).ToArray()
-                let holding = hand.Moved(place)
-                from other in others
-                where taken.Any(other.Form.Meets) || (!other.IsSeenThrough && other.Form.Meets(holding))
-                select other.Name).FirstOrDefault();
+        foreach (var (step, place) in removal.Places().Index())
+        {
+            var (taken, holding) = (moving.Select(f => f.Moved(place)).ToArray(), hand.Moved(place));
+            if (others.FirstOrDefault(o => taken.Any(o.Form.Meets)) is { } met)
+            {
+                return step == 0 ? $"{met.Name} is in the way of the {feed.Name}" : $"{met.Name} is in the way of taking out the {feed.Name}";
+            }
+
+            if (others.FirstOrDefault(o => !o.IsSeenThrough && o.Form.Meets(holding)) is { } narrow)
+            {
+                return $"{narrow.Name} is in the way of the hand that takes out the {feed.Name}";
+            }
+        }
+
+        return null;
     }
+
+    /// <summary>What a feed is still in at the end of its way, or null.</summary>
+    private string? Held(CarbinePart feed, Piece[] own, IEnumerable<Piece> seats)
+    {
+        var last = feed.Feeding!.Removal(layout).Places().Last();
+        var free = Moving(feed, own).Select(f => f.Moved(last)).ToArray();
+        return seats.FirstOrDefault(s => free.Any(s.Form.Meets)) is { } holds ? $"the {feed.Name} does not come free of the {holds.Name}" : null;
+    }
+
+    private static SolidForm[] Moving(CarbinePart feed, Piece[] own) => [.. own.Where(b => feed.Feeding!.Moves.Contains(b.Name)).Select(b => b.Form)];
 
     /// <summary>The fingers that take hold.</summary>
     private static SolidForm HandOn(FeedRemoval removal)
@@ -154,4 +169,6 @@ public sealed class CarbineFit
     }
 
     private sealed record Piece(string Name, SolidForm Form);
+
+    private sealed record Obstacle(string Name, SolidForm Form, bool IsSeenThrough = false);
 }

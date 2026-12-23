@@ -202,7 +202,6 @@ public partial class TargetView : VBoxContainer
         if (showsFamily)
         {
             stale = true;
-            refusal.Hide();
             family.Show(recipe, wear, daylight);
             return;
         }
@@ -234,6 +233,8 @@ public partial class TargetView : VBoxContainer
         var why = mix.WhyNot(recipe);
         refusal.Text = $"This cannot be made: {why}.";
         refusal.Visible = why is not null;
+        // The line is of what was asked for, and not of what is still shown.
+        mixLine.Offer(why is null && showsTarget, why ?? "the target only");
         // To be built when it can be again.
         stale |= why is not null;
         return why is not null;
@@ -360,6 +361,7 @@ public partial class TargetView : VBoxContainer
     private void ShowFamily(bool on)
     {
         showsFamily = on;
+        refusal.Hide();
         figures.Text = on ? $"family: {CarbineLibrary.Examples.Count} examples" : targetFigures;
         family.Visible = on;
         view.Visible = !on;

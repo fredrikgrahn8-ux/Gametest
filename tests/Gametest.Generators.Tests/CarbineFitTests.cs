@@ -90,6 +90,27 @@ public class CarbineFitTests
         Assert.Equal(reason, WhyNot(Carbine, Carbine.Range.Usual, feed));
     }
 
+    /// <summary>The bench finds what a builder has forgotten, and not only the tests.</summary>
+    [Theory]
+    [InlineData("back along the stock", "the hook stock is in the way of taking out the test side feed")]
+    [InlineData("not at all", "the test side feed does not come free of the test collar")]
+    [InlineData("a little", "the test side feed does not come free of the test collar")]
+    [InlineData("misspelt", "the test side feed has no test side bx to take out")]
+    public void AFeedThatDoesNotComeOutIsTold(string how, string reason)
+    {
+        var side = CarbinePlainFeeds.Side;
+        FeedStep[] steps = how switch
+        {
+            "back along the stock" => [new(0, 14, -30), new(-330, 14, -30), new(-330, 14, 60)],
+            "not at all" => [],
+            "a little" => [new(0, 1, -3)],
+            _ => [new(0, 14, -30)],
+        };
+        var feeding = side.Feeding! with { Removal = m => side.Feeding!.Removal(m) with { Steps = steps }, Moves = how == "misspelt" ? ["test side bx"] : side.Feeding.Moves };
+        var feed = CarbinePart.Feed("x", side.Name, side.Build, side.Wears, feeding);
+        Assert.Equal(reason, WhyNot(Carbine, Carbine.Range.Usual, feed));
+    }
+
     /// <summary>
     /// With the wrist further out the forearm still comes near at rest, which is the hold's to mend. Where it goes clear there is room for what is behind the grip, and for a grip that is
     /// one with the stock; but not for both.
@@ -112,7 +133,7 @@ public class CarbineFitTests
         }
 
         Assert.Equal(
-            "the test bow is in the way of taking out the test rear feed",
+            "the test bow is in the way of the hand that takes out the test rear feed",
             fit.WhyNot(CarbineParts.Stored("stock-wooden").With(CarbinePlainFeeds.Behind).With(CarbinePlainFeeds.Joined)));
     }
 

@@ -21,7 +21,10 @@ public sealed record WeaponPlaces
     /// <summary>Half the width at the receiver's underside.</summary>
     public required double UnderHalf { get; init; }
 
-    /// <summary>Half the width at the height of the bore: from here on a feed stands out to a side.</summary>
+    /// <summary>
+    /// Half the width at the height of the bore: from here on a feed stands out to a side. The side is upright on the carbine and round on the rifle, so what comes in aslant ends upright, or a little
+    /// further out.
+    /// </summary>
     public required double SideHalf { get; init; }
 
     /// <summary>How far back a bolt goes that is pulled by hand; null where it works by itself.</summary>
