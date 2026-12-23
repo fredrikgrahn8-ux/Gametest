@@ -37,7 +37,7 @@ void fragment() {
 	ALPHA = clamp(colour.a * (1.15 + 0.3 * max(log2(max(size.x, size.y)), 0.0)), 0.0, 1.0);
 	ROUGHNESS = 0.55;
 	SPECULAR = 0.18;
-	AO = mix(0.45, 1.0, high);
+	AO = mix(0.6, 1.0, high);
 }
 
 void light() {

@@ -20,7 +20,7 @@ SPEC = json.load(open(ARGS[0]))[ARGS[2]]
 REF = {k.lower(): Vector(v) for k, v in json.load(open(ARGS[1])).items()}
 WHO, OUT = ARGS[2], ARGS[3]
 # Triangles of the parts near by, a little farther off, and in the one form for far away. The face is worth most, then the hands.
-BUDGET = {"Head": (3300, 1150, 230), "Hands": (1500, 420, 90), "Undersuit": (3000, 950, 330), "Hair": (1050, 300, 90), "Eyes": (232, 40, 0)}
+BUDGET = {"Head": (3650, 1150, 230), "Hands": (1650, 420, 90), "Undersuit": (3000, 950, 330), "Hair": (1050, 300, 90), "Eyes": (232, 40, 0)}
 LIDS = {"l": "left", "r": "right"}
 LID_KEYS = {}
 
@@ -346,7 +346,7 @@ def dress(o):
     leg = np.char.startswith(limb, "leg")
     seat = np.clip(1 - np.abs(at[:, 2] - head_of("thigh_l").z + 0.02) / 0.16, 0, 1)
     waist = np.clip(1 - np.abs(at[:, 2] - head_of("spine_01").z - 0.03) / 0.16, 0, 1) * (limb == "torso")
-    thick = 0.0045 + slack * (0.008 + 0.005 * leg + 0.004 * seat + 0.012 * waist) + 0.007 * foot + 0.005 * np.clip(3 * collar, 0, 1)
+    thick = 0.0045 + slack * (0.008 + 0.005 * leg + 0.004 * seat + 0.012 * waist) + 0.007 * foot + 0.005 * np.clip(3 * collar, 0, 1) + 0.0035 * np.clip(3 * cuff, 0, 1)
     p = at + normal * thick[:, None]
     tight = np.where(foot > 0.3, 0.7 * thick, np.where(fold, -0.06, 0.0035 + 0.55 * (thick - 0.0045)))
     uses = {}
@@ -803,7 +803,8 @@ def weigh_head(at):
 def weigh_suit(at):
     """Most is left where the body bends, and round the seat, where a corner would be seen against the sky."""
     near = np.min([np.linalg.norm(at - np.array(head_of(f"{q}_{s}")[:]), axis=1) / wide for q, wide in (("upperarm", 0.13), ("lowerarm", 0.09), ("thigh", 0.19), ("calf", 0.12)) for s in "lr"], 0)
-    return 0.12 + 0.6 * np.clip((near - 0.8) / 0.5, 0, 1)
+    collar = np.linalg.norm(at - np.array(neck.lerp(skull, 0.42)[:]), axis=1) / 0.11
+    return 0.15 + 0.35 * np.clip((np.minimum(near, collar) - 0.8) / 0.5, 0, 1)
 
 
 def lit_as(o, source):

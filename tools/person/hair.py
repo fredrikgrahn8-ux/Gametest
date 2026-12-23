@@ -229,7 +229,7 @@ def knot(scalp, tree, spec, collection):
     upward = np.cross(out, aside)
     centre = at + out * size[1] * 0.62
     verts, faces, uv, colour = [], [], [], []
-    rounds, rings = 12, 5
+    rounds, rings = 16, 6
     for i in range(rings + 1):
         lat = -0.35 + (math.pi / 2 + 0.35) * i / rings
         for k in range(rounds + 1):
