@@ -70,7 +70,8 @@ public sealed class PostgresLedgerStore : ILedgerStore
 
     private const string HoldingsQuery = """
         SELECT account, asset, balance FROM ledger_balances
-        WHERE balance <> 0 AND (asset IN ('cells', 'ore') OR asset LIKE 'order-%') AND (account LIKE 'player:%' OR account LIKE 'actor:%' OR account LIKE 'order:%')
+        WHERE balance <> 0 AND (((asset IN ('cells', 'ore') OR asset LIKE 'order-%') AND (account LIKE 'player:%' OR account LIKE 'actor:%' OR account LIKE 'order:%'))
+          OR (asset = 'ore' AND account LIKE 'thing:%'))
         ORDER BY account COLLATE "C", asset COLLATE "C"
         """;
 

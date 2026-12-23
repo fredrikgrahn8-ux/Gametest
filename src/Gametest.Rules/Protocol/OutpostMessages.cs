@@ -80,15 +80,16 @@ public sealed record OrderNow(
 
 /// <summary>
 /// Server to client, reliable, to each player in town when it changes, and when the player comes into town: the buyer's
-/// price for one ore in Wh, her cells in Wh and the ore in her store, and the foundry's order, as the ledger has them; the
-/// order is null until the ledger has told of it.
+/// price for one ore in Wh, her cells in Wh and the ore in her store, the foundry's order, and the ore that lies in the silo,
+/// as the ledger has them; the order is null until the ledger has told of it.
 /// </summary>
 [MessagePackObject]
 public sealed record OutpostNow(
     [property: Key(0)] int PriceWh,
     [property: Key(1)] long TreasuryWh,
     [property: Key(2)] long StoreOre,
-    [property: Key(3)] OrderNow? Order = null) : IMessage;
+    [property: Key(3)] OrderNow? Order = null,
+    [property: Key(4)] long SiloOre = 0) : IMessage;
 
 /// <summary>
 /// Server to client, reliable, to the presser only: what came of a press that the outpost has a rule for.
@@ -144,6 +145,9 @@ public enum ToldWhat : byte
 
     /// <summary>The ore was delivered on the order and paid.</summary>
     Delivered = 12,
+
+    /// <summary>The order's taker has been gone for a while: the order hangs on the board again.</summary>
+    OrderIsBack = 13,
 }
 
 /// <summary>

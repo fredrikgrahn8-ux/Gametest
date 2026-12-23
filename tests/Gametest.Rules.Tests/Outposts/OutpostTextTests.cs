@@ -72,8 +72,8 @@ public class OutpostTextTests
         Assert.Equal((450, 6_000L), (backpack.Ore, backpack.CellsWh));
     }
 
-    private static IReadOnlyList<string> Board(OrderNow order, int ore) =>
-        OutpostText.Card(OutpostPlace.Board, new OutpostNow(60, 20_000, 0, order), 1, ore);
+    private static IReadOnlyList<string> Board(OrderNow order, int ore, long siloOre = 1_000) =>
+        OutpostText.Card(OutpostPlace.Board, new OutpostNow(60, 20_000, 0, order, siloOre), 1, ore);
 
     [Fact]
     public void TheBoardTellsWhatIsWantedWhyAndWhere() =>
@@ -93,6 +93,7 @@ public class OutpostTextTests
     [InlineData(1, 100, 0, "it is yours: 100 delivered, 300 short", "you carry no ore")]
     [InlineData(2, 100, 450, "player 2 has taken it: 100 delivered, 300 short", "")]
     [InlineData(-1, 400, 50, "the order is filled", "")]
+    [InlineData(0, 100, 50, "no one has it: 100 delivered, 300 short", "E: take the order")]
     public void TheBoardTellsHowTheOrderStandsAndWhatEDoes(int taker, int delivered, int ore, string stands, string press)
     {
         var card = Board(new OrderNow(taker, delivered, delivered), ore);
@@ -131,7 +132,7 @@ public class OutpostTextTests
     {
         Assert.Equal(new TakeOrder(), Codec.Decode(Codec.Encode(new TakeOrder())));
         Assert.Equal(new DeliverOre(), Codec.Decode(Codec.Encode(new DeliverOre())));
-        var now = new OutpostNow(45, 3_500, 300, new OrderNow(2, 100, 100));
+        var now = new OutpostNow(45, 3_500, 300, new OrderNow(2, 100, 100), 900);
         Assert.Equal(now, Codec.Decode(Codec.Encode(now)));
     }
 
@@ -172,5 +173,25 @@ public class OutpostTextTests
         var now = (LockerNow)Codec.Decode(Codec.Encode(new LockerNow([Thing(11, GearThings.TestTool)])));
         Assert.Equal(Thing(11, GearThings.TestTool), Assert.Single(now.Things));
         Assert.Equal("two things go with you: put one back first", BackpackText.Refusal((byte)ThingRefusal.EnoughAlong));
+    }
+
+    [Theory]
+    [InlineData(1_000, "the harvester in the valley fell silent with its silo full, 790 m to the north-east, past the buoy")]
+    [InlineData(100, "the harvester in the valley fell silent, and its silo still holds 100, 790 m to the north-east, past the buoy")]
+    [InlineData(0, "the harvester in the valley fell silent, and its silo has been emptied, 790 m to the north-east, past the buoy")]
+    public void TheBoardTellsWhatTheSiloReallyHolds(long siloOre, string line) =>
+        Assert.Equal(line, Board(new OrderNow(OrderNow.NoOne, 0, 0), 0, siloOre)[2]);
+
+    [Fact]
+    public void WhatTheBoardTellsOfTheSiloIsTheLedgers()
+    {
+        var world = new OutpostWorld();
+        var cell = world.Cell();
+        world.Join(cell, 1, 0, OutpostWorld.At(OutpostPlace.Board));
+        Assert.Equal(1_000, Assert.Single(cell.OutpostToTell()).Message.SiloOre);
+
+        world.Join(cell, 2, 900);
+
+        Assert.All(cell.OutpostToTell(), t => Assert.Equal(100, t.Message.SiloOre));
     }
 }

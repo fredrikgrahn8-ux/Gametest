@@ -62,6 +62,7 @@ public static class OutpostText
             ToldWhat.Delivered => told.StillShort > 0
                 ? Said($"delivered {told.Ore} ore for {Cells(told.Wh)}: {told.StillShort} short")
                 : Said($"delivered {told.Ore} ore for {Cells(told.Wh)}: the order is filled"),
+            ToldWhat.OrderIsBack => "gone too long: the order hangs on the board again",
             ToldWhat.LedgerSaidNo => "nothing changed hands: try again",
             _ => "",
         };
@@ -112,10 +113,10 @@ public static class OutpostText
     /// <param name="ore">The ore the player carries.</param>
     /// <returns>The lines, top to bottom.</returns>
     public static IReadOnlyList<string> Card(OutpostPlace place, OutpostNow? now, int playerId, int ore) =>
-        now is null ? []
-        : place switch
+        place switch
         {
-            OutpostPlace.Board when now.Order is { } order => Board(order, playerId, ore),
+            _ when now is null => [],
+            OutpostPlace.Board when now.Order is { } order => Board(order, now.SiloOre, playerId, ore),
             OutpostPlace.Counter => Counter(now, ore),
             _ => [],
         };
@@ -185,7 +186,8 @@ public static class OutpostText
             :
             [
                 Said($"THE BANK: on your account {Cells(cellsWh)}"),
-                "each is a sealed cell in the vault: it weighs nothing here, and is yours to take out",
+                "a full cell handed in: its charge is on your account, and weighs nothing; its casing lies in the vault",
+                "it comes out again only as whole cells, sealed anew",
                 "E: open",
             ];
 
@@ -224,7 +226,7 @@ public static class OutpostText
     /// <returns>The line.</returns>
     public static string LogLine(int playerId, Told told) => Said($"outpost: player {playerId} {Line(told)}");
 
-    private static IReadOnlyList<string> Board(OrderNow order, int playerId, int ore)
+    private static IReadOnlyList<string> Board(OrderNow order, long siloOre, int playerId, int ore)
     {
         var missing = FoundryOrder.WantsOre - order.Delivered;
         return
@@ -233,30 +235,43 @@ public static class OutpostText
             order.Taker == OrderNow.Filled
                 ? Said($"because its furnace takes {FoundryOrder.WantsOre} to be lit: it has them now, and burns")
                 : Said($"because its furnace takes {FoundryOrder.WantsOre} to be lit, and its store holds {order.StoreOre}:"),
-            Because,
+            WhyAndWhere(siloOre),
             order.Taker switch
             {
                 OrderNow.Filled => "the order is filled",
-                OrderNow.NoOne => "no one has taken it",
+                OrderNow.NoOne => order.Delivered > 0 ? Said($"no one has it: {order.Delivered} delivered, {missing} short") : "no one has taken it",
                 var taker when taker == playerId => Said($"it is yours: {order.Delivered} delivered, {missing} short"),
                 var taker => Said($"player {taker} has taken it: {order.Delivered} delivered, {missing} short"),
             },
-            order.Taker == OrderNow.NoOne ? "E: take the order"
-                : order.Taker != playerId ? ""
-                : ore < 1 ? "you carry no ore"
-                : Deliver(ore, order.Delivered),
+            order.Taker switch
+            {
+                OrderNow.NoOne => "E: take the order",
+                var taker when taker != playerId => "",
+                _ => ore < 1 ? "you carry no ore" : Deliver(ore, order.Delivered),
+            },
         ];
     }
 
-    // Why the store is empty, and where the ore is: both true of the world as it starts, worked out from the places.
-    private static string Because { get; } = WhyAndWhere();
+    // Why the store is empty, and where the ore is: how much of it the ledger has in the silo now, and the way there.
+    private static string WhyAndWhere(long siloOre)
+    {
+        var silo = siloOre switch
+        {
+            >= Gametest.Logic.Work.Silo.Ore => "the harvester in the valley fell silent with its silo full",
+            > 0 => Said($"the harvester in the valley fell silent, and its silo still holds {siloOre}"),
+            _ => "the harvester in the valley fell silent, and its silo has been emptied",
+        };
+        return $"{silo}, {WayToTheSilo}";
+    }
 
-    private static string WhyAndWhere()
+    private static string WayToTheSilo { get; } = WorkedOutWay();
+
+    private static string WorkedOutWay()
     {
         var board = Gametest.Logic.Outposts.Outpost.Of(OutpostPlace.Board);
         var (east, south) = (Gametest.Logic.Work.Silo.XCm - board.XCm, Gametest.Logic.Work.Silo.ZCm - board.ZCm);
         var metres = Cell.DistanceCm(new State(0, 0, 0), new State(east, south, 0)) / 100;
-        return Said($"the harvester in the valley fell silent with its silo full, {(metres + 5) / 10 * 10} m to the {Gametest.Logic.Helmet.Compass(east, south)}, past the buoy");
+        return Said($"{(metres + 5) / 10 * 10} m to the {Gametest.Logic.Helmet.Compass(east, south)}, past the buoy");
     }
 
     private static string Deliver(int ore, int delivered)
@@ -275,9 +290,12 @@ public static class OutpostText
                 ? Said($"because her store is empty; she gives {Buyer.LessPerHundredWh} less for each {Ore.MostPerWeighing} she gets")
                 : Said($"because she has {now.StoreOre} ore lying already: {Buyer.LessPerHundredWh} less for each full {Ore.MostPerWeighing}"),
             Said($"her cells: {Cells(now.TreasuryWh)}"),
-            now.TreasuryWh < now.PriceWh ? "her cells are gone: she does not buy"
-                : ore < 1 ? "you carry no ore"
-                : Said($"E: sell {buys} ore for {Cells(wh)}"),
+            ore switch
+            {
+                _ when now.TreasuryWh < now.PriceWh => "her cells are gone: she does not buy",
+                < 1 => "you carry no ore",
+                _ => Said($"E: sell {buys} ore for {Cells(wh)}"),
+            },
         ];
     }
 

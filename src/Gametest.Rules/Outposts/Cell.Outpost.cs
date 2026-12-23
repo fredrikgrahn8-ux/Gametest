@@ -23,6 +23,9 @@ public sealed partial class Cell
     private (long PayLeftWh, OrderNow Now)? order;
     private uint? orderAt;
 
+    // The ore in the silo, as the ledger last said: what the board tells of it.
+    private long oreInSilo;
+
     // Whether an answer with the holdings has been taken: from then on the ledger says what each holds.
     private bool holdingsTaken;
 
@@ -174,11 +177,20 @@ public sealed partial class Cell
     }
 
     // Why the board takes no press of a member now, whatever it asks; null when it may be asked. Then the order is known.
-    private ToldWhat? BoardRefuses(int playerId, Member member) =>
-        !Gametest.Logic.Outposts.Outpost.InReach(OutpostPlace.Board, member.State.XCm, member.State.ZCm) ? ToldWhat.OutOfReach
-        : HoldingsOnTheirWay(playerId) || AtBoard || order is null ? ToldWhat.OneAtATime
-        : order.Value.Now.Taker == OrderNow.Filled ? ToldWhat.OrderIsFilled
-        : null;
+    private ToldWhat? BoardRefuses(int playerId, Member member)
+    {
+        if (!Gametest.Logic.Outposts.Outpost.InReach(OutpostPlace.Board, member.State.XCm, member.State.ZCm))
+        {
+            return ToldWhat.OutOfReach;
+        }
+
+        if (HoldingsOnTheirWay(playerId) || AtBoard || order is not { } known)
+        {
+            return ToldWhat.OneAtATime;
+        }
+
+        return known.Now.Taker == OrderNow.Filled ? ToldWhat.OrderIsFilled : null;
+    }
 
     // Whether a deal at the counter, or at the board, is on its way to the ledger: one at a time.
     private bool AtCounter => deals.Values.Any(d => d.What == ToldWhat.Sold);
@@ -243,9 +255,9 @@ public sealed partial class Cell
         }
 
         orderAt = turn;
-        if (deal.What == ToldWhat.OrderIsYours)
+        if (deal.What is ToldWhat.OrderIsYours or ToldWhat.OrderIsBack)
         {
-            order = (was.PayLeftWh, was.Now with { Taker = deal.PlayerId });
+            order = (was.PayLeftWh, was.Now with { Taker = deal.What == ToldWhat.OrderIsYours ? deal.PlayerId : OrderNow.NoOne });
             return 0;
         }
 
@@ -304,7 +316,7 @@ public sealed partial class Cell
     }
 
     private OutpostNow? OutpostOf() =>
-        buyer is { } now ? new OutpostNow(Buyer.PriceWh(now.StoreOre), now.TreasuryWh, now.StoreOre, order?.Now) : null;
+        buyer is { } now ? new OutpostNow(Buyer.PriceWh(now.StoreOre), now.TreasuryWh, now.StoreOre, order?.Now, oreInSilo) : null;
 
     // A member that may act at the outpost: one that is here and not downed, in a world that has it.
     private bool ActsAtOutpost(int playerId, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Member? member)
@@ -353,6 +365,7 @@ public sealed partial class Cell
             member.CellsWh = Of(account, LedgerAssets.Cells);
         }
 
+        oreInSilo = Of(LedgerAccount.Thing(Gametest.Logic.Work.Silo.ThingId), LedgerAssets.Ore);
         if (Outpost && !AtCounter && !(buyerAt >= askedTurn))
         {
             var account = LedgerAccount.Actor(Buyer.Name);

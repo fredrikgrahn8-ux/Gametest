@@ -141,14 +141,17 @@ public sealed class LedgerBook
         return [.. things.OrderBy(t => t.Asset, StringComparer.Ordinal)];
     }
 
-    /// <summary>What each player, actor and order holds of cells, of ore and of papers, 0 left out, in ordinal order of account and asset.</summary>
+    /// <summary>What each player, actor and order holds of cells, of ore and of papers, and the ore in each silo, 0 left out, in ordinal order of account and asset.</summary>
     /// <returns>The holdings.</returns>
     public IReadOnlyList<LedgerHolding> Holdings() =>
     [
         .. _balances
             .Where(b => b.Value != 0 && !LedgerAssets.IsThing(b.Key.Asset)
-                && LedgerAccount.TryParse(b.Key.Account, out var account) && account.Kind is AccountKind.Holder or AccountKind.Actor or AccountKind.Order)
+                && LedgerAccount.TryParse(b.Key.Account, out var account) && Tells(account.Kind, b.Key.Asset))
             .Select(b => new LedgerHolding(b.Key.Account, b.Key.Asset, b.Value))
             .OrderBy(h => h.Account, StringComparer.Ordinal).ThenBy(h => h.Asset, StringComparer.Ordinal),
     ];
+
+    private static bool Tells(AccountKind kind, string asset) =>
+        kind is AccountKind.Holder or AccountKind.Actor or AccountKind.Order || (kind == AccountKind.Thing && asset == LedgerAssets.Ore);
 }
