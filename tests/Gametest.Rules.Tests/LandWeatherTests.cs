@@ -5,6 +5,7 @@ namespace Gametest.Rules.Tests;
 public class LandWeatherTests
 {
     private const float Tolerance = 1e-6f;
+    private static readonly bool[] DayAndNight = [false, true];
 
     [Theory]
     [InlineData(0)]
@@ -47,6 +48,18 @@ public class LandWeatherTests
         var after = LandWeather.Of(2).Towards(LandWeather.Of(0), 20);
         Assert.InRange(after.Rain, 0, Tolerance);
         Assert.InRange(after.Wet, 0.6f, 0.95f);
+    }
+
+    [Fact]
+    public void NobodyIsSeenThroughTheSheetsOfRain()
+    {
+        var farthest = (from night in DayAndNight
+                        from pace in Enum.GetValues<Pace>()
+                        from ground in Enum.GetValues<GroundKind>()
+                        from metres in Enumerable.Range(11, 900)
+                        where Perceiving.Perceives(FootSignature.Of(pace, ground, 0), metres * 100, true, Conditions.Of(night, Weather.Rain)) != Channels.None
+                        select metres).Max();
+        Assert.InRange(farthest, 100, LandWeather.VeilMetres);
     }
 
     [Fact]

@@ -1,0 +1,201 @@
+using Gametest.Generators;
+using Gametest.Rules;
+using Godot;
+
+namespace Gametest.Client;
+
+/// <summary>
+/// The match's sun, sky and air in the highland's look, at the hour and in the weather that the rules have. The match sets its own first, in every frame, and what is changed here is changed after that; so when this is
+/// switched off all is as it was.
+/// </summary>
+internal sealed class LandLight : IDisposable
+{
+    // The shadows of clouds take so much of the sun at the most.
+    private const float CloudsTake = 0.5f;
+
+    // The first part of the sun's shadow map covers what the camera is near; and where the next two begin.
+    private const float BehindMetres = 1.6f;
+    private const float NextPartMetres = 15;
+    private const float ThirdPartMetres = 50;
+
+    // The sky is worked out anew when the sun has gone a tenth of a degree, and the ground's own hills' shadows somewhat more seldom.
+    private const uint SkyEveryMs = 4_000;
+    private const uint HillsEveryMs = 6_000;
+    private const float SkyEveryShare = 0.02f;
+
+    // The camera sees as far as the mountains stand.
+    private const float FarMetres = 9_500;
+
+    private readonly WorldEnvironment world;
+    private readonly DirectionalLight3D sun;
+    private readonly Camera3D camera;
+    private readonly PlaceMaps maps;
+    private readonly HighlandSky sky;
+    private readonly Godot.Environment old;
+    private readonly (float Far, float Reach, float Split1, float Split2, float Split3, float Bias, float NormalBias, float Blur, float Fade, bool Blend, DirectionalLight3D.ShadowMode Mode, DirectionalLight3D.SkyModeEnum Sky) before;
+    private (double X, double Z) gone = (280, 500);
+    private Vector2 gusts;
+    private LandWeather? weather;
+    private (uint Day, LandWeather Weather)? shownSky;
+    private uint? shownHills;
+    private float energy;
+    private float take;
+
+    /// <summary>The light of a match; nothing is changed before <see cref="Show"/>.</summary>
+    public LandLight(Node parent, WorldEnvironment world, DirectionalLight3D sun, Camera3D camera, PlaceMaps maps)
+    {
+        (this.world, this.sun, this.camera, this.maps, old) = (world, sun, camera, maps, world.Environment);
+        before = (camera.Far, sun.DirectionalShadowMaxDistance, sun.DirectionalShadowSplit1, sun.DirectionalShadowSplit2, sun.DirectionalShadowSplit3, sun.ShadowBias, sun.ShadowNormalBias, sun.ShadowBlur,
+            sun.DirectionalShadowFadeStart, sun.DirectionalShadowBlendSplits, sun.DirectionalShadowMode, sun.SkyMode);
+        sky = new HighlandSky(parent, maps);
+        sky.ShowClouds(false);
+    }
+
+    /// <summary>Whether it is the highland's light that is shown.</summary>
+    public bool IsOn { get; private set; }
+
+    /// <summary>How low the sun is: 0 by day, 1 when it touches the horizon.</summary>
+    public float Low => sky.Low;
+
+    /// <summary>How far into the night it is.</summary>
+    public float Night => sky.Night;
+
+    /// <summary>The weather as it is just now, on its way from one to another.</summary>
+    public LandWeather Weather => weather ?? LandWeather.Of(0);
+
+    /// <summary>How thick mist lies in the hollows: the weather's, and the evening's own.</summary>
+    public float Misty { get; private set; }
+
+    /// <summary>The colour of the haze, as the light sees it.</summary>
+    public Vector3 Haze { get; private set; }
+
+    /// <summary>The air, for trials.</summary>
+    internal Godot.Environment Air => sky.Air;
+
+    /// <summary>Holds clouds and wind where they are, for pictures that are to be alike.</summary>
+    public bool IsStill { get; set; }
+
+    /// <summary>What weather it is next is all there at once, and nothing drifts: for pictures.</summary>
+    internal void Hurry() => (IsStill, weather, shownSky, shownHills) = (true, null, null, null);
+
+    /// <summary>The highland's light, as this quality has it; or with null the match's own again.</summary>
+    public void Show(LandQuality? quality)
+    {
+        IsOn = quality is not null;
+        world.Environment = IsOn ? sky.Air : old;
+        sky.ShowClouds(IsOn);
+        (shownSky, shownHills) = (null, null);
+        if (quality is null)
+        {
+            LightSettings.GiveBack();
+            LightSettings.GiveBack(camera.GetViewport());
+            camera.Far = before.Far;
+            (sun.DirectionalShadowMaxDistance, sun.DirectionalShadowSplit1, sun.DirectionalShadowSplit2, sun.DirectionalShadowSplit3) = (before.Reach, before.Split1, before.Split2, before.Split3);
+            (sun.ShadowBias, sun.ShadowNormalBias, sun.ShadowBlur, sun.DirectionalShadowFadeStart) = (before.Bias, before.NormalBias, before.Blur, before.Fade);
+            (sun.DirectionalShadowBlendSplits, sun.DirectionalShadowMode, sun.SkyMode) = (before.Blend, before.Mode, before.Sky);
+            return;
+        }
+
+        LightSettings.Use(camera.GetViewport(), sky.Air, quality.Air);
+        LightSettings.Reach(sun, quality.Shadows, NextPartMetres, ThirdPartMetres);
+        sun.SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly;
+        camera.Far = FarMetres;
+    }
+
+    /// <summary>The light of this hour in this weather. The sun has the place that the match has just given it.</summary>
+    public void Light(uint dayMs, byte rulesWeather, double delta)
+    {
+        if (!IsOn)
+        {
+            return;
+        }
+
+        var to = LandWeather.Of(rulesWeather);
+        var now = weather?.Towards(to, delta) ?? to;
+        weather = now;
+        var hour = DayLight.At(dayMs);
+        var toSun = sun.Basis.Z.Normalized();
+        if (shownSky is not { } last || Off(dayMs, last.Day) >= SkyEveryMs || Changed(last.Weather, now))
+        {
+            shownSky = (dayMs, now);
+            ShowSky(hour, toSun, now);
+        }
+
+        if (shownHills is not { } hills || Off(dayMs, hills) >= HillsEveryMs)
+        {
+            shownHills = dayMs;
+            maps.Follow(toSun, true);
+        }
+
+        sky.Air.FogDensity = now.FogDensity;
+        (energy, take) = (hour.SunEnergy * now.Sun, CloudsTake * (1 - sky.Night) * (1 - now.Overcast));
+        sun.ShadowEnabled = hour.SunShines && now.Sun > 0.05f;
+    }
+
+    /// <summary>One frame more: the finest shadows reach as far as what the camera looks at, and clouds and gusts go on with the wind.</summary>
+    /// <param name="looksAt">What the camera looks at.</param>
+    /// <param name="delta">The time since the last frame.</param>
+    public void Follow(Vector3 looksAt, double delta)
+    {
+        sky.Follow(camera.GlobalPosition);
+        if (!IsStill)
+        {
+            (gone.X, gone.Z) = (gone.X + (HighlandWeather.Speed.X * delta), gone.Z + (HighlandWeather.Speed.Z * delta));
+            gusts += new Vector2(0.92f, 0.39f) * (float)(delta * 4.2 * Math.Sqrt(Weather.Wind));
+        }
+
+        // What the sun itself lights, as people and the silo, is lit as much as where one looks; the ground's shaders reckon from there.
+        var left = HighlandWeather.Left(maps.Field, looksAt.X, looksAt.Z, gone, take);
+        sun.LightEnergy = (float)(energy * left);
+        maps.Cloud(new Vector2((float)gone.X, (float)gone.Z), take, (float)left);
+        maps.TellAll("gusts_gone", gusts);
+        var part = Math.Clamp(camera.GlobalPosition.DistanceTo(looksAt) + BehindMetres, 2, NextPartMetres - 1) / sun.DirectionalShadowMaxDistance;
+        if (!Mathf.IsEqualApprox(part, sun.DirectionalShadowSplit1))
+        {
+            sun.DirectionalShadowSplit1 = part;
+        }
+    }
+
+    public void Dispose()
+    {
+        if (IsOn)
+        {
+            LightSettings.GiveBack();
+            LightSettings.GiveBack(camera.GetViewport());
+        }
+
+        sky.Dispose();
+    }
+
+    private static uint Off(uint one, uint other) => one > other ? one - other : other - one;
+
+    private static bool Changed(LandWeather one, LandWeather other) =>
+        Math.Abs(one.Overcast - other.Overcast) > SkyEveryShare || Math.Abs(one.Wet - other.Wet) > SkyEveryShare || Math.Abs(one.Mist - other.Mist) > SkyEveryShare
+        || Math.Abs(one.Rain - other.Rain) > SkyEveryShare || Math.Abs(one.Wind - other.Wind) > SkyEveryShare || Math.Abs(one.FogDensity - other.FogDensity) > 1e-6f;
+
+    private void ShowSky(SkyLight hour, Vector3 toSun, LandWeather now)
+    {
+        sky.ShowTime(hour, toSun, old.AmbientLightColor);
+        var air = sky.Air;
+        // Under a grey sky the light comes from all of it, and the haze is as grey.
+        var grey = new Color(0.63f, 0.66f, 0.69f).Lerp(new Color(0.3f, 0.36f, 0.5f), Math.Min(2 * sky.Night, 1));
+        air.FogLightColor = air.FogLightColor.Lerp(grey, now.Overcast);
+        // At noon the ground throws back so much that the eye closes a little.
+        air.TonemapExposure *= Mathf.Lerp(1, 0.7f, Math.Clamp((hour.ElevationDegrees - 24) / 34, 0, 1) * (1 - now.Overcast));
+        air.FogSunScatter = 0.12f * (1 - now.Overcast);
+        // In thick fog the sky itself is gone; in rain as much of it as is low down is the overcast's own doing.
+        air.FogSkyAffect = now.FogDensity > 0.01f ? 1 : 0;
+        air.FogAerialPerspective = 0.7f * (1 - now.Overcast);
+        sky.Tell("overcast", now.Overcast);
+        var haze = air.FogLightColor.SrgbToLinear() * air.FogLightEnergy;
+        sky.Tell("overcast_colour", new Vector3(haze.R, haze.G, haze.B));
+        maps.TellAll("wet", now.Wet);
+        maps.TellAll("raining", now.Rain);
+        // In the evening some of it comes up out of the valley by itself, and stays for the night.
+        Misty = Math.Max(now.Mist, 0.55f * Math.Clamp((2 * sky.Low) - 1, 0, 1));
+        Haze = new Vector3(haze.R, haze.G, haze.B);
+        maps.TellAll("misty", Misty);
+        maps.TellAll("mist_colour", new Vector3(haze.R, haze.G, haze.B));
+        maps.TellAll("windy", now.Wind);
+    }
+}

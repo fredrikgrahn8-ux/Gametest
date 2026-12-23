@@ -1,0 +1,316 @@
+using System.Collections.Concurrent;
+using Gametest.Generators;
+using Godot;
+
+namespace Gametest.Client;
+
+/// <summary>
+/// The grass, the gravel and the stones of the match's ground round the camera, a cell at a time: what comes within reach is worked out beside the frames and put in a few cells a frame, before it is near enough to be
+/// seen, and what is left behind goes. The shaders take tufts and pebbles away one by one with the distance, so that no cell is seen to come or go.
+/// </summary>
+internal sealed class LandPlants : IDisposable
+{
+    // Tufts and gravel grow fewer with the distance by this power: the shaders' own.
+    private const float TuftsThin = 1.25f;
+    private const float PebblesThin = 1.2f;
+    private const float NearFormMetres = 2.5f;
+
+    // Cells are asked for again when the camera has gone so far.
+    private const float LooksEveryMetres = 1.5f;
+
+    // And so much of a frame may go to putting them in.
+    private const double PutsInMs = 1.6;
+
+    private readonly Node3D node = new() { Name = "Plants" };
+    private readonly LandGrowth growth;
+    private readonly LandQuality quality;
+    private readonly PlaceMaps maps;
+    private readonly CancellationTokenSource closed = new();
+    private readonly ConcurrentQueue<(Kind Kind, (int East, int North) Cell, IReadOnlyList<Sown> Sown)> done = new();
+    private readonly Dictionary<(Kind Kind, int East, int North), List<Bulk>> there = [];
+    private readonly Dictionary<Kind, LandCells> cells;
+    private readonly Dictionary<string, Godot.Mesh> forms;
+    private readonly ArrayMesh shortForm = PlaceGrowth.ToArrayMesh(HighlandGrass.ShortTuft());
+    private readonly ArrayMesh nearForm = PlaceGrowth.ToArrayMesh(HighlandGrass.NearTuft());
+    private readonly ArrayMesh tallForm = PlaceGrowth.ToArrayMesh(HighlandGrass.TallTuft());
+    private readonly ShaderMaterial shortGrass;
+    private readonly ShaderMaterial tallGrass;
+    private readonly ShaderMaterial stones;
+    private readonly ShaderMaterial pebbles;
+    private Vector3? lookedFrom;
+    private int working;
+
+    /// <summary>Nothing is there before <see cref="LookFrom"/>.</summary>
+    /// <param name="parent">The match.</param>
+    /// <param name="growth">What grows where.</param>
+    /// <param name="maps">What the shaders read; it is the caller's.</param>
+    /// <param name="quality">How much of it.</param>
+    public LandPlants(Node parent, LandGrowth growth, PlaceMaps maps, LandQuality quality)
+    {
+        (this.growth, this.quality, this.maps) = (growth, quality, maps);
+        forms = PlaceRocks.FormsIn("stones").ToDictionary(f => f.Name, f => f.Form);
+        shortGrass = NewGrass(maps, quality.Blades.Short);
+        tallGrass = NewGrass(maps, quality.Blades.Tall);
+        stones = NewRock("rock", maps);
+        pebbles = NewRock("gravel", maps);
+        pebbles.SetShaderParameter("near_metres", quality.Pebbles.Near);
+        pebbles.SetShaderParameter("gone_metres", quality.Pebbles.Gone);
+        cells = new Dictionary<Kind, LandCells>
+        {
+            [Kind.Pebbles] = new(HighlandGravel.CellMetres, quality.Pebbles.Gone + 3),
+            [Kind.Short] = new(HighlandGrass.CellMetres, quality.Blades.Short + 3),
+            [Kind.Tall] = new(HighlandGrass.CellMetres, quality.Blades.Tall + 3),
+            [Kind.Stones] = new(LandGrowth.StoneCellMetres, quality.Stones),
+        };
+        parent.AddChild(node);
+    }
+
+    private enum Kind
+    {
+        Pebbles,
+        Short,
+        Tall,
+        Stones,
+    }
+
+    /// <summary>Whether all that is wanted from here is in its place.</summary>
+    public bool IsReady => lookedFrom is not null && Volatile.Read(ref working) == 0 && done.IsEmpty;
+
+    /// <summary>How many tufts, pebbles and stones there are.</summary>
+    public int Count => there.Values.Sum(b => b.Sum(o => o.Count));
+
+    /// <summary>The sun is so low, 0 to 1.</summary>
+    public void ShowLow(float low)
+    {
+        stones.SetShaderParameter("low", low);
+        pebbles.SetShaderParameter("low", low);
+    }
+
+    /// <summary>One frame more: asks for what has come within reach, puts in what is done, and draws of each cell what is worth it from here.</summary>
+    /// <param name="camera">Where the camera is.</param>
+    /// <param name="pixelMetres">How broad a pixel is at one metre.</param>
+    /// <param name="hurries">Puts in all that is done, however long it takes: when nothing is seen yet.</param>
+    public void LookFrom(Vector3 camera, float pixelMetres, bool hurries)
+    {
+        if (lookedFrom is not { } last || new Vector2(last.X - camera.X, last.Z - camera.Z).Length() > LooksEveryMetres)
+        {
+            lookedFrom = camera;
+            Ask(camera);
+        }
+
+        PutIn(hurries);
+        shortGrass.SetShaderParameter("pixel", pixelMetres);
+        tallGrass.SetShaderParameter("pixel", pixelMetres);
+        foreach (var bulk in there.Values.SelectMany(b => b))
+        {
+            bulk.LookFrom(camera);
+        }
+    }
+
+    public void Dispose()
+    {
+        closed.Cancel();
+        foreach (var material in new[] { shortGrass, tallGrass, stones, pebbles })
+        {
+            maps.Forget(material);
+        }
+
+        node.Free();
+        foreach (var bulk in there.Values.SelectMany(b => b))
+        {
+            bulk.Mesh.Dispose();
+        }
+
+        there.Clear();
+        foreach (var made in new IDisposable[] { shortForm, nearForm, tallForm, shortGrass, tallGrass, stones, pebbles, closed })
+        {
+            made.Dispose();
+        }
+    }
+
+    private static ShaderMaterial NewRock(string shader, PlaceMaps maps)
+    {
+        var material = new ShaderMaterial { Shader = WornSurfaces.ShaderAt($"res://materials/land_{shader}.gdshader") };
+        maps.GiveTo(material);
+        material.SetShaderParameter("colours", PlaceRocks.Loaded<Texture2D>("stones_colour.webp"));
+        material.SetShaderParameter("forms", PlaceRocks.Loaded<Texture2D>("stones_form.webp"));
+        return material;
+    }
+
+    private ShaderMaterial NewGrass(PlaceMaps maps, float gone)
+    {
+        var material = new ShaderMaterial { Shader = WornSurfaces.ShaderAt("res://materials/land_grass.gdshader") };
+        maps.GiveTo(material);
+        material.SetShaderParameter("near_metres", quality.Blades.Near);
+        material.SetShaderParameter("gone_metres", gone);
+        return material;
+    }
+
+    private void Ask(Vector3 camera)
+    {
+        var wanted = new List<(Kind Kind, (int East, int North) Cell)>();
+        foreach (var (kind, grid) in cells)
+        {
+            var (come, go) = grid.Follow(camera.X, camera.Z);
+            foreach (var (east, north) in go)
+            {
+                Drop((kind, east, north));
+            }
+
+            wanted.AddRange(come.Select(c => (kind, c)));
+        }
+
+        if (wanted.Count == 0)
+        {
+            return;
+        }
+
+        Interlocked.Increment(ref working);
+        var given = closed.Token;
+        // Not all of the processor: the game goes on beside it.
+        var options = new ParallelOptions { CancellationToken = given, MaxDegreeOfParallelism = Math.Max(System.Environment.ProcessorCount / 2, 1) };
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                Parallel.ForEach(Partitioner.Create(wanted, EnumerablePartitionerOptions.NoBuffering), options, w => done.Enqueue((w.Kind, w.Cell, [.. Sow(w.Kind, w.Cell)])));
+            }
+            catch (OperationCanceledException)
+            {
+                // The match was left meanwhile.
+            }
+            finally
+            {
+                Interlocked.Decrement(ref working);
+            }
+        }, CancellationToken.None);
+    }
+
+    private IEnumerable<Sown> Sow(Kind kind, (int East, int North) cell)
+    {
+        switch (kind)
+        {
+            case Kind.Stones:
+                return growth.Stones(cell.East, cell.North).Groups.Select(g => new Sown(g.Numbers, $"{(char)('a' + g.Shape)}{g.Level}", g.Class == HighlandRockClass.Big));
+            case Kind.Pebbles:
+                return growth.Gravel(cell.East, cell.North).Select(g => new Sown(g.Numbers, $"{(char)('a' + g.Shape)}", false) { At = new((float)g.X, (float)g.Y, (float)g.Z) });
+            default:
+                var tufts = growth.Grass(cell.East, cell.North, kind == Kind.Tall, quality.Grass);
+                return tufts is null ? [] : [new Sown(tufts.Numbers, "", false) { At = new((float)tufts.X, (float)tufts.Y, (float)tufts.Z) }];
+        }
+    }
+
+    private void Drop((Kind Kind, int East, int North) key)
+    {
+        if (there.Remove(key, out var gone))
+        {
+            foreach (var bulk in gone)
+            {
+                bulk.Node.QueueFree();
+                bulk.Mesh.Dispose();
+            }
+        }
+    }
+
+    private void PutIn(bool hurries)
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while ((hurries || clock.Elapsed.TotalMilliseconds < PutsInMs) && done.TryDequeue(out var next))
+        {
+            // It may have been left behind while it was made.
+            if (cells[next.Kind].There.Contains(next.Cell))
+            {
+                there[(next.Kind, next.Cell.East, next.Cell.North)] = [.. next.Sown.Select(s => Put(next.Kind, s))];
+            }
+        }
+    }
+
+    private Bulk Put(Kind kind, Sown sown)
+    {
+        var isGrass = kind is Kind.Short or Kind.Tall;
+        var (near, far) = kind switch
+        {
+            Kind.Short => (nearForm, shortForm),
+            Kind.Tall => (tallForm, tallForm),
+            Kind.Pebbles => (forms[sown.Form + HighlandStone.Coarse], forms[sown.Form + HighlandStone.Coarsest]),
+            _ => (forms[sown.Form], forms[sown.Form]),
+        };
+        var count = sown.Numbers.Length / (isGrass ? HighlandTufts.NumbersEach : HighlandRockGroup.NumbersEach);
+        var mesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = isGrass, UseCustomData = true, Mesh = far, InstanceCount = count };
+        mesh.Buffer = sown.Numbers;
+        var instance = new MultiMeshInstance3D
+        {
+            Multimesh = mesh, MaterialOverride = kind switch { Kind.Short => shortGrass, Kind.Tall => tallGrass, Kind.Pebbles => pebbles, _ => stones },
+            CastShadow = sown.IsBig ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off,
+        };
+        if (kind == Kind.Stones)
+        {
+            // Small ones are no more than a pixel or two from here on.
+            instance.LodBias = PlaceRocks.Detail;
+            instance.VisibilityRangeEnd = sown.IsBig ? 0 : quality.Stones * 0.6f;
+        }
+        else
+        {
+            const float side = (float)HighlandGrass.CellMetres;
+            instance.CustomAabb = new Aabb(sown.At - new Vector3((side / 2) + 0.4f, 2.5f, (side / 2) + 0.4f), new Vector3(side + 0.8f, 5, side + 0.8f));
+        }
+
+        node.AddChild(instance);
+        var (thins, from, gone) = kind switch
+        {
+            Kind.Short => (TuftsThin, quality.Blades.Near, quality.Blades.Short),
+            Kind.Tall => (TuftsThin, quality.Blades.Near, quality.Blades.Tall),
+            Kind.Pebbles => (PebblesThin, quality.Pebbles.Near, quality.Pebbles.Gone),
+            _ => (0f, 0f, float.PositiveInfinity),
+        };
+        return new Bulk(instance, mesh, sown.At, count, near, far) { Thins = thins, From = from, Gone = gone };
+    }
+
+    /// <summary>What has been worked out for a cell: the numbers of all of one form.</summary>
+    private sealed record Sown(float[] Numbers, string Form, bool IsBig)
+    {
+        public Vector3 At { get; init; }
+    }
+
+    /// <summary>All of one form in one cell, as the engine has it.</summary>
+    private sealed record Bulk(MultiMeshInstance3D Node, MultiMesh Mesh, Vector3 At, int Count, Godot.Mesh Near, Godot.Mesh Far)
+    {
+        private int drawn = -1;
+        private bool isNear;
+
+        /// <summary>By what power they grow fewer with the distance, from where, and where all are gone; 0 where they do not.</summary>
+        public float Thins { get; init; }
+
+        public float From { get; init; }
+
+        public float Gone { get; init; }
+
+        public void LookFrom(Vector3 camera)
+        {
+            if (Thins <= 0)
+            {
+                return;
+            }
+
+            const float half = (float)HighlandGrass.CellMetres / 2;
+            var off = (camera - At).Abs() - new Vector3(half, 1, half);
+            var away = new Vector3(Math.Max(off.X, 0), Math.Max(off.Y, 0), Math.Max(off.Z, 0)).Length();
+            // As in the shader, for the nearest of them: one more is there, too low to be seen, when it is about to come up.
+            var left = 1.25f * MathF.Pow(From / Math.Max(away, From), Thins);
+            var now = away > Gone ? 0 : Math.Min(Count, (int)(Count * left) + 1);
+            if (now != drawn)
+            {
+                drawn = now;
+                Node.Visible = now > 0;
+                Mesh.VisibleInstanceCount = now;
+            }
+
+            var comesNear = away < NearFormMetres;
+            if (comesNear != isNear)
+            {
+                isNear = comesNear;
+                Mesh.Mesh = comesNear ? Near : Far;
+            }
+        }
+    }
+}

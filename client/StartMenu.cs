@@ -98,6 +98,12 @@ public partial class StartMenu : Control
             return;
         }
 
+        if (LandAlbum.Asked(OS.GetCmdlineUserArgs()))
+        {
+            Swap(this, new LandAlbum());
+            return;
+        }
+
         if (BodyCheck.Asked(OS.GetCmdlineUserArgs()))
         {
             Swap(this, new BodyCheck());

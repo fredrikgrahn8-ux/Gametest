@@ -16,6 +16,11 @@ public readonly record struct LandWeather(float FogDensity, float Sun, float Ove
     /// <summary>The highest that mist reaches over the ground it lies on, in metres: up to the thigh of one who stands.</summary>
     public const float MistMetres = 0.7f;
 
+    /// <summary>
+    /// How far off the sheets of rain begin that are seen in the air, in metres: farther than the rules ever let one person perceive another in rain, so that nobody is seen through them.
+    /// </summary>
+    public const float VeilMetres = 320;
+
     // How long it takes for one weather to become another, in seconds; and for all to be dry again after rain.
     private const float TurnsIn = 9;
     private const float DriesIn = 90;
@@ -26,7 +31,7 @@ public readonly record struct LandWeather(float FogDensity, float Sun, float Ove
         var (density, light, rains) = WeatherLook.Of(weather);
         return weather switch
         {
-            1 => new(density, 0.35f * light, 0.75f, 0, 0.35f, 1, 0.35f),
+            1 => new(density, 0.35f * light, 1, 0, 0.35f, 1, 0.35f),
             2 => new(density, 0.4f * light, 1, rains ? 1 : 0, 1, 0.3f, 1.7f),
             _ => new(density, light, 0, 0, 0, 0, 1),
         };
