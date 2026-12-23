@@ -29,12 +29,12 @@ public partial class ComradeHud : Node
         line = new Label
         {
             Visible = false,
-            AnchorLeft = 0.5f,
-            AnchorRight = 0.5f,
-            OffsetLeft = -300,
-            OffsetRight = 300,
-            OffsetTop = 300,
-            HorizontalAlignment = HorizontalAlignment.Center,
+            AnchorLeft = 1,
+            AnchorRight = 1,
+            OffsetLeft = -416,
+            OffsetRight = -16,
+            OffsetTop = 156,
+            HorizontalAlignment = HorizontalAlignment.Right,
             Modulate = new Color(1, 1, 1, 0.8f),
         };
         line.AddThemeConstantOverride("outline_size", 6);
