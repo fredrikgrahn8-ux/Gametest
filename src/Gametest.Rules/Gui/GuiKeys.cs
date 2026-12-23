@@ -13,17 +13,20 @@ public sealed class EKey
     /// <summary>Whether the key works now.</summary>
     public bool Works { get; private set; }
 
+    /// <summary>Whether the key went down in the last look.</summary>
+    public bool Pressed { get; private set; }
+
     /// <summary>Takes the key and what E does now, once a frame.</summary>
     /// <param name="down">Whether the key is down; false in a window without the keys.</param>
     /// <param name="does">What the screen says that E does.</param>
     /// <returns>What a press that came with this frame does; none for no press, and for work, which is held.</returns>
     public GuiDo Look(bool down, GuiDo does)
     {
-        var pressed = down && !wasDown;
+        Pressed = down && !wasDown;
         wasDown = down;
-        mayWork = down && (pressed ? does is GuiDo.Work or GuiDo.TakeOut : mayWork);
+        mayWork = down && (Pressed ? does is GuiDo.Work or GuiDo.TakeOut : mayWork);
         Works = mayWork && (Works || does == GuiDo.Work);
-        return pressed && does != GuiDo.Work ? does : GuiDo.None;
+        return Pressed && does != GuiDo.Work ? does : GuiDo.None;
     }
 }
 

@@ -9,6 +9,7 @@ using Gametest.Logic.Work;
 using Gametest.Rules;
 using Gametest.Rules.Bodies;
 using Gametest.Rules.Camera;
+using Gametest.Rules.Gui;
 using Gametest.Rules.Protocol;
 using Gametest.Rules.Sending;
 using Godot;
@@ -30,7 +31,8 @@ namespace Gametest.Client;
 /// player's suit, and an orange ring lies at the marked player's feet. 1 (the action <c>fire</c>) fires an aimed shot
 /// at the marked player. The own suit is at the bottom left, a hit on the own player flashes in red for a second, and
 /// a downed player no longer moves. A carried load slows the pace speeds above (CarriedLoad.SpeedCmPerSecond),
-/// the cheat climb excepted.
+/// the cheat climb excepted. The lines named here are the old screen's, which F3 brings back; the quiet screen and its
+/// keys are in <c>MatchGui.cs</c>.
 /// </summary>
 public partial class Match : Node3D
 {
@@ -317,7 +319,7 @@ public partial class Match : Node3D
             OffsetTop = 12,
             HorizontalAlignment = HorizontalAlignment.Right,
         };
-        var hud = GetNode("Hud");
+        var hud = MakeScreen(GetNode("Hud"));
         hud.AddChild(cellServerLine);
         hud.AddChild(controlsLine);
         hud.AddChild(handoffLine);
@@ -607,6 +609,7 @@ public partial class Match : Node3D
             GD.PrintErr("match: the Terrain3D class is not registered, the extension did not load");
             status.Text = "Terrain3D did not load: the ground cannot be drawn.";
             status.Modulate = Colors.Red;
+            faulty = true;
             QuitTimeline("Terrain3D did not load");
         }
 
@@ -621,6 +624,7 @@ public partial class Match : Node3D
             {
                 handoffLine.Text = $"F1 hand-over unavailable: port {ControlHandoff.PortFor(s)} is in use (is another test match running?)";
                 handoffLine.Visible = true;
+                faulty = true;
             }
         }
 
@@ -724,6 +728,7 @@ public partial class Match : Node3D
             GD.Print("match: no hit line");
         }
 
+        LookAtScreen(now);
         if (welcome is null || own is null)
         {
             return;
@@ -765,27 +770,7 @@ public partial class Match : Node3D
 
         safelyWasDown = safelyDown;
 
-        // 2 and 3, or on the pad the D-pad left and right while work is held, press the two abilities of the tool in
-        // hand (Ruling 7); with no tool in hand nothing is sent. The edges are kept here, as for the way.
-        var ability1Down = Input.IsActionPressed("ability_1");
-        var ability2Down = Input.IsActionPressed("ability_2");
-        if (!smoke && hasControls && toolInHand != 0)
-        {
-            if (AbilityText.Pressed(ability1Down && !ability1WasDown, workHeld, padAbility1Pressed))
-            {
-                PressAbility(1);
-            }
-
-            if (AbilityText.Pressed(ability2Down && !ability2WasDown, workHeld, padAbility2Pressed))
-            {
-                PressAbility(2);
-            }
-        }
-
-        ability1WasDown = ability1Down;
-        ability2WasDown = ability2Down;
-        padAbility1Pressed = false;
-        padAbility2Pressed = false;
+        NumberKeys(now);
         if (usedSlot != 0 && now >= usedAtMs + (ulong)AbilityText.UsedMs)
         {
             usedSlot = 0;
@@ -811,14 +796,6 @@ public partial class Match : Node3D
             }
 
             markWasDown = markDown;
-            var fireDown = Input.IsActionPressed("fire");
-            if (fireDown && !fireWasDown)
-            {
-                connection?.SendReliable(new Fire());
-                GD.Print("match: fire");
-            }
-
-            fireWasDown = fireDown;
             var channelsDown = Input.IsActionPressed("channels");
             if (channelsDown && !channelsWasDown)
             {
@@ -896,7 +873,7 @@ public partial class Match : Node3D
             new WorkSeen(
                 Partner: slot is not null,
                 Controls: !smoke && hasControls,
-                KeyDown: Input.IsActionPressed("work"),
+                KeyDown: WorkKeyDown,
                 Beside: JobText.Shows(welcome!.Silo, (int)Math.Round(x * 100f), (int)Math.Round(z * 100f)),
                 Downed: downed,
                 Connected: connection?.IsUp ?? false,
@@ -1096,6 +1073,7 @@ public partial class Match : Node3D
             {
                 status.Text = $"The ground could not be made: {e.Message}";
                 status.Modulate = Colors.Red;
+                faulty = true;
                 QuitTimeline("the ground could not be made");
             }
         }
@@ -1165,6 +1143,7 @@ public partial class Match : Node3D
             GD.PrintErr($"match: the ground did not hold the body: it fell through {FallsBeforeWarning} times");
             status.Text = "The ground did not hold the body.";
             status.Modulate = Colors.Red;
+            faulty = true;
         }
     }
 
@@ -1249,7 +1228,7 @@ public partial class Match : Node3D
                 Input.MouseMode = Input.MouseModeEnum.Visible;
                 gamepadPlays = false;
                 var pressedAt = Time.GetTicksMsec();
-                if (Input.IsActionPressed("work"))
+                if (WorkKeyDown)
                 {
                     workHold.HandOver((long)pressedAt);
                 }
@@ -1268,7 +1247,7 @@ public partial class Match : Node3D
                 break;
             case InputEventMouseButton when @event.IsActionPressed("zoom_in") || @event.IsActionPressed("zoom_out"):
                 // The wheel zooms only while the mouse is captured, and never captures it: a scroll is not a click.
-                if (Input.MouseMode == Input.MouseModeEnum.Captured)
+                if (Input.MouseMode == Input.MouseModeEnum.Captured && !WheelChooses(@event.IsActionPressed("zoom_in")))
                 {
                     Zoom(@event.IsActionPressed("zoom_in"));
                 }
@@ -1397,7 +1376,7 @@ public partial class Match : Node3D
         if (target is not null && others.TryGetValue(target.PlayerId, out var entry))
         {
             lockRing.Position = entry.Node.Position + new Vector3(0, 0.05f, 0);
-            lockRing.Visible = true;
+            lockRing.Visible = oldScreen;
         }
         else
         {
@@ -1517,6 +1496,7 @@ public partial class Match : Node3D
         childShown = line.Text;
         childLine.Text = line.Text;
         childLine.Modulate = line.IsProblem ? Colors.Red : Colors.White;
+        faulty |= line.IsProblem;
         GD.Print($"test match: {line.Text}");
     }
 
@@ -1576,6 +1556,7 @@ public partial class Match : Node3D
                 {
                     // Every chunk carries the turn's time of day, so a lost one costs nothing; pinned stays pinned.
                     dayClock.Sample(positions.DayMs, welcome!.DayFixed, (long)Time.GetTicksMsec());
+                    lastWorldAtMs = Time.GetTicksMsec();
                     weather = positions.Weather;
                 }
 
@@ -1631,6 +1612,7 @@ public partial class Match : Node3D
                     GD.Print(string.Create(CultureInfo.InvariantCulture, $"match: on step {stepNow + 1}"));
                 }
 
+                SayOfJob(jobNow);
                 job = jobNow;
                 jobAtMs = Time.GetTicksMsec();
                 break;
@@ -1693,6 +1675,7 @@ public partial class Match : Node3D
 
             ShowPerception(PerceptionText.Line(shown, change.Show));
             markHeld.Take(change.Show, now);
+            seenOthers = change.Show;
             ShowWarning(PerceptionText.Warning(welcome!.Helmet, OwnState(), change.Show));
             if (world.You is { } you)
             {
@@ -1818,6 +1801,7 @@ public partial class Match : Node3D
             hitLine.Text = hit;
             hitLine.Visible = true;
             hitLineAtMs = Time.GetTicksMsec();
+            saying.Say(new Word(WordKind.Hit, you.HitDamage), (long)hitLineAtMs);
             GD.Print($"match: {hit}");
         }
     }
@@ -1829,11 +1813,11 @@ public partial class Match : Node3D
     /// </summary>
     private void BackpackKeys()
     {
+        // With the quiet screen E does what the card says (LookAtScreen).
         var pickUpDown = Input.IsActionPressed("pick_up");
-        if (pickUpDown && !pickUpWasDown)
+        if (oldScreen && pickUpDown && !pickUpWasDown)
         {
-            connection?.SendReliable(new PickUp(ThingPick.NearestCrate(crates.Seen, (int)Math.Round(x * 100f), (int)Math.Round(z * 100f), PickUpReachCm, [.. carried.Select(c => c.Id)])));
-            GD.Print("match: pick up");
+            PickUpNearest();
         }
 
         pickUpWasDown = pickUpDown;
@@ -1922,6 +1906,7 @@ public partial class Match : Node3D
     private void ShowBackpack(BackpackNow now)
     {
         carried = now.Carried ?? [];
+        CarryOnScreen(now);
         places = now.Places;
         var inHandId = 0;
         ThingKind? inHandKind = null;
@@ -1986,6 +1971,7 @@ public partial class Match : Node3D
         ShowGear(wornLine, GearText.Worn(recipes, recipePlaces));
         if (inHandId != toolInHand)
         {
+            inHandChangedAtMs = (long)Time.GetTicksMsec();
             usedSlot = 0;
         }
 
@@ -2274,6 +2260,7 @@ public partial class Match : Node3D
         refusalLine.Text = words;
         refusalLine.Visible = true;
         refusalAtMs = Time.GetTicksMsec();
+        saying.Say(new Word(WordKind.Refused, refusal), (long)refusalAtMs);
         GD.Print($"match: refused: {words}");
     }
 
@@ -2347,6 +2334,7 @@ public partial class Match : Node3D
         view = new View(w.PlayerId);
         highestAtWelcome = SecondWindow.HighestAtWelcome(w.PlayerId, others.Keys);
         welcomedAtMs = Time.GetTicksMsec();
+        lastWorldAtMs = welcomedAtMs;
         clientTurns = new ClientTurns(w.Turn, ClientTurns.TicksPerTurnAt(Engine.PhysicsTicksPerSecond, Protocol.ClientTurnsPerSecond));
         lastSent = w.Place;
         x = w.Place.XCm / 100f;
