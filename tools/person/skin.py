@@ -442,7 +442,7 @@ cover, tint = np.zeros(len(bk), np.float32), np.zeros((len(bk), 3), np.float32)
 for s in (1, -1):
     b = brow_at[brow_at[:, 0] * s > 0]
     x = np.abs(b[:, 0])
-    inner, outer = x.min() + 0.002, x.max() - 0.001
+    inner, outer = x.min() + 0.0055, x.max() - 0.001
     bins = np.linspace(inner, outer, 8)
     top = np.array([b[np.abs(x - q) < 0.006][:, 2].max() for q in bins])
     bottom = np.array([b[np.abs(x - q) < 0.006][:, 2].min() for q in bins])
@@ -501,7 +501,7 @@ r = np.random.default_rng(9)
 speck = paint.blur(r.standard_normal((SIZE, SIZE)), 1)
 speck = (speck - paint.blur(speck, 4))[W]
 speck /= speck.std()
-height += -0.014 * np.clip(speck - 0.6, 0, 2.5) * (1 + 1.2 * ball(tip, 0.022) * one + 0.8 * under * 0) * (1 - root)
+height += -0.022 * np.clip(speck - 0.5, 0, 2.5) * (1 + 1.2 * ball(tip, 0.022) * one + 0.8 * under * 0) * (1 - root)
 
 # How long a point of the picture is on the skin, across and up: the form's slope is reckoned with it.
 at = image(P)
@@ -542,5 +542,9 @@ cx, cy, r0 = 146.5 / 500 * 1024, (1 - 350.5 / 500) * 1024, 117 / (0.0060 / float
 g = (np.arange(256) + 0.5) / 256 * 2 - 1
 ex, ey = np.meshgrid(g, g)
 eye = sample(pic[..., :3], np.stack([(cx + ex.ravel() * r0) / 1024, (cy + ey.ravel() * r0) / 1024], 1)).reshape(256, 256, 3)
+# As dark and as grey as eyes are out of doors.
+far = np.hypot(ex, ey)[..., None] * float(kept["radius"]) > 0.0063
+calm = eye.mean(-1, keepdims=True) * LOOK["iris"][1] + eye * (1 - LOOK["iris"][1])
+eye = np.where(far, eye, calm * LOOK["iris"][0])
 paint.write(eye, os.path.join(OUT, f"{WHO}_eye.webp"), quality=90)
 print("SKIN", WHO, "mean of the face", colour[face].mean(0).round(3), {f: os.path.getsize(os.path.join(OUT, f)) // 1000 for f in sorted(os.listdir(OUT)) if f.startswith(WHO) and f.endswith("webp")})

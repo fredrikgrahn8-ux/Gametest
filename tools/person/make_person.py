@@ -179,13 +179,14 @@ eb["Root"].name = "root"
 hips = (eb["thigh_l"].head + eb["thigh_r"].head) / 2 - (REF["thigh_l"] + REF["thigh_r"]) / 2 + REF["pelvis"]
 eb["pelvis"].tail += hips - eb["pelvis"].head
 eb["pelvis"].head = hips
-# And the ball of the foot is as far before the ankle and under it as there, for legs as long as these: it is by the ball's height that one tells when a foot has landed.
+# And the ball of the foot is as far before the ankle and under it as there, for legs as long as these: it is by the ball's height that one tells when a
+# foot has landed. A shorter foot may want it a little nearer, or it is never seen to be flat in a jog.
 for side in "lr":
     ankle, ball, foot = eb[f"foot_{side}"].head, eb[f"ball_{side}"], REF[f"ball_{side}"] - REF[f"foot_{side}"]
     legs = ((eb[f"calf_{side}"].head - eb[f"thigh_{side}"].head).length + (ankle - eb[f"calf_{side}"].head).length) / (
         (REF[f"calf_{side}"] - REF[f"thigh_{side}"]).length + (REF[f"foot_{side}"] - REF[f"calf_{side}"]).length)
     ahead = Vector((ball.head.x - ankle.x, ball.head.y - ankle.y, 0)).normalized()
-    goal = ankle + ahead * math.hypot(foot.x, foot.y) * legs + Vector((0, 0, foot.z * legs))
+    goal = ankle + ahead * math.hypot(foot.x, foot.y) * legs * SPEC["ball"] + Vector((0, 0, foot.z * legs))
     ball.tail += goal - ball.head
     ball.head = goal
 for side in "lr":
@@ -855,6 +856,12 @@ for level in range(3):
 # Far away it is one form with one surface, and its colours are in its points.
 FAR = json.load(open(ARGS[0]))["far"]
 far = levels[2]
+# The hem is a line, also when there are so few triangles: they are cut along it.
+bm = bmesh.new()
+bm.from_mesh(far["Undersuit"].data)
+bmesh.ops.bisect_plane(bm, geom=[*bm.verts, *bm.edges, *[f for f in bm.faces if abs(f.calc_center_median().x) < 0.35]], plane_co=(0, 0, HEM), plane_no=(0, 0, 1), dist=1e-4)
+bm.to_mesh(far["Undersuit"].data)
+bm.free()
 for name, o in far.items():
     tone = {"Head": SPEC["far"]["skin"], "Hands": SPEC["far"]["skin"], "Hair": SPEC["far"]["hair"], "Undersuit": FAR["undersuit"]}[name]
     while o.data.color_attributes:
