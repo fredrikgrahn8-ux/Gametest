@@ -1,17 +1,19 @@
-"""The hair: shells that lie over the scalp and grow thin at the hairline, a few loose tufts, and for her a knot at the nape.
+"""The hair: a shell that lies over the scalp, locks laid over that and out over the hairline, and for her a coil at the nape.
 
 All of it is reckoned from a map of the head as seen from a point within it: `Scalp`. The same map is the hair's picture, so the shells, the
 roots that are painted on the skin under them and the strands in the picture always agree. make_person.py makes the form, skin.py the pictures.
 """
 import bmesh, bpy, math
 import numpy as np
+from mathutils import Vector
 
 # The picture: a round map of the head to the left, and strips for tufts and lashes to the right.
-WIDE, HIGH = 1536, 1024
+WIDE, HIGH = 3072, 2048
 REACH = math.radians(126)          # how far from the middle of the map its edge is
-TUFTS = (1040, 8, 480, 500)        # x, y, width, height in points, from the picture's top
-KNOT = (1040, 520, 480, 300)
-LASH = (1040, 840, 480, 170)
+STRIPS = 12
+LOCKS = (2080, 16, 960, 1000)      # x, y, width, height in points, from the picture's top; so many strips beside each other
+COIL = (2080, 1040, 960, 600)
+LASH = (2080, 1680, 960, 340)
 
 
 def smooth(a, b, x):
@@ -158,6 +160,8 @@ def shells(scalp, high, spec, collection, triangles):
         for v, p in zip(me.vertices, lift):
             v.co = p
         paint(me, scalp.uv(co), np.stack([h / 0.03, np.zeros_like(h), np.full_like(h, share)], 1))
+        ways, _ = scalp.way(co)
+        me.normals_split_custom_set_from_vertices([Vector(q).normalized()[:] for q in 0.6 * ways + 0.4 * no])
         made.append(o)
     return made
 
@@ -182,67 +186,123 @@ def box(area, x, y):
     return ((area[0] + x * area[2]) / WIDE, 1 - (area[1] + y * area[3]) / HIGH)
 
 
-def tufts(scalp, tree, spec, collection, rng):
-    """Loose tufts that stand a little out of the shell, so that its edge against the sky is not a line."""
-    verts, faces, uv, colour = [], [], [], []
-    for side, up, length, wide, lift, sag in spec["tufts"]:
-        a, b = math.radians(side), math.radians(up)
-        d = np.array([math.sin(a) * math.cos(b), -math.cos(a) * math.cos(b), math.sin(b)])
-        hit = tree.ray_cast(scalp.middle + d * 0.3, -d, 0.3)
-        if not hit[0]:
+def on_skull(scalp, tree, d):
+    """Where the skin is in a direction from the head's middle, and which way it faces."""
+    hit = tree.ray_cast(Vector(scalp.middle + d * 0.3), Vector(-d), 0.3)
+    return (None, None) if hit[0] is None else (np.array(hit[0][:]), np.array(hit[1][:]))
+
+
+def locks(scalp, tree, ears, spec, collection, rng, share=1.0):
+    """
+    Small locks, each a narrow strip of loose strands, laid along the way the hair lies. Along the hairline they are close and begin a little unevenly before it, so that it is made of strands and
+    not of an edge; farther in there are fewer, and they break the shell's outline. The last laid are those at the edge, which are drawn over the rest.
+    """
+    want = spec["locks"]
+    placed, chosen = [], []
+    for _ in range(int(9000 * share)):
+        z = rng.uniform(-0.75, 1)
+        a = rng.uniform(-math.pi, math.pi)
+        d = np.array([math.sin(a) * math.sqrt(1 - z * z), -math.cos(a) * math.sqrt(1 - z * z), z])
+        p, n = on_skull(scalp, tree, d)
+        if p is None:
             continue
-        at = np.array(hit[0][:])
-        strip = rng.integers(0, 6)
-        ahead = scalp.flow(d[None])[0]
-        n = d.copy()
-        across = np.cross(ahead, n)
-        root = at + n * scalp.height(at[None])[0] * 0.7
+        inside = float(scalp.within(p[None])[0])
+        if inside < want["before"]:
+            continue
+        # Where the hair lies out over its own edge a lock begins so far in that its end is there, and not its root.
+        tip = p + scalp.flow(d[None])[0] * want["long"][1]
+        ends = float(scalp.within(tip[None])[0])
+        if ends < inside and ends < want["over"] or min(np.min(np.linalg.norm(ears - q, axis=1)) for q in (p, (p + tip) / 2, tip)) < want["ear"]:
+            continue
+        inside = min(inside, max(ends, 0))
+        room = (want["close"] if inside < want["edge"] else want["apart"]) / math.sqrt(share)
+        if placed and np.min(np.linalg.norm(np.array(placed) - p, axis=1)) < room:
+            continue
+        placed.append(p)
+        chosen.append((inside, d, p))
+    # From the crown outward: what is at the edge lies on top.
+    chosen.sort(key=lambda c: -c[0])
+    verts, faces, uv, colour, facing = [], [], [], [], []
+    for inside, d, p in chosen:
+        at_edge = inside < want["edge"]
+        long = rng.uniform(*want["long"]) * (0.8 if at_edge else 1.0)
+        wide = rng.uniform(*want["wide"])
+        strip = int(rng.integers(0, STRIPS))
+        steps = 4 if long > 0.03 else 3
         first = len(verts)
-        steps = 3
+        q, way = p, d
         for i in range(steps + 1):
             t = i / steps
-            p = root + ahead * length * t + n * lift * math.sin(math.pi * min(t * 0.8, 1)) + np.array([0, 0, -sag]) * t * t
-            half = wide / 2 * (1 - 0.35 * t)
-            # Turned a little out of the shell's own surface, so that it is seen also from beside.
-            lean = across * math.cos(0.3) + n * math.sin(0.3) * (1 if strip % 2 else -1)
+            r, _ = scalp.way(q[None])
+            skin, n = on_skull(scalp, tree, r[0])
+            if skin is None:
+                skin, n = q, r[0]
+            ahead = scalp.flow(r)[0]
+            if at_edge or not i:
+                turned = rng.normal(0, 0.05)
+                ahead = ahead + turned * np.cross(ahead, r[0])
+            across = np.cross(ahead, r[0])
+            across /= np.linalg.norm(across)
+            h = float(scalp.height(skin[None])[0])
+            # It rises out of the skin, or out of the hair, and its end lies free just over the rest.
+            stands = (0.15 + 0.85 * t) * h + 0.0004 + 0.0011 * math.sin(math.pi * min(t, 0.8)) + 0.0006 * t
+            if not at_edge:
+                stands = h * (0.80 + 0.28 * t) + 0.0005
+            c = skin + r[0] * stands
+            half = wide / 2 * (1 - 0.30 * t)
             for s in (-1, 1):
-                verts.append(p + lean * half * s)
-                uv.append(box(TUFTS, (strip + 0.5 + 0.46 * s) / 6, 0.02 + 0.96 * t))
-                colour.append((min(scalp.height(at[None])[0] / 0.03, 1), t, 1.0))
+                verts.append(c + across * half * s)
+                uv.append(box(LOCKS, (strip + 0.5 + 0.48 * s) / STRIPS, 0.005 + 0.99 * t))
+                colour.append((min(stands / 0.03, 1), 0.25 * t * t if at_edge else 0.0, 1.0))
+                facing.append(r[0] * 0.85 + n * 0.15)
             if i:
                 k = first + 2 * i
                 faces.append((k - 2, k - 1, k + 1, k))
-    return build("tufts", verts, faces, uv, colour, collection)
+            q = skin + ahead * long / steps
+    o = build("locks", verts, faces, uv, colour, collection)
+    o.data.normals_split_custom_set_from_vertices([Vector(f).normalized()[:] for f in facing])
+    return o
 
 
-def knot(scalp, tree, spec, collection):
-    """Her hair wound up low behind: a flat ball with two turns in it."""
+def coil(scalp, tree, spec, collection, sides=7, rounds=30):
+    """Her hair wound up low behind: one thick strand that goes round nearly twice, flat against the head."""
     c = np.array(spec["knot"], float)
     d = scalp.way(c[None])[0][0]
-    hit = tree.ray_cast(c + d * 0.2, -d, 0.4)
-    at = np.array(hit[0][:]) if hit[0] else c
-    size = np.array(spec["knot_size"])
-    out = d.copy()
-    out[2] *= 0.5
+    at, _ = on_skull(scalp, tree, d)
+    at = c if at is None else at
+    out = d * np.array([1, 1, 0.5])
     out /= np.linalg.norm(out)
     aside = np.array([1.0, 0, 0])
     upward = np.cross(out, aside)
-    centre = at + out * size[1] * 0.62
-    verts, faces, uv, colour = [], [], [], []
-    rounds, rings = 16, 6
-    for i in range(rings + 1):
-        lat = -0.35 + (math.pi / 2 + 0.35) * i / rings
-        for k in range(rounds + 1):
-            turn = 2 * math.pi * k / rounds
-            swell = 1 + 0.10 * math.cos(2 * turn + 3.0 * lat)
-            p = centre + (aside * math.cos(turn) * size[0] + upward * math.sin(turn) * size[2]) * math.cos(lat) * swell + out * math.sin(lat) * size[1] * (1 - 0.35 * max(math.sin(lat), 0) ** 8)
-            verts.append(p)
-            uv.append(box(KNOT, k / rounds, (i / rings) * 0.98 + 0.01))
+    size = np.array(spec["knot_size"])
+    verts, faces, uv, colour, facing = [], [], [], [], []
+    turns = 1.85
+    for i in range(rounds + 1):
+        t = i / rounds
+        a = 2 * math.pi * turns * t + 1.1
+        far = 0.20 + 0.80 * (1 - t) ** 0.9
+        thick = (0.42 + 0.10 * math.sin(math.pi * t)) * (1 if t < 0.93 else 1 - 6 * (t - 0.93))
+        middle = at + out * size[1] * (0.45 + 0.42 * t) + (aside * math.cos(a) * size[0] + upward * math.sin(a) * size[2]) * far * 0.72
+        away = aside * math.cos(a) + upward * math.sin(a)
+        for k in range(sides + 1):
+            b = 2 * math.pi * k / sides
+            n = away * math.cos(b) + out * math.sin(b)
+            verts.append(middle + n * size[1] * thick * (1.0 if math.sin(b) > -0.3 else 0.8))
+            # The strands go along it, and are drawn round with the twist it has got.
+            uv.append(box(COIL, t, ((k / sides) * 0.9 + 0.05)))
             colour.append((1.0, 0.0, 1.0))
+            facing.append(n)
             if i and k:
-                a = i * (rounds + 1) + k
-                faces.append((a - 1, a, a - rounds - 1, a - rounds - 2))
-    return build("knot", verts, faces, uv, colour, collection)
+                q = i * (sides + 1) + k
+                faces.append((q - 1, q, q - sides - 1, q - sides - 2))
+    o = build("coil", verts, faces, uv, colour, collection)
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(o.data)
+    bm.free()
+    o.data.normals_split_custom_set_from_vertices([Vector(f).normalized()[:] for f in facing])
+    return o
 
 
 def build(name, verts, faces, uv, colour, collection):

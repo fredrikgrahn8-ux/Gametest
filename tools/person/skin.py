@@ -33,22 +33,27 @@ bones = {b.name: np.array(b.head_local[:]) for b in bpy.data.objects["Armature"]
 
 
 # ---- the hair's own picture: strands drawn along the way the hair lies.
-def strands(noise, way, steps):
-    """The mean of chance along the way through each point, which makes chance into strands."""
+def strands(noise, way, steps, where):
+    """The mean of chance along the way through each of these points, which makes chance into strands. Two points of the picture at a time."""
     n = noise.shape[0]
-    y0, x0 = np.mgrid[0:n, 0:n].astype(np.float32)
-    total, weight = noise.copy(), 1.0
+    flat, ways = noise.ravel(), way.reshape(-1, 2) * 2
+    y0, x0 = np.nonzero(where)
+    x0, y0 = x0.astype(np.float32), y0.astype(np.float32)
+    total, weight = noise[where].copy(), 1.0
     for sign in (1, -1):
-        x, y = x0.copy(), y0.copy()
-        for i in range(steps):
-            ix, iy = np.clip(x, 0, n - 1).astype(int), np.clip(y, 0, n - 1).astype(int)
-            v = way[iy, ix]
-            x += sign * v[..., 0]
-            y += sign * v[..., 1]
-            w = 0.5 + 0.5 * math.cos(math.pi * (i + 1) / (steps + 1))
-            total += w * noise[np.clip(y, 0, n - 1).astype(int), np.clip(x, 0, n - 1).astype(int)]
-            weight += w if sign > 0 else 0
-    out = total / (2 * weight)
+        x, y, at = x0.copy(), y0.copy(), y0.astype(np.int64) * n + x0.astype(np.int64)
+        for i in range(steps // 2):
+            v = ways[at]
+            x += sign * v[:, 0]
+            y += sign * v[:, 1]
+            np.clip(x, 0, n - 1, x)
+            np.clip(y, 0, n - 1, y)
+            at = y.astype(np.int64) * n + x.astype(np.int64)
+            w = 0.5 + 0.5 * math.cos(math.pi * (i + 1) / (steps // 2 + 1))
+            total += w * flat[at]
+            weight += w
+    out = np.zeros_like(noise)
+    out[where] = total / weight
     return out
 
 
@@ -66,25 +71,26 @@ def hair_pictures():
     way = (b - a) * [hairs.WIDE, -hairs.HIGH]
     way = (way / np.maximum(np.linalg.norm(way, axis=-1, keepdims=True), 1e-9)).astype(np.float32)
     r = np.random.default_rng(3)
-    long = 30 if SPEC["hair"]["kind"] == "tied" else 11
+    long = 56 if SPEC["hair"]["kind"] == "tied" else 26
+    hairy = on & (scalp.within(p) > -0.012)
     # Twice along the same way: once leaves beads on the strands.
     def drawn(noise, steps):
-        return spread(strands(strands(noise.astype(np.float32), way, steps), way, max(steps // 2, 6)), on)
+        return spread(strands(strands(noise.astype(np.float32), way, steps, hairy), way, max(steps // 2, 6), hairy), hairy)
     fine = drawn(r.standard_normal((n, n)), long)
-    lock = drawn(paint.blur(r.standard_normal((n, n)), 2), long + 6)
-    broad = drawn(paint.blur(r.standard_normal((n, n)), 9), long * 2)
+    lock = drawn(paint.blur(r.standard_normal((n, n)), 3), long + 10)
+    broad = drawn(paint.blur(r.standard_normal((n, n)), 16), long * 2)
     # The back of each lock is lit and what lies between is not.
-    a_, b_, c_ = LOOK["locks"]
+    a_, b_, c_ = LOOK["relief"]
     high = np.clip(0.5 + a_ * fine + b_ * lock + c_ * broad, 0, 1)
     side, up, _ = scalp.angles(p)
     temple = smooth(35, 65, np.abs(side)) * smooth(45, 20, up) * smooth(150, 100, np.abs(side))
     share = LOOK["grey"][0] + (LOOK["grey"][1] - LOOK["grey"][0]) * temple + LOOK["grey"][2] * np.exp(-((np.abs(side) - 24) / 22) ** 2) * smooth(75, 50, up)
     white = drawn(r.standard_normal((n, n)), long + 8)
     # So many of the strands are grey as the share says.
-    levels = np.quantile(white[on], np.linspace(0, 1, 201))
+    levels = np.quantile(white[hairy], np.linspace(0, 1, 201))
     rank = np.interp(white, levels, np.linspace(0, 1, 201))
-    grey = 0.85 * smooth(1 - share - 0.16, 1 - share + 0.16, rank)
-    tone = np.array(LOOK["hair"])[None, None] * np.exp(0.16 * broad)[..., None] * (1 + 0.10 * lock[..., None] * np.array([1.0, 0.9, 0.75]))
+    grey = 0.9 * smooth(1 - share - 0.05, 1 - share + 0.05, rank)
+    tone = np.array(LOOK["hair"])[None, None] * np.exp(0.10 * broad)[..., None] * (1 + 0.05 * lock[..., None] * np.array([1.0, 0.9, 0.75]))
     pale = np.array([0.205, 0.196, 0.184])
     colour = (tone * (1 - grey[..., None]) + pale * grey[..., None]) * (0.45 + 0.95 * high)[..., None]
     inside = scalp.within(p)
@@ -93,8 +99,8 @@ def hair_pictures():
     crown = np.exp(-((np.arccos(np.clip(d @ (np.array([0, 0.5, 0.86]) / np.linalg.norm([0, 0.5, 0.86])), -1, 1))) / 0.36) ** 2)
     front = smooth(0.045, 0.012, inside) * smooth(75, 40, np.abs(side))
     thin = LOOK["thin"][0] * crown + LOOK["thin"][1] * front
-    alpha = smooth(-0.15, 0.55, (inside - 0.007) / 0.011 + 0.55 * rough - 0.2) * smooth(-0.6, 0.35, rough + 1.9 - 2.6 * thin)
-    alpha[~on] = 0
+    alpha = smooth(-0.15, 0.55, (inside - LOOK["shell from"]) / 0.014 + 0.6 * rough - 0.2) * smooth(-0.6, 0.35, rough + 1.9 - 2.6 * thin)
+    alpha[~hairy] = 0
     wide = np.zeros((n, hairs.WIDE, 4), np.float32)
     form = np.zeros((n, hairs.WIDE, 3), np.float32)
     wide[:, :n, :3], wide[:, :n, 3] = colour, alpha
@@ -114,7 +120,8 @@ def hair_pictures():
                 continue
             q = np.stack([xx[sy, sx].ravel(), yy[sy, sx].ravel()], 1)
             dist, t = paint.to_line(q, line)
-            m = np.clip(half * (1 - 0.75 * t ** 2) + 0.5 - dist, 0, 1).reshape(sy.stop - sy.start, -1)
+            # Fine where it begins, and fine where it ends.
+            m = np.clip(half * (1 - 0.75 * t ** 2) * (0.35 + 0.65 * smooth(0, 0.22, t)) + 0.5 - dist, 0, 1).reshape(sy.stop - sy.start, -1) * (0.4 + 0.6 * smooth(0, 0.15, t)).reshape(sy.stop - sy.start, -1)
             t = t.reshape(m.shape)
             g = line[-1] - line[0]
             g = g / np.linalg.norm(g)
@@ -126,34 +133,39 @@ def hair_pictures():
         form[y0:y0 + h, x0:x0 + w] = np.concatenate([dr, hh[..., None]], -1)
 
     def tone_of(r, share):
-        return (pale if r.random() < share else np.array(LOOK["hair"]) * r.uniform(0.6, 1.35)) * r.uniform(0.7, 1.05)
+        return (pale if r.random() < share else np.array(LOOK["hair"]) * r.uniform(0.7, 1.4)) * r.uniform(0.85, 1.15)
 
-    def tuft(r):
-        w, h = hairs.TUFTS[2:]
-        k = r.integers(0, 6)
-        middle = (k + 0.5) * w / 6
-        x = middle + r.normal(0, 13)
-        t = np.linspace(0, r.uniform(0.65, 0.98), 5)
-        return np.stack([x + (middle - x) * 0.45 * t + r.normal(0, 7) * np.sin(3 * t), 4 + t * (h - 8)], 1), 1.0, tone_of(r, LOOK["grey"][0] * 1.3)
+    def in_lock(r):
+        w, h = hairs.LOCKS[2:]
+        each = w / hairs.STRIPS
+        k = r.integers(0, hairs.STRIPS)
+        middle, x = (k + 0.5) * each, np.clip(r.normal(0, 0.23), -0.46, 0.46) * each
+        begins, ends = r.uniform(0, 0.16) ** 1.0, r.uniform(0.55, 1.0)
+        t = np.linspace(begins, ends, 6)
+        bow = r.normal(0, 0.05) * each
+        close = 1 - 0.35 * t
+        return np.stack([middle + x * close + bow * np.sin(3.2 * t + r.uniform(0, 3)), 4 + t * (h - 8)], 1), r.uniform(0.55, 1.0), tone_of(r, LOOK["grey"][0] * 1.2)
 
     def wound(r):
-        w, h = hairs.KNOT[2:]
-        y, s = r.uniform(-60, h + 10), r.uniform(0.12, 0.2)
-        x = r.uniform(-120, w - 60)
-        t = np.linspace(0, 1, 5)
-        return np.stack([x + 190 * t, y + 190 * s * t + 5 * np.sin(4 * t)], 1), 1.6, tone_of(r, LOOK["grey"][0]) * (0.55 + 0.6 * abs(math.sin(y / 23)))
+        w, h = hairs.COIL[2:]
+        y = r.uniform(-90, h + 20)
+        x = r.uniform(-240, w - 60)
+        t = np.linspace(0, 1, 6)
+        # Two strands laid round each other, with the dark between them.
+        lay = 0.55 + 0.45 * abs(math.sin(math.pi * (y - 0.16 * x) / 62))
+        return np.stack([x + 330 * t, y + 330 * 0.16 * t + 3 * np.sin(4 * t)], 1), r.uniform(1.0, 1.7), tone_of(r, LOOK["grey"][0]) * (0.45 + 0.75 * lay)
 
     def lash(r):
         w, h = hairs.LASH[2:]
-        x = r.uniform(6, w - 24)
+        x = r.uniform(12, w - 48)
         t = np.linspace(0, r.uniform(0.6, 1), 5)
-        lean = 26 * (x / w - 0.35)
-        return np.stack([x + lean * t * (1 + t) + r.normal(0, 2) * t, h - 2 - t * (h - 8)], 1), 1.25, np.array([0.03, 0.024, 0.02])
+        lean = 52 * (x / w - 0.35)
+        return np.stack([x + lean * t * (1 + t) + r.normal(0, 4) * t, h - 2 - t * (h - 8)], 1), 2.2, np.array([0.03, 0.024, 0.02])
 
-    strip(hairs.TUFTS, 330, tuft)
+    strip(hairs.LOCKS, LOOK["strands"] * hairs.STRIPS, in_lock)
     if SPEC["hair"]["kind"] == "tied":
-        x0, y0, w, h = hairs.KNOT
-        strip(hairs.KNOT, 2600, wound)
+        x0, y0, w, h = hairs.COIL
+        strip(hairs.COIL, 5200, wound)
         wide[y0:y0 + h, x0:x0 + w, 3] = 1
     strip(hairs.LASH, LOOK["lashes"], lash)
     # Where nothing is, the colour of the nearest hair: else a pale rim is seen where the smaller pictures mix.
@@ -161,7 +173,7 @@ def hair_pictures():
     mean = paint.blur(wide[..., :3] * a, 12) / np.maximum(paint.blur(a, 12), 1e-3)
     wide[..., :3] = np.where(a > 0.02, wide[..., :3], np.where(paint.blur(a, 12) > 0.002, mean, np.array(LOOK["hair"])))
     paint.write(wide[::-1], os.path.join(OUT, f"{WHO}_hair.webp"), quality=88)
-    paint.write(form[::-1], os.path.join(OUT, f"{WHO}_hair_form.webp"), light=False, quality=92)
+    paint.write(paint.half(form)[::-1], os.path.join(OUT, f"{WHO}_hair_form.webp"), light=False, quality=92)
     return wide, high, fine, lock
 
 
@@ -430,8 +442,9 @@ h = wide[:hairs.HIGH, :hairs.HIGH]
 uv = scalp.uv(P)
 px, py = np.clip(uv[:, 0] * hairs.WIDE, 0, hairs.HIGH - 1).astype(int), np.clip((1 - uv[:, 1]) * hairs.HIGH, 0, hairs.HIGH - 1).astype(int)
 strand = 0.6 * fine[py, px] + 0.4 * lock[py, px]
-root = smooth(-0.35, 0.75, (inside + 0.003) / 0.009 + 0.75 * strand - 0.45) * one * smooth(0.6, 0.3, ears)
-root *= 0.86
+# Single strands well before the hairline, and thicker for every millimetre farther in.
+root = smooth(-0.10, 0.85, (inside + LOOK["roots"]) / 0.016 + 0.85 * strand - 0.75) * one * smooth(0.75, 0.45, ears)
+root *= 0.80
 colour = colour * (1 - root[:, None]) + h[py, px, :3] * root[:, None] * 0.75
 rough = rough * (1 - root) + 0.72 * root
 

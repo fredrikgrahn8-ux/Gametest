@@ -26,7 +26,7 @@ All of it by script, and it can be done again: `tools/person/README.md`.
   made into a turn of the lid's bone.
 - **Fewer triangles**, in three levels, with the light of the whole form on them. Hidden skin was never exported.
 - **The skin** has the grain of two of MPFB's pictures, with their light and their shorn hair taken out. Brows, stubble, lines, spots, vessels, the hair's roots, form, dryness and hollows are drawn by `skin.py`.
-- **The hair** is made here (`hair.py`): shells over the scalp and strands drawn along the way they lie. MPFB's own hair is not used. It stands at most 1.6 cm from the head, and a hat can press it down.
+- **The hair** is made here (`hair.py`). MPFB's own is not used. A shell over the scalp, small locks of single strands laid over that and out over the hairline, and for her a coil at the nape. It stands at most 1.5 cm from the head but for the coil, and a hat can press it down.
 - **The undersuit** is made here, from the body's form.
 - **The eye** is a cap of a ball with MPFB's picture on it.
 

@@ -52,7 +52,7 @@ class Body:
         sh = self.j["upperarm_r"]
         k = -sh.x / 0.212
         out = []
-        for y in (1.40, 1.445, 1.47, 1.5):
+        for y in (1.08, 1.16, 1.26, 1.33, 1.40, 1.445, 1.47, 1.5):
             h = suit.ray_cast(Vector((-0.13 * k, -1, sh.z - 1.4555 + y)), Vector((0, 1, 0)))
             out.append((y, -h[0].y))
         n = suit.ray_cast(Vector((-0.13 * k, -1, sh.z - 1.4555 + 1.47)), Vector((0, 1, 0)))[1]
