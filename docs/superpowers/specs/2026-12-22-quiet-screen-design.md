@@ -24,6 +24,23 @@ Made plainer on 23 December 2026, after two readers who had never played:
 - **While the alarm sounds** the card says how far the alarm is heard, and not the work.
 - **The darkening is softer**: it follows the letters and has no edge of its own.
 
+In the match, from 23 December 2026 (part 2):
+
+- **Two do different steps at once, and the screen says so.** The job's steps stand at the left, over the card in a narrow
+  window: which are done, which is yours, which is your comrade's or free for them, and that only the lift takes both. Once
+  that is known only the comrade's step is left ("Your comrade: the lock"). At a step the comrade has, the card says "your
+  comrade is at it" and what you can do instead of helping. A comrade's countdown shows in your window too, and [1] stops it.
+- **What nobody tells the client is not guessed**: how far a comrade has come, in which way, and how long their countdown
+  has left.
+- **E does the nearest thing, and is held to work.** On the tool's card one hold takes the tool out and goes on to work. A
+  thing picked up beside the silo never begins a step, since that could undo a comrade's.
+- **The keys from before go on working beside the few.** 2 answers a countdown, as it did, and is else the second ability.
+  1 fires while someone is marked and nothing counts.
+- **F3 is the old screen, whole**, with its keys alone. A drawn timeline has it from the start, as the approved frames do.
+- **The window left holding says so on its card** ("held for you"). A window without the keys has nothing orange.
+- **A player beside you is no news**: "sees you" is said of players farther than 20 m away, and of buoys.
+- **In a window narrower than 16 to 10** the sizes follow the area and not the height, so that as little is covered.
+
 ## The eight rules (to be the owner's own words in `look/gui.md`)
 
 1. The thing first, the screen last. What can be seen on the thing is not written on the screen.
