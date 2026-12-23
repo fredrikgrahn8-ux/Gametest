@@ -23,6 +23,11 @@ uniform float gone_metres = 17.0;
 
 const vec3 GRANITE = vec3(0.15, 0.139, 0.121);
 const vec3 RED = vec3(0.156, 0.083, 0.051);
+#ifdef GRAVEL
+const float SOFTER = 0.9;
+#else
+const float SOFTER = 0.3;
+#endif
 // The mean of the stones' picture.
 const float MEAN = 0.34;
 
@@ -61,8 +66,9 @@ void light() {
 }
 
 void fragment() {
-	vec4 colour = texture(colours, UV);
-	vec3 form = texture(forms, UV).xyz * 2.0 - 1.0;
+	// A little softer than the picture asks for: what is finer than a pixel glitters when the camera turns, and most on the smallest.
+	vec4 colour = texture(colours, UV, SOFTER);
+	vec3 form = texture(forms, UV, SOFTER).xyz * 2.0 - 1.0;
 	vec3 n = normalize(form.x * first_way + form.y * second_way + form.z * third_way);
 	float red = clamp(own.y, 0.0, 1.0);
 	// Against the side that it faces most, for what is laid over it.

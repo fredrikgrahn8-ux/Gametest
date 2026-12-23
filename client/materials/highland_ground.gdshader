@@ -91,6 +91,9 @@ void fragment() {
 	if (from_here < 60.0) {
 		fine += 0.55 * (1.0 - ramp(40.0, 60.0, from_here)) * (textureGrad(chance, at.zx / 1.13, finer_right, finer_down) - 0.5);
 	}
+	// On the mountains their repeats are narrower than a pixel is long, and would be drawn there as level lines.
+	lump *= 1.0 - ramp(300.0, 900.0, from_here);
+	fine *= 1.0 - ramp(150.0, 500.0, from_here);
 	float hollow = traits.r * 2.0 - 1.0;
 	float steep = 1.0 - facing.y;
 	float scree = traits.a;
@@ -180,8 +183,8 @@ void fragment() {
 		// Two sizes of streaks, the larger for what is far: the smaller would be seen there to repeat.
 		float large = step(280.0, from_here);
 		vec2 laid_by = vec2(dot(at.xz, WIND) / 83.0, dot(at.xz, vec2(-WIND.y, WIND.x)) / 9.0) / mix(1.0, 13.0, large);
-		float seen = mix(1.0 - ramp(120.0, 280.0, from_here), ramp(280.0, 600.0, from_here) * 0.7, large);
-		float streak = textureLod(chance, laid_by, mix(clamp(log2(from_here * 0.012), 0.0, 5.0), 1.0, large)).y - 0.5;
+		float seen = mix(1.0 - ramp(120.0, 280.0, from_here), ramp(280.0, 600.0, from_here) * (1.0 - ramp(1100.0, 2600.0, from_here)) * 0.7, large);
+		float streak = textureLod(chance, laid_by, mix(clamp(log2(from_here * 0.012), 0.0, 5.0), clamp(log2(from_here * 0.004) + 1.0, 1.0, 5.0), large)).y - 0.5;
 		ALBEDO *= 1.0 + grassy * (0.75 * seen * streak + 0.5 * (1.0 - ramp(150.0, 450.0, from_here)) * (gust_over(at.xz) - 0.6));
 	}
 	// Trodden earth is packed: darker, and its lumps are pressed flat. Where a torch has been it is black, with grains of slag that shine a little.

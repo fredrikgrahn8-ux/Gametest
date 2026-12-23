@@ -52,6 +52,6 @@ float way_worn(vec2 at, float wide) {
 	float share = dot(at - WAY_FROM, along) / far_;
 	float aside = abs(dot(at - WAY_FROM, vec2(-along.y, along.x)) - WAY_BEND * 4.0 * share * (1.0 - share));
 	// Two wheels; and where a pixel is wider than the way, as much of it as they take up.
-	float wheel = (1.0 - smoothstep(0.12 , 0.36 + wide, abs(aside - 0.98))) * 0.36 / (0.36 + 0.5 * wide);
+	float wheel = (1.0 - smoothstep(0.12, 0.36 + wide, abs(aside - 0.98))) * 0.36 / (0.36 + 0.5 * wide);
 	return step(0.0, share) * step(share, 1.0) * wheel;
 }

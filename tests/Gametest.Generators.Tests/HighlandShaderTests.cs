@@ -86,7 +86,7 @@ public partial class HighlandShaderTests
     public void TheWayOverThePlainIsTheSameInTheShaderAndHere()
     {
         var shader = Shader("highland.gdshaderinc");
-        Assert.Equal([HighlandWay.From0.X, HighlandWay.From0.Z], Signed(From(shader, "const vec2 WAY_FROM = vec2(")));
+        Assert.Equal([HighlandWay.Start.X, HighlandWay.Start.Z], Signed(From(shader, "const vec2 WAY_FROM = vec2(")));
         Assert.Equal([HighlandWay.Silo.X, HighlandWay.Silo.Z], Signed(From(shader, "const vec2 WAY_TO = vec2(")));
         Assert.Equal([HighlandWay.Bend], Signed(From(shader, "const float WAY_BEND = ")));
 

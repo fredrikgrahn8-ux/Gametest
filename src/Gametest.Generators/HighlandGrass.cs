@@ -55,7 +55,7 @@ public static class HighlandGrass
     public static HighlandTuft ShortTuft() => Tuft(8, 1, ShortHalfBlade * 1.15, 0.45, 3);
 
     /// <summary>The same for those at one's feet: more blades, and each bent.</summary>
-    public static HighlandTuft NearTuft() => Tuft(13, 2, ShortHalfBlade * 0.8, 0.62, 3);
+    public static HighlandTuft NearTuft() => Tuft(15, 3, ShortHalfBlade * 0.55, 0.5, 3);
 
     /// <summary>One of the tall sort: thinner blades that hang over at their ends.</summary>
     public static HighlandTuft TallTuft() => Tuft(12, 4, TallHalfBlade, 0.42, 4, isBlunt: true);

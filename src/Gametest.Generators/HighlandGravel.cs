@@ -4,7 +4,7 @@ namespace Gametest.Generators;
 /// <param name="X">The cell's middle.</param>
 /// <param name="Y">The height of the ground there.</param>
 /// <param name="Z">The cell's middle.</param>
-/// <param name="Shape">Which of <see cref="HighlandStone"/>'s small shapes they all are; the next cell has another.</param>
+/// <param name="Shape">Which of <see cref="HighlandStone"/>'s small shapes they all are; the same cell has another sort too, and the next cell others.</param>
 /// <param name="Numbers">Sixteen numbers a stone, as in <see cref="HighlandRockGroup"/>, but for the third of the last four: that is its place in the order, 0 to 1.</param>
 public sealed record HighlandPebbles(double X, double Y, double Z, int Shape, float[] Numbers)
 {
@@ -26,15 +26,19 @@ public static class HighlandGravel
 
     private const double Step = 0.18;
 
+    // How many shapes there are among the stones of one cell.
+    private const int Sorts = 2;
+
     /// <summary>All of them, cell by cell.</summary>
     public static IReadOnlyList<HighlandPebbles> Lay(HighlandMesh ground, HighlandCover cover, int seed, CancellationToken given = default)
     {
         ArgumentNullException.ThrowIfNull(ground);
         ArgumentNullException.ThrowIfNull(cover);
         var half = (int)Math.Ceiling(Laid.Reach / CellMetres);
-        var laid = new HighlandPebbles?[4 * half * half];
-        Parallel.For(0, laid.Length, new ParallelOptions { CancellationToken = given }, c =>
+        var laid = new HighlandPebbles?[Sorts * 4 * half * half];
+        Parallel.For(0, laid.Length, new ParallelOptions { CancellationToken = given }, i =>
         {
+            var (c, sort) = (i / Sorts, i % Sorts);
             var (west, south) = (Laid.X + (((c % (2 * half)) - half) * CellMetres), Laid.Z + (((c / (2 * half)) - half) * CellMetres));
             var (x, z) = (west + (CellMetres / 2), south + (CellMetres / 2));
             if (Math.Pow(x - Laid.X, 2) + Math.Pow(z - Laid.Z, 2) > Laid.Reach * Laid.Reach)
@@ -42,21 +46,22 @@ public static class HighlandGravel
                 return;
             }
 
-            var shape = HighlandStone.FirstSmall + (int)(HighlandStone.Chance(c, seed + 31) * (HighlandStone.Shapes - HighlandStone.FirstSmall - 1e-6));
-            var stones = LayCell(ground, cover, west, south, shape, seed + 17 + (c * 7919));
+            const int kinds = HighlandStone.Shapes - HighlandStone.FirstSmall;
+            var shape = HighlandStone.FirstSmall + (((int)(HighlandStone.Chance(c, seed + 31) * (kinds - 1e-6)) + (4 * sort)) % kinds);
+            var stones = LayCell(ground, cover, west, south, shape, sort, seed + 17 + (c * 7919));
             if (stones.Length > 0)
             {
-                laid[c] = new HighlandPebbles(x, ground.Drawn(x, z).Height, z, shape, stones);
+                laid[i] = new HighlandPebbles(x, ground.Drawn(x, z).Height, z, shape, stones);
             }
         });
         return [.. laid.OfType<HighlandPebbles>()];
     }
 
-    private static float[] LayCell(HighlandMesh ground, HighlandCover cover, double west, double south, int shape, int seed)
+    private static float[] LayCell(HighlandMesh ground, HighlandCover cover, double west, double south, int shape, int sort, int seed)
     {
         var side = (int)(CellMetres / Step);
         var stones = new List<(double Order, float[] Numbers)>();
-        for (var n = 0; n < side * side; n++)
+        for (var n = sort; n < side * side; n += Sorts)
         {
             double Chance(int row) => HighlandStone.Chance((n * 8) + row, seed);
             var (x, z) = (west + (((n % side) + Chance(0)) * Step), south + (((n / side) + Chance(1)) * Step));

@@ -18,13 +18,13 @@ public static class HighlandWay
     public static readonly (double X, double Z, double Turn, double Larger) Block = (-161, -32, 0.8, 1.3);
 
     /// <summary>Where it leaves the wheel tracks.</summary>
-    public static readonly (double X, double Z) From0 = (-6, -7.6);
+    public static readonly (double X, double Z) Start = (-6, -7.6);
 
     // How far it bends to one side on its way.
     internal const double Bend = -22;
 
     /// <summary>The way's length, as the crow flies.</summary>
-    private static readonly double Length = Math.Sqrt(Math.Pow(Silo.X - From0.X, 2) + Math.Pow(Silo.Z - From0.Z, 2));
+    private static readonly double Length = Math.Sqrt(Math.Pow(Silo.X - Start.X, 2) + Math.Pow(Silo.Z - Start.Z, 2));
 
     /// <summary>Piles of stone along it, a little to one side.</summary>
     public static IReadOnlyList<(double X, double Z)> Piles { get; } = [.. new[] { 0.13, 0.27, 0.42, 0.58, 0.76 }.Select(s => At(s, 2.6))];
@@ -47,17 +47,17 @@ public static class HighlandWay
     /// <summary>How far a point is from the middle of the way, near enough, and how far along it that is, 0 to 1.</summary>
     public static (double Away, double Share) From(double x, double z)
     {
-        var (dx, dz) = ((Silo.X - From0.X) / Length, (Silo.Z - From0.Z) / Length);
-        var share = (((x - From0.X) * dx) + ((z - From0.Z) * dz)) / Length;
-        var aside = ((x - From0.X) * -dz) + ((z - From0.Z) * dx);
+        var (dx, dz) = ((Silo.X - Start.X) / Length, (Silo.Z - Start.Z) / Length);
+        var share = (((x - Start.X) * dx) + ((z - Start.Z) * dz)) / Length;
+        var aside = ((x - Start.X) * -dz) + ((z - Start.Z) * dx);
         return share is < 0 or > 1 ? (double.PositiveInfinity, share) : (Math.Abs(aside - (Bend * 4 * share * (1 - share))), share);
     }
 
     /// <summary>The point so far along it, 0 to 1, and so far to its side.</summary>
     public static (double X, double Z) At(double share, double aside)
     {
-        var (dx, dz) = ((Silo.X - From0.X) / Length, (Silo.Z - From0.Z) / Length);
+        var (dx, dz) = ((Silo.X - Start.X) / Length, (Silo.Z - Start.Z) / Length);
         var off = (Bend * 4 * share * (1 - share)) + aside;
-        return (From0.X + (share * Length * dx) - (off * dz), From0.Z + (share * Length * dz) + (off * dx));
+        return (Start.X + (share * Length * dx) - (off * dz), Start.Z + (share * Length * dz) + (off * dx));
     }
 }

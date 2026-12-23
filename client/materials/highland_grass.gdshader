@@ -47,7 +47,7 @@ void vertex() {
 		vec3 side = normalize(cross(goes, to_eye) + vec3(1e-5));
 		vec3 flat_way = normalize(mat3(MODEL_MATRIX) * along);
 		float leans = dot(flat_way, side);
-		float broad = 0.47 * pixel * away * (1.0 - 0.3 * up_blade) - half_blade * wide * (1.0 - 0.8 * up_blade) * abs(leans);
+		float broad = 0.55 * pixel * away * (1.0 - 0.1 * up_blade) - half_blade * wide * (1.0 - 0.8 * up_blade) * abs(leans);
 		world += side * (leans < 0.0 ? -1.0 : 1.0) * max(broad, 0.0);
 	}
 	VERTEX = (VIEW_MATRIX * vec4(world, 1.0)).xyz;
