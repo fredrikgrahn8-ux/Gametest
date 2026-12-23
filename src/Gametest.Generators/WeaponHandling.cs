@@ -55,7 +55,7 @@ public sealed record WeaponHandling
 
     /// <summary>
     /// Where the forearms are, pose by pose. They were read off the figure in the bench's hands, whose check (<c>--hands-check</c>) prints how far from here the elbows are: some 10 mm in
-    /// the usual measures, and never more than 50 in any.
+    /// the usual measures, and never more than 60 in any. They are that figure's, and another body's have to be read off anew.
     /// </summary>
     public IReadOnlyList<ForearmPose> Forearms { get; init; } =
     [
