@@ -23,7 +23,8 @@ internal sealed class PlaceGround : IDrawnGround, IDisposable
     // The shader has room for so many; the last is the figure's.
     private const int MostStanding = 4;
 
-    private readonly HighlandMesh form;
+    private readonly IHighlandLie form;
+    private readonly IReadOnlyList<HighlandPatch> patches;
     private readonly List<(MeshInstance3D Instance, ArrayMesh Mesh)> pieces = [];
     private readonly ShaderMaterial surface;
     private readonly ShaderMaterial gathered;
@@ -36,8 +37,14 @@ internal sealed class PlaceGround : IDrawnGround, IDisposable
     /// <param name="maps">What all of the place's shaders read; it is the caller's.</param>
     /// <param name="chance">The noise of worn things, for the plain sand; it is the caller's.</param>
     public PlaceGround(Node parent, HighlandMesh form, PlaceMaps maps, ImageTexture3D chance)
+        : this(parent, form.Patches, form, maps, chance)
     {
-        this.form = form;
+    }
+
+    /// <summary>The same for any ground, whose pieces are these and which lies so.</summary>
+    public PlaceGround(Node parent, IReadOnlyList<HighlandPatch> patches, IHighlandLie form, PlaceMaps maps, ImageTexture3D chance)
+    {
+        (this.form, this.patches) = (form, patches);
         surface = new ShaderMaterial { Shader = WornSurfaces.ShaderAt(ShaderPath) };
         surface.SetShaderParameter("colours", Loaded(ColoursPath));
         surface.SetShaderParameter("forms", Loaded(FormsPath));
@@ -47,7 +54,7 @@ internal sealed class PlaceGround : IDrawnGround, IDisposable
         maps.GiveTo(gathered);
         sand = new ShaderMaterial { Shader = WornSurfaces.ShaderAt(SandPath) };
         sand.SetShaderParameter("chance", chance);
-        foreach (var patch in form.Patches)
+        foreach (var patch in patches)
         {
             var mesh = MeshAdapter.ToArrayMesh(patch.Mesh, patch.Traits);
             var piece = new MeshInstance3D
@@ -62,7 +69,7 @@ internal sealed class PlaceGround : IDrawnGround, IDisposable
     }
 
     /// <summary>How many triangles all of it has.</summary>
-    public int Triangles => form.Patches.Sum(p => p.Mesh.Indices.Length / 3);
+    public int Triangles => patches.Sum(p => p.Mesh.Indices.Length / 3);
 
     /// <summary>What the earth is drawn with that has gathered on things.</summary>
     public Material Gathered { get; private set; } = null!;
