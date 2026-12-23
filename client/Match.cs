@@ -574,6 +574,7 @@ public partial class Match : Node3D
         childStartedAtMs = Time.GetTicksMsec();
         WatchChild();
 
+        AddSound();
         connection = new Connection(address);
         connection.Connected += OnConnected;
         connection.Refused += OnRefused;
