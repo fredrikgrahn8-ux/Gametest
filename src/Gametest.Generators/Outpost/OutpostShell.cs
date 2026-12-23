@@ -135,8 +135,6 @@ internal sealed partial class OutpostShell(int level, Func<double, double, doubl
     private void LathedSides(IReadOnlyList<Vector3> line, IReadOnlyList<float> radii, OutpostStuff stuff, int sides, float own, bool isInside)
     {
         bodies++;
-        // What a machine has laid lies in rings, one on the other: there U goes round.
-        var isLaid = stuff == OutpostStuff.Printed;
         var way = Vector3.Normalize(line[1] - line[0]);
         var right = Vector3.Normalize(Vector3.Cross(Math.Abs(way.Y) > 0.9f ? Vector3.UnitX : Vector3.UnitY, way));
         var gone = 0f;
@@ -147,18 +145,10 @@ internal sealed partial class OutpostShell(int level, Func<double, double, doubl
             right = Vector3.Normalize(right - (Vector3.Dot(right, next) * next));
             var over = Vector3.Cross(next, right);
             gone += i > 0 ? Vector3.Distance(line[i], line[i - 1]) : 0;
-            var ring = positions.Count / 3;
             // Where it grows wider its side faces back, and where it narrows, ahead.
             var (last, ahead) = (Math.Max(i - 1, 0), Math.Min(i + 1, line.Count - 1));
             var (goes, grows) = (Vector3.Distance(line[last], line[ahead]), radii[ahead] - radii[last]);
-            var facing = isInside ? -1 : 1;
-            for (var k = 0; k <= sides; k++)
-            {
-                var (sin, cos) = MathF.SinCos(MathF.Tau * k / sides);
-                var outward = (cos * right) + (sin * over);
-                var round = MathF.Tau * radii[i] * k / sides;
-                Point(line[i] + (radii[i] * outward), facing * Vector3.Normalize((goes * outward) - (grows * next)), isLaid ? Vector3.Cross(next, outward) : next, isLaid ? new Vector2(round, gone) : new Vector2(gone, round), stuff, own, 0.2f);
-            }
+            var ring = Ring((line[i], next, right, over), (radii[i], goes, grows, gone), (stuff, own), sides, isInside);
 
             for (var k = 0; k < sides && before >= 0; k++)
             {
@@ -167,6 +157,24 @@ internal sealed partial class OutpostShell(int level, Func<double, double, doubl
 
             before = ring;
         }
+    }
+
+    /// <summary>One ring of what is lathed: its points, turned as its side is there. What a machine has laid lies in rings, one on the other: there U goes round.</summary>
+    /// <returns>The first of them.</returns>
+    private int Ring((Vector3 Middle, Vector3 Next, Vector3 Right, Vector3 Over) at, (float Radius, float Goes, float Grows, float Gone) is_, (OutpostStuff Stuff, float Chance) of, int sides, bool isInside)
+    {
+        var first = positions.Count / 3;
+        var isLaid = of.Stuff == OutpostStuff.Printed;
+        var facing = isInside ? -1 : 1;
+        for (var k = 0; k <= sides; k++)
+        {
+            var (sin, cos) = MathF.SinCos(MathF.Tau * k / sides);
+            var outward = (cos * at.Right) + (sin * at.Over);
+            var round = MathF.Tau * is_.Radius * k / sides;
+            Point(at.Middle + (is_.Radius * outward), facing * Vector3.Normalize((is_.Goes * outward) - (is_.Grows * at.Next)), isLaid ? Vector3.Cross(at.Next, outward) : at.Next, isLaid ? new Vector2(round, is_.Gone) : new Vector2(is_.Gone, round), of.Stuff, of.Chance, 0.2f);
+        }
+
+        return first;
     }
 
     /// <summary>A flat piece with these corners, counter-clockwise from its front; its U goes from the first to the second.</summary>

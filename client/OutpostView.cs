@@ -66,13 +66,13 @@ public partial class OutpostView : Node3D
     }
 
     /// <summary>
-    /// The places have their forms and the boxes are not seen, but their words are; and the line round the town is seen past grass that is so high and lit by so much. The bank has no form yet: its box is seen always.
+    /// The places have their forms and the boxes are not seen, but their words are; and the line round the town is seen past grass that is so high and lit by so much.
     /// </summary>
     internal void ShowForms(bool have, float grassMetres, float lit)
     {
-        foreach (var (place, box) in boxes)
+        foreach (var box in boxes.Values)
         {
-            box.Layers = have && place != OutpostPlace.Bank ? 0u : 1u;
+            box.Layers = have ? 0u : 1u;
         }
 
         if (!grassMetres.Equals(seenOver))

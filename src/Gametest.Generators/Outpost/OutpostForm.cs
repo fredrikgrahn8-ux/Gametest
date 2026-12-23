@@ -57,6 +57,7 @@ public sealed partial class OutpostForm
         form.Depot();
         form.BunkSouth();
         form.BunkNorth();
+        form.Bank();
         form.Shed();
         form.Mast();
         form.Gate();

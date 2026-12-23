@@ -1,6 +1,7 @@
-# The outpost's four places, for whoever joins the rules to what is seen: whole centimetres from the town's middle, which is at -185000, 33000 in the rules' own.
+# The outpost's five places, for whoever joins the rules to what is seen: whole centimetres from the town's middle, which is at -185000, 33000 in the rules' own.
 # place	east_cm	north_cm	reach_cm	faces_east	faces_north
 board	3000	-1500	300	0	1
 counter	-500	1500	300	0	1
 locker	-1500	-2000	300	-1	0
 gate	5400	-2400	300	1	0
+bank	1500	3000	300	0	1

@@ -14,18 +14,19 @@ public sealed partial class OutpostForm
     private static readonly float[] BellHoops = [0.36f, 0.74f, 1.12f, 1.5f];
     private static readonly (float From, float To, float Low, float High, float Chance)[] ShoulderPatches = [(4.15f, 5.3f, 0.12f, 0.66f, 0.75f), (-0.9f, -0.15f, 0.35f, 1.3f, 0.5f)];
 
+    // Each engine's place on the hull, which way is out there, whether it was sold, and to which side it leans. North of the middle and south of it they hang as far in.
+    private static readonly (Vector3 At, float Out, bool IsSold, int Side)[] EnginePlaces =
+    [
+        (new(0, EngineUp, EngineIn), -1, true, 1), (new(16, EngineUp, EngineIn), 1, false, -1), (new(0, EngineUp, 8.4f - EngineIn), -1, false, -1), (new(16, EngineUp, 8.4f - EngineIn), 1, false, 1),
+    ];
+
     /// <summary>The four engines, out on arms at the lander's corners so that their gas should go clear of it. The one in the south-west was sold: there the arm holds nothing.</summary>
     private static void Engines(OutpostShell s)
     {
-        foreach (var isNorth in new[] { false, true })
+        foreach (var (at, out_, isSold, side) in EnginePlaces)
         {
-            foreach (var isEast in new[] { false, true })
-            {
-                var (x, z) = (isEast ? 16f : 0f, isNorth ? 8.4f - EngineIn : EngineIn);
-                // Its own frame: x out from the hull's end, z out from its side, or in.
-                var out_ = isEast ? 1 : -1;
-                OutpostKit.In(s, new Matrix4x4(out_, 0, 0, 0, 0, 1, 0, 0, 0, 0, out_, 0, x, EngineUp, z, 1) * s.Frame, () => EngineArm(s, !isNorth && !isEast, isNorth == isEast ? 1 : -1));
-            }
+            // Its own frame: x out from the hull's end, z out from its side, or in.
+            OutpostKit.In(s, new Matrix4x4(out_, 0, 0, 0, 0, 1, 0, 0, 0, 0, out_, 0, at.X, at.Y, at.Z, 1) * s.Frame, () => EngineArm(s, isSold, side));
         }
     }
 
