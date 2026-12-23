@@ -323,6 +323,17 @@ public sealed class CellHost
 
         LogWork();
 
+        // What a member's ore or cells came to since it was last told, whatever changed them: a lift, a deal, the ledger.
+        foreach (var (playerId, message) in cell.HoldingsToTell())
+        {
+            toPlayers.Add((playerId, true, message));
+        }
+
+        foreach (var (playerId, message) in cell.OutpostToTell())
+        {
+            toPlayers.Add((playerId, true, message));
+        }
+
         SendWorld(turn, toPlayers);
 
         // The report goes out before the hand-overs. A hand-over is sent only after the world module has accepted (and
@@ -444,12 +455,23 @@ public sealed class CellHost
                 }
 
                 // And a take of ore by the hands that lifted it; refused, what they hold is not taken back (Ruling 4).
-                if (cell.SettleTake(reply.Key, outcome, resent) is { } taken)
+                // A Duplicate is the same take booked before, by a server that fell after it.
+                if (cell.SettleTake(reply.Key, outcome) is { } taken)
                 {
-                    thing = true;
+                    thing = outcome != BookOutcome.Duplicate;
                     if (oreBooked)
                     {
                         log.WriteLine(JobText.TakeBookedLine(taken));
+                    }
+                }
+
+                if (cell.SettleDeal(reply.Key, outcome, turn, resent) is { } settled)
+                {
+                    thing = true;
+                    toPlayers.Add((settled.PlayerId, true, settled.Message));
+                    if (oreBooked)
+                    {
+                        log.WriteLine(OutpostText.LogLine(settled.PlayerId, settled.Message));
                     }
                 }
 
@@ -694,11 +716,27 @@ public sealed class CellHost
         else if (action == ThingAction.Ignored && hold.HandOverOf(playerId) is { } held)
         {
             // Released and waiting for its hand-over to go: it is no member here, and its crates go with the hand-over.
-            toPlayers.Add((playerId, true, cell.BackpackWith(held.Carried, ThingRefusal.NotFree)));
+            toPlayers.Add((playerId, true, cell.BackpackWith(held.Carried, ThingRefusal.NotFree) with { Ore = held.Ore, CellsWh = held.CellsWh }));
         }
         else if (action.Refusal != ThingRefusal.None && cell.BackpackOf(playerId, action.Refusal) is { } refused)
         {
             toPlayers.Add((playerId, true, refused));
+        }
+    }
+
+    /// <summary>
+    /// A press at the outpost: its booking goes into the outbox, to be sent this turn and again until answered; what is told
+    /// instead goes to the player at once.
+    /// </summary>
+    private void Deal(int playerId, (BookRequest? Booking, Told? Told) deal, List<(int PlayerId, bool Reliable, IMessage Message)> toPlayers)
+    {
+        if (deal.Booking is { } booking)
+        {
+            bookings.Add(booking, bookingClock.ElapsedMilliseconds);
+        }
+        else if (deal.Told is { } told)
+        {
+            toPlayers.Add((playerId, true, told));
         }
     }
 
@@ -750,6 +788,16 @@ public sealed class CellHost
                 bookings.Add(ThingBookings.FillSilo(), now);
                 await log.WriteLineAsync($"fills the silo with {Silo.Ore.ToString(CultureInfo.InvariantCulture)} ore in the ledger").ConfigureAwait(false);
             }
+
+            if (cell.Outpost)
+            {
+                foreach (var booking in OutpostBookings.AtStart())
+                {
+                    bookings.Add(booking, now);
+                }
+
+                await log.WriteLineAsync($"the buyer starts with {OutpostText.Cells(Gametest.Logic.Outposts.Buyer.TreasuryWh)} in the ledger").ConfigureAwait(false);
+            }
         }
 
         if (LedgerTrial)
@@ -771,7 +819,7 @@ public sealed class CellHost
         }
 
         // The ore the lifting hands took this turn, after the losses, one booking each.
-        foreach (var take in cell.OreTakes(turn, server, fence))
+        foreach (var take in cell.OreTakes(turn))
         {
             bookings.Add(take, now);
         }
@@ -842,7 +890,7 @@ public sealed class CellHost
 
         try
         {
-            await nats.PublishAsync(Subjects.EconomyThings, Codec.EncodeInternal(new ThingsRequest()), replyTo: inbox.ThingsSubject(turn), cancellationToken: cancellation).ConfigureAwait(false);
+            await nats.PublishAsync(Subjects.EconomyThings, Codec.EncodeInternal(new ThingsRequest(cell.AsksHoldings)), replyTo: inbox.ThingsSubject(turn), cancellationToken: cancellation).ConfigureAwait(false);
         }
         catch (NatsException)
         {
@@ -1296,7 +1344,7 @@ public sealed class CellHost
 
                 break;
             case IncomingKind.State:
-                // Everything a client sends comes on this subject: its states, and Mark, ClearMark, Fire, PickUp, PutDown, GiveThing, PlaceThing, UseAbility and DoSafely.
+                // Everything a client sends comes on this subject: its states, and Mark, ClearMark, Fire, PickUp, PutDown, GiveThing, PlaceThing, UseAbility, DoSafely and SellOre.
                 if (TryDecodeEnvelope(item.Data) is { } envelope && TryDecodeFromClient(envelope.Payload) is { } fromClient)
                 {
                     // The route still leads here: a hand-over kept for the player is not yet known to be adopted.
@@ -1396,6 +1444,10 @@ public sealed class CellHost
                                 }
                             }
                         }
+                    }
+                    else if (fromClient is SellOre)
+                    {
+                        Deal(envelope.PlayerId, cell.TrySell(envelope.PlayerId, new BookedBy(server, fence), turn), toPlayers);
                     }
                     else if (fromClient is DoSafely ask)
                     {
@@ -1548,6 +1600,10 @@ public sealed class CellHost
         toPlayers.Add((playerId, true, welcome));
         AddTestInfo(playerId, toPlayers);
         AddBackpack(playerId, toPlayers);
+        if (preset.StartOre > 0)
+        {
+            bookings.Add(OutpostBookings.StartOre(playerId, preset.StartOre), bookingClock.ElapsedMilliseconds);
+        }
     }
 
     private void Adopt(

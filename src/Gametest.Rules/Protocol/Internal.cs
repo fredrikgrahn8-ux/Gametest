@@ -86,7 +86,9 @@ public sealed record HandOver(
     int[]? Carried = null,
     int[]? ChargesWh = null,
     int[]? DrawnWh = null,
-    byte[]? Places = null) : IInternalMessage
+    byte[]? Places = null,
+    int Ore = 0,
+    long CellsWh = 0) : IInternalMessage
 {
     /// <summary>The ids of the crates the player carries; none from a server from before the things.</summary>
     [Key(9)]
@@ -104,6 +106,14 @@ public sealed record HandOver(
     [Key(12)]
     public byte[] Places { get; init; } = Places ?? [];
 
+    /// <summary>The ore the player carries, as this server last knew the ledger; 0 from an older server.</summary>
+    [Key(13)]
+    public int Ore { get; init; } = Ore;
+
+    /// <summary>The player's cells in Wh, as this server last knew the ledger; 0 from an older server.</summary>
+    [Key(14)]
+    public long CellsWh { get; init; } = CellsWh;
+
     public bool IsValid() =>
         PlayerId > 0 && HelmetByte.IsValid(Helmet) && ConditionBytes.IsValid(Suit, Body) && Carried is not null
         && ChargesWh is not null && DrawnWh is not null
@@ -111,7 +121,8 @@ public sealed record HandOver(
         && (DrawnWh.Length == 0 || DrawnWh.Length == Carried.Length)
         && ChargesWh.All(w => w >= 0) && DrawnWh.All(w => w >= 0)
         && Places is not null && (Places.Length == 0 || Places.Length == Carried.Length)
-        && Places.All(p => p <= Gametest.Logic.Things.GearPlaces.Count) && Places.Where(p => p != 0).Distinct().Count() == Places.Count(p => p != 0);
+        && Places.All(p => p <= Gametest.Logic.Things.GearPlaces.Count) && Places.Where(p => p != 0).Distinct().Count() == Places.Count(p => p != 0)
+        && Ore is >= 0 and <= Gametest.Logic.Outposts.Ore.MostCarried && CellsWh >= 0;
 
     /// <summary>Equal when every field is, the carried ids in the same order.</summary>
     public bool Equals(HandOver? other) =>
@@ -128,9 +139,11 @@ public sealed record HandOver(
         && Carried.SequenceEqual(other.Carried)
         && ChargesWh.SequenceEqual(other.ChargesWh)
         && DrawnWh.SequenceEqual(other.DrawnWh)
-        && Places.SequenceEqual(other.Places);
+        && Places.SequenceEqual(other.Places)
+        && Ore == other.Ore
+        && CellsWh == other.CellsWh;
 
-    public override int GetHashCode() => HashCode.Combine(PlayerId, State, LastTurn, Fence, Place, Helmet, (Suit, Body, ShotTurn), (Carried.Length, ChargesWh.Length, DrawnWh.Length, Places.Length));
+    public override int GetHashCode() => HashCode.Combine(PlayerId, State, LastTurn, Fence, Place, Helmet, (Suit, Body, ShotTurn), (Carried.Length, ChargesWh.Length, DrawnWh.Length, Places.Length, Ore, CellsWh));
 }
 
 /// <summary>A <see cref="Condition"/> as it travels: the suit and the body as bytes.</summary>
@@ -333,7 +346,8 @@ public sealed record OwnedReply(
 
 /// <summary>
 /// Cell server to economy service, request: book this transfer once, whatever the key has seen before. The asset is
-/// cells unless a thing is named; a thing booked to the ground lies at XCm, ZCm.
+/// cells unless a thing is named; a thing booked to the ground lies at XCm, ZCm. <paramref name="And"/> is what else moves
+/// under the same key, all of it or none; none from an older sender.
 /// </summary>
 [MessagePackObject]
 public sealed record BookRequest(
@@ -346,12 +360,26 @@ public sealed record BookRequest(
     [property: Key(6)] int XCm = 0,
     [property: Key(7)] int ZCm = 0,
     [property: Key(8)] int Server = 0,
-    [property: Key(9)] long Fence = 0) : IInternalMessage
+    [property: Key(9)] long Fence = 0,
+    BookLeg[]? And = null) : IInternalMessage
 {
+    /// <summary>The further legs of the booking.</summary>
+    [Key(10)]
+    public BookLeg[] And { get; init; } = And ?? [];
+
     // The ledger's own rules (key length, amount, names, asset) answer Invalid; here only a request that cannot be read is refused.
     // Server is the sending cell server (0 for none) and Fence its number, which the ledger checks against the fence book.
-    public bool IsValid() => !string.IsNullOrEmpty(Key) && From is not null && To is not null && Reason is not null && Asset is not null && Server >= 0;
+    public bool IsValid() => !string.IsNullOrEmpty(Key) && From is not null && To is not null && Reason is not null && Asset is not null && Server >= 0
+        && And is not null && And.All(l => l is { From: not null, To: not null, Asset: not null });
 }
+
+/// <summary>One further movement under a booking's key.</summary>
+[MessagePackObject]
+public sealed record BookLeg(
+    [property: Key(0)] string From,
+    [property: Key(1)] string To,
+    [property: Key(2)] long Amount,
+    [property: Key(3)] string Asset);
 
 /// <summary>Economy service to cell server: what came of the transfer with this key, a <see cref="Gametest.Logic.Ledger.BookOutcome"/> as a byte.</summary>
 [MessagePackObject]
@@ -380,9 +408,12 @@ public sealed record LedgerSumReply(
     public bool IsValid() => Sourced >= 0 && Sunk >= 0 && Transfers >= 0;
 }
 
-/// <summary>Cell server or bot check to economy service, request: who holds each thing, and where those on the ground lie.</summary>
+/// <summary>
+/// Cell server or bot check to economy service, request: who holds each thing, and where those on the ground lie; with
+/// <paramref name="Holdings"/> also what each player and each actor holds of cells and ore.
+/// </summary>
 [MessagePackObject]
-public sealed record ThingsRequest : IInternalMessage
+public sealed record ThingsRequest([property: Key(0)] bool Holdings = false) : IInternalMessage
 {
     public bool IsValid() => true;
 }
@@ -396,9 +427,22 @@ public sealed record ThingOwner(
     [property: Key(3)] int ZCm,
     [property: Key(4)] long? ChargeWh = null);
 
-/// <summary>Economy service to the asker: every thing a player or the ground holds now, in asset order.</summary>
+/// <summary>What an account holds of a counted asset.</summary>
 [MessagePackObject]
-public sealed record ThingsReply([property: Key(0)] ThingOwner[] Things) : IInternalMessage
+public sealed record HoldingNow(
+    [property: Key(0)] string Account,
+    [property: Key(1)] string Asset,
+    [property: Key(2)] long Amount);
+
+/// <summary>
+/// Economy service to the asker: every thing a player or the ground holds now, in asset order, and when asked for what
+/// each player and each actor holds of cells and ore (an account not listed holds none); null when not asked for.
+/// </summary>
+[MessagePackObject]
+public sealed record ThingsReply(
+    [property: Key(0)] ThingOwner[] Things,
+    [property: Key(1)] HoldingNow[]? Holdings = null) : IInternalMessage
 {
-    public bool IsValid() => Things is not null && Things.All(t => t is { Asset: not null, Owner: not null });
+    public bool IsValid() => Things is not null && Things.All(t => t is { Asset: not null, Owner: not null })
+        && (Holdings is null || Holdings.All(h => h is { Account: not null, Asset: not null, Amount: >= 0 }));
 }

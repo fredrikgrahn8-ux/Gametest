@@ -90,7 +90,7 @@ public static class Verdict
 
     /// <summary>
     /// The lines the bot check prints: the three counts, the figures (with <c>no floors yet</c> when there are none),
-    /// the two ledger lines, the things line, the cells line, the burned line, the saved line (when the saves were read), and <c>bot check: green</c> or <c>bot check: red: </c> with the reasons, joined by semicolons.
+    /// the two ledger lines, the ore line (when any ore was booked), the things line, the cells line, the burned line, the saved line (when the saves were read), and <c>bot check: green</c> or <c>bot check: red: </c> with the reasons, joined by semicolons.
     /// </summary>
     public static IReadOnlyList<string> Lines(Counts counts, Figures figures, Floors? floors, LedgerCounts ledger, SavedCounts? saved = null, MeasurementSix? six = null, MeasurementFive? five = null)
     {
@@ -109,6 +109,11 @@ public static class Verdict
             var sum = ledger.Sum;
             lines.Add(Invariant($"bot check: ledger: transfers {sum.Transfers}, duplicates refused {ledger.Duplicates}, refused {ledger.Refused}"));
             lines.Add(Invariant($"bot check: ledger: exists {sum.Exists} = sourced {sum.Sourced} - sunk {sum.Sunk}, ") + (sum.Holds ? "holds" : "off"));
+            if (ledger.Ore.Transfers > 0)
+            {
+                lines.Add(Invariant($"bot check: ore: exists {ledger.Ore.Exists} = sourced {ledger.Ore.Sourced} - sunk {ledger.Ore.Sunk}, ") + (ledger.Ore.Holds ? "holds" : "off"));
+            }
+
             lines.Add(Invariant($"bot check: things: crates {ledger.ThingsMade}, picked up {ledger.ThingsPickedUp}, given {ledger.ThingsGiven}, put down {ledger.ThingsPutDown}"));
             lines.Add(Invariant($"bot check: cells: things charged {ledger.ThingsCharged}, holding {ledger.ChargeWh} Wh, in things never made {ledger.ChargeInNothing}"));
             lines.Add(Invariant(
@@ -210,6 +215,11 @@ public static class Verdict
         if (!ledger.Sum.Holds)
         {
             reasons.Add("ledger sum off");
+        }
+
+        if (!ledger.Ore.Holds)
+        {
+            reasons.Add("ore sum off");
         }
 
         if (ledger.OneSided != 0)

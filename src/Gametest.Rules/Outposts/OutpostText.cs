@@ -1,3 +1,4 @@
+using System.Globalization;
 using Gametest.Logic.Outposts;
 using Gametest.Rules.Protocol;
 
@@ -47,7 +48,88 @@ public static class OutpostText
         return (ToldWhat)told.What switch
         {
             ToldWhat.NoShotsInTown => "no shots in town",
+            ToldWhat.OutOfReach => "too far away: come closer",
+            ToldWhat.OneAtATime => "one deal at a time: wait a moment",
+            ToldWhat.NoOre => "you carry no ore",
+            ToldWhat.BuyerIsOut => "the buyer has no cells left: she does not buy",
+            ToldWhat.Sold => Said($"sold {told.Ore} ore for {Cells(told.Wh)}"),
+            ToldWhat.LedgerSaidNo => "nothing changed hands: try again",
             _ => "",
         };
     }
+
+    /// <summary>
+    /// Some cells in words: "6.0 cells", "5.5 cells", "3.47 cells". One cell is 1000 Wh; two decimals, rounded half up, and
+    /// the second left out when it is 0.
+    /// </summary>
+    /// <param name="wh">The watt-hours, 0 or more.</param>
+    /// <returns>The words.</returns>
+    public static string Cells(long wh)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(wh);
+        var hundredths = (wh + 5) / 10;
+        var second = hundredths % 10;
+        return Said($"{hundredths / 100}.{hundredths / 10 % 10}{(second == 0 ? "" : second.ToString(CultureInfo.InvariantCulture))} cells");
+    }
+
+    /// <summary>What the player has of ore and cells: "ore 450, 18.0 kg", "6.0 cells", or both with a comma; empty for neither.</summary>
+    /// <param name="ore">The ore carried, 0 or more.</param>
+    /// <param name="cellsWh">The cells in Wh, 0 or more.</param>
+    /// <returns>The line.</returns>
+    public static string PurseLine(int ore, long cellsWh)
+    {
+        var tenths = (Ore.WeightG(ore) + 50) / 100;
+        var carried = ore > 0 ? Said($"ore {ore}, {tenths / 10}.{tenths % 10} kg") : "";
+        var owned = cellsWh > 0 ? Cells(cellsWh) : "";
+        return carried.Length > 0 && owned.Length > 0 ? $"{carried}, {owned}" : carried + owned;
+    }
+
+    /// <summary>
+    /// What stands at a place a hand reaches, for the player: a title, what there is to know, and last what E does now. Empty
+    /// for no place, and until the server has told of the outpost.
+    /// </summary>
+    /// <param name="place">The place (<see cref="Gametest.Logic.Outposts.Outpost.Nearest"/>).</param>
+    /// <param name="now">The newest of the outpost, or null.</param>
+    /// <param name="ore">The ore the player carries.</param>
+    /// <returns>The lines, top to bottom.</returns>
+    public static IReadOnlyList<string> Card(OutpostPlace place, OutpostNow? now, int ore) =>
+        now is null ? []
+        : place switch
+        {
+            OutpostPlace.Counter => Counter(now, ore),
+            _ => [],
+        };
+
+    /// <summary>What a press of E asks the server for at a place.</summary>
+    /// <param name="place">The place in reach.</param>
+    /// <returns>The message, or null where a press is not the outpost's.</returns>
+    public static IMessage? Press(OutpostPlace place) => place switch
+    {
+        OutpostPlace.Counter => new SellOre(),
+        _ => null,
+    };
+
+    /// <summary>The log line of a deal that was booked.</summary>
+    /// <param name="playerId">The player.</param>
+    /// <param name="told">What the player is told.</param>
+    /// <returns>The line.</returns>
+    public static string LogLine(int playerId, Told told) => Said($"outpost: player {playerId} {Line(told)}");
+
+    private static IReadOnlyList<string> Counter(OutpostNow now, int ore)
+    {
+        var (buys, wh) = Buyer.Buys(ore, now.TreasuryWh, now.StoreOre);
+        return
+        [
+            Said($"THE BUYER gives {now.PriceWh} Wh for one ore"),
+            now.StoreOre < 1
+                ? Said($"because her store is empty; she gives {Buyer.LessPerHundredWh} less for each {Ore.MostPerWeighing} she gets")
+                : Said($"because she has {now.StoreOre} ore lying already: {Buyer.LessPerHundredWh} less for each full {Ore.MostPerWeighing}"),
+            Said($"her cells: {Cells(now.TreasuryWh)}"),
+            now.TreasuryWh < now.PriceWh ? "her cells are gone: she does not buy"
+                : ore < 1 ? "you carry no ore"
+                : Said($"E: sell {buys} ore for {Cells(wh)}"),
+        ];
+    }
+
+    private static string Said(FormattableString words) => words.ToString(CultureInfo.InvariantCulture);
 }

@@ -560,4 +560,58 @@ public class LedgerCountsTests
         Assert.Equal(0, after.BalancesDiffer);
         Assert.Equal(0, after.OneSided);
     }
+
+    // A sale: ore one way, cells the other, under one key.
+    private static (List<LedgerEntryRow> Entries, List<LedgerTransferRow> Transfers, List<LedgerBalanceRow> Balances) Sale() =>
+    (
+        [
+            new("fill", "source:world-ore", -100, "ore"), new("fill", "player:1", 100, "ore"),
+            new("capital", "source:world-capital", -50), new("capital", "actor:buyer", 50),
+            new("sell", "player:1", -30, "ore"), new("sell", "actor:buyer", 30, "ore"),
+            new("sell", "actor:buyer", -20), new("sell", "player:1", 20),
+        ],
+        [
+            new("fill", "source:world-ore", "player:1", 100, "ore"), new("capital", "source:world-capital", "actor:buyer", 50),
+            new("sell", "player:1", "actor:buyer", 30, "ore"), new("sell", "actor:buyer", "player:1", 20),
+        ],
+        [
+            new("source:world-ore", -100, "ore"), new("source:world-capital", -50), new("player:1", 70, "ore"),
+            new("actor:buyer", 30, "ore"), new("actor:buyer", 30), new("player:1", 20),
+        ]);
+
+    [Fact]
+    public void ASaleOfTwoLegsIsWholeAndTheOreIsCountedApart()
+    {
+        var (entries, transfers, balances) = Sale();
+
+        var counts = LedgerCounts.Count(entries, transfers, balances, 1, 0);
+
+        Assert.Equal((0, 0, 0), (counts.OneSided, counts.BalancesDiffer, counts.OutOfBounds));
+        Assert.Equal(new Gametest.Logic.Ledger.LedgerSum(50, 50, 0, 2), counts.Sum);
+        Assert.Equal(new Gametest.Logic.Ledger.LedgerSum(100, 100, 0, 2), counts.Ore);
+    }
+
+    [Fact]
+    public void ASaleWithOneLegMissingIsCaught()
+    {
+        var (entries, transfers, balances) = Sale();
+        entries.RemoveRange(6, 2);
+
+        var counts = LedgerCounts.Count(entries, transfers, balances, 1, 0);
+
+        Assert.Equal(1, counts.OneSided);
+        Assert.True(counts.BalancesDiffer > 0);
+    }
+
+    [Fact]
+    public void OreThatNoSourceGaveIsCaught()
+    {
+        var (entries, transfers, balances) = Sale();
+        balances[2] = new("player:1", 170, "ore");
+
+        var counts = LedgerCounts.Count(entries, transfers, balances, 1, 0);
+
+        Assert.False(counts.Ore.Holds);
+        Assert.True(counts.Sum.Holds);
+    }
 }

@@ -30,7 +30,10 @@ public sealed class EconomyModule(ILedgerStore ledger, TextWriter? log = null) :
                 return null;
             }
 
-            var transfer = new Transfer(request.Key, request.From, request.To, request.Amount, request.Reason, request.Asset);
+            var transfer = new Transfer(request.Key, request.From, request.To, request.Amount, request.Reason, request.Asset)
+            {
+                And = [.. request.And.Select(l => new TransferLeg(l.From, l.To, l.Amount, l.Asset))],
+            };
             var by = new BookedBy(request.Server, request.Fence);
             BookOutcome outcome;
             if (guard.Admits(request.Server, request.Fence, "a booking"))
@@ -52,10 +55,13 @@ public sealed class EconomyModule(ILedgerStore ledger, TextWriter? log = null) :
             return Codec.EncodeInternal(new LedgerSumReply(sum.Exists, sum.Sourced, sum.Sunk, sum.Transfers));
         }
 
-        if (subject == Subjects.EconomyThings && Codec.TryDecodeInternal<ThingsRequest>(payload) is not null)
+        if (subject == Subjects.EconomyThings && Codec.TryDecodeInternal<ThingsRequest>(payload) is { } asked)
         {
             var things = await ledger.ThingsAsync(cancellationToken).ConfigureAwait(false);
-            return Codec.EncodeInternal(new ThingsReply([.. things.Select(t => new ThingOwner(t.Asset, t.Owner, t.XCm, t.ZCm, t.ChargeWh))]));
+            HoldingNow[]? holdings = asked.Holdings
+                ? [.. (await ledger.HoldingsAsync(cancellationToken).ConfigureAwait(false)).Select(h => new HoldingNow(h.Account, h.Asset, h.Amount))]
+                : null;
+            return Codec.EncodeInternal(new ThingsReply([.. things.Select(t => new ThingOwner(t.Asset, t.Owner, t.XCm, t.ZCm, t.ChargeWh))], holdings));
         }
 
         return null;

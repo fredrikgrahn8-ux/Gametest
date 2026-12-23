@@ -28,6 +28,9 @@ public interface ILedgerStore
 
     /// <summary>Every thing a player or the ground holds now, in asset order.</summary>
     Task<IReadOnlyList<ThingHolding>> ThingsAsync(CancellationToken cancellationToken);
+
+    /// <summary>What each player and each actor holds of cells and of ore, 0 left out, as <see cref="LedgerBook.Holdings"/>.</summary>
+    Task<IReadOnlyList<LedgerHolding>> HoldingsAsync(CancellationToken cancellationToken);
 }
 
 /// <summary>The cell server that sent a booking and its fencing number; <see cref="None"/> for a booking from no cell server.</summary>

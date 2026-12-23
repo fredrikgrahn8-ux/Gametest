@@ -19,11 +19,14 @@ public enum AccountKind
 
     /// <summary>A thing that holds charge or ore: a holder like a player, never below 0, and it holds only cells or ore.</summary>
     Thing,
+
+    /// <summary>Someone in the world who is not a player, with a treasury and a store of its own: a holder of cells and ore, never below 0.</summary>
+    Actor,
 }
 
-/// <summary>An account, written as <c>player:&lt;id&gt;</c>, <c>source:&lt;name&gt;</c>, <c>sink:&lt;name&gt;</c> <c>ground</c> or <c>thing:&lt;id&gt;</c>.</summary>
+/// <summary>An account, written as <c>player:&lt;id&gt;</c>, <c>source:&lt;name&gt;</c>, <c>sink:&lt;name&gt;</c>, <c>ground</c>, <c>thing:&lt;id&gt;</c> or <c>actor:&lt;name&gt;</c>.</summary>
 /// <param name="Kind">What kind of account it is.</param>
-/// <param name="Name">The player id in digits for a holder, the name for a source or a sink, empty for the ground, the thing id in digits for a thing.</param>
+/// <param name="Name">The player id in digits for a holder, the name for a source, a sink or an actor, empty for the ground, the thing id in digits for a thing.</param>
 public readonly record struct LedgerAccount(AccountKind Kind, string Name)
 {
     /// <summary>The text of the ground's account.</summary>
@@ -33,6 +36,7 @@ public readonly record struct LedgerAccount(AccountKind Kind, string Name)
     private const string SourcePrefix = "source:";
     private const string SinkPrefix = "sink:";
     private const string ThingPrefix = "thing:";
+    private const string ActorPrefix = "actor:";
 
     /// <summary>The text form of a player's account.</summary>
     /// <param name="id">The player id, 0 or more.</param>
@@ -48,8 +52,30 @@ public readonly record struct LedgerAccount(AccountKind Kind, string Name)
         return ThingPrefix + id.ToString(CultureInfo.InvariantCulture);
     }
 
-    /// <summary>Whether the account holds what it has: a player, the ground or a thing, none ever below 0.</summary>
-    public bool IsHolder => Kind is AccountKind.Holder or AccountKind.Ground or AccountKind.Thing;
+    /// <summary>The text form of an actor's account, where its cells and its ore are.</summary>
+    /// <param name="name">The actor's name, one of <see cref="LedgerNames.Actors"/>.</param>
+    /// <returns>The account text.</returns>
+    public static string Actor(string name)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(name);
+        return ActorPrefix + name;
+    }
+
+    /// <summary>Whether the account holds what it has, and is never below 0: every kind but a source and a sink.</summary>
+    public bool IsHolder => Kind is not (AccountKind.Source or AccountKind.Sink);
+
+    /// <summary>
+    /// Whether an account of this kind may give or take an asset: the ground only things; a thing and an actor only cells
+    /// and ore; a player, a source and a sink anything.
+    /// </summary>
+    /// <param name="asset">A valid asset.</param>
+    /// <returns>True when it may.</returns>
+    public bool Takes(string asset) => Kind switch
+    {
+        AccountKind.Ground => LedgerAssets.IsThing(asset),
+        AccountKind.Thing or AccountKind.Actor => !LedgerAssets.IsThing(asset),
+        _ => true,
+    };
 
     /// <summary>Reads an account from its text form.</summary>
     /// <param name="text">The text.</param>
@@ -81,6 +107,12 @@ public readonly record struct LedgerAccount(AccountKind Kind, string Name)
             return true;
         }
 
+        if (TryName(text, ActorPrefix, out var actor))
+        {
+            account = new LedgerAccount(AccountKind.Actor, actor);
+            return true;
+        }
+
         if (TryName(text, SourcePrefix, out var source))
         {
             account = new LedgerAccount(AccountKind.Source, source);
@@ -103,6 +135,7 @@ public readonly record struct LedgerAccount(AccountKind Kind, string Name)
         AccountKind.Source => SourcePrefix + Name,
         AccountKind.Ground => Ground,
         AccountKind.Thing => ThingPrefix + Name,
+        AccountKind.Actor => ActorPrefix + Name,
         _ => SinkPrefix + Name,
     };
 

@@ -21,6 +21,7 @@ public class OutpostPresetTests
 
     [Theory]
     [InlineData("outpost-line")]
+    [InlineData("outpost-sell")]
     public void EachHasTheOutpostOnServerOneAndTheSiloOnServerTwo(string name)
     {
         var preset = Load(name);
@@ -45,6 +46,22 @@ public class OutpostPresetTests
         Assert.Equal(Zone.FreeLand, Outpost.ZoneAt(preset.Places[0].XCm, preset.Places[0].ZCm));
         Assert.Equal(Zone.Town, Outpost.ZoneAt(preset.Places[1].XCm, preset.Places[1].ZCm));
     }
+
+    [Fact]
+    public void TheSaleStartsWithOreInTheHandsNearTheCounter()
+    {
+        var preset = Load("outpost-sell");
+
+        Assert.Equal(450, preset.StartOre);
+        Assert.All(preset.Places, p => Assert.Equal(OutpostPlace.None, Outpost.Nearest(p.XCm, p.ZCm)));
+        Assert.All(preset.Places, p => Assert.InRange(Outpost.Of(OutpostPlace.Counter).ZCm - p.ZCm, 500, 1_000));
+    }
+
+    [Theory]
+    [InlineData("""{ "startOre": 10, "places": [ { "xCm": 0, "zCm": 0, "headingCentiDegrees": 0 } ] }""")]
+    [InlineData("""{ "startOre": 1001, "silo": true, "places": [ { "xCm": 0, "zCm": 0, "headingCentiDegrees": 0 } ] }""")]
+    [InlineData("""{ "startOre": -1, "silo": true, "places": [ { "xCm": 0, "zCm": 0, "headingCentiDegrees": 0 } ] }""")]
+    public void OreIsHandedOutOnlyOfASiloThatHoldsIt(string json) => Assert.Throws<InvalidDataException>(() => Preset.Parse(json));
 
     [Fact]
     public void APresetThatDoesNotSaySoHasNoOutpost() => Assert.False(Load("silo-two").Outpost);

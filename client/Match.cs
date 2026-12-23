@@ -873,7 +873,7 @@ public partial class Match : Node3D
         coarse.Refresh(OwnFeet());
         workSites.Place(OnGround);
         silo.Place(OnGround);
-        outpost.Refresh(OnGround, groundReady, now);
+        outpost.Refresh(OnGround, groundReady, (int)Math.Round(x * 100f), (int)Math.Round(z * 100f));
 
         Hitch(delta);
 
@@ -1642,7 +1642,7 @@ public partial class Match : Node3D
             case AbilityUsed used when welcome is not null:
                 ShowAbilityUsed(used);
                 break;
-            case Told when welcome is not null:
+            case Told or OutpostNow when welcome is not null:
                 outpost.Take(message);
                 break;
             case ServerFigures:
@@ -1841,8 +1841,17 @@ public partial class Match : Node3D
         var pickUpDown = Input.IsActionPressed("pick_up");
         if (pickUpDown && !pickUpWasDown)
         {
-            connection?.SendReliable(new PickUp(ThingPick.NearestCrate(crates.Seen, (int)Math.Round(x * 100f), (int)Math.Round(z * 100f), PickUpReachCm, [.. carried.Select(c => c.Id)])));
-            GD.Print("match: pick up");
+            var (ownX, ownZ) = ((int)Math.Round(x * 100f), (int)Math.Round(z * 100f));
+            if (outpost.Press(ownX, ownZ) is { } asked)
+            {
+                // The nearest thing is a place at the outpost: the key is its.
+                connection?.SendReliable(asked);
+            }
+            else
+            {
+                connection?.SendReliable(new PickUp(ThingPick.NearestCrate(crates.Seen, ownX, ownZ, PickUpReachCm, [.. carried.Select(c => c.Id)])));
+                GD.Print("match: pick up");
+            }
         }
 
         pickUpWasDown = pickUpDown;
@@ -1974,7 +1983,8 @@ public partial class Match : Node3D
         }
 
         // The speed counts everything carried, as the server's CarriedG does; the backpack line only what is in it.
-        carriedG = Backpack.WeightG(measures);
+        carriedG = Backpack.WeightG(measures) + Gametest.Logic.Outposts.Ore.WeightG(now.Ore);
+        outpost.ShowBackpack(now);
         var text = BackpackText.Line(looseMeasures);
         backpackLine.Text = text;
         backpackLine.Visible = text.Length > 0;

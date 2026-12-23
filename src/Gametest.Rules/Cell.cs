@@ -319,7 +319,10 @@ public sealed partial class Cell
 
     // The takes of the last counting Work call and its turn, until OreTakes takes them; then the takes on their way.
     private (uint Turn, List<(int PlayerId, int Ore, bool OneAnchor)> Takes)? unbookedTakes;
-    private readonly Dictionary<string, int> oreTakes = [];
+    private readonly Dictionary<string, (int PlayerId, int Ore)> oreTakes = [];
+
+    // The takes in a silo saved by another server, booked again here: the server may have fallen between lift and booking.
+    private readonly List<(int PlayerId, int Ore)> takesToBookAgain = [];
 
     /// <summary>Whether the last <see cref="TryTakeSiloSave"/> that took a silo did a half step here over.</summary>
     public bool SiloTakeDidOver { get; private set; }
@@ -416,7 +419,13 @@ public sealed partial class Cell
         carried.Clear();
         for (var i = 0; i < saved.Holders.Length; i++)
         {
-            carried[saved.Holders[i]] = (saved.HeldOre[i], saved.OneAnchor[i]);
+            var holder = saved.Holders[i];
+            carried[holder] = (saved.HeldOre[i], saved.OneAnchor[i]);
+            takesToBookAgain.Add((holder, saved.HeldOre[i]));
+            if (members.TryGetValue(holder, out var present))
+            {
+                TakeUpLiftedOre(holder, present);
+            }
         }
 
         siloTaken = true;
@@ -450,6 +459,7 @@ public sealed partial class Cell
         SiloLockLowered = 0;
         SiloOre = Gametest.Logic.Work.Silo.Ore;
         carried.Clear();
+        takesToBookAgain.Clear();
         siloTaken = false;
         SiloTakeDidOver = false;
         foreach (var member in members.Values)
@@ -461,7 +471,7 @@ public sealed partial class Cell
         }
     }
 
-    /// <summary>The ore the player took from the silo in this cell (<see cref="TakesOre"/>); 0 for none.</summary>
+    /// <summary>The ore the player took from the silo in this cell (<see cref="TakesOre"/>), whatever became of it since (<see cref="OreOf"/>); 0 for none.</summary>
     /// <param name="playerId">The player.</param>
     /// <returns>The ore, 0 or more.</returns>
     public int OreCarried(int playerId) => carried.TryGetValue(playerId, out var hold) ? hold.Ore : 0;
@@ -691,6 +701,8 @@ public sealed partial class Cell
                         if (shares[i] >= 1)
                         {
                             carried[lifters[i]] = (OreCarried(lifters[i]) + shares[i], oneAnchor);
+                            members[lifters[i]].Ore += shares[i];
+                            members[lifters[i]].HoldingsAt = turn;
                             taken.Add((lifters[i], shares[i], oneAnchor));
                         }
                     }
@@ -922,23 +934,26 @@ public sealed partial class Cell
     }
 
     /// <summary>
-    /// The bookings of the ore taken in <paramref name="turn"/>: when the last counting <see cref="Work"/> call was of
-    /// that turn, one <see cref="ThingBookings.TakeOre"/> for each of its <see cref="Taken"/>, in order. Each is on its
-    /// way until <see cref="SettleTake"/>. None for another turn, nor twice for one.
+    /// The bookings of the ore taken: first each take of a silo saved by another server (<see cref="TryTakeSiloSave"/>),
+    /// which that server may have fallen before it booked; then, when the last counting <see cref="Work"/> call was of
+    /// <paramref name="turn"/>, one <see cref="ThingBookings.TakeOre"/> for each of its <see cref="Taken"/>, in order. Each
+    /// is on its way until <see cref="SettleTake"/>. None of the turn's for another turn, and nothing twice.
     /// </summary>
-    public IReadOnlyList<BookRequest> OreTakes(uint turn, int server, long fence)
+    public IReadOnlyList<BookRequest> OreTakes(uint turn)
     {
-        if (unbookedTakes is not { } unbooked || unbooked.Turn != turn)
+        List<(int PlayerId, int Ore)> takes = [.. takesToBookAgain];
+        takesToBookAgain.Clear();
+        if (unbookedTakes is { } unbooked && unbooked.Turn == turn)
         {
-            return [];
+            unbookedTakes = null;
+            takes.AddRange(unbooked.Takes.Select(t => (t.PlayerId, t.Ore)));
         }
 
-        unbookedTakes = null;
         List<BookRequest> booked = [];
-        foreach (var (playerId, ore, _) in unbooked.Takes)
+        foreach (var (playerId, ore) in takes)
         {
-            var booking = ThingBookings.TakeOre(playerId, ore, server, fence, turn);
-            oreTakes[booking.Key] = ore;
+            var booking = ThingBookings.TakeOre(playerId, ore);
+            oreTakes[booking.Key] = (playerId, ore);
             booked.Add(booking);
         }
 
@@ -947,18 +962,25 @@ public sealed partial class Cell
 
     /// <summary>
     /// The ledger's answer to a take of ore: the ore when <paramref name="key"/> is a take on its way, which then
-    /// leaves flight; null otherwise, also for a take already settled. A Booked answer, or a Duplicate of a
-    /// <paramref name="resent"/> key, adds the ore to <see cref="OreTakenBooked"/>; any other adds one to
-    /// <see cref="OreTakesRefused"/>. What the hands hold is not taken back either way (Ruling 4).
+    /// leaves flight; null otherwise, also for a take already settled. A Booked answer, or a Duplicate, which is this take
+    /// booked before (its key names only the silo and the player), adds the ore to <see cref="OreTakenBooked"/>; any other
+    /// adds one to <see cref="OreTakesRefused"/>. What the hands hold is not taken back here (Ruling 4): the ledger's next
+    /// answer to what each holds sets it right (<see cref="TakeThings"/>).
     /// </summary>
-    public int? SettleTake(string key, BookOutcome outcome, bool resent = false)
+    public int? SettleTake(string key, BookOutcome outcome)
     {
-        if (key is null || !oreTakes.Remove(key, out var ore))
+        if (key is null || !oreTakes.Remove(key, out var take))
         {
             return null;
         }
 
-        if (outcome == BookOutcome.Booked || (outcome == BookOutcome.Duplicate && resent))
+        var ore = take.Ore;
+        if (members.TryGetValue(take.PlayerId, out var member))
+        {
+            member.HoldingsAt = Turn;
+        }
+
+        if (outcome is BookOutcome.Booked or BookOutcome.Duplicate)
         {
             OreTakenBooked += ore;
         }
@@ -981,7 +1003,7 @@ public sealed partial class Cell
     /// <see cref="JobNow.DisturbanceElsewhere"/>; without it the four keep their defaults.
     /// <see cref="JobNow.Safely"/> says when the member runs it all safely, and <see cref="JobNow.SafelyWhy"/> why its
     /// last ask was refused or its run stopped, until its next accepted ask or turn worked by hand.
-    /// With <see cref="TakesOre"/>, <see cref="JobNow.Carried"/> is the ore the member took (<see cref="OreCarried"/>)
+    /// With <see cref="TakesOre"/>, <see cref="JobNow.Carried"/> is the ore the member carries (<see cref="OreOf"/>)
     /// and <see cref="JobNow.OneAnchor"/> whether it lies on one anchor point; without it the two keep their defaults.
     /// With <see cref="Repairs"/>, <see cref="JobNow.Job"/> is the job now (the repair once it has opened), whose steps,
     /// turns, way, disturbance and steps done are the ones told, and <see cref="JobNow.LockNow"/>,
@@ -1029,7 +1051,7 @@ public sealed partial class Cell
             SideBySide ? cur.DoneSteps : null,
             SideBySide ? (byte)othersOn : (byte)0,
             elsewhere,
-            TakesOre ? OreCarried(playerId) : null,
+            TakesOre ? member.Ore : null,
             TakesOre && carried.TryGetValue(playerId, out var hold) && hold.OneAnchor,
             (byte)JobKindOf(cur),
             Repairs ? SiloLock.Now : null,
@@ -1103,22 +1125,24 @@ public sealed partial class Cell
         }
     }
 
-    /// <summary>Whether the cell server asks the ledger where the things are after <paramref name="turn"/>: every <see cref="ThingsAskEveryTurns"/>th turn, when the cell knows of a crate.</summary>
-    public bool AsksThings(uint turn) => recipes.Count > 0 && turn % ThingsAskEveryTurns == 0;
+    /// <summary>Whether the cell server asks the ledger where the things are after <paramref name="turn"/>: every <see cref="ThingsAskEveryTurns"/>th turn, when the cell knows of a crate or has the outpost.</summary>
+    public bool AsksThings(uint turn) => (recipes.Count > 0 || Outpost) && turn % ThingsAskEveryTurns == 0;
 
     /// <summary>The ids of the crates a member carries, in the order it took them; none for a player that is not a member.</summary>
     public IReadOnlyList<int> CarriedBy(int playerId) => members.TryGetValue(playerId, out var member) ? [.. member.Carried] : [];
 
-    /// <summary>The weight, in grams, of the crates a member carries whose recipe is known; 0 for a player that is not a member.</summary>
+    /// <summary>The weight, in grams, of the crates a member carries whose recipe is known, and of its ore; 0 for a player that is not a member.</summary>
     public int CarriedG(int playerId) =>
-        Backpack.WeightG([.. CarriedBy(playerId).Where(recipes.ContainsKey).Select(id => CrateMeasures.Of(recipes[id]))]);
+        Backpack.WeightG([.. CarriedBy(playerId).Where(recipes.ContainsKey).Select(id => CrateMeasures.Of(recipes[id]))])
+        + Gametest.Logic.Outposts.Ore.WeightG(OreOf(playerId));
 
     /// <summary>
     /// Whether the player acts in, or receives by, a booking on its way to the ledger, or carries a cell with a lump on
-    /// its way (<see cref="Lumps"/>).
+    /// its way (<see cref="Lumps"/>), or has a deal or a take of ore on its way.
     /// </summary>
     public bool HasPendingThings(int playerId) =>
-        pending.Values.Any(p => p.Actor == playerId || p.Receiver == playerId)
+        HoldingsOnTheirWay(playerId)
+        || pending.Values.Any(p => p.Actor == playerId || p.Receiver == playerId)
         || (members.TryGetValue(playerId, out var member) && member.Carried.Any(id => id >= 1 && cellCharges.InFlightOf(id) > 0));
 
     /// <summary>
@@ -1455,7 +1479,7 @@ public sealed partial class Cell
     /// null for a player that is not a member.
     /// </summary>
     public BackpackNow? BackpackOf(int playerId, ThingRefusal refusal = ThingRefusal.None) =>
-        members.TryGetValue(playerId, out var member) ? BackpackWith(member.Carried, refusal, LampOf(member), member.Gear) : null;
+        members.TryGetValue(playerId, out var member) ? BackpackWith(member.Carried, refusal, LampOf(member), member.Gear) with { Ore = member.Ore, CellsWh = member.CellsWh } : null;
 
     /// <summary>
     /// A <see cref="BackpackNow"/> of these crate ids, such as a held hand-over's, with no lamp; an id without a known
@@ -1870,6 +1894,7 @@ public sealed partial class Cell
     public IReadOnlyList<(int PlayerId, BackpackNow Message)> TakeThings(ThingsReply reply, uint askedTurn)
     {
         ArgumentNullException.ThrowIfNull(reply);
+        TakeHoldings(reply.Holdings, askedTurn);
         bool Kept(int id) => pending.ContainsKey(id) || (changedAt.TryGetValue(id, out var at) && at >= askedTurn);
 
         var ledger = new SortedDictionary<int, ThingOwner>();
@@ -1956,7 +1981,7 @@ public sealed partial class Cell
                 || member.Gear.Moving is { IsSwap: true } swap && swap.Out == id)
             : [];
         CrateMeasures[] carried = [.. inBackpack.Concat(incoming).Distinct().Where(id => id != except && recipes.ContainsKey(id)).Select(id => CrateMeasures.Of(recipes[id]))];
-        return Backpack.Fits(carried, CrateMeasures.Of(recipe)) switch
+        return Backpack.Fits(carried, CrateMeasures.Of(recipe), OreOf(playerId)) switch
         {
             BackpackFit.TooHeavy => ThingRefusal.TooHeavy,
             BackpackFit.TooBig => ThingRefusal.TooBig,
@@ -2245,7 +2270,7 @@ public sealed partial class Cell
             var sinceSave = Turn > save.Turn ? (ulong)(Turn - save.Turn) : 0;
             var byClock = (sinceSave * Protocol.Protocol.ClientTurnsPerSecond / ServerTurnsPerSecond) + ClockSlackClientTurns;
             var credited = (uint)Math.Min(Math.Min(elapsed, byClock), StepCheck.LongestTakeUpClientTurns);
-            var carriedG = Backpack.WeightG([.. carried.Select(id => CrateMeasures.Of(recipes[id]))]);
+            var carriedG = Backpack.WeightG([.. carried.Select(id => CrateMeasures.Of(recipes[id]))]) + Gametest.Logic.Outposts.Ore.WeightG(saved.Ore);
             var verdict = StepCheck.Check(
                 ground,
                 saved.State.XCm,
@@ -2291,8 +2316,11 @@ public sealed partial class Cell
         {
             member.Carried.AddRange(Known(saved.Carried));
             SetPlaces(member, saved);
+            member.Ore = saved.Ore;
+            member.CellsWh = saved.CellsWh;
         }
 
+        TakeUpLiftedOre(playerId, member);
         Add(playerId, member);
         var before = groundThings.Count;
         groundThings = [.. groundThings.Where(t => !member.Carried.Contains(t.Id))];
@@ -2461,7 +2489,9 @@ public sealed partial class Cell
             Carried: [.. member.Carried],
             ChargesWh: [.. released.Select(r => r.ChargeWh)],
             DrawnWh: [.. released.Select(r => r.DrawnWh)],
-            Places: PlacesOf(member));
+            Places: PlacesOf(member),
+            Ore: member.Ore,
+            CellsWh: member.CellsWh);
     }
 
     // Each carried thing's place, in carried order; a move under way is not carried, so the thing is where it was (Ruling 8).
@@ -2509,7 +2539,9 @@ public sealed partial class Cell
             Body: (byte)member.Condition.Body,
             ShotTurn: member.ShotTurn,
             Carried: [.. member.Carried],
-            Places: PlacesOf(member));
+            Places: PlacesOf(member),
+            Ore: member.Ore,
+            CellsWh: member.CellsWh);
 
     /// <summary>
     /// Moves a released player's bridge to a state its client sent after the release, which the cell server also
@@ -2589,7 +2621,12 @@ public sealed partial class Cell
             (HelmetKind)handOver.Helmet,
             new Condition(handOver.Suit, (BodyState)handOver.Body),
             handOver.ShotTurn,
-            new TurnCredit(Turn));
+            new TurnCredit(Turn))
+        {
+            Ore = handOver.Ore,
+            CellsWh = handOver.CellsWh,
+            HoldingsAt = Turn,
+        };
         Add(handOver.PlayerId, member);
 
         // The crates it carries are its own here at once, and off this ground: an older things answer does not undo it.
@@ -3383,6 +3420,21 @@ public sealed partial class Cell
 
         /// <summary>The ids of the crates it carries, in the order it took them.</summary>
         public List<int> Carried { get; } = [];
+
+        /// <summary>The ore it carries: this cell's copy of the ledger's.</summary>
+        public int Ore { get; set; }
+
+        /// <summary>Its cells in Wh: this cell's copy of the ledger's.</summary>
+        public long CellsWh { get; set; }
+
+        /// <summary>The turn this cell last changed that copy itself, or took it from another cell; null before the first.</summary>
+        public uint? HoldingsAt { get; set; }
+
+        /// <summary>The ore and the cells it was last told; none before the first.</summary>
+        public (int Ore, long CellsWh) HoldingsTold { get; set; }
+
+        /// <summary>The outpost it was last told while in town; null when it is not in town, or before the first.</summary>
+        public OutpostNow? OutpostTold { get; set; }
 
         /// <summary>What it has in the seventeen places, and its one move under way.</summary>
         public Gear Gear { get; } = new();

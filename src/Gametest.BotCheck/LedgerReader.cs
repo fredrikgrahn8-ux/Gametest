@@ -20,7 +20,7 @@ internal static class LedgerReader
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
 
         var transfers = new List<LedgerTransferRow>();
-        await using (var command = new NpgsqlCommand("SELECT key, from_account, to_account, amount, asset FROM ledger_transfers", connection, transaction))
+        await using (var command = new NpgsqlCommand("SELECT key, from_account, to_account, amount, asset FROM ledger_transfers UNION ALL SELECT transfer_key, from_account, to_account, amount, asset FROM ledger_legs", connection, transaction))
         await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
         {
             while (await reader.ReadAsync(cancellationToken))

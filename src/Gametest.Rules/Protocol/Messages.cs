@@ -5,7 +5,7 @@ namespace Gametest.Rules.Protocol;
 /// <summary>Constants both sides of the wire agree on.</summary>
 public static class Protocol
 {
-    public const int Version = 27;
+    public const int Version = 28;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
 
@@ -52,6 +52,8 @@ public readonly record struct State(
 [UnionTag(typeof(AbilityUsed), 24)]
 [UnionTag(typeof(DoSafely), 25)]
 [UnionTag(typeof(Told), 26)]
+[UnionTag(typeof(SellOre), 27)]
+[UnionTag(typeof(OutpostNow), 28)]
 public interface IMessage
 {
 }
@@ -611,7 +613,9 @@ public enum ThingRefusal : byte
 /// draws from now, 0 when the lamp is off or out. <paramref name="Places"/> is the place of each entry of
 /// <paramref name="Carried"/>, in the same order (0 is the backpack; null or short reads 0). A move under way is
 /// <paramref name="MovingThingId"/> going to <paramref name="MovingTo"/> with <paramref name="MovingTurnsLeft"/> server
-/// turns to go; all 0 when none.
+/// turns to go; all 0 when none. <paramref name="Ore"/> is the ore the receiver carries, which weighs
+/// (<c>Gametest.Logic.Outposts.Ore</c>), and <paramref name="CellsWh"/> its cells in Wh, which do not: both as the ledger
+/// has them, 0 from an older sender. Sent when either changes.
 /// </summary>
 [MessagePackObject]
 public sealed record BackpackNow(
@@ -622,4 +626,6 @@ public sealed record BackpackNow(
     [property: Key(4)] byte[]? Places = null,
     [property: Key(5)] int MovingThingId = 0,
     [property: Key(6)] byte MovingTo = 0,
-    [property: Key(7)] int MovingTurnsLeft = 0) : IMessage;
+    [property: Key(7)] int MovingTurnsLeft = 0,
+    [property: Key(8)] int Ore = 0,
+    [property: Key(9)] long CellsWh = 0) : IMessage;
