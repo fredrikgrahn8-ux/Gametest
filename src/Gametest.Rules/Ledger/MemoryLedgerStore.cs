@@ -44,4 +44,12 @@ public sealed class MemoryLedgerStore : ILedgerStore
             return Task.FromResult(book.Things());
         }
     }
+
+    public Task<IReadOnlyList<LedgerHolding>> HoldingsAsync(CancellationToken cancellationToken)
+    {
+        lock (gate)
+        {
+            return Task.FromResult(book.Holdings());
+        }
+    }
 }

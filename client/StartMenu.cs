@@ -37,6 +37,7 @@ public partial class StartMenu : Control
     private Button measureMobile = null!;
     private Control? autoFocused;
     private int measurePid;
+    private int handoffPort = HandoffPorts.First;
 
     /// <summary>Goes back to the menu from <paramref name="from"/>, showing the gateway's reason for refusing.</summary>
     public static void Return(Node from, string reason)
@@ -137,6 +138,7 @@ public partial class StartMenu : Control
         }
 
         var options = ClientOptions.Parse(OS.GetCmdlineUserArgs());
+        handoffPort = options.HandoffPort;
         if (options.MeasureRenderer && refusal is null)
         {
             Swap(this, GD.Load<PackedScene>("res://RendererTest.tscn").Instantiate());
@@ -311,7 +313,9 @@ public partial class StartMenu : Control
             return;
         }
 
-        var pid = TestMatch.StartSecondWindow(found);
+        // Another test match on this machine keeps the pair it has.
+        handoffPort = HandoffPorts.Choose(ControlHandoff.IsFree);
+        var pid = TestMatch.StartSecondWindow(found, handoffPort);
         if (pid <= 0)
         {
             refused.Text = "The second window could not be started.";
@@ -416,10 +420,11 @@ public partial class StartMenu : Control
         return walk;
     }
 
-    private static Match NewMatch(IPAddress address, bool smokeRun, int? slot, int smokeSeconds = ClientOptions.DefaultSmokeSeconds)
+    private Match NewMatch(IPAddress address, bool smokeRun, int? slot, int smokeSeconds = ClientOptions.DefaultSmokeSeconds)
     {
         var match = GD.Load<PackedScene>("res://Match.tscn").Instantiate<Match>();
         match.Setup(address, smokeRun, slot, smokeSeconds);
+        match.HandoffPort = handoffPort;
         return match;
     }
 }

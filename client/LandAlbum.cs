@@ -51,6 +51,7 @@ internal sealed partial class LandAlbum : Node3D
         AddChild(silo);
         AddChild(crates);
         AddChild(buoys);
+        buoys.Raise(withLine: false);
         land.Meet(ground, camera, world, sun, silo, crates, buoys);
         AddChild(traces);
         AddChild(border);

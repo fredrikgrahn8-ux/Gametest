@@ -260,7 +260,7 @@ public class CellRepairTests
         Assert.Empty(At(seen, 2700).Taken);
         Assert.Empty(cell.Taken);
         Assert.Equal(0, cell.SiloOre);
-        Assert.Empty(cell.OreTakes(2700, 1, 3));
+        Assert.Empty(cell.OreTakes(2700));
         Assert.Equal(450, cell.OreCarried(1));
         Assert.Equal(450, At(seen, 2700).One!.Carried);
     }

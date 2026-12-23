@@ -1,0 +1,88 @@
+using Gametest.Logic;
+using Gametest.Logic.Outposts;
+using Gametest.Logic.Work;
+
+namespace Gametest.Rules.Tests.Outposts;
+
+// The presets of the outpost, one for each step.
+public class OutpostPresetTests
+{
+    internal static Preset Load(string name)
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Gametest.slnx")))
+        {
+            dir = dir.Parent;
+        }
+
+        Assert.NotNull(dir);
+        return Preset.Parse(File.ReadAllText(Path.Combine(dir.FullName, "cluster", "presets", name + ".json")));
+    }
+
+    [Theory]
+    [InlineData("outpost-line")]
+    [InlineData("outpost-sell")]
+    [InlineData("outpost-order")]
+    [InlineData("outpost-locker")]
+    [InlineData("expedition")]
+    [InlineData("outpost-bank")]
+    public void EachHasTheOutpostOnServerOneAndTheSiloOnServerTwo(string name)
+    {
+        var preset = Load(name);
+
+        Assert.Equal(name, preset.Name);
+        Assert.True(preset.Outpost);
+        Assert.Equal(2, preset.Places.Count);
+        Assert.Equal(1, preset.Partition.OwnerOf(Outpost.XCm, Outpost.ZCm));
+        Assert.Equal(2, preset.Partition.OwnerOf(Silo.XCm, Silo.ZCm));
+        foreach (var place in preset.Places)
+        {
+            Assert.True(Ground.SmallWorld.Passable(place.XCm, place.ZCm));
+            Assert.Equal(1, preset.Partition.OwnerOf(place.XCm, place.ZCm));
+        }
+    }
+
+    [Fact]
+    public void TheLineStartsOneOnEachSideOfTheGate()
+    {
+        var preset = Load("outpost-line");
+
+        Assert.Equal(Zone.FreeLand, Outpost.ZoneAt(preset.Places[0].XCm, preset.Places[0].ZCm));
+        Assert.Equal(Zone.Town, Outpost.ZoneAt(preset.Places[1].XCm, preset.Places[1].ZCm));
+    }
+
+    [Fact]
+    public void TheSaleStartsWithOreInTheHandsNearTheCounter()
+    {
+        var preset = Load("outpost-sell");
+
+        Assert.Equal(450, preset.StartOre);
+        Assert.All(preset.Places, p => Assert.Equal(OutpostPlace.None, Outpost.Nearest(p.XCm, p.ZCm)));
+        Assert.All(preset.Places, p => Assert.InRange(Outpost.Of(OutpostPlace.Counter).ZCm - p.ZCm, 500, 1_000));
+    }
+
+    [Fact]
+    public void TheExpeditionStartsAtTheBoardInTheRainAndTheNightComesUnderAClearSky()
+    {
+        var preset = Load("expedition");
+
+        Assert.Equal(0, preset.StartOre);
+        Assert.Empty(preset.Crates);
+        Assert.Equal(new PresetClock(DayClock.Parse("17:10"), false, Weather.Rain, false, Weather.Clear, DayClock.Parse("17:25"), Waits: true), preset.Clock);
+        Assert.All(preset.Places, p => Assert.InRange(Outpost.Of(OutpostPlace.Board).XCm - p.XCm, 300, 1_000));
+    }
+
+    [Theory]
+    [InlineData("""{ "startOre": 10, "places": [ { "xCm": 0, "zCm": 0, "headingCentiDegrees": 0 } ] }""")]
+    [InlineData("""{ "startOre": 1001, "silo": true, "places": [ { "xCm": 0, "zCm": 0, "headingCentiDegrees": 0 } ] }""")]
+    [InlineData("""{ "startOre": -1, "silo": true, "places": [ { "xCm": 0, "zCm": 0, "headingCentiDegrees": 0 } ] }""")]
+    public void OreIsHandedOutOnlyOfASiloThatHoldsIt(string json) => Assert.Throws<InvalidDataException>(() => Preset.Parse(json));
+
+    [Fact]
+    public void APresetThatDoesNotSaySoHasNoOutpost() => Assert.False(Load("silo-two").Outpost);
+
+    [Theory]
+    [InlineData("""{ "clock": { "startAt": "17:10", "waits": true }, "places": [ { "xCm": 0, "zCm": 0, "headingCentiDegrees": 0 } ] }""")]
+    [InlineData("""{ "outpost": true, "clock": { "startAt": "17:10", "waits": true, "fixed": true }, "places": [ { "xCm": 0, "zCm": 0, "headingCentiDegrees": 0 } ] }""")]
+    public void AClockWaitsOnlyWhereThereIsATownToLeaveAndADayToGo(string json) => Assert.Throws<InvalidDataException>(() => Preset.Parse(json));
+}

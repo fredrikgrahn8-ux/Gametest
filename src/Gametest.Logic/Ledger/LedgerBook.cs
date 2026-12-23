@@ -1,7 +1,7 @@
 namespace Gametest.Logic.Ledger;
 
 /// <summary>
-/// An in-memory double-entry book: every booked transfer is two entries, and a key books once. Each asset is booked
+/// An in-memory double-entry book: every leg of a booked transfer is two entries, and a key books once, all its legs or none. Each asset is booked
 /// apart: cells, and each thing, whose holders never hold more than one and whose place is kept while it lies on the
 /// ground.
 /// </summary>
@@ -37,45 +37,58 @@ public sealed class LedgerBook
             return BookOutcome.Duplicate;
         }
 
-        _ = LedgerAccount.TryParse(t.From, out var from);
-        _ = LedgerAccount.TryParse(t.To, out var to);
-        if (from.Kind == AccountKind.Source && LedgerAssets.IsThing(t.Asset) && _totals.GetValueOrDefault(t.Asset).Sourced >= 1)
+        if (t.From.StartsWith("source:", StringComparison.Ordinal) && LedgerAssets.IsSingle(t.Asset) && _totals.GetValueOrDefault(t.Asset).Sourced >= 1)
         {
             // A thing is made once: a second making, under any key and to any account, is the same making again.
             return BookOutcome.Duplicate;
         }
 
-        if (from.IsHolder && BalanceOf(t.From, t.Asset) < t.Amount)
+        var legs = t.Legs;
+        var balances = legs
+            .SelectMany(l => new[] { (l.From, l.Asset), (l.To, l.Asset) })
+            .Distinct()
+            .ToDictionary(a => a, a => BalanceOf(a.Item1, a.Item2));
+        var outcome = t.WorkOut(balances);
+        if (outcome != BookOutcome.Booked)
         {
-            return BookOutcome.Lacking;
-        }
-
-        if (to.IsHolder && LedgerAssets.IsThing(t.Asset) && BalanceOf(t.To, t.Asset) >= 1)
-        {
-            return BookOutcome.Invalid;
+            return outcome;
         }
 
         _keys.Add(t.Key);
-        _entries.Add((t.Key, t.From, -t.Amount));
-        _entries.Add((t.Key, t.To, t.Amount));
-        _balances[(t.From, t.Asset)] = BalanceOf(t.From, t.Asset) - t.Amount;
-        _balances[(t.To, t.Asset)] = BalanceOf(t.To, t.Asset) + t.Amount;
-        var (sourced, sunk, transfers) = _totals.GetValueOrDefault(t.Asset);
-        _totals[t.Asset] = (
-            sourced + (from.Kind == AccountKind.Source ? t.Amount : 0),
-            sunk + (to.Kind == AccountKind.Sink ? t.Amount : 0),
+        foreach (var (at, balance) in balances)
+        {
+            _balances[at] = balance;
+        }
+
+        foreach (var leg in legs)
+        {
+            Enter(t.Key, leg, xCm, zCm);
+        }
+
+        return BookOutcome.Booked;
+    }
+
+    // The two entries of a leg, its asset's totals and its place.
+    private void Enter(string key, TransferLeg leg, int xCm, int zCm)
+    {
+        _ = LedgerAccount.TryParse(leg.From, out var from);
+        _ = LedgerAccount.TryParse(leg.To, out var to);
+        _entries.Add((key, leg.From, -leg.Amount));
+        _entries.Add((key, leg.To, leg.Amount));
+        var (sourced, sunk, transfers) = _totals.GetValueOrDefault(leg.Asset);
+        _totals[leg.Asset] = (
+            sourced + (from.Kind == AccountKind.Source ? leg.Amount : 0),
+            sunk + (to.Kind == AccountKind.Sink ? leg.Amount : 0),
             transfers + 1);
         if (from.Kind == AccountKind.Ground)
         {
-            _places.Remove(t.Asset);
+            _places.Remove(leg.Asset);
         }
 
         if (to.Kind == AccountKind.Ground)
         {
-            _places[t.Asset] = (xCm, zCm);
+            _places[leg.Asset] = (xCm, zCm);
         }
-
-        return BookOutcome.Booked;
     }
 
     /// <summary>The cells balance of an account; 0 when it has never been touched.</summary>
@@ -111,7 +124,7 @@ public sealed class LedgerBook
         return new LedgerSum(exists, sourced, sunk, transfers);
     }
 
-    /// <summary>Every thing a player or the ground holds now, in asset order, with its place when it lies on the ground.</summary>
+    /// <summary>Every thing a player, a locker or the ground holds now, in asset order, with its place when it lies on the ground.</summary>
     /// <returns>The holdings.</returns>
     public IReadOnlyList<ThingHolding> Things()
     {
@@ -127,4 +140,18 @@ public sealed class LedgerBook
 
         return [.. things.OrderBy(t => t.Asset, StringComparer.Ordinal)];
     }
+
+    /// <summary>What each player, actor and order holds of cells, of ore and of papers, and the ore in each silo, 0 left out, in ordinal order of account and asset.</summary>
+    /// <returns>The holdings.</returns>
+    public IReadOnlyList<LedgerHolding> Holdings() =>
+    [
+        .. _balances
+            .Where(b => b.Value != 0 && !LedgerAssets.IsThing(b.Key.Asset)
+                && LedgerAccount.TryParse(b.Key.Account, out var account) && Tells(account.Kind, b.Key.Asset))
+            .Select(b => new LedgerHolding(b.Key.Account, b.Key.Asset, b.Value))
+            .OrderBy(h => h.Account, StringComparer.Ordinal).ThenBy(h => h.Asset, StringComparer.Ordinal),
+    ];
+
+    private static bool Tells(AccountKind kind, string asset) =>
+        kind is AccountKind.Holder or AccountKind.Actor or AccountKind.Order || (kind == AccountKind.Thing && asset == LedgerAssets.Ore);
 }

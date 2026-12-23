@@ -5,7 +5,7 @@ namespace Gametest.Rules.Tests;
 public partial class InputMapTests
 {
     private static readonly string[] LookActions = ["look_left", "look_right", "look_up", "look_down"];
-    private static readonly string[] ComboActions = ["way", "ability_1", "ability_2", "safely"];
+    private static readonly string[] ComboActions = ["way", "ability_1", "ability_2", "safely", "come_along"];
 
     [GeneratedRegex("""Object\(InputEventJoypadButton,.*?"button_index":(\d+)""")]
     private static partial Regex JoypadButton();
@@ -101,6 +101,15 @@ public partial class InputMapTests
         Assert.True(actions.ContainsKey("safely"), "safely is missing");
         Assert.Contains("\"physical_keycode\":75,", actions["safely"], StringComparison.Ordinal);
         Assert.Empty(GamepadControls(actions["safely"]));
+    }
+
+    [Fact]
+    public void ComeAlongIsTAndHasNoPadControl()
+    {
+        var actions = ClientProject.InputActions();
+        Assert.True(actions.ContainsKey("come_along"), "come_along is missing");
+        Assert.Contains("\"physical_keycode\":84,", actions["come_along"], StringComparison.Ordinal);
+        Assert.Empty(GamepadControls(actions["come_along"]));
     }
 
     [Fact]

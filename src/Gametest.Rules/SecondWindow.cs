@@ -16,10 +16,12 @@ public static class SecondWindow
     /// after <c>--path</c> and the like), so nothing is carried over from the first window: the project folder is
     /// given when <paramref name="projectPath"/> is set (a run of the editor's binary; an export carries its project
     /// inside), then the first window's renderer as it ended up (so the second need not try the ones that failed;
-    /// left out if empty or the headless <c>dummy</c>), a log file of its own, <c>--</c>, slot 2 and the address, and, for <c>play -Cheat</c>, <c>--cheat-speed</c>.
+    /// left out if empty or the headless <c>dummy</c>), a log file of its own, <c>--</c>, slot 2 and the address, and, for <c>play -Cheat</c>, <c>--cheat-speed</c>,
+    /// and the pair of ports the two windows reach each other on when it is not the first (<see cref="HandoffPorts"/>).
     /// </summary>
     public static IReadOnlyList<string> Arguments(
-        string? projectPath, string renderingMethod, string renderingDriver, string logFile, string address, bool cheatSpeed = false)
+        string? projectPath, string renderingMethod, string renderingDriver, string logFile, string address, bool cheatSpeed = false,
+        int handoffPort = HandoffPorts.First)
     {
         var args = new List<string>();
         if (projectPath is not null)
@@ -36,6 +38,11 @@ public static class SecondWindow
         if (cheatSpeed)
         {
             args.Add(ClientOptions.CheatSpeedFlag);
+        }
+
+        if (handoffPort != HandoffPorts.First)
+        {
+            args.Add($"{ClientOptions.HandoffPortPrefix}{handoffPort.ToString(CultureInfo.InvariantCulture)}");
         }
 
         return args;

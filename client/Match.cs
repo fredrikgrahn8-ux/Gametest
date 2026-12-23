@@ -60,6 +60,7 @@ public partial class Match : Node3D
     private CoarseView coarse = null!;
     private WorkSiteView workSites = null!;
     private SiloView silo = null!;
+    private OutpostHud outpost = null!;
     private TraceView traces = null!;
     private CrateView crates = null!;
     private LandView? land;
@@ -71,6 +72,7 @@ public partial class Match : Node3D
     private Timeline? timeline;
     private int? slot;
     private ControlHandoff? handoff;
+    private ComradeHud comrade = null!;
     private bool hasControls;
 
     // Until when the other window is asked to take the controls, and when it is asked next.
@@ -246,6 +248,9 @@ public partial class Match : Node3D
     private ulong welcomedAtMs;
     private bool finished;
 
+    /// <summary>The first of the two ports a test match's windows reach each other on; set before the node enters the tree.</summary>
+    public int HandoffPort { get; set; } = HandoffPorts.First;
+
     /// <summary>
     /// Sets where to connect, whether this is the smoke run and how long a smoke client sends before it quits;
     /// called before the node enters the tree.
@@ -310,6 +315,9 @@ public partial class Match : Node3D
             land.Meet(traces, border);
         }
 
+        outpost = new OutpostHud { Name = "Outpost" };
+        AddChild(outpost);
+        outpost.Build(GetNode("Hud"));
         controlsLine = new Label
         {
             Text = "A click or F1 in the other window, or Back on the gamepad there, gives the controls here",
@@ -447,7 +455,7 @@ public partial class Match : Node3D
             AnchorRight = 0.5f,
             OffsetLeft = -300,
             OffsetRight = 300,
-            OffsetTop = 120,
+            OffsetTop = 300,
             HorizontalAlignment = HorizontalAlignment.Center,
             Modulate = Colors.Orange,
         };
@@ -550,6 +558,9 @@ public partial class Match : Node3D
         };
         holdsOnLine.AddThemeFontSizeOverride("font_size", 24);
         hud.AddChild(holdsOnLine);
+        comrade = new ComradeHud { Name = "Comrade" };
+        AddChild(comrade);
+        comrade.Build(hud);
         channelsPanel = new Label
         {
             Visible = false,
@@ -585,7 +596,7 @@ public partial class Match : Node3D
         WatchChild();
 
         AddSound();
-        connection = new Connection(address);
+        connection = new Connection(address, smoke ? [] : PersonKey.Of(slot));
         connection.Connected += OnConnected;
         connection.Refused += OnRefused;
         connection.Lost += OnLost;
@@ -626,11 +637,11 @@ public partial class Match : Node3D
             TestMatch.PlaceWindow(s);
             try
             {
-                handoff = new ControlHandoff(s);
+                handoff = new ControlHandoff(s, HandoffPort);
             }
             catch (SocketException)
             {
-                handoffLine.Text = $"F1 hand-over unavailable: port {ControlHandoff.PortFor(s)} is in use (is another test match running?)";
+                handoffLine.Text = $"F1 hand-over unavailable: port {HandoffPorts.Of(s, HandoffPort)} is in use (is another test match running?)";
                 handoffLine.Visible = true;
             }
         }
@@ -785,7 +796,7 @@ public partial class Match : Node3D
         // hand (Ruling 7); with no tool in hand nothing is sent. The edges are kept here, as for the way.
         var ability1Down = Input.IsActionPressed("ability_1");
         var ability2Down = Input.IsActionPressed("ability_2");
-        if (!smoke && hasControls && toolInHand != 0)
+        if (!smoke && hasControls && toolInHand != 0 && !outpost.RowsOpen)
         {
             if (AbilityText.Pressed(ability1Down && !ability1WasDown, workHeld, padAbility1Pressed))
             {
@@ -810,6 +821,7 @@ public partial class Match : Node3D
 
         // A downed player reads no movement: the server holds its place, and no stale input is left to send.
         wish = !smoke && hasControls && !downed && standing && !workHeld ? Wish() : Vector2.Zero;
+        wish += ComeAlong(delta);
         if (!BodyInPlay && glide.At((long)now) is { } back)
         {
             x = (float)(back.XCm / 100.0);
@@ -828,7 +840,12 @@ public partial class Match : Node3D
 
             markWasDown = markDown;
             var fireDown = Input.IsActionPressed("fire");
-            if (fireDown && !fireWasDown)
+            if (outpost.RowKeys() is { } moved)
+            {
+                connection?.SendReliable(moved);
+            }
+
+            if (fireDown && !fireWasDown && !outpost.RowsOpen && !outpost.RefusesShot(markHeld.Target?.State))
             {
                 connection?.SendReliable(new Fire());
                 GD.Print("match: fire");
@@ -885,6 +902,7 @@ public partial class Match : Node3D
         coarse.Refresh(OwnFeet());
         workSites.Place(OnGround);
         silo.Place(OnGround);
+        outpost.Refresh(OnGround, groundReady, (int)Math.Round(x * 100f), (int)Math.Round(z * 100f));
 
         Hitch(delta);
 
@@ -901,6 +919,23 @@ public partial class Match : Node3D
         }
 
         land?.Follow([own, .. others.Values.Select(o => o.Node)], delta);
+    }
+
+    /// <summary>The way the own player walks for the other window's, when it was asked to come along (<see cref="ComradeTalk"/>).</summary>
+    private Vector2 ComeAlong(double delta)
+    {
+        if (handoff is null)
+        {
+            return Vector2.Zero;
+        }
+
+        var seen = new ComradeSeen(
+            x, z, Gametest.Logic.Paces.FromSpeed((int)Math.Round(wish.Length() * 100)), carriedG,
+            Controls: hasControls,
+            Ready: standing && (connection?.IsUp ?? false),
+            Works: workHeld || (job?.Safely ?? false),
+            Downed: downed);
+        return comrade.Look(handoff, seen, ref headingDegrees, delta);
     }
 
     /// <summary>
@@ -1013,7 +1048,10 @@ public partial class Match : Node3D
 
         var toXCm = ground.WorldCm(body.GlobalPosition.X);
         var toZCm = ground.WorldCm(body.GlobalPosition.Z);
-        if (StepGuard.Allows(Ground.SmallWorld, lastSent.XCm, lastSent.ZCm, toXCm, toZCm))
+        // WorldCm keeps a place inside the world, so a body past its end is looked for here: nothing carries it there.
+        var pastTheEnd = Math.Abs(body.GlobalPosition.X + ground.DrawShift) > GroundView.InsideCm / 100f
+            || Math.Abs(body.GlobalPosition.Z + ground.DrawShift) > GroundView.InsideCm / 100f;
+        if (!pastTheEnd && StepGuard.Allows(Ground.SmallWorld, lastSent.XCm, lastSent.ZCm, toXCm, toZCm))
         {
             stoppedAtEdge = false;
             return;
@@ -1657,6 +1695,14 @@ public partial class Match : Node3D
             case AbilityUsed used when welcome is not null:
                 ShowAbilityUsed(used);
                 break;
+            case Told or OutpostNow or LockerNow or BuoyCalls when welcome is not null:
+                outpost.Take(message);
+                if (message is BuoyCalls call)
+                {
+                    buoys.Call(call.SensorId);
+                }
+
+                break;
             case ServerFigures:
                 // The cell server's load figures are for the bots' measurement 1; the game has no use for them.
                 break;
@@ -1791,8 +1837,8 @@ public partial class Match : Node3D
     private void ShowSensorLine(You you)
     {
         var own = OwnState();
-        var text = SensorText.Line(you.Sensors, own.XCm, own.ZCm);
-        var notices = SensorText.Notices(you.Sensors, own.XCm, own.ZCm);
+        var text = SensorText.Line(you.Sensors, own.XCm, own.ZCm, buoys.Sensors);
+        var notices = SensorText.Notices(you.Sensors, own.XCm, own.ZCm, buoys.Sensors);
         var visible = text.Length > 0;
         if (text == sensorLine.Text && sensorLine.Visible == visible && sensorNotices == notices)
         {
@@ -1824,6 +1870,7 @@ public partial class Match : Node3D
         }
 
         buoys.Show(you);
+        outpost.ShowYou(you, OwnState(), dayClock.Now((long)Time.GetTicksMsec()));
         ShowSensorLine(you);
         var text = PerceptionText.SuitLine(you.Suit, you.Body);
         if (text != suitLine.Text || !suitLine.Visible)
@@ -1852,8 +1899,20 @@ public partial class Match : Node3D
         var pickUpDown = Input.IsActionPressed("pick_up");
         if (pickUpDown && !pickUpWasDown)
         {
-            connection?.SendReliable(new PickUp(ThingPick.NearestCrate(crates.Seen, (int)Math.Round(x * 100f), (int)Math.Round(z * 100f), PickUpReachCm, [.. carried.Select(c => c.Id)])));
-            GD.Print("match: pick up");
+            var (ownX, ownZ) = ((int)Math.Round(x * 100f), (int)Math.Round(z * 100f));
+            if (outpost.Press(ownX, ownZ, out var asked))
+            {
+                // The nearest thing is a place at the outpost: the key is its.
+                if (asked is not null)
+                {
+                    connection?.SendReliable(asked);
+                }
+            }
+            else
+            {
+                connection?.SendReliable(new PickUp(ThingPick.NearestCrate(crates.Seen, ownX, ownZ, PickUpReachCm, [.. carried.Select(c => c.Id)])));
+                GD.Print("match: pick up");
+            }
         }
 
         pickUpWasDown = pickUpDown;
@@ -1985,8 +2044,9 @@ public partial class Match : Node3D
         }
 
         // The speed counts everything carried, as the server's CarriedG does; the backpack line only what is in it.
-        carriedG = Backpack.WeightG(measures);
-        var text = BackpackText.Line(looseMeasures);
+        carriedG = Backpack.WeightG(measures) + Gametest.Logic.Outposts.Ore.WeightG(now.Ore);
+        outpost.ShowBackpack(now);
+        var text = BackpackText.Line(looseMeasures, now.Ore);
         backpackLine.Text = text;
         backpackLine.Visible = text.Length > 0;
         var chargeText = BackpackText.Charges(recipes, now.ChargesWh is null ? null : charges);
@@ -2361,6 +2421,8 @@ public partial class Match : Node3D
         }
         workSites.Visible = w.WorkSites;
         silo.Visible = w.Silo;
+        outpost.OnWelcome(w);
+        buoys.Raise(w.BuoyLine);
         dayClock.Sample(w.DayMs, w.DayFixed, (long)Time.GetTicksMsec());
         weather = w.Weather;
         roster = new Roster(w.PlayerId);

@@ -43,8 +43,10 @@ public partial class BorderView : MeshInstance3D
         }
         """;
 
-    private static readonly Color LineColour = new(1f, 0.15f, 0.75f);
     private float over;
+
+    /// <summary>The line's colour; set before the first <see cref="Replace"/>.</summary>
+    public Color Colour { get; init; } = new(1f, 0.15f, 0.75f);
 
     /// <summary>The line is seen past grass that is this high, in metres; 0 where nothing grows.</summary>
     internal void SeeOver(float metres)
@@ -77,7 +79,7 @@ public partial class BorderView : MeshInstance3D
         }
 
         var material = new ShaderMaterial { Shader = new Shader { Code = ShaderCode } };
-        material.SetShaderParameter("colour", LineColour);
+        material.SetShaderParameter("colour", Colour);
         material.SetShaderParameter("over", over);
         var mesh = new ImmediateMesh();
         mesh.SurfaceBegin(Mesh.PrimitiveType.Triangles, material);

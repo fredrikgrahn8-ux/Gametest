@@ -81,7 +81,7 @@ public class CellSiloHandTests
         log.Finished.AddRange(cell.Finished.Select(f => (turn, f)));
         log.Hands.AddRange(cell.HandsChanged.Select(h => (turn, h)));
         log.Disturbed.AddRange(cell.Disturbed.Select(d => (turn, d)));
-        log.Losses.AddRange(cell.OreLosses(turn, 0, 7));
+        log.Losses.AddRange(cell.OreLosses(turn));
         log.LastTick = cell.Tick(turn);
         cell.FinishMoves(turn);
         return log;
@@ -507,7 +507,7 @@ public class CellSiloHandTests
             [(400u, (1, 1, WorkWay.Fast, 0)), (700u, (1, 2, WorkWay.Fast, 0)), (1000u, (2, 3, WorkWay.Fast, 100)), (1200u, (2, 4, WorkWay.Fast, 0))],
             log.Finished);
         Assert.Equal(900, cell.SiloOre);
-        Assert.Equal([ThingBookings.LoseOre(2, 3, 100, 0, 7, 1000)], log.Losses);
+        Assert.Equal([ThingBookings.LoseOre(3, 100)], log.Losses);
         Assert.Equal(900, cell.JobOf(1)!.Ore);
         Assert.Equal(900, cell.JobOf(2)!.Ore);
     }

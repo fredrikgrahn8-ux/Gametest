@@ -1,0 +1,14 @@
+{
+  "name": "outpost-sell",
+  "seed": 1,
+  "clock": { "startAt": "10:00", "fixed": true },
+  "weather": { "is": "clear", "turns": false },
+  "border": { "xCm": -150000, "west": 1, "east": 2 },
+  "silo": true,
+  "outpost": true,
+  "startOre": 450,
+  "places": [ { "xCm": -185500, "zCm": 33700, "headingCentiDegrees": 18000 }, { "xCm": -185200, "zCm": 33700, "headingCentiDegrees": 18000 } ],
+  "checkpoints": [
+    { "frame": 120, "name": "outpost-sell" }
+  ]
+}

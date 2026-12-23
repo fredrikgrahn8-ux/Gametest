@@ -1,6 +1,7 @@
 using Gametest.Client.Audio;
 using Gametest.Generators;
 using Gametest.Logic;
+using Gametest.Logic.Outposts;
 using Gametest.Logic.Things;
 using Gametest.Logic.Work;
 using Gametest.Rules;
@@ -19,6 +20,7 @@ namespace Gametest.Client;
 public partial class Match
 {
     private const double SiloHeardMetres = 4600;
+    private const double OutpostHeardMetres = 200;
     private const double LandLookedAtEverySeconds = 1;
     private const double LinesLookedAtEverySeconds = 0.5;
 
@@ -63,6 +65,7 @@ public partial class Match
             LoadKg = CarriedLoad.Kilograms(Math.Max(0, carriedG)),
             Things = soundTally.Things,
             Lamp = lampWanted,
+            Outpost = SoundOutpost(xCm, zCm),
             Work = SoundWork(xCm, zCm),
             Walkers = [.. others.Select(o => SoundWalker(o.Key, o.Value.Node, seconds, xCm, zCm))],
             Buoys = [.. SoundBuoys(xCm, zCm)],
@@ -82,6 +85,13 @@ public partial class Match
     {
         var voice = WeaponVoice.Of(weapon, CarbineBench.Middle());
         return new ShotSeen(0, voice.IsRifle ? ShotWeapon.Rifle : ShotWeapon.Carbine, voice.BarrelMm, voice.Muzzle == MuzzleVoice.Brake ? ShotMuzzle.Brake : ShotMuzzle.Slim);
+    }
+
+    // Only where the world has an outpost, as the server has said, and only within what any of its sounds carries.
+    private SoundPlace? SoundOutpost(int xCm, int zCm)
+    {
+        var place = SoundPlaceOf(Outpost.XCm, Outpost.ZCm, xCm, zCm);
+        return welcome!.Outpost && place.Metres <= OutpostHeardMetres ? place : null;
     }
 
     private static (int XCm, int ZCm) SoundInside(double xCm, double zCm) =>
@@ -119,7 +129,7 @@ public partial class Match
     private IEnumerable<BuoySeen> SoundBuoys(int xCm, int zCm)
     {
         const Channels hearing = Channels.Sound | Channels.Vibration;
-        foreach (var sensor in Buoy.InWorld)
+        foreach (var sensor in buoys.Sensors)
         {
             var place = SoundPlaceOf(sensor.XCm, sensor.ZCm, xCm, zCm);
             if (place.Metres * 100 <= SensorText.ShownWithinCm)
@@ -205,7 +215,7 @@ public partial class Match
     private bool SoundCanFire(double secondsSince)
     {
         var nowMs = (long)Time.GetTicksMsec();
-        if (!markHeld.Holds(nowMs) || markHeld.Target is not { } target)
+        if (!markHeld.Holds(nowMs) || markHeld.Target is not { } target || outpost.RowsOpen || TownShots.Barred(lastYou?.Zone, target.State))
         {
             return false;
         }

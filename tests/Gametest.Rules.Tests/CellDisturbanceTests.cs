@@ -533,7 +533,7 @@ public class CellDisturbanceTests
         {
             Step(cell, turn, log);
             finished.AddRange(cell.Finished.Select(f => (turn, f.Step, f.OreLost)));
-            losses.AddRange(cell.OreLosses(turn, 0, 7));
+            losses.AddRange(cell.OreLosses(turn));
             Assert.NotEqual(1000, YouOf(log.LastTick).Signature!.Value.Sound);
         }
 

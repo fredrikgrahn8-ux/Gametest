@@ -60,6 +60,8 @@ internal sealed partial class LandFilm : Node3D
             AddChild(node);
         }
 
+        // The evening's world has the line across the valley.
+        buoys.Raise(withLine: true);
         land.Meet(ground, camera, light.Air, light.Sun, silo, crates, buoys);
         land.Meet(traces, border);
         silo.Box.GetNode<Label3D>("Label").Visible = false;
@@ -91,7 +93,7 @@ internal sealed partial class LandFilm : Node3D
         }
 
         Stand(shot, gone);
-        buoys.Show(new You(100, 0, 0, IsHeard ? [.. Buoy.InWorld.Select(b => new SensorNotice(b.Id, (byte)Channels.Sound))] : []));
+        buoys.Show(new You(100, 0, 0, IsHeard ? [new SensorNotice(Nearest().Id, (byte)Channels.Sound)] : []));
         silo.Place(OnGround);
         buoys.Refresh(camera.GlobalPosition, OnGround);
         land.Follow(people, delta);
@@ -99,6 +101,9 @@ internal sealed partial class LandFilm : Node3D
         player.Play(isOn ? ear.Hear(Heard(shot)) : SoundFrame.Silence);
         dark.Color = Colors.Black with { A = isOn ? Dark(shot) : 1 };
     }
+
+    /// <summary>The buoy that is nearest to the first of the people: the one that hears them.</summary>
+    private Sensor Nearest() => buoys.Sensors.MinBy(b => OnGround(b.XCm, b.ZCm).DistanceSquaredTo(people[0].Position))!;
 
     private bool IsHeard => shot?.HeardAt is { } from && gone >= from;
 
@@ -215,7 +220,7 @@ internal sealed partial class LandFilm : Node3D
             SpeedMetresPerSecond = of.IsSeen ? of.Speed : 0,
             Work = new SiloHeard { Place = From(Silo.XCm, Silo.ZCm), Step = of.Work ?? 0, Working = of.Work is not null, Done = of.Work is { } step ? (1 << step) - 1 : 0 },
             Walkers = of.Mate is null ? [] : [Walker(Where(1))],
-            Buoys = [.. Buoy.InWorld.Where(b => From(b.XCm, b.ZCm).Metres < NearBuoyMetres).Select(b => new BuoySeen(b.Id, From(b.XCm, b.ZCm), IsHeard))],
+            Buoys = [.. buoys.Sensors.Where(b => From(b.XCm, b.ZCm).Metres < NearBuoyMetres).Select(b => new BuoySeen(b.Id, From(b.XCm, b.ZCm), IsHeard && b.Id == Nearest().Id))],
             Shot = Match.SoundOwnWeapon with { Id = shots + (gone >= of.ShotAt ? 1 : 0) },
         };
 

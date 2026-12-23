@@ -16,6 +16,9 @@
 # FORM=full runs the full form instead (compose.full.yml: three cell servers meeting at a corner, every module a program
 # of its own, the bots walking round the corner); the verdict is the same code. The cluster runs the preset bots-crates
 # (bots-crates-corner in the full form): a crate at each even bot's place, which the bots pick up, give and put down.
+# FORM=town runs the small cluster with the preset bots-town instead: 12 bots in the outpost, most at the counter or the
+# bank, which sell ore, hand cells in and take them out before they walk over the border beside it. It is red with
+# fewer than 6 deals booked, and has none of the floors in thresholds/.
 # The gateway's address and the registry's connection string are the published cluster's, unless
 # BOT_CHECK_GATEWAY and BOT_CHECK_REGISTRY say otherwise. The floors are read from thresholds/bot-check.json, if there.
 # When a check of this script is red but the bot check program's own verdict is green, the last verdict line is still
@@ -75,8 +78,8 @@ fi
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 dir="$(cd "$1" && pwd)"
 form="${FORM:-small}"
-if [[ "$form" != "small" ]] && [[ "$form" != "full" ]]; then
-    echo "FORM must be small or full, but it is '$form'" >&2
+if [[ "$form" != "small" ]] && [[ "$form" != "full" ]] && [[ "$form" != "town" ]]; then
+    echo "FORM must be small, full or town, but it is '$form'" >&2
     exit 1
 fi
 restart_economy="${RESTART_ECONOMY:-0}"
@@ -130,6 +133,15 @@ if [[ "$form" = "full" ]]; then
     services=(npc-strategy economy contracts structures delta social saving accounts shuttles)
     walk=(--walk corner)
     echo "bot check: the full form"
+fi
+floors=(--floors "$root/thresholds/bot-check.json")
+if [[ "$form" = "town" ]]; then
+    export PRESET=bots-town
+    bots=12
+    walk=(--walk town)
+    # The floors are of 30 bots at the border; here it is the deals that must be there.
+    floors=(--deals-at-least 6)
+    echo "bot check: in the outpost"
 fi
 began=$SECONDS
 records="$(mktemp)"
@@ -344,7 +356,7 @@ if [[ -n "${killed_at:-}" ]]; then
     fault_args=(--fault killed --fault-server 2 --fault-at "$killed_at")
 fi
 dotnet "$dir/botcheck/Gametest.BotCheck.dll" --registry "$registry" --bots "$records" --cell-moves "$moves" \
-    --floors "$root/thresholds/bot-check.json" "${fault_args[@]}" --frozen-server 1 --frozen-at "$frozen_at" "${frozen_stopped_args[@]}" || check_status=$?
+    "${floors[@]}" "${fault_args[@]}" --frozen-server 1 --frozen-at "$frozen_at" "${frozen_stopped_args[@]}" || check_status=$?
 script_checks_verdict "$status" "$check_status"
 if [[ "$check_status" != 0 ]]; then
     status=1

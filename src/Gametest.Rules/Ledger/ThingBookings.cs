@@ -57,37 +57,34 @@ public static class ThingBookings
     public static BookRequest FillSilo() =>
         new("fill-silo-ore", WorldOre, LedgerAccount.Thing(Silo.ThingId), Silo.Ore, "world filled", LedgerAssets.Ore);
 
-    /// <summary>Loses ore working fast: ore from the silo to the lost sink. Keyed by the server, its fence and the turn, so a resend is Duplicate.</summary>
-    /// <param name="player">The player who worked, 0 or more.</param>
+    /// <summary>
+    /// Loses ore working fast: ore from the silo to the lost sink. A silo's step is finished once, so the key names only the
+    /// silo and the step: a server that does the step again, from a save made before it, books the same loss again.
+    /// </summary>
     /// <param name="step">The step of the job, 1 to 4.</param>
     /// <param name="ore">The ore lost, 1 or more.</param>
-    /// <param name="server">The cell server's number, 0 or more.</param>
-    /// <param name="fence">The server's fence.</param>
-    /// <param name="turn">The turn of the loss.</param>
-    /// <returns>The booking <c>lose-ore-&lt;player&gt;-&lt;step&gt;-&lt;server&gt;-&lt;fence&gt;-&lt;turn&gt;</c>.</returns>
-    public static BookRequest LoseOre(int player, int step, int ore, int server, long fence, uint turn)
+    /// <returns>The booking <c>lose-ore-&lt;silo&gt;-&lt;step&gt;</c>.</returns>
+    public static BookRequest LoseOre(int step, int ore)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(player);
         ArgumentOutOfRangeException.ThrowIfLessThan(step, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(step, 4);
         ArgumentOutOfRangeException.ThrowIfLessThan(ore, 1);
-        ArgumentOutOfRangeException.ThrowIfNegative(server);
-        return new(Key($"lose-ore-{player}-{step}-{server}-{fence}-{turn}"), LedgerAccount.Thing(Silo.ThingId), Lost, ore, "lost working fast", LedgerAssets.Ore);
+        return new(Key($"lose-ore-{Silo.ThingId}-{step}"), LedgerAccount.Thing(Silo.ThingId), Lost, ore, "lost working fast", LedgerAssets.Ore);
     }
 
-    /// <summary>Takes ore aboard: ore from the silo to the player who lifted. Keyed by the server, its fence and the turn, so a resend is Duplicate.</summary>
+    /// <summary>
+    /// Takes ore aboard: ore from the silo to the player who lifted. The silo is emptied once, so the key names the silo and
+    /// the player and nothing else: a cell server that takes over from one that fell at the lift books it again, and it is
+    /// booked once.
+    /// </summary>
     /// <param name="player">The player who lifted, 1 or more.</param>
     /// <param name="ore">The ore taken, 1 or more.</param>
-    /// <param name="server">The cell server's number, 0 or more.</param>
-    /// <param name="fence">The server's fence.</param>
-    /// <param name="turn">The turn of the lift.</param>
-    /// <returns>The booking <c>take-ore-&lt;player&gt;-&lt;server&gt;-&lt;fence&gt;-&lt;turn&gt;</c>.</returns>
-    public static BookRequest TakeOre(int player, int ore, int server, long fence, uint turn)
+    /// <returns>The booking <c>take-ore-&lt;silo&gt;-&lt;player&gt;</c>.</returns>
+    public static BookRequest TakeOre(int player, int ore)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(player, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(ore, 1);
-        ArgumentOutOfRangeException.ThrowIfNegative(server);
-        return new(Key($"take-ore-{player}-{server}-{fence}-{turn}"), LedgerAccount.Thing(Silo.ThingId), LedgerAccount.Player(player), ore, "lifted aboard", LedgerAssets.Ore);
+        return new(Key($"take-ore-{Silo.ThingId}-{player}"), LedgerAccount.Thing(Silo.ThingId), LedgerAccount.Player(player), ore, "lifted aboard", LedgerAssets.Ore);
     }
 
     /// <summary>Places a crate on the ground, once: every cell server sends it, the first is booked, the rest are Duplicate.</summary>

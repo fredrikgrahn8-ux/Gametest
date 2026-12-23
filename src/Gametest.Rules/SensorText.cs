@@ -9,11 +9,12 @@ public static class SensorText
     /// <summary>A buoy is named only within this distance on the ground plane, in cm (1 km), by the distance rounded down to whole centimetres.</summary>
     public const int ShownWithinCm = 100_000;
 
-    /// <summary>The buoy's name in lower case: "the valley buoy", "the ridge buoy", or "buoy 7" for an unknown id.</summary>
+    /// <summary>The buoy's name in lower case: "the valley buoy", "the ridge buoy", "line buoy 3", or "buoy 7" for an unknown id.</summary>
     public static string Name(byte sensorId) => sensorId switch
     {
         1 => "the valley buoy",
         2 => "the ridge buoy",
+        _ when Gametest.Logic.Outposts.BuoyLine.NumberOf(sensorId) is var number and > 0 => $"line buoy {number}",
         _ => $"buoy {sensorId}",
     };
 
