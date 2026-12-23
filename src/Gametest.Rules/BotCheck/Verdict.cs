@@ -8,7 +8,11 @@ namespace Gametest.Rules.BotCheck;
 /// (<c>ledgerTransfersAtLeast</c>) is optional: a file without it has no ledger floor (0). So is <c>secondsLostAtMost</c>
 /// (measurement 6): without it no time lost is red.
 /// </summary>
-public sealed record Floors(int HandOversAtLeast, int CellMovesAtLeast, int LedgerTransfersAtLeast = 0, int? SecondsLostAtMost = null);
+public sealed record Floors(int HandOversAtLeast, int CellMovesAtLeast, int LedgerTransfersAtLeast = 0, int? SecondsLostAtMost = null)
+{
+    /// <summary>The fewest deals booked at the outpost; not in the file, but the bot check's <c>--deals-at-least</c>, for a run in a town.</summary>
+    public int DealsAtLeast { get; init; }
+}
 
 /// <summary>
 /// The figures of one bot-check run besides the three counts: the hand-overs the bots saw, the cell moves in the
@@ -250,6 +254,11 @@ public static class Verdict
         if (floors is not null && ledger.Sum.Transfers < floors.LedgerTransfersAtLeast)
         {
             reasons.Add(Invariant($"ledger transfers {ledger.Sum.Transfers}, under the floor ledgerTransfersAtLeast {floors.LedgerTransfersAtLeast}"));
+        }
+
+        if (floors is not null && ledger.DealsBooked < floors.DealsAtLeast)
+        {
+            reasons.Add(Invariant($"deals booked {ledger.DealsBooked}, fewer than {floors.DealsAtLeast}"));
         }
 
         // The bot check sends every booking twice on purpose, so no refused duplicate means the key was never exercised.

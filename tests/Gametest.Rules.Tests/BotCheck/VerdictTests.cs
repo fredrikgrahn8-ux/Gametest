@@ -280,6 +280,16 @@ public class VerdictTests
     }
 
     [Fact]
+    public void FewerDealsBookedThanARunInTownWantsIsRed()
+    {
+        var floors = new Floors(1, 1) { DealsAtLeast = 2 };
+
+        Assert.True(Verdict.IsGreen(Zero, Good, floors, Holding with { DealsBooked = 2 }));
+        Assert.EndsWith("deals booked 1, fewer than 2", Verdict.Lines(Zero, Good, floors, Holding with { DealsBooked = 1 })[^1], StringComparison.Ordinal);
+        Assert.False(Verdict.IsGreen(Zero, Good, floors, Holding with { DealsBooked = 1 }));
+    }
+
+    [Fact]
     public void ALedgerThatHoldsPrintsItsTwoLinesAndIsGreen()
     {
         var ledger = LedgerOf(40, 50, 10, 7);

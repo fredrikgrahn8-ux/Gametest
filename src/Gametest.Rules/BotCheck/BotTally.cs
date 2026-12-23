@@ -13,7 +13,8 @@ namespace Gametest.Rules.BotCheck;
 /// they were: the bot walked over the line. A change that comes with new borders (a cell move, a drift, a replacement
 /// and take-up) moved the line, not the bot, so it is not counted; a bot that stands still then counts none.
 /// With <paramref name="crates"/> the bot also acts on crates by <see cref="CrateSchedule"/> (<see cref="Actions"/>) and
-/// stands still until <see cref="CrateSchedule.WalkFrom"/>.
+/// stands still until <see cref="CrateSchedule.WalkFrom"/>; one welcomed at the outpost's counter or bank trades there
+/// first (<see cref="TownTrade"/>).
 /// </summary>
 public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset startedAt, BotMeasures? measures = null, bool cheats = false, bool crates = false)
 {
@@ -43,6 +44,7 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
     private ThingSeen[] lastThings = [];
     private bool thingsSeen;
     private bool lampBot;
+    private TownTrade town = new(Gametest.Logic.Outposts.OutpostPlace.None);
     private bool pickUpDecided;
     private bool giveDecided;
     private bool putDownDecided;
@@ -110,6 +112,7 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
                 welcomedAt = at;
                 walkFrom = w.Place;
                 walkFromAt = at;
+                town = new TownTrade(Gametest.Logic.Outposts.Outpost.Nearest(w.Place.XCm, w.Place.ZCm));
                 view = new View(w.PlayerId);
                 break;
             case Positions or Rarely or Effect or OutOfRange or PlayerLeft when view is not null:
@@ -221,7 +224,8 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
         lastTurn = turn;
 
         // A crate bot stands at its place until its walk starts; a put-back after that walks on from the put-back.
-        var walkStart = crates && welcomedAt + CrateSchedule.WalkFrom > walkFromAt ? welcomedAt + CrateSchedule.WalkFrom : walkFromAt;
+        var stands = town.Trades ? TownTrade.Until : CrateSchedule.WalkFrom;
+        var walkStart = crates && welcomedAt + stands > walkFromAt ? welcomedAt + stands : walkFromAt;
         var walked = now > walkStart ? now - walkStart : TimeSpan.Zero;
         var lamp = lampBot && now - welcomedAt >= CrateSchedule.LampFrom;
         var next = new PlayerState(turn, BotWalk.At(pattern, index, walkFrom, walked * (cheats ? CheatSpeedFactor : 1)), lamp);
@@ -288,6 +292,11 @@ public sealed class BotTally(int index, WalkPattern pattern, DateTimeOffset star
             fallPutDownDone = true;
             due.Add(new PutDown(0));
             PutDowns++;
+        }
+
+        if (town.Ask(since) is { } ask)
+        {
+            due.Add(ask);
         }
 
         return due;
