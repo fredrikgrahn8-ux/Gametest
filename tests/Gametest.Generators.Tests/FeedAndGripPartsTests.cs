@@ -170,15 +170,17 @@ public class FeedAndGripPartsTests
         }
     }
 
-    /// <summary>The tube is closed, and ends well behind the hand at the handguard, whose point is where it was.</summary>
+    /// <summary>The tube is closed but for its slits, slim and close under the weapon, and ends well behind the hand at the handguard, whose point is where it was.</summary>
     [Fact]
     public void TheScrewIsClosedAndLeavesTheHandItsPlace()
     {
         foreach (var (frame, size) in Asked)
         {
             var (bodies, m) = (Bodies(frame, size, "feed-screw"), frame.Layout(size));
-            Assert.DoesNotContain(bodies.Values, b => b.Treatment == Treatment.Brass);
+            // What is seen of the cartridges is in the slits, and stands out no further than their rims.
+            Assert.True(Solid(bodies["screw cartridges"]).Box.Max.Z < Solid(bodies["screw windows"]).Box.Max.Z);
             Assert.True(Solid(bodies["screw cap"]).Box.Max.X * 1000 < m.Measures.SupportHand.X - 50, $"the cap is at the hand: {size}");
+            Assert.True(Solid(bodies["screw tube"]).Box.Min.Y * 1000 > -m.Top - 60, $"it hangs low: {size}");
         }
     }
 

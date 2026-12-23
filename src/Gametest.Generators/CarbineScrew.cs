@@ -4,90 +4,119 @@ using static Gametest.Generators.CarbineShapes;
 namespace Gametest.Generators;
 
 /// <summary>
-/// A closed tube under the handguard, in which the cartridges lie nose to tail in a screw; the thread is pressed into it and seen outside. A cap in front, with a wing for the fingers, winds the spring that
-/// turns them back to the chamber. The tube goes into a collar on a saddle, that takes the well's place, and a lever under that lets it go forward.
+/// A long, slim, closed tube close under the handguard, in which the cartridges lie nose to tail in a screw. What leads them is a groove that is pressed into it from outside; a slit on each side shows one or two of
+/// them. Behind it goes into a saddle that grows out of the receiver's underside where the well else is; in front is the cap that winds the spring, hollowed for thumb and finger.
 /// </summary>
 internal static class CarbineScrew
 {
-    private const double Radius = 24;
-    private const double Thread = 2.2;
-    private const double Turns = 3.5;
+    private const double Radius = 18;
+    private const double Groove = 1.8;
 
     /// <summary>The library's entry.</summary>
     public static CarbinePart Part { get; } = CarbinePart.Feed("feed-screw", "screw magazine", Build, Wears, new CarbineFeed(FeedWay.Forward)
     {
         Well = FeedWell.Feeds,
-        Moves = ["screw tube", "screw thread", "screw cap"],
-        Removal = m => new(At(Front(m) - 30, Middle(m) - 14, 0) * 1000, [new(78, 0, 0), new(78, -40, 0)]),
+        Moves = ["screw tube", "screw windows", "screw cartridges", "screw bullets", "screw cap"],
+        Removal = m => new(At(Front(m) - 40, Middle(m) - 10, 0) * 1000, [new(62, 0, 0), new(62, -40, 0)]),
     });
 
-    // From the chamber's middle: where the tube begins in the saddle, and where the collar ends.
-    private const double Back = -22;
-    private const double Collar = 34;
-
-    /// <summary>The tube's middle, so low that it goes free of every handguard's underside and of its own thread.</summary>
+    /// <summary>The tube's middle: as high as it goes free of every handguard's underside.</summary>
     private static double Middle(CarbineLayout m)
     {
         var band = Math.Min(m.GuardUnderside(m.GuardBack), m.GuardUnderside(m.GuardBack + 18)) - CarbineLayout.BandProud - 0.6;
-        return Math.Min(Math.Min(-m.Top, band), m.Measures.SupportHand.Y - 5) - Radius - Thread - 3.6;
+        return Math.Min(Math.Min(-m.Top - 2, band), m.Measures.SupportHand.Y - 5) - Radius - 0.8;
     }
 
     /// <summary>As long as the measures ask, but never so far that the cap comes to the hand at the handguard.</summary>
-    private static double Front(CarbineLayout m) => Math.Min(m.Places.FeedX + 130 * m.Places.Length, m.Measures.SupportHand.X - 68);
+    private static double Front(CarbineLayout m) => Math.Min(m.Places.FeedX + 165 * m.Places.Length, m.Measures.SupportHand.X - 60);
+
+    // From the chamber's middle: where the tube comes out of the saddle, at the height of its own middle.
+    private const double Out = 20;
+
+    // How long the cap is that winds it.
+    private const double Cap = 17;
+
+    private static double Window(CarbineLayout m) => (m.Places.FeedX + Out + Front(m) - Cap) / 2 + 6;
 
     private static IEnumerable<TargetPart> Build(CarbineLayout m)
     {
         var (x, top, y, front) = (m.Places.FeedX, -m.Top, Middle(m), Front(m));
         var (fore, side) = (new Vec(1, 0, 0), new Vec(0, 0, 1));
-        // The saddle closes round the tube's rear end; and a ring stands ahead of it.
-        var middle = x - 7;
-        yield return new("magazine well", Join([
-            Upright(2, new(top + 7, middle, 28, m.Places.UnderHalf, 5), new(top - 2, middle, 28, m.Places.UnderHalf + 1, 6), new(y + 13, middle, 28, Radius + 3, 9), new(y - 10, middle, 28, Radius + 3, 12), new(y - Radius - 3, middle, 23, Radius - 8, 9)),
-            Hollow(y, 20, (x + 15, Radius + 4), (x + Collar - 1.5, Radius + 4), (x + Collar, Radius + 2.6), (x + Collar, Radius + 0.4), (x + 15, Radius + 0.4)),
+        // From end to end at each height. It fills what is between the receiver and the tube as far as to the handguard's band, and draws back downwards, so that the tube comes out of it aslant.
+        var ahead = m.GuardBack - 1.2 - x;
+        Level Saddle(double at, double back, double ahead, double half, double radius) => new(at, x + (back + ahead) / 2, (ahead - back) / 2, half, radius);
+        var beside = m.Places.UnderHalf + 0.9;
+        yield return new("magazine well", Upright(2,
+            Saddle(top + 7, -33, ahead, beside, 5), Saddle(top - 3, -33, ahead, beside, 5), Saddle(y + 11, -33, ahead - 2, Radius + 1.8, 6), Saddle(y - 9, -31, 14, Radius + 1.8, 8),
+            Saddle(y - Radius - 2.4, -27, 4, Radius - 5, 6)), Treatment.Painted);
+
+        // The tube is as wide as its groove is deep inside a flat band that goes round it, and what is left between the band's turns is the groove.
+        var (from, to) = (x - 8, front - Cap - 3);
+        const double groove = 5;
+        const int turns = 5;
+        const int count = 14 * turns;
+        var broad = ((to - from) / turns - groove) / 2;
+        (float, float)[] band = [(M(-broad - 0.6), M(-Groove - 1)), (M(broad + 0.6), M(-Groove - 1)), (M(broad - 1.2), 0), (M(1.2 - broad), 0)];
+        var screw = Loft.Between([.. Enumerable.Range(0, count + 1).Select(i =>
+        {
+            var (sin, cos) = Math.SinCos(2 * Math.PI * turns * i / count);
+            return new Frame(At(from + (to - from) * i / count, y + Radius * cos, Radius * sin), Vector3.UnitX, new Vector3(0, (float)cos, (float)sin), band);
+        })], CoarseCrease);
+        yield return new("screw tube", Join([
+            screw,
+            Round(Axis.X, (0, y, 0), 14, (x - 24, Radius - Groove - 2), (x - 22, Radius - Groove), (front - Cap - 2, Radius - Groove)),
+            Round(Axis.X, (0, y, 0), 18, (front - Cap - 8, Radius - 1), (front - Cap - 7, Radius + 0.4), (front - Cap - 1.4, Radius + 0.4), (front - Cap - 0.6, Radius - 0.8)),
         ]), Treatment.Painted);
 
-        yield return new("screw tube", Round(Axis.X, (0, y, 0), 24, (x + Back, Radius - 3), (x + Back + 3, Radius), (front - 8, Radius), (front - 6, Radius - 1.5)), Treatment.Moulded) { Finished = FinishedAs.MagazineBase };
-        const int steps = 12;
-        var (from, to) = (x + Collar + 6, front - 13);
-        yield return new("screw thread", Sweep.Along(
-            [.. Enumerable.Range(0, (int)(Turns * steps) + 1).Select(i =>
-            {
-                var (sin, cos) = Math.SinCos(2 * Math.PI * i / steps);
-                var out1 = (Radius + 0.4) / Math.Cos(Math.PI / steps);
-                return At(from + (to - from) * i / (Turns * steps), y + out1 * cos, out1 * sin);
-            })],
-            [(M(-3.4), M(-2)), (M(3.4), M(-2)), (M(1.6), M(Thread)), (M(-1.6), M(Thread))], CoarseCrease, Vector3.UnitY), Treatment.Moulded) { Finished = FinishedAs.MagazineBase };
+        // A slit on each side with a rim round it: in it are the nose of one cartridge and the rear of the next.
+        const double slit = 15;
+        const double high = 4;
+        const double rim = Radius + 1.6;
+        const double thick = 5.3;
+        var at = Window(m);
+        Mesh OnSide(int right, double back, double ahead, double low, double up, double inner, double outer) =>
+            Block(new(back, ahead, y + low, y + up, Math.Min(right * inner, right * outer), Math.Max(right * inner, right * outer)));
+        yield return new("screw windows", Join(new[] { -1, 1 }.SelectMany(right => new[]
+        {
+            OnSide(right, at - slit - 1, at + slit + 1, -high - 1, high + 1, Radius - 8, Radius + 0.15),
+            OnSide(right, at - slit - 2, at + slit + 2, high, high + 2, Radius - 6, rim), OnSide(right, at - slit - 2, at + slit + 2, -high - 2, -high, Radius - 6, rim),
+            OnSide(right, at - slit - 2.2, at - slit, -high - 1.7, high + 1.7, Radius - 6, rim - 0.2), OnSide(right, at + slit, at + slit + 2.2, -high - 1.7, high + 1.7, Radius - 6, rim - 0.2),
+        })), Treatment.PhosphatedSteel);
+        var seen = new[] { -1, 1 }.Select(right => (Whole: Cartridge(new(at - slit - 1, y, right * (Radius - 4)), fore, 26, thick, plain: true),
+            Next: Round(Axis.X, (0, y, right * (Radius - 4)), 8, (at + 10.4, thick - 0.4), (at + 11, thick), (at + slit + 1, thick)))).ToArray();
+        yield return new("screw cartridges", Join(seen.SelectMany(c => new[] { c.Whole.Case, c.Next })), Treatment.Brass);
+        yield return new("screw bullets", Join(seen.Select(c => c.Whole.Bullet)), Treatment.TreatedSteel);
 
-        // Ten flats to turn it by, and the wing, which folds down for nobody.
+        // As wide as the tube, with a hollow on each side for thumb and finger.
+        Section Turned(double at, double less, double flat) => new(at, y - Radius + less, y + Radius - less, HalfBottom: flat, HalfTop: flat, RadiusTop: 7, RadiusBottom: 7);
         yield return new("screw cap", Join([
-            Wheel(Axis.X, (0, y, 0), Radius + 2.4, front - 14, front + 3),
-            Round(Axis.X, (0, y, 0), 12, (front + 2, 13), (front + 6, 12), (front + 7.5, 10)),
-            Boxed(new Vec(0, 1, 0), side, 1, new(new(front + 5, y, 0), 40, 9, 2), new(new(front + 13, y, 0), 38, 6, 2), new(new(front + 14.5, y, 0), 34, 4, 1.5)),
-        ]), Treatment.TurnedSteel);
+            Along(3, 3, Turned(front - Cap, 0.6, 15), Turned(front - Cap + 2.5, 0.6, 15), Turned(front - Cap + 5.5, 0.6, 9.5), Turned(front - 2, 0.6, 9.5), Turned(front, 2.2, 8)),
+            Round(Axis.X, (0, y, 0), 14, (front - Cap - 3, 14), (front - Cap + 1, 14)),
+        ]), Treatment.TreatedSteel);
 
-        // The lever hangs under the saddle on its pin, and its nose goes up in front into the collar.
-        var under = y - Radius - 3;
+        // The lever lies along the saddle's underside on its pin, and its nose goes up in front of that into the tube.
+        var under = y - Radius - 2.4;
         yield return new("screw latch", Join([
-            Boxed(new Vec(0, 1, 0), side, 1, new(new(x - 33, under - 5, 0), 4.5, 17, 1.4), new(new(x - 4, under - 3.5, 0), 6, 15, 1.4), new(new(x + Collar - 6, under - 1.5, 0), 6, 13, 1.4)),
-            Round(Axis.Z, (x - 2, under - 1.5, 0), 8, (-10, 4), (10, 4)),
-            Block(new(x + Collar - 14, x + Collar - 5, under - 2.4, y - Radius - 1, 5)),
+            Boxed(new Vec(0, 1, 0), side, 1, new(new(x - 26, under - 4, 0), 4, 15, 1.2), new(new(x - 10, under - 1.6, 0), 5, 13, 1.2), new(new(x + 16, under - 0.6, 0), 4.5, 11, 1.2)),
+            Round(Axis.Z, (x - 10, under - 0.6, 0), 8, (-8.5, 3.4), (8.5, 3.4)),
+            Block(new(x + 11, x + 16.6, under - 1.4, y - Radius + 2.5, 4.4)),
         ]), Treatment.TreatedSteel);
     }
 
     private static IEnumerable<WearPlace> Wears(CarbineLayout m)
     {
-        var (x, y, front) = (m.Places.FeedX, Middle(m), Front(m));
+        var (x, y, front, at) = (m.Places.FeedX, Middle(m), Front(m), Window(m));
         return
         [
-            CarbineWear.Touch("screw cap", At(front + 10, y - 18), At(front + 10, y + 18), 17, 1),
-            CarbineWear.Touch("screw latch", At(x - 31, y - Radius - 9, -4), At(x - 31, y - Radius - 9, 4), 13, 0.9),
-            CarbineWear.Slide("screw collar", At(x + Collar + 1, y - 8, -Radius), At(x + Collar + 1, y - 8, Radius), 20, 0.7, Vector3.UnitX),
+            CarbineWear.Touch("screw cap", At(front - 5, y - 12), At(front - 5, y + 12), 13, 1),
+            CarbineWear.Touch("screw latch", At(x - 24, y - Radius - 7, -4), At(x - 24, y - Radius - 7, 4), 11, 0.9),
+            CarbineWear.Slide("screw saddle", At(x + Out, y - 6, -Radius), At(x + Out, y - 6, Radius), 14, 0.7, Vector3.UnitX),
             // It rests on whatever the weapon is laid over.
-            CarbineWear.Knock("screw thread", At(x + Collar + 8, y - Radius - 2), At(front - 14, y - Radius - 2), 17, 1),
-            CarbineWear.Knock("screw cap", At(front - 2, y - Radius - 2), At(front - 2, y - Radius - 2), 20, 1),
-            CarbineWear.Rub("screw tube", At(x + Collar + 6, y, -Radius - 1), At(front - 16, y, -Radius - 1), 22, 0.9),
-            CarbineWear.Dirt("screw collar", At(x + Collar + 3, y - 16, -16), At(x + Collar + 3, y - 16, 16), 14, 0.8),
-            CarbineWear.Dirt("screw saddle", At(x - 26, -m.Top - 4), At(x + 26, -m.Top - 4), 24, 0.6),
+            CarbineWear.Knock("screw tube", At(x + Out + 10, y - Radius), At(front - Cap, y - Radius), 15, 1),
+            CarbineWear.Knock("screw cap", At(front, y - 13), At(front, y - 13), 10, 0.9),
+            CarbineWear.Rub("screw tube", At(x + Out + 6, y, -Radius), At(front - Cap, y, -Radius), 18, 0.8),
+            .. CarbineWear.BothSides(CarbineWear.Knock("screw window", At(at - 14, y - 6, Radius + 2), At(at + 14, y - 6, Radius + 2), 8, 0.8)),
+            CarbineWear.Dirt("screw saddle", At(x - 26, -m.Top - 4), At(x + 30, -m.Top - 4), 22, 0.6),
         ];
     }
 }
