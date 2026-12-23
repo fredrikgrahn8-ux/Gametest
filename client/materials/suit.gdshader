@@ -9,7 +9,7 @@ uniform sampler2D form_map : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D made_map : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2DArray weaves : filter_linear_mipmap_anisotropic, repeat_enable;
 
-// Each stuff's own colour, the colour where it is worn, and that of what is sewn on it: buttons, laces, stripes.
+// Each stuff's own colour, the colour where it is worn, and that of what is fastened on it: latches, stripes, and the glass in what is hard.
 uniform vec3 whole[16] : source_color;
 uniform vec3 bared[16] : source_color;
 uniform vec3 sewn[16] : source_color;
@@ -17,18 +17,20 @@ uniform vec3 sewn[16] : source_color;
 uniform float wear : hint_range(0.0, 1.0) = 0.35;
 uniform float wet : hint_range(0.0, 1.0) = 0.0;
 uniform float mud : hint_range(0.0, 1.0) = 0.25;
+// How strongly the suit's glass is lit: nought for one who wants not to be seen.
+uniform float lit : hint_range(0.0, 1.0) = 1.0;
 // Metres a second, in the world.
 uniform vec3 wind = vec3(0.6, 0.0, 0.3);
 
-// In order: waxed cotton, lining, corduroy, wool, blanket, leather, canvas, felt, sheet steel, brass, rubber, glove leather, knitted wool.
+// In order: waxed cloth, heat-mirror cloth, ribbed seal, wool, blanket, leather, canvas, felt, sheet steel, brass, rubber, glove leather, knitted wool.
 // How large a square of the weave is, in metres.
 const float SIZE[16] = { 0.030, 0.028, 0.026, 0.034, 0.050, 0.055, 0.032, 0.050, 0.110, 0.030, 0.050, 0.050, 0.060, 0.06, 0.09, 0.09 };
-const float ROUGH[16] = { 0.74, 0.80, 0.92, 0.95, 0.96, 0.52, 0.90, 0.95, 0.50, 0.38, 0.88, 0.58, 0.97, 1.0, 1.0, 1.0 };
-const float WORN_ROUGH[16] = { 0.92, 0.85, 0.80, 0.90, 0.95, 0.70, 0.92, 0.88, 0.36, 0.26, 0.92, 0.42, 0.95, 1.0, 1.0, 1.0 };
+const float ROUGH[16] = { 0.74, 0.52, 0.72, 0.95, 0.96, 0.52, 0.90, 0.95, 0.50, 0.38, 0.88, 0.58, 0.97, 1.0, 1.0, 1.0 };
+const float WORN_ROUGH[16] = { 0.92, 0.66, 0.60, 0.90, 0.95, 0.70, 0.92, 0.88, 0.36, 0.26, 0.92, 0.42, 0.95, 1.0, 1.0, 1.0 };
 // How much water it takes up: what takes up much goes dark and stays dull, what takes up little shines, and the drops stand on it.
-const float DRINKS[16] = { 0.42, 0.9, 0.95, 0.95, 0.9, 0.55, 0.92, 0.80, 0.0, 0.0, 0.15, 0.55, 0.95, 1.0, 1.0, 1.0 };
+const float DRINKS[16] = { 0.42, 0.25, 0.35, 0.95, 0.9, 0.55, 0.92, 0.80, 0.0, 0.0, 0.15, 0.55, 0.95, 1.0, 1.0, 1.0 };
 // How its nap catches the light from behind.
-const float NAP[16] = { 0.0, 0.0, 0.30, 0.30, 0.45, 0.0, 0.04, 0.14, 0.0, 0.0, 0.0, 0.0, 0.45, 0.0, 0.0, 0.0 };
+const float NAP[16] = { 0.0, 0.0, 0.0, 0.30, 0.45, 0.0, 0.04, 0.14, 0.0, 0.0, 0.0, 0.0, 0.45, 0.0, 0.0, 0.0 };
 const vec3 EARTH = vec3(0.098, 0.070, 0.045);
 const float DROPS_SMALL = 13.0;
 const float DROPS_LARGE = 14.0;
@@ -87,8 +89,13 @@ void fragment() {
 	colour = mix(colour, sewn[k], form.a);
 	colour *= tint * made.r * 2.0 * (1.0 + (k == 0 ? 0.30 : 0.55) * grain);
 	float rough = mix(ROUGH[k], WORN_ROUGH[k], worn) + (weave.a - 0.6) * 0.35;
-	float metal = (k == 8 ? worn : k == 9 ? 1.0 : 0.0) * (1.0 - form.a);
-	rough = mix(rough, 0.42, form.a * (k == 0 || k == 6 ? 1.0 : 0.0));
+	float metal = (k == 8 ? worn : k == 9 ? 1.0 : k == 1 ? 0.35 : 0.0) * (1.0 - form.a);
+	// Glass in what is hard. Where the picture is brighter than paint can be, the glass is lit.
+	float pane = k == 8 ? form.a : 0.0;
+	float shines = pane * smoothstep(0.62, 0.92, made.r) * lit;
+	colour = mix(colour, sewn[8] * made.r * 2.0, pane);
+	rough = mix(rough, 0.16, pane);
+	rough = mix(rough, 0.42, form.a * (k == 0 || k == 5 || k == 6 ? 1.0 : 0.0));
 
 	// The weave is laid on the folds. It has no more form than one can see from there: the smaller pictures of it are flat.
 	vec2 slope = (form.rg - 0.5) * 2.0;
@@ -97,7 +104,7 @@ void fragment() {
 	// Water.
 	float drinks = DRINKS[k] * (1.0 - 0.6 * form.a);
 	float soaked = come(made.a, wet, 0.5);
-	colour *= mix(1.0, mix(0.80, 0.50, drinks), soaked);
+	colour *= mix(1.0, mix(0.88, 0.54, drinks), soaked);
 	rough = mix(rough, mix(0.24, 0.72, drinks), soaked);
 	fine *= 1.0 - 0.6 * soaked * (1.0 - drinks);
 	float standing = soaked * clamp(1.4 - 1.5 * drinks, 0.0, 1.0);
@@ -116,13 +123,15 @@ void fragment() {
 	colour = mix(colour, EARTH * mix(1.15, 0.48, wet) * (0.75 + 0.5 * clod.b), earth * 0.92);
 	rough = mix(rough, mix(0.97, 0.45, wet), earth);
 	metal *= 1.0 - earth;
+	shines *= 1.0 - earth;
 	fine = mix(fine, (clod.rg - 0.5) * 2.0, earth);
 
 	if (inside) {
 		// The other side of a loose cloth is its lining; of anything else one sees only the dark.
 		colour = loose > 0.5 ? whole[1] * (1.0 + 0.4 * grain) * mix(1.0, 0.6, wet) : whole[1] * 0.25;
-		rough = 0.85;
-		metal = 0.0;
+		rough = loose > 0.5 ? 0.52 : 0.9;
+		metal = loose > 0.5 ? 0.35 : 0.0;
+		shines = 0.0;
 		slope.x = -slope.x;
 	}
 
@@ -135,6 +144,7 @@ void fragment() {
 	AO_LIGHT_AFFECT = 0.35;
 	ROUGHNESS = clamp(rough, 0.05, 1.0);
 	METALLIC = metal;
+	EMISSION = vec3(0.50, 0.66, 0.56) * shines * 0.35;
 	SPECULAR = mix(0.35, 0.5, max(soaked, float(k == 5 || k == 11 || k == 0)));
 	RIM = NAP[k] * (1.0 - 0.7 * soaked) * (1.0 - earth);
 	RIM_TINT = 0.75;

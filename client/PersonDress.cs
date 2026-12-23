@@ -32,7 +32,8 @@ internal static class PersonDress
     public static IPersonDress? PutOn(PlaceholderBody body, int number)
     {
         ArgumentNullException.ThrowIfNull(body);
+        // Both have the waxed coat; the two are told apart by its colours.
         _ = number;
-        return null;
+        return body.Who.IsPerson ? WornSuit.PutOn(body, Suit.Coat) : null;
     }
 }

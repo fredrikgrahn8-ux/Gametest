@@ -51,6 +51,7 @@ class Canvas:
     def __init__(self, p, n, uv, bend, v=None):
         self.p, self.n, self.uv = p, n, uv
         self.v = v or {}                    # what else the part's points tell
+        self.welded = False                 # pressed together instead of sewn: no thread, no holes
         self.bend = bend                    # how it is folded there: more than 0 on a ridge, less in a hollow
         z = np.zeros(len(p), np.float32)
         self.h, self.tone, self.wear, self.mud, self.rain, self.hollow, self.other = z.copy(), z + 1, z.copy(), z.copy(), z.copy(), z.copy(), z.copy()
@@ -60,6 +61,7 @@ class Canvas:
     def some(self, k):
         """A canvas of only some of the points, to paint on where a whole one is not needed; back() puts it in its place."""
         c = Canvas(self.p[k], self.n[k], self.uv[k], None if self.bend is None else self.bend[k])
+        c.welded = self.welded
         for name in self.LAYERS:
             setattr(c, name, getattr(self, name)[k].copy())
         return c
@@ -85,7 +87,12 @@ class Canvas:
         self.h += np.asarray(how, np.float32) * height
 
     def thread(self, d, s, pitch=0.0034, wide=0.00085, pale=0.30):
-        """A row of stitches: d is how far beside the row, s how far along it."""
+        """A row of stitches, or a pressed weld: d is how far beside the row, s how far along it."""
+        if self.welded:
+            line = np.clip(1 - np.abs(d) / (1.5 * wide), 0, 1) ** 0.5
+            self.h -= line * (0.00022 + 0.00016 * ease(np.abs((s / 0.0022) % 1 - 0.5), 0.35, 0.20))
+            self.tone *= 1 - 0.16 * line
+            return line
         a = (s / pitch) % 1
         on = np.clip(1 - np.abs(d) / wide, 0, 1) ** 0.6 * ease(np.abs(a - 0.5), 0.40, 0.30)
         hole = np.clip(1 - np.hypot(d, (np.minimum(a, 1 - a)) * pitch) / 0.0009, 0, 1)
@@ -100,6 +107,7 @@ class Canvas:
         if not k.any():
             return
         c = Canvas(self.p[k][:, :1], None, None, None)
+        c.welded = self.welded
         x, t, o = d[k], s[k], on[k]
         c.h += (ease(x, -0.0004, 0.0008) * ease(x, wide + 0.0012, wide)) * high - np.clip(1 - np.abs(x) / 0.0012, 0, 1) * 0.0005
         c.tone *= 1 - 0.30 * np.clip(1 - np.abs(x + 0.0003) / 0.0010, 0, 1)
@@ -115,6 +123,7 @@ class Canvas:
         self.h += ease(d, wide + 0.0010, wide - 0.0004) * high * on
         k = (on > 0.01) & (np.abs(d - wide + 0.003) < 0.006)
         c = Canvas(self.p[k][:, :1], None, None, None)
+        c.welded = self.welded
         c.thread(d[k] - wide + 0.0030, s[k])
         self.h[k] += c.h * on[k]
         self.tone[k] *= 1 + (c.tone - 1) * on[k]
@@ -132,6 +141,7 @@ class Canvas:
         for r in range(rows):
             k = near & (np.abs(d + inset + r * 0.006) < 0.004)
             c = Canvas(self.p[k][:, :1], None, None, None)
+            c.welded = self.welded
             c.thread(d[k] + inset + r * 0.006, along[k])
             self.h[k] += c.h
             self.tone[k] *= c.tone
@@ -151,6 +161,30 @@ class Canvas:
                     self.tone *= 1 - 0.5 * ease(q, r * 0.16, r * 0.08)
         self.tone *= 1 - 0.40 * np.clip(1 - np.abs(d - r - 0.0008) / 0.0016, 0, 1)
         return on
+
+    def latch(self, x, y, half=(0.0130, 0.0078), high=0.0034):
+        """What a suit is closed with: a flat slab that is pressed down on its other half, with a groove for a gloved nail."""
+        qx, qy = np.abs(x) - half[0] + 0.003, np.abs(y) - half[1] + 0.003
+        d = np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0) - 0.003
+        on = ease(d, 0.0004, -0.0006)
+        self.h = np.where(on > 0, self.h * (1 - on) + on * (np.maximum(self.h, 0) + high * (1 - 0.4 * ease(d, -0.0022, -0.0002))), self.h)
+        groove = on * ease(np.abs(x - 0.35 * half[0]), 0.0015, 0.0008) * ease(np.abs(y), half[1] * 0.72, half[1] * 0.60)
+        self.h -= groove * 0.0016
+        self.tone *= (1 - 0.60 * groove) * (1 - 0.45 * np.clip(1 - np.abs(d - 0.0009) / 0.0016, 0, 1))
+        return on
+
+    def marked(self, x, y, high=0.010, much=0.8):
+        """A maker's mark and a lot in painted bars, no letters: a ring, and strokes of different width beside it. Half worn off."""
+        ring = ease(np.abs(np.hypot(x, y) - high * 0.42), high * 0.12, high * 0.07)
+        at, bars = high * 0.95, np.zeros(len(x), np.float32)
+        for i, w in enumerate((3, 1, 1, 2, 1, 3, 2, 1)):
+            w = w * high * 0.075
+            bars = np.maximum(bars, ease(np.abs(x - at - w / 2), w / 2 + 0.0002, w / 2 - 0.0002) * ease(np.abs(y), high * (0.5 if i % 3 else 0.62), high * (0.5 if i % 3 else 0.62) - 0.0004))
+            at += w + high * 0.10
+        near = np.nonzero(np.maximum(ring, bars) > 0)[0]
+        left = np.zeros(len(x), np.float32)
+        left[near] = np.maximum(ring, bars)[near] * ease(many(self.p[near], 0.006, 311, 3), 0.36, 0.48)
+        self.tone *= 1 + much * left
 
     def rubbed(self, middle, size, much=1.0):
         """Where something rubs: a place on the person, and how far it reaches."""

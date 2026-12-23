@@ -35,6 +35,7 @@ def sleeve(self, c):
 
 
 def paint_coat(self, c, q):
+    c.welded = True
     J, cut = self.J, self.cut
     x, y, z = c.p.T
     arm, away = c.v["arm"], c.v["armhole"]
@@ -50,25 +51,29 @@ def paint_coat(self, c, q):
     c.seam(up - 0.045 - 0.02 * np.abs(x) / 0.15 - z, x, on=front * (np.abs(x) > 0.055))
     c.seam(x, z, on=back * (z < yoke), high=0.0010)
     c.seam((y - mid) * np.sign(x), z, on=trunk * (np.abs(x) > 0.08) * (z < up - 0.09))
-    # The left front goes over the right, and is buttoned.
+    # The left front goes over the right, seals along a double rib and is held by latches.
     over = ease(x, -0.0480, -0.0470) * front
     c.lift(over, 0.0022)
     c.tone *= 1 - 0.45 * np.clip(1 - np.abs(x + 0.0485) / 0.0016, 0, 1) * front
     c.wear += 0.8 * np.clip(1 - np.abs(x + 0.0462) / 0.004, 0, 1) * front
-    for d in (0.0055, 0.0600):
+    for d in (0.0060, 0.0100):
+        rib = np.clip(1 - np.abs(x + 0.0475 - d) / 0.0019, 0, 1) ** 0.5 * front
+        c.lift(rib, 0.0011)
+        c.tone *= 1 - 0.40 * rib
+    for d in (0.0600,):
         k = (front > 0.5) & (np.abs(x + 0.0475 - d) < 0.006)
         cc = c.some(k)
         cc.thread(x[k] + 0.0475 - d, z[k])
         c.back(k, cc)
     for b in np.arange(cut.belt + 0.062, cut.neck - 0.02, 0.098):
-        on = c.button(np.where(front > 0.5, x + 0.026, 1), z - b, 0.0115, 0.0034)
+        on = c.latch(np.where(front > 0.5, x + 0.030, 1), z - b, (0.0150, 0.0085))
         c.other = np.maximum(c.other, on)
     # Two breast pockets under flaps.
     for s in (-1, 1):
         px, pz = np.where(front > 0.5, x - s * 0.108, 1.0), z - (J["spine_03"][2] + 0.005)
         c.patch(px, pz + 0.052, (0.056, 0.066))
         c.patch(px, pz - 0.006 + 0.10 * np.abs(px) * 0.3, (0.060, 0.026), high=0.0024)
-        c.other = np.maximum(c.other, c.button(px, pz + 0.014, 0.0095, 0.0030))
+        c.other = np.maximum(c.other, c.latch(px, pz + 0.014, (0.0105, 0.0060)))
     # Sleeves: a seam under, a doubled elbow, a cuff with a tab.
     s = ease(arm, 0.48, 0.52)
     c.seam((np.abs(turn) - 2.75) * 0.055, far, on=s)
@@ -77,11 +82,19 @@ def paint_coat(self, c, q):
     cuff = hand - 0.028 - far
     c.hem(np.where(s > 0.5, cuff, 1), turn * 0.045, wide=0.034, high=0.0014, on=s)
     c.patch(np.where(s > 0.5, (turn - 0.9 * side) * 0.045, 1), far - (hand - 0.062), (0.042, 0.0125), high=0.0022)
-    c.other = np.maximum(c.other, c.button(np.where(s > 0.5, (turn - 0.9 * side) * 0.045 - 0.026, 1), far - (hand - 0.062), 0.0080, 0.0050))
+    c.other = np.maximum(c.other, c.latch(np.where(s > 0.5, (turn - 0.9 * side) * 0.045 - 0.026, 1), far - (hand - 0.062), (0.0085, 0.0062), 0.0050))
+    # The lead from the wrist's screen lies in a channel up the left sleeve.
+    lead = s * (side > 0) * ease(hand - far, 0.05, 0.07)
+    w = (turn - 0.62) * 0.056
+    c.lift(lead * np.clip(1 - (w / 0.0045) ** 2, 0, 1) ** 0.5, 0.0026)
+    c.tone *= 1 - 0.30 * lead * np.clip(1 - np.abs(np.abs(w) - 0.0050) / 0.0016, 0, 1)
+    for m in (elbow - 0.13, elbow - 0.055, elbow + 0.045):
+        c.other = np.maximum(c.other, c.latch(np.where(lead > 0.5, w, 1), far - m, (0.0085, 0.0045), 0.0036))
     # Where it wears.
     folds(c)
     c.wear += 0.60 * s * np.exp(-((far - elbow - 0.01) / 0.055) ** 2 - (turn / 0.75) ** 2) + 0.10 * s * ease(cuff, 0.05, 0.0)
     c.rubbed(J["clavicle_r"] * 0.35 + J["upperarm_r"] * 0.65 + np.array([0, -0.10, -0.03]), (0.05, 0.06, 0.06), 0.55)
+    c.wear *= 1 - 0.65 * s * ease(cuff, 0.055, 0.035)
     c.wear += 0.45 * np.exp(-1.4 * (c.near(self.sling_path) / 0.026) ** 2) * trunk
     c.wear += 0.5 * np.exp(-((z - cut.belt - 0.03) / 0.02) ** 2) * trunk
     c.wear += 0.25 * creased(c.p, 0.11, 3) * many(c.p, 0.16, 5, 2)
@@ -89,6 +102,7 @@ def paint_coat(self, c, q):
 
 
 def paint_skirt(self, c, q):
+    c.welded = True
     cut = self.cut
     a, t = c.v["angle"], c.v["down"]
     long = cut.belt - cut.hem
@@ -105,8 +119,13 @@ def paint_skirt(self, c, q):
     c.patch((a - QUARTER) * r, down - 0.345 * long, (0.016, 0.009), high=0.0016, corner=0.002, rows=2, inset=0.0022)
     for s in (-0.10, np.pi + 0.10):
         c.seam((a - s) * r, down)
+    for d in (0.0060, 0.0100):
+        rib = np.clip(1 - np.abs((f1 - a) * r - d) / 0.0019, 0, 1) ** 0.5
+        c.lift(rib, 0.0011)
+        c.tone *= 1 - 0.40 * rib
     for b in np.arange(0.075, 0.66 * long, 0.115):
-        c.other = np.maximum(c.other, c.button((f1 - a) * r - 0.028, down - b, 0.0115, 0.0034))
+        c.other = np.maximum(c.other, c.latch((f1 - a) * r - 0.030, down - b, (0.0150, 0.0085)))
+    c.marked((a - QUARTER - 0.42) * r, long - down - 0.075, 0.020, 0.55)
     # Two deep pockets, bellows with a flap.
     for m in (-QUARTER + 0.86, -QUARTER - 0.86 + 2 * np.pi):
         px, py = (a - m) * r, down - 0.205
@@ -114,7 +133,7 @@ def paint_skirt(self, c, q):
         c.seam(np.abs(px) - 0.066, py, on=(np.abs(px) < 0.09) * (py > -0.05) * (py < 0.13), rows=1, high=0.0012)
         c.patch(px, py + 0.070 - 0.05 * np.abs(px), (0.098, 0.036), high=0.0040, corner=0.012, rows=2)
         for s in (-1, 1):
-            c.other = np.maximum(c.other, c.button(px - s * 0.062, py + 0.088, 0.0095, 0.0060))
+            c.other = np.maximum(c.other, c.latch(px - s * 0.062, py + 0.088, (0.0105, 0.0060), 0.0060))
     folds(c, 1.2)
     c.wear += 0.45 * ease(long - down, 0.05, 0.0) * many(c.p, 0.05, 8, 3)
     c.wear += 0.35 * creased(c.p, 0.13, 13) * many(c.p, 0.20, 15, 2)
@@ -125,11 +144,27 @@ def paint_skirt(self, c, q):
 def paint_cape(self, c, q):
     e, a, t = c.v["edge"], c.v["angle"], c.v["down"]
     r = 0.09 + 0.29 * t
+    c.welded = True
     c.hem(e, a * r, wide=0.018, high=0.0013, on=(t > 0.08) * 1.0)
     # Cut in four, and gathered on a band at the neck.
     for m in (-QUARTER * 1.02, QUARTER * 1.02, np.pi):
         d = (a - m + np.pi) % (2 * np.pi) - np.pi
         c.seam(d * r, t * 0.32, on=(np.abs(d) < 0.4) * ease(e, 0.012, 0.022))
+    # It spreads the body's heat: a lead goes out from the nape's plate and back again, over and over, in the cloth. Some of it is broken.
+    d = a % (2 * np.pi) - np.pi
+    n = d / 0.150
+    u = np.abs((n % 2) - 1)                                                       # nought in the middle of a loop, one between two
+    side_, T0, T1 = np.abs(u - 0.5) * 0.150 * r, 0.20, 0.80
+    line = lambda far: np.clip((0.0021 - far) / 0.0008, 0, 1)
+    run = line(side_) * ease(t, T0 - 0.01, T0) * ease(t, T1 + 0.01, T1)
+    turn = line(np.abs(t - T1) * 0.29) * (u < 0.5) + line(np.abs(t - T0) * 0.29) * (u > 0.5)
+    heat = np.clip(run + turn, 0, 1) * ease(np.abs(d), 1.66, 1.64)
+    c.lift(heat, 0.0007)
+    c.other = np.maximum(c.other, 0.34 * heat * ease(many(c.p, 0.045, 221, 3), 0.62, 0.54))
+    # Mended by hand: the one thing on it that is sewn.
+    c.welded = False
+    c.patch(np.where(np.abs(d + 0.62) < 0.5, (d + 0.62) * r, 1), (t - 0.62) * 0.29, (0.034, 0.027), high=0.0015, corner=0.006, rows=1)
+    c.welded = True
     folds(c, 1.2)
     c.wear += 0.45 * creased(c.p, 0.12, 23) * many(c.p, 0.16, 25, 2)
     c.weather(self.floor)
@@ -197,7 +232,7 @@ def paint_strap(self, c, q):
     lo, hi = edges_uv(q)
     u, v = (c.uv - lo).T
     wide = hi[0] - lo[0]
-    leather(self, c, u, v, wide)
+    leather(self, c, u, v, wide, stitched=q.stuff == 5)
     if wide > 0.019 and hi[1] - lo[1] > 0.12:
         for m in np.arange(0.018, 0.14, 0.022):
             d = np.hypot(u - wide / 2, hi[1] - lo[1] - v - m)
@@ -259,6 +294,7 @@ def paint_flap(self, c, q):
     c.wear += 0.35 * cr
     c.lift(cr, 0.0004)
     c.lift(many(np.stack([u, v], 1), 0.07, 135, 2), 0.004)
+    c.marked(u - 0.30 * wide, long - v - 0.048, 0.026, 0.9)
     c.weather(self.floor)
     c.rain += 0.2
 
@@ -275,12 +311,14 @@ def paint_roll(self, c, q):
     turn = (d / 0.0085 + a / (2 * np.pi)) % 1
     c.lift(end * ease(np.abs(turn - 0.5), 0.30, 0.48), -0.0040)
     c.tone *= 1 - 0.60 * end * ease(np.abs(turn - 0.5), 0.26, 0.48)
-    edge = u - 0.62 * (hi[0] - lo[0]) - 0.006 * noise(np.stack([v, v * 0], 1), 0.09, 141)
-    c.lift((1 - end) * ease(edge, -0.0015, 0.0005) * ease(edge, 0.04, 0.01), 0.0055)
-    c.tone *= 1 - 0.55 * (1 - end) * np.clip(1 - np.abs(edge + 0.002) / 0.003, 0, 1)
     long = c.p[:, 0]
-    for m_ in (-0.160, 0.160, -0.147, 0.147):
-        c.other = np.maximum(c.other, (1 - end) * ease(np.abs(long - m_), 0.0055, 0.0045))
+    edge = u - 0.62 * (hi[0] - lo[0])
+    c.lift((1 - end) * ease(edge, -0.0015, 0.0005) * ease(edge, 0.04, 0.01), 0.0050)
+    c.tone *= 1 - 0.50 * (1 - end) * np.clip(1 - np.abs(edge + 0.002) / 0.003, 0, 1)
+    # Filled in rows, with a pressed line between them.
+    row = np.abs(((long + 0.5) / 0.0265) % 1 - 0.5) * 2
+    c.lift((1 - end) * np.sqrt(np.clip(1 - row ** 2, 0, 1)), 0.0048)
+    c.tone *= 1 - 0.30 * (1 - end) * ease(row, 0.90, 1.0)
     for s in (-0.115, 0.115):
         near = np.exp(-((long - s) / 0.018) ** 2)
         rays = many(np.stack([u, long * 0.25], 1), 0.014, 143, 2) - 0.5
@@ -370,6 +408,7 @@ def paint_gloves(self, c, q):
 
 
 def paint_gaiter(self, c, q):
+    c.welded = True
     a, d, f, g, L, x = q.told
     rel = c.p - a
     t = rel @ d
@@ -384,8 +423,8 @@ def paint_gaiter(self, c, q):
     c.tone *= 1 - 0.45 * np.clip(1 - np.abs(w + 0.0008) / 0.0018, 0, 1)
     c.thread(w - 0.004, t)
     c.wear += 0.7 * np.clip(1 - np.abs(w - 0.001) / 0.004, 0, 1)
-    for b in np.arange(0.165, L - 0.01, 0.036):
-        c.other = np.maximum(c.other, c.button(w - 0.0135, t - b, 0.0072, 0.0030, holes=0))
+    for b in np.arange(0.175, L - 0.01, 0.062):
+        c.other = np.maximum(c.other, c.latch(w - 0.0155, t - b, (0.0125, 0.0075), 0.0036))
     c.hem(low, w, wide=0.016, high=0.0012)
     c.hem(v, w, wide=0.022, high=0.0012)
     c.seam((np.abs(turn) - 0.02) * r, t, on=(np.abs(turn) < 0.4) * 1.0)
@@ -404,24 +443,19 @@ def paint_boot(self, c, q):
     # A cap over the toes, the front's edge over the sides, and the counter at the heel.
     cap = u - (umax - 0.075) + 1.4 * s * s / 0.05
     c.lift(ease(cap, -0.0006, 0.0006), 0.0012)
+    c.other = np.maximum(c.other, 0.80 * ease(cap, 0.0055, 0.0065))
     c.seam(-cap, s, on=(np.abs(cap) < 0.03) * 1.0)
     c.seam(cap - 0.002, s, on=(np.abs(cap) < 0.03) * 1.0, rows=2, high=0.0004)
     quarter = np.abs(s) - 0.016 - 0.030 * ease(u, 0.055, 0.080)
     c.seam(quarter, u, on=ease(u, 0.092, 0.086) * ease(u, -0.02, 0.0) * ease(z, 0.03, 0.045), high=0.0014)
     c.seam(-u - 0.020 - 0.25 * (z - 0.03), z, on=1.0)
-    # Laces across the tongue.
-    lace = np.zeros(len(u), np.float32)
-    front = ease(u, 0.0, 0.01) * ease(z, 0.045, 0.055) * (np.abs(s) < 0.024)
-    way = c.v["way"]
-    for i, l in enumerate(np.arange(0.012, 0.085, 0.0125)):
-        for k in (-1, 1):
-            d = np.abs(way - l - k * s * 0.32)
-            lace = np.maximum(lace, np.clip(1 - (d / 0.0026) ** 2, 0, 1) ** 0.5 * front)
-        for k in (-1, 1):
-            e = np.hypot(np.abs(s) - 0.0235, way - l - 0.004)
-            c.lift(ease(np.abs(e - 0.0032), 0.0012, 0.0004) * (z > 0.045), 0.0010)
-    c.lift(lace, 0.0036)
-    c.other = np.maximum(c.other, lace)
+    # Two bands over the instep, each drawn tight by a latch on the outside.
+    way, held = c.v["way"], ease(z, 0.040, 0.050) * ease(u, -0.030, -0.020)
+    for l in (0.018, 0.056):
+        band = held * ease(np.abs(way - l), 0.0105, 0.0098) * ease(np.abs(s), 0.046, 0.042)
+        c.lift(band, 0.0026)
+        c.tone *= (1 - 0.35 * band) * (1 - 0.4 * held * np.clip(1 - np.abs(np.abs(way - l) - 0.0112) / 0.0014, 0, 1) * (np.abs(s) < 0.044))
+        c.other = np.maximum(c.other, held * c.latch(s * np.sign(x) - 0.022, way - l, (0.0110, 0.0080), 0.0036))
     # The welt, and the creases where the foot bends.
     c.thread(z - 0.0205, u + s, pitch=0.0050, wide=0.0011, pale=0.5)
     bend = np.exp(-((u - 0.105) / 0.020) ** 2) * top
@@ -459,6 +493,7 @@ def paint_sole(self, c, q):
 
 
 def paint_hat(self, c, q):
+    c.welded = True
     m, r, slope, high, wide = q.told
     d = np.hypot(c.p[:, 0], c.p[:, 1] - m[1])
     a = np.arctan2(c.p[:, 1] - m[1], c.p[:, 0])
@@ -481,3 +516,135 @@ def paint_hat(self, c, q):
     c.lift(many(c.p, 0.030, 207, 3), 0.0022)
     c.weather(self.floor)
     c.rain += 0.15
+
+
+# ---- what is hard: painted sheet with glass in it. On sheet the canvas' other colour is glass, and where its tone is high the glass is lit.
+def hard(self, c, edge, seed):
+    """Paint that has gone at the edges and in scratches."""
+    c.wear += 1.0 * ease(edge, 0.0016, 0.0002) * many(c.p, 0.012, seed, 3) * 1.5 + 0.7 * many(c.p, 0.020, seed + 2, 4) ** 3
+    c.lift(many(c.p, 0.010, seed + 4, 2), 0.00035)
+    c.weather(self.floor)
+
+
+def told_box(c, q):
+    at, axes, size = q.told[:3]
+    x, y, z = ((c.p - at) @ np.asarray(axes).T).T
+    return x, y, z, size, ease(z, 0.20 * size[2], 0.34 * size[2])
+
+
+def box(x, y, half, corner=0.002):
+    """How far outside a rounded square a point is; less than nought within."""
+    qx, qy = np.abs(x) - half[0] + corner, np.abs(y) - half[1] + corner
+    return np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0) - corner
+
+
+def glass(c, d, on, dark=0.55):
+    """A pane let in: its place, and the canvas made dark there."""
+    pane = ease(d, 0.0003, -0.0004) * on
+    c.lift(on * ease(d, 0.0006, -0.0006), -0.0012)
+    c.tone = c.tone * (1 - pane) + pane * dark
+    c.other = np.maximum(c.other, pane)
+    return pane
+
+
+def lit(c, how):
+    c.tone = np.maximum(c.tone, how * 1.95)
+
+
+def paint_screen(self, c, q):
+    """The wrist's screen: the country in lines, a bearing, and under it a row of keys for gloved fingers."""
+    x, y, z, size, on = told_box(c, q)
+    hard(self, c, np.minimum(size[0] / 2 - np.abs(x), size[1] / 2 - np.abs(y)) * on + (1 - on) * 0.004, 231)
+    pane = glass(c, box(x, y - 0.0075, (0.0175, 0.0225)), on)
+    pane *= ease(box(x, y - 0.0075, (0.0175, 0.0225)), -0.0015, -0.0022)
+    land = many(np.stack([x, y], 1), 0.024, 233, 3) * 11
+    step = 0.11
+    lines = ease(np.abs(land % 1 - 0.5), step, step * 0.45)
+    lit(c, pane * 0.82 * lines * (y > -0.006))
+    here = np.hypot(x - 0.004, y - 0.012)
+    lit(c, pane * np.maximum(ease(here, 0.0013, 0.0009), ease(np.abs(here - 0.0036), 0.0006, 0.0003)))
+    lit(c, pane * ease(np.abs(y + 0.0105), 0.0012, 0.0008) * ease(np.abs((x / 0.0044) % 1 - 0.5), 0.36, 0.30) * (x < 0.004))
+    for k in (-0.0118, 0.0, 0.0118):
+        d = box(x - k, y + 0.0255, (0.0044, 0.0040), 0.001)
+        c.lift(on * ease(d, 0.0004, -0.0004), 0.0010)
+        c.tone *= 1 - 0.5 * on * np.clip(1 - np.abs(d) / 0.0008, 0, 1)
+
+
+def paint_cell(self, c, q):
+    """A one-cell pack: money and fuel. Its window shows what is left in it, and the seal goes round its neck."""
+    x, y, z, size, on = told_box(c, q)
+    hard(self, c, (size[1] / 2 - np.abs(y)) * 0.8, 241)
+    charge = q.told[3]
+    ends = ease(np.abs(y), 0.0325, 0.0335)
+    c.tone *= 1 - 0.55 * ends
+    c.lift(ease(np.abs(np.abs(y) - 0.0325), 0.0008, 0.0002), -0.0010)
+    c.lift(ends * ease(np.abs((y / 0.0028) % 1 - 0.5), 0.30, 0.20), 0.0006)
+    c.tone *= 1 + 0.75 * ease(np.abs(y - 0.0262), 0.0036, 0.0032) * ease(many(c.p, 0.007, 243, 3), 0.30, 0.42)
+    pane = glass(c, box(x, y - 0.002, (0.0042, 0.0165), 0.0015), on)
+    for i in range(5):
+        lit(c, pane * (i < charge) * ease(box(x, y + 0.0110 - i * 0.0065, (0.0026, 0.0020), 0.0004), 0.0002, -0.0002))
+    c.tone *= np.where(on * (y < -0.018) > 0.5, 1 + 0.5 * ease(np.abs((x / 0.0040) % 1 - 0.5), 0.30, 0.24) * ease(np.abs(y + 0.0255), 0.0035, 0.0032), 1)
+
+
+def paint_tile(self, c, q):
+    """The lamp on the carrying strap and, under it, what answers when somebody asks who one is."""
+    x, y, z, size, on = told_box(c, q)
+    hard(self, c, np.minimum(size[0] / 2 - np.abs(x), size[1] / 2 - np.abs(y)) * on + (1 - on) * 0.004, 251)
+    d = np.hypot(x, y - 0.0125)
+    c.lift(on * ease(np.abs(d - 0.0125), 0.0020, 0.0008), 0.0014)
+    pane = glass(c, d - 0.0110, on, 1.15)
+    c.tone *= 1 - 0.35 * pane * ease(np.abs((x / 0.0042) % 1 - 0.5), 0.40, 0.46)
+    low = glass(c, box(x, y + 0.0165, (0.0115, 0.0030), 0.001), on)
+    lit(c, low * ease(np.hypot(x + 0.0075, y + 0.0165), 0.0017, 0.0012))
+    c.marked(np.where(on > 0.5, x + 0.0085, 1), y + 0.0088, 0.0055)
+
+
+def paint_plate(self, c, q):
+    """The plate at the nape that the cape hangs from: two slots where the heat's lead goes in, and a small light that says that it works."""
+    lo, hi = edges_uv(q)
+    u, v = (c.uv - lo).T
+    wide, long = q.told, hi[1] - lo[1]
+    out = u < wide
+    x, y = np.where(out, u - wide / 2, 1), v - long / 2
+    e = np.minimum(np.minimum(u, np.abs(wide - u)), np.minimum(v, long - v))
+    hard(self, c, np.where(out, e, 0.01), 261)
+    inner = box(x, y, (wide / 2 - 0.016, long / 2 - 0.014), 0.004)
+    c.lift(ease(inner, 0.0006, -0.0006), 0.0012)
+    c.tone *= 1 - 0.45 * np.clip(1 - np.abs(inner) / 0.0011, 0, 1)
+    for s in (-0.028, -0.014, 0.0, 0.014, 0.028):
+        d = box(x - s, y - 0.002, (0.0030, 0.0105), 0.0028)
+        c.lift(ease(d, 0.0005, -0.0005), -0.0026)
+        c.tone *= 1 - 0.85 * ease(d, 0.0004, -0.0006)
+    pane = glass(c, box(x - 0.050, y - 0.002, (0.0045, 0.0075), 0.0015), 1.0 * out)
+    lit(c, pane * ease(np.hypot(x - 0.050, y - 0.005), 0.0021, 0.0015))
+    c.other = np.where(out, c.other, 0)
+    for s in (-1, 1):
+        d = np.hypot(x - s * (wide / 2 - 0.0085), y)
+        c.lift(ease(d, 0.0036, 0.0030), 0.0010)
+        c.tone *= 1 - 0.6 * ease(np.abs(x - s * (wide / 2 - 0.0085)), 0.0007, 0.0003) * (d < 0.0028)
+
+
+def paint_band(self, c, q):
+    """The hat's band is what the helmet is in other suits: small dark windows all round that look where one does not."""
+    lo, hi = edges_uv(q)
+    u, v = (c.uv - lo).T
+    wide = hi[0] - lo[0]
+    hard(self, c, np.minimum(u, wide - u), 271)
+    m = self.hat_line[0]
+    a = np.arctan2(c.p[:, 1] - m[1], c.p[:, 0])
+    r = np.hypot(c.p[:, 1] - m[1], c.p[:, 0])
+    for s in np.radians((-125, -55, 0, 45, 90, 135, 180)):
+        x = ((a - s + np.pi) % (2 * np.pi) - np.pi) * r
+        glass(c, box(x, u - wide / 2, (0.0105, 0.0034), 0.0015), 1.0)
+        for k in (-1, 1):
+            c.tone *= 1 - 0.5 * np.clip(1 - np.abs(x - k * 0.0165) / 0.0007, 0, 1)
+
+
+def paint_eye(self, c, q):
+    """An eye of glass at the left temple that locks and measures."""
+    x, y, z, size, on = told_box(c, q)
+    hard(self, c, np.minimum(size[0] / 2 - np.abs(x), size[1] / 2 - np.abs(y)) * on + (1 - on) * 0.004, 281)
+    d = np.hypot(x, y - 0.003)
+    c.lift(on * ease(np.abs(d - 0.0082), 0.0016, 0.0006), 0.0012)
+    glass(c, d - 0.0072, on, 0.7)
+    lit(c, on * ease(np.hypot(x - 0.006, y + 0.0105), 0.0011, 0.0007))

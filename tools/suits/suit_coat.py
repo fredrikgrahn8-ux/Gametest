@@ -9,10 +9,11 @@ STUFF = {k: i for i, k in enumerate(("wax", "lining", "cord", "wool", "blanket",
 
 
 # How many triangles each cloth has near by, and how thick the soles are.
-SPEC = dict(triangles=dict(coat=2700, skirt=1160, trousers=760, cape=760, gloves=1120, boot=380), sole=0.024)
+SPEC = dict(triangles=dict(coat=2420, skirt=1160, trousers=620, cape=760, gloves=1120, boot=380), sole=0.024)
 # The same for what is not cloth; what is not named here is as it is made.
-THINNED = {"collar": 330, "scarf": 260, "belt": 300, "buckle": 90, "belt end": 70, "bag": 260, "bag strap": 70, "bag buckle": 60, "sling": 220, "roll": 300, "roll strap": 90, "roll buckle": 50, "bracer": 260,
-           "bracer strap": 80, "gaiter": 420, "gaiter strap": 90, "sole": 240, "sole under": 90, "hat": 720, "hat band": 130}
+THINNED = {"collar": 260, "scarf": 260, "belt": 190, "buckle": 90, "belt end": 70, "bag": 260, "bag strap": 70, "bag buckle": 60, "sling": 220, "roll": 240, "roll strap": 90, "roll buckle": 50, "bracer": 260,
+           "bracer strap": 80, "gaiter": 420, "gaiter strap": 90, "sole": 200, "sole under": 90, "hat": 720, "hat band": 130,
+           "screen": 110, "cell": 56, "rack": 60, "rack strap": 60, "tile": 90, "plate": 150, "eye": 80}
 CHAINS = 8
 FRONT = -np.pi / 2
 # How far out from the neck's joint the collar stands at the most.
@@ -98,6 +99,9 @@ class Suit:
         self.scarf()
         self.belt()
         self.sling_and_bag()
+        self.tile()
+        self.plate()
+        self.cells()
         self.roll()
         self.bracer()
         self.gloves()
@@ -262,6 +266,11 @@ class Suit:
                 for b, part in ((0, 1 - low), (1, low)):
                     np.add.at(form.w, (v, np.array([at[f"skirt_{x}_{b}"] for x in j])), (1 - top) * share * part)
             form.w = four(form.w)
+        elif form.piece.name == "sling":
+            t = ease(np.linalg.norm(form.p[:, None] - self.bag_corners[None], axis=2).min(1), 0.11, 0.03)
+            form.w *= 1 - t[:, None]
+            form.w[:, at["bag"]] += t
+            form.w = four(form.w)
         elif form.piece.name in ("bag", "flap", "bag strap", "bag buckle"):
             form.w[:] = 0
             form.w[:, at["bag"]] = 1
@@ -387,7 +396,7 @@ class Suit:
             path = spline(path, 14)
             nn = unit(np.cross(np.gradient(path, axis=0), axes[0]))
             nn *= np.sign((nn @ out).sum())
-            self.add(ribbon(path, nn, 0.024, 0.0028, "bag strap", "Backpack", STUFF["leather"], w, self.paint_strap))
+            self.add(ribbon(path, nn, 0.024, 0.0028, "bag strap", "Backpack", STUFF["rubber"], w, self.paint_strap))
             b = middle + s * size[0] * axes[0] + axes[1] * (hy - 0.135) + axes[2] * (hz * 1.33 + 0.018)
             k = 2 * np.pi * np.linspace(0, 1, 25)
             sx, sy = np.sign(np.cos(k)) * np.abs(np.cos(k)) ** 0.4, np.sign(np.sin(k)) * np.abs(np.sin(k)) ** 0.4
@@ -411,12 +420,14 @@ class Suit:
             k = np.arange(8) if i == 0 else np.arange(len(on) - 8, len(on))
             t = np.linspace(1, 0, 8) if i == 0 else np.linspace(0, 1, 8)
             on[k] = on[k] * (1 - t[:, None]) + path[k] * t[:, None]
+            no[k] = unit(no[k] * (1 - t[:, None]) + unit(out + V(0, 0, 0.3)) * t[:, None])
+        self.bag_corners = np.array([front, back])
         w2 = self.like_outer
         self.add(ribbon(on, no, 0.044, 0.0030, "sling", "Harness", STUFF["canvas"], w2, self.paint_sling))
         self.sling_path = on
 
     def roll(self):
-        """A blanket rolled in its oilcloth, on two straps under the cape behind."""
+        """What one sleeps in: the coat's own heat-mirror cloth, filled in rows and rolled, on two straps under the cape behind."""
         cut = self.cut
         z = cut.belt + 0.082
         m = cut.trunk.middle(np.array([z]))[0]
@@ -429,13 +440,13 @@ class Suit:
         bump = lambda q: r * (1 + 0.070 * (noise(np.stack([q * 9, 0 * q], 1), 0.7, 8) - 0.5) * 2)
         cinch = 1 - 0.16 * np.exp(-((np.abs(x) - 0.115) / 0.012) ** 2)
         ends = 1 - 0.10 * ease(np.abs(x), 0.188, 0.205)
-        q = tube(path, bump(x) * cinch * ends, 22, "roll", "Backpack", STUFF["blanket"], w, self.paint_roll, ref=(0, 0, 1))
+        q = tube(path, bump(x) * cinch * ends, 22, "roll", "Backpack", STUFF["lining"], w, self.paint_roll, ref=(0, 0, 1))
         self.add(q)
         for s in (-0.115, 0.115):
             k = np.linspace(0, 2 * np.pi, 29)
             c = V(s, np.interp(s, x, path[:, 1]), np.interp(s, x, path[:, 2]))
             d = np.stack([0 * k, np.cos(k), np.sin(k)], 1)
-            self.add(ribbon(c + d * (r * 0.85 + 0.0035), d, 0.022, 0.0026, "roll strap", "Backpack", STUFF["leather"], w, self.paint_strap))
+            self.add(ribbon(c + d * (r * 0.85 + 0.0035), d, 0.022, 0.0026, "roll strap", "Backpack", STUFF["rubber"], w, self.paint_strap))
             b = c + V(0, 0.80, 0.60) * (r * 0.85 + 0.0080)
             t = 2 * np.pi * np.linspace(0, 1, 25)
             sx, sy = np.sign(np.cos(t)) * np.abs(np.cos(t)) ** 0.4, np.sign(np.sin(t)) * np.abs(np.sin(t)) ** 0.4
@@ -475,7 +486,9 @@ class Suit:
         if (n * (R - (a + np.outer(S, d))[:, None])).sum() < 0:
             n = -n
         self.add(self.shell(R, n, thick, "bracer", "ArmGuards", STUFF["steel"], w, self.paint_bracer))
-        for s in (s0 + 0.035, s1 - 0.032):
+        s = (s0 + s1) / 2 + 0.002
+        self.box((0.047, 0.076, 0.0135), (3, 4, 2), "screen", "ArmGuards", w, a + s * d + e * (float(np.interp(s, S, base)) + 0.0085), e, self.paint_screen, up=d)
+        for s in (s0 + 0.030, s1 - 0.027):
             r = float(np.interp(s, S, base))
             x = np.linspace(half * 0.86, 2 * np.pi - half * 0.86, 20)
             near = np.abs(t[k] - s) < 0.016
@@ -483,7 +496,7 @@ class Suit:
             rr[[0, -1]] = r + thick + 0.0005
             rr = np.convolve(np.r_[rr[:1], rr, rr[-1:]], [0.25, 0.5, 0.25], "valid")
             path = a + s * d + (rr * np.cos(x))[:, None] * e + (rr * np.sin(x))[:, None] * g
-            self.add(ribbon(path, path - (a + s * d), 0.020, 0.0024, "bracer strap", "ArmGuards", STUFF["leather"], w, self.paint_strap))
+            self.add(ribbon(path, path - (a + s * d), 0.020, 0.0024, "bracer strap", "ArmGuards", STUFF["rubber"], w, self.paint_strap))
 
     def shell(self, R, n, thick, name, slot, stuff, w, paint):
         """A sheet with a thickness: its outside, a rounded edge all round, and its inside."""
@@ -576,7 +589,7 @@ class Suit:
             top = ring[3]
             c = a + S[2] * d
             closed = np.concatenate([top, top[:1]])
-            self.add(ribbon(closed + unit(closed - c) * 0.0012, closed - c, 0.021, 0.0026, "gaiter strap", "LegGuards", STUFF["leather"], self.bone(**{f"calf_{s}": 1}), self.paint_strap))
+            self.add(ribbon(closed + unit(closed - c) * 0.0012, closed - c, 0.021, 0.0026, "gaiter strap", "LegGuards", STUFF["rubber"], self.bone(**{f"calf_{s}": 1}), self.paint_strap))
 
     def boots(self):
         """A plain laced boot on a thick sole with a heel; the sole's pattern is what is seen in the ground behind."""
@@ -701,11 +714,91 @@ class Suit:
         q.told = (c, r, slope, high, wide)
         q.matters = 1.35
         self.add(q)
-        # A cord of leather round it, tied on the left.
+        # The band with its windows, and the eye at the left temple.
         a = np.r_[A, A[:1] + 2 * np.pi]
         rr = np.r_[r, r[:1]] * 1.012 + 0.0016
         band = np.stack([np.cos(a) * rr, c[1] + np.sin(a) * rr, c[2] + 0.0125 + slope * np.sin(a) * rr], 1)
-        self.add(ribbon(band[::2], np.stack([np.cos(a), np.sin(a), 0 * a], 1)[::2], 0.0135, 0.0022, "hat band", "Helmet", STUFF["leather"], w, self.paint_strap))
+        self.add(ribbon(band[::2], np.stack([np.cos(a), np.sin(a), 0 * a], 1)[::2], 0.0135, 0.0022, "hat band", "Helmet", STUFF["steel"], w, self.paint_band))
 
-    from coat_paint import (paint_coat, paint_skirt, paint_cape, paint_trousers, paint_collar, paint_scarf, paint_belt, paint_strap, paint_sling, paint_metal, paint_bag, paint_flap, paint_roll, paint_bracer,
+        z = np.radians(-28)
+        out = V(np.cos(z), np.sin(z), 0)
+        o = V(0, c[1], 0) + out * (float(np.interp(z, a, rr, period=2 * np.pi)) + 0.0050)
+        o[2] = c[2] + 0.0150 + slope * (o[1] - c[1])
+        self.box((0.026, 0.034, 0.015), (3, 3, 2), "eye", "Helmet", w, o, out, self.paint_eye)
+
+    # ---- what is hard
+    def box(self, size, cells, name, slot, w, at, out, paint, up=(0, 0, 1), more=()):
+        """A small box of painted sheet: its face looks out, and it stands along up."""
+        out = unit(np.asarray(out, float))
+        up = np.asarray(up, float)
+        up = unit(up - (up @ out) * out)
+        axes = np.array([np.cross(up, out), up, out])
+        q = rounded(size, cells, 9, name, slot, STUFF["steel"], w, at, axes, paint)
+        q.told, q.matters = (at, axes, size, *more), 1.6
+        return self.add(q)
+
+    def tile(self):
+        """The lamp and what answers for one, on the carrying strap in front, under the cape's edge."""
+        path = self.sling_path
+        mid = self.cut.trunk.middle(path[:, 2])
+        front = np.nonzero(path[:, 1] < mid - 0.03)[0]
+        i = front[np.argmin(np.abs(path[front, 2] - (self.cut.belt + 0.115)))]
+        out = unit(V(path[i, 0], path[i, 1] - mid[i], 0))
+        way = path[i + 1] - path[i - 1]
+        self.box((0.036, 0.062, 0.015), (3, 4, 2), "tile", "Harness", self.like_outer, path[i] + out * 0.0100, out, self.paint_tile, up=way * np.sign(way[2]))
+
+    def plate(self):
+        """A bent plate at the nape, over the cape, that the cape hangs from."""
+        h, c = self.hung["cape"], self.J["neck_01"]
+        cape = tree(h["p"], h["f"])
+        A, Z = np.linspace(-0.54, 0.54, 13), np.linspace(c[2] - 0.068, c[2] - 0.006, 7)
+        R = np.zeros((len(Z), len(A), 3))
+        for i, z in enumerate(Z):
+            r = []
+            for a in A:
+                way = V(np.sin(a), np.cos(a), 0)
+                hit = cape.ray_cast(Vector(V(c[0], c[1], z) + way * 0.5), Vector(-way), 0.6)
+                r.append(np.hypot(hit[0][0] - c[0], hit[0][1] - c[1]) if hit[0] else np.nan)
+            r = np.array(r)
+            r = np.where(np.isnan(r), np.nanmedian(r), r)
+            # The plate is bent once and does not follow the cloth's folds.
+            fit = np.polyval(np.polyfit(A, r, 2), A)
+            fit += max(np.percentile(r - fit, 85) - 0.001, 0)
+            R[i] = V(c[0], c[1], z) + np.stack([np.sin(A) * fit, np.cos(A) * fit, 0 * A], 1)
+        n = normals_of(R.reshape(-1, 3), grid(R.shape[1], R.shape[0], False)).reshape(R.shape)
+        if n[..., 1].mean() < 0:
+            n = -n
+        source = dict(p=h["p"], f=h["f"], w=h["w"])
+        w = self.like(source, R[3, 6])
+        q = self.shell(R + n * 0.0015, n, 0.0075, "plate", "Cloak", STUFF["steel"], w, self.paint_plate)
+        q.matters = 1.3
+        self.add(q)
+
+    @staticmethod
+    def like(source, at):
+        """All of a hard part goes with one place on what it is fastened to."""
+        return carried(np.asarray(at)[None], source)[0]
+
+    def cells(self):
+        """Three packs in a rack for four at the belt behind the right hip: what one has left."""
+        z = self.cut.belt
+        a, r, mid = self.ring_at(z + 0.022, 0.0)
+        _, low, _ = self.ring_at(z - 0.055, 0.0)
+        body = self.bone(pelvis=0.75, spine_01=0.25)
+        at = lambda ang, h, out: V(np.cos(ang) * (np.interp(ang, a, np.interp(h, (-0.055, 0.022), (0, 1)) * (r - low) + low) + out), mid + np.sin(ang) * (np.interp(ang, a, np.interp(h, (-0.055, 0.022), (0, 1)) * (r - low) + low) + out), z + h)
+        step = 0.0305 / float(np.interp(np.pi * 0.84, a, r))
+        where = np.pi * 0.84 + step * (np.arange(4) - 1.5)
+        for i, charge in ((0, 4), (1, 2), (3, 1)):
+            o, up = at(where[i], -0.016, 0.0190), at(where[i], 0.022, 0) - at(where[i], -0.055, 0)
+            self.box((0.0255, 0.078, 0.0235), (3, 3, 2), "cell", "Belt", body, o, V(np.cos(where[i]), np.sin(where[i]), 0), self.paint_cell, up=up, more=(charge,))
+        span = np.linspace(where[0] - 0.62 * step, where[-1] + 0.62 * step, 12)
+        for h, out, wide, name in ((-0.016, 0.0058, 0.060, "rack"), (-0.034, 0.0318, 0.013, "rack strap")):
+            path = np.array([at(s, h, out) for s in span])
+            if name == "rack strap":
+                path[0], path[-1] = at(span[0], h, 0.008), at(span[-1], h, 0.008)
+            nn = np.stack([np.cos(span), np.sin(span), 0 * span], 1)
+            self.add(ribbon(path, nn, wide, 0.0030, name, "Belt", STUFF["rubber"], body, self.paint_strap))
+
+    from coat_paint import (paint_screen, paint_cell, paint_tile, paint_plate, paint_band, paint_eye,
+                            paint_coat, paint_skirt, paint_cape, paint_trousers, paint_collar, paint_scarf, paint_belt, paint_strap, paint_sling, paint_metal, paint_bag, paint_flap, paint_roll, paint_bracer,
                             paint_gloves, paint_gaiter, paint_boot, paint_sole, paint_sole_edge, paint_hat)

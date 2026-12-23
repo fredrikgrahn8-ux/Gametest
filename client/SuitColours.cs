@@ -2,7 +2,7 @@ using Godot;
 
 namespace Gametest.Client;
 
-/// <summary>The colours of a suit's stuffs, whole and worn, and of what is sewn on them, in the order that <c>materials/suit.gdshader</c> has them.</summary>
+/// <summary>The colours of a suit's stuffs, whole and worn, and of what is fastened on them, in the order that <c>materials/suit.gdshader</c> has them.</summary>
 internal sealed record SuitColours(Color[] Whole, Color[] Bared, Color[] Sewn)
 {
     private const int Count = 16;
@@ -13,12 +13,12 @@ internal sealed record SuitColours(Color[] Whole, Color[] Bared, Color[] Sewn)
         ArgumentNullException.ThrowIfNull(suit);
         ArgumentNullException.ThrowIfNull(who);
         return who.Word == "woman"
-            ? Coat(["#3e4228", "#36312a", "#342b20", "#3e3a35", "#464138", "#3a271a", "#544c3b", "#403d34", "#3c4039", "#8c7340", "#1f1d1a", "#3a2b1f", "#474039"],
-                ["#69664a", "#4d4940", "#4a3e2f", "#47433c", "#5c564a", "#6d5036", "#857959", "#565143", "#85847f", "#b89d63", "#393530", "#604a35", "#5a5249"],
-                "#21170f", "#3f2f26", "#8d8068")
-            : Coat(["#46382b", "#302e2c", "#343022", "#413e37", "#4c524a", "#38291e", "#565346", "#3f3b36", "#3a403f", "#846b3b", "#1e1c1a", "#3c2e23", "#414a4d"],
-                ["#6f5d49", "#4a4741", "#4b4535", "#48443d", "#5e645a", "#614b38", "#787461", "#544f48", "#85847f", "#b39862", "#393530", "#655241", "#566063"],
-                "#1a130f", "#2f3532", "#7c796f");
+            ? Coat(["#424130", "#63655d", "#2f2c26", "#45413b", "#464138", "#3a271a", "#514b3d", "#47443a", "#474d46", "#6d6b62", "#24231f", "#3a2b1f", "#5a4a3c"],
+                ["#6f6c54", "#7d7e74", "#4b463d", "#504c44", "#5c564a", "#6d5036", "#857959", "#5e594b", "#85847f", "#a39f94", "#45423b", "#604a35", "#6e5e4e"],
+                "#7c7a6e", "#3f2f26")
+            : Coat(["#463b2f", "#5f625f", "#2b2b29", "#45423b", "#4c524a", "#38291e", "#5b584b", "#46423d", "#454c4b", "#66665f", "#232321", "#3c2e23", "#414a4d"],
+                ["#6b5a49", "#787b77", "#474641", "#4f4b43", "#5e645a", "#614b38", "#787461", "#5c5750", "#85847f", "#9c9c94", "#444340", "#655241", "#566063"],
+                "#76766e", "#2f3532");
     }
 
     /// <summary>Gives them to a material.</summary>
@@ -30,10 +30,11 @@ internal sealed record SuitColours(Color[] Whole, Color[] Bared, Color[] Sewn)
         material.SetShaderParameter("sewn", Sewn);
     }
 
-    private static SuitColours Coat(string[] whole, string[] bared, string horn, string stripe, string linen)
+    private static SuitColours Coat(string[] whole, string[] bared, string latch, string stripe)
     {
-        // Horn on the coat, linen in the boots, brass on the gaiters, a dark stripe in what is woven and knitted.
-        string[] sewn = [horn, horn, horn, horn, stripe, linen, "#7d6538", stripe, "#85847f", "#8c7340", linen, linen, stripe];
+        // Latches on what is closed, a hard cap on the boots, glass in what is hard, a dark stripe in what is woven and knitted.
+        const string Glass = "#0d1211", Cap = "#3d3f3b";
+        string[] sewn = [latch, latch, latch, latch, stripe, Cap, latch, stripe, Glass, latch, latch, latch, stripe];
         return new(Filled(whole), Filled(bared), Filled(sewn));
     }
 
