@@ -4,7 +4,7 @@ using Godot;
 namespace Gametest.Client;
 
 /// <summary>
-/// The highland's sky and air, for the bench's place and for the match: high and cold, with thin cloud and the gas giant's ring; the light that the ground throws back; and haze that lies between one
+/// The highland's sky and air, for the bench's place and for the match: high and cold, with thin cloud and the ringed gas giant; the light that the ground throws back; and haze that lies between one
 /// ridge and the next. What hour it is comes from the rules (<see cref="DayLight"/>).
 /// </summary>
 internal sealed class HighlandSky : IDisposable
@@ -39,8 +39,9 @@ internal sealed class HighlandSky : IDisposable
     {
         sky = new ShaderMaterial { Shader = WornSurfaces.ShaderAt(SkyShader) };
         sky.SetShaderParameter("chance", maps.Chance);
-        sky.SetShaderParameter("giant", new Vector3(-0.5f, 0.27f, 0.82f).Normalized());
-        sky.SetShaderParameter("axis", new Vector3(0.45f, 0.8f, 0.36f).Normalized());
+        sky.SetShaderParameter("giant", Giant);
+        sky.SetShaderParameter("giant_size", RingedGiant.Size);
+        sky.SetShaderParameter("axis", new Vector3(RingedGiant.Axis.X, RingedGiant.Axis.Y, RingedGiant.Axis.Z));
         dome = new Sky { SkyMaterial = sky, RadianceSize = Sky.RadianceSizeEnum.Size128 };
         cloud = new ShaderMaterial { Shader = WornSurfaces.ShaderAt(CloudShader) };
         cloud.SetShaderParameter("chance", maps.Chance);
@@ -57,6 +58,9 @@ internal sealed class HighlandSky : IDisposable
             SsaoRadius = 0.9f, SsaoIntensity = 1.7f, SsaoPower = 1.4f, SsaoDetail = 0.4f, SsaoLightAffect = 0.1f,
         };
     }
+
+    /// <summary>The way to the ringed giant.</summary>
+    public static Vector3 Giant { get; } = new(RingedGiant.Way.X, RingedGiant.Way.Y, RingedGiant.Way.Z);
 
     /// <summary>The sky, the haze and the light that they give; it is this one's.</summary>
     public Godot.Environment Air { get; }

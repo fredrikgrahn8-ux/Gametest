@@ -27,6 +27,25 @@ vec3 grey_along(vec3 way) {
 	return overcast_colour * mix(1.0, 0.62 + 0.62 * heavy, smoothstep(0.0, 0.3, way.y));
 }
 
+// Behind the ragged clouds that drift under it the grey layer is thinner and brighter; and brightest where the sun is behind it.
+vec3 behind_grey(vec3 way, vec3 sun) {
+	// As high as the mountains stand all is haze: they are lost in it, and are not to be seen against anything.
+	float open = smoothstep(0.15, 0.4, way.y);
+	return overcast_colour * (1.0 + open * (0.16 + 0.42 * pow(max(dot(way, sun), 0.0), 5.0) * (1.0 - night)));
+}
+
+// Those clouds: their colour, and how thick they are. Low down there is nothing but the haze, which is the same on the land.
+vec4 ragged_along(vec3 way, vec2 gone) {
+	vec2 where = way.xz / (max(way.y, 0.0) + 0.22);
+	vec2 far = where * 0.055 - gone;
+	vec2 bent = far + 0.05 * (texture(chance, far * 2.3).xy - 0.5);
+	float heaps = texture(chance, bent).x * 0.6 + texture(chance, bent * 2.7 + 0.4 - gone * 0.6).y * 0.28 + texture(chance, bent * 7.9 - gone * 2.0).z * 0.12;
+	float thick = smoothstep(0.36, 0.62, heaps);
+	// Heavier is darker; and their lower sides are lit by what the land gives back.
+	vec3 grey = overcast_colour * mix(1.12, 0.66, smoothstep(0.45, 0.78, heaps));
+	return vec4(grey, mix(0.35, 0.97, thick) * smoothstep(0.15, 0.4, way.y));
+}
+
 // A layer far up, drawn out along the wind and frayed at its ends: its colour along a way, and how thick it is.
 vec4 cloud_along(vec3 way, float gone_by, vec3 sun, vec3 light) {
 	vec2 where = way.xz / (way.y + 0.12);

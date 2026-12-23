@@ -26,6 +26,9 @@ internal sealed class LandLight : IDisposable
     // The camera sees as far as the mountains stand.
     private const float FarMetres = 9_500;
 
+    // The giant's light: the sun's, off clouds and ice.
+    private static readonly Color GiantColour = new(1f, 0.93f, 0.82f);
+
     // So much of the night's colour is taken away.
     private const float NightPales = 0.25f;
 
@@ -54,7 +57,7 @@ internal sealed class LandLight : IDisposable
     private Vector2 gusts;
     private LandWeather? weather;
     private (uint Day, LandWeather Weather)? shownSky;
-    private uint? shownHills;
+    private (uint Day, bool IsGiant)? shownHills;
     private float energy;
     private float take;
 
@@ -136,23 +139,31 @@ internal sealed class LandLight : IDisposable
         var now = weather?.Towards(to, delta) ?? to;
         weather = now;
         var hour = DayLight.At(dayMs);
-        var toSun = sun.Basis.Z.Normalized();
+        // At night the giant is what shines: the one light of the scene comes from there then. The match turns it back to the sun in every frame.
+        var giant = RingedGiant.NightLight(hour);
+        var toSun = giant > 0 ? new Vector3(hour.ToSun.X, hour.ToSun.Y, hour.ToSun.Z) : sun.Basis.Z.Normalized();
+        if (giant > 0)
+        {
+            sun.Basis = Basis.LookingAt(-HighlandSky.Giant, Vector3.Up);
+            sun.LightColor = GiantColour;
+        }
+
         if (shownSky is not { } last || Off(dayMs, last.Day) >= SkyEveryMs || Changed(last.Weather, now))
         {
             shownSky = (dayMs, now);
             ShowSky(hour, toSun, now);
         }
 
-        if (shownHills is not { } hills || Off(dayMs, hills) >= HillsEveryMs)
+        if (shownHills is not { } hills || hills.IsGiant != (giant > 0) || (giant <= 0 && Off(dayMs, hills.Day) >= HillsEveryMs))
         {
-            shownHills = dayMs;
-            maps.Follow(toSun, true);
+            shownHills = (dayMs, giant > 0);
+            maps.Follow(giant > 0 ? HighlandSky.Giant : toSun, true);
         }
 
-        ShowFill(hour, sun.Basis.Z, now);
+        ShowFill(hour, toSun, now);
         sky.Air.FogDensity = now.FogDensity;
-        (energy, take) = (hour.SunEnergy * now.Sun, CloudsTake * (1 - sky.Night) * (1 - now.Overcast));
-        sun.ShadowEnabled = hour.SunShines && now.Sun > 0.05f;
+        (energy, take) = ((giant > 0 ? giant : hour.SunEnergy) * now.Sun, CloudsTake * (1 - sky.Night) * (1 - now.Overcast));
+        sun.ShadowEnabled = (hour.SunShines || giant > 0) && now.Sun > 0.05f;
         // Under a closed sky the light comes from all of it: what stands there has a faint, soft shade under it and no outline on the ground, and what is wet shines of the sky and not of a sun.
         (sun.ShadowOpacity, sun.ShadowBlur) = (1 - (0.75f * now.Overcast), 1 + (4 * now.Overcast));
         sun.LightSpecular = before.Shine * (1 - now.Overcast);
@@ -230,8 +241,8 @@ internal sealed class LandLight : IDisposable
         air.AmbientLightColor = ambient.Lerp(new Color(pale, pale, pale), NightPales * sky.Night).LinearToSrgb();
         // Towards a low sun the air itself glows; nothing more of what is in it is hidden by that.
         air.FogSunScatter = (0.12f + (0.2f * sky.Low * (1 - sky.Night))) * (1 - now.Overcast);
-        // In thick fog the sky itself is gone; in rain as much of it as is low down is the overcast's own doing.
-        air.FogSkyAffect = now.FogDensity > 0.01f ? 1 : 0;
+        // In thick fog the sky itself is gone, and what is over the haze is the overcast's own doing; until that is there the fog hides the sky.
+        air.FogSkyAffect = now.FogDensity > 0.01f ? 1 - now.Overcast : 0;
         air.FogAerialPerspective = 0.7f * (1 - now.Overcast);
         sky.Tell("overcast", now.Overcast);
         // Rain's cloud is so thick that less light comes down through it.
