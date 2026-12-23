@@ -8,7 +8,9 @@ namespace Gametest.Client;
 /// <param name="FromPointMm">From the palm's skin to the frozen point, in millimetres.</param>
 /// <param name="ArmUsed">How much of the arm's length is used; 1 is a straight arm.</param>
 /// <param name="WristDegrees">How far the hand is bent from the forearm.</param>
-internal readonly record struct HandHold(float FromPointMm, float ArmUsed, float WristDegrees);
+/// <param name="ElbowMm">Where the elbow is from the frozen point, in the carbine's own directions and in millimetres: see <see cref="Gametest.Generators.ArmJoints"/>.</param>
+/// <param name="ShoulderMm">The same of the shoulder.</param>
+internal readonly record struct HandHold(float FromPointMm, float ArmUsed, float WristDegrees, Num.Vector3 ElbowMm, Num.Vector3 ShoulderMm);
 
 /// <summary>How well both hands hold the carbine.</summary>
 /// <param name="Right">The right hand.</param>
@@ -346,10 +348,12 @@ public partial class WeaponHands : SkeletonModifier3D
     {
         var hand = skeleton.GetBoneGlobalPose(arm.Hand);
         var palm = weaponNow.AffineInverse() * (hand * HandShape.ToGodot(arm.PalmMiddle));
+        Num.Vector3 From(int bone) => (HandShape.ToNum(weaponNow.AffineInverse() * skeleton.GetBoneGlobalPose(bone).Origin) - point) * 1000;
         return new HandHold(
             palm.DistanceTo(HandShape.ToGodot(point)) * 1000,
             skeleton.GetBoneGlobalPose(arm.UpperArm).Origin.DistanceTo(hand.Origin) / arm.ArmLength,
-            Mathf.RadToDeg(skeleton.GetBoneGlobalPose(arm.LowerArm).Basis.Y.AngleTo(hand.Basis.Y)));
+            Mathf.RadToDeg(skeleton.GetBoneGlobalPose(arm.LowerArm).Basis.Y.AngleTo(hand.Basis.Y)),
+            From(arm.LowerArm), From(arm.UpperArm));
     }
 
     private void TurnHand(Skeleton3D skeleton, HandShape arm, Limb wrist)

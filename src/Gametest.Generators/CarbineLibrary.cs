@@ -12,7 +12,7 @@ public sealed record CarbineExample(string Name, CarbineParts Parts, CarbineFini
 
 /// <summary>
 /// All the parts and the finishes there are, and the examples made of them. The lists are open, and nothing counts on how
-/// long they are. A new part is a file of its own and one more entry here; a new finish is only the entry.
+/// long they are. A new part is a file of its own and one more entry here; a new finish is only the entry. What a feed and a grip have to tell is at <see cref="CarbineFeed"/>.
 /// </summary>
 /// <remarks>
 /// <b>A key is for ever.</b> A carbine that a player has made is stored as the keys of its parts, so a part that has once
@@ -45,6 +45,22 @@ public static class CarbineLibrary
         CarbineFlushMuzzle.Part,
         CarbineSlimMuzzle.Part,
         CarbineChamberedBrake.Part,
+        CarbineOwnParts.Feed,
+        CarbineShortBox.Part,
+        CarbineSideFeed.Part,
+        CarbineDrum.Part,
+        CarbineRack.Part,
+        CarbinePair.Part,
+        CarbineTray.Part,
+        CarbineScrew.Part,
+        CarbineStrips.Part,
+        CarbineRearFeed.Part,
+        CarbineCell.Part,
+        CarbineOwnParts.Grip,
+        CarbineUprightGrip.Part,
+        CarbineCordGrip.Part,
+        CarbineGuardedGrip.Part,
+        CarbineThumbGrip.Part,
     ];
 
     /// <summary>Every frame, the retired included, in the order in which they are offered. Their keys are for ever, as the parts'.</summary>
@@ -79,15 +95,18 @@ public static class CarbineLibrary
     /// <summary>The finishes that are offered, in order: not the retired.</summary>
     public static IReadOnlyList<CarbineFinish> Finishes => [.. AllFinishes.Where(f => !f.IsRetired)];
 
-    /// <summary>The examples; the first is the standard carbine.</summary>
+    /// <summary>The examples, each frame's together; the first is the standard carbine, which keeps the feed and the grip that a carbine has of its own.</summary>
     public static IReadOnlyList<CarbineExample> Examples { get; } =
     [
         new("standard", CarbineParts.Stored("stock-hook", "handguard-open", "sight-tube", "muzzle-rings"), FindFinish("finish-green")),
-        new("heavy", CarbineParts.Stored("stock-solid", "handguard-ribbed", "sight-guarded", "muzzle-square"), FindFinish("finish-dark-grey")),
-        new("smooth", CarbineParts.Stored("stock-smooth", "handguard-smooth", "sight-visor", "muzzle-flush"), FindFinish("finish-pale-grey")),
-        new("light", CarbineParts.Stored("stock-wooden", "handguard-wooden", "sight-trestle", "muzzle-slim"), FindFinish("finish-sand")),
-        new("precise", CarbineParts.Stored("stock-precise", "handguard-free", "sight-telescope", "muzzle-chambers"), FindFinish("finish-dark-grey")) { Frame = RifleFrame.Frame },
-        new("hunter's", CarbineParts.Stored("stock-wooden", "handguard-wooden", "sight-telescope", "muzzle-slim"), FindFinish("finish-sand")) { Frame = RifleFrame.Frame },
+        new("heavy", CarbineParts.Stored("stock-solid", "handguard-ribbed", "sight-guarded", "muzzle-square", "feed-drum", "grip-guarded"), FindFinish("finish-dark-grey")),
+        new("smooth", CarbineParts.Stored("stock-smooth", "handguard-smooth", "sight-visor", "muzzle-flush", "feed-tray", "grip-thumb"), FindFinish("finish-pale-grey")),
+        new("light", CarbineParts.Stored("stock-wooden", "handguard-wooden", "sight-trestle", "muzzle-slim", "feed-side", "grip-cord"), FindFinish("finish-sand")),
+        new("close", CarbineParts.Stored("stock-hook", "handguard-wooden", "sight-guarded", "muzzle-flush", "feed-pair", "grip-upright"), FindFinish("finish-dark-grey")),
+        new("cell", CarbineParts.Stored("stock-precise", "handguard-smooth", "sight-visor", "muzzle-chambers", "feed-cell"), FindFinish("finish-pale-grey")),
+        new("precise", CarbineParts.Stored("stock-precise", "handguard-free", "sight-telescope", "muzzle-chambers", "feed-screw", "grip-upright"), FindFinish("finish-dark-grey")) { Frame = RifleFrame.Frame },
+        new("hunter's", CarbineParts.Stored("stock-wooden", "handguard-wooden", "sight-telescope", "muzzle-slim", "feed-rack", "grip-thumb"), FindFinish("finish-sand")) { Frame = RifleFrame.Frame },
+        new("field", CarbineParts.Stored("stock-solid", "handguard-open", "sight-tube", "muzzle-rings", "feed-strips"), FindFinish("finish-green")) { Frame = RifleFrame.Frame },
     ];
 
     /// <summary>The examples of one weapon, in order.</summary>
@@ -110,6 +129,8 @@ public static class CarbineLibrary
         CarbineSlot.Handguard => "handguard-open",
         CarbineSlot.Sight => "sight-tube",
         CarbineSlot.Muzzle => "muzzle-rings",
+        CarbineSlot.Feed => "feed-box",
+        CarbineSlot.Grip => "grip-plain",
         _ => throw new ArgumentOutOfRangeException(nameof(slot), slot, "No default part is given for the slot."),
     });
 

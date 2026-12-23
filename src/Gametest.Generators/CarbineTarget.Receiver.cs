@@ -10,7 +10,7 @@ public static partial class CarbineTarget
     private const double ReceiverHalf = CarbineLayout.ReceiverHalf;
     private const double PortWall = 2;
 
-    private static IEnumerable<TargetPart> Receiver(CarbineLayout m)
+    private static IEnumerable<TargetPart> Receiver(CarbineLayout m, CarbineFeed feed)
     {
         var (r, top, seam) = (m.Receiver, m.Top, m.Seam);
 
@@ -22,13 +22,19 @@ public static partial class CarbineTarget
         var tiers = new[]
         {
             Along(0, 0, Tier(1, seam + 0.8, m.PortBottom), Tier(r - 1, seam + 0.8, m.PortBottom)),
-            Along(0, 0,
-                Tier(0, m.PortBottom, m.PortTop), Tier(m.PortBack, m.PortBottom, m.PortTop),
-                Tier(m.PortBack + 0.5, m.PortBottom, m.PortTop, inside), Tier(m.PortFront - 0.5, m.PortBottom, m.PortTop, inside),
-                Tier(m.PortFront, m.PortBottom, m.PortTop), Tier(r, m.PortBottom, m.PortTop)),
+            Along(0, 0, [
+                Tier(0, m.PortBottom, m.PortTop),
+                .. feed.HasPort
+                    ? [
+                        Tier(m.PortBack, m.PortBottom, m.PortTop),
+                        Tier(m.PortBack + 0.5, m.PortBottom, m.PortTop, inside), Tier(m.PortFront - 0.5, m.PortBottom, m.PortTop, inside),
+                        Tier(m.PortFront, m.PortBottom, m.PortTop),
+                    ]
+                    : Array.Empty<Section>(),
+                Tier(r, m.PortBottom, m.PortTop)]),
             Along(3, 0, Tier(1, m.PortTop, m.Shoulder), Tier(r - 1, m.PortTop, m.Shoulder)),
         };
-        yield return new("upper receiver", Join([.. tiers, .. PortFrame(m)]), Treatment.Painted);
+        yield return new("upper receiver", Join([.. tiers, .. feed.HasPort ? PortFrame(m) : PortCover(m)]), Treatment.Painted);
 
         // Seen in the gap between the halves. It is a hair longer than the lower half, so that no light comes through.
         Section Core(double x) => new(x, seam - 2.5, seam + 2.5, half: 16.5, radiusTop: 0, radiusBottom: 0);
@@ -43,10 +49,17 @@ public static partial class CarbineTarget
             Lower(2, ends, 3), Lower(grip - 32, ends - 1, 4), Lower(grip - 12, 0, 5.5), Lower(well + 30, 0, 5.5),
             Lower(r - 2.8, ends, 3)), Treatment.Painted);
 
-        const double wellHalf = CarbinePlaces.LowerHalf + 0.9;
-        yield return new("magazine well", Upright(2,
-            new(-top + 8, well, CarbinePlaces.WellHalfLength, wellHalf, 6), new(-top - 22, well + 0.9, CarbinePlaces.WellHalfLength, wellHalf, 6),
-            new(-top - 25, well + 1, CarbinePlaces.WellHalfLength - 2.5, wellHalf - 2.5, 4)), Treatment.Painted);
+        if (feed.Well == FeedWell.Frames)
+        {
+            const double wellHalf = CarbinePlaces.LowerHalf + 0.9;
+            yield return new("magazine well", Upright(2,
+                new(-top + 8, well, CarbinePlaces.WellHalfLength, wellHalf, 6), new(-top - 22, well + 0.9, CarbinePlaces.WellHalfLength, wellHalf, 6),
+                new(-top - 25, well + 1, CarbinePlaces.WellHalfLength - 2.5, wellHalf - 2.5, 4)), Treatment.Painted);
+        }
+        else if (feed.Well == FeedWell.Covered)
+        {
+            yield return WellCover(m);
+        }
 
         // Two pins hold the halves together, each right through the receiver.
         var depth = top + seam - 0.8 - ends;
@@ -73,22 +86,26 @@ public static partial class CarbineTarget
         yield return Side(back - wide, front + wide, low - wide + 0.5, low + 0.5, proud, proud);
         yield return Side(front - 0.5, front + wide - 0.5, low, high, proud - HairsBreadth, proud - HairsBreadth);
         yield return Side(back - 18, back + 0.5, low, high, ReceiverHalf + HairsBreadth, proud + 2.5);
-        (double, double)[] plate = [(-20, low - 4), (-proud, low - 1), (-proud, high + 1), (-20, high + 4)];
-        yield return Bar((back - 2, plate), (front + 2, plate));
+        yield return SidePlate(m, -1);
     }
 
-    private static IEnumerable<TargetPart> Mechanism(CarbineLayout m)
+    /// <summary>A flat plate over where the port else is, on both sides: nothing is thrown out, and no bolt is put in.</summary>
+    private static IEnumerable<Mesh> PortCover(CarbineLayout m) => [SidePlate(m, 1), SidePlate(m, -1)];
+
+    private static Mesh SidePlate(CarbineLayout m, int side)
+    {
+        const double proud = ReceiverHalf + 2;
+        (double, double)[] plate = [(side * 20, m.PortBottom - 4), (side * proud, m.PortBottom - 1), (side * proud, m.PortTop + 1), (side * 20, m.PortTop + 4)];
+        return Bar((m.PortBack - 2, plate), (m.PortFront + 2, plate));
+    }
+
+    private static IEnumerable<TargetPart> Mechanism(CarbineLayout m, CarbineFeed feed)
     {
         var (top, seam) = (m.Top, m.Seam);
-        // The bolt fills the port, some way in from the frame.
-        var bolt = 0.13 * m.Height;
-        var middle = (m.PortBottom + m.PortTop) / 2;
-        yield return new("bolt", Round(
-            Axis.X, (0, middle, 14.5 - bolt), 12, (m.PortBack - 4, bolt), (m.PortFront + 4, bolt)), Treatment.PolishedSteel);
-
-        // The handle sits on the bolt and runs in the port.
-        yield return new("charging handle", Round(
-            Axis.Z, (m.PortFront - 13, middle, 0), 12, (8, 4.6), (25, 4.6), (26, 7), (36, 7.6), (38, 5.8)), Treatment.TurnedSteel);
+        foreach (var part in feed.HasPort ? Bolt(m) : [])
+        {
+            yield return part;
+        }
 
         // The fire selector goes through, with a lever on either side, over the thumb's side of the grip.
         var (x, y) = (m.GripX + 6, (seam - 0.8 - top) / 2);
@@ -99,9 +116,27 @@ public static partial class CarbineTarget
             Round(Axis.Z, (x, y, 0), 12, (-21, 5.6), (21, 5.6)), Lever(-1), Lever(1),
         ]), Treatment.TreatedSteel);
 
+        if (feed.Well != FeedWell.Frames)
+        {
+            yield break;
+        }
+
         // The magazine catch goes through behind the well, and is pressed from either side.
         var back = m.MagazineX - CarbinePlaces.WellHalfLength;
         (double, double)[] button = [(20.4, -top + 5), (20.4, -top + 12), (-20.4, -top + 12), (-20.4, -top + 5)];
         yield return new("magazine catch", Bar((back - 15, button), (back - 4, button)), Treatment.TreatedSteel);
+    }
+
+    private static IEnumerable<TargetPart> Bolt(CarbineLayout m)
+    {
+        // The bolt fills the port, some way in from the frame.
+        var bolt = 0.13 * m.Height;
+        var middle = (m.PortBottom + m.PortTop) / 2;
+        yield return new("bolt", Round(
+            Axis.X, (0, middle, 14.5 - bolt), 12, (m.PortBack - 4, bolt), (m.PortFront + 4, bolt)), Treatment.PolishedSteel);
+
+        // The handle sits on the bolt and runs in the port.
+        yield return new("charging handle", Round(
+            Axis.Z, (m.PortFront - 13, middle, 0), 12, (8, 4.6), (25, 4.6), (26, 7), (36, 7.6), (38, 5.8)), Treatment.TurnedSteel);
     }
 }
