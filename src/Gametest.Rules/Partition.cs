@@ -187,9 +187,9 @@ public sealed class Partition
         {
             var current = queue.Dequeue();
             var next = current is { } leaf
-                ? Outside(leaf).Select(p => LeafAt(p.XCm, p.ZCm))
+                ? Outside(leaf).Select(p => LeafOf(p.XCm, p.ZCm))
                     .Where(k => k is { } l ? _leaves[l] == owner : owner == _defaultOwner)
-                : own.Where(l => Outside(l).Any(p => LeafAt(p.XCm, p.ZCm) is null)).Select(l => (CellKey?)l);
+                : own.Where(l => Outside(l).Any(p => LeafOf(p.XCm, p.ZCm) is null)).Select(l => (CellKey?)l);
             foreach (var key in next)
             {
                 if (seen.Add(key))
@@ -224,7 +224,7 @@ public sealed class Partition
         var counts = LeavesOf(server).ToDictionary(l => l, _ => 0);
         foreach (var (x, z) in players)
         {
-            if (LeafAt(x, z) is { } leaf)
+            if (LeafOf(x, z) is { } leaf)
             {
                 counts[leaf] = counts.GetValueOrDefault(leaf) + 1;
             }
@@ -234,7 +234,7 @@ public sealed class Partition
     }
 
     /// <summary>The owner of the leaf holding the point, looked for from the deepest level up, else the default owner.</summary>
-    public int OwnerOf(int xCm, int zCm) => LeafAt(xCm, zCm) is { } leaf ? _leaves[leaf] : _defaultOwner;
+    public int OwnerOf(int xCm, int zCm) => LeafOf(xCm, zCm) is { } leaf ? _leaves[leaf] : _defaultOwner;
 
     /// <summary>
     /// The current owner keeps the player while it owns the point or a point <see cref="InertiaCm"/> either side of it
@@ -364,7 +364,7 @@ public sealed class Partition
     }
 
     /// <summary>The leaf holding the point, from the deepest level up; null in the default area.</summary>
-    private CellKey? LeafAt(int xCm, int zCm)
+    public CellKey? LeafOf(int xCm, int zCm)
     {
         for (var level = CellKey.DeepestLevel; level >= 0; level--)
         {

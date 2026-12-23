@@ -1,4 +1,5 @@
 using Gametest.Logic;
+using Gametest.Logic.Things;
 using Gametest.Rules.Protocol;
 
 namespace Gametest.Rules.Tests;
@@ -49,6 +50,21 @@ public class PresetTests
         Assert.Equal(
             ["after-loading", "after-walking", "after-strafing"],
             timeline.Checkpoints.Select(c => c.Name).ToArray());
+    }
+
+    [Fact]
+    public void ASiloFlagGivesASiloAndAPresetWithoutOneHasNone()
+    {
+        Assert.True(Preset.Parse("{ \"name\": \"x\", \"silo\": true, \"places\": [ { \"xCm\": 0, \"zCm\": 0, \"headingCentiDegrees\": 0 } ] }").Silo);
+        Assert.False(Preset.Parse("{ \"name\": \"x\", \"places\": [ { \"xCm\": 0, \"zCm\": 0, \"headingCentiDegrees\": 0 } ] }").Silo);
+    }
+
+    [Fact]
+    public void TheRepairNeedsTheSilo()
+    {
+        Assert.Throws<InvalidDataException>(() => Preset.Parse("{ \"name\": \"x\", \"repair\": true, \"places\": [ { \"xCm\": 0, \"zCm\": 0, \"headingCentiDegrees\": 0 } ] }"));
+        Assert.True(Preset.Parse("{ \"name\": \"x\", \"silo\": true, \"repair\": true, \"places\": [ { \"xCm\": 0, \"zCm\": 0, \"headingCentiDegrees\": 0 } ] }").Repair);
+        Assert.False(Preset.Parse("{ \"name\": \"x\", \"silo\": true, \"places\": [ { \"xCm\": 0, \"zCm\": 0, \"headingCentiDegrees\": 0 } ] }").Repair);
     }
 
     [Fact]
@@ -344,7 +360,30 @@ public class PresetTests
         Assert.Equal(name, preset.Name);
         Assert.Equal(original.Places, preset.Places);
         Assert.Equal(WithoutNameAndCrates(from), WithoutNameAndCrates(name));
-        Assert.Equal(bots / 2, preset.Crates.Count);
+        Assert.Equal((bots / 2) + 4, preset.Crates.Count);
+        Assert.All(preset.Crates.Take(bots / 2), c => Assert.Equal(CrateRecipe.First, c.Recipe));
+        Assert.Equal(CellThings.Pack, preset.Crates[15].Recipe);
+        Assert.Equal(CellThings.Cassette, preset.Crates[16].Recipe);
+        Assert.Equal(CellThings.Pack, preset.Crates[17].Recipe);
+        Assert.Equal(CellThings.Pack, preset.Crates[18].Recipe);
+        Assert.Equal([(16, 1000), (17, 10_000), (18, 1000), (19, 20)], preset.Charges);
+        var z = name == "bots-crates" ? -3000 : 3000;
+        Assert.Equal((-1000, z), (preset.Crates[15].XCm, preset.Crates[15].ZCm));
+        Assert.Equal((1000, z), (preset.Crates[16].XCm, preset.Crates[16].ZCm));
+        for (var bot = 0; bot < bots; bot++)
+        {
+            var place = preset.PlaceFor(bot);
+            foreach (var cell in preset.Crates.Skip(bots / 2).Take(2))
+            {
+                Assert.True(Distance(place, cell.XCm, cell.ZCm) > 1000, $"thing {cell.Id} is reachable from bot {bot}");
+            }
+        }
+
+        foreach (var cell in preset.Crates.Skip(bots / 2).Take(2))
+        {
+            Assert.All(preset.Crates.Where(c => c.Id != cell.Id), c => Assert.True(Distance(new State(cell.XCm, cell.ZCm, 0), c.XCm, c.ZCm) > 1000));
+        }
+
         for (var bot = 0; bot < bots; bot++)
         {
             var place = preset.PlaceFor(bot);
@@ -356,9 +395,27 @@ public class PresetTests
             }
             else
             {
-                Assert.DoesNotContain(preset.Crates, c => Distance(place, c.XCm, c.ZCm) <= 50);
+                Assert.DoesNotContain(preset.Crates.Take(bots / 2), c => Distance(place, c.XCm, c.ZCm) <= 50);
             }
         }
+
+        // The lamp bots' packs: thing 18 at bot 1's place, thing 19 at bot 3's; each lamp bot's nearest thing in reach is its own.
+        Assert.Equal((preset.PlaceFor(1).XCm, preset.PlaceFor(1).ZCm), (preset.Crates[17].XCm, preset.Crates[17].ZCm));
+        Assert.Equal((preset.PlaceFor(3).XCm, preset.PlaceFor(3).ZCm), (preset.Crates[18].XCm, preset.Crates[18].ZCm));
+        Assert.Equal(18, NearestInReach(preset, 1));
+        Assert.Equal(19, NearestInReach(preset, 3));
+        for (var bot = 0; bot < bots; bot += 2)
+        {
+            Assert.Equal((bot / 2) + 1, NearestInReach(preset, bot));
+            Assert.Equal(0, Distance(preset.PlaceFor(bot), preset.Crates[bot / 2].XCm, preset.Crates[bot / 2].ZCm), 3);
+        }
+    }
+
+    private static int NearestInReach(Preset preset, int bot)
+    {
+        var place = preset.PlaceFor(bot);
+        var seen = preset.Crates.Select(c => new ThingSeen(c.Id, c.XCm, c.ZCm, CrateRecipeWire.Of(CrateRecipe.First))).ToList();
+        return ThingPick.NearestCrate(seen, place.XCm, place.ZCm, Cell.PickUpReachCm);
     }
 
     // A preset file as JSON text without its "name" and "crates": the rest must be the same as the preset it copies.
@@ -372,4 +429,38 @@ public class PresetTests
 
     private static double Distance(State place, int xCm, int zCm) =>
         Math.Sqrt(Math.Pow(place.XCm - xCm, 2) + Math.Pow(place.ZCm - zCm, 2));
+
+    [Fact]
+    public void AToolAndASuitParseToTheirRecipesWithNoCharge()
+    {
+        var preset = Preset.Parse("{" + OnePlace + """, "crates": [ { "xCm": 1, "zCm": 2, "recipe": "tool" }, { "xCm": 3, "zCm": 4, "recipe": "suit" } ] }""");
+
+        Assert.Equal(GearThings.TestTool, preset.Crates[0].Recipe);
+        Assert.Equal(GearThings.TestSuit, preset.Crates[1].Recipe);
+        Assert.Empty(preset.Charges);
+    }
+
+    [Theory]
+    [InlineData("tool")]
+    [InlineData("suit")]
+    [InlineData("torch")]
+    public void AChargeOnAToolOrASuitIsRefused(string recipe) =>
+        Assert.Throws<InvalidDataException>(() => Preset.Parse("{" + OnePlace + $$""", "crates": [ { "xCm": 1, "zCm": 2, "recipe": "{{recipe}}", "chargeWh": 5 } ] }"""));
+
+    [Fact]
+    public void ATorchRecipeParses()
+    {
+        var preset = Preset.Parse("{" + OnePlace + """, "crates": [ { "xCm": 1, "zCm": 2, "recipe": "torch" } ] }""");
+
+        Assert.Equal(GearThings.CuttingTorch, preset.Crates[0].Recipe);
+    }
+
+    [Fact]
+    public void AnUnknownRecipeIsRefusedWithTheNewList()
+    {
+        var refusal = Assert.Throws<InvalidDataException>(() => Preset.Parse("{" + OnePlace + """, "crates": [ { "xCm": 1, "zCm": 2, "recipe": "spade" } ] }"""));
+
+        Assert.Contains("\"spade\"", refusal.Message, StringComparison.Ordinal);
+        Assert.EndsWith("it can be first, heavy, pack, cassette, tool, suit or torch.", refusal.Message, StringComparison.Ordinal);
+    }
 }

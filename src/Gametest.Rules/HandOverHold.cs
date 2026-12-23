@@ -55,6 +55,9 @@ public sealed class HandOverHold
     /// <summary>The players whose hand-overs are held, in order.</summary>
     public IReadOnlyList<int> Players => [.. _held.Keys.Order()];
 
+    /// <summary>Each held player with its target, in player order.</summary>
+    public IReadOnlyList<InTransit> Targets => [.. _held.OrderBy(p => p.Key).Select(p => new InTransit(p.Key, p.Value.Target))];
+
     /// <summary>
     /// Whether a report should go now for the hold's sake: a hand-over waits for a report not yet sent (numbered after
     /// <paramref name="lastSent"/>), or the last report sent has had its verdict (<paramref name="lastAnswered"/> is

@@ -77,7 +77,7 @@ public class EconomyModuleTests
         Assert.Equal(new BookReply("place-crate-2", (byte)BookOutcome.Booked), await BookAsync(module, Thing("place-crate-2", "source:world-placed", "ground", 9, 9) with { Asset = "crate-2" }));
         Assert.Equal(new BookReply("pick-2-4-1", (byte)BookOutcome.Booked), await BookAsync(module, Thing("pick-2-4-1", "ground", "player:4") with { Asset = "crate-2" }));
 
-        Assert.Equal([new ThingOwner("crate-1", "ground", 250, -75), new ThingOwner("crate-2", "player:4", 0, 0)], (await ThingsAsync(module)).Things);
+        Assert.Equal([new ThingOwner("crate-1", "ground", 250, -75, 0), new ThingOwner("crate-2", "player:4", 0, 0, 0)], (await ThingsAsync(module)).Things);
     }
 
     [Fact]
@@ -89,7 +89,7 @@ public class EconomyModuleTests
         Assert.Equal(new BookReply("pick-1-1-9", (byte)BookOutcome.Booked), await BookAsync(module, Thing("pick-1-1-9", "ground", "player:1")));
         Assert.Equal(new BookReply("pick-1-2-9", (byte)BookOutcome.Lacking), await BookAsync(module, Thing("pick-1-2-9", "ground", "player:2")));
 
-        Assert.Equal([new ThingOwner("crate-1", "player:1", 0, 0)], (await ThingsAsync(module)).Things);
+        Assert.Equal([new ThingOwner("crate-1", "player:1", 0, 0, 0)], (await ThingsAsync(module)).Things);
     }
 
     [Fact]
@@ -122,5 +122,87 @@ public class EconomyModuleTests
         Assert.Equal([new ThingHolding("crate-1", "ground", -5, 6)], await store.ThingsAsync(CancellationToken.None));
         Assert.Equal(new LedgerSum(1, 1, 0, 3), await store.SumAsync("crate-1", CancellationToken.None));
         Assert.Equal(new LedgerSum(0, 0, 0, 0), await store.SumAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task TheThingsAnswerCarriesTheChargeLeftAfterABurn()
+    {
+        var module = new EconomyModule(new MemoryLedgerStore());
+        await BookAsync(module, Thing("place-crate-18", "source:world-placed", "ground", 1, 2) with { Asset = "crate-18" });
+        await BookAsync(module, ThingBookings.Charge(18, 20));
+        await BookAsync(module, ThingBookings.Burn(18, 5, 1, 1, 10));
+
+        Assert.Equal([new ThingOwner("crate-18", "ground", 1, 2, 15)], (await ThingsAsync(module)).Things);
+    }
+
+    [Fact]
+    public void AThingOwnerWithoutKeyFourDecodesWithNoCharge()
+    {
+        var old = MessagePack.MessagePackSerializer.Serialize(new object[] { "crate-1", "ground", 1, 2 });
+
+        var owner = MessagePack.MessagePackSerializer.Deserialize<ThingOwner>(old);
+
+        Assert.Null(owner.ChargeWh);
+    }
+    private static PartitionMap MapOf(ServerFence fence) => new(1, [], 1, [fence]);
+
+    private static EconomyModule Fenced(ServerFence fence, TextWriter? log = null)
+    {
+        var module = new EconomyModule(new MemoryLedgerStore(), log);
+        module.Fences.Take(MapOf(fence));
+        return module;
+    }
+
+    [Fact]
+    public async Task ABookingFromAReplacedInstanceIsFenced()
+    {
+        var store = new MemoryLedgerStore();
+        var module = new EconomyModule(store);
+        module.Fences.Take(MapOf(new ServerFence(1, 5, 5, true)));
+
+        Assert.Equal(new BookReply("a", (byte)BookOutcome.Fenced), await BookAsync(module, Grant("a") with { Server = 1, Fence = 5 }));
+        Assert.Equal(0, (await store.SumAsync(CancellationToken.None)).Transfers);
+    }
+
+    [Fact]
+    public async Task ABookingFromTheRunningInstanceIsBooked()
+    {
+        var module = Fenced(new ServerFence(1, 5, 9, false));
+
+        Assert.Equal(new BookReply("a", (byte)BookOutcome.Booked), await BookAsync(module, Grant("a") with { Server = 1, Fence = 5 }));
+    }
+
+    [Fact]
+    public async Task ABookingFromNoServerIsNotFenced()
+    {
+        var module = Fenced(new ServerFence(1, 5, 5, true));
+
+        Assert.Equal(new BookReply("a", (byte)BookOutcome.Booked), await BookAsync(module, Grant("a")));
+    }
+
+    [Fact]
+    public async Task AFencedBookingIsLoggedOncePerServerAndNumber()
+    {
+        using var log = new StringWriter();
+        var module = Fenced(new ServerFence(1, 12, 12, true), log);
+
+        await BookAsync(module, Grant("a") with { Server = 1, Fence = 5 });
+        await BookAsync(module, Grant("b") with { Server = 1, Fence = 5 });
+        await BookAsync(module, Grant("c") with { Server = 1, Fence = 6 });
+
+        Assert.Equal(
+            ["ledger: refused a booking of cell server 1: fencing number 5 is old", "ledger: refused a booking of cell server 1: fencing number 6 is old"],
+            log.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries));
+    }
+
+    [Fact]
+    public async Task AFencedBookingIsNotBookedEvenWithAFreshKey()
+    {
+        var module = Fenced(new ServerFence(1, 5, 5, true));
+        Assert.Equal(new BookReply("a", (byte)BookOutcome.Fenced), await BookAsync(module, Grant("a") with { Server = 1, Fence = 5 }));
+
+        module.Fences.Take(MapOf(new ServerFence(1, 12, 12, false)));
+
+        Assert.Equal(new BookReply("a", (byte)BookOutcome.Booked), await BookAsync(module, Grant("a") with { Server = 1, Fence = 12 }));
     }
 }

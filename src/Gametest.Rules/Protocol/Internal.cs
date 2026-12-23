@@ -83,13 +83,35 @@ public sealed record HandOver(
     [property: Key(6)] byte Suit = 100,
     [property: Key(7)] byte Body = 0,
     [property: Key(8)] uint ShotTurn = 0,
-    int[]? Carried = null) : IInternalMessage
+    int[]? Carried = null,
+    int[]? ChargesWh = null,
+    int[]? DrawnWh = null,
+    byte[]? Places = null) : IInternalMessage
 {
     /// <summary>The ids of the crates the player carries; none from a server from before the things.</summary>
     [Key(9)]
     public int[] Carried { get; init; } = Carried ?? [];
 
-    public bool IsValid() => PlayerId > 0 && HelmetByte.IsValid(Helmet) && ConditionBytes.IsValid(Suit, Body) && Carried is not null;
+    /// <summary>The charge in Wh of each carried thing, in the order of <see cref="Carried"/>, 0 for a crate; none from an older server.</summary>
+    [Key(10)]
+    public int[] ChargesWh { get; init; } = ChargesWh ?? [];
+
+    /// <summary>The Wh each carried thing has drawn and not yet sent to the ledger, in the order of <see cref="Carried"/>; none from an older server.</summary>
+    [Key(11)]
+    public int[] DrawnWh { get; init; } = DrawnWh ?? [];
+
+    /// <summary>The place of each carried thing, in the order of <see cref="Carried"/> (0 is the backpack); none from an older server.</summary>
+    [Key(12)]
+    public byte[] Places { get; init; } = Places ?? [];
+
+    public bool IsValid() =>
+        PlayerId > 0 && HelmetByte.IsValid(Helmet) && ConditionBytes.IsValid(Suit, Body) && Carried is not null
+        && ChargesWh is not null && DrawnWh is not null
+        && (ChargesWh.Length == 0 || ChargesWh.Length == Carried.Length)
+        && (DrawnWh.Length == 0 || DrawnWh.Length == Carried.Length)
+        && ChargesWh.All(w => w >= 0) && DrawnWh.All(w => w >= 0)
+        && Places is not null && (Places.Length == 0 || Places.Length == Carried.Length)
+        && Places.All(p => p <= Gametest.Logic.Things.GearPlaces.Count) && Places.Where(p => p != 0).Distinct().Count() == Places.Count(p => p != 0);
 
     /// <summary>Equal when every field is, the carried ids in the same order.</summary>
     public bool Equals(HandOver? other) =>
@@ -103,9 +125,12 @@ public sealed record HandOver(
         && Suit == other.Suit
         && Body == other.Body
         && ShotTurn == other.ShotTurn
-        && Carried.SequenceEqual(other.Carried);
+        && Carried.SequenceEqual(other.Carried)
+        && ChargesWh.SequenceEqual(other.ChargesWh)
+        && DrawnWh.SequenceEqual(other.DrawnWh)
+        && Places.SequenceEqual(other.Places);
 
-    public override int GetHashCode() => HashCode.Combine(PlayerId, State, LastTurn, Fence, Place, Helmet, (Suit, Body, ShotTurn), Carried.Length);
+    public override int GetHashCode() => HashCode.Combine(PlayerId, State, LastTurn, Fence, Place, Helmet, (Suit, Body, ShotTurn), (Carried.Length, ChargesWh.Length, DrawnWh.Length, Places.Length));
 }
 
 /// <summary>A <see cref="Condition"/> as it travels: the suit and the body as bytes.</summary>
@@ -236,9 +261,18 @@ public sealed record CellLoad(
     public bool IsValid() => Level is >= 0 and <= CellKey.DeepestLevel && Players >= 0;
 }
 
+/// <summary>A player a cell server has handed over, or is about to, and the server it goes to.</summary>
+[MessagePackObject]
+public sealed record InTransit(
+    [property: Key(0)] int PlayerId,
+    [property: Key(1)] int Target) : IInternalMessage
+{
+    public bool IsValid() => PlayerId > 0 && Target > 0;
+}
+
 /// <summary>
-/// Cell server to world module, request: the players this server owns, under its fencing number, and its load per leaf;
-/// a report from before the loads decodes with none.
+/// Cell server to world module, request: the players this server owns, under its fencing number, its load per leaf,
+/// and its players in transit; a report from before the loads or the transit decodes with none.
 /// </summary>
 [MessagePackObject]
 public sealed record OwnedReport(
@@ -246,7 +280,8 @@ public sealed record OwnedReport(
     [property: Key(1)] long Fence,
     [property: Key(2)] int[] Players,
     CellLoad[]? Loads = null,
-    long Number = 0) : IInternalMessage
+    long Number = 0,
+    InTransit[]? Transit = null) : IInternalMessage
 {
     [Key(3)]
     public CellLoad[] Loads { get; init; } = Loads ?? [];
@@ -255,7 +290,18 @@ public sealed record OwnedReport(
     [Key(4)]
     public long Number { get; init; } = Number;
 
-    public bool IsValid() => Server > 0 && Players is not null && Loads is not null && Loads.All(l => l is not null && l.IsValid());
+    /// <summary>The players handed over and not yet known to be taken, each with its target; none of them is in <see cref="Players"/>.</summary>
+    [Key(5)]
+    public InTransit[] Transit { get; init; } = Transit ?? [];
+
+    public bool IsValid() =>
+        Server > 0
+        && Players is not null
+        && Loads is not null
+        && Loads.All(l => l is not null && l.IsValid())
+        && Transit is not null
+        && Transit.All(t => t is not null && t.IsValid())
+        && !Transit.Any(t => Players.Contains(t.PlayerId));
 }
 
 /// <summary>What the registry made of a report.</summary>
@@ -266,15 +312,23 @@ public enum Verdict
     Replaced = 2,
 }
 
-/// <summary>World module to cell server: the verdict on a report, and the server's current number and map.</summary>
+/// <summary>
+/// World module to cell server: the verdict on a report, the server's current number and map, and the players of the
+/// report's transit that their targets have taken; a reply from before the transit decodes with none taken.
+/// </summary>
 [MessagePackObject]
 public sealed record OwnedReply(
     [property: Key(0)] Verdict Verdict,
     [property: Key(1)] long Fence,
     [property: Key(2)] PartitionMap Map,
-    [property: Key(3)] long Number = 0) : IInternalMessage
+    [property: Key(3)] long Number = 0,
+    int[]? Taken = null) : IInternalMessage
 {
-    public bool IsValid() => Enum.IsDefined(Verdict) && Map is not null && Map.IsValid();
+    /// <summary>The players in the report's transit that their targets have claimed, in order.</summary>
+    [Key(4)]
+    public int[] Taken { get; init; } = Taken ?? [];
+
+    public bool IsValid() => Enum.IsDefined(Verdict) && Map is not null && Map.IsValid() && Taken is not null;
 }
 
 /// <summary>
@@ -290,10 +344,13 @@ public sealed record BookRequest(
     [property: Key(4)] string Reason,
     [property: Key(5)] string Asset = Gametest.Logic.Ledger.LedgerAssets.Cells,
     [property: Key(6)] int XCm = 0,
-    [property: Key(7)] int ZCm = 0) : IInternalMessage
+    [property: Key(7)] int ZCm = 0,
+    [property: Key(8)] int Server = 0,
+    [property: Key(9)] long Fence = 0) : IInternalMessage
 {
     // The ledger's own rules (key length, amount, names, asset) answer Invalid; here only a request that cannot be read is refused.
-    public bool IsValid() => !string.IsNullOrEmpty(Key) && From is not null && To is not null && Reason is not null && Asset is not null;
+    // Server is the sending cell server (0 for none) and Fence its number, which the ledger checks against the fence book.
+    public bool IsValid() => !string.IsNullOrEmpty(Key) && From is not null && To is not null && Reason is not null && Asset is not null && Server >= 0;
 }
 
 /// <summary>Economy service to cell server: what came of the transfer with this key, a <see cref="Gametest.Logic.Ledger.BookOutcome"/> as a byte.</summary>
@@ -336,7 +393,8 @@ public sealed record ThingOwner(
     [property: Key(0)] string Asset,
     [property: Key(1)] string Owner,
     [property: Key(2)] int XCm,
-    [property: Key(3)] int ZCm);
+    [property: Key(3)] int ZCm,
+    [property: Key(4)] long? ChargeWh = null);
 
 /// <summary>Economy service to the asker: every thing a player or the ground holds now, in asset order.</summary>
 [MessagePackObject]

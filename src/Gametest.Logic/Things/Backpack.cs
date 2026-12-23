@@ -38,4 +38,25 @@ public static class Backpack
 
         return volume > MaxVolumeMl ? BackpackFit.TooBig : BackpackFit.Fits;
     }
+
+    /// <summary>
+    /// The total weight of what is <paramref name="carried"/>, in grams. A null list throws
+    /// <see cref="ArgumentNullException"/>; a null among the things throws <see cref="ArgumentException"/>.
+    /// </summary>
+    public static int WeightG(IReadOnlyList<CrateMeasures> carried)
+    {
+        ArgumentNullException.ThrowIfNull(carried);
+        var weight = 0;
+        foreach (var c in carried)
+        {
+            if (c is null)
+            {
+                throw new ArgumentException("A carried thing is null.", nameof(carried));
+            }
+
+            weight += c.WeightG;
+        }
+
+        return weight;
+    }
 }

@@ -35,6 +35,7 @@ public class CodecTests
         new GiveThing(4, 9),
         new BackpackNow([new ThingSeen(1, 0, 0, CrateRecipeWire.Of(CrateRecipe.First))], 0),
         new BackpackNow([], 6),
+        new BackpackNow([new ThingSeen(2, 0, 0, CrateRecipeWire.Of(CrateRecipe.First)), new ThingSeen(1, 0, 0, CrateRecipeWire.Of(CrateRecipe.First))], 0, [10_000, 0]),
     ];
 
     public static TheoryData<int> Messages => [.. Enumerable.Range(0, AllMessages.Length)];
@@ -72,6 +73,7 @@ public class CodecTests
             var actual = Assert.IsType<BackpackNow>(decoded);
             Assert.Equal(backpack.Carried, actual.Carried);
             Assert.Equal(backpack.Refusal, actual.Refusal);
+            Assert.Equal(backpack.ChargesWh, actual.ChargesWh);
         }
         else if (message is TracesNear marks)
         {
@@ -123,7 +125,7 @@ public class CodecTests
 
         Assert.Equal(other, decoded.Others.Single());
         var fields = (object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(other))!;
-        Assert.Equal(17, fields.Length);
+        Assert.Equal(18, fields.Length);
         Assert.Equal(2, Convert.ToInt32(fields[2], CultureInfo.InvariantCulture));
         Assert.Equal(4, Convert.ToInt32(fields[3], CultureInfo.InvariantCulture));
         Assert.Equal(0, Convert.ToInt32(fields[4], CultureInfo.InvariantCulture));
@@ -507,6 +509,34 @@ public class CodecTests
     }
 
     [Fact]
+    public void ReportAndReplyKeepThePlayersInTransit()
+    {
+        var report = Codec.DecodeInternal<OwnedReport>(Codec.EncodeInternal(new OwnedReport(2, 9, [4], null, 17, [new InTransit(7, 2)])));
+        Assert.Equal([new InTransit(7, 2)], report.Transit);
+        var reply = Codec.DecodeInternal<OwnedReply>(Codec.EncodeInternal(new OwnedReply(Verdict.Accepted, 9, SampleMap(), 17, [7])));
+        Assert.Equal([7], reply.Taken);
+    }
+
+    [Fact]
+    public void AReportAndAReplyFromBeforeTheTransitDecodeWithNone()
+    {
+        int[] players = [4];
+        var report = Codec.DecodeInternal<OwnedReport>(MessagePackSerializer.Serialize(new object[] { 2, 9L, players, Array.Empty<CellLoad>(), 17L }));
+        Assert.Empty(report.Transit);
+        var reply = Codec.DecodeInternal<OwnedReply>(MessagePackSerializer.Serialize(new object[] { (int)Verdict.Accepted, 9L, SampleMap(), 17L }));
+        Assert.Empty(reply.Taken);
+    }
+
+    [Fact]
+    public void AReportWithAPlayerBothOwnedAndInTransitIsRefused()
+    {
+        Assert.False(new OwnedReport(2, 9, [7], null, 17, [new InTransit(7, 3)]).IsValid());
+        Assert.Null(Codec.TryDecodeInternal<OwnedReport>(Codec.EncodeInternal(new OwnedReport(2, 9, [7], null, 17, [new InTransit(7, 3)]))));
+        Assert.Null(Codec.TryDecodeInternal<OwnedReport>(Codec.EncodeInternal(new OwnedReport(2, 9, [4], null, 17, [new InTransit(7, 0)]))));
+        Assert.Null(Codec.TryDecodeInternal<OwnedReport>(Codec.EncodeInternal(new OwnedReport(2, 9, [4], null, 17, [new InTransit(0, 3)]))));
+    }
+
+    [Fact]
     public void AReportWithABadLoadIsRefused()
     {
         Assert.Null(Codec.TryDecodeInternal<OwnedReport>(Codec.EncodeInternal(new OwnedReport(2, 9, [4], [new CellLoad(4, 0, 0, 1)]))));
@@ -662,13 +692,27 @@ public class CodecTests
         var fields = (object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(other))!;
         Assert.Equal(
             [3, 2],
-            fields[15..].Select(f => Convert.ToInt32(f, CultureInfo.InvariantCulture)).ToArray());
+            fields[15..17].Select(f => Convert.ToInt32(f, CultureInfo.InvariantCulture)).ToArray());
         Assert.Equal(other, Codec.DecodeInternal<ShadowCopies>(Codec.EncodeInternal(new ShadowCopies(1, [other]))).Players.Single());
 
         // From before the signature: still, on firm ground.
         var old = MessagePackSerializer.Serialize(new object[] { 5, new State(1, 2, 3), 0, 0, 0, false, 0, 0, 0, 0, 100, 0, 0u, 0, 0 });
         var decoded = MessagePackSerializer.Deserialize<Other>(old);
         Assert.Equal((0, 0), (decoded.Pace, decoded.Ground));
+    }
+
+    [Fact]
+    public void AnOtherKeepsTheLoadUnderKeySeventeenAndAnOldOneCarriesNothing()
+    {
+        var other = new Other(5, new State(1, 2, 3), Pace: 3, Ground: 2, LoadKg: 27);
+
+        var fields = (object[])MessagePackSerializer.Deserialize<object>(MessagePackSerializer.Serialize(other))!;
+        Assert.Equal(27, Convert.ToInt32(fields[17], CultureInfo.InvariantCulture));
+        Assert.Equal(other, MessagePackSerializer.Deserialize<Other>(MessagePackSerializer.Serialize(other)));
+        Assert.Equal(other, Codec.DecodeInternal<ShadowCopies>(Codec.EncodeInternal(new ShadowCopies(1, [other]))).Players.Single());
+
+        var old = MessagePackSerializer.Serialize(new object[] { 5, new State(1, 2, 3), 0, 0, 0, false, 0, 0, 0, 0, 100, 0, 0u, 0, 0, 3, 2 });
+        Assert.Equal(0, MessagePackSerializer.Deserialize<Other>(old).LoadKg);
     }
 
     [Fact]
@@ -722,7 +766,347 @@ public class CodecTests
     }
 
     [Fact]
-    public void ProtocolVersionIsEleven() => Assert.Equal(11, Gametest.Rules.Protocol.Protocol.Version);
+    public void AnOlderBackpackNowWithoutKeyTwoDecodesWithNullCharges()
+    {
+        var old = MessagePack.MessagePackSerializer.Serialize(new object[] { Array.Empty<object>(), (byte)0 });
+
+        var back = MessagePack.MessagePackSerializer.Deserialize<BackpackNow>(old);
+
+        Assert.Null(back.ChargesWh);
+    }
+
+    [Fact]
+    public void PlaceThingRoundTripsAsAMessageWithTagTwentyOne()
+    {
+        var decoded = Assert.IsType<PlaceThing>(Codec.Decode(Codec.Encode(new PlaceThing(5, 17))));
+
+        Assert.Equal(5, decoded.ThingId);
+        Assert.Equal(17, decoded.Place);
+        Assert.Equal(21, TagOf(new PlaceThing(5, 17)));
+    }
+
+    [Fact]
+    public void ABackpackNowKeepsThePlacesAndTheMoveAndAnOldOneHasNone()
+    {
+        var sent = new BackpackNow([], 0, null, 0, [0, 17], 6, 3, 100);
+        var back = Assert.IsType<BackpackNow>(Codec.Decode(Codec.Encode(sent)));
+
+        Assert.Equal(new byte[] { 0, 17 }, back.Places);
+        Assert.Equal((6, (byte)3, 100), (back.MovingThingId, back.MovingTo, back.MovingTurnsLeft));
+
+        var old = MessagePackSerializer.Serialize(new object[] { Array.Empty<object>(), (byte)0, Array.Empty<int>(), 0 });
+        var older = MessagePackSerializer.Deserialize<BackpackNow>(old);
+        Assert.Null(older.Places);
+        Assert.Equal((0, (byte)0, 0), (older.MovingThingId, older.MovingTo, older.MovingTurnsLeft));
+    }
+
+    [Fact]
+    public void AHandOverKeepsItsPlacesAndRefusesBadOnes()
+    {
+        var handOver = new HandOver(3, new State(1, 2, 3), 4, Carried: [5, 6], Places: [17, 3]);
+        var back = Codec.DecodeInternal<HandOver>(Codec.EncodeInternal(handOver));
+
+        Assert.Equal(handOver, back);
+        Assert.Equal(new byte[] { 17, 3 }, back.Places);
+        Assert.True(back.IsValid());
+        Assert.NotEqual(handOver, handOver with { Places = [3, 17] });
+
+        int[] carried = [5, 6];
+        var old = MessagePackSerializer.Serialize(new object?[] { 3, new State(1, 2, 3), null, 0, 0, 0, 100, 0, 0, carried });
+        var older = Codec.DecodeInternal<HandOver>(old);
+        Assert.Empty(older.Places);
+        Assert.True(older.IsValid());
+
+        Assert.False((handOver with { Places = [17] }).IsValid());
+        Assert.False((handOver with { Places = [18, 0] }).IsValid());
+        Assert.False((handOver with { Places = [17, 17] }).IsValid());
+        Assert.True((handOver with { Places = [0, 0] }).IsValid());
+    }
+
+    [Fact]
+    public void ProtocolVersionIsTwentySix() => Assert.Equal(26, Gametest.Rules.Protocol.Protocol.Version);
+
+    [Fact]
+    public void AUseAbilityRoundTripsAsAMessageWithItsFieldsAndHasUnionTagTwentyThree()
+    {
+        var back = Assert.IsType<UseAbility>(MessagePackSerializer.Deserialize<IMessage>(MessagePackSerializer.Serialize<IMessage>(new UseAbility(7, 2))));
+        Assert.Equal(7, back.ThingId);
+        Assert.Equal(2, back.Slot);
+
+        var fields = (object[])MessagePackSerializer.Deserialize<object>(Codec.Encode(new UseAbility(7, 2)))!;
+        Assert.Equal(23, Convert.ToInt32(fields[0], CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
+    public void AnAbilityUsedRoundTripsAsAMessageWithItsFieldsAndHasUnionTagTwentyFour()
+    {
+        var back = Assert.IsType<AbilityUsed>(MessagePackSerializer.Deserialize<IMessage>(MessagePackSerializer.Serialize<IMessage>(new AbilityUsed(7, 1))));
+        Assert.Equal(7, back.ThingId);
+        Assert.Equal(1, back.Slot);
+
+        var fields = (object[])MessagePackSerializer.Deserialize<object>(Codec.Encode(new AbilityUsed(7, 1)))!;
+        Assert.Equal(24, Convert.ToInt32(fields[0], CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
+    public void TheAbilityRefusalsAreElevenAndTwelve()
+    {
+        Assert.Equal(11, (byte)ThingRefusal.NotInHand);
+        Assert.Equal(12, (byte)ThingRefusal.NoSuchAbility);
+    }
+
+    [Fact]
+    public void APlayerStateKeepsWorkingAndTheWayInOneByteAndAnOlderOneIsNotWorkingAndSafe()
+    {
+        var sent = PlayerState.Of(5, new State(1, 2, 3), false, true, 2);
+        var back = MessagePackSerializer.Deserialize<PlayerState>(MessagePackSerializer.Serialize(sent));
+        Assert.True(back.Working);
+        Assert.Equal(2, back.Way);
+        Assert.Equal(5, back.Work);
+
+        var idle = MessagePackSerializer.Deserialize<PlayerState>(MessagePackSerializer.Serialize(PlayerState.Of(5, new State(1, 2, 3), true, false, 1)));
+        Assert.False(idle.Working);
+        Assert.Equal(1, idle.Way);
+
+        var old = MessagePackSerializer.Serialize(new object[] { 5u, new State(1, 2, 3), true });
+        var read = MessagePackSerializer.Deserialize<PlayerState>(old);
+        Assert.False(read.Working);
+        Assert.Equal(0, read.Way);
+    }
+
+    [Fact]
+    public void AWorkOf255DecodesAndReadsAsWayOneHundredTwentySeven()
+    {
+        var bytes = MessagePackSerializer.Serialize(new object[] { 5u, new State(1, 2, 3), false, (byte)255 });
+        var read = MessagePackSerializer.Deserialize<PlayerState>(bytes);
+        Assert.True(read.Working);
+        Assert.Equal(127, read.Way);
+    }
+
+    [Fact]
+    public void AJobNowWithAWayRoundTripsAsAMessageWithAllFiveFieldsAndAnOlderOneIsSafe()
+    {
+        var sent = new JobNow(1, 40, true, 0, 2);
+        var back = Assert.IsType<JobNow>(MessagePackSerializer.Deserialize<IMessage>(MessagePackSerializer.Serialize<IMessage>(sent)));
+        Assert.Equal(1, back.StepsDone);
+        Assert.Equal(40, back.TurnsIntoStep);
+        Assert.True(back.Working);
+        Assert.Equal(0, back.Pause);
+        Assert.Equal(2, back.Way);
+
+        var old = MessagePackSerializer.Serialize(new object[] { (byte)1, 40, true, (byte)0 });
+        Assert.Equal(0, MessagePackSerializer.Deserialize<JobNow>(old).Way);
+    }
+
+    [Fact]
+    public void AJobNowWithTheSilosOreRoundTripsAsAMessageWithAllSixFieldsAndAnOlderOneReadsMinusOne()
+    {
+        var sent = new JobNow(2, 0, false, 0, 2, 900);
+        var back = Assert.IsType<JobNow>(MessagePackSerializer.Deserialize<IMessage>(MessagePackSerializer.Serialize<IMessage>(sent)));
+        Assert.Equal(2, back.StepsDone);
+        Assert.Equal(0, back.TurnsIntoStep);
+        Assert.False(back.Working);
+        Assert.Equal(0, back.Pause);
+        Assert.Equal(2, back.Way);
+        Assert.Equal(900, back.Ore);
+
+        var old = MessagePackSerializer.Serialize(new object[] { (byte)2, 0, false, (byte)0, (byte)2 });
+        Assert.Equal(-1, MessagePackSerializer.Deserialize<JobNow>(old).Ore);
+    }
+
+    [Fact]
+    public void AJobNowWithADisturbanceRoundTripsAndAnOlderOneReadsNone()
+    {
+        var sent = new JobNow(1, 150, true, 0, 2, 1000, 1, 1, true);
+        var back = Assert.IsType<JobNow>(MessagePackSerializer.Deserialize<IMessage>(MessagePackSerializer.Serialize<IMessage>(sent)));
+        Assert.Equal(1, back.StepsDone);
+        Assert.Equal(150, back.TurnsIntoStep);
+        Assert.True(back.Working);
+        Assert.Equal(0, back.Pause);
+        Assert.Equal(2, back.Way);
+        Assert.Equal(1000, back.Ore);
+        Assert.Equal(1, back.Disturbance);
+        Assert.Equal(1, back.DisturbancePhase);
+        Assert.True(back.Alarm);
+
+        var old = MessagePackSerializer.Deserialize<JobNow>(MessagePackSerializer.Serialize(new object[] { (byte)2, 0, false, (byte)0, (byte)2, 900 }));
+        Assert.Equal(0, old.Disturbance);
+        Assert.Equal(0, old.DisturbancePhase);
+        Assert.False(old.Alarm);
+    }
+
+    [Fact]
+    public void AJobNowWithAnotherHandRoundTripsAndAnOlderOneReadsFalse()
+    {
+        var sent = new JobNow(1, 0, false, 4, 2, 1000, 0, 0, false, true);
+        var back = Assert.IsType<JobNow>(MessagePackSerializer.Deserialize<IMessage>(MessagePackSerializer.Serialize<IMessage>(sent)));
+        Assert.True(back.OtherHand);
+        Assert.Equal(4, back.Pause);
+
+        var old = MessagePackSerializer.Deserialize<JobNow>(MessagePackSerializer.Serialize(new object[] { (byte)1, 0, false, (byte)0, (byte)2, 1000, (byte)0, (byte)0, false }));
+        Assert.False(old.OtherHand);
+    }
+
+    [Fact]
+    public void ADoSafelyRoundTripsAsAMessageWithItsFieldAndHasUnionTagTwentyFive()
+    {
+        var bytes = MessagePackSerializer.Serialize<IMessage>(new DoSafely(true));
+        var back = Assert.IsType<DoSafely>(MessagePackSerializer.Deserialize<IMessage>(bytes));
+        Assert.True(back.On);
+        var array = MessagePackSerializer.Deserialize<object[]>(bytes);
+        Assert.Equal(25, Convert.ToInt32(array[0], System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
+    public void AJobNowDoingItSafelyRoundTripsAndAnOlderOneReadsFalse()
+    {
+        var sent = new JobNow(0, 10, true, 0, 0, 1000, 0, 0, false, false, true, 4);
+        var back = Assert.IsType<JobNow>(MessagePackSerializer.Deserialize<IMessage>(MessagePackSerializer.Serialize<IMessage>(sent)));
+        Assert.True(back.Safely);
+        Assert.Equal(4, back.SafelyWhy);
+
+        var old = MessagePackSerializer.Deserialize<JobNow>(MessagePackSerializer.Serialize(new object[] { (byte)1, 0, false, (byte)0, (byte)2, 1000, (byte)0, (byte)0, false, false }));
+        Assert.False(old.Safely);
+        Assert.Equal(0, old.SafelyWhy);
+    }
+
+    [Fact]
+    public void AJobNowSideBySideRoundTripsAndAnOlderOneReadsTheDefaults()
+    {
+        var sent = new JobNow(1, 0, false, 0, 2, 1000, Step: 2, DoneSteps: 0b0011, OthersOn: 0b0010, DisturbanceElsewhere: true);
+        var back = Assert.IsType<JobNow>(MessagePackSerializer.Deserialize<IMessage>(MessagePackSerializer.Serialize<IMessage>(sent)));
+        Assert.Equal((byte)2, back.Step);
+        Assert.Equal((byte)0b0011, back.DoneSteps);
+        Assert.Equal(0b0010, back.OthersOn);
+        Assert.True(back.DisturbanceElsewhere);
+
+        var old = MessagePackSerializer.Deserialize<JobNow>(MessagePackSerializer.Serialize(new object[] { (byte)1, 0, false, (byte)0, (byte)2, 1000, (byte)0, (byte)0, false, false, false, (byte)0 }));
+        Assert.Null(old.Step);
+        Assert.Null(old.DoneSteps);
+        Assert.Equal(0, old.OthersOn);
+        Assert.False(old.DisturbanceElsewhere);
+    }
+
+    [Fact]
+    public void AJobNowWithTheOreCarriedRoundTripsAndAnOlderOneReadsTheDefaults()
+    {
+        var sent = new JobNow(4, 0, false, 0, 2, 900, Carried: 450, OneAnchor: true);
+        var back = Assert.IsType<JobNow>(MessagePackSerializer.Deserialize<IMessage>(MessagePackSerializer.Serialize<IMessage>(sent)));
+        Assert.Equal(450, back.Carried);
+        Assert.True(back.OneAnchor);
+
+        var old = MessagePackSerializer.Deserialize<JobNow>(MessagePackSerializer.Serialize(new object[] { (byte)1, 0, false, (byte)0, (byte)2, 1000, (byte)0, (byte)0, false, false, false, (byte)0, (byte)2, (byte)3, (byte)0, false }));
+        Assert.Null(old.Carried);
+        Assert.False(old.OneAnchor);
+    }
+
+    [Fact]
+    public void AJobNowOfTheRepairRoundTripsAndAnOlderOneReadsTheDefaults()
+    {
+        var sent = new JobNow(0, 0, false, 0, Job: 1, LockNow: 0, LockMax: 100, LockLowered: 10);
+        var back = Assert.IsType<JobNow>(MessagePackSerializer.Deserialize<IMessage>(MessagePackSerializer.Serialize<IMessage>(sent)));
+        Assert.Equal(1, back.Job);
+        Assert.Equal(0, back.LockNow);
+        Assert.Equal(100, back.LockMax);
+        Assert.Equal(10, back.LockLowered);
+
+        var old = MessagePackSerializer.Deserialize<JobNow>(MessagePackSerializer.Serialize(new object?[] { (byte)1, 0, false, (byte)0, (byte)2, 1000, (byte)0, (byte)0, false, false, false, (byte)0, (byte)2, (byte)3, (byte)0, false, 450, true }));
+        Assert.Equal(0, old.Job);
+        Assert.Null(old.LockNow);
+        Assert.Equal(0, old.LockMax);
+        Assert.Equal(0, old.LockLowered);
+    }
+
+    [Fact]
+    public void TheSecondHandPauseTravels()
+    {
+        var sent = new JobNow(3, 0, false, (byte)JobPause.SecondHand, 2, 900, SafelyWhy: 9);
+        var back = Assert.IsType<JobNow>(MessagePackSerializer.Deserialize<IMessage>(MessagePackSerializer.Serialize<IMessage>(sent)));
+        Assert.Equal(5, back.Pause);
+        Assert.Equal(9, back.SafelyWhy);
+    }
+
+    [Fact]
+    public void AWelcomeKeepsTheSiloAndAnOlderOneHasNone()
+    {
+        var welcome = new Welcome(3, 42u, new State(1, 2, 3), "abc", 1, 7u, true, 2, true, true);
+        var back = MessagePackSerializer.Deserialize<Welcome>(MessagePackSerializer.Serialize(welcome));
+        Assert.True(back.Silo);
+
+        var old = MessagePackSerializer.Serialize(new object[] { 3, 42u, new State(1, 2, 3), "abc", 1, 7u, true, 2, true });
+        Assert.False(MessagePackSerializer.Deserialize<Welcome>(old).Silo);
+    }
+
+    [Fact]
+    public void AJobNowRoundTripsAsAMessageWithAllFourFields()
+    {
+        var sent = new JobNow(2, 150, true, 1);
+
+        var back = Assert.IsType<JobNow>(MessagePackSerializer.Deserialize<IMessage>(MessagePackSerializer.Serialize<IMessage>(sent)));
+
+        Assert.Equal(2, back.StepsDone);
+        Assert.Equal(150, back.TurnsIntoStep);
+        Assert.True(back.Working);
+        Assert.Equal((byte)JobPause.OutOfReach, back.Pause);
+    }
+
+    [Fact]
+    public void APlayerStateKeepsTheLampsWishAndAnOlderOneWantsItOff()
+    {
+        var on = new PlayerState(5, new State(1, 2, 3), true);
+        var back = MessagePack.MessagePackSerializer.Deserialize<PlayerState>(MessagePack.MessagePackSerializer.Serialize(on));
+        Assert.True(back.Lamp);
+
+        var old = MessagePack.MessagePackSerializer.Serialize(new object[] { 5u, new State(1, 2, 3) });
+        Assert.False(MessagePack.MessagePackSerializer.Deserialize<PlayerState>(old).Lamp);
+    }
+
+    [Fact]
+    public void ABackpackNowKeepsTheLampsCellAndAnOlderOneHasNone()
+    {
+        var backpack = new BackpackNow([], 0, [23], 18);
+        var back = MessagePack.MessagePackSerializer.Deserialize<BackpackNow>(MessagePack.MessagePackSerializer.Serialize(backpack));
+        Assert.Equal(18, back.LampThingId);
+
+        var old = MessagePack.MessagePackSerializer.Serialize(new object?[] { Array.Empty<object>(), (byte)0, null });
+        Assert.Equal(0, MessagePack.MessagePackSerializer.Deserialize<BackpackNow>(old).LampThingId);
+    }
+
+    [Fact]
+    public void AHandOverKeepsTheChargeAndTheUnsentDrawAndEqualsItsCopy()
+    {
+        var handOver = new HandOver(3, new State(1, 2, 3), 4, Carried: [18, 1], ChargesWh: [23, 0], DrawnWh: [2, 0]);
+        var back = Codec.DecodeInternal<HandOver>(Codec.EncodeInternal(handOver));
+
+        Assert.Equal([23, 0], back.ChargesWh);
+        Assert.Equal([2, 0], back.DrawnWh);
+        Assert.Equal(handOver, back);
+        Assert.True(back.IsValid());
+        Assert.NotEqual(handOver, handOver with { DrawnWh = [3, 0] });
+        Assert.NotEqual(handOver, handOver with { ChargesWh = [24, 0] });
+    }
+
+    [Fact]
+    public void AnOlderHandOverWithoutKeysTenAndElevenIsValidWithBothEmpty()
+    {
+        int[] ids = [18, 1];
+        var old = MessagePack.MessagePackSerializer.Serialize(new object?[] { 3, new State(1, 2, 3), null, 0L, (byte)0, (byte)0, (byte)100, (byte)0, 0u, ids });
+        var back = MessagePack.MessagePackSerializer.Deserialize<HandOver>(old);
+
+        Assert.Empty(back.ChargesWh);
+        Assert.Empty(back.DrawnWh);
+        Assert.True(back.IsValid());
+    }
+
+    [Fact]
+    public void AHandOverWithChargesOfTheWrongLengthOrANegativeDrawIsNotValid()
+    {
+        var ok = new HandOver(3, new State(1, 2, 3), 4, Carried: [18, 1], ChargesWh: [23, 0], DrawnWh: [2, 0]);
+        Assert.False((ok with { ChargesWh = [23] }).IsValid());
+        Assert.False((ok with { DrawnWh = [-1, 0] }).IsValid());
+        Assert.False((ok with { ChargesWh = [23, -1] }).IsValid());
+        Assert.Null(Codec.TryDecodeInternal<HandOver>(Codec.EncodeInternal(ok with { DrawnWh = [-1, 0] })));
+    }
 
     [Fact]
     public void AFullThingsNearWithTheWidestValuesFitsAPacket()
@@ -798,7 +1182,8 @@ public class CodecTests
         Assert.False(new BookRequest("", "player:1", "player:2", 1, "").IsValid());
         Assert.True(new BookRequest("k", "player:1", "player:2", 1, "").IsValid());
         Assert.False(new BookReply("", 0).IsValid());
-        Assert.False(new BookReply("k", 5).IsValid());
+        Assert.True(new BookReply("k", 5).IsValid());
+        Assert.False(new BookReply("k", 6).IsValid());
         Assert.True(new BookReply("k", 4).IsValid());
         Assert.True(new LedgerSumReply(-1, 0, 0, 0).IsValid());
         Assert.False(new LedgerSumReply(0, -1, 0, 0).IsValid());
@@ -828,6 +1213,30 @@ public class CodecTests
 
         Assert.Equal(book, decoded);
         Assert.Equal(("cells", 0, 0), (decoded.Asset, decoded.XCm, decoded.ZCm));
+    }
+
+    [Fact]
+    public void ABookRequestCarriesItsSenderAndFence()
+    {
+        var book = new BookRequest("k", "player:1", "player:2", 1, "", Server: 2, Fence: 17);
+        var back = Codec.DecodeInternal<BookRequest>(Codec.EncodeInternal(book));
+        Assert.Equal((2, 17L), (back.Server, back.Fence));
+        Assert.Equal(book, back);
+    }
+
+    [Fact]
+    public void ABookRequestFromBeforeDecodesWithNoSender()
+    {
+        var old = MessagePackSerializer.Serialize(new object[] { "k", "a", "b", 1L, "r", "cells", 0, 0 });
+        var back = Codec.DecodeInternal<BookRequest>(old);
+        Assert.Equal((0, 0L), (back.Server, back.Fence));
+    }
+
+    [Fact]
+    public void ABookRequestWithANegativeServerIsNotValid()
+    {
+        Assert.False(new BookRequest("k", "a", "b", 1, "", Server: -1).IsValid());
+        Assert.True(new BookRequest("k", "a", "b", 1, "", Server: 0).IsValid());
     }
 
     [Fact]
