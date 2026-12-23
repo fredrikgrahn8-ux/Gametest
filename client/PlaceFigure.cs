@@ -55,15 +55,10 @@ internal sealed class PlaceFigure : IDisposable
     public float OnSpot { get; set; }
 
     /// <summary>The middle between the eyes, in the world, as last drawn.</summary>
-    public Vector3 Face
-    {
-        get
-        {
-            var skeleton = body.Skeleton!;
-            var eye = HandShape.ToGodot(who.Measures.RightEye);
-            return skeleton.GlobalTransform * (skeleton.GetBoneGlobalPose(HandShape.Bone(skeleton, "Head")) * (eye with { X = 0 }));
-        }
-    }
+    public Vector3 Face => hands.Drawn.Head * (HandShape.ToGodot(who.Measures.RightEye) with { X = 0 });
+
+    /// <summary>The palm of a hand, in the world, as last drawn.</summary>
+    public Vector3 Hand(string side) => side == "Right" ? hands.Drawn.Right : hands.Drawn.Left;
 
     /// <summary>Another figure in the place of this one, which stands, walks and holds as it did.</summary>
     public async Task Become(Figure asked)

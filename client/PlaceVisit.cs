@@ -40,6 +40,9 @@ internal sealed class PlaceVisit(PlaceFigure figure, PlaceCamera camera)
     public void LookAtFigure(float round, float up, float metres, float height) =>
         Look(height > 0 ? figure.Node.Position + (height * Vector3.Up) : figure.Face, Mathf.RadToDeg(figure.Turn) + 180 + round, up, metres);
 
+    /// <summary>Looks at one of the figure's hands, for the album, from so far to the figure's left.</summary>
+    public void LookAtHand(string side, float round, float up, float metres) => Look(figure.Hand(side), Mathf.RadToDeg(figure.Turn) + 180 + round, up, metres);
+
     /// <summary>One frame more.</summary>
     public void Move(double delta)
     {

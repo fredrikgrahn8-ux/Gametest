@@ -204,6 +204,9 @@ public partial class WeaponHands : SkeletonModifier3D
     /// <summary>How well the carbine is held, as last drawn.</summary>
     internal WeaponHeld Held { get; private set; }
 
+    /// <summary>Where the head and the two hands were last drawn, in the world: the skeleton itself has its animated pose back by then.</summary>
+    internal (Transform3D Head, Vector3 Right, Vector3 Left) Drawn { get; private set; }
+
     /// <summary>The carbine in the hands, and how the fingers lie on it.</summary>
     internal CarbineHold? Hold => hold;
 
@@ -332,6 +335,9 @@ public partial class WeaponHands : SkeletonModifier3D
         var middle = skeleton.GetBoneGlobalPose(head) * HeadMiddle;
         rods.Add((middle, middle, HeadMetres));
         rods.Add((weaponNow * new Vector3(carbine!.Butt.X, 0, 0), weaponNow * new Vector3(carbine.Muzzle, 0, 0), CarbineMetres));
+        var world = skeleton.GlobalTransform;
+        Drawn = (
+            world * skeleton.GetBoneGlobalPose(head), world * (skeleton.GetBoneGlobalPose(right.Hand) * HandShape.ToGodot(right.PalmMiddle)), world * (skeleton.GetBoneGlobalPose(left.Hand) * HandShape.ToGodot(left.PalmMiddle)));
         // The skeleton itself has its animated pose back when the frame is drawn, so who wants to know is told here.
         if (Watched)
         {
