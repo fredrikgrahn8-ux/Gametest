@@ -105,8 +105,10 @@ public static partial class GuiNow
         ThingKind? tool = happens == DisturbanceKind.None ? null : ToolAbilities.ToolOf(DisturbanceText.Answer(happens, Silo.Numbers));
         if (tool is { } takesOut && !silo.Working && WhereIs(state, takesOut) == ToolWhere.Packed && CanTakeOut(state, takesOut))
         {
-            return Card(
-                DoKey, GuiWords.TakeOut(takesOut), [GuiWords.Takes(SecondsTo(state, GearPlace.Tool))], GuiWords.TakeOutWhy(happens, silo.Job), GuiDo.TakeOut);
+            // The way is chosen here too, since the quiet one needs no tool.
+            var takes = GuiWords.Takes(SecondsTo(state, GearPlace.Tool));
+            var card = Card(DoKey, GuiWords.TakeOut(takesOut), [takes, WorkWays.Name(silo.Way)], GuiWords.TakeOutWhy(happens, silo.Job), GuiDo.TakeOut);
+            return card with { Item = card.Item with { HasWays = true }, LongFacts = [takes, GuiWords.WayFull(silo.Way)] };
         }
 
         if (GuiWords.Hindrance(silo.Pause) is { } hindrance)

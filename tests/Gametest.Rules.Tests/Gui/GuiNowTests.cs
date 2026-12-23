@@ -156,9 +156,10 @@ public class GuiNowTests
     {
         var other = Shown(new GuiState { Silo = AtTheLock, Carried = [Torch with { Place = GearPlace.Tool }, Tool] })[0];
         Assert.Equal(("E", "Take out the breaching tool"), (other.Key, other.Title));
-        Assert.Equal([$"takes {GearPlaces.SwapSeconds} s"], other.Facts);
+        Assert.Equal([$"takes {GearPlaces.SwapSeconds} s", "fast way"], other.Facts);
+        Assert.True(other.HasWays);
         var empty = Shown(new GuiState { Silo = AtTheLock, Carried = [Tool] })[0];
-        Assert.Equal([$"takes {GearPlaces.HandSeconds} s"], empty.Facts);
+        Assert.Equal($"takes {GearPlaces.HandSeconds} s", empty.Facts[0]);
         var busy = Shown(new GuiState { Silo = AtTheLock with { Working = true }, Carried = [Tool] })[0];
         Assert.Equal("Bypass the lock", busy.Title);
     }
