@@ -4,7 +4,7 @@ using Godot;
 namespace Gametest.Client;
 
 /// <summary>
-/// The maps that all of the highland place's shaders read (<c>materials/highland.gdshaderinc</c>): the fields of chance, what has happened there, how far the clouds have gone, and where the ground's own hills stand
+/// The maps that all of the highland place's shaders read (<c>materials/highland.gdshaderinc</c>): the fields of chance, what has happened there, how high the ground is, how far the clouds have gone, and where the ground's own hills stand
 /// in the sun's way. The last is worked out anew for each hour, beside the frames: one hour at a time, and the one before is seen until it is done.
 /// </summary>
 internal sealed class PlaceMaps : IDisposable
@@ -15,6 +15,7 @@ internal sealed class PlaceMaps : IDisposable
     private readonly byte[] inTheSun = new byte[HighlandShade.Size * HighlandShade.Size];
     private ImageTexture? marks;
     private ImageTexture? traces;
+    private ImageTexture? high;
     private (Vector2 Gone, float Take, float Here) clouds = (Vector2.Zero, 0, 1);
     private HighlandShade? hills;
     private (Vector3 Sun, bool IsWanted) asked;
@@ -50,10 +51,13 @@ internal sealed class PlaceMaps : IDisposable
         traces = ImageTexture.CreateFromImage(close);
         using var image = Image.CreateFromData(HighlandMarks.Size, HighlandMarks.Size, false, Image.Format.Rgba8, happened);
         marks = ImageTexture.CreateFromImage(image);
+        using var heights = Image.CreateFromData(HighlandShade.Size, HighlandShade.Size, false, Image.Format.Rf, System.Runtime.InteropServices.MemoryMarshal.AsBytes(ground.Heights).ToArray());
+        high = ImageTexture.CreateFromImage(heights);
         foreach (var reader in readers)
         {
             reader.SetShaderParameter("marks", marks);
             reader.SetShaderParameter("traces", traces);
+            reader.SetShaderParameter("ground_high", high);
         }
 
         hills = ground;
@@ -71,6 +75,7 @@ internal sealed class PlaceMaps : IDisposable
         {
             material.SetShaderParameter("marks", marks);
             material.SetShaderParameter("traces", traces!);
+            material.SetShaderParameter("ground_high", high!);
         }
 
         Tell(material);
@@ -104,6 +109,7 @@ internal sealed class PlaceMaps : IDisposable
         sunlit.Dispose();
         marks?.Dispose();
         traces?.Dispose();
+        high?.Dispose();
     }
 
     private void Tell(ShaderMaterial material)

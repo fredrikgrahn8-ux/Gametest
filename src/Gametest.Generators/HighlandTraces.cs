@@ -25,8 +25,8 @@ public static class HighlandTraces
     internal static IEnumerable<((double X, double Z) From, (double X, double Z) To)> Trails => Ways.Select(w => (w.From, w.To));
 
     // What was dragged stood on two runners, so far apart, and went from the hatch to the wheel tracks.
-    private static readonly (double X, double Z)[] Dragged = [(-0.62, -1.75), (-0.95, -3.4), (-1.9, -5.2), (-3.7, -7.3)];
-    private const double HalfRunners = 0.27;
+    internal static readonly (double X, double Z)[] Dragged = [(-0.62, -1.75), (-0.95, -3.4), (-1.9, -5.2), (-3.7, -7.3)];
+    internal const double HalfRunners = 0.27;
 
     /// <summary>Two bytes a point, row by row from the south-west: how deep the ground is pressed, and how black it is of soot.</summary>
     public static byte[] Texture(HighlandField chance, int seed)

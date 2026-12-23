@@ -12,6 +12,25 @@ public partial class HighlandShaderTests
 
     private static string Generator(string name) => Read($"src/Gametest.Generators/{name}.cs");
 
+    // What the two call by different names, and what only one of them needs.
+    private static readonly (string Theirs, string Here)[] Names =
+    [
+        ("lump.x", "lx"), ("lump.y", "ly"), ("lump.z", "lz"), ("lump.w", "lw"), ("fine.x", "fx"), ("fine.y", "fy"), ("fine.z", "fz"), ("fine.w", "fw"), ("traits.b", "red"),
+        ("mark.g", "mark.burnt"), ("mark.b", "mark.lush"), ("math.", ""),
+    ];
+
+    /// <summary>A line of arithmetic as the two would both write it: without brackets and spaces, in small letters, and with the same names. So a sign or a field is held as well as a number.</summary>
+    private static string Same(string text)
+    {
+        var plain = text.ToLowerInvariant();
+        foreach (var (theirs, here) in Names)
+        {
+            plain = plain.Replace(theirs, here, StringComparison.Ordinal);
+        }
+
+        return Regex.Replace(Regex.Replace(plain, @"[\s();]", ""), @"(\d)\.0(?!\d)", "$1");
+    }
+
     [GeneratedRegex(@"(?<![\w.])\d+(\.\d+)?")]
     private static partial Regex Number { get; }
 
@@ -32,11 +51,11 @@ public partial class HighlandShaderTests
         var weights = Regex.Matches(shader, @"(?:consider\(vec4\(|vec4 first = vec4\()(.*)\)(?:, first, second\))?;").Select(m => m.Groups[1].Value).Take(6).ToArray();
         string[] names = ["grass", "moss", "earth", "gravel", "granite", "rock"];
         Assert.Equal(names.Length, weights.Length);
-        Assert.Equal(Numbers(From(shader, "float bare = ")), Numbers(From(here, "var bare = ")));
+        Assert.Equal(Same(From(shader, "float bare = ")), Same(From(here, "var bare = ")));
         foreach (var (name, weight) in names.Zip(weights))
         {
             // The shader's last three are the surface's number, its repeats in a metre and its bumps.
-            Assert.Equal(Numbers(weight)[..^3], Numbers(From(here, $"var {name} = ")));
+            Assert.Equal(Same(string.Join(',', weight.Split("), first")[0].Split(',')[..^3])), Same(From(here, $"var {name} = ")));
         }
     }
 
@@ -52,6 +71,26 @@ public partial class HighlandShaderTests
             // Theirs: two columns, and how large; ours: two rows, each with how large.
             Assert.Equal([ours[0], ours[3], ours[1], ours[4], ours[2]], theirs);
         }
+    }
+
+    [Fact]
+    public void TheFinestOfTheFieldsIsLaidOverTheOtherAlike()
+    {
+        var (shader, here) = (Shader("highland_ground.gdshader"), Generator("HighlandCover"));
+        Assert.Equal([0.55, 1, 40, 60, 1.13, 0.5], Numbers(From(shader, "		fine += ")));
+        Assert.Equal([0.5, 0.55, 0.5], Numbers(From(here, "double Fine(double coarse, double small) => ")));
+        Assert.Contains("chance.At(z / 1.13, x / 1.13)", here, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheWayOverThePlainIsTheSameInTheShaderAndHere()
+    {
+        var shader = Shader("highland.gdshaderinc");
+        Assert.Equal([HighlandWay.From0.X, HighlandWay.From0.Z], Signed(From(shader, "const vec2 WAY_FROM = vec2(")));
+        Assert.Equal([HighlandWay.Silo.X, HighlandWay.Silo.Z], Signed(From(shader, "const vec2 WAY_TO = vec2(")));
+        Assert.Equal([HighlandWay.Bend], Signed(From(shader, "const float WAY_BEND = ")));
+
+        static double[] Signed(string text) => [.. Regex.Matches(text, @"-?\d+(\.\d+)?").Select(m => double.Parse(m.Value, System.Globalization.CultureInfo.InvariantCulture))];
     }
 
     [Fact]

@@ -21,6 +21,12 @@ public static class HighlandStead
     /// <summary>The two crates that were put down before the hatch: where, how they are turned in radians, and how far out they reach.</summary>
     public static IReadOnlyList<(double X, double Z, double Turn, double Reach)> Crates { get; } = [(1.55, -3.05, 0.52, 0.52), (2.35, -4.35, -0.42, 0.52)];
 
+    /// <summary>How deep they have been set down in the soft earth, and how far each leans, in radians, since one corner went deeper.</summary>
+    public const double CrateSunkMetres = 0.028;
+
+    /// <summary>See <see cref="CrateSunkMetres"/>.</summary>
+    public const double CrateLeans = 0.03;
+
     /// <summary>A point in the silo's own two ways: out of the hatch, and across.</summary>
     internal static (double Out, double Across) Own(double x, double z) => ((x * HatchEast) + (z * HatchNorth), (x * HatchNorth) - (z * HatchEast));
 }

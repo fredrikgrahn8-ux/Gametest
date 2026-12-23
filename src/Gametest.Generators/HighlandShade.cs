@@ -22,6 +22,9 @@ public sealed class HighlandShade
 
     private readonly float[] heights = new float[Size * Size];
 
+    /// <summary>The ground's heights in metres, row by row from the south-west.</summary>
+    public ReadOnlySpan<float> Heights => heights;
+
     /// <summary>Reads the ground's heights.</summary>
     public HighlandShade(HighlandGround ground, CancellationToken given = default)
     {

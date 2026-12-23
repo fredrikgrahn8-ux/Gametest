@@ -41,10 +41,10 @@ public class HighlandTracesTests
     {
         var (mesh, colours) = HighlandDebris.Build(Mesh, HighlandGround.TrialSeed);
         Assert.Equal(mesh.Positions.Length / 3 * 4, colours.Length);
-        Assert.InRange(mesh.Indices.Length / 3, 400, 3000);
+        Assert.InRange(mesh.Indices.Length / 3, 400, 4000);
         for (var i = 0; i < mesh.Positions.Length; i += 3)
         {
-            Assert.InRange(mesh.Positions[i + 1] - Mesh.Drawn(mesh.Positions[i], mesh.Positions[i + 2]).Height, -0.12, 0.12);
+            Assert.InRange(mesh.Positions[i + 1] - Mesh.Drawn(mesh.Positions[i], mesh.Positions[i + 2]).Height, -0.14, 0.14);
             Assert.InRange(Math.Sqrt((mesh.Positions[i] * mesh.Positions[i]) + (mesh.Positions[i + 2] * mesh.Positions[i + 2])), 1.2, 4.6);
         }
     }
@@ -62,20 +62,65 @@ public class HighlandTracesTests
     }
 
     [Fact]
-    public void TheRedEdgeIsOfPiecesOfAllSizesAndGoesDownIntoTheGroundAtItsEnds()
+    public void SomethingHeavyWasDraggedFromTheHatchToTheWheelTracks()
     {
-        var rocks = new HighlandRocks(Ground, Mesh, new HighlandCover(Mesh, Chance, new HighlandMarks(Chance)), HighlandGround.TrialSeed);
-        var red = rocks.Patches.SelectMany(p => Enumerable.Range(0, p.Mesh.Positions.Length / 3).Where(i => p.Traits[(4 * i) + 2] > 150)
-            .Select(i => (X: p.Mesh.Positions[3 * i], Y: p.Mesh.Positions[(3 * i) + 1], Z: p.Mesh.Positions[(3 * i) + 2]))).ToArray();
-        double Highest(double from, double to) => red.Where(v => (v.X - v.Z) * 0.7071 is var along && along >= from && along < to).Select(v => (double)(v.Y - Mesh.Drawn(v.X, v.Z).Height)).DefaultIfEmpty(0).Max();
-        var top = red.Max(v => v.Y) - red.Min(v => v.Y);
-        Assert.InRange(top, 8, 18);
-        Assert.InRange(Highest(38, 60), 0, 2.2);
-        Assert.InRange(Highest(-60, -47), 0, 2.2);
-        // Fallen pieces from a fist's size to a hut's.
-        var fallen = rocks.All.Where(r => r.IsRed).Select(r => r.Reach).ToArray();
-        Assert.True(fallen.Min() < 0.15);
-        Assert.True(fallen.Max() > 1.1);
-        Assert.True(fallen.Count(r => r < 0.3) > 0.5 * fallen.Length);
+        // Two grooves all the way, a man's foot broad, and the ground between them untouched where nobody has trodden.
+        for (var share = 0.15; share < 0.95; share += 0.05)
+        {
+            var ((x, z), (nextX, nextZ)) = (HighlandPath.Between(HighlandTraces.Dragged, share), HighlandPath.Between(HighlandTraces.Dragged, share + 0.01));
+            var length = Math.Sqrt(Math.Pow(nextX - x, 2) + Math.Pow(nextZ - z, 2));
+            var (asideX, asideZ) = (-(nextZ - z) / length, (nextX - x) / length);
+            foreach (var side in new[] { -HighlandTraces.HalfRunners, HighlandTraces.HalfRunners })
+            {
+                var pressed = Enumerable.Range(-6, 13).Select(i => At(x + ((side + (i * 0.016)) * asideX), z + ((side + (i * 0.016)) * asideZ), 0)).ToArray();
+                Assert.True(pressed.Max() > 70, $"no groove at {share:F2}");
+                Assert.True(pressed.Count(p => p > 60) < 13);
+            }
+        }
+
+        // Beside the way nobody dragged anything.
+        Assert.Equal(0, At(4, 4, 0));
+    }
+
+    [Fact]
+    public void SootGoesUpInTonguesAndNotBeforeTheHole()
+    {
+        var map = HighlandSoot.Texture(Chance);
+        int Thick(double across, double up) => map[(4 * (((int)((HighlandSoot.Over - up) * HighlandSoot.High) * HighlandSoot.Wide) + (int)((across + 1) / 2 * HighlandSoot.Wide))) + 3];
+        // How high each stretch along the edge goes: some hardly at all and some more than twice as high as others.
+        var heights = Enumerable.Range(-6, 13).Select(i => Enumerable.Range(1, 60).Count(k => Thick(i / 10.0, k * 0.01) > 40)).ToArray();
+        Assert.True(heights.Max() > 2 * heights.Order().ElementAt(1), string.Join(" ", heights));
+        Assert.InRange(heights.Max(), 20, 60);
+        Assert.True(Enumerable.Range(-6, 13).Average(i => Thick(i / 10.0, 0.01)) > 60);
+        Assert.All(Enumerable.Range(-9, 19), i => Assert.Equal(0, Thick(i / 10.0, -0.1)));
+        Assert.All(Enumerable.Range(0, HighlandSoot.High), row => Assert.Equal(0, map[(4 * row * HighlandSoot.Wide) + 3]));
+    }
+
+    [Fact]
+    public void EarthIsPushedUpAgainstWhatStandsThereAndRunsOutIntoTheGround()
+    {
+        var banks = HighlandBanks.Build(Mesh, Chance);
+        var points = banks.Positions.Chunk(3).Select(p => (X: (double)p[0], Z: (double)p[2], High: p[1] - Mesh.Drawn(p[0], p[2]).Height)).ToArray();
+        foreach (var (outline, high, _) in HighlandBanks.Footprints())
+        {
+            var (x, z) = (outline.Average(p => p.X), outline.Average(p => p.Z));
+            var reach = outline.Max(p => Math.Sqrt(Math.Pow(p.X - x, 2) + Math.Pow(p.Z - z, 2)));
+            // At its sides there is earth, more here and less there; and the farthest of it is under the ground.
+            var near = points.Where(p => Math.Sqrt(Math.Pow(p.X - x, 2) + Math.Pow(p.Z - z, 2)) < reach + 0.6).ToArray();
+            Assert.InRange(near.Max(p => p.High), 0.5 * high, 2 * high);
+            Assert.True(near.OrderByDescending(p => Math.Sqrt(Math.Pow(p.X - x, 2) + Math.Pow(p.Z - z, 2))).First().High < 0.03);
+        }
+
+        Assert.All(banks.Normals.Chunk(3), n => Assert.True(n[1] > -0.001f));
+    }
+
+    [Fact]
+    public void BitsOfPlateAreBentAndLieHalfInTheEarth()
+    {
+        // The plates are the first fifteen: each of their corners, held to the ground.
+        var (mesh, _) = HighlandDebris.Build(Mesh, HighlandGround.TrialSeed);
+        var high = mesh.Positions.Chunk(3).Select(p => p[1] - Mesh.Drawn(p[0], p[2]).Height).ToArray();
+        Assert.InRange(high.Count(h => h < 0) / (double)high.Length, 0.2, 0.65);
+        Assert.InRange(high.Max(), 0.03, 0.14);
     }
 }

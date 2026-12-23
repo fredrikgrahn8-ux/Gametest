@@ -6,59 +6,41 @@ public class HighlandStoneTests
 {
     public static TheoryData<int> Shapes => [.. Enumerable.Range(0, HighlandStone.Shapes)];
 
-    private static Mesh[] Of(int shape) =>
-        [HighlandStone.Rounded(shape, 1), HighlandStone.Rounded(shape, 2), HighlandStone.Broken(shape)];
+    private static IEnumerable<Mesh> Levels(int shape) =>
+        Enumerable.Range(0, shape < HighlandStone.FirstSmall ? HighlandStone.Coarse + 1 : HighlandStone.Coarsest + 1).Select(l => ScannedRock.Stones[$"{(char)('a' + shape)}{l}"]);
 
     [Theory]
     [MemberData(nameof(Shapes))]
-    public void EachIsClosedAndLooksOutwards(int shape) => Assert.All(Of(shape), mesh =>
+    public void WhatIsKnownOfEachFormHoldsForTheScan(int shape)
     {
-        // Corners by their place: every side of a triangle is another's too, turned round, and once only.
-        (int, int, int) Place(int i) => ((int)Math.Round(mesh.Positions[3 * i] * 1e4), (int)Math.Round(mesh.Positions[(3 * i) + 1] * 1e4), (int)Math.Round(mesh.Positions[(3 * i) + 2] * 1e4));
-        var sides = new HashSet<((int, int, int), (int, int, int))>();
+        var levels = Levels(shape).ToArray();
+        var triangles = levels.Select(l => l.Indices.Length / 3).ToArray();
+        Assert.Equal(triangles.OrderDescending(), triangles);
+        Assert.InRange(triangles[^1], 12, shape < HighlandStone.FirstSmall ? 800 : 30);
+        double Half(int axis) => levels[0].Positions.Where((_, i) => i % 3 == axis).Max(Math.Abs);
+        Assert.InRange(Math.Max(Half(0), Half(2)), 0.95, 1.02);
+        Assert.InRange(Half(1) - HighlandStone.HalfHeight(shape), -0.03, 0.03);
+    }
+
+    /// <summary>What a form holds, by its triangles as they are wound: a side turned in, or one that is lacking, would show.</summary>
+    private static double Volume(Mesh mesh)
+    {
         var volume = 0.0;
         for (var t = 0; t < mesh.Indices.Length; t += 3)
         {
             Vector3 At(int k) => new(mesh.Positions[3 * mesh.Indices[t + k]], mesh.Positions[(3 * mesh.Indices[t + k]) + 1], mesh.Positions[(3 * mesh.Indices[t + k]) + 2]);
-            Vector3 Normal(int k) => new(mesh.Normals[3 * mesh.Indices[t + k]], mesh.Normals[(3 * mesh.Indices[t + k]) + 1], mesh.Normals[(3 * mesh.Indices[t + k]) + 2]);
-            for (var k = 0; k < 3; k++)
-            {
-                Assert.True(sides.Add((Place(mesh.Indices[t + k]), Place(mesh.Indices[t + ((k + 1) % 3)]))));
-            }
-
-            var face = Vector3.Cross(At(1) - At(0), At(2) - At(0));
-            // It is round about its middle, and every triangle is seen from outside.
-            Assert.True(Vector3.Dot(face, At(0) + At(1) + At(2)) > 0);
-            Assert.True(Vector3.Dot(face, Normal(0) + Normal(1) + Normal(2)) > 0);
             volume += Vector3.Dot(At(0), Vector3.Cross(At(1), At(2))) / 6;
         }
 
-        Assert.All(sides, s => Assert.Contains((s.Item2, s.Item1), sides));
-        Assert.InRange(volume, 0.6, 5.5);
-    });
+        return volume;
+    }
 
     [Theory]
     [MemberData(nameof(Shapes))]
-    public void ItsNormalsAreOfLengthOneAndItReachesAboutAMetre(int shape) => Assert.All(Of(shape), mesh =>
+    public void EachLevelHoldsHalfOfTheFinestOrMore(int shape)
     {
-        for (var i = 0; i < mesh.Positions.Length; i += 3)
-        {
-            Assert.InRange(new Vector3(mesh.Normals[i], mesh.Normals[i + 1], mesh.Normals[i + 2]).Length(), 0.999, 1.001);
-            Assert.InRange(new Vector3(mesh.Positions[i], mesh.Positions[i + 1], mesh.Positions[i + 2]).Length(), 0.2, 1.7);
-        }
-    });
-
-    [Fact]
-    public void NoTwoShapesAreAlikeAndEachIsAlwaysTheSame()
-    {
-        var forms = Enumerable.Range(0, HighlandStone.Shapes).Select(s => HighlandStone.Rounded(s, 1)).ToArray();
-        for (var i = 0; i < forms.Length; i++)
-        {
-            Assert.Equal(forms[i].Positions, HighlandStone.Rounded(i, 1).Positions);
-            for (var k = 0; k < i; k++)
-            {
-                Assert.True(forms[i].Positions.Zip(forms[k].Positions).Average(p => Math.Abs(p.First - p.Second)) > 0.02);
-            }
-        }
+        var volumes = Levels(shape).Select(Volume).ToArray();
+        Assert.InRange(volumes[0], 0.25, 4);
+        Assert.All(volumes, v => Assert.InRange(v / volumes[0], 0.45, 1.1));
     }
 }

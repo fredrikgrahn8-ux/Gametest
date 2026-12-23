@@ -23,7 +23,7 @@ void vertex() {
 	vec3 root = MODEL_MATRIX[3].xyz;
 	float away = distance(root, CAMERA_POSITION_WORLD);
 	// Its place in the order decides when it goes: it sinks into the ground before that, so that none is seen to vanish.
-	float left = pow(near_metres / max(away, near_metres), 1.15) * (1.0 - ramp(0.55 * gone_metres, gone_metres, away));
+	float left = pow(near_metres / max(away, near_metres), 1.25) * (1.0 - ramp(0.55 * gone_metres, gone_metres, away));
 	float stands = clamp((left * 1.25 - INSTANCE_CUSTOM.x) * 5.0, 0.0, 1.0);
 	up_blade = UV2.x;
 	vec3 along = vec3(UV.x, 0.0, UV.y);

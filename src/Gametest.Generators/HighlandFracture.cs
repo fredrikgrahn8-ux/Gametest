@@ -1,7 +1,7 @@
 namespace Gametest.Generators;
 
 /// <summary>
-/// A piece of rock with nothing but flat sides and sharp edges between them, as frost and its own weight have broken it: a body that is round about its middle in the
+/// A piece of plate or slag with nothing but flat sides and sharp edges between them: a body that is round about its middle in the
 /// sense that a line from there meets its surface once. It is cut by planes, and what is left on one side of a cut is again such a piece, so that the pieces of
 /// one rock fit each other.
 /// </summary>
@@ -142,19 +142,6 @@ internal sealed class HighlandFracture
                 triangle(side[0], side[i], side[i + 1], way);
             }
         }
-    }
-
-    /// <summary>The same as a mesh, each side for itself.</summary>
-    public Mesh ToMesh()
-    {
-        var builder = new MeshBuilder();
-        AddTo((a, b, c, way) =>
-        {
-            int Corner(Vec at) => builder.Vertex((float)at.X, (float)at.Y, (float)at.Z, (float)way.X, (float)way.Y, (float)way.Z);
-            var (one, two, three) = (Corner(a), Corner(b), Corner(c));
-            builder.Triangle(one, two, three);
-        });
-        return builder.Build();
     }
 
     /// <summary>The new side in a cut, from the pieces of its rim: round the middle of them, for it has no hollows.</summary>

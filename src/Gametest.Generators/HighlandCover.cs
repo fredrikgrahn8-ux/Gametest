@@ -5,8 +5,9 @@ namespace Gametest.Generators;
 /// <param name="Green">How much of what grows there is the green sort, 0 to 1.</param>
 /// <param name="Granite">How surely it is bare granite, 0 to 1.</param>
 /// <param name="Bright">How bright the ground is there against its surface's own mean.</param>
+/// <param name="Stony">How much gravel there is among what is seen there, 0 to 1.</param>
 /// <param name="Mark">What has happened there.</param>
-public readonly record struct HighlandCovering(double Grown, double Green, double Granite, double Bright, HighlandMark Mark);
+public readonly record struct HighlandCovering(double Grown, double Green, double Granite, double Bright, double Stony, HighlandMark Mark);
 
 /// <summary>
 /// Which of its surfaces the highland place's ground shows at a point. It is the same arithmetic as in <c>client/materials/highland_ground.gdshader</c>, with the same
@@ -26,7 +27,9 @@ public sealed class HighlandCover(HighlandMesh mesh, HighlandField chance, Highl
         var lump = chance.At(((0.8 * x) - (0.6 * z)) / 23, ((0.6 * x) + (0.8 * z)) / 23);
         var fine = chance.At(((0.28 * x) - (0.96 * z)) / 4.7, ((0.96 * x) + (0.28 * z)) / 4.7);
         var (lx, ly, lz, lw) = (lump.X - 0.5, lump.Y - 0.5, lump.Z - 0.5, lump.W - 0.5);
-        var (fx, fy, fz, fw) = (fine.X - 0.5, fine.Y - 0.5, fine.Z - 0.5, fine.W - 0.5);
+        var finer = chance.At(z / 1.13, x / 1.13);
+        double Fine(double coarse, double small) => coarse - 0.5 + (0.55 * (small - 0.5));
+        var (fx, fy, fz, fw) = (Fine(fine.X, finer.X), Fine(fine.Y, finer.Y), Fine(fine.Z, finer.Z), Fine(fine.W, finer.W));
         var mark = marks.At(x, z);
         var worn = mark.Bare + (mark.Bare > 0.02 ? 0.35 * lz : 0);
         // From here to the surfaces' weights a test holds each number to the shader's own: the terms stand in the same order there.
@@ -44,6 +47,7 @@ public sealed class HighlandCover(HighlandMesh mesh, HighlandField chance, Highl
             HighlandGround.Smooth(-0.15, 0.15, moss - grass),
             HighlandGround.Smooth(-0.05, 0.1, granite - Math.Max(grown, Math.Max(earth, Math.Max(gravel, rock)))),
             (0.7 + (0.6 * broad.Z)) * (1 + (0.45 * lw)),
+            HighlandGround.Smooth(-0.42, 0.12, gravel - Math.Max(grown, Math.Max(earth, Math.Max(granite, rock)))),
             mark);
     }
 

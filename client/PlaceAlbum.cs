@@ -109,7 +109,7 @@ internal static class PlaceAlbum
                     "air" => [view.Light.Air],
                     "sun" => [view.Light.Sun],
                     "view" => [viewport],
-                    _ => [.. viewport.GetChildren().Concat(viewport.GetNode("Growth").GetChildren()).Where(c => c.Name.ToString().StartsWith(of, StringComparison.Ordinal))],
+                    _ => [.. viewport.GetChildren().Concat(viewport.GetNode("Growth").GetChildren()).Concat(viewport.GetNode("Rocks").GetChildren()).Where(c => c.Name.ToString().StartsWith(of, StringComparison.Ordinal))],
                 };
                 foreach (var one in tried)
                 {

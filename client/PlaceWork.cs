@@ -6,12 +6,17 @@ namespace Gametest.Client;
 /// <param name="Form">The ground.</param>
 /// <param name="Marks">What has happened there, as the bytes of a texture.</param>
 /// <param name="Hills">The ground's own hills, for the shadows of a low sun.</param>
-/// <param name="Rocks">The stones and the red edge.</param>
+/// <param name="Rocks">The stones.</param>
+/// <param name="Pebbles">The gravel at one's feet.</param>
+/// <param name="TarnLevel">How high the tarn's water stands.</param>
 /// <param name="Tufts">The grass that stands up.</param>
 /// <param name="Traces">What was left close to the silo this week, as the bytes of a texture.</param>
 /// <param name="Debris">What was left lying there, and its colours.</param>
+/// <param name="Banks">The earth against what stands there.</param>
+/// <param name="Soot">The soot over the silo's holes, as the bytes of a texture.</param>
 internal sealed record PlaceWork(
-    HighlandMesh Form, byte[] Marks, HighlandShade Hills, HighlandRocks Rocks, IReadOnlyList<HighlandTufts> Tufts, byte[] Traces, (Generators.Mesh Mesh, byte[] Colours) Debris)
+    HighlandMesh Form, byte[] Marks, HighlandShade Hills, HighlandRocks Rocks, IReadOnlyList<HighlandPebbles> Pebbles, double TarnLevel, IReadOnlyList<HighlandTufts> Tufts, byte[] Traces, (Generators.Mesh Mesh, byte[] Colours) Debris,
+    Generators.Mesh Banks, byte[] Soot)
 {
     // How much of the sky is hidden from the ground right at a rock.
     private const double UnderRock = 0.72;
@@ -24,13 +29,15 @@ internal sealed record PlaceWork(
         var traces = Task.Run(() => HighlandTraces.Texture(chance, seed), given);
         var form = new HighlandMesh(ground, given);
         var cover = new HighlandCover(form, chance, marks.Result);
-        var rocks = new HighlandRocks(ground, form, cover, seed, given);
+        var rocks = new HighlandRocks(form, cover, seed, given);
         foreach (var rock in rocks.All)
         {
             marks.Result.Lay(rock.X, rock.Z, rock.Reach, UnderRock);
         }
 
         // After the stones: grass is left in peace at their feet.
-        return new PlaceWork(form, marks.Result.Bytes(), hills.Result, rocks, HighlandGrass.Sow(form, cover, chance, seed, given), traces.Result, HighlandDebris.Build(form, seed));
+        return new PlaceWork(form, marks.Result.Bytes(), hills.Result, rocks, HighlandGravel.Lay(form, cover, seed, given), ground.TarnLevel,
+            HighlandGrass.Sow(form, cover, chance, seed, given), traces.Result, HighlandDebris.Build(form, seed),
+            HighlandBanks.Build(form, chance), HighlandSoot.Texture(chance));
     }
 }

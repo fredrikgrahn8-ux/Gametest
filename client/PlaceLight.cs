@@ -27,7 +27,7 @@ internal sealed record PlaceAir(string Word)
     public static IReadOnlyList<PlaceAir> All { get; } =
     [
         new("cheap") { Scale = 0.75f, ShadowPoints = 2048 },
-        new("middle") { Scale = 0.85f },
+        new("middle") { Scale = 0.82f, ShadowPoints = 3072, Shadows = RenderingServer.ShadowQuality.SoftLow },
         new("rich") { Contacts = true, Shadows = RenderingServer.ShadowQuality.SoftHigh, ShadowPoints = 6144, Edges = Viewport.Msaa.Msaa4X },
     ];
 }
@@ -50,6 +50,9 @@ internal sealed class PlaceLight : IDisposable
     private const float DayExposure = 1.3f;
     private const float DuskExposure = 1.5f;
     private const float NightExposure = 1.9f;
+
+    // The sky gives so much more into the shade when the sun is low: else a person there is hardly seen beside rock that is lit.
+    private const float DuskFills = 0.35f;
 
     // The clouds' shadows begin so that the silo and the rise are in the sun, with one of them over the plain behind.
     private static readonly (double X, double Z) CloudsAtFirst = (280, 500);
@@ -122,6 +125,12 @@ internal sealed class PlaceLight : IDisposable
     /// <summary>Which of the three it is.</summary>
     public PlaceAir Setting { get; private set; } = PlaceAir.All[1];
 
+    /// <summary>How low the sun is: 0 by day, 1 when it touches the horizon.</summary>
+    public float Low { get; private set; }
+
+    /// <summary>How far into the night it is: 0 until the sun has set, and then up to 1.</summary>
+    public float Night { get; private set; }
+
     /// <summary>The place's own air, for trials.</summary>
     internal Godot.Environment Air => air;
 
@@ -193,8 +202,8 @@ internal sealed class PlaceLight : IDisposable
         light.ShowTime(dayMs);
         FollowSun();
         var hour = DayLight.At(dayMs);
-        var low = Math.Clamp((LowFrom - hour.ElevationDegrees) / (LowFrom - LowTo), 0, 1);
-        var night = Math.Clamp(hour.ElevationDegrees / NightAt, 0, 1);
+        var low = Low = Math.Clamp((LowFrom - hour.ElevationDegrees) / (LowFrom - LowTo), 0, 1);
+        var night = Night = Math.Clamp(hour.ElevationDegrees / NightAt, 0, 1);
         foreach (var material in new[] { sky, cloud })
         {
             material.SetShaderParameter("low", low);
@@ -210,7 +219,7 @@ internal sealed class PlaceLight : IDisposable
         (energy, take) = (hour.SunEnergy, CloudsTake * (1 - night));
         // The eye opens in the dark, or nothing would be seen of what the match lets one see.
         air.TonemapExposure = Mathf.Lerp(Mathf.Lerp(DayExposure, DuskExposure, low), NightExposure, night);
-        (air.AmbientLightEnergy, air.AmbientLightSkyContribution, air.AmbientLightColor) = (hour.AmbientEnergy, hour.SkyShare, todays.AmbientLightColor);
+        (air.AmbientLightEnergy, air.AmbientLightSkyContribution, air.AmbientLightColor) = (hour.AmbientEnergy * (1 + (DuskFills * low * (1 - night))), hour.SkyShare, todays.AmbientLightColor);
         air.FogLightEnergy = hour.FogEnergy * (1 - (0.24f * low));
         air.FogLightColor = new Color(0.6f, 0.69f, 0.8f).Lerp(new Color(0.78f, 0.66f, 0.58f), low * 0.7f).Lerp(new Color(0.3f, 0.38f, 0.55f), Math.Min(2.5f * night, 1));
     }

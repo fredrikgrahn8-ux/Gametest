@@ -39,3 +39,19 @@ float gust_over(vec2 at) {
 	vec4 gusts = textureLod(chance, (at - WIND * TIME * 4.2) / 71.0, 0.0);
 	return gusts.x * 0.75 + gusts.y * 0.45;
 }
+
+// The old way over the plain (HighlandWay has the same): from where it goes to where, and how far it bends to one side between. How worn it is at a place, from which way over a pixel is wide.
+const vec2 WAY_FROM = vec2(-6.0, -7.6);
+const vec2 WAY_TO = vec2(-241.0, 69.0);
+const float WAY_BEND = -22.0;
+
+float way_worn(vec2 at, float wide) {
+	vec2 along = WAY_TO - WAY_FROM;
+	float far_ = length(along);
+	along /= far_;
+	float share = dot(at - WAY_FROM, along) / far_;
+	float aside = abs(dot(at - WAY_FROM, vec2(-along.y, along.x)) - WAY_BEND * 4.0 * share * (1.0 - share));
+	// Two wheels; and where a pixel is wider than the way, as much of it as they take up.
+	float wheel = (1.0 - smoothstep(0.12 , 0.36 + wide, abs(aside - 0.98))) * 0.36 / (0.36 + 0.5 * wide);
+	return step(0.0, share) * step(share, 1.0) * wheel;
+}

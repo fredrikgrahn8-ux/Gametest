@@ -214,7 +214,7 @@ public sealed class HighlandMesh
             open += 1 - (steepest / Math.Sqrt(1 + (steepest * steepest)));
         }
 
-        return new Point((float)(-riseX / length), (float)(1 / length), (float)(-riseZ / length), Byte(0.5 + (2 * round)), Byte(open / ways), Byte(ground.RedRock(x, z)), Byte(ground.Scree(x, z)));
+        return new Point((float)(-riseX / length), (float)(1 / length), (float)(-riseZ / length), Byte(0.5 + (2 * round)), Byte(open / ways), Byte(HighlandGround.RedRock(x, z)), Byte(ground.Scree(x, z)));
     }
 
     private static byte Byte(double share) => (byte)Math.Round(Math.Clamp(share, 0, 1) * 255);

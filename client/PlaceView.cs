@@ -35,6 +35,9 @@ public partial class PlaceView : VBoxContainer
     private HighlandField field = null!;
     private PlaceMaps maps = null!;
     private PlaceGrowth? growth;
+    private PlaceRocks? rocks;
+    private PlaceTarn? tarn;
+    private IReadOnlyList<Resource> read = [];
     private SubViewportContainer view = null!;
     private SubViewport viewport = null!;
     private PlaceLight light = null!;
@@ -104,6 +107,8 @@ public partial class PlaceView : VBoxContainer
         figure?.Dispose();
         things?.Dispose();
         growth?.Dispose();
+        rocks?.Dispose();
+        tarn?.Dispose();
         ground?.Dispose();
         light.Dispose();
         maps.Dispose();
@@ -119,10 +124,17 @@ public partial class PlaceView : VBoxContainer
         }
 
         visit!.Move(delta);
+        if (figure.Walks)
+        {
+            // What it costs is asked of one place and not of a walk.
+            layers.Forget();
+        }
+
         ground.ShadeLast(new StandsOn(figure.Node.Position, 0.42f, 0.55f));
         camera.Place(ground);
         light.LookFrom(camera, delta);
         // The picture may be worked out smaller than it is shown.
+        rocks!.LookFrom(camera.Node.Position);
         growth!.LookFrom(camera.Node.Position, 2 * Mathf.Tan(Mathf.DegToRad(camera.Node.Fov) / 2) / (viewport.Size.Y * viewport.Scaling3DScale));
     }
 
@@ -193,7 +205,9 @@ public partial class PlaceView : VBoxContainer
         try
         {
             var clock = System.Diagnostics.Stopwatch.StartNew();
-            var work = await Task.Run(() => PlaceWork.Of(options.Seed, field, unwanted), unwanted);
+            var working = Task.Run(() => PlaceWork.Of(options.Seed, field, unwanted), unwanted);
+            read = await PlaceRocks.Read(tree, unwanted);
+            var work = await working;
             if (unwanted.IsCancellationRequested)
             {
                 return;
@@ -201,9 +215,13 @@ public partial class PlaceView : VBoxContainer
 
             maps.Take(work.Marks, work.Traces, work.Hills);
             ground = new PlaceGround(viewport, work.Form, maps, chance);
-            growth = new PlaceGrowth(viewport, work.Tufts, work.Rocks.Patches, work.Debris, maps);
+            growth = new PlaceGrowth(viewport, work.Tufts, work.Debris, maps);
+            rocks = new PlaceRocks(viewport, work, ground, maps);
+            rocks.ShowLow(light.Low);
+            tarn = new PlaceTarn(viewport, work.TarnLevel, maps);
             ground.Shade(PlaceThings.SiloTurn, 1, [.. PlaceThings.Shades]);
-            things = new PlaceThings(viewport, ground, chance);
+            things = new PlaceThings(viewport, ground, chance, work);
+            things.ShowNight(light.Night);
             figure = new PlaceFigure(viewport, ground);
             visit = new PlaceVisit(figure, camera);
             layers.Follow();
@@ -224,7 +242,7 @@ public partial class PlaceView : VBoxContainer
 
             viewport.Disable3D = false;
             waiting.Visible = false;
-            figures.Text = string.Create(CultureInfo.InvariantCulture, $"{(ground.Triangles + growth.Size.Triangles) / 1000} 000 triangles and {growth.Size.Tufts / 1000} 000 tufts, ready in {clock.Elapsed.TotalSeconds:F1} s");
+            figures.Text = string.Create(CultureInfo.InvariantCulture, $"{ground.Triangles / 1000} 000 triangles of ground, {growth.Tufts / 1000} 000 tufts, ready in {clock.Elapsed.TotalSeconds:F1} s");
             if (options.Album is { } folder)
             {
                 await PlaceAlbum.Draw(this, folder, tree);
@@ -259,6 +277,8 @@ public partial class PlaceView : VBoxContainer
         var whole = (int)Math.Round(minutes);
         hourShown.Text = string.Create(CultureInfo.InvariantCulture, $"{whole / 60:00}:{whole % 60:00}");
         light.ShowTime((uint)(whole * (long)DayClock.DayLengthMs / MinutesADay));
+        rocks?.ShowLow(light.Low);
+        things?.ShowNight(light.Night);
         layers.Forget();
     }
 
@@ -272,6 +292,7 @@ public partial class PlaceView : VBoxContainer
                 break;
             case PlaceLayer.Growth:
                 growth?.Show(on);
+                rocks?.Show(on);
                 break;
             case PlaceLayer.Marks:
                 maps.ShowMarks(on);
@@ -353,6 +374,7 @@ public partial class PlaceView : VBoxContainer
         view = new SubViewportContainer { Stretch = true, SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
         AddChild(view);
         view.GuiInput += OnInput;
+        view.Resized += layers.Forget;
         view.AddChild(viewport);
         viewport.AddChild(camera.Node);
         figures = new Label();

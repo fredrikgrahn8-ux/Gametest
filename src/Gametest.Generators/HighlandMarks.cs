@@ -31,6 +31,7 @@ public sealed class HighlandMarks
     {
         this.chance = chance;
         DrawTracks();
+        DrawWay();
         DrawSteps();
         DrawStead();
         DrawTrails();
@@ -119,6 +120,27 @@ public sealed class HighlandMarks
         });
     }
 
+    /// <summary>The old way over the plain, as far as the map goes; the ground's shader draws the rest of it. Fewer have gone there, and most of it is grown over.</summary>
+    private void DrawWay()
+    {
+        for (var share = 0.0; HighlandWay.At(share, 0) is var (x, z) && x > -HalfMetres; share += 0.0015)
+        {
+            Each(x, z, 1.6, (px, pz, at) =>
+            {
+                var (away, along) = HighlandWay.From(px, pz);
+                if (away > 1.6)
+                {
+                    return;
+                }
+
+                var small = chance.At(pz / 3.1, px / 3.1);
+                var left = HighlandGround.Smooth(0, 0.03, along) * Math.Clamp(0.36 + (1.3 * (chance.At(px / 19, pz / 19).X - 0.5)) + (0.8 * (small.Y - 0.5)), 0.1, 0.7);
+                Raise(at, left * (1 - HighlandGround.Smooth(HighlandTracks.HalfWheel - 0.09, HighlandTracks.HalfWheel + 0.15, Math.Abs(away - HighlandTracks.HalfGauge) + (0.1 * (small.Z - 0.5)))));
+                Raise(at + 2, 0.5 * left * (1 - HighlandGround.Smooth(0.35, 0.7, away)));
+            });
+        }
+    }
+
     /// <summary>The last of the way that people walk to the hatch.</summary>
     private void DrawSteps()
     {
@@ -176,6 +198,12 @@ public sealed class HighlandMarks
         var spared = 1 - HighlandGround.Smooth(0.16, 0.5, leg + (0.2 * uneven));
         Raise(at, bare * (1 - (0.85 * spared)));
         Raise(at + 2, spared);
+        foreach (var crate in HighlandStead.Crates)
+        {
+            // And a few blades still stand against a crate's sides, where it did not come down on them.
+            var away = Math.Sqrt(((x - crate.X) * (x - crate.X)) + ((z - crate.Z) * (z - crate.Z)));
+            Raise(at + 2, 0.75 * HighlandGround.Smooth(0.28, 0.36, away) * (1 - HighlandGround.Smooth(0.42, 0.62, away)) * HighlandGround.Smooth(0.45, 0.62, chance.At(x / 1.7, z / 1.7).Y));
+        }
 
         // Under the hole on either side, where most of what the torch threw came down on the beam and ran off it.
         var fell = Math.Sqrt(Math.Pow((Math.Abs(forth) - 1.75) / 0.75, 2) + Math.Pow(across / 1.1, 2));

@@ -84,6 +84,13 @@ void fragment() {
 	vec4 broad = clamp(broad_, 0.0, 1.0);
 	vec4 lump = texture(chance, (mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * at.xz) / 23.0) - 0.5;
 	vec4 fine = texture(chance, (mat2(vec2(0.28, 0.96), vec2(-0.96, 0.28)) * at.xz) / 4.7) - 0.5;
+	// And finer still, down to a hand's breadth: so that no border between two surfaces is a line.
+	float from_here = length(VERTEX);
+	vec2 finer_right = dFdx(at.zx) / 1.13;
+	vec2 finer_down = dFdy(at.zx) / 1.13;
+	if (from_here < 60.0) {
+		fine += 0.55 * (1.0 - ramp(40.0, 60.0, from_here)) * (textureGrad(chance, at.zx / 1.13, finer_right, finer_down) - 0.5);
+	}
 	float hollow = traits.r * 2.0 - 1.0;
 	float steep = 1.0 - facing.y;
 	float scree = traits.a;
@@ -95,6 +102,8 @@ void fragment() {
 	vec3 right = dFdx(at);
 	vec3 down = dFdy(at);
 	vec2 slopes = vec2(dFdx(mark.r), dFdy(mark.r));
+	float beyond = step(MARKS_METRES - 0.2, max(abs(at.x), abs(at.z))) * marked * (1.0 - only_earth);
+	mark.r += beyond * way_worn(at.xz, min(length(right) + length(down), 3.0)) * (0.3 + 0.8 * broad.y);
 	vec3 pressed = vec3(0.0);
 	if (mark.r > 0.01 && only_earth < 0.5) {
 		float area = right.x * down.z - right.z * down.x;
@@ -118,7 +127,7 @@ void fragment() {
 	vec4 second = vec4(-1.0, 0.0, 0.42, 1.0);
 	consider(vec4(0.36 + 1.6 * min(hollow, 0.3) + lump.y + 0.7 * lump.z + 0.7 * fine.y + 1.0 * (broad.y - 0.5) - 4.5 * steep - 1.5 * traits.b - 1.2 * worn + 0.3 * mark.b - 1.1 * scree, 1.0, 0.45, 1.1), first, second);
 	consider(vec4(0.2 + 1.15 * bare + 1.15 * worn + 1.5 * mark.g + 1.2 * ramp(0.04, 0.16, steep) - 0.5 * ramp(0.16, 0.3, steep) + 0.35 * scree, 2.0, 0.62, 0.9), first, second);
-	consider(vec4(0.0 + 1.5 * bare + 0.25 * worn - 0.5 * mark.b + 0.5 * lump.z + 0.7 * fine.z + 0.8 * ramp(0.06, 0.18, steep) + 0.9 * scree, 3.0, 0.47, 0.95), first, second);
+	consider(vec4(0.0 + 1.5 * bare + 0.25 * worn - 0.5 * mark.b + 0.5 * lump.z + 0.7 * fine.z + 0.8 * ramp(0.06, 0.18, steep) + 0.9 * scree, 3.0, 0.74, 0.95), first, second);
 	consider(vec4(-0.1 + 3.4 * ramp(0.16, 0.42, steep) + 1.1 * ramp(0.27, 0.42, lump.w) + 0.4 * bare - 4.0 * traits.b - 2.0 * worn, 4.0, 0.27, 1.5), first, second);
 	consider(vec4((traits.b - 0.22) * 6.0 + lump.x, 5.0, 0.26, 1.2), first, second);
 	if (only_earth > 0.5) {
@@ -134,17 +143,18 @@ void fragment() {
 	float bumps = first.w;
 	float ahead = first.x - second.x;
 	float share = 0.0;
-	if (ahead < 0.35) {
+	// Farther off the pictures' own heights are lost, and one goes over into the other more slowly instead.
+	float goes_over = mix(0.12, 0.3, ramp(6.0, 45.0, from_here));
+	if (ahead < goes_over + mix(0.23, 0.08, ramp(6.0, 45.0, from_here))) {
 		Laid there = laid(second, facing, bent, bent_by, right, down);
 		vec4 other = textureGrad(colours, there.where, there.right, there.down);
 		// Where they weigh the same both are seen, each as high as it is; so that nothing jumps where they change places.
-		share = ramp(-0.12, 0.12, (other.a - colour.a) * 0.5 - ahead);
+		share = ramp(-goes_over, goes_over, (other.a - colour.a) * 0.5 - ahead);
 		form = mix(form, textureGrad(forms, there.where, there.right, there.down), share);
 		colour = mix(colour, other, share);
 		bumps = mix(bumps, second.w, share);
 	}
 
-	float from_here = length(VERTEX);
 	// Where a picture's repeats would be seen many at once, most of what differs within it is taken away, and what is left is chance's.
 	vec3 mean = mix(MEAN[int(first.y)], MEAN[int(max(second.y, 0.0))], share);
 	colour.rgb = mix(colour.rgb, mean, 0.65 * ramp(14.0, 60.0, from_here) * (1.0 - ramp(3.5, 4.5, first.y)));
@@ -156,6 +166,10 @@ void fragment() {
 		bumps = mix(bumps, 3.2 * ramp(0.02, 0.2, steep) + 0.6, far_);
 	}
 
+	// Dust and lichen of the steppe's own colour lie on all of it, and from afar it is one land and not patches.
+	float stony = 1.0 - ramp(0.4, 0.6, abs(mix(first.y, max(second.y, 0.0), share) - 3.0));
+	colour.rgb = mix(colour.rgb, dot(colour.rgb, vec3(0.4, 0.45, 0.15)) * vec3(1.13, 0.98, 0.76), 0.55 * stony) * (1.0 - 0.1 * stony);
+	colour.rgb = mix(colour.rgb, vec3(0.165, 0.138, 0.083), 0.42 * ramp(25.0, 160.0, from_here));
 	ALBEDO = colour.rgb * (0.7 + 0.6 * broad.z) * (1.0 + 0.45 * lump.w);
 	// The red rock is dusty, and what has come down from it is dust and gravel of its own colour among the grey.
 	float reddish = max(mix(step(4.5, first.y), step(4.5, second.y), share), 0.8 * scree * mix(step(1.5, first.y), step(1.5, second.y), share));

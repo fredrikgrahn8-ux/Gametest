@@ -38,7 +38,7 @@ public static class HighlandGrass
     public const double ShortHalfBlade = 0.025;
 
     /// <summary>The same of the tall sort.</summary>
-    public const double TallHalfBlade = 0.017;
+    public const double TallHalfBlade = 0.0105;
 
     private static readonly bool[] Sorts = [false, true];
 
@@ -58,7 +58,7 @@ public static class HighlandGrass
     public static HighlandTuft NearTuft() => Tuft(13, 2, ShortHalfBlade * 0.8, 0.62, 3);
 
     /// <summary>One of the tall sort: thinner blades that hang over at their ends.</summary>
-    public static HighlandTuft TallTuft() => Tuft(7, 5, TallHalfBlade, 0.5, 4, isBlunt: true);
+    public static HighlandTuft TallTuft() => Tuft(12, 4, TallHalfBlade, 0.42, 4, isBlunt: true);
 
     /// <summary>All of them, cell by cell.</summary>
     public static IReadOnlyList<HighlandTufts> Sow(HighlandMesh ground, HighlandCover cover, HighlandField chance, int seed, CancellationToken given = default)
@@ -111,11 +111,11 @@ public static class HighlandGrass
             var high = tall
                 ? 0.2 + (0.15 * Chance(3)) + (0.12 * lee)
                 : (0.055 + (0.06 * Chance(3)) + (0.07 * lee) + (0.08 * hollow) + (0.02 * seen.Green)) * (0.75 + (0.5 * clumps.Z));
-            high *= 1 + (0.7 * seen.Mark.Lush);
+            high *= 1 + ((tall ? 0.25 : 0.7) * seen.Mark.Lush);
             var wide = tall ? 0.2 + (0.12 * Chance(4)) : 0.15 + (0.08 * Chance(4));
             var (sin, cos) = Math.SinCos(2 * Math.PI * Chance(5));
             var under = Mixed(Straw, Moss, seen.Green);
-            var (r, g, b) = Mixed(under, Dry, tall ? 0.75 : 0.12 * Chance(6));
+            var (r, g, b) = Mixed(under, Dry, tall ? 0.42 : 0.12 * Chance(6));
             var bright = seen.Bright * (0.9 + (0.25 * Chance(6)));
             // The first are spread evenly, for the order is chance's own.
             var order = Chance(7);

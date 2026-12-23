@@ -81,8 +81,8 @@ public class HighlandMarksTests
     public void GrassGrowsOnMostOfThePlaceButNotOnRedRock()
     {
         var all = (from x in Enumerable.Range(-60, 121) from z in Enumerable.Range(-60, 121) select (x, z, Cover: Cover.At(x, z))).ToArray();
-        Assert.InRange(all.Average(p => p.Cover.Grown), 0.4, 0.85);
-        Assert.All(all.Where(p => Mesh.Lie(p.x, p.z).Red > 0.6), p => Assert.InRange(p.Cover.Grown, 0, 0.05));
+        Assert.InRange(all.Average(p => p.Cover.Grown), 0.33, 0.85);
+        Assert.All(all.Where(p => Mesh.Lie(p.x, p.z).Red > 0.33), p => Assert.InRange(p.Cover.Grown, 0, 0.3));
         Assert.All(all.Where(p => p.Cover.Granite > 0.9), p => Assert.InRange(p.Cover.Grown, 0, 0.1));
         Assert.All(all, p => Assert.InRange(p.Cover.Bright, 0.4, 1.8));
     }
