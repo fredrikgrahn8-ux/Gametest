@@ -1,0 +1,60 @@
+# Magazines and Grips Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Two more places in the weapons' library, feed and grip, so that the weapons are told apart by what takes the eye most, and stop looking like one weapon with four kits. The owner on 22 December 2026: "the magazines look very alike, we can imagine that they are fed from the side of the weapon even, or other creative variants; let us be a little bold, it is after all sci-fi."
+
+**Architecture:** The frame gives away its magazine well and grip to two new slots, `Feed` and `Grip`, with joints like the other four. A feed says where it goes in (below, side, top, behind the grip, along the barrel), how it comes out, and where the empty case leaves. The standard's own magazine and grip become the first part of each slot, bit for bit.
+
+**Spec:** the owner's words above; `docs/game-concept.md` 7.3 (magazine is an accessory; energy weapons draw cells), 7.7 (slots), 8.2 (1-cell packs and 10-cell cassettes), 17.2 (the form follows the numbers), 17.4 (the silhouette shows the weapon's type and cannot be changed); `look/carbine.md`.
+
+## What is frozen, and is not touched
+
+Length, butt, both hands' points, the sight line and the weight, all from the recipe. The magazine's *place* is not frozen. The standard carbine that the owner approved stays as it is. A carbine still reads as a long gun with a stock, a grip and a magazine (`look/carbine.md` 1), and a rifle as a rifle.
+
+## Global Constraints
+
+- Every feed can be taken out and put in by a hand, without passing through an arm, the sight's line or the other hand; and the empty case has a free way out. A cell leaves none.
+- Every part works on both weapons, or says by its joint why not. No hidden counts, no faction names, permanent keys. A line pasted before this still opens the same weapon.
+- Every form has a reason that one can see: how it holds many, how it feeds, why it lies there. No glow, no text.
+- Triangles, times, wear and tests as in the family's plan. On the bench only. A draft.
+
+## Task 1: Outlines first, and the owner chooses
+
+- [ ] Eight feeds and five grips as simple bodies on the standard carbine, the heavy one and the rifle: the outline in one grey from the side, and in the figure's hands from the front and from the player's place. No wear, no detail; thrown away afterwards. One sheet, each with a number, a name and one line on how it works.
+
+| # | Feed | How it works | What it changes |
+|---|---|---|---|
+| 1 | short, straight | as today, half as long | sleeker, quicker |
+| 2 | **from the left side** | a short magazine straight out; the case leaves downward | a wholly new outline from in front and behind |
+| 3 | **along the back** | flat, on top under the sight, rounds lie across and turn on their way in | the underside is clean; seen by the player from behind |
+| 4 | **behind the grip** | goes up into the stock | the front is clean, and the weight lies at the shoulder |
+| 5 | drum | round, under the receiver | heavy, for much firing |
+| 6 | **screw along the barrel** | a long tube under the handguard, turned as it empties | smooth and closed; long and slim |
+| 7 | **strip box on the right**, worked like a pump | flat packs pushed through and out on the other side | mechanical and strange; what is spent is seen sticking out |
+| 8 | **cell** | the 1-cell pack of the backpack, in a socket | for the energy weapons; the same thing as the lamp's |
+
+| # | Grip | |
+|---|---|---|
+| 1 | today's | |
+| 2 | upright, for close work | |
+| 3 | a hole through the stock for the thumb | goes with the wooden and the smooth stock |
+| 4 | a frame with a wrapped cord or hide | light and mended by hand |
+| 5 | a closed guard round the whole hand | for thick gloves and cold |
+
+**The owner answers with the numbers worth building.** Nothing is built before that.
+
+## Task 2: The two slots, without a change
+
+- [ ] Tests first: all older mixes the same to the bit; a feed and a grip made only in a test fit every mix; joints, rooms and the ways out held by rules; old lines read as before.
+
+## Task 3: The chosen ones, two or three at a time
+
+- [ ] Each with wear by cause, looked at three times, in the hands too: the hands' hold must close on every grip, and the left arm be free of a feed from the side.
+
+## Task 4: Examples and hand-over
+
+- [ ] The six examples get feeds and grips of their own (the standard keeps its own); a fresh eye says whether they are now different weapons or one with kits; review; draft.
+
+## Left for later
+How many rounds, how fast a change goes, what a side feed does to how one lies in cover: rules, and the owner's. The change itself as a movement.
