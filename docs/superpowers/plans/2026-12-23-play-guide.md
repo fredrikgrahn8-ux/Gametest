@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** waits for the owner's yes and the three answers at the end. The owner on 23 December 2026, on the page for groups 6 and 7: "Very fine way to present play tests. How do we lock this?"
+**Status:** approved by the owner on 23 December 2026, with yes to the three questions at the end. The owner on 23 December 2026, on the page for groups 6 and 7: "Very fine way to present play tests. How do we lock this?"
 
 **Goal:** Every play test reaches the owner in the same form: one page with every key press in order, the question asked where it is answered, and the reply ready to paste. It is held by a file, a check and a rule, and not by an AI's memory.
 
@@ -45,37 +45,45 @@
 
 **Files:** `src/Gametest.PlayGuide/` (a console program), `plays/<number>.json`, `tests/Gametest.Rules.Tests/PlayGuide/`
 
-- [ ] A play test holds: pull request, group, what it unlocks, minutes; the starts (command, preset, minutes, steps); each step with its window (first, second, server, PowerShell), its keys, what to wait for, and the sentences answered there; the sentences in Swedish and English with *Given, When, Then*; the reply form; what to do when all hold and when one does not; and the rehearsal (date, system, by whom, what was not tried).
-- [ ] Shared steps ("the way in", "hand over", "close both windows") are written once and used by name, but always shown in full on the page.
-- [ ] Rules, each with a test that is red first:
+- [x] A play test holds: pull request, group, what it unlocks, minutes; the starts (command, preset, minutes, steps); each step with its window (first, second, server, PowerShell), its keys, what to wait for, and the sentences answered there; the sentences in Swedish and English with *Given, When, Then*; the reply form; what to do when all hold and when one does not; and the rehearsal (date, system, by whom, what was not tried).
+- [x] Shared steps ("the way in", "hand over", "close both windows") are written once and used by name, but always shown in full on the page.
+- [x] Rules, each with a test that is red first:
   - every sentence is asked exactly once, after its last step, and stands in the reply form
   - every start has a preset that exists in `cluster/presets`
   - every key is in the client's input map
   - no step holds a key in a window it does not name as having the controls, unless the file names the rule in the game that allows it
   - what is not rehearsed on Windows is said, and its first use comes in the first start
   - keys, seconds and quoted words are the same in both languages
-- [ ] Groups 6 and 7 are moved into the file form, as the first two examples.
+- [x] Groups 6 and 7 are moved into the file form, as the first two examples.
 
 ### Task 2: The page and the pull request's text (lock 1)
 
-- [ ] `play-guide page <number>` writes the page, in the form the owner approved. `play-guide section <number>` writes the section that the check "owner plays" reads, sentences and reply form as today, with the link to the page.
-- [ ] The page's script is run in the tests with a small stand-in for a browser, over every file: no error, every step and sentence there, the reply right for hold, does not hold and not answered. (Jint, a JavaScript interpreter for .NET, BSD licence, as a package for the tests only.)
-- [ ] `play-guide check-section <number> <text>` says whether a pull request's text is what the file gives.
+- [x] `play-guide page <number>` writes the page, in the form the owner approved. `play-guide section <number>` writes the section that the check "owner plays" reads, sentences and reply form as today, with the link to the page.
+- [x] The page's script is run in the tests with a small stand-in for a browser, over every file: no error, every step and sentence there, the reply right for hold, does not hold and not answered. (Jint, a JavaScript interpreter for .NET, BSD licence, as a package for the tests only.)
+- [x] `play-guide check-section <number> <text>` says whether a pull request's text is what the file gives.
 
 ### Task 3: What the owner puts in place (locks 2 and 3)
 
 `docs/superpowers/plans/2026-12-23-play-guide-locks.md`, with the texts and the clicks in order:
 
-- [ ] **For `.github/workflows/owner-plays.yml`:** a playable pull request must also have its file in `plays/`, and its text must be what the file gives. Until it is in place, only the file's own rules hold.
-- [ ] **For `docs/ai-handover.md`, section 7**, one paragraph:
+- [x] **For `.github/workflows/owner-plays.yml`:** a playable pull request must also have its file in `plays/`, and its text must be what the file gives. Until it is in place, only the file's own rules hold.
+- [x] **For `docs/ai-handover.md`, section 7**, one paragraph:
 
 > **A play test is handed over as a guide.** One page: every key press in order, one window at a time, the question where it is answered, and the reply ready to paste. It is made from the feature's file in `plays/`, as the pull request's text is. The file says on which system it was rehearsed. What has not been tried on the target machine is said on the page and played first. A pull request without its guide is not ready to be played.
 
-- [ ] **For `.github/pull_request_template.md`:** one line with the link to the guide.
+- [x] **For `.github/pull_request_template.md`:** one line with the link to the guide.
 
 ### Task 4: Hand-over
 
 - [ ] Review; the page of the next play test (the first of stage E) made with it; pull request with its own short play test: the owner makes one tick, answers one sentence and pastes the reply.
+
+## As built
+
+- The pull request's section is also kept as a file, `plays/<number>.md`. The tests hold it to be what the `.json` gives. So the stricter check compares text, and still never fetches or runs the pull request's code.
+- The pull request's number is the file's name and stands nowhere in the file (`$PR` in a text is that number), so a file can be renamed when the number is known.
+- "Not played" is an answer beside holds and does not hold. There is one reply on a page.
+- A step that has a countdown says so before it says what to do, and what happens when it was missed. A machine holds the table and the steps to the same number of countdowns.
+- The list of what is ours in the hand-over (section 1) gets a row for the play guide, by the owner's hand: stop rule 6 asks for it.
 
 ## Left out
 
