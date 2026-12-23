@@ -9,7 +9,8 @@ namespace Gametest.Client;
 /// </summary>
 internal sealed class PersonArmoury : IDisposable
 {
-    private static readonly string[] Examples = ["hunter's", "standard", "field", "light"];
+    // Those of steel and polymer that this world made; a wooden stock and a telescope could be of our own time.
+    private static readonly string[] Examples = ["standard", "cell", "heavy", "smooth"];
 
     private readonly ImageTexture3D chance = WornSurfaces.NewChance();
     private readonly IReadOnlyList<Shader> shaders = WornSurfaces.Shaders();
