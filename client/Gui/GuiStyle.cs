@@ -24,7 +24,7 @@ internal enum GuiTone
 /// <summary>The sizes of text; there are no others.</summary>
 internal enum GuiText
 {
-    /// <summary>What it is, and the time that is left.</summary>
+    /// <summary>What it is, and what a key does.</summary>
     Title,
 
     /// <summary>The same in a list where nothing is chosen: a title in the lighter weight.</summary>
@@ -48,11 +48,11 @@ internal enum GuiText
     /// <summary>The name of a key in a sentence.</summary>
     KeyInWords,
 
-    /// <summary>The heading of the bag, and what must be answered now with the time that is left.</summary>
+    /// <summary>The heading of the bag.</summary>
     Heading,
 
-    /// <summary>The key that answers it.</summary>
-    UrgentKey,
+    /// <summary>What must be answered now, with the time that is left.</summary>
+    Danger,
 }
 
 /// <summary>
@@ -86,6 +86,12 @@ internal static class GuiStyle
 
     /// <summary>The least of a side that a corner round the target reaches, so that it is a corner without a lock too.</summary>
     public const float LeastCorner = 0.15f;
+
+    /// <summary>The parts that a countdown's line goes out in: one for each second of those the rules have.</summary>
+    public const int Blocks = 10;
+
+    /// <summary>The share of a block that must be left for it to be lit.</summary>
+    public const float LeastBlock = 0.05f;
 
     /// <summary>The time to come and to go.</summary>
     public const float ComeAndGoSeconds = 0.18f;
@@ -282,8 +288,11 @@ internal readonly record struct GuiSizes(Vector2 Window)
     /// <summary>The empty edge at the bottom.</summary>
     public float EdgeY => Px(61);
 
-    /// <summary>Where the card begins: always here, so that nothing moves when its words come and go.</summary>
-    public float CardTop => MathF.Round(Window.Y * 0.7f);
+    /// <summary>
+    /// Where the card begins: always here, so that nothing moves when its words come and go. The player's own feet end over
+    /// it, as the camera stands.
+    /// </summary>
+    public float CardTop => MathF.Round(Window.Y * 0.757f);
 
     /// <summary>The card's width, unless its words need more.</summary>
     public float CardWidth => Px(576);
@@ -292,13 +301,10 @@ internal readonly record struct GuiSizes(Vector2 Window)
     public float AbilitiesWidth => Px(504);
 
     /// <summary>The widest the reasons on a card are, when nothing stands in their way.</summary>
-    public float WhyWidth => MathF.Round(Of(GuiText.Small) * 25f);
+    public float WhyWidth => MathF.Round(Of(GuiText.Small) * 30f);
 
     /// <summary>The widest the words of a notice or of a target are.</summary>
     public float NarrowWidth => Math.Max(Px(430), MathF.Round(Of(GuiText.Small) * 16.5f));
-
-    /// <summary>Where a notice at the side stands.</summary>
-    public float NoticeTop => MathF.Round(Window.Y * 0.44f);
 
     /// <summary>The bag's left edge and top.</summary>
     public Vector2 BagAt => new(Px(173), Px(150));
@@ -335,6 +341,12 @@ internal readonly record struct GuiSizes(Vector2 Window)
 
     /// <summary>Between a title and what follows it.</summary>
     public float PartGap => Px(12);
+
+    /// <summary>Between the lines of a countdown, which are close together so that all of it is seen at once.</summary>
+    public float SmallGap => Px(7);
+
+    /// <summary>Between two blocks of a countdown's line.</summary>
+    public float BlockGap => Math.Max(3, Px(8));
 
     /// <summary>The thickness of the line of progress.</summary>
     public float Line => Math.Max(2, Px(5));
@@ -377,7 +389,7 @@ internal readonly record struct GuiSizes(Vector2 Window)
         GuiText.Small => 26,
         GuiText.Key => 31,
         GuiText.RestingKey or GuiText.KeyInWords => 22,
-        GuiText.UrgentKey => 40,
+        GuiText.Danger => 48,
         _ => 54,
     } + 0.01f));
 

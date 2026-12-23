@@ -32,7 +32,8 @@ internal enum GuiPart
 
 /// <summary>
 /// One thing to draw: a line of words, a key, a line, a dot or a corner. When the next layout has a mark of the same
-/// name in the same part, that mark takes this one's place at once; otherwise it fades.
+/// name in the same part, that mark takes this one's place at once; otherwise it goes, and fades only when nothing takes
+/// the place of its part.
 /// </summary>
 /// <param name="Part">Its part of the screen.</param>
 /// <param name="Name">Its name within the part.</param>

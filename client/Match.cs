@@ -624,7 +624,7 @@ public partial class Match : Node3D
             {
                 handoffLine.Text = $"F1 hand-over unavailable: port {ControlHandoff.PortFor(s)} is in use (is another test match running?)";
                 handoffLine.Visible = true;
-                saying.Say(new Word(WordKind.Trouble), (long)Time.GetTicksMsec());
+                says.Trouble();
             }
         }
 
@@ -762,6 +762,7 @@ public partial class Match : Node3D
             if (on)
             {
                 wayWanted = WorkWay.Safe;
+                says.AskedSafely((long)now);
             }
 
             connection?.SendReliable(new DoSafely(on));
@@ -1499,7 +1500,7 @@ public partial class Match : Node3D
         if (line.IsProblem && !running)
         {
             // One that has only not been seen yet may be too far away to be.
-            saying.Say(new Word(WordKind.Trouble), (long)Time.GetTicksMsec());
+            says.Trouble();
         }
 
         GD.Print($"test match: {line.Text}");
@@ -1617,7 +1618,7 @@ public partial class Match : Node3D
                     GD.Print(string.Create(CultureInfo.InvariantCulture, $"match: on step {stepNow + 1}"));
                 }
 
-                SayOfJob(jobNow);
+                says.Told(jobNow, (long)Time.GetTicksMsec());
                 job = jobNow;
                 jobAtMs = Time.GetTicksMsec();
                 break;
@@ -1806,7 +1807,7 @@ public partial class Match : Node3D
             hitLine.Text = hit;
             hitLine.Visible = true;
             hitLineAtMs = Time.GetTicksMsec();
-            saying.Say(new Word(WordKind.Hit, you.HitDamage), (long)hitLineAtMs);
+            says.Say(new Word(WordKind.Hit, you.HitDamage), (long)hitLineAtMs);
             GD.Print($"match: {hit}");
         }
     }
@@ -2265,7 +2266,7 @@ public partial class Match : Node3D
         refusalLine.Text = words;
         refusalLine.Visible = true;
         refusalAtMs = Time.GetTicksMsec();
-        saying.Say(new Word(WordKind.Refused, refusal), (long)refusalAtMs);
+        says.Say(new Word(WordKind.Refused, refusal), (long)refusalAtMs);
         GD.Print($"match: refused: {words}");
     }
 
@@ -2322,6 +2323,7 @@ public partial class Match : Node3D
         carriedKinds = [];
         movingKey = "";
         job = null;
+        says.ForgetJob();
         jobAtMs = 0;
         workHold = new WorkHold();
         workKey = "";

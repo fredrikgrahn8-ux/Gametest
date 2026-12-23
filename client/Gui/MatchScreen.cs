@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Gametest.Rules.Gui;
 using Godot;
 
@@ -21,6 +22,9 @@ public partial class MatchScreen : Control
 
     /// <summary>What E does with it.</summary>
     public GuiDo EDoes => GuiNow.EDoes(Items);
+
+    /// <summary>What 1 does instead of using an ability.</summary>
+    public GuiDo OneDoes => GuiNow.OneDoes(Items);
 
     /// <summary>Whether the wheel chooses the way now.</summary>
     public bool HasWays => Items.Any(i => i.HasWays);
@@ -65,10 +69,19 @@ public partial class MatchScreen : Control
     /// <param name="targetAt">Where the target is seen.</param>
     public void Follow(Rect2 targetAt) => view.Show(Items, targetAt);
 
-    // The words without what counts by itself: a line for each change, and not one each second.
-    private static string Told(GuiItem item) =>
-        $"{(item.Hold ? "hold " : "")}{(item.Key.Length > 0 ? $"[{item.Key}] " : "")}{item.Title}"
-        + string.Concat(item.Facts.Where(f => !f.EndsWith(" s", StringComparison.Ordinal)).Select(f => ", " + f));
+    // The words with the seconds left out, which count by themselves: a line for each change, and not one each second.
+    private static string Told(GuiItem item)
+    {
+        var key = item.Key.Length > 0 ? $"[{item.Key}] " : "";
+        IEnumerable<string> words = item.Action.Length > 0
+            ? [item.Title, item.Reach, .. item.Facts, (item.Hold ? "hold " : "") + key + item.Action]
+            : [(item.Hold ? "hold " : "") + key + item.Title, .. item.Facts];
+        var aside = item.AsideKey.Length > 0 ? $"[{item.AsideKey}] {item.Aside}" : item.Aside;
+        return Seconds().Replace(string.Join(", ", words.Append(aside).Where(w => w.Length > 0)), "# s");
+    }
+
+    [GeneratedRegex(@"\d+ s\b")]
+    private static partial Regex Seconds();
 
     private void Keep()
     {

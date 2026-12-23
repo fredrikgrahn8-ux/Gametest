@@ -19,14 +19,13 @@ namespace Gametest.Client;
 public partial class Match
 {
     private const ulong ScreenEveryMs = 50;
-    private const ulong SilentFromMs = 2_000;
     private const float TargetHeightMetres = 1.9f;
     private const float TargetAir = 0.12f;
     private const float TargetWidth = 0.75f;
     private const float LeastTargetPixels = 24f;
 
     private readonly EKey eKey = new();
-    private readonly WordNow saying = new();
+    private readonly GameSays says = new();
     private Control oldLines = null!;
     private MatchScreen? screen;
     private bool oldScreen;
@@ -75,7 +74,7 @@ public partial class Match
         }
 
         ScreenKeys();
-        LastingWords(now);
+        says.Look(new Link(connection?.IsUp ?? false, welcome is not null, groundReady, standing, faulty, (long)(now - Math.Min(now, lastWorldAtMs))), (long)now);
         if (own is not null)
         {
             own.ShowsName = oldScreen;
@@ -93,13 +92,15 @@ public partial class Match
             screen.Follow(TargetAt());
         }
 
-        var does = eKey.Look(!oldScreen && hasControls && welcome is not null && Input.IsActionPressed("pick_up"), screen.EDoes);
+        // The old screen has the key for itself; it is followed all the same, so that a hold of it is no press here later.
+        var offered = oldScreen ? GuiDo.Wait : screen.EDoes;
+        var does = eKey.Look(hasControls && welcome is not null && Input.IsActionPressed("pick_up"), offered, screenState.Countdown is not null);
         if (does != GuiDo.None)
         {
             Do(does);
             screenAtMs = 0;
         }
-        else if (eKey.Pressed && !eKey.Works && !bagOpen)
+        else if (eKey.Pressed && !eKey.Works && !bagOpen && offered != GuiDo.Wait)
         {
             // Nothing on the screen is for E: the server says why, as it always has.
             PickUpNearest();
@@ -120,7 +121,7 @@ public partial class Match
 
         oldScreenWasDown = oldDown;
         var bagDown = hasControls && !oldScreen && Input.IsActionPressed("bag");
-        if (bagDown && !bagWasDown)
+        if (bagDown && !bagWasDown && !workHeld)
         {
             bagOpen = !bagOpen;
             screenAtMs = 0;
@@ -129,29 +130,6 @@ public partial class Match
 
         bagWasDown = bagDown;
         bagOpen &= !workHeld;
-    }
-
-    // What the game says for as long as it is so.
-    private void LastingWords(ulong now)
-    {
-        void Say(WordKind kind, bool so, int number = 0)
-        {
-            if (so)
-            {
-                saying.Say(new Word(kind, number), (long)now);
-            }
-            else
-            {
-                saying.TakeBack(kind);
-            }
-        }
-
-        var silent = welcome is not null && standing ? now - Math.Min(now, lastWorldAtMs) : 0;
-        Say(WordKind.Connecting, welcome is null);
-        Say(WordKind.MakingGround, welcome is not null && !groundReady && !faulty);
-        Say(WordKind.Silent, silent >= SilentFromMs, (int)(silent / 1_000));
-        Say(WordKind.Fault, faulty);
-        Say(WordKind.Lost, welcome is not null && !(connection?.IsUp ?? false));
     }
 
     private void Do(GuiDo does)
@@ -202,6 +180,7 @@ public partial class Match
         if (bagOpen)
         {
             chosenId = GuiMatch.ChooseNext(sees, up);
+            sees = sees with { ChosenId = chosenId };
             screenAtMs = 0;
             return true;
         }
@@ -230,7 +209,7 @@ public partial class Match
         if (!smoke && hasControls)
         {
             var pressed = NumbersPressed.Of(
-                one && !fireWasDown, two && !ability1WasDown, three && !ability2WasDown, oldScreen, toolInHand != 0, markHeld.Holds((long)now), screenState.Countdown is not null);
+                one && !fireWasDown, two && !ability1WasDown, three && !ability2WasDown, oldScreen, toolInHand != 0, screenState, screen?.OneDoes == GuiDo.TakeOut);
             var slotPressed = pressed.Slot != 0 || toolInHand == 0 ? pressed.Slot : PadSlot;
             if (slotPressed != 0)
             {
@@ -240,6 +219,11 @@ public partial class Match
             if (pressed.Fires)
             {
                 Fire(now);
+            }
+
+            if (pressed.TakesOut)
+            {
+                Do(GuiDo.TakeOut);
             }
         }
 
@@ -274,6 +258,7 @@ public partial class Match
     private ClientSees SeesNow(ulong now) => new()
     {
         NowMs = (long)now,
+        WorldAtMs = (long)lastWorldAtMs,
         XCm = (int)Math.Round(x * 100f),
         ZCm = (int)Math.Round(z * 100f),
         LooksDegrees = headingDegrees + cameraYawOffset,
@@ -282,6 +267,7 @@ public partial class Match
         JobAtMs = (long)jobAtMs,
         WayWanted = wayWanted,
         HoldsOn = workHold.HoldsOn,
+        CanHandOver = handoff is not null,
         KeysElsewhere = slot is not null && !hasControls,
         Carried = thingsCarried,
         MovingId = movingThingId,
@@ -303,7 +289,7 @@ public partial class Match
         Suit = lastYou is { } you ? new SuitNow(you.Suit, (BodyState)you.Body) : null,
         LampWanted = lampWanted,
         LampThingId = lampThingId,
-        Word = saying.Now((long)now),
+        Word = says.Now((long)now),
     };
 
     // What is carried as the screen needs it, from the newest message.
@@ -324,22 +310,6 @@ public partial class Match
         }
 
         screenAtMs = 0;
-    }
-
-    // What a new job says for a moment: that a safe run was refused or stopped, and that the ore is the player's.
-    private void SayOfJob(JobNow told)
-    {
-        var now = (long)Time.GetTicksMsec();
-        if (told.SafelyWhy != 0 && told.SafelyWhy != (job?.SafelyWhy ?? 0))
-        {
-            var steps = told.Job == (byte)JobKind.Repair ? LockRepair.Steps : Silo.Steps;
-            saying.Say(new Word(WordKind.NotByItself, told.SafelyWhy, steps[Math.Min(JobText.StepOf(told), steps.Count - 1)]), now);
-        }
-
-        if (told.Carried is > 0 && told.Carried != job?.Carried)
-        {
-            saying.Say(new Word(WordKind.OreTaken, told.Carried.Value) { OneAnchor = told.OneAnchor }, now);
-        }
     }
 
     private bool OnScreen(int playerId) => others.TryGetValue(playerId, out var other) && !camera.IsPositionBehind(other.Node.GlobalPosition);
