@@ -97,21 +97,50 @@ public sealed partial class OutpostForm
         const float north = -21.1f;
         for (var i = 0; i < 4; i++)
         {
-            var (from, to) = (x - 1.6f + (0.8f * i), x - 0.82f + (0.8f * i));
-            var at = V((from + to) / 2, s.GroundAt((from + to) / 2, (south + north) / 2), (south + north) / 2);
-            s.Frame = OutpostShell.Between(V(at.X, s.GroundAt(at.X, south), south), V(at.X, s.GroundAt(at.X, north), north), Vector3.UnitY);
-            s.Box(V(0, -0.15f, -0.39f), V(north - south, 0.05f, 0.39f), OutpostStuff.Hull, 0.012f, 0, 0.75f);
-            s.Box(V(0.06f, 0.045f, -0.33f), V(north - south - 0.06f, 0.056f, 0.33f), OutpostStuff.Bright, 0.004f, 0);
+            var at = x - 1.21f + (0.8f * i);
+            foreach (var (from, to) in Lengths(s, at, 0.39f, south, north))
+            {
+                s.Frame = OutpostShell.Between(from, to, Vector3.UnitY);
+                var length = Vector3.Distance(from, to);
+                s.Box(V(0, -0.15f, -0.39f), V(length, 0.05f, 0.39f), OutpostStuff.Hull, 0.012f, 0, 0.75f);
+                s.Box(V(0.06f, 0.045f, -0.33f), V(length - 0.06f, 0.056f, 0.33f), OutpostStuff.Bright, 0.004f, 0);
+            }
         }
 
         foreach (var side in new[] { -1, 1 })
         {
             var at = x + (side * 1.86f);
-            s.Frame = OutpostShell.Between(V(at, s.GroundAt(at, south) - 0.01f, south), V(at, s.GroundAt(at, north) - 0.01f, north), Vector3.Normalize(V(side * 0.16f, 1, 0)));
-            s.Box(V(0, -0.1f, -0.27f), V(north - south, 0.03f, 0.27f), OutpostStuff.Steel, 0.01f, 0);
+            foreach (var (from, to) in Lengths(s, at, 0.2f, south, north))
+            {
+                s.Frame = OutpostShell.Between(from - V(0, 0.01f, 0), to - V(0, 0.01f, 0), Vector3.Normalize(V(side * 0.16f, 1, 0)));
+                s.Box(V(0, -0.1f, -0.27f), V(Vector3.Distance(from, to), 0.03f, 0.27f), OutpostStuff.Steel, 0.01f, 0);
+            }
         }
 
         s.Frame = Matrix4x4.Identity;
+    }
+
+    // What lies on the way is laid in lengths, each so high that the ground under it comes over it nowhere: open ground is not as flat as a drawing board.
+    private static IEnumerable<(Vector3 From, Vector3 To)> Lengths(OutpostShell s, float x, float half, float south, float north)
+    {
+        const int lengths = 4;
+        const int looks = 4;
+        for (var i = 0; i < lengths; i++)
+        {
+            var (from, to) = (float.Lerp(south, north, i / (float)lengths), float.Lerp(south, north, (i + 1f) / lengths));
+            var (first, last) = (s.GroundAt(x, from), s.GroundAt(x, to));
+            var over = 0f;
+            for (var k = 0; k <= looks; k++)
+            {
+                var share = k / (float)looks;
+                foreach (var aside in new[] { -half, 0, half })
+                {
+                    over = Math.Max(over, s.GroundAt(x + aside, float.Lerp(from, to, share)) - float.Lerp(first, last, share));
+                }
+            }
+
+            yield return (V(x, first + over, from), V(x, last + over, to - 0.02f));
+        }
     }
 
     /// <summary>On the wide foot sits what sees and says: two eyes for warmth on a mast of their own, a case with what is known, and a plate for a hand.</summary>
