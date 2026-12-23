@@ -2,33 +2,45 @@
 The waxed coat: every part of it on one person, and what is painted on each. What hangs loose comes from hang_coat.py; the rest is laid here on what is under it.
 """
 from parts import *  # noqa: F401,F403
-from hang_coat import Cut, HOLD, OVERLAP, SKIRT, CAPE
+from hang_coat import Cut, HOLD, OVERLAP, POSES, SKIRT, CAPE
 from surface import many, noise, creased
 
-STUFF = {k: i for i, k in enumerate(("wax", "lining", "cord", "wool", "blanket", "leather", "canvas", "felt", "steel", "brass", "rubber", "glove", "knit"))}
+STUFF = {k: i for i, k in enumerate(("wax", "lining", "cord", "wool", "blanket", "leather", "canvas", "felt", "steel", "brass", "rubber", "glove", "knit", "cape", "shell", "patch"))}
 
 
 # How many triangles each cloth has near by, and how thick the soles are.
-SPEC = dict(triangles=dict(coat=2420, skirt=1160, trousers=620, cape=760, gloves=1120, boot=380), sole=0.024)
+SPEC = dict(triangles=dict(coat=2200, skirt=1240, trousers=560, cape=740, gloves=1000, boot=380), sole=0.024)
 # The same for what is not cloth; what is not named here is as it is made.
-THINNED = {"collar": 260, "scarf": 260, "belt": 190, "buckle": 90, "belt end": 70, "bag": 260, "bag strap": 70, "bag buckle": 60, "sling": 220, "roll": 240, "roll strap": 90, "roll buckle": 50, "bracer": 260,
-           "bracer strap": 80, "gaiter": 420, "gaiter strap": 90, "sole": 200, "sole under": 90, "hat": 720, "hat band": 130,
-           "screen": 110, "cell": 56, "rack": 60, "rack strap": 60, "tile": 90, "plate": 150, "eye": 80}
+THINNED = {"collar": 260, "scarf": 190, "belt": 190, "belt end": 40, "bag": 190, "lid": 170, "sling": 160, "roll": 300, "roll strap": 70, "riser": 40, "guard": 430, "shin": 500, "sole": 190, "sole under": 70,
+           "hat": 700, "hat band": 260, "screen": 96, "cell": 48, "rack": 50, "rack strap": 50, "tile": 40, "plate": 130, "lead": 150, "latch": 20, "skirt latch": 20, "clasp": 40, "vent": 44, "lamp": 60, "dial": 60,
+           "patch": 60}
 CHAINS = 8
 FRONT = -np.pi / 2
 # How far out from the neck's joint the collar stands at the most.
 COLLAR = 0.090
 
 
+def shin_ends(turn):
+    """How far along the leg the shin's shell is drawn at its two ends, round it: up is less than nought."""
+    c = np.cos(turn)
+    return -0.036 * np.maximum(c, 0) ** 2 + 0.030 * np.maximum(-c, 0) ** 1.5, 0.014 * np.maximum(c, 0) ** 2 - 0.030 * np.maximum(-c, 0) ** 1.5
+
+
 class Suit:
+    shin_ends = staticmethod(shin_ends)
+
     def __init__(self, P, cache):
         self.P, self.cut, self.spec = P, Cut(P), SPEC
         self.J = P.J
+        # He goes with his collar shut to the chin, she with hers open over a scarf.
+        self.shut = P.who == "man"
         self.floor = P.under["p"][:, 2].min()
         m = P.moves(HOLD)
         self.hung = {}
         for piece in ("trousers", "coat", "skirt", "cape"):
-            d = np.load(f"{cache}/{P.who}-{piece}-{HOLD}.npz")
+            d = dict(np.load(f"{cache}/{P.who}-{piece}-{HOLD}.npz"))
+            if piece == "cape":
+                self.opened(d)
             w = d["w"].astype(float)
             f = d["f"]
             if piece == "cape":
@@ -38,17 +50,113 @@ class Suit:
                 w = four(drawn(w, edges_of(f), 60))
             p = P.lbs(d["got"], w, m, back=True)
             p = drawn(p, edges_of(f), 1, 0.4)
+            if piece == "coat":
+                p = self.eased(p, f)
             self.hung[piece] = dict(p=p, f=f, w=w, start=d["start"], n=normals_of(p, f))
+            if piece == "skirt":
+                self.apart(self.hung[piece])
+        self.cache = cache
         self.up = {}
         rest = P.moves()
         for b in ("upperarm", "lowerarm"):
             for s in "lr":
                 self.up[f"{b}_{s}"] = unit(rest[P.at[f"{b}_{s}"]][:3, :3].T @ V(0, 0, 1))
         self.gathered()
+        self.keys, self.bends = {}, {}
+        self.bent()
         c, k = self.hung["coat"], self.hung["skirt"]
         self.outer = tree(np.concatenate([c["p"], k["p"]]), np.concatenate([c["f"], k["f"] + len(c["p"])]))
         self.outer_form = dict(p=np.concatenate([c["p"], k["p"]]), f=np.concatenate([c["f"], k["f"] + len(c["p"])]), w=np.concatenate([c["w"], k["w"]]))
         self.pieces = []
+
+    def eased(self, p, f):
+        """The folds at an elbow were laid for one bend and one turn of the arm: they are made shallow, so that they do not break into splinters in another."""
+        soft = drawn(p, edges_of(f), 36, 0.5)
+        for s, x in (("l", 1), ("r", -1)):
+            o, e = self.J[f"lowerarm_{s}"], self.J[f"upperarm_{s}"]
+            away = np.linalg.norm(p - o, axis=1)
+            k = 0.92 * ease(away, 0.165, 0.075) * (p[:, 0] * x > 0) * ease(np.abs(p[:, 0]), np.abs(e[0]) * 0.9, np.abs(e[0]) * 1.05)
+            p = p + (soft - p) * k[:, None]
+        return p
+
+    def opened(self, d):
+        """The band at the cape's neck, which held it round while it was hung, is cut where the cape is open."""
+        s, c = d["start"], self.J["neck_01"]
+        x, y = s[:, 0] / 1.02, -(s[:, 1] - c[1] - 0.012) / 1.05
+        far, turn = np.hypot(x, y), np.degrees(np.arctan2(x, y))
+        t = (far - far.min()) / (far.max() - far.min())
+        gone = ((turn > -97) & (turn < 9) & (t < 0.105))[d["f"]].sum(1) >= 2
+        f = d["f"][~gone]
+        used = np.unique(f)
+        new = np.full(len(s), -1)
+        new[used] = np.arange(len(used))
+        d["f"] = new[f]
+        for k in ("start", "got", "w", "under", "n"):
+            d[k] = d[k][used]
+
+    def apart(self, h):
+        """Where the skirt's two fronts lie over each other, the one beneath is kept beneath, whatever the cloth did."""
+        nu, nv = SKIRT
+        a = np.linspace(FRONT - OVERLAP, FRONT + 2 * np.pi + OVERLAP, nu)
+        q = h["p"].reshape(nv, nu, 3)
+        mid = self.cut.trunk.middle(np.array([self.cut.belt]))[0]
+        far = np.hypot(q[..., 0], q[..., 1] - mid)
+        turn = np.unwrap(np.arctan2(q[..., 1] - mid, q[..., 0]), axis=1)
+        turn += 2 * np.pi * np.round((a[nu // 2] - turn[:, nu // 2:nu // 2 + 1]) / (2 * np.pi))
+        for i in range(nv):
+            over = turn[i] - 2 * np.pi
+            o = np.argsort(over)
+            most = np.interp(turn[i], over[o], far[i][o], left=9, right=9) - 0.012
+            k = ease(np.arange(nu), nu * 0.16, nu * 0.10) > 0
+            less = np.where(k, np.minimum(far[i], np.where(most > 5, far[i], most)), far[i])
+            less = np.where(k, np.convolve(np.r_[less[:3], less, less[-3:]], np.ones(7) / 7, "valid"), less)
+            q[i, :, 0] *= less / far[i]
+            q[i, :, 1] = mid + (q[i, :, 1] - mid) * less / far[i]
+        h["p"] = q.reshape(-1, 3)
+        h["n"] = normals_of(h["p"], h["f"])
+
+    def how_bent(self, key, m):
+        """How much of a shape comes in a pose."""
+        word, s = key.split("_")
+        a, b, c = {"elbow": ("upperarm", "lowerarm", "hand"), "knee": ("thigh", "calf", "foot"), "hip": (None, "thigh", "calf")}[word]
+        joint = lambda n: (m[self.P.at[n]] @ np.r_[self.J[n], 1])[:3]
+        up = unit(joint(f"{b}_{s}") - joint(f"{a}_{s}")) if a else m[self.P.at["pelvis"]][:3, :3] @ V(0, 0, -1)
+        lo, hi = self.bends[key]
+        return float(np.clip((np.degrees(np.arccos(np.clip(up @ unit(joint(f"{c}_{s}") - joint(f"{b}_{s}")), -1, 1))) - lo) / (hi - lo), 0, 1))
+
+    def bent(self):
+        """How the cloth lies when a joint is bent as in another pose, beside how the bones alone would have it: a shape for each elbow, knee and hip, and from how many degrees to how many it comes."""
+        P, J = self.P, self.J
+        for piece, pose, joints in (("coat", "hunter-Aiming", (("elbow", "upperarm", "lowerarm", "hand"),)), ("trousers", "knees", (("knee", "thigh", "calf", "foot"), ("hip", None, "thigh", "calf")))):
+            name = f"{self.cache}/{P.who}-{piece}-{pose}.npz"
+            if not os.path.exists(name):
+                continue
+            d, h = np.load(name), self.hung[piece]
+            there, here = P.moves(POSES.get(pose, pose)), P.moves(HOLD)
+            off = P.lbs(d["got"], h["w"], there, back=True) - h["p"]
+            off = drawn(off, edges_of(h["f"]), 24)
+            off *= np.minimum(1, 0.040 / np.maximum(np.linalg.norm(off, axis=1), 1e-6))[:, None]
+            joint = lambda m, b: (m[P.at[b]] @ np.r_[J[b], 1])[:3]
+            for word, a, b, c in joints:
+                for s, x in (("l", 1), ("r", -1)):
+                    o, e = J[f"{b}_{s}"], J[f"{c}_{s}"]
+                    way = unit(e - o) if a is None else unit(unit(e - o) + unit(o - J[f"{a}_{s}"]))
+                    t = (h["p"] - o) @ way
+                    k = (np.exp(-(np.abs(t) / 0.13) ** 3) if a else ease(t, -0.10, 0.0) * ease(t, 0.24, 0.12)) * (h["p"][:, 0] * x > 0) * (np.linalg.norm(h["p"] - o, axis=1) < 0.30)
+                    if piece == "coat":
+                        k = k * (P.share(h["w"], f"upperarm_{s}", f"lowerarm_{s}") > 0.5)
+                    if (word, s) == ("elbow", "l"):
+                        # Under the arm's shell nothing moves.
+                        k = k * ease((h["p"] - o) @ unit(e - o), 0.045, 0.010)
+
+                    def bend(m):
+                        up = unit(joint(m, f"{b}_{s}") - joint(m, f"{a}_{s}")) if a else m[P.at["pelvis"]][:3, :3] @ V(0, 0, -1)
+                        return float(np.degrees(np.arccos(np.clip(up @ unit(joint(m, f"{c}_{s}") - joint(m, f"{b}_{s}")), -1, 1))))
+                    lo, hi = bend(here), bend(there)
+                    print("SUIT bent", word, s, round(lo), round(hi), "most", round(float(np.linalg.norm(off * k[:, None], axis=1).max()), 3), flush=True)
+                    if abs(hi - lo) > 15:
+                        self.keys.setdefault(piece, {})[f"{word}_{s}"] = off * k[:, None]
+                        self.bends[f"{word}_{s}"] = [round(lo, 1), round(hi, 1)]
 
     def gathered(self):
         """The left sleeve goes in under the bracer, which sits on the arm and not on the cloth's folds."""
@@ -67,7 +175,7 @@ class Suit:
         self.bracer_at = (S, np.polyval(np.polyfit(S, thick, 1), S) + 0.013)
         t, away, r = told(h["p"])
         most = np.interp(t, *self.bracer_at) - 0.004
-        on = ease(t, 0.030, 0.055) * ease(t, L - 0.030, L - 0.055) * (r < 0.13) * (h["p"][:, 0] > 0)
+        on = ease(t, 0.030, 0.055) * ease(t, L - 0.012, L - 0.032) * (r < 0.13) * (h["p"][:, 0] > 0)
         less = np.minimum(1, most * (0.94 + 0.06 * np.minimum(r / most, 1.5) / 1.5) / np.maximum(r, 1e-6))
         h["p"] = h["p"] + away * ((less - 1) * on)[:, None]
         h["n"] = normals_of(h["p"], h["f"])
@@ -96,17 +204,22 @@ class Suit:
     def make(self):
         self.cloth()
         self.collar()
-        self.scarf()
+        if not self.shut:
+            self.scarf()
         self.belt()
         self.sling_and_bag()
-        self.tile()
+        self.fronts()
+        self.lamp()
         self.plate()
         self.cells()
         self.roll()
-        self.bracer()
+        self.guard()
+        self.leads()
+        self.vents()
         self.gloves()
-        self.gaiters()
         self.boots()
+        self.shins()
+        self.patches()
         self.hat()
         return self.pieces
 
@@ -118,10 +231,11 @@ class Suit:
 
     def cloth(self):
         n = self.spec["triangles"]
-        for name, slot, stuff, paint in (("coat", "ChestPlate", "wax", self.paint_coat), ("skirt", "ChestPlate", "wax", self.paint_skirt), ("trousers", "LegGuards", "wool", self.paint_trousers), ("cape", "Cloak", "wax", self.paint_cape)):
+        for name, slot, stuff, paint in (("coat", "ChestPlate", "wax", self.paint_coat), ("skirt", "ChestPlate", "wax", self.paint_skirt), ("trousers", "LegGuards", "wool", self.paint_trousers), ("cape", "Cloak", "cape", self.paint_cape)):
             h = self.hung[name]
             piece = Piece(name, slot, STUFF[stuff], h["p"], h["f"], h["w"], paint=paint, high=(h["p"], h["f"]), count=n[name], two_sided=name in ("skirt", "cape"))
             getattr(self, "told_" + name)(piece, h)
+            piece.keys = self.keys.get(name, {})
             self.add(piece)
 
     def told_coat(self, q, h):
@@ -208,6 +322,7 @@ class Suit:
 
     def round_the_collar(self, h):
         """The collar stands up inside the cape."""
+        s = h["start"]
         c = self.J["neck_01"]
         p = h["p"]
         away = p[:, :2] - c[:2]
@@ -217,7 +332,24 @@ class Suit:
         p = p + np.column_stack([away / np.maximum(r, 1e-6)[:, None] * grow[:, None], 0 * r])
         # Its own edge there lies down round the collar's foot.
         p[:, 2] -= np.maximum(p[:, 2] - (c[2] + 0.022), 0) * 0.8
-        h["p"] = drawn(p, edges_of(h["f"]), 3, 0.4)
+        p = drawn(p, edges_of(h["f"]), 3, 0.4)
+        # Its edge at the neck is a band that has been pressed into its form: one even line round, and no frill.
+        x, y = s[:, 0] / 1.02, -(s[:, 1] - c[1] - 0.012) / 1.05
+        far, turn = np.hypot(x, y), np.arctan2(x, y)
+        t = (far - far.min()) / (far.max() - far.min())
+        for row in np.unique(np.round(t[t < 0.24], 3)):
+            k = np.abs(t - row) < 0.004
+            if k.sum() < 12:
+                continue
+            u = turn[k]
+            f = np.column_stack([np.ones(k.sum())] + [g(i * u) for i in (1, 2, 3) for g in (np.cos, np.sin)])
+            away_ = p[k, :2] - c[:2]
+            r_, th = np.linalg.norm(away_, axis=1), np.arctan2(away_[:, 1], away_[:, 0])
+            fit = lambda v: f @ np.linalg.solve(f.T @ f + 1e-3 * np.eye(f.shape[1]), f.T @ v)
+            much = ease(np.array([row]), 0.24, 0.08)[0]
+            r2, z2 = r_ + much * (fit(r_) - r_), p[k, 2] + much * (fit(p[k, 2]) - p[k, 2])
+            p[k] = np.column_stack([c[0] + np.cos(th) * r2, c[1] + np.sin(th) * r2, z2])
+        h["p"] = p
 
     def told_trousers(self, q, h):
         J = self.J
@@ -233,10 +365,10 @@ class Suit:
     def measures(self, forms):
         """What the client has to know: how thick the soles are under the foot, how far out the back reaches from the chest's joint, and where the hat goes round the head (how high and how far back its middle is on the form as it is bound, and how it rises backward)."""
         chest = self.J["spine_03"]
-        back = max(m.p[(np.abs(m.p[:, 0]) < 0.2) & (m.p[:, 2] > self.cut.belt - 0.02), 1].max(initial=-9) for m in forms if m.piece.name not in ("bag", "flap", "bag strap", "bag buckle"))
+        back = max(m.p[(np.abs(m.p[:, 0]) < 0.2) & (m.p[:, 2] > self.cut.belt - 0.02), 1].max(initial=-9) for m in forms if m.piece.name not in ("bag", "lid", "bag latch", "cell", "rack", "rack strap"))
         low = min(m.p[:, 2].min() for m in forms if m.piece.slot == "Boots")
         c, slope = self.hat_line
-        return {"sole": round(float(self.floor - low), 4), "back": round(float(back - chest[1]), 4), "hat": [round(float(x), 4) for x in (c[2], c[1], slope)]}
+        return {"sole": round(float(self.floor - low), 4), "back": round(float(back - chest[1]), 4), "hat": [round(float(x), 4) for x in (c[2], c[1], slope)], "bends": self.bends, "lamp": self.lamp_said}
 
     # ---- the suit's own bones
     def bones(self):
@@ -253,7 +385,7 @@ class Suit:
         """What hangs from the suit's own bones and not from the person's."""
         at = {n: i for i, n in enumerate(names)}
         form.w = np.hstack([form.w, np.zeros((len(form.w), len(names) - form.w.shape[1]))])
-        if form.piece.name == "skirt":
+        if form.piece.name.startswith("skirt"):
             a, t = form.v["angle"], form.v["down"]
             k = np.clip((a - (FRONT - OVERLAP)) / (2 * np.pi + 2 * OVERLAP) * CHAINS - 0.5, 0, CHAINS - 1)
             i = np.minimum(k.astype(int), CHAINS - 2)
@@ -271,33 +403,35 @@ class Suit:
             form.w *= 1 - t[:, None]
             form.w[:, at["bag"]] += t
             form.w = four(form.w)
-        elif form.piece.name in ("bag", "flap", "bag strap", "bag buckle"):
+        elif form.piece.name in ("bag", "lid", "bag latch"):
             form.w[:] = 0
             form.w[:, at["bag"]] = 1
 
     def collar(self):
-        """A storm collar of corduroy that stands, open in front, a little higher behind."""
+        """A collar that stands: outside the coat's own membrane, inside its mirror cloth. His is shut to the chin and laps over itself, hers stands open in front."""
         c = self.J["neck_01"]
         q = self.hung["coat"]["p"]
         z0 = c[2] - 0.006
         k = (np.abs(q[:, 2] - z0 - 0.004) < 0.010) & (np.hypot(q[:, 0], q[:, 1] - c[1]) < 0.13)
         n = 72
-        a = np.linspace(np.radians(16), np.radians(344), n) - np.pi / 2          # from the left of the opening round behind to the right
+        a = (np.linspace(np.radians(-14), np.radians(352), n) if self.shut else np.linspace(np.radians(20), np.radians(340), n)) - np.pi / 2          # from the left of the opening round behind to the right
         # No farther out than a scarf needs, whatever the shoulders do under it.
         r = np.minimum(hull_radius(np.stack([q[k][:, 0], q[k][:, 1] - c[1]], 1), a) + 0.004, COLLAR - 0.004)
         back = 0.5 - 0.5 * np.cos(a + np.pi / 2)
-        high = 0.056 + 0.020 * back
+        high = (0.070 + 0.010 * back) if self.shut else (0.060 + 0.018 * back)
         rows = []
-        lean = 0.004 + 0.016 * (1 - back) + 0.010 * noise(np.stack([a * 1.5, a * 0], 1), 1.0, 3)
+        lean = 0.004 + (0.006 if self.shut else 0.018) * (1 - back) + 0.005 * noise(np.stack([a * 1.5, a * 0], 1), 1.0, 3)
+        # Where it laps, the end that is outside goes outside.
+        lap = 0.007 * ease(np.degrees(a) + 90, 352 - 24, 352 - 12) if self.shut else 0 * a
         def at(t, out):
             z = z0 - 0.026 + (high + 0.026) * t
-            rr = r + lean * t - 0.004 * np.sin(np.pi * t) + out + 0.090 * np.clip(0.30 - t, 0, 1)
-            fwd = -0.030 * t * (1 - back)                                         # the neck goes forward, and the collar with it
+            rr = r + lap + lean * t - 0.004 * np.sin(np.pi * t) + out + 0.090 * np.clip(0.30 - t, 0, 1)
+            fwd = -(0.022 if self.shut else 0.030) * t * (1 - back)                                         # the neck goes forward, and the collar with it
             return np.stack([np.cos(a) * rr, c[1] + fwd + np.sin(a) * rr, z + 0.0 * a], 1)
         for t, o in ((0.0, 0.004), (0.2, 0.004), (0.45, 0.004), (0.7, 0.004), (0.90, 0.0035), (0.985, 0.0015), (1.0, -0.0015), (0.975, -0.0035), (0.8, -0.004), (0.5, -0.004), (0.15, -0.004)):
             rows.append(at(t, o))
         share = lambda p: self.mix(p, ease(p[:, 2], z0, z0 + high.max()) * 0.35, "neck_01", "spine_03")
-        q = sheet(rows, False, "collar", "ChestPlate", STUFF["cord"], share, self.paint_collar)
+        q = sheet(rows, False, "collar", "ChestPlate", STUFF["wax"], share, self.paint_collar)
         if (normals_of(q.p, q.f)[:3 * n] * (q.p[:3 * n] - c) * V(1, 1, 0)).sum() < 0:
             q.f, q.uv = q.f[:, ::-1], q.uv[:, ::-1]
             q.atlas = q.uv
@@ -333,30 +467,24 @@ class Suit:
             rr = r + o
             rows.append(np.stack([np.cos(a) * rr, mid + np.sin(a) * rr, z - x + tilt * np.sin(a)], 1))
         body = lambda p: self.mix(p, 0.55 + 0 * p[:, 0], "pelvis", "spine_01")
-        q = self.add(sheet(rows, True, "belt", "Belt", STUFF["leather"], body, self.paint_belt))
-        # The buckle: a frame and its tongue, a little to the left of the middle, and the belt's end through a loop.
-        rr = float(np.interp(-np.pi / 2 + 0.10, a, r)) + 0.0045
-        at = lambda ang, out, h: np.stack([np.cos(ang) * (rr + out), mid + np.sin(ang) * (rr + out), z + h + 0 * ang], -1)
-        s = np.linspace(0, 1, 41)
-        k = 2 * np.pi * s
-        sx, sy = np.sign(np.cos(k)) * np.abs(np.cos(k)) ** 0.35, np.sign(np.sin(k)) * np.abs(np.sin(k)) ** 0.35
-        frame = at(-np.pi / 2 + 0.06 + 0.024 / rr * sx, 0.0035, 0.0315 * sy)
-        self.add(tube(frame, 0.0032, 6, "buckle", "Belt", STUFF["brass"], body, self.paint_metal, caps=False, ref=(0, -1, 0)))
-        tongue = at(np.linspace(-np.pi / 2 + 0.06 - 0.024 / rr, -np.pi / 2 + 0.06 + 0.026 / rr, 5), np.array([0.003, 0.006, 0.0075, 0.007, 0.0045]), 0 * np.arange(5.0))
-        self.add(tube(tongue, 0.0024, 5, "tongue", "Belt", STUFF["brass"], body, self.paint_metal))
-        end = np.linspace(-np.pi / 2 - 0.02, -np.pi / 2 - 0.72, 16)
-        path = np.stack([np.cos(end) * (np.interp(end % (2 * np.pi), a % (2 * np.pi), r, period=2 * np.pi) + 0.0050), mid + np.sin(end) * (np.interp(end % (2 * np.pi), a % (2 * np.pi), r, period=2 * np.pi) + 0.0050), z + 0.001 - 0.004 * np.linspace(0, 1, 16) ** 2], 1)
-        self.add(ribbon(path, np.stack([np.cos(end), np.sin(end), 0 * end], 1), 0.040, 0.003, "belt end", "Belt", STUFF["leather"], body, self.paint_strap))
+        q = self.add(sheet(rows, True, "belt", "Belt", STUFF["rubber"], body, self.paint_belt))
+        # A flat clasp, a little to the left of the middle, and the belt's end through it.
+        ang = -np.pi / 2 + 0.06
+        rr = float(np.interp(ang, a, r)) + 0.0085
+        self.box((0.058, 0.056, 0.012), (4, 4, 1), "clasp", "Belt", body, V(np.cos(ang) * rr, mid + np.sin(ang) * rr, z), V(np.cos(ang), np.sin(ang), 0), self.paint_clasp)
+        end = np.linspace(-np.pi / 2 - 0.10, -np.pi / 2 - 0.62, 12)
+        far = np.interp(end % (2 * np.pi), a % (2 * np.pi), r, period=2 * np.pi) + 0.0050
+        self.add(ribbon(np.stack([np.cos(end) * far, mid + np.sin(end) * far, z + 0 * end], 1), np.stack([np.cos(end), np.sin(end), 0 * end], 1), 0.040, 0.003, "belt end", "Belt", STUFF["rubber"], body, self.paint_strap))
 
     def sling_and_bag(self):
-        """A canvas bag at the left hip, on a broad strap over the right shoulder and under the cape."""
+        """A case at the left hip, with a hard lid, on a broad strap over the right shoulder and under the cape."""
         J, cut = self.J, self.cut
         out = unit(V(0.80, 0.60, 0))
         across = unit(V(-0.60, 0.80, 0))
         z = cut.belt
         reach = self.outer.ray_cast(Vector(V(0, cut.trunk.middle(np.array([z - 0.1]))[0], z - 0.12) + out * 0.6), Vector(-out), 0.7)
         side = np.array(reach[0]) if reach[0] else V(0.2, 0.1, z)
-        size = (0.285, 0.250, 0.100)
+        size = (0.250, 0.225, 0.094) if self.shut else (0.275, 0.240, 0.102)
         middle = V(side[0], side[1], z - 0.165) + out * (size[2] / 2 + 0.004)
         axes = np.array([across, V(0, 0, 1), out])
         if np.linalg.det(axes) < 0:
@@ -364,7 +492,7 @@ class Suit:
         # It sags at the bottom, and its top is pressed together.
         def sag(q):
             q = q.copy()
-            q[:, 2] *= 1 - 0.34 * ease(q[:, 1], 0.1, 1.0)
+            q[:, 2] *= 1 - 0.10 * ease(q[:, 1], 0.1, 1.0)
             q[:, 0] *= 1 - 0.05 * ease(q[:, 1], 0.0, 1.0) + 0.02 * ease(-q[:, 1], 0.2, 1)
             q[:, 1] -= 0.05 * (1 - q[:, 0] ** 2) * ease(-q[:, 1], 0.3, 1)
             return q
@@ -373,40 +501,20 @@ class Suit:
         def shaped(q):
             shaped.round = np.maximum(np.abs(q[:, 0]), np.abs(q[:, 1]))
             return sag(q)
-        q = self.add(rounded(size, (10, 8, 4), 7, "bag", "Backpack", STUFF["canvas"], w, middle, axes, self.paint_bag, bulge=0.012, shape=shaped))
+        q = self.add(rounded(size, (10, 8, 4), 7, "bag", "Backpack", STUFF["canvas"], w, middle, axes, self.paint_bag, bulge=0.010, shape=shaped))
         q.carry = dict(round=shaped.round)
-        # The flap: over the top from behind and down the front.
-        x = np.linspace(-1, 1, 13)
-        rows = []
+        # The lid is moulded in one piece and goes down over the case's upper edge.
         hy, hz = size[1] / 2, size[2] / 2
-        for s, (y, d) in enumerate(((hy - 0.055, -hz * 0.80), (hy - 0.006, -hz * 0.72), (hy + 0.0085, -hz * 0.40), (hy + 0.0105, 0.0), (hy + 0.0065, hz * 0.52), (hy - 0.012, hz * 0.80), (hy - 0.05, hz * 1.03), (hy - 0.10, hz * 1.22), (hy - 0.150, hz * 1.275), (hy - 0.156, hz * 1.26))):
-            half = size[0] / 2 * (0.985 + 0.02 * min(s, 6) / 6)
-            bow = 0.012 * (1 - x ** 2) * ease(np.array([s]), 4, 8)[0]
-            dip = 0.010 * np.abs(x) ** 3 * (s > 7)
-            rows.append(middle + np.outer(x * half, axes[0]) + np.outer(np.full(13, y) + dip, axes[1]) + np.outer(np.full(13, d) + bow - 0.006 * x ** 4, axes[2]))
-        q = sheet(rows, False, "flap", "Backpack", STUFF["canvas"], w, self.paint_flap, two_sided=True)
-        if (normals_of(q.p, q.f) @ out).mean() < 0:
-            q.f, q.uv = q.f[:, ::-1], q.uv[:, ::-1]
-            q.atlas = q.uv
-        self.add(q)
-        for s in (-0.27, 0.27):
-            y = np.array([hy + 0.010, hy - 0.010, hy - 0.05, hy - 0.10, hy - 0.15, hy - 0.19])
-            d = np.array([hz * 0.42, hz * 0.86, hz * 1.08, hz * 1.27, hz * 1.33, hz * 1.12]) + 0.0125
-            path = middle + s * size[0] * axes[0] + np.outer(y, axes[1]) + np.outer(d, axes[2])
-            path = spline(path, 14)
-            nn = unit(np.cross(np.gradient(path, axis=0), axes[0]))
-            nn *= np.sign((nn @ out).sum())
-            self.add(ribbon(path, nn, 0.024, 0.0028, "bag strap", "Backpack", STUFF["rubber"], w, self.paint_strap))
-            b = middle + s * size[0] * axes[0] + axes[1] * (hy - 0.135) + axes[2] * (hz * 1.33 + 0.018)
-            k = 2 * np.pi * np.linspace(0, 1, 25)
-            sx, sy = np.sign(np.cos(k)) * np.abs(np.cos(k)) ** 0.4, np.sign(np.sin(k)) * np.abs(np.sin(k)) ** 0.4
-            self.add(tube(b + np.outer(sx * 0.0165, axes[0]) + np.outer(sy * 0.012, axes[1]), 0.0019, 5, "bag buckle", "Backpack", STUFF["brass"], w, self.paint_metal, caps=False, ref=out))
+        q = self.add(rounded((size[0] + 0.012, 0.094, size[2] + 0.014), (6, 4, 4), 9, "lid", "Backpack", STUFF["shell"], w, middle + axes[1] * (hy - 0.030), axes, self.paint_lid))
+        q.told, q.matters = (middle + axes[1] * (hy - 0.030), axes, (size[0] + 0.012, 0.094, size[2] + 0.014)), 1.3
+        for s in (-0.30, 0.30):
+            self.box((0.026, 0.050, 0.010), (2, 3, 1), "bag latch", "Backpack", w, middle + axes[0] * s * size[0] + axes[1] * (hy - 0.080) + axes[2] * (hz + 0.0095), axes[2], self.paint_latch)
         # The strap itself: over the coat, from the bag's back corner up over the right shoulder and down in front to the other.
         up = J["upperarm_l"][2]
         neck = J["neck_01"]
         x0 = -0.52 * abs(J["upperarm_r"][0])
         m = cut.trunk.middle(np.array([J["spine_03"][2]]))[0]
-        corner = lambda sgn: middle + axes[0] * sgn * size[0] * 0.44 + axes[1] * (hy - 0.02) - axes[2] * hz * 0.4
+        corner = lambda sgn: middle + axes[0] * sgn * size[0] * 0.44 + axes[1] * (hy - 0.015) - axes[2] * hz * 0.1
         front, back = sorted((corner(-1), corner(1)), key=lambda q: q[1])
         path = [front, V(front[0] - 0.030, front[1] - 0.045, z + 0.02), V(0.085, m - 0.13, J["spine_03"][2] - 0.03), V(-0.010, m - 0.14, J["spine_03"][2] + 0.09), V(x0 * 0.86, m - 0.10, up - 0.03), V(x0, neck[1] - 0.045, up + 0.040),
                 V(x0, neck[1] + 0.010, up + 0.058), V(x0 * 0.95, neck[1] + 0.065, up + 0.035), V(x0 * 0.62, m + 0.13, up - 0.09), V(0.010, m + 0.16, J["spine_03"][2] + 0.02), V(0.115, m + 0.14, z + 0.06), V(back[0] - 0.03, back[1] + 0.01, z - 0.005), back]
@@ -417,10 +525,11 @@ class Suit:
         way = unit(way) * (1 - top) + V(-0.05, 0, 1) * top
         on, no = laid(path, self.outer, way, 0.0075, even=60)
         for i, e in ((0, front), (len(on) - 1, back)):
-            k = np.arange(8) if i == 0 else np.arange(len(on) - 8, len(on))
-            t = np.linspace(1, 0, 8) if i == 0 else np.linspace(0, 1, 8)
+            k = np.arange(14) if i == 0 else np.arange(len(on) - 14, len(on))
+            t = ease(np.linspace(1, 0, 14) if i == 0 else np.linspace(0, 1, 14), 0.0, 0.6)
             on[k] = on[k] * (1 - t[:, None]) + path[k] * t[:, None]
             no[k] = unit(no[k] * (1 - t[:, None]) + unit(out + V(0, 0, 0.3)) * t[:, None])
+        on[:, 2] = np.maximum(on[:, 2], min(front[2], back[2]) - 0.004)
         self.bag_corners = np.array([front, back])
         w2 = self.like_outer
         self.add(ribbon(on, no, 0.044, 0.0030, "sling", "Harness", STUFF["canvas"], w2, self.paint_sling))
@@ -442,18 +551,36 @@ class Suit:
         ends = 1 - 0.10 * ease(np.abs(x), 0.188, 0.205)
         q = tube(path, bump(x) * cinch * ends, 22, "roll", "Backpack", STUFF["lining"], w, self.paint_roll, ref=(0, 0, 1))
         self.add(q)
+        J = self.J
         for s in (-0.115, 0.115):
+            # What carries it goes on up the back, under the cape.
+            top = V(s, np.interp(s, x, path[:, 1]), np.interp(s, x, path[:, 2]))
+            up = spline([top + V(0, -r * 0.30, r * 0.92), V(s * 0.98, m + 0.15, z + r + 0.045), V(s * 0.90, m + 0.15, z + r + 0.12), V(s * 0.80, m + 0.14, J["spine_03"][2] + 0.10)], 14)
+            on, no = laid(up[2:], self.outer, np.repeat(V(0, 1, 0.1)[None], 12, 0), 0.0040, even=12)
+            self.add(ribbon(np.concatenate([up[:1], on]), np.concatenate([unit(V(0, 0.5, 1))[None], no]), 0.022, 0.0026, "riser", "Harness", STUFF["rubber"], self.like_outer, self.paint_strap))
             k = np.linspace(0, 2 * np.pi, 29)
             c = V(s, np.interp(s, x, path[:, 1]), np.interp(s, x, path[:, 2]))
             d = np.stack([0 * k, np.cos(k), np.sin(k)], 1)
             self.add(ribbon(c + d * (r * 0.85 + 0.0035), d, 0.022, 0.0026, "roll strap", "Backpack", STUFF["rubber"], w, self.paint_strap))
-            b = c + V(0, 0.80, 0.60) * (r * 0.85 + 0.0080)
-            t = 2 * np.pi * np.linspace(0, 1, 25)
-            sx, sy = np.sign(np.cos(t)) * np.abs(np.cos(t)) ** 0.4, np.sign(np.sin(t)) * np.abs(np.sin(t)) ** 0.4
-            self.add(tube(b + np.outer(sx * 0.0155, V(1, 0, 0)) + np.outer(sy * 0.011, V(0, -0.6, 0.8)), 0.0018, 5, "roll buckle", "Backpack", STUFF["brass"], w, self.paint_metal, caps=False, ref=(0, 0.8, 0.6)))
+            self.box((0.030, 0.026, 0.008), (2, 2, 1), "roll latch", "Backpack", w, c + V(0, 0.80, 0.60) * (r * 0.85 + 0.0085), V(0, 0.80, 0.60), self.paint_latch)
 
-    def bracer(self):
-        """A sheet of steel bent round the outside of the left forearm, over the sleeve."""
+    def tube_shell(self, a, d, f, g, S, R, thick, name, slot, stuff, w, paint):
+        """A hard shell all round a limb: from its inside at one end, over a rolled lip, along the outside, over the other lip and in again. R is how far out it is, at each height and round."""
+        n = R.shape[1]
+        A = np.linspace(0, 2 * np.pi, n, endpoint=False)
+        at = lambda s, r: a + s * d + (r * np.cos(A))[:, None] * f + (r * np.sin(A))[:, None] * g
+        rows = [at(S[0] + 0.020, R[0] - thick), at(S[0] + 0.001, R[0] - thick), at(S[0] - 0.0008, R[0] - thick * 0.5), at(S[0] + 0.0004, R[0])]
+        rows += [at(s, r) for s, r in zip(S[1:-1], R[1:-1])]
+        rows += [at(S[-1] - 0.0004, R[-1]), at(S[-1] + 0.0008, R[-1] - thick * 0.5), at(S[-1] - 0.001, R[-1] - thick), at(S[-1] - 0.020, R[-1] - thick)]
+        q = sheet(rows, True, name, slot, stuff, w, paint)
+        ring = np.array(rows)
+        if (normals_of(q.p, q.f).reshape(ring.shape)[4:-4] * (ring - ring.mean(1, keepdims=True))[4:-4]).sum() < 0:
+            q.f, q.uv = q.f[:, ::-1], q.uv[:, ::-1]
+            q.atlas = q.uv
+        return q
+
+    def guard(self):
+        """The one arm that wears metal: a shell all round the left forearm, from the wrist nearly to the elbow, with a flat on its outside that carries the screen."""
         J = self.J
         a, b = J["lowerarm_l"], J["hand_l"]
         d = unit(b - a)
@@ -461,42 +588,29 @@ class Suit:
         e = unit(e - (e @ d) * d)
         g = np.cross(d, e)
         L = np.linalg.norm(b - a)
-        s0, s1 = 0.055, L - 0.055
-        q = self.hung["coat"]["p"]
-        rel = q - a
-        t = rel @ d
-        k = (t > s0 - 0.02) & (t < s1 + 0.02) & (np.linalg.norm(rel - np.outer(t, d), axis=1) < 0.10)
-        ang = np.arctan2(rel[k] @ g, rel[k] @ e)
-        rad = np.linalg.norm(rel[k] - np.outer(t[k], d), axis=1)
-        half = np.radians(84)
-        S, A = np.linspace(s0, s1, 15), np.linspace(-half, half, 17)
-        base = np.interp(S, *self.bracer_at)
-        rows = []
-        corner = lambda s: np.clip(1 - (np.clip(np.abs((s - (s0 + s1) / 2) / ((s1 - s0) / 2)) - 0.80, 0, 1) / 0.20) ** 2 * 0.10, 0, 1)
-        flare = lambda s: 0.0035 * ease(s, s0 + 0.018, s0) + 0.0030 * ease(s, s1 - 0.016, s1)
-        def line(s, r, o):
-            x = A * corner(s)
-            return a + s * d + ((r + flare(s) + o)[None] * np.cos(x))[:, None] * e * 1.0 + ((r + flare(s) + o)[None] * np.sin(x))[:, None] * g
-        rows = [line(s, np.array(r), 0.0) for s, r in zip(S, base)]
+        s0, s1 = 0.040, L - 0.022
+        S, n = np.r_[s0, np.linspace(s0 + 0.007, s1 - 0.007, 15), s1], 48
+        A = np.linspace(0, 2 * np.pi, n, endpoint=False)
+        turn = (A + np.pi) % (2 * np.pi) - np.pi
+        r = np.interp(S, *self.bracer_at) + 0.0025
+        R = np.repeat(r[:, None], n, 1)
+        # The upper of its two halves lies over the lower one.
+        R += 0.0024 * ease(np.abs(turn), np.radians(98), np.radians(94))[None]
+        flat = ease(S, s0 + 0.022, s0 + 0.034) * ease(S, s1 - 0.018, s1 - 0.030)
+        R = np.maximum(R, ((r + 0.0075)[:, None] / np.maximum(np.cos(turn), 0.2)[None]) * flat[:, None] * (np.abs(turn) < 0.62)[None])
+        R += 0.0028 * ease(S, s0 + 0.012, s0)[:, None] + 0.0024 * ease(S, s1 - 0.010, s1)[:, None]
         w = self.bone(lowerarm_l=1)
-        # Outside, over the edge, and the inside as far as one sees it.
-        thick = 0.0022
-        R = np.array(rows)
-        n = normals_of(R.reshape(-1, 3), grid(R.shape[1], R.shape[0], False)).reshape(R.shape)
-        if (n * (R - (a + np.outer(S, d))[:, None])).sum() < 0:
-            n = -n
-        self.add(self.shell(R, n, thick, "bracer", "ArmGuards", STUFF["steel"], w, self.paint_bracer))
-        s = (s0 + s1) / 2 + 0.002
-        self.box((0.047, 0.076, 0.0135), (3, 4, 2), "screen", "ArmGuards", w, a + s * d + e * (float(np.interp(s, S, base)) + 0.0085), e, self.paint_screen, up=d)
-        for s in (s0 + 0.030, s1 - 0.027):
-            r = float(np.interp(s, S, base))
-            x = np.linspace(half * 0.86, 2 * np.pi - half * 0.86, 20)
-            near = np.abs(t[k] - s) < 0.016
-            rr = np.array([max(np.percentile(rad[near & (np.abs((ang - q_ + np.pi) % (2 * np.pi) - np.pi) < 0.4)], 85) if (near & (np.abs((ang - q_ + np.pi) % (2 * np.pi) - np.pi) < 0.4)).sum() > 3 else r, 0.6 * r) for q_ in x]) + 0.001
-            rr[[0, -1]] = r + thick + 0.0005
-            rr = np.convolve(np.r_[rr[:1], rr, rr[-1:]], [0.25, 0.5, 0.25], "valid")
-            path = a + s * d + (rr * np.cos(x))[:, None] * e + (rr * np.sin(x))[:, None] * g
-            self.add(ribbon(path, path - (a + s * d), 0.020, 0.0024, "bracer strap", "ArmGuards", STUFF["rubber"], w, self.paint_strap))
+        q = self.add(self.tube_shell(a, d, e, g, S, R, 0.0026, "guard", "ArmGuards", STUFF["steel"], w, self.paint_guard))
+        q.told, q.matters = (a, d, e, g, s0, s1), 1.35
+        s = (s0 + s1) / 2 + 0.004
+        out = float(np.interp(s, S, r)) + 0.0085
+        self.box((0.047, 0.084, 0.0100), (3, 4, 1), "screen", "ArmGuards", w, a + s * d + e * (out + 0.0010), e, self.paint_screen, up=d)
+        for side in (-1, 1):
+            for z in (s0 + 0.045, s1 - 0.040):
+                t = side * np.radians(97)
+                way = np.cos(t) * e + np.sin(t) * g
+                self.box((0.024, 0.018, 0.0075), (2, 2, 1), "guard latch", "ArmGuards", w, a + z * d + way * (float(np.interp(z, S, r)) + 0.0045), way, self.paint_latch, up=d)
+        self.guard_end = a + (s0 + 0.012) * d + e * (float(np.interp(s0, S, r)) + 0.010)
 
     def shell(self, R, n, thick, name, slot, stuff, w, paint):
         """A sheet with a thickness: its outside, a rounded edge all round, and its inside."""
@@ -543,8 +657,8 @@ class Suit:
         J = self.J
         return [J[f"calf_{s}"], J[f"foot_{s}"]]
 
-    def gaiters(self):
-        """Canvas from under the knee and out over the boot's instep, buttoned on the outside, with a strap at the top."""
+    def shins(self):
+        """Two pressed shells round each shin, the one in front with a ridge down its middle, closed on the outside with latches: from under the knee and out over the boot's upper."""
         J, U = self.J, self.P.under
         for s, x in (("l", 1), ("r", -1)):
             a, b = self.leg(s)
@@ -553,46 +667,80 @@ class Suit:
             f = unit(ahead - (ahead @ d) * d)
             g = np.cross(d, f)
             L = np.linalg.norm(b - a)
-            q = np.concatenate([self.hung["trousers"]["p"], U["p"]])
+            q = np.concatenate([U["p"], self.boot_tops[s]])
             q = q[(q[:, 0] * x > 0)]
             rel = q - a
             t = rel @ d
-            n = 44
+            n = 48
             A = np.linspace(0, 2 * np.pi, n, endpoint=False)
-            S = np.linspace(0.105, L - 0.012, 20)
-            rows = []
-            for i, z in enumerate(S):
+            turn = (A + np.pi) % (2 * np.pi) - np.pi
+            s0, s1 = 0.082, L - 0.030
+            # Two shells: the upper one goes down over a lower one that follows the ankle.
+            step = self.step = 0.70
+            S = np.r_[s0, s0 + np.linspace(0.008, step * (s1 - s0) - 0.012, 11), s0 + step * (s1 - s0) + np.array([-0.0030, -0.0006, 0.0006, 0.0050]), np.linspace(s0 + step * (s1 - s0) + 0.022, s1 - 0.008, 4), s1]
+            waves = np.column_stack([np.ones(n)] + [h(i * A) for i in (1, 2) for h in (np.cos, np.sin)])
+            R = []
+            for z in S:
                 k = np.abs(t - z) < 0.014
                 r = hull_radius(np.stack([rel[k] @ f, rel[k] @ g], 1), A)
-                rows.append(r)
-            R = np.array(rows)
-            low = ease(S, L - 0.075, L + 0.01)[:, None]
-            front = np.maximum(np.cos(A), 0)[None]
-            # Stiff cloth: straight from the calf down, and out over the boot.
-            for i in range(1, len(R)):
-                R[i] = np.maximum(R[i], R[i - 1] - 0.0045)
-            R = drawn(R, edges_of(np.stack([np.arange(len(R) - 2), np.arange(1, len(R) - 1), np.arange(2, len(R))], 1)), 3, 0.5)
-            R = R + 0.0065 + low * (0.0125 + 0.012 * front ** 1.5)
-            wr = many(np.stack([np.repeat(A[None], len(S), 0) * 0.055, np.repeat(S[:, None], n, 1), np.full((len(S), n), 0.3 * x)], -1).reshape(-1, 3), (0.06, 0.020, 0.05), 17 + (x > 0), 3).reshape(len(S), n)
-            R += (wr - 0.5) * 0.016 * (0.35 + 0.65 * ease(S, 0.18, L - 0.02)[:, None])
-            drop = low * 0.012 * front ** 2
-            ring = a + (S[:, None] + drop)[..., None] * d + (R * np.cos(A))[..., None] * f + (R * np.sin(A))[..., None] * g
-            ring = np.concatenate([ring[:1] - (ring[:1] - (a + S[0] * d)) * 0.09, ring, ring[-1:] - (ring[-1:] - (a + S[-1] * d)) * 0.05])
-            w = lambda p: self.mix(p, ease((p - a) @ d, L - 0.035, L + 0.02), f"foot_{s}", f"calf_{s}")
-            q = sheet(ring, True, "gaiter", "LegGuards", STUFF["canvas"], w, self.paint_gaiter)
-            if (normals_of(q.p, q.f) * (ring - ring.mean(1, keepdims=True)).reshape(-1, 3)).sum() < 0:
-                q.f, q.uv = q.f[:, ::-1], q.uv[:, ::-1]
-                q.atlas = q.uv
-            q.told = (a, d, f, g, L, x)
-            q.tint = 0.62
+                c = np.linalg.lstsq(waves, r, rcond=None)[0]
+                even = waves @ c
+                R.append(even + max((r - even).max(), 0) * 0.7)
+            # Along the leg it is bent once: out over the calf, in again at the ankle.
+            R = np.array(R)
+            u = (S - S[0]) / (S[-1] - S[0])
+            R = np.stack([np.polyval(np.polyfit(u, R[:, i], 3), u) for i in range(n)], 1) + 0.0070 + 0.0042 * ease(u, step + 0.002, step - 0.002)[:, None]
+            R += 0.0085 * np.exp(-(turn / 0.20) ** 2)[None] * (0.55 + 0.45 * ease(u, 1.0, 0.3))[:, None]
+            self.seam_at = np.radians(104)
+            R += 0.0034 * ease(np.abs(turn), self.seam_at + 0.03, self.seam_at - 0.03)[None]
+            R += (0.0050 * ease(u, 0.085, 0.0) - 0.0025 * ease(u, 0.85, 1.0))[:, None]
+            w = self.bone(**{f"calf_{s}": 1})
+            q = self.tube_shell(a, d, f, g, S, R, 0.0030, "shin", "LegGuards", STUFF["shell"], w, self.paint_shin)
+            rows = q.p.reshape(-1, n, 3)
+            low = np.interp(np.clip(((rows - a) @ d), S[0], S[-1]), S, np.arange(len(S)))
+            # It reaches highest in front, up under the kneecap, and lies open behind where the calf bulges as one sits; at the foot it goes down over the instep and leaves the heel free.
+            up, foot = shin_ends(turn)
+            rows += (np.interp(low, [0, 6], [1, 0]) * up[None] + np.interp(low, [len(S) - 5, len(S) - 1], [0, 1]) * foot[None])[..., None] * d
+            q.p = rows.reshape(-1, 3)
+            q.told, q.matters = (a, d, f, g, s0, s1, x), 1.15
             self.add(q)
-            top = ring[3]
-            c = a + S[2] * d
-            closed = np.concatenate([top, top[:1]])
-            self.add(ribbon(closed + unit(closed - c) * 0.0012, closed - c, 0.021, 0.0026, "gaiter strap", "LegGuards", STUFF["rubber"], self.bone(**{f"calf_{s}": 1}), self.paint_strap))
+            self.tucked(a, d, f, g, x, S, R, up)
+            out = V(x, 0, 0)
+            side = np.sign(np.arctan2(out @ g, out @ f))
+            for z in (0.20, 0.55, 0.86):
+                zz = s0 + z * (s1 - s0)
+                m = side * self.seam_at
+                r = float(np.interp(zz, S, R[:, int(round((m % (2 * np.pi)) / (2 * np.pi) * n)) % n]))
+                way = np.cos(m) * f + np.sin(m) * g
+                self.box((0.030, 0.021, 0.0085), (2, 2, 1), "shin latch", "LegGuards", w, a + zz * d + way * (r + 0.0012), way, self.paint_latch, up=d)
+
+    def tucked(self, a, d, f, g, x, S, R, up):
+        """The trousers go in under the shin's shell, and hang out over its edge a little."""
+        q = next(p for p in self.pieces if p.name == "trousers")
+        rel = q.p - a
+        t = rel @ d
+        away = rel - np.outer(t, d)
+        r, turn = np.linalg.norm(away, axis=1), np.arctan2(rel @ g, rel @ f)
+        n = R.shape[1]
+        k = (turn % (2 * np.pi)) / (2 * np.pi) * n
+        i, j, u = np.floor(k).astype(int) % n, (np.floor(k).astype(int) + 1) % n, k % 1
+        row = np.interp(t, S, np.arange(len(S)))
+        lo = np.clip(np.floor(row).astype(int), 0, len(S) - 2)
+        v = row - lo
+        at = lambda m: R[m, i] * (1 - u) + R[m, j] * u
+        most = at(lo) * (1 - v) + at(lo + 1) * v - 0.0052
+        most = most + 0.045 * ease(S[0] + np.interp(turn % (2 * np.pi), np.linspace(0, 2 * np.pi, n + 1), np.r_[up, up[0]]) - t, -0.006, 0.075)
+        on = (q.p[:, 0] * x > 0) & (t > S[0] - 0.13) & (r < 0.2)
+        less = np.where(on, np.minimum(1, most / np.maximum(r, 1e-6)), 1)
+        moved = q.p + away * (less - 1)[:, None]
+        hidden = np.where(q.p[:, 0] * x > 0, ease(t, S[0] + 0.035, S[0] - 0.015), 1)
+        q.keys = {w: o * hidden[:, None] if w.endswith("_l" if x > 0 else "_r") else o for w, o in q.keys.items()}
+        q.p = moved
+        q.high = (q.p, q.f)
 
     def boots(self):
-        """A plain laced boot on a thick sole with a heel; the sole's pattern is what is seen in the ground behind."""
+        """A boot moulded in one piece with its sealed upper, drawn tight by a wire on a reel; the sole's pattern is what is seen in the ground behind."""
+        self.boot_tops = {}
         J, U = self.J, self.P.under
         for s, x in (("l", 1), ("r", -1)):
             leg = self.P.share(U["w"], *LEGS)
@@ -604,14 +752,15 @@ class Suit:
             aside = V(-ahead[1], ahead[0], 0)
             u = (q - ankle) @ ahead
             low = q[:, 2] - self.floor
-            t = 0.0050 + 0.0035 * ease(u, 0.13, 0.20) + 0.002 * ease(low, 0.10, 0.03)
+            t = 0.0062 + 0.0045 * ease(u, 0.12, 0.20) + 0.0045 * ease(low, 0.050, 0.030)
             r = np.zeros(len(q), bool)
             r[rims(g["f"])] = True
             p = q + g["n"] * t[:, None]
             # A toe cap has room over the toes.
             p[:, 2] += 0.010 * ease(u, 0.12, 0.19) * ease(low, 0.015, 0.05)
-            p = drawn(p, edges_of(g["f"]), 10, 0.5, hold=lambda a_, b_: np.where(r[:, None], a_, b_))
+            p = drawn(p, edges_of(g["f"]), 34, 0.5, hold=lambda a_, b_: np.where(r[:, None], a_, b_))
             p[:, 2] = np.maximum(p[:, 2], self.floor + 0.004)
+            self.boot_tops[s] = p[low > 0.10]
             piece = Piece("boot", "Boots", STUFF["leather"], p, g["f"], four(g["w"]), high=(p, g["f"]), paint=self.paint_boot, count=self.spec["triangles"]["boot"])
             piece.told = (ankle, ahead, aside, x, u.max())
             piece.matters, piece.reach = 1.2, 0.006
@@ -619,6 +768,11 @@ class Suit:
             # How far up along the front of the foot a point is: forward at the toes, and then up the leg.
             piece.carry = dict(way=0.10 - np.where(low > 0.055, (p - ankle) @ unit(ahead - V(0, 0, 0.8)), (p - ankle) @ ahead))
             self.add(piece)
+            skin = tree(p, g["f"])
+            hit = skin.ray_cast(Vector(ankle + ahead * 0.050 + aside * x * 0.12 - V(0, 0, 0.012)), Vector(-aside * x), 0.2)
+            if hit[0]:
+                self.box((0.030, 0.030, 0.012), (3, 3, 1), "dial", "Boots", four(carried(np.array(hit[0])[None], dict(p=p, f=g["f"], w=g["w"])))[0], np.array(hit[0]) + np.array(hit[1]) * np.sign(np.array(hit[1]) @ (aside * x)) * 0.004,
+                         np.array(hit[1]) * np.sign(np.array(hit[1]) @ (aside * x)), self.paint_dial, power=3)
             # The sole.
             n = 60
             foot = p[p[:, 2] < self.floor + 0.040]
@@ -664,7 +818,7 @@ class Suit:
 
     # ---- the hat
     def hat(self):
-        """Felt, soft and low, with a brim that dips before and behind so that water runs off beyond the collar."""
+        """Moulded in one piece and light, with a brim that dips before and behind so that water runs off beyond the collar. Its band is what sees."""
         h = self.P.head
         ey = (self.J["eye_l"] + self.J["eye_r"]) / 2
         # Over a knot at the nape it sits level and does not dip behind.
@@ -690,20 +844,20 @@ class Suit:
                 break
             rows.append((t, m))
         crown = []
-        for z, m in ((0.0, 1.0), (0.12, 1.018), (0.30, 1.020), (0.48, 0.995), (0.64, 0.945), (0.78, 0.865), (0.89, 0.750), (0.96, 0.60), (0.995, 0.43), (1.00, 0.24), (1.00, 0.04)):
-            dent = soft(1.0, z * 1.3) * 0.022 * ease(np.array([z]), 0.15, 0.7)[0]
-            pinch = 0.004 * np.exp(-((np.abs((A + np.pi / 2 + np.pi) % (2 * np.pi) - np.pi) - 0.55) / 0.30) ** 2) * ease(np.array([z]), 0.45, 0.8)[0]
-            # A crease from front to back, as where one takes hold of it.
-            crease = 0.005 * np.exp(-(np.cos(A) * m / 0.30) ** 2) * ease(np.array([1 - m]), 0.2, 0.6)[0] * (1 - 0.35 * np.sin(A) * m)
+        for z, m in ((0.0, 1.0), (0.12, 1.006), (0.30, 1.002), (0.50, 0.988), (0.70, 0.965), (0.84, 0.930), (0.93, 0.865), (0.98, 0.74), (0.995, 0.55), (1.00, 0.30), (1.00, 0.04)):
+            dent = soft(1.0, z * 1.3) * 0.003 * ease(np.array([z]), 0.15, 0.7)[0]
+            pinch = 0.0015 * np.exp(-((np.abs((A + np.pi / 2 + np.pi) % (2 * np.pi) - np.pi) - 0.55) / 0.30) ** 2) * ease(np.array([z]), 0.45, 0.8)[0]
+            # A trough from front to back, where one takes hold of it.
+            crease = 0.007 * np.exp(-(np.cos(A) * m / 0.30) ** 2) * ease(np.array([1 - m]), 0.2, 0.6)[0] * (1 - 0.35 * np.sin(A) * m)
             crown.append(ring(r * m + (dent - pinch) * (m > 0.1), high * z + 0.5 * dent - crease))
         w = self.bone(head=1)
         front, back = np.maximum(-np.sin(A), 0), np.maximum(np.sin(A), 0)
         wide = 0.051 + 0.009 * front + 0.011 * back
         def brim(t, o):
-            wave = (soft(1.0, 3.0) * 0.040 + 0.006 * np.sin(2 * A + 0.5) - 0.005 * np.sin(A - 0.8)) * t ** 1.5
+            wave = (soft(1.0, 3.0) * 0.010 + 0.004 * np.sin(2 * A + 0.5)) * t ** 1.5
             drop = -(0.012 * t + 0.018 * t * t * (1.0 + 0.75 * front ** 1.5 + behind * back ** 1.5)) + 0.003 * t * t * (1 - np.maximum(front, back))
             return ring(r + 0.001 + wide * t, drop + wave + o)
-        T = 0.0032
+        T = 0.0044
         steps = np.linspace(0, 1, 8)
         rows = crown[::-1] + [brim(t, T / 2) for t in steps[0:]] + [brim(1.012, 0.0)] + [brim(t, -T / 2) for t in steps[::-1]] + [ring(r - 0.004, 0.012)]
         q = sheet(rows, True, "hat", "Helmet", STUFF["felt"], w, self.paint_hat)
@@ -714,38 +868,155 @@ class Suit:
         q.told = (c, r, slope, high, wide)
         q.matters = 1.35
         self.add(q)
-        # The band with its windows, and the eye at the left temple.
-        a = np.r_[A, A[:1] + 2 * np.pi]
-        rr = np.r_[r, r[:1]] * 1.012 + 0.0016
-        band = np.stack([np.cos(a) * rr, c[1] + np.sin(a) * rr, c[2] + 0.0125 + slope * np.sin(a) * rr], 1)
-        self.add(ribbon(band[::2], np.stack([np.cos(a), np.sin(a), 0 * a], 1)[::2], 0.0135, 0.0022, "hat band", "Helmet", STUFF["steel"], w, self.paint_band))
-
-        z = np.radians(-28)
-        out = V(np.cos(z), np.sin(z), 0)
-        o = V(0, c[1], 0) + out * (float(np.interp(z, a, rr, period=2 * np.pi)) + 0.0050)
-        o[2] = c[2] + 0.0150 + slope * (o[1] - c[1])
-        self.box((0.026, 0.034, 0.015), (3, 3, 2), "eye", "Helmet", w, o, out, self.paint_eye)
+        # The band: a ring round it, and in front, from temple to temple, a pane that looks; small panes behind it all round.
+        turn = (A + np.pi / 2 + np.pi) % (2 * np.pi) - np.pi
+        ahead = ease(np.abs(turn), np.radians(66), np.radians(58))
+        rr = r * 1.008
+        rows = []
+        for h_, o in ((0.0, 0.0005), (0.0, 0.0042), (0.10, 0.0062), (0.5, 0.0068), (0.90, 0.0062), (1.0, 0.0042), (1.0, 0.0005)):
+            tall = 0.021 + 0.007 * ahead
+            y = np.sin(A) * (rr + o + 0.0035 * ahead * (o > 0.001))
+            rows.append(np.stack([np.cos(A) * (rr + o + 0.0035 * ahead * (o > 0.001)), c[1] + y, c[2] + 0.0035 + tall * h_ + slope * y], 1))
+        q = sheet(rows, True, "hat band", "Helmet", STUFF["steel"], w, self.paint_band)
+        ring_ = q.p.reshape(len(rows), n, 3)
+        if (normals_of(q.p, q.f).reshape(ring_.shape)[2:5] * (ring_ - ring_.mean(1, keepdims=True))[2:5]).sum() < 0:
+            q.f, q.uv = q.f[:, ::-1], q.uv[:, ::-1]
+            q.atlas = q.uv
+        q.matters = 1.6
+        self.add(q)
 
     # ---- what is hard
-    def box(self, size, cells, name, slot, w, at, out, paint, up=(0, 0, 1), more=()):
+    def box(self, size, cells, name, slot, w, at, out, paint, up=(0, 0, 1), more=(), power=9, stuff="steel", carry=None):
         """A small box of painted sheet: its face looks out, and it stands along up."""
         out = unit(np.asarray(out, float))
         up = np.asarray(up, float)
         up = unit(up - (up @ out) * out)
         axes = np.array([np.cross(up, out), up, out])
-        q = rounded(size, cells, 9, name, slot, STUFF["steel"], w, at, axes, paint)
+        q = rounded(size, cells, power, name, slot, STUFF[stuff], w, at, axes, paint)
         q.told, q.matters = (at, axes, size, *more), 1.6
+        if carry:
+            q.carry = {k: np.full(len(q.p), v) for k, v in carry.items()}
         return self.add(q)
 
-    def tile(self):
-        """The lamp and what answers for one, on the carrying strap in front, under the cape's edge."""
+    def lamp(self):
+        """A flat lamp on the carrying strap in front: its light goes out from the pane on its underside and no other way."""
         path = self.sling_path
         mid = self.cut.trunk.middle(path[:, 2])
         front = np.nonzero(path[:, 1] < mid - 0.03)[0]
-        i = front[np.argmin(np.abs(path[front, 2] - (self.cut.belt + 0.115)))]
+        i = front[np.argmin(np.abs(path[front, 2] - (self.J["spine_03"][2] + 0.055)))]
+        self.lamp_index = int(i)
         out = unit(V(path[i, 0], path[i, 1] - mid[i], 0))
         way = path[i + 1] - path[i - 1]
-        self.box((0.036, 0.062, 0.015), (3, 4, 2), "tile", "Harness", self.like_outer, path[i] + out * 0.0100, out, self.paint_tile, up=way * np.sign(way[2]))
+        self.box((0.040, 0.052, 0.022), (3, 3, 2), "lamp", "Harness", self.like_outer, path[i] + out * 0.0130, out, self.paint_lamp, up=way * np.sign(way[2]))
+        # As the client has it: x, up, ahead.
+        at, down = path[i] + out * 0.026 - V(0, 0, 0.012), unit(out - V(0, 0, 0.55))
+        self.lamp_said = [round(float(x), 4) for x in (at[0], at[2], -at[1], down[0], down[2], -down[1])]
+
+    def on_cloth(self, at, way, gap, which=None):
+        """A place on the coat, seen from outside, and the way out there."""
+        t = which or self.outer
+        way = unit(np.asarray(way, float))
+        hit = t.ray_cast(Vector(np.asarray(at, float) + way * 0.4), Vector(-way), 0.8)
+        if hit[0] is None:
+            hit = t.find_nearest(Vector(at))
+        n = np.array(hit[1])
+        n = n if n @ way > 0 else -n
+        n = unit(n + 0.6 * way)
+        return np.array(hit[0]) + n * gap, n
+
+    def front_at(self, z):
+        """Where the left front's edge lies on the right one: it slants from the middle of the belt out toward the right shoulder."""
+        return -0.048 - 0.034 * np.clip((z - self.cut.belt) / (self.J["upperarm_l"][2] - self.cut.belt), 0, 1.1)
+
+    def fronts(self):
+        """The latches down the front, and high on the right of the chest the tile that answers for who one is."""
+        cut = self.cut
+        for z in (cut.belt + 0.085, cut.neck - 0.110):
+            o, n = self.on_cloth(V(self.front_at(z) + 0.028, cut.trunk.middle(np.array([z]))[0], z), V(0, -1, 0), 0.0025)
+            self.box((0.064, 0.024, 0.0090), (3, 2, 1), "latch", "ChestPlate", self.like(self.outer_form, o), o, n, self.paint_latch)
+        long = cut.belt - cut.hem
+        for down in (0.16, 0.42):
+            ang = FRONT + 2 * np.pi + OVERLAP - 0.105
+            q, away = self.skirt_at(ang, down), V(np.cos(ang), np.sin(ang), 0)
+            self.box((0.064, 0.024, 0.0090), (3, 2, 1), "skirt latch", "ChestPlate", self.bone(pelvis=1), q + away * 0.0030, away, self.paint_latch, carry=dict(angle=ang, down=down))
+        z = self.J["upperarm_l"][2] - 0.085
+        o, n = self.on_cloth(V(-0.128, cut.trunk.middle(np.array([z]))[0], z), V(-0.35, -1, 0.1), 0.0022)
+        self.box((0.064, 0.036, 0.0070), (3, 2, 1), "tile", "ChestPlate", self.like(self.outer_form, o), o, n, self.paint_tile, stuff="shell")
+
+    def vents(self):
+        """Two shutters on the back, under the cape's edge, that let the warmth out when nobody is looking."""
+        z = self.cut.belt + 0.172
+        for x in (-0.066, 0.066):
+            o, n = self.on_cloth(V(x, 0.0, z), V(0.12 * np.sign(x), 1, 0), 0.0026)
+            self.box((0.086, 0.050, 0.0085), (3, 3, 1), "vent", "ChestPlate", self.like(self.outer_form, o), o, n, self.paint_vent, more=(self.shut,))
+
+    def leads(self):
+        """The one line of power that is seen: from the cells up the back and over the cape to the plate at its neck, and from there over the left shoulder and down the sleeve to the arm's shell."""
+        h, J, cut = self.hung["cape"], self.J, self.cut
+        both = dict(p=np.concatenate([self.outer_form["p"], h["p"]]), f=np.concatenate([self.outer_form["f"], h["f"] + len(self.outer_form["p"])]), w=np.concatenate([self.outer_form["w"], h["w"]]))
+        over = tree(both["p"], both["f"])
+        like = lambda p: four(carried(p, both))
+
+        def lead(path, ways, gap=0.0044, even=14):
+            path = spline(path, 60)
+            ways = spline(ways, 60)
+            on, no = laid(path, over, ways, gap, even=even)
+            return on, no
+        c = J["neck_01"]
+        m = lambda z: cut.trunk.middle(np.array([z]))[0]
+        z = cut.belt
+        first = [self.rack_top, V(self.rack_top[0] * 0.98, self.rack_top[1] + 0.012, z + 0.10), V(-0.150, m(z + 0.2) + 0.10, z + 0.20), V(-0.120, m(z + 0.3) + 0.13, z + 0.31), V(-0.085, c[1] + 0.13, c[2] - 0.10), V(-0.050, c[1] + 0.12, c[2] - 0.048)]
+        on, no = lead(first, [V(-1, 0.35, 0), V(-0.9, 0.6, 0), V(-0.7, 0.8, 0), V(-0.4, 1, 0.1), V(-0.2, 1, 0.3), V(-0.1, 1, 0.4)])
+        on[0] = self.rack_top
+        pieces = [on]
+        a, e, w = J["upperarm_l"], J["lowerarm_l"], J["hand_l"]
+        ua, fa = unit(e - a), unit(w - e)
+        u1, u2 = self.up["upperarm_l"], self.up["lowerarm_l"]
+        u1, u2 = unit(u1 - (u1 @ ua) * ua), unit(u2 - (u2 @ fa) * fa)
+        second = [V(0.050, c[1] + 0.12, c[2] - 0.044), V(0.085, c[1] + 0.085, c[2] - 0.025), V(a[0] * 0.75, a[1] + 0.055, a[2] + 0.055), a + ua * 0.05 + u1 * 0.07, a + ua * 0.14 + u1 * 0.06, a + ua * 0.23 + u1 * 0.055, self.guard_end - fa * 0.045, self.guard_end]
+        on, no = lead(second, [V(0.1, 1, 0.5), V(0.2, 0.7, 0.8), V(0.1, 0.4, 1), u1 + V(0, 0.2, 0), u1, u1, u2, u2])
+        on[-1] = self.guard_end
+        pieces.append(on)
+        for p in pieces:
+            q = tube(p, 0.0042 + 0 * p[:, 0], 6, "lead", "Harness", STUFF["rubber"], like, self.paint_lead)
+            q.count, q.reach = 170, 0.004
+            self.add(q)
+
+    def patches(self):
+        """What has been mended with a piece of somebody else's suit: hers on the cape's back, his on the skirt's right side."""
+        h = self.hung["skirt" if self.shut else "cape"]
+        p, f = h["p"], h["f"]
+        if self.shut:
+            nu, nv = SKIRT
+            a = np.tile(np.linspace(FRONT - OVERLAP, FRONT + 2 * np.pi + OVERLAP, nu), nv)
+            t = np.repeat(np.linspace(0, 1, nv), nu)
+            u, v = (a - np.pi * 0.86) * 0.24 / 0.058, (t - 0.60) / 0.115
+        else:
+            c, s = self.J["neck_01"], h["start"]
+            x, y = s[:, 0] / 1.02, -(s[:, 1] - c[1] - 0.012) / 1.05
+            far = np.hypot(x, y)
+            u, v = ((np.arctan2(x, y) - np.radians(148) + np.pi) % (2 * np.pi) - np.pi) * 0.24 / 0.060, ((far - far.min()) / (far.max() - far.min()) - 0.66) / 0.17
+        # A piece that was cut with a knife: four straight sides, no two of them alike, and its corners taken off.
+        n = 13
+        cut = np.linspace(-1, 1, n)
+        X, Y = [k.reshape(-1) for k in np.meshgrid(cut, cut)]
+        k = np.minimum(1, 1.72 / np.maximum(np.abs(X) + np.abs(Y), 1e-6))
+        X, Y = X * k, Y * k
+        flat = lambda a_, b_: np.stack([a_, b_, 0 * a_], 1)
+        near = (np.abs(u) < 2.5) & (np.abs(v) < 2.5)
+        said = np.column_stack([p, normals_of(p, f), a if self.shut else 0 * u, t if self.shut else far, h["w"]])
+        got = carried(flat(X * (1 + 0.10 * Y) - 0.10 * Y, Y + 0.07 * X), dict(p=flat(np.where(near, u, 9), np.where(near, v, 9)), f=f[near[f].all(1)], w=said))
+        g = grid(n, n, False)
+        q = Piece("skirt patch" if self.shut else "patch", "ChestPlate" if self.shut else "Cloak", STUFF["patch"], got[:, :3] + got[:, 3:6] * 0.0022, g, got[:, 8:], paint=self.paint_patch, count=56)
+        if (normals_of(q.p, q.f) * got[:, 3:6]).sum() < 0:
+            q.f = q.f[:, ::-1]
+        q.high = (q.p, q.f)
+        q.carry = dict(u=X, v=Y) | (dict(angle=got[:, 6], down=got[:, 7]) if self.shut else {})
+        t, far = (got[:, 7], None) if self.shut else (None, got[:, 7])
+        whole_far = None if self.shut else (np.hypot(x, y).min(), np.ptp(np.hypot(x, y)))
+        q.flap = (ease(t, 0.1, 1.0) if self.shut else ease(far, whole_far[0] + 0.3 * whole_far[1], whole_far[0] + whole_far[1]))
+        q.without = ("LegGuards", "Boots")
+        self.add(q)
 
     def plate(self):
         """A bent plate at the nape, over the cape, that the cape hangs from."""
@@ -788,7 +1059,8 @@ class Suit:
         at = lambda ang, h, out: V(np.cos(ang) * (np.interp(ang, a, np.interp(h, (-0.055, 0.022), (0, 1)) * (r - low) + low) + out), mid + np.sin(ang) * (np.interp(ang, a, np.interp(h, (-0.055, 0.022), (0, 1)) * (r - low) + low) + out), z + h)
         step = 0.0305 / float(np.interp(np.pi * 0.84, a, r))
         where = np.pi * 0.84 + step * (np.arange(4) - 1.5)
-        for i, charge in ((0, 4), (1, 2), (3, 1)):
+        self.rack_top = at(where[3], 0.026, 0.0170)
+        for i, charge in ((0, 4), (1, 2), (3, 3)) if self.shut else ((0, 3), (3, 1)):
             o, up = at(where[i], -0.016, 0.0190), at(where[i], 0.022, 0) - at(where[i], -0.055, 0)
             self.box((0.0255, 0.078, 0.0235), (3, 3, 2), "cell", "Belt", body, o, V(np.cos(where[i]), np.sin(where[i]), 0), self.paint_cell, up=up, more=(charge,))
         span = np.linspace(where[0] - 0.62 * step, where[-1] + 0.62 * step, 12)
@@ -799,6 +1071,5 @@ class Suit:
             nn = np.stack([np.cos(span), np.sin(span), 0 * span], 1)
             self.add(ribbon(path, nn, wide, 0.0030, name, "Belt", STUFF["rubber"], body, self.paint_strap))
 
-    from coat_paint import (paint_screen, paint_cell, paint_tile, paint_plate, paint_band, paint_eye,
-                            paint_coat, paint_skirt, paint_cape, paint_trousers, paint_collar, paint_scarf, paint_belt, paint_strap, paint_sling, paint_metal, paint_bag, paint_flap, paint_roll, paint_bracer,
-                            paint_gloves, paint_gaiter, paint_boot, paint_sole, paint_sole_edge, paint_hat)
+    from coat_paint import (paint_coat, paint_skirt, paint_cape, paint_trousers, paint_collar, paint_scarf, paint_belt, paint_strap, paint_sling, paint_bag, paint_lid, paint_roll, paint_gloves, paint_boot, paint_sole, paint_sole_edge,
+                            paint_hat, paint_band, paint_guard, paint_shin, paint_screen, paint_cell, paint_plate, paint_latch, paint_clasp, paint_tile, paint_lamp, paint_vent, paint_lead, paint_dial, paint_patch)

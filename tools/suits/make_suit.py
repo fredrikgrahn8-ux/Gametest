@@ -38,6 +38,7 @@ class Form:
             self.v = {k: got[:, n + 1 + i] for i, k in enumerate(q.carry)}
             if laid:
                 self.uv, self.cloth = laid
+        self.keys = {k: carried(self.p, dict(p=q.p, f=q.f, w=off)) for k, off in q.keys.items()}
         # Where two edges meet there can be triangles with nothing in them.
         some = area(self.p[self.f]) > 1e-10
         if self.uv is not None:
@@ -353,6 +354,12 @@ def dressed(P, slot, forms, bones):
             g = o.vertex_groups.new(name=name)
             for j in k:
                 g.add([int(j)], float(w[j, i]), "REPLACE")
+    keys = sorted({k for m in forms for k in m.keys})
+    if keys:
+        o.shape_key_add(name="Basis")
+    for k in keys:
+        off = np.concatenate([m.keys.get(k, np.zeros((len(m.p), 3))) for m in forms])
+        o.shape_key_add(name=k).data.foreach_set("co", (p + off).astype(np.float32).ravel())
     o.parent = P.arm
     o.modifiers.new("Armature", "ARMATURE").object = P.arm
     return o
@@ -362,6 +369,8 @@ def level(o, ratio, name):
     """The same with fewer triangles."""
     n = o.copy()
     n.data = o.data.copy()
+    if n.data.shape_keys:
+        n.shape_key_clear()
     n.name = n.data.name = name
     bpy.context.scene.collection.objects.link(n)
     m = n.modifiers.new("d", "DECIMATE")
@@ -371,6 +380,73 @@ def level(o, ratio, name):
     bpy.ops.object.modifier_apply(modifier="d")
     n.data.color_attributes.active_color_index = 0
     return n
+
+
+STUFF_COLOURS = np.array([(.10, .13, .15), (.32, .33, .32), (.05, .05, .05), (.09, .085, .075), (.1, .1, .1), (.055, .05, .048), (.12, .12, .10), (.10, .10, .09), (.13, .14, .14), (.2, .2, .18), (.03, .03, .03), (.09, .06, .04), (.16, .07, .05),
+                          (.14, .16, .12), (.36, .34, .29), (.20, .08, .06)])
+
+
+def sketched(P, suit, forms, out, views, wide=620):
+    """The forms alone, without a picture on them, on the person in some of the clips' poses: to see faults of form before an hour goes to the pictures."""
+    bones = suit.bones()
+    names = P.names + [b[0] for b in bones]
+    for m in forms:
+        suit.weights(m, names)
+    for o in list(bpy.data.objects):
+        o.hide_render = True
+    sc = bpy.context.scene
+    bake_ready(20)
+    sc.cycles.use_denoising = True
+    sc.view_settings.view_transform = "Standard"
+    sc.render.film_transparent = False
+    sc.world = bpy.data.worlds.new("w")
+    sc.world.use_nodes = True
+    sky = sc.world.node_tree.nodes["Background"].inputs
+    sky[0].default_value, sky[1].default_value = (.62, .68, .76, 1), 0.9
+    sun = bpy.data.objects.new("s", bpy.data.lights.new("s", "SUN"))
+    sun.data.energy, sun.data.angle = 3.0, 0.1
+    cam = bpy.data.objects.new("c", bpy.data.cameras.new("c"))
+    for o in (sun, cam):
+        sc.collection.objects.link(o)
+    sc.camera, cam.data.lens = cam, 60
+    stuffs = []
+    for r, g, b in STUFF_COLOURS:
+        x = bpy.data.materials.new("m")
+        x.use_nodes = True
+        x.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (r, g, b, 1)
+        x.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.7
+        stuffs.append(x)
+    skin = bpy.data.materials.new("skin")
+    skin.use_nodes = True
+    skin.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (.45, .28, .2, 1)
+    n = len(P.names)
+    for v in views:
+        shot, pose, az, el, d, x, y, z, tall = v.split(":")
+        az, el, d, x, y, z = map(float, (az, el, d, x, y, z))
+        m = P.moves(pose)
+        up = {b[0]: b[1] for b in bones}
+        full = list(m)
+        for b in bones:
+            full.append(full[names.index(up[b[0]])])
+        full = np.array(full)
+        made = []
+        for q in forms:
+            p = q.p + sum((suit.how_bent(k, m) * off for k, off in q.keys.items()), 0)
+            made.append(mesh_of("x", P.lbs(p, q.w, full), q.f, {}, sharp=52))
+            made[-1].data.materials.append(stuffs[q.piece.stuff])
+        h = P.head
+        made.append(mesh_of("head", P.lbs(h["p"], h["w"], m), h["f"], {}))
+        made[-1].data.materials.append(skin)
+        r, e, t = math.radians(az), math.radians(el), Vector((x, y, z))
+        cam.location = t + d * Vector((math.sin(r) * math.cos(e), -math.cos(r) * math.cos(e), math.sin(e)))
+        cam.rotation_euler = (t - cam.location).to_track_quat("-Z", "Y").to_euler()
+        sun.rotation_euler = (math.radians(48), 0, r - math.radians(50))
+        sc.render.resolution_x, sc.render.resolution_y = wide, int(wide * float(tall))
+        sc.render.filepath = f"{out}/{P.who}-{shot}.png"
+        bpy.ops.render.render(write_still=True)
+        for o in made:
+            bpy.data.objects.remove(o)
+    print("SUIT sketched", out, flush=True)
 
 
 def bones_added(P, new):
@@ -392,11 +468,14 @@ if __name__ == "__main__":
     pieces = suit.make()
     bones = suit.bones()
     forms = [Form(q) for q in pieces]
+    print("SUIT triangles", sum(len(m.f) for m in forms), {m.piece.name: len(m.f) for m in forms}, flush=True)
+    if len(A) > 7:
+        sketched(P, suit, forms, A[7], A[8].split(","))
+        sys.exit(0)
     for m in forms:
         if m.uv is None:
             flattened(m)
     whole = packed(forms)
-    print("SUIT triangles", sum(len(m.f) for m in forms), {m.piece.name: len(m.f) for m in forms}, flush=True)
     bakes = baked(forms, whole, min(size, 2048))
     bpy.data.objects.remove(whole)
     form, made = painted(suit, forms, bakes, size)
@@ -421,6 +500,6 @@ if __name__ == "__main__":
         out += [o] + [level(o, r, f"{slot}{i}") for i, r in enumerate(LEVELS) if i]
     only(P.arm, *out)
     print("SUIT levels", {i: sum(len(o.data.polygons) for o in out if (o.name[-1] == str(i)) or (i == 0 and not o.name[-1].isdigit())) for i in range(3)}, flush=True)
-    bpy.ops.export_scene.gltf(filepath=name + ".glb", use_selection=True, export_rest_position_armature=False, export_animations=False, export_def_bones=False, export_skins=True, export_influence_nb=4,
+    bpy.ops.export_scene.gltf(filepath=name + ".glb", use_selection=True, export_rest_position_armature=False, export_animations=False, export_def_bones=False, export_skins=True, export_influence_nb=4, export_morph=True, export_morph_normal=True, export_morph_tangent=False,
                               export_normals=True, export_tangents=False, export_materials="NONE", export_image_format="NONE", export_vertex_color="ACTIVE", export_yup=True)
     print("SUIT done", name, flush=True)

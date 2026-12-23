@@ -63,6 +63,12 @@ def drops(n, small, seed):
     return h
 
 
+def net(n, wide):
+    """Fine ridges in three ways, so many to the square: what keeps a tear from running on."""
+    ridge = lambda t: np.clip(1 - np.abs((t % 1) - 0.5) * 2 / wide, 0, 1)
+    return np.maximum(ridge(Y * n), np.maximum(ridge(X * n + Y * n / 2), ridge(X * n - Y * n / 2)))
+
+
 rib = 0.5 - 0.5 * np.cos(2 * np.pi * X * 8)
 stitch = 10
 u = X * stitch
@@ -71,15 +77,15 @@ vee = np.abs(((Y * stitch * 1.3 // 1 * 0 + Y * 13 + side * ((u % 1) - 0.5) * 1.3
 knit = np.sqrt(np.clip(1 - (((u * 2) % 1 - 0.5) * 2) ** 2 * 0.85, 0, 1)) * (0.55 + 0.45 * np.sqrt(np.clip(1 - vee ** 2 * 0.8, 0, 1)))
 # Height in parts of the square's side; how rough.
 layers = [
-    (threads(40) * 0.0036 + cloud(9, 2) * 0.0011, 0.5 + 0.10 * cloud(20)),                                                # waxed cotton
-    (threads(48, 2) * 0.0032, 0.6 + 0.05 * cloud(30)),                                                                    # lining
-    (rib ** 0.7 * 0.030 + cloud(120, 20) * 0.0010 * rib, 0.75 - 0.15 * rib),                                              # corduroy
+    (net(8, 0.16) * 0.0016 + cloud(170, 40) * 0.0002 + cloud(8, 2) * 0.0010, 0.6 - 0.10 * net(8, 0.16) + 0.05 * cloud(20)),                                # the membrane of coat and cape
+    (cells(9, 21) * 0.0060 + cells(22, 22) * 0.0016 + net(12, 0.12) * 0.0008, 0.55 + 0.12 * cloud(20)),                              # heat-mirror cloth, creased
+    (rib ** 0.7 * 0.030 + cloud(120, 20) * 0.0010 * rib, 0.75 - 0.15 * rib),                                              # ribbed seal
     (threads(40, 2) * 0.0045 + cloud(160, 20, 0.6) * 0.0016, 0.8 + 0.06 * cloud(60)),                                     # wool cloth
     (threads(26, 2) * 0.0060 + cloud(130, 12, 3) * 0.0028, 0.85 + 0.06 * cloud(60)),                                      # a blanket
-    (cells(34, 3) * 0.0040 + cloud(14, 2) * 0.0030, 0.45 + 0.10 * cloud(16) - 0.06 * cells(34, 3)),                       # leather
-    (threads(26) * 0.0085 + cloud(120, 30) * 0.0008, 0.7 + 0.08 * cloud(30)),                                             # canvas
-    (cloud(110, 10, 2.4) * 0.0016 + cloud(110, 10, 0.42) * 0.0016 + cloud(16, 3) * 0.0022, 0.85 + 0.06 * cloud(40)),      # felt
-    (cloud(26, 4) * 0.0016 + cloud(180, 60, 0.2) * 0.0002, 0.42 + 0.10 * cloud(18) + 0.05 * cloud(120, 40, 0.15)),         # sheet steel
+    (cells(40, 3) * 0.0012 + cloud(14, 2) * 0.0008, 0.6 + 0.06 * cloud(16)),                                               # the boots' mould
+    (threads(26) * 0.0085 + cloud(120, 30) * 0.0008, 0.7 + 0.08 * cloud(30)),                                             # pack cloth
+    (cloud(150, 40) * 0.0008 + cloud(16, 3) * 0.0008, 0.6 + 0.05 * cloud(40)),                                             # the hat's mould
+    (cloud(12, 2) * 0.0007 + cloud(180, 60, 0.2) * 0.0001, 0.42 + 0.10 * cloud(18) + 0.05 * cloud(120, 40, 0.15)),         # sheet steel
     (cloud(20, 4) * 0.0012, 0.36 + 0.10 * cloud(24)),                                                                     # brass
     (cloud(60, 8) * 0.0018, 0.75 + 0.08 * cloud(24)),                                                                     # rubber
     (cells(46, 8) * 0.0026 + cloud(18, 3) * 0.0030, 0.55 + 0.09 * cloud(18) - 0.05 * cells(46, 8)),                       # glove leather

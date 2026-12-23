@@ -13,12 +13,12 @@ internal sealed record SuitColours(Color[] Whole, Color[] Bared, Color[] Sewn)
         ArgumentNullException.ThrowIfNull(suit);
         ArgumentNullException.ThrowIfNull(who);
         return who.Word == "woman"
-            ? Coat(["#424130", "#63655d", "#2f2c26", "#45413b", "#464138", "#3a271a", "#514b3d", "#47443a", "#474d46", "#6d6b62", "#24231f", "#3a2b1f", "#5a4a3c"],
-                ["#6f6c54", "#7d7e74", "#4b463d", "#504c44", "#5c564a", "#6d5036", "#857959", "#5e594b", "#85847f", "#a39f94", "#45423b", "#604a35", "#6e5e4e"],
-                "#7c7a6e", "#3f2f26")
-            : Coat(["#463b2f", "#5f625f", "#2b2b29", "#45423b", "#4c524a", "#38291e", "#5b584b", "#46423d", "#454c4b", "#66665f", "#232321", "#3c2e23", "#414a4d"],
-                ["#6b5a49", "#787b77", "#474641", "#4f4b43", "#5e645a", "#614b38", "#787461", "#5c5750", "#85847f", "#9c9c94", "#444340", "#655241", "#566063"],
-                "#76766e", "#2f3532");
+            ? Of(["#51372f", "#6d706b", "#2b2b29", "#3b4146", "#464138", "#303335", "#585c54", "#3d3f3c", "#4b5253", "#6b6c66", "#272828", "#3a3634", "#7f7869", "#4b555a", "#7a776d", "#3c4a55"],
+                ["#745347", "#83867f", "#474641", "#50565a", "#5c564a", "#4c5051", "#7d8076", "#5f615b", "#8a8b87", "#9c9c94", "#4a4a47", "#5d5650", "#948d7d", "#6f797c", "#a6a298", "#5b6973"],
+                "#3a6673", "#4a423b")
+            : Of(["#7b776b", "#666c6d", "#292a2a", "#44413b", "#4c524a", "#2b2a29", "#4a4f51", "#3b4347", "#4a4f50", "#66665f", "#252525", "#373432", "#4a5050", "#3b4851", "#4a504b", "#5c3a33"],
+                ["#9b978a", "#7d8283", "#474641", "#5b574f", "#5e645a", "#484645", "#6c7172", "#5b6569", "#8a8b87", "#9c9c94", "#484846", "#585350", "#5e6464", "#5b6972", "#6e746d", "#7f574c"],
+                "#843640", "#2f3532");
     }
 
     /// <summary>Gives them to a material.</summary>
@@ -30,11 +30,11 @@ internal sealed record SuitColours(Color[] Whole, Color[] Bared, Color[] Sewn)
         material.SetShaderParameter("sewn", Sewn);
     }
 
-    private static SuitColours Coat(string[] whole, string[] bared, string latch, string stripe)
+    private static SuitColours Of(string[] whole, string[] bared, string signal, string stripe)
     {
-        // Latches on what is closed, a hard cap on the boots, glass in what is hard, a dark stripe in what is woven and knitted.
-        const string Glass = "#0d1211", Cap = "#3d3f3b";
-        string[] sewn = [latch, latch, latch, latch, stripe, Cap, latch, stripe, Glass, latch, latch, latch, stripe];
+        // The mirror cloth where an edge is turned out, wire on the boots, glass in sheet, the signal colour on shells, a dark stripe in what is knitted, thread on what is mended.
+        const string Mirror = "#6f7574", Glass = "#0d1211", Wire = "#7b7d78", Thread = "#8f897b";
+        string[] sewn = [Mirror, stripe, stripe, stripe, stripe, Wire, Wire, stripe, Glass, Wire, Wire, stripe, stripe, Mirror, signal, Thread];
         return new(Filled(whole), Filled(bared), Filled(sewn));
     }
 

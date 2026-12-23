@@ -11,7 +11,9 @@ from kit import *  # noqa: E402,F403
 
 HOLD = "hunter-AtRest"
 # A jersey, a lining, and what is in the pockets.
-PADDING = 0.013
+PADDING = 0.011
+# Poses that are not one of the clips': bones turned from the bound form, in degrees about the body's own ways.
+POSES = {"knees": {f"{b}_{s}": [((1, 0, 0), a)] for s in "lr" for b, a in (("thigh", -78), ("calf", 98))}}
 
 
 class Cut:
@@ -62,7 +64,7 @@ def coat(P, cut, pose):
     arm = P.share(g["w"], *ARMS)
     wrist = cut.wrist(q)
     base = cut.trunk.padded(g, P, PADDING)
-    t = 0.010 + 0.014 * arm - 0.010 * ease(wrist, 0.11, 0.035) - 0.004 * ease(z, cut.neck - 0.06, cut.neck) * (1 - arm)
+    t = 0.009 + 0.007 * arm - 0.007 * ease(wrist, 0.11, 0.035) - 0.004 * ease(z, cut.neck - 0.06, cut.neck) * (1 - arm)
     r = np.zeros(len(q), bool)
     r[rims(g["f"])] = True
     n = normals_of(base, g["f"])
@@ -77,13 +79,13 @@ def coat(P, cut, pose):
     body = cut.body()
     keep = P.under["p"]
     P.under["p"] = body
-    got = P.hang("coat", p, g["f"], g["w"], pins, pose, more=0.02, bending=4.0, mass=0.5)
+    got = P.hang("coat", p, g["f"], g["w"], pins, pose, more=0.015, bending=1.6, mass=0.45)
     P.under["p"] = keep
     return g, p, got
 
 
 SKIRT = (232, 58)
-OVERLAP = 0.30          # how far the left front goes over the right, in radians, on each side of the middle
+OVERLAP = 0.17          # how far the left front goes over the right, in radians, on each side of the middle
 
 
 def skirt(P, cut, pose):
@@ -96,9 +98,13 @@ def skirt(P, cut, pose):
     z = cut.belt - (cut.belt - cut.hem) * T
     top = cut.trunk.radius(A, np.full_like(A, cut.belt)) + PADDING + 0.004
     hips = cut.trunk.radius(A, np.maximum(z, cut.trunk.low)) + 0.026
-    r = np.maximum(top + 0.046 * T, hips * ease(T, 0, 0.2) + top * (1 - ease(T, 0, 0.2)))
+    # It is cut wide, and the width falls in folds: from the hips down, deeper toward the hem, none where the fronts lie flat.
+    B = A - np.pi / 2
+    width = 0.55 * np.sin(9 * B + 0.7) + 0.30 * np.sin(14 * B + 2.1) + 0.25 * np.sin(5 * B + 4.0)
+    calm = ease(np.abs(((A - front + np.pi) % (2 * np.pi)) - np.pi), OVERLAP + 0.05, OVERLAP + 0.45)
+    r = np.maximum(top + (0.058 + 0.026 * width * calm) * T, hips * ease(T, 0, 0.2) + top * (1 - ease(T, 0, 0.2)))
     # What lies over is a little farther out.
-    r += 0.009 * ease(A, front + 2 * np.pi - OVERLAP - 0.12, front + 2 * np.pi - OVERLAP + 0.05)
+    r += 0.012 * ease(A, front + 2 * np.pi - OVERLAP - 0.12, front + 2 * np.pi - OVERLAP + 0.05)
     p = np.stack([np.cos(A) * r, cut.trunk.middle(np.full_like(A, cut.belt)) + np.sin(A) * r, z], -1).reshape(-1, 3)
     f = grid(nu, nv, False)
     mid = ((A.reshape(-1)[f].mean(1) - np.pi / 2 + np.pi) % (2 * np.pi)) - np.pi
@@ -107,7 +113,7 @@ def skirt(P, cut, pose):
     w[:, P.at["pelvis"]] = 1
     pins = np.where(T.reshape(-1) < 0.04, 1.0, 0.0)
     g = dict(p=p, f=f, n=normals_of(p, f), w=w)
-    return g, p, P.hang("skirt", p, f, w, pins, pose, ease_out=0.020, more=0.0, bending=5.0, mass=0.6, frames=90)
+    return g, p, P.hang("skirt", p, f, w, pins, pose, ease_out=0.020, more=0.0, bending=1.8, mass=0.7, frames=90)
 
 
 CAPE = (200, 50)
@@ -115,7 +121,7 @@ LET_DOWN = 0.17
 
 
 def cape(P, cut, pose):
-    """A short cape over the shoulders, laid on the posed body; cut away over the right one, where the stock lies."""
+    """Half a cape, laid on the posed body: over the back and the left shoulder, and round only so far on the right as the stock leaves room."""
     nu, nv = CAPE
     J = P.J
     m = P.moves(pose)
@@ -133,8 +139,10 @@ def cape(P, cut, pose):
     md = np.where(np.ptp(md, 1)[:, None] > 180, np.where(md < 0, md + 360, md), md).mean(1)
     md = (md + 180) % 360 - 180
     tf = tm[f].mean(1)
-    # The open front is a hand broad at the hem; the piece over the right shoulder ends where the stock begins.
-    gone = ((md > -84) & (md < -10) & (tf > 0.27 + 0.05 * np.cos(np.radians((md + 47) * 2.2)))) | ((np.abs(md + 4) < 6 + 5 * tf) & (tf > 0.10))
+    # On the right it ends behind the arm, cut slanting so that no corner stands out; in front it ends a little left of the middle, rounded.
+    right = -100 - 34 * ease(tf, 0.30, 1.0)
+    left = 8 + 10 * tf + 24 * np.clip((tf - 0.72) / 0.28, 0, 1) ** 2
+    gone = (md > right) & (md < left) & (tf > 0.09)
     w = np.zeros((len(p), len(P.names)))
     w[:, P.at["spine_03"]] = 1
     g = largest(dict(p=p, f=f[~gone], n=normals_of(p, f), w=w))
@@ -143,7 +151,7 @@ def cape(P, cut, pose):
     arm = P.share(P.under["w"], *ARMS)
     keep = P.under["p"]
     P.under["p"] = cut.body() + P.under["n"] * (0.016 + 0.004 * arm)[:, None]
-    got = P.hang("cape", g["p"], g["f"], g["w"], pins, pose, ease_out=0.006, more=0.0, bending=9.0, mass=0.6, frames=85, still=True, lower=LET_DOWN, self_meet=True)
+    got = P.hang("cape", g["p"], g["f"], g["w"], pins, pose, ease_out=0.006, more=0.0, bending=5.0, mass=0.7, frames=85, still=True, lower=LET_DOWN, self_meet=True)
     P.under["p"] = keep
     return g, g["p"], got
 
@@ -154,5 +162,5 @@ if __name__ == "__main__":
     cut = Cut(P)
     pose = A[5] if len(A) > 5 else HOLD
     for piece in A[4].split(","):
-        g, start, got = globals()[piece](P, cut, pose)
+        g, start, got = globals()[piece](P, cut, POSES.get(pose, pose))
         np.savez_compressed(os.path.join(A[3], f"{P.who}-{piece}-{pose}.npz"), start=start, got=got, f=g["f"], w=four(g["w"]), under=g["p"], n=g["n"])
