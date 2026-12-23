@@ -29,9 +29,9 @@ public partial class BorderView : MeshInstance3D
         uniform float over = 0.0;
 
         void vertex() {
-            vec4 there = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
-            POSITION = PROJECTION_MATRIX * there;
+            POSITION = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
             if (over > 0.0) {
+                vec4 there = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
                 vec4 nearer = PROJECTION_MATRIX * vec4(there.xyz * max(1.0 - over / max(length(there.xyz), 0.01), 0.3), 1.0);
                 POSITION.z = nearer.z / nearer.w * POSITION.w;
             }

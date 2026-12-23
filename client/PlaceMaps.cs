@@ -15,6 +15,7 @@ internal sealed class PlaceMaps : IDisposable
     private readonly ImageTexture sunlit;
     private ImageTexture? marks;
     private ImageTexture? traces;
+    private ImageTexture? placeMarks;
     private ImageTexture? high;
     private (Vector2 Gone, float Take, float Here) clouds = (Vector2.Zero, 0, 1);
     private HighlandShade? hills;
@@ -71,6 +72,17 @@ internal sealed class PlaceMaps : IDisposable
 
         hills = ground;
         _ = Follow();
+    }
+
+    /// <summary>What has happened round something that is built on the match's ground besides the silo.</summary>
+    /// <param name="middle">Its middle.</param>
+    /// <param name="happened">As <see cref="HighlandMarks"/>' bytes.</param>
+    public void TakePlace(Vector2 middle, byte[] happened)
+    {
+        using var image = Image.CreateFromData(HighlandMarks.Size, HighlandMarks.Size, false, Image.Format.Rgba8, happened);
+        placeMarks = ImageTexture.CreateFromImage(image);
+        TellAll("place_marks", placeMarks);
+        TellAll("place_at", new Vector3(middle.X, middle.Y, 1));
     }
 
     /// <summary>Lets a material read them, now and when they change.</summary>
@@ -144,6 +156,7 @@ internal sealed class PlaceMaps : IDisposable
         sunlit.Dispose();
         marks?.Dispose();
         traces?.Dispose();
+        placeMarks?.Dispose();
         high?.Dispose();
     }
 
@@ -162,20 +175,30 @@ internal sealed class PlaceMaps : IDisposable
         }
 
         working = true;
-        (Vector3 Sun, bool IsWanted)? done = null;
-        while (done != asked && !isGone)
+        try
         {
-            done = asked;
-            var (sun, isWanted) = asked;
-            var way = isWanted ? sun : Vector3.Up;
-            var lit = await Task.Run(() => hills.Towards(way.X, way.Y, way.Z));
-            if (!isGone)
+            (Vector3 Sun, bool IsWanted)? done = null;
+            while (done != asked && !isGone)
             {
-                using var image = Image.CreateFromData(hills.Points, hills.Points, false, Image.Format.R8, lit);
-                sunlit.Update(image);
+                done = asked;
+                var (sun, isWanted) = asked;
+                var way = isWanted ? sun : Vector3.Up;
+                var lit = await Task.Run(() => hills.Towards(way.X, way.Y, way.Z));
+                if (!isGone)
+                {
+                    using var image = Image.CreateFromData(hills.Points, hills.Points, false, Image.Format.R8, lit);
+                    sunlit.Update(image);
+                }
             }
         }
-
-        working = false;
+        catch (Exception e)
+        {
+            // The hour before is what is seen, until the next is asked for.
+            GD.PrintErr($"highland: the hills' shadows could not be worked out: {e.GetType().Name}: {e.Message}");
+        }
+        finally
+        {
+            working = false;
+        }
     }
 }

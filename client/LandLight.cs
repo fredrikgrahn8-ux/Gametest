@@ -29,11 +29,25 @@ internal sealed class LandLight : IDisposable
     // So much of the night's colour is taken away.
     private const float NightPales = 0.25f;
 
+    // Light from the open land comes from the side that is turned from the sun, so high over the horizon: with the sun low it is the sky's there, and with the sun high the ground's.
+    private const float FillDegrees = 9;
+    private static readonly Color SkyFills = new(0.8f, 0.87f, 1);
+    private static readonly Color GroundFills = new(1, 0.92f, 0.78f);
+
+    /// <summary>
+    /// The engine's layer that people and things are drawn on, as everything is that says nothing else; and the one for the land and what grows on it, which gets none of the light that it throws back itself.
+    /// </summary>
+    public const uint ThingsLayer = 1;
+
+    /// <summary>See <see cref="ThingsLayer"/>.</summary>
+    public const uint LandLayer = 2;
+
     private readonly WorldEnvironment world;
     private readonly DirectionalLight3D sun;
     private readonly Camera3D camera;
     private readonly PlaceMaps maps;
     private readonly HighlandSky sky;
+    private readonly DirectionalLight3D fill = new() { Name = "Fill", ShadowEnabled = false, LightSpecular = 0, LightCullMask = ThingsLayer, SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly, Visible = false };
     private readonly Godot.Environment old;
     private readonly (float Far, float Reach, float Split1, float Split2, float Split3, float Bias, float NormalBias, float Blur, float Fade, float Dark, float Shine, bool Blend, DirectionalLight3D.ShadowMode Mode, DirectionalLight3D.SkyModeEnum Sky) before;
     private (double X, double Z) gone = (280, 500);
@@ -52,6 +66,7 @@ internal sealed class LandLight : IDisposable
             sun.DirectionalShadowFadeStart, sun.ShadowOpacity, sun.LightSpecular, sun.DirectionalShadowBlendSplits, sun.DirectionalShadowMode, sun.SkyMode);
         sky = new HighlandSky(parent, maps);
         sky.ShowClouds(false);
+        parent.AddChild(fill);
     }
 
     /// <summary>Whether it is the highland's light that is shown.</summary>
@@ -87,6 +102,7 @@ internal sealed class LandLight : IDisposable
         IsOn = quality is not null;
         world.Environment = IsOn ? sky.Air : old;
         sky.ShowClouds(IsOn);
+        fill.Visible = false;
         (shownSky, shownHills) = (null, null);
         if (quality is null)
         {
@@ -133,6 +149,7 @@ internal sealed class LandLight : IDisposable
             maps.Follow(toSun, true);
         }
 
+        ShowFill(hour, sun.Basis.Z, now);
         sky.Air.FogDensity = now.FogDensity;
         (energy, take) = (hour.SunEnergy * now.Sun, CloudsTake * (1 - sky.Night) * (1 - now.Overcast));
         sun.ShadowEnabled = hour.SunShines && now.Sun > 0.05f;
@@ -173,6 +190,7 @@ internal sealed class LandLight : IDisposable
             LightSettings.GiveBack(camera.GetViewport());
         }
 
+        fill.QueueFree();
         sky.Dispose();
     }
 
@@ -181,6 +199,21 @@ internal sealed class LandLight : IDisposable
     private static bool Changed(LandWeather one, LandWeather other) =>
         Math.Abs(one.Overcast - other.Overcast) > SkyEveryShare || Math.Abs(one.Wet - other.Wet) > SkyEveryShare || Math.Abs(one.Mist - other.Mist) > SkyEveryShare
         || Math.Abs(one.Rain - other.Rain) > SkyEveryShare || Math.Abs(one.Wind - other.Wind) > SkyEveryShare || Math.Abs(one.FogDensity - other.FogDensity) > 1e-6f;
+
+    /// <summary>The light that the open land gives back to who stands on it.</summary>
+    private void ShowFill(SkyLight hour, Vector3 toSun, LandWeather now)
+    {
+        fill.LightEnergy = now.Fill(hour.ElevationDegrees);
+        fill.Visible = fill.LightEnergy > 0;
+        if (!fill.Visible)
+        {
+            return;
+        }
+
+        fill.LightColor = SkyFills.Lerp(GroundFills, Math.Clamp(hour.ElevationDegrees / 40, 0, 1) * (1 - now.Overcast));
+        var away = new Vector2(toSun.X, toSun.Z).Normalized() * Mathf.Cos(Mathf.DegToRad(FillDegrees));
+        fill.Basis = Basis.LookingAt(new Vector3(away.X, -Mathf.Sin(Mathf.DegToRad(FillDegrees)), away.Y), Vector3.Up);
+    }
 
     private void ShowSky(SkyLight hour, Vector3 toSun, LandWeather now)
     {

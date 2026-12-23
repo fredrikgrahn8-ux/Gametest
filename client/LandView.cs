@@ -26,7 +26,6 @@ internal sealed partial class LandView : Node3D
     private const float HalfWorldMetres = 2_000;
 
     private readonly CancellationTokenSource closed = new();
-    private readonly LandLook asked;
     private GroundView ground = null!;
     private Camera3D camera = null!;
     private WorldEnvironment world = null!;
@@ -42,6 +41,7 @@ internal sealed partial class LandView : Node3D
     private LandPlants? plants;
     private LandAir? air;
     private LandThings? things;
+    private Func<HighlandField, IReadOnlyList<LandPlace>>? built;
     private readonly LandClothes clothes = new();
     private SiloState silo = SiloState.Closed;
     private IReadOnlyList<Resource> read = [];
@@ -51,6 +51,7 @@ internal sealed partial class LandView : Node3D
     private double waited;
     private double watched;
     private double longest;
+    private bool prepares;
 
     /// <summary>For Godot, which wants every node to have a constructor without parameters.</summary>
     public LandView()
@@ -59,7 +60,7 @@ internal sealed partial class LandView : Node3D
     }
 
     /// <summary>The highland in this look, once the ground is there.</summary>
-    public LandView(LandLook look) => (asked, Look, Name) = (look, look, "Land");
+    public LandView(LandLook look) => (Look, Name) = (look, "Land");
 
     /// <summary>The look that is wanted; it is what is seen when <see cref="IsShown"/> says so.</summary>
     public LandLook Look { get; private set; }
@@ -82,6 +83,12 @@ internal sealed partial class LandView : Node3D
 
     /// <summary>And what the match draws on the ground, which is to be seen where grass grows too.</summary>
     public void Meet(TraceView traces, BorderView border) => lying = (traces, border);
+
+    /// <summary>
+    /// And what is built on its ground besides the silo: grass, gravel and stones keep out of it, and the ground shows what has happened round it. Called once, before the ground is there.
+    /// </summary>
+    /// <param name="places">Gives the places from the land's own fields of chance; it is asked once, beside the frames.</param>
+    public void Leave(Func<HighlandField, IReadOnlyList<LandPlace>> places) => built = places;
 
     /// <summary>Everything made for it goes with it, also what is on its way.</summary>
     public override void _ExitTree()
@@ -114,7 +121,8 @@ internal sealed partial class LandView : Node3D
     public async Task GroundIsThere(byte[] heights)
     {
         this.heights = heights;
-        if (asked != LandLook.Old)
+        // F4 may have been pressed already.
+        if (Look != LandLook.Old)
         {
             await Prepare();
         }
@@ -199,19 +207,20 @@ internal sealed partial class LandView : Node3D
 
         // The camera goes round the own player.
         light!.Follow(people[0].Position + (LooksAtMetres * Vector3.Up), delta);
-        plants.Part(surface!.Shade(people.Where(p => p.Visible).Select(p => new StandsOn(p.Position, 0.42f, 0.55f))));
+        plants.Part(surface!.Shade(people.Where(p => p.Visible).Select(p => new StandsOn(p.Position, 0.42f, 0.55f)), camera.GlobalPosition));
         things!.Follow();
-        air!.Follow(camera.GlobalPosition, pixel);
+        air!.Follow(camera.GlobalPosition, pixel, light.IsStill ? 0 : delta);
         clothes.Dress(people);
     }
 
     private async Task Prepare()
     {
-        if (heights is null || work is not null)
+        if (heights is null || work is not null || prepares)
         {
             return;
         }
 
+        prepares = true;
         var given = closed.Token;
         try
         {
@@ -222,7 +231,7 @@ internal sealed partial class LandView : Node3D
                 () =>
                 {
                     var field = new HighlandField(LandWork.Seed);
-                    return (field, LandWork.Of(bytes, step, west, field, given));
+                    return (field, LandWork.Of(bytes, step, west, field, built?.Invoke(field) ?? [], given));
                 }, given);
             read = await PlaceRocks.Read(GetTree(), given);
             var (made, all) = await working;
@@ -237,6 +246,11 @@ internal sealed partial class LandView : Node3D
             maps.TellAll("land", new Vector3((float)land.Middle, (float)land.Middle, (float)land.Half));
             maps.TellAll("stead", new Vector2((float)LandWay.Silo.X, (float)LandWay.Silo.Z));
             maps.Take(work.Marks, work.Traces, work.Hills, land.Heights);
+            if (work.Place is { } place)
+            {
+                maps.TakePlace(new Vector2((float)place.Middle.X, (float)place.Middle.Z), place.Marks);
+            }
+
             light = new LandLight(this, world, sun, camera, maps);
             surface = new LandSurface(this, ground, work, maps);
             GD.Print(string.Create(CultureInfo.InvariantCulture, $"match: the highland was worked out in {clock.Elapsed.TotalSeconds:0.0} s"));
@@ -251,6 +265,10 @@ internal sealed partial class LandView : Node3D
             // The old look stays, and the game with it.
             GD.PrintErr($"match: the highland could not be made: {e.GetType().Name}: {e.Message}");
             Look = LandLook.Old;
+        }
+        finally
+        {
+            prepares = false;
         }
     }
 

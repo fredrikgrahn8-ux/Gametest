@@ -136,6 +136,10 @@ void fragment() {
 	mark.g *= burnt_here;
 	// Beyond the map nothing has happened: else its outermost points would be drawn out to the horizon.
 	mark *= step(max(abs(by.x), abs(by.y)), MARKS_METRES - 0.2);
+#ifdef LAND
+	vec2 from_place = at.xz - place_at.xy;
+	mark = max(mark, textureLod(place_marks, from_place / (2.0 * MARKS_METRES) + 0.5, 0.0) * marked * place_at.z * step(max(abs(from_place.x), abs(from_place.y)), MARKS_METRES - 0.2));
+#endif
 	vec3 right = dFdx(at);
 	vec3 down = dFdy(at);
 	vec2 slopes = vec2(dFdx(mark.r), dFdy(mark.r));

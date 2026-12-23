@@ -54,7 +54,7 @@ internal sealed class LandThings : IDisposable
         soot = new SiloSoot(work.Soot);
         bankForm = MeshAdapter.ToArrayMesh(work.Banks);
         debrisForm = MeshAdapter.ToArrayMesh(work.Debris.Mesh, work.Debris.Colours);
-        stead.AddChild(new MeshInstance3D { Name = "Banks", Mesh = bankForm, MaterialOverride = surface.Gathered, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        stead.AddChild(new MeshInstance3D { Name = "Banks", Mesh = bankForm, MaterialOverride = surface.Gathered, Layers = LandLight.LandLayer, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         debris = new MeshInstance3D { Name = "Debris", Mesh = debrisForm, MaterialOverride = metal, VisibilityRangeEnd = 60, Visible = false };
         stead.AddChild(debris);
         node.AddChild(stead);
@@ -141,7 +141,8 @@ internal sealed class LandThings : IDisposable
             post.GetNodeOrNull("Form")?.Free();
         }
 
-        foreach (var lamp in lamps.Values)
+        // A post that is gone took its lamp with it.
+        foreach (var lamp in lamps.Values.Where(l => GodotObject.IsInstanceValid(l)))
         {
             lamp.Free();
         }
@@ -275,9 +276,16 @@ internal sealed class LandThings : IDisposable
         try
         {
             var surfaces = await Working(() => new ThingForm(SiloForm.Build(state), SiloForm.WearPlaces(state), SiloForm.Scorched(state), given));
-            if (surfaces is null || given.IsCancellationRequested)
+            if (given.IsCancellationRequested)
             {
                 surfaces?.Dispose();
+                return;
+            }
+
+            if (surfaces is null)
+            {
+                // The form of another state would tell what is not so. The box does not, and the next state is tried again.
+                TakeSilo();
                 return;
             }
 
@@ -288,8 +296,7 @@ internal sealed class LandThings : IDisposable
                 soot.AddTo(form);
             }
 
-            shown?.Node.Free();
-            shown?.Surfaces.Dispose();
+            TakeSilo();
             stead.AddChild(form);
             shown = (state, form, surfaces);
             silo.Box.Layers = Hidden;
@@ -299,6 +306,16 @@ internal sealed class LandThings : IDisposable
         {
             // Another state was told meanwhile, or the match was left.
         }
+    }
+
+    /// <summary>The match's own box is what is seen of the silo.</summary>
+    private void TakeSilo()
+    {
+        shown?.Node.Free();
+        shown?.Surfaces.Dispose();
+        shown = null;
+        silo.Box.Layers = Seen;
+        debris.Visible = false;
     }
 
     private void GiveUp()

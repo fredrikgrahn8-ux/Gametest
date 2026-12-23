@@ -189,12 +189,20 @@ internal sealed class LandPlants : IDisposable
             {
                 // The match was left meanwhile.
             }
+            catch (Exception e)
+            {
+                // The ground is bare there, and the game goes on.
+                GD.PrintErr($"match: what grows could not be worked out: {Causes(e)}");
+            }
             finally
             {
                 Interlocked.Decrement(ref working);
             }
         }, CancellationToken.None);
     }
+
+    private static string Causes(Exception e) =>
+        string.Join("; ", (e is AggregateException all ? all.Flatten().InnerExceptions : [e]).Select(one => $"{one.GetType().Name}: {one.Message}").Distinct());
 
     private IEnumerable<Sown> Sow(Kind kind, (int East, int North) cell)
     {
@@ -227,8 +235,8 @@ internal sealed class LandPlants : IDisposable
         var clock = System.Diagnostics.Stopwatch.StartNew();
         while ((hurries || clock.Elapsed.TotalMilliseconds < PutsInMs) && done.TryDequeue(out var next))
         {
-            // It may have been left behind while it was made.
-            if (cells[next.Kind].There.Contains(next.Cell))
+            // It may have been left behind while it was made, or be there already.
+            if (cells[next.Kind].Take(next.Cell))
             {
                 there[(next.Kind, next.Cell.East, next.Cell.North)] = [.. next.Sown.Select(s => Put(next.Kind, s))];
             }
@@ -250,7 +258,7 @@ internal sealed class LandPlants : IDisposable
         mesh.Buffer = sown.Numbers;
         var instance = new MultiMeshInstance3D
         {
-            Multimesh = mesh, MaterialOverride = kind switch { Kind.Short => shortGrass, Kind.Tall => tallGrass, Kind.Pebbles => pebbles, _ => stones },
+            Multimesh = mesh, Layers = LandLight.LandLayer, MaterialOverride = kind switch { Kind.Short => shortGrass, Kind.Tall => tallGrass, Kind.Pebbles => pebbles, _ => stones },
             CastShadow = sown.IsBig ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off,
         };
         if (kind == Kind.Stones)

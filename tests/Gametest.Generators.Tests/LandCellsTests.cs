@@ -36,6 +36,22 @@ public class LandCellsTests
         Assert.Empty(go);
     }
 
+    /// <summary>One looks back before the first answer is in: both answers come, and what is put there twice is never taken away again.</summary>
+    [Fact]
+    public void ACellThatGoesAndComesBackWhileItIsMadeIsPutInOnce()
+    {
+        var cells = new LandCells(4, 30);
+        var cell = cells.Follow(0, 0).Come[0];
+        Assert.Contains(cell, cells.Follow(500, 0).Go);
+        Assert.False(cells.Take(cell));
+        Assert.Contains(cell, cells.Follow(0, 0).Come);
+        Assert.True(cells.Take(cell));
+        Assert.False(cells.Take(cell));
+        Assert.Contains(cell, cells.Follow(500, 0).Go);
+        cells.Follow(0, 0);
+        Assert.True(cells.Take(cell));
+    }
+
     [Fact]
     public void WhatIsFarBehindGoes()
     {

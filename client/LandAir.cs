@@ -13,6 +13,10 @@ internal sealed class LandAir : IDisposable
     private const float MistCell = 2.3f;
     private const int MistRings = 60;
 
+    // The side of the box that the drops come round in again, and how far a wind of 1 carries them in a second: the shader's own.
+    private const float DropsBox = 16;
+    private static readonly Vector2 DropsDrift = new(0.92f * 1.5f, 0.39f * 1.5f);
+
     // The two triangles of a square.
     private static readonly int[] Corners = [0, 1, 2, 1, 3, 2];
 
@@ -27,6 +31,8 @@ internal sealed class LandAir : IDisposable
     private readonly MeshInstance3D falling;
     private readonly MeshInstance3D lying;
     private readonly List<MeshInstance3D> veils = [];
+    private Vector2 carried;
+    private float wind;
 
     /// <summary>The air, clear until it is told something else.</summary>
     /// <param name="parent">The match.</param>
@@ -58,17 +64,20 @@ internal sealed class LandAir : IDisposable
             material.SetShaderParameter("light_in", haze);
         }
 
-        rain.SetShaderParameter("windy", weather.Wind);
+        wind = weather.Wind;
+        rain.SetShaderParameter("windy", wind);
     }
 
-    /// <summary>All of it goes with the camera.</summary>
-    public void Follow(Vector3 camera, float pixelMetres)
+    /// <summary>All of it goes with the camera, and the drops with the wind.</summary>
+    public void Follow(Vector3 camera, float pixelMetres, double delta)
     {
+        carried = (carried + (wind * (float)delta * DropsDrift)).PosMod(DropsBox);
         falling.Position = camera;
         veils.ForEach(v => v.Position = camera + new Vector3(0, 40, 0));
         // By whole cells of the ground's own grid, or the sheet would be seen to crawl over it.
         lying.Position = new Vector3(Mathf.Round(camera.X / MistCell) * MistCell, 0, Mathf.Round(camera.Z / MistCell) * MistCell);
         rain.SetShaderParameter("pixel", pixelMetres);
+        rain.SetShaderParameter("carried", carried);
     }
 
     public void Dispose()
