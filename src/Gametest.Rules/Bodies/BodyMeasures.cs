@@ -19,6 +19,12 @@ public sealed record BodyMeasures
     /// <summary>The palm's skin from the wrist; the third is under the middle of the hand.</summary>
     public required IReadOnlyList<Vector3> Palm { get; init; }
 
+    /// <summary>
+    /// Where on the right palm the grip lies, from the middle of the hand: toward the thumb, so that the hand is low on it and three fingers are under the guard; and toward
+    /// the fingers, or away from them where the forefinger is short and the hand must be farther round for it to reach before the trigger.
+    /// </summary>
+    public required Vector3 RightHolds { get; init; }
+
     /// <summary>From the bone to the skin of each finger's inside, the thumb's first.</summary>
     public required IReadOnlyList<float> Fingers { get; init; }
 
@@ -77,6 +83,7 @@ public sealed record BodyMeasures
         return new BodyMeasures
         {
             Palm = [.. Rows(said.Palm, PalmPoints, "palm").Select(p => At(p, "palm"))],
+            RightHolds = At(said.RightHolds, "rightHolds"),
             Fingers = Row(said.Fingers, FingerCount, "fingers"),
             Glove = said.Glove ?? throw Missing("glove"),
             RightEye = At(said.RightEye, "rightEye"),
@@ -104,7 +111,7 @@ public sealed record BodyMeasures
     private static InvalidDataException Missing(string name) => new($"a body's file does not say its {name}");
 
     private sealed record Said(
-        float[][]? Palm, float[]? Fingers, float? Glove, float[]? RightEye, float[]? ShoulderSlope, float[][]? Cheek, float[]? TriggerFrom, float[]? TriggerTo, float[]? ThumbBends,
+        float[][]? Palm, float[]? RightHolds, float[]? Fingers, float? Glove, float[]? RightEye, float[]? ShoulderSlope, float[][]? Cheek, float[]? TriggerFrom, float[]? TriggerTo, float[]? ThumbBends,
         SaidChest? Chest, double ArmMetres = 0.495, double LegRatio = 1, double SprintStride = 1, float LidTurn = 0);
 
     private sealed record SaidChest(float Aside, float Up, float[][]? Forward);

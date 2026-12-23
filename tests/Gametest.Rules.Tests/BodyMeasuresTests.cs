@@ -19,6 +19,7 @@ public class BodyMeasuresTests
                 new Vector3(0.015f, 0.065f, 0.031f), new Vector3(0f, 0.045f, 0.03f),
             ],
             today.Palm);
+        Assert.Equal(new Vector3(0.01f, 0, 0), today.RightHolds);
         Assert.Equal([0.0105f, 0.009f, 0.009f, 0.0085f, 0.008f], today.Fingers);
         Assert.Equal(BitConverter.SingleToInt32Bits(0.0025f), BitConverter.SingleToInt32Bits(today.Glove));
         Assert.Equal(new Vector3(-0.034f, 0.1f, 0.095f), today.RightEye);

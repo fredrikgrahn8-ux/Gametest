@@ -21,8 +21,6 @@ internal sealed class HandShape
     /// <summary>The forefinger's.</summary>
     public const int Forefinger = 1;
 
-    // The right palm holds a little nearer the thumb, so that the hand is lower on the grip and all three fingers under the guard.
-    private const float RightHolds = 0.01f;
     private static readonly float[] Open = [-0.15f, 0f, 0f];
     private static readonly float[] Limits = [1.55f, 1.75f, 1.1f];
 
@@ -84,7 +82,7 @@ internal sealed class HandShape
     private Num.Vector3 Palm => measures.Palm[2];
 
     /// <summary>The palm's middle, from the wrist in the hand's own directions.</summary>
-    public Num.Vector3 PalmMiddle => Sided(thumbSide > 0 ? Palm + (RightHolds * Num.Vector3.UnitX) : Palm);
+    public Num.Vector3 PalmMiddle => Sided(thumbSide > 0 ? Palm + measures.RightHolds : Palm);
 
     /// <summary>Which way the thumb points when it is straight, in the hand's own directions for a right hand.</summary>
     public Vector3 ThumbAlong => ToGodot(Sided(along[Thumb]));
