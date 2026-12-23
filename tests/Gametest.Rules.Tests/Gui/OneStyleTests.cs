@@ -3,122 +3,185 @@ using System.Text.RegularExpressions;
 namespace Gametest.Rules.Tests.Gui;
 
 /// <summary>
-/// The third of the four locks: how the interface looks stands in <c>client/Gui/GuiStyle.cs</c> and nowhere else. It is
-/// not a list of what is forbidden, which always leaks, but of the few places that are allowed: every line of another
-/// file that makes something to look at is counted, and each file has the number it has today. A new file has 0. A
-/// number may only be made smaller.
+/// The third of the four locks: how the interface looks stands in <c>client/Gui/GuiStyle.cs</c> and nowhere else. For the
+/// other files in that folder this says what is allowed, and all else is red. For the rest of the client, which is older
+/// than the style, each file has a count of the places that make interface: it may fall and not rise. It stops habit, not
+/// intent: a look fetched by uid, spelt with escapes or handed over as text from another project is for a reviewer to see.
 /// </summary>
 public partial class OneStyleTests
 {
     private const string Gui = "Gui/";
     private const string StyleFile = Gui + "GuiStyle.cs";
+    private const string DrawingFile = Gui + "GuiView.cs";
 
-    // In client/Gui: the view draws with the style's colours and sizes; the bench has its own buttons and stills.
-    private static readonly Dictionary<string, int> InTheInterface = new(StringComparer.Ordinal)
+    // What may be made with "new" in the interface's folder: a bare surface to draw on, a place, a list, and its own parts.
+    private static readonly HashSet<string> MayBeMade = new(StringComparer.Ordinal)
     {
-        [Gui + "GuiView.cs"] = 15,
-        [Gui + "GuiBackdrop.cs"] = 3,
-        [Gui + "GuiBench.cs"] = 3,
-        [Gui + "GuiCheck.cs"] = 3,
+        "Control", "SubViewport", "BackBufferCopy",
+        "Vector2", "Rect2", "List", "Dictionary", "HashSet",
+        "GuiLayout", "GuiSizes", "Shown", "WordsMark", "KeyMark", "LineMark", "DotMark", "ArrowMark", "CornerMark",
     };
 
-    // The rest of the client: today's lines and the test benches, which are older than the style. Match.cs has four more
-    // than on main at 23 December 2026, for the line of the silo's hold (#119), which was on its way in then.
-    private static readonly Dictionary<string, int> InTheRest = new(StringComparer.Ordinal)
+    // The one exception: the bench's own tools and the measuring, with buttons and lists of the engine's. They are never on
+    // the screen in a match, which OnlyTheBenchHasTheBenchsTools asks. The last ones come with the visual drafts.
+    private static readonly HashSet<string> TheBenchsOwn = new(StringComparer.Ordinal)
+    {
+        "Bench.cs", Gui + "GuiBench.cs", Gui + "GuiBackdrop.cs", Gui + "GuiCheck.cs",
+        "TargetView.cs", "TargetPages.cs", "ThingsView.cs", "HandsView.cs", "FamilyView.cs", "PlaceView.cs", "PlaceControls.cs", "PlaceLayers.cs",
+        "MixPickers.cs", "MixLine.cs", "WearSlider.cs", "WearRow.cs", "PictureNotes.cs",
+    };
+
+    // The rest of the client, with the most places each may have; a file that is not here has none. Match.cs has room for
+    // four more than on main at 23 December 2026, for the line of the silo's hold (#119), which was on its way in then.
+    private static readonly Dictionary<string, int> AtMost = new(StringComparer.Ordinal)
     {
         ["Match.cs"] = 72,
         ["Match.tscn"] = 1,
-        ["StartMenu.tscn"] = 12,
-        ["Bench.cs"] = 12,
+        ["StartMenu.tscn"] = 19,
         ["RendererTest.tscn"] = 5,
-        ["WalkGround.tscn"] = 3,
+        ["WalkGround.tscn"] = 7,
         ["CoarseView.cs"] = 1,
         ["CrateView.cs"] = 1,
         ["SiloView.cs"] = 1,
     };
 
-    // The twelve that the review of 22 December 2026 got through the first lock, and some more.
+    // The ways that got through the two locks before this one, and some more; each in a file of its own.
     [Theory]
-    [InlineData("Gui/Own.cs", "label.Modulate = new(1f, 0f, 0.8f);")]
+    [InlineData("Gui/Own.cs", "AddChild(new Line2D { DefaultColor = new(1f, 0f, 0.8f), Width = 17 });")]
+    [InlineData("Gui/Own.cs", "line.DefaultColor = tone;")]
+    [InlineData("Gui/Own.cs", """button.Set("modulate", "lime");""")]
+    [InlineData("Gui/Own.cs", """button.Set("theme_override_font_sizes/font_size", size);""")]
+    [InlineData("Gui/Own.cs", """AddChild(new Button { Text = "HELLO" });""")]
+    [InlineData("Gui/Own.cs", "private readonly ProgressBar bar = new();")]
+    [InlineData("Gui/Own.cs", "AddChild(new Sprite2D());")]
+    [InlineData("Gui/Own.cs", """picture.Texture = GD.Load<Texture2D>("res://own.png");""")]
+    [InlineData("Gui/Own.cs", "const float Wide = 73;")]
+    [InlineData("Gui/Own.cs", "KeyBox.BgColor = new(1f, 0f, 1f);")]
+    [InlineData("Gui/Own.cs", "label.Modulate = new(1f, 0f, 0f);")]
     [InlineData("Gui/Own.cs", "SelfModulate = new Godot.Color(0f, 1f, 0f);")]
-    [InlineData("Gui/Own.cs", """label.AddThemeColorOverride("font_color", new(0.2f, 1f, 0.2f));""")]
     [InlineData("Gui/Own.cs", """label.AddThemeStyleboxOverride("normal", box);""")]
-    [InlineData("Gui/Own.cs", "DrawRect(box, GuiStyle.Of(GuiTone.Now), false, 6);")]
-    [InlineData("Gui/Own.cs", "var own = GuiStyle.Of(GuiTone.White) with { R = 0.1f, G = 0.9f };")]
-    [InlineData("Gui/Own.cs", """DrawString(font, at, "HELLO", HorizontalAlignment.Left, -1, 73);""")]
-    [InlineData("Gui/Own.cs", "AddChild(new ColorRect { Color = new(0f, 0.4f, 1f) });")]
-    [InlineData("Gui/Own.cs", """AddChild(new Label { Text = "HELLO" });""")]
-    [InlineData("Gui/Own.tscn", """[node name="Own" type="Panel"]""")]
+    [InlineData("Gui/Own.cs", "DrawRect(box, GuiStyle.Of(GuiTone.Now));")]
+    [InlineData("Gui/Own.cs", "layer.DrawColoredPolygon(points, tone);")]
+    [InlineData("Gui/Own.cs", "var own = GuiStyle.Of(GuiTone.White) with { R = 0, G = 1 };")]
+    [InlineData("Gui/Own.cs", "AddChild(new ColorRect());")]
+    [InlineData("Gui/Own.cs", "var font = ThemeDB.FallbackFont;")]
+    [InlineData("Gui/Own.cs", "var c = Colors.White;")]
+    [InlineData("Gui/Own.cs", "layer.Material = own;")]
+    [InlineData("Gui/Own.cs", """var shader = new Shader { Code = "" };""")]
+    [InlineData("Gui/Own.tscn", "")]
     [InlineData("Gui/Own.gdshader", "COLOR.r = 1.0;")]
+    [InlineData("Gui/Own.tres", "")]
+    [InlineData("Gui/GuiView.cs", "ink.DrawRect(box, GuiStyle.Of(GuiTone.Now), false, 6);")]
+    [InlineData("Gui/GuiLayout.cs", "var wide = height * 0.7f;")]
     [InlineData("Hud.cs", """label.AddThemeFontSizeOverride("font_size", 71);""")]
     [InlineData("Hud.cs", "var box = new StyleBoxFlat();")]
+    [InlineData("Hud.cs", "AddChild(new Button());")]
+    [InlineData("Hud.cs", "private readonly ProgressBar bar = new();")]
+    [InlineData("Hud.cs", "AddChild(new Line2D { Width = 17 });")]
+    [InlineData("Hud.cs", "AddChild(new Sprite2D());")]
+    [InlineData("Hud.cs", """button.Set("modulate", "lime");""")]
     [InlineData("Hud.tscn", "modulate = Color(1, 0, 0.8, 1)")]
-    [InlineData("Gui/Own.tres", "")]
-    [InlineData("Gui/Own.cs", "var font = ThemeDB.FallbackFont;")]
-    [InlineData("Gui/Own.cs", """var font = GD.Load<Font>("res://fonts/Other.ttf");""")]
-    [InlineData("Gui/Own.cs", "var c = Colors.White;")]
-    [InlineData("Gui/Own.cs", """var c = "#ff6a2a";""")]
-    [InlineData("Gui/Own.cs", """var shader = new Shader { Code = "" };""")]
-    [InlineData("Gui/Own.cs", "layer.DrawColoredPolygon(points, tone);")]
-    public void AStyleOfItsOwnIsFound(string file, string line) => Assert.True(Places(file, line) > Allowed(file), line);
-
-    // The same in a file that is allowed some: one more is one too many, and a number is the style's to give.
-    [Theory]
-    [InlineData("Gui/GuiView.cs", "ink.DrawRect(box, GuiStyle.Of(GuiTone.Now), false, 6);")]
-    [InlineData("Gui/GuiView.cs", "var own = colour with { G = 0.9f };")]
-    [InlineData("Gui/GuiLayout.cs", "var x = box.Position.X + 40;")]
-    [InlineData("Gui/GuiLayout.cs", "var pixels = 73;")]
-    [InlineData("Gui/GuiLayout.cs", "var wide = height * 0.7f;")]
-    [InlineData("Gui/GuiBench.cs", """row.AddChild(new Label { Text = "HELLO" });""")]
-    [InlineData("Match.cs", """line.AddThemeColorOverride("font_color", c); line.Modulate = c; line.SelfModulate = c; new Label(); new Label();""")]
-    public void OneMoreIsOneTooMany(string file, string line) => Assert.True(Places(file, Read(file) + "\n" + line) > Allowed(file), line);
+    [InlineData("Hud.tscn", """[node name="Own" type="Line2D" parent="."]""")]
+    public void AStyleOfItsOwnIsFound(string file, string line) => Assert.NotNull(Wrong(file, line));
 
     [Theory]
-    [InlineData("Gui/GuiLayout.cs", "var middle = y + (sizes.LineOf(GuiText.Small) * (i + 0.5f));")]
-    [InlineData("Gui/GuiLayout.cs", "// Orange is the style's: new Color(1, 1, 1) here is a breach, and so is 40.")]
-    [InlineData("Gui/GuiLayout.cs", "marks.Add(new LineMark(part, name, box, GuiTone.White));")]
+    [InlineData("Gui/GuiLayout.cs", "var middle = y + (sizes.LineOf(GuiText.Small) * (i + 0.5f)); // 40 and new Color(1, 1, 1)")]
+    [InlineData("Gui/GuiLayout.cs", """marks.Add(new LineMark(part, "line 40", box, GuiTone.White));""")]
+    [InlineData("Gui/Own.cs", "layer.Material = GuiStyle.ShadowMaterial(sizes);")]
+    [InlineData("Gui/GuiView.cs", "ink.DrawRect(box, GuiStyle.Of(GuiTone.Now));")]
+    [InlineData("HandsView.cs", "AddChild(new Button());")]
     [InlineData("Own.cs", "material.AlbedoColor = new Color(0.4f, 0.4f, 0.4f);")]
-    public void WhatAsksTheStyleAndWhatIsNoInterfaceAreLeftAlone(string file, string line) => Assert.Equal(0, Places(file, line));
+    public void WhatAsksTheStyleAndWhatIsNoInterfaceIsLeftAlone(string file, string line) => Assert.Null(Wrong(file, line));
+
+    // A file may have what it has, and less; a line more than its number is red, and says where and what to do.
+    [Fact]
+    public void ANumberMayFallAndNotRise()
+    {
+        string Lines(int count) => string.Join('\n', Enumerable.Repeat("line.SelfModulate = c;", count));
+        Assert.Null(Wrong("Match.cs", Lines(AtMost["Match.cs"])));
+        Assert.Null(Wrong("Match.cs", Lines(3)));
+        var told = Wrong("Match.cs", Lines(AtMost["Match.cs"] + 1));
+        Assert.Contains("Match.cs has 73 places that make interface, and at most 72 are allowed", told, StringComparison.Ordinal);
+        Assert.Contains("ask GuiStyle", Wrong(Gui + "Own.cs", "\nvar a = new Button();"), StringComparison.Ordinal);
+        Assert.Contains("client/Gui/Own.cs, line 2: \"new Button\"", Wrong(Gui + "Own.cs", "\nvar a = new Button();"), StringComparison.Ordinal);
+    }
 
     [Fact]
-    public void NoFileHasMoreThanItHasToday()
+    public void TheClientHasOneStyle()
     {
         var files = Files().ToList();
-        Assert.Contains(StyleFile, files);
-        Assert.Contains(Gui + "GuiLayout.cs", files);
-        Assert.Contains("Match.cs", files);
-        Assert.Empty(files
-            .Where(f => f != StyleFile)
-            .Select(f => (File: f, Places: Places(f, Read(f)), Allowed: Allowed(f)))
-            .Where(f => f.Places > f.Allowed)
-            .Select(f => $"{f.File}: {f.Places} places that make something to look at, and {f.Allowed} are allowed"));
+        Assert.Superset(new HashSet<string> { StyleFile, DrawingFile, Gui + "GuiLayout.cs", "Match.cs" }, files.ToHashSet());
+        var wrong = files.Select(f => Wrong(f, Read(f))).OfType<string>().ToList();
+        if (wrong.Count > 0)
+        {
+            Assert.Fail(string.Join('\n', wrong));
+        }
     }
 
-    // A number that is higher than it need be leaves room for one more.
     [Fact]
-    public void TheNumbersOfTheInterfaceAreExact() =>
-        Assert.All(InTheInterface, f => Assert.Equal(f.Value, Places(f.Key, Read(f.Key))));
-
-    private static int Allowed(string file) => InTheInterface.GetValueOrDefault(file, InTheRest.GetValueOrDefault(file));
-
-    // How many places in a file make something to look at. Comments do not count.
-    private static int Places(string file, string text)
+    public void OnlyTheBenchHasTheBenchsTools()
     {
-        var lines = text.Split('\n').Select(l => Comment().Replace(l, string.Empty)).ToList();
-        if (!file.StartsWith(Gui, StringComparison.Ordinal))
-        {
-            return lines.Sum(l => InterfaceInTheRest().Count(l));
-        }
-
-        // Only C# is allowed there: a scene, a theme or a shader would be a second place for the style.
-        if (!file.EndsWith(".cs", StringComparison.Ordinal))
-        {
-            return 1 + lines.Count;
-        }
-
-        var numbers = file is Gui + "GuiView.cs" or Gui + "GuiLayout.cs" ? lines.Sum(l => Numbers().Count(l)) : 0;
-        return numbers + lines.Sum(l => Style().Count(l));
+        var tools = new Regex($@"\b(?:{string.Join('|', TheBenchsOwn.Where(f => f != "Bench.cs").Select(Path.GetFileNameWithoutExtension))})\b");
+        Assert.All(["Match.cs", "Match.tscn", "Player.cs", "StartMenu.cs", StyleFile, DrawingFile], f => Assert.DoesNotMatch(tools, Code(Read(f))));
     }
+
+    // What is wrong in a file and what to do about it, or null.
+    private static string? Wrong(string file, string text)
+    {
+        if (file == StyleFile || TheBenchsOwn.Contains(file))
+        {
+            return null;
+        }
+
+        var lines = text.Split('\n');
+        if (file.StartsWith(Gui, StringComparison.Ordinal))
+        {
+            var found = file.EndsWith(".cs", StringComparison.Ordinal)
+                ? lines.SelectMany((l, i) => InTheInterface(file, l).Select(w => $"client/{file}, line {i + 1}: \"{w.What}\". {w.Allowed}")).ToList()
+                : [$"client/{file}: only C# is allowed in client/Gui. A scene, a theme or a shader would be a second place for the style: ask GuiStyle, and draw it in GuiView."];
+            return found.Count == 0 ? null : string.Join('\n', found);
+        }
+
+        var at = lines.SelectMany((l, i) => MakesInterface().Matches(NoComment(l)).Select(_ => i + 1)).ToList();
+        var most = AtMost.GetValueOrDefault(file);
+        return at.Count <= most ? null
+            : $"client/{file} has {at.Count} places that make interface, and at most {most} are allowed (lines {string.Join(", ", at)}). "
+            + "Say it through GuiNow and GuiView instead, which ask GuiStyle how it looks. A tool for the bench is named in TheBenchsOwn.";
+    }
+
+    private static IEnumerable<(string What, string Allowed)> InTheInterface(string file, string line)
+    {
+        var code = Code(line);
+        foreach (var made in Made().Matches(code).Where(m => !MayBeMade.Contains(m.Groups["type"].Value)))
+        {
+            yield return (made.Value, "Only these are made here: " + string.Join(", ", MayBeMade) + ". For anything with a look, ask GuiStyle.");
+        }
+
+        foreach (Match look in Looks().Matches(code))
+        {
+            yield return (look.Value, "Colours, typefaces, boxes and materials are GuiStyle's: ask GuiStyle for a tone (GuiStyle.Of) or a text (GuiText).");
+        }
+
+        foreach (Match named in ByName().Matches(code))
+        {
+            yield return (named.Value, "Nothing is set or fetched by its name in text here: set the property itself, and ask GuiStyle for what it should be.");
+        }
+
+        foreach (Match number in Numbers().Matches(code))
+        {
+            yield return (number.Value, "Only 0, 0.5, 1 and 2 are written here. A size or a strength is GuiStyle's: ask GuiStyle or GuiSizes, or give it a name there.");
+        }
+
+        if (file != DrawingFile && Draws().Match(code) is { Success: true } draws)
+        {
+            yield return (draws.Value, "Only GuiView draws: add a mark in GuiLayout, and ask GuiStyle for its tone.");
+        }
+    }
+
+    private static string NoComment(string line) => Comment().Replace(line, string.Empty);
+
+    // Without comments, and with every text empty.
+    private static string Code(string text) => string.Join('\n', text.Split('\n').Select(l => Texts().Replace(NoComment(l), "\"\"")));
 
     private static IEnumerable<string> Files()
     {
@@ -149,15 +212,27 @@ public partial class OneStyleTests
     [GeneratedRegex(@"(^|\s)//.*$")]
     private static partial Regex Comment();
 
-    // Anything that has a look: colours, themes, boxes, typefaces, shaders, the engine's own controls, and drawing.
-    [GeneratedRegex(@"\bColors?\b|Modulate\b|\b\w*Theme\w*|(?i:stylebox)|\b\w*(?<!Off)Font\w*(?!Size\b)|\bLabel\w*|\bRichText\w*|\bPanel\w*|\b\w*ColorRect\b|\bNinePatch\w*|\bTexture(Rect|Button|ProgressBar)\b|\bShader\w*|\bCanvasItemMaterial\b|\bGradient\w*|\b[RGBAHSV8]{1,2}\s*=(?!=)|\.\bDraw\w*\s*\(|\bDraw(?!Veil|Shadow|Ink|MarksAlone)\w+\s*\(|""#?[0-9a-fA-F]{6}([0-9a-fA-F]{2})?""|\.(ttf|otf|woff2?|tres|theme|gdshader)\b")]
-    private static partial Regex Style();
+    [GeneratedRegex(@"""(?:\\.|[^""\\])*""")]
+    private static partial Regex Texts();
 
-    // Numbers that are sizes or strengths. Halves and wholes, and one and two of something, are not.
-    [GeneratedRegex(@"(?<![\w.""])(?!(?:0|1|2|0\.5)f?(?![\w.]))\d+(?:\.\d+)?f?\b")]
+    // "new Button", and "Button own = new(".
+    [GeneratedRegex(@"\bnew\s+(?:\w+\.)*(?<type>[A-Z]\w*)|\b(?<type>[A-Z]\w*)(?:<[^=;]*>)?\??\s+\w+\s*=\s*new\s*\(")]
+    private static partial Regex Made();
+
+    // The members and types that carry a look, whoever has them; a material or a picture may come from GuiStyle.
+    [GeneratedRegex(@"\b\w*(?:Color(?!ed)|Modulate|Theme|Style[Bb]ox|(?<!Off)Font|LabelSettings|Shader|Gradient)\w*|\b(?:Material|Texture|Icon)\s*=(?!=)(?!\s*GuiStyle\.)|\b[RGBHSV]8?\s*=(?!=)")]
+    private static partial Regex Looks();
+
+    [GeneratedRegex(@"\b(?:Set|SetDeferred|SetIndexed|Call|CallDeferred|TweenProperty|Load)(?:<\w*>)?\s*\(")]
+    private static partial Regex ByName();
+
+    [GeneratedRegex(@"(?<![\w.])(?!(?:0|1|2|0\.5)f?(?![\w.]))\d+(?:\.\d+)?f?\b")]
     private static partial Regex Numbers();
 
+    [GeneratedRegex(@"\bDraw\w+\s*\(")]
+    private static partial Regex Draws();
+
     // What an interface is made of; the colours of the world's own things are not counted.
-    [GeneratedRegex(@"\bAddTheme\w*Override\b|\b(?:Self)?Modulate\b|(?i:stylebox)|\bLabelSettings\b|\bnew\s+(?:Label|RichTextLabel|Panel\w*|ColorRect|NinePatchRect|TextureRect|Theme|SystemFont|FontVariation)\b|""font_size""|theme_override_|\bmodulate\s*=|type=""(?:Label|RichTextLabel|Panel\w*|ColorRect|NinePatchRect|TextureRect|Theme|StyleBox\w*|FontVariation|SystemFont)""|\bDraw(?:String|StringOutline|MultilineString|Char|Rect|Circle|Arc|Line|MultiLine\w*|DashedLine|Polyline\w*|Polygon|ColoredPolygon|StyleBox|Texture\w*)\(")]
-    private static partial Regex InterfaceInTheRest();
+    [GeneratedRegex(@"\bAddTheme\w*Override\b|\b(?:Self)?Modulate\b|(?i:stylebox)|\bLabelSettings\b|(?:\bnew\s+|type="")(?:\w*(?:Label|Button|Panel|PanelContainer|ColorRect|TextureRect|NinePatchRect|ProgressBar|Line2D|Polygon2D|Sprite2D)|LineEdit|TextEdit|ItemList|Theme|SystemFont|FontVariation)\b|\b(?:\w*Button|\w*Label|ProgressBar|Line2D|Sprite2D|Polygon2D)\s+\w+\s*=\s*new\s*\(|""font_size""|theme_override_|\bmodulate\s*=|\.Set(?:Deferred|Indexed)?\(\s*""\w*(?:modulate|theme|color|style)|\bDraw(?:String|StringOutline|MultilineString|Char|Rect|Circle|Arc|Line|MultiLine\w*|DashedLine|Polyline\w*|Polygon|ColoredPolygon|StyleBox|Texture\w*)\(")]
+    private static partial Regex MakesInterface();
 }
