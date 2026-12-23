@@ -246,12 +246,14 @@ public class GuiTruthTests
     [Fact]
     public void WhileTheAlarmSoundsItIsTheAlarmThatGivesOneAway()
     {
-        const string Why = "It follows you for up to 60 s, and a hill does not hide it.";
+        const string Hides = "A hill hides it only from buoys farther than 500 m.";
         var alone = Assert.Single(Shown(new() { AlarmSounds = true }));
-        Assert.Equal((GuiKind.Notice, GuiPlace.Top, "The alarm sounds", Why), (alone.Kind, alone.Place, alone.Title, alone.Why));
+        Assert.Equal(
+            (GuiKind.Notice, GuiPlace.Top, "The alarm sounds", "It follows you for up to 60 s. " + Hides),
+            (alone.Kind, alone.Place, alone.Title, alone.Why));
         var buoy = new GuiState { AlarmSounds = true, Notice = new(NoticedBy.Buoy, 1, Channels.Sound, GuiSide.Right) };
-        Assert.Equal("It is the alarm. " + Why, Assert.Single(Shown(buoy)).Why);
-        Assert.Equal("It is the alarm. " + Why, Shown(buoy with { Silo = Lock with { Working = true } })[1].Why);
+        Assert.Equal("It is your alarm, for up to 60 s. " + Hides, Assert.Single(Shown(buoy)).Why);
+        Assert.Equal("It is your alarm, for up to 60 s. " + Hides, Shown(buoy with { Silo = Lock with { Working = true } })[1].Why);
         Assert.Equal("Put a hill between you.", Shown(buoy with { Notice = buoy.Notice! with { By = Channels.Light } })[0].Why![24..]);
     }
 
@@ -276,12 +278,27 @@ public class GuiTruthTests
         Assert.True((Perceiving.Perceives(alarm, 2 * HalfAKilometre, clearLine: false) & Channels.Sound) != 0);
     }
 
+    // The distance from which a hill hides it from a buoy is the rules' own, night and day and in any weather.
+    [Fact]
+    public void AHillHidesTheAlarmFromAFarBuoyAsTheScreenSays()
+    {
+        var alarm = WorkSignature.With(FootSignature.Of(Pace.Still, GroundKind.Firm, 0), Silo.Steps[1].Fast, Disturbances.AlarmSound);
+        foreach (var conditions in Enum.GetValues<Weather>().SelectMany(w => (ChannelPercents[])[Conditions.Of(false, w), Conditions.Of(true, w)]))
+        {
+            var why = Assert.Single(Shown(new() { AlarmSounds = true, Conditions = conditions })).Why!;
+            var told = int.Parse(why.Split(' ')[^2], CultureInfo.InvariantCulture) * 100;
+            Assert.True((Sensing.Notices(Buoy.Test, alarm, told, clearLine: false, conditions) & Channels.Sound) != 0);
+            Assert.True((Sensing.Notices(Buoy.Test, alarm, told + 100, clearLine: false, conditions) & Channels.Sound) == 0);
+            Assert.True((Sensing.Notices(Buoy.Test, alarm, told + 100, clearLine: true, conditions) & Channels.Sound) != 0);
+        }
+    }
+
     // While it sounds the work's own noise is not what one is heard by, and the card does not say that it is.
     [Fact]
     public void WhileTheAlarmSoundsTheCardSaysHowFarTheAlarmIsHeard()
     {
         var state = new GuiState { AlarmSounds = true, Silo = Lock with { StepsDone = 2 } };
-        Assert.Equal(["30 s", "alarm heard 1000 m away", "loses 100 ore", "fast way"], Shown(state)[0].Facts);
+        Assert.Equal(["30 s", "alarm heard 1000 m", "loses 100 ore", "fast way"], Shown(state)[0].Facts);
         Assert.Equal(["30 s", "alarm 1000 m", "−100 ore", "fast"], GuiNow.Of(state, Known(state), false)[0].Facts);
         Assert.All(Silo.Steps, s => Assert.True(s.Fast.Sound < Disturbances.AlarmSound));
     }

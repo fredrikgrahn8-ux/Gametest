@@ -110,7 +110,7 @@ public class GuiNowTests
             AtTheLock with { Pause = JobPause.NotStill },
             new SiloHere(Silo.Steps.Count, WorkWay.Safe, 900),
         ];
-        string[] says = ["someone else is working", "stand still", "900 ore inside"];
+        string[] says = ["your comrade is at it", "stand still", "900 ore inside"];
         for (var i = 0; i < waiting.Length; i++)
         {
             var card = Assert.Single(Shown(new GuiState { Silo = waiting[i], Carried = [Tool with { Place = GearPlace.Tool }] }));
@@ -128,7 +128,7 @@ public class GuiNowTests
         Assert.Equal(("E", "Lift aboard"), (card.Key, card.Title));
         Assert.Equal(["20 s", "heard 180 m away", "needs two people", "fast way"], card.Facts);
         Assert.Equal(["20 s", "heard 180 m", "needs two people", "fast"], OnceKnown(new GuiState { Silo = lift })[0].Facts);
-        Assert.Contains("comrade", card.Why, StringComparison.Ordinal);
+        Assert.Contains("You must both hold [E].", card.Why, StringComparison.Ordinal);
         Assert.Equal(
             ["20 s", "heard 180 m", "fast"],
             OnceKnown(new GuiState { Silo = lift with { Working = true } })[0].Facts);

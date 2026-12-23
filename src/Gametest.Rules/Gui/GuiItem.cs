@@ -23,6 +23,40 @@ public enum GuiKind
 
     /// <summary>The open bag: its heading, then one item for each thing in it.</summary>
     Bag,
+
+    /// <summary>What the game says about the player for a moment: hit, refused, taken, or that it waits.</summary>
+    Word,
+
+    /// <summary>The steps of the job at hand and who does which: one item for each step, or only the comrade's.</summary>
+    Steps,
+
+    /// <summary>The player's own state: the suit and the lamp, and with Alt the keys that no card names.</summary>
+    Self,
+}
+
+/// <summary>What the key E does with what is on the screen. The card that names the key is the only place that says it.</summary>
+public enum GuiDo
+{
+    /// <summary>Nothing.</summary>
+    None,
+
+    /// <summary>Picks the near thing up.</summary>
+    PickUp,
+
+    /// <summary>Takes the tool that the work needs out of the bag.</summary>
+    TakeOut,
+
+    /// <summary>Works, for as long as it is held.</summary>
+    Work,
+
+    /// <summary>Gives the comrade the first thing in the bag.</summary>
+    Give,
+
+    /// <summary>Puts the chosen thing in its place: the tool in hand, the suit on.</summary>
+    PutOn,
+
+    /// <summary>Puts the chosen thing down.</summary>
+    PutDown,
 }
 
 /// <summary>Where on the screen an item stands.</summary>
@@ -54,6 +88,12 @@ public enum GuiPlace
 
     /// <summary>The bag's own list.</summary>
     Bag,
+
+    /// <summary>The job's steps: at the left, over the player's own state, or over the card in a narrow window.</summary>
+    Left,
+
+    /// <summary>The player's own state: the bottom left.</summary>
+    BottomLeft,
 }
 
 /// <summary>One item on the screen: its kind, its place and its words.</summary>
@@ -85,6 +125,12 @@ public sealed record GuiItem(
 
     /// <summary>Whether its key is the one to press now. At most one item on the screen says so.</summary>
     public bool Now { get; init; }
+
+    /// <summary>What E does while this is shown. It can work without naming the key, as when a hand waits its turn.</summary>
+    public GuiDo Does { get; init; }
+
+    /// <summary>Whether the wheel chooses the way while this is shown.</summary>
+    public bool HasWays { get; init; }
 
     /// <summary>Whether it is an ability that can be used at once.</summary>
     public bool Ready { get; init; }

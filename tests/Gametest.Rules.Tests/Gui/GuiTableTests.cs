@@ -138,6 +138,11 @@ public class GuiTableTests
         yield return ("the lock counts, with E let go", new() { Countdown = new(DisturbanceKind.LockCountdown, 8), Silo = At(1, WorkWay.Fast) with { SecondsDone = 17 }, Carried = [ToolInHand] });
         yield return ("the lock counts, with E let go and the tool in the bag", new() { Countdown = new(DisturbanceKind.LockCountdown, 8), Silo = At(1, WorkWay.Fast) with { SecondsDone = 17 }, Carried = [Tool] });
 
+        foreach (var more in TwoAtTheSilo().Concat(TheRepair()).Concat(OfTheMoment()))
+        {
+            yield return more;
+        }
+
         yield return ("the breaching tool at rest", new() { InHand = GuiWords.AbilitiesOf(ThingKind.Tool) });
         yield return ("the breaching tool just taken out", new() { InHand = GuiWords.AbilitiesOf(ThingKind.Tool), InHandChanged = true });
         yield return ("the cutting torch at rest", new() { InHand = GuiWords.AbilitiesOf(ThingKind.Torch) });
@@ -163,6 +168,86 @@ public class GuiTableTests
         yield return ("everything at once, the bag open", all with { BagOpen = true });
         yield return ("everything at once, the bag open and the tool in it", all with { BagOpen = true, Carried = [TorchInHand, Tool, Torch with { Chosen = true }] });
     }
+
+    // As the match gives them: who does which step is told there, and in what is above it is not.
+    private static IEnumerable<(string Name, GuiState State)> TwoAtTheSilo()
+    {
+        var casing = At(0, WorkWay.Safe) with { Party = new(0, 0, true) };
+        var tank = At(2, WorkWay.Safe) with { Party = new(0b001, 0b010, true) };
+        var lift = At(3, WorkWay.Fast) with { NeedsTwo = true, Party = new(0b111, 0, true) };
+        yield return ("two, the casing first", new() { Silo = casing, Carried = [TorchInHand] });
+        yield return ("two, your comrade is at the casing", new() { Silo = casing with { Party = new(0, 1, true) } });
+        yield return ("two, your comrade at the lock and the ore tank free for you", new() { Silo = tank });
+        yield return ("two, both at work", new() { Silo = tank with { Working = true, SecondsDone = 9 } });
+        yield return ("two, nobody at work after the casing", new() { Silo = At(1, WorkWay.Safe) with { Party = new(0b001, 0, true) }, Carried = [ToolInHand] });
+        yield return ("two, your comrade is at the last step before the lift", new() { Silo = tank with { Party = new(0b011, 0b100, true) } });
+        yield return ("two, your comrade's lock counts: tool in hand", new() { Silo = tank with { Working = true, SecondsDone = 9 }, Countdown = new(DisturbanceKind.LockCountdown, null) { Comrades = true }, Carried = [ToolInHand] });
+        yield return ("two, your comrade's lock counts: tool in the bag", new() { Silo = tank with { Working = true, SecondsDone = 9 }, Countdown = new(DisturbanceKind.LockCountdown, null) { Comrades = true }, Carried = [Tool] });
+        yield return ("two, your comrade's lock counts: tool not packed", new() { Silo = tank with { Working = true, SecondsDone = 9 }, Countdown = new(DisturbanceKind.LockCountdown, null) { Comrades = true } });
+        yield return ("two, your comrade's cut is jammed: tool in hand", new() { Silo = casing with { Party = new(0, 1, true) }, Countdown = new(DisturbanceKind.CasingBinds, null) { Comrades = true }, Carried = [TorchInHand] });
+        yield return ("the lift, nobody at it", new() { Silo = lift });
+        yield return ("the lift, you hold and wait", new() { Silo = lift with { Pause = JobPause.SecondHand } });
+        yield return ("the lift, your comrade holds and waits", new() { Silo = lift with { Party = new(0b111, 0b1000, true) } });
+        yield return ("the lift, both of you", new() { Silo = lift with { Working = true, NeedsTwo = false, SecondsDone = 5, Party = new(0b111, 0b1000, true) } });
+        yield return ("the lift is done, half the ore each", new() { Silo = At(4, WorkWay.Fast) with { Holds = 450 }, Word = new(WordKind.OreTaken, 450) { OneAnchor = true } });
+        yield return ("the lift is done, by others", new() { Silo = At(4, WorkWay.Fast) with { Holds = 0 } });
+        yield return ("this window holds for you", new() { Silo = At(1, WorkWay.Safe) with { Working = true, SecondsDone = 20, HeldForYou = true, Party = new(0b001, 0, true) }, KeysElsewhere = true });
+        yield return ("this window holds the lift for you", new() { Silo = lift with { Pause = JobPause.SecondHand, HeldForYou = true }, KeysElsewhere = true });
+        yield return ("the other window has the keys", new() { Silo = casing, Carried = [TorchInHand], KeysElsewhere = true });
+        yield return ("it goes by itself", new() { Silo = casing with { Working = true, SecondsDone = 20, ByItself = true } });
+        yield return ("a lock worn to half has no alarm left", new() { Silo = At(1, WorkWay.Fast) with { Numbers = new(50, 12) } });
+    }
+
+    private static IEnumerable<(string Name, GuiState State)> TheRepair()
+    {
+        foreach (var (step, i) in LockRepair.Steps.Select((s, i) => (s, i)))
+        {
+            foreach (var way in WorkWays.Shown)
+            {
+                yield return ($"repair: {step.Name}, {WorkWays.Name(way)}", new() { Silo = Mend(i, way), Carried = [ToolInHand] });
+            }
+        }
+
+        yield return ("repair: the last step, its tool in the bag", new() { Silo = Mend(2, WorkWay.Safe), Carried = [Tool] });
+        yield return ("repair: the last step, its tool not packed", new() { Silo = Mend(2, WorkWay.Fast) });
+        yield return ("repair: at work", new() { Silo = Mend(1, WorkWay.Safe) with { Working = true, SecondsDone = 30 } });
+        yield return ("repair: your comrade is at it", new() { Silo = Mend(1, WorkWay.Safe) with { Party = new(0b001, 0b010, true) } });
+        yield return ("repair: begun by your comrade", new() { Silo = Mend(1, WorkWay.Fast) with { BegunByOther = true, SecondsDone = 9 } });
+        yield return ("repair: done", new() { Silo = Mend(3, WorkWay.Safe) with { Lock = LockRepair.Mended(0) } });
+    }
+
+    private static IEnumerable<(string Name, GuiState State)> OfTheMoment()
+    {
+        foreach (var refusal in Enum.GetValues<ThingRefusal>().Where(r => r != ThingRefusal.None))
+        {
+            yield return ($"refused: {refusal}", new() { Word = new(WordKind.Refused, (int)refusal) });
+        }
+
+        foreach (var reason in new[] { SafelyReason.NotAtSilo, SafelyReason.OtherHand, SafelyReason.Clock, SafelyReason.Heard, SafelyReason.Disturbance, SafelyReason.NeedsTwo })
+        {
+            yield return ($"not by itself: {reason}", new() { Word = new(WordKind.NotByItself, (int)reason, Silo.Steps[0]) });
+        }
+
+        yield return ("a hit", new() { Word = new(WordKind.Hit, 26), Suit = new(74, BodyState.Healthy) });
+        yield return ("hurt", new() { Suit = new(0, BodyState.Damaged) });
+        yield return ("down", new() { Suit = new(0, BodyState.Downed), Word = new(WordKind.Down) });
+        yield return ("aimed at, a simple helmet", new() { AimedAt = new(50, null) });
+        yield return ("aimed at, a sensor helmet", new() { AimedAt = new(34, (GuiSide.Left, 60)) });
+        yield return ("the lamp shines", new() { Lamp = new(LampIs.On, 28) });
+        yield return ("the lamp is empty", new() { Lamp = new(LampIs.Empty) });
+        yield return ("the lamp has no cell", new() { Lamp = new(LampIs.NoCell) });
+        yield return ("nothing at all, and Alt", new() { Suit = new(100, BodyState.Healthy), OtherKeys = [("B", "Backpack"), ("L", "Lamp on or off")] });
+        foreach (var kind in new[] { WordKind.Connecting, WordKind.MakingGround, WordKind.Fault, WordKind.Lost })
+        {
+            yield return ($"{kind}", new() { Word = new(kind) });
+        }
+
+        yield return ("the server is silent", new() { Word = new(WordKind.Silent, 12) });
+        yield return ("the server is silent for long", new() { Word = new(WordKind.Silent, 95) });
+    }
+
+    private static SiloHere Mend(int step, WorkWay way) =>
+        new(step, way, 0) { Job = JobKind.Repair, Lock = new(0, 100), Party = new((1 << step) - 1, 0, true), Holds = 450 };
 
     private static SiloHere At(int step, WorkWay way) => new(step, way, 900);
 

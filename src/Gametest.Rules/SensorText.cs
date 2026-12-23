@@ -58,6 +58,13 @@ public static class SensorText
     public static bool Notices(SensorNotice[]? notices, int ownXCm, int ownZCm, IReadOnlyList<Sensor> sensors) =>
         Named(notices, ownXCm, ownZCm, sensors) is { } named && Rank(named.Noticed) > 0;
 
+    /// <summary>
+    /// The buoy that <see cref="Line(SensorNotice[], int, int)"/> names and what it notices the own player by; a null
+    /// buoy when none is within <see cref="ShownWithinCm"/>.
+    /// </summary>
+    public static (Sensor? Buoy, Channels By) Nearest(SensorNotice[]? notices, int ownXCm, int ownZCm) =>
+        Named(notices, ownXCm, ownZCm, Buoy.InWorld) is var (id, noticed) ? (Buoy.InWorld.First(b => b.Id == id), noticed) : (null, Channels.None);
+
     /// <summary>The largest r with r * r at most <paramref name="square"/>, found without trusting the float.</summary>
     private static long FloorSqrt(long square)
     {

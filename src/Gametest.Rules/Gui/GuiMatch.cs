@@ -1,0 +1,302 @@
+using Gametest.Logic;
+using Gametest.Logic.Things;
+using Gametest.Logic.Work;
+using Gametest.Rules.Protocol;
+
+namespace Gametest.Rules.Gui;
+
+/// <summary>
+/// The quiet screen in the match: what the client knows made into what the screen needs. What the client is not told is
+/// left out and never guessed: how far a comrade has come with their step, in which way, and how long their countdown
+/// has left.
+/// </summary>
+public static class GuiMatch
+{
+    /// <summary>How long new abilities stand unfolded, in milliseconds.</summary>
+    public const int ChangedForMs = 2000;
+
+    /// <summary>
+    /// How near another player is that one sees without being told: closer than this no line says that they see one. It
+    /// is the game's own word for near, where everybody is always noticed, twice over.
+    /// </summary>
+    public const int BesideCm = 2 * Perceiving.NearCm;
+
+    /// <summary>The keys that no card names.</summary>
+    private static readonly (string Key, string Does)[] Keys = [("B", "Backpack"), ("L", "Lamp on or off"), ("Tab", "Aim at the nearest"), ("F3", "The old screen")];
+
+    /// <summary>What the screen needs, from what the client knows.</summary>
+    /// <param name="sees">What the client knows.</param>
+    /// <returns>The state for <see cref="GuiNow.Of"/>.</returns>
+    public static GuiState StateOf(ClientSees sees)
+    {
+        ArgumentNullException.ThrowIfNull(sees);
+        var target = TargetOf(sees);
+        var chosen = ChosenIn(sees)?.Id;
+        return new GuiState
+        {
+            InHand = InHandOf(sees, target),
+            InHandChanged = sees.NowMs - sees.InHandChangedAtMs < ChangedForMs,
+            Carried = [.. sees.Carried.Select(c => new Carried(c.Recipe, c.Place, c.ChargeWh, sees.BagOpen && c.Id == chosen))],
+            Coming = ComingOf(sees),
+            BagOpen = sees.BagOpen,
+            Thing = ThingNear(sees)?.Recipe,
+            Silo = SiloOf(sees),
+            Comrade = ToGive(sees) is { } gives ? new(gives.To.Place, CellThings.KindOf(gives.Thing.Recipe)) : null,
+            Countdown = CountdownOf(sees),
+            AlarmSounds = sees.Job?.Alarm ?? false,
+            Conditions = Conditions.Of(sees.Night, sees.Weather),
+            Notice = NoticeOf(sees),
+            AimedAt = AimedAtOf(sees),
+            Target = target,
+            Word = sees.Word ?? (sees.Suit?.Body == BodyState.Downed ? new Word(WordKind.Down) : null),
+            KeysElsewhere = sees.KeysElsewhere,
+            Suit = sees.Suit,
+            Lamp = LampOf(sees),
+            OtherKeys = Keys,
+        };
+    }
+
+    /// <summary>The nearest thing within reach of a hand, or null.</summary>
+    /// <param name="sees">What the client knows.</param>
+    public static (int Id, CrateRecipe Recipe)? ThingNear(ClientSees sees)
+    {
+        ArgumentNullException.ThrowIfNull(sees);
+        var id = ThingPick.NearestCrate(sees.Things, sees.XCm, sees.ZCm, Cell.PickUpReachCm, [.. sees.Carried.Select(c => c.Id)]);
+        return id == 0 ? null : RecipeOf(sees.Things.First(t => t.Id == id).Recipe) is { } recipe ? (id, recipe) : null;
+    }
+
+    /// <summary>The nearest player within reach and the first thing in the bag, or null when either is missing.</summary>
+    /// <param name="sees">What the client knows.</param>
+    public static (OtherSeen To, ThingCarried Thing)? ToGive(ClientSees sees)
+    {
+        ArgumentNullException.ThrowIfNull(sees);
+        var id = ThingPick.NearestPlayer(sees.Others.Where(o => o.Place != 0).Select(o => (o.Id, o.XCm, o.ZCm)), sees.XCm, sees.ZCm);
+        return sees.Others.FirstOrDefault(o => o.Id == id) is { } to && Within(sees, to.XCm, to.ZCm, Cell.GiveReachCm)
+            && InBag(sees).FirstOrDefault() is { } thing ? (to, thing) : null;
+    }
+
+    /// <summary>The thing chosen in the bag: the one asked for, or the first when that one is not there.</summary>
+    /// <param name="sees">What the client knows.</param>
+    public static ThingCarried? ChosenIn(ClientSees sees)
+    {
+        ArgumentNullException.ThrowIfNull(sees);
+        return InBag(sees).FirstOrDefault(c => c.Id == sees.ChosenId) ?? InBag(sees).FirstOrDefault();
+    }
+
+    /// <summary>The thing before or after the chosen one, which the wheel goes to; the ends stay where they are.</summary>
+    /// <param name="sees">What the client knows.</param>
+    /// <param name="up">Whether the wheel was rolled up.</param>
+    /// <returns>Its id, 0 for an empty bag.</returns>
+    public static int ChooseNext(ClientSees sees, bool up)
+    {
+        ArgumentNullException.ThrowIfNull(sees);
+        var ids = InBag(sees).Select(c => c.Id).ToList();
+        return ids.Count == 0 ? 0 : ids[Math.Clamp(ids.IndexOf(ChosenIn(sees)!.Id) + (up ? -1 : 1), 0, ids.Count - 1)];
+    }
+
+    /// <summary>The tool of a kind in the bag, or null.</summary>
+    /// <param name="sees">What the client knows.</param>
+    /// <param name="kind">The kind.</param>
+    public static ThingCarried? InBagOf(ClientSees sees, ThingKind kind)
+    {
+        ArgumentNullException.ThrowIfNull(sees);
+        return InBag(sees).FirstOrDefault(c => CellThings.KindOf(c.Recipe) == kind);
+    }
+
+    /// <summary>The tool whose ability answers what counts now, else the one that the step at hand can need; null for neither.</summary>
+    /// <param name="state">The screen's state.</param>
+    public static ThingKind? ToolWanted(GuiState state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        var kind = state.Countdown?.Kind ?? (state.Silo is { Finished: false } silo ? silo.CanHappen?.Kind : null);
+        return kind is DisturbanceKind.LockCountdown or DisturbanceKind.CasingBinds
+            ? ToolAbilities.ToolOf(DisturbanceText.Answer(kind.Value, Silo.Numbers))
+            : null;
+    }
+
+    /// <summary>The way the wheel goes to: up is faster and louder, down slower and quieter, and the ends stay.</summary>
+    /// <param name="way">The way now.</param>
+    /// <param name="up">Whether the wheel was rolled up.</param>
+    public static WorkWay WheelTo(WorkWay way, bool up) => (way, up) switch
+    {
+        (WorkWay.Quiet, true) or (WorkWay.Fast, false) => WorkWay.Safe,
+        (_, true) => WorkWay.Fast,
+        _ => WorkWay.Quiet,
+    };
+
+    /// <summary>From which side a place is, as the player looks.</summary>
+    /// <param name="sees">What the client knows.</param>
+    /// <param name="xCm">The place's east position in centimetres.</param>
+    /// <param name="zCm">The place's south position in centimetres.</param>
+    public static GuiSide SideOf(ClientSees sees, int xCm, int zCm)
+    {
+        ArgumentNullException.ThrowIfNull(sees);
+        var (dx, dz) = ((double)xCm - sees.XCm, (double)zCm - sees.ZCm);
+        var (sin, cos) = Math.SinCos(sees.LooksDegrees * Math.PI / 180.0);
+        var (ahead, right) = ((dx * sin) - (dz * cos), (dx * cos) + (dz * sin));
+        return Math.Abs(ahead) >= Math.Abs(right) ? (ahead >= 0 ? GuiSide.Ahead : GuiSide.Behind) : right > 0 ? GuiSide.Right : GuiSide.Left;
+    }
+
+    // The tool's two, or the aimed shot while someone is marked: today it needs no weapon.
+    private static IReadOnlyList<AbilityNow> InHandOf(ClientSees sees, Target? target)
+    {
+        if (target is not null)
+        {
+            var turns = (sees.NowMs - sees.ShotAtMs) / TurnClock.TurnMilliseconds;
+            return [GuiWords.AimedShot(GearText.SecondsLeft((int)Math.Max(0, AimedShot.CooldownTurns - Math.Min(turns, AimedShot.CooldownTurns)), 0))];
+        }
+
+        return sees.Carried.FirstOrDefault(c => c.Place == GearPlace.Tool) is { } tool ? GuiWords.AbilitiesOf(CellThings.KindOf(tool.Recipe)) : [];
+    }
+
+    private static Target? TargetOf(ClientSees sees) =>
+        sees.Others.FirstOrDefault(o => o.Id == sees.TargetId && o.Place != 0) is { } marked ? new(marked.Place, sees.AimPercent) : null;
+
+    private static Coming? ComingOf(ClientSees sees)
+    {
+        if (sees.MovingId == 0 || sees.Carried.FirstOrDefault(c => c.Id == sees.MovingId) is not { } moving)
+        {
+            return null;
+        }
+
+        // At least 1 s while it is under way: the count can reach 0 a moment before the server's last word on it.
+        var left = Math.Max(1, GearText.SecondsLeft(sees.MovingTurnsLeft, Math.Max(0, sees.NowMs - sees.MovingAtMs)));
+        return new Coming(CellThings.KindOf(moving.Recipe), left)
+        {
+            To = sees.MovingTo,
+            Swaps = sees.MovingTo != GearPlace.None && sees.Carried.Any(c => c.Id != moving.Id && c.Place == sees.MovingTo),
+        };
+    }
+
+    private static SiloHere? SiloOf(ClientSees sees)
+    {
+        if (!JobText.Shows(sees.HasSilo, sees.XCm, sees.ZCm))
+        {
+            return null;
+        }
+
+        var job = sees.Job ?? new JobNow(0, 0, false, 0, Step: 0, DoneSteps: 0);
+        var kind = job.Job == (byte)JobKind.Repair ? JobKind.Repair : JobKind.Breaching;
+        var steps = kind == JobKind.Repair ? LockRepair.Steps : Silo.Steps;
+        var at = JobText.StepOf(job);
+
+        // At work it is the server's way that counts; before it, the one the player has chosen.
+        var way = job.Working && WorkWays.IsWay(job.Way) ? (WorkWay)job.Way : sees.WayWanted;
+        var step = at < steps.Count ? steps[at] : null;
+        return new SiloHere(at, way, job.Ore)
+        {
+            Job = kind,
+            Numbers = NumbersOf(job, kind),
+            SecondsDone = step is null ? 0 : SecondsDone(sees, job, step, way),
+            Working = job.Working,
+            Pause = !Silo.InReach(sees.XCm, sees.ZCm) ? JobPause.OutOfReach : (JobPause)job.Pause,
+            BegunByOther = job.OtherHand,
+            BreaksLock = kind == JobKind.Breaching && job.LockNow is not null && (step?.Breaks(way) ?? false),
+            NeedsTwo = job.Step is not null && step is { Hands: > 1 } && !job.Working,
+            Phase = job.DisturbanceElsewhere ? DisturbancePhase.Ahead : (DisturbancePhase)job.DisturbancePhase,
+            Party = job.Step is null ? null : new Party(JobText.DoneOf(job), job.OthersOn, sees.Others.Any(o => JobText.Shows(true, o.XCm, o.ZCm))),
+            ByItself = job.Safely,
+            HeldForYou = sees.HoldsOn,
+            Holds = job.Carried,
+            Lock = job.LockNow is { } now && job.LockMax >= 1 ? new Durability(Math.Clamp(now, 0, job.LockMax), job.LockMax) : null,
+        };
+    }
+
+    // While the silo is opened its lock is as worn as the server says; the repair's countdown follows the silo's own
+    // figure, however broken the lock is.
+    private static SiloNumbers NumbersOf(JobNow job, JobKind kind) => kind == JobKind.Breaching && job is { LockNow: { } now, LockMax: >= 1 }
+        ? new(100 - (Math.Clamp(now, 0, job.LockMax) * 100 / job.LockMax), Silo.Numbers.CasingWallMm)
+        : Silo.Numbers;
+
+    // The share that is done stays when the way is changed, as the server keeps it.
+    private static int SecondsDone(ClientSees sees, JobNow job, JobStep step, WorkWay way)
+    {
+        var told = WorkWays.IsWay(job.Way) ? (WorkWay)job.Way : way;
+        var (seconds, wanted) = (step.In(told).Seconds, step.In(way).Seconds);
+        return JobText.SecondsDone(job.TurnsIntoStep, job.Working, Math.Max(0, sees.NowMs - sees.JobAtMs), seconds) * wanted / seconds;
+    }
+
+    // A step that someone else has begun counts in their way, which no one else is told, and so does any other step.
+    private static Countdown? CountdownOf(ClientSees sees)
+    {
+        if (sees.Job is not { } job || job.DisturbancePhase != (byte)DisturbancePhase.Counting || !JobText.Shows(sees.HasSilo, sees.XCm, sees.ZCm))
+        {
+            return null;
+        }
+
+        var kind = (DisturbanceKind)job.Disturbance;
+        if (job.DisturbanceElsewhere || job.OtherHand || !WorkWays.IsWay(job.Way))
+        {
+            return new Countdown(kind, null) { Comrades = true };
+        }
+
+        var (step, way) = (JobText.StepOf(job), (WorkWay)job.Way);
+        var steps = job.Job == (byte)JobKind.Repair ? LockRepair.Steps : Silo.Steps;
+        var comes = job.Job == (byte)JobKind.Repair ? Disturbances.ForLockRepair(step, way) : Disturbances.ForSilo(step, way);
+        return comes is null ? null : new Countdown(kind, DisturbanceText.SecondsLeft(
+            comes.EndTurn(steps[step].In(way).Seconds, 10), job.TurnsIntoStep, job.Working, Math.Max(0, sees.NowMs - sees.JobAtMs)));
+    }
+
+    // A player comes before a buoy, but not one who stands beside: that they see one is seen on them.
+    private static Notice? NoticeOf(ClientSees sees)
+    {
+        var player = sees.Others
+            .Where(o => o.Place != 0 && o.Notices is Perception.Seen or Perception.Heard && !Within(sees, o.XCm, o.ZCm, BesideCm))
+            .OrderByDescending(o => o.Notices)
+            .ThenBy(o => o.Place)
+            .FirstOrDefault();
+        if (player is not null)
+        {
+            return new(NoticedBy.Player, player.Place, player.Notices == Perception.Seen ? Channels.Light : Channels.Sound, SideOf(sees, player.XCm, player.ZCm));
+        }
+
+        return SensorText.Nearest([.. sees.Buoys ?? []], sees.XCm, sees.ZCm) is ({ } buoy, not Channels.None and var by)
+            ? new(NoticedBy.Buoy, buoy.Id, by, SideOf(sees, buoy.XCm, buoy.ZCm))
+            : null;
+    }
+
+    private static AimedAt? AimedAtOf(ClientSees sees)
+    {
+        var strongest = sees.Others.Where(o => o.AimPercent > 0).OrderByDescending(o => o.AimPercent).ThenBy(o => o.Place).FirstOrDefault();
+        return strongest is null ? null
+            : sees.Helmet != HelmetKind.Sensor ? new(strongest.AimPercent, null)
+            : new(strongest.AimPercent, (SideOf(sees, strongest.XCm, strongest.ZCm), (int)Math.Round(Math.Sqrt(Squared(sees, strongest.XCm, strongest.ZCm)) / 100.0)));
+    }
+
+    // As the old line has it: the cell that the server names shines; else a cell with charge is about to.
+    private static LampNow? LampOf(ClientSees sees)
+    {
+        if (!sees.LampWanted)
+        {
+            return null;
+        }
+
+        var cells = sees.Carried.Where(c => CellThings.IsCell(CellThings.KindOf(c.Recipe))).ToList();
+        return cells.FirstOrDefault(c => sees.LampThingId != 0 && c.Id == sees.LampThingId) is { } lit ? new(LampIs.On, lit.ChargeWh)
+            : cells.Count == 0 ? new(LampIs.NoCell)
+            : new(cells.Any(c => c.ChargeWh >= 1) ? LampIs.Lighting : LampIs.Empty);
+    }
+
+    private static IEnumerable<ThingCarried> InBag(ClientSees sees) => sees.Carried.Where(c => c.Place == GearPlace.None);
+
+    private static bool Within(ClientSees sees, int xCm, int zCm, long reachCm) => Squared(sees, xCm, zCm) <= reachCm * reachCm;
+
+    private static long Squared(ClientSees sees, int xCm, int zCm)
+    {
+        var (dx, dz) = ((long)xCm - sees.XCm, (long)zCm - sees.ZCm);
+        return (dx * dx) + (dz * dz);
+    }
+
+    private static CrateRecipe? RecipeOf(CrateRecipeWire wire)
+    {
+        try
+        {
+            return wire.ToRecipe();
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            // A recipe out of range is not drawn either.
+            return null;
+        }
+    }
+}

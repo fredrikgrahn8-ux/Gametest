@@ -1,0 +1,122 @@
+using Gametest.Logic;
+using Gametest.Logic.Things;
+using Gametest.Logic.Work;
+using Gametest.Rules.Protocol;
+
+namespace Gametest.Rules.Gui;
+
+/// <summary>A carried thing as the client has it.</summary>
+/// <param name="Id">Its id.</param>
+/// <param name="Recipe">Its recipe.</param>
+/// <param name="Place">Where it is; none for in the bag.</param>
+/// <param name="ChargeWh">Its charge in watt-hours.</param>
+public sealed record ThingCarried(int Id, CrateRecipe Recipe, GearPlace Place, int ChargeWh = 0);
+
+/// <summary>Another player as the client has them.</summary>
+/// <param name="Id">The player's id.</param>
+/// <param name="Place">The preset's place, 0 when it is not known.</param>
+/// <param name="XCm">East position in centimetres.</param>
+/// <param name="ZCm">South position in centimetres.</param>
+/// <param name="Notices">How the player is shown to take in the own player, or null.</param>
+/// <param name="AimPercent">The player's aim at the own player as the helmet warns of it, 0 for no warning.</param>
+public sealed record OtherSeen(int Id, byte Place, int XCm, int ZCm, Perception? Notices = null, int AimPercent = 0);
+
+/// <summary>
+/// Everything the client knows that bears on the quiet screen, as the server's messages and the keys have left it:
+/// <see cref="GuiMatch"/> makes the <see cref="GuiState"/> of it. Nothing of the engine is in it.
+/// </summary>
+public sealed record ClientSees
+{
+    /// <summary>The time now, in milliseconds, on the clock of the other times here.</summary>
+    public long NowMs { get; init; }
+
+    /// <summary>The own east position in centimetres.</summary>
+    public int XCm { get; init; }
+
+    /// <summary>The own south position in centimetres.</summary>
+    public int ZCm { get; init; }
+
+    /// <summary>Which way the player looks, in degrees: 0 toward negative z, clockwise.</summary>
+    public double LooksDegrees { get; init; }
+
+    /// <summary>Whether the world has a silo.</summary>
+    public bool HasSilo { get; init; }
+
+    /// <summary>The newest job the server told, or null.</summary>
+    public JobNow? Job { get; init; }
+
+    /// <summary>When it came.</summary>
+    public long JobAtMs { get; init; }
+
+    /// <summary>The way the player wants.</summary>
+    public WorkWay WayWanted { get; init; }
+
+    /// <summary>Whether the window holds the work for the player who went to the other one.</summary>
+    public bool HoldsOn { get; init; }
+
+    /// <summary>Whether another window has the keys.</summary>
+    public bool KeysElsewhere { get; init; }
+
+    /// <summary>Everything carried, in the server's order.</summary>
+    public IReadOnlyList<ThingCarried> Carried { get; init; } = [];
+
+    /// <summary>The thing on its way to another place, 0 for none.</summary>
+    public int MovingId { get; init; }
+
+    /// <summary>Where it goes; none for into the bag.</summary>
+    public GearPlace MovingTo { get; init; }
+
+    /// <summary>The turns it had left when that was told.</summary>
+    public int MovingTurnsLeft { get; init; }
+
+    /// <summary>When that was told.</summary>
+    public long MovingAtMs { get; init; }
+
+    /// <summary>When what is in hand changed last.</summary>
+    public long InHandChangedAtMs { get; init; } = long.MinValue / 2;
+
+    /// <summary>Whether the bag is open.</summary>
+    public bool BagOpen { get; init; }
+
+    /// <summary>The thing chosen in it, 0 for the first.</summary>
+    public int ChosenId { get; init; }
+
+    /// <summary>The things seen on the ground.</summary>
+    public IReadOnlyList<ThingSeen> Things { get; init; } = [];
+
+    /// <summary>The other players seen.</summary>
+    public IReadOnlyList<OtherSeen> Others { get; init; } = [];
+
+    /// <summary>What the buoys notice of the own player.</summary>
+    public IReadOnlyList<SensorNotice>? Buoys { get; init; }
+
+    /// <summary>The marked player's id, 0 for none.</summary>
+    public int TargetId { get; init; }
+
+    /// <summary>The own aim at that player in whole percent.</summary>
+    public int AimPercent { get; init; }
+
+    /// <summary>When the own player last fired a shot that the rules allow.</summary>
+    public long ShotAtMs { get; init; } = long.MinValue / 2;
+
+    /// <summary>Whether it is night.</summary>
+    public bool Night { get; init; }
+
+    /// <summary>The weather.</summary>
+    public Weather Weather { get; init; }
+
+    /// <summary>The own helmet.</summary>
+    public HelmetKind Helmet { get; init; }
+
+    /// <summary>The own suit and body, or null before they are told.</summary>
+    public SuitNow? Suit { get; init; }
+
+    /// <summary>Whether the lamp is wanted on.</summary>
+    public bool LampWanted { get; init; }
+
+    /// <summary>The cell the lamp draws from, 0 for none.</summary>
+    public int LampThingId { get; init; }
+
+    /// <summary>What the game says for a moment, or null.</summary>
+    public Word? Word { get; init; }
+}
