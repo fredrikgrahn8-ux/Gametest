@@ -37,6 +37,7 @@ public static class OutpostText
         OutpostPlace.Counter => "counter",
         OutpostPlace.Locker => "locker",
         OutpostPlace.Gate => "gate",
+        OutpostPlace.Bank => "bank",
         _ => "",
     };
 
@@ -157,6 +158,32 @@ public static class OutpostText
         ArgumentNullException.ThrowIfNull(rows);
         return key >= 1 && key <= rows.Count ? new MoveLocker(rows[key - 1].ThingId, rows[key - 1].InLocker) : null;
     }
+
+    /// <summary>What stands at the bank's desk: closed, what is on the account and what E does; open, what each number does.</summary>
+    /// <param name="cellsWh">The cells on the account in Wh.</param>
+    /// <param name="open">Whether the player has opened it.</param>
+    /// <returns>The lines, top to bottom.</returns>
+    public static IReadOnlyList<string> BankCard(long cellsWh, bool open) =>
+        open
+            ?
+            [
+                Said($"THE BANK: on your account {Cells(cellsWh)}"),
+                "1: hand in a sealed cell",
+                "2: take out a cassette, 10 cells, 11 kg",
+                "3: take out a pack, 1 cell, 1 kg",
+                "E: close",
+            ]
+            :
+            [
+                Said($"THE BANK: on your account {Cells(cellsWh)}"),
+                "each is a sealed cell in the vault: it weighs nothing here, and is yours to take out",
+                "E: open",
+            ];
+
+    /// <summary>What a number key asks of the bank.</summary>
+    /// <param name="key">The number pressed.</param>
+    /// <returns>The message, or null for a number that asks nothing.</returns>
+    public static AtBank? BankPress(int key) => key is >= (int)BankAsk.Deposit and <= (int)BankAsk.Pack ? new AtBank((byte)key) : null;
 
     // What each thing is good for on the way, so that two of them is a choice made knowing; true of the silo's own table.
     private static string Use(ThingKind kind) => kind switch

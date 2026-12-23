@@ -6,7 +6,7 @@ using Godot;
 namespace Gametest.Client;
 
 /// <summary>
-/// The outpost drawn as plainly as can be: one labelled box for each of its four places and a thin white line on the
+/// The outpost drawn as plainly as can be: one labelled box for each of its places and a thin white line on the
 /// ground round the town. Place-holders until the outpost is built; the rules know nothing of them.
 /// </summary>
 public partial class OutpostView : Node3D
@@ -22,6 +22,7 @@ public partial class OutpostView : Node3D
         [OutpostPlace.Counter] = new(1f, 1.1f, 2.4f),
         [OutpostPlace.Locker] = new(0.8f, 2f, 1.2f),
         [OutpostPlace.Gate] = new(0.3f, 3f, 0.3f),
+        [OutpostPlace.Bank] = new(0.8f, 1.5f, 0.6f),
     };
 
     private readonly Dictionary<OutpostPlace, MeshInstance3D> boxes = [];

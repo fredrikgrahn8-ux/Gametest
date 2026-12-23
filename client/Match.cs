@@ -773,7 +773,7 @@ public partial class Match : Node3D
         // hand (Ruling 7); with no tool in hand nothing is sent. The edges are kept here, as for the way.
         var ability1Down = Input.IsActionPressed("ability_1");
         var ability2Down = Input.IsActionPressed("ability_2");
-        if (!smoke && hasControls && toolInHand != 0 && !outpost.LockerOpen)
+        if (!smoke && hasControls && toolInHand != 0 && !outpost.RowsOpen)
         {
             if (AbilityText.Pressed(ability1Down && !ability1WasDown, workHeld, padAbility1Pressed))
             {
@@ -816,12 +816,12 @@ public partial class Match : Node3D
 
             markWasDown = markDown;
             var fireDown = Input.IsActionPressed("fire");
-            if (outpost.LockerKeys() is { } moved)
+            if (outpost.RowKeys() is { } moved)
             {
                 connection?.SendReliable(moved);
             }
 
-            if (fireDown && !fireWasDown && !outpost.LockerOpen)
+            if (fireDown && !fireWasDown && !outpost.RowsOpen)
             {
                 connection?.SendReliable(new Fire());
                 GD.Print("match: fire");

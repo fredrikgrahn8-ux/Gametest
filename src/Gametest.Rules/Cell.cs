@@ -1851,6 +1851,7 @@ public sealed partial class Cell
 
         changedAt[thing] = turn;
         SettleLocker(thing, move);
+        SettleBank(thing, move);
         if (move.Gives && members.TryGetValue(move.Actor, out var giver))
         {
             giver.Carried.Remove(thing);
@@ -1908,6 +1909,7 @@ public sealed partial class Cell
         }
 
         TakeLockers(ledger);
+        TakeVault(ledger);
 
         // The charges as each member was last shown them, so a member whose charges change is told.
         var chargesBefore = members.ToDictionary(m => m.Key, m => BackpackOf(m.Key)!.ChargesWh!);
@@ -3576,13 +3578,18 @@ internal enum ThingMove
     Give,
     ToLocker,
     FromLocker,
+    Deposit,
+    Withdraw,
 }
 
 // A booking on its way: its key, the move, who acts, who gets it (the actor for a pick-up) and where it goes down.
 internal sealed record PendingThing(string Key, ThingMove Move, int Actor, int Receiver, int XCm, int ZCm)
 {
     // Whether the actor gives the thing away, and whether the receiver gets it into its hands.
-    public bool Gives => Move is ThingMove.PutDown or ThingMove.Give or ThingMove.ToLocker;
+    public bool Gives => Move is ThingMove.PutDown or ThingMove.Give or ThingMove.ToLocker or ThingMove.Deposit;
 
-    public bool Gains => Move is ThingMove.PickUp or ThingMove.Give or ThingMove.FromLocker;
+    public bool Gains => Move is ThingMove.PickUp or ThingMove.Give or ThingMove.FromLocker or ThingMove.Withdraw;
+
+    // Whether it changes what is on the actor's account too.
+    public bool AtBank => Move is ThingMove.Deposit or ThingMove.Withdraw;
 }

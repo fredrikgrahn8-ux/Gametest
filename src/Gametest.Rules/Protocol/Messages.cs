@@ -5,7 +5,7 @@ namespace Gametest.Rules.Protocol;
 /// <summary>Constants both sides of the wire agree on.</summary>
 public static class Protocol
 {
-    public const int Version = 30;
+    public const int Version = 31;
     public const int Port = 7777;
     public const string DiscoveryMagic = "gametest-discover";
 
@@ -58,6 +58,7 @@ public readonly record struct State(
 [UnionTag(typeof(DeliverOre), 30)]
 [UnionTag(typeof(MoveLocker), 31)]
 [UnionTag(typeof(LockerNow), 32)]
+[UnionTag(typeof(AtBank), 33)]
 public interface IMessage
 {
 }
@@ -565,7 +566,7 @@ public enum JobPause : byte
     SecondHand = 5,
 }
 
-/// <summary>Why the server refused a <see cref="PickUp"/>, <see cref="PutDown"/>, <see cref="GiveThing"/>, <see cref="PlaceThing"/>, <see cref="UseAbility"/> or <see cref="MoveLocker"/>, as a byte in <see cref="BackpackNow"/>.</summary>
+/// <summary>Why the server refused a <see cref="PickUp"/>, <see cref="PutDown"/>, <see cref="GiveThing"/>, <see cref="PlaceThing"/>, <see cref="UseAbility"/>, <see cref="MoveLocker"/> or <see cref="AtBank"/>, as a byte in <see cref="BackpackNow"/>.</summary>
 public enum ThingRefusal : byte
 {
     /// <summary>Nothing was refused.</summary>
@@ -609,6 +610,15 @@ public enum ThingRefusal : byte
 
     /// <summary>The player carries as many things as go along from the locker already.</summary>
     EnoughAlong = 13,
+
+    /// <summary>No full pack or cassette is carried: the bank takes no other.</summary>
+    NothingSealed = 14,
+
+    /// <summary>The account has fewer cells than were asked for.</summary>
+    TooFewCells = 15,
+
+    /// <summary>The vault has no such casing left.</summary>
+    NoCasing = 16,
 }
 
 /// <summary>

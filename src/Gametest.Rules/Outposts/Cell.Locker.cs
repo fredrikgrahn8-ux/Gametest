@@ -91,7 +91,7 @@ public sealed partial class Cell
         return member.Carried.Count + coming >= Locker.MostAlong ? ThingRefusal.EnoughAlong : FitFor(playerId, recipes[thingId]);
     }
 
-    // A thing whose recipe this cell knows: one of the preset's, or in a world with the outpost one from a locker, whose
+    // A thing whose recipe this cell knows: one of the preset's, or in a world with the outpost one from a locker or the vault, whose
     // recipe is told from its id and kept from then on.
     private bool Knows(int thingId)
     {
@@ -100,7 +100,7 @@ public sealed partial class Cell
             return true;
         }
 
-        if (!Outpost || Locker.RecipeOf(thingId) is not { } recipe)
+        if (!Outpost || (Locker.RecipeOf(thingId) ?? Bank.RecipeOf(thingId)) is not { } recipe)
         {
             return false;
         }

@@ -41,6 +41,26 @@ public sealed record MoveLocker(
 public sealed record LockerNow([property: Key(0)] ThingSeen[] Things) : IMessage;
 
 /// <summary>
+/// Client to server, reliable: a <see cref="BankAsk"/> as a byte at the bank's desk, which must be in reach. The answer is a
+/// <see cref="BackpackNow"/>, once the ledger has booked it or when it is refused.
+/// </summary>
+[MessagePackObject]
+public sealed record AtBank([property: Key(0)] byte Ask) : IMessage;
+
+/// <summary>What is asked of the bank. The values are fixed.</summary>
+public enum BankAsk : byte
+{
+    /// <summary>Hand in the first sealed cell carried.</summary>
+    Deposit = 1,
+
+    /// <summary>Take out a cassette: ten cells.</summary>
+    Cassette = 2,
+
+    /// <summary>Take out a pack: one cell.</summary>
+    Pack = 3,
+}
+
+/// <summary>
 /// The foundry's order as the ledger has it: <paramref name="Taker"/> is the player who has it, 0 while no one has and -1
 /// once it is filled; <paramref name="Delivered"/> the ore delivered and paid; <paramref name="StoreOre"/> the ore in the
 /// foundry's store.

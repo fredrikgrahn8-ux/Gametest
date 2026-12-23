@@ -27,6 +27,9 @@ public enum OutpostPlace : byte
 
     /// <summary>The gate towards the valley: a mark on the line, nothing to act on.</summary>
     Gate = 4,
+
+    /// <summary>The bank's desk.</summary>
+    Bank = 5,
 }
 
 /// <summary>Where one of the outpost's places stands, in centimetres.</summary>

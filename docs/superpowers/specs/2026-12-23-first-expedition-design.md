@@ -46,6 +46,9 @@ order tells what is delivered and what is short.
 lamp, and a suit. At most two things go with you; the rest stays, and stays yours. The tools answer different
 disturbances and the lamp needs the pack: a choice.
 
+**E4, the bank.** A full cell handed in is a credit on the account, and any credit comes out as a full cell: the charge
+moves between cell and account, the casing between hand and vault. A used cell is not taken.
+
 **E7, the whole.** `expedition`: all six legs. The lift needs two hands. The concept lets a crane or a drone take the
 other place (3.8); neither exists, so `expedition-solo` is **not built**, and one person plays both windows. After the
 first deal the window shows what the evening gave.
@@ -53,7 +56,7 @@ first deal the window shows what the evening gave.
 ## Where each thing lies
 
 - **The ledger is the truth** for ore, cells, the buyer's treasury and store, the order and the lockers. New accounts:
-  `actor:<name>`, `order:<id>` (the pay set aside, and the paper while no one has it), `locker:<player>`. New sources:
+  `actor:<name>`, `order:<id>` (the pay set aside, and the paper while no one has it), `locker:<player>`, `vault`. New sources:
   `world-capital`, `world-written`. New sink: `filled`.
 - **A booking may have several legs** under one key, all or none: ore one way and cells the other. So no sale is half
   done when a server dies.
@@ -68,19 +71,19 @@ first deal the window shows what the evening gave.
 
 ## Messages
 
-From the client: `SellOre`, `TakeOrder`, `DeliverOre`, `MoveLocker(thing, out)`. To it: the zone in `You`; ore and
+From the client: `SellOre`, `TakeOrder`, `DeliverOre`, `MoveLocker(thing, out)`, `AtBank`. To it: the zone in `You`; ore and
 cells in `BackpackNow`; `OutpostNow` (price, treasury, order) and `LockerNow` to those in town when they change; `Told`
 (what came of a press). The protocol's number goes up with each step.
 
 ## What is asked of the interface and the outpost
 
-- Four places, from `Outpost`: board, counter, locker, gate, each with a reach of 3 m. `Outpost.Nearest` says what E is
+- Five places, from `Outpost`: board, counter, locker, bank, gate, each with a reach of 3 m. `Outpost.Nearest` says what E is
   about.
 - The words, from `OutpostText` and `EveningLog`: the zone, the order with its because, price and treasury, the
   locker's rows, what E does now, what the evening gave. Nothing is worked out in the client.
-- **E** acts on the nearest: takes or delivers at the board, sells at the counter, opens the locker, where 1 to 4 move a
-  thing. With none of them near, E picks up as before.
-- The outpost's builder may move the four within the circle; the circle itself is a rule.
+- **E** acts on the nearest: takes or delivers at the board, sells at the counter, opens the locker or
+  the bank, where the numbers act. With none of them near, E picks up as before.
+- The outpost's builder may move the five within the circle; the circle itself is a rule.
 
 ## Figures
 
@@ -101,4 +104,4 @@ and 223 that no one can pay for today. That is meant to be seen.
 
 - What the buoy does when it hears you; customs (6.5); any combat.
 - The buyer's own sale to the foundry, wages, new orders by themselves: her treasury does not fill again.
-- Handing an order back, deadlines, bonds; handing ore to another; the bank (E4), logging out (E6), bots with a trade (E8).
+- Handing an order back, deadlines, bonds; handing ore to another; logging out (E6), bots with a trade (E8).

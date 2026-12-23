@@ -1,4 +1,4 @@
-# The first expedition: sentences for steps E1, E2, E3, E5 and E7
+# The first expedition: sentences for steps E1, E2, E3, E4, E5 and E7
 
 Drafts for the owner, who puts the real ones in `sentences/`. Each is played by one person at one keyboard, never with
 both windows at once. A key is let go when a window is left, except F at the silo, which the window left behind goes on
@@ -129,6 +129,42 @@ Feature: The foundry's order
     Given 400 ore delivered and 32 cells paid
     When I press E again
     Then it says that the order is filled, and my last 50 ore stay with me
+```
+
+## E4: the bank (`outpost-bank`, about 3 minutes)
+
+Both start 8 m from the desk. At Left's feet lies a full cassette, at Right's a pack that has lit a lamp.
+
+| # | Do | See |
+|---|---|---|
+| 1 | Left: E | the cassette is in the backpack: 11.0 of 30 kg |
+| 2 | W to the box `bank`, E, 1 | the backpack is empty, and `on your account 10.0 cells` |
+| 3 | 2 | a full cassette again, 11.0 kg, and nothing on the account |
+| 4 | 1, then 3 | one pack of 1 kg, and 9.0 cells left on the account |
+| 5 | F1; Right: E, W to the desk, E, 1 | `you carry no sealed cell: only a full one is taken` |
+
+```gherkin
+Feature: The bank
+
+  Scenario: I hand in a cell and carry nothing
+    Given the preset outpost-bank and a full cassette with me
+    When I hand it in at the desk
+    Then I have 10 cells on my account and an empty backpack
+
+  Scenario: The same comes out
+    Given 10 cells on my account
+    When I take out a cassette
+    Then it is full, and my account is empty
+
+  Scenario: A part of it comes out too
+    Given 10 cells on my account
+    When I take out a pack
+    Then I carry one kilogram, and 9 cells are left
+
+  Scenario: A broken seal is not taken
+    Given a pack that has lit a lamp
+    When I try to hand it in
+    Then it says that only a full one is taken
 ```
 
 ## E5: the locker (`outpost-locker`, about 4 minutes)

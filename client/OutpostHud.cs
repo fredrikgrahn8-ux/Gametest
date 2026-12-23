@@ -23,6 +23,7 @@ public partial class OutpostHud : Node
     private int ore;
     private int playerId;
     private LockerNow? locker;
+    private OutpostPlace rowsAt;
     private EveningLog evening = new();
     private long cellsWh;
     private ThingSeen[] carried = [];
@@ -31,8 +32,8 @@ public partial class OutpostHud : Node
     private ulong toldAtMs;
     private bool there;
 
-    /// <summary>Whether the player has its locker open: then the number keys are the locker's and nothing else's.</summary>
-    public bool LockerOpen { get; private set; }
+    /// <summary>Whether the player has its locker or the bank's desk open: then the number keys are theirs and nothing else's.</summary>
+    public bool RowsOpen { get; private set; }
 
     /// <summary>Builds the drawing and the lines, hidden.</summary>
     /// <param name="hud">Where the lines go.</param>
@@ -110,7 +111,7 @@ public partial class OutpostHud : Node
         ore = 0;
         locker = null;
         carried = [];
-        LockerOpen = false;
+        RowsOpen = false;
         evening = new EveningLog();
         cellsWh = 0;
     }
@@ -135,7 +136,7 @@ public partial class OutpostHud : Node
 
     /// <summary>
     /// The E key where the player stands: whether the outpost took it, and what is to be sent for it, if anything. At the
-    /// locker it opens or closes it, and nothing is sent.
+    /// locker and at the bank it opens or closes the rows, and nothing is sent.
     /// </summary>
     /// <param name="xCm">East position of the feet in centimetres.</param>
     /// <param name="zCm">North position of the feet in centimetres.</param>
@@ -144,10 +145,11 @@ public partial class OutpostHud : Node
     public bool Press(int xCm, int zCm, out IMessage? asked)
     {
         asked = null;
-        if (there && Outpost.Nearest(xCm, zCm) == OutpostPlace.Locker)
+        if (there && Outpost.Nearest(xCm, zCm) is var rows && rows is OutpostPlace.Locker or OutpostPlace.Bank)
         {
-            LockerOpen = !LockerOpen;
-            GD.Print(LockerOpen ? "match: locker open" : "match: locker closed");
+            RowsOpen = !RowsOpen;
+            rowsAt = rows;
+            GD.Print($"match: {OutpostText.Name(rows)} {(RowsOpen ? "open" : "closed")}");
             return true;
         }
 
@@ -160,16 +162,18 @@ public partial class OutpostHud : Node
         return asked is not null;
     }
 
-    /// <summary>The number keys while the locker is open: the first newly pressed one's message, or null.</summary>
-    public IMessage? LockerKeys()
+    /// <summary>The number keys while the locker or the bank is open: the first newly pressed one's message, or null.</summary>
+    public IMessage? RowKeys()
     {
         IMessage? asked = null;
         for (var i = 0; i < numberWasDown.Length; i++)
         {
             var down = Input.IsPhysicalKeyPressed(Key.Key1 + i);
-            if (LockerOpen && down && !numberWasDown[i] && asked is null)
+            if (RowsOpen && down && !numberWasDown[i] && asked is null)
             {
-                asked = OutpostText.LockerPress(OutpostText.LockerRows(locker, carried), i + 1);
+                asked = rowsAt == OutpostPlace.Bank
+                    ? OutpostText.BankPress(i + 1)
+                    : OutpostText.LockerPress(OutpostText.LockerRows(locker, carried), i + 1);
             }
 
             numberWasDown[i] = down;
@@ -255,10 +259,11 @@ public partial class OutpostHud : Node
         {
             view.Place(onGround, groundReady);
             var place = Outpost.Nearest(xCm, zCm);
-            LockerOpen &= place == OutpostPlace.Locker;
+            RowsOpen &= place == rowsAt;
             ShowCard(string.Join('\n', place switch
             {
-                OutpostPlace.Locker => OutpostText.LockerCard(OutpostText.LockerRows(locker, carried), LockerOpen),
+                OutpostPlace.Locker => OutpostText.LockerCard(OutpostText.LockerRows(locker, carried), RowsOpen),
+                OutpostPlace.Bank => OutpostText.BankCard(cellsWh, RowsOpen),
 
                 // Between the places in town, once something was sold or delivered: what the evening gave.
                 OutpostPlace.None => Outpost.ZoneAt(xCm, zCm) == Zone.Town ? evening.Lines(ore, cellsWh) : [],

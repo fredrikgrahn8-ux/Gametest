@@ -1349,7 +1349,7 @@ public sealed class CellHost
 
                 break;
             case IncomingKind.State:
-                // Everything a client sends comes on this subject: its states, and Mark, ClearMark, Fire, PickUp, PutDown, GiveThing, PlaceThing, UseAbility, DoSafely, SellOre, TakeOrder, DeliverOre and MoveLocker.
+                // Everything a client sends comes on this subject: its states, and Mark, ClearMark, Fire, PickUp, PutDown, GiveThing, PlaceThing, UseAbility, DoSafely, SellOre, TakeOrder, DeliverOre, MoveLocker and AtBank.
                 if (TryDecodeEnvelope(item.Data) is { } envelope && TryDecodeFromClient(envelope.Payload) is { } fromClient)
                 {
                     // The route still leads here: a hand-over kept for the player is not yet known to be adopted.
@@ -1457,6 +1457,10 @@ public sealed class CellHost
                     else if (fromClient is MoveLocker locker)
                     {
                         Act(envelope.PlayerId, cell.TryMoveLocker(envelope.PlayerId, locker.ThingId, locker.Out, turn), toPlayers, turn);
+                    }
+                    else if (fromClient is AtBank bank)
+                    {
+                        Act(envelope.PlayerId, cell.TryBank(envelope.PlayerId, bank.Ask, turn), toPlayers, turn);
                     }
                     else if (fromClient is TakeOrder)
                     {

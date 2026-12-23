@@ -36,7 +36,36 @@ public static class OutpostBookings
 
     /// <summary>Every booking of the world's start at the outpost, in order.</summary>
     /// <returns>The bookings.</returns>
-    public static IReadOnlyList<BookRequest> AtStart() => [BuyersTreasury(), .. HangUpOrder()];
+    public static IReadOnlyList<BookRequest> AtStart() =>
+    [
+        BuyersTreasury(),
+        .. HangUpOrder(),
+        .. Bank.Casings.Select(c => new BookRequest(Key($"casing-{c.Id}"), ThingBookings.WorldPlaced, LedgerAccount.Vault, 1, "lies in the vault", LedgerAssets.Crate(c.Id))),
+    ];
+
+    /// <summary>A player hands a sealed cell in: its casing to the vault and its charge to the player's account, both or neither.</summary>
+    /// <param name="thing">The cell.</param>
+    /// <param name="wh">Its charge in Wh, 1 or more.</param>
+    /// <param name="player">The player.</param>
+    /// <param name="turn">The turn.</param>
+    /// <returns>The booking <c>deposit-&lt;thing&gt;-&lt;player&gt;-&lt;turn&gt;</c>.</returns>
+    public static BookRequest Deposit(int thing, int wh, int player, uint turn) =>
+        new(Key($"deposit-{thing}-{player}-{turn}"), LedgerAccount.Player(player), LedgerAccount.Vault, 1, "handed in at the bank", LedgerAssets.Crate(thing))
+        {
+            And = [new BookLeg(LedgerAccount.Thing(thing), LedgerAccount.Player(player), wh, LedgerAssets.Cells)],
+        };
+
+    /// <summary>A player takes a cell out: a casing from the vault, sealed with charge from the player's account, both or neither.</summary>
+    /// <param name="thing">The casing.</param>
+    /// <param name="wh">What it holds when full, in Wh, 1 or more.</param>
+    /// <param name="player">The player.</param>
+    /// <param name="turn">The turn.</param>
+    /// <returns>The booking <c>withdraw-&lt;thing&gt;-&lt;player&gt;-&lt;turn&gt;</c>.</returns>
+    public static BookRequest Withdraw(int thing, int wh, int player, uint turn) =>
+        new(Key($"withdraw-{thing}-{player}-{turn}"), LedgerAccount.Vault, LedgerAccount.Player(player), 1, "handed out at the bank", LedgerAssets.Crate(thing))
+        {
+            And = [new BookLeg(LedgerAccount.Player(player), LedgerAccount.Thing(thing), wh, LedgerAssets.Cells)],
+        };
 
     /// <summary>A player takes the order: its paper from the board to the player, so that only one can.</summary>
     /// <param name="player">The taker, 1 or more.</param>

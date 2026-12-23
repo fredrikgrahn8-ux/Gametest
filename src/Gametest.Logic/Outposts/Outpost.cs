@@ -6,10 +6,10 @@ namespace Gametest.Logic.Outposts;
 /// <list type="table">
 /// <listheader><term>Figure</term><description>Value</description></listheader>
 /// <item><term>The town</term><description>a circle of 60 m round -1850 m, 330 m; its edge is town</description></item>
-/// <item><term>The board, the counter, the locker, the gate</term><description>-1820, 315 / -1855, 345 / -1865, 310 / -1796, 306 m, east and then z as everywhere (on screen -z is north)</description></item>
+/// <item><term>The board, the counter, the locker, the gate, the bank</term><description>-1820, 315 / -1855, 345 / -1865, 310 / -1796, 306 / -1835, 360 m, east and then z as everywhere (on screen -z is north)</description></item>
 /// <item><term>The reach of each</term><description>3 m from its middle to the feet</description></item>
 /// </list>
-/// The four may be moved within the town by whoever builds it, as long as none reaches another; the circle is a rule.
+/// The five may be moved within the town by whoever builds it, as long as none reaches another; the circle is a rule.
 /// </summary>
 public static class Outpost
 {
@@ -25,13 +25,14 @@ public static class Outpost
     /// <summary>How far from the middle of a place the feet reach it, in centimetres.</summary>
     public const int ReachCm = 300;
 
-    /// <summary>The four places, in the order of <see cref="OutpostPlace"/>.</summary>
+    /// <summary>The five places, in the order of <see cref="OutpostPlace"/>.</summary>
     public static IReadOnlyList<OutpostSpot> Spots { get; } =
     [
         new(OutpostPlace.Board, -182_000, 31_500),
         new(OutpostPlace.Counter, -185_500, 34_500),
         new(OutpostPlace.Locker, -186_500, 31_000),
         new(OutpostPlace.Gate, -179_600, 30_600),
+        new(OutpostPlace.Bank, -183_500, 36_000),
     ];
 
     /// <summary>The zone of a point: town within the circle, its edge included, else free land.</summary>
@@ -41,7 +42,7 @@ public static class Outpost
     public static Zone ZoneAt(int xCm, int zCm) => Within(xCm, zCm, XCm, ZCm, RadiusCm) ? Zone.Town : Zone.FreeLand;
 
     /// <summary>Where a place stands.</summary>
-    /// <param name="place">One of the four.</param>
+    /// <param name="place">One of the five.</param>
     /// <returns>Its spot.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="place"/> is none, or not a place.</exception>
     public static OutpostSpot Of(OutpostPlace place)
@@ -58,7 +59,7 @@ public static class Outpost
     }
 
     /// <summary>Whether the feet reach a place.</summary>
-    /// <param name="place">One of the four.</param>
+    /// <param name="place">One of the five.</param>
     /// <param name="xCm">East position of the feet in centimetres.</param>
     /// <param name="zCm">North position of the feet in centimetres.</param>
     /// <returns>True within <see cref="ReachCm"/>.</returns>
@@ -71,7 +72,7 @@ public static class Outpost
     /// <summary>The place a hand acts on from here: the one in reach, and none when none is. The gate is never one.</summary>
     /// <param name="xCm">East position of the feet in centimetres.</param>
     /// <param name="zCm">North position of the feet in centimetres.</param>
-    /// <returns>The board, the counter, the locker or none.</returns>
+    /// <returns>The board, the counter, the locker, the bank or none.</returns>
     public static OutpostPlace Nearest(int xCm, int zCm)
     {
         foreach (var spot in Spots)

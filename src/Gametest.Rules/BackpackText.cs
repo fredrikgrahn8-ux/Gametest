@@ -141,6 +141,9 @@ public static class BackpackText
         ThingRefusal.NotInHand => "not in hand",
         ThingRefusal.NoSuchAbility => "no such ability",
         ThingRefusal.EnoughAlong => "two things go with you: put one back first",
+        ThingRefusal.NothingSealed => "you carry no sealed cell: only a full one is taken",
+        ThingRefusal.TooFewCells => "not that many cells on your account",
+        ThingRefusal.NoCasing => "the vault has no such cell left",
         _ => "",
     };
 }

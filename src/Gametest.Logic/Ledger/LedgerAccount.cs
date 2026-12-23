@@ -28,15 +28,21 @@ public enum AccountKind
 
     /// <summary>A player's locker at the outpost: a holder of things only, and of as many as are put in it.</summary>
     Locker,
+
+    /// <summary>The bank's vault: a holder of things only, the casings of the cells it keeps.</summary>
+    Vault,
 }
 
-/// <summary>An account, written as <c>player:&lt;id&gt;</c>, <c>source:&lt;name&gt;</c>, <c>sink:&lt;name&gt;</c>, <c>ground</c>, <c>thing:&lt;id&gt;</c> <c>actor:&lt;name&gt;</c>, <c>order:&lt;id&gt;</c> or <c>locker:&lt;player&gt;</c>.</summary>
+/// <summary>An account, written as <c>player:&lt;id&gt;</c>, <c>source:&lt;name&gt;</c>, <c>sink:&lt;name&gt;</c>, <c>ground</c>, <c>thing:&lt;id&gt;</c> <c>actor:&lt;name&gt;</c>, <c>order:&lt;id&gt;</c> <c>locker:&lt;player&gt;</c> or <c>vault</c>.</summary>
 /// <param name="Kind">What kind of account it is.</param>
-/// <param name="Name">The player id in digits for a holder, the name for a source, a sink or an actor, empty for the ground, the thing's or the order's id in digits for one of those.</param>
+/// <param name="Name">The player id in digits for a holder, the name for a source, a sink or an actor, empty for the ground and the vault, the thing's or the order's id in digits for one of those.</param>
 public readonly record struct LedgerAccount(AccountKind Kind, string Name)
 {
     /// <summary>The text of the ground's account.</summary>
     public const string Ground = "ground";
+
+    /// <summary>The text of the bank's vault.</summary>
+    public const string Vault = "vault";
 
     private const string PlayerPrefix = "player:";
     private const string SourcePrefix = "source:";
@@ -87,14 +93,14 @@ public readonly record struct LedgerAccount(AccountKind Kind, string Name)
     public bool IsHolder => Kind is not (AccountKind.Source or AccountKind.Sink);
 
     /// <summary>
-    /// Whether an account of this kind may give or take an asset: the ground and a locker only things; a thing and an actor only cells
+    /// Whether an account of this kind may give or take an asset: the ground, a locker and the vault only things; a thing and an actor only cells
     /// and ore; an order only cells and papers; a player, a source and a sink anything.
     /// </summary>
     /// <param name="asset">A valid asset.</param>
     /// <returns>True when it may.</returns>
     public bool Takes(string asset) => Kind switch
     {
-        AccountKind.Ground or AccountKind.Locker => LedgerAssets.IsThing(asset),
+        AccountKind.Ground or AccountKind.Locker or AccountKind.Vault => LedgerAssets.IsThing(asset),
         AccountKind.Thing or AccountKind.Actor => !LedgerAssets.IsSingle(asset),
         AccountKind.Order => asset == LedgerAssets.Cells || LedgerAssets.IsPaper(asset),
         _ => true,
@@ -115,6 +121,12 @@ public readonly record struct LedgerAccount(AccountKind Kind, string Name)
         if (text == Ground)
         {
             account = new LedgerAccount(AccountKind.Ground, string.Empty);
+            return true;
+        }
+
+        if (text == Vault)
+        {
+            account = new LedgerAccount(AccountKind.Vault, string.Empty);
             return true;
         }
 
@@ -169,6 +181,7 @@ public readonly record struct LedgerAccount(AccountKind Kind, string Name)
         AccountKind.Holder => PlayerPrefix + Name,
         AccountKind.Source => SourcePrefix + Name,
         AccountKind.Ground => Ground,
+        AccountKind.Vault => Vault,
         AccountKind.Thing => ThingPrefix + Name,
         AccountKind.Actor => ActorPrefix + Name,
         AccountKind.Order => OrderPrefix + Name,
