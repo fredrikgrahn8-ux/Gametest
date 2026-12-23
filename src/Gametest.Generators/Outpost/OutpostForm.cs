@@ -42,7 +42,7 @@ public sealed partial class OutpostForm
     public IReadOnlyList<OutpostThing> Put => put;
 
     /// <summary>The names that a small thing's form may have: a crate, a heavy crate, and those of <c>client/outpost/things.glb</c>.</summary>
-    public static IReadOnlyList<string> ThingForms { get; } = ["crate", "heavy", "boots", "drum", "can", "truck", "sack", "spade", "tyre", "toolbox", "axe", "rack", "radio", "compressor"];
+    public static IReadOnlyList<string> ThingForms { get; } = ["crate", "heavy"];
 
     /// <summary>Builds all of it.</summary>
     /// <param name="ground">The ground's height at a point, in metres from the outpost's middle.</param>
@@ -89,6 +89,6 @@ public sealed partial class OutpostForm
         Stand(s, form, at with { Y = at.Y + s.GroundAt(there.X, there.Z) + SlabOver - there.Y }, turnDegrees, leansDegrees);
     }
 
-    private void Light(byte number, OutpostLampSort sort, Vector3 at, Vector3 way, float reach, float power, bool isFirst = false) =>
-        lamps.Add(new OutpostLamp(number, sort, at, Vector3.Normalize(way), reach, power, isFirst));
+    private void Light(byte number, OutpostLampSort sort, OutpostFace face, Vector3 way, float reach, float power, bool isFirst = false) =>
+        lamps.Add(new OutpostLamp(number, sort, face.At, Vector3.Normalize(way), reach, power, isFirst, face.Half));
 }
