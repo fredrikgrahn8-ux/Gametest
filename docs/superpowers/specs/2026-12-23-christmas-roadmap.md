@@ -56,7 +56,7 @@ Beside it, small: the play guide's lock (approved), the small faults from the re
 4. The new look goes into the match, in the draft.
 5. Sound, from free libraries, though the AI cannot hear it.
 6. Downloads: at most 1 GB on the development machine and 120 MB more in the game, CC0 only, no accounts.
-7. The heavy suit first built (7a), and how it aims (a picture in the glass).
+7. *(Answered on 23 December 2026: heavy suits 7a, 7c and 13, 7a first; aiming by a picture in the glass; suits keep to the seventeen slots' basic parts, with no machines carried.)*
 8. The one-cell pack becomes small and weighs about 1 kg, and the cassette shrinks with it: a change of the AI's own first figures in the rules.
 9. The camera: over the shoulder as a choice in the draft, on a key.
 10. The small faults from the rehearsals are mended in a pull request of their own.
