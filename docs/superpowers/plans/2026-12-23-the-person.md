@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** waits for the owner's yes and the five answers below. The owner on 23 December 2026: "You may write a plan for the person, but I want you to read the game concept and the steps, so that we build toward the end goal with characters."
+**Status:** approved by the owner on 23 December 2026, with yes to all five recommendations below. The owner that day: "You may write a plan for the person, but I want you to read the game concept and the steps, so that we build toward the end goal with characters."
 
 **Goal:** A real person in a real suit on the bench: the concept's own base body, and one suit in three weight classes built of the seventeen slots, so that nothing made here has to be made again when the steps come to it.
 
@@ -121,7 +121,9 @@ A frame: … ms with one person, … ms with twelve
 - Movements of our own: kneeling at the silo, lifting together, being downed.
 - The people of the towns, and the animals.
 
-## The five answers needed
+## The five answers
+
+All were answered on 23 December 2026 as recommended: a field suit of no power; faces seen in light and medium and hidden in heavy; two people, a woman and a man in middle age; MPFB and its free assets may be downloaded, at most 300 MB on this machine and 40 MB in the game; G9 comes now as a draft on the bench.
 
 1. **Whose suit first?** Recommended: an ordinary field suit for the highlands that belongs to no power. It shows the three classes most clearly, and the powers' styles are later settings of it.
 2. **Faces: seen or hidden?** Recommended: seen in light and medium, sealed in heavy.
