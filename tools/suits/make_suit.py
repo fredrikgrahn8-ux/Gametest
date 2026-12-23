@@ -226,6 +226,19 @@ def baked(forms, whole, side):
     material(whole, images["AO"])
     only(whole)
     bpy.ops.object.bake(type="AO", margin=6, use_clear=True)
+    # The skirt hangs for a pose, and as the form is bound the legs stand elsewhere: they are not to darken it.
+    for m in forms:
+        if m.piece.without:
+            low = mesh_of("low", m.p, m.f, {"UVMap": m.uv})
+            others = [q for q in forms if q is not m and q.piece.slot not in m.piece.without]
+            base = np.cumsum([0] + [len(q.p) for q in others])
+            round_ = mesh_of("round", np.concatenate([q.p for q in others]), np.concatenate([q.f + b for q, b in zip(others, base)]), {})
+            whole.hide_render = True
+            material(low, images["AO"])
+            only(low)
+            bpy.ops.object.bake(type="AO", margin=6, use_clear=False)
+            bpy.data.objects.remove(low)
+            bpy.data.objects.remove(round_)
     out = {k: pixels(v)[..., :3 if k == "NORMAL" else 1].copy() for k, v in images.items()}
     for v in images.values():
         bpy.data.images.remove(v)

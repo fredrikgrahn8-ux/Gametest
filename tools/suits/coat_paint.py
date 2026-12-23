@@ -80,7 +80,7 @@ def paint_coat(self, c, q):
     c.other = np.maximum(c.other, c.button(np.where(s > 0.5, (turn - 0.9 * side) * 0.045 - 0.026, 1), far - (hand - 0.062), 0.0080, 0.0050))
     # Where it wears.
     folds(c)
-    c.wear += 0.60 * s * np.exp(-((far - elbow - 0.01) / 0.055) ** 2 - (turn / 0.75) ** 2) + 0.35 * s * ease(cuff, 0.05, 0.0)
+    c.wear += 0.60 * s * np.exp(-((far - elbow - 0.01) / 0.055) ** 2 - (turn / 0.75) ** 2) + 0.10 * s * ease(cuff, 0.05, 0.0)
     c.rubbed(J["clavicle_r"] * 0.35 + J["upperarm_r"] * 0.65 + np.array([0, -0.10, -0.03]), (0.05, 0.06, 0.06), 0.55)
     c.wear += 0.45 * np.exp(-1.4 * (c.near(self.sling_path) / 0.026) ** 2) * trunk
     c.wear += 0.5 * np.exp(-((z - cut.belt - 0.03) / 0.02) ** 2) * trunk
@@ -473,7 +473,7 @@ def paint_hat(self, c, q):
         cc = c.some(kk)
         cc.thread((1.0 - t[kk]) * w[kk] - e, a[kk] * 0.16, pitch=0.0042)
         c.back(kk, cc)
-    c.wear += 0.9 * ease(t, 0.93, 1.01) * brim + 0.55 * many(c.p, 0.05, 201, 4) ** 2 + 0.35 * ease(up, high * 0.75, high)
+    c.wear += 0.9 * ease(t, 0.93, 1.01) * brim + 0.45 * many(c.p, 0.05, 201, 4) ** 2 + 0.20 * ease(up, high * 0.75, high)
     # The mark that sweat and rain have left above the band.
     edge = up - 0.030 - 0.012 * many(np.stack([np.cos(a), np.sin(a), a * 0], 1), 0.6, 203, 3)
     c.tone *= 1 - 0.18 * ease(edge, 0.004, 0.0) * (1 - brim) + 0.10 * np.clip(1 - np.abs(edge - 0.002) / 0.003, 0, 1) * (1 - brim)

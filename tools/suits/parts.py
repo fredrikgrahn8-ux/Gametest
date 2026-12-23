@@ -16,6 +16,7 @@ class Piece:
         self.told = None                # the measures that its paint needs
         self.carry = {}                 # what its points tell the paint
         self.tint = 1.0                 # how light it is, beside others of the same stuff
+        self.without = ()               # slots whose parts do not darken it
         self.matters = 1.0              # how large it lies in the picture, to its size
         self.reach = 0.012              # how far the coarse form may be from the fine one
         self.uncut = None               # where two panels meet and are not cut apart

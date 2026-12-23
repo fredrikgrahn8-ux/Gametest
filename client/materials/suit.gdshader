@@ -23,12 +23,12 @@ uniform vec3 wind = vec3(0.6, 0.0, 0.3);
 // In order: waxed cotton, lining, corduroy, wool, blanket, leather, canvas, felt, sheet steel, brass, rubber, glove leather, knitted wool.
 // How large a square of the weave is, in metres.
 const float SIZE[16] = { 0.030, 0.028, 0.026, 0.034, 0.050, 0.055, 0.032, 0.050, 0.110, 0.030, 0.050, 0.050, 0.060, 0.06, 0.09, 0.09 };
-const float ROUGH[16] = { 0.60, 0.80, 0.92, 0.95, 0.96, 0.52, 0.90, 0.95, 0.50, 0.38, 0.88, 0.58, 0.97, 1.0, 1.0, 1.0 };
-const float WORN_ROUGH[16] = { 0.86, 0.85, 0.80, 0.90, 0.95, 0.70, 0.92, 0.88, 0.36, 0.26, 0.92, 0.42, 0.95, 1.0, 1.0, 1.0 };
+const float ROUGH[16] = { 0.74, 0.80, 0.92, 0.95, 0.96, 0.52, 0.90, 0.95, 0.50, 0.38, 0.88, 0.58, 0.97, 1.0, 1.0, 1.0 };
+const float WORN_ROUGH[16] = { 0.92, 0.85, 0.80, 0.90, 0.95, 0.70, 0.92, 0.88, 0.36, 0.26, 0.92, 0.42, 0.95, 1.0, 1.0, 1.0 };
 // How much water it takes up: what takes up much goes dark and stays dull, what takes up little shines, and the drops stand on it.
-const float DRINKS[16] = { 0.42, 0.9, 0.95, 0.95, 0.9, 0.55, 0.92, 0.62, 0.0, 0.0, 0.15, 0.55, 0.95, 1.0, 1.0, 1.0 };
+const float DRINKS[16] = { 0.42, 0.9, 0.95, 0.95, 0.9, 0.55, 0.92, 0.80, 0.0, 0.0, 0.15, 0.55, 0.95, 1.0, 1.0, 1.0 };
 // How its nap catches the light from behind.
-const float NAP[16] = { 0.0, 0.0, 0.30, 0.30, 0.45, 0.0, 0.04, 0.35, 0.0, 0.0, 0.0, 0.0, 0.45, 0.0, 0.0, 0.0 };
+const float NAP[16] = { 0.0, 0.0, 0.30, 0.30, 0.45, 0.0, 0.04, 0.14, 0.0, 0.0, 0.0, 0.0, 0.45, 0.0, 0.0, 0.0 };
 const vec3 EARTH = vec3(0.098, 0.070, 0.045);
 const float DROPS_SMALL = 13.0;
 const float DROPS_LARGE = 14.0;
@@ -97,8 +97,8 @@ void fragment() {
 	// Water.
 	float drinks = DRINKS[k] * (1.0 - 0.6 * form.a);
 	float soaked = come(made.a, wet, 0.5);
-	colour *= mix(1.0, mix(0.72, 0.36, drinks), soaked);
-	rough = mix(rough, mix(0.20, 0.62, drinks), soaked);
+	colour *= mix(1.0, mix(0.80, 0.50, drinks), soaked);
+	rough = mix(rough, mix(0.24, 0.72, drinks), soaked);
 	fine *= 1.0 - 0.6 * soaked * (1.0 - drinks);
 	float standing = soaked * clamp(1.4 - 1.5 * drinks, 0.0, 1.0);
 	if (standing > 0.01) {

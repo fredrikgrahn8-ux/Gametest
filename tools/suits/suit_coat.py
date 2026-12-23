@@ -9,10 +9,10 @@ STUFF = {k: i for i, k in enumerate(("wax", "lining", "cord", "wool", "blanket",
 
 
 # How many triangles each cloth has near by, and how thick the soles are.
-SPEC = dict(triangles=dict(coat=3600, skirt=1500, trousers=900, cape=850, gloves=1500, boot=420), sole=0.024)
+SPEC = dict(triangles=dict(coat=2700, skirt=1160, trousers=760, cape=760, gloves=1120, boot=380), sole=0.024)
 # The same for what is not cloth; what is not named here is as it is made.
-THINNED = {"collar": 420, "scarf": 420, "belt": 360, "buckle": 110, "belt end": 70, "bag": 340, "bag strap": 70, "bag buckle": 60, "sling": 420, "roll": 360, "roll strap": 90, "roll buckle": 50, "bracer": 380,
-           "bracer strap": 80, "gaiter": 560, "gaiter strap": 110, "sole": 300, "sole under": 90, "hat": 900, "hat band": 130}
+THINNED = {"collar": 330, "scarf": 260, "belt": 300, "buckle": 90, "belt end": 70, "bag": 260, "bag strap": 70, "bag buckle": 60, "sling": 220, "roll": 300, "roll strap": 90, "roll buckle": 50, "bracer": 260,
+           "bracer strap": 80, "gaiter": 420, "gaiter strap": 90, "sole": 240, "sole under": 90, "hat": 720, "hat band": 130}
 CHAINS = 8
 FRONT = -np.pi / 2
 # How far out from the neck's joint the collar stands at the most.
@@ -176,6 +176,7 @@ class Suit:
         a = np.linspace(FRONT - OVERLAP, FRONT + 2 * np.pi + OVERLAP, nu)
         q.carry = dict(angle=np.tile(a, nv), down=np.repeat(np.linspace(0, 1, nv), nu))
         q.flap = ease(q.carry["down"], 0.1, 1.0)
+        q.without = ("LegGuards", "Boots")
         long = self.cut.belt - self.cut.hem
         self.skirt_at = lambda angle, down: h["p"].reshape(nv, nu, 3)[int(round(down * (nv - 1))), int(round((angle - a[0]) / (a[-1] - a[0]) * (nu - 1)))]
 
@@ -434,8 +435,8 @@ class Suit:
             k = np.linspace(0, 2 * np.pi, 29)
             c = V(s, np.interp(s, x, path[:, 1]), np.interp(s, x, path[:, 2]))
             d = np.stack([0 * k, np.cos(k), np.sin(k)], 1)
-            self.add(ribbon(c + d * (r * 0.85 + 0.001), d, 0.022, 0.0026, "roll strap", "Backpack", STUFF["leather"], w, self.paint_strap))
-            b = c + V(0, 0.80, 0.60) * (r * 0.85 + 0.0055)
+            self.add(ribbon(c + d * (r * 0.85 + 0.0035), d, 0.022, 0.0026, "roll strap", "Backpack", STUFF["leather"], w, self.paint_strap))
+            b = c + V(0, 0.80, 0.60) * (r * 0.85 + 0.0080)
             t = 2 * np.pi * np.linspace(0, 1, 25)
             sx, sy = np.sign(np.cos(t)) * np.abs(np.cos(t)) ** 0.4, np.sign(np.sin(t)) * np.abs(np.sin(t)) ** 0.4
             self.add(tube(b + np.outer(sx * 0.0155, V(1, 0, 0)) + np.outer(sy * 0.011, V(0, -0.6, 0.8)), 0.0018, 5, "roll buckle", "Backpack", STUFF["brass"], w, self.paint_metal, caps=False, ref=(0, 0.8, 0.6)))
@@ -676,18 +677,18 @@ class Suit:
                 break
             rows.append((t, m))
         crown = []
-        for z, m in ((0.0, 1.0), (0.10, 1.010), (0.26, 1.000), (0.44, 0.970), (0.62, 0.915), (0.78, 0.835), (0.90, 0.725), (0.975, 0.58), (1.00, 0.42), (0.985, 0.23), (0.975, 0.04)):
-            dent = soft(1.0, z * 1.3) * 0.026 * ease(np.array([z]), 0.15, 0.7)[0]
-            pinch = 0.013 * np.exp(-((np.abs((A + np.pi / 2 + np.pi) % (2 * np.pi) - np.pi) - 0.55) / 0.30) ** 2) * ease(np.array([z]), 0.45, 0.8)[0]
+        for z, m in ((0.0, 1.0), (0.12, 1.018), (0.30, 1.020), (0.48, 0.995), (0.64, 0.945), (0.78, 0.865), (0.89, 0.750), (0.96, 0.60), (0.995, 0.43), (1.00, 0.24), (1.00, 0.04)):
+            dent = soft(1.0, z * 1.3) * 0.022 * ease(np.array([z]), 0.15, 0.7)[0]
+            pinch = 0.004 * np.exp(-((np.abs((A + np.pi / 2 + np.pi) % (2 * np.pi) - np.pi) - 0.55) / 0.30) ** 2) * ease(np.array([z]), 0.45, 0.8)[0]
             # A crease from front to back, as where one takes hold of it.
-            crease = 0.013 * np.exp(-(np.cos(A) * m / 0.30) ** 2) * ease(np.array([1 - m]), 0.2, 0.6)[0] * (1 - 0.35 * np.sin(A) * m)
+            crease = 0.005 * np.exp(-(np.cos(A) * m / 0.30) ** 2) * ease(np.array([1 - m]), 0.2, 0.6)[0] * (1 - 0.35 * np.sin(A) * m)
             crown.append(ring(r * m + (dent - pinch) * (m > 0.1), high * z + 0.5 * dent - crease))
         w = self.bone(head=1)
         front, back = np.maximum(-np.sin(A), 0), np.maximum(np.sin(A), 0)
-        wide = 0.053 + 0.011 * front + 0.013 * back
+        wide = 0.051 + 0.009 * front + 0.011 * back
         def brim(t, o):
             wave = (soft(1.0, 3.0) * 0.040 + 0.006 * np.sin(2 * A + 0.5) - 0.005 * np.sin(A - 0.8)) * t ** 1.5
-            drop = -(0.006 * t + 0.016 * t * t * (0.70 + 1.0 * front ** 1.5 + behind * back ** 1.5)) + 0.003 * t * t * (1 - np.maximum(front, back))
+            drop = -(0.012 * t + 0.018 * t * t * (1.0 + 0.75 * front ** 1.5 + behind * back ** 1.5)) + 0.003 * t * t * (1 - np.maximum(front, back))
             return ring(r + 0.001 + wide * t, drop + wave + o)
         T = 0.0032
         steps = np.linspace(0, 1, 8)
