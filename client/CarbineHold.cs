@@ -1,3 +1,4 @@
+using Gametest.Generators;
 using Gametest.Rules.Bodies;
 using Godot;
 using Num = System.Numerics;
@@ -7,13 +8,15 @@ namespace Gametest.Client;
 /// <summary>How one finger lies: how far its joints are bent, in degrees, and how far each bone's skin is from the form, in millimetres.</summary>
 internal readonly record struct FingerFit(string Name, float[] Bends, float[] FromForm);
 
-/// <summary>What a hold needs of a body beside its hands: at rest, where the upper chest's and the neck's joints are, and how long the neck is.</summary>
-internal readonly record struct BodyAtRest(Vector3 Chest, Vector3 Neck, float NeckLength)
+/// <summary>
+/// What a hold needs of a body beside its hands: at rest, where the upper chest's and the neck's joints are, and how long the neck is; and where its skin is.
+/// </summary>
+internal readonly record struct BodyAtRest(Vector3 Chest, Vector3 Neck, float NeckLength, BodyMeasures Measures)
 {
     /// <summary>Reads it off a skeleton.</summary>
-    public static BodyAtRest Of(Skeleton3D skeleton) => new(
+    public static BodyAtRest Of(Skeleton3D skeleton, BodyMeasures measures) => new(
         skeleton.GetBoneGlobalRest(HandShape.Bone(skeleton, "UpperChest")).Origin, skeleton.GetBoneGlobalRest(HandShape.Bone(skeleton, "Neck")).Origin,
-        skeleton.GetBoneRest(HandShape.Bone(skeleton, "Head")).Origin.Length());
+        skeleton.GetBoneRest(HandShape.Bone(skeleton, "Head")).Origin.Length(), measures);
 }
 
 /// <summary>
@@ -31,22 +34,6 @@ internal sealed class CarbineHold
     private const float ButtPressedMetres = 0.01f;
     private const float ButtOnShoulderMetres = 0.022f;
 
-    // How the chest slopes where the butt lies, as measured on the placeholder: a carbine that points down meets it with
-    // the lower end.
-    private static readonly Vector3 ShoulderSlope = new Vector3(0, 0.57f, 0.82f).Normalized();
-
-    // The right eye from the head's joint, as measured on the placeholder.
-    public static readonly Vector3 RightEye = new(-0.034f, 0.1f, 0.095f);
-
-    // The right cheek and jaw as balls just under the skin, from the head's joint, as measured on the placeholder.
-    private static readonly (Vector3 Middle, float Radius)[] Cheek =
-    [
-        (new(-0.012f, 0.05f, 0.04f), 0.053f), (new(-0.008f, 0.065f, 0f), 0.054f), (new(-0.008f, 0.02f, -0.01f), 0.051f),
-        (new(-0.028f, 0.07f, 0.045f), 0.042f), (new(-0.016f, 0.055f, 0.06f), 0.041f), (new(-0.028f, 0.065f, 0.065f), 0.032f),
-        (new(-0.016f, 0.02f, 0.055f), 0.032f), (new(-0.016f, 0.01f, 0.075f), 0.018f), (new(-0.02f, 0.04f, 0.085f), 0.015f),
-        (new(-0.07f, 0.066f, -0.003f), 0.012f),
-    ];
-
     // The cheek gives so much where it lies on the stock. The head gives way to its own left and a little up, and no farther than this.
     private const float CheekPressedMetres = 0.005f;
     private const float HeadAsideMetres = 0.035f;
@@ -54,9 +41,6 @@ internal sealed class CarbineHold
 
     /// <summary>How much longer than it is the neck may be drawn to bring the eye to the sight.</summary>
     public const float NeckStretch = 1.6f;
-
-    // How far the outer joints of a thumb that is laid on something may be bent.
-    private static readonly float[] ThumbBends = [0.05f, 0.3f, 0.6f];
 
     // The parts of the carbine that a hand can reach are within this of its point.
     private const float NearHandMetres = 0.16f;
@@ -71,6 +55,10 @@ internal sealed class CarbineHold
     private readonly record struct LeftHand(Limb Wrist, float[][] Fingers, Quaternion Thumb);
 
     private readonly BodyAtRest body;
+
+    // How the chest slopes where the butt lies: a carbine that points down meets it with the lower end.
+    private Vector3 ShoulderSlope => HandShape.ToGodot(body.Measures.ShoulderSlope).Normalized();
+
     private readonly HeldForm carbine;
     private readonly HandShape right;
     private readonly HandShape left;
@@ -89,7 +77,7 @@ internal sealed class CarbineHold
     /// <summary>Settles both palms on the carbine, closes the fingers, and works out each pose; given up when it is no longer wanted.</summary>
     public CarbineHold(BodyAtRest body, HandShape right, HandShape left, HeldForm carbine, CancellationToken unwanted)
     {
-        (this.body, this.right, this.left, this.carbine, this.unwanted) = (body, right, left, carbine, unwanted);
+        (this.body, this.right, this.left, this.carbine, this.unwanted) = (body, right.In(carbine.Handling.IsTurned), left, carbine, unwanted);
 
         // One hand has nothing to do with the other, so they are laid side by side.
         var (rightHand, leftHand) = (default(RightHand), default(LeftHand));
@@ -113,6 +101,12 @@ internal sealed class CarbineHold
         LeftWrist = before.LeftWrist with { At = before.LeftWrist.At + (carbine.Support - before.carbine.Support) };
         stances = [.. Enum.GetValues<HoldPose>().Select(pose => WorkOut(PoseWish.Of(pose).With(carbine.Handling)))];
     }
+
+    /// <summary>The right hand as it is laid on this weapon.</summary>
+    public HandShape Right => right;
+
+    /// <summary>The right eye from the head's joint.</summary>
+    public Vector3 RightEye => HandShape.ToGodot(body.Measures.RightEye);
 
     /// <summary>The right hand on the carbine, in its coordinates.</summary>
     public Limb RightWrist { get; }
@@ -208,8 +202,7 @@ internal sealed class CarbineHold
     /// <summary>The left hand under the handguard, from its left: the fingers up its right side and the thumb up its left.</summary>
     private LeftHand LayLeft()
     {
-        const float across = 0.95f;
-        const float tipped = 0.3f;
+        var (across, tipped) = (left.Measures.LeftAcross, left.Measures.LeftTipped);
         var (sin, cos) = MathF.SinCos(across);
         var guard = carbine.Near(carbine.Support, NearHandMetres);
         var wrist = left.Settle(carbine.Support, new Num.Vector3(cos, 0, sin), new Num.Vector3(0, MathF.Cos(tipped), MathF.Sin(tipped)), guard);
@@ -268,7 +261,7 @@ internal sealed class CarbineHold
         var ways =
             from inward in Enumerable.Range(-3, 9).Select(i => 0.15f * i)
             from over in Enumerable.Range(-4, 9).Select(i => 0.15f * i)
-            from bend in ThumbBends
+            from bend in body.Measures.ThumbBends
             select (Turn: new Quaternion(Vector3.Back, inward) * new Quaternion(Vector3.Up, over), Bends: new[] { 0f, bend, bend }, Moved: Math.Abs(inward) + Math.Abs(over) + bend);
         // On as many processors as there are; the answer is the same as one after the other.
         var best = ways.AsParallel().AsOrdered().WithCancellation(unwanted).Select(way => (Way: way, Cost: LaidCost(hand, wrist, form, way.Turn, way.Bends, way.Moved))).ToList().MinBy(tried => tried.Cost).Way;
@@ -293,12 +286,16 @@ internal sealed class CarbineHold
     {
         var trigger = carbine.Near(carbine.Grip, NearHandMetres, "trigger");
         var others = carbine.Near(carbine.Grip, NearHandMetres, but: "trigger");
+        // The weapon says how far that finger is bent in at its root for this hold, and the body how far its own is from today's figure's there.
+        var measures = right.Measures;
+        float[] from = [carbine.Handling.TriggerIn + (measures.TriggerFrom[0] - WeaponHandling.Usual.TriggerIn), .. measures.TriggerFrom.Skip(1)];
+        float[] to = [.. measures.TriggerTo];
         return Enumerable.Range(-3, 10)
             .Select(i =>
             {
                 unwanted.ThrowIfCancellationRequested();
                 var turn = new Quaternion(Vector3.Forward, lean + (0.04f * i));
-                return (turn, bends: right.CloseOne(HandShape.Forefinger, wrist, trigger, turn, [carbine.Handling.TriggerIn, 0.25f, 0.85f], [0.3f, 0.65f, 1.5f]));
+                return (turn, bends: right.CloseOne(HandShape.Forefinger, wrist, trigger, turn, from, to));
             })
             .MaxBy(t => right.FromForm(HandShape.Forefinger, wrist, others, carbine.IsWithin, t.turn, t.bends).Min());
     }
@@ -307,6 +304,7 @@ internal sealed class CarbineHold
     private WeaponStance WorkOut(PoseWish wish)
     {
         var chestAt = body.Chest;
+        wish = wish with { Place = HandShape.ToGodot(body.Measures.OnChest(HandShape.ToNum(wish.Place))) };
         var aimed = WeaponStance.Turn(wish.Weapon.Left, wish.Weapon.Up, wish.Weapon.Roll) * Level;
         var headTurn = WeaponStance.Turn(wish.Head.Left, wish.Head.Up, wish.Head.Roll);
         var shoulders = (
@@ -399,7 +397,7 @@ internal sealed class CarbineHold
         // In the carbine's own coordinates, where the eye is on the line, whatever is left of the way there.
         var into = aimed.Inverse();
         var eye = into * (joint + (head * RightEye) - at) * new Vector3(1, 0, 0) + new Vector3(0, foremost.Y, 0);
-        var cheek = Cheek.Select(ball => (Middle: HandShape.ToNum(eye + (into * (head * (ball.Middle - RightEye)))), ball.Radius)).ToList();
+        var cheek = body.Measures.Cheek.Select(ball => (Middle: HandShape.ToNum(eye + (into * (head * (HandShape.ToGodot(ball.Middle) - RightEye)))), ball.Radius)).ToList();
         var aside = into * HeadAside;
         var middle = cheek.Aggregate(Num.Vector3.Zero, (sum, ball) => sum + ball.Middle) / cheek.Count;
         var stock = carbine.Near(middle, NearHandMetres);

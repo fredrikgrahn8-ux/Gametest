@@ -17,6 +17,10 @@ namespace Gametest.Client;
 /// movement is stepped by hand, so the check needs no frames and runs headless. No IK: the check is about the binding,
 /// the pick and the leg-length ratio, not about the ground.
 /// </para>
+/// <para>
+/// <c>--body-check=woman</c> or <c>=man</c> checks one of the bench's two people in their stead, and prints beside at which stride of theirs the sprint's feet stand
+/// stillest, for their file of measures.
+/// </para>
 /// </summary>
 public partial class BodyCheck : Node
 {
@@ -41,12 +45,18 @@ public partial class BodyCheck : Node
     private static readonly string[] Sides = ["Left", "Right"];
 
     /// <summary>Whether the command line asks for the check.</summary>
-    public static bool Asked(IReadOnlyList<string> args) => args.Contains(Option);
+    public static bool Asked(IReadOnlyList<string> args) => args.Any(a => a == Option || a.StartsWith(Option + "=", StringComparison.Ordinal));
 
     public override void _Ready()
     {
         var library = GD.Load<AnimationLibrary>(PlaceholderBody.LibraryPath);
         var holds = true;
+        if (OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith(Option + "=", StringComparison.Ordinal)) is { } asked)
+        {
+            End(CheckPerson(Figure.Of(asked[(Option.Length + 1)..]), library));
+            return;
+        }
+
         foreach (var speed in Speeds)
         {
             double? restLeg = null;
@@ -87,6 +97,49 @@ public partial class BodyCheck : Node
             }
         }
 
+        End(holds);
+    }
+
+    /// <summary>
+    /// One of the bench's people at the three speeds, and which stride in the sprint suits them best. A sprinting foot lands on its toes and is flat for a moment
+    /// only, so it is also said how far the toes slide while they are low: see <see cref="Gait"/>.
+    /// </summary>
+    private bool CheckPerson(Figure who, AnimationLibrary library)
+    {
+        (double Flat, double Toes) Worst(double speed, double? stride, bool tells)
+        {
+            var body = new PlaceholderBody { Name = who.Word, Who = who };
+            AddChild(body);
+            body.SprintStride = stride ?? body.SprintStride;
+            body.ShownSpeed = speed;
+            List<FootSample>[] onToes = [[], []];
+            var flat = Walk(body, body.Skeleton!, speed, library, onToes).Select(FootDrift.Measure).ToArray();
+            var toes = onToes.Select(FootDrift.Measure).ToArray();
+            if (tells)
+            {
+                GD.Print(string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"body-check: {who.Word}@{speed:0.#}m/s plays {body.Playing.Clip} at rate {body.Playing.PlayRate:0.000}: left drift {flat[0].Metres * 100:0.00} cm, right drift {flat[1].Metres * 100:0.00} cm; the toes' {toes[0].Metres * 100:0.00} and {toes[1].Metres * 100:0.00} cm"));
+            }
+
+            body.Free();
+            return (flat.All(d => d.Spans >= 2) ? flat.Max(d => d.Metres) : double.PositiveInfinity, toes.Max(d => d.Metres));
+        }
+
+        var held = Speeds.Select(speed => Worst(speed, null, tells: true)).ToList().TrueForAll(w => w.Flat < FootDrift.MaxMetres);
+        var strides = Enumerable.Range(70, 71).Select(i => i / 100.0).Select(stride => (Stride: stride, Slid: Worst(Speeds[^1], stride, tells: false))).ToList();
+        foreach (var (word, by) in new (string, Func<(double Flat, double Toes), double>)[] { ("flat", s => s.Flat), ("on their toes", s => s.Toes), ("both ways", s => Math.Max(s.Flat, s.Toes)) })
+        {
+            var (stride, slid) = strides.MinBy(s => by(s.Slid));
+            GD.Print(string.Create(
+                CultureInfo.InvariantCulture, $"body-check: {who.Word}'s feet stand stillest in the sprint, {word}, at a stride of {stride:0.00}: flat {slid.Flat * 100:0.00} cm, toes {slid.Toes * 100:0.00} cm"));
+        }
+
+        return held;
+    }
+
+    private void End(bool holds)
+    {
         if (holds)
         {
             GD.Print("body-check: ok");
@@ -126,7 +179,7 @@ public partial class BodyCheck : Node
     }
 
     /// <summary>Moves the body along -z (its front) at <paramref name="speed"/>; each foot's samples after the warm-up.</summary>
-    private static List<FootSample>[] Walk(PlaceholderBody body, Skeleton3D skeleton, double speed, AnimationLibrary library)
+    private static List<FootSample>[] Walk(PlaceholderBody body, Skeleton3D skeleton, double speed, AnimationLibrary library, List<FootSample>[]? onToes = null)
     {
         var warmUp = (int)Math.Ceiling(WarmUpSeconds / StepSeconds);
         var feet = Sides.Select(s => (Foot: skeleton.FindBone($"{s}Foot"), Toes: skeleton.FindBone($"{s}Toes"))).ToArray();
@@ -153,6 +206,7 @@ public partial class BodyCheck : Node
                 var ankle = world * skeleton.GetBoneGlobalPose(feet[i].Foot).Origin;
                 var toes = world * skeleton.GetBoneGlobalPose(feet[i].Toes).Origin;
                 samples[i].Add(new FootSample(ankle.X, ankle.Z, ankle.Y, toes.Y));
+                onToes?[i].Add(new FootSample(toes.X, toes.Z, toes.Y, toes.Y));
             }
         }
 

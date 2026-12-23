@@ -71,6 +71,9 @@ internal sealed class LandThings : IDisposable
     /// <summary>Whether all that has been asked for is there.</summary>
     public bool IsReady => forms.Values.All(f => f is not null) && buoy is not null && (asked is null || shown?.State == asked);
 
+    /// <summary>The silo's middle, on the ground.</summary>
+    public Vector3 Stead => stead.Position;
+
     /// <summary>The silo is in this state of the job, as far as this player has been told.</summary>
     public void ShowSilo(SiloState state)
     {

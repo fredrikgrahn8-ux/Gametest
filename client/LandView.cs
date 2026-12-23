@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using Gametest.Generators;
 using Gametest.Rules;
+using Gametest.Rules.Bodies;
 using Godot;
 
 namespace Gametest.Client;
@@ -46,7 +47,8 @@ internal sealed partial class LandView : Node3D
     private LandThings? things;
     private (OutpostView? Outpost, bool IsKnown) told;
     private LandOutpost? outpost;
-    private readonly LandClothes clothes = new();
+    private LandPeople? crowd;
+    private bool hasNoPeople;
     private SiloState silo = SiloState.Closed;
     private IReadOnlyList<Resource> read = [];
     private byte[]? heights;
@@ -73,10 +75,13 @@ internal sealed partial class LandView : Node3D
     public bool IsShown { get; private set; }
 
     /// <summary>Whether all that was asked for is there and seen.</summary>
-    public bool IsReady => Look == LandLook.Old ? !IsShown : IsShown && plants!.IsReady && things!.IsReady && outpost?.IsReady != false;
+    public bool IsReady => Look == LandLook.Old ? !IsShown : IsShown && plants!.IsReady && things!.IsReady && outpost?.IsReady != false && crowd?.IsReady != false;
 
     /// <summary>The light, for trials.</summary>
     internal LandLight? Light => light;
+
+    /// <summary>The people, for trials.</summary>
+    internal LandPeople? People => crowd;
 
     /// <summary>The ground's surfaces, for trials.</summary>
     internal LandSurface? Surface => surface;
@@ -111,13 +116,14 @@ internal sealed partial class LandView : Node3D
     {
         closed.Cancel();
         outpost?.Dispose();
+        crowd?.Dispose();
         things?.Dispose();
         air?.Dispose();
         plants?.Dispose();
         surface?.Dispose();
         light?.Dispose();
         maps?.Dispose();
-        (outpost, things, air, plants, surface, light, maps) = (null, null, null, null, null, null, null);
+        (crowd, outpost, things, air, plants, surface, light, maps) = (null, null, null, null, null, null, null, null);
         read = [];
         prints?.Dispose();
         closed.Dispose();
@@ -194,11 +200,19 @@ internal sealed partial class LandView : Node3D
         things?.ShowSilo(state);
     }
 
+    /// <summary>Whoever is seen where the highland is to be is clothed: from the first frame, and also while it is made. In the old look nobody is dressed otherwise than ever.</summary>
+    public void Clothe(Player player) => player.IsClothed = Look != LandLook.Old;
+
     /// <summary>One frame more, after the match has placed its people and its camera.</summary>
     /// <param name="people">The people who are drawn, the own player first.</param>
     /// <param name="delta">The time since the last frame.</param>
-    public void Follow(IReadOnlyList<Node3D> people, double delta)
+    public void Follow(IReadOnlyList<Player> people, double delta)
     {
+        foreach (var player in people)
+        {
+            Clothe(player);
+        }
+
         if (plants is null || Look == LandLook.Old)
         {
             return;
@@ -230,7 +244,29 @@ internal sealed partial class LandView : Node3D
         outpost?.Follow();
         outpost?.Shelter(air!);
         air!.Follow(camera.GlobalPosition, pixel, light.IsStill ? 0 : delta);
-        clothes.Dress(people);
+        ShowPeople(people, surface.Gathered, things.Stead, light, delta);
+    }
+
+    /// <summary>The people. If they cannot be drawn the plain bodies are what is left, and the game with them.</summary>
+    private void ShowPeople(IReadOnlyList<Player> people, Material ground, Vector3 stead, LandLight light, double delta)
+    {
+        if (hasNoPeople)
+        {
+            return;
+        }
+
+        try
+        {
+            crowd ??= new LandPeople(ground);
+            crowd.Follow(people, stead, light.Weather, PersonBearing.Cold(light.Night, light.Low, weather != 0), delta);
+        }
+        catch (Exception e)
+        {
+            GD.PrintErr($"match: the people could not be drawn: {e.GetType().Name}: {e.Message}");
+            hasNoPeople = true;
+            crowd?.Dispose();
+            crowd = null;
+        }
     }
 
     private async Task Prepare()
@@ -357,7 +393,8 @@ internal sealed partial class LandView : Node3D
 
         if (!IsShown)
         {
-            clothes.Undress();
+            crowd?.Dispose();
+            crowd = null;
             things?.Dispose();
             things = null;
         }

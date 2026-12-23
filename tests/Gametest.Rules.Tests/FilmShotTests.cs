@@ -28,6 +28,16 @@ public class FilmShotTests
     }
 
     [Fact]
+    public void TwoWorkAndCarryEachTheirOwn()
+    {
+        var both = FilmShot.Read("lift 7 18:00 clear 1,2 3 work=3,2 load=12,20.5");
+        var one = FilmShot.Read("lift 7 18:00 clear 1,2 3 work=3 load=12");
+
+        Assert.Equal((3, 2, (12, 20.5)), (both.Work, both.MateWork, both.LoadKg));
+        Assert.Equal((3, null, (12, 12)), (one.Work, one.MateWork, one.LoadKg));
+    }
+
+    [Fact]
     public void AGlideIsSlowAtBothEndsAndStaysThere()
     {
         var glide = new FilmGlide(10, 20);

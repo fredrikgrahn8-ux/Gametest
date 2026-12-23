@@ -107,6 +107,7 @@ internal sealed partial class LandFilm : Node3D
         silo.Place(OnGround);
         outpost.Place(OnGround, groundReady: true);
         buoys.Refresh(camera.GlobalPosition, OnGround);
+        TellDeeds(shot);
         land.Follow(people, delta);
         player.FacingDegrees = shot.Heading + shot.Aside.At(gone / shot.Seconds);
         player.Play(isOn ? ear.Hear(Heard(shot)) : SoundFrame.Silence);
@@ -198,6 +199,26 @@ internal sealed partial class LandFilm : Node3D
             feet.X, feet.Y, feet.Z, of.Heading, of.Aside.At(share), of.Pitch.At(share), of.Distance.At(share), (px, pz) => ground.DrawnSurface((float)px, (float)pz).Height, CameraSettings.GroundClearanceMetres);
         camera.Fov = (float)of.Lens.At(share);
         camera.LookAtFromPosition(new Vector3((float)pose.X, (float)pose.Y, (float)pose.Z), new Vector3((float)pose.LookX, (float)pose.LookY, (float)pose.LookZ), Vector3.Up);
+    }
+
+    /// <summary>What the people are drawn doing, as the match would have it who had been told what the script says.</summary>
+    private void TellDeeds(FilmShot of)
+    {
+        PersonSeen Seen(int which, int? step, double kilograms) => new()
+        {
+            Speed = people[which].ShownSpeed,
+            Deed = step is { } on ? PersonBearing.OfStep(isRepair: false, on) : Deed.None,
+            GoesOn = step is not null,
+            Share = gone / of.Seconds,
+            Creeps = PersonBearing.SeemsToCreep(people[which].ShownSpeed),
+            Load = PersonBearing.Load((int)(kilograms * 1000)),
+        };
+
+        people[0].Seen = Seen(0, of.Work, of.LoadKg.Own);
+        if (of.Mate is not null)
+        {
+            people[1].Seen = Seen(1, of.MateWork, of.LoadKg.Mate);
+        }
     }
 
     private Vector3 Put(int which, double x, double z, double heading, bool isSeen, double speed)

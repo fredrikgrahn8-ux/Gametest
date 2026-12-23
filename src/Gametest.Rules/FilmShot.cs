@@ -18,7 +18,7 @@ public readonly record struct FilmGlide(double From, double To)
 /// <summary>
 /// One shot of a film of the evening, as a line of its script has it: <c>name seconds time weather x,z heading</c>, the place in metres and the heading in degrees as the rules have them, and then words, of which each may be
 /// left out: <c>speed=</c> in metres a second; <c>mate=ahead,aside</c> in metres, one more who walks alike, and a third number for how much more he is turned; <c>pitch=</c>, <c>distance=</c>, <c>aside=</c> and <c>lens=</c>
-/// for the camera behind the player, each a number or <c>from:to</c>; <c>then=weather@second</c>; <c>silo=</c> its state; <c>work=</c> the step that goes on; <c>shot=</c> and <c>heard=</c>, the second when a shot falls and
+/// for the camera behind the player, each a number or <c>from:to</c>; <c>then=weather@second</c>; <c>silo=</c> its state; <c>work=</c> the step that goes on, and after a comma the one that the other is at; <c>load=</c> how many kilograms each has on the back; <c>shot=</c> and <c>heard=</c>, the second when a shot falls and
 /// when the buoys begin to hear; <c>nobody</c>; <c>fade=in</c>, <c>out</c> or <c>both</c>.
 /// </summary>
 public sealed record FilmShot
@@ -70,6 +70,12 @@ public sealed record FilmShot
 
     /// <summary>The step of the silo's job that is worked on; null for none.</summary>
     public int? Work { get; init; }
+
+    /// <summary>The step that the other is at; null for none.</summary>
+    public int? MateWork { get; init; }
+
+    /// <summary>What the player and the other have on their backs, in kilograms.</summary>
+    public (double Own, double Mate) LoadKg { get; init; }
 
     /// <summary>The second when a shot falls; null for none.</summary>
     public double? ShotAt { get; init; }
@@ -130,7 +136,8 @@ public sealed record FilmShot
             "lens" => shot with { Lens = Glide(value) },
             "then" when value.Split('@') is [var weather, var at] => shot with { Then = (WeatherOf(weather), Number(at)) },
             "silo" => shot with { Silo = value },
-            "work" => shot with { Work = (int)Number(value) },
+            "work" => Numbers(value, 1, 2) is var steps ? shot with { Work = (int)steps[0], MateWork = steps.Length > 1 ? (int)steps[1] : null } : shot,
+            "load" => shot with { LoadKg = Numbers(value, 1, 2) is var kg ? (kg[0], kg[^1]) : default },
             "shot" => shot with { ShotAt = Number(value) },
             "heard" => shot with { HeardAt = Number(value) },
             "nobody" => shot with { IsSeen = false },

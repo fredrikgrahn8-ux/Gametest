@@ -79,6 +79,9 @@ public partial class PlaceView : VBoxContainer
     /// <summary>The layers' switches, for the album.</summary>
     internal PlaceLayers Layers => layers;
 
+    /// <summary>The figure, for the album.</summary>
+    internal PlaceFigure Figure => figure!;
+
     /// <summary>The ground, for the album.</summary>
     internal PlaceGround Ground => ground!;
 
@@ -217,7 +220,7 @@ public partial class PlaceView : VBoxContainer
             ground.Shade(PlaceThings.SiloTurn, 1, [.. PlaceThings.Shades]);
             things = new PlaceThings(viewport, ground, chance, work);
             things.ShowNight(light.Night);
-            figure = new PlaceFigure(viewport, ground);
+            figure = new PlaceFigure(viewport, ground, options.Who);
             visit = new PlaceVisit(figure, camera);
             layers.Follow();
             await Task.WhenAll(ShowState(state), figure.Prepare());
@@ -378,6 +381,27 @@ public partial class PlaceView : VBoxContainer
         waiting = new Label { Text = "Making the place…", HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
         waiting.SetAnchorsAndOffsetsPreset(LayoutPreset.HcenterWide, LayoutPresetMode.Minsize, 12);
         viewport.AddChild(waiting);
+        FigureChoice.Write(view, options.Who, asked => _ = ShowFigure(asked));
+    }
+
+    /// <summary>Another figure, when there is one to change.</summary>
+    private async Task ShowFigure(Figure asked)
+    {
+        options = options with { Who = asked };
+        layers.Forget();
+        if (figure is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await figure.Become(asked);
+        }
+        catch (Exception e)
+        {
+            Fail(e);
+        }
     }
 
     private void OnInput(InputEvent e)

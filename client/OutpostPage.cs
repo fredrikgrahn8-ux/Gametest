@@ -182,7 +182,7 @@ public partial class OutpostPage : VBoxContainer
             town = new OutpostTown(viewport, work.Town, field);
             town.Set(light.Setting);
             Tell();
-            figure = new PlaceFigure(viewport, ground, OutpostVisit.OnWayIn);
+            figure = new PlaceFigure(viewport, ground, Figure.Of("woman"), OutpostVisit.OnWayIn);
             visit = new OutpostVisit(figure, camera, ground);
             await figure.Prepare();
             if (unwanted.IsCancellationRequested)

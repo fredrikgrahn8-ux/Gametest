@@ -21,24 +21,6 @@ internal sealed class HandShape
     /// <summary>The forefinger's.</summary>
     public const int Forefinger = 1;
 
-    // The palm's skin under the middle of the hand, and round it, from the wrist, measured on the placeholder's body. The
-    // first number is toward the thumb.
-    private static readonly Num.Vector3 Palm = new(0.002f, 0.098f, 0.022f);
-
-    // The right palm holds a little nearer the thumb, so that the hand is lower on the grip and all three fingers under the guard.
-    private const float RightHolds = 0.01f;
-    private static readonly Num.Vector3[] Skin =
-    [
-        new(-0.02f, 0.105f, 0.02f), new(0.02f, 0.105f, 0.019f), Palm, new(-0.02f, 0.07f, 0.026f), new(0.015f, 0.065f, 0.031f),
-        new(0f, 0.045f, 0.03f),
-    ];
-
-    /// <summary>How thick the figure's gloves are; see <see cref="WorkSuit"/>.</summary>
-    public const float GloveMetres = 0.0025f;
-
-    // From the bone to the skin of the finger's inside.
-    private static readonly float[] Radii = [0.0105f, 0.009f, 0.009f, 0.0085f, 0.008f];
-
     private static readonly float[] Open = [-0.15f, 0f, 0f];
     private static readonly float[] Limits = [1.55f, 1.75f, 1.1f];
 
@@ -49,8 +31,12 @@ internal sealed class HandShape
     private readonly Num.Vector3[] along = new Num.Vector3[Names.Length];
     private readonly float thumbSide;
 
-    public HandShape(Skeleton3D skeleton, string side)
+    // Where this body's skin is: the palm's, the third under the middle of the hand, and the fingers', from their bones.
+    private BodyMeasures measures;
+
+    public HandShape(Skeleton3D skeleton, string side, BodyMeasures measures)
     {
+        this.measures = measures;
         thumbSide = side == "Left" ? -1 : 1;
         Shoulder = Bone(skeleton, $"{side}Shoulder");
         UpperArm = Bone(skeleton, $"{side}UpperArm");
@@ -70,6 +56,22 @@ internal sealed class HandShape
             lengths[i] = [.. ends.Select(end => skeleton.GetBoneRest(end).Origin.Length())];
             along[i] = Num.Vector3.Normalize(ToNum(knuckles[i].Basis * skeleton.GetBoneRest(ends[0]).Origin));
         }
+    }
+
+    /// <summary>Where this body's skin is, for this way to hold.</summary>
+    public BodyMeasures Measures => measures;
+
+    /// <summary>The same hand laid on a weapon in the usual way, or with the wrist further out.</summary>
+    public HandShape In(bool turned)
+    {
+        if (!turned || measures.Turned is not { } other)
+        {
+            return this;
+        }
+
+        var hand = (HandShape)MemberwiseClone();
+        hand.measures = measures with { RightHolds = other.RightHolds, TriggerFrom = other.TriggerFrom, TriggerTo = other.TriggerTo };
+        return hand;
     }
 
     public int Shoulder { get; }
@@ -93,8 +95,10 @@ internal sealed class HandShape
 
     public Vector3 FromShoulder { get; }
 
+    private Num.Vector3 Palm => measures.Palm[2];
+
     /// <summary>The palm's middle, from the wrist in the hand's own directions.</summary>
-    public Num.Vector3 PalmMiddle => Sided(thumbSide > 0 ? Palm + (RightHolds * Num.Vector3.UnitX) : Palm);
+    public Num.Vector3 PalmMiddle => Sided(thumbSide > 0 ? Palm + measures.RightHolds : Palm);
 
     /// <summary>Which way the thumb points when it is straight, in the hand's own directions for a right hand.</summary>
     public Vector3 ThumbAlong => ToGodot(Sided(along[Thumb]));
@@ -112,7 +116,7 @@ internal sealed class HandShape
         var hand = WeaponHold.Wrist(point - (back * Num.Vector3.Normalize(palmTo)), fingersTo, palmTo, PalmMiddle);
         var gone = triangles.Count == 0
             ? back
-            : HandClosing.Approach([.. Skin.Select(p => hand.Point(Sided(p + (GloveMetres * Num.Vector3.UnitZ))))], hand.Z, 2 * back, gap, triangles) + pressed;
+            : HandClosing.Approach([.. measures.Palm.Select(p => hand.Point(Sided(p + (measures.Glove * Num.Vector3.UnitZ))))], hand.Z, 2 * back, gap, triangles) + pressed;
         return hand with { At = hand.At + (gone * hand.Z) };
     }
 
@@ -152,7 +156,7 @@ internal sealed class HandShape
         var axis = ToNum(root * knuckles[finger].Basis.X);
         var straight = ToNum(root * ToGodot(along[finger]));
         return new Finger(
-            wrist.Point(ToNum(knuckles[finger].Origin)), wrist.Turned(straight), wrist.Turned(axis), lengths[finger], Radii[finger] + GloveMetres);
+            wrist.Point(ToNum(knuckles[finger].Origin)), wrist.Turned(straight), wrist.Turned(axis), lengths[finger], measures.Fingers[finger] + measures.Glove);
     }
 
     /// <summary>Bends the skeleton's fingers, the thumb and the forefinger turned at their roots.</summary>

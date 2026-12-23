@@ -51,6 +51,9 @@ public partial class Match : Node3D
 
     private readonly Dictionary<int, (Player Node, Interpolator Interpolator, GaitTracker Gait)> others = [];
 
+    // What was last told of each other player.
+    private readonly Dictionary<int, Other> othersTold = [];
+
     private PackedScene playerScene = null!;
     private Camera3D camera = null!;
     private Label status = null!;
@@ -158,6 +161,7 @@ public partial class Match : Node3D
     private bool padRunPressed;
     private JobNow? job;
     private ulong jobAtMs;
+    private readonly StoopsForThings stoops = new();
     private string workKey = "";
     private int lampThingId;
     private List<(int Id, CrateRecipe Recipe)> lampCarried = [];
@@ -918,6 +922,7 @@ public partial class Match : Node3D
             node.ShownSpeed = gait.Shown((long)now);
         }
 
+        ShowDeeds();
         land?.Follow([own, .. others.Values.Select(o => o.Node)], delta);
     }
 
@@ -936,6 +941,39 @@ public partial class Match : Node3D
             Works: workHeld || (job?.Safely ?? false),
             Downed: downed);
         return comrade.Look(handoff, seen, ref headingDegrees, delta);
+    }
+
+    /// <summary>
+    /// What each player is drawn doing in the highland's look: this window says what it knows, and <see cref="PersonDeeds"/> what that means. A mark is held on to here, for the eyes and the weapon to follow.
+    /// </summary>
+    private void ShowDeeds()
+    {
+        if (land is null)
+        {
+            return;
+        }
+
+        var target = markHeld.Holds((long)Time.GetTicksMsec()) ? markHeld.Target : null;
+        var marked = target is not null && others.TryGetValue(target.PlayerId, out var one) ? one.Node : null;
+        var known = new OwnKnown
+        {
+            Job = job, IsConnected = connection?.IsUp ?? false, HasSilo = welcome!.Silo, HoldsWork = workHeld, IsDowned = downed,
+            XCm = (int)Math.Round(x * 100f), ZCm = (int)Math.Round(z * 100f), Way = wayWanted, SinceToldMs = (long)Time.GetTicksMsec() - (long)jobAtMs,
+            Speed = ownShownSpeed, Creeps = !smoke && hasControls && Input.IsActionPressed("creep"), CarriedG = carriedG,
+            Hand = toolKind switch { ThingKind.Torch => InHand.Torch, ThingKind.Tool => InHand.Tool, _ => InHand.Weapon },
+            Marks = marked is not null, Locks = target?.YourLock > 0,
+        };
+        own!.Marks = marked;
+        own.Seen = PersonDeeds.OfOwn(known);
+
+        var nodes = others.Select(o => (Id: o.Key, o.Value.Node, Told: othersTold.GetValueOrDefault(o.Key))).ToArray();
+        var seen = PersonDeeds.OfOthers(known, [.. nodes.Select(o => new OtherKnown(
+            o.Id, ground.WorldCm(o.Node.Position.X), ground.WorldCm(o.Node.Position.Z), o.Node.ShownSpeed,
+            IsDowned: o.Told?.Body == (byte)Gametest.Logic.BodyState.Downed, LocksOnYou: o.Told?.WarnPercent > 0))]);
+        for (var i = 0; i < nodes.Length; i++)
+        {
+            (nodes[i].Node.Seen, nodes[i].Node.Marks) = (seen[i], seen[i].Ready ? own : null);
+        }
     }
 
     /// <summary>
@@ -1724,6 +1762,7 @@ public partial class Match : Node3D
 
         foreach (var other in change.Show)
         {
+            othersTold[other.PlayerId] = other;
             var shownNow = false;
             if (!others.TryGetValue(other.PlayerId, out var entry))
             {
@@ -1731,6 +1770,7 @@ public partial class Match : Node3D
                 AddChild(node);
                 node.ShowId(other.PlayerId);
                 node.Ground = ground;
+                land?.Clothe(node);
                 entry = (node, new Interpolator(), new GaitTracker());
                 others[other.PlayerId] = entry;
                 shownNow = true;
@@ -1885,6 +1925,7 @@ public partial class Match : Node3D
             hitLine.Text = hit;
             hitLine.Visible = true;
             hitLineAtMs = Time.GetTicksMsec();
+            own?.Does(PersonAct.Flinch);
             GD.Print($"match: {hit}");
         }
     }
@@ -1911,6 +1952,7 @@ public partial class Match : Node3D
             else
             {
                 connection?.SendReliable(new PickUp(ThingPick.NearestCrate(crates.Seen, ownX, ownZ, PickUpReachCm, [.. carried.Select(c => c.Id)])));
+                stoops.Asked((long)Time.GetTicksMsec());
                 GD.Print("match: pick up");
             }
         }
@@ -1923,6 +1965,7 @@ public partial class Match : Node3D
         if (backpackKeysAct && putDownDown && !putDownWasDown)
         {
             connection?.SendReliable(new PutDown(carried.Length > 0 ? carried[0].Id : 0));
+            stoops.Asked((long)Time.GetTicksMsec());
             GD.Print("match: put down");
         }
 
@@ -2001,6 +2044,11 @@ public partial class Match : Node3D
     private void ShowBackpack(BackpackNow now)
     {
         carried = now.Carried ?? [];
+        if (stoops.Carries(carried.Select(c => c.Id), (long)Time.GetTicksMsec()))
+        {
+            own?.Does(PersonAct.Stoop);
+        }
+
         places = now.Places;
         var inHandId = 0;
         ThingKind? inHandKind = null;
@@ -2140,6 +2188,7 @@ public partial class Match : Node3D
         usedSlot = used.Slot;
         usedAtMs = Time.GetTicksMsec();
         GD.Print($"match: {AbilityText.Name(ability)} used");
+        own?.Does(PersonAct.Press);
         ShowAbilities();
     }
 
@@ -2374,6 +2423,7 @@ public partial class Match : Node3D
 
     private void RemoveOther(int playerId)
     {
+        othersTold.Remove(playerId);
         if (others.Remove(playerId, out var gone))
         {
             gone.Node.QueueFree();
@@ -2439,6 +2489,7 @@ public partial class Match : Node3D
         AddChild(own);
         own.ShowId(w.PlayerId);
         own.Ground = ground;
+        land?.Clothe(own);
         if (groundReady)
         {
             PlaceBody();
